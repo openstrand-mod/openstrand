@@ -1,0 +1,6479 @@
+{
+ "title": "Strandbox: the complete job creator",
+ "as_of": "2026-11-25",
+ "doc": "strandbox-dream.md",
+ "statuses": [
+  "Live-proven",
+  "Built not live",
+  "Designed",
+  "Not started",
+  "Needs research"
+ ],
+ "read_conventions": {
+  "read": "a lab line whose answer is state (sent as puppet.cargo VERB unless its first word names another command file), or status:PATH for a mod_status field read from the process",
+  "expect": [
+   "{\"line\": REGEX, \"op\": \"count>=|count==\", \"value\": N}",
+   "{\"json_line\": PREFIX, \"path\": P, \"op\": OP, \"value\": V}",
+   "{\"path\": P, \"op\": OP, \"value\": V}"
+  ],
+  "setup_extras": [
+   "sleep S",
+   "pad LINE|LINE"
+  ],
+  "proposed": "the row uses a read, an edit verb or a matrix-*.dsjob.json job file that does not exist yet"
+ },
+ "missing_reads": [
+  {
+   "read": "spawnmembers KEY` or `spawnmembers tag K",
+   "tokens": [
+    "spawnmembers"
+   ],
+   "prints": "Each member of a group: actor id, position, distance to its home and to the porter, yaw, life (current, full), AI state (asleep, awake, alert, target), weapon id, speed multiplier, MuleType, route points visited. JSON after `SPAWNMEMBERS`."
+  },
+  {
+   "read": "porterstate",
+   "tokens": [
+    "porterstate"
+   ],
+   "prints": "The porter: position, blood (current, full), stamina, battery, down, caught (and whether caught was seen since the last read), annihilations counted, carried cases, riding. JSON after `PORTER`."
+  },
+  {
+   "read": "jobdoc",
+   "tokens": [
+    "jobdoc"
+   ],
+   "prints": "The open draft's canonical JSON, its format and digest. JSON after `JOBDOC`."
+  },
+  {
+   "read": "copy2, copy3",
+   "tokens": [
+    "copy2",
+    "copy3"
+   ],
+   "prints": "Not a read: two or three copies driven by one matrix row, with each read taken per copy (the convoy rows)."
+  },
+  {
+   "read": "killgroup KEY` or `killgroup tag K",
+   "tokens": [
+    "killgroup"
+   ],
+   "prints": "Lab: kill every member of a group as a beating would, so `cleared`, `defeat` and `respawn` are checked without a fight."
+  },
+  {
+   "read": "lastrun",
+   "tokens": [
+    "lastrun"
+   ],
+   "prints": "The last run's outcome, time, reason and verdict, kept after the job is unloaded (a dry run unloads 3 s after its end). JSON after `LASTRUN`."
+  },
+  {
+   "read": "structstate X Y R",
+   "tokens": [
+    "structstate"
+   ],
+   "prints": "Structures within R m: type, id, owner (the job or the player), level."
+  },
+  {
+   "read": "boardstate",
+   "tokens": [
+    "boardstate"
+   ],
+   "prints": "The in-game job board page: open, rows (id, name, mode), the selected row."
+  },
+  {
+   "read": "savecheck",
+   "tokens": [
+    "savecheck"
+   ],
+   "prints": "A digest of the save written now, without the clock (a check in the harness is enough)."
+  },
+  {
+   "read": "perfstate",
+   "tokens": [
+    "perfstate"
+   ],
+   "prints": "Frame time over the last N s (mean, 95th percentile) and caption shows counted."
+  },
+  {
+   "read": "mapstate",
+   "tokens": [
+    "mapstate"
+   ],
+   "prints": "Icons the mod placed on the game's map."
+  },
+  {
+   "read": "cargostate X Y R",
+   "tokens": [
+    "cargostate"
+   ],
+   "prints": "Cargo lying within R m: item, id, owner (the job or not)."
+  },
+  {
+   "read": "handsstate",
+   "tokens": [
+    "handsstate"
+   ],
+   "prints": "Hands and the hunter crowd a group made, and the ghost's actor: present or gone."
+  },
+  {
+   "read": "vehiclestate X Y R",
+   "tokens": [
+    "vehiclestate"
+   ],
+   "prints": "Vehicles within R m: kind, id, owner."
+  },
+  {
+   "read": "campstate",
+   "tokens": [
+    "campstate"
+   ],
+   "prints": "Loaded MULE camps: id, alarm state."
+  },
+  {
+   "read": "hudstate",
+   "tokens": [
+    "hudstate"
+   ],
+   "prints": "HUD markers the mod shows: id, place, label."
+  },
+  {
+   "read": "memstate",
+   "tokens": [
+    "memstate"
+   ],
+   "prints": "The process working set and the mod's own measure, in MB."
+  },
+  {
+   "read": "gameover",
+   "tokens": [
+    "gameover"
+   ],
+   "prints": "Lab: a Game Over on demand (the porter killed), for the crash guards."
+  },
+  {
+   "read": "aimpoint",
+   "tokens": [
+    "aimpoint"
+   ],
+   "prints": "Where the camera's centre ray meets the ground (needs a camera-ray research first)."
+  },
+  {
+   "read": "routelog",
+   "tokens": [
+    "routelog"
+   ],
+   "prints": "A titan's route points reached, in order (or `spawnmembers` for bosses)."
+  },
+  {
+   "read": "edit redo, edit stage, edit dry from, edit clear",
+   "tokens": [
+    "edit redo",
+    "edit stage",
+    "edit dry from",
+    "edit clear"
+   ],
+   "prints": "Not reads: Strandbox edit verbs the rows post."
+  },
+  {
+   "read": "pad F6",
+   "tokens": [
+    "pad F6"
+   ],
+   "prints": "The pad script's F6 does not reach Strandbox's key; a pad step the key handler sees, or an `edit` line that does what F6 does."
+  }
+ ],
+ "summary": {
+  "Live-proven": 74,
+  "Built not live": 60,
+  "Designed": 26,
+  "Not started": 38,
+  "Needs research": 31
+ },
+ "items": [
+  {
+   "id": "SB-PLACE-001",
+   "area": "Placing and editing",
+   "behaviour": "Every place Strandbox sets (start, checkpoint, area, trap) is where the porter stands, refused while he falls.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#strandbox (live 2026-11-23)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A checkpoint dropped here is counted in the draft.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-PLACE-001",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit cp 10"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.checkpoints",
+      "expect": {
+       "path": "strandbox.checkpoints",
+       "op": "==",
+       "value": 1
+      }
+     },
+     {
+      "read": "status:strandbox.valid",
+      "expect": {
+       "path": "strandbox.valid",
+       "op": "==",
+       "value": true
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ]
+   }
+  },
+  {
+   "id": "SB-PLACE-002",
+   "area": "Placing and editing",
+   "behaviour": "A trap can be placed at a chosen checkpoint instead of where the porter stands.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#traps-and-triggers; 628c0a7; game-free tests only",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-001"
+   ],
+   "acceptance": "A spawn trap at checkpoint 1 is in the draft as one trigger.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-PLACE-002",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit cp 10",
+     "puppet.job edit spawn 9 2 1 0 3 0 5 1"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.triggers",
+      "expect": {
+       "path": "strandbox.triggers",
+       "op": "==",
+       "value": 1
+      }
+     },
+     {
+      "read": "status:strandbox.valid",
+      "expect": {
+       "path": "strandbox.valid",
+       "op": "==",
+       "value": true
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ]
+   }
+  },
+  {
+   "id": "SB-PLACE-003",
+   "area": "Placing and editing",
+   "behaviour": "A place can be typed as coordinates or taken from an area's centre.",
+   "status": "Designed",
+   "evidence": "docs/design/boss-trap-options.md#placement (`at`)",
+   "value": 1,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-001"
+   ],
+   "acceptance": "A trap placed at area 1's centre has the centre's coordinates in the draft.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ],
+   "row": {
+    "id": "SB-PLACE-003",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit area 30"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "jobdoc",
+      "expect": {
+       "json_line": "JOBDOC",
+       "path": "triggers[0].do[0].spawn.at",
+       "op": "near_m",
+       "value": [
+        1134,
+        301,
+        2
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-PLACE-004",
+   "area": "Placing and editing",
+   "behaviour": "The player places an item where the camera aims, up to 100 m away, without walking there.",
+   "status": "Not started",
+   "evidence": "no camera-ray read in the mod (groundz casts only a vertical ray)",
+   "value": 3,
+   "size": "L",
+   "deps": [
+    "SB-PLACE-001"
+   ],
+   "acceptance": "An item placed by aim lands within 2 m of the aimed ground point.",
+   "matrix": false,
+   "needs_read": [
+    "aimpoint",
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-PLACE-005",
+   "area": "Placing and editing",
+   "behaviour": "While a draft is open its places (start, finish, checkpoints, areas, traps; the nearest 16) are HUD markers.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop checked the places on the HUD)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-001"
+   ],
+   "acceptance": "With one checkpoint and one area the editor reports at least two marks.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-PLACE-005",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit cp 10",
+     "puppet.job edit area 30",
+     "puppet.job edit show"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.marks",
+      "expect": {
+       "path": "strandbox.marks",
+       "op": ">=",
+       "value": 2
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ]
+   }
+  },
+  {
+   "id": "SB-PLACE-006",
+   "area": "Placing and editing",
+   "behaviour": "A see-through preview (ghost) of the asset itself stands at its place before the player confirms it.",
+   "status": "Needs research",
+   "evidence": "no known way to draw a model without making the actor; a preview could be the real actor held calm (SB-BOSS-016)",
+   "value": 2,
+   "size": "XL",
+   "deps": [
+    "SB-ENEMY-012",
+    "SB-BOSS-016"
+   ],
+   "acceptance": "The preview actor exists, does not attack (blood unchanged over 30 s) and is gone at confirm or cancel.",
+   "matrix": false,
+   "needs_read": [
+    "porterstate",
+    "spawnmembers"
+   ]
+  },
+  {
+   "id": "SB-PLACE-007",
+   "area": "Placing and editing",
+   "behaviour": "Every spawn is put on the ground under its point (highest surface at most 60 m above the given height).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md); 85fbeac, 33ef228",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "The ground read at the known open-ground point is 149.8 m (+-1 m).",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-PLACE-007",
+    "setup": [
+     "puppet.ride goto 1134 301 151"
+    ],
+    "wait_s": 2,
+    "asserts": [
+     {
+      "read": "groundz 1134 301",
+      "expect": {
+       "line": "^GROUNDZ \\S+ \\S+ (148\\.[89]|149\\.\\d|150\\.[0-8])",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": []
+   }
+  },
+  {
+   "id": "SB-PLACE-008",
+   "area": "Placing and editing",
+   "behaviour": "A trap may keep the given height instead (`ground=keep`) for a roof or a bridge.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (BTs and Cliff only; other kinds refuse it)",
+   "value": 1,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-007"
+   ],
+   "acceptance": "A gazer placed 20 m above the ground with ground=keep keeps its group point.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-PLACE-008",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn gazer 1 1134 301 170 ground=keep tag 81"
+    ],
+    "wait_s": 5,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ gazer x1 alive .* at 1134\\.0 301\\.0 170\\.0 .*ground=keep",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-PLACE-009",
+   "area": "Placing and editing",
+   "behaviour": "Each placed item has a facing (yaw 0..359) that the player turns with Left/Right.",
+   "status": "Built not live",
+   "evidence": "yaw for guns, launchers, tanks and planes (trapopts.h); boss and enemy facing missing; game-free tests only",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-001"
+   ],
+   "acceptance": "A gun placed with yaw=90 faces 90 +-5 degrees.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ],
+   "row": {
+    "id": "SB-PLACE-009",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn gun_ww1 1 1176 336 yaw=90 tag 82"
+    ],
+    "wait_s": 8,
+    "asserts": [
+     {
+      "read": "spawnmembers tag 82",
+      "expect": {
+       "json_line": "SPAWNMEMBERS",
+       "path": "members[0].yaw",
+       "op": "near",
+       "value": [
+        90,
+        5
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-PLACE-010",
+   "area": "Placing and editing",
+   "behaviour": "A placed checkpoint can be moved to where the porter stands, or one earlier or later.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#points-and-areas; game-free tests only",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-001"
+   ],
+   "acceptance": "Checkpoint 1 moved here keeps the count at one and the draft valid.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-PLACE-010",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit cp 10",
+     "puppet.ride goto 1150 301 151",
+     "puppet.job edit cphere 1"
+    ],
+    "wait_s": 4,
+    "asserts": [
+     {
+      "read": "status:strandbox.checkpoints",
+      "expect": {
+       "path": "strandbox.checkpoints",
+       "op": "==",
+       "value": 1
+      }
+     },
+     {
+      "read": "status:strandbox.valid",
+      "expect": {
+       "path": "strandbox.valid",
+       "op": "==",
+       "value": true
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ]
+   }
+  },
+  {
+   "id": "SB-PLACE-011",
+   "area": "Placing and editing",
+   "behaviour": "Any placed item (trap, area, asset, route node) can be picked up and put down elsewhere.",
+   "status": "Not started",
+   "evidence": "only checkpoints move today",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-PLACE-017"
+   ],
+   "acceptance": "A trap moved 30 m keeps its options and trigger and has the new place.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-PLACE-012",
+   "area": "Placing and editing",
+   "behaviour": "Checkpoints, areas and triggers can be deleted (0: the nearest or the last).",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#pages; game-free tests only",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-001"
+   ],
+   "acceptance": "An area placed then deleted leaves none.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-PLACE-012",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit area 30",
+     "puppet.job edit areadel 0"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.areas",
+      "expect": {
+       "path": "strandbox.areas",
+       "op": "==",
+       "value": 0
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ]
+   }
+  },
+  {
+   "id": "SB-PLACE-013",
+   "area": "Placing and editing",
+   "behaviour": "Undo takes back the last change; Strandbox keeps the last 32.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#pages; jobeditor-test mutant STRANDBOX_UNDO_KEEPS; live use unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-001"
+   ],
+   "acceptance": "A checkpoint added then undone leaves none.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-PLACE-013",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit cp 10",
+     "puppet.job edit undo"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.checkpoints",
+      "expect": {
+       "path": "strandbox.checkpoints",
+       "op": "==",
+       "value": 0
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ]
+   }
+  },
+  {
+   "id": "SB-PLACE-014",
+   "area": "Placing and editing",
+   "behaviour": "Redo puts back what undo took, until the next new change.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-013"
+   ],
+   "acceptance": "Add, undo, redo leaves one checkpoint.",
+   "matrix": false,
+   "needs_read": [
+    "edit redo"
+   ],
+   "row": {
+    "id": "SB-PLACE-014",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit cp 10",
+     "puppet.job edit undo",
+     "puppet.job edit redo"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.checkpoints",
+      "expect": {
+       "path": "strandbox.checkpoints",
+       "op": "==",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-PLACE-015",
+   "area": "Placing and editing",
+   "behaviour": "A placed item is copied with all its options and pasted where the porter stands.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-PLACE-017"
+   ],
+   "acceptance": "Copy trap 1, paste: two spawn triggers with the same options at two places.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-PLACE-016",
+   "area": "Placing and editing",
+   "behaviour": "Several items form a group (prefab) that is moved, copied, rotated or saved for other jobs as one.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "L",
+   "deps": [
+    "SB-PLACE-015",
+    "SB-PLACE-018"
+   ],
+   "acceptance": "A saved group of three traps pasted into a new draft gives three triggers with the same offsets.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-PLACE-017",
+   "area": "Placing and editing",
+   "behaviour": "The player selects one item (the nearest, or cycles through them), shown by a highlighted marker, and every edit applies to it.",
+   "status": "Not started",
+   "evidence": "today rows take an item number (0: the nearest or the last)",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-PLACE-005"
+   ],
+   "acceptance": "Selecting cycles through the items; the selected id is reported.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-PLACE-018",
+   "area": "Placing and editing",
+   "behaviour": "Every item inside a circle or box around the porter is selected at once.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-PLACE-017"
+   ],
+   "acceptance": "A 50 m selection holds exactly the items placed inside it.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-PLACE-019",
+   "area": "Placing and editing",
+   "behaviour": "A group's members stand on a ring of `spread` m around the place.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (ring placements throughout the showcase scenes); docs/reference/features/spawn-registry.md",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "Three titans on hold with spread 30 stand at distinct points within 40 m of the place.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-PLACE-019",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn titan 3 1176 336 hold spread 30 tag 83"
+    ],
+    "wait_s": 20,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ titan x3 alive 3/3 alive",
+       "op": "count>=",
+       "value": 1
+      }
+     },
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=titan].position",
+       "op": "all_within_m",
+       "value": [
+        1176,
+        336,
+        45
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-PLACE-020",
+   "area": "Placing and editing",
+   "behaviour": "Formations line, grid, scatter in a radius and a list of points.",
+   "status": "Designed",
+   "evidence": "docs/design/boss-trap-options.md#placement (`formation`: ring built, the rest missing)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-019"
+   ],
+   "acceptance": "Five MULEs in a line of spread 4 stand on one line, 4 m apart (+-1 m).",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ],
+   "row": {
+    "id": "SB-PLACE-020",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn mule 5 1176 336 formation=line spread 4 tag 84"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "spawnmembers tag 84",
+      "expect": {
+       "json_line": "SPAWNMEMBERS",
+       "path": "members[*].position",
+       "op": "collinear_spacing_m",
+       "value": [
+        4,
+        1
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-PLACE-021",
+   "area": "Placing and editing",
+   "behaviour": "Any option of a placed trap can be changed after placing (spawn option of trigger N).",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#traps-and-triggers (`spawnopt`); 628c0a7; game-free tests only",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-002"
+   ],
+   "acceptance": "Setting move.radius on trigger 1 keeps the draft valid and marks it format 3.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ],
+   "row": {
+    "id": "SB-PLACE-021",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit cp 10",
+     "puppet.job edit spawn 9 2 0 0 3 0 5 0",
+     "puppet.job edit spawnopt 1 move.radius 25"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.valid",
+      "expect": {
+       "path": "strandbox.valid",
+       "op": "==",
+       "value": true
+      }
+     },
+     {
+      "read": "jobdoc",
+      "expect": {
+       "json_line": "JOBDOC",
+       "path": "format",
+       "op": "==",
+       "value": 3
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-PLACE-022",
+   "area": "Placing and editing",
+   "behaviour": "Checkpoints and other items can be renamed with typed text.",
+   "status": "Not started",
+   "evidence": "listed as not done in docs/players/strandbox.md#limits",
+   "value": 1,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-017"
+   ],
+   "acceptance": "A renamed checkpoint shows the new name in the document.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-PLACE-023",
+   "area": "Placing and editing",
+   "behaviour": "Items are placed along the recorded line: every N m, or at each checkpoint, with one action.",
+   "status": "Designed",
+   "evidence": "docs/design/boss-trap-options.md#future-structures-and-props (line points as anchors)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-PATH-001",
+    "SB-ASSET-001"
+   ],
+   "acceptance": "A 300 m line with \"every 50 m\" gives six placements on the line (+-2 m).",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-PLACE-024",
+   "area": "Placing and editing",
+   "behaviour": "The job's line is recorded by walking, driving or riding (K), with corridor width, grace and finish radius.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#strandbox (live 2026-11-23)",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-001"
+   ],
+   "acceptance": "A 60 m walk while recording gives a line of at least 40 m.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-PLACE-024",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit rec start",
+     "pad key W 10000",
+     "puppet.job edit rec stop"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.line_m",
+      "expect": {
+       "path": "strandbox.line_m",
+       "op": ">=",
+       "value": 40
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-001",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Titans, whales, octopuses and quads are placed anywhere at will as keyed fights, several of each at once.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md); STATUS.md#enemies-weather-and-fights (Several bosses at once)",
+   "value": 3,
+   "size": "M",
+   "deps": [],
+   "acceptance": "One of each catcher boss is alive at its place at the same time.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-001",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawnmode on",
+     "spawn titan 1 1176 336 hold tag 1",
+     "spawn whale 1 1250 276 hold tag 2",
+     "spawn octopus 1 1201 313 hold tag 3",
+     "spawn quad 1 1162 331 hold tag 4"
+    ],
+    "wait_s": 40,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ (titan|whale|octopus|quad) x1 alive 1/1 alive",
+       "op": "count>=",
+       "value": 4
+      }
+     },
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=titan|whale|catcher|quad]",
+       "op": "count>=",
+       "value": 4
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all",
+     "spawnmode off"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-002",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "The ghost (the grabbing catcher) is placed at will, one at a time; its encounter ends once the porter is free.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md); docs/reference/features/spawn-registry.md#kinds",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "A ghost placed at the porter grabs him (caught) and its group is gone once he is free.",
+   "matrix": false,
+   "needs_read": [
+    "porterstate"
+   ],
+   "row": {
+    "id": "SB-ENEMY-002",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "godmode off",
+     "spawn ghost 1 1134 305 tag 5"
+    ],
+    "wait_s": 40,
+    "asserts": [
+     {
+      "read": "porterstate",
+      "expect": {
+       "json_line": "PORTER",
+       "path": "caught_seen",
+       "op": "==",
+       "value": true
+      }
+     },
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ ghost x1 gone",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-ENEMY-003",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Gazers, catcher jellyfish and BT areas (rain and gazers) are placed at will.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (gazer 40, jellyfish 30 and a BT area alive together)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "40 gazers and 30 jellyfish are alive at once.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-003",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn gazer 40 1176 336 tag 6",
+     "spawn jellyfish 30 1134 340 tag 7"
+    ],
+    "wait_s": 20,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ gazer x40 alive 40/40 alive",
+       "op": "count>=",
+       "value": 1
+      }
+     },
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ jellyfish x30 alive 30/30 alive",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-004",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "BT hands come at a point inside a BT area (the game's own hands through a hunting gazer).",
+   "status": "Built not live",
+   "evidence": "docs/reference/features/spawn-registry.md#kinds (live through `huntnear` 2026-11-25, not yet through the registry)",
+   "value": 2,
+   "size": "L",
+   "deps": [
+    "SB-ENEMY-003"
+   ],
+   "acceptance": "Inside a registered BT area the hands group reaches alive within 60 s; outside one it is refused with its reason.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-004",
+    "setup": [
+     "puppet.ride goto 668 252 160",
+     "spawn hands 1 668 255 tag 8"
+    ],
+    "wait_s": 65,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ hands x1 (alive|gone)",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-005",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "MULEs, Demens and friendly MULEs are placed at will, camp-less.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "20 MULEs and 20 Demens are alive at once.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-005",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn mule 20 1176 336 tag 9",
+     "spawn demens 20 1134 340 tag 10"
+    ],
+    "wait_s": 20,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ mule x20 alive 20/20 alive",
+       "op": "count>=",
+       "value": 1
+      }
+     },
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ demens x20 alive 20/20 alive",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-006",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Cliff's soldiers of every era (WW1, WW2, Vietnam, Afghanistan) are placed at will, made at their point.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md); 4d77323",
+   "value": 3,
+   "size": "M",
+   "deps": [],
+   "acceptance": "Three soldiers of each era are alive together.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-006",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn soldier 3 1176 336 tag 11",
+     "spawn soldier_ww2 3 1134 340 tag 12",
+     "spawn soldier_vn 3 1100 320 tag 13",
+     "spawn soldier_afg 3 1150 280 tag 14"
+    ],
+    "wait_s": 30,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ soldier(_ww2|_vn|_afg)? x3 alive 3/3 alive",
+       "op": "count>=",
+       "value": 4
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-007",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Higgs is placed at will with his own weapons and battle ring.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (own weapons from the beach area file)",
+   "value": 3,
+   "size": "M",
+   "deps": [],
+   "acceptance": "Higgs is alive at his place.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-007",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn higgs 1 1176 336 tag 15"
+    ],
+    "wait_s": 20,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ higgs x1 alive 1/1 alive",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-008",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Cliff (WW1, WW2, Vietnam) is placed at will from his locator.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md)",
+   "value": 2,
+   "size": "M",
+   "deps": [],
+   "acceptance": "Cliff is alive at his place.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-008",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn cliff 1 1176 336 tag 16"
+    ],
+    "wait_s": 20,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ cliff x1 alive 1/1 alive",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-009",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Guns, shell launchers, the tank and airplanes of the war scenes are placed at will.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (gun_rubber and the WW2/Vietnam guns: unknown)",
+   "value": 2,
+   "size": "M",
+   "deps": [],
+   "acceptance": "A tank, a launcher and a WW1 airplane are alive together.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-009",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn tank 1 1176 336 tag 17",
+     "spawn launcher 1 1134 340 tag 18",
+     "spawn plane_ww1 1 1100 320 tag 19"
+    ],
+    "wait_s": 30,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ (tank|launcher|plane_ww1) x1 alive 1/1 alive",
+       "op": "count>=",
+       "value": 3
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-010",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Any mix of bosses and enemies is alive at once (a full showcase scene: 21 groups).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md)",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-001",
+    "SB-ENEMY-005",
+    "SB-ENEMY-006"
+   ],
+   "acceptance": "Titans, a quad, gazers and jellyfish are alive together.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-010",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawnmode on",
+     "spawn gazer 40 1134 340 tag 20",
+     "spawn jellyfish 30 1100 320 tag 21",
+     "spawn titan 10 1176 336 hold spread 60 tag 22",
+     "spawn quad 6 1150 280 hold spread 30 tag 23"
+    ],
+    "wait_s": 60,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ (gazer x40|jellyfish x30|titan x10|quad x6) alive",
+       "op": "count>=",
+       "value": 4
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all",
+     "spawnmode off"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-011",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Counts go up to each kind's own ceiling (gazers 256, keyed boss fights 64, a walking kind its id range), with the weapon-slot overflow and the larger MULE actor pool.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (160 MULEs and Demens with 205 overflow weapon slots; MULE actor pool 494)",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-005"
+   ],
+   "acceptance": "Three groups of 40 MULEs and 40 Demens are alive at once and the weapon slots read the overflow in use.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-011",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn mule 40 1176 336 tag 24",
+     "spawn mule 40 1134 340 tag 25",
+     "spawn mule 40 1100 320 tag 26",
+     "spawn demens 40 1150 280 tag 27"
+    ],
+    "wait_s": 60,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ (mule|demens) x40 alive 40/40 alive",
+       "op": "count>=",
+       "value": 4
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-012",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "With Strandbox open every kind is preloaded, so a group is in the world within 300 ms of the line.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (lab `spawnmode on`: 23 of 23 kinds in about 14 s; groups ready in 44-265 ms)",
+   "value": 3,
+   "size": "M",
+   "deps": [],
+   "acceptance": "After spawn mode settles, a titan group is alive 2 s after its line.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-012",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawnmode on",
+     "sleep 30",
+     "spawn titan 1 1176 336 tag 28"
+    ],
+    "wait_s": 2,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ titan x1 alive 1/1 alive",
+       "op": "count>=",
+       "value": 1
+      }
+     },
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^BOSSAPI titan: load ready .*held by the spawn mode",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all",
+     "spawnmode off"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-013",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Opening Strandbox (F6 or the menu) starts the spawn mode by itself.",
+   "status": "Built not live",
+   "evidence": "cf7d926; live 2026-11-25: the pad could not press F6, so it never opened (keyboard-only key): unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-UI-001"
+   ],
+   "acceptance": "Opening the editor shows the spawn mode held for every kind.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-013",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "sleep 30"
+    ],
+    "wait_s": 2,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "held by the spawn mode",
+       "op": "count>=",
+       "value": 10
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-014",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Closing Strandbox gives every preloaded file back, the shared units too.",
+   "status": "Built not live",
+   "evidence": "f3552b9 (a live run of 2026-11-25 found shared human units left loaded; fix not run live)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-013"
+   ],
+   "acceptance": "After spawnmode off and 10 s, no load is listed.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-014",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawnmode on",
+     "sleep 30",
+     "spawnmode off"
+    ],
+    "wait_s": 15,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^(SPAWNREG|BOSSAPI) \\S+: load (loading|ready)",
+       "op": "count==",
+       "value": 0
+      }
+     }
+    ],
+    "cleanup": []
+   }
+  },
+  {
+   "id": "SB-ENEMY-015",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Every group is given back in the frame its despawn arrives: humans, MULEs, BTs and bosses (bosses within about 70 ms).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (two titans, a whale and a quad despawned in 62-66 ms)",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "One second after `despawn all` no group is alive and the boss census is empty.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-015",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn titan 2 1176 336 hold tag 29",
+     "spawn mule 3 1134 340 tag 30",
+     "sleep 25",
+     "despawn all"
+    ],
+    "wait_s": 1,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ \\S+ x\\d+ (alive|placing|queued|releasing) ",
+       "op": "count==",
+       "value": 0
+      }
+     },
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors",
+       "op": "count==",
+       "value": 0
+      }
+     }
+    ],
+    "cleanup": []
+   }
+  },
+  {
+   "id": "SB-ENEMY-016",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Hands and the ghost are also given back at once.",
+   "status": "Needs research",
+   "evidence": "open research (2026-11-25); a release takes nothing back for hands (they are the game's own)",
+   "value": 1,
+   "size": "L",
+   "deps": [
+    "SB-ENEMY-004"
+   ],
+   "acceptance": "One second after the despawn the hunter crowd and the ghost actor are gone.",
+   "matrix": false,
+   "needs_read": [
+    "handsstate"
+   ]
+  },
+  {
+   "id": "SB-ENEMY-017",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "The Traps page lists every kind, with \"not available\" and the reason for a refused one.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#traps-and-triggers (\"not yet tried in the game\")",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-UI-004"
+   ],
+   "acceptance": "A spawn trap of each kind index 0..31 is accepted or refused with a reason; none fails silently.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-ENEMY-018",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "A group lives for N seconds (`until.seconds`) or until the porter is R m away (`until.far`), or to the run's end.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (until.seconds); until.far and until.after: built, game-free tests only",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-015"
+   ],
+   "acceptance": "A MULE group with until.seconds=20 is gone 25 s after it is alive; one with until.far=100 is gone after the porter moves 200 m away.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-018",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn mule 2 1176 336 until.seconds=20 tag 31",
+     "spawn mule 2 1134 340 until.far=100 tag 32",
+     "puppet.ride goto 1134 101 151"
+    ],
+    "wait_s": 30,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ mule x2 gone .*until\\.seconds=20",
+       "op": "count>=",
+       "value": 1
+      }
+     },
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ mule x2 gone .*until\\.far=100",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-019",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "A beaten group comes back after N seconds, at most M times (`respawn`).",
+   "status": "Built not live",
+   "evidence": "560b4b6; game-free tests only",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-018"
+   ],
+   "acceptance": "A MULE group killed once is placed again 10 s later.",
+   "matrix": false,
+   "needs_read": [
+    "killgroup"
+   ],
+   "row": {
+    "id": "SB-ENEMY-019",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn mule 1 1176 336 respawn.times=1 respawn.seconds=10 tag 33",
+     "sleep 10",
+     "killgroup tag 33"
+    ],
+    "wait_s": 15,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ mule x1 alive .*owner 33",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-ENEMY-020",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "A trap sends waves: the group again every N seconds, M times.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (three waves of titans 20 s apart, each ready in 182-241 ms)",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-012"
+   ],
+   "acceptance": "With wave.count=3 wave.every=20 three groups of the trap have been placed after 45 s.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-020",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn soldier 2 1176 336 wave.count=3 wave.every=20 tag 34"
+    ],
+    "wait_s": 50,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ soldier x2 \\S+ .*owner 34",
+       "op": "count>=",
+       "value": 3
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-ENEMY-021",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "A boss appears the game's own way (tar, emergence) or instantly, by choice (`style`).",
+   "status": "Needs research",
+   "evidence": "docs/design/boss-trap-options.md#spawn-style (the appearance is AI data)",
+   "value": 1,
+   "size": "XL",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "With style=native the boss's appear task runs before it is fighting.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ]
+  },
+  {
+   "id": "SB-ENEMY-022",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Life of MULEs, Demens, soldiers, gazers and Higgs is a percentage of their own (`life`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (soldier 300 %, gazer 50 %, Higgs 150 %); 682fb6a",
+   "value": 3,
+   "size": "M",
+   "deps": [],
+   "acceptance": "Soldiers with life=300 read three times their full life.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ],
+   "row": {
+    "id": "SB-ENEMY-022",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn soldier 3 1176 336 life=300 tag 35"
+    ],
+    "wait_s": 15,
+    "asserts": [
+     {
+      "read": "spawnmembers tag 35",
+      "expect": {
+       "json_line": "SPAWNMEMBERS",
+       "path": "members[*].life.full",
+       "op": "all>=",
+       "value": 6000
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-ENEMY-023",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "The weapon of MULEs, Demens and soldiers is chosen (`weapon`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md); c63144a",
+   "value": 2,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A soldier group with the WW2 rifle carries that weapon id.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ],
+   "row": {
+    "id": "SB-ENEMY-023",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn soldier 2 1176 336 weapon=0x4f tag 36"
+    ],
+    "wait_s": 15,
+    "asserts": [
+     {
+      "read": "spawnmembers tag 36",
+      "expect": {
+       "json_line": "SPAWNMEMBERS",
+       "path": "members[*].weapon",
+       "op": "all==",
+       "value": "0x4f"
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-ENEMY-024",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "The walking speed of MULEs, Demens and soldiers is a percentage (`speed`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (MULEs at 200 %); 682fb6a",
+   "value": 2,
+   "size": "S",
+   "deps": [],
+   "acceptance": "MULEs with speed=200 read a velocity multiplier of 2.0.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ],
+   "row": {
+    "id": "SB-ENEMY-024",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn mule 3 1176 336 speed=200 tag 37"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "spawnmembers tag 37",
+      "expect": {
+       "json_line": "SPAWNMEMBERS",
+       "path": "members[*].speed",
+       "op": "all==",
+       "value": 2.0
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-ENEMY-025",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "MULEs that do not steal cargo (`steal=false`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md); a1f31d8",
+   "value": 2,
+   "size": "S",
+   "deps": [],
+   "acceptance": "MULEs with steal=false read MuleType 2.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ],
+   "row": {
+    "id": "SB-ENEMY-025",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn mule 3 1176 336 steal=false tag 38"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "spawnmembers tag 38",
+      "expect": {
+       "json_line": "SPAWNMEMBERS",
+       "path": "members[*].mule_type",
+       "op": "all==",
+       "value": 2
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-ENEMY-026",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Walking kinds start alert, searching for the porter (`aware=alert`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (Demens 3 of 3 alerted)",
+   "value": 2,
+   "size": "L",
+   "deps": [],
+   "acceptance": "Each member reads alerted.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ],
+   "row": {
+    "id": "SB-ENEMY-026",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn demens 3 1176 336 aware=alert tag 39"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "spawnmembers tag 39",
+      "expect": {
+       "json_line": "SPAWNMEMBERS",
+       "path": "members[*].ai",
+       "op": "all==",
+       "value": "alert"
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-ENEMY-027",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Walking kinds start asleep and wake when the porter comes within the engage distance (`aware=calm`, `move.engage`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (WW2 soldiers 3 of 3 asleep; the wake not checked: unknown)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-026"
+   ],
+   "acceptance": "Members read asleep with the porter 200 m away and awake after he comes within 20 m.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ],
+   "row": {
+    "id": "SB-ENEMY-027",
+    "setup": [
+     "puppet.ride goto 1134 101 151",
+     "spawn soldier_ww2 3 1176 336 aware=calm move.engage=20 tag 40",
+     "sleep 10",
+     "puppet.ride goto 1176 320 151"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "spawnmembers tag 40",
+      "expect": {
+       "json_line": "SPAWNMEMBERS",
+       "path": "members[*].ai",
+       "op": "all==",
+       "value": "awake"
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-ENEMY-028",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Walking kinds that never attack unless hurt (`target=none`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (soldiers asleep 3 of 3)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-027"
+   ],
+   "acceptance": "Members read asleep and the porter's blood is unchanged over 30 s at 15 m.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers",
+    "porterstate"
+   ]
+  },
+  {
+   "id": "SB-ENEMY-029",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Walking kinds stay at their point and attack only within the engage distance (`target=point`).",
+   "status": "Needs research",
+   "evidence": "docs/reference/features/spawn-registry.md (ranged attacks on a porter in sight cannot be held back)",
+   "value": 2,
+   "size": "L",
+   "deps": [
+    "SB-PATH-003"
+   ],
+   "acceptance": "With the porter at 60 m and engage 20 m, no shot hits him over 30 s.",
+   "matrix": false,
+   "needs_read": [
+    "porterstate",
+    "spawnmembers"
+   ]
+  },
+  {
+   "id": "SB-ENEMY-030",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "A detection scale (`detect`) for how far an enemy notices the porter.",
+   "status": "Needs research",
+   "evidence": "docs/reference/features/spawn-registry.md (perception range not researched; gazer byte +0x1a8 not decoded)",
+   "value": 1,
+   "size": "L",
+   "deps": [],
+   "acceptance": "At detect=50 an unaware member notices the porter only within half its normal distance.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ]
+  },
+  {
+   "id": "SB-ENEMY-031",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Damage an enemy or boss does to the porter is a percentage (`damage`).",
+   "status": "Needs research",
+   "evidence": "docs/reference/features/spawn-registry.md (attacker of a DamageInfo not established)",
+   "value": 2,
+   "size": "L",
+   "deps": [],
+   "acceptance": "At damage=50 one soldier hit costs half the blood of a hit at 100.",
+   "matrix": false,
+   "needs_read": [
+    "porterstate"
+   ]
+  },
+  {
+   "id": "SB-ENEMY-032",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Soldiers call their own reinforcements; their count is an option.",
+   "status": "Needs research",
+   "evidence": "docs/reference/features/spawn-registry.md (whether camp-less soldiers ever ask is unknown)",
+   "value": 1,
+   "size": "L",
+   "deps": [
+    "SB-ENEMY-006"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-ENEMY-033",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "MULEs patrol in their trucks.",
+   "status": "Needs research",
+   "evidence": "docs/design/boss-trap-options.md#mules-and-demens (riders are a truck's child entities)",
+   "value": 2,
+   "size": "XL",
+   "deps": [
+    "SB-ENEMY-005"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-ENEMY-034",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "Gazer density of a BT area and the gazers' own hold and route.",
+   "status": "Needs research",
+   "evidence": "docs/design/boss-trap-options.md#bts (gazer movement not read)",
+   "value": 1,
+   "size": "L",
+   "deps": [
+    "SB-ENEMY-003"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-ENEMY-035",
+   "area": "Enemies and bosses: kinds, counts, speed",
+   "behaviour": "The first trap rows: a catcher boss trap near a BT area (any, octopus, quad) and a MULE trap of 1 to 8.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-23); VERIFICATION.md#strandbox (live 2026-11-23)",
+   "value": 2,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A MULE trap row adds one trigger to the draft.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-ENEMY-035",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit cp 10",
+     "puppet.job edit mule 2 2 1 0 0"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.triggers",
+      "expect": {
+       "path": "strandbox.triggers",
+       "op": "==",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-001",
+   "area": "Boss options",
+   "behaviour": "A titan holds its place on its own ring route.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (six held titans 13-15 m from their points)",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "A held titan is within 20 m of its point after 90 s.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-001",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn titan 1 1176 336 hold tag 41"
+    ],
+    "wait_s": 90,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=titan].position",
+       "op": "all_within_m",
+       "value": [
+        1176,
+        336,
+        20
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-002",
+   "area": "Boss options",
+   "behaviour": "A whale holds its place within its radius, also in its attack.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (held within 10 m; in an earlier run held whales reached the 80 m clamp edge in their attack)",
+   "value": 3,
+   "size": "L",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "A held whale is within 12 m of its point after 90 s.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-002",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn whale 1 1250 276 hold tag 42"
+    ],
+    "wait_s": 90,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=whale].position",
+       "op": "all_within_m",
+       "value": [
+        1250,
+        276,
+        12
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-003",
+   "area": "Boss options",
+   "behaviour": "An octopus holds its place.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md)",
+   "value": 3,
+   "size": "L",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "A held octopus is within 12 m of its point after 90 s.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-003",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn octopus 1 1201 313 hold tag 43"
+    ],
+    "wait_s": 90,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=catcher].position",
+       "op": "all_within_m",
+       "value": [
+        1201,
+        313,
+        12
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-004",
+   "area": "Boss options",
+   "behaviour": "A quad holds its place and keeps its fight while the porter is up to 400 m away.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (held 1.5 min; abandon distance 140 to 400 m)",
+   "value": 3,
+   "size": "L",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "A held quad is within 12 m of its point after 90 s and still fighting with the porter 200 m away.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-004",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn quad 1 1162 331 hold tag 44",
+     "puppet.ride goto 1134 101 151"
+    ],
+    "wait_s": 90,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=quad].position",
+       "op": "all_within_m",
+       "value": [
+        1162,
+        331,
+        12
+       ]
+      }
+     },
+     {
+      "read": "bosses",
+      "expect": {
+       "line": "^BOSSAPI \\S+ quad fighting",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-005",
+   "area": "Boss options",
+   "behaviour": "The ghost holds its place.",
+   "status": "Built not live",
+   "evidence": "docs/design/boss-trap-options.md#targeting-and-pathing; game-free tests only",
+   "value": 1,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-002"
+   ],
+   "acceptance": "A held ghost is within 12 m of its point after 60 s.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-005",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "godmode on",
+     "spawn ghost 1 1201 313 hold tag 45"
+    ],
+    "wait_s": 60,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=ghost].position",
+       "op": "all_within_m",
+       "value": [
+        1201,
+        313,
+        12
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all",
+     "godmode off"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-006",
+   "area": "Boss options",
+   "behaviour": "The hold radius is an option (1..500 m).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (move.radius=30)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-BOSS-002"
+   ],
+   "acceptance": "An octopus held with move.radius=30 stays within 32 m of its point.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-006",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn octopus 1 1201 313 hold move.radius=30 tag 46"
+    ],
+    "wait_s": 90,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=catcher].position",
+       "op": "all_within_m",
+       "value": [
+        1201,
+        313,
+        32
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-007",
+   "area": "Boss options",
+   "behaviour": "A titan sets off towards the porter (`toward`).",
+   "status": "Built not live",
+   "evidence": "docs/design/boss-trap-options.md#targeting-and-pathing; titan traps with path=toward; live result unknown",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "A titan placed 50 m away is closer to the porter after 30 s.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-007",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn titan 1 1176 336 toward tag 47"
+    ],
+    "wait_s": 30,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=titan].ai.titan_controller.target_distance",
+       "op": "<",
+       "value": 45
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-008",
+   "area": "Boss options",
+   "behaviour": "A titan follows the porter wherever he goes (`move.mode=follow`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (the titan closed on the porter)",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "Its distance to the porter falls over 30 s.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-008",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn titan 1 1176 336 move.mode=follow tag 48"
+    ],
+    "wait_s": 30,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=titan].ai.titan_controller.target_distance",
+       "op": "<",
+       "value": 45
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-009",
+   "area": "Boss options",
+   "behaviour": "A titan patrols a drawn route point by point.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (points 0 to 4 and back to 0); f17ff3f",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-PATH-001"
+   ],
+   "acceptance": "A route titan is within 15 m of each route point in turn within 3 min.",
+   "matrix": false,
+   "needs_read": [
+    "routelog"
+   ],
+   "row": {
+    "id": "SB-BOSS-009",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn titan 1 1176 336 move.mode=route move.route=r1 route.points=1176,336;1216,336;1216,376;1176,376 route.mode=loop tag 49"
+    ],
+    "wait_s": 180,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=titan].position",
+       "op": "visited_m",
+       "value": [
+        [
+         1176,
+         336
+        ],
+        [
+         1216,
+         336
+        ],
+        [
+         1216,
+         376
+        ],
+        [
+         1176,
+         376
+        ],
+        15
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-BOSS-010",
+   "area": "Boss options",
+   "behaviour": "Whales, octopuses, quads and the ghost come towards the porter or walk a route.",
+   "status": "Needs research",
+   "evidence": "docs/design/boss-trap-options.md#targeting-and-pathing (no path in their AI; the whale's paths are AI facts)",
+   "value": 1,
+   "size": "XL",
+   "deps": [
+    "SB-BOSS-009"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-BOSS-011",
+   "area": "Boss options",
+   "behaviour": "A boss's life is a percentage of its own (`life`, 10..1000 %).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (quad 200 %: 54000 to 108000); 1c2870f",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "A quad with life=200 reads a full life of at least 100000.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-011",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn quad 1 1162 331 hold life=200 tag 50"
+    ],
+    "wait_s": 30,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=quad].life.full",
+       "op": ">=",
+       "value": 100000
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-012",
+   "area": "Boss options",
+   "behaviour": "How far the porter may go before a boss gives its fight up (`tar.encounter`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (quad, whale, octopus read 400 m; a fight kept with the porter 300 m away: unknown)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-BOSS-011"
+   ],
+   "acceptance": "With tar.encounter=400 the octopus still fights with the porter 300 m away.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-012",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn octopus 1 1201 313 tar.encounter=400 tag 51",
+     "puppet.ride goto 1201 13 151"
+    ],
+    "wait_s": 30,
+    "asserts": [
+     {
+      "read": "bosses",
+      "expect": {
+       "line": "^BOSSAPI \\S+ octopus fighting",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-013",
+   "area": "Boss options",
+   "behaviour": "The radius of a boss's tar sea (`tar.annihilation`).",
+   "status": "Needs research",
+   "evidence": "docs/design/boss-trap-options.md#difficulty-and-world (T+0x84 is shared by the kind)",
+   "value": 1,
+   "size": "L",
+   "deps": [
+    "SB-BOSS-011"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-BOSS-014",
+   "area": "Boss options",
+   "behaviour": "A boss fight's own rain and fog are on or off per trap (`weather`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (weather=off: fog cleared)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "With weather=off the fight renews no rain: the environment reads no rain 60 s after it starts.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-014",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn octopus 1 1201 313 weather=off tag 52"
+    ],
+    "wait_s": 60,
+    "asserts": [
+     {
+      "read": "puppet.environment read",
+      "expect": {
+       "json_line": "ENVIRONMENT",
+       "path": "rain_from_map",
+       "op": "<=",
+       "value": 0
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-015",
+   "area": "Boss options",
+   "behaviour": "A boss sleeps until hit or until the porter comes within the engage distance (`aware=calm`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (octopus asleep, 0 m moved; the wake not checked: unknown)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "A calm octopus has not moved after 60 s with the porter 100 m away.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-015",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn octopus 1 1201 413 aware=calm move.engage=30 tag 53"
+    ],
+    "wait_s": 60,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=catcher].position",
+       "op": "all_within_m",
+       "value": [
+        1201,
+        413,
+        3
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-016",
+   "area": "Boss options",
+   "behaviour": "A boss never attacks unless hurt (`target=none`).",
+   "status": "Needs research",
+   "evidence": "docs/design/boss-trap-options.md (calm bosses: target none missing)",
+   "value": 1,
+   "size": "L",
+   "deps": [
+    "SB-BOSS-015"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-BOSS-017",
+   "area": "Boss options",
+   "behaviour": "A whale stays surfaced and out of flight (`kind.dive=false`, `kind.fly=false`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (dive and fly flags 0)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "The whale reads not diving and not flying over 60 s.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ]
+  },
+  {
+   "id": "SB-BOSS-018",
+   "area": "Boss options",
+   "behaviour": "A whale's attacks are chosen (tidal wave, tar beam, missiles, bombs).",
+   "status": "Needs research",
+   "evidence": "docs/design/boss-trap-options.md#kind-options",
+   "value": 1,
+   "size": "XL",
+   "deps": [
+    "SB-BOSS-017"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-BOSS-019",
+   "area": "Boss options",
+   "behaviour": "A quad's extra catchers are off (`kind.reinforce=false`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md); a1f31d8",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "Over 90 s of fight only one catcher actor of the quad exists.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-019",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn quad 1 1162 331 kind.reinforce=false tag 54"
+    ],
+    "wait_s": 90,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=quad]",
+       "op": "count==",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-BOSS-020",
+   "area": "Boss options",
+   "behaviour": "A catch never kills (`mercy`).",
+   "status": "Built not live",
+   "evidence": "a1f31d8 (live: shows only on a catch, not seen: unknown)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-001"
+   ],
+   "acceptance": "Caught by a mercy whale, the porter is never annihilated over 120 s and his blood stays above 0.",
+   "matrix": false,
+   "needs_read": [
+    "porterstate"
+   ],
+   "row": {
+    "id": "SB-BOSS-020",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "godmode off",
+     "spawn whale 1 1150 300 toward mercy=true tag 55"
+    ],
+    "wait_s": 120,
+    "asserts": [
+     {
+      "read": "porterstate",
+      "expect": {
+       "json_line": "PORTER",
+       "path": "annihilations",
+       "op": "==",
+       "value": 0
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-BOSS-021",
+   "area": "Boss options",
+   "behaviour": "A titan's body parts have their own life (`kind.parts`).",
+   "status": "Designed",
+   "evidence": "docs/design/boss-trap-options.md#kind-options (part lives read by bossstate)",
+   "value": 1,
+   "size": "M",
+   "deps": [
+    "SB-BOSS-011"
+   ],
+   "acceptance": "A titan with kind.parts=120 reads part lives 1.2 times the default.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-021",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn titan 1 1176 336 kind.parts=120 tag 56"
+    ],
+    "wait_s": 30,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=titan].part_lives[0].full",
+       "op": ">",
+       "value": 0
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-BOSS-022",
+   "area": "Boss options",
+   "behaviour": "A titan's phase is chosen, or it stays rooted while the tar is high.",
+   "status": "Needs research",
+   "evidence": "docs/design/boss-trap-options.md#kind-options (phase flags S+0x134; NoMovePumpTarLevel)",
+   "value": 1,
+   "size": "XL",
+   "deps": [
+    "SB-BOSS-021"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-BOSS-023",
+   "area": "Boss options",
+   "behaviour": "The engage distance of a held or routed titan (start and end move distances).",
+   "status": "Designed",
+   "evidence": "docs/design/boss-trap-options.md#targeting-and-pathing (private parameter copy)",
+   "value": 1,
+   "size": "L",
+   "deps": [
+    "SB-BOSS-011"
+   ],
+   "acceptance": "A titan with engage 40 reads start move distance 40.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-BOSS-023",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn titan 1 1176 336 hold move.engage=40 tag 57"
+    ],
+    "wait_s": 30,
+    "asserts": [
+     {
+      "read": "bossstate",
+      "expect": {
+       "json_line": "BOSSSTATE",
+       "path": "actors[kind=titan].ai.titan_controller.start_move_distance",
+       "op": "==",
+       "value": 40
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-BOSS-024",
+   "area": "Boss options",
+   "behaviour": "Higgs's battle ring (radius, points) and phase 0 or 1.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (ring 6, phase 1, life 150 %); c63144a",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-007"
+   ],
+   "acceptance": "Higgs with kind.ring=6 kind.phase=1 is alive and reads phase 1.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ]
+  },
+  {
+   "id": "SB-BOSS-025",
+   "area": "Boss options",
+   "behaviour": "Higgs in phase 2 and his phase changes; two Higgs at once.",
+   "status": "Needs research",
+   "evidence": "docs/design/boss-trap-options.md#soldiers-higgs-and-cliff (H2, H4)",
+   "value": 1,
+   "size": "L",
+   "deps": [
+    "SB-BOSS-024"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-BOSS-026",
+   "area": "Boss options",
+   "behaviour": "Cliff holds his battle points; Cliff with his soldiers from one trap.",
+   "status": "Needs research",
+   "evidence": "docs/design/boss-trap-options.md#soldiers-higgs-and-cliff (his locator's battle points)",
+   "value": 1,
+   "size": "L",
+   "deps": [
+    "SB-ENEMY-008",
+    "SB-TRIG-011"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-BOSS-027",
+   "area": "Boss options",
+   "behaviour": "A second ghost and a chosen hands radius.",
+   "status": "Needs research",
+   "evidence": "docs/reference/features/spawn-registry.md (pool 1; hunter area radius)",
+   "value": 1,
+   "size": "XL",
+   "deps": [
+    "SB-ENEMY-002",
+    "SB-ENEMY-004"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-BOSS-028",
+   "area": "Boss options",
+   "behaviour": "A launcher's or bomber's target area, a tank's movement and an airplane's route.",
+   "status": "Needs research",
+   "evidence": "docs/design/boss-trap-options.md#guns-launchers-tanks-and-planes",
+   "value": 1,
+   "size": "XL",
+   "deps": [
+    "SB-ENEMY-009"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-BOSS-029",
+   "area": "Boss options",
+   "behaviour": "One boss retreats (its own fight ends) instead of vanishing (`despawn=retreat`).",
+   "status": "Needs research",
+   "evidence": "docs/design/boss-trap-options.md#lifetime-and-respawn (ForceOrderToReturn ends every fight)",
+   "value": 1,
+   "size": "L",
+   "deps": [
+    "SB-ENEMY-015"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-BOSS-030",
+   "area": "Boss options",
+   "behaviour": "Every boss of more than four at once has its visual effects.",
+   "status": "Needs research",
+   "evidence": "docs/design/boss-trap-options.md#difficulty-and-world (no effect slot past the fourth, C7)",
+   "value": 1,
+   "size": "L",
+   "deps": [
+    "SB-ENEMY-010"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-PATH-001",
+   "area": "Movement, routes and targeting",
+   "behaviour": "A patrol route is recorded by walking it (`r1`..`r16`), with mode loop, pingpong or once.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#recording-a-line; 628c0a7; game-free tests only",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-PLACE-001"
+   ],
+   "acceptance": "A route walked for 60 m is kept in the draft with at least 2 points.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ],
+   "row": {
+    "id": "SB-PATH-001",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit rec path",
+     "pad key W 8000",
+     "puppet.job edit rec stop"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "jobdoc",
+      "expect": {
+       "json_line": "JOBDOC",
+       "path": "paths",
+       "op": "count==",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-PATH-002",
+   "area": "Movement, routes and targeting",
+   "behaviour": "MULEs, Demens and soldiers walk a drawn route by the game's forced destination.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (walking kinds on a route); 74797a2",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-PATH-001"
+   ],
+   "acceptance": "A soldier on a 4-point loop is within 5 m of each point in turn within 3 min.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ],
+   "row": {
+    "id": "SB-PATH-002",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn soldier 1 1176 336 move.mode=route move.route=r1 route.points=1176,336;1196,336;1196,356;1176,356 route.mode=loop tag 58"
+    ],
+    "wait_s": 180,
+    "asserts": [
+     {
+      "read": "spawnmembers tag 58",
+      "expect": {
+       "json_line": "SPAWNMEMBERS",
+       "path": "members[0].visited",
+       "op": "covers",
+       "value": 4
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-PATH-003",
+   "area": "Movement, routes and targeting",
+   "behaviour": "Walking kinds hold their place on a small loop (`hold`, radius 3 m by default).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (soldier hold loop of 4 nodes, 3 m)",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-006"
+   ],
+   "acceptance": "Held soldiers are within 8 m of the point after 60 s.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ],
+   "row": {
+    "id": "SB-PATH-003",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn soldier 3 1176 336 hold tag 59"
+    ],
+    "wait_s": 60,
+    "asserts": [
+     {
+      "read": "spawnmembers tag 59",
+      "expect": {
+       "json_line": "SPAWNMEMBERS",
+       "path": "members[*].position",
+       "op": "all_within_m",
+       "value": [
+        1176,
+        336,
+        8
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-PATH-004",
+   "area": "Movement, routes and targeting",
+   "behaviour": "Walking kinds follow the porter (`move.mode=follow`).",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (MULEs follow)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-005"
+   ],
+   "acceptance": "Following MULEs are within 15 m of the porter 30 s after he moved 50 m.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ],
+   "row": {
+    "id": "SB-PATH-004",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn mule 2 1140 301 move.mode=follow tag 60",
+     "sleep 10",
+     "puppet.ride goto 1134 351 151"
+    ],
+    "wait_s": 30,
+    "asserts": [
+     {
+      "read": "spawnmembers tag 60",
+      "expect": {
+       "json_line": "SPAWNMEMBERS",
+       "path": "members[*].porter_m",
+       "op": "all<=",
+       "value": 15
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-PATH-005",
+   "area": "Movement, routes and targeting",
+   "behaviour": "Walking kinds come at the porter from wherever they are (`toward`).",
+   "status": "Designed",
+   "evidence": "docs/design/boss-trap-options.md#mules-and-demens (toward missing)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-PATH-004"
+   ],
+   "acceptance": "MULEs placed 50 m away are within 20 m of the porter after 30 s.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ]
+  },
+  {
+   "id": "SB-PATH-006",
+   "area": "Movement, routes and targeting",
+   "behaviour": "Route modes pingpong and once.",
+   "status": "Built not live",
+   "evidence": "loop live 2026-11-25 (titan); pingpong and once game-free tests only",
+   "value": 1,
+   "size": "S",
+   "deps": [
+    "SB-PATH-002"
+   ],
+   "acceptance": "A once route ends at its last point and the member stays there.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ]
+  },
+  {
+   "id": "SB-PATH-007",
+   "area": "Movement, routes and targeting",
+   "behaviour": "A member on hold or route turns on the porter only within the engage distance.",
+   "status": "Built not live",
+   "evidence": "74797a2; game-free tests only",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-PATH-003"
+   ],
+   "acceptance": "With the porter at 60 m and engage 20 the member keeps its loop.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ]
+  },
+  {
+   "id": "SB-PATH-008",
+   "area": "Movement, routes and targeting",
+   "behaviour": "A trap hunts a chosen player: it is made only in that player's game (`games=player`).",
+   "status": "Built not live",
+   "evidence": "8e4ad8c; game-free tests only (the two-PC check is queued)",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-MODE-007"
+   ],
+   "acceptance": "In a two-copy convoy a trap with games=player NAME exists only in that player's copy.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-PATH-009",
+   "area": "Movement, routes and targeting",
+   "behaviour": "Inside one game an enemy targets another player's body, not only the local porter.",
+   "status": "Needs research",
+   "evidence": "research/multi-sam-targeting.md; the first live read (2026-11-25) found the hostility gate refuses the stand-in body",
+   "value": 3,
+   "size": "XL",
+   "deps": [
+    "SB-PATH-008"
+   ],
+   "acceptance": "A MULE told to target body 1 reads body 1 as its target with the bodies 200 m apart (far beyond any splash).",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-PATH-009",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "godmode on",
+     "puppet.double crowd 1",
+     "spawn mule 2 1160 300 tag 61",
+     "targetinfo 4",
+     "aitarget 61 1"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "targetinfo 4",
+      "expect": {
+       "line": "target body 1",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all",
+     "godmode off"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-PATH-010",
+   "area": "Movement, routes and targeting",
+   "behaviour": "A trap goes to the convoy member nearest its place (`games=nearest`).",
+   "status": "Designed",
+   "evidence": "docs/design/boss-trap-options.md#co-op-which-games-make-a-trap",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-MODE-007"
+   ],
+   "acceptance": "With members at 50 m and 250 m only the nearer copy makes it.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-PATH-011",
+   "area": "Movement, routes and targeting",
+   "behaviour": "Race and hostile traps go to the other runners' games (`games=rival`).",
+   "status": "Designed",
+   "evidence": "docs/design/boss-trap-options.md#co-op-which-games-make-a-trap",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-MODE-007",
+    "SB-MODE-003"
+   ],
+   "acceptance": "A rival trap set off by runner A exists only in runner B's copy.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-PATH-012",
+   "area": "Movement, routes and targeting",
+   "behaviour": "Soldiers start at their own point, not at the nearest loaded patrol path.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md); 4d77323 (borrows a loaded path's first nodes; a mod-owned path needs the registration research)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-006"
+   ],
+   "acceptance": "Soldiers spawned 50 m from any patrol path are within 10 m of their point 5 s after alive.",
+   "matrix": false,
+   "needs_read": [
+    "spawnmembers"
+   ]
+  },
+  {
+   "id": "SB-PATH-013",
+   "area": "Movement, routes and targeting",
+   "behaviour": "A route is drawn by dropping nodes one at a time (waypoints), not only by recording a walk.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-PATH-001"
+   ],
+   "acceptance": "Four nodes dropped give a route of four points.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-PATH-014",
+   "area": "Movement, routes and targeting",
+   "behaviour": "A route's nodes can be moved, inserted and deleted.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-PATH-013",
+    "SB-PLACE-017"
+   ],
+   "acceptance": "A deleted node leaves the route one point shorter.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-PATH-015",
+   "area": "Movement, routes and targeting",
+   "behaviour": "A route is drawn on the map view.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 1,
+   "size": "L",
+   "deps": [
+    "SB-UI-006"
+   ],
+   "acceptance": "A route drawn on the map is in the draft with the drawn points (+-2 m).",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-ASSET-001",
+   "area": "Structures, props and assets",
+   "behaviour": "One placement model for every asset family: bosses and enemies today, structures and props as further families.",
+   "status": "Built not live",
+   "evidence": "mod/assets.h, trapopts.h families; docs/design/boss-trap-options.md#future-structures-and-props; game-free tests only",
+   "value": 3,
+   "size": "M",
+   "deps": [],
+   "acceptance": "A placement of an unknown family is refused with its reason; an enemy placement is unchanged.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-ASSET-002",
+   "area": "Structures, props and assets",
+   "behaviour": "Game structures (postbox, bridge, ladder, generator, shelter, zipline...) are placed as job assets with a lifetime.",
+   "status": "Designed",
+   "evidence": "boss-trap-options.md#future-structures-and-props; backing: lab `construct TYPE` and received structures (STATUS.md#the-shared-world)",
+   "value": 3,
+   "size": "L",
+   "deps": [
+    "SB-ASSET-001"
+   ],
+   "acceptance": "A bridge asset placed by a trap exists at its place and is gone at the run's end.",
+   "matrix": false,
+   "needs_read": [
+    "structstate"
+   ]
+  },
+  {
+   "id": "SB-ASSET-003",
+   "area": "Structures, props and assets",
+   "behaviour": "The structure picker lists structures by name.",
+   "status": "Not started",
+   "evidence": "docs/reference/debug-menu.md#not-yet-implemented (\"Place any structure kind from a list\")",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-ASSET-002"
+   ],
+   "acceptance": "Every listed name maps to a structure type that builds.",
+   "matrix": false,
+   "needs_read": [
+    "structstate"
+   ]
+  },
+  {
+   "id": "SB-ASSET-004",
+   "area": "Structures, props and assets",
+   "behaviour": "A job's structures never stay in the player's save.",
+   "status": "Needs research",
+   "evidence": "how a structure placed by the game's path is kept out of the save: unknown",
+   "value": 3,
+   "size": "L",
+   "deps": [
+    "SB-ASSET-002"
+   ],
+   "acceptance": "After a job with a structure asset, a save and a reload, the structure is not there.",
+   "matrix": false,
+   "needs_read": [
+    "structstate"
+   ]
+  },
+  {
+   "id": "SB-ASSET-005",
+   "area": "Structures, props and assets",
+   "behaviour": "Cargo and material crates lie in the world as job props (to fetch, to protect, as cover).",
+   "status": "Designed",
+   "evidence": "backing: `cargo.bytype`, `porter.material` (docs/reference/debug-menu.md#material-crates-and-cargo-by-type)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-ASSET-001"
+   ],
+   "acceptance": "A crate asset exists at its place until picked up or the run ends.",
+   "matrix": false,
+   "needs_read": [
+    "cargostate"
+   ]
+  },
+  {
+   "id": "SB-ASSET-006",
+   "area": "Structures, props and assets",
+   "behaviour": "Vehicles (truck, trike) are placed for a job.",
+   "status": "Designed",
+   "evidence": "backing: `vehicles.truck`, `vehicles.bike` (STATUS.md#player-tools, Experimental 2026-11-23)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-ASSET-001"
+   ],
+   "acceptance": "A truck asset exists at its place and is gone at the run's end.",
+   "matrix": false,
+   "needs_read": [
+    "vehiclestate"
+   ]
+  },
+  {
+   "id": "SB-ASSET-007",
+   "area": "Structures, props and assets",
+   "behaviour": "Signs and holograms are placed as job props.",
+   "status": "Not started",
+   "evidence": "group signs are In development (STATUS.md#the-shared-world)",
+   "value": 1,
+   "size": "M",
+   "deps": [
+    "SB-ASSET-001"
+   ],
+   "acceptance": "A sign asset is shown at its place.",
+   "matrix": false,
+   "needs_read": [
+    "structstate"
+   ]
+  },
+  {
+   "id": "SB-ASSET-008",
+   "area": "Structures, props and assets",
+   "behaviour": "Assets of a convoy job are made in every member's game, given back together.",
+   "status": "Designed",
+   "evidence": "boss-trap-options.md#future-structures-and-props (TrapCleared/TrapGone name a trap, not a kind)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-ASSET-002",
+    "SB-MODE-009"
+   ],
+   "acceptance": "A structure asset exists in both copies and is gone from both at the run's end.",
+   "matrix": false,
+   "needs_read": [
+    "structstate",
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-ASSET-009",
+   "area": "Structures, props and assets",
+   "behaviour": "A full map, terrain and building editor.",
+   "status": "Not started",
+   "evidence": "owner: only after bosses are perfect",
+   "value": 1,
+   "size": "XL",
+   "deps": [
+    "SB-ASSET-002"
+   ],
+   "acceptance": "Out of scope until then.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-CARGO-001",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "The job gives each runner cargo at the start (`start.give`).",
+   "status": "Built not live",
+   "evidence": "docs/reference/features/jobs.md#start (items with a known hash; no Strandbox row); game-free tests only",
+   "value": 2,
+   "size": "S",
+   "deps": [],
+   "acceptance": "Starting a job with give resins 2 adds two cases to the porter.",
+   "matrix": false,
+   "needs_read": [
+    "porterstate"
+   ]
+  },
+  {
+   "id": "SB-CARGO-002",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "Deliver N cases to the finish or a checkpoint.",
+   "status": "Built not live",
+   "evidence": "jobs.md#objectives-and-stages (count of carried cases); live unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A job with deliver 1 finishes when the porter enters the finish with a case.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-CARGO-002",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-deliver1",
+     "puppet.job go",
+     "puppet.ride goto 1176 336 151"
+    ],
+    "wait_s": 15,
+    "asserts": [
+     {
+      "read": "status:job.state",
+      "expect": {
+       "path": "job.state",
+       "op": "==",
+       "value": "finished"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-CARGO-003",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "Only the job's own cases count, tracked by record (not any cargo carried).",
+   "status": "Designed",
+   "evidence": "jobs.md#phase-2-spawners-and-the-catalogue",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-CARGO-001"
+   ],
+   "acceptance": "Carrying other cargo into the finish does not complete the objective.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-CARGO-003",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-owncases",
+     "puppet.job go"
+    ],
+    "wait_s": 15,
+    "asserts": [
+     {
+      "read": "status:job.state",
+      "expect": {
+       "path": "job.state",
+       "op": "!=",
+       "value": "finished"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-CARGO-004",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "The job's cargo is handed in at a terminal, as a real order.",
+   "status": "Needs research",
+   "evidence": "docs/ROADMAP.md#later (native custom orders: order cargo, state, terminal list)",
+   "value": 3,
+   "size": "XL",
+   "deps": [
+    "SB-CARGO-003"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-CARGO-005",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "Cargo lies at a place to fetch (fetch objective).",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-ASSET-005"
+   ],
+   "acceptance": "Picking up the job's crate completes the fetch objective.",
+   "matrix": false,
+   "needs_read": [
+    "cargostate"
+   ]
+  },
+  {
+   "id": "SB-CARGO-006",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "Rules on cargo damage and weight.",
+   "status": "Needs research",
+   "evidence": "jobs.md#restrictions (case damage not verified; load not read)",
+   "value": 2,
+   "size": "L",
+   "deps": [],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-CARGO-007",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "Carry at least N cases (`min_cases`).",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#rules; game-free tests only",
+   "value": 2,
+   "size": "S",
+   "deps": [],
+   "acceptance": "Starting with fewer cases than the rule is refused or fails with the reason.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-CARGO-007",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-mincases",
+     "puppet.job go"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "status:job.reason",
+      "expect": {
+       "path": "job.reason",
+       "op": "contains",
+       "value": "case"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-CARGO-008",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "A time limit (warn, fail or penalty).",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#rules; live unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A job with a 10 s limit fails 10 s after the go.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-CARGO-008",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-limit10",
+     "puppet.job go"
+    ],
+    "wait_s": 20,
+    "asserts": [
+     {
+      "read": "status:job.state",
+      "expect": {
+       "path": "job.state",
+       "op": "==",
+       "value": "failed"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-CARGO-009",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "Rules no vehicles, no death, never down, not caught, no fast travel (warn, fail or penalty).",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#rules (a race's no fast travel ran live 2026-11-23); others live unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A no-fast-travel job fails after a teleport of 500 m.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-CARGO-009",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-nofast",
+     "puppet.job go",
+     "sleep 6",
+     "puppet.ride goto 1634 301 151"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "status:job.state",
+      "expect": {
+       "path": "job.state",
+       "op": "==",
+       "value": "failed"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-CARGO-010",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "Standard orders of the save run as story jobs.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-23)",
+   "value": 2,
+   "size": "M",
+   "deps": [],
+   "acceptance": "A standard order story job loads and reads its order state.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-CARGO-010",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job story order-36330 coop"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "status:job.story.order_state",
+      "expect": {
+       "path": "job.story.order_state",
+       "op": "!=",
+       "value": "unread"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-CARGO-011",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "Premium orders and story missions run as story jobs.",
+   "status": "Designed",
+   "evidence": "STATUS.md#orders-races-and-jobs (Planned)",
+   "value": 2,
+   "size": "L",
+   "deps": [
+    "SB-CARGO-010"
+   ],
+   "acceptance": "unknown until designed in detail",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-CARGO-012",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "The clock and the next objective show in the caption while the job runs.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-23) (after the caption pacing fix)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "The running job reports elapsed time that grows.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-CARGO-012",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-reach1",
+     "puppet.job go"
+    ],
+    "wait_s": 12,
+    "asserts": [
+     {
+      "read": "status:job.elapsed_ms",
+      "expect": {
+       "path": "job.elapsed_ms",
+       "op": ">=",
+       "value": 5000
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-CARGO-013",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "Rules on vehicle kind, equipment, night or timefall only.",
+   "status": "Needs research",
+   "evidence": "jobs.md#restrictions (reads not confirmed)",
+   "value": 1,
+   "size": "L",
+   "deps": [],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-CARGO-014",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "Objectives reach checkpoints and follow the line.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-23)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A one-checkpoint job finishes when the porter reaches it.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-CARGO-014",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-reach1",
+     "puppet.job go",
+     "sleep 6",
+     "puppet.ride goto 1176 336 151"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "status:job.state",
+      "expect": {
+       "path": "job.state",
+       "op": "==",
+       "value": "finished"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-CARGO-015",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "Objectives survive N s and hold an area with N players.",
+   "status": "Built not live",
+   "evidence": "jobs.md#objectives-and-stages; game-free tests only; no Strandbox rows",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-TRIG-012"
+   ],
+   "acceptance": "A survive-20 job finishes 20 s after the go.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-CARGO-015",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-survive20",
+     "puppet.job go"
+    ],
+    "wait_s": 30,
+    "asserts": [
+     {
+      "read": "status:job.state",
+      "expect": {
+       "path": "job.state",
+       "op": "==",
+       "value": "finished"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-CARGO-016",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "Beat a trap: the job finishes once a spawn trap's groups are all beaten (`defeat`).",
+   "status": "Built not live",
+   "evidence": "560b4b6; catcher traps' defeat ran live 2026-11-23 (VERIFICATION.md#jobs (live 2026-11-23)); spawn traps game-free tests only",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-019"
+   ],
+   "acceptance": "A job whose stage needs trap t1 beaten finishes once its group is killed.",
+   "matrix": false,
+   "needs_read": [
+    "killgroup"
+   ],
+   "row": {
+    "id": "SB-CARGO-016",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-defeat",
+     "puppet.job go",
+     "sleep 10",
+     "killgroup tag 1"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "status:job.state",
+      "expect": {
+       "path": "job.state",
+       "op": "==",
+       "value": "finished"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-WORLD-001",
+   "area": "Weather, time and BT areas",
+   "behaviour": "Timefall for N s as a trigger's action, for every convoy member.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#traps-and-triggers; the `rain` command itself is live; the job action: live unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "Within 5 s of the trigger the environment reads rain.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-WORLD-001",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-rain",
+     "puppet.job go"
+    ],
+    "wait_s": 15,
+    "asserts": [
+     {
+      "read": "puppet.environment read",
+      "expect": {
+       "json_line": "ENVIRONMENT",
+       "path": "rain_from_map",
+       "op": ">",
+       "value": 0
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-WORLD-002",
+   "area": "Weather, time and BT areas",
+   "behaviour": "Weather kinds (clear, fog, heavy timefall, snow) as an action.",
+   "status": "Needs research",
+   "evidence": "docs/reference/debug-menu.md#not-yet-implemented (only timed rain known)",
+   "value": 2,
+   "size": "L",
+   "deps": [
+    "SB-WORLD-001"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-WORLD-003",
+   "area": "Weather, time and BT areas",
+   "behaviour": "The time of day is set as an action.",
+   "status": "Designed",
+   "evidence": "backing: the time setter of environment.h (used by the two-player link, live 2026-11-12)",
+   "value": 2,
+   "size": "M",
+   "deps": [],
+   "acceptance": "After the action the environment reads the asked hour (+-0.1 h).",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-WORLD-003",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-time",
+     "puppet.job go"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "puppet.environment read",
+      "expect": {
+       "json_line": "ENVIRONMENT",
+       "path": "hour",
+       "op": "near",
+       "value": [
+        21,
+        0.1
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-WORLD-004",
+   "area": "Weather, time and BT areas",
+   "behaviour": "The day and night cycle is stopped for the job.",
+   "status": "Needs research",
+   "evidence": "docs/reference/debug-menu.md#not-yet-implemented (switch known, uncalled)",
+   "value": 1,
+   "size": "M",
+   "deps": [
+    "SB-WORLD-003"
+   ],
+   "acceptance": "The hour read twice 60 s apart is the same.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-WORLD-005",
+   "area": "Weather, time and BT areas",
+   "behaviour": "A BT area at will: the game's rain at the point and gazers in it.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (rain and gazers only; a new area's registration with the gazer manager is unknown)",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-003"
+   ],
+   "acceptance": "The BT area state lists the area and its gazers.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-WORLD-005",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "spawn btarea 8 1176 336 spread 60 tag 62"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ btarea x8 alive",
+       "op": "count>=",
+       "value": 1
+      }
+     },
+     {
+      "read": "puppet.environment read",
+      "expect": {
+       "json_line": "ENVIRONMENT",
+       "path": "rain_from_map",
+       "op": ">",
+       "value": 0
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-WORLD-006",
+   "area": "Weather, time and BT areas",
+   "behaviour": "A BT area's catch brings a chosen boss (`catch_brings`).",
+   "status": "Designed",
+   "evidence": "docs/design/boss-trap-options.md#bts (a kept territory listed there)",
+   "value": 2,
+   "size": "L",
+   "deps": [
+    "SB-WORLD-005"
+   ],
+   "acceptance": "Caught in the area, the porter faces the chosen kind.",
+   "matrix": false,
+   "needs_read": [
+    "porterstate"
+   ]
+  },
+  {
+   "id": "SB-WORLD-007",
+   "area": "Weather, time and BT areas",
+   "behaviour": "A BT area's timefall strength and length are options.",
+   "status": "Designed",
+   "evidence": "docs/design/boss-trap-options.md#bts (`timefall`)",
+   "value": 1,
+   "size": "S",
+   "deps": [
+    "SB-WORLD-005"
+   ],
+   "acceptance": "An area with timefall 120 s reads rain for 120 s, then none.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-WORLD-008",
+   "area": "Weather, time and BT areas",
+   "behaviour": "Camps alarmed and MULEs sent to a place as actions.",
+   "status": "Built not live",
+   "evidence": "jobs.md#triggers-and-actions (`alarm`, `mules_to`); live unknown; no Strandbox rows",
+   "value": 1,
+   "size": "S",
+   "deps": [],
+   "acceptance": "After the alarm action a camp reads alarmed.",
+   "matrix": false,
+   "needs_read": [
+    "campstate"
+   ]
+  },
+  {
+   "id": "SB-WORLD-009",
+   "area": "Weather, time and BT areas",
+   "behaviour": "The world's own enemies near the job are kept away or calmed during a run.",
+   "status": "Needs research",
+   "evidence": "not designed; camps and MULE camps are read (group_enemies)",
+   "value": 2,
+   "size": "L",
+   "deps": [],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-TRIG-001",
+   "area": "Triggers and logic",
+   "behaviour": "A trap or trigger fires on entering or leaving a circle area.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#strandbox (live 2026-11-23); VERIFICATION.md#jobs (live 2026-11-23)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "Entering the area of a message trigger fires it once.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-TRIG-001",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-enter",
+     "puppet.job go",
+     "sleep 6",
+     "puppet.ride goto 1176 336 151"
+    ],
+    "wait_s": 5,
+    "asserts": [
+     {
+      "read": "status:job.fired",
+      "expect": {
+       "path": "job.fired",
+       "op": "contains",
+       "value": "t1"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TRIG-002",
+   "area": "Triggers and logic",
+   "behaviour": "Polygon areas with a height band.",
+   "status": "Built not live",
+   "evidence": "jobs.md#interfaces-as-built (format and runner; no Strandbox rows)",
+   "value": 1,
+   "size": "M",
+   "deps": [
+    "SB-TRIG-001"
+   ],
+   "acceptance": "Entering a polygon's corner region fires; above its band it does not.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-TRIG-002",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-polygon",
+     "puppet.job go",
+     "sleep 6",
+     "puppet.ride goto 1176 336 151"
+    ],
+    "wait_s": 5,
+    "asserts": [
+     {
+      "read": "status:job.fired",
+      "expect": {
+       "path": "job.fired",
+       "op": "contains",
+       "value": "t1"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TRIG-003",
+   "area": "Triggers and logic",
+   "behaviour": "A trigger fires when a checkpoint is reached.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#strandbox (live 2026-11-23) (a MULE trap fired on reaching checkpoint 2 in the dry run)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "Reaching c1 fires t1.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-TRIG-003",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-cptrig",
+     "puppet.job go",
+     "sleep 6",
+     "puppet.ride goto 1176 336 151"
+    ],
+    "wait_s": 5,
+    "asserts": [
+     {
+      "read": "status:job.fired",
+      "expect": {
+       "path": "job.fired",
+       "op": "contains",
+       "value": "t1"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TRIG-004",
+   "area": "Triggers and logic",
+   "behaviour": "A trigger fires N s after the start or the stage.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#traps-and-triggers; live unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "t1 after 5 s has fired 8 s after the go.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-TRIG-004",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-after5",
+     "puppet.job go"
+    ],
+    "wait_s": 14,
+    "asserts": [
+     {
+      "read": "status:job.fired",
+      "expect": {
+       "path": "job.fired",
+       "op": "contains",
+       "value": "t1"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TRIG-005",
+   "area": "Triggers and logic",
+   "behaviour": "A trigger repeats every N s (`every`).",
+   "status": "Built not live",
+   "evidence": "jobs.md#interfaces-as-built (format; no Strandbox row)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-TRIG-004"
+   ],
+   "acceptance": "A message every 10 s has posted at least three times after 35 s.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-TRIG-005",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-every10",
+     "puppet.job go"
+    ],
+    "wait_s": 40,
+    "asserts": [
+     {
+      "read": "status:job.posted",
+      "expect": {
+       "path": "job.posted",
+       "op": "count>=",
+       "value": 3
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TRIG-006",
+   "area": "Triggers and logic",
+   "behaviour": "A trigger fires at a stage's start or end.",
+   "status": "Built not live",
+   "evidence": "jobs.md#interfaces-as-built (format; Strandbox has one managed stage)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-TRIG-012"
+   ],
+   "acceptance": "The stage-2 start trigger fires when stage 1 is done.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-TRIG-006",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-stage",
+     "puppet.job go",
+     "sleep 6",
+     "puppet.ride goto 1176 336 151"
+    ],
+    "wait_s": 5,
+    "asserts": [
+     {
+      "read": "status:job.fired",
+      "expect": {
+       "path": "job.fired",
+       "op": "contains",
+       "value": "t1"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TRIG-007",
+   "area": "Triggers and logic",
+   "behaviour": "A trigger fires when a runner is down or caught by BTs.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#traps-and-triggers; live unknown",
+   "value": 2,
+   "size": "M",
+   "deps": [],
+   "acceptance": "Caught by a ghost, the caught trigger fires.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-TRIG-007",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "godmode off",
+     "puppet.job load matrix-caught",
+     "puppet.job go",
+     "spawn ghost 1 1134 305 tag 63"
+    ],
+    "wait_s": 40,
+    "asserts": [
+     {
+      "read": "status:job.fired",
+      "expect": {
+       "path": "job.fired",
+       "op": "contains",
+       "value": "t1"
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all",
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TRIG-008",
+   "area": "Triggers and logic",
+   "behaviour": "A trigger fires when carried cases fall below N.",
+   "status": "Built not live",
+   "evidence": "jobs.md#interfaces-as-built (format; no Strandbox row)",
+   "value": 1,
+   "size": "S",
+   "deps": [
+    "SB-CARGO-001"
+   ],
+   "acceptance": "Dropping a case below the count fires t1.",
+   "matrix": false,
+   "needs_read": [
+    "porterstate"
+   ]
+  },
+  {
+   "id": "SB-TRIG-009",
+   "area": "Triggers and logic",
+   "behaviour": "A trigger fires when another trap is cleared (every group beaten, waves and respawns included).",
+   "status": "Built not live",
+   "evidence": "560b4b6; game-free tests only",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-CARGO-016"
+   ],
+   "acceptance": "Killing trap t1's group fires t2.",
+   "matrix": false,
+   "needs_read": [
+    "killgroup"
+   ],
+   "row": {
+    "id": "SB-TRIG-009",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-cleared",
+     "puppet.job go",
+     "sleep 10",
+     "killgroup tag 1"
+    ],
+    "wait_s": 8,
+    "asserts": [
+     {
+      "read": "status:job.fired",
+      "expect": {
+       "path": "job.fired",
+       "op": "contains",
+       "value": "t2"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TRIG-010",
+   "area": "Triggers and logic",
+   "behaviour": "Who sets a trigger off: the first runner, each runner, all runners inside, the team.",
+   "status": "Built not live",
+   "evidence": "jobs.md#triggers-and-actions (format; Strandbox writes first only)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-MODE-001"
+   ],
+   "acceptance": "With who=each a message fires once per member in a two-copy convoy.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-TRIG-011",
+   "area": "Triggers and logic",
+   "behaviour": "A trigger runs several actions in order (spawn two kinds, then a message).",
+   "status": "Built not live",
+   "evidence": "jobs.md#interfaces-as-built (1..8 actions; Strandbox makes one)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A trigger with three actions posts all three.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-TRIG-011",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-threeacts",
+     "puppet.job go"
+    ],
+    "wait_s": 12,
+    "asserts": [
+     {
+      "read": "status:job.posted",
+      "expect": {
+       "path": "job.posted",
+       "op": "count>=",
+       "value": 3
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all",
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TRIG-012",
+   "area": "Triggers and logic",
+   "behaviour": "Several stages, each with its own objectives, made in Strandbox.",
+   "status": "Not started",
+   "evidence": "format has 1..32 stages; Strandbox keeps one managed stage",
+   "value": 3,
+   "size": "M",
+   "deps": [],
+   "acceptance": "A draft with two stages is valid and the runner reports stages 2.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc",
+    "edit stage"
+   ],
+   "row": {
+    "id": "SB-TRIG-012",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit cp 10",
+     "puppet.job edit stage new"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "jobdoc",
+      "expect": {
+       "json_line": "JOBDOC",
+       "path": "stages",
+       "op": "count==",
+       "value": 2
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TRIG-013",
+   "area": "Triggers and logic",
+   "behaviour": "Conditions combine (all of, any of, not): \"in area a1 and trap t1 cleared\".",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-TRIG-009"
+   ],
+   "acceptance": "The combined trigger fires only when both hold.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-TRIG-013",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-and",
+     "puppet.job go"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "status:job.fired",
+      "expect": {
+       "path": "job.fired",
+       "op": "count==",
+       "value": 0
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TRIG-014",
+   "area": "Triggers and logic",
+   "behaviour": "Counters: \"N of M members beaten\", items collected, laps.",
+   "status": "Not started",
+   "evidence": "boss-trap-options.md (`defeat` count N) is the first",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-CARGO-016"
+   ],
+   "acceptance": "A trigger on 2 of 3 beaten fires after the second kill.",
+   "matrix": false,
+   "needs_read": [
+    "killgroup"
+   ]
+  },
+  {
+   "id": "SB-TRIG-015",
+   "area": "Triggers and logic",
+   "behaviour": "A random choice among actions (one of N traps).",
+   "status": "Not started",
+   "evidence": "",
+   "value": 1,
+   "size": "S",
+   "deps": [
+    "SB-TRIG-011"
+   ],
+   "acceptance": "Over 20 runs each of two choices fires at least twice.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-TRIG-016",
+   "area": "Triggers and logic",
+   "behaviour": "A wait of N s between actions of one trigger.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-TRIG-011"
+   ],
+   "acceptance": "Two spawn actions 10 s apart are placed 10 +-1 s apart.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-TRIG-017",
+   "area": "Triggers and logic",
+   "behaviour": "Triggers on a runner entering a vehicle, picking up cargo or using a structure.",
+   "status": "Needs research",
+   "evidence": "riding is read (STATUS.md#engineering-foundations); pickup and structure use: unknown",
+   "value": 1,
+   "size": "L",
+   "deps": [],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-TRIG-018",
+   "area": "Triggers and logic",
+   "behaviour": "Actions: message to the convoy, HUD marker for N s, succeed, fail, jump to a stage.",
+   "status": "Built not live",
+   "evidence": "message: VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop); marker, succeed, fail and stage: format only",
+   "value": 2,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A fail action ends the run as failed with its reason.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-TRIG-018",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-failact",
+     "puppet.job go"
+    ],
+    "wait_s": 10,
+    "asserts": [
+     {
+      "read": "status:job.state",
+      "expect": {
+       "path": "job.state",
+       "op": "==",
+       "value": "failed"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TEST-001",
+   "area": "Testing a job",
+   "behaviour": "A dry run of the draft alone, started by itself with a 5 s countdown at the start.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#strandbox (live 2026-11-23)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A one-checkpoint draft's dry run finishes.",
+   "matrix": false,
+   "needs_read": [
+    "lastrun"
+   ],
+   "row": {
+    "id": "SB-TEST-001",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.ride goto 1176 336 151",
+     "puppet.job edit cp 10",
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit dry",
+     "sleep 8",
+     "puppet.ride goto 1176 336 151"
+    ],
+    "wait_s": 6,
+    "asserts": [
+     {
+      "read": "lastrun",
+      "expect": {
+       "json_line": "LASTRUN",
+       "path": "outcome",
+       "op": "==",
+       "value": "finished"
+      }
+     },
+     {
+      "read": "status:strandbox.dry_run",
+      "expect": {
+       "path": "strandbox.dry_run",
+       "op": "==",
+       "value": false
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TEST-002",
+   "area": "Testing a job",
+   "behaviour": "In test mode the porter is teleported to the start.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#dry-run; the live loop used its own teleport: unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "After **Go to the start** the porter is within 5 m of the start.",
+   "matrix": false,
+   "needs_read": [
+    "porterstate"
+   ],
+   "row": {
+    "id": "SB-TEST-002",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.ride goto 1176 336 151",
+     "puppet.job edit goto"
+    ],
+    "wait_s": 5,
+    "asserts": [
+     {
+      "read": "porterstate",
+      "expect": {
+       "json_line": "PORTER",
+       "path": "position",
+       "op": "within_m",
+       "value": [
+        1134,
+        301,
+        5
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TEST-003",
+   "area": "Testing a job",
+   "behaviour": "A dry run starts at any checkpoint or stage, with earlier ones taken as done.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-TEST-001"
+   ],
+   "acceptance": "A dry run from c2 reports c1 reached and stage at c2.",
+   "matrix": false,
+   "needs_read": [
+    "edit dry from"
+   ]
+  },
+  {
+   "id": "SB-TEST-004",
+   "area": "Testing a job",
+   "behaviour": "Stopping a dry run removes its traps at once.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#dry-run; instant despawn is live (SB-ENEMY-015); this path live unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-015"
+   ],
+   "acceptance": "One second after `back`, no group of the dry run is alive.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-TEST-004",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit spawn 9 3 1 0 3 0 1 0",
+     "puppet.job edit cp 10",
+     "puppet.job edit dry",
+     "sleep 12",
+     "puppet.job edit back"
+    ],
+    "wait_s": 1,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ \\S+ x\\d+ (alive|placing|queued|releasing) ",
+       "op": "count==",
+       "value": 0
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-TEST-005",
+   "area": "Testing a job",
+   "behaviour": "One key resets the dry run (traps, clock, porter back at the start) and runs it again.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-TEST-004",
+    "SB-TEST-002"
+   ],
+   "acceptance": "After reset the run is in its countdown and no old group is alive.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-TEST-006",
+   "area": "Testing a job",
+   "behaviour": "A single trap is tried now where it would fire and removed with one row (test mode).",
+   "status": "Designed",
+   "evidence": "docs/design/boss-trap-options.md#strandbox-menu (\"Try it\")",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-015"
+   ],
+   "acceptance": "Try trap 1: its group is alive; remove: none alive.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-TEST-007",
+   "area": "Testing a job",
+   "behaviour": "The panel shows each trigger as it fires during a dry run.",
+   "status": "Designed",
+   "evidence": "jobs.md#4-the-editor-in-the-game (Test page)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-TEST-001"
+   ],
+   "acceptance": "The editor status lists t1 after it fired.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-TEST-008",
+   "area": "Testing a job",
+   "behaviour": "A dry run with the porter unhurt (godmode) to check traps without dying.",
+   "status": "Designed",
+   "evidence": "backing: `godmode` (STATUS.md, In development)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-TEST-001"
+   ],
+   "acceptance": "With the option on, blood is full after a catch.",
+   "matrix": false,
+   "needs_read": [
+    "porterstate"
+   ]
+  },
+  {
+   "id": "SB-TEST-009",
+   "area": "Testing a job",
+   "behaviour": "A test run with friends before publishing (a convoy dry run).",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-TEST-001",
+    "SB-MODE-001"
+   ],
+   "acceptance": "Two copies run the same draft as a convoy without publishing it.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-TEST-010",
+   "area": "Testing a job",
+   "behaviour": "Every edit is checked as the server checks it; problems are shown at once.",
+   "status": "Built not live",
+   "evidence": "jobeditor-test mutant STRANDBOX_NO_CHECK; the live loop saw a valid draft only, a shown problem: unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A trigger on a deleted area makes the draft invalid with the reason.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-TEST-010",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit area 20",
+     "puppet.job edit message 0 0 0 hello",
+     "puppet.job edit areadel 1"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.valid",
+      "expect": {
+       "path": "strandbox.valid",
+       "op": "==",
+       "value": false
+      }
+     },
+     {
+      "read": "status:strandbox.errors",
+      "expect": {
+       "path": "strandbox.errors",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ]
+   }
+  },
+  {
+   "id": "SB-TEST-011",
+   "area": "Testing a job",
+   "behaviour": "A free camera to look at and place things from above.",
+   "status": "Needs research",
+   "evidence": "the watch camera pushes a camera on the stack (STATUS.md, Watching another player); free movement unknown",
+   "value": 2,
+   "size": "L",
+   "deps": [],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-MODE-001",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "A convoy: members run one job together with merged objectives.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-23); STATUS.md#orders-races-and-jobs",
+   "value": 3,
+   "size": "M",
+   "deps": [],
+   "acceptance": "Two copies at the start, one go: both report running with 2 members.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-MODE-002",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "A race with the server's referee and the job's board.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-23)",
+   "value": 3,
+   "size": "M",
+   "deps": [],
+   "acceptance": "A finished race run reports a verdict.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-MODE-002",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-reach1 race",
+     "puppet.job go",
+     "sleep 6",
+     "puppet.ride goto 1176 336 151"
+    ],
+    "wait_s": 15,
+    "asserts": [
+     {
+      "read": "status:job.verdict",
+      "expect": {
+       "path": "job.verdict",
+       "op": "in",
+       "value": [
+        "verified",
+        "track-only"
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-MODE-003",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "Hostile mode: shove (stamina) and battery drain between runners, opt-in.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#hostile-mode (live 2026-11-23)",
+   "value": 2,
+   "size": "M",
+   "deps": [],
+   "acceptance": "A shove lands once and the other copy's stamina falls by at least 30 %.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-MODE-004",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "Hostile mode: knocking cargo off, blocking with structures, the game's tackle.",
+   "status": "Designed",
+   "evidence": "STATUS.md#orders-races-and-jobs (Planned)",
+   "value": 1,
+   "size": "L",
+   "deps": [
+    "SB-MODE-003"
+   ],
+   "acceptance": "unknown until designed in detail",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-MODE-005",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "A convoy's MULE trap is made in each member's game within 300 m.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-23)",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-MODE-001"
+   ],
+   "acceptance": "Both copies list the trap's MULE group.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-MODE-006",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "A convoy's catcher trap is one fight, joined by the others as visitors.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#fights-with-visitors (live 2026-11-23)",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-MODE-001"
+   ],
+   "acceptance": "The second copy shows the fight as a visitor.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-MODE-007",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "Which games make a trap: all near, the trigger's, the host's, a named player's (`games`).",
+   "status": "Built not live",
+   "evidence": "8e4ad8c; game-free tests only (two-PC check queued)",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-MODE-001"
+   ],
+   "acceptance": "With games=all both copies list the trap; with trigger only one.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-MODE-008",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "One boss life for the convoy: every copy falls to the lowest life seen.",
+   "status": "Built not live",
+   "evidence": "8e4ad8c (TrapLife); game-free tests only",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-MODE-007"
+   ],
+   "acceptance": "A hit to 60 % in copy A reads at most 61 % in copy B within 2 s.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-MODE-009",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "A trap cleared or timed out in one game is cleared or given back in all.",
+   "status": "Built not live",
+   "evidence": "8e4ad8c (TrapCleared, TrapGone); game-free tests only",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-MODE-007"
+   ],
+   "acceptance": "Killing the group in copy A leaves none alive in copy B within 2 s.",
+   "matrix": false,
+   "needs_read": [
+    "copy2",
+    "killgroup"
+   ]
+  },
+  {
+   "id": "SB-MODE-010",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "A convoy trap's members stand in the same places in every game (owner says, the others follow).",
+   "status": "Built not live",
+   "evidence": "033e469 (trapsteer); game-free tests only; server rule `enemies`",
+   "value": 3,
+   "size": "L",
+   "deps": [
+    "SB-MODE-007"
+   ],
+   "acceptance": "A MULE moved 20 m in the owner's copy is within 3 m of the same place in the other copy within 2 s.",
+   "matrix": false,
+   "needs_read": [
+    "copy2",
+    "spawnmembers"
+   ]
+  },
+  {
+   "id": "SB-MODE-011",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "Higgs, Cliff, guns and BTs follow the owner's places too.",
+   "status": "Designed",
+   "evidence": "jobs.md#trap-members-in-the-same-place (not moved yet)",
+   "value": 1,
+   "size": "M",
+   "deps": [
+    "SB-MODE-010"
+   ],
+   "acceptance": "As SB-MODE-010 for Higgs.",
+   "matrix": false,
+   "needs_read": [
+    "copy2",
+    "spawnmembers"
+   ]
+  },
+  {
+   "id": "SB-MODE-012",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "A race keeps each runner's traps his own.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-23) (race with catcher and MULE traps)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-MODE-002"
+   ],
+   "acceptance": "Runner A's trap is not in runner B's copy.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-MODE-013",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "Each job says its modes: convoy, race, both, race and hostile, all three.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#strandbox (live 2026-11-23)",
+   "value": 2,
+   "size": "S",
+   "deps": [],
+   "acceptance": "mode 1 makes the draft a race.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-MODE-013",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit cp 10",
+     "puppet.job edit mode 1"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "jobdoc",
+      "expect": {
+       "json_line": "JOBDOC",
+       "path": "modes",
+       "op": "==",
+       "value": [
+        "race"
+       ]
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-MODE-014",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "Each option row says how it behaves in a convoy, a race and hostile mode.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-UI-004"
+   ],
+   "acceptance": "Every option row has a co-op line (checked against the option table).",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-MODE-015",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "A member who joins late or comes near later gets the traps already fired.",
+   "status": "Not started",
+   "evidence": "jobs.md#traps-in-a-convoy (\"a member farther than 300 m gets nothing of it, also later\")",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-MODE-010"
+   ],
+   "acceptance": "A copy arriving 60 s after the trap fired lists its group.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-MODE-016",
+   "area": "Convoy, race, hostile mode and co-op",
+   "behaviour": "A convoy of more than two real games.",
+   "status": "Not started",
+   "evidence": "STATUS.md#known-gaps",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-MODE-001"
+   ],
+   "acceptance": "Three copies finish one convoy job with one time.",
+   "matrix": false,
+   "needs_read": [
+    "copy3"
+   ]
+  },
+  {
+   "id": "SB-SHARE-001",
+   "area": "Save, share and publish",
+   "behaviour": "The draft is saved to a file (`jobs\\draft-NAME.dsjob.json`).",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#strandbox (live 2026-11-23)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "Save writes the file; loading it by name gives the same digest.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ],
+   "row": {
+    "id": "SB-SHARE-001",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit name matrix save",
+     "puppet.job edit cp 10",
+     "puppet.job edit save",
+     "puppet.job load draft-matrix-save"
+    ],
+    "wait_s": 4,
+    "asserts": [
+     {
+      "read": "status:job.digest",
+      "expect": {
+       "path": "job.digest",
+       "op": "==",
+       "value": "$strandbox.digest"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close",
+     "puppet.job unload"
+    ]
+   }
+  },
+  {
+   "id": "SB-SHARE-002",
+   "area": "Save, share and publish",
+   "behaviour": "A saved draft is opened again from the Job page.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#save-copy-and-publish; live unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-SHARE-001"
+   ],
+   "acceptance": "Opening the saved draft gives the same digest.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-SHARE-002",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit name matrix open",
+     "puppet.job edit cp 10",
+     "puppet.job edit save",
+     "puppet.job edit new",
+     "puppet.job edit open draft-matrix-open"
+    ],
+    "wait_s": 4,
+    "asserts": [
+     {
+      "read": "status:strandbox.checkpoints",
+      "expect": {
+       "path": "strandbox.checkpoints",
+       "op": "==",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ]
+   }
+  },
+  {
+   "id": "SB-SHARE-003",
+   "area": "Save, share and publish",
+   "behaviour": "The `DSJ1-` string is copied to the clipboard and a file.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#strandbox (live 2026-11-23)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "Copy then open from the paste gives the same digest.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-SHARE-004",
+   "area": "Save, share and publish",
+   "behaviour": "A `DSJ1-` string from the clipboard is opened as a draft.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#opening-strandbox; live unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-SHARE-003"
+   ],
+   "acceptance": "As SB-SHARE-003.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-SHARE-005",
+   "area": "Save, share and publish",
+   "behaviour": "The draft is published to the server with the job token.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#strandbox (live 2026-11-23)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "After publish the draft has the server's id.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-SHARE-005",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit cp 10",
+     "puppet.job edit publish"
+    ],
+    "wait_s": 8,
+    "asserts": [
+     {
+      "read": "status:strandbox.id",
+      "expect": {
+       "path": "strandbox.id",
+       "op": "matches",
+       "value": "^[0-9a-z]{12}$"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ]
+   }
+  },
+  {
+   "id": "SB-SHARE-006",
+   "area": "Save, share and publish",
+   "behaviour": "Publishing again makes a new version; the server keeps 20.",
+   "status": "Built not live",
+   "evidence": "world jobs tests; live unknown",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-SHARE-005"
+   ],
+   "acceptance": "A second publish of the same draft keeps the id and raises the version.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-SHARE-007",
+   "area": "Save, share and publish",
+   "behaviour": "Someone else's job is forked and published as the player's own.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#save-copy-and-publish; live unknown",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-SHARE-005"
+   ],
+   "acceptance": "A forked job has forked_from and no id.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-SHARE-008",
+   "area": "Save, share and publish",
+   "behaviour": "The job board in the game: community and story jobs, load, start, board, like.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-23)",
+   "value": 3,
+   "size": "M",
+   "deps": [],
+   "acceptance": "Opening the board lists at least the published job.",
+   "matrix": false,
+   "needs_read": [
+    "boardstate"
+   ]
+  },
+  {
+   "id": "SB-SHARE-009",
+   "area": "Save, share and publish",
+   "behaviour": "The launcher's Jobs tab: browse, copy and import, like, queue for the next launch.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#launcher-jobs-tab",
+   "value": 2,
+   "size": "M",
+   "deps": [],
+   "acceptance": "Covered by the launcher's own checks (not a game read).",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-SHARE-010",
+   "area": "Save, share and publish",
+   "behaviour": "A web editor on the dashboard's map for polygons, checkpoints and routes.",
+   "status": "Designed",
+   "evidence": "docs/ROADMAP.md#jobs-and-strandbox",
+   "value": 1,
+   "size": "L",
+   "deps": [],
+   "acceptance": "A job made on the web map opens in Strandbox with the same digest.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-SHARE-011",
+   "area": "Save, share and publish",
+   "behaviour": "Jobs travel over an OpenStrand link to linked servers.",
+   "status": "Not started",
+   "evidence": "jobs.md#interfaces-as-built-the-server (\"Not done\")",
+   "value": 1,
+   "size": "M",
+   "deps": [
+    "SB-SHARE-005"
+   ],
+   "acceptance": "A job published on server A is listed on linked server B.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-SHARE-012",
+   "area": "Save, share and publish",
+   "behaviour": "Public race boards rank only relay-verified runs.",
+   "status": "Built not live",
+   "evidence": "world jobs tests; verdicts ran live 2026-11-23 (VERIFICATION.md#jobs (live 2026-11-23)), the public preset's ranking: unknown",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-MODE-002"
+   ],
+   "acceptance": "A run without relay places is marked track-only and not ranked on a public preset.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-SHARE-013",
+   "area": "Save, share and publish",
+   "behaviour": "The board is searched and filtered (near me, mode, length, tier, tags).",
+   "status": "Designed",
+   "evidence": "jobs.md#sharing-and-browsing (sort new, runs, likes, near; mode filter built)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-SHARE-008"
+   ],
+   "acceptance": "Near me lists jobs by start distance.",
+   "matrix": false,
+   "needs_read": [
+    "boardstate"
+   ]
+  },
+  {
+   "id": "SB-SHARE-014",
+   "area": "Save, share and publish",
+   "behaviour": "Players rate, comment on and report community jobs.",
+   "status": "Not started",
+   "evidence": "moderation is a public-release item (docs/ROADMAP.md#before-a-public-release)",
+   "value": 1,
+   "size": "M",
+   "deps": [
+    "SB-SHARE-008"
+   ],
+   "acceptance": "A report reaches the owner's view.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-SHARE-015",
+   "area": "Save, share and publish",
+   "behaviour": "The author sees a job's versions and opens an older one.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 1,
+   "size": "S",
+   "deps": [
+    "SB-SHARE-006"
+   ],
+   "acceptance": "Opening version 1 of a job with two versions gives version 1's digest.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-SHARE-016",
+   "area": "Save, share and publish",
+   "behaviour": "Before starting, a job shows its route and places on the map and a short preview.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-UI-006"
+   ],
+   "acceptance": "The board's detail lists route length, traps and tier.",
+   "matrix": false,
+   "needs_read": [
+    "boardstate"
+   ]
+  },
+  {
+   "id": "SB-SHARE-017",
+   "area": "Save, share and publish",
+   "behaviour": "A story entry opened in Strandbox gets rules and triggers on top.",
+   "status": "Designed",
+   "evidence": "jobs.md#kind; jobs.md#4-the-editor-in-the-game (Catalogue page)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-CARGO-010"
+   ],
+   "acceptance": "A story job with a time limit added saves and runs with the limit.",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc"
+   ]
+  },
+  {
+   "id": "SB-UI-001",
+   "area": "Interface in the game",
+   "behaviour": "Strandbox opens and hides with its own key, F6, without the debug menu.",
+   "status": "Built not live",
+   "evidence": "STATUS.md#orders-races-and-jobs (In development); live 2026-11-25: the pad script's F6 did not open it (the key is read apart from the pad): unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "F6 shows Strandbox: the editor reports shown.",
+   "matrix": false,
+   "needs_read": [
+    "pad F6"
+   ],
+   "row": {
+    "id": "SB-UI-001",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "pad tap F6"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.shown",
+      "expect": {
+       "path": "strandbox.shown",
+       "op": "==",
+       "value": true
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-UI-002",
+   "area": "Interface in the game",
+   "behaviour": "Strandbox opens from the debug menu (F7).",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#strandbox (live 2026-11-23)",
+   "value": 2,
+   "size": "S",
+   "deps": [],
+   "acceptance": "The menu's new-job row opens the editor.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-UI-002",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.menu open",
+     "puppet.menu run strandbox.new"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.active",
+      "expect": {
+       "path": "strandbox.active",
+       "op": "==",
+       "value": true
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-UI-003",
+   "area": "Interface in the game",
+   "behaviour": "Everything works from a controller alone: open, record, place, choose, type.",
+   "status": "Not started",
+   "evidence": "F6 and K are keyboard keys; the debug menu opens with both sticks",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-UI-001"
+   ],
+   "acceptance": "With pad lines only, a draft is opened, a checkpoint placed and the draft saved.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-UI-003",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "pad press LS+RS 300",
+     "pad press A 150"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.active",
+      "expect": {
+       "path": "strandbox.active",
+       "op": "==",
+       "value": true
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-UI-004",
+   "area": "Interface in the game",
+   "behaviour": "Pages, rows and number pickers with the arrows, Enter, Esc, PgUp and PgDn.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#strandbox (live 2026-11-23)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "Down then Enter opens the second page.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-UI-004",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit show",
+     "pad tap DOWN",
+     "pad tap ENTER"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.level",
+      "expect": {
+       "path": "strandbox.level",
+       "op": ">=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-UI-005",
+   "area": "Interface in the game",
+   "behaviour": "Names, descriptions and messages are typed in the game.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#keys; live unknown",
+   "value": 2,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A typed name is the draft's name.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-UI-005",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit name typed"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:strandbox.name",
+      "expect": {
+       "path": "strandbox.name",
+       "op": "==",
+       "value": "typed"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ]
+   }
+  },
+  {
+   "id": "SB-UI-006",
+   "area": "Interface in the game",
+   "behaviour": "A map view of the draft: route, checkpoints, areas and traps on the game's map.",
+   "status": "Not started",
+   "evidence": "backing: other players on the game's map (STATUS.md#meeting-other-players, Supported)",
+   "value": 3,
+   "size": "L",
+   "deps": [],
+   "acceptance": "The map shows one icon per placed item.",
+   "matrix": false,
+   "needs_read": [
+    "mapstate"
+   ]
+  },
+  {
+   "id": "SB-UI-007",
+   "area": "Interface in the game",
+   "behaviour": "Items are placed and moved from the map view.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "L",
+   "deps": [
+    "SB-UI-006",
+    "SB-PLACE-017"
+   ],
+   "acceptance": "An item placed on the map is in the draft at the map point (+-5 m).",
+   "matrix": false,
+   "needs_read": [
+    "jobdoc",
+    "mapstate"
+   ]
+  },
+  {
+   "id": "SB-UI-008",
+   "area": "Interface in the game",
+   "behaviour": "Placed items carry a label in the world (kind, count, trigger number).",
+   "status": "Not started",
+   "evidence": "HUD markers exist without item labels; player name tags exist",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-PLACE-005"
+   ],
+   "acceptance": "Each marker reports its label text.",
+   "matrix": false,
+   "needs_read": [
+    "hudstate"
+   ]
+  },
+  {
+   "id": "SB-UI-009",
+   "area": "Interface in the game",
+   "behaviour": "Trigger areas and hold radii are drawn on the ground.",
+   "status": "Needs research",
+   "evidence": "no known way to draw a circle in the world",
+   "value": 2,
+   "size": "L",
+   "deps": [
+    "SB-UI-008"
+   ],
+   "acceptance": "unknown until researched",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-UI-010",
+   "area": "Interface in the game",
+   "behaviour": "Strandbox shows the budget: actors alive per kind, room left, weapon slots, memory.",
+   "status": "Not started",
+   "evidence": "the reads exist (`spawned`: room, weapon slots)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-011"
+   ],
+   "acceptance": "The panel line matches the `spawned` room for each kind.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-UI-011",
+   "area": "Interface in the game",
+   "behaviour": "The spawn mode costs at most about 1.2 GB more memory.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (+0.9 to 1.15 GB for every kind)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-012"
+   ],
+   "acceptance": "Memory after spawn mode is at most 1.3 GB above before it.",
+   "matrix": false,
+   "needs_read": [
+    "memstate"
+   ]
+  },
+  {
+   "id": "SB-UI-012",
+   "area": "Interface in the game",
+   "behaviour": "A full showcase scene stays above 30 frames a second.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (40-55 fps with 21 groups)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-ENEMY-010"
+   ],
+   "acceptance": "Frame time stays below 33 ms over 60 s with 21 groups alive.",
+   "matrix": false,
+   "needs_read": [
+    "perfstate"
+   ]
+  },
+  {
+   "id": "SB-UI-013",
+   "area": "Interface in the game",
+   "behaviour": "Strandbox hides during a game event, chat typing, watching another player and a dry run.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#opening-strandbox; dry run live, the others unknown",
+   "value": 2,
+   "size": "S",
+   "deps": [],
+   "acceptance": "Opening chat hides the editor.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-UI-013",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit show",
+     "pad tap Y"
+    ],
+    "wait_s": 2,
+    "asserts": [
+     {
+      "read": "status:strandbox.drawn",
+      "expect": {
+       "path": "strandbox.drawn",
+       "op": "==",
+       "value": false
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-UI-014",
+   "area": "Interface in the game",
+   "behaviour": "The editor's and the job's captions are paced (one show a second, only on a change).",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-23) (the caption crash fixed)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A 60 s session leaves the game running with at most 60 shows.",
+   "matrix": false,
+   "needs_read": [
+    "perfstate"
+   ]
+  },
+  {
+   "id": "SB-UI-015",
+   "area": "Interface in the game",
+   "behaviour": "A mouse points at rows and at the world.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 1,
+   "size": "M",
+   "deps": [
+    "SB-PLACE-004"
+   ],
+   "acceptance": "unknown until designed",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-UI-016",
+   "area": "Interface in the game",
+   "behaviour": "The F1 page and a first-use hint explain Strandbox's keys.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "S",
+   "deps": [],
+   "acceptance": "The F1 page lists F6 and K while Strandbox is on.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
+   "id": "SB-UI-017",
+   "area": "Interface in the game",
+   "behaviour": "A list page of every placed item, with a jump (teleport in test mode) to each.",
+   "status": "Not started",
+   "evidence": "",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-PLACE-017"
+   ],
+   "acceptance": "Jumping to item 3 puts the porter within 5 m of it.",
+   "matrix": false,
+   "needs_read": [
+    "porterstate"
+   ]
+  },
+  {
+   "id": "SB-SAFE-001",
+   "area": "Limits and safety",
+   "behaviour": "The server's preset limits what a job may do (message, weather, enemies, boss).",
+   "status": "Built not live",
+   "evidence": "world jobs tests (tier at publish and run start); live unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A boss job on an enemies-tier server is refused at its start.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-SAFE-001",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-bosstier",
+     "puppet.job go"
+    ],
+    "wait_s": 8,
+    "asserts": [
+     {
+      "read": "status:job.refused",
+      "expect": {
+       "path": "job.refused",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-SAFE-002",
+   "area": "Limits and safety",
+   "behaviour": "No job action writes the player's save (save-writing actions off everywhere).",
+   "status": "Built not live",
+   "evidence": "the `job_saves` gate game-free tests only; a trap fight's cleared sphere taken out live 2026-11-23 (VERIFICATION.md#open-world-spawners)",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "The save written after a run equals one written before it, apart from the clock.",
+   "matrix": false,
+   "needs_read": [
+    "savecheck"
+   ]
+  },
+  {
+   "id": "SB-SAFE-003",
+   "area": "Limits and safety",
+   "behaviour": "Spawn traps leave nothing in the save.",
+   "status": "Built not live",
+   "evidence": "registry: nothing saved; voidout crater in a trap: unknown",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-SAFE-002"
+   ],
+   "acceptance": "As SB-SAFE-002 with a spawn trap beaten.",
+   "matrix": false,
+   "needs_read": [
+    "savecheck"
+   ]
+  },
+  {
+   "id": "SB-SAFE-004",
+   "area": "Limits and safety",
+   "behaviour": "A refused kind or option says why; nothing fails silently.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (\"not built yet: NAME=VALUE\")",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A spawn with an option of another kind is refused with its name.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-SAFE-004",
+    "setup": [
+     "puppet.ride goto 1134 301 151"
+    ],
+    "wait_s": 1,
+    "asserts": [
+     {
+      "read": "spawn quad 1 1176 336 kind.dive=false tag 64",
+      "expect": {
+       "line": "refused|not an option",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-SAFE-005",
+   "area": "Limits and safety",
+   "behaviour": "Counts stop at each kind's ceiling and the game's weapon slots keep a reserve.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (24 slots kept for the game)",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-011"
+   ],
+   "acceptance": "A spawn above the ceiling is refused; the weapon-slot line shows the reserve.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-SAFE-005",
+    "setup": [
+     "puppet.ride goto 1134 301 151"
+    ],
+    "wait_s": 1,
+    "asserts": [
+     {
+      "read": "spawn ghost 2 1176 336 tag 65",
+      "expect": {
+       "line": "refused|ceiling|at most",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-SAFE-006",
+   "area": "Limits and safety",
+   "behaviour": "A Game Over or a load with bosses out never crashes; every group is forgotten.",
+   "status": "Live-proven",
+   "evidence": "live 2026-11-25 (lab record; to be added to VERIFICATION.md) (titan Game Over crash fixed)",
+   "value": 3,
+   "size": "M",
+   "deps": [],
+   "acceptance": "After a Game Over with a titan alive and the load, the census is empty and the game runs.",
+   "matrix": false,
+   "needs_read": [
+    "gameover"
+   ]
+  },
+  {
+   "id": "SB-SAFE-007",
+   "area": "Limits and safety",
+   "behaviour": "The server limits publishing (one a minute, 64 KB, 64 triggers, 50 jobs a player).",
+   "status": "Built not live",
+   "evidence": "world jobs tests; live unknown",
+   "value": 2,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A second publish within a minute is refused.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-SAFE-007",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "puppet.job edit cp 10",
+     "puppet.job edit publish",
+     "puppet.job edit publish"
+    ],
+    "wait_s": 8,
+    "asserts": [
+     {
+      "read": "status:strandbox.log",
+      "expect": {
+       "path": "strandbox.log",
+       "op": "contains",
+       "value": "refused"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-SAFE-008",
+   "area": "Limits and safety",
+   "behaviour": "A stranger's job runs only named actions, never command lines.",
+   "status": "Built not live",
+   "evidence": "jobs-test mutant JOB_RAW_COMMAND; game-free tests only",
+   "value": 3,
+   "size": "S",
+   "deps": [],
+   "acceptance": "A document with an unknown action key is refused by the parser.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-SAFE-008",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-rawcmd"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:job.state",
+      "expect": {
+       "path": "job.state",
+       "op": "==",
+       "value": "idle"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-SAFE-009",
+   "area": "Limits and safety",
+   "behaviour": "Hostile mode is opt-in per job, per server and per player.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#hostile-mode",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-MODE-003"
+   ],
+   "acceptance": "A player without hostile cannot load a hostile race.",
+   "matrix": true,
+   "needs_read": [],
+   "row": {
+    "id": "SB-SAFE-009",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job load matrix-reach1 hostile"
+    ],
+    "wait_s": 3,
+    "asserts": [
+     {
+      "read": "status:job.state",
+      "expect": {
+       "path": "job.state",
+       "op": "==",
+       "value": "idle"
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job unload"
+    ],
+    "proposed": true
+   }
+  },
+  {
+   "id": "SB-SAFE-010",
+   "area": "Limits and safety",
+   "behaviour": "Position sync of trap members passes the server only under its rule `enemies`.",
+   "status": "Built not live",
+   "evidence": "033e469; game-free tests only",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-MODE-010"
+   ],
+   "acceptance": "With the rule off, the follower's copy is not moved.",
+   "matrix": false,
+   "needs_read": [
+    "copy2",
+    "spawnmembers"
+   ]
+  },
+  {
+   "id": "SB-SAFE-011",
+   "area": "Limits and safety",
+   "behaviour": "An author or the server's owner removes a published job.",
+   "status": "Built not live",
+   "evidence": "jobs.md#api (`job-remove`); live unknown; no Strandbox row",
+   "value": 1,
+   "size": "S",
+   "deps": [
+    "SB-SHARE-005"
+   ],
+   "acceptance": "A removed job is not listed.",
+   "matrix": false,
+   "needs_read": [
+    "boardstate"
+   ]
+  },
+  {
+   "id": "SB-SAFE-012",
+   "area": "Limits and safety",
+   "behaviour": "One row removes everything the editor or a dry run placed.",
+   "status": "Designed",
+   "evidence": "lab `despawn all`; boss-trap-options.md#strandbox-menu (\"despawn now\")",
+   "value": 3,
+   "size": "S",
+   "deps": [
+    "SB-ENEMY-015"
+   ],
+   "acceptance": "After the row no group is alive.",
+   "matrix": false,
+   "needs_read": [
+    "edit clear"
+   ],
+   "row": {
+    "id": "SB-SAFE-012",
+    "setup": [
+     "puppet.ride goto 1134 301 151",
+     "puppet.job edit new",
+     "spawn mule 2 1176 336 tag 66",
+     "puppet.job edit clear"
+    ],
+    "wait_s": 2,
+    "asserts": [
+     {
+      "read": "spawned",
+      "expect": {
+       "line": "^SPAWNREG \\d+ \\S+ x\\d+ (alive|placing|queued|releasing) ",
+       "op": "count==",
+       "value": 0
+      }
+     }
+    ],
+    "cleanup": [
+     "puppet.job edit close"
+    ],
+    "proposed": true
+   }
+  }
+ ]
+}
