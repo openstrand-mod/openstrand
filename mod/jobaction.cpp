@@ -44,7 +44,7 @@ std::optional<Line> line(const jobs::Action& a,unsigned step,uint32_t trap){
     case K::Spawn:{const auto* k=spawnkinds::find(a.spawn);
         if(!k||!trap||a.count<1||a.count>spawnkinds::CountMax||a.spread>spawnkinds::SpreadMax||!spawnkinds::allows(*k,a.behaviour))return std::nullopt;
         return Line{Cargo,"spawn "+a.spawn+" "+std::to_string(a.count)+" "+gamePlace(a.at)+" "+spawnkinds::behaviourName(a.behaviour)+" spread "+std::to_string(a.spread)
-            +" tag "+std::to_string(trap&0xffffff)};}
+            +" tag "+std::to_string(trap&0xffffff)+trapopts::words(a.options)};}   // its options as key=value (the registry refuses one not built)
     case K::MuleTrap:if(a.count<1||a.count>jobs::MuleTrapMax)return std::nullopt;
         return Line{Cargo,"mulereinforce "+std::to_string(a.count)+" "+gamePlace(a.at)+(trap?" "+std::to_string(trap&0xffffff):std::string())};
 #ifdef MUTANT_JOB_RAW_COMMAND
