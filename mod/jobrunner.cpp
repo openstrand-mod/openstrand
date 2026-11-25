@@ -205,7 +205,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
             log_.push_back("JOB action "+what+" -> the arena driver: "+d.action.boss+" at "+place+" (the arena load, then catcherfar), fight "+std::to_string(k.serial)+"\n");
             continue;}
         const uint32_t key=d.action.kind==jobs::ActionKind::MuleTrap||d.action.kind==jobs::ActionKind::Spawn?nextTrapKey():0;
-        auto l=jobaction::line(d.action,d.step,key);if(!l)continue;
+        auto l=jobaction::line(d.action,d.step,key,runner_?&runner_->job().paths:nullptr);if(!l)continue;
         post(*l,what);
 #ifndef MUTANT_JOB_TRAP_STAGE_AFTER
         const unsigned own=d.stage;        // the stage it fired in (a checkpoint can fire it and end that stage in one sample)
