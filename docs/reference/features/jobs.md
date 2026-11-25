@@ -644,6 +644,28 @@ The copies stay one trap through three JobEvent kinds of the convoy's (`EventKin
 A race keeps none of this: each runner's traps are his own. The same events serve a later structure or prop family:
 TrapCleared and TrapGone name a trap, not a kind; TrapLife is for assets with a life.
 
+### Trap members in the same place
+
+With `games` `all` one game owns the trap (`owner`: `trigger`, the member who set it off, the default; or `host`, who
+started the convoy) and says where each member is; every other game moves its own copy there (`mod/trapsteer.h`):
+
+- **On the wire:** the relay's STEER (types 106 and 107, the path of `group_enemy_positions`): at most 12 members a
+  STEER, one STEER every 400 ms, the members that were said longest ago first, so 12 members are said 2.5 times a
+  second and more take turns. A member's key: the convoy's id, the trigger, its index in the trap (the trap's groups by
+  key, each counted by its asked count); flags alive, attacking, caught. The server passes a STEER on only while its
+  rule `enemies` is on, to the players near who are shown the sender (250 m of the members' cells).
+- **The others:** a member's place is carried forward by its speed (at most 400 ms) and dropped after 1.5 s without
+  news; poses of a trap from anyone but its owner move nothing. A soldier, MULE or Demens walks to it by the game's
+  forced destination beyond 2 m and is put there (its actor's teleport) beyond 12 m; a boss is placed there (its
+  entity and catcher actor) beyond 12 m. Other kinds (Higgs, Cliff, guns, BTs) are not moved yet.
+- **Targets:** each game's copy still has its own AI. What the owner's member chases (its porter or, with the
+  multi-target work, another player's body) is the owner's; the others follow its place.
+- **Any number of players:** each owner says only its own traps; each game follows each trap's owner. A structure or
+  prop family uses the same keys, Owner and Mirror.
+- **Tests:** `make -C mod trapsteer-test` (three games: the owner's members followed, nobody else's poses taken, a
+  silent owner moves nothing, every member its turn; four mutants), `jobs_test.cpp` `coopTraps` (the owner by trigger or
+  host in both games; mutant `JOB_STEER_OWNER_SELF`).
+
 ### Titan and whale traps
 
 A `boss_trap` with `boss` `titan` or `whale` runs the boss in the open world without a replay, the private room or a
