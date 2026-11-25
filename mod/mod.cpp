@@ -159,6 +159,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "bossfront.h"
 #include "bossplace.h"
 #include "mstate.h"
+#include "tarstructs.h"
 #include "hotload_host.h"
 #include "trapsteer.h"
 #include "bosstrap.h"
@@ -2074,6 +2075,7 @@ struct Runtime final:ds::Transport {
 #endif
         try{spawnFront.step(look,now);}catch(const std::exception& e){note((std::string("SPAWNREG step unavailable: ")+e.what()+"\n").c_str());}
         mstateTick(now);   // the live matrix's timings and mreset (mstate_glue.inc)
+        tarStructsTick(now);   // structures spared in boss traps' tar (tarstructs_glue.inc)
 #ifndef MOD_FAKE_NETWORK
         if(look.loaded&&!look.gameOver&&!look.loading)leashGroups(now);
         // The hands' evidence (live hd2/hg7: a crowd was kept at H+0x158 and never showed, H+0x140 stayed 0): while a hands
@@ -2090,6 +2092,7 @@ struct Runtime final:ds::Transport {
 #endif
     }
 #include "mstate_glue.inc"
+#include "tarstructs_glue.inc"
     bool arenaKept(uint8_t type){
         for(const auto& k:farState.kept)if(k.type==int(type)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;
         return false;}
@@ -10049,6 +10052,7 @@ struct Runtime final:ds::Transport {
                 if(auto t=mod::mstate::parseReset(text,mod::runStamp()))runMReset(*t);
                 if(auto m=mod::mstate::parseMembers(text,mod::runStamp()))runSpawnMembers(*m);
                 if(mod::mstate::parsePorter(text,mod::runStamp()))runPorterState();
+                if(auto a=mod::tarstructs::parse(text,mod::runStamp()))runStructState(*a);
                 if(auto n=mod::multitarget::parseInfo(text,mod::runStamp())){
                     if(config.puppetProbe&&!cargoCommand.empty())runTargetInfo(*n);else note("TARGETINFO refused: needs puppet_probe (the lab's command files)\n");}
                 if(auto a=mod::multitarget::parseTarget(text,mod::runStamp()))runAiTarget(*a,gameContext);
