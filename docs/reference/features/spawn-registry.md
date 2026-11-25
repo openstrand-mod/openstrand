@@ -170,6 +170,7 @@ thread (`tickSpawnReg`):
 | `mreset [SECONDS]` | Every group given back and the cleared spheres at their points taken out; `MRESET row=done state=clean` once nothing of them is left (or `state=timeout` with what is left, after 60 s by default). For a test matrix: rows run back to back in one launch |
 | `spawnmembers [all\|KEY\|tag K]` | The same members as one `SPAWNMEMBERS {json}` line (id, position, distances, life, AI, speed, MuleType, patrol nodes reached; `null` for a value not read): a job trap's members by its tag |
 | `porterstate` | The porter as one `PORTER {json}` line: position, blood, down, caught, a catch seen since the last read, Game Overs counted |
+| `structstate X Y R [mark]` | The structures within R m of X, Y (`mod/tarstructs.h`): `STRUCTSTATE row=ask` (the spare hook on/off/failed, tar answers spared, circles), one `row=struct` each (id, type, owner, level, shown place, up row, tilt, `sink_m`, `in_tar`, durability; after a `mark`, `moved_m`, `tilt_change`, `changed`), `row=end structures in_tar changed` |
 
 The older per-spawner lines (`bossplace`, `humanload`, `warriorat`, `muleat`, `btat`, ...) stay for the lab; the
 registry uses the same code underneath.
@@ -230,5 +231,5 @@ keep their format, so their digest and older builds are unaffected.
 Game-free: `make -C mod spawnreg-test` (the registry against fake spawners, its lines, the kinds table against the
 spawners' tables; six mutants), `jobs-test` (the action's format, line, gates and the glue's cleanup; four mutants),
 `jobeditor-test` (the Spawn rows; two mutants), `bossapi-test` (octopus and quad; one mutant), `debugmenu-test`,
-`mstate-test` (the `mstate`, `mreset`, `spawnmembers` and `porterstate` rows, timings and reset bookkeeping against the registry; 16 mutants), and
+`mstate-test` (the `mstate`, `mreset`, `spawnmembers` and `porterstate` rows, timings and reset bookkeeping against the registry; 16 mutants), `tarstructs-test` (`tar.structures`: which traps spare, the circles and their linger, the hook's answer, the `structstate` rows; six mutants), and
 `make -C world jobs-test` (the server takes a spawn job, its tier and `traps`).
