@@ -72,13 +72,22 @@ struct Exec {
 // gameOver / loading: a Game Over (or Annihilation) shows, or a load runs: every boss is forgotten at once (as another
 // world), the loads given back once the next world settled; bosses placed meanwhile wait for it. A titan's fight in a
 // Game Over is ended before the load by the lab titans' watch (bosstrap.h GameOverWatch), not here.
-struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,loading=false;};
+struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,loading=false;bool porterKnown=false;Vec3 porterAt{};};
 enum class State:uint8_t {Queued,Spawning,Fighting,Releasing,Gone,Refused};
 const char* name(State);
 struct Boss {uint32_t key=0;Kind kind=Kind::Titan;Behaviour behaviour=Behaviour::Roam;Vec3 at{};State state=State::Queued;
-    std::string why;uint64_t since=0,entity=0,releasing=0,anchorAt=0;bool fixed=false,ended=false,anchored=false;unsigned rearms=0;double radius=10;};   // ended: the game ended its fight (its territory still dropped)
+    std::string why;uint64_t since=0,entity=0,releasing=0,anchorAt=0;bool fixed=false,ended=false,anchored=false;unsigned rearms=0;double radius=10;
+    bool endedAway=false;unsigned respawns=0;uint64_t respawnAt=0;};   // ended: the game ended its fight (its territory still dropped)
 // radius: how far a held boss may stray from its point (the clamps', metres; `hold R` / `radius M` on the lab line).
 constexpr double HoldRadius=10;
+// Live sc5 / ch3: a held quad's fight ended when the porter went 100-200 m away (its territory's radius is 140 m; the
+// titans' 400, the whale's 200 and the octopus's 260 kept theirs). The game's own end reason for it is not found. A held
+// quad whose fight the game ends while the porter is more than KeepAwayM from its point is asked again at its point
+// RespawnMs after its territory was dropped (a despawn stays a despawn; ended with the porter near, it was beaten).
+constexpr double KeepAwayM=100;constexpr uint64_t RespawnMs=10000;
+// A held boss's body more than `radius` from its point: where to put it back (on the circle, its own height); none
+// when it is within. Live sc5: the quad's actor stayed on the 10 m circle while its body walked 29 m away.
+std::optional<Vec3> putBack(const Vec3& at,const Vec3& body,double radius);
 struct Placement {Kind kind=Kind::Titan;Vec3 at{};Behaviour behaviour=Behaviour::Roam;uint32_t count=1;double spread=-1;double radius=HoldRadius;};   // spread < 0: the kind's default
 // The points of a group: the point itself for one, else a ring of `spread` metres around it.
 std::vector<Vec3> points(const Placement&);
