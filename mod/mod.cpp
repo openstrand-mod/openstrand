@@ -154,6 +154,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "whaleclamp.h"
 #include "moverclamp.h"
 #include "spawnreg.h"
+#include "spawnfront.h"
 #include "mstate.h"
 #include "hotload_host.h"
 #include "trapsteer.h"
@@ -1274,6 +1275,10 @@ struct Runtime final:ds::Transport {
     // family's backend is the spawners' own guarded code: bossapi's Director (titan, whale, octopus, quad), humanload's
     // loads with warriorat / higgsat / humanat, muleat (one State per group), btareas (one Holder per group).
     mod::spawnreg::Registry spawnReg;bool spawnRegReady=false;
+    // The front door (spawnfront.h): every place, release, step, preload, hold and census goes through it. Lab builds
+    // lend the registry to the reloadable feature module while one holds it (docs/design/hot-reload.md, step 5); spawnReg
+    // is then kept equal to the module's after each call, for every reader below. Otherwise it calls spawnReg directly.
+    mod::spawnfront::Front spawnFront{spawnReg};
     // `handswatch on|off` (lab): the game's own hands sequence, whatever the mod spawned (tickHandsWatch).
     bool handsWatchOn=false;unsigned handsWatchLog=0;uint64_t handsWatchNext=0;std::string handsWatchState;
     mod::spawnreg::ByteWatch handsWatchH,handsWatchCrowd,handsWatchGazerBytes;uint64_t handsWatchGazer=0;static constexpr unsigned HandsWatchMax=400;
@@ -1333,6 +1338,7 @@ struct Runtime final:ds::Transport {
         if(spawnRegReady)return;
         spawnRegReady=true;namespace sr=mod::spawnreg;using R=sr::Result;
         spawnReg.note=[this](const std::string& row){note(row.c_str());};
+        spawnFront.note=spawnReg.note;
         spawnReg.slots=[this]()->int64_t{return sampler?mod::muleat::freeWeaponSlots(*sampler):-1;};
         spawnReg.slotsText=[this]()->std::string{if(!sampler)return "weapon slots unreadable";const auto room=mod::muleat::poolRoom(*sampler);
             return mod::weaponslots::text(mod::weaponslots::stats(*sampler))+"; MULE actor pool "+(room.free<0?std::string("unreadable"):std::to_string(room.free)+" free of "+std::to_string(room.count))+
@@ -1661,12 +1667,12 @@ struct Runtime final:ds::Transport {
         auto news=[&](const std::string& refused){if(c.tag&&spawnNews.size()<16)spawnNews.push_back({"spawn",refused});};   // a job's spawn trap (tickJobs)
         if(!(config.puppetProbe&&!cargoCommand.empty())){note("SPAWNREG refused: needs puppet_probe (the lab's command files)\n");news("off here (the spawn registry needs puppet_probe)");return;}
         spawnRegSetup();
-        if(c.verb==sr::Verb::Census){note(spawnReg.census().c_str());note(bosses.census().c_str());return;}
+        if(c.verb==sr::Verb::Census){note(spawnFront.census().c_str());note(bosses.census().c_str());return;}
         if(c.verb==sr::Verb::Despawn){
             std::string why;
-            if(c.all)note(("SPAWNREG "+std::to_string(spawnReg.releaseAll())+" group(s) to release\n").c_str());
-            else if(c.tag)note(("SPAWNREG "+std::to_string(spawnReg.releaseOwner(sr::ownerOfTag(*c.tag)))+" group(s) of tag "+std::to_string(*c.tag)+" to release\n").c_str());
-            else note(spawnReg.release(*c.key,why)?"SPAWNREG release asked\n":("SPAWNREG release refused: "+why+"\n").c_str());
+            if(c.all)note(("SPAWNREG "+std::to_string(spawnFront.releaseAll())+" group(s) to release\n").c_str());
+            else if(c.tag)note(("SPAWNREG "+std::to_string(spawnFront.releaseOwner(sr::ownerOfTag(*c.tag)))+" group(s) of tag "+std::to_string(*c.tag)+" to release\n").c_str());
+            else note(spawnFront.release(*c.key,why)?"SPAWNREG release asked\n":("SPAWNREG release refused: "+why+"\n").c_str());
             tickSpawnReg(mod::nowMs());   // released in this frame, not the next tick's
             return;}
         // The point on the ground under it (groundz.h): the given height is only the hint, kept when nothing was hit.
@@ -1678,7 +1684,7 @@ struct Runtime final:ds::Transport {
          if(g.found){note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": ground "+std::to_string(g.z)+(p.zGiven?" (given "+std::to_string(p.at[2])+")":std::string())+", "+g.source+"\n").c_str());p.at[2]=g.z;}
          else if(!p.zGiven){note(("SPAWNREG spawn "+p.kind+" refused: no height given and "+g.source+"\n").c_str());news("no ground under the point");return;}
          else note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": the given height "+std::to_string(p.at[2])+" kept, "+g.source+"\n").c_str());}
-        std::string why;const uint32_t key=spawnReg.place(p,why);
+        std::string why;const uint32_t key=spawnFront.place(p,why);
         if(!key){note(("SPAWNREG spawn "+p.kind+" refused: "+why+"\n").c_str());news(why);return;}
         news("");
         if(p.kind=="hands"){handsManagerBytes.reset();handsCrowdBytes.reset();handsWatchLines=0;}   // a fresh watch for its evidence
@@ -1997,15 +2003,15 @@ struct Runtime final:ds::Transport {
         const bool want=(config.spawnPreload||spawnModeLab)&&config.puppetProbe&&!cargoCommand.empty()&&(open||job||spawnModeLab)&&world&&(!spawnModeOn||l.porter==spawnModePorter);
         if(want&&!spawnModeOn){
             spawnRegSetup();spawnModeOn=true;spawnModeTold=false;spawnModeAt=now;spawnModePorter=l.porter;spawnModeMb=processMb();spawnModeKinds.clear();
-            spawnReg.holdPool=config.spawnPool;bosses.poolHeadroom=config.spawnBossPool;bossPoolAsk=std::max(bossPoolAsk,config.spawnBossPool);
+            spawnFront.holdPool(config.spawnPool);bosses.poolHeadroom=config.spawnBossPool;bossPoolAsk=std::max(bossPoolAsk,config.spawnBossPool);
             size_t n=0;const size_t all=mod::spawnkinds::count();
             for(size_t i=0;i<all;++i){const auto* k=mod::spawnkinds::at(i);if(!k||!mod::spawnkinds::ready(*k))continue;
                 if(const auto b=mod::bossapi::kindNamed(k->name)){if(*b==mod::bossapi::Kind::Ghost)continue;bosses.hold(*b);spawnModeKinds.push_back(k->name);++n;}
-                else if(spawnReg.hold(k->name)){spawnModeKinds.push_back(k->name);++n;}}
+                else if(spawnFront.hold(k->name)){spawnModeKinds.push_back(k->name);++n;}}
             std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE on ("<<(spawnModeLab?"spawnmode on":job?"a job":"the Strandbox")<<"): "<<n<<" kinds' files loading, pools "<<config.spawnPool<<" (humans) and "
                 <<config.spawnBossPool<<" (catchers); MULEs, Demens and BTs are resident or stream with their group; memory "<<spawnModeMb<<" MB\n";note(o.str().c_str());}
         else if(!want&&spawnModeOn){
-            spawnReg.releaseHolds();bosses.releaseHolds();spawnModeOn=false;spawnModeFreeing=world;spawnModeOffAt=now;spawnModeOffMb=processMb();
+            spawnFront.releaseHolds();bosses.releaseHolds();spawnModeOn=false;spawnModeFreeing=world;spawnModeOffAt=now;spawnModeOffMb=processMb();
             std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE off"<<(world?"":" (a world change)")<<": giving every idle load back (the sharers of a unit first); memory "<<processMb()<<" MB\n";note(o.str().c_str());}
         if(spawnModeFreeing&&!spawnModeOn){   // every load of the mode given back (the sharers first, then their owners)
             std::vector<std::string> left;
@@ -2058,7 +2064,7 @@ struct Runtime final:ds::Transport {
             if(!held&&it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)&&it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){it=spawnBts.erase(it);continue;}
             ++it;}
 #endif
-        try{spawnReg.step(look,now);}catch(const std::exception& e){note((std::string("SPAWNREG step unavailable: ")+e.what()+"\n").c_str());}
+        try{spawnFront.step(look,now);}catch(const std::exception& e){note((std::string("SPAWNREG step unavailable: ")+e.what()+"\n").c_str());}
         mstateTick(now);   // the live matrix's timings and mreset (mstate_glue.inc)
 #ifndef MOD_FAKE_NETWORK
         if(look.loaded&&!look.gameOver&&!look.loading)leashGroups(now);
@@ -8789,6 +8795,26 @@ struct Runtime final:ds::Transport {
 #endif
             s.now=[]{return mod::nowMs();};
             s.imageBase=sampler->base;
+            // ABI 2: the typed services. The world as the resident's own lab gates read it (the command and tick stages
+            // that call the module run on the game thread only).
+            s.world=[this](modfeat_world& w){
+                const auto g=bossStateGate(true);w.lab=g.lab;w.thread=1;w.settled=g.loaded;
+                const auto anchor=anchorNow();w.porter=anchor.entity;
+                if(anchor.pose.available){w.porter_known=1;const auto at=mod::puppet::transform(anchor.pose).position;for(int i=0;i<3;++i)w.porter_at[i]=at[size_t(i)];}
+                return true;};
+            // The spawn registry's spawners for the module that holds the registry (spawnfront.h): the resident's own.
+            s.spawnerHas=[this](uint32_t f){spawnRegSetup();return mod::spawnfront::spawnerHas(spawnReg,f);};
+            s.spawner=[this](uint32_t f,uint32_t op,const std::string& in,std::string& out){return mod::spawnfront::serveSpawner(spawnReg,f,op,in,out);};
+            s.weaponSlots=[this]()->int64_t{return spawnReg.slots?spawnReg.slots():INT64_MIN;};
+            s.slotsText=[this](std::string& t){if(!spawnReg.slotsText)return false;t=spawnReg.slotsText();return true;};
+            // Lent before a change of module, taken back after it when no module claimed it.
+            s.beforeChange=[this]{spawnRegSetup();
+                spawnFront.beforeChange([this](const std::string& st){mod::hotload::Entry e;e.kind=mod::spawnreg::wire::Kind;e.schema=mod::spawnreg::wire::Schema;e.data=st;
+                    std::string why;if(featHost->park(e,why))return true;note(("SPAWNREG not lent to the feature module: "+why+"\n").c_str());return false;});};
+            s.afterChange=[this]{
+                std::optional<std::string> left;for(auto& e:featHost->claim(mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema))left=std::move(e.data);
+                const auto line=spawnFront.afterChange(left,featHost->running(),[this](const std::string& svc,const std::string& in,std::string& out){return featHost->call(svc,in,out);});
+                if(!line.empty())note(line.c_str());};
             featHost=std::make_unique<mod::hotload::Host>(*featLoader,*featMemory,std::move(s),cargoCommand.parent_path(),mod::runStamp());
         }
         return featHost->command(verbArgs);
@@ -10001,7 +10027,7 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::arenaload::parse(text,mod::runStamp()))runArenaLoad(*c,gameContext);
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
-                if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
+                if(auto c=spawnFront.parse(text,mod::runStamp()))runSpawnLine(*c);
                 if(auto a=mod::mstate::parseState(text,mod::runStamp()))runMState(*a);
                 if(auto t=mod::mstate::parseReset(text,mod::runStamp()))runMReset(*t);
                 if(auto m=mod::mstate::parseMembers(text,mod::runStamp()))runSpawnMembers(*m);
@@ -10029,7 +10055,7 @@ struct Runtime final:ds::Transport {
                     else{spawnRegSetup();const uint64_t t=mod::nowMs();
                         for(const auto& kind:*kinds){
                             if(const auto b=mod::bossapi::kindNamed(kind)){bosses.preload(*b,t);note(("SPAWNPRELOAD "+kind+": its arena loads now, kept "+std::to_string(mod::bossapi::PreloadMs/60000)+" min\n").c_str());}
-                            else if(spawnReg.preload(kind,t))note(("SPAWNPRELOAD "+kind+": its files load now, kept "+std::to_string(mod::spawnreg::PreloadMs/60000)+" min\n").c_str());
+                            else if(spawnFront.preload(kind,t))note(("SPAWNPRELOAD "+kind+": its files load now, kept "+std::to_string(mod::spawnreg::PreloadMs/60000)+" min\n").c_str());
                             else note(("SPAWNPRELOAD "+kind+": nothing to load ahead ("+(mod::spawnreg::status(kind).empty()?std::string("resident, or placed by its own stream"):mod::spawnreg::status(kind))+")\n").c_str());}}}
                 else if(const auto fog=mod::spawnreg::parseSceneFog(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("SCENEFOG refused: needs puppet_probe (the lab's command files)\n");

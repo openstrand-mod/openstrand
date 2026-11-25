@@ -29,13 +29,17 @@ std::string Front::afterChange(const std::optional<std::string>& left,bool runni
         if(!wasLent)return "";   // it never left
         return "SPAWNREG the resident runs the spawn registry again ("+std::to_string(live(local_))+" live group(s))\n";}
     if(running&&(parked||wasLent)){
-        lent_=true;call_=std::move(call);
-        if(wasLent)return "";
-        return "SPAWNREG lent to the feature module ("+std::to_string(live(local_))+" live group(s))\n";}
-    // No module now and nothing left to take: the module took the state with it in a form the resident cannot read (or
-    // never parked it). The resident's copy is the module's state after its last call: the resident runs on with it.
+        // The module now loaded says it holds it (a module that never got it answers no spawnreg.* service at all).
+        std::string out;
+        if(call&&call("spawnreg.holds","",out)==1){
+            lent_=true;call_=std::move(call);
+            if(wasLent)return "";
+            return "SPAWNREG lent to the feature module ("+std::to_string(live(local_))+" live group(s))\n";}}
+    // Nothing left to take and no module holding it: the module took the state with it in a form the resident cannot read
+    // (or never parked it). The resident's copy is the module's state after its last call: the resident runs on with it.
     lent_=false;call_=nullptr;
     if(wasLent)return "SPAWNREG the feature module left no state the resident reads: the resident runs on its own copy ("+std::to_string(live(local_))+" live group(s))\n";
+    if(parked&&running)return "SPAWNREG the feature module did not take the spawn registry: the resident runs it ("+std::to_string(live(local_))+" live group(s))\n";
     return "";
 }
 bool Front::remote(const std::string& service,const std::string& args,std::string& results,std::string& error){
@@ -199,6 +203,7 @@ int Held::serve(const std::string& service,const std::string& in,std::string& ou
         else if(s=="hold"){const auto kind=i.str(256);if(!i.done())return 0;res.u8(registry_.hold(kind));}
         else if(s=="releaseholds"){if(!i.done())return 0;registry_.releaseHolds();}
         else if(s=="holdpool"){const uint32_t n=i.u32();if(!i.done())return 0;registry_.holdPool=n;}
+        else if(s=="holds"){if(!i.done())return 0;changes=false;res.u8(1);}
         else if(s=="census"){if(!i.done())return 0;changes=false;res.str(registry_.census());}
         else if(s=="parse"){const auto line=i.str(1<<20),stamp=i.str(256);if(!i.done())return 0;changes=false;
             const auto c=sr::parse(line,stamp);res.u8(c.has_value());if(c)wire::put(res,*c);}
