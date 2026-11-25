@@ -281,6 +281,7 @@ struct Command {
     uint8_t fights=4;              // keyed requests: the most fights active with this one (multiboss::EffectSlots; lab lines multiboss cap; jobs 2)
     int weapon=-1;                 // warriorat / warriorkeep weapon=0xNN: a weapon id for every slot of a new warrior's list
     PathMode path=PathMode::Move;  // catcherfar path=keep|move|toward|hold|route|follow: what a titan's fight does with the titan path
+    uint8_t routeMode=0;           // path=route: 0 loop, 1 pingpong, 2 once
     std::vector<Vec3> route;       // path=route: the drawn route's points (2..RouteNodesMax; the boss API's titanRoute, or path=route:X,Y,Z/X,Y,Z... on the lab line)
 };
 constexpr uint32_t MaxTrapKey=0xffffff;
@@ -482,17 +483,24 @@ constexpr PathMode JobPath=PathMode::Toward;
 // state's world count and the catcher manager unchanged, the same porter entity), while the catcher manager's record of
 // the fight is active and a titan with an entity; set again when the helper names another path (a new entity). Once the
 // world changed the hold is over: nothing of the game's is written for it again.
-// path=route and path=follow (2026-11-25, static; trap option move.mode): the same own path with other nodes. route: a
-// drawn route's points (up to RouteNodesMax, as given: the move action walks it towards the porter's nearest point on it
-// and stops by him); follow: FollowNodes nodes on the line from the titan to the porter, laid again every FollowEveryMs
-// (the move action reads only the route's node list and each node's place, nothing cached: game_offsets.md).
+// path=route and path=follow (2026-11-25; trap option move.mode): the same own path with other nodes. The move action
+// walks a path towards the porter's nearest point on it and stops there (live pr3: a titan given the whole drawn loop
+// went to the loop's edge nearest the porter and stood). So route patrols: its path is the hold ring around one route
+// point at a time (RouteArriveM: then the next, in the route's mode), which it walks to as a held titan walks back to
+// its point. follow: FollowNodes nodes on the line from the titan to the porter, laid again every FollowEveryMs (the move
+// action reads only the route's node list and each node's place, nothing cached: game_offsets.md).
+constexpr double RouteArriveM=20;
+// The route point a patrolling titan heads for next: from `target` by `step` (1 or -1), loop wrapping, pingpong turning
+// at the ends, once stopping at the last (it stays). Returns the index and sets step.
+int nextRoutePoint(size_t points,int target,int& step,uint8_t mode);
 constexpr uint32_t HoldBlocks=16,HoldRingNodes=9,RouteNodesMax=40,FollowNodes=9;   // a ring of 8 segments, closed (the 9th node is the first again)
 constexpr uint64_t HoldBlockSize=0x1000,HoldHead=0x98,HoldArray=0xa0,HoldNodes=0x200,HoldNodeSize=0x40,HoldEveryMs=250,FollowEveryMs=2000;
 static_assert(HoldArray+8*RouteNodesMax<=HoldNodes&&HoldNodes+HoldNodeSize*RouteNodesMax<=HoldBlockSize,"a route block holds RouteNodesMax nodes");
 constexpr uint64_t WeakUnlink=0x191c810,WeakLink=0x191c790;
 constexpr double HoldRing=2,HoldFollowZ=1;
 struct Hold { bool on=false,gone=false,laid=false; int block=-1; uint32_t worlds=0,links=0; uint64_t manager=0,porter=0,helper=0,next=0;
-    double z=0; std::string waiting; std::vector<Vec3> route; bool follow=false; uint64_t relay=0; uint32_t nodes=0; };   // route/follow: path=route|follow   // waiting: the last reason it was not set (logged once per reason)
+    double z=0; std::string waiting; std::vector<Vec3> route; bool follow=false; uint64_t relay=0; uint32_t nodes=0;
+    uint8_t routeMode=0; int target=-1, step=1; };   // route/follow: path=route|follow; target: the route point it heads for, step its direction   // waiting: the last reason it was not set (logged once per reason)
 // id: the fight's catcher (keyed far fights; NoActor once a world change made it another world's). shared: a keyed far
 // fight on a territory another one borrows: nothing moved, listed or put back for it. path: the titan path moved with it.
 // hold: path=hold's own path for this fight's titan.

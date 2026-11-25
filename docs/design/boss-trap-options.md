@@ -213,7 +213,7 @@ the mod keeps (`bossapi.h`, `catcherfar`); every boss of one kind shares that te
 | `toward` | titan | Now: `path=toward` lays its route through the porter's place at the call | T1; S |
 | | whale | Now in effect: its AI keeps 200 m from the porter and closes on him | W1 |
 | | octopus, quad, ghost | Missing: refused (`toward is the titan path's`) | XL |
-| `route` | titan | In development: `move.mode=route` with `move.route`: the drawn route (up to 40 points) as its own path in place of the ring; it walks it towards the porter's nearest point and stops by him | T2; live check |
+| `route` | titan | In development: `move.mode=route` with `move.route`: its drawn route (up to 40 points) patrolled point by point (its own path a ring at the next point; live pr3: the whole route as its path left it at the edge nearest the porter) | T2; live check |
 | | whale | Missing: its move and attack paths are AI facts (`whale_move_path`, `whale_attack_path`, W3) | XL |
 | | octopus, quad, ghost | Missing: no path in their AI | XL |
 | `follow` | titan | In development: `move.mode=follow`: its own path a line from it to the porter, laid again every 2 s | T2; live check |

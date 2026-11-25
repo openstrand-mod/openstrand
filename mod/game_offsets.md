@@ -12805,6 +12805,11 @@ game. Live sc2 (2026-11-25): a roaming octopus and quad went straight to the por
   route of up to 40 points (a job's `paths` entry through `move.mode=route`, `move.route`), and path=follow, a line of 9
   nodes from the titan to the porter laid again every 2 s. The move action walks the route towards the porter's
   nearest point on it (the readers use only the node list and each node's place). The route blocks are now 4 KiB.
+- Live pr3: a titan given the whole drawn loop as its path went to the loop's edge nearest the porter (1201,290 with
+  the porter west of the loop) and stood there: it had arrived where the move action leads. path=route now patrols:
+  the titan's path is the 2 m hold ring around one route point at a time, the nearest first; within 20 m of it the
+  ring moves to the next point (loop wraps, pingpong turns, once stops at the last), each move logged ("heading for
+  point N").
 - The held radius is now per boss: 10 m by default for every held kind (the whale's 80 m let it sit by the porter in
   sc3), `hold R` or `radius M` on the `bossplace` line.
 - The quad's fight in sc3 ended about 30 s after the porter was moved (`RIDE goto`); whether the game ended it for the
