@@ -5,7 +5,7 @@
 namespace mod::jobeditor {
 namespace {
 const char* const PageNames[]={"Job","Line","Points","Areas","Traps","Triggers","Rules","Dry run","Share"};
-const char* const OnNames[]={"enter area","leave area","reach checkpoint","after seconds","porter down","caught by BTs"};
+const char* const OnNames[]={"enter area","leave area","reach checkpoint","after seconds","porter down","caught by BTs","trap cleared"};
 const char* const Bosses[]={"catcher","octopus","quad","whale","titan","higgs","cliff"};
 const char* const RuleOn[]={"off","warn","fail","penalty"};
 const jobs::Rule Rules[]={jobs::Rule::NoVehicles,jobs::Rule::TimeLimit,jobs::Rule::MinCases,jobs::Rule::NoDeath,jobs::Rule::NoDown,jobs::Rule::NoCaught,jobs::Rule::NoFastTravel};
@@ -159,6 +159,8 @@ void Editor::buildRows(){
     // A spawn trap's options (trapopts.h): the trigger, the option, its value (-1: back to its default).
     traps.push_back(mkrow("Spawn option of trigger N (0: the last)","spawnopt",{num("trigger",0,jobs::TriggersMax,0),
         num("option",0,int64_t(trapopts::count())-1,0),num("value",-1,5000,-1)}));
+    // The finish needs a trap beaten (a defeat objective in the managed stage); again: no longer.
+    traps.push_back(mkrow("Finish needs trap N beaten (again: not)","defeat",{num("trigger",0,jobs::TriggersMax,0)}));
     traps.push_back(mkrow("Delete trigger N (0: the last)","trigdel",{num("trigger",0,jobs::TriggersMax,0)}));
     auto& trig=rows_[size_t(Page::Triggers)];
     trig.push_back(textRow("Message","message",jobs::MessageMax,when()));
@@ -203,6 +205,9 @@ void Editor::changed(){
         if(!draft_.checkpoints.empty()){jobs::Objective o;o.kind=jobs::ObjectiveKind::Reach;o.order=true;o.all=false;
             for(auto& c:draft_.checkpoints)o.checkpoints.push_back(c.id);s.objectives.push_back(o);}
         if(draft_.line){jobs::Objective o;o.kind=jobs::ObjectiveKind::Follow;s.objectives.push_back(o);}
+        // Defeat objectives (`defeat N`) stay while their trigger does.
+        if(!draft_.stages.empty())for(auto& o:draft_.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Defeat&&s.objectives.size()<jobs::ObjectivesMax)
+            for(auto& t:draft_.triggers)if(t.id==o.trigger){s.objectives.push_back(o);break;}
         draft_.stages={s};
         if(draft_.line&&!draft_.line->decoded.empty())draft_.finish=jobs::Zone{draft_.line->decoded.back(),finishRadius_};
         else draft_.finish.reset();}
@@ -212,7 +217,9 @@ void Editor::changed(){
     for(auto& t:draft_.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn&&draft_.format<jobs::SpawnFormat)draft_.format=jobs::SpawnFormat;
 #endif
 #ifndef MUTANT_STRANDBOX_OPTIONS_FORMAT
-    bool three=!draft_.paths.empty();for(auto& t:draft_.triggers)for(auto& a:t.actions)three|=!a.options.empty();
+    bool three=!draft_.paths.empty();for(auto& t:draft_.triggers){three|=t.when.kind==jobs::WhenKind::Cleared;for(auto& a:t.actions)three|=!a.options.empty();}
+    for(auto& st:draft_.stages)for(auto& o:st.objectives)if(o.kind==jobs::ObjectiveKind::Defeat)
+        for(auto& t:draft_.triggers)if(t.id==o.trigger)for(auto& a:t.actions)three|=a.kind==jobs::ActionKind::Spawn;
     if(three&&draft_.format<jobs::OptionsFormat)draft_.format=jobs::OptionsFormat;
 #endif
     errors_=problems(draft_);
@@ -294,7 +301,14 @@ bool Editor::when(jobs::Trigger& t,int64_t on,int64_t which,int64_t seconds,std:
         if(seconds<1||seconds>int64_t(jobs::SecondsMax)){why="after 1 to 43200 seconds";return false;}
         t.when.kind=jobs::WhenKind::After;t.when.seconds=unsigned(seconds);return true;
     case On::Down:t.when.kind=jobs::WhenKind::Down;return true;
-    case On::Caught:t.when.kind=jobs::WhenKind::Caught;return true;}
+    case On::Caught:t.when.kind=jobs::WhenKind::Caught;return true;
+    case On::Cleared:{   // a spawn trap's trigger: WHICH its number (0: the last spawn trap)
+        std::vector<size_t> spawns;for(size_t i=0;i<draft_.triggers.size();++i)for(auto& a:draft_.triggers[i].actions)if(a.kind==jobs::ActionKind::Spawn){spawns.push_back(i);break;}
+        if(spawns.empty()){why="place a spawn trap first (Traps)";return false;}
+        if(which<0||size_t(which)>draft_.triggers.size()){why="there is no trigger "+std::to_string(which);return false;}
+        const size_t i=which?size_t(which-1):spawns.back();
+        if(std::find(spawns.begin(),spawns.end(),i)==spawns.end()){why="trigger "+std::to_string(which)+" has no spawn";return false;}
+        t.when.kind=jobs::WhenKind::Cleared;t.when.ref=draft_.triggers[i].id;return true;}}
     return false;
 }
 Result Editor::trigger(jobs::Trigger t,const std::vector<std::string>& w,size_t at,const Here&){
@@ -511,6 +525,19 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         remember();a->options=o;changed();
         const auto no=trapopts::unbuilt(o,a->spawn,a->behaviour);
         return result(done(id+": "+d->name+(value.empty()?" back to its default":"="+value)+(no.empty()?"":" ("+no+": the trap is refused when it fires)")));}
+    if(v=="defeat"){   // defeat N: the finish needs trigger N's trap beaten (0: the last trap); again: no longer
+        auto x=n(1);if(!x||*x<0||size_t(*x)>draft_.triggers.size()||draft_.triggers.empty())return result(refuse("there is no such trigger"));
+        if(!managed_)return result(refuse("this job has its own stages: edit its objectives in the document"));
+        size_t i=draft_.triggers.size();
+        if(*x)i=size_t(*x-1);else for(size_t k=0;k<draft_.triggers.size();++k)for(auto& a:draft_.triggers[k].actions)if(a.kind==jobs::ActionKind::Spawn||a.kind==jobs::ActionKind::BossTrap)i=k;
+        bool trap=false;if(i<draft_.triggers.size())for(auto& a:draft_.triggers[i].actions)trap|=a.kind==jobs::ActionKind::Spawn||(a.kind==jobs::ActionKind::BossTrap&&jobs::trapRuns(a.boss));
+        if(!trap)return result(refuse("that trigger has no spawn or boss trap"));
+        const std::string id=draft_.triggers[i].id;auto& obj=draft_.stages[0].objectives;
+        remember();
+        for(size_t k=0;k<obj.size();++k)if(obj[k].kind==jobs::ObjectiveKind::Defeat&&obj[k].trigger==id){obj.erase(obj.begin()+long(k));changed();return result(done(id+": no longer needed to finish"));}
+        if(obj.size()>=jobs::ObjectivesMax){undo_.pop_back();return result(refuse("at most 8 objectives"));}
+        jobs::Objective o;o.kind=jobs::ObjectiveKind::Defeat;o.trigger=id;obj.push_back(o);changed();
+        return result(done(id+": the finish needs its trap beaten"));}
     if(v=="pathmode"){auto x=n(1),m=n(2);if(!x||*x<1||size_t(*x)>draft_.paths.size())return result(refuse("there is no such patrol route"));
         if(!m||*m<0||*m>2)return result(refuse("the mode is 0 loop, 1 pingpong, 2 once"));
         remember();auto& p=draft_.paths[size_t(*x-1)];p.mode=jobs::PathMode(*m);changed();return result(done("patrol route "+p.id+": "+jobs::pathModeName(p.mode)));}
@@ -565,7 +592,7 @@ bool Editor::load(const std::string& text,std::string* why){
     if(draft_.id.rfind("local-",0)==0)draft_.id.clear();
     // Managed: one stage of the editor's own shape (reach every checkpoint in order, follow the line).
     managed_=draft_.stages.size()==1;
-    if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow;
+    if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow||o.kind==jobs::ObjectiveKind::Defeat;
     if(managed_&&draft_.finish)finishRadius_=draft_.finish->radius;
     active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;
     return true;

@@ -34,8 +34,9 @@ constexpr unsigned PageCount=9;
 const char* pageName(Page);
 // Conditions a trap or a message fires on (the rows' "when" picker): enter or leave an area, reach a checkpoint, after N
 // seconds from the start, the porter down, caught by BTs.
-enum class On : uint8_t { Enter=0, Leave=1, Checkpoint=2, After=3, Down=4, Caught=5 };
-constexpr unsigned OnLast=5;
+// Cleared: every group of a spawn trap beaten (WHICH: its trigger's number, 0 the last spawn trap; format 3).
+enum class On : uint8_t { Enter=0, Leave=1, Checkpoint=2, After=3, Down=4, Caught=5, Cleared=6 };
+constexpr unsigned OnLast=6;
 const char* onName(unsigned);
 // The boss kinds of a boss trap, in the kind picker's order (jobs.h BossNames); a catcher (spawners.h catcherat), the
 // whale and the titan (the arena load, bosstrap.h) start outside their story fights; Higgs and Cliff are listed as not

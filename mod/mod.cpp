@@ -1487,6 +1487,7 @@ struct Runtime final:ds::Transport {
         const auto l=spawnLook();look.loaded=l.loaded&&l.inWorld;look.porter=l.porter;
         {const auto going=worldGoing();look.gameOver=going.first;look.loading=going.second;}
         sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&look.manager,8);
+        {const auto anchor=anchorNow();if(anchor.pose.available){look.porterKnown=true;look.porterAt=mod::puppet::transform(anchor.pose).position;}}   // until.far
         auto log=[this](const std::string& row){note(row.c_str());};
         // One weapon slot round for every paced pool this tick: the registry's MULE groups and its soldiers.
         if(spawnReg.busy()||!spawnMules.empty())ensureWeaponSlots();
@@ -4646,6 +4647,10 @@ struct Runtime final:ds::Transport {
                 g.orderSeen(o,now);}}
         // A titan or whale trap's own fight (bosstrap.h): its record active and the boss's life (bossstate.h), by the
         // fight's actor id, twice a second; nothing of it while the driver has made no fight in this world.
+        // Spawn traps (format 3): each trigger's groups in the registry, by its trap's tag; cleared once all are beaten.
+        {std::map<unsigned,bool> all;
+         for(const auto& [t,key]:g.spawnTraps()){const bool c=spawnReg.trapState(mod::spawnreg::ownerOfTag(key)).cleared();auto it=all.find(t);all[t]=(it==all.end()?true:it->second)&&c;}
+         for(const auto& [t,c]:all)s.spawns[t].cleared=c;}
         // Each driver's fight by its own id (several traps at once: Sample::arenas by the trap's trigger and boss).
         if(g.runner()&&g.runner()->trapArena()){
 #ifdef MOD_FAKE_NETWORK

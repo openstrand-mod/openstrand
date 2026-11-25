@@ -120,6 +120,10 @@ public:
     // refusal or "" when it ran). A refusal is the trap's message in the info log; the run goes on.
     void spawnResult(const std::string& verb,const std::string& refused);
     size_t trapsOpen() const {return traps_.size();}
+    // The spawn traps this game made and has not cleaned up: trigger index and registry tag (spawnreg ownerOfTag), so the
+    // caller reads each trap's state into Sample::spawns (the `cleared` trigger, a spawn trap's `defeat`).
+    std::vector<std::pair<unsigned,uint32_t>> spawnTraps() const {std::vector<std::pair<unsigned,uint32_t>> v;
+        for(auto& k:traps_)if(k.kind==jobs::ActionKind::Spawn&&k.key)v.push_back({k.trigger,k.key});return v;}
     // Titan and whale traps (bosstrap.h): what the arena driver is to do now, and what it did with a fight this job
     // wanted: running, or not (refused, or lost in a load): then the trap's message, and the run goes on.
     // One want per boss (index 0 titan, 1 whale: one arena driver each): a titan trap's and a whale trap's fights may
@@ -169,7 +173,7 @@ private:
     void post(const jobaction::Line&,const std::string& what,bool visit=false);
     void cleanupTraps(const std::string& why);   // every trap still open: its cleanup line
     // stage: the one it fired in; key: a MULE trap's; visit: a convoy member's boss trap shown here
-    struct Trap { jobs::ActionKind kind;unsigned trigger=0,stage=0;uint32_t key=0;bool visit=false,arena=false;uint32_t serial=0; };   // arena: a titan or whale trap (its serial)
+    struct Trap { jobs::ActionKind kind;unsigned trigger=0,stage=0;uint32_t key=0;bool visit=false,arena=false;uint32_t serial=0;bool run=false; };   // arena: a titan or whale trap (its serial); run: until.after=run (kept to the run's end)
     void cleanup(const Trap&,const std::string& what);
     unsigned remoteStage() const;
     std::vector<Trap> traps_;std::deque<std::pair<std::string,Trap>> spawns_;   // traps posted and not cleaned up; spawner lines awaiting their result
