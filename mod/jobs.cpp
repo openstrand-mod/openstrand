@@ -683,6 +683,7 @@ bool Team::apply(const TeamEvent& e){
     case EventKind::AreaOut:inside_[e.arg][e.player]=false;break;
     case EventKind::Finished:finished_=true;out_.insert(e.player);break;
     case EventKind::Failed:out_.insert(e.player);break;
+    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:break;   // the runner acts on them (remote)
     }
     return true;
 }
@@ -971,7 +972,24 @@ void Runner::running(const Sample& s,Out& out){
 #ifndef MUTANT_JOB_CLEARED_UNFIRED
         if(!(convoy_.firedBy(t,self_)||convoy_.fired(t)))continue;   // only a trap this run set off
 #endif
-        beaten_.insert(t);out.notes.push_back({"Trap cleared.",false});}
+        beaten_.insert(t);out.notes.push_back({"Trap cleared.",false});
+        // A convoy: cleared once for everyone (the others take it as cleared and give their copies back).
+        auto& y=trapSync_[t];if(mode_==Mode::Coop&&!y.cleared){y.cleared=true;send(EventKind::TrapCleared,uint16_t(t),out);}}
+    // A convoy's spawn traps: each boss member's life sent when it drops (one shared life), a trap given back here sent so
+    // the others give theirs back.
+    if(mode_==Mode::Coop&&state_==State::Running)for(auto& [t,seen]:s.spawns){
+        if(t>=job_.triggers.size()||beaten_.count(t))continue;
+        auto& y=trapSync_[t];
+        if(seen.gone&&!y.gone){y.gone=true;send(EventKind::TrapGone,uint16_t(t),out);continue;}
+        if(s.ms<y.at+TrapLifeEveryMs)continue;
+        for(unsigned i=0;i<seen.lives.size()&&i<TrapSharedMembers;++i){
+            if(!seen.lives[i])continue;
+            const float life=std::clamp(*seen.lives[i],0.f,100.f);
+            if(y.sent[i]==0)y.sent[i]=100.f;   // nothing sent yet: full
+#ifndef MUTANT_JOB_TRAP_LIFE_SILENT
+            if(life<=y.sent[i]-1.f){y.sent[i]=life;y.at=s.ms;send(EventKind::TrapLife,trapLifeArg(t,i,unsigned(std::floor(life))),out);break;}
+#endif
+        }}
     // Restrictions.
     for(unsigned r=0;r<job_.restrictions.size()&&(state_==State::Running||state_==State::Suspended);++r){
         const Restriction& x=job_.restrictions[r];bool now=false;std::string why;
@@ -1199,6 +1217,21 @@ void Runner::remote(const TeamEvent& e,Out& out){
     if(!convoy_.apply(e))return;
     if(state_!=State::Running&&state_!=State::Suspended)return;
     if(e.kind==EventKind::Started)out.notes.push_back({"A player joined the convoy.",false});
+    // A convoy's spawn trap (trapsync): a member's boss life lowers this game's copy; beaten or given back in a member's
+    // game: this game's copy given back, and beaten counts as cleared here (once for the convoy).
+    if(mode_==Mode::Coop&&trapSync(e.kind)){
+        const unsigned t=e.kind==EventKind::TrapLife?trapLifeTrigger(e.arg):e.arg;
+        if(t>=job_.triggers.size())return;
+        auto& y=trapSync_[t];
+        if(e.kind==EventKind::TrapLife){if(!beaten_.count(t))out.traps.push_back({t,int(trapLifeMember(e.arg)),float(trapLifePercent(e.arg)),false});return;}
+        if(e.kind==EventKind::TrapCleared){
+#ifndef MUTANT_JOB_TRAP_CLEARED_LOCAL
+            y.cleared=true;
+            if(!beaten_.count(t)){beaten_.insert(t);out.notes.push_back({"Trap cleared (by the convoy).",false});}
+#endif
+            out.traps.push_back({t,-1,0,true});return;}
+        if(!y.gone){y.gone=true;out.traps.push_back({t,-1,0,true});}
+        return;}
     if(e.kind==EventKind::Trigger&&e.arg<job_.triggers.size()&&!convoy_.firedBy(e.arg,self_)){
         const Trigger& g=job_.triggers[e.arg];
         if(g.who!=Who::Each){

@@ -225,7 +225,12 @@ void lifetimes(){
     auto alive=[](Run& t,const std::string& owner){size_t n=0;for(auto& [k,g]:t.r.groups())n+=g.p.owner==owner&&g.state==State::Alive;return n;};
     {Run t;const auto k=put(t,"until.seconds=2","tag:1");t.steps(60);CHECK(t.state(k)==State::Alive&&t.g.actors.size()==2);
      t.steps(5);CHECK(t.state(k)==State::Alive);t.steps(25);CHECK(t.state(k)==State::Gone&&t.g.actors.empty()&&t.r.groups().at(k).expired);
-     CHECK(t.r.groups().at(k).why.find("lifetime")!=std::string::npos&&!t.r.trapState("tag:1").cleared());}
+     CHECK(t.r.groups().at(k).why.find("lifetime")!=std::string::npos&&!t.r.trapState("tag:1").cleared()&&t.r.trapState("tag:1").gone());}
+    // trapsync: a trap's boss members in placement order; the traplife line.
+    {Run t;put(t,"","tag:7",2);put(t,"","tag:7",1);t.steps(60);const auto m=t.r.bossMembers("tag:7");
+     CHECK(m.size()==3&&m[0]<m[1]&&m[1]<m[2]&&t.r.bossMembers("tag:8").empty()&&!t.r.trapState("tag:7").gone());
+     auto l=parseTrapLife("traplife 7 2 40 run","run");CHECK(l&&l->tag==7&&l->member==2&&l->percent==40);
+     for(auto x:{"traplife 7 8 40 run","traplife 7 2 101 run","traplife 0 2 40 run","traplife 7 2 run","traplife 7 2 40"})CHECK(!parseTrapLife(x,"run"));}
     {Run t;t.look.porterKnown=true;t.look.porterAt={100,200,30};const auto k=put(t,"until.far=50","tag:2");t.steps(60);CHECK(t.state(k)==State::Alive);
      t.look.porterAt={140,200,30};t.steps(3);CHECK(t.state(k)==State::Alive);
      t.look.porterAt={160,200,30};t.steps(3);CHECK(t.state(k)==State::Gone&&t.g.actors.empty()&&!t.r.trapState("tag:2").cleared());}

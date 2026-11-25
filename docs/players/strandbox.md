@@ -160,7 +160,9 @@ Each trap and trigger fires once, for the first runner who sets it off. Choose w
   `yaw` (facing) for guns, launchers, tanks and planes; for every kind its lifetime (`until.seconds`, `until.far`: gone
   that long after it appears, or once you are that far away; `until.after` run: kept to the run's end), `respawn.times`
   and `respawn.seconds` (back so long after it is beaten) and `wave.count` and `wave.every` (the trap again every so many
-  seconds). Every other option is saved with the job and Strandbox says
+  seconds); in a convoy `games` (all: every player near gets the trap, bosses too, one shared boss life; trigger: only
+  who set it off; host: only who started the convoy; player: only the player named with `player`, typed as
+  `spawnopt N player NAME`) and `range`. Every other option is saved with the job and Strandbox says
   "not built yet": such a trap is refused when it fires, with that reason. A job with options is saved in job format 3.
   In development (2026-11-25).
 

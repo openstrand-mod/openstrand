@@ -122,6 +122,7 @@ thread (`tickSpawnReg`):
 | `spawned` | Each load and group: state, alive, place, owner; then the boss API's census |
 | `despawn KEY\|all` | Gives one group or every group back |
 | `despawn tag K` | Gives back every group of a job trap |
+| `traplife K MEMBER PERCENT` | A convoy trap's shared life: boss member MEMBER (0..7, the trap's boss members in placement order) of trap K lowered to PERCENT (never raised, never zero; `TRAPSYNC` rows) |
 
 The older per-spawner lines (`bossplace`, `humanload`, `warriorat`, `muleat`, `btat`, ...) stay for the lab; the
 registry uses the same code underneath.
@@ -145,6 +146,7 @@ of quad`), a hold radius without `hold`, and any option whose effect is not buil
 | `until.after` `run` | any | The job keeps the trap to the run's end, not only its stage's |
 | `respawn.times` 1..1000, `respawn.seconds` 1..3600 | any | Placed again so long after it is beaten (1 time, 10 s when only one is given), as a new group of the same trap |
 | `wave.count` 2..100, `wave.every` 1..3600 | any | The group again every so many seconds (30 when not given), each wave a group of the same trap |
+| `games` `all`\|`trigger`\|`host`\|`player`, `player` NAME, `range` 10..5000 | any | Which games of a convoy make it, one shared boss life, cleared once ([jobs.md](jobs.md#spawn-traps-in-a-convoy-trapsync)) |
 
 A trap's state (`Registry::trapState(owner)`): **cleared** once every group of it, its waves and respawns included, is
 gone by being beaten; a group given back (a despawn, its lifetime, a world change) or refused keeps it from clearing.

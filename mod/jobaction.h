@@ -27,6 +27,9 @@ std::optional<Line> storyLine(const jobs::StoryEntry&,unsigned step=0);
 // MULEs released (mulerelease 0 KEY: that trap's only). nullopt for every other kind.
 // A spawn action's groups: `despawn tag K` (the registry releases every group placed under that trap's key).
 std::optional<Line> cleanup(jobs::ActionKind,uint32_t trap=0);
+// A convoy spawn trap's shared life (trapsync): `traplife K MEMBER PERCENT`, boss member MEMBER of trap K lowered to
+// PERCENT in this game (never raised, never to zero: the registry's writer).
+Line trapLife(uint32_t trap,unsigned member,unsigned percent);
 // Positions in a spawner's line: the game's axes (x, y on the ground, z up), metres, from the job's presence axes.
 std::string gamePlace(const jobs::Point&);
 jobs::Tier tierOf(jobs::ActionKind);

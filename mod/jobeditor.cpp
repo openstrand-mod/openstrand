@@ -283,7 +283,8 @@ std::string Editor::optionValue(int64_t option,int64_t value) const {
     case trapopts::Type::Enum:{const auto v=trapopts::values(*d);return size_t(value)<v.size()?v[size_t(value)]:std::string();}
     case trapopts::Type::Bool:return value==0?"false":value==1?"true":"";
     case trapopts::Type::Id:return value>=1&&size_t(value)<=draft_.paths.size()?draft_.paths[size_t(value-1)].id:std::string();
-    case trapopts::Type::Int:return std::to_string(value);}
+    case trapopts::Type::Int:return std::to_string(value);
+    case trapopts::Type::Name:return {};}   // typed: spawnopt N player NAME
     return {};
 }
 bool Editor::when(jobs::Trigger& t,int64_t on,int64_t which,int64_t seconds,std::string& why) const {

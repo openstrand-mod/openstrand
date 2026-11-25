@@ -1373,6 +1373,40 @@ struct Runtime final:ds::Transport {
         return groundFn();}
     std::function<std::optional<double>(double,double,double)> groundFn(){
         return [this](double x,double y,double hint)->std::optional<double>{const auto g=groundUnder(x,y,hint);if(g.found)return g.z;return std::nullopt;};}
+    // A convoy spawn trap's boss life (trapsync): this game's keyed fight of a boss key, its life in percent (nullopt:
+    // not read), and the lowering writer (`traplife`): never raised, never to zero (bossstate::hit, storyboss's writer).
+    std::map<unsigned,std::vector<std::optional<float>>> trapLives;uint64_t trapLivesAt=0;
+    std::optional<float> bossLifeOf(uint32_t key){
+#ifdef MOD_FAKE_NETWORK
+        (void)key;return std::nullopt;
+#else
+        auto it=spawnMade.fights.find(key);if(!sampler||it==spawnMade.fights.end())return std::nullopt;
+        try{const auto snap=mod::bossstate::read(*sampler,anchorNow().entity);
+            for(const auto& a:snap.actors)if((a.id&mod::bossstate::NoActor)==(it->second.fight.id&mod::spawners::NoActor)&&a.life&&a.life->full>0)return a.life->current/a.life->full*100.f;}
+        catch(const std::exception&){}
+        return std::nullopt;
+#endif
+    }
+    void runTrapLife(const mod::spawnreg::TrapLife& t){
+        const auto members=spawnReg.bossMembers(mod::spawnreg::ownerOfTag(t.tag));
+        if(t.member>=members.size()){note(("TRAPSYNC traplife "+std::to_string(t.tag)+": no boss member "+std::to_string(t.member)+" here\n").c_str());return;}
+#ifdef MOD_FAKE_NETWORK
+        note(("TRAPSYNC traplife "+std::to_string(t.tag)+" member "+std::to_string(t.member)+" to "+std::to_string(t.percent)+"% (fake world: not written)\n").c_str());
+#else
+        const uint32_t key=uint32_t(members[t.member]);auto it=spawnMade.fights.find(key);
+        const auto now=bossLifeOf(key);
+        if(it==spawnMade.fights.end()||!now){note(("TRAPSYNC traplife "+std::to_string(t.tag)+" member "+std::to_string(t.member)+": its life is not read here\n").c_str());return;}
+        if(*now<=float(t.percent)+0.5f)return;   // this game's copy is as low already
+        mod::bossstate::Owned owned;owned.id=it->second.fight.id;owned.territory=it->second.fight.picked;owned.farFight=true;
+        owned.porter=spawnMade.porter;owned.manager=farState.manager;
+        try{auto h=mod::bossstate::hit(*sampler,anchorNow().entity,bossStateGate(true),owned,unsigned(std::floor(*now-float(t.percent))),[this](const mod::bossstate::Actor& a,float percent){
+                mod::storyboss::Part p;p.address=a.lifeAddress;p.percent=a.life->current/a.life->full*100.f;p.catcherType=uint8_t(a.kind);
+                if(a.kind==3){p.titanDamage=a.component;p.titanEntity=a.entity;}
+                mod::storyboss::nativeHurt(*sampler)(p,percent);});
+            note(("TRAPSYNC traplife "+std::to_string(t.tag)+" member "+std::to_string(t.member)+" "+std::to_string(int(*now))+"% -> "+std::to_string(t.percent)+"%: "+h.detail+"\n").c_str());}
+        catch(const std::exception& e){note((std::string("TRAPSYNC traplife unavailable: ")+e.what()+"\n").c_str());}
+#endif
+    }
     void runSpawnLine(const mod::spawnreg::Command& c){
         namespace sr=mod::spawnreg;
         auto news=[&](const std::string& refused){if(c.tag&&spawnNews.size()<16)spawnNews.push_back({"spawn",refused});};   // a job's spawn trap (tickJobs)
@@ -4462,7 +4496,7 @@ struct Runtime final:ds::Transport {
     void jobSay(const std::string& line){jobTold=true;jobLines.push_back(routeWide(line));if(jobLines.size()>8)jobLines.erase(jobLines.begin());}
     void jobStart(){
         if(!config.jobs)return;
-        jobGlue=std::make_unique<mod::jobrunner::Glue>(config.playerId);
+        jobGlue=std::make_unique<mod::jobrunner::Glue>(config.playerId);jobGlue->selfName(config.nickname);
         if(!modFolder.empty())jobCommand=modFolder/"puppet.job";
         note(("JOBS on: actions up to "+config.jobActions+(config.jobSaves?", save-writing actions allowed":"")+(config.jobArenaFallback?", the private-room fallback on":"")+"\n").c_str());
         if(!config.job.empty()&&!jobLoad(config.job,config.jobMode))throw std::runtime_error("job: the job in the config was not loaded (the log says why)");
@@ -4651,10 +4685,16 @@ struct Runtime final:ds::Transport {
                 g.orderSeen(o,now);}}
         // A titan or whale trap's own fight (bosstrap.h): its record active and the boss's life (bossstate.h), by the
         // fight's actor id, twice a second; nothing of it while the driver has made no fight in this world.
-        // Spawn traps (format 3): each trigger's groups in the registry, by its trap's tag; cleared once all are beaten.
-        {std::map<unsigned,bool> all;
-         for(const auto& [t,key]:g.spawnTraps()){const bool c=spawnReg.trapState(mod::spawnreg::ownerOfTag(key)).cleared();auto it=all.find(t);all[t]=(it==all.end()?true:it->second)&&c;}
-         for(const auto& [t,c]:all)s.spawns[t].cleared=c;}
+        // Spawn traps (format 3): each trigger's groups in the registry, by its trap's tag; cleared once all are beaten,
+        // gone once given back by their lifetime; a convoy trap's boss members' life (trapsync, read twice a second).
+        {std::map<unsigned,bool> all,gone;
+         for(const auto& [t,key]:g.spawnTraps()){const auto st=spawnReg.trapState(mod::spawnreg::ownerOfTag(key));
+             auto it=all.find(t);all[t]=(it==all.end()?true:it->second)&&st.cleared();
+             auto jt=gone.find(t);gone[t]=(jt==gone.end()?true:jt->second)&&st.gone();}
+         for(const auto& [t,c]:all){s.spawns[t].cleared=c;s.spawns[t].gone=gone[t];}
+         if(now>=trapLivesAt){trapLivesAt=now+500;trapLives.clear();
+             for(const auto& [t,key]:g.spawnTraps())for(auto m:spawnReg.bossMembers(mod::spawnreg::ownerOfTag(key)))trapLives[t].push_back(bossLifeOf(uint32_t(m)));}
+         for(const auto& [t,v]:trapLives)s.spawns[t].lives=v;}
         // Each driver's fight by its own id (several traps at once: Sample::arenas by the trap's trigger and boss).
         if(g.runner()&&g.runner()->trapArena()){
 #ifdef MOD_FAKE_NETWORK
@@ -9404,6 +9444,7 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
                 if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
+                if(auto t=mod::spawnreg::parseTrapLife(text,mod::runStamp())){if(config.puppetProbe&&!cargoCommand.empty())runTrapLife(*t);}
                 if(const auto mode=mod::spawnreg::parseSpawnMode(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("SPAWNMODE refused: needs puppet_probe (the lab's command files)\n");
                     else{spawnModeLab=*mode;note(*mode?"SPAWNMODE asked on: every kind's files load now (as the Strandbox opening does)\n":"SPAWNMODE asked off\n");
