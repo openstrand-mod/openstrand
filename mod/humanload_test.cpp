@@ -222,6 +222,7 @@ void checks(){
      CHECK(sharable(l,Kind::PlaneWW1,R)&&!sharable(l,Kind::Plane,R)&&!sharable(l,Kind::PlaneWW1,R2)&&!sharable(l,Kind::PlaneWW1,0));
      CHECK(sharedBy(l,Kind::Plane).empty());
      auto& p=l[size_t(Kind::PlaneWW1)];p.active=p.listed=p.shared=true;p.kind=Kind::PlaneWW1;p.resource=R;
+     CHECK(sharersOf(l,Kind::Plane).size()==1&&sharersOf(l,Kind::Plane)[0]==Kind::PlaneWW1&&sharersOf(l,Kind::PlaneWW1).empty());
      CHECK(sharedBy(l,Kind::Plane).find("plane_ww1")==0&&sharedBy(l,Kind::PlaneWW1).empty()&&!sharable(l,Kind::PlaneWW2,R2));
      std::vector<sp::WarriorOwned> owned(2);owned[0].resource=R;owned[1].resource=R2;auto of=[](const sp::WarriorOwned& o){return o.resource;};
      CHECK(ownedOn(owned,R,of)==1&&ownedOn(owned,0,of)==0);}
