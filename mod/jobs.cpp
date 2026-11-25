@@ -131,6 +131,27 @@ When when(const V& v,const std::string& w){
     else bad(w+": unknown condition \""+v.members()[0].first+"\"");
     return c;
 }
+// A spawn's `options` (format 3, trapopts.h): each option once, a group's members in its object; values by the option's
+// type. Kind and behaviour are checked by the caller.
+trapopts::Options options(const V& o,const std::string& at){
+    if(!o.isObject())bad(at+" must be an object");
+    trapopts::Options out;std::set<std::string> seen;
+    auto one=[&](const std::string& name,const V& x){
+        const auto* d=trapopts::find(name);if(!d)bad(at+": unknown option \""+name+"\"");
+        if(!seen.insert(name).second)bad(at+": \""+name+"\" twice");
+        std::string text;
+        if(d->type==trapopts::Type::Int){if(!number(x)||(x.kind()==V::Real&&x.real()!=std::floor(x.real())))bad(at+"."+name+" must be a whole number");
+            const double r=x.real();if(r<d->lo||r>d->hi)bad(at+"."+name+" must be "+std::to_string(d->lo)+" to "+std::to_string(d->hi));text=std::to_string(long(r));}
+        else if(d->type==trapopts::Type::Bool){if(x.kind()!=V::Bool)bad(at+"."+name+" must be true or false");text=x.boolean()?"true":"false";}
+        else{if(!x.isString())bad(at+"."+name+" must be text");text=x.string();}
+        if(auto why=trapopts::put(out,name,text);!why.empty())bad(at+": "+why);};
+    for(auto& m:o.members()){
+        if(trapopts::group(m.first)){if(!m.second.isObject())bad(at+"."+m.first+" must be an object");
+            std::set<std::string> inner;
+            for(auto& x:m.second.members()){if(!inner.insert(x.first).second)bad(at+"."+m.first+": \""+x.first+"\" twice");one(m.first+"."+x.first,x.second);}}
+        else one(m.first,m.second);}
+    return out;
+}
 Action action(const V& v,const std::string& w){
     if(!v.isObject()||v.members().empty())bad(w+" must be an action");
     Action a;std::string kind;
@@ -149,17 +170,25 @@ Action action(const V& v,const std::string& w){
         a.boss=BossNames[pick(p.get("boss"),at+".boss",BossNames)];a.at=point(p.get("at"),at+".at");}
     else if(kind=="mule_trap"){a.kind=ActionKind::MuleTrap;only(p,at,{"count","at"});if(!p.has("count")||!p.has("at"))bad(at+" needs count and at");
         a.count=whole(p.get("count"),at+".count",1,MuleTrapMax);a.at=point(p.get("at"),at+".at");}
-    else if(kind=="spawn"){a.kind=ActionKind::Spawn;only(p,at,{"kind","count","at","behaviour","spread"});
+    else if(kind=="spawn"){a.kind=ActionKind::Spawn;only(p,at,{"kind","count","at","behaviour","spread","options"});
         if(!p.has("kind")||!p.has("count")||!p.has("at"))bad(at+" needs kind, count and at");
         const V& k=p.get("kind");if(!k.isString())bad(at+".kind must be text");
         const auto* info=spawnkinds::find(k.string());if(!info)bad(at+".kind \""+k.string()+"\" is not a spawn kind");
-        a.spawn=info->name;a.count=whole(p.get("count"),at+".count",1,spawnkinds::CountMax);a.at=point(p.get("at"),at+".at");
+        // At most the kind's own ceiling alive at once (spawnkinds.h limit: a ghost 1, gazers 256, a soldier kind 8192).
+#ifndef MUTANT_JOB_SPAWN_LIMIT
+        const unsigned most=std::min(spawnkinds::CountMax,info->limit);
+#else
+        const unsigned most=spawnkinds::CountMax;
+#endif
+        a.spawn=info->name;a.count=whole(p.get("count"),at+".count",1,most);a.at=point(p.get("at"),at+".at");
         if(p.has("behaviour")){const V& b=p.get("behaviour");if(!b.isString()||!spawnkinds::behaviourNamed(b.string(),a.behaviour))bad(at+".behaviour must be hold, roam or toward");}
 #ifndef MUTANT_JOB_SPAWN_BEHAVIOUR
         if(!spawnkinds::allows(*info,a.behaviour))bad(at+": "+a.spawn+" cannot "+spawnkinds::behaviourName(a.behaviour));
 #endif
         a.spread=whole(p,"spread",at,0,unsigned(spawnkinds::SpreadMax),unsigned(info->spread));
-        if(a.spawn=="btarea"&&a.spread<10)bad(at+".spread is a BT area's radius: 10 to 500");}
+        if(a.spawn=="btarea"&&a.spread<10)bad(at+".spread is a BT area's radius: 10 to 500");
+        if(p.has("options")){a.options=options(p.get("options"),at+".options");
+            if(auto why=trapopts::check(a.options,a.spawn,a.behaviour);!why.empty())bad(at+".options: "+why);}}
     else if(kind=="arena"){a.kind=ActionKind::Arena;only(p,at,{"replay"});if(!p.has("replay"))bad(at+" needs replay");a.replay=whole(p.get("replay"),at+".replay",ReplayFirst,ReplayLast);}
     else if(kind=="succeed"||kind=="fail"){a.kind=kind=="succeed"?ActionKind::Succeed:ActionKind::Fail;a.text=text(p,at,MessageMax,false);}
     else if(kind=="stage"){a.kind=ActionKind::Stage;a.stage=ident(p,at);}
@@ -178,6 +207,7 @@ const char* modeName(Mode m){return m==Mode::Hostile?"hostile":m==Mode::Race?"ra
 std::optional<Tier> tierOf(const std::string& s){for(unsigned i=0;i<4;++i)if(s==tierName(Tier(i)))return Tier(i);return std::nullopt;}
 const char* ruleName(Rule r){static const char* const n[]={"corridor","no_vehicles","time_limit","min_cases","no_death","no_down","no_caught","no_fast_travel"};return n[size_t(r)];}
 const char* actionName(ActionKind k){static const char* const n[]={"message","marker","rain","boss_trap","arena","catcher","alarm","mules_to","succeed","fail","stage","mule_trap","spawn"};return n[size_t(k)];}
+const char* pathModeName(PathMode m){static const char* const n[]={"loop","pingpong","once"};return n[size_t(m)];}
 const char* stateName(State s){static const char* const n[]={"idle","loaded","ready","held","running","suspended","finished","failed","abandoned"};return n[size_t(s)];}
 
 // ---- The document -----------------------------------------------------------------------------------------------------
@@ -186,12 +216,12 @@ std::optional<Job> parse(const std::string& s,std::string* why){
         if(s.size()>BytesMax)bad("a job is at most 64 KB");
         V v;
         try{v=json::Parser::parse(s,BytesMax);}catch(const Bad&){throw;}catch(const std::exception& e){bad(std::string("not JSON (")+e.what()+")");}
-        only(v,"the job",{"format","id","version","author","forked_from","name","text","kind","content","modes","team","start","route",
+        only(v,"the job",{"format","id","version","author","forked_from","name","text","kind","content","modes","team","start","route","paths",
                           "checkpoints","areas","stages","finish","restrictions","triggers","pvp"});
         for(auto k:{"format","name","stages"})if(!v.has(k))bad(std::string("the job needs ")+k);
         Job j;
         j.format=whole(v.get("format"),"format",0,1000);
-        if(j.format<FormatFirst||j.format>Format)bad("format must be 1 or 2");
+        if(j.format<FormatFirst||j.format>Format)bad("format must be 1 to 3");
         if(v.has("id")){const V& i=v.get("id");if(!i.isString()||!jobId(i.string()))bad("id must be 12 of a-z and 0-9, or local- and 8 hex digits");j.id=i.string();}
         j.version=whole(v,"version","the job",1,VersionMax,1);
         if(v.has("author")&&!v.get("author").isNull())j.author=author(v.get("author"),"author");
@@ -245,6 +275,15 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             route::Route e;e.name="Job";e.points=l.decoded;l.points=route::encode(e);j.line=l;}
         std::set<std::string> ids;
         auto fresh=[&](const std::string& id,const std::string& w){if(id=="start"||id=="finish")bad(w+": \""+id+"\" is reserved");if(!ids.insert(id).second)bad(w+": the id \""+id+"\" is used twice");};
+        if(v.has("paths")){const V& l=v.get("paths");if(!l.isArray()||l.items().size()>PathsMax)bad("paths: at most 16");
+            for(auto& x:l.items()){only(x,"paths",{"id","points","mode"});if(!x.has("id")||!x.has("points")||!x.get("points").isString())bad("a path needs id and points (a DSR1 string)");
+                Path pa;pa.id=ident(x.get("id"),"paths.id");fresh(pa.id,"paths");const std::string w="path "+pa.id;
+                std::string why;auto d=route::decode(x.get("points").string(),&why);if(!d)bad(w+".points: "+why);
+                pa.decoded=d->points;route::Route e;e.name="Path";e.points=pa.decoded;pa.points=route::encode(e);
+                if(x.has("mode")){const V& m=x.get("mode");bool ok=false;
+                    for(unsigned i=0;i<3;++i)if(m.isString()&&m.string()==pathModeName(PathMode(i))){pa.mode=PathMode(i);ok=true;}
+                    if(!ok)bad(w+".mode must be loop, pingpong or once");}
+                j.paths.push_back(pa);}}
         if(v.has("checkpoints")){const V& l=v.get("checkpoints");if(!l.isArray()||l.items().size()>CheckpointsMax)bad("checkpoints: at most 200");
             for(auto& x:l.items()){only(x,"checkpoints",{"id","at","radius","name"});if(!x.has("id")||!x.has("at"))bad("a checkpoint needs id and at");
                 Checkpoint c;c.id=ident(x.get("id"),"checkpoints.id");fresh(c.id,"checkpoints");c.at=point(x.get("at"),"checkpoint "+c.id+".at");
@@ -300,6 +339,9 @@ std::optional<Job> parse(const std::string& s,std::string* why){
 #ifndef MUTANT_JOB_SPAWN_FORMAT
                 for(auto& a:t.actions)if(a.kind==ActionKind::Spawn&&j.format<SpawnFormat)bad(w+": a spawn action needs format 2");
 #endif
+#ifndef MUTANT_JOB_OPTIONS_FORMAT
+                for(auto& a:t.actions)if(!a.options.empty()&&j.format<OptionsFormat)bad(w+": a spawn's options need format 3");
+#endif
                 j.triggers.push_back(t);}}
         // References.
         auto cp=[&](const std::string& id,const std::string& w){for(auto& c:j.checkpoints)if(c.id==id)return;bad(w+": checkpoint "+id+" does not exist");};
@@ -319,7 +361,10 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             if(t.when.kind==WhenKind::Enter||t.when.kind==WhenKind::Leave)area(t.when.ref,w);
             if(t.when.kind==WhenKind::Checkpoint)cp(t.when.ref,w);
             if(t.when.kind==WhenKind::StageStart||t.when.kind==WhenKind::StageEnd)stage(t.when.ref,w);
-            for(auto& a:t.actions)if(a.kind==ActionKind::Stage)stage(a.stage,w);}
+            for(auto& a:t.actions)if(a.kind==ActionKind::Stage)stage(a.stage,w);
+            std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
+            for(auto& a:t.actions)if(a.kind==ActionKind::Spawn)if(auto why=trapopts::check(a.options,a.spawn,a.behaviour,&paths);!why.empty())bad(w+": "+why);}
+        if(!j.paths.empty()&&j.format<OptionsFormat)bad("paths need format 3");
         if(j.story){unsigned n=0,first=0;
             for(size_t i=0;i<j.stages.size();++i)for(auto& o:j.stages[i].objectives)if(o.kind==ObjectiveKind::Story){++n;if(i==0)++first;}
             if(n!=1||first!=1)bad("a story job has one story objective, in its first stage");}
@@ -374,7 +419,8 @@ std::string actionJson(const Action& a){
     case ActionKind::Rain:p="{\"seconds\":"+u(a.seconds)+"}";break;
     case ActionKind::BossTrap:p="{\"boss\":"+quote(a.boss)+",\"at\":"+pt(a.at)+"}";break;
     case ActionKind::MuleTrap:p="{\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+"}";break;
-    case ActionKind::Spawn:p="{\"kind\":"+quote(a.spawn)+",\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+",\"behaviour\":\""+spawnkinds::behaviourName(a.behaviour)+"\",\"spread\":"+u(a.spread)+"}";break;
+    case ActionKind::Spawn:p="{\"kind\":"+quote(a.spawn)+",\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+",\"behaviour\":\""+spawnkinds::behaviourName(a.behaviour)+"\",\"spread\":"+u(a.spread)
+        +(a.options.empty()?std::string():",\"options\":"+trapopts::json(a.options))+"}";break;
     case ActionKind::Arena:p="{\"replay\":"+u(a.replay)+"}";break;
     case ActionKind::Catcher:case ActionKind::Alarm:p="true";break;
     case ActionKind::MulesTo:p="{\"east\":"+u(a.east)+"}";break;
@@ -396,6 +442,9 @@ std::string write(const Job& j,bool rules,bool id){
         for(size_t i=0;i<j.start.give.size();++i)o+=std::string(i?",":"")+"{\"item\":"+quote(j.start.give[i].item)+",\"count\":"+u(j.start.give[i].count)+"}";
         o+="],\"countdown\":"+b(j.start.countdown)+"}";}
     o+=",\"route\":"+(j.line?"{\"points\":"+quote(j.line->points)+",\"width\":"+u(j.line->width)+",\"must_follow\":"+b(j.line->mustFollow)+",\"grace\":"+u(j.line->grace)+"}":std::string("null"));
+    if(j.format>=OptionsFormat){o+=",\"paths\":[";   // format 3 writes its paths, also none; older formats have no field
+        for(size_t i=0;i<j.paths.size();++i){auto& x=j.paths[i];o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"points\":"+quote(x.points)+",\"mode\":\""+pathModeName(x.mode)+"\"}";}
+        o+="]";}
     o+=",\"checkpoints\":[";
     for(size_t i=0;i<j.checkpoints.size();++i){auto& c=j.checkpoints[i];o+=std::string(i?",":"")+"{\"id\":"+quote(c.id)+",\"at\":"+pt(c.at)+",\"radius\":"+u(c.radius)+",\"name\":"+quote(c.name)+"}";}
     o+="],\"areas\":[";

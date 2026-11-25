@@ -8,6 +8,7 @@
 // (a polygon's height band is the only height test).
 #include "route.h"
 #include "spawnkinds.h"
+#include "trapopts.h"
 #include <array>
 #include <cstdint>
 #include <map>
@@ -19,10 +20,12 @@ namespace mod::jobs {
 // The newest format this build reads; older documents load as they are (their canonical form and digest unchanged).
 // Format 2 adds the `spawn` action (the spawn registry, spawnreg.h); a document that uses it must say format 2, and
 // a document without it keeps format 1 (a new one starts at FormatFirst), so builds that read only format 1 still read it.
-constexpr unsigned Format=2,FormatFirst=1,SpawnFormat=2;
+// Format 3 adds a spawn's `options` (trapopts.h) and the job's drawn `paths`; a document with either must say format 3,
+// and one without keeps the format it says (its canonical form and digest unchanged).
+constexpr unsigned Format=3,FormatFirst=1,SpawnFormat=2,OptionsFormat=3;
 constexpr size_t BytesMax=65536;                       // a document, UTF-8
 constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=64,ActionsMax=8;
-constexpr size_t GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
+constexpr size_t PathsMax=16,GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
 constexpr unsigned VersionMax=1000000,TeamMax=32,ZoneMin=2,ZoneMax=50,CircleMax=500,CasesMax=40;
 constexpr unsigned SecondsMax=43200,PenaltyMax=3600,EveryMin=10,RainMin=10,RainMax=600,MarkerMin=5,MarkerMax=600,MulesEastMax=50;
 constexpr unsigned ReplayFirst=287,ReplayLast=298;     // the Boss Battle replays started live (debugmenu.cpp: menu code + 256)
@@ -62,6 +65,10 @@ struct Give { std::string item;unsigned count=1; };
 struct Start { Point at;unsigned radius=10,cases=0;std::vector<Give> give;bool countdown=true,anywhere=false; };
 struct Line { std::string points;std::vector<Point> decoded;unsigned width=10;bool mustFollow=true;unsigned grace=5; };   // "route"
 struct Checkpoint { std::string id;Point at;unsigned radius=10;std::string name; };
+// A patrol route drawn in Strandbox (format 3): a spawn's `move.route` names it.
+enum class PathMode : uint8_t { Loop, Pingpong, Once };
+const char* pathModeName(PathMode);
+struct Path { std::string id,points;std::vector<Point> decoded;PathMode mode=PathMode::Loop; };
 struct Area { std::string id;bool circle=true;Point at;unsigned radius=10;std::vector<std::array<double,2>> corners;   // corners: x, z
               bool band=false;double low=0,high=0; };
 // Story: the story entry's own end (a story job only, in its first stage): an order completed, a replay's boss beaten.
@@ -93,7 +100,8 @@ enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catche
 const char* actionName(ActionKind);
 enum class Where : uint8_t { Self, Team, One };
 struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage;Point at;unsigned seconds=0,replay=0,east=0,count=0;
-                std::string spawn;spawnkinds::Behaviour behaviour=spawnkinds::Behaviour::Roam;unsigned spread=0; };   // spawn: the kind
+                std::string spawn;spawnkinds::Behaviour behaviour=spawnkinds::Behaviour::Roam;unsigned spread=0;   // spawn: the kind
+                trapopts::Options options; };   // a spawn's options (format 3): only those not at their default
 // A spawn action's kind is a boss (the boss tier; a convoy member's copy is never made: the fight is the member's own).
 inline bool spawnBoss(const Action& a){const auto* k=spawnkinds::find(a.spawn);return k&&k->boss;}
 // A boss trap's catcher type for the spawner (0 octopus, 1 quad, 8 any); nullopt: no open-world spawner for that boss.
@@ -119,7 +127,7 @@ struct Job {
     std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
     std::vector<Mode> modes{Mode::Coop,Mode::Race};
     std::optional<HostileRules> pvp;
-    unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
+    unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Path> paths;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
     std::vector<Stage> stages;std::optional<Zone> finish;std::vector<Restriction> restrictions;std::vector<Trigger> triggers;
     bool has(Mode m) const {for(auto x:modes)if(x==m)return true;return false;}
 };
