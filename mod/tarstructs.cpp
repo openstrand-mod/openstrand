@@ -136,7 +136,7 @@ double tilt(const Rotation& m){
     const double x=m[6],y=m[7],z=m[8];
 #endif
     const double n=std::sqrt(x*x+y*y+z*z);if(!(n>0.5&&n<1.5))return NAN;
-    return std::acos(std::clamp(z/n,-1.0,1.0))*180.0/M_PI;
+    return std::acos(std::clamp(z/n,-1.0,1.0))*180.0/3.14159265358979323846;
 }
 namespace {
 double ground(const Row& r,const Ask& a){const auto& p=r.shownAt?*r.shownAt:r.recordAt;return std::hypot(p[0]-a.x,p[1]-a.y);}
