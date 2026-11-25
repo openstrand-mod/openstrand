@@ -273,4 +273,32 @@ public:
 private:
     bool off_=false;std::vector<uint64_t> set_;   // the parameters written 0 -> 1 here
 };
+
+// ---- Catcher parameter patches while a placed group fights (kind.reinforce=false) ----
+// The quad's "BringOtherCatcher" (DSCatcherBaseComponent's MsgDsAiAction 0x2a287e0, 0x2a299b5..0x2a29a4b; research
+// 5a) brings min(P+0xb0 AppeaingCount + D+0x50 QuadAdditionalAppearingCount, R+0x20) - live quads, P the actor's
+// parameter (actor+0xf0), D the difficulty entry 0x29be0f0 picks from P+0x38..+0x58 by the difficulty level. With
+// reinforce off, P+0xb0 is 1 and every entry's +0x50 is 0 while a placed group with it fights; put back (only a value
+// still as written) once none does. ParamPatch keeps the originals: set(at, value) records and writes once, release(at)
+// puts one back, keep(ats) puts back every other.
+constexpr uint64_t AppearingCount=0xb0,DifficultyFirst=0x38,QuadAdditional=0x50;constexpr size_t Difficulties=5;
+class ParamPatch {
+public:
+    using Read=std::function<bool(uint64_t,uint32_t&)>;using Write=std::function<void(uint64_t,uint32_t)>;
+    bool set(uint64_t at,uint32_t value,const Read&,const Write&);   // true when written now
+    size_t keep(const std::vector<uint64_t>& ats,const Read&,const Write&);   // the others put back: their number
+    size_t size()const{return saved_.size();}
+    void forget(){saved_.clear();}
+private:
+    struct Saved {uint64_t at;uint32_t was,now;};std::vector<Saved> saved_;
+};
+// The places reinforce=false writes for a quad's parameter P (read: P's difficulty entries).
+std::vector<std::pair<uint64_t,uint32_t>> quadNoReinforce(uint64_t parameter,const std::function<bool(uint64_t,uint64_t&)>& readPointer);
+
+// ---- mercy (a catch never kills) ----
+// While a placed catcher group with mercy=true fights, the catcher's eat event is sent to its "holds nobody" branch,
+// the patch godmode makes (godmode.h EatBranch; live: a catch then ends without the Annihilation). Patched only from the
+// exact original bytes; put back once no such group fights, unless godmode holds it.
+enum class MercyStep:uint8_t {None,Patch,Restore};
+MercyStep mercyStep(bool wanted,bool original,bool patched,bool ours,bool godmodeOn);
 }

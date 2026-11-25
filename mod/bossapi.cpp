@@ -575,4 +575,34 @@ std::vector<std::string> SceneFog::step(const std::vector<uint64_t>& params,cons
         if(read(p+ParameterNoWeather,back)&&back==1){set_.push_back(p);out.push_back("BOSSAPI scenefog: parameter "+hex(p)+" weather control off (+0xb7 1, read back): its fights renew no rain\n");}}
     return out;
 }
+bool ParamPatch::set(uint64_t at,uint32_t value,const Read& read,const Write& write){
+    for(const auto& x:saved_)if(x.at==at)return false;
+    uint32_t was=0;if(!read(at,was))return false;
+    saved_.push_back({at,was,value});if(was!=value)write(at,value);return true;
+}
+size_t ParamPatch::keep(const std::vector<uint64_t>& ats,const Read& read,const Write& write){
+    size_t n=0;
+    for(auto it=saved_.begin();it!=saved_.end();){
+        if(std::find(ats.begin(),ats.end(),it->at)!=ats.end()){++it;continue;}
+        uint32_t now=0;
+#ifndef MUTANT_BOSSAPI_PATCH_BLIND
+        if(read(it->at,now)&&now==it->now)
+#endif
+            write(it->at,it->was);
+        ++n;it=saved_.erase(it);}
+    return n;
+}
+std::vector<std::pair<uint64_t,uint32_t>> quadNoReinforce(uint64_t p,const std::function<bool(uint64_t,uint64_t&)>& readPointer){
+    std::vector<std::pair<uint64_t,uint32_t>> v;if(!p)return v;
+    v.push_back({p+AppearingCount,1});
+    for(size_t i=0;i<Difficulties;++i){uint64_t d=0;if(readPointer(p+DifficultyFirst+8*i,d)&&d)v.push_back({d+QuadAdditional,0});}
+    return v;
+}
+MercyStep mercyStep(bool wanted,bool original,bool patched,bool ours,bool godmodeOn){
+    if(wanted)return original?MercyStep::Patch:MercyStep::None;
+#ifndef MUTANT_BOSSAPI_MERCY_GOD
+    if(godmodeOn)return MercyStep::None;   // godmode's patch: its own to put back
+#endif
+    return ours&&patched?MercyStep::Restore:MercyStep::None;
+}
 }

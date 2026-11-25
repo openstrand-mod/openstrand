@@ -939,6 +939,7 @@ struct Runtime final:ds::Transport {
     // sphere"): the centre of each placed fight's territory is kept while it fights and a minute after (bossapi.h
     // PlacedSpheres); a cleared sphere there is taken out. Forgotten at a world change.
     mod::bossapi::PlacedSpheres placedSpheres;uint64_t placedSpheresAt=0,placedSpheresPorter=0;
+    mod::bossapi::ParamPatch quadPatch;bool mercyOurs=false;   // kind.reinforce=false (quads), mercy (bossapi.h)
     mod::bossapi::SceneFog sceneFog;   // `scenefog off`: the placed fights' own rain kept off (bossapi.h SceneFog)
     bool sceneFogLab=false;            // the lab's `scenefog off`; a group with the trap option weather=off asks the same while it lives
 #ifndef MOD_FAKE_NETWORK
@@ -946,11 +947,11 @@ struct Runtime final:ds::Transport {
         if(!sampler||now<placedSpheresAt)return;placedSpheresAt=now+250;
         namespace mb=mod::multiboss;
         const auto going=worldGoing();const uint64_t porter=anchorNow().entity;
-        if(going.first||going.second||porter!=placedSpheresPorter){placedSpheres.forget();sceneFog.forget();placedSpheresPorter=porter;return;}
+        if(going.first||going.second||porter!=placedSpheresPorter){placedSpheres.forget();sceneFog.forget();quadPatch.forget();mercyOurs=false;placedSpheresPorter=porter;return;}
         {bool off=sceneFogLab;   // weather=off (trapopts.h) of a group not gone yet
          for(const auto& [k,g]:spawnReg.groups())off=off||(g.p.options.get("weather")=="off"&&g.state!=mod::spawnreg::State::Gone&&g.state!=mod::spawnreg::State::Refused);
          sceneFog.want(off);}
-        std::vector<uint64_t> params;
+        std::vector<uint64_t> params;std::map<uint32_t,uint64_t> paramOf;   // the placed fights' parameters, by boss key
         uint64_t C=0,array=0;int32_t n=0;
         if(sampler->read(sampler->base+mb::CatcherSlot,&C,8)&&C&&sampler->read(C+mb::Records,&n,4)&&n>0&&n<=int32_t(mb::MaxRecords)&&sampler->read(C+mb::RecordArray,&array,8)&&array)
             for(const auto& [key,b]:bosses.bosses()){
@@ -959,7 +960,23 @@ struct Runtime final:ds::Transport {
                 for(int32_t i=0;i<n;++i){const uint64_t r=array+uint64_t(i)*mb::RecordSize;uint32_t rid=0;uint64_t T=0;uint8_t ended=1;mod::bossapi::Vec3 c{};
                     if(!sampler->read(r+mb::RecordId,&rid,4)||(rid&mb::NoActor)!=id||!sampler->read(r+mb::RecordEnded,&ended,1)||ended||!sampler->read(r+mb::RecordTerritory,&T,8)||!T)continue;
                     if(sampler->read(T+mod::bossapi::TerritoryCentre,c.data(),24)&&std::isfinite(c[0])&&std::isfinite(c[1]))placedSpheres.mark(c,now);
-                    if(const uint64_t P=mb::parameterOf(*sampler,T))params.push_back(P);}}
+                    if(const uint64_t P=mb::parameterOf(*sampler,T)){params.push_back(P);paramOf[key]=P;}}}
+        // kind.reinforce=false (quads) and mercy, by the registry groups whose bosses fight now.
+        {std::vector<uint64_t> keep;bool mercy=false;
+         auto r32=[this](uint64_t at,uint32_t& v){return sampler->read(at,&v,4);};auto w32=[](uint64_t at,uint32_t v){*reinterpret_cast<volatile uint32_t*>(at)=v;};
+         for(const auto& [k,g]:spawnReg.groups()){if(g.state!=mod::spawnreg::State::Alive)continue;
+             for(auto key:g.members){auto pit=paramOf.find(uint32_t(key));if(pit==paramOf.end())continue;
+                 if(g.p.options.get("mercy")=="true")mercy=true;
+                 if(g.p.kind=="quad"&&g.p.options.get("kind.reinforce")=="false")
+                     for(const auto& [at,v]:mod::bossapi::quadNoReinforce(pit->second,[this](uint64_t a,uint64_t& v){return sampler->read(a,&v,8);})){
+                         keep.push_back(at);if(quadPatch.set(at,v,r32,w32))note(("SPAWNREG group "+std::to_string(k)+" quad: kind.reinforce=false: "+mod::bosstrap::hexText(at)+" set to "+std::to_string(v)+"\n").c_str());}}}
+         if(const size_t back=quadPatch.keep(keep,r32,w32))note(("SPAWNREG quad reinforcements: "+std::to_string(back)+" parameter value(s) put back\n").c_str());
+         const auto branch=mod::godmode::eatBranch(*sampler);
+         const auto step=mod::bossapi::mercyStep(mercy,branch==mod::godmode::Branch::Original,branch==mod::godmode::Branch::Patched,mercyOurs,godmode.isOn());
+         if(step!=mod::bossapi::MercyStep::None&&godReady()){
+             const bool patch=step==mod::bossapi::MercyStep::Patch;
+             if(godApi->eat&&godApi->eat(sampler->base+mod::godmode::EatBranch,patch?mod::godmode::EatPatched:mod::godmode::EatOriginal)){mercyOurs=patch;
+                 note(patch?"SPAWNREG mercy: a placed catcher's catch never kills (its eat event sent to holds-nobody)\n":"SPAWNREG mercy: no mercy group fights: the eat event put back\n");}}}
         for(const auto& row:sceneFog.step(params,[this](uint64_t at,uint8_t& v){return sampler->read(at,&v,1);},[](uint64_t at,uint8_t v){*reinterpret_cast<volatile uint8_t*>(at)=v;}))note(row.c_str());
         const auto centres=placedSpheres.centres(now);
         if(const size_t k=mod::bossapi::removeSpheresAt(*sampler,centres,[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);})){
@@ -1317,6 +1334,7 @@ struct Runtime final:ds::Transport {
                 auto it=spawnMules.find(g.key);
                 if(it==spawnMules.end()){
                     ma::Request r;r.kind=g.p.kind=="demens"?ma::Kind::Demens:g.p.kind=="mule_friendly"?ma::Kind::Friendly:ma::Kind::Mule;r.count=g.p.count;r.at=g.p.at;
+                    if(g.p.options.get("steal")=="false"){r.steal=false;note(("SPAWNREG group "+std::to_string(g.key)+" mule: steal=false: no cargo theft (MuleType 2 on its own unit resource)\n").c_str());}
                     if(g.p.options.has("weapon")){r.weapon=g.p.options.number("weapon",-1);
                         note(("SPAWNREG group "+std::to_string(g.key)+" "+g.p.kind+": weapon "+std::to_string(r.weapon)+" asked for every member (muleat checks it)\n").c_str());}
                     auto& st=spawnMules[g.key];
@@ -1456,7 +1474,8 @@ struct Runtime final:ds::Transport {
         for(const auto& [key,g]:spawnReg.groups()){
             if(g.state!=sr::State::Alive)continue;
             const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
-            const std::string mode=g.p.options.get("move.mode"),aware=g.p.options.get("aware");
+            const std::string mode=g.p.options.get("move.mode");
+            const std::string aware=g.p.options.get("target")=="none"?std::string("calm"):g.p.options.get("aware");   // target=none: asleep, as calm
             const bool hold=g.p.behaviour==sr::Behaviour::Hold,route=mode=="route",follow=mode=="follow";
             const int lifePct=g.p.options.number("life",100);
             const int speedPct=g.p.options.number("speed",100);
@@ -1498,12 +1517,12 @@ struct Runtime final:ds::Transport {
                 if(!w.aware&&awareApi&&chain.agree()&&chain.component&&*chain.component){w.aware=true;
                     if(aware=="alert"){awareApi->alert(*chain.component,anchor.entity);++told.alerted;
                         say("aware=alert: alerted "+std::to_string(told.alerted)+" of "+std::to_string(actors.size())+" for the porter");}
-                    else if(aware=="calm"){awareApi->sleep(*chain.ai);w.asleep=true;++told.asleep;
+                    else if(aware=="calm"){awareApi->sleep(*chain.ai);w.asleep=true;++told.asleep;   // engage below wakes it (target=none: never)
                         say("aware=calm: asleep "+std::to_string(told.asleep)+" of "+std::to_string(actors.size())+(engage>0?" (wakes inside "+std::to_string(int(engage))+" m)":" (never wakes: no move.engage)"));}}
                 if(aware!="normal"&&!w.aware&&!told.late&&now-told.since>10000){told.late=true;
                     say("aware="+aware+": a member has no AI to reach after 10 s ("+(awareApi?(chain.component&&*chain.component?"its AI links disagree":"no body or AI component yet: it is far, or not realized"):"the AI calls are unavailable")+")");}
                 if(w.asleep){
-                    if(engage>0&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage&&awareApi&&chain.agree()){awareApi->wake(*chain.ai);w.asleep=false;
+                    if(engage>0&&g.p.options.get("target")!="none"&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage&&awareApi&&chain.agree()){awareApi->wake(*chain.ai);w.asleep=false;
                         note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a calm member woke (the porter inside "+std::to_string(int(engage))+" m)\n").c_str());}
                     else continue;}
                 if(engage>0&&(hold||route)&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage)continue;   // engaged: its own AI
