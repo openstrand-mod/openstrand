@@ -90,6 +90,16 @@ void anchorChecks(){
     m.m[Mem::B+OverrideHandler+3]=0x14;CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("differs")!=std::string::npos);m.m[Mem::B+OverrideHandler+3]=0x13;
     m.object(W,0x3e00100);m.put<uint64_t>(W+0x48,Mem::E);CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("DSCatcherWhaleComponent")!=std::string::npos);
 }
+// The quad trace: armed at the first frame, a line for each move over 0.5 m with the changed fields, a verdict at the end.
+void quadChecks(){
+    QuadTrace t;QuadFrame f;f.entity=true;f.component=true;f.record=true;f.comp.assign(16,0);f.rec.assign(4,0);f.pos[0]=1170;f.pos[1]=337;
+    CHECK(t.step(f,1000).size()==1);                        // armed
+    f.pos[0]=1171;f.comp[3]=7;f.actor=true;f.actorPos[0]=1171;f.actorPos[1]=337;auto l=t.step(f,1050);
+    CHECK(l.size()==1&&l[0].find("moved 1.00 m")!=std::string::npos&&l[0].find("+0x18")!=std::string::npos&&l[0].find("(= entity)")!=std::string::npos);
+    f.pos[0]=1171.2;CHECK(t.step(f,1100).empty());          // under 0.5 m: no line
+    f.pos[0]=1175;f.comp[3]=8;f.actorPos[0]=1175;t.step(f,1150);
+    auto end=t.step(f,1000+QuadTrace::WindowMs);CHECK(t.done()&&end.size()==1&&end[0].find("outside both clamp sites")!=std::string::npos&&end[0].find("actor's transform")!=std::string::npos&&end[0].find("+0x18 (2)")!=std::string::npos);
+}
 void checks(){
     // Three titans that hold: one load with a pool of three, then one spawn per tick, each fighting once it has an entity.
     {Run r;auto keys=r.place(Kind::Titan,3,Behaviour::Hold);CHECK(keys.size()==3&&keys[0]==KeyBase);
@@ -221,4 +231,4 @@ void spheres(){
     PlacedSpheres p;p.mark({700,252,160},1000);p.mark({700.4,252,160},2000);CHECK(p.centres(2000).size()==1);
     CHECK(p.centres(2000+SphereKeepMs).size()==1&&p.centres(2001+SphereKeepMs).empty());
 }
-int main(){checks();anchorChecks();ghostTrace();spheres();if(failures)return 1;std::puts("boss API tests passed");}
+int main(){checks();quadChecks();anchorChecks();ghostTrace();spheres();if(failures)return 1;std::puts("boss API tests passed");}

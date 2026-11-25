@@ -317,6 +317,61 @@ namespace {
 template<class T> bool rdv(const discovery::Sampler& s,uint64_t at,T& v){return at&&s.read(at,&v,sizeof v);}
 std::string hexs(uint64_t v){std::ostringstream o;o<<"0x"<<std::hex<<v;return o.str();}
 }
+QuadFrame readQuadFrame(const discovery::Sampler& s,uint64_t entity,uint32_t id,const Vec3& porter,uint64_t clamp){
+    namespace mb=multiboss;QuadFrame f;f.clamp=clamp;for(int i=0;i<3;++i)f.porter[i]=porter[size_t(i)];
+    if(entity&&s.readStrict(entity+EntityPosition,f.pos,24))f.entity=true;
+    if(entity){int32_t n=0;uint64_t comps=0;
+        if(rdv(s,entity+mb::EntityComponents,n)&&n>0&&n<=int32_t(mb::MaxComponents)&&rdv(s,entity+mb::EntityComponentArray,comps)&&comps)
+            for(int32_t i=0;i<n;++i){uint64_t c=0;if(!rdv(s,comps+8*uint64_t(i),c)||!c)continue;
+                if(spawners::reflectedType(s,s.base,c)!=QuadComponentType)continue;
+                f.comp.resize(QuadComponentBytes/8);if(s.readStrict(c,f.comp.data(),QuadComponentBytes))f.component=true;else f.comp.clear();break;}}
+    uint64_t C=0,array=0;int32_t records=0;
+    if(rdv(s,s.base+mb::CatcherSlot,C)&&C&&rdv(s,C+mb::Records,records)&&records>0&&records<=int32_t(mb::MaxRecords)&&rdv(s,C+mb::RecordArray,array)&&array)
+        for(int32_t i=0;i<records;++i){const uint64_t r=array+uint64_t(i)*mb::RecordSize;uint32_t rid=0;
+            if(!rdv(s,r+mb::RecordId,rid)||(rid&mb::NoActor)!=(id&mb::NoActor))continue;
+            f.rec.resize(mb::RecordSize/8);if(s.readStrict(r,f.rec.data(),mb::RecordSize))f.record=true;else f.rec.clear();break;}
+    uint64_t M=0,units=0;int32_t un=0;
+    if(rdv(s,s.base+mb::ActorSlot,M)&&M&&rdv(s,M+mb::Units,un)&&un>0&&un<=int32_t(mb::MaxUnits)&&rdv(s,M+mb::UnitArray,units)&&units)
+        for(int32_t i=0;i<un&&!f.actor;++i){uint64_t u=0,vt=0,R=0,actors=0;uint8_t type=0xff;uint32_t pool=0;
+            if(!rdv(s,units+8*uint64_t(i),u)||!rdv(s,u,vt)||vt!=s.base+mb::CatcherUnitClass||!rdv(s,u+mb::UnitResource,R)||!rdv(s,R+mb::ResourceType,type)||type!=mb::Quad)continue;
+            if(!rdv(s,u+mb::UnitPool,pool)||pool>64||!rdv(s,u+mb::UnitActors,actors)||!actors)continue;
+            for(uint32_t k=0;k<pool;++k){uint64_t a=0;uint32_t aid=0;if(!rdv(s,actors+8*uint64_t(k),a)||!a||!rdv(s,a+0x8,aid)||(aid&mb::NoActor)!=(id&mb::NoActor))continue;
+                if(s.readStrict(a+ActorPositionField,f.actorPos,24))f.actor=true;break;}}
+    return f;
+}
+std::vector<std::string> QuadTrace::step(const QuadFrame& f,uint64_t now){
+    std::vector<std::string> out;if(done_)return out;
+    if(!armed_){if(!f.entity)return out;armed_=true;start_=now;last_=f;
+        out.push_back("QUADTRACE armed at "+where({f.pos[0],f.pos[1],f.pos[2]})+(f.component?", quad component found":", no quad component")+(f.record?", fight record found":", no fight record")+(f.actor?", actor found":", no actor")+"\n");return out;}
+    ++frames_;
+    const double d=std::hypot(f.pos[0]-last_.pos[0],f.pos[1]-last_.pos[1]);
+    if(f.entity&&d>MoveM){++moves_;
+        const bool clampMoved=f.clamp!=last_.clamp;if(clampMoved)++clampMoves_;
+        const bool actorLed=f.actor&&std::hypot(f.actorPos[0]-f.pos[0],f.actorPos[1]-f.pos[1])<0.05;if(actorLed)++actorLed_;
+        std::ostringstream o;o<<std::fixed<<std::setprecision(2);
+        o<<"QUADTRACE +"<<(now-start_)<<" ms moved "<<d<<" m: "<<last_.pos[0]<<","<<last_.pos[1]<<","<<last_.pos[2]<<" -> "<<f.pos[0]<<","<<f.pos[1]<<","<<f.pos[2]
+         <<" clamp "<<f.clamp<<(clampMoved?" (moved this frame)":"")<<" porter "<<std::hypot(f.pos[0]-f.porter[0],f.pos[1]-f.porter[1])<<" m";
+        if(f.actor)o<<" actor+0x28 "<<f.actorPos[0]<<","<<f.actorPos[1]<<(actorLed?" (= entity)":"");
+        unsigned shown=0;
+        if(f.component&&last_.component&&f.comp.size()==last_.comp.size()){o<<"; component:";for(size_t i=0;i<f.comp.size();++i)if(f.comp[i]!=last_.comp[i]){++compHits_[i*8];if(shown++<10)o<<" +0x"<<std::hex<<i*8<<std::dec;}}
+        shown=0;
+        if(f.record&&last_.record&&f.rec.size()==last_.rec.size()){o<<"; record:";for(size_t i=0;i<f.rec.size();++i)if(f.rec[i]!=last_.rec[i]){++recHits_[i*8];if(shown++<8)o<<" +0x"<<std::hex<<i*8<<std::dec;}}
+        if(lines_<MaxLines){++lines_;out.push_back(o.str()+"\n");}}
+    last_=f;
+    if(now-start_>=WindowMs){done_=true;out.push_back(verdict());}
+    return out;
+}
+std::string QuadTrace::verdict() const{
+    std::ostringstream o;o<<"QUADTRACE verdict: "<<frames_<<" frames, "<<moves_<<" moves over "<<MoveM<<" m, the clamp counted during "<<clampMoves_<<"; ";
+    if(!moves_){o<<"it did not move in the window\n";return o.str();}
+    if(clampMoves_*2>=moves_)o<<"the clamp sites saw its writes (the clamp's circle is wider than it moves, or it sits by its point); ";
+    else o<<"its writer is outside both clamp sites (the mover's commit 0x23b5bfe, the setter 0x22dff80); ";
+    if(actorLed_*2>=moves_)o<<"the actor's +0x28 equals the entity's place at each move: the actor's transform (0x22f8aa0 and its callers) drives it; ";
+    auto top=[&](const std::map<uint64_t,unsigned>& h,const char* what){std::vector<std::pair<unsigned,uint64_t>> v;for(auto& [k,n]:h)v.push_back({n,k});
+        std::sort(v.rbegin(),v.rend());o<<what<<" fields changing with the moves:";for(size_t i=0;i<v.size()&&i<6;++i)o<<" +0x"<<std::hex<<v[i].second<<std::dec<<" ("<<v[i].first<<")";o<<"; ";};
+    top(compHits_,"quad component");top(recHits_,"fight record");
+    o<<"\n";return o.str();
+}
 GhostFrame readGhostFrame(const discovery::Sampler& s,uint32_t id){
     namespace mb=multiboss;GhostFrame f;uint64_t C=0,array=0;
     if(!rdv(s,s.base+mb::CatcherSlot,C)||!C)return f;
