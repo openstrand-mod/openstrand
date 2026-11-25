@@ -15,11 +15,17 @@
 // parsed here (spawnreg::parse, trapopts.h). Its state is parked again when this module goes; the groups and the actors
 // they own stay as they are.
 //
+// The catcher bosses' Director (bossfront.h, step 6) is lent the same way (kind "bossapi"): its queueing, pacing,
+// whale order, holds and releases run here on the resident's Exec (modfeat_services boss); the registry's boss groups
+// are placed on this module's Director (bossplace.h, the trap options' translation), never through the resident.
+//
 // Read-only diagnostics (step 2) taken from the resident while a module is loaded:
 //   unitcensus [json] [noloc] [lines=N] [muletype=N] [catcher=N] [WORD]   (unitcensus.h, through host->read)
 // Rules for code here: modfeat_abi.h (no threads, no game callbacks except through host->patch, nothing parked that
 // points into this module).
 #include "modfeat_abi.h"
+#include "bossfront.h"
+#include "bossplace.h"
 #include "spawnfront.h"
 #include "unitcensus.h"
 #include <cstdio>
@@ -42,6 +48,7 @@ const modfeat_host* host=nullptr;
 std::vector<Timer> timers;
 uint64_t nextId=1;
 mod::spawnfront::Held held;   // the spawn registry, while the resident lends it
+mod::bossfront::Held boss;    // the catcher bosses' Director, while the resident lends it
 std::string callReply;        // modfeat_call's answer, valid until the next call
 void say(const std::string& s){if(host)host->log(host->ctx,("FEAT "+s).c_str());}
 uint64_t now(){return host->now_ms(host->ctx);}
@@ -143,15 +150,33 @@ int run(const std::string& line){
     say("unknown: "+line);
     return -1;
 }
-// The registry the resident (or the module before this one) parked: taken with the resident's spawners. One that does
-// not read here (another schema is never claimed; a broken one) is parked again for the resident to take back.
-void takeRegistry(){
-    std::string state;bool got=false;
-    if(!host->claim_data)return;
-    std::pair<std::string*,bool*> into{&state,&got};
-    host->claim_data(host->ctx,mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema,[](void* u,uint64_t,const void* d,uint64_t n){
+// A parked state of `kind` and `schema` (the resident's or the last module's), claimed; false: none.
+bool claimState(const char* kind,uint32_t schema,std::string& state){
+    bool got=false;std::pair<std::string*,bool*> into{&state,&got};
+    if(!host->claim_data)return false;
+    host->claim_data(host->ctx,kind,schema,[](void* u,uint64_t,const void* d,uint64_t n){
         auto* p=static_cast<std::pair<std::string*,bool*>*>(u);p->first->assign(static_cast<const char*>(d),size_t(n));*p->second=true;},&into);
-    if(!got)return;
+    return got;
+}
+// The Director the resident (or the last module) parked, with the resident's Exec; one that does not read is parked again.
+void takeDirector(){
+    std::string state;if(!claimState(mod::bossfront::Kind,mod::bossfront::Schema,state))return;
+    mod::bossfront::Held::Host h;const modfeat_services* sv=host->services;
+    if(sv&&sv->boss)h.exec=[sv](uint32_t op,const std::string& in,std::string& out){
+        const void* o=nullptr;uint64_t n=0;const int r=sv->boss(host->ctx,op,in.data(),in.size(),&o,&n);
+        out.assign(o?static_cast<const char*>(o):"",o?size_t(n):0);return r;};
+    h.log=[](const std::string& row){host->log(host->ctx,row.c_str());};
+    std::string why;
+    if(boss.take(state,std::move(h),why))return;
+    say("the boss Director's state did not read here ("+why+"): parked again for the resident");
+    host->park_data(host->ctx,mod::bossfront::Kind,mod::bossfront::Schema,0,state.data(),state.size());
+}
+// The registry the resident (or the module before this one) parked: taken with the resident's spawners (the boss family
+// on this module's Director when it holds it). One that does not read here (another schema is never claimed; a broken
+// one) is parked again for the resident to take back.
+void takeRegistry(){
+    std::string state;
+    if(!claimState(mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema,state))return;
     mod::spawnfront::Held::Host h;
     const modfeat_services* sv=host->services;
     if(sv&&sv->spawner_has)h.has=[sv](uint32_t f){return sv->spawner_has(host->ctx,f);};
@@ -163,6 +188,15 @@ void takeRegistry(){
         const int32_t n=sv->slots_text(host->ctx,nullptr,0);if(n<0)return false;
         t.assign(size_t(n)+1,'\0');const int32_t k=sv->slots_text(host->ctx,&t[0],uint32_t(t.size()));t.resize(k>0?size_t(k):0);return true;};
     h.note=[](const std::string& row){host->log(host->ctx,row.c_str());};
+    h.local=[](uint32_t f)->std::optional<mod::spawnreg::Backend>{
+        if(f!=uint32_t(mod::spawnreg::Family::Boss)||!boss.holds())return std::nullopt;
+        mod::bossplace::Director d;
+        d.place=[](const mod::bossapi::Placement& p,std::string& why){return boss.director().place(p,why);};
+        d.present=[](uint32_t k){return boss.director().present(k);};d.coming=[](uint32_t k){return boss.director().coming(k);};
+        d.release=[](uint32_t k,std::string& why){return boss.director().release(k,why);};
+        d.refusedWhy=[](uint32_t k){return boss.director().refusedWhy(k);};
+        return mod::bossplace::backend(d);};
+    h.companion=[]{return boss.holds()?boss.give():std::string();};
     std::string why;
     if(held.take(state,std::move(h),why))return;
     say("the spawn registry's state did not read here ("+why+"): parked again for the resident");
@@ -191,16 +225,19 @@ MODFEAT_API int modfeat_attach(const modfeat_host* h) {
 #ifdef MODFEAT_TEST_NOATTACH   // hotload_host_test.cpp: a module that refuses to attach (and so holds nothing)
         return 0;
 #endif
-        host=h;timers.clear();nextId=1;held.drop();
+        host=h;timers.clear();nextId=1;held.drop();boss.drop();
         claimTimers();
+        takeDirector();   // first: the registry's boss family uses it
         takeRegistry();
         say(std::string("labfeat attached: build ")+MODFEAT_BUILD+", generation "+std::to_string(h->generation)+", "+
             std::to_string(timers.size())+" timer(s) taken over"+
-            (held.holds()?", the spawn registry with "+std::to_string(held.registry().groups().size())+" group(s)":std::string()));
+            (held.holds()?", the spawn registry with "+std::to_string(held.registry().groups().size())+" group(s)":std::string())+
+            (boss.holds()?", the boss Director with "+std::to_string(boss.director().bosses().size())+" boss(es)":std::string()));
         return 1;
     } catch(...) {
         // Nothing may stay with a module that refuses: the registry goes back to the hand-over (the resident takes it).
         if(held.holds()){const auto st=held.give();h->park_data(h->ctx,mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema,0,st.data(),st.size());held.drop();}
+        if(boss.holds()){const auto st=boss.give();h->park_data(h->ctx,mod::bossfront::Kind,mod::bossfront::Schema,0,st.data(),st.size());boss.drop();}
         host=nullptr;timers.clear();return 0;}
 }
 MODFEAT_API int modfeat_command(const char* line) {
@@ -225,7 +262,9 @@ MODFEAT_API int modfeat_call(const char* service, const void* in, uint64_t n, co
     try {
         if(!host||!service||!out||!out_n||(n&&!in))return 0;
         callReply.clear();
-        const int r=held.serve(service,std::string(static_cast<const char*>(in),size_t(n)),callReply);
+        const std::string args(static_cast<const char*>(in),size_t(n));
+        int r=held.serve(service,args,callReply);
+        if(!r)r=boss.serve(service,args,callReply);
         *out=callReply.data();*out_n=callReply.size();
         return r;
     } catch(...) {return -1;}
@@ -233,23 +272,31 @@ MODFEAT_API int modfeat_call(const char* service, const void* in, uint64_t n, co
 MODFEAT_API int modfeat_detach(void) {
     try {
         if(!host)return 1;
+        auto unpark=[](const char* kind,uint32_t schema){host->claim_data(host->ctx,kind,schema,[](void*,uint64_t,const void*,uint64_t){},nullptr);};
 #ifndef MUTANT_MODFEAT_REGISTRY_NOT_PARKED
         if(held.holds()){   // the registry first: a module that cannot park it keeps it and runs on
             const auto st=held.give();
             if(!host->park_data(host->ctx,mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema,0,st.data(),st.size())){
                 say("labfeat cannot detach: the hand-over refused the spawn registry");return 0;}}
 #endif
+        if(boss.holds()){
+            const auto st=boss.give();
+            if(!host->park_data(host->ctx,mod::bossfront::Kind,mod::bossfront::Schema,0,st.data(),st.size())){
+                if(held.holds())unpark(mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema);
+                say("labfeat cannot detach: the hand-over refused the boss Director");return 0;}}
         const uint64_t s[4]={nextId,0,0,0};
         int ok=host->park(host->ctx,"state",StateSchema,0,s,"");
         for(const auto& t:timers){const uint64_t w[4]={t.due,t.interval,t.left,0};ok&=host->park(host->ctx,"timer",TimerSchema,t.id,w,t.command.c_str());}
         if(!ok){   // not all parked: take back what was, and run on (the resident keeps this module)
             auto drop=[](void*,uint64_t,const uint64_t*,const char*){};
             host->claim(host->ctx,"state",StateSchema,drop,nullptr);host->claim(host->ctx,"timer",TimerSchema,drop,nullptr);
-            if(held.holds())host->claim_data(host->ctx,mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema,[](void*,uint64_t,const void*,uint64_t){},nullptr);
+            if(held.holds())unpark(mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema);
+            if(boss.holds())unpark(mod::bossfront::Kind,mod::bossfront::Schema);
             say("labfeat cannot detach: the hand-over refused a timer");return 0;}
         say("labfeat detached: "+std::to_string(timers.size())+" timer(s) parked"+
-            (held.holds()?", the spawn registry with "+std::to_string(held.registry().groups().size())+" group(s)":std::string()));
-        timers.clear();held.drop();host=nullptr;
+            (held.holds()?", the spawn registry with "+std::to_string(held.registry().groups().size())+" group(s)":std::string())+
+            (boss.holds()?", the boss Director with "+std::to_string(boss.director().bosses().size())+" boss(es)":std::string()));
+        timers.clear();held.drop();boss.drop();host=nullptr;
         return 1;
     } catch(...) {return 0;}
 }

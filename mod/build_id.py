@@ -18,6 +18,7 @@ names += ['mstate.h', 'mstate.cpp', 'mstate_glue.inc']
 # the wire identity: it is lab-only, carries nothing on the wire, and is replaced while the game runs.
 names += ['hotload.h', 'hotload.cpp', 'hotload_host.h', 'hotload_host.cpp', 'hotload_name.h', 'modfeat_abi.h']
 names += ['spawnfront.h', 'spawnfront.cpp', 'spawnwire.h', 'spawnwire.cpp', 'trapwants.h', 'trapwants.cpp']
+names += ['bossfront.h', 'bossfront.cpp', 'bossplace.h', 'bossplace.cpp']
 for name in names:
     b = (root/name).read_bytes()
     h.update(name.encode()+b'\0'+len(b).to_bytes(8, 'little')+b)

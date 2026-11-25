@@ -44,6 +44,7 @@ struct Services {
     std::function<int(uint32_t family,uint32_t op,const std::string& in,std::string& out)> spawner;
     std::function<int64_t()> weaponSlots;
     std::function<bool(std::string&)> slotsText;   // false: the host has no such line
+    std::function<int(uint32_t op,const std::string& in,std::string& out)> boss;   // the Director's Exec (bossfront.h)
     // Around every change of module (reload, featunload), on the game thread: before, the resident parks what it lends
     // a module (the spawn registry); after, it takes back what no module claimed (spawnfront.h Front).
     std::function<void()> beforeChange,afterChange;
@@ -111,6 +112,7 @@ private:
     static int cSpawner(void*,uint32_t,uint32_t,const void*,uint64_t,const void**,uint64_t*);
     static int64_t cWeaponSlots(void*);
     static int32_t cSlotsText(void*,char*,uint32_t);
+    static int cBoss(void*,uint32_t,const void*,uint64_t,const void**,uint64_t*);
     void change(const std::function<void()>& what);
     Loader& loader_;Memory& memory_;Services services_;std::filesystem::path folder_;std::string stamp_;
     PatchTable patches_;HandOver handOver_;Machine machine_;modfeat_host api_{};modfeat_services services_api_{};

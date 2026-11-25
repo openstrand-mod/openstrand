@@ -5,8 +5,8 @@ Design of reloading the mod's feature code inside a running game, so that a chan
 5 min). Engineering reference for contributors working on the mod. Status: **In development** (2026-11-25): the
 resident loader, its patch and hand-over tables, module ABI 2 with the resident's typed services, and the reloadable
 module holding the lab-command layer, the spawn registry (with its trap-option parsing, lifetimes, waves and respawns),
-the boss options' policy and `unitcensus` are built and tested without the game; nothing of it has run in a game. Lab
-builds only; the player build does not load a feature module and runs the same registry code linked into `mod.dll`.
+the catcher bosses' Director, the boss options' policy and `unitcensus` are built and tested without the game; nothing of it has run in a game. Lab
+builds only; the player build does not load a feature module and runs the same registry and Director code linked into `mod.dll`.
 The repository contains no game files.
 
 - [Goal and limits](#goal-and-limits)
@@ -35,7 +35,8 @@ Limits:
 - Lab builds only: the module is loaded on the lab command `reload` (a `puppet.cargo` line, which needs
   `puppet_probe`). `COOP_RELEASE` builds compile the command out; the player proxy never trusts a feature module.
 - Only code inside the feature module reloads. Everything else in `mod.dll` stays as it is until the game restarts:
-  today the module holds the lab-command layer, the spawn registry and the boss options' policy
+  today the module holds the lab-command layer, the spawn registry, the catcher bosses' Director and the boss options'
+  policy
   ([what reloads today](#what-reloads-today)); [moving features into the module](#moving-features-into-the-module) is
   the plan for the rest of the Strandbox code.
 - A change to `mod.dll`, the proxy, `mod.json` or the module ABI ([modfeat_abi.h](../../mod/modfeat_abi.h)) still
@@ -74,9 +75,9 @@ serve Strandbox work. This design keeps `mod.dll` loaded and reloads a second, s
                        │
                        │  modfeat_* C ABI 2 (modfeat_abi.h)    host->log/post/read/write/patch/
                        v                                       unpatch/park/claim/park_data/claim_data,
-                     modfeat-<stamp>-<n>.dll (reloadable)      services: world, spawners, weapon slots
-                        the lab-command layer (`feat ...`), the spawn registry (lent), the boss options' policy,
-                        unitcensus
+                     modfeat-<stamp>-<n>.dll (reloadable)      services: world, spawners, weapon slots, boss Exec
+                        the lab-command layer (`feat ...`), the spawn registry and the Director (lent), the boss
+                        options' policy, unitcensus
 ```
 
 | Part | Owns | Reloaded |
@@ -100,6 +101,7 @@ lab command for any command file, stamped by the host), guarded `read` and `writ
 | `world` | The world as the resident's own lab gate reads it: lab, game thread, settled, the porter and his place |
 | `spawner_has`, `spawner` | One call of a family's spawner of the spawn registry (load, loaded, unload, place, alive, coming, release, refused) on a group in the registry's wire form ([spawnwire.h](../../mod/spawnwire.h)); a failure comes back as the spawner's text |
 | `weapon_slots`, `slots_text` | The weapon-slot count and the census line about them |
+| `boss` | One call of the Director's executor (`bossapi.h` Exec: arena load, loaded, unload, the keyed far fight, its entity, fighting, end, whale fix, hold and its check) during the Director step the resident asked of the module ([bossfront.h](../../mod/bossfront.h)) |
 
 The module decides; the resident's guarded native code acts. A request or reply that does not read is refused, never
 half-used.
@@ -171,7 +173,8 @@ imports are patched like those of `mod.dll`, so its file and network calls pass 
 | State | Where it lives | Across a reload |
 |---|---|---|
 | The spawn registry's groups, loads and holds | Lent to the module; parked as kind `spawnreg` (one data entry, [spawnwire.h](../../mod/spawnwire.h) schema 1) | Claimed by the next module; the groups' keys, members and the actors the spawners own never move |
-| Everything else in `mod.dll` (bosses, every feature) | Resident | Untouched |
+| The catcher bosses' Director: its bosses, arena loads and holds | Lent to the module; parked as kind `bossapi` (one data entry, schema 1) | Claimed by the next module; the fights, their entities and the clamps never move |
+| Everything else in `mod.dll` (every other feature) | Resident | Untouched |
 | Command files and the inbox | Resident | Untouched; a module's posted lines stay queued |
 | Patch table | Resident | The module's patches are put back; the new module patches again in `attach` |
 | Hand-over | Resident | Parked entries wait until a module claims them (kind and exact schema) |
@@ -191,20 +194,21 @@ text = the command.
 | The spawn registry ([spawnreg.cpp](../../mod/spawnreg.cpp)): placement checks, the trap options' checks (`trapopts.h` check and unbuilt), streaming and pools, pacing, lifetimes (`until.*`), respawns, waves, releases and their retries, Game Over and world changes, holds and preloads, the census, the timing lines | `spawn`, `spawned`, `despawn`, `spawnpreload`, `spawnmode`, `mreset`, a job's spawn traps; every tick's step | The families' spawners (bossapi's Director, humanload, muleat, btareas) and everything they own |
 | The spawn line's parser (`spawnreg::parse` with the trap options' words, `trapopts.h`) | `spawn ... NAME=VALUE` | The same parser for jobs, the server and the launcher (`jobs.cpp`) |
 | The boss options' policy ([trapwants.h](../../mod/trapwants.h)): which groups want weather off, mercy, no quad reinforcements | The boss option tick (`tickPlacedSpheres`) | The writes (scene fog, the eat branch, the quad parameter) |
+| The catcher bosses' Director ([bossapi.cpp](../../mod/bossapi.cpp)): queueing, the arenas' pools and give-back, the whale order and fix, holds and their re-arming, releases, world changes, the census; and the registry's boss family ([bossplace.h](../../mod/bossplace.h): a group's trap options as the Director's placement) | `bossplace`, `bossrelease`, `bosses`, `spawn` of a boss kind; every tick's boss step | The Director's executor (arena loads, keyed far fights, ends and drops), the clamps, the traces and the boss option writes |
 | `unitcensus` on the module's own reader ([unitcensus.cpp](../../mod/unitcensus.cpp)) | `unitcensus ...` | The resident's `unitcensus` (used when no module is loaded) |
 
 Not moved yet, and why (the [order](#moving-features-into-the-module) continues with them):
 
 - `targetinfo`, the `aitarget` watch (step 8): they read the resident's list of other players' bodies and keep watch state
   the resident's tick advances; `aitarget` writes the AI's target.
-- `bosses`, `bossstate`: the Director's records are resident until step 6; `bossstate hit` writes, and the resident's
-  tick samples the boss state for the status file.
+- `bossstate`: `bossstate hit` writes, and the resident's tick samples the boss state for the status file.
 - `mstate`, `mreset`'s reads: each row reads the actors the families' spawners own (`warriorMade`, `spawnMules`,
   `spawnMade`), resident objects with no typed read service yet. `mreset`'s release already goes through the module.
 - `writewatch`: hardware debug registers on every game thread and their exception handler; a module may own neither
   (no threads, no exception handlers), so it stays resident for good.
-- The walking kinds' movement and awareness (`leashGroups`: hold, route, follow, aware, speed, life) and the boss
-  backend's option translation: policy and game writes are still interleaved; they move with step 6.
+- The walking kinds' movement and awareness (`leashGroups`: hold, route, follow, aware, speed, life): policy and game
+  writes are still interleaved in one resident loop; the other families' option translation (soldiers, Higgs, MULEs,
+  gazers) stays in the resident's spawners.
 
 ## The spawn registry across a reload
 
@@ -230,6 +234,13 @@ registry itself to the module.
   its layout bumps the schema.
 
 In the player and release builds there is no module: `Front` calls the resident's `Registry` directly, the same code.
+
+The catcher bosses' Director goes the same way ([bossfront.h](../../mod/bossfront.h), kind `bossapi`): its front door
+lends it with the registry, the module's Director step calls the resident's executor of that tick (`boss`), and the
+resident's `Director` is restored from every answer for its readers (the clamps, the traces, the boss option tick,
+`mstate`). A module holding both places the registry's boss groups on its own Director (bossplace.h, the same
+translation of the trap options the resident uses), never through the resident, so a module call never makes another;
+its registry answers carry the Director's state with them.
 
 ## Inventory of what the mod installs and owns
 
@@ -305,9 +316,9 @@ hand-over kinds and a test that reloads it with objects alive.
 1. **Done: the loader and the lab-command layer.** Patch table, hand-over, the reload machine, the versioned names,
    the lab proxy's trust, `reload`, `featunload`, `featstatus`, and the `feat` verbs.
 2. **In part (2026-11-25): read-only lab diagnostics.** `unitcensus` runs in the module on its own reader
-   (`host->read`) with the resident's gate (`world`); `spawned` is the lent registry's census. The resident keeps its
-   verbs for when no module is loaded. `targetinfo`, `aitarget`, `bosses`, `bossstate` and `mstate` stay resident
-   ([why](#what-reloads-today)).
+   (`host->read`) with the resident's gate (`world`); `spawned` and `bosses` are the censuses of the lent registry and
+   Director. The resident keeps its verbs for when no module is loaded. `targetinfo`, `aitarget`, `bossstate` and
+   `mstate` stay resident ([why](#what-reloads-today)).
 3. **Done (2026-11-25): resident service table** (ABI 2, services version 1): `world`, the registry's spawners by
    family and op, weapon slots; data hand-over; `modfeat_call` for the module's services. Not yet: ground height, the
    trap-option writers.
@@ -318,9 +329,10 @@ hand-over kinds and a test that reloads it with objects alive.
 5. **Done (2026-11-25): the spawn registry** ([above](#the-spawn-registry-across-a-reload)). Its state parks whole as
    one data entry of kind `spawnreg` instead of one entry per group; its spawners stay resident. A reload keeps every
    spawned enemy and boss.
-6. **Catcher bosses** (`bossapi` director), not started: the same pattern as step 5 (a front door, the Director's
-   state parked whole, its `Exec` calls as resident services; the registry's boss backend and its option translation
-   move with it, so a module call never needs another module call). The clamps stay resident. Redirectable
+6. **In part (2026-11-25): catcher bosses.** The Director is lent like the registry (its state parked whole as kind
+   `bossapi`, its `Exec` the resident's `boss` service); the registry's boss family and its option translation
+   (bossplace.h) run in the module with it. The clamps stay resident. Not built: the redirectable detours below; no
+   module code is reached from game bytes yet, so nothing needs them. Redirectable
    detours replace re-patching: the resident allocates a thunk page outside any module image whose jump goes through
    a slot table; the module sets a slot to its handler in `attach`, and the resident sets it back to the game's
    original target before the module is detached. Game bytes then never point into a module.
@@ -345,12 +357,20 @@ Game-free, in `make -C mod hotload-test` and `make -C mod spawnfront-test` (both
   can start Windows programs, as Windows DLLs through `LoadLibrary`/`FreeLibrary` (`make -C mod hotload-windows-test`).
 - [hotload_spawn_test.cpp](../../mod/hotload_spawn_test.cpp): the spawn registry held by real module builds: a
   resident (the real host and loader, its own registry on fake spawners, the front door) places groups, lends the
-  registry, and reloads the module 20 times while the groups live, a patch jumps into the module, and groups are
+  registry and the Director, and reloads the module 20 times while the groups (two titans on the Director among them)
+  live, a patch jumps into the module, and groups are
   stepped, placed, listed and despawned through the module; then a module that refuses to attach (the resident takes the
   registry back) and an unload. Every reload leaves the registry's state byte for byte as it was and calls no spawner;
-  every group is placed once and released once. Linux and Windows DLLs like the host test. Mutants: the take-back hook
-  skipped (`HOTLOAD_NO_TAKEBACK`), the resident's copy not refreshed (`SPAWNFRONT_STALE`), nothing lent
-  (`SPAWNFRONT_LEND_NOTHING`), and module builds that do not park the registry (`MODFEAT_REGISTRY_NOT_PARKED`).
+  every group is placed once and released once, each titan asked once and ended once. Linux and Windows DLLs like the
+  host test. Mutants: the take-back hook skipped (`HOTLOAD_NO_TAKEBACK`), the resident's copies not refreshed
+  (`SPAWNFRONT_STALE`, `BOSSFRONT_STALE`), nothing lent (`SPAWNFRONT_LEND_NOTHING`, `BOSSFRONT_LEND_NOTHING`), and
+  module builds that do not park the registry (`MODFEAT_REGISTRY_NOT_PARKED`).
+- [bossfront_test.cpp](../../mod/bossfront_test.cpp): the Director's wire form round-trips; a Director lent to a
+  module reloaded every few steps behaves step for step like the resident's own through 260 steps (the same bosses,
+  loads, executor calls and log through holds, whales, releases, an ended fight, a Game Over, an executor that throws
+  and an unload in between); and a module holding the registry and the Director together, its boss groups on its own
+  Director, behaves like the resident's pair. Mutants `BOSSFRONT_ASKED_LOST`, `BOSSFRONT_STALE`,
+  `BOSSFRONT_LEND_NOTHING`, `BOSSPLACE_DIVE_IGNORED`.
 - [spawnfront_test.cpp](../../mod/spawnfront_test.cpp): in one process, the wire form round-trips a registry exactly
   (and refuses cut or foreign bytes), and a registry lent to a module that is reloaded every few steps behaves step for
   step like the resident's own through 320 steps: the same keys, states, notes, census, spawner calls, boss-option
@@ -373,7 +393,9 @@ Not run yet. In a lab copy with `puppet_probe` on, in the open world:
    group(s)`; `spawned` and `mstate` list the same keys and members after every reload.
 5. Change a trap option's log text in the module's code (the lifetime line of `until.seconds` in `spawnreg.cpp`), build
    and reload; a group placed with `until.seconds=20` writes the new text when it is given back.
-6. `despawn KEY` of a group placed before the reloads gives it back (`despawned in N ms`), its actors gone.
+6. `despawn KEY` of a group placed before the reloads gives it back (`despawned in N ms`), its actors gone. A titan
+   group placed before the reloads (`spawn titan 1 ...`) still fights after them (`bosses`: the same key, `fighting`,
+   the same entity) and its despawn ends it (`BOSSAPI KEY titan despawned in N ms`).
 7. Ten reloads in a row without a fault record; `featstatus` shows the last generation, no patches, an empty
    hand-over; `featunload` hands the registry back (`SPAWNREG the resident runs the spawn registry again`) with the
    same groups.
@@ -387,5 +409,5 @@ Not run yet. In a lab copy with `puppet_probe` on, in the open world:
   game.
 - Unknown: the reload's time on the game thread in a game copy (copy and load of a 3.8 MB DLL; about 100 ms each in
   the Windows host test over a network path).
-- Unknown: the cost of the lent registry in a game copy: every step and every call to it carries the registry's whole
+- Unknown: the cost of the lent registry and Director in a game copy: every step and every call carries the whole
   state across the boundary (some kilobytes for tens of groups); not measured live.

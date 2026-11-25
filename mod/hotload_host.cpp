@@ -148,7 +148,7 @@ Host::Host(Loader& l,Memory& m,Services s,fs::path folder,std::string stamp)
     api_.park_data=&cParkData;api_.claim_data=&cClaimData;
     services_api_.size=sizeof services_api_;services_api_.version=MODFEAT_SERVICES_VERSION;
     services_api_.world=&cWorld;services_api_.spawner_has=&cSpawnerHas;services_api_.spawner=&cSpawner;
-    services_api_.weapon_slots=&cWeaponSlots;services_api_.slots_text=&cSlotsText;
+    services_api_.weapon_slots=&cWeaponSlots;services_api_.slots_text=&cSlotsText;services_api_.boss=&cBoss;
     api_.services=&services_api_;
 }
 // Process lifetime: a loaded module stays (the game may be running its patched code); only an unused candidate goes.
@@ -375,6 +375,15 @@ int Host::cSpawner(void* c,uint32_t family,uint32_t op,const void* in,uint64_t n
     if(!out||!outN||(n&&!in)||!h->services_.spawner)return 0;
     int r=0;
     try{r=h->services_.spawner(family,op,std::string(static_cast<const char*>(in),size_t(n)),h->reply_);}
+    catch(const std::exception& e){h->reply_=e.what();r=-1;}catch(...){h->reply_="unknown failure";r=-1;}
+    *out=h->reply_.data();*outN=h->reply_.size();
+    return r;
+}
+int Host::cBoss(void* c,uint32_t op,const void* in,uint64_t n,const void** out,uint64_t* outN) {
+    auto* h=static_cast<Host*>(c);
+    if(!out||!outN||(n&&!in)||!h->services_.boss)return 0;
+    int r=0;
+    try{r=h->services_.boss(op,std::string(static_cast<const char*>(in),size_t(n)),h->reply_);}
     catch(const std::exception& e){h->reply_=e.what();r=-1;}catch(...){h->reply_="unknown failure";r=-1;}
     *out=h->reply_.data();*outN=h->reply_.size();
     return r;

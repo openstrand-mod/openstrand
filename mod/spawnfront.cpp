@@ -8,8 +8,8 @@ namespace mod::spawnfront {
 namespace wire=mod::spawnreg::wire;
 namespace {
 // A module's answer: failed (an exception: error is its text), error, the service's results, the state ("" unchanged).
-std::string answer(bool failed,const std::string& error,const std::string& results,const std::string& state){
-    wire::Out o;o.u8(failed);o.str(error);o.str(results);o.str(state);return o.take();}
+std::string answer(bool failed,const std::string& error,const std::string& results,const std::string& state,const std::string& companion){
+    wire::Out o;o.u8(failed);o.str(error);o.str(results);o.str(state);o.str(companion);return o.take();}
 size_t live(const sr::Registry& r){size_t n=0;for(const auto& [k,g]:r.groups())n+=g.state==sr::State::Queued||g.state==sr::State::Placing||g.state==sr::State::Alive||g.state==sr::State::Releasing;return n;}
 }
 void Front::beforeChange(const std::function<bool(const std::string&)>& park){
@@ -48,8 +48,9 @@ bool Front::remote(const std::string& service,const std::string& args,std::strin
     // A failure is logged once until a call succeeds again (step runs every tick).
     auto fail=[&](const std::string& e){error=e;if(note&&e!=told_)note("SPAWNREG "+e+"\n");told_=e;return false;};
     if(r==0||out.empty())return fail("the feature module did not answer "+service);
-    wire::In i(out);const bool failed=i.u8()!=0;const std::string e=i.str(1<<16);results=i.str();const std::string state=i.str();
+    wire::In i(out);const bool failed=i.u8()!=0;const std::string e=i.str(1<<16);results=i.str();const std::string state=i.str(),with=i.str();
     if(!i.done())return fail("the feature module's answer to "+service+" does not read");
+    if(!with.empty()&&companion)companion(with);
 #ifndef MUTANT_SPAWNFRONT_STALE
     std::string why;
     if(!state.empty()&&!local_.restore(state,why))return fail("the feature module's registry state does not read: "+why);
@@ -167,6 +168,7 @@ bool Held::take(const std::string& state,Host h,std::string& why){
     drop();host_=std::move(h);
     sr::Registry r;
     for(uint32_t f=0;f<=uint32_t(sr::Family::Bt);++f){
+        if(host_.local)if(auto own=host_.local(f)){r.backend(sr::Family(f),*own);continue;}
         const uint32_t has=host_.has?host_.has(f):0;if(!(has&MODFEAT_HAS_PLACE))continue;
         sr::Backend b;b.pooled=(has&MODFEAT_POOLED)!=0;
         // One spawner call through the resident: the request, its reply; the resident's failure thrown here as there.
@@ -217,9 +219,9 @@ int Held::serve(const std::string& service,const std::string& in,std::string& ou
         else if(s=="parse"){const auto line=i.str(1<<20),stamp=i.str(256);if(!i.done())return 0;changes=false;
             const auto c=sr::parse(line,stamp);res.u8(c.has_value());if(c)wire::put(res,*c);}
         else return 0;
-    }catch(const std::exception& e){out=answer(true,e.what(),res.bytes(),registry_.save());return -1;}
-    catch(...){out=answer(true,"unknown failure",res.bytes(),registry_.save());return -1;}
-    out=answer(false,"",res.bytes(),changes?registry_.save():std::string());
+    }catch(const std::exception& e){out=answer(true,e.what(),res.bytes(),registry_.save(),host_.companion?host_.companion():std::string());return -1;}
+    catch(...){out=answer(true,"unknown failure",res.bytes(),registry_.save(),host_.companion?host_.companion():std::string());return -1;}
+    out=answer(false,"",res.bytes(),changes?registry_.save():std::string(),changes&&host_.companion?host_.companion():std::string());
     return 1;
 }
 }
