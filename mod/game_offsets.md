@@ -12859,6 +12859,43 @@ names `0x4c00720`, the titan damage component's `0x3dac080` names `0x4c03350`; `
 - The quad's fight in sc3 ended about 30 s after the porter was moved (`RIDE goto`); whether the game ended it for the
   porter leaving its territory is not established from the log (no end reason is logged).
 
+### What a catcher fight's tar does to structures, and sparing them per trap (2026-11-26, static)
+
+Live (the trap matrix's titan rows at 1145,295 on the ep3-28h save): a jump ramp about 60-80 m from the porter sank and
+tipped in each titan's tar and stood up again at once when the titan was despawned. Read in the build's bytes:
+
+- Every structure is ticked by `0x2cc4db0(object, &offset, dt)` (callers `0x2c61a91`, `0x2cb99e6`, `0x2d1ed0b`,
+  `0x2d1ed3c`; object = record - 0x18 as in "Structures"). Category `+0x35` 0, 2 or 15 (`bt 0x8005`) never sinks: its
+  flags are cleared and `+0x3fc` set to 100. A game-state bit (`[0x7bf6e88]+8` bit 9) or `0x2c65180` true skips the tick.
+- In tar means: a catcher fight runs (`0x2a15050(C)`, `C = *(image+0x7bee060)`), its phase `0x2a088d0(C)` is neither 3
+  nor 4 (those leave every structure as it is), and `0x298e110(&point, 0)` at `0x2cc4eea` is above 0. `point` is the
+  structure's transform (`+0x40`: 3 f64 place, then the rotation) applied to the given offset (`0x1933560`), 3 f64.
+  `0x298e110` returns `0x2e0c590(&point)` = the tar-level singleton's (`*(image+0x7bf9a30)`, the same one that holds the
+  terrain tar pool, research/boss-options-research.md section 5) tar value there (`0x2e2f0a0`), divided by a constant.
+  The tar pool is one for every fight at once, so a structure sinks in any fight's tar.
+- Entering tar (`+0xaa` bit 2 clear, value above 0): for a built structure (`+0x36` 2, entity `+0x88`) the game queues
+  the event hash `0x5f0aeb78` on the structure (`0x2cad900`, its event list `+0x308`; a type 1 first calls each child's
+  slot `+0xf0` with 1), tells the online-object state `0x2e15d40([image+0x7bf83b0], id +0x3c, 0)`, and sets `+0xaa |= 4`,
+  `+0xab |= 0x10`, `+0xaf |= 2`. Leaving tar (bit set, value 0): event `0x1471e473`, `0x2e15d40(.., 1)` (not for type
+  0x25), `+0xaa &= ~4`, `+0xaf &= ~2`, `+0x3fc` = 0. Out of tar `+0x3fc` counts up by dt (stops past a constant).
+  A second sender of `0x5f0aeb78` (`0x2c74dd4`) re-sends the sink for a structure whose `+0xaa` bit 2 is set (its entity
+  made again).
+- Nothing in either path writes durability (`+0xd8`), the level or the saved transform (`+0x40`): the sink and tilt are
+  the structure entity's answer to the event (which component plays it: unknown). The instant despawn ends the fight and
+  drops the tar pool, the next tick reads 0, and the rise event stands it up: the snap back. That fits the live run
+  (saves unchanged).
+- `DSConstructionPointManager_sExportedPutConstructionsInTar` (thunk `0x2cd1be0` -> `0x2cd91f0`, script only: no native
+  caller) takes a place and a radius and sets the same flags (`+0xaa |= 0x84`) with a manager event (type 0x11) for every
+  structure inside: the story's way; not used by catcher fights.
+
+**Sparing (`tar.structures=spare`, `mod/tarstructs.*`):** the call at `0x2cc4eea` (`e8 21 92 cc ff`, after `33 d2 48 8d
+8c 24 98 00 00 00`) goes through a 12-byte stub in the padding at `0x2cc4da0` (17 bytes of `cc` from `0x2cc4d9f`) to the
+mod, which calls `0x298e110` itself and answers 0 for a point inside a spared circle (a live trap of a catcher kind
+with spare: its point, radius `tarstructs::SpareRadiusM` or its `tar.encounter` + 100 m, kept `LingerMs` after the
+group is gone). A structure already sunk there rises on the next tick. Only this call site changes: vehicles, cargo and
+the porter still read the real tar (`0x298e110`'s other callers). Not established: the sink event's component, what the
+`+0x3fc` counter feeds, whether a structure that is a physics object (the ramp's kind) also moves with the tar ground.
+
 ## MULEs and Demens without a camp
 
 **Evidence:** Static, read-only inspection on 2026-11-24 of the pinned executable identified in this record's
