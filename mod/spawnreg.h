@@ -186,6 +186,19 @@ constexpr double LeashM=6,LeashRingM=3;constexpr uint64_t LeashEveryMs=500;
 constexpr size_t MaxRoutePoints=512;
 constexpr double ArriveM=2.0,RouteGapM=2.0,FollowRingM=4.0,FarM=25.0;constexpr size_t HoldNodes=4;constexpr uint64_t SteerEveryMs=250;
 enum class RouteMode:uint8_t {Loop,PingPong,Once};
+// ---- life (%) (research/enemy-options-research.md 3a, checked in ds.exe) ----
+// A MULE-class actor (MULE, Demens, soldier) takes its life and stamina from its unit config (DSMuleUnitConfig, 0x68
+// bytes) at actor+0xc0 (MaxLife +0x20 -> actor+0x330, MaxStamina +0x24 -> +0x334 at 0x2aae50c..0x2aae51f) and clamps them
+// to it every update (0x2aa13ce..0x2aa13f2): a group's members get a copy of their config with MaxLife, MaxStamina and
+// MaxSleepiness (+0x28) scaled, and their life and stamina set to the new maxima. A gazer's main life is actor+0x180
+// and its nine part lives follow (+0x184..+0x1a4; 0x299e875..0x299e956): all ten scaled.
+constexpr size_t UnitConfigSize=0x68;constexpr uint64_t ActorUnitConfig=0xc0,ActorLife=0x330,ActorStamina=0x334,
+    ConfigMaxLife=0x20,ConfigMaxStamina=0x24,ConfigMaxSleepiness=0x28,GazerLife=0x180;constexpr size_t GazerLives=10;
+std::array<uint8_t,UnitConfigSize> scaledUnitConfig(const std::array<uint8_t,UnitConfigSize>& original,float factor);
+std::array<float,GazerLives> scaledGazerLives(const std::array<float,GazerLives>& lives,float factor);
+// speed (%): DSGroundMovementComponent (vtable 0x3defee8) on the member's entity: its velocity multiplier +0x28c (1.0 at
+// its init 0x2da02bb, read into the move at 0x2da5158; nothing else in the movement code writes it).
+constexpr uint64_t GroundMovementVtable=0x3defee8,MoveScale=0x28c;
 std::optional<RouteMode> routeModeNamed(const std::string&);
 struct Patrol {
     std::vector<Vec3> nodes;RouteMode mode=RouteMode::Loop;size_t next=0;int dir=1;
