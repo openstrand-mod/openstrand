@@ -55,7 +55,11 @@ struct Placement {std::string kind;Vec3 at{};uint32_t count=1;double spread=-1;B
     // move.route's points (the job's drawn path, posted with the spawn as `route.points=X,Y,Z/X,Y,Z...` in the game's
     // axes, `route.mode=loop|pingpong|once`): the walking kinds' patrol.
     std::vector<Vec3> route;std::string routeMode="loop";};
+// Lifetime, respawn and waves (trapopts.h until.*, respawn.*, wave.*): born, the first tick a member was in the world;
+// notBefore, a wave's or a respawn's time (offset: a wave's delay from the first tick that saw it); beaten, all its
+// members gone by themselves (not released, not expired); expired, given back by its lifetime; respawns, still to come.
 struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0,coming=0;uint64_t since=0,retry=0,releasing=0;
+    uint64_t born=0,notBefore=0,offset=0;uint32_t respawns=0;bool beaten=false,expired=false;
     uint64_t asked=0;bool told=false;};   // asked: the first step that saw it (its 'ready in N ms'), told: said
 // One family's spawner, as the caller provides it.
 struct Backend {
@@ -72,7 +76,8 @@ struct Backend {
 // Annihilation shows (the world may still stand); loading: a load runs. Either forgets every group at once (their
 // handles are the dying world's) and the loads are given back once the next world settled; groups placed meanwhile
 // wait for it.
-struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,loading=false;};
+// porterKnown/porterAt: this game's porter (until.far: a group is given back once he is farther than R from its point).
+struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,loading=false;bool porterKnown=false;Vec3 porterAt{};};
 // The points of a group: the point itself for one, else a ring of `spread` metres around it (bossapi.h points).
 std::vector<Vec3> points(const Vec3& at,uint32_t count,double spread);
 // "" when the kind exists and runs in this build, else why not (unknown, or its refusal).
@@ -89,6 +94,10 @@ public:
     void step(const Look&,uint64_t now);
     const std::map<uint32_t,Group>& groups()const{return groups_;}
     std::vector<uint32_t> keysOf(const std::string& owner)const;
+    // A trap's groups (one owner, "tag:K"): cleared once every group of it, its waves and respawns included, is gone by
+    // being beaten (none released, expired, refused or still to come). The jobs' `cleared` trigger and `defeat`.
+    struct TrapState {size_t groups=0,pending=0,beaten=0,other=0;bool cleared()const{return groups&&!pending&&!other&&beaten==groups;}};
+    TrapState trapState(const std::string& owner)const;
     std::string census()const;   // one line per kind loaded and per group, then the weapon slots when `slots` is set
     // Free weapon slots of the game's 288 (muleat.h: every armed body takes some); -1 unreadable. Set by the caller.
     std::function<int64_t()> slots;

@@ -219,7 +219,8 @@ void options(){
      CHECK(place(t,"titan",Behaviour::Roam,"formation=line",why)==0&&why=="not built yet: formation=line");
      CHECK(place(t,"titan",Behaviour::Hold,"move.radius=25",why)==0&&why=="not built yet: move.radius=25 for titan");
      CHECK(place(t,"gazer",Behaviour::Roam,"weather=off",why)==0&&why=="not built yet: weather=off for gazer");
-     CHECK(place(t,"titan",Behaviour::Roam,"until.seconds=60",why)==0&&why.find("not built yet: until.seconds=60")==0);
+     CHECK(place(t,"titan",Behaviour::Roam,"until.seconds=60 respawn.times=2 wave.count=2",why)!=0);
+     CHECK(place(t,"titan",Behaviour::Roam,"life=150",why)==0&&why=="not built yet: life=150");
      CHECK(place(t,"quad",Behaviour::Roam,"kind.dive=true",why)==0&&why.find("not an option of quad")!=std::string::npos);
      CHECK(place(t,"quad",Behaviour::Roam,"move.radius=25",why)==0&&why=="move.radius is for hold");
      // The walking kinds' awareness and movement: built; a route needs its points.
@@ -228,9 +229,36 @@ void options(){
      CHECK(place(t,"titan",Behaviour::Roam,"aware=calm",why)==0&&why.find("not built yet: aware=calm")==0);}
     {const Vec3 p{100,200,30};CHECK(leash(p,{Vec3{110,200,30}},20).empty()&&leash(p,{Vec3{125,200,30}},20).size()==1&&leash(p,{Vec3{110,200,30}},0).size()==1);}
 }
+// Lifetime (until.seconds from its first member in the world, until.far from the porter), respawn (respawn.times after
+// respawn.seconds once beaten), waves (wave.count every wave.every s) and a trap's state: cleared only once every group
+// of it, its waves and respawns included, is beaten; a lifetime's end or a release is never a clear.
+void lifetimes(){
+    auto put=[](Run& t,const std::string& opts,const std::string& owner,uint32_t n=2){
+        Placement p;p.kind="titan";p.count=n;p.at={100,200,30};p.owner=owner;std::string why;
+        size_t at=0;while(at<opts.size()){const size_t sp=opts.find(' ',at);bool was=false;mod::trapopts::word(p.options,opts.substr(at,sp==std::string::npos?std::string::npos:sp-at),was);if(sp==std::string::npos)break;at=sp+1;}
+        const uint32_t k=t.r.place(p,why);CHECK(k);return k;};
+    auto alive=[](Run& t,const std::string& owner){size_t n=0;for(auto& [k,g]:t.r.groups())n+=g.p.owner==owner&&g.state==State::Alive;return n;};
+    {Run t;const auto k=put(t,"until.seconds=2","tag:1");t.steps(60);CHECK(t.state(k)==State::Alive&&t.g.actors.size()==2);
+     t.steps(5);CHECK(t.state(k)==State::Alive);t.steps(25);CHECK(t.state(k)==State::Gone&&t.g.actors.empty()&&t.r.groups().at(k).expired);
+     CHECK(t.r.groups().at(k).why.find("lifetime")!=std::string::npos&&!t.r.trapState("tag:1").cleared());}
+    {Run t;t.look.porterKnown=true;t.look.porterAt={100,200,30};const auto k=put(t,"until.far=50","tag:2");t.steps(60);CHECK(t.state(k)==State::Alive);
+     t.look.porterAt={140,200,30};t.steps(3);CHECK(t.state(k)==State::Alive);
+     t.look.porterAt={160,200,30};t.steps(3);CHECK(t.state(k)==State::Gone&&t.g.actors.empty()&&!t.r.trapState("tag:2").cleared());}
+    {Run t;const auto k=put(t,"respawn.times=2 respawn.seconds=1","tag:3",1);t.steps(60);CHECK(t.state(k)==State::Alive);
+     t.g.actors.clear();t.steps(3);CHECK(t.state(k)==State::Gone&&t.r.groups().at(k).beaten&&alive(t,"tag:3")==0&&t.r.trapState("tag:3").pending==1);
+     t.steps(10);CHECK(alive(t,"tag:3")==1);
+     t.g.actors.clear();t.steps(15);CHECK(alive(t,"tag:3")==1&&t.r.groups().size()==3);
+     t.g.actors.clear();t.steps(15);CHECK(alive(t,"tag:3")==0&&t.r.groups().size()==3&&t.r.trapState("tag:3").cleared());}
+    {Run t;put(t,"wave.count=3 wave.every=2","tag:4",1);CHECK(t.r.groups().size()==3);t.steps(55);CHECK(alive(t,"tag:4")==1);
+     t.steps(20);CHECK(alive(t,"tag:4")==2);t.steps(20);CHECK(alive(t,"tag:4")==3);
+     t.g.actors.clear();t.steps(3);CHECK(t.r.trapState("tag:4").cleared()&&t.r.trapState("tag:4").groups==3);}
+    {Run t;put(t,"","tag:5");t.steps(60);CHECK(t.r.releaseOwner("tag:5")==1);t.steps(3);CHECK(!t.r.trapState("tag:5").cleared()&&t.r.trapState("tag:5").other==1);
+     put(t,"","tag:6");t.steps(3);t.g.actors.clear();t.steps(3);CHECK(t.r.trapState("tag:6").cleared());}
+    {Run t;std::string why;Placement p;p.kind="ghost";p.at={1,2,3};mod::trapopts::put(p.options,"wave.count","2");CHECK(!t.r.place(p,why)&&why.find("waves")!=std::string::npos);}
+}
 }
 int main(){
     {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};CHECK(r.census().find("weapon slots 100 free of 288")!=std::string::npos);}
     {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};r.slotsText=[]{return std::string("weapon slots 3 free of 288 + overflow 64 (61 in use, 61 handed out)");};
      CHECK(r.census().find("+ overflow 64")!=std::string::npos&&r.census().find("100 free")==std::string::npos);}
-table();registry();groups();watch();lines();options();if(failures)return 1;std::puts("spawn registry tests passed");}
+table();registry();groups();watch();lines();options();lifetimes();if(failures)return 1;std::puts("spawn registry tests passed");}

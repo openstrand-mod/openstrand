@@ -150,6 +150,14 @@ of quad`), a hold radius without `hold`, and any option whose effect is not buil
 | `ground=keep` | gazer, jellyfish, BT area, Cliff | The given height kept: no ground cast for the point or its members (needs a height) |
 | `weather=off` | titan, whale, octopus, quad, ghost | The placed fights' own rain and fog kept off while the group lives (as `scenefog off`) |
 | `yaw` 0..359 | guns, launchers, tanks, planes | Their facing |
+| `until.seconds` 1..43200, `until.far` 10..5000 | any | Given back that long after its first member is in the world, or once this game's porter is farther than R m from its point (a release: never counted as beaten) |
+| `until.after` `run` | any | The job keeps the trap to the run's end, not only its stage's |
+| `respawn.times` 1..1000, `respawn.seconds` 1..3600 | any | Placed again so long after it is beaten (1 time, 10 s when only one is given), as a new group of the same trap |
+| `wave.count` 2..100, `wave.every` 1..3600 | any | The group again every so many seconds (30 when not given), each wave a group of the same trap |
+
+A trap's state (`Registry::trapState(owner)`): **cleared** once every group of it, its waves and respawns included, is
+gone by being beaten; a group given back (a despawn, its lifetime, a world change) or refused keeps it from clearing.
+The jobs read it for the `cleared` condition and a spawn trap's `defeat`.
 
 The defaults (`ground=snap`, `weather=on`, `target=porter`, `aware=normal`, `life=100`, ...) are today's behaviour.
 A placement names an asset (`assets.h`): bosses and enemies are its one family today. Each option names the family it

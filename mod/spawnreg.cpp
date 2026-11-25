@@ -104,10 +104,31 @@ uint32_t Registry::place(const Placement& in,std::string& why){
 #ifndef MUTANT_SPAWNREG_LIMIT
     if(wanted(in.kind)+in.count>k->limit){why=std::to_string(wanted(in.kind))+" "+in.kind+" alive or queued: at most "+std::to_string(k->limit)+" at once (the spawner's ceiling)";return 0;}
 #endif
-    uint32_t key=next_++;if(!next_)next_=1;
-    while(groups_.count(key)){key=next_++;if(!next_)next_=1;}
-    Group g;g.key=key;g.p=p;groups_[key]=g;
-    return key;
+    // Waves (wave.count, wave.every): the group again every so many seconds, each its own group under the same owner;
+    // respawn (respawn.times, respawn.seconds): each group placed again so long after it is beaten.
+    const uint32_t waves=uint32_t(std::max(1,in.options.number("wave.count",1)));
+#ifndef MUTANT_SPAWNREG_LIMIT
+    if(waves>1&&wanted(in.kind)+in.count*waves>k->limit){why=std::to_string(waves)+" waves of "+std::to_string(in.count)+" "+in.kind+": at most "+std::to_string(k->limit)+" at once (the spawner's ceiling)";return 0;}
+#endif
+    const uint64_t every=uint64_t(in.options.number("wave.every",30))*1000;
+    const uint32_t respawns=in.options.has("respawn.times")||in.options.has("respawn.seconds")?uint32_t(in.options.number("respawn.times",1)):0;
+    uint32_t first=0;
+    for(uint32_t w=0;w<waves;++w){
+        uint32_t key=next_++;if(!next_)next_=1;
+        while(groups_.count(key)){key=next_++;if(!next_)next_=1;}
+        Group g;g.key=key;g.p=p;g.offset=w*every;g.respawns=respawns;groups_[key]=g;
+        if(!first)first=key;}
+    return first;
+}
+Registry::TrapState Registry::trapState(const std::string& owner)const{
+    TrapState t;
+    for(const auto& [key,g]:groups_){if(g.p.owner!=owner)continue;++t.groups;
+#ifndef MUTANT_SPAWNREG_CLEARED_RELEASED
+        if(live(g.state))++t.pending;else if(g.state==State::Gone&&g.beaten)++t.beaten;else ++t.other;}
+#else
+        if(live(g.state))++t.pending;else ++t.beaten;}   // the mutant: a trap given back counts as cleared
+#endif
+    return t;
 }
 bool Registry::release(uint32_t key,std::string& why){
     auto it=groups_.find(key);
@@ -179,6 +200,9 @@ bool Registry::stepKind(const std::string& kind,const Backend& b,uint64_t now){
     }
     for(auto& [key,g]:groups_){
         if(g.p.kind!=kind||(g.state!=State::Queued&&g.state!=State::Placing))continue;
+#ifndef MUTANT_SPAWNREG_WAVES_AT_ONCE
+        if(g.notBefore&&now<g.notBefore)continue;   // a wave or a respawn whose time has not come
+#endif
         if(now<g.retry)return false;
         if(g.state==State::Queued){g.state=State::Placing;g.since=now;}
         std::vector<uint64_t> members;const auto r=b.place(g,members,why);
@@ -218,6 +242,7 @@ void Registry::step(const Look& look,uint64_t now){
     porter_=look.porter;manager_=look.manager;seen_=true;
     if(!settled_)settled_=now;
     if(now-settled_<SettleMs)return;
+    for(auto& [key,g]:groups_)if(g.offset&&!g.notBefore)g.notBefore=now+g.offset;   // a wave's time, from the first tick that saw it
     // Releases first: every group asked to go, in this tick (despawn is instant), then what became of the groups, then
     // one load or place step.
     bool released=false;
@@ -229,7 +254,7 @@ void Registry::step(const Look& look,uint64_t now){
 #endif
         const auto* k=spawnkinds::find(g.p.kind);const Backend& b=backends_[size_t(k->family)];
         std::string why;const auto r=b.release?b.release(g,why):Result::Ok;
-        if(r==Result::Ok){g.state=State::Gone;g.why="released";g.alive=0;
+        if(r==Result::Ok){g.state=State::Gone;g.why=g.expired?g.why+", released":"released";g.alive=0;
             if(note)note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+" despawned in "+std::to_string(now-g.releasing)+" ms\n");}
         else{g.retry=now+PollMs;g.why="release waits: "+why;}
         released=true;
@@ -238,22 +263,43 @@ void Registry::step(const Look& look,uint64_t now){
 #endif
     }
     if(released)return;
+    std::vector<Group> again;   // respawns, added after the loop
     for(auto& [key,g]:groups_){
         if(g.state!=State::Alive)continue;
         const auto* k=spawnkinds::find(g.p.kind);const Backend& b=backends_[size_t(k->family)];
         if(!b.alive)continue;
+        // Its lifetime (until.seconds from its first member in the world; until.far: the porter farther than R from its
+        // point): given back like a despawn, never counted as beaten.
+        {const int life=g.p.options.number("until.seconds",0),far=g.p.options.number("until.far",0);std::string over;
+#ifndef MUTANT_SPAWNREG_LIFETIME_IGNORED
+         if(life>0&&g.born&&now-g.born>=uint64_t(life)*1000)over="its lifetime ("+std::to_string(life)+" s) is over";
+         else if(far>0&&look.porterKnown&&std::hypot(look.porterAt[0]-g.p.at[0],look.porterAt[1]-g.p.at[1])>far)over="the porter is farther than "+std::to_string(far)+" m";
+#endif
+         if(!over.empty()){g.state=State::Releasing;g.expired=true;g.why=over;g.retry=0;g.releasing=0;
+            if(note)note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": "+over+", given back\n");continue;}}
         const uint32_t before=g.alive+g.coming;
         g.alive=std::min<uint32_t>(b.alive(g),uint32_t(g.members.size()));
         g.coming=b.coming?std::min<uint32_t>(b.coming(g),uint32_t(g.members.size())-g.alive):0;
 #ifndef MUTANT_SPAWNREG_COMING_GONE
-        if(!g.alive&&!g.coming){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";}
+        if(!g.alive&&!g.coming){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";g.beaten=true;}
 #else
-        if(!g.alive){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";}
+        if(!g.alive){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";g.beaten=true;}
 #endif
+        if(g.state==State::Gone&&g.beaten&&g.respawns){   // placed again respawn.seconds after it was beaten
+            Group r;r.p=g.p;r.respawns=g.respawns-1;
+#ifndef MUTANT_SPAWNREG_RESPAWN_NOW
+            r.notBefore=now+uint64_t(g.p.options.number("respawn.seconds",10))*1000;
+#endif
+            again.push_back(r);g.respawns=0;}
+        if(g.alive&&!g.born)g.born=now;
         else if(g.alive+g.coming<before)g.why=std::to_string(before-g.alive-g.coming)+" of them gone (beaten, or their fight ended)";}
-    // Timing: from the first step that saw a group to its first member in the world (or its refusal).
+    for(auto& r:again){uint32_t key=next_++;if(!next_)next_=1;while(groups_.count(key)){key=next_++;if(!next_)next_=1;}
+        r.key=key;groups_[key]=r;
+        if(note)note("SPAWNREG group "+std::to_string(key)+" "+r.p.kind+": a respawn, placed in "+std::to_string((r.notBefore>now?r.notBefore-now:0)/1000)+" s ("+std::to_string(r.respawns)+" more after it)\n");}
+    // Timing: from the first step that saw a group (a wave or respawn: from its time) to its first member in the world.
     for(auto& [key,g]:groups_){
-        if(!g.asked)g.asked=now;
+        if(!g.asked&&!(g.notBefore&&now<g.notBefore))g.asked=now;
+        if(!g.asked)continue;
         if(g.told||!note)continue;
         if(g.state==State::Alive&&g.alive){g.told=true;note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+" ready in "+std::to_string(now-g.asked)+" ms ("+std::to_string(g.alive)+" in the world)\n");}
         else if(g.state==State::Refused){g.told=true;note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+" refused after "+std::to_string(now-g.asked)+" ms\n");}}
