@@ -932,12 +932,16 @@ struct Runtime final:ds::Transport {
     // PlacedSpheres); a cleared sphere there is taken out. Forgotten at a world change.
     mod::bossapi::PlacedSpheres placedSpheres;uint64_t placedSpheresAt=0,placedSpheresPorter=0;
     mod::bossapi::SceneFog sceneFog;   // `scenefog off`: the placed fights' own rain kept off (bossapi.h SceneFog)
+    bool sceneFogLab=false;            // the lab's `scenefog off`; a group with the trap option weather=off asks the same while it lives
 #ifndef MOD_FAKE_NETWORK
     void tickPlacedSpheres(uint64_t now){
         if(!sampler||now<placedSpheresAt)return;placedSpheresAt=now+250;
         namespace mb=mod::multiboss;
         const auto going=worldGoing();const uint64_t porter=anchorNow().entity;
         if(going.first||going.second||porter!=placedSpheresPorter){placedSpheres.forget();sceneFog.forget();placedSpheresPorter=porter;return;}
+        {bool off=sceneFogLab;   // weather=off (trapopts.h) of a group not gone yet
+         for(const auto& [k,g]:spawnReg.groups())off=off||(g.p.options.get("weather")=="off"&&g.state!=mod::spawnreg::State::Gone&&g.state!=mod::spawnreg::State::Refused);
+         sceneFog.want(off);}
         std::vector<uint64_t> params;
         uint64_t C=0,array=0;int32_t n=0;
         if(sampler->read(sampler->base+mb::CatcherSlot,&C,8)&&C&&sampler->read(C+mb::Records,&n,4)&&n>0&&n<=int32_t(mb::MaxRecords)&&sampler->read(C+mb::RecordArray,&array,8)&&array)
@@ -1186,6 +1190,7 @@ struct Runtime final:ds::Transport {
             b.place=[this](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
                 const auto k=ba::kindNamed(g.p.kind);if(!k){why="not a boss API kind";return R::Refused;}
                 ba::Placement p;p.kind=*k;p.at=g.p.at;p.count=g.p.count;p.spread=g.p.spread;
+                if(const int r=g.p.options.number("move.radius",0);r>0)p.radius=r;   // a trap's hold radius (the clamps')
                 p.behaviour=g.p.behaviour==sr::Behaviour::Hold?ba::Behaviour::Hold:g.p.behaviour==sr::Behaviour::Toward?ba::Behaviour::Toward:ba::Behaviour::Roam;
                 for(auto key:bosses.place(p,why))m.push_back(key);
                 return m.empty()?R::Refused:R::Ok;};
@@ -1255,7 +1260,7 @@ struct Runtime final:ds::Transport {
                     const auto before=idsOf(cliffMade.owned);
                     try{const auto api=hl::nativeCliff(*sampler);uint64_t manager=0;sampler->read(sampler->base+sp::ActorManagerSlot,&manager,8);
                         cliffMade.world(anchorNow().entity,manager,true);
-                        for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFn()))hl::cliffAt(*sampler,load,at,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
+                        for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p)))hl::cliffAt(*sampler,load,at,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
                     catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
                     m=newIds(cliffMade.owned,before);}
                 if(m.empty())why="none made (the mod log says why)";
@@ -1322,7 +1327,7 @@ struct Runtime final:ds::Transport {
                     if(!h.place(*sampler,porter,now,g.p.at,float(g.p.spread),g.p.count,gate,btAreasAdapter(),log)){why="btarea refused (the mod log says why)";spawnBts.erase(g.key);return R::Refused;}
                     m.push_back(0);}   // the area itself
                 else{const auto kind=g.p.kind=="jellyfish"?bt::Kind::Jellyfish:bt::Kind::Gazer;
-                    for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFn()))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);}
+                    for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p)))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);}
                 for(const auto& o:h.owned())m.push_back(o.id);
                 if(m.empty()){why="none made (the mod log says why)";spawnBts.erase(g.key);}
                 return R::Ok;};
@@ -1346,6 +1351,10 @@ struct Runtime final:ds::Transport {
         if(!groundTried&&sampler){groundTried=true;try{groundCast=mod::groundz::native(*sampler);}catch(const std::exception& e){note((std::string("GROUNDZ unavailable: ")+e.what()+"\n").c_str());}}
 #endif
         return mod::groundz::groundAt(groundCast,x,y,hint);}
+    // A group's members on the ground under their own points, unless the trap keeps the given height (ground=keep).
+    std::function<std::optional<double>(double,double,double)> groundFor(const mod::spawnreg::Placement& p){
+        if(p.options.get("ground")=="keep")return {};
+        return groundFn();}
     std::function<std::optional<double>(double,double,double)> groundFn(){
         return [this](double x,double y,double hint)->std::optional<double>{const auto g=groundUnder(x,y,hint);if(g.found)return g.z;return std::nullopt;};}
     void runSpawnLine(const mod::spawnreg::Command& c){
@@ -1363,7 +1372,10 @@ struct Runtime final:ds::Transport {
             return;}
         // The point on the ground under it (groundz.h): the given height is only the hint, kept when nothing was hit.
         sr::Placement p=c.placement;
-        {const auto g=groundUnder(p.at[0],p.at[1],p.zGiven?std::optional<double>(p.at[2]):std::nullopt);
+        if(p.options.get("ground")=="keep"){   // a trap's ground=keep: the given height, no ground cast
+            if(!p.zGiven){note(("SPAWNREG spawn "+p.kind+" refused: ground=keep needs a height\n").c_str());news("ground=keep needs a height");return;}
+            note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": the given height "+std::to_string(p.at[2])+" kept (ground=keep)\n").c_str());}
+        else{const auto g=groundUnder(p.at[0],p.at[1],p.zGiven?std::optional<double>(p.at[2]):std::nullopt);
          if(g.found){note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": ground "+std::to_string(g.z)+(p.zGiven?" (given "+std::to_string(p.at[2])+")":std::string())+", "+g.source+"\n").c_str());p.at[2]=g.z;}
          else if(!p.zGiven){note(("SPAWNREG spawn "+p.kind+" refused: no height given and "+g.source+"\n").c_str());news("no ground under the point");return;}
          else note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": the given height "+std::to_string(p.at[2])+" kept, "+g.source+"\n").c_str());}
@@ -1407,7 +1419,7 @@ struct Runtime final:ds::Transport {
             std::vector<std::optional<sr::Vec3>> at;
             for(uint64_t a:actors){sr::Vec3 p{};uint8_t live=0;
                 if(a&&sampler->read(a+sp::ActorLive,&live,1)&&live&&sampler->read(a+sp::ActorPosition,p.data(),24)&&std::isfinite(p[0])&&std::isfinite(p[1]))at.push_back(p);else at.push_back(std::nullopt);}
-            for(const auto& m:sr::leash(g.p.at,at)){mod::enemyposes::Place p;p.position=m.to;p.rotation={1,0,0,0,1,0,0,0,1};
+            for(const auto& m:sr::leash(g.p.at,at,g.p.options.number("move.radius",0))){mod::enemyposes::Place p;p.position=m.to;p.rotation={1,0,0,0,1,0,0,0,1};
                 if(leashTeleport(actors[m.index],p)&&++leashMoves[key]%20==1)
                     note(("SPAWNREG hold: group "+std::to_string(key)+" "+g.p.kind+": a member walked off, moved back near its point ("+std::to_string(leashMoves[key])+" move(s) so far)\n").c_str());}}
     }
@@ -9366,7 +9378,7 @@ struct Runtime final:ds::Transport {
                             else note(("SPAWNPRELOAD "+kind+": nothing to load ahead ("+(mod::spawnreg::status(kind).empty()?std::string("resident, or placed by its own stream"):mod::spawnreg::status(kind))+")\n").c_str());}}}
                 else if(const auto fog=mod::spawnreg::parseSceneFog(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("SCENEFOG refused: needs puppet_probe (the lab's command files)\n");
-                    else{sceneFog.want(*fog);placedSpheresAt=0;
+                    else{sceneFogLab=*fog;sceneFog.want(*fog);placedSpheresAt=0;
                         note(*fog?"SCENEFOG off: each placed fight's parameter gets IsDisableWeatherControl (+0xb7) while it fights: its own rain is not renewed\n"
                                  :"SCENEFOG on: the placed fights' parameters get their own weather back\n");}}
                 else if(mod::spawnreg::parseHuntNear(text,mod::runStamp())){

@@ -81,7 +81,8 @@ static void format(){
     CHECK(refusal(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}")).empty());   // a boss trap is a format 1 kind
     {Job k=must(replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}"),"{\"follow\":true}","{\"defeat\":\"t1\"}"));CHECK(tier(k)==Tier::Boss);}
     CHECK(!refusal(replaceOnce(example(),"{\"follow\":true}","{\"defeat\":\"t2\"}")).empty());   // t2 has no boss trap
-    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":3")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
+    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":4")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
+    {Job k=must(replaceOnce(example(),"\"format\":1","\"format\":3"));CHECK(k.format==3&&canonical(k).rfind("{\"format\":3,",0)==0);}   // format 3 reads
     {Job k=must(replaceOnce(example(),"\"format\":1","\"format\":2"));CHECK(k.format==2&&canonical(k).rfind("{\"format\":2,",0)==0);}   // format 2 reads; it stays 2
     CHECK(j.format==1&&canonical(j).rfind("{\"format\":1,",0)==0);   // a format 1 document stays 1 (its digest unchanged)
     CHECK(!refusal("").empty()&&!refusal("[]").empty()&&!refusal("{\"format\":1}").empty());
@@ -486,6 +487,56 @@ static void spawnTraps(){
      for(double x=0;x<=150;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);for(auto& l:g.takeLines())lines.push_back(l);}
      bool said=false;for(auto& l:lines)said|=l.find("not available")!=std::string::npos;
      CHECK(said&&find(posts,"spawn ghost").empty()&&g.trapsOpen()==0&&g.runner()->state()==State::Running);mod::spawnkinds::testRefusal()={};}
+}
+
+// Trap options (format 3, trapopts.h): a spawn's `options` (only those not at their default, in the table's order, a
+// group in one object) and the job's drawn `paths`; a format 2 document keeps its canonical form; options or paths need
+// format 3; an option of another kind, a hold radius without hold, a route to no path are refused; the count stops at the
+// kind's own ceiling; the line carries the options as key=value.
+static std::string optionsJob(const std::string& options,const std::string& paths=""){
+    std::string j=replaceOnce(spawnJob("{\"kind\":\"quad\",\"count\":2,\"at\":[1330,200,216],\"behaviour\":\"hold\",\"options\":"+options+"}"),"\"format\":2","\"format\":3");
+    if(!paths.empty())j=replaceOnce(j,"\"checkpoints\":","\"paths\":"+paths+",\"checkpoints\":");
+    return j;
+}
+static void trapOptions(){
+    using mod::trapopts::Options;
+    const std::string path="[{\"id\":\"r1\",\"points\":\""+line300()+"\",\"mode\":\"pingpong\"}]";
+    {Job k=must(spawnJob());CHECK(canonical(k).find("options")==std::string::npos&&canonical(k).find("paths")==std::string::npos);}   // format 2 unchanged
+    {Job k=must(optionsJob("{\"weather\":\"off\",\"move\":{\"radius\":25},\"formation\":\"ring\",\"life\":100,\"until\":{\"seconds\":600}}"));
+     const Action& a=k.triggers[0].actions[0];
+     CHECK(k.format==3&&a.options.get("move.radius")=="25"&&a.options.get("weather")=="off"&&a.options.set.size()==3);   // ring, 100: defaults dropped
+     CHECK(canonical(k).find("\"spread\":20,\"options\":{\"move\":{\"radius\":25},\"weather\":\"off\",\"until\":{\"seconds\":600}}}")!=std::string::npos);
+     CHECK(canonical(must(canonical(k)))==canonical(k)&&canonical(k).find("\"paths\":[]")!=std::string::npos);
+     CHECK(mod::jobaction::line(a,0,9)&&mod::jobaction::line(a,0,9)->text=="spawn quad 2 1330 216 200 hold spread 20 tag 9 move.radius=25 weather=off until.seconds=600");}
+    {Job k=must(optionsJob("{\"move\":{\"mode\":\"route\",\"route\":\"r1\"}}",path));
+     CHECK(k.paths.size()==1&&k.paths[0].mode==PathMode::Pingpong&&k.paths[0].decoded.size()==4&&canonical(must(canonical(k)))==canonical(k));}
+    // Format 2 cannot carry them.
+    CHECK(refusal(replaceOnce(optionsJob("{\"weather\":\"off\"}"),"\"format\":3","\"format\":2")).find("need format 3")!=std::string::npos);
+    CHECK(refusal(replaceOnce(optionsJob("{}",path),"\"format\":3","\"format\":2")).find("paths need format 3")!=std::string::npos);
+    CHECK(refusal(optionsJob("{\"colour\":\"red\"}")).find("unknown option")!=std::string::npos);
+    CHECK(refusal(optionsJob("{\"move\":{\"radius\":0}}")).find("1 to 500")!=std::string::npos);
+    CHECK(refusal(optionsJob("{\"kind\":{\"dive\":true}}")).find("not an option of quad")!=std::string::npos);
+    CHECK(refusal(optionsJob("{\"move\":{\"mode\":\"route\",\"route\":\"r9\"}}",path)).find("path r9 does not exist")!=std::string::npos);
+    CHECK(refusal(optionsJob("{\"move\":{\"route\":\"r1\"}}",path)).find("go together")!=std::string::npos);
+    CHECK(refusal(replaceOnce(optionsJob("{\"move\":{\"radius\":25}}"),"\"behaviour\":\"hold\"","\"behaviour\":\"roam\"")).find("move.radius is for hold")!=std::string::npos);
+    CHECK(refusal(optionsJob("{\"weather\":\"off\",\"weather\":\"on\"}")).find("twice")!=std::string::npos);
+    // The kind's own ceiling: one ghost, up to 256 gazers, 8192 soldiers.
+    CHECK(refusal(spawnJob("{\"kind\":\"ghost\",\"count\":2,\"at\":[1,2,3]}")).find("1 to 1")!=std::string::npos);
+    CHECK(refusal(spawnJob("{\"kind\":\"gazer\",\"count\":256,\"at\":[1,2,3]}")).empty()&&!refusal(spawnJob("{\"kind\":\"gazer\",\"count\":257,\"at\":[1,2,3]}")).empty());
+    CHECK(refusal(spawnJob("{\"kind\":\"soldier\",\"count\":8192,\"at\":[1,2,3]}")).empty());
+    // The table: put keeps the order and drops defaults; built or not, by kind.
+    {Options o;CHECK(mod::trapopts::put(o,"weather","off").empty()&&mod::trapopts::put(o,"formation","line").empty()&&mod::trapopts::put(o,"life","100").empty());
+     CHECK(o.set.size()==2&&o.set[0].first=="formation"&&mod::trapopts::words(o)==" formation=line weather=off");
+     CHECK(mod::trapopts::unbuilt(o,"titan",mod::spawnkinds::Behaviour::Roam)=="not built yet: formation=line");
+     Options w;mod::trapopts::put(w,"weather","off");
+     CHECK(mod::trapopts::unbuilt(w,"titan",mod::spawnkinds::Behaviour::Roam).empty()&&mod::trapopts::unbuilt(w,"gazer",mod::spawnkinds::Behaviour::Roam)=="not built yet: weather=off for gazer");
+     Options r;mod::trapopts::put(r,"move.radius","20");
+     CHECK(mod::trapopts::unbuilt(r,"soldier",mod::spawnkinds::Behaviour::Hold).empty()&&!mod::trapopts::unbuilt(r,"titan",mod::spawnkinds::Behaviour::Hold).empty());
+     // Options by asset family (assets.h): placement and lifetime options take any asset (a structure later), the enemy
+     // ones only bosses and enemies.
+     Options l;mod::trapopts::put(l,"life","150");Options f;mod::trapopts::put(f,"formation","line");mod::trapopts::put(f,"until.seconds","60");
+     CHECK(mod::trapopts::check(l,"titan",mod::spawnkinds::Behaviour::Roam).empty()&&mod::trapopts::check(l,"crate",mod::spawnkinds::Behaviour::Roam).find("only enemy")!=std::string::npos);
+     CHECK(mod::trapopts::check(f,"crate",mod::spawnkinds::Behaviour::Roam).empty());}
 }
 
 // The server's side (jobclient.h): its policy over the config; one run's reports (the start with the convoy id, events at
@@ -1045,7 +1096,7 @@ static void hostileMode(){
     CHECK(a.load(hostileJob(),"hostile",fa,&why));CHECK(json::parse(a.scoreJson()).get("hits_landed").integer()==0);
 }
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();spawnTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();spawnTraps();trapOptions();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }
