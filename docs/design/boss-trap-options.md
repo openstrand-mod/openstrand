@@ -275,11 +275,11 @@ Gazers (pool 256), catcher jellyfish (pool 400), BT areas and hands (`btareas.h`
 | Option | Status | Backing, difficulty |
 |---|---|---|
 | `move roam` | Now (their own AI) | S |
-| `hold` R | Now: home on a 3 m ring, moved back with the MULE's own teleport onto the navigation mesh past 6 m; R fixed | A2; R as an option: S |
-| `toward`, `follow` | Missing: the forced destination written each tick on the porter (the game's `!ds_force_destination` request, A3: a walking MULE took it within a tick) | M |
-| `route` | Missing: the forced destination stepped along a drawn route's nodes; the game's own patrol needs a loaded `DSPatrolPath` (C3) and a camp-less MULE has none (M2) | M |
-| `aware alert` | Missing: per-MULE `RaiseAlertLevel` (`+0x2d70`, `+0x2d74`) or `AlertForEntity` (A2); camps take `ForceSetCPPhase` (A1), a camp-less MULE has no camp | L |
-| `aware calm` | Missing: AI sleep (`MsgSleepAIIndividual`, A3) or the game's defeat kinds asleep and fainted (`0x2aa8000`, A1) | M |
+| `hold` R | In development (2026-11-25): each member walks a 4-node loop of R m (3 by default) round its home by the forced destination; teleported there only when it does not walk and is 25 m off | A2, A3; S |
+| `toward`, `follow` | `follow`: In development (2026-11-25): each member's forced destination on a 4 m ring round the porter, every 250 ms; `toward` missing | M |
+| `route` | In development (2026-11-25): the forced destination stepped along the drawn route's nodes (loop, pingpong, once; members 2 m apart); the job posts the route's points with the spawn (`route.points`) | M |
+| `aware alert` | In development (2026-11-25): each member alerted for the porter once with `AlertForEntity` "with perfect threat info" (`0x34d5a80`, A2) | L |
+| `aware calm` | In development (2026-11-25): each member's AI put to sleep (`0x2551cb0`, what `MsgSleepAIIndividual` calls), woken (`0x2560d90`) when the porter comes inside `move.engage` (never without it) | M |
 | `weapon` | Partly: `muleat ... weapon=0xNN` (lab): `0x3d` MultiRod, `0x3f` rubber rifle, `0x4f` Demens rifle, `0x50` shotgun (M2); not in `spawn` or the job | S |
 | `life` | Missing: their life value is not read (life state `+0xea0` only, A1) | L |
 | `speed` | Missing: an outside "run" request is overwritten by the walk task every tick (A4) | L |
@@ -298,7 +298,7 @@ Soldiers are MULE-class actors (MuleType 4): the MULE options above apply to the
 |---|---|---|---|
 | `era` | soldiers, Cliff | Now: one kind per era | S |
 | `hold` R | soldiers | Now: the MULE leash | S |
-| `route` | soldiers | Partly: `warriorat` hands them the nearest loaded patrol path, often far away (H1); a drawn route as for MULEs | M |
+| `route` | soldiers | In development: as for MULEs (forced destinations along the drawn route); the reinforcement request still makes them on the nearest loaded patrol path's first node | M |
 | `weapon` | soldiers | Partly: `warriorat ... weapon=0xNN` (lab) | S |
 | `reinforce` | soldiers | Missing: battlefield soldiers are the game's reinforcements with a camp entry (H1) | L |
 | Realization | soldiers, MULEs | Limit: while any catcher fight runs, MULE-class actors farther than about 236 m are not realized (R1) | none found |
