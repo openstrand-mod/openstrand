@@ -15,6 +15,10 @@ contributors.
 
 ## Hot reload (test only)
 
+For lab work with `puppet_probe` (spawns, bosses, Strandbox), use the feature module instead: `mod.dll` stays loaded
+and `reload` replaces only `modfeat.dll` in the running game ([design](../design/hot-reload.md)). The rest of this
+section is the older reload of the whole `mod.dll`.
+
 **Experimental, game-free coverage only. This is a partial reload path for the read-only game adapter, not yet a
 replacement for restarting full group-play sessions.** Native `puppet_probe` and `online_server` profiles are refused
 before initialization. Their process-lifetime callbacks and queued engine work have no proven drain/uninstall
