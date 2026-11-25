@@ -54,7 +54,7 @@ ground could not be read). Every member of a group is put on the ground under it
 each boss of a group, each MULE and Demens, each gun, launcher and plane, each Cliff and each BT body (soldiers are put
 on the navigation mesh by their own teleport).
 
-**The spawn mode.** While the Strandbox is open or a job is under way (config `spawn_preload`, on by default), every
+**The spawn mode.** While the Strandbox is open (shown, or a draft open), a job is under way or the lab's `spawnmode on` holds it (config `spawn_preload`, on by default), every
 spawnable kind's files are loaded at its start and held until it ends: the human kinds' units made with a pool of
 `spawn_pool` (32; at most each kind's limit), the catcher arenas with `spawn_boss_pool` (16; at most 64). The log says
 `SPAWNMODE on`, then `SPAWNMODE preloaded N of M kinds in T ms; memory A -> B MB`; at its end or a world change every
