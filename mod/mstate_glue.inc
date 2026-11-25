@@ -66,7 +66,7 @@
         if(!(config.puppetProbe&&!cargoCommand.empty())){note("MRESET refused: needs puppet_probe (the lab's command files)\n");return;}
         spawnRegSetup();const uint64_t now=mod::nowMs();
         mstateRowFrom=mstateReset.firstKey();   // the last row's groups: their spheres and actors are what is checked
-        const uint32_t first=mod::mstate::nextKey(spawnReg.groups());const size_t n=spawnReg.releaseAll();
+        const uint32_t first=mod::mstate::nextKey(spawnReg.groups());const size_t n=spawnFront.releaseAll();
         mstateReset.ask(now,first,timeoutMs);mstateAt=0;mstateVisits.clear();
         note(("MRESET row=asked released="+std::to_string(n)+" first_key="+std::to_string(first)+" timeout_ms="+std::to_string(timeoutMs)+"\n").c_str());
         tickSpawnReg(now);}   // released in this frame
