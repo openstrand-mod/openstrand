@@ -17,7 +17,7 @@ names += ['mstate.h', 'mstate.cpp', 'mstate_glue.inc']
 # The resident feature-module loader (docs/design/hot-reload.md). The reloadable module (modfeat.cpp) is not part of
 # the wire identity: it is lab-only, carries nothing on the wire, and is replaced while the game runs.
 names += ['hotload.h', 'hotload.cpp', 'hotload_host.h', 'hotload_host.cpp', 'hotload_name.h', 'modfeat_abi.h']
-names += ['spawnfront.h', 'spawnfront.cpp', 'spawnwire.h', 'spawnwire.cpp']
+names += ['spawnfront.h', 'spawnfront.cpp', 'spawnwire.h', 'spawnwire.cpp', 'trapwants.h', 'trapwants.cpp']
 for name in names:
     b = (root/name).read_bytes()
     h.update(name.encode()+b'\0'+len(b).to_bytes(8, 'little')+b)

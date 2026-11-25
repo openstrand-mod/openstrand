@@ -1059,9 +1059,9 @@ struct Runtime final:ds::Transport {
         namespace mb=mod::multiboss;
         const auto going=worldGoing();const uint64_t porter=anchorNow().entity;
         if(going.first||going.second||porter!=placedSpheresPorter){placedSpheres.forget();sceneFog.forget();quadPatch.forget();mercyOurs=false;placedSpheresPorter=porter;return;}
-        {bool off=sceneFogLab;   // weather=off (trapopts.h) of a group not gone yet
-         for(const auto& [k,g]:spawnReg.groups())off=off||(g.p.options.get("weather")=="off"&&g.state!=mod::spawnreg::State::Gone&&g.state!=mod::spawnreg::State::Refused);
-         sceneFog.want(off);}
+        // What the groups' boss options want (trapwants.h: the feature module's policy while it holds the registry).
+        const auto wants=spawnFront.wants();
+        sceneFog.want(sceneFogLab||wants.weatherOff);   // weather=off (trapopts.h) of a group not gone yet
         std::vector<uint64_t> params;std::map<uint32_t,uint64_t> paramOf;   // the placed fights' parameters, by boss key
         uint64_t C=0,array=0;int32_t n=0;
         if(sampler->read(sampler->base+mb::CatcherSlot,&C,8)&&C&&sampler->read(C+mb::Records,&n,4)&&n>0&&n<=int32_t(mb::MaxRecords)&&sampler->read(C+mb::RecordArray,&array,8)&&array)
@@ -1077,8 +1077,8 @@ struct Runtime final:ds::Transport {
          auto r32=[this](uint64_t at,uint32_t& v){return sampler->read(at,&v,4);};auto w32=[](uint64_t at,uint32_t v){*reinterpret_cast<volatile uint32_t*>(at)=v;};
          for(const auto& [k,g]:spawnReg.groups()){if(g.state!=mod::spawnreg::State::Alive)continue;
              for(auto key:g.members){auto pit=paramOf.find(uint32_t(key));if(pit==paramOf.end())continue;
-                 if(g.p.options.get("mercy")=="true")mercy=true;
-                 if(g.p.kind=="quad"&&g.p.options.get("kind.reinforce")=="false")
+                 if(mod::trapwants::listed(wants.mercy,k))mercy=true;
+                 if(mod::trapwants::listed(wants.quiet,k))
                      for(const auto& [at,v]:mod::bossapi::quadNoReinforce(pit->second,[this](uint64_t a,uint64_t& v){return sampler->read(a,&v,8);})){
                          keep.push_back(at);if(quadPatch.set(at,v,r32,w32))note(("SPAWNREG group "+std::to_string(k)+" quad: kind.reinforce=false: "+mod::bosstrap::hexText(at)+" set to "+std::to_string(v)+"\n").c_str());}}}
          if(const size_t back=quadPatch.keep(keep,r32,w32))note(("SPAWNREG quad reinforcements: "+std::to_string(back)+" parameter value(s) put back\n").c_str());
