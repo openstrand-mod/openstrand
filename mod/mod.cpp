@@ -153,6 +153,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "whaleclamp.h"
 #include "moverclamp.h"
 #include "spawnreg.h"
+#include "mstate.h"
 #include "trapsteer.h"
 #include "bosstrap.h"
 #include "multiboss.h"
@@ -912,7 +913,8 @@ struct Runtime final:ds::Transport {
     uint64_t putBacks=0,putBacksSaid=0,putBackLogAt=0;
     std::map<uint32_t,uint64_t> pendingDrops;uint64_t pendingDropsNext=0;
     // A fight's trap options as applied (bossapi TrapOptions): its private parameter, the titan's scale, calm, whale.
-    struct OptState {uint64_t entity=0,param=0,since=0,next=0,checkAt=0;float scale=0;bool applied=false,asleep=false,woken=false,checked=false;mod::bossapi::Vec3 at{};};
+    struct OptState {uint64_t entity=0,param=0,since=0,next=0,checkAt=0;float scale=0;float scale0=0;uint64_t from=0;   // scale0, from: the titan's scale and the parameter before (mstate reads them back)
+        bool applied=false,asleep=false,woken=false,checked=false;mod::bossapi::Vec3 at{};};
     std::map<uint32_t,OptState> optStates;
     uint8_t* paramPool=nullptr;size_t paramUsed=0;static constexpr size_t ParamSlots=128;   // private parameters: mod memory, never freed
     // A held boss's territory: its fight ends when the porter leaves it (live sc5, sc6: the quad's 140 m ended at 173 m;
@@ -967,14 +969,14 @@ struct Runtime final:ds::Transport {
                                 const auto what=ba::privateParam(bytes,b.opts,held?ba::HeldTerritoryM:0);
                                 uint8_t* mine=paramPool+ba::ParamMax*paramUsed++;std::memcpy(mine,bytes.data(),size);const uint64_t M=reinterpret_cast<uint64_t>(mine);
                                 *reinterpret_cast<uint64_t*>(c+ba::CompParam)=M;*reinterpret_cast<uint64_t*>(c+ba::CompParam2)=M;
-                                if(actor)*reinterpret_cast<uint64_t*>(actor+ba::ActorParam)=M;st.param=M;
+                                if(actor)*reinterpret_cast<uint64_t*>(actor+ba::ActorParam)=M;st.param=M;st.from=P;
                                 say(key,b,"its own parameter "+mod::bosstrap::hexText(M)+" (from "+mod::bosstrap::hexText(P)+"): "+what);}
                             else say(key,b,"options NOT applied: its parameter is unreadable");}
                         else say(key,b,"options NOT applied: "+(why.empty()?std::string("no room for another private parameter"):why));}
                     else say(key,b,"options NOT applied: "+(why.empty()?std::string("its catcher component has no parameter or actor"):why));}
                 else if(b.opts.life!=100){   // the titan: its damage scale, after MsgSetGameActorId wrote 1/LifeScale
                     const uint64_t c=ba::componentOf(*sampler,b.entity,ba::TitanDamageType,why);float s=0;
-                    if(c&&sampler->readStrict(c+ba::TitanScale,&s,4)&&std::isfinite(s)&&s>0){st.scale=ba::titanScale(s,b.opts.life);*reinterpret_cast<float*>(c+ba::TitanScale)=st.scale;
+                    if(c&&sampler->readStrict(c+ba::TitanScale,&s,4)&&std::isfinite(s)&&s>0){st.scale0=s;st.scale=ba::titanScale(s,b.opts.life);*reinterpret_cast<float*>(c+ba::TitanScale)=st.scale;
                         say(key,b,"life "+std::to_string(b.opts.life)+" %: damage scale "+std::to_string(s)+" -> "+std::to_string(st.scale));}
                     else say(key,b,"life NOT applied: "+(why.empty()?std::string("its damage scale is unreadable"):why));}
                 if(b.opts.calm){   // its AI asleep (MsgSleepAIIndividual) until hurt or the porter within engage
@@ -983,7 +985,7 @@ struct Runtime final:ds::Transport {
             if(b.kind==ba::Kind::Titan&&st.scale>0){   // unknown: does the game write the scale again (a difficulty change)?
                 const uint64_t c=[&]{std::string w;return ba::componentOf(*sampler,b.entity,ba::TitanDamageType,w);}();float s=0;
                 if(c&&sampler->readStrict(c+ba::TitanScale,&s,4)&&s!=st.scale){say(key,b,"life: the game wrote the damage scale again ("+std::to_string(s)+"); applied again");
-                    st.scale=ba::titanScale(s,b.opts.life);*reinterpret_cast<float*>(c+ba::TitanScale)=st.scale;}}
+                    st.scale0=s;st.scale=ba::titanScale(s,b.opts.life);*reinterpret_cast<float*>(c+ba::TitanScale)=st.scale;}}
             if(st.asleep&&!st.woken){   // wake: hurt (the life bar below 100), or the porter within engage
                 bool hurt=false;std::string w;
                 if(b.kind!=ba::Kind::Titan){const uint64_t c=ba::componentOf(*sampler,b.entity,ba::BaseComponentType,w);float l=100;if(c&&sampler->readStrict(c+ba::CompLife,&l,4))hurt=l<100;}
@@ -1943,6 +1945,7 @@ struct Runtime final:ds::Transport {
             ++it;}
 #endif
         try{spawnReg.step(look,now);}catch(const std::exception& e){note((std::string("SPAWNREG step unavailable: ")+e.what()+"\n").c_str());}
+        mstateTick(now);   // the live matrix's timings and mreset (mstate_glue.inc)
 #ifndef MOD_FAKE_NETWORK
         if(look.loaded&&!look.gameOver&&!look.loading)leashGroups(now);
         // The hands' evidence (live hd2/hg7: a crowd was kept at H+0x158 and never showed, H+0x140 stayed 0): while a hands
@@ -1958,6 +1961,7 @@ struct Runtime final:ds::Transport {
                 watchBytes(handsCrowdBytes,mod::btareas::huntersHeld(*sampler),"crowd object");}}
 #endif
     }
+#include "mstate_glue.inc"
     bool arenaKept(uint8_t type){
         for(const auto& k:farState.kept)if(k.type==int(type)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;
         return false;}
@@ -9836,6 +9840,10 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
                 if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
+                if(auto a=mod::mstate::parseState(text,mod::runStamp()))runMState(*a);
+                if(auto t=mod::mstate::parseReset(text,mod::runStamp()))runMReset(*t);
+                if(auto m=mod::mstate::parseMembers(text,mod::runStamp()))runSpawnMembers(*m);
+                if(mod::mstate::parsePorter(text,mod::runStamp()))runPorterState();
                 if(auto n=mod::multitarget::parseInfo(text,mod::runStamp())){
                     if(config.puppetProbe&&!cargoCommand.empty())runTargetInfo(*n);else note("TARGETINFO refused: needs puppet_probe (the lab's command files)\n");}
                 if(auto a=mod::multitarget::parseTarget(text,mod::runStamp()))runAiTarget(*a,gameContext);
