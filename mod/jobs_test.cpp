@@ -451,6 +451,12 @@ static void spawnTraps(){
     CHECK(!refusal(spawnJob("{\"kind\":\"btarea\",\"count\":2,\"at\":[1,2,3],\"spread\":5}")).empty()&&refusal(spawnJob("{\"kind\":\"btarea\",\"count\":2,\"at\":[1,2,3],\"spread\":80}")).empty());
     CHECK(refusal(spawnJob("{\"kind\":\"ghost\",\"count\":1,\"at\":[1,2,3]}")).empty());   // refused when it would run, not in the document
     // The line and its cleanup carry the trap's key.
+    // A spawn walking a drawn route carries its points (game axes) and mode.
+    {Action r;r.kind=ActionKind::Spawn;r.spawn="soldier";r.count=2;r.at={10,5,20};r.behaviour=mod::spawnkinds::Behaviour::Roam;r.spread=6;
+     mod::trapopts::put(r.options,"move.mode","route");mod::trapopts::put(r.options,"move.route","r1");
+     std::vector<Path> ps(1);ps[0].id="r1";ps[0].mode=PathMode::Pingpong;ps[0].decoded={{1,2,3},{4,5,6}};
+     auto l=mod::jobaction::line(r,0,7,&ps);CHECK(l&&l->text.find(" route.mode=pingpong route.points=1,3,2/4,6,5")!=std::string::npos);
+     l=mod::jobaction::line(r,0,7,nullptr);CHECK(l&&l->text.find("route.points")==std::string::npos);}
     Action a;a.kind=ActionKind::Spawn;a.spawn="titan";a.count=3;a.at={728,159.75,252.5};a.behaviour=mod::spawnkinds::Behaviour::Hold;a.spread=30;
     CHECK(line(a,0,7)&&line(a,0,7)->text=="spawn titan 3 728 252.5 159.75 hold spread 30 tag 7"&&!line(a,0,0));
     CHECK(cleanup(ActionKind::Spawn,7)&&cleanup(ActionKind::Spawn,7)->text=="despawn tag 7");

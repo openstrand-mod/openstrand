@@ -1415,29 +1415,62 @@ struct Runtime final:ds::Transport {
             try{p.first=mod::muleat::paceUnit(*sampler,load.resource,actors,muleAtApi->poke,p.first,p.second,log);}
             catch(const std::exception& e){log(std::string("SPAWNREG soldier pacing: ")+e.what()+"\n");}}
     }
-    // Hold for walking kinds (spawnreg.h leash): soldiers and MULE groups placed with `hold` are moved back near their
-    // point with the MULE actor's own teleport when they walk off, at most every LeashEveryMs.
-    uint64_t leashAt=0;std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;bool leashTried=false;std::map<uint32_t,unsigned> leashMoves;
+    // The walking kinds' movement and awareness (spawnreg.h patrols; mule_goal.h): soldiers, MULEs and Demens on hold walk
+    // a small loop round their home, on move.mode=route the drawn route, on follow after the porter, each step the
+    // game's own forced destination; one that does not walk and is FarM off is teleported there. aware=alert: each member
+    // is alerted for the porter once; aware=calm: its AI put to sleep, woken when the porter comes inside move.engage.
+    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false;};
+    std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
+    std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;std::optional<mod::mulegoal::AwareApi> awareApi;bool leashTried=false;
+    std::map<uint32_t,unsigned> leashMoves;
 #ifndef MOD_FAKE_NETWORK
     void leashGroups(uint64_t now){
-        namespace sr=mod::spawnreg;namespace sp=mod::spawners;
-        if(!sampler||now<leashAt)return;leashAt=now+sr::LeashEveryMs;
-        if(!leashTried){leashTried=true;try{leashTeleport=mod::enemyposes::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG hold unavailable: ")+e.what()+"\n").c_str());}}
-        if(!leashTeleport)return;
+        namespace sr=mod::spawnreg;namespace sp=mod::spawners;namespace mg=mod::mulegoal;
+        if(!sampler||now<leashAt)return;leashAt=now+sr::SteerEveryMs;
+        if(!leashTried){leashTried=true;
+            try{leashTeleport=mod::enemyposes::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG walking kinds: no teleport: ")+e.what()+"\n").c_str());}
+            try{awareApi=mg::nativeAware(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG walking kinds: no AI calls: ")+e.what()+"\n").c_str());}}
+        const auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
+        const auto porterAt=mod::puppet::transform(anchor.pose).position;const mg::Vec3 porter{porterAt[0],porterAt[1],porterAt[2]};
+        const auto writable=mg::nativeWritable();const auto poke=mg::nativePoke();
+        for(auto it=walkers.begin();it!=walkers.end();){auto g=spawnReg.groups().find(it->first);
+            if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive)it=walkers.erase(it);else ++it;}
         for(const auto& [key,g]:spawnReg.groups()){
-            if(g.state!=sr::State::Alive||g.p.behaviour!=sr::Behaviour::Hold)continue;
-            const auto* k=mod::spawnkinds::find(g.p.kind);if(!k)continue;
+            if(g.state!=sr::State::Alive)continue;
+            const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            const std::string mode=g.p.options.get("move.mode"),aware=g.p.options.get("aware");
+            const bool hold=g.p.behaviour==sr::Behaviour::Hold,route=mode=="route",follow=mode=="follow";
+            if(!hold&&!route&&!follow&&aware=="normal")continue;
             std::vector<uint64_t> actors;
-            if(k->family==sr::Family::Mule){auto it=spawnMules.find(key);if(it!=spawnMules.end())for(const auto& b:it->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
-            else if(k->family==sr::Family::Human&&g.p.kind.rfind("soldier",0)==0){
-                for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);}
-            else continue;
-            std::vector<std::optional<sr::Vec3>> at;
-            for(uint64_t a:actors){sr::Vec3 p{};uint8_t live=0;
-                if(a&&sampler->read(a+sp::ActorLive,&live,1)&&live&&sampler->read(a+sp::ActorPosition,p.data(),24)&&std::isfinite(p[0])&&std::isfinite(p[1]))at.push_back(p);else at.push_back(std::nullopt);}
-            for(const auto& m:sr::leash(g.p.at,at,g.p.options.number("move.radius",0))){mod::enemyposes::Place p;p.position=m.to;p.rotation={1,0,0,0,1,0,0,0,1};
-                if(leashTeleport(actors[m.index],p)&&++leashMoves[key]%20==1)
-                    note(("SPAWNREG hold: group "+std::to_string(key)+" "+g.p.kind+": a member walked off, moved back near its point ("+std::to_string(leashMoves[key])+" move(s) so far)\n").c_str());}}
+            if(k->family==sr::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
+            else for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);
+            auto& ws=walkers[key];ws.resize(actors.size());
+            const double radius=g.p.options.number("move.radius",int(sr::LeashRingM)),engage=g.p.options.number("move.engage",0);
+            const auto routeMode=sr::routeModeNamed(g.p.routeMode).value_or(sr::RouteMode::Loop);
+            for(size_t i=0;i<actors.size();++i){
+                auto& w=ws[i];const uint64_t a=actors[i];sr::Vec3 at{};uint8_t live=0;
+                if(!a||!sampler->read(a+sp::ActorLive,&live,1)||!live||!sampler->read(a+sp::ActorPosition,at.data(),24)||!std::isfinite(at[0]))continue;
+                if(w.actor!=a){w=Walker{};w.actor=a;
+                    if(route)w.patrol=sr::routePatrol(g.p.route,routeMode,i,actors.size());
+                    else if(hold)w.patrol=sr::holdLoop(sr::leashHome(g.p.at,i,actors.size()),radius);}
+                const auto chain=mg::read(*sampler,sampler->base,a);
+                // Awareness, once per member (the chain's component and AI the classes read).
+                if(!w.aware&&awareApi&&chain.agree()&&chain.component&&*chain.component){w.aware=true;
+                    if(aware=="alert"){awareApi->alert(*chain.component,anchor.entity);}
+                    else if(aware=="calm"){awareApi->sleep(*chain.ai);w.asleep=true;}}
+                if(w.asleep){
+                    if(engage>0&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage&&awareApi&&chain.agree()){awareApi->wake(*chain.ai);w.asleep=false;
+                        note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a calm member woke (the porter inside "+std::to_string(int(engage))+" m)\n").c_str());}
+                    else continue;}
+                if(engage>0&&(hold||route)&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage)continue;   // engaged: its own AI
+                std::optional<sr::Vec3> target;
+                if(follow)target=sr::followTarget(porter,i,actors.size());else if(hold||route)target=w.patrol.target(at);
+                if(!target)continue;
+                const auto why=mg::steer(*sampler,sampler->base,chain,at,porter,*target,true,writable,poke);
+                if(!why.empty()&&why!=mg::Pending&&leashTeleport&&std::hypot(at[0]-(*target)[0],at[1]-(*target)[1])>sr::FarM){
+                    mod::enemyposes::Place p;p.position=*target;p.rotation={1,0,0,0,1,0,0,0,1};
+                    if(leashTeleport(a,p)&&++leashMoves[key]%20==1)
+                        note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a member far off its "+(follow?"porter":route?"route":"hold loop")+" and not walking ("+why+"): put there ("+std::to_string(leashMoves[key])+" so far)\n").c_str());}}}
     }
 #endif
     // The spawn mode (the Strandbox open, or a job under way; config spawn_preload): every spawnable kind's files loaded at

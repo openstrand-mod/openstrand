@@ -98,6 +98,9 @@ uint32_t Registry::place(const Placement& in,std::string& why){
     // The trap's options (trapopts.h): one of another kind is refused, and so is one whose effect is not built, by name.
     if(auto w=trapopts::check(in.options,in.kind,in.behaviour);!w.empty()){why=w;return 0;}
     if(auto w=trapopts::unbuilt(in.options,in.kind,in.behaviour);!w.empty()){why=w;return 0;}
+#ifndef MUTANT_SPAWNREG_ROUTE_EMPTY
+    if(in.options.get("move.mode")=="route"&&in.route.size()<1){why="move.route "+in.options.get("move.route")+" came without its points (a job posts them as route.points)";return 0;}
+#endif
 #ifndef MUTANT_SPAWNREG_LIMIT
     if(wanted(in.kind)+in.count>k->limit){why=std::to_string(wanted(in.kind))+" "+in.kind+" alive or queued: at most "+std::to_string(k->limit)+" at once (the spawner's ceiling)";return 0;}
 #endif
@@ -287,6 +290,42 @@ bool parseHuntNear(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
     return w.size()==2&&!stamp.empty()&&w[0]=="huntnear"&&w[1]==stamp;
 }
+std::optional<RouteMode> routeModeNamed(const std::string& t){
+    if(t=="loop")return RouteMode::Loop;if(t=="pingpong")return RouteMode::PingPong;if(t=="once")return RouteMode::Once;return std::nullopt;}
+std::optional<Vec3> Patrol::target(const Vec3& at){
+    if(nodes.empty())return std::nullopt;
+    if(next>=nodes.size())next=nodes.size()-1;
+    for(size_t guard=0;guard<nodes.size()*2;++guard){
+        const Vec3& n=nodes[next];
+#ifndef MUTANT_SPAWNREG_PATROL_STUCK
+        if(std::hypot(n[0]-at[0],n[1]-at[1])>ArriveM)break;
+#else
+        break;
+#endif
+        if(nodes.size()==1)break;
+        if(mode==RouteMode::Loop)next=(next+1)%nodes.size();
+        else if(mode==RouteMode::Once){if(next+1<nodes.size())++next;else break;}
+        else{if((dir>0&&next+1>=nodes.size())||(dir<0&&next==0))dir=-dir;next=size_t(int64_t(next)+dir);}
+        break;}
+    return nodes[next];
+}
+Patrol holdLoop(const Vec3& home,double radius){
+    Patrol p;p.mode=RouteMode::Loop;
+    for(size_t i=0;i<HoldNodes;++i){const double a=6.283185307179586*double(i)/double(HoldNodes);p.nodes.push_back({home[0]+radius*std::cos(a),home[1]+radius*std::sin(a),home[2]});}
+    return p;
+}
+Patrol routePatrol(const std::vector<Vec3>& route,RouteMode mode,size_t member,size_t count){
+    Patrol p;p.mode=mode;p.nodes=route;
+    if(route.size()>=2&&count>1){   // each member a little apart, across the first leg
+        const double dx=route[1][0]-route[0][0],dy=route[1][1]-route[0][1],l=std::hypot(dx,dy);
+        if(l>0){const double off=RouteGapM*(double(member)-double(count-1)/2);
+            for(auto& n:p.nodes){n[0]+=-dy/l*off;n[1]+=dx/l*off;}}}
+    return p;
+}
+Vec3 followTarget(const Vec3& porter,size_t member,size_t count){
+    const double a=6.283185307179586*double(member)/double(std::max<size_t>(count,1));
+    return {porter[0]+FollowRingM*std::cos(a),porter[1]+FollowRingM*std::sin(a),porter[2]};
+}
 std::vector<Vec3> onGround(std::vector<Vec3> points,const GroundFn& ground){
     if(!ground)return points;
     for(auto& p:points){
@@ -362,6 +401,13 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         else if(w[i]=="yaw"&&i+1<w.size()){auto v=real(w[++i]);if(!v||std::fabs(*v)>360)return std::nullopt;p.yaw=float(*v);}
         else if(w[i]=="tag"&&i+1<w.size()){auto t=whole(w[++i],1,TagMax);if(!t)return std::nullopt;c.tag=*t;p.owner=ownerOfTag(*t);}
         else if(w[i]=="force")p.force=true;
+        else if(w[i].rfind("route.mode=",0)==0){if(!routeModeNamed(w[i].substr(11)))return std::nullopt;p.routeMode=w[i].substr(11);}
+        else if(w[i].rfind("route.points=",0)==0){   // X,Y,Z/X,Y,Z...: the drawn route of move.route, game axes
+            std::stringstream pts(w[i].substr(13));std::string one;p.route.clear();
+            while(std::getline(pts,one,'/')){std::stringstream xyz(one);std::string v;Vec3 q{};int k=0;
+                while(std::getline(xyz,v,',')){if(k>2)return std::nullopt;auto d=real(v);if(!d)return std::nullopt;q[size_t(k++)]=*d;}
+                if(k!=3)return std::nullopt;p.route.push_back(q);if(p.route.size()>MaxRoutePoints)return std::nullopt;}
+            if(p.route.empty())return std::nullopt;}
         else{bool option=false;   // a trap option, name=value (trapopts.h); yaw=D is the facing as well
             if(!trapopts::word(p.options,w[i],option).empty()||!option)return std::nullopt;
             if(w[i].rfind("yaw=",0)==0)p.yaw=float(p.options.number("yaw",0));}}

@@ -156,6 +156,9 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
 //   ground=keep  the given height kept: the group's point, BTs and Cliff (their members' own ground cast left out)
 //   weather=off  a catcher fight's own rain and fog kept off while the group lives (bossapi SceneFog)
 //   yaw          guns, launchers, tanks and planes (humanat's facing)
+//   aware, move.mode (route, follow), move.route, move.engage: the walking kinds (soldiers, MULEs, Demens): their AI
+//                put to sleep (calm, woken inside engage) or alerted for the porter (alert), their walk given forced
+//                destinations along the route, after the porter, or round a small hold loop
 inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::Behaviour b){
 #ifdef MUTANT_TRAPOPT_UNBUILT_RUNS
     (void)o;(void)kind;(void)b;return {};   // the mutant: an option that is not built is ignored
@@ -165,6 +168,7 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         if(name=="move.radius")built=b==spawnkinds::Behaviour::Hold&&(listed("octopus,quad,whale",kind)||listed(Walking,kind));
         else if(name=="ground")built=value=="keep"&&listed("gazer,jellyfish,btarea,cliff,cliff_ww2,cliff_vn",kind);
         else if(name=="weather")built=value=="off"&&listed("titan,whale,octopus,quad,ghost",kind);
+        else if(name=="aware"||name=="move.mode"||name=="move.route"||name=="move.engage")built=listed(Walking,kind);   // the walking kinds' AI (spawnreg.h patrols, mod.cpp)
         else if(name=="yaw")built=listed("gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,tank,plane_ww1,plane_ww2,plane_vn",kind);
         if(!built){const Def* d=find(name);
             const bool other=name=="move.radius"||name=="ground"||name=="weather"||name=="yaw";
