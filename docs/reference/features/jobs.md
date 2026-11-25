@@ -216,7 +216,7 @@ against the same bounds as the menu's. Each kind has a **tier** the server's pol
 | `catcher` | bring a catcher to the porter (only inside a BT territory; refused elsewhere and logged) | `puppet.cargo catcher 0` | boss | 1 (writes the save: a cleared sphere or a crater; opt-in tier) |
 | `alarm` | the calm MULE camps are alarmed | `puppet.cargo mule …` | enemies | 1 |
 | `mules_to` | the MULEs near go to a place | `mulegoto`/`mulegoal` | enemies | 1 |
-| `spawn` | `count` (1..64) of any [spawn registry](spawn-registry.md) kind (`kind`: titan, whale, octopus, quad, gazer, jellyfish, btarea, mule, demens, mule_friendly, soldier, soldier_ww2, soldier_vn, soldier_afg, higgs, gun, launcher, plane, hands, and the refused ones) at a place, with `behaviour` and `spread`; format 2. `hands` must be placed inside a BT area (refused outside one; waits up to 60 s for a hunting gazer there) | `puppet.cargo spawn KIND N X Y Z BEHAVIOUR spread S tag K`, cleanup `despawn tag K` | boss for a boss kind, else enemies | 2 (format 2) |
+| `spawn` | `count` (1 to the kind's ceiling) of any [spawn registry](spawn-registry.md) kind (`kind`: `titan`, `whale`, `octopus`, `quad`, `ghost`, `gazer`, `jellyfish`, `btarea`, `hands`, `mule`, `demens`, `mule_friendly`, `soldier`, `soldier_ww2`, `soldier_vn`, `soldier_afg`, `higgs`, `cliff`, `cliff_ww2`, `cliff_vn`, `gun_ww1`, `gun_demens`, `gun_rubber`, `launcher`, `launcher_b`, `launcher_ww2`, `launcher_vn`, `tank`, `plane_ww1`, `plane_ww2`, `plane_vn`, and the refused ones) at a place, with `behaviour` and `spread`; format 2; with `options`, format 3. `hands` must be placed inside a BT area (refused outside one; waits up to 60 s for a hunting gazer there) | `puppet.cargo spawn KIND N X Y Z BEHAVIOUR spread S tag K`, cleanup `despawn tag K` | boss for a boss kind, else enemies | 2 (format 2) |
 | `spawn_mules`, `bt_area`, `spawn_boss`, `spawn_vehicle` | reserved names, refused (`spawn` above replaces them) | | enemies / boss | 2 |
 | `weather`, `time` | weather kinds, the time of day | `environment` setter, when it exists | weather | 2 |
 | `succeed`, `fail` | ends the run (with a reason) | none | message | 1 |
@@ -700,11 +700,13 @@ Phase 1, part A (the format and the mod's runner, branch `feat/jobs1`). The serv
 (`vendor/monocypher/monocypher.c`, `monocypher-ed25519.c`): the server links `../mod/jobs.cpp ../mod/route.cpp $(MONO)`.
 `mod/jobaction.h/.cpp`: action kinds to command lines, tiers, gates (mod only).
 
-**The document** (formats 1 and 2). Required: `format`, `name`, `start`, `stages`; every other field has the default below,
+**The document** (formats 1 to 3). Required: `format`, `name`, `start`, `stages`; every other field has the default below,
 and `id` missing is the local id. Keys may come in any order; an unknown key anywhere is refused. Format 2 is format 1
 with the `spawn` action; a document with a `spawn` action must say `"format": 2`, a document without one keeps the format
 it says (Strandbox starts at 1 and moves to 2 when a spawn trap is added), so a format 1 document's canonical form and
-digest are unchanged and builds that read only format 1 still read it.
+digest are unchanged and builds that read only format 1 still read it. Format 3 is format 2 with a spawn's `options` and
+the job's `paths`; a document with either must say `"format": 3`, one without keeps the format it says (Strandbox moves
+a draft to 3 when an option or a patrol route is added).
 
 | Field | Type, range, default |
 |---|---|
@@ -718,6 +720,7 @@ digest are unchanged and builds that read only format 1 still read it.
 | `team` | `{"min": 1..32, "max": min..32}`, 1 and 8 |
 | `start` | `{"at": [x,y,z], "radius": 2..50 (10), "cases": 0..40 (0), "give": [] (at most 4 `{"item":"resins","count":1..20}`), "countdown": true}`; a story job may give `null` (or leave it out): started where the porter is, by the countdown |
 | `route` | null, or `{"points": "DSR1-…" (2 or more points), "width": 2..100 (10), "must_follow": true, "grace": 0..60 (5)}` |
+| `paths` | format 3 only (written there, also empty): at most 16 patrol routes `{"id", "points": "DSR1-…" (2 or more points), "mode": "loop"\|"pingpong"\|"once" (loop)}`, re-encoded as `Path`; a spawn's `move.route` names one |
 | `checkpoints` | at most 200 `{"id", "at", "radius": 2..50 (10), "name": 0..48 ("")}` |
 | `areas` | at most 64 `{"id", "circle": {"at", "radius": 2..500}}` or `{"id", "polygon": [[x,z]…] 3..32 corners, "y": null or [low, high]}` |
 | `stages` | 1..32 `{"id", "any": false, "objectives": [1..8]}` |
@@ -747,10 +750,17 @@ trap, `mulereinforce N X Y Z`), `{"boss_trap": {"boss": "catcher"|"octopus"|"qua
 a loaded BT area; a whale or the titan runs through the arena load ([Titan and whale traps](#titan-and-whale-traps));
 Higgs and Cliff are refused "needs the open-world spawner" until one exists), `{"arena": {"replay": 287..298}}` (boss, fallback), `{"catcher": true}` (boss, writes the
 save), `{"succeed": text}`, `{"fail": text}`, `{"stage": id}` (message), and in format 2 `{"spawn": {"kind", "count":
-1..64, "at", "behaviour": "hold"|"roam"|"toward" (roam), "spread": 0..500 (the kind's own)}}` (boss for a boss kind,
+1..the kind's ceiling (`spawnkinds.h` `limit`: a ghost 1, gazers 256, a soldier kind 8192), "at", "behaviour":
+"hold"|"roam"|"toward" (roam), "spread": 0..500 (the kind's own), and in format 3 "options"}}` (boss for a boss kind,
 else enemies: any [spawn registry](spawn-registry.md) kind; a behaviour the kind does not take is refused, a BT area's
 spread is its radius, 10..500; a kind refused in this build is accepted and refused when it would run, with its reason;
-canonical form writes all five fields). Phase 2 kinds (`spawn_mules`, `bt_area`, `spawn_boss`, `spawn_vehicle`,
+canonical form writes all five fields). `options` (`trapopts.h`, the [trap options](spawn-registry.md#trap-options)):
+an object of options by name, a group's members in one object (`{"move": {"radius": 25}, "weather": "off", "until":
+{"seconds": 600}}`), each option once; an unknown option, a value out of its range, an option of another kind, a
+`move.radius` without hold, `move.route` without `move.mode` `route` (or the reverse) and a route to no path are
+refused; an option whose effect is not built is accepted and refused when the trap fires ("not built yet: NAME=VALUE").
+The canonical form writes only the options not at their default, in the table's order, and no `options` when there are
+none. Phase 2 kinds (`spawn_mules`, `bt_area`, `spawn_boss`, `spawn_vehicle`,
 `weather`, `time`) are refused "needs the open-world spawner".
 
 **Canonical form and digest.** `canonical`: every field in the order of the table above (and the order shown in the
@@ -909,9 +919,11 @@ porter stands):
 | `area R`, `areadel N` | a circle here (2..500 m); area N deleted (0 the nearest) |
 | `boss KIND WHEN WHICH S [AT]` | a boss trap: KIND 0 catcher (any), 1 octopus, 2 quad, 3 whale, 4 titan; 5..6 Higgs, Cliff are refused "needs the open-world spawner" |
 | `mule COUNT WHEN WHICH S [AT]` | a MULE trap of 1..8 |
-| `spawn KIND COUNT BEHAVIOUR SPREAD WHEN WHICH S [AT]` | a spawn trap ([spawn registry](spawn-registry.md)): KIND the registry's index (`spawnkinds.h` order), COUNT 1..64, BEHAVIOUR 0 hold, 1 roam, 2 toward, SPREAD 0 the kind's own; a refused kind is refused with its reason; the draft becomes format 2 |
+| `spawn KIND COUNT BEHAVIOUR SPREAD WHEN WHICH S [AT]` | a spawn trap ([spawn registry](spawn-registry.md)): KIND the registry's index (`spawnkinds.h` order), COUNT 1..the kind's ceiling, BEHAVIOUR 0 hold, 1 roam, 2 toward, SPREAD 0 the kind's own; a refused kind is refused with its reason; the draft becomes format 2 |
 | (every place "here") | the porter's place in the presence axes, his height as y (posted as the game's z); refused while his height is still changing (a fall: `HeightWatch`, more than 1.5 m within 1.5 s), so no trap or checkpoint keeps a height he only passed through |
 | `message WHEN WHICH S TEXT`, `rain SECONDS WHEN WHICH S` | a message (`where: team`), timefall |
+| `spawnopt N OPTION VALUE` | an option of trigger N's spawn (0: the last spawn trap): OPTION its name or its `trapopts.h` index, VALUE its text, or a number (an enum's index, a patrol route's number; -1 or `-`: back to its default); `move.route` sets `move.mode` route too, and taking either away takes both; the draft becomes format 3 |
+| `rec path`, `pathmode N M`, `pathdel N` | record a patrol route (`r1`, `r2`, ...; `rec stop` keeps it); route N's mode (0 loop, 1 pingpong, 2 once); route N deleted (0 the last; refused while a spawn walks it) |
 | `trigdel N` | trigger N (0 the last) |
 | `rule ROW ON VALUE PENALTY` | ROW 0 no_vehicles, 1 time_limit (VALUE s), 2 min_cases (VALUE), 3 no_death, 4 no_down, 5 no_caught, 6 no_fast_travel; ON 0 off, 1 warn, 2 fail, 3 penalty |
 | `dry`, `back`, `goto` | the dry run, its end, the test-mode teleport to the start (`puppet.ride goto`) |

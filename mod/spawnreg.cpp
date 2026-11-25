@@ -95,6 +95,9 @@ uint32_t Registry::place(const Placement& in,std::string& why){
     Placement p=in;if(p.spread<0)p.spread=k->spread;
     if(!finite(p.at)||!std::isfinite(p.spread)||p.spread>spawnkinds::SpreadMax||!std::isfinite(p.yaw)){why="the point, spread or yaw is out of range";return 0;}
     if(in.kind=="btarea"&&p.spread<10){why="a BT area's radius (spread) is 10 to 500 m";return 0;}
+    // The trap's options (trapopts.h): one of another kind is refused, and so is one whose effect is not built, by name.
+    if(auto w=trapopts::check(in.options,in.kind,in.behaviour);!w.empty()){why=w;return 0;}
+    if(auto w=trapopts::unbuilt(in.options,in.kind,in.behaviour);!w.empty()){why=w;return 0;}
 #ifndef MUTANT_SPAWNREG_LIMIT
     if(wanted(in.kind)+in.count>k->limit){why=std::to_string(wanted(in.kind))+" "+in.kind+" alive or queued: at most "+std::to_string(k->limit)+" at once (the spawner's ceiling)";return 0;}
 #endif
@@ -300,13 +303,13 @@ Vec3 leashHome(const Vec3& point,size_t index,size_t count){
     const double a=6.283185307179586*double(index)/double(count);
     return {point[0]+LeashRingM*std::cos(a),point[1]+LeashRingM*std::sin(a),point[2]};
 }
-std::vector<LeashMove> leash(const Vec3& point,const std::vector<std::optional<Vec3>>& at){
+std::vector<LeashMove> leash(const Vec3& point,const std::vector<std::optional<Vec3>>& at,double radius){
     std::vector<LeashMove> out;
     for(size_t i=0;i<at.size();++i){
         if(!at[i])continue;
         const Vec3 home=leashHome(point,i,at.size());
 #ifndef MUTANT_SPAWNREG_LEASH_ANY
-        if(std::hypot((*at[i])[0]-home[0],(*at[i])[1]-home[1])<=LeashM)continue;
+        if(std::hypot((*at[i])[0]-home[0],(*at[i])[1]-home[1])<=(radius>0?radius:LeashM))continue;
 #endif
         out.push_back({i,home});}
     return out;
@@ -359,7 +362,9 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         else if(w[i]=="yaw"&&i+1<w.size()){auto v=real(w[++i]);if(!v||std::fabs(*v)>360)return std::nullopt;p.yaw=float(*v);}
         else if(w[i]=="tag"&&i+1<w.size()){auto t=whole(w[++i],1,TagMax);if(!t)return std::nullopt;c.tag=*t;p.owner=ownerOfTag(*t);}
         else if(w[i]=="force")p.force=true;
-        else return std::nullopt;}
+        else{bool option=false;   // a trap option, name=value (trapopts.h); yaw=D is the facing as well
+            if(!trapopts::word(p.options,w[i],option).empty()||!option)return std::nullopt;
+            if(w[i].rfind("yaw=",0)==0)p.yaw=float(p.options.number("yaw",0));}}
     if(!finite(p.at))return std::nullopt;
     return c;
 }

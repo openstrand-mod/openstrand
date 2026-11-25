@@ -60,14 +60,16 @@ std::string bossUnavailable(unsigned k){
 #endif
     return {};
 }
-size_t spawnKinds(){return spawnkinds::count();}
-const char* spawnName(size_t i){const auto* k=spawnkinds::at(i);return k?k->name:"?";}
+// The placeable assets (assets.h): bosses and enemies today; structures and props later join the same list and picker.
+size_t spawnKinds(){return assets::count();}
+std::string spawnName(size_t i){const auto a=assets::at(i);return a.name.empty()?"?":a.name;}
 std::string spawnUnavailable(size_t i){
-    const auto* k=spawnkinds::at(i);if(!k)return "no such kind";
+    const auto a=assets::at(i);if(a.name.empty())return "no such kind";
 #ifndef MUTANT_STRANDBOX_SPAWN_ANY
-    if(!spawnkinds::ready(*k))return spawnkinds::refusal(*k);
-#endif
+    return a.refused;
+#else
     return {};
+#endif
 }
 jobs::Rule ruleOf(unsigned r){return Rules[std::min(r,RuleRows-1)];}
 const std::vector<Unchecked>& unchecked(){
@@ -130,6 +132,10 @@ void Editor::buildRows(){
     line.push_back(mkrow("Must follow the line","follow",{num("1 yes, 0 a guide",0,1,1)}));
     line.push_back(mkrow("Grace outside the corridor (s)","grace",{num("seconds",0,route::GraceMax,5)}));
     line.push_back(mkrow("Finish radius (m)","finish",{num("metres",jobs::ZoneMin,jobs::ZoneMax,10)}));
+    // Patrol routes (format 3 `paths`): recorded as the line is, named r1, r2, ...; a spawn's move.route names one.
+    line.push_back(mkrow("Record a patrol route (walk it, then Stop recording)","rec path"));
+    line.push_back(mkrow("Patrol route N: loop, pingpong or once","pathmode",{num("route",1,jobs::PathsMax,1),num("mode",0,2,0)}));
+    line.push_back(mkrow("Delete patrol route N (0: the last)","pathdel",{num("route",0,jobs::PathsMax,0)}));
     auto& points=rows_[size_t(Page::Points)];
     points.push_back(mkrow("Set the start here","start",{num("radius",jobs::ZoneMin,jobs::ZoneMax,10)}));
     points.push_back(mkrow("Drop a checkpoint here","cp",{num("radius",jobs::ZoneMin,jobs::ZoneMax,10)}));
@@ -150,6 +156,9 @@ void Editor::buildRows(){
         num("spread (0: the kind's)",0,int64_t(spawnkinds::SpreadMax),0,5)});
      traps.push_back(mkrow("Spawn here (any boss or enemy)","spawn",p));
      auto q=p;q.push_back(num("at checkpoint",1,jobs::CheckpointsMax,1));traps.push_back(mkrow("Spawn at a checkpoint","spawn",q));}
+    // A spawn trap's options (trapopts.h): the trigger, the option, its value (-1: back to its default).
+    traps.push_back(mkrow("Spawn option of trigger N (0: the last)","spawnopt",{num("trigger",0,jobs::TriggersMax,0),
+        num("option",0,int64_t(trapopts::count())-1,0),num("value",-1,5000,-1)}));
     traps.push_back(mkrow("Delete trigger N (0: the last)","trigdel",{num("trigger",0,jobs::TriggersMax,0)}));
     auto& trig=rows_[size_t(Page::Triggers)];
     trig.push_back(textRow("Message","message",jobs::MessageMax,when()));
@@ -185,7 +194,7 @@ std::string Editor::dryRunDocument() const {
 void Editor::fresh(const Here& h){
     draft_=jobs::Job();draft_.name="New job";draft_.modes={jobs::Mode::Coop};draft_.teamMin=1;draft_.teamMax=8;
     draft_.start.at=h.at;draft_.start.radius=10;draft_.stages={jobs::Stage{"s1",false,{}}};
-    managed_=true;finishRadius_=10;recording_=false;raw_.clear();undo_.clear();dry_=false;++draftSerial_;
+    managed_=true;finishRadius_=10;recording_=false;recordingPath_=false;raw_.clear();undo_.clear();dry_=false;++draftSerial_;
 }
 void Editor::remember(){undo_.push_back(draft_);while(undo_.size()>UndoMax)undo_.pop_front();}
 void Editor::changed(){
@@ -197,9 +206,14 @@ void Editor::changed(){
         draft_.stages={s};
         if(draft_.line&&!draft_.line->decoded.empty())draft_.finish=jobs::Zone{draft_.line->decoded.back(),finishRadius_};
         else draft_.finish.reset();}
-    // A spawn trap needs format 2 (jobs.h SpawnFormat); a draft without one keeps its format (older builds read it).
+    // A spawn trap needs format 2 (jobs.h SpawnFormat), its options or a patrol route format 3; a draft without them keeps
+    // its format (older builds read it).
 #ifndef MUTANT_STRANDBOX_SPAWN_FORMAT
     for(auto& t:draft_.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn&&draft_.format<jobs::SpawnFormat)draft_.format=jobs::SpawnFormat;
+#endif
+#ifndef MUTANT_STRANDBOX_OPTIONS_FORMAT
+    bool three=!draft_.paths.empty();for(auto& t:draft_.triggers)for(auto& a:t.actions)three|=!a.options.empty();
+    if(three&&draft_.format<jobs::OptionsFormat)draft_.format=jobs::OptionsFormat;
 #endif
     errors_=problems(draft_);
     // A draft never published keeps no id: the local id follows the rules (localId), as the parser gives it.
@@ -211,6 +225,7 @@ std::string Editor::nextId(char prefix) const {
         for(auto& a:draft_.areas)used|=a.id==id;
         for(auto& s:draft_.stages)used|=s.id==id;
         for(auto& t:draft_.triggers)used|=t.id==id;
+        for(auto& p:draft_.paths)used|=p.id==id;
         if(!used)return id;}
 }
 std::optional<size_t> Editor::nearestCheckpoint(const Here& h) const {
@@ -241,11 +256,28 @@ void Editor::sample(const Here& h,uint64_t ms){
 }
 std::string Editor::stopRecording(){
     recording_=false;
+    if(recordingPath_){recordingPath_=false;
+        if(raw_.size()<2){raw_.clear();return "the patrol route is too short: nothing recorded";}
+        if(draft_.paths.size()>=jobs::PathsMax){raw_.clear();return "at most 16 patrol routes";}
+        jobs::Path p;p.id=nextId('r');route::Route r;r.name="Path";r.points=route::fit(raw_);
+        try{p.points=route::encode(r);}catch(const std::exception& e){raw_.clear();return std::string("the patrol route was not kept: ")+e.what();}
+        auto d=route::decode(p.points);if(!d){raw_.clear();return "the patrol route could not be read back";}
+        p.decoded=d->points;remember();draft_.paths.push_back(p);raw_.clear();changed();
+        return "recorded patrol route "+p.id+": "+metres(route::length(p.decoded))+", "+std::to_string(p.decoded.size())+" points (a spawn's option move.route names it)";}
     if(raw_.size()<2){raw_.clear();return "the line is too short: nothing recorded";}
     remember();
     try{setLine(raw_);}catch(const std::exception& e){undo_.pop_back();raw_.clear();return std::string("the line was not kept: ")+e.what();}
     raw_.clear();changed();
     return "line recorded: "+metres(route::length(draft_.line->decoded))+", "+std::to_string(draft_.line->decoded.size())+" points";
+}
+std::string Editor::optionValue(int64_t option,int64_t value) const {
+    const auto* d=trapopts::at(size_t(std::max<int64_t>(option,0)));if(!d||value<0)return {};
+    switch(d->type){
+    case trapopts::Type::Enum:{const auto v=trapopts::values(*d);return size_t(value)<v.size()?v[size_t(value)]:std::string();}
+    case trapopts::Type::Bool:return value==0?"false":value==1?"true":"";
+    case trapopts::Type::Id:return value>=1&&size_t(value)<=draft_.paths.size()?draft_.paths[size_t(value-1)].id:std::string();
+    case trapopts::Type::Int:return std::to_string(value);}
+    return {};
 }
 bool Editor::when(jobs::Trigger& t,int64_t on,int64_t which,int64_t seconds,std::string& why) const {
     if(on<0||on>int64_t(OnLast)){why="the condition is 0 to 5";return false;}
@@ -333,13 +365,18 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     // ---- Line ----
     if(v=="rec"){
         const std::string what=w.size()>1?w[1]:"";
+        if(what=="path"){if(recording_)return result(refuse("already recording"));
+            if(auto no=unplaced(h);!no.empty())return result(refuse(no));
+            if(draft_.paths.size()>=jobs::PathsMax)return result(refuse("at most 16 patrol routes"));
+            raw_.clear();recording_=true;recordingPath_=true;rawAt_=0;sample(h,now);
+            return result(done("recording a patrol route: walk it, then stop"));}
         if(what=="start"){if(recording_)return result(refuse("already recording"));
             if(auto no=unplaced(h);!no.empty())return result(refuse(no));
             raw_.clear();if(draft_.line)raw_=draft_.line->decoded;
-            recording_=true;rawAt_=0;sample(h,now);
+            recording_=true;recordingPath_=false;rawAt_=0;sample(h,now);
             return result(done(draft_.line?"recording: the line goes on from its end":"recording: walk or drive the line, then stop"));}
         if(what=="stop"){if(!recording_)return result(refuse("not recording"));sample(h,now+route::Recorder::MinGapMs);
-            auto l=stopRecording();return result(draft_.line&&l.rfind("line recorded",0)==0?done(l):refuse(l));}
+            auto l=stopRecording();return result(l.rfind("line recorded",0)==0||l.rfind("recorded patrol route",0)==0?done(l):refuse(l));}
         if(what=="undo"){
             std::vector<jobs::Point>* p=recording_?&raw_:(draft_.line?&draft_.line->decoded:nullptr);
             if(!p||p->size()<2)return result(refuse("no line to undo"));
@@ -427,7 +464,8 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         if(!k||*k<0||*k>=int64_t(spawnKinds()))return result(refuse("which kind (0 to "+std::to_string(spawnKinds()-1)+")"));
         const auto* info=spawnkinds::at(size_t(*k));
         if(auto no=spawnUnavailable(size_t(*k));!no.empty())return result(refuse(std::string(info->name)+": not available: "+no));
-        if(!c||*c<1||*c>int64_t(spawnkinds::CountMax))return result(refuse("a spawn has 1 to "+std::to_string(spawnkinds::CountMax)));
+        const int64_t most=int64_t(std::min(spawnkinds::CountMax,info->limit));   // the kind's own ceiling (a ghost 1, gazers 256)
+        if(!c||*c<1||*c>most)return result(refuse(std::string("a spawn of ")+info->name+" has 1 to "+std::to_string(most)));
         if(!b||*b<0||*b>2||!spawnkinds::allows(*info,spawnkinds::Behaviour(*b)))return result(refuse(std::string(info->name)+" cannot "+(b&&*b>=0&&*b<=2?spawnkinds::behaviourName(spawnkinds::Behaviour(*b)):"do that")));
         if(!r||*r<0||*r>int64_t(spawnkinds::SpreadMax))return result(refuse("the spread is 0 to 500 m"));
         jobs::Action a;a.kind=jobs::ActionKind::Spawn;a.spawn=info->name;a.count=unsigned(*c);a.behaviour=spawnkinds::Behaviour(*b);
@@ -447,6 +485,39 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     if(v=="rain"){auto s=n(1);if(!s||*s<int64_t(jobs::RainMin)||*s>int64_t(jobs::RainMax))return result(refuse("timefall lasts 10 to 600 s"));
         jobs::Action a;a.kind=jobs::ActionKind::Rain;a.seconds=unsigned(*s);a.where=jobs::Where::Team;
         jobs::Trigger g;g.actions.push_back(a);return result(trigger(g,w,2,h));}
+    if(v=="spawnopt"){
+        // spawnopt TRIGGER OPTION VALUE: TRIGGER 0 the last with a spawn; OPTION a name or the table's index; VALUE the
+        // text, or for the pickers a number (an enum's index, a path's number, -1 or "-": back to the default).
+        if(w.size()!=4)return result(refuse("spawnopt TRIGGER OPTION VALUE"));
+        auto t=n(1);if(!t||*t<0||size_t(*t)>draft_.triggers.size())return result(refuse("there is no such trigger"));
+        jobs::Action* a=nullptr;std::string id;
+        if(*t==0){for(auto& g:draft_.triggers)for(auto& x:g.actions)if(x.kind==jobs::ActionKind::Spawn){a=&x;id=g.id;}}
+        else for(auto& x:draft_.triggers[size_t(*t-1)].actions)if(x.kind==jobs::ActionKind::Spawn&&!a){a=&x;id=draft_.triggers[size_t(*t-1)].id;}
+        if(!a)return result(refuse(*t?"trigger "+std::to_string(*t)+" has no spawn":"no spawn trap yet"));
+        const auto oi=number(w[2]);const trapopts::Def* d=oi?trapopts::at(size_t(std::max<int64_t>(*oi,0))):trapopts::find(w[2]);
+        if(!d||(oi&&*oi<0))return result(refuse("no such option"));
+        std::string value=w[3];const auto vi=number(value);
+        if(value=="-"||(vi&&*vi==-1))value.clear();
+        else if(vi&&d->type==trapopts::Type::Enum){value=optionValue(int64_t(trapopts::indexOf(d->name)),*vi);if(value.empty())return result(refuse(std::string(d->name)+": no value "+w[3]));}
+        else if(vi&&d->type==trapopts::Type::Id){if(*vi<1||size_t(*vi)>draft_.paths.size())return result(refuse("there is no patrol route "+w[3]));value=draft_.paths[size_t(*vi-1)].id;}
+        auto o=a->options;const std::string name=d->name;const bool route=name=="move.route"||name=="move.mode";
+        auto drop=[&](const std::string& k){for(size_t i=0;i<o.set.size();++i)if(o.set[i].first==k){o.set.erase(o.set.begin()+long(i));return;}};
+        if(value.empty()){drop(name);if(route){drop("move.route");drop("move.mode");}}   // a route and its mode go together
+        else{if(auto why=trapopts::put(o,name,value);!why.empty())return result(refuse(why));
+            if(name=="move.route")trapopts::put(o,"move.mode","route");
+            if(name=="move.mode"&&value!="route")drop("move.route");}
+        std::vector<std::string> paths;for(auto& p:draft_.paths)paths.push_back(p.id);
+        if(auto why=trapopts::check(o,a->spawn,a->behaviour,&paths);!why.empty())return result(refuse(name=="move.mode"&&value=="route"?"choose the patrol route with move.route (it sets the mode)":why));
+        remember();a->options=o;changed();
+        const auto no=trapopts::unbuilt(o,a->spawn,a->behaviour);
+        return result(done(id+": "+d->name+(value.empty()?" back to its default":"="+value)+(no.empty()?"":" ("+no+": the trap is refused when it fires)")));}
+    if(v=="pathmode"){auto x=n(1),m=n(2);if(!x||*x<1||size_t(*x)>draft_.paths.size())return result(refuse("there is no such patrol route"));
+        if(!m||*m<0||*m>2)return result(refuse("the mode is 0 loop, 1 pingpong, 2 once"));
+        remember();auto& p=draft_.paths[size_t(*x-1)];p.mode=jobs::PathMode(*m);changed();return result(done("patrol route "+p.id+": "+jobs::pathModeName(p.mode)));}
+    if(v=="pathdel"){auto x=n(1);if(!x||*x<0||size_t(*x)>draft_.paths.size()||draft_.paths.empty())return result(refuse("there is no such patrol route"));
+        const size_t i=*x?size_t(*x-1):draft_.paths.size()-1;const std::string id=draft_.paths[i].id;
+        for(auto& g:draft_.triggers)for(auto& a:g.actions)if(a.options.get("move.route")==id)return result(refuse("trigger "+g.id+"'s spawn walks "+id+": change its move.route first"));
+        remember();draft_.paths.erase(draft_.paths.begin()+long(i));changed();return result(done("patrol route "+id+" deleted"));}
     if(v=="trigdel"){auto x=n(1);if(!x||*x<0||size_t(*x)>draft_.triggers.size()||draft_.triggers.empty())return result(refuse("there is no such trigger"));
         const size_t i=*x?size_t(*x-1):draft_.triggers.size()-1;remember();const std::string id=draft_.triggers[i].id;
         draft_.triggers.erase(draft_.triggers.begin()+long(i));changed();return result(done("trigger "+id+" deleted"));}
@@ -614,6 +685,10 @@ std::string Editor::body(const Here& h) const {
                     if(!no.empty())b+=" (not available: "+no+")";else if(const auto* k=spawnkinds::at(size_t(p.value)))b+=std::string(": ")+k->what;}
                 else if(p.name=="behaviour")b+=std::string(" ")+spawnkinds::behaviourName(spawnkinds::Behaviour(std::clamp<int64_t>(p.value,0,2)));
                 else if(p.name=="when")b+=std::string(" ")+onName(unsigned(p.value));
+                else if(p.name=="option"&&x.verb=="spawnopt"){if(const auto* d=trapopts::at(size_t(std::max<int64_t>(p.value,0))))b+=std::string(" ")+d->name+": "+d->what;}
+                else if(p.name=="value"&&x.verb=="spawnopt"&&x.params.size()==3){const auto v=optionValue(x.params[1].value,p.value);
+                    b+=p.value<0?" (its default)":v.empty()?" (not a value of this option)":" "+v;}
+                else if(p.name=="mode"&&x.verb=="pathmode")b+=std::string(" ")+jobs::pathModeName(jobs::PathMode(std::clamp<int64_t>(p.value,0,2)));
                 else if(p.name=="on")b+=std::string(" ")+RuleOn[std::clamp<int64_t>(p.value,0,3)];
                 else if(p.name=="modes")b+=p.value==0?" convoy":p.value==1?" race":p.value==2?" both":p.value==3?" race, hostile":" all three";
                 else if(p.name=="draft")b+=p.value>=1&&size_t(p.value)<=drafts_.size()?" "+drafts_[size_t(p.value-1)]:" (none saved)";
@@ -624,7 +699,9 @@ std::string Editor::body(const Here& h) const {
         switch(Page(page_)){
         case Page::Job:b+="id "+(j.id.empty()?std::string("not published"):j.id+" v"+std::to_string(j.version))+(j.text.empty()?"":" | "+j.text.substr(0,60))+"\n";break;
         case Page::Line:
-            if(recording_)b+="Recording: "+metres(recorded())+", "+std::to_string(raw_.size())+" samples\n";
+            if(!j.paths.empty()){b+=std::to_string(j.paths.size())+" patrol routes";for(auto& p:j.paths)b+=" | "+p.id+" "+metres(route::length(p.decoded))+" "+jobs::pathModeName(p.mode);b+="\n";}
+            if(recording_&&recordingPath_)b+="Recording a patrol route: "+metres(recorded())+", "+std::to_string(raw_.size())+" samples\n";
+            else if(recording_)b+="Recording: "+metres(recorded())+", "+std::to_string(raw_.size())+" samples\n";
             else if(j.line)b+="Line "+metres(route::length(j.line->decoded))+", "+std::to_string(j.line->decoded.size())+" points, "+std::to_string(j.line->width)+" m wide, "+(j.line->mustFollow?"must follow":"a guide")+", grace "+std::to_string(j.line->grace)+" s\n";
             else b+="No line yet\n";
             break;
@@ -655,6 +732,7 @@ std::vector<Mark> Editor::marks(const Here& h) const {
     for(auto& c:draft_.checkpoints)v.push_back({c.at,c.name.empty()?c.id:c.name});
     for(auto& a:draft_.areas)if(a.circle)v.push_back({a.at,"Area "+a.id});
     for(auto& t:draft_.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::BossTrap||a.kind==jobs::ActionKind::MuleTrap||a.kind==jobs::ActionKind::Spawn)v.push_back({a.at,"Trap "+t.id});
+    for(auto& p:draft_.paths)if(!p.decoded.empty())v.push_back({p.decoded.front(),"Route "+p.id});
     if(recording_&&!raw_.empty())v.push_back({raw_.back(),"Recording"});
     if(h.known)std::stable_sort(v.begin(),v.end(),[&](const Mark& a,const Mark& b){return route::ground(a.at,h.at)<route::ground(b.at,h.at);});
     if(v.size()>MarksMax)v.resize(MarksMax);
