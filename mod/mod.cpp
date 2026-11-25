@@ -56,6 +56,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "groundz.h"
 #include "mule_goal.h"
 #include "multitarget.h"
+#include "writewatch.h"
 #include "orders.h"
 #include "orderload.h"
 #include "story.h"
@@ -1858,6 +1859,111 @@ struct Runtime final:ds::Transport {
         const bool first=w.at1&&now>=w.at1,last=now>=w.at5;if(!first&&!last)return;
         for(auto e:w.members)note(("AITARGET "+std::string(last?"5 s":"1 s")+" after, group "+std::to_string(w.group)+" body "+std::to_string(w.body)+" member"+mod::multitarget::describe(mod::multitarget::readMind(*sampler,sampler->base,e),sampler->base,targetBodies)+"\n").c_str());
         if(last)aiTargetWatch.reset();else w.at1=0;
+    }
+    // Write watch, lab tooling (writewatch.h, research/write-watch.md): `watch ADDR [LEN] [w|rw|x] [SECS] [HITS]` arms a
+    // debug register on every thread of the game, `watch off|list`, `watchreport`. The handler only counts into the
+    // engine's table; new rows, timeouts and the hit limit are told here twice a second.
+    mod::writewatch::Controller writeWatch{mod::writewatch::engine::table()};
+    uint64_t writeWatchAt=0,writeWatchTold=0,writeWatchImageSize=0;bool writeWatchRunning=false;
+    mod::writewatch::Format writeWatchFormat(){
+        mod::writewatch::Format f;f.module=mod::writewatch::engine::module;
+        if(!sampler)return f;
+        if(!writeWatchImageSize){uint32_t pe=0,size=0;   // SizeOfImage from the image's own PE header
+            if(sampler->read(sampler->base+0x3c,&pe,4)&&pe<0x1000&&sampler->read(sampler->base+pe+0x50,&size,4))writeWatchImageSize=size;}
+        f.image=sampler->base;f.imageSize=writeWatchImageSize;return f;}
+    std::optional<uint64_t> writeWatchAddress(const mod::writewatch::Where& w,std::string& why){
+        namespace ww=mod::writewatch;namespace sr=mod::spawnreg;namespace mt=mod::multitarget;
+        uint64_t start=0;
+        switch(w.base){
+        case ww::Base::Raw:start=w.value;break;
+        case ww::Base::Image:start=sampler->base+w.value;break;
+        case ww::Base::Porter:start=anchorNow().entity;if(!start){why="no porter";return std::nullopt;}break;
+        case ww::Base::Member:{
+            const auto& gs=spawnReg.groups();uint32_t key=w.group;
+            if(w.last){key=0;for(const auto& [k,g]:gs)if(g.state==sr::State::Alive)key=std::max(key,k);
+                if(!key){why="no live registry group";return std::nullopt;}}
+            auto g=gs.find(key);
+            if(g==gs.end()||g->second.state!=sr::State::Alive){why="group "+std::to_string(key)+" is not a live registry group";return std::nullopt;}
+            std::optional<mod::bossstate::Snapshot> snap;
+#ifndef MOD_FAKE_NETWORK
+            try{snap=mod::bossstate::read(*sampler,anchorNow().entity);}catch(const std::exception&){}
+#endif
+            const auto places=memberPlaces(key,g->second,snap);
+            if(w.member>=places.size()||!places[w.member].first){why="group "+std::to_string(key)+" "+g->second.p.kind+" has no member "+std::to_string(w.member)+" with an actor ("+std::to_string(places.size())+" listed)";return std::nullopt;}
+            const uint64_t actor=places[w.member].first;
+            if(!w.entity){start=actor;break;}
+            const auto* k=mod::spawnkinds::find(g->second.p.kind);
+            if(k&&k->family==sr::Family::Boss){if(snap)for(const auto& a:snap->actors)if(a.address==actor)start=a.entity;}
+            else start=mt::actorEntity(*sampler,actor);
+            if(!start){why="member "+std::to_string(w.member)+" of group "+std::to_string(key)+" has no entity (not realized)";return std::nullopt;}
+            break;}
+        case ww::Base::Body:{
+            const auto anchor=anchorNow();
+            if(w.index==0){start=anchor.entity;if(!start){why="no porter";return std::nullopt;}break;}
+            // As targetinfo numbers them: the other-player bodies nearest the porter first.
+            mt::Vec3 porter{0,0,0};if(anchor.pose.available)porter={anchor.pose.position[0],anchor.pose.position[1],anchor.pose.position[2]};
+            std::vector<std::pair<double,uint64_t>> bodies;
+            for(const auto& [label,e]:playerBodies()){const auto t=mt::readTarget(*sampler,sampler->base,e,label);
+                bodies.push_back({t.position?std::hypot((*t.position)[0]-porter[0],(*t.position)[1]-porter[1],(*t.position)[2]-porter[2]):1e18,e});}
+            std::stable_sort(bodies.begin(),bodies.end(),[](const auto& a,const auto& b){return a.first<b.first;});
+            if(w.index>bodies.size()){why="no body "+std::to_string(w.index)+" ("+std::to_string(bodies.size())+" other-player bodies)";return std::nullopt;}
+            start=bodies[w.index-1].second;break;}
+        case ww::Base::Gazer:case ww::Base::Hunter:{
+            if(!cache.available){why="the porter's place is unknown";return std::nullopt;}
+            const std::array<double,3> porter{cache.local.position[0],cache.local.position[2],cache.local.position[1]};   // presence axes to the game's
+            const auto v=ww::gazers(*sampler,porter,w.base==ww::Base::Hunter);
+            if(w.index>=v.size()){why="no "+std::string(w.base==ww::Base::Hunter?"hunting":"resting")+" gazer "+std::to_string(w.index)+" ("+std::to_string(v.size())+" live)";return std::nullopt;}
+            start=v[w.index].actor;
+            note(("WATCH "+std::string(w.base==ww::Base::Hunter?"hunter ":"gazer ")+std::to_string(w.index)+": actor "+mod::bosstrap::hexText(start)+" state "+std::to_string(v[w.index].state)+" at "+std::to_string(int(v[w.index].distance))+" m\n").c_str());
+            break;}
+        case ww::Base::Hit:{
+            const auto r=writeWatch.reg(w.index,w.reg);
+            if(!r){why="slot "+std::to_string(w.index)+" has no hit yet";return std::nullopt;}
+            start=*r;break;}
+        }
+        return ww::follow(start,w.steps,[this](uint64_t at,uint64_t& v){return sampler->read(at,&v,8);},why);
+    }
+    void writeWatchCleared(unsigned slot,const std::string& why){
+        note(("WATCH slot "+std::to_string(slot)+" cleared ("+why+"): its table follows\n").c_str());
+        for(const auto& l:writeWatch.report(slot,writeWatchFormat()))note((l+"\n").c_str());}
+    void runWriteWatch(const mod::writewatch::Command& c){
+        namespace ww=mod::writewatch;
+        if(!c.error.empty()){note(("WATCH refused: "+c.error+"\n").c_str());return;}
+        if(c.verb==ww::Verb::Report){for(const auto& l:writeWatch.report(c.slot,writeWatchFormat()))note((l+"\n").c_str());return;}
+        if(c.verb==ww::Verb::List){for(const auto& l:writeWatch.list(mod::nowMs(),ww::engine::status()))note((l+"\n").c_str());return;}
+        if(c.verb==ww::Verb::Off){const auto v=writeWatch.off(c.slot);
+            if(v.empty()){note("WATCH off: nothing armed\n");return;}
+            ww::engine::want(writeWatch.desired());for(auto i:v)writeWatchCleared(i,"off");return;}
+        ww::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();
+#ifdef COOP_RELEASE
+        g.release=true;
+#endif
+        g.engine=ww::engine::available(g.engineWhy);
+        if(auto why=ww::refusal(g);!why.empty()){note(("WATCH refused: "+why+"\n").c_str());return;}
+        if(!sampler){note("WATCH refused: no reader\n");return;}
+        std::string why;const auto at=writeWatchAddress(c.arm.where,why);
+        if(!at){note(("WATCH refused: "+c.arm.where.text+": "+why+"\n").c_str());return;}
+        if(auto bad=ww::check(*at,c.arm.len,c.arm.type);!bad.empty()){note(("WATCH refused: "+c.arm.where.text+" = "+mod::bosstrap::hexText(*at)+": "+bad+"\n").c_str());return;}
+        uint64_t value=0;
+        if(!sampler->read(*at,&value,c.arm.len)){note(("WATCH refused: "+c.arm.where.text+" = "+mod::bosstrap::hexText(*at)+" is unreadable\n").c_str());return;}
+        const auto r=writeWatch.arm(c.arm,*at,value,mod::nowMs(),c.arm.where.text);
+        if(!r.slot){note(("WATCH refused: "+r.why+"\n").c_str());return;}
+        ww::engine::want(writeWatch.desired());
+        std::ostringstream o;o<<"WATCH slot "<<*r.slot<<" armed: "<<c.arm.where.text<<" = "<<ww::where(*at,writeWatchFormat())<<" ("<<mod::bosstrap::hexText(*at)<<") len "<<c.arm.len
+            <<" "<<ww::typeName(c.arm.type)<<" value "<<mod::bosstrap::hexText(value)<<" for "<<c.arm.secs<<" s or "<<c.arm.hits<<" hits; every thread within "<<ww::SweepMs<<" ms\n";
+        note(o.str().c_str());
+    }
+    void tickWriteWatch(uint64_t now){
+        namespace ww=mod::writewatch;
+        if(now<writeWatchAt)return;writeWatchAt=now+ww::NewLinesEveryMs;
+        for(const auto& l:writeWatch.fresh(writeWatchFormat()))note((l+"\n").c_str());
+        const auto gone=writeWatch.expire(now);
+        if(!gone.empty()){ww::engine::want(writeWatch.desired());for(const auto& [slot,why]:gone)writeWatchCleared(slot,why);}
+        const auto s=ww::engine::status();
+        if(s.applied&&s.applied!=writeWatchTold&&s.applied==writeWatch.desired().generation){writeWatchTold=s.applied;
+            std::ostringstream o;o<<"WATCH registers "<<(writeWatch.any()?"set":"cleared")<<" on "<<s.threads<<" threads (generation "<<s.applied<<", failed "<<s.failed<<", foreign "<<s.foreign<<")\n";note(o.str().c_str());}
+        if(writeWatchRunning&&!s.running)note("WATCH handler removed: no debug register of ours is left on any thread\n");
+        writeWatchRunning=s.running;
     }
     // The spawn mode (the Strandbox open, or a job under way; config spawn_preload): every spawnable kind's files loaded at
     // its start with their pools sized up front (spawn_pool, spawn_boss_pool) and held until it ends; then, or at a world
@@ -9779,7 +9885,7 @@ struct Runtime final:ds::Transport {
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif
-                tickAiTargetWatch(now);tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);tickBtAreas(now,gameContext);}
+                tickAiTargetWatch(now);tickWriteWatch(now);tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);tickBtAreas(now,gameContext);}
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
 #ifdef MOD_FAKE_NETWORK
             // The fake world has no cargo calls, so nothing there takes puppet.cargo. It takes the one line whose effect is
@@ -9839,6 +9945,7 @@ struct Runtime final:ds::Transport {
                 if(auto n=mod::multitarget::parseInfo(text,mod::runStamp())){
                     if(config.puppetProbe&&!cargoCommand.empty())runTargetInfo(*n);else note("TARGETINFO refused: needs puppet_probe (the lab's command files)\n");}
                 if(auto a=mod::multitarget::parseTarget(text,mod::runStamp()))runAiTarget(*a,gameContext);
+                if(auto c=mod::writewatch::parse(text,mod::runStamp()))runWriteWatch(*c);
                 if(auto t=mod::spawnreg::parseTrapLife(text,mod::runStamp())){if(config.puppetProbe&&!cargoCommand.empty())runTrapLife(*t);}
                 if(const auto mode=mod::spawnreg::parseSpawnMode(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("SPAWNMODE refused: needs puppet_probe (the lab's command files)\n");
@@ -10533,6 +10640,8 @@ struct Runtime final:ds::Transport {
     }
     ~Runtime() {
         running=false;if(ticker.joinable())ticker.join();if(worker.joinable())worker.join();
+        // Debug registers of the write watch cleared on every thread and its handler removed before this module goes.
+        mod::writewatch::engine::shutdown();
         // The weapon slot overflow's detours point into this module: the game's bytes go back before it unloads, then a
         // moment for a job thread still inside allocate(). Overflow slots in use stay (their memory is not the module's).
         if(mod::whaleclamp::installed())mod::whaleclamp::uninstall();
