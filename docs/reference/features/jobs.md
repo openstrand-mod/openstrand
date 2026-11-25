@@ -734,12 +734,15 @@ Ids (`checkpoints`, `areas`, `stages`, `triggers`): 1..16 of `a-z 0-9 _ -`, uniq
 
 Objectives (one kind key each): `{"reach": [ids], "order": true, "by": "any"|"all"}`, `{"follow": true}` (needs a
 route), `{"deliver": {"cases": 1..40, "to": "finish"|checkpoint id}}`, `{"defeat": trigger id}` (a trigger with a
-`boss_trap` or `arena` action), `{"survive": {"seconds": 1..43200, "in": area id or null}}`, `{"hold": {"area": id,
+`boss_trap` or `arena` action, or in format 3 a `spawn`: done once every group of its traps is beaten, read from the
+registry as `Sample::spawns`; a release or a lifetime's end is not a defeat), `{"survive": {"seconds": 1..43200, "in": area id or null}}`, `{"hold": {"area": id,
 "players": 1..32, "seconds": 1..43200}}`, `{"story": true}` (a story job only: exactly one, in its first stage).
 
 `when` (one condition key): `{"enter": area}`, `{"leave": area}`, `{"checkpoint": id}`, `{"stage": id, "at":
 "start"|"end"}`, `{"after": seconds, "since": "start"|"stage"}`, `{"down": true}`, `{"caught": true}`,
-`{"cases_below": 1..40}`.
+`{"cases_below": 1..40}`, and in format 3 `{"cleared": trigger id}` (another trigger with a `spawn`: true once every
+group of its traps in this game is beaten, waves and respawns included; the runner takes it only for a trap this run set
+off; a server's replay of a track does not see it).
 
 Actions (one kind key and `"where": "self"|"team"|"one"`, default `self`): `{"message": text 1..120}`, `{"marker":
 {"at", "seconds": 5..600}}` (message tier), `{"rain": {"seconds": 10..600}}` (weather), `{"alarm": true}` (enemies: every
@@ -929,7 +932,9 @@ porter stands):
 | `dry`, `back`, `goto` | the dry run, its end, the test-mode teleport to the start (`puppet.ride goto`) |
 | `save`, `copy`, `publish` | `jobs\draft-SLUG.dsjob.json`; the `DSJ1-` string; `job-publish` with the job token (the server's id goes to the draft that was published; a draft opened, made or forked since keeps its own) |
 
-WHEN: 0 enter an area, 1 leave an area, 2 reach a checkpoint, 3 after S seconds from the start, 4 down, 5 caught;
+WHEN: 0 enter an area, 1 leave an area, 2 reach a checkpoint, 3 after S seconds from the start, 4 down, 5 caught, 6 a
+spawn trap cleared (WHICH: its trigger's number, 0 the last spawn trap; format 3); `defeat N`: the managed stage's
+`defeat` of trigger N's trap (0 the last trap; again: taken out);
 WHICH: the area's or checkpoint's number (0 the last placed). AT: 0 here, N at checkpoint N. Each trigger is `who:
 first`, `once: true`; ids `t1`, `t2`, ... never reused while their item exists.
 

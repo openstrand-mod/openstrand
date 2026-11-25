@@ -85,7 +85,8 @@ struct Zone { Point at;unsigned radius=10; };
 enum class Rule : uint8_t { Corridor, NoVehicles, TimeLimit, MinCases, NoDeath, NoDown, NoCaught, NoFastTravel };
 const char* ruleName(Rule);
 struct Restriction { Rule rule=Rule::NoVehicles;On on=On::Fail;bool team=false;unsigned seconds=0,cases=0,penalty=0; };
-enum class WhenKind : uint8_t { Enter, Leave, Checkpoint, StageStart, StageEnd, After, Down, Caught, CasesBelow };
+// Cleared (format 3): every group of a trigger's spawn traps beaten (its waves and respawns too; spawnreg TrapState).
+enum class WhenKind : uint8_t { Enter, Leave, Checkpoint, StageStart, StageEnd, After, Down, Caught, CasesBelow, Cleared };
 struct When { WhenKind kind=WhenKind::Enter;std::string ref;unsigned seconds=0;bool sinceStage=false;unsigned cases=0; };
 // Action kinds (named, never command lines). BossTrap is the design's boss trap at a place, by the open-world spawner:
 // a catcher ("catcher" any kind, "octopus", "quad") runs (spawners.h catcherat, inside a loaded BT area); a titan or a
@@ -242,6 +243,10 @@ struct Sample {
     // entry reads `fight` and `bossLife` (one trap, as before).
     struct ArenaSeen { std::optional<bool> fight;std::optional<float> life; };
     std::map<unsigned,ArenaSeen> arenas;
+    // Spawn traps by trigger index: every group of the trigger's spawn actions beaten in this game (spawnreg TrapState;
+    // never by a release or a lifetime's end). Read by the `cleared` trigger and a `defeat` of a spawn trap.
+    struct SpawnSeen { bool cleared=false; };
+    std::map<unsigned,SpawnSeen> spawns;
 };
 // What one call asks of the caller: lines to tell, actions to run (the glue maps them through jobaction.h), events to
 // send to the convoy, the run's end.

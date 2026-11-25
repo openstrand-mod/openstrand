@@ -61,7 +61,9 @@ inline const Def* table(size_t& n){
         {"until.seconds",Type::Int,"",1,43200,nullptr,"","given back after this many seconds",""},
         {"until.far",Type::Int,"",10,5000,nullptr,"","given back once every porter is this far (m)",""},
         {"respawn.seconds",Type::Int,"",1,3600,nullptr,"","comes back this long after it is gone (s)",""},
-        {"respawn.times",Type::Int,"",1,1000,nullptr,"","at most so many times",""},
+        {"respawn.times",Type::Int,"",1,1000,nullptr,"","at most so many times (1 when only respawn.seconds is given)",""},
+        {"wave.count",Type::Int,"",2,100,nullptr,"","so many waves of the group, one after the other",""},
+        {"wave.every",Type::Int,"",1,3600,nullptr,"","seconds between waves (30 when only wave.count is given)",""},
         {"games",Type::Enum,"each|trigger|nearest|rival",0,0,nullptr,"","which players' games make it",""},
         {"range",Type::Int,"",10,5000,"300","","a convoy member's game makes it within this distance (m)",""},
         {"style",Type::Enum,"instant|native",0,0,nullptr,"","appears at once, or the game's own way",""},
@@ -146,6 +148,7 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
         if(!takes(*d,kind))return name+" is not an option of "+kind+" (only "+(*d->kinds?d->kinds:d->family)+")";}
     if(o.has("move.radius")&&b!=spawnkinds::Behaviour::Hold)return "move.radius is for hold";
     if(o.has("move.route")!=(o.get("move.mode")=="route"))return "move.mode route and move.route go together";
+    if(o.has("wave.every")&&!o.has("wave.count"))return "wave.every needs wave.count";
     if(paths&&o.has("move.route")){bool found=false;for(auto& p:*paths)found|=p==o.get("move.route");
         if(!found)return "move.route: path "+o.get("move.route")+" does not exist";}
     return {};
@@ -159,6 +162,7 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
 //   aware, move.mode (route, follow), move.route, move.engage: the walking kinds (soldiers, MULEs, Demens): their AI
 //                put to sleep (calm, woken inside engage) or alerted for the porter (alert), their walk given forced
 //                destinations along the route, after the porter, or round a small hold loop
+//   until.*, respawn.*, wave.*   any asset: the registry's lifetime, respawn and waves; until.after=run the job glue's
 inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::Behaviour b){
 #ifdef MUTANT_TRAPOPT_UNBUILT_RUNS
     (void)o;(void)kind;(void)b;return {};   // the mutant: an option that is not built is ignored
@@ -169,6 +173,7 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name=="ground")built=value=="keep"&&listed("gazer,jellyfish,btarea,cliff,cliff_ww2,cliff_vn",kind);
         else if(name=="weather")built=value=="off"&&listed("titan,whale,octopus,quad,ghost",kind);
         else if(name=="aware"||name=="move.mode"||name=="move.route"||name=="move.engage")built=listed(Walking,kind);   // the walking kinds' AI (spawnreg.h patrols, mod.cpp)
+        else if(name.rfind("until.",0)==0||name.rfind("respawn.",0)==0||name.rfind("wave.",0)==0)built=true;
         else if(name=="yaw")built=listed("gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,tank,plane_ww1,plane_ww2,plane_vn",kind);
         if(!built){const Def* d=find(name);
             const bool other=name=="move.radius"||name=="ground"||name=="weather"||name=="yaw";
