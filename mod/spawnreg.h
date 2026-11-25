@@ -22,9 +22,11 @@
 //     fight in a Game Over is ended before the load by the lab titans' watch (bosstrap.h GameOverWatch: bossapi's fights
 //     are spawner lines' keyed fights).
 //
-// Lab (puppet.cargo, stamped): `spawn KIND N X Y Z [hold|roam|toward] [spread M] [yaw DEG] [tag K] [force] STAMP`,
+// Lab (puppet.cargo, stamped): `spawn KIND N X Y Z [hold|roam|toward] [spread M] [yaw DEG] [tag K] [force] [NAME=VALUE...] STAMP`
+// (NAME=VALUE: the trap options of trapopts.h, as a job's spawn posts them),
 // `spawned STAMP`, `despawn KEY|all STAMP`, `despawn tag K STAMP` (a job trap's groups: jobaction.h).
 #include "spawnkinds.h"
+#include "trapopts.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -44,10 +46,12 @@ constexpr uint32_t TagMax=0xffffff;
 enum class Result:uint8_t {Ok,Waiting,Refused};
 enum class State:uint8_t {Queued,Placing,Alive,Releasing,Gone,Refused};
 const char* name(State);
+// kind: the asset (assets.h): a boss or enemy kind today; a structure or prop family later gets its own Backend.
 struct Placement {std::string kind;Vec3 at{};uint32_t count=1;double spread=-1;Behaviour behaviour=Behaviour::Roam;float yaw=0;
     std::string owner="lab";   // spread < 0: the kind's default; owner: "lab", "tag:K" (a job trap), "editor"
     bool force=false;          // lab only (`spawn ... force`, owner "lab"): a kind refused in this build is placed anyway, for probes
-    bool zGiven=true;};        // false: `spawn KIND N X Y` without Z (the caller snaps the point to the ground under it; at[2] 0 until then)
+    bool zGiven=true;          // false: `spawn KIND N X Y` without Z (the caller snaps the point to the ground under it; at[2] 0 until then)
+    trapopts::Options options;};   // the trap's options (`name=value` words); place() refuses one not built (trapopts::unbuilt)
 struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0,coming=0;uint64_t since=0,retry=0,releasing=0;
     uint64_t asked=0;bool told=false;};   // asked: the first step that saw it (its 'ready in N ms'), told: said
 // One family's spawner, as the caller provides it.
@@ -172,7 +176,8 @@ Vec3 leashHome(const Vec3& point,size_t index,size_t count);
 // Each point on the ground under it (groundz.h; the hint: its own height); a point with no hit keeps its height.
 using GroundFn=std::function<std::optional<double>(double x,double y,double hint)>;
 std::vector<Vec3> onGround(std::vector<Vec3> points,const GroundFn&);
-std::vector<LeashMove> leash(const Vec3& point,const std::vector<std::optional<Vec3>>& at);
+// radius: how far a member may walk from its home before it is moved back (a trap's move.radius); 0: LeashM.
+std::vector<LeashMove> leash(const Vec3& point,const std::vector<std::optional<Vec3>>& at,double radius=0);
 // `scenefog off|on STAMP`: true for off (the placed fights' own weather kept off), false for on; nullopt: not this line.
 std::optional<bool> parseSceneFog(const std::string&,const std::string& stamp);
 // `spawnpreload KIND[,KIND...] STAMP`: the kinds whose files are loaded ahead of their groups (unknown names kept: the caller says why).

@@ -128,6 +128,14 @@ static void tokensAndPolicy(){
      const auto doc=world::jobdoc::parse(spawned("soldier"));CHECK(doc.tier=="enemies"&&doc.traps.items().size()==1&&doc.traps.items()[0].string()=="spawn"&&doc.canonical.rfind("{\"format\":2,",0)==0);
      sp.policy("job_actions=boss");sp.now+=60000;CHECK(!sp.publish(spawned("titan"),st).get("id").string().empty());
      auto old=spawned("soldier");old.set("format",1);sp.now+=60000;CHECK(sp.call("POST","job-publish",object({{"job",old}}),st).status==400);}   // a spawn needs format 2
+    // Trap options (format 3, ../mod/trapopts.h): the server reads them with the same parser, keeps them in the canonical
+    // form and refuses them in a format 2 document.
+    {Server sp;auto st=sp.token("ann");sp.policy("job_actions=enemies");
+     auto d=document();d.set("format",3);
+     d.set("triggers",json::parse(R"([{"id":"t1","when":{"after":10},"do":[{"spawn":{"kind":"soldier","count":6,"at":[10,0,5],"behaviour":"hold","options":{"move":{"radius":12},"life":150}}}]}])"));
+     const auto doc=world::jobdoc::parse(d);CHECK(doc.canonical.rfind("{\"format\":3,",0)==0&&doc.canonical.find("\"options\":{\"move\":{\"radius\":12},\"life\":150}")!=std::string::npos);
+     CHECK(!sp.publish(d,st).get("id").string().empty());
+     auto two=d;two.set("format",2);sp.now+=60000;CHECK(sp.call("POST","job-publish",object({{"job",two}}),st).status==400);}
     // Every policy setting survives the world's existing save path and rejects invalid values.
     World restored;restored.restore(tiers.w.snapshot());CHECK(restored.policy().jobFallback=="on"&&restored.policy().jobActions=="message");
     auto policy=s.w.policy();for(const char* bad:{"jobs=bad","job_actions=voidout","job_saves=yes","job_board=no","job_fallback=yes"}){bool refused=false;try{setPolicy(policy,bad);}catch(...){refused=true;}CHECK(refused);}
