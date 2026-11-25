@@ -69,7 +69,7 @@ HOTLOAD_DLL = build/modfeat-test-a.dll build/modfeat-test-b.dll build/modfeat-te
 .PHONY: hotload-test hotload-windows-test
 # The spawn registry held by the module across real reloads (hotload_spawn_test.cpp), and a module build that does not
 # park the registry when it goes (MUTANT_MODFEAT_REGISTRY_NOT_PARKED: the test must fail on it).
-HOTLOAD_SPAWN_SRC = hotload_spawn_test.cpp hotload_host.cpp hotload.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp discovery.cpp ../core/core.cpp
+HOTLOAD_SPAWN_SRC = hotload_spawn_test.cpp hotload_host.cpp hotload.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp discovery.cpp ../core/core.cpp bodypool.cpp
 HOTLOAD_SPAWN_HEADERS = hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h spawnreg.h spawnkinds.h trapopts.h assets.h bossfront.h bossplace.h bossapi.h
 HOTLOAD_SPAWN_MUTANTS = HOTLOAD_NO_TAKEBACK SPAWNFRONT_STALE SPAWNFRONT_LEND_NOTHING BOSSFRONT_STALE BOSSFRONT_LEND_NOTHING
 build/hotload-spawn-test: $(HOTLOAD_SPAWN_SRC) $(HOTLOAD_SPAWN_HEADERS) | build
@@ -112,7 +112,7 @@ spawnfront-test: build/spawnfront-test
 test: spawnfront-test
 # The catcher bosses' Director across a reload (bossfront_test.cpp): its wire form, a Director lent to a module and
 # reloaded every few steps, and a module holding the registry and the Director together, step for step like the resident.
-BOSSFRONT_SRC = bossfront_test.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp discovery.cpp ../core/core.cpp
+BOSSFRONT_SRC = bossfront_test.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp discovery.cpp ../core/core.cpp bodypool.cpp
 BOSSFRONT_MUTANTS = BOSSFRONT_ASKED_LOST BOSSFRONT_STALE BOSSFRONT_LEND_NOTHING BOSSPLACE_DIVE_IGNORED
 build/bossfront-test: $(BOSSFRONT_SRC) bossfront.h bossplace.h bossapi.h spawnfront.h spawnwire.h trapwants.h spawnreg.h spawnkinds.h trapopts.h assets.h modfeat_abi.h | build
 	$(CXX) $(FLAGS) $(BOSSFRONT_SRC) -o $@
