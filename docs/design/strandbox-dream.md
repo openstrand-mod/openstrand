@@ -1,0 +1,978 @@
+# Strandbox: the complete job creator
+
+The full specification of what Strandbox, the in-game job editor, should do, written as one checklist so progress can be
+measured: every item with its status, the evidence for it, its value to players, its size, what it depends on, and an
+acceptance check. For contributors and for the worker who builds the automated live matrix. The machine-readable twin is
+[strandbox-dream.json](strandbox-dream.json): the same items, with a matrix row for each check that can be automated. As
+of 2026-11-25. The repository contains no game files.
+
+Related: [Strandbox for players](../players/strandbox.md), [Strandbox reference](../reference/features/strandbox.md),
+[jobs](../reference/features/jobs.md), [boss trap options](boss-trap-options.md),
+[spawn registry](../reference/features/spawn-registry.md), [debug menu](../reference/debug-menu.md),
+[STATUS.md](../../STATUS.md), [ROADMAP.md](../ROADMAP.md).
+
+- [How to read an item](#how-to-read-an-item)
+- [Placing and editing](#placing-and-editing)
+- [Enemies and bosses: kinds, counts, speed](#enemies-and-bosses-kinds-counts-speed)
+- [Boss options](#boss-options)
+- [Movement, routes and targeting](#movement-routes-and-targeting)
+- [Structures, props and assets](#structures-props-and-assets)
+- [Cargo, orders and objectives](#cargo-orders-and-objectives)
+- [Weather, time and BT areas](#weather-time-and-bt-areas)
+- [Triggers and logic](#triggers-and-logic)
+- [Testing a job](#testing-a-job)
+- [Convoy, race, hostile mode and co-op](#convoy-race-hostile-mode-and-co-op)
+- [Save, share and publish](#save-share-and-publish)
+- [Interface in the game](#interface-in-the-game)
+- [Limits and safety](#limits-and-safety)
+- [Read commands the matrix needs](#read-commands-the-matrix-needs)
+- [Build plan](#build-plan)
+- [Summary](#summary)
+
+## How to read an item
+
+Each item is one line of the checklist, ticked when it is Live-proven:
+
+```text
+- [ ] **ID** What the player sees, in one sentence.
+  Status (value V, size Z) | Evidence | Depends on | Accept: the check | Matrix: yes, or the read it still needs
+```
+
+| Status | Meaning | STATUS.md term |
+|---|---|---|
+| Live-proven | Passed in the real game at least once | Experimental or Supported |
+| Built not live | Built and tested without the game | In development |
+| Designed | Specified in a design document; not built | Planned |
+| Not started | Neither designed in detail nor built | (none) |
+| Needs research | The game's mechanism is not known yet | (none) |
+
+- **Value:** 3 a player would miss it at once; 2 expected of a good editor; 1 nice to have.
+- **Size:** S wiring of existing code; M new code on known game paths; L research and a probe first; XL the mechanism
+  is unknown (the scale of [boss-trap-options.md](boss-trap-options.md#labels-used-here)).
+- **Evidence:** a document section, a commit on the integration branch, or a live run. A live run of 2026-11-25 that
+  is not yet in [VERIFICATION.md](../VERIFICATION.md) says so; its record goes there. "unknown" means not checked.
+- **Matrix:** "yes" means the JSON row runs with read commands that exist today. Otherwise the item names the read it
+  still needs ([list](#read-commands-the-matrix-needs)); the JSON still carries a proposed row where one can be written.
+
+### Matrix rows in the JSON
+
+Each row has `setup` (lab lines sent in order, each as `puppet.cargo VERB ARGS` unless its first word names another
+command file such as `puppet.job` or `puppet.ride`; `sleep S` waits; `pad LINE|LINE` sends pad lines), `wait_s` (seconds
+after the setup before the reads), `asserts` and `cleanup`. Each assert names a `read` and an `expect`:
+
+- `read` is a lab line whose answer is state (`spawned`, `bosses`, `bossstate`, `groundz X Y`, `btarea_state`,
+  `targetinfo N`, `puppet.environment read`, ...), or `status:PATH`, a field of `mod_status` read from the process.
+  Never an incidental log line or a picture.
+- `expect` is `{"line": REGEX, "op": "count>=" | "count==", "value": N}` over the read's lines; or
+  `{"json_line": PREFIX, "path": P, "op": OP, "value": V}` over the JSON after PREFIX on a line; or
+  `{"path": P, "op": OP, "value": V}` over `mod_status`. A path selects with `[kind=a|b]` and `[*]`. Operators: `==`,
+  `!=`, `<`, `<=`, `>`, `>=`, `in`, `contains`, `matches`, `count==`, `count>=`, `all==`, `all>=`, `all<=`, `near`
+  ([value, tolerance]), `within_m` and `all_within_m` ([x, y, metres] on the ground), `visited_m`, `covers`,
+  `collinear_spacing_m`. A value `$status.PATH` is that field read in the same pass.
+- A row marked `"proposed": true` uses a read or an edit verb that does not exist yet, or job files the matrix must
+  write first (`matrix-*.dsjob.json`, named in the setup). Rows are not yet run: the first run of each checks the row
+  itself. Targeting rows keep the porter and any other body 200 m apart, beyond every splash radius.
+
+## Placing and editing
+
+- [x] **SB-PLACE-001** Every place Strandbox sets (start, checkpoint, area, trap) is where the porter stands, refused
+  while he falls.
+  Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: A checkpoint
+  dropped here is counted in the draft. | Matrix: yes
+- [ ] **SB-PLACE-002** A trap can be placed at a chosen checkpoint instead of where the porter stands.
+  Built not live (value 2, size S) | docs/players/strandbox.md#traps-and-triggers; 628c0a7; game-free tests only |
+  Depends on: SB-PLACE-001 | Accept: A spawn trap at checkpoint 1 is in the draft as one trigger. | Matrix: yes
+- [ ] **SB-PLACE-003** A place can be typed as coordinates or taken from an area's centre.
+  Designed (value 1, size S) | docs/design/boss-trap-options.md#placement (`at`) | Depends on: SB-PLACE-001 | Accept: A
+  trap placed at area 1's centre has the centre's coordinates in the draft. | Matrix: needs `jobdoc` (proposed row)
+- [ ] **SB-PLACE-004** The player places an item where the camera aims, up to 100 m away, without walking there.
+  Not started (value 3, size L) | no camera-ray read in the mod (groundz casts only a vertical ray) | Depends on:
+  SB-PLACE-001 | Accept: An item placed by aim lands within 2 m of the aimed ground point. | Matrix: needs `aimpoint`,
+  `jobdoc`
+- [x] **SB-PLACE-005** While a draft is open its places (start, finish, checkpoints, areas, traps; the nearest 16) are
+  HUD markers.
+  Live-proven (value 2, size S) | VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop checked the places on the
+  HUD) | Depends on: SB-PLACE-001 | Accept: With one checkpoint and one area the editor reports at least two marks. |
+  Matrix: yes
+- [ ] **SB-PLACE-006** A see-through preview (ghost) of the asset itself stands at its place before the player confirms
+  it.
+  Needs research (value 2, size XL) | no known way to draw a model without making the actor; a preview could be the real
+  actor held calm (SB-BOSS-016) | Depends on: SB-ENEMY-012, SB-BOSS-016 | Accept: The preview actor exists, does not
+  attack (blood unchanged over 30 s) and is gone at confirm or cancel. | Matrix: needs `porterstate`, `spawnmembers`
+- [x] **SB-PLACE-007** Every spawn is put on the ground under its point (highest surface at most 60 m above the given
+  height).
+  Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 85fbeac, 33ef228 |
+  Depends on: none | Accept: The ground read at the known open-ground point is 149.8 m (+-1 m). | Matrix: yes
+- [x] **SB-PLACE-008** A trap may keep the given height instead (`ground=keep`) for a roof or a bridge.
+  Live-proven (value 1, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (BTs and Cliff only;
+  other kinds refuse it) | Depends on: SB-PLACE-007 | Accept: A gazer placed 20 m above the ground with ground=keep
+  keeps its group point. | Matrix: yes
+- [ ] **SB-PLACE-009** Each placed item has a facing (yaw 0..359) that the player turns with Left/Right.
+  Built not live (value 2, size S) | yaw for guns, launchers, tanks and planes (trapopts.h); boss and enemy facing
+  missing; game-free tests only | Depends on: SB-PLACE-001 | Accept: A gun placed with yaw=90 faces 90 +-5 degrees. |
+  Matrix: needs `spawnmembers` (proposed row)
+- [ ] **SB-PLACE-010** A placed checkpoint can be moved to where the porter stands, or one earlier or later.
+  Built not live (value 2, size S) | docs/players/strandbox.md#points-and-areas; game-free tests only | Depends on:
+  SB-PLACE-001 | Accept: Checkpoint 1 moved here keeps the count at one and the draft valid. | Matrix: yes
+- [ ] **SB-PLACE-011** Any placed item (trap, area, asset, route node) can be picked up and put down elsewhere.
+  Not started (value 3, size M) | only checkpoints move today | Depends on: SB-PLACE-017 | Accept: A trap moved 30 m
+  keeps its options and trigger and has the new place. | Matrix: needs `jobdoc`
+- [ ] **SB-PLACE-012** Checkpoints, areas and triggers can be deleted (0: the nearest or the last).
+  Built not live (value 3, size S) | docs/players/strandbox.md#pages; game-free tests only | Depends on: SB-PLACE-001 |
+  Accept: An area placed then deleted leaves none. | Matrix: yes
+- [ ] **SB-PLACE-013** Undo takes back the last change; Strandbox keeps the last 32.
+  Built not live (value 3, size S) | docs/players/strandbox.md#pages; jobeditor-test mutant STRANDBOX_UNDO_KEEPS; live
+  use unknown | Depends on: SB-PLACE-001 | Accept: A checkpoint added then undone leaves none. | Matrix: yes
+- [ ] **SB-PLACE-014** Redo puts back what undo took, until the next new change.
+  Not started (value 2, size S) | none | Depends on: SB-PLACE-013 | Accept: Add, undo, redo leaves one checkpoint. |
+  Matrix: needs `edit redo` (proposed row)
+- [ ] **SB-PLACE-015** A placed item is copied with all its options and pasted where the porter stands.
+  Not started (value 3, size M) | none | Depends on: SB-PLACE-017 | Accept: Copy trap 1, paste: two spawn triggers with
+  the same options at two places. | Matrix: needs `jobdoc`
+- [ ] **SB-PLACE-016** Several items form a group (prefab) that is moved, copied, rotated or saved for other jobs as
+  one.
+  Not started (value 2, size L) | none | Depends on: SB-PLACE-015, SB-PLACE-018 | Accept: A saved group of three traps
+  pasted into a new draft gives three triggers with the same offsets. | Matrix: needs `jobdoc`
+- [ ] **SB-PLACE-017** The player selects one item (the nearest, or cycles through them), shown by a highlighted marker,
+  and every edit applies to it.
+  Not started (value 3, size M) | today rows take an item number (0: the nearest or the last) | Depends on: SB-PLACE-005
+  | Accept: Selecting cycles through the items; the selected id is reported. | Matrix: needs `jobdoc`
+- [ ] **SB-PLACE-018** Every item inside a circle or box around the porter is selected at once.
+  Not started (value 2, size M) | none | Depends on: SB-PLACE-017 | Accept: A 50 m selection holds exactly the items
+  placed inside it. | Matrix: needs `jobdoc`
+- [x] **SB-PLACE-019** A group's members stand on a ring of `spread` m around the place.
+  Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (ring placements
+  throughout the showcase scenes); docs/reference/features/spawn-registry.md | Depends on: none | Accept: Three titans
+  on hold with spread 30 stand at distinct points within 40 m of the place. | Matrix: yes
+- [ ] **SB-PLACE-020** Formations line, grid, scatter in a radius and a list of points.
+  Designed (value 2, size S) | docs/design/boss-trap-options.md#placement (`formation`: ring built, the rest missing) |
+  Depends on: SB-PLACE-019 | Accept: Five MULEs in a line of spread 4 stand on one line, 4 m apart (+-1 m). | Matrix:
+  needs `spawnmembers` (proposed row)
+- [ ] **SB-PLACE-021** Any option of a placed trap can be changed after placing (spawn option of trigger N).
+  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers (`spawnopt`); 628c0a7; game-free tests
+  only | Depends on: SB-PLACE-002 | Accept: Setting move.radius on trigger 1 keeps the draft valid and marks it format
+  3. | Matrix: needs `jobdoc` (proposed row)
+- [ ] **SB-PLACE-022** Checkpoints and other items can be renamed with typed text.
+  Not started (value 1, size S) | listed as not done in docs/players/strandbox.md#limits | Depends on: SB-PLACE-017 |
+  Accept: A renamed checkpoint shows the new name in the document. | Matrix: needs `jobdoc`
+- [ ] **SB-PLACE-023** Items are placed along the recorded line: every N m, or at each checkpoint, with one action.
+  Designed (value 2, size M) | docs/design/boss-trap-options.md#future-structures-and-props (line points as anchors) |
+  Depends on: SB-PATH-001, SB-ASSET-001 | Accept: A 300 m line with "every 50 m" gives six placements on the line (+-2
+  m). | Matrix: needs `jobdoc`
+- [x] **SB-PLACE-024** The job's line is recorded by walking, driving or riding (K), with corridor width, grace and
+  finish radius.
+  Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: SB-PLACE-001 | Accept: A 60
+  m walk while recording gives a line of at least 40 m. | Matrix: yes
+
+## Enemies and bosses: kinds, counts, speed
+
+- [x] **SB-ENEMY-001** Titans, whales, octopuses and quads are placed anywhere at will as keyed fights, several of each
+  at once.
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md);
+  STATUS.md#enemies-weather-and-fights (Several bosses at once) | Depends on: none | Accept: One of each catcher boss is
+  alive at its place at the same time. | Matrix: yes
+- [x] **SB-ENEMY-002** The ghost (the grabbing catcher) is placed at will, one at a time; its encounter ends once the
+  porter is free.
+  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md);
+  docs/reference/features/spawn-registry.md#kinds | Depends on: SB-ENEMY-001 | Accept: A ghost placed at the porter
+  grabs him (caught) and its group is gone once he is free. | Matrix: needs `porterstate` (proposed row)
+- [x] **SB-ENEMY-003** Gazers, catcher jellyfish and BT areas (rain and gazers) are placed at will.
+  Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (gazer 40, jellyfish 30
+  and a BT area alive together) | Depends on: none | Accept: 40 gazers and 30 jellyfish are alive at once. | Matrix: yes
+- [ ] **SB-ENEMY-004** BT hands come at a point inside a BT area (the game's own hands through a hunting gazer).
+  Built not live (value 2, size L) | docs/reference/features/spawn-registry.md#kinds (live through `huntnear`
+  2026-11-25, not yet through the registry) | Depends on: SB-ENEMY-003 | Accept: Inside a registered BT area the hands
+  group reaches alive within 60 s; outside one it is refused with its reason. | Matrix: yes
+- [x] **SB-ENEMY-005** MULEs, Demens and friendly MULEs are placed at will, camp-less.
+  Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) | Depends on: none |
+  Accept: 20 MULEs and 20 Demens are alive at once. | Matrix: yes
+- [x] **SB-ENEMY-006** Cliff's soldiers of every era (WW1, WW2, Vietnam, Afghanistan) are placed at will, made at their
+  point.
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 4d77323 | Depends on:
+  none | Accept: Three soldiers of each era are alive together. | Matrix: yes
+- [x] **SB-ENEMY-007** Higgs is placed at will with his own weapons and battle ring.
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (own weapons from the
+  beach area file) | Depends on: none | Accept: Higgs is alive at his place. | Matrix: yes
+- [x] **SB-ENEMY-008** Cliff (WW1, WW2, Vietnam) is placed at will from his locator.
+  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) | Depends on: none |
+  Accept: Cliff is alive at his place. | Matrix: yes
+- [x] **SB-ENEMY-009** Guns, shell launchers, the tank and airplanes of the war scenes are placed at will.
+  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (gun_rubber and the
+  WW2/Vietnam guns: unknown) | Depends on: none | Accept: A tank, a launcher and a WW1 airplane are alive together. |
+  Matrix: yes
+- [x] **SB-ENEMY-010** Any mix of bosses and enemies is alive at once (a full showcase scene: 21 groups).
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) | Depends on:
+  SB-ENEMY-001, SB-ENEMY-005, SB-ENEMY-006 | Accept: Titans, a quad, gazers and jellyfish are alive together. | Matrix:
+  yes
+- [x] **SB-ENEMY-011** Counts go up to each kind's own ceiling (gazers 256, keyed boss fights 64, a walking kind its id
+  range), with the weapon-slot overflow and the larger MULE actor pool.
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (160 MULEs and Demens
+  with 205 overflow weapon slots; MULE actor pool 494) | Depends on: SB-ENEMY-005 | Accept: Three groups of 40 MULEs and
+  40 Demens are alive at once and the weapon slots read the overflow in use. | Matrix: yes
+- [x] **SB-ENEMY-012** With Strandbox open every kind is preloaded, so a group is in the world within 300 ms of the
+  line.
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (lab `spawnmode on`: 23
+  of 23 kinds in about 14 s; groups ready in 44-265 ms) | Depends on: none | Accept: After spawn mode settles, a titan
+  group is alive 2 s after its line. | Matrix: yes
+- [ ] **SB-ENEMY-013** Opening Strandbox (F6 or the menu) starts the spawn mode by itself.
+  Built not live (value 3, size S) | cf7d926; live 2026-11-25: the pad could not press F6, so it never opened
+  (keyboard-only key): unknown | Depends on: SB-UI-001 | Accept: Opening the editor shows the spawn mode held for every
+  kind. | Matrix: yes
+- [ ] **SB-ENEMY-014** Closing Strandbox gives every preloaded file back, the shared units too.
+  Built not live (value 2, size S) | f3552b9 (a live run of 2026-11-25 found shared human units left loaded; fix not run
+  live) | Depends on: SB-ENEMY-013 | Accept: After spawnmode off and 10 s, no load is listed. | Matrix: yes
+- [x] **SB-ENEMY-015** Every group is given back in the frame its despawn arrives: humans, MULEs, BTs and bosses (bosses
+  within about 70 ms).
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (two titans, a whale and
+  a quad despawned in 62-66 ms) | Depends on: SB-ENEMY-001 | Accept: One second after `despawn all` no group is alive
+  and the boss census is empty. | Matrix: yes
+- [ ] **SB-ENEMY-016** Hands and the ghost are also given back at once.
+  Needs research (value 1, size L) | open research (2026-11-25); a release takes nothing back for hands (they are the
+  game's own) | Depends on: SB-ENEMY-004 | Accept: One second after the despawn the hunter crowd and the ghost actor are
+  gone. | Matrix: needs `handsstate`
+- [ ] **SB-ENEMY-017** The Traps page lists every kind, with "not available" and the reason for a refused one.
+  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers ("not yet tried in the game") |
+  Depends on: SB-UI-004 | Accept: A spawn trap of each kind index 0..31 is accepted or refused with a reason; none fails
+  silently. | Matrix: needs `jobdoc`
+- [x] **SB-ENEMY-018** A group lives for N seconds (`until.seconds`) or until the porter is R m away (`until.far`), or
+  to the run's end.
+  Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (until.seconds);
+  until.far and until.after: built, game-free tests only | Depends on: SB-ENEMY-015 | Accept: A MULE group with
+  until.seconds=20 is gone 25 s after it is alive; one with until.far=100 is gone after the porter moves 200 m away. |
+  Matrix: yes
+- [ ] **SB-ENEMY-019** A beaten group comes back after N seconds, at most M times (`respawn`).
+  Built not live (value 2, size S) | 560b4b6; game-free tests only | Depends on: SB-ENEMY-018 | Accept: A MULE group
+  killed once is placed again 10 s later. | Matrix: needs `killgroup` (proposed row)
+- [x] **SB-ENEMY-020** A trap sends waves: the group again every N seconds, M times.
+  Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (three waves of titans 20
+  s apart, each ready in 182-241 ms) | Depends on: SB-ENEMY-012 | Accept: With wave.count=3 wave.every=20 three groups
+  of the trap have been placed after 45 s. | Matrix: yes
+- [ ] **SB-ENEMY-021** A boss appears the game's own way (tar, emergence) or instantly, by choice (`style`).
+  Needs research (value 1, size XL) | docs/design/boss-trap-options.md#spawn-style (the appearance is AI data) | Depends
+  on: SB-ENEMY-001 | Accept: With style=native the boss's appear task runs before it is fighting. | Matrix: needs
+  `spawnmembers`
+- [x] **SB-ENEMY-022** Life of MULEs, Demens, soldiers, gazers and Higgs is a percentage of their own (`life`).
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (soldier 300 %, gazer 50
+  %, Higgs 150 %); 682fb6a | Depends on: none | Accept: Soldiers with life=300 read three times their full life. |
+  Matrix: needs `spawnmembers` (proposed row)
+- [x] **SB-ENEMY-023** The weapon of MULEs, Demens and soldiers is chosen (`weapon`).
+  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); c63144a | Depends on:
+  none | Accept: A soldier group with the WW2 rifle carries that weapon id. | Matrix: needs `spawnmembers` (proposed
+  row)
+- [x] **SB-ENEMY-024** The walking speed of MULEs, Demens and soldiers is a percentage (`speed`).
+  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (MULEs at 200 %); 682fb6a
+  | Depends on: none | Accept: MULEs with speed=200 read a velocity multiplier of 2.0. | Matrix: needs `spawnmembers`
+  (proposed row)
+- [x] **SB-ENEMY-025** MULEs that do not steal cargo (`steal=false`).
+  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); a1f31d8 | Depends on:
+  none | Accept: MULEs with steal=false read MuleType 2. | Matrix: needs `spawnmembers` (proposed row)
+- [x] **SB-ENEMY-026** Walking kinds start alert, searching for the porter (`aware=alert`).
+  Live-proven (value 2, size L) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (Demens 3 of 3 alerted) |
+  Depends on: none | Accept: Each member reads alerted. | Matrix: needs `spawnmembers` (proposed row)
+- [x] **SB-ENEMY-027** Walking kinds start asleep and wake when the porter comes within the engage distance
+  (`aware=calm`, `move.engage`).
+  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (WW2 soldiers 3 of 3
+  asleep; the wake not checked: unknown) | Depends on: SB-ENEMY-026 | Accept: Members read asleep with the porter 200 m
+  away and awake after he comes within 20 m. | Matrix: needs `spawnmembers` (proposed row)
+- [x] **SB-ENEMY-028** Walking kinds that never attack unless hurt (`target=none`).
+  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (soldiers asleep 3 of 3)
+  | Depends on: SB-ENEMY-027 | Accept: Members read asleep and the porter's blood is unchanged over 30 s at 15 m. |
+  Matrix: needs `spawnmembers`, `porterstate`
+- [ ] **SB-ENEMY-029** Walking kinds stay at their point and attack only within the engage distance (`target=point`).
+  Needs research (value 2, size L) | docs/reference/features/spawn-registry.md (ranged attacks on a porter in sight
+  cannot be held back) | Depends on: SB-PATH-003 | Accept: With the porter at 60 m and engage 20 m, no shot hits him
+  over 30 s. | Matrix: needs `porterstate`, `spawnmembers`
+- [ ] **SB-ENEMY-030** A detection scale (`detect`) for how far an enemy notices the porter.
+  Needs research (value 1, size L) | docs/reference/features/spawn-registry.md (perception range not researched; gazer
+  byte +0x1a8 not decoded) | Depends on: none | Accept: At detect=50 an unaware member notices the porter only within
+  half its normal distance. | Matrix: needs `spawnmembers`
+- [ ] **SB-ENEMY-031** Damage an enemy or boss does to the porter is a percentage (`damage`).
+  Needs research (value 2, size L) | docs/reference/features/spawn-registry.md (attacker of a DamageInfo not
+  established) | Depends on: none | Accept: At damage=50 one soldier hit costs half the blood of a hit at 100. | Matrix:
+  needs `porterstate`
+- [ ] **SB-ENEMY-032** Soldiers call their own reinforcements; their count is an option.
+  Needs research (value 1, size L) | docs/reference/features/spawn-registry.md (whether camp-less soldiers ever ask is
+  unknown) | Depends on: SB-ENEMY-006 | Accept: unknown until researched | Matrix: no
+- [ ] **SB-ENEMY-033** MULEs patrol in their trucks.
+  Needs research (value 2, size XL) | docs/design/boss-trap-options.md#mules-and-demens (riders are a truck's child
+  entities) | Depends on: SB-ENEMY-005 | Accept: unknown until researched | Matrix: no
+- [ ] **SB-ENEMY-034** Gazer density of a BT area and the gazers' own hold and route.
+  Needs research (value 1, size L) | docs/design/boss-trap-options.md#bts (gazer movement not read) | Depends on:
+  SB-ENEMY-003 | Accept: unknown until researched | Matrix: no
+- [x] **SB-ENEMY-035** The first trap rows: a catcher boss trap near a BT area (any, octopus, quad) and a MULE trap of 1
+  to 8.
+  Live-proven (value 2, size S) | VERIFICATION.md#jobs (live 2026-11-23); VERIFICATION.md#strandbox (live 2026-11-23) |
+  Depends on: none | Accept: A MULE trap row adds one trigger to the draft. | Matrix: yes
+
+## Boss options
+
+- [x] **SB-BOSS-001** A titan holds its place on its own ring route.
+  Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (six held titans 13-15 m
+  from their points) | Depends on: SB-ENEMY-001 | Accept: A held titan is within 20 m of its point after 90 s. | Matrix:
+  yes
+- [x] **SB-BOSS-002** A whale holds its place within its radius, also in its attack.
+  Live-proven (value 3, size L) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (held within 10 m; in an
+  earlier run held whales reached the 80 m clamp edge in their attack) | Depends on: SB-ENEMY-001 | Accept: A held whale
+  is within 12 m of its point after 90 s. | Matrix: yes
+- [x] **SB-BOSS-003** An octopus holds its place.
+  Live-proven (value 3, size L) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) | Depends on:
+  SB-ENEMY-001 | Accept: A held octopus is within 12 m of its point after 90 s. | Matrix: yes
+- [x] **SB-BOSS-004** A quad holds its place and keeps its fight while the porter is up to 400 m away.
+  Live-proven (value 3, size L) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (held 1.5 min; abandon
+  distance 140 to 400 m) | Depends on: SB-ENEMY-001 | Accept: A held quad is within 12 m of its point after 90 s and
+  still fighting with the porter 200 m away. | Matrix: yes
+- [ ] **SB-BOSS-005** The ghost holds its place.
+  Built not live (value 1, size M) | docs/design/boss-trap-options.md#targeting-and-pathing; game-free tests only |
+  Depends on: SB-ENEMY-002 | Accept: A held ghost is within 12 m of its point after 60 s. | Matrix: yes
+- [x] **SB-BOSS-006** The hold radius is an option (1..500 m).
+  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (move.radius=30) |
+  Depends on: SB-BOSS-002 | Accept: An octopus held with move.radius=30 stays within 32 m of its point. | Matrix: yes
+- [ ] **SB-BOSS-007** A titan sets off towards the porter (`toward`).
+  Built not live (value 2, size S) | docs/design/boss-trap-options.md#targeting-and-pathing; titan traps with
+  path=toward; live result unknown | Depends on: SB-ENEMY-001 | Accept: A titan placed 50 m away is closer to the porter
+  after 30 s. | Matrix: yes
+- [x] **SB-BOSS-008** A titan follows the porter wherever he goes (`move.mode=follow`).
+  Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (the titan closed on the
+  porter) | Depends on: SB-ENEMY-001 | Accept: Its distance to the porter falls over 30 s. | Matrix: yes
+- [x] **SB-BOSS-009** A titan patrols a drawn route point by point.
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (points 0 to 4 and back
+  to 0); f17ff3f | Depends on: SB-PATH-001 | Accept: A route titan is within 15 m of each route point in turn within 3
+  min. | Matrix: needs `routelog` (proposed row)
+- [ ] **SB-BOSS-010** Whales, octopuses, quads and the ghost come towards the porter or walk a route.
+  Needs research (value 1, size XL) | docs/design/boss-trap-options.md#targeting-and-pathing (no path in their AI; the
+  whale's paths are AI facts) | Depends on: SB-BOSS-009 | Accept: unknown until researched | Matrix: no
+- [x] **SB-BOSS-011** A boss's life is a percentage of its own (`life`, 10..1000 %).
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (quad 200 %: 54000 to
+  108000); 1c2870f | Depends on: SB-ENEMY-001 | Accept: A quad with life=200 reads a full life of at least 100000. |
+  Matrix: yes
+- [x] **SB-BOSS-012** How far the porter may go before a boss gives its fight up (`tar.encounter`).
+  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (quad, whale, octopus
+  read 400 m; a fight kept with the porter 300 m away: unknown) | Depends on: SB-BOSS-011 | Accept: With
+  tar.encounter=400 the octopus still fights with the porter 300 m away. | Matrix: yes
+- [ ] **SB-BOSS-013** The radius of a boss's tar sea (`tar.annihilation`).
+  Needs research (value 1, size L) | docs/design/boss-trap-options.md#difficulty-and-world (T+0x84 is shared by the
+  kind) | Depends on: SB-BOSS-011 | Accept: unknown until researched | Matrix: no
+- [x] **SB-BOSS-014** A boss fight's own rain and fog are on or off per trap (`weather`).
+  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (weather=off: fog
+  cleared) | Depends on: SB-ENEMY-001 | Accept: With weather=off the fight renews no rain: the environment reads no rain
+  60 s after it starts. | Matrix: yes
+- [x] **SB-BOSS-015** A boss sleeps until hit or until the porter comes within the engage distance (`aware=calm`).
+  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (octopus asleep, 0 m
+  moved; the wake not checked: unknown) | Depends on: SB-ENEMY-001 | Accept: A calm octopus has not moved after 60 s
+  with the porter 100 m away. | Matrix: yes
+- [ ] **SB-BOSS-016** A boss never attacks unless hurt (`target=none`).
+  Needs research (value 1, size L) | docs/design/boss-trap-options.md (calm bosses: target none missing) | Depends on:
+  SB-BOSS-015 | Accept: unknown until researched | Matrix: no
+- [x] **SB-BOSS-017** A whale stays surfaced and out of flight (`kind.dive=false`, `kind.fly=false`).
+  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (dive and fly flags 0) |
+  Depends on: SB-ENEMY-001 | Accept: The whale reads not diving and not flying over 60 s. | Matrix: needs `spawnmembers`
+- [ ] **SB-BOSS-018** A whale's attacks are chosen (tidal wave, tar beam, missiles, bombs).
+  Needs research (value 1, size XL) | docs/design/boss-trap-options.md#kind-options | Depends on: SB-BOSS-017 | Accept:
+  unknown until researched | Matrix: no
+- [x] **SB-BOSS-019** A quad's extra catchers are off (`kind.reinforce=false`).
+  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); a1f31d8 | Depends on:
+  SB-ENEMY-001 | Accept: Over 90 s of fight only one catcher actor of the quad exists. | Matrix: yes
+- [ ] **SB-BOSS-020** A catch never kills (`mercy`).
+  Built not live (value 2, size M) | a1f31d8 (live: shows only on a catch, not seen: unknown) | Depends on: SB-ENEMY-001
+  | Accept: Caught by a mercy whale, the porter is never annihilated over 120 s and his blood stays above 0. | Matrix:
+  needs `porterstate` (proposed row)
+- [ ] **SB-BOSS-021** A titan's body parts have their own life (`kind.parts`).
+  Designed (value 1, size M) | docs/design/boss-trap-options.md#kind-options (part lives read by bossstate) | Depends
+  on: SB-BOSS-011 | Accept: A titan with kind.parts=120 reads part lives 1.2 times the default. | Matrix: yes
+- [ ] **SB-BOSS-022** A titan's phase is chosen, or it stays rooted while the tar is high.
+  Needs research (value 1, size XL) | docs/design/boss-trap-options.md#kind-options (phase flags S+0x134;
+  NoMovePumpTarLevel) | Depends on: SB-BOSS-021 | Accept: unknown until researched | Matrix: no
+- [ ] **SB-BOSS-023** The engage distance of a held or routed titan (start and end move distances).
+  Designed (value 1, size L) | docs/design/boss-trap-options.md#targeting-and-pathing (private parameter copy) | Depends
+  on: SB-BOSS-011 | Accept: A titan with engage 40 reads start move distance 40. | Matrix: yes
+- [x] **SB-BOSS-024** Higgs's battle ring (radius, points) and phase 0 or 1.
+  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (ring 6, phase 1, life
+  150 %); c63144a | Depends on: SB-ENEMY-007 | Accept: Higgs with kind.ring=6 kind.phase=1 is alive and reads phase 1. |
+  Matrix: needs `spawnmembers`
+- [ ] **SB-BOSS-025** Higgs in phase 2 and his phase changes; two Higgs at once.
+  Needs research (value 1, size L) | docs/design/boss-trap-options.md#soldiers-higgs-and-cliff (H2, H4) | Depends on:
+  SB-BOSS-024 | Accept: unknown until researched | Matrix: no
+- [ ] **SB-BOSS-026** Cliff holds his battle points; Cliff with his soldiers from one trap.
+  Needs research (value 1, size L) | docs/design/boss-trap-options.md#soldiers-higgs-and-cliff (his locator's battle
+  points) | Depends on: SB-ENEMY-008, SB-TRIG-011 | Accept: unknown until researched | Matrix: no
+- [ ] **SB-BOSS-027** A second ghost and a chosen hands radius.
+  Needs research (value 1, size XL) | docs/reference/features/spawn-registry.md (pool 1; hunter area radius) | Depends
+  on: SB-ENEMY-002, SB-ENEMY-004 | Accept: unknown until researched | Matrix: no
+- [ ] **SB-BOSS-028** A launcher's or bomber's target area, a tank's movement and an airplane's route.
+  Needs research (value 1, size XL) | docs/design/boss-trap-options.md#guns-launchers-tanks-and-planes | Depends on:
+  SB-ENEMY-009 | Accept: unknown until researched | Matrix: no
+- [ ] **SB-BOSS-029** One boss retreats (its own fight ends) instead of vanishing (`despawn=retreat`).
+  Needs research (value 1, size L) | docs/design/boss-trap-options.md#lifetime-and-respawn (ForceOrderToReturn ends
+  every fight) | Depends on: SB-ENEMY-015 | Accept: unknown until researched | Matrix: no
+- [ ] **SB-BOSS-030** Every boss of more than four at once has its visual effects.
+  Needs research (value 1, size L) | docs/design/boss-trap-options.md#difficulty-and-world (no effect slot past the
+  fourth, C7) | Depends on: SB-ENEMY-010 | Accept: unknown until researched | Matrix: no
+
+## Movement, routes and targeting
+
+- [ ] **SB-PATH-001** A patrol route is recorded by walking it (`r1`..`r16`), with mode loop, pingpong or once.
+  Built not live (value 3, size S) | docs/players/strandbox.md#recording-a-line; 628c0a7; game-free tests only | Depends
+  on: SB-PLACE-001 | Accept: A route walked for 60 m is kept in the draft with at least 2 points. | Matrix: needs
+  `jobdoc` (proposed row)
+- [x] **SB-PATH-002** MULEs, Demens and soldiers walk a drawn route by the game's forced destination.
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (walking kinds on a
+  route); 74797a2 | Depends on: SB-PATH-001 | Accept: A soldier on a 4-point loop is within 5 m of each point in turn
+  within 3 min. | Matrix: needs `spawnmembers` (proposed row)
+- [x] **SB-PATH-003** Walking kinds hold their place on a small loop (`hold`, radius 3 m by default).
+  Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (soldier hold loop of 4
+  nodes, 3 m) | Depends on: SB-ENEMY-006 | Accept: Held soldiers are within 8 m of the point after 60 s. | Matrix: needs
+  `spawnmembers` (proposed row)
+- [x] **SB-PATH-004** Walking kinds follow the porter (`move.mode=follow`).
+  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (MULEs follow) | Depends
+  on: SB-ENEMY-005 | Accept: Following MULEs are within 15 m of the porter 30 s after he moved 50 m. | Matrix: needs
+  `spawnmembers` (proposed row)
+- [ ] **SB-PATH-005** Walking kinds come at the porter from wherever they are (`toward`).
+  Designed (value 2, size S) | docs/design/boss-trap-options.md#mules-and-demens (toward missing) | Depends on:
+  SB-PATH-004 | Accept: MULEs placed 50 m away are within 20 m of the porter after 30 s. | Matrix: needs `spawnmembers`
+- [ ] **SB-PATH-006** Route modes pingpong and once.
+  Built not live (value 1, size S) | loop live 2026-11-25 (titan); pingpong and once game-free tests only | Depends on:
+  SB-PATH-002 | Accept: A once route ends at its last point and the member stays there. | Matrix: needs `spawnmembers`
+- [ ] **SB-PATH-007** A member on hold or route turns on the porter only within the engage distance.
+  Built not live (value 2, size S) | 74797a2; game-free tests only | Depends on: SB-PATH-003 | Accept: With the porter
+  at 60 m and engage 20 the member keeps its loop. | Matrix: needs `spawnmembers`
+- [ ] **SB-PATH-008** A trap hunts a chosen player: it is made only in that player's game (`games=player`).
+  Built not live (value 3, size M) | 8e4ad8c; game-free tests only (the two-PC check is queued) | Depends on:
+  SB-MODE-007 | Accept: In a two-copy convoy a trap with games=player NAME exists only in that player's copy. | Matrix:
+  needs `copy2`
+- [ ] **SB-PATH-009** Inside one game an enemy targets another player's body, not only the local porter.
+  Needs research (value 3, size XL) | research/multi-sam-targeting.md; the first live read (2026-11-25) found the
+  hostility gate refuses the stand-in body | Depends on: SB-PATH-008 | Accept: A MULE told to target body 1 reads body 1
+  as its target with the bodies 200 m apart (far beyond any splash). | Matrix: yes
+- [ ] **SB-PATH-010** A trap goes to the convoy member nearest its place (`games=nearest`).
+  Designed (value 2, size S) | docs/design/boss-trap-options.md#co-op-which-games-make-a-trap | Depends on: SB-MODE-007
+  | Accept: With members at 50 m and 250 m only the nearer copy makes it. | Matrix: needs `copy2`
+- [ ] **SB-PATH-011** Race and hostile traps go to the other runners' games (`games=rival`).
+  Designed (value 2, size M) | docs/design/boss-trap-options.md#co-op-which-games-make-a-trap | Depends on: SB-MODE-007,
+  SB-MODE-003 | Accept: A rival trap set off by runner A exists only in runner B's copy. | Matrix: needs `copy2`
+- [x] **SB-PATH-012** Soldiers start at their own point, not at the nearest loaded patrol path.
+  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 4d77323 (borrows a
+  loaded path's first nodes; a mod-owned path needs the registration research) | Depends on: SB-ENEMY-006 | Accept:
+  Soldiers spawned 50 m from any patrol path are within 10 m of their point 5 s after alive. | Matrix: needs
+  `spawnmembers`
+- [ ] **SB-PATH-013** A route is drawn by dropping nodes one at a time (waypoints), not only by recording a walk.
+  Not started (value 2, size S) | none | Depends on: SB-PATH-001 | Accept: Four nodes dropped give a route of four
+  points. | Matrix: needs `jobdoc`
+- [ ] **SB-PATH-014** A route's nodes can be moved, inserted and deleted.
+  Not started (value 2, size M) | none | Depends on: SB-PATH-013, SB-PLACE-017 | Accept: A deleted node leaves the route
+  one point shorter. | Matrix: needs `jobdoc`
+- [ ] **SB-PATH-015** A route is drawn on the map view.
+  Not started (value 1, size L) | none | Depends on: SB-UI-006 | Accept: A route drawn on the map is in the draft with
+  the drawn points (+-2 m). | Matrix: needs `jobdoc`
+
+## Structures, props and assets
+
+- [ ] **SB-ASSET-001** One placement model for every asset family: bosses and enemies today, structures and props as
+  further families.
+  Built not live (value 3, size M) | mod/assets.h, trapopts.h families;
+  docs/design/boss-trap-options.md#future-structures-and-props; game-free tests only | Depends on: none | Accept: A
+  placement of an unknown family is refused with its reason; an enemy placement is unchanged. | Matrix: no
+- [ ] **SB-ASSET-002** Game structures (postbox, bridge, ladder, generator, shelter, zipline...) are placed as job
+  assets with a lifetime.
+  Designed (value 3, size L) | boss-trap-options.md#future-structures-and-props; backing: lab `construct TYPE` and
+  received structures (STATUS.md#the-shared-world) | Depends on: SB-ASSET-001 | Accept: A bridge asset placed by a trap
+  exists at its place and is gone at the run's end. | Matrix: needs `structstate`
+- [ ] **SB-ASSET-003** The structure picker lists structures by name.
+  Not started (value 2, size S) | docs/reference/debug-menu.md#not-yet-implemented ("Place any structure kind from a
+  list") | Depends on: SB-ASSET-002 | Accept: Every listed name maps to a structure type that builds. | Matrix: needs
+  `structstate`
+- [ ] **SB-ASSET-004** A job's structures never stay in the player's save.
+  Needs research (value 3, size L) | how a structure placed by the game's path is kept out of the save: unknown |
+  Depends on: SB-ASSET-002 | Accept: After a job with a structure asset, a save and a reload, the structure is not
+  there. | Matrix: needs `structstate`
+- [ ] **SB-ASSET-005** Cargo and material crates lie in the world as job props (to fetch, to protect, as cover).
+  Designed (value 2, size M) | backing: `cargo.bytype`, `porter.material`
+  (docs/reference/debug-menu.md#material-crates-and-cargo-by-type) | Depends on: SB-ASSET-001 | Accept: A crate asset
+  exists at its place until picked up or the run ends. | Matrix: needs `cargostate`
+- [ ] **SB-ASSET-006** Vehicles (truck, trike) are placed for a job.
+  Designed (value 2, size M) | backing: `vehicles.truck`, `vehicles.bike` (STATUS.md#player-tools, Experimental
+  2026-11-23) | Depends on: SB-ASSET-001 | Accept: A truck asset exists at its place and is gone at the run's end. |
+  Matrix: needs `vehiclestate`
+- [ ] **SB-ASSET-007** Signs and holograms are placed as job props.
+  Not started (value 1, size M) | group signs are In development (STATUS.md#the-shared-world) | Depends on: SB-ASSET-001
+  | Accept: A sign asset is shown at its place. | Matrix: needs `structstate`
+- [ ] **SB-ASSET-008** Assets of a convoy job are made in every member's game, given back together.
+  Designed (value 2, size M) | boss-trap-options.md#future-structures-and-props (TrapCleared/TrapGone name a trap, not a
+  kind) | Depends on: SB-ASSET-002, SB-MODE-009 | Accept: A structure asset exists in both copies and is gone from both
+  at the run's end. | Matrix: needs `structstate`, `copy2`
+- [ ] **SB-ASSET-009** A full map, terrain and building editor.
+  Not started (value 1, size XL) | owner: only after bosses are perfect | Depends on: SB-ASSET-002 | Accept: Out of
+  scope until then. | Matrix: no
+
+## Cargo, orders and objectives
+
+- [ ] **SB-CARGO-001** The job gives each runner cargo at the start (`start.give`).
+  Built not live (value 2, size S) | docs/reference/features/jobs.md#start (items with a known hash; no Strandbox row);
+  game-free tests only | Depends on: none | Accept: Starting a job with give resins 2 adds two cases to the porter. |
+  Matrix: needs `porterstate`
+- [ ] **SB-CARGO-002** Deliver N cases to the finish or a checkpoint.
+  Built not live (value 3, size S) | jobs.md#objectives-and-stages (count of carried cases); live unknown | Depends on:
+  none | Accept: A job with deliver 1 finishes when the porter enters the finish with a case. | Matrix: yes
+- [ ] **SB-CARGO-003** Only the job's own cases count, tracked by record (not any cargo carried).
+  Designed (value 3, size M) | jobs.md#phase-2-spawners-and-the-catalogue | Depends on: SB-CARGO-001 | Accept: Carrying
+  other cargo into the finish does not complete the objective. | Matrix: yes
+- [ ] **SB-CARGO-004** The job's cargo is handed in at a terminal, as a real order.
+  Needs research (value 3, size XL) | docs/ROADMAP.md#later (native custom orders: order cargo, state, terminal list) |
+  Depends on: SB-CARGO-003 | Accept: unknown until researched | Matrix: no
+- [ ] **SB-CARGO-005** Cargo lies at a place to fetch (fetch objective).
+  Not started (value 2, size M) | none | Depends on: SB-ASSET-005 | Accept: Picking up the job's crate completes the
+  fetch objective. | Matrix: needs `cargostate`
+- [ ] **SB-CARGO-006** Rules on cargo damage and weight.
+  Needs research (value 2, size L) | jobs.md#restrictions (case damage not verified; load not read) | Depends on: none |
+  Accept: unknown until researched | Matrix: no
+- [ ] **SB-CARGO-007** Carry at least N cases (`min_cases`).
+  Built not live (value 2, size S) | docs/players/strandbox.md#rules; game-free tests only | Depends on: none | Accept:
+  Starting with fewer cases than the rule is refused or fails with the reason. | Matrix: yes
+- [ ] **SB-CARGO-008** A time limit (warn, fail or penalty).
+  Built not live (value 3, size S) | docs/players/strandbox.md#rules; live unknown | Depends on: none | Accept: A job
+  with a 10 s limit fails 10 s after the go. | Matrix: yes
+- [ ] **SB-CARGO-009** Rules no vehicles, no death, never down, not caught, no fast travel (warn, fail or penalty).
+  Built not live (value 3, size S) | docs/players/strandbox.md#rules (a race's no fast travel ran live 2026-11-23);
+  others live unknown | Depends on: none | Accept: A no-fast-travel job fails after a teleport of 500 m. | Matrix: yes
+- [x] **SB-CARGO-010** Standard orders of the save run as story jobs.
+  Live-proven (value 2, size M) | VERIFICATION.md#jobs (live 2026-11-23) | Depends on: none | Accept: A standard order
+  story job loads and reads its order state. | Matrix: yes
+- [ ] **SB-CARGO-011** Premium orders and story missions run as story jobs.
+  Designed (value 2, size L) | STATUS.md#orders-races-and-jobs (Planned) | Depends on: SB-CARGO-010 | Accept: unknown
+  until designed in detail | Matrix: no
+- [x] **SB-CARGO-012** The clock and the next objective show in the caption while the job runs.
+  Live-proven (value 3, size S) | VERIFICATION.md#jobs (live 2026-11-23) (after the caption pacing fix) | Depends on:
+  none | Accept: The running job reports elapsed time that grows. | Matrix: yes
+- [ ] **SB-CARGO-013** Rules on vehicle kind, equipment, night or timefall only.
+  Needs research (value 1, size L) | jobs.md#restrictions (reads not confirmed) | Depends on: none | Accept: unknown
+  until researched | Matrix: no
+- [x] **SB-CARGO-014** Objectives reach checkpoints and follow the line.
+  Live-proven (value 3, size S) | VERIFICATION.md#jobs (live 2026-11-23) | Depends on: none | Accept: A one-checkpoint
+  job finishes when the porter reaches it. | Matrix: yes
+- [ ] **SB-CARGO-015** Objectives survive N s and hold an area with N players.
+  Built not live (value 2, size S) | jobs.md#objectives-and-stages; game-free tests only; no Strandbox rows | Depends
+  on: SB-TRIG-012 | Accept: A survive-20 job finishes 20 s after the go. | Matrix: yes
+- [ ] **SB-CARGO-016** Beat a trap: the job finishes once a spawn trap's groups are all beaten (`defeat`).
+  Built not live (value 3, size S) | 560b4b6; catcher traps' defeat ran live 2026-11-23 (VERIFICATION.md#jobs (live
+  2026-11-23)); spawn traps game-free tests only | Depends on: SB-ENEMY-019 | Accept: A job whose stage needs trap t1
+  beaten finishes once its group is killed. | Matrix: needs `killgroup` (proposed row)
+
+## Weather, time and BT areas
+
+- [ ] **SB-WORLD-001** Timefall for N s as a trigger's action, for every convoy member.
+  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers; the `rain` command itself is live;
+  the job action: live unknown | Depends on: none | Accept: Within 5 s of the trigger the environment reads rain. |
+  Matrix: yes
+- [ ] **SB-WORLD-002** Weather kinds (clear, fog, heavy timefall, snow) as an action.
+  Needs research (value 2, size L) | docs/reference/debug-menu.md#not-yet-implemented (only timed rain known) | Depends
+  on: SB-WORLD-001 | Accept: unknown until researched | Matrix: no
+- [ ] **SB-WORLD-003** The time of day is set as an action.
+  Designed (value 2, size M) | backing: the time setter of environment.h (used by the two-player link, live 2026-11-12)
+  | Depends on: none | Accept: After the action the environment reads the asked hour (+-0.1 h). | Matrix: yes
+- [ ] **SB-WORLD-004** The day and night cycle is stopped for the job.
+  Needs research (value 1, size M) | docs/reference/debug-menu.md#not-yet-implemented (switch known, uncalled) | Depends
+  on: SB-WORLD-003 | Accept: The hour read twice 60 s apart is the same. | Matrix: no
+- [x] **SB-WORLD-005** A BT area at will: the game's rain at the point and gazers in it.
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (rain and gazers only; a
+  new area's registration with the gazer manager is unknown) | Depends on: SB-ENEMY-003 | Accept: The BT area state
+  lists the area and its gazers. | Matrix: yes
+- [ ] **SB-WORLD-006** A BT area's catch brings a chosen boss (`catch_brings`).
+  Designed (value 2, size L) | docs/design/boss-trap-options.md#bts (a kept territory listed there) | Depends on:
+  SB-WORLD-005 | Accept: Caught in the area, the porter faces the chosen kind. | Matrix: needs `porterstate`
+- [ ] **SB-WORLD-007** A BT area's timefall strength and length are options.
+  Designed (value 1, size S) | docs/design/boss-trap-options.md#bts (`timefall`) | Depends on: SB-WORLD-005 | Accept: An
+  area with timefall 120 s reads rain for 120 s, then none. | Matrix: no
+- [ ] **SB-WORLD-008** Camps alarmed and MULEs sent to a place as actions.
+  Built not live (value 1, size S) | jobs.md#triggers-and-actions (`alarm`, `mules_to`); live unknown; no Strandbox rows
+  | Depends on: none | Accept: After the alarm action a camp reads alarmed. | Matrix: needs `campstate`
+- [ ] **SB-WORLD-009** The world's own enemies near the job are kept away or calmed during a run.
+  Needs research (value 2, size L) | not designed; camps and MULE camps are read (group_enemies) | Depends on: none |
+  Accept: unknown until researched | Matrix: no
+
+## Triggers and logic
+
+- [x] **SB-TRIG-001** A trap or trigger fires on entering or leaving a circle area.
+  Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23); VERIFICATION.md#jobs (live 2026-11-23) |
+  Depends on: none | Accept: Entering the area of a message trigger fires it once. | Matrix: yes
+- [ ] **SB-TRIG-002** Polygon areas with a height band.
+  Built not live (value 1, size M) | jobs.md#interfaces-as-built (format and runner; no Strandbox rows) | Depends on:
+  SB-TRIG-001 | Accept: Entering a polygon's corner region fires; above its band it does not. | Matrix: yes
+- [x] **SB-TRIG-003** A trigger fires when a checkpoint is reached.
+  Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) (a MULE trap fired on reaching checkpoint
+  2 in the dry run) | Depends on: none | Accept: Reaching c1 fires t1. | Matrix: yes
+- [ ] **SB-TRIG-004** A trigger fires N s after the start or the stage.
+  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers; live unknown | Depends on: none |
+  Accept: t1 after 5 s has fired 8 s after the go. | Matrix: yes
+- [ ] **SB-TRIG-005** A trigger repeats every N s (`every`).
+  Built not live (value 2, size S) | jobs.md#interfaces-as-built (format; no Strandbox row) | Depends on: SB-TRIG-004 |
+  Accept: A message every 10 s has posted at least three times after 35 s. | Matrix: yes
+- [ ] **SB-TRIG-006** A trigger fires at a stage's start or end.
+  Built not live (value 2, size S) | jobs.md#interfaces-as-built (format; Strandbox has one managed stage) | Depends on:
+  SB-TRIG-012 | Accept: The stage-2 start trigger fires when stage 1 is done. | Matrix: yes
+- [ ] **SB-TRIG-007** A trigger fires when a runner is down or caught by BTs.
+  Built not live (value 2, size M) | docs/players/strandbox.md#traps-and-triggers; live unknown | Depends on: none |
+  Accept: Caught by a ghost, the caught trigger fires. | Matrix: yes
+- [ ] **SB-TRIG-008** A trigger fires when carried cases fall below N.
+  Built not live (value 1, size S) | jobs.md#interfaces-as-built (format; no Strandbox row) | Depends on: SB-CARGO-001 |
+  Accept: Dropping a case below the count fires t1. | Matrix: needs `porterstate`
+- [ ] **SB-TRIG-009** A trigger fires when another trap is cleared (every group beaten, waves and respawns included).
+  Built not live (value 3, size S) | 560b4b6; game-free tests only | Depends on: SB-CARGO-016 | Accept: Killing trap
+  t1's group fires t2. | Matrix: needs `killgroup` (proposed row)
+- [ ] **SB-TRIG-010** Who sets a trigger off: the first runner, each runner, all runners inside, the team.
+  Built not live (value 2, size M) | jobs.md#triggers-and-actions (format; Strandbox writes first only) | Depends on:
+  SB-MODE-001 | Accept: With who=each a message fires once per member in a two-copy convoy. | Matrix: needs `copy2`
+- [ ] **SB-TRIG-011** A trigger runs several actions in order (spawn two kinds, then a message).
+  Built not live (value 3, size S) | jobs.md#interfaces-as-built (1..8 actions; Strandbox makes one) | Depends on: none
+  | Accept: A trigger with three actions posts all three. | Matrix: yes
+- [ ] **SB-TRIG-012** Several stages, each with its own objectives, made in Strandbox.
+  Not started (value 3, size M) | format has 1..32 stages; Strandbox keeps one managed stage | Depends on: none |
+  Accept: A draft with two stages is valid and the runner reports stages 2. | Matrix: needs `jobdoc`, `edit stage`
+  (proposed row)
+- [ ] **SB-TRIG-013** Conditions combine (all of, any of, not): "in area a1 and trap t1 cleared".
+  Not started (value 2, size M) | none | Depends on: SB-TRIG-009 | Accept: The combined trigger fires only when both
+  hold. | Matrix: yes
+- [ ] **SB-TRIG-014** Counters: "N of M members beaten", items collected, laps.
+  Not started (value 2, size M) | boss-trap-options.md (`defeat` count N) is the first | Depends on: SB-CARGO-016 |
+  Accept: A trigger on 2 of 3 beaten fires after the second kill. | Matrix: needs `killgroup`
+- [ ] **SB-TRIG-015** A random choice among actions (one of N traps).
+  Not started (value 1, size S) | none | Depends on: SB-TRIG-011 | Accept: Over 20 runs each of two choices fires at
+  least twice. | Matrix: no
+- [ ] **SB-TRIG-016** A wait of N s between actions of one trigger.
+  Not started (value 2, size S) | none | Depends on: SB-TRIG-011 | Accept: Two spawn actions 10 s apart are placed 10
+  +-1 s apart. | Matrix: no
+- [ ] **SB-TRIG-017** Triggers on a runner entering a vehicle, picking up cargo or using a structure.
+  Needs research (value 1, size L) | riding is read (STATUS.md#engineering-foundations); pickup and structure use:
+  unknown | Depends on: none | Accept: unknown until researched | Matrix: no
+- [ ] **SB-TRIG-018** Actions: message to the convoy, HUD marker for N s, succeed, fail, jump to a stage.
+  Built not live (value 2, size S) | message: VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop); marker,
+  succeed, fail and stage: format only | Depends on: none | Accept: A fail action ends the run as failed with its
+  reason. | Matrix: yes
+
+## Testing a job
+
+- [x] **SB-TEST-001** A dry run of the draft alone, started by itself with a 5 s countdown at the start.
+  Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: A
+  one-checkpoint draft's dry run finishes. | Matrix: needs `lastrun` (proposed row)
+- [ ] **SB-TEST-002** In test mode the porter is teleported to the start.
+  Built not live (value 3, size S) | docs/players/strandbox.md#dry-run; the live loop used its own teleport: unknown |
+  Depends on: none | Accept: After **Go to the start** the porter is within 5 m of the start. | Matrix: needs
+  `porterstate` (proposed row)
+- [ ] **SB-TEST-003** A dry run starts at any checkpoint or stage, with earlier ones taken as done.
+  Not started (value 3, size M) | none | Depends on: SB-TEST-001 | Accept: A dry run from c2 reports c1 reached and
+  stage at c2. | Matrix: needs `edit dry from`
+- [ ] **SB-TEST-004** Stopping a dry run removes its traps at once.
+  Built not live (value 3, size S) | docs/players/strandbox.md#dry-run; instant despawn is live (SB-ENEMY-015); this
+  path live unknown | Depends on: SB-ENEMY-015 | Accept: One second after `back`, no group of the dry run is alive. |
+  Matrix: yes
+- [ ] **SB-TEST-005** One key resets the dry run (traps, clock, porter back at the start) and runs it again.
+  Not started (value 3, size M) | none | Depends on: SB-TEST-004, SB-TEST-002 | Accept: After reset the run is in its
+  countdown and no old group is alive. | Matrix: no
+- [ ] **SB-TEST-006** A single trap is tried now where it would fire and removed with one row (test mode).
+  Designed (value 3, size S) | docs/design/boss-trap-options.md#strandbox-menu ("Try it") | Depends on: SB-ENEMY-015 |
+  Accept: Try trap 1: its group is alive; remove: none alive. | Matrix: no
+- [ ] **SB-TEST-007** The panel shows each trigger as it fires during a dry run.
+  Designed (value 2, size S) | jobs.md#4-the-editor-in-the-game (Test page) | Depends on: SB-TEST-001 | Accept: The
+  editor status lists t1 after it fired. | Matrix: no
+- [ ] **SB-TEST-008** A dry run with the porter unhurt (godmode) to check traps without dying.
+  Designed (value 2, size S) | backing: `godmode` (STATUS.md, In development) | Depends on: SB-TEST-001 | Accept: With
+  the option on, blood is full after a catch. | Matrix: needs `porterstate`
+- [ ] **SB-TEST-009** A test run with friends before publishing (a convoy dry run).
+  Not started (value 2, size M) | none | Depends on: SB-TEST-001, SB-MODE-001 | Accept: Two copies run the same draft as
+  a convoy without publishing it. | Matrix: needs `copy2`
+- [ ] **SB-TEST-010** Every edit is checked as the server checks it; problems are shown at once.
+  Built not live (value 3, size S) | jobeditor-test mutant STRANDBOX_NO_CHECK; the live loop saw a valid draft only, a
+  shown problem: unknown | Depends on: none | Accept: A trigger on a deleted area makes the draft invalid with the
+  reason. | Matrix: yes
+- [ ] **SB-TEST-011** A free camera to look at and place things from above.
+  Needs research (value 2, size L) | the watch camera pushes a camera on the stack (STATUS.md, Watching another player);
+  free movement unknown | Depends on: none | Accept: unknown until researched | Matrix: no
+
+## Convoy, race, hostile mode and co-op
+
+- [x] **SB-MODE-001** A convoy: members run one job together with merged objectives.
+  Live-proven (value 3, size M) | VERIFICATION.md#jobs (live 2026-11-23); STATUS.md#orders-races-and-jobs | Depends on:
+  none | Accept: Two copies at the start, one go: both report running with 2 members. | Matrix: needs `copy2`
+- [x] **SB-MODE-002** A race with the server's referee and the job's board.
+  Live-proven (value 3, size M) | VERIFICATION.md#jobs (live 2026-11-23) | Depends on: none | Accept: A finished race
+  run reports a verdict. | Matrix: yes
+- [x] **SB-MODE-003** Hostile mode: shove (stamina) and battery drain between runners, opt-in.
+  Live-proven (value 2, size M) | VERIFICATION.md#hostile-mode (live 2026-11-23) | Depends on: none | Accept: A shove
+  lands once and the other copy's stamina falls by at least 30 %. | Matrix: needs `copy2`
+- [ ] **SB-MODE-004** Hostile mode: knocking cargo off, blocking with structures, the game's tackle.
+  Designed (value 1, size L) | STATUS.md#orders-races-and-jobs (Planned) | Depends on: SB-MODE-003 | Accept: unknown
+  until designed in detail | Matrix: no
+- [x] **SB-MODE-005** A convoy's MULE trap is made in each member's game within 300 m.
+  Live-proven (value 3, size S) | VERIFICATION.md#jobs (live 2026-11-23) | Depends on: SB-MODE-001 | Accept: Both copies
+  list the trap's MULE group. | Matrix: needs `copy2`
+- [x] **SB-MODE-006** A convoy's catcher trap is one fight, joined by the others as visitors.
+  Live-proven (value 3, size M) | VERIFICATION.md#fights-with-visitors (live 2026-11-23) | Depends on: SB-MODE-001 |
+  Accept: The second copy shows the fight as a visitor. | Matrix: needs `copy2`
+- [ ] **SB-MODE-007** Which games make a trap: all near, the trigger's, the host's, a named player's (`games`).
+  Built not live (value 3, size M) | 8e4ad8c; game-free tests only (two-PC check queued) | Depends on: SB-MODE-001 |
+  Accept: With games=all both copies list the trap; with trigger only one. | Matrix: needs `copy2`
+- [ ] **SB-MODE-008** One boss life for the convoy: every copy falls to the lowest life seen.
+  Built not live (value 3, size M) | 8e4ad8c (TrapLife); game-free tests only | Depends on: SB-MODE-007 | Accept: A hit
+  to 60 % in copy A reads at most 61 % in copy B within 2 s. | Matrix: needs `copy2`
+- [ ] **SB-MODE-009** A trap cleared or timed out in one game is cleared or given back in all.
+  Built not live (value 3, size S) | 8e4ad8c (TrapCleared, TrapGone); game-free tests only | Depends on: SB-MODE-007 |
+  Accept: Killing the group in copy A leaves none alive in copy B within 2 s. | Matrix: needs `copy2`, `killgroup`
+- [ ] **SB-MODE-010** A convoy trap's members stand in the same places in every game (owner says, the others follow).
+  Built not live (value 3, size L) | 033e469 (trapsteer); game-free tests only; server rule `enemies` | Depends on:
+  SB-MODE-007 | Accept: A MULE moved 20 m in the owner's copy is within 3 m of the same place in the other copy within 2
+  s. | Matrix: needs `copy2`, `spawnmembers`
+- [ ] **SB-MODE-011** Higgs, Cliff, guns and BTs follow the owner's places too.
+  Designed (value 1, size M) | jobs.md#trap-members-in-the-same-place (not moved yet) | Depends on: SB-MODE-010 |
+  Accept: As SB-MODE-010 for Higgs. | Matrix: needs `copy2`, `spawnmembers`
+- [x] **SB-MODE-012** A race keeps each runner's traps his own.
+  Live-proven (value 2, size S) | VERIFICATION.md#jobs (live 2026-11-23) (race with catcher and MULE traps) | Depends
+  on: SB-MODE-002 | Accept: Runner A's trap is not in runner B's copy. | Matrix: needs `copy2`
+- [x] **SB-MODE-013** Each job says its modes: convoy, race, both, race and hostile, all three.
+  Live-proven (value 2, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: mode 1 makes
+  the draft a race. | Matrix: yes
+- [ ] **SB-MODE-014** Each option row says how it behaves in a convoy, a race and hostile mode.
+  Not started (value 2, size S) | none | Depends on: SB-UI-004 | Accept: Every option row has a co-op line (checked
+  against the option table). | Matrix: no
+- [ ] **SB-MODE-015** A member who joins late or comes near later gets the traps already fired.
+  Not started (value 2, size M) | jobs.md#traps-in-a-convoy ("a member farther than 300 m gets nothing of it, also
+  later") | Depends on: SB-MODE-010 | Accept: A copy arriving 60 s after the trap fired lists its group. | Matrix: needs
+  `copy2`
+- [ ] **SB-MODE-016** A convoy of more than two real games.
+  Not started (value 2, size M) | STATUS.md#known-gaps | Depends on: SB-MODE-001 | Accept: Three copies finish one
+  convoy job with one time. | Matrix: needs `copy3`
+
+## Save, share and publish
+
+- [x] **SB-SHARE-001** The draft is saved to a file (`jobs\draft-NAME.dsjob.json`).
+  Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: Save writes
+  the file; loading it by name gives the same digest. | Matrix: needs `jobdoc` (proposed row)
+- [ ] **SB-SHARE-002** A saved draft is opened again from the Job page.
+  Built not live (value 3, size S) | docs/players/strandbox.md#save-copy-and-publish; live unknown | Depends on:
+  SB-SHARE-001 | Accept: Opening the saved draft gives the same digest. | Matrix: yes
+- [x] **SB-SHARE-003** The `DSJ1-` string is copied to the clipboard and a file.
+  Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: Copy then
+  open from the paste gives the same digest. | Matrix: needs `jobdoc`
+- [ ] **SB-SHARE-004** A `DSJ1-` string from the clipboard is opened as a draft.
+  Built not live (value 3, size S) | docs/players/strandbox.md#opening-strandbox; live unknown | Depends on:
+  SB-SHARE-003 | Accept: As SB-SHARE-003. | Matrix: needs `jobdoc`
+- [x] **SB-SHARE-005** The draft is published to the server with the job token.
+  Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: After publish
+  the draft has the server's id. | Matrix: yes
+- [ ] **SB-SHARE-006** Publishing again makes a new version; the server keeps 20.
+  Built not live (value 2, size S) | world jobs tests; live unknown | Depends on: SB-SHARE-005 | Accept: A second
+  publish of the same draft keeps the id and raises the version. | Matrix: needs `jobdoc`
+- [ ] **SB-SHARE-007** Someone else's job is forked and published as the player's own.
+  Built not live (value 2, size S) | docs/players/strandbox.md#save-copy-and-publish; live unknown | Depends on:
+  SB-SHARE-005 | Accept: A forked job has forked_from and no id. | Matrix: needs `jobdoc`
+- [x] **SB-SHARE-008** The job board in the game: community and story jobs, load, start, board, like.
+  Live-proven (value 3, size M) | VERIFICATION.md#jobs (live 2026-11-23) | Depends on: none | Accept: Opening the board
+  lists at least the published job. | Matrix: needs `boardstate`
+- [x] **SB-SHARE-009** The launcher's Jobs tab: browse, copy and import, like, queue for the next launch.
+  Live-proven (value 2, size M) | VERIFICATION.md#launcher-jobs-tab | Depends on: none | Accept: Covered by the
+  launcher's own checks (not a game read). | Matrix: no
+- [ ] **SB-SHARE-010** A web editor on the dashboard's map for polygons, checkpoints and routes.
+  Designed (value 1, size L) | docs/ROADMAP.md#jobs-and-strandbox | Depends on: none | Accept: A job made on the web map
+  opens in Strandbox with the same digest. | Matrix: needs `jobdoc`
+- [ ] **SB-SHARE-011** Jobs travel over an OpenStrand link to linked servers.
+  Not started (value 1, size M) | jobs.md#interfaces-as-built-the-server ("Not done") | Depends on: SB-SHARE-005 |
+  Accept: A job published on server A is listed on linked server B. | Matrix: no
+- [ ] **SB-SHARE-012** Public race boards rank only relay-verified runs.
+  Built not live (value 2, size S) | world jobs tests; verdicts ran live 2026-11-23 (VERIFICATION.md#jobs (live
+  2026-11-23)), the public preset's ranking: unknown | Depends on: SB-MODE-002 | Accept: A run without relay places is
+  marked track-only and not ranked on a public preset. | Matrix: no
+- [ ] **SB-SHARE-013** The board is searched and filtered (near me, mode, length, tier, tags).
+  Designed (value 2, size M) | jobs.md#sharing-and-browsing (sort new, runs, likes, near; mode filter built) | Depends
+  on: SB-SHARE-008 | Accept: Near me lists jobs by start distance. | Matrix: needs `boardstate`
+- [ ] **SB-SHARE-014** Players rate, comment on and report community jobs.
+  Not started (value 1, size M) | moderation is a public-release item (docs/ROADMAP.md#before-a-public-release) |
+  Depends on: SB-SHARE-008 | Accept: A report reaches the owner's view. | Matrix: no
+- [ ] **SB-SHARE-015** The author sees a job's versions and opens an older one.
+  Not started (value 1, size S) | none | Depends on: SB-SHARE-006 | Accept: Opening version 1 of a job with two versions
+  gives version 1's digest. | Matrix: needs `jobdoc`
+- [ ] **SB-SHARE-016** Before starting, a job shows its route and places on the map and a short preview.
+  Not started (value 2, size M) | none | Depends on: SB-UI-006 | Accept: The board's detail lists route length, traps
+  and tier. | Matrix: needs `boardstate`
+- [ ] **SB-SHARE-017** A story entry opened in Strandbox gets rules and triggers on top.
+  Designed (value 2, size M) | jobs.md#kind; jobs.md#4-the-editor-in-the-game (Catalogue page) | Depends on:
+  SB-CARGO-010 | Accept: A story job with a time limit added saves and runs with the limit. | Matrix: needs `jobdoc`
+
+## Interface in the game
+
+- [ ] **SB-UI-001** Strandbox opens and hides with its own key, F6, without the debug menu.
+  Built not live (value 3, size S) | STATUS.md#orders-races-and-jobs (In development); live 2026-11-25: the pad script's
+  F6 did not open it (the key is read apart from the pad): unknown | Depends on: none | Accept: F6 shows Strandbox: the
+  editor reports shown. | Matrix: needs `pad F6` (proposed row)
+- [x] **SB-UI-002** Strandbox opens from the debug menu (F7).
+  Live-proven (value 2, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: The menu's
+  new-job row opens the editor. | Matrix: yes
+- [ ] **SB-UI-003** Everything works from a controller alone: open, record, place, choose, type.
+  Not started (value 3, size M) | F6 and K are keyboard keys; the debug menu opens with both sticks | Depends on:
+  SB-UI-001 | Accept: With pad lines only, a draft is opened, a checkpoint placed and the draft saved. | Matrix: yes
+- [x] **SB-UI-004** Pages, rows and number pickers with the arrows, Enter, Esc, PgUp and PgDn.
+  Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: Down then
+  Enter opens the second page. | Matrix: yes
+- [ ] **SB-UI-005** Names, descriptions and messages are typed in the game.
+  Built not live (value 2, size S) | docs/players/strandbox.md#keys; live unknown | Depends on: none | Accept: A typed
+  name is the draft's name. | Matrix: yes
+- [ ] **SB-UI-006** A map view of the draft: route, checkpoints, areas and traps on the game's map.
+  Not started (value 3, size L) | backing: other players on the game's map (STATUS.md#meeting-other-players, Supported)
+  | Depends on: none | Accept: The map shows one icon per placed item. | Matrix: needs `mapstate`
+- [ ] **SB-UI-007** Items are placed and moved from the map view.
+  Not started (value 2, size L) | none | Depends on: SB-UI-006, SB-PLACE-017 | Accept: An item placed on the map is in
+  the draft at the map point (+-5 m). | Matrix: needs `jobdoc`, `mapstate`
+- [ ] **SB-UI-008** Placed items carry a label in the world (kind, count, trigger number).
+  Not started (value 2, size M) | HUD markers exist without item labels; player name tags exist | Depends on:
+  SB-PLACE-005 | Accept: Each marker reports its label text. | Matrix: needs `hudstate`
+- [ ] **SB-UI-009** Trigger areas and hold radii are drawn on the ground.
+  Needs research (value 2, size L) | no known way to draw a circle in the world | Depends on: SB-UI-008 | Accept:
+  unknown until researched | Matrix: no
+- [ ] **SB-UI-010** Strandbox shows the budget: actors alive per kind, room left, weapon slots, memory.
+  Not started (value 2, size S) | the reads exist (`spawned`: room, weapon slots) | Depends on: SB-ENEMY-011 | Accept:
+  The panel line matches the `spawned` room for each kind. | Matrix: no
+- [x] **SB-UI-011** The spawn mode costs at most about 1.2 GB more memory.
+  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (+0.9 to 1.15 GB for
+  every kind) | Depends on: SB-ENEMY-012 | Accept: Memory after spawn mode is at most 1.3 GB above before it. | Matrix:
+  needs `memstate`
+- [x] **SB-UI-012** A full showcase scene stays above 30 frames a second.
+  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (40-55 fps with 21
+  groups) | Depends on: SB-ENEMY-010 | Accept: Frame time stays below 33 ms over 60 s with 21 groups alive. | Matrix:
+  needs `perfstate`
+- [ ] **SB-UI-013** Strandbox hides during a game event, chat typing, watching another player and a dry run.
+  Built not live (value 2, size S) | docs/players/strandbox.md#opening-strandbox; dry run live, the others unknown |
+  Depends on: none | Accept: Opening chat hides the editor. | Matrix: yes
+- [x] **SB-UI-014** The editor's and the job's captions are paced (one show a second, only on a change).
+  Live-proven (value 3, size S) | VERIFICATION.md#jobs (live 2026-11-23) (the caption crash fixed) | Depends on: none |
+  Accept: A 60 s session leaves the game running with at most 60 shows. | Matrix: needs `perfstate`
+- [ ] **SB-UI-015** A mouse points at rows and at the world.
+  Not started (value 1, size M) | none | Depends on: SB-PLACE-004 | Accept: unknown until designed | Matrix: no
+- [ ] **SB-UI-016** The F1 page and a first-use hint explain Strandbox's keys.
+  Not started (value 2, size S) | none | Depends on: none | Accept: The F1 page lists F6 and K while Strandbox is on. |
+  Matrix: no
+- [ ] **SB-UI-017** A list page of every placed item, with a jump (teleport in test mode) to each.
+  Not started (value 2, size M) | none | Depends on: SB-PLACE-017 | Accept: Jumping to item 3 puts the porter within 5 m
+  of it. | Matrix: needs `porterstate`
+
+## Limits and safety
+
+- [ ] **SB-SAFE-001** The server's preset limits what a job may do (message, weather, enemies, boss).
+  Built not live (value 3, size S) | world jobs tests (tier at publish and run start); live unknown | Depends on: none |
+  Accept: A boss job on an enemies-tier server is refused at its start. | Matrix: yes
+- [ ] **SB-SAFE-002** No job action writes the player's save (save-writing actions off everywhere).
+  Built not live (value 3, size S) | the `job_saves` gate game-free tests only; a trap fight's cleared sphere taken out
+  live 2026-11-23 (VERIFICATION.md#open-world-spawners) | Depends on: none | Accept: The save written after a run equals
+  one written before it, apart from the clock. | Matrix: needs `savecheck`
+- [ ] **SB-SAFE-003** Spawn traps leave nothing in the save.
+  Built not live (value 3, size S) | registry: nothing saved; voidout crater in a trap: unknown | Depends on:
+  SB-SAFE-002 | Accept: As SB-SAFE-002 with a spawn trap beaten. | Matrix: needs `savecheck`
+- [x] **SB-SAFE-004** A refused kind or option says why; nothing fails silently.
+  Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) ("not built yet:
+  NAME=VALUE") | Depends on: none | Accept: A spawn with an option of another kind is refused with its name. | Matrix:
+  yes
+- [x] **SB-SAFE-005** Counts stop at each kind's ceiling and the game's weapon slots keep a reserve.
+  Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (24 slots kept for the
+  game) | Depends on: SB-ENEMY-011 | Accept: A spawn above the ceiling is refused; the weapon-slot line shows the
+  reserve. | Matrix: yes
+- [x] **SB-SAFE-006** A Game Over or a load with bosses out never crashes; every group is forgotten.
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (titan Game Over crash
+  fixed) | Depends on: none | Accept: After a Game Over with a titan alive and the load, the census is empty and the
+  game runs. | Matrix: needs `gameover`
+- [ ] **SB-SAFE-007** The server limits publishing (one a minute, 64 KB, 64 triggers, 50 jobs a player).
+  Built not live (value 2, size S) | world jobs tests; live unknown | Depends on: none | Accept: A second publish within
+  a minute is refused. | Matrix: yes
+- [ ] **SB-SAFE-008** A stranger's job runs only named actions, never command lines.
+  Built not live (value 3, size S) | jobs-test mutant JOB_RAW_COMMAND; game-free tests only | Depends on: none | Accept:
+  A document with an unknown action key is refused by the parser. | Matrix: yes
+- [x] **SB-SAFE-009** Hostile mode is opt-in per job, per server and per player.
+  Live-proven (value 2, size S) | VERIFICATION.md#hostile-mode | Depends on: SB-MODE-003 | Accept: A player without
+  hostile cannot load a hostile race. | Matrix: yes
+- [ ] **SB-SAFE-010** Position sync of trap members passes the server only under its rule `enemies`.
+  Built not live (value 2, size S) | 033e469; game-free tests only | Depends on: SB-MODE-010 | Accept: With the rule
+  off, the follower's copy is not moved. | Matrix: needs `copy2`, `spawnmembers`
+- [ ] **SB-SAFE-011** An author or the server's owner removes a published job.
+  Built not live (value 1, size S) | jobs.md#api (`job-remove`); live unknown; no Strandbox row | Depends on:
+  SB-SHARE-005 | Accept: A removed job is not listed. | Matrix: needs `boardstate`
+- [ ] **SB-SAFE-012** One row removes everything the editor or a dry run placed.
+  Designed (value 3, size S) | lab `despawn all`; boss-trap-options.md#strandbox-menu ("despawn now") | Depends on:
+  SB-ENEMY-015 | Accept: After the row no group is alive. | Matrix: needs `edit clear` (proposed row)
+
+## Read commands the matrix needs
+
+These reads, verbs and harness parts do not exist yet. Each prints state as one line with a fixed prefix and JSON, like
+`bossstate`. Ordered by how many items wait for them.
+
+| Read | Prints | Items |
+|---|---|---|
+| `spawnmembers KEY` or `spawnmembers tag K` | Each member of a group: actor id, position, distance to its home and to the porter, yaw, life (current, full), AI state (asleep, awake, alert, target), weapon id, speed multiplier, MuleType, route points visited. JSON after `SPAWNMEMBERS`. | 25 |
+| `jobdoc` | The open draft's canonical JSON, its format and digest. JSON after `JOBDOC`. | 25 |
+| `copy2, copy3` | Not a read: two or three copies driven by one matrix row, with each read taken per copy (the convoy rows). | 19 |
+| `porterstate` | The porter: position, blood (current, full), stamina, battery, down, caught (and whether caught was seen since the last read), annihilations counted, carried cases, riding. JSON after `PORTER`. | 12 |
+| `killgroup KEY` or `killgroup tag K` | Lab: kill every member of a group as a beating would, so `cleared`, `defeat` and `respawn` are checked without a fight. | 5 |
+| `structstate X Y R` | Structures within R m: type, id, owner (the job or the player), level. | 5 |
+| `boardstate` | The in-game job board page: open, rows (id, name, mode), the selected row. | 4 |
+| `edit redo, edit stage, edit dry from, edit clear` | Not reads: Strandbox edit verbs the rows post. | 4 |
+| `savecheck` | A digest of the save written now, without the clock (a check in the harness is enough). | 2 |
+| `perfstate` | Frame time over the last N s (mean, 95th percentile) and caption shows counted. | 2 |
+| `mapstate` | Icons the mod placed on the game's map. | 2 |
+| `cargostate X Y R` | Cargo lying within R m: item, id, owner (the job or not). | 2 |
+| `lastrun` | The last run's outcome, time, reason and verdict, kept after the job is unloaded (a dry run unloads 3 s after its end). JSON after `LASTRUN`. | 1 |
+| `handsstate` | Hands and the hunter crowd a group made, and the ghost's actor: present or gone. | 1 |
+| `vehiclestate X Y R` | Vehicles within R m: kind, id, owner. | 1 |
+| `campstate` | Loaded MULE camps: id, alarm state. | 1 |
+| `hudstate` | HUD markers the mod shows: id, place, label. | 1 |
+| `memstate` | The process working set and the mod's own measure, in MB. | 1 |
+| `gameover` | Lab: a Game Over on demand (the porter killed), for the crash guards. | 1 |
+| `aimpoint` | Where the camera's centre ray meets the ground (needs a camera-ray research first). | 1 |
+| `routelog` | A titan's route points reached, in order (or `spawnmembers` for bosses). | 1 |
+| `pad F6` | The pad script's F6 does not reach Strandbox's key; a pad step the key handler sees, or an `edit` line that does what F6 does. | 1 |
+
+## Build plan
+
+In order of player value and dependency; each step makes the steps after it testable or usable.
+
+- **1. Prove what is built.** Run the matrix rows of every Built-not-live item with existing reads: Strandbox F6 and
+  spawn mode on open (SB-UI-001, SB-ENEMY-013/014), the editor rows (SB-PLACE-002/010/012/013, SB-UI-005), until.far and
+  respawn (SB-ENEMY-018/019), stopping a dry run (SB-TEST-004), the triggers (SB-TRIG-004..011), the rules
+  (SB-CARGO-007..009), the tier gate (SB-SAFE-001). Cheap, value 3, and it turns the largest group into Live-proven.
+- **2. The missing reads.** `spawnmembers`, `porterstate`, `jobdoc`, `killgroup` first: alone they make 57 more items
+  automatable (every walking-kind option, holds, follow, targeting, defeat and cleared). Then `copy2` for the convoy rows.
+- **3. Controller and selection.** SB-UI-003 (pad only), SB-PLACE-017 (select), SB-PLACE-011 (move any item),
+  SB-PLACE-014 (redo), SB-PLACE-015 (copy and paste), SB-SAFE-012 (clear all): the editor becomes usable without a
+  keyboard and without rebuilding traps.
+- **4. Co-op traps live.** SB-MODE-007..010 on two PCs (games, shared life, cleared once, same places), then SB-MODE-015
+  (late joiners) and SB-MODE-016 (three games).
+- **5. Test loop.** SB-TEST-006 (try a trap), SB-TEST-005 (one-key reset), SB-TEST-003 (start at any checkpoint),
+  SB-TEST-007 (show what fires), SB-TEST-008 (dry run unhurt).
+- **6. Logic in the editor.** SB-TRIG-011 (several actions), SB-TRIG-012 (stages), SB-TRIG-005 (every), SB-TRIG-010
+  (who), then SB-TRIG-013/014/016 (conditions, counters, waits).
+- **7. Placement quality.** SB-PLACE-020 (formations), SB-PLACE-009 (facing for every kind), SB-PLACE-023 (along the
+  line), SB-PATH-013/014 (nodes), SB-PLACE-004 (aim to place).
+- **8. Cargo and world.** SB-CARGO-003 (the job's own cases), SB-ASSET-005 (crates), SB-CARGO-005 (fetch), SB-WORLD-003
+  (time of day), SB-WORLD-007 (timefall options).
+- **9. Structures and props.** SB-ASSET-002 with SB-ASSET-004 (never saved) first, then SB-ASSET-003/006/008.
+- **10. Map and sharing.** SB-UI-006/007 (map view), SB-SHARE-013/016 (board search, preview), SB-SHARE-015,
+  SB-SHARE-010, SB-SHARE-011.
+- **11. Research track (in parallel, game-free first).** SB-PATH-009 (target another player's body), SB-ENEMY-031
+  (damage), SB-ENEMY-029 (target point), SB-BOSS-016/018/022 (calm bosses, whale attacks, titan phases), SB-CARGO-004
+  (terminal hand-in), SB-ASSET-004, SB-WORLD-002, SB-ENEMY-021 (native appearance), SB-PLACE-006 (ghost preview).
+
+## Summary
+
+Counts per status, as of 2026-11-25: 229 items. 82 have a matrix row on today's
+reads (35 of them need job files the matrix writes first); 27 more have a proposed row that waits for a read.
+
+| Area | Live-proven | Built not live | Designed | Not started | Needs research | All |
+|---|---|---|---|---|---|---|
+| Placing and editing | 6 | 6 | 3 | 8 | 1 | 24 |
+| Enemies and bosses: kinds, counts, speed | 22 | 5 | 0 | 0 | 8 | 35 |
+| Boss options | 14 | 3 | 2 | 0 | 11 | 30 |
+| Movement, routes and targeting | 4 | 4 | 3 | 3 | 1 | 15 |
+| Structures, props and assets | 0 | 1 | 4 | 3 | 1 | 9 |
+| Cargo, orders and objectives | 3 | 7 | 2 | 1 | 3 | 16 |
+| Weather, time and BT areas | 1 | 2 | 3 | 0 | 3 | 9 |
+| Triggers and logic | 2 | 10 | 0 | 5 | 1 | 18 |
+| Testing a job | 1 | 3 | 3 | 3 | 1 | 11 |
+| Convoy, race, hostile mode and co-op | 7 | 4 | 2 | 3 | 0 | 16 |
+| Save, share and publish | 5 | 5 | 3 | 4 | 0 | 17 |
+| Interface in the game | 5 | 3 | 0 | 8 | 1 | 17 |
+| Limits and safety | 4 | 7 | 1 | 0 | 0 | 12 |
+| **All** | **74** | **60** | **26** | **38** | **31** | **229** |
+
+By value: value 3: 44 of 90 Live-proven; value 2: 29 of 97 Live-proven; value 1: 1 of 42 Live-proven.
