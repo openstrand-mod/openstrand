@@ -49,6 +49,8 @@ public:
     // The lab's spawn line (spawnreg::parse): the module's parser while it holds the registry (its trap options).
     std::optional<sr::Command> parse(const std::string& line,const std::string& stamp);
     std::function<void(const std::string&)> note;   // "SPAWNREG the feature module ..." when a call to it fails
+    // The module's Director state that came with an answer (its registry's step placed or released bosses on it).
+    std::function<void(const std::string&)> companion;
 private:
     sr::Registry& local_;bool lent_=false,parked_=false;Call call_;std::string told_;   // told_: the last failure logged
     // The module's answer: its error ("" none) and results in `in`, then the state the local registry takes. false: no
@@ -66,6 +68,10 @@ public:
         std::function<int64_t()> weaponSlots;
         std::function<bool(std::string&)> slotsText;   // false: none
         std::function<void(const std::string&)> note;
+        // A family's backend the module has itself (the boss family on its own Director, bossplace.h): used instead of
+        // the resident's spawner, so a module call never makes another. nullopt: the resident's.
+        std::function<std::optional<sr::Backend>(uint32_t family)> local;
+        std::function<std::string()> companion;   // the module's Director state, sent with every answer that changes
     };
     // The state the resident or the last module parked; false (why): not taken, nothing held.
     bool take(const std::string& state,Host,std::string& why);

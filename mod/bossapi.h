@@ -137,6 +137,10 @@ public:
     void hold(Kind k){preUntil_[size_t(k)]=UINT64_MAX;dropIdle_=false;}
     void releaseHolds(){for(auto& t:preUntil_)if(t==UINT64_MAX)t=0;dropIdle_=true;}
     uint32_t poolHeadroom=PoolHeadroom;   // the least pool an arena is loaded with (a config)
+    // The whole state in a wire form (bossfront.cpp: bosses, loads, holds, the world last seen, the next key,
+    // poolHeadroom, lingerMs) and back, for a hot reload (docs/design/hot-reload.md step 6). restore() changes nothing on false.
+    std::string save()const;
+    bool restore(const std::string&,std::string& why);
     uint64_t lingerMs=LingerMs;
 private:
     struct Load {enum S:uint8_t {None,Loading,Ready,Unloading} state=None;uint32_t pool=0;uint64_t since=0,retry=0,idle=0;bool stale=false;};

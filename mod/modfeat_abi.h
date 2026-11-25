@@ -46,6 +46,12 @@ enum {
     MODFEAT_HAS_REFUSED=1u<<4, MODFEAT_HAS_LOAD=1u<<5, MODFEAT_HAS_LOADED=1u<<6, MODFEAT_HAS_UNLOAD=1u<<7,
     MODFEAT_POOLED=1u<<8
 };
+/* One call of the resident's Exec for bossapi's Director (bossapi.h Exec), the op; a step tells the module which of
+   them the resident's Exec has as bits 1u<<op. */
+enum {
+    MODFEAT_BOSS_LOAD=1, MODFEAT_BOSS_LOADED=2, MODFEAT_BOSS_UNLOAD=3, MODFEAT_BOSS_SPAWN=4, MODFEAT_BOSS_ENTITY=5,
+    MODFEAT_BOSS_FIGHTING=6, MODFEAT_BOSS_END=7, MODFEAT_BOSS_WHALEFIX=8, MODFEAT_BOSS_ANCHOR=9, MODFEAT_BOSS_ANCHORED=10
+};
 /* The resident's services (version 1 of the table). Each call is the resident acting for the module: the module decides,
    the resident's guarded native code acts. Bytes in and out are the spawn registry's wire form (spawnwire.h); a reply
    stays valid until the next call into the host. */
@@ -61,6 +67,9 @@ typedef struct modfeat_services {
     /* Free weapon slots of the game's 288, -1 unreadable; the census line about them (-1: the host has none). */
     int64_t (*weapon_slots)(void* ctx);
     int32_t (*slots_text)(void* ctx, char* out, uint32_t cap);
+    /* One op of the resident's Exec (MODFEAT_BOSS_*) on the request `in` (bossfront.h Request), valid only during the
+       Director's step the resident asked of the module; the reply in *out. 1 answered, 0 refused, -1 failed (why). */
+    int (*boss)(void* ctx, uint32_t op, const void* in, uint64_t n, const void** out, uint64_t* out_n);
 } modfeat_services;
 #define MODFEAT_SERVICES_VERSION 1u
 typedef struct modfeat_host {

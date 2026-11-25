@@ -155,6 +155,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "moverclamp.h"
 #include "spawnreg.h"
 #include "spawnfront.h"
+#include "bossfront.h"
+#include "bossplace.h"
 #include "mstate.h"
 #include "hotload_host.h"
 #include "trapsteer.h"
@@ -906,6 +908,10 @@ struct Runtime final:ds::Transport {
     // The boss API (bossapi.h): titans, whales, octopuses and quads placed at will. Its Director is stepped on the game thread (tickBosses);
     // its executor is the lab lines' own functions, so every check of theirs applies.
     mod::bossapi::Director bosses;uint32_t bossPoolAsk=0;
+    // The Director's front door (bossfront.h): its place, release, step, census, preload and holds go through it; lab
+    // builds lend the Director to the feature module while one holds it (docs/design/hot-reload.md step 6), and `bosses`
+    // is then kept equal to the module's after each call, for every reader (the clamps, the traces, the option tick).
+    mod::bossfront::Front bossFront{bosses};
     // The ghost's end (live hg8/hd3: its record went within 0.5 s of its entity appearing): every frame from the entity's
     // first sight for 2 s, and 1 s after the record goes, what changed in the record, the manager, the catcher component
     // and the ghost unit's actor, then the end path those traces point to (bossapi.h GhostTrace). By key, with the
@@ -1100,11 +1106,11 @@ struct Runtime final:ds::Transport {
         namespace ba=mod::bossapi;
         if(!(config.puppetProbe&&!cargoCommand.empty())){note("BOSSAPI refused: needs puppet_probe (the lab's command files)\n");return;}
         std::string why;
-        if(c.verb==ba::Verb::Census){note(bosses.census().c_str());return;}
+        if(c.verb==ba::Verb::Census){note(bossFront.census().c_str());return;}
         if(c.verb==ba::Verb::Release){
-            if(c.all){note(("BOSSAPI "+std::to_string(bosses.releaseAll())+" boss(es) to release\n").c_str());return;}
-            note(bosses.release(*c.key,why)?"BOSSAPI release asked\n":("BOSSAPI release refused: "+why+"\n").c_str());return;}
-        const auto keys=bosses.place(c.placement,why);
+            if(c.all){note(("BOSSAPI "+std::to_string(bossFront.releaseAll())+" boss(es) to release\n").c_str());return;}
+            note(bossFront.release(*c.key,why)?"BOSSAPI release asked\n":("BOSSAPI release refused: "+why+"\n").c_str());return;}
+        const auto keys=bossFront.place(c.placement,why);
         if(keys.empty()){note(("BOSSAPI bossplace refused: "+why+"\n").c_str());return;}
         std::ostringstream o;o<<"BOSSAPI queued "<<keys.size()<<" "<<ba::name(c.placement.kind)<<"(s), "<<ba::name(c.placement.behaviour)<<", keys";
         for(auto k:keys)o<<" 0x"<<std::hex<<k<<std::dec;
@@ -1251,7 +1257,7 @@ struct Runtime final:ds::Transport {
             const auto it=bosses.bosses().find(key);
             if(it!=bosses.bosses().end()&&ba::clampHeld(it->second.kind))return mod::moverclamp::holding(f->entity)?1:0;
             return ba::whaleAnchored(*sampler,f->entity);};
-        try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
+        try{bossFront.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
         tickBossOptions(now);
         // A held octopus or quad whose body is beyond its hold radius is put back on its circle (live sc5: the clamped actor
         // stayed on the 10 m circle while the quad's body walked 29 m; the body's own writer is not found).
@@ -1353,31 +1359,14 @@ struct Runtime final:ds::Transport {
             spawnReg.backend(f,b);}
 #else
         auto log=[this](const std::string& row){note(row.c_str());};
-        {   // Titans, whales, octopuses, quads: bossapi's Director (tickBosses steps it; its arena loads are its own).
-            namespace ba=mod::bossapi;sr::Backend b;
-            b.place=[this](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
-                const auto k=ba::kindNamed(g.p.kind);if(!k){why="not a boss API kind";return R::Refused;}
-                ba::Placement p;p.kind=*k;p.at=g.p.at;p.count=g.p.count;p.spread=g.p.spread;
-                if(const int r=g.p.options.number("move.radius",0);r>0)p.radius=r;   // a trap's hold radius (the clamps')
-                {std::vector<ba::Vec3> pts;for(const auto& q:g.p.route)pts.push_back({q[0],q[1],q[2]});   // move.mode=route: the drawn route (a titan's own path)
-                 if(!pts.empty())p.route=ba::titanRoute(pts,g.p.routeMode=="loop");
-                 p.routeMode=g.p.routeMode=="pingpong"?1:g.p.routeMode=="once"?2:0;}
-                p.follow=g.p.options.get("move.mode")=="follow";
-                {auto& o=p.opts;const auto& q=g.p.options;   // the trap's boss options (bossapi TrapOptions)
-                 o.life=q.number("life",100);o.encounter=q.number("tar.encounter",0);o.engage=q.number("move.engage",0);
-                 if(q.has("weather"))o.weather=q.get("weather")=="off"?1:0;
-                 o.calm=q.get("aware")=="calm";
-                 if(q.has("kind.dive"))o.dive=q.get("kind.dive")=="true"?1:0;if(q.has("kind.fly"))o.fly=q.get("kind.fly")=="true"?1:0;}
-                p.behaviour=g.p.behaviour==sr::Behaviour::Hold?ba::Behaviour::Hold:g.p.behaviour==sr::Behaviour::Toward?ba::Behaviour::Toward:ba::Behaviour::Roam;
-                for(auto key:bosses.place(p,why))m.push_back(key);
-                return m.empty()?R::Refused:R::Ok;};
-            // In the world: a boss whose fight has its entity (the Director checks its record every tick); coming: queued
-            // behind its arena load or asked (live sc3: two queued titans were counted alive).
-            b.alive=[this](const sr::Group& g){uint32_t n=0;for(auto key:g.members)n+=bosses.present(uint32_t(key));return n;};
-            b.coming=[this](const sr::Group& g){uint32_t n=0;for(auto key:g.members)n+=bosses.coming(uint32_t(key));return n;};
-            b.release=[this](const sr::Group& g,std::string&){std::string why;for(auto key:g.members)bosses.release(uint32_t(key),why);return R::Ok;};   // the Director ends them
-            b.refused=[this](const sr::Group& g){std::string w;for(auto key:g.members){const auto r=bosses.refusedWhy(uint32_t(key));if(r.empty())return std::string();w=r;}return w;};
-            spawnReg.backend(sr::Family::Boss,b);}
+        {   // Titans, whales, octopuses, quads: bossapi's Director (tickBosses steps it; its arena loads are its own), through
+            // its front door; the group's trap options as the Director's placement (bossplace.h, shared with the module).
+            mod::bossplace::Director d;
+            d.place=[this](const mod::bossapi::Placement& p,std::string& why){return bossFront.place(p,why);};
+            d.present=[this](uint32_t key){return bosses.present(key);};d.coming=[this](uint32_t key){return bosses.coming(key);};
+            d.release=[this](uint32_t key,std::string& why){return bossFront.release(key,why);};
+            d.refusedWhy=[this](uint32_t key){return bosses.refusedWhy(key);};
+            spawnReg.backend(sr::Family::Boss,mod::bossplace::backend(d));}
         {   // Soldiers, Higgs, guns, launchers, planes: humanload's stream (pool N), then warriorat / higgsat / humanat.
             namespace hl=mod::humanload;namespace sp=mod::spawners;sr::Backend b;b.pooled=true;
             auto line=[this](const std::string& text){runHumanLoad(*hl::parse(text+" "+mod::runStamp(),mod::runStamp()),true);};
@@ -1667,7 +1656,7 @@ struct Runtime final:ds::Transport {
         auto news=[&](const std::string& refused){if(c.tag&&spawnNews.size()<16)spawnNews.push_back({"spawn",refused});};   // a job's spawn trap (tickJobs)
         if(!(config.puppetProbe&&!cargoCommand.empty())){note("SPAWNREG refused: needs puppet_probe (the lab's command files)\n");news("off here (the spawn registry needs puppet_probe)");return;}
         spawnRegSetup();
-        if(c.verb==sr::Verb::Census){note(spawnFront.census().c_str());note(bosses.census().c_str());return;}
+        if(c.verb==sr::Verb::Census){note(spawnFront.census().c_str());note(bossFront.census().c_str());return;}
         if(c.verb==sr::Verb::Despawn){
             std::string why;
             if(c.all)note(("SPAWNREG "+std::to_string(spawnFront.releaseAll())+" group(s) to release\n").c_str());
@@ -2003,15 +1992,15 @@ struct Runtime final:ds::Transport {
         const bool want=(config.spawnPreload||spawnModeLab)&&config.puppetProbe&&!cargoCommand.empty()&&(open||job||spawnModeLab)&&world&&(!spawnModeOn||l.porter==spawnModePorter);
         if(want&&!spawnModeOn){
             spawnRegSetup();spawnModeOn=true;spawnModeTold=false;spawnModeAt=now;spawnModePorter=l.porter;spawnModeMb=processMb();spawnModeKinds.clear();
-            spawnFront.holdPool(config.spawnPool);bosses.poolHeadroom=config.spawnBossPool;bossPoolAsk=std::max(bossPoolAsk,config.spawnBossPool);
+            spawnFront.holdPool(config.spawnPool);bossFront.poolHeadroom(config.spawnBossPool);bossPoolAsk=std::max(bossPoolAsk,config.spawnBossPool);
             size_t n=0;const size_t all=mod::spawnkinds::count();
             for(size_t i=0;i<all;++i){const auto* k=mod::spawnkinds::at(i);if(!k||!mod::spawnkinds::ready(*k))continue;
-                if(const auto b=mod::bossapi::kindNamed(k->name)){if(*b==mod::bossapi::Kind::Ghost)continue;bosses.hold(*b);spawnModeKinds.push_back(k->name);++n;}
+                if(const auto b=mod::bossapi::kindNamed(k->name)){if(*b==mod::bossapi::Kind::Ghost)continue;bossFront.hold(*b);spawnModeKinds.push_back(k->name);++n;}
                 else if(spawnFront.hold(k->name)){spawnModeKinds.push_back(k->name);++n;}}
             std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE on ("<<(spawnModeLab?"spawnmode on":job?"a job":"the Strandbox")<<"): "<<n<<" kinds' files loading, pools "<<config.spawnPool<<" (humans) and "
                 <<config.spawnBossPool<<" (catchers); MULEs, Demens and BTs are resident or stream with their group; memory "<<spawnModeMb<<" MB\n";note(o.str().c_str());}
         else if(!want&&spawnModeOn){
-            spawnFront.releaseHolds();bosses.releaseHolds();spawnModeOn=false;spawnModeFreeing=world;spawnModeOffAt=now;spawnModeOffMb=processMb();
+            spawnFront.releaseHolds();bossFront.releaseHolds();spawnModeOn=false;spawnModeFreeing=world;spawnModeOffAt=now;spawnModeOffMb=processMb();
             std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE off"<<(world?"":" (a world change)")<<": giving every idle load back (the sharers of a unit first); memory "<<processMb()<<" MB\n";note(o.str().c_str());}
         if(spawnModeFreeing&&!spawnModeOn){   // every load of the mode given back (the sharers first, then their owners)
             std::vector<std::string> left;
@@ -8807,11 +8796,20 @@ struct Runtime final:ds::Transport {
             s.spawner=[this](uint32_t f,uint32_t op,const std::string& in,std::string& out){return mod::spawnfront::serveSpawner(spawnReg,f,op,in,out);};
             s.weaponSlots=[this]()->int64_t{return spawnReg.slots?spawnReg.slots():INT64_MIN;};
             s.slotsText=[this](std::string& t){if(!spawnReg.slotsText)return false;t=spawnReg.slotsText();return true;};
+            // The Director's Exec of the step the module runs now (bossfront.h).
+            s.boss=[this](uint32_t op,const std::string& in,std::string& out){return mod::bossfront::serveExec(bossFront.exec(),op,in,out);};
+            bossFront.note=[this](const std::string& l){note(l.c_str());};
+            spawnFront.companion=[this](const std::string& st){bossFront.restored(st);};
             // Lent before a change of module, taken back after it when no module claimed it.
             s.beforeChange=[this]{spawnRegSetup();
+                bossFront.beforeChange([this](const std::string& st){mod::hotload::Entry e;e.kind=mod::bossfront::Kind;e.schema=mod::bossfront::Schema;e.data=st;
+                    std::string why;if(featHost->park(e,why))return true;note(("BOSSAPI not lent to the feature module: "+why+"\n").c_str());return false;});
                 spawnFront.beforeChange([this](const std::string& st){mod::hotload::Entry e;e.kind=mod::spawnreg::wire::Kind;e.schema=mod::spawnreg::wire::Schema;e.data=st;
                     std::string why;if(featHost->park(e,why))return true;note(("SPAWNREG not lent to the feature module: "+why+"\n").c_str());return false;});};
             s.afterChange=[this]{
+                {std::optional<std::string> left;for(auto& e:featHost->claim(mod::bossfront::Kind,mod::bossfront::Schema))left=std::move(e.data);
+                 const auto line=bossFront.afterChange(left,featHost->running(),[this](const std::string& svc,const std::string& in,std::string& out){return featHost->call(svc,in,out);});
+                 if(!line.empty())note(line.c_str());}
                 std::optional<std::string> left;for(auto& e:featHost->claim(mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema))left=std::move(e.data);
                 const auto line=spawnFront.afterChange(left,featHost->running(),[this](const std::string& svc,const std::string& in,std::string& out){return featHost->call(svc,in,out);});
                 if(!line.empty())note(line.c_str());};
@@ -10054,7 +10052,7 @@ struct Runtime final:ds::Transport {
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("SPAWNPRELOAD refused: needs puppet_probe (the lab's command files)\n");
                     else{spawnRegSetup();const uint64_t t=mod::nowMs();
                         for(const auto& kind:*kinds){
-                            if(const auto b=mod::bossapi::kindNamed(kind)){bosses.preload(*b,t);note(("SPAWNPRELOAD "+kind+": its arena loads now, kept "+std::to_string(mod::bossapi::PreloadMs/60000)+" min\n").c_str());}
+                            if(const auto b=mod::bossapi::kindNamed(kind)){bossFront.preload(*b,t);note(("SPAWNPRELOAD "+kind+": its arena loads now, kept "+std::to_string(mod::bossapi::PreloadMs/60000)+" min\n").c_str());}
                             else if(spawnFront.preload(kind,t))note(("SPAWNPRELOAD "+kind+": its files load now, kept "+std::to_string(mod::spawnreg::PreloadMs/60000)+" min\n").c_str());
                             else note(("SPAWNPRELOAD "+kind+": nothing to load ahead ("+(mod::spawnreg::status(kind).empty()?std::string("resident, or placed by its own stream"):mod::spawnreg::status(kind))+")\n").c_str());}}}
                 else if(const auto fog=mod::spawnreg::parseSceneFog(text,mod::runStamp())){
