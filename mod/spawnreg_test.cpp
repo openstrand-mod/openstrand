@@ -220,13 +220,16 @@ void options(){
      CHECK(place(t,"titan",Behaviour::Hold,"move.radius=25",why)==0&&why=="not built yet: move.radius=25 for titan");
      CHECK(place(t,"gazer",Behaviour::Roam,"weather=off",why)==0&&why=="not built yet: weather=off for gazer");
      CHECK(place(t,"titan",Behaviour::Roam,"until.seconds=60 respawn.times=2 wave.count=2",why)!=0);
-     CHECK(place(t,"titan",Behaviour::Roam,"life=150",why)==0&&why=="not built yet: life=150");
+     CHECK(place(t,"titan",Behaviour::Roam,"damage=150",why)==0&&why=="not built yet: damage=150");
+     CHECK(place(t,"titan",Behaviour::Roam,"life=150",why)!=0&&place(t,"quad",Behaviour::Roam,"tar.encounter=300 weather=on",why)!=0);   // boss options (bossapi TrapOptions)
+     CHECK(place(t,"whale",Behaviour::Roam,"kind.dive=false kind.fly=false",why)!=0&&place(t,"whale",Behaviour::Roam,"kind.fly=true",why)==0);
+     CHECK(place(t,"titan",Behaviour::Roam,"tar.encounter=300",why)==0&&why.find("not built yet: tar.encounter")==0);
      CHECK(place(t,"quad",Behaviour::Roam,"kind.dive=true",why)==0&&why.find("not an option of quad")!=std::string::npos);
      CHECK(place(t,"quad",Behaviour::Roam,"move.radius=25",why)==0&&why=="move.radius is for hold");
      // The walking kinds' awareness and movement: built; a route needs its points.
      CHECK(place(t,"soldier",Behaviour::Roam,"aware=calm move.engage=30",why)!=0&&place(t,"mule",Behaviour::Roam,"aware=alert move.mode=follow",why)!=0);
      CHECK(place(t,"soldier_ww2",Behaviour::Roam,"move.mode=route move.route=r1",why)==0&&why.find("came without its points")!=std::string::npos);
-     CHECK(place(t,"titan",Behaviour::Roam,"aware=calm",why)==0&&why.find("not built yet: aware=calm")==0);}
+     CHECK(place(t,"titan",Behaviour::Roam,"aware=calm move.engage=40",why)!=0&&place(t,"titan",Behaviour::Roam,"aware=alert",why)==0&&why.find("not built yet: aware=alert")==0);}
     {const Vec3 p{100,200,30};CHECK(leash(p,{Vec3{110,200,30}},20).empty()&&leash(p,{Vec3{125,200,30}},20).size()==1&&leash(p,{Vec3{110,200,30}},0).size()==1);}
 }
 // Lifetime (until.seconds from its first member in the world, until.far from the porter), respawn (respawn.times after
