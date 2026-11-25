@@ -77,7 +77,9 @@ with the spawn as `route.points=` and `route.mode=`; members 2 m apart, loop, pi
 a 4 m ring round the porter. A member that does not walk and is 25 m off is teleported there. `aware=alert` alerts each
 member for the porter once (`AlertForEntity` with perfect threat info); `aware=calm` puts its AI to sleep, woken when the
 porter comes inside `move.engage` (never without it); a member on hold or route inside `move.engage` is left to its own
-AI. These replace the old teleport-back leash.
+AI. These replace the old teleport-back leash. Soldiers are made at their point: the game's reinforcement request reads its
+spawn place from a loaded patrol path's first node, which is put at the point for that one call and put back after it
+(a path object of the mod's own would not be found by the request, which matches registered paths by UUID).
 
 **Hold for walking kinds (before 2026-11-25).** Soldiers of every era, MULEs, Demens and friendly MULEs take `hold`: each member keeps a home
 on a 3 m ring around the group's point and is moved back there with the MULE actor's own teleport (onto the navigation

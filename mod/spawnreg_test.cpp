@@ -226,7 +226,8 @@ void options(){
      // The walking kinds' awareness and movement: built; a route needs its points.
      CHECK(place(t,"soldier",Behaviour::Roam,"aware=calm move.engage=30",why)!=0&&place(t,"mule",Behaviour::Roam,"aware=alert move.mode=follow",why)!=0);
      CHECK(place(t,"soldier_ww2",Behaviour::Roam,"move.mode=route move.route=r1",why)==0&&why.find("came without its points")!=std::string::npos);
-     CHECK(place(t,"titan",Behaviour::Roam,"aware=calm",why)==0&&why.find("not built yet: aware=calm")==0);}
+     CHECK(place(t,"titan",Behaviour::Roam,"aware=calm",why)==0&&why.find("not built yet: aware=calm")==0);
+     t.steps(60);CHECK(t.r.census().find("move.engage=30 aware=calm")!=std::string::npos);}
     {const Vec3 p{100,200,30};CHECK(leash(p,{Vec3{110,200,30}},20).empty()&&leash(p,{Vec3{125,200,30}},20).size()==1&&leash(p,{Vec3{110,200,30}},0).size()==1);}
 }
 // Lifetime (until.seconds from its first member in the world, until.far from the porter), respawn (respawn.times after
