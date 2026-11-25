@@ -184,10 +184,25 @@ std::optional<spawners::KeptWarrior> adoptWarrior(const discovery::Sampler&,cons
 // points are the WW1 map's: his update may teleport him there (0x2fefa72): the live probe decides.
 //   cliffat X Y Z STAMP / cliffrelease STAMP (lab), cliffAt / cliffRelease (API).
 constexpr uint64_t CliffLocatorType=0x4cac190,CliffConfigType=0x4cae510,CliffActorVtable=0x3e2c958,CliffInit=0x2fc10f0,CliffLocatorConfig=0xb0;
-struct CliffOwned {uint32_t id=0x1fffff;uint64_t actor=0,unit=0;};
+// Where Cliff stands (live mx2, 2026-11-26: 1213 m from the asked point, at the WW1 map's coordinates): his actor's
+// realization (0x2fc7d40) takes a body from his unit's pool, and when there is none it makes one and first calls
+// 0x2fe25f0 with his locator's InitialBattlePointInfo (+0xb8), which keeps that point (actor +0x170) and teleports him
+// to its place (+0x20, through his vt[+0x10]; 0x2fc7ebf..0x2fc7ee7). The file's locator names the WW1 battlefield's
+// point. So each Cliff gets a locator of his own (as Higgs and the fixed guns do): DSCliffGameActorLocator from the type
+// factory (constructor 0x2fac750 clears +0xb0 and +0xb8), the file's config (+0xb0, counted) and a copy of the file's
+// battle point (DSCliffBattlePointInfo, 0xa0 bytes) with its place set to his point and its TarAreaInfos (+0x88)
+// emptied, in mod memory that is never freed (its count high, as the stand-in weapons'). His escape (0x2fbcda0) moves
+// him to his next battle point, or this one, and reads it untested: a copy is always given when the file's has one.
+constexpr uint64_t CliffLocatorBattlePoint=0xb8,CliffLocatorConstructor=0x2fac750,BattlePointPlace=0x20,BattlePointTarAreas=0x88;
+constexpr size_t BattlePointSize=0xa0;
+struct CliffOwned {uint32_t id=0x1fffff;uint64_t actor=0,unit=0,locator=0;Uuid locatorKey{};};   // locator: his own (0: the file's)
 struct CliffState {std::vector<CliffOwned> owned;uint64_t porter=0,manager=0;bool world(uint64_t porter,uint64_t manager,bool loaded);};
 struct CliffApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint32_t)> release;
-    std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t& id)> insert;};
+    std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t& id)> insert;
+    // His own locator at this place from the file's (above); 0 when not made. Without it cliffat uses the file's.
+    std::function<uint64_t(const spawners::Vec3&,uint64_t fileLocator)> locator;std::function<void(uint64_t)> destroyLocator;
+    std::function<void(uint64_t at,const void*,size_t)> poke;   // his locator's actor id and live byte
+    std::function<bool(uint64_t unit,uint64_t body)> destroyBody;};   // bodypool.h: no body another Cliff of the unit had
 // One Cliff at the point (the API: no lab gate; the loaded humanload cliff state is required).
 bool cliffAt(const discovery::Sampler&,const State&,const spawners::Vec3&,CliffState&,const CliffApi&,const Log&);
 bool cliffRelease(const discovery::Sampler&,CliffState&,const CliffApi&,const Log&);
@@ -229,6 +244,7 @@ struct ActorState {std::vector<Owned> owned;uint64_t porter=0,manager=0;bool wor
 struct ActorApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint32_t)> release;
     std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t& id)> insert;
     std::function<void(uint64_t at,const void*,size_t)> poke;
+    std::function<bool(uint64_t unit,uint64_t body)> destroyBody;   // bodypool.h: no body another machine of the unit had
     std::function<uint64_t(uint64_t resource,const spawners::Vec3&,float yaw)> gunLocator;   // 0: not made
     std::function<void(uint64_t)> destroyLocator;
     std::function<std::optional<double>(double x,double y,double hint)> ground;};   // each machine on the ground under its own point (groundz.h)

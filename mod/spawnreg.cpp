@@ -234,6 +234,9 @@ bool Registry::stepKind(const std::string& kind,const Backend& b,uint64_t now){
             g.why="not placed in time";
 #endif
             return true;}
+#ifndef MUTANT_SPAWNREG_SOON_SLOW
+        if(r==Result::Soon){g.why=why;g.retry=now;continue;}   // the next step asks again; the other kinds keep this one
+#endif
         g.why=why;g.retry=now+RetryMs;return true;}
     return false;
 }

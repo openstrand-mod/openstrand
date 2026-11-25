@@ -71,6 +71,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "dialog.h"
 #include "debugmenu.h"
 #include "spawners.h"
+#include "bodypool.h"
 #include "roomexit.h"
 #include "commands.h"
 #include "serverinfo.h"
@@ -581,6 +582,14 @@ struct Runtime final:ds::Transport {
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
             if((!cache.available||u.flagsKnown)&&actorMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)))))
                 note("HUMANLOAD humanat ownership forgotten at load/world change\n");}
+        // A body one of the mod's human actors gave back (down to a lower detail level, live sc4) is destroyed before an
+        // actor of that unit can take it again: the game's reuse moves it before linking it (bodypool.h).
+        if(!higgsMade.owned.empty()||!cliffMade.owned.empty()||!actorMade.owned.empty()){
+            std::vector<uint64_t> units;for(const auto& o:higgsMade.owned)units.push_back(o.unit);for(const auto& o:cliffMade.owned)units.push_back(o.unit);
+            for(const auto& o:actorMade.owned)units.push_back(o.unit);
+            std::sort(units.begin(),units.end());units.erase(std::unique(units.begin(),units.end()),units.end());
+            const auto find=mod::bodypool::nativeFind(*sampler);const auto destroy=mod::bodypool::native(*sampler);
+            for(const uint64_t unit:units)if(unit)mod::bodypool::clear(*sampler,unit,find,destroy,[this](const std::string& row){note(("SPAWN "+row).c_str());},"body sweep");}
         for(const auto& kindInfo:mod::humanload::kinds())if(const auto k=kindInfo.kind;mod::humanload::world(*sampler,humanLoads[humanIndex(k)])){
             humanForget(k,humanLoads[humanIndex(k)].resource);note((std::string("HUMANLOAD ")+mod::humanload::name(k)+": the world changed: its unit is the old world's; humanunload gives the request back\n").c_str());}
         if(higgsMade.kept&&higgsMade.kept->refs.listed){
@@ -1405,6 +1414,16 @@ struct Runtime final:ds::Transport {
                 // Soldiers are MULE-family actors: each takes one of the MULE manager's 256 pool entries (muleat.h).
                 if(f==hl::Family::Soldier&&sampler){const auto fit=mod::muleat::actorsThatFit(*sampler);
                     if(fit<int64_t(g.p.count)){why="the MULE actor pool has room for "+std::to_string(std::max<int64_t>(fit,0))+" more actors (256 shared by every MULE, Demens and soldier; "+std::to_string(g.p.count)+" asked)";return R::Waiting;}}
+                // No body another actor of the unit had (bodypool.h; live mx1 Higgs, mx2 Cliff): those given back are
+                // destroyed now, so this one gets a fresh body at once; one not given back yet is asked again next step.
+                if(f!=hl::Family::Soldier&&sampler){
+                    uint64_t resource=humanLoads[humanIndex(*k)].resource;
+                    if(f==hl::Family::Higgs&&higgsMade.kept)resource=higgsMade.kept->refs.resource;
+                    uint64_t unit=0;if(resource)for(const auto& u:sp::readUnits(*sampler,sampler->base))if(u.resource==resource)unit=u.address;
+                    if(unit){const auto c=mod::bodypool::clear(*sampler,unit,mod::bodypool::nativeFind(*sampler),mod::bodypool::native(*sampler),
+                            [this](const std::string& row){note(("SPAWNREG "+row).c_str());},"spawn "+g.p.kind);
+                        if(c.room==mod::bodypool::Room::Coming){why=c.why;return R::Soon;}
+                        if(c.room==mod::bodypool::Room::Refused){why=c.why;return R::Refused;}}}
                 if(f==hl::Family::Soldier){const auto before=idsOf(warriorMade.owned);
                     // warriorat makes the kept unit's soldiers: this kind's load is handed to it for the call (WW1, WW2,
                     // Vietnam, warriors_afg and friendly MULEs are separate units), and what was kept before is put back.
@@ -1477,9 +1496,9 @@ struct Runtime final:ds::Transport {
                         note(("SPAWNREG group "+std::to_string(g.key)+" "+g.p.kind+": weapon "+std::to_string(r.weapon)+" asked for every member (muleat checks it)\n").c_str());}
                     auto& st=spawnMules[g.key];
                     if(!ma::spawn(*sampler,r,gate,*muleAtApi,st,log)){why=st.failure.empty()?"refused (the mod log says why)":st.failure;spawnMules.erase(g.key);return R::Refused;}
-                    why="streaming";return R::Waiting;}
+                    why="streaming";return R::Soon;}   // its stream finishes in a few frames (live mx1: RetryMs made it 1057 ms)
                 auto& st=it->second;
-                if(st.pending){why="streaming";return R::Waiting;}
+                if(st.pending){why="streaming";return R::Soon;}
                 for(auto& x:st.batches)for(auto& a:x.actors)m.push_back(a.id);
                 if(m.empty())why=st.failure;
                 return R::Ok;};

@@ -1,5 +1,6 @@
 // humanload against fake memory: Higgs and the WW1 soldiers streamed by Location; native code never executes here.
 #include "humanload.h"
+#include "bodypool.h"
 #include "arenaload.h"
 #include <algorithm>
 #include <cstdio>
@@ -122,10 +123,31 @@ struct Fake {
             for(uint32_t i=0;i<get<uint32_t>(U+sp::UnitPool)&&i<2;++i){const uint64_t x=i?A1:A0;if(get<uint8_t>(x+sp::ActorLive))continue;
                 put<uint8_t>(x+sp::ActorLive,1);put<uint64_t>(x+ActorLocator,badLocator?0:locator);id=get<uint32_t>(x+8)+(badId?1:0);return true;}
             return false;};
+        a.destroyBody=[this](uint64_t unit,uint64_t e){calls.push_back("B");CHECK(unit==U);const int32_t n=get<int32_t>(U+mod::bodypool::UnitBodyCount);
+            for(int32_t i=0;i<n;++i)if(get<uint64_t>(PoolData+0x18*uint64_t(i))==e+mod::bodypool::HandleOffset){
+                for(int32_t j=i;j+1<n;++j)put<uint64_t>(PoolData+0x18*uint64_t(j),get<uint64_t>(PoolData+0x18*uint64_t(j+1)));
+                put<int32_t>(U+mod::bodypool::UnitBodyCount,n-1);return true;}
+            return false;};
+        if(ownLocator){
+            // The native: a locator of Cliff's class, the file's config, a copy of the file's battle point at his place.
+            a.locator=[this](const sp::Vec3& at,uint64_t file)->uint64_t{calls.push_back("C");const uint64_t p=OwnLoc+0x400*uint64_t(cliffLocators++);
+                object(p,CLocVt,0x51);put<uint8_t>(p+15,uint8_t(cliffLocators));write(p+sp::LocatorOriginal,&mem[p+8],0);put<uint8_t>(p+sp::LocatorOriginal,0x51);put<uint8_t>(p+sp::LocatorOriginal+7,uint8_t(cliffLocators));
+                put<uint64_t>(p+CliffLocatorConfig,get<uint64_t>(file+CliffLocatorConfig));
+                if(const uint64_t point0=get<uint64_t>(file+CliffLocatorBattlePoint)){const uint64_t copy=p+0x200;for(uint64_t i=0;i<BattlePointSize;++i)put<uint8_t>(copy+i,get<uint8_t>(point0+i));
+                    const sp::Vec3 place=badPoint?sp::Vec3{25,-92.8,86.4}:at;write(copy+BattlePointPlace,place.data(),24);put<uint64_t>(p+CliffLocatorBattlePoint,copy);}
+                put<uint32_t>(p+sp::LocatorActorId,0x1fffff);return p;};
+            a.destroyLocator=[this](uint64_t){calls.push_back("D");++destroyed;};
+            a.poke=[this](uint64_t at,const void* from,size_t n){write(at,from,n);};}
         return a;}
+    // The unit's pool of bodies (bodypool.h): one body a released Cliff had, given back (actor id none) or still pending.
+    static constexpr uint64_t PoolData=X+0x30000,PendingData=X+0x30400,OldBody=X+0x31000,OwnLoc=X+0x32000,Point=X+0x34000;
+    bool ownLocator=false,badPoint=false;size_t cliffLocators=0;
+    void bodyBack(bool pending=false){zero(PoolData,0x40);zero(PendingData,0x40);zero(OldBody,0x400);put<uint32_t>(OldBody+mod::bodypool::BodyActorId,mod::bodypool::NoActor);
+        put<uint64_t>(U+mod::bodypool::UnitBodies,PoolData);put<int32_t>(U+mod::bodypool::UnitBodyCount,1);put<uint64_t>(PoolData,OldBody+mod::bodypool::HandleOffset);
+        put<uint64_t>(U+mod::bodypool::UnitPending,PendingData);put<int32_t>(U+mod::bodypool::UnitPendingCount,pending?1:0);if(pending)put<uint64_t>(PendingData,OldBody+mod::bodypool::HandleOffset);}
     bool releaseWorks=true,badLocator=false,placeSticks=true,badId=false;CliffState cliffs;ActorState actors;
     std::function<std::optional<double>(double,double,double)> groundFn;
-    ActorApi actorApi(){ActorApi a;auto c=cliffApi();a.find=c.find;a.release=c.release;a.insert=c.insert;a.ground=groundFn;
+    ActorApi actorApi(){ActorApi a;auto c=cliffApi();a.find=c.find;a.release=c.release;a.insert=c.insert;a.ground=groundFn;a.destroyBody=c.destroyBody;
         a.poke=[this](uint64_t at,const void* from,size_t n){calls.push_back("P");if(placeSticks)write(at,from,n);};
         a.gunLocator=[this](uint64_t resource,const sp::Vec3& at,float)->uint64_t{calls.push_back("G");const uint64_t p=GL+0x200*uint64_t(gunLocators++);
             object(p,0x3f10100,0x30);put<uint8_t>(p+15,uint8_t(gunLocators));if(!badGunLocator)write(p+sp::LocatorOriginal,&mem[p+8],0),put<uint8_t>(p+sp::LocatorOriginal,0x30),put<uint8_t>(p+sp::LocatorOriginal+7,uint8_t(gunLocators));
@@ -261,6 +283,25 @@ void checks(){
     {Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.cliffAt());CHECK(f.cliffs.world(0x10,M,true));CHECK(f.cliffs.world(0x10,M,true)==false);
      f.put<uint8_t>(A0+sp::ActorLive,0);CHECK(f.cliffAt()&&f.cliffs.world(0x11,M,true)&&f.cliffs.owned.empty());}
     {Fake f(Kind::Cliff);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("DSCliffGameActorLocator"));}
+    // Live mx2: a Cliff 1213 m away, at the file's battle point. With his own locator (a copy of that point at his place)
+    // the actor is inserted with it, its actor bookkeeping set, and at the release cleared and given back.
+    {Fake f(Kind::Cliff);f.object(Fake::Point,0x3f10200,0x61);const sp::Vec3 far{25,-92.8,86.4};f.write(Fake::Point+BattlePointPlace,far.data(),24);
+     f.ask();f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);f.put<uint64_t>(LOCT+CliffLocatorBattlePoint,Fake::Point);f.ownLocator=true;f.calls.clear();
+     CHECK(f.cliffAt()&&f.order()=="CI");const uint64_t L=f.get<uint64_t>(A0+ActorLocator),P=f.get<uint64_t>(L+CliffLocatorBattlePoint);
+     CHECK(L&&L!=LOCT&&f.cliffs.owned.at(0).locator==L&&P&&P!=Fake::Point&&f.get<double>(P+BattlePointPlace)==1&&f.get<double>(P+BattlePointPlace+16)==3);
+     CHECK(f.get<uint32_t>(L+sp::LocatorActorId)==((23u<<13)|7)&&f.get<uint8_t>(L+sp::LocatorLive)==1&&f.said("his own locator"));
+     f.calls.clear();auto s=f.sampler();CHECK(cliffRelease(s,f.cliffs,f.cliffApi(),[](const std::string&){})&&f.order()=="RD"&&f.get<uint32_t>(L+sp::LocatorActorId)==0x1fffff);}
+    // A locator whose battle point is not at his place: given back, no Cliff.
+    {Fake f(Kind::Cliff);f.object(Fake::Point,0x3f10200,0x61);f.ask();f.arrive();f.bodyIn();f.poll();f.put<uint64_t>(LOCT+CliffLocatorBattlePoint,Fake::Point);
+     f.ownLocator=true;f.badPoint=true;f.calls.clear();CHECK(!f.cliffAt()&&f.order()=="CD"&&f.cliffs.owned.empty()&&f.said("battle point"));}
+    // Live mx2's crash: a Cliff made 700 ms after one was released in the same unit. The body that one had is destroyed
+    // first; while it is still pending nothing is inserted (coming).
+    {Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.cliffAt());auto s=f.sampler();CHECK(cliffRelease(s,f.cliffs,f.cliffApi(),[](const std::string&){}));
+     f.bodyBack(true);f.calls.clear();CHECK(!f.cliffAt()&&f.calls.empty()&&f.said("coming"));
+     f.put<int32_t>(U+mod::bodypool::UnitPendingCount,0);f.calls.clear();CHECK(f.cliffAt()&&f.order()=="BI"&&f.get<int32_t>(U+mod::bodypool::UnitBodyCount)==0);}
+    // The WW1 machines take the same rule.
+    {Fake f(Kind::Plane);f.ask();f.arrive();CHECK(f.poll()==Progress::Complete);f.bodyBack(true);f.calls.clear();CHECK(f.at(1)==0&&f.said("coming"));
+     f.put<int32_t>(U+mod::bodypool::UnitPendingCount,0);f.calls.clear();CHECK(f.at(1)==1&&f.order().rfind("BI",0)==0);}
     // Live cl1: his locator five collections down in the WW1 area file; with a second one beside it, the named UUID wins.
     {Fake f(Kind::Cliff);const uint64_t C0=X+0x12000,L2=X+0x13000;
      for(int i=0;i<5;++i){const uint64_t c=C0+0x200*uint64_t(i);f.zero(c,0x80);f.put(c,B+al::CollectionClass);f.put<int32_t>(c+al::CollectionCount,1);f.put<uint64_t>(c+al::CollectionArray,c+0x60);

@@ -12764,7 +12764,8 @@ game. Live sc2 (2026-11-25): a roaming octopus and quad went straight to the por
   names the mod's Higgs, not a soldier: frame 4 is his actor's update `0x2ff0010` sending his place to his body
   (entity `vt[+0xc8]`), and a body component (`0x2fd8990`) looked up the body's actor id (`+0x314`) and read
   `0x1fffff`, an unlinked body, so the lookup `0x22fa980` gave null. higgswatch had shown him falling from z 151 to
-  -4149 in 40 s; why he fell there (ch4 and sc3 kept a Higgs standing with the same holds) is not established. An
+  -4149 in 40 s; why he fell there (ch4 and sc3 kept a Higgs standing with the same holds) is not established.
+  (2026-11-26: the fault is the reuse of a body from his unit's pool, see "A unit's pool of bodies" at the end.) An
   owned Higgs more than 50 m below where he was first seen is now released, verified, while he is still live
   (`higgsFallGuard`, once a second). The setter detour was not on the stack, but it patched a function that
   seventeen actor classes share (the Higgs's among them). It now changes only the catcher actor class's slot
@@ -13439,3 +13440,41 @@ them. Live probe: at the BT area by 668,252, `catcherloc quad`; the territory's 
 Location and UUID for the quad row of `arenakinds.cpp` (then `arenaload quad template` can be tried). Octopus: the same
 inside Boss Battle replay 287.
 
+
+## A unit's pool of bodies (bodypool)
+
+Read in ds.exe (build 13300582, 2026-11-26) after the access violations of live mx1 (`0x2fd8a6b`, reading `0x154`: a
+Higgs spawned 0.7 s after a released one in the same unit, the same id `0x28000` and actor) and mx2 (`0x2213444`: a
+Cliff the same way). It corrects the cause given for sc4 above (a fall through the world): the fall only made the body
+go back to the pool.
+
+- A game actor unit keeps every body it made: `unit+0x50` (i32 count) and `+0x58` (entries of 0x18 bytes, the first
+  qword a weak handle, the body entity `+0x20`), and a list of bodies not given back yet at `+0x60` / `+0x68` (same
+  entries). The unit's teardown `vt[+0xf0]` (`0x22f7490`) takes every body out of the world (world `vt[+0x20]`
+  `0x3587110` on `*(image+0x7bc4e70)`) and frees the array; nothing else empties it.
+- A body goes back through unit `vt[+0x120]` (`0x22f8150`): a message to its components, its actor id `+0x314` set to
+  `0x1fffff` (`0x22f81fa`), deactivated. The actor's release (`0x22fbd10` → `0x22f8df0`) and its drop to a lower detail
+  level (Higgs `vt[+0xf0]` `0x2fc7ff0` → `0x22f97b0`) both end there. The unit update moves a body off the pending
+  list once its component (`0x4af8cf0`) says so (`0x22f94f0..0x22f9637`).
+- Reuse: unit `vt[+0xc8]` (`0x22f79d0`, shared by the Higgs, Cliff, fixed gun, launcher and airplane units) takes the
+  first body whose `+0x314` reads `0x1fffff` and which is not pending, moves it with the entity transform setter
+  `0x235a010` (which sends message `0x4b03960` to its components), then writes `+0x50` and activates it
+  (`0x235bf60`). The actor links it only afterwards: Higgs `vt[+0x100]` `0x2fc7bf0` writes `+0x314` at `0x2fc7c64`.
+  Higgs's update calls it at `0x2ff0172` (the frame at `0x2ff0174` in both dumps).
+- Higgs's body component handles `0x4b03960` at `0x2fd8990` (message table `0x4cacfa0`): it reads `+0x314`, looks the
+  actor up (`0x22fa980`, null for `0x1fffff`) and reads its phase `+0x154` untested (`0x2fd8a6b`). So every reuse of
+  a Higgs body faults. The story never releases and remakes a Higgs.
+- A fresh body: Higgs's unit `vt[+0x90]` (`0x2ff01a0`) makes one (unit `vt[+0xc0]` `0x22f71e0`) only while the pool is
+  empty and an actor of the unit is live, for the unit's first actor (`actors[0]`), and links it at once
+  (`0x22f6e90`). Cliff's realization (`0x2fc7d40`, his `vt[+0x100]` `0x2fc7bd0`) tries the reuse first; with none it
+  takes his locator's `InitialBattlePointInfo` (`+0xb8`) into `0x2fe25f0` and teleports him to its place
+  (`0x2fc7ebf..0x2fc7ee7`), then makes a body and links it (`0x2fc7f44`).
+- Unit `vt[+0xd8]` (`0x22f8360`, the same five unit classes) takes one body out of the pool and out of the world
+  (world `vt[+0x20]` with 0, 0).
+
+The mod (`bodypool.h`): before a Higgs, Cliff or WW1 machine is inserted into a unit, every free body of its pool is
+taken out through `vt[+0xd8]` (verified gone from the pool); a pending body, or one whose id does not name the live
+actor of the unit holding it, makes the spawn wait. The same sweep runs every tick for the units of the mod's human
+actors. Each Cliff gets a locator of his own with a copy of the file's battle point at his place. **Not established:**
+how a second Higgs in one unit (pool N) gets a body: the fresh-body path serves only the first actor, so it can only
+get one by reuse, which this rule refuses.

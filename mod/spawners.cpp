@@ -1,4 +1,5 @@
 #include "spawners.h"
+#include "bodypool.h"
 #include "multiboss.h"
 #include <algorithm>
 #include <cmath>
@@ -15,6 +16,7 @@
 #include <windows.h>
 #endif
 namespace mod::spawners {
+static_assert(bodypool::ActorManagerSlot==ActorManagerSlot&&bodypool::ActorById==ActorById&&bodypool::ActorBody==ActorBody&&bodypool::ActorLive==ActorLive&&bodypool::ActorUnit==ActorUnit,"bodypool reads the actors as the spawners do");
 namespace {
 template<class T> T get(const discovery::Sampler& s,uint64_t at,T fallback=T{}){T v{};return s.read(at,&v,sizeof v)?v:fallback;}
 double distance(const Vec3& a,const Vec3& b){double d=0;for(int i=0;i<3;++i)d+=(a[size_t(i)]-b[size_t(i)])*(a[size_t(i)]-b[size_t(i)]);return std::sqrt(d);}
@@ -3513,7 +3515,15 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
 #ifndef MUTANT_HIGGS_WEAPON_AT
         higgsRequire(weapons().empty(),"the body's weapon component would fault (0x293a5c1): "+weapons());
 #endif
-        const auto p=higgsPool(s,b,k);const auto* slot=p.free();
+        const auto p=higgsPool(s,b,k);
+#ifndef MUTANT_HIGGS_BODY_POOL
+        // No body another Higgs of this unit had: the game's reuse of one moves it before linking it, and his body
+        // component then reads a null actor (0x2fd8a6b, live sc4 and mx1; bodypool.h). Free ones are destroyed now (he
+        // gets a fresh body, at once); one not given back yet makes this wait ("coming").
+        {const auto pool=bodypool::clear(s,p.units.unit,api.find,api.destroyBody,[&](const std::string& row){log("SPAWN "+row);},HiggsAt);
+         higgsRequire(pool.room==bodypool::Room::Ready,pool.why);}
+#endif
+        const auto* slot=p.free();
 #ifndef MUTANT_HIGGS_ROOM
         higgsRequire(slot,"Higgs pool of "+std::to_string(p.units.pool)+" fully occupied ("+std::to_string(state.owned.size())+" owned); mission actors are never released here (humanload higgs pool N makes a larger pool)");
 #else
@@ -3871,7 +3881,7 @@ HiggsApi nativeHiggs(discovery::Sampler& s){
     (void)s;throw std::runtime_error("Higgs natives need Windows");
 #else
     if(!higgsPins(s,s.base))throw std::runtime_error("Higgs native prologue/vtable pins differ");
-    const auto b=s.base;HiggsApi a;a.resources=nativeWarriors(s);
+    const auto b=s.base;HiggsApi a;a.resources=nativeWarriors(s);a.destroyBody=bodypool::native(s);
     a.find=[&s,b](uint32_t id){if(!higgsPins(s,b))throw std::runtime_error("Higgs lookup pins changed");
         const auto m=get<uint64_t>(s,b+ActorManagerSlot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+ActorById)(m,id):0;};
     a.release=[&s,b](uint32_t id){if(!higgsPins(s,b))throw std::runtime_error("Higgs release pins changed");
