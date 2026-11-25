@@ -108,7 +108,8 @@ void checks(){
      r.g.held[k[0]]=0;r.steps(15);CHECK(r.g.count("anchor on")==2&&r.d.bosses().at(k[0]).rearms==1);   // MsgSetGameActorId cleared it
      std::string why;r.d.release(k[0],why);r.steps(5);CHECK(r.g.count("anchor off")==1&&r.g.count("end")==1&&r.in(State::Gone)==1);}
     {Run r;r.g.anchorRefuses=true;auto k=r.place(Kind::Whale,1,Behaviour::Hold);r.steps(80);r.g.entities.insert(k[0]);r.steps(30);
-     CHECK(r.g.count("anchor on")>=2&&!r.d.bosses().at(k[0]).anchored&&r.d.bosses().at(k[0]).why.find("hold:")==0);}
+     CHECK(r.g.count("anchor on")>=2&&!r.d.bosses().at(k[0]).anchored&&r.d.bosses().at(k[0]).why.find("hold:")==0);
+     size_t lines=0;for(size_t p=0;(p=r.g.logged.find("hold not set",p))!=std::string::npos;++p)++lines;CHECK(lines==1&&r.g.logged.find("whale hold not set")!=std::string::npos);}   // once per reason, its kind's name
     // A roaming whale is never anchored; a world change forgets a held one without a call.
     {Run r;auto k=r.place(Kind::Whale,1);r.steps(80);r.g.entities.insert(k[0]);r.steps(20);CHECK(r.g.count("anchor on")==0);}
     {Run r;auto k=r.place(Kind::Whale,1,Behaviour::Hold);r.steps(80);r.g.entities.insert(k[0]);r.steps(3);r.look.porter=0x9999;r.steps(5);CHECK(r.g.count("anchor off")==0);}

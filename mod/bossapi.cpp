@@ -182,8 +182,13 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
             if(!b.anchored)
 #endif
             {std::string why;b.anchorAt=now+RetryMs;
-                if(x.anchor(key,b.at,true,why)==Result::Ok){x.log("BOSSAPI "+hex(key)+" whale held at "+where(b.at)+(b.anchored?" again (the game had cleared it)":"")+"\n");if(b.anchored)++b.rearms;b.anchored=true;b.why.clear();}
-                else{b.why="hold: "+why;x.log("BOSSAPI "+hex(key)+" whale hold not set: "+why+"\n");}}}}
+                if(x.anchor(key,b.at,true,why)==Result::Ok){x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" held at "+where(b.at)+(b.anchored?" again (the game had cleared it)":"")+"\n");if(b.anchored)++b.rearms;b.anchored=true;b.why.clear();}
+                else{
+#ifndef MUTANT_BOSSAPI_HOLD_LOG_ONCE
+                    if(b.why!="hold: "+why)
+#endif
+                        x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" hold not set: "+why+"\n");
+                    b.why="hold: "+why;}}}}
     for(size_t i=0;i<Kinds;++i)if(stepKind(Kind(i),x,now))return;
 }
 std::string Director::census()const{
