@@ -81,7 +81,7 @@ enum class State:uint8_t {Queued,Spawning,Fighting,Releasing,Gone,Refused};
 const char* name(State);
 struct Boss {uint32_t key=0;Kind kind=Kind::Titan;Behaviour behaviour=Behaviour::Roam;Vec3 at{};State state=State::Queued;
     std::string why;uint64_t since=0,entity=0,releasing=0,anchorAt=0;bool fixed=false,ended=false,anchored=false;unsigned rearms=0;double radius=10;
-    bool endedAway=false;unsigned respawns=0;uint64_t respawnAt=0;};   // ended: the game ended its fight (its territory still dropped)
+    bool endedAway=false;unsigned respawns=0;uint64_t respawnAt=0,asked=0;};   // asked: when the release was asked (the despawn's time)   // ended: the game ended its fight (its territory still dropped)
 // radius: how far a held boss may stray from its point (the clamps', metres; `hold R` / `radius M` on the lab line).
 constexpr double HoldRadius=10;
 // Live sc5 / ch3: a held quad's fight ended when the porter went 100-200 m away (its territory's radius is 140 m; the
@@ -125,7 +125,7 @@ public:
 private:
     struct Load {enum S:uint8_t {None,Loading,Ready,Unloading} state=None;uint32_t pool=0;uint64_t since=0,retry=0,idle=0;bool stale=false;};
     std::array<uint64_t,Kinds> preUntil_{};bool dropIdle_=false;
-    std::map<uint32_t,Boss> bosses_;std::array<Load,Kinds> loads_{};uint32_t next_=0;uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false,between_=false;
+    std::map<uint32_t,Boss> bosses_;std::array<Load,Kinds> loads_{};uint32_t next_=0;uint64_t porter_=0,manager_=0,settled_=0,now_=0;bool seen_=false,between_=false;
     void forget(const std::string& why);
     bool stepKind(Kind,const Exec&,uint64_t now);   // true when it ran a step (one per tick)
 };
