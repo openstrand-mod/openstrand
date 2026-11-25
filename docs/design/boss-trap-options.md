@@ -229,9 +229,17 @@ the mod keeps (`bossapi.h`, `catcherfar`); every boss of one kind shares that te
 | `damage` | % of the kind's damage to the porter (100) | Missing: the difficulty level (`0x2e1ef10`, 0..4) picks the difficulty entry for all fights; fields beyond `LifeScale` not read | L |
 | `mercy` | `off` (off), `on`: a catch never kills | Missing: godmode holds the porter's NO_DAMAGE, NEVER_DEAD flags (P1); scoped to a trap's life it makes a catch survivable (with godmode a ghost's grab ends at once) | M |
 | `tar` | encounter radius, annihilation radius (the territory's) | `tar.encounter` in development: the private parameter's `ActiveAreaDistance` (the catcher's abandon distance; the shared fight polygon and tar shader stay the first fight's); `tar.annihilation` missing (`T+0x84` is shared by the kind) | M |
+| `tar.structures` | `spare` (spare), `sink` | In development (2026-11-26, static and game-free tests): `sink` is the game's own (structures in the fight's tar sink and tilt, and stand up when it ends); `spare` keeps them up within 600 m of the trap's point (or `tar.encounter` + 100 m) while the trap lives and 30 s after: the structure tick's tar test (`0x2cc4eea`) is answered 0 there (`mod/tarstructs.h`). Titan, whale, octopus, quad, ghost | Done: S |
 | `weather` | `on` (on), `off` | Partly: `scenefog off\|on` (lab, global) sets `IsDisableWeatherControl` (`P+0xb7`) on the placed fights' parameters; per trap needs the parameter copy above | S after `life` |
 | `tar_type`, boss mode | the fight's tar kind | Missing: `TarType` `P+0x90`, `IsBossMode` `P+0xb5`; the first fight's parameter rules every fight of the run (`C+0xc0`, R1) | L |
 | Count | 1..64 alive | Partly: 64 keyed fights (`multiboss::MaxFights`, a mod bound); the binary has no count limit; fights past the fourth get no effect slot (C7) | Raise the bound: S; effect slots: L |
+
+Why `tar.structures` defaults to `spare`: a trap is a player's toy, not the story. The structures near it are often
+other players' (shared through the strand server), sinking them changes nothing a player chose, and with `sink` an
+instant despawn stands every sunk structure up in one frame (live: a jump ramp 60-80 m from the porter sank, tipped and
+snapped back in every titan row). A job that wants the game's flood sets `sink`. The game's own fights are not touched.
+Where a `sink` trap and a `spare` trap overlap, `spare` wins inside the spare trap's circle. The tar never wrote a
+structure's durability, level or saved place (mod/game_offsets.md, "What a catcher fight's tar does to structures").
 
 ### Kind options
 
@@ -418,7 +426,7 @@ build that does not know an option refuses the document (an unknown key is refus
 | `ground` | `snap`, `keep` | `snap` |
 | `move` | `{"mode": route\|follow, "radius", "route", "engage"}`; `behaviour` stays the base field (hold, roam, toward), `move.mode` adds `route` and `follow` | the `behaviour` |
 | `target`, `aware`, `detect` | `porter`, `point`, `none`; `calm`, `normal`, `alert`; 25..400 % | `porter`, `normal`, 100 |
-| `life`, `damage`, `mercy`, `weather`, `tar` | 10..1000 %; 10..1000 %; bool; `on`/`off`; `{"encounter", "annihilation"}` m | 100, 100, false, `on`, the kind's |
+| `life`, `damage`, `mercy`, `weather`, `tar` | 10..1000 %; 10..1000 %; bool; `on`/`off`; `{"encounter", "annihilation"}` m, `{"structures": "sink"\|"spare"}` | 100, 100, false, `on`, the kind's, `spare` |
 | `kind` | the kind's own options, keyed by the names in the sections above | none |
 | `until` | `{"after": stage\|run, "seconds": 1..43200, "far": 10..5000}` | `{"after": "stage"}` |
 | `wave` | `{"count": 2..100, "every": 1..3600}` | none (`every` 30) |

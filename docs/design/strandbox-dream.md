@@ -905,7 +905,7 @@ These reads, verbs and harness parts do not exist yet. Each prints state as one 
 | `copy2, copy3` | Not a read: two or three copies driven by one matrix row, with each read taken per copy (the convoy rows). | 19 |
 | `porterstate` | The porter: position, blood (current, full), stamina, battery, down, caught (and whether caught was seen since the last read), annihilations counted, carried cases, riding. JSON after `PORTER`. | 12 |
 | `killgroup KEY` or `killgroup tag K` | Lab: kill every member of a group as a beating would, so `cleared`, `defeat` and `respawn` are checked without a fight. | 5 |
-| `structstate X Y R` | Structures within R m: type, id, owner (the job or the player), level. | 5 |
+| `structstate X Y R [mark]` | Structures within R m: type, id, owner (the job or the player), level, shown place and tilt, in tar, durability, changed since `mark`. Built 2026-11-26 (`STRUCTSTATE` rows, docs/reference/features/spawn-registry.md). | 5 |
 | `boardstate` | The in-game job board page: open, rows (id, name, mode), the selected row. | 4 |
 | `edit redo, edit stage, edit dry from, edit clear` | Not reads: Strandbox edit verbs the rows post. | 4 |
 | `savecheck` | A digest of the save written now, without the clock (a check in the harness is enough). | 2 |
