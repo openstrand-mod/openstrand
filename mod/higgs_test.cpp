@@ -1,5 +1,6 @@
 // Higgs lab lifecycle against fake memory; native code never executes in this test.
 #include "spawners.h"
+#include "bodypool.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -98,7 +99,18 @@ struct Test {
                 f.put<uint64_t>(p+HiggsLocatorConfigSlot,config);f.put<uint32_t>(config+RefCount,f.get<uint32_t>(config+RefCount)+1);madeLocator=p;return p;};
             a.destroyLocator=[this](uint64_t p){++destroyed;f.put<uint32_t>(p+RefCount,f.get<uint32_t>(p+RefCount)-1);};}
         a.ground=ground;
+        // The unit's vt[+0xd8]: the body taken out of the pool (bodypool.h); its order against the insertion is recorded.
+        a.destroyBody=[this](uint64_t u,uint64_t e){CHECK(u==U);order+="D";const int32_t n=f.get<int32_t>(U+mod::bodypool::UnitBodyCount);
+            for(int32_t i=0;i<n;++i)if(f.get<uint64_t>(PoolData+0x18*uint64_t(i))==e+mod::bodypool::HandleOffset){
+                for(int32_t j=i;j+1<n;++j)f.put<uint64_t>(PoolData+0x18*uint64_t(j),f.get<uint64_t>(PoolData+0x18*uint64_t(j+1)));
+                f.put<int32_t>(U+mod::bodypool::UnitBodyCount,n-1);return true;}
+            return false;};
         return a;}
+    // The unit's pool of bodies: a body given back (actor id none) by a released Higgs, optionally still pending.
+    static constexpr uint64_t PoolData=M+0x60000,PendingData=M+0x61000,OldBody=M+0x62000;std::string order;
+    void bodyBack(bool pending=false){f.zero(PoolData,0x40);f.zero(PendingData,0x40);f.zero(OldBody,0x400);f.put<uint32_t>(OldBody+mod::bodypool::BodyActorId,mod::bodypool::NoActor);
+        f.put<uint64_t>(U+mod::bodypool::UnitBodies,PoolData);f.put<int32_t>(U+mod::bodypool::UnitBodyCount,1);f.put<uint64_t>(PoolData,OldBody+mod::bodypool::HandleOffset);
+        f.put<uint64_t>(U+mod::bodypool::UnitPending,PendingData);f.put<int32_t>(U+mod::bodypool::UnitPendingCount,pending?1:0);if(pending)f.put<uint64_t>(PendingData,OldBody+mod::bodypool::HandleOffset);}
     bool withLocator=false,badOriginal=false;uint64_t madeLocator=0;int destroyed=0;
     void run(Verb v,uint32_t phase=0){Command c;c.verb=v;c.hasAt=true;c.at={10,20,30};c.mode=phase;auto s=f.sampler();higgsRun(s,B,c,context,state,api(),[this](const std::string& row){rows+=row;});}
     void keep(){run(Verb::HiggsKeep);}
@@ -245,6 +257,14 @@ void checks(){
      {auto s=t.f.sampler();CHECK(higgsWatch(s,B,t.state).find("ours")!=std::string::npos);}
      t.run(Verb::HiggsRelease);CHECK(t.state.owned.empty()&&t.destroyed==1&&t.f.get<uint32_t>(L+LocatorActorId)==NoActor&&t.f.get<uint8_t>(L+LocatorLive)==0);}
     {Test t;t.restored();t.withLocator=true;t.badOriginal=true;t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.state.owned.empty()&&t.destroyed==1);}   // OriginalUUID not its own
+    // Live mx1: a Higgs released, the next one made 700 ms later in the same unit. The body the first one had is in the
+    // unit's pool (actor id none): it is destroyed before the insertion, so the new Higgs gets a fresh body.
+    {Test t;t.restored();t.run(Verb::HiggsAt);t.run(Verb::HiggsRelease);CHECK(t.state.owned.empty());t.bodyBack();
+     auto& o=t.order;
+     t.run(Verb::HiggsAt);CHECK(t.inserts==2&&t.state.owned.size()==1&&t.f.get<int32_t>(U+mod::bodypool::UnitBodyCount)==0&&o=="D"&&t.rows.find("fresh body")!=std::string::npos);}
+    // Still pending (not given back yet): no insertion, said as coming; once given back it is destroyed and he is made.
+    {Test t;t.restored();t.bodyBack(true);t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.state.owned.empty()&&t.order.empty()&&t.rows.find("coming")!=std::string::npos);
+     t.f.put<int32_t>(U+mod::bodypool::UnitPendingCount,0);t.run(Verb::HiggsAt);CHECK(t.inserts==1&&t.order=="D");}
     CHECK(parse("higgsrestore entity s","s")&&parse("higgsrestore entity s","s")->mode==1&&!parse("higgsrestore entity 1 s","s")&&!parse("higgskeep entity s","s"));
 }
 }

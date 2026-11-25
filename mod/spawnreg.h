@@ -43,7 +43,10 @@ constexpr uint64_t PlaceMs=60000,LoadMs=90000,RetryMs=1000,SettleMs=5000,Release
 // kind is placed at once); `spawnpreload` keeps a kind's load wanted for PreloadMs.
 constexpr uint64_t PollMs=250,LingerMs=120000,PreloadMs=600000;
 constexpr uint32_t TagMax=0xffffff;
-enum class Result:uint8_t {Ok,Waiting,Refused};
+// Soon: waiting for something a few frames finish (a stream of the mod's own, a body the game gives back): asked again
+// on the next step without taking that step's turn, so the group is in the world the frame it can be (live mx1: MULE
+// groups waited a whole RetryMs, ready in 1057 ms; their stream finishes in a few frames).
+enum class Result:uint8_t {Ok,Waiting,Refused,Soon};
 enum class State:uint8_t {Queued,Placing,Alive,Releasing,Gone,Refused};
 const char* name(State);
 // kind: the asset (assets.h): a boss or enemy kind today; a structure or prop family later gets its own Backend.

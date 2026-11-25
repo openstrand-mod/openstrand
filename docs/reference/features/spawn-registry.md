@@ -139,7 +139,12 @@ thread (`tickSpawnReg`):
    The boss family's arenas are loaded by bossapi's Director (`arenaload KIND template pool N`).
 2. One group is placed per tick: bosses as keyed far fights (`catcherfar ... K`), soldiers by `warriorat`, Higgs by
    `higgsat` at each point of the group's ring, guns, launchers and planes by `humanat`, MULEs by `muleat` (one State
-   per group), gazers and jellyfish by `btat` and BT areas by `btarea` (one Holder per group).
+   per group), gazers and jellyfish by `btat` and BT areas by `btarea` (one Holder per group). A placement that waits
+   for something a few frames finish (a MULE group's stream, a body the game has not given back to a human unit) is
+   asked again on the next tick without taking that tick's turn; any other wait is asked again a second later. Higgs,
+   Cliff and the WW1 machines never take a body another actor of their unit had: such bodies are destroyed first
+   ([research](../../../mod/game_offsets.md#a-units-pool-of-bodies-bodypool)), and each Cliff has a locator of his own
+   whose battle point is his point.
 3. A group whose members are all gone (beaten, their fight ended) is gone.
 4. `release(key)`, `releaseOwner(owner)` (a job trap's tag) or `releaseAll()`: each family's release for that group's
    members only, tried again every second until done; once nothing of a streamed kind is wanted, its load is given back.

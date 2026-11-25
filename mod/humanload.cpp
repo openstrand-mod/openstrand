@@ -1,5 +1,6 @@
 #include "humanload.h"
 #include "arenaload.h"
+#include "bodypool.h"
 #include <deque>
 #include <algorithm>
 #include <cmath>
@@ -816,6 +817,11 @@ bool cliffAt(const discovery::Sampler& s,const State& state,const sp::Vec3& at,C
 #endif
     const auto p=cliffPool(s,state.resource);
     if(!p.unit)return refuse(p.why);
+#ifndef MUTANT_HUMANLOAD_CLIFF_BODIES
+    // No body another Cliff of the unit had (bodypool.h; live mx2 faulted 700 ms after a release in the same unit).
+    {const auto c=bodypool::clear(s,p.unit,api.find,api.destroyBody,[&](const std::string& row){log("HUMANLOAD "+row);},"cliffat");
+     if(c.room!=bodypool::Room::Ready)return refuse(c.why);}
+#endif
     size_t slot=p.slots.size();for(size_t i=0;i<p.slots.size();++i)if(!p.live[i]){slot=i;break;}
 #ifndef MUTANT_HUMANLOAD_CLIFF_ROOM
     if(slot==p.slots.size())return refuse("Cliff's pool of "+std::to_string(p.pool)+" is fully occupied (humanload cliff pool N makes a larger one)");
@@ -823,19 +829,35 @@ bool cliffAt(const discovery::Sampler& s,const State& state,const sp::Vec3& at,C
 #else
     if(slot==p.slots.size())slot=0;
 #endif
-    const CliffOwned o=p.slots[slot];cs.owned.push_back(o);   // ownership before the native call: a failure releases this slot only
-    auto forget=[&]{cs.owned.erase(std::remove_if(cs.owned.begin(),cs.owned.end(),[&](const CliffOwned& x){return x.actor==o.actor;}),cs.owned.end());};
+    CliffOwned o=p.slots[slot];uint64_t locator=state.locator;
+#ifndef MUTANT_HUMANLOAD_CLIFF_OWN_LOCATOR
+    // His own locator with a battle point at his place: the file's would teleport him to the WW1 map's (live mx2).
+    if(api.locator){
+        const uint64_t mine=api.locator(at,state.locator);
+        const uint64_t point0=get<uint64_t>(s,state.locator+CliffLocatorBattlePoint),point=mine?get<uint64_t>(s,mine+CliffLocatorBattlePoint):0;
+        sp::Vec3 place{};const bool placed=point&&s.read(point+BattlePointPlace,place.data(),24)&&place==at;
+        if(!mine||type(s,mine)!=CliffLocatorType||get<uint64_t>(s,mine+CliffLocatorConfig)!=state.config||zero(get<Uuid>(s,mine+8))
+           ||get<Uuid>(s,mine+8)!=get<Uuid>(s,mine+sp::LocatorOriginal)||(point0?!(placed&&point!=point0&&type(s,point)==type(s,point0)):point!=0)){
+            if(mine&&api.destroyLocator)api.destroyLocator(mine);
+            return refuse("his own locator was not made as asked (class, config, OriginalUUID = ObjectUUID, the battle point at his place): given back, no Cliff");}
+        locator=mine;o.locator=mine;o.locatorKey=get<Uuid>(s,mine+8);}
+#endif
+    cs.owned.push_back(o);   // ownership before the native call: a failure releases this slot only
+    auto forget=[&]{cs.owned.erase(std::remove_if(cs.owned.begin(),cs.owned.end(),[&](const CliffOwned& x){return x.actor==o.actor;}),cs.owned.end());
+        if(o.locator&&api.destroyLocator)api.destroyLocator(o.locator);};
     uint32_t id=0x1fffff;bool inserted=false;
-    try{inserted=api.insert(o.unit,at,state.locator,id);}catch(const std::exception& e){log(std::string("HUMANLOAD cliffat: the insertion threw: ")+e.what()+"\n");}
+    try{inserted=api.insert(o.unit,at,locator,id);}catch(const std::exception& e){log(std::string("HUMANLOAD cliffat: the insertion threw: ")+e.what()+"\n");}
     const bool live=get<uint8_t>(s,o.actor+sp::ActorLive)==1;
 #ifndef MUTANT_HUMANLOAD_CLIFF_VERIFY
-    if(!inserted||(id&0x1fffff)!=o.id||api.find(o.id)!=o.actor||!live||get<uint64_t>(s,o.actor+ActorLocator)!=state.locator){
+    if(!inserted||(id&0x1fffff)!=o.id||api.find(o.id)!=o.actor||!live||get<uint64_t>(s,o.actor+ActorLocator)!=locator){
         if(live&&api.release(o.id)&&!api.find(o.id)){forget();return refuse("the insertion did not give the expected actor: released at once");}
         if(!live){forget();return refuse("the insertion made no actor");}
         return refuse("the insertion did not give the expected actor and its release was not verified: it stays owned for cliffrelease");}
 #endif
-    log("HUMANLOAD cliffat: id "+hex(o.id)+" actor "+hex(o.actor)+" at "+std::to_string(at[0])+" "+std::to_string(at[1])+" "+std::to_string(at[2])+" with the file's locator "+hex(state.locator)
-        +"; owned "+std::to_string(cs.owned.size())+" of pool "+std::to_string(p.pool)+"; body/AI/battle points unverified\n");
+    if(o.locator&&api.poke){const uint32_t id32=o.id;const uint8_t one=1;api.poke(o.locator+sp::LocatorActorId,&id32,4);api.poke(o.locator+sp::LocatorLive,&one,1);}
+    log("HUMANLOAD cliffat: id "+hex(o.id)+" actor "+hex(o.actor)+" at "+std::to_string(at[0])+" "+std::to_string(at[1])+" "+std::to_string(at[2])
+        +(o.locator?" with his own locator "+hex(o.locator)+" (battle point "+hex(get<uint64_t>(s,o.locator+CliffLocatorBattlePoint))+" at his place)":" with the file's locator "+hex(state.locator))
+        +"; owned "+std::to_string(cs.owned.size())+" of pool "+std::to_string(p.pool)+"; AI unverified\n");
     return true;
 }
 bool cliffRelease(const discovery::Sampler& s,CliffState& cs,const CliffApi& api,const Log& log){
@@ -848,6 +870,10 @@ bool cliffRelease(const discovery::Sampler& s,CliffState& cs,const CliffApi& api
             log("HUMANLOAD cliffrelease: id "+hex(o.id)+" no longer names the actor made here: nothing released, forgotten\n");cs.owned.erase(cs.owned.begin()+std::ptrdiff_t(i));continue;}
 #endif
         const bool ok=api.release(o.id)&&!api.find(o.id)&&get<uint8_t>(s,o.actor+sp::ActorLive,1)==0;
+        // His own locator: its actor bookkeeping cleared and given back, only while it is still the one made for him.
+        if(ok&&o.locator&&type(s,o.locator)==CliffLocatorType&&get<Uuid>(s,o.locator+8)==o.locatorKey){
+            const uint32_t none=0x1fffff;const uint8_t zero8=0;if(api.poke){api.poke(o.locator+sp::LocatorActorId,&none,4);api.poke(o.locator+sp::LocatorLive,&zero8,1);}
+            if(api.destroyLocator)api.destroyLocator(o.locator);}
         if(ok){cs.owned.erase(cs.owned.begin()+std::ptrdiff_t(i));log("HUMANLOAD cliffrelease: id "+hex(o.id)+" released (lookup gone, live 0)\n");}
         else{all=false;log("HUMANLOAD cliffrelease: id "+hex(o.id)+" release NOT verified: still owned\n");}}
     return all;
@@ -916,6 +942,11 @@ uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,
     for(uint32_t n=0;n<count;++n){
         const auto p=poolOf(s,state.kind,state.resource);
         if(!p.unit){refuse(p.why);break;}
+#ifndef MUTANT_HUMANLOAD_ACTOR_BODIES
+        // No body another machine of the unit had (bodypool.h: the reuse moves a body before it is linked).
+        {const auto c=bodypool::clear(s,p.unit,api.find,api.destroyBody,[&](const std::string& row){log("HUMANLOAD "+row);},"humanat");
+         if(c.room!=bodypool::Room::Ready){refuse(c.why);break;}}
+#endif
         size_t slot=p.slots.size();for(size_t i=0;i<p.slots.size();++i)if(!p.live[i]){slot=i;break;}
 #ifndef MUTANT_HUMANLOAD_ACTOR_ROOM
         if(slot==p.slots.size()){refuse("the pool of "+std::to_string(p.slots.size())+" is fully occupied after "+std::to_string(made)+" (humanload "+name(state.kind)+" pool N makes a larger one)");break;}
@@ -1000,6 +1031,7 @@ ActorApi nativeActors(discovery::Sampler& s,Family f){
         const float rotation[9]={1,0,0,0,1,0,0,0,1};std::memcpy(setup.data()+0x20,rotation,36);std::memcpy(setup.data()+0x48,&locator,8);
         return reinterpret_cast<bool(*)(uint64_t,const void*,uint32_t*)>(b+sp::HiggsInsert)(unit,setup.data(),&id);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    a.destroyBody=bodypool::native(s);
     if(f==Family::Gun){
         // The type factory 0x19f4830 (pinned as muleat pins it) with the gun locator's descriptor, whose +0x20 is its constructor.
         if(!pinned16(0x19f4830,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x44,0x0f,0xb6,0x49,0x04,0x4c})||q(GunLocatorType+0x20)!=b+GunLocatorConstructor)
@@ -1185,6 +1217,26 @@ CliffApi nativeCliff(discovery::Sampler& s){
         alignas(16) std::array<uint8_t,0x58> setup{};const uint32_t name=0x636c6966;std::memcpy(setup.data(),&name,4);std::memcpy(setup.data()+8,at.data(),24);
         const float rotation[9]={1,0,0,0,1,0,0,0,1};std::memcpy(setup.data()+0x20,rotation,36);std::memcpy(setup.data()+0x48,&locator,8);
         return reinterpret_cast<bool(*)(uint64_t,const void*,uint32_t*)>(b+sp::HiggsInsert)(unit,setup.data(),&id);};
+    a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    a.destroyBody=bodypool::native(s);
+    // His own locator (humanload.h, live mx2): the type factory 0x19f4830 with DSCliffGameActorLocator (constructor
+    // 0x2fac750 in its descriptor's +0x20), counted once (the mod's reference), a new id as ObjectUUID and OriginalUUID,
+    // his place, the file's config (counted) and a copy of the file's battle point at his place (never freed).
+    if(pinned16(0x19f4830,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x44,0x0f,0xb6,0x49,0x04,0x4c})&&q(CliffLocatorType+0x20)==b+CliffLocatorConstructor){
+        const auto wa=sp::nativeWarriors(s);
+        a.locator=[b,wa](const sp::Vec3& at,uint64_t file)->uint64_t{
+            if(!file)return 0;
+            static uint64_t serial=0;Uuid id{{0x63,0x6c,0x69,0x66,0x66,0x6c,0x6f,0x63}};const uint64_t n=++serial;std::memcpy(id.data()+8,&n,8);
+            const uint64_t p=reinterpret_cast<uint64_t(*)(uint64_t)>(b+0x19f4830)(b+CliffLocatorType);if(!p)return 0;
+            wa.addRef(p);wa.poke(p+8,id.data(),16);wa.poke(p+sp::LocatorOriginal,id.data(),16);wa.poke(p+sp::LocatorPlace,at.data(),24);
+            const uint64_t config=*reinterpret_cast<const uint64_t*>(file+CliffLocatorConfig);if(config){wa.addRef(config);wa.poke(p+CliffLocatorConfig,&config,8);}
+            if(const uint64_t point0=*reinterpret_cast<const uint64_t*>(file+CliffLocatorBattlePoint)){
+                auto* copy=new (std::align_val_t(16)) uint8_t[BattlePointSize]();std::memcpy(copy,reinterpret_cast<const void*>(point0),BattlePointSize);
+                const uint32_t count=StandInReferences;std::memcpy(copy+sp::RefCount,&count,4);
+                std::memcpy(copy+BattlePointPlace,at.data(),24);std::memset(copy+BattlePointTarAreas,0,16);
+                const uint64_t point=reinterpret_cast<uint64_t>(copy);wa.poke(p+CliffLocatorBattlePoint,&point,8);}
+            const uint32_t none=0x1fffff;wa.poke(p+sp::LocatorActorId,&none,4);return p;};
+        a.destroyLocator=[wa](uint64_t p){wa.release(p);};}
 #else
     (void)s;throw std::runtime_error("Cliff's natives need the game (Windows)");
 #endif

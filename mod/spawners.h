@@ -911,6 +911,9 @@ struct HiggsApi { WarriorApi resources;std::function<uint64_t(uint32_t)> find;
     // The ground under a place (groundz.h; the hint: the height given): Higgs and each point of his battle ring are put
     // GroundLift above it; without it (or no hit) HiggsLift above the given height.
     std::function<std::optional<double>(double x,double y,double hint)> ground;
+    // The unit's own body destroy (bodypool.h, vt[+0xd8] 0x22f8360): higgsat takes every body another Higgs of the unit
+    // had out of its pool first (reusing one faults at 0x2fd8a6b, live sc4 and mx1), and waits while one is not given back.
+    std::function<bool(uint64_t unit,uint64_t body)> destroyBody;
 };
 // GameActorLocator's actor bookkeeping (muleat, live 2026-11-24): +0x7c the actor id (0x22fa20d writes it), +0x78 the
 // live byte (vt[+0xf0] 0x22fc940), +0x88 the OriginalUUID the actor's deinit erases from a set (it must be its own).

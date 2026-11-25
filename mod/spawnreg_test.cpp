@@ -14,7 +14,7 @@ int failures=0;
 // The game as the registry sees it through the four backends.
 struct Game {
     std::vector<std::string> calls;std::map<std::string,uint32_t> pool;std::map<std::string,bool> in;std::set<uint64_t> actors;uint64_t next=100;
-    bool loadRefuses=false,placeWaits=false,releaseRefuses=false,arriveLater=false;size_t madeAtMost=1000;std::set<uint64_t> coming;
+    int soon=0;std::string soonKind="mule";bool loadRefuses=false,placeWaits=false,releaseRefuses=false,arriveLater=false;size_t madeAtMost=1000;std::set<uint64_t> coming;
     size_t count(const std::string& c)const{size_t n=0;for(const auto& x:calls)if(x==c)++n;return n;}
     Backend make(Family f){Backend b;b.pooled=f==Family::Human||f==Family::Mule;
         b.load=[this](const std::string& k,uint32_t n,std::string& why){calls.push_back("load "+k+" "+std::to_string(n));if(loadRefuses){why="no file";return Result::Refused;}pool[k]=n;in[k]=false;return Result::Ok;};
@@ -22,6 +22,7 @@ struct Game {
         b.unload=[this](const std::string& k,std::string&){calls.push_back("unload "+k);pool.erase(k);in.erase(k);return Result::Ok;};
         b.place=[this,f](const Group& g,std::vector<uint64_t>& m,std::string& why){calls.push_back("place "+g.p.kind+" "+std::to_string(g.p.count));
             if(placeWaits){why="streaming";return Result::Waiting;}
+            if(soon>0&&g.p.kind==soonKind){--soon;why="streaming";return Result::Soon;}
             if((f==Family::Human||f==Family::Mule)&&(!pool.count(g.p.kind)||!in[g.p.kind])){why="not loaded";return Result::Refused;}
             for(uint32_t i=0;i<g.p.count&&m.size()<madeAtMost;++i){m.push_back(next);if(arriveLater)coming.insert(next++);else actors.insert(next++);}
             if(m.size()<g.p.count){why="the pool is full";}
@@ -100,6 +101,15 @@ void registry(){
      std::string why;t.r.release(a,why);t.steps(80);CHECK(t.g.count("unload soldier")==0&&!t.r.busy());
      auto b=t.place("soldier",2);t.steps(5);CHECK(t.state(b)==State::Alive&&t.g.count("load soldier 8")==1);
      t.r.release(b,why);t.steps(int(LingerMs/100)+20);CHECK(t.g.count("unload soldier")==1);}
+    // Soon (a stream a few frames finish): asked again on the next step, not RetryMs later, and without taking the
+    // step's turn: a titan asked in the same tick is placed meanwhile (live mx1: MULE groups ready in 1057 ms).
+    {Run t;t.r.lingerMs=LingerMs;std::vector<std::string> said;t.r.note=[&](const std::string& l){said.push_back(l);};
+     CHECK(t.r.preload("mule",t.now));t.steps(80);said.clear();   // the kind's load is in (spawnmode preload)
+     t.g.soon=3;const auto a=t.place("mule",3),b=t.place("titan",1);const uint64_t asked=t.now;
+     for(int i=0;i<8&&t.state(a)!=State::Alive;++i){t.r.step(t.look,t.now);t.now+=16;}
+     CHECK(t.state(a)==State::Alive&&t.now-asked<=8*16&&t.g.count("place mule 3")==4);t.steps(2);CHECK(t.state(b)==State::Alive);
+     bool fast=false;for(const auto& l:said)if(l.find("mule ready in ")!=std::string::npos){const auto ms=std::stoul(l.substr(l.find("ready in ")+9));fast=ms<500;}
+     CHECK(fast);}
     // Despawn is instant: every group asked to go is released in the same tick, each saying how long it took.
     {Run t;std::vector<std::string> said;t.r.note=[&](const std::string& l){said.push_back(l);};auto a=t.place("titan",1),b=t.place("soldier",2);t.steps(80);
      std::string why;t.r.release(a,why);t.r.release(b,why);t.steps(1);CHECK(t.state(a)==State::Gone&&t.state(b)==State::Gone);
