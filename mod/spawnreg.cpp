@@ -301,13 +301,20 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         if(w.size()==2){if(auto k=whole(w[1],1,0xffffffffu)){c.key=*k;return c;}return std::nullopt;}
         if(w.size()==3&&w[1]=="tag"){if(auto t=whole(w[2],1,TagMax)){c.tag=*t;return c;}}
         return std::nullopt;}
-    if(w.size()<6||w[0]!="spawn")return std::nullopt;
+    if(w.size()<5||w[0]!="spawn")return std::nullopt;
     c.verb=Verb::Spawn;auto& p=c.placement;
     if(!spawnkinds::find(w[1]))return std::nullopt;
     p.kind=w[1];
     auto n=whole(w[2],1,spawnkinds::CountMax);if(!n)return std::nullopt;p.count=*n;
-    for(int i=0;i<3;++i){auto v=real(w[size_t(3+i)]);if(!v)return std::nullopt;p.at[size_t(i)]=*v;}
-    for(size_t i=6;i<w.size();++i){
+    for(int i=0;i<2;++i){auto v=real(w[size_t(3+i)]);if(!v)return std::nullopt;p.at[size_t(i)]=*v;}
+    // Z is optional: without it the point is snapped to the ground under it (groundz.h) by the caller.
+    size_t next=5;
+    if(w.size()>5){if(auto z=real(w[5])){p.at[2]=*z;next=6;}else p.zGiven=false;}
+    else p.zGiven=false;
+#ifdef MUTANT_SPAWNREG_Z_REQUIRED
+    if(!p.zGiven)return std::nullopt;
+#endif
+    for(size_t i=next;i<w.size();++i){
         Behaviour b;
         if(spawnkinds::behaviourNamed(w[i],b))p.behaviour=b;
         else if(w[i]=="spread"&&i+1<w.size()){auto v=real(w[++i]);if(!v||*v<0||*v>spawnkinds::SpreadMax)return std::nullopt;p.spread=*v;}

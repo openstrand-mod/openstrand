@@ -45,6 +45,13 @@ second group fits beside the first without giving the load back; one too large w
 Releasing a group releases its own actor ids only (`releaseOnly`: the spawner's owned list narrowed to the group for the
 release call). A group counts as alive only what is in the world now: a boss whose fight has its entity, a human actor whose live byte and id still read; bosses queued behind their arena load are `coming`, and a group with none alive and none coming is gone (live sc3). A boss arena loads with a pool for at least 8 of its kind, so bosses placed one at a time join the first one's load.
 
+**The ground under the point.** Every spawn (the lab's `spawn`, the Strandbox's, a job's) is put on the ground under its
+point before it is placed: `groundz.h` casts a vertical ray with the game's physics query (what the MULE actor's own
+ground projection does) and takes the highest surface at most 60 m above the given height. The height may be left out
+(`spawn KIND N X Y ...`); a spawn with no height and nothing hit is refused, one with a height keeps it and says so. Higgs
+and each point of his battle ring stand 0.5 m above the ground under them (4 m above the given height only when the
+ground could not be read).
+
 **Speed.** Every kind loads on its own (one load or placement call per game tick, the kinds side by side), a load is
 polled every 250 ms and a group is placed the tick its files are in. A kind's load (an arena, a humanload area file) is
 kept two minutes after its last group goes, so the next group of the kind is placed without a new load;
