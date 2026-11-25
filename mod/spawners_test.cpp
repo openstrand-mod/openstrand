@@ -896,6 +896,7 @@ int main(){
         CHECK(cmd("catcherfar 1 2 3 3").path==PathMode::Move&&cmd("catcherfar 1 2 3 3 path=toward").path==PathMode::Toward);
         c=cmd("catcherfar path=keep 1 2 3 3 2 7");CHECK(c.path==PathMode::Keep&&c.keyed&&c.trap==7&&c.mode==2&&c.at[2]==3);
         CHECK(cmd("catcherfar 1 2 3 path=move").path==PathMode::Move&&std::string(pathName(PathMode::Toward))=="toward"&&JobPath==PathMode::Toward);
+        CHECK(cmd("catcherfar 1 2 149 3 0 4 path=follow").path==PathMode::Follow&&cmd("catcherfar 1 2 149 3 0 4 path=route:1,2,3/4,5,6").route.size()==2);
         CHECK(cmd("catcherfar 1 2 149 3 0 4 path=hold").path==PathMode::Hold&&cmd("catcherfar 1 2 149 3 0 4 path=hold").trap==4&&std::string(pathName(PathMode::Hold))=="hold");
         for(const char* bad:{"catcherfar 1 2 3 3 path=up","catcherfar 1 2 3 3 path=keep path=move","catcherfar 1 2 3 3 path=","catcherfar 1 2 path=keep"})
             CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
@@ -1396,7 +1397,7 @@ int main(){
     // layout: target+0x8 the head, a reference's +0x8 prev and +0x10 next). Only in a loaded world, the fight's own world,
     // while its record is an active titan's; again when the helper names another path; a route still linked by a titan
     // is never taken or laid again; the global path is never written.
-    for(int holdCase=0;holdCase<6;++holdCase){
+    for(int holdCase=0;holdCase<8;++holdCase){   // 6: path=route (a drawn route), 7: path=follow (a line to the porter, laid again)
         World w;auto s=w.sampler();
         constexpr uint64_t E=Heap+0x80000,L=Heap+0x81000,K=Heap+0x82000,AI=Heap+0x83000,Host=Heap+0x84000,Agent=Heap+0x89000,HA=Heap+0x8a000,H=Heap+0x8b000;
         constexpr uint64_t P=Heap+0x8c000,PN=Heap+0x8d000,Routes=Heap+0xa0000,Porter=Heap+0x9f000;
@@ -1429,7 +1430,10 @@ int main(){
         if(holdCase==2){w.put<uint64_t>(Routes+HoldHead,Heap+0x9e000);w.vec(Routes+HoldNodes+TitanNodePlace,7,7,7);}   // route 0 still linked by a titan of a dropped fight
         if(holdCase==3)w.put<uint8_t>(Records+mb::RecordType,2);                                                      // the record is a whale's
         if(holdCase==4)w.put<uint8_t>(Records+RecordInactive,1);                                                      // the fight ended
-        FarState st;Far f;f.active=true;f.at={100,200,50};f.id=Id;f.hold.on=true;f.hold.manager=C;st.keyed[3]=f;
+        FarState st;Far f;f.active=true;f.at={100,200,50};f.id=Id;f.hold.on=true;f.hold.manager=C;
+        if(holdCase==6)f.hold.route={{90,190,47},{110,190,47},{120,210,49},{100,230,50},{90,190,47}};
+        if(holdCase==7){f.hold.follow=true;w.vec(Porter+mb::EntityPlace,300,400,60);}
+        st.keyed[3]=f;
         auto step=[&](bool loaded,uint64_t now){holdStep(s,Image,st,api,loaded,Porter,now,log());};
         const uint64_t R=Routes+(holdCase==2?HoldBlockSize:0);
         logged.clear();step(false,0);CHECK(!sets&&logged.find("a load, a Game Over")!=std::string::npos);   // a load: nothing
@@ -1442,6 +1446,14 @@ int main(){
         CHECK(w.get<uint64_t>(P+TitanPathWeak+8)==Image+TitanPathSlot&&w.get<uint64_t>(Image+TitanPathSlot)==P+TitanPathWeak);   // off the global path's list, the slot untouched
         for(uint64_t i=0;i<2;++i)CHECK(w.vec(PN+0x100+0x40*i+TitanNodePlace)==(Vec3{0,-50.0*double(i),0}));  // the global path never written
         CHECK(logged.find("(read back, linked)")!=std::string::npos&&st.keyed[3].hold.block==(holdCase==2?1:0));
+        if(holdCase==6){   // the drawn route as given, its heights its own (never the titan's)
+            CHECK(mb::routePlaces(s,R)==st.keyed[3].hold.route&&logged.find("the drawn route from 90.0,190.0,47.0")!=std::string::npos);
+            w.put<double>(E+mb::EntityPlace+16,55.0);step(true,1600);CHECK(mb::routePlaces(s,R)==st.keyed[3].hold.route&&sets==1);continue;}
+        if(holdCase==7){   // from the titan to the porter, laid again every FollowEveryMs as he moves
+            auto r=mb::routePlaces(s,R);CHECK(r.size()==FollowNodes&&r.front()==(Vec3{100.5,199,48})&&r.back()==(Vec3{300,400,60}));
+            w.vec(Porter+mb::EntityPlace,320,420,61);step(true,1500);CHECK(mb::routePlaces(s,R).back()==(Vec3{300,400,60}));
+            step(true,3100);r=mb::routePlaces(s,R);CHECK(r.back()==(Vec3{320,420,61})&&r.front()==(Vec3{100.5,199,48})&&sets==1);
+            CHECK(followLine({0,0,0},{8,16,4})[4]==(Vec3{4,8,2}));continue;}
         {   // The route as the path readers take it: 9 nodes, a ring of 2 m around the point at the titan's height.
             const auto ring=mb::routePlaces(s,R);CHECK(ring.size()==HoldRingNodes&&ring.front()==ring.back());
             for(auto& at:ring)CHECK(std::fabs(std::hypot(at[0]-100,at[1]-200)-HoldRing)<1e-9&&at[2]==48);

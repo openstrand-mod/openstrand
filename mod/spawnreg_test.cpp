@@ -262,8 +262,25 @@ void lifetimes(){
     {Run t;std::string why;Placement p;p.kind="ghost";p.at={1,2,3};mod::trapopts::put(p.options,"wave.count","2");CHECK(!t.r.place(p,why)&&why.find("waves")!=std::string::npos);}
 }
 }
+// A boss refused after its place (its arena load refused, live bd1) makes its group Refused with why, never "gone" or stuck;
+// a drawn route comes as a route= word and needs move.mode=route.
+void refusedRoute(){
+    {Run r;std::set<uint64_t> refused;Backend b=r.g.make(Family::Boss);
+     b.refused=[&](const Group& g){for(auto m:g.members)if(!refused.count(m))return std::string();return std::string("the arena load was refused: busy");};
+     r.r.backend(Family::Boss,b);const auto k=r.place("titan",1,Behaviour::Hold);r.steps(60);CHECK(r.state(k)==State::Alive);
+     for(auto m:r.r.groups().at(k).members){refused.insert(m);r.g.actors.erase(m);}
+     r.steps(2);CHECK(r.state(k)==State::Refused&&r.r.groups().at(k).why.find("arena load was refused")!=std::string::npos);}
+    {auto c=parse("spawn titan 1 100 200 30 roam move.mode=route move.route=r1 route.mode=once route.points=1,2,3/4,5,6/7,8,9 run","run");
+     CHECK(c&&c->placement.route.size()==3&&c->placement.route[2][1]==8);
+     CHECK(c&&c->placement.routeMode=="once");CHECK(!parse("spawn titan 1 100 200 30 roam route.points=1,2 run","run"));   // a point is three numbers
+     Run r;std::string why;Placement p;p.kind="titan";p.count=1;p.at={1,2,3};p.route={{1,2,3},{4,5,6}};
+     p.route.clear();CHECK(mod::trapopts::put(p.options,"move.mode","route").empty()&&mod::trapopts::put(p.options,"move.route","r1").empty());
+     CHECK(!r.r.place(p,why)&&why.find("came without its points")!=std::string::npos);
+     p.route={{1,2,3},{4,5,6}};CHECK(r.r.place(p,why));
+     Placement q;q.kind="quad";q.count=1;q.at={1,2,3};q.behaviour=Behaviour::Hold;CHECK(mod::trapopts::put(q.options,"move.mode","follow").empty());CHECK(!r.r.place(q,why)&&why.find("not built yet: move.mode")!=std::string::npos);}
+}
 int main(){
     {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};CHECK(r.census().find("weapon slots 100 free of 288")!=std::string::npos);}
     {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};r.slotsText=[]{return std::string("weapon slots 3 free of 288 + overflow 64 (61 in use, 61 handed out)");};
      CHECK(r.census().find("+ overflow 64")!=std::string::npos&&r.census().find("100 free")==std::string::npos);}
-table();registry();groups();watch();lines();options();lifetimes();if(failures)return 1;std::puts("spawn registry tests passed");}
+table();registry();groups();watch();lines();options();lifetimes();refusedRoute();if(failures)return 1;std::puts("spawn registry tests passed");}

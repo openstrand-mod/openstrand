@@ -144,7 +144,7 @@ trigger kinds of its own except `cleared`, which makes waves.
 |---|---|---|---|
 | `until` | `stage` (stage), `run`, `seconds` N, `far` R m, `forever` (lab only) | Partly: the stage the trap fired in, or the run; `seconds` and `far` missing | Registry timer and a porter distance check; the game's own reinforcement lifetime (C3: setup `+0x68`) backs `seconds` for MULEs; S |
 | `despawn` | `vanish` (vanish), `retreat` | Partly: vanish is the release; the catcher command `ForceOrderToReturn` ends every fight, not one (C2, C8) | One fight's retreat: L |
-| `respawn` | off (off), after N s, at most M times, while the trigger's condition holds | Missing; the one respawn today is a held quad whose fight the game ends with the porter away, asked again after 10 s (`bossapi` `RespawnMs`) | Placed fights leave no cleared sphere (`PlacedSpheres`), so a boss can come back at the same point; S to M |
+| `respawn` | off (off), after N s, at most M times, while the trigger's condition holds | Missing (instant despawn makes it cheap) | Placed fights leave no cleared sphere (`PlacedSpheres`), so a boss can come back at the same point; S to M |
 | Save | nothing of a trap stays in the save | Now for catcher traps: their cleared spheres are taken out (`catcherat_end 101`, `PlacedSpheres`) | Crater after a voidout in a trap: unknown |
 | `defeat` objective | a trap's members all beaten (count N of them) | Partly: `defeat` names a `boss_trap` or `arena` trigger only | Registry group `Gone` with "beaten" kept apart from "despawned"; S |
 
@@ -204,19 +204,19 @@ the mod keeps (`bossapi.h`, `catcherfar`); every boss of one kind shares that te
 |---|---|---|---|
 | `target porter` | all | Now | S |
 | `hold` R | titan | Now: `spawn titan ... hold` (its own 9-node ring route of 2 m, `path=hold`) | T2; S |
-| | whale | Partly: OverridePosition at its point and an 80 m mover clamp; in a live run held whales left their points in their attack | W2, W3: which writer moves it in the attack; L |
+| | whale | Partly: OverridePosition at its point, its mover clamp and every entity clamp at its radius (10 m by default); in a live run held whales left their points in their attack with the mover clamp alone | W2, W3: which writer moves it in the attack; L |
 | | octopus | Partly: entity and catcher actor placed at the point, both clamped, put back each tick | Q1: not seen staying yet; L |
-| | quad | Partly: the same; its body walked away while its actor stayed; another entity writer (`0x22e97f0`) not read | Q1; L |
-| | ghost | Missing (roams only) | XL |
+| | quad | In development: the same, its third entity writer (`0x22e97f0`) clamped too; its territory kept at 400 m while held (its fight ended when the porter left its 140 m) | Q1; live check |
+| | ghost | In development: held like the octopus and the quad (body and catcher actor clamped, put back) | live check |
 | `hold` radius | octopus, quad, whale | Partly: `bossplace ... hold R` / `radius M` (lab, default 10 m); not in `spawn` or the job | S |
 | `roam` | all | Now (in its territory) | S |
 | `toward` | titan | Now: `path=toward` lays its route through the porter's place at the call | T1; S |
 | | whale | Now in effect: its AI keeps 200 m from the porter and closes on him | W1 |
 | | octopus, quad, ghost | Missing: refused (`toward is the titan path's`) | XL |
-| `route` | titan | Missing: the route is per titan (move helper `+0x80`, T2); a drawn route in place of the ring makes it walk the route towards the porter's nearest point on it and stop by him | M |
+| `route` | titan | In development: `move.mode=route` with `move.route`: the drawn route (up to 40 points) as its own path in place of the ring; it walks it towards the porter's nearest point and stops by him | T2; live check |
 | | whale | Missing: its move and attack paths are AI facts (`whale_move_path`, `whale_attack_path`, W3) | XL |
 | | octopus, quad, ghost | Missing: no path in their AI | XL |
-| `follow` | titan | Missing: `toward` laid again every few seconds | M |
+| `follow` | titan | In development: `move.mode=follow`: its own path a line from it to the porter, laid again every 2 s | T2; live check |
 | `engage` R | titan | Missing: `DefaultStartMoveDistance` / `DefaultEndMoveDistance` (`DSCatcherTitanParameter` `+0x40`/`+0x44`, T1) through a private copy of the parameter per trap | L |
 | | others | Missing: `ActiveAreaDistance` `P+0x20`, `MimimumSpawnDistance` `P+0x24` (C5) | L |
 | `target none`, `aware calm` | all | Missing: the AI tasks `wait`, `appear_wait`, `cutscene_wait` exist as data; no writable state found (W3); the titan's `disturbed_ai` fact reads the Cutscene game-state bit (T1) | XL |
@@ -245,7 +245,7 @@ the mod keeps (`bossapi.h`, `catcherfar`); every boss of one kind shares that te
 | `attacks` | whale | Missing: tidal wave, tar beam, smoke missiles, tar bombs (its child resources and attack tasks, W3) | XL |
 | `count` | whale | Now: several whales, asked one at a time, each controller checked (`whaleFix`) | S |
 | `reinforce` | quad | Missing: a running fight asks extra catchers of its own type (`0x2a287e0`, C2) | L |
-| `rearm` | quad | Now: held, asked again 10 s after the game ends its fight with the porter away | S |
+| `rearm` | quad | Replaced: its fight ended when the porter left its 140 m territory; a held boss's territory is kept at 400 m instead | S |
 | `grab` | ghost | Partly: its encounter is the grab; it ends once the porter is free (`mercy` above) | M |
 | `count` | ghost | Missing: one at a time (the area files' unit, pool 1); a larger pool needs the unit remade with no actor alive (R2) | XL |
 

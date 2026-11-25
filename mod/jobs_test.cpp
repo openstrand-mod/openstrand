@@ -515,7 +515,10 @@ static void trapOptions(){
      CHECK(canonical(must(canonical(k)))==canonical(k)&&canonical(k).find("\"paths\":[]")!=std::string::npos);
      CHECK(mod::jobaction::line(a,0,9)&&mod::jobaction::line(a,0,9)->text=="spawn quad 2 1330 216 200 hold spread 20 tag 9 move.radius=25 weather=off until.seconds=600");}
     {Job k=must(optionsJob("{\"move\":{\"mode\":\"route\",\"route\":\"r1\"}}",path));
-     CHECK(k.paths.size()==1&&k.paths[0].mode==PathMode::Pingpong&&k.paths[0].decoded.size()==4&&canonical(must(canonical(k)))==canonical(k));}
+     CHECK(k.paths.size()==1&&k.paths[0].mode==PathMode::Pingpong&&k.paths[0].decoded.size()==4&&canonical(must(canonical(k)))==canonical(k));
+     // The spawn line carries the route's points in the registry's one format (route.mode, route.points in game axes).
+     const Action& a=k.triggers[0].actions[0];const auto l=mod::jobaction::line(a,0,9,&k.paths);
+     CHECK(l&&l->text.find(" move.mode=route move.route=r1 route.mode=pingpong route.points=")!=std::string::npos);}
     // Format 2 cannot carry them.
     CHECK(refusal(replaceOnce(optionsJob("{\"weather\":\"off\"}"),"\"format\":3","\"format\":2")).find("need format 3")!=std::string::npos);
     CHECK(refusal(replaceOnce(optionsJob("{}",path),"\"format\":3","\"format\":2")).find("paths need format 3")!=std::string::npos);

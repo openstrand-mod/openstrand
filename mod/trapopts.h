@@ -161,7 +161,9 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
 }
 // What of the options is not built for the kind in this build: "" when every one is, else "not built yet: NAME=VALUE"
 // (for the first, with the kind when another kind has it). The built ones and their effect:
-//   move.radius  hold radius: octopus, quad, whale (bossapi radius, the clamps) and the walking kinds (spawnreg leash)
+//   move.radius  hold radius: octopus, quad, ghost, whale (bossapi radius, the clamps) and the walking kinds (spawnreg leash)
+//   move.mode    route (its points posted as route.points / route.mode, as for the walking kinds) and follow: the titan
+//                (its own path, spawners.h path=route|follow)
 //   ground=keep  the given height kept: the group's point, BTs and Cliff (their members' own ground cast left out)
 //   weather=off  a catcher fight's own rain and fog kept off while the group lives (bossapi SceneFog)
 //   yaw          guns, launchers, tanks and planes (humanat's facing)
@@ -175,7 +177,10 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
 #else
     for(auto& [name,value]:o.set){
         bool built=false;
-        if(name=="move.radius")built=b==spawnkinds::Behaviour::Hold&&(listed("octopus,quad,whale",kind)||listed(Walking,kind));
+        if(name=="move.radius")built=b==spawnkinds::Behaviour::Hold&&(listed("octopus,quad,ghost,whale",kind)||listed(Walking,kind));
+#ifndef MUTANT_TRAPOPT_ROUTE_KIND
+        else if((name=="move.mode"||name=="move.route")&&kind=="titan")built=true;
+#endif
         else if(name=="ground")built=value=="keep"&&listed("gazer,jellyfish,btarea,cliff,cliff_ww2,cliff_vn",kind);
         else if(name=="weather")built=value=="off"&&listed("titan,whale,octopus,quad,ghost",kind);
         else if(name=="aware"||name=="move.mode"||name=="move.route"||name=="move.engage")built=listed(Walking,kind);   // the walking kinds' AI (spawnreg.h patrols, mod.cpp)

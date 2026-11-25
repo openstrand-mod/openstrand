@@ -25,6 +25,10 @@ constexpr uint64_t Site=0x23b5bfe,Pad=0x23b0102,MoverType=0x4b18d40,OwnerLoad=0x
 constexpr std::array<uint8_t,9> SiteBytes{{0xc4,0xc1,0x78,0x11,0xb6,0xc8,0x00,0x00,0x00}};
 constexpr uint64_t SetSite=0x22dffb6,SetPad=0x22d03bf,SetEntityLoad=0x22dff96;
 constexpr std::array<uint8_t,8> SetSiteBytes{{0xc5,0xf8,0x11,0x87,0xc8,0x00,0x00,0x00}};   // vmovups [rdi+0xc8],xmm0
+// A third writer of an entity's place (2026-11-25, static): 0x22e97f0(component, &transform) sets its owner entity's
+// transform (rdi = *(component+0x48) at 0x22e97fa) with the same store `vmovups [rdi+0xc8],xmm0` at 0x22e988f; fifteen
+// callers (a catcher notify handler at 0x2a30d3e among them). Its own thunk (setThunk's) through padding at 0x22e0c9b.
+constexpr uint64_t OwnerSite=0x22e988f,OwnerPad=0x22e0c9b,OwnerEntityLoad=0x22e97fa;
 // Live sc3 (QUADTRACE): the quad's entity always stood where its catcher actor's place (actor+0x28) said, with neither
 // site above counting: the actor drives the body. The game actors' transform setter 0x22f8aa0(actor, &transform) (a
 // virtual, slot +0x10, of seventeen actor classes: Higgs 0x3e2b738, soldiers, MULEs, ...) copies the place to +0x28 and
