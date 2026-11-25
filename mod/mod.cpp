@@ -962,6 +962,7 @@ struct Runtime final:ds::Transport {
     // sphere"): the centre of each placed fight's territory is kept while it fights and a minute after (bossapi.h
     // PlacedSpheres); a cleared sphere there is taken out. Forgotten at a world change.
     mod::bossapi::PlacedSpheres placedSpheres;uint64_t placedSpheresAt=0,placedSpheresPorter=0;
+    mod::bossapi::ParamPatch quadPatch;bool mercyOurs=false;   // kind.reinforce=false (quads), mercy (bossapi.h)
     mod::bossapi::SceneFog sceneFog;   // `scenefog off`: the placed fights' own rain kept off (bossapi.h SceneFog)
     bool sceneFogLab=false;            // the lab's `scenefog off`; a group with the trap option weather=off asks the same while it lives
 #ifndef MOD_FAKE_NETWORK
@@ -969,11 +970,11 @@ struct Runtime final:ds::Transport {
         if(!sampler||now<placedSpheresAt)return;placedSpheresAt=now+250;
         namespace mb=mod::multiboss;
         const auto going=worldGoing();const uint64_t porter=anchorNow().entity;
-        if(going.first||going.second||porter!=placedSpheresPorter){placedSpheres.forget();sceneFog.forget();placedSpheresPorter=porter;return;}
+        if(going.first||going.second||porter!=placedSpheresPorter){placedSpheres.forget();sceneFog.forget();quadPatch.forget();mercyOurs=false;placedSpheresPorter=porter;return;}
         {bool off=sceneFogLab;   // weather=off (trapopts.h) of a group not gone yet
          for(const auto& [k,g]:spawnReg.groups())off=off||(g.p.options.get("weather")=="off"&&g.state!=mod::spawnreg::State::Gone&&g.state!=mod::spawnreg::State::Refused);
          sceneFog.want(off);}
-        std::vector<uint64_t> params;
+        std::vector<uint64_t> params;std::map<uint32_t,uint64_t> paramOf;   // the placed fights' parameters, by boss key
         uint64_t C=0,array=0;int32_t n=0;
         if(sampler->read(sampler->base+mb::CatcherSlot,&C,8)&&C&&sampler->read(C+mb::Records,&n,4)&&n>0&&n<=int32_t(mb::MaxRecords)&&sampler->read(C+mb::RecordArray,&array,8)&&array)
             for(const auto& [key,b]:bosses.bosses()){
@@ -982,7 +983,23 @@ struct Runtime final:ds::Transport {
                 for(int32_t i=0;i<n;++i){const uint64_t r=array+uint64_t(i)*mb::RecordSize;uint32_t rid=0;uint64_t T=0;uint8_t ended=1;mod::bossapi::Vec3 c{};
                     if(!sampler->read(r+mb::RecordId,&rid,4)||(rid&mb::NoActor)!=id||!sampler->read(r+mb::RecordEnded,&ended,1)||ended||!sampler->read(r+mb::RecordTerritory,&T,8)||!T)continue;
                     if(sampler->read(T+mod::bossapi::TerritoryCentre,c.data(),24)&&std::isfinite(c[0])&&std::isfinite(c[1]))placedSpheres.mark(c,now);
-                    if(const uint64_t P=mb::parameterOf(*sampler,T))params.push_back(P);}}
+                    if(const uint64_t P=mb::parameterOf(*sampler,T)){params.push_back(P);paramOf[key]=P;}}}
+        // kind.reinforce=false (quads) and mercy, by the registry groups whose bosses fight now.
+        {std::vector<uint64_t> keep;bool mercy=false;
+         auto r32=[this](uint64_t at,uint32_t& v){return sampler->read(at,&v,4);};auto w32=[](uint64_t at,uint32_t v){*reinterpret_cast<volatile uint32_t*>(at)=v;};
+         for(const auto& [k,g]:spawnReg.groups()){if(g.state!=mod::spawnreg::State::Alive)continue;
+             for(auto key:g.members){auto pit=paramOf.find(uint32_t(key));if(pit==paramOf.end())continue;
+                 if(g.p.options.get("mercy")=="true")mercy=true;
+                 if(g.p.kind=="quad"&&g.p.options.get("kind.reinforce")=="false")
+                     for(const auto& [at,v]:mod::bossapi::quadNoReinforce(pit->second,[this](uint64_t a,uint64_t& v){return sampler->read(a,&v,8);})){
+                         keep.push_back(at);if(quadPatch.set(at,v,r32,w32))note(("SPAWNREG group "+std::to_string(k)+" quad: kind.reinforce=false: "+mod::bosstrap::hexText(at)+" set to "+std::to_string(v)+"\n").c_str());}}}
+         if(const size_t back=quadPatch.keep(keep,r32,w32))note(("SPAWNREG quad reinforcements: "+std::to_string(back)+" parameter value(s) put back\n").c_str());
+         const auto branch=mod::godmode::eatBranch(*sampler);
+         const auto step=mod::bossapi::mercyStep(mercy,branch==mod::godmode::Branch::Original,branch==mod::godmode::Branch::Patched,mercyOurs,godmode.isOn());
+         if(step!=mod::bossapi::MercyStep::None&&godReady()){
+             const bool patch=step==mod::bossapi::MercyStep::Patch;
+             if(godApi->eat&&godApi->eat(sampler->base+mod::godmode::EatBranch,patch?mod::godmode::EatPatched:mod::godmode::EatOriginal)){mercyOurs=patch;
+                 note(patch?"SPAWNREG mercy: a placed catcher's catch never kills (its eat event sent to holds-nobody)\n":"SPAWNREG mercy: no mercy group fights: the eat event put back\n");}}}
         for(const auto& row:sceneFog.step(params,[this](uint64_t at,uint8_t& v){return sampler->read(at,&v,1);},[](uint64_t at,uint8_t v){*reinterpret_cast<volatile uint8_t*>(at)=v;}))note(row.c_str());
         const auto centres=placedSpheres.centres(now);
         if(const size_t k=mod::bossapi::removeSpheresAt(*sampler,centres,[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);})){
@@ -1303,12 +1320,19 @@ struct Runtime final:ds::Transport {
                         if(kept&&!kept->streamed){why="a warriorkeep is held (warriordrop first)";return R::Refused;}
                         auto mine=hl::adoptWarrior(*sampler,humanLoads[humanIndex(*k)],why);if(!mine)return R::Refused;warriorMade.kept=std::move(*mine);}
                     // This kind's own unit resource, never "the only one" (several eras may be out).
-                    sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.weapon=-1;c.address=humanLoads[humanIndex(*k)].resource;runSpawner(c,anchorNow(),true,0,false);
+                    sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.weapon=-1;c.address=humanLoads[humanIndex(*k)].resource;
+                    if(g.p.options.has("weapon")){c.weapon=g.p.options.number("weapon",-1);   // warriorat checks the id is registered and complete
+                        note(("SPAWNREG group "+std::to_string(g.key)+" "+g.p.kind+": weapon "+std::to_string(c.weapon)+" asked for every member (warriorat checks it)\n").c_str());}
+                    runSpawner(c,anchorNow(),true,0,false);
                     warriorMade.kept=kept;
                     m=newIds(warriorMade.owned,before);}
                 else if(f==hl::Family::Higgs){const auto before=idsOf(higgsMade.owned);
+                    if(g.p.options.has("kind.ring")||g.p.options.has("kind.phase")||g.p.options.has("life"))
+                        note(("SPAWNREG group "+std::to_string(g.key)+" higgs: ring "+(g.p.options.has("kind.ring")?g.p.options.get("kind.ring")+" m":std::string("default"))
+                            +", phase "+std::to_string(g.p.options.number("kind.phase",0))+", life "+std::to_string(g.p.options.number("life",100))+" %\n").c_str());
                     for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread)){sp::Command c;c.verb=sp::Verb::HiggsAt;c.hasAt=true;c.at=at;c.mode=0;
                         if(g.p.behaviour==sr::Behaviour::Hold)c.path=sp::PathMode::Hold;   // his battle ring close to the point
+                        c.ring=float(g.p.options.number("kind.ring",0));c.mode=uint32_t(g.p.options.number("kind.phase",0));c.life=float(g.p.options.number("life",100))/100.f;
                         runSpawner(c,anchorNow(),true,0,false);}
                     m=newIds(higgsMade.owned,before);}
                 else if(f>=hl::Family::Gun){const auto before=idsOf(actorMade.owned);
@@ -1355,6 +1379,9 @@ struct Runtime final:ds::Transport {
                 auto it=spawnMules.find(g.key);
                 if(it==spawnMules.end()){
                     ma::Request r;r.kind=g.p.kind=="demens"?ma::Kind::Demens:g.p.kind=="mule_friendly"?ma::Kind::Friendly:ma::Kind::Mule;r.count=g.p.count;r.at=g.p.at;
+                    if(g.p.options.get("steal")=="false"){r.steal=false;note(("SPAWNREG group "+std::to_string(g.key)+" mule: steal=false: no cargo theft (MuleType 2 on its own unit resource)\n").c_str());}
+                    if(g.p.options.has("weapon")){r.weapon=g.p.options.number("weapon",-1);
+                        note(("SPAWNREG group "+std::to_string(g.key)+" "+g.p.kind+": weapon "+std::to_string(r.weapon)+" asked for every member (muleat checks it)\n").c_str());}
                     auto& st=spawnMules[g.key];
                     if(!ma::spawn(*sampler,r,gate,*muleAtApi,st,log)){why=st.failure.empty()?"refused (the mod log says why)":st.failure;spawnMules.erase(g.key);return R::Refused;}
                     why="streaming";return R::Waiting;}
@@ -1389,7 +1416,13 @@ struct Runtime final:ds::Transport {
                     if(!h.place(*sampler,porter,now,g.p.at,float(g.p.spread),g.p.count,gate,btAreasAdapter(),log)){why="btarea refused (the mod log says why)";spawnBts.erase(g.key);return R::Refused;}
                     m.push_back(0);}   // the area itself
                 else{const auto kind=g.p.kind=="jellyfish"?bt::Kind::Jellyfish:bt::Kind::Gazer;
-                    for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p)))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);}
+                    for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p)))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);
+                    // life (%) for gazers: each new one's ten lives scaled (actor+0x180..+0x1a4).
+                    if(const int pct=g.p.options.number("life",100);pct!=100&&kind==bt::Kind::Gazer){unsigned n=0;
+                        for(const auto& o:h.owned()){std::array<float,sr::GazerLives> l{};
+                            if(o.kind!=bt::Kind::Gazer||!o.actor||!sampler->read(o.actor+sr::GazerLife,l.data(),sizeof l))continue;
+                            const auto x=sr::scaledGazerLives(l,float(pct)/100.f);std::memcpy(reinterpret_cast<void*>(o.actor+sr::GazerLife),x.data(),sizeof x);++n;}
+                        note(("SPAWNREG group "+std::to_string(g.key)+" gazer: life "+std::to_string(pct)+" %: "+std::to_string(n)+" gazer(s)\n").c_str());}}
                 for(const auto& o:h.owned())m.push_back(o.id);
                 if(m.empty()){why="none made (the mod log says why)";spawnBts.erase(g.key);}
                 return R::Ok;};
@@ -1499,9 +1532,10 @@ struct Runtime final:ds::Transport {
     // a small loop round their home, on move.mode=route the drawn route, on follow after the porter, each step the
     // game's own forced destination; one that does not walk and is FarM off is teleported there. aware=alert: each member
     // is alerted for the porter once; aware=calm: its AI put to sleep, woken when the porter comes inside move.engage.
-    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false;};
+    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false;};
+    std::deque<std::array<uint8_t,mod::spawnreg::UnitConfigSize>> lifeConfigs;   // life (%): the groups' unit config copies (kept: an actor may point at one)
     std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
-    struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0;uint64_t since=0;};std::map<uint32_t,WalkTold> walkTold;
+    struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0,life=0,speed=0;uint64_t since=0;const uint8_t* config=nullptr;uint64_t from=0;};std::map<uint32_t,WalkTold> walkTold;
     std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;std::optional<mod::mulegoal::AwareApi> awareApi;bool leashTried=false;
     std::map<uint32_t,unsigned> leashMoves;
 #ifndef MOD_FAKE_NETWORK
@@ -1519,9 +1553,12 @@ struct Runtime final:ds::Transport {
         for(const auto& [key,g]:spawnReg.groups()){
             if(g.state!=sr::State::Alive)continue;
             const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
-            const std::string mode=g.p.options.get("move.mode"),aware=g.p.options.get("aware");
+            const std::string mode=g.p.options.get("move.mode");
+            const std::string aware=g.p.options.get("target")=="none"?std::string("calm"):g.p.options.get("aware");   // target=none: asleep, as calm
             const bool hold=g.p.behaviour==sr::Behaviour::Hold,route=mode=="route",follow=mode=="follow";
-            if(!hold&&!route&&!follow&&aware=="normal")continue;
+            const int lifePct=g.p.options.number("life",100);
+            const int speedPct=g.p.options.number("speed",100);
+            if(!hold&&!route&&!follow&&aware=="normal"&&lifePct==100&&speedPct==100)continue;
             std::vector<uint64_t> actors;
             if(k->family==sr::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
             else for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);
@@ -1536,17 +1573,35 @@ struct Runtime final:ds::Transport {
                 if(w.actor!=a){w=Walker{};w.actor=a;
                     if(route)w.patrol=sr::routePatrol(g.p.route,routeMode,i,actors.size());
                     else if(hold)w.patrol=sr::holdLoop(sr::leashHome(g.p.at,i,actors.size()),radius);}
+                // life (%): the member's unit config swapped for the group's scaled copy (made from the first member's).
+                if(lifePct!=100&&!w.life){w.life=true;uint64_t cfg=0;
+                    if(sampler->read(a+sr::ActorUnitConfig,&cfg,8)&&cfg){
+                        if(!told.config||told.from!=cfg){std::array<uint8_t,sr::UnitConfigSize> orig{};
+                            if(sampler->read(cfg,orig.data(),orig.size())){lifeConfigs.push_back(sr::scaledUnitConfig(orig,float(lifePct)/100.f));told.config=lifeConfigs.back().data();told.from=cfg;}}
+                        if(told.config){const uint64_t copy=uint64_t(told.config);float life=0,stamina=0;
+                            std::memcpy(&life,told.config+sr::ConfigMaxLife,4);std::memcpy(&stamina,told.config+sr::ConfigMaxStamina,4);
+                            poke(a+sr::ActorUnitConfig,&copy,8);poke(a+sr::ActorLife,&life,4);poke(a+sr::ActorStamina,&stamina,4);
+                            ++told.life;say("life "+std::to_string(lifePct)+" %: "+std::to_string(told.life)+" of "+std::to_string(actors.size())+" member(s), life "+std::to_string(int(life))+", stamina "+std::to_string(int(stamina)));}}}
+                // speed (%): the velocity multiplier of the member's ground movement component, once its entity exists.
+                if(speedPct!=100&&!w.speed){uint64_t weak=0;int32_t n=0;uint64_t comps=0;
+                    if(sampler->read(a+mg::ActorEntity,&weak,8)&&weak>mg::EntityBias){const uint64_t e=weak-mg::EntityBias;
+                        if(sampler->read(e+mg::ComponentCount,&n,4)&&n>0&&n<=int32_t(mg::MaxComponents)&&sampler->read(e+mg::ComponentArray,&comps,8)&&comps)
+                            for(int32_t c=0;c<n&&!w.speed;++c){uint64_t comp=0,vt=0;
+                                if(!sampler->read(comps+8*uint64_t(c),&comp,8)||!comp||!sampler->read(comp,&vt,8)||vt!=sampler->base+sr::GroundMovementVtable)continue;
+                                const float f=float(speedPct)/100.f;poke(comp+sr::MoveScale,&f,4);
+                                w.speed=true;++told.speed;say("speed "+std::to_string(speedPct)+" %: "+std::to_string(told.speed)+" of "+std::to_string(actors.size())+" member(s)");}}}
+                if(!hold&&!route&&!follow&&aware=="normal")continue;
                 const auto chain=mg::read(*sampler,sampler->base,a);
                 // Awareness, once per member (the chain's component and AI the classes read).
                 if(!w.aware&&awareApi&&chain.agree()&&chain.component&&*chain.component){w.aware=true;
                     if(aware=="alert"){awareApi->alert(*chain.component,anchor.entity);++told.alerted;
                         say("aware=alert: alerted "+std::to_string(told.alerted)+" of "+std::to_string(actors.size())+" for the porter");}
-                    else if(aware=="calm"){awareApi->sleep(*chain.ai);w.asleep=true;++told.asleep;
+                    else if(aware=="calm"){awareApi->sleep(*chain.ai);w.asleep=true;++told.asleep;   // engage below wakes it (target=none: never)
                         say("aware=calm: asleep "+std::to_string(told.asleep)+" of "+std::to_string(actors.size())+(engage>0?" (wakes inside "+std::to_string(int(engage))+" m)":" (never wakes: no move.engage)"));}}
                 if(aware!="normal"&&!w.aware&&!told.late&&now-told.since>10000){told.late=true;
                     say("aware="+aware+": a member has no AI to reach after 10 s ("+(awareApi?(chain.component&&*chain.component?"its AI links disagree":"no body or AI component yet: it is far, or not realized"):"the AI calls are unavailable")+")");}
                 if(w.asleep){
-                    if(engage>0&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage&&awareApi&&chain.agree()){awareApi->wake(*chain.ai);w.asleep=false;
+                    if(engage>0&&g.p.options.get("target")!="none"&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage&&awareApi&&chain.agree()){awareApi->wake(*chain.ai);w.asleep=false;
                         note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a calm member woke (the porter inside "+std::to_string(int(engage))+" m)\n").c_str());}
                     else continue;}
                 if(engage>0&&(hold||route)&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage)continue;   // engaged: its own AI

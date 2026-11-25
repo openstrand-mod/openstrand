@@ -248,6 +248,10 @@ void finish(const discovery::Sampler& s,const Gate& g,const Api& api,State& stat
 #endif
     // No body before the throttle allows it: the MULE weapon component takes 2 weapon slots per body (see muleat.h).
     {const uint32_t none=0;api.poke(clone+0x24,&none,4);made.cap=0;}
+#ifndef MUTANT_MULEAT_STEAL
+    if(!made.request.steal&&made.request.kind==Kind::Mule){const uint32_t t=MuleTypeNoTheft;api.poke(clone+0x58,&t,4);   // their own resource only
+        log("MULEAT no cargo theft: the group's private unit resource takes MuleType 2 (the Demens branch of their AI)\n");}
+#endif
     made.listed=true;api.list(clone);made.unit=unitOf(s,clone);
     require(made.unit&&is(s,made.unit,Unit),"new unit registration failed");
     const auto count=read<uint32_t>(s,made.unit+sp::UnitPool),first=read<uint32_t>(s,made.unit+sp::UnitFirst);

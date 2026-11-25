@@ -81,6 +81,33 @@ AI. These replace the old teleport-back leash. Soldiers are made at their point:
 spawn place from a loaded patrol path's first node, which is put at the point for that one call and put back after it
 (a path object of the mod's own would not be found by the request, which matches registered paths by UUID).
 
+**Enemy options built (2026-11-25, research/enemy-options-research.md, its fields checked in ds.exe; not run live).**
+`weapon=ID` for soldiers, MULEs, Demens and friendly MULEs (warriorat / muleat check the id is registered and complete);
+`speed=%` for them (the velocity multiplier `+0x28c` of the entity's DSGroundMovementComponent); `life=%` for them (a
+scaled copy of their DSMuleUnitConfig at `actor+0xc0`, life and stamina set to the new maxima), for gazers (their ten
+lives at `+0x180`) and for Higgs (his three phase lives and his life); Higgs's `kind.ring` and `kind.phase`. Each logs a
+line when applied. Still refused with the unknown named: `damage`, the quad's `kind.reinforce`, the hands' `kind.radius`,
+`detect`, `target`, `mercy`; cargo theft, gazer density and soldier reinforcements have no option yet.
+
+**More enemy options (2026-11-25, not run live).** `steal=false` (MULEs): the group's private unit resource takes
+MuleType 2, the Demens branch of their AI, which has no cargo theft; they keep their body and weapons and fight as
+Demens do. `kind.reinforce=false` (quad): its parameter's AppeaingCount 1 and every difficulty's
+QuadAdditionalAppearingCount 0 while the group fights (`0x2a299b5..0x2a29a4b`), put back after. `mercy=true` (catchers):
+the eat event sent to its holds-nobody branch, godmode's patch, while the group fights. `target=none` (walking kinds):
+asleep as `aware=calm`, never woken by distance.
+
+What is left, and what settles it:
+
+| Option | Static finding | Needs |
+|---|---|---|
+| `damage` | The porter's intake `0x271c150(inner, DamageInfo*)`: life, stamina and consciousness at `+0x88/+0x8c/+0x90`; the attacker at `+0x68` is `*(source+0x68) - 0x20` (`0x245eaf0`), the damage source's own weak entity | A read-only hook on `0x271c150` logging `+0x68` and the three values for a soldier's rifle hit, a grenade and a MULE's spear: is `+0x68` the firing body's entity (a registry member's) or the projectile's? Then a scaling hook |
+| `kind.radius` (hands) | Our hands come from a hunting gazer (the game's own `0x29b8b50` call with 45 m); the puddle radius is `DSHunterAreaComponentResource+0x30` times the notify's scale (`0x29c6c20`) | `handswatch` logging that resource's `+0x30` and the crowd's members' `+0x1d0` while the hands come |
+| `detect` | Not researched: the walking kinds' perception range | Static research of their sensor parameters first |
+| `target=point` | The forced destination keeps them at their point, but their ranged attacks on a porter in sight cannot be held back | A way to hold the AI's attack (not found) |
+| gazer density | Placed gazers raise the gazer resource's entity cap by one each, so all are realized; a native area's thinning would lower `R+0x24` / `R+0x70` | No option name yet; frame time with many realized gazers, live |
+| soldier reinforcements | `R+0x78` caps every reinforcement request, warriorat's own included (humanload raises it to the pool) | Whether camp-less soldiers ever request reinforcements themselves: log `unit+0x250` over a fight |
+| MULE vehicles | Camp-less MULEs return early in `0x2ea4900` (`0x2ea4dad`, no camp actor) | A MULE truck spawner (not researched) |
+
 **Hold for walking kinds (before 2026-11-25).** Soldiers of every era, MULEs, Demens and friendly MULEs take `hold`: each member keeps a home
 on a 3 m ring around the group's point and is moved back there with the MULE actor's own teleport (onto the navigation
 mesh) when it walks more than 6 m off, or the trap's `move.radius` (checked twice a second). A held octopus, quad or whale

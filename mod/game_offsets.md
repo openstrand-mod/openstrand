@@ -9761,6 +9761,17 @@ for the spawn transform, and writes the nodes back right after it, read back (li
 path's first node 1276,110, 200 m off, then moved). The path's later use by their AI is the original path; the mod's
 patrols (forced destinations) keep them at their point. MULEs and Demens are inserted at their point already.
 
+**Where the loaded patrol paths are kept (read in ds.exe, 2026-11-25; research, nothing built).** The query the
+reinforcement request makes (`0x1a8fab0(W, &query, &array, 1)`, W = `*(image+0x578c120)`, the world object some 640
+code sites read) takes W's lock at `+0x8` and looks the query's type up in a hash map at `W+0x88` (`0x191f760`; slots
+of 0x18 bytes, count at `+0x94`): a slot's `+0x10` is a list {i32 count, pointer} of group objects. A group G has its
+own lock at `G+0x20` and, at `G+0x58` (count) / `G+0x60`, entries of 0x20 bytes whose `+0x10` (count) / `+0x18` list
+the objects; each object's type is checked again (`vt[0]` and the type range) and, with flag 2 of the query, its
+ObjectUUID (`0x19f8e20`). `0x1a8f740` and `0x1a8e470` walk the same map (the latter per group through `0x1a8ba40`);
+`0x26304f1` and `0x2636fc4` are other queries. What adds a group to `W+0x88` when an area file loads (and removes it
+when it unloads) is not found in `0x1a88000..0x1a94000`; until it is, a path object of the mod's own cannot be made
+visible to the request, and soldiers keep the borrowed-node route above.
+
 **Loaded patrol paths.** As `0x2b2dce0` finds them: a query `{type image+0x4c1aa30, 0, 0, u32 1}` (built by
 `0x1a8bc70`), `0x1a8fab0(*(image+0x578c120), &query, &array, 1)` fills an `Array<ptr>` (`{i32 count, i32 capacity,
 data}`), freed with `0x19d5870`. The request matches its first argument's `+8/+0x10` (ObjectUUID) against them, so the

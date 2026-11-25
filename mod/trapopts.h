@@ -49,6 +49,8 @@ inline const Def* table(size_t& n){
         {"tar.encounter",Type::Int,"",10,2000,nullptr,"","the fight's tar radius (m)","enemy"},
         {"tar.annihilation",Type::Int,"",10,2000,nullptr,"","the fight's annihilation radius (m)","enemy"},
         {"weapon",Type::Int,"",1,255,nullptr,Walking,"the weapon id every member carries","enemy"},
+        {"speed",Type::Int,"",25,400,"100",Walking,"walking speed (% of the kind's)","enemy"},
+        {"steal",Type::Bool,"",0,0,"true","mule","cargo theft (false: they fight as Demens do, no theft)","enemy"},
         {"kind.parts",Type::Int,"",10,1000,nullptr,"titan","the titan's body parts' life (%)","enemy"},
         {"kind.rooted",Type::Bool,"",0,0,nullptr,"titan","the titan does not walk","enemy"},
         {"kind.dive",Type::Bool,"",0,0,nullptr,"whale","the whale dives","enemy"},
@@ -171,6 +173,14 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
 //                put to sleep (calm, woken inside engage) or alerted for the porter (alert), their walk given forced
 //                destinations along the route, after the porter, or round a small hold loop
 //   until.*, respawn.*, wave.*   any asset: the registry's lifetime, respawn and waves; until.after=run the job glue's
+// What stands between an option and its effect (research/enemy-options-research.md), said with its refusal; "" none named.
+inline std::string unknownOf(const std::string& name){
+    if(name=="damage")return " (unknown: whether DamageInfo+0x68 names the attacker for projectiles at the porter's intake 0x271c150; a hook there)";
+    if(name=="kind.radius")return " (unknown: DSHunterAreaComponentResource+0x30's default, the tar puddle, and the chase radius +0x1d0)";
+    if(name=="detect")return " (not researched: the walking kinds' perception range)";
+    if(name=="target")return " (unknown: point needs the AI's ranged attacks held back from its home; another target: AlertForEntity on a stand-in body)";
+    return {};
+}
 inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::Behaviour b){
 #ifdef MUTANT_TRAPOPT_UNBUILT_RUNS
     (void)o;(void)kind;(void)b;return {};   // the mutant: an option that is not built is ignored
@@ -187,10 +197,17 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name.rfind("until.",0)==0||name.rfind("respawn.",0)==0||name.rfind("wave.",0)==0)built=true;
         else if(name=="games")built=value!="nearest"&&value!="rival";   // the job glue's (jobrunner.h Glue: which games make it)
         else if(name=="player"||name=="range")built=true;
+        else if(name=="weapon"||name=="speed")built=listed(Walking,kind);
+        else if(name=="steal")built=kind=="mule";   // muleat: the group's private unit resource takes MuleType 2
+        else if(name=="kind.reinforce")built=kind=="quad";   // bossapi ParamPatch: AppeaingCount 1, QuadAdditionalAppearingCount 0
+        else if(name=="mercy")built=listed("titan,whale,octopus,quad,ghost",kind);   // the catcher's eat event to its holds-nobody branch (godmode.h)
+        else if(name=="target")built=value=="none"&&listed(Walking,kind);   // none: asleep as aware=calm, never woken by distance   // speed: DSGroundMovementComponent's velocity multiplier +0x28c (research 2a)   // warriorat / muleat weapon=: the id registered and complete, else refused there
+        else if(name=="kind.ring"||name=="kind.phase")built=kind=="higgs";   // higgsat: the ring's radius, phase 0 or 1
+        else if(name=="life")built=kind=="higgs"||kind=="gazer"||listed(Walking,kind);   // Higgs's phase lives, a gazer's lives, a MULE-class unit config copy
         else if(name=="yaw")built=listed("gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,tank,plane_ww1,plane_ww2,plane_vn",kind);
         if(!built){const Def* d=find(name);
             const bool other=name=="move.radius"||name=="ground"||name=="weather"||name=="yaw";
-            return "not built yet: "+name+"="+value+(other||(d&&*d->kinds)?" for "+kind:"");}}
+            return "not built yet: "+name+"="+value+(other||(d&&*d->kinds)?" for "+kind:"")+unknownOf(name);}}
     return {};
 #endif
 }

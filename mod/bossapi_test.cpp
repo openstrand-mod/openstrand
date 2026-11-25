@@ -288,4 +288,20 @@ void sceneFog(){
     l=f.step({0x1000,0x2000},read,write);CHECK(l.size()==1&&m[0x3000+ParameterNoWeather]==0&&m[0x2000+ParameterNoWeather]==1);   // 0x3000's fight ended
     f.want(false);f.step({0x1000,0x2000},read,write);CHECK(m[0x1000+ParameterNoWeather]==0&&m[0x2000+ParameterNoWeather]==1&&f.set().empty());
 }
-int main(){checks();quadChecks();anchorChecks();ghostTrace();spheres();sceneFog();if(failures)return 1;std::puts("boss API tests passed");}
+// kind.reinforce=false: the quad parameter's AppeaingCount and every difficulty's additional count patched while used,
+// put back after (only a value still as written).
+void paramPatch(){
+    std::map<uint64_t,uint32_t> m{{0x10b0,3},{0x2050,2},{0x3050,4}};std::map<uint64_t,uint64_t> ptr{{0x1038,0x2000},{0x1040,0x3000}};
+    auto read=[&](uint64_t at,uint32_t& v){auto it=m.find(at);if(it==m.end())return false;v=it->second;return true;};
+    auto write=[&](uint64_t at,uint32_t v){m[at]=v;};
+    auto places=quadNoReinforce(0x1000,[&](uint64_t at,uint64_t& v){auto it=ptr.find(at);if(it==ptr.end())return false;v=it->second;return true;});
+    CHECK(places.size()==3);ParamPatch pp;for(auto& [at,v]:places)pp.set(at,v,read,write);
+    CHECK(m[0x10b0]==1&&m[0x2050]==0&&m[0x3050]==0&&pp.size()==3);
+    m[0x3050]=9;   // changed by someone else since: left alone
+    CHECK(pp.keep({},read,write)==3&&m[0x10b0]==3&&m[0x2050]==2&&m[0x3050]==9&&pp.size()==0);
+}
+void mercy(){
+    CHECK(mercyStep(true,true,false,false,false)==MercyStep::Patch&&mercyStep(true,false,true,false,false)==MercyStep::None);
+    CHECK(mercyStep(false,false,true,true,false)==MercyStep::Restore&&mercyStep(false,false,true,true,true)==MercyStep::None&&mercyStep(false,false,true,false,false)==MercyStep::None);
+}
+int main(){paramPatch();mercy();checks();quadChecks();anchorChecks();ghostTrace();spheres();sceneFog();if(failures)return 1;std::puts("boss API tests passed");}
