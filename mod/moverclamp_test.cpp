@@ -32,6 +32,7 @@ int main(){try{
     // The site, the padding and the owner load.
     put(B+Site,SiteBytes.data(),9);uint8_t cc[13];std::memset(cc,0xcc,13);put(B+Pad,cc,13);const uint8_t own[4]={0x4c,0x8b,0x76,0x48};put(B+OwnerLoad,own,4);
     put(B+SetSite,SetSiteBytes.data(),8);put(B+SetPad,cc,13);const uint8_t ent[3]={0x48,0x8b,0xf9};put(B+SetEntityLoad,ent,3);
+    put(B+ActorSet,ActorSetBytes.data(),ActorSetBytes.size());
     CHECK(verify(s).empty());mem[B+Pad+4]=0;CHECK(verify(s).find("padding")!=std::string::npos);mem[B+Pad+4]=0xcc;
     mem[B+Site+5]=0xd0;CHECK(verify(s).find("commit")!=std::string::npos);mem[B+Site+5]=0xc8;
     mem[B+SetSite+3]=0x86;CHECK(verify(s).find("setter")!=std::string::npos);mem[B+SetSite+3]=0x87;
@@ -43,5 +44,12 @@ int main(){try{
      CHECK(std::memcmp(t.data()+t.size()-10,SiteBytes.data(),9)==0&&t.back()==0xc3);}
     {auto t=setThunk(0x99);const uint8_t head[]={0x50,0x51,0x52,0x41,0x50,0x41,0x51,0x41,0x52,0x41,0x53,0x48,0x83,0xec,0x30,0xc5,0xf9,0x11,0x44,0x24,0x20,0x48,0x89,0xf9};
      CHECK(std::memcmp(t.data(),head,sizeof head)==0&&std::memcmp(t.data()+t.size()-9,SetSiteBytes.data(),8)==0&&t.back()==0xc3);}
+    mem[B+ActorSet+7]=0x30;CHECK(verify(s).find("actor transform setter")!=std::string::npos);mem[B+ActorSet+7]=0x41;CHECK(verify(s).empty());
+    // setActor: the place and the basis copied as the game's setter does; a held actor's place clamped (default 10 m).
+    {alignas(16) uint8_t actor[0x80]{};alignas(16) uint8_t src[0x40]{};double p[3]={1145,295,149};std::memcpy(src,p,24);float b0=1.f;std::memcpy(src+24,&b0,4);
+     const uint64_t A=reinterpret_cast<uint64_t>(actor);
+     setActor(A,src);double got[3];std::memcpy(got,actor+ActorPlace,24);float gb=0;std::memcpy(&gb,actor+ActorBasis,4);CHECK(got[0]==1145&&got[2]==149&&gb==1.f);
+     CHECK(hold(A,1170,337,DefaultRadius));setActor(A,src);std::memcpy(got,actor+ActorPlace,24);CHECK(std::fabs(std::hypot(got[0]-1170,got[1]-337)-10)<1e-9&&got[2]==149);
+     release(A);}
     std::cout<<"moverclamp tests passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}

@@ -2,6 +2,7 @@
 #include "spawners.h"
 #include "multiboss.h"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <iomanip>
@@ -57,7 +58,7 @@ std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
 #endif
     for(const auto& at:points(p)){
         const uint32_t key=KeyBase+(next_++%0xfff0);
-        Boss b;b.key=key;b.kind=p.kind;b.behaviour=p.behaviour;b.at=at;b.state=State::Queued;bosses_[key]=b;keys.push_back(key);}
+        Boss b;b.key=key;b.kind=p.kind;b.behaviour=p.behaviour;b.at=at;b.state=State::Queued;b.radius=p.radius>0?p.radius:HoldRadius;bosses_[key]=b;keys.push_back(key);}
     return keys;
 }
 bool Director::present(uint32_t key)const{
@@ -322,7 +323,10 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         size_t used=0;const unsigned long n=std::stoul(w[2],&used);if(used!=w[2].size()||n<1||n>MaxBosses)return std::nullopt;p.count=uint32_t(n);
         for(int i=0;i<3;++i){p.at[size_t(i)]=std::stod(w[size_t(3+i)],&used);if(used!=w[size_t(3+i)].size())return std::nullopt;}
         for(size_t i=6;i<w.size();++i){
-            if(w[i]=="hold")p.behaviour=Behaviour::Hold;else if(w[i]=="roam")p.behaviour=Behaviour::Roam;else if(w[i]=="toward")p.behaviour=Behaviour::Toward;
+            if((w[i]=="radius"||(w[i]=="hold"&&i+1<w.size()&&std::isdigit(static_cast<unsigned char>(w[i+1][0]))))&&i+1<w.size()){   // hold R / radius M
+                if(w[i]=="hold")p.behaviour=Behaviour::Hold;
+                p.radius=std::stod(w[i+1],&used);if(used!=w[i+1].size()||!(p.radius>0&&p.radius<=500))return std::nullopt;++i;}
+            else if(w[i]=="hold")p.behaviour=Behaviour::Hold;else if(w[i]=="roam")p.behaviour=Behaviour::Roam;else if(w[i]=="toward")p.behaviour=Behaviour::Toward;
             else if(w[i]=="spread"&&i+1<w.size()){p.spread=std::stod(w[i+1],&used);if(used!=w[i+1].size()||!(p.spread>=0&&p.spread<=1000))return std::nullopt;++i;}
             else return std::nullopt;}
     }catch(const std::exception&){return std::nullopt;}
@@ -332,6 +336,15 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
 namespace {
 template<class T> bool rdv(const discovery::Sampler& s,uint64_t at,T& v){return at&&s.read(at,&v,sizeof v);}
 std::string hexs(uint64_t v){std::ostringstream o;o<<"0x"<<std::hex<<v;return o.str();}
+}
+uint64_t catcherActor(const discovery::Sampler& s,uint32_t id,uint8_t type){
+    namespace mb=multiboss;uint64_t M=0,units=0;int32_t un=0;
+    if(!rdv(s,s.base+mb::ActorSlot,M)||!M||!rdv(s,M+mb::Units,un)||un<=0||un>int32_t(mb::MaxUnits)||!rdv(s,M+mb::UnitArray,units)||!units)return 0;
+    for(int32_t i=0;i<un;++i){uint64_t u=0,vt=0,R=0,actors=0;uint8_t t=0xff;uint32_t pool=0;
+        if(!rdv(s,units+8*uint64_t(i),u)||!rdv(s,u,vt)||vt!=s.base+mb::CatcherUnitClass||!rdv(s,u+mb::UnitResource,R)||!rdv(s,R+mb::ResourceType,t)||t!=type)continue;
+        if(!rdv(s,u+mb::UnitPool,pool)||pool>64||!rdv(s,u+mb::UnitActors,actors)||!actors)continue;
+        for(uint32_t k=0;k<pool;++k){uint64_t a=0;uint32_t aid=0;if(rdv(s,actors+8*uint64_t(k),a)&&a&&rdv(s,a+0x8,aid)&&(aid&mb::NoActor)==(id&mb::NoActor))return a;}}
+    return 0;
 }
 QuadFrame readQuadFrame(const discovery::Sampler& s,uint64_t entity,uint32_t id,const Vec3& porter,uint64_t clamp){
     namespace mb=multiboss;QuadFrame f;f.clamp=clamp;for(int i=0;i<3;++i)f.porter[i]=porter[size_t(i)];

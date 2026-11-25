@@ -1041,14 +1041,20 @@ struct Runtime final:ds::Transport {
             // The octopus and the quad: their locomotion mover's commit clamped to 20 m of the point (moverclamp.h).
             {const auto it=bosses.bosses().find(key);
              if(it!=bosses.bosses().end()&&(it->second.kind==ba::Kind::Octopus||it->second.kind==ba::Kind::Quad)){
-                if(!on){mod::moverclamp::release(f->entity);return R::Ok;}
+                if(!on){mod::moverclamp::release(f->entity);if(const uint64_t a=ba::catcherActor(*sampler,f->id,ba::catcherType(it->second.kind)))mod::moverclamp::release(a);return R::Ok;}
                 if(!mod::moverclamp::installed()){try{mod::moverclamp::install(*sampler);note("MOVERCLAMP held catchers kept within 20 m of their points (the mover's commit and the entity transform setter)\n");}
                     catch(const std::exception& e){why=std::string("the mover clamp is not installed: ")+e.what();return R::Refused;}}
-                if(!mod::moverclamp::hold(f->entity,at[0],at[1],mod::moverclamp::DefaultRadius)){why="the held table is full";return R::Refused;}
-                // Placed at the point once: the fight put it near the porter (live ch2), and an octopus does not walk.
+                const double radius=it->second.radius;
+                // Its catcher actor drives its body (live sc3, QUADTRACE: entity = actor+0x28 at every move): the actor is
+                // held as well (the actor setter's clamp) and both are put at the point once.
+                const uint64_t actor=ba::catcherActor(*sampler,f->id,ba::catcherType(it->second.kind));
+                if(!mod::moverclamp::hold(f->entity,at[0],at[1],radius)||(actor&&!mod::moverclamp::hold(actor,at[0],at[1],radius))){why="the held table is full";return R::Refused;}
                 const uint64_t B=sampler->base;
                 const auto placed=ba::placeAt(*sampler,f->entity,at,[B](uint64_t e,const ba::Transform* t){reinterpret_cast<void(*)(uint64_t,const ba::Transform*)>(B+ba::SetTransform)(e,t);});
-                note(("BOSSAPI "+std::string(ba::name(it->second.kind))+(placed.empty()?" placed at its point":" not placed: "+placed)+"; the clamp has moved "+std::to_string(mod::moverclamp::clamped())+" position(s) so far\n").c_str());
+                if(actor){ba::Transform t{};if(sampler->readStrict(actor+mod::moverclamp::ActorPlace,t.position,24)&&sampler->readStrict(actor+mod::moverclamp::ActorBasis,t.basis,36)){
+                    for(int i=0;i<3;++i)t.position[i]=at[size_t(i)];mod::moverclamp::setActor(actor,reinterpret_cast<const uint8_t*>(&t));}}
+                note(("BOSSAPI "+std::string(ba::name(it->second.kind))+(placed.empty()?" placed at its point":" not placed: "+placed)+(actor?", its actor too":", no actor found")
+                      +", held within "+std::to_string(int(radius))+" m; the clamps have moved "+std::to_string(mod::moverclamp::clamped())+" position(s) so far\n").c_str());
                 return R::Ok;}}
             const uint64_t B=sampler->base;
             why=ba::whaleAnchor(*sampler,f->entity,at,on,[B](uint64_t e,ba::NotifyMessage* m){reinterpret_cast<void(*)(uint64_t,ba::NotifyMessage*,int)>(B+ba::SendNotify)(e,m,0);});
@@ -1056,7 +1062,7 @@ struct Runtime final:ds::Transport {
             {std::string w;const uint64_t W=ba::whaleComponent(*sampler,f->entity,w);
              if(W&&on&&why.empty()){if(!mod::whaleclamp::installed()){try{mod::whaleclamp::install(*sampler);note("WHALECLAMP held whales' mover positions kept within 80 m of their points\n");}
                      catch(const std::exception& e){note((std::string("WHALECLAMP not installed: ")+e.what()+"\n").c_str());}}
-                 mod::whaleclamp::hold(W,at[0],at[1],at[2],mod::whaleclamp::DefaultRadius);}
+                 const auto bit=bosses.bosses().find(key);mod::whaleclamp::hold(W,at[0],at[1],at[2],bit!=bosses.bosses().end()?bit->second.radius:mod::whaleclamp::DefaultRadius);}
              else if(W&&!on)mod::whaleclamp::release(W);}
             return why.empty()?R::Ok:R::Refused;
 #else
