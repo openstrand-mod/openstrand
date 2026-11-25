@@ -90,6 +90,11 @@ class Registry {
 public:
     void backend(Family f,Backend b){backends_[size_t(f)]=std::move(b);}
     bool has(Family f)const{return backends_[size_t(f)].place!=nullptr;}
+    const Backend& backendOf(Family f)const{return backends_[size_t(f)];}
+    // The whole state in the wire form (spawnwire.h: groups, loads, preloads, the world last seen, the next key,
+    // lingerMs, holdPool) and back. The backends, note and slots are not part of it. restore() changes nothing on false.
+    std::string save()const;
+    bool restore(const std::string&,std::string& why);
     // The new group's key; 0 with why when refused (nothing queued).
     uint32_t place(const Placement&,std::string& why);
     bool release(uint32_t key,std::string& why);
