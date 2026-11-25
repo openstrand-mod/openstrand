@@ -200,7 +200,6 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
 #endif
         else if(name=="ground")built=value=="keep"&&listed("gazer,jellyfish,btarea,cliff,cliff_ww2,cliff_vn",kind);
         else if(name=="weather")built=listed("titan,whale,octopus,quad,ghost",kind)&&(value=="off"||kind!="titan");   // on: a private parameter's
-        else if(name=="life")built=listed("titan,whale,octopus,quad,ghost",kind);
         else if(name=="tar.encounter")built=listed("whale,octopus,quad,ghost",kind);
         else if(((name=="aware"&&value=="calm")||name=="move.engage")&&listed("titan,whale,octopus,quad,ghost",kind))built=true;
         else if(name=="kind.dive"||name=="kind.fly")built=kind=="whale"&&value=="false";
@@ -214,7 +213,7 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name=="mercy")built=listed("titan,whale,octopus,quad,ghost",kind);   // the catcher's eat event to its holds-nobody branch (godmode.h)
         else if(name=="target")built=value=="none"&&listed(Walking,kind);   // none: asleep as aware=calm, never woken by distance   // speed: DSGroundMovementComponent's velocity multiplier +0x28c (research 2a)   // warriorat / muleat weapon=: the id registered and complete, else refused there
         else if(name=="kind.ring"||name=="kind.phase")built=kind=="higgs";   // higgsat: the ring's radius, phase 0 or 1
-        else if(name=="life")built=kind=="higgs"||kind=="gazer"||listed(Walking,kind);   // Higgs's phase lives, a gazer's lives, a MULE-class unit config copy
+        else if(name=="life")built=listed("titan,whale,octopus,quad,ghost",kind)||kind=="higgs"||kind=="gazer"||listed(Walking,kind);   // bosses: bossapi TrapOptions; Higgs's phase lives, a gazer's lives, a MULE-class unit config copy
         else if(name=="yaw")built=listed("gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,tank,plane_ww1,plane_ww2,plane_vn",kind);
         if(!built){const Def* d=find(name);
             const bool other=name=="move.radius"||name=="ground"||name=="weather"||name=="yaw";

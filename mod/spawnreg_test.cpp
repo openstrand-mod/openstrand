@@ -224,7 +224,7 @@ void options(){
      CHECK(place(t,"titan",Behaviour::Hold,"move.radius=25",why)==0&&why=="not built yet: move.radius=25 for titan");
      CHECK(place(t,"gazer",Behaviour::Roam,"weather=off",why)==0&&why=="not built yet: weather=off for gazer");
      CHECK(place(t,"titan",Behaviour::Roam,"until.seconds=60 respawn.times=2 wave.count=2",why)!=0);
-     CHECK(place(t,"titan",Behaviour::Roam,"damage=150",why)==0&&why=="not built yet: damage=150");
+     CHECK(place(t,"titan",Behaviour::Roam,"damage=150",why)==0&&why.rfind("not built yet: damage=150 (unknown: ",0)==0);
      CHECK(place(t,"titan",Behaviour::Roam,"life=150",why)!=0&&place(t,"quad",Behaviour::Roam,"tar.encounter=300 weather=on",why)!=0);   // boss options (bossapi TrapOptions)
      CHECK(place(t,"whale",Behaviour::Roam,"kind.dive=false kind.fly=false",why)!=0&&place(t,"whale",Behaviour::Roam,"kind.fly=true",why)==0);
      CHECK(place(t,"titan",Behaviour::Roam,"tar.encounter=300",why)==0&&why.find("not built yet: tar.encounter")==0);
