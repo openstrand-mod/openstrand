@@ -98,6 +98,9 @@ uint32_t Registry::place(const Placement& in,std::string& why){
     // The trap's options (trapopts.h): one of another kind is refused, and so is one whose effect is not built, by name.
     if(auto w=trapopts::check(in.options,in.kind,in.behaviour);!w.empty()){why=w;return 0;}
     if(auto w=trapopts::unbuilt(in.options,in.kind,in.behaviour);!w.empty()){why=w;return 0;}
+#ifndef MUTANT_SPAWNREG_ROUTE_POINTS
+    if((in.options.get("move.mode")=="route")!=!in.route.empty()){why=in.route.empty()?"move.mode=route: the route's points did not come (its path is missing)":"route points without move.mode=route";return 0;}
+#endif
 #ifndef MUTANT_SPAWNREG_LIMIT
     if(wanted(in.kind)+in.count>k->limit){why=std::to_string(wanted(in.kind))+" "+in.kind+" alive or queued: at most "+std::to_string(k->limit)+" at once (the spawner's ceiling)";return 0;}
 #endif
@@ -240,6 +243,10 @@ void Registry::step(const Look& look,uint64_t now){
         const auto* k=spawnkinds::find(g.p.kind);const Backend& b=backends_[size_t(k->family)];
         if(!b.alive)continue;
         const uint32_t before=g.alive+g.coming;
+#ifndef MUTANT_SPAWNREG_REFUSED_GONE
+        // Every member refused after its place (a boss's arena load refused): the group is refused with why, not "gone".
+        if(b.refused){const std::string w=b.refused(g);if(!w.empty()){g.state=State::Refused;g.why=w;continue;}}
+#endif
         g.alive=std::min<uint32_t>(b.alive(g),uint32_t(g.members.size()));
         g.coming=b.coming?std::min<uint32_t>(b.coming(g),uint32_t(g.members.size())-g.alive):0;
 #ifndef MUTANT_SPAWNREG_COMING_GONE
@@ -357,6 +364,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         else if(w[i]=="yaw"&&i+1<w.size()){auto v=real(w[++i]);if(!v||std::fabs(*v)>360)return std::nullopt;p.yaw=float(*v);}
         else if(w[i]=="tag"&&i+1<w.size()){auto t=whole(w[++i],1,TagMax);if(!t)return std::nullopt;c.tag=*t;p.owner=ownerOfTag(*t);}
         else if(w[i]=="force")p.force=true;
+        else if(w[i].rfind("route=",0)==0){auto r=trapopts::routeWord(w[i]);if(!r)return std::nullopt;p.route=*r;}
         else{bool option=false;   // a trap option, name=value (trapopts.h); yaw=D is the facing as well
             if(!trapopts::word(p.options,w[i],option).empty()||!option)return std::nullopt;
             if(w[i].rfind("yaw=",0)==0)p.yaw=float(p.options.number("yaw",0));}}

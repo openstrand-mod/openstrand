@@ -41,7 +41,7 @@ inline const Kind* table(size_t& n){
         {"whale",Family::Boss,Loader::Stream,64,AnyBehaviour,80,true,"","2026-11-24: 3 whales","a whale (hold: anchored at its point by its own OverridePosition, not run live yet)"},
         {"octopus",Family::Boss,Loader::Stream,64,Roam|Hold,40,true,"","","an octopus catcher (its arena file read live; roams its territory, radius 260 m)"},
         {"quad",Family::Boss,Loader::Stream,64,Roam|Hold,20,true,"","","a quad catcher (its arena file read live; roams its territory, radius 140 m)"},
-        {"ghost",Family::Boss,Loader::Resident,1,Roam,20,true,"",
+        {"ghost",Family::Boss,Loader::Resident,1,Roam|Hold,20,true,"",
             "2026-11-25: gt4 (godmode off): the grab, lifted, released, cleared",
             "a ghost catcher: its encounter is the grab; it ends (cleared) once the porter is free; with godmode on the grab ends at once"},
         {"gazer",Family::Bt,Loader::Resident,256,Roam,6,false,"","","a gazer BT (the unit is in every area file, pool 256)"},

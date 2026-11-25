@@ -81,18 +81,22 @@ enum class State:uint8_t {Queued,Spawning,Fighting,Releasing,Gone,Refused};
 const char* name(State);
 struct Boss {uint32_t key=0;Kind kind=Kind::Titan;Behaviour behaviour=Behaviour::Roam;Vec3 at{};State state=State::Queued;
     std::string why;uint64_t since=0,entity=0,releasing=0,anchorAt=0;bool fixed=false,ended=false,anchored=false;unsigned rearms=0;double radius=10;
-    bool endedAway=false;unsigned respawns=0;uint64_t respawnAt=0,asked=0;};   // asked: when the release was asked (the despawn's time)   // ended: the game ended its fight (its territory still dropped)
+    uint64_t asked=0;std::vector<Vec3> route;bool follow=false;};   // route, follow: a titan's own path (spawners.h path=route|follow)   // asked: when the release was asked (the despawn's time)   // ended: the game ended its fight (its territory still dropped)
 // radius: how far a held boss may stray from its point (the clamps', metres; `hold R` / `radius M` on the lab line).
 constexpr double HoldRadius=10;
-// Live sc5 / ch3: a held quad's fight ended when the porter went 100-200 m away (its territory's radius is 140 m; the
-// titans' 400, the whale's 200 and the octopus's 260 kept theirs). The game's own end reason for it is not found. A held
-// quad whose fight the game ends while the porter is more than KeepAwayM from its point is asked again at its point
-// RespawnMs after its territory was dropped (a despawn stays a despawn; ended with the porter near, it was beaten).
-constexpr double KeepAwayM=100;constexpr uint64_t RespawnMs=10000;
+// A catcher's fight ends when the porter leaves its territory (T+0x80): live sc5/sc6, the held quad's 140 m ended with the
+// porter 173 m away, the titans' 400 m never. A held boss's territory is kept at least HeldTerritoryM (heldTerritory).
+constexpr double HeldTerritoryM=400;
+double heldTerritory(double radius);
+// The kinds held by the clamps (moverclamp.h: their body's and catcher actor's place writers, put back each tick): the
+// octopus, the quad and the ghost. The whale holds by its OverridePosition and its mover clamp (whaleclamp.h) as well.
+bool clampHeld(Kind);
+constexpr size_t MaxRouteNodes=40;   // a titan's drawn route (spawners.h RouteNodesMax)
 // A held boss's body more than `radius` from its point: where to put it back (on the circle, its own height); none
 // when it is within. Live sc5: the quad's actor stayed on the 10 m circle while its body walked 29 m away.
 std::optional<Vec3> putBack(const Vec3& at,const Vec3& body,double radius);
-struct Placement {Kind kind=Kind::Titan;Vec3 at{};Behaviour behaviour=Behaviour::Roam;uint32_t count=1;double spread=-1;double radius=HoldRadius;};   // spread < 0: the kind's default
+struct Placement {Kind kind=Kind::Titan;Vec3 at{};Behaviour behaviour=Behaviour::Roam;uint32_t count=1;double spread=-1;double radius=HoldRadius;
+    std::vector<Vec3> route;bool follow=false;};   // a titan's drawn route (2..MaxRouteNodes points), or following the porter   // spread < 0: the kind's default
 // The points of a group: the point itself for one, else a ring of `spread` metres around it.
 std::vector<Vec3> points(const Placement&);
 class Director {
@@ -112,6 +116,7 @@ public:
     // (queued, its arena loading, asked).
     bool present(uint32_t key)const;
     bool coming(uint32_t key)const;
+    std::string refusedWhy(uint32_t key)const;   // why the Director refused it ("" unless it is Refused)
     bool busy()const;                   // a boss not gone or refused, a load not given back (lingering too), a preload
     // Speed: an arena is kept lingerMs after its last boss (the next boss of the kind is asked at once); preload loads a
     // kind's arena ahead of its bosses (`spawnpreload`), kept for PreloadMs; loads are polled every PollMs.

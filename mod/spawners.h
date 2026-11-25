@@ -265,7 +265,7 @@ const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 gho
 // catcherfar path=keep|move|toward|hold (a titan's fight; see "The titan path" below): keep leaves the titan path where
 // it is, move moves it with the territory (the default of the lab line), toward lays it from the point towards the
 // porter, hold leaves it where it is and gives this titan its own path at its point ("path=hold" below).
-enum class PathMode:uint8_t {Keep,Move,Toward,Hold};
+enum class PathMode:uint8_t {Keep,Move,Toward,Hold,Route,Follow};
 const char* pathName(PathMode);
 enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop,ArenaRestore,HumanInv,WarriorAt,WarriorRelease,WarriorKeep,WarriorKept,WarriorDrop,WarriorRestore,WarriorBody,HiggsInv,HiggsKeep,HiggsKept,HiggsRestore,HiggsDrop,HiggsAt,HiggsRelease,GhostKeep};
 struct Command {
@@ -280,7 +280,8 @@ struct Command {
     uint32_t id=0x1fffff;          // catcherat_end 2|7|102|107 ID: the fight's catcher actor id (NoActor: none given)
     uint8_t fights=4;              // keyed requests: the most fights active with this one (multiboss::EffectSlots; lab lines multiboss cap; jobs 2)
     int weapon=-1;                 // warriorat / warriorkeep weapon=0xNN: a weapon id for every slot of a new warrior's list
-    PathMode path=PathMode::Move;  // catcherfar path=keep|move|toward|hold: what a titan's fight does with the titan path
+    PathMode path=PathMode::Move;  // catcherfar path=keep|move|toward|hold|route|follow: what a titan's fight does with the titan path
+    std::vector<Vec3> route;       // path=route: the drawn route's points (2..RouteNodesMax; the boss API's, or route=X,Y,Z;... on the lab line)
 };
 constexpr uint32_t MaxTrapKey=0xffffff;
 // The cleanup lines of a trap (catcherat_end, mulerelease): they run whenever the porter is in a loaded world, also while
@@ -481,12 +482,17 @@ constexpr PathMode JobPath=PathMode::Toward;
 // state's world count and the catcher manager unchanged, the same porter entity), while the catcher manager's record of
 // the fight is active and a titan with an entity; set again when the helper names another path (a new entity). Once the
 // world changed the hold is over: nothing of the game's is written for it again.
-constexpr uint32_t HoldBlocks=16,HoldRingNodes=9;   // a ring of 8 segments, closed (the 9th node is the first again)
-constexpr uint64_t HoldBlockSize=0x400,HoldHead=0x98,HoldArray=0xa0,HoldNodes=0x100,HoldNodeSize=0x40,HoldEveryMs=250;
+// path=route and path=follow (2026-11-25, static; trap option move.mode): the same own path with other nodes. route: a
+// drawn route's points (up to RouteNodesMax, as given: the move action walks it towards the porter's nearest point on it
+// and stops by him); follow: FollowNodes nodes on the line from the titan to the porter, laid again every FollowEveryMs
+// (the move action reads only the route's node list and each node's place, nothing cached: game_offsets.md).
+constexpr uint32_t HoldBlocks=16,HoldRingNodes=9,RouteNodesMax=40,FollowNodes=9;   // a ring of 8 segments, closed (the 9th node is the first again)
+constexpr uint64_t HoldBlockSize=0x1000,HoldHead=0x98,HoldArray=0xa0,HoldNodes=0x200,HoldNodeSize=0x40,HoldEveryMs=250,FollowEveryMs=2000;
+static_assert(HoldArray+8*RouteNodesMax<=HoldNodes&&HoldNodes+HoldNodeSize*RouteNodesMax<=HoldBlockSize,"a route block holds RouteNodesMax nodes");
 constexpr uint64_t WeakUnlink=0x191c810,WeakLink=0x191c790;
 constexpr double HoldRing=2,HoldFollowZ=1;
 struct Hold { bool on=false,gone=false,laid=false; int block=-1; uint32_t worlds=0,links=0; uint64_t manager=0,porter=0,helper=0,next=0;
-    double z=0; std::string waiting; };   // waiting: the last reason it was not set (logged once per reason)
+    double z=0; std::string waiting; std::vector<Vec3> route; bool follow=false; uint64_t relay=0; uint32_t nodes=0; };   // route/follow: path=route|follow   // waiting: the last reason it was not set (logged once per reason)
 // id: the fight's catcher (keyed far fights; NoActor once a world change made it another world's). shared: a keyed far
 // fight on a territory another one borrows: nothing moved, listed or put back for it. path: the titan path moved with it.
 // hold: path=hold's own path for this fight's titan.
@@ -558,6 +564,8 @@ std::string installEmptyPathGuard(const discovery::Sampler&);   // Windows; "" w
 struct HoldApi { uint64_t blocks=0; std::function<void(uint64_t ref,uint64_t target)> weakSet; Poke poke; };
 // The ring's node places around the point at height z (HoldRingNodes, the last the first again).
 std::vector<Vec3> holdRing(const Vec3& at,double z);
+// path=follow's nodes: FollowNodes evenly from `from` (the titan) to `to` (the porter).
+std::vector<Vec3> followLine(const Vec3& from,const Vec3& to);
 // Each held titan fight, every HoldEveryMs: the checks above, then its route chosen and laid once, its height kept with
 // the titan's, and the titan's move helper pointed at it when it names another path. Game thread only. `loaded`: no
 // load, no Game Over; `porter`: the porter entity now.

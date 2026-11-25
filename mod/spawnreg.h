@@ -51,7 +51,8 @@ struct Placement {std::string kind;Vec3 at{};uint32_t count=1;double spread=-1;B
     std::string owner="lab";   // spread < 0: the kind's default; owner: "lab", "tag:K" (a job trap), "editor"
     bool force=false;          // lab only (`spawn ... force`, owner "lab"): a kind refused in this build is placed anyway, for probes
     bool zGiven=true;          // false: `spawn KIND N X Y` without Z (the caller snaps the point to the ground under it; at[2] 0 until then)
-    trapopts::Options options;};   // the trap's options (`name=value` words); place() refuses one not built (trapopts::unbuilt)
+    trapopts::Options options;     // the trap's options (`name=value` words); place() refuses one not built (trapopts::unbuilt)
+    std::vector<trapopts::RoutePoint> route;};   // move.mode=route: the drawn route's points (a `route=` word, trapopts::routeWord)
 struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0,coming=0;uint64_t since=0,retry=0,releasing=0;
     uint64_t asked=0;bool told=false;};   // asked: the first step that saw it (its 'ready in N ms'), told: said
 // One family's spawner, as the caller provides it.
@@ -64,6 +65,7 @@ struct Backend {
     std::function<uint32_t(const Group&)> alive;                                           // members in the world now (live sc3: never one still queued)
     std::function<uint32_t(const Group&)> coming;                                          // members not in the world yet but still coming (optional)
     std::function<Result(const Group&,std::string& why)> release;                          // every member of the group back
+    std::function<std::string(const Group&)> refused;                                      // why every member was refused after its place (optional; "" none)
 };
 // loaded: no load, no Game Over, the porter in the world (a cutscene only waits). gameOver: a Game Over or an
 // Annihilation shows (the world may still stand); loading: a load runs. Either forgets every group at once (their

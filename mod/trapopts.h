@@ -11,7 +11,11 @@
 // spawn, with "not built yet: NAME=VALUE" (unbuilt below), never ignored.
 #include "assets.h"
 #include "spawnkinds.h"
+#include <array>
+#include <cmath>
 #include <cstddef>
+#include <cstdio>
+#include <optional>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -152,7 +156,8 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
 }
 // What of the options is not built for the kind in this build: "" when every one is, else "not built yet: NAME=VALUE"
 // (for the first, with the kind when another kind has it). The built ones and their effect:
-//   move.radius  hold radius: octopus, quad, whale (bossapi radius, the clamps) and the walking kinds (spawnreg leash)
+//   move.radius  hold radius: octopus, quad, ghost, whale (bossapi radius, the clamps) and the walking kinds (spawnreg leash)
+//   move.mode    route (with the drawn route's points, a `route=` word) and follow: the titan (its own path, spawners.h)
 //   ground=keep  the given height kept: the group's point, BTs and Cliff (their members' own ground cast left out)
 //   weather=off  a catcher fight's own rain and fog kept off while the group lives (bossapi SceneFog)
 //   yaw          guns, launchers, tanks and planes (humanat's facing)
@@ -162,7 +167,10 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
 #else
     for(auto& [name,value]:o.set){
         bool built=false;
-        if(name=="move.radius")built=b==spawnkinds::Behaviour::Hold&&(listed("octopus,quad,whale",kind)||listed(Walking,kind));
+        if(name=="move.radius")built=b==spawnkinds::Behaviour::Hold&&(listed("octopus,quad,ghost,whale",kind)||listed(Walking,kind));
+#ifndef MUTANT_TRAPOPT_ROUTE_KIND
+        else if(name=="move.mode"||name=="move.route")built=kind=="titan";
+#endif
         else if(name=="ground")built=value=="keep"&&listed("gazer,jellyfish,btarea,cliff,cliff_ww2,cliff_vn",kind);
         else if(name=="weather")built=value=="off"&&listed("titan,whale,octopus,quad,ghost",kind);
         else if(name=="yaw")built=listed("gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,tank,plane_ww1,plane_ww2,plane_vn",kind);
@@ -171,6 +179,31 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
             return "not built yet: "+name+"="+value+(other||(d&&*d->kinds)?" for "+kind:"");}}
     return {};
 #endif
+}
+// A drawn route on the lab line (the job runner adds it to a spawn with move.route: the path's points, game x, y, z):
+// "route=X,Y,Z;X,Y,Z;..." with 2..RoutePointsMax points; routeWord reads it (nullopt: not a route word or a bad one).
+constexpr size_t RoutePointsMax=40;
+using RoutePoint=std::array<double,3>;
+inline std::string routeText(const std::vector<RoutePoint>& r){
+    std::string s="route=";char b[64];
+    for(size_t i=0;i<r.size();++i){std::snprintf(b,sizeof b,"%s%.1f,%.1f,%.1f",i?";":"",r[i][0],r[i][1],r[i][2]);s+=b;}
+    return s;
+}
+inline std::optional<std::vector<RoutePoint>> routeWord(const std::string& w){
+    if(w.rfind("route=",0)!=0)return std::nullopt;
+    std::vector<RoutePoint> r;size_t from=6;
+    while(from<w.size()){
+        const size_t semi=w.find(';',from);const std::string p=w.substr(from,semi==std::string::npos?std::string::npos:semi-from);
+        RoutePoint q{};size_t at=0;
+        for(int k=0;k<3;++k){const size_t comma=k<2?p.find(',',at):p.size();if(comma==std::string::npos)return std::nullopt;
+            const std::string v=p.substr(at,comma-at);char* end=nullptr;q[size_t(k)]=std::strtod(v.c_str(),&end);
+            if(v.empty()||!end||*end||!std::isfinite(q[size_t(k)])||std::fabs(q[size_t(k)])>1e6)return std::nullopt;at=comma+1;}
+        r.push_back(q);if(r.size()>RoutePointsMax)return std::nullopt;
+        if(semi==std::string::npos)break;from=semi+1;}
+#ifndef MUTANT_TRAPOPT_ROUTE_SHORT
+    if(r.size()<2)return std::nullopt;
+#endif
+    return r;
 }
 // The lab line's words: " name=value" each.
 inline std::string words(const Options& o){std::string s;for(auto& [n,v]:o.set)s+=" "+n+"="+v;return s;}

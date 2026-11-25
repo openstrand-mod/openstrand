@@ -12784,6 +12784,27 @@ game. Live sc2 (2026-11-25): a roaming octopus and quad went straight to the por
   index, 1)` to an entity of a list at `owner+0x90` (else hash `0x25a85598`), from a reset `0x2aa7b70` that a notify
   handler (`0x2ab6fa3`, `0x2ab7274` on hash `0x682dfb3b`, `0x2ab74af` on `0x77ba90e9`) calls. Which of these ended the
   held quad when the porter went away is not established; the re-ask stays.
+
+### Holds that hold, and a titan's drawn route (2026-11-25, static + fake)
+
+- Live sc6: the held quad's fight ended with the porter 173 m from its point, past its territory's 140 m; it never
+  ended with him near, and the titans' (400 m), the whale's (200 m) and the octopus's (260 m) never ended in the same
+  moves. So the end is the porter leaving the territory `T+0x80` (the rule already noted for catchers). A held boss's
+  territory radius is now raised to at least 400 m (`bossapi::heldTerritory`) while it is held, and written back when
+  its kind's arena is given back; the re-ask after the end is gone. Which function compares it is not read.
+- The third writer of an entity's place, `0x22e97f0(component, &transform)` (store `0x22e988f`, owner
+  `*(component+0x48)` in `rdi` from `0x22e97fa`), is clamped as the setter's store is (padding `0x22e0c9b`). A held
+  whale's entity is held by every entity clamp as well as by its mover clamp and its OverridePosition.
+- The ghost holds like the octopus and the quad (the catcher actor class is the same; `EDSCatcherType` 4): body and
+  actor clamped, put at the point, put back each tick.
+- Live bd1: `spawnpreload ghost` loaded the octopus arena for its template, and an octopus asked afterwards was refused
+  at its arena load (one load per arena) without a word, and its group waited for ever. The octopus now takes over the
+  load the ghost made (with the octopus's pool), the ghost shares a load the octopus made, and a boss refused at its
+  arena load is logged and refuses its registry group with the reason.
+- A titan's own path (path=hold's move helper `+0x80`, its own route block) takes any node list: path=route, a drawn
+  route of up to 40 points (a job's `paths` entry through `move.mode=route`, `move.route`), and path=follow, a line of 9
+  nodes from the titan to the porter laid again every 2 s. The move action walks the route towards the porter's
+  nearest point on it (the readers use only the node list and each node's place). The route blocks are now 4 KiB.
 - The held radius is now per boss: 10 m by default for every held kind (the whale's 80 m let it sit by the porter in
   sc3), `hold R` or `radius M` on the `bossplace` line.
 - The quad's fight in sc3 ended about 30 s after the porter was moved (`RIDE goto`); whether the game ended it for the
