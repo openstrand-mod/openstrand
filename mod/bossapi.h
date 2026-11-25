@@ -76,8 +76,10 @@ struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,l
 enum class State:uint8_t {Queued,Spawning,Fighting,Releasing,Gone,Refused};
 const char* name(State);
 struct Boss {uint32_t key=0;Kind kind=Kind::Titan;Behaviour behaviour=Behaviour::Roam;Vec3 at{};State state=State::Queued;
-    std::string why;uint64_t since=0,entity=0,releasing=0,anchorAt=0;bool fixed=false,ended=false,anchored=false;unsigned rearms=0;};   // ended: the game ended its fight (its territory still dropped)
-struct Placement {Kind kind=Kind::Titan;Vec3 at{};Behaviour behaviour=Behaviour::Roam;uint32_t count=1;double spread=-1;};   // spread < 0: the kind's default
+    std::string why;uint64_t since=0,entity=0,releasing=0,anchorAt=0;bool fixed=false,ended=false,anchored=false;unsigned rearms=0;double radius=10;};   // ended: the game ended its fight (its territory still dropped)
+// radius: how far a held boss may stray from its point (the clamps', metres; `hold R` / `radius M` on the lab line).
+constexpr double HoldRadius=10;
+struct Placement {Kind kind=Kind::Titan;Vec3 at{};Behaviour behaviour=Behaviour::Roam;uint32_t count=1;double spread=-1;double radius=HoldRadius;};   // spread < 0: the kind's default
 // The points of a group: the point itself for one, else a ring of `spread` metres around it.
 std::vector<Vec3> points(const Placement&);
 class Director {
@@ -140,6 +142,8 @@ std::string whaleAnchor(const discovery::Sampler&,uint64_t entity,const Vec3& at
 // 0x22dff80(E, &transform) with the entity's own basis and the point as position. "" when done, else why.
 constexpr uint64_t SetTransform=0x22dff80;
 std::string placeAt(const discovery::Sampler&,uint64_t entity,const Vec3& at,const std::function<void(uint64_t,const Transform*)>& set);
+// The fight's catcher actor: the catcher unit of `type` whose actor has the fight's id (0: none).
+uint64_t catcherActor(const discovery::Sampler&,uint32_t id,uint8_t type);
 int whaleAnchored(const discovery::Sampler&,uint64_t entity);
 
 // ---- The lab lines ----

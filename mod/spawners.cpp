@@ -3737,7 +3737,12 @@ bool higgsPins(const discovery::Sampler& s,uint64_t b){
         {0x2b914b0,{{0x48,0x8b,0xc4,0x48,0x83,0xec,0x78,0x48,0x89,0x58,0xf8,0x41,0x8b,0xd8,0x48,0x89}}},
         {0x2afa9c0,{{0x48,0x8d,0x41,0x50,0xb9,0x4,0x0,0x0,0x0,0xf,0x1f,0x80,0x0,0x0,0x0,0x0}}},
     };
-    for(const auto& p:pins){std::array<uint8_t,16> got{};if(!s.read(b+p.rva,got.data(),got.size())||got!=p.bytes)return false;}
+    // 0x22f8aa0 may carry the catcher hold's detour (moverclamp: `mov rax, imm64; jmp rax` over its first twelve bytes,
+    // the same copy plus a clamp for held actors); the rest of the pin still has to match.
+    const auto detoured=[](const std::array<uint8_t,16>& g,const std::array<uint8_t,16>& want){
+        return g[0]==0x48&&g[1]==0xb8&&g[10]==0xff&&g[11]==0xe0&&std::equal(g.begin()+12,g.end(),want.begin()+12);};
+    for(const auto& p:pins){std::array<uint8_t,16> got{};if(!s.read(b+p.rva,got.data(),got.size()))return false;
+        if(got!=p.bytes&&!(p.rva==0x22f8aa0&&detoured(got,p.bytes)))return false;}
     for(auto slot:{std::pair<uint64_t,uint64_t>{HiggsUnitVtable+0x28,HiggsInsert},{HiggsUnitVtable+0x130,0x2dc9f40},
         {HiggsActorVtable+0xb8,HiggsInit},{HiggsActorVtable+0xb0,0x2fc90d0},{HiggsActorVtable+0xe0,0x2ff0010},{HiggsActorVtable+0x10,0x22f8aa0},
         {HiggsActorVtable+0x48,0x2fc58e0},{HiggsActorVtable+0x50,0x2fdd890},{HiggsUnitVtable+0x100,0x18e9b10},
