@@ -115,6 +115,7 @@ public:
     uint32_t wanted(const std::string& kind)const;   // alive or queued of the kind (members asked)
     uint32_t pool(const std::string& kind)const{auto it=loads_.find(kind);return it==loads_.end()?0:it->second.pool;}
     bool loaded(const std::string& kind)const{auto it=loads_.find(kind);return it!=loads_.end()&&it->second.state==Load::Ready;}
+    bool hasLoad(const std::string& kind)const{return loads_.count(kind)!=0;}   // a load of the kind not given back yet
 private:
     struct Load {enum S:uint8_t {None,Loading,Ready} state=None;uint32_t pool=0;uint64_t since=0,retry=0,idle=0;bool stale=false;};
     std::map<std::string,uint64_t> preloads_;   // kind -> until (UINT64_MAX: held by a spawn mode)

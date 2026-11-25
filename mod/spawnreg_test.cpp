@@ -109,7 +109,7 @@ void registry(){
     {Run t;t.r.lingerMs=LingerMs;t.r.holdPool=32;CHECK(t.r.hold("soldier")&&!t.r.hold("titan"));t.steps(60);CHECK(t.g.count("load soldier 32")==1&&t.r.loaded("soldier"));
      auto a=t.place("soldier",20);t.steps(5);CHECK(t.state(a)==State::Alive&&t.g.count("unload soldier")==0&&t.r.census().find("room 12")!=std::string::npos);
      std::string why;t.r.release(a,why);t.steps(5);CHECK(t.g.count("unload soldier")==0);   // still held
-     t.r.releaseHolds();t.steps(5);CHECK(t.g.count("unload soldier")==1);}
+     t.r.releaseHolds();t.steps(5);CHECK(t.g.count("unload soldier")==1&&!t.r.hasLoad("soldier"));}
     {Run t;CHECK(t.r.preload("soldier",t.now)&&!t.r.preload("titan",t.now)&&!t.r.preload("dragon",t.now));t.steps(60);CHECK(t.g.count("load soldier 8")==1&&t.r.loaded("soldier"));
      auto a=t.place("soldier",3);t.steps(3);CHECK(t.state(a)==State::Alive&&t.g.count("load soldier 8")==1);}
     {Run t;t.g.madeAtMost=2;auto k=t.place("jellyfish",5);t.steps(60);CHECK(t.state(k)==State::Alive&&t.r.groups().at(k).alive==2&&t.r.groups().at(k).why.find("2 of 5")==0);

@@ -106,6 +106,7 @@ public:
     std::string census()const;          // one line per boss and per kind's load
     uint32_t pool(Kind k)const{return loads_[size_t(k)].pool;}
     bool loaded(Kind k)const{return loads_[size_t(k)].state==Load::Ready;}
+    bool hasLoad(Kind k)const{return loads_[size_t(k)].state!=Load::None;}   // an arena load not given back yet
     size_t alive(Kind)const;            // Spawning, Fighting or Releasing
     size_t queued(Kind)const;
     // For the registry: whether the boss of a key is in the world now (its fight has its entity), or still coming
