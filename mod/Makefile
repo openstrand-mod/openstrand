@@ -29,34 +29,37 @@ build/mod.dll: $(SRC) $(HEADERS) | build
 # (tools/release.sh packs mod.dll by name). MODFEAT_BUILD=TEXT names the build in its `FEAT ... build TEXT` lines.
 MODFEAT_FLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic -fvisibility=hidden
 MODFEAT_WINFLAGS = $(MODFEAT_FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
-build/modfeat.dll: modfeat.cpp modfeat_abi.h | build
-	$(MINGW) $(MODFEAT_WINFLAGS) $(if $(MODFEAT_BUILD),'-DMODFEAT_BUILD="$(MODFEAT_BUILD)"') -shared $< -o $@
+# The module holds the spawn registry while it is loaded (spawnfront.h) and runs the read-only unitcensus on its own reader.
+MODFEAT_SRC = modfeat.cpp spawnfront.cpp spawnwire.cpp spawnreg.cpp unitcensus.cpp discovery.cpp ../core/core.cpp
+MODFEAT_HEADERS = modfeat_abi.h spawnfront.h spawnwire.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h discovery.h
+build/modfeat.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+	$(MINGW) $(MODFEAT_WINFLAGS) $(if $(MODFEAT_BUILD),'-DMODFEAT_BUILD="$(MODFEAT_BUILD)"') -shared $(MODFEAT_SRC) -o $@ -lbcrypt
 # Game-free tests: the resident core (hotload_test.cpp, its mutants), then the host loading, reloading and unloading
 # test builds of the module for real (hotload_host_test.cpp): with dlopen here, and as Windows DLLs through
 # LoadLibrary/FreeLibrary when this runs in WSL with Windows interop (skipped elsewhere).
 HOTLOAD_SRC = hotload_test.cpp hotload.cpp
 HOTLOAD_HOST_SRC = hotload_host_test.cpp hotload_host.cpp hotload.cpp
-HOTLOAD_MUTANTS = HOTLOAD_NAME_ANY HOTLOAD_OVERLAP HOTLOAD_EXPECT_IGNORED HOTLOAD_RESTORE_BLIND HOTLOAD_NO_RESTORE HOTLOAD_NO_REFSCAN HOTLOAD_SCHEMA_ANY HOTLOAD_DETACH_SKIPPED HOTLOAD_UNLOAD_UNVERIFIED HOTLOAD_REENTRANT HOTLOAD_STAGE_AFTER_DETACH
+HOTLOAD_MUTANTS = HOTLOAD_NAME_ANY HOTLOAD_OVERLAP HOTLOAD_EXPECT_IGNORED HOTLOAD_RESTORE_BLIND HOTLOAD_NO_RESTORE HOTLOAD_NO_REFSCAN HOTLOAD_SCHEMA_ANY HOTLOAD_DETACH_SKIPPED HOTLOAD_UNLOAD_UNVERIFIED HOTLOAD_REENTRANT HOTLOAD_STAGE_AFTER_DETACH HOTLOAD_DATA_UNBOUNDED
 MODFEAT_SO = $(CXX) $(MODFEAT_FLAGS) -fPIC -fno-gnu-unique -shared -DMODFEAT_TEST
 MODFEAT_TEST_DLL = $(MINGW) $(MODFEAT_WINFLAGS) -shared -DMODFEAT_TEST
 build/hotload-test: $(HOTLOAD_SRC) hotload.h hotload_name.h | build
 	$(CXX) $(FLAGS) $(HOTLOAD_SRC) -o $@
-build/modfeat-test-a.so: modfeat.cpp modfeat_abi.h | build
-	$(MODFEAT_SO) '-DMODFEAT_BUILD="A"' $< -o $@
-build/modfeat-test-b.so: modfeat.cpp modfeat_abi.h | build
-	$(MODFEAT_SO) '-DMODFEAT_BUILD="B"' $< -o $@
-build/modfeat-test-badabi.so: modfeat.cpp modfeat_abi.h | build
-	$(MODFEAT_SO) -DMODFEAT_TEST_BAD_ABI $< -o $@
-build/modfeat-test-noattach.so: modfeat.cpp modfeat_abi.h | build
-	$(MODFEAT_SO) -DMODFEAT_TEST_NOATTACH $< -o $@
-build/modfeat-test-a.dll: modfeat.cpp modfeat_abi.h | build
-	$(MODFEAT_TEST_DLL) '-DMODFEAT_BUILD="A"' $< -o $@
-build/modfeat-test-b.dll: modfeat.cpp modfeat_abi.h | build
-	$(MODFEAT_TEST_DLL) '-DMODFEAT_BUILD="B"' $< -o $@
-build/modfeat-test-badabi.dll: modfeat.cpp modfeat_abi.h | build
-	$(MODFEAT_TEST_DLL) -DMODFEAT_TEST_BAD_ABI $< -o $@
-build/modfeat-test-noattach.dll: modfeat.cpp modfeat_abi.h | build
-	$(MODFEAT_TEST_DLL) -DMODFEAT_TEST_NOATTACH $< -o $@
+build/modfeat-test-a.so: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+	$(MODFEAT_SO) '-DMODFEAT_BUILD="A"' $(MODFEAT_SRC) -o $@
+build/modfeat-test-b.so: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+	$(MODFEAT_SO) '-DMODFEAT_BUILD="B"' $(MODFEAT_SRC) -o $@
+build/modfeat-test-badabi.so: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+	$(MODFEAT_SO) -DMODFEAT_TEST_BAD_ABI $(MODFEAT_SRC) -o $@
+build/modfeat-test-noattach.so: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+	$(MODFEAT_SO) -DMODFEAT_TEST_NOATTACH $(MODFEAT_SRC) -o $@
+build/modfeat-test-a.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+	$(MODFEAT_TEST_DLL) '-DMODFEAT_BUILD="A"' $(MODFEAT_SRC) -o $@ -lbcrypt
+build/modfeat-test-b.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+	$(MODFEAT_TEST_DLL) '-DMODFEAT_BUILD="B"' $(MODFEAT_SRC) -o $@ -lbcrypt
+build/modfeat-test-badabi.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+	$(MODFEAT_TEST_DLL) -DMODFEAT_TEST_BAD_ABI $(MODFEAT_SRC) -o $@ -lbcrypt
+build/modfeat-test-noattach.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+	$(MODFEAT_TEST_DLL) -DMODFEAT_TEST_NOATTACH $(MODFEAT_SRC) -o $@ -lbcrypt
 build/hotload-host-test: $(HOTLOAD_HOST_SRC) hotload.h hotload_host.h hotload_name.h modfeat_abi.h | build
 	$(CXX) $(FLAGS) $(HOTLOAD_HOST_SRC) -o $@ -ldl
 build/hotload-host-test.exe: $(HOTLOAD_HOST_SRC) hotload.h hotload_host.h hotload_name.h modfeat_abi.h | build
