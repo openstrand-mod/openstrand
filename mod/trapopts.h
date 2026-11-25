@@ -11,11 +11,7 @@
 // spawn, with "not built yet: NAME=VALUE" (unbuilt below), never ignored.
 #include "assets.h"
 #include "spawnkinds.h"
-#include <array>
-#include <cmath>
 #include <cstddef>
-#include <cstdio>
-#include <optional>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -65,7 +61,9 @@ inline const Def* table(size_t& n){
         {"until.seconds",Type::Int,"",1,43200,nullptr,"","given back after this many seconds",""},
         {"until.far",Type::Int,"",10,5000,nullptr,"","given back once every porter is this far (m)",""},
         {"respawn.seconds",Type::Int,"",1,3600,nullptr,"","comes back this long after it is gone (s)",""},
-        {"respawn.times",Type::Int,"",1,1000,nullptr,"","at most so many times",""},
+        {"respawn.times",Type::Int,"",1,1000,nullptr,"","at most so many times (1 when only respawn.seconds is given)",""},
+        {"wave.count",Type::Int,"",2,100,nullptr,"","so many waves of the group, one after the other",""},
+        {"wave.every",Type::Int,"",1,3600,nullptr,"","seconds between waves (30 when only wave.count is given)",""},
         {"games",Type::Enum,"each|trigger|nearest|rival",0,0,nullptr,"","which players' games make it",""},
         {"range",Type::Int,"",10,5000,"300","","a convoy member's game makes it within this distance (m)",""},
         {"style",Type::Enum,"instant|native",0,0,nullptr,"","appears at once, or the game's own way",""},
@@ -150,6 +148,7 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
         if(!takes(*d,kind))return name+" is not an option of "+kind+" (only "+(*d->kinds?d->kinds:d->family)+")";}
     if(o.has("move.radius")&&b!=spawnkinds::Behaviour::Hold)return "move.radius is for hold";
     if(o.has("move.route")!=(o.get("move.mode")=="route"))return "move.mode route and move.route go together";
+    if(o.has("wave.every")&&!o.has("wave.count"))return "wave.every needs wave.count";
     if(paths&&o.has("move.route")){bool found=false;for(auto& p:*paths)found|=p==o.get("move.route");
         if(!found)return "move.route: path "+o.get("move.route")+" does not exist";}
     return {};
@@ -157,10 +156,15 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
 // What of the options is not built for the kind in this build: "" when every one is, else "not built yet: NAME=VALUE"
 // (for the first, with the kind when another kind has it). The built ones and their effect:
 //   move.radius  hold radius: octopus, quad, ghost, whale (bossapi radius, the clamps) and the walking kinds (spawnreg leash)
-//   move.mode    route (with the drawn route's points, a `route=` word) and follow: the titan (its own path, spawners.h)
+//   move.mode    route (its points posted as route.points / route.mode, as for the walking kinds) and follow: the titan
+//                (its own path, spawners.h path=route|follow)
 //   ground=keep  the given height kept: the group's point, BTs and Cliff (their members' own ground cast left out)
 //   weather=off  a catcher fight's own rain and fog kept off while the group lives (bossapi SceneFog)
 //   yaw          guns, launchers, tanks and planes (humanat's facing)
+//   aware, move.mode (route, follow), move.route, move.engage: the walking kinds (soldiers, MULEs, Demens): their AI
+//                put to sleep (calm, woken inside engage) or alerted for the porter (alert), their walk given forced
+//                destinations along the route, after the porter, or round a small hold loop
+//   until.*, respawn.*, wave.*   any asset: the registry's lifetime, respawn and waves; until.after=run the job glue's
 inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::Behaviour b){
 #ifdef MUTANT_TRAPOPT_UNBUILT_RUNS
     (void)o;(void)kind;(void)b;return {};   // the mutant: an option that is not built is ignored
@@ -169,41 +173,18 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         bool built=false;
         if(name=="move.radius")built=b==spawnkinds::Behaviour::Hold&&(listed("octopus,quad,ghost,whale",kind)||listed(Walking,kind));
 #ifndef MUTANT_TRAPOPT_ROUTE_KIND
-        else if(name=="move.mode"||name=="move.route")built=kind=="titan";
+        else if((name=="move.mode"||name=="move.route")&&kind=="titan")built=true;
 #endif
         else if(name=="ground")built=value=="keep"&&listed("gazer,jellyfish,btarea,cliff,cliff_ww2,cliff_vn",kind);
         else if(name=="weather")built=value=="off"&&listed("titan,whale,octopus,quad,ghost",kind);
+        else if(name=="aware"||name=="move.mode"||name=="move.route"||name=="move.engage")built=listed(Walking,kind);   // the walking kinds' AI (spawnreg.h patrols, mod.cpp)
+        else if(name.rfind("until.",0)==0||name.rfind("respawn.",0)==0||name.rfind("wave.",0)==0)built=true;
         else if(name=="yaw")built=listed("gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,tank,plane_ww1,plane_ww2,plane_vn",kind);
         if(!built){const Def* d=find(name);
             const bool other=name=="move.radius"||name=="ground"||name=="weather"||name=="yaw";
             return "not built yet: "+name+"="+value+(other||(d&&*d->kinds)?" for "+kind:"");}}
     return {};
 #endif
-}
-// A drawn route on the lab line (the job runner adds it to a spawn with move.route: the path's points, game x, y, z):
-// "route=X,Y,Z;X,Y,Z;..." with 2..RoutePointsMax points; routeWord reads it (nullopt: not a route word or a bad one).
-constexpr size_t RoutePointsMax=40;
-using RoutePoint=std::array<double,3>;
-inline std::string routeText(const std::vector<RoutePoint>& r){
-    std::string s="route=";char b[64];
-    for(size_t i=0;i<r.size();++i){std::snprintf(b,sizeof b,"%s%.1f,%.1f,%.1f",i?";":"",r[i][0],r[i][1],r[i][2]);s+=b;}
-    return s;
-}
-inline std::optional<std::vector<RoutePoint>> routeWord(const std::string& w){
-    if(w.rfind("route=",0)!=0)return std::nullopt;
-    std::vector<RoutePoint> r;size_t from=6;
-    while(from<w.size()){
-        const size_t semi=w.find(';',from);const std::string p=w.substr(from,semi==std::string::npos?std::string::npos:semi-from);
-        RoutePoint q{};size_t at=0;
-        for(int k=0;k<3;++k){const size_t comma=k<2?p.find(',',at):p.size();if(comma==std::string::npos)return std::nullopt;
-            const std::string v=p.substr(at,comma-at);char* end=nullptr;q[size_t(k)]=std::strtod(v.c_str(),&end);
-            if(v.empty()||!end||*end||!std::isfinite(q[size_t(k)])||std::fabs(q[size_t(k)])>1e6)return std::nullopt;at=comma+1;}
-        r.push_back(q);if(r.size()>RoutePointsMax)return std::nullopt;
-        if(semi==std::string::npos)break;from=semi+1;}
-#ifndef MUTANT_TRAPOPT_ROUTE_SHORT
-    if(r.size()<2)return std::nullopt;
-#endif
-    return r;
 }
 // The lab line's words: " name=value" each.
 inline std::string words(const Options& o){std::string s;for(auto& [n,v]:o.set)s+=" "+n+"="+v;return s;}

@@ -1,6 +1,5 @@
 #include "spawners.h"
 #include "multiboss.h"
-#include "trapopts.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -127,7 +126,12 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
             if(pathGiven)return std::nullopt;
             if(m=="keep")c.path=PathMode::Keep;else if(m=="move")c.path=PathMode::Move;else if(m=="toward")c.path=PathMode::Toward;else if(m=="hold")c.path=PathMode::Hold;
             else if(m=="follow")c.path=PathMode::Follow;
-            else if(m.rfind("route:",0)==0){auto r=trapopts::routeWord("route="+m.substr(6));if(!r)return std::nullopt;c.path=PathMode::Route;for(auto& q:*r)c.route.push_back({q[0],q[1],q[2]});}
+            else if(m.rfind("route:",0)==0){   // path=route:X,Y,Z/X,Y,Z... (the registry's route.points form), 2..RouteNodesMax points
+                std::stringstream pts(m.substr(6));std::string one;c.path=PathMode::Route;
+                while(std::getline(pts,one,'/')){std::stringstream xyz(one);std::string v;Vec3 q{};int k=0;
+                    while(std::getline(xyz,v,',')){if(k>2)return std::nullopt;char* end=nullptr;q[size_t(k)]=std::strtod(v.c_str(),&end);if(v.empty()||*end||!std::isfinite(q[size_t(k)]))return std::nullopt;++k;}
+                    if(k!=3)return std::nullopt;c.route.push_back(q);}
+                if(c.route.size()<2||c.route.size()>RouteNodesMax)return std::nullopt;}
             else return std::nullopt;
 #else
             c.path=m=="keep"?PathMode::Keep:m=="move"?PathMode::Move:m=="hold"?PathMode::Hold:PathMode::Toward;

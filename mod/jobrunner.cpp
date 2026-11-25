@@ -205,7 +205,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
             log_.push_back("JOB action "+what+" -> the arena driver: "+d.action.boss+" at "+place+" (the arena load, then catcherfar), fight "+std::to_string(k.serial)+"\n");
             continue;}
         const uint32_t key=d.action.kind==jobs::ActionKind::MuleTrap||d.action.kind==jobs::ActionKind::Spawn?nextTrapKey():0;
-        auto l=jobaction::line(d.action,d.step,key,&runner_->job().paths);if(!l)continue;
+        auto l=jobaction::line(d.action,d.step,key,runner_?&runner_->job().paths:nullptr);if(!l)continue;
         post(*l,what);
 #ifndef MUTANT_JOB_TRAP_STAGE_AFTER
         const unsigned own=d.stage;        // the stage it fired in (a checkpoint can fire it and end that stage in one sample)
@@ -213,6 +213,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
         const unsigned own=runner_->stage();
 #endif
         if(jobaction::cleanup(d.action.kind,key)){Trap k{d.action.kind,d.trigger,d.remote?remoteStage():own,key};
+            k.run=d.action.options.get("until.after")=="run";
 #ifdef MUTANT_JOB_TRAP_COPY_KEPT
             if(!d.remote)   // the mutant: a convoy member's copy is never cleaned up here
 #endif
@@ -302,7 +303,11 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
      const bool end=over;
 #endif
      std::vector<Trap> keep;
+#ifndef MUTANT_JOB_RUN_TRAP_STAGE
+     for(auto& k:traps_){if(end||(runner_->stage()>k.stage&&!k.run))cleanup(k,"");else keep.push_back(k);}
+#else
      for(auto& k:traps_){if(end||runner_->stage()>k.stage)cleanup(k,"");else keep.push_back(k);}
+#endif
      traps_=keep;}
     // At the start: JobJoin every 2 s (the others count who is there).
     if((st==jobs::State::Ready||st==jobs::State::Held)&&now>=joinAt_+jobs::JoinEveryMs){joinAt_=now;

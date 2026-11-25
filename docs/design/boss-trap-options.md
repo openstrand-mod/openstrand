@@ -275,11 +275,11 @@ Gazers (pool 256), catcher jellyfish (pool 400), BT areas and hands (`btareas.h`
 | Option | Status | Backing, difficulty |
 |---|---|---|
 | `move roam` | Now (their own AI) | S |
-| `hold` R | Now: home on a 3 m ring, moved back with the MULE's own teleport onto the navigation mesh past 6 m; R fixed | A2; R as an option: S |
-| `toward`, `follow` | Missing: the forced destination written each tick on the porter (the game's `!ds_force_destination` request, A3: a walking MULE took it within a tick) | M |
-| `route` | Missing: the forced destination stepped along a drawn route's nodes; the game's own patrol needs a loaded `DSPatrolPath` (C3) and a camp-less MULE has none (M2) | M |
-| `aware alert` | Missing: per-MULE `RaiseAlertLevel` (`+0x2d70`, `+0x2d74`) or `AlertForEntity` (A2); camps take `ForceSetCPPhase` (A1), a camp-less MULE has no camp | L |
-| `aware calm` | Missing: AI sleep (`MsgSleepAIIndividual`, A3) or the game's defeat kinds asleep and fainted (`0x2aa8000`, A1) | M |
+| `hold` R | In development (2026-11-25): each member walks a 4-node loop of R m (3 by default) round its home by the forced destination; teleported there only when it does not walk and is 25 m off | A2, A3; S |
+| `toward`, `follow` | `follow`: In development (2026-11-25): each member's forced destination on a 4 m ring round the porter, every 250 ms; `toward` missing | M |
+| `route` | In development (2026-11-25): the forced destination stepped along the drawn route's nodes (loop, pingpong, once; members 2 m apart); the job posts the route's points with the spawn (`route.points`) | M |
+| `aware alert` | In development (2026-11-25): each member alerted for the porter once with `AlertForEntity` "with perfect threat info" (`0x34d5a80`, A2) | L |
+| `aware calm` | In development (2026-11-25): each member's AI put to sleep (`0x2551cb0`, what `MsgSleepAIIndividual` calls), woken (`0x2560d90`) when the porter comes inside `move.engage` (never without it) | M |
 | `weapon` | Partly: `muleat ... weapon=0xNN` (lab): `0x3d` MultiRod, `0x3f` rubber rifle, `0x4f` Demens rifle, `0x50` shotgun (M2); not in `spawn` or the job | S |
 | `life` | Missing: their life value is not read (life state `+0xea0` only, A1) | L |
 | `speed` | Missing: an outside "run" request is overwritten by the walk task every tick (A4) | L |
@@ -298,7 +298,7 @@ Soldiers are MULE-class actors (MuleType 4): the MULE options above apply to the
 |---|---|---|---|
 | `era` | soldiers, Cliff | Now: one kind per era | S |
 | `hold` R | soldiers | Now: the MULE leash | S |
-| `route` | soldiers | Partly: `warriorat` hands them the nearest loaded patrol path, often far away (H1); a drawn route as for MULEs | M |
+| `route` | soldiers | In development: as for MULEs (forced destinations along the drawn route); the reinforcement request still makes them on the nearest loaded patrol path's first node | M |
 | `weapon` | soldiers | Partly: `warriorat ... weapon=0xNN` (lab) | S |
 | `reinforce` | soldiers | Missing: battlefield soldiers are the game's reinforcements with a camp entry (H1) | L |
 | Realization | soldiers, MULEs | Limit: while any catcher fight runs, MULE-class actors farther than about 236 m are not realized (R1) | none found |
@@ -334,7 +334,8 @@ Built in this order; each step makes the steps after it usable in Strandbox and 
 2. **Instant spawn and despawn.** A job or an open draft preloads every trap kind within reach, pools sized from the
    job's counts; instant despawn for every family, bosses included (in development). M.
 3. **Lifetime, respawn and waves.** `until seconds|far`, `respawn`, the `cleared` trigger and `defeat` for spawn traps,
-   with "beaten" kept apart from "despawned". S to M.
+   with "beaten" kept apart from "despawned". S to M. In development (2026-11-25): `until.seconds`, `until.far`,
+   `until.after` run, `respawn.*`, `wave.count`/`wave.every`, the `cleared` condition and a spawn trap's `defeat`.
 4. **Co-op.** `games each|nearest|rival` for every kind (each game its own keyed boss fight), the same places in every
    game through the job-scoped key, then one shared boss life for open-world fights. M to L.
 5. **Hold that holds.** The whale in its attack, the quad's body writer, the octopus's actor, then the ghost; the hold
@@ -415,13 +416,15 @@ build that does not know an option refuses the document (an unknown key is refus
 | `target`, `aware`, `detect` | `porter`, `point`, `none`; `calm`, `normal`, `alert`; 25..400 % | `porter`, `normal`, 100 |
 | `life`, `damage`, `mercy`, `weather`, `tar` | 10..1000 %; 10..1000 %; bool; `on`/`off`; `{"encounter", "annihilation"}` m | 100, 100, false, `on`, the kind's |
 | `kind` | the kind's own options, keyed by the names in the sections above | none |
-| `until` | `{"after": stage\|run, "seconds": 0..43200, "far": 0..5000}` | `{"after": "stage"}` |
+| `until` | `{"after": stage\|run, "seconds": 1..43200, "far": 10..5000}` | `{"after": "stage"}` |
+| `wave` | `{"count": 2..100, "every": 1..3600}` | none (`every` 30) |
 | `respawn` | `{"seconds": 1..3600, "times": 1..1000}` | none |
 | `games`, `range` | `trigger`, `each`, `nearest`, `rival`; 10..5000 m | `trigger`, 300 |
 | `style`, `preload` | `instant`, `native`; `job`, `trigger`, `off` | the kind's, `job` |
 
 New trigger condition in format 3: `{"cleared": trigger id}` (every group of that trigger's spawn actions gone). The
-`defeat` objective may name a trigger with a spawn action, with `"count"` 1..the trap's count (all by default).
+`defeat` objective may name a trigger with a spawn action (every group of it beaten). As built, waves are timed
+(`wave.count`, `wave.every`); waves of different kinds are triggers chained by `cleared`.
 
 The lab line takes the same options as `key=value` after the existing words:
 `spawn KIND N X Y [Z] [hold|roam|toward] [spread M] [yaw D] [tag K] [move.radius=25] [life=150] [until.seconds=600] ...`

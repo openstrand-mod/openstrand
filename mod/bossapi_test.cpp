@@ -212,6 +212,11 @@ void checks(){
     // A refused arena load refuses the queued bosses with why, logged, and readable (the registry's group refused).
     {Run r;r.g.loadRefuses=true;auto k=r.place(Kind::Octopus,1,Behaviour::Hold);r.steps(80);
      CHECK(r.d.bosses().at(k[0]).state==State::Refused&&r.g.logged.find("octopus refused: the arena load was refused")!=std::string::npos&&!r.d.refusedWhy(k[0]).empty());}
+    // A drawn route of any length as a titan's path: at most MaxRouteNodes kept, ends kept, a loop closed.
+    {std::vector<Vec3> pts;for(int i=0;i<100;++i)pts.push_back({double(i),0,0});
+     auto r=titanRoute(pts,false);CHECK(r.size()==MaxRouteNodes&&r.front()[0]==0&&r.back()[0]==99);
+     r=titanRoute(pts,true);CHECK(r.size()==MaxRouteNodes&&r.front()==r.back()&&r[r.size()-2][0]==99);
+     r=titanRoute({{0,0,0},{5,0,0},{5,5,0}},true);CHECK(r.size()==4&&r.back()==r.front());CHECK(titanRoute({{0,0,0},{5,0,0}},false).size()==2);}
     // putBack: on the circle at its own height when outside; nothing inside.
     {CHECK(!putBack({0,0,0},{6,8,5},10));auto p=putBack({0,0,0},{30,40,5},10);CHECK(p&&std::fabs((*p)[0]-6)<1e-12&&std::fabs((*p)[1]-8)<1e-12&&(*p)[2]==5);
      CHECK(!putBack({0,0,0},{30,40,5},0));}

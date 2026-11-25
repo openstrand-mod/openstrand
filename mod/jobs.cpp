@@ -127,6 +127,7 @@ When when(const V& v,const std::string& w){
     else if(v.has("down")||v.has("caught")){only(v,w,{"down","caught"});if(v.members().size()!=1)bad(w+": one condition");
         const V& b=v.members()[0].second;if(!(b.kind()==V::Bool&&b.boolean()))bad(w+": must be true");c.kind=v.has("down")?WhenKind::Down:WhenKind::Caught;}
     else if(v.has("cases_below")){only(v,w,{"cases_below"});c.kind=WhenKind::CasesBelow;c.cases=whole(v.get("cases_below"),w+".cases_below",1,CasesMax);}
+    else if(v.has("cleared")){only(v,w,{"cleared"});c.kind=WhenKind::Cleared;c.ref=ident(v.get("cleared"),w+".cleared");}
     else if(v.has("damage_above"))bad(w+": damage_above is not checkable in this build");
     else bad(w+": unknown condition \""+v.members()[0].first+"\"");
     return c;
@@ -354,13 +355,20 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             if(o.kind==ObjectiveKind::Survive&&!o.area.empty())area(o.area,w);
             if(o.kind==ObjectiveKind::Hold){area(o.area,w);if(o.players>j.teamMax)bad(w+": hold needs more players than the team may have");}
             if(o.kind==ObjectiveKind::Story&&!j.story)bad(w+": the story objective is for a story job");
-            if(o.kind==ObjectiveKind::Defeat){bool ok=false;
-                for(auto& t:j.triggers)if(t.id==o.trigger)for(auto& a:t.actions)if(a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena)ok=true;
-                if(!ok)bad(w+": defeat names "+o.trigger+", which is not a trigger with a boss trap or an arena");}}
+            if(o.kind==ObjectiveKind::Defeat){bool ok=false,spawn=false;
+                for(auto& t:j.triggers)if(t.id==o.trigger)for(auto& a:t.actions){if(a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena)ok=true;if(a.kind==ActionKind::Spawn)spawn=true;}
+                // A spawn trap's defeat (format 3): every group of it beaten, its waves and respawns too.
+                if(!ok&&spawn&&j.format<OptionsFormat)bad(w+": defeat of a spawn trap needs format 3");
+                if(!ok&&!spawn)bad(w+": defeat names "+o.trigger+", which is not a trigger with a boss trap, an arena or a spawn");}}
         for(auto& t:j.triggers){const std::string w="trigger "+t.id;
             if(t.when.kind==WhenKind::Enter||t.when.kind==WhenKind::Leave)area(t.when.ref,w);
             if(t.when.kind==WhenKind::Checkpoint)cp(t.when.ref,w);
             if(t.when.kind==WhenKind::StageStart||t.when.kind==WhenKind::StageEnd)stage(t.when.ref,w);
+            if(t.when.kind==WhenKind::Cleared){bool spawn=false;   // format 3: another trigger with a spawn action
+                if(j.format<OptionsFormat)bad(w+": cleared needs format 3");
+                if(t.when.ref==t.id)bad(w+": cleared names its own trigger");
+                for(auto& x:j.triggers)if(x.id==t.when.ref)for(auto& a:x.actions)spawn|=a.kind==ActionKind::Spawn;
+                if(!spawn)bad(w+": cleared names "+t.when.ref+", which is not a trigger with a spawn");}
             for(auto& a:t.actions)if(a.kind==ActionKind::Stage)stage(a.stage,w);
             std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
             for(auto& a:t.actions)if(a.kind==ActionKind::Spawn)if(auto why=trapopts::check(a.options,a.spawn,a.behaviour,&paths);!why.empty())bad(w+": "+why);}
@@ -408,7 +416,8 @@ std::string whenJson(const When& w){
     case WhenKind::After:return "{\"after\":"+u(w.seconds)+",\"since\":\""+(w.sinceStage?"stage":"start")+"\"}";
     case WhenKind::Down:return "{\"down\":true}";
     case WhenKind::Caught:return "{\"caught\":true}";
-    case WhenKind::CasesBelow:return "{\"cases_below\":"+u(w.cases)+"}";}
+    case WhenKind::CasesBelow:return "{\"cases_below\":"+u(w.cases)+"}";
+    case WhenKind::Cleared:return "{\"cleared\":"+quote(w.ref)+"}";}
     return "{}";
 }
 std::string actionJson(const Action& a){
@@ -957,6 +966,12 @@ void Runner::running(const Sample& s,Out& out){
                 beaten();}
             else if(!trap.fighting&&s.ms>trap.askedAt+(trap.arena?ArenaTrapFightMs:TrapFightMs)){drop=true;unbeaten_.insert(trap.trigger);out.notes.push_back({"The trap's "+who+" never came. "+job_.name+" goes on.",true});}
             if(drop)watched_.erase(watched_.begin()+long(i));else ++i;}}
+    // Spawn traps (format 3): a trigger whose spawn groups this game reads all beaten is cleared (its defeat done).
+    for(auto& [t,seen]:s.spawns)if(seen.cleared&&t<job_.triggers.size()&&!beaten_.count(t)&&state_==State::Running){
+#ifndef MUTANT_JOB_CLEARED_UNFIRED
+        if(!(convoy_.firedBy(t,self_)||convoy_.fired(t)))continue;   // only a trap this run set off
+#endif
+        beaten_.insert(t);out.notes.push_back({"Trap cleared.",false});}
     // Restrictions.
     for(unsigned r=0;r<job_.restrictions.size()&&(state_==State::Running||state_==State::Suspended);++r){
         const Restriction& x=job_.restrictions[r];bool now=false;std::string why;
@@ -1118,6 +1133,7 @@ void Runner::triggers(const Sample& s,Out& out){
         case WhenKind::Down:now=s.vitals==Vitals::Down||s.vitals==Vitals::Dead;break;
         case WhenKind::Caught:now=s.vitals==Vitals::Caught;break;
         case WhenKind::CasesBelow:now=s.cases&&*s.cases<w.cases;break;
+        case WhenKind::Cleared:for(unsigned x=0;x<job_.triggers.size();++x)if(job_.triggers[x].id==w.ref)now=beaten_.count(x)>0;break;
         }
         const bool edge=now&&!condition_[t];condition_[t]=now;
         if(!edge)continue;

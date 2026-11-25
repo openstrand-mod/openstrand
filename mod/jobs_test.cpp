@@ -451,6 +451,12 @@ static void spawnTraps(){
     CHECK(!refusal(spawnJob("{\"kind\":\"btarea\",\"count\":2,\"at\":[1,2,3],\"spread\":5}")).empty()&&refusal(spawnJob("{\"kind\":\"btarea\",\"count\":2,\"at\":[1,2,3],\"spread\":80}")).empty());
     CHECK(refusal(spawnJob("{\"kind\":\"ghost\",\"count\":1,\"at\":[1,2,3]}")).empty());   // refused when it would run, not in the document
     // The line and its cleanup carry the trap's key.
+    // A spawn walking a drawn route carries its points (game axes) and mode.
+    {Action r;r.kind=ActionKind::Spawn;r.spawn="soldier";r.count=2;r.at={10,5,20};r.behaviour=mod::spawnkinds::Behaviour::Roam;r.spread=6;
+     mod::trapopts::put(r.options,"move.mode","route");mod::trapopts::put(r.options,"move.route","r1");
+     std::vector<Path> ps(1);ps[0].id="r1";ps[0].mode=PathMode::Pingpong;ps[0].decoded={{1,2,3},{4,5,6}};
+     auto l=mod::jobaction::line(r,0,7,&ps);CHECK(l&&l->text.find(" route.mode=pingpong route.points=1,3,2/4,6,5")!=std::string::npos);
+     l=mod::jobaction::line(r,0,7,nullptr);CHECK(l&&l->text.find("route.points")==std::string::npos);}
     Action a;a.kind=ActionKind::Spawn;a.spawn="titan";a.count=3;a.at={728,159.75,252.5};a.behaviour=mod::spawnkinds::Behaviour::Hold;a.spread=30;
     CHECK(line(a,0,7)&&line(a,0,7)->text=="spawn titan 3 728 252.5 159.75 hold spread 30 tag 7"&&!line(a,0,0));
     CHECK(cleanup(ActionKind::Spawn,7)&&cleanup(ActionKind::Spawn,7)->text=="despawn tag 7");
@@ -510,13 +516,9 @@ static void trapOptions(){
      CHECK(mod::jobaction::line(a,0,9)&&mod::jobaction::line(a,0,9)->text=="spawn quad 2 1330 216 200 hold spread 20 tag 9 move.radius=25 weather=off until.seconds=600");}
     {Job k=must(optionsJob("{\"move\":{\"mode\":\"route\",\"route\":\"r1\"}}",path));
      CHECK(k.paths.size()==1&&k.paths[0].mode==PathMode::Pingpong&&k.paths[0].decoded.size()==4&&canonical(must(canonical(k)))==canonical(k));
-     // The spawn line carries the route's points (game x, y, z: a job's y is up); a loop is closed by its first point.
+     // The spawn line carries the route's points in the registry's one format (route.mode, route.points in game axes).
      const Action& a=k.triggers[0].actions[0];const auto l=mod::jobaction::line(a,0,9,&k.paths);
-     CHECK(l&&l->text.find(" move.mode=route move.route=r1 route=")!=std::string::npos);
-     const auto r=mod::trapopts::routeWord(l->text.substr(l->text.find("route=",l->text.find("move.route=")+11)));
-     CHECK(r&&r->size()==4&&(*r)[0][0]==k.paths[0].decoded[0].x&&(*r)[0][1]==k.paths[0].decoded[0].z&&(*r)[0][2]==k.paths[0].decoded[0].y);
-     auto loop=k.paths;loop[0].mode=PathMode::Loop;const auto rl=mod::trapopts::routeWord(mod::jobaction::routeWord(loop,"r1"));CHECK(rl&&rl->size()==5&&rl->front()==rl->back());
-     CHECK(mod::jobaction::routeWord(k.paths,"r9").empty());}
+     CHECK(l&&l->text.find(" move.mode=route move.route=r1 route.mode=pingpong route.points=")!=std::string::npos);}
     // Format 2 cannot carry them.
     CHECK(refusal(replaceOnce(optionsJob("{\"weather\":\"off\"}"),"\"format\":3","\"format\":2")).find("need format 3")!=std::string::npos);
     CHECK(refusal(replaceOnce(optionsJob("{}",path),"\"format\":3","\"format\":2")).find("paths need format 3")!=std::string::npos);
@@ -544,6 +546,40 @@ static void trapOptions(){
      Options l;mod::trapopts::put(l,"life","150");Options f;mod::trapopts::put(f,"formation","line");mod::trapopts::put(f,"until.seconds","60");
      CHECK(mod::trapopts::check(l,"titan",mod::spawnkinds::Behaviour::Roam).empty()&&mod::trapopts::check(l,"crate",mod::spawnkinds::Behaviour::Roam).find("only enemy")!=std::string::npos);
      CHECK(mod::trapopts::check(f,"crate",mod::spawnkinds::Behaviour::Roam).empty());}
+}
+
+// Spawn traps cleared (format 3): the `cleared` condition names another trigger with a spawn; a `defeat` may name a spawn
+// trap; the runner takes a trap as cleared (its defeat done, `cleared` fired) once the sample reads its groups all beaten,
+// only for a trap this run set off; until.after=run keeps a trap past its stage to the run's end.
+static void clearedTraps(){
+    using namespace mod::jobaction;
+    const std::string t3=",{\"id\":\"t3\",\"when\":{\"cleared\":\"t1\"},\"do\":[{\"message\":\"Wave two\"}]}]";
+    auto three=[&](const std::string& spawn="{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216]}"){
+        return replaceOnce(replaceOnce(spawnJob(spawn),"\"format\":2","\"format\":3"),"{\"marker\":{\"at\":[300,10,0],\"seconds\":30}}]}]","{\"marker\":{\"at\":[300,10,0],\"seconds\":30}}]}"+t3);};
+    {Job k=must(three());CHECK(canonical(k).find("\"when\":{\"cleared\":\"t1\"}")!=std::string::npos&&canonical(must(canonical(k)))==canonical(k));}
+    CHECK(refusal(replaceOnce(three(),"\"format\":3","\"format\":2")).find("cleared needs format 3")!=std::string::npos);
+    CHECK(refusal(replaceOnce(three(),"{\"cleared\":\"t1\"}","{\"cleared\":\"t2\"}")).find("not a trigger with a spawn")!=std::string::npos);
+    CHECK(refusal(replaceOnce(three(),"{\"cleared\":\"t1\"}","{\"cleared\":\"t3\"}")).find("its own trigger")!=std::string::npos);
+    {const std::string d=replaceOnce(three(),"{\"follow\":true}","{\"defeat\":\"t1\"}");CHECK(refusal(d).empty());
+     CHECK(refusal(replaceOnce(replaceOnce(d,t3,"]"),"\"format\":3","\"format\":2")).find("defeat of a spawn trap needs format 3")!=std::string::npos);}
+    Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;f.arenaBosses=true;
+    auto sample=[](uint64_t ms,double x,bool cleared){Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;if(cleared)s.spawns[0].cleared=true;return s;};
+    auto has=[](const std::vector<std::string>& v,const std::string& x){for(auto& l:v)if(l.find(x)!=std::string::npos)return true;return false;};
+    {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(three(),"race",f,&why));uint64_t ms=1000;std::vector<std::string> lines;
+     for(double x=0;x<=100;x+=0.6){g.tick(sample(ms+=100,x,true),f,ms);for(auto& l:g.takeLines())lines.push_back(l);}   // read cleared before it fired: nothing
+     CHECK(!has(lines,"Trap cleared")&&!has(lines,"Wave two"));
+     for(double x=100;x<=150;x+=0.6){g.tick(sample(ms+=100,x,false),f,ms);g.takePosts();for(auto& l:g.takeLines())lines.push_back(l);}
+     CHECK(g.spawnTraps().size()==1&&g.spawnTraps()[0].first==0&&!has(lines,"Wave two"));g.spawnResult("spawn","");
+     g.tick(sample(ms+=100,150,true),f,ms);for(auto& l:g.takeLines())lines.push_back(l);
+     g.tick(sample(ms+=100,150.6,true),f,ms);for(auto& l:g.takeLines())lines.push_back(l);
+     CHECK(has(lines,"Trap cleared")&&has(lines,"Wave two"));}
+    // until.after=run: the trap is kept past its stage.
+    for(const bool run:{false,true}){
+        mod::jobrunner::Glue g(1);std::string why;
+        const std::string spawn=std::string("{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216]")+(run?",\"options\":{\"until\":{\"after\":\"run\"}}":"")+"}";
+        CHECK(g.load(three(spawn),"race",f,&why));uint64_t ms=1000;
+        for(double x=0;x<=220;x+=0.6){g.tick(sample(ms+=100,x,false),f,ms);g.takePosts();}
+        CHECK(g.runner()->stage()==1&&g.trapsOpen()==(run?1u:0u));}
 }
 
 // The server's side (jobclient.h): its policy over the config; one run's reports (the start with the convoy id, events at
@@ -1103,7 +1139,7 @@ static void hostileMode(){
     CHECK(a.load(hostileJob(),"hostile",fa,&why));CHECK(json::parse(a.scoreJson()).get("hits_landed").integer()==0);
 }
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();spawnTraps();trapOptions();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();spawnTraps();trapOptions();clearedTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }

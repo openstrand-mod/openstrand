@@ -244,6 +244,16 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
                     b.why="hold: "+why;}}}}
     for(size_t i=0;i<Kinds;++i)if(stepKind(Kind(i),x,now))return;
 }
+std::vector<Vec3> titanRoute(const std::vector<Vec3>& pts,bool loop){
+    std::vector<Vec3> r;if(pts.size()<2)return pts;
+    const bool closed=loop&&pts.front()!=pts.back();
+    const size_t most=MaxRouteNodes-(closed?1:0),n=std::min(pts.size(),most);
+    for(size_t i=0;i<n;++i)r.push_back(pts[n==pts.size()?i:i*(pts.size()-1)/(n-1)]);
+#ifndef MUTANT_BOSSAPI_ROUTE_OPEN
+    if(closed)r.push_back(r.front());
+#endif
+    return r;
+}
 bool clampHeld(Kind k){
 #ifndef MUTANT_BOSSAPI_GHOST_HOLD
     return k==Kind::Octopus||k==Kind::Quad||k==Kind::Ghost;

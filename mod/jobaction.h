@@ -17,10 +17,9 @@ struct Line { std::string file,text; };   // the command file and "VERB ARGS" (t
 // titan or whale trap (no line: the arena driver runs it, bosstrap.h) and for numbers out of bounds. step: the arena's second line (the replay code) when 1. trap: a MULE trap's key (1..
 // 0xffffff, spawners.h MaxTrapKey), the last number of its line, under which the handler keeps the MULEs it made.
 // A spawn action: `spawn KIND N X Y Z BEHAVIOUR spread S tag K` (spawnreg.h), K its trap key.
+// paths: the job's drawn routes; a spawn whose move.route names one carries its points (route.points=X,Y,Z/..., the
+// game's axes) and route.mode, which the registry walks (spawnreg.h patrols).
 std::optional<Line> line(const jobs::Action&,unsigned step=0,uint32_t trap=0,const std::vector<jobs::Path>* paths=nullptr);
-// A spawn's drawn route (move.route) as the registry's `route=` word: the job path's points in game x, y, z, at most
-// trapopts::RoutePointsMax (evenly kept), a loop closed by its first point again; "" with no such path.
-std::string routeWord(const std::vector<jobs::Path>&,const std::string& id);
 // A story job's start (jobs.h Runner::storyStart): a Boss Battle replay is the arena's two lines (`privateroom 1`, then
 // `replaycode CODE+256` in the room, step 1); a standard order is `order ID` (the game's start request, the id in
 // decimal). nullopt for anything else and out of bounds.
