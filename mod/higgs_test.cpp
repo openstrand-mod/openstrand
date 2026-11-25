@@ -85,7 +85,7 @@ struct Test {
             const auto cfg=f.get<uint64_t>(x+0x180);if(cfg){auto n=f.get<uint32_t>(cfg+RefCount);CHECK(n>0);f.put<uint32_t>(cfg+RefCount,n-1);}
             f.put<uint64_t>(x+0x180,0);f.put<uint8_t>(x+ActorLive,0);f.put<uint64_t>(x+ActorBody,0);return true;};
         // The game's insertion: the first actor of the pool whose live byte is 0 (0x2dcff20).
-        a.insert=[this](uint64_t u,const Vec3& at,uint64_t locator,uint32_t& out){CHECK(u==U&&at[2]==30);++inserts;if(insertDropsWeapon)take(WeaponTableCount,WKnife);
+        a.insert=[this](uint64_t u,const Vec3& at,uint64_t locator,uint32_t& out){CHECK(u==U&&at[2]==30+HiggsLift);++inserts;if(insertDropsWeapon)take(WeaponTableCount,WKnife);
             uint64_t x=0;for(auto y:pool())if(!x&&!f.get<uint8_t>(y+ActorLive))x=y;if(!x)return false;
             f.put<uint8_t>(x+ActorLive,1);f.put<uint64_t>(x+0x18,locator);
             if(locator){const uint64_t cfg=badSetup?0:f.get<uint64_t>(locator+HiggsLocatorConfigSlot);f.put<uint64_t>(x+0x180,cfg);if(cfg)f.put<uint32_t>(cfg+RefCount,f.get<uint32_t>(cfg+RefCount)+1);}
@@ -166,7 +166,7 @@ void checks(){
         CHECK(!higgsGate(x,Verb::HiggsAt).empty());}CHECK(!higgsGate(c,Verb::HiggsKeep).empty());c=replay();CHECK(!higgsGate(c,Verb::HiggsRestore).empty());}
     {Test t;t.keep();CHECK(t.state.kept&&t.f.get<uint32_t>(R+RefCount)==4&&t.f.get<uint32_t>(Node+RefCount)==4);t.run(Verb::HiggsKept);CHECK(t.rows.find("intact")!=std::string::npos);t.run(Verb::HiggsDrop);CHECK(t.state.kept);}
     {Test t;t.restored();CHECK(t.links==1&&t.f.get<uint64_t>(Body+BodyEntityResource)==Entity);t.run(Verb::HiggsAt,1);CHECK(t.inserts==1&&!t.state.owned.empty()&&t.f.get<float>(A+0x158)==2345&&t.f.get<uint8_t>(A+0x154)==1&&t.f.get<uint8_t>(A+0x188)==3&&t.f.get<uint64_t>(A+0x180)==Config);
-        for(auto off:{0x130u,0x140u}){CHECK(t.f.get<uint32_t>(A+off)==8);auto data=t.f.get<uint64_t>(A+off+8);for(int i=0;i<8;++i){auto x=t.f.get<double>(data+24*i),y=t.f.get<double>(data+24*i+8),z=t.f.get<double>(data+24*i+16);CHECK(std::abs(std::hypot(x-10,y-20)-12)<1e-8&&z==30);}}
+        for(auto off:{0x130u,0x140u}){CHECK(t.f.get<uint32_t>(A+off)==8);auto data=t.f.get<uint64_t>(A+off+8);for(int i=0;i<8;++i){auto x=t.f.get<double>(data+24*i),y=t.f.get<double>(data+24*i+8),z=t.f.get<double>(data+24*i+16);CHECK(std::abs(std::hypot(x-10,y-20)-12)<1e-8&&z==30+HiggsLift);}}
         t.run(Verb::HiggsDrop);CHECK(t.unlists==0);t.run(Verb::HiggsRelease);CHECK(t.state.owned.empty()&&t.releases==1);t.run(Verb::HiggsDrop);CHECK(!t.state.kept&&t.unlists==1&&t.f.get<uint32_t>(R+RefCount)==3&&t.f.get<uint32_t>(Config+RefCount)==3);}
     {Test t;t.keep();t.unload(true);t.run(Verb::HiggsRestore);CHECK(t.lists==1);CHECK(t.f.get<uint32_t>(Config+0x20)==2);t.run(Verb::HiggsDrop);CHECK(!t.state.kept&&t.frees==4&&t.f.get<uint32_t>(Node+RefCount)==3);}
     {Test t;t.refWorks=false;t.keep();CHECK(!t.state.kept&&t.f.get<uint32_t>(R+RefCount)==3);}

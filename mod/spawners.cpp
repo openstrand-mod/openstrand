@@ -3410,6 +3410,11 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             if(!units.unit){k.listed=true;k.manager=get<uint64_t>(s,b+ActorManagerSlot);rapi.list(k.resource);}
             const auto p=higgsPool(s,b,k);say("unit "+hex(p.units.unit)+" pool "+std::to_string(p.units.pool)+" live "+std::to_string(p.live())+" body stream "+streamText(bodyStream(s,k.resource))+"; higgskept until loaded");return;}
         higgsRequire(c.verb==Verb::HiggsAt&&c.hasAt&&finite(c.at),"finite X Y Z required");
+        // Lifted above the point (HiggsLift): placed or teleported below the terrain he falls through it (live sc4/sh1).
+        Vec3 at=c.at;
+#ifndef MUTANT_HIGGS_LIFT
+        at[2]+=HiggsLift;
+#endif
 #ifndef MUTANT_HIGGS_PHASE
         higgsRequire(c.mode<=1,"phase 2/final finish and scripted transitions are gated; select 0 or 1");
 #endif
@@ -3444,7 +3449,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
         // The unit's insertion (0x2dcff20) takes the first actor whose live byte is 0: the slot chosen here.
         WarriorOwned o{slot->id,slot->actor,p.units.unit,k.resource,k.uuid,0,{}};
         // His own locator (the story's Higgs always has one): made before the insertion, given back with the actor.
-        if(api.locator){o.locator=api.locator(c.at,h.config);
+        if(api.locator){o.locator=api.locator(at,h.config);
 #ifndef MUTANT_HIGGS_LOCATOR
             if(!(o.locator&&reflectedType(s,b,o.locator)==0x4cac610&&get<uint64_t>(s,o.locator+HiggsLocatorConfigSlot)==h.config
                 &&uuidAt(s,o.locator+LocatorOriginal)==uuidAt(s,o.locator+8)&&uuidAt(s,o.locator+8)!=std::array<uint8_t,16>{})){
@@ -3455,7 +3460,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
         state.owned.push_back(o);
         auto forget=[&]{state.owned.erase(std::remove_if(state.owned.begin(),state.owned.end(),[&](const WarriorOwned& x){return x.id==o.id&&x.actor==o.actor;}),state.owned.end());};
         try{
-            uint32_t id=NoActor;const bool inserted=api.insert(p.units.unit,c.at,o.locator,id);
+            uint32_t id=NoActor;const bool inserted=api.insert(p.units.unit,at,o.locator,id);
             higgsRequire(inserted&&id==o.id&&api.find(id)==o.actor&&get<uint8_t>(s,o.actor+ActorLive)==1,"insert/out-ID/native lookup mismatch");
 #ifndef MUTANT_HIGGS_WEAPON_AFTER
             // Checked again with the actor made, before the game's update can realize it: the catch releases it.
@@ -3475,7 +3480,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             // Real engine arrays: actor destructor/reinitialization owns their storage. Generate both arrays at the
             // caller's Z, replacing authored arena positions. No stack/vector address escapes this call.
             for(auto offset:{0x130u,0x140u}){
-                std::array<Vec3,8> ring{};for(size_t i=0;i<ring.size();++i){double angle=6.283185307179586*double(i)/ring.size();ring[i]={c.at[0]+12*std::cos(angle),c.at[1]+12*std::sin(angle),c.at[2]};higgsRequire(finite(ring[i]),"ring exceeds coordinate bounds");}
+                std::array<Vec3,8> ring{};for(size_t i=0;i<ring.size();++i){double angle=6.283185307179586*double(i)/ring.size();ring[i]={at[0]+12*std::cos(angle),at[1]+12*std::sin(angle),at[2]};higgsRequire(finite(ring[i]),"ring exceeds coordinate bounds");}
                 const auto buffer=api.allocate(sizeof ring);higgsRequire(buffer,"ring allocation failed");rapi.poke(buffer,ring.data(),sizeof ring);
                 const auto old=get<uint64_t>(s,o.actor+offset+8);struct {uint32_t count,capacity;uint64_t data;} header{8,8,buffer};
 #ifndef MUTANT_HIGGS_RING
@@ -3490,7 +3495,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             rapi.poke(o.actor+0x158,&h.lives.at(c.mode),4);rapi.poke(o.actor+0x15c,&h.stamina,4);
             higgsRequire(get<uint64_t>(s,o.actor+0x180)==h.config&&get<uint8_t>(s,o.actor+0x154)==phase
                 &&get<float>(s,o.actor+0x158)==h.lives.at(c.mode),"config/phase/life write not verified");
-            say("created id "+hex(o.id)+" actor "+hex(o.actor)+" phase "+std::to_string(phase)+" life "+field<float>(s,o.actor+0x158)+" ring 8 radius 12 Z "+std::to_string(c.at[2])+"; owned "+std::to_string(state.owned.size())+" of pool "+std::to_string(p.units.pool)+"; LOD/body/AI/damage unverified");
+            say("created id "+hex(o.id)+" actor "+hex(o.actor)+" phase "+std::to_string(phase)+" life "+field<float>(s,o.actor+0x158)+" ring 8 radius 12 Z "+std::to_string(at[2])+" (the point's "+std::to_string(c.at[2])+" lifted "+std::to_string(at[2]-c.at[2])+" m)"+"; owned "+std::to_string(state.owned.size())+" of pool "+std::to_string(p.units.pool)+"; LOD/body/AI/damage unverified");
         }catch(...){
             if(!get<uint8_t>(s,o.actor+ActorLive)){higgsLocatorGone(s,b,o,api);forget();throw;}
             // Repair the mandatory config root before cleanup too: a native allocation failure must not leave a
