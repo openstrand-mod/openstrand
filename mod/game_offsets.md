@@ -12071,7 +12071,11 @@ its UUID (a replay's or a restore's), unless another load of the mod's listed th
 registered by the sharer, and only the owner takes the unit away, refused while a sharer's load is held. A kind is held
 (humanunload refused, `busy`) only by the owned actors of its own unit resource, so each era's soldiers, each Cliff,
 Higgs and the machines load, spawn and release on their own. The class's id range (`0x22facd0` makes no unit whose ids
-would pass 0x2000, all units of a class sharing it) still bounds the pools of one class together. Not run live.
+would pass 0x2000, all units of a class sharing it) still bounds the pools of one class together. Live hm1: WW1 soldiers,
+the tank, `plane_ww1` and `plane_ww2` alive together; the WW2, Vietnam and warriors_afg loads were made, but warriorat
+then found two battle resources and refused. warriorat now takes the keep's resource when given no address (each era's
+load is handed over as the keep for its call), and the registry passes the kind's own resource; with neither it still
+refuses to choose among several.
 
 **The area files from a live census (2026-11-24, every loaded streaming entry with its units):**
 

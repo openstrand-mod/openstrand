@@ -293,6 +293,13 @@ struct WarriorWorld {
     void spawn(Command c=cmd("warriorat 1 10 20 30")){auto s=w.sampler();warriorAt(s,Image,c,api(),state,log());}
 };
 void warriors(){
+    // Two battle resources loaded (several soldier eras, live hm1): without an address warriorat takes the keep's (each
+    // era's load is handed over as the keep for its call); with no keep it cannot choose and refuses.
+    {auto second=[](WarriorWorld& f){const uint64_t WU2=Heap+0x2f000,WR2=Heap+0x2f800;
+        f.w.put<int32_t>(M+Units,4);f.w.put(UnitList+24,WU2);f.w.put(WU2,Image+MuleUnitVtable);f.w.put(WU2+UnitResource,WR2);
+        typeObject(f.w,WR2,0x5000100,MuleResourceType);f.w.put<uint8_t>(WR2+0x58,4);};
+     {WarriorWorld f;second(f);logged.clear();f.spawn();CHECK(f.requests==0&&logged.find("multiple battle warrior resources")!=std::string::npos);}
+     {WarriorWorld f;f.keep();CHECK(f.state.kept&&f.state.kept->resource==WR);second(f);logged.clear();f.spawn();CHECK(f.requests==1&&logged.find("multiple battle")==std::string::npos);}}
     CHECK(cmd("humaninv").verb==Verb::HumanInv&&cmd("warriorrelease").verb==Verb::WarriorRelease);
     auto command=cmd("warriorat 1 1 2 3 0x20021000");CHECK(command.count==1&&command.address==WR&&command.hasAt);
     for(const auto* bad:{"warriorat 0 1 2 3","warriorat 8193 1 2 3","warriorat 1 1 2","warriorat 1 nan 2 3","warriorat 1 1 2 3 0x0","warriorat 1 1 2 3 1","humaninv 1","warriorrelease 0"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
