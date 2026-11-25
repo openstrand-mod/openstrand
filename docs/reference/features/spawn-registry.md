@@ -180,7 +180,7 @@ of quad`), a hold radius without `hold`, and any option whose effect is not buil
 | `ground=keep` | gazer, jellyfish, BT area, Cliff | The given height kept: no ground cast for the point or its members (needs a height) |
 | `weather=off` | titan, whale, octopus, quad, ghost | The placed fights' own rain and fog kept off while the group lives (as `scenefog off`) |
 | `weather=on` | whale, octopus, quad, ghost | The fight's own rain kept while another trap of the kind has it off (its private parameter) |
-| `life` 10..1000 | titan, whale, octopus, quad, ghost | The boss's life: its private parameter's `MaxLife` (the titan: its damage scale) |
+| `life` 10..1000 | titan, whale, octopus, quad, ghost; MULEs, Demens, soldiers, gazers, Higgs | The boss's life: its private parameter's `MaxLife` (the titan: its damage scale); the others as described above |
 | `tar.encounter` 10..2000 | whale, octopus, quad, ghost | How far the porter may go from the fight before the boss gives it up (its private parameter's `ActiveAreaDistance`) |
 | `aware=calm`, `move.engage` 1..1000 | titan, whale, octopus, quad, ghost | Its AI asleep from 2 s after it appears, woken by a hit or the porter within `move.engage` m |
 | `kind.dive=false`, `kind.fly=false` | whale | Kept surfaced, kept out of flight (its own notifies, every second) |
