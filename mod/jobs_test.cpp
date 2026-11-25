@@ -813,6 +813,16 @@ static void coopTraps(){
      Sample::SpawnSeen gone;gone.gone=true;tick(w,140,0,&gone,nullptr);tick(w,140,0);tick(w,140,0);
      CHECK(has(w.pb,"despawn tag "+kb)==1&&has(w.lb,"Trap cleared")==0);}                    // given back in Ann's game: Bob's too
     {Two w;run(w,"{\"games\":\"trigger\"}");start(w);CHECK(has(w.pa,"spawn titan")==1&&has(w.pb,"spawn titan")==0);}
+    // trapsteer: one owner for the members' places in every game: who set it off (default) or the host.
+    {Two w;run(w,"{\"games\":\"all\"}");start(w);const auto sa=w.a.steerTraps(),sb=w.b.steerTraps();
+     CHECK(sa.size()==1&&sb.size()==1&&sa[0].owner==1&&sb[0].owner==1&&sa[0].team==sb[0].team&&sa[0].trigger==sb[0].trigger);}
+    {Two w;run(w,"{\"games\":\"all\"}");for(int i=0;i<30;++i)tick(w,0,0);CHECK(w.a.go(w.ms,true).empty());for(int i=0;i<60;++i)tick(w,0,0);
+     for(double x=0;x<=140;x+=0.6)tick(w,0,x);for(int i=0;i<5;++i)tick(w,0,140);   // Bob sets it off
+     CHECK(w.a.steerTraps().size()==1&&w.a.steerTraps()[0].owner==2&&w.b.steerTraps()[0].owner==2);}
+    {Two w;run(w,"{\"games\":\"all\",\"owner\":\"host\"}");for(int i=0;i<30;++i)tick(w,0,0);CHECK(w.a.go(w.ms,true).empty());for(int i=0;i<60;++i)tick(w,0,0);
+     for(double x=0;x<=140;x+=0.6)tick(w,0,x);for(int i=0;i<5;++i)tick(w,0,140);
+     CHECK(w.a.steerTraps().size()==1&&w.a.steerTraps()[0].owner==1&&w.b.steerTraps()[0].owner==1);}   // Ann started the convoy
+    CHECK(refusal(job("{\"games\":\"trigger\",\"owner\":\"host\"}")).find("owner is for games all")!=std::string::npos);
     {Two w;run(w,"{\"games\":\"host\"}");start(w);CHECK(has(w.pa,"spawn titan")==1&&has(w.pb,"spawn titan")==0);}
     {Two w;run(w,"{\"games\":\"player\",\"player\":\"bob\"}");start(w);CHECK(has(w.pa,"spawn titan")==0&&has(w.pb,"spawn titan")==1);}
     CHECK(refusal(job("{\"games\":\"player\"}")).find("go together")!=std::string::npos);

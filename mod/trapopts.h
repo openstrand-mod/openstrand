@@ -68,6 +68,7 @@ inline const Def* table(size_t& n){
         {"wave.every",Type::Int,"",1,3600,nullptr,"","seconds between waves (30 when only wave.count is given)",""},
         {"games",Type::Enum,"all|trigger|player|host|nearest|rival",0,0,nullptr,"","which players' games make it (all: every member near; trigger: the one who set it off; player: the one named; host: the convoy's starter)",""},
         {"player",Type::Name,"",0,0,nullptr,"","games=player: the player's name",""},
+        {"owner",Type::Enum,"trigger|host",0,0,"trigger","","games=all: whose game says where the members are (the others' copies follow: trapsteer.h)",""},
         {"range",Type::Int,"",10,5000,"300","","games=all: a member's game makes it within this distance (m)",""},
         {"style",Type::Enum,"instant|native",0,0,nullptr,"","appears at once, or the game's own way",""},
         {"preload",Type::Enum,"job|trigger|off",0,0,nullptr,"","when its files load",""},
@@ -157,6 +158,7 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
     if(o.has("move.route")!=(o.get("move.mode")=="route"))return "move.mode route and move.route go together";
     if(o.has("wave.every")&&!o.has("wave.count"))return "wave.every needs wave.count";
     if(o.has("player")!=(o.get("games")=="player"))return "games player and player (the name) go together";
+    if(o.has("owner")&&o.get("games")!="all")return "owner is for games all";
     if(paths&&o.has("move.route")){bool found=false;for(auto& p:*paths)found|=p==o.get("move.route");
         if(!found)return "move.route: path "+o.get("move.route")+" does not exist";}
     return {};
@@ -205,7 +207,7 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name=="aware"||name=="move.mode"||name=="move.route"||name=="move.engage")built=listed(Walking,kind);   // the walking kinds' AI (spawnreg.h patrols, mod.cpp)
         else if(name.rfind("until.",0)==0||name.rfind("respawn.",0)==0||name.rfind("wave.",0)==0)built=true;
         else if(name=="games")built=value!="nearest"&&value!="rival";   // the job glue's (jobrunner.h Glue: which games make it)
-        else if(name=="player"||name=="range")built=true;
+        else if(name=="player"||name=="range"||name=="owner")built=true;
         else if(name=="weapon"||name=="speed")built=listed(Walking,kind);
         else if(name=="steal")built=kind=="mule";   // muleat: the group's private unit resource takes MuleType 2
         else if(name=="kind.reinforce")built=kind=="quad";   // bossapi ParamPatch: AppeaingCount 1, QuadAdditionalAppearingCount 0
