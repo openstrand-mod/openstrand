@@ -681,6 +681,15 @@ bool sharable(const std::array<State,Kinds>& loads,Kind asking,uint64_t resource
     for(const auto& l:loads)if(l.active&&l.kind!=asking&&l.listed&&!l.stale&&!l.shared&&!l.resident&&l.resource==resource)return true;
     return false;
 }
+std::vector<Kind> sharersOf(const std::array<State,Kinds>& loads,Kind owner){
+    std::vector<Kind> v;const auto& o=loads[size_t(owner)];
+    if(!o.active||!o.resource||o.shared)return v;
+    for(const auto& l:loads)if(l.active&&l.kind!=owner&&l.shared&&l.resource==o.resource)v.push_back(l.kind);
+#ifdef MUTANT_HUMANLOAD_SHARERS_NONE
+    v.clear();
+#endif
+    return v;
+}
 std::string sharedBy(const std::array<State,Kinds>& loads,Kind owner){
     const auto& o=loads[size_t(owner)];
     if(!o.active||!o.resource||o.shared)return {};

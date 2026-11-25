@@ -162,6 +162,8 @@ bool load(const discovery::Sampler&,Kind,uint32_t pool,const std::vector<File>&,
 // and the name of a load that shares the owner's unit ("" none: the owner may take it away).
 bool sharable(const std::array<State,Kinds>&,Kind asking,uint64_t resource);
 std::string sharedBy(const std::array<State,Kinds>&,Kind owner);
+// The loads that share the owner's unit (to be given back before it, live sm2).
+std::vector<Kind> sharersOf(const std::array<State,Kinds>&,Kind owner);
 // The Location of a unit resource's body data (R+0x38's entry), "" when none or unreadable.
 std::string bodyLocation(const discovery::Sampler&,uint64_t resource);
 Progress loaded(const discovery::Sampler&,const Gate&,const Api&,State&,const Log&);

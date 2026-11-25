@@ -1235,6 +1235,7 @@ struct Runtime final:ds::Transport {
                 why="the unit's file is streaming";return R::Waiting;};
             b.unload=[this,line](const std::string& kind,std::string& why){
                 const auto k=hl::kindNamed(kind);if(!k||!humanLoads[humanIndex(*k)].active)return R::Ok;
+                for(const auto s:hl::sharersOf(humanLoads,*k))line(std::string("humanunload ")+hl::name(s));   // the loads sharing its unit first (live sm2)
                 line("humanunload "+kind);
                 if(humanLoads[humanIndex(*k)].active){why="humanunload refused (the mod log says why)";return R::Refused;}
                 return R::Ok;};
@@ -1476,7 +1477,7 @@ struct Runtime final:ds::Transport {
     // The spawn mode (the Strandbox open, or a job under way; config spawn_preload): every spawnable kind's files loaded at
     // its start with their pools sized up front (spawn_pool, spawn_boss_pool) and held until it ends; then, or at a world
     // change, every idle load is given back at once. The process memory before and after is logged.
-    bool spawnModeOn=false,spawnModeTold=false,spawnModeLab=false;uint64_t spawnModeAt=0,spawnModePorter=0;double spawnModeMb=0;std::vector<std::string> spawnModeKinds;
+    bool spawnModeOn=false,spawnModeTold=false,spawnModeLab=false,spawnModeFreeing=false;uint64_t spawnModeAt=0,spawnModePorter=0,spawnModeOffAt=0;double spawnModeMb=0,spawnModeOffMb=0;std::vector<std::string> spawnModeKinds;
     static double processMb(){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         PROCESS_MEMORY_COUNTERS_EX m{};if(K32GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&m),sizeof m))return double(m.PrivateUsage)/1048576.0;
@@ -1503,8 +1504,15 @@ struct Runtime final:ds::Transport {
             std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE on ("<<(spawnModeLab?"spawnmode on":job?"a job":"the Strandbox")<<"): "<<n<<" kinds' files loading, pools "<<config.spawnPool<<" (humans) and "
                 <<config.spawnBossPool<<" (catchers); MULEs, Demens and BTs are resident or stream with their group; memory "<<spawnModeMb<<" MB\n";note(o.str().c_str());}
         else if(!want&&spawnModeOn){
-            spawnReg.releaseHolds();bosses.releaseHolds();spawnModeOn=false;
-            std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE off"<<(world?"":" (a world change)")<<": every idle load given back now; memory "<<processMb()<<" MB\n";note(o.str().c_str());}
+            spawnReg.releaseHolds();bosses.releaseHolds();spawnModeOn=false;spawnModeFreeing=world;spawnModeOffAt=now;spawnModeOffMb=processMb();
+            std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE off"<<(world?"":" (a world change)")<<": giving every idle load back (the sharers of a unit first); memory "<<processMb()<<" MB\n";note(o.str().c_str());}
+        if(spawnModeFreeing&&!spawnModeOn){   // every load of the mode given back (the sharers first, then their owners)
+            std::vector<std::string> left;
+            for(const auto& name:spawnModeKinds){if(const auto b=mod::bossapi::kindNamed(name)){if(bosses.hasLoad(*b))left.push_back(name);}else if(spawnReg.hasLoad(name))left.push_back(name);}
+            if(left.empty()||now-spawnModeOffAt>120000){spawnModeFreeing=false;const double mb=processMb();std::ostringstream o;o<<std::fixed<<std::setprecision(0);
+                if(left.empty())o<<"SPAWNMODE off: everything given back in "<<(now-spawnModeOffAt)<<" ms, memory "<<spawnModeOffMb<<" -> "<<mb<<" MB\n";
+                else{o<<"SPAWNMODE off: "<<left.size()<<" load(s) still held after 120 s:";for(auto& n:left)o<<" "<<n;o<<"; memory "<<mb<<" MB\n";}
+                note(o.str().c_str());}}
         if(spawnModeOn&&!spawnModeTold){
             size_t in=0;for(const auto& name:spawnModeKinds){if(const auto b=mod::bossapi::kindNamed(name))in+=bosses.loaded(*b);else in+=spawnReg.loaded(name);}
             if(in==spawnModeKinds.size()||now-spawnModeAt>120000){spawnModeTold=true;const double mb=processMb();
