@@ -1174,7 +1174,8 @@ struct Runtime final:ds::Transport {
                     if(!(kept&&kept->streamed&&kept->resource==humanLoads[humanIndex(*k)].resource)){
                         if(kept&&!kept->streamed){why="a warriorkeep is held (warriordrop first)";return R::Refused;}
                         auto mine=hl::adoptWarrior(*sampler,humanLoads[humanIndex(*k)],why);if(!mine)return R::Refused;warriorMade.kept=std::move(*mine);}
-                    sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.weapon=-1;runSpawner(c,anchorNow(),true,0,false);
+                    // This kind's own unit resource, never "the only one" (several eras may be out).
+                    sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.weapon=-1;c.address=humanLoads[humanIndex(*k)].resource;runSpawner(c,anchorNow(),true,0,false);
                     warriorMade.kept=kept;
                     m=newIds(warriorMade.owned,before);}
                 else if(f==hl::Family::Higgs){const auto before=idsOf(higgsMade.owned);

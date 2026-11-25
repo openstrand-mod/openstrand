@@ -2331,6 +2331,11 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
         if(state.owned.size()+c.count>MaxWarriors)throw std::runtime_error("owned warrior limit "+std::to_string(MaxWarriors)+"; warriorrelease first");
 #endif
         uint64_t resource=c.address;
+        // Without an address: the kept resource (humanloaded hands each era's load over as the keep for its call; live
+        // hm1: with WW1 soldiers out, the WW2 load's call found two battle resources and was refused), else the only one.
+#ifndef MUTANT_WARRIOR_AT_SCAN
+        if(!resource&&state.kept)resource=state.kept->resource;
+#endif
         if(!resource){for(const auto& u:readUnits(s,base)){
             if(u.vtable!=MuleUnitVtable||reflectedType(s,base,u.resource)!=MuleResourceType||get<uint8_t>(s,u.resource+0x58,0xff)!=4)continue;
             if(resource)throw std::runtime_error("multiple battle warrior resources; select a humaninv resource address");
