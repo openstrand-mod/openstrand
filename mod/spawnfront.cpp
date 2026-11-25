@@ -25,9 +25,7 @@ std::string Front::afterChange(const std::optional<std::string>& left,bool runni
     const bool wasLent=lent_;const bool parked=parked_;parked_=false;
     if(left){   // nobody claimed it: the resident runs the registry again, from that state
         std::string why;lent_=false;call_=nullptr;
-#ifndef MUTANT_SPAWNFRONT_STATE_DROPPED
         if(!local_.restore(*left,why))return "SPAWNREG the parked registry did not read ("+why+"): the resident runs on its own copy\n";
-#endif
         if(!wasLent)return "";   // it never left
         return "SPAWNREG the resident runs the spawn registry again ("+std::to_string(live(local_))+" live group(s))\n";}
     if(running&&(parked||wasLent)){
@@ -58,13 +56,13 @@ bool Front::remote(const std::string& service,const std::string& args,std::strin
 }
 uint32_t Front::place(const sr::Placement& p,std::string& why){
     if(!lent_)return local_.place(p,why);
-    wire::Out a;wire::put(a,p);std::string res,err;
+    wire::Out a;wire::put(a,p);a.str(why);std::string res,err;   // why as the caller hands it in (left as it was on success)
     if(!remote("spawnreg.place",a.bytes(),res,err)){why=err;return 0;}
     wire::In i(res);const uint32_t key=i.u32();why=i.str(1<<16);return i.ok?key:0;
 }
 bool Front::release(uint32_t key,std::string& why){
     if(!lent_)return local_.release(key,why);
-    wire::Out a;a.u32(key);std::string res,err;
+    wire::Out a;a.u32(key);a.str(why);std::string res,err;
     if(!remote("spawnreg.release",a.bytes(),res,err)){why=err;return false;}
     wire::In i(res);const bool ok=i.u8()!=0;why=i.str(1<<16);return i.ok&&ok;
 }
@@ -192,8 +190,8 @@ int Held::serve(const std::string& service,const std::string& in,std::string& ou
     const std::string s=service.substr(9);
     wire::In i(in);wire::Out res;bool changes=true;
     try{
-        if(s=="place"){sr::Placement p;if(!wire::get(i,p)||!i.done())return 0;std::string why;const uint32_t key=registry_.place(p,why);res.u32(key);res.str(why);}
-        else if(s=="release"){const uint32_t key=i.u32();if(!i.done())return 0;std::string why;const bool ok=registry_.release(key,why);res.u8(ok);res.str(why);}
+        if(s=="place"){sr::Placement p;if(!wire::get(i,p))return 0;std::string why=i.str(1<<16);if(!i.done())return 0;const uint32_t key=registry_.place(p,why);res.u32(key);res.str(why);}
+        else if(s=="release"){const uint32_t key=i.u32();std::string why=i.str(1<<16);if(!i.done())return 0;const bool ok=registry_.release(key,why);res.u8(ok);res.str(why);}
         else if(s=="releaseowner"){const auto owner=i.str(256);if(!i.done())return 0;res.u64(registry_.releaseOwner(owner));}
         else if(s=="releaseall"){if(!i.done())return 0;res.u64(registry_.releaseAll());}
         else if(s=="step"){sr::Look l;if(!wire::get(i,l))return 0;const uint64_t now=i.u64();if(!i.done())return 0;registry_.step(l,now);}
