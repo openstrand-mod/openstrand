@@ -161,6 +161,10 @@ thread (`tickSpawnReg`):
 | `despawn KEY\|all` | Gives one group or every group back |
 | `despawn tag K` | Gives back every group of a job trap |
 | `traplife K MEMBER PERCENT` | A convoy trap's shared life: boss member MEMBER (0..7, the trap's boss members in placement order) of trap K lowered to PERCENT (never raised, never zero; `TRAPSYNC` rows) |
+| `mstate [all\|KEY]` | The groups as machine-readable rows (`mod/mstate.h` has the format): one `MSTATE row=world` line, per group a `row=group` line and a `row=member` line per member (place, distances, life, awareness, the options read back, ready and despawn times; `-` for a value not read), then `row=end`. `all`: the groups placed since the last `mreset` |
+| `mreset [SECONDS]` | Every group given back and the cleared spheres at their points taken out; `MRESET row=done state=clean` once nothing of them is left (or `state=timeout` with what is left, after 60 s by default). For a test matrix: rows run back to back in one launch |
+| `spawnmembers [all\|KEY\|tag K]` | The same members as one `SPAWNMEMBERS {json}` line (id, position, distances, life, AI, speed, MuleType, patrol nodes reached; `null` for a value not read): a job trap's members by its tag |
+| `porterstate` | The porter as one `PORTER {json}` line: position, blood, down, caught, a catch seen since the last read, Game Overs counted |
 
 The older per-spawner lines (`bossplace`, `humanload`, `warriorat`, `muleat`, `btat`, ...) stay for the lab; the
 registry uses the same code underneath.
@@ -220,5 +224,6 @@ keep their format, so their digest and older builds are unaffected.
 
 Game-free: `make -C mod spawnreg-test` (the registry against fake spawners, its lines, the kinds table against the
 spawners' tables; six mutants), `jobs-test` (the action's format, line, gates and the glue's cleanup; four mutants),
-`jobeditor-test` (the Spawn rows; two mutants), `bossapi-test` (octopus and quad; one mutant), `debugmenu-test`, and
+`jobeditor-test` (the Spawn rows; two mutants), `bossapi-test` (octopus and quad; one mutant), `debugmenu-test`,
+`mstate-test` (the `mstate`, `mreset`, `spawnmembers` and `porterstate` rows, timings and reset bookkeeping against the registry; 16 mutants), and
 `make -C world jobs-test` (the server takes a spawn job, its tier and `traps`).
