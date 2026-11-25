@@ -221,7 +221,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
         const unsigned own=runner_->stage();
 #endif
         if(jobaction::cleanup(d.action.kind,key)){Trap k{d.action.kind,d.trigger,d.remote?remoteStage():own,key};
-            k.run=d.action.options.get("until.after")=="run";
+            k.run=d.action.options.get("until.after")=="run";k.all=d.action.options.get("games")=="all";k.owner=d.action.options.get("owner");
 #ifdef MUTANT_JOB_TRAP_COPY_KEPT
             if(!d.remote)   // the mutant: a convoy member's copy is never cleaned up here
 #endif
@@ -231,6 +231,21 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
 // The stage a convoy member's trap fired in: the convoy's, which this runner may not have taken yet (its stage moves on
 // the next sample; the member's StageDone came before the trigger).
 unsigned Glue::remoteStage() const {return std::max<unsigned>(runner_->stage(),unsigned(runner_->convoy().stagesDone()));}
+std::vector<Glue::SteerTrap> Glue::steerTraps() const {
+    std::vector<SteerTrap> v;
+    if(!runner_||runner_->mode()!=jobs::Mode::Coop||!runner_->team())return v;
+    for(const auto& k:traps_){
+        if(k.kind!=jobs::ActionKind::Spawn||!k.key||!k.all)continue;
+        const auto fired=runner_->convoy().fired(k.trigger);
+        const uint64_t setOff=fired?fired->second:self_;
+#ifndef MUTANT_JOB_STEER_OWNER_SELF
+        v.push_back({k.trigger,k.key,runner_->team(),k.owner=="host"?host():setOff});
+#else
+        v.push_back({k.trigger,k.key,runner_->team(),self_});   // the mutant: every game believes it owns the trap
+#endif
+    }
+    return v;
+}
 bool Glue::makesHere(const jobs::Dispatch& d,double away,std::string& why) const {
     const std::string games=d.action.options.get("games");
     if(games=="trigger"){if(d.remote){why="games trigger: the game of who set it off";return false;}return true;}

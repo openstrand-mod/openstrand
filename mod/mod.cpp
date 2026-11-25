@@ -152,6 +152,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "whaleclamp.h"
 #include "moverclamp.h"
 #include "spawnreg.h"
+#include "trapsteer.h"
 #include "bosstrap.h"
 #include "multiboss.h"
 #include "arenaplan.h"
@@ -1453,6 +1454,82 @@ struct Runtime final:ds::Transport {
         catch(const std::exception& e){note((std::string("TRAPSYNC traplife unavailable: ")+e.what()+"\n").c_str());}
 #endif
     }
+    // Trap members in the same place (trapsteer.h): a convoy trap made in every game (games=all) is said by its owner
+    // (the trigger player's game or the host's) through STEER, twice a second, and followed by the others: the walking
+    // kinds by the forced destination (leashGroups), bosses placed at the owner's place when far off (tickTrapSteer).
+    mod::trapsteer::Owner trapOwner;mod::trapsteer::Mirror trapMirror;uint64_t trapSteerAt=0,trapSteerSentAt=0,trapSteerSent=0,trapSnaps=0;
+    std::map<std::string,mod::jobrunner::Glue::SteerTrap> trapSteerByOwner;   // the registry's owner ("tag:K") -> its trap
+    std::vector<ds::broadcast::SteerNews> takeSteerNews(uint64_t now){   // the trap members' poses to trapMirror; the rest back
+        std::vector<ds::broadcast::SteerNews> rest;if(!crowd)return rest;
+        for(auto& n:crowd->client().takeSteers()){const auto t=mod::trapsteer::trapPart(n,true);if(!t.groups.empty())trapMirror.heard(t,now);
+            auto r=mod::trapsteer::trapPart(n,false);if(!r.groups.empty())rest.push_back(r);}
+        return rest;}
+    // A group's member i in its trap: its key (the trap's groups by key, each counted by its asked count, so every game
+    // numbers them alike).
+    std::optional<uint64_t> trapMemberKey(uint32_t groupKey,size_t i){
+        const auto& gs=spawnReg.groups();auto g=gs.find(groupKey);if(g==gs.end())return std::nullopt;
+        auto t=trapSteerByOwner.find(g->second.p.owner);if(t==trapSteerByOwner.end())return std::nullopt;
+        size_t before=0;for(const auto& [k,x]:gs){if(k>=groupKey)break;if(x.p.owner==g->second.p.owner)before+=x.p.count;}
+        if(before+i>255)return std::nullopt;
+        return mod::trapsteer::memberKey(t->second.team,t->second.trigger,unsigned(before+i));}
+    bool trapMirrored(const std::string& owner){auto t=trapSteerByOwner.find(owner);return t!=trapSteerByOwner.end()&&t->second.owner!=config.playerId;}
+    // Each member of a group: its actor (0: none) and place in the game's axes (nullopt: not read).
+    std::vector<std::pair<uint64_t,std::optional<mod::trapsteer::Vec3>>> memberPlaces(uint32_t key,const mod::spawnreg::Group& g,const std::optional<mod::bossstate::Snapshot>& snap){
+        std::vector<std::pair<uint64_t,std::optional<mod::trapsteer::Vec3>>> v;
+        const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!sampler)return v;
+        namespace sp=mod::spawners;
+        auto actorAt=[&](uint64_t a)->std::optional<mod::trapsteer::Vec3>{mod::trapsteer::Vec3 p{};uint8_t live=0;
+            if(a&&sampler->read(a+sp::ActorLive,&live,1)&&live&&sampler->read(a+sp::ActorPosition,p.data(),24)&&std::isfinite(p[0])&&std::isfinite(p[1]))return p;return std::nullopt;};
+        if(k->family==mod::spawnreg::Family::Boss){
+            for(auto m:g.members){std::optional<mod::trapsteer::Vec3> at;uint64_t actor=0;auto f=spawnMade.fights.find(uint32_t(m));
+                if(f!=spawnMade.fights.end()&&snap)for(const auto& a:snap->actors)if((a.id&mod::bossstate::NoActor)==(f->second.fight.id&sp::NoActor)){actor=a.address;at=a.position;}
+                v.push_back({actor,at});}
+            return v;}
+        if(k->family==mod::spawnreg::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)v.push_back({o.actor,actorAt(o.actor)});return v;}
+        if(k->family==mod::spawnreg::Family::Human){
+            auto take=[&](const auto& owned){for(auto id:g.members)for(const auto& o:owned)if(uint64_t(o.id)==id)v.push_back({o.actor,actorAt(o.actor)});};
+            if(g.p.kind.rfind("soldier",0)==0)take(warriorMade.owned);else if(g.p.kind=="higgs")take(higgsMade.owned);
+            else if(g.p.kind.rfind("cliff",0)==0)take(cliffMade.owned);else take(actorMade.owned);}
+        return v;}
+    void tickTrapSteer(uint64_t now){
+        namespace ts=mod::trapsteer;
+        if(!jobGlue||!crowd||!sampler||!spawnRegReady){if(!trapSteerByOwner.empty()){trapSteerByOwner.clear();trapMirror.forget();trapOwner.forget();}return;}
+        if(now<trapSteerAt)return;trapSteerAt=now+200;
+        trapSteerByOwner.clear();
+        for(const auto& t:jobGlue->steerTraps()){trapSteerByOwner[mod::spawnreg::ownerOfTag(t.key)]=t;trapMirror.owner(ts::trapOf(ts::memberKey(t.team,t.trigger,0)),t.owner);}
+        if(trapSteerByOwner.empty())return;
+        if(!config.groupEnemyPositions)takeSteerNews(now);   // otherwise tickGroupEnemyPositions takes them
+        std::optional<mod::bossstate::Snapshot> snap;
+#ifndef MOD_FAKE_NETWORK
+        try{snap=mod::bossstate::read(*sampler,anchorNow().entity);}catch(const std::exception&){}
+#endif
+        std::vector<ts::Member> mine;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=mod::spawnreg::State::Alive)continue;
+            auto t=trapSteerByOwner.find(g.p.owner);if(t==trapSteerByOwner.end())continue;
+            const auto places=memberPlaces(key,g,snap);
+            const bool owned=t->second.owner==config.playerId;
+            const auto* k=mod::spawnkinds::find(g.p.kind);
+            for(size_t i=0;i<places.size();++i){const auto mk=trapMemberKey(key,i);if(!mk||!places[i].second)continue;
+                if(owned){ts::Member m;m.key=*mk;m.at=*places[i].second;m.flags=ts::Alive;mine.push_back(m);continue;}
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+                // A mirrored boss: placed at the owner's place once it is SnapM off (its entity and catcher actor).
+                if(k&&k->family==mod::spawnreg::Family::Boss&&snap){const auto mv=trapMirror.plan(*mk,*places[i].second,now,ts::WalkM,ts::SnapM);
+                    if(mv.what!=ts::Do::Snap)continue;
+                    for(const auto& a:snap->actors)if(a.address==places[i].first&&a.entity){const uint64_t B=sampler->base;
+                        mod::bossapi::placeAt(*sampler,a.entity,mv.to,[B](uint64_t e,const mod::bossapi::Transform* x){reinterpret_cast<void(*)(uint64_t,const mod::bossapi::Transform*)>(B+mod::bossapi::SetTransform)(e,x);});
+                        mod::bossapi::Transform x{};if(sampler->readStrict(a.address+mod::moverclamp::ActorPlace,x.position,24)&&sampler->readStrict(a.address+mod::moverclamp::ActorBasis,x.basis,36)){
+                            for(int c=0;c<3;++c)x.position[c]=mv.to[size_t(c)];mod::moverclamp::setActor(a.address,reinterpret_cast<const uint8_t*>(&x));}
+                        if(++trapSnaps%20==1)note(("TRAPSTEER "+g.p.kind+": a boss "+std::to_string(int(mv.error))+" m off the owner's placed there ("+std::to_string(trapSnaps)+" so far)\n").c_str());}}
+#else
+                (void)k;
+#endif
+            }}
+        auto& client=crowd->client();
+        if(!mine.empty()&&!client.nearby().empty()&&now>=muleSentAt+ds::broadcast::SteerEveryMs&&now>=trapSteerSentAt+ds::broadcast::SteerEveryMs){
+            const auto groups=trapOwner.say(mine,now);
+            if(!groups.empty()&&client.steer(groups,now)){trapSteerSentAt=now;if(++trapSteerSent%50==1)note(("TRAPSTEER says "+std::to_string(mine.size())+" member(s) of its trap(s) ("+std::to_string(trapSteerSent)+" STEERs so far)\n").c_str());}}
+    }
     void runSpawnLine(const mod::spawnreg::Command& c){
         namespace sr=mod::spawnreg;
         auto news=[&](const std::string& refused){if(c.tag&&spawnNews.size()<16)spawnNews.push_back({"spawn",refused});};   // a job's spawn trap (tickJobs)
@@ -1521,7 +1598,8 @@ struct Runtime final:ds::Transport {
             const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
             const std::string mode=g.p.options.get("move.mode"),aware=g.p.options.get("aware");
             const bool hold=g.p.behaviour==sr::Behaviour::Hold,route=mode=="route",follow=mode=="follow";
-            if(!hold&&!route&&!follow&&aware=="normal")continue;
+            const bool mirrored=trapMirrored(g.p.owner);   // a convoy trap owned by another game: its places (trapsteer.h)
+            if(!hold&&!route&&!follow&&aware=="normal"&&!mirrored)continue;
             std::vector<uint64_t> actors;
             if(k->family==sr::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
             else for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);
@@ -1551,7 +1629,14 @@ struct Runtime final:ds::Transport {
                     else continue;}
                 if(engage>0&&(hold||route)&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage)continue;   // engaged: its own AI
                 std::optional<sr::Vec3> target;
-                if(follow)target=sr::followTarget(porter,i,actors.size());else if(hold||route)target=w.patrol.target(at);
+                if(mirrored){const auto mk=trapMemberKey(key,i);if(!mk)continue;
+                    const auto mv=trapMirror.plan(*mk,at,now,mod::trapsteer::WalkM,mod::trapsteer::SnapM);
+                    if(mv.what==mod::trapsteer::Do::None)continue;
+                    if(mv.what==mod::trapsteer::Do::Snap&&leashTeleport){mod::enemyposes::Place p;p.position=mv.to;p.rotation={1,0,0,0,1,0,0,0,1};
+                        if(leashTeleport(a,p)&&++trapSnaps%20==1)note(("TRAPSTEER group "+std::to_string(key)+" "+g.p.kind+": a member "+std::to_string(int(mv.error))+" m off the owner's put there ("+std::to_string(trapSnaps)+" so far)\n").c_str());
+                        continue;}
+                    target=mv.to;}
+                else if(follow)target=sr::followTarget(porter,i,actors.size());else if(hold||route)target=w.patrol.target(at);
                 if(!target)continue;
                 if(!told.mode){told.mode=true;
                     say(follow?"following the porter (a "+std::to_string(int(sr::FollowRingM))+" m ring)":route?"route of "+std::to_string(g.p.route.size())+" points ("+g.p.routeMode+")"
@@ -8090,7 +8175,7 @@ struct Runtime final:ds::Transport {
     void tickGroupEnemyPositions(uint64_t now){
         if(!config.groupEnemyPositions||!crowd||!sampler)return;
         auto& client=crowd->client();
-        for(auto& n:client.takeSteers())muleAuthority.heard(n,now);   // taken at every call: the client keeps few
+        for(auto& n:takeSteerNews(now))muleAuthority.heard(n,now);   // taken at every call: the client keeps few (trap members to trapMirror)
         if(now<muleAt+mod::activeTimers().groupMulesLookMs)return;
         muleAt=now;
         if(!muleNoted){muleNoted=true;note("MULEPOS on (group play): the porter nearest an enemy group says where its MULEs are; the others walk theirs there\n");}
@@ -9479,7 +9564,7 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
             if(gameContext)tickHelp(now);
-            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickBosses(now);tickSpawnReg(now);tickHandsWatch(now);
+            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickBosses(now);tickSpawnReg(now);tickTrapSteer(now);tickHandsWatch(now);
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif

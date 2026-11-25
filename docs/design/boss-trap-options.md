@@ -340,7 +340,8 @@ Built in this order; each step makes the steps after it usable in Strandbox and 
    game through the job-scoped key, then one shared boss life for open-world fights. M to L. In development
    (2026-11-25): `games all|trigger|host|player`, one shared boss life, cleared once and despawn for the convoy through
    the convoy's JobEvents ([jobs.md](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync)); `nearest` and
-   `rival` not built; members on the same ring, each game's own ground.
+   `rival` not built; members on the same ring, each game's own ground; one owner's members' places followed by the
+   other games ([jobs.md](../reference/features/jobs.md#trap-members-in-the-same-place)).
 5. **Hold that holds.** The whale in its attack, the quad's body writer, the octopus's actor, then the ghost; the hold
    radius in the job format. L.
 6. **Routes and follow.** Patrol routes recorded in Strandbox (`paths`); the titan walks its own route (T2); MULEs and
