@@ -1258,12 +1258,19 @@ struct Runtime final:ds::Transport {
                         if(kept&&!kept->streamed){why="a warriorkeep is held (warriordrop first)";return R::Refused;}
                         auto mine=hl::adoptWarrior(*sampler,humanLoads[humanIndex(*k)],why);if(!mine)return R::Refused;warriorMade.kept=std::move(*mine);}
                     // This kind's own unit resource, never "the only one" (several eras may be out).
-                    sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.weapon=-1;c.address=humanLoads[humanIndex(*k)].resource;runSpawner(c,anchorNow(),true,0,false);
+                    sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.weapon=-1;c.address=humanLoads[humanIndex(*k)].resource;
+                    if(g.p.options.has("weapon")){c.weapon=g.p.options.number("weapon",-1);   // warriorat checks the id is registered and complete
+                        note(("SPAWNREG group "+std::to_string(g.key)+" "+g.p.kind+": weapon "+std::to_string(c.weapon)+" asked for every member (warriorat checks it)\n").c_str());}
+                    runSpawner(c,anchorNow(),true,0,false);
                     warriorMade.kept=kept;
                     m=newIds(warriorMade.owned,before);}
                 else if(f==hl::Family::Higgs){const auto before=idsOf(higgsMade.owned);
+                    if(g.p.options.has("kind.ring")||g.p.options.has("kind.phase")||g.p.options.has("life"))
+                        note(("SPAWNREG group "+std::to_string(g.key)+" higgs: ring "+(g.p.options.has("kind.ring")?g.p.options.get("kind.ring")+" m":std::string("default"))
+                            +", phase "+std::to_string(g.p.options.number("kind.phase",0))+", life "+std::to_string(g.p.options.number("life",100))+" %\n").c_str());
                     for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread)){sp::Command c;c.verb=sp::Verb::HiggsAt;c.hasAt=true;c.at=at;c.mode=0;
                         if(g.p.behaviour==sr::Behaviour::Hold)c.path=sp::PathMode::Hold;   // his battle ring close to the point
+                        c.ring=float(g.p.options.number("kind.ring",0));c.mode=uint32_t(g.p.options.number("kind.phase",0));c.life=float(g.p.options.number("life",100))/100.f;
                         runSpawner(c,anchorNow(),true,0,false);}
                     m=newIds(higgsMade.owned,before);}
                 else if(f>=hl::Family::Gun){const auto before=idsOf(actorMade.owned);
@@ -1310,6 +1317,8 @@ struct Runtime final:ds::Transport {
                 auto it=spawnMules.find(g.key);
                 if(it==spawnMules.end()){
                     ma::Request r;r.kind=g.p.kind=="demens"?ma::Kind::Demens:g.p.kind=="mule_friendly"?ma::Kind::Friendly:ma::Kind::Mule;r.count=g.p.count;r.at=g.p.at;
+                    if(g.p.options.has("weapon")){r.weapon=g.p.options.number("weapon",-1);
+                        note(("SPAWNREG group "+std::to_string(g.key)+" "+g.p.kind+": weapon "+std::to_string(r.weapon)+" asked for every member (muleat checks it)\n").c_str());}
                     auto& st=spawnMules[g.key];
                     if(!ma::spawn(*sampler,r,gate,*muleAtApi,st,log)){why=st.failure.empty()?"refused (the mod log says why)":st.failure;spawnMules.erase(g.key);return R::Refused;}
                     why="streaming";return R::Waiting;}

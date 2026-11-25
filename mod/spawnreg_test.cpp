@@ -226,6 +226,10 @@ void options(){
      CHECK(place(t,"soldier",Behaviour::Roam,"aware=calm move.engage=30",why)!=0&&place(t,"mule",Behaviour::Roam,"aware=alert move.mode=follow",why)!=0);
      CHECK(place(t,"soldier_ww2",Behaviour::Roam,"move.mode=route move.route=r1",why)==0&&why.find("came without its points")!=std::string::npos);
      CHECK(place(t,"titan",Behaviour::Roam,"aware=calm",why)==0&&why.find("not built yet: aware=calm")==0);
+     // Weapons for the walking kinds; Higgs's ring, phase and life; life not built for a titan yet.
+     CHECK(place(t,"soldier_ww2",Behaviour::Roam,"weapon=69",why)!=0&&place(t,"demens",Behaviour::Roam,"weapon=80",why)!=0);
+     CHECK(place(t,"higgs",Behaviour::Roam,"kind.ring=8 kind.phase=1 life=150",why)!=0);
+     CHECK(place(t,"titan",Behaviour::Roam,"life=150",why)==0&&why.find("not built yet: life=150")==0);
      t.steps(60);CHECK(t.r.census().find("move.engage=30 aware=calm")!=std::string::npos);}
     {const Vec3 p{100,200,30};CHECK(leash(p,{Vec3{110,200,30}},20).empty()&&leash(p,{Vec3{125,200,30}},20).size()==1&&leash(p,{Vec3{110,200,30}},0).size()==1);}
 }

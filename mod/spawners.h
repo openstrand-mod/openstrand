@@ -281,6 +281,8 @@ struct Command {
     uint8_t fights=4;              // keyed requests: the most fights active with this one (multiboss::EffectSlots; lab lines multiboss cap; jobs 2)
     int weapon=-1;                 // warriorat / warriorkeep weapon=0xNN: a weapon id for every slot of a new warrior's list
     PathMode path=PathMode::Move;  // catcherfar path=keep|move|toward|hold: what a titan's fight does with the titan path
+    float ring=0;                  // higgsat: his battle ring's radius (0: 12 m, 4 m on hold; the trap option kind.ring)
+    float life=1;                  // higgsat: his phase lives scaled (the trap option life, %/100)
 };
 constexpr uint32_t MaxTrapKey=0xffffff;
 // The cleanup lines of a trap (catcherat_end, mulerelease): they run whenever the porter is in a loaded world, also while
