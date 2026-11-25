@@ -100,6 +100,16 @@ void registry(){
      std::string why;t.r.release(a,why);t.steps(80);CHECK(t.g.count("unload soldier")==0&&!t.r.busy());
      auto b=t.place("soldier",2);t.steps(5);CHECK(t.state(b)==State::Alive&&t.g.count("load soldier 8")==1);
      t.r.release(b,why);t.steps(int(LingerMs/100)+20);CHECK(t.g.count("unload soldier")==1);}
+    // Despawn is instant: every group asked to go is released in the same tick, each saying how long it took.
+    {Run t;std::vector<std::string> said;t.r.note=[&](const std::string& l){said.push_back(l);};auto a=t.place("titan",1),b=t.place("soldier",2);t.steps(80);
+     std::string why;t.r.release(a,why);t.r.release(b,why);t.steps(1);CHECK(t.state(a)==State::Gone&&t.state(b)==State::Gone);
+     size_t n=0;for(auto& l:said)n+=l.find("despawned in 0 ms")!=std::string::npos;CHECK(n==2);}
+    // A spawn mode: the kind held with its pool sized up front (no reload for a larger group), its room in the census;
+    // released, the idle load goes at once.
+    {Run t;t.r.lingerMs=LingerMs;t.r.holdPool=32;CHECK(t.r.hold("soldier")&&!t.r.hold("titan"));t.steps(60);CHECK(t.g.count("load soldier 32")==1&&t.r.loaded("soldier"));
+     auto a=t.place("soldier",20);t.steps(5);CHECK(t.state(a)==State::Alive&&t.g.count("unload soldier")==0&&t.r.census().find("room 12")!=std::string::npos);
+     std::string why;t.r.release(a,why);t.steps(5);CHECK(t.g.count("unload soldier")==0);   // still held
+     t.r.releaseHolds();t.steps(5);CHECK(t.g.count("unload soldier")==1);}
     {Run t;CHECK(t.r.preload("soldier",t.now)&&!t.r.preload("titan",t.now)&&!t.r.preload("dragon",t.now));t.steps(60);CHECK(t.g.count("load soldier 8")==1&&t.r.loaded("soldier"));
      auto a=t.place("soldier",3);t.steps(3);CHECK(t.state(a)==State::Alive&&t.g.count("load soldier 8")==1);}
     {Run t;t.g.madeAtMost=2;auto k=t.place("jellyfish",5);t.steps(60);CHECK(t.state(k)==State::Alive&&t.r.groups().at(k).alive==2&&t.r.groups().at(k).why.find("2 of 5")==0);

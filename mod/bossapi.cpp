@@ -110,14 +110,18 @@ bool Director::stepKind(Kind k,const Exec& x,uint64_t now){
         if(L.state!=Load::Ready&&L.state!=Load::Loading)return false;
         if(!L.idle)L.idle=now;
 #ifndef MUTANT_BOSSAPI_NO_LINGER
-        if(L.state==Load::Ready&&now-L.idle<lingerMs)return false;   // kept a while: the next boss of the kind at once
+#ifndef MUTANT_BOSSAPI_HOLD_KEEPS
+        if(L.state==Load::Ready&&now-L.idle<lingerMs&&!dropIdle_)return false;   // kept a while: the next boss of the kind at once
+#else
+        if(L.state==Load::Ready&&now-L.idle<lingerMs)return false;
+#endif
 #endif
         return unload();}
     L.idle=0;
     if(L.state==Load::None){
         if(!waiting&&!preloaded)return false;
 #ifndef MUTANT_BOSSAPI_POOL_EXACT
-        const uint32_t pool=k==Kind::Ghost?uint32_t(std::max<size_t>(wanted,1)):std::max<uint32_t>(uint32_t(wanted),PoolHeadroom);
+        const uint32_t pool=k==Kind::Ghost?uint32_t(std::max<size_t>(wanted,1)):std::max<uint32_t>(uint32_t(wanted),poolHeadroom);
 #else
         const uint32_t pool=uint32_t(std::max<size_t>(wanted,1));
 #endif
@@ -247,7 +251,7 @@ std::string Director::census()const{
     for(size_t i=0;i<Kinds;++i){const Kind k=Kind(i);const auto& L=loads_[i];
         if(i>=2&&L.state==Load::None&&!alive(k)&&!queued(k))continue;   // the octopus and the quad only when used
         static const char* s[]={"none","loading","ready","unloading"};
-        o<<"BOSSAPI "<<name(k)<<": load "<<s[L.state]<<(L.stale?" (the old world's)":"")<<" pool "<<L.pool<<", "<<alive(k)<<" alive, "<<queued(k)<<" queued\n";}
+        o<<"BOSSAPI "<<name(k)<<": load "<<s[L.state]<<(L.stale?" (the old world's)":"")<<" pool "<<L.pool<<", "<<alive(k)<<" alive, "<<queued(k)<<" queued"<<(L.state==Load::Ready?", room "+std::to_string(L.pool>alive(k)?L.pool-alive(k):0):std::string())<<(preUntil_[i]==UINT64_MAX?" (held by the spawn mode)":"")<<"\n";}
     for(const auto& [key,b]:bosses_)o<<"BOSSAPI "<<hex(key)<<" "<<name(b.kind)<<" "<<name(b.state)<<" at "<<where(b.at)<<" ("<<name(b.behaviour)<<")"
         <<(b.entity?" entity "+hex(b.entity):std::string())<<(b.why.empty()?std::string():": "+b.why)<<"\n";
     return o.str();

@@ -90,13 +90,19 @@ public:
     // Loads a pooled kind ahead of its groups (`spawnpreload`), kept for PreloadMs; false when the kind is not pooled here.
     bool preload(const std::string& kind,uint64_t now);
     uint64_t lingerMs=LingerMs;  // how long an idle load is kept (tests set 0)
+    // A spawn mode (the Strandbox, a job): every pooled kind held loaded with a pool of holdPool (at most the kind's
+    // limit) until releaseHolds, which also gives every idle load back at once (no linger).
+    bool hold(const std::string& kind);
+    void releaseHolds();
+    uint32_t holdPool=0;
     std::function<void(const std::string&)> note;   // timing lines ("ready in N ms"), when set
     uint32_t wanted(const std::string& kind)const;   // alive or queued of the kind (members asked)
     uint32_t pool(const std::string& kind)const{auto it=loads_.find(kind);return it==loads_.end()?0:it->second.pool;}
     bool loaded(const std::string& kind)const{auto it=loads_.find(kind);return it!=loads_.end()&&it->second.state==Load::Ready;}
 private:
     struct Load {enum S:uint8_t {None,Loading,Ready} state=None;uint32_t pool=0;uint64_t since=0,retry=0,idle=0;bool stale=false;};
-    std::map<std::string,uint64_t> preloads_;   // kind -> until
+    std::map<std::string,uint64_t> preloads_;   // kind -> until (UINT64_MAX: held by a spawn mode)
+    bool dropIdle_=false;
     std::array<Backend,4> backends_;std::map<uint32_t,Group> groups_;std::map<std::string,Load> loads_;uint32_t next_=1;
     uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false,between_=false;
     void forget(const std::string& why);
