@@ -189,9 +189,33 @@ void lines(){
                 "spawn titan 1 1 2 3","despawn 0 run","despawn tag 0 run","despawn x run","spawned 1 run","spawn titan 1 1 2 3 tag 99999999 run"})CHECK(!parse(t,"run"));
     {auto v=points({0,0,5},4,10);CHECK(v.size()==4&&std::abs(v[0][0]-10)<1e-9&&std::abs(v[1][1]-10)<1e-9&&v[2][2]==5);}
 }
+// Trap options (trapopts.h) on the lab line and in place(): name=value words parse into the placement (yaw= is the facing
+// too); a bad one fails the line; place() refuses an option of another kind or one not built, by name, and takes a built
+// one; the hold radius widens the walking kinds' leash.
+void options(){
+    {auto c=parse("spawn quad 2 1 2 3 hold move.radius=25 weather=off tag 4 run","run");
+     CHECK(c&&c->placement.options.get("move.radius")=="25"&&c->placement.options.get("weather")=="off"&&c->tag==4u);}
+    {auto c=parse("spawn gun_ww1 1 1 2 3 yaw=90 run","run");CHECK(c&&c->placement.yaw==90&&c->placement.options.has("yaw"));}
+    for(auto t:{"spawn quad 1 1 2 3 colour=red run","spawn quad 1 1 2 3 move.radius=0 run","spawn quad 1 1 2 3 weather= run","spawn quad 1 1 2 3 =off run"})CHECK(!parse(t,"run"));
+    auto place=[](Run& t,const std::string& kind,Behaviour b,const std::string& opts,std::string& why){
+        Placement p;p.kind=kind;p.count=1;p.behaviour=b;p.at={100,200,30};
+        for(std::string w:{opts}){size_t at=0;while(at<w.size()){const size_t sp=w.find(' ',at);bool was=false;mod::trapopts::word(p.options,w.substr(at,sp==std::string::npos?std::string::npos:sp-at),was);if(sp==std::string::npos)break;at=sp+1;}}
+        return t.r.place(p,why);};
+    {Run t;std::string why;
+     CHECK(place(t,"quad",Behaviour::Hold,"move.radius=25 weather=off",why)!=0);
+     CHECK(place(t,"soldier",Behaviour::Hold,"move.radius=12",why)!=0);
+     CHECK(place(t,"gazer",Behaviour::Roam,"ground=keep",why)!=0);
+     CHECK(place(t,"titan",Behaviour::Roam,"formation=line",why)==0&&why=="not built yet: formation=line");
+     CHECK(place(t,"titan",Behaviour::Hold,"move.radius=25",why)==0&&why=="not built yet: move.radius=25 for titan");
+     CHECK(place(t,"gazer",Behaviour::Roam,"weather=off",why)==0&&why=="not built yet: weather=off for gazer");
+     CHECK(place(t,"titan",Behaviour::Roam,"until.seconds=60",why)==0&&why.find("not built yet: until.seconds=60")==0);
+     CHECK(place(t,"quad",Behaviour::Roam,"kind.dive=true",why)==0&&why.find("not an option of quad")!=std::string::npos);
+     CHECK(place(t,"quad",Behaviour::Roam,"move.radius=25",why)==0&&why=="move.radius is for hold");}
+    {const Vec3 p{100,200,30};CHECK(leash(p,{Vec3{110,200,30}},20).empty()&&leash(p,{Vec3{125,200,30}},20).size()==1&&leash(p,{Vec3{110,200,30}},0).size()==1);}
+}
 }
 int main(){
     {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};CHECK(r.census().find("weapon slots 100 free of 288")!=std::string::npos);}
     {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};r.slotsText=[]{return std::string("weapon slots 3 free of 288 + overflow 64 (61 in use, 61 handed out)");};
      CHECK(r.census().find("+ overflow 64")!=std::string::npos&&r.census().find("100 free")==std::string::npos);}
-table();registry();groups();watch();lines();if(failures)return 1;std::puts("spawn registry tests passed");}
+table();registry();groups();watch();lines();options();if(failures)return 1;std::puts("spawn registry tests passed");}
