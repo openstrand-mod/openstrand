@@ -536,7 +536,7 @@ bool ghostKeep(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,c
 // Higgs is placed and his battle ring (actor+0x130/+0x140, where he teleports in his fight) laid HiggsLift above the
 // point: live sc4/sh1, put at the point's height on rising ground (about 2 m under the terrain there) he fell through the
 // world (to z -4149 in sc4, then a crash); from above he lands on it. The mod reads no terrain height.
-constexpr double HiggsLift=4.0,HiggsRingM=12,HiggsHoldRingM=4;   // his battle ring's radius (hold: close to the point)
+constexpr double GroundLift=0.5,HiggsLift=4.0,HiggsRingM=12,HiggsHoldRingM=4;   // his battle ring's radius (hold: close to the point)
 // ---- The empty emitter path guard (game_offsets.md "The empty curve's owner") ----
 // Live sk3: about 30 s into a ghost fight a job thread faulted in 0x32d5440, which samples a
 // DSFreeEmitableParticleComponent's emission path (+0x90 count, +0x98 points of 16 bytes) and reads point 0 with no
@@ -890,6 +890,9 @@ struct HiggsApi { WarriorApi resources;std::function<uint64_t(uint32_t)> find;
     // (+0x88) one new id, its place (+0x20) and config (+0xb0, counted). 0 when not made. Without this callback
     // higgsat inserts with no locator (the replay-keep path). destroyLocator gives its reference back.
     std::function<uint64_t(const Vec3&,uint64_t config)> locator;std::function<void(uint64_t)> destroyLocator;
+    // The ground under a place (groundz.h; the hint: the height given): Higgs and each point of his battle ring are put
+    // GroundLift above it; without it (or no hit) HiggsLift above the given height.
+    std::function<std::optional<double>(double x,double y,double hint)> ground;
 };
 // GameActorLocator's actor bookkeeping (muleat, live 2026-11-24): +0x7c the actor id (0x22fa20d writes it), +0x78 the
 // live byte (vt[+0xf0] 0x22fc940), +0x88 the OriginalUUID the actor's deinit erases from a set (it must be its own).
