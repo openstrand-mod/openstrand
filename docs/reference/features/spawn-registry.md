@@ -81,6 +81,14 @@ AI. These replace the old teleport-back leash. Soldiers are made at their point:
 spawn place from a loaded patrol path's first node, which is put at the point for that one call and put back after it
 (a path object of the mod's own would not be found by the request, which matches registered paths by UUID).
 
+**Enemy options built (2026-11-25, research/enemy-options-research.md, its fields checked in ds.exe; not run live).**
+`weapon=ID` for soldiers, MULEs, Demens and friendly MULEs (warriorat / muleat check the id is registered and complete);
+`speed=%` for them (the velocity multiplier `+0x28c` of the entity's DSGroundMovementComponent); `life=%` for them (a
+scaled copy of their DSMuleUnitConfig at `actor+0xc0`, life and stamina set to the new maxima), for gazers (their ten
+lives at `+0x180`) and for Higgs (his three phase lives and his life); Higgs's `kind.ring` and `kind.phase`. Each logs a
+line when applied. Still refused with the unknown named: `damage`, the quad's `kind.reinforce`, the hands' `kind.radius`,
+`detect`, `target`, `mercy`; cargo theft, gazer density and soldier reinforcements have no option yet.
+
 **Hold for walking kinds (before 2026-11-25).** Soldiers of every era, MULEs, Demens and friendly MULEs take `hold`: each member keeps a home
 on a 3 m ring around the group's point and is moved back there with the MULE actor's own teleport (onto the navigation
 mesh) when it walks more than 6 m off, or the trap's `move.radius` (checked twice a second). A held octopus, quad or whale

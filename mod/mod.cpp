@@ -1353,7 +1353,13 @@ struct Runtime final:ds::Transport {
                     if(!h.place(*sampler,porter,now,g.p.at,float(g.p.spread),g.p.count,gate,btAreasAdapter(),log)){why="btarea refused (the mod log says why)";spawnBts.erase(g.key);return R::Refused;}
                     m.push_back(0);}   // the area itself
                 else{const auto kind=g.p.kind=="jellyfish"?bt::Kind::Jellyfish:bt::Kind::Gazer;
-                    for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p)))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);}
+                    for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p)))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);
+                    // life (%) for gazers: each new one's ten lives scaled (actor+0x180..+0x1a4).
+                    if(const int pct=g.p.options.number("life",100);pct!=100&&kind==bt::Kind::Gazer){unsigned n=0;
+                        for(const auto& o:h.owned()){std::array<float,sr::GazerLives> l{};
+                            if(o.kind!=bt::Kind::Gazer||!o.actor||!sampler->read(o.actor+sr::GazerLife,l.data(),sizeof l))continue;
+                            const auto x=sr::scaledGazerLives(l,float(pct)/100.f);std::memcpy(reinterpret_cast<void*>(o.actor+sr::GazerLife),x.data(),sizeof x);++n;}
+                        note(("SPAWNREG group "+std::to_string(g.key)+" gazer: life "+std::to_string(pct)+" %: "+std::to_string(n)+" gazer(s)\n").c_str());}}
                 for(const auto& o:h.owned())m.push_back(o.id);
                 if(m.empty()){why="none made (the mod log says why)";spawnBts.erase(g.key);}
                 return R::Ok;};
@@ -1429,9 +1435,10 @@ struct Runtime final:ds::Transport {
     // a small loop round their home, on move.mode=route the drawn route, on follow after the porter, each step the
     // game's own forced destination; one that does not walk and is FarM off is teleported there. aware=alert: each member
     // is alerted for the porter once; aware=calm: its AI put to sleep, woken when the porter comes inside move.engage.
-    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false;};
+    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false;};
+    std::deque<std::array<uint8_t,mod::spawnreg::UnitConfigSize>> lifeConfigs;   // life (%): the groups' unit config copies (kept: an actor may point at one)
     std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
-    struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0;uint64_t since=0;};std::map<uint32_t,WalkTold> walkTold;
+    struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0,life=0,speed=0;uint64_t since=0;const uint8_t* config=nullptr;uint64_t from=0;};std::map<uint32_t,WalkTold> walkTold;
     std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;std::optional<mod::mulegoal::AwareApi> awareApi;bool leashTried=false;
     std::map<uint32_t,unsigned> leashMoves;
 #ifndef MOD_FAKE_NETWORK
@@ -1451,7 +1458,9 @@ struct Runtime final:ds::Transport {
             const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
             const std::string mode=g.p.options.get("move.mode"),aware=g.p.options.get("aware");
             const bool hold=g.p.behaviour==sr::Behaviour::Hold,route=mode=="route",follow=mode=="follow";
-            if(!hold&&!route&&!follow&&aware=="normal")continue;
+            const int lifePct=g.p.options.number("life",100);
+            const int speedPct=g.p.options.number("speed",100);
+            if(!hold&&!route&&!follow&&aware=="normal"&&lifePct==100&&speedPct==100)continue;
             std::vector<uint64_t> actors;
             if(k->family==sr::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
             else for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);
@@ -1466,6 +1475,24 @@ struct Runtime final:ds::Transport {
                 if(w.actor!=a){w=Walker{};w.actor=a;
                     if(route)w.patrol=sr::routePatrol(g.p.route,routeMode,i,actors.size());
                     else if(hold)w.patrol=sr::holdLoop(sr::leashHome(g.p.at,i,actors.size()),radius);}
+                // life (%): the member's unit config swapped for the group's scaled copy (made from the first member's).
+                if(lifePct!=100&&!w.life){w.life=true;uint64_t cfg=0;
+                    if(sampler->read(a+sr::ActorUnitConfig,&cfg,8)&&cfg){
+                        if(!told.config||told.from!=cfg){std::array<uint8_t,sr::UnitConfigSize> orig{};
+                            if(sampler->read(cfg,orig.data(),orig.size())){lifeConfigs.push_back(sr::scaledUnitConfig(orig,float(lifePct)/100.f));told.config=lifeConfigs.back().data();told.from=cfg;}}
+                        if(told.config){const uint64_t copy=uint64_t(told.config);float life=0,stamina=0;
+                            std::memcpy(&life,told.config+sr::ConfigMaxLife,4);std::memcpy(&stamina,told.config+sr::ConfigMaxStamina,4);
+                            poke(a+sr::ActorUnitConfig,&copy,8);poke(a+sr::ActorLife,&life,4);poke(a+sr::ActorStamina,&stamina,4);
+                            ++told.life;say("life "+std::to_string(lifePct)+" %: "+std::to_string(told.life)+" of "+std::to_string(actors.size())+" member(s), life "+std::to_string(int(life))+", stamina "+std::to_string(int(stamina)));}}}
+                // speed (%): the velocity multiplier of the member's ground movement component, once its entity exists.
+                if(speedPct!=100&&!w.speed){uint64_t weak=0;int32_t n=0;uint64_t comps=0;
+                    if(sampler->read(a+mg::ActorEntity,&weak,8)&&weak>mg::EntityBias){const uint64_t e=weak-mg::EntityBias;
+                        if(sampler->read(e+mg::ComponentCount,&n,4)&&n>0&&n<=int32_t(mg::MaxComponents)&&sampler->read(e+mg::ComponentArray,&comps,8)&&comps)
+                            for(int32_t c=0;c<n&&!w.speed;++c){uint64_t comp=0,vt=0;
+                                if(!sampler->read(comps+8*uint64_t(c),&comp,8)||!comp||!sampler->read(comp,&vt,8)||vt!=sampler->base+sr::GroundMovementVtable)continue;
+                                const float f=float(speedPct)/100.f;poke(comp+sr::MoveScale,&f,4);
+                                w.speed=true;++told.speed;say("speed "+std::to_string(speedPct)+" %: "+std::to_string(told.speed)+" of "+std::to_string(actors.size())+" member(s)");}}}
+                if(!hold&&!route&&!follow&&aware=="normal")continue;
                 const auto chain=mg::read(*sampler,sampler->base,a);
                 // Awareness, once per member (the chain's component and AI the classes read).
                 if(!w.aware&&awareApi&&chain.agree()&&chain.component&&*chain.component){w.aware=true;

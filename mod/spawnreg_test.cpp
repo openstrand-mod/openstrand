@@ -170,6 +170,10 @@ void lines(){
     {auto c=parse("spawn soldier 4 -5.5 6 7 yaw 90 tag 12 run","run");CHECK(c&&c->placement.yaw==90&&c->tag==12u&&c->placement.owner=="tag:12");}
     {auto c=parse("spawn ghost 1 0 0 0 run","run");CHECK(c&&c->placement.kind=="ghost"&&!c->placement.force);}   // a refused kind parses: place() says why
     {auto c=parse("spawn ghost 1 0 0 0 force run","run");CHECK(c&&c->placement.force);}
+    // life: a unit config copy with MaxLife, MaxStamina and MaxSleepiness scaled; a gazer's ten lives.
+    {std::array<uint8_t,UnitConfigSize> c{};float l=200,st=100,sl=50,other=7;std::memcpy(c.data()+0x20,&l,4);std::memcpy(c.data()+0x24,&st,4);std::memcpy(c.data()+0x28,&sl,4);std::memcpy(c.data()+0x2c,&other,4);
+     auto x=scaledUnitConfig(c,1.5f);float v[4];std::memcpy(v,x.data()+0x20,16);CHECK(v[0]==300&&v[1]==150&&v[2]==75&&v[3]==7);
+     std::array<float,GazerLives> g{};g.fill(10);g[0]=40;auto h=scaledGazerLives(g,0.5f);CHECK(h[0]==20&&h[9]==5);}
     // Patrols: a hold loop around the home, a route walked node by node (loop, pingpong, once), a follow ring.
     {auto h=holdLoop({10,20,5},4);CHECK(h.nodes.size()==HoldNodes&&std::abs(std::hypot(h.nodes[1][0]-10,h.nodes[1][1]-20)-4)<1e-9);
      CHECK(*h.target({100,100,5})==h.nodes[0]&&*h.target(h.nodes[0])==h.nodes[1]&&*h.target(h.nodes[1])==h.nodes[2]);
@@ -229,6 +233,8 @@ void options(){
      // Weapons for the walking kinds; Higgs's ring, phase and life; life not built for a titan yet.
      CHECK(place(t,"soldier_ww2",Behaviour::Roam,"weapon=69",why)!=0&&place(t,"demens",Behaviour::Roam,"weapon=80",why)!=0);
      CHECK(place(t,"higgs",Behaviour::Roam,"kind.ring=8 kind.phase=1 life=150",why)!=0);
+     CHECK(place(t,"mule",Behaviour::Roam,"speed=150 life=50",why)!=0&&place(t,"gazer",Behaviour::Roam,"life=200",why)!=0);
+     CHECK(place(t,"higgs",Behaviour::Roam,"speed=150",why)==0&&why.find("not an option of higgs")!=std::string::npos);
      CHECK(place(t,"titan",Behaviour::Roam,"life=150",why)==0&&why.find("not built yet: life=150")==0);
      t.steps(60);CHECK(t.r.census().find("move.engage=30 aware=calm")!=std::string::npos);}
     {const Vec3 p{100,200,30};CHECK(leash(p,{Vec3{110,200,30}},20).empty()&&leash(p,{Vec3{125,200,30}},20).size()==1&&leash(p,{Vec3{110,200,30}},0).size()==1);}
