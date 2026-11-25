@@ -247,6 +247,7 @@ group play on a server.
 | A body that cannot be dressed falls back to the resident double | In development | — | [record](docs/VERIFICATION.md#a-partner-body-that-cannot-be-dressed) |
 | Fast timers for automated checks (`test_fast_timers`, `--test-fast-timers`; refused in release builds) | In development | — | [reference](docs/reference/fast-timers.md) |
 | Hot reload of the mod for read-only test sessions (test only) | In development | — | [reference](docs/contributing/testing.md#hot-reload-test-only) |
+| Hot reload of feature code in a running lab game (`reload`, the feature module) | In development | — | [design](docs/design/hot-reload.md) |
 
 ### Research commands
 

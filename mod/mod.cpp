@@ -153,6 +153,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "whaleclamp.h"
 #include "moverclamp.h"
 #include "spawnreg.h"
+#include "hotload_host.h"
 #include "trapsteer.h"
 #include "bosstrap.h"
 #include "multiboss.h"
@@ -8637,6 +8638,45 @@ struct Runtime final:ds::Transport {
         if(!std::filesystem::remove(file)&&what)throw std::runtime_error(std::string("cannot consume ")+what+" command");
         return text;
     }
+#ifndef COOP_RELEASE
+    // ---- The reloadable feature module (hotload_host.h, docs/design/hot-reload.md): lab builds with puppet_probe ------
+    // puppet.cargo `reload [NAME]` loads the feature module (modfeat.dll, or NAME, from the mod folder) into the running
+    // game, or replaces the one loaded; `featunload` takes it out, `featstatus` reports. Every other puppet.cargo line is
+    // offered to the loaded module first (its verbs: `feat ...`, modfeat.cpp). The host is made on the first of these
+    // three verbs: a game that never asks runs exactly as before. Host, patch table and hand-over live as long as the
+    // process; the module is never unloaded at shutdown (the game may run what it patched until the process ends).
+    std::unique_ptr<mod::hotload::Loader> featLoader;std::unique_ptr<mod::hotload::Memory> featMemory;
+    std::unique_ptr<mod::hotload::Host> featHost;
+    // true: the line was the loader's or the module's (the caller then lets no other handler see it).
+    bool featOffer(const std::string& line){
+        const auto verbArgs=mod::hotload::unstamped(line,mod::runStamp());
+        if(verbArgs.empty())return false;
+        if(!featHost){
+            std::istringstream in(verbArgs);std::string verb;in>>verb;
+            if(verb!="reload"&&verb!="featstatus"&&verb!="featunload")return false;
+            if(!(config.puppetProbe&&!cargoCommand.empty())||!sampler){note("FEAT refused: the feature module needs puppet_probe (the lab's command files)\n");return true;}
+            auto read=[this](uint64_t a,void* o,size_t n){return sampler&&sampler->read(a,o,n);};
+            featLoader=mod::hotload::nativeLoader();featMemory=mod::hotload::processMemory(read);
+            mod::hotload::Services s;
+            // Never an exception into the module's frames: a log that cannot be written is the resident's failure
+            // (its next own note fails the same way).
+            s.log=[this](const std::string& l){try{note(l.c_str());}catch(...){}};
+            s.post=[this](const std::string& f,const std::string& l){
+                try{const auto t=mod::commands::line(l,mod::runStamp());return !t.empty()&&commandInbox.post(f,t,mod::nowMs());}catch(...){return false;}};
+            s.read=read;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+            // Data writes into game memory the guarded reader can read (code goes through the patch table).
+            s.write=[this](uint64_t a,const void* in,size_t n){
+                std::vector<uint8_t> probe(n);if(!sampler||!sampler->read(a,probe.data(),n))return false;
+                std::memcpy(reinterpret_cast<void*>(a),in,n);return true;};
+#endif
+            s.now=[]{return mod::nowMs();};
+            s.imageBase=sampler->base;
+            featHost=std::make_unique<mod::hotload::Host>(*featLoader,*featMemory,std::move(s),cargoCommand.parent_path(),mod::runStamp());
+        }
+        return featHost->command(verbArgs);
+    }
+#endif
     void note(const char* s) {
         menuEcho(s);
         diagnostic.Line(s);
@@ -9780,6 +9820,10 @@ struct Runtime final:ds::Transport {
                 tickLabTitans(now);
 #endif
                 tickAiTargetWatch(now);tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);tickBtAreas(now,gameContext);}
+#ifndef COOP_RELEASE
+            stage="feature module";stages.enter("feature module",mod::nowUs());
+            if(gameContext&&featHost)featHost->tick(mod::nowMs());
+#endif
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
 #ifdef MOD_FAKE_NETWORK
             // The fake world has no cargo calls, so nothing there takes puppet.cargo. It takes the one line whose effect is
@@ -9791,6 +9835,11 @@ struct Runtime final:ds::Transport {
 #endif
             if(cargoCreate&&gameContext&&commandWaiting(cargoCommand)) {
                 auto text=takeCommand(cargoCommand,"cargo");
+#ifndef COOP_RELEASE
+                // The feature module's loader and the module see the line first (featOffer); a line they take reaches
+                // no other handler. Here, between two module calls, is the reload's safe point on the game thread.
+                if(featOffer(text))text.clear();
+#endif
                 auto id=mod::puppet::parseCargoCommand(text,mod::runStamp());auto anchor=anchorNow();
                 auto give=mod::puppet::parseCargoCommand(text,mod::runStamp(),"give");
                 auto erase=mod::puppet::parseCargoCommand(text,mod::runStamp(),"delete");
