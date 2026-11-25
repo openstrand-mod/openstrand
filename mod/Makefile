@@ -67,19 +67,49 @@ build/hotload-host-test.exe: $(HOTLOAD_HOST_SRC) hotload.h hotload_host.h hotloa
 HOTLOAD_SO = build/modfeat-test-a.so build/modfeat-test-b.so build/modfeat-test-badabi.so build/modfeat-test-noattach.so
 HOTLOAD_DLL = build/modfeat-test-a.dll build/modfeat-test-b.dll build/modfeat-test-badabi.dll build/modfeat-test-noattach.dll
 .PHONY: hotload-test hotload-windows-test
-hotload-test: build/hotload-test build/hotload-host-test $(HOTLOAD_SO) build/modfeat.dll
+# The spawn registry held by the module across real reloads (hotload_spawn_test.cpp), and a module build that does not
+# park the registry when it goes (MUTANT_MODFEAT_REGISTRY_NOT_PARKED: the test must fail on it).
+HOTLOAD_SPAWN_SRC = hotload_spawn_test.cpp hotload_host.cpp hotload.cpp spawnfront.cpp spawnwire.cpp spawnreg.cpp
+HOTLOAD_SPAWN_HEADERS = hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h spawnreg.h spawnkinds.h trapopts.h assets.h
+HOTLOAD_SPAWN_MUTANTS = HOTLOAD_NO_TAKEBACK SPAWNFRONT_STALE SPAWNFRONT_LEND_NOTHING
+build/hotload-spawn-test: $(HOTLOAD_SPAWN_SRC) $(HOTLOAD_SPAWN_HEADERS) | build
+	$(CXX) $(FLAGS) $(HOTLOAD_SPAWN_SRC) -o $@ -ldl
+build/hotload-spawn-test.exe: $(HOTLOAD_SPAWN_SRC) $(HOTLOAD_SPAWN_HEADERS) | build
+	$(MINGW) $(WINFLAGS) $(HOTLOAD_SPAWN_SRC) -o $@
+NOTPARKED = build/mutant-modfeat-notparked
+$(NOTPARKED)/modfeat-test-a.so $(NOTPARKED)/modfeat-test-b.so $(NOTPARKED)/modfeat-test-noattach.so: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+	mkdir -p $(NOTPARKED)
+	$(MODFEAT_SO) -DMUTANT_MODFEAT_REGISTRY_NOT_PARKED $(if $(findstring noattach,$@),-DMODFEAT_TEST_NOATTACH,'-DMODFEAT_BUILD="$(if $(findstring -a.so,$@),A,B)"') $(MODFEAT_SRC) -o $@
+hotload-test: build/hotload-test build/hotload-host-test $(HOTLOAD_SO) build/modfeat.dll build/hotload-spawn-test $(NOTPARKED)/modfeat-test-a.so $(NOTPARKED)/modfeat-test-b.so $(NOTPARKED)/modfeat-test-noattach.so
 	./build/hotload-test
 	python3 -B mutants.py --sources "$(HOTLOAD_SRC)" --prefix build/mutant-hotload- $(HOTLOAD_MUTANTS) && echo KILLED $(words $(HOTLOAD_MUTANTS)) hotload mutants
 	./build/hotload-host-test build/hotload-host build .so > build/hotload-host.log || { tail -20 build/hotload-host.log; exit 1; }
 	tail -1 build/hotload-host.log
 	python3 -B mutants.py --sources "$(HOTLOAD_HOST_SRC)" --args "build/hotload-host-mutant build .so" --prefix build/mutant-hotload-host- HOTLOAD_KEEP_STAGED && echo KILLED MUTANT_HOTLOAD_KEEP_STAGED
+	./build/hotload-spawn-test build/hotload-spawn build .so > build/hotload-spawn.log || { tail -20 build/hotload-spawn.log; exit 1; }
+	tail -1 build/hotload-spawn.log
+	python3 -B mutants.py --sources "$(HOTLOAD_SPAWN_SRC)" --args "build/hotload-spawn-mutant build .so" --prefix build/mutant-hotload-spawn- $(HOTLOAD_SPAWN_MUTANTS) && echo KILLED $(words $(HOTLOAD_SPAWN_MUTANTS)) hotload spawn mutants
+	@if ./build/hotload-spawn-test build/hotload-spawn-notparked $(NOTPARKED) .so > build/hotload-spawn-notparked.log 2>&1; then echo "SURVIVED MUTANT_MODFEAT_REGISTRY_NOT_PARKED"; exit 1; fi; echo KILLED MUTANT_MODFEAT_REGISTRY_NOT_PARKED
 	$(MAKE) hotload-windows-test
-hotload-windows-test: build/hotload-host-test.exe $(HOTLOAD_DLL)
+hotload-windows-test: build/hotload-host-test.exe build/hotload-spawn-test.exe $(HOTLOAD_DLL)
 	@if [ -x /mnt/c/Windows/System32/cmd.exe ]; then \
 	  ./build/hotload-host-test.exe "$$(wslpath -w "$(CURDIR)/build/hotload-host-win")" "$$(wslpath -w "$(CURDIR)/build")" .dll > build/hotload-host-win.log 2>&1 || { tail -20 build/hotload-host-win.log; exit 1; }; \
 	  echo "windows: $$(tail -1 build/hotload-host-win.log)"; \
+	  ./build/hotload-spawn-test.exe "$$(wslpath -w "$(CURDIR)/build/hotload-spawn-win")" "$$(wslpath -w "$(CURDIR)/build")" .dll > build/hotload-spawn-win.log 2>&1 || { tail -20 build/hotload-spawn-win.log; exit 1; }; \
+	  echo "windows: $$(tail -1 build/hotload-spawn-win.log)"; \
 	else echo "SKIP hotload windows host test: no Windows interop"; fi
 test: hotload-test
+# The spawn registry across a reload, in one process (spawnfront_test.cpp): its wire form, and a registry lent to a module
+# and reloaded every few steps behaving step for step like the resident's own.
+SPAWNFRONT_SRC = spawnfront_test.cpp spawnfront.cpp spawnwire.cpp spawnreg.cpp
+SPAWNFRONT_MUTANTS = SPAWNWIRE_TIMES_LOST SPAWNFRONT_STALE SPAWNFRONT_LEND_NOTHING
+build/spawnfront-test: $(SPAWNFRONT_SRC) spawnfront.h spawnwire.h spawnreg.h spawnkinds.h trapopts.h assets.h modfeat_abi.h | build
+	$(CXX) $(FLAGS) $(SPAWNFRONT_SRC) -o $@
+.PHONY: spawnfront-test
+spawnfront-test: build/spawnfront-test
+	./build/spawnfront-test
+	python3 -B mutants.py --sources "$(SPAWNFRONT_SRC)" --prefix build/mutant-spawnfront- $(SPAWNFRONT_MUTANTS) && echo KILLED $(words $(SPAWNFRONT_MUTANTS)) spawn front mutants
+test: spawnfront-test
 # Test-only reload artifacts never enter all or the release archive.
 build/mod-hot-reload.dll: $(SRC) $(HEADERS) reload.h | build
 	$(MINGW) $(WINFLAGS) -DCOOP_TEST_HOT_RELOAD -shared $(SRC) -o $@ -lws2_32 -lbcrypt -lwinmm

@@ -175,7 +175,9 @@ bool Host::command(const std::string& verbArgs) {
 void Host::change(const std::function<void()>& what) {
     if(services_.beforeChange){try{services_.beforeChange();}catch(const std::exception& e){say(std::string("FEAT lend failed: ")+e.what());}}
     what();
+#ifndef MUTANT_HOTLOAD_NO_TAKEBACK
     if(services_.afterChange){try{services_.afterChange();}catch(const std::exception& e){say(std::string("FEAT take-back failed: ")+e.what());}}
+#endif
 }
 int Host::call(const std::string& service,const std::string& in,std::string& out) {
     out.clear();
