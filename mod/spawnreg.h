@@ -44,7 +44,7 @@ const char* name(State);
 struct Placement {std::string kind;Vec3 at{};uint32_t count=1;double spread=-1;Behaviour behaviour=Behaviour::Roam;float yaw=0;
     std::string owner="lab";   // spread < 0: the kind's default; owner: "lab", "tag:K" (a job trap), "editor"
     bool force=false;};        // lab only (`spawn ... force`, owner "lab"): a kind refused in this build is placed anyway, for probes
-struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0;uint64_t since=0,retry=0,releasing=0;};
+struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0,coming=0;uint64_t since=0,retry=0,releasing=0;};
 // One family's spawner, as the caller provides it.
 struct Backend {
     bool pooled=false;   // the registry streams the kind with a pool (load / loaded / unload); false: it is resident or the spawner loads itself
@@ -52,7 +52,8 @@ struct Backend {
     std::function<Result(const std::string& kind,std::string& why)> loaded;               // Ok once in; Waiting
     std::function<Result(const std::string& kind,std::string& why)> unload;               // given back (Ok), or why it waits
     std::function<Result(const Group&,std::vector<uint64_t>& members,std::string& why)> place;   // Ok with the members made
-    std::function<uint32_t(const Group&)> alive;                                           // members still alive
+    std::function<uint32_t(const Group&)> alive;                                           // members in the world now (live sc3: never one still queued)
+    std::function<uint32_t(const Group&)> coming;                                          // members not in the world yet but still coming (optional)
     std::function<Result(const Group&,std::string& why)> release;                          // every member of the group back
 };
 // loaded: no load, no Game Over, the porter in the world (a cutscene only waits). gameOver: a Game Over or an
@@ -109,6 +110,16 @@ template<class Owned,class Call> bool releaseOnly(std::vector<Owned>& owned,cons
     return left.empty();}
 template<class Owned> uint32_t stillOwned(const std::vector<Owned>& owned,const std::vector<uint64_t>& ids){
     uint32_t n=0;for(auto& o:owned)if(std::find(ids.begin(),ids.end(),uint64_t(o.id))!=ids.end())++n;return n;}
+// The same, counting only those whose actor is live in the world now (live: its actor and id; live sc3: a count of what
+// was made is not what the world holds).
+template<class Owned,class Live> uint32_t stillOwned(const std::vector<Owned>& owned,const std::vector<uint64_t>& ids,Live live){
+    uint32_t n=0;
+    for(auto& o:owned)if(std::find(ids.begin(),ids.end(),uint64_t(o.id))!=ids.end()){
+#ifndef MUTANT_SPAWNREG_ALIVE_UNCHECKED
+        if(!live(o.actor,o.id))continue;
+#endif
+        ++n;}
+    return n;}
 template<class Owned> std::vector<uint32_t> idsOf(const std::vector<Owned>& owned){std::vector<uint32_t> v;for(auto& o:owned)v.push_back(o.id);return v;}
 template<class Owned> std::vector<uint64_t> newIds(const std::vector<Owned>& owned,const std::vector<uint32_t>& before){
     std::vector<uint64_t> m;for(auto& o:owned)if(std::find(before.begin(),before.end(),o.id)==before.end())m.push_back(o.id);return m;}
@@ -133,6 +144,8 @@ private:
 std::optional<bool> parseHandsWatch(const std::string&,const std::string& stamp);
 // `huntnear STAMP` (lab): the nearest gazer already hunting brought 2 m from the porter (btareas.h huntNear).
 bool parseHuntNear(const std::string&,const std::string& stamp);
+// `scenefog off|on STAMP`: true for off (the placed fights' own weather kept off), false for on; nullopt: not this line.
+std::optional<bool> parseSceneFog(const std::string&,const std::string& stamp);
 enum class Verb:uint8_t {Spawn,Census,Despawn};
 struct Command {Verb verb=Verb::Census;Placement placement;std::optional<uint32_t> key,tag;bool all=false;};
 std::optional<Command> parse(const std::string&,const std::string& stamp);

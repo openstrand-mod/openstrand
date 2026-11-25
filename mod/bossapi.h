@@ -48,6 +48,10 @@ std::optional<Kind> kindNamed(const std::string&);
 enum class Behaviour:uint8_t {Hold,Roam,Toward};
 const char* name(Kind);const char* name(Behaviour);
 uint8_t catcherType(Kind);   // 3 titan, 2 whale, 0 octopus, 1 quad
+// PoolHeadroom: an arena is loaded with a pool for at least so many bosses of its kind (arenaload's MaxPool), so bosses
+// placed one at a time join without a reload (live sc3: a titan loaded with a pool of 1 left the next two queued while it
+// lived: a pool is read once when the unit is made). The ghost's is its own (pool 1).
+constexpr uint32_t PoolHeadroom=8;
 constexpr uint32_t KeyBase=0xf00000,MaxBosses=64;   // keys of the far fights (below the job driver's 0xfffff0); MaxBosses = multiboss::MaxFights
 constexpr double TitanSpread=30,WhaleSpread=80,OctopusSpread=40,QuadSpread=20,GhostSpread=20;   // default ring radius of a group (m), within the territory
 double defaultSpread(Kind);
@@ -93,6 +97,10 @@ public:
     bool loaded(Kind k)const{return loads_[size_t(k)].state==Load::Ready;}
     size_t alive(Kind)const;            // Spawning, Fighting or Releasing
     size_t queued(Kind)const;
+    // For the registry: whether the boss of a key is in the world now (its fight has its entity), or still coming
+    // (queued, its arena loading, asked).
+    bool present(uint32_t key)const;
+    bool coming(uint32_t key)const;
     bool busy()const;                   // a boss not gone or refused, or a load not given back
 private:
     struct Load {enum S:uint8_t {None,Loading,Ready,Unloading} state=None;uint32_t pool=0;uint64_t since=0,retry=0;bool stale=false;};
@@ -219,4 +227,26 @@ private:
     std::vector<std::pair<Vec3,uint64_t>> marks_;
 };
 size_t removeSpheresAt(const discovery::Sampler&,const std::vector<Vec3>& centres,const std::function<void(uint64_t at,const void*,size_t)>& poke);
+
+// ---- The fights' own weather (`scenefog off`) ----
+// A catcher fight's MsgEntityUpdate (0x2a56d30, at 0x2a57202..0x2a57235) renews a rain influence around its catcher
+// (0x2e14f60(W, component+0x1b8, P+0x20 + 1.0f, ..., owner the entity), the influence list game_offsets.md "Shared rain"
+// names) unless its parameter resource P (component+0x60, the territory's parameter) has IsDisableWeatherControl
+// (P+0xb7) set. With scenefog off, P+0xb7 of each placed fight's parameter that reads 0 is set to 1 and read back; it is
+// put back to 0 (only when it still reads 1) once no placed fight uses that parameter, at `scenefog on`, and never at a
+// world change (the objects are the old world's: forgotten). The game's own fights of a kind share its parameter while
+// a placed one runs. A rain influence lapses at its lifetime; whether the tar fog of a fight goes with the rain is for a
+// live run.
+constexpr uint64_t ParameterNoWeather=0xb7;
+class SceneFog {
+public:
+    void want(bool off){off_=off;}
+    bool off()const{return off_;}
+    // params: the placed fights' parameter resources now. The lines to log.
+    std::vector<std::string> step(const std::vector<uint64_t>& params,const std::function<bool(uint64_t at,uint8_t&)>& read,const std::function<void(uint64_t at,uint8_t)>& write);
+    void forget(){set_.clear();}
+    const std::vector<uint64_t>& set()const{return set_;}
+private:
+    bool off_=false;std::vector<uint64_t> set_;   // the parameters written 0 -> 1 here
+};
 }

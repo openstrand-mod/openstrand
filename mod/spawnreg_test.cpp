@@ -13,7 +13,7 @@ int failures=0;
 // The game as the registry sees it through the four backends.
 struct Game {
     std::vector<std::string> calls;std::map<std::string,uint32_t> pool;std::map<std::string,bool> in;std::set<uint64_t> actors;uint64_t next=100;
-    bool loadRefuses=false,placeWaits=false,releaseRefuses=false;size_t madeAtMost=1000;
+    bool loadRefuses=false,placeWaits=false,releaseRefuses=false,arriveLater=false;size_t madeAtMost=1000;std::set<uint64_t> coming;
     size_t count(const std::string& c)const{size_t n=0;for(const auto& x:calls)if(x==c)++n;return n;}
     Backend make(Family f){Backend b;b.pooled=f==Family::Human||f==Family::Mule;
         b.load=[this](const std::string& k,uint32_t n,std::string& why){calls.push_back("load "+k+" "+std::to_string(n));if(loadRefuses){why="no file";return Result::Refused;}pool[k]=n;in[k]=false;return Result::Ok;};
@@ -22,10 +22,11 @@ struct Game {
         b.place=[this,f](const Group& g,std::vector<uint64_t>& m,std::string& why){calls.push_back("place "+g.p.kind+" "+std::to_string(g.p.count));
             if(placeWaits){why="streaming";return Result::Waiting;}
             if((f==Family::Human||f==Family::Mule)&&(!pool.count(g.p.kind)||!in[g.p.kind])){why="not loaded";return Result::Refused;}
-            for(uint32_t i=0;i<g.p.count&&m.size()<madeAtMost;++i){m.push_back(next);actors.insert(next++);}
+            for(uint32_t i=0;i<g.p.count&&m.size()<madeAtMost;++i){m.push_back(next);if(arriveLater)coming.insert(next++);else actors.insert(next++);}
             if(m.size()<g.p.count){why="the pool is full";}
             return Result::Ok;};
         b.alive=[this](const Group& g){uint32_t n=0;for(auto a:g.members)n+=actors.count(a)?1:0;return n;};
+        b.coming=[this](const Group& g){uint32_t n=0;for(auto a:g.members)n+=coming.count(a)?1:0;return n;};
         b.release=[this](const Group& g,std::string& why){calls.push_back("release "+g.p.kind);if(releaseRefuses){why="busy";return Result::Refused;}for(auto a:g.members)actors.erase(a);return Result::Ok;};
         return b;}
 };
@@ -81,6 +82,15 @@ void registry(){
     {Run t;t.g.placeWaits=true;auto k=t.place("gazer",2);t.steps(80);CHECK(t.state(k)==State::Placing&&t.g.count("place gazer 2")>=2);
      t.steps(int(PlaceMs/100)+5);CHECK(t.state(k)==State::Refused&&t.r.groups().at(k).why=="streaming");}   // the last reason (hands: needs a hunting gazer)
     // Some made: the group is alive with what was made; all of them gone (beaten): the group is gone without a release.
+    // Members still coming (a boss queued behind its arena load, live sc3): not counted alive, the group not gone; one
+    // that vanishes is said.
+    {Run t;t.g.arriveLater=true;auto k=t.place("titan",2);t.steps(60);const auto& g=t.r.groups().at(k);
+     CHECK(t.state(k)==State::Alive&&g.alive==0&&g.coming==2&&t.r.census().find("0/2 alive, 2 coming")!=std::string::npos);
+     const uint64_t a=*t.g.coming.begin();t.g.coming.erase(a);t.g.actors.insert(a);t.steps(2);CHECK(g.alive==1&&g.coming==1);
+     t.g.coming.clear();t.steps(2);CHECK(t.state(k)==State::Alive&&g.alive==1&&g.why.find("1 of them gone")==0);
+     t.g.actors.clear();t.steps(2);CHECK(t.state(k)==State::Gone);}
+    {struct O{uint32_t id;uint64_t actor;};std::vector<O> owned{{1,0x10},{2,0x20},{3,0x30}};
+     CHECK(stillOwned(owned,{1,2})==2&&stillOwned(owned,{1,2},[](uint64_t actor,uint32_t){return actor!=0x20;})==1);}
     {Run t;t.g.madeAtMost=2;auto k=t.place("jellyfish",5);t.steps(60);CHECK(t.state(k)==State::Alive&&t.r.groups().at(k).alive==2&&t.r.groups().at(k).why.find("2 of 5")==0);
      t.g.actors.clear();t.steps(2);CHECK(t.state(k)==State::Gone&&t.g.count("release jellyfish")==0);}
     // A release that waits is tried again.
@@ -136,6 +146,7 @@ void lines(){
     {auto c=parse("spawn soldier 4 -5.5 6 7 yaw 90 tag 12 run","run");CHECK(c&&c->placement.yaw==90&&c->tag==12u&&c->placement.owner=="tag:12");}
     {auto c=parse("spawn ghost 1 0 0 0 run","run");CHECK(c&&c->placement.kind=="ghost"&&!c->placement.force);}   // a refused kind parses: place() says why
     {auto c=parse("spawn ghost 1 0 0 0 force run","run");CHECK(c&&c->placement.force);}
+    CHECK(parseSceneFog("scenefog off run","run")==true&&parseSceneFog("scenefog on run","run")==false&&!parseSceneFog("scenefog dim run","run")&&!parseSceneFog("scenefog off","run"));
     CHECK(parseHuntNear("huntnear run","run")&&!parseHuntNear("huntnear 1 run","run")&&!parseHuntNear("huntnear","run"));
     CHECK(parseHandsWatch("handswatch on run","run")==true&&parseHandsWatch("handswatch off run","run")==false&&!parseHandsWatch("handswatch maybe run","run")&&!parseHandsWatch("handswatch on","run"));
     // force: the lab's own placement of a refused kind (for probes); never a job trap's, never without it.

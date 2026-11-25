@@ -150,7 +150,10 @@ bool Registry::stepKind(const std::string& kind,const Backend& b,uint64_t now){
         std::vector<uint64_t> members;const auto r=b.place(g,members,why);
         if(r==Result::Ok){
             if(members.empty()){g.state=State::Refused;g.why="none made: "+why;return true;}
-            g.members=members;g.alive=uint32_t(members.size());g.state=State::Alive;
+            g.members=members;g.state=State::Alive;
+            g.alive=b.alive?std::min<uint32_t>(b.alive(g),uint32_t(members.size())):uint32_t(members.size());
+            g.coming=b.coming?std::min<uint32_t>(b.coming(g),uint32_t(members.size())-g.alive):0;
+            if(!g.alive&&!g.coming)g.alive=uint32_t(members.size());   // a backend that reads them only from the next tick
             g.why=members.size()<g.p.count?std::to_string(members.size())+" of "+std::to_string(g.p.count)+" made"+(why.empty()?std::string():": "+why):std::string();
             return true;}
         if(r==Result::Refused||now-g.since>PlaceMs){g.state=State::Refused;
@@ -197,8 +200,15 @@ void Registry::step(const Look& look,uint64_t now){
         if(g.state!=State::Alive)continue;
         const auto* k=spawnkinds::find(g.p.kind);const Backend& b=backends_[size_t(k->family)];
         if(!b.alive)continue;
+        const uint32_t before=g.alive+g.coming;
         g.alive=std::min<uint32_t>(b.alive(g),uint32_t(g.members.size()));
-        if(!g.alive){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";}}
+        g.coming=b.coming?std::min<uint32_t>(b.coming(g),uint32_t(g.members.size())-g.alive):0;
+#ifndef MUTANT_SPAWNREG_COMING_GONE
+        if(!g.alive&&!g.coming){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";}
+#else
+        if(!g.alive){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";}
+#endif
+        else if(g.alive+g.coming<before)g.why=std::to_string(before-g.alive-g.coming)+" of them gone (beaten, or their fight ended)";}
     std::vector<std::string> kinds;
     for(const auto& [key,g]:groups_)if(live(g.state)&&std::find(kinds.begin(),kinds.end(),g.p.kind)==kinds.end())kinds.push_back(g.p.kind);
     for(const auto& [kind,l]:loads_)if(std::find(kinds.begin(),kinds.end(),kind)==kinds.end())kinds.push_back(kind);
@@ -213,7 +223,7 @@ std::string Registry::census()const{
     for(const auto& [key,g]:groups_){
         if(!live(g.state)&&++shown>32)continue;   // the 32 last ended groups at most
         o<<"SPAWNREG "<<key<<" "<<g.p.kind<<" x"<<g.p.count<<" "<<name(g.state);
-        if(g.state==State::Alive||g.state==State::Releasing)o<<" "<<g.alive<<"/"<<g.members.size()<<" alive";
+        if(g.state==State::Alive||g.state==State::Releasing)o<<" "<<g.alive<<"/"<<g.members.size()<<" alive"<<(g.coming?", "+std::to_string(g.coming)+" coming":std::string());
         o<<" at "<<where(g.p.at)<<" ("<<spawnkinds::behaviourName(g.p.behaviour)<<", spread "<<g.p.spread<<") owner "<<g.p.owner<<(g.why.empty()?std::string():": "+g.why)<<"\n";}
     if(groups_.empty()&&loads_.empty())o<<"SPAWNREG nothing placed\n";
     if(slotsText)o<<"SPAWNREG "<<slotsText()<<"\n";
@@ -228,6 +238,11 @@ std::optional<bool> parseHandsWatch(const std::string& line,const std::string& s
 bool parseHuntNear(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
     return w.size()==2&&!stamp.empty()&&w[0]=="huntnear"&&w[1]==stamp;
+}
+std::optional<bool> parseSceneFog(const std::string& line,const std::string& stamp){
+    std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
+    if(w.size()!=3||stamp.empty()||w[0]!="scenefog"||w[2]!=stamp||(w[1]!="off"&&w[1]!="on"))return std::nullopt;
+    return w[1]=="off";
 }
 std::optional<Command> parse(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);

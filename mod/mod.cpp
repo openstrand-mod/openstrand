@@ -923,12 +923,14 @@ struct Runtime final:ds::Transport {
     // sphere"): the centre of each placed fight's territory is kept while it fights and a minute after (bossapi.h
     // PlacedSpheres); a cleared sphere there is taken out. Forgotten at a world change.
     mod::bossapi::PlacedSpheres placedSpheres;uint64_t placedSpheresAt=0,placedSpheresPorter=0;
+    mod::bossapi::SceneFog sceneFog;   // `scenefog off`: the placed fights' own rain kept off (bossapi.h SceneFog)
 #ifndef MOD_FAKE_NETWORK
     void tickPlacedSpheres(uint64_t now){
         if(!sampler||now<placedSpheresAt)return;placedSpheresAt=now+250;
         namespace mb=mod::multiboss;
         const auto going=worldGoing();const uint64_t porter=anchorNow().entity;
-        if(going.first||going.second||porter!=placedSpheresPorter){placedSpheres.forget();placedSpheresPorter=porter;return;}
+        if(going.first||going.second||porter!=placedSpheresPorter){placedSpheres.forget();sceneFog.forget();placedSpheresPorter=porter;return;}
+        std::vector<uint64_t> params;
         uint64_t C=0,array=0;int32_t n=0;
         if(sampler->read(sampler->base+mb::CatcherSlot,&C,8)&&C&&sampler->read(C+mb::Records,&n,4)&&n>0&&n<=int32_t(mb::MaxRecords)&&sampler->read(C+mb::RecordArray,&array,8)&&array)
             for(const auto& [key,b]:bosses.bosses()){
@@ -936,7 +938,9 @@ struct Runtime final:ds::Transport {
                 const uint32_t id=it->second.fight.id&mb::NoActor;
                 for(int32_t i=0;i<n;++i){const uint64_t r=array+uint64_t(i)*mb::RecordSize;uint32_t rid=0;uint64_t T=0;uint8_t ended=1;mod::bossapi::Vec3 c{};
                     if(!sampler->read(r+mb::RecordId,&rid,4)||(rid&mb::NoActor)!=id||!sampler->read(r+mb::RecordEnded,&ended,1)||ended||!sampler->read(r+mb::RecordTerritory,&T,8)||!T)continue;
-                    if(sampler->read(T+mod::bossapi::TerritoryCentre,c.data(),24)&&std::isfinite(c[0])&&std::isfinite(c[1]))placedSpheres.mark(c,now);}}
+                    if(sampler->read(T+mod::bossapi::TerritoryCentre,c.data(),24)&&std::isfinite(c[0])&&std::isfinite(c[1]))placedSpheres.mark(c,now);
+                    if(const uint64_t P=mb::parameterOf(*sampler,T))params.push_back(P);}}
+        for(const auto& row:sceneFog.step(params,[this](uint64_t at,uint8_t& v){return sampler->read(at,&v,1);},[](uint64_t at,uint8_t v){*reinterpret_cast<volatile uint8_t*>(at)=v;}))note(row.c_str());
         const auto centres=placedSpheres.centres(now);
         if(const size_t k=mod::bossapi::removeSpheresAt(*sampler,centres,[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);})){
             placedSpheres.taken+=k;note(("BOSSAPI took out "+std::to_string(k)+" cleared sphere(s) at a placed fight's point (spawnable there again)\n").c_str());}}
@@ -1156,9 +1160,10 @@ struct Runtime final:ds::Transport {
                 p.behaviour=g.p.behaviour==sr::Behaviour::Hold?ba::Behaviour::Hold:g.p.behaviour==sr::Behaviour::Toward?ba::Behaviour::Toward:ba::Behaviour::Roam;
                 for(auto key:bosses.place(p,why))m.push_back(key);
                 return m.empty()?R::Refused:R::Ok;};
-            b.alive=[this](const sr::Group& g){uint32_t n=0;
-                for(auto key:g.members){auto it=bosses.bosses().find(uint32_t(key));if(it!=bosses.bosses().end())n+=it->second.state!=ba::State::Gone&&it->second.state!=ba::State::Refused;}
-                return n;};
+            // In the world: a boss whose fight has its entity (the Director checks its record every tick); coming: queued
+            // behind its arena load or asked (live sc3: two queued titans were counted alive).
+            b.alive=[this](const sr::Group& g){uint32_t n=0;for(auto key:g.members)n+=bosses.present(uint32_t(key));return n;};
+            b.coming=[this](const sr::Group& g){uint32_t n=0;for(auto key:g.members)n+=bosses.coming(uint32_t(key));return n;};
             b.release=[this](const sr::Group& g,std::string&){std::string why;for(auto key:g.members)bosses.release(uint32_t(key),why);return R::Ok;};   // the Director ends them
             spawnReg.backend(sr::Family::Boss,b);}
         {   // Soldiers, Higgs, guns, launchers, planes: humanload's stream (pool N), then warriorat / higgsat / humanat.
@@ -1227,8 +1232,11 @@ struct Runtime final:ds::Transport {
             b.alive=[this](const sr::Group& g){
                 const auto k=hl::kindNamed(g.p.kind);if(!k)return uint32_t(0);
                 const auto f=hl::family(*k);
-                return f==hl::Family::Soldier?stillOwned(warriorMade.owned,g.members):f==hl::Family::Higgs?stillOwned(higgsMade.owned,g.members)
-                    :f==hl::Family::Cliff?stillOwned(cliffMade.owned,g.members):stillOwned(actorMade.owned,g.members);};
+                // Only an actor live in the world now counts (its live byte +0x20, its id at +8).
+                auto live=[this](uint64_t actor,uint32_t id){uint8_t on=0;uint32_t now=0;
+                    return actor&&sampler->read(actor+sp::ActorLive,&on,1)&&on&&sampler->read(actor+8,&now,4)&&(now&sp::NoActor)==(id&sp::NoActor);};
+                return f==hl::Family::Soldier?stillOwned(warriorMade.owned,g.members,live):f==hl::Family::Higgs?stillOwned(higgsMade.owned,g.members,live)
+                    :f==hl::Family::Cliff?stillOwned(cliffMade.owned,g.members,live):stillOwned(actorMade.owned,g.members,live);};
             b.release=[this](const sr::Group& g,std::string& why){
                 const auto k=hl::kindNamed(g.p.kind);if(!k)return R::Ok;
                 const auto f=hl::family(*k);bool done=true;
@@ -9232,7 +9240,12 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
                 if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
-                if(mod::spawnreg::parseHuntNear(text,mod::runStamp())){
+                if(const auto fog=mod::spawnreg::parseSceneFog(text,mod::runStamp())){
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("SCENEFOG refused: needs puppet_probe (the lab's command files)\n");
+                    else{sceneFog.want(*fog);placedSpheresAt=0;
+                        note(*fog?"SCENEFOG off: each placed fight's parameter gets IsDisableWeatherControl (+0xb7) while it fights: its own rain is not renewed\n"
+                                 :"SCENEFOG on: the placed fights' parameters get their own weather back\n");}}
+                else if(mod::spawnreg::parseHuntNear(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("HUNTNEAR refused: needs puppet_probe (the lab's command files)\n");
                     else if(sampler&&cache.available){auto g=btAreasGate(gameContext);
                         const mod::btareas::Vec3 porter{cache.local.position[0],cache.local.position[2],cache.local.position[1]};   // presence axes to the game's
