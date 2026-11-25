@@ -12735,6 +12735,18 @@ game. Live sc2 (2026-11-25): a roaming octopus and quad went straight to the por
   seventeen actor classes share (the Higgs's among them). It now changes only the catcher actor class's slot
   (`0x3daf3e8 + 0x10`, the class whose `+0xb8` is the catcher actor setup `0x2a0db30`): every other class still
   calls `0x22f8aa0`, whose bytes stay as built, and an actor not of that class is never held.
+- Live sc5 (2026-11-25), QUADTRACE: the clamped actor's place stayed on the 10 m circle (`actor+0x28` at 1168,330 by
+  the point 1176,336) while the quad's body walked 29 m toward the porter: in this run the body did not follow the
+  actor. One more writer of the entity's place is `0x22e97f0(component, &transform)` (owner `*(component+0x48)`, store
+  `0x22e988f`), called by fifteen sites (one catcher notify handler, `0x2a30d3e`); whether it moves the quad is not
+  read. A held octopus or quad whose body is beyond its radius is now put back on its circle each tick through the
+  entity setter `0x22dff80` (`bossapi::putBack`, `placeAt`).
+- The quad's fight ended again (sc5, ch3) after the porter was moved 100 to 200 m. Its territory's radius is 140 m
+  (the titans' 400, the whale's 200, the octopus's 260: those kept their fights). The three game-wide end callers of
+  `0x2a6cf20` (`0x2a91201`, `0x2a9586e`, `0x2ae5c1d`) send to every fight (`-1`), so they did not end the quad's
+  alone; the quad's own end condition is not found. A held quad whose fight the game ends with the porter more than
+  100 m from its point is asked again at its point 10 s after its territory is dropped; a despawn, or an end with the
+  porter near (beaten), is final.
 - The held radius is now per boss: 10 m by default for every held kind (the whale's 80 m let it sit by the porter in
   sc3), `hold R` or `radius M` on the `bossplace` line.
 - The quad's fight in sc3 ended about 30 s after the porter was moved (`RIDE goto`); whether the game ended it for the
