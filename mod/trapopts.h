@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 namespace mod::trapopts {
-enum class Type : uint8_t { Enum, Int, Bool, Id };
+enum class Type : uint8_t { Enum, Int, Bool, Id, Name };   // Name: a player's name, 1..24 of A-Z a-z 0-9 _ - .
 struct Def {
     const char* name;       // "formation", or "group.member" (written as {"group": {"member": ...}} in a job)
     Type type;
@@ -64,8 +64,9 @@ inline const Def* table(size_t& n){
         {"respawn.times",Type::Int,"",1,1000,nullptr,"","at most so many times (1 when only respawn.seconds is given)",""},
         {"wave.count",Type::Int,"",2,100,nullptr,"","so many waves of the group, one after the other",""},
         {"wave.every",Type::Int,"",1,3600,nullptr,"","seconds between waves (30 when only wave.count is given)",""},
-        {"games",Type::Enum,"each|trigger|nearest|rival",0,0,nullptr,"","which players' games make it",""},
-        {"range",Type::Int,"",10,5000,"300","","a convoy member's game makes it within this distance (m)",""},
+        {"games",Type::Enum,"all|trigger|player|host|nearest|rival",0,0,nullptr,"","which players' games make it (all: every member near; trigger: the one who set it off; player: the one named; host: the convoy's starter)",""},
+        {"player",Type::Name,"",0,0,nullptr,"","games=player: the player's name",""},
+        {"range",Type::Int,"",10,5000,"300","","games=all: a member's game makes it within this distance (m)",""},
         {"style",Type::Enum,"instant|native",0,0,nullptr,"","appears at once, or the game's own way",""},
         {"preload",Type::Enum,"job|trigger|off",0,0,nullptr,"","when its files load",""},
     };
@@ -116,7 +117,11 @@ inline std::string normal(const Def& d,const std::string& v,std::string& norm){
         return name+" must be true or false";
     case Type::Id:
         if(!idText(v))return name+" must be an id: 1 to 16 of a-z, 0-9, _ and -";
-        norm=v;return {};}
+        norm=v;return {};
+    case Type::Name:{
+        bool ok=!v.empty()&&v.size()<=24;for(char c:v)ok&=(c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.';
+        if(!ok)return name+" must be a player's name: 1 to 24 of A-Z, a-z, 0-9, _, - and .";
+        norm=v;return {};}}
     return name+": unknown type";
 }
 struct Options {
@@ -149,6 +154,7 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
     if(o.has("move.radius")&&b!=spawnkinds::Behaviour::Hold)return "move.radius is for hold";
     if(o.has("move.route")!=(o.get("move.mode")=="route"))return "move.mode route and move.route go together";
     if(o.has("wave.every")&&!o.has("wave.count"))return "wave.every needs wave.count";
+    if(o.has("player")!=(o.get("games")=="player"))return "games player and player (the name) go together";
     if(paths&&o.has("move.route")){bool found=false;for(auto& p:*paths)found|=p==o.get("move.route");
         if(!found)return "move.route: path "+o.get("move.route")+" does not exist";}
     return {};
@@ -170,6 +176,8 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name=="ground")built=value=="keep"&&listed("gazer,jellyfish,btarea,cliff,cliff_ww2,cliff_vn",kind);
         else if(name=="weather")built=value=="off"&&listed("titan,whale,octopus,quad,ghost",kind);
         else if(name.rfind("until.",0)==0||name.rfind("respawn.",0)==0||name.rfind("wave.",0)==0)built=true;
+        else if(name=="games")built=value!="nearest"&&value!="rival";   // the job glue's (jobrunner.h Glue: which games make it)
+        else if(name=="player"||name=="range")built=true;
         else if(name=="yaw")built=listed("gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,tank,plane_ww1,plane_ww2,plane_vn",kind);
         if(!built){const Def* d=find(name);
             const bool other=name=="move.radius"||name=="ground"||name=="weather"||name=="yaw";
@@ -190,7 +198,7 @@ inline std::string word(Options& o,const std::string& w,bool& was){
 inline std::string json(const Options& o){
     if(o.empty())return {};
     std::string s="{",open;
-    auto value=[](const Def& d,const std::string& v){return d.type==Type::Int||d.type==Type::Bool?v:"\""+v+"\"";};
+    auto value=[](const Def& d,const std::string& v){return d.type==Type::Int||d.type==Type::Bool?v:"\""+v+"\"";};   // ids, names, enums: no character to escape
     for(size_t i=0;i<o.set.size();++i){
         const auto& [name,v]=o.set[i];const Def* d=find(name);if(!d)continue;
         const size_t dot=name.find('.');const std::string g=dot==std::string::npos?"":name.substr(0,dot);

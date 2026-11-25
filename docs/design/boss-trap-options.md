@@ -337,7 +337,10 @@ Built in this order; each step makes the steps after it usable in Strandbox and 
    with "beaten" kept apart from "despawned". S to M. In development (2026-11-25): `until.seconds`, `until.far`,
    `until.after` run, `respawn.*`, `wave.count`/`wave.every`, the `cleared` condition and a spawn trap's `defeat`.
 4. **Co-op.** `games each|nearest|rival` for every kind (each game its own keyed boss fight), the same places in every
-   game through the job-scoped key, then one shared boss life for open-world fights. M to L.
+   game through the job-scoped key, then one shared boss life for open-world fights. M to L. In development
+   (2026-11-25): `games all|trigger|host|player`, one shared boss life, cleared once and despawn for the convoy through
+   the convoy's JobEvents ([jobs.md](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync)); `nearest` and
+   `rival` not built; members on the same ring, each game's own ground.
 5. **Hold that holds.** The whale in its attack, the quad's body writer, the octopus's actor, then the ghost; the hold
    radius in the job format. L.
 6. **Routes and follow.** Patrol routes recorded in Strandbox (`paths`); the titan walks its own route (T2); MULEs and
@@ -445,6 +448,7 @@ extension points, built so that a new family is an addition, not a redesign:
 | `mod/trapopts.h` | Each option names its family: `""` any asset (formation, facing, ground, lifetime, respawn, games, style, preload), `"enemy"` (movement, targeting, awareness, difficulty, kind options) | Options of its own family (variant, level, owner, ...); the shared ones apply unchanged |
 | `mod/spawnreg.h` | `Placement.kind` names the asset; one `Backend` per spawner family | A `Backend` for its spawner (the mod's structure placement), registered like the others |
 | Job format | The `spawn` action's `kind` is the asset's name; `options`, `paths` and triggers are shared | Its asset names; a new action name only if its document fields differ |
+| Co-op sync | A convoy's trap is one trap in every game: `games`, and the JobEvents TrapCleared and TrapGone by trigger; TrapLife for boss members | Nothing for placement, clear and give-back; a life only if its assets have one |
 | Strandbox | The Spawn rows' picker lists `assets::count()` / `assets::at()`; **Spawn option** lists the options the asset takes | Its rows appear in the same picker |
 
 Not built: any structure or prop family. Placing structures along a line also needs the line's points as placement
