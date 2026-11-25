@@ -79,8 +79,26 @@ void anchorChecks(){
     CHECK(seen.vtable==Mem::B+NotifyVtable&&seen.hash==OverridePosition&&seen.payload==1&&seenPos[0]==500&&seenPos[1]==600&&seenPos[2]==40&&seenBasis0==1.f&&whaleAnchored(s,Mem::E)==1);
     CHECK(whaleAnchor(s,Mem::E,{500,600,40},false,send).empty()&&seen.payload==0&&seen.transform==0&&whaleAnchored(s,Mem::E)==0);
     take=false;CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("did not take")!=std::string::npos);take=true;
+    // placeAt: the setter's prologue checked, the entity's own basis kept, the point as position, read back.
+    {const uint8_t head[]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00};
+     for(size_t i=0;i<sizeof head;++i)m.m[Mem::B+SetTransform+i]=head[i];
+     float basis0=0;auto set=[&](uint64_t e,const Transform* tr){for(int i=0;i<3;++i)m.put<double>(e+EntityPosition+8*uint64_t(i),tr->position[i]);basis0=tr->basis[0];};
+     CHECK(placeAt(s,Mem::E,{1211,315,149},set).empty()&&m.get<double>(Mem::E+EntityPosition)==1211&&basis0==1.f);
+     CHECK(placeAt(s,Mem::E,{1211,315,149},[](uint64_t,const Transform*){}).empty());   // already there: reads back
+     CHECK(placeAt(s,Mem::E,{900,315,149},[](uint64_t,const Transform*){}).find("read the point back")!=std::string::npos);
+     m.m[Mem::B+SetTransform+2]=0;CHECK(placeAt(s,Mem::E,{1,2,3},set).find("differs")!=std::string::npos);}
     m.m[Mem::B+OverrideHandler+3]=0x14;CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("differs")!=std::string::npos);m.m[Mem::B+OverrideHandler+3]=0x13;
     m.object(W,0x3e00100);m.put<uint64_t>(W+0x48,Mem::E);CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("DSCatcherWhaleComponent")!=std::string::npos);
+}
+// The quad trace: armed at the first frame, a line for each move over 0.5 m with the changed fields, a verdict at the end.
+void quadChecks(){
+    QuadTrace t;QuadFrame f;f.entity=true;f.component=true;f.record=true;f.comp.assign(16,0);f.rec.assign(4,0);f.pos[0]=1170;f.pos[1]=337;
+    CHECK(t.step(f,1000).size()==1);                        // armed
+    f.pos[0]=1171;f.comp[3]=7;f.actor=true;f.actorPos[0]=1171;f.actorPos[1]=337;auto l=t.step(f,1050);
+    CHECK(l.size()==1&&l[0].find("moved 1.00 m")!=std::string::npos&&l[0].find("+0x18")!=std::string::npos&&l[0].find("(= entity)")!=std::string::npos);
+    f.pos[0]=1171.2;CHECK(t.step(f,1100).empty());          // under 0.5 m: no line
+    f.pos[0]=1175;f.comp[3]=8;f.actorPos[0]=1175;t.step(f,1150);
+    auto end=t.step(f,1000+QuadTrace::WindowMs);CHECK(t.done()&&end.size()==1&&end[0].find("outside both clamp sites")!=std::string::npos&&end[0].find("actor's transform")!=std::string::npos&&end[0].find("+0x18 (2)")!=std::string::npos);
 }
 void checks(){
     // Three titans that hold: one load with a pool of three, then one spawn per tick, each fighting once it has an entity.
@@ -213,4 +231,4 @@ void spheres(){
     PlacedSpheres p;p.mark({700,252,160},1000);p.mark({700.4,252,160},2000);CHECK(p.centres(2000).size()==1);
     CHECK(p.centres(2000+SphereKeepMs).size()==1&&p.centres(2001+SphereKeepMs).empty());
 }
-int main(){checks();anchorChecks();ghostTrace();spheres();if(failures)return 1;std::puts("boss API tests passed");}
+int main(){checks();quadChecks();anchorChecks();ghostTrace();spheres();if(failures)return 1;std::puts("boss API tests passed");}

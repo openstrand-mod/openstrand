@@ -135,6 +135,11 @@ std::string anchorPins(const discovery::Sampler&);
 // the point as position), sends it, and checks it was taken (+0x8) and that W+0x158 reads `on` (and W+0xa0's x, y the
 // point's). "" when done, else why.
 std::string whaleAnchor(const discovery::Sampler&,uint64_t entity,const Vec3& at,bool on,const std::function<void(uint64_t,NotifyMessage*)>& send);
+// A held octopus or quad is placed at its point once when it is held (live ch2: the octopus sat where its fight put it,
+// 20 m from the porter, and never moved again, so no clamp ever saw a write): the engine's entity transform setter
+// 0x22dff80(E, &transform) with the entity's own basis and the point as position. "" when done, else why.
+constexpr uint64_t SetTransform=0x22dff80;
+std::string placeAt(const discovery::Sampler&,uint64_t entity,const Vec3& at,const std::function<void(uint64_t,const Transform*)>& set);
 int whaleAnchored(const discovery::Sampler&,uint64_t entity);
 
 // ---- The lab lines ----
@@ -173,6 +178,27 @@ private:
     bool armed_=false,gone_=false,done_=false,sawEnded_=false,idZeroed_=false,endSent_=false,timerDone_=false,managerFlag_=false,
         entityFirst_=false,actorDead_=false,slotBack_=false;
     uint64_t start_=0,goneAt_=0;unsigned frames_=0,lines_=0;GhostFrame last_{};
+};
+
+// ---- A held quad's writer (live ch1/ch2: held, it still circled the porter; neither clamp site saw a write) ----
+// QuadFrame is one frame's read (read only): the entity's position E+0xc8, the fight's actor (the quad unit's actor with
+// the fight's id) and its position +0x28, the quad component (DSCatcherQuadComponent, descriptor 0x4c01a80) and the
+// fight record as qwords, the clamp's count and the porter. QuadTrace logs, for WindowMs after the hold, every frame the
+// entity moved more than MoveM: old and new place, the clamp's count, the porter's distance, the actor's place, and
+// which qwords of the component and the record changed; then a verdict naming the candidate writer.
+constexpr uint64_t QuadComponentType=0x4c01a80,QuadComponentBytes=0x400,ActorPositionField=0x28;
+struct QuadFrame {bool entity=false,actor=false,component=false,record=false;double pos[3]{},actorPos[3]{};double porter[3]{};
+    uint64_t clamp=0;std::vector<uint64_t> comp,rec;};
+QuadFrame readQuadFrame(const discovery::Sampler&,uint64_t entity,uint32_t id,const Vec3& porter,uint64_t clamp);
+class QuadTrace {
+public:
+    static constexpr uint64_t WindowMs=10000;static constexpr double MoveM=0.5;static constexpr unsigned MaxLines=400;
+    std::vector<std::string> step(const QuadFrame&,uint64_t now);   // lines to log; the verdict once the window ends
+    bool done() const {return done_;}
+    std::string verdict() const;
+private:
+    bool armed_=false,done_=false;uint64_t start_=0;unsigned moves_=0,lines_=0,actorLed_=0,clampMoves_=0,frames_=0;QuadFrame last_{};
+    std::map<uint64_t,unsigned> compHits_,recHits_;
 };
 
 // ---- Placed fights leave no cleared sphere (live gt3: a second ghost at the same point was refused "inside a cleared
