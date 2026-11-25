@@ -203,6 +203,13 @@ std::optional<MembersAsk> parseMembers(const std::string& line,const std::string
     if(w[1]!="tag")return std::nullopt;
     auto k=key(w[2]);if(!k||*k>spawnreg::TagMax)return std::nullopt;a.by=MembersAsk::Tag;a.n=*k;return a;
 }
+bool readsActor(spawnreg::State s){
+#ifndef MUTANT_MSTATE_GONE_MEMBERS
+    return s!=spawnreg::State::Gone&&s!=spawnreg::State::Refused;
+#else
+    (void)s;return true;
+#endif
+}
 std::vector<uint32_t> selected(const std::map<uint32_t,spawnreg::Group>& groups,const MembersAsk& a,uint32_t firstKey){
     if(a.by==MembersAsk::All)return selected(groups,Ask{},firstKey);
     if(a.by==MembersAsk::Key){Ask k;k.all=false;k.key=a.n;return selected(groups,k,firstKey);}

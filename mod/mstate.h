@@ -123,6 +123,10 @@ struct MembersAsk {enum By:uint8_t {All,Key,Tag} by=All;uint32_t n=0;};
 std::optional<MembersAsk> parseMembers(const std::string&,const std::string& stamp);
 // The groups it shows: all: as mstate all; a key: that one; a tag: every group of that job trap (owner "tag:K").
 std::vector<uint32_t> selected(const std::map<uint32_t,spawnreg::Group>&,const MembersAsk&,uint32_t firstKey);
+// Whether a member of a group in this state (all but gone and refused) is looked up among the spawners' owned actors. A gone (or refused)
+// group's members read the group's state and nothing else: an id the game hands out again names another group's
+// actor (live mx4: after `despawn all` a gone Higgs group's member read the next group's Higgs, alive).
+bool readsActor(spawnreg::State);
 
 // ---- porterstate: the porter as one JSON object ----
 //   porterstate STAMP  ->  `PORTER {"position":[x,y,z],"blood":{"current","full"},"alive","down","caught","caught_seen",

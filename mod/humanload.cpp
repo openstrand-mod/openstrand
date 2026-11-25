@@ -866,8 +866,15 @@ bool cliffRelease(const discovery::Sampler& s,CliffState& cs,const CliffApi& api
     bool all=true;
     for(size_t i=cs.owned.size();i-->0;){const auto o=cs.owned[i];
 #ifndef MUTANT_HUMANLOAD_CLIFF_OWNED
-        if(api.find(o.id)!=o.actor||rva(s,o.actor)!=CliffActorVtable||get<uint64_t>(s,o.actor+sp::ActorUnit)!=o.unit){
+        // The same id in a reused slot with another locator is another Cliff now (live mx4 with Higgs): never released here.
+        if(api.find(o.id)!=o.actor||rva(s,o.actor)!=CliffActorVtable||get<uint64_t>(s,o.actor+sp::ActorUnit)!=o.unit
+           ||(o.locator&&get<uint64_t>(s,o.actor+ActorLocator)!=o.locator)){
+            if(o.locator&&get<uint64_t>(s,o.actor+ActorLocator)!=o.locator&&type(s,o.locator)==CliffLocatorType&&get<Uuid>(s,o.locator+8)==o.locatorKey&&api.destroyLocator)api.destroyLocator(o.locator);
             log("HUMANLOAD cliffrelease: id "+hex(o.id)+" no longer names the actor made here: nothing released, forgotten\n");cs.owned.erase(cs.owned.begin()+std::ptrdiff_t(i));continue;}
+#endif
+#ifndef MUTANT_HUMANLOAD_CLIFF_SET
+        // His release erases his rows of the game's locator set unchecked (bodypool.h, live mx4): all must be there.
+        if(const auto why=bodypool::releasable(s,o.actor);!why.empty()){all=false;log("HUMANLOAD cliffrelease: id "+hex(o.id)+" NOT released: "+why+"; still owned\n");continue;}
 #endif
         const bool ok=api.release(o.id)&&!api.find(o.id)&&get<uint8_t>(s,o.actor+sp::ActorLive,1)==0;
         // His own locator: its actor bookkeeping cleared and given back, only while it is still the one made for him.
@@ -1003,6 +1010,9 @@ bool actorsRelease(const discovery::Sampler& s,std::optional<Kind> kind,ActorSta
 #ifndef MUTANT_HUMANLOAD_ACTOR_OWNED
         if(api.find(o.id)!=o.actor||rva(s,o.actor)!=actorVtable(family(o.kind))||get<uint64_t>(s,o.actor+sp::ActorUnit)!=o.unit){
             log("HUMANLOAD humanrelease: id "+hex(o.id)+" no longer names the actor made here: nothing released, forgotten\n");as.owned.erase(as.owned.begin()+std::ptrdiff_t(i));continue;}
+#endif
+#ifndef MUTANT_HUMANLOAD_ACTOR_SET
+        if(const auto why=bodypool::releasable(s,o.actor);!why.empty()){all=false;log("HUMANLOAD humanrelease: id "+hex(o.id)+" NOT released: "+why+"; still owned\n");continue;}
 #endif
         if(api.release(o.id)&&!api.find(o.id)&&get<uint8_t>(s,o.actor+sp::ActorLive,1)==0){
             if(o.locator&&type(s,o.locator)==GunLocatorType&&get<Uuid>(s,o.locator+8)==o.locatorKey){

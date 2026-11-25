@@ -3318,9 +3318,21 @@ void higgsLocatorGone(const discovery::Sampler& s,uint64_t b,const WarriorOwned&
 // Releases one owned Higgs, verified; throws (ownership kept) when its identity changed or the release did not hold.
 void higgsReleaseOne(const discovery::Sampler& s,uint64_t b,const WarriorOwned& o,const HiggsApi& api){
     higgsRequire(api.find&&api.release,"release/lookup callbacks missing");
+#ifndef MUTANT_HIGGS_OWN_LOCATOR
+    // Already gone: the game released him (no lookup, not live) or his slot holds another Higgs now (the same id, another
+    // locator: live mx4, a gone group's member read the next group's Higgs). Nothing of ours is left to release: the
+    // locator made for him is given back (no actor holds it) and he is forgotten; the other Higgs is never touched.
+    {const bool reused=o.locator&&get<uint64_t>(s,o.actor+0x18)!=o.locator;
+     const bool gone=!api.find(o.id)&&get<uint8_t>(s,o.actor+ActorLive,1)==0;
+     if(reused||gone){higgsLocatorGone(s,b,o,api);return;}}
+#endif
 #ifndef MUTANT_HIGGS_OWNED
     KeptWarrior k;k.resource=o.resource;k.uuid=o.uuid;const auto p=higgsPool(s,b,k);const auto* x=p.of(o.actor);
     higgsRequire(p.units.unit==o.unit&&x&&x->id==o.id&&x->live==1&&api.find(o.id)==o.actor,"owned identity changed; nothing released");
+#endif
+#ifndef MUTANT_HIGGS_LOCATOR_SET
+    // His release erases his rows of the game's locator set unchecked (bodypool.h, live mx4): all must be there.
+    if(const auto why=bodypool::releasable(s,o.actor);!why.empty())higgsRequire(false,why+"; nothing released, ownership kept");
 #endif
     const bool released=api.release(o.id);
 #ifndef MUTANT_HIGGS_RELEASE

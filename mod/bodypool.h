@@ -54,4 +54,20 @@ Destroy native(discovery::Sampler&);
 constexpr uint64_t ActorManagerSlot=0x7bbb8c0,ActorById=0x22fa980;
 Find nativeFind(discovery::Sampler&);
 bool pinned(const discovery::Sampler&,uint64_t unit);
+
+// ---- The game's actor/locator bookkeeping, which an actor's release erases unchecked ----
+// Live mx4 (2026-11-26): `despawn` of a Higgs crashed the game in his release (0x22fbd10 -> 0x22f8df0 -> his vt[+0xd0]
+// 0x2fb9cd0 -> 0x2b974d0(*(image+0x7bf29b8), actor) -> 0x19f60a0, a memmove past a table's end). 0x2b974d0 looks the
+// actor up in the set's +0x68 table (24-byte rows: hash +0, key +8 = ((id & 0x1fe000) << 19) | u32 actor+0xc, kind
+// +0x10); for kind 6 it erases the actor's row of the +0x38 table (24-byte rows, key u32 +8 = u32 actor+0xc) and his
+// locator's ObjectUUID (+0x8) from the +0x48 UUID set (32-byte rows: hash +0, UUID +8), and its OriginalUUID (+0x88)
+// as well when that differs. None of those three erases tests the lookup: a missing key gives the index `capacity`
+// (table +0xc) and the erase moves memory past the end (0x2b9759f, 0x2b97600). The registration is 0x2b91040.
+// Hashes are CRC32C | 0x80000000 (an empty row has hash 0). So a mod-made actor is released only when every row its
+// release erases is there; otherwise the release is refused (the actor stays owned and the log says why).
+constexpr uint64_t LocatorSetSlot=0x7bf29b8,SetActors=0x68,SetSerials=0x38,SetUuids=0x48,TableCapacity=0xc;
+constexpr uint64_t ActorId=0x8,ActorSerial=0xc,ActorLocator=0x18,LocatorUuid=0x8,LocatorOriginalUuid=0x88;
+constexpr uint32_t ActorRowSize=0x18,UuidRowSize=0x20,SetKindLocated=6,MaxRows=1u<<20;
+// Empty when releasing the actor erases only rows that are there; else why the release would corrupt the game.
+std::string releasable(const discovery::Sampler&,uint64_t actor);
 }

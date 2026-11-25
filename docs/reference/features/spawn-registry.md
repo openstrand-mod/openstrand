@@ -112,8 +112,8 @@ What is left, and what settles it:
 on a 3 m ring around the group's point and is moved back there with the MULE actor's own teleport (onto the navigation
 mesh) when it walks more than 6 m off, or the trap's `move.radius` (checked twice a second). A held octopus, quad or whale
 stays within 10 m of its point, or the trap's `move.radius` ([Trap options](#trap-options)); a titan holds on its own 2 m
-route. Higgs on `hold` gets his battle ring (the points he
-teleports to) 4 m around the point instead of 12. Cliff roams only. They still see and fight the porter. Human kinds load side by side: every soldier era, Higgs, each Cliff, the guns, launchers and planes each
+route. Higgs and Cliff roam only: `hold` is refused for them (live mx4: a Higgs with a 4-8 m battle ring still walked
+28-30 m to the porter; his approach is his own AI and no hold is built for him). `kind.ring` still sets his battle ring. They still see and fight the porter. Human kinds load side by side: every soldier era, Higgs, each Cliff, the guns, launchers and planes each
 have their own unit; a unit two kinds name (the WW1 tank and `plane_ww1`) is shared, its pool set by the first load
 (`humanload.h`, game_offsets.md "Several units at once").
 

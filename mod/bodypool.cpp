@@ -1,6 +1,7 @@
 #include "bodypool.h"
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <cstdio>
 #include <stdexcept>
 namespace mod::bodypool {
@@ -105,5 +106,49 @@ Destroy native(discovery::Sampler& s){
 #else
     (void)s;return {};
 #endif
+}
+namespace {
+// The rows of one of the set's tables (row pointer +0, capacity +0xc), read at once; false when unreadable.
+bool rows(const discovery::Sampler& s,uint64_t table,uint32_t size,std::vector<uint8_t>& out,std::string& why){
+    uint64_t data=0;uint32_t capacity=0;
+    if(!rd(s,table,data)||!rd(s,table+TableCapacity,capacity)){why="the table at "+hex(table)+" is unreadable";return false;}
+    if(!data||!capacity){out.clear();return true;}
+    if(capacity>MaxRows){why="the table at "+hex(table)+" claims "+std::to_string(capacity)+" rows";return false;}
+    out.resize(size_t(capacity)*size);
+    if(!s.read(data,out.data(),out.size())){why="the rows of the table at "+hex(table)+" are unreadable";return false;}
+    return true;
+}
+bool hasRow(const std::vector<uint8_t>& rows,uint32_t size,const void* key,size_t keySize){
+    for(size_t at=0;at+size<=rows.size();at+=size){uint32_t hash=0;std::memcpy(&hash,rows.data()+at,4);
+        if(hash&&std::memcmp(rows.data()+at+8,key,keySize)==0)return true;}
+    return false;
+}
+}
+std::string releasable(const discovery::Sampler& s,uint64_t actor){
+    uint32_t id=0,serial=0;uint64_t locator=0,set=0;std::string why;
+    if(!actor||!rd(s,actor+ActorId,id)||!rd(s,actor+ActorSerial,serial)||!rd(s,actor+ActorLocator,locator))return "the actor is unreadable";
+    if(!rd(s,s.base+LocatorSetSlot,set)||!set)return "the game's locator set *(image+0x7bf29b8) is missing";
+    std::vector<uint8_t> t;
+    if(!rows(s,set+SetActors,ActorRowSize,t,why))return why;
+    const uint64_t key=(uint64_t(id&0x1fe000)<<19)|serial;
+    size_t row=t.size();
+    for(size_t at=0;at+ActorRowSize<=t.size();at+=ActorRowSize){uint32_t hash=0;uint64_t k=0;std::memcpy(&hash,t.data()+at,4);std::memcpy(&k,t.data()+at+8,8);
+        if(hash&&k==key){row=at;break;}}
+    if(row==t.size())return "";   // not in the set: the release erases nothing there
+    uint32_t kind=0;std::memcpy(&kind,t.data()+row+0x10,4);
+    if(kind!=SetKindLocated)return "";   // another kind: its own handler, no unchecked erase (0x2b97567)
+#ifndef MUTANT_BODYPOOL_SERIAL_ROW
+    if(!rows(s,set+SetSerials,ActorRowSize,t,why))return why;
+    if(!hasRow(t,ActorRowSize,&serial,4))return "the actor's serial "+hex(serial)+" is not in the game's locator set: its release would erase past the table's end (0x2b9759f)";
+#endif
+    if(!locator)return "";   // no locator: no UUID erased (0x2b975ec)
+    std::array<uint8_t,16> object{},original{};
+    if(!s.read(locator+LocatorUuid,object.data(),16)||!s.read(locator+LocatorOriginalUuid,original.data(),16))return "the actor's locator "+hex(locator)+" is unreadable";
+#ifndef MUTANT_BODYPOOL_UUID_ROW
+    if(!rows(s,set+SetUuids,UuidRowSize,t,why))return why;
+    if(!hasRow(t,UuidRowSize,object.data(),16))return "his locator "+hex(locator)+"'s ObjectUUID is not in the game's locator set: his release would erase past the set's end (live mx4, 0x2b97600)";
+    if(original!=object&&!hasRow(t,UuidRowSize,original.data(),16))return "his locator "+hex(locator)+"'s OriginalUUID is not in the game's locator set: his release would erase past the set's end";
+#endif
+    return "";
 }
 }

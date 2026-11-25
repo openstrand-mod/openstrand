@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <utility>
 using namespace mod::bodypool;
 namespace {
 int failures=0;
@@ -62,6 +63,24 @@ int main(){
      for(size_t i=0;i<16;++i){f.put<uint8_t>(B+BodyDestroy+i,bytes[i]);}
      f.put<uint64_t>(UVt+UnitDestroySlot,B+BodyDestroy);auto s=f.sampler();CHECK(pinned(s,U));
      f.put<uint64_t>(UVt+UnitDestroySlot,B+0x22f8361);CHECK(!pinned(s,U));f.put<uint64_t>(UVt+UnitDestroySlot,B+BodyDestroy);f.put<uint8_t>(B+BodyDestroy+3,0x90);CHECK(!pinned(s,U));}
+    // The game's locator set (live mx4): an actor's release erases his rows unchecked, so each must be there.
+    {Fake f;const uint64_t Set=M+0x40000,Rows=M+0x41000,L=M+0x42000,A=A1;const uint32_t id=(20u<<13)|7,serial=0x55;
+     f.zero(Set,0x80);f.put<uint64_t>(B+LocatorSetSlot,Set);f.zero(Rows,0x300);f.zero(L,0x100);f.zero(A,0x40);
+     f.put<uint32_t>(A+ActorId,id);f.put<uint32_t>(A+ActorSerial,serial);f.put<uint64_t>(A+ActorLocator,L);f.put<uint8_t>(L+LocatorUuid,0x77);f.put<uint8_t>(L+LocatorOriginalUuid,0x77);
+     auto s=f.sampler();
+     CHECK(releasable(s,A).empty());   // not in the set: nothing erased
+     for(auto [t,r]:{std::pair{SetActors,Rows},{SetSerials,Rows+0x100},{SetUuids,Rows+0x200}}){f.put<uint64_t>(Set+t,r);f.put<uint32_t>(Set+t+TableCapacity,4);}
+     f.put<uint32_t>(Rows+ActorRowSize,0x80000001);f.put<uint64_t>(Rows+ActorRowSize+8,(uint64_t(id&0x1fe000)<<19)|serial);f.put<uint32_t>(Rows+ActorRowSize+0x10,SetKindLocated);
+     CHECK(releasable(s,A).find("serial")!=std::string::npos);
+     f.put<uint32_t>(Rows+0x100+ActorRowSize*3,0x80000002);f.put<uint32_t>(Rows+0x100+ActorRowSize*3+8,serial);
+     CHECK(releasable(s,A).find("ObjectUUID")!=std::string::npos);
+     f.put<uint32_t>(Rows+0x200+UuidRowSize,0x80000003);f.put<uint8_t>(Rows+0x200+UuidRowSize+8,0x77);
+     CHECK(releasable(s,A).empty());
+     f.put<uint8_t>(L+LocatorOriginalUuid,0x78);CHECK(releasable(s,A).find("OriginalUUID")!=std::string::npos);   // differs: erased too
+     f.put<uint8_t>(L+LocatorOriginalUuid,0x77);f.put<uint32_t>(Rows+0x200+UuidRowSize,0);CHECK(!releasable(s,A).empty());   // an empty row (hash 0) is not a row
+     f.put<uint32_t>(Rows+ActorRowSize+0x10,5);CHECK(releasable(s,A).empty());   // another kind: no unchecked erase
+     f.put<uint32_t>(Rows+ActorRowSize+0x10,SetKindLocated);f.put<uint64_t>(A+ActorLocator,0);CHECK(releasable(s,A).empty());   // no locator: no UUID erased
+     f.put<uint64_t>(B+LocatorSetSlot,0);CHECK(!releasable(s,A).empty());}
     if(failures)std::fprintf(stderr,"%d bodypool check(s) failed\n",failures);else std::puts("bodypool tests passed");
     return failures?1:0;
 }

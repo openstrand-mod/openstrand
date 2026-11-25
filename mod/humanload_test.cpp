@@ -291,6 +291,19 @@ void checks(){
      CHECK(L&&L!=LOCT&&f.cliffs.owned.at(0).locator==L&&P&&P!=Fake::Point&&f.get<double>(P+BattlePointPlace)==1&&f.get<double>(P+BattlePointPlace+16)==3);
      CHECK(f.get<uint32_t>(L+sp::LocatorActorId)==((23u<<13)|7)&&f.get<uint8_t>(L+sp::LocatorLive)==1&&f.said("his own locator"));
      f.calls.clear();auto s=f.sampler();CHECK(cliffRelease(s,f.cliffs,f.cliffApi(),[](const std::string&){})&&f.order()=="RD"&&f.get<uint32_t>(L+sp::LocatorActorId)==0x1fffff);}
+    // Live mx4: his release erases his rows of the game's locator set (*(image+0x7bf29b8)) unchecked. In the set as a
+    // located actor without his locator's UUID he is not released (still owned); another locator in his slot (another
+    // Cliff with the same id) is never released: he is forgotten and his own locator given back.
+    for(int c=0;c<2;++c){Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);f.ownLocator=true;CHECK(f.cliffAt());
+     namespace bp=mod::bodypool;const uint64_t rows=PP+0x180;   // inside the zeroed set, clear of its player-parameter fields
+     if(c==0){const uint32_t id=f.get<uint32_t>(A0+8),serial=f.get<uint32_t>(A0+bp::ActorSerial);
+         f.put<uint64_t>(PP+bp::SetActors,rows);f.put<uint32_t>(PP+bp::SetActors+bp::TableCapacity,1);f.put<uint32_t>(rows,0x80000001);
+         f.put<uint64_t>(rows+8,(uint64_t(id&0x1fe000)<<19)|serial);f.put<uint32_t>(rows+0x10,bp::SetKindLocated);
+         f.put<uint64_t>(PP+bp::SetSerials,rows+0x20);f.put<uint32_t>(PP+bp::SetSerials+bp::TableCapacity,1);f.put<uint32_t>(rows+0x20,0x80000002);f.put<uint32_t>(rows+0x28,serial);}
+     else f.put<uint64_t>(A0+ActorLocator,LOCT);
+     f.calls.clear();std::string said;auto s=f.sampler();const bool all=cliffRelease(s,f.cliffs,f.cliffApi(),[&](const std::string& r){said+=r;});
+     if(c==0)CHECK(!all&&f.order().empty()&&f.cliffs.owned.size()==1&&said.find("ObjectUUID is not in the game's locator set")!=std::string::npos);
+     else CHECK(all&&f.order()=="D"&&f.cliffs.owned.empty()&&said.find("forgotten")!=std::string::npos);}
     // A locator whose battle point is not at his place: given back, no Cliff.
     {Fake f(Kind::Cliff);f.object(Fake::Point,0x3f10200,0x61);f.ask();f.arrive();f.bodyIn();f.poll();f.put<uint64_t>(LOCT+CliffLocatorBattlePoint,Fake::Point);
      f.ownLocator=true;f.badPoint=true;f.calls.clear();CHECK(!f.cliffAt()&&f.order()=="CD"&&f.cliffs.owned.empty()&&f.said("battle point"));}
@@ -362,6 +375,12 @@ void checks(){
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badId=true;CHECK(!f.at(1)&&f.actors.owned.empty()&&f.said("released at once"));}   // another id
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.at(1)==1);f.put<uint32_t>(A0+8,0x99);f.calls.clear();auto s=f.sampler();
      actorsRelease(s,Kind::Gun,f.actors,f.actorApi(),[](const std::string&){});CHECK(f.order().empty()&&f.actors.owned.empty());}
+    // A machine in the game's locator set as a located actor whose serial row is missing: not released (live mx4's erase).
+    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.at(1)==1);namespace bp=mod::bodypool;const uint64_t rows=PP+0x180;
+     f.put<uint64_t>(PP+bp::SetActors,rows);f.put<uint32_t>(PP+bp::SetActors+bp::TableCapacity,1);f.put<uint32_t>(rows,0x80000001);
+     f.put<uint64_t>(rows+8,(uint64_t(f.get<uint32_t>(A0+8)&0x1fe000)<<19)|f.get<uint32_t>(A0+bp::ActorSerial));f.put<uint32_t>(rows+0x10,bp::SetKindLocated);
+     f.calls.clear();std::string said;auto s=f.sampler();CHECK(!actorsRelease(s,Kind::Gun,f.actors,f.actorApi(),[&](const std::string& r){said+=r;}));
+     CHECK(f.order().empty()&&f.actors.owned.size()==1&&said.find("serial")!=std::string::npos);}
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.at(1)==1);CHECK(f.actors.world(0x10,M,true)&&f.actors.owned.empty());}
     // A gun whose weapon names no parameter: refused before the insertion (crash sk4); its weapon from the file is registered.
     {Fake f(Kind::Gun);CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.has(sp::WeaponTableCount,WRifle));
