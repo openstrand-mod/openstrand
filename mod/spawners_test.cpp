@@ -1446,9 +1446,17 @@ int main(){
         CHECK(w.get<uint64_t>(P+TitanPathWeak+8)==Image+TitanPathSlot&&w.get<uint64_t>(Image+TitanPathSlot)==P+TitanPathWeak);   // off the global path's list, the slot untouched
         for(uint64_t i=0;i<2;++i)CHECK(w.vec(PN+0x100+0x40*i+TitanNodePlace)==(Vec3{0,-50.0*double(i),0}));  // the global path never written
         CHECK(logged.find("(read back, linked)")!=std::string::npos&&st.keyed[3].hold.block==(holdCase==2?1:0));
-        if(holdCase==6){   // the drawn route as given, its heights its own (never the titan's)
-            CHECK(mb::routePlaces(s,R)==st.keyed[3].hold.route&&logged.find("the drawn route from 90.0,190.0,47.0")!=std::string::npos);
-            w.put<double>(E+mb::EntityPlace+16,55.0);step(true,1600);CHECK(mb::routePlaces(s,R)==st.keyed[3].hold.route&&sets==1);continue;}
+        if(holdCase==6){   // a patrol: a ring at one route point at a time (live pr3: the whole loop as its path left it standing at
+                           // the loop's edge nearest the porter); the nearest point first, then the next once it is within RouteArriveM
+            // laid at point 1 (13 m away: arrived at once), so already heading for point 2
+            const auto& h=st.keyed[3].hold;CHECK(logged.find("a ring at route point 1 of 5")!=std::string::npos);
+            CHECK(h.target==2&&mb::routePlaces(s,R)==holdRing({120,210,49},49)&&logged.find("at route point 1: heading for point 2 of 5")!=std::string::npos);
+            step(true,1600);CHECK(h.target==2);                                                     // 23 m away: it walks there first
+            w.vec(E+mb::EntityPlace,121,209,49);step(true,1900);CHECK(h.target==3&&mb::routePlaces(s,R)==holdRing({100,230,50},50));
+            w.vec(E+mb::EntityPlace,100,229,50);step(true,2200);w.vec(E+mb::EntityPlace,90,191,47);step(true,2500);step(true,2800);
+            CHECK(h.target==1&&sets==1);   // round the loop (4, 0 is the closing point again, then 1)
+            int sp=1;CHECK(nextRoutePoint(4,3,sp,1)==2&&sp==-1&&nextRoutePoint(4,0,sp,1)==1&&sp==1);sp=1;CHECK(nextRoutePoint(4,3,sp,2)==3&&nextRoutePoint(4,3,sp,0)==0);
+            continue;}
         if(holdCase==7){   // from the titan to the porter, laid again every FollowEveryMs as he moves
             auto r=mb::routePlaces(s,R);CHECK(r.size()==FollowNodes&&r.front()==(Vec3{100.5,199,48})&&r.back()==(Vec3{300,400,60}));
             w.vec(Porter+mb::EntityPlace,320,420,61);step(true,1500);CHECK(mb::routePlaces(s,R).back()==(Vec3{300,400,60}));

@@ -1201,6 +1201,16 @@ std::vector<std::pair<std::string,Far*>> farFights(FarState& st){
 }
 uint64_t holdRoute(const HoldApi& api,int block){return api.blocks+HoldBlockSize*uint64_t(block);}
 }
+int nextRoutePoint(size_t points,int target,int& step,uint8_t mode){
+    const int n=int(points);if(n<2)return 0;
+    int next=target+step;
+    if(mode==1){if(next>=n||next<0){step=-step;next=target+step;}}
+    else if(mode==2){if(next>=n)next=n-1;}
+#ifndef MUTANT_SPAWNERS_ROUTE_WRAP
+    else if(next>=n)next=0;
+#endif
+    return std::max(0,std::min(n-1,next));
+}
 std::vector<Vec3> followLine(const Vec3& from,const Vec3& to){
     std::vector<Vec3> line;
     for(uint32_t i=0;i<FollowNodes;++i){const double t=double(i)/double(FollowNodes-1);
@@ -1265,14 +1275,26 @@ void holdStep(const discovery::Sampler& s,uint64_t base,FarState& state,const Ho
             auto put=[&](uint64_t at,const void* v,size_t n){std::memcpy(route.data()+at,v,n);};
             // Its nodes: the drawn route (path=route), the line to the porter (path=follow), else the ring (path=hold).
             Vec3 porterAt{};const bool porterKnown=s.read(porter+multiboss::EntityPlace,porterAt.data(),24);
-            const auto nodes=!h.route.empty()?h.route:h.follow?followLine(place,porterKnown?porterAt:place):holdRing(f.at,place[2]);
+            // route: the ring around the route point nearest the titan first (the patrol starts there).
+            if(!h.route.empty()&&h.target<0){size_t best=0;for(size_t i=1;i<h.route.size();++i)if(std::hypot(h.route[i][0]-place[0],h.route[i][1]-place[1])<std::hypot(h.route[best][0]-place[0],h.route[best][1]-place[1]))best=i;h.target=int(best);}
+            const auto nodes=!h.route.empty()?holdRing(h.route[size_t(h.target)],h.route[size_t(h.target)][2]):h.follow?followLine(place,porterKnown?porterAt:place):holdRing(f.at,place[2]);
             const uint32_t n=uint32_t(std::min<size_t>(nodes.size(),RouteNodesMax));
             const int32_t count=int32_t(n);const uint64_t array=R+HoldArray;put(TitanPathNodes,&count,4);put(TitanPathNodeArray,&array,8);
             for(uint32_t i=0;i<n;++i){const uint64_t node=R+HoldNodes+HoldNodeSize*i;put(HoldArray+8*i,&node,8);put(HoldNodes+HoldNodeSize*i+TitanNodePlace,nodes[i].data(),24);}
             api.poke(R,route.data(),route.size());h.z=place[2];h.laid=true;h.nodes=n;h.relay=now+FollowEveryMs;
             log(head+"route "+std::to_string(h.block)+" at "+hex(R)+" laid: "+std::to_string(n)+" nodes, "
-                +(!h.route.empty()?"the drawn route from "+text(nodes.front())+" to "+text(nodes[n-1]):h.follow?"a line from the titan to the porter":"a ring of "+std::to_string(int(HoldRing))+" m around "+text({f.at[0],f.at[1],place[2]}))+"\n");}
+                +(!h.route.empty()?"a ring at route point "+std::to_string(h.target)+" of "+std::to_string(h.route.size())+" ("+text(h.route[size_t(h.target)])+"), the patrol's first":h.follow?"a line from the titan to the porter":"a ring of "+std::to_string(int(HoldRing))+" m around "+text({f.at[0],f.at[1],place[2]}))+"\n");}
         const uint64_t R=holdRoute(api,h.block),target=R+TitanPathWeak;
+        if(!h.route.empty()&&h.target>=0){   // path=route: arrived at its route point: the ring moved to the next one
+            const Vec3& at=h.route[size_t(h.target)];
+#ifndef MUTANT_SPAWNERS_ROUTE_STAY
+            if(std::hypot(at[0]-place[0],at[1]-place[1])<=RouteArriveM){
+                const int from=h.target;h.target=nextRoutePoint(h.route.size(),h.target,h.step,h.routeMode);
+                if(h.target!=from){const Vec3& to=h.route[size_t(h.target)];const auto ring=holdRing(to,to[2]);
+                    for(uint32_t i=0;i<h.nodes&&i<ring.size();++i)api.poke(R+HoldNodes+HoldNodeSize*i+TitanNodePlace,ring[i].data(),24);
+                    log(head+"at route point "+std::to_string(from)+": heading for point "+std::to_string(h.target)+" of "+std::to_string(h.route.size())+" at "+text(to)+"\n");}}
+#endif
+        }
         if(h.follow&&now>=h.relay){   // path=follow: the line laid again from the titan to the porter
             h.relay=now+FollowEveryMs;Vec3 porterAt{};
             if(s.read(porter+multiboss::EntityPlace,porterAt.data(),24)&&std::isfinite(porterAt[0])){
@@ -1522,7 +1544,7 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     if((c.path==PathMode::Hold||c.path==PathMode::Route||c.path==PathMode::Follow)&&k->type==3){
         // path=hold|route|follow: this fight's titan gets its own path once its entity is made (holdStep), in this world only.
         f.hold.on=true;f.hold.worlds=state.worlds;f.hold.manager=get<uint64_t>(s,base+CatcherManagerSlot);
-        if(c.path==PathMode::Route)f.hold.route=c.route;
+        if(c.path==PathMode::Route){f.hold.route=c.route;f.hold.routeMode=c.routeMode;}
         f.hold.follow=c.path==PathMode::Follow;
         log("SPAWN catcherfar: path="+std::string(pathName(c.path))+": titan "+hex(f.id)+" gets its own path, "
             +(c.path==PathMode::Route?"the drawn route of "+std::to_string(c.route.size())+" points":c.path==PathMode::Follow?"a line to the porter laid again every "+std::to_string(FollowEveryMs/1000)+" s":"a ring of "+std::to_string(int(HoldRing))+" m around "+text(c.at))

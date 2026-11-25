@@ -66,7 +66,7 @@ std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
 #endif
     for(const auto& at:points(p)){
         const uint32_t key=KeyBase+(next_++%0xfff0);
-        Boss b;b.key=key;b.kind=p.kind;b.behaviour=p.behaviour;b.at=at;b.state=State::Queued;b.radius=p.radius>0?p.radius:HoldRadius;b.route=p.route;b.follow=p.follow;bosses_[key]=b;keys.push_back(key);}
+        Boss b;b.key=key;b.kind=p.kind;b.behaviour=p.behaviour;b.at=at;b.state=State::Queued;b.radius=p.radius>0?p.radius:HoldRadius;b.route=p.route;b.follow=p.follow;b.routeMode=p.routeMode;bosses_[key]=b;keys.push_back(key);}
     return keys;
 }
 bool Director::present(uint32_t key)const{

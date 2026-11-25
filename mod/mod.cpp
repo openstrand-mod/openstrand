@@ -1076,7 +1076,7 @@ struct Runtime final:ds::Transport {
             // A titan's drawn route or following the porter: its own path (spawners.h path=route|follow).
             if(const auto it=bosses.bosses().find(key);it!=bosses.bosses().end()&&k==ba::Kind::Titan){
                 if(it->second.follow)c.path=sp::PathMode::Follow;
-                else if(!it->second.route.empty()){c.path=sp::PathMode::Route;for(const auto& q:it->second.route)c.route.push_back({q[0],q[1],q[2]});}}
+                else if(!it->second.route.empty()){c.path=sp::PathMode::Route;c.routeMode=it->second.routeMode;for(const auto& q:it->second.route)c.route.push_back({q[0],q[1],q[2]});}}
             if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;};
         x.entity=[record](uint32_t key)->uint64_t{const auto f=record(key);return f?f->entity:0;};
         x.fighting=[record](uint32_t key){return record(key).has_value();};
@@ -1249,7 +1249,8 @@ struct Runtime final:ds::Transport {
                 ba::Placement p;p.kind=*k;p.at=g.p.at;p.count=g.p.count;p.spread=g.p.spread;
                 if(const int r=g.p.options.number("move.radius",0);r>0)p.radius=r;   // a trap's hold radius (the clamps')
                 {std::vector<ba::Vec3> pts;for(const auto& q:g.p.route)pts.push_back({q[0],q[1],q[2]});   // move.mode=route: the drawn route (a titan's own path)
-                 if(!pts.empty())p.route=ba::titanRoute(pts,g.p.routeMode=="loop");}
+                 if(!pts.empty())p.route=ba::titanRoute(pts,g.p.routeMode=="loop");
+                 p.routeMode=g.p.routeMode=="pingpong"?1:g.p.routeMode=="once"?2:0;}
                 p.follow=g.p.options.get("move.mode")=="follow";
                 p.behaviour=g.p.behaviour==sr::Behaviour::Hold?ba::Behaviour::Hold:g.p.behaviour==sr::Behaviour::Toward?ba::Behaviour::Toward:ba::Behaviour::Roam;
                 for(auto key:bosses.place(p,why))m.push_back(key);
