@@ -247,6 +247,8 @@ void options(){
      // Weapons for the walking kinds; Higgs's ring, phase and life; life for a titan too.
      CHECK(place(t,"soldier_ww2",Behaviour::Roam,"weapon=69",why)!=0&&place(t,"demens",Behaviour::Roam,"weapon=80",why)!=0);
      CHECK(place(t,"higgs",Behaviour::Roam,"kind.ring=8 kind.phase=1 life=150",why)!=0);
+     // Higgs hold is not built (live mx4: he walked 28-30 m to the porter): refused by name, never placed as a roam.
+     CHECK(place(t,"higgs",Behaviour::Hold,"kind.ring=8 kind.phase=1",why)==0&&why.find("higgs cannot hold")==0&&why.find("hold is not built")!=std::string::npos);
      CHECK(place(t,"mule",Behaviour::Roam,"speed=150 life=50",why)!=0&&place(t,"gazer",Behaviour::Roam,"life=200",why)!=0);
      CHECK(place(t,"higgs",Behaviour::Roam,"speed=150",why)==0&&why.find("not an option of higgs")!=std::string::npos);
      CHECK(place(t,"mule",Behaviour::Roam,"steal=false",why)!=0&&place(t,"quad",Behaviour::Roam,"kind.reinforce=false mercy=true",why)!=0&&place(t,"soldier",Behaviour::Roam,"target=none",why)!=0);

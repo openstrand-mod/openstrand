@@ -302,7 +302,7 @@ Soldiers are MULE-class actors (MuleType 4): the MULE options above apply to the
 | `weapon` | soldiers | Partly: `warriorat ... weapon=0xNN` (lab) | S |
 | `reinforce` | soldiers | Missing: battlefield soldiers are the game's reinforcements with a camp entry (H1) | L |
 | Realization | soldiers, MULEs | Limit: while any catcher fight runs, MULE-class actors farther than about 236 m are not realized (R1) | none found |
-| `ring` | Higgs | Partly: 8 teleport points on a 12 m ring (`hold`: 4 m) around his point (H2); radius, count and drawn points missing | S |
+| `ring` | Higgs | Partly: 8 teleport points on a 12 m ring around his point (H2); radius, count and drawn points missing. `hold` is refused for Higgs (live mx4: he walked 28-30 m to the porter; not built) | S |
 | `phase` | Higgs | Partly: `higgsat X Y Z [0\|1]` (lab); the registry uses 0; phase 2 and phase changes are gated (H2) | S for 0/1 |
 | `weapons` | Higgs | Partly: stand-in weapons; his own (`0x3c`, `0x4e`) are not loaded with his scene file (H3) | L |
 | `life` | Higgs | Missing: life `+0x158`, phase lives `+0x160..+0x168` (H2) | M |

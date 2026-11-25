@@ -78,6 +78,7 @@
         m.alive=g.state==sr::State::Alive||g.state==sr::State::Releasing;m.state=m.alive?"alive":sr::name(g.state);
         if(i<g.members.size())m.id=int64_t(g.members[i]);
         (void)porterObject;
+        if(!ms::readsActor(g.state))return m;   // gone: its state, never another group's actor by a reused id
 #ifndef MOD_FAKE_NETWORK
         const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!sampler||i>=g.members.size())return m;
         const uint64_t id=g.members[i];namespace sp=mod::spawners;namespace ba=mod::bossapi;namespace mg=mod::mulegoal;

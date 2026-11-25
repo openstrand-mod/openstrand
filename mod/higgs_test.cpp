@@ -1,4 +1,5 @@
 // Higgs lab lifecycle against fake memory; native code never executes in this test.
+#include <tuple>
 #include "spawners.h"
 #include "bodypool.h"
 #include <algorithm>
@@ -15,7 +16,8 @@ constexpr uint64_t B=0x140000000,M=0x20000000,U=M+0x1000,R=M+0x2000,A=M+0x3000,C
     H=M+0x5000,E=M+0x6000,Body=M+0x7000,Entity=M+0x8000,Dep=M+0x9000,Node=M+0xa000,Fallback=M+0xb000,
     Units=M+0xc000,Actors=M+0xd000,Array=M+0xe000,Getter=B+0x1100000,
     // The weapon system: parameters 0 (None), 0x3c (rifle: magazine 5 -> projectile 9 -> attack 0x77, an entity resource) and 0x4e (knife).
-    WS=M+0x30000,WTab=M+0x31000,WNone=M+0x32000,WRifle=M+0x33000,WKnife=M+0x34000,WMag=M+0x35000,WProj=M+0x36000,WAtk=M+0x37000,WEnt=M+0x38000,WBytes=M+0x39000;
+    WS=M+0x30000,WTab=M+0x31000,WNone=M+0x32000,WRifle=M+0x33000,WKnife=M+0x34000,WMag=M+0x35000,WProj=M+0x36000,WAtk=M+0x37000,WEnt=M+0x38000,WBytes=M+0x39000,
+    LocSet=M+0x60000,LocRows=M+0x61000;
 struct Fake {
     std::map<uint64_t,uint8_t> mem;uint64_t next=M+0x100000;
     template<class T> void put(uint64_t at,T value){write(at,&value,sizeof value);}
@@ -62,6 +64,7 @@ struct Test {
         f.array(Entity,EntityComponents,Array,{Dep});f.array(Config,0x20,Array+0x100,{Node,Node});f.array(Config,0x30,Array+0x200,{Dep});f.array(Config,0x50,Array+0x300,{Node});
         f.object(Fallback,HiggsConfigVtable);state.world(0xabc,M,true);
         f.zero(WS,0x100);f.put<uint64_t>(B+WeaponSystemSlot,WS);
+        f.zero(LocSet,0x80);f.put<uint64_t>(B+mod::bodypool::LocatorSetSlot,LocSet);   // the game's locator set, empty (bodypool.h)
         f.type(0x3f00200,WeaponParameterType);f.type(0x3f00300,MagazineParameterType);f.type(0x3f00400,ProjectileParameterType);f.type(0x3f00500,AttackParameterType);f.type(0x3f00600,WeaponEntityType);
         for(auto o:{WNone,WRifle,WKnife})f.object(o,0x3f00200);
         f.put<uint8_t>(WRifle+WeaponParameterId,HiggsRifle);f.put<uint8_t>(WKnife+WeaponParameterId,HiggsKnife);
@@ -265,6 +268,27 @@ void checks(){
     // Still pending (not given back yet): no insertion, said as coming; once given back it is destroyed and he is made.
     {Test t;t.restored();t.bodyBack(true);t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.state.owned.empty()&&t.order.empty()&&t.rows.find("coming")!=std::string::npos);
      t.f.put<int32_t>(U+mod::bodypool::UnitPendingCount,0);t.run(Verb::HiggsAt);CHECK(t.inserts==1&&t.order=="D");}
+    // Live mx4: a Higgs's release erases his rows of the game's locator set unchecked. With his actor in the set (kind 6),
+    // his serial and his locator's UUID must be there too; otherwise he is not released and stays owned.
+    {namespace bp=mod::bodypool;
+     auto inSet=[](Test& t,bool uuid){const uint64_t L=t.madeLocator;auto& f=t.f;
+         const uint64_t actors=LocRows,serials=LocRows+0x100,uuids=LocRows+0x200;f.zero(LocRows,0x300);
+         for(auto [table,rows,cap]:{std::tuple{bp::SetActors,actors,4u},{bp::SetSerials,serials,4u},{bp::SetUuids,uuids,4u}}){f.put<uint64_t>(LocSet+table,rows);f.put<uint32_t>(LocSet+table+bp::TableCapacity,cap);}
+         const uint32_t serial=f.get<uint32_t>(A+bp::ActorSerial);
+         f.put<uint32_t>(actors+bp::ActorRowSize,0x80000001);f.put<uint64_t>(actors+bp::ActorRowSize+8,(uint64_t(t.id&0x1fe000)<<19)|serial);f.put<uint32_t>(actors+bp::ActorRowSize+0x10,bp::SetKindLocated);
+         f.put<uint32_t>(serials+2*bp::ActorRowSize,0x80000002);f.put<uint32_t>(serials+2*bp::ActorRowSize+8,serial);
+         if(uuid){f.put<uint32_t>(uuids,0x80000003);for(uint64_t i=0;i<16;++i)f.put<uint8_t>(uuids+8+i,f.get<uint8_t>(L+8+i));}};
+     {Test t;t.restored();t.withLocator=true;t.f.put<uint32_t>(A+bp::ActorSerial,0x55);t.run(Verb::HiggsAt);inSet(t,true);
+      t.run(Verb::HiggsRelease);CHECK(t.releases==1&&t.state.owned.empty());}
+     {Test t;t.restored();t.withLocator=true;t.f.put<uint32_t>(A+bp::ActorSerial,0x55);t.run(Verb::HiggsAt);inSet(t,false);
+      t.run(Verb::HiggsRelease);CHECK(t.releases==0&&t.state.owned.size()==1&&t.f.get<uint8_t>(A+ActorLive)==1&&t.rows.find("ObjectUUID is not in the game's locator set")!=std::string::npos);}
+     // His slot holds another Higgs now (the same id, another locator): that one is never released; ours is forgotten
+     // and the locator made for him given back.
+     {Test t;t.restored();t.withLocator=true;t.run(Verb::HiggsAt);t.f.put<uint64_t>(A+0x18,M+0x58000);
+      t.run(Verb::HiggsRelease);CHECK(t.releases==0&&t.state.owned.empty()&&t.destroyed==1&&t.f.get<uint8_t>(A+ActorLive)==1);}
+     // The game released him itself: forgotten, his locator given back, nothing released twice.
+     {Test t;t.restored();t.withLocator=true;t.run(Verb::HiggsAt);t.f.put<uint8_t>(A+ActorLive,0);
+      t.run(Verb::HiggsRelease);CHECK(t.releases==0&&t.state.owned.empty()&&t.destroyed==1);}}
     CHECK(parse("higgsrestore entity s","s")&&parse("higgsrestore entity s","s")->mode==1&&!parse("higgsrestore entity 1 s","s")&&!parse("higgskeep entity s","s"));
 }
 }

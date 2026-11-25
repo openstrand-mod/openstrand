@@ -13478,3 +13478,21 @@ actor of the unit holding it, makes the spawn wait. The same sweep runs every ti
 actors. Each Cliff gets a locator of his own with a copy of the file's battle point at his place. **Not established:**
 how a second Higgs in one unit (pool N) gets a body: the fresh-body path serves only the first actor, so it can only
 get one by reuse, which this rule refuses.
+
+### The release and the game's locator set (live mx4)
+
+Live 2026-11-26 (mx4): the despawn before the first Cliff row released a Higgs and the game faulted in his release:
+`0x22fbd10` -> `0x22f8df0` -> his `vt[+0xd0]` `0x2fb9cd0` -> `0x2b974d0(*(image+0x7bf29b8), actor)` -> `0x19f60a0`
+(a memmove past a table's end; the mod frames were `higgsReleaseOne` in the registry's despawn, symbolized from a
+rebuild of that commit). It was not the Cliff battle-point copy. `0x2b974d0` looks the actor up in the set's `+0x68`
+table (24-byte rows: hash `+0`, key `+8` = `((id & 0x1fe000) << 19) | u32 actor+0xc`, kind `+0x10`); for kind 6 it
+erases the actor's row of the `+0x38` table (key u32 `+8` = `u32 actor+0xc`), then his locator's ObjectUUID (`+0x8`)
+from the `+0x48` UUID set (32-byte rows: hash `+0`, UUID `+8`) and its OriginalUUID (`+0x88`) when that differs. None
+of the three tests its lookup: a missing key gives the index `capacity` (table `+0xc`) and the erase runs past the end
+(`0x2b9759f`, `0x2b97600`). The registration is `0x2b91040` (reached through two vtables, `0x3daf290` and `0x3dba168`).
+The same singleton is the player parameters object Higgs's stamina is read from (`humanload.h`). Which of the mod's
+paths left a Higgs whose UUID was not in the set is not established; the mod's Higgs ownership was by id alone, and a
+slot's id is reused by the next Higgs of the unit (two groups then named one actor). `bodypool::releasable` reads the
+three tables (hash nonzero, key equal), and Higgs, Cliff and the WW1 machines are released only when every row the
+release erases is there; a Higgs or Cliff whose slot holds another locator now (the same id, another of the mod's
+actors) is forgotten and never released.

@@ -164,6 +164,9 @@ void porter(){
 }
 int main(){
     format();rows();lines();selection();timings();reset();members();porter();
+    {namespace sr=mod::spawnreg;   // a gone or refused group's members are never looked up (live mx4)
+     CHECK(readsActor(sr::State::Alive)&&readsActor(sr::State::Releasing));
+     CHECK(!readsActor(sr::State::Gone)&&!readsActor(sr::State::Refused)&&readsActor(sr::State::Placing));}
     if(failures){std::fprintf(stderr,"%d mstate oracle(s) failed\n",failures);return 1;}
     std::puts("mstate: format, lab lines, selection, timings and reset ok");
     return 0;
