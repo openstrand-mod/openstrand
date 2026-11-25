@@ -25,8 +25,19 @@ constexpr uint64_t Site=0x23b5bfe,Pad=0x23b0102,MoverType=0x4b18d40,OwnerLoad=0x
 constexpr std::array<uint8_t,9> SiteBytes{{0xc4,0xc1,0x78,0x11,0xb6,0xc8,0x00,0x00,0x00}};
 constexpr uint64_t SetSite=0x22dffb6,SetPad=0x22d03bf,SetEntityLoad=0x22dff96;
 constexpr std::array<uint8_t,8> SetSiteBytes{{0xc5,0xf8,0x11,0x87,0xc8,0x00,0x00,0x00}};   // vmovups [rdi+0xc8],xmm0
+// Live sc3 (QUADTRACE): the quad's entity always stood where its catcher actor's place (actor+0x28) said, with neither
+// site above counting: the actor drives the body. The game actors' transform setter 0x22f8aa0(actor, &transform) (a
+// virtual of many actor classes: vtables 0x3cfb9d0, 0x3d5f608, 0x3d7c1e0, 0x3da5778, 0x3da79d0, ...) copies the place to
+// +0x28 and the basis to +0x40. Its first twelve bytes become `mov rax, setActor; jmp rax`: setActor() does the same
+// copy (0x32 bytes checked first), then clamps +0x28's x, y for an actor in the held table (actors and entities share
+// the table: an address is either).
+constexpr uint64_t ActorSet=0x22f8aa0,ActorPlace=0x28,ActorBasis=0x40;
+constexpr std::array<uint8_t,0x32> ActorSetBytes{{0xc5,0xf8,0x10,0x02,0xc5,0xf8,0x11,0x41,0x28,0xc5,0xfb,0x10,0x4a,0x10,0xc5,0xfb,0x11,0x49,0x38,0x48,0x83,
+    0xc1,0x40,0x48,0x83,0xc2,0x18,0x48,0x3b,0xca,0x74,0x0e,0xc5,0xfc,0x10,0x02,0xc5,0xfc,0x11,0x01,0x8b,0x42,0x20,0x89,0x41,0x20,0xc5,0xf8,0x77,0xc3}};
+// The setter's copy and the clamp (also what the detour runs): place 24 bytes to actor+0x28, basis 36 bytes to +0x40.
+void setActor(uint64_t actor,const uint8_t* transform);
 constexpr uint32_t MaxHeld=64;
-constexpr double DefaultRadius=20;
+constexpr double DefaultRadius=10;   // a held boss stays put (live sc3: 80 m let the whale sit by the porter)
 bool hold(uint64_t entity,double x,double y,double radius);   // false: the table is full
 void release(uint64_t entity);
 void releaseAll();
