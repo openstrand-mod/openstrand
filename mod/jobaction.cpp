@@ -7,6 +7,7 @@ const std::string Cargo="puppet.cargo";
 std::string decimal(double v){char b[32];std::snprintf(b,sizeof b,"%.2f",v);std::string s=b;while(s.back()=='0')s.pop_back();if(s.back()=='.')s.pop_back();return s=="-0"?"0":s;}
 }
 std::string gamePlace(const jobs::Point& p){return decimal(p.x)+" "+decimal(p.z)+" "+decimal(p.y);}
+Line trapLife(uint32_t trap,unsigned member,unsigned percent){return Line{Cargo,"traplife "+std::to_string(trap&0xffffff)+" "+std::to_string(member)+" "+std::to_string(percent>100?100:percent)};}
 std::optional<Line> cleanup(jobs::ActionKind k,uint32_t trap){
     if(k==jobs::ActionKind::BossTrap)return Line{Cargo,"catcherat_end 101"};
     if(k==jobs::ActionKind::MuleTrap)return Line{Cargo,"mulerelease 0"+(trap?" "+std::to_string(trap):std::string())};

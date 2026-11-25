@@ -96,7 +96,10 @@ public:
     std::vector<uint32_t> keysOf(const std::string& owner)const;
     // A trap's groups (one owner, "tag:K"): cleared once every group of it, its waves and respawns included, is gone by
     // being beaten (none released, expired, refused or still to come). The jobs' `cleared` trigger and `defeat`.
-    struct TrapState {size_t groups=0,pending=0,beaten=0,other=0;bool cleared()const{return groups&&!pending&&!other&&beaten==groups;}};
+    struct TrapState {size_t groups=0,pending=0,beaten=0,other=0,expired=0;bool cleared()const{return groups&&!pending&&!other&&beaten==groups;}
+        bool gone()const{return groups&&!pending&&expired;}};   // gone: given back by its lifetime here (trapsync TrapGone)
+    // The boss members of a trap in placement order (the groups by key, each group's members): trapsync's member index.
+    std::vector<uint64_t> bossMembers(const std::string& owner)const;
     TrapState trapState(const std::string& owner)const;
     std::string census()const;   // one line per kind loaded and per group, then the weapon slots when `slots` is set
     // Free weapon slots of the game's 288 (muleat.h: every armed body takes some); -1 unreadable. Set by the caller.
@@ -221,4 +224,7 @@ enum class Verb:uint8_t {Spawn,Census,Despawn};
 struct Command {Verb verb=Verb::Census;Placement placement;std::optional<uint32_t> key,tag;bool all=false;};
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 std::string ownerOfTag(uint32_t tag);   // "tag:K"
+// `traplife K MEMBER PERCENT STAMP` (a job's convoy trap, trapsync): boss member MEMBER of trap K lowered to PERCENT.
+struct TrapLife {uint32_t tag=0;unsigned member=0,percent=100;};
+std::optional<TrapLife> parseTrapLife(const std::string&,const std::string& stamp);
 }
