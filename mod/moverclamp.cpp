@@ -67,6 +67,11 @@ std::string verify(const discovery::Sampler& s){
     for(auto c:p)if(c!=0xcc)return "the padding 0x23b0102 is in use";
     static const uint8_t owner[4]={0x4c,0x8b,0x76,0x48};std::array<uint8_t,4> o{};   // mov r14,[rsi+0x48]: the owner entity
     if(!s.readStrict(s.base+OwnerLoad,o.data(),4)||std::memcmp(o.data(),owner,4))return "r14 is not the mover's owner there";
+    std::array<uint8_t,8> b2{};if(!s.readStrict(s.base+SetSite,b2.data(),8)||b2!=SetSiteBytes)return "the transform setter's store 0x22dffb6 differs";
+    if(!s.readStrict(s.base+SetPad,p.data(),13))return "the padding 0x22d03bf is unreadable";
+    for(auto c:p)if(c!=0xcc)return "the padding 0x22d03bf is in use";
+    static const uint8_t ent[3]={0x48,0x8b,0xf9};std::array<uint8_t,3> e{};   // mov rdi,rcx: the entity
+    if(!s.readStrict(s.base+SetEntityLoad,e.data(),3)||std::memcmp(e.data(),ent,3))return "rdi is not the entity in the setter";
 #else
     (void)s;
 #endif
@@ -87,9 +92,23 @@ std::vector<uint8_t> thunk(uint64_t fn){
     b({0xc3});
     return t;
 }
+std::vector<uint8_t> setThunk(uint64_t fn){
+    std::vector<uint8_t> t;auto b=[&](std::initializer_list<uint8_t> x){t.insert(t.end(),x);};
+    b({0x50,0x51,0x52,0x41,0x50,0x41,0x51,0x41,0x52,0x41,0x53});
+    b({0x48,0x83,0xec,0x30});
+    b({0xc5,0xf9,0x11,0x44,0x24,0x20});                           // vmovupd [rsp+0x20],xmm0
+    b({0x48,0x89,0xf9});                                          // mov rcx,rdi (the entity)
+    b({0x48,0x8d,0x54,0x24,0x20});
+    b({0x48,0xb8});for(int i=0;i<8;++i)t.push_back(uint8_t(fn>>(8*i)));b({0xff,0xd0});
+    b({0xc5,0xf9,0x10,0x44,0x24,0x20});                           // vmovupd xmm0,[rsp+0x20]
+    b({0x48,0x83,0xc4,0x30});
+    b({0x41,0x5b,0x41,0x5a,0x41,0x59,0x41,0x58,0x5a,0x59,0x58});
+    t.insert(t.end(),SetSiteBytes.begin(),SetSiteBytes.end());b({0xc3});
+    return t;
+}
 #ifdef _WIN32
 namespace {
-std::atomic<bool> on{false};uint64_t base=0;uint8_t* code=nullptr;std::array<uint8_t,9> savedSite{};std::array<uint8_t,13> savedPad{};
+std::atomic<bool> on{false};uint64_t base=0;uint8_t* code=nullptr;std::array<uint8_t,9> savedSite{};std::array<uint8_t,13> savedPad{};std::array<uint8_t,8> savedSet{};std::array<uint8_t,13> savedSetPad{};
 bool clampThunk(uint64_t e,double* p){return clamp(e,p);}
 void writeCode(uint64_t at,const void* bytes,size_t n){
     DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("code cannot be written");
@@ -105,9 +124,17 @@ void install(discovery::Sampler& s){
     uint8_t pad[13]={0x49,0xbb};const uint64_t to=reinterpret_cast<uint64_t>(code);std::memcpy(pad+2,&to,8);pad[10]=0x41;pad[11]=0xff;pad[12]=0xe3;
     writeCode(s.base+Pad,pad,13);
     uint8_t call[9]={0xe8,0,0,0,0,0x90,0x90,0x90,0x90};const int32_t rel=int32_t(int64_t(Pad)-int64_t(Site+5));std::memcpy(call+1,&rel,4);
-    writeCode(s.base+Site,call,9);on.store(true);
+    writeCode(s.base+Site,call,9);
+    // The setter's site: its own thunk 256 bytes further in the same page.
+    const auto t2=setThunk(reinterpret_cast<uint64_t>(&clampThunk));std::memcpy(code+256,t2.data(),t2.size());FlushInstructionCache(GetCurrentProcess(),code+256,t2.size());
+    std::memcpy(savedSet.data(),reinterpret_cast<void*>(s.base+SetSite),8);std::memcpy(savedSetPad.data(),reinterpret_cast<void*>(s.base+SetPad),13);
+    uint8_t pad2[13]={0x49,0xbb};const uint64_t to2=reinterpret_cast<uint64_t>(code+256);std::memcpy(pad2+2,&to2,8);pad2[10]=0x41;pad2[11]=0xff;pad2[12]=0xe3;
+    writeCode(s.base+SetPad,pad2,13);
+    uint8_t call2[8]={0xe8,0,0,0,0,0x90,0x90,0x90};const int32_t rel2=int32_t(int64_t(SetPad)-int64_t(SetSite+5));std::memcpy(call2+1,&rel2,4);
+    writeCode(s.base+SetSite,call2,8);on.store(true);
 }
-void uninstall(){if(!on.exchange(false))return;writeCode(base+Site,savedSite.data(),9);writeCode(base+Pad,savedPad.data(),13);releaseAll();}
+void uninstall(){if(!on.exchange(false))return;writeCode(base+Site,savedSite.data(),9);writeCode(base+Pad,savedPad.data(),13);
+    writeCode(base+SetSite,savedSet.data(),8);writeCode(base+SetPad,savedSetPad.data(),13);releaseAll();}
 bool installed(){return on.load();}
 #else
 void install(discovery::Sampler&){throw std::runtime_error("the mover clamp needs the game");}
