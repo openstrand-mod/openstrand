@@ -78,7 +78,11 @@ bool Director::release(uint32_t key,std::string& why){
     auto& b=it->second;
     if(b.state==State::Queued){b.state=State::Gone;b.why="released before it was asked";return true;}
     if(b.state==State::Spawning||b.state==State::Fighting){b.state=State::Releasing;b.since=0;b.releasing=0;return true;}
+#ifndef MUTANT_BOSSAPI_QUAD_DESPAWN
+    if(b.state==State::Releasing){b.endedAway=false;return true;}   // a despawn: not asked again
+#else
     if(b.state==State::Releasing)return true;
+#endif
     why="boss "+hex(key)+" is "+name(b.state)+" already";return false;
 }
 size_t Director::releaseAll(){size_t n=0;std::string why;for(auto& [k,b]:bosses_)if(b.state!=State::Gone&&b.state!=State::Refused&&release(k,why))++n;return n;}
@@ -128,7 +132,7 @@ bool Director::stepKind(Kind k,const Exec& x,uint64_t now){
     if(k==Kind::Whale)for(const auto& [key,b]:bosses_)if(b.kind==k&&(b.state==State::Spawning||(b.state==State::Fighting&&!b.fixed)))return false;
 #endif
     for(auto& [key,b]:bosses_){
-        if(b.kind!=k||b.state!=State::Queued)continue;
+        if(b.kind!=k||b.state!=State::Queued||now<b.respawnAt)continue;
         if(!b.since)b.since=now;
         const auto r=x.spawn(key,k,b.at,b.behaviour,why);
         if(r==Result::Ok){b.state=State::Spawning;b.since=now;b.why.clear();x.log("BOSSAPI "+hex(key)+" "+name(k)+" asked at "+where(b.at)+" ("+name(b.behaviour)+")\n");}
@@ -167,7 +171,11 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
         if(b.anchored&&!b.ended&&x.anchor){std::string w;if(x.anchor(key,b.at,false,w)==Result::Ok)x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" hold cleared\n");b.anchored=false;}
 #endif
         const auto r=x.end(key,why);
-        if(r==Result::Ok){b.state=State::Gone;b.why=b.ended?"its fight ended (its territory dropped)":"released";x.log("BOSSAPI "+hex(key)+" "+b.why+"\n");}
+        if(r==Result::Ok&&b.ended&&b.endedAway){   // asked again at its point (KeepAwayM): a fresh fight, held again
+            const unsigned n=b.respawns+1;const Boss keep=b;b=Boss{};b.key=key;b.kind=keep.kind;b.behaviour=keep.behaviour;b.at=keep.at;b.radius=keep.radius;
+            b.respawns=n;b.respawnAt=now+RespawnMs;b.state=State::Queued;b.why="asked again (its fight ended with the porter away)";
+            x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+": its fight ended with the porter away; asked again at "+where(b.at)+" in "+std::to_string(RespawnMs/1000)+" s (time "+std::to_string(n)+")\n");}
+        else if(r==Result::Ok){b.state=State::Gone;b.why=b.ended?"its fight ended (its territory dropped)":"released";x.log("BOSSAPI "+hex(key)+" "+b.why+"\n");}
         else{b.since=now+RetryMs;b.why=why;x.log("BOSSAPI "+hex(key)+" release waits: "+why+"\n");}
         return;}
     for(auto& [key,b]:bosses_){
@@ -180,7 +188,13 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
 #else
             b.state=State::Gone;
 #endif
-            b.why="its fight ended";x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+": its fight ended; its territory is dropped\n");continue;}
+            const double away=look.porterKnown?std::hypot(look.porterAt[0]-b.at[0],look.porterAt[1]-b.at[1]):0;
+#ifndef MUTANT_BOSSAPI_QUAD_KEEP
+            b.endedAway=b.kind==Kind::Quad&&b.behaviour==Behaviour::Hold&&look.porterKnown&&away>KeepAwayM;
+#else
+            b.endedAway=false;
+#endif
+            b.why="its fight ended";x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+": its fight ended"+(look.porterKnown?" with the porter "+std::to_string(int(away))+" m from its point":"")+"; its territory is dropped\n");continue;}
         if(b.state==State::Spawning){
             if(const uint64_t e=x.entity(key)){b.entity=e;b.state=State::Fighting;x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" has its entity "+hex(e)+"\n");}
             else if(now-b.since>SpawnMs&&b.kind==Kind::Titan)b.state=State::Fighting;}   // a titan without an entity slot waits as an actor
@@ -207,6 +221,15 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
                         x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" hold not set: "+why+"\n");
                     b.why="hold: "+why;}}}}
     for(size_t i=0;i<Kinds;++i)if(stepKind(Kind(i),x,now))return;
+}
+std::optional<Vec3> putBack(const Vec3& at,const Vec3& body,double radius){
+    const double dx=body[0]-at[0],dy=body[1]-at[1],d=std::hypot(dx,dy);
+    if(!std::isfinite(d)||!(radius>0)||d<=radius)return std::nullopt;
+#ifndef MUTANT_BOSSAPI_PUT_BACK
+    return Vec3{at[0]+dx*radius/d,at[1]+dy*radius/d,body[2]};
+#else
+    return Vec3{at[0],at[1],at[2]};
+#endif
 }
 std::string Director::census()const{
     std::ostringstream o;
