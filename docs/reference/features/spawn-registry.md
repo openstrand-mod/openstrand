@@ -43,7 +43,19 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 A streamed kind is loaded with room to grow: twice what is wanted, at least 8, at most its ceiling (`poolFor`), so a
 second group fits beside the first without giving the load back; one too large waits until none of the kind is alive.
 Releasing a group releases its own actor ids only (`releaseOnly`: the spawner's owned list narrowed to the group for the
-release call). A group counts as alive only what is in the world now: a boss whose fight has its entity, a human actor whose live byte and id still read; bosses queued behind their arena load are `coming`, and a group with none alive and none coming is gone (live sc3). A boss arena loads with a pool for at least 8 of its kind, so bosses placed one at a time join the first one's load. Human kinds load side by side: every soldier era, Higgs, each Cliff, the guns, launchers and planes each
+release call). A group counts as alive only what is in the world now: a boss whose fight has its entity, a human actor whose live byte and id still read; bosses queued behind their arena load are `coming`, and a group with none alive and none coming is gone (live sc3). A boss arena loads with a pool for at least 8 of its kind, so bosses placed one at a time join the first one's load.
+
+**Speed.** Every kind loads on its own (one load or placement call per game tick, the kinds side by side), a load is
+polled every 250 ms and a group is placed the tick its files are in. A kind's load (an arena, a humanload area file) is
+kept two minutes after its last group goes, so the next group of the kind is placed without a new load;
+`spawnpreload KIND[,KIND...]` loads kinds ahead of their groups (kept ten minutes; MULEs, Demens and BTs stream with
+their own group or are resident). Each group logs `SPAWNREG group K KIND ready in N ms` (from the first tick that saw it
+to its first member in the world) or `refused after N ms`.
+
+**Hold for walking kinds.** Soldiers of every era, MULEs, Demens and friendly MULEs take `hold`: each member keeps a home
+on a 3 m ring around the group's point and is moved back there with the MULE actor's own teleport (onto the navigation
+mesh) when it walks more than 6 m off (checked twice a second). Higgs on `hold` gets his battle ring (the points he
+teleports to) 4 m around the point instead of 12. Cliff roams only. They still see and fight the porter. Human kinds load side by side: every soldier era, Higgs, each Cliff, the guns, launchers and planes each
 have their own unit; a unit two kinds name (the WW1 tank and `plane_ww1`) is shared, its pool set by the first load
 (`humanload.h`, game_offsets.md "Several units at once").
 

@@ -37,7 +37,7 @@ struct Game {
     size_t count(const std::string& c)const{size_t n=0;for(const auto& x:calls)if(x==c)++n;return n;}
 };
 constexpr uint64_t P=0x1000,M=0x2000;
-struct Run {Director d;Game g;uint64_t now=10000;Look look{true,P,M};
+struct Run {Director d;Game g;uint64_t now=10000;Look look{true,P,M};Run(){d.lingerMs=0;}
     void steps(int n){auto x=g.exec();for(int i=0;i<n;++i){d.step(look,x,now);now+=100;}}
     std::vector<uint32_t> place(Kind k,uint32_t n,Behaviour b=Behaviour::Roam){std::string why;Placement p;p.kind=k;p.count=n;p.behaviour=b;p.at={100,200,30};return d.place(p,why);}
     size_t in(State s){size_t n=0;for(const auto& [k,b]:d.bosses())if(b.state==s)++n;return n;}
@@ -110,6 +110,13 @@ void checks(){
      r.steps(2);CHECK(r.in(State::Fighting)==3&&r.d.present(keys[0])&&!r.d.coming(keys[0]));
      // Released: ended by id, then the load given back once none is left.
      CHECK(r.d.releaseAll()==3);r.steps(10);CHECK(r.g.count("end")==3&&r.in(State::Gone)==3&&r.g.count("unload titan")==1&&!r.d.loaded(Kind::Titan));}
+    // Speed: an arena kept a while after its last boss (the next one asked at once), then given back; a preload loads it
+    // ahead of any boss.
+    {Run r;r.d.lingerMs=LingerMs;auto a=r.place(Kind::Titan,1);r.steps(80);r.g.entities.insert(a[0]);r.steps(2);std::string why;r.d.release(a[0],why);r.steps(80);
+     CHECK(r.g.count("unload titan")==0&&r.d.busy());auto b=r.place(Kind::Titan,1);r.steps(5);CHECK(r.g.count("load titan 8")==1&&r.g.count("spawn titan roam")==2);
+     r.d.release(b[0],why);r.steps(int(LingerMs/100)+40);CHECK(r.g.count("unload titan")==1);}
+    {Run r;r.d.preload(Kind::Octopus,r.now);CHECK(r.d.busy());r.steps(80);CHECK(r.g.count("load octopus 8")==1&&r.d.loaded(Kind::Octopus));
+     auto o=r.place(Kind::Octopus,1);r.steps(5);CHECK(r.g.count("spawn octopus roam")==1&&r.g.count("load octopus 8")==1);}
     // Titans placed one at a time (live sc3): they join the first one's load, no reload.
     {Run r;auto a=r.place(Kind::Titan,1);r.steps(80);r.g.entities.insert(a[0]);r.steps(2);
      auto b=r.place(Kind::Titan,1);auto c=r.place(Kind::Titan,1);r.steps(40);

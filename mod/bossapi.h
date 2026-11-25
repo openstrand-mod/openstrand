@@ -55,7 +55,7 @@ constexpr uint32_t PoolHeadroom=8;
 constexpr uint32_t KeyBase=0xf00000,MaxBosses=64;   // keys of the far fights (below the job driver's 0xfffff0); MaxBosses = multiboss::MaxFights
 constexpr double TitanSpread=30,WhaleSpread=80,OctopusSpread=40,QuadSpread=20,GhostSpread=20;   // default ring radius of a group (m), within the territory
 double defaultSpread(Kind);
-constexpr uint64_t LoadMs=90000,SpawnMs=30000,RetryMs=1000,SettleMs=5000,ReleaseMs=60000;   // ReleaseMs: a release that never succeeds ends, with why
+constexpr uint64_t LoadMs=90000,SpawnMs=30000,RetryMs=1000,SettleMs=5000,ReleaseMs=60000,PollMs=250,LingerMs=120000,PreloadMs=600000;   // ReleaseMs: a release that never succeeds ends, with why
 enum class Result:uint8_t {Ok,Waiting,Refused};
 // What the caller does for the Director (mod.cpp: the lab lines' functions, with their own checks).
 struct Exec {
@@ -112,9 +112,14 @@ public:
     // (queued, its arena loading, asked).
     bool present(uint32_t key)const;
     bool coming(uint32_t key)const;
-    bool busy()const;                   // a boss not gone or refused, or a load not given back
+    bool busy()const;                   // a boss not gone or refused, a load not given back (lingering too), a preload
+    // Speed: an arena is kept lingerMs after its last boss (the next boss of the kind is asked at once); preload loads a
+    // kind's arena ahead of its bosses (`spawnpreload`), kept for PreloadMs; loads are polled every PollMs.
+    void preload(Kind k,uint64_t now){preUntil_[size_t(k)]=now+PreloadMs;}
+    uint64_t lingerMs=LingerMs;
 private:
-    struct Load {enum S:uint8_t {None,Loading,Ready,Unloading} state=None;uint32_t pool=0;uint64_t since=0,retry=0;bool stale=false;};
+    struct Load {enum S:uint8_t {None,Loading,Ready,Unloading} state=None;uint32_t pool=0;uint64_t since=0,retry=0,idle=0;bool stale=false;};
+    std::array<uint64_t,Kinds> preUntil_{};
     std::map<uint32_t,Boss> bosses_;std::array<Load,Kinds> loads_{};uint32_t next_=0;uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false,between_=false;
     void forget(const std::string& why);
     bool stepKind(Kind,const Exec&,uint64_t now);   // true when it ran a step (one per tick)

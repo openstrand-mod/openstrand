@@ -3,6 +3,7 @@
 #include "arenakinds.h"
 #include "bossapi.h"
 #include "humanload.h"
+#include <cmath>
 #include <cstdio>
 #include <set>
 using namespace mod::spawnreg;
@@ -32,7 +33,7 @@ struct Game {
 };
 constexpr uint64_t P=0x1000,M=0x2000;
 struct Run {Registry r;Game g;uint64_t now=10000;Look look{true,P,M};
-    Run(){for(auto f:{Family::Boss,Family::Human,Family::Mule,Family::Bt})r.backend(f,g.make(f));}
+    Run(){for(auto f:{Family::Boss,Family::Human,Family::Mule,Family::Bt})r.backend(f,g.make(f));r.lingerMs=0;}
     void steps(int n){for(int i=0;i<n;++i){r.step(look,now);now+=100;}}
     uint32_t place(const std::string& kind,uint32_t n,Behaviour b=Behaviour::Roam,const std::string& owner="lab"){std::string why;Placement p;p.kind=kind;p.count=n;p.behaviour=b;p.at={100,200,30};p.owner=owner;return r.place(p,why);}
     State state(uint32_t key){return r.groups().at(key).state;}
@@ -91,6 +92,16 @@ void registry(){
      t.g.actors.clear();t.steps(2);CHECK(t.state(k)==State::Gone);}
     {struct O{uint32_t id;uint64_t actor;};std::vector<O> owned{{1,0x10},{2,0x20},{3,0x30}};
      CHECK(stillOwned(owned,{1,2})==2&&stillOwned(owned,{1,2},[](uint64_t actor,uint32_t){return actor!=0x20;})==1);}
+    // Speed: a kind's load is kept a while after its last group (the next group placed at once, no second load), then
+    // given back; spawnpreload loads a kind ahead of its groups; each group says when it was ready.
+    {Run t;t.r.lingerMs=LingerMs;std::vector<std::string> said;t.r.note=[&](const std::string& l){said.push_back(l);};
+     auto a=t.place("soldier",2);t.steps(80);CHECK(t.state(a)==State::Alive&&t.g.count("load soldier 8")==1);
+     CHECK(!said.empty()&&said[0].find("group "+std::to_string(a)+" soldier ready in ")!=std::string::npos);
+     std::string why;t.r.release(a,why);t.steps(80);CHECK(t.g.count("unload soldier")==0&&!t.r.busy());
+     auto b=t.place("soldier",2);t.steps(5);CHECK(t.state(b)==State::Alive&&t.g.count("load soldier 8")==1);
+     t.r.release(b,why);t.steps(int(LingerMs/100)+20);CHECK(t.g.count("unload soldier")==1);}
+    {Run t;CHECK(t.r.preload("soldier",t.now)&&!t.r.preload("titan",t.now)&&!t.r.preload("dragon",t.now));t.steps(60);CHECK(t.g.count("load soldier 8")==1&&t.r.loaded("soldier"));
+     auto a=t.place("soldier",3);t.steps(3);CHECK(t.state(a)==State::Alive&&t.g.count("load soldier 8")==1);}
     {Run t;t.g.madeAtMost=2;auto k=t.place("jellyfish",5);t.steps(60);CHECK(t.state(k)==State::Alive&&t.r.groups().at(k).alive==2&&t.r.groups().at(k).why.find("2 of 5")==0);
      t.g.actors.clear();t.steps(2);CHECK(t.state(k)==State::Gone&&t.g.count("release jellyfish")==0);}
     // A release that waits is tried again.
@@ -146,6 +157,10 @@ void lines(){
     {auto c=parse("spawn soldier 4 -5.5 6 7 yaw 90 tag 12 run","run");CHECK(c&&c->placement.yaw==90&&c->tag==12u&&c->placement.owner=="tag:12");}
     {auto c=parse("spawn ghost 1 0 0 0 run","run");CHECK(c&&c->placement.kind=="ghost"&&!c->placement.force);}   // a refused kind parses: place() says why
     {auto c=parse("spawn ghost 1 0 0 0 force run","run");CHECK(c&&c->placement.force);}
+    {const Vec3 p{100,200,30};const auto far=leash(p,{Vec3{101,200,30},Vec3{120,200,30},std::nullopt,Vec3{100,190,40}});
+     CHECK(far.size()==2&&far[0].index==1&&far[1].index==3&&std::abs(std::hypot(far[0].to[0]-100,far[0].to[1]-200)-LeashRingM)<1e-9&&far[0].to[2]==30);
+     CHECK(leash(p,{Vec3{110,200,30}}).size()==1&&leash(p,{Vec3{104,200,30}}).empty()&&leashHome(p,0,1)==p);}
+    {auto k=parsePreload("spawnpreload titan,soldier_ww2,titan run","run");CHECK(k&&k->size()==2&&(*k)[1]=="soldier_ww2"&&!parsePreload("spawnpreload run","run")&&!parsePreload("spawnpreload , run","run"));}
     CHECK(parseSceneFog("scenefog off run","run")==true&&parseSceneFog("scenefog on run","run")==false&&!parseSceneFog("scenefog dim run","run")&&!parseSceneFog("scenefog off","run"));
     CHECK(parseHuntNear("huntnear run","run")&&!parseHuntNear("huntnear 1 run","run")&&!parseHuntNear("huntnear","run"));
     CHECK(parseHandsWatch("handswatch on run","run")==true&&parseHandsWatch("handswatch off run","run")==false&&!parseHandsWatch("handswatch maybe run","run")&&!parseHandsWatch("handswatch on","run"));

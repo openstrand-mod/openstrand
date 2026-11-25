@@ -178,6 +178,10 @@ void checks(){
     {Test t;t.keep();t.unload();t.refWorks=false;t.run(Verb::HiggsRestore);CHECK(!t.lists);}
     {Test t;t.keep();t.unload();t.f.put<uint64_t>(R+BodyStream,0);t.run(Verb::HiggsRestore);CHECK(!t.lists);}
     {Test t;t.keep();t.unload();t.f.put<uint32_t>(M+mod::spawners::Units,1);t.f.put<uint64_t>(U+UnitResource,Dep);t.f.put<uint8_t>(Dep+ResourceUuid,0x42);t.run(Verb::HiggsRestore);CHECK(!t.lists);}
+    // Hold: his battle ring 4 m around the point.
+    {Test t;t.restored();Command c;c.verb=Verb::HiggsAt;c.hasAt=true;c.at={10,20,30};c.path=PathMode::Hold;auto s=t.f.sampler();
+     higgsRun(s,B,c,t.context,t.state,t.api(),[&](const std::string& row){t.rows+=row;});CHECK(t.inserts==1);
+     auto data=t.f.get<uint64_t>(A+0x130+8);CHECK(std::abs(std::hypot(t.f.get<double>(data)-10,t.f.get<double>(data+8)-20)-HiggsHoldRingM)<1e-8);}
     {Test t;t.restored();t.f.put<uint8_t>(A+ActorLive,1);t.run(Verb::HiggsAt);CHECK(!t.inserts);}
     {Test t;t.restored();t.f.put<uint64_t>(A,B+WarriorActorVtable);t.run(Verb::HiggsAt);CHECK(!t.inserts);}
     {Test t;t.restored();t.f.put<uint64_t>(Entity+0x58,0);t.run(Verb::HiggsAt);CHECK(!t.inserts);}
