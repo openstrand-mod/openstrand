@@ -291,6 +291,10 @@ void Registry::step(const Look& look,uint64_t now){
          if(!over.empty()){g.state=State::Releasing;g.expired=true;g.why=over;g.retry=0;g.releasing=0;
             if(note)note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": "+over+", given back\n");continue;}}
         const uint32_t before=g.alive+g.coming;
+#ifndef MUTANT_SPAWNREG_REFUSED_GONE
+        // Every member refused after its place (a boss's arena load refused): the group is refused with why, not "gone".
+        if(b.refused){const std::string w=b.refused(g);if(!w.empty()){g.state=State::Refused;g.why=w;continue;}}
+#endif
         g.alive=std::min<uint32_t>(b.alive(g),uint32_t(g.members.size()));
         g.coming=b.coming?std::min<uint32_t>(b.coming(g),uint32_t(g.members.size())-g.alive):0;
 #ifndef MUTANT_SPAWNREG_COMING_GONE

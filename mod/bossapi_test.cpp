@@ -193,24 +193,30 @@ void checks(){
      r.steps(150);CHECK(r.g.count("spawn octopus roam")==0&&r.g.count("spawn octopus hold")==1&&r.g.count("spawn quad hold")==1);
      r.g.entities.insert(o[0]);r.g.entities.insert(q[0]);r.steps(5);CHECK(r.g.count("anchor on")==2&&r.d.bosses().at(o[0]).anchored&&r.d.bosses().at(q[0]).anchored);
      CHECK(r.d.releaseAll()==2);r.steps(20);CHECK(r.g.count("anchor off")==2&&r.in(State::Gone)==2);}
-    // A held quad whose fight the game ends with the porter away (live sc5) is asked again at its point; near (beaten),
-    // a titan, or a despawn during that release: gone.
-    {auto ended=[](Kind k,double porterM,bool despawn){Run r;auto q=r.place(k,1,Behaviour::Hold);r.steps(150);r.g.entities.insert(q[0]);r.steps(5);
-        r.look.porterKnown=true;r.look.porterAt={100+porterM,200,30};r.g.fights.erase(q[0]);r.g.entities.erase(q[0]);r.steps(1);
-        if(despawn){std::string why;CHECK(r.d.release(q[0],why));}
-        r.steps(3);return std::make_pair(r.d.bosses().at(q[0]),std::move(r));};
-     {auto [b,r]=ended(Kind::Quad,180,false);CHECK(b.state==State::Queued&&b.respawns==1&&b.behaviour==Behaviour::Hold&&b.at[0]==100&&b.radius==HoldRadius);
-      CHECK(r.g.logged.find("with the porter 180 m from its point")!=std::string::npos&&r.g.logged.find("asked again at")!=std::string::npos);
-      const size_t asked=r.g.count("spawn quad hold");r.steps(20);CHECK(r.g.count("spawn quad hold")==asked);   // not before RespawnMs
-      r.steps(150);CHECK(r.g.count("spawn quad hold")==asked+1&&r.d.bosses().at(b.key).state==State::Spawning);
-      std::string why;CHECK(r.d.release(b.key,why));r.steps(20);CHECK(r.d.bosses().at(b.key).state==State::Gone);}   // despawn still works
-     CHECK(ended(Kind::Quad,40,false).first.state==State::Gone);
-     CHECK(ended(Kind::Titan,180,false).first.state==State::Gone);
-     CHECK(ended(Kind::Quad,180,true).first.state==State::Gone);}
+    // A held quad's fight the game ends is over (its territory is kept large instead: heldTerritory); the ghost holds;
+    // a route or follow is the titan's only.
+    {Run r;auto q=r.place(Kind::Quad,1,Behaviour::Hold);r.steps(150);r.g.entities.insert(q[0]);r.steps(5);
+     r.look.porterKnown=true;r.look.porterAt={300,200,30};r.g.fights.erase(q[0]);r.g.entities.erase(q[0]);r.steps(4);
+     CHECK(r.d.bosses().at(q[0]).state==State::Gone&&r.g.logged.find("with the porter 200 m from its point")!=std::string::npos);}
+    CHECK(heldTerritory(140)==HeldTerritoryM&&heldTerritory(260)==HeldTerritoryM&&heldTerritory(500)==500);
+    CHECK(clampHeld(Kind::Ghost)&&clampHeld(Kind::Quad)&&!clampHeld(Kind::Whale)&&!clampHeld(Kind::Titan));
+    {Run r;auto g=r.place(Kind::Ghost,1,Behaviour::Hold);CHECK(g.size()==1);r.steps(150);r.g.entities.insert(g[0]);r.steps(5);CHECK(r.g.count("anchor on")==1);}
+    {Director d;std::string why;Placement p;p.kind=Kind::Titan;p.route={{0,0,0},{10,0,0},{10,10,0}};CHECK(d.place(p,why).size()==1&&d.bosses().begin()->second.route.size()==3);
+     p.kind=Kind::Quad;CHECK(d.place(p,why).empty()&&why.find("titan's own path")!=std::string::npos);
+     p.kind=Kind::Titan;p.route={{0,0,0}};CHECK(d.place(p,why).empty());p.route.clear();p.follow=true;CHECK(d.place(p,why).size()==1&&d.bosses().rbegin()->second.follow);
+     p.route={{0,0,0},{1,1,1}};CHECK(d.place(p,why).empty());}
     // A despawn is done within one step for every boss asked (instant despawn), each with its time.
     {Run r;auto k=r.place(Kind::Titan,3);r.steps(150);for(auto x:k)r.g.entities.insert(x);r.steps(5);CHECK(r.in(State::Fighting)==3);
      CHECK(r.d.releaseAll()==3);r.steps(1);CHECK(r.in(State::Gone)==3&&r.g.count("end")==3);
      size_t n=0;for(size_t p=0;(p=r.g.logged.find("titan despawned in ",p))!=std::string::npos;++p)++n;CHECK(n==3&&r.g.logged.find("despawned in 100 ms")!=std::string::npos);}
+    // A refused arena load refuses the queued bosses with why, logged, and readable (the registry's group refused).
+    {Run r;r.g.loadRefuses=true;auto k=r.place(Kind::Octopus,1,Behaviour::Hold);r.steps(80);
+     CHECK(r.d.bosses().at(k[0]).state==State::Refused&&r.g.logged.find("octopus refused: the arena load was refused")!=std::string::npos&&!r.d.refusedWhy(k[0]).empty());}
+    // A drawn route of any length as a titan's path: at most MaxRouteNodes kept, ends kept, a loop closed.
+    {std::vector<Vec3> pts;for(int i=0;i<100;++i)pts.push_back({double(i),0,0});
+     auto r=titanRoute(pts,false);CHECK(r.size()==MaxRouteNodes&&r.front()[0]==0&&r.back()[0]==99);
+     r=titanRoute(pts,true);CHECK(r.size()==MaxRouteNodes&&r.front()==r.back()&&r[r.size()-2][0]==99);
+     r=titanRoute({{0,0,0},{5,0,0},{5,5,0}},true);CHECK(r.size()==4&&r.back()==r.front());CHECK(titanRoute({{0,0,0},{5,0,0}},false).size()==2);}
     // putBack: on the circle at its own height when outside; nothing inside.
     {CHECK(!putBack({0,0,0},{6,8,5},10));auto p=putBack({0,0,0},{30,40,5},10);CHECK(p&&std::fabs((*p)[0]-6)<1e-12&&std::fabs((*p)[1]-8)<1e-12&&(*p)[2]==5);
      CHECK(!putBack({0,0,0},{30,40,5},0));}
@@ -221,8 +227,8 @@ void checks(){
      CHECK(r.d.releaseAll()==5);r.steps(40);CHECK(r.g.count("unload octopus")==1&&r.g.count("unload quad")==1&&r.in(State::Gone)==5);}
     {auto c=parse("bossplace octopus 2 1 2 3 spread 50 run","run");CHECK(c&&c->placement.kind==Kind::Octopus&&c->placement.count==2&&c->placement.spread==50);
      CHECK(kindNamed("quad")==Kind::Quad&&catcherType(Kind::Octopus)==0&&catcherType(Kind::Quad)==1&&kindNamed("ghost")==Kind::Ghost&&catcherType(Kind::Ghost)==4);}
-    // The ghost: one at a time (its unit's pool is 1), roaming.
-    {Run r;CHECK(r.place(Kind::Ghost,2).empty()&&r.place(Kind::Ghost,1,Behaviour::Hold).empty());CHECK(r.place(Kind::Ghost,1).size()==1&&r.place(Kind::Ghost,1).empty());
+    // The ghost: one at a time (its unit's pool is 1), roaming or held, never toward.
+    {Run r;CHECK(r.place(Kind::Ghost,2).empty()&&r.place(Kind::Ghost,1,Behaviour::Toward).empty());CHECK(r.place(Kind::Ghost,1).size()==1&&r.place(Kind::Ghost,1).empty());
      r.steps(80);CHECK(r.g.count("load ghost 1")==1&&r.g.count("spawn ghost roam")==1);}
     // The group's points: a ring of the spread around the point.
     {Placement p;p.count=4;p.at={0,0,5};p.spread=10;auto v=points(p);CHECK(v.size()==4&&std::abs(v[0][0]-10)<1e-9&&std::abs(v[1][1]-10)<1e-9&&v[2][2]==5);}

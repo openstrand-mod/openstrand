@@ -71,6 +71,7 @@ struct Backend {
     std::function<uint32_t(const Group&)> alive;                                           // members in the world now (live sc3: never one still queued)
     std::function<uint32_t(const Group&)> coming;                                          // members not in the world yet but still coming (optional)
     std::function<Result(const Group&,std::string& why)> release;                          // every member of the group back
+    std::function<std::string(const Group&)> refused;                                      // why every member was refused after its place (optional; "" none)
 };
 // loaded: no load, no Game Over, the porter in the world (a cutscene only waits). gameOver: a Game Over or an
 // Annihilation shows (the world may still stand); loading: a load runs. Either forgets every group at once (their

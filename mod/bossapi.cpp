@@ -44,12 +44,19 @@ std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
     if(p.kind==Kind::Whale&&p.behaviour==Behaviour::Hold){why="a whale cannot hold";return keys;}   // the old refusal: the hold tests must fail
 #endif
 #ifndef MUTANT_BOSSAPI_CATCHER_PATH
-    // The octopus and the quad hold through the mover clamp (moverclamp.h); toward is the titan path's; the ghost roams.
-    if(((p.kind==Kind::Octopus||p.kind==Kind::Quad)&&p.behaviour==Behaviour::Toward)||(p.kind==Kind::Ghost&&p.behaviour!=Behaviour::Roam)){why=std::string("toward is the titan path's: ")+name(p.kind)+" fights roam in their territory (or hold)";return keys;}
+    // The octopus, the quad and the ghost hold through the clamps (moverclamp.h); toward is the titan path's.
+    if(clampHeld(p.kind)&&p.behaviour==Behaviour::Toward){why=std::string("toward is the titan path's: ")+name(p.kind)+" fights roam in their territory (or hold)";return keys;}
 #ifdef MUTANT_BOSSAPI_CATCHER_HOLD
-    if((p.kind==Kind::Octopus||p.kind==Kind::Quad)&&p.behaviour==Behaviour::Hold){why="hold refused";return keys;}
+    if(clampHeld(p.kind)&&p.behaviour==Behaviour::Hold){why="hold refused";return keys;}
 #endif
 #endif
+    // A drawn route or following the porter: the titan's own path (spawners.h path=route, path=follow) only.
+#ifndef MUTANT_BOSSAPI_ROUTE_KIND
+    if((!p.route.empty()||p.follow)&&p.kind!=Kind::Titan){why=std::string("a route and follow are the titan's own path: the ")+name(p.kind)+"'s AI has none";return keys;}
+#endif
+    if(p.route.size()==1||p.route.size()>MaxRouteNodes){why="a route has 2 to "+std::to_string(MaxRouteNodes)+" points";return keys;}
+    for(const auto& r:p.route)if(!finite(r)){why="a route point is not a finite place";return keys;}
+    if(p.follow&&!p.route.empty()){why="a route or follow, not both";return keys;}
 #ifndef MUTANT_BOSSAPI_GHOST_ONE
     if(p.kind==Kind::Ghost&&alive(Kind::Ghost)+queued(Kind::Ghost)+p.count>1){why="one ghost at a time: its unit is the area file's own, with a pool of 1";return keys;}
 #endif
@@ -59,7 +66,7 @@ std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
 #endif
     for(const auto& at:points(p)){
         const uint32_t key=KeyBase+(next_++%0xfff0);
-        Boss b;b.key=key;b.kind=p.kind;b.behaviour=p.behaviour;b.at=at;b.state=State::Queued;b.radius=p.radius>0?p.radius:HoldRadius;bosses_[key]=b;keys.push_back(key);}
+        Boss b;b.key=key;b.kind=p.kind;b.behaviour=p.behaviour;b.at=at;b.state=State::Queued;b.radius=p.radius>0?p.radius:HoldRadius;b.route=p.route;b.follow=p.follow;bosses_[key]=b;keys.push_back(key);}
     return keys;
 }
 bool Director::present(uint32_t key)const{
@@ -70,6 +77,9 @@ bool Director::present(uint32_t key)const{
     return it!=bosses_.end()&&it->second.state!=State::Gone&&it->second.state!=State::Refused;
 #endif
 }
+std::string Director::refusedWhy(uint32_t key)const{
+    auto it=bosses_.find(key);return it!=bosses_.end()&&it->second.state==State::Refused?(it->second.why.empty()?std::string("refused"):it->second.why):std::string();
+}
 bool Director::coming(uint32_t key)const{
     auto it=bosses_.find(key);return it!=bosses_.end()&&(it->second.state==State::Queued||it->second.state==State::Spawning);
 }
@@ -79,11 +89,7 @@ bool Director::release(uint32_t key,std::string& why){
     auto& b=it->second;
     if(b.state==State::Queued){b.state=State::Gone;b.why="released before it was asked";return true;}
     if(b.state==State::Spawning||b.state==State::Fighting){b.state=State::Releasing;b.since=0;b.releasing=0;b.asked=now_;return true;}
-#ifndef MUTANT_BOSSAPI_QUAD_DESPAWN
-    if(b.state==State::Releasing){b.endedAway=false;return true;}   // a despawn: not asked again
-#else
     if(b.state==State::Releasing)return true;
-#endif
     why="boss "+hex(key)+" is "+name(b.state)+" already";return false;
 }
 size_t Director::releaseAll(){size_t n=0;std::string why;for(auto& [k,b]:bosses_)if(b.state!=State::Gone&&b.state!=State::Refused&&release(k,why))++n;return n;}
@@ -94,7 +100,11 @@ void Director::forget(const std::string& why){
 }
 bool Director::stepKind(Kind k,const Exec& x,uint64_t now){
     auto& L=loads_[size_t(k)];std::string why;
-    auto refuseQueued=[&](const std::string& w){for(auto& [key,b]:bosses_)if(b.kind==k&&b.state==State::Queued){b.state=State::Refused;b.why=w;}};
+    auto refuseQueued=[&](const std::string& w){for(auto& [key,b]:bosses_)if(b.kind==k&&b.state==State::Queued){b.state=State::Refused;b.why=w;
+#ifndef MUTANT_BOSSAPI_REFUSE_SILENT
+        x.log("BOSSAPI "+hex(key)+" "+name(k)+" refused: "+w+"\n");
+#endif
+    }};
     const size_t live=alive(k),waiting=queued(k),wanted=live+waiting;
     if(now<L.retry)return false;
     auto unload=[&]{const auto r=x.unload(k,why);
@@ -147,7 +157,7 @@ bool Director::stepKind(Kind k,const Exec& x,uint64_t now){
     if(k==Kind::Whale)for(const auto& [key,b]:bosses_)if(b.kind==k&&(b.state==State::Spawning||(b.state==State::Fighting&&!b.fixed)))return false;
 #endif
     for(auto& [key,b]:bosses_){
-        if(b.kind!=k||b.state!=State::Queued||now<b.respawnAt)continue;
+        if(b.kind!=k||b.state!=State::Queued)continue;
         if(!b.since)b.since=now;
         const auto r=x.spawn(key,k,b.at,b.behaviour,why);
         if(r==Result::Ok){b.state=State::Spawning;b.since=now;b.why.clear();x.log("BOSSAPI "+hex(key)+" "+name(k)+" asked at "+where(b.at)+" ("+name(b.behaviour)+")\n");}
@@ -187,11 +197,7 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
         if(b.anchored&&!b.ended&&x.anchor){std::string w;if(x.anchor(key,b.at,false,w)==Result::Ok)x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" hold cleared\n");b.anchored=false;}
 #endif
         const auto r=x.end(key,why);
-        if(r==Result::Ok&&b.ended&&b.endedAway){   // asked again at its point (KeepAwayM): a fresh fight, held again
-            const unsigned n=b.respawns+1;const Boss keep=b;b=Boss{};b.key=key;b.kind=keep.kind;b.behaviour=keep.behaviour;b.at=keep.at;b.radius=keep.radius;
-            b.respawns=n;b.respawnAt=now+RespawnMs;b.state=State::Queued;b.why="asked again (its fight ended with the porter away)";
-            x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+": its fight ended with the porter away; asked again at "+where(b.at)+" in "+std::to_string(RespawnMs/1000)+" s (time "+std::to_string(n)+")\n");}
-        else if(r==Result::Ok){b.state=State::Gone;b.why=b.ended?"its fight ended (its territory dropped)":"released";
+        if(r==Result::Ok){b.state=State::Gone;b.why=b.ended?"its fight ended (its territory dropped)":"released";
             x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" "+(b.ended?b.why:"despawned in "+std::to_string(now-(b.asked?b.asked:b.releasing))+" ms")+"\n");}
         else{b.since=now+RetryMs;b.why=why;x.log("BOSSAPI "+hex(key)+" release waits: "+why+"\n");}
 #ifndef MUTANT_BOSSAPI_ONE_RELEASE
@@ -210,11 +216,6 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
             b.state=State::Gone;
 #endif
             const double away=look.porterKnown?std::hypot(look.porterAt[0]-b.at[0],look.porterAt[1]-b.at[1]):0;
-#ifndef MUTANT_BOSSAPI_QUAD_KEEP
-            b.endedAway=b.kind==Kind::Quad&&b.behaviour==Behaviour::Hold&&look.porterKnown&&away>KeepAwayM;
-#else
-            b.endedAway=false;
-#endif
             b.why="its fight ended";x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+": its fight ended"+(look.porterKnown?" with the porter "+std::to_string(int(away))+" m from its point":"")+"; its territory is dropped\n");continue;}
         if(b.state==State::Spawning){
             if(const uint64_t e=x.entity(key)){b.entity=e;b.state=State::Fighting;x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" has its entity "+hex(e)+"\n");}
@@ -226,7 +227,7 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
             else if(now-b.since>SpawnMs){b.fixed=true;b.why="controller: "+r;x.log("BOSSAPI "+hex(key)+" whale controller NOT checked: "+r+"\n");}}
         // A held whale: its own OverridePosition at its point, armed once its controller was checked and re-armed when the
         // game clears it (MsgSetGameActorId does), at most every RetryMs.
-        if(b.state==State::Fighting&&b.fixed&&(b.kind==Kind::Whale||b.kind==Kind::Octopus||b.kind==Kind::Quad)&&b.behaviour==Behaviour::Hold&&x.anchor&&now>=b.anchorAt){
+        if(b.state==State::Fighting&&b.fixed&&(b.kind==Kind::Whale||clampHeld(b.kind))&&b.behaviour==Behaviour::Hold&&x.anchor&&now>=b.anchorAt){
             const int on=x.anchored?x.anchored(key):-1;
 #ifndef MUTANT_BOSSAPI_ANCHOR_REARM
             if(on!=1)
@@ -242,6 +243,30 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
                         x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" hold not set: "+why+"\n");
                     b.why="hold: "+why;}}}}
     for(size_t i=0;i<Kinds;++i)if(stepKind(Kind(i),x,now))return;
+}
+std::vector<Vec3> titanRoute(const std::vector<Vec3>& pts,bool loop){
+    std::vector<Vec3> r;if(pts.size()<2)return pts;
+    const bool closed=loop&&pts.front()!=pts.back();
+    const size_t most=MaxRouteNodes-(closed?1:0),n=std::min(pts.size(),most);
+    for(size_t i=0;i<n;++i)r.push_back(pts[n==pts.size()?i:i*(pts.size()-1)/(n-1)]);
+#ifndef MUTANT_BOSSAPI_ROUTE_OPEN
+    if(closed)r.push_back(r.front());
+#endif
+    return r;
+}
+bool clampHeld(Kind k){
+#ifndef MUTANT_BOSSAPI_GHOST_HOLD
+    return k==Kind::Octopus||k==Kind::Quad||k==Kind::Ghost;
+#else
+    return k==Kind::Octopus||k==Kind::Quad;
+#endif
+}
+double heldTerritory(double r){
+#ifndef MUTANT_BOSSAPI_TERRITORY
+    return std::max(r,HeldTerritoryM);
+#else
+    return r;
+#endif
 }
 std::optional<Vec3> putBack(const Vec3& at,const Vec3& body,double radius){
     const double dx=body[0]-at[0],dy=body[1]-at[1],d=std::hypot(dx,dy);
