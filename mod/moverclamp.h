@@ -10,8 +10,11 @@
 // entity under the entity's lock (r14 = *(mover+0x48), 0x23b5b66) at 0x23b5bfe (`vmovups [r14+0xc8],xmm6`: x, y; z from
 // xmm7 at 0x23b5c07). install() turns those nine bytes into `call` the padding at 0x23b0102 (`mov r11, thunk; jmp r11`)
 // and four nops; the thunk saves the volatile registers, moves x, y back onto the circle of `radius` round the point for
-// an entity in the held table, and does the original store. Every other entity is untouched. An entity without a
-// LocomotionMover is not held (hasMover()).
+// an entity in the held table, and does the original store. Every other entity is untouched.
+// Live ch1 (2026-11-25): the octopus and the quad have no LocomotionMover. The second site is the engine's entity
+// transform setter 0x22dff80(E, &transform) (the whale override's, and seven catcher functions' way of placing a body):
+// its store `vmovups [rdi+0xc8],xmm0` at 0x22dffb6 (rdi = E from 0x22dff96) becomes a call through padding at 0x22d03bf
+// to a second thunk that clamps xmm0's x, y the same way. Both sites share the held table.
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -20,6 +23,8 @@
 namespace mod::moverclamp {
 constexpr uint64_t Site=0x23b5bfe,Pad=0x23b0102,MoverType=0x4b18d40,OwnerLoad=0x23b5b66;
 constexpr std::array<uint8_t,9> SiteBytes{{0xc4,0xc1,0x78,0x11,0xb6,0xc8,0x00,0x00,0x00}};
+constexpr uint64_t SetSite=0x22dffb6,SetPad=0x22d03bf,SetEntityLoad=0x22dff96;
+constexpr std::array<uint8_t,8> SetSiteBytes{{0xc5,0xf8,0x11,0x87,0xc8,0x00,0x00,0x00}};   // vmovups [rdi+0xc8],xmm0
 constexpr uint32_t MaxHeld=64;
 constexpr double DefaultRadius=20;
 bool hold(uint64_t entity,double x,double y,double radius);   // false: the table is full
@@ -32,6 +37,7 @@ bool clamp(uint64_t entity,double* xy);                        // true when it m
 bool hasMover(const discovery::Sampler&,uint64_t entity);
 std::string verify(const discovery::Sampler&);
 std::vector<uint8_t> thunk(uint64_t clampFn);
+std::vector<uint8_t> setThunk(uint64_t clampFn);   // the setter's: entity rdi, x, y in xmm0
 void install(discovery::Sampler&);
 void uninstall();
 bool installed();

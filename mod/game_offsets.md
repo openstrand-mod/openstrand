@@ -12701,9 +12701,14 @@ game. Live sc2 (2026-11-25): a roaming octopus and quad went straight to the por
   checked first; the shutdown restores them.
 - A held octopus or quad is spawned roaming (hold is the titan's path); once its fight has an entity the Director holds
   it, if the entity has a component of `LocomotionMover`'s class (or a derived one, by the type-id range): otherwise
-  "not verified: ... no LocomotionMover" and nothing is held. Whether these catchers move through that mover is data
-  (their entity resources), not code: the check decides it per entity. A porter inside the 20 m is still reached.
-  **Not established:** other writers of a catcher's position (a teleport at the attack's start); the live probe tells.
+  "not verified: ... no LocomotionMover" and nothing is held.
+- Live ch1 (2026-11-25): both refused that way (the octopus and the quad have no `LocomotionMover`); the octopus sat
+  20 m from the porter, the quad circled him. Now the check is gone and a second site is clamped as well: the engine's
+  entity transform setter `0x22dff80(E, &transform)` (200 callers, among them the whale's override at `0x2a510d0` and
+  seven catcher functions) stores x, y, z with `vmovups [rdi+0xc8],xmm0` at `0x22dffb6` (`rdi = E` from `0x22dff96`);
+  those eight bytes call through padding at `0x22d03bf` to a thunk that clamps `xmm0`'s x, y for a held entity. A porter
+  inside the 20 m is still reached. **Not established:** that the octopus and the quad are placed through either site
+  (a writer that stores `E+0xc8` directly would bypass both); the live probe tells.
 
 ## MULEs and Demens without a camp
 
