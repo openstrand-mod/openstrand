@@ -1422,6 +1422,7 @@ struct Runtime final:ds::Transport {
     // is alerted for the porter once; aware=calm: its AI put to sleep, woken when the porter comes inside move.engage.
     struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false;};
     std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
+    struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0;uint64_t since=0;};std::map<uint32_t,WalkTold> walkTold;
     std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;std::optional<mod::mulegoal::AwareApi> awareApi;bool leashTried=false;
     std::map<uint32_t,unsigned> leashMoves;
 #ifndef MOD_FAKE_NETWORK
@@ -1435,7 +1436,7 @@ struct Runtime final:ds::Transport {
         const auto porterAt=mod::puppet::transform(anchor.pose).position;const mg::Vec3 porter{porterAt[0],porterAt[1],porterAt[2]};
         const auto writable=mg::nativeWritable();const auto poke=mg::nativePoke();
         for(auto it=walkers.begin();it!=walkers.end();){auto g=spawnReg.groups().find(it->first);
-            if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive)it=walkers.erase(it);else ++it;}
+            if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive){walkTold.erase(it->first);it=walkers.erase(it);}else ++it;}
         for(const auto& [key,g]:spawnReg.groups()){
             if(g.state!=sr::State::Alive)continue;
             const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
@@ -1446,6 +1447,8 @@ struct Runtime final:ds::Transport {
             if(k->family==sr::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
             else for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);
             auto& ws=walkers[key];ws.resize(actors.size());
+            auto& told=walkTold[key];if(!told.since)told.since=now;
+            auto say=[&](const std::string& t){note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": "+t+"\n").c_str());};
             const double radius=g.p.options.number("move.radius",int(sr::LeashRingM)),engage=g.p.options.number("move.engage",0);
             const auto routeMode=sr::routeModeNamed(g.p.routeMode).value_or(sr::RouteMode::Loop);
             for(size_t i=0;i<actors.size();++i){
@@ -1457,8 +1460,12 @@ struct Runtime final:ds::Transport {
                 const auto chain=mg::read(*sampler,sampler->base,a);
                 // Awareness, once per member (the chain's component and AI the classes read).
                 if(!w.aware&&awareApi&&chain.agree()&&chain.component&&*chain.component){w.aware=true;
-                    if(aware=="alert"){awareApi->alert(*chain.component,anchor.entity);}
-                    else if(aware=="calm"){awareApi->sleep(*chain.ai);w.asleep=true;}}
+                    if(aware=="alert"){awareApi->alert(*chain.component,anchor.entity);++told.alerted;
+                        say("aware=alert: alerted "+std::to_string(told.alerted)+" of "+std::to_string(actors.size())+" for the porter");}
+                    else if(aware=="calm"){awareApi->sleep(*chain.ai);w.asleep=true;++told.asleep;
+                        say("aware=calm: asleep "+std::to_string(told.asleep)+" of "+std::to_string(actors.size())+(engage>0?" (wakes inside "+std::to_string(int(engage))+" m)":" (never wakes: no move.engage)"));}}
+                if(aware!="normal"&&!w.aware&&!told.late&&now-told.since>10000){told.late=true;
+                    say("aware="+aware+": a member has no AI to reach after 10 s ("+(awareApi?(chain.component&&*chain.component?"its AI links disagree":"no body or AI component yet: it is far, or not realized"):"the AI calls are unavailable")+")");}
                 if(w.asleep){
                     if(engage>0&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage&&awareApi&&chain.agree()){awareApi->wake(*chain.ai);w.asleep=false;
                         note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a calm member woke (the porter inside "+std::to_string(int(engage))+" m)\n").c_str());}
@@ -1467,6 +1474,9 @@ struct Runtime final:ds::Transport {
                 std::optional<sr::Vec3> target;
                 if(follow)target=sr::followTarget(porter,i,actors.size());else if(hold||route)target=w.patrol.target(at);
                 if(!target)continue;
+                if(!told.mode){told.mode=true;
+                    say(follow?"following the porter (a "+std::to_string(int(sr::FollowRingM))+" m ring)":route?"route of "+std::to_string(g.p.route.size())+" points ("+g.p.routeMode+")"
+                        :"hold loop of "+std::to_string(sr::HoldNodes)+" nodes r "+std::to_string(int(radius))+" m round each home");}
                 const auto why=mg::steer(*sampler,sampler->base,chain,at,porter,*target,true,writable,poke);
                 if(!why.empty()&&why!=mg::Pending&&leashTeleport&&std::hypot(at[0]-(*target)[0],at[1]-(*target)[1])>sr::FarM){
                     mod::enemyposes::Place p;p.position=*target;p.rotation={1,0,0,0,1,0,0,0,1};
