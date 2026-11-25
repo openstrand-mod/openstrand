@@ -907,7 +907,15 @@ struct Runtime final:ds::Transport {
     std::map<uint32_t,std::pair<uint32_t,mod::bossapi::GhostTrace>> ghostTraces;
     // A held quad's writer (bossapi.h QuadTrace): every tick for 10 s from its hold, each move over 0.5 m and what changed.
     std::map<uint32_t,mod::bossapi::QuadTrace> quadTraces;
-    uint64_t putBacks=0,putBacksSaid=0,putBackLogAt=0;   // held octopus/quad bodies put back on their circle (bossapi::putBack)
+    uint64_t putBacks=0,putBacksSaid=0,putBackLogAt=0;
+    std::map<uint32_t,uint64_t> pendingDrops;uint64_t pendingDropsNext=0;   // despawned bosses' territories still to drop (key -> since)
+    void tickPendingDrops(uint64_t now){
+        if(pendingDrops.empty()||now<pendingDropsNext)return;pendingDropsNext=now+250;
+        for(auto it=pendingDrops.begin();it!=pendingDrops.end();){
+            if(!farState.keyed.count(it->first)){it=pendingDrops.erase(it);continue;}
+            mod::spawners::Command d;d.verb=mod::spawners::Verb::CatcherFarDrop;d.mode=0;d.keyed=true;d.trap=it->first;
+            if(runSpawner(d,anchorNow(),true,0,false)){note(("BOSSAPI "+mod::bosstrap::hexText(it->first)+" territory given back "+std::to_string(now-it->second)+" ms after the despawn\n").c_str());it=pendingDrops.erase(it);}
+            else ++it;}}   // held octopus/quad bodies put back on their circle (bossapi::putBack)
 #ifndef MOD_FAKE_NETWORK
     void tickQuadTraces(uint64_t now){
         if(!sampler)return;namespace ba=mod::bossapi;
@@ -973,7 +981,7 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
         (void)now;
 #else
-        tickGhostTraces(now);tickQuadTraces(now);tickPlacedSpheres(now);
+        tickGhostTraces(now);tickQuadTraces(now);tickPlacedSpheres(now);tickPendingDrops(now);
         if(!sampler||!bosses.busy())return;
         namespace ba=mod::bossapi;namespace sp=mod::spawners;namespace al=mod::arenaload;using R=ba::Result;
         const auto l=spawnLook();ba::Look look{l.loaded&&l.inWorld,l.porter,l.manager};
@@ -1034,14 +1042,22 @@ struct Runtime final:ds::Transport {
             if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;};
         x.entity=[record](uint32_t key)->uint64_t{const auto f=record(key);return f?f->entity:0;};
         x.fighting=[record](uint32_t key){return record(key).has_value();};
-        x.end=[this,idOf](uint32_t key,std::string& why){
+        // An instant despawn (owner direction 2026-11-25): the catcher actor released by id (its record ends by the game's
+        // own cleanup), its body out of the world at once (a titan through titanLeave's checks, any other kind through
+        // bodyLeave), then the territory's drop; a drop the catcher manager still blocks (C+0xc0 names the first fight's
+        // data until it removed every record; live gz1: 1 s and more) is left to tickPendingDrops, the boss is gone.
+        x.end=[this,idOf,record](uint32_t key,std::string& why){
             const uint32_t id=idOf(key);bool running=false;
+            const auto f=record(key);const uint64_t body=f?f->entity:0;const unsigned type=f?f->type:255;
             if(id!=sp::NoActor)for(uint32_t r:sp::readFight(*sampler,sampler->base).ids)running=running||(r&sp::NoActor)==id;
             if(running){sp::Command c;c.verb=sp::Verb::CatcherAtEnd;c.mode=sp::NoSphere+sp::EndRelease;c.id=id;
-                if(!runSpawner(c,anchorNow(),true,0,false)){why=spawnWhy;return R::Refused;}}
+                if(!runSpawner(c,anchorNow(),true,0,false)){why=spawnWhy;return R::Refused;}
+                if(body&&type!=3)bodyLeave(body);}
             else if(id!=sp::NoActor)spawnMade.forget(id);
             if(farState.keyed.count(key)){sp::Command d;d.verb=sp::Verb::CatcherFarDrop;d.mode=0;d.keyed=true;d.trap=key;
-                if(!runSpawner(d,anchorNow(),true,0,false)){why=spawnWhy;return R::Refused;}}
+                if(!runSpawner(d,anchorNow(),true,0,false)){
+                    if(!pendingDrops.count(key))note(("BOSSAPI "+mod::bosstrap::hexText(key)+" its territory is given back once the catcher manager lets go ("+spawnWhy+"); the boss is gone\n").c_str());
+                    pendingDrops.emplace(key,mod::nowMs());}}
             return R::Ok;};
         x.whaleFix=[this,record](uint32_t key)->std::string{const auto f=record(key);if(!f||!f->entity)return "no entity";
             return ba::whaleFix(*sampler,f->entity,mod::multiboss::parameterOf(*sampler,f->territory),[](uint64_t at,uint64_t value){*reinterpret_cast<uint64_t*>(at)=value;});};
@@ -1570,6 +1586,21 @@ struct Runtime final:ds::Transport {
     // A titan fight's entity out of the world after its actor's release (bosstrap.h TitanEntity; live tgo1: the release
     // alone left it to the load, whose teardown removed its children first and crashed in its MsgPrepareForRemoval).
     // The engine's own removal 0x235b8f0(entity), pinned with the world's vt[+0x20] it reaches; on the game thread.
+    // Any other catcher's body out of the world after its actor's release (instant despawn; bosstrap.h bodyEntity): the
+    // same removal and pins as a titan's, without its children's checks (removing it removes its attached children).
+    void bodyLeave(uint64_t entity){
+        namespace bt=mod::bosstrap;namespace lv=mod::bosstrap::leave;
+        if(!entity||!sampler)return;
+        const auto t=bt::bodyEntity(*sampler,entity);
+        if(t.gone)return;
+        if(!t.refused.empty()){note(("SPAWN catcher body "+bt::hexText(entity)+" left to the game: "+t.refused+"\n").c_str());return;}
+        std::array<uint8_t,16> got{};uint64_t world=0,vtable=0,remove=0;const uint64_t B=sampler->base;
+        sampler->read(B+lv::RemoveEntity,got.data(),16);sampler->read(B+lv::WorldSlot,&world,8);
+        if(world&&sampler->read(world,&vtable,8)&&vtable)sampler->read(vtable+lv::WorldRemove,&remove,8);
+        if(const auto no=bt::removalPins(B,got,world,vtable,remove);!no.empty()){note(("SPAWN catcher body "+bt::hexText(entity)+" left to the game: "+no+"\n").c_str());return;}
+        reinterpret_cast<void(*)(uint64_t)>(B+lv::RemoveEntity)(entity);
+        uint64_t flags=0;sampler->read(entity+lv::EntityFlags,&flags,8);
+        note(("SPAWN catcher body "+bt::hexText(entity)+" taken out of the world: "+((flags&lv::Removed)?"removed":(flags&lv::InWorld)?"STILL IN THE WORLD":"queued for the world's next pass")+"\n").c_str());}
     void titanLeave(uint64_t entity){
         namespace bt=mod::bosstrap;namespace lv=mod::bosstrap::leave;
         if(!entity||!sampler)return;
@@ -1586,6 +1617,7 @@ struct Runtime final:ds::Transport {
               +") taken out of the world: "+bt::leftWorld(*sampler,t)+"\n").c_str());}
 #else
     void titanLeave(uint64_t){}
+    void bodyLeave(uint64_t){}
 #endif
     // The world for the boss drivers and the lab titans' Game Over watch (bosstrap.h Look). Native builds.
     mod::bosstrap::Look arenaLook(){

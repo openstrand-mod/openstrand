@@ -12764,6 +12764,26 @@ game. Live sc2 (2026-11-25): a roaming octopus and quad went straight to the por
   alone; the quad's own end condition is not found. A held quad whose fight the game ends with the porter more than
   100 m from its point is asked again at its point 10 s after its territory is dropped; a despawn, or an end with the
   porter near (beaten), is final.
+
+### Instant boss despawn, the ghost's preload, the quad's end (2026-11-25, static + fake)
+
+- A despawn (`bossrelease`, `despawn`) now ends in the step it is asked for every boss asked: the catcher actor is
+  released by id (`0x22fbd10`; the record ends by the game's own cleanup), a titan's body leaves the world through the
+  titan checks (its three children), any other catcher's body (whale, octopus, quad, ghost) through the same engine
+  removal `0x235b8f0` (in the world, readable components, not a titan's; the removal takes its attached children with
+  it). Each logs `<kind> despawned in N ms`. The territory's drop follows at once when the catcher manager lets it go;
+  live gz1 showed it refused while `C+0xc0` still named the first fight's data (until the manager removed every record).
+  Such a drop is retried every 250 ms (`territory given back N ms after the despawn`); the boss counts as gone, and a
+  new fight on that territory meanwhile shares it (never moved, listed or put back for the new one), as two far fights do.
+- Live pm1: `spawnpreload ghost` never loaded because the ghost's copied territory was the fifth kept one (`MaxKept` 4:
+  titan, whale, octopus and quad held the four); `MaxKept` is now 8.
+- The quad's end: `DSCatcherBaseComponent` (descriptor `0x4c00720`, message table `0x4c007e0`), which every catcher
+  has, ends its fight in two places: its `MsgDsNotify` (`0x2a2c860`) on hash `0x503b6505` (the record by the actor id at
+  `+0x58` through `0x2a6ad30`, or with no actor (`+0x50` null) the entity removed by `0x23512a0` and `0x235b8f0`), and its
+  `MsgEntityUpdate` (`0x2a56d30`) after its defeat (fight event `0x33db880`). `0x503b6505` is sent by `0x2aa9f90(owner,
+  index, 1)` to an entity of a list at `owner+0x90` (else hash `0x25a85598`), from a reset `0x2aa7b70` that a notify
+  handler (`0x2ab6fa3`, `0x2ab7274` on hash `0x682dfb3b`, `0x2ab74af` on `0x77ba90e9`) calls. Which of these ended the
+  held quad when the porter went away is not established; the re-ask stays.
 - The held radius is now per boss: 10 m by default for every held kind (the whale's 80 m let it sit by the porter in
   sc3), `hold R` or `radius M` on the `bossplace` line.
 - The quad's fight in sc3 ended about 30 s after the porter was moved (`RIDE goto`); whether the game ended it for the
