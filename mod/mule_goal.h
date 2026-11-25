@@ -81,4 +81,13 @@ std::string steer(const discovery::Sampler&,uint64_t base,const Chain& was,const
 // Windows: VirtualQuery for Writable and a copy for Poke; elsewhere they refuse and do nothing.
 Writable nativeWritable();
 Poke nativePoke();
+// ---- Awareness (game_offsets.md "Moving a MULE, and whom its AI notices", "What gives a MULE its goal") ----
+// alert: AIIndividualComponent_ExportedAlertForEntity "with perfect threat info" (0x34ef1d0 -> 0x34d5a80(component,
+// entity)): unless the component's owner is dead it hands the AI an AIAlertForEntityMessage for that entity, the game's
+// own "this AI now knows of him". sleep / wake: what MsgSleepAIIndividual's handler (0x2be3270) calls on the component's
+// AI (+0x50): 0x2551cb0(AI) to sleep, 0x2560d90(AI) to wake (each changes the AI's state byte +0x48). Each called on the
+// game thread with a chain whose component and AI are the classes read (Chain::agree); the prologues are pinned.
+constexpr uint64_t AlertPerfect=0x34d5a80,AiSleep=0x2551cb0,AiWake=0x2560d90;
+struct AwareApi {std::function<void(uint64_t component,uint64_t entity)> alert;std::function<void(uint64_t ai)> sleep,wake;};
+AwareApi nativeAware(const discovery::Sampler&);   // throws when a prologue differs (and off Windows)
 }

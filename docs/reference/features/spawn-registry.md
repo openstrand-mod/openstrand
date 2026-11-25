@@ -70,7 +70,16 @@ kept two minutes after its last group goes, so the next group of the kind is pla
 their own group or are resident). Each group logs `SPAWNREG group K KIND ready in N ms` (from the first tick that saw it
 to its first member in the world) or `refused after N ms`.
 
-**Hold for walking kinds.** Soldiers of every era, MULEs, Demens and friendly MULEs take `hold`: each member keeps a home
+**Walking kinds: movement and awareness (2026-11-25, not run live).** Soldiers of every era, MULEs, Demens and friendly
+MULEs walk by the game's own forced destination (`mule_goal.h`, the plan's `!ds_force_destination`): on `hold` a 4-node
+loop of `move.radius` (3 m) round each member's home; with `move.mode=route move.route=r1` the job's drawn route (posted
+with the spawn as `route.points=` and `route.mode=`; members 2 m apart, loop, pingpong or once); with `move.mode=follow`
+a 4 m ring round the porter. A member that does not walk and is 25 m off is teleported there. `aware=alert` alerts each
+member for the porter once (`AlertForEntity` with perfect threat info); `aware=calm` puts its AI to sleep, woken when the
+porter comes inside `move.engage` (never without it); a member on hold or route inside `move.engage` is left to its own
+AI. These replace the old teleport-back leash.
+
+**Hold for walking kinds (before 2026-11-25).** Soldiers of every era, MULEs, Demens and friendly MULEs take `hold`: each member keeps a home
 on a 3 m ring around the group's point and is moved back there with the MULE actor's own teleport (onto the navigation
 mesh) when it walks more than 6 m off, or the trap's `move.radius` (checked twice a second). A held octopus, quad or whale
 stays within 10 m of its point, or the trap's `move.radius` ([Trap options](#trap-options)); a titan holds on its own 2 m

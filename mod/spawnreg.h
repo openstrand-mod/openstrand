@@ -51,7 +51,10 @@ struct Placement {std::string kind;Vec3 at{};uint32_t count=1;double spread=-1;B
     std::string owner="lab";   // spread < 0: the kind's default; owner: "lab", "tag:K" (a job trap), "editor"
     bool force=false;          // lab only (`spawn ... force`, owner "lab"): a kind refused in this build is placed anyway, for probes
     bool zGiven=true;          // false: `spawn KIND N X Y` without Z (the caller snaps the point to the ground under it; at[2] 0 until then)
-    trapopts::Options options;};   // the trap's options (`name=value` words); place() refuses one not built (trapopts::unbuilt)
+    trapopts::Options options;     // the trap's options (`name=value` words); place() refuses one not built (trapopts::unbuilt)
+    // move.route's points (the job's drawn path, posted with the spawn as `route.points=X,Y,Z/X,Y,Z...` in the game's
+    // axes, `route.mode=loop|pingpong|once`): the walking kinds' patrol.
+    std::vector<Vec3> route;std::string routeMode="loop";};
 struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0,coming=0;uint64_t since=0,retry=0,releasing=0;
     uint64_t asked=0;bool told=false;};   // asked: the first step that saw it (its 'ready in N ms'), told: said
 // One family's spawner, as the caller provides it.
@@ -171,6 +174,26 @@ bool parseHuntNear(const std::string&,const std::string& stamp);
 // its home (on the ground plane) is moved back with the MULE actor's own teleport (it puts the place on the navigation
 // mesh). Members whose place is unknown are left alone. The moves, in order.
 constexpr double LeashM=6,LeashRingM=3;constexpr uint64_t LeashEveryMs=500;
+// ---- Patrols for walking kinds (soldiers, MULEs, Demens): the game's own forced destination (mule_goal.h) ----
+// A member walks its patrol: the next node is its forced destination, taken by its walk as the game's
+// `!ds_force_destination` (live 2026-11-15: a walking MULE took one within a tick); once within ArriveM the node after
+// it (loop: back to the first; pingpong: back along; once: it stays at the last). hold R: a loop of HoldNodes nodes on a
+// ring of R (LeashRingM by default) around the member's home; route: the drawn route, each member a little apart
+// (RouteGapM along its first leg's normal); follow: the porter's place, each member on a ring of FollowRingM around
+// him. A member farther than FarM from its target and not walking (a wait step takes no destination) is teleported
+// there (the old leash, kept only for that).
+constexpr size_t MaxRoutePoints=512;
+constexpr double ArriveM=2.0,RouteGapM=2.0,FollowRingM=4.0,FarM=25.0;constexpr size_t HoldNodes=4;constexpr uint64_t SteerEveryMs=250;
+enum class RouteMode:uint8_t {Loop,PingPong,Once};
+std::optional<RouteMode> routeModeNamed(const std::string&);
+struct Patrol {
+    std::vector<Vec3> nodes;RouteMode mode=RouteMode::Loop;size_t next=0;int dir=1;
+    // The node to walk to from `at` (advances past the ones reached); nullopt with no nodes.
+    std::optional<Vec3> target(const Vec3& at);
+};
+Patrol holdLoop(const Vec3& home,double radius);
+Patrol routePatrol(const std::vector<Vec3>& route,RouteMode,size_t member,size_t count);
+Vec3 followTarget(const Vec3& porter,size_t member,size_t count);
 struct LeashMove {size_t index=0;Vec3 to{};};
 Vec3 leashHome(const Vec3& point,size_t index,size_t count);
 // Each point on the ground under it (groundz.h; the hint: its own height); a point with no hit keeps its height.

@@ -170,6 +170,17 @@ void lines(){
     {auto c=parse("spawn soldier 4 -5.5 6 7 yaw 90 tag 12 run","run");CHECK(c&&c->placement.yaw==90&&c->tag==12u&&c->placement.owner=="tag:12");}
     {auto c=parse("spawn ghost 1 0 0 0 run","run");CHECK(c&&c->placement.kind=="ghost"&&!c->placement.force);}   // a refused kind parses: place() says why
     {auto c=parse("spawn ghost 1 0 0 0 force run","run");CHECK(c&&c->placement.force);}
+    // Patrols: a hold loop around the home, a route walked node by node (loop, pingpong, once), a follow ring.
+    {auto h=holdLoop({10,20,5},4);CHECK(h.nodes.size()==HoldNodes&&std::abs(std::hypot(h.nodes[1][0]-10,h.nodes[1][1]-20)-4)<1e-9);
+     CHECK(*h.target({100,100,5})==h.nodes[0]&&*h.target(h.nodes[0])==h.nodes[1]&&*h.target(h.nodes[1])==h.nodes[2]);
+     Patrol r=routePatrol({{0,0,0},{10,0,0},{20,0,0}},RouteMode::PingPong,0,1);r.target({0,0,0});r.target({10,0,0});CHECK(r.next==2);r.target({20,0,0});CHECK(r.next==1);
+     Patrol o=routePatrol({{0,0,0},{10,0,0}},RouteMode::Once,0,1);o.target({0,0,0});o.target({10,0,0});CHECK(o.next==1&&*o.target({10,0,0})==(Vec3{10,0,0}));
+     Patrol a=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,0,2),b=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,1,2);CHECK(a.nodes[0][1]==-1&&b.nodes[0][1]==1);
+     const auto f=followTarget({50,60,7},1,4);CHECK(std::abs(f[0]-50)<1e-9&&std::abs(f[1]-64)<1e-9&&f[2]==7);
+     CHECK(!Patrol{}.target({0,0,0}));
+     auto c=parse("spawn soldier 3 1 2 3 move.mode=route move.route=r1 route.mode=pingpong route.points=1,2,3/4,5,6 run","run");
+     CHECK(c&&c->placement.route.size()==2&&c->placement.route[1][2]==6&&c->placement.routeMode=="pingpong");
+     CHECK(!parse("spawn soldier 3 1 2 3 route.points=1,2/4,5,6 run","run")&&!parse("spawn soldier 3 1 2 3 route.mode=zigzag run","run"));}
     {auto g=onGround({{0,0,5},{10,0,5},{20,0,5}},[](double x,double,double)->std::optional<double>{if(x>15)return std::nullopt;return 100+x;});
      CHECK(g[0][2]==100&&g[1][2]==110&&g[2][2]==5&&onGround({{1,2,3}},nullptr)[0][2]==3);}
     {const Vec3 p{100,200,30};const auto far=leash(p,{Vec3{101,200,30},Vec3{120,200,30},std::nullopt,Vec3{100,190,40}});
@@ -210,7 +221,11 @@ void options(){
      CHECK(place(t,"gazer",Behaviour::Roam,"weather=off",why)==0&&why=="not built yet: weather=off for gazer");
      CHECK(place(t,"titan",Behaviour::Roam,"until.seconds=60",why)==0&&why.find("not built yet: until.seconds=60")==0);
      CHECK(place(t,"quad",Behaviour::Roam,"kind.dive=true",why)==0&&why.find("not an option of quad")!=std::string::npos);
-     CHECK(place(t,"quad",Behaviour::Roam,"move.radius=25",why)==0&&why=="move.radius is for hold");}
+     CHECK(place(t,"quad",Behaviour::Roam,"move.radius=25",why)==0&&why=="move.radius is for hold");
+     // The walking kinds' awareness and movement: built; a route needs its points.
+     CHECK(place(t,"soldier",Behaviour::Roam,"aware=calm move.engage=30",why)!=0&&place(t,"mule",Behaviour::Roam,"aware=alert move.mode=follow",why)!=0);
+     CHECK(place(t,"soldier_ww2",Behaviour::Roam,"move.mode=route move.route=r1",why)==0&&why.find("came without its points")!=std::string::npos);
+     CHECK(place(t,"titan",Behaviour::Roam,"aware=calm",why)==0&&why.find("not built yet: aware=calm")==0);}
     {const Vec3 p{100,200,30};CHECK(leash(p,{Vec3{110,200,30}},20).empty()&&leash(p,{Vec3{125,200,30}},20).size()==1&&leash(p,{Vec3{110,200,30}},0).size()==1);}
 }
 }
