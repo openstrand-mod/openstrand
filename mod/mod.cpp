@@ -1028,8 +1028,7 @@ struct Runtime final:ds::Transport {
             {const auto it=bosses.bosses().find(key);
              if(it!=bosses.bosses().end()&&(it->second.kind==ba::Kind::Octopus||it->second.kind==ba::Kind::Quad)){
                 if(!on){mod::moverclamp::release(f->entity);return R::Ok;}
-                if(!mod::moverclamp::hasMover(*sampler,f->entity)){why="not verified: its entity has no LocomotionMover, the clamp would not reach it";return R::Refused;}
-                if(!mod::moverclamp::installed()){try{mod::moverclamp::install(*sampler);note("MOVERCLAMP held catchers kept within 20 m of their points\n");}
+                if(!mod::moverclamp::installed()){try{mod::moverclamp::install(*sampler);note("MOVERCLAMP held catchers kept within 20 m of their points (the mover's commit and the entity transform setter)\n");}
                     catch(const std::exception& e){why=std::string("the mover clamp is not installed: ")+e.what();return R::Refused;}}
                 if(!mod::moverclamp::hold(f->entity,at[0],at[1],mod::moverclamp::DefaultRadius)){why="the held table is full";return R::Refused;}
                 return R::Ok;}}

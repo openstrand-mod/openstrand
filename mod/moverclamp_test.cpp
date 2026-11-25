@@ -31,12 +31,17 @@ int main(){try{
     put64(C2,B+0x3f00100);CHECK(hasMover(s,En));   // a class derived from LocomotionMover
     // The site, the padding and the owner load.
     put(B+Site,SiteBytes.data(),9);uint8_t cc[13];std::memset(cc,0xcc,13);put(B+Pad,cc,13);const uint8_t own[4]={0x4c,0x8b,0x76,0x48};put(B+OwnerLoad,own,4);
+    put(B+SetSite,SetSiteBytes.data(),8);put(B+SetPad,cc,13);const uint8_t ent[3]={0x48,0x8b,0xf9};put(B+SetEntityLoad,ent,3);
     CHECK(verify(s).empty());mem[B+Pad+4]=0;CHECK(verify(s).find("padding")!=std::string::npos);mem[B+Pad+4]=0xcc;
     mem[B+Site+5]=0xd0;CHECK(verify(s).find("commit")!=std::string::npos);mem[B+Site+5]=0xc8;
+    mem[B+SetSite+3]=0x86;CHECK(verify(s).find("setter")!=std::string::npos);mem[B+SetSite+3]=0x87;
+    mem[B+SetPad+7]=0;CHECK(verify(s).find("0x22d03bf")!=std::string::npos);mem[B+SetPad+7]=0xcc;CHECK(verify(s).empty());
     // The thunk: the pushes, the buffer, rcx = r14, the call, the reload, the pops, then the original store and ret.
     {auto t=thunk(0x1122334455667788ull);
      const uint8_t head[]={0x50,0x51,0x52,0x41,0x50,0x41,0x51,0x41,0x52,0x41,0x53,0x48,0x83,0xec,0x30,0xc5,0xf9,0x11,0x74,0x24,0x20,0x4c,0x89,0xf1,0x48,0x8d,0x54,0x24,0x20,0x48,0xb8};
      CHECK(std::memcmp(t.data(),head,sizeof head)==0);uint64_t f=0;std::memcpy(&f,t.data()+sizeof head,8);CHECK(f==0x1122334455667788ull);
      CHECK(std::memcmp(t.data()+t.size()-10,SiteBytes.data(),9)==0&&t.back()==0xc3);}
+    {auto t=setThunk(0x99);const uint8_t head[]={0x50,0x51,0x52,0x41,0x50,0x41,0x51,0x41,0x52,0x41,0x53,0x48,0x83,0xec,0x30,0xc5,0xf9,0x11,0x44,0x24,0x20,0x48,0x89,0xf9};
+     CHECK(std::memcmp(t.data(),head,sizeof head)==0&&std::memcmp(t.data()+t.size()-9,SetSiteBytes.data(),8)==0&&t.back()==0xc3);}
     std::cout<<"moverclamp tests passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}
