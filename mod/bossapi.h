@@ -79,9 +79,15 @@ struct Exec {
 struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,loading=false;bool porterKnown=false;Vec3 porterAt{};};
 enum class State:uint8_t {Queued,Spawning,Fighting,Releasing,Gone,Refused};
 const char* name(State);
+// A trap's boss options (trapopts.h; research/boss-options-research.md), applied once the fight has its entity:
+// life % (octopus, quad, whale, ghost: their private parameter's MaxLife; titan: its damage component's scale),
+// encounter m (the private parameter's ActiveAreaDistance: the catcher's abandon distance), weather 0 on / 1 off
+// (-1 the kind's), calm (its AI asleep until hurt or the porter within engage m), whale dive / fly 0 off (-1 its own).
+struct TrapOptions {int life=100,encounter=0,weather=-1,engage=0,dive=-1,fly=-1;bool calm=false;
+    bool any()const{return life!=100||encounter||weather>=0||calm||dive>=0||fly>=0;}};
 struct Boss {uint32_t key=0;Kind kind=Kind::Titan;Behaviour behaviour=Behaviour::Roam;Vec3 at{};State state=State::Queued;
     std::string why;uint64_t since=0,entity=0,releasing=0,anchorAt=0;bool fixed=false,ended=false,anchored=false;unsigned rearms=0;double radius=10;
-    uint64_t asked=0;std::vector<Vec3> route;bool follow=false;};   // route, follow: a titan's own path (spawners.h path=route|follow)   // asked: when the release was asked (the despawn's time)   // ended: the game ended its fight (its territory still dropped)
+    uint64_t asked=0;std::vector<Vec3> route;bool follow=false;uint8_t routeMode=0;TrapOptions opts;};   // route, follow: a titan's own path (spawners.h path=route|follow)   // asked: when the release was asked (the despawn's time)   // ended: the game ended its fight (its territory still dropped)
 // radius: how far a held boss may stray from its point (the clamps', metres; `hold R` / `radius M` on the lab line).
 constexpr double HoldRadius=10;
 // A catcher's fight ends when the porter leaves its territory (T+0x80): live sc5/sc6, the held quad's 140 m ended with the
@@ -99,7 +105,8 @@ std::vector<Vec3> titanRoute(const std::vector<Vec3>& points,bool loop);
 // when it is within. Live sc5: the quad's actor stayed on the 10 m circle while its body walked 29 m away.
 std::optional<Vec3> putBack(const Vec3& at,const Vec3& body,double radius);
 struct Placement {Kind kind=Kind::Titan;Vec3 at{};Behaviour behaviour=Behaviour::Roam;uint32_t count=1;double spread=-1;double radius=HoldRadius;
-    std::vector<Vec3> route;bool follow=false;};   // a titan's drawn route (2..MaxRouteNodes points), or following the porter   // spread < 0: the kind's default
+    TrapOptions opts;
+    std::vector<Vec3> route;bool follow=false;uint8_t routeMode=0;};   // a titan's drawn route (2..MaxRouteNodes points; mode 0 loop, 1 pingpong, 2 once), or following the porter   // spread < 0: the kind's default
 // The points of a group: the point itself for one, else a ring of `spread` metres around it.
 std::vector<Vec3> points(const Placement&);
 class Director {
@@ -167,6 +174,35 @@ static_assert(sizeof(NotifyMessage)==0x28);
 struct Transform {double position[3];float basis[9];};
 static_assert(offsetof(Transform,basis)==0x18&&sizeof(Transform)>=0x3c);   // the game copies 0x3c bytes
 uint64_t whaleComponent(const discovery::Sampler&,uint64_t entity,std::string& why);
+// ---- Trap options on a fight (research/boss-options-research.md, verified in build 13300582) ------------------------
+// DSCatcherBaseComponent (type 0x4c00720; octopus, quad, whale, ghost) keeps its parameter at +0x60 and +0x488, copied
+// from actor+0xf0 (plain pointers, no reference: 0x2a52eac, 0x2a6dc1a); its hits divide by MaxLife (P+0x60) times the
+// difficulty's LifeScale (0x2a68e56), its life bar +0x13c runs 100 to 0; it gives up the fight with the porter farther
+// than ActiveAreaDistance (P+0x20) from its centre (0x2a576c5); it asks rain unless P+0xb7 (0x2a57206). A private copy of
+// the parameter (DSCatcherParameterBaseResource 0x4bf72e0 or derived, its own size) per fight carries a trap's life,
+// abandon distance and weather. The titan's damage component (type 0x4c03350) scales hits by +0x8e0 (0x2a5fa0c).
+constexpr uint64_t BaseComponentType=0x4c00720,TitanDamageType=0x4c03350,ParamType=0x4bf72e0;
+constexpr uint64_t CompActor=0x50,CompParam=0x60,CompParam2=0x488,CompLife=0x13c,ActorParam=0xf0;
+constexpr uint64_t ParamActive=0x20,ParamMinSpawn=0x24,ParamMaxLife=0x60,ParamWeatherOff=0xb7,ParamSpawnAtEvent=0xbb,TitanScale=0x8e0;
+constexpr size_t ParamMax=0x400;
+// AI sleep (calm): MsgSleepAIIndividual (vtable 0x3d05e00; DSAIIndividualComponent's handler 0x2be3270 reads +0x10:
+// 1 asleep, 0 awake) sent to the entity with the engine's send 0x235c990, as OverridePosition is.
+constexpr uint64_t SleepVtable=0x3d05e00,SleepHandler=0x2be3279;
+struct SleepMessage {uint64_t vtable=0,consumed=0;uint8_t asleep=0,pad[7]{};};
+static_assert(sizeof(SleepMessage)==0x18);
+// Whale notifies (DSCatcherWhaleComponent's MsgDsNotify 0x2a31050): EnableAutoSinking, SetRising, SetFlyMode; their
+// argument at +0x18.
+constexpr uint32_t EnableAutoSinking=0x7dadb3f3,SetRising=0x75a4d8e3,SetFlyMode=0x4838d007;
+// The entity's one component of exactly that reflected type (0: none or more than one, why set).
+uint64_t componentOf(const discovery::Sampler&,uint64_t entity,uint64_t type,std::string& why);
+// A parameter's size when it is a DSCatcherParameterBaseResource (or of a class with it as a direct base); 0 with why.
+size_t paramSize(const discovery::Sampler&,uint64_t param,std::string& why);
+// The private copy's bytes: life scales MaxLife, encounter sets ActiveAreaDistance (and MimimumSpawnDistance no larger),
+// atLeast raises ActiveAreaDistance to it (a held boss: the porter may go that far), weather sets +0xb7, and the
+// manager's event rain (+0xbb) is always off on a placed fight. Returns what changed, for the log.
+std::string privateParam(std::vector<uint8_t>& bytes,const TrapOptions&,double atLeast);
+// A titan's damage scale for life % (hits count 100/life as much).
+float titanScale(float scale,int life);
 // Empty when the pinned handler, sender and message vtable read as build 13300582.
 std::string anchorPins(const discovery::Sampler&);
 // send(entity, message): 0x235c990(entity, message, 0). Builds the message and the transform (the entity's own basis,

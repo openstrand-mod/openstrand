@@ -176,9 +176,14 @@ of quad`), a hold radius without `hold`, and any option whose effect is not buil
 
 | Option | Kinds | Effect |
 |---|---|---|
-| `move.radius` 1..500 | octopus, quad, whale (`hold`); MULEs, Demens, friendly MULEs, soldiers (`hold`) | The hold radius: the bosses' clamps; the walking kinds' leash |
+| `move.radius` 1..500 | octopus, quad, ghost, whale (`hold`); MULEs, Demens, friendly MULEs, soldiers (`hold`) | The hold radius: the bosses' clamps; the walking kinds' leash |
 | `ground=keep` | gazer, jellyfish, BT area, Cliff | The given height kept: no ground cast for the point or its members (needs a height) |
 | `weather=off` | titan, whale, octopus, quad, ghost | The placed fights' own rain and fog kept off while the group lives (as `scenefog off`) |
+| `weather=on` | whale, octopus, quad, ghost | The fight's own rain kept while another trap of the kind has it off (its private parameter) |
+| `life` 10..1000 | titan, whale, octopus, quad, ghost | The boss's life: its private parameter's `MaxLife` (the titan: its damage scale) |
+| `tar.encounter` 10..2000 | whale, octopus, quad, ghost | How far the porter may go from the fight before the boss gives it up (its private parameter's `ActiveAreaDistance`) |
+| `aware=calm`, `move.engage` 1..1000 | titan, whale, octopus, quad, ghost | Its AI asleep from 2 s after it appears, woken by a hit or the porter within `move.engage` m |
+| `kind.dive=false`, `kind.fly=false` | whale | Kept surfaced, kept out of flight (its own notifies, every second) |
 | `yaw` 0..359 | guns, launchers, tanks, planes | Their facing |
 | `until.seconds` 1..43200, `until.far` 10..5000 | any | Given back that long after its first member is in the world, or once this game's porter is farther than R m from its point (a release: never counted as beaten) |
 | `until.after` `run` | any | The job keeps the trap to the run's end, not only its stage's |

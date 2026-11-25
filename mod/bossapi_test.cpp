@@ -217,6 +217,29 @@ void checks(){
      auto r=titanRoute(pts,false);CHECK(r.size()==MaxRouteNodes&&r.front()[0]==0&&r.back()[0]==99);
      r=titanRoute(pts,true);CHECK(r.size()==MaxRouteNodes&&r.front()==r.back()&&r[r.size()-2][0]==99);
      r=titanRoute({{0,0,0},{5,0,0},{5,5,0}},true);CHECK(r.size()==4&&r.back()==r.front());CHECK(titanRoute({{0,0,0},{5,0,0}},false).size()==2);}
+    // Trap options: the private parameter's bytes (life, abandon distance, weather, no event rain), the titan's scale,
+    // the kinds that take them.
+    {std::vector<uint8_t> b(0xc0,0);auto put=[&](uint64_t at,float v){std::memcpy(b.data()+at,&v,4);};auto get=[&](uint64_t at){float v;std::memcpy(&v,b.data()+at,4);return v;};
+     put(ParamActive,140);put(ParamMinSpawn,30);put(ParamMaxLife,1000);b[ParamSpawnAtEvent]=1;
+     TrapOptions o;o.life=150;o.weather=1;auto w=privateParam(b,o,HeldTerritoryM);
+     CHECK(get(ParamMaxLife)==1500&&get(ParamActive)==400&&get(ParamMinSpawn)==30&&b[ParamWeatherOff]==1&&b[ParamSpawnAtEvent]==0);
+     CHECK(w.find("MaxLife 1000 -> 1500")!=std::string::npos&&w.find("140 -> 400")!=std::string::npos&&w.find("weather off")!=std::string::npos);
+     TrapOptions e;e.encounter=20;put(ParamActive,140);privateParam(b,e,0);CHECK(get(ParamActive)==20&&get(ParamMinSpawn)==20);
+     std::vector<uint8_t> c(0xc0,0);CHECK(privateParam(c,TrapOptions{},0)=="as the kind's");std::vector<uint8_t> small(8);CHECK(privateParam(small,o,0)=="too small");
+     CHECK(titanScale(0.5f,200)==0.25f&&titanScale(1.f,50)==2.f);
+     Director d;std::string why;Placement p;p.kind=Kind::Quad;p.opts.dive=0;CHECK(d.place(p,why).empty()&&why.find("whale's")!=std::string::npos);
+     p.kind=Kind::Whale;CHECK(d.place(p,why).size()==1&&d.bosses().begin()->second.opts.dive==0);
+     Placement t2;t2.opts.encounter=50;CHECK(d.place(t2,why).empty());t2.opts.encounter=0;t2.opts.life=5;CHECK(d.place(t2,why).empty());
+     TrapOptions none;CHECK(!none.any());none.calm=true;CHECK(none.any());}
+    // The parameter's type and size, and a component of one exact type, from fake memory.
+    {Mem m;const uint64_t P=Mem::E+0x9000,Q=Mem::E+0x9100,C=Mem::E+0x9200;
+     m.type(0x3e00400,ParamType);m.object(P,0x3e00400);m.put<uint32_t>(Mem::B+ParamType+0x14,0xc0);
+     auto s=m.sampler();std::string why;CHECK(paramSize(s,P,why)==0xc0);
+     m.type(0x3e00500,0x4d10000);m.object(Q,0x3e00500);m.put<uint16_t>(Mem::B+0x4d10000+6,1);m.put<uint64_t>(Mem::B+0x4d10000+0x60,Mem::B+0x4d20000);m.put<uint64_t>(Mem::B+0x4d20000,Mem::B+ParamType);
+     m.put<uint32_t>(Mem::B+0x4d10000+0x14,0x100);s=m.sampler();CHECK(paramSize(s,Q,why)==0x100);   // a derived parameter: its own size
+     m.put<uint64_t>(Mem::B+0x4d20000,Mem::B+0x4d30000);s=m.sampler();CHECK(paramSize(s,Q,why)==0&&why.find("not a DSCatcherParameterBaseResource")!=std::string::npos);
+     m.type(0x3e00600,BaseComponentType);m.object(C,0x3e00600);m.put<uint64_t>(C+0x48,Mem::E);m.put<int32_t>(Mem::E+0x90,3);m.put<uint64_t>(Mem::A+16,C);
+     s=m.sampler();CHECK(componentOf(s,Mem::E,BaseComponentType,why)==C&&!componentOf(s,Mem::E,TitanDamageType,why));}
     // putBack: on the circle at its own height when outside; nothing inside.
     {CHECK(!putBack({0,0,0},{6,8,5},10));auto p=putBack({0,0,0},{30,40,5},10);CHECK(p&&std::fabs((*p)[0]-6)<1e-12&&std::fabs((*p)[1]-8)<1e-12&&(*p)[2]==5);
      CHECK(!putBack({0,0,0},{30,40,5},0));}
