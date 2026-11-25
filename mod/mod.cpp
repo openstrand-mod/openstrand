@@ -904,6 +904,7 @@ struct Runtime final:ds::Transport {
     std::map<uint32_t,std::pair<uint32_t,mod::bossapi::GhostTrace>> ghostTraces;
     // A held quad's writer (bossapi.h QuadTrace): every tick for 10 s from its hold, each move over 0.5 m and what changed.
     std::map<uint32_t,mod::bossapi::QuadTrace> quadTraces;
+    uint64_t putBacks=0,putBacksSaid=0,putBackLogAt=0;   // held octopus/quad bodies put back on their circle (bossapi::putBack)
 #ifndef MOD_FAKE_NETWORK
     void tickQuadTraces(uint64_t now){
         if(!sampler)return;namespace ba=mod::bossapi;
@@ -974,6 +975,7 @@ struct Runtime final:ds::Transport {
         namespace ba=mod::bossapi;namespace sp=mod::spawners;namespace al=mod::arenaload;using R=ba::Result;
         const auto l=spawnLook();ba::Look look{l.loaded&&l.inWorld,l.porter,l.manager};
         {const auto going=worldGoing();look.gameOver=going.first;look.loading=going.second;}
+        {const auto a=anchorNow();if(a.entity&&a.pose.available){look.porterKnown=true;look.porterAt={a.pose.position[0],a.pose.position[1],a.pose.position[2]};}}
         auto log=[this](const std::string& row){note(row.c_str());};
         auto idOf=[this](uint32_t key){auto it=spawnMade.fights.find(key);return it==spawnMade.fights.end()?sp::NoActor:it->second.fight.id&sp::NoActor;};
         auto record=[this,idOf](uint32_t key)->std::optional<mod::multiboss::Fight>{const uint32_t id=idOf(key);if(id==sp::NoActor)return std::nullopt;
@@ -1046,7 +1048,7 @@ struct Runtime final:ds::Transport {
             {const auto it=bosses.bosses().find(key);
              if(it!=bosses.bosses().end()&&(it->second.kind==ba::Kind::Octopus||it->second.kind==ba::Kind::Quad)){
                 if(!on){mod::moverclamp::release(f->entity);if(const uint64_t a=ba::catcherActor(*sampler,f->id,ba::catcherType(it->second.kind)))mod::moverclamp::release(a);return R::Ok;}
-                if(!mod::moverclamp::installed()){try{mod::moverclamp::install(*sampler);note("MOVERCLAMP held catchers kept within 20 m of their points (the mover's commit and the entity transform setter)\n");}
+                if(!mod::moverclamp::installed()){try{mod::moverclamp::install(*sampler);note("MOVERCLAMP held catchers kept within their hold radius (10 m by default) of their points (the mover's commit, the entity transform setter, the catcher actor's setter)\n");}
                     catch(const std::exception& e){why=std::string("the mover clamp is not installed: ")+e.what();return R::Refused;}}
                 const double radius=it->second.radius;
                 // Its catcher actor drives its body (live sc3, QUADTRACE: entity = actor+0x28 at every move): the actor is
@@ -1080,6 +1082,16 @@ struct Runtime final:ds::Transport {
             if(it!=bosses.bosses().end()&&(it->second.kind==ba::Kind::Octopus||it->second.kind==ba::Kind::Quad))return mod::moverclamp::holding(f->entity)?1:0;
             return ba::whaleAnchored(*sampler,f->entity);};
         try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
+        // A held octopus or quad whose body is beyond its hold radius is put back on its circle (live sc5: the clamped actor
+        // stayed on the 10 m circle while the quad's body walked 29 m; the body's own writer is not found).
+        for(const auto& [key,b]:bosses.bosses()){
+            if(b.state!=ba::State::Fighting||!b.anchored||!b.entity||(b.kind!=ba::Kind::Octopus&&b.kind!=ba::Kind::Quad))continue;
+            ba::Vec3 body{};if(!sampler->readStrict(b.entity+ba::EntityPosition,body.data(),24))continue;
+            const auto to=ba::putBack(b.at,body,b.radius);if(!to)continue;
+            const uint64_t B=sampler->base;
+            if(ba::placeAt(*sampler,b.entity,*to,[B](uint64_t e,const ba::Transform* t){reinterpret_cast<void(*)(uint64_t,const ba::Transform*)>(B+ba::SetTransform)(e,t);}).empty())++putBacks;}
+        if(putBacks!=putBacksSaid&&now>=putBackLogAt){putBackLogAt=now+10000;putBacksSaid=putBacks;
+            note(("BOSSAPI held bodies put back on their circle "+std::to_string(putBacks)+" time(s) so far\n").c_str());}
         // No held whale left (released, another world): the clamp table is emptied (its components name nothing now).
         {bool any=false;for(const auto& [k,b]:bosses.bosses())any=any||(b.anchored&&(b.state==ba::State::Fighting||b.state==ba::State::Releasing));
          if(!any&&mod::whaleclamp::held())mod::whaleclamp::releaseAll();

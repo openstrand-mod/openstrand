@@ -1,4 +1,5 @@
 // The boss API's Director against a fake executor, and the whale controller fix against fake memory.
+#include <cmath>
 #include "bossapi.h"
 #include "spawners.h"
 #include "multiboss.h"
@@ -183,6 +184,23 @@ void checks(){
      r.steps(150);CHECK(r.g.count("spawn octopus roam")==0&&r.g.count("spawn octopus hold")==1&&r.g.count("spawn quad hold")==1);
      r.g.entities.insert(o[0]);r.g.entities.insert(q[0]);r.steps(5);CHECK(r.g.count("anchor on")==2&&r.d.bosses().at(o[0]).anchored&&r.d.bosses().at(q[0]).anchored);
      CHECK(r.d.releaseAll()==2);r.steps(20);CHECK(r.g.count("anchor off")==2&&r.in(State::Gone)==2);}
+    // A held quad whose fight the game ends with the porter away (live sc5) is asked again at its point; near (beaten),
+    // a titan, or a despawn during that release: gone.
+    {auto ended=[](Kind k,double porterM,bool despawn){Run r;auto q=r.place(k,1,Behaviour::Hold);r.steps(150);r.g.entities.insert(q[0]);r.steps(5);
+        r.look.porterKnown=true;r.look.porterAt={100+porterM,200,30};r.g.fights.erase(q[0]);r.g.entities.erase(q[0]);r.steps(1);
+        if(despawn){std::string why;CHECK(r.d.release(q[0],why));}
+        r.steps(3);return std::make_pair(r.d.bosses().at(q[0]),std::move(r));};
+     {auto [b,r]=ended(Kind::Quad,180,false);CHECK(b.state==State::Queued&&b.respawns==1&&b.behaviour==Behaviour::Hold&&b.at[0]==100&&b.radius==HoldRadius);
+      CHECK(r.g.logged.find("with the porter 180 m from its point")!=std::string::npos&&r.g.logged.find("asked again at")!=std::string::npos);
+      const size_t asked=r.g.count("spawn quad hold");r.steps(20);CHECK(r.g.count("spawn quad hold")==asked);   // not before RespawnMs
+      r.steps(150);CHECK(r.g.count("spawn quad hold")==asked+1&&r.d.bosses().at(b.key).state==State::Spawning);
+      std::string why;CHECK(r.d.release(b.key,why));r.steps(20);CHECK(r.d.bosses().at(b.key).state==State::Gone);}   // despawn still works
+     CHECK(ended(Kind::Quad,40,false).first.state==State::Gone);
+     CHECK(ended(Kind::Titan,180,false).first.state==State::Gone);
+     CHECK(ended(Kind::Quad,180,true).first.state==State::Gone);}
+    // putBack: on the circle at its own height when outside; nothing inside.
+    {CHECK(!putBack({0,0,0},{6,8,5},10));auto p=putBack({0,0,0},{30,40,5},10);CHECK(p&&std::fabs((*p)[0]-6)<1e-12&&std::fabs((*p)[1]-8)<1e-12&&(*p)[2]==5);
+     CHECK(!putBack({0,0,0},{30,40,5},0));}
     // Their own arena loads (pool by kind), roaming.
     {Run r;
      auto o=r.place(Kind::Octopus,2);auto q=r.place(Kind::Quad,3);CHECK(o.size()==2&&q.size()==3);r.steps(120);
