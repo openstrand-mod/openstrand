@@ -207,6 +207,10 @@ void checks(){
      CHECK(ended(Kind::Quad,40,false).first.state==State::Gone);
      CHECK(ended(Kind::Titan,180,false).first.state==State::Gone);
      CHECK(ended(Kind::Quad,180,true).first.state==State::Gone);}
+    // A despawn is done within one step for every boss asked (instant despawn), each with its time.
+    {Run r;auto k=r.place(Kind::Titan,3);r.steps(150);for(auto x:k)r.g.entities.insert(x);r.steps(5);CHECK(r.in(State::Fighting)==3);
+     CHECK(r.d.releaseAll()==3);r.steps(1);CHECK(r.in(State::Gone)==3&&r.g.count("end")==3);
+     size_t n=0;for(size_t p=0;(p=r.g.logged.find("titan despawned in ",p))!=std::string::npos;++p)++n;CHECK(n==3&&r.g.logged.find("despawned in 100 ms")!=std::string::npos);}
     // putBack: on the circle at its own height when outside; nothing inside.
     {CHECK(!putBack({0,0,0},{6,8,5},10));auto p=putBack({0,0,0},{30,40,5},10);CHECK(p&&std::fabs((*p)[0]-6)<1e-12&&std::fabs((*p)[1]-8)<1e-12&&(*p)[2]==5);
      CHECK(!putBack({0,0,0},{30,40,5},0));}
