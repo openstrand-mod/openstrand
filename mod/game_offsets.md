@@ -9754,6 +9754,13 @@ A camp-less request writes no camp-map entry (that path is skipped when argument
 `mulerelease 0` does the same for the ids it made (never one with a camp entry); `mulerelease 1` writes 0.05 into their
 lifetimes and leaves the removal to `0x2b2a0f0`.
 
+**Soldiers made at their point (2026-11-25, not run live).** The reinforcement request matches its path by ObjectUUID
+against the world registry's loaded `DSPatrolPath`s, so a mod-made path object would not be found. warriorat instead
+puts the nearest loaded path's node 0 (and node 1, 2 m on) at the point for the one synchronous call that reads them
+for the spawn transform, and writes the nodes back right after it, read back (live sc4/pr1: soldiers were made at the
+path's first node 1276,110, 200 m off, then moved). The path's later use by their AI is the original path; the mod's
+patrols (forced destinations) keep them at their point. MULEs and Demens are inserted at their point already.
+
 **Loaded patrol paths.** As `0x2b2dce0` finds them: a query `{type image+0x4c1aa30, 0, 0, u32 1}` (built by
 `0x1a8bc70`), `0x1a8fab0(*(image+0x578c120), &query, &array, 1)` fills an `Array<ptr>` (`{i32 count, i32 capacity,
 data}`), freed with `0x19d5870`. The request matches its first argument's `+8/+0x10` (ObjectUUID) against them, so the
