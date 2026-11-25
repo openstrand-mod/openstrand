@@ -29,6 +29,7 @@
 #include "virtual_kbm.h"
 #include "frame_cap.h"
 #include "hot_reload.h"
+#include "feature_module.h"
 #include "crash_record.h"
 #include "../common/diag_log.h"
 #include <set>
@@ -286,6 +287,12 @@ redirect::reload::Calls mod_calls;
 bool hot_reload_enabled=false;
 std::string hot_process;
 std::set<std::wstring> hot_images; // exact staged paths only; protected by drain_lock
+// The lab proxy only: this process's staged copies of the reloadable feature module (feature_module.h). The mod loads
+// them with `reload`; under every module policy they are as trusted as mod.dll itself.
+bool feature_module(const std::wstring& path) {
+    return redirect::feature_module_trusted(redirect::feature_module_build(),redirect::canonical(path),
+                                            redirect::canonical(policy.instance+L"\\mod"),hot_process);
+}
 void poll_hot_reload();
 std::atomic_flag game_dispatching=ATOMIC_FLAG_INIT;
 DWORD game_thread_owner=0;
@@ -657,7 +664,7 @@ void drain_modules() {
     while(drained<count && pending[drained%256].ready.load(std::memory_order_acquire)) {
         auto& e=pending[drained%256];std::wstring path=e.path;
         auto canonical_path=redirect::canonical(path);
-        bool trusted=canonical_path==modules.instance+L"\\d3dcompiler_47_original.dll" || canonical_path==policy.instance+L"\\mod\\mod.dll" || hot_images.count(canonical_path)!=0;
+        bool trusted=canonical_path==modules.instance+L"\\d3dcompiler_47_original.dll" || canonical_path==policy.instance+L"\\mod\\mod.dll" || hot_images.count(canonical_path)!=0 || feature_module(path);
         const bool tolerated=redirect::refusal(modules.mode,redirect::ModulePhase::noticed)==redirect::Refusal::tolerate;
         auto audit=[&](bool allowed){note(allowed?L"MODULE_ALLOW":tolerated?L"MODULE_FOREIGN":L"MODULE_REFUSE",path,
             std::wstring(L"notification; initializer already ran; correlate request by tid; native/transitive/delay unknown; tid=")+std::to_wstring(e.thread));};
@@ -745,7 +752,7 @@ HMODULE checked_module(LPCWSTR name,HANDLE file,DWORD flags,const wchar_t* origi
     bool evidence=!api_set && request_valid && module_evidence(path);
     if(api_set) module_audit(requested,L"request: API-set virtual name; the host module is checked after the load",true);
     else {
-        bool ok=redirect::module_event(modules,path,evidence,existing!=nullptr,redirect::ModulePhase::request,
+        bool ok=redirect::module_event(modules,path,evidence,existing!=nullptr||feature_module(path),redirect::ModulePhase::request,
             [&](bool allowed){module_audit(path,L"request",allowed);},[]{});
         if(!ok) {
             // Refused before any of its code could run: answered as a load that failed, and the game goes on.
@@ -767,7 +774,7 @@ HMODULE checked_module(LPCWSTR name,HANDLE file,DWORD flags,const wchar_t* origi
     if(m && !(flags & (LOAD_LIBRARY_AS_DATAFILE|LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE|LOAD_LIBRARY_AS_IMAGE_RESOURCE|DONT_RESOLVE_DLL_REFERENCES))) {
         DWORD n=GetModuleFileNameW(m,resolved,32768);
         path=n && n<32768?resolved:L"<unknown>";
-        bool loaded=redirect::module_event(modules,path,module_evidence(path),existing!=nullptr,redirect::ModulePhase::loaded,
+        bool loaded=redirect::module_event(modules,path,module_evidence(path),existing!=nullptr||feature_module(path),redirect::ModulePhase::loaded,
             [&](bool allowed){module_audit(path,L"loaded-after-init",allowed);},[]{if(!load_depth) patch_all();});
         if(!loaded && redirect::refusal(modules.mode,redirect::ModulePhase::loaded)==redirect::Refusal::end_process) fatal("redirect: loaded module refused; see MODULE_REFUSE record\n");
     } else if(!m) note(L"MODULE_LOAD_FAILED",path,L"error="+std::to_wstring(error)+L" via="+origin+L" tid="+std::to_wstring(GetCurrentThreadId()));

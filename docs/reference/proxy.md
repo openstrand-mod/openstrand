@@ -48,6 +48,10 @@ When active, the proxy patches the import address tables (IATs) of every loaded 
     entry is audited at startup (`MODULE_EXTRA`); an unreadable or malformed file refuses startup. The exact path to
     add appears in the `MODULE_REFUSE` log record. Listed modules run inside the game with the game's privileges while
     remaining subject to the network policy.
+  - **The feature module (lab proxy only):** under every mode the lab proxy (`d3dcompiler_47.dll`) trusts this
+    process's staged copies of the reloadable feature module, `redirect-data\mod\modfeat-<run stamp>-<n>.dll`, as it
+    trusts `mod.dll` (`feature_module.h`; [hot reload design](../design/hot-reload.md#file-names-and-the-proxy)). The
+    player proxy and release builds do not.
 - **Graphics settings isolation (`repair_settings` in `redirect.h`):** `ds.exe` writes `settings.cfg` beside the
   executable, where nothing may be changed, so the settings were lost at every exit. The proxy redirects that file to
   `redirect-data\settings.cfg`, seeding it from the game folder's copy on first run if present. At startup, negative
