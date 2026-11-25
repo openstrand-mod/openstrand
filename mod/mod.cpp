@@ -898,7 +898,17 @@ struct Runtime final:ds::Transport {
     // and the ghost unit's actor, then the end path those traces point to (bossapi.h GhostTrace). By key, with the
     // fight's id, so a trace outlives its boss's release.
     std::map<uint32_t,std::pair<uint32_t,mod::bossapi::GhostTrace>> ghostTraces;
+    // A held quad's writer (bossapi.h QuadTrace): every tick for 10 s from its hold, each move over 0.5 m and what changed.
+    std::map<uint32_t,mod::bossapi::QuadTrace> quadTraces;
 #ifndef MOD_FAKE_NETWORK
+    void tickQuadTraces(uint64_t now){
+        if(!sampler)return;namespace ba=mod::bossapi;
+        for(const auto& [key,b]:bosses.bosses()){
+            if(b.kind!=ba::Kind::Quad||!b.anchored||!b.entity)continue;
+            auto it=spawnMade.fights.find(key);if(it==spawnMade.fights.end())continue;
+            auto& t=quadTraces[key];if(t.done())continue;
+            const auto a=anchorNow();const ba::Vec3 porter=a.pose.available?ba::Vec3{a.pose.position[0],a.pose.position[1],a.pose.position[2]}:ba::Vec3{0,0,0};
+            for(const auto& row:t.step(ba::readQuadFrame(*sampler,b.entity,it->second.fight.id,porter,mod::moverclamp::clamped()),now))note(row.c_str());}}
     void tickGhostTraces(uint64_t now){
         if(!sampler)return;namespace ba=mod::bossapi;
         for(const auto& [key,b]:bosses.bosses()){
@@ -951,7 +961,7 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
         (void)now;
 #else
-        tickGhostTraces(now);tickPlacedSpheres(now);
+        tickGhostTraces(now);tickQuadTraces(now);tickPlacedSpheres(now);
         if(!sampler||!bosses.busy())return;
         namespace ba=mod::bossapi;namespace sp=mod::spawners;namespace al=mod::arenaload;using R=ba::Result;
         const auto l=spawnLook();ba::Look look{l.loaded&&l.inWorld,l.porter,l.manager};
@@ -1031,6 +1041,10 @@ struct Runtime final:ds::Transport {
                 if(!mod::moverclamp::installed()){try{mod::moverclamp::install(*sampler);note("MOVERCLAMP held catchers kept within 20 m of their points (the mover's commit and the entity transform setter)\n");}
                     catch(const std::exception& e){why=std::string("the mover clamp is not installed: ")+e.what();return R::Refused;}}
                 if(!mod::moverclamp::hold(f->entity,at[0],at[1],mod::moverclamp::DefaultRadius)){why="the held table is full";return R::Refused;}
+                // Placed at the point once: the fight put it near the porter (live ch2), and an octopus does not walk.
+                const uint64_t B=sampler->base;
+                const auto placed=ba::placeAt(*sampler,f->entity,at,[B](uint64_t e,const ba::Transform* t){reinterpret_cast<void(*)(uint64_t,const ba::Transform*)>(B+ba::SetTransform)(e,t);});
+                note(("BOSSAPI "+std::string(ba::name(it->second.kind))+(placed.empty()?" placed at its point":" not placed: "+placed)+"; the clamp has moved "+std::to_string(mod::moverclamp::clamped())+" position(s) so far\n").c_str());
                 return R::Ok;}}
             const uint64_t B=sampler->base;
             why=ba::whaleAnchor(*sampler,f->entity,at,on,[B](uint64_t e,ba::NotifyMessage* m){reinterpret_cast<void(*)(uint64_t,ba::NotifyMessage*,int)>(B+ba::SendNotify)(e,m,0);});
