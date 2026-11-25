@@ -972,6 +972,7 @@ int main(){
          CHECK((w.get<uint32_t>(Copy+RefCount)&RefMask)==CopyRefs&&w.get<uint8_t>(Copy+TerritoryUuid)==0xa1&&w.vec(Copy+TerritoryCentre)==(Vec3{1000,2000,50}));
          CHECK(w.get<uint32_t>(RG+RefCount)==2&&w.get<uint32_t>(T1+RefCount)==2);
          CHECK(ghostKeep(s,Image,st,api,log())&&st.kept.size()==2);   // kept already
+         static_assert(MaxKept>=5,"titan, whale, octopus, quad and the ghost's copy are kept at once (live pm1)");
          // The octopus template stays while the copy is; the copy is freed (not released), the ghost resource's reference given back.
          size_t held=0;giveBack(s,Image,st,api,0,log(),&held);CHECK(held==1&&st.kept.size()==2&&!m.frees);
          CHECK(giveBack(s,Image,st,api,AnyType,log())==1&&m.frees==1&&m.freed==Copy&&st.kept.size()==1&&st.kept[0].territory==T1&&w.get<uint32_t>(RG+RefCount)==1);

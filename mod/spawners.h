@@ -425,7 +425,7 @@ constexpr uint64_t RefCount=0x18;constexpr uint32_t RefMask=0x3fffff;
 // null record's +0x20/+0x28/+0x30 and +0x22c (live sf1: access violation at 0x29fb885 reading 0x30, a kept territory
 // listed again after its BT area had gone). A record keeps an area's position at +0x20 and radius at +0x22c.
 constexpr uint64_t TerritoryScene=0x1e0,SceneRecordPosition=0x20,SceneRecordRadius=0x22c,StandInSize=0x400;
-constexpr size_t MaxKept=4;
+constexpr size_t MaxKept=8;   // titan, whale, octopus, quad and the ghost's copy kept at once (live pm1: the ghost was the fifth)
 // A reference the boss's parameter had in its arena: the slot (T+0x88 or R+0x60 naming P, or one of P's own references:
 // strand-object +0x28, hunter +0x30, the five difficulty parameters +0x38..+0x58) and the object it named. arenakeep
 // holds the object; arenarestore writes a slot that is null again (with a reference of its own, `set`); arenadrop
