@@ -47,6 +47,13 @@ bool clamp(uint64_t e,double* p){
     return false;
 }
 uint64_t clamped(){return moved.load();}
+bool catcherActor(const discovery::Sampler& s,uint64_t actor){
+#ifndef MUTANT_MOVERCLAMP_CLASS
+    uint64_t vt=0;return actor&&rd(s,actor,vt)&&vt==s.base+CatcherActorVtable;
+#else
+    (void)s;return actor!=0;
+#endif
+}
 void setActor(uint64_t actor,const uint8_t* src){
     uint8_t* a=reinterpret_cast<uint8_t*>(actor);
     std::memmove(a+ActorPlace,src,24);
@@ -81,6 +88,11 @@ std::string verify(const discovery::Sampler& s){
     static const uint8_t ent[3]={0x48,0x8b,0xf9};std::array<uint8_t,3> e{};   // mov rdi,rcx: the entity
     if(!s.readStrict(s.base+SetEntityLoad,e.data(),3)||std::memcmp(e.data(),ent,3))return "rdi is not the entity in the setter";
     std::array<uint8_t,0x32> as{};if(!s.readStrict(s.base+ActorSet,as.data(),as.size())||as!=ActorSetBytes)return "the actor transform setter 0x22f8aa0 differs";
+    uint64_t slot=0,setup=0;
+    if(!rd(s,s.base+CatcherActorVtable+ActorSetSlot,slot)||slot!=s.base+ActorSet)return "the catcher actor class's setter slot is not 0x22f8aa0";
+#ifndef MUTANT_MOVERCLAMP_SLOT
+    if(!rd(s,s.base+CatcherActorVtable+CatcherSetupSlot,setup)||setup!=s.base+CatcherActorSetup)return "0x3daf3e8 is not the catcher actor class (its +0xb8 is not 0x2a0db30)";
+#endif
 #else
     (void)s;
 #endif
@@ -117,7 +129,7 @@ std::vector<uint8_t> setThunk(uint64_t fn){
 }
 #ifdef _WIN32
 namespace {
-std::atomic<bool> on{false};uint64_t base=0;uint8_t* code=nullptr;std::array<uint8_t,9> savedSite{};std::array<uint8_t,13> savedPad{};std::array<uint8_t,8> savedSet{};std::array<uint8_t,13> savedSetPad{};std::array<uint8_t,12> savedActor{};
+std::atomic<bool> on{false};uint64_t base=0;uint8_t* code=nullptr;std::array<uint8_t,9> savedSite{};std::array<uint8_t,13> savedPad{};std::array<uint8_t,8> savedSet{};std::array<uint8_t,13> savedSetPad{};uint64_t savedSlot=0;
 bool clampThunk(uint64_t e,double* p){return clamp(e,p);}
 void writeCode(uint64_t at,const void* bytes,size_t n){
     DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("code cannot be written");
@@ -141,12 +153,12 @@ void install(discovery::Sampler& s){
     writeCode(s.base+SetPad,pad2,13);
     uint8_t call2[8]={0xe8,0,0,0,0,0x90,0x90,0x90};const int32_t rel2=int32_t(int64_t(SetPad)-int64_t(SetSite+5));std::memcpy(call2+1,&rel2,4);
     writeCode(s.base+SetSite,call2,8);
-    std::memcpy(savedActor.data(),reinterpret_cast<void*>(s.base+ActorSet),12);
-    uint8_t jmp[12]={0x48,0xb8};const uint64_t fn=reinterpret_cast<uint64_t>(&setActor);std::memcpy(jmp+2,&fn,8);jmp[10]=0xff;jmp[11]=0xe0;   // mov rax,setActor; jmp rax
-    writeCode(s.base+ActorSet,jmp,12);on.store(true);
+    // The catcher actor class's setter slot (one aligned eight-byte store): no other class reaches setActor().
+    savedSlot=*reinterpret_cast<const uint64_t*>(s.base+CatcherActorVtable+ActorSetSlot);
+    const uint64_t fn=reinterpret_cast<uint64_t>(&setActor);writeCode(s.base+CatcherActorVtable+ActorSetSlot,&fn,8);on.store(true);
 }
 void uninstall(){if(!on.exchange(false))return;writeCode(base+Site,savedSite.data(),9);writeCode(base+Pad,savedPad.data(),13);
-    writeCode(base+SetSite,savedSet.data(),8);writeCode(base+SetPad,savedSetPad.data(),13);writeCode(base+ActorSet,savedActor.data(),12);releaseAll();}
+    writeCode(base+SetSite,savedSet.data(),8);writeCode(base+SetPad,savedSetPad.data(),13);writeCode(base+CatcherActorVtable+ActorSetSlot,&savedSlot,8);releaseAll();}
 bool installed(){return on.load();}
 #else
 void install(discovery::Sampler&){throw std::runtime_error("the mover clamp needs the game");}

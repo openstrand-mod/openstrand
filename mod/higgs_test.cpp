@@ -148,9 +148,6 @@ void checks(){
         for(const auto& p:slots)f.put<uint64_t>(B+p.first,B+p.second);
         auto sampler=f.sampler();CHECK(higgsPins(sampler,B));
         for(const auto& p:pins){f.put<uint8_t>(B+p.rva,0xcc);CHECK(!higgsPins(sampler,B));f.write(B+p.rva,p.bytes.data(),16);}
-        {const uint8_t jmp[12]={0x48,0xb8,1,2,3,4,5,6,7,8,0xff,0xe0};f.write(B+0x22f8aa0,jmp,12);CHECK(higgsPins(sampler,B));   // the catcher hold's detour
-         f.put<uint8_t>(B+0x22f8aa0+12,0xcc);CHECK(!higgsPins(sampler,B));for(const auto& p:pins)if(p.rva==0x22f8aa0)f.write(B+p.rva,p.bytes.data(),16);
-         f.write(B+0x2fc58e0,jmp,12);CHECK(!higgsPins(sampler,B));for(const auto& p:pins)if(p.rva==0x2fc58e0)f.write(B+p.rva,p.bytes.data(),16);CHECK(higgsPins(sampler,B));}
         for(const auto& p:slots){f.put<uint64_t>(B+p.first,0);CHECK(!higgsPins(sampler,B));f.put<uint64_t>(B+p.first,B+p.second);}
     }
 
@@ -191,6 +188,15 @@ void checks(){
     {Test t;t.restored();t.badId=true;t.run(Verb::HiggsAt);CHECK(t.releases==1&&t.state.owned.empty());}
     {Test t;t.restored();t.throws=true;t.run(Verb::HiggsAt);CHECK(t.releases==1&&t.state.owned.empty());}
     {Test t;t.restored();t.run(Verb::HiggsAt);t.releaseWorks=false;t.run(Verb::HiggsRelease);CHECK(!t.state.owned.empty());t.run(Verb::HiggsDrop);CHECK(!t.unlists);}
+    // A Higgs that falls through the world (live sc4) is released while still live; one that stands is kept.
+    {Test t;t.restored();t.run(Verb::HiggsAt);CHECK(t.state.owned.size()==1);const uint64_t act=t.state.owned[0].actor;auto s=t.f.sampler();
+     CHECK(higgsFallGuard(s,B,t.state,t.api()).empty()&&t.state.startZ.size()==1);const double z0=t.f.get<double>(act+ActorPosition+16);
+     t.f.put<double>(act+ActorPosition+16,z0-HiggsFallM+1);CHECK(higgsFallGuard(s,B,t.state,t.api()).empty()&&t.state.owned.size()==1);
+     t.releaseWorks=false;t.f.put<double>(act+ActorPosition+16,z0-320);auto r=higgsFallGuard(s,B,t.state,t.api());CHECK(r.find("NOT released")!=std::string::npos&&t.state.owned.size()==1);
+     CHECK(higgsFallGuard(s,B,t.state,t.api()).empty());   // said once per fall of HiggsFallM
+     t.releaseWorks=true;t.f.put<double>(act+ActorPosition+16,z0-1747);r=higgsFallGuard(s,B,t.state,t.api());
+     CHECK(r.find("fell through the world")!=std::string::npos&&r.find("released before")!=std::string::npos&&t.state.owned.empty()&&t.releases==2);
+     CHECK(higgsFallGuard(s,B,t.state,t.api()).empty()&&t.state.startZ.empty());}
     {Test t;t.restored();t.run(Verb::HiggsAt);t.state.owned.back().id++;t.run(Verb::HiggsRelease);CHECK(t.releases==0&&!t.state.owned.empty());}
     {Test t;t.restored();t.unlistWorks=false;t.run(Verb::HiggsDrop);CHECK(t.state.kept&&t.f.get<uint32_t>(R+RefCount)==4);}
     {Test t;t.restored();t.run(Verb::HiggsAt);CHECK(t.state.world(0,0,false));CHECK(t.state.owned.empty()&&t.state.kept);}
