@@ -85,6 +85,12 @@ constexpr uint64_t RouteAssigned = 0x08, RouteActive = 0x10, RouteNodeIndex = 0x
 constexpr size_t MinNodes = 2, MaxNodes = 512, MaxManagers = 128, MaxBuckets = 4096, MaxComponents = 256;
 constexpr double MaxCoordinate = 100000.0, MinHoldRadius = 1.5, MinNodeSpacing = 0.1;
 constexpr unsigned MaxSwitchRetries = 8;
+// A member switched onto our path that reached no new node within StallMs is handed to the forced-destination
+// steering (research unknown: whether a camp-less MULE or soldier enters the HTN patrol branch at all).
+constexpr uint64_t StallMs = 30000;
+// True when the member's native patrol on our path counts as stalled: watched since `sinceMs` (0: not watched yet),
+// at least StallMs ago, and no node transition seen (visited unread or 0).
+bool nativeStalled(uint64_t sinceMs, uint64_t nowMs, std::optional<int64_t> visited);
 
 // EDSPatrolPathType (0x4c18e90): 0=None, 1=Mule, 2=MuleVehicle, 3=Warrior, 4=Cliff
 enum class PathType : uint8_t { None = 0, Mule = 1, MuleVehicle = 2, Warrior = 3, Cliff = 4 };
@@ -150,6 +156,7 @@ struct OwnedPath {
     bool backAndForth = false;
     bool once = false;
     bool claimed = false;
+    bool toldHeld = false;     // the deferred-teardown line was logged once
     std::vector<uint32_t> assignedActors;
     std::map<uint32_t, unsigned> switchRetries;
     std::set<uint32_t> onceFinished;
@@ -204,6 +211,11 @@ public:
     void recordFallback(uint32_t groupKey, const std::string& why) { fallbacks_[groupKey] = why; }
     void forgetFallback(uint32_t groupKey) { fallbacks_.erase(groupKey); }
     size_t count() const { return paths_.size(); }
+    // Since resetCounts (the matrix's mreset): paths registered, paths torn down natively, discarded on a world change.
+    size_t made() const { return made_; }
+    size_t torn() const { return torn_; }
+    size_t discarded() const { return discarded_; }
+    void resetCounts() { made_ = torn_ = discarded_ = 0; }
     std::vector<uint32_t> groupKeys() const;
     // Classifies a member's read patrol path for mstate (`path=`): nullopt unread, "none", "ours", "game".
     std::optional<std::string> ownerLabel(const MemberPatrol&) const;
@@ -213,5 +225,6 @@ private:
     std::map<uint32_t, std::string> fallbacks_;
     uint64_t worldReg_ = 0, manager_ = 0, porter_ = 0;
     uint64_t seq_ = 1;
+    size_t made_ = 0, torn_ = 0, discarded_ = 0;
 };
 }

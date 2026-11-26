@@ -232,8 +232,7 @@ struct FakeGame {
         a.unclaimPath = [this](uint32_t, uint64_t) { events.push_back("unclaim"); };
         a.findActor = [this](uint32_t id) -> uint64_t {
             auto it = actors.find(id);
-            if (it == actors.end()) return 0;
-            return mem.get<uint8_t>(it->second + ActorLive) ? it->second : 0;
+            return it == actors.end() ? 0 : it->second;   // the manager finds an actor whether live or not
         };
         a.poke = [this](uint64_t at, const void* from, size_t n) { mem.write(at, from, n); };
         return a;
@@ -405,6 +404,80 @@ void testRefusalsAndSafety() {
     }
 }
 
+void testTeardownEdges() {
+    // 1. The registry defers removes (W+0x30 != 0): teardown waits (path kept, registered, not freed), then runs.
+    {
+        FakeGame f; Store st; auto s = f.sampler(); auto api = f.api(); std::string why;
+        Spec sp; sp.type = PathType::Mule; sp.points = {{0, 0, 0}, {10, 0, 0}};
+        const uint64_t path = st.create(s, Image, 11, sp, f.gate(), api, f.logFn(), why);
+        CHECK(path != 0 && st.made() == 1);
+        f.mem.put<int32_t>(WorldW + WorldRegistryDefer, 2);
+        CHECK(!st.teardownGroup(s, Image, 11, f.gate(), api, f.logFn()));
+        CHECK(st.count() == 1 && f.registered.count(path) && !f.freed.count(path) && st.discarded() == 0);
+        // Off the game thread: also waits.
+        f.mem.put<int32_t>(WorldW + WorldRegistryDefer, 0);
+        Gate off = f.gate(); off.gameThread = false;
+        CHECK(!st.teardownGroup(s, Image, 11, off, api, f.logFn()) && st.count() == 1);
+        CHECK(st.teardownGroup(s, Image, 11, f.gate(), api, f.logFn()));
+        CHECK(st.count() == 0 && !f.registered.count(path) && f.freed.count(path) && st.torn() == 1);
+    }
+    // 2. A member not live (derealized) that still holds our path at +0x348 is cleared before the path is freed.
+    {
+        FakeGame f; Store st; auto s = f.sampler(); auto api = f.api(); std::string why;
+        Spec sp; sp.type = PathType::Mule; sp.points = {{0, 0, 0}, {10, 0, 0}};
+        const uint64_t path = st.create(s, Image, 12, sp, f.gate(), api, f.logFn(), why);
+        CHECK(st.assign(s, 12, 0x2001, ActorA, f.gate(), api, f.logFn()));
+        CHECK(st.assign(s, 12, 0x2002, ActorB, f.gate(), api, f.logFn()));
+        f.mem.put<uint8_t>(ActorB + ActorLive, 0);
+        CHECK(st.teardownGroup(s, Image, 12, f.gate(), api, f.logFn()));
+        CHECK(f.mem.get<uint64_t>(ActorB + ActorPatrolPath) != path && f.freed.count(path));
+    }
+    // 3. A member not live whose clear is ignored: the path is kept (logged once), freed once it lets go.
+    {
+        FakeGame f; Store st; auto s = f.sampler(); auto api = f.api(); std::string why;
+        Spec sp; sp.type = PathType::Mule; sp.points = {{0, 0, 0}, {10, 0, 0}};
+        const uint64_t path = st.create(s, Image, 13, sp, f.gate(), api, f.logFn(), why);
+        CHECK(st.assign(s, 13, 0x2002, ActorB, f.gate(), api, f.logFn()));
+        f.mem.put<uint8_t>(ActorB + ActorLive, 0);
+        f.detachIgnores = true;
+        CHECK(!st.teardownGroup(s, Image, 13, f.gate(), api, f.logFn()));
+        CHECK(!st.teardownGroup(s, Image, 13, f.gate(), api, f.logFn()));
+        size_t told = 0;
+        for (size_t at = 0; (at = f.logged.find("teardown deferred", at)) != std::string::npos; ++at) ++told;
+        CHECK(told == 1 && !f.freed.count(path));
+        f.detachIgnores = false;
+        CHECK(st.teardownGroup(s, Image, 13, f.gate(), api, f.logFn()) && f.freed.count(path));
+    }
+    // 4. No claim made (no claim callback): no unclaim either.
+    {
+        FakeGame f; Store st; auto s = f.sampler(); auto api = f.api(); api.claimPath = nullptr; std::string why;
+        Spec sp; sp.type = PathType::Mule; sp.points = {{0, 0, 0}, {10, 0, 0}};
+        CHECK(st.create(s, Image, 14, sp, f.gate(), api, f.logFn(), why) != 0);
+        CHECK(st.assign(s, 14, 0x2001, ActorA, f.gate(), api, f.logFn()));
+        f.events.clear();
+        CHECK(st.teardownGroup(s, Image, 14, f.gate(), api, f.logFn()));
+        CHECK(std::find(f.events.begin(), f.events.end(), "unclaim") == f.events.end());
+    }
+    // 5. A world change counts discarded paths; resetCounts starts the counts again.
+    {
+        FakeGame f; Store st; auto s = f.sampler(); auto api = f.api(); std::string why;
+        Spec sp; sp.type = PathType::Mule; sp.points = {{0, 0, 0}, {10, 0, 0}};
+        CHECK(st.create(s, Image, 15, sp, f.gate(), api, f.logFn(), why) != 0);
+        CHECK(st.world(WorldW2, ActorMgr, PorterEnt, true, f.logFn()) && st.discarded() == 1 && st.torn() == 0);
+        st.resetCounts();
+        CHECK(st.made() == 0 && st.discarded() == 0);
+    }
+}
+
+void testStall() {
+    CHECK(!nativeStalled(0, 100000, std::nullopt));                   // not watched yet
+    CHECK(!nativeStalled(1000, 1000 + StallMs - 1, std::nullopt));    // too early
+    CHECK(nativeStalled(1000, 1000 + StallMs, std::nullopt));         // no node seen
+    CHECK(nativeStalled(1000, 1000 + StallMs, int64_t(0)));
+    CHECK(!nativeStalled(1000, 1000 + StallMs, int64_t(1)));          // it walks
+    CHECK(!nativeStalled(5000, 1000, std::nullopt));                  // clock before since
+}
+
 void testVisitTracker() {
     VisitTracker vt;
     CHECK(!vt.visited(ActorA).has_value());
@@ -433,6 +506,8 @@ int main() {
     testPoints();
     testCreateSwitchTeardown();
     testRefusalsAndSafety();
+    testTeardownEdges();
+    testStall();
     testVisitTracker();
     if (failures) {
         std::fprintf(stderr, "patrolpath: %d oracle(s) failed\n", failures);
