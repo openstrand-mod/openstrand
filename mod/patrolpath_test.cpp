@@ -525,6 +525,73 @@ void testVisitTracker() {
     vt.clear();
     CHECK(!vt.visited(ActorA).has_value());
 }
+
+// One counter per member: nodes reached by the game's patrol and by the forced-destination fallback (live mx9: a route
+// member that stalled walked by steering and kept visited=0), each node once; the stall check reads the native ones.
+void testVisitBothWays() {
+    VisitTracker vt;
+    // Native: target 0, then 1 (node 0 reached); then the stall fallback steers it past 1 and 2 and back to 0.
+    vt.observe(ActorA, 0);
+    vt.observe(ActorA, 1);
+    CHECK(*vt.visited(ActorA) == 1 && *vt.nativeVisited(ActorA) == 1);
+    vt.steered(ActorA, 1);
+    CHECK(*vt.visited(ActorA) == 2);
+    vt.steered(ActorA, 2);
+    vt.steered(ActorA, 0);                      // node 0 again: reached natively before, counted once
+    CHECK(*vt.visited(ActorA) == 3);
+    CHECK(*vt.nativeVisited(ActorA) == 1);      // steering does not make a dead patrol look alive
+    // A member that only ever walked by steering (its native node unread): counted from the first node it passed.
+    vt.steered(ActorB, 0);
+    CHECK(vt.visited(ActorB) && *vt.visited(ActorB) == 1);
+    CHECK(vt.nativeVisited(ActorB) && *vt.nativeVisited(ActorB) == 0);
+    // A native read after steering starts its own transitions (no phantom node -1).
+    vt.observe(ActorB, 2);
+    CHECK(*vt.visited(ActorB) == 1 && *vt.nativeVisited(ActorB) == 0);
+    vt.observe(ActorB, 3);
+    CHECK(*vt.visited(ActorB) == 2 && *vt.nativeVisited(ActorB) == 1);
+    vt.steered(ActorB, -1);
+    CHECK(*vt.visited(ActorB) == 2);
+    // The stall check fed from nativeVisited: a member steered past nodes with a dead native patrol still stalls.
+    VisitTracker only;
+    only.steered(ActorA, 0); only.steered(ActorA, 1);
+    CHECK(nativeStalled(1000, 1000 + StallMs, only.nativeVisited(ActorA)));
+}
+
+// The hold leash and what drives a member (live mx9: an alert soldier on hold left its loop for the porter, 23.5 m out).
+void testDrive() {
+    DriveIn in; in.ownsPath = true; in.hold = true; in.radius = 5;
+    in.fromHold = 4; CHECK(drive(in).drive == Drive::Native && !drive(in).leashed);
+    in.fromHold = 5 + LeashMarginM; CHECK(drive(in).drive == Drive::Native);          // on the edge: still the patrol
+    in.fromHold = 5 + LeashMarginM + 0.1;
+    auto out = drive(in); CHECK(out.drive == Drive::Steer && out.leashed);
+    // Hysteresis: steered back until within move.radius, then the game's patrol again.
+    in.leashed = true; in.fromHold = 6; out = drive(in); CHECK(out.drive == Drive::Steer && out.leashed);
+    in.fromHold = 5; out = drive(in); CHECK(out.drive == Drive::Native && !out.leashed);
+    // Far off (23.5 m): leashed whatever its awareness (an alert member is held as well).
+    in.leashed = false; in.fromHold = 23.5; CHECK(drive(in).drive == Drive::Steer);
+    // move.engage and the porter inside it: its own AI, the leash let go.
+    in.engaged = true; out = drive(in); CHECK(out.drive == Drive::Free && !out.leashed);
+    in.engaged = false;
+    // A route is not leashed (it walks its points wherever they are).
+    DriveIn r = in; r.hold = false; r.fromHold = 100; CHECK(drive(r).drive == Drive::Native);
+    // Stalled, or no path of its own: forced destination throughout.
+    DriveIn st = in; st.fromHold = 1; st.stalled = true; CHECK(drive(st).drive == Drive::Steer);
+    DriveIn none = in; none.fromHold = 1; none.ownsPath = false; CHECK(drive(none).drive == Drive::Steer);
+    DriveIn nan = in; nan.fromHold = std::nan(""); CHECK(drive(nan).drive == Drive::Native);
+    CHECK(std::string(driveName(Drive::Free)) == "free" && std::string(driveName(Drive::Steer)) == "steer");
+}
+
+// The fallback's patrol uses the path's own node indices and goes on from the native node.
+void testSteerPatrol() {
+    const std::vector<Vec3> pts{{0, 0, 0}, {10, 0, 0}, {10, 10, 0}};
+    auto p = steerPatrol(pts, mod::spawnreg::RouteMode::Loop, 0, 1, 2);
+    CHECK(p.nodes.size() == 3 && p.next == 2 && p.nodes[2] == pts[2]);
+    CHECK(steerPatrol(pts, mod::spawnreg::RouteMode::Loop, 0, 1, std::nullopt).next == 0);
+    CHECK(steerPatrol(pts, mod::spawnreg::RouteMode::Loop, 0, 1, 7).next == 0);     // out of range: from the first
+    CHECK(steerPatrol(pts, mod::spawnreg::RouteMode::Loop, 0, 1, -1).next == 0);
+    auto two = steerPatrol(pts, mod::spawnreg::RouteMode::Loop, 1, 2, 1);           // a little apart, same indices
+    CHECK(two.next == 1 && two.nodes.size() == 3 && two.nodes[1] != pts[1]);
+}
 }
 
 int main() {
@@ -535,6 +602,9 @@ int main() {
     testTeardownEdges();
     testStall();
     testVisitTracker();
+    testVisitBothWays();
+    testDrive();
+    testSteerPatrol();
     if (failures) {
         std::fprintf(stderr, "patrolpath: %d oracle(s) failed\n", failures);
         return 1;

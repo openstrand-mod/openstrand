@@ -60,6 +60,9 @@ void rows(){
     {World z=w;z.patrolPaths=9;CHECK(words(worldLine(z,t))["paths_delta"]=="-2");}
     // patrol: stalled wins over ours (it walks by the forced destination); refused only without a path of its own.
     CHECK(patrolOf(true,false,false)=="ours"&&patrolOf(true,true,false)=="stalled"&&patrolOf(false,false,true)=="refused"&&patrolOf(false,false,false)=="-");
+    CHECK(patrolOf(true,false,false,true)=="leashed"&&patrolOf(true,true,false,true)=="stalled");
+    CHECK(patrolOf(true,false,false,false,true)=="engaged"&&patrolOf(false,false,true,false,true)=="engaged"&&patrolOf(true,true,false,true,true)=="engaged");
+    CHECK(patrolOf(false,false,false,false,true)=="-");   // nothing planned for it: not an engaged plan either
     // A member nothing could be read of: every reading "-", never 0.
     Member b;b.group=3;b.index=1;b.kind="mule";
     const auto bl=memberLine(b,t);CHECK(shaped(bl,"member"));
