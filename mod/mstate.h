@@ -42,7 +42,10 @@
 // before the first of them was made (0 again once all are torn down, while the porter's streamed area stays);
 // paths_borrowed soldier placements since the last mreset that borrowed a loaded world path (registration refused);
 // patrol the mod's plan for a walking member: ours (left to the game's patrol on its group's own path), stalled (that
-// patrol reached no node in time: forced destination), refused (registration refused: forced destination), or -;
+// patrol reached no node in time: forced destination), leashed (a held member past move.radius + patrolpath::LeashMarginM
+// from its hold point, steered back by the forced destination until within move.radius), engaged (move.engage and the
+// porter inside it: its own AI), refused (registration refused: forced destination), or -; steer is set exactly while
+// the forced destination drives the member (stalled, leashed, refused), visited counts nodes reached either way;
 // speed_pct its move speed read
 // back; weather_off, encounter, dive, fly the boss's private parameter and whale flags read back. opts the group's trap
 // options `name:value,...`. ready_ms from the registry's first step that saw the group to its first member in the world
@@ -105,7 +108,7 @@ struct World {
 // paths_delta: patrol_paths less the base, unread when either is.
 std::optional<int64_t> pathsDelta(const World&);
 // A walking member's `patrol` word: ours, stalled, refused or "-".
-std::string patrolOf(bool ownsPath,bool stalled,bool refused);
+std::string patrolOf(bool ownsPath,bool stalled,bool refused,bool leashed=false,bool engaged=false);
 std::string worldLine(const World&,const Timings&);
 // present: members still in the world (Timings::observe's); its why cleaned.
 std::string groupLine(const spawnreg::Group&,const Timings&,uint32_t present);

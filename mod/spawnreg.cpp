@@ -421,6 +421,15 @@ std::vector<Vec3> onGround(std::vector<Vec3> points,const GroundFn& ground){
     }
     return points;
 }
+bool putThere(double offM,uint64_t refusedSince,uint64_t nowMs){
+    if(!std::isfinite(offM))return false;
+    if(offM>FarM)return true;
+#ifndef MUTANT_SPAWNREG_STUCK_STANDS
+    return refusedSince&&nowMs>=refusedSince&&nowMs-refusedSince>=StuckMs&&offM>StuckM;
+#else
+    (void)refusedSince;(void)nowMs;return false;
+#endif
+}
 Vec3 leashHome(const Vec3& point,size_t index,size_t count){
     if(count<2)return point;
     const double a=6.283185307179586*double(index)/double(count);

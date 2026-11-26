@@ -93,6 +93,35 @@ constexpr uint64_t StallMs = 30000;
 // at least StallMs ago, and no node transition seen (visited unread or 0).
 bool nativeStalled(uint64_t sinceMs, uint64_t nowMs, std::optional<int64_t> visited);
 
+// The hold leash (behaviour hold with a mod-owned path): the game's patrol walks the group's loop, but an alerted member
+// may leave it after the porter (live mx9: an alert soldier 23 m from its hold point). A held member farther than
+// move.radius + LeashMarginM from the group's hold point is steered back by the forced destination (as every tick before
+// the paths) and left to the game's patrol again once within move.radius (the hysteresis keeps the two from flapping
+// at the edge). 2 m: past ArriveM, so a member walking the loop's own nodes (at move.radius) is never leashed by the
+// patrol's own overshoot, and small against the matrix's allowance (12 m from the point for move.radius 5: the leash
+// starts at 7 m, a 250 ms steering tick at a run adds about a metre). A hold holds whatever the member's awareness
+// (aware=alert, or alerted by the game): only move.engage frees it, while the porter is inside that distance.
+constexpr double LeashMarginM = 2.0;
+// What drives one walking member (hold or route) this tick: the game's patrol on the group's own path, the mod's
+// forced-destination steering, or its own AI (engaged: move.engage and the porter inside it).
+enum class Drive : uint8_t { Native, Steer, Free };
+struct DriveIn {
+    bool ownsPath = false;   // the group has a registered mod-owned path (else: forced destination throughout)
+    bool hold = false;       // behaviour hold (the leash applies), else a route
+    bool stalled = false;    // its native patrol reached no node in StallMs (nativeStalled)
+    bool engaged = false;    // move.engage > 0 and the porter inside it
+    bool leashed = false;    // last tick's leash state
+    double fromHold = 0;     // horizontal distance from the group's hold point
+    double radius = 0;       // move.radius
+};
+struct DriveOut { Drive drive = Drive::Native; bool leashed = false; };
+DriveOut drive(const DriveIn&);
+const char* driveName(Drive);
+// The forced-destination patrol for a member of a group with a mod-owned path: the path's own points (each member a
+// little apart on a route, spawnreg::routePatrol), so its node indices are the native patrol's; it goes on from the
+// native node it was walking to (when read and in range) instead of starting again at node 0.
+spawnreg::Patrol steerPatrol(const std::vector<Vec3>& points, spawnreg::RouteMode, size_t member, size_t count, std::optional<int32_t> nativeNode);
+
 // EDSPatrolPathType (0x4c18e90): 0=None, 1=Mule, 2=MuleVehicle, 3=Warrior, 4=Cliff
 enum class PathType : uint8_t { None = 0, Mule = 1, MuleVehicle = 2, Warrior = 3, Cliff = 4 };
 const char* typeName(PathType);
@@ -178,15 +207,20 @@ MemberPatrol readMemberPatrol(const discovery::Sampler&, uint64_t base, uint64_t
 // Total registered DSPatrolPath objects in W (pure guarded read of W+0x58 -> ObjectManager+0x58 TypeBuckets).
 std::optional<int64_t> countRegisteredPaths(const discovery::Sampler&, uint64_t base);
 
-// Tracks distinct patrol nodes reached per actor (advancing on node transitions, not initial target).
+// Tracks distinct patrol nodes reached per actor, one counter per member whatever walked it there: the game's patrol on
+// our path (observe: node transitions, not the initial target) and the forced-destination fallback (steered: the node
+// its Patrol just advanced past). The same node reached both ways counts once (the indices are the path's own,
+// steerPatrol). nativeVisited counts the game's patrol alone (the stall check: steering must not hide a dead patrol).
 class VisitTracker {
 public:
     void observe(uint64_t actor, int32_t node);
+    void steered(uint64_t actor, int32_t node);
     std::optional<int64_t> visited(uint64_t actor) const;
+    std::optional<int64_t> nativeVisited(uint64_t actor) const;
     void clear() { byActor_.clear(); }
     void erase(uint64_t actor) { byActor_.erase(actor); }
 private:
-    struct Entry { int32_t last = -1; std::set<int32_t> reached; };
+    struct Entry { int32_t last = -1; std::set<int32_t> reached, native; };
     std::map<uint64_t, Entry> byActor_;
 };
 

@@ -120,9 +120,15 @@ std::optional<int64_t> pathsDelta(const World& w){
     if(!w.patrolPaths||!w.pathsBase)return std::nullopt;
     return *w.patrolPaths-*w.pathsBase;
 }
-std::string patrolOf(bool ownsPath,bool stalled,bool refused){
+std::string patrolOf(bool ownsPath,bool stalled,bool refused,bool leashed,bool engaged){
+#ifndef MUTANT_MSTATE_ENGAGED_PLAN
+    if(engaged&&(ownsPath||refused))return "engaged";
+#endif
 #ifndef MUTANT_MSTATE_STALLED_OURS
     if(ownsPath&&stalled)return "stalled";
+#endif
+#ifndef MUTANT_MSTATE_LEASHED_OURS
+    if(ownsPath&&leashed)return "leashed";
 #endif
     if(ownsPath)return "ours";
     if(refused)return "refused";

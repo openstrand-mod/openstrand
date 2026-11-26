@@ -1800,13 +1800,17 @@ struct Runtime final:ds::Transport {
     // game's own forced destination; one that does not walk and is FarM off is teleported there. aware=alert: each member
     // is alerted for the porter once; aware=calm: its AI put to sleep, woken when the porter comes inside move.engage.
     // nativeSince: when the member was first left to the game's patrol on the group's own DSPatrolPath; nativeStalled:
-    // it reached no node in patrolpath::StallMs and walks by the forced destination instead (patrolpath.h).
-    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false,nativeStalled=false;uint64_t nativeSince=0;};
+    // it reached no node in patrolpath::StallMs and walks by the forced destination instead (patrolpath.h). leashed: a
+    // held member past move.radius + patrolpath::LeashMarginM, steered back until within move.radius (patrolpath::drive);
+    // engaged: move.engage and the porter inside it (its own AI); steering: the forced destination drove it last step;
+    // refusedSince: the first of the forced destination's refusals on end (spawnreg::putThere).
+    // Each node its steering Patrol advances past is counted in patrolVisits with the native ones (one counter).
+    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false,nativeStalled=false,leashed=false,engaged=false,steering=false;uint64_t nativeSince=0,refusedSince=0;};
     std::deque<std::array<uint8_t,mod::spawnreg::UnitConfigSize>> lifeConfigs;   // life (%): the groups' unit config copies (kept: an actor may point at one)
     std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
     struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0,life=0,speed=0;uint64_t since=0;const uint8_t* config=nullptr;uint64_t from=0;};std::map<uint32_t,WalkTold> walkTold;
     std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;std::optional<mod::mulegoal::AwareApi> awareApi;bool leashTried=false;
-    std::map<uint32_t,unsigned> leashMoves;
+    std::map<uint32_t,unsigned> leashMoves,leashPulls;
 #ifndef MOD_FAKE_NETWORK
     void leashGroups(uint64_t now){
         namespace sr=mod::spawnreg;namespace sp=mod::spawners;namespace mg=mod::mulegoal;
@@ -1839,6 +1843,7 @@ struct Runtime final:ds::Transport {
             const auto routeMode=sr::routeModeNamed(g.p.routeMode).value_or(sr::RouteMode::Loop);
             for(size_t i=0;i<actors.size();++i){
                 auto& w=ws[i];const uint32_t aid=actors[i].first;const uint64_t a=actors[i].second;sr::Vec3 at{};uint8_t live=0;
+                w.steering=w.engaged=false;
                 if(!a||!sampler->read(a+sp::ActorLive,&live,1)||!live||!sampler->read(a+sp::ActorPosition,at.data(),24)||!std::isfinite(at[0]))continue;
                 if(w.actor!=a){w=Walker{};w.actor=a;
                     if(!patrolPaths.forGroup(key)){
@@ -1875,33 +1880,44 @@ struct Runtime final:ds::Transport {
                     if(engage>0&&g.p.options.get("target")!="none"&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage&&awareApi&&chain.agree()){awareApi->wake(*chain.ai);w.asleep=false;
                         note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a calm member woke (the porter inside "+std::to_string(int(engage))+" m)\n").c_str());}
                     else continue;}
-                if(engage>0&&(hold||route)&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage){w.nativeSince=0;continue;}   // engaged: its own AI
-                if(!mirrored&&!follow&&(hold||route)&&!w.nativeStalled){
-                    if(auto* own=patrolPaths.forGroupMut(key)){
+                w.engaged=engage>0&&(hold||route)&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage;
+                if(w.engaged){w.nativeSince=0;w.leashed=false;continue;}   // engaged: its own AI (a hold too: move.engage frees it)
+                if(!mirrored&&!follow&&(hold||route)){
+                    if(auto* own=patrolPaths.forGroupMut(key)){namespace pp=mod::patrolpath;
                         if(!told.mode){told.mode=true;
                             say(std::string("mod-owned patrol path ")+(route?"route of "+std::to_string(own->points.size())+" nodes ("+g.p.routeMode+")"
-                                :"hold loop of "+std::to_string(own->points.size())+" nodes r "+std::to_string(int(radius))+" m"));}
-                        const auto mp=mod::patrolpath::readMemberPatrol(*sampler,sampler->base,a);
+                                :"hold loop of "+std::to_string(own->points.size())+" nodes r "+std::to_string(int(radius))+" m, leashed past "+std::to_string(int(radius+pp::LeashMarginM))+" m"));}
+                        const auto mp=pp::readMemberPatrol(*sampler,sampler->base,a);
                         auto plog=[this](const std::string& row){note(row.c_str());};
-                        if(own->once&&mp.activePath==own->address&&mp.node&&size_t(*mp.node)+1>=own->points.size()
-                           &&std::hypot(at[0]-own->points.back()[0],at[1]-own->points.back()[1])<=sr::ArriveM){
-                            if(patrolApi)patrolPaths.finishOnce(*sampler,key,aid,patrolGate(true),*patrolApi,plog);
-                        }else if(mp.activePath!=own->address&&!own->onceFinished.count(aid)
-                                 &&own->switchRetries[aid]<mod::patrolpath::MaxSwitchRetries&&patrolApi){
-                            ++own->switchRetries[aid];
-                            patrolPaths.assign(*sampler,key,aid,a,patrolGate(true),*patrolApi,plog);
-                        }
-                        if(!w.nativeSince)w.nativeSince=now;
-                        if(!own->onceFinished.count(aid)&&mod::patrolpath::nativeStalled(w.nativeSince,now,patrolVisits.visited(a))){
-                            // Research unknown: a camp-less member may not enter the game's patrol at all. It keeps the
-                            // path (torn down with the group) and walks by the forced destination from now on.
-                            w.nativeStalled=true;++patrolStalls;
-                            if(route)w.patrol=sr::routePatrol(g.p.route,routeMode,i,actors.size());
-                            else w.patrol=sr::holdLoop(sr::leashHome(g.p.at,i,actors.size()),radius);
-                            say("member "+std::to_string(i)+" reached no node of the mod-owned patrol path in "+std::to_string(mod::patrolpath::StallMs/1000)
-                                +" s (node "+(mp.node?std::to_string(*mp.node):std::string("unread"))+", path "+(patrolPaths.ownerLabel(mp).value_or("unread"))
-                                +"): forced-destination steering from now on");}
-                        else continue;}}   // native patrol walks our DSPatrolPath; the forced destination below when refused or stalled
+                        // The forced destination's patrol on the path's own nodes, from the native node (one visit counter).
+                        auto steerOn=[&]{return pp::steerPatrol(own->points,hold?sr::RouteMode::Loop:routeMode,hold?0:i,hold?1:actors.size(),mp.node);};
+                        if(!w.nativeStalled){
+                            if(own->once&&mp.activePath==own->address&&mp.node&&size_t(*mp.node)+1>=own->points.size()
+                               &&std::hypot(at[0]-own->points.back()[0],at[1]-own->points.back()[1])<=sr::ArriveM){
+                                if(patrolApi)patrolPaths.finishOnce(*sampler,key,aid,patrolGate(true),*patrolApi,plog);
+                            }else if(mp.activePath!=own->address&&!own->onceFinished.count(aid)
+                                     &&own->switchRetries[aid]<pp::MaxSwitchRetries&&patrolApi){
+                                ++own->switchRetries[aid];
+                                patrolPaths.assign(*sampler,key,aid,a,patrolGate(true),*patrolApi,plog);
+                            }
+                            if(!w.nativeSince)w.nativeSince=now;
+                            // The stall check reads the game's patrol's own nodes: steering must not hide a dead patrol.
+                            if(!own->onceFinished.count(aid)&&pp::nativeStalled(w.nativeSince,now,patrolVisits.nativeVisited(a))){
+                                // Research unknown: a camp-less member may not enter the game's patrol at all. It keeps the
+                                // path (torn down with the group) and walks by the forced destination from now on.
+                                w.nativeStalled=true;w.leashed=false;++patrolStalls;w.patrol=steerOn();
+                                say("member "+std::to_string(i)+" reached no node of the mod-owned patrol path in "+std::to_string(pp::StallMs/1000)
+                                    +" s (node "+(mp.node?std::to_string(*mp.node):std::string("unread"))+", path "+(patrolPaths.ownerLabel(mp).value_or("unread"))
+                                    +"): forced-destination steering from node "+std::to_string(w.patrol.next)+" from now on");}}
+                        pp::DriveIn in;in.ownsPath=true;in.hold=hold;in.stalled=w.nativeStalled;in.leashed=w.leashed;in.radius=radius;
+                        in.fromHold=std::hypot(at[0]-g.p.at[0],at[1]-g.p.at[1]);
+                        const auto d=pp::drive(in);
+                        if(d.leashed&&!w.leashed){w.patrol=steerOn();
+                            if(++leashPulls[key]%20==1)say("member "+std::to_string(i)+" "+std::to_string(int(in.fromHold))+" m from its hold point (past "
+                                +std::to_string(int(radius+pp::LeashMarginM))+" m): steered back to node "+std::to_string(w.patrol.next)+" ("+std::to_string(leashPulls[key])+" so far)");}
+                        w.leashed=d.leashed;
+                        if(w.leashed)w.nativeSince=0;   // the stall clock starts again when the game's patrol has it back
+                        if(d.drive==pp::Drive::Native)continue;}}   // native patrol walks our DSPatrolPath; the forced destination below when refused, stalled or leashed
                 std::optional<sr::Vec3> target;
                 if(mirrored){const auto mk=trapMemberKey(key,i);if(!mk)continue;
                     const auto mv=trapMirror.plan(*mk,at,now,mod::trapsteer::WalkM,mod::trapsteer::SnapM);
@@ -1910,16 +1926,22 @@ struct Runtime final:ds::Transport {
                         if(leashTeleport(a,p)&&++trapSnaps%20==1)note(("TRAPSTEER group "+std::to_string(key)+" "+g.p.kind+": a member "+std::to_string(int(mv.error))+" m off the owner's put there ("+std::to_string(trapSnaps)+" so far)\n").c_str());
                         continue;}
                     target=mv.to;}
-                else if(follow)target=sr::followTarget(porter,i,actors.size());else if(hold||route)target=w.patrol.target(at);
+                else if(follow)target=sr::followTarget(porter,i,actors.size());
+                else if(hold||route){const size_t before=w.patrol.next;target=w.patrol.target(at);w.steering=target.has_value();
+                    if(w.patrol.next!=before)patrolVisits.steered(a,int32_t(before));}   // a node reached by steering: the same counter
                 if(!target)continue;
                 if(!told.mode){told.mode=true;
                     say(follow?"following the porter (a "+std::to_string(int(sr::FollowRingM))+" m ring)":route?"route of "+std::to_string(g.p.route.size())+" points ("+g.p.routeMode+")"
                         :"hold loop of "+std::to_string(sr::HoldNodes)+" nodes r "+std::to_string(int(radius))+" m round each home");}
                 const auto why=mg::steer(*sampler,sampler->base,chain,at,porter,*target,true,writable,poke);
-                if(!why.empty()&&why!=mg::Pending&&leashTeleport&&std::hypot(at[0]-(*target)[0],at[1]-(*target)[1])>sr::FarM){
+                if(why.empty())w.refusedSince=0;
+                else if(why!=mg::Pending&&why!=mg::NearPorter&&!w.refusedSince)w.refusedSince=now;
+                const double off=std::hypot(at[0]-(*target)[0],at[1]-(*target)[1]);
+                if(!why.empty()&&why!=mg::Pending&&leashTeleport&&sr::putThere(off,w.refusedSince,now)){
                     mod::enemyposes::Place p;p.position=*target;p.rotation={1,0,0,0,1,0,0,0,1};
-                    if(leashTeleport(a,p)&&++leashMoves[key]%20==1)
-                        note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a member far off its "+(follow?"porter":route?"route":"hold loop")+" and not walking ("+why+"): put there ("+std::to_string(leashMoves[key])+" so far)\n").c_str());}}}
+                    if(leashTeleport(a,p)){w.refusedSince=0;
+                        if(++leashMoves[key]%20==1)
+                            note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a member "+std::to_string(int(off))+" m off its "+(follow?"porter":route?"route":"hold loop")+" and not taking the forced destination ("+why+"): put there ("+std::to_string(leashMoves[key])+" so far)\n").c_str());}}}}
     }
 #endif
     // Multi-Sam targeting, lab tooling (multitarget.h): `targetinfo [N]` reads the porter (body 0), the N nearest other-
