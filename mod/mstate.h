@@ -22,11 +22,11 @@
 // ground, z up, metres, one decimal); distances are on the ground plane (x, y).
 //
 //   row=world   porter_x porter_y porter_z spawnmode kinds loaded preload_ms first_key reset groups_live godmode mercy
-//               patrol_paths mod_paths
+//               patrol_paths mod_paths paths_made paths_torn paths_delta paths_borrowed
 //   row=group   group kind owner state count alive coming members x y z behaviour spread move target aware opts
 //               ready_ms despawn_ms present beaten expired why
 //   row=member  group member kind state alive x y z dist home_dist porter_dist life life_full life_pct hp_pct aware
-//               ai_alert ai_wanted ai_target move held steer path node visited speed_pct weather_off encounter dive fly
+//               ai_alert ai_wanted ai_target move held steer patrol path node visited speed_pct weather_off encounter dive fly
 //               ready_ms despawn_ms
 //   row=end     groups members
 //
@@ -37,7 +37,13 @@
 // porter, none, other); held 1 when the mod holds it at its point; steer the forced-destination waypoint index;
 // path the member's native DSPatrolPath owner (ours, game, none, or - when unread); node its current patrol path node
 // index (- when unset/unread); visited distinct patrol nodes reached; patrol_paths total DSPatrolPath objects registered
-// in the world registry; mod_paths mod-owned DSPatrolPath objects currently registered; speed_pct its move speed read
+// in the world registry; mod_paths mod-owned DSPatrolPath objects currently registered; paths_made, paths_torn the
+// mod-owned paths registered and torn down since the last mreset; paths_delta patrol_paths less the count read just
+// before the first of them was made (0 again once all are torn down, while the porter's streamed area stays);
+// paths_borrowed soldier placements since the last mreset that borrowed a loaded world path (registration refused);
+// patrol the mod's plan for a walking member: ours (left to the game's patrol on its group's own path), stalled (that
+// patrol reached no node in time: forced destination), refused (registration refused: forced destination), or -;
+// speed_pct its move speed read
 // back; weather_off, encounter, dive, fly the boss's private parameter and whale flags read back. opts the group's trap
 // options `name:value,...`. ready_ms from the registry's first step that saw the group to its first member in the world
 // (the registry's own "ready in N ms"); despawn_ms from its release to none of it left in the world.
@@ -94,7 +100,12 @@ struct World {
     std::optional<Vec3> porter;bool spawnMode=false;size_t kinds=0,loaded=0;uint32_t firstKey=1;std::string reset="-";
     size_t groupsLive=0;std::optional<bool> godmode,mercy;
     std::optional<int64_t> patrolPaths;size_t modPaths=0;
+    size_t pathsMade=0,pathsTorn=0,pathsBorrowed=0;std::optional<int64_t> pathsBase;   // pathsBase: see paths_delta
 };
+// paths_delta: patrol_paths less the base, unread when either is.
+std::optional<int64_t> pathsDelta(const World&);
+// A walking member's `patrol` word: ours, stalled, refused or "-".
+std::string patrolOf(bool ownsPath,bool stalled,bool refused);
 std::string worldLine(const World&,const Timings&);
 // present: members still in the world (Timings::observe's); its why cleaned.
 std::string groupLine(const spawnreg::Group&,const Timings&,uint32_t present);
@@ -104,7 +115,7 @@ struct Member {
     std::optional<double> life,lifeFull,lifePct;
     std::string aware="-";std::optional<int64_t> aiAlert,aiWanted;std::string aiTarget="-";
     std::string move="-";std::optional<int64_t> held,steer;
-    std::string path="-";std::optional<int64_t> node;
+    std::string patrol="-",path="-";std::optional<int64_t> node;
     std::optional<double> speedPct,weatherOff,encounter,dive,fly;
     // spawnmembers and mstate member: the member's id, its unit's MuleType (MULE-class), the patrol nodes it reached;
     // yaw and weapon are not read yet (null).

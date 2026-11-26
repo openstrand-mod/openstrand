@@ -1349,6 +1349,9 @@ struct Runtime final:ds::Transport {
         return {over,loading};}
     std::map<uint32_t,mod::muleat::State> spawnMules;std::map<uint32_t,mod::btareas::Holder> spawnBts;
     mod::patrolpath::Store patrolPaths;mod::patrolpath::VisitTracker patrolVisits;
+    // Since the last mreset: soldier placements that borrowed a world path, members whose native patrol stalled, and the
+    // registered DSPatrolPath count read just before the first mod-owned path was made (mstate's paths_delta).
+    size_t patrolBorrowed=0,patrolStalls=0;std::optional<int64_t> patrolBase;
 #ifndef MOD_FAKE_NETWORK
     std::optional<mod::patrolpath::Api> patrolApi;bool patrolTried=false;std::string patrolUnavailable;
     mod::patrolpath::Gate patrolGate(bool gameContext){
@@ -1387,6 +1390,7 @@ struct Runtime final:ds::Transport {
             log("PATROLPATH group "+std::to_string(key)+" refused ("+why+"); falling back to forced-destination steering\n");
             return 0;}
         std::string why;
+        if(patrolPaths.count()==0)patrolBase=pp::countRegisteredPaths(*sampler,sampler->base);   // none of ours registered: the base of paths_delta
         return patrolPaths.create(*sampler,sampler->base,key,spec,patrolGate(true),*patrolApi,log,why);}
 #endif
 #ifdef MOD_FAKE_NETWORK
@@ -1472,6 +1476,7 @@ struct Runtime final:ds::Transport {
                         auto mine=hl::adoptWarrior(*sampler,humanLoads[humanIndex(*k)],why);if(!mine)return R::Refused;warriorMade.kept=std::move(*mine);}
                     // Mod-owned DSPatrolPath so soldiers create directly on their own path without borrowing a world path.
                     const uint64_t ownPath=ensureGroupPatrolPath(g.key,g,true);
+                    if(!ownPath)++patrolBorrowed;   // warriorat borrows the nearest loaded path's first nodes for the call
                     // This kind's own unit resource, never "the only one" (several eras may be out).
                     sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.weapon=-1;c.address=humanLoads[humanIndex(*k)].resource;
                     c.patrolPath=ownPath;
@@ -1780,7 +1785,9 @@ struct Runtime final:ds::Transport {
     // a small loop round their home, on move.mode=route the drawn route, on follow after the porter, each step the
     // game's own forced destination; one that does not walk and is FarM off is teleported there. aware=alert: each member
     // is alerted for the porter once; aware=calm: its AI put to sleep, woken when the porter comes inside move.engage.
-    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false;};
+    // nativeSince: when the member was first left to the game's patrol on the group's own DSPatrolPath; nativeStalled:
+    // it reached no node in patrolpath::StallMs and walks by the forced destination instead (patrolpath.h).
+    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false,nativeStalled=false;uint64_t nativeSince=0;};
     std::deque<std::array<uint8_t,mod::spawnreg::UnitConfigSize>> lifeConfigs;   // life (%): the groups' unit config copies (kept: an actor may point at one)
     std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
     struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0,life=0,speed=0;uint64_t since=0;const uint8_t* config=nullptr;uint64_t from=0;};std::map<uint32_t,WalkTold> walkTold;
@@ -1854,8 +1861,8 @@ struct Runtime final:ds::Transport {
                     if(engage>0&&g.p.options.get("target")!="none"&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage&&awareApi&&chain.agree()){awareApi->wake(*chain.ai);w.asleep=false;
                         note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a calm member woke (the porter inside "+std::to_string(int(engage))+" m)\n").c_str());}
                     else continue;}
-                if(engage>0&&(hold||route)&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage)continue;   // engaged: its own AI
-                if(!mirrored&&!follow&&(hold||route)){
+                if(engage>0&&(hold||route)&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage){w.nativeSince=0;continue;}   // engaged: its own AI
+                if(!mirrored&&!follow&&(hold||route)&&!w.nativeStalled){
                     if(auto* own=patrolPaths.forGroupMut(key)){
                         if(!told.mode){told.mode=true;
                             say(std::string("mod-owned patrol path ")+(route?"route of "+std::to_string(own->points.size())+" nodes ("+g.p.routeMode+")"
@@ -1870,7 +1877,17 @@ struct Runtime final:ds::Transport {
                             ++own->switchRetries[aid];
                             patrolPaths.assign(*sampler,key,aid,a,patrolGate(true),*patrolApi,plog);
                         }
-                        continue;}}   // native patrol walks our DSPatrolPath; fallback below runs when registration was refused
+                        if(!w.nativeSince)w.nativeSince=now;
+                        if(!own->onceFinished.count(aid)&&mod::patrolpath::nativeStalled(w.nativeSince,now,patrolVisits.visited(a))){
+                            // Research unknown: a camp-less member may not enter the game's patrol at all. It keeps the
+                            // path (torn down with the group) and walks by the forced destination from now on.
+                            w.nativeStalled=true;++patrolStalls;
+                            if(route)w.patrol=sr::routePatrol(g.p.route,routeMode,i,actors.size());
+                            else w.patrol=sr::holdLoop(sr::leashHome(g.p.at,i,actors.size()),radius);
+                            say("member "+std::to_string(i)+" reached no node of the mod-owned patrol path in "+std::to_string(mod::patrolpath::StallMs/1000)
+                                +" s (node "+(mp.node?std::to_string(*mp.node):std::string("unread"))+", path "+(patrolPaths.ownerLabel(mp).value_or("unread"))
+                                +"): forced-destination steering from now on");}
+                        else continue;}}   // native patrol walks our DSPatrolPath; the forced destination below when refused or stalled
                 std::optional<sr::Vec3> target;
                 if(mirrored){const auto mk=trapMemberKey(key,i);if(!mk)continue;
                     const auto mv=trapMirror.plan(*mk,at,now,mod::trapsteer::WalkM,mod::trapsteer::SnapM);
