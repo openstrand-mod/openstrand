@@ -110,6 +110,11 @@ uint32_t Registry::place(const Placement& in,std::string& why){
 #ifndef MUTANT_SPAWNREG_LIMIT
     if(waves>1&&wanted(in.kind)+in.count*waves>k->limit){why=std::to_string(waves)+" waves of "+std::to_string(in.count)+" "+in.kind+": at most "+std::to_string(k->limit)+" at once (the spawner's ceiling)";return 0;}
 #endif
+#ifndef MUTANT_SPAWNREG_HIGGS_NONLAB
+    // Live multi-unit Higgs behaviour is unverified (research/multi-higgs.md): lab-gated above 1 until verified live.
+    if(in.kind=="higgs"&&in.owner!="lab"&&(wanted("higgs")+in.count>1||(waves>1&&wanted("higgs")+in.count*waves>1))){
+        why="more than one higgs at once is lab-only until verified live";return 0;}
+#endif
     const uint64_t every=uint64_t(in.options.number("wave.every",30))*1000;
     const uint32_t respawns=in.options.has("respawn.times")||in.options.has("respawn.seconds")?uint32_t(in.options.number("respawn.times",1)):0;
     uint32_t first=0;

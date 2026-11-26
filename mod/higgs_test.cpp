@@ -36,8 +36,76 @@ HiggsContext replay(){HiggsContext c;c.gate={true,true,true,false,false,true};c.
 HiggsContext world(){auto c=replay();c.replay=0;c.mission20615=false;c.settledWorld=true;return c;}
 struct Test {
     Fake f;HiggsState state;HiggsContext context=replay();int inserts=0,lists=0,unlists=0,releases=0,links=0,frees=0;
+    int clonesCreated=0,clonesDestroyed=0,cloneLists=0,cloneUnlists=0,locatorsCreated=0;
     bool refWorks=true,releaseWorks=true,badSetup=false,badId=false,throws=false,unlistWorks=true,slotWorks=true,registerWorks=true,insertDropsWeapon=false;
+    bool withClone=false,simLocatorSet=false,badCloneUuid=false,badCloneOrigUuid=false;
+    uint32_t clonePool=1;uint8_t cloneDefault=0;
     int registers=0,unregisters=0;
+    // Dynamic multi-unit list in M+0x448 and realistic S+0x38 / S+0x48 / S+0x68 tables for multi-Higgs clone tests.
+    std::vector<uint64_t> listedUnits{U};
+    std::map<uint64_t,uint64_t> unitActors;   // unit -> actors array address
+    static constexpr uint64_t SetActorsMem=M+0x70000,SetSerialsMem=M+0x74000,SetUuidsMem=M+0x78000;
+    static constexpr uint32_t SetCap=64;
+    void syncUnits(){
+        f.put<uint32_t>(M+mod::spawners::Units,uint32_t(listedUnits.size()));
+        for(size_t i=0;i<listedUnits.size();++i)f.put<uint64_t>(Units+8*i,listedUnits[i]);
+    }
+    void initLocatorSet(){
+        namespace bp=mod::bodypool;
+        f.zero(SetActorsMem,SetCap*bp::ActorRowSize);f.zero(SetSerialsMem,SetCap*bp::ActorRowSize);f.zero(SetUuidsMem,SetCap*bp::UuidRowSize);
+        f.put<uint64_t>(LocSet+bp::SetActors,SetActorsMem);f.put<uint32_t>(LocSet+bp::SetActors+bp::TableCapacity,SetCap);
+        f.put<uint64_t>(LocSet+bp::SetSerials,SetSerialsMem);f.put<uint32_t>(LocSet+bp::SetSerials+bp::TableCapacity,SetCap);
+        f.put<uint64_t>(LocSet+bp::SetUuids,SetUuidsMem);f.put<uint32_t>(LocSet+bp::SetUuids+bp::TableCapacity,SetCap);
+        simLocatorSet=true;
+    }
+    size_t countSetRows(uint64_t tableMem,uint32_t rowSize){
+        size_t n=0;for(uint32_t i=0;i<SetCap;++i)if(f.get<uint32_t>(tableMem+uint64_t(i)*rowSize))++n;return n;
+    }
+    bool setHasSerial(uint32_t serial){
+        namespace bp=mod::bodypool;
+        for(uint32_t i=0;i<SetCap;++i)if(f.get<uint32_t>(SetSerialsMem+i*bp::ActorRowSize)&&f.get<uint32_t>(SetSerialsMem+i*bp::ActorRowSize+8)==serial)return true;
+        return false;
+    }
+    void setPutSerial(uint32_t serial){
+        namespace bp=mod::bodypool;
+        for(uint32_t i=0;i<SetCap;++i)if(!f.get<uint32_t>(SetSerialsMem+i*bp::ActorRowSize)){
+            f.put<uint32_t>(SetSerialsMem+i*bp::ActorRowSize,serial|0x80000000u);f.put<uint32_t>(SetSerialsMem+i*bp::ActorRowSize+8,serial);return;}
+    }
+    // Mirrors 0x2b914b0 (kind 6): returns early without inserting into S+0x38/S+0x48/S+0x68 if serial is already in S+0x38!
+    void simRegister(uint32_t actorId,uint32_t serial,uint64_t locator){
+        namespace bp=mod::bodypool;
+        if(setHasSerial(serial))return;   // exact 0x2b91549 duplicate-serial short-circuit
+        setPutSerial(serial);
+        const uint64_t key=bp::actorKey(actorId,serial);
+        for(uint32_t i=0;i<SetCap;++i)if(!f.get<uint32_t>(SetActorsMem+i*bp::ActorRowSize)){
+            f.put<uint32_t>(SetActorsMem+i*bp::ActorRowSize,0x80000001u+i);f.put<uint64_t>(SetActorsMem+i*bp::ActorRowSize+8,key);
+            f.put<uint32_t>(SetActorsMem+i*bp::ActorRowSize+0x10,bp::SetKindLocated);break;}
+        if(locator){
+            std::array<uint8_t,16> u{};for(size_t k=0;k<16;++k)u[k]=f.get<uint8_t>(locator+8+k);
+            for(uint32_t i=0;i<SetCap;++i)if(!f.get<uint32_t>(SetUuidsMem+i*bp::UuidRowSize)){
+                f.put<uint32_t>(SetUuidsMem+i*bp::UuidRowSize,0x80000100u+i);f.write(SetUuidsMem+i*bp::UuidRowSize+8,u.data(),16);break;}}
+    }
+    // Mirrors 0x2b974d0 (kind 6): erases actorKey from S+0x68, serial from S+0x38, and locator ObjectUUID from S+0x48.
+    void simUnregister(uint64_t actor){
+        namespace bp=mod::bodypool;
+        const uint32_t aid=f.get<uint32_t>(actor+8),serial=f.get<uint32_t>(actor+bp::ActorSerial);
+        const uint64_t key=bp::actorKey(aid,serial),locator=f.get<uint64_t>(actor+0x18);
+        bool foundKey=false;
+        for(uint32_t i=0;i<SetCap;++i)if(f.get<uint32_t>(SetActorsMem+i*bp::ActorRowSize)&&f.get<uint64_t>(SetActorsMem+i*bp::ActorRowSize+8)==key){
+            f.zero(SetActorsMem+i*bp::ActorRowSize,bp::ActorRowSize);foundKey=true;break;}
+        if(!foundKey)return;
+        bool foundSerial=false;
+        for(uint32_t i=0;i<SetCap;++i)if(f.get<uint32_t>(SetSerialsMem+i*bp::ActorRowSize)&&f.get<uint32_t>(SetSerialsMem+i*bp::ActorRowSize+8)==serial){
+            f.zero(SetSerialsMem+i*bp::ActorRowSize,bp::ActorRowSize);foundSerial=true;break;}
+        CHECK(foundSerial);
+        if(locator){
+            std::array<uint8_t,16> u{};for(size_t k=0;k<16;++k)u[k]=f.get<uint8_t>(locator+8+k);
+            bool foundUuid=false;
+            for(uint32_t i=0;i<SetCap;++i)if(f.get<uint32_t>(SetUuidsMem+i*bp::UuidRowSize)){
+                std::array<uint8_t,16> row{};for(size_t k=0;k<16;++k)row[k]=f.get<uint8_t>(SetUuidsMem+i*bp::UuidRowSize+8+k);
+                if(row==u){f.zero(SetUuidsMem+i*bp::UuidRowSize,bp::UuidRowSize);foundUuid=true;break;}}
+            CHECK(foundUuid);}
+    }
     // The five tables: count at WS+off, data at WTab+off*0x10.
     void table(uint64_t off,const std::vector<uint64_t>& objects){f.put<int32_t>(WS+off,int32_t(objects.size()));f.put<int32_t>(WS+off+4,16);f.put<uint64_t>(WS+off+8,WTab+off*0x10);
         for(size_t i=0;i<16;++i)f.put<uint64_t>(WTab+off*0x10+8*i,i<objects.size()?objects[i]:0);}
@@ -47,14 +115,23 @@ struct Test {
     void weaponsHandler(const std::vector<uint64_t>& objects,bool add){for(auto o:objects){const uint64_t off=f.get<uint64_t>(o)==B+0x3f00400?WeaponProjectileTable:WeaponTableCount;
         if(add){auto v=entries(off);v.push_back(o);table(off,v);}else take(off,o);}}
     std::string rows;uint32_t id=(20u<<13)|7;double expectZ=30+HiggsLift;std::function<std::optional<double>(double,double,double)> ground;
-    std::vector<uint64_t> pool(){std::vector<uint64_t> v;for(uint32_t i=0;i<f.get<uint32_t>(U+UnitPool);++i)v.push_back(f.get<uint64_t>(Actors+8*i));return v;}
-    // A second actor in the pool: the unit humanload ... pool 2 makes.
+    std::vector<uint64_t> poolOf(uint64_t u){
+        std::vector<uint64_t> v;const uint64_t arr=f.get<uint64_t>(u+UnitActors);
+        for(uint32_t i=0;i<f.get<uint32_t>(u+UnitPool);++i)v.push_back(f.get<uint64_t>(arr+8*i));
+        return v;
+    }
+    std::vector<uint64_t> allActors(){
+        std::vector<uint64_t> v;
+        for(uint64_t u:listedUnits)for(uint64_t a:poolOf(u))v.push_back(a);
+        return v;
+    }
+    // A second actor in the template unit (unsafe pool > 1: must be refused without private clones).
     void two(){const uint64_t A2=M+0x40000;for(uint64_t i=0;i<0x3b0;++i)f.put<uint8_t>(A2+i,f.get<uint8_t>(A+i));
         f.put<uint32_t>(A2+8,id+1);f.put<uint8_t>(A2+ActorLive,0);f.put<uint64_t>(A2+0x180,0);f.put<uint32_t>(U+UnitPool,2);f.put<uint64_t>(Actors+8,A2);}
     Test(){
         f.zero(M,0x500);f.put<uint64_t>(B+ActorManagerSlot,M);f.put<uint32_t>(M+mod::spawners::Units,1);f.put<uint64_t>(M+UnitArray,Units);f.put<uint64_t>(Units,U);
         f.zero(U,0x240);f.put<uint64_t>(U,B+HiggsUnitVtable);f.put<uint32_t>(U+UnitFirst,7);f.put<uint32_t>(U+UnitPool,1);f.put<uint64_t>(U+UnitActors,Actors);f.put<uint64_t>(U+UnitResource,R);f.put<uint64_t>(Actors,A);
-        f.object(R,0x3e2b9d8);f.type(0x3e2b9d8,HiggsResourceType);f.put<uint8_t>(R+ResourceUuid,0x42);f.put<uint64_t>(R+BodyStream,H);
+        f.object(R,0x3e2b9d8);f.type(0x3e2b9d8,HiggsResourceType);f.put<uint8_t>(R+ResourceUuid,0x42);f.put<uint32_t>(R+0x20,1);f.put<uint32_t>(R+0x24,1);f.put<uint8_t>(R+ResourceDefault,1);f.put<uint64_t>(R+BodyStream,H);
         f.zero(A,0x3b0);f.put<uint64_t>(A,B+HiggsActorVtable);f.put<uint32_t>(A+8,id);f.put<uint64_t>(A+ActorUnit,U);f.put<uint8_t>(A+ActorLive,1);f.put<uint64_t>(A+0x180,Config);f.put<uint32_t>(A+0x16c,100);
         f.object(Config,HiggsConfigVtable);f.type(HiggsConfigVtable,HiggsConfigType);f.put<float>(Config+0x40,1234);f.put<float>(Config+0x44,2345);f.put<float>(Config+0x48,3456);
         f.zero(H,16);f.put<uint64_t>(H,E);f.put<uint64_t>(H+8,uint64_t(0x80)<<52);f.zero(E,0x30);f.put<uint64_t>(E+0x10,42);f.put<uint64_t>(E+0x20,Body);
@@ -79,26 +156,74 @@ struct Test {
         a.resources.addRef=[this](uint64_t p){if(refWorks)f.put<uint32_t>(p+RefCount,f.get<uint32_t>(p+RefCount)+1);};
         a.resources.release=[this](uint64_t p){auto n=f.get<uint32_t>(p+RefCount);CHECK(n>0);f.put<uint32_t>(p+RefCount,n-1);};
         a.resources.poke=[this](uint64_t at,const void* data,size_t n){if(slotWorks)f.write(at,data,n);};
-        a.resources.list=[this](uint64_t r){CHECK(r==R);++lists;f.put<uint32_t>(M+mod::spawners::Units,1);};
-        a.resources.unlist=[this](uint64_t){++unlists;if(unlistWorks)f.put<uint32_t>(M+mod::spawners::Units,0);};
+        a.resources.list=[this](uint64_t r){
+            ++lists;
+            if(r==R){if(std::find(listedUnits.begin(),listedUnits.end(),U)==listedUnits.end())listedUnits.push_back(U);syncUnits();return;}
+            // Mirrors 0x22facd0: first = max(existing.first + existing.pool) over HiggsUnitVtable; rejects if first + pool > 0x2000.
+            ++cloneLists;
+            uint32_t first=0;
+            for(uint64_t u:listedUnits)if(f.get<uint64_t>(u)==B+HiggsUnitVtable)first=std::max(first,f.get<uint32_t>(u+UnitFirst)+f.get<uint32_t>(u+UnitPool));
+            const uint32_t poolN=f.get<uint32_t>(r+0x20);
+            if(!poolN||first+poolN>0x2000)return;
+            const uint64_t nu=f.next;f.next+=0x1000;const uint64_t arr=nu+0x400;
+            f.zero(nu,0x500);f.put<uint64_t>(nu,B+HiggsUnitVtable);f.put<uint32_t>(nu+UnitFirst,first);f.put<uint32_t>(nu+UnitPool,poolN);
+            f.put<uint64_t>(nu+UnitActors,arr);f.put<uint64_t>(nu+UnitResource,r);
+            for(uint32_t i=0;i<poolN;++i){
+                const uint64_t na=f.next;f.next+=0x1000;
+                f.zero(na,0x3b0);f.put<uint64_t>(na,B+HiggsActorVtable);f.put<uint32_t>(na+8,(20u<<13)|(first+i));
+                f.put<uint64_t>(na+ActorUnit,nu);f.put<uint8_t>(na+ActorLive,0);f.put<uint64_t>(arr+8*i,na);}
+            listedUnits.push_back(nu);syncUnits();
+        };
+        a.resources.unlist=[this](uint64_t r){
+            ++unlists;if(r!=R)++cloneUnlists;
+            if(!unlistWorks)return;
+            listedUnits.erase(std::remove_if(listedUnits.begin(),listedUnits.end(),[&](uint64_t u){return f.get<uint64_t>(u+UnitResource)==r;}),listedUnits.end());
+            syncUnits();
+        };
         a.resources.registerWeapons=[this](const std::vector<uint64_t>& objects){++registers;if(registerWorks)weaponsHandler(objects,true);};
         a.resources.unregisterWeapons=[this](const std::vector<uint64_t>& objects){++unregisters;weaponsHandler(objects,false);};
         a.resources.link=[this](uint64_t ref,uint64_t object){CHECK(ref==R+BodyStream&&object==Body);++links;f.put<uint64_t>(E+0x10,42);f.put<uint64_t>(H,E);};
-        a.find=[this](uint32_t want)->uint64_t{for(auto x:pool())if(f.get<uint32_t>(x+8)==want&&f.get<uint8_t>(x+ActorLive))return x;return 0;};
-        a.release=[this](uint32_t want){uint64_t x=0;for(auto y:pool())if(f.get<uint32_t>(y+8)==want)x=y;CHECK(x);++releases;if(!releaseWorks||!x)return false;
+        a.find=[this](uint32_t want)->uint64_t{for(auto x:allActors())if(f.get<uint32_t>(x+8)==want&&f.get<uint8_t>(x+ActorLive))return x;return 0;};
+        a.release=[this](uint32_t want){uint64_t x=0;for(auto y:allActors())if(f.get<uint32_t>(y+8)==want)x=y;CHECK(x);++releases;if(!releaseWorks||!x)return false;
+            if(simLocatorSet)simUnregister(x);
             const auto cfg=f.get<uint64_t>(x+0x180);if(cfg){auto n=f.get<uint32_t>(cfg+RefCount);CHECK(n>0);f.put<uint32_t>(cfg+RefCount,n-1);}
             f.put<uint64_t>(x+0x180,0);f.put<uint8_t>(x+ActorLive,0);f.put<uint64_t>(x+ActorBody,0);return true;};
-        // The game's insertion: the first actor of the pool whose live byte is 0 (0x2dcff20).
-        a.insert=[this](uint64_t u,const Vec3& at,uint64_t locator,uint32_t& out){CHECK(u==U&&at[2]==expectZ);++inserts;if(insertDropsWeapon)take(WeaponTableCount,WKnife);
-            uint64_t x=0;for(auto y:pool())if(!x&&!f.get<uint8_t>(y+ActorLive))x=y;if(!x)return false;
-            f.put<uint8_t>(x+ActorLive,1);f.put<uint64_t>(x+0x18,locator);
+        // The game's insertion: the first actor of the pool whose live byte is 0 (0x2dcff20), copying setup+0 -> actor+0xc.
+        a.insert=[this](uint64_t u,const Vec3& at,uint64_t locator,uint32_t serial,uint32_t& out){
+            CHECK(std::find(listedUnits.begin(),listedUnits.end(),u)!=listedUnits.end()&&at[2]==expectZ);++inserts;if(insertDropsWeapon)take(WeaponTableCount,WKnife);
+            uint64_t x=0;for(auto y:poolOf(u))if(!x&&!f.get<uint8_t>(y+ActorLive))x=y;if(!x)return false;
+            f.put<uint8_t>(x+ActorLive,1);f.put<uint32_t>(x+mod::bodypool::ActorSerial,serial);f.put<uint64_t>(x+0x18,locator);
             if(locator){const uint64_t cfg=badSetup?0:f.get<uint64_t>(locator+HiggsLocatorConfigSlot);f.put<uint64_t>(x+0x180,cfg);if(cfg)f.put<uint32_t>(cfg+RefCount,f.get<uint32_t>(cfg+RefCount)+1);}
-            else{f.put<uint64_t>(x+0x180,badSetup?0:Fallback);f.put<uint32_t>(Fallback+RefCount,4);}if(throws)throw std::runtime_error("insert failed after activation");out=badId?f.get<uint32_t>(x+8)+1:f.get<uint32_t>(x+8);return true;};
+            else{f.put<uint64_t>(x+0x180,badSetup?0:Fallback);f.put<uint32_t>(Fallback+RefCount,4);}
+            if(simLocatorSet)simRegister(f.get<uint32_t>(x+8),serial,locator);
+            if(throws)throw std::runtime_error("insert failed after activation");out=badId?f.get<uint32_t>(x+8)+1:f.get<uint32_t>(x+8);return true;};
         a.allocate=[this](size_t n){const auto p=f.next;f.next+=0x1000;f.zero(p,n);return p;};
         a.free=[this](uint64_t p){++frees;CHECK(p!=0);};
+        if(withClone){
+            a.cloneUnit=[this](uint64_t source,uint64_t body)->uint64_t{
+                ++clonesCreated;
+                const uint64_t r=f.next;f.next+=0x1000;
+                const uint64_t sh=r+0x200,se=r+0x240;
+                f.object(r,0x3e2b9d8);f.put<uint32_t>(r+RefCount,1);
+                std::array<uint8_t,16> id{{0x68,0x69,0x67,0x67,0x73,0x75,0x6e,0x74}};
+                const uint64_t seq=uint64_t(clonesCreated);std::memcpy(id.data()+8,&seq,8);
+                if(badCloneUuid){std::array<uint8_t,16> tmpl{};for(size_t i=0;i<16;++i)tmpl[i]=f.get<uint8_t>(source+ResourceUuid+i);id=tmpl;}
+                f.write(r+8,id.data(),16);
+                auto orig=id;if(badCloneOrigUuid)orig[0]^=0xff;
+                f.write(r+ResourceUuid,orig.data(),16);
+                f.put<uint32_t>(r+0x20,clonePool);f.put<uint32_t>(r+0x24,clonePool);
+                f.put<uint32_t>(r+0x28,f.get<uint32_t>(source+0x28));f.put<uint32_t>(r+0x2c,f.get<uint32_t>(source+0x2c));
+                f.put<uint8_t>(r+ResourceDefault,cloneDefault);
+                f.put<uint64_t>(r+BodyStream,sh);f.zero(sh,16);f.put<uint64_t>(sh,se);f.put<uint64_t>(sh+8,uint64_t(0x80)<<52);
+                f.zero(se,0x30);f.put<uint64_t>(se+0x10,42);f.put<uint64_t>(se+0x20,body);
+                return r;};
+            a.destroyUnit=[this](uint64_t r){++clonesDestroyed;auto n=f.get<uint32_t>(r+RefCount);CHECK(n>0);f.put<uint32_t>(r+RefCount,n-1);};}
         if(withLocator){
-            a.locator=[this](const Vec3& at,uint64_t config)->uint64_t{const uint64_t p=M+0x50000;f.object(p,0x3e2a350);f.type(0x3e2a350,0x4cac610);f.put<uint32_t>(p+RefCount,1);
-                f.put<uint8_t>(p+8,0x77);if(!badOriginal)f.put<uint8_t>(p+LocatorOriginal,0x77);f.write(p+LocatorPlace,at.data(),24);
+            a.locator=[this](const Vec3& at,uint64_t config)->uint64_t{
+                const uint64_t seq=uint64_t(++locatorsCreated);
+                const uint64_t p=M+0x50000+0x400*(seq-1);f.object(p,0x3e2a350);f.type(0x3e2a350,0x4cac610);f.put<uint32_t>(p+RefCount,1);
+                std::array<uint8_t,16> lid{{0x77,0x68,0x75,0x6d,0x61,0x6e,0x6c,0x6f}};std::memcpy(lid.data()+8,&seq,8);
+                f.write(p+8,lid.data(),16);if(!badOriginal)f.write(p+LocatorOriginal,lid.data(),16);f.write(p+LocatorPlace,at.data(),24);
                 f.put<uint64_t>(p+HiggsLocatorConfigSlot,config);f.put<uint32_t>(config+RefCount,f.get<uint32_t>(config+RefCount)+1);madeLocator=p;return p;};
             a.destroyLocator=[this](uint64_t p){++destroyed;f.put<uint32_t>(p+RefCount,f.get<uint32_t>(p+RefCount)-1);};}
         a.ground=ground;
@@ -117,7 +242,7 @@ struct Test {
     bool withLocator=false,badOriginal=false;uint64_t madeLocator=0;int destroyed=0;
     void run(Verb v,uint32_t phase=0){Command c;c.verb=v;c.hasAt=true;c.at={10,20,30};c.mode=phase;auto s=f.sampler();higgsRun(s,B,c,context,state,api(),[this](const std::string& row){rows+=row;});}
     void keep(){run(Verb::HiggsKeep);}
-    void unload(bool arrays=false){context=world();state.world(0,0,false);state.world(0xdef,M,true);f.put<uint8_t>(A+ActorLive,0);f.put<uint64_t>(A+0x180,0);f.put<uint32_t>(M+mod::spawners::Units,0);
+    void unload(bool arrays=false){context=world();state.world(0,0,false);state.world(0xdef,M,true);f.put<uint8_t>(A+ActorLive,0);f.put<uint64_t>(A+0x180,0);listedUnits.clear();syncUnits();
         // The replay's file takes its weapon and projectile parameters out of the tables and clears their references.
         take(WeaponTableCount,WRifle);take(WeaponTableCount,WKnife);take(WeaponProjectileTable,WProj);
         if(state.kept){for(const auto& l:state.kept->refs.slots)f.put<uint64_t>(l.at,0);
@@ -155,11 +280,15 @@ void checks(){
         {0x2e3e130,{{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}}},
         {0x2b914b0,{{0x48,0x8b,0xc4,0x48,0x83,0xec,0x78,0x48,0x89,0x58,0xf8,0x41,0x8b,0xd8,0x48,0x89}}},
         {0x2afa9c0,{{0x48,0x8d,0x41,0x50,0xb9,0x4,0x0,0x0,0x0,0xf,0x1f,0x80,0x0,0x0,0x0,0x0}}},
+        {0x19f4830,{{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x44,0x0f,0xb6,0x49,0x04,0x4c}}},
+        {HiggsResourceCtor,{{0x48,0x85,0xd2,0x74,0x1f,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xca,0x48,0x8b,0xda}}},
+        {HiggsResourceDtor,{{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8d,0x4a,0x38,0x48,0x8b,0xda,0xe8,0xce,0x32}}},
     };
         const std::pair<uint64_t,uint64_t> slots[]={{HiggsUnitVtable+0x28,HiggsInsert},{HiggsUnitVtable+0x130,0x2dc9f40},
             {HiggsActorVtable+0xb8,HiggsInit},{HiggsActorVtable+0xb0,0x2fc90d0},{HiggsActorVtable+0xe0,0x2ff0010},{HiggsActorVtable+0x10,0x22f8aa0},
             {HiggsActorVtable+0x48,0x2fc58e0},{HiggsActorVtable+0x50,0x2fdd890},{HiggsUnitVtable+0x100,0x18e9b10},
-            {HiggsUnitVtable+0x30,0x2dcffb0},{HiggsUnitVtable+0x138,0x2dc9ed0}};
+            {HiggsUnitVtable+0x30,0x2dcffb0},{HiggsUnitVtable+0x138,0x2dc9ed0},
+            {HiggsResourceType+0x20,HiggsResourceCtor},{HiggsResourceType+0x28,HiggsResourceDtor}};
         for(const auto& p:pins)f.write(B+p.rva,p.bytes.data(),16);
         for(const auto& p:slots)f.put<uint64_t>(B+p.first,B+p.second);
         auto sampler=f.sampler();CHECK(higgsPins(sampler,B));
@@ -244,10 +373,59 @@ void checks(){
         higgsRun(s,B,c,t.context,t.state,t.api(),[](const std::string&){});CHECK(t.registers==1&&t.f.get<uint64_t>(WRifle+ParameterEntity)==WEnt);}
     {Test t;t.registerWorks=false;t.keep();t.unload();t.run(Verb::HiggsRestore);t.fresh();t.run(Verb::HiggsAt);CHECK(t.registers==1&&!t.inserts&&t.state.owned.empty());}   // no parameter, no Higgs
     {Test t;t.restored();t.insertDropsWeapon=true;t.run(Verb::HiggsAt);CHECK(t.inserts==1&&t.releases==1&&t.state.owned.empty());}   // checked again with the actor made
-    // Several Higgs: a pool of two takes two higgsat, the third is refused; higgsrelease gives both back.
-    {Test t;t.restored();t.two();t.run(Verb::HiggsAt);t.run(Verb::HiggsAt);CHECK(t.inserts==2&&t.state.owned.size()==2&&t.state.owned[0].actor!=t.state.owned[1].actor);
-        t.run(Verb::HiggsAt);CHECK(t.inserts==2&&t.rows.find("fully occupied")!=std::string::npos);
-        t.run(Verb::HiggsRelease);CHECK(t.state.owned.empty()&&t.releases==2);}
+    // Single Higgs unit of pool > 1 is unsafe (0x2ff01a0 only makes fresh bodies for actors[0]): refused without cloning.
+    {Test t;t.restored();t.two();t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.state.owned.empty()&&t.rows.find("pool 2")!=std::string::npos);}
+    // Multi-Higgs via one private 1-actor DSHiggsGameActorUnitResource clone per Higgs + unique setup+0 + realistic S+0x38/0x48/0x68:
+    // two Higgs alive simultaneously in separate private units, both registered in S+0x38/0x48/0x68, both released and unlisted cleanly.
+    {Test t;t.restored();t.withClone=true;t.withLocator=true;t.initLocatorSet();
+     t.run(Verb::HiggsAt);t.run(Verb::HiggsAt);
+     CHECK(t.inserts==2&&t.state.owned.size()==2&&t.clonesCreated==2&&t.cloneLists==2&&t.listedUnits.size()==3);
+     const auto& o0=t.state.owned[0];const auto& o1=t.state.owned[1];
+     CHECK(o0.privateUnit&&o1.privateUnit&&o0.id!=o1.id&&o0.actor!=o1.actor&&o0.unit!=o1.unit&&o0.resource!=o1.resource);
+     CHECK(o0.uuid!=o1.uuid&&o0.locator!=o1.locator&&o0.serial!=0&&o1.serial!=0&&o0.serial!=o1.serial);
+     CHECK(t.f.get<uint32_t>(o0.actor+mod::bodypool::ActorSerial)==o0.serial&&t.f.get<uint32_t>(o1.actor+mod::bodypool::ActorSerial)==o1.serial);
+     CHECK(t.countSetRows(Test::SetSerialsMem,mod::bodypool::ActorRowSize)==2&&t.countSetRows(Test::SetActorsMem,mod::bodypool::ActorRowSize)==2
+         &&t.countSetRows(Test::SetUuidsMem,mod::bodypool::UuidRowSize)==2);
+     t.run(Verb::HiggsRelease);
+     CHECK(t.state.owned.empty()&&t.releases==2&&t.destroyed==2&&t.cloneUnlists==2&&t.clonesDestroyed==2&&t.listedUnits.size()==1);
+     CHECK(t.countSetRows(Test::SetSerialsMem,mod::bodypool::ActorRowSize)==0&&t.countSetRows(Test::SetActorsMem,mod::bodypool::ActorRowSize)==0
+         &&t.countSetRows(Test::SetUuidsMem,mod::bodypool::UuidRowSize)==0);}
+    // Pre-existing serial collision in S+0x38 and unreadable/missing S: skips colliding serials and refuses missing S without leaking clones.
+    {Test t;t.restored();t.withClone=true;t.withLocator=true;t.initLocatorSet();
+     const uint32_t nextId=(20u<<13)|8;
+     const uint32_t uncheckedCandidate=((nextId*0x9e3779b1u)^(1u*0xc2b2ae35u))|1u;
+     t.setPutSerial(uncheckedCandidate);
+     t.run(Verb::HiggsAt);
+     CHECK(t.inserts==1&&t.state.owned.size()==1&&t.state.owned[0].serial!=uncheckedCandidate&&t.countSetRows(Test::SetUuidsMem,mod::bodypool::UuidRowSize)==1);
+     t.run(Verb::HiggsRelease);CHECK(t.state.owned.empty()&&t.cloneUnlists==1&&t.clonesDestroyed==1);
+     // Missing S: refuses honestly and unwinds the clone cleanly (no unit/ref leak).
+     t.f.put<uint64_t>(B+mod::bodypool::LocatorSetSlot,0);
+     t.run(Verb::HiggsAt);CHECK(t.inserts==1&&t.state.owned.empty()&&t.cloneLists==t.cloneUnlists&&t.clonesCreated==t.clonesDestroyed&&t.listedUnits.size()==1);}
+    // N spawn/despawn cycles (3 Higgs x 4 cycles): exact list/unlist and clone create/destroy pairs, no leak, first index resets to 8 every cycle.
+    {Test t;t.restored();t.withClone=true;t.withLocator=true;t.initLocatorSet();
+     for(int cycle=0;cycle<4;++cycle){
+         for(int i=0;i<3;++i)t.run(Verb::HiggsAt);
+         CHECK(t.state.owned.size()==3&&t.listedUnits.size()==4);
+         CHECK(t.state.owned[0].id==((20u<<13)|8)&&t.state.owned[1].id==((20u<<13)|9)&&t.state.owned[2].id==((20u<<13)|10));
+         CHECK(t.state.owned[0].serial!=t.state.owned[1].serial&&t.state.owned[1].serial!=t.state.owned[2].serial&&t.state.owned[0].serial!=t.state.owned[2].serial);
+         t.run(Verb::HiggsRelease);
+         CHECK(t.state.owned.empty()&&t.listedUnits.size()==1&&t.cloneLists==t.cloneUnlists&&t.clonesCreated==t.clonesDestroyed);}
+     CHECK(t.inserts==12&&t.releases==12&&t.clonesCreated==12&&t.clonesDestroyed==12&&t.cloneLists==12&&t.cloneUnlists==12&&t.destroyed==12);}
+    // Clone contract guards: pool!=1, IsDefaultUnit!=0, duplicate/mismatched UUIDs, and 0x2000 id-range exhaustion are refused with zero leaks.
+    {Test t;t.restored();t.withClone=true;t.clonePool=2;t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.cloneLists==0&&t.clonesCreated==1&&t.clonesDestroyed==1);}
+    {Test t;t.restored();t.withClone=true;t.cloneDefault=1;t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.cloneLists==0&&t.clonesCreated==1&&t.clonesDestroyed==1);}
+    {Test t;t.restored();t.withClone=true;t.badCloneUuid=true;t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.cloneLists==0&&t.clonesCreated==1&&t.clonesDestroyed==1);}
+    {Test t;t.restored();t.withClone=true;t.badCloneOrigUuid=true;t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.cloneLists==0&&t.clonesCreated==1&&t.clonesDestroyed==1);}
+    {Test t;t.restored();t.withClone=true;t.f.put<uint32_t>(U+UnitFirst,0x1fff);t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.clonesCreated==0&&t.cloneLists==0&&t.rows.find("exhausted")!=std::string::npos);}
+    // Clone cleanup on mid-creation failure, combat death (live==0 before release), and unlist retry.
+    {Test t;t.restored();t.withClone=true;t.withLocator=true;t.initLocatorSet();t.throws=true;t.run(Verb::HiggsAt);
+     CHECK(t.state.owned.empty()&&t.releases==1&&t.destroyed==1&&t.cloneLists==1&&t.cloneUnlists==1&&t.clonesCreated==1&&t.clonesDestroyed==1&&t.listedUnits.size()==1);}
+    {Test t;t.restored();t.withClone=true;t.withLocator=true;t.initLocatorSet();t.run(Verb::HiggsAt);CHECK(t.state.owned.size()==1);
+     const uint64_t act=t.state.owned[0].actor;t.simUnregister(act);t.f.put<uint8_t>(act+ActorLive,0);
+     t.run(Verb::HiggsRelease);CHECK(t.state.owned.empty()&&t.releases==0&&t.destroyed==1&&t.cloneUnlists==1&&t.clonesDestroyed==1&&t.listedUnits.size()==1);}
+    {Test t;t.restored();t.withClone=true;t.withLocator=true;t.initLocatorSet();t.run(Verb::HiggsAt);
+     t.unlistWorks=false;t.run(Verb::HiggsRelease);CHECK(t.state.owned.size()==1&&t.clonesDestroyed==0&&t.destroyed==1&&t.listedUnits.size()==2);
+     t.unlistWorks=true;t.run(Verb::HiggsRelease);CHECK(t.state.owned.empty()&&t.clonesDestroyed==1&&t.destroyed==1&&t.listedUnits.size()==1);}
     // A streamed keep (humanload): no restore, no drop; higgsat without a fresh-body check (its body was never retained).
     {Test t;t.restored();t.state.kept->refs.streamed=true;t.state.kept->refs.body=Body;t.run(Verb::HiggsRestore);t.run(Verb::HiggsDrop);
         CHECK(t.lists==1&&t.state.kept&&t.rows.find("streamed by humanload")!=std::string::npos);

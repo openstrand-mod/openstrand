@@ -130,7 +130,7 @@ std::string releasable(const discovery::Sampler& s,uint64_t actor){
     if(!rd(s,s.base+LocatorSetSlot,set)||!set)return "the game's locator set *(image+0x7bf29b8) is missing";
     std::vector<uint8_t> t;
     if(!rows(s,set+SetActors,ActorRowSize,t,why))return why;
-    const uint64_t key=(uint64_t(id&0x1fe000)<<19)|serial;
+    const uint64_t key=actorKey(id,serial);
     size_t row=t.size();
     for(size_t at=0;at+ActorRowSize<=t.size();at+=ActorRowSize){uint32_t hash=0;uint64_t k=0;std::memcpy(&hash,t.data()+at,4);std::memcpy(&k,t.data()+at+8,8);
         if(hash&&k==key){row=at;break;}}
@@ -150,5 +150,60 @@ std::string releasable(const discovery::Sampler& s,uint64_t actor){
     if(original!=object&&!hasRow(t,UuidRowSize,original.data(),16))return "his locator "+hex(locator)+"'s OriginalUUID is not in the game's locator set: his release would erase past the set's end";
 #endif
     return "";
+}
+namespace {
+uint32_t mixSerial(uint32_t actorId,uint32_t salt,uint32_t counter){
+    uint32_t h=(actorId*0x9e3779b1u)^(salt*0x85ebca6bu)^(counter*0xc2b2ae35u);
+    h^=h>>16;h*=0x85ebca6bu;h^=h>>13;h*=0xc2b2ae35u;h^=h>>16;
+    return h;
+}
+}
+std::string serialAvailable(const discovery::Sampler& s,uint32_t actorId,uint32_t serial){
+#ifndef MUTANT_BODYPOOL_SERIAL_ZERO
+    if(!serial)return "actor serial 0 is reserved";
+#endif
+    uint64_t set=0;std::string why;
+    if(!rd(s,s.base+LocatorSetSlot,set)||!set)return "the game's locator set *(image+0x7bf29b8) is missing";
+    std::vector<uint8_t> serials,actors;
+    if(!rows(s,set+SetSerials,ActorRowSize,serials,why))return why;
+    if(!rows(s,set+SetActors,ActorRowSize,actors,why))return why;
+#ifndef MUTANT_BODYPOOL_SERIAL_UNCHECKED
+    if(hasRow(serials,ActorRowSize,&serial,4))return "serial "+hex(serial)+" is already in the game's locator set (S+0x38)";
+#endif
+#ifndef MUTANT_BODYPOOL_SERIAL_KEY
+    const uint64_t key=actorKey(actorId,serial);
+    if(hasRow(actors,ActorRowSize,&key,8))return "actor key "+hex(key)+" is already in the game's locator set (S+0x68)";
+#else
+    (void)actorId;
+#endif
+    return "";
+}
+Serial allocateSerial(const discovery::Sampler& s,uint32_t actorId,uint32_t salt,uint32_t& counter,uint32_t maxAttempts){
+    Serial out;uint64_t set=0;
+    if(!maxAttempts){out.why="no serial allocation attempts allowed";return out;}
+    if(!rd(s,s.base+LocatorSetSlot,set)||!set){out.why="the game's locator set *(image+0x7bf29b8) is missing";return out;}
+    std::vector<uint8_t> serials,actors;
+    if(!rows(s,set+SetSerials,ActorRowSize,serials,out.why))return out;
+    if(!rows(s,set+SetActors,ActorRowSize,actors,out.why))return out;
+#ifdef MUTANT_BODYPOOL_SERIAL_FIXED
+    (void)actorId;(void)counter;(void)serials;(void)actors;
+    out.value=salt?salt:1u;return out;
+#else
+    for(uint32_t attempt=0;attempt<maxAttempts;++attempt){
+        ++counter;
+        const uint32_t candidate=mixSerial(actorId,salt,counter);
+        if(!candidate)continue;
+#ifndef MUTANT_BODYPOOL_SERIAL_UNCHECKED
+        if(hasRow(serials,ActorRowSize,&candidate,4))continue;
+#endif
+#ifndef MUTANT_BODYPOOL_SERIAL_KEY
+        const uint64_t key=actorKey(actorId,candidate);
+        if(hasRow(actors,ActorRowSize,&key,8))continue;
+#endif
+        out.value=candidate;return out;
+    }
+    out.why="no unused actor serial found in the game's locator set (S+0x38 / S+0x68) after "+std::to_string(maxAttempts)+" attempts";
+    return out;
+#endif
 }
 }

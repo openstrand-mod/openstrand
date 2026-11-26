@@ -68,6 +68,17 @@ bool pinned(const discovery::Sampler&,uint64_t unit);
 constexpr uint64_t LocatorSetSlot=0x7bf29b8,SetActors=0x68,SetSerials=0x38,SetUuids=0x48,TableCapacity=0xc;
 constexpr uint64_t ActorId=0x8,ActorSerial=0xc,ActorLocator=0x18,LocatorUuid=0x8,LocatorOriginalUuid=0x88;
 constexpr uint32_t ActorRowSize=0x18,UuidRowSize=0x20,SetKindLocated=6,MaxRows=1u<<20;
+// S+0x68 key computed by 0x2b914b0 and 0x2b974d0: kind bits only (low 13-bit pool slot masked off) with u32 actor+0xc.
+constexpr uint64_t actorKey(uint32_t actorId,uint32_t serial){return (uint64_t(actorId&0x1fe000u)<<19)|serial;}
 // Empty when releasing the actor erases only rows that are there; else why the release would corrupt the game.
 std::string releasable(const discovery::Sampler&,uint64_t actor);
+// Pre-spawn serial check (research/multi-higgs.md): 0x2b914b0 (kind 6) returns early without inserting into S+0x48 when
+// u32 actor+0xc (setup+0) is already in S+0x38, and 0x2b974d0 aliases actors that share actorKey(id, serial) in S+0x68.
+// Empty when serial is non-zero, S+0x38 and S+0x68 are readable, serial is absent from S+0x38, and actorKey(actorId,
+// serial) is absent from S+0x68; otherwise why spawning with this serial is refused.
+std::string serialAvailable(const discovery::Sampler&,uint32_t actorId,uint32_t serial);
+struct Serial {uint32_t value=0;std::string why;};
+// Picks a unique non-zero setup+0 serial absent from S+0x38 and S+0x68 for actorId, advancing counter. Refuses (value 0
+// with why) when S or either table is unreadable or every attempt collides.
+Serial allocateSerial(const discovery::Sampler&,uint32_t actorId,uint32_t salt,uint32_t& counter,uint32_t maxAttempts=64);
 }

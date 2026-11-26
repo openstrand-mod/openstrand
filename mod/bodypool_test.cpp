@@ -81,6 +81,38 @@ int main(){
      f.put<uint32_t>(Rows+ActorRowSize+0x10,5);CHECK(releasable(s,A).empty());   // another kind: no unchecked erase
      f.put<uint32_t>(Rows+ActorRowSize+0x10,SetKindLocated);f.put<uint64_t>(A+ActorLocator,0);CHECK(releasable(s,A).empty());   // no locator: no UUID erased
      f.put<uint64_t>(B+LocatorSetSlot,0);CHECK(!releasable(s,A).empty());}
+    // Pre-spawn serial allocation and S+0x38 / S+0x68 uniqueness checks (research/multi-higgs.md).
+    {Fake f;const uint64_t Set=M+0x40000,Rows=M+0x41000;const uint32_t id=(20u<<13)|7,id2=(20u<<13)|8,cliffId=(23u<<13)|1;
+     f.zero(Set,0x80);f.put<uint64_t>(B+LocatorSetSlot,Set);f.zero(Rows,0x300);
+     for(auto [t,r]:{std::pair{SetActors,Rows},{SetSerials,Rows+0x100}}){f.put<uint64_t>(Set+t,r);f.put<uint32_t>(Set+t+TableCapacity,4);}
+     auto s=f.sampler();
+     CHECK(!serialAvailable(s,id,0).empty());                                       // 0 is reserved
+     CHECK(serialAvailable(s,id,0x68696767u).empty());                              // empty set: available
+     // Serial collision in S+0x38: refused.
+     f.put<uint32_t>(Rows+0x100,0x80000001);f.put<uint32_t>(Rows+0x100+8,0x68696767u);
+     CHECK(serialAvailable(s,id,0x68696767u).find("S+0x38")!=std::string::npos);
+     // Key collision in S+0x68 (only kind bits, slot masked off): refuses any slot of the same kind, allows another kind.
+     f.put<uint32_t>(Rows,0x80000002);f.put<uint64_t>(Rows+8,actorKey(id,0x11223344u));f.put<uint32_t>(Rows+0x10,SetKindLocated);
+     CHECK(serialAvailable(s,id,0x11223344u).find("S+0x68")!=std::string::npos);
+     CHECK(serialAvailable(s,id2,0x11223344u).find("S+0x68")!=std::string::npos);
+     CHECK(serialAvailable(s,cliffId,0x11223344u).empty());
+     // allocateSerial: distinct non-zero serials across calls, skips collisions in S+0x38 and S+0x68.
+     uint32_t counter=0;
+     const auto a1=allocateSerial(s,id,0x68696767u,counter);
+     const auto a2=allocateSerial(s,id,0x68696767u,counter);
+     CHECK(a1.value!=0&&a2.value!=0&&a1.value!=a2.value&&a1.why.empty()&&a2.why.empty());
+     // Pre-seed a1 into S+0x38: with counter reset to 0 and 1 attempt it refuses, with 64 attempts it skips a1.
+     f.put<uint32_t>(Rows+0x100+ActorRowSize,0x80000003);f.put<uint32_t>(Rows+0x100+ActorRowSize+8,a1.value);
+     uint32_t c1=0;CHECK(allocateSerial(s,id,0x68696767u,c1,1).value==0);
+     c1=0;const auto skipS=allocateSerial(s,id,0x68696767u,c1,64);CHECK(skipS.value!=0&&skipS.value!=a1.value);
+     // Remove from S+0x38 and seed actorKey(id, a1) into S+0x68 instead: 1 attempt refuses, 64 attempts skips a1.
+     f.put<uint32_t>(Rows+0x100+ActorRowSize,0);
+     f.put<uint32_t>(Rows+ActorRowSize,0x80000004);f.put<uint64_t>(Rows+ActorRowSize+8,actorKey(id,a1.value));f.put<uint32_t>(Rows+ActorRowSize+0x10,SetKindLocated);
+     uint32_t c2=0;CHECK(allocateSerial(s,id2,0x68696767u,c2,1).value==0);
+     c2=0;const auto skipA=allocateSerial(s,id2,0x68696767u,c2,64);CHECK(skipA.value!=0&&skipA.value!=a1.value);
+     // Missing S: refused honestly.
+     f.put<uint64_t>(B+LocatorSetSlot,0);
+     uint32_t c3=0;CHECK(!serialAvailable(s,id,0x55u).empty()&&allocateSerial(s,id,0x68696767u,c3).value==0);}
     if(failures)std::fprintf(stderr,"%d bodypool check(s) failed\n",failures);else std::puts("bodypool tests passed");
     return failures?1:0;
 }

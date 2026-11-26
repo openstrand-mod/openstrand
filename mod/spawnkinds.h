@@ -58,12 +58,15 @@ inline const Kind* table(size_t& n){
         {"soldier_ww2",Family::Human,Loader::Stream,IdRange,Roam|Hold,6,false,"","","Cliff's WW2 soldiers (the WW2 area file, the warriors_ww2 unit)"},
         {"soldier_vn",Family::Human,Loader::Stream,IdRange,Roam|Hold,6,false,"","","Cliff's Vietnam soldiers (the Vietnam area file, the warriors_vw unit)"},
         {"soldier_afg",Family::Human,Loader::Stream,IdRange,Roam|Hold,6,false,"","","the warriors_afg soldiers (their unit in the WW2 area file)"},
-        // One Higgs at a time (live mx5, 2026-11-26): the game makes a fresh body only for his unit's first actor (0x2ff01a0),
-        // and the second Higgs's locator was not in the game's locator set, so his release was refused (it would erase past
-        // the set's end) and the next human spawn crashed in his body's code (ds.exe+0x2fd62e9). More than one needs research.
+        // Multiple Higgs via one private 1-actor DSHiggsGameActorUnitResource clone per Higgs (MaxInstanceCount 1,
+        // IsDefaultUnit 0, unique UUIDs, own body StreamingRef) and a unique setup+0 serial absent from S+0x38/S+0x68
+        // (research/multi-higgs.md: one unit of pool > 1 is unsafe because 0x2ff01a0 creates fresh bodies only for
+        // actors[0]). Ceiling 64 (spawners::MaxHiggsUnits): matches the boss tier, stays under MaxUnits (256) beside
+        // open-world units, and fits inside the 288-slot weapon pool (DSHiggsWeaponComponent vt[+0x58] 0x1921ef0 takes
+        // 3 slots per body; 264 unreserved -> 88 max). >1 at once is lab-gated in spawnreg.cpp until verified live.
         // Higgs roams only: `hold` is refused (live mx4: with a 4-8 m battle ring he still walked 28-30 m to the porter; his
         // approach is his own AI, not a destination the mod forces as for soldiers and MULEs, and no hold for him is built).
-        {"higgs",Family::Human,Loader::Stream,1,Roam,6,true,"","","Higgs, one at a time (roams; hold is not built for him; stand-in weapons where his own are not loaded)"},
+        {"higgs",Family::Human,Loader::Stream,64,Roam,6,true,"","","Higgs (one private unit per Higgs, >1 lab-only until verified live; roams, hold is not built for him; stand-in weapons where his own are not loaded)"},
         {"cliff",Family::Human,Loader::Stream,IdRange,Roam,6,true,"","2026-11-24: humanload cliff, cliffat","Cliff (WW1: the WW1 area file, his locator from it)"},
         {"cliff_ww2",Family::Human,Loader::Stream,IdRange,Roam,6,true,"","","Cliff (WW2: the WW2 area file; refused at the load when no locator of his is in it)"},
         {"cliff_vn",Family::Human,Loader::Stream,IdRange,Roam,6,true,"","","Cliff (Vietnam: the Vietnam area file; refused at the load when no locator of his is in it)"},

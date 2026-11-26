@@ -222,6 +222,7 @@ constexpr const char* HiggsInv="higgsinv",*HiggsKeep="higgskeep",*HiggsKept="hig
 constexpr uint64_t HiggsActorVtable=0x3e2b738,HiggsConfigType=0x4cac550,HiggsConfigVtable=0x3e2ba00;
 constexpr uint64_t HiggsInsert=0x2dcff20,HiggsInit=0x2fc2610,HiggsPhase=0x2fe3320,GameRealloc=0x19d5770;
 constexpr uint64_t MuleResourceType=0x4c0dc60,HiggsResourceType=0x4cac490,CliffResourceType=0x4cae690;
+constexpr uint64_t HiggsResourceCtor=0x2faa840,HiggsResourceDtor=0x2646eb0;
 constexpr uint64_t WarriorActorVtable=0x3db7078,HiggsUnitVtable=0x3e2b878,CliffUnitVtable=0x3e2a8b0;
 constexpr const char* MissionStart="missionstart";      // start a Boss Battle replay mission where the porter is (lab)
 
@@ -705,7 +706,7 @@ uint64_t reflectedType(const discovery::Sampler&,uint64_t base,uint64_t object);
 struct WarriorOwned;
 // owned: warriorat's ledger, to mark its actors (may be null).
 void humanInventory(const discovery::Sampler&,uint64_t base,const MuleApi&,const MissionApi&,const Log&,const std::vector<WarriorOwned>* owned=nullptr);
-struct WarriorOwned { uint32_t id=NoActor;uint64_t actor=0,unit=0,resource=0;std::array<uint8_t,16> uuid{};uint64_t locator=0;std::array<uint8_t,16> locatorKey{}; };
+struct WarriorOwned { uint32_t id=NoActor;uint64_t actor=0,unit=0,resource=0;std::array<uint8_t,16> uuid{};uint64_t locator=0;std::array<uint8_t,16> locatorKey{};bool privateUnit=false;uint32_t serial=0; };
 // Build 13300582, read in the pinned executable (game_offsets.md "Warriors in the open world").
 // The MULE unit resource owns a reference on +0x60 config, +0x68 unit config, +0x70 low-LOD data and +0x80 variation
 // (its destructor 0x2a9a920 releases each with 0x19f5e50). The MULE actor's setup 0x2aae2d0 stores the unit at +0x10,
@@ -890,19 +891,27 @@ struct HiggsArray { uint64_t owner=0,offset=0,data=0;uint32_t count=0,stride=8;b
     std::vector<uint8_t> bytes; };
 struct KeptHiggs { KeptWarrior refs;uint64_t config=0,locator=0;std::array<float,3> lives{};
     uint32_t stamina=0;std::vector<HiggsArray> arrays; };
-// owned: every Higgs higgsat made (one per free actor of the unit's pool; humanload ... pool N makes a pool of N). The
-// shared initial phase byte 0x7bff310 is read only for an actor whose own phase byte +0x154 is 3 (0x2ff0016), and
-// higgsat writes +0x154 per actor; the pending phase +0x188 is per actor too (0x2ff0075): no shared phase state limits
-// the count (game_offsets.md "Several Higgs at once").
-constexpr uint32_t MaxHiggsPool=8192;   // a unit's ids stay below 0x2000 per class
+// owned: every Higgs higgsat made. Each Higgs gets a private 1-actor DSHiggsGameActorUnitResource clone (MaxInstanceCount
+// 1, MaxEntityCount 1, IsDefaultUnit 0, unique ObjectUUID/OriginalUUID, own body StreamingRef), listed via 0x22facd0 and
+// unlisted via 0x22fb000 on release (research/multi-higgs.md: one unit of pool > 1 is unsafe because 0x2ff01a0 creates a
+// fresh body only for actors[0]). Each Higgs also gets a unique setup+0 serial verified absent from S+0x38 and S+0x68.
+// MaxHiggsUnits = 64: matches the boss ceiling, fits inside MaxUnits (256) beside open-world units and inside the
+// 288-slot DSWeaponSystem pool (DSHiggsWeaponComponent vt[+0x58] 0x1921ef0 takes 3 slots per body; 264 unreserved -> 88 max).
+constexpr uint32_t MaxHiggsPool=8192,MaxHiggsUnits=64,HiggsWeaponSlots=3;
 struct HiggsState { std::optional<KeptHiggs> kept;std::vector<WarriorOwned> owned;uint64_t porter=0,manager=0;
     std::vector<std::pair<uint32_t,double>> startZ;   // higgsFallGuard: each owned Higgs's height when first seen
+    uint32_t serialCounter=0;                         // monotonic counter for unique setup+0 (actor+0xc) serials
     // References survive loads, actor identities do not. A listed receipt is checked against the current manager.
     bool world(uint64_t porter,uint64_t manager,bool loaded); };
 struct HiggsApi { WarriorApi resources;std::function<uint64_t(uint32_t)> find;
     std::function<bool(uint32_t)> release;
-    std::function<bool(uint64_t,const Vec3&,uint64_t locator,uint32_t&)> insert; // setup with this locator (0: none), valid out ID
+    std::function<bool(uint64_t,const Vec3&,uint64_t locator,uint32_t serial,uint32_t&)> insert; // setup+0 serial, locator (0: none), out ID
     std::function<uint64_t(size_t)> allocate;std::function<void(uint64_t)> free;
+    // One private DSHiggsGameActorUnitResource clone per Higgs (type factory 0x19f4830 with 0x4cac490, ctor 0x2faa840):
+    // MaxInstanceCount=1, MaxEntityCount=1, IsDefaultUnit=0, copied +0x28/+0x2c, unique ObjectUUID (+0x8) and
+    // OriginalUUID (+0x40), its own body StreamingRef (+0x38) linked and requested to Higgs's loaded body data.
+    std::function<uint64_t(uint64_t templateResource,uint64_t body)> cloneUnit;
+    std::function<void(uint64_t clonedResource)> destroyUnit;
     // A locator of Higgs's own for each actor (the game creates every story Higgs with one): a DSHiggsGameActorLocator
     // made by the type factory 0x19f4830 (constructor 0x2faaec0), counted, its ObjectUUID (+0x8) and OriginalUUID
     // (+0x88) one new id, its place (+0x20) and config (+0xb0, counted). 0 when not made. Without this callback

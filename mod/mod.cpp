@@ -1403,11 +1403,18 @@ struct Runtime final:ds::Transport {
             b.place=[this](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
                 const auto k=hl::kindNamed(g.p.kind);if(!k){why="not a humanload kind";return R::Refused;}
                 const auto f=hl::family(*k);
-                // Every armed body takes weapon slots from the game's 288 (muleat.h). Soldiers are paced in tickSpawnReg
-                // (R+0x24 of their MULE-family unit); Higgs and Cliff are not, so they wait until all of them fit.
-                if(sampler){const uint32_t fit=mod::muleat::bodiesThatFit(*sampler);
-                 const uint32_t need=(f==hl::Family::Higgs||f==hl::Family::Cliff)?g.p.count:(f==hl::Family::Soldier?1u:0u);
-                 if(fit<need){why="weapon slots: "+std::to_string(mod::muleat::freeWeaponSlots(*sampler))+" free of 288, "+std::to_string(need)+" bodies need "+std::to_string(need*mod::muleat::SlotsPerBody)+" beyond the 24 kept";return R::Waiting;}}
+                // Every armed body takes weapon slots from the game's 288 (muleat.h): MULE/Cliff 2 slots, Higgs 3 slots
+                // (DSHiggsWeaponComponent vt[+0x58] 0x1921ef0). Soldiers are paced in tickSpawnReg; Higgs and Cliff wait.
+                if(sampler){
+                    if(f==hl::Family::Higgs){
+                        if(!mod::muleat::overflow()){const int64_t free=mod::muleat::freeWeaponSlots(*sampler);
+                            const int64_t needSlots=int64_t(g.p.count)*sp::HiggsWeaponSlots;
+                            if(free<int64_t(mod::muleat::SlotReserve)+needSlots){
+                                why="weapon slots: "+std::to_string(free)+" free of 288, "+std::to_string(g.p.count)+" Higgs bodies need "+std::to_string(needSlots)+" beyond the 24 kept";
+                                return R::Waiting;}}
+                    }else{const uint32_t fit=mod::muleat::bodiesThatFit(*sampler);
+                        const uint32_t need=f==hl::Family::Cliff?g.p.count:(f==hl::Family::Soldier?1u:0u);
+                        if(fit<need){why="weapon slots: "+std::to_string(mod::muleat::freeWeaponSlots(*sampler))+" free of 288, "+std::to_string(need)+" bodies need "+std::to_string(need*mod::muleat::SlotsPerBody)+" beyond the 24 kept";return R::Waiting;}}}
                 // Soldiers are MULE-family actors: each takes one of the MULE manager's 256 pool entries (muleat.h).
                 if(f==hl::Family::Soldier&&sampler){const auto fit=mod::muleat::actorsThatFit(*sampler);
                     if(fit<int64_t(g.p.count)){why="the MULE actor pool has room for "+std::to_string(std::max<int64_t>(fit,0))+" more actors (256 shared by every MULE, Demens and soldier; "+std::to_string(g.p.count)+" asked)";return R::Waiting;}}
