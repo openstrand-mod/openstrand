@@ -1971,8 +1971,11 @@ struct Runtime final:ds::Transport {
         const mt::Gate gate{config.puppetProbe&&!cargoCommand.empty(),gameContext};
         if(!sampler){note("AITARGET refused: no reader\n");return;}
         if(ask.body>=targetBodies.size()){note(("AITARGET refused: no body "+std::to_string(ask.body)+" in the last targetinfo (run targetinfo first)\n").c_str());return;}
-        auto g=spawnReg.groups().find(ask.group);
-        if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive){note(("AITARGET refused: group "+std::to_string(ask.group)+" is not a live registry group\n").c_str());return;}
+        uint32_t key=ask.group;
+        if(ask.last){key=mt::newestLive(spawnReg.groups(),[](const sr::Group& x){return x.state==sr::State::Alive;});
+            if(!key){note("AITARGET refused: no live registry group (last)\n");return;}}
+        auto g=spawnReg.groups().find(key);
+        if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive){note(("AITARGET refused: group "+std::to_string(key)+" is not a live registry group\n").c_str());return;}
         if(!awareApi&&!leashTried){leashTried=true;
             try{leashTeleport=mod::enemyposes::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG walking kinds: no teleport: ")+e.what()+"\n").c_str());}
             try{awareApi=mod::mulegoal::nativeAware(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG walking kinds: no AI calls: ")+e.what()+"\n").c_str());}}
@@ -1981,13 +1984,13 @@ struct Runtime final:ds::Transport {
         std::vector<uint64_t> current;if(const auto a=anchorNow();a.entity)current.push_back(a.entity);
         for(const auto& [label,e]:playerBodies())current.push_back(e);
         std::vector<mt::Mind> planned;std::vector<uint64_t> members;
-        for(auto a:groupActors(ask.group,g->second)){const uint64_t e=mt::actorEntity(*sampler,a);if(!e)continue;planned.push_back(mt::readMind(*sampler,sampler->base,e));members.push_back(e);}
-        note(("AITARGET EXPERIMENTAL group "+std::to_string(ask.group)+" "+g->second.p.kind+" ("+std::to_string(planned.size())+" members with a body) on body "+std::to_string(ask.body)+" "+body.label+" entity "+mod::bosstrap::hexText(body.entity)+"\n").c_str());
+        for(auto a:groupActors(key,g->second)){const uint64_t e=mt::actorEntity(*sampler,a);if(!e)continue;planned.push_back(mt::readMind(*sampler,sampler->base,e));members.push_back(e);}
+        note(("AITARGET EXPERIMENTAL group "+std::to_string(key)+" "+g->second.p.kind+" ("+std::to_string(planned.size())+" members with a body) on body "+std::to_string(ask.body)+" "+body.label+" entity "+mod::bosstrap::hexText(body.entity)+"\n").c_str());
         for(const auto& m:planned)note(("AITARGET before member"+mt::describe(m,sampler->base,targetBodies)+"\n").c_str());
         mt::Alert alert;if(awareApi&&awareApi->alert)alert=awareApi->alert;
         const auto o=mt::alertAll(*sampler,sampler->base,gate,planned,body,current,targetBodies,alert,[this](const std::string& row){note(row.c_str());});
         note(("AITARGET done: "+std::to_string(o.called)+" called, "+std::to_string(o.refused)+" refused; the minds again in 1 s and 5 s\n").c_str());
-        if(o.called){AiTargetWatch w;w.group=ask.group;w.body=ask.body;w.members=members;w.at1=mod::nowMs()+1000;w.at5=mod::nowMs()+5000;aiTargetWatch=w;}
+        if(o.called){AiTargetWatch w;w.group=key;w.body=ask.body;w.members=members;w.at1=mod::nowMs()+1000;w.at5=mod::nowMs()+5000;aiTargetWatch=w;}
     }
     void tickAiTargetWatch(uint64_t now){
         if(!aiTargetWatch||!sampler)return;auto& w=*aiTargetWatch;
@@ -2015,7 +2018,7 @@ struct Runtime final:ds::Transport {
         case ww::Base::Porter:start=anchorNow().entity;if(!start){why="no porter";return std::nullopt;}break;
         case ww::Base::Member:{
             const auto& gs=spawnReg.groups();uint32_t key=w.group;
-            if(w.last){key=0;for(const auto& [k,g]:gs)if(g.state==sr::State::Alive)key=std::max(key,k);
+            if(w.last){key=mt::newestLive(gs,[](const sr::Group& x){return x.state==sr::State::Alive;});
                 if(!key){why="no live registry group";return std::nullopt;}}
             auto g=gs.find(key);
             if(g==gs.end()||g->second.state!=sr::State::Alive){why="group "+std::to_string(key)+" is not a live registry group";return std::nullopt;}
@@ -2052,8 +2055,8 @@ struct Runtime final:ds::Transport {
             note(("WATCH "+std::string(w.base==ww::Base::Hunter?"hunter ":"gazer ")+std::to_string(w.index)+": actor "+mod::bosstrap::hexText(start)+" state "+std::to_string(v[w.index].state)+" at "+std::to_string(int(v[w.index].distance))+" m\n").c_str());
             break;}
         case ww::Base::Hit:{
-            const auto r=writeWatch.reg(w.index,w.reg);
-            if(!r){why="slot "+std::to_string(w.index)+" has no hit yet";return std::nullopt;}
+            const auto r=writeWatch.reg(w.index,w.reg,&why);
+            if(!r)return std::nullopt;
             start=*r;break;}
         }
         return ww::follow(start,w.steps,[this](uint64_t at,uint64_t& v){return sampler->read(at,&v,8);},why);

@@ -233,8 +233,9 @@ std::optional<uint32_t> parseInfo(const std::string& line,const std::string& sta
 std::optional<Ask> parseTarget(const std::string& line,const std::string& stamp){
     auto w=words(line);
     if(stamp.empty()||w.size()!=4||w[0]!="aitarget"||w[3]!=stamp)return std::nullopt;
-    auto g=whole(w[1],1,0xfffffff);auto b=whole(w[2],0,MaxBodies);
-    if(!g||!b)return std::nullopt;
-    return Ask{*g,*b};
+    auto b=whole(w[2],0,MaxBodies);if(!b)return std::nullopt;
+    if(w[1]=="last")return Ask{0,*b,true};
+    auto g=whole(w[1],1,0xfffffff);if(!g)return std::nullopt;
+    return Ask{*g,*b,false};
 }
 }

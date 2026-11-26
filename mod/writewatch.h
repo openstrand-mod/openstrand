@@ -7,7 +7,11 @@
 //                                             the game; LEN 1|2|4|8 (default 4; x is always 1), w writes (default),
 //                                             rw reads or writes, x execution; cleared after SECS (default 30, at most
 //                                             600) or HITS hits (default 5000, at most 1000000), then reported
-//   watch off [SLOT] | watch list             clear one or all; the slots, their threads and counts
+//   watch off [SLOT] | watch list             clear one or all; the slots, their threads and counts. `watch off`
+//                                             (all) also ends the run: the next watches take slots 0, 1, 2, 3 in order
+//                                             and `hit S` refuses a slot armed before it
+//   watch selftest                            an execute watch on the frame loop's return (SelfTestRva, once a frame
+//                                             on the game thread) for SelfTestSecs: its report says PASS or FAIL
 //   watchreport [SLOT]                        the aggregated table: one WATCH line per distinct (RIP, caller)
 //
 // ADDR, then optional steps: `+0xN` / `-0xN` add, `*` reads the 8-byte pointer there (a chain: `porter +0x178 * +0x6c`):
@@ -15,7 +19,8 @@
 //   group: a spawn-registry group's member (actor by default; a boss's actor is its catcher actor, its entity its body);
 //   body: as `targetinfo` numbers them (0 the porter, then other-player bodies nearest first); gazer: the Nth nearest
 //   live gazer actor not hunting (+0x24 != 2), hunter: the Nth nearest hunting; hit S REG: register REG (rax rbx rcx
-//   rdx rsi rdi r8 r9) at the first hit of slot S's first row, to chain a second watch from what the first one saw.
+//   rdx rsi rdi r8 r9) at the first hit of slot S's first row, to chain a second watch from what the first one saw
+//   (refused while that slot has no hit since it was armed in this run).
 //
 // How it works (Windows, writewatch.cpp): a vectored handler (EXCEPTION_SINGLE_STEP with our DR6 bits B0..B3) records
 // per hit the thread, RIP, the value before (a shadow copy) and after, eight registers and a short stack (unwound from
@@ -41,6 +46,10 @@ constexpr uint64_t UserTop=0x00007fffffffffffull,SweepMs=1000,GraceMs=200,NewLin
 constexpr uint64_t SingleStepBit=0x4000;   // DR6 BS: a trap-flag step, not ours
 constexpr uint64_t ResumeFlag=0x10000;     // EFLAGS RF: an execute breakpoint not taken again on return
 inline const char* RegNames[Regs]={"rax","rbx","rcx","rdx","rsi","rdi","r8","r9"};
+// The self-test's instruction: `test al,al` at 0x263d2ae, right after the main loop's per-frame call (`call
+// [rax+0x1d8]` at 0x263d2a8). It is game_thread.h's FrameReturn: the mod's tick only runs from a stack with this
+// return address, so it executes once a frame on the game thread whenever the mod's commands are read at all.
+constexpr uint64_t SelfTestRva=0x263d2ae;constexpr uint32_t SelfTestSecs=5,SelfTestHits=300;
 
 // ---- DR7 / DR6 --------------------------------------------------------------------------------------------------
 enum class Type:uint8_t {Execute=0,Write=1,ReadWrite=3};   // the R/W field's values
@@ -66,7 +75,7 @@ enum class Base:uint8_t {Raw,Image,Porter,Member,Body,Gazer,Hunter,Hit};
 struct Step {bool deref=false;int64_t add=0;};
 struct Where {Base base=Base::Raw;uint64_t value=0;uint32_t group=0,member=0,index=0;bool last=false,entity=false;
     unsigned reg=0;std::vector<Step> steps;std::string text;};
-struct Arm {Where where;unsigned len=4;Type type=Type::Write;uint32_t secs=DefaultSecs,hits=DefaultHits;};
+struct Arm {Where where;unsigned len=4;Type type=Type::Write;uint32_t secs=DefaultSecs,hits=DefaultHits;bool selftest=false;};
 enum class Verb:uint8_t {Arm,Off,List,Report};
 struct Command {Verb verb=Verb::List;Arm arm;std::optional<unsigned> slot;std::string error;};
 // "watch ... STAMP" / "watchreport [SLOT] STAMP": nothing for another verb or stamp; a Command with `error` for a
@@ -117,9 +126,12 @@ class Controller {
 public:
     explicit Controller(Table& t):t_(t){}
     struct Armed {std::optional<unsigned> slot;std::string why;};
-    // A free slot (the lowest) armed until now+SECS; refused when all four are in use or the same address and type is.
+    // A free slot armed until now+SECS: the lowest not used in this run, else the lowest not armed (a cleared slot's
+    // table is kept while a fresh slot is left); refused when all four are armed or the same address and type is.
     Armed arm(const Arm&,uint64_t address,uint64_t value,uint64_t now,const std::string& label);
-    std::vector<unsigned> off(std::optional<unsigned> slot);   // the slots cleared
+    // The slots cleared. Without a slot it also ends the run (even with nothing armed): every slot is free for the next
+    // run in order 0..3, and `hit S` no longer reads what an earlier run's slot S saw.
+    std::vector<unsigned> off(std::optional<unsigned> slot);
     // Slots past their time or hit limit, cleared now, with the reason ("timeout", "hits").
     std::vector<std::pair<unsigned,std::string>> expire(uint64_t now);
     const Desired& desired() const {return d_;}
@@ -128,16 +140,19 @@ public:
     std::vector<std::string> fresh(const Format&,unsigned max=NewLinesPerTick);
     std::vector<std::string> report(std::optional<unsigned> slot,const Format&) const;
     std::vector<std::string> list(uint64_t now,const EngineStatus&) const;
-    // Register `reg` at the first hit of the slot's first row: nothing before a hit.
-    std::optional<uint64_t> reg(unsigned slot,unsigned reg) const;
+    // Register `reg` at the first hit of the slot's first row, from the slot's arming in this run only: nothing (and
+    // why) before a hit, for a slot never armed, or one armed before the last `watch off`.
+    std::optional<uint64_t> reg(unsigned slot,unsigned reg,std::string* why=nullptr) const;
     std::string label(unsigned slot) const {return slot<Slots?m_[slot].label:"";}
 private:
-    struct Meta {bool used=false,armed=false;uint64_t address=0,until=0;unsigned len=0;Type type=Type::Write;uint32_t limit=0;
-        std::string label,ended;};
+    struct Meta {bool used=false,armed=false,selftest=false;uint64_t address=0,until=0,run=0;unsigned len=0;Type type=Type::Write;
+        uint32_t limit=0;std::string label,ended;};
     void publish();
-    Table& t_;std::array<Meta,Slots> m_{};Desired d_{};
+    Table& t_;std::array<Meta,Slots> m_{};Desired d_{};uint64_t run_=0;
 };
 std::string rowLine(unsigned slot,unsigned index,const Row&,Type,unsigned len,const Format&,bool fresh);
+// The self-test's verdict from its slot: PASS with a hit, FAIL once it ended without one, else still waiting.
+std::string selftestVerdict(unsigned slot,uint32_t hits,bool armed,uint32_t tid,const std::string& ended);
 
 // ---- the worker's thread bookkeeping (pure) -----------------------------------------------------------------------
 // Which threads a sweep sets: every thread of the process not yet set for this generation of the wanted registers (a

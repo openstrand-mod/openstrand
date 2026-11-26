@@ -109,6 +109,15 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         return c;}
     if(w.size()<2)return bad("watch ADDR [LEN] [w|rw|x] [SECS] [HITS], watch off [SLOT], watch list");
     if(w[1]=="list"){c.verb=Verb::List;if(w.size()!=2)return bad("watch list");return c;}
+    if(w[1]=="selftest"){
+        if(w.size()!=2)return bad("watch selftest");
+        Arm& a=c.arm;c.verb=Verb::Arm;a.where.base=Base::Image;a.where.value=SelfTestRva;a.where.text="selftest";
+#ifndef MUTANT_WRITEWATCH_SELFTEST_TYPE
+        a.type=Type::Execute;
+#else
+        a.type=Type::Write;
+#endif
+        a.len=1;a.secs=SelfTestSecs;a.hits=SelfTestHits;a.selftest=true;return c;}
     if(w[1]=="off"){c.verb=Verb::Off;
         if(w.size()>3)return bad("watch off [SLOT]");
         if(w.size()==3){c.slot=slotAt(2);if(!c.slot)return bad("SLOT is 0 to 3");}
@@ -290,6 +299,18 @@ std::string rowLine(unsigned slot,unsigned index,const Row& r,Type type,unsigned
     if(!r.depth)o<<"none";
     return o.str();
 }
+std::string selftestVerdict(unsigned slot,uint32_t hits,bool armed,uint32_t tid,const std::string& ended){
+    std::ostringstream o;o<<"WATCH selftest slot "<<slot<<" ";
+#ifndef MUTANT_WRITEWATCH_VERDICT
+    const bool pass=hits>0;
+#else
+    const bool pass=!armed;
+#endif
+    if(pass)o<<"PASS: the execute watch on image+"<<hex(SelfTestRva)<<" (the frame loop's return) fired "<<hits<<" times, first on thread "<<tid;
+    else if(armed)o<<"waiting: no hit yet";
+    else o<<"FAIL: no hit at image+"<<hex(SelfTestRva)<<" before it ended ("<<ended<<"): execute watches did not fire";
+    return o.str();
+}
 void Controller::publish(){
     Desired d;d.generation=d_.generation+1;
     for(unsigned i=0;i<Slots;++i)if(m_[i].armed){d.dr[i]=m_[i].address;d.dr7|=dr7Bits(i,m_[i].len,m_[i].type);}
@@ -303,13 +324,17 @@ Controller::Armed Controller::arm(const Arm& a,uint64_t address,uint64_t value,u
     for(unsigned i=0;i<Slots;++i)if(m_[i].armed&&m_[i].address==address&&m_[i].type==a.type){r.why="already watched in slot "+std::to_string(i);return r;}
 #endif
     std::optional<unsigned> slot;
+#ifndef MUTANT_WRITEWATCH_ORDER
+    for(unsigned i=0;i<Slots&&!slot;++i)if(!m_[i].used||m_[i].run!=run_)slot=i;
+#else
     for(unsigned i=0;i<Slots&&!slot;++i)if(!m_[i].used)slot=i;
+#endif
     for(unsigned i=0;i<Slots&&!slot;++i)if(!m_[i].armed)slot=i;
 #ifdef MUTANT_WRITEWATCH_SLOTS
     if(!slot)slot=0;
 #endif
     if(!slot){r.why="all four debug registers are in use (watch off SLOT)";return r;}
-    Meta& m=m_[*slot];m=Meta{};m.used=m.armed=true;m.address=address;m.len=a.len;m.type=a.type;m.limit=a.hits;
+    Meta& m=m_[*slot];m=Meta{};m.used=m.armed=true;m.selftest=a.selftest;m.run=run_;m.address=address;m.len=a.len;m.type=a.type;m.limit=a.hits;
     m.until=now+uint64_t(a.secs)*1000;m.label=label;
     t_.open(*slot,address,a.len,a.type,a.hits,value);
     publish();r.slot=slot;return r;
@@ -320,6 +345,7 @@ std::vector<unsigned> Controller::off(std::optional<unsigned> slot){
 #ifndef MUTANT_WRITEWATCH_CLEAR
     if(!v.empty())publish();
 #endif
+    if(!slot)++run_;   // the run is over: its slots' hits are not chained from any more
     return v;
 }
 std::vector<std::pair<unsigned,std::string>> Controller::expire(uint64_t now){
@@ -358,7 +384,8 @@ std::vector<std::string> Controller::report(std::optional<unsigned> slot,const F
         out.push_back(o.str());
         std::vector<unsigned> order;for(unsigned k=0;k<c.rows&&k<MaxRows;++k)order.push_back(k);
         std::stable_sort(order.begin(),order.end(),[&](unsigned a,unsigned b){return c.row[a].count>c.row[b].count;});
-        for(auto k:order)out.push_back(rowLine(i,k,c.row[k],m.type,m.len,f,false));}
+        for(auto k:order)out.push_back(rowLine(i,k,c.row[k],m.type,m.len,f,false));
+        if(m.selftest)out.push_back(selftestVerdict(i,c.hits,m.armed,c.rows?c.row[0].tid:0,m.ended));}
     if(out.empty())out.push_back("WATCH report: nothing watched yet");
     return out;
 }
@@ -375,9 +402,16 @@ std::vector<std::string> Controller::list(uint64_t now,const EngineStatus& e) co
     out.push_back(o.str());
     return out;
 }
-std::optional<uint64_t> Controller::reg(unsigned slot,unsigned r) const{
-    if(slot>=Slots||r>=Regs||!m_[slot].used)return std::nullopt;
-    Copy c;if(!t_.copy(slot,c)||!c.rows)return std::nullopt;
+std::optional<uint64_t> Controller::reg(unsigned slot,unsigned r,std::string* why) const{
+    auto no=[&](const std::string& w)->std::optional<uint64_t>{if(why)*why=w;return std::nullopt;};
+    if(slot>=Slots||r>=Regs)return no("no such slot or register");
+    const std::string name="slot "+std::to_string(slot);
+    if(!m_[slot].used)return no(name+" was never armed");
+#ifndef MUTANT_WRITEWATCH_STALE
+    if(m_[slot].run!=run_)return no(name+" was armed before the last `watch off`: arm its watch again in this run");
+#endif
+    Copy c;if(!t_.copy(slot,c))return no(name+" is busy: try again");
+    if(!c.rows)return no(name+" ("+m_[slot].label+") has no hit yet");
     return c.row[0].regs[r];
 }
 

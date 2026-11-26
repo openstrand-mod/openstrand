@@ -370,7 +370,7 @@ the private room. The direct MULE commands below log `MULEAT` and `MULECENSUS`; 
 | `humaninv` | Logs the loaded Higgs, Cliff and warrior unit resources, their actors and the mission gates (read only; [notes](../../mod/game_offsets.md#human-inventory-and-warrior-reinforcement-commands)) | Enemies: log loaded human bosses, warriors and mission gates |
 | `spawn KIND N X Y Z [hold\|roam\|toward] [spread M] [yaw D] [tag K] [NAME=VALUE...]`, `spawned`, `despawn KEY\|all\|tag K` | The [spawn registry](features/spawn-registry.md): any boss or enemy kind placed at will, its unit streamed on demand, one group per key, given back by key, by a job trap's tag or all; refused kinds say why; `hands` only inside a registered BT area, once a gazer there hunts (In development) | Enemies: spawn any kind 20 m ahead (kind by number, count, behaviour); the registry's groups; give every group back |
 | `targetinfo [N]` | Read-only: the porter (body 0) and the N (default 4, at most 12) nearest other-player bodies (the partner's body, the others' bodies, the lab crowd), each with its class, `+0x170` object, faction and hostility bytes, controller and components; then the AI of the four nearest live registry groups of walking kinds (alert and wanted levels, current target, threat records), bodies named by index (`TARGETINFO`; In development) | none |
-| `aitarget GROUP BODY` | Experimental, lab only: the game's AlertForEntity with perfect threat info for every member of registry group GROUP on body BODY of the last `targetinfo` (0 = the porter, the control); each member guarded and logged, its AI logged again 1 s and 5 s after (`AITARGET`; In development) | none |
+| `aitarget GROUP\|last BODY` | Experimental, lab only: the game's AlertForEntity with perfect threat info for every member of registry group GROUP (`last`: the newest live group) on body BODY of the last `targetinfo` (0 = the porter, the control); each member guarded and logged, its AI logged again 1 s and 5 s after (`AITARGET`; In development) | none |
 | `handswatch on\|off` | Logs, on change and twice a second (at most 400 lines), the hunter manager (`*(image+0x7becbd0)`, its first 0x170 bytes), the crowd it attaches (`+0x140`, its entity's first 0x200 bytes), the BT state (timefall, active BT areas, live gazers), the porter's catch and the nearest live gazer (its first 0x200 bytes), whatever was spawned: the game's own hands sequence for comparison (In development) | none |
 | `huntnear` | The nearest live gazer already hunting (state `+0x24` 2, a registered BT area's own, within 300 m) put 2 m from the porter, so the game's own catch and hands can follow (lab; In development) | none |
 | `spawnmode on\|off` | The spawn mode without the Strandbox (as opening it does): every kind's files loaded with their pools sized up front, the memory logged; off gives every idle load back (In development) | none |
@@ -601,13 +601,14 @@ release build and off Windows (`WATCH refused: ...`). Not in the menu. Lines sta
 | Command | What it does |
 |---|---|
 | `watch ADDR [STEPS] [LEN] [w\|rw\|x] [SECS] [HITS]` | Arms a free debug register (four at most) on the address: LEN 1, 2, 4 or 8 (default 4; `x` 1), `w` writes (default), `rw` reads or writes, `x` execution; cleared after SECS (default 30, at most 600) or HITS hits (default 5000), its table then printed |
-| `watch off [SLOT]` | Clears one watch or all; the last one cleared removes the handler once every thread is cleared |
+| `watch off [SLOT]` | Clears one watch or all; the last one cleared removes the handler once every thread is cleared. `watch off` (all) also ends the run: the next watches take slots 0, 1, 2, 3 in order, and `hit S` refuses a slot armed before it |
+| `watch selftest` | An execute watch on the frame loop's return (`image+0x263d2ae`, once a frame on the game thread) for 5 s or 300 hits; its table ends with `WATCH selftest slot N PASS` (hits) or `FAIL` (none) |
 | `watch list` | Each slot (address, what it was asked as, hits, time left) and the threads armed, failed, foreign and armed since |
 | `watchreport [SLOT]` | The table: one line per distinct (RIP, caller) with its count, threads, value before and after, registers and six stack frames |
 
 ADDR: `0xADDRESS`, `image+0xRVA`, `porter`, `group G|last member M [actor|entity]`, `body N` (as `targetinfo`),
 `gazer N` / `hunter N` (the Nth nearest resting or hunting gazer actor), `hit S REG` (a register at slot S's first
-hit). STEPS: `+0xN`, `-0xN`, `*` (read the pointer there).
+hit in this run; refused before that hit). STEPS: `+0xN`, `-0xN`, `*` (read the pointer there).
 
 ## Not yet implemented
 

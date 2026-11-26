@@ -7,6 +7,8 @@
 //   aitarget GROUP BODY STAMP   EXPERIMENTAL, lab only: the game's AlertForEntity "with perfect threat info"
 //                            (0x34d5a80(component, entity)) for every member of spawn-registry group GROUP on body BODY
 //                            of the last targetinfo (body 0 = the porter: the control, what aware=alert does).
+//                            GROUP `last`: the newest live registry group (the one a `spawn` just before made; its key
+//                            grows over a game session, so a fixed key in a script names a group long gone).
 //
 // What the AI side was read from (static, build 13300582; research/multi-sam-targeting.md has the chain):
 //   entity +0x88 flags (bit 7 of the low byte: dead, tested by AlertForEntity on the AI's owner), +0xc8 position,
@@ -20,6 +22,7 @@
 //   current target +0x2dd0 (K+0x2c50, written by 0x2550750, the HTN task SelectTarget's call).
 //   A record is only made when the AI's faction is hostile to the object's (0x2518030): the line says so.
 #include "discovery.h"
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -97,6 +100,17 @@ Outcome alertAll(const discovery::Sampler&,uint64_t base,const Gate&,const std::
 
 // ---- commands ------------------------------------------------------------------------------------------------------
 std::optional<uint32_t> parseInfo(const std::string& line,const std::string& stamp);   // "targetinfo [N] STAMP"
-struct Ask {uint32_t group=0,body=0;};
-std::optional<Ask> parseTarget(const std::string& line,const std::string& stamp);      // "aitarget GROUP BODY STAMP"
+struct Ask {uint32_t group=0,body=0;bool last=false;};
+std::optional<Ask> parseTarget(const std::string& line,const std::string& stamp);      // "aitarget GROUP|last BODY STAMP"
+// The newest (highest key) group `alive` accepts, 0 when none: `aitarget last`, `watch group last`.
+template<class Groups,class Alive> uint32_t newestLive(const Groups& groups,Alive alive){
+    uint32_t key=0;
+    for(const auto& [k,g]:groups)if(alive(g)){
+#ifndef MUTANT_MULTITARGET_LAST
+        key=std::max<uint32_t>(key,k);
+#else
+        if(!key)key=k;
+#endif
+    }
+    return key;}
 }
