@@ -1,6 +1,6 @@
 {
  "title": "Strandbox: the complete job creator",
- "as_of": "2026-11-25",
+ "as_of": "2026-11-26",
  "doc": "strandbox-dream.md",
  "statuses": [
   "Live-proven",
@@ -184,7 +184,7 @@
  ],
  "summary": {
   "Live-proven": 74,
-  "Built not live": 60,
+  "Built not live": 63,
   "Designed": 26,
   "Not started": 38,
   "Needs research": 31
@@ -3413,6 +3413,138 @@
    "needs_read": [
     "jobdoc"
    ]
+  },
+  {
+   "id": "SB-PATH-016",
+   "area": "Movement, routes and targeting",
+   "behaviour": "Soldiers walk a drawn route on a patrol path of the mod's own, made with it (no loaded world path borrowed).",
+   "status": "Built not live",
+   "evidence": "mod/patrolpath.h; docs/reference/features/spawn-registry.md; game-free tests only (lab only until run live)",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-PATH-002",
+    "SB-PATH-012"
+   ],
+   "acceptance": "A soldier on a 4-point loop reads its group's own path (path=ours, patrol=ours) and reaches at least 3 of its nodes within 2 min; no soldier placement borrowed a path.",
+   "matrix": true,
+   "needs_read": [
+    "mstate"
+   ],
+   "row": {
+    "id": "SB-PATH-016",
+    "setup": [
+     "mreset",
+     "sleep 5",
+     "puppet.ride goto 1134 301 151",
+     "spawn soldier 1 1176 336 move.mode=route move.route=r1 route.points=1176,336;1196,336;1196,356;1176,356 route.mode=loop tag 61"
+    ],
+    "wait_s": 120,
+    "asserts": [
+     {
+      "read": "mstate all",
+      "expect": {
+       "line": "^MSTATE row=member .* kind=soldier\\S* .* patrol=ours path=ours node=[0-9]+ visited=([3-9]|[1-9][0-9]+)( |$)",
+       "op": "count>=",
+       "value": 1
+      }
+     },
+     {
+      "read": "mstate all",
+      "expect": {
+       "line": "^MSTATE row=world .* paths_made=1 .* paths_borrowed=0$",
+       "op": "count==",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-PATH-017",
+   "area": "Movement, routes and targeting",
+   "behaviour": "MULEs are switched onto a drawn route's patrol path of the mod's own (`MsgDSSetPatrolPath`) and walk it.",
+   "status": "Built not live",
+   "evidence": "mod/patrolpath.h; docs/reference/features/spawn-registry.md; game-free tests only (lab only until run live)",
+   "value": 2,
+   "size": "M",
+   "deps": [
+    "SB-PATH-002"
+   ],
+   "acceptance": "A MULE on a 4-point loop reads its group's own path (path=ours, patrol=ours) and reaches at least 3 of its nodes within 2 min.",
+   "matrix": true,
+   "needs_read": [
+    "mstate"
+   ],
+   "row": {
+    "id": "SB-PATH-017",
+    "setup": [
+     "mreset",
+     "sleep 5",
+     "puppet.ride goto 1134 301 151",
+     "spawn mule 1 1176 336 move.mode=route move.route=r1 route.points=1176,336;1196,336;1196,356;1176,356 route.mode=loop tag 62"
+    ],
+    "wait_s": 120,
+    "asserts": [
+     {
+      "read": "mstate all",
+      "expect": {
+       "line": "^MSTATE row=member .* kind=mule\\S* .* patrol=ours path=ours node=[0-9]+ visited=([3-9]|[1-9][0-9]+)( |$)",
+       "op": "count>=",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
+  },
+  {
+   "id": "SB-PATH-018",
+   "area": "Movement, routes and targeting",
+   "behaviour": "A group's own patrol path is torn down when the group goes (despawn, until, job end): the world's patrol path count is back.",
+   "status": "Built not live",
+   "evidence": "mod/patrolpath.h; docs/reference/features/spawn-registry.md; game-free tests only (lab only until run live)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-PATH-016"
+   ],
+   "acceptance": "After `despawn all` the mod holds no path (mod_paths=0), the one it made was torn down natively (paths_torn=1) and the world's registered patrol path count is what it was before (paths_delta=0).",
+   "matrix": true,
+   "needs_read": [
+    "mstate"
+   ],
+   "row": {
+    "id": "SB-PATH-018",
+    "setup": [
+     "mreset",
+     "sleep 5",
+     "puppet.ride goto 1134 301 151",
+     "spawn soldier 1 1176 336 hold tag 63",
+     "sleep 30",
+     "despawn all",
+     "sleep 10"
+    ],
+    "wait_s": 5,
+    "asserts": [
+     {
+      "read": "mstate all",
+      "expect": {
+       "line": "^MSTATE row=world .* mod_paths=0 paths_made=1 paths_torn=1 paths_delta=0 paths_borrowed=0$",
+       "op": "count==",
+       "value": 1
+      }
+     }
+    ],
+    "cleanup": [
+     "despawn all"
+    ]
+   }
   },
   {
    "id": "SB-ASSET-001",
