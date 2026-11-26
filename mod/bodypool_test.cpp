@@ -101,15 +101,17 @@ int main(){
      const auto a1=allocateSerial(s,id,0x68696767u,counter);
      const auto a2=allocateSerial(s,id,0x68696767u,counter);
      CHECK(a1.value!=0&&a2.value!=0&&a1.value!=a2.value&&a1.why.empty()&&a2.why.empty());
+     uint32_t cb=0;const auto b1=allocateSerial(s,id2,0x68696767u,cb);CHECK(b1.value!=0&&b1.value!=a1.value);
      // Pre-seed a1 into S+0x38: with counter reset to 0 and 1 attempt it refuses, with 64 attempts it skips a1.
      f.put<uint32_t>(Rows+0x100+ActorRowSize,0x80000003);f.put<uint32_t>(Rows+0x100+ActorRowSize+8,a1.value);
      uint32_t c1=0;CHECK(allocateSerial(s,id,0x68696767u,c1,1).value==0);
      c1=0;const auto skipS=allocateSerial(s,id,0x68696767u,c1,64);CHECK(skipS.value!=0&&skipS.value!=a1.value);
-     // Remove from S+0x38 and seed actorKey(id, a1) into S+0x68 instead: 1 attempt refuses, 64 attempts skips a1.
+     // Remove from S+0x38 and seed the S+0x68 key of b1 (id2's first candidate) under id's slot instead: the key masks the
+     // slot, so id2 aliases it. 1 attempt refuses, 64 attempts skip b1.
      f.put<uint32_t>(Rows+0x100+ActorRowSize,0);
-     f.put<uint32_t>(Rows+ActorRowSize,0x80000004);f.put<uint64_t>(Rows+ActorRowSize+8,actorKey(id,a1.value));f.put<uint32_t>(Rows+ActorRowSize+0x10,SetKindLocated);
+     f.put<uint32_t>(Rows+ActorRowSize,0x80000004);f.put<uint64_t>(Rows+ActorRowSize+8,actorKey(id,b1.value));f.put<uint32_t>(Rows+ActorRowSize+0x10,SetKindLocated);
      uint32_t c2=0;CHECK(allocateSerial(s,id2,0x68696767u,c2,1).value==0);
-     c2=0;const auto skipA=allocateSerial(s,id2,0x68696767u,c2,64);CHECK(skipA.value!=0&&skipA.value!=a1.value);
+     c2=0;const auto skipA=allocateSerial(s,id2,0x68696767u,c2,64);CHECK(skipA.value!=0&&skipA.value!=b1.value);
      // Missing S: refused honestly.
      f.put<uint64_t>(B+LocatorSetSlot,0);
      uint32_t c3=0;CHECK(!serialAvailable(s,id,0x55u).empty()&&allocateSerial(s,id,0x68696767u,c3).value==0);}
