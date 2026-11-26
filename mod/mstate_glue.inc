@@ -34,7 +34,7 @@
             if(g.state==sr::State::Queued||g.state==sr::State::Placing||g.state==sr::State::Alive||g.state==sr::State::Releasing)++c.groups;
             c.bosses+=mstatePresent(g);
             if(k>=mstateRowFrom)c.humans+=mstateHumans(g);}
-        c.mules=spawnMules.size();c.bts=spawnBts.size();c.drops=pendingDrops.size();
+        c.mules=spawnMules.size();c.bts=spawnBts.size();c.drops=pendingDrops.size();c.paths=patrolPaths.count();
 #ifndef MOD_FAKE_NETWORK
         if(!sampler){c.world=false;return c;}
         {const auto l=spawnLook();const auto going=worldGoing();c.world=l.loaded&&l.inWorld&&l.porter&&!going.first&&!going.second;}
@@ -51,7 +51,12 @@
 #ifndef MOD_FAKE_NETWORK
         if(sampler){const uint64_t porter=anchorNow().entity;std::optional<bool> caught;
             if(porter){const auto v=mod::vitals::read(*sampler,porter);if(v.known)caught=v.caught;}
-            porterWatch.observe(caught,worldGoing().first,now);}
+            porterWatch.observe(caught,worldGoing().first,now);
+            for(const auto& [key,g]:spawnReg.groups()){
+                if(g.state!=mod::spawnreg::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+                for(uint64_t a:groupActors(key,g)){
+                    const auto mp=mod::patrolpath::readMemberPatrol(*sampler,sampler->base,a);
+                    if(mp.activePath&&mp.node&&patrolPaths.isOurs(mp.activePath))patrolVisits.observe(a,*mp.node);}}}
 #endif
         for(const auto& [key,ws]:walkers)for(const auto& w:ws){if(!w.actor||w.patrol.nodes.empty())continue;
             auto it=mstateVisits.find(w.actor);
@@ -67,7 +72,8 @@
         spawnRegSetup();const uint64_t now=mod::nowMs();
         mstateRowFrom=mstateReset.firstKey();   // the last row's groups: their spheres and actors are what is checked
         const uint32_t first=mod::mstate::nextKey(spawnReg.groups());const size_t n=spawnFront.releaseAll();
-        mstateReset.ask(now,first,timeoutMs);mstateAt=0;mstateVisits.clear();
+        mstateReset.ask(now,first,timeoutMs);mstateAt=0;mstateVisits.clear();patrolVisits.clear();
+        patrolPaths.resetCounts();patrolBorrowed=0;patrolStalls=0;if(!patrolPaths.count())patrolBase.reset();
         note(("MRESET row=asked released="+std::to_string(n)+" first_key="+std::to_string(first)+" timeout_ms="+std::to_string(timeoutMs)+"\n").c_str());
         tickSpawnReg(now);}   // released in this frame
     // One member of a group, read (index i, its id in the group's members).
@@ -124,9 +130,13 @@
         if(!actor)return m;
         if(g.p.kind=="gazer"||g.p.kind=="jellyfish"){m.life=f32(actor+sr::GazerLife);return m;}
         if(!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))return m;
-        // The walking kinds (MULE-class): life from the unit config, speed from the ground movement, the mod's walker state.
+        // The walking kinds (MULE-class): life from the unit config, speed from the ground movement, native patrol path + node, the mod's walker state.
         {uint8_t t=0;if(resource&&sampler->read(resource+sp::ResourceCatcherType,&t,1))m.muleType=int64_t(t);}
-        if(auto v=mstateVisits.find(actor);v!=mstateVisits.end())m.visited=int64_t(v->second.reached.size());
+        {const auto mp=mod::patrolpath::readMemberPatrol(*sampler,sampler->base,actor);
+         if(const auto lbl=patrolPaths.ownerLabel(mp))m.path=*lbl;
+         if(mp.node)m.node=int64_t(*mp.node);}
+        if(const auto v=patrolVisits.visited(actor))m.visited=*v;
+        else if(auto v=mstateVisits.find(actor);v!=mstateVisits.end())m.visited=int64_t(v->second.reached.size());
         uint64_t cfg=0;
         if(sampler->read(actor+sr::ActorUnitConfig,&cfg,8)&&cfg){m.life=f32(actor+sr::ActorLife);m.lifeFull=f32(cfg+sr::ConfigMaxLife);
             auto t=walkTold.find(key);const uint64_t from=t!=walkTold.end()&&t->second.config&&uint64_t(t->second.config)==cfg&&t->second.from?t->second.from:cfg;
@@ -142,13 +152,16 @@
          if(mind.alert)m.aiAlert=*mind.alert;
          if(mind.wanted)m.aiWanted=*mind.wanted;
          if(mind.target)m.aiTarget=!*mind.target?"none":porterObject&&*mind.target==porterObject?"porter":"other";}
+        const bool ownsPath=patrolPaths.forGroup(key)!=nullptr;
         auto w=walkers.find(key);
         if(w!=walkers.end()){for(const auto& x:w->second)if(x.actor==actor){
                 const std::string aware=g.p.options.get("target")=="none"?std::string("calm"):g.p.options.get("aware");
                 m.aware=x.asleep?"calm":x.aware&&aware=="alert"?"alert":x.aware&&aware=="calm"?"woken":"normal";
-                if(!x.patrol.nodes.empty())m.steer=int64_t(x.patrol.next);
-                m.held=g.p.behaviour==sr::Behaviour::Hold&&!x.patrol.nodes.empty()?1:0;}}
-        else m.aware="normal";
+                if((!ownsPath||x.nativeStalled)&&!x.patrol.nodes.empty())m.steer=int64_t(x.patrol.next);
+                m.patrol=ms::patrolOf(ownsPath,x.nativeStalled,!patrolPaths.fallbackReason(key).empty());
+                m.held=g.p.behaviour==sr::Behaviour::Hold&&(ownsPath||!x.patrol.nodes.empty())?1:0;}}
+        else{m.aware="normal";if(ownsPath&&g.p.behaviour==sr::Behaviour::Hold)m.held=1;
+            m.patrol=ms::patrolOf(ownsPath,false,!patrolPaths.fallbackReason(key).empty());}
 #else
         (void)snap;(void)porter;
 #endif
@@ -190,6 +203,10 @@
         ms::World w;w.porter=porter;w.spawnMode=spawnModeOn;w.kinds=spawnModeKinds.size();w.loaded=mstateLoaded();w.firstKey=mstateReset.firstKey();w.reset=mstateReset.state();
         for(const auto& [k,g]:spawnReg.groups())w.groupsLive+=g.state==mod::spawnreg::State::Queued||g.state==mod::spawnreg::State::Placing||g.state==mod::spawnreg::State::Alive||g.state==mod::spawnreg::State::Releasing;
         w.godmode=godmode.isOn();w.mercy=mercyOurs;
+#ifndef MOD_FAKE_NETWORK
+        if(sampler)w.patrolPaths=mod::patrolpath::countRegisteredPaths(*sampler,sampler->base);
+#endif
+        w.modPaths=patrolPaths.count();w.pathsMade=patrolPaths.made();w.pathsTorn=patrolPaths.torn();w.pathsBorrowed=patrolBorrowed;w.pathsBase=patrolBase;
         note((ms::worldLine(w,mstateTimes)+"\n").c_str());
         size_t groups=0,members=0;
         for(const uint32_t key:ms::selected(spawnReg.groups(),ask,mstateReset.firstKey())){

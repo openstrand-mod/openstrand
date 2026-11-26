@@ -130,6 +130,7 @@ What the OpenStrand server shares between players' own saves.
 | Porter invulnerability for lab showcases (`godmode on`, `lab_godmode`), catches ended by the game's own exit | In development | — | [contract](mod/game_offsets.md#porter-invulnerability-for-the-lab-godmode) |
 | Write watch: which code writes, reads or runs at an address, from hardware debug registers on every game thread (`watch`, `watchreport`, lab) | In development | — | [reference](research/write-watch.md) |
 | Spawn registry: every boss and enemy at will through one front door (`spawn`, `spawned`, `despawn`), the job action `spawn` (format 2) and Strandbox's spawn traps; octopus and quad through their arena files | In development | — | [reference](docs/reference/features/spawn-registry.md) |
+| Mod-owned patrol paths for spawned soldiers and MULEs (Strandbox routes and `hold`): registered, switched with `MsgDSSetPatrolPath`, torn down with the group; forced destination when refused or stalled; lab only | In development | — | [reference](docs/reference/features/spawn-registry.md) |
 | Boss traps' tar and structures: `tar.structures` spare (the default: structures near the trap stay up) or sink (the game's way); `structstate` lab read | In development | — | [design](docs/design/boss-trap-options.md#difficulty-and-world) |
 
 ## Orders, races and jobs
