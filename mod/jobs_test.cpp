@@ -778,11 +778,12 @@ static void coopTraps(){
             "{\"spawn\":{\"kind\":\"titan\",\"count\":1,\"at\":[150,10,0],\"options\":"+opts+"}}");
         return replaceOnce(t,"\"format\":1","\"format\":3");};
     Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;f.arenaBosses=true;
-    struct Two {Glue a{1},b{2};std::vector<std::string> pa,pb,la,lb;uint64_t ms=1000;};
+    struct Two {Glue a{1},b{2};std::vector<std::string> pa,pb,la,lb,ga,gb;uint64_t ms=1000;std::map<unsigned,unsigned> ea,eb;std::vector<mod::jobrunner::SignalOut> sa;};   // ea, eb: JobEvents sent by kind; sa: Ann's
     auto run=[&](Two& w,const std::string& opts){
         std::string why;w.a.selfName("Ann");w.b.selfName("Bob");CHECK(w.a.load(job(opts),"coop",f,&why)&&w.b.load(job(opts),"coop",f,&why));};
     auto relay=[](Two& w,Glue& from,uint64_t id,Glue& to){
         for(auto& x:from.signals()){
+            if(x.kind==bc::SignalKind::JobEvent){++(id==1?w.ea:w.eb)[bc::jobField(x.target)];if(id==1)w.sa.push_back(x);}
             if(x.kind==bc::SignalKind::RaceStart){for(Glue* g:{&from,&to})g->signal({id,"",bc::SignalKind::RaceGo,x.serial,x.target},w.ms);}
             else to.signal({id,"",x.kind,x.serial,x.target},w.ms);}
         from.sent(from.signals().size());};
@@ -792,6 +793,7 @@ static void coopTraps(){
         w.a.tick(sample(ax,sa),f,w.ms);w.b.tick(sample(bx,sb),f,w.ms);
         for(auto& p:w.a.takePosts())w.pa.push_back(p.text);for(auto& p:w.b.takePosts())w.pb.push_back(p.text);
         for(auto& l:w.a.takeLines())w.la.push_back(l);for(auto& l:w.b.takeLines())w.lb.push_back(l);
+        for(auto& l:w.a.takeLog())w.ga.push_back(l);for(auto& l:w.b.takeLog())w.gb.push_back(l);
         relay(w,w.a,1,w.b);relay(w,w.b,2,w.a);};
     auto start=[&](Two& w){for(int i=0;i<30;++i)tick(w,0,0);CHECK(w.a.go(w.ms,true).empty());for(int i=0;i<60;++i)tick(w,0,0);
         CHECK(w.a.runner()->state()==State::Running&&w.b.runner()->state()==State::Running&&w.a.host()==1&&w.b.host()==1);
@@ -812,6 +814,31 @@ static void coopTraps(){
     {Two w;run(w,"{\"games\":\"all\"}");start(w);const std::string kb=key(w.pb);
      Sample::SpawnSeen gone;gone.gone=true;tick(w,140,0,&gone,nullptr);tick(w,140,0);tick(w,140,0);
      CHECK(has(w.pb,"despawn tag "+kb)==1&&has(w.lb,"Trap cleared")==0);}                    // given back in Ann's game: Bob's too
+    // Despawned in one game (`despawn tag K`, the Strandbox's despawn now): the others' copies given back at once, with
+    // their own reason (not cleared, not its lifetime); once: no echo when Bob's registry then reads his copy given back,
+    // nothing more when it comes again or after Bob despawned his own, nothing when Bob's copy is gone already.
+    const auto kind=[](EventKind k){return unsigned(k);};
+    {Two w;run(w,"{\"games\":\"all\"}");start(w);const std::string kb=key(w.pb),ka=key(w.pa);CHECK(!kb.empty()&&!ka.empty());
+     Sample::SpawnSeen gone;gone.despawned=true;
+     tick(w,140,0,&gone,nullptr);const uint64_t sentAt=w.ms;tick(w,140,0);
+     CHECK(has(w.pb,"despawn tag "+kb)==1&&has(w.lb,"Trap despawned (by the convoy).")==1&&has(w.la,"Trap despawned: the convoy's copies go too.")==1);
+     CHECK(has(w.gb,"despawned in a member's game")==1&&has(w.gb,"beaten in a member's game")==0&&w.b.trapsOpen()==0&&w.ms-sentAt<=100);
+     CHECK(w.ea[kind(EventKind::TrapDespawned)]==1&&w.ea[kind(EventKind::TrapGone)]==0&&w.ea[kind(EventKind::TrapCleared)]==0);
+     for(int i=0;i<5;++i)tick(w,140,0,&gone,&gone);                                           // both registries read it given back
+     CHECK(w.eb[kind(EventKind::TrapDespawned)]==0&&w.ea[kind(EventKind::TrapDespawned)]==1);  // no echo, no repeat
+     CHECK(has(w.pa,"despawn tag "+ka)==0&&has(w.pb,"despawn tag "+kb)==1&&has(w.la,"Trap cleared")==0&&has(w.lb,"Trap cleared")==0);
+     mod::jobrunner::SignalOut x;for(auto& y:w.sa)if(bc::jobField(y.target)==kind(EventKind::TrapDespawned))x=y;CHECK(x.serial!=0);
+     w.b.signal({1,"",x.kind,x.serial,x.target},w.ms);                                          // the same one twice
+     w.b.signal({1,"",x.kind,x.serial,bc::jobTarget(bc::jobTeam(x.target),bc::jobField(x.target),bc::jobArg(x.target),uint16_t(bc::jobSeq(x.target)+40))},w.ms);   // another
+     tick(w,140,0);CHECK(has(w.lb,"Trap despawned (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==1&&w.eb[kind(EventKind::TrapDespawned)]==0);}
+    {Two w;run(w,"{\"games\":\"all\"}");start(w);const std::string kb=key(w.pb);   // both despawn in the same tick
+     Sample::SpawnSeen gone;gone.despawned=true;tick(w,140,0,&gone,&gone);tick(w,140,0,&gone,&gone);tick(w,140,0);
+     CHECK(w.ea[kind(EventKind::TrapDespawned)]==1&&w.eb[kind(EventKind::TrapDespawned)]==1&&has(w.lb,"Trap despawned (by the convoy).")==0&&has(w.pb,"despawn tag "+kb)==0);}
+    {Two w;run(w,"{\"games\":\"all\"}");start(w);const std::string ka=key(w.pa),kb=key(w.pb);   // Bob's copy gone by its lifetime as Ann despawns
+     Sample::SpawnSeen life;life.gone=true;Sample::SpawnSeen gone;gone.despawned=true;
+     tick(w,140,0,&gone,&life);tick(w,140,0);tick(w,140,0);
+     CHECK(w.ea[kind(EventKind::TrapDespawned)]==1&&w.eb[kind(EventKind::TrapGone)]==1&&has(w.lb,"Trap despawned (by the convoy).")==0);
+     CHECK(has(w.pb,"despawn tag "+kb)==0&&has(w.pa,"despawn tag "+ka)==0);}
     {Two w;run(w,"{\"games\":\"trigger\"}");start(w);CHECK(has(w.pa,"spawn titan")==1&&has(w.pb,"spawn titan")==0);}
     // trapsteer: one owner for the members' places in every game: who set it off (default) or the host.
     {Two w;run(w,"{\"games\":\"all\"}");start(w);const auto sa=w.a.steerTraps(),sb=w.b.steerTraps();

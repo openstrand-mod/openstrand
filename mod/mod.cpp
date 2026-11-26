@@ -5384,11 +5384,14 @@ struct Runtime final:ds::Transport {
         // fight's actor id, twice a second; nothing of it while the driver has made no fight in this world.
         // Spawn traps (format 3): each trigger's groups in the registry, by its trap's tag; cleared once all are beaten,
         // gone once given back by their lifetime; a convoy trap's boss members' life (trapsync, read twice a second).
-        {std::map<unsigned,bool> all,gone;
+        // Despawned: every group of it given back here by a despawn (`despawn tag K`, `despawn KEY|all`, the Strandbox's
+        // despawn now; trapsync TrapDespawned: the convoy's copies go too).
+        {std::map<unsigned,bool> all,gone,despawned;
          for(const auto& [t,key]:g.spawnTraps()){const auto st=spawnReg.trapState(mod::spawnreg::ownerOfTag(key));
              auto it=all.find(t);all[t]=(it==all.end()?true:it->second)&&st.cleared();
-             auto jt=gone.find(t);gone[t]=(jt==gone.end()?true:jt->second)&&st.gone();}
-         for(const auto& [t,c]:all){s.spawns[t].cleared=c;s.spawns[t].gone=gone[t];}
+             auto jt=gone.find(t);gone[t]=(jt==gone.end()?true:jt->second)&&st.gone();
+             auto dt=despawned.find(t);despawned[t]=(dt==despawned.end()?true:dt->second)&&st.despawnedAll();}
+         for(const auto& [t,c]:all){s.spawns[t].cleared=c;s.spawns[t].gone=gone[t];s.spawns[t].despawned=despawned[t];}
          if(now>=trapLivesAt){trapLivesAt=now+500;trapLives.clear();
              for(const auto& [t,key]:g.spawnTraps())for(auto m:spawnReg.bossMembers(mod::spawnreg::ownerOfTag(key)))trapLives[t].push_back(bossLifeOf(uint32_t(m)));}
          for(const auto& [t,v]:trapLives)s.spawns[t].lives=v;}

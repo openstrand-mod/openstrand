@@ -60,9 +60,11 @@ struct Placement {std::string kind;Vec3 at{};uint32_t count=1;double spread=-1;B
     std::vector<Vec3> route;std::string routeMode="loop";};
 // Lifetime, respawn and waves (trapopts.h until.*, respawn.*, wave.*): born, the first tick a member was in the world;
 // notBefore, a wave's or a respawn's time (offset: a wave's delay from the first tick that saw it); beaten, all its
-// members gone by themselves (not released, not expired); expired, given back by its lifetime; respawns, still to come.
+// members gone by themselves (not released, not expired); expired, given back by its lifetime; despawned, given back by
+// a release asked of the registry (release, releaseOwner, releaseAll: a despawn) while it was queued, placing or alive
+// (never by its lifetime, a load or a Game Over); respawns, still to come.
 struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0,coming=0;uint64_t since=0,retry=0,releasing=0;
-    uint64_t born=0,notBefore=0,offset=0;uint32_t respawns=0;bool beaten=false,expired=false;
+    uint64_t born=0,notBefore=0,offset=0;uint32_t respawns=0;bool beaten=false,expired=false,despawned=false;
     uint64_t asked=0;bool told=false;};   // asked: the first step that saw it (its 'ready in N ms'), told: said
 // One family's spawner, as the caller provides it.
 struct Backend {
@@ -105,8 +107,11 @@ public:
     std::vector<uint32_t> keysOf(const std::string& owner)const;
     // A trap's groups (one owner, "tag:K"): cleared once every group of it, its waves and respawns included, is gone by
     // being beaten (none released, expired, refused or still to come). The jobs' `cleared` trigger and `defeat`.
-    struct TrapState {size_t groups=0,pending=0,beaten=0,other=0,expired=0;bool cleared()const{return groups&&!pending&&!other&&beaten==groups;}
-        bool gone()const{return groups&&!pending&&expired;}};   // gone: given back by its lifetime here (trapsync TrapGone)
+    // gone: given back by its lifetime here (trapsync TrapGone); despawned: none left and some given back by a despawn here
+    // (trapsync TrapDespawned; the job's own cleanup releases a trap it no longer reads).
+    struct TrapState {size_t groups=0,pending=0,beaten=0,other=0,expired=0,despawned=0;bool cleared()const{return groups&&!pending&&!other&&beaten==groups;}
+        bool gone()const{return groups&&!pending&&expired;}
+        bool despawnedAll()const{return groups&&!pending&&despawned;}};
     // The boss members of a trap in placement order (the groups by key, each group's members): trapsync's member index.
     std::vector<uint64_t> bossMembers(const std::string& owner)const;
     TrapState trapState(const std::string& owner)const;

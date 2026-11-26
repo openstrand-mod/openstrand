@@ -292,7 +292,11 @@ bool Glue::makesHere(const jobs::Dispatch& d,double away,std::string& why) const
 void Glue::trapSync(const jobs::TrapSync& t){
     for(auto it=traps_.begin();it!=traps_.end();){
         if(it->kind!=jobs::ActionKind::Spawn||it->trigger!=t.trigger||!it->key){++it;continue;}
-        if(t.despawn){cleanup(*it," (the convoy's: beaten or given back in a member's game)");it=traps_.erase(it);continue;}
+        if(t.despawn){
+            const char* why=t.cause==jobs::EventKind::TrapCleared?" (the convoy's: beaten in a member's game)"
+                           :t.cause==jobs::EventKind::TrapDespawned?" (the convoy's: despawned in a member's game)"
+                           :" (the convoy's: given back by its lifetime in a member's game)";
+            cleanup(*it,why);it=traps_.erase(it);continue;}
         if(t.member>=0)post(jobaction::trapLife(it->key,unsigned(t.member),unsigned(t.percent)),"shared life of a spawn trap");
         ++it;}
 }

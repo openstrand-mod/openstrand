@@ -14,7 +14,7 @@
 namespace mod::spawnreg::wire {
 // The hand-over schema of kind "spawnreg" and of the module's spawnreg.* services. A change of any layout below bumps it:
 // a module then takes no state parked by an older one (the resident takes it back and keeps the groups).
-constexpr uint32_t Schema=1;
+constexpr uint32_t Schema=2;   // 2: Group::despawned
 constexpr const char* Kind="spawnreg";
 class Out {
 public:

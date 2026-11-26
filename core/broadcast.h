@@ -204,7 +204,7 @@ inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint
 // A signal for one named player (a like, a transfusion and its answer, a carry's messages), not for everyone near (a ping,
 // a scan, quick chat: its target is the line, 1..QuickChatMax).
 inline bool jobKind(SignalKind k){return k==SignalKind::JobJoin||k==SignalKind::JobEvent||k==SignalKind::JobLeave;}
-constexpr uint8_t JobEventKindLast=14,JobLeaveLast=4,JobStateLast=8,JobModeLast=3,JobModeHostile=3;
+constexpr uint8_t JobEventKindLast=15,JobLeaveLast=4,JobStateLast=8,JobModeLast=3,JobModeHostile=3;
 constexpr uint64_t JobEveryMs=250;constexpr size_t JobsPerMinute=120;
 constexpr uint32_t JobTeamMask=0xffffff;
 // A job signal's target and its fields (bits above).
