@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <exception>
 #include <iomanip>
 #include <memory>
 #include <sstream>
@@ -3200,6 +3201,9 @@ bool HiggsState::world(uint64_t p,uint64_t m,bool loaded){
 }
 namespace {
 void higgsRequire(bool yes,const std::string& why){if(!yes)throw std::runtime_error(why);}
+// A released Higgs whose private unit still holds the body he gave back (pending on unit+0x68): the unit is unlisted
+// only once that body is given back and destroyed (bodypool.h), so he stays owned until then (higgsUnitSweep).
+struct HiggsUnitWaiting:std::runtime_error {using std::runtime_error::runtime_error;};
 struct HiggsSlot { uint64_t actor=0;uint32_t id=NoActor;uint8_t live=0; };
 struct HiggsPool { WarriorUnits units;std::vector<HiggsSlot> slots;
     const HiggsSlot* free()const{for(const auto& x:slots)if(!x.live)return &x;return nullptr;}
@@ -3317,8 +3321,9 @@ void higgsLocatorGone(const discovery::Sampler& s,uint64_t b,WarriorOwned& o,con
     if(api.destroyLocator)api.destroyLocator(loc);
     o.locator=0;
 }
-// The actor's private cloned unit (pool 1) after its actor is gone: unlisted via 0x22fb000 (verified absent from
-// M+0x448), then the cloned resource's refcount is released so its dtor (0x2646eb0) tears down its StreamingRef.
+// The actor's private cloned unit (pool 1) after its actor is gone: its body pool emptied (a body still pending is
+// waited for: HiggsUnitWaiting), unlisted via 0x22fb000 (verified absent from M+0x448), then the cloned resource's
+// reference is released so its destructor (0x2646eb0) gives back its StreamingRef.
 void higgsPrivateUnitGone(const discovery::Sampler& s,uint64_t b,WarriorOwned& o,const HiggsApi& api){
     if(!o.privateUnit||!o.resource)return;
     higgsRequire(reflectedType(s,b,o.resource)==HiggsResourceType&&uuidAt(s,o.resource+8)==o.uuid
@@ -3326,6 +3331,16 @@ void higgsPrivateUnitGone(const discovery::Sampler& s,uint64_t b,WarriorOwned& o
     WarriorUnits u;higgsRequire(warriorUnits(s,b,o.resource,o.uuid,u),"unreadable unit list");
     if(u.unit){
         higgsRequire(u.unit==o.unit&&u.live==0&&api.resources.unlist,"private Higgs unit still has a live actor or changed");
+#ifndef MUTANT_HIGGS_CLONE_PENDING
+        // His release gives his body back through the unit's pending list (+0x68) first. Whether the unit's teardown
+        // (0x22fb000 -> vt[+0x50]) handles a pending body is not known: the unit goes only with no body left in it (free
+        // bodies destroyed the verified way, bodypool::clear), as the game's own units are torn down after a load.
+        {const auto pool=bodypool::clear(s,u.unit,api.find,api.destroyBody,{},"private Higgs unit");
+         if(pool.room==bodypool::Room::Coming)throw HiggsUnitWaiting("his body is not given back to his private unit yet ("+pool.why+"): unlisted once it is");
+         higgsRequire(pool.room==bodypool::Room::Ready,"private Higgs unit's body pool: "+pool.why+"; unit kept");
+         const auto left=bodypool::read(s,u.unit,api.find);
+         higgsRequire(left.read&&left.bodies.empty(),"private Higgs unit still holds a body ("+bodypool::text(left)+"); unit kept");}
+#endif
 #ifndef MUTANT_HIGGS_CLONE_UNLIST
         api.resources.unlist(o.resource);
 #endif
@@ -3374,9 +3389,25 @@ void higgsReleaseOwned(const discovery::Sampler& s,uint64_t b,HiggsState& state,
     std::string failed;
     for(size_t i=state.owned.size();i-->0;){
         try{higgsReleaseOne(s,b,state.owned[i],api);state.owned.erase(state.owned.begin()+std::ptrdiff_t(i));}
+        catch(const HiggsUnitWaiting&){}   // released; his private unit goes once his body is given back (higgsUnitSweep)
         catch(const std::exception& e){failed+=(failed.empty()?"":"; ")+hex(state.owned[i].id)+": "+e.what();}}
     higgsRequire(failed.empty(),failed);
 }
+size_t higgsUnitsWaiting(const discovery::Sampler& s,const HiggsState& state,const HiggsApi& api){
+    size_t n=0;for(const auto& o:state.owned)if(o.privateUnit&&api.find&&!api.find(o.id)&&get<uint8_t>(s,o.actor+ActorLive,1)==0)++n;return n;
+}
+}
+std::string higgsUnitSweep(const discovery::Sampler& s,uint64_t b,HiggsState& state,const HiggsApi& api){
+    std::string out;if(!api.find)return out;
+    for(size_t i=state.owned.size();i-->0;){
+        auto& o=state.owned[i];
+        if(!o.privateUnit||api.find(o.id)||get<uint8_t>(s,o.actor+ActorLive,1)!=0)continue;   // only a Higgs already gone
+        const uint32_t id=o.id;const uint64_t unit=o.unit;
+        try{higgsReleaseOne(s,b,o,api);state.owned.erase(state.owned.begin()+std::ptrdiff_t(i));
+            out+="SPAWN Higgs "+hex(id)+": his body given back, his private unit "+hex(unit)+" unlisted and its resource released\n";}
+        catch(const HiggsUnitWaiting&){}
+        catch(const std::exception& e){out+="SPAWN Higgs "+hex(id)+": his private unit "+hex(unit)+" NOT unlisted: "+e.what()+"\n";}}
+    return out;
 }
 void higgsInventory(const discovery::Sampler& s,uint64_t b,const MuleApi& api,const MissionApi& missions,const Log& log){
     humanInventory(s,b,api,missions,log);
@@ -3414,7 +3445,10 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             // means N were alive until this command (live sk1 read the old line as the game having removed him).
             const size_t before=state.owned.size();
             if(!before){say("no owned Higgs");return;}
-            higgsReleaseOwned(s,b,state,api);say("released "+std::to_string(before)+" live Higgs: native lookup gone, live 0, body null");return;}
+            higgsReleaseOwned(s,b,state,api);
+            const size_t waiting=higgsUnitsWaiting(s,state,api);
+            say("released "+std::to_string(before)+" live Higgs: native lookup gone, live 0, body null"
+                +(waiting?"; "+std::to_string(waiting)+" private unit(s) unlisted once his body is given back (owned until then)":std::string()));return;}
         higgsRequire(rapi.addRef&&rapi.release&&rapi.poke&&api.allocate&&api.free,"reference/memory callbacks missing");
         if(c.verb==Verb::HiggsKeep){
             higgsRequire(!state.kept&&state.owned.empty(),"something kept/owned already; release and drop first");
@@ -3703,13 +3737,19 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
                 &&get<float>(s,o.actor+0x158)==lives.at(c.mode),"config/phase/life write not verified");
             say("created id "+hex(o.id)+" actor "+hex(o.actor)+" serial "+hex(o.serial)+(privateUnit?" private unit "+hex(o.unit):"")+" phase "+std::to_string(phase)+" life "+field<float>(s,o.actor+0x158)+" ring 8 radius "+std::to_string(int(ringM))+" Z "+std::to_string(at[2])+(grounded?" (on the ground under the point, +"+std::to_string(GroundLift)+" m)":" (the point's "+std::to_string(c.at[2])+" lifted "+std::to_string(at[2]-c.at[2])+" m: no ground read)")+"; owned "+std::to_string(state.owned.size())+"; LOD/body/AI/damage unverified");
         }catch(...){
+            const auto original=std::current_exception();
             auto& entry=state.owned.back();
-            if(!get<uint8_t>(s,o.actor+ActorLive)){higgsLocatorGone(s,b,entry,api);higgsPrivateUnitGone(s,b,entry,api);forget();throw;}
+            if(!get<uint8_t>(s,o.actor+ActorLive)){higgsLocatorGone(s,b,entry,api);
+                // Owned until his unit can go (higgsUnitSweep); the creation's own error is what is said.
+                try{higgsPrivateUnitGone(s,b,entry,api);}catch(const HiggsUnitWaiting&){say("his private unit goes once its body is given back");std::rethrow_exception(original);}
+                forget();throw;}
             // Repair the mandatory config root before cleanup too: a native allocation failure must not leave a
             // live actor with null +0x180 even if its release is subsequently refused.
             if(!get<uint64_t>(s,o.actor+0x180))higgsSetSlot(s,rapi,o.actor+0x180,h.config);
             // A malformed output or half-initializer must never return a live actor to the update loop unchecked.
-            higgsReleaseOne(s,b,entry,api);forget();say("creation failed: actor released before update");throw;}
+            try{higgsReleaseOne(s,b,entry,api);}
+            catch(const HiggsUnitWaiting&){say("creation failed: actor released before update; his private unit goes once his body is given back");std::rethrow_exception(original);}
+            forget();say("creation failed: actor released before update");throw;}
     }catch(const std::exception& e){log("SPAWN "+std::string(name)+" refused: "+e.what()+"\n");}
 }
 
@@ -4028,8 +4068,9 @@ HiggsApi nativeHiggs(discovery::Sampler& s){
          const uint64_t r=reinterpret_cast<uint64_t(*)(uint64_t)>(b+0x19f4830)(b+HiggsResourceType);if(!r)return 0;
          wa.addRef(r);
          try{
-             static uint64_t serial=0;std::array<uint8_t,16> id{{0x68,0x69,0x67,0x67,0x73,0x75,0x6e,0x74}};
-             const uint64_t n=++serial;std::memcpy(id.data()+8,&n,8);
+             // "higgsunt" and the new object's own address: unique among live objects, also after a hot reload
+             // (a counter restarts there while units listed before it still carry its UUIDs).
+             std::array<uint8_t,16> id{{0x68,0x69,0x67,0x67,0x73,0x75,0x6e,0x74}};std::memcpy(id.data()+8,&r,8);
              wa.poke(r+8,id.data(),16);wa.poke(r+ResourceUuid,id.data(),16);
              const uint32_t one=1,impostors=get<uint32_t>(s,source+0x28),initial=get<uint32_t>(s,source+0x2c);
              const uint8_t noDefault=0;

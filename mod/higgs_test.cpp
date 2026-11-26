@@ -38,7 +38,10 @@ struct Test {
     Fake f;HiggsState state;HiggsContext context=replay();int inserts=0,lists=0,unlists=0,releases=0,links=0,frees=0;
     int clonesCreated=0,clonesDestroyed=0,cloneLists=0,cloneUnlists=0,locatorsCreated=0;
     bool refWorks=true,releaseWorks=true,badSetup=false,badId=false,throws=false,unlistWorks=true,slotWorks=true,registerWorks=true,insertDropsWeapon=false;
-    bool withClone=false,simLocatorSet=false,badCloneUuid=false,badCloneOrigUuid=false;
+    bool withClone=false,simLocatorSet=false,badCloneUuid=false,badCloneOrigUuid=false,releaseLeavesBody=false;
+    std::vector<uint64_t> givenBack;   // units whose pending list holds a body a released Higgs gave back
+    void bodiesGivenBack(){for(auto u:givenBack)f.put<int32_t>(u+mod::bodypool::UnitPendingCount,0);givenBack.clear();}
+    std::string sweep(){auto s=f.sampler();return higgsUnitSweep(s,B,state,api());}
     uint32_t clonePool=1;uint8_t cloneDefault=0;
     int registers=0,unregisters=0;
     // Dynamic multi-unit list in M+0x448 and realistic S+0x38 / S+0x48 / S+0x68 tables for multi-Higgs clone tests.
@@ -186,6 +189,12 @@ struct Test {
         a.find=[this](uint32_t want)->uint64_t{for(auto x:allActors())if(f.get<uint32_t>(x+8)==want&&f.get<uint8_t>(x+ActorLive))return x;return 0;};
         a.release=[this](uint32_t want){uint64_t x=0;for(auto y:allActors())if(f.get<uint32_t>(y+8)==want)x=y;CHECK(x);++releases;if(!releaseWorks||!x)return false;
             if(simLocatorSet)simUnregister(x);
+            // The game gives his body back to his unit's pool through its pending list (+0x68) first (bodypool.h).
+            if(releaseLeavesBody){const uint64_t u=f.get<uint64_t>(x+ActorUnit),body=f.next;f.next+=0x1000;f.zero(body,0x400);
+                f.put<uint32_t>(body+mod::bodypool::BodyActorId,mod::bodypool::NoActor);
+                f.put<uint64_t>(body+0x800,body+mod::bodypool::HandleOffset);f.put<uint64_t>(body+0x900,body+mod::bodypool::HandleOffset);
+                f.put<uint64_t>(u+mod::bodypool::UnitBodies,body+0x800);f.put<int32_t>(u+mod::bodypool::UnitBodyCount,1);
+                f.put<uint64_t>(u+mod::bodypool::UnitPending,body+0x900);f.put<int32_t>(u+mod::bodypool::UnitPendingCount,1);givenBack.push_back(u);}
             const auto cfg=f.get<uint64_t>(x+0x180);if(cfg){auto n=f.get<uint32_t>(cfg+RefCount);CHECK(n>0);f.put<uint32_t>(cfg+RefCount,n-1);}
             f.put<uint64_t>(x+0x180,0);f.put<uint8_t>(x+ActorLive,0);f.put<uint64_t>(x+ActorBody,0);return true;};
         // The game's insertion: the first actor of the pool whose live byte is 0 (0x2dcff20), copying setup+0 -> actor+0xc.
@@ -228,10 +237,11 @@ struct Test {
             a.destroyLocator=[this](uint64_t p){++destroyed;f.put<uint32_t>(p+RefCount,f.get<uint32_t>(p+RefCount)-1);};}
         a.ground=ground;
         // The unit's vt[+0xd8]: the body taken out of the pool (bodypool.h); its order against the insertion is recorded.
-        a.destroyBody=[this](uint64_t u,uint64_t e){CHECK(u==U);order+="D";const int32_t n=f.get<int32_t>(U+mod::bodypool::UnitBodyCount);
-            for(int32_t i=0;i<n;++i)if(f.get<uint64_t>(PoolData+0x18*uint64_t(i))==e+mod::bodypool::HandleOffset){
-                for(int32_t j=i;j+1<n;++j)f.put<uint64_t>(PoolData+0x18*uint64_t(j),f.get<uint64_t>(PoolData+0x18*uint64_t(j+1)));
-                f.put<int32_t>(U+mod::bodypool::UnitBodyCount,n-1);return true;}
+        a.destroyBody=[this](uint64_t u,uint64_t e){CHECK(u==U||std::find(listedUnits.begin(),listedUnits.end(),u)!=listedUnits.end());order+="D";
+            const int32_t n=f.get<int32_t>(u+mod::bodypool::UnitBodyCount);const uint64_t data=f.get<uint64_t>(u+mod::bodypool::UnitBodies);
+            for(int32_t i=0;i<n;++i)if(f.get<uint64_t>(data+0x18*uint64_t(i))==e+mod::bodypool::HandleOffset){
+                for(int32_t j=i;j+1<n;++j)f.put<uint64_t>(data+0x18*uint64_t(j),f.get<uint64_t>(data+0x18*uint64_t(j+1)));
+                f.put<int32_t>(u+mod::bodypool::UnitBodyCount,n-1);return true;}
             return false;};
         return a;}
     // The unit's pool of bodies: a body given back (actor id none) by a released Higgs, optionally still pending.
@@ -411,6 +421,20 @@ void checks(){
          t.run(Verb::HiggsRelease);
          CHECK(t.state.owned.empty()&&t.listedUnits.size()==1&&t.cloneLists==t.cloneUnlists&&t.clonesCreated==t.clonesDestroyed);}
      CHECK(t.inserts==12&&t.releases==12&&t.clonesCreated==12&&t.clonesDestroyed==12&&t.cloneLists==12&&t.cloneUnlists==12&&t.destroyed==12);}
+    // His release gives his body back through his private unit's pending list: the unit is not unlisted with a body in it
+    // (its teardown's handling of a pending body is unknown). He stays owned (not alive) until the body is given back;
+    // then the sweep destroys the body, unlists the unit and releases the clone.
+    {Test t;t.restored();t.withClone=true;t.withLocator=true;t.initLocatorSet();t.releaseLeavesBody=true;
+     t.run(Verb::HiggsAt);t.run(Verb::HiggsAt);CHECK(t.state.owned.size()==2);
+     t.run(Verb::HiggsRelease);
+     CHECK(t.releases==2&&t.state.owned.size()==2&&t.cloneUnlists==0&&t.clonesDestroyed==0&&t.destroyed==2&&t.listedUnits.size()==3
+         &&t.rows.find("unlisted once his body is given back")!=std::string::npos&&t.rows.find("refused")==std::string::npos);
+     CHECK(t.sweep().empty()&&t.state.owned.size()==2&&t.cloneUnlists==0&&t.order.empty());   // still pending: nothing touched
+     t.run(Verb::HiggsAt);CHECK(t.inserts==3&&t.state.owned.size()==3);                      // another Higgs meanwhile: his own unit
+     t.bodiesGivenBack();const auto rows=t.sweep();
+     CHECK(t.state.owned.size()==1&&t.order=="DD"&&t.cloneUnlists==2&&t.clonesDestroyed==2&&t.listedUnits.size()==2&&rows.find("unlisted")!=std::string::npos);
+     t.run(Verb::HiggsRelease);CHECK(t.state.owned.size()==1&&t.cloneUnlists==2);
+     t.bodiesGivenBack();t.sweep();CHECK(t.state.owned.empty()&&t.cloneUnlists==3&&t.clonesDestroyed==3&&t.listedUnits.size()==1&&t.releases==3);}
     // Clone contract guards: pool!=1, IsDefaultUnit!=0, duplicate/mismatched UUIDs, and 0x2000 id-range exhaustion are refused with zero leaks.
     {Test t;t.restored();t.withClone=true;t.clonePool=2;t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.cloneLists==0&&t.clonesCreated==1&&t.clonesDestroyed==1);}
     {Test t;t.restored();t.withClone=true;t.cloneDefault=1;t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.cloneLists==0&&t.clonesCreated==1&&t.clonesDestroyed==1);}
