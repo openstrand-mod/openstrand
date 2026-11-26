@@ -574,7 +574,14 @@ is the glue.
 - **The job board:** a telop page (F7 **Job board**, `job_board_key`, or `puppet.job page open`) of the server's
   community jobs and the story catalogue, filtered by mode; a row loads, starts, shows its board or likes the job
   ([The job board as built](#the-job-board-as-built)).
-- **Tests:** `make -C mod jobs-test` (the runner, the gates, story jobs and the board with their mutants),
+- **The last run (lab):** `lastrun` (puppet.cargo, stamped; `puppet_probe`; refused in a release build) prints one
+  `LASTRUN {json}` line: the last run that ended in this game (finished, failed or abandoned), kept after the job is
+  unloaded and over later loads until another run ends: `run`, `outcome`, `started` (false: loaded and given up before
+  it started), `serial`, `id`, `name`, `digest`, `mode`, `time_ms` (finished: the result with penalties; failed: the
+  time it ran; abandoned: the clock), `reason`, `verdict` (the referee's, for this run), `stage`, `stages`, `ended_ms`,
+  `ago_ms`, `dry` (a Strandbox dry run), `loaded`, `current`; `{"run":false,"outcome":"none"}` before any run ended.
+- **Tests:** `make -C mod jobs-test` (the runner, the gates, story jobs and the board with their mutants; the last run
+  kept over an unload, mutant `LASTRUN_UNLOAD`),
   `make -C mod bosstrap-test` (the titan and whale trap driver), `mod/test_jobs_world.py` (the fake world through
   `coop-world`: convoy, member out, the arena fallback and the MULE trap, titan traps, the server round trip, the board
   and story jobs; mutant builds).
@@ -1095,8 +1102,13 @@ typing chat, while spectating, and when Strandbox or the debug menu takes the te
   `board ID DIGEST` and `like ID` (without them, `board` and `like` act on the loaded job as before).
 - **Status.** `mod_status` `job_board`: `on`, `shown`, `drawn`, `source`, `filter`, `level`, `row`, `selected`,
   `visible`, `community`, `story`, `server`, `posts`, `refused`, `log`.
+- **Lab read.** `boardstate` (puppet.cargo, stamped; `puppet_probe`; refused in a release build): one `BOARDSTATE
+  {json}` line: `on`, `open`, `drawn`, `source`, `filter`, `level`, `row` (the selected row's index in `rows`, `null`
+  when empty), `selected` (that row or `null`), `rows` (the list shown, filtered: `id`, `name`, `mode` convoy, race or
+  both, `source`, `tier`, `version`, `why`), `community`, `story`.
 - **Tests.** `mod/jobs_test.cpp` `board` (the list, the filter, the lines posted, a row that cannot be loaded posts
-  nothing: mutant `JOBBOARD_UNUSABLE_LOADS`); `mod/test_jobs_world.py` `story` (opened by `page open`, the server's
+  nothing: mutant `JOBBOARD_UNUSABLE_LOADS`); `mod/labreads_test.cpp` (`boardstate`: rows, modes, the selected row,
+  the filter; mutant `BOARDSTATE_MODE`); `mod/test_jobs_world.py` `story` (opened by `page open`, the server's
   list, a community job loaded and its board asked, a story job loaded and started from the board; no board without
   `jobs`); `mod/unit.cpp` (`job_board_key`).
 
