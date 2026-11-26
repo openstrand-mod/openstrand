@@ -2486,7 +2486,7 @@
     "id": "SB-BOSS-009",
     "setup": [
      "puppet.ride goto 1134 301 151",
-     "spawn titan 1 1176 336 move.mode=route move.route=r1 route.points=1176,336;1216,336;1216,376;1176,376 route.mode=loop tag 49"
+     "spawn titan 1 1176 336 move.mode=route move.route=r1 route.points=1176,336,151/1216,336,151/1216,376,151/1176,376,151 route.mode=loop tag 49"
     ],
     "wait_s": 180,
     "asserts": [
@@ -3094,7 +3094,7 @@
     "id": "SB-PATH-002",
     "setup": [
      "puppet.ride goto 1134 301 151",
-     "spawn soldier 1 1176 336 move.mode=route move.route=r1 route.points=1176,336;1196,336;1196,356;1176,356 route.mode=loop tag 58"
+     "spawn soldier 1 1176 336 move.mode=route move.route=r1 route.points=1176,336,151/1196,336,151/1196,356,151/1176,356,151 route.mode=loop tag 58"
     ],
     "wait_s": 180,
     "asserts": [
@@ -3437,7 +3437,7 @@
      "mreset",
      "sleep 5",
      "puppet.ride goto 1134 301 151",
-     "spawn soldier 1 1176 336 move.mode=route move.route=r1 route.points=1176,336;1196,336;1196,356;1176,356 route.mode=loop tag 61"
+     "spawn soldier 1 1176 336 move.mode=route move.route=r1 route.points=1176,336,151/1196,336,151/1196,356,151/1176,356,151 route.mode=loop tag 61"
     ],
     "wait_s": 120,
     "asserts": [
@@ -3485,7 +3485,7 @@
      "mreset",
      "sleep 5",
      "puppet.ride goto 1134 301 151",
-     "spawn mule 1 1176 336 move.mode=route move.route=r1 route.points=1176,336;1196,336;1196,356;1176,356 route.mode=loop tag 62"
+     "spawn mule 1 1176 336 move.mode=route move.route=r1 route.points=1176,336,151/1196,336,151/1196,356,151/1176,356,151 route.mode=loop tag 62"
     ],
     "wait_s": 120,
     "asserts": [
