@@ -100,17 +100,40 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     shoves_=landedOut_=hitsIn_=hitsLanded_=hitsRefused_=0;shoveAt_=0;shoveSeq_=0;
 #endif
     hostileGate_=hostile::Gate();hits_.clear();shovesOut_.clear();standings_.clear();standSeen_.clear();mine_={};last_.reset();hostileOk_=f.hostile;
-    order_=OrderWatch();orderTold_="-";
+    order_=OrderWatch();orderTold_="-";dry_=false;started_=false;
     if(auto e=runner_->story();e&&e->kind==jobs::StoryKind::StandardOrder)order_=OrderWatch(e->order);
     say(j->name+" loaded ("+(m==jobs::Mode::Coop?"convoy":m==jobs::Mode::Race?"race":"hostile race")+", "+std::to_string(j->stages.size())+(j->stages.size()==1?" stage":" stages")+")."+(j->start.anywhere?" Start it when ready.":" Go to its start."));
     if(auto e=runner_->story())log_.push_back("JOB story "+e->id+" ("+(e->kind==jobs::StoryKind::BossReplay?"replay "+std::to_string(e->replay):"order "+std::to_string(e->order))+")\n");
     log_.push_back("JOB loaded "+clean(j->id)+" v"+std::to_string(j->version)+" digest "+digestHex_+" tier "+jobs::tierName(jobs::tier(*j))+"\n");
     return true;
 }
-void Glue::abandon(const std::string& why,uint64_t){
+void Glue::abandon(const std::string& why,uint64_t now){
     if(!runner_){return;}jobs::Out o;runner_->abandon(why,o);cleanupTraps(why.empty()?std::string("abandoned"):why);
     for(auto& n:o.notes)say(n.text,n.warning);
     for(auto& e:o.send){mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
+    keepEnd(now);
+}
+void Glue::keepEnd(uint64_t now){
+    if(!runner_)return;
+    const auto st=runner_->state();
+    if(st==jobs::State::Running||st==jobs::State::Suspended)started_=true;
+    if(st!=jobs::State::Finished&&st!=jobs::State::Failed&&st!=jobs::State::Abandoned)return;
+    if(last_run_&&last_run_->serial==serial_)return;   // this run's end is kept already (an abandon after the end changes nothing)
+    const auto& r=*runner_;const auto& j=r.job();LastRun k;
+    k.serial=serial_;k.state=st;k.started=started_;k.dry=dry_;k.id=j.id;k.name=j.name;k.digest=digestHex_;k.mode=jobs::modeName(r.mode());
+    k.timeMs=st==jobs::State::Abandoned?r.elapsed():r.result();k.endedAt=now;k.reason=r.reason();k.verdict=verdict_;
+    k.stage=r.stage();k.stages=unsigned(j.stages.size());
+    last_run_=k;
+}
+std::string Glue::lastRunJson(uint64_t now) const {
+    if(!last_run_)return "{\"run\":false,\"outcome\":\"none\",\"loaded\":"+std::string(runner_?"true":"false")+"}";
+    const auto& k=*last_run_;auto q=[](const std::string& s){return "\""+clean(s)+"\"";};
+    std::string o="{\"run\":true,\"outcome\":"+q(jobs::stateName(k.state))+",\"started\":"+(k.started?"true":"false")+",\"serial\":"+std::to_string(k.serial);
+    o+=",\"id\":"+q(k.id)+",\"name\":"+q(k.name)+",\"digest\":"+q(k.digest)+",\"mode\":"+q(k.mode)+",\"time_ms\":"+std::to_string(k.timeMs);
+    o+=",\"reason\":"+q(k.reason)+",\"verdict\":"+q(k.verdict)+",\"stage\":"+std::to_string(k.stage)+",\"stages\":"+std::to_string(k.stages);
+    o+=",\"ended_ms\":"+std::to_string(k.endedAt)+",\"ago_ms\":"+std::to_string(now>k.endedAt?now-k.endedAt:0)+",\"dry\":"+(k.dry?"true":"false");
+    o+=",\"loaded\":"+std::string(runner_?"true":"false")+",\"current\":"+(runner_&&k.serial==serial_?"true":"false")+"}";
+    return o;
 }
 std::string Glue::go(uint64_t now,bool online){
     if(!runner_)return "no job loaded";
@@ -373,6 +396,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(st!=lastState_&&st==jobs::State::Finished&&!mine_.finished){mine_.finished=true;mine_.finishedAt=now;}
     if(st!=lastState_&&(st==jobs::State::Failed||st==jobs::State::Abandoned))mine_.out=true;
     if(st!=lastState_){log_.push_back(std::string("JOB state ")+jobs::stateName(lastState_)+" -> "+jobs::stateName(st)+"\n");lastState_=st;}
+    keepEnd(now);
     marks_.erase(std::remove_if(marks_.begin(),marks_.end(),[&](const Mark& m){return now>=m.until;}),marks_.end());
 }
 std::string Glue::trackText() const {
