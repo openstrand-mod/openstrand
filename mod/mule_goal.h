@@ -77,6 +77,7 @@ std::string force(const discovery::Sampler&,uint64_t base,const Chain& was,const
 // destination is still waiting to be read (its bit is set). The game clears the destination and the bit when the
 // walk takes it; a write that crossed that clearing could leave half a destination behind with the bit set.
 constexpr const char* Pending="the last forced destination is not taken yet";
+constexpr const char* NearPorter="MULE nearer than 6 m to the porter";   // refusal: MinPorterM
 std::string steer(const discovery::Sampler&,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable&,const Poke&,float gait=-1);
 // Windows: VirtualQuery for Writable and a copy for Poke; elsewhere they refuse and do nothing.
 Writable nativeWritable();
