@@ -49,19 +49,19 @@ void format(){
     CHECK(std::fabs(flat({0,0,0},{3,4,50})-5)<1e-9);   // on the ground plane: a member on a slope is not farther
 }
 void rows(){
-    Timings t;World w;w.porter=Vec3{1.04,2,3};w.spawnMode=true;w.kinds=23;w.loaded=20;w.firstKey=7;w.reset="clean";w.groupsLive=1;w.godmode=true;
+    Timings t;World w;w.porter=Vec3{1.04,2,3};w.spawnMode=true;w.kinds=23;w.loaded=20;w.firstKey=7;w.reset="clean";w.groupsLive=1;w.godmode=true;w.patrolPaths=12;w.modPaths=1;
     const auto wl=worldLine(w,t);CHECK(shaped(wl,"world"));
-    auto m=words(wl);CHECK(m["porter_x"]=="1.0"&&m["spawnmode"]=="on"&&m["preload_ms"]=="-"&&m["mercy"]=="-"&&m["godmode"]=="on"&&m["first_key"]=="7");
+    auto m=words(wl);CHECK(m["porter_x"]=="1.0"&&m["spawnmode"]=="on"&&m["preload_ms"]=="-"&&m["mercy"]=="-"&&m["godmode"]=="on"&&m["first_key"]=="7"&&m["patrol_paths"]=="12"&&m["mod_paths"]=="1");
     // A member nothing could be read of: every reading "-", never 0.
     Member b;b.group=3;b.index=1;b.kind="mule";
     const auto bl=memberLine(b,t);CHECK(shaped(bl,"member"));
     m=words(bl);
-    for(auto k:{"x","dist","home_dist","porter_dist","life","life_pct","hp_pct","aware","ai_alert","ai_target","held","steer","speed_pct","weather_off","dive","ready_ms","despawn_ms"})CHECK(m[k]=="-");
+    for(auto k:{"x","dist","home_dist","porter_dist","life","life_pct","hp_pct","aware","ai_alert","ai_target","held","steer","path","node","visited","speed_pct","weather_off","dive","ready_ms","despawn_ms"})CHECK(m[k]=="-");
     CHECK(m["alive"]=="0"&&m["member"]=="1");
     // A member read: distances on the ground plane from the group's point, its own ring point and the porter.
-    Member a=b;a.alive=true;a.at=Vec3{106,208,40};a.point={100,200,30};a.home={103,204,30};a.porter=Vec3{106,200,0};a.life=75;a.lifeFull=150;a.lifePct=150;a.aware="calm";a.held=1;
+    Member a=b;a.alive=true;a.at=Vec3{106,208,40};a.point={100,200,30};a.home={103,204,30};a.porter=Vec3{106,200,0};a.life=75;a.lifeFull=150;a.lifePct=150;a.aware="calm";a.held=1;a.path="ours";a.node=2;a.visited=3;
     m=words(memberLine(a,t));
-    CHECK(m["dist"]=="10.0"&&m["home_dist"]=="5.0"&&m["porter_dist"]=="8.0"&&m["hp_pct"]=="50.0"&&m["life_pct"]=="150.0"&&m["aware"]=="calm"&&m["held"]=="1"&&m["life"]=="75.0");
+    CHECK(m["dist"]=="10.0"&&m["home_dist"]=="5.0"&&m["porter_dist"]=="8.0"&&m["hp_pct"]=="50.0"&&m["life_pct"]=="150.0"&&m["aware"]=="calm"&&m["held"]=="1"&&m["path"]=="ours"&&m["node"]=="2"&&m["visited"]=="3"&&m["life"]=="75.0");
     // A group line: its options, its why (spaces cleaned), every key in order.
     Run r;const uint32_t k=r.place("mule",2,"hold life=150 move.radius=5");CHECK(k);
     const auto gl=groupLine(r.r.groups().at(k),r.t,0);CHECK(shaped(gl,"group"));
@@ -118,8 +118,9 @@ void reset(){
     CHECK(!r.step(clean,1100));CHECK(!r.step(dirty,1300));CHECK(!r.step(clean,1400));CHECK(!r.step(clean,1800));   // clean, then dirty: the wait starts again
     auto done=r.step(clean,1900);CHECK(done&&done->rfind("MRESET row=done state=clean ms=900 first_key=9 ",0)==0&&!r.active()&&r.state()=="clean");
     CHECK(done&&words(*done,"MRESET")["spheres"]=="0");
-    // Spheres at the points, a world not loaded: not clean.
+    // Spheres at the points, mod-owned patrol paths remaining, a world not loaded: not clean.
     Census s;s.spheres=1;CHECK(!s.clean());Census w;w.world=false;CHECK(!w.clean());
+    Census p;p.paths=1;CHECK(!p.clean()&&words("MRESET "+p.words(),"MRESET")["paths"]=="1");
     for(auto c:{Census{0,1,0,0,0,0,0,true},Census{0,0,1,0,0,0,0,true},Census{0,0,0,1,0,0,0,true},Census{0,0,0,0,1,0,0,true},Census{0,0,0,0,0,1,0,true}})CHECK(!c.clean());
     CHECK(clean.clean());
     // A world that never comes clean: the timeout says what is left.
@@ -131,10 +132,10 @@ void reset(){
 bool has(const std::string& s,const std::string& part){return s.find(part)!=std::string::npos;}
 void members(){
     Timings t;Member m;m.group=4;m.index=0;m.kind="mule";m.id=77;m.alive=true;m.at=Vec3{3,4,9};m.point={0,0,0};m.home={3,0,0};m.porter=Vec3{3,10,0};
-    m.life=50;m.lifeFull=6000;m.aware="alert";m.speedPct=200;m.muleType=2;m.visited=3;m.state="alive";
+    m.life=50;m.lifeFull=6000;m.aware="alert";m.speedPct=200;m.muleType=2;m.path="ours";m.node=1;m.visited=3;m.state="alive";
     const auto j=memberJson(m,t);
     CHECK(has(j,"\"id\":77")&&has(j,"\"position\":[3,4,9]")&&has(j,"\"dist_m\":5")&&has(j,"\"home_m\":4")&&has(j,"\"porter_m\":6"));
-    CHECK(has(j,"\"life\":{\"current\":50,\"full\":6000}")&&has(j,"\"ai\":\"alert\"")&&has(j,"\"speed\":2,")&&has(j,"\"mule_type\":2")&&has(j,"\"visited\":3"));
+    CHECK(has(j,"\"life\":{\"current\":50,\"full\":6000}")&&has(j,"\"ai\":\"alert\"")&&has(j,"\"speed\":2,")&&has(j,"\"mule_type\":2")&&has(j,"\"path\":\"ours\"")&&has(j,"\"node\":1")&&has(j,"\"visited\":3"));
     CHECK(has(j,"\"yaw\":null")&&has(j,"\"weapon\":null")&&has(j,"\"ready_ms\":null"));
     m.aware="calm";CHECK(has(memberJson(m,t),"\"ai\":\"asleep\""));m.aware="woken";CHECK(has(memberJson(m,t),"\"ai\":\"awake\""));
     Member u;u.kind="titan";const auto uj=memberJson(u,t);   // nothing read: null, never a value

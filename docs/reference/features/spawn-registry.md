@@ -70,16 +70,20 @@ kept two minutes after its last group goes, so the next group of the kind is pla
 their own group or are resident). Each group logs `SPAWNREG group K KIND ready in N ms` (from the first tick that saw it
 to its first member in the world) or `refused after N ms`.
 
-**Walking kinds: movement and awareness (2026-11-25, not run live).** Soldiers of every era, MULEs, Demens and friendly
-MULEs walk by the game's own forced destination (`mule_goal.h`, the plan's `!ds_force_destination`): on `hold` a 4-node
-loop of `move.radius` (3 m) round each member's home; with `move.mode=route move.route=r1` the job's drawn route (posted
-with the spawn as `route.points=` and `route.mode=`; members 2 m apart, loop, pingpong or once); with `move.mode=follow`
-a 4 m ring round the porter. A member that does not walk and is 25 m off is teleported there. `aware=alert` alerts each
-member for the porter once (`AlertForEntity` with perfect threat info); `aware=calm` puts its AI to sleep, woken when the
-porter comes inside `move.engage` (never without it); a member on hold or route inside `move.engage` is left to its own
-AI. These replace the old teleport-back leash. Soldiers are made at their point: the game's reinforcement request reads its
-spawn place from a loaded patrol path's first node, which is put at the point for that one call and put back after it
-(a path object of the mod's own would not be found by the request, which matches registered paths by UUID).
+**Walking kinds: movement and awareness (2026-11-26, not run live).** Soldiers of every era, MULEs, Demens and friendly
+MULEs own a registered `DSPatrolPath` on the game heap (`patrolpath.h`; lab-only while unverified live, refused in
+release builds) for `move.mode=route` (`route.points=` / `route.mode=`, loop, pingpong or once), for `hold` (a 4-node
+loop of `move.radius`, default 3 m), and for soldiers on any movement mode so `warriorat` creates directly on the
+group's own path without borrowing a loaded world path. MULEs and soldiers are switched onto their path with
+`MsgDSSetPatrolPath` (`0x3dba040` via `0x22fb870`), and the path is torn down in the documented order (detach actors ->
+unclaim -> remove from world registry -> clear `DSPatrolPathManager` cache -> release final reference) when the group
+ends (`despawn`, `until.*`, beaten, job end, `mreset`); on a world change or Game Over, handles are discarded without
+native calls. When registration is refused, the mod logs the reason and falls back to the game's forced destination
+(`mule_goal.h`, `!ds_force_destination`) and, for `warriorat`, to borrowing the nearest loaded world path's first two
+nodes. `move.mode=follow` walks a 4 m ring round the porter via forced destination. A forced-destination member that
+does not walk and is 25 m off is teleported there. `aware=alert` alerts each member for the porter once
+(`AlertForEntity` with perfect threat info); `aware=calm` puts its AI to sleep, woken when the porter comes inside
+`move.engage` (never without it); a member on hold or route inside `move.engage` is left to its own AI.
 
 **Enemy options built (2026-11-25, research/enemy-options-research.md, its fields checked in ds.exe; not run live).**
 `weapon=ID` for soldiers, MULEs, Demens and friendly MULEs (warriorat / muleat check the id is registered and complete);
@@ -166,7 +170,7 @@ thread (`tickSpawnReg`):
 | `despawn KEY\|all` | Gives one group or every group back |
 | `despawn tag K` | Gives back every group of a job trap |
 | `traplife K MEMBER PERCENT` | A convoy trap's shared life: boss member MEMBER (0..7, the trap's boss members in placement order) of trap K lowered to PERCENT (never raised, never zero; `TRAPSYNC` rows) |
-| `mstate [all\|KEY]` | The groups as machine-readable rows (`mod/mstate.h` has the format): one `MSTATE row=world` line, per group a `row=group` line and a `row=member` line per member (place, distances, life, awareness, the options read back, ready and despawn times; `-` for a value not read), then `row=end`. `all`: the groups placed since the last `mreset` |
+| `mstate [all\|KEY]` | The groups as machine-readable rows (`mod/mstate.h` has the format): one `MSTATE row=world` line (including `patrol_paths` and `mod_paths`), per group a `row=group` line and a `row=member` line per member (place, distances, life, awareness, `path`, `node`, `visited`, the options read back, ready and despawn times; `-` for a value not read), then `row=end`. `all`: the groups placed since the last `mreset` |
 | `mreset [SECONDS]` | Every group given back and the cleared spheres at their points taken out; `MRESET row=done state=clean` once nothing of them is left (or `state=timeout` with what is left, after 60 s by default). For a test matrix: rows run back to back in one launch |
 | `spawnmembers [all\|KEY\|tag K]` | The same members as one `SPAWNMEMBERS {json}` line (id, position, distances, life, AI, speed, MuleType, patrol nodes reached; `null` for a value not read): a job trap's members by its tag |
 | `porterstate` | The porter as one `PORTER {json}` line: position, blood, down, caught, a catch seen since the last read, Game Overs counted |

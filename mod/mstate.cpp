@@ -46,11 +46,11 @@ std::optional<std::vector<std::pair<std::string,std::string>>> parseLine(const s
 }
 const std::vector<std::string>& keys(const std::string& row){
     static const std::map<std::string,std::vector<std::string>> k={
-        {"world",{"row","porter_x","porter_y","porter_z","spawnmode","kinds","loaded","preload_ms","first_key","reset","groups_live","godmode","mercy"}},
+        {"world",{"row","porter_x","porter_y","porter_z","spawnmode","kinds","loaded","preload_ms","first_key","reset","groups_live","godmode","mercy","patrol_paths","mod_paths"}},
         {"group",{"row","group","kind","owner","state","count","alive","coming","members","x","y","z","behaviour","spread","move","target","aware","opts",
                   "ready_ms","despawn_ms","present","beaten","expired","why"}},
         {"member",{"row","group","member","kind","state","alive","x","y","z","dist","home_dist","porter_dist","life","life_full","life_pct","hp_pct","aware",
-                   "ai_alert","ai_wanted","ai_target","move","held","steer","speed_pct","weather_off","encounter","dive","fly","ready_ms","despawn_ms"}},
+                   "ai_alert","ai_wanted","ai_target","move","held","steer","path","node","visited","speed_pct","weather_off","encounter","dive","fly","ready_ms","despawn_ms"}},
         {"end",{"row","groups","members"}}};
     static const std::vector<std::string> none;
     auto it=k.find(row);return it==k.end()?none:it->second;
@@ -107,7 +107,8 @@ std::string worldLine(const World& w,const Timings& t){
     for(int i=0;i<3;++i)o.put(i==0?"porter_x":i==1?"porter_y":"porter_z",w.porter?num((*w.porter)[size_t(i)]):std::nullopt);
     o.put("spawnmode",std::string(w.spawnMode?"on":"off")).put("kinds",std::to_string(w.kinds)).put("loaded",std::to_string(w.loaded)).put("preload_ms",ms(t.preloadMs()))
      .put("first_key",std::to_string(w.firstKey)).put("reset",text(w.reset)).put("groups_live",std::to_string(w.groupsLive))
-     .put("godmode",w.godmode?Value(*w.godmode?"on":"off"):std::nullopt).put("mercy",w.mercy?Value(*w.mercy?"1":"0"):std::nullopt);
+     .put("godmode",w.godmode?Value(*w.godmode?"on":"off"):std::nullopt).put("mercy",w.mercy?Value(*w.mercy?"1":"0"):std::nullopt)
+     .put("patrol_paths",whole(w.patrolPaths)).put("mod_paths",std::to_string(w.modPaths));
     return o.line();
 }
 std::string moveOf(const spawnreg::Placement& p){
@@ -133,7 +134,18 @@ std::string memberLine(const Member& m,const Timings& t){
      .put("porter_dist",m.at&&m.porter?num(flat(*m.at,*m.porter)):std::nullopt)
      .put("life",num(m.life)).put("life_full",num(m.lifeFull)).put("life_pct",num(m.lifePct)).put("hp_pct",num(ratioPct(m.life,m.lifeFull)))
      .put("aware",text(m.aware)).put("ai_alert",whole(m.aiAlert)).put("ai_wanted",whole(m.aiWanted)).put("ai_target",text(m.aiTarget))
-     .put("move",text(m.move)).put("held",whole(m.held)).put("steer",whole(m.steer)).put("speed_pct",num(m.speedPct))
+     .put("move",text(m.move)).put("held",whole(m.held)).put("steer",whole(m.steer))
+#ifndef MUTANT_MSTATE_PATH_UNREAD
+     .put("path",text(m.path))
+#else
+     .put("path",text(m.path)?text(m.path):Value("none"))
+#endif
+#ifndef MUTANT_MSTATE_NODE_UNREAD
+     .put("node",whole(m.node))
+#else
+     .put("node",m.node?whole(m.node):Value("0"))
+#endif
+     .put("visited",whole(m.visited)).put("speed_pct",num(m.speedPct))
      .put("weather_off",num(m.weatherOff,0)).put("encounter",num(m.encounter)).put("dive",num(m.dive,0)).put("fly",num(m.fly,0))
      .put("ready_ms",ms(t.readyMs(m.group))).put("despawn_ms",ms(t.despawnMs(m.group)));
     return o.line();
@@ -179,7 +191,7 @@ std::string memberJson(const Member& m,const Timings& t){
     put("life",m.life||m.lifeFull?"{\"current\":"+jnum(m.life)+",\"full\":"+jnum(m.lifeFull)+"}":"null");
     put("life_pct",jnum(m.lifePct));put("hp_pct",jnum(ratioPct(m.life,m.lifeFull)));
     put("ai",ai);put("aware",jtext(m.aware));put("ai_alert",jint(m.aiAlert));put("ai_wanted",jint(m.aiWanted));put("ai_target",jtext(m.aiTarget));
-    put("move",jtext(m.move));put("held",jint(m.held));put("steer",jint(m.steer));put("visited",jint(m.visited));
+    put("move",jtext(m.move));put("held",jint(m.held));put("steer",jint(m.steer));put("path",jtext(m.path));put("node",jint(m.node));put("visited",jint(m.visited));
     put("speed",m.speedPct?jnum(*m.speedPct/100.0,3):"null");put("speed_pct",jnum(m.speedPct));put("weapon",jint(m.weapon));put("mule_type",jint(m.muleType));
     put("weather_off",jnum(m.weatherOff));put("encounter",jnum(m.encounter));put("dive",jnum(m.dive));put("fly",jnum(m.fly));
     put("ready_ms",jms(t.readyMs(m.group)));put("despawn_ms",jms(t.despawnMs(m.group)));
@@ -284,11 +296,14 @@ bool Census::clean()const{
 #ifndef MUTANT_MSTATE_RESET_SPHERES
     if(spheres)return false;
 #endif
+#ifndef MUTANT_MSTATE_RESET_PATHS
+    if(paths)return false;
+#endif
     return !groups&&!bosses&&!mules&&!bts&&!humans&&!drops;
 }
 std::string Census::words()const{
     Words o;o.put("groups",std::to_string(groups)).put("bosses",std::to_string(bosses)).put("mules",std::to_string(mules)).put("bts",std::to_string(bts))
-     .put("humans",std::to_string(humans)).put("drops",std::to_string(drops)).put("spheres",std::to_string(spheres)).put("world",std::string(world?"1":"0"));
+     .put("humans",std::to_string(humans)).put("drops",std::to_string(drops)).put("spheres",std::to_string(spheres)).put("paths",std::to_string(paths)).put("world",std::string(world?"1":"0"));
     return o.line("").substr(1);
 }
 void Reset::ask(uint64_t now,uint32_t firstKey,uint64_t timeoutMs){active_=true;asked_=now;timeout_=timeoutMs;cleanSince_=0;first_=firstKey;state_="pending";}

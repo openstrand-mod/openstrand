@@ -22,20 +22,25 @@
 // ground, z up, metres, one decimal); distances are on the ground plane (x, y).
 //
 //   row=world   porter_x porter_y porter_z spawnmode kinds loaded preload_ms first_key reset groups_live godmode mercy
+//               patrol_paths mod_paths
 //   row=group   group kind owner state count alive coming members x y z behaviour spread move target aware opts
 //               ready_ms despawn_ms present beaten expired why
 //   row=member  group member kind state alive x y z dist home_dist porter_dist life life_full life_pct hp_pct aware
-//               ai_alert ai_wanted ai_target move held steer speed_pct weather_off encounter dive fly ready_ms despawn_ms
+//               ai_alert ai_wanted ai_target move held steer path node visited speed_pct weather_off encounter dive fly
+//               ready_ms despawn_ms
 //   row=end     groups members
 //
 // Meanings: dist the member's distance from its group's asked point; home_dist from its own point on the group's ring
 // (spawnreg::points); life / life_full the game's life and full life; life_pct the life option read back (its full life
 // against the kind's own, 100 when not changed); hp_pct life of life_full; aware calm (put to sleep by the mod and not
 // woken), alert (alerted by the mod), normal, woken; ai_* the game's AI read back (alert level, wanted level, target:
-// porter, none, other); held 1 when the mod holds it at its point; steer the patrol node it walks to; speed_pct its move
-// speed read back; weather_off, encounter, dive, fly the boss's private parameter and whale flags read back. opts the
-// group's trap options `name:value,...`. ready_ms from the registry's first step that saw the group to its first member
-// in the world (the registry's own "ready in N ms"); despawn_ms from its release to none of it left in the world.
+// porter, none, other); held 1 when the mod holds it at its point; steer the forced-destination waypoint index;
+// path the member's native DSPatrolPath owner (ours, game, none, or - when unread); node its current patrol path node
+// index (- when unset/unread); visited distinct patrol nodes reached; patrol_paths total DSPatrolPath objects registered
+// in the world registry; mod_paths mod-owned DSPatrolPath objects currently registered; speed_pct its move speed read
+// back; weather_off, encounter, dive, fly the boss's private parameter and whale flags read back. opts the group's trap
+// options `name:value,...`. ready_ms from the registry's first step that saw the group to its first member in the world
+// (the registry's own "ready in N ms"); despawn_ms from its release to none of it left in the world.
 #include "spawnreg.h"
 #include <cstdint>
 #include <functional>
@@ -88,6 +93,7 @@ private:
 struct World {
     std::optional<Vec3> porter;bool spawnMode=false;size_t kinds=0,loaded=0;uint32_t firstKey=1;std::string reset="-";
     size_t groupsLive=0;std::optional<bool> godmode,mercy;
+    std::optional<int64_t> patrolPaths;size_t modPaths=0;
 };
 std::string worldLine(const World&,const Timings&);
 // present: members still in the world (Timings::observe's); its why cleaned.
@@ -98,9 +104,10 @@ struct Member {
     std::optional<double> life,lifeFull,lifePct;
     std::string aware="-";std::optional<int64_t> aiAlert,aiWanted;std::string aiTarget="-";
     std::string move="-";std::optional<int64_t> held,steer;
+    std::string path="-";std::optional<int64_t> node;
     std::optional<double> speedPct,weatherOff,encounter,dive,fly;
-    // spawnmembers only (not on the MSTATE line): the member's id, its unit's MuleType (MULE-class), the patrol nodes it
-    // reached; yaw and weapon are not read yet (null).
+    // spawnmembers and mstate member: the member's id, its unit's MuleType (MULE-class), the patrol nodes it reached;
+    // yaw and weapon are not read yet (null).
     std::optional<int64_t> id,muleType,visited,weapon;std::optional<double> yaw;
 };
 std::string memberLine(const Member&,const Timings&);
@@ -160,7 +167,7 @@ uint32_t nextKey(const std::map<uint32_t,spawnreg::Group>&);
 // What still stands between the world and the next row: the registry's live groups, the boss fights its groups made
 // that are not gone, MULE and BT groups whose spawners still hold something, human actors of its groups still owned,
 // boss territories not given back yet, cleared spheres at its points; world: the porter in a loaded world.
-struct Census {size_t groups=0,bosses=0,mules=0,bts=0,humans=0,drops=0,spheres=0;bool world=true;
+struct Census {size_t groups=0,bosses=0,mules=0,bts=0,humans=0,drops=0,spheres=0;bool world=true;size_t paths=0;
     bool clean()const;std::string words()const;};
 class Reset {
 public:
