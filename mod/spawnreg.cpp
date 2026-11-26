@@ -430,6 +430,30 @@ bool putThere(double offM,uint64_t refusedSince,uint64_t nowMs){
     (void)refusedSince;(void)nowMs;return false;
 #endif
 }
+Unstick unstick(const UnstickIn& in){
+    const double off=in.offM;
+    if(!std::isfinite(off))return Unstick::None;
+#ifndef MUTANT_SPAWNREG_NUDGE_KEPT
+    if(in.nudged&&(off<=ArriveM||in.nearPorter))return Unstick::Release;
+#endif
+    if(!in.refused||in.nearPorter)return Unstick::None;
+    if(!in.canNudge)return putThere(off,in.refusedSince,in.nowMs)?Unstick::PutThere:Unstick::None;
+    if(off>LostM)return Unstick::PutThere;
+    if(off<=StuckM||!in.refusedSince||in.nowMs<in.refusedSince)return Unstick::None;
+    const uint64_t refusing=in.nowMs-in.refusedSince;
+#ifndef MUTANT_SPAWNREG_PUT_FIRST
+    if(refusing>=GiveUpMs)return Unstick::PutThere;
+#else
+    if(refusing>=StuckMs)return Unstick::PutThere;   // the old rule: put there before a walk had its time
+#endif
+#ifndef MUTANT_SPAWNREG_NEVER_NUDGED
+    if(refusing>=NudgeAfterMs&&(!in.lastNudgeMs||in.nowMs<in.lastNudgeMs||in.nowMs-in.lastNudgeMs>=NudgeEveryMs))return Unstick::Nudge;
+#endif
+    return Unstick::None;
+}
+const char* unstickName(Unstick u){
+    switch(u){case Unstick::Nudge:return "nudge";case Unstick::PutThere:return "put_there";case Unstick::Release:return "release";default:return "none";}
+}
 Vec3 leashHome(const Vec3& point,size_t index,size_t count){
     if(count<2)return point;
     const double a=6.283185307179586*double(index)/double(count);
@@ -457,6 +481,11 @@ std::optional<std::vector<std::string>> parsePreload(const std::string& line,con
 std::optional<bool> parseSpawnMode(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
     if(w.size()!=3||stamp.empty()||w[0]!="spawnmode"||w[2]!=stamp||(w[1]!="on"&&w[1]!="off"))return std::nullopt;
+    return w[1]=="on";
+}
+std::optional<bool> parseWalkStart(const std::string& line,const std::string& stamp){
+    std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
+    if(w.size()!=3||stamp.empty()||w[0]!="walkstart"||w[2]!=stamp||(w[1]!="off"&&w[1]!="on"))return std::nullopt;
     return w[1]=="on";
 }
 std::optional<bool> parseSceneFog(const std::string& line,const std::string& stamp){

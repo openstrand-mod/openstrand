@@ -403,6 +403,17 @@ void testRefusalsAndSafety() {
         CHECK(st.finishOnce(s, 10, 0x2001, f.gate(), api, f.logFn()));
         CHECK(f.mem.get<uint64_t>(ActorA + ActorPatrolPath) == 0);
     }
+    // 9. release: a follow member given the path to start a walk is detached; again is a no-op (nothing sent).
+    {
+        FakeGame f; Store st; auto s = f.sampler(); auto api = f.api(); std::string why;
+        Spec sp; sp.type = PathType::Mule; sp.points = {{0, 0, 0}, {3, 0, 0}, {3, 3, 0}, {0, 3, 0}};
+        CHECK(st.create(s, Image, 12, sp, f.gate(), api, f.logFn(), why) != 0 && st.assign(s, 12, 0x2001, ActorA, f.gate(), api, f.logFn()));
+        f.events.clear();
+        CHECK(st.release(s, 12, 0x2001, f.gate(), api) && f.mem.get<uint64_t>(ActorA + ActorPatrolPath) == 0);
+        CHECK(f.events.size() == 1 && f.events[0] == "send_clear");
+        CHECK(st.release(s, 12, 0x2001, f.gate(), api) && f.events.size() == 1);
+        CHECK(st.release(s, 99, 0x2001, f.gate(), api));   // no path of that group: nothing held
+    }
 }
 
 void testTeardownEdges() {

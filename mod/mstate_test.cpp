@@ -67,7 +67,7 @@ void rows(){
     Member b;b.group=3;b.index=1;b.kind="mule";
     const auto bl=memberLine(b,t);CHECK(shaped(bl,"member"));
     m=words(bl);
-    for(auto k:{"x","dist","home_dist","porter_dist","life","life_pct","hp_pct","aware","ai_alert","ai_target","held","steer","patrol","path","node","visited","speed_pct","weather_off","dive","ready_ms","despawn_ms"})CHECK(m[k]=="-");
+    for(auto k:{"x","dist","home_dist","porter_dist","life","life_pct","hp_pct","aware","ai_alert","ai_target","held","steer","patrol","path","node","visited","speed_pct","weather_off","dive","ready_ms","despawn_ms","walks","forced","puts"})CHECK(m[k]=="-");
     CHECK(m["alive"]=="0"&&m["member"]=="1");
     // A member read: distances on the ground plane from the group's point, its own ring point and the porter.
     Member a=b;a.alive=true;a.at=Vec3{106,208,40};a.point={100,200,30};a.home={103,204,30};a.porter=Vec3{106,200,0};a.life=75;a.lifeFull=150;a.lifePct=150;a.aware="calm";a.held=1;a.patrol="ours";a.path="ours";a.node=2;a.visited=3;
@@ -148,6 +148,10 @@ void members(){
     CHECK(has(j,"\"id\":77")&&has(j,"\"position\":[3,4,9]")&&has(j,"\"dist_m\":5")&&has(j,"\"home_m\":4")&&has(j,"\"porter_m\":6"));
     CHECK(has(j,"\"life\":{\"current\":50,\"full\":6000}")&&has(j,"\"ai\":\"alert\"")&&has(j,"\"speed\":2,")&&has(j,"\"mule_type\":2")&&has(j,"\"patrol\":\"stalled\"")&&has(j,"\"path\":\"ours\"")&&has(j,"\"node\":1")&&has(j,"\"visited\":3"));
     CHECK(has(j,"\"yaw\":null")&&has(j,"\"weapon\":null")&&has(j,"\"ready_ms\":null"));
+    // The walker's counters: walks started, forced destinations written, times put there (a live row asserts puts 0).
+    {Member w=m;w.walks=2;w.forced=40;w.puts=0;const auto wj=memberJson(w,t);CHECK(has(wj,"\"walks\":2")&&has(wj,"\"forced\":40")&&has(wj,"\"puts\":0"));
+     auto wl=words(memberLine(w,t));CHECK(wl["walks"]=="2"&&wl["forced"]=="40"&&wl["puts"]=="0");
+     CHECK(has(memberJson(m,t),"\"puts\":null"));}
     m.aware="calm";CHECK(has(memberJson(m,t),"\"ai\":\"asleep\""));m.aware="woken";CHECK(has(memberJson(m,t),"\"ai\":\"awake\""));
     Member u;u.kind="titan";const auto uj=memberJson(u,t);   // nothing read: null, never a value
     CHECK(has(uj,"\"ai\":null")&&has(uj,"\"position\":null")&&has(uj,"\"life\":null")&&has(uj,"\"speed\":null")&&has(uj,"\"aware\":null"));

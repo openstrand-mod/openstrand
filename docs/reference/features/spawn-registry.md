@@ -89,9 +89,16 @@ than `move.radius` + 2 m from the group's point is steered back by the forced de
 again once within `move.radius` (`patrol=leashed` meanwhile), whatever its awareness: an alerted member is held too;
 only `move.engage` frees a member on hold or route (`patrol=engaged`) while the porter is inside it. `steer` reads the
 forced destination's node exactly while it drives the member. `move.mode=follow` walks a 4 m ring round the porter via
-forced destination. A member the forced destination cannot take (it only redirects a walk: a member standing still
-refuses it) is teleported to its target when 25 m off, or when more than 6 m off after 3 s of refusals on end (the
-refusal "nearer than 6 m to the porter" does not count). `aware=alert` alerts each member for the porter once
+forced destination. The forced destination only redirects a walk: a member standing still refuses it. In the lab
+(In development, 2026-11-27, not run live) such a member more than 6 m from its target is first started on a walk
+(`spawnreg::unstick`): after 1 s of refusals on end, and again every 3 s, it is switched onto its group's own patrol
+path (a follow group's is made on the first need, a 3 m loop round the member's target then), so the game starts a
+walk the next forced destination redirects; a follow member given the path that way is detached from it again
+within 2 m of its target or beside the porter. It is teleported to its target only beyond 60 m, or after 15 s of
+refusals on end. Without the patrol path functions (outside the lab, or registration refused), or after
+`walkstart off`, the earlier rule applies: teleported when 25 m off, or when more than 6 m off after 3 s of refusals
+on end. The refusal "nearer than 6 m to the porter" never counts. `walks`, `forced` and `puts` in `mstate` and
+`spawnmembers` count per member the walks started, the forced destinations written and the teleports. `aware=alert` alerts each member for the porter once
 (`AlertForEntity` with perfect threat info); `aware=calm` puts its AI to sleep, woken when the porter comes inside
 `move.engage` (never without it).
 
@@ -183,6 +190,7 @@ thread (`tickSpawnReg`):
 | `mstate [all\|KEY]` | The groups as machine-readable rows (`mod/mstate.h` has the format): one `MSTATE row=world` line (including `patrol_paths`, `mod_paths`, `paths_made`, `paths_torn`, `paths_delta` and `paths_borrowed`), per group a `row=group` line and a `row=member` line per member (place, distances, life, awareness, `patrol` (ours, stalled, leashed, engaged, refused), `path` (the patrol path read back: ours, game, none), `node`, `visited`, the options read back, ready and despawn times; `-` for a value not read), then `row=end`. `all`: the groups placed since the last `mreset` |
 | `mreset [SECONDS]` | Every group given back and the cleared spheres at their points taken out; `MRESET row=done state=clean` once nothing of them is left (or `state=timeout` with what is left, after 60 s by default). For a test matrix: rows run back to back in one launch |
 | `spawnmembers [all\|KEY\|tag K]` | The same members as one `SPAWNMEMBERS {json}` line (id, position, distances, life, AI, speed, MuleType, patrol nodes reached; `null` for a value not read): a job trap's members by its tag |
+| `walkstart on\|off` | Lab: a walking member that stands is started on a walk before it is teleported (`on`, the default), or teleported by the earlier rule (`off`); `WALKSTART` line |
 | `porterstate` | The porter as one `PORTER {json}` line: position, blood, down, caught, a catch seen since the last read, Game Overs counted |
 | `structstate X Y R [mark]` | The structures within R m of X, Y (`mod/tarstructs.h`): `STRUCTSTATE row=ask` (the spare hook on/off/failed, tar answers spared, circles), one `row=struct` each (id, type, owner, level, shown place, up row, tilt, `sink_m`, `in_tar`, durability; after a `mark`, `moved_m`, `tilt_change`, `changed`), `row=end structures in_tar changed` |
 | `killgroup KEY\|tag K\|trap ID` | Every member of a group (of a tag; of the loaded job's open spawn trap fired by trigger ID) taken away as a beating ends a group: given back by its family's own release (what a despawn runs), outside the registry, so its next step finds the group empty and counts it **beaten** (`Gone`, `beaten=1`, its respawn timed, its trap cleared once all its groups are), as after a fight. The game's death path is not called: a MULE's defeat (`0x2aa8000` kind 3) and a gazer's life 0 are known ([research](../../../mod/game_offsets.md)), but the MULE and BT families count the actors they own, not their life, so a death in the game alone is not seen as beaten. `KILLGROUP row=group key kind owner state members result why` per group (result `released`, `waits`, or `skipped` when the group is not alive), then `KILLGROUP row=end ask groups killed method=released_as_beaten death=not_native`. Refused in a release build |

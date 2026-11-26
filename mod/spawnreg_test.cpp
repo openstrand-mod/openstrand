@@ -201,6 +201,23 @@ void lines(){
      // Stuck: put there beyond FarM at once; nearer only after StuckMs of refusals and beyond StuckM.
      CHECK(putThere(FarM+1,0,0)&&!putThere(FarM-1,0,100000)&&!putThere(14.5,1000,1000+StuckMs-1)&&putThere(14.5,1000,1000+StuckMs));
      CHECK(!putThere(StuckM,1000,1000+StuckMs)&&!putThere(14.5,5000,1000)&&!putThere(std::nan(""),1000,1000+StuckMs));
+     // Walk first (live ct5: a follow MULE 20 m off stood until put there). With a walk to start: nudged after
+     // NudgeAfterMs of refusals, again every NudgeEveryMs, put there only after GiveUpMs or beyond LostM.
+     {auto in=[](double off,uint64_t since,uint64_t now,uint64_t last=0){UnstickIn u;u.offM=off;u.refused=true;u.canNudge=true;u.refusedSince=since;u.nowMs=now;u.lastNudgeMs=last;return unstick(u);};
+      CHECK(in(14.5,1000,1000+NudgeAfterMs-1)==Unstick::None&&in(14.5,1000,1000+NudgeAfterMs)==Unstick::Nudge);
+      CHECK(in(14.5,1000,1000+StuckMs)!=Unstick::PutThere);   // the old 3 s teleport is gone where a walk can be started
+      CHECK(in(14.5,1000,1000+StuckMs,1000+NudgeAfterMs)==Unstick::None&&in(14.5,1000,1000+NudgeAfterMs+NudgeEveryMs,1000+NudgeAfterMs)==Unstick::Nudge);
+      CHECK(in(14.5,1000,1000+GiveUpMs-1,1000+GiveUpMs-2)==Unstick::None&&in(14.5,1000,1000+GiveUpMs,1000+GiveUpMs-1)==Unstick::PutThere);
+      CHECK(in(FarM+1,1000,1000+NudgeAfterMs)==Unstick::Nudge&&in(LostM+1,0,0)==Unstick::PutThere);   // 25 m walks now; lost beyond 60 m
+      CHECK(in(StuckM,1000,1000+GiveUpMs)==Unstick::None&&in(14.5,0,5000)==Unstick::None&&in(std::nan(""),1000,1000+GiveUpMs)==Unstick::None);
+      UnstickIn u;u.offM=14.5;u.refusedSince=1000;u.nowMs=1000+GiveUpMs;u.canNudge=true;CHECK(unstick(u)==Unstick::None);   // not refused: walking
+      u.refused=true;u.nearPorter=true;CHECK(unstick(u)==Unstick::None);   // beside the porter: where a follower should be
+      // No walk to start: the old rule (putThere) exactly.
+      u.nearPorter=false;u.canNudge=false;u.nowMs=1000+StuckMs;CHECK(unstick(u)==Unstick::PutThere);u.nowMs=1000+StuckMs-1;CHECK(unstick(u)==Unstick::None);
+      // Release: a nudged follower arrived (ArriveM) or beside the porter is detached from the path; one not nudged never.
+      UnstickIn r;r.nudged=true;r.offM=ArriveM;CHECK(unstick(r)==Unstick::Release);r.offM=ArriveM+0.5;CHECK(unstick(r)==Unstick::None);
+      r.refused=r.nearPorter=true;CHECK(unstick(r)==Unstick::Release);r.nudged=false;CHECK(unstick(r)==Unstick::None);
+      CHECK(std::string(unstickName(Unstick::Nudge))=="nudge"&&std::string(unstickName(Unstick::PutThere))=="put_there");}
      Patrol a=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,0,2),b=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,1,2);CHECK(a.nodes[0][1]==-1&&b.nodes[0][1]==1);
      const auto f=followTarget({50,60,7},1,4);CHECK(std::abs(f[0]-50)<1e-9&&std::abs(f[1]-64)<1e-9&&f[2]==7);
      CHECK(!Patrol{}.target({0,0,0}));
@@ -214,6 +231,7 @@ void lines(){
      CHECK(leash(p,{Vec3{110,200,30}}).size()==1&&leash(p,{Vec3{104,200,30}}).empty()&&leashHome(p,0,1)==p);}
     {auto k=parsePreload("spawnpreload titan,soldier_ww2,titan run","run");CHECK(k&&k->size()==2&&(*k)[1]=="soldier_ww2"&&!parsePreload("spawnpreload run","run")&&!parsePreload("spawnpreload , run","run"));}
     CHECK(parseSpawnMode("spawnmode on run","run")==true&&parseSpawnMode("spawnmode off run","run")==false&&!parseSpawnMode("spawnmode maybe run","run")&&!parseSpawnMode("spawnmode on","run"));
+    CHECK(parseWalkStart("walkstart on run","run")==true&&parseWalkStart("walkstart off run","run")==false&&!parseWalkStart("walkstart maybe run","run")&&!parseWalkStart("walkstart on","run"));
     CHECK(parseSceneFog("scenefog off run","run")==true&&parseSceneFog("scenefog on run","run")==false&&!parseSceneFog("scenefog dim run","run")&&!parseSceneFog("scenefog off","run"));
     CHECK(parseHuntNear("huntnear run","run")&&!parseHuntNear("huntnear 1 run","run")&&!parseHuntNear("huntnear","run"));
     CHECK(parseHandsWatch("handswatch on run","run")==true&&parseHandsWatch("handswatch off run","run")==false&&!parseHandsWatch("handswatch maybe run","run")&&!parseHandsWatch("handswatch on","run"));
