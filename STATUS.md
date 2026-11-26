@@ -122,16 +122,17 @@ What the OpenStrand server shares between players' own saves.
 | Voidout craters (`group_voidouts`) | In development | — | [record](docs/VERIFICATION.md#voidout-craters-in-group-play) |
 | Traps: catcher boss traps and MULE traps spawned in the open world by a job | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
 | Catcher fights anywhere, away from a BT area (lab commands `catcherkeep`, `catcherfar`; octopus and quad) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
-| Higgs creation and retained resources outside a replay (lab commands only) | In development | — | [contract](mod/game_offsets.md#higgs-lab-creation-in-the-open-world) |
-| Several Higgs at once: a private unit and a locator-set id of his own per Higgs, up to 64 (more than one: lab `spawn` only); the same id rule for Cliff and the WW1 machines | In development | — | [research](research/multi-higgs.md) |
-| Titan and whale traps: a job's boss trap through the arena load (`job_arena_bosses`) | In development | — | [record](docs/VERIFICATION.md#arena-scene-load) |
-| Several bosses at once: keyed catcher fights, one fight ended by its id, a titan and a whale loaded together, a second titan from a raised unit pool, a titan and a whale trap in one job (`multiboss`, lab) | In development | — | [record](docs/VERIFICATION.md#several-bosses) |
-| Unit census: every actor unit with pool, entity cap, reinforcement limit, live actors and the file it came from (`unitcensus`, lab, read only) | In development | — | [reference](docs/reference/debug-menu.md#unit-census-unitcensus) |
-| Porter invulnerability for lab showcases (`godmode on`, `lab_godmode`), catches ended by the game's own exit | In development | — | [contract](mod/game_offsets.md#porter-invulnerability-for-the-lab-godmode) |
-| Write watch: which code writes, reads or runs at an address, from hardware debug registers on every game thread (`watch`, `watchreport`, lab) | In development | — | [reference](research/write-watch.md) |
-| Spawn registry: every boss and enemy at will through one front door (`spawn`, `spawned`, `despawn`), the job action `spawn` (format 2) and Strandbox's spawn traps; octopus and quad through their arena files | In development | — | [reference](docs/reference/features/spawn-registry.md) |
-| Mod-owned patrol paths for spawned soldiers and MULEs (Strandbox routes and `hold`): registered, switched with `MsgDSSetPatrolPath`, torn down with the group; forced destination when refused or stalled; lab only | In development | — | [reference](docs/reference/features/spawn-registry.md) |
-| Boss traps' tar and structures: `tar.structures` spare (the default: structures near the trap stay up) or sink (the game's way); `structstate` lab read | In development | — | [design](docs/design/boss-trap-options.md#difficulty-and-world) |
+| Higgs creation and retained resources outside a replay (lab commands only) | Experimental | 2026-11-25 | [record](docs/VERIFICATION.md#human-bosses-streamed) |
+| Several Higgs at once: a private unit and a locator-set id of his own per Higgs, up to 64 (more than one: lab `spawn` only); the same id rule for Cliff and the WW1 machines | Experimental | Partly, 2026-11-26 | [record](docs/VERIFICATION.md#human-bosses-streamed) |
+| Titan and whale traps: a job's boss trap through the arena load (`job_arena_bosses`) | Experimental | Partly, 2026-11-24 | [record](docs/VERIFICATION.md#arena-scene-load) |
+| Several bosses at once: keyed catcher fights, one fight ended by its id, a titan and a whale loaded together, a second titan from a raised unit pool, a titan and a whale trap in one job (`multiboss`, lab) | Experimental | Partly, 2026-11-25 | [record](docs/VERIFICATION.md#several-bosses) |
+| Unit census: every actor unit with pool, entity cap, reinforcement limit, live actors and the file it came from (`unitcensus`, lab, read only) | Experimental | 2026-11-24 | [record](docs/VERIFICATION.md#unit-census) |
+| Porter invulnerability for lab showcases (`godmode on`, `lab_godmode`), catches ended by the game's own exit | Experimental | 2026-11-25 | [record](docs/VERIFICATION.md#godmode) |
+| Write watch: which code writes, reads or runs at an address, from hardware debug registers on every game thread (`watch`, `watchreport`, lab) | Experimental | Partly, 2026-11-26 | [record](docs/VERIFICATION.md#write-watch) |
+| Spawn registry: every boss and enemy at will through one front door (`spawn`, `spawned`, `despawn`), the job action `spawn` (format 2) and Strandbox's spawn traps; octopus and quad through their arena files | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#spawn-registry) |
+| Trap options for spawn and boss traps: hold, route, follow, alert and calm, lifetime, waves, life, weapon, speed, abandon distance (`spawn` options, job format 3, Strandbox) | Experimental | 2026-11-25 | [record](docs/VERIFICATION.md#trap-options) |
+| Mod-owned patrol paths for spawned soldiers and MULEs (Strandbox routes and `hold`): registered, switched with `MsgDSSetPatrolPath`, torn down with the group; forced destination when refused or stalled; lab only | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#patrol-paths) |
+| Boss traps' tar and structures: `tar.structures` spare (the default: structures near the trap stay up) or sink (the game's way); `structstate` lab read | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#tar-structures) |
 
 ## Orders, races and jobs
 
@@ -251,7 +252,7 @@ group play on a server.
 | A body that cannot be dressed falls back to the resident double | In development | — | [record](docs/VERIFICATION.md#a-partner-body-that-cannot-be-dressed) |
 | Fast timers for automated checks (`test_fast_timers`, `--test-fast-timers`; refused in release builds) | In development | — | [reference](docs/reference/fast-timers.md) |
 | Hot reload of the mod for read-only test sessions (test only) | In development | — | [reference](docs/contributing/testing.md#hot-reload-test-only) |
-| Hot reload of feature code in a running lab game (`reload`, the feature module: lab commands, the spawn registry, the catcher bosses' Director, the boss options' policy, `unitcensus`) | In development | — | [design](docs/design/hot-reload.md) |
+| Hot reload of feature code in a running lab game (`reload`, the feature module: lab commands, the spawn registry, the catcher bosses' Director, the boss options' policy, `unitcensus`) | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#hot-reload) |
 
 ### Research commands
 

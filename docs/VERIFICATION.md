@@ -67,6 +67,9 @@ of the two-player link and "group play" for players on one server.
 | 2026-11-21 | Cargo handed to another player. |
 | 2026-11-22 | A BT story boss fought with a visitor; MULEs in the same place; watching another player; the debug menu; Photo Mode. |
 | 2026-11-23 | Jobs, convoy traps, Strandbox, hostile actions and scores, story jobs and both job boards; debug vehicle driving. |
+| 2026-11-24 | Titans and whales at will; soldiers, Higgs and Cliff streamed into the open world; job spawn traps. |
+| 2026-11-25 | Every boss and enemy kind at will; trap options; instant despawn; whale, octopus and quad held. |
+| 2026-11-26 | The live matrix, 73 of 73; hot reload of feature code; mod-owned patrol paths; several Higgs. |
 
 ## Group play and the OpenStrand server
 
@@ -973,6 +976,13 @@ landing, the titan recreated outside its replay with its arena held, and Cliff's
 commands, not player features. Titan fight functionality, an open-world whale, Higgs or Cliff outside replays,
 and an open-world soldier spawn after restore remain unverified live.
 
+> **2026-11-24, live, one copy.** The keep route for the human bosses: soldiers kept from Cliff's Boss Battle replay
+> (71 objects) survived Higgs's replay and the loads; Higgs kept from his replay (156 objects). In the first run the
+> porter was killed in the Higgs fight before the keep was finished, and the keep was refused ("needs a loaded
+> world"); with a faster keep, after the save load the mod made 4 soldiers (each with its weapon) and Higgs (his lines
+> played) in the open world, beside 6 titans on hold, with no fault and the saves unchanged. Result: passed. The open
+> world without a replay is recorded under [Higgs and the WW1 soldiers](#human-bosses-streamed).
+
 ### Arena plan inventory
 
 2026-11-24, game-free: `arenaplan` reads titan/whale mission resources and their scene/fact references from fake
@@ -1020,6 +1030,15 @@ readings, what was read in the executable and the live sequence.
 > `fake-arena-trap-offered.so`). Passed. Not run in the game: the job wiring (preload, the trap's fight, the
 > boss's life read by actor id, every release path, the cleanup after a Game Over and its reload), the convoy.
 
+> **2026-11-24, live, one copy, a job's titan trap lost on purpose (the porter killed near the titan).** On 0040073
+> the trap's fight was ended by its id before the load ("ended before the load (titan, fight 1)"), but after the Game
+> Over's load the game crashed reading `+0x70` at `ds.exe+0x235e9ae`: the released titan's entity stays in the world
+> until the load's teardown, and its `MsgPrepareForRemoval` reads child references the teardown has cleared. On
+> 1afbb2f the mod's removal of the entity was refused by its own guard (it expected the base world's vtable) and the
+> same crash followed. On da32315 (the guard reads the derived world's vtable): the titan's entity taken out of the
+> world, its 3 children's references cleared, Game Over, load, no crash, no fault, saves unchanged. Result: passed for
+> a lost trap. Not run live: a beaten titan trap, the whale trap, the convoy.
+
 <a id="several-bosses"></a>
 ### Several bosses at once
 
@@ -1033,6 +1052,11 @@ readings, what was read in the executable and the live sequence.
 > beaten one after the other, both given back in order). Passed. Not run in the game: every live step of the
 > research's plan (two quads in one BT area, a titan and a whale, two titans from one unit, the job with both).
 
+> **2026-11-24 and 2026-11-25, live, one copy, through the boss API and the spawn registry.** Six titans from one
+> unit pool of 6, three whales at once, and three titans with a whale and an octopus, each read at its own place
+> ([records](#bosses-at-will)). Result: passed for these. Not run live: keyed `catcherat` fights in one BT area, the
+> titan and whale traps of one job.
+
 <a id="human-bosses-streamed"></a>
 ### Higgs and the WW1 soldiers streamed by Location
 
@@ -1044,6 +1068,34 @@ readings, what was read in the executable and the live sequence.
 > from one pool and the streamed keep refused by restore and drop (`higgs-test`, 1 more mutant). Passed. Not run in the
 > game: the files are not known yet (the read-only `humanscene` in replays 34 and 36 names them), and nothing after it.
 
+> **2026-11-24, live, one copy in the open world (no replay).** `humanload soldier` with a pool of 8, `humanloaded`
+> until loaded, `warriorat 4` made 4 soldiers, `humanunload` gave them back. `humanload higgs` loaded, but `higgsat`
+> refused: the Higgs assault rifle's weapon id named no weapon parameter (his weapon component would fault).
+> `humanload cliff` loaded the files with no Cliff locator among their objects, and `cliffat` refused. 23 checks, no
+> fault. Result: soldiers passed; Higgs and Cliff refused with their reasons.
+
+> **2026-11-24, live, one copy.** Higgs with stand-in weapons (the enemy assault rifle's parameters registered under
+> his weapon ids): made in the open world; first gone by his release, then released as one live Higgs. Cliff, with his
+> locator found five levels deep in the WW1 area file and his rifle's parameters registered from it: `cliffat` made
+> and released him and the files were given back; `spawn cliff`, `cliff_ww2` and `cliff_vn` passed through the
+> registry. Result: passed.
+
+> **2026-11-25, live, one copy.** Higgs with his own weapons: his assault rifle and knife and their projectiles found
+> in the beach area file (2386 objects) and registered, no stand-in; made, released, unregistered. A Higgs placed below
+> rising ground fell through the world (height 151 to -4149 in 40 s) and a later spawn crashed the game (read
+> `+0x154` at `ds.exe+0x2fd8a6b`); a guard then released him at the fall without a crash, and with Higgs placed 4 m
+> above his point he stayed up. Result: passed after the fixes.
+
+> **2026-11-26, live, one copy, the automated live matrix.** On b0ca791 a Higgs spawned 0.7 s after his release reused
+> his id and actor and crashed the game (`ds.exe+0x2fd8a6b`); `cliff_ww2` the same (`ds.exe+0x2213444`); a roaming
+> Cliff stood 1213 m off. On c31a583: Higgs respawned with no crash and two Higgs were alive, but his `hold` did not
+> hold (he walked 28-30 m to the porter; `hold` is refused for Higgs since), a despawned group read alive, and the
+> first `spawn cliff` crashed the game. On 7f46db6 the second Higgs's release was refused ("ObjectUUID is not in the
+> game's locator set") and the next `spawn cliff` crashed the game (write at `ds.exe+0x2fd62e9`). On a97d306 (one Higgs
+> at a time): 10 of 10, Higgs roaming, on his ring and respawned, a second refused, Cliff of each era at his point
+> (0.0 m), Cliff respawned. On 65c87cd (each Higgs his own unit and locator id): two Higgs alive, two Higgs then Cliff,
+> three cycles of three Higgs. 12 of 12 with the patrol-path rows, no fault record. Result: passed.
+
 <a id="bosses-at-will"></a>
 ### Titans and whales at will
 
@@ -1053,6 +1105,205 @@ readings, what was read in the executable and the live sequence.
 > every boss and giving the load back), the whale controller fix on fake memory, the lab lines (`make -C mod
 > bossapi-test`, 9 mutants); the keyed-fight and pool bound 64 (`multiboss-test`, `arenaload-test`). Passed. Not run in
 > the game.
+
+> **2026-11-24, live, one copy (8528d7e), godmode on.** `bossplace titan 6 hold`: a pool of 6, six fights, each titan
+> 13-15 m from its point; `bossrelease` gave every fight and the arena back. `bossplace whale 3 roam`: three whales
+> fought at once (pool 3) and were released cleanly. The whale controller fix found no
+> `DSStrandObjectControllerComponent`; the whales worked without it. No fault. Result: passed.
+
+> **2026-11-24, live, one copy, titans among 29 stand-ins.** With one path shared by every titan, ten titans walked
+> together into one bunch. A hold of their own (a 9-node 2 m ring per titan, through its move helper's
+> path) first did not attach ("no AIIndividualComponent on the entity"); the titans walked onto the porter and the
+> Game Over followed; the mod ended all six fights by id and the copy was stopped before any load, with no crash. With
+> the AI component found by the game's type-id range (d5ecf1e): six titans each on its own route, 5-15 m from its point,
+> the nearest two 22.9 m apart; the six bodies removed on cleanup; no fault. Result: passed.
+
+> **2026-11-25, live, one copy, three whales on hold near the porter.** A hook on the whale's fetch of the
+> porter's place: the whales went 500 m north, then onto the porter within about 2 min. Putting a held whale back at
+> its anchor when more than 120 m away: put back once (mid-air), then no whale actors once the porter was 300 m away,
+> and the arena's give-back stuck through `bossrelease` (fixed: game-ended fights released); a second run: put back
+> every 2 s, but the whales ended on the porter. The whale's own OverridePosition: the whales stood exactly on their
+> anchors at the second read, then their attack pulled all three to the porter. With the whale mover clamped to 80 m
+> of the anchor (12d7078): three held whales on their anchors for 90 s, then at the clamp's edge, no catch. No fault in
+> any run. Result: the hold passed within 80 m.
+
+> **2026-11-25, live, one copy: the octopus and the quad on hold.** A clamp in the locomotion mover: refused ("no
+> LocomotionMover"), both went to the porter. A clamp at the entity-position setter: the quad "held" but still circled
+> the porter; the octopus stood at the same place, about 20 m from the porter, wherever it was asked. Placed at its
+> point: the quad held exactly (no move over every read). A clamp at the octopus's actor setter, 10 m radius: the
+> whale, the octopus and the quad each within 10 m of its point. The quad's fight ended when the porter left its
+> territory (140 m); with held bosses' territory kept at 400 m it held. Result: passed.
+
+> **2026-11-25, live, one copy: instant despawn and bosses together.** Two titans, a whale and a quad despawned in
+> 62-66 ms, the boss census empty, their territories back 50-304 ms later; spawned again at the same points they were
+> ready in 188-239 ms. An octopus after a ghost preload was never placed (fixed the same day: ready in 205 ms and held).
+> With the arena's unit pool at 1 only one of three titans was in the world while the registry counted three; with a
+> pool of 8, three titans, a whale and an octopus were in the world together (read at their places), and `scenefog off`
+> cleared the sky. No fault. Result: passed after the fixes.
+
+<a id="spawn-registry"></a>
+### Spawn registry: every boss and enemy at will (`spawn`, `spawned`, `despawn`)
+
+Reference: [spawn registry](reference/features/spawn-registry.md). Until a fix on 2026-11-25, `spawned` counted bosses
+still queued behind their arena load as alive; boss counts below before that fix are the registry's count.
+
+> **2026-11-24, live, one copy.** `spawn octopus 1` (the first octopus at will), `quad 2`, `titan 3 hold`, soldier
+> groups by tag (`despawn` of one tag left the other group), `soldier_ww2 3`, `soldier_vn 3`; each
+> despawn gave the files back. 29 checks, no fault. Result: passed.
+
+> **2026-11-24, live, one copy.** `btat gazer`: a first gazer was gone by its release (made without the area's
+> settings); with them it stayed 60 s and its release was verified. `muleat` made a MULE and a Demens at points away
+> from any camp; their release crashed the game (every mod locator had id 0, so a second release ran past the game's
+> list); with an id per locator, MULE 2 and Demens 1 were made, released and dropped. `jellyfish 3`, `soldier_afg 2`,
+> `gun_demens 2`, `gun_ww1 2` (after a crash with no weapon parameter: its weapon now comes from the body data), a
+> launcher with gas shells and the WW1 tank passed. `mule_friendly` crashed the game at its drop (execute at 0 on a
+> worker thread); with the friendly MULE pools kept until the world changes, spawn, despawn and 60 s after passed. The
+> first ghost route crashed the game (a job thread read a curve with no keys) and the ghost was refused again.
+
+> **2026-11-24, live, one copy, a job through the server.** A Strandbox job of format 2 with spawn traps per stage.
+> A first run passed a format 1 job unchanged and the format gate, but the test had put the porter below the ground.
+> On real ground: soldiers 3; titans 2 on hold with a quad 1; `soldier_ww2 2`; each group alive, then despawned at its
+> stage's end. 20 of 20 checks, no fault. Result: passed.
+
+> **2026-11-25, live, one copy.** `plane_ww1 2`, `launcher_b`, `plane_ww2`, `plane_vn`, `launcher_vn` and
+> `launcher_ww2` 2 each passed. `tank_ww2`, `gun_ww2` and `gun_vn` found no such unit (the census agrees) and were
+> removed. Soldiers of all four eras, 3 each, with the tank and `plane_ww1`, alive together and released (earlier only
+> one era at a time: one load per unit resource since). Result: passed.
+
+> **2026-11-25, live, one copy: hands and the ghost.** `btarea` at a real BT area made it active (74 gazers), but no
+> hands came while the porter stood in it; a crowd the mod asked for was made and never shown. Walking the porter
+> through the gazers set off the game's own chain (a gazer hunting, the crowd attached, the porter caught). `huntnear`
+> moved a hunting gazer from 20 m to 2 m: the crowd attached, the porter was caught and, with godmode off, killed;
+> Game Over, no fault. `spawn hands` in the BT area then moved a hunting gazer from 40 m to 2 m of the point and was
+> released; outside a BT area it is refused ("hands need a BT area"). `spawn ghost` twice at the same point, godmode
+> off: both grabbed the porter and cleared, and the cleared sphere at the point was taken out each time. Result: passed;
+> every kind is spawnable, none refused.
+
+> **2026-11-25, live, one copy: counts.** 30 soldiers alive (pool 60, 118 fps). 20 MULEs and 20 Demens crashed the
+> game on two worker threads in the weapon component: the game has 288 weapon slots for every armed body, 2 per MULE.
+> Paced against the slots: 20 MULEs and 20 Demens (free slots 115 to 35); 40 soldiers and 40 MULEs at once (115 to 25,
+> 125-130 fps, back to 115 after the release). 40 gazers, 30 jellyfish, 10 titans on hold and 6 quads at once, all
+> released. With the mod's overflow pool of weapon slots, 80 MULEs and 40 Demens crashed the game (a job-thread write):
+> the MULE manager's actor pool of 256 was full. With `mule_actor_pool` patched at start-up (494): 120 MULEs and 40
+> Demens alive, 0 of the 288 game slots free and 205 of the overflow's 256 in use, all released, the actor pool back to
+> 344 free, no fault. Result: passed.
+
+> **2026-11-25, live, one copy: scenes and placement.** 28 stand-ins with three titans and a whale on hold, an
+> octopus, a quad, Higgs, Cliff, soldiers, MULEs, Demens, gazers, jellyfish, the tank and a launcher, all alive in one
+> scene, 105-110 fps with the stand-ins. Spawns in parallel: 21 groups in 22.3 s (about 5 min before), each ready in
+> 62-875 ms. `groundz` at the known open-ground point read 149.77 m (149.8 m known); spawns given without a height
+> stood on the ground (Higgs 0.5 m above it, soldiers on a slope, a titan). Result: passed.
+
+> **2026-11-25, live, one copy: spawn mode.** Every kind's files kept loaded cost about 0.9 GB of working set on
+> 6.13 GB (the four boss arenas about 0.23 GB, the 15 human and machine kinds about 0.63 GB, MULEs and BTs nothing).
+> The pad script could not open Strandbox (**F6** is read from the keyboard only), so `spawnmode on|off` was added.
+> `spawnmode on` preloaded 23 of 23 kinds in 14.6 s (1.15 GB by the mod's measure, 0.87 GB of working set); ready
+> then: titan 265 ms, quad 194 ms, soldier 49 ms, gazer 44 ms, tank 48 ms; a boss despawned in 76 ms. `spawnmode off`
+> left the human units shared by two kinds loaded. Result: passed, except `spawnmode off`.
+
+> **2026-11-26, live, one copy: the automated live matrix.** Spawn, option, hold, despawn, Higgs, Cliff and tar
+> checks, 73 of 73 passed in one launch on 58ef0fd
+> ([record](#full-live-suites)).
+
+<a id="trap-options"></a>
+### Trap options (`name=value` on `spawn`, job format 3, Strandbox's **Spawn option** row)
+
+Design: [boss trap options](design/boss-trap-options.md).
+
+> **2026-11-25, live, one copy.** Soldiers on hold ready in 54 ms; `until.seconds=20` gave the group back;
+> `wave.count=3` every 20 s (titans ready in 182-241 ms); a MULE group following; every despawn 0 ms. `weather=off`,
+> `move.radius=30` and `ground=keep` worked; `life=150` was refused as not built yet. A titan following closed on the
+> porter. Soldiers made at their own point (the first two nodes of the nearest world path lent for the call); a hold
+> loop of 4 nodes, radius 3 m; Demens `aware=alert` 3 of 3; WW2 soldiers `aware=calm` asleep 3 of 3. A titan's drawn
+> route was laid (5 nodes) but he stayed put for 30 s. Result: passed except the titan's route (passed in the boss
+> options run below).
+
+> **2026-11-25, live, one copy (3034365).** Enemy options: `weapon` (a WW2 rifle; Demens weapon 80), MULE `speed` 200 %
+> on 3 and `steal=false`, soldier `life` 300 % (6000) with `target=none` and asleep on 3, gazer `life` 50 % on 4, Higgs
+> `kind.ring=6`, `kind.phase=1` and `life` 150 % (19500), quad `kind.reinforce=false`. `mercy` acts only on a catch and
+> was not checked. Result: passed.
+
+> **2026-11-25, live, one copy (d805928).** Boss options: a titan on its drawn route patrolled the loop (points 0 to 4
+> and back to 0); quad `life` 200 % (54000 to 108000), its abandon distance 140 to 400 m, held; whale dive and fly
+> flags 0, abandon 320 to 400 m, held; octopus `aware=calm` (asleep, 0 m moved), `weather=off`, abandon 200 to 400 m.
+> Every group ready in about 180-190 ms, despawned in 0 ms. Result: passed.
+
+<a id="patrol-paths"></a>
+### Mod-owned patrol paths for spawned soldiers and MULEs
+
+Reference: [spawn registry](reference/features/spawn-registry.md).
+
+> **2026-11-26, live, one copy (65c87cd).** The matrix rows of [Strandbox's specification](design/strandbox-dream.md)
+> SB-PATH-016 (soldiers walk a patrol path of the mod's own, visited 3 nodes or more, no world path lent), SB-PATH-017
+> (MULEs switched onto the mod's path, 3 nodes or more) and SB-PATH-018 (after the despawn the world's path count is
+> back where it was), with the Higgs rows: 12 of 12, no fault record. Result: passed.
+
+<a id="tar-structures"></a>
+### Boss traps' tar and structures (`tar.structures`, `structstate`)
+
+Design: [boss trap options](design/boss-trap-options.md#difficulty-and-world).
+
+> **2026-11-26, live, one copy (58ef0fd), titan traps near the save's structures.** Before the option, a jump ramp
+> sank and tipped in each titan's tar and stood up again at the instant despawn. `tar.structures=sink`: 5 structures in
+> the tar mid-trap, 4 of them moved (one 46.7 m down), all back and unchanged after the despawn. `spare` (the default):
+> none in the tar, none moved. Two structures read a tilt of about 90 degrees at every reading, before the trap too.
+> 12 of 12 titan and tar checks. Result: passed.
+
+<a id="godmode"></a>
+### Porter invulnerability for lab showcases (`godmode`)
+
+Contract: `mod/game_offsets.md`, "Porter invulnerability for the lab godmode".
+
+> **2026-11-25, live, one copy (7ca8d3c).** A whale sent toward the porter: godmode ended 17 catches, then the game's
+> Annihilation turned godmode off ("world changed") and the Game Over followed; the registry left the whale releasing
+> and placed no titan after it. Result: failed. Fixed: godmode stays on through an Annihilation and a Game Over (off on
+> a load or a new porter) and, while on, patches the catcher's eat check (byte-checked, restored); a Game Over or a
+> load forgets every group.
+
+> **2026-11-25, live, one copy.** A whale toward the porter for 180 s: 33 catches ended, no Annihilation, blood 1000
+> of 1000, godmode stayed on; titans toward the porter for 120 s did no harm; the registry released everything. No
+> fault. Result: passed. A ghost placed with godmode on caught the porter, the game let go at once, ended the fight
+> and counted it as cleared; with godmode off the ghost grabbed and lifted the porter and its fight cleared 15-30 s
+> later. Godmode's patched eat check ends the ghost's fight: the ghost is fought with godmode off.
+
+<a id="unit-census"></a>
+### Unit census (`unitcensus`, read only)
+
+Reference: [debug menu](reference/debug-menu.md#unit-census-unitcensus).
+
+> **2026-11-24, live, one copy.** At open ground, a MULE camp and a BT area: units, pools and body Locations read
+> (quad pool 4, gazer 256, jellyfish 400, ghost catcher 1, MULE pools 32, 64, 90 and 48, 25 BT areas), no fault. The
+> search for the file of each unit found none: units' resources are copies in scenes, so the search now looks in the
+> scene collections, then the file collections, then the templates. With it, the census of the Boss Battle replays
+> (codes 287-298) named the files: codes 295-298 the octopus, quad, titan and whale arenas, 292 the WW1 area file
+> (soldiers, Cliff, fixed guns, shell launchers, planes), 293 the WW2 and 294 the Vietnam area files, and Higgs's unit
+> in his scene file. Result: passed after the fix.
+
+<a id="write-watch"></a>
+### Write watch (`watch`, `watchreport`, lab)
+
+Reference: [write watch](../research/write-watch.md).
+
+> **2026-11-26, live, one copy.** On a quad: armed on 53 game threads, hits recorded, removed cleanly, no fault. The
+> quad entity's `+0xc8` is written by `image+0x2a4cca5` (called from `0x237c5c3`), by a trampoline (called from
+> `image+0x22e9894` and `0x22dffbb`) and by the mod's clamp; its actor's `+0x28` only by the mod. Execute watches on the
+> faction gate `0x2518030` got 0 hits: unknown whether the code was not reached or such watches do not fire. A fault:
+> `watch hit 1 rbx` armed from an earlier hit of slot 1 when the new slot had none (it should refuse). Result: partly.
+
+<a id="hot-reload"></a>
+### Hot reload of feature code (`reload`, the feature module, lab)
+
+Design: [hot reload](design/hot-reload.md).
+
+> **2026-11-26, live, one copy (81ffb51).** 13 reloads of the feature module, 61-65 ms each in the game; changed code
+> took effect without a restart; a MULE stayed alive across them; no fault. Result: passed.
+
+> **2026-11-26, live, one copy (d78f22c), the spawn registry and the Director in the module.** The registry (3
+> groups) and the Director (1 boss) handed across 11 reloads, about 100 ms each in the game: a titan (the same entity),
+> 3 soldiers on hold and 2 MULEs alive throughout, no fault. A text in the registry's code edited, built and reloaded:
+> the running game logged the new text; from edit to running about 20 s (build 12.9 s, reload 7.3 s), against about
+> 5 min for a restart and a save load. On 65c87cd, a reload from the test harness took 21.7 s with the build (13.8 s
+> build, 7.4 s reload) and 7.9 s without; the module's load in the game took 106-108 ms of it. Result: passed.
 
 <a id="open-checks"></a>
 ### Open checks (moved from STATUS.md "Not done", 2026-11-23)
@@ -1101,6 +1352,14 @@ copies (each copy's partner followed the other's own track with a median error o
 18 m, and stood within 6 mm of the other porter at rest); the partner quitting and starting again (the body and name
 went when he quit, both saw each other again 3 mm apart after the restart, no fault in any of the three processes).
 `make test` runs its mutants side by side and takes under six minutes for everything.
+
+Automated live matrix (2026-11-26), one copy, each row a spawn, option, hold, despawn or tar check read back with
+`mstate` and the world reset with `mreset` between rows. On b0ca791: 48 passed, 3 failed (MULE and Demens ready in
+about 1050 ms against 500 ms; a roaming Demens and a friendly MULE 26 m out) and a Higgs respawn crashed the game; the
+rest, run in two more launches, passed but for a Cliff respawn crash ([records](#human-bosses-streamed)). After the
+fixes, on a97d306: 66 of 71 passed, no crash, no fault record; the 5 failures were distances, because a titan's tar,
+catches and MULEs had moved the porter 37.9 m off the anchor (the porter is now taken back before every row). On
+58ef0fd: 73 of 73 passed in one launch, no fault; the game-free suite on that build passed with 960 mutants killed.
 
 Game-free: simulator, fuzzer and mutants for the core and every proxy protection (`make test`), plus seeded fuzzers
 for the shared world: one runs the cargo and structure logic through random worlds and checks its invariants, one
