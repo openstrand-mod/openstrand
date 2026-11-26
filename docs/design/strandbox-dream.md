@@ -83,12 +83,11 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 2, size S) | docs/players/strandbox.md#traps-and-triggers; 628c0a7; game-free tests only |
   Depends on: SB-PLACE-001 | Accept: A spawn trap at checkpoint 1 is in the draft as one trigger. | Matrix: yes
 - [ ] **SB-PLACE-003** A place can be typed as coordinates or taken from an area's centre.
-  Designed (value 1, size S) | docs/design/boss-trap-options.md#placement (`at`) | Depends on: SB-PLACE-001 | Accept: A
-  trap placed at area 1's centre has the centre's coordinates in the draft. | Matrix: needs `jobdoc` (proposed row)
+  Designed (value 1, size S) | docs/design/boss-trap-options.md#placement (`at`) | Depends on: SB-PLACE-001 | Accept:
+  A trap placed at area 1's centre has the centre's coordinates in the draft. | Matrix: proposed row
 - [ ] **SB-PLACE-004** The player places an item where the camera aims, up to 100 m away, without walking there.
   Not started (value 3, size L) | no camera-ray read in the mod (groundz casts only a vertical ray) | Depends on:
-  SB-PLACE-001 | Accept: An item placed by aim lands within 2 m of the aimed ground point. | Matrix: needs `aimpoint`,
-  `jobdoc`
+  SB-PLACE-001 | Accept: An item placed by aim lands within 2 m of the aimed ground point. | Matrix: needs `aimpoint`
 - [x] **SB-PLACE-005** While a draft is open its places (start, finish, checkpoints, areas, traps; the nearest 16) are
   HUD markers.
   Live-proven (value 2, size S) | VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop checked the places on the
@@ -116,7 +115,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   SB-PLACE-001 | Accept: Checkpoint 1 moved here keeps the count at one and the draft valid. | Matrix: yes
 - [ ] **SB-PLACE-011** Any placed item (trap, area, asset, route node) can be picked up and put down elsewhere.
   Not started (value 3, size M) | only checkpoints move today | Depends on: SB-PLACE-017 | Accept: A trap moved 30 m
-  keeps its options and trigger and has the new place. | Matrix: needs `jobdoc`
+  keeps its options and trigger and has the new place. | Matrix: no row yet
 - [ ] **SB-PLACE-012** Checkpoints, areas and triggers can be deleted (0: the nearest or the last).
   Built not live (value 3, size S) | docs/players/strandbox.md#pages; game-free tests only | Depends on: SB-PLACE-001 |
   Accept: An area placed then deleted leaves none. | Matrix: yes
@@ -127,19 +126,18 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Not started (value 2, size S) | none | Depends on: SB-PLACE-013 | Accept: Add, undo, redo leaves one checkpoint. |
   Matrix: needs `edit redo` (proposed row)
 - [ ] **SB-PLACE-015** A placed item is copied with all its options and pasted where the porter stands.
-  Not started (value 3, size M) | none | Depends on: SB-PLACE-017 | Accept: Copy trap 1, paste: two spawn triggers with
-  the same options at two places. | Matrix: needs `jobdoc`
+  Not started (value 3, size M) | none | Depends on: SB-PLACE-017 | Accept: Copy trap 1, paste: two spawn triggers
+  with the same options at two places. | Matrix: no row yet
 - [ ] **SB-PLACE-016** Several items form a group (prefab) that is moved, copied, rotated or saved for other jobs as
-  one.
-  Not started (value 2, size L) | none | Depends on: SB-PLACE-015, SB-PLACE-018 | Accept: A saved group of three traps
-  pasted into a new draft gives three triggers with the same offsets. | Matrix: needs `jobdoc`
+  one. Not started (value 2, size L) | none | Depends on: SB-PLACE-015, SB-PLACE-018 | Accept: A saved group of three
+  traps pasted into a new draft gives three triggers with the same offsets. | Matrix: no row yet
 - [ ] **SB-PLACE-017** The player selects one item (the nearest, or cycles through them), shown by a highlighted marker,
-  and every edit applies to it.
-  Not started (value 3, size M) | today rows take an item number (0: the nearest or the last) | Depends on: SB-PLACE-005
-  | Accept: Selecting cycles through the items; the selected id is reported. | Matrix: needs `jobdoc`
+  and every edit applies to it. Not started (value 3, size M) | today rows take an item number (0: the nearest or the
+  last) | Depends on: SB-PLACE-005 | Accept: Selecting cycles through the items; the selected id is reported. |
+  Matrix: no row yet
 - [ ] **SB-PLACE-018** Every item inside a circle or box around the porter is selected at once.
   Not started (value 2, size M) | none | Depends on: SB-PLACE-017 | Accept: A 50 m selection holds exactly the items
-  placed inside it. | Matrix: needs `jobdoc`
+  placed inside it. | Matrix: no row yet
 - [x] **SB-PLACE-019** A group's members stand on a ring of `spread` m around the place.
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (ring placements
   throughout the showcase scenes); docs/reference/features/spawn-registry.md | Depends on: none | Accept: Three titans
@@ -149,16 +147,16 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Depends on: SB-PLACE-019 | Accept: Five MULEs in a line of spread 4 stand on one line, 4 m apart (+-1 m). | Matrix:
   needs `spawnmembers` (proposed row)
 - [ ] **SB-PLACE-021** Any option of a placed trap can be changed after placing (spawn option of trigger N).
-  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers (`spawnopt`); 628c0a7; game-free tests
-  only | Depends on: SB-PLACE-002 | Accept: Setting move.radius on trigger 1 keeps the draft valid and marks it format
-  3. | Matrix: needs `jobdoc` (proposed row)
+  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers (`spawnopt`); 628c0a7; game-free
+  tests only | Depends on: SB-PLACE-002 | Accept: Setting move.radius on trigger 1 keeps the draft valid and marks it
+  format 3. | Matrix: yes
 - [ ] **SB-PLACE-022** Checkpoints and other items can be renamed with typed text.
   Not started (value 1, size S) | listed as not done in docs/players/strandbox.md#limits | Depends on: SB-PLACE-017 |
-  Accept: A renamed checkpoint shows the new name in the document. | Matrix: needs `jobdoc`
+  Accept: A renamed checkpoint shows the new name in the document. | Matrix: no row yet
 - [ ] **SB-PLACE-023** Items are placed along the recorded line: every N m, or at each checkpoint, with one action.
   Designed (value 2, size M) | docs/design/boss-trap-options.md#future-structures-and-props (line points as anchors) |
   Depends on: SB-PATH-001, SB-ASSET-001 | Accept: A 300 m line with "every 50 m" gives six placements on the line (+-2
-  m). | Matrix: needs `jobdoc`
+  m). | Matrix: no row yet
 - [x] **SB-PLACE-024** The job's line is recorded by walking, driving or riding (K), with corridor width, grace and
   finish radius.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: SB-PLACE-001 | Accept: A 60
@@ -232,8 +230,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   gone. | Matrix: needs `handsstate`
 - [ ] **SB-ENEMY-017** The Traps page lists every kind, with "not available" and the reason for a refused one.
   Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers ("not yet tried in the game") |
-  Depends on: SB-UI-004 | Accept: A spawn trap of each kind index 0..31 is accepted or refused with a reason; none fails
-  silently. | Matrix: needs `jobdoc`
+  Depends on: SB-UI-004 | Accept: A spawn trap of each kind index 0..31 is accepted or refused with a reason; none
+  fails silently. | Matrix: no row yet
 - [x] **SB-ENEMY-018** A group lives for N seconds (`until.seconds`) or until the porter is R m away (`until.far`), or
   to the run's end.
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (until.seconds);
@@ -242,7 +240,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Matrix: yes
 - [ ] **SB-ENEMY-019** A beaten group comes back after N seconds, at most M times (`respawn`).
   Built not live (value 2, size S) | 560b4b6; game-free tests only | Depends on: SB-ENEMY-018 | Accept: A MULE group
-  killed once is placed again 10 s later. | Matrix: needs `killgroup` (proposed row)
+  killed once is placed again 10 s later. | Matrix: yes
 - [x] **SB-ENEMY-020** A trap sends waves: the group again every N seconds, M times.
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (three waves of titans 20
   s apart, each ready in 182-241 ms) | Depends on: SB-ENEMY-012 | Accept: With wave.count=3 wave.every=20 three groups
@@ -411,9 +409,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 ## Movement, routes and targeting
 
 - [ ] **SB-PATH-001** A patrol route is recorded by walking it (`r1`..`r16`), with mode loop, pingpong or once.
-  Built not live (value 3, size S) | docs/players/strandbox.md#recording-a-line; 628c0a7; game-free tests only | Depends
-  on: SB-PLACE-001 | Accept: A route walked for 60 m is kept in the draft with at least 2 points. | Matrix: needs
-  `jobdoc` (proposed row)
+  Built not live (value 3, size S) | docs/players/strandbox.md#recording-a-line; 628c0a7; game-free tests only |
+  Depends on: SB-PLACE-001 | Accept: A route walked for 60 m is kept in the draft with at least 2 points. | Matrix:
+  yes
 - [x] **SB-PATH-002** MULEs, Demens and soldiers walk a drawn route by the game's forced destination.
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (walking kinds on a
   route); 74797a2 | Depends on: SB-PATH-001 | Accept: A soldier on a 4-point loop is within 5 m of each point in turn
@@ -456,13 +454,13 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   `spawnmembers`
 - [ ] **SB-PATH-013** A route is drawn by dropping nodes one at a time (waypoints), not only by recording a walk.
   Not started (value 2, size S) | none | Depends on: SB-PATH-001 | Accept: Four nodes dropped give a route of four
-  points. | Matrix: needs `jobdoc`
+  points. | Matrix: no row yet
 - [ ] **SB-PATH-014** A route's nodes can be moved, inserted and deleted.
-  Not started (value 2, size M) | none | Depends on: SB-PATH-013, SB-PLACE-017 | Accept: A deleted node leaves the route
-  one point shorter. | Matrix: needs `jobdoc`
+  Not started (value 2, size M) | none | Depends on: SB-PATH-013, SB-PLACE-017 | Accept: A deleted node leaves the
+  route one point shorter. | Matrix: no row yet
 - [ ] **SB-PATH-015** A route is drawn on the map view.
   Not started (value 1, size L) | none | Depends on: SB-UI-006 | Accept: A route drawn on the map is in the draft with
-  the drawn points (+-2 m). | Matrix: needs `jobdoc`
+  the drawn points (+-2 m). | Matrix: no row yet
 - [ ] **SB-PATH-016** Soldiers walk a drawn route on a patrol path of the mod's own, made with it (no loaded world path
   borrowed).
   Built not live (value 3, size M) | mod/patrolpath.h; game-free tests only (lab only until run live) | Depends on:
@@ -570,7 +568,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-CARGO-016** Beat a trap: the job finishes once a spawn trap's groups are all beaten (`defeat`).
   Built not live (value 3, size S) | 560b4b6; catcher traps' defeat ran live 2026-11-23 (VERIFICATION.md#jobs (live
   2026-11-23)); spawn traps game-free tests only | Depends on: SB-ENEMY-019 | Accept: A job whose stage needs trap t1
-  beaten finishes once its group is killed. | Matrix: needs `killgroup` (proposed row)
+  beaten finishes once its group is killed. | Matrix: yes (its job file is still to be written)
 
 ## Weather, time and BT areas
 
@@ -632,7 +630,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Accept: Dropping a case below the count fires t1. | Matrix: needs `porterstate`
 - [ ] **SB-TRIG-009** A trigger fires when another trap is cleared (every group beaten, waves and respawns included).
   Built not live (value 3, size S) | 560b4b6; game-free tests only | Depends on: SB-CARGO-016 | Accept: Killing trap
-  t1's group fires t2. | Matrix: needs `killgroup` (proposed row)
+  t1's group fires t2. | Matrix: yes (its job file is still to be written)
 - [ ] **SB-TRIG-010** Who sets a trigger off: the first runner, each runner, all runners inside, the team.
   Built not live (value 2, size M) | jobs.md#triggers-and-actions (format; Strandbox writes first only) | Depends on:
   SB-MODE-001 | Accept: With who=each a message fires once per member in a two-copy convoy. | Matrix: needs `copy2`
@@ -641,14 +639,14 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   | Accept: A trigger with three actions posts all three. | Matrix: yes
 - [ ] **SB-TRIG-012** Several stages, each with its own objectives, made in Strandbox.
   Not started (value 3, size M) | format has 1..32 stages; Strandbox keeps one managed stage | Depends on: none |
-  Accept: A draft with two stages is valid and the runner reports stages 2. | Matrix: needs `jobdoc`, `edit stage`
-  (proposed row)
+  Accept: A draft with two stages is valid and the runner reports stages 2. | Matrix: needs `edit stage` (proposed
+  row)
 - [ ] **SB-TRIG-013** Conditions combine (all of, any of, not): "in area a1 and trap t1 cleared".
   Not started (value 2, size M) | none | Depends on: SB-TRIG-009 | Accept: The combined trigger fires only when both
   hold. | Matrix: yes
 - [ ] **SB-TRIG-014** Counters: "N of M members beaten", items collected, laps.
   Not started (value 2, size M) | boss-trap-options.md (`defeat` count N) is the first | Depends on: SB-CARGO-016 |
-  Accept: A trigger on 2 of 3 beaten fires after the second kill. | Matrix: needs `killgroup`
+  Accept: A trigger on 2 of 3 beaten fires after the second kill. | Matrix: no row yet
 - [ ] **SB-TRIG-015** A random choice among actions (one of N traps).
   Not started (value 1, size S) | none | Depends on: SB-TRIG-011 | Accept: Over 20 runs each of two choices fires at
   least twice. | Matrix: no
@@ -667,7 +665,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 
 - [x] **SB-TEST-001** A dry run of the draft alone, started by itself with a 5 s countdown at the start.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: A
-  one-checkpoint draft's dry run finishes. | Matrix: needs `lastrun` (proposed row)
+  one-checkpoint draft's dry run finishes. | Matrix: yes
 - [ ] **SB-TEST-002** In test mode the porter is teleported to the start.
   Built not live (value 3, size S) | docs/players/strandbox.md#dry-run; the live loop used its own teleport: unknown |
   Depends on: none | Accept: After **Go to the start** the porter is within 5 m of the start. | Matrix: needs
@@ -730,7 +728,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   to 60 % in copy A reads at most 61 % in copy B within 2 s. | Matrix: needs `copy2`
 - [ ] **SB-MODE-009** A trap cleared or timed out in one game is cleared or given back in all.
   Built not live (value 3, size S) | 8e4ad8c (TrapCleared, TrapGone); game-free tests only | Depends on: SB-MODE-007 |
-  Accept: Killing the group in copy A leaves none alive in copy B within 2 s. | Matrix: needs `copy2`, `killgroup`
+  Accept: Killing the group in copy A leaves none alive in copy B within 2 s. | Matrix: needs `copy2`
 - [ ] **SB-MODE-010** A convoy trap's members stand in the same places in every game (owner says, the others follow).
   Built not live (value 3, size L) | 033e469 (trapsteer); game-free tests only; server rule `enemies` | Depends on:
   SB-MODE-007 | Accept: A MULE moved 20 m in the owner's copy is within 3 m of the same place in the other copy within 2
@@ -759,34 +757,34 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 
 - [x] **SB-SHARE-001** The draft is saved to a file (`jobs\draft-NAME.dsjob.json`).
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: Save writes
-  the file; loading it by name gives the same digest. | Matrix: needs `jobdoc` (proposed row)
+  the file; loading it by name gives the same digest. | Matrix: yes
 - [ ] **SB-SHARE-002** A saved draft is opened again from the Job page.
   Built not live (value 3, size S) | docs/players/strandbox.md#save-copy-and-publish; live unknown | Depends on:
   SB-SHARE-001 | Accept: Opening the saved draft gives the same digest. | Matrix: yes
 - [x] **SB-SHARE-003** The `DSJ1-` string is copied to the clipboard and a file.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: Copy then
-  open from the paste gives the same digest. | Matrix: needs `jobdoc`
+  open from the paste gives the same digest. | Matrix: no row yet
 - [ ] **SB-SHARE-004** A `DSJ1-` string from the clipboard is opened as a draft.
   Built not live (value 3, size S) | docs/players/strandbox.md#opening-strandbox; live unknown | Depends on:
-  SB-SHARE-003 | Accept: As SB-SHARE-003. | Matrix: needs `jobdoc`
+  SB-SHARE-003 | Accept: As SB-SHARE-003. | Matrix: no row yet
 - [x] **SB-SHARE-005** The draft is published to the server with the job token.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: After publish
   the draft has the server's id. | Matrix: yes
 - [ ] **SB-SHARE-006** Publishing again makes a new version; the server keeps 20.
   Built not live (value 2, size S) | world jobs tests; live unknown | Depends on: SB-SHARE-005 | Accept: A second
-  publish of the same draft keeps the id and raises the version. | Matrix: needs `jobdoc`
+  publish of the same draft keeps the id and raises the version. | Matrix: no row yet
 - [ ] **SB-SHARE-007** Someone else's job is forked and published as the player's own.
   Built not live (value 2, size S) | docs/players/strandbox.md#save-copy-and-publish; live unknown | Depends on:
-  SB-SHARE-005 | Accept: A forked job has forked_from and no id. | Matrix: needs `jobdoc`
+  SB-SHARE-005 | Accept: A forked job has forked_from and no id. | Matrix: no row yet
 - [x] **SB-SHARE-008** The job board in the game: community and story jobs, load, start, board, like.
-  Live-proven (value 3, size M) | VERIFICATION.md#jobs (live 2026-11-23) | Depends on: none | Accept: Opening the board
-  lists at least the published job. | Matrix: needs `boardstate`
+  Live-proven (value 3, size M) | VERIFICATION.md#jobs (live 2026-11-23) | Depends on: none | Accept: Opening the
+  board lists at least the published job. | Matrix: no row yet
 - [x] **SB-SHARE-009** The launcher's Jobs tab: browse, copy and import, like, queue for the next launch.
   Live-proven (value 2, size M) | VERIFICATION.md#launcher-jobs-tab | Depends on: none | Accept: Covered by the
   launcher's own checks (not a game read). | Matrix: no
 - [ ] **SB-SHARE-010** A web editor on the dashboard's map for polygons, checkpoints and routes.
-  Designed (value 1, size L) | docs/ROADMAP.md#jobs-and-strandbox | Depends on: none | Accept: A job made on the web map
-  opens in Strandbox with the same digest. | Matrix: needs `jobdoc`
+  Designed (value 1, size L) | docs/ROADMAP.md#jobs-and-strandbox | Depends on: none | Accept: A job made on the web
+  map opens in Strandbox with the same digest. | Matrix: no row yet
 - [ ] **SB-SHARE-011** Jobs travel over an OpenStrand link to linked servers.
   Not started (value 1, size M) | jobs.md#interfaces-as-built-the-server ("Not done") | Depends on: SB-SHARE-005 |
   Accept: A job published on server A is listed on linked server B. | Matrix: no
@@ -796,19 +794,19 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   marked track-only and not ranked on a public preset. | Matrix: no
 - [ ] **SB-SHARE-013** The board is searched and filtered (near me, mode, length, tier, tags).
   Designed (value 2, size M) | jobs.md#sharing-and-browsing (sort new, runs, likes, near; mode filter built) | Depends
-  on: SB-SHARE-008 | Accept: Near me lists jobs by start distance. | Matrix: needs `boardstate`
+  on: SB-SHARE-008 | Accept: Near me lists jobs by start distance. | Matrix: no row yet
 - [ ] **SB-SHARE-014** Players rate, comment on and report community jobs.
   Not started (value 1, size M) | moderation is a public-release item (docs/ROADMAP.md#before-a-public-release) |
   Depends on: SB-SHARE-008 | Accept: A report reaches the owner's view. | Matrix: no
 - [ ] **SB-SHARE-015** The author sees a job's versions and opens an older one.
-  Not started (value 1, size S) | none | Depends on: SB-SHARE-006 | Accept: Opening version 1 of a job with two versions
-  gives version 1's digest. | Matrix: needs `jobdoc`
+  Not started (value 1, size S) | none | Depends on: SB-SHARE-006 | Accept: Opening version 1 of a job with two
+  versions gives version 1's digest. | Matrix: no row yet
 - [ ] **SB-SHARE-016** Before starting, a job shows its route and places on the map and a short preview.
   Not started (value 2, size M) | none | Depends on: SB-UI-006 | Accept: The board's detail lists route length, traps
-  and tier. | Matrix: needs `boardstate`
+  and tier. | Matrix: no row yet
 - [ ] **SB-SHARE-017** A story entry opened in Strandbox gets rules and triggers on top.
   Designed (value 2, size M) | jobs.md#kind; jobs.md#4-the-editor-in-the-game (Catalogue page) | Depends on:
-  SB-CARGO-010 | Accept: A story job with a time limit added saves and runs with the limit. | Matrix: needs `jobdoc`
+  SB-CARGO-010 | Accept: A story job with a time limit added saves and runs with the limit. | Matrix: no row yet
 
 ## Interface in the game
 
@@ -833,7 +831,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   | Depends on: none | Accept: The map shows one icon per placed item. | Matrix: needs `mapstate`
 - [ ] **SB-UI-007** Items are placed and moved from the map view.
   Not started (value 2, size L) | none | Depends on: SB-UI-006, SB-PLACE-017 | Accept: An item placed on the map is in
-  the draft at the map point (+-5 m). | Matrix: needs `jobdoc`, `mapstate`
+  the draft at the map point (+-5 m). | Matrix: needs `mapstate`
 - [ ] **SB-UI-008** Placed items carry a label in the world (kind, count, trigger number).
   Not started (value 2, size M) | HUD markers exist without item labels; player name tags exist | Depends on:
   SB-PLACE-005 | Accept: Each marker reports its label text. | Matrix: needs `hudstate`
@@ -845,8 +843,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   The panel line matches the `spawned` room for each kind. | Matrix: no
 - [x] **SB-UI-011** The spawn mode costs at most about 1.2 GB more memory.
   Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (+0.9 to 1.15 GB for
-  every kind) | Depends on: SB-ENEMY-012 | Accept: Memory after spawn mode is at most 1.3 GB above before it. | Matrix:
-  needs `memstate`
+  every kind) | Depends on: SB-ENEMY-012 | Accept: Memory after spawn mode is at most 1.3 GB above before it. |
+  Matrix: yes
 - [x] **SB-UI-012** A full showcase scene stays above 30 frames a second.
   Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (40-55 fps with 21
   groups) | Depends on: SB-ENEMY-010 | Accept: Frame time stays below 33 ms over 60 s with 21 groups alive. | Matrix:
@@ -904,36 +902,36 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   off, the follower's copy is not moved. | Matrix: needs `copy2`, `spawnmembers`
 - [ ] **SB-SAFE-011** An author or the server's owner removes a published job.
   Built not live (value 1, size S) | jobs.md#api (`job-remove`); live unknown; no Strandbox row | Depends on:
-  SB-SHARE-005 | Accept: A removed job is not listed. | Matrix: needs `boardstate`
+  SB-SHARE-005 | Accept: A removed job is not listed. | Matrix: no row yet
 - [ ] **SB-SAFE-012** One row removes everything the editor or a dry run placed.
   Designed (value 3, size S) | lab `despawn all`; boss-trap-options.md#strandbox-menu ("despawn now") | Depends on:
   SB-ENEMY-015 | Accept: After the row no group is alive. | Matrix: needs `edit clear` (proposed row)
 
 ## Read commands the matrix needs
 
-These reads, verbs and harness parts do not exist yet. Each prints state as one line with a fixed prefix and JSON, like
-`bossstate`. Ordered by how many items wait for them.
+These reads, verbs and harness parts do not exist yet, except those marked built. Each prints state as one line with
+a fixed prefix and JSON, like `bossstate`. Ordered by how many items waited for them.
 
 | Read | Prints | Items |
 |---|---|---|
 | `spawnmembers KEY` or `spawnmembers tag K` | Each member of a group: actor id, position, distance to its home and to the porter, yaw, life (current, full), AI state (asleep, awake, alert, target), weapon id, speed multiplier, MuleType, route points visited. JSON after `SPAWNMEMBERS`. | 25 |
-| `jobdoc` | The open draft's canonical JSON, its format and digest. JSON after `JOBDOC`. | 25 |
+| `jobdoc` | The open draft's canonical JSON, its format and digest. JSON after `JOBDOC`. Built 2026-11-26 (`JOBDOC {json}`: `format`, `digest`, `valid`, `errors`, the document under `doc`; docs/reference/features/strandbox.md). | 25 |
 | `copy2, copy3` | Not a read: two or three copies driven by one matrix row, with each read taken per copy (the convoy rows). | 19 |
 | `porterstate` | The porter: position, blood (current, full), stamina, battery, down, caught (and whether caught was seen since the last read), annihilations counted, carried cases, riding. JSON after `PORTER`. | 12 |
-| `killgroup KEY` or `killgroup tag K` | Lab: kill every member of a group as a beating would, so `cleared`, `defeat` and `respawn` are checked without a fight. | 5 |
+| `killgroup KEY` or `killgroup tag K` | Lab: kill every member of a group as a beating would, so `cleared`, `defeat` and `respawn` are checked without a fight. Built 2026-11-26 (also `killgroup trap ID`: the members given back by their family's own release, the group counted beaten by the registry; not the game's death path; docs/reference/features/spawn-registry.md). | 5 |
 | `structstate X Y R [mark]` | Structures within R m: type, id, owner (the job or the player), level, shown place and tilt, in tar, durability, changed since `mark`. Built 2026-11-26 (`STRUCTSTATE` rows, docs/reference/features/spawn-registry.md). | 5 |
-| `boardstate` | The in-game job board page: open, rows (id, name, mode), the selected row. | 4 |
+| `boardstate` | The in-game job board page: open, rows (id, name, mode), the selected row. Built 2026-11-26 (`BOARDSTATE {json}`; docs/reference/features/jobs.md). | 4 |
 | `edit redo, edit stage, edit dry from, edit clear` | Not reads: Strandbox edit verbs the rows post. | 4 |
 | `savecheck` | A digest of the save written now, without the clock (a check in the harness is enough). | 2 |
 | `perfstate` | Frame time over the last N s (mean, 95th percentile) and caption shows counted. | 2 |
 | `mapstate` | Icons the mod placed on the game's map. | 2 |
 | `cargostate X Y R` | Cargo lying within R m: item, id, owner (the job or not). | 2 |
-| `lastrun` | The last run's outcome, time, reason and verdict, kept after the job is unloaded (a dry run unloads 3 s after its end). JSON after `LASTRUN`. | 1 |
+| `lastrun` | The last run's outcome, time, reason and verdict, kept after the job is unloaded (a dry run unloads 3 s after its end). JSON after `LASTRUN`. Built 2026-11-26 (docs/reference/features/jobs.md). | 1 |
 | `handsstate` | Hands and the hunter crowd a group made, and the ghost's actor: present or gone. | 1 |
 | `vehiclestate X Y R` | Vehicles within R m: kind, id, owner. | 1 |
 | `campstate` | Loaded MULE camps: id, alarm state. | 1 |
 | `hudstate` | HUD markers the mod shows: id, place, label. | 1 |
-| `memstate` | The process working set and the mod's own measure, in MB. | 1 |
+| `memstate` | The process working set and the mod's own measure, in MB. Built 2026-11-26 (`MEMSTATE {json}`; `memstate mark` sets the point `since_mark_mb` measures from; docs/reference/features/spawn-registry.md). | 1 |
 | `gameover` | Lab: a Game Over on demand (the porter killed), for the crash guards. | 1 |
 | `aimpoint` | Where the camera's centre ray meets the ground (needs a camera-ray research first). | 1 |
 | `routelog` | A titan's route points reached, in order (or `spawnmembers` for bosses). | 1 |
@@ -971,8 +969,9 @@ In order of player value and dependency; each step makes the steps after it test
 
 ## Summary
 
-Counts per status, as of 2026-11-26: 232 items. 85 have a matrix row on today's
-reads (35 of them need job files the matrix writes first); 27 more have a proposed row that waits for a read.
+Counts per status, as of 2026-11-26: 232 items. 93 have a matrix row on today's
+reads (36 of them need job files the matrix writes first); 19 more have a proposed row that waits for a read, and
+SB-PLACE-003 one that waits for its feature.
 
 | Area | Live-proven | Built not live | Designed | Not started | Needs research | All |
 |---|---|---|---|---|---|---|
