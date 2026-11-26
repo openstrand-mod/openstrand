@@ -12,8 +12,8 @@ namespace sr=mod::spawnreg;
 namespace {
 int failures=0;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"labreads oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
-std::map<std::string,std::string> words(const std::string& line){
-    std::map<std::string,std::string> m;auto p=mod::mstate::parseLine(line,"KILLGROUP");if(!p)return m;for(auto& [k,v]:*p)m[k]=v;return m;}
+std::map<std::string,std::string> words(const std::string& line,const char* prefix="KILLGROUP"){
+    std::map<std::string,std::string> m;auto p=mod::mstate::parseLine(line,prefix);if(!p)return m;for(auto& [k,v]:*p)m[k]=v;return m;}
 // A spawner whose members stay until released (a beating in the game: the members gone without a release).
 struct Fake {
     std::set<uint64_t> in;uint64_t next=100;unsigned releases=0;
@@ -49,12 +49,31 @@ void lines(){
           &&!parseKill("killgroup 3 4 S","S")&&!parseKill("killgroup 3","S"));
     {auto m=parseMem("memstate S","S");CHECK(m&&!*m);m=parseMem("memstate mark S","S");CHECK(m&&*m);CHECK(!parseMem("memstate now S","S")&&!parseMem("memstate","S"));}
 }
+// lifestate: what the registry reads of each member's life, a group's verdict and how it was beaten.
+void lifestate(){
+    {auto a=parseLife("lifestate 3 S","S");CHECK(a&&a->by==KillAsk::Key&&a->n==3);a=parseLife("lifestate tag 7 S","S");CHECK(a&&a->by==KillAsk::Tag&&a->n==7);
+     CHECK(!parseLife("killgroup 3 S","S")&&!parseLife("lifestate S","S")&&!parseKill("lifestate 3 S","S"));}
+    namespace lf=sr::life;
+    Run t;const uint32_t k=t.place("spawn mule 2 1176 336 151 tag 40");CHECK(k);t.steps(60);CHECK(t.state(k)==sr::State::Alive);
+    auto seen=[](uint32_t id,uint32_t state,bool live=true){LifeSeen m;m.id=id;m.actor=0x5000+id;m.body=lf::Body::MuleClass;m.read.live=live;m.read.read=live;m.read.state=state;m.hp=state==3?0.f:300.f;return m;};
+    LifeGroup lg;lg.group=&t.r.groups().at(k);lg.lives=true;lg.members={seen(1,3),seen(2,1)};
+    auto ls=lifeLines("tag 40",{lg});CHECK(ls.size()==4);
+    auto m0=words(ls[0],"LIFESTATE"),m1=words(ls[1],"LIFESTATE"),g=words(ls[2],"LIFESTATE"),e=words(ls[3],"LIFESTATE");
+    CHECK(m0["row"]=="member"&&m0["id"]=="1"&&m0["actor"]=="0x5001"&&m0["body"]=="mule"&&m0["state"]=="3"&&m0["life"]=="dead"&&m0["fallen"]=="1");
+    CHECK(m1["life"]=="standing"&&m1["fallen"]=="0");
+    CHECK(g["row"]=="group"&&g["key"]==std::to_string(k)&&g["kind"]=="mule"&&g["lives"]=="read"&&g["standing"]=="1"&&g["fallen"]=="1"&&g["beaten"]=="0"&&g["by"]=="none"&&g["down"]=="beaten");
+    CHECK(e["row"]=="end"&&e["ask"]=="tag_40"&&e["groups"]=="1");
+    // Not live (freed, or reused by another actor): removed, fallen, its state not shown.
+    lg.members={seen(3,1,false)};ls=lifeLines("x",{lg});m0=words(ls[0],"LIFESTATE");CHECK(m0["life"]=="removed"&&m0["fallen"]=="1"&&m0["state"]=="-");
+    // killgroup's beating reads `by=gone`.
+    kill(t.r,{k});t.steps(1);lg.group=&t.r.groups().at(k);lg.members.clear();g=words(lifeLines("x",{lg})[0],"LIFESTATE");CHECK(g["beaten"]=="1"&&g["by"]=="gone");
+}
 void killgroup(){
     // A lab group with one respawn: killed, it is beaten at the next step and placed again 10 s later.
     {Run t;const uint32_t k=t.place("spawn mule 1 1176 336 151 tag 33 respawn.times=1 respawn.seconds=10");CHECK(k);t.steps(60);CHECK(t.state(k)==sr::State::Alive);
      KillAsk a;a.by=KillAsk::Tag;a.n=33;const auto keys=killKeys(t.r.groups(),a,33);CHECK(keys.size()==1&&keys[0]==k);
      const auto v=kill(t.r,keys);CHECK(v.size()==1&&v[0].result=="released"&&t.f.in.empty());
-     t.steps(1);const auto& g=t.r.groups().at(k);CHECK(g.state==sr::State::Gone&&g.beaten);
+     t.steps(1);const auto& g=t.r.groups().at(k);CHECK(g.state==sr::State::Gone&&g.beaten&&!g.byLife);   // killgroup: beaten as gone, not by life
      auto ls=killLines(askText(a),v);CHECK(ls.size()==2);
      auto w=words(ls[0]);CHECK(w["row"]=="group"&&w["key"]==std::to_string(k)&&w["kind"]=="mule"&&w["owner"]=="tag:33"&&w["state"]=="alive"&&w["members"]=="1"&&w["result"]=="released"&&w["why"]=="-");
      auto e=words(ls[1]);CHECK(e["row"]=="end"&&e["ask"]=="tag_33"&&e["groups"]=="1"&&e["killed"]=="1"&&e["method"]=="released_as_beaten"&&e["death"]=="not_native");
@@ -127,7 +146,7 @@ void memstate(){
 }
 }
 int main(){
-    gate();lines();killgroup();jobdoc();boardstate();memstate();
+    gate();lines();killgroup();lifestate();jobdoc();boardstate();memstate();
     if(failures){std::fprintf(stderr,"%d labreads failures\n",failures);return 1;}
     std::puts("labreads tests passed");return 0;
 }
