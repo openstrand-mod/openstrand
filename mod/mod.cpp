@@ -161,6 +161,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "bossplace.h"
 #include "mstate.h"
 #include "tarstructs.h"
+#include "labreads.h"
 #include "hotload_host.h"
 #include "trapsteer.h"
 #include "bosstrap.h"
@@ -2216,6 +2217,7 @@ struct Runtime final:ds::Transport {
     }
 #include "mstate_glue.inc"
 #include "tarstructs_glue.inc"
+#include "labreads_glue.inc"
     bool arenaKept(uint8_t type){
         for(const auto& k:farState.kept)if(k.type==int(type)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;
         return false;}
@@ -5531,7 +5533,7 @@ struct Runtime final:ds::Transport {
             std::string why;
             if(const auto* x=jobGlue->runner();x&&(x->state()==mod::jobs::State::Running||x->state()==mod::jobs::State::Suspended||x->state()==mod::jobs::State::Held))why="a job is under way";
             else if(!jobGlue->load(r.text,"",jobFacts(),&why)){}
-            else{editorDry=true;editorDryEnd=0;for(auto& l:jobGlue->takeLog())note(l.c_str());for(auto& l:jobGlue->takeLines())jobSay(l);break;}
+            else{editorDry=true;editorDryEnd=0;jobGlue->markDry();for(auto& l:jobGlue->takeLog())note(l.c_str());for(auto& l:jobGlue->takeLines())jobSay(l);break;}
             editor->dryRunOver("not started: "+why);break;}
         case E::Back:
             if(editorDry){jobGlue->abandon("dry run stopped",now);jobGlue->unload();editorDry=false;editorDryEnd=0;note("STRANDBOX dry run stopped\n");}
@@ -10176,6 +10178,11 @@ struct Runtime final:ds::Transport {
                 if(auto m=mod::mstate::parseMembers(text,mod::runStamp()))runSpawnMembers(*m);
                 if(mod::mstate::parsePorter(text,mod::runStamp()))runPorterState();
                 if(auto a=mod::tarstructs::parse(text,mod::runStamp()))runStructState(*a);
+                if(auto k=mod::labreads::parseKill(text,mod::runStamp()))runKillGroup(*k);
+                if(mod::labreads::parseWord(text,mod::runStamp(),"lastrun"))runLastRun();
+                if(mod::labreads::parseWord(text,mod::runStamp(),"jobdoc"))runJobDoc();
+                if(mod::labreads::parseWord(text,mod::runStamp(),"boardstate"))runBoardState();
+                if(auto m=mod::labreads::parseMem(text,mod::runStamp()))runMemState(*m);
                 if(auto n=mod::multitarget::parseInfo(text,mod::runStamp())){
                     if(config.puppetProbe&&!cargoCommand.empty())runTargetInfo(*n);else note("TARGETINFO refused: needs puppet_probe (the lab's command files)\n");}
                 if(auto a=mod::multitarget::parseTarget(text,mod::runStamp()))runAiTarget(*a,gameContext);
