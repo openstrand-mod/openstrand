@@ -5,8 +5,6 @@
     // taken out (bossapi::removeSpheresAt, as tickPlacedSpheres does for placed fights). Nothing here changes a spawner.
     mod::mstate::Timings mstateTimes;mod::mstate::Reset mstateReset;uint64_t mstateAt=0;uint32_t mstateRowFrom=1;
     mod::mstate::PorterWatch porterWatch;   // porterstate: a catch seen between reads, Game Overs counted
-    // The patrol nodes each walking member reached (spawnmembers `visited`): its walker's next node, each change a node reached.
-    struct MstateVisit {size_t next=0;std::set<size_t> reached;};std::map<uint64_t,MstateVisit> mstateVisits;
     // Members of a group still in the world: a boss whose fight is not gone yet (the registry's release asks the Director,
     // which ends the fight over the next ticks); every other family gives its members back within the release.
     uint32_t mstatePresent(const mod::spawnreg::Group& g){
@@ -58,10 +56,7 @@
                     const auto mp=mod::patrolpath::readMemberPatrol(*sampler,sampler->base,a);
                     if(mp.activePath&&mp.node&&patrolPaths.isOurs(mp.activePath))patrolVisits.observe(a,*mp.node);}}}
 #endif
-        for(const auto& [key,ws]:walkers)for(const auto& w:ws){if(!w.actor||w.patrol.nodes.empty())continue;
-            auto it=mstateVisits.find(w.actor);
-            if(it==mstateVisits.end()){mstateVisits[w.actor].next=w.patrol.next;continue;}
-            if(w.patrol.next!=it->second.next){it->second.reached.insert(it->second.next);it->second.next=w.patrol.next;}}
+        // Nodes reached by the forced-destination steering are counted where it advances (leashGroups, patrolVisits.steered).
         mstateTimes.observe(spawnReg.groups(),now,[this](const mod::spawnreg::Group& g){return mstatePresent(g);});
         mstateTimes.mode(spawnModeOn,spawnModeAt,mstateLoaded(),spawnModeKinds.size(),now);
         if(!mstateReset.active()||now<mstateAt)return;
@@ -72,7 +67,7 @@
         spawnRegSetup();const uint64_t now=mod::nowMs();
         mstateRowFrom=mstateReset.firstKey();   // the last row's groups: their spheres and actors are what is checked
         const uint32_t first=mod::mstate::nextKey(spawnReg.groups());const size_t n=spawnFront.releaseAll();
-        mstateReset.ask(now,first,timeoutMs);mstateAt=0;mstateVisits.clear();patrolVisits.clear();
+        mstateReset.ask(now,first,timeoutMs);mstateAt=0;patrolVisits.clear();
         patrolPaths.resetCounts();patrolBorrowed=0;patrolStalls=0;if(!patrolPaths.count())patrolBase.reset();
         note(("MRESET row=asked released="+std::to_string(n)+" first_key="+std::to_string(first)+" timeout_ms="+std::to_string(timeoutMs)+"\n").c_str());
         tickSpawnReg(now);}   // released in this frame
@@ -135,8 +130,7 @@
         {const auto mp=mod::patrolpath::readMemberPatrol(*sampler,sampler->base,actor);
          if(const auto lbl=patrolPaths.ownerLabel(mp))m.path=*lbl;
          if(mp.node)m.node=int64_t(*mp.node);}
-        if(const auto v=patrolVisits.visited(actor))m.visited=*v;
-        else if(auto v=mstateVisits.find(actor);v!=mstateVisits.end())m.visited=int64_t(v->second.reached.size());
+        if(const auto v=patrolVisits.visited(actor))m.visited=*v;   // the game's patrol and the steering, each node once
         uint64_t cfg=0;
         if(sampler->read(actor+sr::ActorUnitConfig,&cfg,8)&&cfg){m.life=f32(actor+sr::ActorLife);m.lifeFull=f32(cfg+sr::ConfigMaxLife);
             auto t=walkTold.find(key);const uint64_t from=t!=walkTold.end()&&t->second.config&&uint64_t(t->second.config)==cfg&&t->second.from?t->second.from:cfg;
@@ -157,9 +151,9 @@
         if(w!=walkers.end()){for(const auto& x:w->second)if(x.actor==actor){
                 const std::string aware=g.p.options.get("target")=="none"?std::string("calm"):g.p.options.get("aware");
                 m.aware=x.asleep?"calm":x.aware&&aware=="alert"?"alert":x.aware&&aware=="calm"?"woken":"normal";
-                if((!ownsPath||x.nativeStalled)&&!x.patrol.nodes.empty())m.steer=int64_t(x.patrol.next);
-                m.patrol=ms::patrolOf(ownsPath,x.nativeStalled,!patrolPaths.fallbackReason(key).empty());
-                m.held=g.p.behaviour==sr::Behaviour::Hold&&(ownsPath||!x.patrol.nodes.empty())?1:0;}}
+                if(x.steering&&!x.patrol.nodes.empty())m.steer=int64_t(x.patrol.next);   // only while the forced destination drives it
+                m.patrol=ms::patrolOf(ownsPath,x.nativeStalled,!patrolPaths.fallbackReason(key).empty(),x.leashed,x.engaged);
+                m.held=g.p.behaviour==sr::Behaviour::Hold&&!x.engaged&&(ownsPath||!x.patrol.nodes.empty())?1:0;}}
         else{m.aware="normal";if(ownsPath&&g.p.behaviour==sr::Behaviour::Hold)m.held=1;
             m.patrol=ms::patrolOf(ownsPath,false,!patrolPaths.fallbackReason(key).empty());}
 #else
