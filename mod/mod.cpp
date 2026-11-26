@@ -5303,11 +5303,12 @@ struct Runtime final:ds::Transport {
         if(!jobGlue)return;
         auto& g=*jobGlue;
         if(commandWaiting(jobCommand)){
-            std::istringstream in(takeCommand(jobCommand,"job"));std::vector<std::string> w;for(std::string x;in>>x;)w.push_back(x);
+            const std::string text=takeCommand(jobCommand,"job");
+            std::istringstream in(text);std::vector<std::string> w;for(std::string x;in>>x;)w.push_back(x);
             if(w.size()<2||w.back()!=mod::runStamp())note("JOB ignored command for another process\n");
             else if(w[0]=="load"&&(w.size()==3||w.size()==4))jobLoad(w[1],w.size()==4?w[2]:std::string());
             else if(w[0]=="go"&&w.size()==2){auto no=g.go(now,crowd&&crowd->client().online());if(!no.empty()){note(("JOB not started together: "+no+"\n").c_str());jobSay("Not started: "+no+".");}}
-            else if(w[0]=="edit"&&w.size()>=3){std::string e;for(size_t i=1;i+1<w.size();++i){if(!e.empty())e+=' ';e+=w[i];}strandboxEdit(e,now);}
+            else if(w[0]=="edit"&&w.size()>=3){if(auto e=mod::commands::arguments(text,"edit",mod::runStamp()))strandboxEdit(*e,now);}
             else if(w[0]=="abandon"&&w.size()==2)g.abandon("stopped by the player",now);
             else if((w[0]=="shove"||w[0]=="battery")&&w.size()==2){auto no=jobShove(now,w[0]=="battery");note(("JOB hostile "+w[0]+(no.empty()?" asked\n":" not sent: "+no+"\n")).c_str());if(!no.empty())jobSay("No "+w[0]+": "+no+".");}
             else if(w[0]=="unload"&&w.size()==2){g.abandon("unloaded",now);g.unload();note("JOB unloaded\n");}

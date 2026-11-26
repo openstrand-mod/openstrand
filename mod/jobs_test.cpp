@@ -519,6 +519,24 @@ static void trapOptions(){
      // The spawn line carries the route's points in the registry's one format (route.mode, route.points in game axes).
      const Action& a=k.triggers[0].actions[0];const auto l=mod::jobaction::line(a,0,9,&k.paths);
      CHECK(l&&l->text.find(" move.mode=route move.route=r1 route.mode=pingpong route.points=")!=std::string::npos);}
+    // Player names survive the option words, job JSON, paste strings and action command serializer.
+    for(const std::string name:{"Tom", "Tom D", "Tom  D", "A\"B", "A=B", "A\\B", "Zoë 山", "😀 D", "-", "-1"}){
+        Options o;CHECK(mod::trapopts::put(o,"games","player").empty());CHECK(mod::trapopts::put(o,"player",name).empty());
+        const auto parsedJob=parse(optionsJob(mod::trapopts::json(o)));CHECK(parsedJob);if(!parsedJob)continue;const Job& k=*parsedJob;
+        CHECK(k.triggers[0].actions[0].options.get("player")==name);
+        const auto back=must(canonical(k));CHECK(back.triggers[0].actions[0].options==o&&digestHex(back)==digestHex(k));
+        const auto paste=decodePaste(encodePaste(k));CHECK(paste&&paste->triggers[0].actions[0].options==o);
+        const auto cmd=mod::jobaction::line(k.triggers[0].actions[0],0,9);CHECK(cmd.has_value());
+        std::vector<std::string> words;CHECK(cmd&&mod::trapopts::splitWords(cmd->text,words));
+        Options parsed;for(const auto& w:words){bool was=false;if(w.rfind("games=",0)==0||w.rfind("player=",0)==0)CHECK(mod::trapopts::word(parsed,w,was).empty()&&was);}
+        CHECK(parsed==o);
+    }
+    for(const std::string name:std::vector<std::string>{"", " Tom", "Tom ", " ", "A\tB", "A\nB", std::string(25,'a'), std::string("A\x7f"), std::string("\xc0\xaf"), std::string("\xed\xa0\x80")}){
+        Options o;CHECK(!mod::trapopts::put(o,"player",name).empty()&&!o.has("player"));
+    }
+    {Options o;CHECK(mod::trapopts::put(o,"player",std::string(24,'a')).empty());bool was=false;
+     CHECK(mod::trapopts::word(o,"player=Old_Name-1",was).empty()&&was&&o.get("player")=="Old_Name-1");
+     CHECK(!mod::trapopts::word(o,"player=\"\"",was).empty()&&o.get("player")=="Old_Name-1");}
     // Format 2 cannot carry them.
     CHECK(refusal(replaceOnce(optionsJob("{\"weather\":\"off\"}"),"\"format\":3","\"format\":2")).find("need format 3")!=std::string::npos);
     CHECK(refusal(replaceOnce(optionsJob("{}",path),"\"format\":3","\"format\":2")).find("paths need format 3")!=std::string::npos);

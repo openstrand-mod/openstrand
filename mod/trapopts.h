@@ -11,6 +11,7 @@
 // spawn, with "not built yet: NAME=VALUE" (unbuilt below), never ignored.
 #include "assets.h"
 #include "spawnkinds.h"
+#include "../world/json.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -18,7 +19,7 @@
 #include <utility>
 #include <vector>
 namespace mod::trapopts {
-enum class Type : uint8_t { Enum, Int, Bool, Id, Name };   // Name: a player's name, 1..24 of A-Z a-z 0-9 _ - .
+enum class Type : uint8_t { Enum, Int, Bool, Id, Name };   // Name: printable UTF-8, 1..24 bytes, no edge spaces
 struct Def {
     const char* name;       // "formation", or "group.member" (written as {"group": {"member": ...}} in a job)
     Type type;
@@ -123,8 +124,20 @@ inline std::string normal(const Def& d,const std::string& v,std::string& norm){
         if(!idText(v))return name+" must be an id: 1 to 16 of a-z, 0-9, _ and -";
         norm=v;return {};
     case Type::Name:{
-        bool ok=!v.empty()&&v.size()<=24;for(char c:v)ok&=(c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.';
-        if(!ok)return name+" must be a player's name: 1 to 24 of A-Z, a-z, 0-9, _, - and .";
+        bool ok=!v.empty()&&v.size()<=24&&v.front()!=' '&&v.back()!=' ';
+        // Validate UTF-8, excluding control characters, overlong sequences and surrogate halves.
+        for(size_t i=0;ok&&i<v.size();){
+            const unsigned char c=static_cast<unsigned char>(v[i++]);uint32_t cp=c;unsigned more=0;
+            if(c>=0xc2&&c<=0xdf){cp=c&0x1f;more=1;}
+            else if(c>=0xe0&&c<=0xef){cp=c&0x0f;more=2;}
+            else if(c>=0xf0&&c<=0xf4){cp=c&7;more=3;}
+            else if(c>=0x80){ok=false;break;}
+            if(i+more>v.size()){ok=false;break;}
+            for(unsigned n=0;n<more;++n){const unsigned char t=static_cast<unsigned char>(v[i++]);if((t&0xc0)!=0x80)ok=false;cp=(cp<<6)|(t&0x3f);}
+            if(cp<0x20||(cp>=0x7f&&cp<=0x9f)||(more==1&&cp<0x80)||(more==2&&cp<0x800)||
+               (more==3&&cp<0x10000)||(cp>=0xd800&&cp<=0xdfff)||cp>0x10ffff)ok=false;
+        }
+        if(!ok)return name+" must be a player's name: 1 to 24 bytes of printable UTF-8, without leading or trailing spaces";
         norm=v;return {};}}
     return name+": unknown type";
 }
@@ -225,20 +238,66 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
     return {};
 #endif
 }
-// The lab line's words: " name=value" each.
-inline std::string words(const Options& o){std::string s;for(auto& [n,v]:o.set)s+=" "+n+"="+v;return s;}
+// Command words keep a JSON-quoted string together (a whole word, or after '='); the spelling is kept until
+// valueText decodes it. Unquoted single-word values retain their old meaning. Malformed quoting is refused.
+inline bool splitWords(const std::string& line,std::vector<std::string>& out){
+    out.clear();size_t i=0;
+    while(i<line.size()){
+        if(line[i]==' '||line[i]=='\t'||line[i]=='\r'||line[i]=='\n'){++i;continue;}
+        const size_t start=i;
+        while(i<line.size()&&line[i]!=' '&&line[i]!='\t'&&line[i]!='\r'&&line[i]!='\n'){
+            if(line[i]=='"'&&(i==start||line[i-1]=='=')){
+                const size_t quote=i++;bool closed=false;
+                while(i<line.size()){
+                    const char c=line[i++];
+                    if(c=='\\'){if(i==line.size())return false;++i;}
+                    else if(c=='"'){closed=true;break;}}
+                if(!closed)return false;
+                try{::json::parse(line.substr(quote,i-quote));}catch(const std::exception&){return false;}
+                if(i<line.size()&&line[i]!=' '&&line[i]!='\t'&&line[i]!='\r'&&line[i]!='\n')return false;
+                break;
+            }
+            ++i;
+        }
+        out.push_back(line.substr(start,i-start));
+    }
+    return true;
+}
+inline std::string valueText(const std::string& word,std::string& value){
+    if(word.empty()||word.front()!='"'){value=word;return {};}
+    try{value=::json::parse(word).string();return {};}catch(const std::exception&){return "invalid quoted option value";}
+}
+// The lab line's words: " name=value" each; quote names with the same JSON helper used by job text.
+inline std::string words(const Options& o){
+    std::string s;
+    for(auto& [n,v]:o.set){
+#ifdef MUTANT_TRAPOPT_NAME_WORDS
+        s+=" "+n+"="+v;
+#else
+        const Def* d=find(n);s+=" "+n+"="+(d&&d->type==Type::Name?::json::Value(v).dump():v);
+#endif
+    }
+    return s;
+}
 // One `name=value` word into the options: `was` false when the word has no '=' (not an option); else "" or why.
 inline std::string word(Options& o,const std::string& w,bool& was){
     const size_t eq=w.find('=');was=eq!=std::string::npos&&eq>0;
     if(!was)return {};
-    return put(o,w.substr(0,eq),w.substr(eq+1));
+    std::string value;if(auto why=valueText(w.substr(eq+1),value);!why.empty())return why;
+    return put(o,w.substr(0,eq),value);
 }
 // The job's `options` object, canonical: only the set options, in the table's order, a group's members in one object;
 // "" when none is set.
 inline std::string json(const Options& o){
     if(o.empty())return {};
     std::string s="{",open;
-    auto value=[](const Def& d,const std::string& v){return d.type==Type::Int||d.type==Type::Bool?v:"\""+v+"\"";};   // ids, names, enums: no character to escape
+    auto value=[](const Def& d,const std::string& v){
+#ifdef MUTANT_TRAPOPT_NAME_JSON
+        return d.type==Type::Int||d.type==Type::Bool?v:"\""+v+"\"";
+#else
+        return d.type==Type::Int||d.type==Type::Bool?v: ::json::Value(v).dump();
+#endif
+    };
     for(size_t i=0;i<o.set.size();++i){
         const auto& [name,v]=o.set[i];const Def* d=find(name);if(!d)continue;
         const size_t dot=name.find('.');const std::string g=dot==std::string::npos?"":name.substr(0,dot);
