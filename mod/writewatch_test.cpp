@@ -109,6 +109,40 @@ int main(){
             auto r=c.arm(a,0x10100,0,1000,"reuse");CHECK(r.slot==1u);
             CHECK(!c.arm(a,0x10002,0,1000,"misaligned").slot);
             CHECK(c.off(std::nullopt).size()==4&&c.desired().dr7==0&&!c.any());}
+        // ---- runs: `watch off` ends one; the next takes slots 0.. in order and `hit S` never reads an earlier run ----
+        {Table t;Controller c(t);Arm a;a.len=4;a.type=Type::Write;a.hits=1000;
+            CHECK(c.arm(a,0x70000,0,0,"quad body").slot==0u&&c.arm(a,0x70100,0,0,"quad actor").slot==1u);
+            t.record(1,hitAt(0x140001000,0x140002000,0x9));
+            CHECK(c.reg(1,1)==0x101u+0x9);
+            CHECK(c.off(std::nullopt).size()==2);
+            // The live ww3 sequence: three new watches, then `hit 1 rbx` before slot 1 saw anything.
+            a.type=Type::Execute;a.len=1;
+            CHECK(c.arm(a,0x142518065,0,0,"image+0x2518065").slot==0u);
+            std::string why;CHECK(!c.reg(1,1,&why)&&has(why,"before the last `watch off`"));
+            CHECK(c.arm(a,0x142518076,0,0,"image+0x2518076").slot==1u&&c.arm(a,0x14251808f,0,0,"image+0x251808f").slot==2u);
+            CHECK(!c.reg(1,1,&why)&&has(why,"slot 1 (image+0x2518076) has no hit yet"));
+            t.record(1,hitAt(0x142518076,0x1424ffa95,0x5));CHECK(c.reg(1,1)==0x101u+0x5);
+            // Within a run a cleared slot's table is kept while a fresh slot is left, and its hit still chains.
+            CHECK(c.off(1u).size()==1&&c.reg(1,1)==0x101u+0x5&&c.arm(a,0x142518090,0,0,"next").slot==3u);
+            // `watch off` with nothing armed still ends the run.
+            c.off(std::nullopt);CHECK(c.off(std::nullopt).empty()&&!c.reg(1,1,&why));
+            CHECK(!c.reg(3,1,&why)&&!c.reg(0,9,&why));
+            Table u;Controller n(u);CHECK(!n.reg(2,0,&why)&&has(why,"never armed"));}
+        // ---- the self-test: an execute watch on the frame loop's return, PASS or FAIL in its report ----
+        {auto p=parse("watch selftest T1","T1");
+            CHECK(p&&p->error.empty()&&p->verb==Verb::Arm&&p->arm.selftest&&p->arm.where.base==Base::Image&&p->arm.where.value==0x263d2ae);
+            CHECK(p->arm.type==Type::Execute&&p->arm.len==1&&p->arm.secs==SelfTestSecs&&p->arm.hits==SelfTestHits&&p->arm.where.text=="selftest");
+            CHECK(!parse("watch selftest 9 T1","T1")->error.empty());
+            Table t;Controller c(t);
+            CHECK(c.arm(p->arm,0x140000000+SelfTestRva,0,0,"selftest").slot==0u&&c.desired().dr7==dr7Bits(0,1,Type::Execute));
+            auto r=c.report(0,game());CHECK(has(r.back(),"WATCH selftest slot 0 waiting"));
+            t.record(0,hitAt(0x140000000+SelfTestRva,0x140001000,0,42));t.record(0,hitAt(0x140000000+SelfTestRva,0x140001000,0,42));
+            c.expire(6000);r=c.report(0,game());
+            CHECK(has(r.back(),"WATCH selftest slot 0 PASS")&&has(r.back(),"fired 2 times, first on thread 42"));
+            Table u;Controller d(u);d.arm(p->arm,0x140000000+SelfTestRva,0,0,"selftest");d.expire(6000);
+            r=d.report(0,game());CHECK(has(r.back(),"FAIL")&&has(r.back(),"(timeout)"));
+            CHECK(selftestVerdict(1,0,false,0,"off").find("FAIL")!=std::string::npos&&selftestVerdict(1,3,true,5,"").find("PASS")!=std::string::npos);
+            Arm plain;Table v;Controller e(v);e.arm(plain,0x80000,0,0,"plain");CHECK(!has(e.report(0,game()).back(),"selftest"));}
         // ---- aggregation: (RIP, caller), the shadow value, masks, rows ----
         {Table t;Controller c(t);Arm a;a.len=1;a.type=Type::Write;a.hits=100000;
             auto s=c.arm(a,0x30001,0x5,0,"byte");CHECK(s.slot==0u);

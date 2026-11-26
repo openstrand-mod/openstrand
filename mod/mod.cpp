@@ -2052,8 +2052,8 @@ struct Runtime final:ds::Transport {
             note(("WATCH "+std::string(w.base==ww::Base::Hunter?"hunter ":"gazer ")+std::to_string(w.index)+": actor "+mod::bosstrap::hexText(start)+" state "+std::to_string(v[w.index].state)+" at "+std::to_string(int(v[w.index].distance))+" m\n").c_str());
             break;}
         case ww::Base::Hit:{
-            const auto r=writeWatch.reg(w.index,w.reg);
-            if(!r){why="slot "+std::to_string(w.index)+" has no hit yet";return std::nullopt;}
+            const auto r=writeWatch.reg(w.index,w.reg,&why);
+            if(!r)return std::nullopt;
             start=*r;break;}
         }
         return ww::follow(start,w.steps,[this](uint64_t at,uint64_t& v){return sampler->read(at,&v,8);},why);
