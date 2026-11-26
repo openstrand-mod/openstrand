@@ -50,7 +50,7 @@ const std::vector<std::string>& keys(const std::string& row){
         {"group",{"row","group","kind","owner","state","count","alive","coming","members","x","y","z","behaviour","spread","move","target","aware","opts",
                   "ready_ms","despawn_ms","present","beaten","expired","why"}},
         {"member",{"row","group","member","kind","state","alive","x","y","z","dist","home_dist","porter_dist","life","life_full","life_pct","hp_pct","aware",
-                   "ai_alert","ai_wanted","ai_target","move","held","steer","patrol","path","node","visited","speed_pct","weather_off","encounter","dive","fly","ready_ms","despawn_ms"}},
+                   "ai_alert","ai_wanted","ai_target","move","held","steer","patrol","path","node","visited","speed_pct","weather_off","encounter","dive","fly","ready_ms","despawn_ms","walks","forced","puts"}},
         {"end",{"row","groups","members"}}};
     static const std::vector<std::string> none;
     auto it=k.find(row);return it==k.end()?none:it->second;
@@ -170,7 +170,8 @@ std::string memberLine(const Member& m,const Timings& t){
 #endif
      .put("visited",whole(m.visited)).put("speed_pct",num(m.speedPct))
      .put("weather_off",num(m.weatherOff,0)).put("encounter",num(m.encounter)).put("dive",num(m.dive,0)).put("fly",num(m.fly,0))
-     .put("ready_ms",ms(t.readyMs(m.group))).put("despawn_ms",ms(t.despawnMs(m.group)));
+     .put("ready_ms",ms(t.readyMs(m.group))).put("despawn_ms",ms(t.despawnMs(m.group)))
+     .put("walks",whole(m.walks)).put("forced",whole(m.forced)).put("puts",whole(m.puts));
     return o.line();
 }
 std::string endLine(size_t groups,size_t members){
@@ -218,6 +219,11 @@ std::string memberJson(const Member& m,const Timings& t){
     put("speed",m.speedPct?jnum(*m.speedPct/100.0,3):"null");put("speed_pct",jnum(m.speedPct));put("weapon",jint(m.weapon));put("mule_type",jint(m.muleType));
     put("weather_off",jnum(m.weatherOff));put("encounter",jnum(m.encounter));put("dive",jnum(m.dive));put("fly",jnum(m.fly));
     put("ready_ms",jms(t.readyMs(m.group)));put("despawn_ms",jms(t.despawnMs(m.group)));
+#ifndef MUTANT_MSTATE_PUTS_UNREAD
+    put("walks",jint(m.walks));put("forced",jint(m.forced));put("puts",jint(m.puts));
+#else
+    put("walks",jint(m.walks));put("forced",jint(m.forced));put("puts",m.puts?jint(m.puts):"0");   // a member not steered reads "never put there"
+#endif
     return o+"}";
 }
 std::string membersLine(const std::string& ask,const std::vector<uint32_t>& groups,const std::vector<Member>& members,const Timings& t){

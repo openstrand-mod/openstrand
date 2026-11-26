@@ -27,7 +27,7 @@
 //               ready_ms despawn_ms present beaten expired why
 //   row=member  group member kind state alive x y z dist home_dist porter_dist life life_full life_pct hp_pct aware
 //               ai_alert ai_wanted ai_target move held steer patrol path node visited speed_pct weather_off encounter dive fly
-//               ready_ms despawn_ms
+//               ready_ms despawn_ms walks forced puts
 //   row=end     groups members
 //
 // Meanings: dist the member's distance from its group's asked point; home_dist from its own point on the group's ring
@@ -46,6 +46,8 @@
 // from its hold point, steered back by the forced destination until within move.radius), engaged (move.engage and the
 // porter inside it: its own AI), refused (registration refused: forced destination), or -; steer is set exactly while
 // the forced destination drives the member (stalled, leashed, refused), visited counts nodes reached either way;
+// walks, forced, puts (a walking member the mod steers): walks started for it while it stood (switched onto its group's
+// path, spawnreg::unstick), forced destinations written, times put there (teleported); - when the mod does not steer it;
 // speed_pct its move speed read
 // back; weather_off, encounter, dive, fly the boss's private parameter and whale flags read back. opts the group's trap
 // options `name:value,...`. ready_ms from the registry's first step that saw the group to its first member in the world
@@ -123,6 +125,7 @@ struct Member {
     // spawnmembers and mstate member: the member's id, its unit's MuleType (MULE-class), the patrol nodes it reached;
     // yaw and weapon are not read yet (null).
     std::optional<int64_t> id,muleType,visited,weapon;std::optional<double> yaw;
+    std::optional<int64_t> walks,forced,puts;   // the mod's walker counters (see walks, forced, puts above)
 };
 std::string memberLine(const Member&,const Timings&);
 std::string endLine(size_t groups,size_t members);
@@ -136,7 +139,7 @@ std::string moveOf(const spawnreg::Placement&);
 // Each member: id, group, member, kind, state, alive, position [x,y,z], dist_m, home_m, porter_m, yaw, life {current,
 // full}, life_pct, hp_pct, ai (asleep, alert, awake), aware, ai_alert, ai_wanted, ai_target, move, held, steer, visited,
 // speed (the move speed multiplier), speed_pct, weapon, mule_type, weather_off, encounter, dive, fly, ready_ms,
-// despawn_ms; a value not read is null.
+// despawn_ms, walks, forced, puts; a value not read is null.
 std::string json(const std::string&);   // a JSON string
 std::string memberJson(const Member&,const Timings&);
 std::string membersLine(const std::string& ask,const std::vector<uint32_t>& groups,const std::vector<Member>&,const Timings&);

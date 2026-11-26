@@ -241,6 +241,9 @@ public:
     bool teardownGroup(const discovery::Sampler&, uint64_t base, uint32_t groupKey, const Gate&, const Api&, const Log&);
     // Marks a group as finished in `once` mode for one actor (detaches that actor so it stops at the final node).
     bool finishOnce(const discovery::Sampler&, uint32_t groupKey, uint32_t actorId, const Gate&, const Api&, const Log&);
+    // Detaches one live actor from groupKey's path (MsgDSSetPatrolPath(NULL)) when it holds it (actor+0x348): a follow
+    // member given the path only to start a walk (spawnreg::Unstick::Release). True when it no longer holds it.
+    bool release(const discovery::Sampler&, uint32_t groupKey, uint32_t actorId, const Gate&, const Api&);
 
     const OwnedPath* forGroup(uint32_t groupKey) const;
     OwnedPath* forGroupMut(uint32_t groupKey);

@@ -215,6 +215,31 @@ enum class RouteMode:uint8_t {Loop,PingPong,Once};
 // (a follower beside the porter is where it should be; a pending destination is being taken).
 constexpr double StuckM=6.0;constexpr uint64_t StuckMs=3000;
 bool putThere(double offM,uint64_t refusedSince,uint64_t nowMs);
+// Walk first. putThere is the rule only where the member cannot be given a walk (canNudge false: no patrol path API
+// outside the lab, or registration refused). Otherwise a member refusing the forced destination (not Pending, not
+// beside the porter) and over StuckM from its target is started on a walk: Nudge (the caller switches it onto its
+// group's own DSPatrolPath, patrolpath.h, made on the first need for a follow group; live 2026-11-26 SB-PATH-017: MULEs
+// switched onto a mod-owned path walk its nodes), once it has refused for NudgeAfterMs and again every NudgeEveryMs
+// while it still refuses; the next steering tick's forced destination then redirects that walk to the target. Put
+// there only beyond LostM (at once) or after GiveUpMs of refusals on end beyond StuckM. Release: a member that holds
+// the path only to start a walk (nudged; a follow group: not its patrol) is detached from it once within ArriveM of its
+// target or beside the porter (nearPorter: the forced destination's MinPorterM refusal), so the patrol does not walk
+// it off again; it stands there until it refuses again. Unknown live: whether the walk a switch starts takes the
+// forced destination (the record has only walks of the game's own plan taking it).
+constexpr double LostM=60.0;constexpr uint64_t NudgeAfterMs=1000,NudgeEveryMs=3000,GiveUpMs=15000;
+enum class Unstick:uint8_t {None,Nudge,PutThere,Release};
+struct UnstickIn {
+    double offM=0;              // from its target, on the ground plane
+    bool refused=false;         // the forced destination refused this tick (Pending is not a refusal)
+    bool nearPorter=false;      // refused because it is beside the porter (mulegoal::NearPorter)
+    bool canNudge=false;        // a walk can be started (the group's path exists or can be made, the API is there)
+    bool nudged=false;          // it holds the group's path only because a nudge gave it (follow groups)
+    uint64_t refusedSince=0,lastNudgeMs=0,nowMs=0;   // refusedSince: as putThere (0 none); lastNudgeMs 0: never
+};
+Unstick unstick(const UnstickIn&);
+// `walkstart on|off STAMP` (lab): the walk first rule on (the default) or off (off: putThere alone, the rule before it).
+std::optional<bool> parseWalkStart(const std::string&,const std::string& stamp);
+const char* unstickName(Unstick);
 // ---- life (%) (research/enemy-options-research.md 3a, checked in ds.exe) ----
 // A MULE-class actor (MULE, Demens, soldier) takes its life and stamina from its unit config (DSMuleUnitConfig, 0x68
 // bytes) at actor+0xc0 (MaxLife +0x20 -> actor+0x330, MaxStamina +0x24 -> +0x334 at 0x2aae50c..0x2aae51f) and clamps them
