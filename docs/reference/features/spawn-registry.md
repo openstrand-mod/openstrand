@@ -82,10 +82,18 @@ native calls. When registration is refused, the mod logs the reason and falls ba
 (`mule_goal.h`, `!ds_force_destination`) and, for `warriorat`, to borrowing the nearest loaded world path's first two
 nodes. A member left to the game's patrol on its group's path that reaches no node in 30 s (whether a MULE or soldier
 without a camp enters the game's patrol at all is not known) walks by the forced destination from then on; the mod log
-says so once per member. `move.mode=follow` walks a 4 m ring round the porter via forced destination. A forced-destination member that
-does not walk and is 25 m off is teleported there. `aware=alert` alerts each member for the porter once
+says so once per member; the stall check counts only nodes the game's patrol reached. `visited` counts the nodes a
+member reached either way (the game's patrol or the forced destination, on the path's own node indices, each node once;
+the forced destination goes on from the native node). `hold` is a leash (`patrolpath::drive`): a held member farther
+than `move.radius` + 2 m from the group's point is steered back by the forced destination and left to the game's patrol
+again once within `move.radius` (`patrol=leashed` meanwhile), whatever its awareness: an alerted member is held too;
+only `move.engage` frees a member on hold or route (`patrol=engaged`) while the porter is inside it. `steer` reads the
+forced destination's node exactly while it drives the member. `move.mode=follow` walks a 4 m ring round the porter via
+forced destination. A member the forced destination cannot take (it only redirects a walk: a member standing still
+refuses it) is teleported to its target when 25 m off, or when more than 6 m off after 3 s of refusals on end (the
+refusal "nearer than 6 m to the porter" does not count). `aware=alert` alerts each member for the porter once
 (`AlertForEntity` with perfect threat info); `aware=calm` puts its AI to sleep, woken when the porter comes inside
-`move.engage` (never without it); a member on hold or route inside `move.engage` is left to its own AI.
+`move.engage` (never without it).
 
 **Enemy options built (2026-11-25, research/enemy-options-research.md, its fields checked in ds.exe; not run live).**
 `weapon=ID` for soldiers, MULEs, Demens and friendly MULEs (warriorat / muleat check the id is registered and complete);
@@ -172,7 +180,7 @@ thread (`tickSpawnReg`):
 | `despawn KEY\|all` | Gives one group or every group back |
 | `despawn tag K` | Gives back every group of a job trap |
 | `traplife K MEMBER PERCENT` | A convoy trap's shared life: boss member MEMBER (0..7, the trap's boss members in placement order) of trap K lowered to PERCENT (never raised, never zero; `TRAPSYNC` rows) |
-| `mstate [all\|KEY]` | The groups as machine-readable rows (`mod/mstate.h` has the format): one `MSTATE row=world` line (including `patrol_paths`, `mod_paths`, `paths_made`, `paths_torn`, `paths_delta` and `paths_borrowed`), per group a `row=group` line and a `row=member` line per member (place, distances, life, awareness, `patrol` (ours, stalled, refused), `path` (the patrol path read back: ours, game, none), `node`, `visited`, the options read back, ready and despawn times; `-` for a value not read), then `row=end`. `all`: the groups placed since the last `mreset` |
+| `mstate [all\|KEY]` | The groups as machine-readable rows (`mod/mstate.h` has the format): one `MSTATE row=world` line (including `patrol_paths`, `mod_paths`, `paths_made`, `paths_torn`, `paths_delta` and `paths_borrowed`), per group a `row=group` line and a `row=member` line per member (place, distances, life, awareness, `patrol` (ours, stalled, leashed, engaged, refused), `path` (the patrol path read back: ours, game, none), `node`, `visited`, the options read back, ready and despawn times; `-` for a value not read), then `row=end`. `all`: the groups placed since the last `mreset` |
 | `mreset [SECONDS]` | Every group given back and the cleared spheres at their points taken out; `MRESET row=done state=clean` once nothing of them is left (or `state=timeout` with what is left, after 60 s by default). For a test matrix: rows run back to back in one launch |
 | `spawnmembers [all\|KEY\|tag K]` | The same members as one `SPAWNMEMBERS {json}` line (id, position, distances, life, AI, speed, MuleType, patrol nodes reached; `null` for a value not read): a job trap's members by its tag |
 | `porterstate` | The porter as one `PORTER {json}` line: position, blood, down, caught, a catch seen since the last read, Game Overs counted |
