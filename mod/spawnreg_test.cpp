@@ -299,6 +299,17 @@ void lifetimes(){
      t.g.actors.clear();t.steps(3);CHECK(t.r.trapState("tag:4").cleared()&&t.r.trapState("tag:4").groups==3);}
     {Run t;put(t,"","tag:5");t.steps(60);CHECK(t.r.releaseOwner("tag:5")==1);t.steps(3);CHECK(!t.r.trapState("tag:5").cleared()&&t.r.trapState("tag:5").other==1);
      put(t,"","tag:6");t.steps(3);t.g.actors.clear();t.steps(3);CHECK(t.r.trapState("tag:6").cleared());}
+    // trapsync TrapDespawned: a trap given back by a despawn (releaseOwner, release, releaseAll; queued groups too) reads
+    // despawned once none is left; beaten, its lifetime, a load or a Game Over never do.
+    {Run t;const auto k=put(t,"","tag:5");t.steps(60);CHECK(!t.r.trapState("tag:5").despawnedAll());
+     CHECK(t.r.releaseOwner("tag:5")==1);CHECK(!t.r.trapState("tag:5").despawnedAll());   // still releasing: pending
+     t.steps(3);CHECK(t.state(k)==State::Gone&&t.r.groups().at(k).despawned&&t.r.trapState("tag:5").despawnedAll()&&!t.r.trapState("tag:5").gone());
+     const auto q=put(t,"wave.count=2 wave.every=30","tag:9",1);t.steps(60);CHECK(alive(t,"tag:9")==1);
+     CHECK(t.r.releaseAll()==2);t.steps(3);CHECK(t.state(q)==State::Gone&&t.r.trapState("tag:9").despawned==2&&t.r.trapState("tag:9").despawnedAll());
+     const auto b=put(t,"","tag:6");t.steps(60);t.g.actors.clear();t.steps(3);CHECK(t.r.trapState("tag:6").cleared()&&!t.r.trapState("tag:6").despawnedAll()&&!t.r.groups().at(b).despawned);}
+    {Run t;const auto k=put(t,"until.seconds=2","tag:1");t.steps(100);CHECK(t.state(k)==State::Gone&&t.r.trapState("tag:1").gone()&&!t.r.trapState("tag:1").despawnedAll());}
+    {Run t;const auto k=put(t,"","tag:2");t.steps(60);CHECK(t.state(k)==State::Alive);
+     t.look.loaded=false;t.look.gameOver=true;t.steps(1);CHECK(t.state(k)==State::Gone&&!t.r.groups().at(k).despawned&&!t.r.trapState("tag:2").despawnedAll());}
     {Run t;std::string why;Placement p;p.kind="ghost";p.at={1,2,3};mod::trapopts::put(p.options,"wave.count","2");CHECK(!t.r.place(p,why)&&why.find("waves")!=std::string::npos);}
 }
 }

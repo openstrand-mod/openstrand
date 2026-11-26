@@ -647,9 +647,18 @@ The copies stay one trap through three JobEvent kinds of the convoy's (`EventKin
   the trap's `defeat`: once for the convoy) and give their copies back.
 - **TrapGone (14):** every group of the trap given back in the sender's game by its lifetime (`until.seconds`,
   `until.far`). The others give theirs back.
+- **TrapDespawned (15):** every group of the trap given back in the sender's game by a despawn: `despawn tag K`,
+  `despawn KEY|all` or the Strandbox's despawn now (the registry's `Group::despawned`; never the job's own cleanup, a
+  load or a Game Over). The others give theirs back at once (`Trap despawned (by the convoy).`, logged as "despawned in
+  a member's game"); it is not counted as cleared. Any game that holds a copy may send it: with `games` `all` every
+  member's, with `trigger`, `host` or `player` only the one game that makes the trap.
+
+Each game sends TrapGone or TrapDespawned once per trap, and acts on either once: not after its own copy was given back
+by the other event, was beaten, or already went (both despawned at once: each sends one and ignores the other's). The
+convoy's merge drops a repeated event (same player and sequence).
 
 A race keeps none of this: each runner's traps are his own. The same events serve a later structure or prop family:
-TrapCleared and TrapGone name a trap, not a kind; TrapLife is for assets with a life.
+TrapCleared, TrapGone and TrapDespawned name a trap, not a kind; TrapLife is for assets with a life.
 
 ### Trap members in the same place
 

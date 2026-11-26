@@ -141,6 +141,7 @@ Registry::TrapState Registry::trapState(const std::string& owner)const{
     TrapState t;
     for(const auto& [key,g]:groups_){if(g.p.owner!=owner)continue;++t.groups;
         if(g.state==State::Gone&&g.expired)++t.expired;
+        if(g.state==State::Gone&&g.despawned&&!g.expired)++t.despawned;
 #ifndef MUTANT_SPAWNREG_CLEARED_RELEASED
         if(live(g.state))++t.pending;else if(g.state==State::Gone&&g.beaten)++t.beaten;else ++t.other;}
 #else
@@ -152,8 +153,8 @@ bool Registry::release(uint32_t key,std::string& why){
     auto it=groups_.find(key);
     if(it==groups_.end()){why="no group "+std::to_string(key);return false;}
     auto& g=it->second;
-    if(g.state==State::Queued){g.state=State::Gone;g.why="released before it was placed";return true;}
-    if(g.state==State::Placing||g.state==State::Alive){g.state=State::Releasing;g.retry=0;g.releasing=0;return true;}
+    if(g.state==State::Queued){g.state=State::Gone;g.why="released before it was placed";g.despawned=true;return true;}
+    if(g.state==State::Placing||g.state==State::Alive){g.state=State::Releasing;g.retry=0;g.releasing=0;g.despawned=true;return true;}
     if(g.state==State::Releasing)return true;
     why="group "+std::to_string(key)+" is "+name(g.state)+" already";return false;
 }
@@ -164,7 +165,11 @@ size_t Registry::releaseOwner(const std::string& owner){
 }
 size_t Registry::releaseAll(){size_t n=0;std::string why;for(auto& [key,g]:groups_)if(live(g.state)&&release(key,why))++n;return n;}
 void Registry::forget(const std::string& why){
-    for(auto& [key,g]:groups_)if(live(g.state)){g.state=g.state==State::Queued?State::Refused:State::Gone;g.why=why;g.members.clear();g.alive=0;}
+    for(auto& [key,g]:groups_)if(live(g.state)){g.state=g.state==State::Queued?State::Refused:State::Gone;g.why=why;g.members.clear();g.alive=0;
+#ifdef MUTANT_SPAWNREG_FORGET_DESPAWNS
+        g.despawned=true;   // the mutant: a load or a Game Over in one game despawns the convoy's copies everywhere
+#endif
+    }
     for(auto& [kind,l]:loads_)l.stale=true;
     preloads_.clear();
 }
