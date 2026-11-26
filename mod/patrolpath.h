@@ -146,6 +146,7 @@ Api native(const discovery::Sampler&);
 struct OwnedPath {
     uint32_t groupKey = 0;
     uint64_t address = 0;
+    uint64_t base = 0;         // image base (readMemberPatrol's vtable checks)
     uint64_t worldRegistry = 0;
     uint64_t manager = 0;
     uint64_t porter = 0;
@@ -196,7 +197,9 @@ public:
     uint64_t create(const discovery::Sampler&, uint64_t base, uint32_t groupKey, const Spec&, const Gate&, const Api&, const Log&, std::string& why);
     // Switches a live actor onto groupKey's owned path via MsgDSSetPatrolPath (and optional manager claim).
     bool assign(const discovery::Sampler&, uint32_t groupKey, uint32_t actorId, uint64_t expectedActor, const Gate&, const Api&, const Log&);
-    // Sends MsgDSSetPatrolPath(NULL) to every live actor assigned to groupKey's path. True when no live actor still holds it.
+    // Sends MsgDSSetPatrolPath(NULL) to every assigned actor that still holds groupKey's path (actor+0x348 or its patrol
+    // component's route; an id the game gave to another actor since holds neither and is left alone). True when none
+    // holds it afterwards.
     bool detachGroup(const discovery::Sampler&, uint32_t groupKey, const Gate&, const Api&, const Log&);
     // Runs the documented 4-step teardown for groupKey's path (detach/verify -> unclaim -> registryRemove -> clearCache -> releaseObject).
     // Returns true when groupKey no longer holds a registered path (either torn down, discarded on world change, or absent).

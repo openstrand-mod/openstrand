@@ -494,6 +494,7 @@ uint64_t Store::create(const discovery::Sampler& s, uint64_t base, uint32_t grou
     OwnedPath own;
     own.groupKey = groupKey;
     own.address = path;
+    own.base = base;
     own.worldRegistry = gate.worldRegistry;
     own.manager = gate.manager;
     own.porter = gate.porter;
@@ -561,21 +562,26 @@ bool Store::detachGroup(const discovery::Sampler& s, uint32_t groupKey, const Ga
         if (!actor) continue;
         uint8_t live = 0;
         rd(s, actor + ActorLive, live);
-        uint64_t held = 0;
-        const bool heldRead = rd(s, actor + ActorPatrolPath, held);
         // A member not live (or not realized) keeps its raw DSPatrolPath* at +0x348 and hands it to its patrol
         // component when realized again: it is cleared too. Its handler (0x2ae7350) only writes the actor's fields
-        // while the actor is not realized.
+        // while the actor is not realized. An actor holding neither (+0x348 unreadable counts as holding) is not ours
+        // any more: the game may have given the id to another actor, whose own patrol must stay.
+        auto holds = [&]() {
+            uint64_t held = 0;
+            if (!rd(s, actor + ActorPatrolPath, held) || held == own.address) return true;
+            return readMemberPatrol(s, own.base, actor).compPath == own.address;
+        };
 #ifdef MUTANT_PATROLPATH_DETACH_LIVE_ONLY
         if (!live) continue;
+#elif defined(MUTANT_PATROLPATH_DETACH_ANY)
+        (void)holds;
 #else
-        if (!live && heldRead && held != own.address) continue;
+        if (!holds()) continue;
 #endif
 #ifndef MUTANT_PATROLPATH_NO_DETACH
         if (api.sendPatrolPath) api.sendPatrolPath(actorId, 0);
 #endif
-        const uint64_t nowPath = get<uint64_t>(s, actor + ActorPatrolPath, own.address);
-        if (nowPath == own.address) {
+        if (holds()) {
             allClear = false;
             if (log && !own.toldHeld) {
                 log("PATROLPATH group " + std::to_string(groupKey) + " actor " + hex(actorId)
