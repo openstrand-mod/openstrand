@@ -114,7 +114,7 @@ std::optional<Ask> ask(uint32_t argument){
 std::string refusal(const discovery::Sampler& s,uint64_t base,const Chain& c,const Vec3& mule,const Vec3& porter,const Writable& writable,bool first){
     if(!sane(mule)||!sane(porter))return "position not finite";
 #ifndef MUTANT_MULEGOAL_NEAR
-    if(distance(mule,porter)<MinPorterM)return "MULE nearer than 6 m to the porter";
+    if(distance(mule,porter)<MinPorterM)return NearPorter;
 #endif
     if(!c.entity||!*c.entity)return "no body";
     if(!c.component||!*c.component)return "no AI component";

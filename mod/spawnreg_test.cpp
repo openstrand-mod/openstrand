@@ -198,6 +198,9 @@ void lines(){
      CHECK(*h.target({100,100,5})==h.nodes[0]&&*h.target(h.nodes[0])==h.nodes[1]&&*h.target(h.nodes[1])==h.nodes[2]);
      Patrol r=routePatrol({{0,0,0},{10,0,0},{20,0,0}},RouteMode::PingPong,0,1);r.target({0,0,0});r.target({10,0,0});CHECK(r.next==2);r.target({20,0,0});CHECK(r.next==1);
      Patrol o=routePatrol({{0,0,0},{10,0,0}},RouteMode::Once,0,1);o.target({0,0,0});o.target({10,0,0});CHECK(o.next==1&&*o.target({10,0,0})==(Vec3{10,0,0}));
+     // Stuck: put there beyond FarM at once; nearer only after StuckMs of refusals and beyond StuckM.
+     CHECK(putThere(FarM+1,0,0)&&!putThere(FarM-1,0,100000)&&!putThere(14.5,1000,1000+StuckMs-1)&&putThere(14.5,1000,1000+StuckMs));
+     CHECK(!putThere(StuckM,1000,1000+StuckMs)&&!putThere(14.5,5000,1000)&&!putThere(std::nan(""),1000,1000+StuckMs));
      Patrol a=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,0,2),b=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,1,2);CHECK(a.nodes[0][1]==-1&&b.nodes[0][1]==1);
      const auto f=followTarget({50,60,7},1,4);CHECK(std::abs(f[0]-50)<1e-9&&std::abs(f[1]-64)<1e-9&&f[2]==7);
      CHECK(!Patrol{}.target({0,0,0}));
