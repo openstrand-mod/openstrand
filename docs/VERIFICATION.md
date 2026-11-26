@@ -130,6 +130,17 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > **2026-11-23, live (reported check), two copies.** A convoy MULE trap was copied to members within 300 m. Result:
 > passed. The boss trap and visit-ending checks are recorded under [Fights with visitors](#fights-with-visitors).
 
+> **2026-11-26/27, live, two copies on one PC, a real `coop-world`, enemies on (a68e278, then bf8d614).** Co-op traps
+> in a convoy. `games=all`: both copies listed the trap (the second 6.3 s later); `games=trigger` and `games=player`
+> passed. Shared life: the trap's life at 55 % in the first copy read 55 % in the second 0.35 s later. Cleared:
+> `until.far` gave the trap back in the first copy after 1.05 s and in the second 0.34 s after (TrapGone); with
+> `killgroup` the second copy had 0 alive 0.32 s after and showed "Trap cleared (by the convoy)". Position sync: the
+> owner's MULE 20 m away, the follower's 0.0 m off in 0.66 s; the owner's follow MULE got there in one step (the 3 s
+> fallback places it), it did not walk. With enemies off the follower never moved (9 m off). A plain despawn in one
+> copy left the other copy's group alive (2 members). Result: passed, except the despawn, which does not reach the
+> other copies yet. Unknown: a MULE or gazer group beaten in a real fight (the registry counts owned members, not
+> their life, so such a group is never counted beaten); the laptop as the second copy.
+
 <a id="launcher-jobs-tab"></a>
 ### Launcher Jobs tab
 
@@ -1238,6 +1249,18 @@ Reference: [spawn registry](reference/features/spawn-registry.md).
 > (MULEs switched onto the mod's path, 3 nodes or more) and SB-PATH-018 (after the despawn the world's path count is
 > back where it was), with the Higgs rows: 12 of 12, no fault record. Result: passed.
 
+> **2026-11-26, live, one copy (65c87cd).** Full matrix: 72 of 75. A stalled MULE or soldier on a route never counted
+> a visited point (the steered points were not counted), and an alert soldier left its hold loop (no leash). Fixed
+> (bf8d614): steered points count as visited; hold keeps a member within the leash radius plus 2 m unless
+> `move.engage`; a follow or route member that refuses for 3 s and is over 6 m off is placed there.
+
+> **2026-11-27, live, two PCs, one copy each (bf8d614), matrix rows split between the PCs.** The desktop ran 38 of 38
+> rows, passed. The laptop slowed to about 1 frame a second and its game exited at the row with two Higgs then Cliff
+> ("cannot read mod config", then the game-thread tick failed; no fault record; the Higgs were released cleanly and
+> Cliff was ready in 211 ms). The 10 rows it had not run passed on the desktop (11 of 11). Full matrix: 75 of 75. On
+> the laptop alone: MULE route, MULE follow, soldier hold (4.3 and 4.2 m) and soldier route passed; preload failed (17
+> of 23 kinds loaded within the wait). Result: passed on the desktop; the laptop is too slow for the heavy rows.
+
 <a id="tar-structures"></a>
 ### Boss traps' tar and structures (`tar.structures`, `structstate`)
 
@@ -1289,6 +1312,13 @@ Reference: [write watch](../research/write-watch.md).
 > `image+0x22e9894` and `0x22dffbb`) and by the mod's clamp; its actor's `+0x28` only by the mod. Execute watches on the
 > faction gate `0x2518030` got 0 hits: unknown whether the code was not reached or such watches do not fire. A fault:
 > `watch hit 1 rbx` armed from an earlier hit of slot 1 when the new slot had none (it should refuse). Result: partly.
+
+> **2026-11-27, live, one copy on the laptop (fa401ee).** `watch selftest`: an execute watch on `image+0x263d2ae` fired
+> 83 times, so execute watches work. `watch hit` on a slot with no hit refused ("slot 1 has no hit yet"). `aitarget
+> last` showed 2 MULEs called (0 refused) while execute watches on the faction gate at `0x2518065`, `0x2518076` and
+> `0x251808f` got 0 hits: the queued target message never reaches `0x2518030`. A gazer watch found 3 resting gazers
+> and no hunter: the BT area placed was not active. No fault. Result: passed for the watch itself; the targeting path
+> and the gazer writer are open.
 
 <a id="hot-reload"></a>
 ### Hot reload of feature code (`reload`, the feature module, lab)
