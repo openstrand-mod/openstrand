@@ -234,6 +234,8 @@ struct UnstickIn {
     bool nearPorter=false;      // refused because it is beside the porter (mulegoal::NearPorter)
     bool canNudge=false;        // a walk can be started (the group's path exists or can be made, the API is there)
     bool nudged=false;          // it holds the group's path only because a nudge gave it (follow groups)
+    bool ownPatrol=false;       // its group walks a patrol path of its own (route, hold): never nudged nor released,
+                                // the putThere rule alone (live: route MULEs nudged lost their route visits)
     uint64_t refusedSince=0,lastNudgeMs=0,nowMs=0;   // refusedSince: as putThere (0 none); lastNudgeMs 0: never
 };
 Unstick unstick(const UnstickIn&);

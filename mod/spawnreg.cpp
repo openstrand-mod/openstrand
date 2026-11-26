@@ -433,6 +433,9 @@ bool putThere(double offM,uint64_t refusedSince,uint64_t nowMs){
 Unstick unstick(const UnstickIn& in){
     const double off=in.offM;
     if(!std::isfinite(off))return Unstick::None;
+#ifndef MUTANT_SPAWNREG_ROUTE_NUDGED
+    if(in.ownPatrol)return in.refused&&!in.nearPorter&&putThere(off,in.refusedSince,in.nowMs)?Unstick::PutThere:Unstick::None;
+#endif
 #ifndef MUTANT_SPAWNREG_NUDGE_KEPT
     if(in.nudged&&(off<=ArriveM||in.nearPorter))return Unstick::Release;
 #endif
