@@ -302,7 +302,10 @@ FORCE:
 build/unit: unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp $(HEADERS) | build
 	$(CXX) $(FLAGS) unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
 host: identity build/mod.so build/mod-no-build.so build/mod-no-interpolation.so build/mod_probe build/unit
-test: board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-others-to-partner.so build/fake-others-no-relay.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-relay-mode.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-vehicleload-group.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/coop-world
+# What the recipe below and the tool and fake-world tests at the end of this file need.
+TEST_INPUTS = board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-others-to-partner.so build/fake-others-no-relay.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-relay-mode.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-vehicleload-group.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/coop-world
+.PHONY: unit-test
+unit-test: $(TEST_INPUTS)
 	./build/unit
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_PARTNER unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-partner && if ./build/unit-config-partner >/dev/null 2>&1; then echo SURVIVED CONFIG_PARTNER; exit 1; else echo KILLED MUTANT_CONFIG_PARTNER; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_MARKER unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-marker && if ./build/unit-config-marker >/dev/null 2>&1; then echo SURVIVED CONFIG_MARKER; exit 1; else echo KILLED MUTANT_CONFIG_MARKER; fi
@@ -314,49 +317,7 @@ test: board-test build/fake-board-base.so footpaths-test route-test environment-
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_ADDRESS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-address && if ./build/unit-config-relay-address >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_ADDRESS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_ADDRESS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_NEEDS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-needs && if ./build/unit-config-relay-needs >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_NEEDS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_NEEDS; fi
 	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_GROUP CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_GROUP_CARGO CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_POSITIONS CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON CONFIG_LAB_GODMODE && echo KILLED MUTANT_CONFIG_GROUP_ZIPLINES the config mutants
-	python3 -B test_probe.py
-	python3 -B test_diag.py
-	python3 -B -m unittest -q test_game_thread_api test_probe_puppet test_actor_resources test_actor_reader_windows
-	python3 -B test_actor_resource_mutants.py
-	python3 -B test_others_partner.py
-	python3 -B test_others_partner_mutants.py
-	python3 -B test_others_broadcast.py ../world/build/coop-world build/coop-swarm
-	python3 -B test_bugmark_group.py ../world/build/coop-world build/coop-swarm
-	python3 -B test_pings_group.py ../world/build/coop-world
-	python3 -B test_signals_group.py ../world/build/coop-world
-	python3 -B test_handover_group.py ../world/build/coop-world
-	python3 -B test_vehicleload_group.py ../world/build/coop-world
-	python3 -B test_signs_group.py ../world/build/coop-world
-	python3 -B test_rescue_group.py ../world/build/coop-world
-	python3 -B test_pull_free_group.py ../world/build/coop-world
-	python3 -B test_scan_group.py ../world/build/coop-world
-	python3 -B test_together_group.py ../world/build/coop-world
-	python3 -B test_roster_group.py ../world/build/coop-world
-	python3 -B test_carry_group.py ../world/build/coop-world
-	python3 -B test_colours_group.py ../world/build/coop-world
-	python3 -B test_vehicles_group.py ../world/build/coop-world
-	python3 -B test_route_world.py
-	python3 -B test_route_together.py ../world/build/coop-world
-	python3 -B test_strand_notices.py ../world/build/coop-world
-	python3 -B test_lostcargo.py ../world/build/coop-world
-	python3 -B test_fights.py ../world/build/coop-world
-	python3 -B test_storyboss_group.py ../world/build/coop-world
-	python3 -B test_testmode.py
-	python3 -B test_gestures.py
-	python3 -B test_board.py
-	python3 -B test_serverinfo.py
-	python3 -B test_chat.py ../world/build/coop-world
-	python3 -B test_supply_group.py ../world/build/coop-world
-	python3 -B test_mules_group.py ../world/build/coop-world
-	python3 -B test_wear_group.py ../world/build/coop-world
-	python3 -B test_ziplines_world.py ../world/build/coop-world
-	python3 -B test_quickchat.py ../world/build/coop-world
-	python3 -B test_map.py ../world/build/coop-world build/coop-swarm
-	python3 -B test_footpaths.py ../world/build/coop-world
-	python3 -B test_group_markers.py ../world/build/coop-world
-	python3 -B test_parked_group.py ../world/build/coop-world
-	python3 -B test_spectate_group.py ../world/build/coop-world
-	python3 -B test_death_photo_group.py ../world/build/coop-world
+test: unit-test
 .PHONY: all identity host test FORCE
 
 build/vehicle-test: vehicle_test.cpp vehicle.cpp vehicle.h discovery.cpp fake_memory.h discovery_signatures.h | build
@@ -1327,3 +1288,55 @@ patrolpath-test: build/patrolpath-test
 	python3 -B mutants.py --sources "$(PATROLPATH_SRC)" --prefix build/mutant-patrolpath- $(PATROLPATH_MUTANTS) && echo KILLED $(words $(PATROLPATH_MUTANTS)) patrol path mutants
 .PHONY: patrolpath-test
 test: patrolpath-test
+# The tool and fake-world tests: one target each, so `make -j` runs them side by side with each other and with the
+# other suites (each test starts its servers on free ports and keeps its files in a temporary folder). They come last
+# so the long suites above start first. A new test is one more line here.
+define world_test
+.PHONY: pytest-$(1)
+pytest-$(1): $$(TEST_INPUTS)
+	python3 -B $(2)
+test: pytest-$(1)
+endef
+$(eval $(call world_test,probe,test_probe.py))
+$(eval $(call world_test,diag,test_diag.py))
+$(eval $(call world_test,unittest,-m unittest -q test_game_thread_api test_probe_puppet test_actor_resources test_actor_reader_windows))
+$(eval $(call world_test,actor_resource_mutants,test_actor_resource_mutants.py))
+$(eval $(call world_test,others_partner,test_others_partner.py))
+$(eval $(call world_test,others_partner_mutants,test_others_partner_mutants.py))
+$(eval $(call world_test,others_broadcast,test_others_broadcast.py ../world/build/coop-world build/coop-swarm))
+$(eval $(call world_test,bugmark_group,test_bugmark_group.py ../world/build/coop-world build/coop-swarm))
+$(eval $(call world_test,pings_group,test_pings_group.py ../world/build/coop-world))
+$(eval $(call world_test,signals_group,test_signals_group.py ../world/build/coop-world))
+$(eval $(call world_test,handover_group,test_handover_group.py ../world/build/coop-world))
+$(eval $(call world_test,vehicleload_group,test_vehicleload_group.py ../world/build/coop-world))
+$(eval $(call world_test,signs_group,test_signs_group.py ../world/build/coop-world))
+$(eval $(call world_test,rescue_group,test_rescue_group.py ../world/build/coop-world))
+$(eval $(call world_test,pull_free_group,test_pull_free_group.py ../world/build/coop-world))
+$(eval $(call world_test,scan_group,test_scan_group.py ../world/build/coop-world))
+$(eval $(call world_test,together_group,test_together_group.py ../world/build/coop-world))
+$(eval $(call world_test,roster_group,test_roster_group.py ../world/build/coop-world))
+$(eval $(call world_test,carry_group,test_carry_group.py ../world/build/coop-world))
+$(eval $(call world_test,colours_group,test_colours_group.py ../world/build/coop-world))
+$(eval $(call world_test,vehicles_group,test_vehicles_group.py ../world/build/coop-world))
+$(eval $(call world_test,route_world,test_route_world.py))
+$(eval $(call world_test,route_together,test_route_together.py ../world/build/coop-world))
+$(eval $(call world_test,strand_notices,test_strand_notices.py ../world/build/coop-world))
+$(eval $(call world_test,lostcargo,test_lostcargo.py ../world/build/coop-world))
+$(eval $(call world_test,fights,test_fights.py ../world/build/coop-world))
+$(eval $(call world_test,storyboss_group,test_storyboss_group.py ../world/build/coop-world))
+$(eval $(call world_test,testmode,test_testmode.py))
+$(eval $(call world_test,gestures,test_gestures.py))
+$(eval $(call world_test,board,test_board.py))
+$(eval $(call world_test,serverinfo,test_serverinfo.py))
+$(eval $(call world_test,chat,test_chat.py ../world/build/coop-world))
+$(eval $(call world_test,supply_group,test_supply_group.py ../world/build/coop-world))
+$(eval $(call world_test,mules_group,test_mules_group.py ../world/build/coop-world))
+$(eval $(call world_test,wear_group,test_wear_group.py ../world/build/coop-world))
+$(eval $(call world_test,ziplines_world,test_ziplines_world.py ../world/build/coop-world))
+$(eval $(call world_test,quickchat,test_quickchat.py ../world/build/coop-world))
+$(eval $(call world_test,map,test_map.py ../world/build/coop-world build/coop-swarm))
+$(eval $(call world_test,footpaths,test_footpaths.py ../world/build/coop-world))
+$(eval $(call world_test,group_markers,test_group_markers.py ../world/build/coop-world))
+$(eval $(call world_test,parked_group,test_parked_group.py ../world/build/coop-world))
+$(eval $(call world_test,spectate_group,test_spectate_group.py ../world/build/coop-world))
+$(eval $(call world_test,death_photo_group,test_death_photo_group.py ../world/build/coop-world))

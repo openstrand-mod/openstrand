@@ -6,9 +6,9 @@
                                                through the heavy-command wrapper)
 
 The small project checks that a launched build makes the same binary as the direct command, that a -DMUTANT_X build
-compiles only the sources that mention the macro (or include a header that does), that a header or source edit
-recompiles its users, and that warnings come back when an object is reused. Two mutants of the launcher must fail it:
-one that ignores header contents and one that ignores every -D macro."""
+(or -DMODFEAT_X, -DCOOP_X) compiles only the sources that mention the macro (or include a header that does), that a
+header or source edit recompiles its users, and that warnings come back when an object is reused. Two mutants of the
+launcher must fail it: one that ignores header contents and one that ignores every -D macro."""
 from pathlib import Path
 import os
 import shutil
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LAUNCHER = ROOT / 'tools' / 'objcache.py'
 
 FILES = {
-    'a.cpp': '#include "h.h"\nint a(){\n#ifdef MUTANT_A\n return 7;\n#else\n return 1;\n#endif\n}\n',
+    'a.cpp': '#include "h.h"\nint a(){\n#ifdef MUTANT_A\n return 7;\n#elif defined(MODFEAT_BUILD)\n return sizeof(MODFEAT_BUILD);\n#else\n return 1;\n#endif\n}\n',
     'b.cpp': '#include "h.h"\nint a();\nint main(){ int unused; return a() + h() + 10; }\n',
     'c.cpp': 'int c(){ return 3; }\n',
     'h.h': '#pragma once\ninline int h(){\n#ifdef MUTANT_H\n return 100;\n#else\n return 0;\n#endif\n}\n',
@@ -78,6 +78,13 @@ def run_suite(launcher, work):
     check(code('xh') == 111, 'MUTANT_H result')
     seen, _ = build('xu', 'MUTANT_UNUSED')
     check(seen == {s: 'hit' for s in sources}, f'a macro nobody mentions compiles nothing: {seen}')
+    seen, _ = build('xm', 'MODFEAT_BUILD="AB"')
+    check(seen == {'a.cpp': 'miss', 'b.cpp': 'hit', 'c.cpp': 'hit'}, f'a module build name compiles only its user: {seen}')
+    check(code('xm') == 13, 'MODFEAT_BUILD result')
+    build('xm-direct', 'MODFEAT_BUILD="AB"', wrapped=False)
+    check(same('xm', 'xm-direct'), 'MODFEAT_BUILD binary equals the direct one')
+    seen, _ = build('xv', 'COOP_UNUSED')
+    check(seen == {s: 'hit' for s in sources}, f'an unmentioned COOP_ macro compiles nothing: {seen}')
     (project / 'h.h').write_text(FILES['h.h'].replace('return 0;', 'return 20;'))
     seen, _ = build('xe')
     check(seen == {'a.cpp': 'miss', 'b.cpp': 'miss', 'c.cpp': 'hit'}, f'a header edit recompiles its includers: {seen}')
