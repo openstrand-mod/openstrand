@@ -328,6 +328,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     auto w=words(text);
     auto result=[&](Result r){if(r.ok)note(r.line);else{++refused_;note(r.line);}return r;};
     if(w.empty())return result(refuse("an empty edit"));
+    if(w[0]=="spawnopt"&&!trapopts::splitWords(text,w))return result(refuse("invalid quoted option value"));
     const std::string& v=w[0];
     auto n=[&](size_t i)->std::optional<int64_t>{return i<w.size()?number(w[i]):std::nullopt;};
     // Opening a draft works with none open.
@@ -511,8 +512,10 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         if(!a)return result(refuse(*t?"trigger "+std::to_string(*t)+" has no spawn":"no spawn trap yet"));
         const auto oi=number(w[2]);const trapopts::Def* d=oi?trapopts::at(size_t(std::max<int64_t>(*oi,0))):trapopts::find(w[2]);
         if(!d||(oi&&*oi<0))return result(refuse("no such option"));
-        std::string value=w[3];const auto vi=number(value);
-        if(value=="-"||(vi&&*vi==-1))value.clear();
+        std::string value;if(auto why=trapopts::valueText(w[3],value);!why.empty())return result(refuse(why));
+        if(d->type==trapopts::Type::Name&&value.empty())return result(refuse("player name must not be empty"));
+        const auto vi=number(value);
+        if(w[3]=="-"||w[3]=="-1")value.clear();
         else if(vi&&d->type==trapopts::Type::Enum){value=optionValue(int64_t(trapopts::indexOf(d->name)),*vi);if(value.empty())return result(refuse(std::string(d->name)+": no value "+w[3]));}
         else if(vi&&d->type==trapopts::Type::Id){if(*vi<1||size_t(*vi)>draft_.paths.size())return result(refuse("there is no patrol route "+w[3]));value=draft_.paths[size_t(*vi-1)].id;}
         auto o=a->options;const std::string name=d->name;const bool route=name=="move.route"||name=="move.mode";
