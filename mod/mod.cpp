@@ -1372,6 +1372,10 @@ struct Runtime final:ds::Transport {
         patrolTried=true;
         try{patrolApi=mod::patrolpath::native(*sampler);return true;}
         catch(const std::exception& e){patrolUnavailable=e.what();note(("PATROLPATH unavailable: "+patrolUnavailable+"\n").c_str());return false;}}
+    // route, or hold without follow: the members are switched onto the group's own path (soldiers on roam or follow get
+    // one only to be made on: warriorat needs a registered path, and the forced destination steers them).
+    static bool walksOwnPath(const mod::spawnreg::Group& g){const std::string mode=g.p.options.get("move.mode");
+        return mode=="route"||(g.p.behaviour==mod::spawnreg::Behaviour::Hold&&mode!="follow");}
     uint64_t ensureGroupPatrolPath(uint32_t key,const mod::spawnreg::Group& g,bool forSoldier){
         namespace pp=mod::patrolpath;namespace sr=mod::spawnreg;
         if(const auto* existing=patrolPaths.forGroup(key))return existing->address;
@@ -1487,7 +1491,7 @@ struct Runtime final:ds::Transport {
                     m=newIds(warriorMade.owned,before);
                     if(ownPath&&patrolApi){
                         if(m.empty())patrolPaths.teardownGroup(*sampler,sampler->base,g.key,patrolGate(true),*patrolApi,log);
-                        else{const auto pgate=patrolGate(true);
+                        else if(walksOwnPath(g)){const auto pgate=patrolGate(true);
                             for(uint64_t id:m){uint64_t actor=0;for(const auto& o:warriorMade.owned)if(uint64_t(o.id)==id){actor=o.actor;break;}
                                 patrolPaths.assign(*sampler,g.key,uint32_t(id),actor,pgate,*patrolApi,log);}}}}
                 else if(f==hl::Family::Higgs){const auto before=idsOf(higgsMade.owned);
