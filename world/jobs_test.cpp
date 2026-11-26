@@ -136,6 +136,21 @@ static void tokensAndPolicy(){
      const auto doc=world::jobdoc::parse(d);CHECK(doc.canonical.rfind("{\"format\":3,",0)==0&&doc.canonical.find("\"options\":{\"move\":{\"radius\":12},\"life\":150}")!=std::string::npos);
      CHECK(!sp.publish(d,st).get("id").string().empty());
      auto two=d;two.set("format",2);sp.now+=60000;CHECK(sp.call("POST","job-publish",object({{"job",two}}),st).status==400);}
+    // Publish, fetch and restore the actual stored job document without losing a player's spelling.
+    for(const std::string name:{"Tom", "Tom D", "Tom  D", "A\"B", "A=B", "A\\B", "Zoë 山", "😀 D"}){
+        Server sp;const auto token=sp.token("ann");sp.policy("job_actions=enemies");
+        auto job=j::parse(document().dump());CHECK(job);if(!job)continue;
+        job->format=3;j::Trigger t;t.id="t1";t.when.kind=j::WhenKind::After;t.when.seconds=10;
+        j::Action a;a.kind=j::ActionKind::Spawn;a.spawn="soldier";a.count=1;a.at={10,0,5};
+        CHECK(mod::trapopts::put(a.options,"games","player").empty()&&mod::trapopts::put(a.options,"player",name).empty());
+        t.actions.push_back(a);job->triggers.push_back(t);
+        const auto pub=sp.publish(json::parse(j::canonical(*job)),token),doc=sp.fetch(pub);
+        auto back=j::parse(doc.dump());CHECK(back&&back->triggers[0].actions[0].options.get("player")==name);
+        const auto disk=sp.jobs.snapshot().dump();Jobs restored;CHECK(restored.restore(json::parse(disk))==0);
+        CHECK(restored.snapshot().dump()==disk);
+        CHECK(sp.jobs.restore(json::parse(disk))==0);const auto fetched=sp.fetch(pub);
+        back=j::parse(fetched.dump());CHECK(back&&back->triggers[0].actions[0].options.get("player")==name&&j::digestHex(*back)==pub.get("digest").string());
+    }
     // Every policy setting survives the world's existing save path and rejects invalid values.
     World restored;restored.restore(tiers.w.snapshot());CHECK(restored.policy().jobFallback=="on"&&restored.policy().jobActions=="message");
     auto policy=s.w.policy();for(const char* bad:{"jobs=bad","job_actions=voidout","job_saves=yes","job_board=no","job_fallback=yes"}){bool refused=false;try{setPolicy(policy,bad);}catch(...){refused=true;}CHECK(refused);}

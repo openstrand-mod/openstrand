@@ -198,7 +198,17 @@ registry uses the same code underneath.
 The job format (format 3 `options`), the lab line (`NAME=VALUE`), Strandbox (`spawnopt`) and `Registry::place` read the
 same table. Every option parses and is stored; `place()` refuses an option of another kind (`kind.dive is not an option
 of quad`), a hold radius without `hold`, and any option whose effect is not built for the kind, by name:
-`not built yet: NAME=VALUE` (for KIND). Built in this build:
+`not built yet: NAME=VALUE` (for KIND).
+
+For `games=player`, `player` is 1 to 24 bytes of printable UTF-8. Empty names, control characters, invalid UTF-8,
+and leading or trailing spaces are refused. Interior spaces, quotes, backslashes, `=` and Unicode are preserved.
+Command values use JSON double quotes and escapes: `games=player player="Porter D"`,
+`player="Porter \"D\""` or `player="A=B"`. Existing unquoted single-word names still parse. The canonical command
+form quotes player names; job documents store them as ordinary escaped JSON strings, unchanged by server storage.
+In Strandbox, use `spawnopt N player "Porter D"` to change a named player's option; quoted `"-"` and `"-1"` are literal
+names, while unquoted `-` and `-1` retain their default-reset meaning.
+
+Built in this build:
 
 | Option | Kinds | Effect |
 |---|---|---|
