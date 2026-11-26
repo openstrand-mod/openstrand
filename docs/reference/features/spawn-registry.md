@@ -90,7 +90,8 @@ again once within `move.radius` (`patrol=leashed` meanwhile), whatever its aware
 only `move.engage` frees a member on hold or route (`patrol=engaged`) while the porter is inside it. `steer` reads the
 forced destination's node exactly while it drives the member. `move.mode=follow` walks a 4 m ring round the porter via
 forced destination. The forced destination only redirects a walk: a member standing still refuses it. In the lab
-(In development, 2026-11-27, not run live) such a member more than 6 m from its target is first started on a walk
+(In development, 2026-11-27) a member of a group with no patrol path of its own (follow; route and hold keep the
+rule below) more than 6 m from its target is first started on a walk
 (`spawnreg::unstick`): after 1 s of refusals on end, and again every 3 s, it is switched onto its group's own patrol
 path (a follow group's is made on the first need, a 3 m loop round the member's target then), so the game starts a
 walk the next forced destination redirects; a follow member given the path that way is detached from it again
