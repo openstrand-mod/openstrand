@@ -123,6 +123,7 @@ What the OpenStrand server shares between players' own saves.
 | Traps: catcher boss traps and MULE traps spawned in the open world by a job | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
 | Catcher fights anywhere, away from a BT area (lab commands `catcherkeep`, `catcherfar`; octopus and quad) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
 | Higgs creation and retained resources outside a replay (lab commands only) | In development | — | [contract](mod/game_offsets.md#higgs-lab-creation-in-the-open-world) |
+| Several Higgs at once: a private unit and a locator-set id of his own per Higgs, up to 64 (more than one: lab `spawn` only); the same id rule for Cliff and the WW1 machines | In development | — | [research](research/multi-higgs.md) |
 | Titan and whale traps: a job's boss trap through the arena load (`job_arena_bosses`) | In development | — | [record](docs/VERIFICATION.md#arena-scene-load) |
 | Several bosses at once: keyed catcher fights, one fight ended by its id, a titan and a whale loaded together, a second titan from a raised unit pool, a titan and a whale trap in one job (`multiboss`, lab) | In development | — | [record](docs/VERIFICATION.md#several-bosses) |
 | Unit census: every actor unit with pool, entity cap, reinforcement limit, live actors and the file it came from (`unitcensus`, lab, read only) | In development | — | [reference](docs/reference/debug-menu.md#unit-census-unitcensus) |

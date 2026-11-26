@@ -33,7 +33,7 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `soldier` | human (`humanload.h`) | WW1 area file streamed on demand | roam | Ready; live 2026-11-24 (humanload, warriorat) |
 | `soldier_ww2`, `soldier_vn` | human | the WW2 / Vietnam area file streamed on demand, the unit chosen by its body (`warriors_ww2`, `warriors_vw`) | roam | Ready; not run live |
 | `soldier_afg` | human | the WW2 area file streamed on demand, the `warriors_afg` unit | roam | Ready; not run live |
-| `higgs` | human | his scene file streamed on demand | roam | Ready; not run live through the registry |
+| `higgs` | human | his scene file streamed on demand; each Higgs his own private unit (a clone of the file's, pool 1) and a locator-set id of his own ([research](../../../research/multi-higgs.md)); up to 64 at once, more than one only for the lab's `spawn` (owner `lab`) | roam | Ready; one at a time live 2026-11-25; several built 2026-11-26, not run live |
 | `cliff` | human | the WW1 area file streamed on demand (pool N), his locator from it, `cliffat` per point | roam | Ready; live 2026-11-24 (humanload cliff, cliffat) |
 | `cliff_ww2`, `cliff_vn` | human | the WW2 / Vietnam area file, the same route; refused at the load, logged, when no locator of his is in it | roam | Ready; not run live |
 | `gun_ww1`, `launcher`, `tank` | human | WW1 area file streamed on demand, with the launcher's and the tank's scene objects files (a gun gets a locator of its own) | roam | Ready; live 2026-11-24 |

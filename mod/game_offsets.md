@@ -12448,7 +12448,9 @@ their line in `humanload.cpp` `kinds()` is filled (one line each), or until the 
   sizes body slots from `R+0x24` as the catcher unit does (the mod raises it with the pool as a precaution).
 
 `higgsat` now makes one Higgs per free pool actor (`HiggsState::owned` is a list) and `higgsrelease` releases every one
-it made, each verified. `warriorat` takes 1..64 soldiers per line and owns at most 64 (`MaxWarriors`); the unit's
+it made, each verified. Superseded 2026-11-26 for Higgs: a unit of pool N is unsafe (only `actors[0]` gets a fresh body,
+and a duplicate `setup+0` leaves the second Higgs out of the locator set); each Higgs now gets a private unit of pool 1
+and a `setup+0` of his own ([research/multi-higgs.md](../research/multi-higgs.md)). `warriorat` takes 1..64 soldiers per line and owns at most 64 (`MaxWarriors`); the unit's
 capacity (free pool actors, `ReinforceMaxCount` less those made) still decides each request.
 
 ### The commands (`puppet.cargo`; the API in `humanload.h` has no lab gate)

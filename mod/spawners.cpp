@@ -3600,6 +3600,10 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             dropClone(clone);};
         if(api.cloneUnit){
             higgsRequire(rapi.list&&rapi.unlist,"unit list/unlist callbacks missing");
+#ifndef MUTANT_HIGGS_CLONE_LIMIT
+            // Released ones still waiting for their unit count too: each holds a unit and a body's weapon slots until then.
+            higgsRequire(state.owned.size()<MaxHiggsUnits,std::to_string(state.owned.size())+" Higgs owned: at most "+std::to_string(MaxHiggsUnits)+" at once (each his own unit, 3 weapon slots per body)");
+#endif
             const auto units=readUnits(s,b);
             higgsRequire(units.size()<MaxUnits,"actor manager unit list full ("+std::to_string(units.size())+" of "+std::to_string(MaxUnits)+")");
             uint32_t end=0;

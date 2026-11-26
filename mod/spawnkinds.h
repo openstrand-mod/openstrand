@@ -58,12 +58,14 @@ inline const Kind* table(size_t& n){
         {"soldier_ww2",Family::Human,Loader::Stream,IdRange,Roam|Hold,6,false,"","","Cliff's WW2 soldiers (the WW2 area file, the warriors_ww2 unit)"},
         {"soldier_vn",Family::Human,Loader::Stream,IdRange,Roam|Hold,6,false,"","","Cliff's Vietnam soldiers (the Vietnam area file, the warriors_vw unit)"},
         {"soldier_afg",Family::Human,Loader::Stream,IdRange,Roam|Hold,6,false,"","","the warriors_afg soldiers (their unit in the WW2 area file)"},
-        // Multiple Higgs via one private 1-actor DSHiggsGameActorUnitResource clone per Higgs (MaxInstanceCount 1,
-        // IsDefaultUnit 0, unique UUIDs, own body StreamingRef) and a unique setup+0 serial absent from S+0x38/S+0x68
-        // (research/multi-higgs.md: one unit of pool > 1 is unsafe because 0x2ff01a0 creates fresh bodies only for
-        // actors[0]). Ceiling 64 (spawners::MaxHiggsUnits): matches the boss tier, stays under MaxUnits (256) beside
-        // open-world units, and fits inside the 288-slot weapon pool (DSHiggsWeaponComponent vt[+0x58] 0x1921ef0 takes
-        // 3 slots per body; 264 unreserved -> 88 max). >1 at once is lab-gated in spawnreg.cpp until verified live.
+        // Several Higgs (research/multi-higgs.md, built 2026-11-26, not run live): one private 1-actor unit per Higgs (a
+        // DSHiggsGameActorUnitResource clone: MaxInstanceCount 1, IsDefaultUnit 0, its own UUIDs and body StreamingRef)
+        // and a setup+0 of his own, checked absent from the game's locator set (S+0x38, S+0x68) before the insertion; one
+        // unit of pool N is unsafe (0x2ff01a0 makes a fresh body only for actors[0]). Ceiling 64: each Higgs body takes 3
+        // of the 288 weapon slots (DSHiggsWeaponComponent vtable 0x3e2bb08, vt[+0x58] 0x1921ef0 returns 3), so at most 88
+        // with nothing else armed (24 kept for the game); each is one more unit in the actor manager's list, which the mod
+        // reads up to 256 units; 64 is the boss tier's ceiling. More than one at once is lab-only (spawnreg.cpp) until a
+        // live run proves it.
         // Higgs roams only: `hold` is refused (live mx4: with a 4-8 m battle ring he still walked 28-30 m to the porter; his
         // approach is his own AI, not a destination the mod forces as for soldiers and MULEs, and no hold for him is built).
         {"higgs",Family::Human,Loader::Stream,64,Roam,6,true,"","","Higgs (one private unit per Higgs, >1 lab-only until verified live; roams, hold is not built for him; stand-in weapons where his own are not loaded)"},

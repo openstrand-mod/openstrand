@@ -3,8 +3,8 @@
 Engineering reference for contributors investigating whether more than one Higgs (`DSHiggsGameActor`) can exist and
 release cleanly in the open world at the same time. It documents how the game registers and removes Higgs actors in the
 locator set, why a second Higgs in one unit failed to release and faulted on body reuse, whether multiple Higgs units
-can be created, and the safe path and risks for spawning N Higgs. Status: **Planned** (2026-11-26): static research
-only; no code changes are included, and nothing here has been run live with multiple Higgs units. This repository
+can be created, and the safe path and risks for spawning N Higgs. Status: **In development** (2026-11-26): the plan
+below is built ([What the mod does](#what-the-mod-does)); nothing here has been run live with multiple Higgs units. This repository
 contains no game files or assets.
 
 Target: DEATH STRANDING DIRECTOR'S CUT on PC, Steam build **13300582**, preferred image base `0x140000000`, `ds.exe`
@@ -20,6 +20,7 @@ game's actor/locator bookkeeping singleton (also the player-parameters object). 
 - [One unit per Higgs](#one-unit-per-higgs)
 - [Shared and global state audit](#shared-and-global-state-audit)
 - [Safe path to N Higgs (plan)](#safe-path-to-n-higgs-plan)
+- [What the mod does](#what-the-mod-does)
 - [Risks](#risks)
 - [Unknowns](#unknowns)
 
@@ -278,6 +279,36 @@ A scan of `.text` across `0x2fa9000..0x3010000` (Higgs and Cliff code range) for
      `first = 2`, monotonically consuming the `0x2000` (8192) index space until all Higgs units are unlisted together.
    - Either reuse a small pool of idle 1-actor Higgs units (after `bodypool::clear` destroys any returned body so
      `unit+0x50 == 0`) or enforce the existing `end + 1 <= 0x2000` guard and unlist when idle.
+
+## What the mod does
+
+**Built 2026-11-26, not run live.** Game-free tests: `mod/higgs_test.cpp`, `mod/bodypool_test.cpp`,
+`mod/humanload_test.cpp`, `mod/spawnreg_test.cpp`, each protection with a mutant.
+
+- **Its own `setup+0`.** `bodypool::allocateSerial` picks a non-zero serial absent from `S+0x38` whose
+  `((id & 0x1fe000) << 19) | serial` is absent from `S+0x68`; the native insertion checks it again
+  (`bodypool::serialAvailable`) and refuses when it is taken or the set is unreadable. `higgsat`, `cliffat` and
+  `humanat` (WW1 machines) all use it; the insertion is verified by reading `actor+0xc` back.
+- **A private unit per Higgs.** `higgsat` clones `DSHiggsGameActorUnitResource` (type factory `0x19f4830`, constructor
+  `0x2faa840` pinned in the type's `+0x20`, destructor `0x2646eb0` in `+0x28`): `MaxInstanceCount` and `MaxEntityCount`
+  1, `IsDefaultUnit` 0, `+0x28`/`+0x2c` copied, `ObjectUUID` = `OriginalUUID` = `higgsunt` and the object's own address,
+  its body `StreamingRef` linked and requested (level 8) to the loaded body data. The clone is checked (pool 1, not
+  default, unique UUID, own loaded body stream), listed with `0x22facd0` (refused when the class's ids would pass
+  `0x2000`), and his body pool cleared before the insertion. `humanload higgs pool N` keeps the file's unit at its own
+  pool (it only holds his data loaded). A single unit of pool > 1 is refused.
+- **Release.** The actor is released as before (`bodypool::releasable` first), his locator given back, then his unit
+  goes: its body pool must be empty (a body still on the pending list `+0x68` is waited for, because whether the unit's
+  teardown handles a pending body is not known; a free one is destroyed through `vt[+0xd8]`), the unit is unlisted with
+  `0x22fb000` and checked gone, and the clone's reference is released. Until then the Higgs stays owned (not alive);
+  `higgsUnitSweep` (every second, with the fall guard) finishes it, so a registry release completes once the body is
+  given back (it waits up to 60 s).
+- **Limit 64.** Each Higgs body takes 3 of the game's 288 weapon slots (`DSHiggsWeaponComponent`, constructor
+  `0x2fb49d0`, vtable `0x3e2bb08`, `vt[+0x58]` `0x1921ef0` returns 3), so at most 88 with nothing else armed and 24
+  slots kept; the registry waits while the slots are short. Each Higgs adds one unit to the actor manager's list, which
+  the mod reads up to 256 units. 64 is the boss tier's ceiling. More than one Higgs at once is placed only for the lab's
+  `spawn` (owner `lab`) until a live run proves it; a job's or Strandbox's placement stays at one.
+- **Not handled.** A world change forgets owned Higgs as before; the clones of the old world keep the mod's reference
+  (not released).
 
 ## Risks
 

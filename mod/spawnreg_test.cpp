@@ -77,7 +77,7 @@ void registry(){
      CHECK(!t.place("gazer",1));
      CHECK(!t.place("titan",0)&&!t.place("titan",sk::CountMax+1)&&t.g.calls.empty());}
     // Higgs limit raised to 64 (one private unit per Higgs): lab accepts 2..64 and refuses 65; non-lab is lab-gated above 1 until verified live.
-    {Run t;CHECK(sk::find("higgs")->limit==64);
+    {Run t;CHECK(sk::find("higgs")->limit==64&&sk::find("higgs")->limit==mod::spawners::MaxHiggsUnits);
      CHECK(t.place("higgs",2)&&t.place("higgs",3)&&t.place("higgs",59)&&!t.place("higgs",1));}
     {Run t;std::string why;Placement p;p.kind="higgs";p.count=2;p.at={100,200,30};p.owner=ownerOfTag(5);
      CHECK(!t.r.place(p,why)&&why.find("lab-only")!=std::string::npos);
