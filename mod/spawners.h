@@ -895,8 +895,10 @@ struct KeptHiggs { KeptWarrior refs;uint64_t config=0,locator=0;std::array<float
 // 1, MaxEntityCount 1, IsDefaultUnit 0, unique ObjectUUID/OriginalUUID, own body StreamingRef), listed via 0x22facd0 and
 // unlisted via 0x22fb000 on release (research/multi-higgs.md: one unit of pool > 1 is unsafe because 0x2ff01a0 creates a
 // fresh body only for actors[0]). Each Higgs also gets a unique setup+0 serial verified absent from S+0x38 and S+0x68.
-// MaxHiggsUnits = 64: matches the boss ceiling, fits inside MaxUnits (256) beside open-world units and inside the
-// 288-slot DSWeaponSystem pool (DSHiggsWeaponComponent vt[+0x58] 0x1921ef0 takes 3 slots per body; 264 unreserved -> 88 max).
+// MaxHiggsUnits 64 (spawnkinds.h "higgs"): the boss tier's ceiling, under the 88 bodies the 288-slot weapon pool allows
+// (DSHiggsWeaponComponent vtable 0x3e2bb08, constructor 0x2fb49d0: vt[+0x58] 0x1921ef0 returns 3 slots per body; 24 kept)
+// and the 256 units the mod reads in the actor manager's list. A released Higgs stays owned until his private unit can
+// be unlisted (its body given back from the pending list and destroyed: higgsUnitSweep).
 constexpr uint32_t MaxHiggsPool=8192,MaxHiggsUnits=64,HiggsWeaponSlots=3;
 struct HiggsState { std::optional<KeptHiggs> kept;std::vector<WarriorOwned> owned;uint64_t porter=0,manager=0;
     std::vector<std::pair<uint32_t,double>> startZ;   // higgsFallGuard: each owned Higgs's height when first seen

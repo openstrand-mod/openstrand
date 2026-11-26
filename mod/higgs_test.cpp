@@ -435,6 +435,11 @@ void checks(){
      CHECK(t.state.owned.size()==1&&t.order=="DD"&&t.cloneUnlists==2&&t.clonesDestroyed==2&&t.listedUnits.size()==2&&rows.find("unlisted")!=std::string::npos);
      t.run(Verb::HiggsRelease);CHECK(t.state.owned.size()==1&&t.cloneUnlists==2);
      t.bodiesGivenBack();t.sweep();CHECK(t.state.owned.empty()&&t.cloneUnlists==3&&t.clonesDestroyed==3&&t.listedUnits.size()==1&&t.releases==3);}
+    // At most MaxHiggsUnits owned at once (each his own unit): the next is refused before any clone is made.
+    {Test t;t.restored();t.withClone=true;t.withLocator=true;t.initLocatorSet();
+     for(uint32_t i=0;i<MaxHiggsUnits;++i)t.state.owned.push_back(WarriorOwned{});
+     t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.clonesCreated==0&&t.rows.find("at most 64 at once")!=std::string::npos);
+     t.state.owned.pop_back();t.run(Verb::HiggsAt);CHECK(t.inserts==1&&t.clonesCreated==1&&t.state.owned.size()==MaxHiggsUnits);}
     // Clone contract guards: pool!=1, IsDefaultUnit!=0, duplicate/mismatched UUIDs, and 0x2000 id-range exhaustion are refused with zero leaks.
     {Test t;t.restored();t.withClone=true;t.clonePool=2;t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.cloneLists==0&&t.clonesCreated==1&&t.clonesDestroyed==1);}
     {Test t;t.restored();t.withClone=true;t.cloneDefault=1;t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.cloneLists==0&&t.clonesCreated==1&&t.clonesDestroyed==1);}
