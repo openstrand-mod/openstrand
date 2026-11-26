@@ -663,12 +663,17 @@ bool Store::teardownGroup(const discovery::Sampler& s, uint64_t base, uint32_t g
 #ifdef MUTANT_PATROLPATH_CACHE_AFTER_FREE
     if (api.clearCache) api.clearCache();
 #endif
+    // Step 5: refill DSPatrolPathManager's cache from W at once (0x2bc7280 reads W; our path is no longer in it), so the
+    // game's own NPCs do not query an empty cache until its next periodic refresh.
+#ifndef MUTANT_PATROLPATH_NO_CACHE_REFILL
+    if (api.updateCache) api.updateCache(1);
+#endif
 
     paths_.erase(it);
     ++torn_;
     if (log) {
         log("PATROLPATH group " + std::to_string(groupKey) + " torn down " + hex(own.address)
-            + " (detached, unclaimed, unregistered, cache cleared, released)\n");
+            + " (detached, unclaimed, unregistered, cache cleared, released, cache refilled)\n");
     }
     return true;
 }

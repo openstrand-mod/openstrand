@@ -13,6 +13,7 @@
 //   2. Remove the path from W via 0x1a95430(W, path, 1) (drops refcount 2 -> 1).
 //   3. Clear DSPatrolPathManager's raw-pointer cache via 0x2bc70f0 BEFORE dropping the final reference.
 //   4. Drop the mod's final reference via 0x19f5e50(path) (1 -> 0, running ~DSPatrolPath and freeing path + nodes).
+//   5. Refill DSPatrolPathManager's cache from W (0x2bc7280), now without the path.
 // On a world change (load, Game Over, W tearing down or changed), handles are discarded without native calls.
 #include "discovery.h"
 #include "spawnreg.h"
