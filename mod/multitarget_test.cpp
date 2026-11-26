@@ -141,7 +141,13 @@ void commands(){
     CHECK(parseInfo("targetinfo run7","run7")==std::optional<uint32_t>(DefaultBodies));
     CHECK(parseInfo("targetinfo 6 run7","run7")==std::optional<uint32_t>(6));
     CHECK(!parseInfo("targetinfo 13 run7","run7")&&!parseInfo("targetinfo 6 run8","run7")&&!parseInfo("targetinfo x run7","run7")&&!parseInfo("targetinfo 6 run7",""));
-    auto a=parseTarget("aitarget 12 1 run7","run7");CHECK(a&&a->group==12&&a->body==1);
+    auto a=parseTarget("aitarget 12 1 run7","run7");CHECK(a&&a->group==12&&a->body==1&&!a->last);
+    auto l=parseTarget("aitarget last 0 run7","run7");CHECK(l&&l->last&&l->body==0&&l->group==0);
+    CHECK(!parseTarget("aitarget lastx 0 run7","run7")&&!parseTarget("aitarget last 13 run7","run7"));
+    // `last`: the newest live group (the live ww3 run named group 1 while its MULEs were group 14).
+    const std::map<uint32_t,bool> groups{{1,false},{3,true},{14,true},{20,false}};
+    CHECK(newestLive(groups,[](bool alive){return alive;})==14);
+    CHECK(newestLive(std::map<uint32_t,bool>{{2,false}},[](bool alive){return alive;})==0);
     CHECK(!parseTarget("aitarget 0 1 run7","run7")&&!parseTarget("aitarget 12 13 run7","run7")&&!parseTarget("aitarget 12 run7","run7")&&!parseTarget("aitarget 12 1 stimulus run7","run7"));
 }
 }
