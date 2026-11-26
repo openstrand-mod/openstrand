@@ -128,10 +128,10 @@ What the OpenStrand server shares between players' own saves.
 | Several bosses at once: keyed catcher fights, one fight ended by its id, a titan and a whale loaded together, a second titan from a raised unit pool, a titan and a whale trap in one job (`multiboss`, lab) | Experimental | Partly, 2026-11-25 | [record](docs/VERIFICATION.md#several-bosses) |
 | Unit census: every actor unit with pool, entity cap, reinforcement limit, live actors and the file it came from (`unitcensus`, lab, read only) | Experimental | 2026-11-24 | [record](docs/VERIFICATION.md#unit-census) |
 | Porter invulnerability for lab showcases (`godmode on`, `lab_godmode`), catches ended by the game's own exit | Experimental | 2026-11-25 | [record](docs/VERIFICATION.md#godmode) |
-| Write watch: which code writes, reads or runs at an address, from hardware debug registers on every game thread (`watch`, `watchreport`, lab) | Experimental | Partly, 2026-11-26 | [record](docs/VERIFICATION.md#write-watch) |
+| Write watch: which code writes, reads or runs at an address, from hardware debug registers on every game thread (`watch`, `watchreport`, lab) | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#write-watch) |
 | Spawn registry: every boss and enemy at will through one front door (`spawn`, `spawned`, `despawn`), the job action `spawn` (format 2) and Strandbox's spawn traps; octopus and quad through their arena files | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#spawn-registry) |
 | Trap options for spawn and boss traps: hold, route, follow, alert and calm, lifetime, waves, life, weapon, speed, abandon distance (`spawn` options, job format 3, Strandbox) | Experimental | 2026-11-25 | [record](docs/VERIFICATION.md#trap-options) |
-| Mod-owned patrol paths for spawned soldiers and MULEs (Strandbox routes and `hold`): registered, switched with `MsgDSSetPatrolPath`, torn down with the group; forced destination when refused or stalled; lab only | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#patrol-paths) |
+| Mod-owned patrol paths for spawned soldiers and MULEs (Strandbox routes and `hold`): registered, switched with `MsgDSSetPatrolPath`, torn down with the group; forced destination when refused or stalled; lab only | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#patrol-paths) |
 | Boss traps' tar and structures: `tar.structures` spare (the default: structures near the trap stay up) or sink (the game's way); `structstate` lab read | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#tar-structures) |
 
 ## Orders, races and jobs
@@ -149,7 +149,7 @@ What the OpenStrand server shares between players' own saves.
 | The job board page in the game: community and story jobs, load, start, board, like (`jobs`, `job_board_key`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
 | Launcher Jobs tab: browse, copy/import, like/unlike and queue for next launch | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#launcher-jobs-tab) |
 | Story missions, premium orders, races and drills as jobs | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
-| Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
+| Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors; co-op traps (`games`, shared life, cleared, position sync) | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#jobs) |
 | Strandbox: the in-game job editor, with dry runs (`strandbox`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#strandbox) |
 | Strandbox's own key, **F6**, without the debug menu (`strandbox_key`; the launcher's publishing setting) | In development | — | [record](docs/VERIFICATION.md#strandbox) |
 | Hostile mode: races, stamina shove, battery drain and per-run scores (`hostile`; server `hostile`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#hostile-mode) |
