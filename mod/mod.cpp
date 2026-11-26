@@ -1379,7 +1379,9 @@ struct Runtime final:ds::Transport {
     // one only to be made on: warriorat needs a registered path, and the forced destination steers them).
     static bool walksOwnPath(const mod::spawnreg::Group& g){const std::string mode=g.p.options.get("move.mode");
         return mode=="route"||(g.p.behaviour==mod::spawnreg::Behaviour::Hold&&mode!="follow");}
-    uint64_t ensureGroupPatrolPath(uint32_t key,const mod::spawnreg::Group& g,bool forSoldier){
+    // walkAt: the path of a group with no patrol of its own (follow, or a convoy copy's roam), made on the first need
+    // only to start a member's walk (spawnreg::unstick): a hold loop round that point (the member's target then).
+    uint64_t ensureGroupPatrolPath(uint32_t key,const mod::spawnreg::Group& g,bool forSoldier,std::optional<mod::spawnreg::Vec3> walkAt=std::nullopt){
         namespace pp=mod::patrolpath;namespace sr=mod::spawnreg;
         if(const auto* existing=patrolPaths.forGroup(key))return existing->address;
         const std::string mode=g.p.options.get("move.mode");
@@ -1388,7 +1390,7 @@ struct Runtime final:ds::Transport {
         pp::Spec spec;spec.type=forSoldier?pp::PathType::Warrior:pp::PathType::Mule;
         if(route){spec.points=pp::preparePoints(g.p.route,groundFor(g.p));spec.backAndForth=g.p.routeMode=="pingpong";spec.once=g.p.routeMode=="once";}
         else if(hold&&!follow){spec.points=pp::preparePoints(pp::buildHoldPoints(g.p.at,radius),groundFor(g.p));}
-        else if(forSoldier){spec.points=pp::preparePoints(pp::buildHoldPoints(g.p.at,sr::LeashRingM),groundFor(g.p));}
+        else if(forSoldier||walkAt){spec.points=pp::preparePoints(pp::buildHoldPoints(walkAt?*walkAt:g.p.at,sr::LeashRingM),groundFor(g.p));}
         else return 0;   // MULE roam/follow does not need a mod-owned patrol path
         auto log=[this](const std::string& row){note(row.c_str());};
         if(!ensurePatrolApi()){
@@ -1803,14 +1805,18 @@ struct Runtime final:ds::Transport {
     // it reached no node in patrolpath::StallMs and walks by the forced destination instead (patrolpath.h). leashed: a
     // held member past move.radius + patrolpath::LeashMarginM, steered back until within move.radius (patrolpath::drive);
     // engaged: move.engage and the porter inside it (its own AI); steering: the forced destination drove it last step;
-    // refusedSince: the first of the forced destination's refusals on end (spawnreg::putThere).
+    // refusedSince: the first of the forced destination's refusals on end (spawnreg::putThere, spawnreg::unstick);
+    // nudged: it holds its follow group's path only to start a walk (released on arrival); lastNudge: the last walk
+    // start; nudges, forced, puts (mstate): walks started, forced destinations written, times put there (teleported).
     // Each node its steering Patrol advances past is counted in patrolVisits with the native ones (one counter).
-    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false,nativeStalled=false,leashed=false,engaged=false,steering=false;uint64_t nativeSince=0,refusedSince=0;};
+    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false,nativeStalled=false,leashed=false,engaged=false,steering=false,nudged=false;
+        uint64_t nativeSince=0,refusedSince=0,lastNudge=0;uint32_t nudges=0,forced=0,puts=0;};
     std::deque<std::array<uint8_t,mod::spawnreg::UnitConfigSize>> lifeConfigs;   // life (%): the groups' unit config copies (kept: an actor may point at one)
     std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
     struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0,life=0,speed=0;uint64_t since=0;const uint8_t* config=nullptr;uint64_t from=0;};std::map<uint32_t,WalkTold> walkTold;
     std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;std::optional<mod::mulegoal::AwareApi> awareApi;bool leashTried=false;
-    std::map<uint32_t,unsigned> leashMoves,leashPulls;
+    std::map<uint32_t,unsigned> leashMoves,leashPulls,walkNudges;
+    bool walkStart=true;   // `walkstart on|off` (lab): spawnreg::unstick's walk first, else putThere alone
 #ifndef MOD_FAKE_NETWORK
     void leashGroups(uint64_t now){
         namespace sr=mod::spawnreg;namespace sp=mod::spawners;namespace mg=mod::mulegoal;
@@ -1934,12 +1940,26 @@ struct Runtime final:ds::Transport {
                     say(follow?"following the porter (a "+std::to_string(int(sr::FollowRingM))+" m ring)":route?"route of "+std::to_string(g.p.route.size())+" points ("+g.p.routeMode+")"
                         :"hold loop of "+std::to_string(sr::HoldNodes)+" nodes r "+std::to_string(int(radius))+" m round each home");}
                 const auto why=mg::steer(*sampler,sampler->base,chain,at,porter,*target,true,writable,poke);
-                if(why.empty())w.refusedSince=0;
+                if(why.empty()){w.refusedSince=0;++w.forced;}
                 else if(why!=mg::Pending&&why!=mg::NearPorter&&!w.refusedSince)w.refusedSince=now;
                 const double off=std::hypot(at[0]-(*target)[0],at[1]-(*target)[1]);
-                if(!why.empty()&&why!=mg::Pending&&leashTeleport&&sr::putThere(off,w.refusedSince,now)){
+                // Walk first (spawnreg::unstick): a member that stands is switched onto its group's own path so the game
+                // starts a walk the forced destination can redirect; put there only as the last resort.
+                sr::UnstickIn un;un.offM=off;un.refused=!why.empty()&&why!=mg::Pending;un.nearPorter=why==mg::NearPorter;un.nudged=w.nudged;
+                un.refusedSince=w.refusedSince;un.lastNudgeMs=w.lastNudge;un.nowMs=now;
+                un.canNudge=walkStart&&patrolGate(true).lab&&(patrolPaths.forGroup(key)||patrolPaths.fallbackReason(key).empty())&&(patrolApi||ensurePatrolApi());
+                const auto u=sr::unstick(un);
+                if(u==sr::Unstick::Release){
+                    if(patrolApi&&patrolPaths.release(*sampler,key,aid,patrolGate(true),*patrolApi))w.nudged=false;}
+                else if(u==sr::Unstick::Nudge){w.lastNudge=now;
+                    const uint64_t own=ensureGroupPatrolPath(key,g,k->family!=sr::Family::Mule,*target);   // a group with no patrol of its own: a loop round this target
+                    auto plog=[this](const std::string& row){note(row.c_str());};
+                    if(own&&patrolPaths.assign(*sampler,key,aid,a,patrolGate(true),*patrolApi,plog)){++w.nudges;w.nudged=!walksOwnPath(g);   // the path is not its patrol: released on arrival
+                        if(++walkNudges[key]%20==1)say("member "+std::to_string(i)+" "+std::to_string(int(off))+" m off its "+(follow?"porter":route?"route":"hold loop")
+                            +" and standing ("+why+"): switched onto the group's path to start a walk ("+std::to_string(walkNudges[key])+" so far)");}}
+                else if(u==sr::Unstick::PutThere&&leashTeleport){
                     mod::enemyposes::Place p;p.position=*target;p.rotation={1,0,0,0,1,0,0,0,1};
-                    if(leashTeleport(a,p)){w.refusedSince=0;
+                    if(leashTeleport(a,p)){w.refusedSince=0;++w.puts;
                         if(++leashMoves[key]%20==1)
                             note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a member "+std::to_string(int(off))+" m off its "+(follow?"porter":route?"route":"hold loop")+" and not taking the forced destination ("+why+"): put there ("+std::to_string(leashMoves[key])+" so far)\n").c_str());}}}}
     }
@@ -10233,6 +10253,10 @@ struct Runtime final:ds::Transport {
                             if(const auto b=mod::bossapi::kindNamed(kind)){bossFront.preload(*b,t);note(("SPAWNPRELOAD "+kind+": its arena loads now, kept "+std::to_string(mod::bossapi::PreloadMs/60000)+" min\n").c_str());}
                             else if(spawnFront.preload(kind,t))note(("SPAWNPRELOAD "+kind+": its files load now, kept "+std::to_string(mod::spawnreg::PreloadMs/60000)+" min\n").c_str());
                             else note(("SPAWNPRELOAD "+kind+": nothing to load ahead ("+(mod::spawnreg::status(kind).empty()?std::string("resident, or placed by its own stream"):mod::spawnreg::status(kind))+")\n").c_str());}}}
+                else if(const auto ws=mod::spawnreg::parseWalkStart(text,mod::runStamp())){
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("WALKSTART refused: needs puppet_probe (the lab's command files)\n");
+                    else{walkStart=*ws;note(*ws?"WALKSTART on: a walking member that stands is switched onto its group's path to start a walk; put there after 15 s or beyond 60 m\n"
+                                             :"WALKSTART off: a walking member that stands is put there after 3 s beyond 6 m, or beyond 25 m at once\n");}}
                 else if(const auto fog=mod::spawnreg::parseSceneFog(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("SCENEFOG refused: needs puppet_probe (the lab's command files)\n");
                     else{sceneFogLab=*fog;sceneFog.want(*fog);placedSpheresAt=0;

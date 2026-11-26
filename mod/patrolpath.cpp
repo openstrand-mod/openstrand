@@ -755,6 +755,19 @@ bool Store::finishOnce(const discovery::Sampler& s, uint32_t groupKey, uint32_t 
     return true;
 }
 
+bool Store::release(const discovery::Sampler& s, uint32_t groupKey, uint32_t actorId, const Gate& gate, const Api& api) {
+    auto it = paths_.find(groupKey);
+    if (it == paths_.end()) return true;
+    if (!refusal(gate).empty() || gate.worldRegistry != it->second.worldRegistry) return false;
+    if (!api.sendPatrolPath || !api.findActor) return false;
+    const uint64_t actor = api.findActor(actorId);
+    uint8_t live = 0;
+    if (!actor || !rd(s, actor + ActorLive, live) || !live) return false;
+    if (get<uint64_t>(s, actor + ActorPatrolPath) != it->second.address) return true;   // another path, or none: left alone
+    api.sendPatrolPath(actorId, 0);
+    return get<uint64_t>(s, actor + ActorPatrolPath) != it->second.address;
+}
+
 const OwnedPath* Store::forGroup(uint32_t groupKey) const {
     auto it = paths_.find(groupKey);
     return it == paths_.end() ? nullptr : &it->second;
