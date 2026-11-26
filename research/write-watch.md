@@ -3,7 +3,7 @@
 Engineering reference for contributors reverse-engineering DEATH STRANDING DIRECTOR'S CUT with the mod's lab write
 watch: which code writes (or reads, or runs at) a given address, from one live run. Usage, risks, and the first three
 questions it was built for.
-Status: **In development**, 2026-11-25. Game-free tests and mutants only; not run in a game yet.
+Status: **In development**, 2026-11-26. Game-free tests and mutants; live runs are recorded in [STATUS.md](../STATUS.md).
 
 Target: Steam build 13300582. Addresses are RVAs (add the image base) unless written as `0x...` absolute.
 
@@ -40,8 +40,20 @@ Windows.
 watch ADDR [STEPS] [LEN] [w|rw|x] [SECS] [HITS]
 watch off [SLOT]
 watch list
+watch selftest
 watchreport [SLOT]
 ```
+
+`watch off` without a slot also ends the run: the next watches take slots 0, 1, 2 and 3 in the order they are armed
+(within a run a cleared slot keeps its table while a never-used slot is left), and `hit S REG` refuses a slot armed
+before it (`WATCH refused: hit 1 rbx: slot 1 was armed before the last \`watch off\``). So a script that starts with
+`watch off` can count its slots from 0.
+
+`watch selftest` proves that execute watches fire: an `x` watch on `image+0x263d2ae` (`test al,al` right after the main
+loop's per-frame call `call [rax+0x1d8]` at `0x263d2a8`) for 5 s or 300 hits. That instruction is the frame return
+the mod's game-thread gate requires ([mod/game_thread.h](../mod/game_thread.h) `FrameReturn`), so it runs once a frame
+on the game thread whenever the mod reads its commands at all. Its table ends with
+`WATCH selftest slot N PASS: ... fired H times, first on thread T`, or `FAIL: no hit ... execute watches did not fire`.
 
 ADDR is one of:
 
@@ -53,7 +65,7 @@ ADDR is one of:
 | `group G member M [actor\|entity]`, `group last member M ...` | a spawn-registry member: its actor (default; a boss's catcher actor) or its entity (a boss's body); `last` is the newest live group |
 | `body N` | as `targetinfo` numbers them: 0 the porter, then other-player bodies nearest first |
 | `gazer N`, `hunter N` | the Nth nearest live gazer actor not hunting (`+0x24` not 2), or hunting; the line `WATCH gazer N: actor .. state .. at .. m` names it |
-| `hit S REG` | register REG at the first hit of slot S's first row (to chain a second watch from what the first saw) |
+| `hit S REG` | register REG at the first hit of slot S's first row (to chain a second watch from what the first saw); refused while slot S has no hit in this run |
 
 STEPS follow ADDR: `+0xN` and `-0xN` add (hex only), `*` reads the 8-byte pointer there. `porter +0x178 * +0x6c`
 is the first hostility byte of the porter's faction. LEN is 1, 2, 4 or 8 (default 4; `x` is always 1); the address
@@ -100,6 +112,11 @@ WATCH handler removed: no debug register of ours is left on any thread
   second: keep HITS low for those (a few hundred), or watch an instruction in the specific path instead.
 - **Freed memory.** A watched object freed and reused (a load, a despawn) goes on reporting whatever uses the memory
   next. The watch is not cleared at a world change; end it with `watch off` before a load.
+- **Execute watches against the processor's rules (checked 2026-11-26).** An `x` slot is R/W `00` and LEN `00` with its
+  L bit (Intel SDM vol. 3, 17.2.4); its address must be the first byte of an instruction, prefixes included (the
+  three faction-gate addresses below are: `4c 8b 06`, `80 7c 0b 6c 00`, `84 c0`). An instruction breakpoint is a
+  fault: RIP is the instruction, and the handler returns with RF set so the instruction runs once instead of trapping
+  again. It is armed on every thread like a data watch. Whether it fires in the game is what `watch selftest` shows.
 - **Unknown until the first run.** That the exception context carries DR6 with B0..B3 for our slots and that DR7
   changes made in the handler are applied on return (both are what hardware-breakpoint tools rely on); a thread the
   worker sets while it is inside the handler may get the handler's DR7 back on return (a slot cleared there disarms
@@ -117,18 +134,26 @@ with the `WATCH` prefix in its capture). Spawn and BT commands are in the
 
 The hunting gazers come from a registered BT area's own hunting, not from the gazers standing near the porter
 ([BT units](../mod/game_offsets.md#ordinary-bts-in-the-open-world)); `+0x24` is also the field the unit census reads
-as an actor's LOD (2: has a body), so it may be written by the generic actor code. Watch three resting gazers nearest
-the porter in the active area by 668,252 while he walks into them, then the first hunting one:
+as an actor's LOD (2: has a body), so it may be written by the generic actor code. A gazer the mod places (`btat
+gazer`) has no area (`StrayConfig`) and never hunts, so none is spawned here: one would also be the nearest `gazer 0`.
+The gazer code (`0x2990000..0x29b0000`) has no store of the constant 2 to an actor's `+0x24` (read 2026-11-26), only
+compares (`0x29956a8`, `0x2997b69`, `0x299f018`, `0x29ab3b9`): the writer is elsewhere. Stand by 640,252 inside the
+area by 668,252, rain on it, watch the three resting gazers nearest the porter while he walks into them (four 8 s legs,
+as the live hand runs did), then the first hunting one (a data watch also reports a write of the same value, so a
+state rewritten every update shows its writer):
 
 ```text
+watch off
 godmode off
 btarea 668 252 175 180
+sleep 5
 watch gazer 0 +0x24 4 w 300 50000
 watch gazer 1 +0x24 4 w 300 50000
 watch gazer 2 +0x24 4 w 300 50000
 watch list
-(walk the porter through the gazers for about 30 s)
-watch hunter 0 +0x24 4 w 120 50000
+(walk: forward 8 s; turn and forward 8 s, twice; forward 8 s)
+watch hunter 0 +0x24 4 w 60 50000
+sleep 20
 watchreport
 watch off
 btarea_drop
@@ -167,19 +192,32 @@ threat-record check uses is not what `+0x178` gives. `0x2518030(K, object)` (`rd
 AI's own object's (`*K`) virtual `+0x50` (the faction F, kept in `rbx`), the object's virtual `+0x50` (the faction G,
 in `rax`), and refuses unless the byte `F + 0x6c + G.index` is set (`movsxd rcx,[rax+0x28]` at `0x2518072`, the
 compare at `0x2518076`); it then asks `0x25400a0` (refused when `al` is set at `0x251808f`). Execute watches on those
-instructions give F, G and the index at every evaluation, with the caller:
+instructions give F, G and the index at every evaluation, with the caller.
+
+The way there (read in ds.exe 2026-11-26): `aitarget` calls `0x34d5a80(component, body)`, which builds an
+`AIAlertForEntityMessage` (descriptor `0x4b8abe0`) and hands it to `0x25487d0(AI, message)`. That call does not run the
+handler: it appends the message to the AI's queue (count `AI+0x50`, under the lock `AI+0x60`), and only when the AI's
+`vt[+0x30]()` gives an object and the AI's byte `+0x48` is not 1 or 3 and `+0x49` is 0 (otherwise the message is
+dropped). The queue is handled at the AI's next update by a handler object (vtable `0x3d48448`: `+0x10` tests the
+message's type against `0x4b8abe0`, `+0x20` is `0x24ffa60`), whose call at `0x24ffa90` is the only caller of
+`0x2518030`. So the gate runs a frame or more after `aitarget`, on the thread that updates that AI, and the watches
+see it there; with the MULEs' all-zero hostility row `0x2518065` and `0x2518076` should hit and `0x251808f` should not.
+
+The registry's keys grow over a game session, so the script names its group `last` and starts with `watch off` (so
+the three watches are slots 0, 1 and 2, and `hit 1` is the compare's slot):
 
 ```text
+watch off
 spawn mule 2 1165 295 hold
 sleep 15
 targetinfo
 watch image+0x2518065 x 60 500
 watch image+0x2518076 x 60 500
 watch image+0x251808f x 60 500
-aitarget 1 0
+aitarget last 0
 sleep 5
 watch hit 1 rbx +0x6c 4 rw 30 500
-aitarget 1 0
+aitarget last 0
 sleep 5
 watchreport
 watch off
@@ -188,5 +226,6 @@ despawn all
 
 At `0x2518065` `rax` is F, `rdi` K, `rsi` the object; at `0x2518076` `rbx` is F, `rax` G and `rcx` G's index; a
 hit at `0x251808f` means the faction check passed (`rax`'s low byte: the `0x25400a0` refusal). The fourth watch reads
-and writes of F's first four hostility bytes (from the first hit at `0x2518076`; `+0x6c` is 4-aligned, not 8) shows who fills or reads that table.
-`aitarget 1 0` names the first registry group of the run (the key `spawned` prints).
+and writes of F's first four hostility bytes (from the first hit at `0x2518076`; `+0x6c` is 4-aligned, not 8) shows who
+fills or reads that table; it is refused when the compare had no hit (no `aitarget` reached the gate). `AITARGET
+refused` before it means the gate was never asked: no hit on the execute watches says nothing about them then.
