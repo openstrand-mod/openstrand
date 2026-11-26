@@ -25,9 +25,10 @@ bool parseWord(const std::string& line,const std::string& stamp,const char* verb
 }
 
 // ---- killgroup ----
-std::optional<KillAsk> parseKill(const std::string& line,const std::string& stamp){
+namespace {
+std::optional<KillAsk> parseAsk(const std::string& line,const std::string& stamp,const char* verb){
     auto w=split(line);
-    if(stamp.empty()||w.size()<3||w.size()>4||w[0]!="killgroup"||w.back()!=stamp)return std::nullopt;
+    if(stamp.empty()||w.size()<3||w.size()>4||w[0]!=verb||w.back()!=stamp)return std::nullopt;
     KillAsk a;
     if(w.size()==3){auto k=whole(w[1],1,UINT32_MAX);if(!k)return std::nullopt;a.by=KillAsk::Key;a.n=*k;return a;}
     if(w[1]=="tag"){auto k=whole(w[2],1,spawnreg::TagMax);if(!k)return std::nullopt;a.by=KillAsk::Tag;a.n=*k;return a;}
@@ -35,6 +36,9 @@ std::optional<KillAsk> parseKill(const std::string& line,const std::string& stam
         a.by=KillAsk::Trap;a.trap=w[2];return a;}
     return std::nullopt;
 }
+}
+std::optional<KillAsk> parseKill(const std::string& line,const std::string& stamp){return parseAsk(line,stamp,"killgroup");}
+std::optional<KillAsk> parseLife(const std::string& line,const std::string& stamp){return parseAsk(line,stamp,"lifestate");}
 std::string askText(const KillAsk& a){
     return a.by==KillAsk::Key?std::to_string(a.n):a.by==KillAsk::Tag?"tag "+std::to_string(a.n):"trap "+a.trap;
 }
@@ -77,6 +81,32 @@ std::vector<std::string> killLines(const std::string& ask,const std::vector<Kill
     mstate::Words e;e.put("row",std::string("end")).put("ask",ask).put("groups",std::to_string(v.size())).put("killed",std::to_string(killed))
         .put("method",std::string("released_as_beaten")).put("death",std::string("not_native"));
     lines.push_back(e.line("KILLGROUP"));
+    return lines;
+}
+
+// ---- lifestate ----
+std::vector<std::string> lifeLines(const std::string& ask,const std::vector<LifeGroup>& v){
+    namespace lf=spawnreg::life;std::vector<std::string> lines;
+    auto hex=[](uint64_t x){char t[24];std::snprintf(t,sizeof t,"0x%llx",(unsigned long long)x);return std::string(t);};
+    for(const auto& lg:v){if(!lg.group)continue;const auto& g=*lg.group;const bool down=lf::downCounts(g.p.options);uint32_t standing=0,fallen=0;
+        for(const auto& m:lg.members){const auto l=lf::classify(m.body,m.read);const bool f=lf::fallen(l,down);(f?fallen:standing)++;
+            mstate::Words w;
+            w.put("row",std::string("member")).put("key",std::to_string(g.key)).put("id",std::to_string(m.id)).put("actor",hex(m.actor))
+             .put("body",std::string(m.body==lf::Body::MuleClass?"mule":m.body==lf::Body::Gazer?"gazer":"other"))
+             .put("live",std::string(m.read.live?"1":"0")).put("read",std::string(m.read.read?"1":"0"))
+             .put("state",m.read.read&&m.body==lf::Body::MuleClass?std::optional<std::string>(std::to_string(m.read.state)):std::nullopt)
+             .put("flags",m.read.read?std::optional<std::string>(hex(m.read.flags)):std::nullopt)
+             .put("hp",m.hp?std::optional<std::string>(std::to_string(*m.hp)):std::nullopt)
+             .put("life",std::string(lf::name(l))).put("fallen",std::string(f?"1":"0"));
+            lines.push_back(w.line("LIFESTATE"));}
+        mstate::Words w;
+        w.put("row",std::string("group")).put("key",std::to_string(g.key)).put("kind",g.p.kind).put("owner",g.p.owner).put("state",std::string(spawnreg::name(g.state)))
+         .put("lives",std::string(lg.lives?"read":"none")).put("standing",std::to_string(standing)).put("fallen",std::to_string(fallen))
+         .put("down",std::string(down?"beaten":"standing")).put("beaten",std::string(g.beaten?"1":"0"))
+         .put("by",std::string(!g.beaten?"none":g.byLife?"life":"gone")).put("why",g.why.empty()?std::nullopt:std::optional<std::string>(g.why));
+        lines.push_back(w.line("LIFESTATE"));}
+    mstate::Words e;e.put("row",std::string("end")).put("ask",ask).put("groups",std::to_string(v.size()));
+    lines.push_back(e.line("LIFESTATE"));
     return lines;
 }
 

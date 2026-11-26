@@ -52,6 +52,7 @@ inline const Def* table(size_t& n){
         {"weapon",Type::Int,"",1,255,nullptr,Walking,"the weapon id every member carries","enemy"},
         {"speed",Type::Int,"",25,400,"100",Walking,"walking speed (% of the kind's)","enemy"},
         {"steal",Type::Bool,"",0,0,"true","mule","cargo theft (false: they fight as Demens do, no theft)","enemy"},
+        {"beaten",Type::Enum,"down|dead",0,0,"down",Walking,"when a member counts beaten: down (knocked out, fainted, asleep) or dead only","enemy"},
         {"kind.parts",Type::Int,"",10,1000,nullptr,"titan","the titan's body parts' life (%)","enemy"},
         {"kind.rooted",Type::Bool,"",0,0,nullptr,"titan","the titan does not walk","enemy"},
         {"kind.dive",Type::Bool,"",0,0,nullptr,"whale","the whale dives","enemy"},
@@ -213,6 +214,7 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name=="player"||name=="range"||name=="owner")built=true;
         else if(name=="weapon"||name=="speed")built=listed(Walking,kind);
         else if(name=="steal")built=kind=="mule";   // muleat: the group's private unit resource takes MuleType 2
+        else if(name=="beaten")built=listed(Walking,kind);   // spawnreg.h life::: the members' life state, read by the registry
         else if(name=="kind.reinforce")built=kind=="quad";   // bossapi ParamPatch: AppeaingCount 1, QuadAdditionalAppearingCount 0
         else if(name=="mercy")built=listed("titan,whale,octopus,quad,ghost",kind);   // the catcher's eat event to its holds-nobody branch (godmode.h)
         else if(name=="target")built=value=="none"&&listed(Walking,kind);   // none: asleep as aware=calm, never woken by distance   // speed: DSGroundMovementComponent's velocity multiplier +0x28c (research 2a)   // warriorat / muleat weapon=: the id registered and complete, else refused there

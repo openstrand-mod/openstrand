@@ -14,6 +14,56 @@ std::optional<uint32_t> whole(const std::string& t,uint32_t lo,uint32_t hi){
     if(t.empty()||t.size()>9||t.find_first_not_of("0123456789")!=std::string::npos)return std::nullopt;
     const unsigned long v=std::stoul(t);if(v<lo||v>hi)return std::nullopt;return uint32_t(v);}
 }
+namespace life {
+const char* name(Life l){static const char* const n[]={"standing","down","dead","removed","unknown"};return n[size_t(l)];}
+Life classify(Body b,const Read& r){
+    if(!r.live)return Life::Removed;   // left the world (or its actor is another's now)
+    if(b==Body::Other)return Life::Standing;
+    if(!r.read)return Life::Unknown;
+    if(b==Body::Gazer){
+#ifndef MUTANT_LIFE_GAZER_FLAG_ONLY
+        if(!(r.life>0))return Life::Dead;   // every kill is life 0 (a NaN reads dead too)
+#endif
+        return r.flags&GazerDead?Life::Dead:Life::Standing;}
+    switch(r.state){
+        case 1:case 2:return Life::Standing;
+        case 3:return Life::Dead;
+        case 4:return Life::Down;
+        case 5:return Life::Removed;
+        default:return Life::Unknown;}
+}
+bool fallen(Life l,bool down){
+    switch(l){
+        case Life::Dead:case Life::Removed:return true;
+#ifndef MUTANT_LIFE_DOWN_STANDS
+        case Life::Down:return down;
+#else
+        case Life::Down:(void)down;return false;   // the mutant: a knocked-out member never counts as beaten
+#endif
+#ifndef MUTANT_LIFE_UNKNOWN_FALLEN
+        default:return false;   // standing, or unread: never beaten on a read that failed
+#else
+        case Life::Unknown:return true;   // the mutant: an unread member counts as beaten
+        default:return false;
+#endif
+    }
+}
+bool downCounts(const trapopts::Options& o){
+#ifndef MUTANT_LIFE_DEAD_OPTION_IGNORED
+    return o.get("beaten")!="dead";
+#else
+    (void)o;return true;
+#endif
+}
+Life seenFirst(Life l,bool& seen){
+#ifndef MUTANT_LIFE_UNSEEN_REMOVED
+    if(l==Life::Removed&&!seen)return Life::Unknown;
+#endif
+    if(l!=Life::Unknown)seen=true;
+    return l;
+}
+uint32_t standing(const std::vector<Life>& lives,bool down){uint32_t n=0;for(auto l:lives)n+=!fallen(l,down);return n;}
+}
 const char* name(State s){static const char* const n[]={"queued","placing","alive","releasing","gone","refused"};return n[size_t(s)];}
 std::vector<Vec3> points(const Vec3& at,uint32_t count,double spread){
     std::vector<Vec3> out;
@@ -142,7 +192,7 @@ Registry::TrapState Registry::trapState(const std::string& owner)const{
     for(const auto& [key,g]:groups_){if(g.p.owner!=owner)continue;++t.groups;
         if(g.state==State::Gone&&g.expired)++t.expired;
 #ifndef MUTANT_SPAWNREG_CLEARED_RELEASED
-        if(live(g.state))++t.pending;else if(g.state==State::Gone&&g.beaten)++t.beaten;else ++t.other;}
+        if(live(g.state))++t.pending;else if(g.state==State::Gone&&g.beaten){++t.beaten;t.byLife+=g.byLife;}else ++t.other;}
 #else
         if(live(g.state))++t.pending;else ++t.beaten;}   // the mutant: a trap given back counts as cleared
 #endif
@@ -285,6 +335,7 @@ void Registry::step(const Look& look,uint64_t now){
     }
     if(released)return;
     std::vector<Group> again;   // respawns, added after the loop
+    const bool lifeNow=now>=lifeAt_;if(lifeNow)lifeAt_=now+lifeEveryMs;   // the members' life, every lifeEveryMs
     for(auto& [key,g]:groups_){
         if(g.state!=State::Alive)continue;
         const auto* k=spawnkinds::find(g.p.kind);const Backend& b=backends_[size_t(k->family)];
@@ -310,6 +361,19 @@ void Registry::step(const Look& look,uint64_t now){
 #else
         if(!g.alive){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";g.beaten=true;}
 #endif
+        // Beaten in a fight: members still in the world (the spawner holds them), none coming, none standing by its life.
+#ifndef MUTANT_SPAWNREG_LIFE_IGNORED
+        if(g.state==State::Alive&&lifeNow&&g.alive&&!g.coming&&b.standing)
+            if(const auto up=b.standing(g)){
+# ifndef MUTANT_SPAWNREG_LIFE_ANY
+                const bool all=*up==0;
+# else
+                const bool all=*up<g.alive;   // the mutant: one member down beats the group
+# endif
+                if(all){g.state=State::Gone;g.beaten=true;g.byLife=true;g.fellAt=now;
+                    g.why=std::string("beaten in a fight (every member ")+(life::downCounts(g.p.options)?"dead or down":"dead")+", "+std::to_string(g.alive)+" still held)";
+                    if(note)note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": "+g.why+"\n");}}
+#endif
         if(g.state==State::Gone&&g.beaten&&g.respawns){   // placed again respawn.seconds after it was beaten
             Group r;r.p=g.p;r.respawns=g.respawns-1;
 #ifndef MUTANT_SPAWNREG_RESPAWN_NOW
@@ -317,7 +381,7 @@ void Registry::step(const Look& look,uint64_t now){
 #endif
             again.push_back(r);g.respawns=0;}
         if(g.alive&&!g.born)g.born=now;
-        else if(g.alive+g.coming<before)g.why=std::to_string(before-g.alive-g.coming)+" of them gone (beaten, or their fight ended)";}
+        else if(g.state==State::Alive&&g.alive+g.coming<before)g.why=std::to_string(before-g.alive-g.coming)+" of them gone (beaten, or their fight ended)";}   // a group gone keeps why it went
     for(auto& r:again){uint32_t key=next_++;if(!next_)next_=1;while(groups_.count(key)){key=next_++;if(!next_)next_=1;}
         r.key=key;groups_[key]=r;
         if(note)note("SPAWNREG group "+std::to_string(key)+" "+r.p.kind+": a respawn, placed in "+std::to_string((r.notBefore>now?r.notBefore-now:0)/1000)+" s ("+std::to_string(r.respawns)+" more after it)\n");}

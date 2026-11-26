@@ -159,7 +159,15 @@ thread (`tickSpawnReg`):
    Cliff and the WW1 machines never take a body another actor of their unit had: such bodies are destroyed first
    ([research](../../../mod/game_offsets.md#a-units-pool-of-bodies-bodypool)), and each Cliff has a locator of his own
    whose battle point is his point.
-3. A group whose members are all gone (beaten, their fight ended) is gone.
+3. A group whose members are all gone (beaten, their fight ended) is gone. A group whose members are still held by
+   their spawner but none stands by its own life is **beaten in a fight** (In development, 2026-11-27, not run live):
+   the registry asks the family (`Backend::standing`, every 250 ms) for MULEs, Demens, friendly MULEs, soldiers and
+   gazers. A MULE-class member stands while its life state (`+0xea0`) reads 1 or 2; 3 (dead), 5 (removed) or no longer
+   live (its live byte and id, the registry's guard against a freed actor) is beaten, and 4 (down: knocked out, fainted,
+   asleep) too unless the trap says `beaten=dead`. A gazer is beaten at life 0 (`+0x180`) or with its dead flag (`+0x1b4`
+   bit 3). A read that fails, or a member not yet seen in the world, keeps the group. The group is then `Gone`,
+   `beaten`, with why `beaten in a fight (...)`; its bodies stay 20 s before the spawner gives them back. Soldiers' life
+   state and a tied-up member's state are not verified ([research](../../../mod/game_offsets.md#enemies-the-game-actor-manager)).
 4. `release(key)`, `releaseOwner(owner)` (a job trap's tag) or `releaseAll()`: each family's release for that group's
    members only, tried again every second until done; once nothing of a streamed kind is wanted, its load is given back.
 5. A Game Over or an Annihilation (its flag, the Game Over menu, PlayerDied: even while the world still stands) or a
@@ -185,7 +193,8 @@ thread (`tickSpawnReg`):
 | `spawnmembers [all\|KEY\|tag K]` | The same members as one `SPAWNMEMBERS {json}` line (id, position, distances, life, AI, speed, MuleType, patrol nodes reached; `null` for a value not read): a job trap's members by its tag |
 | `porterstate` | The porter as one `PORTER {json}` line: position, blood, down, caught, a catch seen since the last read, Game Overs counted |
 | `structstate X Y R [mark]` | The structures within R m of X, Y (`mod/tarstructs.h`): `STRUCTSTATE row=ask` (the spare hook on/off/failed, tar answers spared, circles), one `row=struct` each (id, type, owner, level, shown place, up row, tilt, `sink_m`, `in_tar`, durability; after a `mark`, `moved_m`, `tilt_change`, `changed`), `row=end structures in_tar changed` |
-| `killgroup KEY\|tag K\|trap ID` | Every member of a group (of a tag; of the loaded job's open spawn trap fired by trigger ID) taken away as a beating ends a group: given back by its family's own release (what a despawn runs), outside the registry, so its next step finds the group empty and counts it **beaten** (`Gone`, `beaten=1`, its respawn timed, its trap cleared once all its groups are), as after a fight. The game's death path is not called: a MULE's defeat (`0x2aa8000` kind 3) and a gazer's life 0 are known ([research](../../../mod/game_offsets.md)), but the MULE and BT families count the actors they own, not their life, so a death in the game alone is not seen as beaten. `KILLGROUP row=group key kind owner state members result why` per group (result `released`, `waits`, or `skipped` when the group is not alive), then `KILLGROUP row=end ask groups killed method=released_as_beaten death=not_native`. Refused in a release build |
+| `killgroup KEY\|tag K\|trap ID` | Every member of a group (of a tag; of the loaded job's open spawn trap fired by trigger ID) taken away as a beating ends a group: given back by its family's own release (what a despawn runs), outside the registry, so its next step finds the group empty and counts it **beaten** (`Gone`, `beaten=1`, its respawn timed, its trap cleared once all its groups are), as after a fight. The game's death path is not called (a death in the game is seen by the members' life, step 3): the group reads `by=gone` in `lifestate`, not `by=life`. `KILLGROUP row=group key kind owner state members result why` per group (result `released`, `waits`, or `skipped` when the group is not alive), then `KILLGROUP row=end ask groups killed method=released_as_beaten death=not_native`. Refused in a release build |
+| `lifestate KEY\|tag K\|trap ID` | Read only: each member's life as the registry reads it for a beating in a fight. `LIFESTATE row=member key id actor body live read state flags hp life fallen` per member (`body` mule, gazer or other; `life` standing, down, dead, removed or unknown), `LIFESTATE row=group key kind owner state lives standing fallen down beaten by why` (`lives=none`: the kind has no life read; `by` life, gone or none), then `LIFESTATE row=end ask groups`. Refused in a release build |
 | `memstate [mark]` | The process memory as one `MEMSTATE {json}` line: `working_set_mb`, `private_mb` (the mod's own measure, as the spawn mode logs it), `peak_mb`, `mark_mb`, `since_mark_mb` (private now less at the last `memstate mark`), `mark_ago_ms`, `spawn_mode_mb` (private at the spawn mode's start, while it is on); `null` for a value not read. Refused in a release build |
 
 The older per-spawner lines (`bossplace`, `humanload`, `warriorat`, `muleat`, `btat`, ...) stay for the lab; the
@@ -211,6 +220,7 @@ of quad`), a hold radius without `hold`, and any option whose effect is not buil
 | `aware=calm`, `move.engage` 1..1000 | titan, whale, octopus, quad, ghost | Its AI asleep from 2 s after it appears, woken by a hit or the porter within `move.engage` m |
 | `kind.dive=false`, `kind.fly=false` | whale | Kept surfaced, kept out of flight (its own notifies, every second) |
 | `yaw` 0..359 | guns, launchers, tanks, planes | Their facing |
+| `beaten` `down`\|`dead` | MULEs, Demens, soldiers | Whether a member down (knocked out, fainted, asleep) counts as beaten in a fight (`down`, the default) or only a dead one |
 | `until.seconds` 1..43200, `until.far` 10..5000 | any | Given back that long after its first member is in the world, or once this game's porter is farther than R m from its point (a release: never counted as beaten) |
 | `until.after` `run` | any | The job keeps the trap to the run's end, not only its stage's |
 | `respawn.times` 1..1000, `respawn.seconds` 1..3600 | any | Placed again so long after it is beaten (1 time, 10 s when only one is given), as a new group of the same trap |
@@ -219,7 +229,7 @@ of quad`), a hold radius without `hold`, and any option whose effect is not buil
 | `owner` `trigger`\|`host` | with `games` `all` | Whose game says where the members are; the other copies follow ([jobs.md](jobs.md#trap-members-in-the-same-place)) |
 
 A trap's state (`Registry::trapState(owner)`): **cleared** once every group of it, its waves and respawns included, is
-gone by being beaten; a group given back (a despawn, its lifetime, a world change) or refused keeps it from clearing.
+gone by being beaten (its members gone, or beaten in a fight: `TrapState::byLife` counts those); a group given back (a despawn, its lifetime, a world change) or refused keeps it from clearing.
 The jobs read it for the `cleared` condition and a spawn trap's `defeat`.
 
 The defaults (`ground=snap`, `weather=on`, `target=porter`, `aware=normal`, `life=100`, ...) are today's behaviour.
@@ -247,5 +257,5 @@ keep their format, so their digest and older builds are unaffected.
 Game-free: `make -C mod spawnreg-test` (the registry against fake spawners, its lines, the kinds table against the
 spawners' tables; six mutants), `jobs-test` (the action's format, line, gates and the glue's cleanup; four mutants),
 `jobeditor-test` (the Spawn rows; two mutants), `bossapi-test` (octopus and quad; one mutant), `debugmenu-test`,
-`mstate-test` (the `mstate`, `mreset`, `spawnmembers` and `porterstate` rows, timings and reset bookkeeping against the registry; 16 mutants), `tarstructs-test` (`tar.structures`: which traps spare, the circles and their linger, the hook's answer, the `structstate` rows; six mutants), `labreads-test` (`killgroup` against the registry: beaten, respawned, cleared, a key and a tag, a group not alive skipped; `memstate`'s mark; the release-build refusal; mutants `KILLGROUP_DESPAWN`, `LABREADS_RELEASE`), and
+`mstate-test` (the `mstate`, `mreset`, `spawnmembers` and `porterstate` rows, timings and reset bookkeeping against the registry; 16 mutants), `tarstructs-test` (`tar.structures`: which traps spare, the circles and their linger, the hook's answer, the `structstate` rows; six mutants), `labreads-test` (`killgroup` against the registry: beaten, respawned, cleared, a key and a tag, a group not alive skipped; `lifestate`'s rows; `memstate`'s mark; the release-build refusal; mutants `KILLGROUP_DESPAWN`, `LABREADS_RELEASE`), and
 `make -C world jobs-test` (the server takes a spawn job, its tier and `traps`).
