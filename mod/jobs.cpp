@@ -683,7 +683,7 @@ bool Team::apply(const TeamEvent& e){
     case EventKind::AreaOut:inside_[e.arg][e.player]=false;break;
     case EventKind::Finished:finished_=true;out_.insert(e.player);break;
     case EventKind::Failed:out_.insert(e.player);break;
-    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:break;   // the runner acts on them (remote)
+    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:break;   // the runner acts on them (remote)
     }
     return true;
 }
@@ -975,12 +975,18 @@ void Runner::running(const Sample& s,Out& out){
         beaten_.insert(t);out.notes.push_back({"Trap cleared.",false});
         // A convoy: cleared once for everyone (the others take it as cleared and give their copies back).
         auto& y=trapSync_[t];if(mode_==Mode::Coop&&!y.cleared){y.cleared=true;send(EventKind::TrapCleared,uint16_t(t),out);}}
-    // A convoy's spawn traps: each boss member's life sent when it drops (one shared life), a trap given back here sent so
-    // the others give theirs back.
+    // A convoy's spawn traps: each boss member's life sent when it drops (one shared life), a trap given back here (its
+    // lifetime, or a despawn) sent so the others give theirs back. Once per trap: not again after the convoy's own
+    // TrapGone or TrapDespawned gave this game's copy back (no echo).
     if(mode_==Mode::Coop&&state_==State::Running)for(auto& [t,seen]:s.spawns){
         if(t>=job_.triggers.size()||beaten_.count(t))continue;
         auto& y=trapSync_[t];
-        if(seen.gone&&!y.gone){y.gone=true;send(EventKind::TrapGone,uint16_t(t),out);continue;}
+        if(seen.gone&&!y.gone&&!y.despawned){y.gone=true;send(EventKind::TrapGone,uint16_t(t),out);continue;}
+#ifndef MUTANT_JOB_TRAP_DESPAWN_LOCAL
+        if(seen.despawned&&!y.despawned&&!y.gone){y.despawned=true;out.notes.push_back({"Trap despawned: the convoy's copies go too.",false});
+            send(EventKind::TrapDespawned,uint16_t(t),out);continue;}
+#endif
+        if(y.gone||y.despawned)continue;
         if(s.ms<y.at+TrapLifeEveryMs)continue;
         for(unsigned i=0;i<seen.lives.size()&&i<TrapSharedMembers;++i){
             if(!seen.lives[i])continue;
@@ -1229,8 +1235,16 @@ void Runner::remote(const TeamEvent& e,Out& out){
             y.cleared=true;
             if(!beaten_.count(t)){beaten_.insert(t);out.notes.push_back({"Trap cleared (by the convoy).",false});}
 #endif
-            out.traps.push_back({t,-1,0,true});return;}
-        if(!y.gone){y.gone=true;out.traps.push_back({t,-1,0,true});}
+            out.traps.push_back({t,-1,0,true,e.kind});return;}
+        // TrapGone, TrapDespawned: this game's copy given back once (not when it is gone or beaten here already); the
+        // flag also keeps this game from sending it back when its registry then reads the copy given back.
+        if(e.kind==EventKind::TrapDespawned){
+            if(y.gone||y.despawned||beaten_.count(t))return;
+#ifndef MUTANT_JOB_TRAP_DESPAWN_ECHO
+            y.despawned=true;
+#endif
+            out.notes.push_back({"Trap despawned (by the convoy).",false});out.traps.push_back({t,-1,0,true,e.kind});return;}
+        if(!y.gone&&!y.despawned){y.gone=true;out.traps.push_back({t,-1,0,true,e.kind});}
         return;}
     if(e.kind==EventKind::Trigger&&e.arg<job_.triggers.size()&&!convoy_.firedBy(e.arg,self_)){
         const Trigger& g=job_.triggers[e.arg];

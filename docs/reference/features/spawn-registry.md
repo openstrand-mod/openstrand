@@ -220,7 +220,10 @@ of quad`), a hold radius without `hold`, and any option whose effect is not buil
 
 A trap's state (`Registry::trapState(owner)`): **cleared** once every group of it, its waves and respawns included, is
 gone by being beaten; a group given back (a despawn, its lifetime, a world change) or refused keeps it from clearing.
-The jobs read it for the `cleared` condition and a spawn trap's `defeat`.
+The jobs read it for the `cleared` condition and a spawn trap's `defeat`. **gone**: none left and some given back by
+their lifetime; **despawned** (`despawnedAll`): none left and some given back by a release asked of the registry
+(`despawn`, the Strandbox's despawn now; a load or a Game Over never counts). A convoy sends them as TrapGone and
+TrapDespawned ([jobs.md](jobs.md#spawn-traps-in-a-convoy-trapsync)).
 
 The defaults (`ground=snap`, `weather=on`, `target=porter`, `aware=normal`, `life=100`, ...) are today's behaviour.
 A placement names an asset (`assets.h`): bosses and enemies are its one family today. Each option names the family it
