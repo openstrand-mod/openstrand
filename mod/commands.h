@@ -19,6 +19,8 @@ constexpr uint64_t TakeWithinMs=10000;  // a command no handler took in this tim
 // "VERB ARGS STAMP\n": the line a test driver writes into the command file. verbAndArgs is trimmed; "" when it is empty or holds a
 // control character (a line break would make two commands of one).
 std::string line(const std::string& verbAndArgs,const std::string& stamp);
+// Extract VERB's arguments from a stamped line, preserving quoted text and all interior spaces.
+std::optional<std::string> arguments(const std::string& text,const std::string& verb,const std::string& stamp);
 // A command file's name as the mod's folder has it: "puppet." and lower-case letters only. Anything else is no file.
 bool fileName(const std::string&);
 struct Dropped {std::string file,text;};

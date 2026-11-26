@@ -8,6 +8,23 @@ std::string line(const std::string& verbAndArgs,const std::string& stamp){
     for(unsigned char c:stamp)if(c<=0x20||c==0x7f)return {};
     return body+" "+stamp+"\n";
 }
+std::optional<std::string> arguments(const std::string& text,const std::string& verb,const std::string& stamp){
+    const char* ws=" \t\r\n";
+    const size_t start=text.find_first_not_of(ws),end=text.find_last_not_of(ws);
+    if(start==std::string::npos||stamp.empty())return std::nullopt;
+    const size_t last=text.find_last_of(ws,end);
+    if(last==std::string::npos||text.substr(last+1,end-last)!=stamp)return std::nullopt;
+    const size_t after=text.find_first_of(ws,start);
+    if(after==std::string::npos||after>=last||text.substr(start,after-start)!=verb)return std::nullopt;
+    const size_t from=text.find_first_not_of(ws,after),to=text.find_last_not_of(ws,last);
+    if(from==std::string::npos||from>to)return std::nullopt;
+#ifdef MUTANT_COMMAND_ARGUMENTS_SPACES
+    std::string collapsed;for(size_t i=from;i<=to;++i)if(text[i]!=' '||collapsed.empty()||collapsed.back()!=' ')collapsed+=text[i];
+    return collapsed;
+#else
+    return text.substr(from,to-from+1);
+#endif
+}
 bool fileName(const std::string& f){
     if(f.size()<8||f.size()>32||f.compare(0,7,"puppet.")!=0)return false;
     for(size_t i=7;i<f.size();++i)if(f[i]<'a'||f[i]>'z')return false;

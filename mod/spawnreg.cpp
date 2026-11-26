@@ -566,7 +566,7 @@ std::optional<bool> parseSceneFog(const std::string& line,const std::string& sta
     return w[1]=="off";
 }
 std::optional<Command> parse(const std::string& line,const std::string& stamp){
-    std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
+    std::vector<std::string> w;if(!trapopts::splitWords(line,w))return std::nullopt;
     if(w.empty()||stamp.empty()||w.back()!=stamp)return std::nullopt;
     w.pop_back();Command c;
     if(w.size()==1&&w[0]=="spawned"){c.verb=Verb::Census;return c;}

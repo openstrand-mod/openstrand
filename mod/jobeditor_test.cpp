@@ -5,6 +5,7 @@
 // spawn rows take every kind of the spawn registry, refused ones named with their reason.
 #include "jobeditor.h"
 #include "jobaction.h"
+#include "commands.h"
 #include <cassert>
 #include <cstdio>
 #include <string>
@@ -195,6 +196,24 @@ int main(){
     assert(jobeditor::slug("  Mountain Express #2 ")=="mountain-express-2"&&jobeditor::slug("!!")=="job");
     // ---- Close: the draft stays for "open last" -----------------------------------------------------------------------
     assert(e.apply("close",at(0,0)).effect==jobeditor::Effect::Close&&!e.active()&&!e.apply("cp 10",at(0,0)).ok);
+    // The stamped command path preserves quoted names, including repeated spaces and literal reset words.
+    for(const std::string name:{"Tom", "Tom D", "Tom  D", "A\"B", "A=B", "A\\B", "Zoë 山", "😀 D", "-", "-1"}){
+        jobeditor::Editor x;assert(x.apply("new",at(0,0)).ok&&x.apply("cp 10",at(100,0)).ok);
+        assert(x.apply("spawn "+std::to_string(spawnkinds::indexOf("quad"))+" 1 0 0 3 0 30 0",at(0,0)).ok);
+        // Load the paired games/player options together: neither alone is a valid placement.
+        auto doc=json::parse(x.document());auto job=jobs::parse(doc.dump());assert(job);
+        auto& o=job->triggers.back().actions[0].options;
+        assert(trapopts::put(o,"games","player").empty()&&trapopts::put(o,"player","Old").empty());job->format=3;
+        assert(x.load(jobs::canonical(*job),nullptr));
+        const auto line=commands::line("edit spawnopt 0 player "+json::Value(name).dump(),"stamp");
+        commands::Inbox inbox;assert(inbox.post("puppet.job",line,1));const auto posted=inbox.take("puppet.job");assert(posted);
+        const auto args=commands::arguments(*posted,"edit","stamp");assert(args&&x.apply(*args,at(0,0)).ok);
+        assert(x.draft().triggers.back().actions[0].options.get("player")==name);
+        const auto saved=jobs::parse(x.apply("save",at(0,0)).text);assert(saved&&saved->triggers.back().actions[0].options.get("player")==name);
+        for(const auto* bad:{R"(spawnopt 0 player "")",R"(spawnopt 0 player " Tom")",R"(spawnopt 0 player "Tom ")",R"(spawnopt 0 player "Tom)",R"(spawnopt 0 player "Tom"x)"})
+            assert(!x.apply(bad,at(0,0)).ok&&x.draft().triggers.back().actions[0].options.get("player")==name);
+        assert(!commands::arguments(*posted,"edit","wrong")&&!commands::arguments(*posted,"other","stamp"));
+    }
     // ---- Trap options (format 3, trapopts.h) ---------------------------------------------------------------------------
     // spawnopt sets one on a spawn trap (by name or by the picker's numbers), refuses one of another kind, says when one is
     // not built yet; a patrol route recorded on the Line page, named by move.route; the draft moves to format 3 and the
