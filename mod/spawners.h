@@ -936,6 +936,10 @@ std::string higgsWatch(const discovery::Sampler&,uint64_t base,const HiggsState&
 // returned text is the log ("" when nothing fell).
 constexpr double HiggsFallM=50;
 std::string higgsFallGuard(const discovery::Sampler&,uint64_t base,HiggsState&,const HiggsApi&);
+// Each owned Higgs already gone (released, or by the game) whose private unit waited for his body to be given back:
+// the unit unlisted and its cloned resource released now when it can be (higgsrelease leaves it owned until then).
+// Run every tick with the body sweep; the rows say what was finished or why not.
+std::string higgsUnitSweep(const discovery::Sampler&,uint64_t base,HiggsState&,const HiggsApi&);
 bool higgsCommand(Verb);
 std::string higgsGate(const HiggsContext&,Verb);
 void higgsInventory(const discovery::Sampler&,uint64_t,const MuleApi&,const MissionApi&,const Log&);

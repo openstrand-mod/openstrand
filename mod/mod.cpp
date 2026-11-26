@@ -571,7 +571,9 @@ struct Runtime final:ds::Transport {
             higgsWatchNext=now+10000;if(now>=higgsWatchUntil)higgsWatchUntil=0;}
         // A Higgs falling through the world is released before the game unlinks his body (live sc4 crash, higgsFallGuard).
         if(!higgsMade.owned.empty()&&now>=higgsFallNext){higgsFallNext=now+1000;
-            try{const auto api=mod::spawners::nativeHiggs(*sampler);if(const auto r=mod::spawners::higgsFallGuard(*sampler,sampler->base,higgsMade,api);!r.empty())note(r.c_str());}
+            try{const auto api=mod::spawners::nativeHiggs(*sampler);if(const auto r=mod::spawners::higgsFallGuard(*sampler,sampler->base,higgsMade,api);!r.empty())note(r.c_str());
+                // A released Higgs's private unit, unlisted once the body he gave back is gone (the body sweep below).
+                if(const auto r=mod::spawners::higgsUnitSweep(*sampler,sampler->base,higgsMade,api);!r.empty())note(r.c_str());}
             catch(const std::exception& e){note(("SPAWN Higgs fall guard unavailable: "+std::string(e.what())+"\n").c_str());higgsFallNext=now+60000;}}
         if(!higgsMade.owned.empty()){
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);uint64_t manager=0;
