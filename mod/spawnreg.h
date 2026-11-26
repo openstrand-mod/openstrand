@@ -207,6 +207,14 @@ constexpr double LeashM=6,LeashRingM=3;constexpr uint64_t LeashEveryMs=500;
 constexpr size_t MaxRoutePoints=512;
 constexpr double ArriveM=2.0,RouteGapM=2.0,FollowRingM=4.0,FarM=25.0;constexpr size_t HoldNodes=4;constexpr uint64_t SteerEveryMs=250;
 enum class RouteMode:uint8_t {Loop,PingPong,Once};
+// A member the forced destination cannot take is put at its target: at once when farther than FarM, or when farther
+// than StuckM after StuckMs of refusals on end (refusedSince: the first of them, 0 none). The forced destination only
+// redirects a walk (mule_goal.h "not walking"), so a member standing still nearer than FarM stood for good (live
+// convoy trap: a follow MULE 14.5 m from its ring place stood 40 s; the lab's follow row passed only because its
+// MULEs were made beyond FarM and put there). The caller leaves the near-porter refusal and Pending out of the clock
+// (a follower beside the porter is where it should be; a pending destination is being taken).
+constexpr double StuckM=6.0;constexpr uint64_t StuckMs=3000;
+bool putThere(double offM,uint64_t refusedSince,uint64_t nowMs);
 // ---- life (%) (research/enemy-options-research.md 3a, checked in ds.exe) ----
 // A MULE-class actor (MULE, Demens, soldier) takes its life and stamina from its unit config (DSMuleUnitConfig, 0x68
 // bytes) at actor+0xc0 (MaxLife +0x20 -> actor+0x330, MaxStamina +0x24 -> +0x334 at 0x2aae50c..0x2aae51f) and clamps them

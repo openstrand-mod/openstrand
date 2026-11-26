@@ -329,25 +329,82 @@ std::optional<int64_t> countRegisteredPaths(const discovery::Sampler& s, uint64_
 void VisitTracker::observe(uint64_t actor, int32_t node) {
     if (!actor || node < 0) return;
     auto it = byActor_.find(actor);
-    if (it == byActor_.end()) {
-        Entry e;
+    if (it == byActor_.end() || it->second.last < 0) {   // first native read (the entry may exist from steering)
+        Entry& e = byActor_[actor];
         e.last = node;
 #ifdef MUTANT_PATROLPATH_VISIT_INITIAL
         e.reached.insert(node);   // mutant: counts the initial target before any movement
 #endif
-        byActor_[actor] = std::move(e);
         return;
     }
     if (node != it->second.last) {
         it->second.reached.insert(it->second.last);
+        it->second.native.insert(it->second.last);
         it->second.last = node;
     }
+}
+
+void VisitTracker::steered(uint64_t actor, int32_t node) {
+    if (!actor || node < 0) return;
+#ifndef MUTANT_PATROLPATH_STEER_UNCOUNTED
+    byActor_[actor].reached.insert(node);
+#endif
 }
 
 std::optional<int64_t> VisitTracker::visited(uint64_t actor) const {
     auto it = byActor_.find(actor);
     if (it == byActor_.end()) return std::nullopt;
+#ifdef MUTANT_PATROLPATH_VISIT_DOUBLE
+    return int64_t(it->second.reached.size() + it->second.native.size());   // mutant: a node reached both ways twice
+#else
     return int64_t(it->second.reached.size());
+#endif
+}
+
+std::optional<int64_t> VisitTracker::nativeVisited(uint64_t actor) const {
+    auto it = byActor_.find(actor);
+    if (it == byActor_.end()) return std::nullopt;
+#ifdef MUTANT_PATROLPATH_STALL_COUNTS_STEERED
+    return int64_t(it->second.reached.size());
+#else
+    return int64_t(it->second.native.size());
+#endif
+}
+
+DriveOut drive(const DriveIn& in) {
+    DriveOut out;
+#ifndef MUTANT_PATROLPATH_ENGAGE_IGNORED
+    if (in.engaged) { out.drive = Drive::Free; return out; }   // move.engage: its own AI, the leash let go
+#endif
+    if (!in.ownsPath || in.stalled) { out.drive = Drive::Steer; return out; }
+#ifndef MUTANT_PATROLPATH_LEASH_NEVER
+    if (in.hold && std::isfinite(in.fromHold)) {
+#ifdef MUTANT_PATROLPATH_LEASH_NO_HYSTERESIS
+        out.leashed = in.fromHold > in.radius + LeashMarginM;
+#else
+        out.leashed = in.leashed ? in.fromHold > in.radius : in.fromHold > in.radius + LeashMarginM;
+#endif
+    }
+#endif
+    out.drive = out.leashed ? Drive::Steer : Drive::Native;
+    return out;
+}
+
+const char* driveName(Drive d) {
+    switch (d) {
+    case Drive::Native: return "native";
+    case Drive::Steer: return "steer";
+    case Drive::Free: return "free";
+    }
+    return "?";
+}
+
+spawnreg::Patrol steerPatrol(const std::vector<Vec3>& points, spawnreg::RouteMode mode, size_t member, size_t count, std::optional<int32_t> nativeNode) {
+    auto p = spawnreg::routePatrol(points, mode, member, count);
+#ifndef MUTANT_PATROLPATH_STEER_FROM_ZERO
+    if (nativeNode && *nativeNode >= 0 && size_t(*nativeNode) < p.nodes.size()) p.next = size_t(*nativeNode);
+#endif
+    return p;
 }
 
 bool nativeStalled(uint64_t sinceMs, uint64_t nowMs, std::optional<int64_t> visited) {
