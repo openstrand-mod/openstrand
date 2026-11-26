@@ -448,6 +448,31 @@ void testTeardownEdges() {
         f.detachIgnores = false;
         CHECK(st.teardownGroup(s, Image, 13, f.gate(), api, f.logFn()) && f.freed.count(path));
     }
+    // 3b. An assigned id the game gave to another actor since (it walks a game path): left alone.
+    {
+        FakeGame f; Store st; auto s = f.sampler(); auto api = f.api(); std::string why;
+        Spec sp; sp.type = PathType::Mule; sp.points = {{0, 0, 0}, {10, 0, 0}};
+        const uint64_t path = st.create(s, Image, 16, sp, f.gate(), api, f.logFn(), why);
+        CHECK(st.assign(s, 16, 0x2001, ActorA, f.gate(), api, f.logFn()));
+        f.mem.put<uint64_t>(ActorA + ActorPatrolPath, GamePath);
+        f.mem.put<uint64_t>(RouteStateA + RouteAssigned, GamePath);
+        f.mem.put<uint64_t>(RouteStateA + RouteActive, GamePath);
+        f.events.clear();
+        CHECK(st.teardownGroup(s, Image, 16, f.gate(), api, f.logFn()) && f.freed.count(path));
+        CHECK(std::find(f.events.begin(), f.events.end(), "send_clear") == f.events.end());
+        CHECK(f.mem.get<uint64_t>(ActorA + ActorPatrolPath) == GamePath);
+    }
+    // 3c. Its component still walks our path though +0x348 changed: cleared before the free.
+    {
+        FakeGame f; Store st; auto s = f.sampler(); auto api = f.api(); std::string why;
+        Spec sp; sp.type = PathType::Mule; sp.points = {{0, 0, 0}, {10, 0, 0}};
+        const uint64_t path = st.create(s, Image, 17, sp, f.gate(), api, f.logFn(), why);
+        CHECK(st.assign(s, 17, 0x2001, ActorA, f.gate(), api, f.logFn()));
+        f.mem.put<uint64_t>(ActorA + ActorPatrolPath, GamePath);
+        f.events.clear();
+        CHECK(st.teardownGroup(s, Image, 17, f.gate(), api, f.logFn()) && f.freed.count(path));
+        CHECK(f.mem.get<uint64_t>(RouteStateA + RouteActive) != path);
+    }
     // 4. No claim made (no claim callback): no unclaim either.
     {
         FakeGame f; Store st; auto s = f.sampler(); auto api = f.api(); api.claimPath = nullptr; std::string why;
