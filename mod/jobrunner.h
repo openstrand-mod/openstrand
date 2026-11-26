@@ -116,7 +116,11 @@ public:
     // Which run this is: a new number at every load (a runner's address may be reused by the next one).
     uint64_t serial() const {return serial_;}
     void abandon(const std::string& why,uint64_t now);
-    void unload(){cleanupTraps("unloaded");runner_.reset();}
+    void unload(){cleanupTraps("unloaded");runner_.reset();
+#ifdef MUTANT_LASTRUN_UNLOAD
+        last_run_.reset();   // the mutant: the last run forgotten with the job
+#endif
+    }
     // Start together: "" when asked (a RaceStart to send, or alone and offline a countdown here), else why not.
     std::string go(uint64_t now,bool online);
     void signal(const SignalIn&,uint64_t now);
@@ -149,7 +153,20 @@ public:
     // of the run (DJT1-, from the start's place); the referee's verdict, shown in the caption and said in the info log.
     std::vector<std::pair<jobs::TeamEvent,uint64_t>> takeOwn(){auto v=std::move(own_);own_.clear();return v;}
     std::string trackText() const;
-    void verdict(const std::string& text){verdict_=text;say(runner_?runner_->job().name+": "+text+".":text);}
+    void verdict(const std::string& text){verdict_=text;if(last_run_&&last_run_->serial==serial_)last_run_->verdict=text;say(runner_?runner_->job().name+": "+text+".":text);}
+    // The last run that ended here (finished, failed or abandoned), kept after the job is unloaded and over later loads
+    // until another run ends (the lab read `lastrun`, docs/design/strandbox-dream.md). started: it had been under way
+    // (an abandoned load that never started is one too, with started false); time: the result with penalties (finished),
+    // the time it ran (failed), the clock at the end (abandoned); endedAt: the caller's clock at the end; dry: a
+    // Strandbox dry run (markDry after its load); verdict: the referee's, when it came for this run.
+    struct LastRun { uint64_t serial=0,timeMs=0,endedAt=0;jobs::State state=jobs::State::Idle;bool started=false,dry=false;
+                     std::string id,name,digest,mode,reason,verdict;unsigned stage=0,stages=0; };
+    const std::optional<LastRun>& lastRun() const {return last_run_;}
+    void markDry(){dry_=true;}
+    // `LASTRUN {json}`'s object: {"run":false,"outcome":"none"} before any run ended, else outcome (finished, failed,
+    // abandoned), started, serial, id, name, digest, mode, time_ms, reason, verdict, stage, stages, ended_ms, ago_ms (now
+    // less endedAt), dry, and loaded (a job is loaded now) and current (the last run is the job loaded now).
+    std::string lastRunJson(uint64_t now) const;
     const std::string& verdictText() const {return verdict_;}
     void tick(const jobs::Sample&,const jobaction::Facts&,uint64_t now);
     // What the caller does with it, taken each tick.
@@ -201,6 +218,8 @@ private:
     std::map<uint64_t,uint32_t> joined_;   // the convoy each player's last JobJoin at the countdown named: only its members' events count
     route::Countdown countdown_;uint64_t joinAt_=0,askedAt_=0,eventsIn_=0,eventsOut_=0,dropped_=0;bool left_=false;
     std::vector<std::pair<jobs::TeamEvent,uint64_t>> own_;std::string verdict_;
+    std::optional<LastRun> last_run_;bool dry_=false,started_=false;
+    void keepEnd(uint64_t now);   // the run's end recorded once (last_run_), after a tick or an abandon
     jobs::State lastState_=jobs::State::Idle;std::vector<jobs::Out> pending_;   // a convoy's events' effects, handled at the next tick
     OrderWatch order_;std::string orderTold_="-";
     // Hostile mode and a race's places.

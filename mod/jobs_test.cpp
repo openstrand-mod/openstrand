@@ -1092,6 +1092,38 @@ static void board(){
     Board n;n.open(false);CHECK(n.body().find("need the server")!=std::string::npos&&n.posts()==0);
 }
 
+// The last run's record (`lastrun`, Glue::lastRunJson): kept after the job is unloaded and over a later load, replaced
+// only when another run ends; an abandoned load that never started says so; the referee's verdict joins its own run.
+static void lastRun(){
+    using namespace mod::jobaction;
+    Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;
+    auto sample=[](uint64_t ms,double x){Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;return s;};
+    mod::jobrunner::Glue g(1);std::string why;uint64_t ms=1000;
+    {auto v=json::parse(g.lastRunJson(ms));CHECK(!v.get("run").boolean(true)&&v.get("outcome").string()=="none"&&!v.get("loaded").boolean(true));}
+    CHECK(g.load(example(),"race",f,&why));g.markDry();
+    for(double x=0;x<=300&&g.runner()->state()!=State::Finished;x+=0.6){ms+=100;g.tick(sample(ms,x),f,ms);};
+    CHECK(g.runner()->state()==State::Finished);
+    const uint64_t ended=ms,result=g.runner()->result();
+    g.abandon("unloaded",ms+500);g.unload();   // what puppet.job unload does after a finish: the finish stays
+    {auto v=json::parse(g.lastRunJson(ended+3000));
+     CHECK(v.get("run").boolean()&&v.get("outcome").string()=="finished"&&v.get("started").boolean()&&v.get("dry").boolean());
+     CHECK(v.get("time_ms").integer()==int64_t(result)&&v.get("ended_ms").integer()==int64_t(ended)&&v.get("ago_ms").integer()==3000);
+     CHECK(v.get("name").string()=="Mountain express"&&v.get("mode").string()=="race"&&v.get("digest").string()==digestHex(must(example()))&&v.get("stages").integer()==2);
+     CHECK(!v.get("loaded").boolean(true)&&!v.get("current").boolean(true));}
+    g.verdict("verified");CHECK(json::parse(g.lastRunJson(ms)).get("verdict").string()=="verified");
+    // A new load keeps the last run until it ends; its verdict is not the old run's.
+    CHECK(g.load(example(),"race",f,&why));
+    {auto v=json::parse(g.lastRunJson(ms));CHECK(v.get("outcome").string()=="finished"&&v.get("loaded").boolean()&&!v.get("current").boolean(true));}
+    ms+=100;g.tick(sample(ms,0),f,ms);g.abandon("unloaded",ms);g.unload();   // loaded, never left the start: abandoned, not started
+    {auto v=json::parse(g.lastRunJson(ms));CHECK(v.get("outcome").string()=="abandoned"&&!v.get("started").boolean(true)&&v.get("reason").string()=="unloaded"&&!v.get("dry").boolean(true)&&v.get("verdict").string().empty());}
+    // A run under way, then failed: failed with its reason and its time.
+    CHECK(g.load(example(),"race",f,&why));
+    for(double x=0;x<=30;x+=0.6){ms+=100;g.tick(sample(ms,x),f,ms);};
+    {ms+=100;Sample r=sample(ms,31);r.vehicle=true;g.tick(r,f,ms);}
+    CHECK(g.runner()->state()==State::Failed);g.unload();
+    {auto v=json::parse(g.lastRunJson(ms));CHECK(v.get("outcome").string()=="failed"&&v.get("started").boolean()&&v.get("reason").string()=="rode a vehicle"&&v.get("time_ms").integer()>0);}
+}
+
 // Hostile mode (hostile.h): the mode in the format (never a default), the stamina drain and its floor, the shove's target,
 // the shoved runner's gate (consent, mode, convoy, safe zones, once, the immunity), a race's places, and two glues
 // through a made-up relay: the shove lands once and is answered.
@@ -1202,7 +1234,7 @@ static void hostileMode(){
     CHECK(a.load(hostileJob(),"hostile",fa,&why));CHECK(json::parse(a.scoreJson()).get("hits_landed").integer()==0);
 }
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }
