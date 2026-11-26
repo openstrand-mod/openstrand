@@ -323,6 +323,7 @@ void testCreateSwitchTeardown() {
     CHECK(posOf("send_clear") < posOf("reg_remove"));
     CHECK(posOf("reg_remove") < posOf("clear_cache"));
     CHECK(posOf("clear_cache") < posOf("release"));
+    CHECK(f.events.back() == "update_cache" && posOf("release") < posOf("update_cache"));   // refilled without our path
     // After teardown, actor A reads "none".
     const auto mpNone = readMemberPatrol(s, Image, ActorA);
     CHECK(mpNone.readable && mpNone.activePath == 0 && st.ownerLabel(mpNone) == std::optional<std::string>("none"));
