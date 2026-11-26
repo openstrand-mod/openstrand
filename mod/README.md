@@ -32,6 +32,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `mstate.*`, `mstate_glue.inc` | The spawn registry's groups as machine-readable rows for a live test matrix (`mstate`, `mreset`; lab only): the format and bookkeeping (pure), and the reads (included in `mod.cpp`) |
 | `muleat.*` | Direct MULE and Demens resource streaming, private pools and owned locators (`muleat`, `mulecensus`, release/drop); typed API for jobs |
 | `spawners.*`, `bossstate.*` | Open-world spawners: catcher fights at a point or anywhere, MULE reinforcements, replay-independent boss diagnostics (lab commands and job traps) |
+| `patrolpath.*` | Mod-owned `DSPatrolPath` registration on the game heap, runtime path switching (`MsgDSSetPatrolPath`), safe ordered teardown and `mstate` patrol readback (lab-gated) |
 | `godmode.*` | Lab invulnerability for showcase screenshots: the game's own no-damage flags and god mode held on the porter, catches ended (`godmode on/off`, `lab_godmode`) |
 | `writewatch.*` | The lab write watch: hardware data and execute breakpoints on every game thread, a vectored handler counting each (RIP, caller), address helpers (`watch`, `watchreport`; [research](../research/write-watch.md)) |
 | `btareas.*` | Ordinary BTs in the open world: inventory (`btinv`), rain over a point that wakes a BT area (`btarea`, `btarea_drop`), single gazers and jellyfish (`btat`, `btrelease`); typed API (`btareas::Holder`) for jobs and the Strandbox |

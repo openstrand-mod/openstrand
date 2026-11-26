@@ -2411,17 +2411,32 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
 #ifndef MUTANT_WARRIOR_WEAPON_CONFIG
         if(!needs.missing.empty())throw std::runtime_error("the body's weapon component would fault (0x293a5c1): "+needs.missing.front());
 #endif
-        const auto paths=api.paths();const auto path=nearestPath(s,paths,c.at);
-        if(!path)throw std::runtime_error("no loaded patrol path with readable first node");
-        warriorPath(s,base,path->address);
-        log("SPAWN warriorat patrol "+hex(path->address)+" first "+text(path->first)+"; native creates at node 0 before move; guards passed, requesting "+std::to_string(c.count)+"\n");
-        // Made at the point (live sc4/pr1: made at the nearest path's first node, 200 m off, then moved): the request
-        // takes its spawn transform from node 0 (and 1) of the path, read once in the call (game_offsets.md "Loaded
-        // patrol paths"); those nodes are put at the point for the call and put back right after it, read back.
+        uint64_t usePath=0;
         struct Borrowed {uint64_t node=0;Vec3 was{};};std::vector<Borrowed> borrowed;
-        {uint64_t array=0;uint32_t n=0;
-         if(api.poke&&s.read(path->address+PathNodes,&n,4)&&n&&s.read(path->address+PathNodeArray,&array,8)&&array)
-             for(uint32_t i=0;i<std::min<uint32_t>(n,2);++i){Borrowed b;if(s.read(array+8*i,&b.node,8)&&b.node&&s.read(b.node+NodePosition,b.was.data(),24))borrowed.push_back(b);}}
+#ifndef MUTANT_WARRIOR_OWN_PATH_BORROWS
+        if(c.patrolPath){
+            warriorPath(s,base,c.patrolPath);
+            uint32_t n=0;uint64_t array=0,n0=0;Vec3 first{};
+            if(!s.read(c.patrolPath+PathNodes,&n,4)||n<2||!s.read(c.patrolPath+PathNodeArray,&array,8)||!array
+               ||!s.read(array,&n0,8)||!n0||!s.read(n0+NodePosition,first.data(),24)||!finite(first))
+                throw std::runtime_error("mod-owned patrol path lacks readable nodes");
+            usePath=c.patrolPath;
+            log("SPAWN warriorat mod-owned patrol "+hex(usePath)+" nodes "+std::to_string(n)+" first "+text(first)+"; no world path borrowed; guards passed, requesting "+std::to_string(c.count)+"\n");
+        } else
+#endif
+        {
+            const auto paths=api.paths();const auto path=nearestPath(s,paths,c.at);
+            if(!path)throw std::runtime_error("no loaded patrol path with readable first node");
+            warriorPath(s,base,path->address);
+            usePath=path->address;
+            log("SPAWN warriorat patrol "+hex(usePath)+" first "+text(path->first)+"; native creates at node 0 before move; guards passed, requesting "+std::to_string(c.count)+"\n");
+            // Made at the point (live sc4/pr1: made at the nearest path's first node, 200 m off, then moved): the request
+            // takes its spawn transform from node 0 (and 1) of the path, read once in the call (game_offsets.md "Loaded
+            // patrol paths"); those nodes are put at the point for the call and put back right after it, read back.
+            uint64_t array=0;uint32_t n=0;
+            if(api.poke&&s.read(usePath+PathNodes,&n,4)&&n&&s.read(usePath+PathNodeArray,&array,8)&&array)
+                for(uint32_t i=0;i<std::min<uint32_t>(n,2);++i){Borrowed b;if(s.read(array+8*i,&b.node,8)&&b.node&&s.read(b.node+NodePosition,b.was.data(),24))borrowed.push_back(b);}
+        }
         auto giveBack=[&]{
 #ifndef MUTANT_WARRIOR_NODES_KEPT
             for(const auto& b:borrowed)api.poke(b.node+NodePosition,b.was.data(),24);
@@ -2433,7 +2448,7 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
 #endif
         if(!borrowed.empty())log("SPAWN warriorat: the patrol path's node 0"+std::string(borrowed.size()>1?" and 1":"")+" put at the point for the request (put back after it)\n");
         std::vector<uint32_t> ids;
-        try{ids=api.reinforceSelected(path->address,c.count,resource);}catch(...){giveBack();throw;}
+        try{ids=api.reinforceSelected(usePath,c.count,resource);}catch(...){giveBack();throw;}
         giveBack();
         // Every new id is recorded before any is moved: a failure on one must leave all of them to warriorrelease.
         std::vector<WarriorOwned> fresh;

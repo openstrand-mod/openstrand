@@ -237,10 +237,11 @@ struct WarriorWorld {
         w.map(ReinforceRoutes,Routes,RouteEntry,{});w.map(ReinforceCamps,Camps,CampEntry,{});
         state.world(0x1234,M,true);
     }
+    uint64_t expectPath=PathB,requestedPath=0;
     MuleApi api(){MuleApi a;
         a.paths=[this]{order.push_back("paths");return std::vector<uint64_t>{PathB};};
         a.findActor=[this](uint32_t id){order.push_back("lookup");if(badLookup)return uint64_t(0);for(uint32_t i=0;i<4;++i){const auto actor=WA+0x400*i;if(w.get<uint32_t>(actor+8)==id&&w.get<uint8_t>(actor+ActorLive))return actor;}return uint64_t(0);};
-        a.reinforceSelected=[this](uint64_t path,uint32_t count,uint64_t resource){++requests;order.push_back("request");CHECK(path==PathB&&resource==WR);
+        a.reinforceSelected=[this](uint64_t path,uint32_t count,uint64_t resource){++requests;requestedPath=path;order.push_back("request");CHECK(path==expectPath&&resource==WR);
             nodeAtRequest=w.get<Vec3>(NodeB+NodePosition);
             std::vector<uint32_t> ids;for(uint32_t i=0;i<count&&i<4;++i){auto actor=WA+0x400*i;w.put<uint8_t>(actor+ActorLive,1);ids.push_back(w.get<uint32_t>(actor+8));
                 // What the MULE actor's setup leaves (0x2aae2d0).
@@ -298,6 +299,22 @@ void warriors(){
     // Made at the point: the path's first node is at the point during the request, and as it was after it.
     {WarriorWorld f;const Vec3 before=f.w.get<Vec3>(NodeB+NodePosition);f.spawn(cmd("warriorat 1 10 20 30"));
      CHECK(f.requests==1&&f.nodeAtRequest==(Vec3{10,20,30})&&f.w.get<Vec3>(NodeB+NodePosition)==before);}
+    // Mod-owned patrol path: warriorat creates directly on c.patrolPath without querying world paths or poking nodes.
+    {WarriorWorld f;const uint64_t OwnPath=Heap+0x34000,OwnArr=Heap+0x34200,OwnN0=Heap+0x34400,OwnN1=Heap+0x34600;
+     typeObject(f.w,OwnPath,0x5000240,PatrolPathType);
+     f.w.put<uint32_t>(OwnPath+PathNodes,2);f.w.put(OwnPath+PathNodeArray,OwnArr);
+     f.w.put(OwnArr,OwnN0);f.w.put(OwnArr+8,OwnN1);
+     const Vec3 p0{10,20,30},p1{25,20,30};f.w.put(OwnN0+NodePosition,p0);f.w.put(OwnN1+NodePosition,p1);
+     const Vec3 worldBefore=f.w.get<Vec3>(NodeB+NodePosition);
+     f.expectPath=OwnPath;auto c=cmd("warriorat 1 10 20 30");c.patrolPath=OwnPath;
+     f.spawn(c);
+     CHECK(f.requests==1&&f.requestedPath==OwnPath&&f.w.get<Vec3>(NodeB+NodePosition)==worldBefore);
+     CHECK(std::find(f.order.begin(),f.order.end(),"paths")==f.order.end());
+     CHECK(std::find(f.order.begin(),f.order.end(),"poke")==f.order.end());
+     // Refuses a mod-owned path with fewer than 2 nodes or wrong RTTI.
+     WarriorWorld g;const uint64_t BadPath=Heap+0x34000;
+     typeObject(g.w,BadPath,0x5000240,PatrolPathType);g.w.put<uint32_t>(BadPath+PathNodes,1);
+     g.expectPath=BadPath;auto bc=cmd("warriorat 1 10 20 30");bc.patrolPath=BadPath;g.spawn(bc);CHECK(!g.requests);}
     // Two battle resources loaded (several soldier eras, live hm1): without an address warriorat takes the keep's (each
     // era's load is handed over as the keep for its call); with no keep it cannot choose and refuses.
     {auto second=[](WarriorWorld& f){const uint64_t WU2=Heap+0x2f000,WR2=Heap+0x2f800;

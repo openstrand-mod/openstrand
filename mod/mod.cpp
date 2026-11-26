@@ -71,6 +71,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "dialog.h"
 #include "debugmenu.h"
 #include "spawners.h"
+#include "patrolpath.h"
 #include "bodypool.h"
 #include "roomexit.h"
 #include "commands.h"
@@ -1347,6 +1348,47 @@ struct Runtime final:ds::Transport {
         const bool loading=u.flagsKnown&&(u.flags&mod::ui::LoadingMask)!=0;
         return {over,loading};}
     std::map<uint32_t,mod::muleat::State> spawnMules;std::map<uint32_t,mod::btareas::Holder> spawnBts;
+    mod::patrolpath::Store patrolPaths;mod::patrolpath::VisitTracker patrolVisits;
+#ifndef MOD_FAKE_NETWORK
+    std::optional<mod::patrolpath::Api> patrolApi;bool patrolTried=false;std::string patrolUnavailable;
+    mod::patrolpath::Gate patrolGate(bool gameContext){
+        mod::patrolpath::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();g.gameThread=gameContext;
+#ifdef COOP_RELEASE
+        g.release=true;
+#endif
+        if(!sampler)return g;
+        const auto l=spawnLook();const auto going=worldGoing();
+        g.loaded=l.loaded&&l.inWorld&&!going.first&&!going.second;
+        sampler->read(sampler->base+mod::patrolpath::WorldRegistrySlot,&g.worldRegistry,8);
+        sampler->read(sampler->base+mod::patrolpath::ActorManagerSlot,&g.manager,8);
+        g.porter=anchorNow().entity;
+        return g;}
+    bool ensurePatrolApi(){
+        if(patrolApi)return true;
+        if(patrolTried||!sampler)return false;
+        patrolTried=true;
+        try{patrolApi=mod::patrolpath::native(*sampler);return true;}
+        catch(const std::exception& e){patrolUnavailable=e.what();note(("PATROLPATH unavailable: "+patrolUnavailable+"\n").c_str());return false;}}
+    uint64_t ensureGroupPatrolPath(uint32_t key,const mod::spawnreg::Group& g,bool forSoldier){
+        namespace pp=mod::patrolpath;namespace sr=mod::spawnreg;
+        if(const auto* existing=patrolPaths.forGroup(key))return existing->address;
+        const std::string mode=g.p.options.get("move.mode");
+        const bool route=mode=="route",follow=mode=="follow",hold=g.p.behaviour==sr::Behaviour::Hold;
+        const double radius=g.p.options.number("move.radius",int(sr::LeashRingM));
+        pp::Spec spec;spec.type=forSoldier?pp::PathType::Warrior:pp::PathType::Mule;
+        if(route){spec.points=pp::preparePoints(g.p.route,groundFor(g.p));spec.backAndForth=g.p.routeMode=="pingpong";spec.once=g.p.routeMode=="once";}
+        else if(hold&&!follow){spec.points=pp::preparePoints(pp::buildHoldPoints(g.p.at,radius),groundFor(g.p));}
+        else if(forSoldier){spec.points=pp::preparePoints(pp::buildHoldPoints(g.p.at,sr::LeashRingM),groundFor(g.p));}
+        else return 0;   // MULE roam/follow does not need a mod-owned patrol path
+        auto log=[this](const std::string& row){note(row.c_str());};
+        if(!ensurePatrolApi()){
+            const std::string why=patrolUnavailable.empty()?std::string("patrol path native API unavailable"):patrolUnavailable;
+            patrolPaths.recordFallback(key,why);
+            log("PATROLPATH group "+std::to_string(key)+" refused ("+why+"); falling back to forced-destination steering\n");
+            return 0;}
+        std::string why;
+        return patrolPaths.create(*sampler,sampler->base,key,spec,patrolGate(true),*patrolApi,log,why);}
+#endif
 #ifdef MOD_FAKE_NETWORK
     uint64_t fakeSpawnNext=1;
 #endif
@@ -1400,7 +1442,7 @@ struct Runtime final:ds::Transport {
                 line("humanunload "+kind);
                 if(humanLoads[humanIndex(*k)].active){why="humanunload refused (the mod log says why)";return R::Refused;}
                 return R::Ok;};
-            b.place=[this](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
+            b.place=[this,log](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
                 const auto k=hl::kindNamed(g.p.kind);if(!k){why="not a humanload kind";return R::Refused;}
                 const auto f=hl::family(*k);
                 // Every armed body takes weapon slots from the game's 288 (muleat.h). Soldiers are paced in tickSpawnReg
@@ -1428,13 +1470,21 @@ struct Runtime final:ds::Transport {
                     if(!(kept&&kept->streamed&&kept->resource==humanLoads[humanIndex(*k)].resource)){
                         if(kept&&!kept->streamed){why="a warriorkeep is held (warriordrop first)";return R::Refused;}
                         auto mine=hl::adoptWarrior(*sampler,humanLoads[humanIndex(*k)],why);if(!mine)return R::Refused;warriorMade.kept=std::move(*mine);}
+                    // Mod-owned DSPatrolPath so soldiers create directly on their own path without borrowing a world path.
+                    const uint64_t ownPath=ensureGroupPatrolPath(g.key,g,true);
                     // This kind's own unit resource, never "the only one" (several eras may be out).
                     sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.weapon=-1;c.address=humanLoads[humanIndex(*k)].resource;
+                    c.patrolPath=ownPath;
                     if(g.p.options.has("weapon")){c.weapon=g.p.options.number("weapon",-1);   // warriorat checks the id is registered and complete
                         note(("SPAWNREG group "+std::to_string(g.key)+" "+g.p.kind+": weapon "+std::to_string(c.weapon)+" asked for every member (warriorat checks it)\n").c_str());}
                     runSpawner(c,anchorNow(),true,0,false);
                     warriorMade.kept=kept;
-                    m=newIds(warriorMade.owned,before);}
+                    m=newIds(warriorMade.owned,before);
+                    if(ownPath&&patrolApi){
+                        if(m.empty())patrolPaths.teardownGroup(*sampler,sampler->base,g.key,patrolGate(true),*patrolApi,log);
+                        else{const auto pgate=patrolGate(true);
+                            for(uint64_t id:m){uint64_t actor=0;for(const auto& o:warriorMade.owned)if(uint64_t(o.id)==id){actor=o.actor;break;}
+                                patrolPaths.assign(*sampler,g.key,uint32_t(id),actor,pgate,*patrolApi,log);}}}}
                 else if(f==hl::Family::Higgs){const auto before=idsOf(higgsMade.owned);
                     if(g.p.options.has("kind.ring")||g.p.options.has("kind.phase")||g.p.options.has("life"))
                         note(("SPAWNREG group "+std::to_string(g.key)+" higgs: ring "+(g.p.options.has("kind.ring")?g.p.options.get("kind.ring")+" m":std::string("default"))
@@ -1468,10 +1518,14 @@ struct Runtime final:ds::Transport {
                     return actor&&sampler->read(actor+sp::ActorLive,&on,1)&&on&&sampler->read(actor+8,&now,4)&&(now&sp::NoActor)==(id&sp::NoActor);};
                 return f==hl::Family::Soldier?stillOwned(warriorMade.owned,g.members,live):f==hl::Family::Higgs?stillOwned(higgsMade.owned,g.members,live)
                     :f==hl::Family::Cliff?stillOwned(cliffMade.owned,g.members,live):stillOwned(actorMade.owned,g.members,live);};
-            b.release=[this](const sr::Group& g,std::string& why){
+            b.release=[this,log](const sr::Group& g,std::string& why){
                 const auto k=hl::kindNamed(g.p.kind);if(!k)return R::Ok;
                 const auto f=hl::family(*k);bool done=true;
-                if(f==hl::Family::Soldier)done=releaseOnly(warriorMade.owned,g.members,[&]{sp::Command c;c.verb=sp::Verb::WarriorRelease;runSpawner(c,anchorNow(),true,0,false);});
+                if(f==hl::Family::Soldier){
+                    if(patrolApi&&patrolPaths.forGroup(g.key))patrolPaths.detachGroup(*sampler,g.key,patrolGate(true),*patrolApi,log);
+                    done=releaseOnly(warriorMade.owned,g.members,[&]{sp::Command c;c.verb=sp::Verb::WarriorRelease;runSpawner(c,anchorNow(),true,0,false);});
+                    if(done&&patrolApi&&patrolPaths.forGroup(g.key)&&!patrolPaths.teardownGroup(*sampler,sampler->base,g.key,patrolGate(true),*patrolApi,log)){
+                        why="mod-owned patrol path teardown deferred (actor still references path)";return R::Refused;}}
                 else if(f==hl::Family::Higgs)done=releaseOnly(higgsMade.owned,g.members,[&]{sp::Command c;c.verb=sp::Verb::HiggsRelease;runSpawner(c,anchorNow(),true,0,false);});
                 else if(f==hl::Family::Cliff)done=releaseOnly(cliffMade.owned,g.members,[&]{   // by id: cliffrelease releases the owned list it is given
                     try{const auto api=hl::nativeCliff(*sampler);hl::cliffRelease(*sampler,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
@@ -1498,14 +1552,23 @@ struct Runtime final:ds::Transport {
                 if(st.pending){why="streaming";return R::Soon;}
                 for(auto& x:st.batches)for(auto& a:x.actors)m.push_back(a.id);
                 if(m.empty())why=st.failure;
+                else{
+                    const uint64_t ownPath=ensureGroupPatrolPath(g.key,g,false);
+                    if(ownPath&&patrolApi){const auto pgate=patrolGate(true);
+                        for(auto& x:st.batches)for(auto& a:x.actors)patrolPaths.assign(*sampler,g.key,a.id,a.actor,pgate,*patrolApi,log);}}
                 return R::Ok;};
             b.alive=[this](const sr::Group& g){auto it=spawnMules.find(g.key);if(it==spawnMules.end())return uint32_t(0);
                 uint32_t n=0;for(auto& x:it->second.batches)n+=uint32_t(x.actors.size());return n;};
             b.release=[this,log](const sr::Group& g,std::string& why){
-                auto it=spawnMules.find(g.key);if(it==spawnMules.end()||!muleAtApi)return R::Ok;
-                auto gate=muleAtGate(true);gate.lab=false;
-                if(!ma::release(*sampler,gate,*muleAtApi,it->second,log)||!ma::drop(*sampler,gate,*muleAtApi,it->second,log)){why=it->second.failure;return R::Refused;}
-                spawnMules.erase(it);return R::Ok;};
+                auto it=spawnMules.find(g.key);
+                if(patrolApi&&patrolPaths.forGroup(g.key))patrolPaths.detachGroup(*sampler,g.key,patrolGate(true),*patrolApi,log);
+                if(it!=spawnMules.end()&&muleAtApi){
+                    auto gate=muleAtGate(true);gate.lab=false;
+                    if(!ma::release(*sampler,gate,*muleAtApi,it->second,log)||!ma::drop(*sampler,gate,*muleAtApi,it->second,log)){why=it->second.failure;return R::Refused;}
+                    spawnMules.erase(it);}
+                if(patrolApi&&patrolPaths.forGroup(g.key)&&!patrolPaths.teardownGroup(*sampler,sampler->base,g.key,patrolGate(true),*patrolApi,log)){
+                    why="mod-owned patrol path teardown deferred (actor still references path)";return R::Refused;}
+                return R::Ok;};
             spawnReg.backend(sr::Family::Mule,b);}
         {   // Gazers, jellyfish, BT areas: btareas, one Holder per group (resident units; the area's rain renewed by tick).
             namespace bt=mod::btareas;sr::Backend b;
@@ -1745,20 +1808,21 @@ struct Runtime final:ds::Transport {
             const int speedPct=g.p.options.number("speed",100);
             const bool mirrored=trapMirrored(g.p.owner);   // a convoy trap owned by another game: its places (trapsteer.h)
             if(!hold&&!route&&!follow&&aware=="normal"&&lifePct==100&&speedPct==100&&!mirrored)continue;
-            std::vector<uint64_t> actors;
-            if(k->family==sr::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
-            else for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);
+            std::vector<std::pair<uint32_t,uint64_t>> actors;
+            if(k->family==sr::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)actors.push_back({o.id,o.actor});}
+            else for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back({o.id,o.actor});
             auto& ws=walkers[key];ws.resize(actors.size());
             auto& told=walkTold[key];if(!told.since)told.since=now;
             auto say=[&](const std::string& t){note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": "+t+"\n").c_str());};
             const double radius=g.p.options.number("move.radius",int(sr::LeashRingM)),engage=g.p.options.number("move.engage",0);
             const auto routeMode=sr::routeModeNamed(g.p.routeMode).value_or(sr::RouteMode::Loop);
             for(size_t i=0;i<actors.size();++i){
-                auto& w=ws[i];const uint64_t a=actors[i];sr::Vec3 at{};uint8_t live=0;
+                auto& w=ws[i];const uint32_t aid=actors[i].first;const uint64_t a=actors[i].second;sr::Vec3 at{};uint8_t live=0;
                 if(!a||!sampler->read(a+sp::ActorLive,&live,1)||!live||!sampler->read(a+sp::ActorPosition,at.data(),24)||!std::isfinite(at[0]))continue;
                 if(w.actor!=a){w=Walker{};w.actor=a;
-                    if(route)w.patrol=sr::routePatrol(g.p.route,routeMode,i,actors.size());
-                    else if(hold)w.patrol=sr::holdLoop(sr::leashHome(g.p.at,i,actors.size()),radius);}
+                    if(!patrolPaths.forGroup(key)){
+                        if(route)w.patrol=sr::routePatrol(g.p.route,routeMode,i,actors.size());
+                        else if(hold)w.patrol=sr::holdLoop(sr::leashHome(g.p.at,i,actors.size()),radius);}}
                 // life (%): the member's unit config swapped for the group's scaled copy (made from the first member's).
                 if(lifePct!=100&&!w.life){w.life=true;uint64_t cfg=0;
                     if(sampler->read(a+sr::ActorUnitConfig,&cfg,8)&&cfg){
@@ -1791,6 +1855,22 @@ struct Runtime final:ds::Transport {
                         note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a calm member woke (the porter inside "+std::to_string(int(engage))+" m)\n").c_str());}
                     else continue;}
                 if(engage>0&&(hold||route)&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage)continue;   // engaged: its own AI
+                if(!mirrored&&!follow&&(hold||route)){
+                    if(auto* own=patrolPaths.forGroupMut(key)){
+                        if(!told.mode){told.mode=true;
+                            say(std::string("mod-owned patrol path ")+(route?"route of "+std::to_string(own->points.size())+" nodes ("+g.p.routeMode+")"
+                                :"hold loop of "+std::to_string(own->points.size())+" nodes r "+std::to_string(int(radius))+" m"));}
+                        const auto mp=mod::patrolpath::readMemberPatrol(*sampler,sampler->base,a);
+                        auto plog=[this](const std::string& row){note(row.c_str());};
+                        if(own->once&&mp.activePath==own->address&&mp.node&&size_t(*mp.node)+1>=own->points.size()
+                           &&std::hypot(at[0]-own->points.back()[0],at[1]-own->points.back()[1])<=sr::ArriveM){
+                            if(patrolApi)patrolPaths.finishOnce(*sampler,key,aid,patrolGate(true),*patrolApi,plog);
+                        }else if(mp.activePath!=own->address&&!own->onceFinished.count(aid)
+                                 &&own->switchRetries[aid]<mod::patrolpath::MaxSwitchRetries&&patrolApi){
+                            ++own->switchRetries[aid];
+                            patrolPaths.assign(*sampler,key,aid,a,patrolGate(true),*patrolApi,plog);
+                        }
+                        continue;}}   // native patrol walks our DSPatrolPath; fallback below runs when registration was refused
                 std::optional<sr::Vec3> target;
                 if(mirrored){const auto mk=trapMemberKey(key,i);if(!mk)continue;
                     const auto mv=trapMirror.plan(*mk,at,now,mod::trapsteer::WalkM,mod::trapsteer::SnapM);
@@ -2050,6 +2130,8 @@ struct Runtime final:ds::Transport {
         sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&look.manager,8);
         {const auto anchor=anchorNow();if(anchor.pose.available){look.porterKnown=true;look.porterAt=mod::puppet::transform(anchor.pose).position;}}   // until.far
         auto log=[this](const std::string& row){note(row.c_str());};
+        {uint64_t worldReg=0;sampler->read(sampler->base+mod::patrolpath::WorldRegistrySlot,&worldReg,8);
+         if(patrolPaths.world(worldReg,look.manager,look.porter,look.loaded&&!look.gameOver&&!look.loading,log))patrolVisits.clear();}
         // One weapon slot round for every paced pool this tick: the registry's MULE groups and its soldiers.
         if(spawnReg.busy()||!spawnMules.empty())ensureWeaponSlots();
         trimWeaponSlots(now);
@@ -2063,7 +2145,11 @@ struct Runtime final:ds::Transport {
             try{mod::muleat::tick(*sampler,gate,*muleAtApi,it->second,log);}catch(const std::exception& e){note((std::string("SPAWNREG MULEs: ")+e.what()+"\n").c_str());}
             const auto g=spawnReg.groups().find(it->first);
             const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing);
-            if(!held&&!it->second.pending&&mod::muleat::release(*sampler,gate,*muleAtApi,it->second,log)&&mod::muleat::drop(*sampler,gate,*muleAtApi,it->second,log)){it=spawnMules.erase(it);continue;}
+            if(!held&&!it->second.pending){
+                if(patrolApi&&patrolPaths.forGroup(it->first))patrolPaths.detachGroup(*sampler,it->first,patrolGate(true),*patrolApi,log);
+                if(mod::muleat::release(*sampler,gate,*muleAtApi,it->second,log)&&mod::muleat::drop(*sampler,gate,*muleAtApi,it->second,log)){
+                    if(patrolApi&&patrolPaths.forGroup(it->first))patrolPaths.teardownGroup(*sampler,sampler->base,it->first,patrolGate(true),*patrolApi,log);
+                    it=spawnMules.erase(it);continue;}}
             ++it;}
         for(auto it=spawnBts.begin();it!=spawnBts.end();){
             auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t porter=anchorNow().entity;
@@ -2074,6 +2160,13 @@ struct Runtime final:ds::Transport {
             ++it;}
 #endif
         try{spawnFront.step(look,now);}catch(const std::exception& e){note((std::string("SPAWNREG step unavailable: ")+e.what()+"\n").c_str());}
+#ifndef MOD_FAKE_NETWORK
+        // Tear down any mod-owned patrol path whose group has ended (despawn, until.*, beaten, job end, refused).
+        if(patrolApi)for(uint32_t pk:patrolPaths.groupKeys()){
+            const auto g=spawnReg.groups().find(pk);
+            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing);
+            if(!held)patrolPaths.teardownGroup(*sampler,sampler->base,pk,patrolGate(true),*patrolApi,log);}
+#endif
         mstateTick(now);   // the live matrix's timings and mreset (mstate_glue.inc)
         tarStructsTick(now);   // structures spared in boss traps' tar (tarstructs_glue.inc)
 #ifndef MOD_FAKE_NETWORK

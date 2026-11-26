@@ -285,6 +285,7 @@ struct Command {
     std::vector<Vec3> route;       // path=route: the drawn route's points (2..RouteNodesMax; the boss API's titanRoute, or path=route:X,Y,Z/X,Y,Z... on the lab line)
     float ring=0;                  // higgsat: his battle ring's radius (0: 12 m, 4 m on hold; the trap option kind.ring)
     float life=1;                  // higgsat: his phase lives scaled (the trap option life, %/100)
+    uint64_t patrolPath=0;         // warriorat: mod-owned DSPatrolPath* (when set, creates directly on it without borrowing a world path)
 };
 constexpr uint32_t MaxTrapKey=0xffffff;
 // The cleanup lines of a trap (catcherat_end, mulerelease): they run whenever the porter is in a loaded world, also while
