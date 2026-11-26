@@ -1480,7 +1480,10 @@ Whom a MULE notices (research for "the partner's body as a target"; nothing impl
   threat info" `0x34ef1d0` -> `0x34d5a80`): unless the component's owner is dead, it makes an
   `AIAlertForEntityMessage` (descriptor `0x4b8abe0`, built by `0x250b2e0(message, 0, entity+0x170 object, perfect,
   float)`) and hands it to the AI (`0x25487d0(component+0x50, message)`). This is the game's own "this AI now knows
-  of that entity". Stimuli: `AIManager_sExportedCreateVisualStimulus` `0x2562ec0`, `...CreateAuralStimulus`
+  of that entity". Read 2026-11-26: `0x25487d0` only queues it (count `AI+0x50`, lock `AI+0x60`; dropped unless
+  the AI's `vt[+0x30]()` is non-null, its byte `+0x48` is not 1 or 3 and `+0x49` is 0); the AI's next update hands it to
+  a handler object (vtable `0x3d48448`: `+0x10` the type test against `0x4b8abe0`, `+0x20` = `0x24ffa60`), whose call
+  at `0x24ffa90` is the only caller of the hostility gate `0x2518030`. Stimuli: `AIManager_sExportedCreateVisualStimulus` `0x2562ec0`, `...CreateAuralStimulus`
   `0x2562eb0`.
 - Unknown, and to be read live before anything is called: the faction and the `+0x170` object of the partner's body
   (a `DSPlayerAKukanEntity`, not a player) and of the porter; whether a MULE's perception lists entities by faction
