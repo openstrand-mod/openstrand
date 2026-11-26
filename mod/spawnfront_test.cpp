@@ -81,7 +81,7 @@ void wireRoundTrip(){
     Registry back;CHECK(back.restore(s,why));CHECK(back.save()==s);CHECK(back.census()!="");
     CHECK(back.groups().size()==d.r.groups().size());
     for(const auto& [k,g]:d.r.groups()){const auto& h=back.groups().at(k);
-        CHECK(h.members==g.members&&h.state==g.state&&h.born==g.born&&h.notBefore==g.notBefore&&h.offset==g.offset&&h.p.route==g.p.route&&h.p.options==g.p.options&&h.p.yaw==g.p.yaw);}
+        CHECK(h.members==g.members&&h.state==g.state&&h.born==g.born&&h.despawned==g.despawned&&h.expired==g.expired&&h.beaten==g.beaten&&h.notBefore==g.notBefore&&h.offset==g.offset&&h.p.route==g.p.route&&h.p.options==g.p.options&&h.p.yaw==g.p.yaw);}
     // Cut short, another layout, garbage: refused, nothing changed.
     const auto before=back.save();
     CHECK(!back.restore(s.substr(0,s.size()-1),why));CHECK(!back.restore(s+"x",why));CHECK(!back.restore("SRG2",why));CHECK(!back.restore("",why));

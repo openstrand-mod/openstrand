@@ -457,7 +457,7 @@ extension points, built so that a new family is an addition, not a redesign:
 | `mod/trapopts.h` | Each option names its family: `""` any asset (formation, facing, ground, lifetime, respawn, games, style, preload), `"enemy"` (movement, targeting, awareness, difficulty, kind options) | Options of its own family (variant, level, owner, ...); the shared ones apply unchanged |
 | `mod/spawnreg.h` | `Placement.kind` names the asset; one `Backend` per spawner family | A `Backend` for its spawner (the mod's structure placement), registered like the others |
 | Job format | The `spawn` action's `kind` is the asset's name; `options`, `paths` and triggers are shared | Its asset names; a new action name only if its document fields differ |
-| Co-op sync | A convoy's trap is one trap in every game: `games`, and the JobEvents TrapCleared and TrapGone by trigger; TrapLife for boss members | Nothing for placement, clear and give-back; a life only if its assets have one |
+| Co-op sync | A convoy's trap is one trap in every game: `games`, and the JobEvents TrapCleared, TrapGone and TrapDespawned by trigger; TrapLife for boss members | Nothing for placement, clear and give-back; a life only if its assets have one |
 | Strandbox | The Spawn rows' picker lists `assets::count()` / `assets::at()`; **Spawn option** lists the options the asset takes | Its rows appear in the same picker |
 
 Not built: any structure or prop family. Placing structures along a line also needs the line's points as placement
