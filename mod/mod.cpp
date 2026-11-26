@@ -1989,7 +1989,7 @@ struct Runtime final:ds::Transport {
                 const double off=std::hypot(at[0]-(*target)[0],at[1]-(*target)[1]);
                 // Walk first (spawnreg::unstick): a member that stands is switched onto its group's own path so the game
                 // starts a walk the forced destination can redirect; put there only as the last resort.
-                sr::UnstickIn un;un.offM=off;un.refused=!why.empty()&&why!=mg::Pending;un.nearPorter=why==mg::NearPorter;un.nudged=w.nudged;
+                sr::UnstickIn un;un.offM=off;un.refused=!why.empty()&&why!=mg::Pending;un.nearPorter=why==mg::NearPorter;un.nudged=w.nudged;un.ownPatrol=walksOwnPath(g);
                 un.refusedSince=w.refusedSince;un.lastNudgeMs=w.lastNudge;un.nowMs=now;
                 un.canNudge=walkStart&&patrolGate(true).lab&&(patrolPaths.forGroup(key)||patrolPaths.fallbackReason(key).empty())&&(patrolApi||ensurePatrolApi());
                 const auto u=sr::unstick(un);

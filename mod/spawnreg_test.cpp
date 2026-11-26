@@ -221,6 +221,12 @@ void lines(){
       // Release: a nudged follower arrived (ArriveM) or beside the porter is detached from the path; one not nudged never.
       UnstickIn r;r.nudged=true;r.offM=ArriveM;CHECK(unstick(r)==Unstick::Release);r.offM=ArriveM+0.5;CHECK(unstick(r)==Unstick::None);
       r.refused=r.nearPorter=true;CHECK(unstick(r)==Unstick::Release);r.nudged=false;CHECK(unstick(r)==Unstick::None);
+      // A route (or hold) member walks its group's own path: a walk start would re-send or replace it (live: route MULEs
+      // nudged read visited null). Never nudged, never released, whatever it holds: the putThere rule alone.
+      {UnstickIn o;o.ownPatrol=true;o.canNudge=true;o.refused=true;o.offM=14.5;o.refusedSince=1000;
+       o.nowMs=1000+NudgeAfterMs;CHECK(unstick(o)==Unstick::None);o.nowMs=1000+StuckMs-1;CHECK(unstick(o)==Unstick::None);
+       o.nowMs=1000+StuckMs;CHECK(unstick(o)==Unstick::PutThere);
+       o.nudged=true;o.offM=ArriveM;o.refused=false;CHECK(unstick(o)==Unstick::None);o.refused=o.nearPorter=true;CHECK(unstick(o)==Unstick::None);}
       CHECK(std::string(unstickName(Unstick::Nudge))=="nudge"&&std::string(unstickName(Unstick::PutThere))=="put_there");}
      Patrol a=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,0,2),b=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,1,2);CHECK(a.nodes[0][1]==-1&&b.nodes[0][1]==1);
      const auto f=followTarget({50,60,7},1,4);CHECK(std::abs(f[0]-50)<1e-9&&std::abs(f[1]-64)<1e-9&&f[2]==7);
