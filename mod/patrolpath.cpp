@@ -32,36 +32,39 @@ bool validType(PathType t) {
     return t == PathType::Mule || t == PathType::Warrior;
 #endif
 }
-bool checkRegistryHealthy(const discovery::Sampler& s, uint64_t base, uint64_t W, std::string& why) {
-    if (!W) { why = "world object registry W is null"; return false; }
+// Ok: add/remove act at once. Busy: the registry defers adds and removes now (try again later). Gone: no registry,
+// another object, unreadable or tearing down (its objects go with it: never call into it).
+enum class Registry { Ok, Busy, Gone };
+Registry registryState(const discovery::Sampler& s, uint64_t base, uint64_t W, std::string& why) {
+    if (!W) { why = "world object registry W is null"; return Registry::Gone; }
     uint64_t vt = 0;
     if (!rd(s, W, vt) || vt != base + WorldRegistryVtable) {
         why = "world object registry vtable mismatch";
-        return false;
+        return Registry::Gone;
     }
     uint8_t tearingDown = 1;
     if (!rd(s, W + WorldRegistryTeardown, tearingDown)) {
         why = "world object registry teardown flag unreadable";
-        return false;
+        return Registry::Gone;
     }
 #ifndef MUTANT_PATROLPATH_TEARDOWN_ALLOW
     if (tearingDown != 0) {
         why = "world object registry teardown in progress";
-        return false;
+        return Registry::Gone;
     }
 #endif
     int32_t deferDepth = -1;
     if (!rd(s, W + WorldRegistryDefer, deferDepth)) {
         why = "world object registry defer depth unreadable";
-        return false;
+        return Registry::Gone;
     }
 #ifndef MUTANT_PATROLPATH_DEFER_ALLOW
     if (deferDepth != 0) {
         why = "world object registry defer depth non-zero (" + std::to_string(deferDepth) + ")";
-        return false;
+        return Registry::Busy;
     }
 #endif
-    return true;
+    return Registry::Ok;
 }
 }
 
@@ -347,6 +350,15 @@ std::optional<int64_t> VisitTracker::visited(uint64_t actor) const {
     return int64_t(it->second.reached.size());
 }
 
+bool nativeStalled(uint64_t sinceMs, uint64_t nowMs, std::optional<int64_t> visited) {
+    if (!sinceMs || nowMs < sinceMs) return false;
+#ifdef MUTANT_PATROLPATH_STALL_EARLY
+    return visited.value_or(0) == 0;
+#else
+    return nowMs - sinceMs >= StallMs && visited.value_or(0) == 0;
+#endif
+}
+
 Uuid Store::nextUuid() {
     Uuid u{};
     const char tag[8] = {'o','p','e','n','s','t','r','p'};
@@ -366,6 +378,7 @@ bool Store::world(uint64_t W, uint64_t M, uint64_t porter, bool loaded, const Lo
 #ifndef MUTANT_PATROLPATH_WORLD_KEEP
         paths_.clear();
         fallbacks_.clear();
+        discarded_ += n;
 #endif
         if (n && log) {
             log("PATROLPATH world changed: " + std::to_string(n) + " mod-owned patrol path(s) discarded without native calls\n");
@@ -403,7 +416,7 @@ uint64_t Store::create(const discovery::Sampler& s, uint64_t base, uint32_t grou
         if (!finitePoint(p)) return refuse("patrol node coordinates non-finite or out of bounds");
     }
     std::string regWhy;
-    if (!checkRegistryHealthy(s, base, gate.worldRegistry, regWhy)) return refuse(regWhy);
+    if (registryState(s, base, gate.worldRegistry, regWhy) != Registry::Ok) return refuse(regWhy);
 
     // Step 1: allocate and natively construct DSPatrolPath on the game heap.
     const uint64_t path = api.alloc(PathSize);
@@ -495,6 +508,7 @@ uint64_t Store::create(const discovery::Sampler& s, uint64_t base, uint32_t grou
     porter_ = gate.porter;
     paths_[groupKey] = std::move(own);
     fallbacks_.erase(groupKey);
+    ++made_;
     if (log) {
         log("PATROLPATH group " + std::to_string(groupKey) + " registered " + hex(path) + " type=" + typeName(spec.type)
             + " nodes=" + std::to_string(n) + " mode=" + (spec.once ? "once" : spec.backAndForth ? "pingpong" : "loop")
@@ -546,14 +560,24 @@ bool Store::detachGroup(const discovery::Sampler& s, uint32_t groupKey, const Ga
         const uint64_t actor = api.findActor ? api.findActor(actorId) : 0;
         if (!actor) continue;
         uint8_t live = 0;
-        if (!rd(s, actor + ActorLive, live) || !live) continue;
+        rd(s, actor + ActorLive, live);
+        uint64_t held = 0;
+        const bool heldRead = rd(s, actor + ActorPatrolPath, held);
+        // A member not live (or not realized) keeps its raw DSPatrolPath* at +0x348 and hands it to its patrol
+        // component when realized again: it is cleared too. Its handler (0x2ae7350) only writes the actor's fields
+        // while the actor is not realized.
+#ifdef MUTANT_PATROLPATH_DETACH_LIVE_ONLY
+        if (!live) continue;
+#else
+        if (!live && heldRead && held != own.address) continue;
+#endif
 #ifndef MUTANT_PATROLPATH_NO_DETACH
         if (api.sendPatrolPath) api.sendPatrolPath(actorId, 0);
 #endif
-        const uint64_t nowPath = get<uint64_t>(s, actor + ActorPatrolPath);
+        const uint64_t nowPath = get<uint64_t>(s, actor + ActorPatrolPath, own.address);
         if (nowPath == own.address) {
             allClear = false;
-            if (log) {
+            if (log && !own.toldHeld) {
                 log("PATROLPATH group " + std::to_string(groupKey) + " actor " + hex(actorId)
                     + " still references " + hex(own.address) + " after detach\n");
             }
@@ -569,16 +593,24 @@ bool Store::teardownGroup(const discovery::Sampler& s, uint64_t base, uint32_t g
     if (it == paths_.end()) return true;
     const OwnedPath own = it->second;
 
-    // World changed or tearing down: discard handle without native calls (crash mode #5).
+    // World changed or its registry tearing down: discard the handle without native calls (crash mode #5); the
+    // registry releases its reference with the world, ours stays (a leak of one path, never a dangling pointer).
     std::string regWhy;
-    const bool sameWorld = gate.loaded && gate.gameThread
+    const bool sameWorld = gate.loaded
         && gate.worldRegistry == own.worldRegistry
         && gate.manager == own.manager
-        && gate.porter == own.porter
-        && checkRegistryHealthy(s, base, own.worldRegistry, regWhy);
-    if (!sameWorld) {
+        && gate.porter == own.porter;
+    const Registry reg = sameWorld ? registryState(s, base, own.worldRegistry, regWhy) : Registry::Gone;
+    if (sameWorld && (!gate.gameThread || reg == Registry::Busy)) {
+#ifndef MUTANT_PATROLPATH_DISCARD_BUSY
+        // Same world, only not now (off the game thread, or the registry defers removes): asked again next step.
+        return false;
+#endif
+    }
+    if (!sameWorld || reg != Registry::Ok) {
 #ifndef MUTANT_PATROLPATH_WORLD_KEEP
         paths_.erase(it);
+        ++discarded_;
 #endif
         if (log) {
             log("PATROLPATH group " + std::to_string(groupKey) + " discarded " + hex(own.address)
@@ -592,14 +624,20 @@ bool Store::teardownGroup(const discovery::Sampler& s, uint64_t base, uint32_t g
     const bool clear = detachGroup(s, groupKey, gate, api, log);
 #ifndef MUTANT_PATROLPATH_FREE_WHILE_HELD
     if (!clear) {
-        if (log) {
-            log("PATROLPATH group " + std::to_string(groupKey) + " teardown deferred: a live actor still references "
-                + hex(own.address) + "\n");
+        if (log && !it->second.toldHeld) {
+            log("PATROLPATH group " + std::to_string(groupKey) + " teardown deferred: an actor still references "
+                + hex(own.address) + " (asked again each step, logged once)\n");
         }
+        it->second.toldHeld = true;
         return false;
     }
 #endif
+    // 0x2baa3f0 drops the path's whole claim entry (by its UUID); the actor id argument is not read.
+#ifdef MUTANT_PATROLPATH_UNCLAIM_ALWAYS
     if (api.unclaimPath) {
+#else
+    if (api.unclaimPath && own.claimed) {
+#endif
         const uint32_t id = own.assignedActors.empty() ? 0u : own.assignedActors.front();
         api.unclaimPath(id, own.address);
     }
@@ -621,6 +659,7 @@ bool Store::teardownGroup(const discovery::Sampler& s, uint64_t base, uint32_t g
 #endif
 
     paths_.erase(it);
+    ++torn_;
     if (log) {
         log("PATROLPATH group " + std::to_string(groupKey) + " torn down " + hex(own.address)
             + " (detached, unclaimed, unregistered, cache cleared, released)\n");
