@@ -4,7 +4,7 @@ The full specification of what Strandbox, the in-game job editor, should do, wri
 measured: every item with its status, the evidence for it, its value to players, its size, what it depends on, and an
 acceptance check. For contributors and for the worker who builds the automated live matrix. The machine-readable twin is
 [strandbox-dream.json](strandbox-dream.json): the same items, with a matrix row for each check that can be automated. As
-of 2026-11-25. The repository contains no game files.
+of 2026-11-26. The repository contains no game files.
 
 Related: [Strandbox for players](../players/strandbox.md), [Strandbox reference](../reference/features/strandbox.md),
 [jobs](../reference/features/jobs.md), [boss trap options](boss-trap-options.md),
@@ -463,6 +463,22 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-PATH-015** A route is drawn on the map view.
   Not started (value 1, size L) | none | Depends on: SB-UI-006 | Accept: A route drawn on the map is in the draft with
   the drawn points (+-2 m). | Matrix: needs `jobdoc`
+- [ ] **SB-PATH-016** Soldiers walk a drawn route on a patrol path of the mod's own, made with it (no loaded world path
+  borrowed).
+  Built not live (value 3, size M) | mod/patrolpath.h; game-free tests only (lab only until run live) | Depends on:
+  SB-PATH-002, SB-PATH-012 | Accept: A soldier on a 4-point loop reads its group's own path (`path=ours`,
+  `patrol=ours`) and reaches at least 3 of its nodes within 2 min; no soldier placement borrowed a path. | Matrix: yes
+- [ ] **SB-PATH-017** MULEs are switched onto a drawn route's patrol path of the mod's own (`MsgDSSetPatrolPath`) and
+  walk it.
+  Built not live (value 2, size M) | mod/patrolpath.h; game-free tests only (lab only until run live) | Depends on:
+  SB-PATH-002 | Accept: A MULE on a 4-point loop reads its group's own path (`path=ours`, `patrol=ours`) and reaches at
+  least 3 of its nodes within 2 min. | Matrix: yes
+- [ ] **SB-PATH-018** A group's own patrol path is torn down when the group goes (despawn, until, job end): the world's
+  patrol path count is back.
+  Built not live (value 2, size S) | mod/patrolpath.h; game-free tests only (lab only until run live) | Depends on:
+  SB-PATH-016 | Accept: After `despawn all` the mod holds no path (`mod_paths=0`), the one it made was torn down
+  natively (`paths_torn=1`) and the world's registered patrol path count is what it was before (`paths_delta=0`). |
+  Matrix: yes
 
 ## Structures, props and assets
 
@@ -955,7 +971,7 @@ In order of player value and dependency; each step makes the steps after it test
 
 ## Summary
 
-Counts per status, as of 2026-11-25: 229 items. 82 have a matrix row on today's
+Counts per status, as of 2026-11-26: 232 items. 85 have a matrix row on today's
 reads (35 of them need job files the matrix writes first); 27 more have a proposed row that waits for a read.
 
 | Area | Live-proven | Built not live | Designed | Not started | Needs research | All |
@@ -963,7 +979,7 @@ reads (35 of them need job files the matrix writes first); 27 more have a propos
 | Placing and editing | 6 | 6 | 3 | 8 | 1 | 24 |
 | Enemies and bosses: kinds, counts, speed | 22 | 5 | 0 | 0 | 8 | 35 |
 | Boss options | 14 | 3 | 2 | 0 | 11 | 30 |
-| Movement, routes and targeting | 4 | 4 | 3 | 3 | 1 | 15 |
+| Movement, routes and targeting | 4 | 7 | 3 | 3 | 1 | 18 |
 | Structures, props and assets | 0 | 1 | 4 | 3 | 1 | 9 |
 | Cargo, orders and objectives | 3 | 7 | 2 | 1 | 3 | 16 |
 | Weather, time and BT areas | 1 | 2 | 3 | 0 | 3 | 9 |
@@ -973,6 +989,6 @@ reads (35 of them need job files the matrix writes first); 27 more have a propos
 | Save, share and publish | 5 | 5 | 3 | 4 | 0 | 17 |
 | Interface in the game | 5 | 3 | 0 | 8 | 1 | 17 |
 | Limits and safety | 4 | 7 | 1 | 0 | 0 | 12 |
-| **All** | **74** | **60** | **26** | **38** | **31** | **229** |
+| **All** | **74** | **63** | **26** | **38** | **31** | **232** |
 
-By value: value 3: 44 of 90 Live-proven; value 2: 29 of 97 Live-proven; value 1: 1 of 42 Live-proven.
+By value: value 3: 44 of 91 Live-proven; value 2: 29 of 99 Live-proven; value 1: 1 of 42 Live-proven.

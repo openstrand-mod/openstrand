@@ -2,12 +2,15 @@
 
 Engineering reference for contributors investigating how the game registers patrol paths, how MULE and soldier AI follow
 them, and how OpenStrand can register and remove its own runtime patrol paths for job traps.
-Status: **Planned**, 2026-11-25. This is static research; the runtime creation, registration and probe steps below have
-not run in a game. This repository contains no game files.
+Status: **In development**, 2026-11-26. Static research (2026-11-25); the mod code built on it
+([mod/patrolpath.h](../mod/patrolpath.h), lab-only) has not run in a game. This repository contains no game files.
 
 Target: DEATH STRANDING DIRECTOR'S CUT (PC), Steam build 13300582, `ds.exe` SHA-256
 `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`.
-Addresses are RVAs; add the loaded image base (preferred `0x140000000`). No mod code changes accompany this note.
+Addresses are RVAs; add the loaded image base (preferred `0x140000000`). Checked again in `ds.exe` on 2026-11-26
+for the mod code: the 14 prologues and 7 type and vtable pointers `patrolpath.h` pins; `0x2baa3f0` (unclaim) does not
+read its actor id argument and drops the path's whole claim entry by UUID; the `MsgDSSetPatrolPath` handler
+`0x2ae7350` writes only the actor's own fields (`+0x348`, `+0xf08..+0xf12`) while the actor is not realized.
 Related context: [gap 6 in boss and trap options](../docs/design/boss-trap-options.md#gap-list-in-build-order),
 [open-world spawners](../mod/game_offsets.md#open-world-spawners-the-calls-the-lab-commands-make-static-2026-11-23-unverified-live)
 and [MULEs and Demens without a camp](../mod/game_offsets.md#mules-and-demens-without-a-camp).
