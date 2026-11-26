@@ -119,9 +119,12 @@ struct Fake {
     CliffApi cliffApi(){CliffApi a;
         a.find=[this](uint32_t id)->uint64_t{for(uint64_t x:{A0,A1})if(get<uint32_t>(x+8)==id&&get<uint8_t>(x+sp::ActorLive))return x;return 0;};
         a.release=[this](uint32_t id){calls.push_back("R");if(!releaseWorks)return false;for(uint64_t x:{A0,A1})if(get<uint32_t>(x+8)==id)put<uint8_t>(x+sp::ActorLive,0);return true;};
-        a.insert=[this](uint64_t unit,const sp::Vec3&,uint64_t locator,uint32_t& id){calls.push_back("I");CHECK(unit==U);
+        a.insert=[this](uint64_t unit,const sp::Vec3&,uint64_t locator,uint32_t serial,uint32_t& id){calls.push_back("I");CHECK(unit==U);
             for(uint32_t i=0;i<get<uint32_t>(U+sp::UnitPool)&&i<2;++i){const uint64_t x=i?A1:A0;if(get<uint8_t>(x+sp::ActorLive))continue;
-                put<uint8_t>(x+sp::ActorLive,1);put<uint64_t>(x+ActorLocator,badLocator?0:locator);id=get<uint32_t>(x+8)+(badId?1:0);return true;}
+                put<uint8_t>(x+sp::ActorLive,1);put<uint32_t>(x+mod::bodypool::ActorSerial,serial);put<uint64_t>(x+ActorLocator,badLocator?0:locator);
+                id=get<uint32_t>(x+8)+(badId?1:0);
+                if(simLocatorSet)simRegister(get<uint32_t>(x+8),serial,locator);
+                return true;}
             return false;};
         a.destroyBody=[this](uint64_t unit,uint64_t e){calls.push_back("B");CHECK(unit==U);const int32_t n=get<int32_t>(U+mod::bodypool::UnitBodyCount);
             for(int32_t i=0;i<n;++i)if(get<uint64_t>(PoolData+0x18*uint64_t(i))==e+mod::bodypool::HandleOffset){
@@ -140,8 +143,32 @@ struct Fake {
             a.poke=[this](uint64_t at,const void* from,size_t n){write(at,from,n);};}
         return a;}
     // The unit's pool of bodies (bodypool.h): one body a released Cliff had, given back (actor id none) or still pending.
-    static constexpr uint64_t PoolData=X+0x30000,PendingData=X+0x30400,OldBody=X+0x31000,OwnLoc=X+0x32000,Point=X+0x34000;
-    bool ownLocator=false,badPoint=false;size_t cliffLocators=0;
+    static constexpr uint64_t PoolData=X+0x30000,PendingData=X+0x30400,OldBody=X+0x31000,OwnLoc=X+0x32000,Point=X+0x34000,
+        SetActorsMem=X+0x36000,SetSerialsMem=X+0x37000,SetUuidsMem=X+0x38000;
+    static constexpr uint32_t SetCap=16;
+    bool ownLocator=false,badPoint=false,simLocatorSet=false;size_t cliffLocators=0;
+    void initLocatorSet(){
+        namespace bp=mod::bodypool;
+        zero(SetActorsMem,SetCap*bp::ActorRowSize);zero(SetSerialsMem,SetCap*bp::ActorRowSize);zero(SetUuidsMem,SetCap*bp::UuidRowSize);
+        put<uint64_t>(PP+bp::SetActors,SetActorsMem);put<uint32_t>(PP+bp::SetActors+bp::TableCapacity,SetCap);
+        put<uint64_t>(PP+bp::SetSerials,SetSerialsMem);put<uint32_t>(PP+bp::SetSerials+bp::TableCapacity,SetCap);
+        put<uint64_t>(PP+bp::SetUuids,SetUuidsMem);put<uint32_t>(PP+bp::SetUuids+bp::TableCapacity,SetCap);
+        simLocatorSet=true;
+    }
+    void simRegister(uint32_t actorId,uint32_t serial,uint64_t locator){
+        namespace bp=mod::bodypool;
+        for(uint32_t i=0;i<SetCap;++i)if(get<uint32_t>(SetSerialsMem+i*bp::ActorRowSize)&&get<uint32_t>(SetSerialsMem+i*bp::ActorRowSize+8)==serial)return;
+        for(uint32_t i=0;i<SetCap;++i)if(!get<uint32_t>(SetSerialsMem+i*bp::ActorRowSize)){
+            put<uint32_t>(SetSerialsMem+i*bp::ActorRowSize,serial|0x80000000u);put<uint32_t>(SetSerialsMem+i*bp::ActorRowSize+8,serial);break;}
+        const uint64_t key=bp::actorKey(actorId,serial);
+        for(uint32_t i=0;i<SetCap;++i)if(!get<uint32_t>(SetActorsMem+i*bp::ActorRowSize)){
+            put<uint32_t>(SetActorsMem+i*bp::ActorRowSize,0x80000001u+i);put<uint64_t>(SetActorsMem+i*bp::ActorRowSize+8,key);
+            put<uint32_t>(SetActorsMem+i*bp::ActorRowSize+0x10,bp::SetKindLocated);break;}
+        if(locator){
+            std::array<uint8_t,16> u{};for(size_t k=0;k<16;++k)u[k]=get<uint8_t>(locator+8+k);
+            for(uint32_t i=0;i<SetCap;++i)if(!get<uint32_t>(SetUuidsMem+i*bp::UuidRowSize)){
+                put<uint32_t>(SetUuidsMem+i*bp::UuidRowSize,0x80000100u+i);write(SetUuidsMem+i*bp::UuidRowSize+8,u.data(),16);break;}}
+    }
     void bodyBack(bool pending=false){zero(PoolData,0x40);zero(PendingData,0x40);zero(OldBody,0x400);put<uint32_t>(OldBody+mod::bodypool::BodyActorId,mod::bodypool::NoActor);
         put<uint64_t>(U+mod::bodypool::UnitBodies,PoolData);put<int32_t>(U+mod::bodypool::UnitBodyCount,1);put<uint64_t>(PoolData,OldBody+mod::bodypool::HandleOffset);
         put<uint64_t>(U+mod::bodypool::UnitPending,PendingData);put<int32_t>(U+mod::bodypool::UnitPendingCount,pending?1:0);if(pending)put<uint64_t>(PendingData,OldBody+mod::bodypool::HandleOffset);}
@@ -210,18 +237,20 @@ void checks(){
     {Fake f;f.put<uint64_t>(OA+32,JUNK);f.ask();f.arrive();f.poll();CHECK(!f.has(sp::WeaponTableCount,WRifle)&&f.said("would be incomplete"));}
     // Two files: both linked and requested; one not loaded yet keeps it waiting.
     {Fake f;CHECK(f.ask(0,true)&&f.order()=="slslrr");f.arrive();CHECK(f.poll()==Progress::Waiting&&!f.state.listed&&f.said(Path2));}
-    // pool N: written before the unit is made, read back, written back at the unload.
-    {Fake f;CHECK(f.ask(3));f.arrive();f.poll();CHECK(f.get<uint32_t>(R+ResourcePool)==3&&f.get<uint32_t>(R+ResourceEntities)==3&&f.get<uint32_t>(U+sp::UnitPool)==3);
+    // pool N: written before the unit is made, read back, written back at the unload (Cliff raises pool N; Higgs keeps template pool 1).
+    {Fake f(Kind::Cliff);CHECK(f.ask(3));f.arrive();f.poll();CHECK(f.get<uint32_t>(R+ResourcePool)==3&&f.get<uint32_t>(R+ResourceEntities)==3&&f.get<uint32_t>(U+sp::UnitPool)==3);
      f.bodyIn();CHECK(f.poll()==Progress::Complete);CHECK(f.giveBack());CHECK(f.get<uint32_t>(R+ResourcePool)==1&&f.get<uint32_t>(R+ResourceEntities)==1);}
+    {Fake f(Kind::Higgs);CHECK(f.ask(3));f.arrive();f.poll();CHECK(f.get<uint32_t>(R+ResourcePool)==1&&f.get<uint32_t>(R+ResourceEntities)==1&&f.get<uint32_t>(U+sp::UnitPool)==1&&f.said("kept at pool 1"));
+     f.bodyIn();CHECK(f.poll()==Progress::Complete);CHECK(f.giveBack());}
     // The class's id range: the open world's MULE-class units ending at 0x1ff0 leave 16 ids; pool 20 is refused, nothing written.
     for(uint32_t pool:{20u,16u}){Fake f(Kind::Soldier);const uint64_t U2=X+0x19000,R3=X+0x19400;f.zero(U2,0x300);f.put<uint64_t>(U2,B+sp::MuleUnitVtable);f.object(R3,0x3f10200,0x33);
      f.put<uint64_t>(U2+sp::UnitResource,R3);f.put<uint32_t>(U2+sp::UnitFirst,0x1fe8);f.put<uint32_t>(U2+sp::UnitPool,8);f.put<int32_t>(M+sp::Units,1);f.put<uint64_t>(UA,U2);
      CHECK(f.ask(pool));f.arrive();const auto p=f.poll();
      CHECK(pool==20?p==Progress::Refused&&f.said("at most 16 more")&&f.get<uint32_t>(R+ResourcePool)==8:f.get<uint32_t>(R+ResourcePool)==16);}
     // A pool the file has at N or more already (128 in the WW2 and Vietnam files, live nk1): kept, nothing written.
-    {Fake f;f.put<uint32_t>(R+ResourcePool,128);CHECK(f.ask(8));f.arrive();f.poll();CHECK(f.state.listed&&f.get<uint32_t>(R+ResourcePool)==128&&f.said("128 (enough)")&&f.get<uint32_t>(U+sp::UnitPool)==128);
+    {Fake f(Kind::Cliff);f.put<uint32_t>(R+ResourcePool,128);CHECK(f.ask(8));f.arrive();f.poll();CHECK(f.state.listed&&f.get<uint32_t>(R+ResourcePool)==128&&f.said("128 (enough)")&&f.get<uint32_t>(U+sp::UnitPool)==128);
      f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.giveBack()&&f.get<uint32_t>(R+ResourcePool)==128);}
-    {Fake f;f.pokeWorks=false;CHECK(f.ask(3));f.arrive();CHECK(f.poll()==Progress::Refused&&!f.state.listed&&f.order().find('L')==std::string::npos);}
+    {Fake f(Kind::Cliff);f.pokeWorks=false;CHECK(f.ask(3));f.arrive();CHECK(f.poll()==Progress::Refused&&!f.state.listed&&f.order().find('L')==std::string::npos);}
     // Refusals before any write.
     {Fake f;f.ask();f.calls.clear();CHECK(!f.ask()&&f.calls.empty());}                                          // once
     {Fake f;auto g=f.gate();g.thread=false;auto s=f.sampler();CHECK(!load(s,Kind::Higgs,0,f.files(),g,f.api(),f.state,[](const std::string&){})&&f.calls.empty());}
@@ -270,12 +299,20 @@ void checks(){
      sp::WarriorState w;w.kept=*k;auto api=f.api();f.calls.clear();sp::warriorRestore(s,B,w,api.units,[&](const std::string& r){f.rows+=r;});
      sp::warriorDrop(s,B,w,api.units,[&](const std::string& r){f.rows+=r;});CHECK(f.calls.empty()&&w.kept&&f.said("humanunload gives it back"));
      CHECK(f.giveBack()&&f.get<int32_t>(R+sp::ResourceReinforceMax)==8&&f.get<uint32_t>(R+ResourcePool)==8);}
-    // Cliff: his file's locator with its config found, his unit made; cliffat inserts with that locator, one per free actor.
-    {Fake f(Kind::Cliff);CHECK(f.ask(2));f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.state.locator==LOCT&&f.state.config==CCFG);
-     CHECK(f.cliffAt()&&f.cliffAt()&&f.cliffs.owned.size()==2&&f.get<uint64_t>(A0+ActorLocator)==LOCT);
+    // Cliff: his file's locator with its config found, his unit made; cliffat inserts with that locator, one per free actor,
+    // each with a unique setup+0 serial verified absent from S+0x38/S+0x68 (two Cliffs both register in S+0x48 and release cleanly).
+    {Fake f(Kind::Cliff);f.ownLocator=true;f.initLocatorSet();CHECK(f.ask(2));f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.state.locator==LOCT&&f.state.config==CCFG);
+     CHECK(f.cliffAt()&&f.cliffAt()&&f.cliffs.owned.size()==2&&f.cliffs.owned[0].serial!=0&&f.cliffs.owned[1].serial!=0&&f.cliffs.owned[0].serial!=f.cliffs.owned[1].serial);
+     CHECK(f.get<uint32_t>(A0+mod::bodypool::ActorSerial)==f.cliffs.owned[0].serial&&f.get<uint32_t>(A1+mod::bodypool::ActorSerial)==f.cliffs.owned[1].serial);
      CHECK(!f.cliffAt()&&f.said("fully occupied"));
      CHECK(!f.giveBack());f.busy=std::to_string(f.cliffs.owned.size())+" owned Cliff";CHECK(!f.giveBack());f.busy.clear();
-     f.calls.clear();auto s=f.sampler();CHECK(cliffRelease(s,f.cliffs,f.cliffApi(),[](const std::string&){})&&f.cliffs.owned.empty()&&f.order()=="RR");CHECK(f.giveBack());}
+     f.calls.clear();auto s=f.sampler();CHECK(cliffRelease(s,f.cliffs,f.cliffApi(),[](const std::string&){})&&f.cliffs.owned.empty()&&f.order()=="RDRD");CHECK(f.giveBack());}
+    // Cliff with missing locator set S: refused honestly before insertion.
+    {Fake f(Kind::Cliff);CHECK(f.ask(2));f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);f.put<uint64_t>(B+mod::bodypool::LocatorSetSlot,0);
+     f.calls.clear();CHECK(!f.cliffAt()&&f.calls.empty()&&f.cliffs.owned.empty());}
+    // Cliff with file locator (no ownLocator callback): still works with unique serial.
+    {Fake f(Kind::Cliff);CHECK(f.ask(2));f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);
+     CHECK(f.cliffAt()&&f.get<uint64_t>(A0+ActorLocator)==LOCT&&f.cliffs.owned[0].serial!=0);}
     {Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();f.poll();f.put<uint64_t>(LOCT+CliffLocatorConfig,CFG);f.calls.clear();CHECK(!f.cliffAt()&&f.calls.empty());}   // the locator changed
     {Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();f.poll();f.badLocator=true;f.calls.clear();CHECK(!f.cliffAt()&&f.order()=="IR"&&f.cliffs.owned.empty());}   // released at once
     {Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.cliffAt());f.put<uint32_t>(A0+8,0x99);f.calls.clear();auto s=f.sampler();
@@ -326,12 +363,17 @@ void checks(){
     {Fake f(Kind::Gun);f.groundFn=[](double x,double y,double){return std::optional<double>(10+x-y);};CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);
      CHECK(f.at(2)==2);for(uint64_t a:{A0,A1}){const double x=f.get<double>(a+ActorPlace),y=f.get<double>(a+ActorPlace+8),z=f.get<double>(a+ActorPlace+16);CHECK(std::abs(z-(10+x-y))<1e-9&&z!=70);}}
     // WW1 fixed guns: each actor with a locator of its own (made, the unit resource at +0xb8, its actor bookkeeping set),
-    // inserted and put at the point; released with its locator's bookkeeping cleared and the locator given back.
+    // unique setup+0 serial, inserted and put at the point; released with its locator's bookkeeping cleared and the locator given back.
     {Fake f(Kind::Gun);CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);
      CHECK(f.at(3)==2&&f.actors.owned.size()==2&&f.said("fully occupied")&&f.get<double>(A0+ActorPlace)==56&&f.get<double>(A1+ActorPlace+16)==70);
+     CHECK(f.actors.owned[0].serial!=0&&f.actors.owned[1].serial!=0&&f.actors.owned[0].serial!=f.actors.owned[1].serial);
+     CHECK(f.get<uint32_t>(A0+mod::bodypool::ActorSerial)==f.actors.owned[0].serial&&f.get<uint32_t>(A1+mod::bodypool::ActorSerial)==f.actors.owned[1].serial);
      CHECK(f.get<uint64_t>(A0+ActorLocator)==GL&&f.get<uint32_t>(GL+sp::LocatorActorId)==f.get<uint32_t>(A0+8)&&f.get<uint8_t>(GL+sp::LocatorLive)==1&&f.destroyed==0);
      CHECK(!f.giveBack());auto s=f.sampler();f.calls.clear();CHECK(actorsRelease(s,std::nullopt,f.actors,f.actorApi(),[](const std::string&){})&&f.actors.owned.empty()&&f.destroyed==2);
      CHECK(f.get<uint8_t>(GL+sp::LocatorLive)==0);CHECK(f.giveBack());}
+    // Machine with missing locator set S: refused honestly before insertion.
+    {Fake f(Kind::Gun);CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);f.put<uint64_t>(B+mod::bodypool::LocatorSetSlot,0);
+     f.calls.clear();CHECK(f.at(1)==0&&f.calls.empty()&&f.actors.owned.empty());}
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badGunLocator=true;f.calls.clear();CHECK(!f.at(1)&&f.order()=="GD"&&f.actors.owned.empty());}   // OriginalUUID not its own
     {Fake f(Kind::Launcher);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("no launcher locator"));}
     // Launcher locators by shell (live cl2: mortar and poison gas locators in the launcher scene's objects file).

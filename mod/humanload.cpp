@@ -614,13 +614,20 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
         {const uint64_t cls=family(kind)==Family::Higgs?sp::HiggsUnitVtable:family(kind)==Family::Cliff?sp::CliffUnitVtable:family(kind)==Family::Soldier?sp::MuleUnitVtable
             :family(kind)==Family::Gun?GunUnitVtable:family(kind)==Family::Launcher?LauncherUnitVtable:PlaneUnitVtable;
          uint32_t end=0;for(const auto& u:sp::readUnits(s,s.base))if(u.vtable==cls)end=std::max(end,u.first+u.pool);
-         const uint32_t want=std::max(get<uint32_t>(s,R+ResourcePool,0),state.pool);
+         const uint32_t want=(family(kind)==Family::Higgs&&state.pool>1)?(get<uint32_t>(s,R+ResourcePool,1)+state.pool):std::max(get<uint32_t>(s,R+ResourcePool,0),state.pool);
 #ifndef MUTANT_HUMANLOAD_ID_RANGE
          if(end+uint64_t(want)>0x2000)return refuse("pool "+std::to_string(want)+" does not fit the class's ids: its units end at "+std::to_string(end)+", so at most "
              +std::to_string(end>=0x2000?0:0x2000-end)+" more (the listing would pass 0x2000 and make nothing); nothing written");
 #endif
         }
         // pool N before the unit is made (its init reads R+0x20 and R+0x24 once); a soldier's reinforcement limit too.
+        // Higgs: one unit of pool > 1 is unsafe (0x2ff01a0 makes fresh bodies only for actors[0]), so the template stays
+        // at pool 1 (holding his body data loaded) while higgsat clones one private 1-actor unit per Higgs.
+#ifndef MUTANT_HUMANLOAD_HIGGS_POOL
+        if(state.pool&&family(kind)==Family::Higgs){
+            out<<head<<"Higgs template unit kept at pool "<<get<uint32_t>(s,R+ResourcePool,0)<<" (each Higgs clones a private 1-actor unit; asked "<<state.pool<<")\n";
+        }else
+#endif
         if(state.pool){
             uint32_t before=0;
             // A pool the file already has at N or more is kept (WW2 and Vietnam units read 128, live nk1): raised only when smaller.
@@ -830,6 +837,17 @@ bool cliffAt(const discovery::Sampler& s,const State& state,const sp::Vec3& at,C
     if(slot==p.slots.size())slot=0;
 #endif
     CliffOwned o=p.slots[slot];uint64_t locator=state.locator;
+    // Unique setup+0 (actor+0xc) verified absent from S+0x38 and S+0x68 (research/multi-higgs.md: Cliff registers with
+    // kind 6 at 0x2fc1132 -> 0x2b914b0, same duplicate-serial short-circuit and S+0x68 aliasing as Higgs).
+    uint32_t serial=0;
+#ifdef MUTANT_HUMANLOAD_CLIFF_SERIAL
+    serial=0x636c6966u;
+#else
+    const auto alloc=bodypool::allocateSerial(s,o.id,0x636c6966u,cs.serialCounter);
+    if(!alloc.value)return refuse(alloc.why);
+    serial=alloc.value;
+#endif
+    o.serial=serial;
 #ifndef MUTANT_HUMANLOAD_CLIFF_OWN_LOCATOR
     // His own locator with a battle point at his place: the file's would teleport him to the WW1 map's (live mx2).
     if(api.locator){
@@ -846,10 +864,10 @@ bool cliffAt(const discovery::Sampler& s,const State& state,const sp::Vec3& at,C
     auto forget=[&]{cs.owned.erase(std::remove_if(cs.owned.begin(),cs.owned.end(),[&](const CliffOwned& x){return x.actor==o.actor;}),cs.owned.end());
         if(o.locator&&api.destroyLocator)api.destroyLocator(o.locator);};
     uint32_t id=0x1fffff;bool inserted=false;
-    try{inserted=api.insert(o.unit,at,locator,id);}catch(const std::exception& e){log(std::string("HUMANLOAD cliffat: the insertion threw: ")+e.what()+"\n");}
+    try{inserted=api.insert(o.unit,at,locator,o.serial,id);}catch(const std::exception& e){log(std::string("HUMANLOAD cliffat: the insertion threw: ")+e.what()+"\n");}
     const bool live=get<uint8_t>(s,o.actor+sp::ActorLive)==1;
 #ifndef MUTANT_HUMANLOAD_CLIFF_VERIFY
-    if(!inserted||(id&0x1fffff)!=o.id||api.find(o.id)!=o.actor||!live||get<uint64_t>(s,o.actor+ActorLocator)!=locator){
+    if(!inserted||(id&0x1fffff)!=o.id||api.find(o.id)!=o.actor||!live||get<uint64_t>(s,o.actor+ActorLocator)!=locator||get<uint32_t>(s,o.actor+bodypool::ActorSerial)!=o.serial){
         if(live&&api.release(o.id)&&!api.find(o.id)){forget();return refuse("the insertion did not give the expected actor: released at once");}
         if(!live){forget();return refuse("the insertion made no actor");}
         return refuse("the insertion did not give the expected actor and its release was not verified: it stays owned for cliffrelease");}
@@ -962,6 +980,15 @@ uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,
         if(slot==p.slots.size())slot=0;
 #endif
         Owned o=p.slots[slot];
+        uint32_t serial=0;
+#ifdef MUTANT_HUMANLOAD_ACTOR_SERIAL
+        serial=0x77773121u;
+#else
+        const auto alloc=bodypool::allocateSerial(s,o.id,0x77773121u,as.serialCounter);
+        if(!alloc.value){refuse(alloc.why);break;}
+        serial=alloc.value;
+#endif
+        o.serial=serial;
         sp::Vec3 place=at;
         if(count>1){const double a=6.283185307179586*double(n)/double(count);place[0]+=6*std::cos(a);place[1]+=6*std::sin(a);}
 #ifndef MUTANT_HUMANLOAD_ACTOR_GROUND
@@ -979,10 +1006,10 @@ uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,
         as.owned.push_back(o);
         auto forget=[&]{as.owned.erase(std::remove_if(as.owned.begin(),as.owned.end(),[&](const Owned& x){return x.actor==o.actor;}),as.owned.end());if(o.locator)api.destroyLocator(o.locator);};
         uint32_t id=0x1fffff;bool inserted=false;
-        try{inserted=api.insert(o.unit,place,locator,id);}catch(const std::exception& e){log(head+"the insertion threw: "+e.what()+"\n");}
+        try{inserted=api.insert(o.unit,place,locator,o.serial,id);}catch(const std::exception& e){log(head+"the insertion threw: "+e.what()+"\n");}
         const bool live=get<uint8_t>(s,o.actor+sp::ActorLive)==1;
 #ifndef MUTANT_HUMANLOAD_ACTOR_VERIFY
-        if(!inserted||(id&0x1fffff)!=o.id||api.find(o.id)!=o.actor||!live){
+        if(!inserted||(id&0x1fffff)!=o.id||api.find(o.id)!=o.actor||!live||get<uint32_t>(s,o.actor+bodypool::ActorSerial)!=o.serial){
             if(live&&api.release(o.id)&&!api.find(o.id))forget(),refuse("the insertion did not give the expected actor: released at once");
             else if(!live)forget(),refuse("the insertion made no actor");
             else refuse("the insertion did not give the expected actor and its release was not verified: it stays owned for humanrelease");
@@ -1036,8 +1063,13 @@ ActorApi nativeActors(discovery::Sampler& s,Family f){
         throw std::runtime_error("the insertion, the actor's initializer or transform setter, the lookup or the release differ from the pinned image");
     a.find=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+sp::ActorById)(m,id):0;};
     a.release=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+sp::ActorRelease)(m,&id);};
-    a.insert=[b](uint64_t unit,const sp::Vec3& at,uint64_t locator,uint32_t& id){
-        alignas(16) std::array<uint8_t,0x58> setup{};const uint32_t name=0x77773121;std::memcpy(setup.data(),&name,4);std::memcpy(setup.data()+8,at.data(),24);
+    a.insert=[&s,b](uint64_t unit,const sp::Vec3& at,uint64_t locator,uint32_t serial,uint32_t& id){
+        uint32_t freeId=0x1fffffu;const uint32_t pool=get<uint32_t>(s,unit+sp::UnitPool);const uint64_t actors=get<uint64_t>(s,unit+sp::UnitActors);
+        for(uint32_t i=0;i<pool&&pool<=PoolCeiling&&actors;++i){const uint64_t act=get<uint64_t>(s,actors+8*uint64_t(i));
+            if(act&&get<uint8_t>(s,act+sp::ActorLive,1)==0){freeId=get<uint32_t>(s,act+8,0x1fffffu)&0x1fffffu;break;}}
+        if(freeId==0x1fffffu)throw std::runtime_error("machine pool has no free actor at native boundary");
+        if(const auto why=bodypool::serialAvailable(s,freeId,serial);!why.empty())throw std::runtime_error("machine serial invalid at native boundary: "+why);
+        alignas(16) std::array<uint8_t,0x58> setup{};std::memcpy(setup.data(),&serial,4);std::memcpy(setup.data()+8,at.data(),24);
         const float rotation[9]={1,0,0,0,1,0,0,0,1};std::memcpy(setup.data()+0x20,rotation,36);std::memcpy(setup.data()+0x48,&locator,8);
         return reinterpret_cast<bool(*)(uint64_t,const void*,uint32_t*)>(b+sp::HiggsInsert)(unit,setup.data(),&id);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
@@ -1222,9 +1254,14 @@ CliffApi nativeCliff(discovery::Sampler& s){
         throw std::runtime_error("Cliff's insertion, initializer, lookup or release differ from the pinned image");
     a.find=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+sp::ActorById)(m,id):0;};
     a.release=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+sp::ActorRelease)(m,&id);};
-    a.insert=[b](uint64_t unit,const sp::Vec3& at,uint64_t locator,uint32_t& id){
-        // The base setup (0x58 bytes): name hash +0, position +8, rotation +0x20, locator +0x48 (the file's, loaded).
-        alignas(16) std::array<uint8_t,0x58> setup{};const uint32_t name=0x636c6966;std::memcpy(setup.data(),&name,4);std::memcpy(setup.data()+8,at.data(),24);
+    a.insert=[&s,b](uint64_t unit,const sp::Vec3& at,uint64_t locator,uint32_t serial,uint32_t& id){
+        uint32_t freeId=0x1fffffu;const uint32_t pool=get<uint32_t>(s,unit+sp::UnitPool);const uint64_t actors=get<uint64_t>(s,unit+sp::UnitActors);
+        for(uint32_t i=0;i<pool&&pool<=PoolCeiling&&actors;++i){const uint64_t act=get<uint64_t>(s,actors+8*uint64_t(i));
+            if(act&&get<uint8_t>(s,act+sp::ActorLive,1)==0){freeId=get<uint32_t>(s,act+8,0x1fffffu)&0x1fffffu;break;}}
+        if(freeId==0x1fffffu)throw std::runtime_error("Cliff pool has no free actor at native boundary");
+        if(const auto why=bodypool::serialAvailable(s,freeId,serial);!why.empty())throw std::runtime_error("Cliff serial invalid at native boundary: "+why);
+        // The base setup (0x58 bytes): unique serial +0, position +8, rotation +0x20, locator +0x48 (the file's or his own).
+        alignas(16) std::array<uint8_t,0x58> setup{};std::memcpy(setup.data(),&serial,4);std::memcpy(setup.data()+8,at.data(),24);
         const float rotation[9]={1,0,0,0,1,0,0,0,1};std::memcpy(setup.data()+0x20,rotation,36);std::memcpy(setup.data()+0x48,&locator,8);
         return reinterpret_cast<bool(*)(uint64_t,const void*,uint32_t*)>(b+sp::HiggsInsert)(unit,setup.data(),&id);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};

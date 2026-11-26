@@ -76,6 +76,15 @@ void registry(){
      for(int i=0;i<4;++i){CHECK(t.place("gazer",64));}
      CHECK(!t.place("gazer",1));
      CHECK(!t.place("titan",0)&&!t.place("titan",sk::CountMax+1)&&t.g.calls.empty());}
+    // Higgs limit raised to 64 (one private unit per Higgs): lab accepts 2..64 and refuses 65; non-lab is lab-gated above 1 until verified live.
+    {Run t;CHECK(sk::find("higgs")->limit==64);
+     CHECK(t.place("higgs",2)&&t.place("higgs",3)&&t.place("higgs",59)&&!t.place("higgs",1));}
+    {Run t;std::string why;Placement p;p.kind="higgs";p.count=2;p.at={100,200,30};p.owner=ownerOfTag(5);
+     CHECK(!t.r.place(p,why)&&why.find("lab-only")!=std::string::npos);
+     p.count=1;CHECK(t.r.place(p,why)!=0);
+     CHECK(!t.r.place(p,why)&&why.find("lab-only")!=std::string::npos);   // a second non-lab Higgs refused while one is live/queued
+     Run t2;Placement w;w.kind="higgs";w.count=1;w.at={100,200,30};w.owner=ownerOfTag(6);mod::trapopts::put(w.options,"wave.count","2");
+     CHECK(!t2.r.place(w,why)&&why.find("lab-only")!=std::string::npos);}
     // MULEs: more than one group of 40 (live ov2: the second was refused by a ceiling of 64; muleat makes a pool per group).
     {Run t;CHECK(t.place("mule",40)&&t.place("mule",40)&&t.place("demens",40)&&t.place("demens",40));}
     {Run t;std::string why;Placement p;p.kind="btarea";p.spread=5;CHECK(!t.r.place(p,why)&&why.find("radius")!=std::string::npos);p.spread=60;CHECK(t.r.place(p,why));}

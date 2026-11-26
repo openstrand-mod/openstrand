@@ -195,10 +195,10 @@ constexpr uint64_t CliffLocatorType=0x4cac190,CliffConfigType=0x4cae510,CliffAct
 // him to his next battle point, or this one, and reads it untested: a copy is always given when the file's has one.
 constexpr uint64_t CliffLocatorBattlePoint=0xb8,CliffLocatorConstructor=0x2fac750,BattlePointPlace=0x20,BattlePointTarAreas=0x88;
 constexpr size_t BattlePointSize=0xa0;
-struct CliffOwned {uint32_t id=0x1fffff;uint64_t actor=0,unit=0,locator=0;Uuid locatorKey{};};   // locator: his own (0: the file's)
-struct CliffState {std::vector<CliffOwned> owned;uint64_t porter=0,manager=0;bool world(uint64_t porter,uint64_t manager,bool loaded);};
+struct CliffOwned {uint32_t id=0x1fffff;uint64_t actor=0,unit=0,locator=0;Uuid locatorKey{};uint32_t serial=0;};   // locator: his own (0: the file's)
+struct CliffState {std::vector<CliffOwned> owned;uint64_t porter=0,manager=0;uint32_t serialCounter=0;bool world(uint64_t porter,uint64_t manager,bool loaded);};
 struct CliffApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint32_t)> release;
-    std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t& id)> insert;
+    std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t serial,uint32_t& id)> insert;
     // His own locator at this place from the file's (above); 0 when not made. Without it cliffat uses the file's.
     std::function<uint64_t(const spawners::Vec3&,uint64_t fileLocator)> locator;std::function<void(uint64_t)> destroyLocator;
     std::function<void(uint64_t at,const void*,size_t)> poke;   // his locator's actor id and live byte
@@ -225,7 +225,7 @@ constexpr uint64_t GunResourceType=0x4da8f70,LauncherResourceType=0x4c727f0,Plan
 constexpr uint64_t GunLocatorType=0x4da9030,LauncherLocatorType=0x4c728b0,PlaneLocatorType=0x4c72c00,GunLocatorUnit=0xb8;
 constexpr uint64_t GunInit=0x32b5e10,ShortInit=0x2713fc0,ActorPlace=0x28,ActorRotation=0x40;
 constexpr uint32_t MaxAt=PoolCeiling;   // actors one line asks for (the pool decides how many fit)
-struct Owned {Kind kind=Kind::Gun;uint32_t id=0x1fffff;uint64_t actor=0,unit=0,locator=0;Uuid locatorKey{};};
+struct Owned {Kind kind=Kind::Gun;uint32_t id=0x1fffff;uint64_t actor=0,unit=0,locator=0;Uuid locatorKey{};uint32_t serial=0;};
 // A fixed gun's own locator (live sk2: the resident guns have no locator in any file the mod holds; and one shared
 // locator would carry one actor id): DSFixedGunGameActorLocator made by the type factory 0x19f4830 (constructor
 // 0x32b85f0 in its descriptor's +0x20), counted, one new id as ObjectUUID (+0x8) and OriginalUUID (+0x88), the place
@@ -240,9 +240,9 @@ constexpr uint64_t GunEntityResourceType=0x4da8df0,GunWeaponId=0x100;
 // The weapon ids a gun of this unit resource asks for: its loaded body data's entity resource's FixedGunWeaponId;
 // nothing when the body data is not loaded or not a fixed gun's.
 std::optional<uint8_t> gunWeapon(const discovery::Sampler&,uint64_t resource);
-struct ActorState {std::vector<Owned> owned;uint64_t porter=0,manager=0;bool world(uint64_t porter,uint64_t manager,bool loaded);};
+struct ActorState {std::vector<Owned> owned;uint64_t porter=0,manager=0;uint32_t serialCounter=0;bool world(uint64_t porter,uint64_t manager,bool loaded);};
 struct ActorApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint32_t)> release;
-    std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t& id)> insert;
+    std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t serial,uint32_t& id)> insert;
     std::function<void(uint64_t at,const void*,size_t)> poke;
     std::function<bool(uint64_t unit,uint64_t body)> destroyBody;   // bodypool.h: no body another machine of the unit had
     std::function<uint64_t(uint64_t resource,const spawners::Vec3&,float yaw)> gunLocator;   // 0: not made
