@@ -73,6 +73,7 @@
         mstateRowFrom=mstateReset.firstKey();   // the last row's groups: their spheres and actors are what is checked
         const uint32_t first=mod::mstate::nextKey(spawnReg.groups());const size_t n=spawnFront.releaseAll();
         mstateReset.ask(now,first,timeoutMs);mstateAt=0;mstateVisits.clear();patrolVisits.clear();
+        patrolPaths.resetCounts();patrolBorrowed=0;patrolStalls=0;if(!patrolPaths.count())patrolBase.reset();
         note(("MRESET row=asked released="+std::to_string(n)+" first_key="+std::to_string(first)+" timeout_ms="+std::to_string(timeoutMs)+"\n").c_str());
         tickSpawnReg(now);}   // released in this frame
     // One member of a group, read (index i, its id in the group's members).
@@ -156,9 +157,11 @@
         if(w!=walkers.end()){for(const auto& x:w->second)if(x.actor==actor){
                 const std::string aware=g.p.options.get("target")=="none"?std::string("calm"):g.p.options.get("aware");
                 m.aware=x.asleep?"calm":x.aware&&aware=="alert"?"alert":x.aware&&aware=="calm"?"woken":"normal";
-                if(!ownsPath&&!x.patrol.nodes.empty())m.steer=int64_t(x.patrol.next);
+                if((!ownsPath||x.nativeStalled)&&!x.patrol.nodes.empty())m.steer=int64_t(x.patrol.next);
+                m.patrol=ms::patrolOf(ownsPath,x.nativeStalled,!patrolPaths.fallbackReason(key).empty());
                 m.held=g.p.behaviour==sr::Behaviour::Hold&&(ownsPath||!x.patrol.nodes.empty())?1:0;}}
-        else{m.aware="normal";if(ownsPath&&g.p.behaviour==sr::Behaviour::Hold)m.held=1;}
+        else{m.aware="normal";if(ownsPath&&g.p.behaviour==sr::Behaviour::Hold)m.held=1;
+            m.patrol=ms::patrolOf(ownsPath,false,!patrolPaths.fallbackReason(key).empty());}
 #else
         (void)snap;(void)porter;
 #endif
@@ -203,7 +206,7 @@
 #ifndef MOD_FAKE_NETWORK
         if(sampler)w.patrolPaths=mod::patrolpath::countRegisteredPaths(*sampler,sampler->base);
 #endif
-        w.modPaths=patrolPaths.count();
+        w.modPaths=patrolPaths.count();w.pathsMade=patrolPaths.made();w.pathsTorn=patrolPaths.torn();w.pathsBorrowed=patrolBorrowed;w.pathsBase=patrolBase;
         note((ms::worldLine(w,mstateTimes)+"\n").c_str());
         size_t groups=0,members=0;
         for(const uint32_t key:ms::selected(spawnReg.groups(),ask,mstateReset.firstKey())){
