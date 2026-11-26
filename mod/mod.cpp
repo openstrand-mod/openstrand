@@ -1403,6 +1403,47 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
     uint64_t fakeSpawnNext=1;
 #endif
+    // ---- Beaten in a fight: each member's life (spawnreg.h life::), the registry's Backend::standing and `lifestate` ----
+    struct LifeMember {uint32_t id=0;uint64_t actor=0;mod::spawnreg::life::Body body=mod::spawnreg::life::Body::Other;};
+    // The members whose life is read, for a group of a kind that has one; nullopt: its kind has none (Higgs, Cliff, guns,
+    // planes, bosses, BT areas without gazers yet, hands: only what the spawner holds counts).
+    std::optional<std::vector<LifeMember>> lifeMembers(const mod::spawnreg::Group& g){
+        namespace lf=mod::spawnreg::life;std::vector<LifeMember> v;
+        const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!sampler)return std::nullopt;
+#ifndef MOD_FAKE_NETWORK
+        if(k->family==mod::spawnreg::Family::Mule){auto m=spawnMules.find(g.key);if(m==spawnMules.end())return std::nullopt;
+            for(const auto& b:m->second.batches)for(const auto& o:b.actors)v.push_back({o.id,o.actor,lf::Body::MuleClass});return v;}
+        if(k->family==mod::spawnreg::Family::Human){
+            if(g.p.kind.rfind("soldier",0)!=0)return std::nullopt;   // soldiers are MULE-class actors (MULE units); the rest have no life read
+            for(auto id:g.members)for(const auto& o:warriorMade.owned)if(uint64_t(o.id)==id)v.push_back({uint32_t(o.id),o.actor,lf::Body::MuleClass});
+            return v;}
+        if(k->family==mod::spawnreg::Family::Bt){
+            if(g.p.kind=="hands")return std::nullopt;
+            auto it=spawnBts.find(g.key);if(it==spawnBts.end())return std::nullopt;
+            for(const auto& o:it->second.owned())v.push_back({o.id,o.actor,o.kind==mod::btareas::Kind::Gazer?lf::Body::Gazer:lf::Body::Other});
+            if(v.empty())return std::nullopt;   // a BT area whose gazers have not come yet: the area alone is not beaten
+            return v;}
+#endif
+        return std::nullopt;}
+    // One member read with the registry's guard against a freed or reused actor (its live byte, its id) first.
+    mod::spawnreg::life::Read lifeRead(const LifeMember& m,float* hp=nullptr){
+        namespace sp=mod::spawners;namespace lf=mod::spawnreg::life;lf::Read r;
+        if(!sampler||!m.actor)return r;
+        uint8_t on=0;uint32_t now=0;
+        r.live=sampler->read(m.actor+sp::ActorLive,&on,1)&&on&&sampler->read(m.actor+8,&now,4)&&(now&sp::NoActor)==(m.id&sp::NoActor);
+        if(!r.live)return r;
+        if(m.body==lf::Body::MuleClass){r.read=sampler->read(m.actor+lf::MuleState,&r.state,4)&&sampler->read(m.actor+lf::MuleFlags,&r.flags,4);
+            if(hp)sampler->read(m.actor+mod::spawnreg::ActorLife,hp,4);}   // the unit config's life (shown by lifestate only)
+        else if(m.body==lf::Body::Gazer){r.read=sampler->read(m.actor+mod::spawnreg::GazerLife,&r.life,4)&&sampler->read(m.actor+lf::GazerFlags,&r.flags,4);if(hp)*hp=r.life;}
+        return r;}
+    std::map<uint32_t,std::set<uint32_t>> lifeSeen;   // group key -> members seen in the world (life::seenFirst)
+    std::optional<uint32_t> standingOf(const mod::spawnreg::Group& g){
+        namespace lf=mod::spawnreg::life;const auto ms=lifeMembers(g);if(!ms)return std::nullopt;
+        if(lifeSeen.size()>64)for(auto it=lifeSeen.begin();it!=lifeSeen.end();){auto x=spawnReg.groups().find(it->first);
+            if(x==spawnReg.groups().end()||x->second.state!=mod::spawnreg::State::Alive)it=lifeSeen.erase(it);else ++it;}
+        auto& seen=lifeSeen[g.key];std::vector<lf::Life> lives;
+        for(const auto& m:*ms){bool was=seen.count(m.id)!=0;lives.push_back(lf::seenFirst(lf::classify(m.body,lifeRead(m)),was));if(was)seen.insert(m.id);}
+        return lf::standing(lives,lf::downCounts(g.p.options));}
     void spawnRegSetup(){
         if(spawnRegReady)return;
         spawnRegReady=true;namespace sr=mod::spawnreg;using R=sr::Result;
@@ -1552,6 +1593,7 @@ struct Runtime final:ds::Transport {
                 else done=releaseOnly(actorMade.owned,g.members,[&]{hl::Command c;c.verb=hl::Verb::Release;c.kind=*k;runHumanLoad(c,true);});
                 if(!done){why="some stay (the mod log says why)";return R::Refused;}
                 return R::Ok;};
+            b.standing=[this](const sr::Group& g){return standingOf(g);};   // soldiers: dead or down in a fight
             spawnReg.backend(sr::Family::Human,b);}
         {   // MULEs and Demens: muleat, one State per group (its own stream and actors; released and dropped alone).
             namespace ma=mod::muleat;sr::Backend b;
@@ -1588,6 +1630,7 @@ struct Runtime final:ds::Transport {
                 if(patrolApi&&patrolPaths.forGroup(g.key)&&!patrolPaths.teardownGroup(*sampler,sampler->base,g.key,patrolGate(true),*patrolApi,log)){
                     why="mod-owned patrol path teardown deferred (actor still references path)";return R::Refused;}
                 return R::Ok;};
+            b.standing=[this](const sr::Group& g){return standingOf(g);};   // MULEs killed or knocked out stay in its batches
             spawnReg.backend(sr::Family::Mule,b);}
         {   // Gazers, jellyfish, BT areas: btareas, one Holder per group (resident units; the area's rain renewed by tick).
             namespace bt=mod::btareas;sr::Backend b;
@@ -1627,6 +1670,7 @@ struct Runtime final:ds::Transport {
                 auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
                 if(!it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)||!it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){why="the BTs stay (the mod log says why)";return R::Refused;}
                 spawnBts.erase(it);return R::Ok;};
+            b.standing=[this](const sr::Group& g){return standingOf(g);};   // gazers at life 0 stay in owned()
             spawnReg.backend(sr::Family::Bt,b);}
 #endif
     }
@@ -2171,6 +2215,10 @@ struct Runtime final:ds::Transport {
                 std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE preloaded "<<in<<" of "<<spawnModeKinds.size()<<" kinds in "<<(now-spawnModeAt)<<" ms; memory "<<spawnModeMb<<" -> "<<mb<<" MB (+"<<(mb-spawnModeMb)<<")\n";note(o.str().c_str());}}
     }
 #endif
+    // A group beaten by its members' life keeps its bodies BodyMs (the dead and the knocked out do not vanish the moment
+    // the last one falls); then its spawner gives them back as for any group gone.
+    static bool bodiesKept(const mod::spawnreg::Group& g,uint64_t now){
+        return g.state==mod::spawnreg::State::Gone&&g.byLife&&g.fellAt&&now<g.fellAt+mod::spawnreg::BodyMs;}
     void tickSpawnReg(uint64_t now){
 #ifndef MOD_FAKE_NETWORK
         if(sampler)tickSpawnMode(now);
@@ -2200,7 +2248,8 @@ struct Runtime final:ds::Transport {
             auto gate=muleAtGate(true);gate.lab=false;
             try{mod::muleat::tick(*sampler,gate,*muleAtApi,it->second,log);}catch(const std::exception& e){note((std::string("SPAWNREG MULEs: ")+e.what()+"\n").c_str());}
             const auto g=spawnReg.groups().find(it->first);
-            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing);
+            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing
+                ||bodiesKept(g->second,now));
             if(!held&&!it->second.pending){
                 if(patrolApi&&patrolPaths.forGroup(it->first))patrolPaths.detachGroup(*sampler,it->first,patrolGate(true),*patrolApi,log);
                 if(mod::muleat::release(*sampler,gate,*muleAtApi,it->second,log)&&mod::muleat::drop(*sampler,gate,*muleAtApi,it->second,log)){
@@ -2211,7 +2260,8 @@ struct Runtime final:ds::Transport {
             auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t porter=anchorNow().entity;
             it->second.tick(*sampler,porter,now,gate,btAreasAdapter(),log);
             const auto g=spawnReg.groups().find(it->first);
-            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing);
+            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing
+                ||bodiesKept(g->second,now));
             if(!held&&it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)&&it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){it=spawnBts.erase(it);continue;}
             ++it;}
 #endif
@@ -2220,7 +2270,8 @@ struct Runtime final:ds::Transport {
         // Tear down any mod-owned patrol path whose group has ended (despawn, until.*, beaten, job end, refused).
         if(patrolApi)for(uint32_t pk:patrolPaths.groupKeys()){
             const auto g=spawnReg.groups().find(pk);
-            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing);
+            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing
+                ||bodiesKept(g->second,now));   // its members still in the world: their path stays until they are given back
             if(!held)patrolPaths.teardownGroup(*sampler,sampler->base,pk,patrolGate(true),*patrolApi,log);}
 #endif
         mstateTick(now);   // the live matrix's timings and mreset (mstate_glue.inc)
@@ -10204,6 +10255,7 @@ struct Runtime final:ds::Transport {
                 if(mod::mstate::parsePorter(text,mod::runStamp()))runPorterState();
                 if(auto a=mod::tarstructs::parse(text,mod::runStamp()))runStructState(*a);
                 if(auto k=mod::labreads::parseKill(text,mod::runStamp()))runKillGroup(*k);
+                if(auto k=mod::labreads::parseLife(text,mod::runStamp()))runLifeState(*k);
                 if(mod::labreads::parseWord(text,mod::runStamp(),"lastrun"))runLastRun();
                 if(mod::labreads::parseWord(text,mod::runStamp(),"jobdoc"))runJobDoc();
                 if(mod::labreads::parseWord(text,mod::runStamp(),"boardstate"))runBoardState();

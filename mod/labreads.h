@@ -10,15 +10,21 @@
 //                                trigger ID) taken away as a beating would end it: the members are given back by their
 //                                family's own release (the backend a despawn uses), outside the registry, so the
 //                                registry's next step finds the group with none alive and none coming and counts it
-//                                beaten (Gone, beaten, its respawn timed), exactly as after a fight. The game's death
-//                                path is not called (game_offsets.md: a MULE's defeat 0x2aa8000 kind 3 and a gazer's
-//                                life 0 are known, but the registry's MULE and BT families count their owned actors,
-//                                not their life, so a native death alone is never seen as beaten): the answer says
-//                                `method=released_as_beaten death=not_native`.
+//                                beaten (Gone, beaten, its respawn timed), as gone (not by life). The game's death
+//                                path is not called (a native death is seen by the members' life: spawnreg.h life::,
+//                                `lifestate`): the answer says `method=released_as_beaten death=not_native`.
 //                                  KILLGROUP row=group key kind owner state members result why   (one per group asked)
 //                                  KILLGROUP row=end ask groups killed method death
 //                                result: released (its members given back; beaten at the next step), waits (the
 //                                release waits: why), skipped (not alive: why).
+//   lifestate KEY|tag K|trap ID STAMP   each member's life as the registry reads it for `beaten in a fight`
+//                                (spawnreg.h life::; read only, nothing changed): the offsets it reads are the ones to
+//                                check live (MULE-class +0xea0/+0xea4, gazer +0x180/+0x1b4).
+//                                  LIFESTATE row=member key id actor body live read state flags hp life fallen
+//                                  LIFESTATE row=group key kind owner state lives standing fallen down beaten by why
+//                                  LIFESTATE row=end ask groups
+//                                lives: read (the kind has a life read) or none (only what its spawner holds counts);
+//                                by: life (beaten in a fight), gone (its members left the world: killgroup), or none.
 //   lastrun STAMP                `LASTRUN {json}`: the job glue's last run (jobrunner.h Glue::lastRunJson), kept after
 //                                the job is unloaded.
 //   jobdoc STAMP                 `JOBDOC {json}`: the open Strandbox draft (jobdocJson below).
@@ -56,6 +62,12 @@ struct Killed {uint32_t key=0;std::string kind,owner,state,result,why;size_t mem
 // other state skipped with why. The registry is not changed here: its next step counts the group beaten.
 std::vector<Killed> kill(const spawnreg::Registry&,const std::vector<uint32_t>& keys);
 std::vector<std::string> killLines(const std::string& ask,const std::vector<Killed>&);
+
+// ---- lifestate ----
+std::optional<KillAsk> parseLife(const std::string& line,const std::string& stamp);   // the same selection as killgroup
+struct LifeSeen {uint32_t id=0;uint64_t actor=0;spawnreg::life::Body body=spawnreg::life::Body::Other;spawnreg::life::Read read;std::optional<float> hp;};
+struct LifeGroup {const spawnreg::Group* group=nullptr;bool lives=false;std::vector<LifeSeen> members;};   // lives: the kind has a life read
+std::vector<std::string> lifeLines(const std::string& ask,const std::vector<LifeGroup>&);
 
 // ---- jobdoc ----
 // {"open":false} when no draft is open; else open, name, id, valid, errors (the parser's and the editor's), format (the

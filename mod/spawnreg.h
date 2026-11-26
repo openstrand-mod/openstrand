@@ -42,6 +42,9 @@ constexpr uint64_t PlaceMs=60000,LoadMs=90000,RetryMs=1000,SettleMs=5000,Release
 // Speed: a load is polled every PollMs; a kind's load is kept LingerMs after its last group went (the next group of the
 // kind is placed at once); `spawnpreload` keeps a kind's load wanted for PreloadMs.
 constexpr uint64_t PollMs=250,LingerMs=120000,PreloadMs=600000;
+// Members' life (Backend::standing) is read every LifeEveryMs; a group beaten by life keeps its bodies BodyMs before the
+// spawner gives them back (mod.cpp: dead or knocked-out members do not vanish the moment the last one falls).
+constexpr uint64_t LifeEveryMs=250,BodyMs=20000;
 constexpr uint32_t TagMax=0xffffff;
 // Soon: waiting for something a few frames finish (a stream of the mod's own, a body the game gives back): asked again
 // on the next step without taking that step's turn, so the group is in the world the frame it can be (live mx1: MULE
@@ -63,7 +66,11 @@ struct Placement {std::string kind;Vec3 at{};uint32_t count=1;double spread=-1;B
 // members gone by themselves (not released, not expired); expired, given back by its lifetime; respawns, still to come.
 struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0,coming=0;uint64_t since=0,retry=0,releasing=0;
     uint64_t born=0,notBefore=0,offset=0;uint32_t respawns=0;bool beaten=false,expired=false;
-    uint64_t asked=0;bool told=false;};   // asked: the first step that saw it (its 'ready in N ms'), told: said
+    uint64_t asked=0;bool told=false;     // asked: the first step that saw it (its 'ready in N ms'), told: said
+    // byLife: beaten by its members' own life (every one dead or down in a fight, read by Backend::standing) while the
+    // spawner still held them; false with beaten: its members left the world (`killgroup`, or the game took them).
+    // fellAt: when (not on the wire: after a reload its bodies are given back at once).
+    bool byLife=false;uint64_t fellAt=0;};
 // One family's spawner, as the caller provides it.
 struct Backend {
     bool pooled=false;   // the registry streams the kind with a pool (load / loaded / unload); false: it is resident or the spawner loads itself
@@ -75,6 +82,10 @@ struct Backend {
     std::function<uint32_t(const Group&)> coming;                                          // members not in the world yet but still coming (optional)
     std::function<Result(const Group&,std::string& why)> release;                          // every member of the group back
     std::function<std::string(const Group&)> refused;                                      // why every member was refused after its place (optional; "" none)
+    // Members in the world still standing by their own life (life:: below; optional): nullopt when the group's kind has
+    // no life read (then only alive counts). A group with members in the world, none coming and none standing is beaten
+    // by life, though the spawner still holds them (live 2026-11-27: MULEs and gazers killed in a fight stay owned).
+    std::function<std::optional<uint32_t>(const Group&)> standing;
 };
 // loaded: no load, no Game Over, the porter in the world (a cutscene only waits). gameOver: a Game Over or an
 // Annihilation shows (the world may still stand); loading: a load runs. Either forgets every group at once (their
@@ -105,7 +116,8 @@ public:
     std::vector<uint32_t> keysOf(const std::string& owner)const;
     // A trap's groups (one owner, "tag:K"): cleared once every group of it, its waves and respawns included, is gone by
     // being beaten (none released, expired, refused or still to come). The jobs' `cleared` trigger and `defeat`.
-    struct TrapState {size_t groups=0,pending=0,beaten=0,other=0,expired=0;bool cleared()const{return groups&&!pending&&!other&&beaten==groups;}
+    // byLife: of the beaten, those beaten by their members' life (a fight) rather than gone from the world (killgroup).
+    struct TrapState {size_t groups=0,pending=0,beaten=0,other=0,expired=0,byLife=0;bool cleared()const{return groups&&!pending&&!other&&beaten==groups;}
         bool gone()const{return groups&&!pending&&expired;}};   // gone: given back by its lifetime here (trapsync TrapGone)
     // The boss members of a trap in placement order (the groups by key, each group's members): trapsync's member index.
     std::vector<uint64_t> bossMembers(const std::string& owner)const;
@@ -124,6 +136,7 @@ public:
     void releaseHolds();
     uint32_t holdPool=0;
     std::function<void(const std::string&)> note;   // timing lines ("ready in N ms"), when set
+    uint64_t lifeEveryMs=LifeEveryMs;               // how often Backend::standing is read (tests set 0)
     uint32_t wanted(const std::string& kind)const;   // alive or queued of the kind (members asked)
     uint32_t pool(const std::string& kind)const{auto it=loads_.find(kind);return it==loads_.end()?0:it->second.pool;}
     bool loaded(const std::string& kind)const{auto it=loads_.find(kind);return it!=loads_.end()&&it->second.state==Load::Ready;}
@@ -133,10 +146,37 @@ private:
     std::map<std::string,uint64_t> preloads_;   // kind -> until (UINT64_MAX: held by a spawn mode)
     bool dropIdle_=false;
     std::array<Backend,4> backends_;std::map<uint32_t,Group> groups_;std::map<std::string,Load> loads_;uint32_t next_=1;
-    uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false,between_=false;
+    uint64_t porter_=0,manager_=0,settled_=0,lifeAt_=0;bool seen_=false,between_=false;
     void forget(const std::string& why);
     bool stepKind(const std::string& kind,const Backend&,uint64_t now);   // true when it made a call
 };
+// ---- A member's life: beaten in a fight, read from the game (Backend::standing; `lifestate` shows the reads) ----
+// MULE-class actors (MULE, Demens, MULE friendly; the soldiers, which are MULE-class actors too: unverified)
+// (game_offsets.md "Enemies: the game actor manager", MULEs live 2026-11-12): life state +0xea0 (1 and 2 standing, 4 down
+// and present, 3 dead body, 5 removed), flags +0xea4 (when down: bit 19 knocked, 20 fainted, 21 asleep); the game's
+// defeat 0x2aa8000 (kind 0 knocked, 1 fainted, 2 asleep, 3 dead) sets them. Tied up: no field known (unknown whether a
+// restrained member reads 4). Gazers (game_offsets.md "BTs: what destroys a gazer", live 2026-11-12): life float +0x180,
+// flags +0x1b4 bit 3 dead; every kill is life 0. Other bodies (jellyfish): only whether the actor is still live.
+// An actor no longer live (its live byte +0x20, its id at +8: the registry's guard against a freed or reused actor) has
+// left the world: Removed. A read that fails is Unknown, which never counts as fallen.
+namespace life {
+enum class Life:uint8_t {Standing,Down,Dead,Removed,Unknown};
+const char* name(Life);
+enum class Body:uint8_t {MuleClass,Gazer,Other};
+constexpr uint64_t MuleState=0xea0,MuleFlags=0xea4,GazerFlags=0x1b4;
+constexpr uint32_t Knocked=1u<<19,Fainted=1u<<20,Asleep=1u<<21,GazerDead=1u<<3;
+struct Read {bool live=false,read=false;uint32_t state=0,flags=0;float life=0;};   // read: the state/flags (gazer: life/flags) read
+Life classify(Body,const Read&);
+// downCounts: a member down (knocked out, fainted, asleep) counts as beaten (trap option `beaten=down`, the default);
+// false (`beaten=dead`): only dead or removed members do.
+bool fallen(Life,bool downCounts);
+bool downCounts(const trapopts::Options&);
+// A member never seen in the world (live, a state read, not removed) that reads removed or not live is not there yet
+// (a stream still finishing, an actor not made live): Unknown until seen once. `seen` is the caller's, per member.
+Life seenFirst(Life,bool& seen);
+// Members standing of `lives` (not fallen).
+uint32_t standing(const std::vector<Life>& lives,bool downCounts);
+}
 // ---- One group's actors among a spawner's owned list (soldiers, Higgs, guns, launchers, planes) ----
 // The spawners' release lines release every actor their owned list names; a group is released alone by narrowing the
 // list to the group's ids for the call and putting back the others (and what the call left) after it. Owned: any

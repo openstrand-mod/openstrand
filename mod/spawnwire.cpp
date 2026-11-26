@@ -34,7 +34,7 @@ void put(Out& o,const Group& g){
     o.u32(g.key);put(o,g.p);o.u8(uint8_t(g.state));o.str(g.why);
     o.u32(uint32_t(g.members.size()));for(auto m:g.members)o.u64(m);
     o.u32(g.alive);o.u32(g.coming);o.u64(g.since);o.u64(g.retry);o.u64(g.releasing);
-    o.u64(g.born);o.u64(g.notBefore);o.u64(g.offset);o.u32(g.respawns);o.u8(g.beaten);o.u8(g.expired);
+    o.u64(g.born);o.u64(g.notBefore);o.u64(g.offset);o.u32(g.respawns);o.u8(g.beaten?(g.byLife?2:1):0);o.u8(g.expired);   // beaten: 2 by its members' life
     o.u64(g.asked);o.u8(g.told);
 }
 bool get(In& i,Group& g){
@@ -48,7 +48,11 @@ bool get(In& i,Group& g){
 #else
     i.u64();i.u64();i.u64();   // the mutant: a group's lifetime, wave and respawn times lost across a reload
 #endif
-    g.respawns=i.u32();g.beaten=i.u8()!=0;g.expired=i.u8()!=0;
+    g.respawns=i.u32();{const uint8_t b=i.u8();g.beaten=b!=0;
+#ifndef MUTANT_SPAWNWIRE_LIFE_LOST
+     g.byLife=b==2;
+#endif
+    }g.expired=i.u8()!=0;
     g.asked=i.u64();g.told=i.u8()!=0;
     return i.ok;
 }

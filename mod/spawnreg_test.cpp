@@ -14,6 +14,7 @@ int failures=0;
 // The game as the registry sees it through the four backends.
 struct Game {
     std::vector<std::string> calls;std::map<std::string,uint32_t> pool;std::map<std::string,bool> in;std::set<uint64_t> actors;uint64_t next=100;
+    std::map<uint64_t,life::Life> lives;bool lifeRead=true;   // each member's life as the game would read it (standing when not set)
     int soon=0;std::string soonKind="mule";bool loadRefuses=false,placeWaits=false,releaseRefuses=false,arriveLater=false;size_t madeAtMost=1000;std::set<uint64_t> coming;
     size_t count(const std::string& c)const{size_t n=0;for(const auto& x:calls)if(x==c)++n;return n;}
     Backend make(Family f){Backend b;b.pooled=f==Family::Human||f==Family::Mule;
@@ -29,6 +30,9 @@ struct Game {
             return Result::Ok;};
         b.alive=[this](const Group& g){uint32_t n=0;for(auto a:g.members)n+=actors.count(a)?1:0;return n;};
         b.coming=[this](const Group& g){uint32_t n=0;for(auto a:g.members)n+=coming.count(a)?1:0;return n;};
+        b.standing=[this](const Group& g)->std::optional<uint32_t>{if(!lifeRead)return std::nullopt;
+            std::vector<life::Life> v;for(auto a:g.members)if(actors.count(a)){auto it=lives.find(a);v.push_back(it==lives.end()?life::Life::Standing:it->second);}
+            return life::standing(v,life::downCounts(g.p.options));};
         b.release=[this](const Group& g,std::string& why){calls.push_back("release "+g.p.kind);if(releaseRefuses){why="busy";return Result::Refused;}for(auto a:g.members)actors.erase(a);return Result::Ok;};
         return b;}
 };
@@ -301,6 +305,61 @@ void lifetimes(){
      put(t,"","tag:6");t.steps(3);t.g.actors.clear();t.steps(3);CHECK(t.r.trapState("tag:6").cleared());}
     {Run t;std::string why;Placement p;p.kind="ghost";p.at={1,2,3};mod::trapopts::put(p.options,"wave.count","2");CHECK(!t.r.place(p,why)&&why.find("waves")!=std::string::npos);}
 }
+// Beaten in a fight (live 2026-11-27): MULEs and gazers killed in a real fight stay owned by their spawner, so a group
+// counted only by what its spawner still holds was never beaten. Each member's life (spawnreg.h life::) decides: the
+// group is beaten once none stands (dead, removed, or down unless beaten=dead), while it is still held; one standing
+// keeps it; a read that fails keeps it; `killgroup` (its members given back) is still beaten, as gone, not by life.
+void lifeBeaten(){
+    using life::Life;using life::Body;using life::classify;
+    auto mule=[](uint32_t state,uint32_t flags=0){life::Read r;r.live=true;r.read=true;r.state=state;r.flags=flags;return r;};
+    CHECK(classify(Body::MuleClass,mule(1))==Life::Standing&&classify(Body::MuleClass,mule(2))==Life::Standing&&classify(Body::MuleClass,mule(3))==Life::Dead);
+    CHECK(classify(Body::MuleClass,mule(4,life::Knocked))==Life::Down&&classify(Body::MuleClass,mule(5))==Life::Removed&&classify(Body::MuleClass,mule(0))==Life::Unknown);
+    {life::Read r=mule(1);r.live=false;CHECK(classify(Body::MuleClass,r)==Life::Removed&&classify(Body::Gazer,r)==Life::Removed&&classify(Body::Other,r)==Life::Removed);
+     r=mule(3);r.read=false;CHECK(classify(Body::MuleClass,r)==Life::Unknown&&classify(Body::Gazer,r)==Life::Unknown);}
+    {life::Read g;g.live=true;g.read=true;g.life=40;CHECK(classify(Body::Gazer,g)==Life::Standing&&classify(Body::Other,g)==Life::Standing);
+     g.life=0;CHECK(classify(Body::Gazer,g)==Life::Dead);
+     g.life=40;g.flags=life::GazerDead;CHECK(classify(Body::Gazer,g)==Life::Dead);}
+    CHECK(life::fallen(Life::Down,true)&&!life::fallen(Life::Down,false)&&life::fallen(Life::Dead,false)&&life::fallen(Life::Removed,false));
+    CHECK(!life::fallen(Life::Unknown,true)&&!life::fallen(Life::Standing,true));
+    {bool seen=false;CHECK(life::seenFirst(Life::Removed,seen)==Life::Unknown&&!seen);CHECK(life::seenFirst(Life::Unknown,seen)==Life::Unknown&&!seen);
+     CHECK(life::seenFirst(Life::Standing,seen)==Life::Standing&&seen);CHECK(life::seenFirst(Life::Removed,seen)==Life::Removed);
+     bool down=false;CHECK(life::seenFirst(Life::Dead,down)==Life::Dead&&down);}
+    {mod::trapopts::Options o;CHECK(life::downCounts(o));mod::trapopts::put(o,"beaten","dead");CHECK(!life::downCounts(o));}
+    auto place=[](Run& t,const std::string& owner,uint32_t n,const std::string& beaten=""){Placement p;p.kind="mule";p.count=n;p.at={100,200,30};p.owner=owner;
+        if(!beaten.empty())mod::trapopts::put(p.options,"beaten",beaten);std::string why;const auto k=t.r.place(p,why);CHECK(k);return k;};
+    auto members=[](Run& t,uint32_t k){return t.r.groups().at(k).members;};
+    // One member standing keeps the group; the last one down beats it, by life, with its members still held (no release).
+    {Run t;t.r.lifeEveryMs=0;const auto k=place(t,"tag:20",3);t.steps(80);CHECK(t.state(k)==State::Alive);const auto m=members(t,k);CHECK(m.size()==3);
+     t.g.lives[m[0]]=Life::Dead;t.g.lives[m[1]]=Life::Removed;t.steps(5);
+     CHECK(t.state(k)==State::Alive&&!t.r.groups().at(k).beaten&&!t.r.trapState("tag:20").cleared());
+     t.g.lives[m[2]]=Life::Down;t.steps(2);const auto& g=t.r.groups().at(k);
+     CHECK(t.state(k)==State::Gone&&g.beaten&&g.byLife&&g.fellAt&&g.why.find("beaten in a fight")!=std::string::npos);
+     CHECK(t.g.actors.size()==3&&t.g.count("release mule")==0);   // still held: the bodies stay for the caller (BodyMs)
+     const auto st=t.r.trapState("tag:20");CHECK(st.cleared()&&st.byLife==1&&st.beaten==1);
+     // the wire keeps how it was beaten (a hot reload)
+     Registry back;std::string why;CHECK(back.restore(t.r.save(),why)&&back.groups().at(k).byLife&&back.groups().at(k).beaten);}
+    // beaten=dead: a member down keeps the group until it is dead.
+    {Run t;t.r.lifeEveryMs=0;const auto k=place(t,"tag:21",2,"dead");t.steps(80);const auto m=members(t,k);CHECK(m.size()==2);
+     t.g.lives[m[0]]=Life::Dead;t.g.lives[m[1]]=Life::Down;t.steps(5);CHECK(t.state(k)==State::Alive);
+     t.g.lives[m[1]]=Life::Dead;t.steps(2);CHECK(t.state(k)==State::Gone&&t.r.groups().at(k).byLife);}
+    // A member whose life cannot be read keeps the group (never cleared on a failed read).
+    {Run t;t.r.lifeEveryMs=0;const auto k=place(t,"tag:22",2);t.steps(80);const auto m=members(t,k);
+     t.g.lives[m[0]]=Life::Dead;t.g.lives[m[1]]=Life::Unknown;t.steps(5);CHECK(t.state(k)==State::Alive&&!t.r.trapState("tag:22").cleared());}
+    // A kind without a life read (standing nullopt): only what its spawner holds counts, as before.
+    {Run t;t.r.lifeEveryMs=0;t.g.lifeRead=false;const auto k=place(t,"tag:23",2);t.steps(80);for(auto a:members(t,k))t.g.lives[a]=Life::Dead;
+     t.steps(5);CHECK(t.state(k)==State::Alive);}
+    // killgroup's way (its members given back outside the registry): still beaten, as gone, not by life.
+    {Run t;const auto k=place(t,"tag:24",2);t.steps(80);t.g.actors.clear();t.steps(3);const auto& g=t.r.groups().at(k);
+     CHECK(t.state(k)==State::Gone&&g.beaten&&!g.byLife&&g.why.find("all gone")!=std::string::npos);
+     const auto st=t.r.trapState("tag:24");CHECK(st.cleared()&&st.byLife==0);}
+    // A respawn after a beating by life is timed as after any beating.
+    {Run t;t.r.lifeEveryMs=0;Placement p;p.kind="mule";p.count=1;p.at={100,200,30};p.owner="tag:25";mod::trapopts::put(p.options,"respawn.seconds","1");
+     std::string why;const auto k=t.r.place(p,why);CHECK(k);t.steps(80);t.g.lives[members(t,k)[0]]=Life::Dead;t.steps(2);
+     CHECK(t.state(k)==State::Gone&&t.r.groups().size()==2&&t.r.trapState("tag:25").pending==1);}
+    // Read every lifeEveryMs, not every step.
+    {Run t;t.r.lifeEveryMs=1000;const auto k=place(t,"tag:26",1);t.steps(80);t.g.lives[members(t,k)[0]]=Life::Dead;
+     t.steps(1);t.steps(12);CHECK(t.state(k)==State::Gone);}
+}
 }
 // A boss refused after its place (its arena load refused, live bd1) makes its group Refused with why, never "gone" or stuck;
 // a drawn route comes as a route= word and needs move.mode=route.
@@ -323,4 +382,4 @@ int main(){
     {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};CHECK(r.census().find("weapon slots 100 free of 288")!=std::string::npos);}
     {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};r.slotsText=[]{return std::string("weapon slots 3 free of 288 + overflow 64 (61 in use, 61 handed out)");};
      CHECK(r.census().find("+ overflow 64")!=std::string::npos&&r.census().find("100 free")==std::string::npos);}
-table();registry();groups();watch();lines();options();lifetimes();refusedRoute();if(failures)return 1;std::puts("spawn registry tests passed");}
+table();registry();groups();watch();lines();options();lifetimes();lifeBeaten();refusedRoute();if(failures)return 1;std::puts("spawn registry tests passed");}
