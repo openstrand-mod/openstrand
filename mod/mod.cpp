@@ -2419,6 +2419,13 @@ struct Runtime final:ds::Transport {
             for(const auto& [name,ar]:areas){std::vector<uint64_t> q(ar.second/8);
                 for(size_t off=0;off<ar.second;off+=0x200){const size_t n=std::min<size_t>(0x200,ar.second-off);if(!sampler->read(ar.first+off,reinterpret_cast<uint8_t*>(q.data())+off,n))std::memset(reinterpret_cast<uint8_t*>(q.data())+off,0,n);}
                 for(size_t j=0;j<q.size();++j)for(const auto& w:wants)if(w.v&&q[j]==w.v){++hits;std::ostringstream o;o<<"LPREDIRECT scan actor "<<mod::bosstrap::hexText(a)<<" "<<name<<" 0x"<<std::hex<<ar.first<<"+0x"<<8*j<<std::dec<<" = "<<w.what<<"\n";note(o.str().c_str());}}
+            // One pointer deeper from the AI: every qword of the AI that points into the heap near it, 0x400 bytes there.
+            if(c.ai&&*c.ai){std::vector<uint64_t> q(0x6000/8);for(size_t off=0;off<0x6000;off+=0x200)if(!sampler->read(*c.ai+off,reinterpret_cast<uint8_t*>(q.data())+off,0x200))std::memset(reinterpret_cast<uint8_t*>(q.data())+off,0,0x200);
+                std::set<uint64_t> done;size_t deep=0;
+                for(size_t j=0;j<q.size();++j){const uint64_t p=q[j];if(p<0x10000000000ull||p>0x7ff000000000ull||(p&7)||!done.insert(p).second||done.size()>4000)continue;
+                    std::array<uint64_t,0x80> r{};if(!sampler->read(p,r.data(),sizeof r))continue;++deep;
+                    for(size_t k=0;k<r.size();++k)for(const auto& w:wants)if(w.v&&r[k]==w.v){++hits;std::ostringstream o;o<<"LPREDIRECT scan actor "<<mod::bosstrap::hexText(a)<<" AI+0x"<<std::hex<<8*j<<" -> 0x"<<p<<"+0x"<<8*k<<std::dec<<" = "<<w.what<<"\n";note(o.str().c_str());}}
+                note(("LPREDIRECT scan actor "+mod::bosstrap::hexText(a)+": "+std::to_string(deep)+" objects one pointer from the AI read\n").c_str());}
             note(("LPREDIRECT scan actor "+mod::bosstrap::hexText(a)+": "+std::to_string(hits)+" hit(s) in "+std::to_string(areas.size())+" areas\n").c_str());}
     }
     // Every member's actor, entity and AI as keys of the watched group's stand-in (members realized later join).
