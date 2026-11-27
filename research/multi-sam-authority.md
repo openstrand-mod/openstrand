@@ -69,3 +69,68 @@ beside the porter: its visual sensor never runs. It engages through the mod's ow
 combat code (the local-player lookups and the notices it adds itself, `0x2ea05a0`). So blinding the visual sensor does
 nothing for a spawned MULE. A puppet that walks needs the combat code kept off its local Sam, or a stand-in without
 AI shown in its place.
+
+## Keeping an awake puppet off its local Sam (static, 2026-11-27)
+
+Static research on build 13300582; nothing here was run. The question: the cheapest per-AI gate that keeps an awake
+MULE from engaging its own game's porter while its walk still follows a forced destination. No single per-AI
+"peaceful" switch that keeps the plan running was found. Ranked by evidence and risk:
+
+1. **A dummy AI, per puppet, through its own copy of the AI resource.** The DS AI's update `0x22ed320` (DSAIIndividual
+   vtable slot at `0x3cfaa28`, called from `0x2e6ae89`, `this` the AI) reads `*(AI + 0x40)` and, when the byte at `+0xb8`
+   is set, calls only `0x25bfaa0(AI + 0x3670, arg2)` and returns (`0x22ed355` -> `0x22ed939`): no sensors, no
+   knowledge, no planner, no combat situation (from-disassembly). `+0xb8` is `DSAIIndividualBaseResource.IsDummyAi` and
+   `+0xa8` (tested right after, `0x22ed3b6`) is `UseCombatSituation` (reflected offsets; that `AI + 0x40` is that resource
+   is inferred from the two offsets matching). `0x22ed980` is the getter (callers `0x2bca5c2`, `0x2bca726`). The resource
+   is shared by every MULE of the kind, so the byte must not be written in place: the puppet's `AI + 0x40` would point at
+   a mod-owned copy (`0xd8` bytes) with `+0xb8 = 1`, put back before the AI is released (the copy's `Ref`s are not
+   counted). Risk: the forced destination needs the plan's walk task (`0x2f0f7d6`, game_offsets), and a dummy runs no
+   plan, so a dummy probably does not walk by itself (inferred). It is still the cheapest to try, because a dummy is not
+   asleep (`AI + 0x48` untouched): forcing the locomotion variables (`Move`, `Speed`) on it may animate where it failed
+   on a sleeper. Probe: spawn a MULE, give it the copy, check `mstate` stays calm next to the porter for 30 s (no
+   `Posture_Alert`, `CombatID` 0), then `animvars` with `Move`/`Speed` forced while the mod teleports it along, and a
+   forced destination (does it walk?). Put `+0x40` back and check the MULE fights normally again.
+2. **A per-AI redirect of the local-porter lookup.** Every engagement input a spawned MULE has comes from reading the
+   local porter (its visual sensor does not run, traced above; from-record). The lookup `0x23c60b0(manager, index)`
+   walks the players list (`manager + 0x40`, count `+0x38`) for the one whose `+0x88` equals `index` and returns 0 when
+   none matches (from-disassembly). 30 of its 213 call sites are in MULE actor/camp code (`0x2a9e954` .. `0x2b62d22`)
+   and DS AI (`0x2e5fb04`, `0x2e87e86`, `0x2ea9e54`, `0x2eaa368`, `0x2eb5c00`, `0x2ed4178`, `0x2f12c27`). A hook that
+   answers 0 (or a far stand-in) while the puppet's update runs would blind it per AI, but: not every caller survives 0
+   (the PlayerInfo daemon `0x2eaa340` reads `[ret + 0x2b0 + 0x149]` before any test), and the MULE actor-side sites
+   probably run outside `0x22ed320`, so scoping by "inside this AI's update" may miss them (inferred). Highest
+   coverage, highest risk; only if 1 and 3 fail.
+3. **The sequence-only MULE flag.** `DSMuleManager::sSetSequenceOnlyMule` (`0x2b2fa40`) is per actor: it sets bit
+   `0x1000` of actor `+0x124` and of `+0xea8` and calls the actor's virtuals `+0x48` and `+0x50` with 1 (from-record,
+   confirmed here). None of the 39 direct reads of actor `+0xea8` in MULE code tests bit 12 (they test bits 1-4, 9, 10,
+   13, 15, 17, 25-30; from-disassembly), so its effect goes through `+0x124` or the two virtuals; what it does is
+   unknown. It sounds like a MULE driven only by sequence orders, which could be one that walks to an order and does
+   not fight (inferred). No undo was found; clearing both bits by hand is the only way back. Probe: `peekq` the two
+   words, call it on a spawned MULE, then the same calm/walk checks as in 1.
+4. **The alert level: clamping does not help.** All 27 instructions that touch AI `+0x2d70` (level) / `+0x2d74`
+   (wanted) or their K-relative twins (K = AI + `0x180`, `+0x2bf0`/`+0x2bf4`) are in Decima's generic AI
+   (`0x24f..0x2567`, `0x2562e30` RaiseAlertLevel) or unrelated code; none is in MULE code (`0x2a9..0x2b7`) or the DS
+   AI/HTN (`0x2e4..0x2f2`) (from-disassembly). Live, AlertForEntity left a MULE at alert 1 with no threat and no
+   target (from-record, ai-faction-hostility). The combat state that showed live (`Posture_Alert`,
+   `CombatID`, `ImmediateActionID`) is the DS side's. A clamp of `ai_alert`/`ai_wanted` each tick would likely leave the
+   MULE fighting (inferred); cheap to confirm on the way with `mstate` during probe 1.
+5. **Faction: not consulted.** The porter, a stand-in body and two spawned MULEs all had the same neutral faction
+   (index 1, no hostility bits) and MULEs still attack the porter (from-record); DS MULE combat does not use the
+   `AIFaction` table (ai-faction-hostility). `Entity_ExportedSetFaction` (`0x2361d00`) cannot pacify.
+6. **No pacifying message.** `MsgDSAISuspend`/`MsgDSAIActive` are bookkeeping for a body on the ground (from-record).
+   `MsgDSSetCombatSettings` (descriptor `0x4c617d0`) is forwarded by the MULE entity (`0x2dcc900`, to the actor by id
+   `+0x7c`) to `DSNpcCombatSettingsComponent` (`0x2b8a9f0` stores the message's pointer at component `+0x50`): a
+   `DSNpcCombatSettings` is a float array tuned by difficulty, not an on/off (from-disassembly + reflection).
+   `MsgIsCombatAllowed` is handled by the player's `PlayerConversationComponent` only. `MsgDSMuleCancelAttack`
+   (`0x3dee400`) exists and was not traced: it might stop one attack, not the chase.
+7. **The friendly kind is not per AI.** MuleType is `DSMuleGameActorUnitResource +0x58`, read as
+   `*(*(actor + 0x10) + 0x80) + 0x58`; its ~20 compares are in the actor's initializer (`0x2aae8a9`, patrol setup for
+   kind 1), `0x2ab90ff`, `0x2adec8c` and the unit functions `0x2addfe8`/`0x2ade048`, none in combat or HTN code
+   (from-disassembly). A friendly MULE is peaceful because of its own body entity and AI resources
+   (`friendly_mule_game_actor`; `DSFriendlyMuleGameActorLocator.FriendlyMuleType +0x110`,
+   `DSMuleGameActorLocator.FriendlyMuleGroupInfo +0x100`) (inferred). Changing a live MULE's kind cannot make it
+   friendly. A related idea for later: give the puppet the friendly body's AI resource (its `AI + 0x40`), which
+   keeps a plan that walks; whether that plan follows a forced destination is unknown.
+
+About `0x2ae7da3` (the InCombat notice): it is inside a group update (`rsi` a group: `0x2b231c0`, `0x2b2b310`,
+`0x2b24150`, `0x2b22020` called in turn). The block before it tests actor `+0xea4` bit 3 and whether the porter is in
+a vehicle (`+0x8b0`); it is per group, not a per-AI gate (from-disassembly).
