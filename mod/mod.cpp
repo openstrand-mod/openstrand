@@ -2143,6 +2143,33 @@ struct Runtime final:ds::Transport {
                 o<<"ANIMVARS m"<<j<<" "<<i<<" "<<text<<" f="<<f<<" b="<<unsigned(b)<<"\n";++lines;}
             note(o.str().c_str());}
         note(("ANIMVARS row=end group "+std::to_string(best)+" lines "+std::to_string(lines)+"\n").c_str());}
+    // `animset NAME b|f VALUE` (lab, game thread): sets one animation variable, by its slot name, on every member of the
+    // nearest live walking group, through the game's setters behind liveAnimationControl. For a puppet's walk (Move, Speed).
+    void runAnimSet(const std::string& name,char kind,float value,bool gameContext){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const auto anchor=anchorNow();
+        if(!gameContext){note("ANIMSET refused: not on the game thread\n");return;}
+        if(!sampler||!anchor.entity||!anchor.pose.available){note("ANIMSET refused: no porter\n");return;}
+        const auto porter=anchor.pose.position;uint32_t best=0;double bestD=1e18;std::vector<uint64_t> actors;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=sr::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            auto as=groupActors(key,g);
+            for(auto a:as){mt::Vec3 at{};if(a&&sampler->read(a+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0])){
+                const double d=std::hypot(at[0]-porter[0],at[1]-porter[1]);if(d<bestD){bestD=d;best=key;actors=as;}break;}}}
+        if(!best){note("ANIMSET no live group of a walking kind\n");return;}
+        auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
+        using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);
+        auto setF=reinterpret_cast<SetFloatFn>(sampler->base+0x2397220);auto setB=reinterpret_cast<SetBoolFn>(sampler->base+0x23971e0);
+        size_t done=0;
+        for(auto a:actors){const uint64_t e=mt::actorEntity(*sampler,a);if(!e)continue;
+            uint32_t components=0;uint64_t list=0,manager=0;
+            if(!sampler->read(e+0x90,&components,4)||components>4096||!q(e+0x98,list))continue;
+            for(uint32_t i=0;i<components&&!manager;++i){uint64_t m=0,v=0,owner=0;if(q(list+8*i,m)&&q(m,v)&&v==animatorVtable&&q(m+0x48,owner)&&owner==e)manager=m;}
+            uint32_t count=0;uint64_t slots=0;if(!manager||!sampler->read(manager+0x50,&count,4)||!count||count>4096||!q(manager+0x58,slots))continue;
+            int handle=-1;for(uint32_t i=0;i<count&&handle<0;++i){uint64_t nm=0;char text[48]{};if(q(slots+48ull*i,nm)&&sampler->read(nm,text,sizeof text-1)&&name==text)handle=int(i);}
+            if(handle<0||!mod::puppet::liveAnimationControl(*sampler,manager,handle))continue;
+            if(kind=='b')setB(manager,handle,value!=0);else setF(manager,handle,value);++done;}
+        note(("ANIMSET "+name+" "+kind+" "+std::to_string(value)+" on "+std::to_string(done)+" of "+std::to_string(actors.size())+" member(s) of group "+std::to_string(best)+"\n").c_str());}
     void runTargetInfo(uint32_t n){
         namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
         const auto anchor=anchorNow();
@@ -10485,6 +10512,10 @@ struct Runtime final:ds::Transport {
                 if(mod::labreads::parseWord(text,mod::runStamp(),"jobdoc"))runJobDoc();
                 if(mod::labreads::parseWord(text,mod::runStamp(),"boardstate"))runBoardState();
                 if(auto m=mod::labreads::parseMem(text,mod::runStamp()))runMemState(*m);
+                {const std::string stamp=mod::runStamp();const std::string head="animset ";
+                 if(config.puppetProbe&&!cargoCommand.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
+                    std::istringstream in(text.substr(head.size()));std::string nm,k;float v=0;
+                    if(in>>nm>>k>>v&&(k=="b"||k=="f"))runAnimSet(nm,k[0],v,gameContext);else note("ANIMSET usage: animset NAME b|f VALUE\n");}}
                 if(mod::labreads::parseWord(text,mod::runStamp(),"animvars")){
                     if(config.puppetProbe&&!cargoCommand.empty())runAnimVars();else note("ANIMVARS refused: needs puppet_probe (the lab's command files)\n");}
                 if(auto n=mod::multitarget::parseInfo(text,mod::runStamp())){
