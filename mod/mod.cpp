@@ -2200,6 +2200,28 @@ struct Runtime final:ds::Transport {
                 const uint32_t to=on?(from&0xff):(0x40000000u|from);
                 *reinterpret_cast<volatile uint32_t*>(it)=to;++changed;}}
         note(("PERCEIVE "+std::string(on?"on":"off")+" group "+std::to_string(best)+": "+std::to_string(changed)+" id(s) rewritten on "+std::to_string(members)+" of "+std::to_string(actors.size())+" member(s)\n").c_str());}
+    // `dummyai on|off` (lab, game thread, PROBE ONLY): the IsDummyAi byte of the nearest walking group's AI resource
+    // (*(AI+0x40)+0xb8; the AI update 0x22ed320 then runs only 0x25bfaa0: no sensors, knowledge, planner or combat).
+    // The resource is SHARED by every AI of the kind: this flips it for all of them until `dummyai off`.
+    void runDummyAi(bool on,bool gameContext){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const auto anchor=anchorNow();
+        if(!gameContext){note("DUMMYAI refused: not on the game thread\n");return;}
+        if(!sampler||!anchor.entity||!anchor.pose.available){note("DUMMYAI refused: no porter\n");return;}
+        const auto porter=anchor.pose.position;uint32_t best=0;double bestD=1e18;std::vector<uint64_t> actors;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=sr::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            auto as=groupActors(key,g);
+            for(auto a:as){mt::Vec3 at{};if(a&&sampler->read(a+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0])){
+                const double d=std::hypot(at[0]-porter[0],at[1]-porter[1]);if(d<bestD){bestD=d;best=key;actors=as;}break;}}}
+        if(!best){note("DUMMYAI no live group of a walking kind\n");return;}
+        std::set<uint64_t> done;
+        for(auto a:actors){const uint64_t e=mt::actorEntity(*sampler,a);if(!e)continue;const auto m=mt::readMind(*sampler,sampler->base,e);
+            if(!m.agree())continue;uint64_t res=0;uint8_t was=0;
+            if(!sampler->read(*m.ai+0x40,&res,8)||!res||res>=0x800000000000ULL||!sampler->read(res+0xb8,&was,1)||done.count(res))continue;
+            done.insert(res);*reinterpret_cast<volatile uint8_t*>(res+0xb8)=on?1:0;
+            note(("DUMMYAI "+std::string(on?"on":"off")+" resource "+mod::bosstrap::hexText(res)+" was "+std::to_string(was)+" (ai "+mod::bosstrap::hexText(*m.ai)+")\n").c_str());}
+        if(done.empty())note("DUMMYAI no resource read\n");}
     void runTargetInfo(uint32_t n){
         namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
         const auto anchor=anchorNow();
@@ -10544,6 +10566,8 @@ struct Runtime final:ds::Transport {
                 if(auto m=mod::labreads::parseMem(text,mod::runStamp()))runMemState(*m);
                 if(config.puppetProbe&&!cargoCommand.empty()){
                     const std::string st=mod::runStamp();
+                    if(text.rfind("dummyai on",0)==0&&text.find(st)!=std::string::npos)runDummyAi(true,gameContext);
+                    else if(text.rfind("dummyai off",0)==0&&text.find(st)!=std::string::npos)runDummyAi(false,gameContext);
                     if(text.rfind("perceive off",0)==0&&text.find(st)!=std::string::npos)runPerceive(false,gameContext);
                     else if(text.rfind("perceive on",0)==0&&text.find(st)!=std::string::npos)runPerceive(true,gameContext);}
                 {const std::string stamp=mod::runStamp();const std::string head="peekq ";   // lab, read only: N qwords at an absolute address
