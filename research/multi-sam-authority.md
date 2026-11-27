@@ -143,3 +143,6 @@ by its kind) set 4 s later. It still walked to the porter (`Move` 1, `Speed` 1, 
 So a MULE's engagement is not only in the AI update that byte gates; the MULE actor code (agy's sequence flag
 `0x2b2fa40`, and the local-player lookups outside the AI update) is next. Until one of them pacifies an awake copy,
 puppets stay asleep and slide.
+The sequence bit (`0x1000` at actor `+0x124` and `+0xea8`, as `0x2b2fa40` sets it) set 4 s after the spawn did not
+stop it either: the MULE walked in and fought (`CombatID` 3 then 1); the game added `0x400` to `+0x124` meanwhile.
+Left: the per-AI redirect of the local-porter lookup `0x23c60b0` (30 MULE and DS AI call sites), or a stand-in.
