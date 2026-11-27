@@ -2170,6 +2170,32 @@ struct Runtime final:ds::Transport {
             if(handle<0||!mod::puppet::liveAnimationControl(*sampler,manager,handle))continue;
             if(kind=='b')setB(manager,handle,value!=0);else setF(manager,handle,value);++done;}
         note(("ANIMSET "+name+" "+kind+" "+std::to_string(value)+" on "+std::to_string(done)+" of "+std::to_string(actors.size())+" member(s) of group "+std::to_string(best)+"\n").c_str());}
+    // `perceive off|on` (lab, game thread): the nearest live walking group's members stop (off) or start again (on)
+    // perceiving players and cargo with their visual sensor. Each MULE's sensor list (AI +0x3ad8 * +0x40: int count, int
+    // capacity, items; each item's first dword an id the filter 0x2521960 looks for: 1 player, 4 cargo) has its 1 and 4
+    // rewritten to ids no stimulus has (0x40000001, 0x40000004), and back. For a puppet that walks (authority.h).
+    void runPerceive(bool on,bool gameContext){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const auto anchor=anchorNow();
+        if(!gameContext){note("PERCEIVE refused: not on the game thread\n");return;}
+        if(!sampler||!anchor.entity||!anchor.pose.available){note("PERCEIVE refused: no porter\n");return;}
+        const auto porter=anchor.pose.position;uint32_t best=0;double bestD=1e18;std::vector<uint64_t> actors;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=sr::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            auto as=groupActors(key,g);
+            for(auto a:as){mt::Vec3 at{};if(a&&sampler->read(a+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0])){
+                const double d=std::hypot(at[0]-porter[0],at[1]-porter[1]);if(d<bestD){bestD=d;best=key;actors=as;}break;}}}
+        if(!best){note("PERCEIVE no live group of a walking kind\n");return;}
+        size_t changed=0,members=0;
+        for(auto a:actors){const uint64_t e=mt::actorEntity(*sampler,a);if(!e)continue;const auto m=mt::readMind(*sampler,sampler->base,e);
+            if(!m.agree())continue;uint64_t obj=0,items=0;int32_t count=0;
+            if(!sampler->read(*m.ai+0x3ad8,&obj,8)||!obj||obj>=0x800000000000ULL||!sampler->read(obj+0x40,&count,4)||count<=0||count>32||!sampler->read(obj+0x48,&items,8)||!items)continue;
+            ++members;
+            for(int32_t i=0;i<count;++i){uint64_t it=0;uint32_t id=0;if(!sampler->read(items+8ull*i,&it,8)||!it||!sampler->read(it,&id,4))continue;
+                const uint32_t from=on?(id==0x40000001u?id:id==0x40000004u?id:0):(id==1u||id==4u?id:0);if(!from)continue;
+                const uint32_t to=on?(from&0xff):(0x40000000u|from);
+                *reinterpret_cast<volatile uint32_t*>(it)=to;++changed;}}
+        note(("PERCEIVE "+std::string(on?"on":"off")+" group "+std::to_string(best)+": "+std::to_string(changed)+" id(s) rewritten on "+std::to_string(members)+" of "+std::to_string(actors.size())+" member(s)\n").c_str());}
     void runTargetInfo(uint32_t n){
         namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
         const auto anchor=anchorNow();
@@ -10512,6 +10538,10 @@ struct Runtime final:ds::Transport {
                 if(mod::labreads::parseWord(text,mod::runStamp(),"jobdoc"))runJobDoc();
                 if(mod::labreads::parseWord(text,mod::runStamp(),"boardstate"))runBoardState();
                 if(auto m=mod::labreads::parseMem(text,mod::runStamp()))runMemState(*m);
+                if(config.puppetProbe&&!cargoCommand.empty()){
+                    const std::string st=mod::runStamp();
+                    if(text.rfind("perceive off",0)==0&&text.find(st)!=std::string::npos)runPerceive(false,gameContext);
+                    else if(text.rfind("perceive on",0)==0&&text.find(st)!=std::string::npos)runPerceive(true,gameContext);}
                 {const std::string stamp=mod::runStamp();const std::string head="peekq ";   // lab, read only: N qwords at an absolute address
                  if(config.puppetProbe&&!cargoCommand.empty()&&sampler&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
                     std::istringstream in(text.substr(head.size()));std::string a;unsigned n=0;uint64_t at=0;
