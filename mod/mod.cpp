@@ -10512,6 +10512,13 @@ struct Runtime final:ds::Transport {
                 if(mod::labreads::parseWord(text,mod::runStamp(),"jobdoc"))runJobDoc();
                 if(mod::labreads::parseWord(text,mod::runStamp(),"boardstate"))runBoardState();
                 if(auto m=mod::labreads::parseMem(text,mod::runStamp()))runMemState(*m);
+                {const std::string stamp=mod::runStamp();const std::string head="peekq ";   // lab, read only: N qwords at an absolute address
+                 if(config.puppetProbe&&!cargoCommand.empty()&&sampler&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
+                    std::istringstream in(text.substr(head.size()));std::string a;unsigned n=0;uint64_t at=0;
+                    if(in>>a>>n&&n&&n<=32&&(at=std::strtoull(a.c_str(),nullptr,16))&&at<0x800000000000ULL){std::ostringstream o;o<<"PEEKQ "<<a;
+                        for(unsigned i=0;i<n;++i){uint64_t v=0;if(!sampler->read(at+8*i,&v,8)){o<<" ?";continue;}o<<" "<<std::hex<<v;
+                            uint32_t d=0;if(v>0x10000&&v<0x800000000000ULL&&sampler->read(v,&d,4))o<<"("<<std::dec<<d<<")"<<std::hex;}
+                        o<<"\n";note(o.str().c_str());}else note("PEEKQ usage: peekq HEXADDR N(1..32)\n");}}
                 {const std::string stamp=mod::runStamp();const std::string head="animset ";
                  if(config.puppetProbe&&!cargoCommand.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
                     std::istringstream in(text.substr(head.size()));std::string nm,k;float v=0;
