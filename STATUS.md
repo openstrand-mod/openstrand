@@ -150,6 +150,7 @@ What the OpenStrand server shares between players' own saves.
 | Launcher Jobs tab: browse, copy/import, like/unlike and queue for next launch | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#launcher-jobs-tab) |
 | Story missions, premium orders, races and drills as jobs | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 | Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors; co-op traps (`games`, shared life, cleared, position sync) | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#jobs) |
+| Enemies with several Sams (`sync=authority`): each trap member is run by the game whose Sam it engages, the other games show an asleep copy that follows it; hand-over when another Sam is nearer | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#jobs) |
 | Strandbox: the in-game job editor, with dry runs (`strandbox`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#strandbox) |
 | Strandbox's own key, **F6**, without the debug menu (`strandbox_key`; the launcher's publishing setting) | In development | — | [record](docs/VERIFICATION.md#strandbox) |
 | Hostile mode: races, stamina shove, battery drain and per-run scores (`hostile`; server `hostile`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#hostile-mode) |
