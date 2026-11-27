@@ -2376,7 +2376,7 @@ struct Runtime final:ds::Transport {
         if(porterAt)o<<"; porter entity +0xc8 "<<(*porterAt)[0]<<","<<(*porterAt)[1]<<","<<(*porterAt)[2];
         if(bodyAt)o<<"; body "<<(*bodyAt)[0]<<","<<(*bodyAt)[1]<<","<<(*bodyAt)[2];
         o<<")";say(o.str());
-        w.standin=uint64_t(st->block);lpWatch=w;lpRegister();
+        w.standin=uint64_t(st->block);lpWatch=w;lp::seen().on=true;lpRegister();   // sampling finds the member's camp (lpRegister)
     }
     // `lpredirect seen`: for each slot, the sampled `this` values that lie inside a registered key's object (key + off)
     // or hold a pointer to one in their first 0x400 bytes (this + off = key); the counts of the rest.
@@ -2391,6 +2391,11 @@ struct Runtime final:ds::Transport {
                     if(q[j]==keys[k]||q[j]==keys[k]+0x20){++holds;o<<" [0x"<<std::hex<<t<<"+0x"<<8*j<<"]=key"<<std::dec<<k<<(q[j]!=keys[k]?"+0x20":"");}}
             note(("LPREDIRECT seen "+std::string(lp::Slots[i].name)+": "+std::to_string(n)+" distinct, inside "+std::to_string(inside)+", holding "+std::to_string(holds)+o.str()+"\n").c_str());}
         std::ostringstream o;for(size_t k=0;k<keys.size();++k)o<<" key"<<k<<" 0x"<<std::hex<<keys[k]<<std::dec;note(("LPREDIRECT seen keys (actor, entity, AI per member):"+o.str()+"\n").c_str());
+        for(size_t c=0;c<lp::Slots.size();++c){if(std::string(lp::Slots[c].name)!="mulecp+e8")continue;
+            for(auto& x:lp::seen().v[c]){const uint64_t cp=x.load();if(!cp)continue;int32_t n=0;uint64_t arr=0;std::ostringstream q;q<<std::hex<<"LPREDIRECT camp 0x"<<cp;
+                if(sampler->read(cp+0x4c0,&n,4)&&n>0&&n<=256&&sampler->read(cp+0x4c8,&arr,8)&&arr){std::vector<uint64_t> it(size_t(std::min(n,8)));sampler->read(arr,it.data(),8*it.size());q<<std::dec<<" MULEs "<<n<<std::hex<<":";for(auto v:it)q<<" 0x"<<v;}
+                else q<<std::dec<<" MULEs "<<n<<" (no list)";
+                note((q.str()+"\n").c_str());}}
     }
     // Every member's actor, entity and AI as keys of the watched group's stand-in (members realized later join).
     void lpRegister(){
@@ -2398,6 +2403,15 @@ struct Runtime final:ds::Transport {
         for(auto a:w.actors){const auto chain=mg::read(*sampler,sampler->base,a);
             std::vector<uint64_t> keys{a};if(chain.entity&&*chain.entity)keys.push_back(*chain.entity);if(chain.ai&&*chain.ai)keys.push_back(*chain.ai);
             size_t added=0;for(auto k:keys)if(lp::table().find(k)!=w.standin){added+=lp::table().add(k,w.standin);}
+            // Its camp (DSMuleCPGameActor, the camp MULEs at CP+0x4c8[CP+0x4c0]; static 2026-11-28): every sampled camp
+            // whose list holds this member's actor, entity (or weak) or AI is keyed too, so the camp's sensing and
+            // combat requests run in the puppet context.
+            if(lp::seen().on)for(size_t c=0;c<lp::Slots.size();++c){if(std::string(lp::Slots[c].name)!="mulecp+e8")continue;
+                for(auto& x:lp::seen().v[c]){const uint64_t cp=x.load();if(!cp||lp::table().find(cp)==w.standin)continue;
+                    int32_t n=0;uint64_t arr=0;if(!sampler->read(cp+0x4c0,&n,4)||n<=0||n>256||!sampler->read(cp+0x4c8,&arr,8)||!arr)continue;
+                    std::vector<uint64_t> items(size_t(n));if(!sampler->read(arr,items.data(),8*items.size()))continue;
+                    for(auto it:items){bool hit=false;for(auto k:keys)hit=hit||it==k||it==k+0x20;
+                        if(hit&&lp::table().add(cp,w.standin)){++added;note(("LPREDIRECT camp 0x"+[&]{std::ostringstream o;o<<std::hex<<cp;return o.str();}()+" holds member actor "+mod::bosstrap::hexText(a)+" ("+std::to_string(n)+" camp MULEs): keyed\n").c_str());break;}}}}
             if(added)note(("LPREDIRECT member actor "+mod::bosstrap::hexText(a)+" entity "+(chain.entity?mod::bosstrap::hexText(*chain.entity):std::string("?"))
                 +" AI "+(chain.ai?mod::bosstrap::hexText(*chain.ai):std::string("?"))+": "+std::to_string(added)+" key(s) added\n").c_str());}
     }
