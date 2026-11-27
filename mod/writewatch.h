@@ -58,7 +58,11 @@ std::optional<uint64_t> lenField(unsigned len);   // the LEN field: 1 -> 0, 2 ->
 uint64_t enableBits(unsigned slot);               // L and G of a slot
 uint64_t slotMask(unsigned slot);                 // every DR7 bit a slot owns: L, G, R/W, LEN
 uint64_t dr7Bits(unsigned slot,unsigned len,Type);   // L, R/W, LEN of an armed slot (0 for a bad slot or len)
-unsigned slotsHit(uint64_t dr6,unsigned ours);    // B0..B3 among `ours`; 0 when BS is set (someone's single step)
+unsigned slotsHit(uint64_t dr6,unsigned ours);
+// Whether the handler may read the watched value at a hit: only for a write watch. An execute watch's address is code
+// (the hit keeps rcx instead), and reading a read/write watch's address inside the handler hits that same watch again on
+// this thread: the handler re-enters until the stack overflows (live 2026-11-27, `watch hit 0 rcx +0x50 * +0x48 2 rw`).
+bool readsValue(Type);    // B0..B3 among `ours`; 0 when BS is set (someone's single step)
 // One thread's DR7 merged with what we want: a slot whose bits are not what we last set there and are enabled is
 // someone else's (foreign: left as it is); `write` the slots whose DRn we set (armed now, or ours before).
 struct Merge {uint64_t dr7=0;unsigned write=0,foreign=0;};

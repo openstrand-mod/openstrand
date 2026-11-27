@@ -24,6 +24,8 @@ Format game(){Format f;f.image=0x140000000;f.imageSize=0x8000000;f.module=[](uin
 bool has(const std::string& s,const std::string& part){return s.find(part)!=std::string::npos;}
 }
 int main(){
+    // A read/write watch's value is never read inside the handler (the read would hit the same watch again).
+    if(!readsValue(Type::Write)||readsValue(Type::ReadWrite)||readsValue(Type::Execute)){std::puts("FAIL readsValue");return 1;}
     try{
         // ---- DR7: L bit, R/W at 16+4n, LEN at 18+4n (1:00 2:01 8:10 4:11) ----
         CHECK(lenField(1)==0u&&lenField(2)==1u&&lenField(8)==2u&&lenField(4)==3u&&!lenField(3)&&!lenField(16));

@@ -462,6 +462,14 @@ std::vector<Gazer> gazers(const discovery::Sampler& s,const std::array<double,3>
 }
 
 // ---- the engine ---------------------------------------------------------------------------------------------------
+bool readsValue(Type t){
+#ifdef MUTANT_WRITEWATCH_RW_READ
+    return t!=Type::Execute;
+#else
+    return t==Type::Write;
+#endif
+}
+
 namespace engine {
 namespace {Table g_table;}
 Table& table(){return g_table;}
@@ -507,7 +515,7 @@ LONG CALLBACK onStep(EXCEPTION_POINTERS* e){
         const View v=g_table.view(i);type[i]=v.type;
         if(!v.active){took[i]=Took::Idle;continue;}
         // A data breakpoint traps after the access: the value now is the value written (or read).
-        h.value=v.type==Type::Execute?c->Rcx:readValue(v.address,v.len);
+        h.value=v.type==Type::Execute?c->Rcx:readsValue(v.type)?readValue(v.address,v.len):0;   // rw: unread (0)
         took[i]=g_table.record(i,h);}
     const Resume r=resume(c->Dr7,c->Dr6,c->EFlags,hit,took,type);
     c->Dr7=r.dr7;c->Dr6=r.dr6;c->EFlags=DWORD(r.eflags);
