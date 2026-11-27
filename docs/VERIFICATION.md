@@ -158,6 +158,13 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > one copy: an asleep MULE moved 10 m in 1 m and 0.5 m steps (up to 5 m/s) stayed asleep, and a woken one behaved as
 > one never put to sleep. Result: passed. Unknown: how a puppet looks while moved (its pose), soldiers and Demens.
 
+> **2026-11-27, live, two copies on one PC.** A soldier trap with `sync=authority`: the two games took the soldier from
+> each other 15 times in 30 s, each counting the other's Sam, not shown to it, as infinitely far. Fixed: no claim while
+> the authority still speaks and its Sam is unknown here, and every connected player counts at his last known place.
+> Then: no claims, the second copy asleep as a puppet, for the soldier and the MULE (copies 0.29 m apart). The stage's
+> first check (the owner's member within 8 m of its porter) fails for a soldier with or without `sync=authority`: a
+> following soldier keeps about 11.5 m. Result: passed for the authority; the check is a MULE's.
+
 <a id="launcher-jobs-tab"></a>
 ### Launcher Jobs tab
 
