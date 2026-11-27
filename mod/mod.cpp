@@ -2222,6 +2222,24 @@ struct Runtime final:ds::Transport {
             done.insert(res);*reinterpret_cast<volatile uint8_t*>(res+0xb8)=on?1:0;
             note(("DUMMYAI "+std::string(on?"on":"off")+" resource "+mod::bosstrap::hexText(res)+" was "+std::to_string(was)+" (ai "+mod::bosstrap::hexText(*m.ai)+")\n").c_str());}
         if(done.empty())note("DUMMYAI no resource read\n");}
+    // `seqflag on|off` (lab, game thread, PROBE ONLY): bit 0x1000 of the nearest walking group's actors at +0x124 and
+    // +0xea8, the bits the game's 0x2b2fa40 sets for a MULE in a sequence (research/multi-sam-authority.md).
+    void runSeqFlag(bool on,bool gameContext){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const auto anchor=anchorNow();
+        if(!gameContext){note("SEQFLAG refused: not on the game thread\n");return;}
+        if(!sampler||!anchor.entity||!anchor.pose.available){note("SEQFLAG refused: no porter\n");return;}
+        const auto porter=anchor.pose.position;uint32_t best=0;double bestD=1e18;std::vector<uint64_t> actors;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=sr::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            auto as=groupActors(key,g);
+            for(auto a:as){mt::Vec3 at{};if(a&&sampler->read(a+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0])){
+                const double d=std::hypot(at[0]-porter[0],at[1]-porter[1]);if(d<bestD){bestD=d;best=key;actors=as;}break;}}}
+        if(!best){note("SEQFLAG no live group of a walking kind\n");return;}
+        for(auto a:actors){uint32_t x=0,y=0;if(!a||!sampler->read(a+0x124,&x,4)||!sampler->read(a+0xea8,&y,4))continue;
+            const uint32_t nx=on?(x|0x1000u):(x&~0x1000u),ny=on?(y|0x1000u):(y&~0x1000u);
+            *reinterpret_cast<volatile uint32_t*>(a+0x124)=nx;*reinterpret_cast<volatile uint32_t*>(a+0xea8)=ny;
+            std::ostringstream o;o<<"SEQFLAG "<<(on?"on":"off")<<" actor "<<std::hex<<a<<" +124 "<<x<<"->"<<nx<<" +ea8 "<<y<<"->"<<ny<<"\n";note(o.str().c_str());}}
     void runTargetInfo(uint32_t n){
         namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
         const auto anchor=anchorNow();
@@ -10566,6 +10584,8 @@ struct Runtime final:ds::Transport {
                 if(auto m=mod::labreads::parseMem(text,mod::runStamp()))runMemState(*m);
                 if(config.puppetProbe&&!cargoCommand.empty()){
                     const std::string st=mod::runStamp();
+                    if(text.rfind("seqflag on",0)==0&&text.find(st)!=std::string::npos)runSeqFlag(true,gameContext);
+                    else if(text.rfind("seqflag off",0)==0&&text.find(st)!=std::string::npos)runSeqFlag(false,gameContext);
                     if(text.rfind("dummyai on",0)==0&&text.find(st)!=std::string::npos)runDummyAi(true,gameContext);
                     else if(text.rfind("dummyai off",0)==0&&text.find(st)!=std::string::npos)runDummyAi(false,gameContext);
                     if(text.rfind("perceive off",0)==0&&text.find(st)!=std::string::npos)runPerceive(false,gameContext);
