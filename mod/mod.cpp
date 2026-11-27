@@ -2112,6 +2112,37 @@ struct Runtime final:ds::Transport {
         if(k->family==mod::spawnreg::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
         else for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);
         return actors;}
+    // `animvars` (lab, read only): every animation variable of the nearest live walking group's members (the entity's
+    // AnimationManager component: +0x50 the count, +0x58 48-byte slots: +0 the name, +0x20 the value as f32 or a byte),
+    // one ANIMVARS line each: for finding what a MULE's walk sets, so a puppet (authority.h) can be made to walk.
+    void runAnimVars(){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const auto anchor=anchorNow();
+        if(!sampler||!anchor.entity||!anchor.pose.available){note("ANIMVARS refused: no porter\n");return;}
+        const auto porter=anchor.pose.position;
+        uint32_t best=0;double bestD=1e18;std::vector<uint64_t> actors;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=sr::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            auto as=groupActors(key,g);
+            for(auto a:as){mt::Vec3 at{};if(a&&sampler->read(a+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0])){
+                const double d=std::hypot(at[0]-porter[0],at[1]-porter[1]);if(d<bestD){bestD=d;best=key;actors=as;}break;}}}
+        if(!best){note("ANIMVARS no live group of a walking kind\n");return;}
+        auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
+        size_t lines=0;
+        for(size_t j=0;j<actors.size()&&j<4;++j){
+            const uint64_t e=mt::actorEntity(*sampler,actors[j]);if(!e)continue;
+            uint32_t components=0;uint64_t list=0,manager=0;
+            if(!sampler->read(e+0x90,&components,4)||components>4096||!q(e+0x98,list))continue;
+            for(uint32_t i=0;i<components&&!manager;++i){uint64_t m=0,v=0,owner=0;if(q(list+8*i,m)&&q(m,v)&&v==animatorVtable&&q(m+0x48,owner)&&owner==e)manager=m;}
+            uint32_t count=0;uint64_t slots=0;
+            if(!manager||!sampler->read(manager+0x50,&count,4)||!count||count>4096||!q(manager+0x58,slots)){note(("ANIMVARS group "+std::to_string(best)+" member "+std::to_string(j)+" no animation manager\n").c_str());continue;}
+            std::ostringstream o;o<<"ANIMVARS group "<<best<<" member "<<j<<" entity "<<mod::bosstrap::hexText(e)<<" manager "<<mod::bosstrap::hexText(manager)<<" vars "<<count<<"\n";
+            for(uint32_t i=0;i<count;++i){uint64_t name=0;char text[48]{};float f=0;uint8_t b=0;
+                if(!q(slots+48ull*i,name)||!sampler->read(name,text,sizeof text-1))continue;
+                sampler->read(slots+48ull*i+0x20,&f,4);sampler->read(slots+48ull*i+0x20,&b,1);
+                o<<"ANIMVARS m"<<j<<" "<<i<<" "<<text<<" f="<<f<<" b="<<unsigned(b)<<"\n";++lines;}
+            note(o.str().c_str());}
+        note(("ANIMVARS row=end group "+std::to_string(best)+" lines "+std::to_string(lines)+"\n").c_str());}
     void runTargetInfo(uint32_t n){
         namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
         const auto anchor=anchorNow();
@@ -10454,6 +10485,8 @@ struct Runtime final:ds::Transport {
                 if(mod::labreads::parseWord(text,mod::runStamp(),"jobdoc"))runJobDoc();
                 if(mod::labreads::parseWord(text,mod::runStamp(),"boardstate"))runBoardState();
                 if(auto m=mod::labreads::parseMem(text,mod::runStamp()))runMemState(*m);
+                if(mod::labreads::parseWord(text,mod::runStamp(),"animvars")){
+                    if(config.puppetProbe&&!cargoCommand.empty())runAnimVars();else note("ANIMVARS refused: needs puppet_probe (the lab's command files)\n");}
                 if(auto n=mod::multitarget::parseInfo(text,mod::runStamp())){
                     if(config.puppetProbe&&!cargoCommand.empty())runTargetInfo(*n);else note("TARGETINFO refused: needs puppet_probe (the lab's command files)\n");}
                 if(auto a=mod::multitarget::parseTarget(text,mod::runStamp()))runAiTarget(*a,gameContext);
