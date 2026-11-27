@@ -69,4 +69,24 @@ void keys(){
     CHECK(trapPart(n,true).groups.size()==1&&trapPart(n,true).groups[0].poses[0].key==b.key&&trapPart(n,false).groups[0].poses[0].key==77);
 }
 }
-int main(){three();turns();keys();if(failures)return 1;std::puts("trap members in the same place: three games follow the owner's members, nobody else's");}
+// A follower copy's member: walks to the owner's place, its own porter's ring never steers it while the owner is
+// heard, put there only beyond SnapM (live 2026-11-27: the member walked off after its own porter until the 12 m rule).
+void follower(){
+    Mirror m;const auto key=memberKey(Team,Trigger,0);m.owner(trapOf(key),1);
+    bc::SteerNews n;n.source=1;bc::SteerGroup g;bc::SteerPose p;p.key=key;p.position={100,200,30};g.poses={p};n.groups={g};
+    m.heard(n,5000);
+    const Vec3 ring{90,200,30};   // its own porter's follow ring, 10 m the other way
+    auto at=[&](double dx){return Vec3{100+dx,200,30};};
+    for(double dx:{2.5,5.8,8.9,11.9}){const auto mv=m.plan(key,at(dx),5000);CHECK(mv.what==Do::Walk);
+        const auto st=steerOf(mv,m.where(key,5000).has_value(),ring);
+        CHECK(st.synced&&st.what==Do::Walk&&st.to[0]==100&&st.to[1]==200);}
+    {const auto mv=m.plan(key,at(12.1),5000);CHECK(mv.what==Do::Snap&&mv.to[0]==100);
+     const auto st=steerOf(mv,true,ring);CHECK(st.what==Do::Snap&&st.to[0]==100);}
+    {const auto mv=m.plan(key,at(1.5),5000);CHECK(mv.what==Do::None);
+     const auto st=steerOf(mv,true,ring);CHECK(st.synced&&st.what==Do::None);}   // there: its own ring does not pull it off
+    // The owner silent: its own options again, as without a convoy.
+    {const auto mv=m.plan(key,at(5),5000+StaleMs+1);const auto st=steerOf(mv,m.where(key,5000+StaleMs+1).has_value(),ring);
+     CHECK(!st.synced&&st.what==Do::Walk&&st.to[0]==90);
+     CHECK(steerOf(mv,false,std::nullopt).what==Do::None);}
+}
+int main(){three();turns();keys();follower();if(failures)return 1;std::puts("trap members in the same place: three games follow the owner's members, nobody else's");}

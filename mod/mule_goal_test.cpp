@@ -129,6 +129,12 @@ void writes(){
       // Every refusal of the write is steer's too.
       w.put<uint32_t>(w.request()+RequestFlags,0x00010203u);
       CHECK(steer(s,Image,c,mule,Vec3{95,40,7},Vec3{126,40,7},false,w.writable(),w.poke())=="MULE nearer than 6 m to the porter"); }
+    // A convoy trap's mirror: this game's porter beside it does not refuse the owner's place; the rest still does.
+    { World w;auto s=w.sampler();auto c=read(s,Image,Heap+Actor);
+      CHECK(steer(s,Image,c,mule,Vec3{98,40,7},Vec3{123,40,7},true,w.writable(),w.poke())==NearPorter&&!w.pokes);
+      CHECK(steerMirror(s,Image,c,mule,Vec3{123,40,7},true,w.writable(),w.poke()).empty()&&w.pokes==2&&w.get<double>(w.request()+RequestForced)==123);
+      CHECK(steerMirror(s,Image,c,mule,Vec3{125,40,7},false,w.writable(),w.poke())==Pending&&w.pokes==2);
+      CHECK(steerMirror(s,Image,c,mule,Vec3{100+MaxReachM+1,40,7},false,w.writable(),Poke{})!=""); }
     auto refused=[&](const char* why,void(*change)(World&),Vec3 m=mule,Vec3 p=porter){
         World w;change(w);auto s=w.sampler();auto c=read(s,Image,Heap+Actor);auto before=w.heap;
         auto r=refusal(s,Image,c,m,p,w.writable());
