@@ -406,3 +406,21 @@ no lookup or GameActorID, so a puppet perceives and fights the real porter. Two 
 
 The infrastructure built for this probe (`mod/lpredirect.*`) is lab-only and stays useful for both: it gives
 per-entity contexts, the actor and id stand-ins, and sampling.
+
+### Where a MULE holds the porter (live scans, 2026-11-28)
+
+`lpredirect scan` read a fighting MULE's AI (0x6000 bytes), actor, entity, all of its components, and every object one
+pointer away from its AI, looking for the porter's entity, actor, Player or status block. During the fight it
+found exactly two, both present from the spawn on:
+
+- **`AI+0x30` → a per-AI array of entity pointers with the porter's entity first** (other entities after it). The
+  engine rebuilds it every frame: writing the body there each tick (`lpredirect swap on`, 800 writes) was overwritten
+  every time, and the fight did not move.
+- **`AI+0x3988` → one shared object, the same for every MULE, whose `+0x70` is the real Player.** It is probably the
+  engine's per-player awareness record (`AIManagerGame`, `*(0x7c2abc8)+0xca820`, 8 records with stride 0x108;
+  static research above). Seen, heard, threat and identified come from it.
+
+The visual-filter gate (`lpredirect blind on`: the porter's stimuli rejected in the MULE's context, 278 rejected)
+did not move the fight either. Next, statically: what fills `AI+0x30` each frame (its writer: a write watch on the
+array), and the awareness record's layout, writers and readers. A puppet would then point its `AI+0x3988` at a
+stand-in record (the body's place and state) and get its `AI+0x30` list from the body.
