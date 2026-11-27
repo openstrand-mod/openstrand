@@ -6,15 +6,17 @@ and links them, so a build only compiles what changed.
 
 A command such as `g++ FLAGS a.cpp b.cpp -o x.so -lfoo` becomes one `g++ FLAGS -c` per source (side by side, the
 biggest first) and one link of the objects in the same order. An object is reused when the compiler, the flags, the
-source and every header it read (by content) are the same. Macros named MOD_*, MUTANT_* or DS_* given with -D only
-count when the source or one of its own headers mentions them: a mutant build (`-DMOD_MUTANT_X`) recompiles only the
-files that test that macro and links the rest from the objects of the normal build. The binaries are the ones the
-single command makes (the compiler driver compiles each source on its own anyway); warnings are replayed on reuse.
+source and every header it read (by content) are the same. Macros named MOD_*, MODFEAT_*, MUTANT_*, DS_* or COOP_*
+given with -D only count when the source or one of its own headers mentions them: a mutant build (`-DMOD_MUTANT_X`)
+recompiles only the files that test that macro and links the rest from the objects of the normal build, and the
+module's test builds (`-DMODFEAT_BUILD="A"`) recompile only modfeat.cpp. The binaries are the ones the single command
+makes (the compiler driver compiles each source on its own anyway); warnings are replayed on reuse.
 
-Every compile on the machine takes one of OBJCACHE_SLOTS slots (default half the CPUs) and a source over 256 KB one of
-OBJCACHE_BIG_SLOTS (default 3) as well, so parallel builds cannot pile up compilers. A second build that needs the
-same object waits for the first and reuses it. Cache: OBJCACHE_DIR, default ~/.cache/death-stranding-coop/objcache,
-trimmed to OBJCACHE_MAX_GB (default 5). OBJCACHE_LOG=FILE appends one line per object (hit/miss, seconds).
+Every compile on the machine takes one of OBJCACHE_SLOTS slots (default half the CPUs) and a source over 512 KB one of
+OBJCACHE_BIG_SLOTS (default 3) as well (mod.cpp: near 2 GB of compiler memory; spawners.cpp, 320 KB, under 0.5 GB), so
+parallel builds cannot pile up compilers. A second build that needs the same object waits for the first and reuses
+it. Cache: OBJCACHE_DIR, default ~/.cache/death-stranding-coop/objcache, trimmed to OBJCACHE_MAX_GB (default 5).
+OBJCACHE_LOG=FILE appends one line per object (hit/miss, seconds).
 Anything it does not understand (-E, -M.., -x, no -o, no source) runs the compiler unchanged."""
 import hashlib
 import json
@@ -35,9 +37,12 @@ LINK_PREFIX = ('-l', '-L', '-Wl,')
 WITH_VALUE = {'-I', '-isystem', '-iquote', '-U'}
 UNHANDLED = ('-E', '-S', '-M', '-x', '-include', '-imacros', '-fsyntax-only', '-save-temps', '-flto', '-print', '-dump',
              '-v', '--', '-###', '-Xlinker', '-fprofile', '-specs', '-B', '-wrapper')
-DROPPABLE = re.compile(r'(?:MOD_|MUTANT_|DS_)[A-Za-z0-9_]*\Z')
-MENTION = re.compile(rb'\b(?:MOD_|MUTANT_|DS_)[A-Za-z0-9_]*')
-BIG_SOURCE = 256 * 1024
+DROPPABLE = re.compile(r'(?:MOD_|MODFEAT_|MUTANT_|DS_|COOP_)[A-Za-z0-9_]*\Z')
+MENTION = re.compile(rb'\b(?:MOD_|MODFEAT_|MUTANT_|DS_|COOP_)[A-Za-z0-9_]*')
+BIG_SOURCE = 512 * 1024
+# Part of every cache key: change it when the meaning of a stored entry changes (version 2: MODFEAT_ and COOP_ macros
+# became droppable, so entries whose mention lists were read without them must not be found).
+CACHE_VERSION = 2
 
 
 def run_unchanged(argv):
@@ -231,7 +236,7 @@ class Builder:
         return sorted(a for n, a in droppable.items() if n in mentioned)
 
     def compile(self, source, keep, droppable):
-        base = digest(json.dumps([self.compiler_id, keep, source] + ([os.getcwd()] if any(a.startswith('-g') for a in keep) else [])))
+        base = digest(json.dumps([CACHE_VERSION, self.compiler_id, keep, source] + ([os.getcwd()] if any(a.startswith('-g') for a in keep) else [])))
         folder = os.path.join(self.root, 'o', base[:2], base)
         guard = locked(os.path.join(self.root, 'locks', digest(base, *self.estimate(folder, source, droppable))[:32] + '.lock'))
         try:
