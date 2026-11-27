@@ -154,7 +154,10 @@
                 if(x.steering&&!x.patrol.nodes.empty())m.steer=int64_t(x.patrol.next);   // only while the forced destination drives it
                 m.patrol=ms::patrolOf(ownsPath,x.nativeStalled,!patrolPaths.fallbackReason(key).empty(),x.leashed,x.engaged);
                 m.held=g.p.behaviour==sr::Behaviour::Hold&&!x.engaged&&(ownsPath||!x.patrol.nodes.empty())?1:0;
-                m.walks=int64_t(x.nudges);m.forced=int64_t(x.forced);m.puts=int64_t(x.puts);}}
+                m.walks=int64_t(x.nudges);m.forced=int64_t(x.forced);m.puts=int64_t(x.puts);
+                if(syncAuthority(g)){m.puppet=x.puppet?1:0;m.puppetSteps=int64_t(x.puppetSteps);
+                    for(size_t i=0;i<w->second.size();++i)if(&w->second[i]==&x)if(const auto mk=trapMemberKey(key,i))if(const auto* e=trapAuth.find(*mk)){
+                        m.auth=int64_t(e->player);m.authEpoch=e->epoch;m.authMine=e->player==config.playerId?1:0;}}}}
         else{m.aware="normal";if(ownsPath&&g.p.behaviour==sr::Behaviour::Hold)m.held=1;
             m.patrol=ms::patrolOf(ownsPath,false,!patrolPaths.fallbackReason(key).empty());}
 #else

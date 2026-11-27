@@ -2056,6 +2056,26 @@ struct Runtime final:ds::Transport {
     }
     // sync=authority's puppets (authority.h): each copy of another game's member placed toward the authority's place
     // (trapsteer::Mirror::where, carried forward by its speed) in small steps every PuppetEveryMs, its AI asleep.
+    // `authority [tag K]` / `authority give tag K [member M] PLAYER|me|auto` (lab, authority.h): each sync=authority
+    // member's authority, and the pin.
+    void runAuthority(const mod::authority::Ask& a){
+        size_t n=0;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(!syncAuthority(g)||(a.tag&&g.p.owner!=mod::spawnreg::ownerOfTag(*a.tag)))continue;
+            auto ws=walkers.find(key);const size_t count=ws!=walkers.end()?ws->second.size():g.p.count;
+            for(size_t i=0;i<count;++i){const auto mk=trapMemberKey(key,i);if(!mk)continue;
+                if(a.member&&mod::trapsteer::keyMember(*mk)!=*a.member)continue;
+                if(a.give)trapAuth.pin(*mk,a.me?config.playerId:a.player);
+                const auto* e=trapAuth.find(*mk);const Walker* w=ws!=walkers.end()&&i<ws->second.size()?&ws->second[i]:nullptr;
+                std::ostringstream o;o<<"AUTHORITY "<<g.p.owner<<" group "<<key<<" "<<g.p.kind<<" member "<<mod::trapsteer::keyMember(*mk)<<" key 0x"<<std::hex<<*mk<<std::dec;
+                if(!e)o<<" untracked";
+                else o<<" player "<<e->player<<" epoch "<<int(e->epoch)<<" mine "<<(e->player==config.playerId?"yes":"no")<<" handovers "<<e->handovers<<" claims "<<e->claims
+                    <<" pin "<<(e->pin?std::to_string(e->pin):std::string("-"))<<" heard_ms "<<(mod::nowMs()-e->heardAt);
+                if(w)o<<" puppet "<<(w->puppet?"yes":"no")<<" asleep "<<(w->slept||w->asleep?"yes":"no")<<" steps "<<w->puppetSteps<<" snaps "<<w->puppetSnaps<<" sleeps "<<w->sleeps<<" wakes "<<w->wakes;
+                else o<<" walker none";
+                o<<(a.give?" (pinned)":"")<<"\n";note(o.str().c_str());++n;}}
+        note(("AUTHORITY "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", poses ignored "+std::to_string(trapAuth.ignored)+"\n").c_str());
+    }
     void tickPuppets(uint64_t now){
         namespace au=mod::authority;namespace sp=mod::spawners;
         if(!sampler||!leashTeleport||now<puppetTickAt)return;puppetTickAt=now+au::PuppetEveryMs;
@@ -2068,7 +2088,7 @@ struct Runtime final:ds::Transport {
                 if(!sampler->read(w.actor+sp::ActorLive,&live,1)||!live||!sampler->read(w.actor+sp::ActorPosition,at.data(),24)||!std::isfinite(at[0]))continue;
                 const auto st=au::puppetStep(at,m->at,w.puppetAt?now-w.puppetAt:au::PuppetEveryMs,w.puppetYaw);w.puppetAt=now;
                 if(!st.move)continue;
-                mod::enemyposes::Place p;p.position=st.to;const float c=float(std::cos(st.yaw)),n=float(std::sin(st.yaw));p.rotation={c,-n,0,n,c,0,0,0,1};   // double.h fromState's basis
+                mod::enemyposes::Place p;p.position=st.to;p.rotation=mod::enemyposes::upright(st.yaw);   // the mulemove placement (double.h fromState's basis)
                 if(leashTeleport(w.actor,p)){w.puppetYaw=st.yaw;++w.puppetSteps;
                     if(st.snapped&&++w.puppetSnaps%20==1)note(("AUTHORITY group "+std::to_string(key)+" "+g->second.p.kind+" member "+std::to_string(i)+": puppet "+std::to_string(int(std::hypot(m->at[0]-at[0],m->at[1]-at[1])))+" m off, put there ("+std::to_string(w.puppetSnaps)+" so far)\n").c_str());}}}
     }
@@ -10341,6 +10361,9 @@ struct Runtime final:ds::Transport {
                 if(auto a=mod::mstate::parseState(text,mod::runStamp()))runMState(*a);
                 if(auto t=mod::mstate::parseReset(text,mod::runStamp()))runMReset(*t);
                 if(auto m=mod::mstate::parseMembers(text,mod::runStamp()))runSpawnMembers(*m);
+#ifndef MOD_FAKE_NETWORK
+                if(auto au=mod::authority::parse(text,mod::runStamp()))runAuthority(*au);
+#endif
                 if(mod::mstate::parsePorter(text,mod::runStamp()))runPorterState();
                 if(auto a=mod::tarstructs::parse(text,mod::runStamp()))runStructState(*a);
                 if(auto k=mod::labreads::parseKill(text,mod::runStamp()))runKillGroup(*k);
