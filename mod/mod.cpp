@@ -2316,6 +2316,8 @@ struct Runtime final:ds::Transport {
         if(!sampler){say("refused: no reader");return;}
         if(ask.kind==lp::Ask::Status){say(std::string(lp::installed()?"installed":"not installed")+", stand-ins "+std::to_string(lpStandins.size())+": "+lp::describeStats());return;}
         if(ask.kind==lp::Ask::Off){lp::table().clear();lpWatch.reset();say("off: every key removed ("+lp::describeStats()+")");return;}
+        if(ask.kind==lp::Ask::Sample){lp::seen().on=true;say("sampling every slot's `this` (up to "+std::to_string(lp::SeenMax)+" each)");return;}
+        if(ask.kind==lp::Ask::Seen){lpSeen();return;}
         if(!(config.puppetProbe&&!cargoCommand.empty())){say("refused: needs puppet_probe (the lab's command files)");return;}
         if(ask.body>=targetBodies.size()){say("refused: no body "+std::to_string(ask.body)+" in the last targetinfo (run targetinfo first)");return;}
         uint32_t key=ask.group;
@@ -2344,6 +2346,20 @@ struct Runtime final:ds::Transport {
         if(bodyAt)o<<"; body "<<(*bodyAt)[0]<<","<<(*bodyAt)[1]<<","<<(*bodyAt)[2];
         o<<")";say(o.str());
         w.standin=uint64_t(st->block);lpWatch=w;lpRegister();
+    }
+    // `lpredirect seen`: for each slot, the sampled `this` values that lie inside a registered key's object (key + off)
+    // or hold a pointer to one in their first 0x400 bytes (this + off = key); the counts of the rest.
+    void lpSeen(){
+        namespace lp=mod::lpredirect;std::vector<uint64_t> keys;
+        if(lpWatch)for(auto a:lpWatch->actors){const auto c=mod::mulegoal::read(*sampler,sampler->base,a);keys.push_back(a);if(c.entity&&*c.entity)keys.push_back(*c.entity);if(c.ai&&*c.ai)keys.push_back(*c.ai);}
+        if(keys.empty()){note("LPREDIRECT seen refused: no watched group (lpredirect [watch] GROUP BODY first)\n");return;}
+        for(size_t i=0;i<lp::Slots.size();++i){size_t n=0,inside=0,holds=0;std::ostringstream o;
+            for(auto& x:lp::seen().v[i]){const uint64_t t=x.load();if(!t)continue;++n;
+                for(size_t k=0;k<keys.size();++k){if(t>=keys[k]&&t<keys[k]+0x8000){++inside;o<<" key"<<k<<"+0x"<<std::hex<<(t-keys[k])<<std::dec;}}
+                std::array<uint64_t,0x80> q{};if(sampler->read(t,q.data(),sizeof q))for(size_t j=0;j<q.size();++j)for(size_t k=0;k<keys.size();++k)
+                    if(q[j]==keys[k]||q[j]==keys[k]+0x20){++holds;o<<" [0x"<<std::hex<<t<<"+0x"<<8*j<<"]=key"<<std::dec<<k<<(q[j]!=keys[k]?"+0x20":"");}}
+            note(("LPREDIRECT seen "+std::string(lp::Slots[i].name)+": "+std::to_string(n)+" distinct, inside "+std::to_string(inside)+", holding "+std::to_string(holds)+o.str()+"\n").c_str());}
+        std::ostringstream o;for(size_t k=0;k<keys.size();++k)o<<" key"<<k<<" 0x"<<std::hex<<keys[k]<<std::dec;note(("LPREDIRECT seen keys (actor, entity, AI per member):"+o.str()+"\n").c_str());
     }
     // Every member's actor, entity and AI as keys of the watched group's stand-in (members realized later join).
     void lpRegister(){

@@ -36,12 +36,14 @@ constexpr uint32_t NoActor=0x1fffff;
 constexpr uint64_t EntityPosition=0xc8,ComponentOwner=0x48,WeaponBaseOffset=0x50;
 // How an entry's `this` names the thing registered: itself (an AI or an actor), a component's owner entity
 // (*(this + 0x48)), or a weapon component's secondary base (this - 0x50 is the component).
-enum class Owner : uint8_t {Self,Component,WeaponBase};
-struct Slot {const char* name;uint64_t slot,fn;Owner owner;};
+enum class Owner : uint8_t {Self,Component,WeaponBase,Field};   // Field: *(this + Slot::off)
+struct Slot {const char* name;uint64_t slot,fn;Owner owner;uint64_t off=0;};
 constexpr std::array<Slot,9> Slots{{
     {"ai",0x3e118e0,0x2e6ae80,Owner::Self},             // DSAIIndividual vt 0x3e11880 + 0x60 (live: called once in 45 s)
     {"ai+18",0x3e118f8,0x22edb80,Owner::Self},          // + 0x18: the sensors (visual filter stack, live 2026-11-27)
-    {"ai+198",0x3e11a18,0x2e828c0,Owner::Self},         // + 0x198: the HTN planner (PlayerInfo, GroupMuleCombat daemons)
+    // + 0x198: the HTN planner (PlayerInfo, GroupMuleCombat daemons). Live lp12: called on three other objects per MULE,
+    // each holding the MULE's AI at +0x180 (never on the AI itself).
+    {"ai+198",0x3e11a18,0x2e828c0,Owner::Field,0x180},
     {"mule+e0",0x3db7158,0x2ae1c70,Owner::Self},        // DSMuleGameActor vt + 0xe0
     {"mule+e8",0x3db7160,0x2add790,Owner::Self},        // DSMuleGameActor vt + 0xe8
     {"mulecp+e8",0x3dbe878,0x2b60cc0,Owner::Self},      // DSMuleCPGameActor vt + 0xe8
@@ -64,12 +66,13 @@ private:
     std::atomic<size_t> used_{0};
 };
 // The key an entry's `this` names (read: an 8-byte read that may fail).
-template<class Read> uint64_t keyOf(Owner o,uint64_t self,const Read& read){
+template<class Read> uint64_t keyOf(Owner o,uint64_t self,const Read& read,uint64_t off=0){
     uint64_t v=0;
     switch(o){
     case Owner::Self:return self;
     case Owner::Component:return read(self+ComponentOwner,v)?v:0;
-    case Owner::WeaponBase:return self>WeaponBaseOffset&&read(self-WeaponBaseOffset+ComponentOwner,v)?v:0;}
+    case Owner::WeaponBase:return self>WeaponBaseOffset&&read(self-WeaponBaseOffset+ComponentOwner,v)?v:0;
+    case Owner::Field:return read(self+off,v)?v:0;}
     return 0;
 }
 // A per-thread stack of wrapped calls. push: the call is wrapped (its return address and the context before it kept);
@@ -98,6 +101,12 @@ struct Stats {
     std::atomic<uint64_t> lookups{0},typed{0},overflows{0};
 };
 Stats& stats();
+// Lab sampling: the distinct `this` values each slot was called with (up to SeenMax per slot, first come), to find how
+// an entry's object relates to a registered AI when a slot never matches.
+constexpr size_t SeenMax=512;
+struct Seen {std::array<std::array<std::atomic<uint64_t>,SeenMax>,Slots.size()> v{};std::atomic<bool> on{false};};
+Seen& seen();
+void see(size_t slot,uint64_t self);   // lock-free insert (hash, linear probing); ignored when full or off
 Table& table();
 uint32_t tlsIndex();   // 0xffffffff before install
 
@@ -118,8 +127,9 @@ uint64_t gameThreadContext();   // this thread's context (test)
 
 // Lab: `lpredirect GROUP|last BODY STAMP` (members of a registry group chase body BODY of the last targetinfo),
 // `lpredirect watch GROUP|last BODY STAMP` (the same distances logged, nothing redirected: the control),
+// `lpredirect sample STAMP` (start sampling every slot's `this`), `lpredirect seen STAMP` (relate them to the keys),
 // `lpredirect off STAMP`, `lpredirect STAMP` (counters).
-struct Ask {enum Kind {Status,On,Off,Watch} kind=Status;uint32_t group=0;bool last=false;size_t body=0;};
+struct Ask {enum Kind {Status,On,Off,Watch,Sample,Seen} kind=Status;uint32_t group=0;bool last=false;size_t body=0;};
 std::optional<Ask> parse(const std::string&,const std::string& stamp);
 std::string describeStats();
 }

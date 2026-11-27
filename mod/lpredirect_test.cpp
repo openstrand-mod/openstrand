@@ -32,6 +32,7 @@ static void portable(){
     CHECK(lp::keyOf(lp::Owner::Self,77,rd)==77);
     CHECK(lp::keyOf(lp::Owner::Component,uint64_t(comp),rd)==0xabc);
     CHECK(lp::keyOf(lp::Owner::WeaponBase,uint64_t(comp)+lp::WeaponBaseOffset,rd)==0xabc);
+    {uint64_t holder[0x40]{};holder[0x180/8]=0xdef;CHECK(lp::keyOf(lp::Owner::Field,uint64_t(holder),rd,0x180)==0xdef);}
     // Frames: push/pop in order, overflow refused and counted.
     lp::Frames f;CHECK(f.push(1,10)&&f.push(2,20));auto a=f.pop();CHECK(a.ret==2&&a.prev==20);a=f.pop();CHECK(a.ret==1&&a.prev==10);
     for(size_t i=0;i<lp::MaxDepth;++i)CHECK(f.push(i,i));
@@ -51,6 +52,10 @@ static void portable(){
     auto s=lp::parse("lpredirect 12 1 S1","S1");CHECK(s&&s->kind==lp::Ask::On&&s->group==12&&s->body==1&&!s->last);
     s=lp::parse("lpredirect last 0 S1","S1");CHECK(s&&s->kind==lp::Ask::On&&s->last&&s->body==0);
     s=lp::parse("lpredirect watch 12 1 S1","S1");CHECK(s&&s->kind==lp::Ask::Watch&&s->group==12&&s->body==1);
+    s=lp::parse("lpredirect sample S1","S1");CHECK(s&&s->kind==lp::Ask::Sample);
+    s=lp::parse("lpredirect seen S1","S1");CHECK(s&&s->kind==lp::Ask::Seen);
+    {lp::see(0,5);CHECK(!lp::seen().v[0][0].load());lp::seen().on=true;for(int k=0;k<3;++k){lp::see(0,0x1000);lp::see(0,0x2000);}
+     size_t n=0;for(auto& x:lp::seen().v[0])n+=x.load()!=0;CHECK(n==2);lp::seen().on=false;for(auto& x:lp::seen().v[0])x=0;}
     s=lp::parse("lpredirect off S1","S1");CHECK(s&&s->kind==lp::Ask::Off);
     s=lp::parse("lpredirect S1","S1");CHECK(s&&s->kind==lp::Ask::Status);
     CHECK(!lp::parse("lpredirect 12 1 S2","S1")&&!lp::parse("lpredirect 0 1 S1","S1")&&!lp::parse("lpredirect 12 x S1","S1")&&!lp::parse("lpredirectx S1","S1"));
@@ -107,8 +112,10 @@ static void windows(bool expansion){
     // The stand-in and the owners: slot 0 (Self) and slots 4..6 (component kinds) registered, slot 1's `this` not.
     static FakePlayer standin;std::memcpy(standin.b,players[0].b,sizeof standin.b);
     const uint64_t entity=0x5550000;uint64_t comp[16]{};comp[lp::ComponentOwner/8]=entity;
+    static uint64_t holder[lp::Slots.size()][0x40];   // a Field slot's object: the registered AI at its offset
     constexpr size_t Unregistered=5;   // a Self slot whose `this` is not in the table (slot 1 is the nested one)
     for(size_t i=0;i<lp::Slots.size();++i){const auto o=lp::Slots[i].owner;
+        if(o==lp::Owner::Field){holder[i][lp::Slots[i].off/8]=0x4440000;self[i]=uint64_t(holder[i]);continue;}
         self[i]=o==lp::Owner::Component?uint64_t(comp):o==lp::Owner::WeaponBase?uint64_t(comp)+lp::WeaponBaseOffset:i==1?0xdead:i==Unregistered?0x7770000:0x4440000;}
     lp::table().add(0x4440000,uint64_t(&standin));lp::table().add(entity,uint64_t(&standin));
     const uint64_t P=uint64_t(&players[0]),S=uint64_t(&standin);

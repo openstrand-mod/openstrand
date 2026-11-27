@@ -43,6 +43,14 @@ void fill(uint8_t* b,const uint8_t* real,uint64_t body,const double* at){
 }
 Stats& stats(){static Stats s;return s;}
 Table& table(){static Table t;return t;}
+Seen& seen(){static Seen s;return s;}
+void see(size_t slot,uint64_t self){
+    auto& s=seen();if(!self||!s.on.load(std::memory_order_relaxed))return;
+    auto& v=s.v[slot];size_t h=size_t((self>>4)*0x9e3779b97f4a7c15ull)%SeenMax;
+    for(size_t n=0;n<SeenMax;++n,h=(h+1)%SeenMax){uint64_t cur=v[h].load(std::memory_order_relaxed);
+        if(cur==self)return;
+        if(!cur){if(v[h].compare_exchange_strong(cur,self))return;if(cur==self)return;}}
+}
 
 // ---- thunk bytes ----
 namespace {
@@ -145,8 +153,8 @@ Frames* frames(){
     return f;
 }
 uint64_t enterHook(uint64_t self,uint64_t ret,uint32_t index){
-    auto& s=stats();s.calls[index].fetch_add(1,std::memory_order_relaxed);
-    const uint64_t key=keyOf(Slots[index].owner,self,[](uint64_t a,uint64_t& v){if(a<0x10000)return false;v=*reinterpret_cast<const uint64_t*>(a);return true;});
+    auto& s=stats();s.calls[index].fetch_add(1,std::memory_order_relaxed);see(index,self);
+    const uint64_t key=keyOf(Slots[index].owner,self,[](uint64_t a,uint64_t& v){if(a<0x10000)return false;v=*reinterpret_cast<const uint64_t*>(a);return true;},Slots[index].off);
     const uint64_t standin=table().find(key),cur=getTls(ctxIndex);
     if(!wrap(standin,cur))return 0;
     Frames* f=frames();
@@ -219,6 +227,8 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     if(stamp.empty()||w.empty()||w[0]!="lpredirect"||w.back()!=stamp)return std::nullopt;
     if(w.size()==2)return Ask{};
     if(w.size()==3&&w[1]=="off"){Ask a;a.kind=Ask::Off;return a;}
+    if(w.size()==3&&w[1]=="sample"){Ask a;a.kind=Ask::Sample;return a;}
+    if(w.size()==3&&w[1]=="seen"){Ask a;a.kind=Ask::Seen;return a;}
     Ask a;a.kind=Ask::On;
     if(w.size()==5&&w[1]=="watch"){a.kind=Ask::Watch;w.erase(w.begin()+1);}
     if(w.size()!=4)return std::nullopt;
