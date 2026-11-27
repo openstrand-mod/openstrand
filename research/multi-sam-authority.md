@@ -374,3 +374,35 @@ crash in about fifteen runs. What was measured:
 - **Next:** classify those subsystems (a loop over AIs or groups whose body can be keyed to a member, or global player
   state such as "AIs near the player" lists and attack tokens). Then either wrap the per-AI or per-group loop bodies
   (call-site patches), or recompute their per-AI output for puppets.
+
+### Every DS-specific "who is the player" channel redirected; the fight still follows the porter (2026-11-28)
+
+The global subsystems were classified statically (`research/lpredirect-global-subsystems.md`). Almost all of them are
+non-AI (markers, rain, roads, terrain, effects, lock-on, BT code). Three more "who is the porter" inputs were found and
+redirected live in a puppet context, with no crash:
+
+- **The porter-id getter.** `GameActorManager` vt+0x40 is `0x2f0fe20(mgr, u32* out)`, which reads the global `0x7bfcfc8`.
+  It is called about 15000 times a second. Sources include the MULE actor update, camps, the visual filter and the
+  planner. The live manager's vtable is `0x3e1b408`. `lpredirect id on` makes it answer a fake player id (1) in a
+  context, and the resolver turns id 1 into the body's stand-in actor. Live lp29/lp30: 1284 fake answers in the
+  MULE's context, but nothing ever resolved id 1, so the id is only compared.
+- **The resolver's literal 0.** The camp combat code `0x2b5fa00` resolves id 0 directly. `actor on` covers it: 304
+  replacements.
+- **Camps.** `DSMuleCPGameActor` keeps its MULEs at `CP+0x4c8[CP+0x4c0]`. The nine sampled camps list only the world's
+  pooled MULEs, so a MULE the mod spawns belongs to no camp. Camps do not drive it.
+
+With all of these on, as well as both lookups, the AI and MULE slots, and the seven safe subsystems forced, a follow-mode
+MULE still fights the porter (lp30: `CombatID` 3 then 1, beside him for 45 s). What is left is the engine's generic
+perception and combat (Decima AI, `0x24f..0x2567`). There a stimulus carries its source entity and place directly, with
+no lookup or GameActorID, so a puppet perceives and fights the real porter. Two ways on:
+
+1. **Perception redirect.** In a puppet context, substitute the body for the porter in the stimuli the sensors read
+   (the stimulus source entity and position in the sensor update `0x22ef6e0` / the filter `0x2e5fa40`), or drop the
+   porter's stimuli and inject the body's place as a notice (`0x2e961a0`). This needs the stimulus layout and the
+   generic knowledge's target field traced.
+2. **A non-AI puppet body.** In puppet games, show a MULE body with no AI. Drive it with the authority's places and
+   animation variables, as the other players' Sam bodies are driven. This avoids the engine's single-player AI
+   entirely.
+
+The infrastructure built for this probe (`mod/lpredirect.*`) is lab-only and stays useful for both: it gives
+per-entity contexts, the actor and id stand-ins, and sampling.
