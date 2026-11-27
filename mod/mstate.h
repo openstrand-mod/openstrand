@@ -126,6 +126,10 @@ struct Member {
     // yaw and weapon are not read yet (null).
     std::optional<int64_t> id,muleType,visited,weapon;std::optional<double> yaw;
     std::optional<int64_t> walks,forced,puts;   // the mod's walker counters (see walks, forced, puts above)
+    // A convoy trap's mirror (trapsteer.h, games=all, another game owns it): forced destinations written to the owner's
+    // place, and times put there by the SnapM rule (a live row asserts sync_walks over 0 and sync_puts 0 on the
+    // follower's copy). null: not a mirror.
+    std::optional<int64_t> syncWalks,syncPuts;
 };
 std::string memberLine(const Member&,const Timings&);
 std::string endLine(size_t groups,size_t members);
