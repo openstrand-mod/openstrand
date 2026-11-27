@@ -134,3 +134,12 @@ MULE from engaging its own game's porter while its walk still follows a forced d
 About `0x2ae7da3` (the InCombat notice): it is inside a group update (`rsi` a group: `0x2b231c0`, `0x2b2b310`,
 `0x2b24150`, `0x2b22020` called in turn). The block before it tests actor `+0xea4` bit 3 and whether the porter is in
 a vehicle (`+0x8b0`); it is per group, not a per-AI gate (from-disassembly).
+
+### Live: IsDummyAi does not stop a MULE's fight (2026-11-27)
+
+A follow-mode MULE spawned 50 m from the porter had the `IsDummyAi` byte of its AI resource (`*(AI+0x40)+0xb8`, shared
+by its kind) set 4 s later. It still walked to the porter (`Move` 1, `Speed` 1, 0.6 m away after 20 s) and fought him:
+`Posture_Alert` 1, `CombatID` 3 then 1, and the picture shows it hitting a crouched Sam. The byte was restored after.
+So a MULE's engagement is not only in the AI update that byte gates; the MULE actor code (agy's sequence flag
+`0x2b2fa40`, and the local-player lookups outside the AI update) is next. Until one of them pacifies an awake copy,
+puppets stay asleep and slide.
