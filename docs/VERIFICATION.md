@@ -1272,7 +1272,7 @@ Reference: [spawn registry](reference/features/spawn-registry.md).
 > **2026-11-27, live, one copy.** A following member that stands is started on a walk (the group's own path) before it
 > is placed: MULE follow 4 of 4 with 1.1-4.3 m to the porter and 0 placements (`puts`). Route and hold members keep the
 > earlier rule. A route member whose game patrol gives no node on the mod's path is steered after 5 s instead of 30 s:
-> MULE route was 3 of 7 before (a member's `visited` unread at the end), 4 of 4 after (visited 2-3); soldier route 4 of
+> MULE route passed 5 of 11 before (a member's `visited` unread at the end), 4 of 4 after (visited 2-3); soldier route 4 of
 > 4. The full matrix split over two PCs: 71 of 75 in 22 min, the desktop 57 of 57; the four failures were soldier rows
 > on the laptop (ready in 2.1-5.6 s), which now run on the desktop. Result: passed.
 
