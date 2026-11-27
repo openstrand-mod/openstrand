@@ -184,8 +184,9 @@ uint64_t gameThreadContext();   // this thread's context (test)
 // `lpredirect watch GROUP|last BODY STAMP` (the same distances logged, nothing redirected: the control),
 // `lpredirect sample STAMP` (start sampling every slot's `this`), `lpredirect seen STAMP` (relate them to the keys),
 // `lpredirect actor on|off STAMP` (the porter's GameActor id resolves to the body's stand-in actor in a context),
-// `lpredirect scan STAMP` (where the watched members hold the porter), `lpredirect id on|off STAMP` (the porter-id getter), `lpredirect blind on|off STAMP` (the visual filter), `lpredirect force NAME|all on|off STAMP` (ForcedFns), `lpredirect free on|off STAMP` (the watched group is not steered by the mod), `lpredirect off STAMP`, `lpredirect STAMP`.
-struct Ask {enum Kind {Status,On,Off,Watch,Sample,Seen,ActorOn,ActorOff,FreeOn,FreeOff,ForceOn,ForceOff,IdOn,IdOff,BlindOn,BlindOff,Scan} kind=Status;std::string name;uint32_t group=0;bool last=false;size_t body=0;};
+// `lpredirect scan STAMP` (where the watched members hold the porter), `lpredirect swap on|off STAMP` (their AI+0x30
+// entity list: the porter's entry written as the body's each tick), `lpredirect id on|off STAMP` (the porter-id getter), `lpredirect blind on|off STAMP` (the visual filter), `lpredirect force NAME|all on|off STAMP` (ForcedFns), `lpredirect free on|off STAMP` (the watched group is not steered by the mod), `lpredirect off STAMP`, `lpredirect STAMP`.
+struct Ask {enum Kind {Status,On,Off,Watch,Sample,Seen,ActorOn,ActorOff,FreeOn,FreeOff,ForceOn,ForceOff,IdOn,IdOff,BlindOn,BlindOff,Scan,SwapOn,SwapOff} kind=Status;std::string name;uint32_t group=0;bool last=false;size_t body=0;};
 std::optional<Ask> parse(const std::string&,const std::string& stamp);
 std::string describeStats();
 }

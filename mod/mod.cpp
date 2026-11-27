@@ -2302,6 +2302,7 @@ struct Runtime final:ds::Transport {
     // refreshed each tick; members' distances to the porter and the body are logged 1, 5, 10 and 20 s after.
     struct LpStandin {uint64_t body=0;uint8_t* block=nullptr;};
     uint8_t* lpActorBlock=nullptr;size_t lpActorCopied=0;uint64_t lpActorBody=0;   // the porter's GameActor copy for the body (lpredirect actor on)
+    bool lpSwap=false;uint64_t lpSwaps=0;   // lpredirect swap on: AI+0x30 list entries naming the porter written as the body
     bool lpFreeSteer=false;   // lpredirect free on: the watched group's members are not steered by leashGroups (their own AI)
     std::vector<LpStandin> lpStandins;
     struct LpWatch {uint32_t group=0;uint64_t body=0,standin=0,since=0,registerAt=0;bool redirect=false;std::vector<uint64_t> actors;unsigned told=0;};std::optional<LpWatch> lpWatch;
@@ -2322,6 +2323,7 @@ struct Runtime final:ds::Transport {
         if(ask.kind==lp::Ask::Sample){lp::seen().on=true;say("sampling every slot's `this` (up to "+std::to_string(lp::SeenMax)+" each)");return;}
         if(ask.kind==lp::Ask::Seen){lpSeen();return;}
         if(ask.kind==lp::Ask::Scan){lpScan();return;}
+        if(ask.kind==lp::Ask::SwapOn||ask.kind==lp::Ask::SwapOff){lpSwap=ask.kind==lp::Ask::SwapOn;lpSwaps=0;say(std::string("swap ")+(lpSwap?"on: the porter's entry in each member's AI+0x30 list becomes the body's, every tick":"off"));return;}
         if(ask.kind==lp::Ask::FreeOn||ask.kind==lp::Ask::FreeOff){lpFreeSteer=ask.kind==lp::Ask::FreeOn;say(std::string("free ")+(lpFreeSteer?"on: the watched group's members are left to their own AI":"off: steered as their options say"));return;}
         if(ask.kind==lp::Ask::ForceOn||ask.kind==lp::Ask::ForceOff){
             if(!lp::installed()||lpStandins.empty()){say("force refused: run lpredirect GROUP BODY first (installs, makes the stand-in)");return;}
@@ -2454,6 +2456,10 @@ struct Runtime final:ds::Transport {
         if(lpActorBlock&&lpActorBody)if(const auto at=lpPlace(lpActorBody))std::memcpy(lpActorBlock+lp::ActorPlace,at->data(),24);
         if(!lpWatch)return;auto& w=*lpWatch;
         if(now>=w.registerAt){w.registerAt=now+500;lpRegister();}
+        if(lpSwap&&w.redirect){const uint64_t E=anchorNow().entity;const auto poke=mod::mulegoal::nativePoke();
+            for(auto a:w.actors){const auto c=mod::mulegoal::read(*sampler,sampler->base,a);uint64_t list=0;
+                if(!c.ai||!*c.ai||!sampler->read(*c.ai+0x30,&list,8)||!list)continue;std::array<uint64_t,16> it{};if(!sampler->read(list,it.data(),sizeof it))continue;
+                for(size_t k=0;k<it.size();++k)if(it[k]==E){const uint64_t b=w.body;if(poke(list+8*k,&b,8)&&lpSwaps++%200==0)note(("LPREDIRECT swap: AI+0x30 list entry "+std::to_string(k)+" of actor "+mod::bosstrap::hexText(a)+" porter -> body ("+std::to_string(lpSwaps)+" so far)\n").c_str());}}}
         static constexpr uint64_t marks[]{1000,5000,10000,15000,20000,30000,45000};constexpr unsigned N=sizeof marks/sizeof marks[0];
         if(w.told>=N||now-w.since<marks[w.told])return;
         const auto porter=lpPlace(anchorNow().entity),body=lpPlace(w.body);
