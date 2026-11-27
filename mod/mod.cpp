@@ -2321,6 +2321,7 @@ struct Runtime final:ds::Transport {
         if(ask.kind==lp::Ask::Off){lp::table().clear();lpWatch.reset();say("off: every key removed ("+lp::describeStats()+")");return;}
         if(ask.kind==lp::Ask::Sample){lp::seen().on=true;say("sampling every slot's `this` (up to "+std::to_string(lp::SeenMax)+" each)");return;}
         if(ask.kind==lp::Ask::Seen){lpSeen();return;}
+        if(ask.kind==lp::Ask::Scan){lpScan();return;}
         if(ask.kind==lp::Ask::FreeOn||ask.kind==lp::Ask::FreeOff){lpFreeSteer=ask.kind==lp::Ask::FreeOn;say(std::string("free ")+(lpFreeSteer?"on: the watched group's members are left to their own AI":"off: steered as their options say"));return;}
         if(ask.kind==lp::Ask::ForceOn||ask.kind==lp::Ask::ForceOff){
             if(!lp::installed()||lpStandins.empty()){say("force refused: run lpredirect GROUP BODY first (installs, makes the stand-in)");return;}
@@ -2399,6 +2400,26 @@ struct Runtime final:ds::Transport {
                 if(sampler->read(cp+0x4c0,&n,4)&&n>0&&n<=256&&sampler->read(cp+0x4c8,&arr,8)&&arr){std::vector<uint64_t> it(static_cast<size_t>(std::min(n,8)));sampler->read(arr,it.data(),8*it.size());q<<std::dec<<" MULEs "<<n<<std::hex<<":";for(auto v:it)q<<" 0x"<<v;}
                 else q<<std::dec<<" MULEs "<<n<<" (no list)";
                 note((q.str()+"\n").c_str());}}
+    }
+    // `lpredirect scan`: every qword in a watched member's AI (0x6000 bytes), actor (0x2000), entity (0x1000) and each
+    // component (0x600) that holds the porter: his entity (or + 0x20), his GameActor, the real Player or its status block.
+    void lpScan(){
+        namespace lp=mod::lpredirect;namespace mg=mod::mulegoal;
+        if(!lpWatch){note("LPREDIRECT scan refused: no watched group\n");return;}
+        const uint64_t E=anchorNow().entity,P=lpRealPlayer(),A=lp::actors().porterActor.load();
+        struct Want {uint64_t v;const char* what;};const std::vector<Want> wants{{E,"porter entity"},{E+0x20,"porter entity+0x20"},{A,"porter actor"},{P,"Player"},{P+lp::PlayerStatus,"Player status"},{E+0x38,"porter entity+0x38"}};
+        for(auto a:lpWatch->actors){const auto c=mg::read(*sampler,sampler->base,a);
+            std::vector<std::pair<std::string,std::pair<uint64_t,size_t>>> areas{{"actor",{a,0x2000}}};
+            if(c.entity&&*c.entity)areas.push_back({"entity",{*c.entity,0x1000}});
+            if(c.ai&&*c.ai)areas.push_back({"AI",{*c.ai,0x6000}});
+            if(c.entity&&*c.entity){int32_t n=0;uint64_t arr=0;
+                if(sampler->read(*c.entity+mg::ComponentCount,&n,4)&&n>0&&n<=int32_t(mg::MaxComponents)&&sampler->read(*c.entity+mg::ComponentArray,&arr,8)&&arr)
+                    for(int32_t i=0;i<n;++i){uint64_t comp=0,vt=0;if(sampler->read(arr+8*uint64_t(i),&comp,8)&&comp&&sampler->read(comp,&vt,8)){std::ostringstream o;o<<"comp"<<i<<"(vt image+0x"<<std::hex<<(vt-sampler->base)<<")";areas.push_back({o.str(),{comp,0x600}});}}}
+            size_t hits=0;
+            for(const auto& [name,ar]:areas){std::vector<uint64_t> q(ar.second/8);
+                for(size_t off=0;off<ar.second;off+=0x200){const size_t n=std::min<size_t>(0x200,ar.second-off);if(!sampler->read(ar.first+off,reinterpret_cast<uint8_t*>(q.data())+off,n))std::memset(reinterpret_cast<uint8_t*>(q.data())+off,0,n);}
+                for(size_t j=0;j<q.size();++j)for(const auto& w:wants)if(w.v&&q[j]==w.v){++hits;std::ostringstream o;o<<"LPREDIRECT scan actor "<<mod::bosstrap::hexText(a)<<" "<<name<<" 0x"<<std::hex<<ar.first<<"+0x"<<8*j<<std::dec<<" = "<<w.what<<"\n";note(o.str().c_str());}}
+            note(("LPREDIRECT scan actor "+mod::bosstrap::hexText(a)+": "+std::to_string(hits)+" hit(s) in "+std::to_string(areas.size())+" areas\n").c_str());}
     }
     // Every member's actor, entity and AI as keys of the watched group's stand-in (members realized later join).
     void lpRegister(){

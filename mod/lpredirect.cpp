@@ -334,6 +334,7 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     if(stamp.empty()||w.empty()||w[0]!="lpredirect"||w.back()!=stamp)return std::nullopt;
     if(w.size()==2)return Ask{};
     if(w.size()==3&&w[1]=="off"){Ask a;a.kind=Ask::Off;return a;}
+    if(w.size()==3&&w[1]=="scan"){Ask a;a.kind=Ask::Scan;return a;}
     if(w.size()==3&&w[1]=="sample"){Ask a;a.kind=Ask::Sample;return a;}
     if(w.size()==3&&w[1]=="seen"){Ask a;a.kind=Ask::Seen;return a;}
     if(w.size()==4&&w[1]=="actor"&&(w[2]=="on"||w[2]=="off")){Ask a;a.kind=w[2]=="on"?Ask::ActorOn:Ask::ActorOff;return a;}
