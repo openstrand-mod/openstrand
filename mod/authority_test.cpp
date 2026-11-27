@@ -27,6 +27,14 @@ struct World {
     bool agree(uint64_t who) const {for(const auto& x:t)if(x.of(Key)!=who)return false;return true;}
     int owners() const {int n=0;for(int g=0;g<3;++g)n+=t[g].mine(Key,ids[g]);return n;}
 };
+// A game that does not see the authority's Sam (not shown there) claims nothing while the authority speaks.
+void unseen(){
+    Table a,b;uint64_t now=10000;a.track(Key,1,now);b.track(Key,1,now);
+    const Vec3 member{0,0,0};const std::vector<Sam> bSees={{2,{5,0,0}}};   // game 2 sees only its own Sam
+    for(int i=0;i<30;++i){now+=200;b.heard(Key,1,0,now);b.decide(Key,member,bSees,2,now);}
+    CHECK(b.of(Key)==1);CHECK(!b.mine(Key,2));
+    now+=StaleMs+400;b.decide(Key,member,bSees,2,now);CHECK(b.mine(Key,2));   // silent: the stale rule still hands it over
+}
 void handover(){
     World w;w.sams={{1,{5,0,0}},{2,{60,0,0}},{3,{-70,0,0}}};
     w.run(20);CHECK(w.agree(1));CHECK(w.owners()==1);
@@ -102,7 +110,7 @@ void parsing(){
 }
 }
 int main(){
-    handover();hysteresis();tie();stale();farAway();pinned();wire();puppet();parsing();
+    unseen();handover();hysteresis();tie();stale();farAway();pinned();wire();puppet();parsing();
     if(failures){std::fprintf(stderr,"authority: %d failure(s)\n",failures);return 1;}
     std::puts("authority: dynamic authority over trap members holds (3 games)");
     return 0;

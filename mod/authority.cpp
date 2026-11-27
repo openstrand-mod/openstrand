@@ -46,8 +46,14 @@ Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vecto
         return Why::None;}
 #endif
     if(!place)return Why::None;
-    double current=std::numeric_limits<double>::infinity();
-    for(const auto& s:sams)if(s.player==e.player)current=dist(s);
+    double current=std::numeric_limits<double>::infinity();bool seen=false;
+    for(const auto& s:sams)if(s.player==e.player){current=dist(s);seen=true;}
+#ifndef MUTANT_AUTHORITY_UNSEEN_TAKES
+    // The authority still speaks but its Sam is not among ours (not shown here: far, or not yet): nobody knows it is
+    // farther, so no claim; a silent one is replaced above. Live 2026-11-27: each game took a soldier from the other
+    // whose Sam it did not show, 15 times in 30 s.
+    if(!seen&&e.player!=self){e.candidate=0;return Why::None;}
+#endif
     const Sam* best=nullptr;
     for(const auto& s:sams){
 #ifndef MUTANT_AUTHORITY_FAR_TAKES
