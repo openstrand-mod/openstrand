@@ -2300,6 +2300,7 @@ struct Runtime final:ds::Transport {
     // components look up the local player; `lpredirect off`; `lpredirect` prints the counters. The stand-in Players are
     // refreshed each tick; members' distances to the porter and the body are logged 1, 5, 10 and 20 s after.
     struct LpStandin {uint64_t body=0;uint8_t* block=nullptr;};
+    uint8_t* lpActorBlock=nullptr;size_t lpActorCopied=0;uint64_t lpActorBody=0;   // the porter's GameActor copy for the body (lpredirect actor on)
     std::vector<LpStandin> lpStandins;
     struct LpWatch {uint32_t group=0;uint64_t body=0,standin=0,since=0,registerAt=0;bool redirect=false;std::vector<uint64_t> actors;unsigned told=0;};std::optional<LpWatch> lpWatch;
     uint64_t lpRealPlayer(){
@@ -2318,6 +2319,17 @@ struct Runtime final:ds::Transport {
         if(ask.kind==lp::Ask::Off){lp::table().clear();lpWatch.reset();say("off: every key removed ("+lp::describeStats()+")");return;}
         if(ask.kind==lp::Ask::Sample){lp::seen().on=true;say("sampling every slot's `this` (up to "+std::to_string(lp::SeenMax)+" each)");return;}
         if(ask.kind==lp::Ask::Seen){lpSeen();return;}
+        if(ask.kind==lp::Ask::ActorOff){lp::actors().replace=false;say("actor off: the porter's id resolves to his own actor ("+lp::describeStats()+")");return;}
+        if(ask.kind==lp::Ask::ActorOn){auto& a=lp::actors();const uint64_t real=a.porterActor.load();
+            if(!lp::installed()||!real||!lpWatch||!lpWatch->redirect){say("actor on refused: "+std::string(!lp::installed()?"not installed":!real?"the porter's actor id is not learned yet":"no redirected group"));return;}
+            if(!lpActorBlock){lpActorBlock=newParamPool(0x1000);if(!lpActorBlock){say("actor on refused: no memory");return;}   // never freed
+                size_t n=0;for(size_t want:{size_t(0x800),size_t(0x400),size_t(0x200)})if(sampler->read(real,lpActorBlock,want)){n=want;break;}
+                if(!n){say("actor on refused: the porter's actor is unreadable");return;}
+                lpActorCopied=n;}
+            const uint64_t weak=lpWatch->body+0x20;std::memcpy(lpActorBlock+lp::ActorEntityWeak,&weak,8);
+            if(const auto at=lpPlace(lpWatch->body))std::memcpy(lpActorBlock+lp::ActorPlace,at->data(),24);
+            lpActorBody=lpWatch->body;a.standin=uint64_t(lpActorBlock);a.replace=true;
+            std::ostringstream o;o<<"actor on: porter id 0x"<<std::hex<<a.porterId.load()<<" actor 0x"<<real<<" -> stand-in 0x"<<uint64_t(lpActorBlock)<<std::dec<<" ("<<lpActorCopied<<" bytes copied), body entity "<<mod::bosstrap::hexText(lpActorBody);say(o.str());return;}
         if(!(config.puppetProbe&&!cargoCommand.empty())){say("refused: needs puppet_probe (the lab's command files)");return;}
         if(ask.body>=targetBodies.size()){say("refused: no body "+std::to_string(ask.body)+" in the last targetinfo (run targetinfo first)");return;}
         uint32_t key=ask.group;
@@ -2333,6 +2345,7 @@ struct Runtime final:ds::Transport {
             const auto t=lp::gameTargets(sampler->base);std::array<uint64_t,lp::Slots.size()> fns{};for(size_t i=0;i<fns.size();++i)fns[i]=sampler->base+lp::Slots[i].fn;
             if(auto why=lp::verify(t,fns);!why.empty()){say("refused: "+why);return;}
             try{lp::install(t);}catch(const std::exception& e){say(std::string("refused: install failed: ")+e.what());return;}
+            lp::actors().porterWeak=anchorNow().entity+0x20;   // the porter's actor holds his entity + 0x20 at +0x68 (mule_goal.h)
             say("installed (TLS index "+std::to_string(lp::tlsIndex())+", game thread "+std::to_string(currentThread())+")");}
         LpStandin* st=nullptr;for(auto& x:lpStandins)if(x.body==body)st=&x;
         if(!st){if(lpStandins.size()>=lp::MaxStandins){say("refused: stand-ins full");return;}
@@ -2373,6 +2386,7 @@ struct Runtime final:ds::Transport {
     void tickLpRedirect(uint64_t now){
         namespace lp=mod::lpredirect;if(!sampler)return;
         if(lp::installed())for(auto& s:lpStandins){const auto at=lpPlace(s.body);lp::refresh(s.block,s.body,at?at->data():nullptr);}
+        if(lpActorBlock&&lpActorBody)if(const auto at=lpPlace(lpActorBody))std::memcpy(lpActorBlock+lp::ActorPlace,at->data(),24);
         if(!lpWatch)return;auto& w=*lpWatch;
         if(now>=w.registerAt){w.registerAt=now+500;lpRegister();}
         static constexpr uint64_t marks[]{1000,5000,10000,15000,20000,30000,45000};constexpr unsigned N=sizeof marks/sizeof marks[0];

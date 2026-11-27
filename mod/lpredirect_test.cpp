@@ -48,6 +48,11 @@ static void portable(){
     uint32_t veh=0;std::memcpy(&veh,b.data()+lp::PlayerStatus+lp::StatusVehicle,4);CHECK(veh==lp::NoActor);
     CHECK(b[0]==0x5a&&b[lp::PlayerGameSize-1]==0x5a);
     const double at2[3]{9,8,7};lp::refresh(b.data(),0x99,at2);std::memcpy(&e,b.data()+lp::PlayerEntity,8);std::memcpy(p,b.data()+lp::PlayerPosition,24);CHECK(e==0x99&&p[2]==7);
+    // the resolver's decision: only in a context, only the porter's id once learned, only when switched on
+    {auto& a=lp::actors();CHECK(lp::resolveBefore(7,true)==0);a.porterWeak=0x9020;lp::resolveAfter(7,0x5000,0x1234);CHECK(a.porterId==lp::NoId);
+     lp::resolveAfter(7,0x5000,0x9020);CHECK(a.porterId==7&&a.porterActor==0x5000);lp::resolveAfter(8,0x6000,0x9020);CHECK(a.porterId==7);
+     a.standin=0xabc0;CHECK(lp::resolveBefore(7,true)==0);a.replace=true;CHECK(lp::resolveBefore(7,true)==0xabc0&&lp::resolveBefore(7,false)==0&&lp::resolveBefore(8,true)==0);
+     CHECK(a.replaced==1&&a.porterHits==2);a.replace=false;a.standin=0;a.porterId=lp::NoId;a.porterWeak=0;a.porterActor=0;}
     // parse
     auto s=lp::parse("lpredirect 12 1 S1","S1");CHECK(s&&s->kind==lp::Ask::On&&s->group==12&&s->body==1&&!s->last);
     s=lp::parse("lpredirect last 0 S1","S1");CHECK(s&&s->kind==lp::Ask::On&&s->last&&s->body==0);
@@ -57,6 +62,7 @@ static void portable(){
     {lp::see(0,5);CHECK(!lp::seen().v[0][0].load());lp::seen().on=true;for(int k=0;k<3;++k){lp::see(0,0x1000);lp::see(0,0x2000);}
      size_t n=0;for(auto& x:lp::seen().v[0])n+=x.load()!=0;CHECK(n==2);lp::seen().on=false;for(auto& x:lp::seen().v[0])x=0;}
     s=lp::parse("lpredirect off S1","S1");CHECK(s&&s->kind==lp::Ask::Off);
+    s=lp::parse("lpredirect actor on S1","S1");CHECK(s&&s->kind==lp::Ask::ActorOn);s=lp::parse("lpredirect actor off S1","S1");CHECK(s&&s->kind==lp::Ask::ActorOff);
     s=lp::parse("lpredirect S1","S1");CHECK(s&&s->kind==lp::Ask::Status);
     CHECK(!lp::parse("lpredirect 12 1 S2","S1")&&!lp::parse("lpredirect 0 1 S1","S1")&&!lp::parse("lpredirect 12 x S1","S1")&&!lp::parse("lpredirectx S1","S1"));
     // thunk shapes: the stubs end in the game's own bytes.
@@ -72,15 +78,17 @@ static uint8_t* pm=nullptr;   // count at +0x38, list at +0x40, typed cache at +
 static uint64_t playerList[2];
 using LookupFn=uint64_t(*)(uint64_t,uint32_t);using TypedFn=uint64_t(*)(uint64_t,const uint32_t*);
 static LookupFn lookup=nullptr;static TypedFn typed=nullptr;
+using ResolveFn=uint64_t(*)(uint64_t,uint32_t);static ResolveFn resolve=nullptr;static uint64_t actorTable[4];   // the fake resolver: table[id]
 static uint64_t fakeSlots[lp::Slots.size()];
 static const uint32_t localSel[6]{0,1,2,0,0,0},otherSel[6]{1,1,2,0,0,0};
 using UpdateFn=double(*)(uint64_t,double,uint64_t,uint64_t,uint64_t,uint64_t);
-struct Seen {uint64_t in0=0,in1=0,inTyped=0,inOtherTyped=0,afterNested=0,nested=0,thread=0;double dt=0;uint64_t a3=0,a4=0,a5=0,a6=0;};
+struct Seen {uint64_t in0=0,in1=0,inTyped=0,inOtherTyped=0,afterNested=0,nested=0,thread=0,actor2=0,actor3=0;double dt=0;uint64_t a3=0,a4=0,a5=0,a6=0;};
 static Seen seen[lp::Slots.size()];
 static uint64_t self[lp::Slots.size()];
 // A fake update: what the lookups give inside, its arguments as received; slot 0 nests slot 1 (unregistered `this`).
 template<size_t I> __attribute__((noinline)) double update(uint64_t me,double dt,uint64_t a3,uint64_t a4,uint64_t a5,uint64_t a6){
     auto& s=seen[I];s.dt=dt;s.a3=a3;s.a4=a4;s.a5=a5;s.a6=a6;(void)me;
+    s.actor2=resolve(uint64_t(actorTable),2);s.actor3=resolve(uint64_t(actorTable),3);
     s.in0=lookup(uint64_t(pm),0);s.in1=lookup(uint64_t(pm),1);s.inTyped=typed(uint64_t(pm),localSel);s.inOtherTyped=typed(uint64_t(pm),otherSel);
     if(I==0){auto f=reinterpret_cast<UpdateFn>(fakeSlots[1]);f(0xdead,0.5,1,2,3,4);s.nested=seen[1].in0;s.afterNested=lookup(uint64_t(pm),0);
         std::thread([&]{s.thread=lookup(uint64_t(pm),0);}).join();}
@@ -102,10 +110,17 @@ static void windows(bool expansion){
     uint8_t* ty=exec(0x100);std::memset(ty,0xcc,0x100);std::memcpy(ty,lp::TypedBytes.data(),13);
     const uint8_t rest[]{0x75,0x0a,0x48,0x8b,0x41,0x48,0x48,0x83,0xc4,0x20,0x5f,0xc3,0x31,0xc0,0x48,0x83,0xc4,0x20,0x5f,0xc3};std::memcpy(ty+13,rest,sizeof rest);
     typed=reinterpret_cast<TypedFn>(ty);
+    // A resolver with the game's prologue: table[id] (rcx the table).
+    uint8_t* rs=exec(0x100);std::memset(rs,0xcc,0x100);std::memcpy(rs,lp::ResolveBytes.data(),14);
+    const uint8_t rbody[]{0x48,0x83,0xec,0x20,0x89,0xd0,0x48,0x8b,0x04,0xc1,0x48,0x83,0xc4,0x20,0x41,0x5e,0x5f,0x5e,0x48,0x8b,0x5c,0x24,0x10,0x48,0x8b,0x6c,0x24,0x18,0xc3};
+    std::memcpy(rs+14,rbody,sizeof rbody);resolve=reinterpret_cast<ResolveFn>(rs);
+    static uint64_t porterActor[0x20]{},otherActor[0x20]{};porterActor[lp::ActorEntityWeak/8]=0x7020;otherActor[lp::ActorEntityWeak/8]=0x8020;
+    actorTable[2]=uint64_t(otherActor);actorTable[3]=uint64_t(porterActor);
+    CHECK(resolve(uint64_t(actorTable),3)==uint64_t(porterActor));
     CHECK(lookup(uint64_t(pm),0)==uint64_t(&players[0])&&lookup(uint64_t(pm),1)==uint64_t(&players[1])&&lookup(uint64_t(pm),7)==0);
     CHECK(typed(uint64_t(pm),localSel)==uint64_t(&players[0]));
     std::array<uint64_t,lp::Slots.size()> want{};for(size_t i=0;i<lp::Slots.size();++i){fakeSlots[i]=uint64_t(fns[i]);want[i]=fakeSlots[i];}
-    lp::Targets t;t.lookup=uint64_t(lk);t.typed=uint64_t(ty);t.typedResume=uint64_t(ty+13);for(size_t i=0;i<lp::Slots.size();++i)t.slots[i]=uint64_t(&fakeSlots[i]);
+    lp::Targets t;t.lookup=uint64_t(lk);t.typed=uint64_t(ty);t.typedResume=uint64_t(ty+13);t.resolve=uint64_t(rs);t.resolveResume=uint64_t(rs+14);for(size_t i=0;i<lp::Slots.size();++i)t.slots[i]=uint64_t(&fakeSlots[i]);
     CHECK(lp::verify(t,want).empty());
     lp::install(t);CHECK(lp::installed());CHECK((lp::tlsIndex()>=64)==expansion);
     CHECK(lp::verify(t,want)!="");   // patched now
@@ -120,11 +135,18 @@ static void windows(bool expansion){
     lp::table().add(0x4440000,uint64_t(&standin));lp::table().add(entity,uint64_t(&standin));
     const uint64_t P=uint64_t(&players[0]),S=uint64_t(&standin);
     CHECK(lookup(uint64_t(pm),0)==P);   // outside any update
+    // The porter's actor id learned from a resolve (its +0x68 is the porter's weak pointer); its stand-in on.
+    static uint64_t standinActor[0x20]{};auto& acts=lp::actors();acts.porterWeak=0x7020;
+    CHECK(resolve(uint64_t(actorTable),2)==actorTable[2]&&acts.porterId==lp::NoId);
+    CHECK(resolve(uint64_t(actorTable),3)==actorTable[3]&&acts.porterId==3&&acts.porterActor==actorTable[3]);
+    acts.standin=uint64_t(standinActor);acts.replace=true;
+    CHECK(resolve(uint64_t(actorTable),3)==actorTable[3]);   // outside a context: the real actor
     for(size_t i=0;i<lp::Slots.size();++i){if(i==1)continue;
         auto f=reinterpret_cast<UpdateFn>(fakeSlots[i]);const double r=f(self[i],0.25,33,44,55,66);
         const bool reg=i!=Unregistered;
         CHECK(r==0.25*2+66);CHECK(seen[i].dt==0.25&&seen[i].a3==33&&seen[i].a4==44&&seen[i].a5==55&&seen[i].a6==66);
         CHECK(seen[i].in0==(reg?S:P));CHECK(seen[i].in1==uint64_t(&players[1]));
+        CHECK(seen[i].actor3==(reg?uint64_t(standinActor):actorTable[3]));CHECK(seen[i].actor2==actorTable[2]);
         CHECK(seen[i].inTyped==(reg?S:P));CHECK(seen[i].inOtherTyped==P);   // otherSel: index 1 of the fake's cache: the cache slot +0x48 (fake reads index 0 only)
         CHECK(lookup(uint64_t(pm),0)==P);}
     CHECK(seen[0].nested==P);        // an unregistered update inside a registered one: the real player
@@ -136,7 +158,9 @@ static void windows(bool expansion){
     CHECK(st.lookups.load()>=6&&st.typed.load()>=5);
     // Unregistered and no context: passed through untouched (not wrapped).
     const auto w3=st.wrapped[Unregistered].load();reinterpret_cast<UpdateFn>(fakeSlots[Unregistered])(0x7770000,1,0,0,0,0);CHECK(st.wrapped[Unregistered].load()==w3);
-    lp::uninstall();CHECK(!lp::installed());CHECK(lp::verify(t,want).empty());
+    // Switched off: the porter's id resolves to the real actor even in a context.
+    acts.replace=false;reinterpret_cast<UpdateFn>(fakeSlots[0])(self[0],0.25,33,44,55,66);CHECK(seen[0].actor3==actorTable[3]);
+    lp::uninstall();CHECK(!lp::installed());CHECK(lp::verify(t,want).empty());CHECK(resolve(uint64_t(actorTable),3)==actorTable[3]);
     CHECK(lookup(uint64_t(pm),0)==P&&lp::table().size()==0);
     std::printf("lpredirect windows: %s\n",lp::describeStats().c_str());
 }

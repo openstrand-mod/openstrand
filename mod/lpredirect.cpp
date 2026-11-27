@@ -44,6 +44,29 @@ void fill(uint8_t* b,const uint8_t* real,uint64_t body,const double* at){
 Stats& stats(){static Stats s;return s;}
 Table& table(){static Table t;return t;}
 Seen& seen(){static Seen s;return s;}
+Actors& actors(){static Actors a;return a;}
+void countId(uint32_t id){
+    auto& a=actors();size_t h=size_t(id*2654435761u)%IdSlots;
+    for(size_t n=0;n<IdSlots;++n,h=(h+1)%IdSlots){uint32_t cur=a.ids[h].load(std::memory_order_relaxed);
+        if(cur==id+1){a.counts[h].fetch_add(1,std::memory_order_relaxed);return;}
+        if(!cur){if(a.ids[h].compare_exchange_strong(cur,id+1)||cur==id+1){a.counts[h].fetch_add(1,std::memory_order_relaxed);return;}}}
+}
+uint64_t resolveBefore(uint32_t id,bool inContext){
+    if(!inContext)return 0;
+    auto& a=actors();a.inContext.fetch_add(1,std::memory_order_relaxed);countId(id);
+    if(id!=a.porterId.load(std::memory_order_relaxed))return 0;
+    a.porterHits.fetch_add(1,std::memory_order_relaxed);
+#ifndef LPREDIRECT_ACTOR_ALWAYS
+    if(!a.replace.load(std::memory_order_relaxed))return 0;
+#endif
+    const uint64_t st=a.standin.load(std::memory_order_acquire);if(st)a.replaced.fetch_add(1,std::memory_order_relaxed);
+    return st;
+}
+void resolveAfter(uint32_t id,uint64_t actor,uint64_t weak){
+    auto& a=actors();if(!actor||a.porterId.load(std::memory_order_relaxed)!=NoId)return;
+    const uint64_t w=a.porterWeak.load(std::memory_order_relaxed);if(!w||weak!=w)return;
+    a.porterActor.store(actor);a.porterId.store(id);
+}
 void see(size_t slot,uint64_t self){
     auto& s=seen();if(!self||!s.on.load(std::memory_order_relaxed))return;
     auto& v=s.v[slot];size_t h=size_t((self>>4)*0x9e3779b97f4a7c15ull)%SeenMax;
@@ -130,7 +153,7 @@ std::vector<uint8_t> postThunk(uint64_t leaveFn){
 }
 
 Targets gameTargets(uint64_t base){
-    Targets t;t.lookup=base+Lookup;t.typed=base+Typed;t.typedResume=base+TypedResume;
+    Targets t;t.lookup=base+Lookup;t.typed=base+Typed;t.typedResume=base+TypedResume;t.resolve=base+Resolve;t.resolveResume=base+ResolveResume;
     for(size_t i=0;i<Slots.size();++i)t.slots[i]=base+Slots[i].slot;
     return t;
 }
@@ -140,7 +163,7 @@ namespace {
 constexpr uint32_t NoIndex=0xffffffff;
 uint32_t ctxIndex=NoIndex,framesIndex=NoIndex;
 uint8_t* code=nullptr;bool on=false;Targets at{};
-std::array<uint8_t,12> savedLookup{};std::array<uint8_t,13> savedTyped{};std::array<uint64_t,Slots.size()> savedSlots{};
+std::array<uint8_t,12> savedLookup{};std::array<uint8_t,13> savedTyped{};std::array<uint8_t,13> savedResolve{};std::array<uint64_t,Slots.size()> savedSlots{};
 // Read straight from the TEB (TlsGetValue would reset the thread's last error); an expansion slot (index >= 64) of a
 // thread that never set one reads 0. Written through TlsSetValue past 64 (it makes the thread's expansion block).
 uint64_t getTls(uint32_t i){
@@ -164,6 +187,13 @@ uint64_t enterHook(uint64_t self,uint64_t ret,uint32_t index){
     if(standin){s.matched[index].fetch_add(1,std::memory_order_relaxed);s.lastTid[index].store(GetCurrentThreadId(),std::memory_order_relaxed);}
     return 1;
 }
+using ResolveFn=uint64_t(*)(uint64_t,uint32_t);ResolveFn resolveOriginal=nullptr;
+uint64_t resolveHook(uint64_t mgr,uint32_t id){
+    if(const uint64_t st=resolveBefore(id,getTls(ctxIndex)!=0))return st;
+    const uint64_t r=resolveOriginal(mgr,id);
+    if(r&&actors().porterId.load(std::memory_order_relaxed)==NoId&&actors().porterWeak.load(std::memory_order_relaxed))resolveAfter(id,r,*reinterpret_cast<const uint64_t*>(r+ActorEntityWeak));
+    return r;
+}
 uint64_t leaveHook(){
     Frames* f=frames();const auto fr=f->pop();
 #ifdef LPREDIRECT_NO_RESTORE
@@ -176,13 +206,14 @@ uint64_t leaveHook(){
 void writeCode(uint64_t a,const void* bytes,size_t n){
     DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(a),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("code cannot be written");
     std::memcpy(reinterpret_cast<void*>(a),bytes,n);VirtualProtect(reinterpret_cast<void*>(a),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(a),n);}
-constexpr size_t LookupAt=0,TypedAt=0x100,PostAt=0x200,EntryAt=0x300,EntryStride=0x100,CodeSize=0x1000;
+constexpr size_t LookupAt=0,TypedAt=0x100,PostAt=0x200,EntryAt=0x300,EntryStride=0x100,ResolveAt=0xf00,CodeSize=0x1000;
 }
 uint32_t tlsIndex(){return ctxIndex;}
 uint64_t gameThreadContext(){return ctxIndex==NoIndex?0:getTls(ctxIndex);}
 std::string verify(const Targets& t,const std::array<uint64_t,Slots.size()>& fns){
     if(std::memcmp(reinterpret_cast<const void*>(t.lookup),LookupBytes.data(),LookupBytes.size()))return "the local-player lookup's bytes differ";
     if(std::memcmp(reinterpret_cast<const void*>(t.typed),TypedBytes.data(),TypedBytes.size()))return "the typed lookup's bytes differ";
+    if(t.resolve&&std::memcmp(reinterpret_cast<const void*>(t.resolve),ResolveBytes.data(),ResolveBytes.size()))return "the actor resolver's bytes differ";
     for(size_t i=0;i<Slots.size();++i)if(*reinterpret_cast<const uint64_t*>(t.slots[i])!=fns[i])return std::string("slot ")+Slots[i].name+" holds another function";
     return {};
 }
@@ -204,6 +235,12 @@ void install(const Targets& t){
     const auto j1=jump(reinterpret_cast<uint64_t>(code+LookupAt),12),j2=jump(reinterpret_cast<uint64_t>(code+TypedAt),13);
     writeCode(t.lookup,j1.data(),12);writeCode(t.typed,j2.data(),13);
     for(size_t i=0;i<Slots.size();++i){const uint64_t fn=reinterpret_cast<uint64_t>(code+EntryAt+i*EntryStride);writeCode(t.slots[i],&fn,8);}
+    if(t.resolve){   // trampoline: the 14 displaced bytes, then jmp [rip] back past them
+        uint8_t* tr=code+ResolveAt;std::memcpy(tr,ResolveBytes.data(),ResolveBytes.size());
+        const uint8_t back[6]{0xff,0x25,0,0,0,0};std::memcpy(tr+14,back,6);std::memcpy(tr+20,&t.resolveResume,8);FlushInstructionCache(GetCurrentProcess(),tr,28);
+        resolveOriginal=reinterpret_cast<ResolveFn>(tr);
+        std::memcpy(savedResolve.data(),reinterpret_cast<const void*>(t.resolve),13);
+        const auto j3=jump(reinterpret_cast<uint64_t>(&resolveHook),13);writeCode(t.resolve,j3.data(),13);}
     at=t;on=true;
 }
 void uninstall(){
@@ -211,6 +248,7 @@ void uninstall(){
     on=false;table().clear();
     for(size_t i=0;i<Slots.size();++i)writeCode(at.slots[i],&savedSlots[i],8);
     writeCode(at.lookup,savedLookup.data(),12);writeCode(at.typed,savedTyped.data(),13);
+    if(at.resolve)writeCode(at.resolve,savedResolve.data(),13);
 }
 bool installed(){return on;}
 #else
@@ -229,6 +267,7 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     if(w.size()==3&&w[1]=="off"){Ask a;a.kind=Ask::Off;return a;}
     if(w.size()==3&&w[1]=="sample"){Ask a;a.kind=Ask::Sample;return a;}
     if(w.size()==3&&w[1]=="seen"){Ask a;a.kind=Ask::Seen;return a;}
+    if(w.size()==4&&w[1]=="actor"&&(w[2]=="on"||w[2]=="off")){Ask a;a.kind=w[2]=="on"?Ask::ActorOn:Ask::ActorOff;return a;}
     Ask a;a.kind=Ask::On;
     if(w.size()==5&&w[1]=="watch"){a.kind=Ask::Watch;w.erase(w.begin()+1);}
     if(w.size()!=4)return std::nullopt;
@@ -241,6 +280,10 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
 std::string describeStats(){
     auto& s=stats();std::ostringstream o;
     o<<"lookups "<<s.lookups.load()<<" typed "<<s.typed.load()<<" overflows "<<s.overflows.load()<<" keys "<<table().size();
+    auto& a=actors();o<<" | resolves in context "<<a.inContext.load()<<" porter id ";
+    if(a.porterId.load()==NoId)o<<"unknown";else o<<"0x"<<std::hex<<a.porterId.load()<<std::dec;
+    o<<" porter hits "<<a.porterHits.load()<<" replaced "<<a.replaced.load()<<(a.replace.load()?" (actor on)":" (actor off)")<<" ids";
+    for(size_t i=0;i<IdSlots;++i)if(const auto id=a.ids[i].load())o<<" 0x"<<std::hex<<(id-1)<<std::dec<<":"<<a.counts[i].load();
     for(size_t i=0;i<Slots.size();++i)o<<" | "<<Slots[i].name<<" calls "<<s.calls[i].load()<<" wrapped "<<s.wrapped[i].load()<<" matched "<<s.matched[i].load()<<" tid "<<s.lastTid[i].load();
     return o.str();
 }

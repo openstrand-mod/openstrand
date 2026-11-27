@@ -52,6 +52,23 @@ constexpr std::array<Slot,9> Slots{{
     {"weaponcb",0x4c126d8,0x2b2d710,Owner::Component},  // DSMuleWeaponComponent callback (-> 0x2b0a460)
 }};
 constexpr size_t MaxKeys=256,MaxStandins=16,MaxDepth=32;
+// The GameActor resolver 0x22fa980(manager, id) (785 callers: the visual filter's stimuli, knowledge, targets). In a
+// puppet context the porter's id may resolve to a stand-in actor (a copy of the porter's GameActor with the body's
+// entity at +0x68 and the body's place at +0x28). The hook learns the porter's id from the first resolve whose actor's
+// +0x68 is the porter's weak entity pointer. Prologue (14 bytes, no rip-relative) copied to a trampoline.
+constexpr uint64_t Resolve=0x22fa980,ResolveResume=0x22fa98e,ActorManagerSlot=0x7bbb8c0,ActorEntityWeak=0x68,ActorPlace=0x28,NoId=0xffffffff;
+constexpr std::array<uint8_t,14> ResolveBytes{{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56}};
+constexpr size_t IdSlots=64;
+struct Actors {
+    std::atomic<uint64_t> porterWeak{0},porterActor{0},standin{0};std::atomic<uint32_t> porterId{NoId};std::atomic<bool> replace{false};
+    std::atomic<uint64_t> inContext{0},porterHits{0},replaced{0};
+    std::array<std::atomic<uint32_t>,IdSlots> ids{};std::array<std::atomic<uint64_t>,IdSlots> counts{};   // ids resolved in a context
+};
+Actors& actors();
+void countId(uint32_t id);
+// The resolver hook's decision and learning, pure (the Windows hook calls these around the original).
+uint64_t resolveBefore(uint32_t id,bool inContext);           // the stand-in to return, or 0: run the original
+void resolveAfter(uint32_t id,uint64_t actor,uint64_t weak);  // weak: *(actor + 0x68) when actor != 0
 
 // What a wrapped entry is mapped to: key -> stand-in. Written by one thread (the mod's), read by every game thread.
 class Table {
@@ -117,7 +134,7 @@ std::vector<uint8_t> entryThunk(uint64_t enterFn,uint32_t index,uint64_t post,ui
 std::vector<uint8_t> postThunk(uint64_t leaveFn);
 
 // Install on explicit addresses (the game: image + RVAs; the test: its own fakes).
-struct Targets {uint64_t lookup=0,typed=0,typedResume=0;std::array<uint64_t,Slots.size()> slots{};};
+struct Targets {uint64_t lookup=0,typed=0,typedResume=0,resolve=0,resolveResume=0;std::array<uint64_t,Slots.size()> slots{};};   // resolve 0: not hooked
 Targets gameTargets(uint64_t base);
 std::string verify(const Targets&,const std::array<uint64_t,Slots.size()>& expectedFns);   // empty: the bytes are the expected ones
 void install(const Targets&);   // throws on failure
@@ -128,8 +145,9 @@ uint64_t gameThreadContext();   // this thread's context (test)
 // Lab: `lpredirect GROUP|last BODY STAMP` (members of a registry group chase body BODY of the last targetinfo),
 // `lpredirect watch GROUP|last BODY STAMP` (the same distances logged, nothing redirected: the control),
 // `lpredirect sample STAMP` (start sampling every slot's `this`), `lpredirect seen STAMP` (relate them to the keys),
+// `lpredirect actor on|off STAMP` (the porter's GameActor id resolves to the body's stand-in actor in a context),
 // `lpredirect off STAMP`, `lpredirect STAMP` (counters).
-struct Ask {enum Kind {Status,On,Off,Watch,Sample,Seen} kind=Status;uint32_t group=0;bool last=false;size_t body=0;};
+struct Ask {enum Kind {Status,On,Off,Watch,Sample,Seen,ActorOn,ActorOff} kind=Status;uint32_t group=0;bool last=false;size_t body=0;};
 std::optional<Ask> parse(const std::string&,const std::string& stamp);
 std::string describeStats();
 }

@@ -1169,7 +1169,7 @@ test: trapsteer-test
 # Per-AI local-player redirect (lpredirect.h): the table, frames, selector, stand-in fill and parser here; the real
 # stubs and thunks on fake game functions on Windows (WSL interop; skipped without it), one mutant per protection.
 LPREDIRECT_SRC = lpredirect_test.cpp lpredirect.cpp
-LPREDIRECT_MUTANTS = LPREDIRECT_ANY_INDEX LPREDIRECT_NO_RESTORE LPREDIRECT_ANY_SELECTOR
+LPREDIRECT_MUTANTS = LPREDIRECT_ANY_INDEX LPREDIRECT_NO_RESTORE LPREDIRECT_ANY_SELECTOR LPREDIRECT_ACTOR_ALWAYS
 build/lpredirect-test: $(LPREDIRECT_SRC) lpredirect.h | build
 	$(CXX) $(FLAGS) $(LPREDIRECT_SRC) -o $@
 lpredirect-test: build/lpredirect-test
