@@ -67,6 +67,10 @@ static void portable(){
     {auto& a=lp::actors();CHECK(lp::porterIdFor(0,true)==0);a.fakeId=true;CHECK(lp::porterIdFor(0,true)==0);a.standin=0xabc0;
      CHECK(lp::porterIdFor(0,true)==lp::FakeId&&lp::porterIdFor(0,false)==0);CHECK(lp::resolveBefore(lp::FakeId,false)==0xabc0&&lp::resolveBefore(lp::FakeId,true)==0xabc0);
      a.fakeId=false;CHECK(lp::porterIdFor(0,true)==0&&lp::resolveBefore(lp::FakeId,false)==0);a.standin=0;}
+    // the game's targets: every address filled from the image base
+    {const auto t=lp::gameTargets(0x140000000);CHECK(t.lookup==0x140000000+lp::Lookup&&t.typed&&t.typedResume&&t.resolve&&t.resolveResume);
+     CHECK(t.idSlot==0x140000000+lp::IdGetterSlot&&t.porterId==0x140000000+lp::PorterIdGlobal&&t.idSlotExpected==0x140000000+lp::IdGetterFn);
+     for(size_t i=0;i<lp::Slots.size();++i)CHECK(t.slots[i]==0x140000000+lp::Slots[i].slot);}
     // parse
     auto s=lp::parse("lpredirect 12 1 S1","S1");CHECK(s&&s->kind==lp::Ask::On&&s->group==12&&s->body==1&&!s->last);
     s=lp::parse("lpredirect last 0 S1","S1");CHECK(s&&s->kind==lp::Ask::On&&s->last&&s->body==0);

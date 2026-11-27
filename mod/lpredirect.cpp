@@ -171,7 +171,7 @@ std::vector<uint8_t> trampoline(const Forced& f,uint64_t fn,uint64_t base){
     return t;
 }
 Targets gameTargets(uint64_t base){
-    Targets t;t.lookup=base+Lookup;t.typed=base+Typed;t.typedResume=base+TypedResume;t.resolve=base+Resolve;t.resolveResume=base+ResolveResume;
+    Targets t;t.lookup=base+Lookup;t.typed=base+Typed;t.typedResume=base+TypedResume;t.resolve=base+Resolve;t.resolveResume=base+ResolveResume;t.idSlot=base+IdGetterSlot;t.porterId=base+PorterIdGlobal;t.idSlotExpected=base+IdGetterFn;
     for(size_t i=0;i<Slots.size();++i)t.slots[i]=base+Slots[i].slot;
     return t;
 }
@@ -260,6 +260,7 @@ void install(const Targets& t){
     const auto j1=jump(reinterpret_cast<uint64_t>(code+LookupAt),12),j2=jump(reinterpret_cast<uint64_t>(code+TypedAt),13);
     writeCode(t.lookup,j1.data(),12);writeCode(t.typed,j2.data(),13);
     for(size_t i=0;i<Slots.size();++i){const uint64_t fn=reinterpret_cast<uint64_t>(code+EntryAt+i*EntryStride);writeCode(t.slots[i],&fn,8);}
+    if(t.idSlot&&!t.porterId)throw std::runtime_error("the porter-id getter needs the porter id's address");
     if(t.idSlot){porterIdAddress=t.porterId;savedIdGetter=*reinterpret_cast<const uint64_t*>(t.idSlot);const uint64_t fn=reinterpret_cast<uint64_t>(&idGetterHook);writeCode(t.idSlot,&fn,8);}
     if(t.resolve){   // trampoline: the 14 displaced bytes, then jmp [rip] back past them
         uint8_t* tr=code+ResolveAt;std::memcpy(tr,ResolveBytes.data(),ResolveBytes.size());
