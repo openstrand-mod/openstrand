@@ -676,9 +676,10 @@ started the convoy) and says where each member is; every other game moves its ow
   there (its entity and catcher actor) beyond 12 m. Other kinds (Higgs, Cliff, guns, BTs) are not moved yet.
 - **The others' own options:** while the owner is heard, a member's own `move.mode` (following this game's porter, a
   route, a hold loop, roam) never steers it, and this game's porter within 6 m does not refuse its forced destination
-  (`mulegoal::steerMirror`): the owner's game does those for its member. A member that stands gets the walk start of
-  the spawn registry (`spawnreg::unstick`); one switched onto the group's path for it is let go of the path within
-  2 m. When the owner falls silent, a follow member follows this game's porter again. `sync_walks` and `sync_puts` in
+  (`mulegoal::steerMirror`): the owner's game does those for its member. A member that stands more than 2.5 m off
+  gets a walk start at once and again every 1.5 s (`spawnreg::unstick`, `MirrorStartM`): it is switched onto the
+  group's path, a loop round the owner's place, made again when its centre is over 4 m from that place
+  (`trapsteer::remakeLoop`); within 2 m it is let go of the path. When the owner falls silent, a follow member follows this game's porter again. `sync_walks` and `sync_puts` in
   `mstate` and `spawnmembers` count each member's forced destinations to the owner's place and its puts there.
 - **Targets:** each game's copy still has its own AI. What the owner's member chases (its porter or, with the
   multi-target work, another player's body) is the owner's; the others follow its place.
