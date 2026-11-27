@@ -2355,7 +2355,12 @@ struct Runtime final:ds::Transport {
         if(!w.redirect){lpWatch=w;say("watch only: group "+std::to_string(key)+" "+g->second.p.kind+" ("+std::to_string(w.actors.size())+" members), body "+std::to_string(ask.body)+" "+targetBodies[ask.body].label);return;}
         const uint64_t real=lpRealPlayer();if(!real){say("refused: no local Player in the manager");return;}
         if(!lp::installed()){
-            const auto t=lp::gameTargets(sampler->base);std::array<uint64_t,lp::Slots.size()> fns{};for(size_t i=0;i<fns.size();++i)fns[i]=sampler->base+lp::Slots[i].fn;
+            auto t=lp::gameTargets(sampler->base);std::array<uint64_t,lp::Slots.size()> fns{};for(size_t i=0;i<fns.size();++i)fns[i]=sampler->base+lp::Slots[i].fn;
+            // The porter-id getter through the live manager's own vtable (live lp27: the static 0x3e1b408 copy is not the one called).
+            {uint64_t mgr=0,vt=0,fn=0;
+             if(sampler->read(sampler->base+lp::ActorManagerSlot,&mgr,8)&&mgr&&sampler->read(mgr,&vt,8)&&vt&&sampler->read(vt+0x40,&fn,8)&&fn==sampler->base+lp::IdGetterFn){
+                 t.idSlot=vt+0x40;std::ostringstream o;o<<"porter-id getter: the live manager's vtable 0x"<<std::hex<<vt<<" (image+0x"<<(vt-sampler->base)<<") slot +0x40";say(o.str());}
+             else{t.idSlot=0;say("porter-id getter not hooked: the live manager's vtable slot +0x40 is not 0x2f0fe20");}}
             if(auto why=lp::verify(t,fns);!why.empty()){say("refused: "+why);return;}
             try{lp::install(t);}catch(const std::exception& e){say(std::string("refused: install failed: ")+e.what());return;}
             lp::actors().porterWeak=anchorNow().entity+0x20;   // the porter's actor holds his entity + 0x20 at +0x68 (mule_goal.h)
