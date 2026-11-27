@@ -67,7 +67,7 @@ void rows(){
     Member b;b.group=3;b.index=1;b.kind="mule";
     const auto bl=memberLine(b,t);CHECK(shaped(bl,"member"));
     m=words(bl);
-    for(auto k:{"x","dist","home_dist","porter_dist","life","life_pct","hp_pct","aware","ai_alert","ai_target","held","steer","patrol","path","node","visited","speed_pct","weather_off","dive","ready_ms","despawn_ms","walks","forced","puts","sync_walks","sync_puts"})CHECK(m[k]=="-");
+    for(auto k:{"x","dist","home_dist","porter_dist","life","life_pct","hp_pct","aware","ai_alert","ai_target","held","steer","patrol","path","node","visited","speed_pct","weather_off","dive","ready_ms","despawn_ms","walks","forced","puts"})CHECK(m[k]=="-");
     CHECK(m["alive"]=="0"&&m["member"]=="1");
     // A member read: distances on the ground plane from the group's point, its own ring point and the porter.
     Member a=b;a.alive=true;a.at=Vec3{106,208,40};a.point={100,200,30};a.home={103,204,30};a.porter=Vec3{106,200,0};a.life=75;a.lifeFull=150;a.lifePct=150;a.aware="calm";a.held=1;a.patrol="ours";a.path="ours";a.node=2;a.visited=3;
@@ -152,14 +152,10 @@ void members(){
     {Member w=m;w.walks=2;w.forced=40;w.puts=0;const auto wj=memberJson(w,t);CHECK(has(wj,"\"walks\":2")&&has(wj,"\"forced\":40")&&has(wj,"\"puts\":0"));
      auto wl=words(memberLine(w,t));CHECK(wl["walks"]=="2"&&wl["forced"]=="40"&&wl["puts"]=="0");
      CHECK(has(memberJson(m,t),"\"puts\":null"));}
-    // A convoy trap's mirror: walks to the owner's place and puts there (a live row asserts sync_puts 0); null otherwise.
-    {Member w=m;w.syncWalks=12;w.syncPuts=0;const auto wj=memberJson(w,t);CHECK(has(wj,"\"sync_walks\":12")&&has(wj,"\"sync_puts\":0"));
-     auto wl=words(memberLine(w,t));CHECK(wl["sync_walks"]=="12"&&wl["sync_puts"]=="0");
-     CHECK(has(memberJson(m,t),"\"sync_walks\":null")&&has(memberJson(m,t),"\"sync_puts\":null")&&words(memberLine(m,t))["sync_puts"]=="-");}
     m.aware="calm";CHECK(has(memberJson(m,t),"\"ai\":\"asleep\""));m.aware="woken";CHECK(has(memberJson(m,t),"\"ai\":\"awake\""));
     Member u;u.kind="titan";const auto uj=memberJson(u,t);   // nothing read: null, never a value
     CHECK(has(uj,"\"ai\":null")&&has(uj,"\"position\":null")&&has(uj,"\"life\":null")&&has(uj,"\"speed\":null")&&has(uj,"\"aware\":null"));
-    CHECK(mod::mstate::json("a\"b\\c\n")=="\"a\\\"b\\\\c\\u000a\"");
+    CHECK(json("a\"b\\c\n")=="\"a\\\"b\\\\c\\u000a\"");
     const auto line=membersLine("tag 5",{3,4},{m,u},t);
     CHECK(line.rfind("SPAWNMEMBERS {\"ask\":\"tag 5\",\"groups\":[3,4],\"members\":[{",0)==0&&line.back()=='}'&&line.find('\n')==std::string::npos);
     // The lab line and the groups of a job trap.

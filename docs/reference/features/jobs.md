@@ -672,22 +672,14 @@ started the convoy) and says where each member is; every other game moves its ow
   rule `enemies` is on, to the players near who are shown the sender (250 m of the members' cells).
 - **The others:** a member's place is carried forward by its speed (at most 400 ms) and dropped after 1.5 s without
   news; poses of a trap from anyone but its owner move nothing. A soldier, MULE or Demens walks to it by the game's
-  forced destination beyond 2 m and is put there (its actor's teleport) beyond 12 m, the last resort; a boss is placed
-  there (its entity and catcher actor) beyond 12 m. Other kinds (Higgs, Cliff, guns, BTs) are not moved yet.
-- **The others' own options:** while the owner is heard, a member's own `move.mode` (following this game's porter, a
-  route, a hold loop, roam) never steers it, and this game's porter within 6 m does not refuse its forced destination
-  (`mulegoal::steerMirror`): the owner's game does those for its member. A member that stands gets the walk start of
-  the spawn registry (`spawnreg::unstick`); one switched onto the group's path for it is let go of the path within
-  2 m. When the owner falls silent, a follow member follows this game's porter again. `sync_walks` and `sync_puts` in
-  `mstate` and `spawnmembers` count each member's forced destinations to the owner's place and its puts there.
+  forced destination beyond 2 m and is put there (its actor's teleport) beyond 12 m; a boss is placed there (its
+  entity and catcher actor) beyond 12 m. Other kinds (Higgs, Cliff, guns, BTs) are not moved yet.
 - **Targets:** each game's copy still has its own AI. What the owner's member chases (its porter or, with the
   multi-target work, another player's body) is the owner's; the others follow its place.
 - **Any number of players:** each owner says only its own traps; each game follows each trap's owner. A structure or
   prop family uses the same keys, Owner and Mirror.
 - **Tests:** `make -C mod trapsteer-test` (three games: the owner's members followed, nobody else's poses taken, a
-  silent owner moves nothing, every member its turn; a follower's member walks to the owner's place, never to its own
-  porter's ring while the owner is heard, put there only beyond 12 m; seven mutants), `mule-goal-test` (`steerMirror`;
-  mutant `MULEGOAL_MIRROR_NEAR`), `mstate-test` (`sync_walks`, `sync_puts`; mutant `MSTATE_SYNC_UNREAD`), `jobs_test.cpp` `coopTraps` (the owner by trigger or
+  silent owner moves nothing, every member its turn; four mutants), `jobs_test.cpp` `coopTraps` (the owner by trigger or
   host in both games; mutant `JOB_STEER_OWNER_SELF`).
 
 ### Titan and whale traps
