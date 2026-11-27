@@ -69,4 +69,13 @@ void keys(){
     CHECK(trapPart(n,true).groups.size()==1&&trapPart(n,true).groups[0].poses[0].key==b.key&&trapPart(n,false).groups[0].poses[0].key==77);
 }
 }
-int main(){three();turns();keys();if(failures)return 1;std::puts("trap members in the same place: three games follow the owner's members, nobody else's");}
+// A member with its own authority (authority.h): its poses come from that player, with the epoch in the key; the trap
+// owner's poses of that member move nothing, the trap's other members still follow the owner.
+void authorityMember(){
+    Mirror m;const uint64_t k0=memberKey(5,2,0),k1=memberKey(5,2,1);m.owner(trapOf(k0),1);m.member(k1,2);
+    auto news=[](uint64_t from,uint64_t key,double x){bc::SteerNews n;n.source=from;bc::SteerGroup g;bc::SteerPose p;p.key=key;p.position={x,0,0};g.poses={p};n.groups={g};return n;};
+    m.heard(news(1,k1,10),1000);m.heard(news(2,mod::authority::withEpoch(k1,3),20),1000);m.heard(news(1,k0,30),1000);m.heard(news(2,k0,40),1000);
+    CHECK(m.where(k1,1000)&&m.where(k1,1000)->at[0]==20&&m.where(k1,1000)->key==k1);
+    CHECK(m.where(k0,1000)&&m.where(k0,1000)->at[0]==30);CHECK(m.dropped==2);
+}
+int main(){three();turns();keys();authorityMember();if(failures)return 1;std::puts("trap members in the same place: three games follow the owner's members, nobody else's");}

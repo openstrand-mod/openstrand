@@ -151,11 +151,14 @@ void members(){
     // The walker's counters: walks started, forced destinations written, times put there (a live row asserts puts 0).
     {Member w=m;w.walks=2;w.forced=40;w.puts=0;const auto wj=memberJson(w,t);CHECK(has(wj,"\"walks\":2")&&has(wj,"\"forced\":40")&&has(wj,"\"puts\":0"));
      auto wl=words(memberLine(w,t));CHECK(wl["walks"]=="2"&&wl["forced"]=="40"&&wl["puts"]=="0");
+     CHECK(wl["auth"]=="-"&&has(wj,"\"auth\":null"));
+     Member a=w;a.auth=7;a.authEpoch=2;a.authMine=0;a.puppet=1;a.puppetSteps=30;const auto aj=memberJson(a,t);auto al=words(memberLine(a,t));
+     CHECK(al["auth"]=="7"&&al["auth_epoch"]=="2"&&al["auth_mine"]=="0"&&al["puppet"]=="1"&&al["puppet_steps"]=="30"&&has(aj,"\"auth\":7")&&has(aj,"\"puppet\":1")&&has(aj,"\"auth_mine\":0"));
      CHECK(has(memberJson(m,t),"\"puts\":null"));}
     m.aware="calm";CHECK(has(memberJson(m,t),"\"ai\":\"asleep\""));m.aware="woken";CHECK(has(memberJson(m,t),"\"ai\":\"awake\""));
     Member u;u.kind="titan";const auto uj=memberJson(u,t);   // nothing read: null, never a value
     CHECK(has(uj,"\"ai\":null")&&has(uj,"\"position\":null")&&has(uj,"\"life\":null")&&has(uj,"\"speed\":null")&&has(uj,"\"aware\":null"));
-    CHECK(json("a\"b\\c\n")=="\"a\\\"b\\\\c\\u000a\"");
+    CHECK(mod::mstate::json("a\"b\\c\n")=="\"a\\\"b\\\\c\\u000a\"");
     const auto line=membersLine("tag 5",{3,4},{m,u},t);
     CHECK(line.rfind("SPAWNMEMBERS {\"ask\":\"tag 5\",\"groups\":[3,4],\"members\":[{",0)==0&&line.back()=='}'&&line.find('\n')==std::string::npos);
     // The lab line and the groups of a job trap.
