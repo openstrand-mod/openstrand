@@ -2189,7 +2189,11 @@ struct Runtime final:ds::Transport {
         size_t changed=0,members=0;
         for(auto a:actors){const uint64_t e=mt::actorEntity(*sampler,a);if(!e)continue;const auto m=mt::readMind(*sampler,sampler->base,e);
             if(!m.agree())continue;uint64_t obj=0,items=0;int32_t count=0;
-            if(!sampler->read(*m.ai+0x3ad8,&obj,8)||!obj||obj>=0x800000000000ULL||!sampler->read(obj+0x40,&count,4)||count<=0||count>32||!sampler->read(obj+0x48,&items,8)||!items)continue;
+            sampler->read(*m.ai+0x3ad8,&obj,8);if(obj&&obj<0x800000000000ULL){sampler->read(obj+0x40,&count,4);sampler->read(obj+0x48,&items,8);}
+            {std::ostringstream o;o<<"PERCEIVE member ai "<<std::hex<<*m.ai<<" obj "<<obj<<" count "<<std::dec<<count<<" items "<<std::hex<<items;
+             for(int32_t i=0;i<count&&i<12;++i){uint64_t it=0;uint32_t id=0;if(sampler->read(items+8ull*i,&it,8)&&it&&sampler->read(it,&id,4))o<<" "<<std::dec<<id;}
+             o<<"\n";note(o.str().c_str());}
+            if(!obj||obj>=0x800000000000ULL||count<=0||count>32||!items)continue;
             ++members;
             for(int32_t i=0;i<count;++i){uint64_t it=0;uint32_t id=0;if(!sampler->read(items+8ull*i,&it,8)||!it||!sampler->read(it,&id,4))continue;
                 const uint32_t from=on?(id==0x40000001u?id:id==0x40000004u?id:0):(id==1u||id==4u?id:0);if(!from)continue;
