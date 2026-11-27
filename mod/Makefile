@@ -1160,7 +1160,7 @@ trapsteer-test: build/trapsteer-test
 test: trapsteer-test
 # Dynamic authority over trap members (authority.h): three games without a game; the engaged Sam's game owns a member.
 AUTHORITY_SRC = authority_test.cpp authority.cpp
-AUTHORITY_MUTANTS = AUTHORITY_EPOCH_IGNORED AUTHORITY_TIE_HIGHEST AUTHORITY_NEVER_STALE AUTHORITY_FAR_TAKES AUTHORITY_NO_HYSTERESIS AUTHORITY_NO_HOLD AUTHORITY_PUPPET_JUMP
+AUTHORITY_MUTANTS = AUTHORITY_EPOCH_IGNORED AUTHORITY_TIE_HIGHEST AUTHORITY_NEVER_STALE AUTHORITY_FAR_TAKES AUTHORITY_NO_HYSTERESIS AUTHORITY_NO_HOLD AUTHORITY_PUPPET_JUMP AUTHORITY_UNSEEN_TAKES
 build/authority-test: $(AUTHORITY_SRC) authority.h | build
 	$(CXX) $(FLAGS) $(AUTHORITY_SRC) -o $@
 authority-test: build/authority-test
