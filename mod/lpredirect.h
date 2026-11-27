@@ -52,6 +52,25 @@ constexpr std::array<Slot,9> Slots{{
     {"weaponcb",0x4c126d8,0x2b2d710,Owner::Component},  // DSMuleWeaponComponent callback (-> 0x2b0a460)
 }};
 constexpr size_t MaxKeys=256,MaxStandins=16,MaxDepth=32;
+// Lab bisection (`lpredirect force NAME on|off`): a whole function run in the stand-in context for every caller (an
+// inline wrap: its first `len` bytes, checked against `bytes`, moved to a trampoline). The DS AI manager's two entries
+// from the frame (0x263ea0f, 0x263ea45) and the subsystems of its tick that read the local player (live lp17 watches).
+struct Forced {const char* name;uint64_t rva;size_t len;std::array<uint8_t,16> bytes;};
+constexpr std::array<Forced,8> ForcedFns{{
+    {"mgr",0x2e10800,13,{{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x30,0x48,0x8b,0xf9}}},
+    {"mgr2",0x2e108b0,15,{{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x40}}},
+    {"aimgr19fb0",0x2e19fb0,16,{{0x40,0x53,0x48,0x83,0xec,0x20,0xc7,0x81,0x0d,0x06,0x00,0x00,0x00,0x00,0x00,0x00}}},
+    {"mulemgr",0x2b21640,16,{{0x4c,0x8b,0xdc,0x55,0x57,0x49,0x8d,0x6b,0xa1,0x48,0x81,0xec,0xd8,0x00,0x00,0x00}}},
+    {"aimgr834b0",0x2e834b0,16,{{0x40,0x55,0x41,0x54,0x41,0x55,0x41,0x57,0x48,0x8d,0xac,0x24,0xe8,0xfe,0xff,0xff}}},
+    {"aimgr17cf0",0x2e17cf0,15,{{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x60,0x48,0x8b,0xd9}}},
+    {"cbb750",0x2cbb750,16,{{0x4c,0x8b,0xdc,0x53,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x60,0x48,0x8b,0x59,0x18}}},
+    {"93fcc0",0x293fcc0,14,{{0x40,0x55,0x48,0x83,0xec,0x30,0xc5,0xf8,0x57,0xc0,0xc5,0xf8,0x2e,0xc8}}},
+}};
+constexpr size_t Entries=Slots.size()+ForcedFns.size();   // enter's index space: the slots, then the forced functions
+std::atomic<uint64_t>& forcedStandin();
+void force(size_t i,uint64_t fn);   // wrap function i (at fn); throws when not installed or its bytes differ
+void unforce(size_t i);
+bool forced(size_t i);
 // The GameActor resolver 0x22fa980(manager, id) (785 callers: the visual filter's stimuli, knowledge, targets). In a
 // puppet context the porter's id may resolve to a stand-in actor (a copy of the porter's GameActor with the body's
 // entity at +0x68 and the body's place at +0x28). The hook learns the porter's id from the first resolve whose actor's
@@ -114,7 +133,7 @@ void refresh(uint8_t* block,uint64_t body,const double* bodyAt);
 
 // Counters (lab: `lpredirect`).
 struct Stats {
-    std::array<std::atomic<uint64_t>,Slots.size()> calls{},wrapped{},matched{},lastTid{};
+    std::array<std::atomic<uint64_t>,Entries> calls{},wrapped{},matched{},lastTid{};
     std::atomic<uint64_t> lookups{0},typed{0},overflows{0};
 };
 Stats& stats();
@@ -146,8 +165,8 @@ uint64_t gameThreadContext();   // this thread's context (test)
 // `lpredirect watch GROUP|last BODY STAMP` (the same distances logged, nothing redirected: the control),
 // `lpredirect sample STAMP` (start sampling every slot's `this`), `lpredirect seen STAMP` (relate them to the keys),
 // `lpredirect actor on|off STAMP` (the porter's GameActor id resolves to the body's stand-in actor in a context),
-// `lpredirect free on|off STAMP` (the watched group is not steered by the mod), `lpredirect off STAMP`, `lpredirect STAMP`.
-struct Ask {enum Kind {Status,On,Off,Watch,Sample,Seen,ActorOn,ActorOff,FreeOn,FreeOff} kind=Status;uint32_t group=0;bool last=false;size_t body=0;};
+// `lpredirect force NAME|all on|off STAMP` (ForcedFns), `lpredirect free on|off STAMP` (the watched group is not steered by the mod), `lpredirect off STAMP`, `lpredirect STAMP`.
+struct Ask {enum Kind {Status,On,Off,Watch,Sample,Seen,ActorOn,ActorOff,FreeOn,FreeOff,ForceOn,ForceOff} kind=Status;std::string name;uint32_t group=0;bool last=false;size_t body=0;};
 std::optional<Ask> parse(const std::string&,const std::string& stamp);
 std::string describeStats();
 }

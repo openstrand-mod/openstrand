@@ -176,9 +176,13 @@ Frames* frames(){
     return f;
 }
 uint64_t enterHook(uint64_t self,uint64_t ret,uint32_t index){
-    auto& s=stats();s.calls[index].fetch_add(1,std::memory_order_relaxed);see(index,self);
-    const uint64_t key=keyOf(Slots[index].owner,self,[](uint64_t a,uint64_t& v){if(a<0x10000)return false;v=*reinterpret_cast<const uint64_t*>(a);return true;},Slots[index].off);
-    const uint64_t standin=table().find(key),cur=getTls(ctxIndex);
+    auto& s=stats();s.calls[index].fetch_add(1,std::memory_order_relaxed);
+    uint64_t standin=0;
+    if(index<Slots.size()){see(index,self);
+        const uint64_t key=keyOf(Slots[index].owner,self,[](uint64_t a,uint64_t& v){if(a<0x10000)return false;v=*reinterpret_cast<const uint64_t*>(a);return true;},Slots[index].off);
+        standin=table().find(key);}
+    else standin=forcedStandin().load(std::memory_order_acquire);
+    const uint64_t cur=getTls(ctxIndex);
     if(!wrap(standin,cur))return 0;
     Frames* f=frames();
     if(!f||!f->push(ret,cur)){s.overflows.fetch_add(1,std::memory_order_relaxed);return 0;}
@@ -243,14 +247,35 @@ void install(const Targets& t){
         const auto j3=jump(reinterpret_cast<uint64_t>(&resolveHook),13);writeCode(t.resolve,j3.data(),13);}
     at=t;on=true;
 }
+void unforce(size_t);
 void uninstall(){
     if(!on)return;
+    for(size_t i=0;i<ForcedFns.size();++i)unforce(i);
     on=false;table().clear();
     for(size_t i=0;i<Slots.size();++i)writeCode(at.slots[i],&savedSlots[i],8);
     writeCode(at.lookup,savedLookup.data(),12);writeCode(at.typed,savedTyped.data(),13);
     if(at.resolve)writeCode(at.resolve,savedResolve.data(),13);
 }
 bool installed(){return on;}
+namespace {uint8_t* forcedCode=nullptr;std::array<bool,ForcedFns.size()> forcedOn{};std::array<uint64_t,ForcedFns.size()> forcedAt{};}
+void force(size_t i,uint64_t fn){
+    if(!on)throw std::runtime_error("not installed");
+    if(i>=ForcedFns.size())throw std::runtime_error("no such function");
+    if(forcedOn[i])return;
+    const auto& f=ForcedFns[i];
+    if(std::memcmp(reinterpret_cast<const void*>(fn),f.bytes.data(),f.len))throw std::runtime_error(std::string(f.name)+": its bytes differ");
+    if(!forcedCode){forcedCode=static_cast<uint8_t*>(VirtualAlloc(nullptr,0x1000,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));if(!forcedCode)throw std::runtime_error("no memory for the stubs");}
+    uint8_t* tr=forcedCode+i*0x100+0xa0;std::memcpy(tr,f.bytes.data(),f.len);
+    const uint8_t back[6]{0xff,0x25,0,0,0,0};std::memcpy(tr+f.len,back,6);const uint64_t resume=fn+f.len;std::memcpy(tr+f.len+6,&resume,8);
+    const auto th=entryThunk(reinterpret_cast<uint64_t>(&enterHook),uint32_t(Slots.size()+i),reinterpret_cast<uint64_t>(code+PostAt),reinterpret_cast<uint64_t>(tr));
+    if(th.size()>0xa0)throw std::logic_error("thunk too big");
+    std::memcpy(forcedCode+i*0x100,th.data(),th.size());FlushInstructionCache(GetCurrentProcess(),forcedCode+i*0x100,0x100);
+    std::vector<uint8_t> j{0x48,0xb8};const uint64_t to=reinterpret_cast<uint64_t>(forcedCode+i*0x100);for(int k=0;k<8;++k)j.push_back(uint8_t(to>>(8*k)));j.push_back(0xff);j.push_back(0xe0);
+    while(j.size()<f.len)j.push_back(0x90);
+    writeCode(fn,j.data(),j.size());forcedAt[i]=fn;forcedOn[i]=true;
+}
+void unforce(size_t i){if(i>=ForcedFns.size()||!forcedOn[i])return;forcedOn[i]=false;writeCode(forcedAt[i],ForcedFns[i].bytes.data(),ForcedFns[i].len);}
+bool forced(size_t i){return i<ForcedFns.size()&&forcedOn[i];}
 #else
 uint32_t tlsIndex(){return 0xffffffff;}
 uint64_t gameThreadContext(){return 0;}
@@ -258,7 +283,11 @@ std::string verify(const Targets&,const std::array<uint64_t,Slots.size()>&){retu
 void install(const Targets&){throw std::runtime_error("the redirect needs the game");}
 void uninstall(){table().clear();}
 bool installed(){return false;}
+void force(size_t,uint64_t){throw std::runtime_error("the redirect needs the game");}
+void unforce(size_t){}
+bool forced(size_t){return false;}
 #endif
+std::atomic<uint64_t>& forcedStandin(){static std::atomic<uint64_t> v{0};return v;}
 
 std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string x;in>>x;)w.push_back(x);
@@ -269,6 +298,9 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     if(w.size()==3&&w[1]=="seen"){Ask a;a.kind=Ask::Seen;return a;}
     if(w.size()==4&&w[1]=="actor"&&(w[2]=="on"||w[2]=="off")){Ask a;a.kind=w[2]=="on"?Ask::ActorOn:Ask::ActorOff;return a;}
     if(w.size()==4&&w[1]=="free"&&(w[2]=="on"||w[2]=="off")){Ask a;a.kind=w[2]=="on"?Ask::FreeOn:Ask::FreeOff;return a;}
+    if(w.size()==5&&w[1]=="force"&&(w[3]=="on"||w[3]=="off")){Ask a;a.kind=w[3]=="on"?Ask::ForceOn:Ask::ForceOff;a.name=w[2];
+        if(a.name!="all"){bool known=false;for(const auto& f:ForcedFns)known=known||a.name==f.name;if(!known)return std::nullopt;}
+        return a;}
     Ask a;a.kind=Ask::On;
     if(w.size()==5&&w[1]=="watch"){a.kind=Ask::Watch;w.erase(w.begin()+1);}
     if(w.size()!=4)return std::nullopt;
@@ -286,6 +318,7 @@ std::string describeStats(){
     o<<" porter hits "<<a.porterHits.load()<<" replaced "<<a.replaced.load()<<(a.replace.load()?" (actor on)":" (actor off)")<<" ids";
     for(size_t i=0;i<IdSlots;++i)if(const auto id=a.ids[i].load())o<<" 0x"<<std::hex<<(id-1)<<std::dec<<":"<<a.counts[i].load();
     for(size_t i=0;i<Slots.size();++i)o<<" | "<<Slots[i].name<<" calls "<<s.calls[i].load()<<" wrapped "<<s.wrapped[i].load()<<" matched "<<s.matched[i].load()<<" tid "<<s.lastTid[i].load();
+    for(size_t i=0;i<ForcedFns.size();++i)if(forced(i)||s.calls[Slots.size()+i].load())o<<" | force "<<ForcedFns[i].name<<(forced(i)?" on":" off")<<" calls "<<s.calls[Slots.size()+i].load()<<" matched "<<s.matched[Slots.size()+i].load();
     return o.str();
 }
 }

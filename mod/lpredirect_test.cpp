@@ -64,6 +64,8 @@ static void portable(){
     s=lp::parse("lpredirect off S1","S1");CHECK(s&&s->kind==lp::Ask::Off);
     s=lp::parse("lpredirect actor on S1","S1");CHECK(s&&s->kind==lp::Ask::ActorOn);s=lp::parse("lpredirect actor off S1","S1");CHECK(s&&s->kind==lp::Ask::ActorOff);
     s=lp::parse("lpredirect free on S1","S1");CHECK(s&&s->kind==lp::Ask::FreeOn);
+    s=lp::parse("lpredirect force mgr2 on S1","S1");CHECK(s&&s->kind==lp::Ask::ForceOn&&s->name=="mgr2");
+    s=lp::parse("lpredirect force all off S1","S1");CHECK(s&&s->kind==lp::Ask::ForceOff&&s->name=="all");CHECK(!lp::parse("lpredirect force nope on S1","S1"));
     s=lp::parse("lpredirect S1","S1");CHECK(s&&s->kind==lp::Ask::Status);
     CHECK(!lp::parse("lpredirect 12 1 S2","S1")&&!lp::parse("lpredirect 0 1 S1","S1")&&!lp::parse("lpredirect 12 x S1","S1")&&!lp::parse("lpredirectx S1","S1"));
     // thunk shapes: the stubs end in the game's own bytes.
@@ -159,6 +161,18 @@ static void windows(bool expansion){
     CHECK(st.lookups.load()>=6&&st.typed.load()>=5);
     // Unregistered and no context: passed through untouched (not wrapped).
     const auto w3=st.wrapped[Unregistered].load();reinterpret_cast<UpdateFn>(fakeSlots[Unregistered])(0x7770000,1,0,0,0,0);CHECK(st.wrapped[Unregistered].load()==w3);
+    // A forced function (the "mgr" prologue, then a body that asks the lookup): the stand-in inside it for every
+    // caller while forced; the real player again after unforce and outside it.
+    {uint8_t* fm=exec(0x100);std::memset(fm,0xcc,0x100);const auto& f=lp::ForcedFns[0];std::memcpy(fm,f.bytes.data(),f.len);size_t n=f.len;
+     auto put=[&](std::initializer_list<uint8_t> b){for(auto x:b)fm[n++]=x;};auto q=[&](uint64_t v){for(int k=0;k<8;++k)fm[n++]=uint8_t(v>>(8*k));};
+     put({0x48,0xb9});q(uint64_t(pm));put({0x31,0xd2});put({0x48,0xb8});q(uint64_t(lookup));put({0xff,0xd0});   // mov rcx,pm; xor edx,edx; mov rax,lookup; call rax
+     put({0x48,0x83,0xc4,0x30,0x5f,0x48,0x8b,0x5c,0x24,0x08,0xc3});                                             // add rsp,0x30; pop rdi; mov rbx,[rsp+8]; ret
+     using MgrFn=uint64_t(*)(uint64_t);auto mgr=reinterpret_cast<MgrFn>(fm);
+     CHECK(mgr(1)==P);lp::forcedStandin()=S;lp::force(0,uint64_t(fm));CHECK(lp::forced(0));
+     CHECK(mgr(1)==S);CHECK(lookup(uint64_t(pm),0)==P);
+     std::thread([&]{CHECK(mgr(2)==S);}).join();   // every caller, any thread
+     lp::unforce(0);CHECK(!lp::forced(0)&&mgr(1)==P&&std::memcmp(fm,f.bytes.data(),f.len)==0);
+     lp::force(0,uint64_t(fm));lp::forcedStandin()=0;CHECK(mgr(1)==P);lp::unforce(0);}
     // Switched off: the porter's id resolves to the real actor even in a context.
     acts.replace=false;reinterpret_cast<UpdateFn>(fakeSlots[0])(self[0],0.25,33,44,55,66);CHECK(seen[0].actor3==actorTable[3]);
     lp::uninstall();CHECK(!lp::installed());CHECK(lp::verify(t,want).empty());CHECK(resolve(uint64_t(actorTable),3)==actorTable[3]);

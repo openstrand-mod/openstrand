@@ -2322,6 +2322,13 @@ struct Runtime final:ds::Transport {
         if(ask.kind==lp::Ask::Sample){lp::seen().on=true;say("sampling every slot's `this` (up to "+std::to_string(lp::SeenMax)+" each)");return;}
         if(ask.kind==lp::Ask::Seen){lpSeen();return;}
         if(ask.kind==lp::Ask::FreeOn||ask.kind==lp::Ask::FreeOff){lpFreeSteer=ask.kind==lp::Ask::FreeOn;say(std::string("free ")+(lpFreeSteer?"on: the watched group's members are left to their own AI":"off: steered as their options say"));return;}
+        if(ask.kind==lp::Ask::ForceOn||ask.kind==lp::Ask::ForceOff){
+            if(!lp::installed()||lpStandins.empty()){say("force refused: run lpredirect GROUP BODY first (installs, makes the stand-in)");return;}
+            lp::forcedStandin()=uint64_t(lpStandins.front().block);std::string done;
+            for(size_t i=0;i<lp::ForcedFns.size();++i){if(ask.name!="all"&&ask.name!=lp::ForcedFns[i].name)continue;
+                try{if(ask.kind==lp::Ask::ForceOn)lp::force(i,sampler->base+lp::ForcedFns[i].rva);else lp::unforce(i);done+=std::string(" ")+lp::ForcedFns[i].name;}
+                catch(const std::exception& e){say(std::string("force ")+lp::ForcedFns[i].name+" refused: "+e.what());}}
+            say(std::string("force ")+(ask.kind==lp::Ask::ForceOn?"on:":"off:")+done+" (stand-in for body "+mod::bosstrap::hexText(lpStandins.front().body)+")");return;}
         if(ask.kind==lp::Ask::ActorOff){lp::actors().replace=false;say("actor off: the porter's id resolves to his own actor ("+lp::describeStats()+")");return;}
         if(ask.kind==lp::Ask::ActorOn){auto& a=lp::actors();const uint64_t real=a.porterActor.load();
             if(!lp::installed()||!real||!lpWatch||!lpWatch->redirect){say("actor on refused: "+std::string(!lp::installed()?"not installed":!real?"the porter's actor id is not learned yet":"no redirected group"));return;}
