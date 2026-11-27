@@ -2424,7 +2424,9 @@ struct Runtime final:ds::Transport {
                 std::set<uint64_t> done;size_t deep=0;
                 for(size_t j=0;j<q.size();++j){const uint64_t p=q[j];if(p<0x10000000000ull||p>0x7ff000000000ull||(p&7)||!done.insert(p).second||done.size()>4000)continue;
                     std::array<uint64_t,0x80> r{};if(!sampler->read(p,r.data(),sizeof r))continue;++deep;
-                    for(size_t k=0;k<r.size();++k)for(const auto& w:wants)if(w.v&&r[k]==w.v){++hits;std::ostringstream o;o<<"LPREDIRECT scan actor "<<mod::bosstrap::hexText(a)<<" AI+0x"<<std::hex<<8*j<<" -> 0x"<<p<<"+0x"<<8*k<<std::dec<<" = "<<w.what<<"\n";note(o.str().c_str());}}
+                    for(size_t k=0;k<r.size();++k)for(const auto& w:wants)if(w.v&&r[k]==w.v){++hits;std::ostringstream o;o<<"LPREDIRECT scan actor "<<mod::bosstrap::hexText(a)<<" AI+0x"<<std::hex<<8*j<<" -> 0x"<<p<<"+0x"<<8*k<<" (its qword 0 0x"<<r[0];
+                        if(r[0]>sampler->base&&r[0]<sampler->base+0x10000000)o<<" = image+0x"<<(r[0]-sampler->base);
+                        o<<"; head";for(size_t h=0;h<6;++h)o<<" "<<r[h];o<<")"<<std::dec<<" = "<<w.what<<"\n";note(o.str().c_str());}}
                 note(("LPREDIRECT scan actor "+mod::bosstrap::hexText(a)+": "+std::to_string(deep)+" objects one pointer from the AI read\n").c_str());}
             note(("LPREDIRECT scan actor "+mod::bosstrap::hexText(a)+": "+std::to_string(hits)+" hit(s) in "+std::to_string(areas.size())+" areas\n").c_str());}
     }
