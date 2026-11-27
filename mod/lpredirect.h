@@ -86,9 +86,14 @@ bool forced(size_t i);
 constexpr uint64_t Resolve=0x22fa980,ResolveResume=0x22fa98e,ActorManagerSlot=0x7bbb8c0,ActorEntityWeak=0x68,ActorPlace=0x28,NoId=0xffffffff;
 constexpr std::array<uint8_t,14> ResolveBytes{{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56}};
 constexpr size_t IdSlots=64;
+// "Who is the porter" by id (static research 2026-11-28): GameActorManager vt+0x40 0x2f0fe20(mgr, u32* out) writes
+// the porter's GameActorID (0, from the global 0x7bfcfc8) to *out; 34 MULE sites and 7 DS AI sites (two in the visual
+// filter) store or compare it. `lpredirect id on`: in a puppet context the getter answers FakeId (player kind, index
+// 1: no such actor natively) and the resolver turns FakeId into the body's stand-in actor in any context.
+constexpr uint64_t IdGetterSlot=0x3e1b448,IdGetterFn=0x2f0fe20,PorterIdGlobal=0x7bfcfc8;constexpr uint32_t FakeId=1;
 struct Actors {
-    std::atomic<uint64_t> porterWeak{0},porterActor{0},standin{0};std::atomic<uint32_t> porterId{NoId};std::atomic<bool> replace{false};
-    std::atomic<uint64_t> inContext{0},porterHits{0},replaced{0};
+    std::atomic<uint64_t> porterWeak{0},porterActor{0},standin{0};std::atomic<uint32_t> porterId{NoId};std::atomic<bool> replace{false},fakeId{false};
+    std::atomic<uint64_t> inContext{0},porterHits{0},replaced{0},idAsked{0},idFaked{0},fakeResolved{0};
     std::array<std::atomic<uint32_t>,IdSlots> ids{};std::array<std::atomic<uint64_t>,IdSlots> counts{};   // ids resolved in a context
 };
 Actors& actors();
@@ -96,6 +101,7 @@ void countId(uint32_t id);
 // The resolver hook's decision and learning, pure (the Windows hook calls these around the original).
 uint64_t resolveBefore(uint32_t id,bool inContext);           // the stand-in to return, or 0: run the original
 void resolveAfter(uint32_t id,uint64_t actor,uint64_t weak);  // weak: *(actor + 0x68) when actor != 0
+uint32_t porterIdFor(uint32_t real,bool inContext);           // the id getter's answer
 
 // What a wrapped entry is mapped to: key -> stand-in. Written by one thread (the mod's), read by every game thread.
 class Table {
@@ -161,7 +167,7 @@ std::vector<uint8_t> entryThunk(uint64_t enterFn,uint32_t index,uint64_t post,ui
 std::vector<uint8_t> postThunk(uint64_t leaveFn);
 
 // Install on explicit addresses (the game: image + RVAs; the test: its own fakes).
-struct Targets {uint64_t lookup=0,typed=0,typedResume=0,resolve=0,resolveResume=0;std::array<uint64_t,Slots.size()> slots{};};   // resolve 0: not hooked
+struct Targets {uint64_t lookup=0,typed=0,typedResume=0,resolve=0,resolveResume=0,idSlot=0,porterId=0,idSlotExpected=0;std::array<uint64_t,Slots.size()> slots{};};   // resolve 0: not hooked
 Targets gameTargets(uint64_t base);
 std::string verify(const Targets&,const std::array<uint64_t,Slots.size()>& expectedFns);   // empty: the bytes are the expected ones
 void install(const Targets&);   // throws on failure
@@ -173,8 +179,8 @@ uint64_t gameThreadContext();   // this thread's context (test)
 // `lpredirect watch GROUP|last BODY STAMP` (the same distances logged, nothing redirected: the control),
 // `lpredirect sample STAMP` (start sampling every slot's `this`), `lpredirect seen STAMP` (relate them to the keys),
 // `lpredirect actor on|off STAMP` (the porter's GameActor id resolves to the body's stand-in actor in a context),
-// `lpredirect force NAME|all on|off STAMP` (ForcedFns), `lpredirect free on|off STAMP` (the watched group is not steered by the mod), `lpredirect off STAMP`, `lpredirect STAMP`.
-struct Ask {enum Kind {Status,On,Off,Watch,Sample,Seen,ActorOn,ActorOff,FreeOn,FreeOff,ForceOn,ForceOff} kind=Status;std::string name;uint32_t group=0;bool last=false;size_t body=0;};
+// `lpredirect id on|off STAMP` (the porter-id getter), `lpredirect force NAME|all on|off STAMP` (ForcedFns), `lpredirect free on|off STAMP` (the watched group is not steered by the mod), `lpredirect off STAMP`, `lpredirect STAMP`.
+struct Ask {enum Kind {Status,On,Off,Watch,Sample,Seen,ActorOn,ActorOff,FreeOn,FreeOff,ForceOn,ForceOff,IdOn,IdOff} kind=Status;std::string name;uint32_t group=0;bool last=false;size_t body=0;};
 std::optional<Ask> parse(const std::string&,const std::string& stamp);
 std::string describeStats();
 }

@@ -51,9 +51,18 @@ void countId(uint32_t id){
         if(cur==id+1){a.counts[h].fetch_add(1,std::memory_order_relaxed);return;}
         if(!cur){if(a.ids[h].compare_exchange_strong(cur,id+1)||cur==id+1){a.counts[h].fetch_add(1,std::memory_order_relaxed);return;}}}
 }
+uint32_t porterIdFor(uint32_t real,bool inContext){
+    auto& a=actors();a.idAsked.fetch_add(1,std::memory_order_relaxed);
+#ifndef LPREDIRECT_ID_ALWAYS
+    if(!inContext)return real;
+#endif
+    if(!a.fakeId.load(std::memory_order_relaxed)||!a.standin.load(std::memory_order_relaxed))return real;
+    a.idFaked.fetch_add(1,std::memory_order_relaxed);return FakeId;
+}
 uint64_t resolveBefore(uint32_t id,bool inContext){
-    if(!inContext)return 0;
-    auto& a=actors();a.inContext.fetch_add(1,std::memory_order_relaxed);countId(id);
+    auto& a=actors();
+    if(id==FakeId&&a.fakeId.load(std::memory_order_relaxed)){const uint64_t st=a.standin.load(std::memory_order_acquire);if(st){a.fakeResolved.fetch_add(1,std::memory_order_relaxed);return st;}}
+    if(!inContext)return 0;a.inContext.fetch_add(1,std::memory_order_relaxed);countId(id);
     if(id!=a.porterId.load(std::memory_order_relaxed))return 0;
     a.porterHits.fetch_add(1,std::memory_order_relaxed);
 #ifndef LPREDIRECT_ACTOR_ALWAYS
@@ -207,6 +216,8 @@ uint64_t resolveHook(uint64_t mgr,uint32_t id){
     if(r&&actors().porterId.load(std::memory_order_relaxed)==NoId&&actors().porterWeak.load(std::memory_order_relaxed))resolveAfter(id,r,*reinterpret_cast<const uint64_t*>(r+ActorEntityWeak));
     return r;
 }
+uint64_t porterIdAddress=0,savedIdGetter=0;
+uint32_t* idGetterHook(uint64_t,uint32_t* out){*out=porterIdFor(*reinterpret_cast<const uint32_t*>(porterIdAddress),getTls(ctxIndex)!=0);return out;}
 uint64_t leaveHook(){
     Frames* f=frames();const auto fr=f->pop();
 #ifdef LPREDIRECT_NO_RESTORE
@@ -227,6 +238,7 @@ std::string verify(const Targets& t,const std::array<uint64_t,Slots.size()>& fns
     if(std::memcmp(reinterpret_cast<const void*>(t.lookup),LookupBytes.data(),LookupBytes.size()))return "the local-player lookup's bytes differ";
     if(std::memcmp(reinterpret_cast<const void*>(t.typed),TypedBytes.data(),TypedBytes.size()))return "the typed lookup's bytes differ";
     if(t.resolve&&std::memcmp(reinterpret_cast<const void*>(t.resolve),ResolveBytes.data(),ResolveBytes.size()))return "the actor resolver's bytes differ";
+    if(t.idSlot&&t.idSlotExpected&&*reinterpret_cast<const uint64_t*>(t.idSlot)!=t.idSlotExpected)return "the porter-id getter slot holds another function";
     for(size_t i=0;i<Slots.size();++i)if(*reinterpret_cast<const uint64_t*>(t.slots[i])!=fns[i])return std::string("slot ")+Slots[i].name+" holds another function";
     return {};
 }
@@ -248,6 +260,7 @@ void install(const Targets& t){
     const auto j1=jump(reinterpret_cast<uint64_t>(code+LookupAt),12),j2=jump(reinterpret_cast<uint64_t>(code+TypedAt),13);
     writeCode(t.lookup,j1.data(),12);writeCode(t.typed,j2.data(),13);
     for(size_t i=0;i<Slots.size();++i){const uint64_t fn=reinterpret_cast<uint64_t>(code+EntryAt+i*EntryStride);writeCode(t.slots[i],&fn,8);}
+    if(t.idSlot){porterIdAddress=t.porterId;savedIdGetter=*reinterpret_cast<const uint64_t*>(t.idSlot);const uint64_t fn=reinterpret_cast<uint64_t>(&idGetterHook);writeCode(t.idSlot,&fn,8);}
     if(t.resolve){   // trampoline: the 14 displaced bytes, then jmp [rip] back past them
         uint8_t* tr=code+ResolveAt;std::memcpy(tr,ResolveBytes.data(),ResolveBytes.size());
         const uint8_t back[6]{0xff,0x25,0,0,0,0};std::memcpy(tr+14,back,6);std::memcpy(tr+20,&t.resolveResume,8);FlushInstructionCache(GetCurrentProcess(),tr,28);
@@ -264,6 +277,7 @@ void uninstall(){
     for(size_t i=0;i<Slots.size();++i)writeCode(at.slots[i],&savedSlots[i],8);
     writeCode(at.lookup,savedLookup.data(),12);writeCode(at.typed,savedTyped.data(),13);
     if(at.resolve)writeCode(at.resolve,savedResolve.data(),13);
+    if(at.idSlot)writeCode(at.idSlot,&savedIdGetter,8);
 }
 bool installed(){return on;}
 namespace {uint8_t* forcedCode=nullptr;std::array<bool,ForcedFns.size()> forcedOn{};std::array<uint64_t,ForcedFns.size()> forcedAt{};}
@@ -305,6 +319,7 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     if(w.size()==3&&w[1]=="sample"){Ask a;a.kind=Ask::Sample;return a;}
     if(w.size()==3&&w[1]=="seen"){Ask a;a.kind=Ask::Seen;return a;}
     if(w.size()==4&&w[1]=="actor"&&(w[2]=="on"||w[2]=="off")){Ask a;a.kind=w[2]=="on"?Ask::ActorOn:Ask::ActorOff;return a;}
+    if(w.size()==4&&w[1]=="id"&&(w[2]=="on"||w[2]=="off")){Ask a;a.kind=w[2]=="on"?Ask::IdOn:Ask::IdOff;return a;}
     if(w.size()==4&&w[1]=="free"&&(w[2]=="on"||w[2]=="off")){Ask a;a.kind=w[2]=="on"?Ask::FreeOn:Ask::FreeOff;return a;}
     if(w.size()==5&&w[1]=="force"&&(w[3]=="on"||w[3]=="off")){Ask a;a.kind=w[3]=="on"?Ask::ForceOn:Ask::ForceOff;a.name=w[2];
         if(a.name!="all"){bool known=false;for(const auto& f:ForcedFns)known=known||a.name==f.name;if(!known)return std::nullopt;}
@@ -323,7 +338,8 @@ std::string describeStats(){
     o<<"lookups "<<s.lookups.load()<<" typed "<<s.typed.load()<<" overflows "<<s.overflows.load()<<" keys "<<table().size();
     auto& a=actors();o<<" | resolves in context "<<a.inContext.load()<<" porter id ";
     if(a.porterId.load()==NoId)o<<"unknown";else o<<"0x"<<std::hex<<a.porterId.load()<<std::dec;
-    o<<" porter hits "<<a.porterHits.load()<<" replaced "<<a.replaced.load()<<(a.replace.load()?" (actor on)":" (actor off)")<<" ids";
+    o<<" porter hits "<<a.porterHits.load()<<" replaced "<<a.replaced.load()<<(a.replace.load()?" (actor on)":" (actor off)")
+     <<" | id getter asked "<<a.idAsked.load()<<" faked "<<a.idFaked.load()<<" fake resolved "<<a.fakeResolved.load()<<(a.fakeId.load()?" (id on)":" (id off)")<<" ids";
     for(size_t i=0;i<IdSlots;++i)if(const auto id=a.ids[i].load())o<<" 0x"<<std::hex<<(id-1)<<std::dec<<":"<<a.counts[i].load();
     for(size_t i=0;i<Slots.size();++i)o<<" | "<<Slots[i].name<<" calls "<<s.calls[i].load()<<" wrapped "<<s.wrapped[i].load()<<" matched "<<s.matched[i].load()<<" tid "<<s.lastTid[i].load();
     for(size_t i=0;i<ForcedFns.size();++i)if(forced(i)||s.calls[Slots.size()+i].load())o<<" | force "<<ForcedFns[i].name<<(forced(i)?" on":" off")<<" calls "<<s.calls[Slots.size()+i].load()<<" matched "<<s.matched[Slots.size()+i].load();

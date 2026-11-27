@@ -2331,16 +2331,18 @@ struct Runtime final:ds::Transport {
                 catch(const std::exception& e){say(std::string("force ")+lp::ForcedFns[i].name+" refused: "+e.what());}}
             say(std::string("force ")+(ask.kind==lp::Ask::ForceOn?"on:":"off:")+done+" (stand-in for body "+mod::bosstrap::hexText(lpStandins.front().body)+")");return;}
         if(ask.kind==lp::Ask::ActorOff){lp::actors().replace=false;say("actor off: the porter's id resolves to his own actor ("+lp::describeStats()+")");return;}
-        if(ask.kind==lp::Ask::ActorOn){auto& a=lp::actors();const uint64_t real=a.porterActor.load();
-            if(!lp::installed()||!real||!lpWatch||!lpWatch->redirect){say("actor on refused: "+std::string(!lp::installed()?"not installed":!real?"the porter's actor id is not learned yet":"no redirected group"));return;}
-            if(!lpActorBlock){lpActorBlock=newParamPool(0x1000);if(!lpActorBlock){say("actor on refused: no memory");return;}   // never freed
+        if(ask.kind==lp::Ask::IdOff){lp::actors().fakeId=false;say("id off: the porter-id getter answers the porter ("+lp::describeStats()+")");return;}
+        if(ask.kind==lp::Ask::ActorOn||ask.kind==lp::Ask::IdOn){auto& a=lp::actors();const uint64_t real=a.porterActor.load();const char* what=ask.kind==lp::Ask::IdOn?"id on":"actor on";
+            if(!lp::installed()||!real||!lpWatch||!lpWatch->redirect){say(std::string(what)+" refused: "+(!lp::installed()?"not installed":!real?"the porter's actor id is not learned yet":"no redirected group"));return;}
+            if(!lpActorBlock){lpActorBlock=newParamPool(0x1000);if(!lpActorBlock){say(std::string(what)+" refused: no memory");return;}   // never freed
                 size_t n=0;for(size_t want:{size_t(0x800),size_t(0x400),size_t(0x200)})if(sampler->read(real,lpActorBlock,want)){n=want;break;}
-                if(!n){say("actor on refused: the porter's actor is unreadable");return;}
+                if(!n){say(std::string(what)+" refused: the porter's actor is unreadable");return;}
                 lpActorCopied=n;}
             const uint64_t weak=lpWatch->body+0x20;std::memcpy(lpActorBlock+lp::ActorEntityWeak,&weak,8);
             if(const auto at=lpPlace(lpWatch->body))std::memcpy(lpActorBlock+lp::ActorPlace,at->data(),24);
-            lpActorBody=lpWatch->body;a.standin=uint64_t(lpActorBlock);a.replace=true;
-            std::ostringstream o;o<<"actor on: porter id 0x"<<std::hex<<a.porterId.load()<<" actor 0x"<<real<<" -> stand-in 0x"<<uint64_t(lpActorBlock)<<std::dec<<" ("<<lpActorCopied<<" bytes copied), body entity "<<mod::bosstrap::hexText(lpActorBody);say(o.str());return;}
+            lpActorBody=lpWatch->body;a.standin=uint64_t(lpActorBlock);if(ask.kind==lp::Ask::IdOn)a.fakeId=true;else a.replace=true;
+            std::ostringstream o;o<<what<<": porter id 0x"<<std::hex<<a.porterId.load()<<" actor 0x"<<real<<" -> stand-in 0x"<<uint64_t(lpActorBlock)<<std::dec<<" ("<<lpActorCopied<<" bytes copied), body entity "<<mod::bosstrap::hexText(lpActorBody)
+                <<(ask.kind==lp::Ask::IdOn?", the getter answers id "+std::to_string(lp::FakeId)+" in a context":"");say(o.str());return;}
         if(!(config.puppetProbe&&!cargoCommand.empty())){say("refused: needs puppet_probe (the lab's command files)");return;}
         if(ask.body>=targetBodies.size()){say("refused: no body "+std::to_string(ask.body)+" in the last targetinfo (run targetinfo first)");return;}
         uint32_t key=ask.group;
