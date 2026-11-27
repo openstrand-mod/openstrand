@@ -1,0 +1,142 @@
+// lpredirect.h without a game. Everywhere: the key table, the frame stack, the selector, the stand-in fill and the lab
+// parser. On Windows (WSL interop): the real stubs and thunks on fake game functions: the lookup copied byte for byte
+// from the game, a typed lookup with the game's prologue, and update functions in fake pointer slots that take a
+// double in xmm1 and stack arguments. Inside a registered update the lookups give the stand-in (index 0 and the local
+// selector only); outside, nested in an unregistered update, and on another thread they give the real player.
+#include "lpredirect.h"
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <thread>
+#include <vector>
+#ifdef _WIN32
+#include <windows.h>
+#endif
+namespace lp=mod::lpredirect;
+unsigned failures=0;
+#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"lpredirect oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
+
+static void portable(){
+    lp::Table t;
+    CHECK(t.find(5)==0);CHECK(t.add(5,100));CHECK(t.add(6,200));CHECK(t.find(5)==100);CHECK(t.find(6)==200);
+    CHECK(t.add(5,300)&&t.find(5)==300&&t.size()==2);
+    t.remove(5);CHECK(t.find(5)==0&&t.find(6)==200&&t.size()==1);
+    CHECK(t.add(7,400)&&t.find(7)==400&&t.size()==2);   // reuses the freed entry
+    CHECK(!t.add(0,1)&&!t.add(1,0));
+    t.clear();CHECK(t.find(6)==0&&t.size()==0);
+    for(uint64_t k=1;k<=lp::MaxKeys;++k)CHECK(t.add(k,k));
+    CHECK(!t.add(lp::MaxKeys+1,1));
+    // keyOf: itself, a component's owner, a weapon component's secondary base.
+    uint64_t comp[16]{};comp[lp::ComponentOwner/8]=0xabc;
+    auto rd=[](uint64_t a,uint64_t& v){v=*reinterpret_cast<const uint64_t*>(a);return true;};
+    CHECK(lp::keyOf(lp::Owner::Self,77,rd)==77);
+    CHECK(lp::keyOf(lp::Owner::Component,uint64_t(comp),rd)==0xabc);
+    CHECK(lp::keyOf(lp::Owner::WeaponBase,uint64_t(comp)+lp::WeaponBaseOffset,rd)==0xabc);
+    // Frames: push/pop in order, overflow refused and counted.
+    lp::Frames f;CHECK(f.push(1,10)&&f.push(2,20));auto a=f.pop();CHECK(a.ret==2&&a.prev==20);a=f.pop();CHECK(a.ret==1&&a.prev==10);
+    for(size_t i=0;i<lp::MaxDepth;++i)CHECK(f.push(i,i));
+    CHECK(!f.push(9,9)&&f.overflows==1);
+    CHECK(lp::wrap(1,0)&&lp::wrap(0,1)&&!lp::wrap(0,0));
+    uint32_t sel[6]{0,1,2,0,0,0};CHECK(lp::localSelector(sel));
+    sel[0]=1;CHECK(!lp::localSelector(sel));sel[0]=0;sel[2]=1;CHECK(!lp::localSelector(sel));sel[2]=2;sel[4]=8;CHECK(!lp::localSelector(sel));
+    // fill: the real bytes, then the body, its place and no vehicle.
+    std::vector<uint8_t> real(lp::PlayerGameSize,0x5a),b(lp::PlayerGameSize,0);
+    const double at[3]{1.5,2.5,3.5};lp::fill(b.data(),real.data(),0x1234,at);
+    uint64_t e=0;std::memcpy(&e,b.data()+lp::PlayerEntity,8);CHECK(e==0x1234);
+    double p[3];std::memcpy(p,b.data()+lp::PlayerPosition,24);CHECK(p[0]==1.5&&p[1]==2.5&&p[2]==3.5);
+    uint32_t veh=0;std::memcpy(&veh,b.data()+lp::PlayerStatus+lp::StatusVehicle,4);CHECK(veh==lp::NoActor);
+    CHECK(b[0]==0x5a&&b[lp::PlayerGameSize-1]==0x5a);
+    const double at2[3]{9,8,7};lp::refresh(b.data(),0x99,at2);std::memcpy(&e,b.data()+lp::PlayerEntity,8);std::memcpy(p,b.data()+lp::PlayerPosition,24);CHECK(e==0x99&&p[2]==7);
+    // parse
+    auto s=lp::parse("lpredirect 12 1 S1","S1");CHECK(s&&s->kind==lp::Ask::On&&s->group==12&&s->body==1&&!s->last);
+    s=lp::parse("lpredirect last 0 S1","S1");CHECK(s&&s->kind==lp::Ask::On&&s->last&&s->body==0);
+    s=lp::parse("lpredirect watch 12 1 S1","S1");CHECK(s&&s->kind==lp::Ask::Watch&&s->group==12&&s->body==1);
+    s=lp::parse("lpredirect off S1","S1");CHECK(s&&s->kind==lp::Ask::Off);
+    s=lp::parse("lpredirect S1","S1");CHECK(s&&s->kind==lp::Ask::Status);
+    CHECK(!lp::parse("lpredirect 12 1 S2","S1")&&!lp::parse("lpredirect 0 1 S1","S1")&&!lp::parse("lpredirect 12 x S1","S1")&&!lp::parse("lpredirectx S1","S1"));
+    // thunk shapes: the stubs end in the game's own bytes.
+    const auto ls=lp::lookupStub(3,0x1000);CHECK(std::memcmp(ls.data()+ls.size()-lp::LookupSize,lp::LookupBytes.data(),lp::LookupSize)==0);
+    const auto ts=lp::typedStub(3,0x1000,0x2000);CHECK(std::memcmp(ts.data()+ts.size()-14-lp::TypedBytes.size(),lp::TypedBytes.data(),lp::TypedBytes.size())==0);
+}
+
+#ifdef _WIN32
+// ---- fakes ----
+struct alignas(16) FakePlayer {uint8_t b[lp::PlayerGameSize];};
+static FakePlayer players[2];
+static uint8_t* pm=nullptr;   // count at +0x38, list at +0x40, typed cache at +0x48
+static uint64_t playerList[2];
+using LookupFn=uint64_t(*)(uint64_t,uint32_t);using TypedFn=uint64_t(*)(uint64_t,const uint32_t*);
+static LookupFn lookup=nullptr;static TypedFn typed=nullptr;
+static uint64_t fakeSlots[lp::Slots.size()];
+static const uint32_t localSel[6]{0,1,2,0,0,0},otherSel[6]{1,1,2,0,0,0};
+using UpdateFn=double(*)(uint64_t,double,uint64_t,uint64_t,uint64_t,uint64_t);
+struct Seen {uint64_t in0=0,in1=0,inTyped=0,inOtherTyped=0,afterNested=0,nested=0,thread=0;double dt=0;uint64_t a3=0,a4=0,a5=0,a6=0;};
+static Seen seen[lp::Slots.size()];
+static uint64_t self[lp::Slots.size()];
+// A fake update: what the lookups give inside, its arguments as received; slot 0 nests slot 1 (unregistered `this`).
+template<size_t I> __attribute__((noinline)) double update(uint64_t me,double dt,uint64_t a3,uint64_t a4,uint64_t a5,uint64_t a6){
+    auto& s=seen[I];s.dt=dt;s.a3=a3;s.a4=a4;s.a5=a5;s.a6=a6;(void)me;
+    s.in0=lookup(uint64_t(pm),0);s.in1=lookup(uint64_t(pm),1);s.inTyped=typed(uint64_t(pm),localSel);s.inOtherTyped=typed(uint64_t(pm),otherSel);
+    if(I==0){auto f=reinterpret_cast<UpdateFn>(fakeSlots[1]);f(0xdead,0.5,1,2,3,4);s.nested=seen[1].in0;s.afterNested=lookup(uint64_t(pm),0);
+        std::thread([&]{s.thread=lookup(uint64_t(pm),0);}).join();}
+    return dt*2+double(a6);
+}
+static UpdateFn fns[lp::Slots.size()]={update<0>,update<1>,update<2>,update<3>,update<4>,update<5>,update<6>};
+static uint8_t* exec(size_t n){return static_cast<uint8_t*>(VirtualAlloc(nullptr,n,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));}
+
+static void windows(bool expansion){
+    // --expansion: the redirect's TLS slots past 64 (the game's case: it holds over 100).
+    if(expansion)for(int i=0;i<80;++i)TlsAlloc();
+    pm=static_cast<uint8_t*>(std::calloc(1,0x100));
+    *reinterpret_cast<uint32_t*>(players[0].b+lp::PlayerIndex)=0;*reinterpret_cast<uint32_t*>(players[1].b+lp::PlayerIndex)=1;
+    playerList[0]=uint64_t(&players[0]);playerList[1]=uint64_t(&players[1]);
+    *reinterpret_cast<int32_t*>(pm+lp::ManagerCount)=2;*reinterpret_cast<uint64_t*>(pm+lp::ManagerList)=uint64_t(playerList);*reinterpret_cast<uint64_t*>(pm+0x48)=uint64_t(&players[0]);
+    // The game's lookup, byte for byte, with room for the patch.
+    uint8_t* lk=exec(0x100);std::memset(lk,0xcc,0x100);std::memcpy(lk,lp::LookupBytes.data(),lp::LookupSize);lookup=reinterpret_cast<LookupFn>(lk);
+    // A typed lookup with the game's prologue: sel[1] == 1 gives the cache, anything else 0.
+    uint8_t* ty=exec(0x100);std::memset(ty,0xcc,0x100);std::memcpy(ty,lp::TypedBytes.data(),13);
+    const uint8_t rest[]{0x75,0x0a,0x48,0x8b,0x41,0x48,0x48,0x83,0xc4,0x20,0x5f,0xc3,0x31,0xc0,0x48,0x83,0xc4,0x20,0x5f,0xc3};std::memcpy(ty+13,rest,sizeof rest);
+    typed=reinterpret_cast<TypedFn>(ty);
+    CHECK(lookup(uint64_t(pm),0)==uint64_t(&players[0])&&lookup(uint64_t(pm),1)==uint64_t(&players[1])&&lookup(uint64_t(pm),7)==0);
+    CHECK(typed(uint64_t(pm),localSel)==uint64_t(&players[0]));
+    std::array<uint64_t,lp::Slots.size()> want{};for(size_t i=0;i<lp::Slots.size();++i){fakeSlots[i]=uint64_t(fns[i]);want[i]=fakeSlots[i];}
+    lp::Targets t;t.lookup=uint64_t(lk);t.typed=uint64_t(ty);t.typedResume=uint64_t(ty+13);for(size_t i=0;i<lp::Slots.size();++i)t.slots[i]=uint64_t(&fakeSlots[i]);
+    CHECK(lp::verify(t,want).empty());
+    lp::install(t);CHECK(lp::installed());CHECK((lp::tlsIndex()>=64)==expansion);
+    CHECK(lp::verify(t,want)!="");   // patched now
+    // The stand-in and the owners: slot 0 (Self) and slots 4..6 (component kinds) registered, slot 1's `this` not.
+    static FakePlayer standin;std::memcpy(standin.b,players[0].b,sizeof standin.b);
+    const uint64_t entity=0x5550000;uint64_t comp[16]{};comp[lp::ComponentOwner/8]=entity;
+    self[0]=0x4440000;self[1]=0xdead;self[2]=0x4440000;self[3]=0x7770000;self[4]=uint64_t(comp);self[5]=uint64_t(comp)+lp::WeaponBaseOffset;self[6]=uint64_t(comp);
+    lp::table().add(0x4440000,uint64_t(&standin));lp::table().add(entity,uint64_t(&standin));
+    const uint64_t P=uint64_t(&players[0]),S=uint64_t(&standin);
+    CHECK(lookup(uint64_t(pm),0)==P);   // outside any update
+    for(size_t i=0;i<lp::Slots.size();++i){if(i==1)continue;
+        auto f=reinterpret_cast<UpdateFn>(fakeSlots[i]);const double r=f(self[i],0.25,33,44,55,66);
+        const bool reg=i!=3;
+        CHECK(r==0.25*2+66);CHECK(seen[i].dt==0.25&&seen[i].a3==33&&seen[i].a4==44&&seen[i].a5==55&&seen[i].a6==66);
+        CHECK(seen[i].in0==(reg?S:P));CHECK(seen[i].in1==uint64_t(&players[1]));
+        CHECK(seen[i].inTyped==(reg?S:P));CHECK(seen[i].inOtherTyped==P);   // otherSel: index 1 of the fake's cache: the cache slot +0x48 (fake reads index 0 only)
+        CHECK(lookup(uint64_t(pm),0)==P);}
+    CHECK(seen[0].nested==P);        // an unregistered update inside a registered one: the real player
+    CHECK(seen[0].afterNested==S);   // and the stand-in again after it returned
+    CHECK(seen[0].thread==P);        // another thread never sees this one's context
+    CHECK(lp::gameThreadContext()==0);
+    auto& st=lp::stats();CHECK(st.matched[0].load()==1&&st.matched[1].load()==0&&st.wrapped[1].load()==1&&st.matched[4].load()==1&&st.matched[5].load()==1);
+    CHECK(st.lookups.load()>=6&&st.typed.load()>=5);
+    // Unregistered and no context: passed through untouched (not wrapped).
+    const auto w3=st.wrapped[3].load();reinterpret_cast<UpdateFn>(fakeSlots[3])(0x7770000,1,0,0,0,0);CHECK(st.wrapped[3].load()==w3);
+    lp::uninstall();CHECK(!lp::installed());CHECK(lp::verify(t,want).empty());
+    CHECK(lookup(uint64_t(pm),0)==P&&lp::table().size()==0);
+    std::printf("lpredirect windows: %s\n",lp::describeStats().c_str());
+}
+#endif
+
+int main(int argc,char** argv){
+    portable();(void)argc;(void)argv;
+#ifdef _WIN32
+    windows(argc>1&&std::string(argv[1])=="--expansion");
+#endif
+    if(failures){std::fprintf(stderr,"lpredirect: %u failure(s)\n",failures);return 1;}
+    std::puts("lpredirect test passed");return 0;
+}

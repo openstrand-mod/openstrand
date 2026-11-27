@@ -165,6 +165,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "hotload_host.h"
 #include "trapsteer.h"
 #include "authority.h"
+#include "lpredirect.h"
 #include "bosstrap.h"
 #include "multiboss.h"
 #include "arenaplan.h"
@@ -2165,6 +2166,80 @@ struct Runtime final:ds::Transport {
         const auto o=mt::alertAll(*sampler,sampler->base,gate,planned,body,current,targetBodies,alert,[this](const std::string& row){note(row.c_str());});
         note(("AITARGET done: "+std::to_string(o.called)+" called, "+std::to_string(o.refused)+" refused; the minds again in 1 s and 5 s\n").c_str());
         if(o.called){AiTargetWatch w;w.group=key;w.body=ask.body;w.members=members;w.at1=mod::nowMs()+1000;w.at5=mod::nowMs()+5000;aiTargetWatch=w;}
+    }
+    // Per-AI local-player redirect, lab (lpredirect.h, research/multi-sam-authority.md): `lpredirect GROUP|last BODY`
+    // makes every member of a registry group ask for body BODY of the last targetinfo whenever its AI, actor or MULE
+    // components look up the local player; `lpredirect off`; `lpredirect` prints the counters. The stand-in Players are
+    // refreshed each tick; members' distances to the porter and the body are logged 1, 5, 10 and 20 s after.
+    struct LpStandin {uint64_t body=0;uint8_t* block=nullptr;};
+    std::vector<LpStandin> lpStandins;
+    struct LpWatch {uint32_t group=0;uint64_t body=0,standin=0,since=0,registerAt=0;bool redirect=false;std::vector<uint64_t> actors;unsigned told=0;};std::optional<LpWatch> lpWatch;
+    uint64_t lpRealPlayer(){
+        namespace lp=mod::lpredirect;uint64_t pm=0,list=0;int32_t n=0;
+        if(!sampler->read(sampler->base+lp::PlayerManagerSlot,&pm,8)||!pm||!sampler->read(pm+lp::ManagerCount,&n,4)||n<=0||n>64||!sampler->read(pm+lp::ManagerList,&list,8)||!list)return 0;
+        for(int32_t i=0;i<n;++i){uint64_t p=0;uint32_t idx=1;if(sampler->read(list+8*uint64_t(i),&p,8)&&p&&sampler->read(p+lp::PlayerIndex,&idx,4)&&idx==0)return p;}
+        return 0;}
+    std::optional<std::array<double,3>> lpPlace(uint64_t entity){std::array<double,3> v{};
+        if(!entity||!sampler->read(entity+mod::lpredirect::EntityPosition,v.data(),24)||!std::isfinite(v[0]))return std::nullopt;
+        return v;}
+    void runLpRedirect(const mod::lpredirect::Ask& ask){
+        namespace lp=mod::lpredirect;namespace sr=mod::spawnreg;namespace mg=mod::mulegoal;
+        auto say=[this](const std::string& t){note(("LPREDIRECT "+t+"\n").c_str());};
+        if(!sampler){say("refused: no reader");return;}
+        if(ask.kind==lp::Ask::Status){say(std::string(lp::installed()?"installed":"not installed")+", stand-ins "+std::to_string(lpStandins.size())+": "+lp::describeStats());return;}
+        if(ask.kind==lp::Ask::Off){lp::table().clear();lpWatch.reset();say("off: every key removed ("+lp::describeStats()+")");return;}
+        if(!(config.puppetProbe&&!cargoCommand.empty())){say("refused: needs puppet_probe (the lab's command files)");return;}
+        if(ask.body>=targetBodies.size()){say("refused: no body "+std::to_string(ask.body)+" in the last targetinfo (run targetinfo first)");return;}
+        uint32_t key=ask.group;
+        if(ask.last){key=mod::multitarget::newestLive(spawnReg.groups(),[](const sr::Group& x){return x.state==sr::State::Alive;});if(!key){say("refused: no live registry group (last)");return;}}
+        auto g=spawnReg.groups().find(key);
+        if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive){say("refused: group "+std::to_string(key)+" is not a live registry group");return;}
+        const uint64_t body=targetBodies[ask.body].entity;const auto bodyAt=lpPlace(body);
+        LpWatch w;w.group=key;w.body=body;w.since=mod::nowMs();w.redirect=ask.kind==lp::Ask::On;
+        for(auto a:groupActors(key,g->second))if(a)w.actors.push_back(a);
+        if(!w.redirect){lpWatch=w;say("watch only: group "+std::to_string(key)+" "+g->second.p.kind+" ("+std::to_string(w.actors.size())+" members), body "+std::to_string(ask.body)+" "+targetBodies[ask.body].label);return;}
+        const uint64_t real=lpRealPlayer();if(!real){say("refused: no local Player in the manager");return;}
+        if(!lp::installed()){
+            const auto t=lp::gameTargets(sampler->base);std::array<uint64_t,lp::Slots.size()> fns{};for(size_t i=0;i<fns.size();++i)fns[i]=sampler->base+lp::Slots[i].fn;
+            if(auto why=lp::verify(t,fns);!why.empty()){say("refused: "+why);return;}
+            try{lp::install(t);}catch(const std::exception& e){say(std::string("refused: install failed: ")+e.what());return;}
+            say("installed (TLS index "+std::to_string(lp::tlsIndex())+", game thread "+std::to_string(currentThread())+")");}
+        LpStandin* st=nullptr;for(auto& x:lpStandins)if(x.body==body)st=&x;
+        if(!st){if(lpStandins.size()>=lp::MaxStandins){say("refused: stand-ins full");return;}
+            auto* b=newParamPool(0x1000);if(!b){say("refused: no memory");return;}   // never freed: AI daemons keep the pointer
+            std::vector<uint8_t> copy(lp::PlayerGameSize);if(!sampler->read(real,copy.data(),copy.size())){say("refused: the real Player is unreadable");return;}
+            lp::fill(b,copy.data(),body,bodyAt?bodyAt->data():nullptr);lpStandins.push_back({body,b});st=&lpStandins.back();}
+        std::array<double,3> realAt{};sampler->read(real+lp::PlayerPosition,realAt.data(),24);const auto porterAt=lpPlace(anchorNow().entity);
+        std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"group "<<key<<" "<<g->second.p.kind<<" -> body "<<ask.body<<" "<<targetBodies[ask.body].label<<" entity "<<mod::bosstrap::hexText(body)
+            <<" stand-in "<<mod::bosstrap::hexText(uint64_t(st->block))<<" (real Player "<<mod::bosstrap::hexText(real)<<" +0x520 "<<realAt[0]<<","<<realAt[1]<<","<<realAt[2];
+        if(porterAt)o<<"; porter entity +0xc8 "<<(*porterAt)[0]<<","<<(*porterAt)[1]<<","<<(*porterAt)[2];
+        if(bodyAt)o<<"; body "<<(*bodyAt)[0]<<","<<(*bodyAt)[1]<<","<<(*bodyAt)[2];
+        o<<")";say(o.str());
+        w.standin=uint64_t(st->block);lpWatch=w;lpRegister();
+    }
+    // Every member's actor, entity and AI as keys of the watched group's stand-in (members realized later join).
+    void lpRegister(){
+        namespace lp=mod::lpredirect;namespace mg=mod::mulegoal;if(!lpWatch||!lpWatch->redirect||!lpWatch->standin)return;auto& w=*lpWatch;
+        for(auto a:w.actors){const auto chain=mg::read(*sampler,sampler->base,a);
+            std::vector<uint64_t> keys{a};if(chain.entity&&*chain.entity)keys.push_back(*chain.entity);if(chain.ai&&*chain.ai)keys.push_back(*chain.ai);
+            size_t added=0;for(auto k:keys)if(lp::table().find(k)!=w.standin){added+=lp::table().add(k,w.standin);}
+            if(added)note(("LPREDIRECT member actor "+mod::bosstrap::hexText(a)+" entity "+(chain.entity?mod::bosstrap::hexText(*chain.entity):std::string("?"))
+                +" AI "+(chain.ai?mod::bosstrap::hexText(*chain.ai):std::string("?"))+": "+std::to_string(added)+" key(s) added\n").c_str());}
+    }
+    void tickLpRedirect(uint64_t now){
+        namespace lp=mod::lpredirect;if(!sampler)return;
+        if(lp::installed())for(auto& s:lpStandins){const auto at=lpPlace(s.body);lp::refresh(s.block,s.body,at?at->data():nullptr);}
+        if(!lpWatch)return;auto& w=*lpWatch;
+        if(now>=w.registerAt){w.registerAt=now+500;lpRegister();}
+        static constexpr uint64_t marks[]{1000,5000,10000,15000,20000,30000,45000};constexpr unsigned N=sizeof marks/sizeof marks[0];
+        if(w.told>=N||now-w.since<marks[w.told])return;
+        const auto porter=lpPlace(anchorNow().entity),body=lpPlace(w.body);
+        for(auto a:w.actors){std::array<double,3> at{};if(!sampler->read(a+mod::spawners::ActorPosition,at.data(),24))continue;
+            auto d=[&](const std::optional<std::array<double,3>>& p){return p?std::hypot(at[0]-(*p)[0],at[1]-(*p)[1]):-1.0;};
+            std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"after "<<marks[w.told]/1000<<" s group "<<w.group<<(w.redirect?" redirected":" watched")<<" actor "<<mod::bosstrap::hexText(a)<<" at "<<at[0]<<","<<at[1]<<" to porter "<<d(porter)<<" m, to body "<<d(body)<<" m";
+            note(("LPREDIRECT "+o.str()+"\n").c_str());}
+        if(w.redirect)note(("LPREDIRECT after "+std::to_string(marks[w.told]/1000)+" s: "+lp::describeStats()+"\n").c_str());
+        ++w.told;
     }
     void tickAiTargetWatch(uint64_t now){
         if(!aiTargetWatch||!sampler)return;auto& w=*aiTargetWatch;
@@ -10299,7 +10374,7 @@ struct Runtime final:ds::Transport {
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif
-                tickAiTargetWatch(now);tickWriteWatch(now);tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);tickBtAreas(now,gameContext);}
+                tickAiTargetWatch(now);tickLpRedirect(now);tickWriteWatch(now);tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);tickBtAreas(now,gameContext);}
 #ifndef COOP_RELEASE
             stage="feature module";stages.enter("feature module",mod::nowUs());
             if(gameContext&&featHost)featHost->tick(mod::nowMs());
@@ -10382,6 +10457,7 @@ struct Runtime final:ds::Transport {
                 if(auto n=mod::multitarget::parseInfo(text,mod::runStamp())){
                     if(config.puppetProbe&&!cargoCommand.empty())runTargetInfo(*n);else note("TARGETINFO refused: needs puppet_probe (the lab's command files)\n");}
                 if(auto a=mod::multitarget::parseTarget(text,mod::runStamp()))runAiTarget(*a,gameContext);
+                if(auto a=mod::lpredirect::parse(text,mod::runStamp()))runLpRedirect(*a);
                 if(auto c=mod::writewatch::parse(text,mod::runStamp()))runWriteWatch(*c);
                 if(auto t=mod::spawnreg::parseTrapLife(text,mod::runStamp())){if(config.puppetProbe&&!cargoCommand.empty())runTrapLife(*t);}
                 if(const auto mode=mod::spawnreg::parseSpawnMode(text,mod::runStamp())){
@@ -11104,6 +11180,7 @@ struct Runtime final:ds::Transport {
         // moment for a job thread still inside allocate(). Overflow slots in use stay (their memory is not the module's).
         if(mod::whaleclamp::installed())mod::whaleclamp::uninstall();
         if(mod::moverclamp::installed())mod::moverclamp::uninstall();
+        if(mod::lpredirect::installed()){mod::lpredirect::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}   // the stubs' page stays: a thread may still return through it
         if(mod::weaponslots::installed()){mod::weaponslots::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}
         // All async readers must finish while their sampler, logs and Winsock
         // still exist (member destruction used to happen after Close/WSACleanup).

@@ -1,0 +1,123 @@
+#pragma once
+// Per-AI local-player redirect (research/multi-sam-authority.md "Redirecting the local-player lookup per AI").
+// Build 13300582. In development, 2026-11-27: lab command only.
+//
+// Enemy AI asks the player manager for "the local player" (0x23c60b0(PM, 0), and the typed 0x23c5060(PM, local
+// selector)) and chases what it gets. An awake puppet must chase the body of the Sam it engages instead. So:
+//   - while a registered AI, MULE actor or MULE component runs one of its updates (the entry points in Slots, each a
+//     pointer slot: a vtable entry or an RTTI callback table entry), a per-thread context names a stand-in Player;
+//   - both lookups return that stand-in while the context is set (index 0 / the local selector only), the real
+//     player otherwise. Everything outside the wrapped updates (UI, camera, the DS AI manager tick, every other AI)
+//     keeps the real player.
+// The context lives in a Windows TLS slot (TlsAlloc, read in the lookup stubs from the TEB: gs:[0x1480 + 8 * index], or
+// past 64 through the expansion block gs:[0x1780]; the game holds over 100 slots, live 2026-11-27); each
+// wrapped call pushes {return address, previous context} on a per-thread frame stack and returns through a post stub
+// that pops it, so the wrapped functions' arguments (xmm1 frame times, stack arguments) are untouched.
+//
+// A stand-in Player is a permanent copy of the real PlayerGame (0x6a0 bytes, never freed: the PlayerInfo daemon and
+// the MULE CP locator keep the pointer) with +0x70 = the body entity, +0x520 = the body's place, status +0x10c =
+// no vehicle. refresh() rewrites those in place.
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+namespace mod::lpredirect {
+constexpr uint64_t Lookup=0x23c60b0,LookupSize=0x2c;
+constexpr std::array<uint8_t,LookupSize> LookupBytes{{0x48,0x8b,0x41,0x40,0x48,0x63,0x49,0x38,0x4c,0x8d,0x04,0xc8,0x49,0x3b,0xc0,0x74,0x14,
+    0x48,0x8b,0x08,0x39,0x91,0x88,0x00,0x00,0x00,0x74,0x0c,0x48,0x83,0xc0,0x08,0x49,0x3b,0xc0,0x75,0xec,0x33,0xc0,0xc3,0x48,0x8b,0xc1,0xc3}};
+constexpr uint64_t Typed=0x23c5060,TypedResume=0x23c506d,LocalSelector=0x4b1acb8;
+constexpr std::array<uint8_t,13> TypedBytes{{0x40,0x57,0x48,0x83,0xec,0x20,0x83,0x7a,0x04,0x01,0x48,0x8b,0xfa}};   // push rdi; sub rsp,0x20; cmp [rdx+4],1; mov rdi,rdx
+constexpr uint64_t PlayerManagerSlot=0x7bc7568,ManagerCount=0x38,ManagerList=0x40,PlayerIndex=0x88;
+constexpr uint64_t PlayerGameSize=0x6a0,PlayerEntity=0x70,PlayerPosition=0x520,PlayerStatus=0x2b0,StatusVehicle=0x10c;
+constexpr uint32_t NoActor=0x1fffff;
+constexpr uint64_t EntityPosition=0xc8,ComponentOwner=0x48,WeaponBaseOffset=0x50;
+// How an entry's `this` names the thing registered: itself (an AI or an actor), a component's owner entity
+// (*(this + 0x48)), or a weapon component's secondary base (this - 0x50 is the component).
+enum class Owner : uint8_t {Self,Component,WeaponBase};
+struct Slot {const char* name;uint64_t slot,fn;Owner owner;};
+constexpr std::array<Slot,7> Slots{{
+    {"ai",0x3e118e0,0x2e6ae80,Owner::Self},             // DSAIIndividual vt 0x3e11880 + 0x60
+    {"mule+e0",0x3db7158,0x2ae1c70,Owner::Self},        // DSMuleGameActor vt + 0xe0
+    {"mule+e8",0x3db7160,0x2add790,Owner::Self},        // DSMuleGameActor vt + 0xe8
+    {"mulecp+e8",0x3dbe878,0x2b60cc0,Owner::Self},      // DSMuleCPGameActor vt + 0xe8
+    {"hunter",0x4c0b768,0x2ae6fd0,Owner::Component},    // DSHunterComponent callback (-> 0x2ac6140)
+    {"weapon",0x3dba8c8,0x2b2ae60,Owner::WeaponBase},   // DSMuleWeaponComponent vt + 0x340 (this - 0x50 = the component)
+    {"weaponcb",0x4c126d8,0x2b2d710,Owner::Component},  // DSMuleWeaponComponent callback (-> 0x2b0a460)
+}};
+constexpr size_t MaxKeys=256,MaxStandins=16,MaxDepth=32;
+
+// What a wrapped entry is mapped to: key -> stand-in. Written by one thread (the mod's), read by every game thread.
+class Table {
+public:
+    bool add(uint64_t key,uint64_t standin);   // false: full
+    void remove(uint64_t key);
+    void clear();
+    uint64_t find(uint64_t key) const;         // 0: not registered
+    size_t size() const;
+private:
+    std::array<std::atomic<uint64_t>,MaxKeys> keys_{},values_{};
+    std::atomic<size_t> used_{0};
+};
+// The key an entry's `this` names (read: an 8-byte read that may fail).
+template<class Read> uint64_t keyOf(Owner o,uint64_t self,const Read& read){
+    uint64_t v=0;
+    switch(o){
+    case Owner::Self:return self;
+    case Owner::Component:return read(self+ComponentOwner,v)?v:0;
+    case Owner::WeaponBase:return self>WeaponBaseOffset&&read(self-WeaponBaseOffset+ComponentOwner,v)?v:0;}
+    return 0;
+}
+// A per-thread stack of wrapped calls. push: the call is wrapped (its return address and the context before it kept);
+// pop: the frame back, the context restored. Pure: the context is passed in and out.
+struct Frames {
+    struct Frame {uint64_t ret=0,prev=0;};
+    std::array<Frame,MaxDepth> f{};size_t depth=0;uint64_t overflows=0;
+    bool push(uint64_t ret,uint64_t prev){if(depth>=MaxDepth){++overflows;return false;}f[depth++]={ret,prev};return true;}
+    Frame pop(){return depth?f[--depth]:Frame{};}
+};
+// enter's decision: wrap the call when this entry maps to a stand-in, or when a context is set (a nested non-puppet
+// update must see the real player); pass it through untouched otherwise.
+inline bool wrap(uint64_t standin,uint64_t current){return standin||current;}
+// The selector of the typed lookup is the local one ({0, 1, 2, null}).
+bool localSelector(const uint32_t* sel);
+
+// Stand-in Players: a copy of the real PlayerGame per body, rewritten in place.
+struct Standin {uint64_t body=0;uint8_t* block=nullptr;};
+// Fill a fresh block from the real player's bytes, then the body's fields.
+void fill(uint8_t* block,const uint8_t* real,uint64_t body,const double* bodyAt);
+void refresh(uint8_t* block,uint64_t body,const double* bodyAt);
+
+// Counters (lab: `lpredirect`).
+struct Stats {
+    std::array<std::atomic<uint64_t>,Slots.size()> calls{},wrapped{},matched{},lastTid{};
+    std::atomic<uint64_t> lookups{0},typed{0},overflows{0};
+};
+Stats& stats();
+Table& table();
+uint32_t tlsIndex();   // 0xffffffff before install
+
+// Thunk bytes (exposed for the Windows test).
+std::vector<uint8_t> lookupStub(uint32_t tlsIndex,uint64_t counter);
+std::vector<uint8_t> typedStub(uint32_t tlsIndex,uint64_t counter,uint64_t resume);
+std::vector<uint8_t> entryThunk(uint64_t enterFn,uint32_t index,uint64_t post,uint64_t original);
+std::vector<uint8_t> postThunk(uint64_t leaveFn);
+
+// Install on explicit addresses (the game: image + RVAs; the test: its own fakes).
+struct Targets {uint64_t lookup=0,typed=0,typedResume=0;std::array<uint64_t,Slots.size()> slots{};};
+Targets gameTargets(uint64_t base);
+std::string verify(const Targets&,const std::array<uint64_t,Slots.size()>& expectedFns);   // empty: the bytes are the expected ones
+void install(const Targets&);   // throws on failure
+void uninstall();               // the game's bytes back; the code page stays (a thread may still return through it)
+bool installed();
+uint64_t gameThreadContext();   // this thread's context (test)
+
+// Lab: `lpredirect GROUP|last BODY STAMP` (members of a registry group chase body BODY of the last targetinfo),
+// `lpredirect watch GROUP|last BODY STAMP` (the same distances logged, nothing redirected: the control),
+// `lpredirect off STAMP`, `lpredirect STAMP` (counters).
+struct Ask {enum Kind {Status,On,Off,Watch} kind=Status;uint32_t group=0;bool last=false;size_t body=0;};
+std::optional<Ask> parse(const std::string&,const std::string& stamp);
+std::string describeStats();
+}
