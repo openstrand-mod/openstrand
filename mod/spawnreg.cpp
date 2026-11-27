@@ -511,6 +511,10 @@ Unstick unstick(const UnstickIn& in){
     if(!in.refused||in.nearPorter)return Unstick::None;
     if(!in.canNudge)return putThere(off,in.refusedSince,in.nowMs)?Unstick::PutThere:Unstick::None;
     if(off>LostM)return Unstick::PutThere;
+#ifndef MUTANT_SPAWNREG_MIRROR_WAITS
+    if(in.mirror){if(off<=MirrorStartM)return Unstick::None;
+        return !in.lastNudgeMs||in.nowMs<in.lastNudgeMs||in.nowMs-in.lastNudgeMs>=MirrorNudgeEveryMs?Unstick::Nudge:Unstick::None;}
+#endif
     if(off<=StuckM||!in.refusedSince||in.nowMs<in.refusedSince)return Unstick::None;
     const uint64_t refusing=in.nowMs-in.refusedSince;
 #ifndef MUTANT_SPAWNREG_PUT_FIRST
