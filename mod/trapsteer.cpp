@@ -78,15 +78,6 @@ Steer steerOf(const Move& mv,bool heard,const std::optional<Vec3>& own){
 #endif
     return st;
 }
-bool remakeLoop(const std::vector<Vec3>& points,const Vec3& to){
-    if(points.empty())return true;
-#ifdef MUTANT_TRAPSTEER_LOOP_KEPT
-    return false;   // the mutant: the first loop kept, wherever it was made
-#endif
-    double x=0,y=0;for(const auto& p:points){x+=p[0];y+=p[1];}
-    x/=double(points.size());y/=double(points.size());
-    return std::hypot(x-to[0],y-to[1])>RecentreM;
-}
 bc::SteerNews trapPart(const bc::SteerNews& n,bool trap){
     bc::SteerNews o;o.source=n.source;o.name=n.name;o.sequence=n.sequence;
     for(const auto& g:n.groups){bc::SteerGroup k=g;k.poses.clear();

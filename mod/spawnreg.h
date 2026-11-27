@@ -282,12 +282,7 @@ struct UnstickIn {
     bool ownPatrol=false;       // its group walks a patrol path of its own (route, hold): never nudged nor released,
                                 // the putThere rule alone (live: route MULEs nudged lost their route visits)
     uint64_t refusedSince=0,lastNudgeMs=0,nowMs=0;   // refusedSince: as putThere (0 none); lastNudgeMs 0: never
-    bool mirror=false;          // a convoy trap's member another game owns, the owner heard (trapsteer.h): its target is
-                                // the owner's place; a refusal over MirrorStartM off starts a walk at once (no
-                                // NudgeAfterMs, no StuckM: live fc1, a mirror stood at 2 to 10 m and walked off after
-                                // its own porter), again every MirrorNudgeEveryMs
 };
-constexpr double MirrorStartM=2.5;constexpr uint64_t MirrorNudgeEveryMs=1500;
 Unstick unstick(const UnstickIn&);
 // `walkstart on|off STAMP` (lab): the walk first rule on (the default) or off (off: putThere alone, the rule before it).
 std::optional<bool> parseWalkStart(const std::string&,const std::string& stamp);
