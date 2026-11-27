@@ -53,6 +53,15 @@ static void portable(){
      lp::resolveAfter(7,0x5000,0x9020);CHECK(a.porterId==7&&a.porterActor==0x5000);lp::resolveAfter(8,0x6000,0x9020);CHECK(a.porterId==7);
      a.standin=0xabc0;CHECK(lp::resolveBefore(7,true)==0);a.replace=true;CHECK(lp::resolveBefore(7,true)==0xabc0&&lp::resolveBefore(7,false)==0&&lp::resolveBefore(8,true)==0);
      CHECK(a.replaced==1&&a.porterHits==2);a.replace=false;a.standin=0;a.porterId=lp::NoId;a.porterWeak=0;a.porterActor=0;}
+    // trampolines: a plain prologue copied; a rip-relative load and a relative call made absolute; jmp back past it
+    {const auto& a=lp::ForcedFns[0];auto t=lp::trampoline(a,0x1000,0);CHECK(t.size()==a.len+14&&std::memcmp(t.data(),a.bytes.data(),a.len)==0);
+     uint64_t back=0;std::memcpy(&back,t.data()+t.size()-8,8);CHECK(back==0x1000+a.len);
+     for(const auto& f:lp::ForcedFns){if(f.reloc==lp::Reloc::None)continue;const uint64_t base=0x140000000,fn=base+f.rva;const auto r=lp::trampoline(f,fn,base);
+        const size_t keep=f.len-(f.reloc==lp::Reloc::RipLoad?7:5);CHECK(std::memcmp(r.data(),f.bytes.data(),keep)==0);
+        // the original's own target, decoded from its rel32, is the absolute one written
+        int32_t rel=0;std::memcpy(&rel,f.bytes.data()+f.len-4,4);const uint64_t orig=fn+f.len+int64_t(rel);
+        uint64_t abs=0;std::memcpy(&abs,r.data()+keep+2,8);CHECK(abs==orig&&abs==base+f.target);
+        CHECK(r[keep]==0x48&&r[keep+1]==(f.reloc==lp::Reloc::RipLoad?0xa1:0xb8));std::memcpy(&back,r.data()+r.size()-8,8);CHECK(back==fn+f.len);}}
     // parse
     auto s=lp::parse("lpredirect 12 1 S1","S1");CHECK(s&&s->kind==lp::Ask::On&&s->group==12&&s->body==1&&!s->last);
     s=lp::parse("lpredirect last 0 S1","S1");CHECK(s&&s->kind==lp::Ask::On&&s->last&&s->body==0);
@@ -168,11 +177,11 @@ static void windows(bool expansion){
      put({0x48,0xb9});q(uint64_t(pm));put({0x31,0xd2});put({0x48,0xb8});q(uint64_t(lookup));put({0xff,0xd0});   // mov rcx,pm; xor edx,edx; mov rax,lookup; call rax
      put({0x48,0x83,0xc4,0x30,0x5f,0x48,0x8b,0x5c,0x24,0x08,0xc3});                                             // add rsp,0x30; pop rdi; mov rbx,[rsp+8]; ret
      using MgrFn=uint64_t(*)(uint64_t);auto mgr=reinterpret_cast<MgrFn>(fm);
-     CHECK(mgr(1)==P);lp::forcedStandin()=S;lp::force(0,uint64_t(fm));CHECK(lp::forced(0));
+     CHECK(mgr(1)==P);lp::forcedStandin()=S;lp::force(0,uint64_t(fm),0);CHECK(lp::forced(0));
      CHECK(mgr(1)==S);CHECK(lookup(uint64_t(pm),0)==P);
      std::thread([&]{CHECK(mgr(2)==S);}).join();   // every caller, any thread
      lp::unforce(0);CHECK(!lp::forced(0)&&mgr(1)==P&&std::memcmp(fm,f.bytes.data(),f.len)==0);
-     lp::force(0,uint64_t(fm));lp::forcedStandin()=0;CHECK(mgr(1)==P);lp::unforce(0);}
+     lp::force(0,uint64_t(fm),0);lp::forcedStandin()=0;CHECK(mgr(1)==P);lp::unforce(0);}
     // Switched off: the porter's id resolves to the real actor even in a context.
     acts.replace=false;reinterpret_cast<UpdateFn>(fakeSlots[0])(self[0],0.25,33,44,55,66);CHECK(seen[0].actor3==actorTable[3]);
     lp::uninstall();CHECK(!lp::installed());CHECK(lp::verify(t,want).empty());CHECK(resolve(uint64_t(actorTable),3)==actorTable[3]);

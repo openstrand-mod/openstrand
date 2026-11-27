@@ -55,8 +55,12 @@ constexpr size_t MaxKeys=256,MaxStandins=16,MaxDepth=32;
 // Lab bisection (`lpredirect force NAME on|off`): a whole function run in the stand-in context for every caller (an
 // inline wrap: its first `len` bytes, checked against `bytes`, moved to a trampoline). The DS AI manager's two entries
 // from the frame (0x263ea0f, 0x263ea45) and the subsystems of its tick that read the local player (live lp17 watches).
-struct Forced {const char* name;uint64_t rva;size_t len;std::array<uint8_t,16> bytes;};
-constexpr std::array<Forced,8> ForcedFns{{
+// reloc: the last instruction of the prologue is position-dependent and is rewritten in the trampoline: RipLoad
+// (`mov rax,[rip+d32]`, 7 bytes) becomes `mov rax,[abs64]`; RelCall (`call rel32`, 5 bytes) becomes
+// `mov rax,abs64; call rax`. target: the RVA it reads or calls.
+enum class Reloc : uint8_t {None,RipLoad,RelCall};
+struct Forced {const char* name;uint64_t rva;size_t len;std::array<uint8_t,24> bytes;Reloc reloc=Reloc::None;uint64_t target=0;};
+constexpr std::array<Forced,10> ForcedFns{{
     {"mgr",0x2e10800,13,{{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x30,0x48,0x8b,0xf9}}},
     {"mgr2",0x2e108b0,15,{{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x40}}},
     {"aimgr19fb0",0x2e19fb0,16,{{0x40,0x53,0x48,0x83,0xec,0x20,0xc7,0x81,0x0d,0x06,0x00,0x00,0x00,0x00,0x00,0x00}}},
@@ -65,10 +69,14 @@ constexpr std::array<Forced,8> ForcedFns{{
     {"aimgr17cf0",0x2e17cf0,15,{{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x60,0x48,0x8b,0xd9}}},
     {"cbb750",0x2cbb750,16,{{0x4c,0x8b,0xdc,0x53,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x60,0x48,0x8b,0x59,0x18}}},
     {"93fcc0",0x293fcc0,14,{{0x40,0x55,0x48,0x83,0xec,0x30,0xc5,0xf8,0x57,0xc0,0xc5,0xf8,0x2e,0xc8}}},
+    {"aimgr82cc0",0x2e82cc0,18,{{0x4c,0x8b,0xdc,0x53,0x48,0x81,0xec,0x40,0x01,0x00,0x00,0x48,0x8b,0x05,0x5e,0xe3,0x0d,0x02}},Reloc::RipLoad,0x4f61030},
+    {"aimgr168b0",0x2e168b0,16,{{0x40,0x53,0x41,0x56,0x48,0x83,0xec,0x28,0x4c,0x8b,0xf1,0xe8,0x20,0x52,0x00,0x00}},Reloc::RelCall,0x2e1bae0},
 }};
+// The trampoline for forced function f at fn (image base `base`): its prologue (relocated), then jmp [rip] to fn+len.
+std::vector<uint8_t> trampoline(const Forced& f,uint64_t fn,uint64_t base);
 constexpr size_t Entries=Slots.size()+ForcedFns.size();   // enter's index space: the slots, then the forced functions
 std::atomic<uint64_t>& forcedStandin();
-void force(size_t i,uint64_t fn);   // wrap function i (at fn); throws when not installed or its bytes differ
+void force(size_t i,uint64_t fn,uint64_t base);   // wrap function i (at fn; base: the image, for a relocated prologue); throws when not installed or its bytes differ
 void unforce(size_t i);
 bool forced(size_t i);
 // The GameActor resolver 0x22fa980(manager, id) (785 callers: the visual filter's stimuli, knowledge, targets). In a

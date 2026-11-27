@@ -152,6 +152,15 @@ std::vector<uint8_t> postThunk(uint64_t leaveFn){
     return c.b;
 }
 
+std::vector<uint8_t> trampoline(const Forced& f,uint64_t fn,uint64_t base){
+    std::vector<uint8_t> t;const size_t keep=f.reloc==Reloc::RipLoad?f.len-7:f.reloc==Reloc::RelCall?f.len-5:f.len;
+    t.insert(t.end(),f.bytes.begin(),f.bytes.begin()+keep);
+    const uint64_t abs=base+f.target;auto q=[&](uint64_t v){for(int i=0;i<8;++i)t.push_back(uint8_t(v>>(8*i)));};
+    if(f.reloc==Reloc::RipLoad){t.push_back(0x48);t.push_back(0xa1);q(abs);}                        // mov rax,[abs64]
+    else if(f.reloc==Reloc::RelCall){t.push_back(0x48);t.push_back(0xb8);q(abs);t.push_back(0xff);t.push_back(0xd0);}   // mov rax,abs; call rax
+    const uint8_t back[6]{0xff,0x25,0,0,0,0};t.insert(t.end(),back,back+6);q(fn+f.len);
+    return t;
+}
 Targets gameTargets(uint64_t base){
     Targets t;t.lookup=base+Lookup;t.typed=base+Typed;t.typedResume=base+TypedResume;t.resolve=base+Resolve;t.resolveResume=base+ResolveResume;
     for(size_t i=0;i<Slots.size();++i)t.slots[i]=base+Slots[i].slot;
@@ -258,15 +267,14 @@ void uninstall(){
 }
 bool installed(){return on;}
 namespace {uint8_t* forcedCode=nullptr;std::array<bool,ForcedFns.size()> forcedOn{};std::array<uint64_t,ForcedFns.size()> forcedAt{};}
-void force(size_t i,uint64_t fn){
+void force(size_t i,uint64_t fn,uint64_t base){
     if(!on)throw std::runtime_error("not installed");
     if(i>=ForcedFns.size())throw std::runtime_error("no such function");
     if(forcedOn[i])return;
     const auto& f=ForcedFns[i];
     if(std::memcmp(reinterpret_cast<const void*>(fn),f.bytes.data(),f.len))throw std::runtime_error(std::string(f.name)+": its bytes differ");
     if(!forcedCode){forcedCode=static_cast<uint8_t*>(VirtualAlloc(nullptr,0x1000,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));if(!forcedCode)throw std::runtime_error("no memory for the stubs");}
-    uint8_t* tr=forcedCode+i*0x100+0xa0;std::memcpy(tr,f.bytes.data(),f.len);
-    const uint8_t back[6]{0xff,0x25,0,0,0,0};std::memcpy(tr+f.len,back,6);const uint64_t resume=fn+f.len;std::memcpy(tr+f.len+6,&resume,8);
+    uint8_t* tr=forcedCode+i*0x100+0xa0;const auto tb=trampoline(f,fn,base);if(tb.size()>0x60)throw std::logic_error("trampoline too big");std::memcpy(tr,tb.data(),tb.size());
     const auto th=entryThunk(reinterpret_cast<uint64_t>(&enterHook),uint32_t(Slots.size()+i),reinterpret_cast<uint64_t>(code+PostAt),reinterpret_cast<uint64_t>(tr));
     if(th.size()>0xa0)throw std::logic_error("thunk too big");
     std::memcpy(forcedCode+i*0x100,th.data(),th.size());FlushInstructionCache(GetCurrentProcess(),forcedCode+i*0x100,0x100);
@@ -283,7 +291,7 @@ std::string verify(const Targets&,const std::array<uint64_t,Slots.size()>&){retu
 void install(const Targets&){throw std::runtime_error("the redirect needs the game");}
 void uninstall(){table().clear();}
 bool installed(){return false;}
-void force(size_t,uint64_t){throw std::runtime_error("the redirect needs the game");}
+void force(size_t,uint64_t,uint64_t){throw std::runtime_error("the redirect needs the game");}
 void unforce(size_t){}
 bool forced(size_t){return false;}
 #endif

@@ -2325,8 +2325,9 @@ struct Runtime final:ds::Transport {
         if(ask.kind==lp::Ask::ForceOn||ask.kind==lp::Ask::ForceOff){
             if(!lp::installed()||lpStandins.empty()){say("force refused: run lpredirect GROUP BODY first (installs, makes the stand-in)");return;}
             lp::forcedStandin()=uint64_t(lpStandins.front().block);std::string done;
-            for(size_t i=0;i<lp::ForcedFns.size();++i){if(ask.name!="all"&&ask.name!=lp::ForcedFns[i].name)continue;
-                try{if(ask.kind==lp::Ask::ForceOn)lp::force(i,sampler->base+lp::ForcedFns[i].rva);else lp::unforce(i);done+=std::string(" ")+lp::ForcedFns[i].name;}
+            for(size_t i=0;i<lp::ForcedFns.size();++i){const std::string nm=lp::ForcedFns[i].name;
+                if(ask.name=="all"?(ask.kind==lp::Ask::ForceOn&&(nm=="mgr"||nm=="mgr2"||nm=="cbb750")):ask.name!=nm)continue;   // all: not the three that crashed live (lp18, lp19)
+                try{if(ask.kind==lp::Ask::ForceOn)lp::force(i,sampler->base+lp::ForcedFns[i].rva,sampler->base);else lp::unforce(i);done+=std::string(" ")+lp::ForcedFns[i].name;}
                 catch(const std::exception& e){say(std::string("force ")+lp::ForcedFns[i].name+" refused: "+e.what());}}
             say(std::string("force ")+(ask.kind==lp::Ask::ForceOn?"on:":"off:")+done+" (stand-in for body "+mod::bosstrap::hexText(lpStandins.front().body)+")");return;}
         if(ask.kind==lp::Ask::ActorOff){lp::actors().replace=false;say("actor off: the porter's id resolves to his own actor ("+lp::describeStats()+")");return;}
