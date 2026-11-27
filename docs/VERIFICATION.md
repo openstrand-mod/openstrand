@@ -141,6 +141,14 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > other copies yet. Unknown: a MULE or gazer group beaten in a real fight (the registry counts owned members, not
 > their life, so such a group is never counted beaten); the laptop as the second copy.
 
+> **2026-11-27, live, two copies on one PC, a real `coop-world`.** A despawn reaches the convoy: `despawn tag K` in the
+> first copy ("Trap despawned: the convoy's copies go too.") left the second copy 0 alive 0.34 s later ("Trap despawned
+> (by the convoy).", its cleanup marked as the convoy's despawn, not cleared). `games=player` passed with the name now
+> written quoted (`player="VisitSam"`). Position sync: the owner's follow MULE walked (steps of 0.3-0.6 m, 20 m in
+> about 15 s); the follower's copy did not walk toward it and was placed by the 12 m rule (0.3 m off at 1.97 s). A
+> change that steers the follower's copy to the owner's place failed live (it stood 9-10 m off) and is not in this
+> build. Result: passed, except that the follower's copy is placed rather than walked.
+
 <a id="launcher-jobs-tab"></a>
 ### Launcher Jobs tab
 
@@ -1261,6 +1269,13 @@ Reference: [spawn registry](reference/features/spawn-registry.md).
 > the laptop alone: MULE route, MULE follow, soldier hold (4.3 and 4.2 m) and soldier route passed; preload failed (17
 > of 23 kinds loaded within the wait). Result: passed on the desktop; the laptop is too slow for the heavy rows.
 
+> **2026-11-27, live, one copy.** A following member that stands is started on a walk (the group's own path) before it
+> is placed: MULE follow 4 of 4 with 1.1-4.3 m to the porter and 0 placements (`puts`). Route and hold members keep the
+> earlier rule. A route member whose game patrol gives no node on the mod's path is steered after 5 s instead of 30 s:
+> MULE route was 3 of 7 before (a member's `visited` unread at the end), 4 of 4 after (visited 2-3); soldier route 4 of
+> 4. The full matrix split over two PCs: 71 of 75 in 22 min, the desktop 57 of 57; the four failures were soldier rows
+> on the laptop (ready in 2.1-5.6 s), which now run on the desktop. Result: passed.
+
 <a id="tar-structures"></a>
 ### Boss traps' tar and structures (`tar.structures`, `structstate`)
 
@@ -1271,6 +1286,13 @@ Design: [boss trap options](design/boss-trap-options.md#difficulty-and-world).
 > the tar mid-trap, 4 of them moved (one 46.7 m down), all back and unchanged after the despawn. `spare` (the default):
 > none in the tar, none moved. Two structures read a tilt of about 90 degrees at every reading, before the trap too.
 > 12 of 12 titan and tar checks. Result: passed.
+
+<a id="life-beaten"></a>
+### Beaten in a fight (`lifestate`, lab)
+
+> **2026-11-27, live, one copy.** Two MULEs read live with their life state 1 (standing) and 1500 life each, the group
+> `lives=read standing=2 by=none`; after `killgroup` the group was gone, beaten, `by=gone`. A member killed or knocked
+> out in the game itself was not tried. Result: partly.
 
 <a id="godmode"></a>
 ### Porter invulnerability for lab showcases (`godmode`)
