@@ -339,3 +339,38 @@ record-`0x38`) [dis]. The sites are direct `0x23c60b0` calls unless a wrapper is
    - Damage and grab paths are untraced.
 8. **First live probe.** One puppet MULE, stand-in at a fixed spot 10 m from the porter. Check that it walks to the
    stand-in, not to the porter (`mstate`, `muleat`). Log thread ids, and count hook returns per entry point.
+
+## The redirect, live (2026-11-27/28, lab `lpredirect`, `mod/lpredirect.h`)
+
+Built and run on one copy with the stand-in partner's body about 32 m east of the porter (Lake Knot open ground). No
+crash in about fifteen runs. What was measured:
+
+- **Mechanics hold.** Both lookups are hooked (`0x23c60b0` replaced, `0x23c5060` through a prologue trampoline), and nine
+  pointer slots are wrapped with a per-thread context (`{return address, previous context}` frames, a post stub, the
+  wrapped call's arguments untouched). The game holds more than 100 TLS slots, so the context lives in a TLS expansion
+  slot (index 104 live), read from the TEB. The hooks run on many worker threads.
+- `P+0x520` equals the porter entity's `+0xc8` (same axes).
+- **Where an AI's work really runs.** `DSAIIndividual` vt `+0x60` (`0x2e6ae80`) is not the per-frame update (one call in
+  45 s for every AI). The per-frame entries are vt `+0x18` (`0x22edb80`, the sensors, `this` = the AI; the visual
+  filter's stack ends there) and vt `+0x198` (`0x2e828c0`, the HTN planner). `+0x198` is called on three objects per
+  MULE, each holding the MULE's AI at `+0x180` (found by sampling every slot's `this`: `lpredirect sample`/`seen`),
+  never on the AI itself. The PlayerInfo and GroupMuleCombat daemons run under it
+  (`< 0x25dfea6 < 0x25de7a8 < 0x255cf0d < 0x25545bf < 0x2e828ce`).
+- **The GameActor resolver** `0x22fa980(manager, id)` (785 callers, 14-byte prologue) is hooked too. In a MULE's
+  context it resolves about 470 ids a second. The porter's id is `0x0` (learned from the actor whose `+0x68` is the
+  porter's entity + 0x20). `actor on` returns a copy of his GameActor with the body's entity and place.
+- **Result: the fight does not move.** A follow-mode MULE fights the porter (control lp9: `Posture_Alert` 1, `CombatID`
+  1 then 3). With every per-AI and per-MULE entry redirected from the spawn (lp13: 8755 lookups redirected, the
+  planner slot matched), and with the porter's actor id resolving to the body's stand-in (lp14: 812 replacements),
+  the MULE still grapples the porter. Freed from the mod's follow steering after it engaged (lp15 control: it keeps
+  fighting him on its own for 45 s), and then redirected (lp16), it still fights the porter.
+- **Why: the global DS AI manager tick reads the local player for everyone.** Execute watches during a fight (lp17)
+  show about 45 subsystems called from the manager tick `0x2e108b0` (`0x2e10869`..`0x2e10bba`). About 15 of them read
+  the local player outside any per-AI update: `0x2e19fb0` (`P+0x520` via `0x283ecd1 < 0x2e1a02c`), `0x2e168b0`,
+  `0x2e17cf0`, `0x2e82cc0`, `0x2e834b0` (typed lookups), the MULE manager's group update `0x2b21640`
+  (`0x2b29a41 < 0x2b2199c`), `0x2cbb750`, `0x29a5ef0`, `0x2a72350` and `0x293fcc0`. The MULE CP actor (`0x2b62af1`) also
+  reads it per camp. Engagement and target choice are therefore at least partly made there, for all AIs at once, from
+  one player. A per-AI context cannot reach them.
+- **Next:** classify those subsystems (a loop over AIs or groups whose body can be keyed to a member, or global player
+  state such as "AIs near the player" lists and attack tokens). Then either wrap the per-AI or per-group loop bodies
+  (call-site patches), or recompute their per-AI output for puppets.
