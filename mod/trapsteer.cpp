@@ -30,14 +30,18 @@ std::vector<bc::SteerGroup> Owner::say(const std::vector<Member>& members,uint64
 void Mirror::heard(const bc::SteerNews& n,uint64_t now){
     for(const auto& g:n.groups)for(const auto& p:g.poses){
         if(!isTrapKey(p.key))continue;
-        auto o=owners_.find(trapOf(p.key));
-#ifndef MUTANT_TRAPSTEER_ANY_SOURCE
-        if(o==owners_.end()||o->second!=n.source){++dropped;continue;}   // one game owns a trap: nobody else moves it
-#else
-        (void)o;
+        const uint64_t key=authority::bare(p.key);
+        auto o=owners_.find(trapOf(key));std::optional<uint64_t> from;if(o!=owners_.end())from=o->second;
+#ifndef MUTANT_TRAPSTEER_MEMBER_IGNORED
+        if(auto a=members_.find(key);a!=members_.end())from=a->second;   // the member's own authority first
 #endif
-        Member m;m.key=p.key;m.at=p.position;m.heading=p.heading;m.flags=p.flags;
-        auto& s=seen_[p.key];
+#ifndef MUTANT_TRAPSTEER_ANY_SOURCE
+        if(!from||*from!=n.source){++dropped;continue;}   // one game owns a member: nobody else moves it
+#else
+        (void)from;
+#endif
+        Member m;m.key=key;m.at=p.position;m.heading=p.heading;m.flags=p.flags;
+        auto& s=seen_[key];
         if(s.at&&now>s.at){s.before=s.last;s.beforeAt=s.at;s.two=true;}
         s.last=m;s.at=now;}
 }

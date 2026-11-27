@@ -126,6 +126,9 @@ struct Member {
     // yaw and weapon are not read yet (null).
     std::optional<int64_t> id,muleType,visited,weapon;std::optional<double> yaw;
     std::optional<int64_t> walks,forced,puts;   // the mod's walker counters (see walks, forced, puts above)
+    // sync=authority (authority.h): the member's authority (a player id), its epoch, whether it is this game's (1/0),
+    // whether its copy here is a puppet (AI asleep, placed where the authority says: 1/0) and the puppet's steps.
+    std::optional<int64_t> auth,authEpoch,authMine,puppet,puppetSteps;
 };
 std::string memberLine(const Member&,const Timings&);
 std::string endLine(size_t groups,size_t members);

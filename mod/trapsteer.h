@@ -15,6 +15,7 @@
 // Pure: no game, socket or clock. The mod hands in its members' places and what the relay passed on, and does the moves.
 // A structure or prop family later uses the same keys and the same Owner and Mirror (a placement that moves).
 #include "../core/broadcast_client.h"
+#include "authority.h"
 #include <array>
 #include <cstdint>
 #include <map>
@@ -55,17 +56,20 @@ class Mirror {
 public:
     // The owner of a trap (its trap key, trapOf) as this game reckons it; poses of a trap from anyone else are dropped.
     void owner(uint64_t trap,uint64_t player){owners_[trap]=player;}
+    // A member with an authority of its own (authority.h, sync=authority): its poses are taken from that player only,
+    // whoever owns its trap. A pose's key may carry an epoch (authority::withEpoch): the member is its bare key.
+    void member(uint64_t key,uint64_t player){members_[key]=player;}
     void heard(const bc::SteerNews&,uint64_t now);
     // Where the owner's member is now: its last place carried forward by its speed (at most LeadMs); nullopt when it was
     // never heard or is stale.
     std::optional<Member> where(uint64_t key,uint64_t now) const;
     // The move for this game's copy at `here`: nothing within walkM, a walk up to snapM, a snap beyond.
     Move plan(uint64_t key,const Vec3& here,uint64_t now,double walkM=2,double snapM=12) const;
-    void forget(){owners_.clear();seen_.clear();}
+    void forget(){owners_.clear();members_.clear();seen_.clear();}
     size_t dropped=0;   // poses of a trap from a player who does not own it
 private:
     struct Seen { Member last,before;uint64_t at=0,beforeAt=0;bool two=false; };
-    std::map<uint64_t,uint64_t> owners_;std::map<uint64_t,Seen> seen_;
+    std::map<uint64_t,uint64_t> owners_,members_;std::map<uint64_t,Seen> seen_;
 };
 // Only the trap members of a STEERED (the rest: the MULEs of group_enemy_positions), and the rest without them.
 bc::SteerNews trapPart(const bc::SteerNews&,bool trap);
