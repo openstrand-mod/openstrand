@@ -682,6 +682,40 @@ started the convoy) and says where each member is; every other game moves its ow
   silent owner moves nothing, every member its turn; four mutants), `jobs_test.cpp` `coopTraps` (the owner by trigger or
   host in both games; mutant `JOB_STEER_OWNER_SELF`).
 
+### Authority: the engaged Sam's game owns a member
+
+Status: **In development**, 2026-11-27. Built and tested game-free; not yet run in two games.
+
+Enemy AI chases only its own game's porter (`research/multi-sam-targeting.md`), so with the owner's place alone every
+other game's copy of a member chases its own Sam and fights the steering. With the trap option `sync` `authority`
+(`games` `all`, the walking kinds: soldiers, MULEs, Demens; default `owner`, the section above) each member has its own
+authority, and only that game's copy thinks (`mod/authority.h`):
+
+- **Who:** the game of the Sam the member engages: the nearest live Sam to the member's authoritative place. Another
+  Sam takes over once it is within 80 m of the member, more than 8 m nearer than the authority's Sam, and has been for
+  1.5 s; with no Sam within 80 m the member stays. Ties go to the lowest player id. A member starts with its trap's
+  owner.
+- **Agreement:** every game computes the same rule, but only the game whose Sam wins claims the member: the epoch one
+  up, carried in bits 40 to 47 of its STEER poses' keys. A game takes a member's poses from its authority only; a later
+  epoch, or the same epoch from a lower player id, is the authority from then on. An authority not heard for 3 s is
+  replaced by the nearest other live game.
+- **The authority's copy:** awake and native: it chases its own porter, which is the engaged Sam. It says its place
+  through the STEER path above (the epoch in the key).
+- **Puppets:** every other game's copy has its AI asleep (`MsgSleepAIIndividual`, the `aware` `calm` call) and is put
+  toward the authority's place (carried forward by its speed, at most 400 ms) by the MULE actor's teleport every 50 ms,
+  at most 12 m/s (0.6 m a step), at once beyond 40 m, not within 0.3 m; it faces its walk.
+- **Hand-over:** the game that claims a member wakes its copy (the `move.engage` wake call) from where the puppet
+  stood; the old authority hears the later epoch and puts its copy to sleep. Life is still shared by the trap's
+  `shared_life` (`traplife`).
+- **Lab:** `authority [tag K]` prints a line per member: `AUTHORITY tag:K group G KIND member M key 0x.. player P epoch
+  E mine yes|no handovers N claims N pin P|- heard_ms N puppet yes|no asleep yes|no steps N snaps N sleeps N wakes N`,
+  then `AUTHORITY N member(s), this game player P, poses ignored N`. `authority give tag K [member M] PLAYER|me|auto`
+  pins the authority (run it in every game; `auto` unpins). `mstate` and `spawnmembers`
+  rows carry `auth`, `auth_epoch`, `auth_mine`, `puppet`, `puppet_steps`.
+- **Tests:** `make -C mod authority-test` (three games: hand-over after the hold, every game agrees, hysteresis, a
+  moment nearer, two claims at once, a silent authority, nobody near, the lab pin, the epoch in the key, puppet steps;
+  seven mutants); `trapsteer-test` (a member's poses from its own authority; mutant `TRAPSTEER_MEMBER_IGNORED`).
+
 ### Titan and whale traps
 
 A `boss_trap` with `boss` `titan` or `whale` runs the boss in the open world without a replay, the private room or a
