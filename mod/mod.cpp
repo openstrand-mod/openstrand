@@ -2331,6 +2331,9 @@ struct Runtime final:ds::Transport {
                 catch(const std::exception& e){say(std::string("force ")+lp::ForcedFns[i].name+" refused: "+e.what());}}
             say(std::string("force ")+(ask.kind==lp::Ask::ForceOn?"on:":"off:")+done+" (stand-in for body "+mod::bosstrap::hexText(lpStandins.front().body)+")");return;}
         if(ask.kind==lp::Ask::ActorOff){lp::actors().replace=false;say("actor off: the porter's id resolves to his own actor ("+lp::describeStats()+")");return;}
+        if(ask.kind==lp::Ask::BlindOn||ask.kind==lp::Ask::BlindOff){
+            if(ask.kind==lp::Ask::BlindOn&&(!lp::installed()||lp::actors().porterId.load()==lp::NoId)){say("blind on refused: "+std::string(!lp::installed()?"not installed":"the porter's actor id is not learned yet"));return;}
+            lp::actors().blind=ask.kind==lp::Ask::BlindOn;say(std::string("blind ")+(lp::actors().blind?"on: in a puppet context the visual filter rejects the porter's stimuli":"off"));return;}
         if(ask.kind==lp::Ask::IdOff){lp::actors().fakeId=false;say("id off: the porter-id getter answers the porter ("+lp::describeStats()+")");return;}
         if(ask.kind==lp::Ask::ActorOn||ask.kind==lp::Ask::IdOn){auto& a=lp::actors();const uint64_t real=a.porterActor.load();const char* what=ask.kind==lp::Ask::IdOn?"id on":"actor on";
             if(!lp::installed()||!real||!lpWatch||!lpWatch->redirect){say(std::string(what)+" refused: "+(!lp::installed()?"not installed":!real?"the porter's actor id is not learned yet":"no redirected group"));return;}

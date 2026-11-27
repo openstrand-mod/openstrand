@@ -59,6 +59,12 @@ uint32_t porterIdFor(uint32_t real,bool inContext){
     if(!a.fakeId.load(std::memory_order_relaxed)||!a.standin.load(std::memory_order_relaxed))return real;
     a.idFaked.fetch_add(1,std::memory_order_relaxed);return FakeId;
 }
+bool blindReject(uint32_t stimulusId,bool inContext){
+    auto& a=actors();if(!inContext)return false;
+    a.filtered.fetch_add(1,std::memory_order_relaxed);
+    if(!a.blind.load(std::memory_order_relaxed)||(stimulusId&0x1fffff)!=a.porterId.load(std::memory_order_relaxed))return false;
+    a.blinded.fetch_add(1,std::memory_order_relaxed);return true;
+}
 uint64_t resolveBefore(uint32_t id,bool inContext){
     auto& a=actors();
     if(id==FakeId&&a.fakeId.load(std::memory_order_relaxed)){const uint64_t st=a.standin.load(std::memory_order_acquire);if(st){a.fakeResolved.fetch_add(1,std::memory_order_relaxed);return st;}}
@@ -171,7 +177,7 @@ std::vector<uint8_t> trampoline(const Forced& f,uint64_t fn,uint64_t base){
     return t;
 }
 Targets gameTargets(uint64_t base){
-    Targets t;t.lookup=base+Lookup;t.typed=base+Typed;t.typedResume=base+TypedResume;t.resolve=base+Resolve;t.resolveResume=base+ResolveResume;t.idSlot=base+IdGetterSlot;t.porterId=base+PorterIdGlobal;t.idSlotExpected=base+IdGetterFn;
+    Targets t;t.lookup=base+Lookup;t.typed=base+Typed;t.typedResume=base+TypedResume;t.resolve=base+Resolve;t.resolveResume=base+ResolveResume;t.idSlot=base+IdGetterSlot;t.porterId=base+PorterIdGlobal;t.idSlotExpected=base+IdGetterFn;t.filter=base+Filter;t.filterResume=base+FilterResume;
     for(size_t i=0;i<Slots.size();++i)t.slots[i]=base+Slots[i].slot;
     return t;
 }
@@ -217,6 +223,11 @@ uint64_t resolveHook(uint64_t mgr,uint32_t id){
     return r;
 }
 uint64_t porterIdAddress=0,savedIdGetter=0;
+using FilterFn=uint64_t(*)(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t*);FilterFn filterOriginal=nullptr;std::array<uint8_t,13> savedFilter{};
+uint64_t filterHook(uint64_t sensor,uint64_t stimulus,uint64_t kinds,uint64_t out,uint64_t* entityOut){
+    if(stimulus&&blindReject(*reinterpret_cast<const uint32_t*>(stimulus+StimulusId),getTls(ctxIndex)!=0)){if(entityOut)*entityOut=0;return 0;}
+    return filterOriginal(sensor,stimulus,kinds,out,entityOut);
+}
 uint32_t* idGetterHook(uint64_t,uint32_t* out){*out=porterIdFor(*reinterpret_cast<const uint32_t*>(porterIdAddress),getTls(ctxIndex)!=0);return out;}
 uint64_t leaveHook(){
     Frames* f=frames();const auto fr=f->pop();
@@ -238,6 +249,7 @@ std::string verify(const Targets& t,const std::array<uint64_t,Slots.size()>& fns
     if(std::memcmp(reinterpret_cast<const void*>(t.lookup),LookupBytes.data(),LookupBytes.size()))return "the local-player lookup's bytes differ";
     if(std::memcmp(reinterpret_cast<const void*>(t.typed),TypedBytes.data(),TypedBytes.size()))return "the typed lookup's bytes differ";
     if(t.resolve&&std::memcmp(reinterpret_cast<const void*>(t.resolve),ResolveBytes.data(),ResolveBytes.size()))return "the actor resolver's bytes differ";
+    if(t.filter&&std::memcmp(reinterpret_cast<const void*>(t.filter),FilterBytes.data(),FilterBytes.size()))return "the visual filter's bytes differ";
     if(t.idSlot&&t.idSlotExpected&&*reinterpret_cast<const uint64_t*>(t.idSlot)!=t.idSlotExpected)return "the porter-id getter slot holds another function";
     for(size_t i=0;i<Slots.size();++i)if(*reinterpret_cast<const uint64_t*>(t.slots[i])!=fns[i])return std::string("slot ")+Slots[i].name+" holds another function";
     return {};
@@ -262,6 +274,10 @@ void install(const Targets& t){
     for(size_t i=0;i<Slots.size();++i){const uint64_t fn=reinterpret_cast<uint64_t>(code+EntryAt+i*EntryStride);writeCode(t.slots[i],&fn,8);}
     if(t.idSlot&&!t.porterId)throw std::runtime_error("the porter-id getter needs the porter id's address");
     if(t.idSlot){porterIdAddress=t.porterId;savedIdGetter=*reinterpret_cast<const uint64_t*>(t.idSlot);const uint64_t fn=reinterpret_cast<uint64_t>(&idGetterHook);writeCode(t.idSlot,&fn,8);}
+    if(t.filter){   // the visual filter: its 14-byte prologue to a trampoline 0x80 into the resolver's
+        uint8_t* tr=code+ResolveAt+0x80;std::memcpy(tr,FilterBytes.data(),FilterBytes.size());const uint8_t back[6]{0xff,0x25,0,0,0,0};std::memcpy(tr+14,back,6);std::memcpy(tr+20,&t.filterResume,8);
+        FlushInstructionCache(GetCurrentProcess(),tr,28);filterOriginal=reinterpret_cast<FilterFn>(tr);
+        std::memcpy(savedFilter.data(),reinterpret_cast<const void*>(t.filter),13);const auto j4=jump(reinterpret_cast<uint64_t>(&filterHook),13);writeCode(t.filter,j4.data(),13);}
     if(t.resolve){   // trampoline: the 14 displaced bytes, then jmp [rip] back past them
         uint8_t* tr=code+ResolveAt;std::memcpy(tr,ResolveBytes.data(),ResolveBytes.size());
         const uint8_t back[6]{0xff,0x25,0,0,0,0};std::memcpy(tr+14,back,6);std::memcpy(tr+20,&t.resolveResume,8);FlushInstructionCache(GetCurrentProcess(),tr,28);
@@ -279,6 +295,7 @@ void uninstall(){
     writeCode(at.lookup,savedLookup.data(),12);writeCode(at.typed,savedTyped.data(),13);
     if(at.resolve)writeCode(at.resolve,savedResolve.data(),13);
     if(at.idSlot)writeCode(at.idSlot,&savedIdGetter,8);
+    if(at.filter)writeCode(at.filter,savedFilter.data(),13);
 }
 bool installed(){return on;}
 namespace {uint8_t* forcedCode=nullptr;std::array<bool,ForcedFns.size()> forcedOn{};std::array<uint64_t,ForcedFns.size()> forcedAt{};}
@@ -320,6 +337,7 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     if(w.size()==3&&w[1]=="sample"){Ask a;a.kind=Ask::Sample;return a;}
     if(w.size()==3&&w[1]=="seen"){Ask a;a.kind=Ask::Seen;return a;}
     if(w.size()==4&&w[1]=="actor"&&(w[2]=="on"||w[2]=="off")){Ask a;a.kind=w[2]=="on"?Ask::ActorOn:Ask::ActorOff;return a;}
+    if(w.size()==4&&w[1]=="blind"&&(w[2]=="on"||w[2]=="off")){Ask a;a.kind=w[2]=="on"?Ask::BlindOn:Ask::BlindOff;return a;}
     if(w.size()==4&&w[1]=="id"&&(w[2]=="on"||w[2]=="off")){Ask a;a.kind=w[2]=="on"?Ask::IdOn:Ask::IdOff;return a;}
     if(w.size()==4&&w[1]=="free"&&(w[2]=="on"||w[2]=="off")){Ask a;a.kind=w[2]=="on"?Ask::FreeOn:Ask::FreeOff;return a;}
     if(w.size()==5&&w[1]=="force"&&(w[3]=="on"||w[3]=="off")){Ask a;a.kind=w[3]=="on"?Ask::ForceOn:Ask::ForceOff;a.name=w[2];
@@ -340,7 +358,7 @@ std::string describeStats(){
     auto& a=actors();o<<" | resolves in context "<<a.inContext.load()<<" porter id ";
     if(a.porterId.load()==NoId)o<<"unknown";else o<<"0x"<<std::hex<<a.porterId.load()<<std::dec;
     o<<" porter hits "<<a.porterHits.load()<<" replaced "<<a.replaced.load()<<(a.replace.load()?" (actor on)":" (actor off)")
-     <<" | id getter asked "<<a.idAsked.load()<<" faked "<<a.idFaked.load()<<" fake resolved "<<a.fakeResolved.load()<<(a.fakeId.load()?" (id on)":" (id off)")<<" ids";
+     <<" | id getter asked "<<a.idAsked.load()<<" faked "<<a.idFaked.load()<<" fake resolved "<<a.fakeResolved.load()<<(a.fakeId.load()?" (id on)":" (id off)")<<" | filter in context "<<a.filtered.load()<<" blinded "<<a.blinded.load()<<(a.blind.load()?" (blind on)":" (blind off)")<<" ids";
     for(size_t i=0;i<IdSlots;++i)if(const auto id=a.ids[i].load())o<<" 0x"<<std::hex<<(id-1)<<std::dec<<":"<<a.counts[i].load();
     for(size_t i=0;i<Slots.size();++i)o<<" | "<<Slots[i].name<<" calls "<<s.calls[i].load()<<" wrapped "<<s.wrapped[i].load()<<" matched "<<s.matched[i].load()<<" tid "<<s.lastTid[i].load();
     for(size_t i=0;i<ForcedFns.size();++i)if(forced(i)||s.calls[Slots.size()+i].load())o<<" | force "<<ForcedFns[i].name<<(forced(i)?" on":" off")<<" calls "<<s.calls[Slots.size()+i].load()<<" matched "<<s.matched[Slots.size()+i].load();
