@@ -165,6 +165,9 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > first check (the owner's member within 8 m of its porter) fails for a soldier with or without `sync=authority`: a
 > following soldier keeps about 11.5 m. Result: passed for the authority; the check is a MULE's.
 
+> **2026-11-27, live, one copy, pictures.** An asleep MULE moved in 0.3 m steps (the puppet's way) slides in its
+> standing pose: upright, no walking animation, about 3 m between two pictures. Result: position right, the look not.
+
 <a id="launcher-jobs-tab"></a>
 ### Launcher Jobs tab
 
