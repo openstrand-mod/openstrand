@@ -149,6 +149,15 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > change that steers the follower's copy to the owner's place failed live (it stood 9-10 m off) and is not in this
 > build. Result: passed, except that the follower's copy is placed rather than walked.
 
+> **2026-11-27, live, two copies on one PC, a real `coop-world`, `sync=authority`.** Each member is run by the game whose
+> Sam it engages (the nearest, with a margin); every other game's copy is asleep and placed toward it every 50 ms. Three
+> runs of the position-sync stage: the copies were 0.54 m, 0.22 m and 0.28 m apart within 0.33 s of the owner's member
+> arriving, with no placement beyond the small steps; the two Sams ended about 66 m apart. In the first run the member
+> was handed over twice, and both games agreed each time (epoch 1 to the second game: its copy woken, the first's put to
+> sleep; epoch 2 back). Before it, the same stage: the second copy ran to its own Sam and was placed at 12 m. Measured
+> one copy: an asleep MULE moved 10 m in 1 m and 0.5 m steps (up to 5 m/s) stayed asleep, and a woken one behaved as
+> one never put to sleep. Result: passed. Unknown: how a puppet looks while moved (its pose), soldiers and Demens.
+
 <a id="launcher-jobs-tab"></a>
 ### Launcher Jobs tab
 
