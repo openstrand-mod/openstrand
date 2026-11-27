@@ -44,6 +44,10 @@ watch selftest
 watchreport [SLOT]
 ```
 
+A read/write (`rw`) watch's hits carry no value (0): reading the watched address inside the handler would hit the same
+watch again on that thread, and the handler re-entered until the stack overflowed (2026-11-27, a game lost). Write
+watches keep the value written; execute watches keep `rcx`.
+
 `watch off` without a slot also ends the run: the next watches take slots 0, 1, 2 and 3 in the order they are armed
 (within a run a cleared slot keeps its table while a never-used slot is left), and `hit S REG` refuses a slot armed
 before it (`WATCH refused: hit 1 rbx: slot 1 was armed before the last \`watch off\``). So a script that starts with
