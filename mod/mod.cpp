@@ -164,6 +164,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "labreads.h"
 #include "hotload_host.h"
 #include "trapsteer.h"
+#include "authority.h"
 #include "bosstrap.h"
 #include "multiboss.h"
 #include "arenaplan.h"
@@ -1728,9 +1729,27 @@ struct Runtime final:ds::Transport {
     // kinds by the forced destination (leashGroups), bosses placed at the owner's place when far off (tickTrapSteer).
     mod::trapsteer::Owner trapOwner;mod::trapsteer::Mirror trapMirror;uint64_t trapSteerAt=0,trapSteerSentAt=0,trapSteerSent=0,trapSnaps=0;
     std::map<std::string,mod::jobrunner::Glue::SteerTrap> trapSteerByOwner;   // the registry's owner ("tag:K") -> its trap
+    // sync=authority (authority.h): each member's authority, the game of the Sam it engages. Its copy there is awake and
+    // says its place; every other game's copy is a puppet (AI asleep, placed by tickPuppets). authorityHeard feeds the
+    // table before the mirror, so a hand-over's first pose is already taken from the new authority.
+    mod::authority::Table trapAuth;uint64_t puppetTickAt=0;
+    bool syncAuthority(const mod::spawnreg::Group& g){
+        return g.p.options.get("sync")=="authority"&&trapSteerByOwner.count(g.p.owner)&&mod::trapopts::listed(mod::trapopts::Walking,g.p.kind);}
+    void authorityHeard(const ds::broadcast::SteerNews& n,uint64_t now){
+        for(const auto& g:n.groups)for(const auto& p:g.poses){const uint64_t k=mod::authority::bare(p.key);
+            if(!trapAuth.find(k))continue;
+            const uint64_t was=trapAuth.of(k);trapAuth.heard(k,n.source,mod::authority::epochOf(p.key),now);trapMirror.member(k,trapAuth.of(k));
+            if(trapAuth.of(k)!=was)note(("AUTHORITY member "+std::to_string(mod::trapsteer::keyMember(k))+" of trap tag "+std::to_string(mod::trapsteer::keyTrigger(k))
+                +": player "+std::to_string(trapAuth.of(k))+" took it (epoch "+std::to_string(trapAuth.find(k)->epoch)+", was "+std::to_string(was)+")\n").c_str());}}
+    // Every live Sam (authority::Sam, game axes): this porter and each other player shown connected and fresh.
+    std::vector<mod::authority::Sam> liveSams(){
+        std::vector<mod::authority::Sam> v;const auto anchor=anchorNow();
+        if(anchor.entity&&anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;v.push_back({config.playerId,{p[0],p[1],p[2]}});}
+        for(const auto& o:othersShown)if(o.connected&&!o.render.stale){const auto& q=o.render.state.position;v.push_back({o.id,{q[0],q[2],q[1]}});}   // the core's State: y up
+        return v;}
     std::vector<ds::broadcast::SteerNews> takeSteerNews(uint64_t now){   // the trap members' poses to trapMirror; the rest back
         std::vector<ds::broadcast::SteerNews> rest;if(!crowd)return rest;
-        for(auto& n:crowd->client().takeSteers()){const auto t=mod::trapsteer::trapPart(n,true);if(!t.groups.empty())trapMirror.heard(t,now);
+        for(auto& n:crowd->client().takeSteers()){const auto t=mod::trapsteer::trapPart(n,true);if(!t.groups.empty()){authorityHeard(t,now);trapMirror.heard(t,now);}
             auto r=mod::trapsteer::trapPart(n,false);if(!r.groups.empty())rest.push_back(r);}
         return rest;}
     // A group's member i in its trap: its key (the trap's groups by key, each counted by its asked count, so every game
@@ -1762,7 +1781,7 @@ struct Runtime final:ds::Transport {
         return v;}
     void tickTrapSteer(uint64_t now){
         namespace ts=mod::trapsteer;
-        if(!jobGlue||!crowd||!sampler||!spawnRegReady){if(!trapSteerByOwner.empty()){trapSteerByOwner.clear();trapMirror.forget();trapOwner.forget();}return;}
+        if(!jobGlue||!crowd||!sampler||!spawnRegReady){if(!trapSteerByOwner.empty()){trapSteerByOwner.clear();trapMirror.forget();trapOwner.forget();trapAuth.forget();}return;}
         if(now<trapSteerAt)return;trapSteerAt=now+200;
         trapSteerByOwner.clear();
         for(const auto& t:jobGlue->steerTraps()){trapSteerByOwner[mod::spawnreg::ownerOfTag(t.key)]=t;trapMirror.owner(ts::trapOf(ts::memberKey(t.team,t.trigger,0)),t.owner);}
@@ -1772,14 +1791,27 @@ struct Runtime final:ds::Transport {
 #ifndef MOD_FAKE_NETWORK
         try{snap=mod::bossstate::read(*sampler,anchorNow().entity);}catch(const std::exception&){}
 #endif
-        std::vector<ts::Member> mine;
+        std::vector<ts::Member> mine;std::set<uint64_t> authKeys;std::vector<mod::authority::Sam> sams;bool samsRead=false;
         for(const auto& [key,g]:spawnReg.groups()){
             if(g.state!=mod::spawnreg::State::Alive)continue;
             auto t=trapSteerByOwner.find(g.p.owner);if(t==trapSteerByOwner.end())continue;
             const auto places=memberPlaces(key,g,snap);
             const bool owned=t->second.owner==config.playerId;
             const auto* k=mod::spawnkinds::find(g.p.kind);
-            for(size_t i=0;i<places.size();++i){const auto mk=trapMemberKey(key,i);if(!mk||!places[i].second)continue;
+            const bool auth=syncAuthority(g);
+            if(auth&&!samsRead){sams=liveSams();samsRead=true;}
+            for(size_t i=0;i<places.size();++i){const auto mk=trapMemberKey(key,i);if(!mk)continue;
+                if(auth){   // sync=authority: the engaged Sam's game says it (authority.h); puppets are placed by tickPuppets
+                    trapAuth.track(*mk,t->second.owner,now);authKeys.insert(*mk);
+                    std::optional<mod::authority::Vec3> place;
+                    if(trapAuth.mine(*mk,config.playerId))place=places[i].second;else if(const auto w=trapMirror.where(*mk,now))place=w->at;
+                    const auto why=trapAuth.decide(*mk,place,sams,config.playerId,now);
+                    if(why!=mod::authority::Why::None)note(("AUTHORITY group "+std::to_string(key)+" "+g.p.kind+" member "+std::to_string(i)+": this game takes it ("
+                        +mod::authority::name(why)+", epoch "+std::to_string(trapAuth.find(*mk)->epoch)+")\n").c_str());
+                    trapMirror.member(*mk,trapAuth.of(*mk));
+                    if(trapAuth.mine(*mk,config.playerId)&&places[i].second){ts::Member m;m.key=mod::authority::withEpoch(*mk,trapAuth.find(*mk)->epoch);m.at=*places[i].second;m.flags=ts::Alive;mine.push_back(m);}
+                    continue;}
+                if(!places[i].second)continue;
                 if(owned){ts::Member m;m.key=*mk;m.at=*places[i].second;m.flags=ts::Alive;mine.push_back(m);continue;}
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
                 // A mirrored boss: placed at the owner's place once it is SnapM off (its entity and catcher actor).
@@ -1794,6 +1826,7 @@ struct Runtime final:ds::Transport {
                 (void)k;
 #endif
             }}
+        trapAuth.keep(authKeys);
         auto& client=crowd->client();
         if(!mine.empty()&&!client.nearby().empty()&&now>=muleSentAt+ds::broadcast::SteerEveryMs&&now>=trapSteerSentAt+ds::broadcast::SteerEveryMs){
             const auto groups=trapOwner.say(mine,now);
@@ -1854,7 +1887,10 @@ struct Runtime final:ds::Transport {
     // start; nudges, forced, puts (mstate): walks started, forced destinations written, times put there (teleported).
     // Each node its steering Patrol advances past is counted in patrolVisits with the native ones (one counter).
     struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false,nativeStalled=false,leashed=false,engaged=false,steering=false,nudged=false;
-        uint64_t nativeSince=0,refusedSince=0,lastNudge=0;uint32_t nudges=0,forced=0,puts=0;};
+        uint64_t nativeSince=0,refusedSince=0,lastNudge=0;uint32_t nudges=0,forced=0,puts=0;
+        // sync=authority: puppet (another game's member here: placed by tickPuppets), slept (its AI asleep by that rule,
+        // woken when this game takes it); puppetAt, yaw: the last step; steps, snaps, sleeps, wakes: counters.
+        bool puppet=false,slept=false;uint64_t puppetAt=0;double puppetYaw=0;uint32_t puppetSteps=0,puppetSnaps=0,sleeps=0,wakes=0;};
     std::deque<std::array<uint8_t,mod::spawnreg::UnitConfigSize>> lifeConfigs;   // life (%): the groups' unit config copies (kept: an actor may point at one)
     std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
     struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0,life=0,speed=0;uint64_t since=0;const uint8_t* config=nullptr;uint64_t from=0;};std::map<uint32_t,WalkTold> walkTold;
@@ -1881,8 +1917,9 @@ struct Runtime final:ds::Transport {
             const bool hold=g.p.behaviour==sr::Behaviour::Hold,route=mode=="route",follow=mode=="follow";
             const int lifePct=g.p.options.number("life",100);
             const int speedPct=g.p.options.number("speed",100);
-            const bool mirrored=trapMirrored(g.p.owner);   // a convoy trap owned by another game: its places (trapsteer.h)
-            if(!hold&&!route&&!follow&&aware=="normal"&&lifePct==100&&speedPct==100&&!mirrored)continue;
+            const bool authority=syncAuthority(g);   // sync=authority: per member, this game's (its own AI) or a puppet
+            const bool mirrored=!authority&&trapMirrored(g.p.owner);   // a convoy trap owned by another game: its places (trapsteer.h)
+            if(!hold&&!route&&!follow&&aware=="normal"&&lifePct==100&&speedPct==100&&!mirrored&&!authority)continue;
             std::vector<std::pair<uint32_t,uint64_t>> actors;
             if(k->family==sr::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)actors.push_back({o.id,o.actor});}
             else for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back({o.id,o.actor});
@@ -1916,6 +1953,16 @@ struct Runtime final:ds::Transport {
                                 if(!sampler->read(comps+8*uint64_t(c),&comp,8)||!comp||!sampler->read(comp,&vt,8)||vt!=sampler->base+sr::GroundMovementVtable)continue;
                                 const float f=float(speedPct)/100.f;poke(comp+sr::MoveScale,&f,4);
                                 w.speed=true;++told.speed;say("speed "+std::to_string(speedPct)+" %: "+std::to_string(told.speed)+" of "+std::to_string(actors.size())+" member(s)");}}}
+                if(authority){const auto mk=trapMemberKey(key,i);
+                    if(mk&&trapAuth.find(*mk)){const auto* e=trapAuth.find(*mk);const bool mine=e->player==config.playerId;
+                        const auto chain=mg::read(*sampler,sampler->base,a);const bool reach=awareApi&&chain.agree()&&chain.ai&&*chain.ai;
+                        if(mine){w.puppet=false;
+                            if(w.slept&&reach){awareApi->wake(*chain.ai);w.slept=false;++w.wakes;
+                                say("authority: member "+std::to_string(i)+" is this game's (epoch "+std::to_string(e->epoch)+"): woken, its own AI");}}
+                        else{if(!w.puppet){w.puppet=true;w.puppetAt=0;}
+                            if(!w.slept&&reach){awareApi->sleep(*chain.ai);w.slept=true;++w.sleeps;
+                                say("authority: member "+std::to_string(i)+" is player "+std::to_string(e->player)+"'s (epoch "+std::to_string(e->epoch)+"): asleep, a puppet");}
+                            continue;}}}   // a puppet: tickPuppets places it
                 if(!hold&&!route&&!follow&&aware=="normal")continue;
                 const auto chain=mg::read(*sampler,sampler->base,a);
                 // Awareness, once per member (the chain's component and AI the classes read).
@@ -2006,6 +2053,24 @@ struct Runtime final:ds::Transport {
                     if(leashTeleport(a,p)){w.refusedSince=0;++w.puts;
                         if(++leashMoves[key]%20==1)
                             note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a member "+std::to_string(int(off))+" m off its "+(follow?"porter":route?"route":"hold loop")+" and not taking the forced destination ("+why+"): put there ("+std::to_string(leashMoves[key])+" so far)\n").c_str());}}}}
+    }
+    // sync=authority's puppets (authority.h): each copy of another game's member placed toward the authority's place
+    // (trapsteer::Mirror::where, carried forward by its speed) in small steps every PuppetEveryMs, its AI asleep.
+    void tickPuppets(uint64_t now){
+        namespace au=mod::authority;namespace sp=mod::spawners;
+        if(!sampler||!leashTeleport||now<puppetTickAt)return;puppetTickAt=now+au::PuppetEveryMs;
+        for(auto& [key,ws]:walkers){auto g=spawnReg.groups().find(key);
+            if(g==spawnReg.groups().end()||g->second.state!=mod::spawnreg::State::Alive||!syncAuthority(g->second))continue;
+            for(size_t i=0;i<ws.size();++i){auto& w=ws[i];if(!w.puppet||!w.actor)continue;
+                const auto mk=trapMemberKey(key,i);if(!mk||trapAuth.mine(*mk,config.playerId))continue;   // leashGroups wakes it
+                const auto m=trapMirror.where(*mk,now);if(!m)continue;
+                au::Vec3 at{};uint8_t live=0;
+                if(!sampler->read(w.actor+sp::ActorLive,&live,1)||!live||!sampler->read(w.actor+sp::ActorPosition,at.data(),24)||!std::isfinite(at[0]))continue;
+                const auto st=au::puppetStep(at,m->at,w.puppetAt?now-w.puppetAt:au::PuppetEveryMs,w.puppetYaw);w.puppetAt=now;
+                if(!st.move)continue;
+                mod::enemyposes::Place p;p.position=st.to;const float c=float(std::cos(st.yaw)),n=float(std::sin(st.yaw));p.rotation={c,-n,0,n,c,0,0,0,1};   // double.h fromState's basis
+                if(leashTeleport(w.actor,p)){w.puppetYaw=st.yaw;++w.puppetSteps;
+                    if(st.snapped&&++w.puppetSnaps%20==1)note(("AUTHORITY group "+std::to_string(key)+" "+g->second.p.kind+" member "+std::to_string(i)+": puppet "+std::to_string(int(std::hypot(m->at[0]-at[0],m->at[1]-at[1])))+" m off, put there ("+std::to_string(w.puppetSnaps)+" so far)\n").c_str());}}}
     }
 #endif
     // Multi-Sam targeting, lab tooling (multitarget.h): `targetinfo [N]` reads the porter (body 0), the N nearest other-
@@ -2297,7 +2362,7 @@ struct Runtime final:ds::Transport {
         mstateTick(now);   // the live matrix's timings and mreset (mstate_glue.inc)
         tarStructsTick(now);   // structures spared in boss traps' tar (tarstructs_glue.inc)
 #ifndef MOD_FAKE_NETWORK
-        if(look.loaded&&!look.gameOver&&!look.loading)leashGroups(now);
+        if(look.loaded&&!look.gameOver&&!look.loading){leashGroups(now);tickPuppets(now);}
         // The hands' evidence (live hd2/hg7: a crowd was kept at H+0x158 and never showed, H+0x140 stayed 0): while a hands
         // group lives, the hunter manager (0x200 bytes) and the object it keeps (0x200 bytes) read twice a second, what
         // changed logged, at most HandsWatchLines lines.
