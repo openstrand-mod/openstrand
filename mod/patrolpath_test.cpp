@@ -508,8 +508,10 @@ void testTeardownEdges() {
 
 void testStall() {
     CHECK(!nativeStalled(0, 100000, std::nullopt));                   // not watched yet
-    CHECK(!nativeStalled(1000, 1000 + StallMs - 1, std::nullopt));    // too early
-    CHECK(nativeStalled(1000, 1000 + StallMs, std::nullopt));         // no node seen
+    CHECK(!nativeStalled(1000, 1000 + UnreadStallMs - 1, std::nullopt));   // too early
+    CHECK(nativeStalled(1000, 1000 + UnreadStallMs, std::nullopt));    // no node read: the game's patrol is not running it
+    CHECK(!nativeStalled(1000, 1000 + UnreadStallMs, int64_t(0)));     // a node read: it gets StallMs to move
+    CHECK(!nativeStalled(1000, 1000 + StallMs - 1, int64_t(0)));
     CHECK(nativeStalled(1000, 1000 + StallMs, int64_t(0)));
     CHECK(!nativeStalled(1000, 1000 + StallMs, int64_t(1)));          // it walks
     CHECK(!nativeStalled(5000, 1000, std::nullopt));                  // clock before since
@@ -554,7 +556,7 @@ void testVisitBothWays() {
     // A member that only ever walked by steering (its native node unread): counted from the first node it passed.
     vt.steered(ActorB, 0);
     CHECK(vt.visited(ActorB) && *vt.visited(ActorB) == 1);
-    CHECK(vt.nativeVisited(ActorB) && *vt.nativeVisited(ActorB) == 0);
+    CHECK(!vt.nativeVisited(ActorB));   // steered only: the game's patrol gave no node yet
     // A native read after steering starts its own transitions (no phantom node -1).
     vt.observe(ActorB, 2);
     CHECK(*vt.visited(ActorB) == 1 && *vt.nativeVisited(ActorB) == 0);
@@ -566,6 +568,14 @@ void testVisitBothWays() {
     VisitTracker only;
     only.steered(ActorA, 0); only.steered(ActorA, 1);
     CHECK(nativeStalled(1000, 1000 + StallMs, only.nativeVisited(ActorA)));
+    // Live 2026-11-27 (solo.mule.route, visited null): a member steered by the leash before any native node is still
+    // unread natively and hands over after UnreadStallMs, not StallMs.
+    CHECK(nativeStalled(1000, 1000 + UnreadStallMs, only.nativeVisited(ActorA)));
+    // A native node read, then steered past two: the stall check still counts the native ones alone.
+    VisitTracker read;
+    read.observe(ActorA, 0); read.steered(ActorA, 1); read.steered(ActorA, 2);
+    CHECK(*read.visited(ActorA) == 2);
+    CHECK(nativeStalled(1000, 1000 + StallMs, read.nativeVisited(ActorA)));
 }
 
 // The hold leash and what drives a member (live mx9: an alert soldier on hold left its loop for the porter, 23.5 m out).
