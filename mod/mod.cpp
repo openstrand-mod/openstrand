@@ -1741,11 +1741,13 @@ struct Runtime final:ds::Transport {
             const uint64_t was=trapAuth.of(k);trapAuth.heard(k,n.source,mod::authority::epochOf(p.key),now);trapMirror.member(k,trapAuth.of(k));
             if(trapAuth.of(k)!=was)note(("AUTHORITY member "+std::to_string(mod::trapsteer::keyMember(k))+" of trap tag "+std::to_string(mod::trapsteer::keyTrigger(k))
                 +": player "+std::to_string(trapAuth.of(k))+" took it (epoch "+std::to_string(trapAuth.find(k)->epoch)+", was "+std::to_string(was)+")\n").c_str());}}
-    // Every live Sam (authority::Sam, game axes): this porter and each other player shown connected and fresh.
+    // Every live Sam (authority::Sam, game axes): this porter and each connected other player at his last known place.
     std::vector<mod::authority::Sam> liveSams(){
         std::vector<mod::authority::Sam> v;const auto anchor=anchorNow();
         if(anchor.entity&&anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;v.push_back({config.playerId,{p[0],p[1],p[2]}});}
-        for(const auto& o:othersShown)if(o.connected&&!o.render.stale){const auto& q=o.render.state.position;v.push_back({o.id,{q[0],q[2],q[1]}});}   // the core's State: y up
+        // Every connected player at the last place heard, fresh or stale: a far player's state may go stale (not sent to
+        // players not near), and leaving him out made his game's members look unowned-near (authority.cpp, live 2026-11-27).
+        for(const auto& o:othersShown)if(o.connected){const auto& q=o.render.state.position;if(std::isfinite(q[0])&&(q[0]!=0||q[1]!=0||q[2]!=0))v.push_back({o.id,{q[0],q[2],q[1]}});}   // the core's State: y up
         return v;}
     std::vector<ds::broadcast::SteerNews> takeSteerNews(uint64_t now){   // the trap members' poses to trapMirror; the rest back
         std::vector<ds::broadcast::SteerNews> rest;if(!crowd)return rest;
