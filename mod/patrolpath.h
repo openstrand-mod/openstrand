@@ -89,8 +89,12 @@ constexpr unsigned MaxSwitchRetries = 8;
 // A member switched onto our path that reached no new node within StallMs is handed to the forced-destination
 // steering (research unknown: whether a camp-less MULE or soldier enters the HTN patrol branch at all).
 constexpr uint64_t StallMs = 30000;
+// A member whose native patrol never gave a node on our path (nativeVisited unread) is handed over after UnreadStallMs:
+// the game's patrol is not running it (live 2026-11-27: spawned MULEs read `node` unread for the whole 30 s, wandered
+// toward the porter meanwhile and reached no steered node before the matrix read `visited`).
+constexpr uint64_t UnreadStallMs = 5000;
 // True when the member's native patrol on our path counts as stalled: watched since `sinceMs` (0: not watched yet),
-// at least StallMs ago, and no node transition seen (visited unread or 0).
+// and either no node read at all (visited unread) for UnreadStallMs, or no node transition (visited 0) for StallMs.
 bool nativeStalled(uint64_t sinceMs, uint64_t nowMs, std::optional<int64_t> visited);
 
 // The hold leash (behaviour hold with a mod-owned path): the game's patrol walks the group's loop, but an alerted member
@@ -216,7 +220,7 @@ public:
     void observe(uint64_t actor, int32_t node);
     void steered(uint64_t actor, int32_t node);
     std::optional<int64_t> visited(uint64_t actor) const;
-    std::optional<int64_t> nativeVisited(uint64_t actor) const;
+    std::optional<int64_t> nativeVisited(uint64_t actor) const;   // unread until the game's patrol gave a node
     void clear() { byActor_.clear(); }
     void erase(uint64_t actor) { byActor_.erase(actor); }
 private:

@@ -1956,8 +1956,8 @@ struct Runtime final:ds::Transport {
                                 // Research unknown: a camp-less member may not enter the game's patrol at all. It keeps the
                                 // path (torn down with the group) and walks by the forced destination from now on.
                                 w.nativeStalled=true;w.leashed=false;++patrolStalls;w.patrol=steerOn();
-                                say("member "+std::to_string(i)+" reached no node of the mod-owned patrol path in "+std::to_string(pp::StallMs/1000)
-                                    +" s (node "+(mp.node?std::to_string(*mp.node):std::string("unread"))+", path "+(patrolPaths.ownerLabel(mp).value_or("unread"))
+                                say("member "+std::to_string(i)+" reached no node of the mod-owned patrol path in "+std::to_string((now-w.nativeSince)/1000)
+                                    +" s ("+(patrolVisits.nativeVisited(a)?"no node transition":"no node read from the game's patrol")+", node "+(mp.node?std::to_string(*mp.node):std::string("unread"))+", path "+(patrolPaths.ownerLabel(mp).value_or("unread"))
                                     +"): forced-destination steering from node "+std::to_string(w.patrol.next)+" from now on");}}
                         pp::DriveIn in;in.ownsPath=true;in.hold=hold;in.stalled=w.nativeStalled;in.leashed=w.leashed;in.radius=radius;
                         in.fromHold=std::hypot(at[0]-g.p.at[0],at[1]-g.p.at[1]);

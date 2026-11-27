@@ -364,6 +364,9 @@ std::optional<int64_t> VisitTracker::visited(uint64_t actor) const {
 std::optional<int64_t> VisitTracker::nativeVisited(uint64_t actor) const {
     auto it = byActor_.find(actor);
     if (it == byActor_.end()) return std::nullopt;
+#ifndef MUTANT_PATROLPATH_STEERED_NATIVE_READ
+    if (it->second.last < 0) return std::nullopt;   // only steered so far: the game's patrol gave no node
+#endif
 #ifdef MUTANT_PATROLPATH_STALL_COUNTS_STEERED
     return int64_t(it->second.reached.size());
 #else
@@ -412,6 +415,9 @@ bool nativeStalled(uint64_t sinceMs, uint64_t nowMs, std::optional<int64_t> visi
 #ifdef MUTANT_PATROLPATH_STALL_EARLY
     return visited.value_or(0) == 0;
 #else
+#ifndef MUTANT_PATROLPATH_UNREAD_WAITS
+    if (!visited) return nowMs - sinceMs >= UnreadStallMs;
+#endif
     return nowMs - sinceMs >= StallMs && visited.value_or(0) == 0;
 #endif
 }

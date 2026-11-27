@@ -80,9 +80,10 @@ unclaim -> remove from world registry -> clear `DSPatrolPathManager` cache -> re
 ends (`despawn`, `until.*`, beaten, job end, `mreset`); on a world change or Game Over, handles are discarded without
 native calls. When registration is refused, the mod logs the reason and falls back to the game's forced destination
 (`mule_goal.h`, `!ds_force_destination`) and, for `warriorat`, to borrowing the nearest loaded world path's first two
-nodes. A member left to the game's patrol on its group's path that reaches no node in 30 s (whether a MULE or soldier
-without a camp enters the game's patrol at all is not known) walks by the forced destination from then on; the mod log
-says so once per member; the stall check counts only nodes the game's patrol reached. `visited` counts the nodes a
+nodes. A member left to the game's patrol on its group's path that reaches no node in 30 s, or whose patrol gives no node
+at all in 5 s (whether a MULE or soldier without a camp enters the game's patrol at all is not known; spawned MULEs on a
+route read no node and wandered toward the porter meanwhile), walks by the forced destination from then on; the mod log
+says so once per member, with which of the two; the stall check counts only nodes the game's patrol reached. `visited` counts the nodes a
 member reached either way (the game's patrol or the forced destination, on the path's own node indices, each node once;
 the forced destination goes on from the native node). `hold` is a leash (`patrolpath::drive`): a held member farther
 than `move.radius` + 2 m from the group's point is steered back by the forced destination and left to the game's patrol
