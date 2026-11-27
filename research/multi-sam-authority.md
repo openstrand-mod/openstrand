@@ -43,3 +43,17 @@ calm MULE woken by `move.engage` then behaved like a MULE that never slept.
 - How other players' porters' positions (the shown bodies, about 120 ms behind) differ between games near the 8 m
   margin; the epoch settles a disagreement, but how often it happens is not measured.
 - Soldiers and Demens were not measured asleep and moved.
+
+
+## A puppet that walks: switching off what it perceives (2026-11-27, in progress)
+
+An asleep puppet slides in its standing pose. Forcing its locomotion variables (`Move`, `Speed` on its animation
+manager) while it sleeps left it reading down (the group then counted beaten), so the walk has to come from the
+game's own movement on an awake copy that does not perceive its local Sam. The visual sensor's filter `0x2e5fa40`
+(called only from the sensor's virtual `0x2e4f220`, at `0x2e4f39f`) takes as its third argument a list
+(`{int count; T** items}`, each item's first dword an id) and lets a stimulus of the player through only when the
+list holds id 1 (`0x2521960(_, list, 1)`); cargo is id 4 and MULEs id 8. Live, one MULE: the filter ran with `rsi`
+its AI + `0x3ac0` and the list `r8` at a heap address of its own, while another AI's call had another list. Next:
+whether the list belongs to one MULE or to its kind (two MULEs, read the list), then a puppet whose list lacks ids 1
+and 4 (a copy of it when it is shared), awake, steered by the forced destination; the aural sensor
+(`AIManager + 0x563e8`) and the notices MULE code adds itself (`0x2ea05a0`) are the other ways it notices.
