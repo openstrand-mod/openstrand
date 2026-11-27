@@ -182,6 +182,14 @@ std::string steer(const discovery::Sampler& s,uint64_t base,const Chain& was,con
 #endif
     return force(s,base,was,mule,porter,destination,first,writable,poke,gait);
 }
+std::string steerMirror(const discovery::Sampler& s,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& destination,bool first,const Writable& writable,const Poke& poke,float gait){
+    // The porter gate is the only use of the porter: one far enough off that it never refuses.
+    Vec3 away=mule;
+#ifndef MUTANT_MULEGOAL_MIRROR_NEAR
+    away[0]+=2*MinPorterM;
+#endif
+    return steer(s,base,was,mule,away,destination,first,writable,poke,gait);
+}
 Writable nativeWritable(){
 #ifdef _WIN32
     return [](uint64_t at,size_t n){MEMORY_BASIC_INFORMATION info{};

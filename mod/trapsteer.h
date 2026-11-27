@@ -67,6 +67,15 @@ private:
     struct Seen { Member last,before;uint64_t at=0,beforeAt=0;bool two=false; };
     std::map<uint64_t,uint64_t> owners_;std::map<uint64_t,Seen> seen_;
 };
+// A mirror's member in the mod's walkers (mod.cpp): what it is given this tick, from plan's move. Walk: a forced
+// destination to the owner's place (mulegoal::steerMirror: this game's porter beside it refuses nothing; a member that
+// stands gets the walk start of spawnreg::unstick); Snap: put there (beyond snapM, the last resort); None within walkM.
+// While the owner is heard (`heard`: where() has the member) this game's own options never steer it: following its
+// own porter, a route or a hold loop are the owner's game's to do, and a follower copy led by its own porter walks off
+// the owner's place (live 2026-11-27: 5.8 to 12.4 m in 1.85 s, then put there). `own` (what its options would steer it
+// to) is taken only when the owner is not heard, as without a convoy. synced: the owner's place drives it.
+struct Steer { Do what=Do::None;Vec3 to{};bool synced=false; };
+Steer steerOf(const Move&,bool heard,const std::optional<Vec3>& own);
 // Only the trap members of a STEERED (the rest: the MULEs of group_enemy_positions), and the rest without them.
 bc::SteerNews trapPart(const bc::SteerNews&,bool trap);
 }

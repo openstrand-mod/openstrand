@@ -1852,9 +1852,12 @@ struct Runtime final:ds::Transport {
     // refusedSince: the first of the forced destination's refusals on end (spawnreg::putThere, spawnreg::unstick);
     // nudged: it holds its follow group's path only to start a walk (released on arrival); lastNudge: the last walk
     // start; nudges, forced, puts (mstate): walks started, forced destinations written, times put there (teleported).
+    // mirror: a convoy trap's member another game owns (trapsteer.h); syncWalks, syncPuts (mstate sync_walks, sync_puts):
+    // forced destinations written to the owner's place, times put there by its SnapM rule.
     // Each node its steering Patrol advances past is counted in patrolVisits with the native ones (one counter).
-    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false,nativeStalled=false,leashed=false,engaged=false,steering=false,nudged=false;
-        uint64_t nativeSince=0,refusedSince=0,lastNudge=0;uint32_t nudges=0,forced=0,puts=0;};
+    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false,nativeStalled=false,leashed=false,engaged=false,steering=false,nudged=false,mirror=false;
+        uint64_t nativeSince=0,refusedSince=0,lastNudge=0;uint32_t nudges=0,forced=0,puts=0,syncWalks=0,syncPuts=0;};
+    uint64_t trapSyncRefused=0;
     std::deque<std::array<uint8_t,mod::spawnreg::UnitConfigSize>> lifeConfigs;   // life (%): the groups' unit config copies (kept: an actor may point at one)
     std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
     struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0,life=0,speed=0;uint64_t since=0;const uint8_t* config=nullptr;uint64_t from=0;};std::map<uint32_t,WalkTold> walkTold;
@@ -1916,7 +1919,8 @@ struct Runtime final:ds::Transport {
                                 if(!sampler->read(comps+8*uint64_t(c),&comp,8)||!comp||!sampler->read(comp,&vt,8)||vt!=sampler->base+sr::GroundMovementVtable)continue;
                                 const float f=float(speedPct)/100.f;poke(comp+sr::MoveScale,&f,4);
                                 w.speed=true;++told.speed;say("speed "+std::to_string(speedPct)+" %: "+std::to_string(told.speed)+" of "+std::to_string(actors.size())+" member(s)");}}}
-                if(!hold&&!route&&!follow&&aware=="normal")continue;
+                w.mirror=mirrored;
+                if(!hold&&!route&&!follow&&aware=="normal"&&!mirrored)continue;   // a mirror of roam: the owner's places
                 const auto chain=mg::read(*sampler,sampler->base,a);
                 // Awareness, once per member (the chain's component and AI the classes read).
                 if(!w.aware&&awareApi&&chain.agree()&&chain.component&&*chain.component){w.aware=true;
@@ -1968,23 +1972,39 @@ struct Runtime final:ds::Transport {
                         w.leashed=d.leashed;
                         if(w.leashed)w.nativeSince=0;   // the stall clock starts again when the game's patrol has it back
                         if(d.drive==pp::Drive::Native)continue;}}   // native patrol walks our DSPatrolPath; the forced destination below when refused, stalled or leashed
-                std::optional<sr::Vec3> target;
-                if(mirrored){const auto mk=trapMemberKey(key,i);if(!mk)continue;
-                    const auto mv=trapMirror.plan(*mk,at,now,mod::trapsteer::WalkM,mod::trapsteer::SnapM);
-                    if(mv.what==mod::trapsteer::Do::None)continue;
-                    if(mv.what==mod::trapsteer::Do::Snap&&leashTeleport){mod::enemyposes::Place p;p.position=mv.to;p.rotation={1,0,0,0,1,0,0,0,1};
-                        if(leashTeleport(a,p)&&++trapSnaps%20==1)note(("TRAPSTEER group "+std::to_string(key)+" "+g.p.kind+": a member "+std::to_string(int(mv.error))+" m off the owner's put there ("+std::to_string(trapSnaps)+" so far)\n").c_str());
+                std::optional<sr::Vec3> target;bool synced=false;
+                if(mirrored){const auto mk=trapMemberKey(key,i);if(!mk)continue;namespace ts=mod::trapsteer;
+                    const auto mv=trapMirror.plan(*mk,at,now,ts::WalkM,ts::SnapM);
+                    // The owner's place, never this game's own follow ring while the owner is heard (ts::steerOf); a route
+                    // or hold loop's target is not offered (reading it advances its patrol): a silent owner leaves those be.
+                    const auto st=ts::steerOf(mv,trapMirror.where(*mk,now).has_value(),follow?std::optional<sr::Vec3>(sr::followTarget(porter,i,actors.size())):std::nullopt);
+                    synced=st.synced;
+                    if(st.what==ts::Do::None){
+                        // There: a member nudged onto the group's path only to start a walk is let go of it, so the path
+                        // does not walk it off the owner's place again.
+                        if(w.nudged&&patrolApi&&patrolPaths.release(*sampler,key,aid,patrolGate(true),*patrolApi))w.nudged=false;
                         continue;}
-                    target=mv.to;}
+                    if(st.what==ts::Do::Snap){
+                        if(!leashTeleport)continue;
+                        mod::enemyposes::Place p;p.position=st.to;p.rotation={1,0,0,0,1,0,0,0,1};
+                        if(leashTeleport(a,p)){w.refusedSince=0;++w.puts;++w.syncPuts;
+                            if(++trapSnaps%20==1)note(("TRAPSTEER group "+std::to_string(key)+" "+g.p.kind+": a member "+std::to_string(int(mv.error))+" m off the owner's put there ("+std::to_string(trapSnaps)+" so far)\n").c_str());}
+                        continue;}
+                    target=st.to;}
                 else if(follow)target=sr::followTarget(porter,i,actors.size());
                 else if(hold||route){const size_t before=w.patrol.next;target=w.patrol.target(at);w.steering=target.has_value();
                     if(w.patrol.next!=before)patrolVisits.steered(a,int32_t(before));}   // a node reached by steering: the same counter
                 if(!target)continue;
                 if(!told.mode){told.mode=true;
-                    say(follow?"following the porter (a "+std::to_string(int(sr::FollowRingM))+" m ring)":route?"route of "+std::to_string(g.p.route.size())+" points ("+g.p.routeMode+")"
+                    say(mirrored?std::string("walking to the owner's places (a convoy trap of another game)"):follow?"following the porter (a "+std::to_string(int(sr::FollowRingM))+" m ring)":route?"route of "+std::to_string(g.p.route.size())+" points ("+g.p.routeMode+")"
                         :"hold loop of "+std::to_string(sr::HoldNodes)+" nodes r "+std::to_string(int(radius))+" m round each home");}
-                const auto why=mg::steer(*sampler,sampler->base,chain,at,porter,*target,true,writable,poke);
-                if(why.empty()){w.refusedSince=0;++w.forced;}
+                // A mirror's own porter refuses nothing (mulegoal::steerMirror): it walks to the owner's place, beside him or not.
+                const auto why=synced?mg::steerMirror(*sampler,sampler->base,chain,at,*target,true,writable,poke)
+                                     :mg::steer(*sampler,sampler->base,chain,at,porter,*target,true,writable,poke);
+                if(why.empty()){w.refusedSince=0;++w.forced;if(synced)++w.syncWalks;}
+                else if(synced&&why!=mg::Pending&&++trapSyncRefused%50==1)
+                    note(("TRAPSTEER group "+std::to_string(key)+" "+g.p.kind+": member "+std::to_string(i)+" "+std::to_string(int(std::hypot(at[0]-(*target)[0],at[1]-(*target)[1])))
+                          +" m off the owner's place refused the forced destination ("+why+"; "+std::to_string(trapSyncRefused)+" so far)\n").c_str());
                 else if(why!=mg::Pending&&why!=mg::NearPorter&&!w.refusedSince)w.refusedSince=now;
                 const double off=std::hypot(at[0]-(*target)[0],at[1]-(*target)[1]);
                 // Walk first (spawnreg::unstick): a member that stands is switched onto its group's own path so the game
@@ -1999,13 +2019,13 @@ struct Runtime final:ds::Transport {
                     const uint64_t own=ensureGroupPatrolPath(key,g,k->family!=sr::Family::Mule,*target);   // a group with no patrol of its own: a loop round this target
                     auto plog=[this](const std::string& row){note(row.c_str());};
                     if(own&&patrolPaths.assign(*sampler,key,aid,a,patrolGate(true),*patrolApi,plog)){++w.nudges;w.nudged=!walksOwnPath(g);   // the path is not its patrol: released on arrival
-                        if(++walkNudges[key]%20==1)say("member "+std::to_string(i)+" "+std::to_string(int(off))+" m off its "+(follow?"porter":route?"route":"hold loop")
+                        if(++walkNudges[key]%20==1)say("member "+std::to_string(i)+" "+std::to_string(int(off))+" m off its "+(synced?"owner's place":follow?"porter":route?"route":"hold loop")
                             +" and standing ("+why+"): switched onto the group's path to start a walk ("+std::to_string(walkNudges[key])+" so far)");}}
                 else if(u==sr::Unstick::PutThere&&leashTeleport){
                     mod::enemyposes::Place p;p.position=*target;p.rotation={1,0,0,0,1,0,0,0,1};
                     if(leashTeleport(a,p)){w.refusedSince=0;++w.puts;
                         if(++leashMoves[key]%20==1)
-                            note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a member "+std::to_string(int(off))+" m off its "+(follow?"porter":route?"route":"hold loop")+" and not taking the forced destination ("+why+"): put there ("+std::to_string(leashMoves[key])+" so far)\n").c_str());}}}}
+                            note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a member "+std::to_string(int(off))+" m off its "+(synced?"owner's place":follow?"porter":route?"route":"hold loop")+" and not taking the forced destination ("+why+"): put there ("+std::to_string(leashMoves[key])+" so far)\n").c_str());}}}}
     }
 #endif
     // Multi-Sam targeting, lab tooling (multitarget.h): `targetinfo [N]` reads the porter (body 0), the N nearest other-
