@@ -89,4 +89,15 @@ void follower(){
      CHECK(!st.synced&&st.what==Do::Walk&&st.to[0]==90);
      CHECK(steerOf(mv,false,std::nullopt).what==Do::None);}
 }
-int main(){three();turns();keys();follower();if(failures)return 1;std::puts("trap members in the same place: three games follow the owner's members, nobody else's");}
+// A mirror's walk start goes toward the owner's place: its loop round its own porter's ring is made again round the
+// owner's place, and again when the owner's place moves over RecentreM; a loop round it is kept.
+void loop(){
+    auto ring=[](Vec3 c){std::vector<Vec3> v;for(int k=0;k<4;++k)v.push_back({c[0]+3*std::cos(k*1.5707963),c[1]+3*std::sin(k*1.5707963),c[2]});return v;};
+    const Vec3 owner{100,200,30},ownPorter{90,200,30};
+    CHECK(remakeLoop({},owner));
+    CHECK(remakeLoop(ring(ownPorter),owner));                 // round this game's porter: made again
+    CHECK(!remakeLoop(ring(owner),owner));                    // round the owner's place: kept
+    CHECK(!remakeLoop(ring(owner),{100+RecentreM-0.5,200,30}));
+    CHECK(remakeLoop(ring(owner),{100+RecentreM+0.5,200,30})); // the owner's place moved
+}
+int main(){three();turns();keys();follower();loop();if(failures)return 1;std::puts("trap members in the same place: three games follow the owner's members, nobody else's");}
