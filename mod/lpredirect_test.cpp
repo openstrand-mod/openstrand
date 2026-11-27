@@ -81,7 +81,7 @@ template<size_t I> __attribute__((noinline)) double update(uint64_t me,double dt
         std::thread([&]{s.thread=lookup(uint64_t(pm),0);}).join();}
     return dt*2+double(a6);
 }
-static UpdateFn fns[lp::Slots.size()]={update<0>,update<1>,update<2>,update<3>,update<4>,update<5>,update<6>};
+static UpdateFn fns[lp::Slots.size()]={update<0>,update<1>,update<2>,update<3>,update<4>,update<5>,update<6>,update<7>,update<8>};
 static uint8_t* exec(size_t n){return static_cast<uint8_t*>(VirtualAlloc(nullptr,n,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));}
 
 static void windows(bool expansion){
@@ -107,13 +107,15 @@ static void windows(bool expansion){
     // The stand-in and the owners: slot 0 (Self) and slots 4..6 (component kinds) registered, slot 1's `this` not.
     static FakePlayer standin;std::memcpy(standin.b,players[0].b,sizeof standin.b);
     const uint64_t entity=0x5550000;uint64_t comp[16]{};comp[lp::ComponentOwner/8]=entity;
-    self[0]=0x4440000;self[1]=0xdead;self[2]=0x4440000;self[3]=0x7770000;self[4]=uint64_t(comp);self[5]=uint64_t(comp)+lp::WeaponBaseOffset;self[6]=uint64_t(comp);
+    constexpr size_t Unregistered=5;   // a Self slot whose `this` is not in the table (slot 1 is the nested one)
+    for(size_t i=0;i<lp::Slots.size();++i){const auto o=lp::Slots[i].owner;
+        self[i]=o==lp::Owner::Component?uint64_t(comp):o==lp::Owner::WeaponBase?uint64_t(comp)+lp::WeaponBaseOffset:i==1?0xdead:i==Unregistered?0x7770000:0x4440000;}
     lp::table().add(0x4440000,uint64_t(&standin));lp::table().add(entity,uint64_t(&standin));
     const uint64_t P=uint64_t(&players[0]),S=uint64_t(&standin);
     CHECK(lookup(uint64_t(pm),0)==P);   // outside any update
     for(size_t i=0;i<lp::Slots.size();++i){if(i==1)continue;
         auto f=reinterpret_cast<UpdateFn>(fakeSlots[i]);const double r=f(self[i],0.25,33,44,55,66);
-        const bool reg=i!=3;
+        const bool reg=i!=Unregistered;
         CHECK(r==0.25*2+66);CHECK(seen[i].dt==0.25&&seen[i].a3==33&&seen[i].a4==44&&seen[i].a5==55&&seen[i].a6==66);
         CHECK(seen[i].in0==(reg?S:P));CHECK(seen[i].in1==uint64_t(&players[1]));
         CHECK(seen[i].inTyped==(reg?S:P));CHECK(seen[i].inOtherTyped==P);   // otherSel: index 1 of the fake's cache: the cache slot +0x48 (fake reads index 0 only)
@@ -122,10 +124,11 @@ static void windows(bool expansion){
     CHECK(seen[0].afterNested==S);   // and the stand-in again after it returned
     CHECK(seen[0].thread==P);        // another thread never sees this one's context
     CHECK(lp::gameThreadContext()==0);
-    auto& st=lp::stats();CHECK(st.matched[0].load()==1&&st.matched[1].load()==0&&st.wrapped[1].load()==1&&st.matched[4].load()==1&&st.matched[5].load()==1);
+    auto& st=lp::stats();CHECK(st.matched[0].load()==1&&st.matched[1].load()==0&&st.wrapped[1].load()==1&&st.matched[Unregistered].load()==0);
+    for(size_t i=2;i<lp::Slots.size();++i)if(i!=Unregistered)CHECK(st.matched[i].load()==1);
     CHECK(st.lookups.load()>=6&&st.typed.load()>=5);
     // Unregistered and no context: passed through untouched (not wrapped).
-    const auto w3=st.wrapped[3].load();reinterpret_cast<UpdateFn>(fakeSlots[3])(0x7770000,1,0,0,0,0);CHECK(st.wrapped[3].load()==w3);
+    const auto w3=st.wrapped[Unregistered].load();reinterpret_cast<UpdateFn>(fakeSlots[Unregistered])(0x7770000,1,0,0,0,0);CHECK(st.wrapped[Unregistered].load()==w3);
     lp::uninstall();CHECK(!lp::installed());CHECK(lp::verify(t,want).empty());
     CHECK(lookup(uint64_t(pm),0)==P&&lp::table().size()==0);
     std::printf("lpredirect windows: %s\n",lp::describeStats().c_str());

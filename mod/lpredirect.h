@@ -38,8 +38,10 @@ constexpr uint64_t EntityPosition=0xc8,ComponentOwner=0x48,WeaponBaseOffset=0x50
 // (*(this + 0x48)), or a weapon component's secondary base (this - 0x50 is the component).
 enum class Owner : uint8_t {Self,Component,WeaponBase};
 struct Slot {const char* name;uint64_t slot,fn;Owner owner;};
-constexpr std::array<Slot,7> Slots{{
-    {"ai",0x3e118e0,0x2e6ae80,Owner::Self},             // DSAIIndividual vt 0x3e11880 + 0x60
+constexpr std::array<Slot,9> Slots{{
+    {"ai",0x3e118e0,0x2e6ae80,Owner::Self},             // DSAIIndividual vt 0x3e11880 + 0x60 (live: called once in 45 s)
+    {"ai+18",0x3e118f8,0x22edb80,Owner::Self},          // + 0x18: the sensors (visual filter stack, live 2026-11-27)
+    {"ai+198",0x3e11a18,0x2e828c0,Owner::Self},         // + 0x198: the HTN planner (PlayerInfo, GroupMuleCombat daemons)
     {"mule+e0",0x3db7158,0x2ae1c70,Owner::Self},        // DSMuleGameActor vt + 0xe0
     {"mule+e8",0x3db7160,0x2add790,Owner::Self},        // DSMuleGameActor vt + 0xe8
     {"mulecp+e8",0x3dbe878,0x2b60cc0,Owner::Self},      // DSMuleCPGameActor vt + 0xe8
