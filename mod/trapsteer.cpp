@@ -57,26 +57,10 @@ Move Mirror::plan(uint64_t key,const Vec3& here,uint64_t now,double walkM,double
     Move mv;const auto m=where(key,now);if(!m)return mv;
     mv.to=m->at;mv.error=std::hypot(here[0]-m->at[0],here[1]-m->at[1]);
 #ifndef MUTANT_TRAPSTEER_NEVER_SNAP
-#ifndef MUTANT_TRAPSTEER_SNAP_EARLY
     if(mv.error>snapM)mv.what=Do::Snap;else
-#else
-    if(mv.error>walkM)mv.what=Do::Snap;else   // the mutant: put there where a walk would do
-#endif
 #endif
     if(mv.error>walkM)mv.what=Do::Walk;
     return mv;
-}
-Steer steerOf(const Move& mv,bool heard,const std::optional<Vec3>& own){
-    Steer st;
-    if(!heard){if(own){st.what=Do::Walk;st.to=*own;}return st;}
-    st.synced=true;st.what=mv.what;st.to=mv.to;
-#ifdef MUTANT_TRAPSTEER_OWN_WINS
-    if(own&&mv.what==Do::Walk)st.to=*own;   // the mutant: its own porter's ring before the owner's place
-#endif
-#ifdef MUTANT_TRAPSTEER_IDLE_OWN
-    if(own&&mv.what==Do::None){st.what=Do::Walk;st.to=*own;}   // the mutant: its own options steer it when it is there
-#endif
-    return st;
 }
 bc::SteerNews trapPart(const bc::SteerNews& n,bool trap){
     bc::SteerNews o;o.source=n.source;o.name=n.name;o.sequence=n.sequence;

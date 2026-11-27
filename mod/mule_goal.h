@@ -79,12 +79,6 @@ std::string force(const discovery::Sampler&,uint64_t base,const Chain& was,const
 constexpr const char* Pending="the last forced destination is not taken yet";
 constexpr const char* NearPorter="MULE nearer than 6 m to the porter";   // refusal: MinPorterM
 std::string steer(const discovery::Sampler&,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable&,const Poke&,float gait=-1);
-// `steer` for a member whose place another game owns (a convoy trap's mirror, trapsteer.h): no MinPorterM refusal.
-// This game's porter beside it says nothing about where it should be: the owner's game keeps its own member off its
-// own porter, and a mirror left to its own AI near this porter walks off after him (live 2026-11-27: a follower copy's
-// MULE went from 5.8 to 12.4 m off the owner's place in 1.85 s until the 12 m rule put it there). Every other refusal
-// stays.
-std::string steerMirror(const discovery::Sampler&,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& destination,bool first,const Writable&,const Poke&,float gait=-1);
 // Windows: VirtualQuery for Writable and a copy for Poke; elsewhere they refuse and do nothing.
 Writable nativeWritable();
 Poke nativePoke();

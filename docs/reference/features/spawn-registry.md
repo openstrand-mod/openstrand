@@ -100,9 +100,7 @@ within 2 m of its target or beside the porter. It is teleported to its target on
 refusals on end. Without the patrol path functions (outside the lab, or registration refused), or after
 `walkstart off`, the earlier rule applies: teleported when 25 m off, or when more than 6 m off after 3 s of refusals
 on end. The refusal "nearer than 6 m to the porter" never counts. `walks`, `forced` and `puts` in `mstate` and
-`spawnmembers` count per member the walks started, the forced destinations written and the teleports;
-`sync_walks` and `sync_puts` count, for a member of a convoy trap another game owns, the forced destinations to the
-owner's place and the puts there by the 12 m rule (null for any other member; [jobs.md](jobs.md#trap-members-in-the-same-place)). `aware=alert` alerts each member for the porter once
+`spawnmembers` count per member the walks started, the forced destinations written and the teleports. `aware=alert` alerts each member for the porter once
 (`AlertForEntity` with perfect threat info); `aware=calm` puts its AI to sleep, woken when the porter comes inside
 `move.engage` (never without it).
 
