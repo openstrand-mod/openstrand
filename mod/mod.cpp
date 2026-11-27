@@ -1935,6 +1935,7 @@ struct Runtime final:ds::Transport {
                 auto& w=ws[i];const uint32_t aid=actors[i].first;const uint64_t a=actors[i].second;sr::Vec3 at{};uint8_t live=0;
                 w.steering=w.engaged=false;
                 if(!a||!sampler->read(a+sp::ActorLive,&live,1)||!live||!sampler->read(a+sp::ActorPosition,at.data(),24)||!std::isfinite(at[0]))continue;
+                if(lpFreeSteer&&lpWatch&&std::find(lpWatch->actors.begin(),lpWatch->actors.end(),a)!=lpWatch->actors.end())continue;   // lpredirect free: its own AI only
                 if(w.actor!=a){w=Walker{};w.actor=a;
                     if(!patrolPaths.forGroup(key)){
                         if(route)w.patrol=sr::routePatrol(g.p.route,routeMode,i,actors.size());
@@ -2301,6 +2302,7 @@ struct Runtime final:ds::Transport {
     // refreshed each tick; members' distances to the porter and the body are logged 1, 5, 10 and 20 s after.
     struct LpStandin {uint64_t body=0;uint8_t* block=nullptr;};
     uint8_t* lpActorBlock=nullptr;size_t lpActorCopied=0;uint64_t lpActorBody=0;   // the porter's GameActor copy for the body (lpredirect actor on)
+    bool lpFreeSteer=false;   // lpredirect free on: the watched group's members are not steered by leashGroups (their own AI)
     std::vector<LpStandin> lpStandins;
     struct LpWatch {uint32_t group=0;uint64_t body=0,standin=0,since=0,registerAt=0;bool redirect=false;std::vector<uint64_t> actors;unsigned told=0;};std::optional<LpWatch> lpWatch;
     uint64_t lpRealPlayer(){
@@ -2319,6 +2321,7 @@ struct Runtime final:ds::Transport {
         if(ask.kind==lp::Ask::Off){lp::table().clear();lpWatch.reset();say("off: every key removed ("+lp::describeStats()+")");return;}
         if(ask.kind==lp::Ask::Sample){lp::seen().on=true;say("sampling every slot's `this` (up to "+std::to_string(lp::SeenMax)+" each)");return;}
         if(ask.kind==lp::Ask::Seen){lpSeen();return;}
+        if(ask.kind==lp::Ask::FreeOn||ask.kind==lp::Ask::FreeOff){lpFreeSteer=ask.kind==lp::Ask::FreeOn;say(std::string("free ")+(lpFreeSteer?"on: the watched group's members are left to their own AI":"off: steered as their options say"));return;}
         if(ask.kind==lp::Ask::ActorOff){lp::actors().replace=false;say("actor off: the porter's id resolves to his own actor ("+lp::describeStats()+")");return;}
         if(ask.kind==lp::Ask::ActorOn){auto& a=lp::actors();const uint64_t real=a.porterActor.load();
             if(!lp::installed()||!real||!lpWatch||!lpWatch->redirect){say("actor on refused: "+std::string(!lp::installed()?"not installed":!real?"the porter's actor id is not learned yet":"no redirected group"));return;}

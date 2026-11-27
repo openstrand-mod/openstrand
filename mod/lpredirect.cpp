@@ -268,6 +268,7 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     if(w.size()==3&&w[1]=="sample"){Ask a;a.kind=Ask::Sample;return a;}
     if(w.size()==3&&w[1]=="seen"){Ask a;a.kind=Ask::Seen;return a;}
     if(w.size()==4&&w[1]=="actor"&&(w[2]=="on"||w[2]=="off")){Ask a;a.kind=w[2]=="on"?Ask::ActorOn:Ask::ActorOff;return a;}
+    if(w.size()==4&&w[1]=="free"&&(w[2]=="on"||w[2]=="off")){Ask a;a.kind=w[2]=="on"?Ask::FreeOn:Ask::FreeOff;return a;}
     Ask a;a.kind=Ask::On;
     if(w.size()==5&&w[1]=="watch"){a.kind=Ask::Watch;w.erase(w.begin()+1);}
     if(w.size()!=4)return std::nullopt;

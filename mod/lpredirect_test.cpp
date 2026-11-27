@@ -63,6 +63,7 @@ static void portable(){
      size_t n=0;for(auto& x:lp::seen().v[0])n+=x.load()!=0;CHECK(n==2);lp::seen().on=false;for(auto& x:lp::seen().v[0])x=0;}
     s=lp::parse("lpredirect off S1","S1");CHECK(s&&s->kind==lp::Ask::Off);
     s=lp::parse("lpredirect actor on S1","S1");CHECK(s&&s->kind==lp::Ask::ActorOn);s=lp::parse("lpredirect actor off S1","S1");CHECK(s&&s->kind==lp::Ask::ActorOff);
+    s=lp::parse("lpredirect free on S1","S1");CHECK(s&&s->kind==lp::Ask::FreeOn);
     s=lp::parse("lpredirect S1","S1");CHECK(s&&s->kind==lp::Ask::Status);
     CHECK(!lp::parse("lpredirect 12 1 S2","S1")&&!lp::parse("lpredirect 0 1 S1","S1")&&!lp::parse("lpredirect 12 x S1","S1")&&!lp::parse("lpredirectx S1","S1"));
     // thunk shapes: the stubs end in the game's own bytes.

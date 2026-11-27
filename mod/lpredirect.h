@@ -146,8 +146,8 @@ uint64_t gameThreadContext();   // this thread's context (test)
 // `lpredirect watch GROUP|last BODY STAMP` (the same distances logged, nothing redirected: the control),
 // `lpredirect sample STAMP` (start sampling every slot's `this`), `lpredirect seen STAMP` (relate them to the keys),
 // `lpredirect actor on|off STAMP` (the porter's GameActor id resolves to the body's stand-in actor in a context),
-// `lpredirect off STAMP`, `lpredirect STAMP` (counters).
-struct Ask {enum Kind {Status,On,Off,Watch,Sample,Seen,ActorOn,ActorOff} kind=Status;uint32_t group=0;bool last=false;size_t body=0;};
+// `lpredirect free on|off STAMP` (the watched group is not steered by the mod), `lpredirect off STAMP`, `lpredirect STAMP`.
+struct Ask {enum Kind {Status,On,Off,Watch,Sample,Seen,ActorOn,ActorOff,FreeOn,FreeOff} kind=Status;uint32_t group=0;bool last=false;size_t body=0;};
 std::optional<Ask> parse(const std::string&,const std::string& stamp);
 std::string describeStats();
 }
