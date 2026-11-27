@@ -146,3 +146,195 @@ puppets stay asleep and slide.
 The sequence bit (`0x1000` at actor `+0x124` and `+0xea8`, as `0x2b2fa40` sets it) set 4 s after the spawn did not
 stop it either: the MULE walked in and fought (`CombatID` 3 then 1); the game added `0x400` to `+0x124` meanwhile.
 Left: the per-AI redirect of the local-porter lookup `0x23c60b0` (30 MULE and DS AI call sites), or a stand-in.
+
+## Redirecting the local-player lookup per AI (static, 2026-11-27)
+
+Static research on build 13300582; nothing here was run. Goal: an awake puppet's own code, asking for "the local
+player", gets the body of the Sam it engages. Tags: **[rec]** from-record, **[dis]** from-disassembly, **[inf]** inferred.
+
+### What the lookup returns
+
+- `0x23c60b0(PM, idx)` walks `PM+0x40` (count `PM+0x38`, `Player*` items) for the item whose u32 `+0x88 == idx` and
+  returns it, or 0 [dis]. Every caller found passes `edx = 0` [dis]. The item is a `Player` (reflected, `0x150` bytes,
+  bases `NetReplicatedObject`, `WeakPtrRTTITarget`). The local one is a `PlayerGame`: reflected `0x6a0` bytes, descriptor
+  `0x4ba66e0`. `0x2ed4178` checks the result against that descriptor (IsKindOf) [dis]. It is the player or controller
+  object, **not** the entity. The entity is `P+0x70` (`Player_ExportedGetEntity` `0x2361b80`) [dis][rec].
+- The same object is reached in three more ways [dis]:
+  - `0x23c5060(PM, sel)`, with `sel = 0x4b1acb8` = `{0, 1, 2, null}`. Its fast path returns the cached `PM+0x48`. It is
+    the body of `GetLocalDSPlayerEntity` (`0x2757a30`) and is called from 200 sites, 8 in MULE/DS-AI code.
+  - `Player_sExportedGetLocalPlayer` (`0x23ca2e0`) is called only from a script thunk.
+  - All 38 rip-relative reads of `PM` (`0x7bc7568`) in `0x2a9..0x2b8` and `0x2e4..0x2f3` go straight into
+    `0x23c60b0` (30) or `0x23c5060` (8). No MULE or DS-AI code reads `PM` fields inline.
+- The thin wrappers `0x283ebe0..0x283ece0` all call `0x23c60b0(PM, 0)` [dis]:
+
+  | wrapper | returns | callers (in MULE/DS AI) |
+  |---|---|---|
+  | `0x283ebe0` | `*(E+0x330) - 0x20`, the `DSPlayerController` | 27 (0) |
+  | `0x283ec30` | `E = P+0x70` | 382 (22) |
+  | `0x283ec70` | `P+0x2b0`, the status block `B` ([game_offsets, Blood and stamina](../mod/game_offsets.md)) | 499 (89) |
+  | `0x283ecb0` | `P+0x520` (returns the bogus pointer `0x270` when there is no `PM`) | 29 (1, `0x2e47c68`) |
+
+  So a hook on `0x23c60b0` (with `edx == 0`), plus `0x23c5060` for the 8 typed sites, sees every local-player
+  lookup in AI code [dis].
+
+### The hot callers seen live (coordinator's execute watch)
+
+- `0x283ec87 < 0x296313e`. `0x2963130` is a callback of **`DSStrandVisibleControlComponent`**: thunk `0x298ef90` in
+  its RTTI callback table, entry `0x4beb768`, class record `0x4beb6d0`. It tests `B+0x108 != 1` and a bit of global
+  `0x7bf6e88`, then calls `0x235f640(*(comp+0x48), 0)`, a show or hide of a strand visual on its own entity [dis].
+- `0x283ec47 < 0x2d03b39`. `0x2d03b10` is called from `DSChiralBridgeConstructionPoint` vt+0x18 (`0x2d15310`). It
+  compares `B+0x11c` with `this+0xc0`, then reads `E+0x54c0`, a `DSPlayerEntity` component [dis].
+- Neither one is AI. Their `this` is a strand-visibility component or a bridge point, with no chain back to a MULE
+  [dis]. Why they only showed during the fight is unknown. Both must keep getting the real player:
+  `0x2d03b10` would read past the end of a `0x7a0`-byte body [dis].
+- `0x2e5fb09 < 0x2e4f3a4` is the visual filter's player case (`DSAIVisualSensor` vt+0x20). So some visual sensor
+  does run during a fight [rec, live]. Whose sensor it was is not known (the spawned MULE's list was empty earlier).
+
+### Call sites grouped by owner, and what they read
+
+Owners come from vtable slots and from the RTTI callback tables (`{phase, fn}` pairs; class name pointer at
+record-`0x38`) [dis]. The sites are direct `0x23c60b0` calls unless a wrapper is named.
+
+- **DS AI update** (`DSAIIndividual` vt slot `0x60` = `0x2e6ae80` -> `0x22ed320`; `this` = the AI):
+  - Visual filter `0x2e5fa40` (`0x2e5fb04`): `B+0` bit 11, then the sign bit [dis].
+  - `DSAIHTNPlannerDaemonPlayerInfo` +0x40 `0x2eaa340` (`0x2eaa368`): **stores `P` at `[daemon+0x18]` and `B` at
+    `[+0x20]`**, then switches on `B+0x149` (0..9) [dis].
+  - `DSAIHTNPlannerDaemonGroupMuleCombat` +0x40 `0x2ea9e00` (`0x2ea9e54`): `P+0x520..0x537`, 3 doubles [dis].
+  - HTN term `DsMuleGetStickyGunTargetBaggage1` (`0x2ed3fc0`, site `0x2ed4178`, the cargo theft): IsKindOf
+    `PlayerGame`, `B+4` bit 26, and `B+0x10c`, a GameActorID that is resolved through `DSGameActorManager`
+    (`0x22fa980`) and checked for actor type 16 (VehicleTruck) [dis]. `B+0x10c` is probably the player's vehicle [inf].
+  - `DsCliffGetWarriorSummonPosition3` (`0x2eb5a10` -> `0x2eb5b60`, site `0x2eb5c00`): `P+0x520` [dis].
+  - The 89 `0x283ec70` sites in `0x2e4..0x2f1` (status flags) were not classified one by one.
+- **MULE actor** (`this` = the actor):
+  - `DSMuleGameActor` vt+0xe0 (`0x2ae1c70`) and +0xe8 (`0x2add790`) -> `0x2ade410` -> `0x2ab3640` (site
+    `0x2ab36b5`): `P+0x520` compared with actor `+0xec0` [dis].
+  - `DSMuleCPGameActor` vt+0xe8 (`0x2b60cc0`) -> `0x2b5d850`/`0x2b62aa0`/`0x2b5fa00` (sites `0x2b5e4bc`,
+    `0x2b5fb70`, `0x2b62aec`, `0x2b62d22`): `B+0` bits 13 and 26 [dis].
+  - `DSMuleCPGameActorLocatorSymbols` export (`0x2b65160` -> `0x2b4f830`, site `0x2b4fd03`): **stores `B` in a record
+    (`[rbx+0x18]`)** [dis].
+- **MULE components** (`this` = the component):
+  - `DSHunterComponent` callback `0x2ae6fd0` -> `0x2ac6140` -> `0x2ac36e0` -> `0x2aa14c0`, `0x2aa5680`, `0x2ab3fe0`,
+    `0x2ad2340`: entity position (`E+0x288` lock, `E+0xc8..0xdf`), and `target == E` identity compares
+    (`0x2aa578a`) [dis]. That it is the MULE's search component is [inf] from the code range.
+  - `DSMuleWeaponComponent` vt+0x340 (`0x2b2ae60` -> `0x2b26d10`, site `0x2b2725c`) and its callback
+    (`0x2b2d710` -> `0x2b0a460`, site `0x2b0a4d4`): `0x2b9df50(B)` and `B+4` bit 4 only. No entity read [dis].
+- **Global or group-level, not per AI:**
+  - The DS AI manager tick `0x2e108b0` (from `0x263e480`) runs `0x2e41fd0`/`0x2e42610` on a singleton
+    (`+0x6790`; reach `0x2e4b2a0` -> `0x2adff10`, a typed site, and `0x2e4c100`, `E+0xd0`), `0x2e82cc0` ->
+    `0x2e87e10` (`B` kept on the stack), `0x2e834b0` (global `0x7bfa140`, typed site), and `0x2b21640` ->
+    `0x2b299f0` (`B+0` bit 24, `B+4` bits 11 and 25, `B+0x3cc`) [dis].
+  - These should keep the real player [inf].
+- **Other code in the "MULE range" that is not MULE** [dis]:
+  - `DSStrandObjectMover` vt+0x130 (`0x2aa0dbe`)
+  - `DSStrandObjectControllerComponent` (`0x2ac6880`)
+  - `DSStrandingRubbleEntity` (`0x2ac7fb0`)
+  - `DSThrowableFluidComponent` (`0x2acb690`)
+  - `DSFallenTreeComponent` (`0x2adcff0`)
+  - `DSSupportBtComponent` (`0x2aca4a0`)
+- **Deep `DSPlayerEntity` reads**, past the body's `0x7a0` bytes: `E+0x54c0`, `E+0x54c8` (-> `+0x4d48` -> `+0x160`,
+  a list), `E+0x2474`, and `E+0x330`. They appear only in aim (`0x2b79ea0` via `MsgDSGetAimTarget`), the backpack UI
+  (`0x2b7d2c0`), menus (`0x2f11d10`/`0x2f12900`, also called from `DSUIMovieMenuDataSource`), the chiral bridge
+  (`0x2d03b10`) and the `0x283ebe0` controller wrapper (no AI callers). None of the AI or MULE owners above reads
+  them [dis].
+  - The catcher grab (`0x26eb610`, controller at `E+0x330`) is BT code, outside this scope [rec].
+
+### Field table: what a puppet's code reads, and what the stand-in must hold
+
+| Field | Meaning | AI/MULE readers | On the body or a fake `P` |
+|---|---|---|---|
+| `P+0` vtable | `PlayerGame` (IsKindOf `0x4ba66e0`) | sticky-gun cargo term | a copy of the real `P` keeps it [dis] |
+| `P+0x70` | the entity | hunter, MULE actor, typed sites | set it to the body (`DSPlayerAKukanEntity`) [inf] |
+| `E+0x288` | entity critical section (`TryEnter`/`Enter`/`LeaveCriticalSection`) | every position read | base `Entity` field below `+0x330`, so the body has it [inf] |
+| `E+0xc8..0xdf` | world position, 3 doubles | hunter, MULE CP, `0x2e4c100` (`+0xd0`) | the body's own, which the mod already places [rec] |
+| `target == E` | "is the target the player" | `0x2aa578a`, `0x2acb7c5` | matches the body: what is wanted [inf] |
+| `P+0x520..0x537` | player position, 3 doubles | GroupMuleCombat daemon, Cliff summon term, MULE actor `0x2ab36b5` | write the body's position [inf] |
+| `B+0` (`P+0x2b0`) dword | status flags: bits 11, 13, 24, 26, 31 | visual filter, MULE CP, `0x2b299f0` | copy, then the remote's state where known; meanings unknown |
+| `B+4` dword | status flags: bits 4, 10, 11, 25, 26 | weapon component, sticky-gun term | copy; meanings unknown (bit 10 is in `GetPlayerInfo`) [rec] |
+| `B+0x10c` | GameActorID, probably the player's vehicle | sticky-gun term | `0x1fffff`, unless the remote rides a shown vehicle [inf] |
+| `B+0x149` byte | state enum 0..9 | PlayerInfo daemon | copy, then derive from the remote's presence [inf] |
+| `B+0x28..0x68` | blood, stamina and other gauges | not seen in AI | copy [rec] |
+| `E+0x330`, `+0x2474`, `+0x54c0`, `+0x54c8` | `DSPlayerEntity`-only parts | none in AI scope | **absent on the body**. Never hand the body to the non-AI readers [dis] |
+
+### Per-AI context
+
+- Every AI and MULE owner above reaches the lookup by plain direct calls down from one of these entry points, each
+  with a `this` the mod can map to a trap member [dis]:
+  - the AI (`0x2e6ae80`, `this` = AI; the mod already reaches the AI from the actor);
+  - the actor (`DSMuleGameActor` +0xe0 `0x2ae1c70`, +0xe8 `0x2add790`; `DSMuleCPGameActor` +0xe8 `0x2b60cc0`);
+  - a component (`DSHunterComponent` `0x2ac6140`; `DSMuleWeaponComponent` `0x2b2ae60` and `0x2b0a460`; component ->
+    owner entity -> actor `+0x68`).
+- So a `thread_local` "current stand-in `P`" can be set at entry and cleared at exit, and the hooked lookup returns it
+  when it is set and `edx == 0`. This stays valid even if these updates run on job workers: the lookup is synchronous,
+  on the same thread, inside the entry's call tree [dis/inf].
+- Whether the updates run on workers is **unknown** statically. Entity position reads take a critical section, and a
+  MULE manager has a "parallel" accessor, which hints at worker threads [rec/inf].
+- Risk: a job queued from inside an update and run elsewhere would miss the context. None was seen in the traced
+  chains, which are not exhaustive.
+- Every entry point is a pointer slot, so no code needs patching [dis]:
+  - vtables: `0x3e118e0` (AI), and the MULE vtable slots above;
+  - RTTI callback tables: `DSHunterComponent` `0x4c0b768`, `DSMuleWeaponComponent` `0x4c126d8`.
+- Probe: log `GetCurrentThreadId()` at each entry and in `0x23c60b0` with a non-null context, and check they match.
+
+### Damage and grabs
+
+- Not traced. How a MULE melee swing or grab finds what it hits was not found in the sites above. The weapon
+  component reads only `B` flags, so the hit is probably a physics query or a knowledge or GameActorID target, not the
+  looked-up entity [inf].
+- `MsgDamage` is handled in `DSPlayerEntity` (`+0x54c0`/`+0x54e0`). The body lacks it, so a hit on the body does
+  nothing [rec]. That is right here: a puppet's attack is for show, and the real hit happens in the authority game.
+- Crash risk on the body: none found in AI scope. The controller (`E+0x330`) and state-slot readers are BT catcher,
+  aim and UI code [dis/rec].
+- Real risk: a puppet's physical swing could hit the **local** porter if he stands in reach. By the authority rule he
+  is the farther Sam, so this needs a test, not a guess.
+
+### Not fixed by the redirect
+
+- **Stimuli.** The visual filter's player case passes the local porter's own stimulus (GameActorID type 0). The
+  redirect only changes the flags it reads. A puppet whose visual sensor runs would still learn about the local porter.
+  - Fix: while a puppet context is set, make `0x2e5fa40` reject type 0, and feed the body's place as a notice
+    (`0x2e961a0`) [inf].
+- **GameActorID targets.** Knowledge entries, `CheckGameActor` (`0x2f06270`), Shoot mode 1, the vehicle compare
+  (`vehicle+0x8b0`) and `0x2ab36b5`'s actor `+0x374` resolve through `DSGameActorManager`, not `PM`. A target id that
+  names the local porter still resolves to him. The body has no GameActor (`0x1fffff`) [dis/rec].
+- **Cached pointers.** The PlayerInfo daemon (`[+0x18]`, `[+0x20]`) and the CP locator export (`[rbx+0x18]`) keep `P`
+  or `B` after the call. Each stand-in `P` must therefore be permanent (one per remote body, never freed) and refreshed
+  in place [dis/inf].
+- **WeakPtr.** `Player` derives `WeakPtrRTTITarget`, and a byte copy carries the real player's weak-reference
+  bookkeeping. A weak pointer made to the copy could corrupt it. No such use was seen in the traced sites; the offset
+  of the field is unknown [inf].
+
+### Recommended design
+
+1. **Hooks.**
+   - Inline-hook `0x23c60b0` (its first instructions are two 4-byte loads; the function is 0x2c bytes). In it: if
+     `edx == 0` and the `thread_local` stand-in pointer is set, return the stand-in; else run the original.
+   - Do the same for `0x23c5060` when `sel` is the local selector `0x4b1acb8`.
+   - Wrap the entry points from "Per-AI context" (AI `0x2e6ae80`; `DSMuleGameActor` +0xe0/+0xe8;
+     `DSMuleCPGameActor` +0xe8; `DSHunterComponent` `0x2ac6140`; `DSMuleWeaponComponent` `0x2b2ae60`/`0x2b0a460`) by
+     swapping their pointer slots.
+   - Each wrapper sets the stand-in for its puppet, calls the original, and restores the previous value (they nest).
+2. **(a) Position-only uses** (`P+0x520`, `E+0xc8`): a stand-in `P` with the body's position at `+0x520` and
+   `+0x70` = the body.
+3. **(b) Entity uses** (identity, position, lock): the body itself is enough. Every entity field read in AI scope lies
+   in the base `Entity` [dis/inf].
+4. **(c) Keep the real player** in everything else: no context is set outside the wrappers. That covers UI, camera,
+   aim, strand visibility, the chiral bridge, the global DS AI manager tick `0x2e108b0`, and all non-MULE components.
+5. **The minimal stand-in.**
+   - A permanent `0x6a0`-byte block per remote body.
+   - Refresh it on the game thread with a copy of the real `PlayerGame` (vtable, `B`), then set:
+     - `+0x70` = the body;
+     - `+0x520` = the body's position;
+     - `B+0x10c` = `0x1fffff`;
+     - the `B` flags that presence already carries (crouch, vehicle, down) where they can be mapped.
+   - Flip between two buffers so a worker never reads a half-written copy.
+6. **With it:** the visual-filter gate and a notice of the body's place (the Stimuli fix above), and a test that the
+   local porter cannot be hit by a puppet.
+7. **Risks, high to low:**
+   - GameActorID paths still name the local porter.
+   - Copied `B` flags mean the wrong thing for the remote Sam.
+   - Thread or job context could be lost.
+   - WeakPtr bookkeeping is carried in the copy.
+   - The 89 status-flag sites were not classified.
+   - Damage and grab paths are untraced.
+8. **First live probe.** One puppet MULE, stand-in at a fixed spot 10 m from the porter. Check that it walks to the
+   stand-in, not to the porter (`mstate`, `muleat`). Log thread ids, and count hook returns per entry point.
