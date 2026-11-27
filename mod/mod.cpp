@@ -2393,7 +2393,7 @@ struct Runtime final:ds::Transport {
         std::ostringstream o;for(size_t k=0;k<keys.size();++k)o<<" key"<<k<<" 0x"<<std::hex<<keys[k]<<std::dec;note(("LPREDIRECT seen keys (actor, entity, AI per member):"+o.str()+"\n").c_str());
         for(size_t c=0;c<lp::Slots.size();++c){if(std::string(lp::Slots[c].name)!="mulecp+e8")continue;
             for(auto& x:lp::seen().v[c]){const uint64_t cp=x.load();if(!cp)continue;int32_t n=0;uint64_t arr=0;std::ostringstream q;q<<std::hex<<"LPREDIRECT camp 0x"<<cp;
-                if(sampler->read(cp+0x4c0,&n,4)&&n>0&&n<=256&&sampler->read(cp+0x4c8,&arr,8)&&arr){std::vector<uint64_t> it(size_t(std::min(n,8)));sampler->read(arr,it.data(),8*it.size());q<<std::dec<<" MULEs "<<n<<std::hex<<":";for(auto v:it)q<<" 0x"<<v;}
+                if(sampler->read(cp+0x4c0,&n,4)&&n>0&&n<=256&&sampler->read(cp+0x4c8,&arr,8)&&arr){std::vector<uint64_t> it(static_cast<size_t>(std::min(n,8)));sampler->read(arr,it.data(),8*it.size());q<<std::dec<<" MULEs "<<n<<std::hex<<":";for(auto v:it)q<<" 0x"<<v;}
                 else q<<std::dec<<" MULEs "<<n<<" (no list)";
                 note((q.str()+"\n").c_str());}}
     }
@@ -2409,7 +2409,7 @@ struct Runtime final:ds::Transport {
             if(lp::seen().on)for(size_t c=0;c<lp::Slots.size();++c){if(std::string(lp::Slots[c].name)!="mulecp+e8")continue;
                 for(auto& x:lp::seen().v[c]){const uint64_t cp=x.load();if(!cp||lp::table().find(cp)==w.standin)continue;
                     int32_t n=0;uint64_t arr=0;if(!sampler->read(cp+0x4c0,&n,4)||n<=0||n>256||!sampler->read(cp+0x4c8,&arr,8)||!arr)continue;
-                    std::vector<uint64_t> items(size_t(n));if(!sampler->read(arr,items.data(),8*items.size()))continue;
+                    std::vector<uint64_t> items(static_cast<size_t>(n));if(!sampler->read(arr,items.data(),8*items.size()))continue;
                     for(auto it:items){bool hit=false;for(auto k:keys)hit=hit||it==k||it==k+0x20;
                         if(hit&&lp::table().add(cp,w.standin)){++added;note(("LPREDIRECT camp 0x"+[&]{std::ostringstream o;o<<std::hex<<cp;return o.str();}()+" holds member actor "+mod::bosstrap::hexText(a)+" ("+std::to_string(n)+" camp MULEs): keyed\n").c_str());break;}}}}
             if(added)note(("LPREDIRECT member actor "+mod::bosstrap::hexText(a)+" entity "+(chain.entity?mod::bosstrap::hexText(*chain.entity):std::string("?"))
