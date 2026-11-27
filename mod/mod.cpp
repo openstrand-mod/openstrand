@@ -1857,7 +1857,7 @@ struct Runtime final:ds::Transport {
     // Each node its steering Patrol advances past is counted in patrolVisits with the native ones (one counter).
     struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false,nativeStalled=false,leashed=false,engaged=false,steering=false,nudged=false,mirror=false;
         uint64_t nativeSince=0,refusedSince=0,lastNudge=0;uint32_t nudges=0,forced=0,puts=0,syncWalks=0,syncPuts=0;};
-    uint64_t trapSyncRefused=0;
+    uint64_t trapSyncRefused=0,trapLoopsMade=0;
     std::deque<std::array<uint8_t,mod::spawnreg::UnitConfigSize>> lifeConfigs;   // life (%): the groups' unit config copies (kept: an actor may point at one)
     std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
     struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0,life=0,speed=0;uint64_t since=0;const uint8_t* config=nullptr;uint64_t from=0;};std::map<uint32_t,WalkTold> walkTold;
@@ -2010,14 +2010,22 @@ struct Runtime final:ds::Transport {
                 // Walk first (spawnreg::unstick): a member that stands is switched onto its group's own path so the game
                 // starts a walk the forced destination can redirect; put there only as the last resort.
                 sr::UnstickIn un;un.offM=off;un.refused=!why.empty()&&why!=mg::Pending;un.nearPorter=why==mg::NearPorter;un.nudged=w.nudged;un.ownPatrol=walksOwnPath(g);
+                un.mirror=synced&&!un.ownPatrol;   // the owner's place: a walk started at once (spawnreg::MirrorStartM)
                 un.refusedSince=w.refusedSince;un.lastNudgeMs=w.lastNudge;un.nowMs=now;
                 un.canNudge=walkStart&&patrolGate(true).lab&&(patrolPaths.forGroup(key)||patrolPaths.fallbackReason(key).empty())&&(patrolApi||ensurePatrolApi());
                 const auto u=sr::unstick(un);
                 if(u==sr::Unstick::Release){
                     if(patrolApi&&patrolPaths.release(*sampler,key,aid,patrolGate(true),*patrolApi))w.nudged=false;}
                 else if(u==sr::Unstick::Nudge){w.lastNudge=now;
-                    const uint64_t own=ensureGroupPatrolPath(key,g,k->family!=sr::Family::Mule,*target);   // a group with no patrol of its own: a loop round this target
                     auto plog=[this](const std::string& row){note(row.c_str());};
+                    // A mirror's loop is round the owner's place: one made round anywhere else (this game's porter's ring,
+                    // an owner's place it has since left) is torn down and made again (trapsteer::remakeLoop).
+                    bool loopOk=true;
+                    if(un.mirror)if(const auto* had=patrolPaths.forGroup(key);had&&mod::trapsteer::remakeLoop(had->points,*target)&&patrolApi){
+                        loopOk=patrolPaths.teardownGroup(*sampler,sampler->base,key,patrolGate(true),*patrolApi,plog);
+                        if(loopOk){for(auto& x:ws)x.nudged=false;
+                            if(++trapLoopsMade%20==1)note(("TRAPSTEER group "+std::to_string(key)+" "+g.p.kind+": the walk-start loop made again round the owner's place ("+std::to_string(trapLoopsMade)+" so far)\n").c_str());}}
+                    const uint64_t own=loopOk?ensureGroupPatrolPath(key,g,k->family!=sr::Family::Mule,*target):0;   // a group with no patrol of its own: a loop round this target
                     if(own&&patrolPaths.assign(*sampler,key,aid,a,patrolGate(true),*patrolApi,plog)){++w.nudges;w.nudged=!walksOwnPath(g);   // the path is not its patrol: released on arrival
                         if(++walkNudges[key]%20==1)say("member "+std::to_string(i)+" "+std::to_string(int(off))+" m off its "+(synced?"owner's place":follow?"porter":route?"route":"hold loop")
                             +" and standing ("+why+"): switched onto the group's path to start a walk ("+std::to_string(walkNudges[key])+" so far)");}}
