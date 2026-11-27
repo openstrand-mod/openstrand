@@ -233,3 +233,14 @@ hit at `0x251808f` means the faction check passed (`rax`'s low byte: the `0x2540
 and writes of F's first four hostility bytes (from the first hit at `0x2518076`; `+0x6c` is 4-aligned, not 8) shows who
 fills or reads that table; it is refused when the compare had no hit (no `aitarget` reached the gate). `AITARGET
 refused` before it means the gate was never asked: no hit on the execute watches says nothing about them then.
+
+Measured 2026-11-27 (one copy, one MULE on `hold`, `targetinfo` then `aitarget last 0`): `0x34d5a80` ran once per
+member with `rcx` the member's component and `rdx` the body; it called `0x25487d0` with `rcx` the member's AI (the
+`ai50` of `targetinfo`). A write watch on that AI's `+0x50` (through `watch hit 0 rcx +0x50 * +0x50 8 w`) saw the
+append at `image+0x2548862` (called from `0x34d5b10`) move the queue word from `0x300000000` to `0x300000001`: the
+message **is queued** (the AI's `+0x48` and `+0x49` read 0 for a live MULE; a released one read `+0x48` = 1). The AI's
+update then empties the queue at `image+0x253c95b` (called through `0x2554671` and `0x25575..`; about 3000 times in 5 s
+over every AI), but the AlertForEntity handler `0x24ffa60`, its call `0x24ffa90` and the gate `0x2518030` got 0 hits.
+So a MULE's AI takes the message off its queue without handing it to that handler: AlertForEntity does not reach a
+MULE's targeting, and another way in (its threat or perception list) is needed for a MULE to take another player as
+its target.
