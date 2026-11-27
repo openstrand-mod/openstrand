@@ -227,14 +227,6 @@ void lines(){
        o.nowMs=1000+NudgeAfterMs;CHECK(unstick(o)==Unstick::None);o.nowMs=1000+StuckMs-1;CHECK(unstick(o)==Unstick::None);
        o.nowMs=1000+StuckMs;CHECK(unstick(o)==Unstick::PutThere);
        o.nudged=true;o.offM=ArriveM;o.refused=false;CHECK(unstick(o)==Unstick::None);o.refused=o.nearPorter=true;CHECK(unstick(o)==Unstick::None);}
-      // A convoy trap's mirror (the owner heard): a walk started at once beyond MirrorStartM, again every
-      // MirrorNudgeEveryMs; the rule for its own porter's ring waits NudgeAfterMs and StuckM (live fc1: it walked off).
-      {UnstickIn m;m.mirror=true;m.canNudge=true;m.refused=true;m.offM=MirrorStartM+0.5;m.refusedSince=5000;m.nowMs=5000;
-       CHECK(unstick(m)==Unstick::Nudge);m.lastNudgeMs=5000;m.nowMs=5000+MirrorNudgeEveryMs-1;CHECK(unstick(m)==Unstick::None);
-       m.nowMs=5000+MirrorNudgeEveryMs;CHECK(unstick(m)==Unstick::Nudge);
-       m.offM=MirrorStartM;CHECK(unstick(m)==Unstick::None);m.offM=LostM+1;CHECK(unstick(m)==Unstick::PutThere);
-       m.offM=ArriveM;m.nudged=true;CHECK(unstick(m)==Unstick::Release);
-       UnstickIn o=m;o.mirror=false;o.nudged=false;o.offM=MirrorStartM+0.5;o.lastNudgeMs=0;o.nowMs=5000;CHECK(unstick(o)==Unstick::None);}
       CHECK(std::string(unstickName(Unstick::Nudge))=="nudge"&&std::string(unstickName(Unstick::PutThere))=="put_there");}
      Patrol a=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,0,2),b=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,1,2);CHECK(a.nodes[0][1]==-1&&b.nodes[0][1]==1);
      const auto f=followTarget({50,60,7},1,4);CHECK(std::abs(f[0]-50)<1e-9&&std::abs(f[1]-64)<1e-9&&f[2]==7);

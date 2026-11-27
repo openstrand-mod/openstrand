@@ -76,11 +76,6 @@ private:
 // to) is taken only when the owner is not heard, as without a convoy. synced: the owner's place drives it.
 struct Steer { Do what=Do::None;Vec3 to{};bool synced=false; };
 Steer steerOf(const Move&,bool heard,const std::optional<Vec3>& own);
-// A mirror's walk start (spawnreg::unstick's Nudge) switches it onto its group's path: a loop round its target. While
-// the owner is heard that loop is round the owner's place `to`: made again when there is none or its centre (flat) is
-// over RecentreM off (live fc1: the loop made round this game's own porter walked the member off the owner's place).
-constexpr double RecentreM=4;
-bool remakeLoop(const std::vector<Vec3>& points,const Vec3& to);
 // Only the trap members of a STEERED (the rest: the MULEs of group_enemy_positions), and the rest without them.
 bc::SteerNews trapPart(const bc::SteerNews&,bool trap);
 }
