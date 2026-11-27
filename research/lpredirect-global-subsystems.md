@@ -505,7 +505,7 @@ The sub-object `S = CP+0x158` (`[S] = CP`) holds the camp's scan and intrusion s
 
 Tags: [dis] read from disassembly, [inf] inferred. Method: kit `dis.sh`/`callers.py`/`pe.py`/`vtname.py`, `xref`, and a
 whole-binary direct-call graph built from `.pdata` with chained unwind fragments merged into their parent
-(`scratchpad/D/cg.py`, `D/walk.py`). The walk follows direct calls only (not vtable calls), to depth 5.
+(a throwaway call-graph walker). The walk follows direct calls only (not vtable calls), to depth 5.
 
 ## Summary
 
