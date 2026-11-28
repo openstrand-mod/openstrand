@@ -1043,14 +1043,22 @@ build/fake-hostile-battery-stamina.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_HOSTILE_BATTERY_STAMINA -fPIC -shared $(SRC) -o $@
 build/fake-arena-lost.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_ARENA_LOST -fPIC -shared $(SRC) -o $@
-jobs-world-test: build/fake.so build/fake-arena-trap-offered.so build/fake-arena-lost.so build/fake-job-signals.so build/fake-job-visit-ungated.so build/fake-job-visit-end-refused.so build/fake-hostile-battery-stamina.so ../world/build/openstrand-server
-	python3 -B test_jobs_world.py ../world/build/openstrand-server
-.PHONY: jobs-world-test
-test: jobs-world-test
+# One target per property and per mutant (jobs-world-PROPERTY, jobs-world-mutant-NAME), so a parallel run spreads the
+# ~7 minutes of the whole test; jobs-world-test is all of them.
+JOBS_WORLD_PROPERTIES = convoy all arena traps server story hostile bosstraps twoboss
+JOBS_WORLD_MUTANTS = job-signals arena-trap-offered arena-lost job-visit-ungated job-visit-end-refused hostile-battery-stamina
+JOBS_WORLD_PARTS = $(JOBS_WORLD_PROPERTIES:%=jobs-world-%) $(JOBS_WORLD_MUTANTS:%=jobs-world-mutant-%)
+$(JOBS_WORLD_PROPERTIES:%=jobs-world-%): jobs-world-%: build/fake.so ../world/build/openstrand-server
+	python3 -B test_jobs_world.py ../world/build/openstrand-server $*
+$(JOBS_WORLD_MUTANTS:%=jobs-world-mutant-%): jobs-world-mutant-%: build/fake-%.so ../world/build/openstrand-server
+	python3 -B test_jobs_world.py ../world/build/openstrand-server mutant fake-$*.so
+jobs-world-test: $(JOBS_WORLD_PARTS)
+.PHONY: jobs-world-test $(JOBS_WORLD_PARTS)
+test: $(JOBS_WORLD_PARTS)
 # Hostile mode alone in the fake world (the property `hostile` and its mutant: a battery drain that takes stamina).
 hostile-world-test: build/fake.so build/fake-hostile-battery-stamina.so ../world/build/openstrand-server
 	python3 -B test_jobs_world.py ../world/build/openstrand-server build/fake.so hostile
-	python3 -B test_jobs_world.py ../world/build/openstrand-server build/fake-hostile-battery-stamina.so hostile-mutant
+	python3 -B test_jobs_world.py ../world/build/openstrand-server mutant fake-hostile-battery-stamina.so
 .PHONY: hostile-world-test
 # Strandbox in the fake world through the real server (test_strandbox_world.py), and its mutants: the editor whatever the
 # config says; its key only beside the debug menu.

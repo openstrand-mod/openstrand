@@ -27,8 +27,12 @@ in group play with `jobs` and the real openstrand-server relay.
   together), fake-job-visit-ungated.so (a convoy member's boss trap cleanup without a shown fight) and
   fake-job-visit-end-refused.so (that cleanup refused for the fight a visitor shows, which then outlives the stage) the traps.
 
-  python3 test_jobs_world.py WORLD                     the test, then its mutant build
+  python3 test_jobs_world.py WORLD                     the test, then its mutant builds
+  python3 test_jobs_world.py WORLD PROPERTY            one property against build/fake.so
+  python3 test_jobs_world.py WORLD mutant FAKE.so      one mutant build against the property it must fail
   python3 test_jobs_world.py WORLD LIBRARY PROPERTY    one property against another build
+(make runs the properties and the mutants as targets of their own, jobs-world-PROPERTY and jobs-world-mutant-NAME, so a
+parallel test run spreads them.)
 """
 import ctypes as c
 import json
@@ -634,31 +638,24 @@ def twoBossTraps(library,world_):
 
 PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,traps=convoyTraps,server=serverRound,story=boardAndStory,hostile=hostileRace,bosstraps=bossTraps,twoboss=twoBossTraps)
 world=None
+# Each mutant build, the property it must fail and the text its failure must carry.
+MUTANTS={'fake-job-signals.so':('convoy','oracle'),'fake-arena-trap-offered.so':('bosstraps','joined Ann'),
+         'fake-arena-lost.so':('bosstraps','asked in the gap'),'fake-job-visit-ungated.so':('traps','oracle'),
+         'fake-job-visit-end-refused.so':('traps','oracle'),'fake-hostile-battery-stamina.so':('hostile','wrong battery effect')}
 if __name__=='__main__':
     w=str(Path(sys.argv[1]).resolve())
-    def hostileMutant(library):
-        r=subprocess.run([sys.executable,'-B',__file__,w,str(library),'hostile'],capture_output=True,text=True,timeout=300)
-        assert r.returncode==1 and 'wrong battery effect' in r.stderr,('SURVIVED',library,r.returncode,r.stderr[-800:])
+    def killed(library):
+        prop,text=MUTANTS[Path(library).name]
+        r=subprocess.run([sys.executable,'-B',__file__,w,str(library),prop],capture_output=True,text=True,timeout=300)
+        assert r.returncode==1 and text in r.stderr,('SURVIVED',Path(library).name,r.returncode,r.stderr[-800:])
         print('KILLED',Path(library).name)
-    if len(sys.argv)==4 and sys.argv[3]=='hostile-mutant':hostileMutant(Path(sys.argv[2]).resolve())
+    if len(sys.argv)==4 and sys.argv[3]=='hostile-mutant':killed(Path(sys.argv[2]).resolve())
+    elif len(sys.argv)==4 and sys.argv[2]=='mutant':killed(ROOT/'build'/sys.argv[3])
     elif len(sys.argv)==4:
         PROPERTIES[sys.argv[3]](Path(sys.argv[2]).resolve(),w)
+    elif len(sys.argv)==3:
+        PROPERTIES[sys.argv[2]](ROOT/'build/fake.so',w);print('jobs world:',sys.argv[2],'ok')
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',w);print('jobs world:',name,'ok')
-        r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-job-signals.so'),'convoy'],capture_output=True,text=True,timeout=300)
-        assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-signals.so',r.returncode,r.stderr[-800:])
-        print('KILLED fake-job-signals.so')
-        r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-arena-trap-offered.so'),'bosstraps'],capture_output=True,text=True,timeout=300)
-        assert r.returncode==1 and 'joined Ann' in r.stderr,('SURVIVED fake-arena-trap-offered.so',r.returncode,r.stderr[-800:])
-        print('KILLED fake-arena-trap-offered.so')
-        r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-arena-lost.so'),'bosstraps'],capture_output=True,text=True,timeout=300)
-        assert r.returncode==1 and 'asked in the gap' in r.stderr,('SURVIVED fake-arena-lost.so',r.returncode,r.stderr[-800:])
-        print('KILLED fake-arena-lost.so')
-        r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-job-visit-ungated.so'),'traps'],capture_output=True,text=True,timeout=300)
-        assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-visit-ungated.so',r.returncode,r.stderr[-800:])
-        print('KILLED fake-job-visit-ungated.so')
-        r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-job-visit-end-refused.so'),'traps'],capture_output=True,text=True,timeout=300)
-        assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-visit-end-refused.so',r.returncode,r.stderr[-800:])
-        print('KILLED fake-job-visit-end-refused.so')
-        hostileMutant(ROOT/'build/fake-hostile-battery-stamina.so')
+        for library in MUTANTS:killed(ROOT/'build'/library)
         print('Jobs in the fake world through openstrand-server: a convoy started together merges its checkpoints and finishes; a member out by a rule is not waited for; the trap fallback posts its two lines; a convoy\'s traps reach every member and are cleaned up in each game; a titan trap loads its arena, fights, and is given back on every way out; a titan trap without job_arena_bosses and a job above the tier are refused; the job board loads a community job and story jobs (a Boss Battle replay, a standard order) run to their end')
