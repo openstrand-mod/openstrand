@@ -11,7 +11,7 @@
 
 ## Checks run
 
-- [ ] `make test` passes
+- [ ] `make test` passes (locally at least the groups this touches, such as `make test-world`; CI runs all)
 - [ ] `make all` builds
 - [ ] The docs link check in [docs/STYLE.md](https://github.com/openstrand-mod/openstrand/blob/main/docs/STYLE.md#checklist) passes
 - [ ] New protections have a mutant that fails its test
