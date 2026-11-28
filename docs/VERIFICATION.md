@@ -10,6 +10,7 @@ in [docs/reference/](reference/) and the players' and hosts' guides; this file a
 - [Milestones by date](#milestones-by-date)
 - [Group play and the OpenStrand server](#group-play-and-the-openstrand-server)
 - [Two-player link and foundations](#two-player-link-and-foundations)
+- [Running the game-free tests fast](#running-the-game-free-tests-fast)
 - [Suites, research runs and open checks](#suites-research-runs-and-open-checks)
 
 ## How entries are written
@@ -1013,6 +1014,46 @@ Built and tested without a game; not run live. **Partial: no colour is drawn in 
 ### Release proxy name `avrt.dll`
 
 The proxy also builds as `avrt.dll`, a DLL the game imports but does not ship, so an install never replaces a game file. Live in a test copy (game's own `d3dcompiler_47.dll` untouched): loaded at startup, the mod started, the game reached gameplay. Without the launcher's ticket or an explicit test environment the release proxy does nothing, so a game started from Steam runs untouched.
+
+## Running the game-free tests fast
+
+For contributors. `make test` runs every game-free suite one after the other. These targets run the same tests side by
+side and skip suites whose inputs have not changed. None of them starts the game.
+
+| Command | What it does |
+|---|---|
+| `make test-par JOBS=3` | Every unit (one mod or world test target, one step of `test-base`, the core and the launcher suites), `JOBS` at a time. The files the units share (fake.so, the server, the swarm tool) are built once first. Prints one line per unit and a summary; exits 1 when any unit failed. |
+| `make test-changed` | The same, only for suites whose inputs changed since they last passed. Prints each suite as RUN or SKIP with the reason. `FORCE=1` runs them all. |
+| `make test-quick` | `make test-changed` with `MUTANT_SAMPLE=0.2` (mutant sampling, [mod/mutants.py](../mod/mutants.py)). A sampled pass is recorded as sampled and never covers a full run. |
+| `make test-mod SHARD=2/4` | One quarter of the mod's tests ([tools/make_shard.py](../tools/make_shard.py)); CI uses it. |
+
+`TEST_WRAP="command args"` puts a command in front of every build and unit, for a limiter of heavy jobs. `JOBS`
+defaults to 3; units start only while 3000 MB of memory are available (`TEST_PAR_MIN_FREE_MB`), and `MUTANT_JOBS`
+defaults to the machine's threads divided by the units running (2 to 8). Units run longest first, using the times of the last runs
+(`~/.cache/openstrand/testtimes.json`). Each unit's output is in its own log; the summary shows the end of every
+failed one.
+
+**Isolation.** Units run in one checkout at the same time, so no test may use a fixed port, a fixed temporary path or a
+build output another unit writes. Ports come from [tools/testports.py](../tools/testports.py): a random port in
+20000-29999 (or from `TEST_PORT_BASE`), claimed with an exclusive lock file until the test process exits, checked
+free for TCP and UDP. Binding to port 0 and closing the socket is not enough: the kernel can hand the same number to
+the next caller before the first has started its server. The launcher and VPS tests that use the group port range
+(49100 and up) claim the same way. Temporary files use `tempfile`; each mutant sweep has a prefix of its own under
+`build/`. A new test follows the same rules, and a new world test is added with the `wtest` macro in
+[world/Makefile](../world/Makefile).
+
+**Cache.** [tools/test_cache.py](../tools/test_cache.py) gives each suite (base, common, core, redirect, dist, mod,
+launcher, world) a key: the names and content hashes of every file under the paths the suite reads (tracked or untracked
+and not ignored, uncommitted edits included), the compiler, python and node versions, and `MUTANT_SAMPLE`,
+`MUTANT_SEED`, `MUTANT_BASE`. The paths are in `SUITES` in that file; they are generous on purpose (a suite that
+starts reading another folder gets it added there). A pass is recorded in `~/.cache/openstrand/testcache`
+(`OPENSTRAND_TESTCACHE` overrides it), and only after every unit of the suite passed.
+
+> **2026-11-29, game-free, one PC (16 threads, 15 GB), `make test-par JOBS=3`.** 189 units (all suites), warm build
+> cache: 15.9 min wall, 47.6 min of unit time, 189 passed, run twice with the same result (the first run built the 229
+> shared mod files and 52 world files in 9 min, once). `make test` on the same suites took about 105 min. The longest
+> unit, the jobs world test (413 s), is now the floor. Group tests that ran side by side with up to 7 other tests used
+> their own ports and temporary folders and showed no collisions.
 
 ## Suites, research runs and open checks
 

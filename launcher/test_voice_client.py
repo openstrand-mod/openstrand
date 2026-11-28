@@ -15,10 +15,8 @@ WORLD_EXE = str(Path(sys.argv[2]).resolve())
 BUILD = bytes(range(16))
 
 
-def free_port(kind):
-    with socket.socket(socket.AF_INET, kind) as s:
-        s.bind(('127.0.0.1', 0))
-        return s.getsockname()[1]
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
+def free_port(kind): return _testports.free_port(kind)
 
 
 class GameStandIn:

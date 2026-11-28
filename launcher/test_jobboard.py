@@ -6,11 +6,13 @@ import tempfile
 import time
 from pathlib import Path
 
+import os as _os
+sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'tools'))
+import testports as _testports  # race-free ports (tools/testports.py)
+
 helper, server = sys.argv[1:]
 with tempfile.TemporaryDirectory(prefix='launcher-jobboard-') as directory:
-    with socket.socket() as sock:
-        sock.bind(('127.0.0.1', 0))
-        port = sock.getsockname()[1]
+    port = _testports.free_port()
     with open(Path(directory) / 'server.log', 'w+') as log:
         process = subprocess.Popen([server, '--bind', '127.0.0.1', '--port', str(port),
                                     '--prefix', 'group', '--data', str(Path(directory) / 'world.json'),

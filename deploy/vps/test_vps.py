@@ -37,15 +37,13 @@ def missing(unit):
     return [r for r in REQUIRED if r not in unit]
 
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools'))
+import testports  # noqa: E402
+
+
 def free_port():
     """A free port among the launcher's group ports, TCP and UDP."""
-    for p in range(49100, 49115):
-        try:
-            t = socket.socket(); t.bind(('127.0.0.1', p)); u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(('127.0.0.1', p))
-            t.close(); u.close(); return p
-        except OSError:
-            continue
-    raise SystemExit('no free port in 49100..49114')
+    return 49100 + testports.take_slot(49100, 15)  # claimed against the other tests running at the same time
 
 
 def http(port, path, method='GET', body=None):

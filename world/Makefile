@@ -164,64 +164,75 @@ FORCE:
 build/link-events-test: link_events_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) link_events_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 
-test: board-test build/swarm-test build/ziplines-test build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/wasted-test build/lockers-test build/contracts-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/vehicles-test build/together-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/jobs-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/openstrand-server ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
-	./build/swarm-test --players 10 --seconds 20
-	./build/ziplines-test
-	./build/dashboard-test
-	./build/identity-test
-	./build/collection-test 3000
-	./build/collections-test
-	./build/world-test
-	./build/policy-test
-	./build/curate-test
-	./build/highway-test
-	./build/lostcargo-test
-	./build/wasted-test
-	./build/lockers-test
-	./build/together-test
-	./build/contracts-test
-	./build/names-test
-	./build/link-test
-	./build/front-test
-	./build/api-test
-	./build/chat-test
-	./build/map-test
-	./build/pins-test
-	./build/serverworld-test
-	./build/notices-test
-	./build/built-test
-	./build/handover-test
-	./build/signs-test
-	./build/structure-social-test
-	./build/vehicles-test
-	./build/ban-test
-	./build/footpaths-test
-	$(MAKE) challenges-test
-	./build/jobs-test
-	./build/limits-test
-	./build/keys-test
-	./build/relay-test
-	./build/broadcast-test
-	./build/fight-test
-	./build/presence-test
-	python3 -B test_dashboard.py build/openstrand-server
-	@if command -v node >/dev/null 2>&1; then node test_dashboard_ui.js; else echo "node not found: dashboard page logic check skipped"; fi
-	./build/link-events-test
-	./build/link-signals-test
-	python3 -B test_server.py build/openstrand-server
-	python3 -B test_link.py build/openstrand-server
-	python3 -B test_names.py build/openstrand-server
-	python3 -B test_relay.py build/openstrand-server ../mod/build/coop-swarm
-	python3 -B test_broadcast.py build/openstrand-server ../mod/build/coop-swarm
-	python3 -B test_presence.py build/openstrand-server ../mod/build/coop-swarm
-	python3 -B test_link_events.py build/openstrand-server ../mod/build/coop-swarm
-	python3 -B test_limits.py build/openstrand-server
-	python3 -B test_challenges.py build/openstrand-server
-	python3 -B test_jobs.py build/openstrand-server
-	python3 -B test_collections.py build/openstrand-server
-	python3 -B test_travel.py build/openstrand-server
-	python3 -B test_contracts.py build/openstrand-server
-	python3 -B test_mutants.py
+# One target per test (wtest-NAME) so `make -j` and tools/test_par.py can run them side by side; `test` has no recipe,
+# so tools/make_shard.py can split it too. Each target builds what it runs. Add a test with $(eval $(call wtest,NAME,PREREQS,COMMAND)).
+define wtest
+.PHONY: wtest-$(1)
+wtest-$(1): $(2)
+	$(3)
+test: wtest-$(1)
+endef
+$(eval $(call wtest,swarm-test,build/swarm-test,./build/swarm-test --players 10 --seconds 20))
+$(eval $(call wtest,ziplines-test,build/ziplines-test,./build/ziplines-test))
+$(eval $(call wtest,dashboard-test,build/dashboard-test,./build/dashboard-test))
+$(eval $(call wtest,identity-test,build/identity-test,./build/identity-test))
+$(eval $(call wtest,collection-test,build/collection-test,./build/collection-test 3000))
+$(eval $(call wtest,collections-test,build/collections-test,./build/collections-test))
+$(eval $(call wtest,world-test,build/world-test,./build/world-test))
+$(eval $(call wtest,policy-test,build/policy-test,./build/policy-test))
+$(eval $(call wtest,curate-test,build/curate-test,./build/curate-test))
+$(eval $(call wtest,highway-test,build/highway-test,./build/highway-test))
+$(eval $(call wtest,lostcargo-test,build/lostcargo-test,./build/lostcargo-test))
+$(eval $(call wtest,wasted-test,build/wasted-test,./build/wasted-test))
+$(eval $(call wtest,lockers-test,build/lockers-test,./build/lockers-test))
+$(eval $(call wtest,together-test,build/together-test,./build/together-test))
+$(eval $(call wtest,contracts-test,build/contracts-test,./build/contracts-test))
+$(eval $(call wtest,names-test,build/names-test,./build/names-test))
+$(eval $(call wtest,link-test,build/link-test,./build/link-test))
+$(eval $(call wtest,front-test,build/front-test,./build/front-test))
+$(eval $(call wtest,api-test,build/api-test,./build/api-test))
+$(eval $(call wtest,chat-test,build/chat-test,./build/chat-test))
+$(eval $(call wtest,map-test,build/map-test,./build/map-test))
+$(eval $(call wtest,pins-test,build/pins-test,./build/pins-test))
+$(eval $(call wtest,serverworld-test,build/serverworld-test,./build/serverworld-test))
+$(eval $(call wtest,notices-test,build/notices-test,./build/notices-test))
+$(eval $(call wtest,built-test,build/built-test,./build/built-test))
+$(eval $(call wtest,handover-test,build/handover-test,./build/handover-test))
+$(eval $(call wtest,signs-test,build/signs-test,./build/signs-test))
+$(eval $(call wtest,structure-social-test,build/structure-social-test,./build/structure-social-test))
+$(eval $(call wtest,vehicles-test,build/vehicles-test,./build/vehicles-test))
+$(eval $(call wtest,ban-test,build/ban-test,./build/ban-test))
+$(eval $(call wtest,footpaths-test,build/footpaths-test,./build/footpaths-test))
+$(eval $(call wtest,challenges-test,build/challenges-test,$(MAKE) challenges-test))
+$(eval $(call wtest,jobs-test,build/jobs-test,./build/jobs-test))
+$(eval $(call wtest,limits-test,build/limits-test,./build/limits-test))
+$(eval $(call wtest,keys-test,build/keys-test,./build/keys-test))
+$(eval $(call wtest,relay-test,build/relay-test,./build/relay-test))
+$(eval $(call wtest,broadcast-test,build/broadcast-test,./build/broadcast-test))
+$(eval $(call wtest,fight-test,build/fight-test,./build/fight-test))
+$(eval $(call wtest,presence-test,build/presence-test,./build/presence-test))
+$(eval $(call wtest,test-dashboard,build/openstrand-server,python3 -B test_dashboard.py build/openstrand-server))
+$(eval $(call wtest,dashboard-ui,,@if command -v node >/dev/null 2>&1; then node test_dashboard_ui.js; else echo "node not found: dashboard page logic check skipped"; fi))
+$(eval $(call wtest,link-events-test,build/link-events-test,./build/link-events-test))
+$(eval $(call wtest,link-signals-test,build/link-signals-test,./build/link-signals-test))
+$(eval $(call wtest,test-server,build/openstrand-server,python3 -B test_server.py build/openstrand-server))
+$(eval $(call wtest,test-link,build/openstrand-server,python3 -B test_link.py build/openstrand-server))
+$(eval $(call wtest,test-names,build/openstrand-server,python3 -B test_names.py build/openstrand-server))
+$(eval $(call wtest,test-relay,build/openstrand-server ../mod/build/coop-swarm,python3 -B test_relay.py build/openstrand-server ../mod/build/coop-swarm))
+$(eval $(call wtest,test-broadcast,build/openstrand-server ../mod/build/coop-swarm,python3 -B test_broadcast.py build/openstrand-server ../mod/build/coop-swarm))
+$(eval $(call wtest,test-presence,build/openstrand-server ../mod/build/coop-swarm,python3 -B test_presence.py build/openstrand-server ../mod/build/coop-swarm))
+$(eval $(call wtest,test-link-events,build/openstrand-server ../mod/build/coop-swarm,python3 -B test_link_events.py build/openstrand-server ../mod/build/coop-swarm))
+$(eval $(call wtest,test-limits,build/openstrand-server,python3 -B test_limits.py build/openstrand-server))
+$(eval $(call wtest,test-challenges,build/openstrand-server,python3 -B test_challenges.py build/openstrand-server))
+$(eval $(call wtest,test-jobs,build/openstrand-server,python3 -B test_jobs.py build/openstrand-server))
+$(eval $(call wtest,test-collections,build/openstrand-server,python3 -B test_collections.py build/openstrand-server))
+$(eval $(call wtest,test-travel,build/openstrand-server,python3 -B test_travel.py build/openstrand-server))
+$(eval $(call wtest,test-contracts,build/openstrand-server,python3 -B test_contracts.py build/openstrand-server))
+$(eval $(call wtest,test-mutants-1,,python3 -B test_mutants.py 1/4))
+$(eval $(call wtest,test-mutants-2,,python3 -B test_mutants.py 2/4))
+$(eval $(call wtest,test-mutants-3,,python3 -B test_mutants.py 3/4))
+$(eval $(call wtest,test-mutants-4,,python3 -B test_mutants.py 4/4))
+test: board-test
 all: build/openstrand-server.exe
 clean:
 	rm -rf build

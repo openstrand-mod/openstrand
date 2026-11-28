@@ -11,15 +11,9 @@ helper,world,swarm=sys.argv[1:4]
 def check(ok,what):
     if not ok:
         sys.stderr.write('group server oracle: %s\n'%what);sys.exit(1)
-def free(port):
-    try:
-        for kind in (socket.SOCK_STREAM,socket.SOCK_DGRAM):
-            s=socket.socket(socket.AF_INET,kind);s.bind(('0.0.0.0',port));s.close()
-        return True
-    except OSError:return False
-def free_port():
-    s=socket.socket();s.bind(('127.0.0.1',0));p=s.getsockname()[1];s.close();return p
-slot=next(n for n in range(15) if free(49100+n))
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
+def free_port(): return _testports.free_port()
+slot=_testports.take_slot(49100,15)
 TICKET='14000000aabbccddeeff00117856341201001001'+'0'*40
 def strand(*args):
     r=subprocess.run([helper,*args],capture_output=True,text=True,timeout=60)

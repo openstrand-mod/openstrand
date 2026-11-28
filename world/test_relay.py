@@ -4,8 +4,8 @@ other through it and connects every pair with the real protocol core. Stand-ins 
 written here) walk at its speed and send its animation samples, and the ones they meet read them."""
 import json,os,re,shutil,socket,struct,subprocess,sys,tempfile
 exe,swarm=sys.argv[1],sys.argv[2]
-def free_port(kind=socket.SOCK_STREAM):
-    s=socket.socket(socket.AF_INET,kind);s.bind(('127.0.0.1',0));p=s.getsockname()[1];s.close();return p
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
+def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
 def hello(player,key,sequence=1,position=(0,0,0)):
     return struct.pack('<4sHBBQ32sIIIIB3xiii32s',b'DSR1',1,1,0,player,key,sequence,0,0,0,1,*[int(x*100) for x in position],b'py')
 def refused(args):

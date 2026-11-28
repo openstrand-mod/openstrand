@@ -4,8 +4,8 @@ objects follow, nothing comes back to where it was built, the wrong key gets not
 refused, and either side catches up after it was away."""
 import http.client,itertools,json,os,socket,subprocess,sys,tempfile,time
 exe=sys.argv[1]
-def free_port():
-    s=socket.socket();s.bind(('127.0.0.1',0));p=s.getsockname()[1];s.close();return p
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
+def free_port(): return _testports.free_port()
 def run(*args):
     r=subprocess.run([exe,*args],capture_output=True,text=True,timeout=30);return r.returncode,r.stdout+r.stderr
 def until(what,seconds=20):

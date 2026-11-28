@@ -11,6 +11,9 @@ import subprocess
 import sys
 import tempfile
 import time
+import os as _os
+sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'tools'))
+import testports as _testports  # race-free ports (tools/testports.py)
 from test_challenges import base32, route
 
 
@@ -18,9 +21,7 @@ def main(executable):
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         data, trace, log = root/'world.json', root/'trace.log', root/'server.log'
-        with socket.socket() as sock:
-            sock.bind(('127.0.0.1', 0))
-            port = sock.getsockname()[1]
+        port = _testports.free_port()
         key = root/'owner.key'
         owner = subprocess.check_output([executable, 'keygen', '--out', str(key)], text=True).strip()
         server = None

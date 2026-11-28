@@ -16,10 +16,10 @@ exe, swarm = sys.argv[1:3]
 KEY = 'north-south-events-key'
 
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'tools'))
+import testports as _testports  # race-free ports (tools/testports.py)
 def port(kind=socket.SOCK_STREAM):
-    with socket.socket(socket.AF_INET, kind) as s:
-        s.bind(('127.0.0.1', 0))
-        return s.getsockname()[1]
+    return _testports.free_port(kind)
 
 
 def until(test, seconds=15):

@@ -7,8 +7,8 @@ restart, changes no answer under `contracts=off` (set on the stopped world), and
 """
 import http.client,json,os,socket,subprocess,sys,tempfile
 exe=sys.argv[1]
-def free_port():
-    s=socket.socket();s.bind(('127.0.0.1',0));p=s.getsockname()[1];s.close();return p
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
+def free_port(): return _testports.free_port()
 def start(data):
     port=free_port()
     p=subprocess.Popen([exe,'--port',str(port),'--data',data,'--prefix','abc'],stdout=subprocess.PIPE,text=True)

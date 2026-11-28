@@ -49,12 +49,8 @@ def oracle(ok, what):
         raise AssertionError('storyboss-group oracle: ' + str(what))
 
 
-def free_port(kind=socket.SOCK_STREAM):
-    s = socket.socket(socket.AF_INET, kind)
-    s.bind(('127.0.0.1', 0))
-    p = s.getsockname()[1]
-    s.close()
-    return p
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
+def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
 
 
 class Game:

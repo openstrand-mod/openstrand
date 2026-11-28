@@ -1,20 +1,35 @@
-.PHONY: test all test-base test-core test-mod test-launcher test-world status status-check
+.PHONY: test all test-base test-core test-mod test-launcher test-world status status-check test-par test-changed test-quick
 # One group at a time, in this order, even under make -j (each group runs its mutants side by side already).
 .NOTPARALLEL:
 # Game-free: the presence core (simulator, fuzzer, mutants), the mod adapter and every proxy protection with its mutant.
 # CI runs each group below as its own job (.github/workflows/ci.yml) and splits the mod's tests with SHARD=i/n.
 test: test-base test-core test-mod test-launcher test-world
-test-base:
+test-base: base-status base-status-check base-diag base-objcache base-common base-testsaves base-findcalls base-discovery base-redirect base-dist base-presence
+# One target per step so tools/test_par.py can run them side by side (this Makefile stays .NOTPARALLEL for a plain make -j).
+.PHONY: base-status base-status-check base-diag base-objcache base-common base-testsaves base-findcalls base-discovery base-redirect base-dist base-presence
+base-status:
 	python3 -B tools/test_status.py
+base-status-check:
 	$(MAKE) status-check
+base-diag:
 	python3 -B tools/test_diag.py
+base-objcache:
 	python3 -B tools/test_objcache.py
+	python3 -B tools/test_test_cache.py
+	python3 -B tools/test_testports.py
+base-common:
 	$(MAKE) -C common test
+base-testsaves:
 	python3 -B tools/test_make_test_saves.py
+base-findcalls:
 	cd mod && python3 -B -m unittest -q test_find_message_calls
+base-discovery:
 	$(MAKE) -C mod discovery-test
+base-redirect:
 	$(MAKE) -C redirect test
+base-dist:
 	$(MAKE) -C dist test           # Setup's core with its mutants, release.sh on stand-in binaries
+base-presence:
 	cd mod && python3 -B -m unittest -q test_analyse_presence
 test-core:
 	$(MAKE) -C core core-test
@@ -26,6 +41,18 @@ test-launcher:
 	$(MAKE) -C launcher test
 test-world:
 	$(MAKE) -C world test
+# The same tests side by side (tools/test_par.py; docs/VERIFICATION.md "Running the game-free tests fast"):
+#   make test-par JOBS=3        every unit, JOBS at a time, shared files built once, one summary
+#   make test-changed           only the suites whose inputs changed since they last passed (FORCE=1 runs all)
+#   make test-quick             test-changed with MUTANT_SAMPLE=0.2
+# TEST_WRAP="cmd args" puts a command in front of every build and unit (for example a limiter of heavy jobs).
+JOBS ?= 3
+test-par:
+	python3 -B tools/test_par.py --jobs $(JOBS)
+test-changed:
+	python3 -B tools/test_par.py --jobs $(JOBS) --changed
+test-quick:
+	MUTANT_SAMPLE=$(or $(MUTANT_SAMPLE),0.2) python3 -B tools/test_par.py --jobs $(JOBS) --changed
 # STATUS.md, docs/TASKS.md and the grids in docs/status/, generated from docs/status/*.toml.
 status:
 	python3 -B tools/status.py

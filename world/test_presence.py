@@ -11,8 +11,8 @@ exe,swarm=sys.argv[1],sys.argv[2]
 GAME,BUILD=13300582,bytes(range(0xa0,0xb0))
 KEY='key-of-north-and-south'
 DOT=' · '
-def free_port(kind=socket.SOCK_STREAM):
-    s=socket.socket(socket.AF_INET,kind);s.bind(('127.0.0.1',0));p=s.getsockname()[1];s.close();return p
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
+def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
 def ms():return time.monotonic()*1000
 def until(what,seconds):
     end=time.time()+seconds

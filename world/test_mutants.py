@@ -1,6 +1,6 @@
 """Every protection of the world server has a mutant that its test must fail."""
 from pathlib import Path
-import os,subprocess,sys,tempfile
+import os,re,subprocess,sys,tempfile
 from concurrent.futures import ThreadPoolExecutor
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT.parent/'mod'))
@@ -89,7 +89,11 @@ families.append(('jobs_test.cpp',['jobs.cpp','job_document.cpp','../mod/jobs.cpp
 with tempfile.TemporaryDirectory() as d:
     # Share unchanged objects between mutants, as the mod's runner does. MUTANT_JOBS bounds both compilation and
     # execution. Optional family filenames select a focused run; no arguments still checks every protection.
-    if sys.argv[1:]:
+    # A shard 'i/n' runs every n-th family from the i-th, so `make -j` can run the families side by side.
+    shard=[a for a in sys.argv[1:] if re.fullmatch(r'\d+/\d+',a)]
+    if shard:
+        index,count=map(int,shard[0].split('/'));assert 1<=index<=count,'shard i/n needs 1 <= i <= n';families=families[index-1::count]
+    elif sys.argv[1:]:
         wanted=set(sys.argv[1:]);families=[f for f in families if f[0] in wanted]
         assert {f[0] for f in families}==wanted,'unknown mutant family'
     jobs=[]

@@ -12,12 +12,7 @@ helper,world=sys.argv[1:3]
 def check(ok,what):
     if not ok:
         sys.stderr.write('owner oracle: %s\n'%what);sys.exit(1)
-def free(port):
-    try:
-        for kind in (socket.SOCK_STREAM,socket.SOCK_DGRAM):
-            s=socket.socket(socket.AF_INET,kind);s.bind(('0.0.0.0',port));s.close()
-        return True
-    except OSError:return False
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
 def run(*args):
     r=subprocess.run([helper,*args],capture_output=True,text=True,timeout=60)
     check(r.returncode==0,'the helper ran: %r %s'%(args,r.stderr))
@@ -26,7 +21,7 @@ def run(*args):
         key,_,value=line.partition(' ');out.setdefault(key,[]).append(value)
     return out
 def one(d,key):return d[key][0]
-slot=next(n for n in range(15) if free(49100+n))
+slot=_testports.take_slot(49100,15)
 port,secret=49100+slot,'305419896';prefix='w'+secret
 TICKET='14000000aabbccddeeff00117856341201001001'+'0'*40
 with tempfile.TemporaryDirectory(prefix='ds-launcher-owner-') as d:

@@ -46,8 +46,8 @@ def track(route_id,claimed,points,origin):
         b+=var((m-pm)<<1)+zig(cx-px)+zig(cz-pz)+zig(cy-py);pm,px,pz,py=m,cx,cz,cy
     b+=crc(bytes(b));return 'DST1-'+base32(bytes(b))
 
-def free_port():
-    s=socket.socket();s.bind(('127.0.0.1',0));p=s.getsockname()[1];s.close();return p
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
+def free_port(): return _testports.free_port()
 def call(port,method,name,body=None):
     data=None if body is None else json.dumps(body).encode()
     req=urllib.request.Request(f'http://127.0.0.1:{port}/coop/{name}',data=data,method=method,headers={'Content-Type':'application/json'})

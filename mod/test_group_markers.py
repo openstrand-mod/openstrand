@@ -21,8 +21,8 @@ class Server(strand.Server):
     def __init__(self,world,folder,port,*rules):
         self.world,self.folder,self.port=world,Path(folder),port;self.data,self.trace=self.folder/'world.json',self.folder/'calls.log';self.process=None
         self.start('--name','North',*rules)
-def free_port():
-    s=socket.socket(socket.AF_INET,socket.SOCK_STREAM);s.bind(('127.0.0.1',0));p=s.getsockname()[1];s.close();return p
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
+def free_port(): return _testports.free_port()
 LIBRARY=Path(__file__).resolve().parent/'build/fake.so'
 def game(folder,server,name):
     server.sign_in(name);t=server.notice_token(name);f=Path(folder)/name;f.mkdir()

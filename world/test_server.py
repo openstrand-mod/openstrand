@@ -5,8 +5,8 @@ apart, the same ones again after newer ones came and after a restart); the launc
 materials between players (roads paved together), kept over a restart and taken back by remove-player."""
 import http.client,json,math,os,socket,subprocess,sys,tempfile,time
 exe=sys.argv[1]
-def free_port():
-    s=socket.socket();s.bind(('127.0.0.1',0));p=s.getsockname()[1];s.close();return p
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
+def free_port(): return _testports.free_port()
 TICKET='14000000aabbccddeeff00117856341201001001'+'0'*40
 with tempfile.TemporaryDirectory() as d:
     data=os.path.join(d,'world.json')

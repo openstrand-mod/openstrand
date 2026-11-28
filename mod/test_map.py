@@ -17,8 +17,8 @@ class Server(strand.Server):
     def __init__(self,world,folder,port,relay,*rules):
         self.world,self.folder,self.port=world,Path(folder),port;self.data,self.trace=self.folder/'world.json',self.folder/'calls.log';self.process=None
         self.start('--name','North','--relay-port',str(relay),'--relay-key',strand.PREFIX,*rules)
-def free_port(kind=socket.SOCK_STREAM):
-    s=socket.socket(socket.AF_INET,kind);s.bind(('127.0.0.1',0));p=s.getsockname()[1];s.close();return p
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
+def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
 def game(folder,server,name):
     server.sign_in(name);t=server.notice_token(name);f=Path(folder)/name;f.mkdir()
     g=Game(f,Path(__file__).resolve().parent/'build/fake.so',dict(nickname=name,player_map=True,strand_token=t,online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,strand.PREFIX)))
