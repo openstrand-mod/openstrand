@@ -80,7 +80,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: A checkpoint
   dropped here is counted in the draft. | Matrix: yes
 - [ ] **SB-PLACE-002** A trap can be placed at a chosen checkpoint instead of where the porter stands.
-  Built not live (value 2, size S) | docs/players/strandbox.md#traps-and-triggers; be2a6cd; game-free tests only |
+  Built not live (value 2, size S) | docs/players/strandbox.md#traps-and-triggers; 69f6fb1; game-free tests only |
   Depends on: SB-PLACE-001 | Accept: A spawn trap at checkpoint 1 is in the draft as one trigger. | Matrix: yes
 - [ ] **SB-PLACE-003** A place can be typed as coordinates or taken from an area's centre.
   Designed (value 1, size S) | docs/design/boss-trap-options.md#placement (`at`) | Depends on: SB-PLACE-001 | Accept:
@@ -100,7 +100,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   attack (blood unchanged over 30 s) and is gone at confirm or cancel. | Matrix: needs `porterstate`, `spawnmembers`
 - [x] **SB-PLACE-007** Every spawn is put on the ground under its point (highest surface at most 60 m above the given
   height).
-  Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 072a8f6, 6d28426 |
+  Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 343cea7, 8bfabf3 |
   Depends on: none | Accept: The ground read at the known open-ground point is 149.8 m (+-1 m). | Matrix: yes
 - [x] **SB-PLACE-008** A trap may keep the given height instead (`ground=keep`) for a roof or a bridge.
   Live-proven (value 1, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (BTs and Cliff only;
@@ -147,7 +147,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Depends on: SB-PLACE-019 | Accept: Five MULEs in a line of spread 4 stand on one line, 4 m apart (+-1 m). | Matrix:
   needs `spawnmembers` (proposed row)
 - [ ] **SB-PLACE-021** Any option of a placed trap can be changed after placing (spawn option of trigger N).
-  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers (`spawnopt`); be2a6cd; game-free
+  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers (`spawnopt`); 69f6fb1; game-free
   tests only | Depends on: SB-PLACE-002 | Accept: Setting move.radius on trigger 1 keeps the draft valid and marks it
   format 3. | Matrix: yes
 - [ ] **SB-PLACE-022** Checkpoints and other items can be renamed with typed text.
@@ -186,7 +186,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Accept: 20 MULEs and 20 Demens are alive at once. | Matrix: yes
 - [x] **SB-ENEMY-006** Cliff's soldiers of every era (WW1, WW2, Vietnam, Afghanistan) are placed at will, made at their
   point.
-  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 2c813d5 | Depends on:
+  Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 006f249 | Depends on:
   none | Accept: Three soldiers of each era are alive together. | Matrix: yes
 - [x] **SB-ENEMY-007** Higgs is placed at will with his own weapons and battle ring.
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (own weapons from the
@@ -213,11 +213,11 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   of 23 kinds in about 14 s; groups ready in 44-265 ms) | Depends on: none | Accept: After spawn mode settles, a titan
   group is alive 2 s after its line. | Matrix: yes
 - [ ] **SB-ENEMY-013** Opening Strandbox (F6 or the menu) starts the spawn mode by itself.
-  Built not live (value 3, size S) | 3f3565c; live 2026-11-25: the pad could not press F6, so it never opened
+  Built not live (value 3, size S) | 1c54f1d; live 2026-11-25: the pad could not press F6, so it never opened
   (keyboard-only key): unknown | Depends on: SB-UI-001 | Accept: Opening the editor shows the spawn mode held for every
   kind. | Matrix: yes
 - [ ] **SB-ENEMY-014** Closing Strandbox gives every preloaded file back, the shared units too.
-  Built not live (value 2, size S) | 18feb34 (a live run of 2026-11-25 found shared human units left loaded; fix not run
+  Built not live (value 2, size S) | ef4b225 (a live run of 2026-11-25 found shared human units left loaded; fix not run
   live) | Depends on: SB-ENEMY-013 | Accept: After spawnmode off and 10 s, no load is listed. | Matrix: yes
 - [x] **SB-ENEMY-015** Every group is given back in the frame its despawn arrives: humans, MULEs, BTs and bosses (bosses
   within about 70 ms).
@@ -239,7 +239,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   until.seconds=20 is gone 25 s after it is alive; one with until.far=100 is gone after the porter moves 200 m away. |
   Matrix: yes
 - [ ] **SB-ENEMY-019** A beaten group comes back after N seconds, at most M times (`respawn`).
-  Built not live (value 2, size S) | e34bc68; game-free tests only | Depends on: SB-ENEMY-018 | Accept: A MULE group
+  Built not live (value 2, size S) | b60bbee; game-free tests only | Depends on: SB-ENEMY-018 | Accept: A MULE group
   killed once is placed again 10 s later. | Matrix: yes
 - [x] **SB-ENEMY-020** A trap sends waves: the group again every N seconds, M times.
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (three waves of titans 20
@@ -251,18 +251,18 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   `spawnmembers`
 - [x] **SB-ENEMY-022** Life of MULEs, Demens, soldiers, gazers and Higgs is a percentage of their own (`life`).
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (soldier 300 %, gazer 50
-  %, Higgs 150 %); 120fcc0 | Depends on: none | Accept: Soldiers with life=300 read three times their full life. |
+  %, Higgs 150 %); b2fed9a | Depends on: none | Accept: Soldiers with life=300 read three times their full life. |
   Matrix: needs `spawnmembers` (proposed row)
 - [x] **SB-ENEMY-023** The weapon of MULEs, Demens and soldiers is chosen (`weapon`).
-  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 574340f | Depends on:
+  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 692a0cd | Depends on:
   none | Accept: A soldier group with the WW2 rifle carries that weapon id. | Matrix: needs `spawnmembers` (proposed
   row)
 - [x] **SB-ENEMY-024** The walking speed of MULEs, Demens and soldiers is a percentage (`speed`).
-  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (MULEs at 200 %); 120fcc0
+  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (MULEs at 200 %); b2fed9a
   | Depends on: none | Accept: MULEs with speed=200 read a velocity multiplier of 2.0. | Matrix: needs `spawnmembers`
   (proposed row)
 - [x] **SB-ENEMY-025** MULEs that do not steal cargo (`steal=false`).
-  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 1ea8cda | Depends on:
+  Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); b249c03 | Depends on:
   none | Accept: MULEs with steal=false read MuleType 2. | Matrix: needs `spawnmembers` (proposed row)
 - [x] **SB-ENEMY-026** Walking kinds start alert, searching for the porter (`aware=alert`).
   Live-proven (value 2, size L) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (Demens 3 of 3 alerted) |
@@ -334,14 +334,14 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   porter) | Depends on: SB-ENEMY-001 | Accept: Its distance to the porter falls over 30 s. | Matrix: yes
 - [x] **SB-BOSS-009** A titan patrols a drawn route point by point.
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (points 0 to 4 and back
-  to 0); 42782b2 | Depends on: SB-PATH-001 | Accept: A route titan is within 15 m of each route point in turn within 3
+  to 0); d0d1eb7 | Depends on: SB-PATH-001 | Accept: A route titan is within 15 m of each route point in turn within 3
   min. | Matrix: needs `routelog` (proposed row)
 - [ ] **SB-BOSS-010** Whales, octopuses, quads and the ghost come towards the porter or walk a route.
   Needs research (value 1, size XL) | docs/design/boss-trap-options.md#targeting-and-pathing (no path in their AI; the
   whale's paths are AI facts) | Depends on: SB-BOSS-009 | Accept: unknown until researched | Matrix: no
 - [x] **SB-BOSS-011** A boss's life is a percentage of its own (`life`, 10..1000 %).
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (quad 200 %: 54000 to
-  108000); 2f8477b | Depends on: SB-ENEMY-001 | Accept: A quad with life=200 reads a full life of at least 100000. |
+  108000); 8cb58c6 | Depends on: SB-ENEMY-001 | Accept: A quad with life=200 reads a full life of at least 100000. |
   Matrix: yes
 - [x] **SB-BOSS-012** How far the porter may go before a boss gives its fight up (`tar.encounter`).
   Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (quad, whale, octopus
@@ -368,10 +368,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Needs research (value 1, size XL) | docs/design/boss-trap-options.md#kind-options | Depends on: SB-BOSS-017 | Accept:
   unknown until researched | Matrix: no
 - [x] **SB-BOSS-019** A quad's extra catchers are off (`kind.reinforce=false`).
-  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 1ea8cda | Depends on:
+  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); b249c03 | Depends on:
   SB-ENEMY-001 | Accept: Over 90 s of fight only one catcher actor of the quad exists. | Matrix: yes
 - [ ] **SB-BOSS-020** A catch never kills (`mercy`).
-  Built not live (value 2, size M) | 1ea8cda (live: shows only on a catch, not seen: unknown) | Depends on: SB-ENEMY-001
+  Built not live (value 2, size M) | b249c03 (live: shows only on a catch, not seen: unknown) | Depends on: SB-ENEMY-001
   | Accept: Caught by a mercy whale, the porter is never annihilated over 120 s and his blood stays above 0. | Matrix:
   needs `porterstate` (proposed row)
 - [ ] **SB-BOSS-021** A titan's body parts have their own life (`kind.parts`).
@@ -385,7 +385,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   on: SB-BOSS-011 | Accept: A titan with engage 40 reads start move distance 40. | Matrix: yes
 - [x] **SB-BOSS-024** Higgs's battle ring (radius, points) and phase 0 or 1.
   Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (ring 6, phase 1, life
-  150 %); 574340f | Depends on: SB-ENEMY-007 | Accept: Higgs with kind.ring=6 kind.phase=1 is alive and reads phase 1. |
+  150 %); 692a0cd | Depends on: SB-ENEMY-007 | Accept: Higgs with kind.ring=6 kind.phase=1 is alive and reads phase 1. |
   Matrix: needs `spawnmembers`
 - [ ] **SB-BOSS-025** Higgs in phase 2 and his phase changes; two Higgs at once.
   Needs research (value 1, size L) | docs/design/boss-trap-options.md#soldiers-higgs-and-cliff (H2, H4) | Depends on:
@@ -409,12 +409,12 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 ## Movement, routes and targeting
 
 - [ ] **SB-PATH-001** A patrol route is recorded by walking it (`r1`..`r16`), with mode loop, pingpong or once.
-  Built not live (value 3, size S) | docs/players/strandbox.md#recording-a-line; be2a6cd; game-free tests only |
+  Built not live (value 3, size S) | docs/players/strandbox.md#recording-a-line; 69f6fb1; game-free tests only |
   Depends on: SB-PLACE-001 | Accept: A route walked for 60 m is kept in the draft with at least 2 points. | Matrix:
   yes
 - [x] **SB-PATH-002** MULEs, Demens and soldiers walk a drawn route by the game's forced destination.
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (walking kinds on a
-  route); b61a4da | Depends on: SB-PATH-001 | Accept: A soldier on a 4-point loop is within 5 m of each point in turn
+  route); fe63252 | Depends on: SB-PATH-001 | Accept: A soldier on a 4-point loop is within 5 m of each point in turn
   within 3 min. | Matrix: needs `spawnmembers` (proposed row)
 - [x] **SB-PATH-003** Walking kinds hold their place on a small loop (`hold`, radius 3 m by default).
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (soldier hold loop of 4
@@ -431,10 +431,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 1, size S) | loop live 2026-11-25 (titan); pingpong and once game-free tests only | Depends on:
   SB-PATH-002 | Accept: A once route ends at its last point and the member stays there. | Matrix: needs `spawnmembers`
 - [ ] **SB-PATH-007** A member on hold or route turns on the porter only within the engage distance.
-  Built not live (value 2, size S) | b61a4da; game-free tests only | Depends on: SB-PATH-003 | Accept: With the porter
+  Built not live (value 2, size S) | fe63252; game-free tests only | Depends on: SB-PATH-003 | Accept: With the porter
   at 60 m and engage 20 the member keeps its loop. | Matrix: needs `spawnmembers`
 - [ ] **SB-PATH-008** A trap hunts a chosen player: it is made only in that player's game (`games=player`).
-  Built not live (value 3, size M) | e7bf797; game-free tests only (the two-PC check is queued) | Depends on:
+  Built not live (value 3, size M) | 9352830; game-free tests only (the two-PC check is queued) | Depends on:
   SB-MODE-007 | Accept: In a two-copy convoy a trap with games=player NAME exists only in that player's copy. | Matrix:
   needs `copy2`
 - [ ] **SB-PATH-009** Inside one game an enemy targets another player's body, not only the local porter.
@@ -448,7 +448,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Designed (value 2, size M) | docs/design/boss-trap-options.md#co-op-which-games-make-a-trap | Depends on: SB-MODE-007,
   SB-MODE-003 | Accept: A rival trap set off by runner A exists only in runner B's copy. | Matrix: needs `copy2`
 - [x] **SB-PATH-012** Soldiers start at their own point, not at the nearest loaded patrol path.
-  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 2c813d5 (borrows a
+  Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 006f249 (borrows a
   loaded path's first nodes; a mod-owned path needs the registration research) | Depends on: SB-ENEMY-006 | Accept:
   Soldiers spawned 50 m from any patrol path are within 10 m of their point 5 s after alive. | Matrix: needs
   `spawnmembers`
@@ -566,7 +566,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 2, size S) | jobs.md#objectives-and-stages; game-free tests only; no Strandbox rows | Depends
   on: SB-TRIG-012 | Accept: A survive-20 job finishes 20 s after the go. | Matrix: yes
 - [ ] **SB-CARGO-016** Beat a trap: the job finishes once a spawn trap's groups are all beaten (`defeat`).
-  Built not live (value 3, size S) | e34bc68; catcher traps' defeat ran live 2026-11-23 (VERIFICATION.md#jobs (live
+  Built not live (value 3, size S) | b60bbee; catcher traps' defeat ran live 2026-11-23 (VERIFICATION.md#jobs (live
   2026-11-23)); spawn traps game-free tests only | Depends on: SB-ENEMY-019 | Accept: A job whose stage needs trap t1
   beaten finishes once its group is killed. | Matrix: yes (its job file is still to be written)
 
@@ -629,7 +629,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 1, size S) | jobs.md#interfaces-as-built (format; no Strandbox row) | Depends on: SB-CARGO-001 |
   Accept: Dropping a case below the count fires t1. | Matrix: needs `porterstate`
 - [ ] **SB-TRIG-009** A trigger fires when another trap is cleared (every group beaten, waves and respawns included).
-  Built not live (value 3, size S) | e34bc68; game-free tests only | Depends on: SB-CARGO-016 | Accept: Killing trap
+  Built not live (value 3, size S) | b60bbee; game-free tests only | Depends on: SB-CARGO-016 | Accept: Killing trap
   t1's group fires t2. | Matrix: yes (its job file is still to be written)
 - [ ] **SB-TRIG-010** Who sets a trigger off: the first runner, each runner, all runners inside, the team.
   Built not live (value 2, size M) | jobs.md#triggers-and-actions (format; Strandbox writes first only) | Depends on:

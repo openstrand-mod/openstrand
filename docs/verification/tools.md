@@ -142,11 +142,11 @@ collection, debug menu and release-notes documentation. For contributors and mai
     save, launcher HTTP calls against built server, modified string refused before sending (mutant
     `LAUNCHER_COLLECTION_UNCHECKED`).
 - **2026-11-18, live, one real game, Episode 3 save, across two servers.**
-  - Run 1 (commit `0ee9af2`, before collection-builder split): a 30 m bridge and a rain shelter collected from server A
+  - Run 1 (commit `7334bb1`, before collection-builder split): a 30 m bridge and a rain shelter collected from server A
     and imported at original place on server B (`imported: 2`). Importer's game (`build_received` on) received both
     with its own player ID, placed them in its own-objects list with state 4 (`Fail`) and did not build them; neither
     was deleted nor re-uploaded.
-  - Run 2 (commit `e807689`, with collection-builder split): same scenario; importer's game placed both in its
+  - Run 2 (commit `64a5536`, with collection-builder split): same scenario; importer's game placed both in its
     other-players list (`Activated`) and built both; still standing 1 minute later; nothing deleted, no copy uploaded,
     no fault, saves unchanged.
 - **Not verified live:** (1) importer's game displaying `"<Name> · collection"` on screen, (2) a second game building

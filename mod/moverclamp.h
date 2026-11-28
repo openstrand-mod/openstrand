@@ -32,7 +32,7 @@ constexpr uint64_t OwnerSite=0x22e988f,OwnerPad=0x22e0c9b,OwnerEntityLoad=0x22e9
 // Live sc3 (QUADTRACE): the quad's entity always stood where its catcher actor's place (actor+0x28) said, with neither
 // site above counting: the actor drives the body. The game actors' transform setter 0x22f8aa0(actor, &transform) (a
 // virtual, slot +0x10, of seventeen actor classes: Higgs 0x3e2b738, soldiers, MULEs, ...) copies the place to +0x28 and
-// the basis to +0x40. Live sc4 ran a Higgs and soldiers through a detour of the shared function (515f203); now only the
+// the basis to +0x40. Live sc4 ran a Higgs and soldiers through a detour of the shared function (6d9142a); now only the
 // catcher actor class's slot changes: CatcherActorVtable+0x10 (the class whose +0xb8 is the catcher actor setup
 // 0x2a0db30) points to setActor(), which does the same copy (0x32 bytes checked first), then clamps +0x28's x, y for an
 // actor in the held table (actors and entities share the table: an address is either). Every other actor class still
