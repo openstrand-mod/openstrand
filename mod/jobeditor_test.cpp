@@ -197,7 +197,7 @@ int main(){
     // ---- Close: the draft stays for "open last" -----------------------------------------------------------------------
     assert(e.apply("close",at(0,0)).effect==jobeditor::Effect::Close&&!e.active()&&!e.apply("cp 10",at(0,0)).ok);
     // The stamped command path preserves quoted names, including repeated spaces and literal reset words.
-    for(const std::string name:{"Tom", "Tom D", "Tom  D", "A\"B", "A=B", "A\\B", "Zoë 山", "😀 D", "-", "-1"}){
+    for(const std::string name:{"Ana", "Ana D", "Ana  D", "A\"B", "A=B", "A\\B", "Zoë 山", "😀 D", "-", "-1"}){
         jobeditor::Editor x;assert(x.apply("new",at(0,0)).ok&&x.apply("cp 10",at(100,0)).ok);
         assert(x.apply("spawn "+std::to_string(spawnkinds::indexOf("quad"))+" 1 0 0 3 0 30 0",at(0,0)).ok);
         // Load the paired games/player options together: neither alone is a valid placement.
@@ -210,7 +210,7 @@ int main(){
         const auto args=commands::arguments(*posted,"edit","stamp");assert(args&&x.apply(*args,at(0,0)).ok);
         assert(x.draft().triggers.back().actions[0].options.get("player")==name);
         const auto saved=jobs::parse(x.apply("save",at(0,0)).text);assert(saved&&saved->triggers.back().actions[0].options.get("player")==name);
-        for(const auto* bad:{R"(spawnopt 0 player "")",R"(spawnopt 0 player " Tom")",R"(spawnopt 0 player "Tom ")",R"(spawnopt 0 player "Tom)",R"(spawnopt 0 player "Tom"x)"})
+        for(const auto* bad:{R"(spawnopt 0 player "")",R"(spawnopt 0 player " Ana")",R"(spawnopt 0 player "Ana ")",R"(spawnopt 0 player "Ana)",R"(spawnopt 0 player "Ana"x)"})
             assert(!x.apply(bad,at(0,0)).ok&&x.draft().triggers.back().actions[0].options.get("player")==name);
         assert(!commands::arguments(*posted,"edit","wrong")&&!commands::arguments(*posted,"other","stamp"));
     }

@@ -520,7 +520,7 @@ static void trapOptions(){
      const Action& a=k.triggers[0].actions[0];const auto l=mod::jobaction::line(a,0,9,&k.paths);
      CHECK(l&&l->text.find(" move.mode=route move.route=r1 route.mode=pingpong route.points=")!=std::string::npos);}
     // Player names survive the option words, job JSON, paste strings and action command serializer.
-    for(const std::string name:{"Tom", "Tom D", "Tom  D", "A\"B", "A=B", "A\\B", "Zoë 山", "😀 D", "-", "-1"}){
+    for(const std::string name:{"Ana", "Ana D", "Ana  D", "A\"B", "A=B", "A\\B", "Zoë 山", "😀 D", "-", "-1"}){
         Options o;CHECK(mod::trapopts::put(o,"games","player").empty());CHECK(mod::trapopts::put(o,"player",name).empty());
         const auto parsedJob=parse(optionsJob(mod::trapopts::json(o)));CHECK(parsedJob);if(!parsedJob)continue;const Job& k=*parsedJob;
         CHECK(k.triggers[0].actions[0].options.get("player")==name);
@@ -531,7 +531,7 @@ static void trapOptions(){
         Options parsed;for(const auto& w:words){bool was=false;if(w.rfind("games=",0)==0||w.rfind("player=",0)==0)CHECK(mod::trapopts::word(parsed,w,was).empty()&&was);}
         CHECK(parsed==o);
     }
-    for(const std::string name:std::vector<std::string>{"", " Tom", "Tom ", " ", "A\tB", "A\nB", std::string(25,'a'), std::string("A\x7f"), std::string("\xc0\xaf"), std::string("\xed\xa0\x80")}){
+    for(const std::string name:std::vector<std::string>{"", " Ana", "Ana ", " ", "A\tB", "A\nB", std::string(25,'a'), std::string("A\x7f"), std::string("\xc0\xaf"), std::string("\xed\xa0\x80")}){
         Options o;CHECK(!mod::trapopts::put(o,"player",name).empty()&&!o.has("player"));
     }
     {Options o;CHECK(mod::trapopts::put(o,"player",std::string(24,'a')).empty());bool was=false;
