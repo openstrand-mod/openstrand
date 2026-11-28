@@ -62,7 +62,7 @@ version, stopping on a refusal; the server's word on the older strand, read stri
 gone with a refused token or an answer that does not say it; one HTTP read over loopback), mutants PARSE, FIRST, ONCE,
 SHARED, CHOICE, GROUP, SINCE, STOP, BACKOFF, OLD_PARSE, OLD_REFUSED (`test_game_thread_mutants.py strand`). `test_strand_notices.py` runs the real mod in the fake
 world (`build/fake.so`, its info log recorded and shown in `mod_status` as `notices_shown`) in a group config
-against the built `coop-world` named North with members' builds only, the test uploading as the player's game: nothing
+against the built `openstrand-server` named North with members' builds only, the test uploading as the player's game: nothing
 for what was there before; a held ladder and a held cairn told once each in the words above; nothing for another
 player's upload; after the owner made him a member and accepted the ladder with the server stopped and started again,
 "Your ladder is now shared on North." and nothing again for the cairn; nothing for an upload shared at once; and

@@ -23,7 +23,7 @@ verification, server API and launcher integration. For contributors and maintain
 Version 1 is a mod-run challenge, not one of the game's native orders: no cargo is spawned, no delivery terminal is
 used and nothing is written to the player's save. The porter carries whatever cargo they choose while the mod watches
 position, vehicle state and carried cases. Challenges travel as `DSR1-...` text strings or through an OpenStrand server
-(`coop-world`), which keeps a leaderboard per challenge. In the planned jobs architecture, a route challenge imports as
+(`openstrand-server`), which keeps a leaderboard per challenge. In the planned jobs architecture, a route challenge imports as
 a one-stage job ([Roadmap](../../ROADMAP.md#jobs-and-strandbox)).
 
 ## Route geometry and rules
@@ -95,7 +95,7 @@ carried weight; rules the mod cannot check are not offered.
   shows `"Route recorded: 412 m. ..."` (or `"Route too short: nothing recorded."` if fewer than 2 points):
   - Mod log line: `ROUTE recorded <points> points, <length> m: DSR1-...`.
   - File: `routes\recorded-<UTC yyyymmdd-hhmmss>.txt` beside `mod.json`
-    (`%LOCALAPPDATA%\DeathStrandingCoop\redirect-data\mod\routes\` in player sessions; the game folder in fake-world
+    (`%LOCALAPPDATA%\OpenStrand\redirect-data\mod\routes\` in player sessions; the game folder in fake-world
     tests), containing the `DSR1-...` string with default rules (10 m width, 10 m zones, 5 s grace, no limits) and the
     player's nickname as author.
 - **Requirements.** Needs the game position provider; does not require a partner, a server or `notices`.
@@ -170,7 +170,7 @@ fabricate a plausible track.
 
 ## Server API
 
-The OpenStrand server (`coop-world`, [`world/challenges.h`](../../../world/challenges.h),
+The OpenStrand server (`openstrand-server`, [`world/challenges.h`](../../../world/challenges.h),
 [`world/api.h`](../../../world/api.h)) stores challenges in `world.json` under `"challenges"` via the `Front::challenges`
 hook and logs `challenge <id> published by ...` and each accepted run. Calls follow the server's standard prefix and
 identity-key signature rules:
@@ -218,7 +218,7 @@ STANDARD.md A1; numeric rules use typed fields rather than Settings choosers und
 ## Tests
 
 `mod/route_test.cpp` (31 mutants), `mod/test_route_world.py` (the fake world through the pad script, mutant build
-`fake-route-axes.so`), `mod/test_route_together.py` (four games through the real `coop-world`, mutant build
+`fake-route-axes.so`), `mod/test_route_together.py` (four games through the real `openstrand-server`, mutant build
 `fake-route-together.so`), the configuration in `mod/unit.cpp` (mutants `CONFIG_ROUTE`, `CONFIG_ROUTE_TOGETHER`),
 `world/challenges_test.cpp`, `world/test_challenges.py`, `world/broadcast_test.cpp` (`raceRelay`) and
 `launcher/challenges_test.cpp`. What each covers and the live results:

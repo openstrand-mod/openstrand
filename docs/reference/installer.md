@@ -1,6 +1,6 @@
 # Installer and diagnostics exporter
 
-Engineering reference for OpenStrand's shared install logic, Setup (`DeathStrandingCoop-Setup.exe`) and the
+Engineering reference for OpenStrand's shared install logic, Setup (`OpenStrand-Setup.exe`) and the
 diagnostics exporter (`dist/diag.ps1`). For contributors and maintainers. Player install instructions are in
 [Install, update and uninstall](../players/install.md); release packaging is in [Release packaging and tools](release.md).
 
@@ -9,18 +9,19 @@ diagnostics exporter (`dist/diag.ps1`). For contributors and maintainers. Player
 - [States and button behaviour](#states-and-button-behaviour)
 - [Finding the game](#finding-the-game)
 - [Setup verbs](#setup-verbs)
+- [Moving an install from the earlier name](#moving-an-install-from-the-earlier-name)
 - [Diagnostics exporter](#diagnostics-exporter)
 - [Tests](#tests)
 
 ## Shared install logic
 
-Setup (`dist/`) and the launcher (`deathstranding-coop.exe`) install, update, repair and uninstall OpenStrand with the
+Setup (`dist/`) and the launcher (`openstrand.exe`) install, update, repair and uninstall OpenStrand with the
 same code: [`launcher/install.h`](../../launcher/install.h) and [`launcher/install.cpp`](../../launcher/install.cpp).
 It is portable C++17 using `std::filesystem` with no Windows API calls, so it builds and runs its tests on Linux. It
 follows the co-op mod standard (rules G1, G2 and J1 to J10).
 
-Setup's graphical window (`dist/installer-gui.ps1`) and command-line verbs (`dist/deathstranding-coop-setup.ps1`) call
-`deathstranding-coop.exe --setup ...` from the package and present its output; they make no file decisions of their
+Setup's graphical window (`dist/installer-gui.ps1`) and command-line verbs (`dist/openstrand-setup.ps1`) call
+`openstrand.exe --setup ...` from the package and present its output; they make no file decisions of their
 own. This replaced the launcher's earlier `setupInstall` and retired the Python installer (`coop_install.py`,
 `make_package.py`) so there is one install implementation, one test suite and one set of mutants. PowerShell handles
 only Windows-only actions outside file management: the desktop shortcut, the Windows Firewall rule and invite-link
@@ -33,11 +34,11 @@ registration (which invokes the launcher's `--register-protocol`).
   - Purpose: `ds.exe` imports `AVRT.dll` and does not ship one, so adding it replaces no game file. Steam's verify and
     updates leave it alone. Without a valid launcher ticket it forwards to Windows' `avrt.dll` (co-op off).
 - `mod.dll`
-  - Destination: `%LOCALAPPDATA%\DeathStrandingCoop\redirect-data\mod\`
+  - Destination: `%LOCALAPPDATA%\OpenStrand\redirect-data\mod\`
   - Purpose: Location from which the player proxy loads the mod.
 - Launcher and package
-  - Destination: `%LOCALAPPDATA%\DeathStrandingCoop\app\`
-  - Purpose: `deathstranding-coop.exe`, `coop-world.exe`, a copy of `avrt.dll` and `redirect-data\mod\mod.dll` (the
+  - Destination: `%LOCALAPPDATA%\OpenStrand\app\`
+  - Purpose: `openstrand.exe`, `openstrand-server.exe`, a copy of `avrt.dll` and `redirect-data\mod\mod.dll` (the
     reference package the installed launcher compares the game against), `coop-mod.json`, README and licences. Written
     by Setup only; the launcher's own install window leaves its folder where extracted.
 - `<file>.coop-receipt.json`
@@ -52,7 +53,7 @@ pinned SHA-256 in [`mod/discovery_options.h`](../../mod/discovery_options.h), sh
 mod.
 
 Co-op saves, settings (`mod.json`, `launcher.ini`), player keys (`player.key`) and logs live in
-`%LOCALAPPDATA%\DeathStrandingCoop\` and are never part of an install or an uninstall.
+`%LOCALAPPDATA%\OpenStrand\` and are never part of an install or an uninstall.
 
 ## States and button behaviour
 
@@ -80,7 +81,7 @@ Co-op saves, settings (`mod.json`, `launcher.ini`), player keys (`player.key`) a
   removes the desktop shortcut, invite-link registration and Windows Firewall rules.
 - **No chain-loading (J3).** `redirect/` has no chain loader (`avrt.chain.dll`), so `coop-mod.json` sets
   `"chain_file": null`. If another `avrt.dll` is present, Setup refuses with:
-  "The game folder already has an avrt.dll that is not from the co-op mod (another mod's file?). The co-op proxy cannot
+  "The game folder already has an avrt.dll that is not from OpenStrand (another mod's file?). The OpenStrand proxy cannot
   load another avrt.dll after itself, so Setup changes nothing. Remove or rename that file (or uninstall the other mod),
   then run Setup again."
 
@@ -100,23 +101,48 @@ Only folders containing `ds.exe` are kept, each listed once.
 Standard J9 command-line verbs:
 
 ```sh
-deathstranding-coop.exe --setup status [--json] [<game folder>]   # omit folder to list every install found
-deathstranding-coop.exe --setup install <game folder> --yes
-deathstranding-coop.exe --setup uninstall <game folder> --yes
+openstrand.exe --setup status [--json] [<game folder>]   # omit folder to list every install found
+openstrand.exe --setup install <game folder> --yes
+openstrand.exe --setup uninstall <game folder> --yes
 ```
 
-`DeathStrandingCoop-Setup.exe status|install|uninstall ...` forwards the same arguments through
-`dist/deathstranding-coop-setup.ps1`, which also removes optional desktop integration (shortcut, invite links, firewall
+`OpenStrand-Setup.exe status|install|uninstall ...` forwards the same arguments through
+`dist/openstrand-setup.ps1`, which also removes optional desktop integration (shortcut, invite links, firewall
 rules) on uninstall.
 
 Exit codes: `0` done, `1` failed, `2` usage error, `3` unsupported game build, `4` game running. `--data-dir <folder>`
 overrides the co-op data folder for tests only.
 
+## Moving an install from the earlier name
+
+Until 2026-11 the project was Death Stranding Co-op: data folder `%LOCALAPPDATA%\DeathStrandingCoop`, launcher
+`deathstranding-coop.exe`, server `coop-world.exe`, receipt id `death-stranding-coop`. The player's steps are in
+[install.md](../players/install.md#renamed-from-death-stranding-co-op).
+
+- **Data folder** (`install::migrateData`, [`launcher/install.h`](../../launcher/install.h)): the launcher runs it at
+  every start (not with `--dev-direct` or `--data-dir`), before it opens a log or the setup verbs read the data folder.
+  No old folder: nothing to do. The old or the new folder is a link or not a folder: refused, nothing changed. The game
+  (`ds.exe`), `deathstranding-coop.exe` or `coop-world.exe` running: nothing changed, the window says what to close and
+  exits; `--setup install|uninstall` exit `4`. No new folder: one rename. Both folders: every entry the new folder
+  lacks is moved in, folders present in both are merged the same way, and a file present in both stays in the old
+  folder and is listed. Nothing is deleted or overwritten; a later start carries on where this one stopped.
+- **Setup** (`dist/installer.c`): the single-file Setup renames the old folder to the new one before it makes its
+  working folder there, when the new folder does not exist yet and none of those programs runs; otherwise the
+  launcher's merge does it.
+- **Receipts:** a receipt with the id `death-stranding-coop` is this mod's. Update replaces the old install and
+  removes `app/deathstranding-coop.exe` and `app/coop-world.exe` with the other files the new version no longer
+  ships; Uninstall removes an old install like a new one.
+- **Desktop integration** (`dist/install-state.ps1`): an option the old install had on (shortcut
+  `Death Stranding Co-op.lnk`, the `deathstranding-coop` URL key, the firewall rules `Death Stranding Co-op (...)`)
+  reads as on, so Update re-creates it under the new name and removes the old one; Uninstall removes both. The
+  launcher registers `deathstranding-coop://` beside `openstrand://`, so old invite links open it. The `install` verb
+  takes over the shortcut and invite links; firewall rules need the window's administrator step.
+
 ## Diagnostics exporter
 
-`dist/diag.ps1` and `dist/diag-rules.json` are embedded as resources in `deathstranding-coop.exe`. Choosing **About** →
-**Send diagnostics** or running `deathstranding-coop.exe --diagnostics-zip` executes that matching copy in hidden
-Windows PowerShell, writes `Desktop\DeathStrandingCoop-diagnostics-<UTC>.zip` and selects it in Explorer. Nothing is
+`dist/diag.ps1` and `dist/diag-rules.json` are embedded as resources in `openstrand.exe`. Choosing **About** →
+**Send diagnostics** or running `openstrand.exe --diagnostics-zip` executes that matching copy in hidden
+Windows PowerShell, writes `Desktop\OpenStrand-diagnostics-<UTC>.zip` and selects it in Explorer. Nothing is
 uploaded. PowerShell was chosen to reuse the MDK2 and Witness co-op diagnostics design and Windows' built-in hardware,
 WER, Defender and firewall queries without adding a runtime dependency. `--diagnostics` writes only the bounded
 plain-text report.
@@ -166,7 +192,9 @@ Adapted from the MIT-compatible MDK2 and Witness co-op diagnostics designs.
 ## Tests
 
 - `make -C launcher test`: runs [`launcher/install_test.cpp`](../../launcher/install_test.cpp) on fake game, package
-  and data folders, plus 17 `MUTANT_INSTALL_*` mutants (`launcher/test_mutants.py`).
+  and data folders, plus 23 `MUTANT_INSTALL_*` mutants (`launcher/test_mutants.py`), among them the move from the
+  earlier name: a link followed, the running check ignored, folders not merged, a file overwritten, the old folder
+  dropped, and an old receipt refused.
 - `make -C dist test`: tests Setup's C core and release tools ([`dist/test_dist.py`](../../dist/test_dist.py),
   [`tools/test_release.py`](../../tools/test_release.py)).
 

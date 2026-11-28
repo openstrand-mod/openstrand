@@ -353,7 +353,7 @@ dropped. Upstream bandwidth scales linearly with the number of nearby players `N
 ## Relay envelope
 
 `core/relay.h` (header-only, game-free; envelope version 1) wraps protocol 1 datagrams when routed through an OpenStrand
-server (`coop-world --relay-port`). Each game still runs one `Core` per nearby peer. `relay.h` is not part of
+server (`openstrand-server --relay-port`). Each game still runs one `Core` per nearby peer. `relay.h` is not part of
 `core/build_id.py` (it is in `mod/build_id.py`).
 
 Every datagram begins with an 8-byte little-endian header; reserved bytes must be zero.

@@ -40,7 +40,7 @@ near in the last minute).
 Tests: `together_test.cpp` (who is near and for how long, which completions are said, the record reader, credits told
 once and fresh, the lines, the server's answers) with eight mutants (`GROUPTOGETHER_RANGE`, `_WINDOW`, `_STORY`,
 `_PRIMED`, `_SKIP`, `_ALONE`, `_STALE`, `_TWICE`); the config rule in `unit.cpp` (`CONFIG_GROUP_TOGETHER`); the server in
-`world/together_test.cpp`; and `test_together_group.py`: four fake-world games through the real `coop-world` (the
+`world/together_test.cpp`; and `test_together_group.py`: four fake-world games through the real `openstrand-server` (the
 fake porter's order set by `mod_test_set_order`): Ann completes order no. 414 with Bob and Cee near and Dee 3 km away;
 Bob and Cee told once by name, Ann told who was credited, Dee nothing, Bob's like history on the server holds Ann's
 three likes of type `together`; Dee's own delivery with nobody near is not said. The mutant build

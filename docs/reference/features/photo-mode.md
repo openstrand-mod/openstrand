@@ -21,6 +21,6 @@ Logs `PHOTO mode on: freezing N other bodies` and `PHOTO mode off: resuming othe
 `mod_status` reports `photo_mode` (`paused`, `grace`, `pauses`, `frozen`, `kept_pause`, `kept_grace`).
 
 Game-free checks: `photo_mode_test.cpp` (9 `PHOTOMODE_*` mutants), `double_test.cpp` (`GRACE` mutant),
-`others_test.cpp`, and `test_death_photo_group.py` through the real `coop-world` (with mutant `fake-photo-hides.so`).
+`others_test.cpp`, and `test_death_photo_group.py` through the real `openstrand-server` (with mutant `fake-photo-hides.so`).
 Static findings and the live verification checklist are in `game_offsets.md` ("Other players' death animation and
 Photo Mode").

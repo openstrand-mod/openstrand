@@ -110,7 +110,7 @@ Tests: `crowd_test.cpp` (three Crowds and a bare client through the real server,
 a clock of its own: blobs, names, gear and cases with and without the settings, the cap, a player who goes quiet and
 comes back, pulses, whole sets) with 13 mutants (CROWD_BLOB_LENGTH, _TYPE, _RANGE, _WHOLE, _EVENTS_OFF, _SEND_OFF,
 _MIX, _CAP, _LEFT, _CARRY_LOST, _CARRY_BACK, _ROSE, _GATED); `test_others_broadcast.py` (three copies of the fake
-world in group configs, each with a UDP socket to the real `coop-world`, and three `coop-swarm --mode broadcast`
+world in group configs, each with a UDP socket to the real `openstrand-server`, and three `coop-swarm --mode broadcast`
 stand-ins: bodies made and shown, the names over them, the stand-ins' too, gear and cases with the settings and none
 without, a player leaving and coming back, the stand-ins leaving, this game's traffic) and its mutant
 `fake-relay-mode.so` (the setting ignored); `unit.cpp` for the config keys with the mutants CONFIG_RELAY_MODE and

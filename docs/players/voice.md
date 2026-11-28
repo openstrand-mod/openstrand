@@ -14,7 +14,7 @@ and audio internals, see [docs/reference/voice.md](../reference/voice.md).
 
 - Both you and the OpenStrand server must enable voice chat. Every server preset starts with `voice` off; the server
   rules shown before joining state whether voice is enabled (`voice=on`).
-- Voice runs in the launcher (`deathstranding-coop.exe`), not inside the game. Leave the launcher open while playing.
+- Voice runs in the launcher (`openstrand.exe`), not inside the game. Leave the launcher open while playing.
 - No audio device is opened unless you turn voice on and host or join a group server that allows it.
 - Headphones are recommended because echo cancellation is not built yet.
 

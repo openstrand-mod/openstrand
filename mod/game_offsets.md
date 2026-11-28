@@ -6184,7 +6184,7 @@ calling `CreateConstruction` (the mod's test command) was not uploaded within fo
 
 **Evidence:** Live, one test copy, Episode 3 save (2026-11-17).
 
-A ladder the porter built while signed in to `coop-world` (on a server holding it for him alone) carried the game's
+A ladder the porter built while signed in to `openstrand-server` (on a server holding it for him alone) carried the game's
 own hologram above it: the ladder's icon, a like count (0) and the builder's name, which was the display name the
 server's `lookup` answer gave for his account ("Porter"). So the name the game shows over a structure is whatever the
 server answers for that account id; the server decides it (world/README "Builder names").
@@ -6224,7 +6224,7 @@ Observed:
   `+0x97` 4 to 0 about a second later, gone after about two seconds; the same with material data (`mt`) supplied.
   Positions far from every existing structure gave AlwaysFail and no record.
 - Five cairns (`t` `e`, `si` `{"r":1}`, the same positions): two went to the first list as Activated (state 2) and
-  stayed; three went to Fail. Then the same through `world/`: two cairns another player had built on `coop-world`
+  stayed; three went to Fail. Then the same through `world/`: two cairns another player had built on `openstrand-server`
   were Activated in the game and stayed, and one built for another area id never appeared.
 - Letters, from the 150 online objects the save holds (id letter against the element's type): `p` Post, `c` Charger,
   `s` SafetyHouse, `w` WatchTower, `b` Bridge, `n` RainShelter, `r` FieldRope, `l` Ladder, `v` VehicleBike,
@@ -6289,7 +6289,7 @@ Observed:
   placement rules failed them is unknown; how close they stood is the candidate. After the server deleted the
   activated cairn, the game kept it for at least 90 s: it asks for an area only when the area loads, and nothing
   tells it of a removal. What the server makes of this: `world/README.md`, "Which objects a game is handed".
-- How far apart (2026-11-17, live, one real game, Episode 3 save, area 226, the game asks `e` 5). Method: `coop-world`
+- How far apart (2026-11-17, live, one real game, Episode 3 save, area 226, the game asks `e` 5). Method: `openstrand-server`
   on loopback, a second player serving cairns on a grid, the game's own lists of online objects read from the process
   (the manager at `0x7c1abf0`, above). 40 cairns on a 4 m grid with the server's `spread` 8: 5 handed, 1 Activated, 4 Fail (as on 2026-11-16).
   3 cairns on a 4 m grid: the server's spread handed only 1. 5 cairns 20 m apart: 5 handed, 4 Activated, 1 Fail.
@@ -6403,7 +6403,7 @@ source. A reader takes likes from the server by online id until then.
 3. Join the two by online id: the area of an own structure is its element's area; an own element with no structure
    (a cairn, a sign, a road) has no position here.
 
-**Live (2026-11-17, one real game, Episode 3 save, signed in to `coop-world` on loopback; read from outside the process).**
+**Live (2026-11-17, one real game, Episode 3 save, signed in to `openstrand-server` on loopback; read from outside the process).**
 
 - After sign-in, the string at online manager `+0x28` and the user manager's `+0x20` are the server's player id for
   this game (`zygo_` and 28 characters, as `world/` makes it); the user manager's `+0x28` is the provider and the
@@ -6501,7 +6501,7 @@ and clearing 0x20.
 
 **Evidence:** Live (2026-11-17).
 
-One test copy, an Episode 3 save, signed in to `coop-world` on loopback, which served a 30 m bridge and rain shelters
+One test copy, an Episode 3 save, signed in to `openstrand-server` on loopback, which served a 30 m bridge and rain shelters
 of another player near the porter. A reader outside the game read the construction records (object = record
 `- 0x18`, as above) and, in the last probe, wrote one byte. Flag bytes are quoted from object `+0xa8`.
 
@@ -6810,7 +6810,7 @@ re-create `+0x78`, `+0x80`, `+0x88`. The processor `0x3488730` sets the in-fligh
 unless the handler's slot `+0x50` returns -1). Ladders' own retry (`0x2d5ede1`) calls `0x2c9ed40` too. The code of
 `0x2c9ed40` (44 bytes) and the first 40 bytes of `0x3484f80` are each unique in the image.
 
-**Live (2026-11-17, one real game, Episode 3 save, signed in to `coop-world` on loopback).** The save had 30 own
+**Live (2026-11-17, one real game, Episode 3 save, signed in to `openstrand-server` on loopback).** The save had 30 own
 records (owner 1, creator 1), about half with an online id of the original service and the rest none. With the porter
 teleported within 15 m of an own 30 m bridge record with no online id, the game sent `createObject` by itself within
 40 s, with `{"x":9,"y":7,"m":22123,"t":"b","px":106404184,"py":32080970,"pz":14673077,"rx":0,"ry":0,"rz":-11963270,
@@ -8108,7 +8108,7 @@ means read instruction by instruction; **inferred** is marked. The mod: `groupsu
   sent by `0x2cb5bc0` after the menu's material job (`0x2cf9c27`) and repair job (`0x2d32dcb`) for any structure with
   an online id, the porter's own and other players' alike (pavers send their highway calls instead). The lab command
   `upgrade 1000000+…` goes through `0x2c41540` only and never reaches it; that is why the 2026-11-20 probe saw nothing
-  sent for another player's structure. `coop-world` answers it as an unhandled call (200, nothing kept).
+  sent for another player's structure. `openstrand-server` answers it as an unhandled call (200, nothing kept).
 
 **Durability (established).** `+0xd8` is a float; the full value for a level is the config's
 `RainDurabilitySec[level]` (`config +0xa0 + 4*(min(level,5)-1)`; 0 for structures that do not wear). The construction
@@ -8278,7 +8278,7 @@ queued (`R+0x35a8` count, `+0x35b0` ids, `+0x35b8` time; queued in `0x34a1540`'s
 **What the game shows of them: unknown.** The fetched roads join the road system's table, the one that also holds the
 roads the game draws; whether a received walk is drawn as a worn path on the ground, shown on the map, used for the
 "other porters' routes" of the original game, or only counted, nothing here shows. Live check: two games, one walks
-from a terminal to the next while signed in to `coop-world`, the other asks (the mod's ask-again byte) and fetches it;
+from a terminal to the next while signed in to `openstrand-server`, the other asks (the mod's ask-again byte) and fetches it;
 read `system+0x148` before and after, and look along the walked line in the second game.
 
 The mod: `groupfootpaths.h` (the ask-again byte), the server: `world/footpaths.h` (README "Footpaths walked together").
@@ -9134,7 +9134,7 @@ Inferred (medium): this is the strand manager; the game makes and cancels contra
 account ids and reads them with `getRelationships`, at most 30. Unknown: which account form the ids have (the server's
 player ids, which the game knows from the objects' `c`, are expected), what `uid` the game asks with, what it shows of
 `history`, the unit of `t`, and what fills `u` and `targetIds`. The server side is in `../world/README.md`, "Strand
-contracts". A live check: sign in to `coop-world` with `--trace`, make a contract from the game's menu, and read the
+contracts". A live check: sign in to `openstrand-server` with `--trace`, make a contract from the game's menu, and read the
 `setStrand` and `getRelationships` bodies in the trace.
 ## Rankings: the Director's Cut leaderboards
 
@@ -9432,7 +9432,7 @@ available or refuses, `spectate` uses the free-follow camera fallback:
   `ThirdPersonPlayerCameraComponent` keeps its follow target; and whether a camera entity of the game's own kind (a
   flyover or sequence camera) can be made and pushed with `0x23c3070` for the watched player, which would be the clean
   route (the game's own way of pointing the view elsewhere).
-- Live (two copies on loopback `coop-world`): enable `spectate: true`, issue `spectate <id> <stamp>` via
+- Live (two copies on loopback `openstrand-server`): enable `spectate: true`, issue `spectate <id> <stamp>` via
   `puppet.spectate`, read back `CameraEntity + 0xc8/+0xe0` and the status `spectate.camera_overridden`, and confirm
   whether the viewport follows the other player and restores cleanly on Esc and when the watched player leaves range.
   Also read `Player + 0xe8` (stack count) and the top entry minus `0x20`: it should be the porter's `CameraEntity`

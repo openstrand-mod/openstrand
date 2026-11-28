@@ -27,7 +27,7 @@ to your save. Carry whatever cargo you choose. Cargo damage and total carried we
 3. Walk or travel the path you want to record.
 4. Press **K** again to finish.
 
-The mod saves the line as a `DSR1-...` string in `%LOCALAPPDATA%\DeathStrandingCoop\redirect-data\mod\routes\recorded-<time>.txt`
+The mod saves the line as a `DSR1-...` string in `%LOCALAPPDATA%\OpenStrand\redirect-data\mod\routes\recorded-<time>.txt`
 with default rules (10 m corridor, 10 m zones, 5 s grace, no limits) and your nickname as author.
 
 ## Edit, share and publish

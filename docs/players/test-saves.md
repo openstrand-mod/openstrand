@@ -11,12 +11,12 @@ test saves in the launcher. For players and testers.
 
 ## Co-op saves and ordinary saves
 
-OpenStrand stores its own saves, settings and profile in `%LOCALAPPDATA%\DeathStrandingCoop\redirect-data\`. Your
+OpenStrand stores its own saves, settings and profile in `%LOCALAPPDATA%\OpenStrand\redirect-data\`. Your
 ordinary Steam saves are never written while playing through the launcher. Starting the game directly from Steam
 without the launcher runs with OpenStrand off and uses your ordinary saves.
 
 Uninstalling OpenStrand removes the installed files (the proxy in the game folder, the mod and the launcher's `app\`
-folder) and keeps your co-op saves, settings, player key and logs in `%LOCALAPPDATA%\DeathStrandingCoop\`. Delete
+folder) and keeps your co-op saves, settings, player key and logs in `%LOCALAPPDATA%\OpenStrand\`. Delete
 that folder manually if you want to remove them.
 
 ## Copying your Steam saves into co-op
@@ -28,24 +28,24 @@ To continue from your existing story progress instead of starting a new co-op sa
 
 The launcher reads your ordinary checkpoints without modifying them and copies them into your co-op folder. The game's
 settings and key bindings are copied too if your co-op folder does not already have them. Any previous co-op saves move
-to `backups\before-import-<time>` inside `%LOCALAPPDATA%\DeathStrandingCoop\`.
+to `backups\before-import-<time>` inside `%LOCALAPPDATA%\OpenStrand\`.
 
 ## Backing up co-op saves
 
 1. Close the game and any open lobby.
 2. In **Saves**, choose **Back up**.
 
-Backups are saved under `%LOCALAPPDATA%\DeathStrandingCoop\backups\`. Symbolic links, reparse points and hard-linked
+Backups are saved under `%LOCALAPPDATA%\OpenStrand\backups\`. Symbolic links, reparse points and hard-linked
 save files are refused. **Back up** does not copy `player.key`; back up that file separately if you play on servers
 with player keys.
 
 ## Using test saves
 
 Test saves let you jump to a chosen point in the story without playing there first. They are distributed as a separate
-zip beside each release (`deathstranding-coop-test-saves-<version>.zip`) and are never stored in this repository.
+zip beside each release (`openstrand-test-saves-<version>.zip`) and are never stored in this repository.
 
 1. In the launcher, open **Saves** and choose **Get test saves...** to open the releases page.
-2. Download `deathstranding-coop-test-saves-<version>.zip` and place it beside `deathstranding-coop.exe` (do not
+2. Download `openstrand-test-saves-<version>.zip` and place it beside `openstrand.exe` (do not
    extract it; an extracted `test-saves\` folder beside the launcher is also accepted).
 3. Close the game and any open lobby. Select a save set in **Saves** and choose **Use this test save**.
 4. Start the game from the launcher and choose **Continue**.
@@ -73,9 +73,9 @@ files. Other saves are never changed.
 To list or install test saves without opening the launcher window:
 
 ```powershell
-.\deathstranding-coop.exe --list-test-saves
-.\deathstranding-coop.exe --use-test-save <id>
-.\deathstranding-coop.exe --test-saves-pack <path> --use-test-save <id>
+.\openstrand.exe --list-test-saves
+.\openstrand.exe --use-test-save <id>
+.\openstrand.exe --test-saves-pack <path> --use-test-save <id>
 ```
 
 Exit codes: `0` done, `1` failed (unknown ID, no Steam account or unwritable folder), `3` pack missing or damaged, `4`

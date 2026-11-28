@@ -32,7 +32,7 @@ Set on 2026-11-16, extended on 2026-11-23:
 
 Done:
 
-- **(owner)** Rent the test server and deploy `coop-world` with `deploy/vps`. First run 2026-11-18: two PCs on one
+- **(owner)** Rent the test server and deploy `openstrand-server` with `deploy/vps`. First run 2026-11-18: two PCs on one
   home network joined over the internet and met through the relay (24 ms round trip); F2 marks reached the
   server's log.
 - **(owner)** Publish `v0.1.0-alpha.1` as a GitHub pre-release (2026-11-18).
@@ -126,7 +126,6 @@ Service:
 - Router port mapping (UPnP, NAT-PMP) for players who host; Steam friends discovery.
 - Controller navigation in the launcher; Steam Deck.
 - Chain-loading another mod's `avrt.dll` instead of refusing to install beside it.
-- The new names in the programs: `openstrand-server` for `coop-world`, and the installer and launcher names.
 
 ## Later
 

@@ -498,7 +498,7 @@ while the game runs), `REPAIR_ANY` (any checkpoint changed, not only a listed on
 not checked against the listed file), `REPAIR_NO_BACKUP` (no copy of the damaged file kept), `REPAIR_LINKS` (linked
 save folders followed), `REPAIR_INSTALL` (a listed checkpoint installed as it is).
 
-`test_group.py` (part of `make -C launcher test`) starts the built `coop-world` with exactly the command line the
+`test_group.py` (part of `make -C launcher test`) starts the built `openstrand-server` with exactly the command line the
 launcher makes for a group, signs in at the addresses the launcher writes for the host and for a joiner on the same
 PC (two players), and lets three stand-in players (`coop-swarm`) holding the key and session of the launcher's mod
 config meet through the relay; another key is not answered. Group mutants: `GROUP_PEER` (a two-player config
@@ -523,7 +523,7 @@ choice that is none not read, an older server) and short keys as typed.
 choices read, remembered and sent for the account his game signs in as and found on the server, his object listed as
 held by the rules, his offer refused in the server's words, the host's account refused his object, his withdrawal;
 then a wrong key, nobody listening and a full solo world (not joined), and a small HTTP server standing in for a
-coop-world from before the API (joined, said so). Mutants: `STRAND_ACCOUNT` (a joiner on the host's PC acts as the
+openstrand-server from before the API (joined, said so). Mutants: `STRAND_ACCOUNT` (a joiner on the host's PC acts as the
 host's account), `STRAND_PARSE`, `STRAND_WRONG_KEY` (a server without the key taken for an older one),
 `STRAND_OLD_SERVER` (an older server refused), `STRAND_SEND_FAIL` (the game started though the choices were refused),
 `STRAND_FRIENDS_READ` (a choice of whom he sees that is none taken from the server's answer), `STRAND_DEFAULTS` (fixed choices instead of the server's), `STRAND_PER_SERVER` (one server's choices for another),
@@ -545,11 +545,11 @@ Notice tokens: `core_test.cpp` checks the token taken after the choices for the 
 takes keys, and for the host's own game with and without keys), written into the group config with `strand_notices`
 and nothing without one, a join that goes on when the server gives none or one that is not a token, no new token for
 the choices alone, and the token hidden in diagnostics. Mutants: `GROUP_NOTICE_TOKEN` (the config leaves it out),
-`STRAND_NOTICE_FATAL` (no token stops the game), `DIAG_NOTICE_TOKEN`. On the built `coop-world`, `test_group.py`
+`STRAND_NOTICE_FATAL` (no token stops the game), `DIAG_NOTICE_TOKEN`. On the built `openstrand-server`, `test_group.py`
 (identity none) and `test_identity.py` (keys) check that each game's token reads its own builds there, unsigned, and
 that a made-up one reads nothing. `test_identity.py` (part of `make -C launcher test`) runs
 the launcher's side as its `--dev-direct --dev-start --group-host`/`--group-join` paths do, against the built
-`coop-world` on loopback with the command line made for public rules: the host's key given as the owner's; the host's
+`openstrand-server` on loopback with the command line made for public rules: the host's key given as the owner's; the host's
 and a joiner's game given tickets, tokens and the relay ids of their keys, and signed in with them as two players;
 `/k/NAME`, a key's name, a Steam ticket and a made-up ticket refused; unsigned calls, a call sent twice, changed after
 signing, or signed by another key refused, his own taken; the owner's calls with the host's key only, the rules
@@ -561,7 +561,7 @@ relay answering the joiner's token for his id only, never the group's key.
 The strand options in group play: `core_test.cpp` checks that the host's and a joiner's config have `build_received`
 on, and off when the player turned the setting off; and `offer_strand` on with the notice token (the host's game and a
 joiner's), never without one. `test_identity.py` checks both in the host's and the joiner's config made with the
-tokens of the built `coop-world`. Mutants: `GROUP_BUILD_RECEIVED` (the config leaves it out), `GROUP_BUILD_SETTING`
+tokens of the built `openstrand-server`. Mutants: `GROUP_BUILD_RECEIVED` (the config leaves it out), `GROUP_BUILD_SETTING`
 (on whatever the setting says), `GROUP_OFFER_STRAND` (the config leaves it out); `GROUP_BUILD_RECEIVED` and
 `GROUP_OFFER_STRAND` must also fail `test_identity.py`.
 
@@ -577,7 +577,7 @@ removal question under `stay` and `go` (what each means, nothing stays, not a ba
 `OWNER_REJECT_ALL` (another player's rejected too), `OWNER_REFUSAL` (a refusal taken for done), `OWNER_REMOVE_TEXT` (the
 question without what withdrawal means and that it is no ban), `OWNER_HOST_ONLY` (the window for anyone),
 `OWNER_PARSE`. `test_owner.py` (part of `make -C launcher test`) runs the same calls as the window and the flags
-(`owner::run`) against the built `coop-world` on loopback, started with the command line made for public rules and the
+(`owner::run`) against the built `openstrand-server` on loopback, started with the command line made for public rules and the
 host's key as the owner's: two joiners sign in with their tickets and build (held: members only); the list with keys
 short, counts and what waits with builder, kind and area; a joiner's key refused as the owner; a member made, all of
 his accepted, all of the other's rejected and not his, one object accepted, a like counted; a rule changed on the
@@ -746,7 +746,7 @@ link's name), a long name cut with the home kept; the name in the policy and the
 `origins`, `policy --name` on the stopped server, and five names refused at the start and one on the stopped server. `keys_test.cpp` checks the owner's
 list (a key short, likes).
 
-Linked servers: `link_test.cpp` (every filter term on the giving and on the taking side; ids of the game's shape
+OpenStrand link: `link_test.cpp` (every filter term on the giving and on the taking side; ids of the game's shape
 that differ from the original and are the same in every world; the same export twice; an id that collides with a
 local one; nobody changing an import; likes kept; changed and removed objects with and without prune; forgetting
 one server; the triangle of three servers with and without `imported=yes`; some thirty documents that are refused

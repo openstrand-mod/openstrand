@@ -1,8 +1,8 @@
 # Testing OpenStrand (closed alpha)
 
 For testers of the closed alpha: how to install, join the test server, report a problem, and what is recorded. The
-alpha is unfinished: expect bugs, crashes and features that do not work yet. The installer and launcher still use
-the earlier name, "Death Stranding Co-op".
+alpha is unfinished: expect bugs, crashes and features that do not work yet. The project was called Death Stranding
+Co-op until 2026-11; [install.md](install.md#renamed-from-death-stranding-co-op) says what moved.
 
 - [What you need](#what-you-need)
 - [Install](#install)
@@ -18,26 +18,26 @@ the earlier name, "Death Stranding Co-op".
 
 - DEATH STRANDING DIRECTOR'S CUT on Steam (Windows), kept up to date by Steam. The launcher checks the game's build
   and tells you if it is not the supported one.
-- The alpha's files from the link the organiser sent you: `DeathStrandingCoop-Setup.exe` (or the zip package) and,
+- The alpha's files from the link the organiser sent you: `OpenStrand-Setup.exe` (or the zip package) and,
   optionally, the test saves.
 - The group invite for the test server, a code starting with `DSG-`, sent to you privately.
 
 ## Install
 
-1. Run `DeathStrandingCoop-Setup.exe` and choose **Install**. If Windows warns that it is not signed, choose **More
+1. Run `OpenStrand-Setup.exe` and choose **Install**. If Windows warns that it is not signed, choose **More
    info**, then **Run anyway**. Setup adds one file (`avrt.dll`) to the game folder, puts the launcher and the mod in
-   `%LOCALAPPDATA%\DeathStrandingCoop\` and adds the desktop shortcut **Death Stranding Co-op**.
+   `%LOCALAPPDATA%\OpenStrand\` and adds the desktop shortcut **OpenStrand**.
 2. The co-op game keeps its own saves in that folder; your normal saves are not changed.
 3. On the first start the game asks about the publisher's telemetry (Cancel is fine) and shows notices; the first
    load shows several "New additional content found" notices. Press OK through them. On a slow PC, lower the graphics
    once in the game (Options, Graphics Settings); the co-op game keeps its own settings.
 
-To remove it, run Setup again and choose **Uninstall**, or use the launcher's **About**, **Remove co-op from the
+To remove it, run Setup again and choose **Uninstall**, or use the launcher's **About**, **Remove OpenStrand from the
 game**. Starting the game from Steam then plays without the mod.
 
 ## Join the test server
 
-1. Start **Death Stranding Co-op**. In **Play**, set your name. Use a nickname: it is shown over your character.
+1. Start **OpenStrand**. In **Play**, set your name. Use a nickname: it is shown over your character.
 2. If the organiser named a test save for the session (for example *Episode 3: Lake Knot distribution centre*),
    choose it in **Saves**, **Use this test save**, so everyone starts in the same place. Your own co-op saves are
    kept in a backups folder.
@@ -88,14 +88,14 @@ games: launcher **Settings**, **Test mode (alpha)**.
 
 1. Press **F2** in the game when something goes wrong. It marks the moment in your logs, in the logs of nearby
    players who can see you and in the server's log. One press every 2 seconds counts, at most 30 an hour.
-2. In the launcher, **About**, **Send diagnostics**. This saves `DeathStrandingCoop-diagnostics-...zip` on your
+2. In the launcher, **About**, **Send diagnostics**. This saves `OpenStrand-diagnostics-...zip` on your
    Desktop and shows it in Explorer. Your Windows user and computer names, network addresses, Steam ids and account
    numbers and e-mail addresses are replaced before it is saved. The launcher sends nothing; you send the zip.
 3. Send the zip to the organiser as agreed, with what you did, what you expected, what happened, and roughly when.
 
 ## What is recorded
 
-On your PC, in `%LOCALAPPDATA%\DeathStrandingCoop\`:
+On your PC, in `%LOCALAPPDATA%\OpenStrand\`:
 
 - logs of the mod, the launcher and the game's co-op parts: what the mod did, errors, and where your character was;
 - after a crash, a crash report and possibly a memory dump of the game, which can contain whatever was in the game's

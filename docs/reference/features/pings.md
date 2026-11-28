@@ -50,7 +50,7 @@ state`, `LIKE not sent: nobody within 25 m|...`. Places are in the core's axes (
 Tests: `grouppings_test.cpp` (pings once each, one per sender, for 30 s, at most 16, their ids; the like's target; the
 likes given; the line), six mutants (`GROUPPINGS_IDS`, `_LIFE`, `_DEDUPE`, `_RANGE`, `_NEAREST`, `_GATE`); the config
 rule in `unit.cpp` (`CONFIG_GROUP_PINGS`); the ping notice in `notice_test.cpp`; the F1 line in `help_test.cpp`; the wire
-and the relay in `core/` and `world/`; and `test_pings_group.py`: four fake-world games through the real `coop-world`:
+and the relay in `core/` and `world/`; and `test_pings_group.py`: four fake-world games through the real `openstrand-server`:
 Ann's ping in her own HUD, in the HUD and info log of the two players near her and not of the far one, her like given to
 the nearest (Bob) and not to Cee, the far player's like sent to nobody; the mutant build `fake-pings-group.so` (B sends
 nothing) fails it.
