@@ -301,7 +301,7 @@ than [broadcast mode](#broadcast).
 
 <a id="partner"></a>**Partner**: the one other player in a two-player session (a `mod.json` with `peer`). Most
 `partner_*` settings act on the partner only: their [body](#body), name, map pin, vehicle, cargo, likes. The
-two-player sharing (cargo, structures, rain, MULEs, orders, story) is opt-in and no longer developed. Compare
+two-player link is the starting point of the shared variant of story mode ([STATUS.md](../STATUS.md#story-mode)). Compare
 [other players](#other-players), [stand-in](#stand-in). *Where:* `mod/partner.h`, `mod/partner_logic.cpp`.
 
 <a id="peers"></a>**Peers** (`COOP_NETWORK_PEERS`): the numeric IPv4 addresses the [network policy](#network-policy)
