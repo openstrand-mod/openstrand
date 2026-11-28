@@ -3,12 +3,11 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## Unreleased
+## v0.2.0 (2026-11-28, alpha)
 
-Changes since `v0.1.0-alpha.1` (2026-11-18), the only release published. A second release, `v0.1.1-alpha.1`, was
-prepared (release notes and live checks) but never tagged or published; its changes are listed here with everything
-after it. The version number and date of the next release are not set; its notes are in
-[docs/releases/NEXT.md](docs/releases/NEXT.md). Status terms as in [STATUS.md](STATUS.md); features In development
+Changes since `v0.1.0-alpha.1` (2026-11-18). A release `v0.1.1-alpha.1` was prepared (release notes and live checks)
+but never tagged or published; its changes are listed here with everything after it. Release notes:
+[docs/releases/v0.2.0.md](docs/releases/v0.2.0.md). Status terms as in [STATUS.md](STATUS.md); features In development
 are not yet verified in the real game.
 
 ### Renamed to OpenStrand (In development)
