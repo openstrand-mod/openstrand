@@ -12,7 +12,7 @@ inline constexpr const char* GameId="DSDC";
 inline constexpr const char* Prefix="DS";
 inline constexpr const char* GroupPrefix="DSG";   // a group invite: DSG-..., the same payload as a lobby invite
 // Group play (README "A group on one server"): no partner and no lobby. One player hosts the group's server
-// (coop-world with its relay); every player's game talks to that server only, and plays its own save.
+// (openstrand-server with its relay); every player's game talks to that server only, and plays its own save.
 enum class Group : uint8_t {None,Host,Join};
 inline constexpr unsigned GroupOthers=15;        // other players drawn at once (each is a full body): the nearest; a server holds far more
 inline constexpr unsigned GroupCarried=4;        // the nearest players whose carried cases are drawn (a full load is many meshes)
@@ -102,6 +102,9 @@ std::string relayAddress(const Session&);
 std::string groupInvite(uint32_t secret,unsigned serverPort,const std::vector<ci_route>& routes);
 // One pasted text (the kit's recogniser): `group` says a group invite (DSG-...), otherwise as coop_recognise for DS.
 int recognise(const std::string& text,cr_result& result,bool& group);
+// The kit reads join-page links (#CODE) and <mod>-coop:// handler links (the earlier deathstranding-coop://); this mod's
+// own handler link openstrand://join/CODE is given to it as its CODE. Any other text comes back as it is.
+std::string handlerCode(const std::string& text);
 // Which of a group invite's routes to use: the first one, in the host's order, whose server answered. -1: none.
 int groupRoute(const ci_invite&,const std::vector<bool>& answered);
 // The joiner's session from a group invite and the chosen route (name and player id from `mine`). Throws on an invite
@@ -156,7 +159,7 @@ struct Packet { Kind kind=Kind::join;uint32_t secret=0,nonce=0;unsigned port=490
 std::string packet(const Packet&);
 bool parsePacket(const std::string&,Packet&);
 bool allowJoin(const Packet&,uint32_t secret,bool inviteOnly,bool occupied);
-// Setup from the launcher (offer to install, About "Remove co-op from the game") and Setup itself share one install
+// Setup from the launcher (offer to install, About "Remove OpenStrand from the game") and Setup itself share one install
 // logic: install.h.
 inline bool backupAllowed(bool inLobby,bool running) {
 #ifdef MUTANT_BACKUP_RUNNING

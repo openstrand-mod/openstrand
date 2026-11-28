@@ -1,23 +1,23 @@
 #!/bin/sh
-# coop-admin: the owner's commands on the server (README.md in this folder). install.sh puts it at
-# /opt/coop-world/coop-admin; admin.sh runs it over SSH as root. The owner's actions are calls to the running server
-# on 127.0.0.1, signed with the owner's key that install.sh made on this server (coop-world call); nothing here listens
+# openstrand-admin: the owner's commands on the server (README.md in this folder). install.sh puts it at
+# /opt/openstrand-server/openstrand-admin; admin.sh runs it over SSH as root. The owner's actions are calls to the running server
+# on 127.0.0.1, signed with the owner's key that install.sh made on this server (openstrand-server call); nothing here listens
 # on the network.
 #
-#   coop-admin status | logs [N] | follow | restart | info
-#   coop-admin players | kick ID | ban ID | unban ID | remove ID | member ID yes|no
-#   coop-admin review | accept OBJECT | reject OBJECT | accept-player ID
-#   coop-admin policy | policy-set KEY=VALUE... | rotate-key | block-ip ADDRESS | unblock-ip ADDRESS | backup
+#   openstrand-admin status | logs [N] | follow | restart | info
+#   openstrand-admin players | kick ID | ban ID | unban ID | remove ID | member ID yes|no
+#   openstrand-admin review | accept OBJECT | reject OBJECT | accept-player ID
+#   openstrand-admin policy | policy-set KEY=VALUE... | rotate-key | block-ip ADDRESS | unblock-ip ADDRESS | backup
 #
 # ID is a player id as `players` lists it (zygo_...). For tests, COOP_CONF, COOP_BIN and COOP_OWNER_KEY replace the
 # installed paths.
 set -eu
-CONF=${COOP_CONF:-/etc/coop-world/coop-world.conf}
-BIN=${COOP_BIN:-/opt/coop-world/coop-world}
-KEY=${COOP_OWNER_KEY:-/etc/coop-world/owner.key}
-STATE=/var/lib/coop-world
+CONF=${COOP_CONF:-/etc/openstrand-server/openstrand-server.conf}
+BIN=${COOP_BIN:-/opt/openstrand-server/openstrand-server}
+KEY=${COOP_OWNER_KEY:-/etc/openstrand-server/owner.key}
+STATE=/var/lib/openstrand-server
 
-die() { printf '%s\n' "coop-admin: $*" >&2; exit 2; }
+die() { printf '%s\n' "openstrand-admin: $*" >&2; exit 2; }
 conf_get() { sed -n "s/^$1=//p" "$CONF" | tail -n 1; }
 [ -r "$CONF" ] || die "no configuration at $CONF (run install.sh first)"
 PORT=$(conf_get COOP_PORT); GROUP=$(conf_get COOP_KEY)
@@ -34,12 +34,12 @@ need() { [ "$(($# - 1))" -ge "$1" ] || die "usage: see the top of $0"; }
 command=$1; shift
 case $command in
     status)
-        systemctl status coop-world --no-pager --lines=5 || true
+        systemctl status openstrand-server --no-pager --lines=5 || true
         if command -v ufw >/dev/null 2>&1; then ufw status verbose || true; fi
         printf 'players: '; call GET owner/players | grep -o '"id":' | wc -l;;
-    logs) n=${1:-200}; case $n in *[!0-9]*) die "logs N";; esac; journalctl -u coop-world -n "$n" --no-pager;;
-    follow) exec journalctl -u coop-world -f;;
-    restart) systemctl restart coop-world; sleep 1; systemctl is-active coop-world;;
+    logs) n=${1:-200}; case $n in *[!0-9]*) die "logs N";; esac; journalctl -u openstrand-server -n "$n" --no-pager;;
+    follow) exec journalctl -u openstrand-server -f;;
+    restart) systemctl restart openstrand-server; sleep 1; systemctl is-active openstrand-server;;
     info) printf 'COOP_INVITE_INFO port=%s key=%s name=%s\n' "$PORT" "$GROUP" "$(conf_get COOP_NAME)";;
     players) call GET owner/players | pretty;;
     kick) need 1 "$@"; word "$1"; call POST owner/kick "{\"player\":\"$1\"}";;
@@ -65,9 +65,9 @@ case $command in
         new=''; while [ -z "$new" ] || [ "$new" = 0 ] || [ "$new" = "$GROUP" ]; do new=$(od -An -tu4 -N4 /dev/urandom | tr -d ' '); done
         tmp=$(mktemp "$(dirname "$CONF")/conf.XXXXXX")
         sed "s/^COOP_KEY=.*/COOP_KEY=$new/" "$CONF" >"$tmp"; chmod --reference="$CONF" "$tmp"; chown --reference="$CONF" "$tmp"; mv -f "$tmp" "$CONF"
-        systemctl restart coop-world; sleep 1; systemctl is-active --quiet coop-world || die "coop-world did not start again: coop-admin logs"
+        systemctl restart openstrand-server; sleep 1; systemctl is-active --quiet openstrand-server || die "openstrand-server did not start again: openstrand-admin logs"
         printf 'COOP_INVITE_INFO port=%s key=%s name=%s\n' "$PORT" "$new" "$(conf_get COOP_NAME)";;
-    block-ip) need 1 "$@"; ipv4 "$1"; ufw insert 1 deny from "$1" comment 'coop-admin block-ip';;
+    block-ip) need 1 "$@"; ipv4 "$1"; ufw insert 1 deny from "$1" comment 'openstrand-admin block-ip';;
     unblock-ip) need 1 "$@"; ipv4 "$1"; ufw delete deny from "$1";;
     backup) cat "$STATE/world.json";;
     *) die "unknown command $command (see the top of $0)";;

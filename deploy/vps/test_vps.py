@@ -1,6 +1,6 @@
-"""The deployment without a server to rent (README.md in this folder, "Checks"): the Linux coop-world started on
+"""The deployment without a server to rent (README.md in this folder, "Checks"): the Linux openstrand-server started on
 loopback with exactly the command line of the unit install.sh writes (only the address, the port and the data path
-changed), then what a tester's launcher and game do through it, and what the owner's coop-admin does to them.
+changed), then what a tester's launcher and game do through it, and what the owner's openstrand-admin does to them.
 
   - the unit has every hardening line the README promises; a unit missing one is caught (mutant); systemd-analyze
     verify takes it where it is installed;
@@ -8,17 +8,21 @@ changed), then what a tester's launcher and game do through it, and what the own
   - the server runs Public rules with identity keys: a sign-in by name is refused, a launcher's ticket signs in;
   - two players, each with his own key and relay token, see each other through the relay (coop-swarm, broadcast);
   - a stand-in that brings the group's key instead of a relay token is not answered (identity keys);
-  - coop-admin lists the players, bans one (his relay presence ends, his launcher's calls and passes are refused),
+  - openstrand-admin lists the players, bans one (his relay presence ends, his launcher's calls and passes are refused),
     lifts the ban, kicks the other; a wrong prefix finds nothing;
-  - no Steam id is written to the world file.
+  - no Steam id is written to the world file;
+  - a server installed under the project's earlier name (coop-world) is taken over by install.sh: the world, the
+    configuration with the group's key and the owner's key move to the new places, the old unit and binary go, a second
+    run changes nothing, and both places existing is refused with nothing changed (mutants: a move that loses the
+    world, a move without the refusal).
 
-usage: test_vps.py COOP_WORLD_LINUX COOP_SWARM VPS_INVITE"""
+usage: test_vps.py OPENSTRAND_SERVER_LINUX COOP_SWARM VPS_INVITE"""
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REQUIRED = ['User=coopworld', 'Restart=always', 'NoNewPrivileges=yes', 'ProtectSystem=strict', 'PrivateTmp=yes',
-            'ReadWritePaths=/var/lib/coop-world', 'MemoryMax=', 'LimitNOFILE=', 'CapabilityBoundingSet=',
+REQUIRED = ['User=openstrand', 'Restart=always', 'NoNewPrivileges=yes', 'ProtectSystem=strict', 'PrivateTmp=yes',
+            'ReadWritePaths=/var/lib/openstrand-server', 'MemoryMax=', 'LimitNOFILE=', 'CapabilityBoundingSet=',
             'ProtectHome=yes', '--policy public', '--policy-set identity=keys', '--bind 0.0.0.0',
             '--relay-key w${COOP_KEY}', '--prefix w${COOP_KEY}', '--ip-connections', '--ip-rate', '--ip-strikes']
 failures = []
@@ -52,6 +56,39 @@ def http(port, path, method='GET', body=None):
         return e.code, e.read().decode()
 
 
+def tree(root):
+    return {str(p.relative_to(root)): (p.read_bytes() if p.is_file() else None) for p in sorted(root.rglob('*'))}
+
+
+def migration(script, d):
+    """install.sh --migrate-only below a scratch root; returns the failed check or None."""
+    def run(root):
+        return subprocess.run(['sh', str(script), '--migrate-only'], env={**os.environ, 'OPENSTRAND_TEST_ROOT': str(root)}, capture_output=True, text=True)
+    root = d / 'earlier'
+    shutil.rmtree(root, ignore_errors=True)
+    files = {'var/lib/coop-world/world.json': b'{"objects":[]}', 'var/lib/coop-world/world.json.bak': b'backup',
+             'etc/coop-world/coop-world.conf': b'COOP_PORT=49100\nCOOP_KEY=42\n', 'etc/coop-world/owner.key': b'secret key',
+             'opt/coop-world/coop-world': b'old binary', 'etc/systemd/system/coop-world.service': b'[Unit]',
+             'etc/systemd/journald.conf.d/coop-world.conf': b'[Journal]'}
+    for name, data in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True); (root / name).write_bytes(data)
+    r = run(root)
+    if r.returncode != 0: return 'the move runs: ' + r.stderr
+    want = {'var/lib/openstrand-server/world.json': b'{"objects":[]}', 'var/lib/openstrand-server/world.json.bak': b'backup',
+            'etc/openstrand-server/openstrand-server.conf': b'COOP_PORT=49100\nCOOP_KEY=42\n', 'etc/openstrand-server/owner.key': b'secret key'}
+    for name, data in want.items():
+        if not (root / name).is_file() or (root / name).read_bytes() != data: return 'moved to its new place: ' + name
+    for gone in ('var/lib/coop-world', 'etc/coop-world', 'opt/coop-world', 'etc/systemd/system/coop-world.service', 'etc/systemd/journald.conf.d/coop-world.conf'):
+        if (root / gone).exists(): return 'the earlier one is gone: ' + gone
+    before = tree(root)
+    if run(root).returncode != 0 or tree(root) != before: return 'a second run changes nothing'
+    (root / 'var/lib/coop-world').mkdir(); (root / 'var/lib/coop-world/world.json').write_bytes(b'another world')
+    before = tree(root)
+    r = run(root)
+    if r.returncode == 0 or tree(root) != before: return 'both places existing: refused, nothing changed'
+    return None
+
+
 def main():
     exe, swarm, invite_tool = (os.path.abspath(a) for a in sys.argv[1:4])
     with tempfile.TemporaryDirectory() as d:
@@ -60,7 +97,7 @@ def main():
         owner_key = d / 'owner.key'
         owner_pub = subprocess.run([exe, 'keygen', '--out', str(owner_key)], capture_output=True, text=True, check=True).stdout.strip()
         group = 3141592653
-        conf = d / 'coop-world.conf'
+        conf = d / 'openstrand-server.conf'
         conf.write_text(f'COOP_PORT={port}\nCOOP_KEY={group}\nCOOP_NAME=Alpha\nCOOP_OWNER={owner_pub}\n')
         unit = subprocess.run(['sh', str(HERE / 'install.sh'), '--print-unit', '--conf', str(conf)], capture_output=True, text=True, check=True).stdout
         check(missing(unit) == [], f'the unit has every hardening line ({missing(unit)})')
@@ -70,10 +107,10 @@ def main():
         check(refused.returncode != 0 and refused.stdout == '', 'a configuration that would add options is refused')
         # systemd's own reading of the unit, where systemd-analyze is installed (the installed paths replaced by this test's).
         if shutil.which('systemd-analyze'):
-            u = d / 'coop-world.service'
-            u.write_text(unit.replace('/opt/coop-world/coop-world', exe).replace('EnvironmentFile=/etc/coop-world/coop-world.conf', f'EnvironmentFile={conf}'))
+            u = d / 'openstrand-server.service'
+            u.write_text(unit.replace('/opt/openstrand-server/openstrand-server', exe).replace('EnvironmentFile=/etc/openstrand-server/openstrand-server.conf', f'EnvironmentFile={conf}'))
             v = subprocess.run(['systemd-analyze', 'verify', str(u)], capture_output=True, text=True)
-            said = [l for l in (v.stdout + v.stderr).splitlines() if 'coop-world' in l]
+            said = [l for l in (v.stdout + v.stderr).splitlines() if 'openstrand-server' in l]
             check(v.returncode == 0 and said == [], f'systemd-analyze verify takes the unit ({said})')
         else:
             print('skip systemd-analyze not installed', flush=True)
@@ -81,7 +118,7 @@ def main():
         text = re.search(r'^ExecStart=((?:.*\\\n)*.*)$', unit, re.M).group(1).replace('\\\n', ' ')
         env = dict(l.split('=', 1) for l in conf.read_text().splitlines())
         argv = re.sub(r'\$\{(\w+)\}', lambda m: env[m.group(1)], text).split()
-        check(argv[0] == '/opt/coop-world/coop-world', 'the unit starts the installed binary')
+        check(argv[0] == '/opt/openstrand-server/openstrand-server', 'the unit starts the installed binary')
         argv[0] = exe
         argv[argv.index('--bind') + 1] = '127.0.0.1'
         argv[argv.index('--data') + 1] = str(d / 'world.json')
@@ -139,35 +176,35 @@ def main():
             c = stand_in(players['ann'], 3, token=prefix); swarms.append(c)
             out_c = c.communicate(timeout=30)[0]
             check(c.returncode != 0 and 'online=0/1' in last(out_c), f'the group key alone is not answered ({last(out_c)})')
-            # coop-admin, as on the server, with this test's paths.
+            # openstrand-admin, as on the server, with this test's paths.
             admin_env = dict(os.environ, COOP_CONF=str(conf), COOP_BIN=exe, COOP_OWNER_KEY=str(owner_key))
-            admin = lambda *a: subprocess.run(['sh', str(HERE / 'coop-admin.sh'), *a], capture_output=True, text=True, env=admin_env)
+            admin = lambda *a: subprocess.run(['sh', str(HERE / 'openstrand-admin.sh'), *a], capture_output=True, text=True, env=admin_env)
             listed = admin('players')
             ids = sorted(p['id'] for p in json.loads(listed.stdout)['players']) if listed.returncode == 0 else []
-            check(ids == sorted(p['id'] for p in players.values()), 'coop-admin lists the two players')
+            check(ids == sorted(p['id'] for p in players.values()), 'openstrand-admin lists the two players')
             info = admin('info').stdout.strip()
-            check(info == f'COOP_INVITE_INFO port={port} key={group} name=Alpha', 'coop-admin info gives the invite line')
-            check(admin('ban', 'zygo_x;rm').returncode == 2, 'coop-admin refuses an argument with shell characters')
-            check(admin('policy-set', 'identity=none').returncode == 2, 'coop-admin keeps identity keys')
-            check(admin('member', 'zygo_x').returncode == 2 and admin('kick').returncode == 2, 'coop-admin refuses a command missing its arguments')
+            check(info == f'COOP_INVITE_INFO port={port} key={group} name=Alpha', 'openstrand-admin info gives the invite line')
+            check(admin('ban', 'zygo_x;rm').returncode == 2, 'openstrand-admin refuses an argument with shell characters')
+            check(admin('policy-set', 'identity=none').returncode == 2, 'openstrand-admin keeps identity keys')
+            check(admin('member', 'zygo_x').returncode == 2 and admin('kick').returncode == 2, 'openstrand-admin refuses a command missing its arguments')
             # Ban Ann while she is on the relay: she is gone from it, and her launcher gets nothing more.
             a = stand_in(players['ann'], 12); b = stand_in(players['bea'], 12); swarms += [a, b]
             time.sleep(4)
             banned = admin('ban', players['ann']['id'])
-            check(banned.returncode == 0, f'coop-admin bans a player ({banned.stdout.strip()} {banned.stderr.strip()})')
+            check(banned.returncode == 0, f'openstrand-admin bans a player ({banned.stdout.strip()} {banned.stderr.strip()})')
             out_a, out_b = a.communicate(timeout=40)[0], b.communicate(timeout=40)[0]
             check('near=0' in last(out_b), f'the banned player has left the others\' view ({last(out_b)})')
             ann = players['ann']
             check(ann['call']('POST', 'ticket', json.dumps({'player': ann['account']})).returncode == 3, 'the banned player\'s launcher gets no ticket')
             check(ann['call']('POST', 'relay-token', json.dumps({'player': ann['account']})).returncode == 3, '... and no relay token')
-            check(admin('unban', players['ann']['id']).returncode == 0, 'coop-admin lifts the ban')
+            check(admin('unban', players['ann']['id']).returncode == 0, 'openstrand-admin lifts the ban')
             check(ann['call']('POST', 'ticket', json.dumps({'player': ann['account']})).returncode == 0, 'then her launcher gets a ticket again')
             kicked = admin('kick', players['bea']['id'])
-            check(kicked.returncode == 0 and json.loads(kicked.stdout).get('ended', 0) >= 1, f'coop-admin kicks a player ({kicked.stdout.strip()})')
+            check(kicked.returncode == 0 and json.loads(kicked.stdout).get('ended', 0) >= 1, f'openstrand-admin kicks a player ({kicked.stdout.strip()})')
             c = stand_in(players['bea'], 3); swarms.append(c)
             out_c = c.communicate(timeout=30)[0]
             check(c.returncode != 0, f'the kicked player\'s relay token no longer works ({last(out_c)})')
-            check(admin('policy').returncode == 0 and admin('review').returncode == 0, 'coop-admin reads the rules and the review list')
+            check(admin('policy').returncode == 0 and admin('review').returncode == 0, 'openstrand-admin reads the rules and the review list')
         finally:
             for s in swarms:
                 if s.poll() is None: s.kill()
@@ -175,6 +212,17 @@ def main():
         world = (d / 'world.json').read_text()
         check('7656119' not in world and '7656119' not in log, 'no Steam id in the world file or the log')
         check('relay: player' in log, 'the server log records relay joins (on the server only)')
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        failed = migration(HERE / 'install.sh', d)
+        check(failed is None, f'a server installed under the earlier name is taken over ({failed})')
+        source = (HERE / 'install.sh').read_text()
+        for what, before, after in (('loses the world', 'then mv "$OLD_STATE" "$STATE"; fi', 'then mkdir -p "$STATE"; rm -rf "$OLD_STATE"; fi'),
+                                    ('moves into an existing place', '[ -d "$OLD_STATE" ] && [ -e "$STATE" ]', 'false')):
+            if source.count(before) != 1:
+                check(False, f'install.sh mutant drift: {what}'); continue
+            mutant = d / 'install-mutant.sh'; mutant.write_text(source.replace(before, after))
+            check(migration(mutant, d) is not None, f'a move that {what} is caught (mutant)')
     if failures: print(f'{len(failures)} deployment checks failed'); sys.exit(1)
     print('deployment smoke: ok')
 

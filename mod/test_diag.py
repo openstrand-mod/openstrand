@@ -27,7 +27,7 @@ def main():
             logs = []
             for name, slot in [('Ann', 0), ('Bob', 1)]:
                 os.environ['XDG_STATE_HOME'] = str(root / ('state-' + name))
-                logs.append(root / ('state-' + name) / 'DeathStrandingCoop' / 'logs')
+                logs.append(root / ('state-' + name) / 'OpenStrand' / 'logs')
                 games.append(Game(folder, 'build/fake.so', name, (10 + slot * 4, 20, 30),
                                   partner=('host' if slot == 0 else 'client', slot), others=0,
                                   extra={'virtual_pad': True}))

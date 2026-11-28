@@ -1,6 +1,6 @@
 """A route challenge started together (docs/reference/features/route-challenges.md, "Starting together"), in the fake
 world through the real server: four copies of the real mod (fake.so) in group play with route_together and the real
-coop-world. Ann and Bob stand at the start of the same challenge, Cee a few metres away with another challenge, Dee
+openstrand-server. Ann and Bob stand at the start of the same challenge, Cee a few metres away with another challenge, Dee
 300 m off with the same one. Ann's K: her game asks the relay for a start (RaceStart), the relay answers RaceGo to
 her and the players near at once; Ann's and Bob's games count down in the info log ("You start ... together in 5 s.",
 "Ann starts ... together in 5 s.", ..., "Go!") and start their runs at the same moment (their clocks within 300 ms of
@@ -63,7 +63,7 @@ def together(library,world):
         other,_=make_route('Other',[(0,5,0),(0,5,30),(0,5,60)])
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             for name,at,player,challenge in [('Ann',(0,0,5),1,line),('Bob',(3,0,5),2,line),('Cee',(2,3,5),3,other),('Dee',(0,300,5),4,line)]:
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'notices':True,'route':challenge,'route_together':True}))
@@ -112,7 +112,7 @@ def together(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--data',str(root/'world.json')],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         try:
             seen=[server.stdout.readline() for _ in range(2)]   # a world file is loaded first ("world loaded: ...")
-            oracle(any('listening' in l for l in seen),('coop-world did not start again',seen))
+            oracle(any('listening' in l for l in seen),('openstrand-server did not start again',seen))
             def coop(call,body):
                 req=urllib.request.Request(f'http://127.0.0.1:{port}/coop/{call}',data=json.dumps(body).encode(),method='POST',headers={'Content-Type':'application/json'})
                 with urllib.request.urlopen(req,timeout=5) as r:return json.loads(r.read())
@@ -134,4 +134,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-route-together.so'),'together'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-route-together.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-route-together.so')
-        print('A route challenge started together (fake world through coop-world): one countdown, one moment, the near players with the same challenge only; results counted')
+        print('A route challenge started together (fake world through openstrand-server): one countdown, one moment, the near players with the same challenge only; results counted')

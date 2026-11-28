@@ -43,7 +43,7 @@ build/contracts-test: contracts_test.cpp contracts.h front.cpp front.h $(API) $(
 	$(CXX) $(FLAGS) contracts_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Everything built from world.h or world.cpp is built again when a store it includes changes (world.cpp includes the
 # footpaths' logic, footpaths.h, and its part of the World, footpaths_world.h; world.h the together store, together.h).
-build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test build/together-test build/vehicles-test build/fast-timers-test: fast_timers.h lockers.h contracts.h lostcargo.h wasted.h handover.h footpaths.h footpaths_world.h rankings.h together.h
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/openstrand-server build/openstrand-server-linux build/openstrand-server.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test build/together-test build/vehicles-test build/fast-timers-test: fast_timers.h lockers.h contracts.h lostcargo.h wasted.h handover.h footpaths.h footpaths_world.h rankings.h together.h
 # Builder names (README "Builder names"): display names, the label lookup gives, the home in exports.
 build/names-test: names_test.cpp world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) names_test.cpp world.cpp stats.cpp collections.cpp collection.cpp -o $@
@@ -134,15 +134,15 @@ SERVER_SOURCES := main.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_event
 ZIPLINES := ../mod/zipline_levels.cpp ../mod/ziplines.cpp ../mod/groupevents.cpp ../mod/own_strand.cpp ../mod/structures.cpp ../mod/discovery.cpp
 build/ziplines-test: ziplines_test.cpp $(ZIPLINES) ../mod/zipline_levels.h ../mod/ziplines.h ../mod/ziplines_fixture.h ../mod/groupevents.h ../mod/own_strand.h ../mod/structures.h ../mod/discovery.h front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) ziplines_test.cpp $(ZIPLINES) front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
-build/coop-world: $(SERVER) | build
+build/openstrand-server: $(SERVER) | build
 	$(CXX) $(FLAGS) $(SERVER_SOURCES) -o $@
 # The server for a rented Linux machine (../deploy/vps/README.md): x86_64, linked statically so it needs nothing of
 # the machine's libraries and runs on any recent Debian or Ubuntu. Built on the development PC, copied by deploy.sh.
-build/coop-world-linux: $(SERVER) | build
+build/openstrand-server-linux: $(SERVER) | build
 	$(CXX) $(FLAGS) -static -static-libgcc -static-libstdc++ $(SERVER_SOURCES) -o $@
-linux: build/coop-world-linux
+linux: build/openstrand-server-linux
 # WORLD_VERSION_RES: the release's VERSIONINFO resource object (tools/release.sh), empty otherwise.
-build/coop-world.exe: $(SERVER) | build
+build/openstrand-server.exe: $(SERVER) | build
 	$(MINGW) $(WINFLAGS) $(SERVER_SOURCES) $(WORLD_VERSION_RES) -o $@ -lws2_32 -lbcrypt
 # The swarm of stand-in players (mod/swarm.cpp) talks to the built server over real sockets.
 ../mod/build/coop-swarm: FORCE
@@ -164,7 +164,7 @@ FORCE:
 build/link-events-test: link_events_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) link_events_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 
-test: board-test build/swarm-test build/ziplines-test build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/wasted-test build/lockers-test build/contracts-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/vehicles-test build/together-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/jobs-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
+test: board-test build/swarm-test build/ziplines-test build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/wasted-test build/lockers-test build/contracts-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/vehicles-test build/together-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/jobs-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/openstrand-server ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
 	./build/swarm-test --players 10 --seconds 20
 	./build/ziplines-test
 	./build/dashboard-test
@@ -204,25 +204,25 @@ test: board-test build/swarm-test build/ziplines-test build/link-events-test bui
 	./build/broadcast-test
 	./build/fight-test
 	./build/presence-test
-	python3 -B test_dashboard.py build/coop-world
+	python3 -B test_dashboard.py build/openstrand-server
 	@if command -v node >/dev/null 2>&1; then node test_dashboard_ui.js; else echo "node not found: dashboard page logic check skipped"; fi
 	./build/link-events-test
 	./build/link-signals-test
-	python3 -B test_server.py build/coop-world
-	python3 -B test_link.py build/coop-world
-	python3 -B test_names.py build/coop-world
-	python3 -B test_relay.py build/coop-world ../mod/build/coop-swarm
-	python3 -B test_broadcast.py build/coop-world ../mod/build/coop-swarm
-	python3 -B test_presence.py build/coop-world ../mod/build/coop-swarm
-	python3 -B test_link_events.py build/coop-world ../mod/build/coop-swarm
-	python3 -B test_limits.py build/coop-world
-	python3 -B test_challenges.py build/coop-world
-	python3 -B test_jobs.py build/coop-world
-	python3 -B test_collections.py build/coop-world
-	python3 -B test_travel.py build/coop-world
-	python3 -B test_contracts.py build/coop-world
+	python3 -B test_server.py build/openstrand-server
+	python3 -B test_link.py build/openstrand-server
+	python3 -B test_names.py build/openstrand-server
+	python3 -B test_relay.py build/openstrand-server ../mod/build/coop-swarm
+	python3 -B test_broadcast.py build/openstrand-server ../mod/build/coop-swarm
+	python3 -B test_presence.py build/openstrand-server ../mod/build/coop-swarm
+	python3 -B test_link_events.py build/openstrand-server ../mod/build/coop-swarm
+	python3 -B test_limits.py build/openstrand-server
+	python3 -B test_challenges.py build/openstrand-server
+	python3 -B test_jobs.py build/openstrand-server
+	python3 -B test_collections.py build/openstrand-server
+	python3 -B test_travel.py build/openstrand-server
+	python3 -B test_contracts.py build/openstrand-server
 	python3 -B test_mutants.py
-all: build/coop-world.exe
+all: build/openstrand-server.exe
 clean:
 	rm -rf build
 .PHONY: test all clean linux FORCE
@@ -248,8 +248,8 @@ build/voice-test: voice_test.cpp voice.cpp voice.h relay.cpp relay.h ../launcher
 voice-test: build/voice-test
 	./build/voice-test
 	python3 -B ../mod/mutants.py --sources "voice_test.cpp voice.cpp relay.cpp" --prefix build/mutant-voice- VOICE_RADIUS VOICE_ECHO VOICE_STALE VOICE_AUTH VOICE_RATE VOICE_HIDDEN VOICE_POLICY VOICE_POSITION VOICE_EPOCH VOICE_ENDPOINT && echo KILLED 10 voice relay mutants
-voice-socket-test: build/coop-world
-	python3 -B test_voice.py build/coop-world
+voice-socket-test: build/openstrand-server
+	python3 -B test_voice.py build/openstrand-server
 test: voice-test voice-socket-test
 .PHONY: voice-test voice-socket-test
 
@@ -287,7 +287,7 @@ colours-test: build/colours-test
 .PHONY: colours-test
 test: colours-test
 
-build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe: colours.h
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/openstrand-server build/openstrand-server-linux build/openstrand-server.exe: colours.h
 
 FIGHT_LINK_SOURCES = fight_link_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp ../mod/fights.cpp ../mod/bts.cpp ../mod/discovery.cpp
 build/fight-link-test: $(FIGHT_LINK_SOURCES) presence_test.cpp $(RELAY) $(PLAYER) ../mod/fights.h | build
@@ -305,8 +305,8 @@ build/rankings-test: $(RANKINGS_SOURCES) $(API) rankings.h stats.h world.h front
 rankings-test: build/rankings-test
 	./build/rankings-test
 	MUTANT_JOBS=$${MUTANT_JOBS:-2} python3 -B ../mod/mutants.py --sources "$(RANKINGS_SOURCES)" --prefix build/mutant-ranking- RANKING_SEASON RANKING_BEST RANKING_ORDER RANKING_OWN RANKING_SAVE RANKING_POLICY RANKING_NAMES RANKING_MEDALS_EMPTY && echo KILLED 8 ranking mutants
-rankings-socket-test: build/coop-world
-	python3 -B test_rankings.py build/coop-world
+rankings-socket-test: build/openstrand-server
+	python3 -B test_rankings.py build/openstrand-server
 test: rankings-test rankings-socket-test
 .PHONY: rankings-test rankings-socket-test
 
@@ -332,8 +332,8 @@ jobs-test: build/jobs-test
 # The jobs mutants alone (test_mutants.py runs them with every other family in `make test`).
 jobs-mutants:
 	python3 -B test_mutants.py jobs_test.cpp
-jobs-socket-test: build/coop-world
-	python3 -B test_jobs.py build/coop-world
+jobs-socket-test: build/openstrand-server
+	python3 -B test_jobs.py build/openstrand-server
 .PHONY: jobs-test jobs-mutants jobs-socket-test
 
 # Focused coverage for the job-like endpoint's optional, strictly boolean liked state.

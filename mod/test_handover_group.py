@@ -1,5 +1,5 @@
 """Cargo handed to another player (group_handover), in the fake world through the real server: four copies of the real
-mod (fake.so, each with a log folder of its own) on the real coop-world's relay (broadcast) and its `/coop/handover`
+mod (fake.so, each with a log folder of its own) on the real openstrand-server's relay (broadcast) and its `/coop/handover`
 with the notice tokens this test takes. Ann carries a crate and an order's case; Bob stands 3 m from her, Cee 6 m, Dee
 far away with a crate of his own. Ann's H: the crate is offered to Bob (the nearest within 4 m), his info log says so,
 Cee's does not. Bob's H: the crate leaves Ann's load and is set down at Bob's feet, once (the fake porters' loads, read from the processes); Ann's info log
@@ -142,4 +142,4 @@ if __name__=='__main__':
             r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-handover-group.so'),prop],capture_output=True,text=True,timeout=300)
             assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-handover-group.so',prop,r.returncode,r.stderr[-800:])
             print('KILLED fake-handover-group.so',prop)
-        print('Cargo handed over in group play (fake world through coop-world): offered to the nearest, taken once, the order case kept, nobody far; a ladder handed over, an item kept')
+        print('Cargo handed over in group play (fake world through openstrand-server): offered to the nearest, taken once, the order case kept, nobody far; a ladder handed over, an item kept')

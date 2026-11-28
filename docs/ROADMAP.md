@@ -39,8 +39,8 @@ Set on 2026-11-16, extended on 2026-11-23 and 2026-11-28. OpenStrand has two par
 
 Done:
 
-- **(owner)** Rent the test server and deploy the OpenStrand server with `deploy/vps`. First run 2026-11-18: two PCs
-  on one home network joined over the internet and met through the relay (24 ms round trip); F2 marks reached the
+- **(owner)** Rent the test server and deploy `openstrand-server` with `deploy/vps`. First run 2026-11-18: two PCs on one
+  home network joined over the internet and met through the relay (24 ms round trip); F2 marks reached the
   server's log.
 - **(owner)** Publish `v0.1.0-alpha.1` as a GitHub pre-release (2026-11-18).
 - Other players' gear and carried cargo in group play; no Odradek arm left floating near a hidden player. Both ship
@@ -99,7 +99,6 @@ Not features:
   players come from the EU) and a way to have data removed.
 - **(owner)** Consider how the game's publisher may view a public service: free, no game files or assets, never on
   the publisher's servers.
-- The new names in the programs: `openstrand-server` for `coop-world`, and the installer and launcher names.
 - Developers who test the player build on the same PC as the lab copies must remove it before lab deploys.
 
 ## Later

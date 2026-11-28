@@ -1,11 +1,11 @@
 """Identity keys over real sockets, game-free: the launcher's core (the functions its --dev-direct --dev-start
---group-host and --group-join paths run, with --prepare-only stopping before a game) against the built coop-world on
+--group-host and --group-join paths run, with --prepare-only stopping before a game) against the built openstrand-server on
 loopback. The host's server is started with the command line the launcher makes for public rules (with the host's key
 as the owner's); the host's game and a joiner's are given a sign-in ticket and a relay token; both sign in with them
 as the accounts of their keys; nothing signs in by a name or a Steam ticket; an unsigned call, a call signed by another
 key, a call sent twice or changed after signing are refused; the owner's calls take the host's key only; and the relay
 answers a HELLO with the player's token for his own id, and nothing with the group's key or another id. Arguments: the
-launcher's test program, coop-world."""
+launcher's test program, openstrand-server."""
 import http.client,json,os,socket,struct,subprocess,sys,tempfile
 helper,world=sys.argv[1:3]
 def check(ok,what):

@@ -51,7 +51,7 @@ read `jobdoc` (puppet.cargo, stamped; `puppet_probe`; refused in a release build
 document's own), `digest` (the rules digest of the document read back; `null` when it cannot be read), `tier`, and
 `doc`, the canonical document itself (`null` when it cannot be written; its places are presence axes, `[x, height,
 z]`); `mod/labreads_test.cpp` checks it over a real draft (mutant `JOBDOC_FORMAT`). Tests:
-`make -C mod jobeditor-test` (four mutants), `mod/test_strandbox_world.py` (the fake world through `coop-world`:
+`make -C mod jobeditor-test` (four mutants), `mod/test_strandbox_world.py` (the fake world through `openstrand-server`:
 opened from the debug menu, a line walked, checkpoints, an area with a message, a MULE trap, save, copy, dry run to the
 finish, publish; off without `strandbox`, with a mutant build), the config's default in `mod/unit.cpp` (mutant
 `CONFIG_STRANDBOX_DEFAULT_ON`).

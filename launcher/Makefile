@@ -15,14 +15,14 @@ SRC = jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.cpp group_features.cpp inst
 HEADERS = jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h launch_win.h firewall_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h vendor/coop_discover.h vendor/coop_discover_win.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
-all: build/deathstranding-coop.exe build/net-fixture.exe build/discover-win-test.exe
+all: build/openstrand.exe build/net-fixture.exe build/discover-win-test.exe
 build:
 	mkdir -p build
 build/version.rc: FORCE | build
-	python3 -B ../tools/versioninfo.py "$(VERSION)" deathstranding-coop.exe "Death Stranding Co-op launcher" $@
+	python3 -B ../tools/versioninfo.py "$(VERSION)" openstrand.exe "OpenStrand launcher" $@
 VOICE_SRC = voice.cpp voice_client.cpp
 VOICE_HEADERS = voice.h voice_wire.h voice_client.h voice_wasapi_win.h ../vendor/g711/g711.h
-build/deathstranding-coop.exe: main.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
+build/openstrand.exe: main.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
 	$(WINDRES) launcher.rc -o build/launcher-res.o
 	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) voice_wasapi_win.cpp build/launcher-res.o -o $@ -lcomctl32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt
 build/core-test: core_test.cpp $(SRC) $(HEADERS) ../world/signatures.cpp ../world/signatures.h | build
@@ -57,19 +57,19 @@ jobs-test: build/jobs-test
 test: jobs-test
 .PHONY: jobs-test
 # Group play over real sockets: the launcher's server command line with the built server and stand-in players.
-../world/build/coop-world: FORCE
-	$(MAKE) -C ../world build/coop-world
+../world/build/openstrand-server: FORCE
+	$(MAKE) -C ../world build/openstrand-server
 ../mod/build/coop-swarm: FORCE
 	$(MAKE) -C ../mod build/coop-swarm
 FORCE:
-test: build/core-test build/install-test build/saves-test build/testsaves-test build/invite-test build/discover-test ../world/build/coop-world ../mod/build/coop-swarm
+test: build/core-test build/install-test build/saves-test build/testsaves-test build/invite-test build/discover-test ../world/build/openstrand-server ../mod/build/coop-swarm
 	python3 -B test_core.py
 	$(MAKE) challenges-test
 	python3 -B test_testsaves.py build/testsaves-test
-	python3 -B test_group.py build/core-test ../world/build/coop-world ../mod/build/coop-swarm
-	python3 -B test_identity.py build/core-test ../world/build/coop-world
-	python3 -B test_owner.py build/core-test ../world/build/coop-world
-	python3 -B test_collections.py build/core-test ../world/build/coop-world
+	python3 -B test_group.py build/core-test ../world/build/openstrand-server ../mod/build/coop-swarm
+	python3 -B test_identity.py build/core-test ../world/build/openstrand-server
+	python3 -B test_owner.py build/core-test ../world/build/openstrand-server
+	python3 -B test_collections.py build/core-test ../world/build/openstrand-server
 	./build/invite-test 20000
 	./build/discover-test 10000
 	python3 -B test_mutants.py
@@ -82,7 +82,7 @@ build/discover-win-test.exe: vendor/tests/coop_discover_win_test.c $(HEADERS) | 
 	x86_64-w64-mingw32-gcc -std=c99 -O1 -Wall -Wextra -Ivendor $< -o $@ -lws2_32 -liphlpapi
 
 # Proximity voice: pure codec, PTT/VAD, anti-aliased resampler, clock sync, bounded jitter/mixing,
-# MinGW cross-compilation of the WASAPI adapter, mutants and real-socket loopback test against coop-world.
+# MinGW cross-compilation of the WASAPI adapter, mutants and real-socket loopback test against openstrand-server.
 build/voice-test: voice_test.cpp voice.cpp voice.h voice_wire.h ../vendor/g711/g711.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror voice_test.cpp voice.cpp -o $@
 build/voice-client-test: voice_client_test.cpp $(VOICE_SRC) voice.h voice_wire.h voice_client.h ../vendor/g711/g711.h | build
@@ -93,10 +93,10 @@ build/voice_client.o: voice_client.cpp voice_client.h voice.h voice_wire.h ../ve
 	$(CXX) $(FLAGS) -Werror -c voice_client.cpp -o $@
 build/voice_wasapi_win.o: voice_wasapi_win.cpp voice_wasapi_win.h voice_client.h voice.h voice_wire.h | build
 	$(CXX) $(FLAGS) -Werror -c voice_wasapi_win.cpp -o $@
-voice-test: build/voice-test build/voice-client-test build/voice.o build/voice_client.o build/voice_wasapi_win.o ../world/build/coop-world
+voice-test: build/voice-test build/voice-client-test build/voice.o build/voice_client.o build/voice_wasapi_win.o ../world/build/openstrand-server
 	./build/voice-test
 	./build/voice-client-test
-	python3 -B test_voice_client.py build/voice-client-test ../world/build/coop-world
+	python3 -B test_voice_client.py build/voice-client-test ../world/build/openstrand-server
 	python3 -B ../mod/mutants.py --sources "voice_test.cpp voice.cpp" --prefix build/mutant-voice- VOICE_JITTER_STALE VOICE_JITTER_CAP VOICE_JITTER_REPLAY VOICE_MUTE VOICE_WIRE_LENGTH && echo KILLED 5 voice launcher mutants
 	python3 -B ../mod/mutants.py --sources "voice_client_test.cpp voice_client.cpp voice.cpp" --prefix build/mutant-voice-client- VOICE_OPTIN VOICE_SERVER_OFF VOICE_SETTINGS_DEFAULT VOICE_ANTIALIAS VOICE_RESET_BACKLOG VOICE_CLIENT_SOURCE VOICE_CLIENT_TIMEOUT VOICE_VOLUME VOICE_RENDER_UNDERRUN && echo KILLED 9 voice client mutants
 test: voice-test
@@ -109,8 +109,8 @@ build/jobboard-test: $(JOBBOARD_TEST_SRC) $(HEADERS) | build
 jobboard-unit-test: build/jobboard-test
 	./build/jobboard-test
 	python3 -B ../mod/mutants.py --sources "$(JOBBOARD_TEST_SRC)" --prefix build/mutant-jobboard- JOBS_POLICY_TIER JOBS_POLICY_SAVES JOBS_POLICY_FALLBACK JOBS_POLICY_HOSTILE JOBS_MODE JOBS_PASTE_CHECK JOBS_LIST_CHECK JOBS_DETAIL_CHECK JOBS_LIKE_REPLY JOBS_QUEUE_SERVER JOBS_QUEUE_DROPPED JOBS_QUEUE_OPTIN JOBS_FILTER JOBS_LIKE_AUTH JOBS_QUEUE_CONSUME && echo KILLED 15 launcher job board mutants
-jobboard-socket-test: build/jobboard-test ../world/build/coop-world
-	python3 -B test_jobboard.py build/jobboard-test ../world/build/coop-world
+jobboard-socket-test: build/jobboard-test ../world/build/openstrand-server
+	python3 -B test_jobboard.py build/jobboard-test ../world/build/openstrand-server
 jobboard-test: jobboard-unit-test jobboard-socket-test
 test: jobboard-test
 .PHONY: jobboard-test jobboard-unit-test jobboard-socket-test

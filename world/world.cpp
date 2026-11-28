@@ -1338,7 +1338,7 @@ std::string World::importedId(char type,const std::pair<std::string,std::string>
 #endif
 }
 ImportResult World::importObjects(const json::Value& document,const Filter& f,bool prune,int64_t now){
-    if(!document.isObject()||document.get("format").integer()!=1||document.get("kind").string()!=DocumentKind)bad("import: not an export of coop-world objects (format 1)");
+    if(!document.isObject()||document.get("format").integer()!=1||document.get("kind").string()!=DocumentKind)bad("import: not an export of OpenStrand server objects (format 1)");
     if(!document.get("server").isString()||!document.get("objects").isArray())bad("import: no server id or no object list");
     std::vector<Shared> list;
     for(auto& v:document.get("objects").items()){
@@ -1682,7 +1682,7 @@ std::string World::shareAfterOffer() const {
 void World::setPlayer(const std::string& id,const std::string& keyValue){
     std::lock_guard<std::mutex> g(lock_);
     Player* p=nullptr;for(auto& q:players_)if(q.second.id==id)p=&q.second;
-    if(!p)bad("no player "+id+" on this server (coop-world players lists them)");
+    if(!p)bad("no player "+id+" on this server (openstrand-server players lists them)");
     auto eq=keyValue.find('=');if(eq==std::string::npos)bad("'"+keyValue+"' is not KEY=VALUE");
     const std::string key=trim(keyValue.substr(0,eq)),value=trim(keyValue.substr(eq+1));
     if(key=="offer_builds"&&oneOf(value,{"yes","no","ask","default"}))p->offerBuilds=value=="default"?"":value;
@@ -1717,7 +1717,7 @@ size_t World::kickLocked(Player& p){
 size_t World::kick(const std::string& id){
     std::lock_guard<std::mutex> g(lock_);
     for(auto& q:players_)if(q.second.id==id){size_t n=kickLocked(q.second);note(id+" kicked: "+std::to_string(n)+" sessions and passes ended");return n;}
-    bad("no player "+id+" on this server (coop-world players lists them)");return 0;
+    bad("no player "+id+" on this server (openstrand-server players lists them)");return 0;
 }
 void World::ban(const std::string& id,bool yes){setPlayer(id,std::string("banned=")+(yes?"yes":"no"));}
 bool World::banned(const std::string& account) const {
@@ -1747,10 +1747,10 @@ std::vector<World::Waiting> World::waiting() const {
 size_t World::review(const std::string& object,bool accept){
     std::lock_guard<std::mutex> g(lock_);
     auto found=objects_.find(object);
-    if(found==objects_.end()||(found->second.share!="review"&&found->second.share!="held"))bad("review: "+object+" does not wait for the owner and is not held (coop-world review lists what does)");
+    if(found==objects_.end()||(found->second.share!="review"&&found->second.share!="held"))bad("review: "+object+" does not wait for the owner and is not held (openstrand-server review lists what does)");
     Object& o=found->second;
     if(accept&&o.share=="held"){
-        if(o.heldAsk)bad("review: "+object+" waits for its builder's answer first (coop-world offer)");
+        if(o.heldAsk)bad("review: "+object+" waits for its builder's answer first (openstrand-server offer)");
         const Player* p=playerById(o.creator);if(!p)bad("review: "+object+" has no builder here");
         std::string why=blocked(*p,false);
 #ifdef MUTANT_POLICY_HELD_RELEASE
@@ -1770,7 +1770,7 @@ size_t World::review(const std::string& object,bool accept){
 }
 size_t World::reviewPlayer(const std::string& player){
     std::lock_guard<std::mutex> g(lock_);
-    if(!playerById(player))bad("no player "+player+" on this server (coop-world players lists them)");
+    if(!playerById(player))bad("no player "+player+" on this server (openstrand-server players lists them)");
     const Player* p=playerById(player);size_t n=0;
     for(auto& o:objects_){
         Object& ob=o.second;if(ob.creator!=player)continue;
@@ -1803,7 +1803,7 @@ World::Object& World::ownObject(const std::string& player,const std::string& obj
 size_t World::offer(const std::string& player,const std::string& object,bool yes){
     std::lock_guard<std::mutex> g(lock_);
     const Player* p=playerById(player);
-    if(!p)bad("no player "+player+" on this server (coop-world players lists them)");
+    if(!p)bad("no player "+player+" on this server (openstrand-server players lists them)");
     std::vector<Object*> list;
     if(!object.empty()){Object& o=ownObject(player,object);if(o.share!="ask"&&o.share!="held")bad(object+" does not wait for its builder's answer and is not held");list.push_back(&o);}
     else for(auto& o:objects_)if(o.second.creator==player&&(o.second.share=="ask"||o.second.share=="held"))list.push_back(&o.second);
@@ -1830,7 +1830,7 @@ size_t World::offer(const std::string& player,const std::string& object,bool yes
 World::Withdrawn World::withdraw(const std::string& player,const std::string& object){
     std::lock_guard<std::mutex> g(lock_);
     const Player* p=playerById(player);
-    if(!p)bad("no player "+player+" on this server (coop-world players lists them)");
+    if(!p)bad("no player "+player+" on this server (openstrand-server players lists them)");
     std::vector<std::string> ids;
     if(!object.empty())ids.push_back(ownObject(player,object).id);
     else for(auto& o:objects_)if(o.second.creator==player&&o.second.originServer.empty()&&!o.second.remnant)ids.push_back(o.first);
@@ -1877,7 +1877,7 @@ size_t World::removePlayer(const std::string& id){
 #ifdef MUTANT_POLICY_REMOVE_PLAYER_OTHERS
     for(auto& o:objects_)if(fromServers.count(o.second.originServer))gone.insert(o.first);
 #endif
-    if(gone.empty()&&!playerById(id))bad("no player or builder "+id+" here (coop-world players lists them)");
+    if(gone.empty()&&!playerById(id))bad("no player or builder "+id+" here (openstrand-server players lists them)");
     for(auto& k:gone){auto& o=objects_[k];if(!o.originServer.empty())byOrigin_.erase({o.originServer,o.originId});dropped(k);objects_.erase(k);}
     likes_.erase(std::remove_if(likes_.begin(),likes_.end(),[&](const Like& l){return gone.count(l.object)>0;}),likes_.end());
     if(!gone.empty()){dirty_=true;++changes_;note("removed "+std::to_string(gone.size())+" objects of "+id);}

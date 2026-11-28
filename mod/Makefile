@@ -296,14 +296,14 @@ build/fake-death-pose-off.so: $(SRC) $(HEADERS) | build
 build/fake-photo-hides.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_PHOTO_HIDES -fPIC -shared $(SRC) -o $@
 # The real server (Linux build) for the broadcast fake-world test.
-../world/build/coop-world: FORCE
-	$(MAKE) -C ../world build/coop-world
+../world/build/openstrand-server: FORCE
+	$(MAKE) -C ../world build/openstrand-server
 FORCE:
 build/unit: unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp $(HEADERS) | build
 	$(CXX) $(FLAGS) unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
 host: identity build/mod.so build/mod-no-build.so build/mod-no-interpolation.so build/mod_probe build/unit
 # What the recipe below and the tool and fake-world tests at the end of this file need.
-TEST_INPUTS = board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-others-to-partner.so build/fake-others-no-relay.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-relay-mode.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-vehicleload-group.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/coop-world
+TEST_INPUTS = board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-others-to-partner.so build/fake-others-no-relay.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-relay-mode.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-vehicleload-group.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/openstrand-server
 .PHONY: unit-test
 unit-test: $(TEST_INPUTS)
 	./build/unit
@@ -934,8 +934,8 @@ $(FIGHT_GROUP_FAKES): build/fight-fakes.stamp
 build/fight-fakes.stamp: $(SRC) $(HEADERS) build_fight_fakes.py build/fake.so
 	python3 -B build_fight_fakes.py
 	touch $@
-fights-group-test: build/fake.so $(FIGHT_GROUP_FAKES) ../world/build/coop-world
-	MUTANT_JOBS=$${MUTANT_JOBS:-2} python3 -B test_fights_group.py ../world/build/coop-world
+fights-group-test: build/fake.so $(FIGHT_GROUP_FAKES) ../world/build/openstrand-server
+	MUTANT_JOBS=$${MUTANT_JOBS:-2} python3 -B test_fights_group.py ../world/build/openstrand-server
 .PHONY: fights-group-test
 test: fights-group-test
 
@@ -1043,14 +1043,14 @@ build/fake-hostile-battery-stamina.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_HOSTILE_BATTERY_STAMINA -fPIC -shared $(SRC) -o $@
 build/fake-arena-lost.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_ARENA_LOST -fPIC -shared $(SRC) -o $@
-jobs-world-test: build/fake.so build/fake-arena-trap-offered.so build/fake-arena-lost.so build/fake-job-signals.so build/fake-job-visit-ungated.so build/fake-job-visit-end-refused.so build/fake-hostile-battery-stamina.so ../world/build/coop-world
-	python3 -B test_jobs_world.py ../world/build/coop-world
+jobs-world-test: build/fake.so build/fake-arena-trap-offered.so build/fake-arena-lost.so build/fake-job-signals.so build/fake-job-visit-ungated.so build/fake-job-visit-end-refused.so build/fake-hostile-battery-stamina.so ../world/build/openstrand-server
+	python3 -B test_jobs_world.py ../world/build/openstrand-server
 .PHONY: jobs-world-test
 test: jobs-world-test
 # Hostile mode alone in the fake world (the property `hostile` and its mutant: a battery drain that takes stamina).
-hostile-world-test: build/fake.so build/fake-hostile-battery-stamina.so ../world/build/coop-world
-	python3 -B test_jobs_world.py ../world/build/coop-world build/fake.so hostile
-	python3 -B test_jobs_world.py ../world/build/coop-world build/fake-hostile-battery-stamina.so hostile-mutant
+hostile-world-test: build/fake.so build/fake-hostile-battery-stamina.so ../world/build/openstrand-server
+	python3 -B test_jobs_world.py ../world/build/openstrand-server build/fake.so hostile
+	python3 -B test_jobs_world.py ../world/build/openstrand-server build/fake-hostile-battery-stamina.so hostile-mutant
 .PHONY: hostile-world-test
 # Strandbox in the fake world through the real server (test_strandbox_world.py), and its mutants: the editor whatever the
 # config says; its key only beside the debug menu.
@@ -1058,8 +1058,8 @@ build/fake-strandbox-ungated.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_STRANDBOX_UNGATED -fPIC -shared $(SRC) -o $@
 build/fake-strandbox-key-menu.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_STRANDBOX_KEY_MENU -fPIC -shared $(SRC) -o $@
-strandbox-world-test: build/fake.so build/fake-strandbox-ungated.so build/fake-strandbox-key-menu.so ../world/build/coop-world
-	python3 -B test_strandbox_world.py ../world/build/coop-world
+strandbox-world-test: build/fake.so build/fake-strandbox-ungated.so build/fake-strandbox-key-menu.so ../world/build/openstrand-server
+	python3 -B test_strandbox_world.py ../world/build/openstrand-server
 .PHONY: strandbox-world-test
 test: strandbox-world-test
 # New debug actions use fake native callbacks and read-only fake catalogue/facility memory.
@@ -1313,40 +1313,40 @@ $(eval $(call world_test,unittest,-m unittest -q test_game_thread_api test_probe
 $(eval $(call world_test,actor_resource_mutants,test_actor_resource_mutants.py))
 $(eval $(call world_test,others_partner,test_others_partner.py))
 $(eval $(call world_test,others_partner_mutants,test_others_partner_mutants.py))
-$(eval $(call world_test,others_broadcast,test_others_broadcast.py ../world/build/coop-world build/coop-swarm))
-$(eval $(call world_test,bugmark_group,test_bugmark_group.py ../world/build/coop-world build/coop-swarm))
-$(eval $(call world_test,pings_group,test_pings_group.py ../world/build/coop-world))
-$(eval $(call world_test,signals_group,test_signals_group.py ../world/build/coop-world))
-$(eval $(call world_test,handover_group,test_handover_group.py ../world/build/coop-world))
-$(eval $(call world_test,vehicleload_group,test_vehicleload_group.py ../world/build/coop-world))
-$(eval $(call world_test,signs_group,test_signs_group.py ../world/build/coop-world))
-$(eval $(call world_test,rescue_group,test_rescue_group.py ../world/build/coop-world))
-$(eval $(call world_test,pull_free_group,test_pull_free_group.py ../world/build/coop-world))
-$(eval $(call world_test,scan_group,test_scan_group.py ../world/build/coop-world))
-$(eval $(call world_test,together_group,test_together_group.py ../world/build/coop-world))
-$(eval $(call world_test,roster_group,test_roster_group.py ../world/build/coop-world))
-$(eval $(call world_test,carry_group,test_carry_group.py ../world/build/coop-world))
-$(eval $(call world_test,colours_group,test_colours_group.py ../world/build/coop-world))
-$(eval $(call world_test,vehicles_group,test_vehicles_group.py ../world/build/coop-world))
+$(eval $(call world_test,others_broadcast,test_others_broadcast.py ../world/build/openstrand-server build/coop-swarm))
+$(eval $(call world_test,bugmark_group,test_bugmark_group.py ../world/build/openstrand-server build/coop-swarm))
+$(eval $(call world_test,pings_group,test_pings_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,signals_group,test_signals_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,handover_group,test_handover_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,vehicleload_group,test_vehicleload_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,signs_group,test_signs_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,rescue_group,test_rescue_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,pull_free_group,test_pull_free_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,scan_group,test_scan_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,together_group,test_together_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,roster_group,test_roster_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,carry_group,test_carry_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,colours_group,test_colours_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,vehicles_group,test_vehicles_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,route_world,test_route_world.py))
-$(eval $(call world_test,route_together,test_route_together.py ../world/build/coop-world))
-$(eval $(call world_test,strand_notices,test_strand_notices.py ../world/build/coop-world))
-$(eval $(call world_test,lostcargo,test_lostcargo.py ../world/build/coop-world))
-$(eval $(call world_test,fights,test_fights.py ../world/build/coop-world))
-$(eval $(call world_test,storyboss_group,test_storyboss_group.py ../world/build/coop-world))
+$(eval $(call world_test,route_together,test_route_together.py ../world/build/openstrand-server))
+$(eval $(call world_test,strand_notices,test_strand_notices.py ../world/build/openstrand-server))
+$(eval $(call world_test,lostcargo,test_lostcargo.py ../world/build/openstrand-server))
+$(eval $(call world_test,fights,test_fights.py ../world/build/openstrand-server))
+$(eval $(call world_test,storyboss_group,test_storyboss_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,testmode,test_testmode.py))
 $(eval $(call world_test,gestures,test_gestures.py))
 $(eval $(call world_test,board,test_board.py))
 $(eval $(call world_test,serverinfo,test_serverinfo.py))
-$(eval $(call world_test,chat,test_chat.py ../world/build/coop-world))
-$(eval $(call world_test,supply_group,test_supply_group.py ../world/build/coop-world))
-$(eval $(call world_test,mules_group,test_mules_group.py ../world/build/coop-world))
-$(eval $(call world_test,wear_group,test_wear_group.py ../world/build/coop-world))
-$(eval $(call world_test,ziplines_world,test_ziplines_world.py ../world/build/coop-world))
-$(eval $(call world_test,quickchat,test_quickchat.py ../world/build/coop-world))
-$(eval $(call world_test,map,test_map.py ../world/build/coop-world build/coop-swarm))
-$(eval $(call world_test,footpaths,test_footpaths.py ../world/build/coop-world))
-$(eval $(call world_test,group_markers,test_group_markers.py ../world/build/coop-world))
-$(eval $(call world_test,parked_group,test_parked_group.py ../world/build/coop-world))
-$(eval $(call world_test,spectate_group,test_spectate_group.py ../world/build/coop-world))
-$(eval $(call world_test,death_photo_group,test_death_photo_group.py ../world/build/coop-world))
+$(eval $(call world_test,chat,test_chat.py ../world/build/openstrand-server))
+$(eval $(call world_test,supply_group,test_supply_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,mules_group,test_mules_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,wear_group,test_wear_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,ziplines_world,test_ziplines_world.py ../world/build/openstrand-server))
+$(eval $(call world_test,quickchat,test_quickchat.py ../world/build/openstrand-server))
+$(eval $(call world_test,map,test_map.py ../world/build/openstrand-server build/coop-swarm))
+$(eval $(call world_test,footpaths,test_footpaths.py ../world/build/openstrand-server))
+$(eval $(call world_test,group_markers,test_group_markers.py ../world/build/openstrand-server))
+$(eval $(call world_test,parked_group,test_parked_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,spectate_group,test_spectate_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,death_photo_group,test_death_photo_group.py ../world/build/openstrand-server))

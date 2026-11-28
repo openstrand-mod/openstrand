@@ -1,4 +1,4 @@
-"""The real mod in fake games through coop-world, with enemies off: zipline levels reach a late Net copy,
+"""The real mod in fake games through openstrand-server, with enemies off: zipline levels reach a late Net copy,
 stay out of a save's own zipline, and never echo; missing links become reciprocal and a removed end leaves the list.
 Reads the fake construction state through the C ABI, rather than trusting the log's claims. No Windows programs.
 """

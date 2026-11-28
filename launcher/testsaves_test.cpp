@@ -77,7 +77,7 @@ int main(int argc,char** argv) {
         {"ep1","Episode 1 \xc3\xa9",{{"ep1/manualsave0/checkpoint.dat",A},{"ep1/autosave2/checkpoint.dat",big(3000,4)}}},
         {"late","Late game",{{"late/quicksave1/checkpoint.dat",B}}}};
     const std::string listing=manifest(good);
-    auto packZip=root/"launcher"/"deathstranding-coop-test-saves-0.1.0-alpha.10.zip";zip(packZip,entries(good,listing));
+    auto packZip=root/"launcher"/"openstrand-test-saves-0.1.0-alpha.10.zip";zip(packZip,entries(good,listing));
 
     {   // reading the pack
         auto p=Pack::open(packZip);
@@ -89,8 +89,12 @@ int main(int argc,char** argv) {
         auto q=Pack::open(folder);check(q.sets.size()==2&&q.read(q.sets[0].files[1])==big(3000,4),"reads an extracted pack");
         check(find(root/"launcher")==folder,"an extracted pack in the test-saves folder comes first");
         fs::remove_all(folder);
-        write(root/"launcher"/"deathstranding-coop-test-saves-0.1.0-alpha.9.zip","x");write(root/"launcher"/"other.zip","x");
+        write(root/"launcher"/"openstrand-test-saves-0.1.0-alpha.9.zip","x");write(root/"launcher"/"other.zip","x");
         check(find(root/"launcher")==packZip,"else the newest zip beside the launcher");
+        {auto legacy=root/"legacy"/"deathstranding-coop-test-saves-0.1.1-alpha.1.zip";fs::create_directories(legacy.parent_path());fs::copy_file(packZip,legacy);
+         check(find(legacy.parent_path())==legacy,"a pack under the earlier name is found");
+         write(root/"legacy"/"openstrand-test-saves-0.1.0-alpha.2.zip","x");check(find(legacy.parent_path())==legacy,"the newest version wins whatever its name");
+         write(root/"legacy"/"openstrand-test-saves-0.2.0.zip","x");check(find(legacy.parent_path())==root/"legacy"/"openstrand-test-saves-0.2.0.zip","a newer pack under the new name wins");}
         check(!find(root/"empty"),"no pack, nothing found");
         auto l=listCommand(packZip);check(l.code==ExitOk&&l.message=="ep1\tEpisode 1 \xc3\xa9\nlate\tLate game\n","lists ids and titles");
         check(listCommand(std::nullopt).code==ExitPack&&listCommand(root/"none.zip").code==ExitPack,"a missing pack is exit 3");
@@ -124,7 +128,7 @@ int main(int argc,char** argv) {
     }
 
     // using a set: the co-op data and the ordinary saves, as on a player's PC
-    auto data=root/"local"/"DeathStrandingCoop",local=root/"local";
+    auto data=root/"local"/"OpenStrand",local=root/"local";
     auto coop=saves::gameFolder(data/"redirect-data"/"local")/std::to_string(accountB);
     auto ordinary=local/"KojimaProductions"/"DeathStrandingDC"/std::to_string(accountB);
     write(ordinary/"manualsave1"/"checkpoint.dat",A);write(ordinary/"profile"/"profile.dat",Profile);
@@ -204,7 +208,7 @@ int main(int argc,char** argv) {
          check(!repaired(damaged[0],wrong),"a repair whose result is not the known whole file is not made");}
 
         // the co-op accounts as on a player's PC
-        auto d=root/"repair"/"DeathStrandingCoop";auto game=saves::gameFolder(d/"redirect-data"/"local");
+        auto d=root/"repair"/"OpenStrand";auto game=saves::gameFolder(d/"redirect-data"/"local");
         auto mine=game/std::to_string(accountB),other=game/"7",outside=root/"repair-outside";
         write(mine/"manualsave0"/"checkpoint.dat",saves::resign(damaged[2],userB));
         write(mine/"autosave1"/"checkpoint.dat",saves::resign(whole[3],userB));
@@ -239,7 +243,7 @@ int main(int argc,char** argv) {
     if(argc==3) {   // a pack made by tools/make_test_saves.py
         auto made=Pack::open(argv[2]);auto set=made.find("ep1");
         check(set&&set->title=="Episode one"&&set->files.size()==2&&set->files[0].path=="ep1/manualsave0/checkpoint.dat","reads the builder's pack");
-        auto d=root/"made"/"DeathStrandingCoop";
+        auto d=root/"made"/"OpenStrand";
         auto o=useCommand(fs::path(argv[2]),"ep1",d,root/"made",accountB,true,5);
         check(o.code==ExitOk,o.message.c_str());
         auto account=coopAccount(d,root/"made",accountB);

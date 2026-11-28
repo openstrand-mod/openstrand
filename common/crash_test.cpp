@@ -74,7 +74,7 @@ int wmain(int argc,wchar_t** argv)try {
         Require(SetEnvironmentVariableW(L"COOP_MODULE_INSTANCE",L"C:\\ds-fixture-instance")!=0,"set instance");
         Require(diag::DefaultLogsDir()==diag::fs::path(L"C:\\ds-fixture-instance\\logs"),"logs in the co-op folder the proxy names");
         SetEnvironmentVariableW(L"COOP_MODULE_INSTANCE",nullptr);
-        Require(diag::DefaultLogsDir().filename()==L"logs"&&diag::DefaultLogsDir().parent_path().filename()==L"DeathStrandingCoop","logs default to the player's co-op folder");
+        Require(diag::DefaultLogsDir().filename()==L"logs"&&diag::DefaultLogsDir().parent_path().filename()==L"OpenStrand","logs default to the player's co-op folder");
     }
     auto root=diag::fs::temp_directory_path()/(L"ds-crash-fixture-"+std::to_wstring(GetCurrentProcessId()));
     diag::fs::remove_all(root);

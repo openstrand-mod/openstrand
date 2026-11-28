@@ -1,5 +1,5 @@
 """Cargo loaded onto another player's vehicle (group_load), in the fake world through the real server: four copies of
-the real mod (fake.so, each with a log folder of its own) on the real coop-world's relay (broadcast) and its
+the real mod (fake.so, each with a log folder of its own) on the real openstrand-server's relay (broadcast) and its
 `/coop/handover` with the notice tokens this test takes. Bob rides a truck (his sample says so; his own game has its
 carrier); Ann stands next to its side with two crates and an order's case; Cee stands near Ann with nothing to do with
 it; Dee is far away with a crate of his own. Ann's H: a crate is offered to be loaded onto Bob's truck (not handed to Bob,
@@ -103,4 +103,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-vehicleload-group.so'),'load'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-vehicleload-group.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-vehicleload-group.so')
-        print('Cargo loaded onto another player\'s vehicle (fake world through coop-world): loaded once and read back, beside a full truck, nobody else')
+        print('Cargo loaded onto another player\'s vehicle (fake world through openstrand-server): loaded once and read back, beside a full truck, nobody else')

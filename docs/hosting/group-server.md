@@ -1,6 +1,6 @@
 # Hosting a group server
 
-How to run an OpenStrand server (`coop-world`, to be renamed `openstrand-server`) from the launcher or directly on a
+How to run an OpenStrand server (`openstrand-server`) from the launcher or directly on a
 local machine, LAN or VPN. For server hosts.
 
 OpenStrand targets DEATH STRANDING DIRECTOR'S CUT on PC and is not affiliated with its developer or publisher. This
@@ -8,14 +8,14 @@ repository contains no game files.
 
 - [How the server works](#how-the-server-works)
 - [Hosting from the launcher](#hosting-from-the-launcher)
-- [Running `coop-world` directly](#running-coop-world-directly)
+- [Running `openstrand-server` directly](#running-openstrand-server-directly)
 - [Relay options](#relay-options)
 - [Connecting games by hand](#connecting-games-by-hand)
 - [Related documents](#related-documents)
 
 ## How the server works
 
-One `coop-world` process runs two parts on the same network interface:
+One `openstrand-server` process runs two parts on the same network interface:
 
 - **Strand server (HTTP, TCP):** replaces the publisher's online service for structures, signs, likes, roads, shared
   lockers, lost and wasted cargo, footpaths, strand contracts, rankings, collections, route challenges and mod sync
@@ -31,22 +31,22 @@ publicly reachable Linux server, see [Hosting on a rented Linux server](rented-s
 
 ## Hosting from the launcher
 
-The launcher (`deathstranding-coop.exe`) starts and stops `coop-world.exe` for you:
+The launcher (`openstrand.exe`) starts and stops `openstrand-server.exe` for you:
 
 - **Group play (any number of players).** In **Settings**, turn on **Group server**. In **Play**, choose
-  **Host a game**, then **Start group server and play**. The launcher starts `coop-world.exe` with the strand server
+  **Host a game**, then **Start group server and play**. The launcher starts `openstrand-server.exe` with the strand server
   and relay on one port (`49100 + slot`, TCP and UDP), `--bind 0.0.0.0`, one shared key for both `--prefix` and
   `--relay-key`, and `--idle-exit` set to six hours. Send the printed group invite (`DSG-...`) to players who join.
-- **Two-player lobby with shared world (legacy).** Turn on **Shared world** in **Settings** to start `coop-world.exe`
+- **Two-player lobby with shared world (legacy).** Turn on **Shared world** in **Settings** to start `openstrand-server.exe`
   for a two-player lobby session.
 
-Windows Firewall must allow `coop-world.exe` to receive incoming connections on the server's port for both TCP and UDP.
-The launcher keeps the world file (`world.json`) in `world\` inside `%LOCALAPPDATA%\DeathStrandingCoop\`.
+Windows Firewall must allow `openstrand-server.exe` to receive incoming connections on the server's port for both TCP and UDP.
+The launcher keeps the world file (`world.json`) in `world\` inside `%LOCALAPPDATA%\OpenStrand\`.
 
-## Running `coop-world` directly
+## Running `openstrand-server` directly
 
 ```sh
-coop-world --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix SECRET]
+openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix SECRET]
            [--log events.log] [--trace calls.log] [--idle-exit SECONDS]
            [--owner KEY] [--name TEXT] [--max-log-mb 200]
            [--policy friends|solo|public] [--policy-set KEY=VALUE]...
@@ -79,7 +79,7 @@ coop-world --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix SECRET]
 - **`--owner`:** saved with the world; starting with another key replaces it. Signed calls from this key administer
   the running server.
 - **`--name`:** 1–12 characters, at most 16 bytes of UTF-8, no control characters, no space at either end. Saved with
-  the world; set it on a stopped world with `coop-world policy --data world.json --name TEXT`.
+  the world; set it on a stopped world with `openstrand-server policy --data world.json --name TEXT`.
 - **`--test-fast-timers`:** shrinks polling hints, rate windows, cooldowns, relay heartbeats and link intervals for
   automated smokes ([fast timers](../reference/fast-timers.md)).
 
@@ -93,7 +93,7 @@ The UDP relay is off unless `--relay-port` is given. It binds to the same `--bin
 same port number. Beyond loopback, the server refuses to start a relay without `--relay-key` or `--prefix`.
 
 ```sh
-coop-world --port 8089 --relay-port 8090 [--relay-key TEXT]
+openstrand-server --port 8089 --relay-port 8090 [--relay-key TEXT]
            [--relay-enter 150] [--relay-leave 200] [--relay-timeout 10]
            [--relay-players 1024] [--relay-rate 200]
            [--broadcast-full 30] [--broadcast-interval 200] [--broadcast-animation 50]

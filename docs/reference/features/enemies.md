@@ -42,7 +42,7 @@ own ask-again byte (`[[image+0x7bfa148]+0x628]+0x3611`, the byte the game's rese
 fetches the new ones. Before the first write the game's code that reads, clears and sets that byte and reads the state
 is checked byte for byte (`groupfootpaths.h`, `Checked`); nothing is called. Log lines `FOOTPATH`. Tests
 `groupfootpaths_test.cpp` (mutants CODE, STATE, BUSY, FULL, COOLDOWN), `test_footpaths.py` (fake world through the real
-`coop-world`); config mutant CONFIG_GROUP_FOOTPATHS. Built and tested without a game (2026-11-20); not run live. Not in
+`openstrand-server`); config mutant CONFIG_GROUP_FOOTPATHS. Built and tested without a game (2026-11-20); not run live. Not in
 the launcher's group config yet: whether the game draws a received walk is unknown (`game_offsets.md`, "Footpaths: the
 roads porters walk").
 
@@ -127,7 +127,7 @@ behind a running MULE, aiming ahead, running, out of view, the fake herd; mutant
 OWN, ORPHAN, REGULAR, STANDSNAP, STEERSNAP, LEAD, AGE, RETARGET, RUN, VIEW; `mule_goal_test.cpp` the gait write, mutant
 MULEGOAL_SPEED),
 `test_mules_group.py` (three copies of the real mod in the
-fake world through the real `coop-world`: Bob's copies walk to Ann's places and the one 30 m off is teleported, Ann's
+fake world through the real `openstrand-server`: Bob's copies walk to Ann's places and the one 30 m off is teleported, Ann's
 and a far player's never move, the hand-off when Bob comes nearer, the bytes; mutant build `fake-groupmules-keep.so`);
 config mutant CONFIG_GROUP_ENEMY_POSITIONS. Not in the launcher's group config. Not done: truck patrols (riders are left
 to each game), a MULE that stands in a wait step cannot be made to walk (it is teleported from 4 m instead), what the

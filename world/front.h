@@ -27,7 +27,7 @@ public:
     Front(World& w,std::string prefix,std::vector<LinkConfig> links={}):world_(w),prefix_(std::move(prefix)),links_(std::move(links)){}
     Reply handle(const Request&,int64_t nowSeconds);
     // Route challenges (challenges.h): the /coop/ calls challengeCall() names go here, after the signature check, when
-    // set (coop-world sets it; without it they are not found).
+    // set (openstrand-server sets it; without it they are not found).
     std::function<Reply(const std::string& method,const std::string& call,const std::string& body,const std::string& signer,int64_t now)> challenges;
     std::function<json::Value()> dashboardHealth;
     std::function<Reply(const Request&,const std::string& call,const std::string& query,const std::string& signer,int64_t now)> jobs;

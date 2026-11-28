@@ -4,9 +4,16 @@ How to install, update, repair or remove OpenStrand on Windows. For players. Ope
 DIRECTOR'S CUT on PC (Steam, build 13300582) and is not affiliated with the game's developer or publisher. This
 repository contains no game files.
 
-The installer (`DeathStrandingCoop-Setup.exe`) and launcher (`deathstranding-coop.exe`, "Death Stranding Co-op") still
-carry the project's earlier name. Engineering details of the install logic are in
-[Installer and diagnostics exporter](../reference/installer.md).
+The installer is `OpenStrand-Setup.exe` and the launcher `openstrand.exe`. Engineering details of the install logic
+are in [Installer and diagnostics exporter](../reference/installer.md).
+
+- [Requirements](#requirements)
+- [Install with Setup](#install-with-setup)
+- [Manual install (without Setup)](#manual-install-without-setup)
+- [Update and repair](#update-and-repair)
+- [Uninstall](#uninstall)
+- [Scripted install and uninstall](#scripted-install-and-uninstall)
+- [Renamed from Death Stranding Co-op](#renamed-from-death-stranding-co-op)
 
 ## Requirements
 
@@ -16,10 +23,10 @@ carry the project's earlier name. Engineering details of the install logic are i
 
 ## Install with Setup
 
-1. Download `DeathStrandingCoop-Setup.exe` and `DeathStrandingCoop-Setup.exe.sha256` from the
-   [Releases page](https://github.com/TommoDotCommo/death-stranding-coop/releases).
-2. Optional: check the hash in PowerShell with `Get-FileHash DeathStrandingCoop-Setup.exe` against the `.sha256` file.
-3. Run `DeathStrandingCoop-Setup.exe`. Because the alpha is not code-signed, Windows SmartScreen may show "Windows
+1. Download `OpenStrand-Setup.exe` and `OpenStrand-Setup.exe.sha256` from the
+   [Releases page](https://github.com/openstrand-mod/openstrand/releases).
+2. Optional: check the hash in PowerShell with `Get-FileHash OpenStrand-Setup.exe` against the `.sha256` file.
+3. Run `OpenStrand-Setup.exe`. Because the alpha is not code-signed, Windows SmartScreen may show "Windows
    protected your PC"; choose **More info**, then **Run anyway**.
 4. Setup lists every copy of the game in your Steam libraries and verifies its build. Choose **Install**.
 
@@ -29,10 +36,10 @@ carry the project's earlier name. Engineering details of the install logic are i
   `avrt.dll` but does not ship one, so no game file is replaced.
 - **Receipts:** every installed file has a `.coop-receipt.json` beside it, which Setup uses to recognise its own files
   on update, repair and uninstall.
-- **Co-op data folder:** installs the launcher, OpenStrand server (`coop-world.exe`), mod (`mod.dll`) and package files
-  under `%LOCALAPPDATA%\DeathStrandingCoop\`. Co-op saves, settings (`mod.json`, `launcher.ini`), player keys
+- **Co-op data folder:** installs the launcher, OpenStrand server (`openstrand-server.exe`), mod (`mod.dll`) and package files
+  under `%LOCALAPPDATA%\OpenStrand\`. Co-op saves, settings (`mod.json`, `launcher.ini`), player keys
   (`player.key`) and logs also live here; your ordinary Steam saves are never written.
-- **Options:** a desktop shortcut and invite links (`deathstranding-coop://`) are enabled by default. The Windows
+- **Options:** a desktop shortcut and invite links (`openstrand://`) are enabled by default. The Windows
   Firewall rule for hosting is off by default and requests administrator permission once if enabled.
 
 Starting the game directly from Steam without the launcher runs the unmodded game with OpenStrand off.
@@ -45,13 +52,13 @@ running or is not build 13300582.
 
 ## Manual install (without Setup)
 
-1. Download and extract `deathstranding-coop-<version>.zip`.
-2. Run `deathstranding-coop.exe` from the extracted folder. The launcher runs the same install checks and installs
+1. Download and extract `openstrand-<version>.zip`.
+2. Run `openstrand.exe` from the extracted folder. The launcher runs the same install checks and installs
    `avrt.dll` and `mod.dll` while keeping the launcher in the folder where you extracted it.
 
 ## Update and repair
 
-Download the new `DeathStrandingCoop-Setup.exe` and run it. One button shows the action needed:
+Download the new `OpenStrand-Setup.exe` and run it. One button shows the action needed:
 
 - **Update:** installs the newer version over an earlier OpenStrand install. Everyone in a group needs the same
   version.
@@ -61,14 +68,14 @@ Download the new `DeathStrandingCoop-Setup.exe` and run it. One button shows the
 
 ## Uninstall
 
-1. Close the game and run `DeathStrandingCoop-Setup.exe`.
+1. Close the game and run `OpenStrand-Setup.exe`.
 2. Choose **Uninstall**.
 
 Setup removes `avrt.dll`, installed package files, the desktop shortcut, invite links and firewall rules. Files
 modified after install and files from other programs are left untouched and listed. Co-op saves, settings and logs
-remain in `%LOCALAPPDATA%\DeathStrandingCoop\`; delete that folder to remove them completely.
+remain in `%LOCALAPPDATA%\OpenStrand\`; delete that folder to remove them completely.
 
-To remove only OpenStrand from the game folder from inside the launcher, choose **About**, **Remove co-op from the
+To remove only OpenStrand from the game folder from inside the launcher, choose **About**, **Remove OpenStrand from the
 game**.
 
 ## Scripted install and uninstall
@@ -76,10 +83,35 @@ game**.
 Setup supports non-interactive commands:
 
 ```powershell
-DeathStrandingCoop-Setup.exe status [--json] [<game folder>]
-DeathStrandingCoop-Setup.exe install "<game folder>" --yes
-DeathStrandingCoop-Setup.exe uninstall "<game folder>" --yes
+OpenStrand-Setup.exe status [--json] [<game folder>]
+OpenStrand-Setup.exe install "<game folder>" --yes
+OpenStrand-Setup.exe uninstall "<game folder>" --yes
 ```
 
 Omit `<game folder>` in `status` to check every Steam install found. Exit codes: `0` done, `1` failed, `2` usage
 error, `3` unsupported game build, `4` game running.
+
+## Renamed from Death Stranding Co-op
+
+Until 2026-11 OpenStrand was called Death Stranding Co-op. An install from then moves to the new names by itself, the
+first time the new Setup or launcher runs. Nothing needs to be done by hand, and no co-op save is lost.
+
+| Before | Now |
+|---|---|
+| `DeathStrandingCoop-Setup.exe` | `OpenStrand-Setup.exe` |
+| `deathstranding-coop.exe` (the launcher) | `openstrand.exe` |
+| `coop-world.exe` (the server) | `openstrand-server.exe` |
+| `%LOCALAPPDATA%\DeathStrandingCoop\` | `%LOCALAPPDATA%\OpenStrand\` |
+| Desktop shortcut **Death Stranding Co-op** | **OpenStrand** |
+| `deathstranding-coop://` invite links | `openstrand://` (old links still open the launcher) |
+| `deathstranding-coop-test-saves-<version>.zip` | `openstrand-test-saves-<version>.zip` (both are found) |
+
+- **Data folder:** the co-op saves, settings, player key and logs move to `%LOCALAPPDATA%\OpenStrand\`. The move
+  waits until the game, the old launcher and its server are closed; the launcher says so and changes nothing until
+  then. A file that exists in both folders stays in `%LOCALAPPDATA%\DeathStrandingCoop\` and the launcher lists it:
+  nothing is deleted or overwritten.
+- **Update:** Setup replaces the old launcher and server with the new ones, and takes over the old desktop shortcut,
+  invite links and firewall rules under the new names.
+- **Uninstall:** Setup also removes an install made under the old name.
+- Invites (`DSG-...`) and group keys stay valid.
+

@@ -50,7 +50,7 @@ ends, the outbox, the place at the back in both axes, the lines) with seventeen 
 `_END_ONCE`, `_BUSY`, `_SELF_STATE`, `_ACCEPT_ANY`, `_LATE_ACCEPT`, `_END_ANY`, `_STALE_HOLD`, `_GONE`, `_EVENT`,
 `_HEARTBEAT`, `_HOLD_LOST`, `_OUTBOX`); the config rule in `unit.cpp` (`CONFIG_GROUP_CARRY`); the wire's kinds in
 `core/tests/broadcast.cpp`, the relay's reach in `world/broadcast_test.cpp` (`RELAY_CARRY_REACH`); and
-`test_carry_group.py`: three fake-world games through the real `coop-world`: Bob down 1 m from Ann, Ann's H holds Bob at
+`test_carry_group.py`: three fake-world games through the real `openstrand-server`: Bob down 1 m from Ann, Ann's H holds Bob at
 her back in his game (`held_at` 0.35 m behind, 0.25 m up) and draws his body there in hers (`body_at`), Bob's H gets him
 down, Ann carries him again and sets him down, every line told once in the right game, Cee 6 m away asks nobody; the
 mutant build `fake-carry-group.so` (no carry message answered) fails it.

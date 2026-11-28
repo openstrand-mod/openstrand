@@ -1,25 +1,37 @@
 #!/bin/sh
-# install.sh: sets up coop-world on a rented Debian or Ubuntu server (README.md in this folder). Run as root on the
+# install.sh: sets up openstrand-server on a rented Debian or Ubuntu server (README.md in this folder). Run as root on the
 # server; deploy.sh copies it there with the binary and runs it. Running it again is safe: it keeps the world, the
-# group's key and the owner's key, replaces the binary and the unit, and restarts the service.
+# group's key and the owner's key, replaces the binary and the unit, and restarts the service. A server installed under
+# the project's earlier name (coop-world) is taken over: world, keys and settings move to the new places (migrate_earlier).
 #
 #   sh install.sh --binary FILE [--admin FILE] [--port 49100] [--name TEXT] [--ssh-port N] [--fail2ban yes|no]
 #   sh install.sh --print-unit [--conf FILE]         the systemd unit for a configuration (no root, nothing changed)
+#   OPENSTRAND_TEST_ROOT=DIR sh install.sh --migrate-only   tests only: the move from the earlier name below DIR
 #
 # Options (each only changes what it names; without it a value set before is kept):
-#   --binary FILE   the coop-world built by `make -C world linux` (static, x86_64)
-#   --admin FILE    coop-admin.sh, installed as /opt/coop-world/coop-admin (deploy.sh passes it)
+#   --binary FILE   the openstrand-server built by `make -C world linux` (static, x86_64)
+#   --admin FILE    openstrand-admin.sh, installed as /opt/openstrand-server/openstrand-admin (deploy.sh passes it)
 #   --port N        the server's TCP and UDP port, 49100..49114 (the launcher's group ports); default 49100
 #   --name TEXT     the world's display name (1..12 characters); default "Alpha"
 #   --ssh-port N    the SSH port the firewall keeps open; default: the port sshd says it listens on, else 22
 #   --fail2ban      yes: install fail2ban and ban addresses that keep failing SSH logins; default no
 set -eu
 
-STATE=/var/lib/coop-world
-OPT=/opt/coop-world
-ETC=/etc/coop-world
-CONF=$ETC/coop-world.conf
-UNIT=/etc/systemd/system/coop-world.service
+# The places, below ROOT: empty, except in --migrate-only tests.
+places() {
+    STATE=$ROOT/var/lib/openstrand-server
+    OPT=$ROOT/opt/openstrand-server
+    ETC=$ROOT/etc/openstrand-server
+    CONF=$ETC/openstrand-server.conf
+    UNIT=$ROOT/etc/systemd/system/openstrand-server.service
+    # The same under the project's earlier name (before 2026-11-28): server coop-world, user coopworld.
+    OLD_STATE=$ROOT/var/lib/coop-world
+    OLD_OPT=$ROOT/opt/coop-world
+    OLD_ETC=$ROOT/etc/coop-world
+    OLD_UNIT=$ROOT/etc/systemd/system/coop-world.service
+}
+ROOT=''
+places
 
 say() { printf '%s\n' "install: $*"; }
 die() { printf '%s\n' "install: $*" >&2; exit 1; }
@@ -28,20 +40,20 @@ die() { printf '%s\n' "install: $*" >&2; exit 1; }
 # hand cannot put another option on the command line.
 print_unit() {
     cat <<'EOF'
-# coop-world: the testers' shared-world server and relay (deploy/vps/README.md). Written by install.sh.
+# openstrand-server: the testers' shared-world server and relay (deploy/vps/README.md). Written by install.sh.
 [Unit]
-Description=coop-world (Death Stranding co-op shared world and relay)
+Description=OpenStrand server (shared world and relay)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=coopworld
-Group=coopworld
-EnvironmentFile=/etc/coop-world/coop-world.conf
-WorkingDirectory=/var/lib/coop-world
+User=openstrand
+Group=openstrand
+EnvironmentFile=/etc/openstrand-server/openstrand-server.conf
+WorkingDirectory=/var/lib/openstrand-server
 # Public rules with identity keys, enforced at every start: nobody signs in, builds or withdraws in another's name.
-ExecStart=/opt/coop-world/coop-world --port ${COOP_PORT} --bind 0.0.0.0 --data /var/lib/coop-world/world.json \
+ExecStart=/opt/openstrand-server/openstrand-server --port ${COOP_PORT} --bind 0.0.0.0 --data /var/lib/openstrand-server/world.json \
     --prefix w${COOP_KEY} --relay-port ${COOP_PORT} --relay-key w${COOP_KEY} \
     --policy public --policy-set identity=keys --owner ${COOP_OWNER} --name ${COOP_NAME} \
     --max-connections 64 --ip-connections 8 --ip-rate 20 --ip-burst 200 --ip-strikes 30 --ip-block 900
@@ -53,8 +65,8 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
-ReadWritePaths=/var/lib/coop-world
-StateDirectory=coop-world
+ReadWritePaths=/var/lib/openstrand-server
+StateDirectory=openstrand-server
 StateDirectoryMode=0700
 UMask=0077
 ProtectKernelTunables=yes
@@ -100,7 +112,25 @@ check_conf() {
     [ "${#name}" -le 12 ] || die "COOP_NAME: 1..12 letters, digits, - and _"
 }
 
-binary='' admin='' port='' name='' ssh_port='' fail2ban=no mode=install conf=$CONF
+# A server installed under the earlier name: stopped, its world (with the group's state) and its settings folder (the
+# configuration with the group's key, the owner's key) moved to the new places, its unit, binary and helper files
+# removed. Refuses before changing anything when a new place exists already; running it again finds nothing to do.
+migrated=no
+migrate_earlier() {
+    [ -d "$OLD_STATE" ] || [ -d "$OLD_ETC" ] || [ -f "$OLD_UNIT" ] || [ -d "$OLD_OPT" ] || return 0
+    if [ -d "$OLD_STATE" ] && [ -e "$STATE" ]; then die "both $OLD_STATE and $STATE exist: keep one (move what you need by hand), then run this again"; fi
+    if [ -d "$OLD_ETC" ] && [ -e "$ETC" ]; then die "both $OLD_ETC and $ETC exist: keep one (move what you need by hand), then run this again"; fi
+    say "a server installed under the earlier name (coop-world): moving it to openstrand-server"
+    if [ -z "$ROOT" ] && [ -f "$OLD_UNIT" ]; then systemctl disable --now coop-world >/dev/null 2>&1 || true; fi
+    if [ -d "$OLD_STATE" ]; then mv "$OLD_STATE" "$STATE"; fi
+    if [ -d "$OLD_ETC" ]; then mv "$OLD_ETC" "$ETC"; fi
+    if [ -f "$ETC/coop-world.conf" ] && [ ! -e "$CONF" ]; then mv "$ETC/coop-world.conf" "$CONF"; fi
+    rm -f "$OLD_UNIT" "$ROOT/etc/systemd/journald.conf.d/coop-world.conf" "$ROOT/etc/fail2ban/jail.d/coop-world-sshd.local"
+    rm -rf "$OLD_OPT"
+    migrated=yes
+}
+
+binary='' admin='' port='' name='' ssh_port='' fail2ban=no mode=install conf=''
 while [ $# -gt 0 ]; do
     case $1 in
         --binary) binary=$2; shift 2;;
@@ -111,9 +141,19 @@ while [ $# -gt 0 ]; do
         --fail2ban) fail2ban=$2; shift 2;;
         --print-unit) mode=unit; shift;;
         --conf) conf=$2; shift 2;;
+        --migrate-only) mode=migrate; shift;;
         *) die "unknown option $1 (see the top of this file)";;
     esac
 done
+[ -n "$conf" ] || conf=$CONF
+
+if [ "$mode" = migrate ]; then
+    ROOT=${OPENSTRAND_TEST_ROOT:?--migrate-only is for tests: set OPENSTRAND_TEST_ROOT to a scratch folder}
+    [ "$ROOT" != / ] || die "OPENSTRAND_TEST_ROOT: a scratch folder, not /"
+    places
+    migrate_earlier
+    exit 0
+fi
 
 if [ "$mode" = unit ]; then
     [ -f "$conf" ] && check_conf "$conf"
@@ -124,7 +164,7 @@ fi
 command -v apt-get >/dev/null 2>&1 || die "this is for Debian or Ubuntu (apt-get not found)"
 command -v systemctl >/dev/null 2>&1 || die "systemd is required"
 [ "$(uname -m)" = x86_64 ] || die "the binary is built for x86_64; this machine is $(uname -m)"
-[ -n "$binary" ] && [ -f "$binary" ] || die "--binary FILE: the coop-world built by make -C world linux"
+[ -n "$binary" ] && [ -f "$binary" ] || die "--binary FILE: the openstrand-server built by make -C world linux"
 case $fail2ban in yes|no) ;; *) die "--fail2ban yes or no";; esac
 if [ -z "$ssh_port" ]; then
     ssh_port=$(sshd -T 2>/dev/null | sed -n 's/^port //p' | head -n 1)
@@ -139,7 +179,7 @@ case $name in *[!A-Za-z0-9_-]*) die "--name: 1..12 letters, digits, - and _";; e
 # The binary must run here, and be this version (it has keygen), before anything is changed.
 file_type=$(od -An -c -N4 "$binary" | tr -d ' ')
 [ "$file_type" = '177ELF' ] || die "the binary is not a Linux executable"
-"$binary" keygen 2>&1 | grep -q 'coop-world keygen --out' || die "the binary does not run here, or is a coop-world from before keygen"
+"$binary" keygen 2>&1 | grep -q 'openstrand-server keygen --out' || die "the binary does not run here, or is an OpenStrand server from before keygen"
 
 say "packages: ufw, unattended-upgrades$( [ "$fail2ban" = yes ] && echo ', fail2ban')"
 export DEBIAN_FRONTEND=noninteractive
@@ -147,28 +187,36 @@ apt-get update -q
 apt-get install -y -q ufw unattended-upgrades
 [ "$fail2ban" = yes ] && apt-get install -y -q fail2ban
 
-say "user coopworld and folders"
-getent group coopworld >/dev/null || groupadd --system coopworld
-id coopworld >/dev/null 2>&1 || useradd --system --gid coopworld --home-dir "$STATE" --no-create-home --shell /usr/sbin/nologin coopworld
+migrate_earlier
+if [ "$migrated" = yes ]; then systemctl daemon-reload; fi
+
+say "user openstrand and folders"
+getent group openstrand >/dev/null || groupadd --system openstrand
+id openstrand >/dev/null 2>&1 || useradd --system --gid openstrand --home-dir "$STATE" --no-create-home --shell /usr/sbin/nologin openstrand
 install -d -m 0755 -o root -g root "$OPT"
-install -d -m 0700 -o coopworld -g coopworld "$STATE"
-install -d -m 0750 -o root -g coopworld "$ETC"
+install -d -m 0700 -o openstrand -g openstrand "$STATE"
+install -d -m 0750 -o root -g openstrand "$ETC"
+chown -R openstrand:openstrand "$STATE"      # a world moved from the earlier name belonged to its user
+if [ "$migrated" = yes ]; then
+    userdel coopworld >/dev/null 2>&1 || true
+    groupdel coopworld >/dev/null 2>&1 || true
+fi
 
 say "binary"
-install -m 0755 -o root -g root "$binary" "$OPT/coop-world.new"
-mv -f "$OPT/coop-world.new" "$OPT/coop-world"
+install -m 0755 -o root -g root "$binary" "$OPT/openstrand-server.new"
+mv -f "$OPT/openstrand-server.new" "$OPT/openstrand-server"
 if [ -n "$admin" ]; then
-    install -m 0750 -o root -g root "$admin" "$OPT/coop-admin.new"
-    mv -f "$OPT/coop-admin.new" "$OPT/coop-admin"
+    install -m 0750 -o root -g root "$admin" "$OPT/openstrand-admin.new"
+    mv -f "$OPT/openstrand-admin.new" "$OPT/openstrand-admin"
 fi
 
-# The owner's key: made once on this server, never leaves it (root only). Its calls are the owner's (coop-admin).
+# The owner's key: made once on this server, never leaves it (root only). Its calls are the owner's (openstrand-admin).
 if [ ! -f "$ETC/owner.key" ]; then
     say "owner key (made once)"
-    "$OPT/coop-world" keygen --out "$ETC/owner.key" >/dev/null
+    "$OPT/openstrand-server" keygen --out "$ETC/owner.key" >/dev/null
 fi
 chown root:root "$ETC/owner.key"; chmod 0600 "$ETC/owner.key"
-owner=$("$OPT/coop-world" pubkey --key "$ETC/owner.key")
+owner=$("$OPT/openstrand-server" pubkey --key "$ETC/owner.key")
 
 # The configuration: the group's key is made once (a random number 1..4294967295, as the launcher makes it); the
 # port and the name only change when given.
@@ -179,7 +227,7 @@ while [ -z "$key" ] || [ "$key" = 0 ]; do key=$(od -An -tu4 -N4 /dev/urandom | t
 [ -n "$name" ] || name=${old_name:-Alpha}
 tmp=$(mktemp "$ETC/conf.XXXXXX")
 cat >"$tmp" <<EOF
-# coop-world on this server (deploy/vps/README.md). Written by install.sh; coop-admin changes COOP_KEY.
+# openstrand-server on this server (deploy/vps/README.md). Written by install.sh; openstrand-admin changes COOP_KEY.
 # COOP_KEY is the group's key: the server's secret path element and relay key are "w" and it. Whoever has the
 # invite has it. COOP_OWNER is the public half of $ETC/owner.key.
 COOP_PORT=$port
@@ -188,15 +236,15 @@ COOP_NAME=$name
 COOP_OWNER=$owner
 EOF
 ( check_conf "$tmp" ) || { rm -f "$tmp"; exit 1; }
-chown root:coopworld "$tmp"; chmod 0640 "$tmp"; mv -f "$tmp" "$CONF"
+chown root:openstrand "$tmp"; chmod 0640 "$tmp"; mv -f "$tmp" "$CONF"
 
 say "systemd unit"
 print_unit >"$UNIT.new"; mv -f "$UNIT.new" "$UNIT"; chmod 0644 "$UNIT"
 
 say "journald: at most 200 MB of logs, kept 14 days (the log names players' addresses)"
 install -d -m 0755 /etc/systemd/journald.conf.d
-cat >/etc/systemd/journald.conf.d/coop-world.conf <<'EOF'
-# Written by coop-world's install.sh: the server's log holds players' IP addresses and nicknames; keep it short.
+cat >/etc/systemd/journald.conf.d/openstrand-server.conf <<'EOF'
+# Written by openstrand-server's install.sh: the server's log holds players' IP addresses and nicknames; keep it short.
 [Journal]
 SystemMaxUse=200M
 MaxRetentionSec=14day
@@ -212,8 +260,8 @@ systemctl enable --now unattended-upgrades >/dev/null 2>&1 || true
 
 if [ "$fail2ban" = yes ]; then
     say "fail2ban for sshd"
-    cat >/etc/fail2ban/jail.d/coop-world-sshd.local <<EOF
-# Written by coop-world's install.sh.
+    cat >/etc/fail2ban/jail.d/openstrand-server-sshd.local <<EOF
+# Written by openstrand-server's install.sh.
 [sshd]
 enabled = true
 port = $ssh_port
@@ -235,22 +283,22 @@ if [ -n "$old_port" ] && [ "$old_port" != "$port" ]; then
     ufw delete allow "$old_port/tcp" >/dev/null 2>&1 || true
     ufw delete allow "$old_port/udp" >/dev/null 2>&1 || true
 fi
-ufw allow "$port/tcp" comment 'coop-world' >/dev/null
-ufw allow "$port/udp" comment 'coop-world relay' >/dev/null
+ufw allow "$port/tcp" comment 'openstrand-server' >/dev/null
+ufw allow "$port/udp" comment 'openstrand-server relay' >/dev/null
 ufw --force enable >/dev/null
 
 say "service"
 systemctl daemon-reload
-systemctl enable coop-world >/dev/null 2>&1
-systemctl restart coop-world
+systemctl enable openstrand-server >/dev/null 2>&1
+systemctl restart openstrand-server
 sleep 2
-if ! systemctl is-active --quiet coop-world; then
-    journalctl -u coop-world -n 30 --no-pager >&2 || true
-    die "coop-world did not start (the lines above say why)"
+if ! systemctl is-active --quiet openstrand-server; then
+    journalctl -u openstrand-server -n 30 --no-pager >&2 || true
+    die "openstrand-server did not start (the lines above say why)"
 fi
 # The server answers its rules on loopback: it is up and its prefix is the group's.
 if command -v curl >/dev/null 2>&1; then
-    curl -fsS "http://127.0.0.1:$port/w$key/coop/policy" >/dev/null || die "coop-world runs but does not answer on port $port"
+    curl -fsS "http://127.0.0.1:$port/w$key/coop/policy" >/dev/null || die "openstrand-server runs but does not answer on port $port"
 fi
 say "done"
 # One line for deploy.sh (the key is the group's secret: it goes into the invite only).

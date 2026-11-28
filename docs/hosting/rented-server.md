@@ -1,15 +1,15 @@
 # Hosting on a rented Linux server
 
-How to deploy, configure and administer an OpenStrand server (`coop-world`) on a rented Linux VPS, and what data
+How to deploy, configure and administer an OpenStrand server (`openstrand-server`) on a rented Linux VPS, and what data
 travels over the network. For server hosts. Server rules: [server-rules.md](server-rules.md); every flag of
-`coop-world`: [Hosting a group server](group-server.md#running-coop-world-directly); the server's calls:
+`openstrand-server`: [Hosting a group server](group-server.md#running-openstrand-server-directly); the server's calls:
 [server-api.md](../reference/server-api.md).
 
 - [Requirements](#requirements)
 - [First deployment](#first-deployment)
 - [What install.sh configures](#what-installsh-configures)
 - [Server rules](#server-rules)
-- [Running coop-world by hand](#running-coop-world-by-hand)
+- [Running openstrand-server by hand](#running-openstrand-server-by-hand)
 - [Limits per address](#limits-per-address)
 - [Administration](#administration)
 - [Safety review](#safety-review)
@@ -33,9 +33,9 @@ Replace `203.0.113.7` with your server's IPv4 address. A host alias from `~/.ssh
 
 `deploy.sh`:
 
-1. Builds a static Linux x86_64 `coop-world` (`make -C world linux`, output `world/build/coop-world-linux`, no
+1. Builds a static Linux x86_64 `openstrand-server` (`make -C world linux`, output `world/build/openstrand-server-linux`, no
    runtime shared-library dependencies) and the invite helper (`build/vps-invite`).
-2. Copies `coop-world`, `install.sh` and `coop-admin.sh` into a temporary directory on the server.
+2. Copies `openstrand-server`, `install.sh` and `openstrand-admin.sh` into a temporary directory on the server.
 3. Runs `install.sh` as root, then removes the temporary directory.
 4. Prints the **group invite** (`DSG-...`) containing the server's address, port 49100 and group key.
 
@@ -51,29 +51,34 @@ default `Alpha`), `--ssh-port N`, `--fail2ban yes`.
 
 | Component | Configuration |
 |---|---|
-| System user | `coopworld` (`useradd --system`), no shell, no home directory. |
-| Binaries | `/opt/coop-world/coop-world` (`root`, `0755`) and `/opt/coop-world/coop-admin` (`root` only), replaced atomically. |
-| Data directory | `/var/lib/coop-world/` (`0700`, owned by `coopworld`), holding `world.json`; the only writable path for the service. |
-| Owner key | `/etc/coop-world/owner.key` (`root` only, `0600`); see below. |
-| Config file | `/etc/coop-world/coop-world.conf` (`root` and service); see below. |
+| System user | `openstrand` (`useradd --system`), no shell, no home directory. |
+| Binaries | `/opt/openstrand-server/openstrand-server` (`root`, `0755`) and `/opt/openstrand-server/openstrand-admin` (`root` only), replaced atomically. |
+| Data directory | `/var/lib/openstrand-server/` (`0700`, owned by `openstrand`), holding `world.json`; the only writable path for the service. |
+| Owner key | `/etc/openstrand-server/owner.key` (`root` only, `0600`); see below. |
+| Config file | `/etc/openstrand-server/openstrand-server.conf` (`root` and service); see below. |
 | systemd unit | Hardened; see below. `install.sh --print-unit` prints it. |
 | Firewall (`ufw`) | Incoming denied except SSH and the server's port, TCP and UDP; see below. |
 | OS updates | `unattended-upgrades` enabled with no automatic reboot. |
 | Logs (`journald`) | Capped at 200 MB, kept 14 days; they hold player IP addresses ([Safety review](#safety-review)). |
 | `fail2ban` | With `--fail2ban yes`: monitors `sshd`, bans for 1 hour after 5 failures. |
 
-- **Owner key:** generated once on the server by `coop-world keygen` and never copied off it.
+- **Owner key:** generated once on the server by `openstrand-server keygen` and never copied off it.
 - **Config file:** port, random group key (`1..4294967295`, generated once), display name, owner public key. Every
   value is validated before it reaches the command line.
 - **systemd unit:** `Restart=always`, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`,
-  `PrivateDevices`, `ReadWritePaths=/var/lib/coop-world`, no capabilities, IPv4 and Unix sockets only,
+  `PrivateDevices`, `ReadWritePaths=/var/lib/openstrand-server`, no capabilities, IPv4 and Unix sockets only,
   `@system-service` syscalls, `MemoryDenyWriteExecute`, `MemoryMax=512M`, `TasksMax=256`, `LimitNOFILE=1024`.
 - **Firewall:** SSH is allowed on the port `sshd` listens on, before the firewall is turned on.
+- **A server installed under the earlier name** (`coop-world`, before 2026-11-28): `install.sh` stops and disables the
+  `coop-world` unit, moves `/var/lib/coop-world` to `/var/lib/openstrand-server` and `/etc/coop-world` (with
+  `coop-world.conf` renamed `openstrand-server.conf`) to `/etc/openstrand-server`, removes the old unit, binary folder,
+  journald and fail2ban files and the `coopworld` user. The world, the group's key, the owner's key and therefore the
+  invite stay the same. When both an old and a new folder exist it stops before changing anything.
 
-The systemd unit starts `coop-world` with:
+The systemd unit starts `openstrand-server` with:
 
 ```sh
-coop-world --port 49100 --bind 0.0.0.0 --data /var/lib/coop-world/world.json --prefix wKEY --relay-port 49100 --relay-key wKEY \
+openstrand-server --port 49100 --bind 0.0.0.0 --data /var/lib/openstrand-server/world.json --prefix wKEY --relay-port 49100 --relay-key wKEY \
            --policy public --policy-set identity=keys --owner OWNERKEY --name Alpha \
            --max-connections 64 --ip-connections 8 --ip-rate 20 --ip-burst 200 --ip-strikes 30 --ip-block 900
 ```
@@ -99,15 +104,15 @@ deploy/vps/admin.sh root@203.0.113.7 policy-set build=everyone accept_offers=aut
 Ports are restricted to `49100..49114` (TCP and UDP on the same number) because the launcher's `DSG-` group invite
 encodes only that range.
 
-## Running coop-world by hand
+## Running openstrand-server by hand
 
-Without the scripts, build the binary with `make -C world linux` and copy `world/build/coop-world-linux` to the
-server. Whenever `coop-world` listens on a public address:
+Without the scripts, build the binary with `make -C world linux` and copy `world/build/openstrand-server-linux` to the
+server. Whenever `openstrand-server` listens on a public address:
 
 - Set `--prefix` and `--relay-key` to a strong group secret.
 - Use `--policy public` and pass `--policy-set identity=keys` at every start, so players authenticate with Ed25519
   player keys instead of unverified Steam tickets or URL names.
-- Generate the owner key on the server (`coop-world keygen`) and pass its public half to `--owner`.
+- Generate the owner key on the server (`openstrand-server keygen`) and pass its public half to `--owner`.
 - Use a port in `49100..49114` (the same port for TCP and UDP) if players join with a `DSG-...` group invite.
 
 ## Limits per address
@@ -116,7 +121,7 @@ A server listening beyond loopback can be reached by anyone who finds its port. 
 out of the world, not off the TCP port (`world/limits.h`). These flags bound the work per IPv4 address:
 
 ```sh
-coop-world --port 49100 --bind 0.0.0.0 ...
+openstrand-server --port 49100 --bind 0.0.0.0 ...
            [--max-connections 32] [--ip-connections 8] [--ip-rate 20] [--ip-burst 200]
            [--ip-strikes 30] [--ip-block 900] [--request-seconds 30]
            [--limit-loopback | --no-ip-limits]
@@ -136,7 +141,7 @@ coop-world --port 49100 --bind 0.0.0.0 ...
 - **`--ip-strikes`:** `0` never blocks.
 
 A blocked address's connections close unanswered; the block is logged once. Loopback (`127.0.0.0/8`) is exempt by
-default, so local games, the launcher and `coop-world call` over SSH are never limited. The address table holds at
+default, so local games, the launcher and `openstrand-server call` over SSH are never limited. The address table holds at
 most 4096 IPv4 addresses: idle entries are evicted when space is needed, blocked entries never early; when all 4096
 are active, new addresses are turned away. The UDP relay port has no per-address rate limit: it drops any datagram
 without a valid key or relay token.
@@ -153,15 +158,15 @@ The systemd unit written by `install.sh` raises `--max-connections` to 64 and ke
 
 ## Administration
 
-`deploy/vps/admin.sh HOST COMMAND` runs `coop-admin` as root over SSH. Owner actions are signed calls to the server on
-loopback (`coop-world call` using `/etc/coop-world/owner.key`), so nothing extra listens on the network and the owner
+`deploy/vps/admin.sh HOST COMMAND` runs `openstrand-admin` as root over SSH. Owner actions are signed calls to the server on
+loopback (`openstrand-server call` using `/etc/openstrand-server/owner.key`), so nothing extra listens on the network and the owner
 key never leaves the server. The launcher's **Server owner** window only manages a server running on the same PC.
 
 | Command | Action |
 |---|---|
 | `status` | Service state, firewall status, player count. |
 | `logs [N]`, `follow` | Show the last `N` log lines (default 200) or stream live logs. |
-| `restart` | Restart `coop-world`; players' games reconnect and their passes are kept. |
+| `restart` | Restart `openstrand-server`; players' games reconnect and their passes are kept. |
 | `invite [--ip A.B.C.D]` | Print the current `DSG-...` group invite. |
 | `rotate-key [--ip A.B.C.D]` | New group key and its invite; see below. |
 | `players` | List every player: id (`zygo_...`), short key, counts, member flag, ban flag. |
@@ -187,12 +192,12 @@ and distribute the new invite only to allowed players.
 
 ### Owner calls without the scripts
 
-`coop-admin` is built on `coop-world`'s own key and call subcommands, which work on any server host:
+`openstrand-admin` is built on `openstrand-server`'s own key and call subcommands, which work on any server host:
 
 ```sh
-coop-world keygen --out owner.key
-coop-world pubkey --key owner.key
-coop-world call --key owner.key --port 8089 [--prefix SECRET] GET|POST CALL [BODY]
+openstrand-server keygen --out owner.key
+openstrand-server pubkey --key owner.key
+openstrand-server call --key owner.key --port 8089 [--prefix SECRET] GET|POST CALL [BODY]
 ```
 
 - `keygen` creates an Ed25519 key pair, writes the 64-hex-digit secret half to `--out` with mode `0600` (it refuses
@@ -278,7 +283,7 @@ HTTP request, relay rate limits), the VPS configuration enforces:
 - 30 s deadline for a request to arrive (prevents slow-drip connection holding);
 - 15-minute block after 30 `404` responses in 1 minute.
 
-Loopback (`127.0.0.1`) is exempt so `coop-admin` calls are never blocked.
+Loopback (`127.0.0.1`) is exempt so `openstrand-admin` calls are never blocked.
 
 ### Unfixed gaps
 
@@ -299,7 +304,7 @@ Loopback (`127.0.0.1`) is exempt so `coop-admin` calls are never blocked.
 - **Never run keyless.** On a Friends or Solo server (`identity=none`), accounts are keyed by Steam ID and `lookup`
   returns it in `boundAccount` (`world/world.cpp`), exposing Steam IDs to other players' games. Under `identity=keys`,
   `boundAccount` carries the launcher's public key instead. The systemd unit enforces `identity=keys` on every start
-  and `coop-admin policy-set` refuses to change it.
+  and `openstrand-admin policy-set` refuses to change it.
 
 ## Checks
 
@@ -307,8 +312,8 @@ Loopback (`127.0.0.1`) is exempt so `coop-admin` calls are never blocked.
 make -C deploy/vps check
 ```
 
-Builds static Linux `coop-world`, `coop-swarm` and `build/vps-invite`, syntax-checks the four shell scripts (running
-`shellcheck` when installed), and executes `deploy/vps/test_vps.py`: starts the Linux `coop-world` on loopback with the
+Builds static Linux `openstrand-server`, `coop-swarm` and `build/vps-invite`, syntax-checks the four shell scripts (running
+`shellcheck` when installed), and executes `deploy/vps/test_vps.py`: starts the Linux `openstrand-server` on loopback with the
 exact command line written by `install.sh` (only bind address, port and data path substituted) and exercises launcher,
 game and owner admin flows. Underlying rate-limit and kick/ban protections are tested with mutants in
 `make -C world test`.

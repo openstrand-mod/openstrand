@@ -1,5 +1,5 @@
 """Jobs through the real HTTP server, with independent Python DSR1/DJT1 encoders and digest reading.
-No game clients. Run only this feature: python3 test_jobs.py build/coop-world.
+No game clients. Run only this feature: python3 test_jobs.py build/openstrand-server.
 """
 import hashlib
 import http.client

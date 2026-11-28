@@ -1,6 +1,6 @@
 # OpenStrand link (linking servers)
 
-How to link two or more OpenStrand servers (`coop-world`) so they exchange built structures, live player presence,
+How to link two or more OpenStrand servers (`openstrand-server`) so they exchange built structures, live player presence,
 world events, pings and likes, and visitor fights. For server hosts.
 
 Exact HTTP endpoints, UDP envelope v3 formats and protocol invariants are in
@@ -72,7 +72,7 @@ server's display name (even if the object arrived via a third server). `Home` is
 
 The full label fits at most 24 characters and 32 bytes of UTF-8: `Home` is truncated to 12 characters first, then the
 builder's name is truncated on whole UTF-8 character boundaries while keeping `Home` intact. Set a server's name with
-`--name TEXT` at startup or `coop-world policy --data world.json --name TEXT` while stopped.
+`--name TEXT` at startup or `openstrand-server policy --data world.json --name TEXT` while stopped.
 
 ## Sharing through a file
 
@@ -80,10 +80,10 @@ Run offline file commands only while no server has `world.json` open (a running 
 change):
 
 ```sh
-coop-world export  --data world.json --out objects.json [--filter FILTER]
-coop-world import  --data world.json --in objects.json [--filter FILTER] [--prune]
-coop-world origins --data world.json
-coop-world forget  --data world.json --server ID
+openstrand-server export  --data world.json --out objects.json [--filter FILTER]
+openstrand-server import  --data world.json --in objects.json [--filter FILTER] [--prune]
+openstrand-server origins --data world.json
+openstrand-server forget  --data world.json --server ID
 ```
 
 - `export`: writes shared local objects passing `--filter` (default `all`; add `imported=yes` to include imports).
@@ -97,7 +97,7 @@ coop-world forget  --data world.json --server ID
 ## Live links for structures
 
 ```sh
-coop-world --port 8089 ... --link NAME --link-key KEY [--link-url http://ADDRESS:PORT[/PREFIX]]
+openstrand-server --port 8089 ... --link NAME --link-key KEY [--link-url http://ADDRESS:PORT[/PREFIX]]
            [--link-export FILTER] [--link-import FILTER] [--link-every SECONDS]
 ```
 
@@ -116,11 +116,11 @@ filter. A server that only exports needs no `--link-url`.
 Example linking two servers on a LAN or VPN:
 
 ```sh
-coop-world --port 8089 --bind 10.0.0.2 --data north.json --prefix NORTHSECRET \
+openstrand-server --port 8089 --bind 10.0.0.2 --data north.json --prefix NORTHSECRET \
     --link south --link-key one-key-for-this-pair --link-url http://10.0.0.3:8089/SOUTHSECRET \
     --link-export "types=ladder,rope,bridge;max-age=30d" --link-import all
 
-coop-world --port 8089 --bind 10.0.0.3 --data south.json --prefix SOUTHSECRET \
+openstrand-server --port 8089 --bind 10.0.0.3 --data south.json --prefix SOUTHSECRET \
     --link north --link-key one-key-for-this-pair --link-url http://10.0.0.2:8089/NORTHSECRET \
     --link-export "owners=Bea" --link-import "areas=226,227"
 ```
@@ -134,7 +134,7 @@ Two linked servers that both run the UDP relay can show each other's broadcast-m
 carried cargo and `Name · linkname`). Both servers must enable `--link-presence yes` with the same `--link-key`.
 
 ```sh
-coop-world --port 8089 --relay-port 8090 ...
+openstrand-server --port 8089 --relay-port 8090 ...
            --link NAME --link-key KEY --link-presence yes
            [--link-relay ADDRESS:PORT] [--link-presence-budget BYTES] [--link-presence-players N]
 ```
@@ -155,8 +155,8 @@ coop-world --port 8089 --relay-port 8090 ...
 Example (only North needs South's relay address):
 
 ```sh
-coop-world ... --relay-port 8090 --link south --link-key one-key-for-this-pair --link-presence yes --link-relay 10.0.0.3:8090
-coop-world ... --relay-port 8090 --link north --link-key one-key-for-this-pair --link-presence yes
+openstrand-server ... --relay-port 8090 --link south --link-key one-key-for-this-pair --link-presence yes --link-relay 10.0.0.3:8090
+openstrand-server ... --relay-port 8090 --link north --link-key one-key-for-this-pair --link-presence yes
 ```
 
 Linked players count toward each local player's `near_cap` and respect `show_others` and friends lists. Players are
@@ -168,7 +168,7 @@ World events (`.../coop/events`) can also cross a link so nearby groups share do
 rain, boss replays, structure levels and orders taken together:
 
 ```sh
-coop-world ... --link NAME --link-key KEY [--link-url http://ADDRESS:PORT[/PREFIX]]
+openstrand-server ... --link NAME --link-key KEY [--link-url http://ADDRESS:PORT[/PREFIX]]
            [--link-events-export KINDS] [--link-events-import KINDS]
 ```
 
@@ -191,7 +191,7 @@ passed by both servers' structure filters.
   fights are never forwarded around a triangle of servers.
 
 ```sh
-coop-world ... --relay-port 8090 --link other --link-key KEY --link-presence yes --link-signals yes --link-fights yes
+openstrand-server ... --relay-port 8090 --link other --link-key KEY --link-presence yes --link-signals yes --link-fights yes
 ```
 
 ## Loop prevention

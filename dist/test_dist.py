@@ -70,9 +70,9 @@ def oracle(exe, work):
         if run('parse', blob('bad', data))[0] != '-1':
             return 'a malformed payload is refused: ' + what
     temp = 'C:/Users/u/AppData/Local/Temp'
-    zips = {temp + '/Temp1_deathstranding-coop-v1.zip/deathstranding-coop-v1/DeathStrandingCoop-Setup.exe': '1',
-            temp + '/x/DeathStrandingCoop-Setup.exe': '0', 'C:/Users/u/Downloads/deathstranding-coop-v1/DeathStrandingCoop-Setup.exe': '0',
-            temp + '/DeathStrandingCoop-Setup.zip': '0'}
+    zips = {temp + '/Temp1_openstrand-v1.zip/openstrand-v1/OpenStrand-Setup.exe': '1',
+            temp + '/x/OpenStrand-Setup.exe': '0', 'C:/Users/u/Downloads/openstrand-v1/OpenStrand-Setup.exe': '0',
+            temp + '/OpenStrand-Setup.zip': '0'}
     for exe_path, want in zips.items():
         if run('zip', exe_path, temp + '/')[0] != want:
             return 'run from inside a zip: ' + exe_path
@@ -95,11 +95,18 @@ def main():
     # The facts the scripts must keep: the launcher's protocol key, the verbs, the opt-in firewall.
     state = (HERE / 'install-state.ps1').read_text()
     gui = (HERE / 'installer-gui.ps1').read_text()
-    verbs = (HERE / 'deathstranding-coop-setup.ps1').read_text()
+    verbs = (HERE / 'openstrand-setup.ps1').read_text()
     launcher = (HERE.parent / 'launcher' / 'launch_win.h').read_text()
-    assert 'Software\\\\Classes\\\\deathstranding-coop' in launcher and "HKCU:\\Software\\Classes\\deathstranding-coop'" in state, 'one invite-link key'
+    assert 'Software\\\\Classes\\\\openstrand' in launcher and "HKCU:\\Software\\Classes\\openstrand'" in state, 'one invite-link key'
     assert "'--register-protocol'" in state, 'invite links are registered by the launcher itself'
     assert '$optFirewall.Checked = $false' in gui, 'the firewall rule is opt-in'
+    # The project's earlier name: its invite-link key opens the new launcher too; its shortcut and firewall rules are
+    # taken over and removed.
+    assert 'Software\\\\Classes\\\\deathstranding-coop' in launcher and "HKCU:\\Software\\Classes\\deathstranding-coop'" in state, 'the earlier invite-link key'
+    assert "'Death Stranding Co-op.lnk'" in state and 'Remove-DsLegacyShortcut' in state, 'the earlier shortcut is removed'
+    for rule in ('game', 'launcher', 'server'):
+        assert "'Death Stranding Co-op (%s)'" % rule in state, 'the earlier firewall rule ' + rule
+    assert 'Move-DsLegacyOptions' in verbs, 'the install verb takes over the earlier shortcut and invite links'
     for verb in ("'status'", "'install'", "'uninstall'"):
         assert verb in verbs, 'verb ' + verb
     # The verbs reach the launcher unchanged, verb first (a Windows run once lost the verb this way).

@@ -1,5 +1,5 @@
 #pragma once
-// TEST-ONLY fast-timers table for coop-world (--test-fast-timers, default off; refused/ignored in COOP_RELEASE).
+// TEST-ONLY fast-timers table for openstrand-server (--test-fast-timers, default off; refused/ignored in COOP_RELEASE).
 // Shrinks every server-controlled polling hint (wait_ms), cooldown, debounce, heartbeat, and background loop
 // interval to the smallest safe value for live smokes. Never changes game-side timers or long-term retention.
 #include <cstdint>

@@ -4,7 +4,7 @@ file; Bob's launcher loads the file and imports it at the original place on a se
 handed both. Ann's launcher makes another of everything within 100 m of where her game says it is (a HELLO to the
 relay); Bob imports that one here, from a chat line pasted into a file. A string changed on the way is refused by the
 launcher itself, before anything is sent, and the server makes nothing. Arguments: the launcher's test program
-(build/core-test), coop-world."""
+(build/core-test), openstrand-server."""
 import http.client,json,os,socket,struct,subprocess,sys,tempfile,time
 helper,world=sys.argv[1:3]
 PREFIX='w88'

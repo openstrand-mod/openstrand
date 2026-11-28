@@ -1,6 +1,6 @@
-# `world/`: OpenStrand server (`coop-world`)
+# `world/`: OpenStrand server (`openstrand-server`)
 
-The OpenStrand server (`coop-world`, to be renamed `openstrand-server`): one program running both the HTTP strand
+The OpenStrand server (`openstrand-server`): one program running both the HTTP strand
 server and the UDP relay so a group shares one world without contacting the publisher's online service. For
 contributors and server hosts.
 
@@ -8,8 +8,8 @@ contributors and server hosts.
 
 ```sh
 make -C world test                  # all unit tests, socket tests, dashboard JS check and mutants
-make -C world all                   # Windows executable (build/coop-world.exe)
-make -C world linux                 # static x86_64 Linux executable (build/coop-world-linux)
+make -C world all                   # Windows executable (build/openstrand-server.exe)
+make -C world linux                 # static x86_64 Linux executable (build/openstrand-server-linux)
 make -C world swarm-test            # 30-player in-process group-feature stress test
 ```
 
@@ -35,7 +35,7 @@ Source comments cite section titles of this file's earlier version. Each former 
 
 | Former section | Now in |
 |---|---|
-| <a id="run"></a>Run | [group-server.md](../docs/hosting/group-server.md#running-coop-world-directly) |
+| <a id="run"></a>Run | [group-server.md](../docs/hosting/group-server.md#running-openstrand-server-directly) |
 | <a id="what-it-speaks"></a>What it speaks | [server-api.md](../docs/reference/server-api.md#game-gateway-http-api) |
 | <a id="limits-per-address"></a>Limits per address | [rented-server.md](../docs/hosting/rented-server.md#limits-per-address) |
 | <a id="an-objects-own-id"></a>An object's own id | [server-api.md](../docs/reference/server-api.md#an-objects-own-id) |

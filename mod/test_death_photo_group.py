@@ -1,5 +1,5 @@
 """Group-play death animation (`others_death_pose`, death_pose.h) and Photo Mode with others (photo_mode.h) in the fake
-world through the real `coop-world` relay:
+world through the real `openstrand-server` relay:
   1. death_pose: Ann (`others_death_pose: true`) and Bob (default off) stand near Cee. Cee dies (`mod_test_set_vitals`):
      Ann's body for Cee enters collapsing (DeadPoseBit | DeadCollapseBit), then lying (DeadPoseBit only), while Bob
      keeps the default behaviour. When Cee is alive again, Ann's body hides (respawning) and reappears upright (alive).
@@ -40,7 +40,7 @@ def death_pose(library,world):
     games=[]
     with tempfile.TemporaryDirectory() as folder:
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             a=Game(folder,library,'Ann',(10,20,30),1,0,relay,{'others_death_pose':True})
             b=Game(folder,library,'Bob',(13,20,30),2,1,relay)
             cc=Game(folder,library,'Cee',(10,24,30),3,2,relay)
@@ -86,7 +86,7 @@ def death_in_event(library,world):
     games=[]
     with tempfile.TemporaryDirectory() as folder:
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             a=Game(folder,library,'Ann',(10,20,30),1,0,relay,{'others_death_pose':True})
             cc=Game(folder,library,'Cee',(10,24,30),3,1,relay)
             games=[a,cc]
@@ -125,7 +125,7 @@ def photo_mode(library,world):
     games=[]
     with tempfile.TemporaryDirectory() as folder:
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             a=Game(folder,library,'Ann',(10,20,30),1,0,relay,{'others_gear':True})
             b=Game(folder,library,'Bob',(13,20,30),2,1,relay,{'others_gear':True})
             games=[a,b]
@@ -183,4 +183,4 @@ if __name__=='__main__':
             r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),prop],capture_output=True,text=True,timeout=300)
             assert r.returncode==1 and 'death-photo-group oracle' in r.stderr,('SURVIVED '+mutant,r.returncode,r.stderr[-800:])
             print('KILLED',mutant)
-        print('death animation (others_death_pose) and Photo Mode with others (fake world through coop-world): passed')
+        print('death animation (others_death_pose) and Photo Mode with others (fake world through openstrand-server): passed')

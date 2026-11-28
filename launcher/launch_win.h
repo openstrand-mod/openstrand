@@ -46,6 +46,17 @@ inline bool gameRunning(const fs::path& game,bool any=false) {
     }while(Process32NextW(snap,&process));
     CloseHandle(snap);return found;
 }
+// A process with this image name is running (any copy).
+inline bool processRunning(const wchar_t* image) {
+    auto snap=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
+    if(snap==INVALID_HANDLE_VALUE)throw std::runtime_error("Cannot list the running programs.");
+    PROCESSENTRY32W process{};process.dwSize=sizeof(process);bool found=false;
+    if(Process32FirstW(snap,&process))do{found|=!_wcsicmp(process.szExeFile,image);}while(Process32NextW(snap,&process));
+    CloseHandle(snap);return found;
+}
+// What keeps the data folder under its earlier name in use (install.h migrateData): the game, the earlier launcher, its
+// server.
+inline bool earlierProgramsRunning() {return gameRunning({},true)||processRunning(L"deathstranding-coop.exe")||processRunning(L"coop-world.exe");}
 inline std::string fileHash(const fs::path& path) {
     BCRYPT_ALG_HANDLE alg=nullptr;BCRYPT_HASH_HANDLE hash=nullptr;
     if(BCryptOpenAlgorithmProvider(&alg,BCRYPT_SHA256_ALGORITHM,nullptr,0))throw std::runtime_error("Cannot open Windows SHA-256.");
@@ -57,7 +68,7 @@ inline std::string fileHash(const fs::path& path) {
     if(!ok)throw std::runtime_error("Cannot read the game executable. Check the game folder and try again.");
     std::string out;for(auto b:result){out+="0123456789abcdef"[b>>4];out+="0123456789abcdef"[b&15];}return out;
 }
-struct LaunchOptions {fs::path game,data,world;bool direct=false,prepareOnly=false;};   // world: coop-world.exe (beside the launcher)
+struct LaunchOptions {fs::path game,data,world;bool direct=false,prepareOnly=false;};   // world: openstrand-server.exe (beside the launcher)
 inline release_startup::Values launchValues(const LaunchOptions& o,const Session& s) {
     release_startup::Values v;
     auto put=[&](const char* key,const fs::path& fallback) {auto p=o.direct?environment(release_startup::wide(key).c_str()):fs::path();v[key]=asciiPath(p.empty()?fallback:p);};
@@ -82,14 +93,14 @@ inline void launchGame(const LaunchOptions& o,Session s,bool solo=false,const st
     if(!o.direct&&gameRunning(o.game,true))throw std::runtime_error("Death Stranding is already running (another copy). Close it first: Steam will not start a second one.");
     if(fileHash(exe)!=mod::discovery::PinnedHash)throw std::runtime_error("This game build is unsupported. Use Steam Director's Cut build 13300582.");
     if(!o.direct&&!equalPath(o.game,steamGame()))throw std::runtime_error("Steam is registered to another game folder, or its install path is unavailable. Select the registered Steam install in Settings. Test copies require --dev-direct.");
-    if(!fs::is_regular_file(o.data/"redirect-data/mod/mod.dll"))throw std::runtime_error("The co-op mod is missing. Install or repair the package first.");
+    if(!fs::is_regular_file(o.data/"redirect-data/mod/mod.dll"))throw std::runtime_error("OpenStrand is missing. Install or repair the package first.");
     // Solo is isolated too: a host with no partner. Ordinary Steam starts remain pass-through.
     auto values=launchValues(o,s);
     // Shared world, and group play: the host's launcher runs the group's server (a second start cannot take the port
     // and leaves; the one already running keeps serving). It starts first: on a server that takes keys the host's own
     // game needs a ticket from it before its config is written.
     if(auto arguments=worldArguments(s,asciiPath(o.data/"world"/"world.json"));!arguments.empty()&&!o.prepareOnly) {
-        if(!fs::is_regular_file(o.world))throw std::runtime_error(s.group!=Group::None?"The group server (coop-world.exe) is missing beside the launcher. Repair the package.":"The shared-world server (coop-world.exe) is missing beside the launcher. Repair the package or turn the shared world off in Settings.");
+        if(!fs::is_regular_file(o.world))throw std::runtime_error(s.group!=Group::None?"The group server (openstrand-server.exe) is missing beside the launcher. Repair the package.":"The shared-world server (openstrand-server.exe) is missing beside the launcher. Repair the package or turn the shared world off in Settings.");
         fs::create_directories(o.data/"world");
         std::wstring command=L"\""+o.world.wstring()+L"\"";for(auto& a:arguments)command+=L" \""+wtext(a)+L"\"";
         STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};
@@ -112,10 +123,13 @@ inline void launchGame(const LaunchOptions& o,Session s,bool solo=false,const st
         std::error_code ec;fs::remove(o.data/"launcher-session.ini",ec);throw std::runtime_error("Steam could not open. Start Steam and try again.");
     }
 }
+// Invite links for this Windows user: openstrand://, and the earlier name's deathstranding-coop:// so links made before
+// the rename still open this launcher.
 inline void registerHandler(const fs::path& executable) {
-    const std::wstring base=L"Software\\Classes\\deathstranding-coop";
+    for(const std::wstring base:{L"Software\\Classes\\openstrand",L"Software\\Classes\\deathstranding-coop"}) {
     auto put=[](const std::wstring& sub,const wchar_t* name,const std::wstring& value){HKEY key{};if(RegCreateKeyExW(HKEY_CURRENT_USER,sub.c_str(),0,nullptr,0,KEY_SET_VALUE,nullptr,&key,nullptr)!=ERROR_SUCCESS)throw std::runtime_error("Cannot register invite links for this Windows user.");auto code=RegSetValueExW(key,name,0,REG_SZ,reinterpret_cast<const BYTE*>(value.c_str()),DWORD((value.size()+1)*sizeof(wchar_t)));RegCloseKey(key);if(code!=ERROR_SUCCESS)throw std::runtime_error("Cannot write invite registration.");};
-    put(base,nullptr,L"URL:Death Stranding co-op");put(base,L"URL Protocol",L"");
+    put(base,nullptr,L"URL:OpenStrand");put(base,L"URL Protocol",L"");
     put(base+L"\\shell\\open\\command",nullptr,L"\""+executable.wstring()+L"\" \"%1\"");
+    }
 }
 }

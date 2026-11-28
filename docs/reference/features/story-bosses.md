@@ -91,7 +91,7 @@ cutscene, and the row says whether the life changed; the titan and Higgs have no
 The human cases use native-layout fake memory through real relay clients: join, damage both ways, mirrored health,
 no echo, floor and disabled-kind refusal. Run just this family with `MUTANT_JOBS=3 make -j3 storyboss-test`.
 `test_storyboss_group.py` (seven real mod copies in the fake world against
-the real `coop-world`, with mutant builds `fake-storyboss-settings.so`, `fake-storyboss-unknown.so`,
+the real `openstrand-server`, with mutant builds `fake-storyboss-settings.so`, `fake-storyboss-unknown.so`,
 `fake-storyboss-echo.so`), `unit.cpp` (`CONFIG_GROUP_BOSSES`), and `world/fight_test.cpp` (`RELAY_STORYBOSS_MERGE`).
 Current live evidence, including the co-op replay regression:
 [Story bosses in group play](../../VERIFICATION.md#story-bosses-in-group-play).

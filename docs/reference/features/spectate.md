@@ -93,6 +93,6 @@ command parser, full controller lifecycle, target switching preserving original 
 local gate, world reload, the game overriding the camera; the stack read, the component lookup, the plain-camera choice, and
 the push/pop bookkeeping: pushed once and only when on top, popped exactly once on every stop path, never a camera of the
 game, nothing popped once the camera went with the world) with 35 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
-`test_spectate_group.py` through the real `coop-world` broadcast relay (asserting fake-memory `CameraEntity` writes,
+`test_spectate_group.py` through the real `openstrand-server` broadcast relay (asserting fake-memory `CameraEntity` writes,
 following, orbiting, Esc restore, body-removal fallback, game-event fallback, and key hold-back) with two mutant builds
 (`fake-spectate-gone.so`, `fake-spectate-keys.so`).

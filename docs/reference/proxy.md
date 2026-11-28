@@ -80,7 +80,7 @@ written, and one debugger/stderr line (`co-op: off ... system DLL pass-through`)
 tickets also pass through cleanly.
 
 Before launching the game through Steam, the [launcher](launcher.md) writes
-`%LOCALAPPDATA%\DeathStrandingCoop\launcher-session.ini`, binding all isolation roots and enforced policies to one
+`%LOCALAPPDATA%\OpenStrand\launcher-session.ini`, binding all isolation roots and enforced policies to one
 executable path for 120 seconds. `avrt.dll` reads and deletes (consumes) the ticket before installing any hook
 (`release_startup_win.h`, `startup_policy.h`):
 
@@ -272,7 +272,7 @@ answered to any caller, keys not released when the script ends, among others).
 ## Player diagnostics and logs
 
 A player session started with a launcher ticket writes UTF-8 sequence-numbered, FNV-1a-chained logs to
-`%LOCALAPPDATA%\DeathStrandingCoop\logs\` alongside the legacy UTF-16LE audit and crash logs in `redirect-data\`.
+`%LOCALAPPDATA%\OpenStrand\logs\` alongside the legacy UTF-16LE audit and crash logs in `redirect-data\`.
 Player crash recording activates automatically without `COOP_CRASH_RECORD`: an unhandled exception marks the proxy and
 game logs crashed (`.crash`) and writes a small `MiniDumpNormal` `.dmp` under the proxy log stem while keeping the
 existing exception-filter chain intact. Lab `COOP_CRASH_RECORD` switches keep their existing behaviour. See

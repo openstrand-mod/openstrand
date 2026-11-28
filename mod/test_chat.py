@@ -1,5 +1,5 @@
 """Text chat (chat.h, config chat) in the fake world through the real server: two copies of the real mod (fake.so) with
-online_server and the notice tokens this test takes from the real coop-world. What one types (the lab's puppet.chat, the
+online_server and the notice tokens this test takes from the real openstrand-server. What one types (the lab's puppet.chat, the
 game's telop shows it) reaches the other's info log under the player's name, and its own; Esc sends nothing; a server
 whose rules say chat=off tells the player and takes no line; six lines at once: the sixth is refused and told.
 

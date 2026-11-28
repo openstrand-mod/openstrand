@@ -55,7 +55,7 @@ gone, the HUD not ready, eight-row pages and page keys) with eighteen mutants (`
 `_SELF`, `_TWICE`, `_AREA`, `_ORDER`,
 `_LIMIT`, `_DIRECTION`, `_PICK_PLACE`, `_EVENT`, `_RELEASE`, `_HIDE`, `_ESC`, `_GONE`, `_REFRESH`,
 `_PAGE_LIMIT`, `_PAGE_KEYS`, `_PICK_PAGE`); the config rule in
-`unit.cpp` (`CONFIG_GROUP_ROSTER`); and `test_roster_group.py`: four fake-world games through the real `coop-world`
+`unit.cpp` (`CONFIG_GROUP_ROSTER`); and `test_roster_group.py`: four fake-world games through the real `openstrand-server`
 (relay and map list). Ann holds O (a pad script): her list has Bob (30 m east, down), Cee (40 m north) and Dee (only on
 the map, 2970 m above: "3.0 km"), never herself; ] watches Bob (his row, the watch line, ">> Bob <<" on his tag, the HUD
 mark at his place without `player_hud` or `group_pings`), ] again Cee, [ returns to Bob, Esc stops it,

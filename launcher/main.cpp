@@ -61,7 +61,7 @@ std::wstring text(HWND h){int n=GetWindowTextLengthW(h);std::wstring s(n+1,0);Ge
 std::wstring text_(HWND h){return text(h);}   // where a local `text` hides the one above
 std::string utf8(const std::wstring& s){if(s.empty())return {};int n=WideCharToMultiByte(CP_UTF8,0,s.data(),int(s.size()),nullptr,0,nullptr,nullptr);std::string v(n,0);WideCharToMultiByte(CP_UTF8,0,s.data(),int(s.size()),v.data(),n,nullptr,nullptr);return v;}
 void set(int id,const std::wstring& s){if(text(child(id))!=s)SetWindowTextW(child(id),s.c_str());}
-void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.what());MessageBoxW(window,wtext(e.what()).c_str(),L"Death Stranding co-op - try again",MB_OK|MB_ICONERROR);}
+void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.what());MessageBoxW(window,wtext(e.what()).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);}
 HWND control(int page,int id,const wchar_t* klass,const wchar_t* label,DWORD style=0){auto h=CreateWindowExW(wcscmp(klass,L"EDIT")==0?WS_EX_CLIENTEDGE:0,klass,label,WS_CHILD|(wcscmp(klass,L"STATIC")?WS_TABSTOP:0)|style,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(id)),nullptr,nullptr);SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);controls[page].push_back(h);return h;}
 void label(int page,int id,const wchar_t* s){control(page,id,L"STATIC",s,SS_LEFT);}
 void place(int id,int x,int y,int w,int h){MoveWindow(child(id),x,y,w,h,TRUE);}
@@ -127,7 +127,7 @@ void showTestSave(){auto i=int(SendMessageW(child(TestList),LB_GETCURSEL,0,0));s
 void loadTestSaves(){
     testPack.reset();SendMessageW(child(TestList),LB_RESETCONTENT,0,0);
     auto where=testPackPath();
-    if(!where)testPackNote="No test saves yet. Get test saves... opens the release page: download deathstranding-coop-test-saves-<version>.zip and put it beside the launcher (no need to extract it).";
+    if(!where)testPackNote="No test saves yet. Get test saves... opens the release page: download openstrand-test-saves-<version>.zip and put it beside the launcher (no need to extract it).";
     else try{testPack=testsaves::Pack::open(*where);testPackNote="Choose a test save.";}catch(const std::exception& e){testPackNote=e.what();}
     if(testPack)for(auto& s:testPack->sets)SendMessageW(child(TestList),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(s.title).c_str()));
     if(testPack&&!testPack->sets.empty())SendMessageW(child(TestList),LB_SETCURSEL,0,0);
@@ -152,35 +152,35 @@ void offerSetup(HWND h){
     auto l=ownLayout();
     if(!fs::is_regular_file(l.package/install::ManifestName))return;   // a development build: no package beside the launcher
     auto r=install::status(l);
-    if(r.state==install::State::Conflict){MessageBoxW(h,(L"Co-op cannot be installed into this game folder yet."+lines(r.problems)).c_str(),L"Death Stranding co-op setup",MB_OK|MB_ICONWARNING);return;}
+    if(r.state==install::State::Conflict){MessageBoxW(h,(L"OpenStrand cannot be installed into this game folder yet."+lines(r.problems)).c_str(),L"OpenStrand setup",MB_OK|MB_ICONWARNING);return;}
     if(r.state!=install::State::NotInstalled&&r.state!=install::State::UpdateAvailable&&r.state!=install::State::NeedsRepair)return;
-    std::wstring ask=std::wstring(r.state==install::State::UpdateAvailable?L"Update the co-op mod in your game to this package's version?":r.state==install::State::NeedsRepair?L"Repair the co-op mod in your game?":L"Install the co-op mod into your game?")
+    std::wstring ask=std::wstring(r.state==install::State::UpdateAvailable?L"Update OpenStrand in your game to this package's version?":r.state==install::State::NeedsRepair?L"Repair OpenStrand in your game?":L"Install OpenStrand into your game?")
         +L"\n\nGame: "+gameFolder+L"\nCo-op data and saves: "+options.data.wstring()
         +L"\n\nIt adds one file (avrt.dll) to the game folder; no file of the game is replaced, and your ordinary saves are not touched.";
-    if(MessageBoxW(h,ask.c_str(),L"Death Stranding co-op setup",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+    if(MessageBoxW(h,ask.c_str(),L"OpenStrand setup",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
     install::install(l,[&]{return gameRunning(gameFolder);});
-    MessageBoxW(h,L"Installed. Choose Host, Join or Play solo.\n\nTo remove it later: About, Remove co-op from the game.",L"Death Stranding co-op setup",MB_OK);
+    MessageBoxW(h,L"Installed. Choose Host, Join or Play solo.\n\nTo remove it later: About, Remove OpenStrand from the game.",L"OpenStrand setup",MB_OK);
 }
 void removeSetup(HWND h){
     if(net->lobby)throw std::runtime_error("Leave the lobby first.");
-    if(MessageBoxW(h,L"Remove the co-op mod from the game folder?\n\nYour co-op saves and settings are kept.",L"Remove co-op",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+    if(MessageBoxW(h,L"Remove OpenStrand from the game folder?\n\nYour co-op saves and settings are kept.",L"Remove OpenStrand",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
     auto u=install::uninstall(ownLayout(),[&]{return gameRunning(gameFolder);});
-    std::wstring done=L"Removed. The game starts without co-op.";
+    std::wstring done=L"Removed. The game starts without OpenStrand.";
     if(!u.kept.empty())done=L"Removed, except files changed since they were installed (left in place):"+lines(u.kept);
-    if(!u.foreign.empty())done+=L"\n\nLeft alone (not the co-op mod's files):"+lines(u.foreign);
-    MessageBoxW(h,done.c_str(),L"Remove co-op",MB_OK);
+    if(!u.foreign.empty())done+=L"\n\nLeft alone (not OpenStrand's files):"+lines(u.foreign);
+    MessageBoxW(h,done.c_str(),L"Remove OpenStrand",MB_OK);
 }
-// Setup's verbs, without a window (../dist/deathstranding-coop-setup.ps1 runs them; co-op mod standard J9):
+// Setup's verbs, without a window (../dist/openstrand-setup.ps1 runs them; co-op mod standard J9):
 //   --setup status [--json] [<game folder>]   without a folder: every install found in the Steam libraries
 //   --setup install <game folder> --yes | --setup uninstall <game folder> --yes
-// The package is this launcher's folder; the files go to the game folder and %LOCALAPPDATA%\DeathStrandingCoop, the
+// The package is this launcher's folder; the files go to the game folder and %LOCALAPPDATA%\OpenStrand, the
 // launcher with its package into its app folder. Exit codes as install.h Exit: 0 done, 1 failed, 2 usage, 3 unsupported
 // game build, 4 the game is running.
 void out(HANDLE h,const std::string& s){DWORD n=0;if(h&&h!=INVALID_HANDLE_VALUE)WriteFile(h,s.data(),DWORD(s.size()),&n,nullptr);}
 std::string plain(const install::Report& r){std::string s=std::string(install::stateName(r.state))+" ("+install::button(r.state)+")\n";for(auto& p:r.problems)s+="  "+p+"\n";return s;}
-int setupVerb(int argc,wchar_t** argv){
+int setupVerb(int argc,wchar_t** argv,const install::Migration& migration){
     HANDLE so=GetStdHandle(STD_OUTPUT_HANDLE),se=GetStdHandle(STD_ERROR_HANDLE);
-    bool json=false,yes=false;std::vector<std::wstring> rest;fs::path data=known(FOLDERID_LocalAppData)/"DeathStrandingCoop";
+    bool json=false,yes=false;std::vector<std::wstring> rest;fs::path data=known(FOLDERID_LocalAppData)/install::DataFolder;
     for(int i=2;i<argc;++i){std::wstring a=argv[i];if(a==L"--json")json=true;else if(a==L"--yes")yes=true;
         else if(a==L"--data-dir"&&i+1<argc)data=argv[++i];   // tests only: a scratch data folder instead of the player's
         else rest.push_back(a);}
@@ -204,6 +204,8 @@ int setupVerb(int argc,wchar_t** argv){
         if(rest[0]==L"install"||rest[0]==L"uninstall") {
             if(rest.size()!=2)return usage("Give the game folder.");
             if(!yes)return usage("install and uninstall need --yes.");
+            // The data folder still under its earlier name (the old launcher or the game kept it): nothing to install into.
+            if(migration.result==install::Migration::Result::Busy||migration.result==install::Migration::Result::Refused){out(se,migration.message+"\n");return migration.result==install::Migration::Result::Busy?install::GameRunning:install::Failed;}
             l.game=rest[1];auto running=[&]{return gameRunning(l.game);};
             if(rest[0]==L"install"){auto r=install::install(l,running);out(so,json?install::reportJson(r)+"\n":plain(r));return install::Ok;}
             auto u=install::uninstall(l,running);
@@ -270,7 +272,7 @@ LRESULT CALLBACK popupProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     try{
         if(msg==WM_COMMAND&&popup&&popup->h==h&&HIWORD(wp)==BN_CLICKED){popup->command(LOWORD(wp));return 0;}
         if(msg==WM_CLOSE&&popup&&popup->h==h){popup->done=true;return 0;}
-    }catch(const std::exception& e){MessageBoxW(h,wtext(e.what()).c_str(),L"Death Stranding co-op - try again",MB_OK|MB_ICONERROR);}
+    }catch(const std::exception& e){MessageBoxW(h,wtext(e.what()).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);}
     return DefWindowProcW(h,msg,wp,lp);
 }
 HWND popupControl(HWND parent,int id,const wchar_t* klass,const wchar_t* label,DWORD style,int x,int y,int w,int h){
@@ -281,9 +283,9 @@ HWND popupControl(HWND parent,int id,const wchar_t* klass,const wchar_t* label,D
 // from) waits meanwhile.
 int runPopup(Popup& p,const wchar_t* title,int width,int height,const std::function<void(HWND)>& build){
     static bool registered=false;
-    if(!registered){WNDCLASSW cls{};cls.hInstance=GetModuleHandleW(nullptr);cls.lpszClassName=L"DeathStrandingCoopPopup";cls.lpfnWndProc=popupProcedure;cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);RegisterClassW(&cls);registered=true;}
+    if(!registered){WNDCLASSW cls{};cls.hInstance=GetModuleHandleW(nullptr);cls.lpszClassName=L"OpenStrandPopup";cls.lpfnWndProc=popupProcedure;cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);RegisterClassW(&cls);registered=true;}
     HWND owner=popup?popup->h:window;RECT r;GetWindowRect(owner,&r);
-    p.h=CreateWindowExW(WS_EX_CONTROLPARENT|WS_EX_DLGMODALFRAME,L"DeathStrandingCoopPopup",title,WS_POPUP|WS_CAPTION|WS_SYSMENU,r.left+30,r.top+30,width,height,owner,nullptr,GetModuleHandleW(nullptr),nullptr);
+    p.h=CreateWindowExW(WS_EX_CONTROLPARENT|WS_EX_DLGMODALFRAME,L"OpenStrandPopup",title,WS_POPUP|WS_CAPTION|WS_SYSMENU,r.left+30,r.top+30,width,height,owner,nullptr,GetModuleHandleW(nullptr),nullptr);
     if(!p.h)throw std::runtime_error("Cannot open the window.");
     auto previous=popup;popup=&p;
     try{build(p.h);}catch(...){popup=previous;DestroyWindow(p.h);throw;}
@@ -680,7 +682,7 @@ fs::path saveDiagnostics(){
     std::error_code ec;fs::path game=gameFolder,exe=game/"ds.exe";std::string build="missing",running="unknown";
     if(fs::is_regular_file(exe,ec)){try{build=fileHash(exe)==mod::discovery::PinnedHash?"supported build 13300582":"another build (unsupported)";}catch(const std::exception&){build="unreadable";}}
     if(!gameFolder.empty()){try{running=gameRunning(game)?"yes":"no";}catch(const std::exception&){}}
-    std::string head="launcher: Death Stranding co-op 0.1.0-dev\ngame folder: "+(gameFolder.empty()?std::string("(not set)"):utf8(gameFolder))+"\nds.exe: "+build
+    std::string head="launcher: OpenStrand 0.1.0-dev\ngame folder: "+(gameFolder.empty()?std::string("(not set)"):utf8(gameFolder))+"\nds.exe: "+build
         +"\navrt.dll in the game folder: "+(fs::is_regular_file(game/"avrt.dll",ec)?"present":"missing")
         +"\nmod.dll: "+(fs::is_regular_file(options.data/"redirect-data/mod/mod.dll",ec)?"present":"missing")
         +"\ngame running: "+running+"\nfirewall: "+firewallText(firewall)+"\nsaved (UTC seconds): "+std::to_string(std::time(nullptr))+"\n";
@@ -947,7 +949,7 @@ void render(){
              SendMessageW(child(HostSave),BM_SETCHECK,net->wantSave?BST_CHECKED:BST_UNCHECKED,0);EnableWindow(child(HostSave),!net->ready&&!net->fetchingSave());}}
         set(203,wtext(std::string(net->hosting?"Friends can join by: same network or Tailscale. Internet needs a VPN.\n":"Your host decides when to start. Choose Ready, then keep this launcher open.\n")+firewallText(firewall)+(net->hosting?"\n"+hostSaveLine():saveNote.empty()?std::string():"\n"+saveNote)));
         EnableWindow(child(Ready),net->joined);set(Ready,net->fetchingSave()?L"Stop":net->ready?L"Not ready":L"Ready");
-        if(!net->lobby&&choice!=1){set(203,choice==0?(groupHost?L"Group server (experimental): this PC runs the server; everyone plays their own save and sees the players who are near.\nSend the invite below. Friends paste it under Join a friend, at any time. Allow coop-world.exe in Windows Firewall (TCP and UDP).":L"Open a two-player lobby, copy its invite, then start when your friend is ready."):L"Play by yourself with the separate co-op saves. Your ordinary Steam saves stay separate.");show(203,true);}
+        if(!net->lobby&&choice!=1){set(203,choice==0?(groupHost?L"Group server (experimental): this PC runs the server; everyone plays their own save and sees the players who are near.\nSend the invite below. Friends paste it under Join a friend, at any time. Allow openstrand-server.exe in Windows Firewall (TCP and UDP).":L"Open a two-player lobby, copy its invite, then start when your friend is ready."):L"Play by yourself with the separate co-op saves. Your ordinary Steam saves stay separate.");show(203,true);}
         if(hostingGroup()){std::string code;try{code=groupCode();}catch(const std::exception& e){code=e.what();}set(Invite,wtext(code));}
         set(Status,wtext(net->status));refreshRows();
     }
@@ -994,7 +996,7 @@ void render(){
     if(selectedTab==PageAbout){place(230,30,120,w-60,240);place(Guide,30,390,w-60,40);place(Home,30,445,w-60,40);place(Diagnose,30,500,w-60,40);place(Remove,30,555,w-60,40);}
 }
 void copyInvite(){
-    bool group=hostingGroup();auto code=group?groupCode():net->invite();char msg[1024];ci_message(group?utf8(player).c_str():net->session.name.c_str(),"Death Stranding co-op","https://tommodotcommo.github.io/death-stranding-coop/join/",code.c_str(),msg,sizeof(msg));
+    bool group=hostingGroup();auto code=group?groupCode():net->invite();char msg[1024];ci_message(group?utf8(player).c_str():net->session.name.c_str(),"OpenStrand","openstrand-mod.github.io/openstrand/join",code.c_str(),msg,sizeof(msg));
     auto value=wtext(msg);if(!OpenClipboard(window))throw std::runtime_error("Clipboard is busy. Try Copy invite again.");
     auto memory=GlobalAlloc(GMEM_MOVEABLE,(value.size()+1)*sizeof(wchar_t));if(!memory){CloseClipboard();throw std::runtime_error("Cannot allocate the invite clipboard.");}
     auto p=GlobalLock(memory);if(!p){GlobalFree(memory);CloseClipboard();throw std::runtime_error("Cannot write the invite clipboard.");}
@@ -1010,7 +1012,7 @@ void offerClipboard(){
     ci_invite invite{};char name[33],prompt[256];const char* prefix=GroupPrefix;   // a group invite (DSG-...) or a lobby invite (DS-...)
     if(!ci_find_invite(value.data(),value.size(),prefix,&invite,name)){prefix=Prefix;if(!ci_find_invite(value.data(),value.size(),prefix,&invite,name))return;}
     ci_clipboard_prompt(name,prompt,sizeof(prompt));
-    if(MessageBoxW(window,wtext(prompt).c_str(),L"Death Stranding co-op invite",MB_YESNO|MB_ICONQUESTION)==IDYES){char code[CI_CODE_MAX];ci_encode(&invite,prefix,code,sizeof(code));set(Paste,wtext(code));choice=1;switchTab(0);scan(true);}
+    if(MessageBoxW(window,wtext(prompt).c_str(),L"OpenStrand invite",MB_YESNO|MB_ICONQUESTION)==IDYES){char code[CI_CODE_MAX];ci_encode(&invite,prefix,code,sizeof(code));set(Paste,wtext(code));choice=1;switchTab(0);scan(true);}
 }
 void beginJoin(){
     int i=int(SendMessageW(child(Rows),LB_GETCURSEL,0,0));if(i<0||i>=net->hosts.n)throw std::runtime_error("Select a host from the list, or paste an invite and wait for discovery.");
@@ -1108,7 +1110,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==Ready){net->setReady();render();}
                 if(id==HostSave){net->wantSave=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;}
                 if(id==Import)importSaves(h);
-                if(id==ChCopy){setClipboard(wtext(editedRoute()),"Copy string");set(243,L"Challenge string copied. Send it to anyone who plays with the co-op mod.");}
+                if(id==ChCopy){setClipboard(wtext(editedRoute()),"Copy string");set(243,L"Challenge string copied. Send it to anyone who plays with OpenStrand.");}
                 if(id==ChUse)runChallenge(editedRoute());
                 if(id==ChPublish)publishRoute();
                 if(id==ChRefresh)refreshServer();
@@ -1126,7 +1128,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==OpenSaves){fs::create_directories(options.data/"redirect-data");ShellExecuteW(h,L"open",(options.data/"redirect-data").c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
                 if(id==BackUp){if(!backupAllowed(net->lobby,gameRunning(gameFolder)))throw std::runtime_error("Leave the lobby and close the game before backing up.");auto dest=options.data/"backups"/std::to_string(std::time(nullptr));backup(options.data,dest);MessageBoxW(h,(L"Co-op saves backed up to:\n"+dest.wstring()).c_str(),L"Backup complete",MB_OK);}
                 if(id==Guide)MessageBoxW(h,L"Host: Open lobby, copy invite, wait for Ready, Start game.\nJoin: paste an invite or choose a LAN/Tailscale host, Join, Ready.\nGroup (experimental): Settings, Group server; Host starts the server and your game; friends paste the group invite under Join.\nTab moves focus; Enter confirms; Esc returns to Play.\nCo-op saves are separate. Back up with the game closed.\nThis development build exchanges read-only presence.\nProximity voice (group play): Settings, Proximity voice; the server owner must allow it.\nNo internet matchmaking, Steam friends or shared story yet.",L"Quick guide",MB_OK);
-                if(id==Home)ShellExecuteW(h,L"open",L"https://github.com/TommoDotCommo/death-stranding-coop",nullptr,nullptr,SW_SHOWNORMAL);
+                if(id==Home)ShellExecuteW(h,L"open",L"https://github.com/openstrand-mod/openstrand",nullptr,nullptr,SW_SHOWNORMAL);
                 if(id==Diagnose){EnableWindow(child(Diagnose),FALSE);try{auto file=saveDiagnosticsZip();
                     MessageBoxW(h,(L"Saved:\n"+file.wstring()+L"\n\nAttach this zip to a bug report. Nothing was uploaded.").c_str(),L"Diagnostics saved",MB_OK);
                     }catch(...){EnableWindow(child(Diagnose),TRUE);throw;}EnableWindow(child(Diagnose),TRUE);}
@@ -1140,7 +1142,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
 void buildControls(){
     tab=CreateWindowExW(0,WC_TABCONTROLW,L"",WS_CHILD|WS_VISIBLE|WS_TABSTOP,0,0,0,0,window,nullptr,nullptr,nullptr);SendMessageW(tab,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);
     for(auto name:{L"Play",L"Saves",L"Challenges",L"Jobs",L"Settings",L"About"}){TCITEMW t{};t.mask=TCIF_TEXT;t.pszText=const_cast<wchar_t*>(name);TabCtrl_InsertItem(tab,TabCtrl_GetItemCount(tab),&t);}
-    auto title=CreateWindowExW(0,L"STATIC",L"DEATH STRANDING  /  CO-OP",WS_CHILD|WS_VISIBLE,25,18,710,32,window,nullptr,nullptr,nullptr);SendMessageW(title,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont),TRUE);
+    auto title=CreateWindowExW(0,L"STATIC",L"OpenStrand",WS_CHILD|WS_VISIBLE,25,18,710,32,window,nullptr,nullptr,nullptr);SendMessageW(title,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont),TRUE);
     label(0,200,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);
     control(0,Host,L"BUTTON",L"Host a game",BS_AUTORADIOBUTTON|WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend",BS_AUTORADIOBUTTON);control(0,Solo,L"BUTTON",L"Play solo",BS_AUTORADIOBUTTON);
     label(0,201,L"Paste an invite code, link, address or Tailscale name");control(0,Paste,L"EDIT",L"",ES_AUTOHSCROLL);SendMessageW(child(Paste),EM_SETLIMITTEXT,CR_INPUT_MAX,0);
@@ -1212,19 +1214,28 @@ void buildControls(){
     label(PageSettings,228,L"Vol %:");control(PageSettings,VoiceVolume,L"EDIT",std::to_wstring(voiceSettings.volume).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(VoiceVolume),EM_SETLIMITTEXT,3,0);
     label(PageSettings,229,L"Microphone:");control(PageSettings,VoiceInput,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     label(PageSettings,231,L"Playback:");control(PageSettings,VoiceOutput,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
-    control(PageSettings,Protocol,L"BUTTON",L"Open deathstranding-coop invite links in this launcher");label(PageSettings,222,L"Settings are saved on change. Each game uses two adjacent UDP ports. A group world that exists keeps its own rules.\nCo-op networking is always enforced offline. Proximity voice is opt-in (server policy voice=on; unencrypted UDP). Controller navigation and router mapping are not available yet.");
-    label(PageAbout,230,(L"Death Stranding co-op "+wtext(COOP_VERSION)+L"\nSteam Director's Cut build 13300582\n\nExperimental; not a playable release. Native Windows launcher.\nCo-op mod standard: Play, Saves, Challenges, Settings, About; DS invites and LAN/Tailscale discovery.\n\nInvite/discovery reference code: coop-mod-kit (MIT).\nNot affiliated with Kojima Productions or the game's publishers.\n\nWire version: "+wtext(wireVersion())).c_str());
-    control(PageAbout,Guide,L"BUTTON",L"Quick guide (F1)");control(PageAbout,Home,L"BUTTON",L"Project and issue tracker");control(PageAbout,Diagnose,L"BUTTON",L"Send diagnostics");control(PageAbout,Remove,L"BUTTON",L"Remove co-op from the game");
+    control(PageSettings,Protocol,L"BUTTON",L"Open openstrand:// invite links in this launcher");label(PageSettings,222,L"Settings are saved on change. Each game uses two adjacent UDP ports. A group world that exists keeps its own rules.\nCo-op networking is always enforced offline. Proximity voice is opt-in (server policy voice=on; unencrypted UDP). Controller navigation and router mapping are not available yet.");
+    label(PageAbout,230,(L"OpenStrand "+wtext(COOP_VERSION)+L"\nSteam Director's Cut build 13300582\n\nExperimental; not a playable release. Native Windows launcher.\nCo-op mod standard: Play, Saves, Challenges, Settings, About; DS invites and LAN/Tailscale discovery.\n\nInvite/discovery reference code: coop-mod-kit (MIT).\nNot affiliated with Kojima Productions or the game's publishers.\n\nWire version: "+wtext(wireVersion())).c_str());
+    control(PageAbout,Guide,L"BUTTON",L"Quick guide (F1)");control(PageAbout,Home,L"BUTTON",L"Project and issue tracker");control(PageAbout,Diagnose,L"BUTTON",L"Send diagnostics");control(PageAbout,Remove,L"BUTTON",L"Remove OpenStrand from the game");
 }
 }
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
     struct EndLog {~EndLog(){diagnostic.Close();}} endLog;
     try {
+        // The data folder under the project's earlier name moves to %LOCALAPPDATA%\OpenStrand before anything opens the
+        // new one (install.h migrateData). Not for a lab or test copy (--dev-direct, --data-dir): it never uses the
+        // player's folder. Headless calls go on whatever happened; the window stops while the move cannot be done.
+        install::Migration migration;bool headless=false;
+        {int n=0;auto v=CommandLineToArgvW(GetCommandLineW(),&n);bool lab=false;
+         for(int i=1;v&&i<n;++i){std::wstring a=v[i];lab|=a==L"--dev-direct"||a==L"--data-dir";
+             headless|=(i==1&&a==L"--setup")||a==L"--register-protocol"||a==L"--diagnostics"||a==L"--diagnostics-zip"||a==L"--firewall-status"||a==L"--list-test-saves"||a==L"--use-test-save";}
+         if(v)LocalFree(v);
+         if(!lab)migration=install::migrateData(known(FOLDERID_LocalAppData),[]{return earlierProgramsRunning();});}
         {int n=0;auto v=CommandLineToArgvW(GetCommandLineW(),&n);   // Setup's verbs: no window, no network
-         if(v&&n>=2&&std::wstring(v[1])==L"--setup"){auto c=setupVerb(n,v);LocalFree(v);return c;}
+         if(v&&n>=2&&std::wstring(v[1])==L"--setup"){auto c=setupVerb(n,v,migration);LocalFree(v);return c;}
          if(v)LocalFree(v);}
         SetProcessDPIAware();CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);WSADATA ws;if(WSAStartup(MAKEWORD(2,2),&ws))return 1;net=std::make_unique<Network>();
-        options.data=known(FOLDERID_LocalAppData)/"DeathStrandingCoop";
+        options.data=known(FOLDERID_LocalAppData)/install::DataFolder;
         // --data-dir (with --dev-direct, checked below) names the folder whose settings this launcher uses: read them from
         // there, not from the player's own co-op folder (a test copy took the player's last choice, Join, as its own).
         {int c=0;auto v=CommandLineToArgvW(GetCommandLineW(),&c);if(v){for(int i=1;i+1<c;++i)if(std::wstring(v[i])==L"--data-dir"){options.data=fs::path(v[i+1]);break;}LocalFree(v);}}
@@ -1232,6 +1243,10 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         auto maxMb=GetPrivateProfileIntW(L"launcher",L"max_log_mb",diag::DefaultMaxLogMb,settingsFile.c_str());
         if(!diag::ValidMaxLogMb(maxMb))maxMb=diag::DefaultMaxLogMb;
         if(diagnostic.Open(diag::DefaultLogsDir(),"launcher",maxMb))diag::crash::Install(diagnostic);
+        {using M=install::Migration::Result;
+         if(migration.result!=M::Nothing)diagnostic.Line("data folder: "+migration.message);
+         if(!headless&&(migration.result==M::Busy||migration.result==M::Refused)){MessageBoxW(nullptr,wtext(migration.message).c_str(),L"OpenStrand",MB_OK|MB_ICONWARNING);return 1;}
+         if(!headless&&migration.result==M::Partial&&!migration.moved.empty())MessageBoxW(nullptr,wtext(migration.message).c_str(),L"OpenStrand",MB_OK|MB_ICONINFORMATION);}
         auto read=[&](const wchar_t* key,const wchar_t* fallback){wchar_t b[32768];GetPrivateProfileStringW(L"launcher",key,fallback,b,32768,settingsFile.c_str());return std::wstring(b);};
         player=read(L"name",L"Porter");gameFolder=read(L"game",steamGame().c_str());
         choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>2)choice=0;
@@ -1291,13 +1306,13 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             else if(a==L"--owner-set"){ownerKind("policy");ownerAction.sets.push_back(utf8(value()));}
             else if(a==L"--owner-report")ownerReport=utf8(value());
             else if(a==L"--port"){auto raw=utf8(value());if(raw.size()!=5||raw.find_first_not_of("0123456789")!=std::string::npos)throw std::runtime_error("Host port must be 49000..49014.");auto v=std::stoul(raw);if(v<49000||v>49014)throw std::runtime_error("Host port must be 49000..49014.");port=unsigned(v);}
-            else if(a.rfind(L"deathstranding-coop://",0)==0){pasted=utf8(a);choice=1;}
+            else if(a.rfind(L"openstrand://",0)==0||a.rfind(L"deathstranding-coop://",0)==0){pasted=utf8(a);choice=1;}   // and the earlier name's links
             else throw std::runtime_error("Unknown launcher option.");
         }LocalFree(argv);
         if(forceWorld)sharedWorld=true;
         if(groupMode==1){groupHost=true;choice=0;}
         if(groupMode==2){pasted=groupTarget;choice=1;}
-        auto defaultData=known(FOLDERID_LocalAppData)/"DeathStrandingCoop";
+        auto defaultData=known(FOLDERID_LocalAppData)/install::DataFolder;
         if(!options.direct&&!equalPath(options.data,defaultData))throw std::runtime_error("Custom data folders require --dev-direct.");
         if(devStart&&!options.direct)throw std::runtime_error("--dev-start requires --dev-direct.");
         if((!given.offerBuilds.empty()||!given.offerOld.empty()||!strandReport.empty())&&!(devStart&&groupMode==2))throw std::runtime_error("--strand-builds, --strand-old and --strand-policy go with --dev-direct --dev-start --group-join.");
@@ -1310,7 +1325,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             json::Value r=json::Value::object();r.set("action",ownerAction.kind);r.set("ok",false);r.set("message",why);writeReport(ownerReport,r.dump()+"\n");return 3;};
         if(!ownerError.empty())return ownerRefused(ownerError);
         if(options.direct&&equalPath(options.data,defaultData)&&!environment(L"COOP_MODULE_INSTANCE").empty())options.data=environment(L"COOP_MODULE_INSTANCE");
-        wchar_t self[32768];GetModuleFileNameW(nullptr,self,32768);executable=self;options.world=executable.parent_path()/L"coop-world.exe";
+        wchar_t self[32768];GetModuleFileNameW(nullptr,self,32768);executable=self;options.world=executable.parent_path()/L"openstrand-server.exe";
         if(registerOnly){registerHandler(executable);return 0;}
         // Headless: write the report and exit (no window), for a player who cannot get as far as the About tab.
         readFirewallNow();
@@ -1379,8 +1394,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         if(devStart){Session s=chosenSession();s.host=choice!=1;s.peer=devPeer;s.secret=devSession;launchGame(options,s);return 0;}
         INITCOMMONCONTROLSEX cc{sizeof(cc),ICC_TAB_CLASSES};InitCommonControlsEx(&cc);
         font=CreateFontW(-17,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");titleFont=CreateFontW(-24,0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
-        WNDCLASSW cls{};cls.hInstance=instance;cls.lpszClassName=L"DeathStrandingCoopLauncher";cls.lpfnWndProc=procedure;cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);RegisterClassW(&cls);
-        window=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,L"Death Stranding co-op",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,960,770,nullptr,nullptr,instance,nullptr);if(!window)throw std::runtime_error("Cannot create launcher window.");
+        WNDCLASSW cls{};cls.hInstance=instance;cls.lpszClassName=L"OpenStrandLauncher";cls.lpfnWndProc=procedure;cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);RegisterClassW(&cls);
+        window=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,L"OpenStrand",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,960,770,nullptr,nullptr,instance,nullptr);if(!window)throw std::runtime_error("Cannot create launcher window.");
         buildControls();if(!pasted.empty())set(Paste,wtext(pasted));initializing=false;render();ShowWindow(window,showCommand);SetTimer(window,1,100,nullptr);scan(true);
         try{offerSetup(window);}catch(const std::exception& e){error(e);}
         try{repairSaves(window);}catch(const std::exception& e){error(e);}
@@ -1393,5 +1408,5 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             }catch(const std::exception& e){error(e);}
         }
         stopVoice();net.reset();DeleteObject(font);DeleteObject(titleFont);WSACleanup();CoUninitialize();return 0;
-    }catch(const std::exception& e){diagnostic.Line(std::string("fatal: ")+e.what());MessageBoxW(nullptr,wtext(e.what()).c_str(),L"Death Stranding co-op",MB_OK|MB_ICONERROR);return 1;}
+    }catch(const std::exception& e){diagnostic.Line(std::string("fatal: ")+e.what());MessageBoxW(nullptr,wtext(e.what()).c_str(),L"OpenStrand",MB_OK|MB_ICONERROR);return 1;}
 }

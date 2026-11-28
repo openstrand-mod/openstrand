@@ -37,7 +37,7 @@ and the readers over a sparse fake memory: the reaction points of one pulse, the
 mutants (`GROUPSCAN_OWNER`, `_STALE`, `_LEARN`, `_SETTLE`, `_GAP`, `_REACH`, `_TWICE`, `_ORDER`, `_LIFE`, `_OWN`,
 `_DEDUPE`, `_LOCAL`, `_NEAR`); the config rule in `unit.cpp` (`CONFIG_GROUP_SCAN`); the wire and the client in
 `core/tests/broadcast.cpp` (`BCAST_WIRE_SCAN`, `BCAST_CLIENT_SCAN_APART`); the relay in `world/broadcast_test.cpp`
-(`RELAY_SCAN_LIKE`); and `test_scan_group.py`: four fake-world games through the real `coop-world` (the fake porter's
+(`RELAY_SCAN_LIKE`); and `test_scan_group.py`: four fake-world games through the real `openstrand-server` (the fake porter's
 scan given through `mod_test_scan`): Ann's scan sent once with the BT beyond her range left out, told and shown on the
 HUD of the two players near her at the places her game had them, nothing at the far player's or on her own HUD; the
 mutant build `fake-scan-group.so` (her scan read, never sent) fails it.

@@ -2,8 +2,8 @@
 // The one install logic of the co-op mod (../install/README.md): what goes where, the state Setup's one button shows,
 // install, update, repair and uninstall with receipts, and finding the game in every Steam library. Portable C++17 on
 // std::filesystem, no Windows calls, so it builds and is tested on Linux (install_test.cpp, with mutants). Its two
-// callers: the launcher's window (offer to install, About "Remove co-op from the game") and Setup, which runs
-// `deathstranding-coop.exe --setup status|install|uninstall` (main.cpp) and draws the result (../dist/installer-gui.ps1).
+// callers: the launcher's window (offer to install, About "Remove OpenStrand from the game") and Setup, which runs
+// `openstrand.exe --setup status|install|uninstall` (main.cpp) and draws the result (../dist/installer-gui.ps1).
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -15,7 +15,13 @@ namespace fs=std::filesystem;
 // Exit codes every co-op Setup uses (co-op mod standard J9).
 enum Exit : int {Ok=0,Failed=1,Usage=2,UnsupportedBuild=3,GameRunning=4};
 struct Error : std::runtime_error {int code;Error(const std::string& m,int c=Failed):std::runtime_error(m),code(c){}};
-inline constexpr const char* Id="death-stranding-coop";
+inline constexpr const char* Id="openstrand";
+// The id in receipts written before the project was renamed OpenStrand (2026-11): still this mod's, so an install made
+// under the earlier name updates and uninstalls like any other.
+inline constexpr const char* LegacyId="death-stranding-coop";
+// The co-op data folder below %LOCALAPPDATA%, and its earlier name (migrateData moves it).
+inline constexpr const char* DataFolder="OpenStrand";
+inline constexpr const char* LegacyDataFolder="DeathStrandingCoop";
 inline constexpr const char* ManifestName="coop-mod.json";
 inline constexpr const char* ReceiptSuffix=".coop-receipt.json";
 inline constexpr const char* GameExe="ds.exe";
@@ -25,7 +31,7 @@ inline constexpr const char* SteamApp="1850570";
 inline constexpr const char* ProxyMarker="COOP_REDIRECT_INSTANCE";
 
 // coop-mod.json (../tools/mod_manifest.py, standard J5). `files` names where each file goes: root "game" (the game
-// folder) or "data" (%LOCALAPPDATA%\DeathStrandingCoop). A data path starting "app/" is the launcher's own folder; its
+// folder) or "data" (%LOCALAPPDATA%\OpenStrand). A data path starting "app/" is the launcher's own folder; its
 // file comes from the package without the "app/" (the package is the launcher's folder, so the installed launcher sees
 // its own package and the game's proxy and mod compare against it).
 struct Entry {std::string root,path,sha256;uint64_t size=0;};
@@ -88,4 +94,22 @@ std::vector<std::string> libraryFolders(const std::string& vdf);
 std::string installDir(const std::string& acf);
 std::vector<fs::path> findGames(const std::vector<fs::path>& steamRoots,const std::vector<fs::path>& extra);
 std::string sha256File(const fs::path&);
+
+// The data folder under its earlier name, %LOCALAPPDATA%\DeathStrandingCoop (co-op saves, settings, player key, logs,
+// the launcher's folder), moved to %LOCALAPPDATA%\OpenStrand. `local` is %LOCALAPPDATA%. Never deletes or overwrites a
+// file, and running it again carries on where it stopped:
+//  - no old folder: Nothing (every start after the first);
+//  - the old or the new folder is a link or not a folder: Refused, nothing changed;
+//  - `running` (the game, the earlier launcher or its server; an exception counts as running): Busy, nothing changed;
+//  - no new folder: the old one is renamed in one step (Moved). Windows refuses while a file in it is open: Busy;
+//  - both folders (Setup's working folder or a log came first): each entry the new folder lacks is moved in, a folder
+//    both have is merged the same way, and an entry both have as a file stays in the old folder (`kept`), as does one
+//    Windows will not move. Folders left empty go, the old folder too when empty: Merged, else Partial.
+struct Migration {
+    enum class Result : uint8_t {Nothing,Moved,Merged,Partial,Busy,Refused};
+    Result result=Result::Nothing;
+    std::vector<std::string> moved,kept;   // below the old folder, '/' between parts; kept ones with the reason
+    std::string message;                   // for the player: what happened, and what to do when it is not done
+};
+Migration migrateData(const fs::path& local,const std::function<bool()>& running);
 }

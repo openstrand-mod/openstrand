@@ -53,7 +53,7 @@ cooldown, Esc/event/neutral cancel, 5 s name-tag bubbles and dedupe) with twelve
 (`QUICKCHAT_EVENT`, `_CANCEL`, `_DIGIT`, `_MOUSE`, `_STICK`, `_DEADZONE`, `_COOLDOWN`, `_REDRAW`, `_RANGE`, `_DEDUPE`,
 `_EXPIRE`, `_FORGET`); the config rule and `testKeyRefused(0x58)` in `unit.cpp` (`CONFIG_QUICK_CHAT`); the F1 line in
 `help_test.cpp`; the wire and relay in `core/tests/broadcast.cpp` and `world/broadcast_test.cpp`; and `test_quickchat.py`
-(four fake-world games through the real `coop-world`: 1–8 and mouse picks reach everyone's info log and nearby players'
+(four fake-world games through the real `openstrand-server`: 1–8 and mouse picks reach everyone's info log and nearby players'
 name tags for 5 s, then expire back to plain names, nothing on the far player's tag, Esc and neutral release send
 nothing, `chat=off` refuses and tells; the mutant `fake-quickchat.so` fails it).
 

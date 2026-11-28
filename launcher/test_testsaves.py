@@ -13,7 +13,7 @@ import test_make_test_saves as fixtures  # noqa: E402
 binary = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory(prefix='ds-test-saves-') as directory:
     work = Path(directory)
-    pack = work/'deathstranding-coop-test-saves-0.1.0-alpha.1.zip'
+    pack = work/'openstrand-test-saves-0.1.0-alpha.1.zip'
     make_test_saves.build(fixtures.source_tree(work/'src'), pack, '0.1.0-alpha.1')
     (work/'oracle').mkdir()
     result = subprocess.run([str(binary), str(work/'oracle'), str(pack)], text=True, capture_output=True)

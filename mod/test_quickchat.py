@@ -1,5 +1,5 @@
 """Quick chat in group play (quickchat.h, config quick_chat) in the fake world through the real server: four copies of
-the real mod (fake.so) connected to coop-world over both HTTP (chat channel) and UDP (broadcast relay). Ann, Bob and
+the real mod (fake.so) connected to openstrand-server over both HTTP (chat channel) and UDP (broadcast relay). Ann, Bob and
 Cee stand near each other, Dee far away. Holding X opens the wheel on the telop; pressing 1-8 or moving the mouse picks
 a line; release sends it through the chat path (all four players' info logs) AND as a broadcast SignalKind::QuickChat
 so Bob and Cee see it over Ann's head on her name tag for 5 s, while Dee (far away) does not; after 5 s the name tag
@@ -137,4 +137,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-quickchat.so'),'quickchat'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'quickchat oracle' in r.stderr,('SURVIVED fake-quickchat.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-quickchat.so')
-        print('Quick chat in group play (fake world through coop-world): 1-8 and mouse pick, chat line + 5 s name-tag bubble near, nothing far, Esc/neutral cancel, chat=off')
+        print('Quick chat in group play (fake world through openstrand-server): 1-8 and mouse pick, chat line + 5 s name-tag bubble near, nothing far, Esc/neutral cancel, chat=off')

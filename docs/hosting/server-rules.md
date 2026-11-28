@@ -1,6 +1,6 @@
 # Server rules and policy
 
-How to configure an OpenStrand server's (`coop-world`) presets, policy settings, player choices, review queue,
+How to configure an OpenStrand server's (`openstrand-server`) presets, policy settings, player choices, review queue,
 withdrawal behaviour, player keys, kick/ban controls and object selection. For server hosts.
 
 Exact HTTP calls, wire signatures and implementation invariants are in
@@ -38,14 +38,14 @@ Every object stores its builder's player ID and display name at build time.
 Set a preset when creating a new world, override individual settings at startup, or edit a stopped world file:
 
 ```sh
-coop-world --port 8089 --data world.json [--policy friends|solo|public] [--policy-set KEY=VALUE]...
-coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VALUE]...
+openstrand-server --port 8089 --data world.json [--policy friends|solo|public] [--policy-set KEY=VALUE]...
+openstrand-server policy --data world.json [--preset friends|solo|public] [--set KEY=VALUE]...
 ```
 
 - `--policy` sets the preset for a new world (default `friends`). An existing world file keeps its saved preset; if
   `--policy` names another, the server logs that it kept the saved one.
 - `--policy-set` applies a single setting on every start and saves it to the world file.
-- `coop-world policy` prints all settings (showing preset defaults where a setting differs). With `--preset` it resets
+- `openstrand-server policy` prints all settings (showing preset defaults where a setting differs). With `--preset` it resets
   all settings to that preset (creating the world file if missing); with `--set` it changes individual settings. Run
   offline commands only while no server has `world.json` open.
 - A running server's policy can also be changed through the owner API (`POST .../coop/owner/policy`) or the launcher's
@@ -136,7 +136,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 - **`test_mode`**: instructs joining launchers to enable test mode (material crates on **U**, full stamina and blood)
   for every player on the server. The policy text reads: *"Test mode: unlimited materials (U), stamina and blood for
   everyone here. For testing: the game does not play as it should."* Set with `--policy-set test_mode=on`,
-  `coop-world policy --set test_mode=on`, or the **Server owner** window.
+  `openstrand-server policy --set test_mode=on`, or the **Server owner** window.
 - **`footpaths`**, **`footpath_days`**: whose walked footpaths are shared and how many days before a walk fades.
 - **`stats`**: `everyone` shows top-five server leaderboards; `own` returns only the asking player's own totals.
 - **`rankings`**: enables the game's Director's Cut ranking leaderboards (races, firing range, ranking orders). Off by
@@ -170,8 +170,8 @@ Each player keeps two standing choices per server (`offer_builds` and `offer_old
 launcher (`POST .../coop/choices`), or the host sets them offline:
 
 ```sh
-coop-world player-set --data world.json --player ID [offer_builds=yes|no|ask|default] [offer_old=yes|no|default] [member=yes|no]
-coop-world offer      --data world.json --player ID (--object ID | --all) [--no]
+openstrand-server player-set --data world.json --player ID [offer_builds=yes|no|ask|default] [offer_old=yes|no|default] [member=yes|no]
+openstrand-server offer      --data world.json --player ID (--object ID | --all) [--no]
 ```
 
 - **`offer_builds`**: `yes` shares new builds (subject to `accept_offers`), `no` keeps them private to the builder,
@@ -192,7 +192,7 @@ builder set `ask` and has not answered). `offer --no` converts a held object int
 ## Reviewing uploads
 
 ```sh
-coop-world review --data world.json [--accept ID | --reject ID | --accept-player ID]
+openstrand-server review --data world.json [--accept ID | --reject ID | --accept-player ID]
 ```
 
 - With no action flag, prints all waiting and held objects and who must act (`builder` or `owner`).
@@ -207,7 +207,7 @@ The owner cannot accept an object still waiting for its builder's `ask` answer. 
 ## Withdrawal and remnants
 
 ```sh
-coop-world withdraw --data world.json --player ID (--object ID | --all)
+openstrand-server withdraw --data world.json --player ID (--object ID | --all)
 ```
 
 A player can withdraw only their own objects built on this server (never imports):
@@ -224,8 +224,8 @@ A player can withdraw only their own objects built on this server (never imports
 ## Removing a player's objects
 
 ```sh
-coop-world players       --data world.json
-coop-world remove-player --data world.json --player ID
+openstrand-server players       --data world.json
+openstrand-server remove-player --data world.json --player ID
 ```
 
 - `players` lists every local player (ID, name, counts of shared/waiting/kept/remnant/imported objects, member flag,
@@ -274,7 +274,7 @@ The server owner can kick or ban a player on a running server (`POST .../coop/ow
 or ban offline:
 
 ```sh
-coop-world player-set --data world.json --player ID banned=yes|no
+openstrand-server player-set --data world.json --player ID banned=yes|no
 ```
 
 - **Kick** immediately revokes the player's game session, sign-in ticket, relay token, notice token and browser
@@ -314,7 +314,7 @@ Eligible objects (local shared objects, remnants and linked-server imports) are 
 
 The server remembers up to 1000 handed objects per area and up to 128 areas per player (evicting the least recently
 queried area) in `world.json` (`picks`). World files created before `spread` became 20 m retain `spread=8`; update them
-with `coop-world policy --data world.json --set spread=20`.
+with `openstrand-server policy --data world.json --set spread=20`.
 
 ## Jobs
 

@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
         if result.returncode != 1 or 'launcher oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name}: {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
-    for name in mutants.parallel(one, ['COLOURS_LAUNCHER', 'CONFIG_ROLE', 'CONFIG_PLAY', 'WORLD_GUEST_ADDRESS', 'WORLD_ONE_ACCOUNT', 'WORLD_BIND', 'WORLD_SOLO', 'WORLD_GUEST_DECIDES', 'LOBBY_WORLD_BIT', 'LOBBY_SECRET', 'GROUP_PEER', 'GROUP_PEERS', 'GROUP_NO_RELAY', 'GROUP_KEY', 'GROUP_ID', 'GROUP_ROUTE', 'GROUP_INVITE_KIND', 'GROUP_SAME_PC', 'DIAG_GROUP_KEY',
+    for name in mutants.parallel(one, ['COLOURS_LAUNCHER', 'CONFIG_ROLE', 'CONFIG_PLAY', 'WORLD_GUEST_ADDRESS', 'WORLD_ONE_ACCOUNT', 'WORLD_BIND', 'WORLD_SOLO', 'WORLD_GUEST_DECIDES', 'LOBBY_WORLD_BIT', 'LOBBY_SECRET', 'GROUP_PEER', 'GROUP_PEERS', 'GROUP_NO_RELAY', 'GROUP_KEY', 'GROUP_ID', 'GROUP_ROUTE', 'GROUP_INVITE_KIND', 'OPENSTRAND_SCHEME', 'GROUP_SAME_PC', 'DIAG_GROUP_KEY',
                                       'GROUP_POLICY', 'STRAND_ACCOUNT', 'STRAND_PARSE', 'STRAND_WRONG_KEY', 'STRAND_OLD_SERVER', 'STRAND_SEND_FAIL', 'STRAND_FRIENDS_READ', 'STRAND_DEFAULTS', 'STRAND_PER_SERVER', 'STRAND_SETTINGS_KEEP', 'BACKUP_LINKS', 'OUTPUT_LINKS',
                                       'MISSING_CONFIG_CLOSES', 'TICKET_TARGET', 'TICKET_EXPIRY', 'TICKET_NETWORK',
                                       'KEYS_KEEP', 'STRAND_SERVER_WORLD', 'GROUP_NO_SERVER_WORLD', 'STRAND_SIGN', 'STRAND_NO_PASSES', 'GROUP_TICKET', 'GROUP_RELAY_TOKEN', 'DIAG_TICKET', 'GROUP_NOTICE_TOKEN', 'GROUP_NO_MAP', 'GROUP_NO_PINGS','GROUP_NO_HANDOVER','GROUP_NO_HANDOVER_KEY','GROUP_NO_LOST_CARGO_NOTICES','GROUP_NO_MATERIALS','GROUP_NO_SIGNS','GROUP_NO_RESCUE','GROUP_NO_SIGNALS','GROUP_NO_SHOUT','GROUP_FEATURES_ALWAYS', 'GROUP_NO_ORDERS', 'GROUP_NO_COLOURS', 'GROUP_NO_TOGETHER', 'GROUP_NO_CARGO', 'GROUP_NO_ENEMIES', 'GROUP_NO_ROADS', 'GROUP_NO_VEHICLES', 'GROUP_PAIRS', 'GROUP_NO_GEAR', 'GROUP_NO_HELP', 'GROUP_NO_CHAT', 'GROUP_QUICK_CHAT_ALWAYS', 'GROUP_NO_QUICK_CHAT', 'GROUP_NO_TRAVEL', 'GROUP_NO_STATS', 'GROUP_BUILD_RECEIVED', 'GROUP_BUILD_SETTING', 'GROUP_NO_BUILD_SOCIAL', 'GROUP_OFFER_STRAND', 'GROUP_TEST_OWN', 'STRAND_TEST_MODE', 'STRAND_NOTICE_FATAL', 'DIAG_NOTICE_TOKEN', 'STRAND_FREE_BUILD', 'STRAND_VOICE', 
@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
     # a joiner on the host's PC signs in or acts as the host's account, the host's rules do not reach a new world, or
     # a join goes on (or stops) when it should not. One at a time: each socket test takes the first free server port.
     def group(name):
-        result = run([sys.executable, '-B', 'test_group.py', str(work/name), '../world/build/coop-world', '../mod/build/coop-swarm'])
+        result = run([sys.executable, '-B', 'test_group.py', str(work/name), '../world/build/openstrand-server', '../mod/build/coop-swarm'])
         if result.returncode != 1 or 'group server oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name} (socket test): {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
         print('killed', name, '(socket test)')
     # Identity keys on the real server (test_identity.py): the game's ticket and relay token, the signed calls, the kept key.
     def keyed(name):
-        result = run([sys.executable, '-B', 'test_identity.py', str(work/name), '../world/build/coop-world'])
+        result = run([sys.executable, '-B', 'test_identity.py', str(work/name), '../world/build/openstrand-server'])
         if result.returncode != 1 or 'identity oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name} (identity socket test): {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
         print('killed', name, '(identity socket test)')
     # The owner's calls on the real server (test_owner.py): signed with the owner key, one player's objects only, refusals.
     def owned(name):
-        result = run([sys.executable, '-B', 'test_owner.py', str(work/name), '../world/build/coop-world'])
+        result = run([sys.executable, '-B', 'test_owner.py', str(work/name), '../world/build/openstrand-server'])
         if result.returncode != 1 or 'owner oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name} (owner socket test): {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
         print('killed', name, '(owner socket test)')
     # Collections on the real server (test_collections.py): a changed string never leaves the launcher.
     def collected(name):
-        result = run([sys.executable, '-B', 'test_collections.py', str(work/name), '../world/build/coop-world'])
+        result = run([sys.executable, '-B', 'test_collections.py', str(work/name), '../world/build/openstrand-server'])
         if result.returncode != 1 or 'launcher collections oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name} (collections socket test): {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
@@ -88,7 +88,8 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
     for name in mutants.parallel(installer, ['OVERWRITE_FOREIGN', 'TRUSTS_EXISTENCE', 'RECEIPT_IGNORES_PENDING', 'NO_BUILD_CHECK', 'IGNORES_RUNNING',
                                              'NO_PACKAGE_CHECK', 'STALE_KEPT', 'NO_ROLLBACK', 'UNINSTALL_DELETES_CHANGED', 'UNINSTALL_DELETES_FOREIGN',
                                              'MANIFEST_ESCAPE', 'FOLLOWS_LINKS', 'VDF_ESCAPES', 'VDF_FIRST_ONLY', 'ACF_IGNORED', 'GAME_DUPLICATES',
-                                             'UNINSTALL_IGNORES_FAILURE']):
+                                             'UNINSTALL_IGNORES_FAILURE', 'LEGACY_RECEIPT_REFUSED', 'MIGRATE_FOLLOWS_LINKS', 'MIGRATE_IGNORES_RUNNING',
+                                             'MIGRATE_NO_RECURSE', 'MIGRATE_OVERWRITES', 'MIGRATE_DROPS_OLD']):
         print('killed install', name)
     def save(name):
         exe = work/name
@@ -116,7 +117,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
         if result.returncode != 1 or 'launcher oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name}: {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
-    for name in mutants.parallel(testsave, ['TESTSAVES_HASH', 'TESTSAVES_PATH', 'TESTSAVES_EXTRA', 'TESTSAVES_RESIGN', 'TESTSAVES_BACKUP', 'TESTSAVES_ORDINARY', 'TESTSAVES_RUNNING',
+    for name in mutants.parallel(testsave, ['TESTSAVES_HASH', 'TESTSAVES_LEGACY_NAME', 'TESTSAVES_PATH', 'TESTSAVES_EXTRA', 'TESTSAVES_RESIGN', 'TESTSAVES_BACKUP', 'TESTSAVES_ORDINARY', 'TESTSAVES_RUNNING',
                                              'REPAIR_ANY', 'REPAIR_UNVERIFIED', 'REPAIR_NO_BACKUP', 'REPAIR_LINKS', 'REPAIR_INSTALL']):
         print('killed', name)
     changes = [
