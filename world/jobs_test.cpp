@@ -137,7 +137,7 @@ static void tokensAndPolicy(){
      CHECK(!sp.publish(d,st).get("id").string().empty());
      auto two=d;two.set("format",2);sp.now+=60000;CHECK(sp.call("POST","job-publish",object({{"job",two}}),st).status==400);}
     // Publish, fetch and restore the actual stored job document without losing a player's spelling.
-    for(const std::string name:{"Tom", "Tom D", "Tom  D", "A\"B", "A=B", "A\\B", "Zoë 山", "😀 D"}){
+    for(const std::string name:{"Ana", "Ana D", "Ana  D", "A\"B", "A=B", "A\\B", "Zoë 山", "😀 D"}){
         Server sp;const auto token=sp.token("ann");sp.policy("job_actions=enemies");
         auto job=j::parse(document().dump());CHECK(job);if(!job)continue;
         job->format=3;j::Trigger t;t.id="t1";t.when.kind=j::WhenKind::After;t.when.seconds=10;

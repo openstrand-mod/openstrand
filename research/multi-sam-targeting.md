@@ -2,7 +2,16 @@
 
 Engineering reference for contributors making enemy AI notice and attack the bodies of other players (the partner's
 body, the others' bodies, stand-ins) instead of only this game's porter.
-Status: **In development**, 2026-11-25. Static research; the lab commands below exist but have not run in a game.
+Status: research record, superseded in part; written 2026-11-25 from static reading.
+
+Since then (2026-11-26 and 2026-11-27, live, one copy): `targetinfo` and `aitarget` ran on MULEs. All four entities read
+(the porter, a stand-in body and two MULEs) share one faction with no hostility bytes set
+([ai-faction-hostility.md](ai-faction-hostility.md)). `aitarget` queues its `AlertForEntity` message on a MULE's AI, but
+the AI's update empties the queue without reaching the handler or the faction gate `0x2518030`, so the message does not
+make a MULE target another player ([write-watch.md](write-watch.md)). The mod therefore does not retarget enemies. It
+runs each trap member in the game of the Sam it engages and shows the other games an asleep copy
+([multi-sam-authority.md](multi-sam-authority.md); the status of that feature is in [STATUS.md](../STATUS.md)). The
+route below ("Least invasive path", steps 2 and 3) is open only for kinds whose AI was not tested.
 
 Target: DEATH STRANDING DIRECTOR'S CUT, Steam build 13300582. Addresses are RVAs (add the image base). Earlier notes:
 [Whom a MULE notices](../mod/game_offsets.md#moving-a-mule-and-whom-its-ai-notices) and

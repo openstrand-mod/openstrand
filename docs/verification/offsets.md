@@ -114,24 +114,31 @@ exit event, and the landing completed. Result: passed. This is separate from the
 
 **2026-11-23, live (reported check), one copy.** A titan was recreated outside its replay with its arena held; it
 was alive and visible. It was then recreated on open ground after a world-save load, with the porter in normal gear:
-alive and visible for 60 s, then ended and dropped without a fault. Result: partly. Unknown: whether the fight is
-functional (the titan's behaviour, damage). This does not establish a titan job trap or the held-arena route for an
-open-world whale. The linked research section's heading predates these runs. See
+alive and visible for 60 s, then ended and dropped without a fault. Result: partly. Unknown at the time: whether the
+fight is functional; the 2026-11-24 runs show it is (see Open checks). This did not establish a titan job trap or the held-arena route for an
+open-world whale; later runs did (see Open checks). The linked research section's heading predates these runs. See
 [the held arena across a save load](../../mod/game_offsets.md#a-held-arena-across-a-save-load-2026-11-23-static--fake-unverified-live).
 
 ### Cliff's soldiers
 
 **2026-11-23, live (reported check), one copy.** Cliff's soldiers spawned and were released inside the replay.
 Keeping the warrior resource, loading a save and restoring it in the open world passed up to the unit and body
-stream. Result: partly. An actual soldier spawn after that open-world restore has not been verified live.
+stream. Result: partly. The soldier spawn after that open-world restore was verified later (see Open checks).
 See [Warriors in the open world](../../mod/game_offsets.md#warriors-in-the-open-world).
 
 ### Open checks
 
-- An open-world whale has not been verified live.
-- Higgs and Cliff outside their replays have not been verified live. The soldier work above does not establish
-  Cliff himself outside a replay.
-- The titan's fight functionality and the soldier spawn after open-world restore remain unknown.
+Settled by later live runs, recorded in [VERIFICATION.md](../VERIFICATION.md):
+
+- An open-world whale: placed and fought the porter on 2026-11-24 ([Arena scene load](../VERIFICATION.md#arena-scene-load),
+  [Titans and whales at will](../VERIFICATION.md#bosses-at-will)).
+- Higgs and Cliff outside their replays: placed, released and respawned on 2026-11-24 to 2026-11-26
+  ([Higgs and the WW1 soldiers](../VERIFICATION.md#human-bosses-streamed)).
+- The titan's fight functionality: it hunted the porter and killed him on 2026-11-24 ([Arena scene
+  load](../VERIFICATION.md#arena-scene-load)).
+- The soldier spawn after open-world restore: 4 soldiers placed in the open world on 2026-11-24 (same section as Higgs).
+
+Still open: a placed Higgs or Cliff fighting the porter (damage taken, phases) is not recorded.
 
 
 ## MULE and Demens resource residency

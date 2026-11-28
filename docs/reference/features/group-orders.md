@@ -29,8 +29,8 @@ no partner, so an order is shared by the players who were there when it was take
   back. A load leaves every party (they are kept in memory only). Nothing is written to the save but through the game's
   own requests and the unit rows, as in two-player play.
 
-Requires `online_server`, `strand_token`, `game_thread` and `puppet_probe`, and no `peer`. The launcher does not write it
-yet. It uses the same courier as `group_enemies` (one read of `…/coop/events` every 2 s). A server whose rule `cargo` is
+Requires `online_server`, `strand_token`, `game_thread` and `puppet_probe`, and no `peer`. The launcher writes it when the server gives a
+notice token. It uses the same courier as `group_enemies` (one read of `…/coop/events` every 2 s). A server whose rule `cargo` is
 off refuses the events and the log says so once. Log lines `GROUPORDER`. Tests `grouporders_test.cpp` (leader,
 member, who joins and from where, a refused or stuck start, a load; mutants ECHO, FAR, STALE, NOT_MINE, MEMBER_FAIL,
 UNIT_ANY, REJOIN, OLD_START, STATE in `test_game_thread_mutants.py grouporders`), `groupevents_test.cpp` (the extra

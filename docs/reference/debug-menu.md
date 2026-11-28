@@ -367,29 +367,29 @@ the private room. The direct MULE commands below log `MULEAT` and `MULECENSUS`; 
 | `scenefact M 0/1/2` | Reads or sets a mission scene resource's activation fact | none |
 | `missioncheck ID [F]` | The game's mission start check for ID, each condition apart (read only) | none |
 | `missionstart ID` | Starts a Boss Battle replay mission where the porter is | none |
-| `muleat KIND N X Y Z [weapon=0xNN]` (KIND: mule, demens) | Streams the unit and body directly, then creates a private pool of N at the point; no loaded camp or patrol path required. `muleat N` with one number stays the read-only log of the nearest MULEs. In development; [binary findings](../../mod/game_offsets.md#mules-and-demens-without-a-camp) | Command file only |
+| `muleat KIND N X Y Z [weapon=0xNN]` (KIND: mule, demens) | Streams the unit and body directly, then creates a private pool of N at the point; no loaded camp or patrol path required. `muleat N` with one number stays the read-only log of the nearest MULEs. [binary findings](../../mod/game_offsets.md#mules-and-demens-without-a-camp) | Command file only |
 | `mulecensus` | Prints loaded MULE-family pools, live counts, body streams and owned count (`MULECENSUS`) | Command file only |
 | `muleat_release` / `muleat_drop` | Release only this spawner's actors; then drop its empty pools and streams (`MULEAT`). Both require `puppet_probe` | Command file only |
 | `mulereinforce N [X Y Z]` | N (1..8) new MULEs from the game's reinforcement request | Enemies: N new MULEs; N new MULEs M m east of me |
 | `mulerelease 0/1 [K]` | Removes the MULEs made here (under trap key K; none: the menu's own) | Enemies: remove; let the game expire them |
 | `higgsinv`, `higgskept` | Read-only Higgs inventory and retained-state diagnostics | Enemies: log Higgs / retained references |
 | `higgskeep`, `higgsrestore` | Hold in replay 34, restore in settled terrain; [contract and probe sequence](../../mod/game_offsets.md#higgs-lab-creation-in-the-open-world) | Enemies: keep / restore Higgs |
-| `higgsat X Y Z [phase]` | Lab creation with an eight-point local ring; phase 0/1 only (In development) | Enemies: Higgs at X Y Z |
+| `higgsat X Y Z [phase]` | Lab creation with an eight-point local ring; phase 0/1 only | Enemies: Higgs at X Y Z |
 | `higgsrelease`, `higgsdrop` | Release the actor made here, then remove the restored unit and return holds | Enemies: release / return Higgs references |
 | `humaninv` | Logs the loaded Higgs, Cliff and warrior unit resources, their actors and the mission gates (read only; [notes](../../mod/game_offsets.md#human-inventory-and-warrior-reinforcement-commands)) | Enemies: log loaded human bosses, warriors and mission gates |
-| `spawn KIND N X Y Z [hold\|roam\|toward] [spread M] [yaw D] [tag K] [NAME=VALUE...]`, `spawned`, `despawn KEY\|all\|tag K` | The [spawn registry](features/spawn-registry.md): any boss or enemy kind placed at will, its unit streamed on demand, one group per key, given back by key, by a job trap's tag or all; refused kinds say why; `hands` only inside a registered BT area, once a gazer there hunts (In development) | Enemies: spawn any kind 20 m ahead (kind by number, count, behaviour); the registry's groups; give every group back |
-| `targetinfo [N]` | Read-only: the porter (body 0) and the N (default 4, at most 12) nearest other-player bodies (the partner's body, the others' bodies, the lab crowd), each with its class, `+0x170` object, faction and hostility bytes, controller and components; then the AI of the four nearest live registry groups of walking kinds (alert and wanted levels, current target, threat records), bodies named by index (`TARGETINFO`; In development) | none |
-| `aitarget GROUP\|last BODY` | Experimental, lab only: the game's AlertForEntity with perfect threat info for every member of registry group GROUP (`last`: the newest live group) on body BODY of the last `targetinfo` (0 = the porter, the control); each member guarded and logged, its AI logged again 1 s and 5 s after (`AITARGET`; In development) | none |
-| `handswatch on\|off` | Logs, on change and twice a second (at most 400 lines), the hunter manager (`*(image+0x7becbd0)`, its first 0x170 bytes), the crowd it attaches (`+0x140`, its entity's first 0x200 bytes), the BT state (timefall, active BT areas, live gazers), the porter's catch and the nearest live gazer (its first 0x200 bytes), whatever was spawned: the game's own hands sequence for comparison (In development) | none |
-| `huntnear` | The nearest live gazer already hunting (state `+0x24` 2, a registered BT area's own, within 300 m) put 2 m from the porter, so the game's own catch and hands can follow (lab; In development) | none |
-| `spawnmode on\|off` | The spawn mode without the Strandbox (as opening it does): every kind's files loaded with their pools sized up front, the memory logged; off gives every idle load back (In development) | none |
-| `groundz X Y [Z]`, `groundz X1 Y1 [Z1];X2 Y2 [Z2];...` | The ground under each point from the game's own physics query (a vertical ray, the MULE ground projection's): logs `GROUNDZ x y z source`; with Z the highest surface at most 60 m above it, without Z the highest surface there; `none` when nothing was hit (ground not streamed in) (In development) | none |
-| `spawnpreload KIND[,KIND...]` | Loads those kinds' arenas or humanload files ahead of their groups, kept ten minutes (In development) | none |
-| `scenefog off\|on` | Off: each placed boss fight's parameter resource gets IsDisableWeatherControl (`+0xb7`, only when it reads 0, read back) while it fights, so the fight renews no rain of its own; put back once no placed fight uses it, at `on`; forgotten at a world change (In development) | none |
+| `spawn KIND N X Y Z [hold\|roam\|toward] [spread M] [yaw D] [tag K] [NAME=VALUE...]`, `spawned`, `despawn KEY\|all\|tag K` | The [spawn registry](features/spawn-registry.md): any boss or enemy kind placed at will, its unit streamed on demand, one group per key, given back by key, by a job trap's tag or all; refused kinds say why; `hands` only inside a registered BT area, once a gazer there hunts | Enemies: spawn any kind 20 m ahead (kind by number, count, behaviour); the registry's groups; give every group back |
+| `targetinfo [N]` | Read-only: the porter (body 0) and the N (default 4, at most 12) nearest other-player bodies (the partner's body, the others' bodies, the lab crowd), each with its class, `+0x170` object, faction and hostility bytes, controller and components; then the AI of the four nearest live registry groups of walking kinds (alert and wanted levels, current target, threat records), bodies named by index (`TARGETINFO`) | none |
+| `aitarget GROUP\|last BODY` | Experimental, lab only: the game's AlertForEntity with perfect threat info for every member of registry group GROUP (`last`: the newest live group) on body BODY of the last `targetinfo` (0 = the porter, the control); each member guarded and logged, its AI logged again 1 s and 5 s after (`AITARGET`) | none |
+| `handswatch on\|off` | Logs, on change and twice a second (at most 400 lines), the hunter manager (`*(image+0x7becbd0)`, its first 0x170 bytes), the crowd it attaches (`+0x140`, its entity's first 0x200 bytes), the BT state (timefall, active BT areas, live gazers), the porter's catch and the nearest live gazer (its first 0x200 bytes), whatever was spawned: the game's own hands sequence for comparison | none |
+| `huntnear` | The nearest live gazer already hunting (state `+0x24` 2, a registered BT area's own, within 300 m) put 2 m from the porter, so the game's own catch and hands can follow (lab) | none |
+| `spawnmode on\|off` | The spawn mode without the Strandbox (as opening it does): every kind's files loaded with their pools sized up front, the memory logged; off gives every idle load back | none |
+| `groundz X Y [Z]`, `groundz X1 Y1 [Z1];X2 Y2 [Z2];...` | The ground under each point from the game's own physics query (a vertical ray, the MULE ground projection's): logs `GROUNDZ x y z source`; with Z the highest surface at most 60 m above it, without Z the highest surface there; `none` when nothing was hit (ground not streamed in) | none |
+| `spawnpreload KIND[,KIND...]` | Loads those kinds' arenas or humanload files ahead of their groups, kept ten minutes | none |
+| `scenefog off\|on` | Off: each placed boss fight's parameter resource gets IsDisableWeatherControl (`+0xb7`, only when it reads 0, read back) while it fights, so the fight renews no rain of its own; put back once no placed fight uses it, at `on`; forgotten at a world change | none |
 | `spawn KIND ... force` | The lab's own placement of a kind refused in this build (for probes; never from a job). A ghost's fight (this or `bossplace ghost`) logs `GHOSTTRACE` lines: every frame from its entity's first sight for 2 s and 1 s after its record goes, what changed, then which end path the traces point to | none |
-| `ghostkeep` | A territory of the mod's own (mod memory) copied from a kept octopus or quad template, naming the resident ghost catcher's resource: `catcherfar X Y Z 4 1 [K]` then fights the ghost; freed by `catcherfar_drop 1` or at a world change, never touched after one ([notes](../../mod/game_offsets.md#titans-and-whales-at-will-bossapi); In development) | none |
-| `bossplace titan\|whale\|octopus\|quad\|ghost N X Y Z [hold\|roam\|toward] [spread M]`, `bosses`, `bossrelease KEY\|all` | Titans, whales, octopuses and quads placed at will, any number up to 64: the arena load on demand, keyed far fights, whales one at a time (hold: anchored by the whale's own OverridePosition); the octopus and the quad roam or hold (held within 10 m by default, `hold R`: their actor, mover and entity writes clamped; not run live yet) ([notes](../../mod/game_offsets.md#titans-and-whales-at-will-bossapi); In development) | none |
-| `humanscene higgs\|soldier`, `humanload`, `humanloaded`, `humanunload` | Higgs and the WW1 soldiers streamed by Location where the player is, no replay; the first is read only ([contract and live read](../../mod/game_offsets.md#human-bosses-streamed-by-location-humanload); In development) | Enemies: Higgs / soldiers files, stream, progress, give back |
+| `ghostkeep` | A territory of the mod's own (mod memory) copied from a kept octopus or quad template, naming the resident ghost catcher's resource: `catcherfar X Y Z 4 1 [K]` then fights the ghost; freed by `catcherfar_drop 1` or at a world change, never touched after one ([notes](../../mod/game_offsets.md#titans-and-whales-at-will-bossapi)) | none |
+| `bossplace titan\|whale\|octopus\|quad\|ghost N X Y Z [hold\|roam\|toward] [spread M]`, `bosses`, `bossrelease KEY\|all` | Titans, whales, octopuses and quads placed at will, any number up to 64: the arena load on demand, keyed far fights, whales one at a time (hold: anchored by the whale's own OverridePosition); the octopus and the quad roam or hold (held within 10 m by default, `hold R`: their actor, mover and entity writes clamped) ([notes](../../mod/game_offsets.md#titans-and-whales-at-will-bossapi)) | none |
+| `humanscene higgs\|soldier`, `humanload`, `humanloaded`, `humanunload` | Higgs and the WW1 soldiers streamed by Location where the player is, no replay; the first is read only ([contract and live read](../../mod/game_offsets.md#human-bosses-streamed-by-location-humanload)) | Enemies: Higgs / soldiers files, stream, progress, give back |
 | `warriorat N X Y Z [0xRESOURCE]` | N (1..64) of Cliff's battle warriors from the reinforcement request with the loaded warrior unit resource; refuses when none is loaded (research; [live limits](../verification/offsets.md#cliffs-soldiers)) | Enemies: battle warriors at X Y Z |
 | `warriorrelease` | Removes the warriors `warriorat` made (its own ledger, apart from `mulerelease`) | Enemies: remove warriors made here |
 | `warriorbody` | Logs LOD, body and body stream of each warrior made here; one the game left at LOD 0 with no body while the stream is loaded gets the unit update's own promotion (research; [live limits](../verification/offsets.md#cliffs-soldiers)) | Enemies: warriors made here: body check |
@@ -508,14 +508,14 @@ its trap's key.
 
 The job runner's actions ([jobs.md](features/jobs.md#in-the-mod)) route to these commands: a boss trap with boss
 `catcher` -> `catcherat X Y Z TYPE`, cleanup `catcherat_end 101`; a MULE trap -> `mulereinforce N X Y Z K`, cleanup
-`mulerelease 0 K` (K: the trap's key; `spawners::CatcherAt`, `CatcherAtEnd`, `MuleReinforce`, `MuleRelease`). Not wired into the runner yet:
-a boss trap anywhere through a territory kept beforehand, `catcherfar X Y Z T`, cleanup `catcherat_end 101` and, once
-the fight is over, `catcherfar_drop` (`spawners::CatcherKeep`, `CatcherFar`, `CatcherFarDrop`). Higgs and Cliff have no
-open-world spawner.
+`mulerelease 0 K` (K: the trap's key; `spawners::CatcherAt`, `CatcherAtEnd`, `MuleReinforce`, `MuleRelease`). The `spawn` action goes through the [spawn registry](features/spawn-registry.md), which uses the code of
+`catcherfar` (a boss anywhere through a territory kept beforehand, cleaned up by `catcherat_end 101` and
+`catcherfar_drop`), `humanat`, `higgsat`, `cliffat`, `warriorat`, `muleat` and `btareas`; the titan and whale arena
+traps run the [boss trap driver](features/jobs.md#titan-and-whale-traps). 
 
 ### Unit census (unitcensus)
 
-**In development — 2026-11-24** (game-free tests only; no live run yet). A read-only lab command of `puppet.cargo`
+A read-only lab command of `puppet.cargo`
 (`mod/unitcensus.h`; layouts in `mod/game_offsets.md`, "Unit census"): every actor unit the world holds, with the file
 its resource came from, for the spawn atlas's limits and Locations. It writes nothing and calls no game code. Refused
 without `puppet_probe` and command files, off the game thread or outside a settled world (loading, Game Over):
@@ -555,7 +555,7 @@ deliverypoint, baggage, cart, truck, motorbike, speedcar, player; `unknown` othe
 
 ### Porter invulnerability (godmode)
 
-**In development — 2026-11-24** (game-free tests only; no live run yet). A lab command of `puppet.cargo`
+A lab command of `puppet.cargo`
 (`mod/godmode.h`; the evidence in `mod/game_offsets.md`, "Porter invulnerability for the lab (godmode)"), for showcase
 screenshots among lab bosses without dying. Refused without `puppet_probe` and command files, off the game thread or
 outside a settled world (`GODMODE refused: ...`). Not in the menu.
@@ -574,15 +574,15 @@ world change (a load, another porter), not at an Annihilation or Game Over scree
 status JSON carries `godmode` (`on`, `flags`, `blood`, `full`, `god`, `reasserts`, `refills`, `releases`,
 `catches_ended`, `eat_patched`, `annihilations`, `deaths`, `last_off`); an Annihilation logs which path asked it.
 
-Covered (static evidence, not yet seen live): blood loss and hit reactions from any damage message (gunfire,
+Covered (static evidence; live: catches ended, the ghost's grab ended at once, [VERIFICATION.md](../VERIFICATION.md#godmode)): blood loss and hit reactions from any damage message (gunfire,
 explosions, BT and boss hits, Higgs), falls, blood reaching zero, a catcher's catch and the Annihilation it asks.
 Not covered: Game Over or Annihilation asked by a mission without a catch (whether the whale's tar is one is not
 known), scripted deaths.
 
 ### Ordinary BTs (btareas)
 
-**In development, 2026-11-24** (game-free tests only; no live run yet). Lab commands of `puppet.cargo`
-(`mod/btareas.h`; evidence and open questions in
+Lab commands of `puppet.cargo` (`mod/btareas.h`; live-checked 2026-11-24 and 2026-11-25: `btat` gazer and jellyfish,
+`btarea` at a real BT area, release; [VERIFICATION.md](../VERIFICATION.md#spawn-registry); evidence and open questions in
 [game_offsets.md](../../mod/game_offsets.md#ordinary-bts-in-the-open-world)). Refused without `puppet_probe` and
 command files, off the game thread or outside a settled world (`BTAREA refused: ...`). Jobs and the Strandbox use the
 same work through `btareas::Holder` without the lab switch.
@@ -593,7 +593,7 @@ same work through `btareas::Holder` without the lab switch.
 | `btarea X Y Z RADIUS [N]` | The game's timed, non-saved rain at `(X, Y, Z)` with `RADIUS` (10..500 m), renewed every 15 s; inside a registered BT area that area activates. `N` gazers on a ring, as `btat gazer`. Refused inside a catcher cleared sphere or while another `btarea` is active; `move` is refused (not verified) |
 | `btarea_state` | Read-only state of the active `btarea`, owned actors, `G+0x238` and active BT areas |
 | `btarea_drop` | Releases the actors `btarea` made and expires its rain |
-| `btat gazer\|jellyfish\|hands X Y Z` | One BT with no locator through `0x2dcff20` (the setups were read in `ds.exe`: both test for a null locator); a gazer raises the gazer resource's entity cap `R+0x24` by one. `hands` is refused (not verified) |
+| `btat gazer\|jellyfish\|hands X Y Z` | One BT with no locator through `0x2dcff20` (the setups were read in `ds.exe`: both test for a null locator); a gazer raises the gazer resource's entity cap `R+0x24` by one. `hands` is refused here (no crowd-spawn call is known); the registry's `spawn hands` brings the nearest hunting gazer inside a BT area instead |
 | `btrelease` | Releases every owned BT through `0x22fbd10`, checks the lookup and the live byte, and puts `R+0x24` back |
 
 A world change (load, Game Over, another porter or manager) forgets the area, the owned ids and the `R+0x24` raise at
@@ -601,7 +601,7 @@ once, without writing to old objects or releasing old ids in the new world.
 
 ## Write watch (watch)
 
-**In development — 2026-11-25** (game-free tests only; no live run yet). Lab commands of `puppet.cargo`
+Lab commands of `puppet.cargo`
 (`mod/writewatch.h`): which code writes, reads or runs at an address, through the CPU's four debug registers set on
 every thread of the game. Usage, output, risks and the first questions:
 [research/write-watch.md](../../research/write-watch.md). Refused without `puppet_probe` and command files, in a
@@ -621,23 +621,29 @@ hit in this run; refused before that hit). STEPS: `+0xN`, `-0xN`, `*` (read the 
 
 ## Not yet implemented
 
-Entries listed in the menu as `(not yet)`, refused on selection, and what each requires:
+Entries listed in the menu as `(not yet)`, refused on selection (`later(...)` in `mod/debugmenu.cpp`), and what each
+requires. Entries that depend on game data show a working action instead when the data is known (**Make a material
+crate behind me** when a material's item hash is known).
 
 | Entry | Prerequisite |
 |---|---|
-| Alarm the nearest camp | Identify the nearest camp (existing `mule` test alarms every calm camp at once). |
-| Start a chosen BT boss from anywhere | Entering the private room from anywhere (the request `0x3411950` with a facility) is not verified; use the private room and `bosses.replay_here`. An octopus or quad catcher has `catcherat` near a BT area and `catcherkeep` + `catcherfar` anywhere; a whale or titan away from its arena crashed the game and is refused. |
-| Start a human boss fight (Higgs, Cliff) | Verified human-boss actor units and readers. |
-| Charge my vehicle's battery | Riding vehicle's runtime charge field (resource `+0x130` is capacity setting only). |
-| Give a weapon or equipment | Use a loaded catalogue key with `cargo.bytype`; usability and the definition's default ammunition and durability need a live check; refilling an existing item is not established. |
-| Teleport to another player, to the map marker | Player picker over relay positions; map marker position read. |
 | Watch a chosen player | Player picker (watching currently works from the player list: hold **O**, then **[** or **]**). |
 | Spawn a stand-in player that walks on its own | Autonomous bot body (current stand-ins mirror the porter or a partner). |
-| Set time of day; stop day/night cycle | Command wrapper around `Game_SetTimeOfDay` (`environment.h`); cycle switch is known but uncalled. |
-| Set the weather | Only timed rain (`rain`) is currently known. |
+| Teleport to another player | Player picker over relay positions. |
+| Teleport to the map marker | The map marker's position is not read. |
+| Make a material crate behind me | A material's item hash for this build (the entry is a working action when known). |
+| Give a weapon or equipment | Use a loaded catalogue key with `cargo.bytype`; usability and the definition's default ammunition and durability need a live check; refilling an existing item is not established. |
+| Charge my vehicle's battery | The riding vehicle's charge field (resource `+0x130` is capacity setting only). |
+| Alarm the nearest camp | Identify the nearest camp (the existing `mule` test alarms every calm camp at once). |
+| Start a chosen BT boss from anywhere | Entering the private room from anywhere (the request `0x3411950` with a facility) is not verified; use the private room and `bosses.replay_here`. A boss without the replay is placed by **Enemies: spawn any boss or enemy** (`spawn`, `bossplace`: titan, whale, octopus, quad and ghost anywhere, live 2026-11-24 and 2026-11-25). |
+| Start a human boss fight (Higgs, Cliff) | Their combat is not recorded: `spawn higgs\|cliff` places them (live 2026-11-25 and 2026-11-26), and the story-boss readers for their fights are experimental ([story bosses](features/story-bosses.md)). |
 | Place any structure kind from a list | Names mapped to the game's structure type numbers (`construct` takes raw numbers). |
-| Switch a group feature on or off | Runtime start/stop lifecycle for features currently constructed at mod startup. |
-| Send a chat line; kick, mute, set a rule | Text input field in menu; moderation belongs on the server. |
+| Set the time of day | Command wrapper around `Game_SetTimeOfDay` (`environment.h`); no command of its own yet. |
+| Set the weather (clear, rain, snow) | Only timed rain (`rain`) is known. |
+| Stop or start the day and night cycle | The cycle's switch is known but never called. |
+| Switch a group feature on or off | Runtime start/stop lifecycle for features constructed at mod startup (the `group_*` settings are read once). |
+| Send a chat line | Text input field in the menu; typing is chat's (**Y**). |
+| Kick, mute or set a rule | Server administration belongs to `openstrand-server` and its [admin tools](../hosting/administration.md). |
 
 Unit tests, mutants and live test results are recorded in
 [Verification: tools and releases](../verification/tools.md#debug-menu).

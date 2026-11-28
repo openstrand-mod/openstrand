@@ -166,7 +166,7 @@ class Tree:
             if (ROOT/f).exists():
                 (self.root/f).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT/f, self.root/f)
-        for f in ('STATUS.md', 'docs/TASKS.md', 'docs/status/entities.md', 'docs/status/story.md'):
+        for f in ('STATUS.md', 'docs/TASKS.md', 'docs/status/entities.md', 'docs/status/story.md', 'CONTRIBUTING.md'):
             (self.root/f).unlink(missing_ok=True)
         for t in (ROOT/'docs'/'status').glob('*.md.in'):
             shutil.copyfile(t, self.root/'docs'/'status'/t.name)
