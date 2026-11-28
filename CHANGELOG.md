@@ -5,9 +5,45 @@ verification status is in [STATUS.md](STATUS.md).
 
 ## Unreleased
 
-Changes since `v0.1.1-alpha.1`: jobs and Strandbox, story bosses fought together, the debug menu, open-world traps and
-many new group-play features. Status terms as in [STATUS.md](STATUS.md); features In development are not yet verified
-in the real game.
+Changes since `v0.1.0-alpha.1` (2026-11-18), the only release published. A second release, `v0.1.1-alpha.1`, was
+prepared (release notes and live checks) but never tagged or published; its changes are listed here with everything
+after it. The version number and date of the next release are not set; its notes are in
+[docs/releases/NEXT.md](docs/releases/NEXT.md). Status terms as in [STATUS.md](STATUS.md); features In development
+are not yet verified in the real game.
+
+### Renamed to OpenStrand (In development)
+
+Death Stranding Co-op is now OpenStrand. None of this has run on Windows or in the game yet.
+
+- **New names:** `OpenStrand-Setup.exe`, the launcher `openstrand.exe`, the server `openstrand-server` and its
+  administration program `openstrand-admin`, the data folder `%LOCALAPPDATA%\OpenStrand`, the release zip
+  `openstrand-<version>.zip` and `openstrand://` invite links. Old `deathstranding-coop://` links still open the
+  launcher. Invites (`DSG-...`) and group keys stay valid.
+- **Existing installs move by themselves:** the launcher moves an old data folder on its first start. It never deletes
+  or overwrites a file and refuses while the game or an old program runs. **Update** in Setup removes the old launcher
+  and server and moves the desktop shortcut, invite link keys and firewall rules to the new names.
+- **Rented servers:** the `deploy/vps` install takes over a `coop-world` install and keeps its world, keys and invite.
+- Details and the table of names: [Renamed from Death Stranding Co-op](docs/players/install.md#renamed-from-death-stranding-co-op).
+- The repository moves to `github.com/openstrand-mod/openstrand`.
+
+### Live shared world, prepared as v0.1.1-alpha.1
+
+Not published as a release. Each feature is governed by server rules shown in the launcher before joining.
+
+- **Shared world:** live structure build and dismantle, server-only world mode (`world`), dropped cargo (`cargo`), free
+  build (`free_build`), shared structure upgrades and full road paver contributions.
+- **Communication and interface:** text chat (**Y**), other players on the map, the server page (**P**), the keys page
+  (hold **F1**), test mode's switches on **F3** (blood, stamina and the porter's battery now kept full), pings (**B**),
+  likes (**L**) and HUD markers for far players.
+- **Other players:** gear, carried cargo, vehicles and floating carriers, riding along (**J**) and towing carriers
+  (**J**).
+- **Enemies and orders:** shared MULEs, alerted camps, destroyed gazers and timefall (`enemies`); orders taken
+  together; crowd scaling (15 bodies drawn by default, 0 to 32 in Settings); server capacity of 65536 accounts and
+  1024 concurrent players.
+- **Fixed:** graphics settings reset on every launch; overlays and capture tools (such as Discord) closing the game;
+  floating Odradek arms when players arrive or leave view.
+
+### Since then
 
 - **Jobs (Experimental):** pieces of play started at will, run alone, as a convoy or as a race, from a `DSJ1-` string,
   a `.dsjob.json` file or the server's store; the server referees finished runs (verified or track-only) and keeps
@@ -76,32 +112,22 @@ in the real game.
   changed ([Co-op saves and test saves](docs/players/test-saves.md#test-saves-the-game-called-corrupted)).
 - **Documentation:** the project is named OpenStrand; a style standard ([docs/STYLE.md](docs/STYLE.md)) and a
   glossary; STATUS.md has one row per feature with its evidence in [docs/VERIFICATION.md](docs/VERIFICATION.md);
-  guides moved into `docs/players/`, `docs/hosting/`, `docs/contributing/` and `docs/reference/`.
+  guides moved into `docs/players/`, `docs/hosting/`, `docs/contributing/` and `docs/reference/`; STATUS.md is
+  organised by part, with the entity grid and the story grid ([docs/status/](docs/status/README.md)) and the open
+  work in [docs/TASKS.md](docs/TASKS.md).
+- **Community:** [CONTRIBUTING.md](CONTRIBUTING.md), a [Code of Conduct](CODE_OF_CONDUCT.md), a
+  [security policy](SECURITY.md), issue forms (Test result, bug, feature request), continuous integration, and a
+  [Discord](https://discord.gg/cXVDf3dfSt) for questions and test invites.
 - **For contributors:** a compiler launcher with an object cache (`tools/objcache.py`) in the mod, proxy, server and
   launcher Makefiles: sources compile side by side, objects are reused across rebuilds and checkouts, and a mutant
   build recompiles only the sources that mention its macro. Test-only fast timers (`test_fast_timers`,
   `--test-fast-timers`, refused in release builds), test-only hot reload of the mod, and a swarm test of many players
   using the group features (`make -C world swarm-test`).
 
-## v0.1.1-alpha.1 (closed alpha; prepared, not yet published)
-
-Live shared world in group play, plus graphics and overlay fixes. Full notes:
-[docs/releases/v0.1.1-alpha.1.md](docs/releases/v0.1.1-alpha.1.md).
-
-- Live structure build/dismantle sync, server-only world mode (`world`), dropped cargo sharing (`cargo`), free build
-  (`free_build`), shared structure upgrades and full road paver contributions.
-- Text chat (**Y**), other players on the map, server page (**P**), keys page (hold **F1**), test mode's switches on
-  **F3** (blood, stamina and the porter's battery now kept full), pings (**B**), likes (**L**) and HUD markers for far
-  players.
-- Other players' gear, carried cargo, vehicles, floating carriers, riding along (**J**) and towing carriers (**J**).
-- Shared MULEs, alerted camps, destroyed gazers, timefall (`enemies`), orders taken together, crowd LOD scaling
-  (default 15 drawn, 0–32 configurable) and server capacity raised to 65536 accounts / 1024 concurrent players.
-- Fixed graphics settings resetting on launch, overlays/capture tools (such as Discord) closing the game, and floating
-  Odradek arms when players arrive or leave view.
-
 ## v0.1.0-alpha.1 (2026-11-18, closed alpha)
 
-First closed alpha release for outside testers. Full notes:
+First closed alpha release for outside testers, published as Death Stranding Co-op; the names below are those of that
+release. Full notes:
 [docs/releases/v0.1.0-alpha.1.md](docs/releases/v0.1.0-alpha.1.md).
 
 - Single-file Setup installer (`DeathStrandingCoop-Setup.exe`) with build verification, atomic receipt-tracked
