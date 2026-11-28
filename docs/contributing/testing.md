@@ -401,6 +401,10 @@ name is in the folder the section names. Section titles in quotes are those of t
 from: [world/README.md](../../world/README.md), [core/CORE.md](../../core/CORE.md),
 [launcher/README.md](../../launcher/README.md) and [mod/README.md](../../mod/README.md) list where each is now.
 
+`make test` at the repository root runs every suite. CI runs it on Linux for every push and pull request; there the
+tests that start Windows programs through WSL interop are skipped. Setup and requirements:
+[CONTRIBUTING.md](../../CONTRIBUTING.md#building-and-testing-without-the-game).
+
 ### Core (`core/`)
 
 **Presence core** (`make -C core test`).
