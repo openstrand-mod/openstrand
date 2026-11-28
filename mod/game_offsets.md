@@ -5882,7 +5882,7 @@ The update positions/restarts an instance through `0x1e0b020` and `0x1bc1e30` at
 
 ---
 
-Changed files: none. Ten pinned instruction assertions passed; executable hash remained unchanged; Git remained clean at the supplied start commit. No orchestrator refinements appeared in the inbox. No live checks, builds or test suite ran.
+Changed files: none. Ten pinned instruction assertions passed; executable hash remained unchanged; Git remained clean at the supplied start commit. No live checks, builds or test suite ran.
 
 **Status (2026-11-12):** the read-only detection is wired (`mod/vitals.h`: the dead bit, `Is_Dead`, `Is_Drag`, `Int_Is_GazerCatch`, and `Is_Crouch` as a check). Live: the control bytes are at the porter entity the mod already uses (`Is_Crouch` followed the stance key), and an alive porter read not dead and not caught; a real death or catch has not been observed. Resting, tried and dropped (2026-11-12). Read from the porter's animation manager slots: sitting down (the stance key
 held, or by himself after about a minute idle) shows `Is_TakeABreak` 1, `TakeABreak_State` 1.0, `Is_Crouch` 1,
@@ -9785,8 +9785,7 @@ left. Use disposable save baselines for live checks.
 
 Replay actions take codes 31..42 (or the packed 287..298) and use only the live-proven state: the private room
 (GF `+0x58` bit 25 and UI bit 3 PrivateRoom), controllable once since it was entered (UI bit 39 StayPrivateRoom),
-then the figures view of '4 Examine Figures', which reads PrivateRoom + Cutscene (bit 6) live (kit bosses smoke,
-b171/b177: a lost figures press left the room at PrivateRoom + StayPrivateRoom and the code did nothing). The room's
+then the figures view of '4 Examine Figures', which reads PrivateRoom + Cutscene (bit 6) live (an earlier live run: a lost figures press left the room at PrivateRoom + StayPrivateRoom and the code did nothing). The room's
 entry cutscene reads the same PrivateRoom + Cutscene, so "controllable since entering" tells them apart. Loading,
 pause, menus, GameOver, BossBattle, PlayerDied and PlayerFainted refuse. The porter flag call (8-byte signature
 checked) comes before the code and ready writes, as legacy `replaycode 287..` does; a code asked before the figures
@@ -9919,7 +9918,7 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   loads or unloads a mission's scene, at the place the scene was authored; it cannot place it elsewhere. With
   `catcherkeep` that is enough: activate the arena's scene, keep its territory, unload it, `catcherfar` anywhere. Which
   mission resource holds the titan's and the whale's arenas, and how a fact is set, are not read.
-- **Live sf1 (2026-11-23, laptop):** the kept quad territory outlived its BT area (references 4 -> 1, intact), and
+- **Live sf1 (2026-11-23, second PC):** the kept quad territory outlived its BT area (references 4 -> 1, intact), and
   `0x2a1cc50` listed it again and made its catcher unit (free 4). The territory check passed with the mod's spawn point;
   then the request's pick crashed: `0x29fb820(T, at)` (called for each listed territory of the type at `0x2a0b834`, and
   for `C+0x330` at `0x2a15bad`) returns true when `at` is within `T+0x80` and `T+0x1e0` is set, and otherwise reads a
@@ -9929,7 +9928,7 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   writer was not found. `catcherfar` now refuses such a territory (and unlists it at once) unless asked for a stand-in
   record (`catcherfar X Y Z T 1`); `catcherkeep` and `catcherkept` log the record (address, vtable, place, radius) so the
   next run shows what it is.
-- **Live sf3/sf4 (2026-11-23, laptop):** sf3: a kept quad territory listed again 1 km from its BT area with the stand-in
+- **Live sf3/sf4 (2026-11-23, second PC):** sf3: a kept quad territory listed again 1 km from its BT area with the stand-in
   record, picked by the game's request, the fight at the point, `catcherat_end 101` took its sphere out, the drop put
   everything back, no fault. sf4 (titan and whale kept in their replay arenas, then far away with a stand-in): the
   request picked the kept territory and returned actor `0xe001` (the titan's actor read at 0,0,0, the whale's not readable

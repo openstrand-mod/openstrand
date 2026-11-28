@@ -1,7 +1,7 @@
 # OpenStrand server verification
 
 Game-free test suites, mutant inventories, performance measurements, live checks and open verification items for the
-OpenStrand server (`coop-world`, `world/`). Moved from `world/README.md`. For contributors.
+OpenStrand server (`openstrand-server`, `world/`). Moved from `world/README.md`. For contributors.
 
 - [Running the server suites](#running-the-server-suites)
 - [Live checks](#live-checks)

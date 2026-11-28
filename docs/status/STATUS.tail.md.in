@@ -1,7 +1,7 @@
 ## Known gaps
 
 - Players in different homes, behind other routers, have not played together. Two PCs in one home have, through a
-  rented server (2026-11-18). Invite links (`deathstranding-coop://`) have not been opened on a real PC.
+  rented server (2026-11-18). Invite links (`openstrand://` and the earlier `deathstranding-coop://`) have not been opened on a real PC.
 - More than two real games on one server, and more than one visitor in a fight, have not run live.
 - Server traffic is not encrypted. Play on a LAN or a VPN, or on a server you trust.
 - Received structures skip the game's own spacing and area checks, so they can overlap the player's own.
