@@ -4,7 +4,7 @@ The full specification of what Strandbox, the in-game job editor, should do, wri
 measured: every item with its status, the evidence for it, its value to players, its size, what it depends on, and an
 acceptance check. For contributors and for the worker who builds the automated live matrix. The machine-readable twin is
 [strandbox-dream.json](strandbox-dream.json): the same items, with a matrix row for each check that can be automated. As
-of 2026-11-26. The repository contains no game files.
+of 2026-11-28. The repository contains no game files.
 
 Related: [Strandbox for players](../players/strandbox.md), [Strandbox reference](../reference/features/strandbox.md),
 [jobs](../reference/features/jobs.md), [boss trap options](boss-trap-options.md),
@@ -461,19 +461,19 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-PATH-015** A route is drawn on the map view.
   Not started (value 1, size L) | none | Depends on: SB-UI-006 | Accept: A route drawn on the map is in the draft with
   the drawn points (+-2 m). | Matrix: no row yet
-- [ ] **SB-PATH-016** Soldiers walk a drawn route on a patrol path of the mod's own, made with it (no loaded world path
+- [x] **SB-PATH-016** Soldiers walk a drawn route on a patrol path of the mod's own, made with it (no loaded world path
   borrowed).
-  Built not live (value 3, size M) | mod/patrolpath.h; game-free tests only (lab only until run live) | Depends on:
+  Live-proven (value 3, size M) | VERIFICATION.md#patrol-paths (live 2026-11-26) | Depends on:
   SB-PATH-002, SB-PATH-012 | Accept: A soldier on a 4-point loop reads its group's own path (`path=ours`,
   `patrol=ours`) and reaches at least 3 of its nodes within 2 min; no soldier placement borrowed a path. | Matrix: yes
-- [ ] **SB-PATH-017** MULEs are switched onto a drawn route's patrol path of the mod's own (`MsgDSSetPatrolPath`) and
+- [x] **SB-PATH-017** MULEs are switched onto a drawn route's patrol path of the mod's own (`MsgDSSetPatrolPath`) and
   walk it.
-  Built not live (value 2, size M) | mod/patrolpath.h; game-free tests only (lab only until run live) | Depends on:
+  Live-proven (value 2, size M) | VERIFICATION.md#patrol-paths (live 2026-11-26) | Depends on:
   SB-PATH-002 | Accept: A MULE on a 4-point loop reads its group's own path (`path=ours`, `patrol=ours`) and reaches at
   least 3 of its nodes within 2 min. | Matrix: yes
-- [ ] **SB-PATH-018** A group's own patrol path is torn down when the group goes (despawn, until, job end): the world's
+- [x] **SB-PATH-018** A group's own patrol path is torn down when the group goes (despawn, until, job end): the world's
   patrol path count is back.
-  Built not live (value 2, size S) | mod/patrolpath.h; game-free tests only (lab only until run live) | Depends on:
+  Live-proven (value 2, size S) | VERIFICATION.md#patrol-paths (live 2026-11-26) | Depends on:
   SB-PATH-016 | Accept: After `despawn all` the mod holds no path (`mod_paths=0`), the one it made was torn down
   natively (`paths_torn=1`) and the world's registered patrol path count is what it was before (`paths_delta=0`). |
   Matrix: yes
@@ -720,17 +720,17 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-MODE-006** A convoy's catcher trap is one fight, joined by the others as visitors.
   Live-proven (value 3, size M) | VERIFICATION.md#fights-with-visitors (live 2026-11-23) | Depends on: SB-MODE-001 |
   Accept: The second copy shows the fight as a visitor. | Matrix: needs `copy2`
-- [ ] **SB-MODE-007** Which games make a trap: all near, the trigger's, the host's, a named player's (`games`).
-  Built not live (value 3, size M) | 8e4ad8c; game-free tests only (two-PC check queued) | Depends on: SB-MODE-001 |
+- [x] **SB-MODE-007** Which games make a trap: all near, the trigger's, the host's, a named player's (`games`).
+  Live-proven (value 3, size M) | VERIFICATION.md#jobs (live 2026-11-26/27, two copies on one PC) | Depends on: SB-MODE-001 |
   Accept: With games=all both copies list the trap; with trigger only one. | Matrix: needs `copy2`
-- [ ] **SB-MODE-008** One boss life for the convoy: every copy falls to the lowest life seen.
-  Built not live (value 3, size M) | 8e4ad8c (TrapLife); game-free tests only | Depends on: SB-MODE-007 | Accept: A hit
+- [x] **SB-MODE-008** One boss life for the convoy: every copy falls to the lowest life seen.
+  Live-proven (value 3, size M) | VERIFICATION.md#jobs (live 2026-11-26/27, TrapLife) | Depends on: SB-MODE-007 | Accept: A hit
   to 60 % in copy A reads at most 61 % in copy B within 2 s. | Matrix: needs `copy2`
-- [ ] **SB-MODE-009** A trap cleared or timed out in one game is cleared or given back in all.
-  Built not live (value 3, size S) | 8e4ad8c (TrapCleared, TrapGone); game-free tests only | Depends on: SB-MODE-007 |
+- [x] **SB-MODE-009** A trap cleared or timed out in one game is cleared or given back in all.
+  Live-proven (value 3, size S) | VERIFICATION.md#jobs (live 2026-11-26/27, TrapCleared, TrapGone; a plain despawn reaches the convoy since 2026-11-27) | Depends on: SB-MODE-007 |
   Accept: Killing the group in copy A leaves none alive in copy B within 2 s. | Matrix: needs `copy2`
-- [ ] **SB-MODE-010** A convoy trap's members stand in the same places in every game (owner says, the others follow).
-  Built not live (value 3, size L) | 033e469 (trapsteer); game-free tests only; server rule `enemies` | Depends on:
+- [x] **SB-MODE-010** A convoy trap's members stand in the same places in every game (owner says, the others follow).
+  Live-proven (value 3, size L) | VERIFICATION.md#jobs (live 2026-11-26/27: placed by the 12 m rule; with `sync=authority` walked within 0.6 m steps); server rule `enemies` | Depends on:
   SB-MODE-007 | Accept: A MULE moved 20 m in the owner's copy is within 3 m of the same place in the other copy within 2
   s. | Matrix: needs `copy2`, `spawnmembers`
 - [ ] **SB-MODE-011** Higgs, Cliff, guns and BTs follow the owner's places too.
@@ -897,8 +897,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-SAFE-009** Hostile mode is opt-in per job, per server and per player.
   Live-proven (value 2, size S) | VERIFICATION.md#hostile-mode | Depends on: SB-MODE-003 | Accept: A player without
   hostile cannot load a hostile race. | Matrix: yes
-- [ ] **SB-SAFE-010** Position sync of trap members passes the server only under its rule `enemies`.
-  Built not live (value 2, size S) | 033e469; game-free tests only | Depends on: SB-MODE-010 | Accept: With the rule
+- [x] **SB-SAFE-010** Position sync of trap members passes the server only under its rule `enemies`.
+  Live-proven (value 2, size S) | VERIFICATION.md#jobs (live 2026-11-26/27: with enemies off the follower never moved) | Depends on: SB-MODE-010 | Accept: With the rule
   off, the follower's copy is not moved. | Matrix: needs `copy2`, `spawnmembers`
 - [ ] **SB-SAFE-011** An author or the server's owner removes a published job.
   Built not live (value 1, size S) | jobs.md#api (`job-remove`); live unknown; no Strandbox row | Depends on:
@@ -950,8 +950,8 @@ In order of player value and dependency; each step makes the steps after it test
 - **3. Controller and selection.** SB-UI-003 (pad only), SB-PLACE-017 (select), SB-PLACE-011 (move any item),
   SB-PLACE-014 (redo), SB-PLACE-015 (copy and paste), SB-SAFE-012 (clear all): the editor becomes usable without a
   keyboard and without rebuilding traps.
-- **4. Co-op traps live.** SB-MODE-007..010 on two PCs (games, shared life, cleared once, same places), then SB-MODE-015
-  (late joiners) and SB-MODE-016 (three games).
+- **4. Co-op traps live.** SB-MODE-007..010 are live-proven (games, shared life, cleared once, same places). Next:
+  SB-MODE-015 (late joiners) and SB-MODE-016 (three games), and a second PC for the second copy.
 - **5. Test loop.** SB-TEST-006 (try a trap), SB-TEST-005 (one-key reset), SB-TEST-003 (start at any checkpoint),
   SB-TEST-007 (show what fires), SB-TEST-008 (dry run unhurt).
 - **6. Logic in the editor.** SB-TRIG-011 (several actions), SB-TRIG-012 (stages), SB-TRIG-005 (every), SB-TRIG-010
@@ -969,7 +969,7 @@ In order of player value and dependency; each step makes the steps after it test
 
 ## Summary
 
-Counts per status, as of 2026-11-26: 232 items. 93 have a matrix row on today's
+Counts per status, as of 2026-11-28: 232 items. 93 have a matrix row on today's
 reads (36 of them need job files the matrix writes first); 19 more have a proposed row that waits for a read, and
 SB-PLACE-003 one that waits for its feature.
 
@@ -978,16 +978,16 @@ SB-PLACE-003 one that waits for its feature.
 | Placing and editing | 6 | 6 | 3 | 8 | 1 | 24 |
 | Enemies and bosses: kinds, counts, speed | 22 | 5 | 0 | 0 | 8 | 35 |
 | Boss options | 14 | 3 | 2 | 0 | 11 | 30 |
-| Movement, routes and targeting | 4 | 7 | 3 | 3 | 1 | 18 |
+| Movement, routes and targeting | 7 | 4 | 3 | 3 | 1 | 18 |
 | Structures, props and assets | 0 | 1 | 4 | 3 | 1 | 9 |
 | Cargo, orders and objectives | 3 | 7 | 2 | 1 | 3 | 16 |
 | Weather, time and BT areas | 1 | 2 | 3 | 0 | 3 | 9 |
 | Triggers and logic | 2 | 10 | 0 | 5 | 1 | 18 |
 | Testing a job | 1 | 3 | 3 | 3 | 1 | 11 |
-| Convoy, race, hostile mode and co-op | 7 | 4 | 2 | 3 | 0 | 16 |
+| Convoy, race, hostile mode and co-op | 11 | 0 | 2 | 3 | 0 | 16 |
 | Save, share and publish | 5 | 5 | 3 | 4 | 0 | 17 |
 | Interface in the game | 5 | 3 | 0 | 8 | 1 | 17 |
-| Limits and safety | 4 | 7 | 1 | 0 | 0 | 12 |
-| **All** | **74** | **63** | **26** | **38** | **31** | **232** |
+| Limits and safety | 5 | 6 | 1 | 0 | 0 | 12 |
+| **All** | **82** | **55** | **26** | **38** | **31** | **232** |
 
-By value: value 3: 44 of 91 Live-proven; value 2: 29 of 99 Live-proven; value 1: 1 of 42 Live-proven.
+By value: value 3: 49 of 91 Live-proven; value 2: 32 of 99 Live-proven; value 1: 1 of 42 Live-proven.

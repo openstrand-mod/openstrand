@@ -20,7 +20,7 @@ in [STATUS.md](../STATUS.md), the evidence in [VERIFICATION.md](../docs/VERIFICA
 | [enemy-options-research.md](enemy-options-research.md) | The executable controls behind the missing enemy trap options | 2026-11-25 | Planned |
 | [whale-hold.md](whale-hold.md) | How to hold a whale near an anchor | 2026-11-25 | Planned |
 | [patrol-path-registration.md](patrol-path-registration.md) | How the game registers patrol paths and how the mod can add its own | 2026-11-26 | In development |
-| [multi-sam-targeting.md](multi-sam-targeting.md) | How enemy AI can notice and attack other players' Sams | 2026-11-25 | In development |
+| [multi-sam-targeting.md](multi-sam-targeting.md) | How enemy AI can notice and attack other players' Sams | 2026-11-25 | Research record, superseded in part |
 | [multi-sam-authority.md](multi-sam-authority.md) | Why one game runs an enemy and the others show a puppet | 2026-11-27 | In development |
 | [ai-faction-hostility.md](ai-faction-hostility.md) | Why faction checks rejected alerts on MULEs, and how perception and targeting work | 2026-11-25 | Planned |
 | [write-watch.md](write-watch.md) | Using the write watch to find which code writes an address | 2026-11-27 | In development |

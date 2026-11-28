@@ -150,7 +150,7 @@ Each trap and trigger fires once, for the first runner who sets it off. Choose w
   own spacing; for a BT area its radius). A ghost's encounter is its grab: it ends once you are free. Hands must be placed inside a BT area: the game's own hands come once one of
   the area's gazers is hunting (it brings the nearest to the point, waiting up to a minute for one), and outside a BT
   area they are refused. Kinds the mod cannot place yet are listed with "not available" and why. A
-  job with a spawn trap is saved in job format 2. In development (2026-11-24): not yet tried in the game.
+  job with a spawn trap is saved in job format 2. Experimental: spawn traps ran in the game; see [STATUS.md](../../STATUS.md#spawn-registry).
 - **Finish needs trap N beaten:** the job finishes only once trigger N's trap is beaten (a spawn trap: every group of
   it, waves and respawns included). Choosing it again takes it back.
 - **Spawn option of trigger N:** sets one option of a spawn trap (0: the last spawn trap): the option (its name and
@@ -166,7 +166,7 @@ Each trap and trigger fires once, for the first runner who sets it off. Choose w
   `owner` (with all: whose game the others' copies follow, who set it off or
   the host). Every other option is saved with the job and Strandbox says
   "not built yet": such a trap is refused when it fires, with that reason. A job with options is saved in job format 3.
-  In development (2026-11-25).
+  Experimental: trap options ran in the game; see [STATUS.md](../../STATUS.md#trap-options).
 
 **Triggers** (page Triggers):
 

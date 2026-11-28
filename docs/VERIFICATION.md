@@ -140,7 +140,7 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > fallback places it), it did not walk. With enemies off the follower never moved (9 m off). A plain despawn in one
 > copy left the other copy's group alive (2 members). Result: passed, except the despawn, which does not reach the
 > other copies yet. Unknown: a MULE or gazer group beaten in a real fight (the registry counts owned members, not
-> their life, so such a group is never counted beaten); the laptop as the second copy.
+> their life, so such a group is never counted beaten); a second PC for the second copy.
 
 > **2026-11-27, live, two copies on one PC, a real `coop-world`.** A despawn reaches the convoy: `despawn tag K` in the
 > first copy ("Trap despawned: the convoy's copies go too.") left the second copy 0 alive 0.34 s later ("Trap despawned
@@ -552,7 +552,7 @@ Static (2026-11-20, `mod/game_offsets.md`, "Ziplines: how the game links them"):
 <a id="orders-taken-together-in-group-play"></a>
 ### Orders taken together in group play (`group_orders`; policy `cargo`; `…/coop/events` kinds `order`, `unit`)
 
-Built and tested without a game (2026-11-20; [Orders taken together in group play](reference/features/group-orders.md), [Orders taken together](reference/server-api.md#world-events)): a standard order one player takes at a terminal starts a party; the games of the players standing within 30 m of him within two minutes take it on too with the game's own start request; a unit any of them hands in is marked delivered in the others' games, a success completes it there, the leader's give-up gives it up there, a member's give-up leaves alone. The server keeps one entry per order and party for a day and lets only the leader start or give up his party. Game-free tests, 9 decision mutants, 3 server mutants, a config mutant. Not written by the launcher yet; not run in a game
+Built and tested without a game (2026-11-20; [Orders taken together in group play](reference/features/group-orders.md), [Orders taken together](reference/server-api.md#world-events)): a standard order one player takes at a terminal starts a party; the games of the players standing within 30 m of him within two minutes take it on too with the game's own start request; a unit any of them hands in is marked delivered in the others' games, a success completes it there, the leader's give-up gives it up there, a member's give-up leaves alone. The server keeps one entry per order and party for a day and lets only the leader start or give up his party. Game-free tests, 9 decision mutants, 3 server mutants, a config mutant. The launcher writes it with the notice token (`launcher/core.cpp`); not run in a game
 
 <a id="shared-lockers-through-the-server"></a>
 ### Shared lockers through the server (the game's own mission calls; policy `lockers`)
@@ -971,7 +971,7 @@ Built and tested without a game; not run live. No new message: the presence flag
 <a id="blood-for-a-downed-or-caught-player"></a>
 ### Blood for a downed or caught player (opt-in `group_rescue`, key N; 2026-11-20)
 
-Built and tested without a game; not run live, not in the launcher. Within 3 m of a player whose presence says down or caught, N offers him a quarter of this porter's maximum blood (SIGNAL kind 61 to that player only, within 8 m by the server's record). His game gives it only while its own porter reads down or caught, at most one transfusion in 10 s from anyone, with the game's blood setter (`0x27400f0`, signature-checked, static research only), and answers (kind 62); only the answer costs the helper the same share, never below a quarter. Both info logs name the other player. Pulling a caught player free of the BTs' drag is not built: no routine of the game ends the drag from outside (`game_offsets.md`, "Blood for a downed or caught player"). Unknown until a live run: whether blood given to a porter who is down changes anything for him. Tests: `rescue_test.cpp` with 8 mutants, `CONFIG_GROUP_RESCUE`, the wire and the server's reach (`RELAY_RESCUE_REACH`), `test_rescue_group.py` (four fake-world games through the real server) with its mutant build
+Built and tested without a game; not run live; the launcher writes `group_rescue` when the player's `new_group_features` setting is on. Within 3 m of a player whose presence says down or caught, N offers him a quarter of this porter's maximum blood (SIGNAL kind 61 to that player only, within 8 m by the server's record). His game gives it only while its own porter reads down or caught, at most one transfusion in 10 s from anyone, with the game's blood setter (`0x27400f0`, signature-checked, static research only), and answers (kind 62); only the answer costs the helper the same share, never below a quarter. Both info logs name the other player. Pulling a caught player free of the BTs' drag is not built: no routine of the game ends the drag from outside (`game_offsets.md`, "Blood for a downed or caught player"). Unknown until a live run: whether blood given to a porter who is down changes anything for him. Tests: `rescue_test.cpp` with 8 mutants, `CONFIG_GROUP_RESCUE`, the wire and the server's reach (`RELAY_RESCUE_REACH`), `test_rescue_group.py` (four fake-world games through the real server) with its mutant build
 
 <a id="gestures"></a>
 ### Gestures (opt-in `gestures`, NumPad 1-5; 2026-11-21)
@@ -1012,10 +1012,12 @@ The proxy also builds as `avrt.dll`, a DLL the game imports but does not ship, s
 
 ### Boss and room research
 
-The [research register](verification/offsets.md#boss-and-room-research) records the one-copy private-room exit and
-landing, the titan recreated outside its replay with its arena held, and Cliff's soldiers. These are research
-commands, not player features. Titan fight functionality, an open-world whale, Higgs or Cliff outside replays,
-and an open-world soldier spawn after restore remain unverified live.
+The [research register](verification/offsets.md#boss-and-room-research) records the first one-copy checks: the
+private-room exit and landing, the titan recreated outside its replay with its arena held, and Cliff's soldiers. These
+are research commands, not player features. Later live runs settled what those checks left open: the titan and the
+whale fight in the open world ([Arena scene load](#arena-scene-load)), Higgs, Cliff and the soldiers are placed in the
+open world ([Higgs and the WW1 soldiers](#human-bosses-streamed)), and bosses are placed and released at will
+([Titans and whales at will](#bosses-at-will)). Still unknown live: a Higgs or Cliff fight against the porter.
 
 > **2026-11-24, live, one copy.** The keep route for the human bosses: soldiers kept from Cliff's Boss Battle replay
 > (71 objects) survived Higgs's replay and the loads; Higgs kept from his replay (156 objects). In the first run the
@@ -1285,18 +1287,18 @@ Reference: [spawn registry](reference/features/spawn-registry.md).
 > `move.engage`; a follow or route member that refuses for 3 s and is over 6 m off is placed there.
 
 > **2026-11-27, live, two PCs, one copy each (bf8d614), matrix rows split between the PCs.** The desktop ran 38 of 38
-> rows, passed. The laptop slowed to about 1 frame a second and its game exited at the row with two Higgs then Cliff
+> rows, passed. The second PC slowed to about 1 frame a second and its game exited at the row with two Higgs then Cliff
 > ("cannot read mod config", then the game-thread tick failed; no fault record; the Higgs were released cleanly and
 > Cliff was ready in 211 ms). The 10 rows it had not run passed on the desktop (11 of 11). Full matrix: 75 of 75. On
-> the laptop alone: MULE route, MULE follow, soldier hold (4.3 and 4.2 m) and soldier route passed; preload failed (17
-> of 23 kinds loaded within the wait). Result: passed on the desktop; the laptop is too slow for the heavy rows.
+> the second PC alone: MULE route, MULE follow, soldier hold (4.3 and 4.2 m) and soldier route passed; preload failed (17
+> of 23 kinds loaded within the wait). Result: passed on the main PC; the second PC is too slow for the heavy rows.
 
 > **2026-11-27, live, one copy.** A following member that stands is started on a walk (the group's own path) before it
 > is placed: MULE follow 4 of 4 with 1.1-4.3 m to the porter and 0 placements (`puts`). Route and hold members keep the
 > earlier rule. A route member whose game patrol gives no node on the mod's path is steered after 5 s instead of 30 s:
 > MULE route passed 5 of 11 before (a member's `visited` unread at the end), 4 of 4 after (visited 2-3); soldier route 4 of
 > 4. The full matrix split over two PCs: 71 of 75 in 22 min, the desktop 57 of 57; the four failures were soldier rows
-> on the laptop (ready in 2.1-5.6 s), which now run on the desktop. Result: passed.
+> on the second PC (ready in 2.1-5.6 s), which now run on the main PC. Result: passed.
 
 <a id="tar-structures"></a>
 ### Boss traps' tar and structures (`tar.structures`, `structstate`)
@@ -1357,7 +1359,7 @@ Reference: [write watch](../research/write-watch.md).
 > faction gate `0x2518030` got 0 hits: unknown whether the code was not reached or such watches do not fire. A fault:
 > `watch hit 1 rbx` armed from an earlier hit of slot 1 when the new slot had none (it should refuse). Result: partly.
 
-> **2026-11-27, live, one copy on the laptop (fa401ee).** `watch selftest`: an execute watch on `image+0x263d2ae` fired
+> **2026-11-27, live, one copy on the second PC (fa401ee).** `watch selftest`: an execute watch on `image+0x263d2ae` fired
 > 83 times, so execute watches work. `watch hit` on a slot with no hit refused ("slot 1 has no hit yet"). `aitarget
 > last` showed 2 MULEs called (0 refused) while execute watches on the faction gate at `0x2518065`, `0x2518076` and
 > `0x251808f` got 0 hits: the queued target message never reaches `0x2518030`. A gazer watch found 3 resting gazers

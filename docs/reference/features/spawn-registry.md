@@ -2,7 +2,7 @@
 
 One front door to place every boss and enemy the mod can make, at will, for Strandbox, the jobs and the lab.
 Engineering reference. Paths are relative to the repository root; a file name without a folder is in `mod/`. Status:
-In development (2026-11-24), game-free tests only; [STATUS.md](../../../STATUS.md). The job action is in
+Experimental; [STATUS.md](../../../STATUS.md), live records in [VERIFICATION.md](../../VERIFICATION.md#spawn-registry). The job action is in
 [jobs.md](jobs.md#interfaces-as-built); the lab lines in [debug-menu.md](../debug-menu.md).
 
 - [Kinds](#kinds)
@@ -20,30 +20,30 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | Kind | Family (spawner) | Unit | Behaviours | Status |
 |---|---|---|---|---|
 | `titan` | boss (`bossapi.h`) | arena streamed on demand | hold, roam, toward; a trap's `move.mode` route (its drawn route) or follow (the porter) | Ready; live 2026-11-24 |
-| `whale` | boss | arena streamed on demand | hold, roam, toward (hold: its own OverridePosition at the point, the whale mover clamp and the entity clamps; in a live run held whales left their points in their attack with the mover clamp alone) | Ready; live 2026-11-24 |
-| `octopus` | boss | arena streamed on demand (`scn_00130_bt107_boss_octopus_objects`) | hold, roam (hold: placed at its point once, its entity and catcher actor clamped to the hold radius, put back when beyond it) | Ready; not run live |
-| `quad` | boss | arena streamed on demand (`scn_00430_bt213_boss_quad_objects`) | hold, roam (hold as the octopus; its territory kept at 400 m while held, since its fight ends when the porter leaves it) | Ready; not run live |
-| `ghost` | boss (`bossapi.h`, `ghostkeep`, lab only) | resident in the area files (pool 1); fought on a territory of the mod's copied from the octopus's | hold (as the octopus), roam, one at a time | Ready; live 2026-11-25 (gt4): its encounter is the grab (the porter grabbed, lifted, released); it ends (cleared) once the porter is free; with godmode on the grab ends at once |
-| `gazer` | BT (`btareas.h`) | resident (pool 256) | roam | Ready; not run live |
-| `jellyfish` | BT | resident (pool 400) | roam | Ready; not run live |
-| `btarea` | BT | resident; the game's rain at the point, spread is its radius (10..500 m), count gazers in it | roam | Ready; not run live |
-| `hands` | BT (`btareas.h` `handsByHunter`) | the game's own hands: inside a registered BT area, the nearest gazer already hunting (state `+0x24` 2, within 300 m) is put 2 m from the point and the game's chain sends its hands. Outside a registered area: refused ("hands need a BT area"). None hunting yet: waits up to 60 s (`PlaceMs`), then refused ("needs a hunting gazer: the area's gazers start hunting once the porter is noticed in an active BT area"). Alive while that gazer hunts or a crowd is attached; release takes nothing back (the gazer and the hands are the game's) | roam, one at a time | Ready; live 2026-11-25 through `huntnear` (hn1: caught, freed), not yet through the registry |
-| `mule`, `demens` | MULE (`muleat.h`) | streamed on demand | roam | Ready; not run live |
-| `mule_friendly` | mule | muleat clones area02's own friendly MULE unit while the porter is in that region | roam | Ready; not run live |
+| `whale` | boss | arena streamed on demand | hold, roam, toward (hold: its own OverridePosition at the point, the whale mover clamp and the entity clamps; in a live run held whales left their points in their attack with the mover clamp alone) | Ready; live 2026-11-24, held live 2026-11-25 |
+| `octopus` | boss | arena streamed on demand (`scn_00130_bt107_boss_octopus_objects`) | hold, roam (hold: placed at its point once, its entity and catcher actor clamped to the hold radius, put back when beyond it) | Ready; live 2026-11-24, held live 2026-11-25 |
+| `quad` | boss | arena streamed on demand (`scn_00430_bt213_boss_quad_objects`) | hold, roam (hold as the octopus; its territory kept at 400 m while held, since its fight ends when the porter leaves it) | Ready; live 2026-11-24, held live 2026-11-25 |
+| `ghost` | boss (`bossapi.h`, `ghostkeep`) | resident in the area files (pool 1); fought on a territory of the mod's copied from the octopus's | hold (as the octopus), roam, one at a time | Ready; live 2026-11-25: its encounter is the grab (the porter grabbed, lifted, released); it ends (cleared) once the porter is free; with godmode on the grab ends at once |
+| `gazer` | BT (`btareas.h`) | resident (pool 256) | roam | Ready; live 2026-11-24 |
+| `jellyfish` | BT | resident (pool 400) | roam | Ready; live 2026-11-24 |
+| `btarea` | BT | resident; the game's rain at the point, spread is its radius (10..500 m), count gazers in it | roam | Ready; live 2026-11-25 at a real BT area (74 gazers made active) |
+| `hands` | BT (`btareas.h` `handsByHunter`) | the game's own hands: inside a registered BT area, the nearest gazer already hunting (state `+0x24` 2, within 300 m) is put 2 m from the point and the game's chain sends its hands. Outside a registered area: refused ("hands need a BT area"). None hunting yet: waits up to 60 s (`PlaceMs`), then refused ("needs a hunting gazer: the area's gazers start hunting once the porter is noticed in an active BT area"). Alive while that gazer hunts or a crowd is attached; release takes nothing back (the gazer and the hands are the game's) | roam, one at a time | Ready; live 2026-11-25 (`huntnear`: caught, freed; `spawn hands` in a BT area brought a hunting gazer to the point) |
+| `mule`, `demens` | MULE (`muleat.h`) | streamed on demand | roam | Ready; live 2026-11-24 |
+| `mule_friendly` | mule | muleat clones area02's own friendly MULE unit while the porter is in that region | roam | Ready; live 2026-11-24 |
 | `soldier` | human (`humanload.h`) | WW1 area file streamed on demand | roam | Ready; live 2026-11-24 (humanload, warriorat) |
-| `soldier_ww2`, `soldier_vn` | human | the WW2 / Vietnam area file streamed on demand, the unit chosen by its body (`warriors_ww2`, `warriors_vw`) | roam | Ready; not run live |
-| `soldier_afg` | human | the WW2 area file streamed on demand, the `warriors_afg` unit | roam | Ready; not run live |
-| `higgs` | human | his scene file streamed on demand; each Higgs his own private unit (a clone of the file's, pool 1) and a locator-set id of his own ([research](../../../research/multi-higgs.md)); up to 64 at once, more than one only for the lab's `spawn` (owner `lab`) | roam | Ready; one at a time live 2026-11-25; several built 2026-11-26, not run live |
+| `soldier_ww2`, `soldier_vn` | human | the WW2 / Vietnam area file streamed on demand, the unit chosen by its body (`warriors_ww2`, `warriors_vw`) | roam | Ready; live 2026-11-24 |
+| `soldier_afg` | human | the WW2 area file streamed on demand, the `warriors_afg` unit | roam | Ready; live 2026-11-24 |
+| `higgs` | human | his scene file streamed on demand; each Higgs his own private unit (a clone of the file's, pool 1) and a locator-set id of his own ([research](../../../research/multi-higgs.md)); up to 64 at once, more than one only for the lab's `spawn` (owner `lab`) | roam | Ready; live 2026-11-25; two and three at once live 2026-11-26 (lab only) |
 | `cliff` | human | the WW1 area file streamed on demand (pool N), his locator from it, `cliffat` per point | roam | Ready; live 2026-11-24 (humanload cliff, cliffat) |
-| `cliff_ww2`, `cliff_vn` | human | the WW2 / Vietnam area file, the same route; refused at the load, logged, when no locator of his is in it | roam | Ready; not run live |
+| `cliff_ww2`, `cliff_vn` | human | the WW2 / Vietnam area file, the same route; refused at the load, logged, when no locator of his is in it | roam | Ready; live 2026-11-26 |
 | `gun_ww1`, `launcher`, `tank` | human | WW1 area file streamed on demand, with the launcher's and the tank's scene objects files (a gun gets a locator of its own) | roam | Ready; live 2026-11-24 |
 | `launcher_b`, `plane_ww1`, `plane_ww2`, `plane_vn`, `launcher_vn`, `launcher_ww2` | human | their area files with the scenes' objects files whose locators they place (chosen by name from the area files' scene lists) | roam | Ready; live 2026-11-25 (launcher_ww2 not yet) |
-| `gun_demens`, `gun_rubber` | human | the open world's own fixed gun units, taken as they are | roam | Ready; not run live |
+| `gun_demens`, `gun_rubber` | human | the open world's own fixed gun units, taken as they are | roam | Ready; `gun_demens` live 2026-11-24, `gun_rubber` not run live |
 
 A streamed kind is loaded with room to grow: twice what is wanted, at least 8, at most its ceiling (`poolFor`), so a
 second group fits beside the first without giving the load back; one too large waits until none of the kind is alive.
 Releasing a group releases its own actor ids only (`releaseOnly`: the spawner's owned list narrowed to the group for the
-release call). A group counts as alive only what is in the world now: a boss whose fight has its entity, a human actor whose live byte and id still read; bosses queued behind their arena load are `coming`, and a group with none alive and none coming is gone (live sc3). A boss arena loads with a pool for at least 8 of its kind, so bosses placed one at a time join the first one's load.
+release call). A group counts as alive only what is in the world now: a boss whose fight has its entity, a human actor whose live byte and id still read; bosses queued behind their arena load are `coming`, and a group with none alive and none coming is gone. A boss arena loads with a pool for at least 8 of its kind, so bosses placed one at a time join the first one's load.
 
 **The ground under the point.** Every spawn (the lab's `spawn`, the Strandbox's, a job's) is put on the ground under its
 point before it is placed: `groundz.h` casts a vertical ray with the game's physics query (what the MULE actor's own
@@ -70,9 +70,9 @@ kept two minutes after its last group goes, so the next group of the kind is pla
 their own group or are resident). Each group logs `SPAWNREG group K KIND ready in N ms` (from the first tick that saw it
 to its first member in the world) or `refused after N ms`.
 
-**Walking kinds: movement and awareness (2026-11-26, not run live).** Soldiers of every era, MULEs, Demens and friendly
-MULEs own a registered `DSPatrolPath` on the game heap (`patrolpath.h`; lab-only while unverified live, refused in
-release builds) for `move.mode=route` (`route.points=` / `route.mode=`, loop, pingpong or once), for `hold` (a 4-node
+**Walking kinds: movement and awareness.** Soldiers of every era, MULEs, Demens and friendly
+MULEs own a registered `DSPatrolPath` on the game heap (`patrolpath.h`; lab-only, refused in
+release builds; live 2026-11-26 and 2026-11-27) for `move.mode=route` (`route.points=` / `route.mode=`, loop, pingpong or once), for `hold` (a 4-node
 loop of `move.radius`, default 3 m), and for soldiers on any movement mode so `warriorat` creates directly on the
 group's own path without borrowing a loaded world path. MULEs and soldiers are switched onto their path with
 `MsgDSSetPatrolPath` (`0x3dba040` via `0x22fb870`), and the path is torn down in the documented order (detach actors ->
@@ -91,7 +91,7 @@ again once within `move.radius` (`patrol=leashed` meanwhile), whatever its aware
 only `move.engage` frees a member on hold or route (`patrol=engaged`) while the porter is inside it. `steer` reads the
 forced destination's node exactly while it drives the member. `move.mode=follow` walks a 4 m ring round the porter via
 forced destination. The forced destination only redirects a walk: a member standing still refuses it. In the lab
-(In development, 2026-11-27) a member of a group with no patrol path of its own (follow; route and hold keep the
+(live 2026-11-27) a member of a group with no patrol path of its own (follow; route and hold keep the
 rule below) more than 6 m from its target is first started on a walk
 (`spawnreg::unstick`): after 1 s of refusals on end, and again every 3 s, it is switched onto its group's own patrol
 path (a follow group's is made on the first need, a 3 m loop round the member's target then), so the game starts a
@@ -104,15 +104,14 @@ on end. The refusal "nearer than 6 m to the porter" never counts. `walks`, `forc
 (`AlertForEntity` with perfect threat info); `aware=calm` puts its AI to sleep, woken when the porter comes inside
 `move.engage` (never without it).
 
-**Enemy options built (2026-11-25, research/enemy-options-research.md, its fields checked in ds.exe; not run live).**
+**Enemy options** (live 2026-11-25; [research](../../../research/enemy-options-research.md), its fields checked in the executable).
 `weapon=ID` for soldiers, MULEs, Demens and friendly MULEs (warriorat / muleat check the id is registered and complete);
 `speed=%` for them (the velocity multiplier `+0x28c` of the entity's DSGroundMovementComponent); `life=%` for them (a
 scaled copy of their DSMuleUnitConfig at `actor+0xc0`, life and stamina set to the new maxima), for gazers (their ten
 lives at `+0x180`) and for Higgs (his three phase lives and his life); Higgs's `kind.ring` and `kind.phase`. Each logs a
-line when applied. Still refused with the unknown named: `damage`, the quad's `kind.reinforce`, the hands' `kind.radius`,
-`detect`, `target`, `mercy`; cargo theft, gazer density and soldier reinforcements have no option yet.
+line when applied. Still refused with the unknown named: `damage`, the hands' `kind.radius`, `detect`; cargo theft, gazer density and soldier reinforcements have no option yet.
 
-**More enemy options (2026-11-25, not run live).** `steal=false` (MULEs): the group's private unit resource takes
+**More enemy options** (all live 2026-11-25 except `mercy`, which acts only on a catch and was not checked). `steal=false` (MULEs): the group's private unit resource takes
 MuleType 2, the Demens branch of their AI, which has no cargo theft; they keep their body and weapons and fight as
 Demens do. `kind.reinforce=false` (quad): its parameter's AppeaingCount 1 and every difficulty's
 QuadAdditionalAppearingCount 0 while the group fights (`0x2a299b5..0x2a29a4b`), put back after. `mercy=true` (catchers):
@@ -131,18 +130,18 @@ What is left, and what settles it:
 | soldier reinforcements | `R+0x78` caps every reinforcement request, warriorat's own included (humanload raises it to the pool) | Whether camp-less soldiers ever request reinforcements themselves: log `unit+0x250` over a fight |
 | MULE vehicles | Camp-less MULEs return early in `0x2ea4900` (`0x2ea4dad`, no camp actor) | A MULE truck spawner (not researched) |
 
-**Hold for walking kinds (before 2026-11-25).** Soldiers of every era, MULEs, Demens and friendly MULEs take `hold`: each member keeps a home
+**Hold for walking kinds.** Soldiers of every era, MULEs, Demens and friendly MULEs take `hold`: each member keeps a home
 on a 3 m ring around the group's point and is moved back there with the MULE actor's own teleport (onto the navigation
 mesh) when it walks more than 6 m off, or the trap's `move.radius` (checked twice a second). A held octopus, quad or whale
 stays within 10 m of its point, or the trap's `move.radius` ([Trap options](#trap-options)); a titan holds on its own 2 m
-route. Higgs and Cliff roam only: `hold` is refused for them (live mx4: a Higgs with a 4-8 m battle ring still walked
+route. Higgs and Cliff roam only: `hold` is refused for them (live: a Higgs with a 4-8 m battle ring still walked
 28-30 m to the porter; his approach is his own AI and no hold is built for him). `kind.ring` still sets his battle ring. They still see and fight the porter. Human kinds load side by side: every soldier era, Higgs, each Cliff, the guns, launchers and planes each
 have their own unit; a unit two kinds name (the WW1 tank and `plane_ww1`) is shared, its pool set by the first load
 (`humanload.h`, game_offsets.md "Several units at once").
 
 Limits are the game's own: one placement asks for at most 8192 (`CountMax`, the id range of one unit class:
 `humanload::PoolCeiling` and `MaxAt`, warriorat's `MaxWarriors`), and a kind's ceiling alive at once is its pool's
-(gazers 256, jellyfish 400, friendly MULEs 48, the keyed boss fights 64, a streamed human kind the id range: its unit is
+(gazers 256, jellyfish 400, the open world's guns 48, the keyed boss fights 64, a streamed human or MULE kind the id range 8192: its unit is
 made only when the class's other units leave room for its pool below 0x2000, which `humanloaded` checks first). Units of the MULE class in the WW2, Vietnam
 and area02 files are chosen by the Location of their body data, not by MuleType (MuleType 4 first, then the smallest
 pool, when several share a body); the MuleType is logged once the unit is loaded. A kind whose file is an open-world
@@ -169,7 +168,7 @@ thread (`tickSpawnReg`):
    ([research](../../../mod/game_offsets.md#a-units-pool-of-bodies-bodypool)), and each Cliff has a locator of his own
    whose battle point is his point.
 3. A group whose members are all gone (beaten, their fight ended) is gone. A group whose members are still held by
-   their spawner but none stands by its own life is **beaten in a fight** (In development, 2026-11-27, not run live):
+   their spawner but none stands by its own life is **beaten in a fight** (live 2026-11-27 for MULEs after `killgroup`; a member killed or knocked out in the game is not tried):
    the registry asks the family (`Backend::standing`, every 250 ms) for MULEs, Demens, friendly MULEs, soldiers and
    gazers. A MULE-class member stands while its life state (`+0xea0`) reads 1 or 2; 3 (dead), 5 (removed) or no longer
    live (its live byte and id, the registry's guard against a freed actor) is beaten, and 4 (down: knocked out, fainted,

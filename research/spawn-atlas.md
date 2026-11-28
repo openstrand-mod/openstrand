@@ -4,8 +4,9 @@ Engineering reference for contributors building Strandbox (the in-game editor an
 row per enemy or boss kind of DEATH STRANDING DIRECTOR'S CUT, with the class the executable uses, how the game
 makes it, what data must be loaded, what the mod has today, the cheapest route to "spawn it at will in the open world,
 as many as wanted", the real limits on how many can exist at once and how to lift the artificial ones, and the first
-live probe for each blocking unknown. Status: **Planned** (2026-11-24): research only, nothing here was built or run
-for this document.
+live probe for each blocking unknown. Written 2026-11-24 as research; its effort column and probes are that day's
+plan. What was built since, and how well each kind works live, is in the
+[entity grid](../docs/status/entities.md) and [spawn registry](../docs/reference/features/spawn-registry.md).
 
 Target: Steam build 13300582, executable SHA-256 `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`.
 Addresses are RVAs (image base `0x140000000`). `M = *(image+0x7bbb8c0)` is the actor manager, `C = *(image+0x7bee060)`
@@ -119,7 +120,7 @@ mod's own and are raised in the mod.
 | 15 | Camps, posts | `ForceSetCPPhase`, `DisableCPAndAllsMembers` on existing camps **L/B** | reinforcement with a camp (argument 8) only joins an existing camp **B** | **U** | **U** | Out of scope until a camp scene can be streamed by Location |
 | 16 | Fixed guns | none | scene route with the camp **I** | entities `R+0x24` **B** | **U** | Census at a Demens camp |
 | 17 | Airplanes, shell launchers | none | the battlefield scene and its graph **I** | **U** | **U** | Census inside replays 292-294 |
-| 18 | Amelie | none | insertion with a null locator **I** | **U** | **U** | Which replay or scene has her unit (replays 295-298 census) |
+| 18 | Amelie | none | insertion with a null locator **I** | **U** | **U** | Which replay or scene has her unit (not in replays 295-298: those are the catcher arenas) |
 | 19 | Firing Range | none | Firing Range missions **I** | **U** | **U** | None planned |
 | 20 | Voidout | the crater from a real catch, shared **L** | not a spawn target: ends every catcher fight, is saved and destroys structures **B/L** | one per area list `C+0x280` **B** | n/a | n/a |
 
@@ -171,7 +172,7 @@ reverse, after the drain of catcher records.
 | 291 | whale | 25640 | 1100 `Nm01` | **L**; an earlier read labelled 298 a whale: conflicting **U** |
 | 292 | Cliff WW1 | 25320 | `Warrior01` 500 **I** | **L** |
 | 293, 294 | Cliff WW2, Vietnam **I** (from `EDSWarriorType`, `EDSAreaChangeReason` WWII/Vietnam) | **U** | `Warrior02`/`Warrior03` **I** | **L** (Cliff) |
-| 295..298 | **U** (ranked rows; candidates: Higgs fistfight on `Beach01` 600, Amelie) | **U** | `Nm02` 1200 unused by 289/291 **I** | none |
+| 295..298 | The octopus, quad, titan and whale arenas (the ranking versions of codes 287, 288, 289 and 291; which code holds which boss is **U**, except 296: quad) | **U** | **U** | **L** (the census of 2026-11-24 named their files) |
 
 The replay missions are 320, 500, 615, 630, 20130, 20430, 20610, 20615, 20640, 25130, 25320, 25430, 25500, 25610,
 25615, 25630, 25640 **B**. `Nm` areas are the Boss Battle worlds (`DSMissionRankingCommand_sIsNightmareRankingMode`,
@@ -208,7 +209,7 @@ soldiers by direct load. Not covered by any of them:
 - Hunters as a placeable kind (the hands), unless the BT-area work includes the catch.
 - WW2 and Vietnam soldiers and particle warriors (MuleType 3), if the soldier work stays with WW1.
 - Cliff himself, Amelie, fixed guns, airplanes, shell launchers, MULE camps and sensor posts.
-- Replays 295..298: nobody has named their bosses.
+- Replays 295..298: the census named their files (the four catcher arenas); the mapping of each code to its boss, difficulty and score is unknown. They are not the Higgs fistfight.
 - The Game Over teardown with whales (titans have a guard; whales were left out of live scenes for this reason).
 - Several whales (`pool N` with the newest-fight parameter rule) and several Higgs (pool and phase).
 - A shared census command listing every unit's pool, `R+0x24`, `R+0x78`, live actors and resource Location, which
@@ -222,8 +223,8 @@ All read only, one copy, in this order:
    from both): for every unit of `M+0x440`, class, type byte, `R+0x20`, `R+0x24`, `R+0x78`, live actors, and the
    Location and UUID of the file holding `R` (the streaming map search `arenascene` already does). Unblocks the
    limits of rows 3, 5, 6, 9, 11, 13, 16 and the Locations of quad, Demens and gazers.
-2. **The same census inside each Boss Battle replay 287..298** (through `bosses.replay_here 31..42`): names 295..298,
-   gives the Locations of octopus, quad, Higgs, Cliff, every soldier family, airplanes and Amelie if present. Unblocks
+2. **The same census inside each Boss Battle replay 287..298** (through `bosses.replay_here 31..42`): done 2026-11-24 ([record](../docs/VERIFICATION.md#unit-census)): 295..298 are the catcher arenas, 292 to 294 the
+   soldier area files, Higgs has his own scene file; Amelie's unit is not named in the record (unknown). Unblocked
    rows 4, 7, 8, 10, 14, 17, 18.
 3. **`arenascene` of the BT-area territory's scene** by its UUID (open world, 668,252): whether a BT area can be
    streamed by Location like the titan's arena. Unblocks rows 3 and 11.

@@ -414,15 +414,15 @@ void refusedRoute(){
      Placement q;q.kind="quad";q.count=1;q.at={1,2,3};q.behaviour=Behaviour::Hold;CHECK(mod::trapopts::put(q.options,"move.mode","follow").empty());CHECK(!r.r.place(q,why)&&why.find("not built yet: move.mode")!=std::string::npos);}
 }
 static void playerNames(){
-    for(const std::string name:{"Tom", "Tom D", "Tom  D", "A\"B", "A=B", "A\\B", "Zoë 山", "😀 D"}){
+    for(const std::string name:{"Ana", "Ana D", "Ana  D", "A\"B", "A=B", "A\\B", "Zoë 山", "😀 D"}){
         mod::trapopts::Options o;CHECK(mod::trapopts::put(o,"games","player").empty());CHECK(mod::trapopts::put(o,"player",name).empty());
         const auto c=parse("spawn quad 1 1 2 3"+mod::trapopts::words(o)+" stamp","stamp");
         CHECK(c&&c->placement.options==o);
     }
     CHECK(parse("spawn quad 1 1 2 3 games=player player=Old_Name stamp","stamp"));
-    for(const auto* text:{R"(player="")",R"(player=" Tom")",R"(player="Tom ")",R"(player="Tom D)",R"(player="Tom"D)",R"(player="Tom\q")"})
+    for(const auto* text:{R"(player="")",R"(player=" Ana")",R"(player="Ana ")",R"(player="Ana D)",R"(player="Ana"D)",R"(player="Ana\q")"})
         CHECK(!parse(std::string("spawn quad 1 1 2 3 games=player ")+text+" stamp","stamp"));
-    CHECK(!parse(R"(spawn quad 1 1 2 3 games=player player="Tom stamp" wrong)","stamp"));
+    CHECK(!parse(R"(spawn quad 1 1 2 3 games=player player="Ana stamp" wrong)","stamp"));
 }
 int main(){
     playerNames();
