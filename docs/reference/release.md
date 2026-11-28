@@ -27,7 +27,7 @@ nothing:
    automatically).
 7. Verifies the output with `tools/check_release_package.py`.
 
-The notes of the next release are written ahead in `docs/releases/NEXT.md`. Before running the build, rename it to
+The notes of the next release are written ahead in `docs/releases/NEXT.md` (none is open right after a release). Before running the build, rename it to
 `docs/releases/<version>.md` (`git mv`), replace its `<version>` placeholders and fix the links to it
 (`grep -rn "releases/NEXT.md" .`); `tools/package.py` and `tools/test_release.py` expect that name. Start a new
 `NEXT.md` after the release.
