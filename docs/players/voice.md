@@ -1,7 +1,7 @@
 # Proximity voice chat
 
 How to turn on and control opt-in proximity voice chat in group play through the launcher. For players and testers.
-Status: In development ([STATUS.md](../../STATUS.md#playing-together)); not yet verified live on Windows. For protocol
+Status: In development ([STATUS.md](../../STATUS.md#both-together)); not yet verified live on Windows. For protocol
 and audio internals, see [docs/reference/voice.md](../reference/voice.md).
 
 - [Requirements](#requirements)

@@ -1,0 +1,20 @@
+# The story grid: how far each piece of the game's story works in story mode, in its two variants.
+# tools/status.py renders docs/status/story.md from this file. Schema: docs/status/README.md.
+
+[[piece]]
+id = "standard-orders"
+episode = 0
+kind = "system"
+name = "Standard orders"
+notes = "Checked with an Episode 3 save."
+shared = { state = "works", ref = "docs/VERIFICATION.md#a-standard-order-one-player-takes-on-is-the", note = "Taken on, completed and given up together (share_orders); split deliveries (share_order_units)." }
+side_by_side = { state = "built", ref = "docs/VERIFICATION.md#orders-taken-together-in-group-play", note = "Orders taken together (group_orders): not run in the game." }
+
+[[piece]]
+id = "main-orders"
+episode = 0
+kind = "system"
+name = "Main and sub orders"
+notes = "Checked with an Episode 3 save."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#the-guest-catches-up-with-the-hosts-story", note = "The guest's catch-up key works; the host's main and sub orders reaching the guest (share_story_orders) have not run live." }
+side_by_side = "unknown"
