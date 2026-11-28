@@ -255,6 +255,31 @@ void inPlaceSwap(){
     CHECK(parseOwnCommand("own80 S1\n"," S1\n")==DressArtPartsInPlace);CHECK(parseOwnCommand("ownc0 S1\n"," S1\n")==(DressArtPartsInPlace|DressReport));
     CHECK(parseOwnCommand("own S1\n"," S1\n")==DressArtPartsInPlace);   // the default own dress is the in-place swap
 }
+// A gear copy dressed like its source (planGearDress, dressGearLike): the boots entity is made from its entity resource
+// and gets its art parts later from the game's body variant, so a copy can stay bare or wear the wrong set.
+void gearDress(){
+    // Source: the double's art parts (52 parts) stand in for the porter's dressed piece. Copy: the made body's one-part set.
+    {Wardrobe w;auto s=w.f.sampler();
+     auto p=planGearDress(s,w.B+0xb000,w.B+0xa000,w.art);CHECK(p.wanted==w.B+0xa400&&p.wears==w.B+0xb400);
+     std::vector<std::string> rows;unsigned calls=0;
+     CHECK(dressGearLike(s,w.B+0xb000,w.B+0xa000,w.art,[&](uint64_t c,uint64_t r){CHECK(c==w.B+0xb000&&r==w.B+0xa400);++calls;},[&](const std::string& r){rows.push_back(r);})&&calls==1);
+     CHECK(!rows.empty()&&rows.back().find("dressed like its source")!=std::string::npos);}
+    // Already the same set: nothing is called.
+    {Wardrobe w;w.f.put<uint64_t>(0xb300+0x30,w.B+0xa400);auto s=w.f.sampler();unsigned calls=0;
+     CHECK(!dressGearLike(s,w.B+0xb000,w.B+0xa000,w.art,[&](uint64_t,uint64_t){++calls;},nullptr)&&calls==0);}
+    // The source is not dressed yet (no ArtPartsData, or one that is not its own): refused.
+    {Wardrobe w;w.f.put<uint64_t>(0xa000+0x180,0);auto s=w.f.sampler();CHECK(!planGearDress(s,w.B+0xb000,w.B+0xa000,w.art).wanted);}
+    {Wardrobe w;w.f.put<uint64_t>(0xa300+0x48,w.B+0xb000);auto s=w.f.sampler();CHECK(!planGearDress(s,w.B+0xb000,w.B+0xa000,w.art).wanted);}
+    // A copy with no model of its own, or with a second ArtPartsData: refused.
+    {Wardrobe w;w.f.put<uint64_t>(0xb000+0xb8,0);auto s=w.f.sampler();CHECK(!planGearDress(s,w.B+0xb000,w.B+0xa000,w.art).wanted);}
+    {Wardrobe w;w.artParts(0xb700,0xb000,0xa400,52,0xa600);w.list(0xb000,0xb800,{0xb100,0xb300,0xb700});
+     auto s=w.f.sampler();CHECK(!planGearDress(s,w.B+0xb000,w.B+0xa000,w.art).wanted);}
+    // A bare copy (a model, no ArtPartsData at all, what a boots entity made from its resource may be): dressed.
+    {Wardrobe w;w.f.put<uint64_t>(0xb000+0x180,0);w.list(0xb000,0xb800,{0xb100});auto s=w.f.sampler();
+     auto p=planGearDress(s,w.B+0xb000,w.B+0xa000,w.art);CHECK(p.wanted==w.B+0xa400&&p.wears==0);}
+    // The piece itself, and nothing: refused.
+    {Wardrobe w;auto s=w.f.sampler();CHECK(!planGearDress(s,w.B+0xa000,w.B+0xa000,w.art).wanted&&!planGearDress(s,0,w.B+0xa000,w.art).wanted&&!planGearDress(s,w.B+0xb000,0,w.art).wanted);}
+}
 void modelSwap(){
     {Wardrobe w;auto s=w.f.sampler();
      auto p=planModelSwap(s,w.B+0xb000,w.B+0xa000,w.art,true);CHECK(p.model==w.B+0xa200&&p.builds==w.B+0xa400&&p.wanted==w.B+0xa400);
@@ -480,7 +505,7 @@ void resumeGraceTest(){
 }
 int main(){
     triggerLiveness();
-    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();bodyReport();resumeGraceTest();
+    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();gearDress();bodyReport();resumeGraceTest();
     try{transient();}catch(const std::exception& e){std::fprintf(stderr,"double oracle: transient threw %s\n",e.what());++failures;}
     hold();busy();yields(true);yields(false);identity();unconfirmed();tree();ownParts();conversion();
     if(!failures)std::puts("double borrow, yield, release and pointer-path checks passed");

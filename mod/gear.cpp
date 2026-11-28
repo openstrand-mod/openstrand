@@ -228,8 +228,22 @@ void Mirror::removeCopies(){
     if(body_&&!made_.empty())log_("GEAR removed "+std::to_string(removed)+" pieces\n");
     made_.clear();
 }
+void Mirror::dressCopies(){
+#ifndef MUTANT_GEAR_DRESS_OFF
+    if(!api_.dress)return;
+    for(size_t i=0;i<made_.size()&&i<pieces_.size();++i){
+        auto& m=made_[i];
+#ifndef MUTANT_GEAR_DRESS_CAP
+        if(m.dresses>=MaxDresses)continue;
+#endif
+        if(!m.entity||!api_.alive(m.entity))continue;
+        // One game call a look, as the gear itself is made PerTick: the game's replacement rebuilds the piece's model.
+        if(api_.dress(m.entity,pieces_[i].source)){++m.dresses;log_("GEAR dressed "+pieces_[i].helper+" like the porter's piece\n");break;}
+    }
+#endif
+}
 void Mirror::clear(){
-    removeCopies();pieces_.clear();body_=0;next_=0;candidate_.clear();stable_=0;
+    dressTicks_=0;removeCopies();pieces_.clear();body_=0;next_=0;candidate_.clear();stable_=0;
 }
 void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<Piece>()>& pieces,const puppet::Transform& at,bool shown,unsigned* budget){
     if(world!=world_){
@@ -315,6 +329,14 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
         api_.visible(e,shown);made_[next_]={e,shown};
         if(next_+1==pieces_.size())log_("GEAR "+std::to_string(made())+" pieces on the body\n");
     }
+    // Every look (about a second) once the copies are made and shown: dress each like its source. A bare copy at the
+    // first look is dressed as soon as the porter's piece is (the boots wear nothing until the body variant streams in).
+#ifndef MUTANT_GEAR_DRESS_HIDDEN
+    if(shown&&next_>=pieces_.size()&&!pieces_.empty()&&++dressTicks_>=CheckEvery)
+#else
+    if(next_>=pieces_.size()&&!pieces_.empty()&&++dressTicks_>=CheckEvery)
+#endif
+    {dressTicks_=0;dressCopies();}
     for(auto& m:made_)if(m.entity&&m.shown!=shown){
 #ifndef MUTANT_GEAR_VISIBILITY
         api_.visible(m.entity,shown);

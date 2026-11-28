@@ -2698,7 +2698,25 @@ runs alone: with it, bits 1, 2, 8, 0x10 and 0x20 are ignored (0x40 still reports
 `double_test.cpp`; mutants that must fail: `MUTANT_OWNBODY_INPLACE_{SINGLE,RESOURCE,SAME}` (accept a body with a second
 `ArtPartsData`, take the art parts the double's model builds instead of those it wears, repeat on a dressed body) and
 `MUTANT_OWNBODY_STREAMING_REF` (the report's reading of the global without the 0x20 adjustment).
-Not replayed: the boots entity and the 7bf6e78 manager calls, which the game makes for the porter only. Unknown: whether
+Not replayed by this swap: the boots entity and the 7bf6e78 manager calls, which the game makes for the porter only.
+
+**The boots (static, 2026-11-28; nothing called).** The feet are not part of the body's art parts: the variant keeps the
+body (`SkinnedModelResource` +38) and the boots (`BootsSkinnedModelResource` +40) apart, and state 2 gives the porter and the
+double only the first. The boots entity is made by the porter's inventory component (`DSPlayerInventoryComponent`,
+`porter+54c8`; its init, chunk 27c0c60..27c1100): `inv+4d80` is an entity made from an entity resource of the component's
+resource (`[inv+30]+108`, virtual +88), re-parented to the porter with 235e990 (so a direct child of the porter, like the
+gear), and `inv+4d88` is the component of type 4bcfa10 found on it at +90 (22b2a60); the same init makes the entities at
+`inv+4d90` and `inv+4d98` from resources at porter-resource +7b0 and +7b8. State 2 then runs `235d320(owner of
+inv+4d88 (component+48), variant+40 -> +30, true)` and stores the variant's `ShoesArtPartsVariation` / `ReflectShoesArtPartsVariation` in
+that component at +b8 / +c0 and the variant-state byte at +68. So a piece made from the boots entity's own entity resource
+(the gear copy) has the resource's default model at best; it is not given the variant's boots, whatever the porter wears.
+Inferred, not read: that the default is bare (the streaming resource's `DefaultShoesModelResource` +28 suggests the entity
+may carry no boots model of its own), and which of the porter's direct children is this entity (the gear plan copies it
+only when it is visible, a plain `Entity` and has a named helper, else the made body has no feet at all).
+`Api::dress` of the gear mirror (`gear.h`, `double.cpp` `planGearDress`, `nativeGearDress`) asks the game to dress each
+plain gear copy with the resource its source piece wears now (235d320 with the source's primary `ArtPartsData` resource,
+once a look, at most six calls a piece); refused unless the copy has a model of its own and at most one `ArtPartsData`. Not
+replayed: the `+b8/+c0` shoes variations and the +68 byte of the boots component on the copy. Unknown: whether
 the made body's cover, cover+animation and facial-rig components appear after this swap (the apply built them; the
 attach here is the same 2348220), and whether a later outfit change should be replayed on the body too.
 

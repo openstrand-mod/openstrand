@@ -187,6 +187,19 @@ struct ArtPartsSwapPlan {
 // Reads only. Refused unless the body has exactly one ArtPartsData of its own and it is the primary one, the double
 // wears art parts of its own, and the body does not wear those already.
 ArtPartsSwapPlan planArtPartsSwap(const discovery::Sampler&,uint64_t body,uint64_t resident,uint64_t artPartsVtable);
+// A gear copy dressed like the piece it was copied from (gear.h, Api::dress). The game gives some pieces their art parts
+// after the entity exists (the boots: the porter's body-variant state machine calls 235d320 on the boots entity with the
+// variant's boots resource), so a copy made from the entity resource alone can stay bare. Reads only. `copy` needs a
+// model of its own and at most one ArtPartsData (its own, the primary one); `source` must wear art parts of its own.
+// Refused (wanted 0, the reason in `refusal`) when the source is not dressed yet, the copy cannot take a replacement, or
+// the copy wears the source's art parts already. wears is 0 for a copy with no ArtPartsData at all.
+ArtPartsSwapPlan planGearDress(const discovery::Sampler&,uint64_t copy,uint64_t source,uint64_t artPartsVtable);
+// Plan, one call of setArtParts(copy, wanted). True when it was called (the caller counts calls, not successes).
+bool dressGearLike(const discovery::Sampler&,uint64_t copy,uint64_t source,uint64_t artPartsVtable,
+                   const std::function<void(uint64_t copy,uint64_t resource)>& setArtParts,const std::function<void(const std::string&)>& note);
+// The game's in-place replacement for gear.h: plain gear entities only (entity vtable checked on both), the function's
+// first bytes checked before any call; throws when they differ. Called on the game thread.
+std::function<bool(uint64_t copy,uint64_t source)> nativeGearDress(discovery::Sampler&,std::function<void(const std::string&)> note={});
 // Reads only: the entity the streaming control dresses as the double, 269c560(*global): the reference at +30 minus 0x20
 // (global = image + 7be79b0). 0 when unreadable or empty. The 0x40 report compares it with the double the mod found.
 constexpr uint64_t StreamingDoubleGlobal=0x7be79b0,StreamingDoubleRef=0x30;

@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <iomanip>
+#include <map>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -572,6 +573,32 @@ ArtPartsSwapPlan planArtPartsSwap(const discovery::Sampler& s,uint64_t body,uint
 #endif
     p.wanted=wanted;return p;
 }
+ArtPartsSwapPlan planGearDress(const discovery::Sampler& s,uint64_t copy,uint64_t source,uint64_t artParts){
+    ArtPartsSwapPlan p;
+    if(!copy||!source||copy==source){p.refusal="no source piece";return p;}
+    uint64_t worn=ownSlot(s,source,EntityArtPartsOffset,artParts),wanted=0;
+    if(!worn||!q(s,worn+ComponentResourceOffset,wanted)||!wanted){p.refusal="source not dressed";return p;}
+#ifndef MUTANT_OWNBODY_GEARDRESS_MODEL
+    if(!ownSlot(s,copy,EntityModelOffset,0)){p.refusal="copy has no model of its own";return p;}
+#endif
+    std::vector<uint64_t> all;uint64_t primary=ownSlot(s,copy,EntityArtPartsOffset,artParts);
+    if(!ownComponents(s,copy,artParts,all)){p.refusal="copy's components unreadable";return p;}
+#ifndef MUTANT_OWNBODY_GEARDRESS_SINGLE
+    if(all.size()>1||(all.size()==1&&all[0]!=primary)){p.refusal="copy has more than one ArtPartsData";return p;}
+#endif
+    if(primary&&(!q(s,primary+ComponentResourceOffset,p.wears)))p.wears=0;
+#ifndef MUTANT_OWNBODY_GEARDRESS_SAME
+    if(p.wears&&p.wears==wanted){p.refusal="copy already wears the source's art parts";return p;}
+#endif
+    p.wanted=wanted;return p;
+}
+bool dressGearLike(const discovery::Sampler& s,uint64_t copy,uint64_t source,uint64_t artParts,
+                   const std::function<void(uint64_t,uint64_t)>& setArtParts,const std::function<void(const std::string&)>& note){
+    auto plan=planGearDress(s,copy,source,artParts);
+    if(!plan.wanted){if(note)note("refused: "+plan.refusal+"\n");return false;}
+    if(note)note("dressed like its source: art parts "+hex(plan.wears)+" -> "+hex(plan.wanted)+"\n");
+    setArtParts(copy,plan.wanted);return true;
+}
 uint64_t readStreamingDouble(const discovery::Sampler& s,uint64_t global){
     uint64_t object=0,ref=0;
     if(!q(s,global,object)||!object||!q(s,object+StreamingDoubleRef,ref)||ref<0x20)return 0;
@@ -768,6 +795,27 @@ std::function<bool(uint64_t,unsigned,bool)> nativePartToggle(discovery::Sampler&
             return true;
         }
         return false;
+    };
+#endif
+}
+std::function<bool(uint64_t,uint64_t)> nativeGearDress(discovery::Sampler& s,std::function<void(const std::string&)> note){
+#ifndef _WIN32
+    (void)s;(void)note;throw std::runtime_error("native gear dress API requires Windows");
+#else
+    // 235d320 (entity, ArtPartsDataResource, force): the same function and signature check as nativeDress' in-place mask.
+    const std::vector<uint8_t> sig={0x40,0x55,0x57,0x41,0x56,0x48,0x8b,0xec,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,0xfd,0x3c,0xc0,0x02,0x48,0x33,0xc4,
+        0x48,0x89,0x45,0xe0,0x48,0x8b,0x81,0x80,0x01,0x00,0x00,0x4c,0x8b,0xf2,0x48,0x8b,0xf9,0x48,0x85,0xc0,0x74,0x0f,0x48,0x39,0x50,0x30};
+    {std::vector<uint8_t> at(sig.size());require(s.read(s.base+0x235d320,at.data(),at.size())&&at==sig,"gear dress signature differs");}
+    using InPlaceFn=void(*)(uint64_t,uint64_t,bool);auto inPlace=reinterpret_cast<InPlaceFn>(s.base+0x235d320);
+    const uint64_t artParts=s.base+0x3cf2b18,plain=s.base+0x3d04050;   // ArtPartsData and plain Entity vtables (gear.h EntityVtable)
+    auto* sp=&s;
+    auto last=std::make_shared<std::map<uint64_t,std::string>>();   // each copy's last refusal, so a wait is said once
+    return [sp,artParts,plain,inPlace,note,last](uint64_t copy,uint64_t source){
+        uint64_t a=0,b=0;
+        if(!q(*sp,copy,a)||!q(*sp,source,b)||a!=plain||b!=plain)return false;   // plain gear entities only: no backpack, no weapon
+        return dressGearLike(*sp,copy,source,artParts,[inPlace](uint64_t c,uint64_t res){inPlace(c,res,true);},[&](const std::string& row){
+            if(row.rfind("refused",0)==0){if(last->size()>256)last->clear();auto& l=(*last)[copy];if(l==row)return;l=row;}
+            if(note)note(row);});
     };
 #endif
 }

@@ -9539,7 +9539,12 @@ struct Runtime final:ds::Transport {
                         return std::make_unique<mod::others::Body>(bodyParts(),[this,label](const std::string& row){note((std::string(label)+row).c_str());});});};
                     crowdBodies=bodiesNamed("CROWD ");otherBodies=bodiesNamed("OTHERS ");
                     gearOn=config.partnerGear;
-                    makeGears(mod::gear::nativeApi(*sampler));
+                    {auto gearApi=mod::gear::nativeApi(*sampler);
+                     // A copy dressed like its source (the boots get their art parts from the game's body variant, not from
+                     // their entity resource). A changed function refuses it and the gear is made as before.
+                     try{gearApi.dress=mod::puppet::nativeGearDress(*sampler,[this](const std::string& row){note(("GEAR dress "+row).c_str());});}
+                     catch(const std::exception& e){note((std::string("GEAR dress unavailable: ")+e.what()+"\n").c_str());}
+                     makeGears(std::move(gearApi));}
                 }
 #endif
                 // The partner shown from the start (config partner), as the puppet.double command would; the Double

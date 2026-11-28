@@ -62,11 +62,15 @@ struct Api {
     std::function<void(uint64_t entity,bool)> visible;
     std::function<void(uint64_t entity)> remove;                                     // the game's queued removal
     std::function<bool(uint64_t entity)> alive;                                      // still the entity we made
+    // Optional. Dress the copy like its source piece (the game gives some pieces, the boots, their art parts after the
+    // entity exists, so a copy made from the entity resource can stay bare). True when the game was asked to dress it; a
+    // piece that needs nothing, or cannot be dressed yet, returns false. Never throws for a refusal.
+    std::function<bool(uint64_t copy,uint64_t source)> dress;
 };
 // Makes and keeps the copies on one body. Call tick once per game-thread tick.
 class Mirror {
 public:
-    static constexpr unsigned PerTick=2,MaxFailures=3;
+    static constexpr unsigned PerTick=2,MaxFailures=3,MaxDresses=6;
     // The porter's visible gear is read again every CheckEvery ticks (about 1 s) while the body shows; a different set
     // seen StableChecks times in a row replaces the copies; a new body gets its first copies the same way. Right after a
     // load the game shows gear it hides moments later (live: 15 pieces, then 2), and the porter's gear changes in
@@ -93,11 +97,13 @@ public:
         for(size_t i=0;i<pieces_.size()&&i<made_.size();++i)if(pieces_[i].parent<0&&pieces_[i].helper==helper)return made_[i].entity;
         return 0;}
 private:
-    struct Made {uint64_t entity=0;bool shown=false;};
+    struct Made {uint64_t entity=0;bool shown=false;unsigned dresses=0;};
     Api api_;std::function<void(const std::string&)> log_;
     std::vector<std::pair<std::string,uint64_t>> keys_;   // each planned piece's helper and resource, as planned
     uint64_t body_=0,world_=0;std::vector<Piece> pieces_;std::vector<Made> made_;size_t next_=0;unsigned failures_=0;bool stopped_=false;
     std::vector<Piece> candidate_;unsigned stable_=0,ticks_=0;
+    unsigned dressTicks_=0;
+    void dressCopies();   // each copy asked to wear what its source wears now (Api::dress), one call a look
     void removeCopies();
 };
 // A backpack carries a cargo carrier component (DSBaggage2CarrierComponent, vtable image+3dd9750). The game's cargo
