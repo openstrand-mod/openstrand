@@ -24,7 +24,7 @@ env:
   # Mutant builds side by side, one per CPU of the runner.
   MUTANT_JOBS: "4"
   # The compiler cache each job keeps between runs (tools/objcache.py).
-  OBJCACHE_MAX_GB: "1"
+  OBJCACHE_MAX_GB: "2"
 
 jobs:
   docs:
