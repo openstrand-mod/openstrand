@@ -684,7 +684,8 @@ started the convoy) and says where each member is; every other game moves its ow
 
 ### Authority: the engaged Sam's game owns a member
 
-Status: **In development**, 2026-11-27. Built and tested game-free; not yet run in two games.
+Status: Experimental; live record in [VERIFICATION.md](../../VERIFICATION.md#jobs) and [STATUS.md](../../../STATUS.md). An
+asleep copy that is moved slides in its standing pose, without a walking animation.
 
 Enemy AI chases only its own game's porter (`research/multi-sam-targeting.md`), so with the owner's place alone every
 other game's copy of a member chases its own Sam and fights the steering. With the trap option `sync` `authority`
@@ -694,7 +695,8 @@ authority, and only that game's copy thinks (`mod/authority.h`):
 - **Who:** the game of the Sam the member engages: the nearest live Sam to the member's authoritative place. Another
   Sam takes over once it is within 80 m of the member, more than 8 m nearer than the authority's Sam, and has been for
   1.5 s; with no Sam within 80 m the member stays. Ties go to the lowest player id. A member starts with its trap's
-  owner.
+  owner. A game does not claim a member while its authority still speaks and the authority's Sam is not among the Sams
+  this game knows (nobody can say it is farther); every connected player counts at his last known place.
 - **Agreement:** every game computes the same rule, but only the game whose Sam wins claims the member: the epoch one
   up, carried in bits 40 to 47 of its STEER poses' keys. A game takes a member's poses from its authority only; a later
   epoch, or the same epoch from a lower player id, is the authority from then on. An authority not heard for 3 s is
@@ -714,7 +716,7 @@ authority, and only that game's copy thinks (`mod/authority.h`):
   rows carry `auth`, `auth_epoch`, `auth_mine`, `puppet`, `puppet_steps`.
 - **Tests:** `make -C mod authority-test` (three games: hand-over after the hold, every game agrees, hysteresis, a
   moment nearer, two claims at once, a silent authority, nobody near, the lab pin, the epoch in the key, puppet steps;
-  seven mutants); `trapsteer-test` (a member's poses from its own authority; mutant `TRAPSTEER_MEMBER_IGNORED`).
+  eight mutants); `trapsteer-test` (a member's poses from its own authority; mutant `TRAPSTEER_MEMBER_IGNORED`).
 
 ### Titan and whale traps
 

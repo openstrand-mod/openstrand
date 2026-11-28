@@ -59,7 +59,7 @@ given a quarter by Ann (both info logs), Ann pays a quarter, Cee's offer a secon
 costs him nothing, the far player's N sends nothing; the mutant build `fake-rescue-group.so` (the helper pays nothing)
 fails it.
 
-Not run in a game; the launcher does not turn it on. A live run must check: that N does nothing else in the game's
+Not run in a game; the launcher turns it on with the `new_group_features` setting. A live run must check: that N does nothing else in the game's
 default keys; that the setter raises a caught porter's blood (read back from `S+0xc0`) without disturbing the drag;
 what a transfusion does for a porter who is down (his blood read during and after the death or knock-out, and whether
 he gets up sooner); and that the helper's blood falls by the share.
