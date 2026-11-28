@@ -277,7 +277,7 @@ private:
     }
     void roundTrip(){
         const std::string before=w.snapshot().dump();
-        std::unique_ptr<FILE,decltype(&std::fclose)> file(std::tmpfile(),std::fclose);require(bool(file),"temporary world file opens");
+        struct Close{void operator()(FILE* f)const{std::fclose(f);}};std::unique_ptr<FILE,Close> file(std::tmpfile());require(bool(file),"temporary world file opens");
         require(std::fwrite(before.data(),1,before.size(),file.get())==before.size()&&std::fflush(file.get())==0,"world file write");
         std::rewind(file.get());std::string text(before.size(),'\0');require(std::fread(text.data(),1,text.size(),file.get())==text.size(),"world file read");
         w.restore(json::parseFile(text,MaxWorldFileBytes));

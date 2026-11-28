@@ -2117,7 +2117,7 @@ verified = "2026-11-18"
 record = "docs/VERIFICATION.md#setup-and-the-release-package"
 next = "live-test"
 task = "Run Setup downloaded from the GitHub Releases page on a PC that has never run it, as a Windows user without administrator rights, and record SmartScreen's wording and whether the firewall option's administrator prompt appears and works."
-test = "Setup: a Windows user that is not an administrator; download `OpenStrand-Setup.exe` from the Releases page with a browser. Do: run it and note SmartScreen's exact text; choose **Install** with the firewall rule turned on. Expect: one administrator prompt, for the firewall rule only; the install finishes and the launcher starts. Report SmartScreen's wording and the prompt in a playtest report."
+test = "Setup: a Windows user that is not an administrator; download `OpenStrand-Setup.exe` from the Releases page with a browser. Do: run it and note SmartScreen's exact text; choose **Install** with the firewall rule turned on. Expect: one administrator prompt, for the firewall rule only; the install finishes and the launcher starts. Report SmartScreen's wording and the prompt in a test result."
 needs = "game"
 
 [[feature]]

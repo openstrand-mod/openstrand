@@ -9,11 +9,11 @@ with [STATUS.md](../STATUS.md); each item links to its STATUS row and to the rec
 How to take a task:
 
 - **A live test.** Follow the item's test steps with the current release, then report the result with the
-  [playtest form](https://github.com/openstrand-mod/openstrand/issues/new?template=playtest.yml), also when it worked.
+  [Test result form](https://github.com/openstrand-mod/openstrand/issues/new?template=test-result.yml), also when it worked.
   Name the task in the report. Anything that broke also gets a [bug report](../README.md#reporting-a-bug) with the
   diagnostics zip.
 - **Build, research, design or polish.** Open an issue that names the task before you start, so work is not done
-  twice, then a pull request. How to build, test and submit: CONTRIBUTING.md (not written yet) and
+  twice, then a pull request. How to build, test and submit: [CONTRIBUTING.md](../CONTRIBUTING.md) and
   [docs/contributing/](contributing/testing.md).
 
 **Needs** says what the next step needs: the game (one copy), two PCs (two players, each in their own game), or no
@@ -392,7 +392,7 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
   - Test: Setup: two linked servers with `--link-events-export` and `--link-events-import` naming `enemies` events on both; player A joins server 1, player B server 2, both near the same MULE camp. Do: A puts a MULE down. Expect: the MULE is down in B's game too.
 - **Setup: single-file installer, update, repair, uninstall**: Supported; needs the game. [status](../STATUS.md#setup) · [record](VERIFICATION.md#setup-and-the-release-package)
   - Task: Run Setup downloaded from the GitHub Releases page on a PC that has never run it, as a Windows user without administrator rights, and record SmartScreen's wording and whether the firewall option's administrator prompt appears and works.
-  - Test: Setup: a Windows user that is not an administrator; download `OpenStrand-Setup.exe` from the Releases page with a browser. Do: run it and note SmartScreen's exact text; choose **Install** with the firewall rule turned on. Expect: one administrator prompt, for the firewall rule only; the install finishes and the launcher starts. Report SmartScreen's wording and the prompt in a playtest report.
+  - Test: Setup: a Windows user that is not an administrator; download `OpenStrand-Setup.exe` from the Releases page with a browser. Do: run it and note SmartScreen's exact text; choose **Install** with the firewall rule turned on. Expect: one administrator prompt, for the firewall rule only; the install finishes and the launcher starts. Report SmartScreen's wording and the prompt in a test result.
 - **Moving an install made under the earlier name (Death Stranding Co-op) to OpenStrand**: In development; needs the game. [status](../STATUS.md#rename-move) · [reference](reference/installer.md)
   - Task: Update a v0.1.x install with the OpenStrand Setup on a real PC and check that the data folder, saves, shortcut, invite links and firewall rules move to the new names (tested only in fake folders on Linux).
   - Test: Setup: a PC with v0.1.0-alpha.1 installed and used once (a test save made, the shortcut and firewall rule on). Do: close the game and the old launcher; run `OpenStrand-Setup.exe`, choose **Update**; start the launcher; open an old `deathstranding-coop://` link and a new `openstrand://` link. Expect: `%LOCALAPPDATA%\DeathStrandingCoop` is gone or empty and its files are in `%LOCALAPPDATA%\OpenStrand`; the saves and test saves still show; one **OpenStrand** shortcut; both links open the launcher. Also try it once with the game running: the launcher should say what to close and change nothing.

@@ -84,7 +84,7 @@ thread-trace-test: build/thread-trace-test
 	@for mutant in TRACE_DEPTH TRACE_RATE TRACE_CAP TRACE_PUBLISH; do \
 	 $(HOSTCXX) -std=c++17 -O2 -pthread -DMUTANT_$$mutant thread_trace_test.cpp -o build/mutant-$$mutant || exit 1; \
 	 ./build/mutant-$$mutant >build/mutant-$$mutant.log 2>&1; code=$$?; \
-	 if test $$code -ne 1 || ! rg -q 'trace oracle' build/mutant-$$mutant.log; then echo "SURVIVED or crashed $$mutant ($$code)"; exit 1; fi; done
+	 if test $$code -ne 1 || ! grep -q 'trace oracle' build/mutant-$$mutant.log; then echo "SURVIVED or crashed $$mutant ($$code)"; exit 1; fi; done
 	python3 -B -m unittest -q test_read_thread_trace
 .PHONY: thread-trace-test
 # Native Windows (WSL interop): concurrent import writes on one page; the unlocked mutant must fault.
@@ -111,7 +111,7 @@ module-hold-test: module_hold.h module_hold_test.cpp | build
 # (no proxy, and a mutant with broken forwarding) must fail the same fixture.
 avrt-proxy-test: build/avrt.dll build/mutant-avrt-forward-broken.dll build/proxy_fixture.exe
 	python3 -B -m unittest -q test_gen_proxy_stubs
-	@if ! ./build/proxy_fixture.exe >/dev/null 2>&1 && test $$? -eq 126; then echo "avrt-proxy-test: no Windows interop, skipped"; exit 0; fi; \
+	@./build/proxy_fixture.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "avrt-proxy-test: no Windows interop, skipped"; exit 0; fi; \
 	 w=$$(wslpath "$$(cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')") && \
 	 python3 -B test_proxy_windows.py --work-dir "$$w" --fixture build/proxy_fixture.exe --proxy build/avrt.dll --mutant build/mutant-avrt-forward-broken.dll >build/avrt-proxy-test.log || { cat build/avrt-proxy-test.log; exit 1; }
 .PHONY: avrt-proxy-test
