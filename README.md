@@ -5,7 +5,7 @@ who meet in the world see each other and play together, on a server the players 
 testers, server hosts and contributors.
 
 **Status: alpha.** The current release is
-[`v0.1.0-alpha.1`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.1.0-alpha.1) (2026-11-18). Expect bugs,
+[`v0.2.0`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.2.0) (2026-11-28). Expect bugs,
 crashes and unfinished features. [STATUS.md](STATUS.md) says what works, what is experimental and when each feature
 was last checked in the real game.
 
@@ -163,8 +163,8 @@ Details: [docs/players/test-saves.md](docs/players/test-saves.md).
 
 ## Known issues
 
-- In `v0.1.0-alpha.1`, players on a server are shown without their gear or carried cargo, and an Odradek arm can
-  float near you when another player arrives or leaves view. Both are fixed for the next release.
+- Updating from Death Stranding Co-op (`v0.1.0-alpha.1`) to OpenStrand moves the install to the new names; this has
+  not yet been tried on a real PC ([release notes](docs/releases/v0.2.0.md#updating-from-death-stranding-co-op)).
 - Players in different homes have not played together yet. Two PCs in one home have, through a rented server.
 - Received structures skip the game's spacing and area checks, so they can overlap something in your world. The
   server keeps the objects it hands out 20 m apart.
@@ -219,7 +219,7 @@ needed.
 ```sh
 make test                          # every game-free test and mutant
 make all                           # Windows binaries (proxy, mod, probes)
-tools/release.sh v0.1.0-alpha.1    # release files into local/release/; publishes nothing
+tools/release.sh v0.2.0           # release files into local/release/; publishes nothing
 ```
 
 The supported build host is Linux. On Windows, MSYS2 (`mingw-w64-x86_64-gcc`, `make`, `python`) builds `make all`;
