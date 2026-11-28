@@ -149,7 +149,8 @@ def anchors(path):
         ids.add(re.sub(r'[^\w\- ]', '', h.strip().lower()).replace(' ', '-'))
     return ids
 for f in files:
-    for target in re.findall(r'\]\(([^)\s]+)\)', open(f, encoding='utf-8').read()):
+    text = re.sub(r'(?s)```.*?```|`[^`\n]*`', '', open(f, encoding='utf-8').read())  # code is not a link
+    for target in re.findall(r'\]\(([^)\s]+)\)', text):
         if re.match(r'[a-z]+:', target):
             continue
         path, _, frag = target.partition('#')

@@ -1,0 +1,87 @@
+# Game-free checks for every push to main and every pull request: the documentation link check, every test suite
+# with its mutants (`make test`, split into parallel jobs) and the Windows binaries (`make all`). Nothing here needs
+# the game, a secret or a Windows machine; tests that start Windows programs skip themselves on Linux.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The coop-anything playbook, whose fuzzer the core's tests use. Pinned, so a change there cannot break CI
+  # unannounced; move the pin forward deliberately.
+  HUB_REPOSITORY: cranebeaker/coop-anything
+  HUB_REF: 836ec31f0926ee64f52b4699ae7aa5c613d1a1f7
+  # Mutant builds side by side, one per CPU of the runner.
+  MUTANT_JOBS: "4"
+  # The compiler cache each job keeps between runs (tools/objcache.py).
+  OBJCACHE_MAX_GB: "1"
+
+jobs:
+  docs:
+    name: Docs link check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Link check from docs/STYLE.md
+        run: |
+          awk '/^python3 - <<.EOF.$/{f=1;next} /^EOF$/{f=0} f' docs/STYLE.md > "$RUNNER_TEMP/linkcheck.py"
+          test -s "$RUNNER_TEMP/linkcheck.py"
+          python3 "$RUNNER_TEMP/linkcheck.py"
+
+  test:
+    # `make test` is the groups below run in turn; the mod's tests are split into shards (tools/make_shard.py).
+    name: make ${{ matrix.target }} ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: test-base, shard: "" }
+          - { target: test-core, shard: "" }
+          - { target: test-mod, shard: "1/4" }
+          - { target: test-mod, shard: "2/4" }
+          - { target: test-mod, shard: "3/4" }
+          - { target: test-mod, shard: "4/4" }
+          - { target: test-launcher, shard: "" }
+          - { target: test-world, shard: "" }
+          - { target: all, shard: "" }
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: openstrand
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.HUB_REPOSITORY }}
+          ref: ${{ env.HUB_REF }}
+          path: coop-anything
+      - name: Install g++, MinGW-w64 and Python
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends g++ make python3 \
+            g++-mingw-w64-x86-64-posix g++-mingw-w64-x86-64-win32 binutils-mingw-w64-x86-64
+          g++ --version | head -1
+          x86_64-w64-mingw32-g++ --version | head -1
+          python3 --version
+          echo "HUB=$GITHUB_WORKSPACE/coop-anything" >> "$GITHUB_ENV"
+          echo "OBJCACHE_DIR=$HOME/.cache/openstrand-objcache" >> "$GITHUB_ENV"
+          echo "CACHE_NAME=${{ matrix.target }}-${{ matrix.shard }}" | tr '/' '-' >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/openstrand-objcache
+          key: objcache-${{ env.CACHE_NAME }}-${{ github.sha }}
+          restore-keys: objcache-${{ env.CACHE_NAME }}-
+      - name: make ${{ matrix.target }} ${{ matrix.shard }}
+        working-directory: openstrand
+        run: make ${{ matrix.target }} HUB="$HUB" SHARD="${{ matrix.shard }}"
