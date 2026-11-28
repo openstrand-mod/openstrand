@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Link check from docs/STYLE.md
         run: |
           awk '/^python3 - <<.EOF.$/{f=1;next} /^EOF$/{f=0} f' docs/STYLE.md > "$RUNNER_TEMP/linkcheck.py"
@@ -60,10 +60,10 @@ jobs:
           - { target: test-world, shard: "" }
           - { target: all, shard: "" }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: openstrand
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ${{ env.HUB_REPOSITORY }}
           ref: ${{ env.HUB_REF }}
