@@ -1,0 +1,36 @@
+# Status
+
+The state of every OpenStrand feature: one row each, with its status, the date it last passed a check in the real
+game, and a link to the record of that check. For players, server hosts and contributors. This file is generated from
+[docs/status/](docs/status/README.md); open work on each feature is in [docs/TASKS.md](docs/TASKS.md).
+
+- Target: DEATH STRANDING DIRECTOR'S CUT on PC, Steam app 1850570, build 13300582. `ds.exe` SHA-256
+  `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`. Other builds are refused.
+- Latest release: [`v0.1.0-alpha.1`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.1.0-alpha.1)
+  (closed alpha, 2026-11-18).
+- Evidence for every row: [docs/VERIFICATION.md](docs/VERIFICATION.md). Plans: [docs/ROADMAP.md](docs/ROADMAP.md).
+  Terms: [docs/GLOSSARY.md](docs/GLOSSARY.md).
+
+| Status | Meaning |
+|---|---|
+| Supported | Verified in the real game and part of the normal setup (on in the launcher or set by the server's rules). |
+| Experimental | Verified in the real game at least once, but opt-in, off by default or only partly verified. |
+| In development | Built and tested without the game; not yet verified in the real game. |
+| Planned | Designed or researched; not built. |
+
+OpenStrand has two parts, and features that serve both:
+
+| Part | What it is |
+|---|---|
+| Story mode | Playing through the game's story together. **Shared**: one playthrough progressed together (the two-player link, the starting point of this variant). **Side by side**: each player keeps their own save and story and plays through it with the others. Both variants stay open. |
+| Post-story mode | A free open-world mode apart from the story: jobs, story jobs (boss replays started at will), Strandbox, traps, convoys, races, hostile mode, spawning at will. |
+| Both parts | Playing together in either part: meeting other players, chat, pings, handing cargo over, vehicles, the shared world. |
+| Foundation | The OpenStrand server, the OpenStrand link, the launcher, Setup, the relay, security and engineering. |
+
+**Verified live** gives the date of the latest check in the real game. "Partly" means part of the feature passed.
+Most live checks used two copies of the game on one PC; the main paths also ran on two PCs through a rented server
+(2026-11-18). Players in different homes have not played together yet.
+
+The launcher's group configuration turns on some features that are still In development; the server's rules decide
+whether each one is used. Features not yet verified live and without a server rule are behind the launcher setting
+**New group-play features**, off by default.

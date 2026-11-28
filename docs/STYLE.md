@@ -76,7 +76,6 @@ Use only these status terms, with these meanings:
 | Experimental | Verified in the real game at least once, but opt-in, off by default or only partly verified. |
 | In development | Built and tested without the game; not yet verified in the real game. |
 | Planned | Designed or researched; not built. |
-| Legacy | Kept working as opt-in settings, no new development (the two-player link). |
 
 - Dates are ISO 8601: 2026-11-23. Never "tonight", "yesterday" or "the same day" without a date nearby.
 - A status claim names its date in STATUS.md (**Verified live**), not in the prose of feature documents.
@@ -89,7 +88,8 @@ Evidence is kept, but not in the reader's way.
 - Feature documents describe what the feature does, how to use it, its limits and its design.
 - What was verified, how, and the result go to [VERIFICATION.md](VERIFICATION.md), in the section of the feature,
   as a dated paragraph (format in that file).
-- STATUS.md has one row per feature: status, date of the latest live check, a link to the record.
+- STATUS.md has one row per feature: status, date of the latest live check, a link to the record. It is generated:
+  change the feature's entry in [status/features.toml](status/README.md) and run `make status`.
 - Release notes say what changed for players in that release, not how it was tested.
 
 ## Tables
@@ -122,7 +122,8 @@ Use the terms in [GLOSSARY.md](GLOSSARY.md). Add a term there before using a new
 ## Formatting
 
 - GitHub Markdown. Wrap prose at about 120 characters.
-- No emoji in headings, tables or reference documents. Player documents use none either.
+- No emoji in headings, tables or reference documents. Player documents use none either. Exception: the generated
+  grids under [status/](status/README.md) mark each cell's state with the symbols of their legend.
 - Relative links between documents. Every link must resolve; check with the link check in [Checklist](#checklist).
 - Code blocks have a language (`sh`, `json`, `powershell`).
 - Configuration keys are introduced with their default: "`group_cargo` (off by default; the launcher turns it on)".
@@ -169,13 +170,15 @@ moved the run history from STATUS.md to VERIFICATION.md. Stage 2 moves the remai
 
 ```text
 README.md                What OpenStrand is, quick start, feature overview, links
-STATUS.md                One row per feature: status, verified-live date, link
+STATUS.md                One row per feature: status, verified-live date, link (generated from docs/status/)
 CHANGELOG.md             User-visible changes per release, newest first
 AGENTS.md                Rules for contributors and coding agents
 docs/
   STYLE.md               This standard
   GLOSSARY.md            Terms
   ROADMAP.md             Direction and plans, including jobs, Strandbox, traps, hostile mode, OpenStrand link
+  TASKS.md               Open work per feature for contributors and testers (generated from docs/status/)
+  status/                The feature, entity and story data; the Strandbox entity grid and the story grid
   VERIFICATION.md        Dated evidence for every status
   players/               Players and testers
     install.md           Install, update, uninstall, Setup verbs

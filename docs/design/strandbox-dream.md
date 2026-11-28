@@ -167,7 +167,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-ENEMY-001** Titans, whales, octopuses and quads are placed anywhere at will as keyed fights, several of each
   at once.
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md);
-  STATUS.md#enemies-weather-and-fights (Several bosses at once) | Depends on: none | Accept: One of each catcher boss is
+  STATUS.md#both-enemies (Several bosses at once) | Depends on: none | Accept: One of each catcher boss is
   alive at its place at the same time. | Matrix: yes
 - [x] **SB-ENEMY-002** The ghost (the grabbing catcher) is placed at will, one at a time; its encounter ends once the
   porter is free.
@@ -488,7 +488,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-ASSET-002** Game structures (postbox, bridge, ladder, generator, shelter, zipline...) are placed as job
   assets with a lifetime.
   Designed (value 3, size L) | boss-trap-options.md#future-structures-and-props; backing: lab `construct TYPE` and
-  received structures (STATUS.md#the-shared-world) | Depends on: SB-ASSET-001 | Accept: A bridge asset placed by a trap
+  received structures (STATUS.md#both-world) | Depends on: SB-ASSET-001 | Accept: A bridge asset placed by a trap
   exists at its place and is gone at the run's end. | Matrix: needs `structstate`
 - [ ] **SB-ASSET-003** The structure picker lists structures by name.
   Not started (value 2, size S) | docs/reference/debug-menu.md#not-yet-implemented ("Place any structure kind from a
@@ -507,7 +507,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   2026-11-23) | Depends on: SB-ASSET-001 | Accept: A truck asset exists at its place and is gone at the run's end. |
   Matrix: needs `vehiclestate`
 - [ ] **SB-ASSET-007** Signs and holograms are placed as job props.
-  Not started (value 1, size M) | group signs are In development (STATUS.md#the-shared-world) | Depends on: SB-ASSET-001
+  Not started (value 1, size M) | group signs are In development (STATUS.md#both-world) | Depends on: SB-ASSET-001
   | Accept: A sign asset is shown at its place. | Matrix: needs `structstate`
 - [ ] **SB-ASSET-008** Assets of a convoy job are made in every member's game, given back together.
   Designed (value 2, size M) | boss-trap-options.md#future-structures-and-props (TrapCleared/TrapGone name a trap, not a
@@ -827,7 +827,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 2, size S) | docs/players/strandbox.md#keys; live unknown | Depends on: none | Accept: A typed
   name is the draft's name. | Matrix: yes
 - [ ] **SB-UI-006** A map view of the draft: route, checkpoints, areas and traps on the game's map.
-  Not started (value 3, size L) | backing: other players on the game's map (STATUS.md#meeting-other-players, Supported)
+  Not started (value 3, size L) | backing: other players on the game's map (STATUS.md#both-meeting, Supported)
   | Depends on: none | Accept: The map shows one icon per placed item. | Matrix: needs `mapstate`
 - [ ] **SB-UI-007** Items are placed and moved from the map view.
   Not started (value 2, size L) | none | Depends on: SB-UI-006, SB-PLACE-017 | Accept: An item placed on the map is in
