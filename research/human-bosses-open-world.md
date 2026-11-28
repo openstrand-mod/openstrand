@@ -40,7 +40,7 @@ explicitly described as an object-relative offset. Analysis date: **2026-11-23**
 
 - **Binary:** fresh read-only PE, reflected-type, vtable and instruction inspection of the hash-matching executable.
   A field name comes from reflection; a use comes from the cited instructions. Neither proves live behavior.
-- **Source:** implementation in this checkout at `679a6c6f7a483e268b0b552379a305d08bf51d8f`.
+- **Source:** implementation in this checkout at `1222643ae694a961749119ec0580b81db8546240`.
 - **Record:** existing binary/live findings in [game_offsets.md](../mod/game_offsets.md). No game ran in this pass.
   Later corrections in that record take precedence over its earlier theories.
 - **Inference / Plan / Unknown:** deductions, proposed commands, and unresolved prerequisites are labelled explicitly.
