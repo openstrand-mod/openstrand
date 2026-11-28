@@ -38,6 +38,8 @@ struct Kind {
 inline const Kind* table(size_t& n){
     static const Kind k[]={
         {"titan",Family::Boss,Loader::Stream,64,AnyBehaviour,30,true,"","2026-11-24: 6 titans holding","a titan (its arena's objects streamed where the porter is)"},
+        // Hold is live (2026-11-25, docs/VERIFICATION.md "Titans and whales at will"): the whale's own OverridePosition anchors it at
+        // its point and the whale mover is clamped to 80 m of the anchor. The `what` text below still says "not run live yet"; it is a value.
         {"whale",Family::Boss,Loader::Stream,64,AnyBehaviour,80,true,"","2026-11-24: 3 whales","a whale (hold: anchored at its point by its own OverridePosition, not run live yet)"},
         {"octopus",Family::Boss,Loader::Stream,64,Roam|Hold,40,true,"","","an octopus catcher (its arena file read live; roams its territory, radius 260 m)"},
         {"quad",Family::Boss,Loader::Stream,64,Roam|Hold,20,true,"","","a quad catcher (its arena file read live; roams its territory, radius 140 m)"},
@@ -66,7 +68,7 @@ inline const Kind* table(size_t& n){
         // with nothing else armed (24 kept for the game); each is one more unit in the actor manager's list, which the mod
         // reads up to 256 units; 64 is the boss tier's ceiling. More than one at once is lab-only (spawnreg.cpp) until a
         // live run proves it.
-        // Higgs roams only: `hold` is refused (live mx4: with a 4-8 m battle ring he still walked 28-30 m to the porter; his
+        // Higgs roams only: `hold` is refused (live 2026-11-26: with a 4-8 m battle ring he still walked 28-30 m to the porter; his
         // approach is his own AI, not a destination the mod forces as for soldiers and MULEs, and no hold for him is built).
         {"higgs",Family::Human,Loader::Stream,64,Roam,6,true,"","","Higgs (one private unit per Higgs, >1 lab-only until verified live; roams, hold is not built for him; stand-in weapons where his own are not loaded)"},
         {"cliff",Family::Human,Loader::Stream,IdRange,Roam,6,true,"","2026-11-24: humanload cliff, cliffat","Cliff (WW1: the WW1 area file, his locator from it)"},
