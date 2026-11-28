@@ -308,7 +308,7 @@ Playing together in either part: seeing and meeting other players, interacting w
 | <a id="group-signs"></a>Signs (`group_signs`) | In development | — | [record](docs/VERIFICATION.md#signs-at-once) |
 | <a id="lost-cargo-notices"></a>Lost cargo (`lost_cargo_notices`) | In development | — | [record](docs/VERIFICATION.md#lost-cargo-through-the-server) |
 | <a id="wasted-cargo"></a>Wasted cargo | In development | — | [record](docs/VERIFICATION.md#wasted-cargo-through-the-server) |
-| <a id="lockers"></a>Shared lockers (rule `lockers`) | In development | Partly, 2026-11-21 | [record](docs/VERIFICATION.md#shared-lockers-through-the-server) |
+| <a id="lockers"></a>Shared lockers (rule `lockers`) | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#shared-lockers-through-the-server) |
 | <a id="parked-vehicles"></a>Vehicles left for the others (`parked_vehicles`) | In development | — | [record](docs/VERIFICATION.md#vehicles-left-for-the-others) |
 | <a id="group-materials"></a>Materials and repairs on shared structures (`group_materials`) | In development | — | [record](docs/VERIFICATION.md#materials-and-repairs-on-shared-structures) |
 | <a id="group-wear"></a>Timefall wear kept in step (`group_wear`) | In development | — | [record](docs/VERIFICATION.md#timefall-wear-kept-in-step-on-shared-structures) |
