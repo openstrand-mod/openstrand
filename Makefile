@@ -23,6 +23,7 @@ base-testsaves:
 	python3 -B tools/test_make_test_saves.py
 base-findcalls:
 	cd mod && python3 -B -m unittest -q test_find_message_calls
+	cd mod && python3 -B -m unittest -q test_mutants_select
 base-discovery:
 	$(MAKE) -C mod discovery-test
 base-redirect:
