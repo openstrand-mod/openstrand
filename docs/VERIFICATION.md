@@ -1023,7 +1023,7 @@ side and skip suites whose inputs have not changed. None of them starts the game
 | Command | What it does |
 |---|---|
 | `make test-par JOBS=3` | Every unit (one mod or world test target, one step of `test-base`, the core and the launcher suites), `JOBS` at a time. The files the units share (fake.so, the server, the swarm tool) are built once first. Prints one line per unit and a summary; exits 1 when any unit failed. |
-| `make test-changed` | The same, only for suites whose inputs changed since they last passed. Prints each suite as RUN or SKIP with the reason. `FORCE=1` runs them all. |
+| `make test-changed` | The same, only for suites whose inputs changed since they last passed. Prints each suite as RUN or SKIP with the reason. `FORCE=1` runs them all. Every run of `test-par` and `test-changed` records each suite whose units all passed. |
 | `make test-quick` | `make test-changed` with `MUTANT_SAMPLE=0.2` (mutant sampling, [mod/mutants.py](../mod/mutants.py)). A sampled pass is recorded as sampled and never covers a full run. |
 | `make test-mod SHARD=2/4` | One quarter of the mod's tests ([tools/make_shard.py](../tools/make_shard.py)); CI uses it. |
 

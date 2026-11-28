@@ -207,13 +207,13 @@ def main():
     wrap = shlex.split(os.environ.get('TEST_WRAP', ''))
     started = time.monotonic()
 
-    keys = {}
+    # Keys are taken before anything runs, and every suite whose units all pass is recorded (a plain test-par too), so
+    # the next test-changed skips it.
+    plan = test_cache.plan(suites, force=not a.changed or None)
+    keys = {s: plan[s][2] for s in suites}
     if a.changed:
-        plan = test_cache.plan(suites)
         for s in suites:
-            run, why, key = plan[s]
-            print(f'{"RUN " if run else "SKIP"} {s}: {why}')
-            keys[s] = key
+            print(f'{"RUN " if plan[s][0] else "SKIP"} {s}: {plan[s][1]}')
         suites = [s for s in suites if plan[s][0]]
     units = [(*u, s) for s in suites for u in units_of(s)]
     if a.list:
@@ -257,7 +257,7 @@ def main():
         by_suite.setdefault(u[3], []).append(u[0])
     status = {r[0]: r[1] for r in results}
     for s, names in by_suite.items():
-        if a.changed and all(status.get(n) == 0 for n in names):
+        if all(status.get(n) == 0 for n in names):
             test_cache.record(s, keys[s])
     print('\n==== summary ====')
     for name, code, took, log in sorted(failed):
