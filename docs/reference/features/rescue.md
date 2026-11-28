@@ -54,7 +54,7 @@ gate, both gauges, the answer's serial, the lines), eight mutants (`RESCUE_STATE
 `_SELF_STATE`, `_STACK`, `_CAP`, `_FLOOR`); the config rule in `unit.cpp` (`CONFIG_GROUP_RESCUE`); the F1 line in
 `help_test.cpp`; the wire in
 `core/tests/broadcast.cpp` and the server's reach in `world/broadcast_test.cpp` (`RELAY_RESCUE_REACH`); and
-`test_rescue_group.py`: four fake-world games through the real `coop-world`: Bob down with a quarter of his blood is
+`test_rescue_group.py`: four fake-world games through the real `openstrand-server`: Bob down with a quarter of his blood is
 given a quarter by Ann (both info logs), Ann pays a quarter, Cee's offer a second later is refused by Bob's game and
 costs him nothing, the far player's N sends nothing; the mutant build `fake-rescue-group.so` (the helper pays nothing)
 fails it.
@@ -106,7 +106,7 @@ and `helped`; `mod_test_struggle_progress` exposes the synthetic progress indepe
 Live smoke specification (not executed):
 
 1. Use two disposable copies with the Episode 3 28-hour save, identical rebuilt mod/proxy files and wire identity,
-   group play on a loopback `coop-world`, enforced network policy, and both options enabled. Keep test-mode blood
+   group play on a loopback `openstrand-server`, enforced network policy, and both options enabled. Keep test-mode blood
    refills off. Drive both copies through their stamped `pad.script` files.
 2. Let Bob be caught naturally in a BT area. Read his porter entity E, its controller C=`*(E+0x5460)`, the player
    state P=`*(C+0x54a0)` (not `*(E+0x54c8)`, which is the inventory), T=`*(P+0x8a0)` and D=`*(T+0x38)`. Establish the

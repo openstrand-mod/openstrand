@@ -1,5 +1,5 @@
 // Route challenges on the server (challenges.h, ../docs/ROUTES.md "On the server"), through the HTTP surface with the
-// hook coop-world sets: publish, the list with its board, a run's track replayed before it counts, the best time kept,
+// hook openstrand-server sets: publish, the list with its board, a run's track replayed before it counts, the best time kept,
 // the policy's `challenges`, signatures and identity keys, the limits, removal by the author or the owner, a ban, and
 // the world file. Every check has a MUTANT_CHALLENGE_* build that must fail here.
 #include "challenges.h"

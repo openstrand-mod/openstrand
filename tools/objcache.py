@@ -15,7 +15,7 @@ makes (the compiler driver compiles each source on its own anyway); warnings are
 Every compile on the machine takes one of OBJCACHE_SLOTS slots (default half the CPUs) and a source over 512 KB one of
 OBJCACHE_BIG_SLOTS (default 3) as well (mod.cpp: near 2 GB of compiler memory; spawners.cpp, 320 KB, under 0.5 GB), so
 parallel builds cannot pile up compilers. A second build that needs the same object waits for the first and reuses
-it. Cache: OBJCACHE_DIR, default ~/.cache/death-stranding-coop/objcache, trimmed to OBJCACHE_MAX_GB (default 5).
+it. Cache: OBJCACHE_DIR, default ~/.cache/openstrand/objcache, trimmed to OBJCACHE_MAX_GB (default 5).
 OBJCACHE_LOG=FILE appends one line per object (hit/miss, seconds).
 Anything it does not understand (-E, -M.., -x, no -o, no source) runs the compiler unchanged."""
 import hashlib
@@ -55,7 +55,7 @@ def cache_dir():
     if os.environ.get('OBJCACHE_DIR'):
         return os.environ['OBJCACHE_DIR']
     base = os.environ.get('XDG_CACHE_HOME') or os.path.join(os.path.expanduser('~'), '.cache')
-    return os.path.join(base, 'death-stranding-coop', 'objcache')
+    return os.path.join(base, 'openstrand', 'objcache')
 
 
 def digest(*parts):

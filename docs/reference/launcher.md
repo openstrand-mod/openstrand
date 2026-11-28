@@ -1,7 +1,7 @@
 # Launcher
 
 The implementation, protocols, generated configurations, CLI flags and test suites for the Windows launcher
-(`launcher/`, built as `deathstranding-coop.exe`). For contributors and developers. For player instructions, see
+(`launcher/`, built as `openstrand.exe`). For contributors and developers. For player instructions, see
 [docs/players/launcher.md](../players/launcher.md), [docs/players/test-saves.md](../players/test-saves.md) and
 [docs/players/voice.md](../players/voice.md). For proximity voice internals, see [voice.md](voice.md). For verification
 records, see [docs/verification/launcher-proxy.md](../verification/launcher-proxy.md#launcher).
@@ -22,7 +22,7 @@ records, see [docs/verification/launcher-proxy.md](../verification/launcher-prox
 
 ## Overview and standard alignment
 
-`deathstranding-coop.exe` is a native Win32/C++17 application cross-compiled with MinGW-w64 (`make -C launcher all`)
+`openstrand.exe` is a native Win32/C++17 application cross-compiled with MinGW-w64 (`make -C launcher all`)
 requiring no GUI framework or extra runtime. It follows the
 [coop-mod-kit standard](https://github.com/TommoDotCommo/coop-mod-kit/blob/main/STANDARD.md):
 
@@ -76,11 +76,11 @@ Two-player lobbies are legacy; new development targets group play on an OpenStra
 ## Shared world (two-player lobby)
 
 When **Settings** → **Shared world** is enabled (off by default; `--shared-world` enables it for one launch), the host
-starts `coop-world.exe` beside the launcher for the two-player session ([group-server.md](../hosting/group-server.md)):
+starts `openstrand-server.exe` beside the launcher for the two-player session ([group-server.md](../hosting/group-server.md)):
 
 - The host's setting travels in the lobby packets and overrides the guest's (both launchers must match version).
 - Listens on TCP `49100 + slot` (`49100` for UDP `49000`), bound to loopback if both games are on one PC and `0.0.0.0`
-  otherwise, with path prefix `w<secret>`. The host's Windows Firewall must allow `coop-world.exe` on that port.
+  otherwise, with path prefix `w<secret>`. The host's Windows Firewall must allow `openstrand-server.exe` on that port.
 - Host signs in at `127.0.0.1`, guest at the host's IP; same-PC runs append `/k/host` and `/k/guest` to distinguish
   accounts under one Steam login.
 - Persists `world\world.json` in the co-op data folder and exits automatically 6 hours after the last request.
@@ -88,7 +88,7 @@ starts `coop-world.exe` beside the launcher for the two-player session ([group-s
 
 ## Group play on an OpenStrand server
 
-In group play there is no partner link and no lobby. One player hosts `coop-world.exe` (or players join a rented Linux
+In group play there is no partner link and no lobby. One player hosts `openstrand-server.exe` (or players join a rented Linux
 server) and every game connects to that server alone.
 
 ### Hosting and joining flow
@@ -96,16 +96,16 @@ server) and every game connects to that server alone.
 - **Host:** **Settings** → **Group server** (`launcher.ini`) and **Rules of a new group world** (`group_policy`:
   `friends`, `solo` or `public`; see [server-rules.md](../hosting/server-rules.md)).
   1. Generates `group_secret` once (random nonzero 32-bit integer in `launcher.ini`; delete the line to rotate).
-  2. Starts `coop-world.exe` before writing `mod.json`: `--port P --bind 0.0.0.0 --prefix wKEY --data world\world.json
+  2. Starts `openstrand-server.exe` before writing `mod.json`: `--port P --bind 0.0.0.0 --prefix wKEY --data world\world.json
      --idle-exit 21600 --policy RULES --relay-port P --relay-key wKEY --owner HOSTKEY`, where `P = 49100 + slot`
      (`49100`–`49114`, TCP and UDP). `--policy` sets rules for a new world only; existing worlds retain their saved
-     policy (the owner changes it with `coop-world policy` while the server is stopped). An already-running server stays
+     policy (the owner changes it with `openstrand-server policy` while the server is stopped). An already-running server stays
      running and the duplicate start exits. The server exits after 6 hours idle. Windows Firewall must allow
-     `coop-world.exe` on `P` TCP and UDP (the launcher does not check or modify server firewall rules).
+     `openstrand-server.exe` on `P` TCP and UDP (the launcher does not check or modify server firewall rules).
   3. On a keyed server (`identity=keys`), waits up to 10 s for the server to answer and requests a sign-in ticket and
      relay token before writing `mod.json`.
   4. Writes `mod.json` and launches the game through Steam.
-- **Joiner:** pastes a `DSG-...` group invite (code, join URL or `deathstranding-coop://` link; clipboard is offered
+- **Joiner:** pastes a `DSG-...` group invite (code, join URL or `openstrand://` link; clipboard is offered
   automatically):
   1. Probes TCP connectivity to port `P` across all invite routes in parallel for up to 1.5 s and selects the first
      responding route in invite order (LAN before Tailscale). Refuses to start if none answers.
@@ -249,7 +249,7 @@ Headless test flags (all require `--dev-direct`; exit `0` on success, `3` on ref
 - Draws at most 15 nearby other players per game; server holds at most 1,024 players (`world/README.md`).
 - Legacy two-player world sync does not run in group play.
 - Launcher does not show a live group roster, has no Leave button (close the game), does not check the host's firewall
-  for `coop-world.exe`, does not auto-refresh **Server owner**, and exposes kick/ban only via the server API or SSH
+  for `openstrand-server.exe`, does not auto-refresh **Server owner**, and exposes kick/ban only via the server API or SSH
   ([rented-server.md](../hosting/rented-server.md)).
 
 ## Jobs tab
@@ -293,7 +293,7 @@ and best times, and submission of finished runs. Selected challenges persist as 
   tails of recent mod/proxy/crash logs. Redacts session codes, invites, group keys (in invites, URLs and `relay_key`),
   sign-in tickets and `strand_token`; truncates non-loopback IPv4 addresses to two octets; replaces the Windows user
   name with `<user>`. Reads nothing outside the co-op data folder (never a save).
-- **Session logs:** UTF-8 chained logs in `%LOCALAPPDATA%\DeathStrandingCoop\logs\` alongside game, proxy and Windows
+- **Session logs:** UTF-8 chained logs in `%LOCALAPPDATA%\OpenStrand\logs\` alongside game, proxy and Windows
   server logs ([common/README.md](../../common/README.md)). `[launcher] max_log_mb` in `launcher.ini` accepts `5`–`2000`
   (default `200`). Unhandled exceptions write a `.crash` marker and minidump.
 - **Windows Firewall check (`firewall_win.h`):** read-only check (no administrator rights) on startup and lobby open for
@@ -311,39 +311,39 @@ and refusing to overwrite a foreign or modified `avrt.dll`.
 Headless Setup CLI verbs:
 
 ```powershell
-.\deathstranding-coop.exe --setup status [--json] [<game folder>]
-.\deathstranding-coop.exe --setup install <game folder> --yes
-.\deathstranding-coop.exe --setup uninstall <game folder> --yes
+.\openstrand.exe --setup status [--json] [<game folder>]
+.\openstrand.exe --setup install <game folder> --yes
+.\openstrand.exe --setup uninstall <game folder> --yes
 ```
 
 Exit codes: `0` done, `1` failed, `2` usage, `3` unsupported build, `4` game running. Setup installs copy the launcher
-package to `%LOCALAPPDATA%\DeathStrandingCoop\app\`. Release version comes from `VERSION` in `launcher/Makefile`
+package to `%LOCALAPPDATA%\OpenStrand\app\`. Release version comes from `VERSION` in `launcher/Makefile`
 (set by `tools/release.sh`).
 
 ## Steam launch, launcher ticket and data layout
 
 - **Steam registration and build check:** **Settings** chooses the Steam library entry for app `1850570`, verifying
   Steam registration and the pinned `ds.exe` SHA-256 before writing
-  `%LOCALAPPDATA%\DeathStrandingCoop\redirect-data\mod\mod.json` and asking Steam to start the app. Never alters Steam
+  `%LOCALAPPDATA%\OpenStrand\redirect-data\mod\mod.json` and asking Steam to start the app. Never alters Steam
   launch options or DRM checks. Refuses launch if any copy of `ds.exe` is already running.
 - **Single-use launcher ticket (`launch_win.h`, `redirect/release_startup_win.h`):** because a running Steam client
   cannot reliably inherit environment variables, the launcher writes
-  `%LOCALAPPDATA%\DeathStrandingCoop\launcher-session.ini` (valid 120 s, bound to the exact `ds.exe` path). `avrt.dll`
+  `%LOCALAPPDATA%\OpenStrand\launcher-session.ini` (valid 120 s, bound to the exact `ds.exe` path). `avrt.dll`
   consumes and deletes it before installing hooks ([proxy.md](proxy.md#player-proxy-startup-avrtdll)).
-- **Data folder and backup confinement:** co-op data lives in `%LOCALAPPDATA%\DeathStrandingCoop\` (`redirect-data\`,
+- **Data folder and backup confinement:** co-op data lives in `%LOCALAPPDATA%\OpenStrand\` (`redirect-data\`,
   `backups\`, `collections\`, `logs\`, `world\`, `launcher.ini`, `player.key`, `recents.tsv`). **Back up** copies only
   `redirect-data\{local,roaming,documents,savedgames,profile}` to `backups\` while the game and lobby are closed,
   rejecting symbolic links, Windows reparse points and hard-linked save files. Game and data paths must currently be
   ASCII-only.
-- **Protocol handler and join page:** `deathstranding-coop.exe --register-protocol` writes `HKCU` only, quoting the
+- **Protocol handler and join page:** `openstrand.exe --register-protocol` writes `HKCU` only, quoting the
   launcher path and URI separately. Web invites point to
-  `https://tommodotcommo.github.io/death-stranding-coop/join/#DS-...` (`docs/join/index.html`, which requires hosting
+  `https://openstrand-mod.github.io/openstrand/join/#DS-...` (`docs/join/index.html`, which requires hosting
   to open in a browser; pasting the URL or code into the launcher works offline).
 
 ## Test saves pack format and CLI
 
 `launcher/testsaves.h` / `testsaves.cpp` reads an extracted `test-saves\` directory beside the launcher (containing
-`test-saves.json`), or else the newest `deathstranding-coop-test-saves-*.zip` beside it, without extracting.
+`test-saves.json`), or else the newest `openstrand-test-saves-*.zip` beside it, without extracting.
 
 - **Schema 1 (`test-saves.json`):**
   `{"schema":1,"version":"...","sets":[{"id","title","description","episode","play_time","source","files":[{"path","sha256","size"}]}]}`
@@ -372,9 +372,9 @@ package to `%LOCALAPPDATA%\DeathStrandingCoop\app\`. Release version comes from 
 - **Headless CLI:**
 
 ```powershell
-.\deathstranding-coop.exe --list-test-saves            # "id<TAB>title" per set
-.\deathstranding-coop.exe --use-test-save ID           # install without UI or prompt
-.\deathstranding-coop.exe --test-saves-pack PATH ...   # use a pack zip or folder elsewhere
+.\openstrand.exe --list-test-saves            # "id<TAB>title" per set
+.\openstrand.exe --use-test-save ID           # install without UI or prompt
+.\openstrand.exe --test-saves-pack PATH ...   # use a pack zip or folder elsewhere
 ```
 
 Exit codes: `0` done, `1` failed (unknown ID, no Steam account, unwritable save folder), `3` pack missing or damaged,
@@ -393,8 +393,8 @@ make all                # mod, both proxies, launcher and Windows fixtures
 - **Unit, fuzz and socket suites:** `core_test.cpp` (config round trip, group/strand/keys/notice-token/owner/test-mode/
   quick-chat/colour/new-group-features checks against `mod::parseConfig`), `install_test.cpp`, `saves_test.cpp`
   (`saves_vectors.h`), `testsaves_test.cpp` + `test_testsaves.py`, `challenges_test.cpp` (3 mutants), `invite-test`
-  (20,000 fuzz rounds), `discover-test` (10,000 fuzz rounds), `test_group.py` (real `coop-world` + `coop-swarm` with
-  `identity=none`), `test_identity.py` (real `coop-world` with `identity=keys`), `test_owner.py`,
+  (20,000 fuzz rounds), `discover-test` (10,000 fuzz rounds), `test_group.py` (real `openstrand-server` + `coop-swarm` with
+  `identity=none`), `test_identity.py` (real `openstrand-server` with `identity=keys`), `test_owner.py`,
   `test_collections.py` (mutant `LAUNCHER_COLLECTION_UNCHECKED`), `voice-test` (see [voice.md](voice.md)).
 - **Mutants (`test_mutants.py` and suite targets):** config role, lobby secret, backup links, running-game guard,
   output links, missing-config exit, ticket target/expiry/network, nested release/lab save roots, invite CRC/prefix,
@@ -425,7 +425,7 @@ One-copy check against the stand-in partner:
 
 ```powershell
 .\mod\build\coop-partner.exe --slot 1 --peer-slot 0 --role client --session 123 --follow
-.\launcher\build\deathstranding-coop.exe --dev-direct --game-dir "<test copy>" --data-dir "<instance>" --port 49000 --dev-start --dev-peer 127.0.0.1 --dev-session 123
+.\launcher\build\openstrand.exe --dev-direct --game-dir "<test copy>" --data-dir "<instance>" --port 49000 --dev-start --dev-peer 127.0.0.1 --dev-session 123
 ```
 
 - `--dev-direct` is the only path that calls `CreateProcess` directly (still hashes `ds.exe`, requires matching mod,

@@ -10,7 +10,7 @@ Configuration: the game's own calls; `lost_cargo_notices` (off by default).
 
 The game shares lost cargo by itself while it is signed in to the players' own server (`online_server`): what its porter
 loses (left lying, swept away, dropped when he died) is sent as missions, other players' lost cargo is asked for per
-pot and delivered with the game's own mission calls, and `coop-world` answers them ([Lost cargo](../server-api.md#lost-cargo);
+pot and delivered with the game's own mission calls, and `openstrand-server` answers them ([Lost cargo](../server-api.md#lost-cargo);
 the game's side: `game_offsets.md`, "Lost cargo (missions)"). No mod code takes part in that: it needs no key here.
 
 **Not the same as cargo set down** (`group_cargo`, above): that is every crate a porter sets down, at once, through the
@@ -25,5 +25,5 @@ of its own; what was delivered before the game started is not told, each deliver
 reads. The lines go through the notices' queue as the strand notices' do. Requires `online_server` (with its path) and
 `strand_token`. Log lines `LOST notices on`, `LOST first answer: ...`, `LOST told N line(s)`. Not in the launcher's
 group play yet (not run in a game). `lostcargo.h`; tests `lostcargo_test.cpp` (mutants `LOSTCARGO_PARSE`,
-`LOSTCARGO_TWICE`, `LOSTCARGO_FIRST`) and `test_lostcargo.py` in the fake world through `coop-world` (mutant build
+`LOSTCARGO_TWICE`, `LOSTCARGO_FIRST`) and `test_lostcargo.py` in the fake world through `openstrand-server` (mutant build
 `fake-lost-first.so`); config mutant `CONFIG_LOST_CARGO`.

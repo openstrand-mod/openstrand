@@ -1,4 +1,4 @@
-"""Watching another player's delivery (spectate.h, config spectate) in the fake world through the real coop-world:
+"""Watching another player's delivery (spectate.h, config spectate) in the fake world through the real openstrand-server:
 three copies of the real mod (fake.so) on the broadcast relay. Ann (spectate: true, test_mode: {}) watches Bob via
 puppet.spectate (`spectate 2 <stamp>`): her fake CameraEntity pose follows Bob at the 4.5 m offset as Bob moves and
 orbits, while her local porter stays frozen and mod hotkeys (U) are held back. Esc via pad.script restores her camera
@@ -70,7 +70,7 @@ def spectate_flow(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             cfg_ann={'virtual_pad':True,'spectate':True,'test_mode':{}}
             cfg_bob={'virtual_pad':True}
             cfg_cee={'virtual_pad':True,'spectate':False}
@@ -162,7 +162,7 @@ def spectate_keys(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME')
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             os.environ['XDG_STATE_HOME']=str(root/'state-Ann')
             a=bind_spectate(Game(folder,library,'Ann',(10,20,30),1,0,relay,{'virtual_pad':True,'spectate':True,'test_mode':{}}))
             os.environ['XDG_STATE_HOME']=str(root/'state-Bob')
@@ -203,4 +203,4 @@ if __name__=='__main__':
             assert r.returncode==1 and 'spectate-group oracle' in r.stderr,('SURVIVED '+build,r.returncode,r.stderr[-800:])
             return build
         for build in mutants.parallel(one,MUTANTS):print('KILLED '+build)
-        print('spectate (fake world through coop-world): follow, orbit, Esc restore, body-removed fallback, game-event fallback, key hold-back passed')
+        print('spectate (fake world through openstrand-server): follow, orbit, Esc restore, body-removed fallback, game-event fallback, key hold-back passed')

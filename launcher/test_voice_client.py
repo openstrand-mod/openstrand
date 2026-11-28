@@ -1,5 +1,5 @@
 """End-to-end Linux UDP loopback test of launcher ds::voice::Client + CaptureResampler +
-RenderResampler against the real built coop-world relay with stand-in game sockets.
+RenderResampler against the real built openstrand-server relay with stand-in game sockets.
 """
 import select
 import socket

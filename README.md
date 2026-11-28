@@ -5,15 +5,11 @@ player keeps their own save and story. Players who meet in the world see each ot
 OpenStrand server, run by the players themselves, shares what everyone builds.
 
 **Status: closed alpha.** The current release is
-[`v0.1.0-alpha.1`](https://github.com/TommoDotCommo/death-stranding-coop/releases/tag/v0.1.0-alpha.1) (2026-11-18).
+[`v0.1.0-alpha.1`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.1.0-alpha.1) (2026-11-18).
 The state of every feature is in [STATUS.md](STATUS.md).
 
 This repository contains only original mod code: no game files, assets or saves. You need your own copy of the
 game. OpenStrand is a fan project and is not affiliated with or endorsed by the game's developer or publisher.
-
-**Names.** OpenStrand is the new name of the project. Some programs keep their earlier names until a later release:
-the installer `DeathStrandingCoop-Setup.exe`, the launcher `deathstranding-coop.exe` (shown as "Death Stranding
-Co-op"), and the OpenStrand server program `coop-world`.
 
 ## Contents
 
@@ -61,9 +57,9 @@ longer developed ([STATUS.md](STATUS.md#two-player-link-legacy)).
 Requirements: DEATH STRANDING DIRECTOR'S CUT on Steam, build 13300582 (betas: None); 64-bit Windows 10 or 11; Steam
 running.
 
-1. Download `DeathStrandingCoop-Setup.exe` from the
-   [Releases page](https://github.com/TommoDotCommo/death-stranding-coop/releases) and run it. Choose **Install**.
-2. Start **Death Stranding Co-op** from the desktop shortcut and set your name. Use a nickname.
+1. Download `OpenStrand-Setup.exe` from the
+   [Releases page](https://github.com/openstrand-mod/openstrand/releases) and run it. Choose **Install**.
+2. Start **OpenStrand** from the desktop shortcut and set your name. Use a nickname.
 3. To join a server: **Play**, **Join a friend**, paste the group invite (`DSG-...`), **Join group**.
 4. To host one: **Settings**, turn on **Group server**; then **Play**, **Host a game**, **Start group server and
    play**. Send the `DSG-...` invite shown there to your players.
@@ -91,7 +87,7 @@ signs, lockers, materials and repairs.
 ## Install, update and uninstall
 
 Setup adds one file to the game folder, `avrt.dll`, which the game loads but does not ship, so no game file is
-replaced. The launcher, the mod, co-op saves, settings and logs go to `%LOCALAPPDATA%\DeathStrandingCoop`. Starting the
+replaced. The launcher, the mod, co-op saves, settings and logs go to `%LOCALAPPDATA%\OpenStrand`. Starting the
 game from Steam without the launcher plays it as before, with OpenStrand off. Run Setup again to update, repair or
 uninstall; everyone in a group needs the same version. Details, including SmartScreen, conflicts with other mods and
 scripted installs: [docs/players/install.md](docs/players/install.md).
@@ -99,7 +95,7 @@ scripted installs: [docs/players/install.md](docs/players/install.md).
 ## Test saves
 
 Test saves start you at a chosen point of the story. They are a separate download beside each release
-(`deathstranding-coop-test-saves-<version>.zip`) and are never in this repository. In the launcher: **Saves**, **Get
+(`openstrand-test-saves-<version>.zip`) and are never in this repository. In the launcher: **Saves**, **Get
 test saves...**, then **Use this test save**. Your previous co-op saves move to a backup folder; your ordinary saves are
 never touched. Details: [docs/players/test-saves.md](docs/players/test-saves.md).
 
@@ -121,9 +117,9 @@ never touched. Details: [docs/players/test-saves.md](docs/players/test-saves.md)
 
 1. Press **F2** in the game when something goes wrong. This marks the moment in the logs.
 2. In the launcher, **About**, **Send diagnostics**. This saves
-   `DeathStrandingCoop-diagnostics-<time>.zip` on your Desktop, with user and computer names, addresses and Steam ids
+   `OpenStrand-diagnostics-<time>.zip` on your Desktop, with user and computer names, addresses and Steam ids
    removed. Check its contents before you send it.
-3. Open an issue with the [bug form](https://github.com/TommoDotCommo/death-stranding-coop/issues/new/choose) and
+3. Open an issue with the [bug form](https://github.com/openstrand-mod/openstrand/issues/new/choose) and
    attach the zip.
 
 What the zip contains and how to read it: [docs/players/troubleshooting.md](docs/players/troubleshooting.md).
@@ -136,12 +132,12 @@ connection. Diagnostics leave your PC only when you send them.
 
 ## Hosting a server
 
-The OpenStrand server (`coop-world`) has two parts on one port (49100 by default): the strand server (HTTP), which
+The OpenStrand server (`openstrand-server`) has two parts on one port (49100 by default): the strand server (HTTP), which
 shares structures, likes, roads and the other shared-world data, and the relay (UDP), which carries the real-time
 presence of players who are near each other.
 
 - **From the launcher.** Turn on **Group server** in Settings and choose **Start group server and play**. Windows
-  Firewall must allow `coop-world.exe` to receive on the server's port, TCP and UDP
+  Firewall must allow `openstrand-server.exe` to receive on the server's port, TCP and UDP
   ([docs/hosting/group-server.md](docs/hosting/group-server.md)).
 - **On a rented Linux server.** Follow [docs/hosting/rented-server.md](docs/hosting/rented-server.md).
 - **Rules, player keys, the OpenStrand link and administration.** See
@@ -169,7 +165,7 @@ run the test suites one directory at a time there (`make -C redirect portable-te
 compiler names can be set with `MINGW=...` and `WINDRES=...`.
 
 The Makefiles compile through `tools/objcache.py`: each source becomes an object kept in a cache shared by every
-checkout (`~/.cache/death-stranding-coop/objcache`), so a rebuild compiles only the sources that changed, the sources
+checkout (`~/.cache/openstrand/objcache`), so a rebuild compiles only the sources that changed, the sources
 of one command compile side by side, and a mutant build (`-DMUTANT_X`, `-DMOD_MUTANT_X`) compiles only the sources that
 mention its macro and links the rest from the normal build's objects. The binaries are byte for byte those of the
 direct command (`python3 -B tools/test_objcache.py --tree` checks real targets). `make OBJCACHE= ...` compiles
@@ -181,7 +177,7 @@ directly; `OBJCACHE_SLOTS` caps how many compilers run at once on the machine (d
 |---|---|
 | [`core/`](core/CORE.md) | Game-free presence core: handshake, snapshots, clocks, interpolation, reliable events |
 | [`mod/`](mod/README.md) | The mod inside the game; reverse-engineering notes in [`mod/game_offsets.md`](mod/game_offsets.md) |
-| [`world/`](world/README.md) | The OpenStrand server (`coop-world`): strand server and relay |
+| [`world/`](world/README.md) | The OpenStrand server (`openstrand-server`): strand server and relay |
 | [`launcher/`](launcher/README.md) | The Windows launcher: Play, Saves, Challenges, Settings, About |
 | [`install/`](install/README.md) | What goes where; the install logic shared by Setup and the launcher |
 | [`dist/`](dist/README.md) | Setup and the diagnostics exporter |

@@ -1,4 +1,4 @@
-"""Route challenges through the real coop-world over HTTP (challenges.h, ../docs/reference/features/route-challenges.md
+"""Route challenges through the real openstrand-server over HTTP (challenges.h, ../docs/reference/features/route-challenges.md
 "Server API"), with a challenge string and a track made here by an encoder of this test's own (a second reading of
 the DSR1 and DST1 formats): a challenge is published, listed, a run is counted on the board and a teleporting run
 refused, and all of it is still there after the server is started again on the same world file.
@@ -60,7 +60,7 @@ def start(world,port,data):
     for _ in range(5):
         seen.append(p.stdout.readline())
         if 'listening' in seen[-1]:return p
-    p.kill();raise AssertionError(('coop-world did not start',seen))
+    p.kill();raise AssertionError(('openstrand-server did not start',seen))
 def stop(p):
     p.terminate()
     try:p.wait(timeout=10)

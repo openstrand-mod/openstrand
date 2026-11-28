@@ -1,5 +1,5 @@
 """Odradek scans in group play (group_scan, the relay's broadcast mode), in the fake world through the real server: four
-copies of the real mod (fake.so, each with a log folder of its own) and the real coop-world. Ann, Bob and Cee stand a
+copies of the real mod (fake.so, each with a log folder of its own) and the real openstrand-server. Ann, Bob and Cee stand a
 few metres apart, Dee far away. Ann's scan counter is learned, then goes up with a BT 30 m away, cargo 30 m away and a
 BT 400 m away (beyond her scanner's 120 m): once its wave had time to spread, "SCAN sent: 1 BTs, 1 cargo" in her log and
 one scan sent; in Bob's and Cee's logs "SCAN from Ann", the info-log line naming her ("Ann scanned: 1 BT, 1 cargo near
@@ -39,7 +39,7 @@ def group_scan(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'group_scan':True}))
@@ -92,4 +92,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-scan-group.so'),'scan'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-scan-group.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-scan-group.so')
-        print('Odradek scans in group play (fake world through coop-world): the scan read after its wave, sent once, told and shown to the near players, nothing far')
+        print('Odradek scans in group play (fake world through openstrand-server): the scan read after its wave, sent once, told and shown to the near players, nothing far')

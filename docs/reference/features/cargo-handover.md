@@ -42,7 +42,7 @@ server's notice token (`handover.h`; the server's side [Cargo handed over](../se
   over." The server's side does not change (it holds the item's hash). Log line `HANDOVER gear chosen: item H record I
   case type T`. Tests: `handover_test.cpp` (the choice; the offered record taken, never another; a moved record; a
   restart), mutants `HANDOVER_EQUIPMENT_ANY`, `_EQUIPMENT_HAND`, `_GEAR_OTHER`, `_GEAR_ADOPTED`; `test_handover_group.py`
-  `equipment` (a ladder handed over through the real `coop-world`, an item kept; the fake load spec `HASHgCASE@SLOT`).
+  `equipment` (a ladder handed over through the real `openstrand-server`, an item kept; the fake load spec `HASHgCASE@SLOT`).
 
 The taker gets the case set down at his feet, an ordinary crate he picks up (E): the game's give, tried first, made the
 item somewhere off the porter in a late save (live, 2026-11-21), so it is not used; a case given back to the giver is set
@@ -78,7 +78,7 @@ against the server's own `world/handover.h` (once; both keys at once in either o
 late; the taker gone and started again; a Give that makes nothing; a removal that never happens; a released hand-over
 read twice), six mutants (`HANDOVER_ORDER`, `_REACH`, `_KEEP_VOID`, `_RELEASE_EARLY`, `_RECEIVED_BLIND`, `_GIVE_AGAIN`);
 the config rule in `unit.cpp` (`CONFIG_GROUP_HANDOVER`); and `test_handover_group.py`: four fake-world games through the
-real `coop-world`: Ann's crate offered to Bob (3 m) and not Cee (6 m), taken by Bob, out of her load and in his once,
+real `openstrand-server`: Ann's crate offered to Bob (3 m) and not Cee (6 m), taken by Bob, out of her load and in his once,
 her order's case kept, the far player's H reaching nobody; the mutant build `fake-handover-group.so` (the giver's game
 never takes the item out) fails it. Not run in a game: whether CreateAndAddBaggageToPlayer puts the case on the back or
 in a hand, what it does with a full load, and DeleteBaggage on a carried record (static: the queue takes location 2).
@@ -137,7 +137,7 @@ owner's carrier, the request's bytes, and whole loads of stand-in games against 
 (loaded once and read back; a carrier that refuses it; none found; a removal that never happens; a make that makes
 nothing, then the owner's game started again; the giver gone; taken back; an offer not his or with cargo off), mutants
 `LOAD_REACH`, `LOAD_BLIND`, `LOAD_RECEIVED_EARLY`, `LOAD_RELEASE_EARLY`, `LOAD_ACCEPT_ANY`; the config rule in `unit.cpp`
-(`CONFIG_GROUP_LOAD`); and `test_vehicleload_group.py`: four fake-world games through the real `coop-world`: Bob rides
+(`CONFIG_GROUP_LOAD`); and `test_vehicleload_group.py`: four fake-world games through the real `openstrand-server`: Bob rides
 a truck, Ann beside it loads a crate onto it (not handed to Bob 2.5 m away), it is on his carrier once; his truck full,
 her second crate is beside it; Cee near is never part of it; Dee's H with no vehicle near reaches the hand-over. The
 mutant build `fake-vehicleload-group.so` (a load counted without reading the record) fails it. Not run in a game.

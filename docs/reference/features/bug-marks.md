@@ -20,7 +20,7 @@ F2 writes `BUGMARK <n>` in the game's log and the last 60 seconds of presence/li
   marked in the player's own log, with `BUGMARK <n> not sent to the server: ...`. Offline, the same.
 
 Tests: `test_diag.py` (two players through the reliable stream) and `test_bugmark_group.py` (group play: four games
-in the fake world through the real `coop-world`, with two `coop-swarm` stand-ins near the first player; one F2 gives
+in the fake world through the real `openstrand-server`, with two `coop-swarm` stand-ins near the first player; one F2 gives
 `BUGMARK <n>` in her log, `BUGMARK <n> from Ann` and a flight file in the logs of the two players near her, a line
 for each stand-in, nothing for the player far away, one line in the server's log; a second press within 2 s stays in
 her log; every log's chain holds), with a mutant build that keeps the group mark in the player's own log

@@ -16,7 +16,7 @@ For contributors implementing, testing or auditing voice chat. For player setup 
 
 ## Architecture and process boundary
 
-The launcher (`deathstranding-coop.exe`) owns voice capture, encoding, UDP transport, jitter mixing and playback. The
+The launcher (`openstrand.exe`) owns voice capture, encoding, UDP transport, jitter mixing and playback. The
 game mod (`mod.dll`) remains responsible only for its existing authenticated broadcast `HELLO`s and player positions.
 Voice shares the OpenStrand server's existing UDP relay port (49100 by default) over a separate launcher socket. It
 never opens a game-memory handle, never sends microphone samples through the mod, and writes nothing to `mod.json`.
@@ -163,5 +163,5 @@ make -C launcher voice-test
   `VOICE_MUTE`, `VOICE_WIRE_LENGTH`), `voice_client_test.cpp` (9 mutants: `VOICE_OPTIN`, `VOICE_SERVER_OFF`,
   `VOICE_SETTINGS_DEFAULT`, `VOICE_ANTIALIAS`, `VOICE_RESET_BACKLOG`, `VOICE_CLIENT_SOURCE`, `VOICE_CLIENT_TIMEOUT`,
   `VOICE_VOLUME`, `VOICE_RENDER_UNDERRUN`), `test_voice_client.py` (two real `ds::voice::Client` + resampler instances
-  over UDP loopback against built `coop-world` at 0 m, 15 m and 31 m), `STRAND_VOICE` in `test_mutants.py`, and MinGW
-  cross-compilation of `voice.o`, `voice_client.o`, `voice_wasapi_win.o` and `deathstranding-coop.exe`.
+  over UDP loopback against built `openstrand-server` at 0 m, 15 m and 31 m), `STRAND_VOICE` in `test_mutants.py`, and MinGW
+  cross-compilation of `voice.o`, `voice_client.o`, `voice_wasapi_win.o` and `openstrand.exe`.

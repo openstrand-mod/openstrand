@@ -38,7 +38,7 @@ int main(){
         wait([&]{return host.launch&&client.launch;},"both launch requests acknowledged");
         check(mod::parseConfig(launcher::config(host.session)).slot==12&&mod::parseConfig(launcher::config(client.session)).slot==13,"matching mod ports");
         {   // Group play: a joiner takes the first route of a group invite whose server answers (a TCP listener stands in
-            // for coop-world), and its config names that server and nothing else.
+            // for openstrand-server), and its config names that server and nothing else.
             SOCKET listener=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);auto at=launcher::endpoint(0x7f000001,49112);
             check(listener!=INVALID_SOCKET&&!bind(listener,reinterpret_cast<sockaddr*>(&at),sizeof(at))&&!listen(listener,4),"stand-in group server");
             ci_invite v{};v.secret=77;v.port=49112;v.n=2;v.route[0]={CI_LAN,{127,0,0,9}};v.route[1]={CI_LAN,{127,0,0,1}};   // nobody listens on the first

@@ -1,14 +1,21 @@
-# Death Stranding Co-op Setup: what only Windows can do (desktop shortcut, Windows Firewall, invite links) and the calls
-# into the launcher, which makes every file decision (deathstranding-coop.exe --setup ...; launcher/install.cpp holds the
+# OpenStrand Setup: what only Windows can do (desktop shortcut, Windows Firewall, invite links) and the calls
+# into the launcher, which makes every file decision (openstrand.exe --setup ...; launcher/install.cpp holds the
 # one install logic, shared with the launcher's own window). Windows PowerShell 5.1, no other tools, no network.
-# Dot-sourced by installer-gui.ps1 (the window) and deathstranding-coop-setup.ps1 (the verbs).
+# Dot-sourced by installer-gui.ps1 (the window) and openstrand-setup.ps1 (the verbs).
 $script:DsPackage   = $PSScriptRoot
-$script:DsLauncher  = Join-Path $PSScriptRoot 'deathstranding-coop.exe'      # this package's launcher: runs the --setup verbs
-$script:DsData      = Join-Path $env:LOCALAPPDATA 'DeathStrandingCoop'
+$script:DsLauncher  = Join-Path $PSScriptRoot 'openstrand.exe'      # this package's launcher: runs the --setup verbs
+$script:DsData      = Join-Path $env:LOCALAPPDATA 'OpenStrand'
 $script:DsApp       = Join-Path $script:DsData 'app'                         # where install puts the launcher and its package
-$script:DsInstalled = Join-Path $script:DsApp 'deathstranding-coop.exe'
-$script:DsShortcut  = 'Death Stranding Co-op.lnk'
-$script:DsProtocol  = 'HKCU:\Software\Classes\deathstranding-coop'           # the launcher's own --register-protocol key
+$script:DsInstalled = Join-Path $script:DsApp 'openstrand.exe'
+$script:DsShortcut  = 'OpenStrand.lnk'
+$script:DsProtocol  = 'HKCU:\Software\Classes\openstrand'           # the launcher's own --register-protocol key
+# What an install made under the project's earlier name left (the launcher moves the data folder itself): the desktop
+# shortcut, the invite-link key (the launcher registers deathstranding-coop:// to itself as well) and the firewall rules.
+# Setup takes them over: an option that was on stays on under the new name, and the old one goes.
+$script:DsLegacyShortcut = 'Death Stranding Co-op.lnk'
+$script:DsLegacyProtocol = 'HKCU:\Software\Classes\deathstranding-coop'
+$script:DsLegacyLaunchers = @((Join-Path $env:LOCALAPPDATA 'DeathStrandingCoop\app\deathstranding-coop.exe'), (Join-Path $script:DsApp 'deathstranding-coop.exe'))
+$script:DsLegacyRules = @('Death Stranding Co-op (game)', 'Death Stranding Co-op (launcher)', 'Death Stranding Co-op (server)')
 $script:DsExitFailed = 1; $script:DsExitUsage = 2; $script:DsExitUnsupported = 3; $script:DsExitRunning = 4
 
 function Get-DsVersion {
@@ -44,7 +51,7 @@ function Invoke-DsHidden([string]$file, [string[]]$arguments) {
 # The launcher's Setup verbs: status [--json] [<game>], install <game> --yes, uninstall <game> --yes.
 function Invoke-DsSetup([string[]]$arguments) {
     if (-not (Test-Path -LiteralPath $script:DsLauncher -PathType Leaf)) {
-        return [pscustomobject]@{ ExitCode = $script:DsExitFailed; Output = ''; Error = 'deathstranding-coop.exe is missing beside Setup. Extract the whole package again.' }
+        return [pscustomobject]@{ ExitCode = $script:DsExitFailed; Output = ''; Error = 'openstrand.exe is missing beside Setup. Extract the whole package again.' }
     }
     return Invoke-DsHidden $script:DsLauncher (@('--setup') + $arguments)
 }
@@ -63,8 +70,8 @@ function Get-DsCards([string]$extra = '') {
 }
 
 # ---- the three options (co-op mod standard G3); uninstall removes all three ----
-function Get-DsShortcutTarget {
-    $file = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) $script:DsShortcut
+function Get-DsShortcutTarget([string]$name = $script:DsShortcut) {
+    $file = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) $name
     if (-not (Test-Path -LiteralPath $file)) { return '' }
     $shell = New-Object -ComObject WScript.Shell
     try { return $shell.CreateShortcut($file).TargetPath } finally { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }
@@ -76,41 +83,56 @@ function Set-DsShortcut {
         $link.TargetPath = $script:DsInstalled
         $link.WorkingDirectory = $script:DsApp
         $link.IconLocation = "$($script:DsInstalled),0"
-        $link.Description = 'Death Stranding with the co-op launcher'
+        $link.Description = 'DEATH STRANDING with the OpenStrand launcher'
         $link.Save()
     } finally { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }
+    Remove-DsLegacyShortcut
+}
+# The earlier name's shortcut, only while it points at an earlier launcher (Setup made it).
+function Test-DsLegacyShortcut { return $script:DsLegacyLaunchers -contains (Get-DsShortcutTarget $script:DsLegacyShortcut) }
+function Remove-DsLegacyShortcut {
+    if (Test-DsLegacyShortcut) { Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) $script:DsLegacyShortcut) }
 }
 function Remove-DsShortcut {
     if ((Get-DsShortcutTarget) -eq $script:DsInstalled) {
         Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) $script:DsShortcut)
     }
+    Remove-DsLegacyShortcut
 }
-# Invite links: the launcher registers itself (deathstranding-coop.exe --register-protocol, HKCU, no administrator).
-function Get-DsInviteCommand { return '"{0}" "%1"' -f $script:DsInstalled }
-function Test-DsInviteLinks {
-    $command = Get-ItemProperty -LiteralPath "$($script:DsProtocol)\shell\open\command" -ErrorAction SilentlyContinue
-    return [bool]($command -and $command.'(default)' -eq (Get-DsInviteCommand))
+# Invite links: the launcher registers itself (openstrand.exe --register-protocol, HKCU, no administrator) for
+# openstrand:// and the earlier deathstranding-coop://.
+function Get-DsInviteCommand([string]$launcher = $script:DsInstalled) { return '"{0}" "%1"' -f $launcher }
+function Get-DsProtocolCommand([string]$key) {
+    $command = Get-ItemProperty -LiteralPath "$key\shell\open\command" -ErrorAction SilentlyContinue
+    if ($command) { return "$($command.'(default)')" } return ''
+}
+function Test-DsInviteLinks { return (Get-DsProtocolCommand $script:DsProtocol) -eq (Get-DsInviteCommand) }
+# The earlier name's key while it opens an earlier launcher (an install from before the rename).
+function Test-DsLegacyInviteLinks {
+    $command = Get-DsProtocolCommand $script:DsLegacyProtocol
+    return [bool]($script:DsLegacyLaunchers | Where-Object { $command -eq (Get-DsInviteCommand $_) })
 }
 function Set-DsInviteLinks {
     $result = Invoke-DsHidden $script:DsInstalled @('--register-protocol')
     if ($result.ExitCode -ne 0) { throw 'The launcher could not register invite links for this Windows user.' }
 }
-function Remove-DsInviteLinks {
-    if (Test-DsInviteLinks) { Remove-Item -LiteralPath $script:DsProtocol -Recurse }   # only while it points at this install
+function Remove-DsInviteLinks {   # each key only while it points at this install or an earlier one
+    if (Test-DsInviteLinks) { Remove-Item -LiteralPath $script:DsProtocol -Recurse }
+    if ((Get-DsProtocolCommand $script:DsLegacyProtocol) -eq (Get-DsInviteCommand) -or (Test-DsLegacyInviteLinks)) { Remove-Item -LiteralPath $script:DsLegacyProtocol -Recurse }
 }
 # Windows Firewall (opt-in, one administrator prompt): the game receives the partner's packets, the launcher the lobby's,
-# the group server (coop-world) its players'. Private and Public profiles; every other rule is left as it is.
+# the group server (openstrand-server) its players'. Private and Public profiles; every other rule is left as it is.
 function Get-DsFirewallPlan([string]$game) {
     return @(
-        [pscustomobject]@{ Name = 'Death Stranding Co-op (game)';     Program = (Join-Path $game 'ds.exe');                  Protocol = 'UDP' },
-        [pscustomobject]@{ Name = 'Death Stranding Co-op (launcher)'; Program = $script:DsInstalled;                         Protocol = 'UDP' },
-        [pscustomobject]@{ Name = 'Death Stranding Co-op (server)';   Program = (Join-Path $script:DsApp 'coop-world.exe');  Protocol = 'any' })
+        [pscustomobject]@{ Name = 'OpenStrand (game)';     Program = (Join-Path $game 'ds.exe');                  Protocol = 'UDP' },
+        [pscustomobject]@{ Name = 'OpenStrand (launcher)'; Program = $script:DsInstalled;                         Protocol = 'UDP' },
+        [pscustomobject]@{ Name = 'OpenStrand (server)';   Program = (Join-Path $script:DsApp 'openstrand-server.exe');  Protocol = 'any' })
 }
-function Get-DsFirewallRules([string]$game) {
+function Get-DsFirewallRules([string]$game, [switch]$Legacy) {
     $policy = $null
     try {
         $policy = New-Object -ComObject HNetCfg.FwPolicy2
-        $names = @(Get-DsFirewallPlan $game | ForEach-Object { $_.Name })
+        $names = if ($Legacy) { $script:DsLegacyRules } else { @(Get-DsFirewallPlan $game | ForEach-Object { $_.Name }) + $script:DsLegacyRules }
         return @($policy.Rules | Where-Object { $names -contains $_.Name })
     } catch { return @() }
     finally { if ($policy) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($policy) } }
@@ -126,9 +148,11 @@ function Test-DsFirewall([string]$game) {
     }
     return $true
 }
-# Runs netsh; the caller is already elevated (deathstranding-coop-setup.ps1 firewall add|remove <game>).
+# Runs netsh; the caller is already elevated (openstrand-setup.ps1 firewall add|remove <game>).
+# The earlier name's rules always go (they name the earlier programs).
 function Set-DsFirewallNow([string]$game, [bool]$remove) {
     $failed = $false
+    foreach ($name in $script:DsLegacyRules) { [void](Invoke-DsHidden 'netsh.exe' @('advfirewall', 'firewall', 'delete', 'rule', "name=$name")) }
     foreach ($rule in Get-DsFirewallPlan $game) {
         $delete = @('advfirewall', 'firewall', 'delete', 'rule', "name=$($rule.Name)", "program=$($rule.Program)")
         $had = Invoke-DsHidden 'netsh.exe' $delete
@@ -141,18 +165,19 @@ function Set-DsFirewallNow([string]$game, [bool]$remove) {
 }
 # From a normal window: one administrator prompt for the whole change.
 function Set-DsFirewall([string]$game, [bool]$remove) {
-    $script = Join-Path $script:DsPackage 'deathstranding-coop-setup.ps1'
+    $script = Join-Path $script:DsPackage 'openstrand-setup.ps1'
     $verb = if ($remove) { 'remove' } else { 'add' }
     $arguments = '-NoProfile -ExecutionPolicy Bypass -File {0} firewall {1} {2}' -f (ConvertTo-DsArgument $script), $verb, (ConvertTo-DsArgument $game)
     try { $p = Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden -Wait -PassThru }
     catch { throw 'Windows Firewall was not changed: administrator permission was not given.' }
     if ($p.ExitCode -ne 0) { throw 'Windows Firewall could not be changed.' }
 }
+# An option an install under the earlier name had on reads as on, so Update keeps it under the new name.
 function Get-DsOptions([string]$game) {
     return [pscustomobject]@{
-        desktop_shortcut = ((Get-DsShortcutTarget) -eq $script:DsInstalled)
-        allow_hosting    = ($game -and (Test-DsFirewall $game))
-        invite_links     = (Test-DsInviteLinks)
+        desktop_shortcut = ((Get-DsShortcutTarget) -eq $script:DsInstalled) -or (Test-DsLegacyShortcut)
+        allow_hosting    = ($game -and ((Test-DsFirewall $game) -or @(Get-DsFirewallRules $game -Legacy).Count -gt 0))
+        invite_links     = (Test-DsInviteLinks) -or (Test-DsLegacyInviteLinks)
     }
 }
 # The user's own options (no administrator): applied after install, removed by uninstall.
@@ -161,3 +186,9 @@ function Set-DsUserOptions([bool]$shortcut, [bool]$invites) {
     if ($invites) { Set-DsInviteLinks } else { Remove-DsInviteLinks }
 }
 function Remove-DsUserOptions { Remove-DsShortcut; Remove-DsInviteLinks }
+# The verbs' install over one made under the earlier name: its shortcut and invite links move to the new name (no
+# administrator needed; its firewall rules are replaced by the window's elevated step or `firewall add`).
+function Move-DsLegacyOptions {
+    if (Test-DsLegacyShortcut) { Set-DsShortcut }
+    if (Test-DsLegacyInviteLinks) { Set-DsInviteLinks }
+}

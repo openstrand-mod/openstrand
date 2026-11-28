@@ -51,7 +51,7 @@ Logs `DEATH player <id> collapsing|lying|hidden_dead|respawning|alive`; `mod_sta
 Game-free checks: `death_pose_test.cpp` (13 `DEATHPOSE_*` mutants; `DEATHPOSE_PRIVATE` ignores a death in the player's
 own event, `DEATHPOSE_PRIVATE_ANCHOR` lays the body at his Seam position, `DEATHPOSE_RESIDUE` mirrors the left-over
 `Temporary_Bool0`), `unit.cpp` (`CONFIG_OTHERS_DEATH_POSE`), and
-`test_death_photo_group.py` through the real `coop-world` (with mutant `fake-death-pose-off.so`; its `death_in_event`
+`test_death_photo_group.py` through the real `openstrand-server` (with mutant `fake-death-pose-off.so`; its `death_in_event`
 property starts the dying game's event before its `ds::Down`, as live, and fails on a build without `privateDown`). Unknown until a live
 run: how `DSPlayerAKukanEntity` animates `Is_Dead = 1, Temporary_Bool0 = 0` + `Action_Rewind` without a ragdoll
 component, and whether `laidProgress`'s pitch/lift aligns cleanly with that clip on sloped ground.

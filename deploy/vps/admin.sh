@@ -1,6 +1,6 @@
 #!/bin/sh
 # admin.sh: the owner's commands for the rented server, from this PC over SSH (README.md in this folder). Each runs
-# coop-admin as root on the server; the owner's actions are signed calls to the server on its own loopback.
+# openstrand-admin as root on the server; the owner's actions are signed calls to the server on its own loopback.
 #
 #   deploy/vps/admin.sh HOST status | logs [N] | follow | restart
 #   deploy/vps/admin.sh HOST players | kick ID | ban ID | unban ID | remove ID | member ID yes|no
@@ -29,7 +29,7 @@ done
 
 sudo=sudo
 [ "$(ssh "$host" id -u)" = 0 ] && sudo=''
-remote() { ssh "$host" "$sudo /opt/coop-world/coop-admin $*"; }
+remote() { ssh "$host" "$sudo /opt/openstrand-server/openstrand-admin $*"; }
 
 invite() {
     info=$1
@@ -59,6 +59,6 @@ case $command in
         [ ! -e "$1" ] || die "$1 exists"
         (umask 077; remote backup >"$1")
         echo "world file saved to $1 (private: it holds the players' keys and passes)";;
-    follow) ssh -t "$host" "$sudo /opt/coop-world/coop-admin follow";;
+    follow) ssh -t "$host" "$sudo /opt/openstrand-server/openstrand-admin follow";;
     *) remote "$command$args";;
 esac

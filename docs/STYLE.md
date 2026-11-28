@@ -105,7 +105,7 @@ Use the terms in [GLOSSARY.md](GLOSSARY.md). Add a term there before using a new
 | Use | For |
 |---|---|
 | OpenStrand | the project, the mod and its programs |
-| OpenStrand server | the server program (today `coop-world`; to become `openstrand-server`) |
+| OpenStrand server | the server program (`openstrand-server`) |
 | OpenStrand link | linked servers |
 | convoy | players playing together; the co-op mode of a job |
 | job, story job, community job, job board, dry run | pieces of play started at will |
@@ -113,9 +113,11 @@ Use the terms in [GLOSSARY.md](GLOSSARY.md). Add a term there before using a new
 | race, hostile mode | the competitive job mode; the PvP mode |
 | line, trap | a recorded route; enemies a job spawns |
 
-- Where a document names a current program, file or configuration key, use its real current name
-  (`coop-world`, `DeathStrandingCoop-Setup.exe`, `deathstranding-coop.exe`), with the product name the first time
-  it appears.
+- Where a document names a program, file or configuration key, use its real name (`openstrand-server`,
+  `OpenStrand-Setup.exe`, `openstrand.exe`), with the product name the first time it appears. The earlier names
+  (Death Stranding Co-op, `coop-world`, `DeathStrandingCoop`) appear only in historical records and where the software
+  still reads them; internal names kept for compatibility are listed in
+  [reference/configuration.md](reference/configuration.md#names-kept-from-the-earlier-project-name).
 - The game is "DEATH STRANDING DIRECTOR'S CUT" (PC). Never imply affiliation with its developer or publisher. Every
   document that introduces the project keeps the statement that the repository contains no game files.
 

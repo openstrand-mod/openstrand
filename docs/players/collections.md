@@ -7,7 +7,7 @@ player's collection on an OpenStrand server. For players. Engineering details ar
 
 ## Make a collection
 
-Collections require a group OpenStrand server (`coop-world`); they are not available in solo play.
+Collections require a group OpenStrand server (`openstrand-server`); they are not available in solo play.
 
 1. In the launcher, open **Play**, **My strand on this server**.
 2. Choose structures in either way:
@@ -16,7 +16,7 @@ Collections require a group OpenStrand server (`coop-world`); they are not avail
    - Choose **Collect near me** and enter a radius in metres (1 to 2000 m) to include every structure you built on that
      server within that distance of where your game last reported your position.
 3. The launcher copies the `DSK1-...` string to your clipboard and writes a `.dsk` file in
-   `%LOCALAPPDATA%\DeathStrandingCoop\collections\`.
+   `%LOCALAPPDATA%\OpenStrand\collections\`.
 
 Only your own structures built on that server can be included (not remnants, not other players' builds and not imports
 from a linked server).

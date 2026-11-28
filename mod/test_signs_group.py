@@ -1,5 +1,5 @@
 """Signs at once (groupsigns.h) in the fake world through the real server: the real mod (fake.so: fake game memory) in a
-group config with online_server, group_signs and the notice token this test takes from the real coop-world, while the
+group config with online_server, group_signs and the notice token this test takes from the real openstrand-server, while the
 test uploads as the other players' games would. Checked from the mod's log and the server's trace: the server is read
 with the token; another player's sign is read within seconds of its upload with its kind, his own never; a like for
 it lists it again; its removal is read; the game's side is opened once (it needs Windows, so the fake world says so).
@@ -38,7 +38,7 @@ class Server:
                                       stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         for _ in range(4):
             if 'listening' in self.process.stdout.readline():return
-        raise AssertionError('coop-world did not start')
+        raise AssertionError('openstrand-server did not start')
     def stop(self):self.process.kill();self.process.wait()
     def call(self,method,path,body=None,headers=None):
         h=http.client.HTTPConnection('127.0.0.1',self.port,timeout=5)
@@ -132,4 +132,4 @@ if __name__=='__main__':
             assert r.returncode==1 and 'signs-group oracle' in r.stderr,('SURVIVED '+build,r.returncode,r.stderr[-800:])
             return build
         for build in mutants.parallel(one,MUTANTS):print('KILLED '+build)
-        print('signs at once (fake world through coop-world): another player\'s sign, its like and its removal read with the token, her own never, the game\'s side opened once, nothing when off passed')
+        print('signs at once (fake world through openstrand-server): another player\'s sign, its like and its removal read with the token, her own never, the game\'s side opened once, nothing when off passed')

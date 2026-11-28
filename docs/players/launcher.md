@@ -1,6 +1,6 @@
 # Using the launcher
 
-How to use the OpenStrand launcher (`deathstranding-coop.exe`, shown as "Death Stranding Co-op") to join or host a
+How to use the OpenStrand launcher (`openstrand.exe`) to join or host a
 group server, manage your structures and settings, run route challenges and jobs, and send bug reports. For players and testers.
 For saves and test saves, see [test-saves.md](test-saves.md). For proximity voice chat, see [voice.md](voice.md).
 
@@ -17,7 +17,7 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 
 ## First launch and keyboard controls
 
-1. Start **Death Stranding Co-op** from the desktop shortcut or `deathstranding-coop.exe`.
+1. Start **OpenStrand** from the desktop shortcut or `openstrand.exe`.
 2. In **Play**, set your player name (1–32 printable ASCII characters). Use a nickname; it appears over your character.
 3. In **Settings**, confirm the Steam copy of DEATH STRANDING DIRECTOR'S CUT is selected. The game and co-op data
    paths must use ASCII characters only.
@@ -31,7 +31,7 @@ In group play, every player plays their own co-op save and sees nearby players t
 no lobby or Ready step.
 
 1. In **Play**, choose **Join a friend**.
-2. Paste the `DSG-...` group invite (a code, a web join link or a `deathstranding-coop://` link; a copied invite is
+2. Paste the `DSG-...` group invite (a code, a web join link or an `openstrand://` link; a copied invite is
    offered from the clipboard) and choose **Join group**.
 3. Review the server's rules and your existing items there, then set your two choices for this server:
    - **Share what I build here:** **Yes** (shared under the server's rules), **No** (kept as your personal archive on
@@ -42,7 +42,7 @@ no lobby or Ready step.
    Steam.
 
 On servers with player keys (the Public preset), your launcher signs in with `player.key` in
-`%LOCALAPPDATA%\DeathStrandingCoop\`. Keep `player.key` private and back it up separately if you play on public servers
+`%LOCALAPPDATA%\OpenStrand\`. Keep `player.key` private and back it up separately if you play on public servers
 (**Back up** does not copy it); deleting it starts you as a new player there. Each sign-in ticket lasts 30 minutes
 until the game signs in, so always start the game from the launcher.
 
@@ -71,8 +71,8 @@ Structures brought in across an OpenStrand link from another server are not list
    player, withdrawn objects stay as remnants, player keys).
 2. In **Play**, choose **Host a game** and copy the `DSG-...` group invite shown there for your players. Delete the
    `group_secret` line in `launcher.ini` if you want to generate a new invite key.
-3. Choose **Start group server and play**. The launcher starts `coop-world.exe` on port 49100 (by default, TCP and UDP)
-   and launches your game. Allow `coop-world.exe` through Windows Firewall when Windows prompts. The server stops
+3. Choose **Start group server and play**. The launcher starts `openstrand-server.exe` on port 49100 (by default, TCP and UDP)
+   and launches your game. Allow `openstrand-server.exe` through Windows Firewall when Windows prompts. The server stops
    automatically 6 hours after the last player leaves.
 
 After hosting, **Play** shows **Server owner** beside **My strand on this server** (only on the PC that holds the
@@ -109,7 +109,7 @@ server when playing with people you do not know.
 - **Collections (in My strand on this server):**
   - **Make a collection of selected** or **Collect near me** (radius 1–2000 m, default 100 m; requires the game running
     and having moved within 10 minutes) copies a `DSK1-...` string to the clipboard and saves a `.dsk` file in
-    `%LOCALAPPDATA%\DeathStrandingCoop\collections\`.
+    `%LOCALAPPDATA%\OpenStrand\collections\`.
   - **Import a collection...:** paste a `DSK1-` string or choose **Load .dsk file...**, pick **Here** or **Original
     place**, and choose **Import**. Details: [Collections](collections.md).
 
@@ -144,29 +144,29 @@ Settings save immediately when changed:
   changing; in-game tinting is not drawn yet).
 - **Shared world:** off by default; starts an OpenStrand server for a legacy two-player lobby.
 - **Voice chat:** see [voice.md](voice.md).
-- **Register invite links (`deathstranding-coop://`):** registers the protocol handler for the current Windows user
-  only (`deathstranding-coop.exe --register-protocol`).
+- **Register invite links (`openstrand://`):** registers the protocol handler for the current Windows user
+  only (`openstrand.exe --register-protocol`).
 
 ## Installing, updating and removing the mod
 
 When started from an extracted release zip (`coop-mod.json`, `avrt.dll` and `redirect-data\mod\mod.dll` beside
-`deathstranding-coop.exe`), the launcher offers to install, update or repair OpenStrand into your Steam game folder
-and `%LOCALAPPDATA%\DeathStrandingCoop\`. It never replaces another mod's `avrt.dll`, or one changed since it was
+`openstrand.exe`), the launcher offers to install, update or repair OpenStrand into your Steam game folder
+and `%LOCALAPPDATA%\OpenStrand\`. It never replaces another mod's `avrt.dll`, or one changed since it was
 installed.
 
 To remove OpenStrand from the game folder while keeping your co-op saves and settings, open **About** and choose
-**Remove co-op from the game**, or run `DeathStrandingCoop-Setup.exe` and choose **Uninstall**.
+**Remove OpenStrand from the game**, or run `OpenStrand-Setup.exe` and choose **Uninstall**.
 
 ## Bug reports, firewall and other programs
 
 - **Send diagnostics:** press **F2** in the game when an issue occurs, then open **About** → **Send diagnostics** (or
-  run `deathstranding-coop.exe --diagnostics-zip`). This saves a redacted diagnostics zip on your Desktop and highlights
+  run `openstrand.exe --diagnostics-zip`). This saves a redacted diagnostics zip on your Desktop and highlights
   it in Explorer. Nothing is uploaded automatically; inspect it before sharing.
 - **Windows Firewall status:** the launcher reads your `ds.exe` firewall rules automatically (without administrator
   rights) and reports in the lobby and diagnostics whether two-player UDP traffic is allowed, blocked or has no rule
-  yet (`deathstranding-coop.exe --firewall-status`).
+  yet (`openstrand.exe --firewall-status`).
 - **Allowing a required third-party DLL (`extra-modules.txt`):** OpenStrand blocks unknown DLL load requests cleanly
   and logs the exact path in a `MODULE_REFUSE` line of the proxy audit log. If you need an input method, screen reader
-  or overlay to load into the game, create `extra-modules.txt` in `%LOCALAPPDATA%\DeathStrandingCoop\` with one full
+  or overlay to load into the game, create `extra-modules.txt` in `%LOCALAPPDATA%\OpenStrand\` with one full
   ASCII path to each `.dll` per line (`#` for comments, up to 32 entries, no folders or wildcards). Listed DLLs remain
   subject to the network policy.

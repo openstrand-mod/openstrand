@@ -1,5 +1,5 @@
 """Strandbox, the job editor (jobeditor.h, docs/reference/features/jobs.md "The editor in the game"), in the fake world through the
-real coop-world: the real mod (fake.so) with `strandbox`.
+real openstrand-server: the real mod (fake.so) with `strandbox`.
 
 - editor: Ann opens Strandbox from the debug menu (puppet.menu run strandbox.new), moves through its pages with the
   menu's keys, records a 120 m line by walking, drops two checkpoints, a circle area with a message trigger and a MULE
@@ -55,7 +55,7 @@ def server(root):
     key=root/'owner.key';owner=subprocess.check_output([world,'keygen','--out',str(key)],text=True).strip()
     srv=subprocess.Popen([world,'--port',str(port),'--prefix','group','--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),'--owner',owner],
                          stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
-    oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'coop-world did not start')
+    oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'openstrand-server did not start')
     def call(method,path,body=None):
         k=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
         try:
@@ -203,4 +203,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-strandbox-key-menu.so'),'key'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-strandbox-key-menu.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-strandbox-key-menu.so')
-        print('Strandbox in the fake world through coop-world: opened from the debug menu and with F6 alone, a line recorded, checkpoints, an area with a message and a MULE trap placed, saved, copied, dry-run to the finish and published; off without strandbox')
+        print('Strandbox in the fake world through openstrand-server: opened from the debug menu and with F6 alone, a line recorded, checkpoints, an area with a message and a MULE trap placed, saved, copied, dry-run to the finish and published; off without strandbox')

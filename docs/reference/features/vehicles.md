@@ -47,7 +47,7 @@ and held again, at most every 2 s and five times a ride (`PASSENGER back on the 
 seated rider and solid vehicles". Tests: `passenger_test.cpp` (mutants CAB, POSE, DRIFT, RESEAT_GAP, ONE_SIDE,
 LANDED, DEEP, INWARD), `othervehicles_test.cpp` (PARKED_GHOST, FIRST_ONLY, NO_PUSH, SHALLOWEST), config mutants
 CONFIG_RIDER_POSE and CONFIG_VEHICLE_PUSH, and `test_vehicles_group.py` (two fake games through the real
-`coop-world`: kept out, seated in the cab and carried, put back on the seat under a roof, set down on the ground on
+`openstrand-server`: kept out, seated in the cab and carried, put back on the seat under a roof, set down on the ground on
 the side that has some, a driven bike pushed out; mutant builds `fake-rider-stands.so`, `fake-vehicles-ghosts.so`).
 The launcher does not write `rider_pose` or `vehicle_push` yet.
 `othervehicles.h`; tests `othervehicles_test.cpp` (mutants UNCAPPED, NO_REUSE, KEEP_GONE, ANY_DISTANCE), config

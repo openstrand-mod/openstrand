@@ -55,7 +55,7 @@ Tests: `groupsignals_test.cpp` (the bytes, the sender's steps and hold, the stat
 players near, the rate limits, the tags) with thirteen mutants (`GROUPSIGNALS_NOTHING`, `_HOLD`, `_STEP`, `_RATE`,
 `_RATE_LIMIT`, `_ECHO`, `_RANGE`, `_HIDDEN`, `_UNPAIRED`, `_FREE_DOWN`, `_CALL_GAP`, `_SHOUT_RANGE`, `_FORGET`); the
 config rule in `unit.cpp` (`CONFIG_GROUP_SIGNALS`); and `test_signals_group.py`: four fake-world games through the real
-`coop-world` (the fake porter's state and call set by `mod_test_set_vitals` and `mod_test_set_call`): Ann's gauges on
+`openstrand-server` (the fake porter's state and call set by `mod_test_set_vitals` and `mod_test_set_call`): Ann's gauges on
 her tag in Bob's game; Ann down and up, Bob caught and free, Cee calling, each told once and in order at the two others
 near, never in the player's own game, nothing at the far player's; Cee's call voiced on her body at Ann's and Bob's;
 the mutant build `fake-signals-group.so` (the others' flags never looked at) fails it. A second property puts a `coop-swarm --signals`

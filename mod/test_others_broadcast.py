@@ -1,6 +1,6 @@
 """Other players in the relay's broadcast mode (config relay_mode "broadcast", crowd.h), in the fake world through the
 real server: three copies of the real mod (fake.so: fake game memory; the relay's datagrams handed over by this test
-instead of a socket) in group configs, each with a UDP socket of this test's own to the real coop-world, and stand-ins
+instead of a socket) in group configs, each with a UDP socket of this test's own to the real openstrand-server, and stand-ins
 from coop-swarm --mode broadcast around them. Checked from each game's status: bodies made and shown, the names over
 them (the stand-ins' too), gear and carried cases with others_gear and others_carry and none without, one player
 leaving and coming back, the stand-ins leaving, and that a game's traffic does not grow with the players near it.
@@ -96,7 +96,7 @@ def crowd(library,world,swarm):
     with tempfile.TemporaryDirectory() as folder:
         stop=Path(folder)/'stop'
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             show=dict(others_gear=True,others_carry=2)
             a=Game(folder,library,'Ann',(10,20,30),1,0,relay,show)
             b=Game(folder,library,'Bob',(13,20,30),2,1,relay,show)
@@ -166,7 +166,7 @@ def standins(library,world,swarm):
     with tempfile.TemporaryDirectory() as folder:
         stop=Path(folder)/'stop'
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             a=Game(folder,library,'Ann',(10,20,30),1,0,relay,dict(others=16,others_gear=True,others_carry=32,others_weapon='hand'))
             b=Game(folder,library,'Bob',(12,20,30),2,1,relay,dict(others=16,others_gear=True,others_carry=32))
             games=[a,b];a.wear(0);b.wear(0)                                    # the porters show nothing: only what the stand-ins name is made
@@ -218,4 +218,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,world,swarm,str(ROOT/'build/fake-others-undressed.so'),'standins'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'others-broadcast oracle' in r.stderr,('SURVIVED fake-others-undressed.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-others-undressed.so (dressed stand-ins)')
-        print('others in broadcast mode (fake world through coop-world): names, gear and cases per player, the stand-ins, dressed stand-ins, leaving and coming back passed')
+        print('others in broadcast mode (fake world through openstrand-server): names, gear and cases per player, the stand-ins, dressed stand-ins, leaving and coming back passed')

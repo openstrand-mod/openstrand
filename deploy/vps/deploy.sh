@@ -1,5 +1,5 @@
 #!/bin/sh
-# deploy.sh: builds coop-world for Linux on this PC, copies it to a rented server over SSH, installs or updates it
+# deploy.sh: builds openstrand-server for Linux on this PC, copies it to a rented server over SSH, installs or updates it
 # there (install.sh) and prints the group invite for the testers (README.md in this folder).
 #
 #   deploy/vps/deploy.sh HOST [--ip A.B.C.D] [--port 49100] [--name TEXT] [--ssh-port N] [--fail2ban yes|no]
@@ -27,10 +27,10 @@ while [ "$#" -gt 0 ]; do
     shift 2
 done
 
-echo "deploy: building coop-world for Linux (make -C world linux) and the invite tool"
+echo "deploy: building openstrand-server for Linux (make -C world linux) and the invite tool"
 make -s -C "$root/world" linux
 make -s -C "$here" build/vps-invite
-binary=$root/world/build/coop-world-linux
+binary=$root/world/build/openstrand-server-linux
 if command -v file >/dev/null 2>&1; then
     file "$binary" | grep -q 'x86-64.*statically linked' || die "$binary is not a static x86-64 executable"
 fi
@@ -46,11 +46,11 @@ fi
 "$here/build/vps-invite" 1 49100 "$ip" >/dev/null || die "$ip is not a public IPv4 address (the invite is for testers elsewhere): give --ip"
 
 echo "deploy: copying to $host"
-remote=$(ssh "$host" 'mktemp -d /tmp/coop-world-deploy.XXXXXX')
-case $remote in /tmp/coop-world-deploy.*) ;; *) die "unexpected answer from the server: $remote";; esac
-scp -q "$binary" "$host:$remote/coop-world"
+remote=$(ssh "$host" 'mktemp -d /tmp/openstrand-server-deploy.XXXXXX')
+case $remote in /tmp/openstrand-server-deploy.*) ;; *) die "unexpected answer from the server: $remote";; esac
+scp -q "$binary" "$host:$remote/openstrand-server"
 scp -q "$here/install.sh" "$host:$remote/install.sh"
-scp -q "$here/coop-admin.sh" "$host:$remote/coop-admin.sh"
+scp -q "$here/openstrand-admin.sh" "$host:$remote/openstrand-admin.sh"
 
 sudo=sudo
 [ "$(ssh "$host" id -u)" = 0 ] && sudo=''
@@ -59,7 +59,7 @@ trap 'rm -f "$log"' EXIT
 echo "deploy: installing (install.sh as root on $host)"
 # -t: sudo may ask for a password. The output is kept to read the invite line from it.
 # install_args are checked words; the server's shell splits them.
-ssh -t "$host" "$sudo sh $remote/install.sh --binary $remote/coop-world --admin $remote/coop-admin.sh $install_args; status=\$?; rm -rf $remote; exit \$status" | tee "$log"
+ssh -t "$host" "$sudo sh $remote/install.sh --binary $remote/openstrand-server --admin $remote/openstrand-admin.sh $install_args; status=\$?; rm -rf $remote; exit \$status" | tee "$log"
 info=$(tr -d '\r' <"$log" | sed -n 's/^COOP_INVITE_INFO //p' | tail -n 1)
 [ -n "$info" ] || die "install.sh did not finish (see above)"
 port=$(printf '%s\n' "$info" | sed -n 's/.*port=\([0-9]*\).*/\1/p')
@@ -67,7 +67,7 @@ key=$(printf '%s\n' "$info" | sed -n 's/.*key=\([0-9]*\).*/\1/p')
 invite=$("$here/build/vps-invite" "$key" "$port" "$ip")
 cat <<EOF
 
-coop-world runs on $ip, port $port (TCP and UDP), Public rules with player keys.
+openstrand-server runs on $ip, port $port (TCP and UDP), Public rules with player keys.
 
 Group invite for the testers (send it privately; whoever has it can join):
 

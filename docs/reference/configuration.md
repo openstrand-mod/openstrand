@@ -10,6 +10,7 @@ reads the same file (`redirect/README.md`).
 - [The config file](#the-config-file)
 - [Logs and diagnostics](#logs-and-diagnostics)
 - [A group config (no partner)](#a-group-config-no-partner)
+- [Names kept from the earlier project name](#names-kept-from-the-earlier-project-name)
 
 ## Keys
 
@@ -450,7 +451,7 @@ concurrent rename/replace races are not supported.
 ## Logs and diagnostics
 
 Player diagnostics are always recorded separately in
-`%LOCALAPPDATA%\DeathStrandingCoop\logs\`; `max_log_mb` accepts 5–2000
+`%LOCALAPPDATA%\OpenStrand\logs\`; `max_log_mb` accepts 5–2000
 (default 200). Legacy instance logs and presence JSONL remain available to
 existing tools. See [shared diagnostics](../../common/README.md)
 for the chain format, pruning, crash recorder and platform limitations.
@@ -616,3 +617,32 @@ Tests: the rules in `unit.cpp` with two mutants (`CONFIG_GROUP`: the partner-onl
 needed; `CONFIG_SERVER_ANY`: any address once a server is listed); `test_probe.py` runs the mod with a group config
 on the test transport and counts what reaches the partner's side: nothing, and the core's handshake datagrams from
 the mutant build `fake-group-sends.so`. Not run: the Windows socket path in a game (no socket, no bind, the relay alone).
+
+## Names kept from the earlier project name
+
+The project was called Death Stranding Co-op until 2026-11. Programs, folders, the installer and the release files
+carry the name OpenStrand ([install.md](../players/install.md#renamed-from-death-stranding-co-op)). These internal
+names keep the earlier "co-op" spelling, because saved files, other players' builds, linked servers or scripts depend
+on them:
+
+| Name | Where |
+|---|---|
+| `mod.json` and every key in it; `coop-mod.json`; `.coop-receipt.json` | configuration, package manifest, install receipts |
+| `COOP_*` environment variables (`COOP_MODULE_INSTANCE`, `COOP_REDIRECT_*`, `COOP_NETWORK_*`, `COOP_PORT`, `COOP_KEY`, ...) and `DS_COOP_SETUP_LOG` | proxy start ticket, lab runs, server configuration, Setup tests |
+| `DSG-`, `DS` invites; `DSK1-`, `DSR1-`, `DSJ1-` paste strings; `.dsjob.json` | invites, collections, routes, jobs |
+| `coop-world-objects`, `coop-world-events` (document `kind`) and `coop-world request 1` (signature domain) | linked servers, signed calls |
+| `avrt.dll`, `d3dcompiler_47.dll` | the player and lab proxy |
+| `coop-swarm`, `coop-partner`, `/coop/` server calls | test tools, the server's HTTP paths |
+
+Code that still reads an earlier name, so an install from before the rename keeps working:
+
+| Earlier name | Read by |
+|---|---|
+| `%LOCALAPPDATA%\DeathStrandingCoop` | the launcher and Setup move it to `%LOCALAPPDATA%\OpenStrand` (`launcher/install.h` `migrateData`) |
+| receipt id `death-stranding-coop` | the install core (`launcher/install.h` `LegacyId`) |
+| `deathstranding-coop://` | the launcher (registered beside `openstrand://`) |
+| `deathstranding-coop-test-saves-*.zip` | the launcher's test-save finder |
+| shortcut **Death Stranding Co-op**, firewall rules `Death Stranding Co-op (...)` | Setup (`dist/install-state.ps1`) |
+| `/var/lib/coop-world`, `/etc/coop-world`, unit `coop-world` | `deploy/vps/install.sh` (`migrate_earlier`) |
+| `DeathStrandingCoop-diagnostics-*.zip` | `tools/diag_report.py` (reads any zip name) |
+

@@ -18,8 +18,8 @@ something agreed but not built yet.
 
 | If you mean... | Say | Not |
 |---|---|---|
-| The mod and everything in this repository | [OpenStrand](#openstrand) | Death Stranding Co-op, the co-op mod |
-| The program `coop-world.exe` as a whole | [OpenStrand server](#openstrand-server) | world server, relay, strand server |
+| The mod and everything in this repository | [OpenStrand](#openstrand) | Death Stranding Co-op (the earlier name), the co-op mod |
+| The program `openstrand-server.exe` as a whole | [OpenStrand server](#openstrand-server) | world server, relay, strand server |
 | The server's part that carries built objects, likes and roads (HTTP) | [strand server](#strand-server) | relay |
 | The server's part that carries where players are, in real time (UDP) | [relay](#relay) | strand server |
 | Two servers connected to share objects and players | [OpenStrand link](#openstrand-link) | linked servers, federation |
@@ -55,12 +55,14 @@ Decided 2026-11-23. Program, file and configuration names in the code keep their
 renamed; documents use the product names and give the current file name where a reader needs it.
 
 <a id="openstrand"></a>**OpenStrand**: the project: the mod, its launcher, its installer and its server. It targets
-DEATH STRANDING DIRECTOR'S CUT on PC and is not affiliated with the game's developer or publisher. The installer
-(`DeathStrandingCoop-Setup.exe`), the launcher (`deathstranding-coop.exe`, "Death Stranding Co-op") and the data
-folder (`%LOCALAPPDATA%\DeathStrandingCoop`) still carry the earlier name.
+DEATH STRANDING DIRECTOR'S CUT on PC and is not affiliated with the game's developer or publisher. Its programs are
+the installer `OpenStrand-Setup.exe`, the launcher `openstrand.exe` and the server `openstrand-server`; its data folder
+is `%LOCALAPPDATA%\OpenStrand`. Until 2026-11 the project was called Death Stranding Co-op (`DeathStrandingCoop-Setup.exe`,
+`deathstranding-coop.exe`, `coop-world`, `%LOCALAPPDATA%\DeathStrandingCoop`); what moved is in
+[install.md](players/install.md#renamed-from-death-stranding-co-op).
 
-<a id="openstrand-server"></a><a id="world-server"></a>**OpenStrand server** (aka world server; today's program:
-`coop-world.exe`, to be renamed `openstrand-server`): the players' own server, one program with two parts: the
+<a id="openstrand-server"></a><a id="world-server"></a>**OpenStrand server** (aka world server; the program
+`openstrand-server`, `openstrand-server.exe` on Windows): the players' own server, one program with two parts: the
 [strand server](#strand-server) (TCP/HTTP) and the [relay](#relay) (UDP), on one port number (49100 by default). The
 group's host runs it through the launcher, which stops it six hours after the last player leaves; it never talks to
 the publisher's service. *Where:* `world/`.
@@ -69,7 +71,7 @@ the publisher's service. *Where:* `world/`.
 [OpenStrand servers](#openstrand-server) connected with a shared key. They hand each other built objects (each
 direction with filters by kind, builder, area and age) and, with `--link-presence yes`, show each other's players,
 named with their home server ("Bea · north"). Objects never travel back to where they came from. *Where:*
-`world/link.h`; [Linked servers](hosting/openstrand-link.md).
+`world/link.h`; [OpenStrand link](hosting/openstrand-link.md).
 
 ## Parts of the mod
 
@@ -124,7 +126,7 @@ game, his own too, that his "collection builder" ("Name · collection") built th
 players' ([build received](#build-received)). Made and imported in the launcher's "My strand
 on this server". *Where:* `world/collection.h`, `world/collections.cpp`; [collections.md](reference/features/collections.md).
 
-<a id="co-op-data-folder"></a>**Co-op data folder** (aka data folder): `%LOCALAPPDATA%\DeathStrandingCoop\` on a
+<a id="co-op-data-folder"></a>**Co-op data folder** (aka data folder): `%LOCALAPPDATA%\OpenStrand\` on a
 player's PC. It holds the [co-op saves](#saves) under `redirect-data\`, the mod under `redirect-data\mod\`,
 `launcher.ini`, [`player.key`](#player-key), the [launcher ticket](#launcher-ticket), [backups](#backups), the
 recorded routes and runs of [challenges](#challenge) (`redirect-data\mod\routes\`), the
@@ -161,7 +163,7 @@ structures and 16384 characters; anything cut, changed or malformed is refused w
 [The DSK string](reference/formats.md#the-dsk-string-dsk1).
 
 <a id="diagnostics"></a>**Diagnostics** (aka diagnostics zip, bug report): About → **Send diagnostics** in the
-launcher (or `deathstranding-coop.exe --diagnostics-zip`) saves a redacted zip on the Desktop with the text report,
+launcher (or `openstrand.exe --diagnostics-zip`) saves a redacted zip on the Desktop with the text report,
 recent [logs](#logs), masked settings, `system.txt`, `network.txt` and a `manifest.json`. Nothing is uploaded;
 names, addresses, Steam ids and secrets are masked. `--diagnostics` alone writes only the text report. Developers
 read zips with `tools/diag_report.py`. *Where:* `dist/` (the exporter), `tools/` (the reader), `launcher/`.
@@ -216,7 +218,7 @@ signed, and the game signs in with a short-lived ticket the launcher took for it
 Solo) anyone with the group's key can act as any player. *Where:* `world/identity.h`; [Identity](reference/server-api.md#identity-keys-and-request-signing).
 
 <a id="invite"></a>**Invite** (aka lobby invite, `DS-...`): the code a two-player host copies to their friend; also
-as a `deathstranding-coop://` link or a join page link. It carries the lobby's secret and the host's addresses.
+as an `openstrand://` link or a join page link. It carries the lobby's secret and the host's addresses.
 Compare [group invite](#group-invite). *Where:* `launcher/vendor/coop_invite.h`, `docs/join/`.
 
 <a id="joiner"></a>**Joiner**: in [group](#group) play, any player who joins with the [group invite](#group-invite)
@@ -227,7 +229,7 @@ proxy](#player-proxy), built under the name of a DLL the game ships, for develop
 [copies](#copy). It is configured only by `COOP_*` environment variables and refuses to start the game without them
 (exit 125). It is never given to players. *Where:* `redirect/`.
 
-<a id="launcher"></a>**Launcher** (`deathstranding-coop.exe`): the player's program, with the tabs Play, Saves,
+<a id="launcher"></a>**Launcher** (`openstrand.exe`): the player's program, with the tabs Play, Saves,
 Settings and About. It checks the game build, installs the mod ([Setup](#setup)), writes `mod.json` and the
 [launcher ticket](#launcher-ticket), starts the game through Steam, runs lobbies and group servers, and saves
 [diagnostics](#diagnostics). *Where:* `launcher/`.
@@ -250,7 +252,7 @@ two copies on one PC behave like two PCs far apart. *Where:* `mod/link.h`. See [
 `redirect-data\` of the [co-op data folder](#co-op-data-folder): `mod\mod-<pid>-<start>.log`, the
 [audit log](#audit-log), the [presence log](#presence-log) and [crash records](#crash-record). A player session
 started by the launcher also writes UTF-8 logs, each line numbered and chained so damage can be seen, to
-`%LOCALAPPDATA%\DeathStrandingCoop\logs\` ([proxy.md](reference/proxy.md)). [Diagnostics](#diagnostics) collect both
+`%LOCALAPPDATA%\OpenStrand\logs\` ([proxy.md](reference/proxy.md)). [Diagnostics](#diagnostics) collect both
 layouts.
 
 <a id="mod"></a>**Mod** (`mod.dll`): the part that runs inside the game: it reads the player's pose and state, talks
@@ -371,10 +373,10 @@ choices are kept per server. *Where:* `world/world.h`; [Server policy](hosting/s
 together; in a lobby it is the invite's secret, in a group the group's key. A run of one game process is a "run",
 not a session.
 
-<a id="setup"></a>**Setup** (`DeathStrandingCoop-Setup.exe`): the installer. It puts `avrt.dll` into the Steam game
+<a id="setup"></a>**Setup** (`OpenStrand-Setup.exe`): the installer. It puts `avrt.dll` into the Steam game
 folder and the launcher and mod into the [co-op data folder](#co-op-data-folder), and offers Update, Repair and
 Uninstall; for scripts it has the verbs `status`, `install` and `uninstall`. The launcher, started from the extracted
-package, runs the same install logic; About → Remove co-op from the game takes it out, keeping saves. *Where:*
+package, runs the same install logic; About → Remove OpenStrand from the game takes it out, keeping saves. *Where:*
 `dist/`, `install/`, `launcher/install.*`.
 
 <a id="shared-world"></a>**Shared world** (setting): the two-player launcher setting that starts a
@@ -612,7 +614,7 @@ not guessed.
 
 <a id="fake-memory"></a>**Fake memory, fake world**: game-free tests in which the mod runs against a pretend game:
 fake memory lays out game objects as the real game does (`mod/fake_memory.h`), and the fake world runs the real mod
-against a real built `coop-world`.
+against a real built `openstrand-server`.
 
 <a id="game-free"></a>**Game-free** (aka T0): any check that runs without the game: builds, unit tests, simulators,
 fuzzers, [mutants](#mutant). `make test` runs them all.

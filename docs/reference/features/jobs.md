@@ -45,7 +45,7 @@ Sections 1–5 preserve the initial design. The current format and behavior are 
 | `mod/route.h` `Checker`, `verify` | the corridor (2-D capsules), progress along a route, grace, teleport and speed checks, no vehicles, carried cases, time limit, the track and its replay | game-free tests, one live solo run (2026-11-18) |
 | Route recording (K, `route_record_key`) | sampling, Douglas-Peucker to 300 points, quantised | live once |
 | `route_together` (SIGNAL RaceStart 111, RaceGo 112) | a start at one moment for everyone near, 5 s countdown | fake world through the real server |
-| `coop-world` challenges (`challenges.h`) | publish, list, results replayed through `verify`, a board of best times per challenge, policy `challenges` | game-free, socket test |
+| `openstrand-server` challenges (`challenges.h`) | publish, list, results replayed through `verify`, a board of best times per challenge, policy `challenges` | game-free, socket test |
 | Debug menu (F7) and `commands::Inbox` | a telop panel with categories, number pickers, a log; every action is one command line through the path test drivers use | live once (2026-11-22) |
 | Boss Battle replays (`privateroom 1`, `replaycode CODE`) | a story boss on demand: codes 287..298 started live (287 first catcher, 289 titan, 290 Higgs, 292..294 Cliff) | live probes 2026-11-22/23 |
 | `group_bosses`, `group_boss_replays` | one boss life for every player near in the same fight (owner, visitors, hand-off) | [live evidence and limits](../../VERIFICATION.md#story-bosses-in-group-play) |
@@ -243,7 +243,7 @@ matched across games (a job-scoped key, for `group_enemy_positions`; phase 2, se
 
 ## 2. The server
 
-`coop-world` keeps jobs with the world (`jobs.h`, saved as `"jobs"` in the world file), beside the challenges, which
+`openstrand-server` keeps jobs with the world (`jobs.h`, saved as `"jobs"` in the world file), beside the challenges, which
 stay as they are; `job-publish` accepts a `DSR1-` string too and wraps it.
 
 ### Storage
@@ -276,7 +276,7 @@ board keeps 100 players, ten shown.
   `job_board` hides results and ranks. Import does not publish.
 - The **dashboard**: a Jobs panel; on its coordinate map a job's route, checkpoints and areas, the runs under way as
   moving points (from the relay places it already shows), the boards. Read only.
-- **Linked servers**: not carried in phase 1 (as challenges); a job file can be imported anywhere.
+- **OpenStrand link**: not carried in phase 1 (as challenges); a job file can be imported anywhere.
 
 ### Runs and the referee
 
@@ -470,7 +470,7 @@ Tests (game-free first, one mutant per protection):
   relay places, limits, save and restore; the world file's bounds (tracks, events, board rows, likes, documents, the
   purge of removed jobs), a lenient restore, names, convoy rows, convoy claims and likes, a new start ending the open
   run, the owner's removal staying. `world/broadcast_test.cpp`: convoy membership at the relay (`RELAY_JOB_MEMBER`).
-- `mod/test_jobs_world.py`: three to four copies of the real mod in the fake world through the real `coop-world`: a
+- `mod/test_jobs_world.py`: three to four copies of the real mod in the fake world through the real `openstrand-server`: a
   co-op job finished with `by: any` and `by: all`, a member failing out, a race with server stamps ranking the runners,
   an arena trigger posting `privateroom 1` and `replaycode` lines to the inbox (asserted from `mod_status`), a job above
   the server's tier refused; mutant builds that must fail.
@@ -583,7 +583,7 @@ is the glue.
 - **Tests:** `make -C mod jobs-test` (the runner, the gates, story jobs and the board with their mutants; the last run
   kept over an unload, mutant `LASTRUN_UNLOAD`),
   `make -C mod bosstrap-test` (the titan and whale trap driver), `mod/test_jobs_world.py` (the fake world through
-  `coop-world`: convoy, member out, the arena fallback and the MULE trap, titan traps, the server round trip, the board
+  `openstrand-server`: convoy, member out, the arena fallback and the MULE trap, titan traps, the server round trip, the board
   and story jobs; mutant builds).
 
 Jobs are made in the game with [Strandbox](strandbox.md).
@@ -621,7 +621,7 @@ and trigger). `jobrunner.h` (`Glue::handle`) makes this game's part only when it
 - **Tests:** `jobs_test.cpp` `convoyTraps` (two glues through a made-up relay: Bob's MULEs at the trap's place, no second
   catcher fight, nothing of a trap 500 m away, both cleanups at the stage's end; mutants `JOB_TRAP_SELF_ONLY`,
   `JOB_TRAP_COPY_ANYWHERE`, `JOB_BOSS_TRAP_TWICE`, `JOB_TRAP_COPY_KEPT`); `test_jobs_world.py` `traps` (three convoy
-  members through the real `coop-world` with fights: the owner's fight joined by a visitor, each game's cleanup; mutant
+  members through the real `openstrand-server` with fights: the owner's fight joined by a visitor, each game's cleanup; mutant
   build `MOD_MUTANT_JOB_VISIT_UNGATED`).
 
 ### Spawn traps in a convoy (trapsync)
@@ -978,8 +978,8 @@ the mod needs from them:
   ranked), `likes` (1 for a convoy finisher) and `convoy` (the members' names).
 - **Sharing.** `GET …/coop/job?id=&version=` answers the canonical `job` (save it as `<name>.dsjob.json`) and its
   `paste` (`DSJ1-`). `job-publish` takes either, or a `DSR1-` line.
-- **Not done:** linked servers (jobs are not
-  carried over an OpenStrand link) and the launcher's tab.
+- **Not done:** the OpenStrand link (jobs are not
+  carried over one) and the launcher's tab.
 
 ## Strandbox as built
 
@@ -1056,7 +1056,7 @@ rules, undo; problems shown and fixed; the documents parsed back identical; the 
 `Runner` with its MULE trap; the paste string has the same digest; HUD places; a publish answer goes to its own
 draft), five mutants (`STRANDBOX_NO_CHECK`, `STRANDBOX_SAVE_INVALID`, `STRANDBOX_TRAP_ANY`, `STRANDBOX_UNDO_KEEPS`,
 `STRANDBOX_PUBLISH_ANY`); `mod/test_strandbox_world.py`
-(the real mod in the fake world through the real `coop-world`: opened from the debug menu, keys, a line walked, two
+(the real mod in the fake world through the real `openstrand-server`: opened from the debug menu, keys, a line walked, two
 checkpoints, an area with a message, a MULE trap, save, copy, the dry run to the finish, publish, the server's document;
 off without `strandbox`, mutant build `MOD_MUTANT_STRANDBOX_UNGATED`); `unit.cpp` (the config; `CONFIG_STRANDBOX_DEFAULT_ON`).
 
@@ -1266,7 +1266,7 @@ mutants `HOSTILE_FLOOR`, `HOSTILE_ANYONE`, `HOSTILE_UNCONSENTED`, `HOSTILE_MODE`
 `HOSTILE_STUNLOCK`, `HOSTILE_DEFAULT_ON`, `HOSTILE_ACTION_RULE`, `HOSTILE_TEAM_RULE`, `HOSTILE_BOSS_ECHO`,
 `HOSTILE_SCORE_RESET`, `HOSTILE_BATTERY_STAMINA`, `HOSTILE_WRITE_UNCHECKED`, `HOSTILE_READBACK`);
 `make -C mod hostile-world-test` (`mod/test_jobs_world.py` property `hostile`: the real mod in the fake world through
-the real `coop-world` with `hostile=on`: both actions, the shared immunity, each action's own gauge, the result's
+the real `openstrand-server` with `hostile=on`: both actions, the shared immunity, each action's own gauge, the result's
 score and the board's rows; a mutant build that drains stamina for a battery drain must fail it); `unit.cpp`
 (`CONFIG_HOSTILE_DEFAULT_ON`); `world/broadcast_test.cpp` (`RELAY_HOSTILE_POLICY`, `RELAY_HOSTILE_RATE`,
 `RELAY_HOSTILE_CONVOY`, `RELAY_HOSTILE_REACH`, `RELAY_HOSTILE_FRIENDS`, `RELAY_HOSTILE_ACTION`, `RELAY_NEAR_CONVOY`);

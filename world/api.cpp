@@ -33,7 +33,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="players")return (value=="1"?std::string("One player only: a personal archive."):value==std::to_string(MaxAccounts)?std::string("Any number of players."):"At most "+value+" players.")+" It has "+std::to_string(players)+" now.";
     if(key=="offer_builds")return value=="no"?"Unless you choose otherwise, what you build here is kept for you alone.":
                                   value=="ask"?"Unless you choose otherwise, what you build here waits for your answer.":"Unless you choose otherwise, what you build here is shared.";
-    if(key=="offer_old")return value=="yes"?"Unless you choose otherwise, your older strand may be offered here: a game whose co-op mod has offer_strand on uploads the structures its save already holds.":
+    if(key=="offer_old")return value=="yes"?"Unless you choose otherwise, your older strand may be offered here: a game whose mod has offer_strand on uploads the structures its save already holds.":
                                "Unless you choose otherwise, your older strand is not offered here.";
     if(key=="order")return value=="liked"?"When an area has more objects than a game asks for, a friend's come first, then the most liked.":
                            "When an area has more objects than a game asks for, the newest come first.";
@@ -976,7 +976,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
 #ifdef MUTANT_API_CHOICES_MEMBER
         if(m.first=="member")continue;
 #endif
-        if(std::find(fields.begin(),fields.end(),m.first)==fields.end())return answer(400,"unknown field "+m.first+" (member and the policy are the owner's: coop-world player-set, policy, or the owner's calls)");
+        if(std::find(fields.begin(),fields.end(),m.first)==fields.end())return answer(400,"unknown field "+m.first+" (member and the policy are the owner's: openstrand-server player-set, policy, or the owner's calls)");
         if(m.first=="all"?m.second.kind()!=Value::Bool||!m.second.boolean():!m.second.isString())return answer(400,m.first+(m.first=="all"?" is true":" is text"));}
     const std::string key=in.get("player").string();
 #ifndef MUTANT_API_KEY

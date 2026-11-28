@@ -153,7 +153,7 @@ inline size_t Prune(const fs::path& dir,uint64_t cap,const std::string& current)
 inline fs::path DefaultLogsDir() {
 #ifdef _WIN32
     // Inside a game the proxy names its co-op folder (COOP_MODULE_INSTANCE): for a player that is
-    // %LOCALAPPDATA%\DeathStrandingCoop itself, for a developer's test copy the copy's own folder, so test runs never
+    // %LOCALAPPDATA%\OpenStrand itself, for a developer's test copy the copy's own folder, so test runs never
     // write into the player's logs (and into his diagnostics).
     wchar_t inst[32768];auto m=GetEnvironmentVariableW(L"COOP_MODULE_INSTANCE",inst,32768);
 #ifndef MUTANT_DIAG_LOGS_SHARED
@@ -162,10 +162,10 @@ inline fs::path DefaultLogsDir() {
     (void)m;
 #endif
     wchar_t local[32768];auto n=GetEnvironmentVariableW(L"LOCALAPPDATA",local,32768);
-    return n&&n<32768?fs::path(local)/L"DeathStrandingCoop"/L"logs":fs::path();
+    return n&&n<32768?fs::path(local)/L"OpenStrand"/L"logs":fs::path();
 #else
-    if(auto p=std::getenv("XDG_STATE_HOME"))return fs::path(p)/"DeathStrandingCoop"/"logs";
-    if(auto p=std::getenv("HOME"))return fs::path(p)/".local"/"state"/"DeathStrandingCoop"/"logs";
+    if(auto p=std::getenv("XDG_STATE_HOME"))return fs::path(p)/"OpenStrand"/"logs";
+    if(auto p=std::getenv("HOME"))return fs::path(p)/".local"/"state"/"OpenStrand"/"logs";
     return {};
 #endif
 }

@@ -3,7 +3,7 @@
 // player key as the owner's (--owner); only calls signed with that key are the owner's actions on the running server
 // (../world/README.md, "Identity": /coop/owner/...), under every policy. His launcher's "Server owner" window lists the
 // players and what waits, and makes those calls: members, removing all of a player's objects, the review queue and
-// the rules. Portable (strand.h's transport), so the game-free tests run it against the built coop-world.
+// the rules. Portable (strand.h's transport), so the game-free tests run it against the built openstrand-server.
 #include "strand.h"
 #include "../world/json.h"
 namespace launcher::owner {

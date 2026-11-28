@@ -19,7 +19,7 @@ int main(int argc,char** argv) {
     check(!module_allowed(c,L"c:\\windows\\system32\\junction\\x.dll",false));
     {
         auto release=c;
-        release.instance=L"c:\\users\\p\\local\\deathstrandingcoop";
+        release.instance=L"c:\\users\\p\\local\\openstrand";
         release.release_game=L"c:\\steam\\steamapps\\common\\ds";
         check(module_allowed(release,L"c:\\steam\\steamapps\\common\\ds\\bink2w64.dll",true));
         check(!module_allowed(release,L"c:\\steam\\steamapps\\common\\ds\\bink2w64.dll",false));

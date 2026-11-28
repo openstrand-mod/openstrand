@@ -2,6 +2,7 @@
 #include "strand.h"
 #include "group_features.h"
 #include "jobs.h"
+#include <cctype>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -291,7 +292,7 @@ world::identity::Keys playerKeys(const std::filesystem::path& file) {
     }
 #endif
     auto k=id::makeKeys();
-    atomicWrite(file,"# Death Stranding co-op player key: made once by this launcher, never sent anywhere. Keep it private;\n"
+    atomicWrite(file,"# OpenStrand player key: made once by this launcher, never sent anywhere. Keep it private;\n"
                      "# on a server that takes keys it is you. Deleting it makes you a new player there.\n"
                      "ed25519-seed "+id::hex(k.seed)+"\n");
     return k;
@@ -528,7 +529,7 @@ std::string redact(const std::string& in) {
 }
 std::string diagnostics(const std::filesystem::path& data,const std::string& header) {
     auto mod=data/"redirect-data"/"mod";auto proxy=data/"redirect-data";
-    std::string out="Death Stranding co-op diagnostics\n"+header;
+    std::string out="OpenStrand diagnostics\n"+header;
     if(out.back()!='\n')out+='\n';
     out+="data folder: "+data.string()+"\n\n== mod.json ==\n";
     {std::ifstream f(mod/"mod.json",std::ios::binary);std::string bytes((std::istreambuf_iterator<char>(f)),{});
@@ -560,8 +561,21 @@ std::string groupInvite(uint32_t secret,unsigned serverPort,const std::vector<ci
     for(size_t i=0;i<routes.size();++i)v.route[i]=routes[i];
     char code[CI_CODE_MAX];return ci_encode(&v,GroupPrefix,code,sizeof(code))?std::string(code):std::string();
 }
-int recognise(const std::string& text,cr_result& result,bool& group) {
+std::string handlerCode(const std::string& text) {
+    static const std::string scheme="openstrand://";
+    auto a=text.find_first_not_of(" \t\r\n");if(a==std::string::npos||text.find('#')!=std::string::npos)return text;
+    auto b=text.find_last_not_of(" \t\r\n");auto link=text.substr(a,b-a+1);
+    if(link.size()<=scheme.size())return text;
+    for(size_t i=0;i<scheme.size();++i)if(std::tolower(static_cast<unsigned char>(link[i]))!=scheme[i])return text;
+#ifdef MUTANT_OPENSTRAND_SCHEME
+    return text;
+#endif
+    auto code=link.substr(link.rfind('/')+1);
+    return code.empty()?text:code;
+}
+int recognise(const std::string& raw,cr_result& result,bool& group) {
     group=false;
+    auto text=handlerCode(raw);
     int kind=coop_recognise(text.data(),text.size(),Prefix,&result);
 #ifndef MUTANT_GROUP_INVITE_KIND
     // The kit says "an invite for another game" for the other prefix of this game: read it as what it is.

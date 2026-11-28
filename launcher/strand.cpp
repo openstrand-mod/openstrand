@@ -143,7 +143,7 @@ Transport transport(const Target& t,unsigned ms){
 const char* fetchText(Fetch f){
     switch(f){
     case Fetch::Ok:return "The server showed its rules.";
-    case Fetch::Old:return "This server does not show its rules (a coop-world from before the launcher could ask). It shares what every player builds with every player, and has no choices for you.";
+    case Fetch::Old:return "This server does not show its rules (an OpenStrand server from before the launcher could ask). It shares what every player builds with every player, and has no choices for you.";
     case Fetch::WrongKey:return "The server does not know this group's key. Ask the host for a new invite. Your game was not started.";
     case Fetch::Unreachable:return "The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again. Your game was not started.";
     default:return "The group's server answered in a form this launcher cannot read (another version?). Your game was not started.";
@@ -399,7 +399,7 @@ bool fetchMe(const Target& t,const Transport& send,Me& me,std::string& why){
 bool fetchMine(const Target& t,const Transport& send,std::vector<Object>& list,std::string& why){
     if(t.account.empty()){why="Your Steam account is not known yet. Start Steam, then try again.";return false;}
     Http h;if(!call(t,send,"GET",base(t)+"/coop/mine?player="+t.account,"",h)){why=fetchText(Fetch::Unreachable);return false;}
-    if(h.status==404){why="This server has no list of your objects (a coop-world from before the launcher could ask).";return false;}
+    if(h.status==404){why="This server has no list of your objects (an OpenStrand server from before the launcher could ask).";return false;}
     if(h.status!=200){why=message(h);return false;}
     try{
         auto v=json::parseFile(h.body,MaxAnswer);if(!v.get("objects").isArray())throw std::runtime_error("no list");
@@ -438,7 +438,7 @@ bool readFriends(const std::string& body,Friends& out){
 bool fetchFriends(const Target& t,const Transport& send,Friends& out,std::string& why){
     if(t.account.empty()){why="Your Steam account is not known yet. Start Steam, then try again.";return false;}
     Http h;if(!call(t,send,"GET",base(t)+"/coop/friends?player="+t.account,"",h)){why=fetchText(Fetch::Unreachable);return false;}
-    if(h.status==404){why="This server has no friend lists (a coop-world from before them).";return false;}
+    if(h.status==404){why="This server has no friend lists (an OpenStrand server from before them).";return false;}
     if(h.status!=200){why=message(h);return false;}
     if(!readFriends(h.body,out)){why=fetchText(Fetch::Bad);return false;}
     return true;
@@ -450,7 +450,7 @@ bool changeFriends(const Target& t,const Transport& send,const std::vector<std::
     if(!remove.empty()){json::Value r=json::Value::array();for(auto& x:remove)r.push(x);body.set("remove",r);}
     if(!show.empty())body.set("show_others",show);
     Http h;if(!call(t,send,"POST",base(t)+"/coop/friends",body.dump(),h)){why=fetchText(Fetch::Unreachable);return false;}
-    if(h.status==404){why="This server has no friend lists (a coop-world from before them).";return false;}
+    if(h.status==404){why="This server has no friend lists (an OpenStrand server from before them).";return false;}
     if(h.status!=200){why=message(h);return false;}
     if(!readFriends(h.body,out)){why=fetchText(Fetch::Bad);return false;}
     return true;
@@ -491,7 +491,7 @@ bool makeCollection(const Target& t,const Transport& send,const std::vector<std:
     if(!name.empty())body.set("name",name);
     if(!t.sign&&relayId)body.set("relay_id",std::to_string(relayId));
     Http h;if(!call(t,send,"POST",base(t)+"/coop/collection",body.dump(),h)){why=fetchText(Fetch::Unreachable);return false;}
-    if(h.status==404&&h.body.find("not found")!=std::string::npos){why="This server makes no collections (a coop-world from before them).";return false;}
+    if(h.status==404&&h.body.find("not found")!=std::string::npos){why="This server makes no collections (an OpenStrand server from before them).";return false;}
     if(h.status!=200){why="Refused: "+message(h)+".";return false;}
     try{
         auto v=json::parseFile(h.body,MaxAnswer);Made m;m.text=v.get("collection").string();m.count=v.get("count").integer();
@@ -508,7 +508,7 @@ bool importCollection(const Target& t,const Transport& send,const std::string& t
     json::Value body=json::Value::object();body.set("player",t.account);body.set("collection",checked);body.set("place",place);
     if(!t.sign&&relayId)body.set("relay_id",std::to_string(relayId));
     Http h;if(!call(t,send,"POST",base(t)+"/coop/import",body.dump(),h)){why=fetchText(Fetch::Unreachable);return false;}
-    if(h.status==404&&h.body.find("not found")!=std::string::npos){why="This server takes no collections (a coop-world from before them).";return false;}
+    if(h.status==404&&h.body.find("not found")!=std::string::npos){why="This server takes no collections (an OpenStrand server from before them).";return false;}
     if(h.status!=200){why="Refused: "+message(h)+".";return false;}
     try{
         auto v=json::parseFile(h.body,MaxAnswer);Imported m;

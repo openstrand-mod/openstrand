@@ -11,12 +11,12 @@ issues for the current alpha are listed in [README.md](../../README.md#known-iss
 1. Press **F2** in the game when a problem happens. This writes a numbered `BUGMARK` line into your log, saves the
    previous 60 s in a flight file, and (in group play) sends the same mark number to nearby players and the server log.
    One press every 2 s counts, up to 30 per hour.
-2. In the launcher, open **About**, **Send diagnostics** (or run `deathstranding-coop.exe --diagnostics-zip`).
+2. In the launcher, open **About**, **Send diagnostics** (or run `openstrand.exe --diagnostics-zip`).
 3. Wait for the zip to finish (if it takes longer than 2 minutes, the launcher reports that it is still working; check
-   your Desktop once it completes). The launcher saves `Desktop\DeathStrandingCoop-diagnostics-<UTC>.zip` and selects
+   your Desktop once it completes). The launcher saves `Desktop\OpenStrand-diagnostics-<UTC>.zip` and selects
    it in Explorer. Nothing is uploaded automatically.
 4. Review the zip if you wish, then attach it to a report using the
-   [bug form](https://github.com/TommoDotCommo/death-stranding-coop/issues/new/choose), stating what you did, what you
+   [bug form](https://github.com/openstrand-mod/openstrand/issues/new/choose), stating what you did, what you
    expected and what happened.
 
 ### What the diagnostics zip contains
@@ -48,6 +48,17 @@ python3 tools/diag_report.py logs --raw --json
 - Exit codes: `0` clean, `1` manifest, chain or collection problem, `2` unreadable or malformed input.
 
 Full reader options and limits are in [Release packaging and tools](../reference/release.md#diagnostics-reader).
+
+## The launcher cannot move the data folder
+
+The first start after the rename from Death Stranding Co-op moves `%LOCALAPPDATA%\DeathStrandingCoop\` to
+`%LOCALAPPDATA%\OpenStrand\` ([install.md](install.md#renamed-from-death-stranding-co-op)).
+
+- "cannot while the game, the earlier co-op launcher or its server is running": close `ds.exe`,
+  `deathstranding-coop.exe` and `coop-world.exe` (Task Manager), then start the launcher again.
+- "These stayed in `%LOCALAPPDATA%\DeathStrandingCoop`": those files exist in both folders. The launcher kept the
+  ones in `%LOCALAPPDATA%\OpenStrand\`; compare the two and move what you need by hand.
+- "is a link or not a folder": the launcher does not follow links. Move the contents by hand.
 
 ## Other programs in the game
 

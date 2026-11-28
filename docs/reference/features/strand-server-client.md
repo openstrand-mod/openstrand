@@ -41,7 +41,7 @@ The game's own, through the server.
 What a player leaves in a facility's shared locker reaches the other players at that facility through the game's own
 mission calls, which a signed-in game makes by itself: `addMissions` when cargo is left, `findMissions` when the porter
 arrives at a place (not when it walks about inside one) and every ten minutes, `setMissionProgress` when it is taken (`game_offsets.md`, "Shared lockers
-through the server"). `coop-world` answers them ([Shared lockers](../server-api.md#shared-lockers); its rule `lockers`), and the
+through the server"). `openstrand-server` answers them ([Shared lockers](../server-api.md#shared-lockers); its rule `lockers`), and the
 game itself puts a handed mission into that facility's shared locker. The mod adds no key and no code for it: group play
 already signs the game in (`online_server`). Cargo in a locker is in a carrier, not in the world, so `group_cargo` never
 shares it as cargo set down. If a live run shows that the game does not do one of these steps by itself, the mod would
@@ -153,7 +153,7 @@ every group config that has a notice token, so his choice on that server alone d
 
 What is live and what is not:
 
-- **Live (2026-11-17, one game, Episode 3 save, signed in to `coop-world`):** the game's own retry. With the porter
+- **Live (2026-11-17, one game, Episode 3 save, signed in to `openstrand-server`):** the game's own retry. With the porter
   teleported within 15 m of one of the save's own 30 m bridges with no online id, the game sent `createObject` by
   itself within 40 s; the server stored it and the record then held the server's id (`game_offsets.md`, "Offering the
   player's existing strand"). The save had 30 own records, about half with an id of the original service.
@@ -204,7 +204,7 @@ that would not call the game; it is not used.
 
 A live run must check first: the log's `OFFER the game's upload call and re-create queue are this build's`; after the
 20 s, one `asked` line and, within seconds, its `uploaded` line with the server storing the object under that player
-(`coop-world`'s log: `object ... type ... by ...`); that the game keeps running and the porter's world is unchanged;
+(`openstrand-server`'s log: `object ... type ... by ...`); that the game keeps running and the porter's world is unchanged;
 then the records one by one (about 15 without an id on the Episode 3 save) and the re-creates (the server's log shows
 the original id kept); and `mod_status` `offer_strand` against the log.
 

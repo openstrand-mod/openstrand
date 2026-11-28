@@ -1,6 +1,6 @@
 # Server administration and dashboard
 
-How to administer a running or stopped OpenStrand server (`coop-world`), use the live web dashboard, configure player
+How to administer a running or stopped OpenStrand server (`openstrand-server`), use the live web dashboard, configure player
 statistics and rankings, and manage logs and crash dumps. For server hosts.
 
 - [Running vs stopped administration](#running-vs-stopped-administration)
@@ -17,16 +17,16 @@ Choose the method that matches how the server runs:
 | Situation | Method |
 |---|---|
 | Running on the host PC via the launcher | Launcher **Server owner** window |
-| Running on a remote Linux server | `coop-world call` over SSH, or `deploy/vps/admin.sh` |
-| Stopped server (local or remote) | `coop-world` commands on `world.json` |
+| Running on a remote Linux server | `openstrand-server call` over SSH, or `deploy/vps/admin.sh` |
+| Stopped server (local or remote) | `openstrand-server` commands on `world.json` |
 
 - **Server owner window:** sends signed `/coop/owner/*` calls with the host's `player.key`.
-- **`coop-world call`:** `coop-world call --key owner.key --port PORT [--prefix SECRET] GET|POST CALL [BODY]`, run on
+- **`openstrand-server call`:** `openstrand-server call --key owner.key --port PORT [--prefix SECRET] GET|POST CALL [BODY]`, run on
   the server itself; it calls the server on 127.0.0.1 only.
 - **Commands on a stopped world:** `policy`, `player-set`, `offer`, `review`, `withdraw`, `players`, `remove-player`,
   `export`, `import`, `origins`, `forget`.
 
-Never run offline CLI commands on `world.json` while a `coop-world` process has the file open: the running server
+Never run offline CLI commands on `world.json` while an `openstrand-server` process has the file open: the running server
 rewrites `world.json` after every change and will overwrite offline edits.
 
 ## Owner actions
@@ -63,13 +63,13 @@ Access is controlled by the policy setting `dashboard=owner|players|off` (defaul
   public key alone is not a password):
 
 ```sh
-coop-world call --key owner.key --port 8089 --prefix SECRET POST dashboard-token
+openstrand-server call --key owner.key --port 8089 --prefix SECRET POST dashboard-token
 ```
 
   Paste the returned `token` into the page's password field and choose **Connect**. Scripts can also call
   `GET .../coop/dashboard` directly with a signed owner request.
 - **Player access (`dashboard=players`):** registered players can mint a browser token with a signed
-  `POST .../coop/dashboard-token` (`coop-world call --key player.key ...`), or read `GET .../coop/dashboard` with their
+  `POST .../coop/dashboard-token` (`openstrand-server call --key player.key ...`), or read `GET .../coop/dashboard` with their
   game's notice token in `X-Coop-Token`. Under `identity=none`, anyone with the group prefix can request a notice token
   for any player; use `identity=keys` when individual access matters.
 
@@ -112,7 +112,7 @@ page). Visibility is controlled by `stats`:
 - `stats=own` (default in `solo` and `public`): returns empty leaderboards and rank `0`, revealing only the asking
   player's own totals.
 
-Change with `coop-world policy --data world.json --set stats=own` or `POST .../coop/owner/policy`.
+Change with `openstrand-server policy --data world.json --set stats=own` or `POST .../coop/owner/policy`.
 
 Tracked counters (`world/stats.h`): `orders_taken`, `deliveries`, `units_delivered`, `structures_built`, `level_1`,
 `level_2`, `level_3`, `likes_given`, `likes_received`, `road_materials`, `cargo_set_down`, `cargo_taken`,
@@ -141,8 +141,8 @@ Exact payloads and limits are in [Server API and relay reference](../reference/s
 
 ## Logs and session diagnostics
 
-- **Session logs:** written in UTF-8 to `%LOCALAPPDATA%\DeathStrandingCoop\logs\` on Windows, or
-  `$XDG_STATE_HOME/DeathStrandingCoop/logs` (`~/.local/state/DeathStrandingCoop/logs` if unset) on Linux.
+- **Session logs:** written in UTF-8 to `%LOCALAPPDATA%\OpenStrand\logs\` on Windows, or
+  `$XDG_STATE_HOME/OpenStrand/logs` (`~/.local/state/OpenStrand/logs` if unset) on Linux.
   `--max-log-mb N` sets the startup pruning budget (5–2000 MB, default `200`). See [common/README.md](../../common/README.md).
 - **Event log (`--log FILE`):** writes server, chat and relay events. Text chat lines are written here so the owner can
   review what was said.
@@ -156,5 +156,5 @@ bugmark 1048577 from 0000000000000001 (Ann) at 1794945178124
   Fields: mark number, sender's 16-hex-digit relay ID, display name from `HELLO`, and server UTC time in milliseconds.
 - **Call trace (`--trace FILE`):** logs HTTP calls and bodies for debugging. Keep private (bodies can list Steam friend
   IDs). Sign-in tickets, Steam tickets, token responses and header tokens are redacted.
-- **Crash dumps (Windows):** unhandled exceptions in `coop-world.exe` write a crash marker and a small minidump beside
+- **Crash dumps (Windows):** unhandled exceptions in `openstrand-server.exe` write a crash marker and a small minidump beside
   the session logs.
