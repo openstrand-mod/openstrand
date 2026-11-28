@@ -1,7 +1,5 @@
 # OpenStrand
 
-[![CI](https://github.com/openstrand-mod/openstrand/actions/workflows/ci.yml/badge.svg)](https://github.com/openstrand-mod/openstrand/actions/workflows/ci.yml)
-
 OpenStrand is a co-op and shared-world mod for DEATH STRANDING DIRECTOR'S CUT on PC (Steam, build 13300582). Players
 who meet in the world see each other and play together, on a server the players run themselves. It is for players,
 testers, server hosts and contributors.
