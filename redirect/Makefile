@@ -111,7 +111,7 @@ module-hold-test: module_hold.h module_hold_test.cpp | build
 # (no proxy, and a mutant with broken forwarding) must fail the same fixture.
 avrt-proxy-test: build/avrt.dll build/mutant-avrt-forward-broken.dll build/proxy_fixture.exe
 	python3 -B -m unittest -q test_gen_proxy_stubs
-	@if ! ./build/proxy_fixture.exe >/dev/null 2>&1 && test $$? -eq 126; then echo "avrt-proxy-test: no Windows interop, skipped"; exit 0; fi; \
+	@./build/proxy_fixture.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "avrt-proxy-test: no Windows interop, skipped"; exit 0; fi; \
 	 w=$$(wslpath "$$(cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')") && \
 	 python3 -B test_proxy_windows.py --work-dir "$$w" --fixture build/proxy_fixture.exe --proxy build/avrt.dll --mutant build/mutant-avrt-forward-broken.dll >build/avrt-proxy-test.log || { cat build/avrt-proxy-test.log; exit 1; }
 .PHONY: avrt-proxy-test
