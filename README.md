@@ -1,5 +1,6 @@
 <h1 align="center">
-  <img alt="OpenStrand" src="docs/assets/openstrand-banner.png" width="640">
+  <img alt="OpenStrand" src="docs/assets/openstrand-logo-dark.png#gh-light-mode-only" width="440">
+  <img alt="OpenStrand" src="docs/assets/openstrand-logo-white.png#gh-dark-mode-only" width="440">
 </h1>
 
 <p align="center"><b>Co-op and shared-world play for DEATH STRANDING DIRECTOR'S CUT on PC</b></p>
