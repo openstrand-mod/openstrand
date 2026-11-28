@@ -1,0 +1,47 @@
+name: Feature request
+description: Something OpenStrand should do that it does not do yet.
+labels: ["type:feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [roadmap](https://github.com/openstrand-mod/openstrand/blob/main/docs/ROADMAP.md) and the
+        [list of open tasks](https://github.com/openstrand-mod/openstrand/blob/main/docs/TASKS.md) first: it may be
+        planned already. One idea per request.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      options:
+        - "Story mode (shared playthrough or side by side)"
+        - "Post-story mode (Strandbox, jobs, traps, convoys, races, hostile mode)"
+        - "Foundation (server, OpenStrand link, launcher, Setup, relay)"
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: What you want to do
+      description: Describe it from the player's or host's side. What would you do in the game or the launcher?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What it makes possible, or what is hard or impossible today.
+    validations:
+      required: true
+  - type: textarea
+    id: other
+    attributes:
+      label: Other ways
+      description: Workarounds you use today, or other ways it could work.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Helping
+      options:
+        - label: I can test it when it is built
+        - label: I can work on it (see CONTRIBUTING.md)

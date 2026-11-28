@@ -1,1 +1,12 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
+# Discord: link coming soon. Add it as a contact link here when the server exists.
+contact_links:
+  - name: Security problem
+    url: https://github.com/openstrand-mod/openstrand/security/policy
+    about: Report vulnerabilities privately, as the security policy describes. Never in a public issue.
+  - name: Tester guide
+    url: https://github.com/openstrand-mod/openstrand/blob/main/docs/players/testers.md
+    about: How to install the alpha, join a server and report a problem.
+  - name: Contributing
+    url: https://github.com/openstrand-mod/openstrand/blob/main/CONTRIBUTING.md
+    about: How to build, test and send a pull request.

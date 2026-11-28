@@ -1,14 +1,16 @@
 name: Bug report
-description: Something broke, crashed or looked wrong while playing, or Setup did not work.
-labels: [bug]
+description: Something broke, crashed or looked wrong while playing, or Setup or the launcher did not work.
+labels: ["type:bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for testing! Press **F2** in the game the moment something goes wrong: it marks that moment in the
-        co-op log. Then, in the co-op launcher: **About > Send diagnostics**. It writes
-        `DeathStrandingCoop-diagnostics-<time>.zip` to your Desktop with user and computer names, addresses and
-        Steam ids taken out. Look inside before you attach it.
+        Press **F2** in the game the moment something goes wrong: it marks that moment in the logs. Then, in the
+        OpenStrand launcher: **About > Send diagnostics**. It writes `OpenStrand-diagnostics-<time>.zip` to your
+        Desktop with user and computer names, addresses and Steam ids taken out. Look inside before you attach it.
+
+        A security problem goes to the [security policy](https://github.com/openstrand-mod/openstrand/security/policy),
+        not here. One problem per report.
   - type: textarea
     id: what
     attributes:
@@ -24,7 +26,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Mod version
+      label: OpenStrand version
       description: In the launcher's About tab (or Setup's title bar).
       placeholder: e.g. v0.1.0-alpha.1
     validations:
@@ -33,19 +35,42 @@ body:
     id: where
     attributes:
       label: Where it went wrong
-      options: [Setup (install, update or uninstall), the launcher, starting the game, in the game, leaving or after the game]
+      options:
+        - Setup (install, update or uninstall)
+        - The launcher
+        - Starting the game
+        - In the game
+        - Leaving or after the game
+        - The OpenStrand server
     validations:
       required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: What you were playing
+      options:
+        - "Story mode: shared playthrough"
+        - "Story mode: side by side (own saves)"
+        - "Post-story: Strandbox, jobs, convoys, races"
+        - Hosting or running a server
+        - Playing solo
+        - Not playing yet (Setup or launcher)
   - type: dropdown
     id: role
     attributes:
       label: You were
-      options: [hosting the group's server, joining a group, hosting a two-player lobby, joining a two-player lobby, playing solo, not playing yet (Setup)]
+      options:
+        - Hosting the group's server from the launcher
+        - Joining a group
+        - Running a server on a rented machine
+        - Hosting a two-player lobby (legacy)
+        - Joining a two-player lobby (legacy)
+        - Playing solo
   - type: input
     id: players
     attributes:
       label: Players and connection
-      placeholder: e.g. 3 players, server on a VPS, two of us on Wi-Fi
+      placeholder: e.g. 3 players, server on a rented machine, two of us on Wi-Fi
   - type: input
     id: story
     attributes:
@@ -61,8 +86,8 @@ body:
     attributes:
       label: Diagnostics zip and screenshots
       description: |
-        Drag the `DeathStrandingCoop-diagnostics-...zip` from your Desktop here, plus any screenshots. If the launcher
-        does not start, run `deathstranding-coop.exe --diagnostics` from `%LOCALAPPDATA%\DeathStrandingCoop\app`.
-        For a Setup problem, copy the text Setup showed.
+        Drag the `OpenStrand-diagnostics-...zip` from your Desktop here, plus any screenshots. If the launcher does
+        not start, run `openstrand.exe --diagnostics` from `%LOCALAPPDATA%\OpenStrand\app`. For a Setup problem,
+        copy the text Setup showed.
     validations:
       required: true

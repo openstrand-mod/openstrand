@@ -1,0 +1,181 @@
+# Contributing to OpenStrand
+
+How to contribute code, documentation, game research and test results to OpenStrand, and the rules a contribution
+must follow. For contributors and testers. The rules for coding agents and the full project rules are in
+[AGENTS.md](AGENTS.md); behaviour in the project is covered by the [Code of Conduct](CODE_OF_CONDUCT.md); security
+problems go privately to the [security policy](SECURITY.md), never into a public issue.
+
+Discord: link coming soon.
+
+- [What OpenStrand is made of](#what-openstrand-is-made-of)
+- [Where the work is](#where-the-work-is)
+- [Building and testing without the game](#building-and-testing-without-the-game)
+- [Rules for code](#rules-for-code)
+- [Documentation](#documentation)
+- [Branches and pull requests](#branches-and-pull-requests)
+- [What needs the game](#what-needs-the-game)
+- [Contributing test results](#contributing-test-results)
+- [Reverse-engineering contributions](#reverse-engineering-contributions)
+- [Licensing and what may not be contributed](#licensing-and-what-may-not-be-contributed)
+- [Good first issues](#good-first-issues)
+
+## What OpenStrand is made of
+
+OpenStrand has two modes of play and the foundation both stand on.
+
+- **Story mode**: playing the game's story together. Two variants are open: a *shared playthrough*, where the
+  players progress one story, and *side by side*, where each keeps their own save and they play through it together.
+  Code: `mod/`, `core/`.
+- **Post-story mode**: free open-world play apart from the story. Its main feature today is Strandbox, the in-game
+  job editor: jobs, boss and MULE traps, convoys, races, hostile mode, any enemy spawned at will. Code: `mod/`,
+  `world/`, `launcher/`.
+- **Foundation**: the OpenStrand server and its relay, the OpenStrand link, the launcher, Setup and the player proxy.
+  Code: `world/`, `launcher/`, `dist/`, `install/`, `redirect/`, `core/`.
+
+Labels on issues and pull requests use the same three parts: `part:story`, `part:post-story`, `part:foundation`. The
+terms are defined in [docs/GLOSSARY.md](docs/GLOSSARY.md); how the code fits together is in
+[docs/contributing/architecture.md](docs/contributing/architecture.md).
+
+## Where the work is
+
+- [docs/TASKS.md](docs/TASKS.md): the list of open tasks for contributors and testers, by part, each with an id.
+  Name the id in your pull request or test result.
+- [STATUS.md](STATUS.md): the status of every feature (Supported, Experimental, In development, Planned, Legacy) and
+  the date of its latest live check. It also holds the entity grid (which game entities work with several players)
+  and the story grid (which stretches of the story have been played together).
+- [docs/ROADMAP.md](docs/ROADMAP.md): direction and plans.
+- Issues labelled `good first issue` or `help wanted`.
+
+STATUS.md and docs/TASKS.md are generated from the data files in `docs/status/` by `tools/status.py`. Change the
+data file, run the tool, and commit both.
+
+Before starting on something large, comment on its issue or open one, so that two people do not build the same thing.
+
+## Building and testing without the game
+
+The game is not needed to build OpenStrand or to run its tests. The supported build host is Linux.
+
+On Debian or Ubuntu:
+
+```sh
+sudo apt-get install g++ mingw-w64 python3 make git
+git clone https://github.com/cranebeaker/coop-anything.git    # next to your OpenStrand checkout
+cd openstrand
+make test    # every game-free test and mutant
+make all     # the Windows binaries: proxy, mod, probes, launcher, server
+```
+
+The core's tests use the fuzzer of the [coop-anything](https://github.com/cranebeaker/coop-anything) playbook. The
+Makefile finds a checkout named `coop-anything` next to this repository's main checkout; elsewhere, pass its absolute
+path: `make test HUB=/path/to/coop-anything`.
+
+`make test` runs five groups in turn, which can also be run on their own: `make test-base` (tools, common, proxy,
+Setup), `test-core`, `test-mod`, `test-launcher` and `test-world`. It compiles and runs many mutant builds side by
+side, one per CPU. On a machine with little memory, limit
+them: `MUTANT_JOBS=2 make test`. A full run with a warm compiler cache takes a few minutes; the first run takes
+longer. The Makefiles compile through `tools/objcache.py`, which keeps objects in `~/.cache` so a rebuild compiles only
+what changed (`make OBJCACHE= ...` compiles directly).
+
+Some tests start Windows programs (the proxy fixture, crash recorder, import-table and module tests). They run under
+WSL with Windows interop and are skipped elsewhere, so a plain Linux run, including CI, does not cover them.
+
+On Windows, MSYS2 with `mingw-w64-x86_64-gcc`, `make` and `python` builds `make all`. Run the test suites one folder at a
+time there (`make -C world test`). Other compiler names can be set with `MINGW=...` and `WINDRES=...`.
+
+## Rules for code
+
+- **Every protection has a mutant.** A check that refuses bad input, guards a limit or keeps players apart gets a
+  deliberately broken build (a macro named `MUTANT_*` or `MOD_MUTANT_*`) that its test must fail. A test that cannot
+  fail proves nothing. Add new mutants to an existing runner or use `mod/mutants.py`, so they run side by side.
+- **`make test` stays green**, and `make all` builds without warnings (the Makefiles use `-Werror`).
+- **Wire identity.** The sources listed in `mod/build_id.py` define the identity two games compare. After changing
+  one, run `python3 mod/build_id.py --write` deliberately and commit the result; `make test` fails until you do.
+- **Network policy.** A modded game never contacts the publisher's online service. Do not weaken
+  `redirect/network_policy.h` or its defaults.
+- **No input through the desktop.** Live tests drive the game through the mod's `pad.script` and test commands, never
+  through `SendInput` or focus changes.
+- Report only checks that actually ran. Write "unknown" rather than guess.
+
+The full list, with the reasons, is in [AGENTS.md](AGENTS.md).
+
+## Documentation
+
+Every Markdown file follows [docs/STYLE.md](docs/STYLE.md): the first paragraph says what the document is and who it
+is for; facts and instructions only; the status terms and ISO dates; evidence of live runs in
+[docs/VERIFICATION.md](docs/VERIFICATION.md), not in feature descriptions. Run the link check in
+[STYLE.md](docs/STYLE.md#checklist) before committing. A change that alters behaviour updates the document that
+describes it in the same pull request.
+
+## Branches and pull requests
+
+1. Fork the repository and create a branch from `main` (`fix/relay-timeout`, `feat/trap-options`, `docs/hosting`).
+2. Keep a pull request to one subject. Commit messages start with the area: `Relay: ...`, `Launcher: ...`,
+   `Docs: ...`.
+3. Run `make test`, `make all` and the docs link check locally.
+4. Open the pull request against `main` and fill in the template: the part, the checks you ran, any live evidence.
+5. CI runs `make test`, `make all` and the link check. It must pass before a maintainer reviews.
+6. A maintainer reviews and merges. Work that needs a live check can merge with the status In development; its
+   status changes once a maintainer or tester has verified it in the game.
+
+## What needs the game
+
+| You can verify without the game | Needs a live check |
+|---|---|
+| The core protocol, the relay envelope, the server and the OpenStrand link | Anything that reads or writes game memory for the first time |
+| Launcher and Setup logic, the install layout, diagnostics redaction | New addresses, layouts or game functions |
+| The proxy's network, file and module policies | What players see: bodies, animations, structures, enemies |
+| The mod against fake memory and the fake world (`mod/fake_memory.h`) | Two PCs on real networks, long sessions, many players |
+| Every mutant | Performance in the game |
+
+A contributor without the game can build, test and submit everything in the left column. Changes in the right column
+are verified by a maintainer in a disposable copy of the game or by testers with a release, and recorded in
+[docs/VERIFICATION.md](docs/VERIFICATION.md). Say in the pull request what still needs a live check.
+
+If you own the game and test live yourself: use a disposable copy of the game folder, never your real saves, keep the
+network policy on `enforce`, and attach the evidence (values read from the process, the mod's log, the server's
+records), not screenshots alone.
+
+## Contributing test results
+
+Testers report with the issue forms:
+
+- **Test result**: one feature or task from [docs/TASKS.md](docs/TASKS.md) tried, with the version, the mode (story
+  shared, story side by side, post-story, server hosting), the setup and the result (pass, partly, fail). Attach the
+  diagnostics zip (`OpenStrand-diagnostics-<time>.zip`, from the launcher's **About**, **Send diagnostics**).
+- **Bug report**: something broke. Press **F2** in the game when it happens, then attach the diagnostics zip.
+- **Playtest report**: how a whole session went, including what worked.
+
+A pass is as useful as a failure. The tester guide is [docs/players/testers.md](docs/players/testers.md).
+
+## Reverse-engineering contributions
+
+- [mod/game_offsets.md](mod/game_offsets.md) is the research record for the supported build: addresses, object
+  layouts, game functions and the method. Every fact carries an evidence marker (static, live, **UNVERIFIED**,
+  Unknown) as defined at the top of that file. About 240 source comments cite its section titles: change a title
+  only together with the comments that cite it.
+- [research/](research/) holds write-ups of open questions (for example multi-Sam targeting or spawning bosses)
+  before they become code.
+- Write addresses, layouts and method, not game content: no copied game code, assets, text or data.
+- Static findings are welcome without the game. Mark them static or **UNVERIFIED** until a live run confirms them.
+
+## Licensing and what may not be contributed
+
+- OpenStrand is under the [MIT license](LICENSE). By submitting a contribution you agree that it is licensed under
+  MIT, and you confirm that you have the right to submit it.
+- No game files, assets, saves, logs, memory dumps or crash dumps, in commits, issues or pull requests. Diagnostics
+  zips go only into issues, and only after you have looked inside.
+- No code from GPL or other copyleft projects, including other mods and servers for the game, even with changes.
+  Read their documentation, not their code, when you work on the same problem.
+- Third-party code only under a licence compatible with MIT, kept unchanged in `vendor/` with its notice.
+- No DRM bypass, Steam emulator or anything that avoids game ownership.
+
+## Good first issues
+
+Issues labelled `good first issue` are small and need no game. Typical ones:
+
+- moving a document into the layout planned in [docs/STYLE.md](docs/STYLE.md#information-architecture-stage-2);
+- a missing game-free test or mutant for an existing check;
+- launcher text, error messages and the tester guide;
+- a server option that is documented but has no test.
+
+Ask in the issue if anything is unclear.
