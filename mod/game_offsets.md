@@ -12463,7 +12463,7 @@ has none. Shell launchers and airplanes: no weapon id is read by the actor code 
   collection four levels down in the same file, so `humanloaded cliff` registers them from the file (no stand-in);
   `0x4c`'s entity resource is the object of `ds/entities/weapons/cliff_rifle` `73c4dd2a…`, now streamed beside the
   area file (`knownFiles(cliff)`); `0x5b`'s is `22a16178…` (its file not named by the read).
-- `humanloaded` walks eight nested levels (since `097cddb`) and, when the files hold several Cliff locators with a
+- `humanloaded` walks eight nested levels (since `515e26f`) and, when the files hold several Cliff locators with a
   config, takes the one the read named (`KindInfo::locatorUuid`). WW2 and Vietnam Cliff: the same layout is expected;
   their locator UUIDs and rifle files are not read.
 
