@@ -337,8 +337,9 @@ package to `%LOCALAPPDATA%\OpenStrand\app\`. Release version comes from `VERSION
   ASCII-only.
 - **Protocol handler and join page:** `openstrand.exe --register-protocol` writes `HKCU` only, quoting the
   launcher path and URI separately. Web invites point to
-  `https://openstrand-mod.github.io/openstrand/join/#DS-...` (`docs/join/index.html`, which requires hosting
-  to open in a browser; pasting the URL or code into the launcher works offline).
+  `https://openstrand-mod.github.io/openstrand/join/#DS-...` (pasting the URL or code into the launcher works
+  offline). The page's source is `docs/join/index.html`; GitHub Pages publishes a copy from the `gh-pages` branch,
+  so a change to the page is copied there by hand and pushes to `main` never rebuild the site.
 
 ## Test saves pack format and CLI
 
