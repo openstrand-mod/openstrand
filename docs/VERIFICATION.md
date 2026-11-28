@@ -22,7 +22,8 @@ Each feature has one section, linked from its STATUS row. A new check adds a par
 - Date in ISO form (YYYY-MM-DD). Say whether the check was live (the real game) or game-free.
 - Name the setup: one copy and a stand-in, two copies on one PC, two PCs, a rented server.
 - State what was read and where it came from. Write "unknown" for what was not checked.
-- Then update the feature's row in STATUS.md: its status and its **Verified live** date.
+- Then update the feature's entry in [status/features.toml](status/README.md) (its `status`, `verified` and `record`)
+  and run `make status`, which rewrites its row in STATUS.md.
 
 Entries marked **reported check** are written from a run's reported result. What was read back, and the save used,
 are unknown unless the entry states them.
