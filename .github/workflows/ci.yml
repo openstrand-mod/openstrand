@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Link check from docs/STYLE.md
         run: |
           awk '/^python3 - <<.EOF.$/{f=1;next} /^EOF$/{f=0} f' docs/STYLE.md > "$RUNNER_TEMP/linkcheck.py"
@@ -60,10 +60,10 @@ jobs:
           - { target: test-world, shard: "" }
           - { target: all, shard: "" }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: openstrand
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ${{ env.HUB_REPOSITORY }}
           ref: ${{ env.HUB_REF }}
@@ -79,7 +79,7 @@ jobs:
           echo "HUB=$GITHUB_WORKSPACE/coop-anything" >> "$GITHUB_ENV"
           echo "OBJCACHE_DIR=$HOME/.cache/openstrand-objcache" >> "$GITHUB_ENV"
           echo "CACHE_NAME=${{ matrix.target }}-${{ matrix.shard }}" | tr '/' '-' >> "$GITHUB_ENV"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/openstrand-objcache
           key: objcache-${{ env.CACHE_NAME }}-${{ github.sha }}
