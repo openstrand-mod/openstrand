@@ -15,7 +15,7 @@ code changes and no game launch were performed for this document.
 **Evidence tags used throughout:**
 - **Live-verified**: observed in a running copy of build 13300582 (`STATUS.md`, `mod/game_offsets.md`).
 - **Static-verified**: machine code or reflection metadata read in pinned `ds.exe`, not yet confirmed live.
-- **Game-free**: implemented and tested with fake memory, `coop-world`, and mutants; not run live.
+- **Game-free**: implemented and tested with fake memory, `openstrand-server`, and mutants; not run live.
 - **Unknown / Unverified**: not yet established statically or live; requires targeted RE or live probing before
   coding.
 
@@ -59,7 +59,7 @@ touches `SkinnedModel`, but no damage handler exists on the entity). Therefore, 
 
 1. **Attacker** detects a local attack (mirrored animation controls, equipped weapon, or thrown case) and tests
    geometry against shown target bodies' transforms.
-2. **Relay (`coop-world`)** verifies server policy (`pvp`), mutual opt-in / shared job membership, visibility
+2. **Relay (`openstrand-server`)** verifies server policy (`pvp`), mutual opt-in / shared job membership, visibility
    (`show_others`), per-weapon reach from the server's own relay positions, and rate limits; forwards a targeted hit
    message with the server's record of the sender ID (anti-spoofing).
 3. **Victim's game** enforces its own local gate (local opt-in, not in cutscene/loading/Photo Mode/safe
@@ -136,7 +136,7 @@ cooperatively OR competitively.
 ### 3.2 Timing & Server Validation (Anti-Cheat Basics)
 
 `mod/route.h` `route::verify(route, track)` (**game-free**, 31 mutants) already replays `DST1-` tracks (2 s sample
-spacing, 0.5 m ground / 1 m height quantisation) on `coop-world` before recording a board result:
+spacing, 0.5 m ground / 1 m height quantisation) on `openstrand-server` before recording a board result:
 - **Already enforced:** start/finish zone membership, flat corridor width + grace window, monotonic arc-length
   progress (60 m lookahead, 2 m finish slack), teleport jumps (>25 m in <0.5 s or >60 m/s over ≥1 s), on-foot speed
   cap (>15 m/s over ≥2 s with `noVehicles`), vehicle flag, time limit, and claimed time within `ClaimSlackMs` (3 s)
@@ -144,7 +144,7 @@ spacing, 0.5 m ground / 1 m height quantisation) on `coop-world` before recordin
 - **Additions needed for competitive races:**
   1. **Ordered checkpoints (`DSR2-` or route extension):** Intermediate checkpoint circles along the route so wide
      corridors and mountain switchbacks cannot be cut.
-  2. **Server wall-clock cross-check:** When `coop-world` emits `RaceGo` (112), record `(raceId, challengeCrc,
+  2. **Server wall-clock cross-check:** When `openstrand-server` emits `RaceGo` (112), record `(raceId, challengeCrc,
      startServerMs, entrants)` in memory; reject any submission whose claimed `ms` is shorter than `(submitServerMs
      - startServerMs - slack)` or whose wall-clock pace disagrees with the track.
   3. **Rule-integrity separation:** Tag and segregate (or refuse on competitive boards) runs from servers with
