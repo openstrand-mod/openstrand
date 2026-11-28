@@ -1,0 +1,1030 @@
+#include "runtime.h"
+
+namespace mod_runtime {
+#ifndef _WIN32
+#pragma GCC visibility push(hidden)
+#endif
+    std::optional<std::vector<Runtime::LifeMember>> Runtime::lifeMembers(const mod::spawnreg::Group& g){
+        namespace lf=mod::spawnreg::life;std::vector<LifeMember> v;
+        const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!sampler)return std::nullopt;
+#ifndef MOD_FAKE_NETWORK
+        if(k->family==mod::spawnreg::Family::Mule){auto m=spawnMules.find(g.key);if(m==spawnMules.end())return std::nullopt;
+            for(const auto& b:m->second.batches)for(const auto& o:b.actors)v.push_back({o.id,o.actor,lf::Body::MuleClass});return v;}
+        if(k->family==mod::spawnreg::Family::Human){
+            if(g.p.kind.rfind("soldier",0)!=0)return std::nullopt;   // soldiers are MULE-class actors (MULE units); the rest have no life read
+            for(auto id:g.members)for(const auto& o:warriorMade.owned)if(uint64_t(o.id)==id)v.push_back({uint32_t(o.id),o.actor,lf::Body::MuleClass});
+            return v;}
+        if(k->family==mod::spawnreg::Family::Bt){
+            if(g.p.kind=="hands")return std::nullopt;
+            auto it=spawnBts.find(g.key);if(it==spawnBts.end())return std::nullopt;
+            for(const auto& o:it->second.owned())v.push_back({o.id,o.actor,o.kind==mod::btareas::Kind::Gazer?lf::Body::Gazer:lf::Body::Other});
+            if(v.empty())return std::nullopt;   // a BT area whose gazers have not come yet: the area alone is not beaten
+            return v;}
+#endif
+        return std::nullopt;}
+    mod::spawnreg::life::Read Runtime::lifeRead(const LifeMember& m,float* hp){
+        namespace sp=mod::spawners;namespace lf=mod::spawnreg::life;lf::Read r;
+        if(!sampler||!m.actor)return r;
+        uint8_t on=0;uint32_t now=0;
+        r.live=sampler->read(m.actor+sp::ActorLive,&on,1)&&on&&sampler->read(m.actor+8,&now,4)&&(now&sp::NoActor)==(m.id&sp::NoActor);
+        if(!r.live)return r;
+        if(m.body==lf::Body::MuleClass){r.read=sampler->read(m.actor+lf::MuleState,&r.state,4)&&sampler->read(m.actor+lf::MuleFlags,&r.flags,4);
+            if(hp)sampler->read(m.actor+mod::spawnreg::ActorLife,hp,4);}   // the unit config's life (shown by lifestate only)
+        else if(m.body==lf::Body::Gazer){r.read=sampler->read(m.actor+mod::spawnreg::GazerLife,&r.life,4)&&sampler->read(m.actor+lf::GazerFlags,&r.flags,4);if(hp)*hp=r.life;}
+        return r;}
+    std::optional<uint32_t> Runtime::standingOf(const mod::spawnreg::Group& g){
+        namespace lf=mod::spawnreg::life;const auto ms=lifeMembers(g);if(!ms)return std::nullopt;
+        if(lifeSeen.size()>64)for(auto it=lifeSeen.begin();it!=lifeSeen.end();){auto x=spawnReg.groups().find(it->first);
+            if(x==spawnReg.groups().end()||x->second.state!=mod::spawnreg::State::Alive)it=lifeSeen.erase(it);else ++it;}
+        auto& seen=lifeSeen[g.key];std::vector<lf::Life> lives;
+        for(const auto& m:*ms){bool was=seen.count(m.id)!=0;lives.push_back(lf::seenFirst(lf::classify(m.body,lifeRead(m)),was));if(was)seen.insert(m.id);}
+        return lf::standing(lives,lf::downCounts(g.p.options));}
+    void Runtime::spawnRegSetup(){
+        if(spawnRegReady)return;
+        spawnRegReady=true;namespace sr=mod::spawnreg;using R=sr::Result;
+        spawnReg.note=[this](const std::string& row){note(row.c_str());};
+        spawnFront.note=spawnReg.note;
+        spawnReg.slots=[this]()->int64_t{return sampler?mod::muleat::freeWeaponSlots(*sampler):-1;};
+        spawnReg.slotsText=[this]()->std::string{if(!sampler)return "weapon slots unreadable";const auto room=mod::muleat::poolRoom(*sampler);
+            return mod::weaponslots::text(mod::weaponslots::stats(*sampler))+"; MULE actor pool "+(room.free<0?std::string("unreadable"):std::to_string(room.free)+" free of "+std::to_string(room.count))+
+                " (every MULE, Demens and soldier actor takes one); object registry "+std::to_string(mod::muleat::registryRoom(*sampler).used)+" of "+std::to_string(mod::muleat::RegistryCapacity);};
+        using sr::releaseOnly;using sr::stillOwned;using sr::idsOf;using sr::newIds;
+#ifdef MOD_FAKE_NETWORK
+        // The fake world: every family places at once and keeps what it made until released.
+        for(auto f:{sr::Family::Boss,sr::Family::Human,sr::Family::Mule,sr::Family::Bt}){sr::Backend b;
+            b.place=[this](const sr::Group& g,std::vector<uint64_t>& m,std::string&){for(uint32_t i=0;i<g.p.count;++i)m.push_back(fakeSpawnNext++);return R::Ok;};
+            b.alive=[](const sr::Group& g){return uint32_t(g.members.size());};
+            b.release=[](const sr::Group&,std::string&){return R::Ok;};
+            spawnReg.backend(f,b);}
+#else
+        auto log=[this](const std::string& row){note(row.c_str());};
+        {   // Titans, whales, octopuses, quads: bossapi's Director (tickBosses steps it; its arena loads are its own), through
+            // its front door; the group's trap options as the Director's placement (bossplace.h, shared with the module).
+            mod::bossplace::Director d;
+            d.place=[this](const mod::bossapi::Placement& p,std::string& why){return bossFront.place(p,why);};
+            d.present=[this](uint32_t key){return bosses.present(key);};d.coming=[this](uint32_t key){return bosses.coming(key);};
+            d.release=[this](uint32_t key,std::string& why){return bossFront.release(key,why);};
+            d.refusedWhy=[this](uint32_t key){return bosses.refusedWhy(key);};
+            spawnReg.backend(sr::Family::Boss,mod::bossplace::backend(d));}
+        {   // Soldiers, Higgs, guns, launchers, planes: humanload's stream (pool N), then warriorat / higgsat / humanat.
+            namespace hl=mod::humanload;namespace sp=mod::spawners;sr::Backend b;b.pooled=true;
+            auto line=[this](const std::string& text){runHumanLoad(*hl::parse(text+" "+mod::runStamp(),mod::runStamp()),true);};
+            b.load=[this,line](const std::string& kind,uint32_t pool,std::string& why){
+                const auto k=hl::kindNamed(kind);if(!k){why="not a humanload kind";return R::Refused;}
+                if(humanLoads[humanIndex(*k)].active)return R::Ok;   // a load of the kind held already (the lab's): taken as it is
+                line("humanload "+kind+" pool "+std::to_string(std::min<uint32_t>(std::max<uint32_t>(pool,1),hl::PoolCeiling)));
+                if(!humanLoads[humanIndex(*k)].active){why="humanload refused (the mod log says why)";return R::Refused;}
+                return R::Ok;};
+            b.loaded=[this,line](const std::string& kind,std::string& why){
+                const auto k=hl::kindNamed(kind);if(!k){why="not a humanload kind";return R::Refused;}
+                const auto& st=humanLoads[humanIndex(*k)];
+                if(!st.active){why="the load was given back";return R::Refused;}
+                line("humanloaded "+kind);   // complete: handed to warriorat / higgsat (runHumanLoad)
+                if(!st.active){why=hl::family(*k)==hl::Family::Cliff?"humanloaded refused (for Cliff: his locator or config not found in the area file? the mod log says)":"humanloaded refused (the mod log says why)";return R::Refused;}
+                if(st.complete)return R::Ok;
+                why="the unit's file is streaming";return R::Waiting;};
+            b.unload=[this,line](const std::string& kind,std::string& why){
+                const auto k=hl::kindNamed(kind);if(!k||!humanLoads[humanIndex(*k)].active)return R::Ok;
+                for(const auto s:hl::sharersOf(humanLoads,*k))line(std::string("humanunload ")+hl::name(s));   // the loads sharing its unit first (live sm2)
+                line("humanunload "+kind);
+                if(humanLoads[humanIndex(*k)].active){why="humanunload refused (the mod log says why)";return R::Refused;}
+                return R::Ok;};
+            b.place=[this,log](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
+                const auto k=hl::kindNamed(g.p.kind);if(!k){why="not a humanload kind";return R::Refused;}
+                const auto f=hl::family(*k);
+                // Every armed body takes weapon slots from the game's 288 (muleat.h): MULE/Cliff 2 slots, Higgs 3 slots
+                // (DSHiggsWeaponComponent vt[+0x58] 0x1921ef0). Soldiers are paced in tickSpawnReg; Higgs and Cliff wait.
+                if(sampler){
+                    if(f==hl::Family::Higgs){
+                        if(!mod::muleat::overflow()){const int64_t free=mod::muleat::freeWeaponSlots(*sampler);
+                            const int64_t needSlots=int64_t(g.p.count)*sp::HiggsWeaponSlots;
+                            if(free<int64_t(mod::muleat::SlotReserve)+needSlots){
+                                why="weapon slots: "+std::to_string(free)+" free of 288, "+std::to_string(g.p.count)+" Higgs bodies need "+std::to_string(needSlots)+" beyond the 24 kept";
+                                return R::Waiting;}}
+                    }else{const uint32_t fit=mod::muleat::bodiesThatFit(*sampler);
+                        const uint32_t need=f==hl::Family::Cliff?g.p.count:(f==hl::Family::Soldier?1u:0u);
+                        if(fit<need){why="weapon slots: "+std::to_string(mod::muleat::freeWeaponSlots(*sampler))+" free of 288, "+std::to_string(need)+" bodies need "+std::to_string(need*mod::muleat::SlotsPerBody)+" beyond the 24 kept";return R::Waiting;}}}
+                // Soldiers are MULE-family actors: each takes one of the MULE manager's 256 pool entries (muleat.h).
+                if(f==hl::Family::Soldier&&sampler){const auto fit=mod::muleat::actorsThatFit(*sampler);
+                    if(fit<int64_t(g.p.count)){why="the MULE actor pool has room for "+std::to_string(std::max<int64_t>(fit,0))+" more actors (256 shared by every MULE, Demens and soldier; "+std::to_string(g.p.count)+" asked)";return R::Waiting;}}
+                // No body another actor of the unit had (bodypool.h; live mx1 Higgs, mx2 Cliff): those given back are
+                // destroyed now, so this one gets a fresh body at once; one not given back yet is asked again next step.
+                if(f!=hl::Family::Soldier&&sampler){
+                    uint64_t resource=humanLoads[humanIndex(*k)].resource;
+                    if(f==hl::Family::Higgs&&higgsMade.kept)resource=higgsMade.kept->refs.resource;
+                    uint64_t unit=0;if(resource)for(const auto& u:sp::readUnits(*sampler,sampler->base))if(u.resource==resource)unit=u.address;
+                    if(unit){const auto c=mod::bodypool::clear(*sampler,unit,mod::bodypool::nativeFind(*sampler),mod::bodypool::native(*sampler),
+                            [this](const std::string& row){note(("SPAWNREG "+row).c_str());},"spawn "+g.p.kind);
+                        if(c.room==mod::bodypool::Room::Coming){why=c.why;return R::Soon;}
+                        if(c.room==mod::bodypool::Room::Refused){why=c.why;return R::Refused;}}}
+                if(f==hl::Family::Soldier){const auto before=idsOf(warriorMade.owned);
+                    // warriorat makes the kept unit's soldiers: this kind's load is handed to it for the call (WW1, WW2,
+                    // Vietnam, warriors_afg and friendly MULEs are separate units), and what was kept before is put back.
+                    auto kept=warriorMade.kept;
+                    if(!(kept&&kept->streamed&&kept->resource==humanLoads[humanIndex(*k)].resource)){
+                        if(kept&&!kept->streamed){why="a warriorkeep is held (warriordrop first)";return R::Refused;}
+                        auto mine=hl::adoptWarrior(*sampler,humanLoads[humanIndex(*k)],why);if(!mine)return R::Refused;warriorMade.kept=std::move(*mine);}
+                    // Mod-owned DSPatrolPath so soldiers create directly on their own path without borrowing a world path.
+                    const uint64_t ownPath=ensureGroupPatrolPath(g.key,g,true);
+                    if(!ownPath)++patrolBorrowed;   // warriorat borrows the nearest loaded path's first nodes for the call
+                    // This kind's own unit resource, never "the only one" (several eras may be out).
+                    sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.weapon=-1;c.address=humanLoads[humanIndex(*k)].resource;
+                    c.patrolPath=ownPath;
+                    if(g.p.options.has("weapon")){c.weapon=g.p.options.number("weapon",-1);   // warriorat checks the id is registered and complete
+                        note(("SPAWNREG group "+std::to_string(g.key)+" "+g.p.kind+": weapon "+std::to_string(c.weapon)+" asked for every member (warriorat checks it)\n").c_str());}
+                    runSpawner(c,anchorNow(),true,0,false);
+                    warriorMade.kept=kept;
+                    m=newIds(warriorMade.owned,before);
+                    if(ownPath&&patrolApi){
+                        if(m.empty())patrolPaths.teardownGroup(*sampler,sampler->base,g.key,patrolGate(true),*patrolApi,log);
+                        else if(walksOwnPath(g)){const auto pgate=patrolGate(true);
+                            for(uint64_t id:m){uint64_t actor=0;for(const auto& o:warriorMade.owned)if(uint64_t(o.id)==id){actor=o.actor;break;}
+                                patrolPaths.assign(*sampler,g.key,uint32_t(id),actor,pgate,*patrolApi,log);}}}}
+                else if(f==hl::Family::Higgs){const auto before=idsOf(higgsMade.owned);
+                    if(g.p.options.has("kind.ring")||g.p.options.has("kind.phase")||g.p.options.has("life"))
+                        note(("SPAWNREG group "+std::to_string(g.key)+" higgs: ring "+(g.p.options.has("kind.ring")?g.p.options.get("kind.ring")+" m":std::string("default"))
+                            +", phase "+std::to_string(g.p.options.number("kind.phase",0))+", life "+std::to_string(g.p.options.number("life",100))+" %\n").c_str());
+                    for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread)){sp::Command c;c.verb=sp::Verb::HiggsAt;c.hasAt=true;c.at=at;c.mode=0;
+                        if(g.p.behaviour==sr::Behaviour::Hold)c.path=sp::PathMode::Hold;   // his battle ring close to the point
+                        c.ring=float(g.p.options.number("kind.ring",0));c.mode=uint32_t(g.p.options.number("kind.phase",0));c.life=float(g.p.options.number("life",100))/100.f;
+                        runSpawner(c,anchorNow(),true,0,false);}
+                    m=newIds(higgsMade.owned,before);}
+                else if(f>=hl::Family::Gun){const auto before=idsOf(actorMade.owned);
+                    hl::Command c;c.verb=hl::Verb::At;c.kind=*k;c.count=g.p.count;c.at=g.p.at;c.yaw=g.p.yaw;runHumanLoad(c,true);
+                    m=newIds(actorMade.owned,before);}
+                else{   // Cliff (WW1, WW2, Vietnam): cliffat with the locator his load found in its area file, one per point
+                    const auto& load=humanLoads[humanIndex(*k)];
+                    if(!load.active||!load.complete){why="no complete humanload "+g.p.kind;return R::Refused;}
+                    if(!load.locator){note(("SPAWNREG "+g.p.kind+": no Cliff locator was found in its area file: nothing placed\n").c_str());
+                        why="no Cliff locator in the "+g.p.kind+" area file";return R::Refused;}
+                    const auto before=idsOf(cliffMade.owned);
+                    try{const auto api=hl::nativeCliff(*sampler);uint64_t manager=0;sampler->read(sampler->base+sp::ActorManagerSlot,&manager,8);
+                        cliffMade.world(anchorNow().entity,manager,true);
+                        for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p)))hl::cliffAt(*sampler,load,at,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
+                    catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
+                    m=newIds(cliffMade.owned,before);}
+                if(m.empty())why="none made (the mod log says why)";
+                return R::Ok;};
+            b.alive=[this](const sr::Group& g){
+                const auto k=hl::kindNamed(g.p.kind);if(!k)return uint32_t(0);
+                const auto f=hl::family(*k);
+                // Only an actor live in the world now counts (its live byte +0x20, its id at +8).
+                auto live=[this](uint64_t actor,uint32_t id){uint8_t on=0;uint32_t now=0;
+                    return actor&&sampler->read(actor+sp::ActorLive,&on,1)&&on&&sampler->read(actor+8,&now,4)&&(now&sp::NoActor)==(id&sp::NoActor);};
+                return f==hl::Family::Soldier?stillOwned(warriorMade.owned,g.members,live):f==hl::Family::Higgs?stillOwned(higgsMade.owned,g.members,live)
+                    :f==hl::Family::Cliff?stillOwned(cliffMade.owned,g.members,live):stillOwned(actorMade.owned,g.members,live);};
+            b.release=[this,log](const sr::Group& g,std::string& why){
+                const auto k=hl::kindNamed(g.p.kind);if(!k)return R::Ok;
+                const auto f=hl::family(*k);bool done=true;
+                if(f==hl::Family::Soldier){
+                    if(patrolApi&&patrolPaths.forGroup(g.key))patrolPaths.detachGroup(*sampler,g.key,patrolGate(true),*patrolApi,log);
+                    done=releaseOnly(warriorMade.owned,g.members,[&]{sp::Command c;c.verb=sp::Verb::WarriorRelease;runSpawner(c,anchorNow(),true,0,false);});
+                    if(done&&patrolApi&&patrolPaths.forGroup(g.key)&&!patrolPaths.teardownGroup(*sampler,sampler->base,g.key,patrolGate(true),*patrolApi,log)){
+                        why="mod-owned patrol path teardown deferred (actor still references path)";return R::Refused;}}
+                else if(f==hl::Family::Higgs)done=releaseOnly(higgsMade.owned,g.members,[&]{sp::Command c;c.verb=sp::Verb::HiggsRelease;runSpawner(c,anchorNow(),true,0,false);});
+                else if(f==hl::Family::Cliff)done=releaseOnly(cliffMade.owned,g.members,[&]{   // by id: cliffrelease releases the owned list it is given
+                    try{const auto api=hl::nativeCliff(*sampler);hl::cliffRelease(*sampler,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
+                    catch(const std::exception& e){note((std::string("SPAWNREG Cliff release unavailable: ")+e.what()+"\n").c_str());}});
+                else done=releaseOnly(actorMade.owned,g.members,[&]{hl::Command c;c.verb=hl::Verb::Release;c.kind=*k;runHumanLoad(c,true);});
+                if(!done){why="some stay (the mod log says why)";return R::Refused;}
+                return R::Ok;};
+            b.standing=[this](const sr::Group& g){return standingOf(g);};   // soldiers: dead or down in a fight
+            spawnReg.backend(sr::Family::Human,b);}
+        {   // MULEs and Demens: muleat, one State per group (its own stream and actors; released and dropped alone).
+            namespace ma=mod::muleat;sr::Backend b;
+            b.place=[this,log](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
+                auto gate=muleAtGate(true);gate.lab=false;
+                try{if(!muleAtApi){muleAtApi=ma::native(*sampler);muleAtApi->ground=groundFn();}}catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
+                auto it=spawnMules.find(g.key);
+                if(it==spawnMules.end()){
+                    ma::Request r;r.kind=g.p.kind=="demens"?ma::Kind::Demens:g.p.kind=="mule_friendly"?ma::Kind::Friendly:ma::Kind::Mule;r.count=g.p.count;r.at=g.p.at;
+                    if(g.p.options.get("steal")=="false"){r.steal=false;note(("SPAWNREG group "+std::to_string(g.key)+" mule: steal=false: no cargo theft (MuleType 2 on its own unit resource)\n").c_str());}
+                    if(g.p.options.has("weapon")){r.weapon=g.p.options.number("weapon",-1);
+                        note(("SPAWNREG group "+std::to_string(g.key)+" "+g.p.kind+": weapon "+std::to_string(r.weapon)+" asked for every member (muleat checks it)\n").c_str());}
+                    auto& st=spawnMules[g.key];
+                    if(!ma::spawn(*sampler,r,gate,*muleAtApi,st,log)){why=st.failure.empty()?"refused (the mod log says why)":st.failure;spawnMules.erase(g.key);return R::Refused;}
+                    why="streaming";return R::Soon;}   // its stream finishes in a few frames (live mx1: RetryMs made it 1057 ms)
+                auto& st=it->second;
+                if(st.pending){why="streaming";return R::Soon;}
+                for(auto& x:st.batches)for(auto& a:x.actors)m.push_back(a.id);
+                if(m.empty())why=st.failure;
+                else{
+                    const uint64_t ownPath=ensureGroupPatrolPath(g.key,g,false);
+                    if(ownPath&&patrolApi){const auto pgate=patrolGate(true);
+                        for(auto& x:st.batches)for(auto& a:x.actors)patrolPaths.assign(*sampler,g.key,a.id,a.actor,pgate,*patrolApi,log);}}
+                return R::Ok;};
+            b.alive=[this](const sr::Group& g){auto it=spawnMules.find(g.key);if(it==spawnMules.end())return uint32_t(0);
+                uint32_t n=0;for(auto& x:it->second.batches)n+=uint32_t(x.actors.size());return n;};
+            b.release=[this,log](const sr::Group& g,std::string& why){
+                auto it=spawnMules.find(g.key);
+                if(patrolApi&&patrolPaths.forGroup(g.key))patrolPaths.detachGroup(*sampler,g.key,patrolGate(true),*patrolApi,log);
+                if(it!=spawnMules.end()&&muleAtApi){
+                    auto gate=muleAtGate(true);gate.lab=false;
+                    if(!ma::release(*sampler,gate,*muleAtApi,it->second,log)||!ma::drop(*sampler,gate,*muleAtApi,it->second,log)){why=it->second.failure;return R::Refused;}
+                    spawnMules.erase(it);}
+                if(patrolApi&&patrolPaths.forGroup(g.key)&&!patrolPaths.teardownGroup(*sampler,sampler->base,g.key,patrolGate(true),*patrolApi,log)){
+                    why="mod-owned patrol path teardown deferred (actor still references path)";return R::Refused;}
+                return R::Ok;};
+            b.standing=[this](const sr::Group& g){return standingOf(g);};   // MULEs killed or knocked out stay in its batches
+            spawnReg.backend(sr::Family::Mule,b);}
+        {   // Gazers, jellyfish, BT areas: btareas, one Holder per group (resident units; the area's rain renewed by tick).
+            namespace bt=mod::btareas;sr::Backend b;
+            b.place=[this,log](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
+                auto gate=btAreasGate(true);gate.lab=false;gate.job=true;
+                if(g.p.kind=="hands"){
+                    // Hands on demand (live hn1): inside a registered BT area the nearest gazer already hunting is brought to
+                    // 2 m of the point and the game's own chain sends its hands (btareas.h handsByHunter). None hunting yet:
+                    // Waiting (asked again until PlaceMs, then refused with that reason); outside an area: refused.
+                    const auto r=bt::handsByHunter(*sampler,g.p.at,gate,[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);},log);
+                    why=r.why;
+                    if(r.call==bt::HandsCall::NoHunter)return R::Waiting;
+                    if(r.call!=bt::HandsCall::Moved)return R::Refused;
+                    m.push_back(r.actor);return R::Ok;}
+                auto& h=spawnBts[g.key];const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
+                if(g.p.kind=="btarea"){
+                    if(!h.place(*sampler,porter,now,g.p.at,float(g.p.spread),g.p.count,gate,btAreasAdapter(),log)){why="btarea refused (the mod log says why)";spawnBts.erase(g.key);return R::Refused;}
+                    m.push_back(0);}   // the area itself
+                else{const auto kind=g.p.kind=="jellyfish"?bt::Kind::Jellyfish:bt::Kind::Gazer;
+                    for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p)))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);
+                    // life (%) for gazers: each new one's ten lives scaled (actor+0x180..+0x1a4).
+                    if(const int pct=g.p.options.number("life",100);pct!=100&&kind==bt::Kind::Gazer){unsigned n=0;
+                        for(const auto& o:h.owned()){std::array<float,sr::GazerLives> l{};
+                            if(o.kind!=bt::Kind::Gazer||!o.actor||!sampler->read(o.actor+sr::GazerLife,l.data(),sizeof l))continue;
+                            const auto x=sr::scaledGazerLives(l,float(pct)/100.f);std::memcpy(reinterpret_cast<void*>(o.actor+sr::GazerLife),x.data(),sizeof x);++n;}
+                        note(("SPAWNREG group "+std::to_string(g.key)+" gazer: life "+std::to_string(pct)+" %: "+std::to_string(n)+" gazer(s)\n").c_str());}}
+                for(const auto& o:h.owned())m.push_back(o.id);
+                if(m.empty()){why="none made (the mod log says why)";spawnBts.erase(g.key);}
+                return R::Ok;};
+            b.alive=[this](const sr::Group& g){
+                if(g.p.kind=="hands")return uint32_t(!g.members.empty()&&bt::handsGoing(*sampler,g.members[0])?1:0);
+                auto it=spawnBts.find(g.key);if(it==spawnBts.end())return uint32_t(0);
+                return uint32_t(it->second.owned().size())+(it->second.areaActive()?1u:0u);};
+            b.release=[this,log](const sr::Group& g,std::string& why){
+                if(g.p.kind=="hands")return R::Ok;   // the game's own gazer and crowd: nothing of ours to take back
+                auto it=spawnBts.find(g.key);if(it==spawnBts.end())return R::Ok;
+                auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
+                if(!it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)||!it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){why="the BTs stay (the mod log says why)";return R::Refused;}
+                spawnBts.erase(it);return R::Ok;};
+            b.standing=[this](const sr::Group& g){return standingOf(g);};   // gazers at life 0 stay in owned()
+            spawnReg.backend(sr::Family::Bt,b);}
+#endif
+    }
+    mod::groundz::Ground Runtime::groundUnder(double x,double y,std::optional<double> hint){
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        if(!groundTried&&sampler){groundTried=true;try{groundCast=mod::groundz::native(*sampler);}catch(const std::exception& e){note((std::string("GROUNDZ unavailable: ")+e.what()+"\n").c_str());}}
+#endif
+        return mod::groundz::groundAt(groundCast,x,y,hint);}
+    std::function<std::optional<double>(double,double,double)> Runtime::groundFor(const mod::spawnreg::Placement& p){
+        if(p.options.get("ground")=="keep")return {};
+        return groundFn();}
+    std::function<std::optional<double>(double,double,double)> Runtime::groundFn(){
+        return [this](double x,double y,double hint)->std::optional<double>{const auto g=groundUnder(x,y,hint);if(g.found)return g.z;return std::nullopt;};}
+    std::optional<float> Runtime::bossLifeOf(uint32_t key){
+#ifdef MOD_FAKE_NETWORK
+        (void)key;return std::nullopt;
+#else
+        auto it=spawnMade.fights.find(key);if(!sampler||it==spawnMade.fights.end())return std::nullopt;
+        try{const auto snap=mod::bossstate::read(*sampler,anchorNow().entity);
+            for(const auto& a:snap.actors)if((a.id&mod::bossstate::NoActor)==(it->second.fight.id&mod::spawners::NoActor)&&a.life&&a.life->full>0)return a.life->current/a.life->full*100.f;}
+        catch(const std::exception&){}
+        return std::nullopt;
+#endif
+    }
+    void Runtime::runTrapLife(const mod::spawnreg::TrapLife& t){
+        const auto members=spawnReg.bossMembers(mod::spawnreg::ownerOfTag(t.tag));
+        if(t.member>=members.size()){note(("TRAPSYNC traplife "+std::to_string(t.tag)+": no boss member "+std::to_string(t.member)+" here\n").c_str());return;}
+#ifdef MOD_FAKE_NETWORK
+        note(("TRAPSYNC traplife "+std::to_string(t.tag)+" member "+std::to_string(t.member)+" to "+std::to_string(t.percent)+"% (fake world: not written)\n").c_str());
+#else
+        const uint32_t key=uint32_t(members[t.member]);auto it=spawnMade.fights.find(key);
+        const auto now=bossLifeOf(key);
+        if(it==spawnMade.fights.end()||!now){note(("TRAPSYNC traplife "+std::to_string(t.tag)+" member "+std::to_string(t.member)+": its life is not read here\n").c_str());return;}
+        if(*now<=float(t.percent)+0.5f)return;   // this game's copy is as low already
+        mod::bossstate::Owned owned;owned.id=it->second.fight.id;owned.territory=it->second.fight.picked;owned.farFight=true;
+        owned.porter=spawnMade.porter;owned.manager=farState.manager;
+        try{auto h=mod::bossstate::hit(*sampler,anchorNow().entity,bossStateGate(true),owned,unsigned(std::floor(*now-float(t.percent))),[this](const mod::bossstate::Actor& a,float percent){
+                mod::storyboss::Part p;p.address=a.lifeAddress;p.percent=a.life->current/a.life->full*100.f;p.catcherType=uint8_t(a.kind);
+                if(a.kind==3){p.titanDamage=a.component;p.titanEntity=a.entity;}
+                mod::storyboss::nativeHurt(*sampler)(p,percent);});
+            note(("TRAPSYNC traplife "+std::to_string(t.tag)+" member "+std::to_string(t.member)+" "+std::to_string(int(*now))+"% -> "+std::to_string(t.percent)+"%: "+h.detail+"\n").c_str());}
+        catch(const std::exception& e){note((std::string("TRAPSYNC traplife unavailable: ")+e.what()+"\n").c_str());}
+#endif
+    }
+    bool Runtime::syncAuthority(const mod::spawnreg::Group& g){
+        return g.p.options.get("sync")=="authority"&&trapSteerByOwner.count(g.p.owner)&&mod::trapopts::listed(mod::trapopts::Walking,g.p.kind);}
+    void Runtime::authorityHeard(const ds::broadcast::SteerNews& n,uint64_t now){
+        for(const auto& g:n.groups)for(const auto& p:g.poses){const uint64_t k=mod::authority::bare(p.key);
+            if(!trapAuth.find(k))continue;
+            const uint64_t was=trapAuth.of(k);trapAuth.heard(k,n.source,mod::authority::epochOf(p.key),now);trapMirror.member(k,trapAuth.of(k));
+            if(trapAuth.of(k)!=was)note(("AUTHORITY member "+std::to_string(mod::trapsteer::keyMember(k))+" of trap tag "+std::to_string(mod::trapsteer::keyTrigger(k))
+                +": player "+std::to_string(trapAuth.of(k))+" took it (epoch "+std::to_string(trapAuth.find(k)->epoch)+", was "+std::to_string(was)+")\n").c_str());}}
+    std::vector<mod::authority::Sam> Runtime::liveSams(){
+        std::vector<mod::authority::Sam> v;const auto anchor=anchorNow();
+        if(anchor.entity&&anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;v.push_back({config.playerId,{p[0],p[1],p[2]}});}
+        // Every connected player at the last place heard, fresh or stale: a far player's state may go stale (not sent to
+        // players not near), and leaving him out made his game's members look unowned-near (authority.cpp, live 2026-11-27).
+        for(const auto& o:othersShown)if(o.connected){const auto& q=o.render.state.position;if(std::isfinite(q[0])&&(q[0]!=0||q[1]!=0||q[2]!=0))v.push_back({o.id,{q[0],q[2],q[1]}});}   // the core's State: y up
+        return v;}
+    std::vector<ds::broadcast::SteerNews> Runtime::takeSteerNews(uint64_t now){   // the trap members' poses to trapMirror; the rest back
+        std::vector<ds::broadcast::SteerNews> rest;if(!crowd)return rest;
+        for(auto& n:crowd->client().takeSteers()){const auto t=mod::trapsteer::trapPart(n,true);if(!t.groups.empty()){authorityHeard(t,now);trapMirror.heard(t,now);}
+            auto r=mod::trapsteer::trapPart(n,false);if(!r.groups.empty())rest.push_back(r);}
+        return rest;}
+    std::optional<uint64_t> Runtime::trapMemberKey(uint32_t groupKey,size_t i){
+        const auto& gs=spawnReg.groups();auto g=gs.find(groupKey);if(g==gs.end())return std::nullopt;
+        auto t=trapSteerByOwner.find(g->second.p.owner);if(t==trapSteerByOwner.end())return std::nullopt;
+        size_t before=0;for(const auto& [k,x]:gs){if(k>=groupKey)break;if(x.p.owner==g->second.p.owner)before+=x.p.count;}
+        if(before+i>255)return std::nullopt;
+        return mod::trapsteer::memberKey(t->second.team,t->second.trigger,unsigned(before+i));}
+    bool Runtime::trapMirrored(const std::string& owner){auto t=trapSteerByOwner.find(owner);return t!=trapSteerByOwner.end()&&t->second.owner!=config.playerId;}
+    std::vector<std::pair<uint64_t,std::optional<mod::trapsteer::Vec3>>> Runtime::memberPlaces(uint32_t key,const mod::spawnreg::Group& g,const std::optional<mod::bossstate::Snapshot>& snap){
+        std::vector<std::pair<uint64_t,std::optional<mod::trapsteer::Vec3>>> v;
+        const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!sampler)return v;
+        namespace sp=mod::spawners;
+        auto actorAt=[&](uint64_t a)->std::optional<mod::trapsteer::Vec3>{mod::trapsteer::Vec3 p{};uint8_t live=0;
+            if(a&&sampler->read(a+sp::ActorLive,&live,1)&&live&&sampler->read(a+sp::ActorPosition,p.data(),24)&&std::isfinite(p[0])&&std::isfinite(p[1]))return p;return std::nullopt;};
+        if(k->family==mod::spawnreg::Family::Boss){
+            for(auto m:g.members){std::optional<mod::trapsteer::Vec3> at;uint64_t actor=0;auto f=spawnMade.fights.find(uint32_t(m));
+                if(f!=spawnMade.fights.end()&&snap)for(const auto& a:snap->actors)if((a.id&mod::bossstate::NoActor)==(f->second.fight.id&sp::NoActor)){actor=a.address;at=a.position;}
+                v.push_back({actor,at});}
+            return v;}
+        if(k->family==mod::spawnreg::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)v.push_back({o.actor,actorAt(o.actor)});return v;}
+        if(k->family==mod::spawnreg::Family::Human){
+            auto take=[&](const auto& owned){for(auto id:g.members)for(const auto& o:owned)if(uint64_t(o.id)==id)v.push_back({o.actor,actorAt(o.actor)});};
+            if(g.p.kind.rfind("soldier",0)==0)take(warriorMade.owned);else if(g.p.kind=="higgs")take(higgsMade.owned);
+            else if(g.p.kind.rfind("cliff",0)==0)take(cliffMade.owned);else take(actorMade.owned);}
+        return v;}
+    void Runtime::tickTrapSteer(uint64_t now){
+        namespace ts=mod::trapsteer;
+        if(!jobGlue||!crowd||!sampler||!spawnRegReady){if(!trapSteerByOwner.empty()){trapSteerByOwner.clear();trapMirror.forget();trapOwner.forget();trapAuth.forget();}return;}
+        if(now<trapSteerAt)return;trapSteerAt=now+200;
+        trapSteerByOwner.clear();
+        for(const auto& t:jobGlue->steerTraps()){trapSteerByOwner[mod::spawnreg::ownerOfTag(t.key)]=t;trapMirror.owner(ts::trapOf(ts::memberKey(t.team,t.trigger,0)),t.owner);}
+        if(trapSteerByOwner.empty())return;
+        if(!config.groupEnemyPositions)takeSteerNews(now);   // otherwise tickGroupEnemyPositions takes them
+        std::optional<mod::bossstate::Snapshot> snap;
+#ifndef MOD_FAKE_NETWORK
+        try{snap=mod::bossstate::read(*sampler,anchorNow().entity);}catch(const std::exception&){}
+#endif
+        std::vector<ts::Member> mine;std::set<uint64_t> authKeys;std::vector<mod::authority::Sam> sams;bool samsRead=false;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=mod::spawnreg::State::Alive)continue;
+            auto t=trapSteerByOwner.find(g.p.owner);if(t==trapSteerByOwner.end())continue;
+            const auto places=memberPlaces(key,g,snap);
+            const bool owned=t->second.owner==config.playerId;
+            const auto* k=mod::spawnkinds::find(g.p.kind);
+            const bool auth=syncAuthority(g);
+            if(auth&&!samsRead){sams=liveSams();samsRead=true;}
+            for(size_t i=0;i<places.size();++i){const auto mk=trapMemberKey(key,i);if(!mk)continue;
+                if(auth){   // sync=authority: the engaged Sam's game says it (authority.h); puppets are placed by tickPuppets
+                    trapAuth.track(*mk,t->second.owner,now);authKeys.insert(*mk);
+                    std::optional<mod::authority::Vec3> place;
+                    if(trapAuth.mine(*mk,config.playerId))place=places[i].second;else if(const auto w=trapMirror.where(*mk,now))place=w->at;
+                    const auto why=trapAuth.decide(*mk,place,sams,config.playerId,now);
+                    if(why!=mod::authority::Why::None)note(("AUTHORITY group "+std::to_string(key)+" "+g.p.kind+" member "+std::to_string(i)+": this game takes it ("
+                        +mod::authority::name(why)+", epoch "+std::to_string(trapAuth.find(*mk)->epoch)+")\n").c_str());
+                    trapMirror.member(*mk,trapAuth.of(*mk));
+                    if(trapAuth.mine(*mk,config.playerId)&&places[i].second){ts::Member m;m.key=mod::authority::withEpoch(*mk,trapAuth.find(*mk)->epoch);m.at=*places[i].second;m.flags=ts::Alive;mine.push_back(m);}
+                    continue;}
+                if(!places[i].second)continue;
+                if(owned){ts::Member m;m.key=*mk;m.at=*places[i].second;m.flags=ts::Alive;mine.push_back(m);continue;}
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+                // A mirrored boss: placed at the owner's place once it is SnapM off (its entity and catcher actor).
+                if(k&&k->family==mod::spawnreg::Family::Boss&&snap){const auto mv=trapMirror.plan(*mk,*places[i].second,now,ts::WalkM,ts::SnapM);
+                    if(mv.what!=ts::Do::Snap)continue;
+                    for(const auto& a:snap->actors)if(a.address==places[i].first&&a.entity){const uint64_t B=sampler->base;
+                        mod::bossapi::placeAt(*sampler,a.entity,mv.to,[B](uint64_t e,const mod::bossapi::Transform* x){reinterpret_cast<void(*)(uint64_t,const mod::bossapi::Transform*)>(B+mod::bossapi::SetTransform)(e,x);});
+                        mod::bossapi::Transform x{};if(sampler->readStrict(a.address+mod::moverclamp::ActorPlace,x.position,24)&&sampler->readStrict(a.address+mod::moverclamp::ActorBasis,x.basis,36)){
+                            for(int c=0;c<3;++c)x.position[c]=mv.to[size_t(c)];mod::moverclamp::setActor(a.address,reinterpret_cast<const uint8_t*>(&x));}
+                        if(++trapSnaps%20==1)note(("TRAPSTEER "+g.p.kind+": a boss "+std::to_string(int(mv.error))+" m off the owner's placed there ("+std::to_string(trapSnaps)+" so far)\n").c_str());}}
+#else
+                (void)k;
+#endif
+            }}
+        trapAuth.keep(authKeys);
+        auto& client=crowd->client();
+        if(!mine.empty()&&!client.nearby().empty()&&now>=muleSentAt+ds::broadcast::SteerEveryMs&&now>=trapSteerSentAt+ds::broadcast::SteerEveryMs){
+            const auto groups=trapOwner.say(mine,now);
+            if(!groups.empty()&&client.steer(groups,now)){trapSteerSentAt=now;if(++trapSteerSent%50==1)note(("TRAPSTEER says "+std::to_string(mine.size())+" member(s) of its trap(s) ("+std::to_string(trapSteerSent)+" STEERs so far)\n").c_str());}}
+    }
+    void Runtime::runSpawnLine(const mod::spawnreg::Command& c){
+        namespace sr=mod::spawnreg;
+        auto news=[&](const std::string& refused){if(c.tag&&spawnNews.size()<16)spawnNews.push_back({"spawn",refused});};   // a job's spawn trap (tickJobs)
+        if(!(config.puppetProbe&&!cargoCommand.empty())){note("SPAWNREG refused: needs puppet_probe (the lab's command files)\n");news("off here (the spawn registry needs puppet_probe)");return;}
+        spawnRegSetup();
+        if(c.verb==sr::Verb::Census){note(spawnFront.census().c_str());note(bossFront.census().c_str());return;}
+        if(c.verb==sr::Verb::Despawn){
+            std::string why;
+            if(c.all)note(("SPAWNREG "+std::to_string(spawnFront.releaseAll())+" group(s) to release\n").c_str());
+            else if(c.tag)note(("SPAWNREG "+std::to_string(spawnFront.releaseOwner(sr::ownerOfTag(*c.tag)))+" group(s) of tag "+std::to_string(*c.tag)+" to release\n").c_str());
+            else note(spawnFront.release(*c.key,why)?"SPAWNREG release asked\n":("SPAWNREG release refused: "+why+"\n").c_str());
+            tickSpawnReg(mod::nowMs());   // released in this frame, not the next tick's
+            return;}
+        // The point on the ground under it (groundz.h): the given height is only the hint, kept when nothing was hit.
+        sr::Placement p=c.placement;
+        if(p.options.get("ground")=="keep"){   // a trap's ground=keep: the given height, no ground cast
+            if(!p.zGiven){note(("SPAWNREG spawn "+p.kind+" refused: ground=keep needs a height\n").c_str());news("ground=keep needs a height");return;}
+            note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": the given height "+std::to_string(p.at[2])+" kept (ground=keep)\n").c_str());}
+        else{const auto g=groundUnder(p.at[0],p.at[1],p.zGiven?std::optional<double>(p.at[2]):std::nullopt);
+         if(g.found){note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": ground "+std::to_string(g.z)+(p.zGiven?" (given "+std::to_string(p.at[2])+")":std::string())+", "+g.source+"\n").c_str());p.at[2]=g.z;}
+         else if(!p.zGiven){note(("SPAWNREG spawn "+p.kind+" refused: no height given and "+g.source+"\n").c_str());news("no ground under the point");return;}
+         else note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": the given height "+std::to_string(p.at[2])+" kept, "+g.source+"\n").c_str());}
+        std::string why;const uint32_t key=spawnFront.place(p,why);
+        if(!key){note(("SPAWNREG spawn "+p.kind+" refused: "+why+"\n").c_str());news(why);return;}
+        news("");
+        if(p.kind=="hands"){handsManagerBytes.reset();handsCrowdBytes.reset();handsWatchLines=0;}   // a fresh watch for its evidence
+        std::ostringstream o;o<<"SPAWNREG queued group "<<key<<": "<<p.count<<" "<<p.kind<<" ("<<mod::spawnkinds::behaviourName(p.behaviour)
+            <<", owner "<<p.owner<<"); `spawned` reads its progress, `despawn "<<key<<"` gives it back\n";note(o.str().c_str());
+        tickSpawnReg(mod::nowMs());}
+    void Runtime::paceSoldiers(const std::function<void(const std::string&)>& log){
+        namespace hl=mod::humanload;
+        try{if(!muleAtApi){muleAtApi=mod::muleat::native(*sampler);muleAtApi->ground=groundFn();}}catch(const std::exception&){return;}
+        for(const auto& load:humanLoads){
+            if(!load.active||!load.complete||!load.resource||hl::family(load.kind)!=hl::Family::Soldier)continue;
+            std::vector<uint64_t> actors;for(const auto& o:warriorMade.owned)if(o.resource==load.resource)actors.push_back(o.actor);
+            if(actors.empty())continue;
+            auto& p=soldierPace[load.resource];
+            try{p.first=mod::muleat::paceUnit(*sampler,load.resource,actors,muleAtApi->poke,p.first,p.second,log);}
+            catch(const std::exception& e){log(std::string("SPAWNREG soldier pacing: ")+e.what()+"\n");}}
+    }
+    std::vector<std::pair<std::string,uint64_t>> Runtime::playerBodies(){
+        std::vector<std::pair<std::string,uint64_t>> out;
+        if(ownEntity)out.emplace_back("partner",ownEntity);
+        if(otherBodies)for(auto k:otherBodies->keys())if(auto e=otherBodies->entity(k)){std::ostringstream o;o<<"other "<<std::hex<<k;out.emplace_back(o.str(),e);}
+        if(crowdBodies)for(auto k:crowdBodies->keys())if(auto e=crowdBodies->entity(k))out.emplace_back("crowd "+std::to_string(k),e);
+        return out;}
+    std::vector<uint64_t> Runtime::groupActors(uint32_t key,const mod::spawnreg::Group& g){
+        std::vector<uint64_t> actors;const auto* k=mod::spawnkinds::find(g.p.kind);if(!k)return actors;
+        if(k->family==mod::spawnreg::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
+        else for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);
+        return actors;}
+    void Runtime::runTargetInfo(uint32_t n){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const auto anchor=anchorNow();
+        if(!sampler||!anchor.entity){note("TARGETINFO refused: no porter\n");return;}
+        mt::Vec3 porter{0,0,0};if(anchor.pose.available)porter={anchor.pose.position[0],anchor.pose.position[1],anchor.pose.position[2]};
+        auto dist=[&](const mt::Target& t){return t.position?std::hypot((*t.position)[0]-porter[0],(*t.position)[1]-porter[1],(*t.position)[2]-porter[2]):1e18;};
+        std::vector<mt::Target> others;for(const auto& [label,e]:playerBodies())others.push_back(mt::readTarget(*sampler,sampler->base,e,label));
+        std::stable_sort(others.begin(),others.end(),[&](const mt::Target& a,const mt::Target& b){return dist(a)<dist(b);});
+        if(others.size()>n)others.resize(n);
+        targetBodies.clear();targetBodies.push_back(mt::readTarget(*sampler,sampler->base,anchor.entity,"porter"));
+        for(auto& t:others)targetBodies.push_back(std::move(t));
+        note(("TARGETINFO "+std::to_string(targetBodies.size()-1)+" other-player bodies shown of "+std::to_string(playerBodies().size())+"\n").c_str());
+        for(size_t i=0;i<targetBodies.size();++i)note(("TARGETINFO body "+std::to_string(i)+mt::describe(targetBodies[i],sampler->base,porter)+"\n").c_str());
+        // The nearest live groups of walking kinds, by their first member.
+        struct Near {uint32_t key=0;std::string kind;double d=1e18;std::vector<uint64_t> actors;};std::vector<Near> groups;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=sr::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            Near e;e.key=key;e.kind=g.p.kind;e.actors=groupActors(key,g);
+            for(auto a:e.actors){mt::Vec3 at{};if(a&&sampler->read(a+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0])){e.d=std::hypot(at[0]-porter[0],at[1]-porter[1],at[2]-porter[2]);break;}}
+            groups.push_back(e);}
+        std::sort(groups.begin(),groups.end(),[](const Near& a,const Near& b){return a.d<b.d;});
+        if(groups.empty())note("TARGETINFO no live group of a walking kind (spawn one: spawn mule 2 X Y, spawn soldier 2 X Y)\n");
+        for(size_t i=0;i<groups.size()&&i<mt::MaxGroups;++i){const auto& e=groups[i];
+            std::ostringstream o;o<<"TARGETINFO group "<<e.key<<" "<<e.kind<<" members "<<e.actors.size()<<" dist "<<e.d<<"\n";note(o.str().c_str());
+            for(size_t j=0;j<e.actors.size()&&j<mt::MaxMembers;++j){const uint64_t entity=mt::actorEntity(*sampler,e.actors[j]);
+                const auto m=mt::readMind(*sampler,sampler->base,entity);std::string h;
+                for(size_t b=0;b<targetBodies.size();++b)h+=" "+std::to_string(b)+":"+mt::hostile(m,targetBodies[b]);
+                note(("TARGETINFO group "+std::to_string(e.key)+" member "+std::to_string(j)+" actor "+mod::bosstrap::hexText(e.actors[j])+" hostile to bodies"+h+mt::describe(m,sampler->base,targetBodies)+"\n").c_str());}}
+    }
+    void Runtime::runAiTarget(const mod::multitarget::Ask& ask,bool gameContext){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const mt::Gate gate{config.puppetProbe&&!cargoCommand.empty(),gameContext};
+        if(!sampler){note("AITARGET refused: no reader\n");return;}
+        if(ask.body>=targetBodies.size()){note(("AITARGET refused: no body "+std::to_string(ask.body)+" in the last targetinfo (run targetinfo first)\n").c_str());return;}
+        uint32_t key=ask.group;
+        if(ask.last){key=mt::newestLive(spawnReg.groups(),[](const sr::Group& x){return x.state==sr::State::Alive;});
+            if(!key){note("AITARGET refused: no live registry group (last)\n");return;}}
+        auto g=spawnReg.groups().find(key);
+        if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive){note(("AITARGET refused: group "+std::to_string(key)+" is not a live registry group\n").c_str());return;}
+        if(!awareApi&&!leashTried){leashTried=true;
+            try{leashTeleport=mod::enemyposes::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG walking kinds: no teleport: ")+e.what()+"\n").c_str());}
+            try{awareApi=mod::mulegoal::nativeAware(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG walking kinds: no AI calls: ")+e.what()+"\n").c_str());}}
+        // The body read again now; the current bodies are the porter and every other-player body.
+        const auto& was=targetBodies[ask.body];const auto body=mt::readTarget(*sampler,sampler->base,was.entity,was.label);
+        std::vector<uint64_t> current;if(const auto a=anchorNow();a.entity)current.push_back(a.entity);
+        for(const auto& [label,e]:playerBodies())current.push_back(e);
+        std::vector<mt::Mind> planned;std::vector<uint64_t> members;
+        for(auto a:groupActors(key,g->second)){const uint64_t e=mt::actorEntity(*sampler,a);if(!e)continue;planned.push_back(mt::readMind(*sampler,sampler->base,e));members.push_back(e);}
+        note(("AITARGET EXPERIMENTAL group "+std::to_string(key)+" "+g->second.p.kind+" ("+std::to_string(planned.size())+" members with a body) on body "+std::to_string(ask.body)+" "+body.label+" entity "+mod::bosstrap::hexText(body.entity)+"\n").c_str());
+        for(const auto& m:planned)note(("AITARGET before member"+mt::describe(m,sampler->base,targetBodies)+"\n").c_str());
+        mt::Alert alert;if(awareApi&&awareApi->alert)alert=awareApi->alert;
+        const auto o=mt::alertAll(*sampler,sampler->base,gate,planned,body,current,targetBodies,alert,[this](const std::string& row){note(row.c_str());});
+        note(("AITARGET done: "+std::to_string(o.called)+" called, "+std::to_string(o.refused)+" refused; the minds again in 1 s and 5 s\n").c_str());
+        if(o.called){AiTargetWatch w;w.group=key;w.body=ask.body;w.members=members;w.at1=mod::nowMs()+1000;w.at5=mod::nowMs()+5000;aiTargetWatch=w;}
+    }
+    void Runtime::tickAiTargetWatch(uint64_t now){
+        if(!aiTargetWatch||!sampler)return;auto& w=*aiTargetWatch;
+        const bool first=w.at1&&now>=w.at1,last=now>=w.at5;if(!first&&!last)return;
+        for(auto e:w.members)note(("AITARGET "+std::string(last?"5 s":"1 s")+" after, group "+std::to_string(w.group)+" body "+std::to_string(w.body)+" member"+mod::multitarget::describe(mod::multitarget::readMind(*sampler,sampler->base,e),sampler->base,targetBodies)+"\n").c_str());
+        if(last)aiTargetWatch.reset();else w.at1=0;
+    }
+    mod::writewatch::Format Runtime::writeWatchFormat(){
+        mod::writewatch::Format f;f.module=mod::writewatch::engine::module;
+        if(!sampler)return f;
+        if(!writeWatchImageSize){uint32_t pe=0,size=0;   // SizeOfImage from the image's own PE header
+            if(sampler->read(sampler->base+0x3c,&pe,4)&&pe<0x1000&&sampler->read(sampler->base+pe+0x50,&size,4))writeWatchImageSize=size;}
+        f.image=sampler->base;f.imageSize=writeWatchImageSize;return f;}
+    std::optional<uint64_t> Runtime::writeWatchAddress(const mod::writewatch::Where& w,std::string& why){
+        namespace ww=mod::writewatch;namespace sr=mod::spawnreg;namespace mt=mod::multitarget;
+        uint64_t start=0;
+        switch(w.base){
+        case ww::Base::Raw:start=w.value;break;
+        case ww::Base::Image:start=sampler->base+w.value;break;
+        case ww::Base::Porter:start=anchorNow().entity;if(!start){why="no porter";return std::nullopt;}break;
+        case ww::Base::Member:{
+            const auto& gs=spawnReg.groups();uint32_t key=w.group;
+            if(w.last){key=mt::newestLive(gs,[](const sr::Group& x){return x.state==sr::State::Alive;});
+                if(!key){why="no live registry group";return std::nullopt;}}
+            auto g=gs.find(key);
+            if(g==gs.end()||g->second.state!=sr::State::Alive){why="group "+std::to_string(key)+" is not a live registry group";return std::nullopt;}
+            std::optional<mod::bossstate::Snapshot> snap;
+#ifndef MOD_FAKE_NETWORK
+            try{snap=mod::bossstate::read(*sampler,anchorNow().entity);}catch(const std::exception&){}
+#endif
+            const auto places=memberPlaces(key,g->second,snap);
+            if(w.member>=places.size()||!places[w.member].first){why="group "+std::to_string(key)+" "+g->second.p.kind+" has no member "+std::to_string(w.member)+" with an actor ("+std::to_string(places.size())+" listed)";return std::nullopt;}
+            const uint64_t actor=places[w.member].first;
+            if(!w.entity){start=actor;break;}
+            const auto* k=mod::spawnkinds::find(g->second.p.kind);
+            if(k&&k->family==sr::Family::Boss){if(snap)for(const auto& a:snap->actors)if(a.address==actor)start=a.entity;}
+            else start=mt::actorEntity(*sampler,actor);
+            if(!start){why="member "+std::to_string(w.member)+" of group "+std::to_string(key)+" has no entity (not realized)";return std::nullopt;}
+            break;}
+        case ww::Base::Body:{
+            const auto anchor=anchorNow();
+            if(w.index==0){start=anchor.entity;if(!start){why="no porter";return std::nullopt;}break;}
+            // As targetinfo numbers them: the other-player bodies nearest the porter first.
+            mt::Vec3 porter{0,0,0};if(anchor.pose.available)porter={anchor.pose.position[0],anchor.pose.position[1],anchor.pose.position[2]};
+            std::vector<std::pair<double,uint64_t>> bodies;
+            for(const auto& [label,e]:playerBodies()){const auto t=mt::readTarget(*sampler,sampler->base,e,label);
+                bodies.push_back({t.position?std::hypot((*t.position)[0]-porter[0],(*t.position)[1]-porter[1],(*t.position)[2]-porter[2]):1e18,e});}
+            std::stable_sort(bodies.begin(),bodies.end(),[](const auto& a,const auto& b){return a.first<b.first;});
+            if(w.index>bodies.size()){why="no body "+std::to_string(w.index)+" ("+std::to_string(bodies.size())+" other-player bodies)";return std::nullopt;}
+            start=bodies[w.index-1].second;break;}
+        case ww::Base::Gazer:case ww::Base::Hunter:{
+            if(!cache.available){why="the porter's place is unknown";return std::nullopt;}
+            const std::array<double,3> porter{cache.local.position[0],cache.local.position[2],cache.local.position[1]};   // presence axes to the game's
+            const auto v=ww::gazers(*sampler,porter,w.base==ww::Base::Hunter);
+            if(w.index>=v.size()){why="no "+std::string(w.base==ww::Base::Hunter?"hunting":"resting")+" gazer "+std::to_string(w.index)+" ("+std::to_string(v.size())+" live)";return std::nullopt;}
+            start=v[w.index].actor;
+            note(("WATCH "+std::string(w.base==ww::Base::Hunter?"hunter ":"gazer ")+std::to_string(w.index)+": actor "+mod::bosstrap::hexText(start)+" state "+std::to_string(v[w.index].state)+" at "+std::to_string(int(v[w.index].distance))+" m\n").c_str());
+            break;}
+        case ww::Base::Hit:{
+            const auto r=writeWatch.reg(w.index,w.reg,&why);
+            if(!r)return std::nullopt;
+            start=*r;break;}
+        }
+        return ww::follow(start,w.steps,[this](uint64_t at,uint64_t& v){return sampler->read(at,&v,8);},why);
+    }
+    void Runtime::writeWatchCleared(unsigned slot,const std::string& why){
+        note(("WATCH slot "+std::to_string(slot)+" cleared ("+why+"): its table follows\n").c_str());
+        for(const auto& l:writeWatch.report(slot,writeWatchFormat()))note((l+"\n").c_str());}
+    void Runtime::runWriteWatch(const mod::writewatch::Command& c){
+        namespace ww=mod::writewatch;
+        if(!c.error.empty()){note(("WATCH refused: "+c.error+"\n").c_str());return;}
+        if(c.verb==ww::Verb::Report){for(const auto& l:writeWatch.report(c.slot,writeWatchFormat()))note((l+"\n").c_str());return;}
+        if(c.verb==ww::Verb::List){for(const auto& l:writeWatch.list(mod::nowMs(),ww::engine::status()))note((l+"\n").c_str());return;}
+        if(c.verb==ww::Verb::Off){const auto v=writeWatch.off(c.slot);
+            if(v.empty()){note("WATCH off: nothing armed\n");return;}
+            ww::engine::want(writeWatch.desired());for(auto i:v)writeWatchCleared(i,"off");return;}
+        ww::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();
+#ifdef COOP_RELEASE
+        g.release=true;
+#endif
+        g.engine=ww::engine::available(g.engineWhy);
+        if(auto why=ww::refusal(g);!why.empty()){note(("WATCH refused: "+why+"\n").c_str());return;}
+        if(!sampler){note("WATCH refused: no reader\n");return;}
+        std::string why;const auto at=writeWatchAddress(c.arm.where,why);
+        if(!at){note(("WATCH refused: "+c.arm.where.text+": "+why+"\n").c_str());return;}
+        if(auto bad=ww::check(*at,c.arm.len,c.arm.type);!bad.empty()){note(("WATCH refused: "+c.arm.where.text+" = "+mod::bosstrap::hexText(*at)+": "+bad+"\n").c_str());return;}
+        uint64_t value=0;
+        if(!sampler->read(*at,&value,c.arm.len)){note(("WATCH refused: "+c.arm.where.text+" = "+mod::bosstrap::hexText(*at)+" is unreadable\n").c_str());return;}
+        const auto r=writeWatch.arm(c.arm,*at,value,mod::nowMs(),c.arm.where.text);
+        if(!r.slot){note(("WATCH refused: "+r.why+"\n").c_str());return;}
+        ww::engine::want(writeWatch.desired());
+        std::ostringstream o;o<<"WATCH slot "<<*r.slot<<" armed: "<<c.arm.where.text<<" = "<<ww::where(*at,writeWatchFormat())<<" ("<<mod::bosstrap::hexText(*at)<<") len "<<c.arm.len
+            <<" "<<ww::typeName(c.arm.type)<<" value "<<mod::bosstrap::hexText(value)<<" for "<<c.arm.secs<<" s or "<<c.arm.hits<<" hits; every thread within "<<ww::SweepMs<<" ms\n";
+        note(o.str().c_str());
+    }
+    void Runtime::tickWriteWatch(uint64_t now){
+        namespace ww=mod::writewatch;
+        if(now<writeWatchAt)return;writeWatchAt=now+ww::NewLinesEveryMs;
+        for(const auto& l:writeWatch.fresh(writeWatchFormat()))note((l+"\n").c_str());
+        const auto gone=writeWatch.expire(now);
+        if(!gone.empty()){ww::engine::want(writeWatch.desired());for(const auto& [slot,why]:gone)writeWatchCleared(slot,why);}
+        const auto s=ww::engine::status();
+        if(s.applied&&s.applied!=writeWatchTold&&s.applied==writeWatch.desired().generation){writeWatchTold=s.applied;
+            std::ostringstream o;o<<"WATCH registers "<<(writeWatch.any()?"set":"cleared")<<" on "<<s.threads<<" threads (generation "<<s.applied<<", failed "<<s.failed<<", foreign "<<s.foreign<<")\n";note(o.str().c_str());}
+        if(writeWatchRunning&&!s.running)note("WATCH handler removed: no debug register of ours is left on any thread\n");
+        writeWatchRunning=s.running;
+    }
+    double Runtime::processMb(){
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        PROCESS_MEMORY_COUNTERS_EX m{};if(K32GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&m),sizeof m))return double(m.PrivateUsage)/1048576.0;
+#endif
+        return 0;}
+    bool Runtime::bodiesKept(const mod::spawnreg::Group& g,uint64_t now){
+        return g.state==mod::spawnreg::State::Gone&&g.byLife&&g.fellAt&&now<g.fellAt+mod::spawnreg::BodyMs;}
+    void Runtime::tickSpawnReg(uint64_t now){
+#ifndef MOD_FAKE_NETWORK
+        if(sampler)tickSpawnMode(now);
+#endif
+        if(!spawnRegReady)return;
+        mod::spawnreg::Look look;
+#ifdef MOD_FAKE_NETWORK
+        look={true,1,1};
+#else
+        if(!sampler)return;
+        const auto l=spawnLook();look.loaded=l.loaded&&l.inWorld;look.porter=l.porter;
+        {const auto going=worldGoing();look.gameOver=going.first;look.loading=going.second;}
+        sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&look.manager,8);
+        {const auto anchor=anchorNow();if(anchor.pose.available){look.porterKnown=true;look.porterAt=mod::puppet::transform(anchor.pose).position;}}   // until.far
+        auto log=[this](const std::string& row){note(row.c_str());};
+        {uint64_t worldReg=0;sampler->read(sampler->base+mod::patrolpath::WorldRegistrySlot,&worldReg,8);
+         if(patrolPaths.world(worldReg,look.manager,look.porter,look.loaded&&!look.gameOver&&!look.loading,log))patrolVisits.clear();}
+        // One weapon slot round for every paced pool this tick: the registry's MULE groups and its soldiers.
+        if(spawnReg.busy()||!spawnMules.empty())ensureWeaponSlots();
+        trimWeaponSlots(now);
+        mod::muleat::slotRound(*sampler);
+        struct RoundEnd{~RoundEnd(){mod::muleat::slotRoundEnd();}} roundEnd;
+        paceSoldiers(log);
+        // The groups' own spawners: each MULE group's stream finished, each BT group's rain renewed; a group the registry
+        // no longer holds (another world, refused) has what is left given back by its own State or Holder.
+        if(muleAtApi)for(auto it=spawnMules.begin();it!=spawnMules.end();){
+            auto gate=muleAtGate(true);gate.lab=false;
+            try{mod::muleat::tick(*sampler,gate,*muleAtApi,it->second,log);}catch(const std::exception& e){note((std::string("SPAWNREG MULEs: ")+e.what()+"\n").c_str());}
+            const auto g=spawnReg.groups().find(it->first);
+            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing
+                ||bodiesKept(g->second,now));
+            if(!held&&!it->second.pending){
+                if(patrolApi&&patrolPaths.forGroup(it->first))patrolPaths.detachGroup(*sampler,it->first,patrolGate(true),*patrolApi,log);
+                if(mod::muleat::release(*sampler,gate,*muleAtApi,it->second,log)&&mod::muleat::drop(*sampler,gate,*muleAtApi,it->second,log)){
+                    if(patrolApi&&patrolPaths.forGroup(it->first))patrolPaths.teardownGroup(*sampler,sampler->base,it->first,patrolGate(true),*patrolApi,log);
+                    it=spawnMules.erase(it);continue;}}
+            ++it;}
+        for(auto it=spawnBts.begin();it!=spawnBts.end();){
+            auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t porter=anchorNow().entity;
+            it->second.tick(*sampler,porter,now,gate,btAreasAdapter(),log);
+            const auto g=spawnReg.groups().find(it->first);
+            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing
+                ||bodiesKept(g->second,now));
+            if(!held&&it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)&&it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){it=spawnBts.erase(it);continue;}
+            ++it;}
+#endif
+        try{spawnFront.step(look,now);}catch(const std::exception& e){note((std::string("SPAWNREG step unavailable: ")+e.what()+"\n").c_str());}
+#ifndef MOD_FAKE_NETWORK
+        // Tear down any mod-owned patrol path whose group has ended (despawn, until.*, beaten, job end, refused).
+        if(patrolApi)for(uint32_t pk:patrolPaths.groupKeys()){
+            const auto g=spawnReg.groups().find(pk);
+            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing
+                ||bodiesKept(g->second,now));   // its members still in the world: their path stays until they are given back
+            if(!held)patrolPaths.teardownGroup(*sampler,sampler->base,pk,patrolGate(true),*patrolApi,log);}
+#endif
+        mstateTick(now);   // the live matrix's timings and mreset (mstate_glue.inc)
+        tarStructsTick(now);   // structures spared in boss traps' tar (tarstructs_glue.inc)
+#ifndef MOD_FAKE_NETWORK
+        if(look.loaded&&!look.gameOver&&!look.loading){leashGroups(now);tickPuppets(now);}
+        // The hands' evidence (live hd2/hg7: a crowd was kept at H+0x158 and never showed, H+0x140 stayed 0): while a hands
+        // group lives, the hunter manager (0x200 bytes) and the object it keeps (0x200 bytes) read twice a second, what
+        // changed logged, at most HandsWatchLines lines.
+        if(now>=handsWatchAt&&handsWatchLines<HandsWatchLines){handsWatchAt=now+500;bool live=false;
+            for(const auto& [key,g]:spawnReg.groups())live=live||(g.p.kind=="hands"&&(g.state==mod::spawnreg::State::Alive||g.state==mod::spawnreg::State::Placing));
+            uint64_t H=0;if(live&&sampler->read(sampler->base+mod::btareas::HunterManagerSlot,&H,8)&&H){
+                auto watchBytes=[&](mod::spawnreg::ByteWatch& bw,uint64_t at,const char* what){
+                    std::vector<uint8_t> bytes(0x200);if(!at||!sampler->read(at,bytes.data(),bytes.size()))return;
+                    const auto d=bw.step(bytes);if(d.empty())return;++handsWatchLines;note(("HANDS "+std::string(what)+" "+mod::bosstrap::hexText(at)+": "+d+"\n").c_str());};
+                watchBytes(handsManagerBytes,H,"hunter manager");
+                watchBytes(handsCrowdBytes,mod::btareas::huntersHeld(*sampler),"crowd object");}}
+#endif
+    }
+    uint32_t Runtime::mstatePresent(const mod::spawnreg::Group& g){
+        const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||k->family!=mod::spawnreg::Family::Boss)return 0;
+        uint32_t n=0;namespace ba=mod::bossapi;
+        for(auto m:g.members){auto b=bosses.bosses().find(uint32_t(m));if(b!=bosses.bosses().end()&&b->second.state!=ba::State::Gone&&b->second.state!=ba::State::Refused)++n;}
+        return n;}
+    size_t Runtime::mstateLoaded(){
+        size_t in=0;for(const auto& name:spawnModeKinds){if(const auto b=mod::bossapi::kindNamed(name))in+=bosses.loaded(*b);else in+=spawnReg.loaded(name);}return in;}
+    uint32_t Runtime::mstateHumans(const mod::spawnreg::Group& g){
+        const auto k=mod::humanload::kindNamed(g.p.kind);if(!k)return 0;namespace hl=mod::humanload;using mod::spawnreg::stillOwned;
+        const auto f=hl::family(*k);
+        return f==hl::Family::Soldier?stillOwned(warriorMade.owned,g.members):f==hl::Family::Higgs?stillOwned(higgsMade.owned,g.members)
+            :f==hl::Family::Cliff?stillOwned(cliffMade.owned,g.members):stillOwned(actorMade.owned,g.members);}
+    std::vector<mod::bossapi::Vec3> Runtime::mstatePoints(){
+        std::vector<mod::bossapi::Vec3> v;
+        for(const auto& [k,g]:spawnReg.groups()){if(k<mstateRowFrom)continue;v.push_back(g.p.at);
+            for(size_t i=0;i<g.p.count&&i<64;++i)v.push_back(mod::mstate::homeOf(g.p,i));}
+        return v;}
+    mod::mstate::Census Runtime::mstateCensus(uint64_t now){
+        namespace sr=mod::spawnreg;mod::mstate::Census c;
+        for(const auto& [k,g]:spawnReg.groups()){
+            if(g.state==sr::State::Queued||g.state==sr::State::Placing||g.state==sr::State::Alive||g.state==sr::State::Releasing)++c.groups;
+            c.bosses+=mstatePresent(g);
+            if(k>=mstateRowFrom)c.humans+=mstateHumans(g);}
+        c.mules=spawnMules.size();c.bts=spawnBts.size();c.drops=pendingDrops.size();c.paths=patrolPaths.count();
+#ifndef MOD_FAKE_NETWORK
+        if(!sampler){c.world=false;return c;}
+        {const auto l=spawnLook();const auto going=worldGoing();c.world=l.loaded&&l.inWorld&&l.porter&&!going.first&&!going.second;}
+        if(c.world){auto centres=placedSpheres.centres(now);for(const auto& p:mstatePoints())centres.push_back(p);
+            if(const size_t k=mod::bossapi::removeSpheresAt(*sampler,centres,[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);}))
+                note(("MRESET took out "+std::to_string(k)+" cleared sphere(s) at the row's points\n").c_str());
+            for(const auto& s:mod::spawners::clearedSpheres(*sampler,sampler->base))
+                for(const auto& p:centres)if(std::hypot(double(s[0])-p[0],double(s[1])-p[1])<=mod::bossapi::SphereNear){++c.spheres;break;}}
+#else
+        (void)now;
+#endif
+        return c;}
+    void Runtime::mstateTick(uint64_t now){
+#ifndef MOD_FAKE_NETWORK
+        if(sampler){const uint64_t porter=anchorNow().entity;std::optional<bool> caught;
+            if(porter){const auto v=mod::vitals::read(*sampler,porter);if(v.known)caught=v.caught;}
+            porterWatch.observe(caught,worldGoing().first,now);
+            for(const auto& [key,g]:spawnReg.groups()){
+                if(g.state!=mod::spawnreg::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+                for(uint64_t a:groupActors(key,g)){
+                    const auto mp=mod::patrolpath::readMemberPatrol(*sampler,sampler->base,a);
+                    if(mp.activePath&&mp.node&&patrolPaths.isOurs(mp.activePath))patrolVisits.observe(a,*mp.node);}}}
+#endif
+        // Nodes reached by the forced-destination steering are counted where it advances (leashGroups, patrolVisits.steered).
+        mstateTimes.observe(spawnReg.groups(),now,[this](const mod::spawnreg::Group& g){return mstatePresent(g);});
+        mstateTimes.mode(spawnModeOn,spawnModeAt,mstateLoaded(),spawnModeKinds.size(),now);
+        if(!mstateReset.active()||now<mstateAt)return;
+        mstateAt=now+250;
+        if(auto line=mstateReset.step(mstateCensus(now),now))note((*line+"\n").c_str());}
+    void Runtime::runMReset(uint64_t timeoutMs){
+        if(!(config.puppetProbe&&!cargoCommand.empty())){note("MRESET refused: needs puppet_probe (the lab's command files)\n");return;}
+        spawnRegSetup();const uint64_t now=mod::nowMs();
+        mstateRowFrom=mstateReset.firstKey();   // the last row's groups: their spheres and actors are what is checked
+        const uint32_t first=mod::mstate::nextKey(spawnReg.groups());const size_t n=spawnFront.releaseAll();
+        mstateReset.ask(now,first,timeoutMs);mstateAt=0;patrolVisits.clear();
+        patrolPaths.resetCounts();patrolBorrowed=0;patrolStalls=0;if(!patrolPaths.count())patrolBase.reset();
+        note(("MRESET row=asked released="+std::to_string(n)+" first_key="+std::to_string(first)+" timeout_ms="+std::to_string(timeoutMs)+"\n").c_str());
+        tickSpawnReg(now);}
+    Runtime::MstateLook Runtime::mstateLook(){
+        MstateLook l;
+#ifndef MOD_FAKE_NETWORK
+        if(sampler){const auto a=anchorNow();
+            if(a.entity&&a.pose.available)l.porter=mod::puppet::transform(a.pose).position;
+            if(a.entity)sampler->read(a.entity+mod::multitarget::EntityAiObject,&l.porterObject,8);
+            try{l.snap=mod::bossstate::read(*sampler,a.entity);}catch(const std::exception&){}}
+#endif
+        return l;}
+    bool Runtime::mstateAllowed(const char* what){
+        if(config.puppetProbe&&!cargoCommand.empty()){spawnRegSetup();return true;}
+        note((std::string(what)+" refused: needs puppet_probe (the lab's command files)\n").c_str());return false;}
+    void Runtime::runSpawnMembers(const mod::mstate::MembersAsk& ask){
+        namespace ms=mod::mstate;if(!mstateAllowed("SPAWNMEMBERS"))return;
+        const auto l=mstateLook();const auto keys=ms::selected(spawnReg.groups(),ask,mstateReset.firstKey());std::vector<ms::Member> all;
+        for(const uint32_t key:keys){const auto& g=spawnReg.groups().at(key);
+            for(size_t i=0;i<g.members.size()&&i<256;++i)all.push_back(mstateMember(key,g,i,l.porter,l.porterObject,l.snap));}
+        const std::string what=ask.by==ms::MembersAsk::All?"all":ask.by==ms::MembersAsk::Key?std::to_string(ask.n):"tag "+std::to_string(ask.n);
+        note((ms::membersLine(what,keys,all,mstateTimes)+"\n").c_str());}
+    void Runtime::runPorterState(){
+        namespace ms=mod::mstate;if(!mstateAllowed("PORTER"))return;
+        const uint64_t now=mod::nowMs();mstateTick(now);   // the watch read once more now
+        const auto l=mstateLook();ms::Porter p;p.at=l.porter;
+#ifndef MOD_FAKE_NETWORK
+        if(l.snap&&l.snap->porter.blood){p.blood=l.snap->porter.blood->current;p.bloodFull=l.snap->porter.blood->full;}
+        if(sampler)if(const uint64_t e=anchorNow().entity){const auto v=mod::vitals::read(*sampler,e);if(v.known){p.dead=v.dead;p.caught=v.caught;}}
+#endif
+        note((ms::porterLine(p,porterWatch,now)+"\n").c_str());porterWatch.read();}
+    void Runtime::runMState(const mod::mstate::Ask& ask){
+        namespace ms=mod::mstate;
+        if(!mstateAllowed("MSTATE"))return;
+        const auto look=mstateLook();const auto& porter=look.porter;const uint64_t porterObject=look.porterObject;const auto& snap=look.snap;
+        ms::World w;w.porter=porter;w.spawnMode=spawnModeOn;w.kinds=spawnModeKinds.size();w.loaded=mstateLoaded();w.firstKey=mstateReset.firstKey();w.reset=mstateReset.state();
+        for(const auto& [k,g]:spawnReg.groups())w.groupsLive+=g.state==mod::spawnreg::State::Queued||g.state==mod::spawnreg::State::Placing||g.state==mod::spawnreg::State::Alive||g.state==mod::spawnreg::State::Releasing;
+        w.godmode=godmode.isOn();w.mercy=mercyOurs;
+#ifndef MOD_FAKE_NETWORK
+        if(sampler)w.patrolPaths=mod::patrolpath::countRegisteredPaths(*sampler,sampler->base);
+#endif
+        w.modPaths=patrolPaths.count();w.pathsMade=patrolPaths.made();w.pathsTorn=patrolPaths.torn();w.pathsBorrowed=patrolBorrowed;w.pathsBase=patrolBase;
+        note((ms::worldLine(w,mstateTimes)+"\n").c_str());
+        size_t groups=0,members=0;
+        for(const uint32_t key:ms::selected(spawnReg.groups(),ask,mstateReset.firstKey())){
+            const auto& g=spawnReg.groups().at(key);++groups;
+            note((ms::groupLine(g,mstateTimes,mstatePresent(g))+"\n").c_str());
+            for(size_t i=0;i<g.members.size()&&i<256;++i){++members;note((ms::memberLine(mstateMember(key,g,i,porter,porterObject,snap),mstateTimes)+"\n").c_str());}}
+        note((ms::endLine(groups,members)+"\n").c_str());}
+    void Runtime::tarStructsTick(uint64_t now){
+        namespace ts=mod::tarstructs;
+        const auto c=tarTracker.step(spawnReg.groups(),now);
+        if(c==tarCircles)return;
+        if(!c.empty()&&tarHook=="off"){
+#ifndef MOD_FAKE_NETWORK
+            try{if(!sampler)throw std::runtime_error("no sampler");ts::install(*sampler);tarHook="on";note("TARSTRUCTS hook on: the structure tick's tar call (0x2cc4eea) asks the mod\n");}
+            catch(const std::exception& e){tarHook="failed";note((std::string("TARSTRUCTS refused: tar.structures=spare not built in this build: ")+e.what()+" (structures sink)\n").c_str());}
+#else
+            tarHook="failed";note("TARSTRUCTS refused: tar.structures=spare needs the game (structures sink)\n");
+#endif
+        }
+        std::ostringstream o;o<<"TARSTRUCTS spared circles "<<c.size();for(const auto& k:c)o<<" ("<<k.x<<","<<k.y<<" r "<<k.r<<")";o<<" hook "<<tarHook<<"\n";note(o.str().c_str());
+        tarCircles=c;ts::publish(c);
+    }
+    void Runtime::runStructState(const mod::tarstructs::Ask& a){
+        namespace ts=mod::tarstructs;if(!mstateAllowed("STRUCTSTATE"))return;
+        std::vector<ts::Row> rows;
+#ifndef MOD_FAKE_NETWORK
+        uint64_t manager=0;
+        if(sampler&&sampler->read(sampler->base+0x7bf4960,&manager,8)&&manager){
+            if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+            for(const auto& r:mod::structures::readTable(*sampler,manager,sampler->base,imageSize)){
+                ts::Row w;w.id=r.id;w.type=r.type;w.category=r.category;w.state=r.state;w.level=r.level;w.recordAt=r.at.position;w.recordRot=r.at.rotation;
+                uint8_t owner=0,flags=0;float durability=0;uint64_t entity=0;
+                if(r.object&&sampler->read(r.object+0xb2,&owner,1))w.owner=owner;
+                if(r.object&&sampler->read(r.object+0xaa,&flags,1))w.inTar=(flags&4)!=0;
+                if(r.object&&sampler->read(r.object+0xd8,&durability,4))w.durability=durability;
+                std::array<double,3> at{};ts::Rotation rot{};
+                if(r.object&&sampler->read(r.object+0x88,&entity,8)&&entity&&sampler->read(entity+0xc8,at.data(),24)&&sampler->read(entity+0xe0,rot.data(),36)
+                   &&std::isfinite(at[0])&&std::isfinite(at[1])&&std::isfinite(at[2])){w.shownAt=at;w.shownRot=rot;}
+                rows.push_back(w);}}
+#endif
+        rows=ts::select(rows,a);
+        if(a.mark)for(const auto& r:rows)tarMarks[r.id]=ts::markOf(r);
+        note((ts::askLine(a,tarHook,ts::sparedCount(),tarCircles.size(),tarMarks.size())+"\n").c_str());
+        for(const auto& r:rows)note((ts::rowLine(r,a,tarMarks)+"\n").c_str());
+        note((ts::endLine(rows,tarMarks)+"\n").c_str());
+    }
+    mod::labreads::Gate Runtime::labReadsGate(){
+        mod::labreads::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();
+#ifdef COOP_RELEASE
+        g.release=true;
+#endif
+        return g;}
+    bool Runtime::labReadsAllowed(const char* what){
+        const char* why=mod::labreads::refusal(labReadsGate());
+        if(!*why)return true;
+        note((std::string(what)+" refused: "+why+"\n").c_str());return false;}
+    void Runtime::runKillGroup(const mod::labreads::KillAsk& a){
+        namespace lr=mod::labreads;
+        if(!labReadsAllowed("KILLGROUP"))return;
+        spawnRegSetup();uint32_t tag=a.n;
+        if(a.by==lr::KillAsk::Trap){
+            const auto* r=jobGlue?jobGlue->runner():nullptr;std::optional<uint32_t> t;
+            if(r)t=lr::trapTag(r->job(),jobGlue->spawnTraps(),a.trap);
+            if(!t){note(("KILLGROUP refused: the loaded job has no open spawn trap of trigger "+a.trap+"\n").c_str());return;}
+            tag=*t;}
+        const auto v=lr::kill(spawnReg,lr::killKeys(spawnReg.groups(),a,tag));
+        for(const auto& l:lr::killLines(lr::askText(a),v))note((l+"\n").c_str());
+        tickSpawnReg(mod::nowMs());}
+    void Runtime::runLifeState(const mod::labreads::KillAsk& a){
+        namespace lr=mod::labreads;
+        if(!labReadsAllowed("LIFESTATE"))return;
+        spawnRegSetup();uint32_t tag=a.n;
+        if(a.by==lr::KillAsk::Trap){
+            const auto* r=jobGlue?jobGlue->runner():nullptr;std::optional<uint32_t> t;
+            if(r)t=lr::trapTag(r->job(),jobGlue->spawnTraps(),a.trap);
+            if(!t){note(("LIFESTATE refused: the loaded job has no open spawn trap of trigger "+a.trap+"\n").c_str());return;}
+            tag=*t;}
+        std::vector<lr::LifeGroup> v;
+        for(const uint32_t key:lr::killKeys(spawnReg.groups(),a,tag)){
+            const auto& g=spawnReg.groups().at(key);lr::LifeGroup lg;lg.group=&g;
+            if(const auto ms=lifeMembers(g)){lg.lives=true;
+                for(const auto& m:*ms){lr::LifeSeen x;x.id=m.id;x.actor=m.actor;x.body=m.body;float hp=0;x.read=lifeRead(m,&hp);if(x.read.live&&m.body!=mod::spawnreg::life::Body::Other)x.hp=hp;lg.members.push_back(x);}}
+            v.push_back(lg);}
+        for(const auto& l:lr::lifeLines(lr::askText(a),v))note((l+"\n").c_str());}
+    void Runtime::runLastRun(){
+        if(!labReadsAllowed("LASTRUN"))return;
+        note(("LASTRUN "+(jobGlue?jobGlue->lastRunJson(mod::nowMs()):std::string("{\"run\":false,\"outcome\":\"none\",\"jobs\":false}"))+"\n").c_str());}
+    void Runtime::runJobDoc(){
+        if(!labReadsAllowed("JOBDOC"))return;
+        note(("JOBDOC "+mod::labreads::jobdocJson(editor.get())+"\n").c_str());}
+    void Runtime::runBoardState(){
+        if(!labReadsAllowed("BOARDSTATE"))return;
+        note(("BOARDSTATE "+mod::labreads::boardJson(jobBoard.get(),boardUp)+"\n").c_str());}
+    void Runtime::runMemState(bool mark){
+        if(!labReadsAllowed("MEMSTATE"))return;
+        mod::labreads::Memory m;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        PROCESS_MEMORY_COUNTERS_EX c{};
+        if(K32GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&c),sizeof c)){
+            m.workingSet=uint64_t(c.WorkingSetSize);m.privateBytes=uint64_t(c.PrivateUsage);m.peak=uint64_t(c.PeakWorkingSetSize);}
+#endif
+        const uint64_t now=mod::nowMs();
+        if(mark)memMark.mark(m,now);
+        note(("MEMSTATE "+memMark.json(m,now,spawnModeOn?spawnModeMb:0)+"\n").c_str());}
+    bool Runtime::arenaKept(uint8_t type){
+        for(const auto& k:farState.kept)if(k.type==int(type)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;
+        return false;}
+    mod::bosstrap::Result Runtime::arenaStep(size_t i,mod::bosstrap::Step step,const mod::bosstrap::Want& w,std::string& why){
+        namespace bt=mod::bosstrap;
+#ifdef MOD_FAKE_NETWORK
+        return fakeArenas[i].run(step,w.at,arenaTraps[i].boss(),why);
+#else
+        using R=bt::Result;namespace al=mod::arenaload;namespace sp=mod::spawners;using P=al::Progress;
+        const al::Boss boss=arenaTraps[i].boss()==bt::Boss::Titan?al::Boss::Titan:al::Boss::Whale;const uint8_t type=bt::catcherType(arenaTraps[i].boss());
+        try{
+            switch(step){
+            case bt::Step::Load:{al::Command c;c.verb=al::Verb::Load;c.boss=boss;c.templateRoute=true;c.uuid=al::sceneUuid(boss);
+                if(runArenaLoad(c,true,&why)!=P::Complete)return R::Refused;arenaLoadMine[arenaIndex(boss)]=true;return R::Ok;}
+            case bt::Step::Poll:{al::Command c;c.verb=al::Verb::Loaded;c.boss=boss;
+                const auto p=runArenaLoad(c,true,&why);if(p==P::Refused)return R::Refused;if(p==P::Waiting)return R::Waiting;
+                if(arenaKept(type))return R::Ok;
+                sp::Command keep;keep.verb=sp::Verb::CatcherKeep;keep.type=type;runSpawner(keep,anchorNow(),true,0,false);   // again (refused while riding, say)
+                if(arenaKept(type))return R::Ok;
+                why="the arena's territory is not kept yet (catcherkeep "+std::to_string(type)+": the mod log says why)";return R::Waiting;}
+            case bt::Step::Spawn:{sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=w.at;c.hasAt=true;c.type=type;c.mode=0;
+                c.path=sp::JobPath;   // a titan's path laid towards the porter: the titan starts only when his nearest path point is >15 m away
+                // Beside another fight of ours: keyed, with the census's rules (two fights at most for a job).
+                const bool beside=spawnMade.fight||farState.borrowed.active||!spawnMade.fights.empty()||!farState.keyed.empty();
+                if(beside){c.keyed=true;c.trap=ArenaKeyBase+uint32_t(i);c.fights=JobFights;}
+                if(!runSpawner(c,anchorNow(),true,0,false)){why=spawnWhy;return R::Refused;}
+                if(beside)arenaKey[i]=c.trap;
+                return R::Ok;}
+            case bt::Step::End:{
+                const uint32_t id=arenaFightId(i);
+                if(id==sp::NoActor){why.clear();return R::Ok;}   // forgotten at a load (spawners.h Made::world), or ended
+                // A titan's entity, read before its actor goes: runSpawner takes it out of the world after the release
+                // (bosstrap.h); here only when the fight was over already.
+                uint64_t entity=0;
+                if(boss==al::Boss::Titan){std::vector<mod::bosstrap::SeenRecord> records;
+                    for(const auto& f:mod::multiboss::read(*sampler).fights)records.push_back({f.id,f.type,f.active,f.entity});
+                    entity=mod::bosstrap::entityToTake(records,id);}
+                sp::Command c;c.verb=sp::Verb::CatcherAtEnd;c.mode=sp::NoSphere+sp::EndRelease;if(arenaKey[i])c.id=id;   // this fight only
+                if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;
+                why=spawnWhy;bool running=false;
+                for(uint32_t x:sp::readFight(*sampler,sampler->base).ids)running=running||(x&sp::NoActor)==id;
+                if(!running){note("ARENATRAP the trap's fight is over already: nothing to end\n");titanLeave(entity);
+                    if(arenaKey[i])spawnMade.forget(id);else{spawnMade.fight.reset();spawnMade.point.reset();}return R::Ok;}
+                return R::Refused;}
+            case bt::Step::DropFar:{sp::Command c;c.verb=sp::Verb::CatcherFarDrop;c.mode=0;
+                if(arenaKey[i]){c.keyed=true;c.trap=*arenaKey[i];}
+                if(runSpawner(c,anchorNow(),true,0,false)){arenaKey[i].reset();return R::Ok;}why=spawnWhy;return R::Refused;}
+            case bt::Step::DropKept:{
+                sp::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=true;g.inWorld=true;g.loaded=cache.available&&!cache.gated;
+                if(auto no=sp::gate(g);!no.empty()){why=no;return R::Refused;}
+                if(!farState.restored.empty()){why="arenarestore has a territory listed (arenadrop first)";return R::Refused;}
+                auto farApi=sp::nativeFar(*sampler);size_t held=0;sp::giveBack(*sampler,sampler->base,farState,farApi,type,[this](const std::string& row){note(row.c_str());},&held);
+                if(held){why=std::to_string(held)+" kept territory(ies) stay held: another fight runs on it, or C+0xc0 still names its data";return R::Refused;}
+                return R::Ok;}
+            case bt::Step::Unload:{
+                bool& mine=arenaLoadMine[arenaIndex(boss)];
+                if(!arenaLoads[arenaIndex(boss)].active||!mine){mine=false;why.clear();return R::Ok;}   // nothing of the driver's
+                al::Command c;c.verb=al::Verb::Unload;c.boss=boss;
+                if(runArenaLoad(c,true,&why)!=P::Complete)return R::Refused;mine=false;return R::Ok;}
+            default:return R::Ok;}
+        }catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
+#endif
+    }
+    mod::bosstrap::Look Runtime::arenaLook(){
+        mod::bosstrap::Look look;
+        const auto l=spawnLook();look.loaded=l.loaded;look.inWorld=l.inWorld;look.porter=l.porter;look.manager=l.manager;
+        // The Game Over's other signs: its menu open, Annihilation, PlayerDied (ui.h names) count as no world as well.
+        const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        if(u.pageId==1||(u.flagsKnown&&(u.flags&(mod::ui::bit(17)|mod::ui::bit(31+12)))))look.loaded=false;
+        // For a titan's fight ended before the load (bosstrap.h): the Game Over shows, and whether a load runs (or the
+        // flags are unread: then the world may be going away and nothing is ended in it).
+        look.gameOver=u.pageId==1||(u.flagsKnown&&(u.flags&mod::ui::bit(13)));
+        look.loading=!cache.available||!u.flagsKnown||(u.flags&mod::ui::LoadingMask)!=0;
+        return look;}
+    void Runtime::tickLabTitans(uint64_t now){
+        namespace sp=mod::spawners;namespace bt=mod::bosstrap;
+        if(!sampler||(spawnMade.fights.empty()&&!spawnMade.fight))return;
+        if(!labOver.step(arenaLook(),now))return;
+        std::vector<bt::MadeFight> made;
+        for(const auto& [key,k]:spawnMade.fights)made.push_back({k.fight.id&sp::NoActor,key==ArenaKeyBase||key==ArenaKeyBase+1});
+        if(spawnMade.fight){bool driver=false;for(size_t i=0;i<arenaTraps.size();++i)driver=driver||(arenaTraps[i].fightMine()&&!arenaKey[i]);
+            made.push_back({spawnMade.fight->id&sp::NoActor,driver});}
+        std::vector<bt::SeenRecord> records;
+        try{for(const auto& f:mod::multiboss::read(*sampler).fights)records.push_back({f.id,f.type,f.active,f.entity});}catch(const std::exception&){return;}
+        const auto ids=bt::labTitansToEnd(made,records);
+        if(ids.empty())return;
+        labOver.tried(now);
+        note(("SPAWN Game Over with "+std::to_string(ids.size())+" lab titan fight(s): each ended and its entity taken out before the load\n").c_str());
+        for(uint32_t id:ids){sp::Command c;c.verb=sp::Verb::CatcherAtEnd;c.mode=sp::NoSphere+sp::EndRelease;c.id=id;runSpawner(c,anchorNow(),true,0,false);}
+    }
+    void Runtime::tickArenaTrap(uint64_t now){
+        namespace bt=mod::bosstrap;
+        for(size_t i=0;i<arenaTraps.size();++i){
+        auto& driver=arenaTraps[i];const auto& wanted=arenaWanted[i];
+        bt::Want w;
+        if(wanted.on)if(auto b=bt::of(wanted.boss)){w.on=true;w.boss=*b;w.fight=wanted.fight;w.serial=wanted.serial;
+            w.at={wanted.at.x,wanted.at.z,wanted.at.y};}   // presence axes (y up) to the game's (z up)
+        w.lost=arenaLost[i];arenaLost[i]=false;
+        if(!w.on&&!driver.active())continue;
+        bt::Look look;
+#ifdef MOD_FAKE_NETWORK
+        look=fakeArenas[i].look();if(!fakeArenas[i].late&&fakeJobFlagsKnown&&(fakeJobFlags&mod::jobs::FlagGameOver)){look.loaded=false;look.gameOver=!look.loading;}
+#else
+        if(!sampler)return;
+        look=arenaLook();
+#endif
+        // Another world: a keyed fight's id was the old world's (Made::world forgot it); its territory is still dropped.
+        const auto step=driver.next(w,look,now);
+        auto tell=[&]{for(auto& n:driver.take()){   // the news before the step's line: "another world" precedes its release
+            static const char* const kinds[]={"loaded","load refused","fighting","fight refused","another world","released","ended before the load"};
+            note(("ARENATRAP "+std::string(kinds[size_t(n.kind)])+" ("+bt::name(driver.boss())+(n.serial?", fight "+std::to_string(n.serial):std::string())+")"+(n.why.empty()?"":": "+n.why)+"\n").c_str());
+            if(!n.serial&&wanted.fight)n.serial=wanted.serial;   // a load refused for a fight wanted: that fight's news
+            if(arenaNews.size()<32)arenaNews.push_back(n);}};
+        tell();
+        if(step!=bt::Step::None){
+            std::string why;const auto r=arenaStep(i,step,w,why);driver.done(step,r,why,now);
+            const std::string row=std::string("ARENATRAP ")+bt::name(driver.boss())+" "+bt::stepName(step)+": "+(r==bt::Result::Ok?"ok":r==bt::Result::Waiting?"waiting":"refused")+(why.empty()?"":" ("+why+")");
+            if(step!=bt::Step::Poll||r!=bt::Result::Waiting||why!=arenaWhyNoted[i]){note((row+"\n").c_str());arenaWhyNoted[i]=step==bt::Step::Poll&&r==bt::Result::Waiting?why:std::string();}}
+        tell();}
+    }
+
+#ifndef _WIN32
+#pragma GCC visibility pop
+#endif
+} // namespace mod_runtime
