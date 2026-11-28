@@ -1,6 +1,6 @@
 {
  "title": "Strandbox: the complete job creator",
- "as_of": "2026-11-26",
+ "as_of": "2026-11-28",
  "doc": "strandbox-dream.md",
  "statuses": [
   "Live-proven",
@@ -3364,8 +3364,8 @@
    "id": "SB-PATH-016",
    "area": "Movement, routes and targeting",
    "behaviour": "Soldiers walk a drawn route on a patrol path of the mod's own, made with it (no loaded world path borrowed).",
-   "status": "Built not live",
-   "evidence": "mod/patrolpath.h; docs/reference/features/spawn-registry.md; game-free tests only (lab only until run live)",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#patrol-paths (live 2026-11-26)",
    "value": 3,
    "size": "M",
    "deps": [
@@ -3413,8 +3413,8 @@
    "id": "SB-PATH-017",
    "area": "Movement, routes and targeting",
    "behaviour": "MULEs are switched onto a drawn route's patrol path of the mod's own (`MsgDSSetPatrolPath`) and walk it.",
-   "status": "Built not live",
-   "evidence": "mod/patrolpath.h; docs/reference/features/spawn-registry.md; game-free tests only (lab only until run live)",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#patrol-paths (live 2026-11-26)",
    "value": 2,
    "size": "M",
    "deps": [
@@ -3453,8 +3453,8 @@
    "id": "SB-PATH-018",
    "area": "Movement, routes and targeting",
    "behaviour": "A group's own patrol path is torn down when the group goes (despawn, until, job end): the world's patrol path count is back.",
-   "status": "Built not live",
-   "evidence": "mod/patrolpath.h; docs/reference/features/spawn-registry.md; game-free tests only (lab only until run live)",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#patrol-paths (live 2026-11-26)",
    "value": 2,
    "size": "S",
    "deps": [
@@ -5289,8 +5289,8 @@
    "id": "SB-MODE-007",
    "area": "Convoy, race, hostile mode and co-op",
    "behaviour": "Which games make a trap: all near, the trigger's, the host's, a named player's (`games`).",
-   "status": "Built not live",
-   "evidence": "8e4ad8c; game-free tests only (two-PC check queued)",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-26/27, two copies on one PC)",
    "value": 3,
    "size": "M",
    "deps": [
@@ -5306,8 +5306,8 @@
    "id": "SB-MODE-008",
    "area": "Convoy, race, hostile mode and co-op",
    "behaviour": "One boss life for the convoy: every copy falls to the lowest life seen.",
-   "status": "Built not live",
-   "evidence": "8e4ad8c (TrapLife); game-free tests only",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-26/27, TrapLife)",
    "value": 3,
    "size": "M",
    "deps": [
@@ -5323,8 +5323,8 @@
    "id": "SB-MODE-009",
    "area": "Convoy, race, hostile mode and co-op",
    "behaviour": "A trap cleared or timed out in one game is cleared or given back in all.",
-   "status": "Built not live",
-   "evidence": "8e4ad8c (TrapCleared, TrapGone); game-free tests only",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-26/27, TrapCleared, TrapGone; a plain despawn reaches the convoy since 2026-11-27)",
    "value": 3,
    "size": "S",
    "deps": [
@@ -5340,8 +5340,8 @@
    "id": "SB-MODE-010",
    "area": "Convoy, race, hostile mode and co-op",
    "behaviour": "A convoy trap's members stand in the same places in every game (owner says, the others follow).",
-   "status": "Built not live",
-   "evidence": "033e469 (trapsteer); game-free tests only; server rule `enemies`",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-26/27: placed by the 12 m rule; with `sync=authority` walked within 0.6 m steps); server rule `enemies`",
    "value": 3,
    "size": "L",
    "deps": [
@@ -6491,8 +6491,8 @@
    "id": "SB-SAFE-010",
    "area": "Limits and safety",
    "behaviour": "Position sync of trap members passes the server only under its rule `enemies`.",
-   "status": "Built not live",
-   "evidence": "033e469; game-free tests only",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#jobs (live 2026-11-26/27: with enemies off the follower never moved)",
    "value": 2,
    "size": "S",
    "deps": [
