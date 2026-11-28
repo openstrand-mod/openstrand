@@ -17,6 +17,9 @@ OBJCACHE_BIG_SLOTS (default 3) as well (mod.cpp: near 2 GB of compiler memory; s
 parallel builds cannot pile up compilers. A second build that needs the same object waits for the first and reuses
 it. Cache: OBJCACHE_DIR, default ~/.cache/openstrand/objcache, trimmed to OBJCACHE_MAX_GB (default 5).
 OBJCACHE_LOG=FILE appends one line per object (hit/miss, seconds).
+A source that a mutant macro (a -D name containing MUTANT) reaches is compiled with MUTANT_OPT (default -O0) in place
+of the command's -O flag: a mutant only has to behave differently, and mod.cpp compiles at -O0 in ~60% of the -O2 time.
+MUTANT_OPT= keeps the command's flag (then a mutant binary is byte for byte the direct build's).
 Anything it does not understand (-E, -M.., -x, no -o, no source) runs the compiler unchanged."""
 import hashlib
 import json
@@ -235,7 +238,22 @@ class Builder:
         for p in paths: mentioned.update(self.files.read(p)[1])
         return sorted(a for n, a in droppable.items() if n in mentioned)
 
+    def mutant_opt(self, source, keep, droppable):
+        """keep with its -O flag replaced by MUTANT_OPT (default -O0) when a mutant macro (a -D name containing MUTANT)
+        probably reaches this source: a mutant only has to behave differently, and -O0 compiles mod.cpp in ~60% of the
+        -O2 time. The guess comes from the headers the last normal compile read; it only picks the optimisation level,
+        never whether an object is reused (lookup checks the macros the object really saw). MUTANT_OPT= keeps the flag."""
+        opt = os.environ.get('MUTANT_OPT', '-O0')
+        mutant = {n: a for n, a in droppable.items() if 'MUTANT' in n}
+        if not opt or not mutant or not any(a.startswith('-O') for a in keep):
+            return keep
+        normal = digest(json.dumps([CACHE_VERSION, self.compiler_id, keep, source] + ([os.getcwd()] if any(a.startswith('-g') for a in keep) else [])))
+        if not self.estimate(os.path.join(self.root, 'o', normal[:2], normal), source, mutant):
+            return keep
+        return [opt if a.startswith('-O') else a for a in keep]
+
     def compile(self, source, keep, droppable):
+        keep = self.mutant_opt(source, keep, droppable)
         base = digest(json.dumps([CACHE_VERSION, self.compiler_id, keep, source] + ([os.getcwd()] if any(a.startswith('-g') for a in keep) else [])))
         folder = os.path.join(self.root, 'o', base[:2], base)
         guard = locked(os.path.join(self.root, 'locks', digest(base, *self.estimate(folder, source, droppable))[:32] + '.lock'))
