@@ -115,8 +115,8 @@ Not published as a release. Each feature is governed by server rules shown in th
   organised by part, with the entity grid and the story grid ([docs/status/](docs/status/README.md)) and the open
   work in [docs/TASKS.md](docs/TASKS.md).
 - **Community:** [CONTRIBUTING.md](CONTRIBUTING.md), a [Code of Conduct](CODE_OF_CONDUCT.md), a
-  [security policy](SECURITY.md), issue forms (Test result, bug, feature request), continuous integration, and a
-  [Discord](https://discord.gg/cXVDf3dfSt) for questions and test invites.
+  [security policy](SECURITY.md), issue forms (Test result, bug, feature request), a CI workflow kept for later (off
+  for now), and a [Discord](https://discord.gg/cXVDf3dfSt) for questions and test invites.
 - **For contributors:** a compiler launcher with an object cache (`tools/objcache.py`) in the mod, proxy, server and
   launcher Makefiles: sources compile side by side, objects are reused across rebuilds and checkouts, and a mutant
   build recompiles only the sources that mention its macro. Test-only fast timers (`test_fast_timers`,
