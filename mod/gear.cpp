@@ -43,8 +43,18 @@ std::string helperName(const discovery::Sampler& s,uint64_t at){
     return {};
 }
 }
+uint64_t bootsEntity(const discovery::Sampler& s,uint64_t porter){
+    uint64_t inv=0,v=0,e=0,comp=0,parent=0,owner=0;
+    if(!q(s,porter+PorterInventory,inv)||!inv||!q(s,inv,v)||v!=s.base+InventoryVtable)return 0;
+    if(!q(s,inv+InventoryBoots,e)||!e||!q(s,inv+InventoryBootsComponent,comp)||!comp)return 0;
+#ifndef MUTANT_GEAR_BOOTS_CHECKS
+    if(!q(s,e,v)||v!=s.base+EntityVtable||!q(s,e+ParentOffset,parent)||parent!=porter)return 0;
+    if(!q(s,comp,v)||v!=s.base+BootsComponentVtable||!q(s,comp+ComponentOwner,owner)||owner!=e)return 0;
+#endif
+    return e;
+}
 std::vector<Node> snapshot(const discovery::Sampler& s,uint64_t porter){
-    std::vector<Node> out;
+    std::vector<Node> out;const uint64_t boots=bootsEntity(s,porter);
     struct Frame{Block block;int parent;unsigned depth;};
     // Depth first, parents before children, siblings in list order: a stack of (child, parent index).
     std::vector<Frame> todo;
@@ -62,6 +72,7 @@ std::vector<Node> snapshot(const discovery::Sampler& s,uint64_t porter){
         if(!field(s,f.block,0,n.vtable)||!field(s,f.block,Flags,n.flags))continue;
         uint64_t mover=0;Block m;
         if(field(s,f.block,Mover,mover)&&mover&&load(s,mover,m)&&field(s,m,0,n.moverVtable)){uint64_t text=0;if(field(s,m,HelperName,text))n.helper=helperName(s,text);}
+        if(boots&&n.entity==boots&&n.parent<0&&n.helper.empty())n.helper=BootsTag;   // no helper mover: named for the plan
         out.push_back(n);
         if(f.depth<MaxDepth)push(f.block,int(out.size()-1),f.depth+1);
     }
@@ -88,6 +99,9 @@ std::vector<Piece> plan(const std::vector<Node>& nodes,uint64_t image){
         bool rooted=n.parent<0;
 #else
         bool rooted=n.parent<0||parent!=copied.end();
+#endif
+#ifndef MUTANT_GEAR_BOOTS_HELPER
+        if(n.helper==BootsTag)mover=true;   // the boots entity has no helper mover (bootsEntity)
 #endif
         if(!kind||!mover||!shown||n.helper.empty()||!rooted)continue;
         copied[i]=int(out.size());out.push_back({n.entity,n.parent<0||parent==copied.end()?-1:parent->second,n.helper});
@@ -124,6 +138,9 @@ namespace {
 bool copyable(const Node& n,uint64_t image){
     bool kind=n.vtable==image+EntityVtable||n.vtable==image+BackpackVtable;
     bool mover=n.moverVtable==image+HelperMoverVtable||n.moverVtable==image+BackpackMoverVtable;
+#ifndef MUTANT_GEAR_BOOTS_HELPER
+    if(n.helper==BootsTag)mover=true;
+#endif
     return kind&&mover&&!n.helper.empty()&&n.parent<0;
 }
 uint8_t ordinalOf(const std::vector<Node>& nodes,size_t i){
@@ -326,6 +343,7 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
         uint64_t e=api_.create(resource,at);
         if(!e){++failures_;log_("GEAR refused "+p.helper+(failures_>=MaxFailures?" (giving up)\n":"\n"));continue;}
         api_.attach(e,parent,p.helper);
+        if(p.helper==BootsTag)log_("GEAR boots: a copy of the porter's boots 0x"+[&]{char h[24];std::snprintf(h,sizeof h,"%llx",static_cast<unsigned long long>(p.source));return std::string(h);}()+" is on the body\n");
         api_.visible(e,shown);made_[next_]={e,shown};
         if(next_+1==pieces_.size())log_("GEAR "+std::to_string(made())+" pieces on the body\n");
     }
@@ -406,7 +424,7 @@ Api nativeApi(discovery::Sampler& s){
     (void)s;throw std::runtime_error("native gear API requires Windows");
 #else
     struct Entry{uint64_t rva;std::vector<uint8_t> bytes;};
-    const std::array<Entry,5> entries={{
+    const std::array<Entry,6> entries={{
         // Entity resource getter (entity+58), EntityResource_ExportedCreateEntity, Entity_ExportedSetVisible,
         // Entity_ExportedRemove (as puppet.cpp / double.cpp), and Entity_ExportedSetParentAndAttachToHelper's body.
         {0x2362ba0,{0x48,0x85,0xc9,0x75,0x03,0x33,0xc0,0xc3,0x48,0x83,0xc1,0x58,0xe9,0xdf,0xbd,0xa7,0xff}},
@@ -415,8 +433,12 @@ Api nativeApi(discovery::Sampler& s){
         {0x2361c20,{0xe9,0x7b,0xae,0xfe,0xff}},
         {0x234ceb0,{0x48,0x85,0xc9,0x0f,0x84,0xd8,0,0,0,0x53,0x56,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,0x69,0x41,0xc1,0x02,0x48,0x33,0xc4,
                     0x48,0x89,0x44,0x24,0x48,0x48,0x8b,0xfa,0x48,0xc7,0x44,0x24,0x20,0,0,0,0,0x48,0x8b,0xd9,0x49,0x8b,0xd0,0x48,0x8d,0x4c,0x24,0x20,
-                    0x41,0x0f,0xb6,0xf1,0xe8,0x11,0xdb,0x5b,0xff}}}};
-    std::array<unsigned,5> counts{};
+                    0x41,0x0f,0xb6,0xf1,0xe8,0x11,0xdb,0x5b,0xff}},
+        // Entity re-parent (235e990: entity, parent, bool), the call the inventory init makes for the boots entity
+        // (no helper mover) with true; 234ceb0 makes it with false and then installs the helper mover.
+        {0x235e990,{0x40,0x55,0x53,0x57,0x48,0x8d,0x6c,0x24,0xb9,0x48,0x81,0xec,0xa0,0,0,0,0x48,0x8b,0x05,0x89,0x26,0xc0,0x02,
+                    0x48,0x33,0xc4,0x48,0x89,0x45,0x37,0x48,0x8b,0x79,0x70,0x48,0x8b,0xd9}}}};
+    std::array<unsigned,6> counts{};
     for(auto section:s.sections)if(section.executable){
         require(section.size<=128*1024*1024,"gear code size cap");std::vector<uint8_t> code(section.size);
         require(s.readOnce(section.address,code.data(),code.size()),"gear code unreadable");
@@ -428,6 +450,7 @@ Api nativeApi(discovery::Sampler& s){
     auto get=reinterpret_cast<puppet::GetResourceFn>(s.base+entries[0].rva);auto create=reinterpret_cast<puppet::CreateFn>(s.base+entries[1].rva);
     auto visible=reinterpret_cast<VisibleFn>(s.base+entries[2].rva);auto remove=reinterpret_cast<puppet::RemoveFn>(s.base+entries[3].rva);
     auto attach=reinterpret_cast<AttachFn>(s.base+entries[4].rva);
+    using ReparentFn=void(*)(uint64_t,uint64_t,bool);auto parentTo=reinterpret_cast<ReparentFn>(s.base+entries[5].rva);
     // Identity of each made piece: its vtable and resource reference when made.
     struct Made{uint64_t vtable=0,resourceRef=0;};auto made=std::make_shared<std::map<uint64_t,Made>>();
     auto* sp=&s;auto carriers=std::make_shared<std::vector<std::unique_ptr<EmptyCarrier>>>();   // kept for the process
@@ -452,7 +475,9 @@ Api nativeApi(discovery::Sampler& s){
         }
         if(e){Made m;require(q(*sp,e,m.vtable)&&sp->region(m.vtable,8,true),"gear piece vtable outside image");q(*sp,e+0x58,m.resourceRef);(*made)[e]=m;}
         return e;};
-    a.attach=[identity,attach](uint64_t e,uint64_t parent,const std::string& helper){require(identity(e),"gear piece identity changed");attach(e,parent,helper.c_str(),false);};
+    a.attach=[identity,attach,parentTo](uint64_t e,uint64_t parent,const std::string& helper){require(identity(e),"gear piece identity changed");
+        if(helper==BootsTag)parentTo(e,parent,true);   // the boots entity hangs on its parent with no helper, as the inventory init does it
+        else attach(e,parent,helper.c_str(),false);};
     a.visible=[identity,visible](uint64_t e,bool on){if(identity(e))visible(e,on);};
     a.remove=[identity,made,remove](uint64_t e){if(identity(e)){puppet::invokeRemove(remove,e);made->erase(e);}};
     a.alive=identity;

@@ -2720,6 +2720,17 @@ replayed: the `+b8/+c0` shoes variations and the +68 byte of the boots component
 the made body's cover, cover+animation and facial-rig components appear after this swap (the apply built them; the
 attach here is the same 2348220), and whether a later outfit change should be replayed on the body too.
 
+**The boots entity has no helper (live, 2026-11-28, read-only probe, build 13300582).** `inv+4d80` is a plain Entity
+(vtable 3d04050), a direct child of the porter, visible, with no helper mover; the component at `inv+4d88` (vtable 3d831f0)
+is owned by it (+b8 non-zero, +c0 0, +68 = 3). `inv+4d90` is the child on `HLP_Boot` (hidden), `inv+4d98` one on
+`MTP_L_Hand_a` (hidden). The gear plan skipped the boots entity (no helper), so the made bodies had none, and the dress
+hook found nothing to do. The boots entity is now found through the inventory (`bootsEntity`: inventory vtable, plain
+Entity whose parent (+70) is the porter, component whose owner (+48) is the entity), named `@boots` by `snapshot`, planned
+like any visible piece, made from its entity resource and hung on the body with `235e990(entity, body, true)`, the call the
+inventory init makes (`234ceb0` makes it with false); signature-checked. The copy is then dressed like the porter's boots
+by the dress hook. Unknown: whether `true` is the right flag for a body, whether the copy follows the body's skeleton
+without a helper mover, and whether the copy's boots component needs the +b8/+c0/+68 values.
+
 **What the hang at 1a0873b waits for.** 1a086a0 is the job system's wait for a counter to reach zero (it runs other
 jobs, 1a07fa0, while it waits). On the hung main thread it is called from 1cd4890, whose profiling label is the string
 `RenderSystem::FinishDraw` (3c02398): it waits on the counter at (render system, global 578c148)+e0 -> +5ba280, with

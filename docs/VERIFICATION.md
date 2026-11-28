@@ -928,6 +928,8 @@ A `mod.json` with no `peer` is a group config: no partner link at all, only the 
 
 A tester reported that the feet of the other player do not load at times. Read from the executable: the game dresses the porter and the resident double with the body of the body variant but gives the boots to a separate entity of the porter, so a body made from the double's resource has no feet of its own and only the gear copy can give it boots, made from the boots entity's entity resource. Each plain gear copy is now also dressed with the art parts its source piece wears (the game's in-place replacement, once a look, at most six calls a piece). Not seen live: whether the copy of the boots is bare without it, which child of the porter is the boots entity, and whether the dressed copy shows boots in the game. The log lines to look for are `GEAR dress dressed like its source` and `GEAR dress refused` with the reason.
 
+Read live afterwards (2026-11-28, two copies): the boots entity has no helper, so the gear plan skipped it and the made bodies had no boots entity at all. It is now found through the inventory component, copied onto each body without a helper and dressed like the porter's boots (host tests and mutants only; not seen live). Lines to look for: `GEAR boots: the porter's boots entity is 0x...`, `GEAR plan: ... @boots`, `GEAR boots: a copy of the porter's boots 0x... is on the body`, `GEAR dressed @boots like the porter's piece`.
+
 <a id="a-partner-body-that-cannot-be-dressed"></a>
 ### A partner body that cannot be dressed (2026-11-15, game-free tests only)
 

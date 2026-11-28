@@ -387,6 +387,44 @@ int main(){
          for(unsigned i=0;i<settle+4+Mirror::CheckEvery*3;++i)nm.tick(body,world,get,t,true);
          CHECK(nw.live()==2);}
     }
+    // The boots entity: found through the inventory (not by a helper: it has no helper mover), cross-checked, named
+    // BootsTag, planned when visible, made on the body with the tag as its helper, and dressed like the porter's.
+    {
+        struct Boots {
+            Mem m;uint64_t porter,cuff,boots,inv,comp;
+            Boots(bool visible=true){
+                porter=m.entity(0x3d7d0d8,true);cuff=m.entity(EntityVtable,true);m.helper(cuff,HelperMoverVtable,"HLP_Hcuf");
+                boots=m.entity(EntityVtable,visible);m.put<uint64_t>(boots+ParentOffset,porter);   // no mover
+                inv=m.alloc(0x5000);m.put(inv,Image+InventoryVtable);comp=m.alloc(0x100);m.put(comp,Image+BootsComponentVtable);m.put(comp+ComponentOwner,boots);
+                m.put(inv+InventoryBoots,boots);m.put(inv+InventoryBootsComponent,comp);m.put(porter+PorterInventory,inv);
+                m.children(porter,{cuff,boots});
+            }
+        };
+        {Boots b;
+         CHECK(bootsEntity(b.m.sampler,b.porter)==b.boots);
+         auto nodes=snapshot(b.m.sampler,b.porter);auto pl=plan(nodes,Image);
+         CHECK(nodes.size()==2&&nodes[1].helper==BootsTag&&pl.size()==2&&pl[1].source==b.boots&&pl[1].helper==BootsTag&&pl[1].parent==-1);
+         auto w=worn(nodes,Image);CHECK(w.size()==2&&w[1].helper==helperHash(BootsTag));
+         auto pf=planFor(nodes,Image,w);CHECK(pf.size()==2&&pf[1].helper==BootsTag);   // the wire set brings it to another porter
+         // Made on the body: attached with the tag (the native attach re-parents it with no helper), dressed like its source.
+         World bw;unsigned dresses=0;uint64_t dressedSource=0;auto api=bw.api();
+         api.dress=[&](uint64_t copy,uint64_t source){if(bw.made.count(copy)&&bw.made[copy].helper==BootsTag){dressedSource=source;++dresses;return true;}return false;};
+         lines.clear();Mirror bm(api,[](const std::string& x){lines.push_back(x);});
+         mod::puppet::Transform t{};const uint64_t body=0x65000000;auto get=[&]{return pl;};
+         for(unsigned i=0;i<Mirror::CheckEvery*(Mirror::StableChecks+4);++i)bm.tick(body,b.porter,get,t,true);
+         CHECK(bw.live()==2&&bw.parentOf(BootsTag)==body&&dresses>=1&&dressedSource==b.boots);
+         unsigned said=0;for(auto& l:lines)said+=l.find("GEAR boots:")!=std::string::npos;CHECK(said==1);
+         // Hidden with the body, removed with it.
+         bm.tick(body,b.porter,get,t,false);CHECK(bw.byHelper(BootsTag)&&!bw.byHelper(BootsTag)->visible);
+         bm.tick(0,b.porter,get,t,true);CHECK(bw.live()==0);}
+        // Every link is checked: a boots entity that is not the porter's child, a component of another owner, a hidden entity.
+        {Boots b;b.m.put<uint64_t>(b.boots+ParentOffset,b.cuff);CHECK(bootsEntity(b.m.sampler,b.porter)==0);
+         auto nodes=snapshot(b.m.sampler,b.porter);CHECK(plan(nodes,Image).size()==1);}
+        {Boots b;b.m.put<uint64_t>(b.comp+ComponentOwner,b.cuff);CHECK(bootsEntity(b.m.sampler,b.porter)==0);}
+        {Boots b;b.m.put(b.inv,Image+0x1234);CHECK(bootsEntity(b.m.sampler,b.porter)==0);}
+        {Boots b;b.m.put<uint64_t>(b.porter+PorterInventory,0);CHECK(bootsEntity(b.m.sampler,b.porter)==0&&snapshot(b.m.sampler,b.porter).size()==2);}
+        {Boots b(false);auto nodes=snapshot(b.m.sampler,b.porter);CHECK(bootsEntity(b.m.sampler,b.porter)==b.boots&&plan(nodes,Image).size()==1);}   // hidden: not copied
+    }
     if(failures)return 1;
     std::puts("gear tests passed");
     return 0;

@@ -2912,9 +2912,15 @@ struct Runtime final:ds::Transport {
         piece(0x7003,mod::gear::WeaponVtable,mod::gear::HelperMoverVtable,"HLP_WeaponHolster",worn&4);   // a weapon (others_weapon), shown with bit 2
         return out;
 #else
+        if(porter){   // the boots entity is found through the inventory, not by a helper: said whenever it changes
+            auto boots=mod::gear::bootsEntity(*sampler,porter);
+            if(boots!=gearBoots){gearBoots=boots;
+                note(boots?("GEAR boots: the porter's boots entity is 0x"+[&]{char h[24];std::snprintf(h,sizeof h,"%llx",static_cast<unsigned long long>(boots));return std::string(h);}()+"\n").c_str()
+                          :"GEAR boots: the porter's boots entity was not found (the inventory links differ), no boots are copied\n");}}
         return mod::gear::snapshot(*sampler,porter);
 #endif
     }
+    uint64_t gearBoots=~0ull;
     // Is the body visible, and where: nothing while it cannot be read (no piece is ever made at an unreadable place).
     std::optional<mod::gear::Site> gearSite(uint64_t body) {
         auto pose=mod::puppet::readEntityPose(*sampler,body);if(!(pose.available&&pose.coherent))return std::nullopt;
