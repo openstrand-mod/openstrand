@@ -84,7 +84,7 @@ thread-trace-test: build/thread-trace-test
 	@for mutant in TRACE_DEPTH TRACE_RATE TRACE_CAP TRACE_PUBLISH; do \
 	 $(HOSTCXX) -std=c++17 -O2 -pthread -DMUTANT_$$mutant thread_trace_test.cpp -o build/mutant-$$mutant || exit 1; \
 	 ./build/mutant-$$mutant >build/mutant-$$mutant.log 2>&1; code=$$?; \
-	 if test $$code -ne 1 || ! rg -q 'trace oracle' build/mutant-$$mutant.log; then echo "SURVIVED or crashed $$mutant ($$code)"; exit 1; fi; done
+	 if test $$code -ne 1 || ! grep -q 'trace oracle' build/mutant-$$mutant.log; then echo "SURVIVED or crashed $$mutant ($$code)"; exit 1; fi; done
 	python3 -B -m unittest -q test_read_thread_trace
 .PHONY: thread-trace-test
 # Native Windows (WSL interop): concurrent import writes on one page; the unlocked mutant must fault.
