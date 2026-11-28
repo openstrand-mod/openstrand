@@ -9,6 +9,7 @@ the earlier name, "Death Stranding Co-op".
 - [Join the test server](#join-the-test-server)
 - [Keys in the game](#keys-in-the-game)
 - [Test mode](#test-mode)
+- [Test a task](#test-a-task)
 - [Report a problem](#report-a-problem)
 - [What is recorded](#what-is-recorded)
 - [Other programs inside the game](#other-programs-inside-the-game)
@@ -84,6 +85,15 @@ shown before you join say so, and the game confirms it once in its message feed.
 Test mode changes your co-op save (the crates you pick up stay in it), not your normal saves. To use it in your own
 games: launcher **Settings**, **Test mode (alpha)**.
 
+## Test a task
+
+The list of open tasks, [docs/TASKS.md](../TASKS.md), names what needs testing, each task with an id. Pick one, try
+it as it describes, and report the result with the
+[test result form](https://github.com/openstrand-mod/openstrand/issues/new?template=test-result.yml): the task id, the
+version, the mode, the players, PCs, network and server, and pass, partly or fail. A pass is as useful as a failure.
+Attach the diagnostics zip (below) for partly and fail. For a whole session rather than one task, use the playtest
+report form.
+
 ## Report a problem
 
 1. Press **F2** in the game when something goes wrong. It marks the moment in your logs, in the logs of nearby
@@ -91,7 +101,11 @@ games: launcher **Settings**, **Test mode (alpha)**.
 2. In the launcher, **About**, **Send diagnostics**. This saves `DeathStrandingCoop-diagnostics-...zip` on your
    Desktop and shows it in Explorer. Your Windows user and computer names, network addresses, Steam ids and account
    numbers and e-mail addresses are replaced before it is saved. The launcher sends nothing; you send the zip.
-3. Send the zip to the organiser as agreed, with what you did, what you expected, what happened, and roughly when.
+3. Open a [bug report](https://github.com/openstrand-mod/openstrand/issues/new/choose) and attach the zip, with
+   what you did, what you expected, what happened, and roughly when. If you cannot use GitHub, send the same to the
+   organiser.
+
+Questions that are not bug reports go to the organiser. Discord: link coming soon.
 
 ## What is recorded
 
