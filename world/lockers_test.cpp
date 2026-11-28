@@ -197,8 +197,35 @@ static void expiry(){
     CHECK(s.ordered(ann,T0+LockerKeepSeconds+LockerDoneSeconds-20).size()==1);
     CHECK(s.ordered(ann,T0+LockerKeepSeconds+LockerDoneSeconds+1).empty()&&s.kept()==0);
 }
+// A live run's two deposits at one facility (Lake Knot, construction and place 226, area 22123), with the members the
+// world file kept of each: a stand-in's (sent by the lab, `am` present) and a real game's (the Share Locker menu: a case
+// of 40, `z` 13, no `am`). Both are LostObject / Private. A third player's game asks with the body it sent live; it is
+// handed both, newest first. The depositor's own game is handed only the other's: the one answer live (313 characters)
+// was his, not the visitor's (whose game asked nothing more in that time).
+static void liveDeposits(){
+    Server s;auto host=s.signIn("host","Host Sam"),visitor=s.signIn("visitor","Visiting Sam"),standin=s.signIn("standin","Stand In");
+    const std::string standinCase="{\"mid\":0,\"qid\":226,\"mt\":\"LostObject\",\"omt\":\"Private\",\"aid\":22123,\"sid\":226,\"eid\":-1,"
+                                  "\"b\":[{\"nm\":125983117,\"ui\":0,\"x\":0,\"y\":0,\"z\":0,\"a\":1,\"am\":[],\"ret\":0}]}";
+    const std::string gameCase="{\"mid\":0,\"qid\":226,\"mt\":\"LostObject\",\"omt\":\"Private\",\"aid\":22123,\"sid\":226,\"eid\":-1,"
+                               "\"b\":[{\"nm\":125983117,\"ui\":0,\"x\":0,\"y\":0,\"z\":13,\"a\":40,\"ret\":0}]}";
+    auto a=ids(s.add(standin,standinCase,T0));
+    // Part A: the visitor's game asks on arrival, before the host's deposit.
+    const std::string body=",\"limit\":7,\"targetRate\":60,\"lpb\":2,\"mlpp\":6,\"plpp\":4";
+    CHECK((s.find(visitor,"[226]",body,T0+100)==a));
+    auto b=ids(s.add(host,gameCase,T0+215));
+    CHECK(a.size()==1&&b.size()==1&&s.kept()==2);
+    if(a.size()!=1||b.size()!=1)return;
+    // Part B: his next ask (the game's timer) hands him the host's case too, the newest first.
+    CHECK((s.find(visitor,"[226]",body,T0+1281)==Lines{b[0],a[0]}));
+    CHECK((s.find(host,"[226]",body,T0+1281)==Lines{a[0]}));
+    CHECK((s.find(standin,"[226]",body,T0+1281)==Lines{b[0]}));
+    // The case as the visitor's game reads it: the members the host's game sent, his name and open.
+    {auto r=s.w.call(visitor,"findMissions","{\"areaId\":22123,\"qids\":[226]"+body+"}",T0+1282);auto m=json::parse(r.body).get("missions").items();
+     CHECK(r.status==200&&m.size()==2&&m[0].get("cr").string()==playerId("host")&&m[0].get("pr").string()=="Available"&&m[0].get("wkr").string().empty()
+           &&m[0].get("sid").integer()==226&&m[0].get("aid").integer()==22123&&m[0].get("b").items().size()==1&&m[0].get("b").items()[0].get("a").integer()==40);}
+}
 int main(){
-    deposits();takes();rule();removal();expiry();
+    deposits();takes();rule();removal();expiry();liveDeposits();
     if(failures){std::fprintf(stderr,"%u lockers checks failed\n",failures);return 1;}
     std::puts("lockers: ok");return 0;
 }
