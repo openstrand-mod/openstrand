@@ -1,20 +1,39 @@
 # OpenStrand
 
-OpenStrand is a co-op and shared-world mod for DEATH STRANDING DIRECTOR'S CUT on PC (Steam, build 13300582). Each
-player keeps their own save and story. Players who meet in the world see each other and play together. An
-OpenStrand server, run by the players themselves, shares what everyone builds.
+[![CI](https://github.com/openstrand-mod/openstrand/actions/workflows/ci.yml/badge.svg)](https://github.com/openstrand-mod/openstrand/actions/workflows/ci.yml)
 
-**Status: closed alpha.** The current release is
-[`v0.1.0-alpha.1`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.1.0-alpha.1) (2026-11-18).
-The state of every feature is in [STATUS.md](STATUS.md).
+OpenStrand is a co-op and shared-world mod for DEATH STRANDING DIRECTOR'S CUT on PC (Steam, build 13300582). Players
+who meet in the world see each other and play together, on a server the players run themselves. It is for players,
+testers, server hosts and contributors.
 
-This repository contains only original mod code: no game files, assets or saves. You need your own copy of the
-game. OpenStrand is a fan project and is not affiliated with or endorsed by the game's developer or publisher.
+**Status: alpha.** The current release is
+[`v0.1.0-alpha.1`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.1.0-alpha.1) (2026-11-18). Expect bugs,
+crashes and unfinished features. [STATUS.md](STATUS.md) says what works, what is experimental and when each feature
+was last checked in the real game.
+
+This repository contains only original mod code: no game files, assets or saves. You need your own copy of the game.
+OpenStrand is a fan project and is not affiliated with or endorsed by the game's developer or publisher.
+
+## Where to go
+
+| I want to... | Go to |
+|---|---|
+| Play it | [Quick start](#quick-start) |
+| Help test | [Help test](#help-test) |
+| Contribute code | [Contribute](#contribute) |
+| Host a server | [Hosting a server](#hosting-a-server) |
+| Report a bug | [Reporting a bug](#reporting-a-bug) |
+| Ask a question or talk to the team | [Discord](https://discord.gg/cXVDf3dfSt) |
+| See what works | [STATUS.md](STATUS.md) |
+| Report a security problem | [SECURITY.md](SECURITY.md) |
 
 ## Contents
 
-- [Features](#features)
+- [What OpenStrand is](#what-openstrand-is)
+- [What works today](#what-works-today)
 - [Quick start](#quick-start)
+- [Help test](#help-test)
+- [Contribute](#contribute)
 - [Keys in the game](#keys-in-the-game)
 - [Install, update and uninstall](#install-update-and-uninstall)
 - [Test saves](#test-saves)
@@ -26,31 +45,43 @@ game. OpenStrand is a fan project and is not affiliated with or endorsed by the 
 - [Repository layout](#repository-layout)
 - [Documentation](#documentation)
 - [Project rules](#project-rules)
+- [Community and security](#community-and-security)
 - [License](#license)
 
-## Features
+## What OpenStrand is
 
-Status terms are defined in [STATUS.md](STATUS.md); each feature's row there links to its evidence.
+OpenStrand has two main parts and a foundation under both. [STATUS.md](STATUS.md) and the
+[task list](docs/TASKS.md) are grouped the same way.
 
-| Feature | Status |
+| Part | What it is |
 |---|---|
-| Other players near you, drawn as Sam with their movement, poses, name, gear and carried cargo | Supported |
-| Many players on one server (one game has shown 16 others) | Supported |
-| Other players' vehicles and floating carriers; riding along | Supported |
-| Other players on the map; text chat; the server page in the game | Supported |
-| Structures built by others appear in your world at once, and go when removed | Supported |
-| Your existing structures offered to the server; notices about your own builds | Supported |
-| Roads paved together; cargo set down for others; MULEs and timefall shared | Supported |
-| Handing cargo over; pings and likes; watching another player | Experimental |
-| BT catcher fights and BT story bosses fought together | Experimental |
-| Route challenges; collections of structures (`DSK1-` strings) | Experimental |
-| Server rules, player keys, the OpenStrand link between servers | Experimental (keys: Supported) |
-| Signs, lost cargo, lockers, quick chat, voice chat, gestures, rescue, races | In development |
-| [Jobs](docs/players/jobs.md) as convoys and races, [Strandbox](docs/players/strandbox.md) (the job editor), catcher and MULE traps | Experimental |
-| Story jobs, in-game and launcher job boards, hostile mode | Experimental |
+| Story mode | Playing the game's story together. Two variants stay open: a **shared playthrough** (one story, progressed together) and **side by side** (each player keeps their own save and story, and they play together in one world). |
+| Post-story mode | Free open-world play apart from the story: [jobs](docs/players/jobs.md), the [Strandbox](docs/players/strandbox.md) editor, traps, convoys, races and hostile mode. |
+| Foundation | The launcher, Setup, the OpenStrand server, the proxy and the network. Both parts use it. |
 
-The first version, a two-player link that shares one playthrough, remains available as opt-in settings and is no
-longer developed ([STATUS.md](STATUS.md#two-player-link-legacy)).
+Playing together, in either part, means seeing other players as Sam, chat, pings, handing cargo over, vehicles and a
+shared world of structures, roads and cargo. An OpenStrand server shares this between the players connected to it.
+The publisher's online service is never used. Terms: [GLOSSARY.md](docs/GLOSSARY.md).
+
+## What works today
+
+Status terms are Supported, Experimental, In development and Planned; [STATUS.md](STATUS.md) defines them. Most live
+checks used two copies of the game on one PC. The main paths also ran on two PCs through a rented server
+(2026-11-18). Players in different homes have not played together yet.
+
+- **Foundation and playing together.** Seeing other players with their movement, poses, name, gear and carried
+  cargo, vehicles, the map, text chat, structures built by others, roads, shared cargo and server rules are
+  Supported. Several others (one run showed 16) can be on one server.
+- **Story mode.** Side by side is the better tested variant. The shared playthrough starts from the earlier
+  two-player link, which is no longer developed ([STATUS.md](STATUS.md#two-player-link-legacy)). Most story pieces
+  are only partly verified: see the [story grid](docs/status/story.md).
+- **Post-story mode.** Everything here is Experimental, In development or Planned. Nothing is Supported yet. See the
+  [Strandbox entity grid](docs/status/entities.md) for what each kind of enemy, boss and object can do.
+- **Not built.** Encryption of server traffic, moderation, automatic updates and a server directory are open
+  ([roadmap](docs/ROADMAP.md#before-a-public-release)).
+
+Per feature: [STATUS.md](STATUS.md). Open work, with test steps: [docs/TASKS.md](docs/TASKS.md). Evidence behind each
+status: [docs/VERIFICATION.md](docs/VERIFICATION.md). Plans: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quick start
 
@@ -59,12 +90,41 @@ running.
 
 1. Download `OpenStrand-Setup.exe` from the
    [Releases page](https://github.com/openstrand-mod/openstrand/releases) and run it. Choose **Install**.
-2. Start **OpenStrand** from the desktop shortcut and set your name. Use a nickname.
+2. Start **OpenStrand** (`openstrand.exe`) from the desktop shortcut and set your name. Use a nickname.
 3. To join a server: **Play**, **Join a friend**, paste the group invite (`DSG-...`), **Join group**.
 4. To host one: **Settings**, turn on **Group server**; then **Play**, **Host a game**, **Start group server and
    play**. Send the `DSG-...` invite shown there to your players.
 
-Testers of the closed alpha: follow [docs/players/testers.md](docs/players/testers.md).
+Setup, the launcher and the mod are not code-signed yet, so SmartScreen warns on first run
+([why and what to do](docs/players/install.md)).
+
+## Help test
+
+Anyone can download the alpha and test it. Testing is the most useful contribution while features are still
+unverified in the real game.
+
+1. Read [docs/players/testers.md](docs/players/testers.md): install, join, report, stay safe.
+2. Install the [latest release](https://github.com/openstrand-mod/openstrand/releases). Optional: the
+   [test saves](#test-saves) start you at a chosen point of the story.
+3. Pick a test from [docs/TASKS.md](docs/TASKS.md). Each lists its setup, steps and expected result.
+4. Report what happened, also when it worked, with the
+   [Test result form](https://github.com/openstrand-mod/openstrand/issues/new?template=test-result.yml). Report
+   anything that broke as a [bug](#reporting-a-bug).
+5. Ask for a test server invite or a second tester in the [Discord](https://discord.gg/cXVDf3dfSt).
+
+## Contribute
+
+Code, documentation, research and tests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+- Open work is listed per feature in [docs/TASKS.md](docs/TASKS.md): builds, research, design and polish. Open an
+  issue that names the task before you start, so work is not done twice.
+- Build and test: [Building from source](#building-from-source) and
+  [docs/contributing/testing.md](docs/contributing/testing.md). Most tests need no game.
+- How the parts fit together: [docs/contributing/architecture.md](docs/contributing/architecture.md). Rules for
+  contributors and coding agents: [AGENTS.md](AGENTS.md).
+- Writing documentation: [docs/STYLE.md](docs/STYLE.md).
+- Ideas: the [feature request form](https://github.com/openstrand-mod/openstrand/issues/new?template=feature-request.yml).
+- Behaviour in the project: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## Keys in the game
 
@@ -89,15 +149,18 @@ signs, lockers, materials and repairs.
 Setup adds one file to the game folder, `avrt.dll`, which the game loads but does not ship, so no game file is
 replaced. The launcher, the mod, co-op saves, settings and logs go to `%LOCALAPPDATA%\OpenStrand`. Starting the
 game from Steam without the launcher plays it as before, with OpenStrand off. Run Setup again to update, repair or
-uninstall; everyone in a group needs the same version. Details, including SmartScreen, conflicts with other mods and
-scripted installs: [docs/players/install.md](docs/players/install.md).
+uninstall; everyone in a group needs the same version.
+
+Details, including SmartScreen, conflicts with other mods and scripted installs:
+[docs/players/install.md](docs/players/install.md). The project was called Death Stranding Co-op until 2026-11;
+[what moved when it was renamed](docs/players/install.md#renamed-from-death-stranding-co-op).
 
 ## Test saves
 
 Test saves start you at a chosen point of the story. They are a separate download beside each release
 (`openstrand-test-saves-<version>.zip`) and are never in this repository. In the launcher: **Saves**, **Get
-test saves...**, then **Use this test save**. Your previous co-op saves move to a backup folder; your ordinary saves are
-never touched. Details: [docs/players/test-saves.md](docs/players/test-saves.md).
+test saves...**, then **Use this test save**. Your ordinary saves are never touched.
+Details: [docs/players/test-saves.md](docs/players/test-saves.md).
 
 ## Known issues
 
@@ -113,40 +176,40 @@ never touched. Details: [docs/players/test-saves.md](docs/players/test-saves.md)
 - Only build 13300582 is supported; other builds are refused.
 - The alpha's binaries are not code-signed; SmartScreen and some antivirus programs warn.
 
+More: [STATUS.md](STATUS.md#known-gaps) and [docs/players/troubleshooting.md](docs/players/troubleshooting.md).
+
 ## Reporting a bug
 
 1. Press **F2** in the game when something goes wrong. This marks the moment in the logs.
 2. In the launcher, **About**, **Send diagnostics**. This saves
    `OpenStrand-diagnostics-<time>.zip` on your Desktop, with user and computer names, addresses and Steam ids
    removed. Check its contents before you send it.
-3. Open an issue with the [bug form](https://github.com/openstrand-mod/openstrand/issues/new/choose) and
+3. Open an issue with the [bug form](https://github.com/openstrand-mod/openstrand/issues/new?template=bug.yml) and
    attach the zip.
 
 What the zip contains and how to read it: [docs/players/troubleshooting.md](docs/players/troubleshooting.md).
+Security problems go to [SECURITY.md](SECURITY.md), not to a public issue.
 
 ## Privacy
 
-OpenStrand has no telemetry and sends nothing to its author. While it runs, the game talks only to the server you
+OpenStrand has no telemetry and sends nothing to its authors. While it runs, the game talks only to the server you
 choose and to the players in your session; the publisher's online service is blocked. Setup makes no network
 connection. Diagnostics leave your PC only when you send them.
 
 ## Hosting a server
 
-The OpenStrand server (`openstrand-server`) has two parts on one port (49100 by default): the strand server (HTTP), which
-shares structures, likes, roads and the other shared-world data, and the relay (UDP), which carries the real-time
-presence of players who are near each other.
+The OpenStrand server (`openstrand-server`) has two parts on one port (49100 by default): the strand server (HTTP),
+which shares structures, likes, roads and the other shared-world data, and the relay (UDP), which carries the
+real-time presence of players who are near each other.
 
 - **From the launcher.** Turn on **Group server** in Settings and choose **Start group server and play**. Windows
   Firewall must allow `openstrand-server.exe` to receive on the server's port, TCP and UDP
   ([docs/hosting/group-server.md](docs/hosting/group-server.md)).
-- **On a rented Linux server.** Follow [docs/hosting/rented-server.md](docs/hosting/rented-server.md).
-- **Rules, player keys, the OpenStrand link and administration.** See
-  [docs/hosting/server-rules.md](docs/hosting/server-rules.md),
-  [docs/hosting/openstrand-link.md](docs/hosting/openstrand-link.md) and
-  [docs/hosting/administration.md](docs/hosting/administration.md).
-- **By hand.** A `mod.json` without `peer`, with `server`, `relay`, `relay_key`, `player_id`, `others` and
-  `online_server`, and the server's address in the proxy's `COOP_NETWORK_PEERS`
-  ([A group config](docs/reference/configuration.md#a-group-config-no-partner)).
+- **On a rented Linux server.** [docs/hosting/rented-server.md](docs/hosting/rented-server.md).
+- **Rules, player keys, the OpenStrand link and administration.**
+  [server rules](docs/hosting/server-rules.md), [OpenStrand link](docs/hosting/openstrand-link.md),
+  [administration](docs/hosting/administration.md).
+- **By hand.** [A group config](docs/reference/configuration.md#a-group-config-no-partner).
 
 ## Building from source
 
@@ -162,14 +225,11 @@ tools/release.sh v0.1.0-alpha.1    # release files into local/release/; publishe
 
 The supported build host is Linux. On Windows, MSYS2 (`mingw-w64-x86_64-gcc`, `make`, `python`) builds `make all`;
 run the test suites one directory at a time there (`make -C redirect portable-test` needs `rg` on `PATH`). Other
-compiler names can be set with `MINGW=...` and `WINDRES=...`.
+compiler names can be set with `MINGW=...` and `WINDRES=...`. Compiler caching and the rest of the build:
+[AGENTS.md](AGENTS.md) and [docs/contributing/testing.md](docs/contributing/testing.md).
 
-The Makefiles compile through `tools/objcache.py`: each source becomes an object kept in a cache shared by every
-checkout (`~/.cache/openstrand/objcache`), so a rebuild compiles only the sources that changed, the sources
-of one command compile side by side, and a mutant build (`-DMUTANT_X`, `-DMOD_MUTANT_X`) compiles only the sources that
-mention its macro and links the rest from the normal build's objects. The binaries are byte for byte those of the
-direct command (`python3 -B tools/test_objcache.py --tree` checks real targets). `make OBJCACHE= ...` compiles
-directly; `OBJCACHE_SLOTS` caps how many compilers run at once on the machine (default: half the CPUs).
+`make status-check` verifies that [STATUS.md](STATUS.md), [docs/TASKS.md](docs/TASKS.md) and the grids match their
+sources in [docs/status/](docs/status/README.md).
 
 ## Repository layout
 
@@ -181,7 +241,7 @@ directly; `OBJCACHE_SLOTS` caps how many compilers run at once on the machine (d
 | [`launcher/`](launcher/README.md) | The Windows launcher: Play, Saves, Challenges, Settings, About |
 | [`install/`](install/README.md) | What goes where; the install logic shared by Setup and the launcher |
 | [`dist/`](dist/README.md) | Setup and the diagnostics exporter |
-| [`tools/`](tools/README.md) | Release script and the diagnostics reader |
+| [`tools/`](tools/README.md) | Release script, status generator and the diagnostics reader |
 | [`redirect/`](redirect/README.md) | The proxy DLL: save redirection, network and module policies |
 | [`deploy/vps/`](deploy/vps/README.md) | Deploying the server to a rented Linux machine |
 | [`vendor/`](vendor/monocypher/README.md) | Monocypher (CC0 or BSD-2-Clause), unchanged |
@@ -191,8 +251,10 @@ directly; `OBJCACHE_SLOTS` caps how many compilers run at once on the machine (d
 | Document | For |
 |---|---|
 | [STATUS.md](STATUS.md) | Every feature's status and last live check |
+| [docs/TASKS.md](docs/TASKS.md) | Open work: live tests, builds, research |
+| [Strandbox entity grid](docs/status/entities.md), [story grid](docs/status/story.md) | What works for each enemy, boss and story piece |
 | [CHANGELOG.md](CHANGELOG.md) | Changes per release; full notes in [docs/releases/](docs/releases/) |
-| [docs/players/testers.md](docs/players/testers.md) | Alpha testers: install, join, report, stay safe |
+| [docs/players/testers.md](docs/players/testers.md) | Testers: install, join, report, stay safe |
 | [docs/players/](docs/players/) | Players: install, launcher, test saves, voice, route challenges, collections, jobs, Strandbox, troubleshooting |
 | [docs/hosting/](docs/hosting/) | Server hosts: group server, rented server, rules, OpenStrand link, administration |
 | [docs/contributing/](docs/contributing/) | Contributors: architecture and testing |
@@ -212,6 +274,13 @@ directly; `OBJCACHE_SLOTS` caps how many compilers run at once on the machine (d
 - No game files in this repository. Research notes describe addresses and layouts, not game content.
 
 Built with the [coop-anything](https://github.com/cranebeaker/coop-anything) playbook.
+
+## Community and security
+
+- Chat, questions and finding other testers: [Discord](https://discord.gg/cXVDf3dfSt).
+- Bugs, test results and feature requests: [GitHub issues](https://github.com/openstrand-mod/openstrand/issues/new/choose).
+- Vulnerabilities: [SECURITY.md](SECURITY.md).
+- Conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## License
 
