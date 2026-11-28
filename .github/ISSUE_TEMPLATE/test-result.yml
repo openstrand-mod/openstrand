@@ -1,0 +1,99 @@
+name: Test result
+description: The result of testing one task or feature from the list of open tasks, pass or fail.
+labels: ["type:test-result"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One report per task. Pick it from the
+        [list of open tasks](https://github.com/openstrand-mod/openstrand/blob/main/docs/TASKS.md) and copy its id.
+        A pass is as useful as a failure. Press **F2** in the game when something goes wrong, then attach the
+        diagnostics zip from the launcher (**About > Send diagnostics**); look inside it first.
+  - type: input
+    id: task
+    attributes:
+      label: Task or feature id
+      description: The id from docs/TASKS.md, or the feature's name in STATUS.md.
+      placeholder: e.g. the id shown in docs/TASKS.md
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OpenStrand version
+      description: In the launcher's About tab.
+      placeholder: e.g. v0.1.0-alpha.1
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - "Story mode: shared playthrough"
+        - "Story mode: side by side (own saves)"
+        - "Post-story: Strandbox, jobs, convoys, races"
+        - Server hosting
+    validations:
+      required: true
+  - type: input
+    id: players
+    attributes:
+      label: Players and PCs
+      placeholder: e.g. 3 players on 3 PCs
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network
+      options:
+        - All PCs on one home network
+        - Different homes, over the internet
+        - Over a VPN
+        - Other (say below)
+    validations:
+      required: true
+  - type: dropdown
+    id: server
+    attributes:
+      label: Server
+      options:
+        - Group server started from the launcher
+        - OpenStrand server on a rented machine
+        - The project's test server
+        - Two servers with the OpenStrand link
+        - No server (two-player lobby, legacy)
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Pass
+        - Partly
+        - Fail
+    validations:
+      required: true
+  - type: textarea
+    id: did
+    attributes:
+      label: What you did
+      description: The steps you followed, and where in the game (episode, place).
+    validations:
+      required: true
+  - type: textarea
+    id: seen
+    attributes:
+      label: What you saw
+      description: What each player saw, and what you expected instead if it differed. F2 marker numbers if any.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics zip and screenshots
+      description: |
+        Drag the `OpenStrand-diagnostics-...zip` from your Desktop here, from every player if you can. Required for
+        Partly and Fail.
