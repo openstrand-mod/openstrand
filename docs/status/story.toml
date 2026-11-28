@@ -1,20 +1,735 @@
-# The story grid: how far each piece of the game's story works in story mode, in its two variants.
-# tools/status.py renders docs/status/story.md from this file. Schema: docs/status/README.md.
+# The story grid: the story of DEATH STRANDING DIRECTOR'S CUT mapped against OpenStrand's two Story mode variants.
+# Data for contributors and testers; tools/status.py renders it. One [[piece]] per row.
+#
+# The two variants (both kept open):
+#   shared        One playthrough progressed together by the players. Starting point: the legacy two-player link
+#                 (the host's save is the story; the guest starts from the host's checkpoint and catches up with
+#                 `story_resync`; standard orders, rewards, structures, MULEs and BTs shared over the link).
+#   side_by_side  Each player keeps their own save and story, and they play through it together: meeting in the
+#                 world, doing the same orders and bosses. Starting point: group play on an OpenStrand server
+#                 (relay, shared world, deliveries and orders together, story bosses together, fights with visitors).
+#
+# Evidence rules:
+#   - A state comes only from this repository: docs/VERIFICATION.md (and docs/verification/), STATUS.md, the feature
+#     references under docs/reference/features/ and mod/game_offsets.md. Public knowledge of the game decides only the
+#     list of pieces, never a state.
+#   - Legacy two-player link evidence fills `shared` cells; group-play evidence fills `side_by_side` cells.
+#   - works     verified live for this piece in this variant (a dated live record exists; `ref` points at it)
+#     partly    part of the piece verified live; `note` says which part
+#     built     built and tested without the game; not verified live
+#     research  researched (static), not built
+#     unknown   nothing checked for this piece in this variant
+#     blocked   cannot proceed; `note` names the blocker
+#     n/a       the variant does not need this piece
+#   - A boss row is `partly` when the Boss Battle replay of that boss was fought together live: the fight's sharing is
+#     verified in the replay arena, the fight inside the story was not run.
+#   - Most per-episode cells are `unknown`: no live run has been made at those story points. That is the honest state.
+#   - Live checks so far used three story points: the Episode 1 start, Episode 3 at Lake Knot City (most runs) and the
+#     Boss Battle replays in the private room. The test saves cover the same points plus a complete (100%) save.
+#
+# Fields: id (unique, kebab-case), episode (int; 0 = prologue; system rows also carry 0 and apply to the whole story),
+# kind (order | mission | boss | cutscene | area | system), name, notes, record (optional link), task (the next step;
+# required unless both cells are works or n/a), shared and side_by_side (state, optional ref, note).
+# Names and order numbers of episodes, orders, places and bosses follow public walkthroughs; they were not read from
+# the game's data. Descriptions stay mechanical: no game text, no story beyond what a name says.
+
+# ---------------------------------------------------------------------------------------------------------------
+# System rows: what either variant must handle across the whole story
+# ---------------------------------------------------------------------------------------------------------------
 
 [[piece]]
-id = "standard-orders"
+id = "sys-story-progress"
 episode = 0
 kind = "system"
-name = "Standard orders"
-notes = "Checked with an Episode 3 save."
-shared = { state = "works", ref = "docs/VERIFICATION.md#a-standard-order-one-player-takes-on-is-the", note = "Taken on, completed and given up together (share_orders); split deliveries (share_order_units)." }
-side_by_side = { state = "built", ref = "docs/VERIFICATION.md#orders-taken-together-in-group-play", note = "Orders taken together (group_orders): not run in the game." }
+name = "Story progress: the save's main orders and story state"
+notes = "Shared: whose save is the story. Side by side: each save keeps its own, untouched by co-op."
+record = "docs/VERIFICATION.md#the-guest-catches-up-with-the-hosts-story"
+task = "Side by side: read every main order's state from both processes before and after a group session on two different saves and confirm nothing changed; shared: run story_resync in auto mode live."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#the-guest-catches-up-with-the-hosts-story", note = "The guest loads the host's checkpoint on a key (live, 6 of 6 runs); auto mode not run live" }
+side_by_side = { state = "built", ref = "docs/reference/features/fights.md#when-a-visitors-own-story-has-the-same-boss", note = "Group play writes no story state by design (game-free tests and mutants); no live before/after comparison" }
 
 [[piece]]
-id = "main-orders"
+id = "sys-main-orders-together"
 episode = 0
 kind = "system"
-name = "Main and sub orders"
-notes = "Checked with an Episode 3 save."
-shared = { state = "partly", ref = "docs/VERIFICATION.md#the-guest-catches-up-with-the-hosts-story", note = "The guest's catch-up key works; the host's main and sub orders reaching the guest (share_story_orders) have not run live." }
-side_by_side = "unknown"
+name = "Main and sub orders done together"
+notes = "Main and sub orders move the story; every live order check so far used standard orders."
+record = "docs/VERIFICATION.md#the-guest-catches-up-with-the-hosts-story"
+task = "Shared: run share_story_orders live with a sub order at Lake Knot City and watch what the request sets off in the guest's game; side by side: research whether group_orders can cover a main order both saves have under way."
+shared = { state = "built", ref = "docs/reference/features/two-player-link.md#story-within-a-session", note = "share_story_orders sends the host's main and sub orders through the game's mission requests; game-free only" }
+side_by_side = { state = "unknown", ref = "docs/VERIFICATION.md#orders-taken-together-in-group-play", note = "group_orders and group_together exclude main and sub orders; no design for them" }
+
+[[piece]]
+id = "sys-standard-orders"
+episode = 0
+kind = "system"
+name = "Standard orders taken and delivered together"
+notes = "The repeatable deliveries and collections that fill every episode between main orders."
+record = "docs/VERIFICATION.md#one-shared-load-per-order"
+task = "Side by side: run group_orders and group_together live with two copies at the Lake Knot distribution centre on the Episode 3 save."
+shared = { state = "works", ref = "docs/VERIFICATION.md#one-shared-load-per-order", note = "Taken, handed in in parts and completed in both games, one shared load (live 2026-11-12 and 2026-11-16)" }
+side_by_side = { state = "built", ref = "docs/VERIFICATION.md#orders-taken-together-in-group-play", note = "Orders taken together, deliveries together and the shared board are built, not run live" }
+
+[[piece]]
+id = "sys-episode-transitions"
+episode = 0
+kind = "system"
+name = "Chapter and episode transitions"
+notes = "An episode change often loads a new place or moves the porter; the game reads the episode as a resource index."
+record = "docs/VERIFICATION.md#story-progress-in-the-handshake"
+task = "Cross one episode boundary (end of Episode 2 from a save near Port Knot City) in group play and in story_resync auto mode; record what the others see and whether they reappear after the load."
+shared = { state = "built", ref = "docs/reference/features/two-player-link.md#story-within-a-session", note = "story_resync auto asks for a checkpoint when the host's episode changes; auto not run live" }
+side_by_side = { state = "unknown", note = "No episode change has been made with other players shown" }
+
+[[piece]]
+id = "sys-cutscenes"
+episode = 0
+kind = "system"
+name = "Cutscenes"
+notes = "STATUS lists cutscenes together as Planned and as not shared in either mode."
+record = "STATUS.md#known-gaps"
+task = "Research how the game starts a story cutscene and whether the others' bodies can wait at the place it ends; decide whether players watch together or wait."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#a-standard-order-one-player-takes-on-is-the", note = "The partner is told as away and back around an order cutscene (live 2026-11-12); nothing of the cutscene is shared" }
+side_by_side = { state = "built", ref = "docs/reference/features/others.md", note = "A player in a cutscene is hidden from the others by design; not recorded live, and the visual cutscene gate is unknown" }
+
+[[piece]]
+id = "sys-private-room"
+episode = 0
+kind = "system"
+name = "The private room"
+notes = "Rest, equipment and the Boss Battle menu; each player's room is their own game's."
+record = "docs/verification/offsets.md#private-room-exit-and-landing"
+task = "Decide what of the private room is shared; then check live where a player lands after the room when others are near (roomexit)."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#session-notices-in-the-games-info-log", note = "The partner is hidden while in his room and announced (live); nothing of the room is shared" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "Boss Battle replays started from each player's room were fought together (live); hiding a player in his room not recorded live" }
+
+[[piece]]
+id = "sys-equipment-unlocks"
+episode = 0
+kind = "system"
+name = "Equipment and unlock progression"
+notes = "Gear, vehicles and structures unlock with main orders and facility connection levels."
+record = "docs/VERIFICATION.md#connection-levels-rise-together"
+task = "Side by side: in group play, receive a structure type the receiving save has not unlocked (Episode 1 save beside an Episode 3 player) and record whether the player can use it; shared: check the level-ups share_rewards triggers unlock the same items in both games."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#connection-levels-rise-together", note = "Connection points and levels rise together (live); the level stays held to each game's story cap; unlocked items not compared" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#the-structures-a-save-already-has-reach-the", note = "An Episode 1 world built an Episode 3 player's 30 structures (live, two-player link without story sharing); use not checked" }
+
+[[piece]]
+id = "sys-chiral-network"
+episode = 0
+kind = "system"
+name = "Chiral network and area connection"
+notes = "Connecting a facility joins its area to the network; building and the social strand depend on it."
+record = "docs/VERIFICATION.md#free-build"
+task = "Research which objects the game asks the server for in an area its save has not connected, then run one save behind the other in group play and compare what each world shows."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#the-guest-starts-from-the-hosts-save", note = "The guest takes the host's network with the checkpoint (live); connections made later reach the guest only by resync" }
+side_by_side = { state = "unknown", ref = "docs/VERIFICATION.md#free-build", note = "Each save's own network; free build lifts the building check (live) but what others' strand shows outside a connected area is unknown" }
+
+[[piece]]
+id = "sys-online-features-start"
+episode = 0
+kind = "system"
+name = "The game's online features before the story starts them"
+notes = "Early in the story the game's social strand is not yet in use; the strand server only sees what the game asks for."
+task = "Sign in the Episode 1 start test save to an OpenStrand server and record which calls the game makes before the first area joins the network."
+shared = { state = "n/a", note = "The legacy link shares structures directly, not through the game's online calls (live in early Episode 1)" }
+side_by_side = { state = "unknown", note = "Group play sign-in and the shared world were run on the Episode 3 save only" }
+
+[[piece]]
+id = "sys-porter-grade-likes"
+episode = 0
+kind = "system"
+name = "Porter grade and likes"
+notes = "Each game pays its own porter for a delivery; STATUS lists likes and grade for a delivery as not shared."
+record = "docs/VERIFICATION.md#one-shared-load-per-order"
+task = "Decide whether a delivery made together pays each porter; then run group_together live and read each porter's likes and grade totals before and after."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#likes-for-the-partner", note = "Likes given to the partner (live); delivery likes and grade are each game's own (183 and 97 likes for one shared order)" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#pings-and-likes-in-group-play", note = "Likes between players (live); credits for deliveries together built, not live" }
+
+[[piece]]
+id = "sys-saving-loading"
+episode = 0
+kind = "system"
+name = "Saving and loading"
+notes = "Co-op saves are kept apart from the player's ordinary saves."
+record = "docs/VERIFICATION.md#return-to-the-title-screen-and-load-again-while"
+task = "Shared: decide what the guest's own later saves mean; side by side: load an older checkpoint during group play and confirm the others reappear and nothing the server holds is lowered."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#return-to-the-title-screen-and-load-again-while", note = "Return to title and reload while connected (live); the host's save is the story, the guest's own saves are copies" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#disposable-test-copies-with-their-own-saves", note = "Co-op saves apart from ordinary saves (live); a load during group play not recorded; copying ordinary saves built only" }
+
+[[piece]]
+id = "sys-death-voidout"
+episode = 0
+kind = "system"
+name = "Death, voidout and respawn"
+notes = "Each game respawns its own porter; a voidout leaves a crater in the world."
+record = "docs/VERIFICATION.md#voidout-craters-are-shared"
+task = "Side by side: run group_voidouts live (a real voidout in one game, the crater in the other); both: record where a player who died reappears relative to the others."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#voidout-craters-are-shared", note = "Craters shared, the partner down and caught shown (live); respawn is each game's own" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#a-downed-or-caught-partner-in-the-games-own", note = "Down and caught poses (live); craters, rescue and death animation built or partly live" }
+
+[[piece]]
+id = "sys-vehicles-cargo"
+episode = 0
+kind = "system"
+name = "Vehicles and cargo ownership"
+notes = "Each vehicle and case exists in one game; the others see a copy or a shared copy."
+record = "docs/VERIFICATION.md#vehicles-in-group-play"
+task = "Side by side: run parked_vehicles live; both: decide who owns order cargo carried by another player and record what each save keeps."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#shared-structures", note = "Shared cargo put down and picked up, the partner's vehicle and riding along (live); vehicles not shared as objects" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#vehicles-in-group-play", note = "Others' vehicles, riding along, cargo set down and handed over (live); vehicles left for others built only" }
+
+[[piece]]
+id = "sys-boss-ownership"
+episode = 0
+kind = "system"
+name = "Boss fight entry and ownership: one game owns the fight, others visit"
+notes = "Owner decision: one game owns a boss fight and others join as visitors; shared progress when both are on the same boss is undecided."
+record = "docs/VERIFICATION.md#fights-with-visitors"
+task = "Fight a story boss inside the campaign (not a replay) with two copies on saves at that boss, with group_bosses on, and record what each save keeps after the fight."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#bts-kills-the-boss-fight-and-the-cleared-area", note = "A BT-area catcher fight starts for the partner with one health bar (live); scripted story bosses not recognised by the link" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "BT-area fights with visitors and the six replay bosses fought together (live); no campaign boss fight run" }
+
+[[piece]]
+id = "sys-boss-other-story-point"
+episode = 0
+kind = "system"
+name = "Fighting a boss another player's story has not reached"
+notes = "A scripted boss exists only in a save at that point; the mod never spawns a story boss into a bystander's game."
+record = "docs/VERIFICATION.md#spawn-registry"
+task = "Run group_boss_replays live so players on any save fight a whale or titan replay together; decide whether a campaign fight may be visited by a player at another story point."
+shared = { state = "n/a", note = "In a shared playthrough both games are at the same point" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#jobs", note = "Boss Battle replays as story jobs and boss traps in the open world (live); a visit into another player's campaign fight not built" }
+
+[[piece]]
+id = "sys-bt-areas"
+episode = 0
+kind = "system"
+name = "BT areas"
+notes = "Each game runs its own BTs; where they drift and whom they notice is not shared (STATUS known gaps)."
+record = "docs/VERIFICATION.md#bt-areas-follow-the-shared-rain"
+task = "Side by side: see a gazer destroyed in one game removed in the other live (group_enemies); research whether BT awareness of the other Sams can be shared."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#bt-areas-follow-the-shared-rain", note = "Areas follow the host's rain, kills and cleared areas shared (live); BT movement and awareness per game" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#fights-with-visitors", note = "Catcher fights joined by visitors (live); gazer kills through the server not yet seen live" }
+
+[[piece]]
+id = "sys-timefall"
+episode = 0
+kind = "system"
+name = "Timefall and rain"
+notes = "Wear of shared structures from timefall is a separate feature (In development)."
+record = "docs/VERIFICATION.md#timefall-shared-in-group-play"
+task = "Run group_wear live so timefall wear on shared structures stays in step."
+shared = { state = "works", ref = "docs/VERIFICATION.md#shared-rain-and-timefall", note = "The host's rain and timefall placed in the guest's world (live 2026-11-09 and 2026-11-12)" }
+side_by_side = { state = "works", ref = "docs/VERIFICATION.md#timefall-shared-in-group-play", note = "Timefall shared where it falls (live 2026-11-20)" }
+
+[[piece]]
+id = "sys-mule-camps"
+episode = 0
+kind = "system"
+name = "MULE camps and terrorist camps"
+notes = "MULEs are matched by their locator UUID, the same in every game; MULE fights and chases stay per game."
+record = "docs/VERIFICATION.md#the-worlds-enemies-in-group-play"
+task = "Check a story-placed camp (one a main order sends the porter through) in group play: alarms, MULEs down and positions with two copies; terrorist camps not checked at all."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#a-mule-one-player-puts-down-is-down-for-the", note = "MULEs down and camps alarmed (live); positions from the host parked" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#mules-in-the-same-place-in-group-play", note = "MULEs down, camps alarmed (live) and MULEs in the same place (experimental, live)" }
+
+[[piece]]
+id = "sys-area-unlocks"
+episode = 0
+kind = "system"
+name = "Knot cities and region unlocks"
+notes = "The east, the central region and the west open with the story; a player may not yet be able to reach another."
+record = "docs/VERIFICATION.md#go-to-another-player-in-group-play"
+task = "Side by side: decide whether a player may travel to another player in a region his story has not opened; then run travel to another player live."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#the-guest-starts-from-the-hosts-save", note = "The guest takes the host's unlocked regions with the checkpoint (live)" }
+side_by_side = { state = "unknown", ref = "docs/VERIFICATION.md#go-to-another-player-in-group-play", note = "Players in regions the other has not reached; travel to another player built only" }
+
+[[piece]]
+id = "sys-set-pieces"
+episode = 0
+kind = "system"
+name = "Story set-piece sequences"
+notes = "Scripted sequences: battlefields, escapes, journeys with fixed gear, ship and beach sequences."
+task = "List each set piece's game state flags (WW1, beach and the others game_offsets.md names) and check whether presence hides or shows others inside each."
+shared = { state = "unknown", note = "No set piece run with a partner" }
+side_by_side = { state = "unknown", note = "Only the Boss Battle replays' arenas were played with others" }
+
+[[piece]]
+id = "sys-join-mid-story"
+episode = 0
+kind = "system"
+name = "Joining mid-story"
+notes = "A player joins a session or server at any point of their save."
+record = "docs/VERIFICATION.md#the-guest-starts-from-the-hosts-save"
+task = "Side by side: join a running group with an Episode 1 save while the others play Episode 3 and record what each sees."
+shared = { state = "works", ref = "docs/VERIFICATION.md#the-guest-starts-from-the-hosts-save", note = "The guest (Episode 1) took the host's Episode 3 save through the lobby and both loaded it (live 2026-11-14)" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#group-play-config-and-launcher-for-many-players", note = "Any save signs in and joins (live, Episode 3 saves); a mixed-episode group not recorded" }
+
+[[piece]]
+id = "sys-different-story-points"
+episode = 0
+kind = "system"
+name = "Players at different story points"
+notes = "Side by side makes this normal; shared tries to remove it."
+record = "docs/VERIFICATION.md#different-episodes-are-told-in-the-game"
+task = "Side by side: run group play with an Episode 1 save and an Episode 3 save and record presence, structures, fights and orders; shared: see the different-episode notice live."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#the-guest-catches-up-with-the-hosts-story", note = "Catch-up by checkpoint (live); the different-episode notice and refusal built only" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#the-structures-a-save-already-has-reach-the", note = "An Episode 1 world received an Episode 3 player's structures (live, no story shared); group play across episodes not run" }
+
+[[piece]]
+id = "sys-test-saves"
+episode = 0
+kind = "system"
+name = "Story points testers can start from (test saves)"
+notes = "Today: Episode 1 start, Episode 3 at Lake Knot City, and a complete (100%) set."
+record = "docs/VERIFICATION.md#alpha-for-outside-testers"
+task = "Add test saves at the start of Episodes 2, 4, 5, 7, 9, 11 and 12 so every boss and region can be reached without playing there."
+shared = { state = "works", ref = "docs/VERIFICATION.md#alpha-for-outside-testers", note = "Test saves signed for the player's account (live)" }
+side_by_side = { state = "works", ref = "docs/VERIFICATION.md#alpha-for-outside-testers", note = "The same test saves" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Prologue
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep0-opening-delivery"
+episode = 0
+kind = "mission"
+name = "Prologue: the opening delivery and the first BT encounter"
+notes = "Played before the first test save's point; a new game."
+task = "Start a new game with the mod in group play and record whether presence and the server sign-in run during the prologue."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 1: Bridget
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep1-capital-knot-city"
+episode = 1
+kind = "area"
+name = "Capital Knot City and the start of the eastern region"
+notes = "The Episode 1 start test save is here."
+record = "docs/VERIFICATION.md#shared-structures"
+task = "Run the group-play live checks once on the Episode 1 start save (presence, structures, cargo)."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#shared-structures", note = "Shared cargo and structures with a stand-in partner in early Episode 1 (live 2026-11-07)" }
+side_by_side = { state = "unknown", note = "Group play was run on Episode 3 saves only; test mode ran here on one game" }
+
+[[piece]]
+id = "ep1-order-smart-drug"
+episode = 1
+kind = "order"
+name = "Order No. 1: Smart Drug Delivery"
+task = "With two copies on the Episode 1 start save, take the order in one game and record what the other game shows (shared: with share_story_orders)."
+shared = { state = "unknown", note = "Main order; share_story_orders built, not run" }
+side_by_side = { state = "unknown", note = "Main order; not covered by group orders" }
+
+[[piece]]
+id = "ep1-order-morphine"
+episode = 1
+kind = "order"
+name = "Order No. 2: Morphine Delivery: Isolation Ward"
+task = "Same check as order No. 1 once that passes."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+[[piece]]
+id = "ep1-order-cremation"
+episode = 1
+kind = "mission"
+name = "Order No. 3: Cremation (the journey to the incinerator)"
+notes = "A main order with a scripted BT sequence on the way."
+task = "Play the order with a second player near and record whether the BT sequence starts in both games and what the other player sees."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+[[piece]]
+id = "ep1-cutscenes"
+episode = 1
+kind = "cutscene"
+name = "Episode 1 story cutscenes and the first private room"
+notes = "The longest run of cutscenes in the game's opening."
+task = "Depends on sys-cutscenes: decide watch-together or wait, then check that hidden players reappear after each."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#session-notices-in-the-games-info-log", note = "Away and back notices around a cutscene (live, generic)" }
+side_by_side = { state = "unknown", note = "Not run at this point" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 2: Amelie
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep2-first-network-connections"
+episode = 2
+kind = "area"
+name = "Waystation and Distribution Center West of Capital Knot City: the first chiral network connections"
+notes = "Main orders No. 4 and 5 join the first facilities to the network."
+task = "With an Episode 2 save signed in to an OpenStrand server, connect the first facility and record whether others' structures appear afterwards."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run; see sys-online-features-start" }
+
+[[piece]]
+id = "ep2-east-region"
+episode = 2
+kind = "area"
+name = "The eastern region: Wind Farm, Distribution Center West, Port Knot City"
+task = "Make an Episode 2 test save and run presence, structures and orders together there."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+[[piece]]
+id = "ep2-order-port-knot"
+episode = 2
+kind = "order"
+name = "Order No. 14: Aid Package Delivery: Port Knot City"
+notes = "Ends the eastern part of the story; the first catcher boss follows."
+task = "Take the order on two saves at this point and deliver it together; record what each game pays."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+[[piece]]
+id = "ep2-boss-octopus"
+episode = 2
+kind = "boss"
+name = "The first BT catcher boss (octopus-like) near Port Knot City"
+notes = "Boss Battle replay code 287."
+record = "docs/VERIFICATION.md#story-bosses-in-group-play"
+task = "Fight the campaign fight with two copies on saves just before it, group_bosses on, and read each game's boss life and saved state after."
+shared = { state = "unknown", note = "The link's catcher sharing does not recognise this scripted fight" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "Replay 287 fought together: owner, visitor, hits on both games (live 2026-11-22)" }
+
+[[piece]]
+id = "ep2-order-hematic-elimination"
+episode = 2
+kind = "order"
+name = "Orders No. 15 and 16: Equipment Trial: Hematic Grenade, Elimination: BT"
+task = "Play the BT elimination with a visitor (host_fights, join_fights) and record whether the order completes in the owner's game and is left alone in the visitor's."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Fights with visitors ran in an ordinary BT area, not this order" }
+
+[[piece]]
+id = "ep2-ship-transition"
+episode = 2
+kind = "cutscene"
+name = "The crossing from Port Knot City to the central region"
+notes = "An episode transition that moves the porter across the map (Order No. 17 in some lists)."
+task = "Cross with two players and record when each disappears and reappears for the other."
+shared = { state = "unknown", note = "Not run; story_resync auto would offer a checkpoint at the episode change" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 3: Fragile
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep3-lake-knot"
+episode = 3
+kind = "area"
+name = "Lake Knot City and the central region"
+notes = "The Episode 3 Lake Knot test save: most live checks in both variants ran here."
+record = "docs/VERIFICATION.md#a-standard-order-one-player-takes-on-is-the"
+shared = { state = "works", ref = "docs/VERIFICATION.md#a-standard-order-one-player-takes-on-is-the", note = "Orders, rewards, BT areas, MULEs, vehicles and structures shared here (live 2026-11-12 to 2026-11-16)" }
+side_by_side = { state = "works", ref = "docs/VERIFICATION.md#fights-with-visitors", note = "Presence, shared world, enemies, fights with visitors and vehicles in group play here (live 2026-11-17 to 2026-11-22)" }
+
+[[piece]]
+id = "ep3-order-lake-knot-aid"
+episode = 3
+kind = "order"
+name = "Order No. 18: Aid Package Delivery: Lake Knot City"
+task = "From a save just before this order, deliver it with a second player near on their own save; record what each game's order record says after."
+shared = { state = "unknown", note = "Main order; not run" }
+side_by_side = { state = "unknown", note = "Main order; not run" }
+
+[[piece]]
+id = "ep3-prepper-connections"
+episode = 3
+kind = "order"
+name = "Central region prepper connections (Engineer, Craftsman, Elder, Weather Station and others)"
+notes = "Main and sub orders that join preppers to the network; their connection levels unlock gear."
+record = "docs/VERIFICATION.md#connection-levels-rise-together"
+task = "Connect a prepper with two players near and compare both games' connection records (side by side: each should change only its own)."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#connection-levels-rise-together", note = "Connection levels rise together after a shared delivery at the Engineer (live); the joining order itself not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+[[piece]]
+id = "ep3-order-road-reconstruction"
+episode = 3
+kind = "order"
+name = "Order No. 25: Road Reconstruction"
+notes = "Introduces the auto-pavers."
+record = "docs/VERIFICATION.md#roads-paved-together-in-group-play"
+task = "Deliver this order's paver materials with two players and check the road is built in both games and the order completes in each that has it."
+shared = { state = "partly", ref = "docs/VERIFICATION.md#roads-paver-deliveries-and-built-roads-are", note = "Paver deliveries and built roads shared (live); the order itself not run" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#roads-paved-together-in-group-play", note = "Roads paved together (live 2026-11-20); the order itself not run" }
+
+[[piece]]
+id = "ep3-order-south-knot"
+episode = 3
+kind = "order"
+name = "Order No. 38: Emergency Provisions Delivery: South Knot City"
+notes = "Leads into the first battlefield of Episode 4."
+task = "Deliver with two players and record what happens to the second player when the first enters the battlefield."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 4: Unger
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep4-boss-cliff-ww1"
+episode = 4
+kind = "boss"
+name = "Order No. 39: Escape the Battlefield: Cliff, the first battlefield (WW1)"
+notes = "A separate battlefield world (game state WW1). Boss Battle replay code 292."
+record = "docs/VERIFICATION.md#story-bosses-in-group-play"
+task = "Fight the campaign battlefield with two saves at this point, group_boss_cliff on, and record the battlefield's soldiers and Cliff's life in both games."
+shared = { state = "unknown", note = "Not recognised by the link" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "Replay 292 fought together (live 2026-11-23); Cliff's sharing is opt-in" }
+
+[[piece]]
+id = "ep4-south-knot-city"
+episode = 4
+kind = "area"
+name = "South Knot City joined to the network"
+task = "Record what of the other player's strand each world shows in the South Knot area when one save has it connected and the other not."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 5: Mama
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep5-mountain-route"
+episode = 5
+kind = "area"
+name = "Mama's laboratory and the route to Mountain Knot City"
+task = "Make an Episode 5 test save and run presence and structures together on the mountain route."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+[[piece]]
+id = "ep5-order-mama-delivery"
+episode = 5
+kind = "order"
+name = "Order No. 46: Mama Delivery: Mountain Knot City"
+notes = "Main order whose cargo is carried as part of the story."
+task = "Check whether this cargo can be handed over or set down for another player and refuse it if it must stay with its porter."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+[[piece]]
+id = "ep5-boss-quad"
+episode = 5
+kind = "boss"
+name = "The four-legged BT catcher boss after Mama's laboratory"
+notes = "Boss Battle replay code 288."
+record = "docs/VERIFICATION.md#story-bosses-in-group-play"
+task = "Fight the campaign fight with two saves at this point, group_bosses on, and read each game's saved state after."
+shared = { state = "unknown", note = "Not recognised by the link" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "Replay of this catcher fought together (live 2026-11-22/23)" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 6: Deadman
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep6-snow-mountains"
+episode = 6
+kind = "area"
+name = "The snowy mountains and their preppers (Mountaineer, Spiritualist and others)"
+notes = "Main orders No. 47 to 53."
+task = "Make an Episode 6 save and check presence, vehicles and structures together in the snow."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 7: Clifford
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep7-boss-cliff-vietnam"
+episode = 7
+kind = "boss"
+name = "Order No. 54: Escape the Battlefield: Cliff, the second battlefield (Vietnam)"
+notes = "Boss Battle replay code 293."
+record = "docs/VERIFICATION.md#story-bosses-in-group-play"
+task = "Fight replay 293 together with group_boss_cliff on, then the campaign battlefield from a save at this point."
+shared = { state = "unknown", note = "Not recognised by the link" }
+side_by_side = { state = "built", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "Cliff's reader found his actor in replay 293 (live probe); a fight together was recorded only for the first battlefield" }
+
+[[piece]]
+id = "ep7-order-heartman-lab"
+episode = 7
+kind = "order"
+name = "Order No. 55: Corpse Delivery: Heartman's Lab"
+task = "Deliver with a second player near and record each game's order record after."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 8: Heartman
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep8-order-chiral-relay"
+episode = 8
+kind = "order"
+name = "Order No. 62: Repair: Chiral Relay"
+notes = "Ends a run of main orders around Heartman's Lab (No. 58 to 62)."
+task = "Make an Episode 8 save and play this order with a second player near."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 9: Higgs
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep9-order-edge-knot"
+episode = 9
+kind = "order"
+name = "Order No. 63: Network Activation Key Delivery: Edge Knot City"
+task = "Make an Episode 9 save and deliver with a second player near."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+[[piece]]
+id = "ep9-boss-titan"
+episode = 9
+kind = "boss"
+name = "Order No. 64: Elimination: BT: the giant BT north of Edge Knot City"
+notes = "Boss Battle replay code 289; the titan's life is read through its damage component."
+record = "docs/VERIFICATION.md#story-bosses-in-group-play"
+task = "Fight the campaign titan with two saves at this point, group_bosses on, and read the titan's life in both games through the fight."
+shared = { state = "unknown", note = "Not recognised by the link" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "Replay 289 fought together (live 2026-11-22/23)" }
+
+[[piece]]
+id = "ep9-boss-higgs"
+episode = 9
+kind = "boss"
+name = "Order No. 65: Elimination: Higgs"
+notes = "Boss Battle replay code 290; Higgs's life has phases."
+record = "docs/VERIFICATION.md#story-bosses-in-group-play"
+task = "Fight the campaign fight with two saves at this point, group_boss_higgs on, and check each phase change in both games."
+shared = { state = "unknown", note = "Not recognised by the link" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "Replay 290 fought together (live 2026-11-22/23); Higgs's sharing is opt-in" }
+
+[[piece]]
+id = "ep9-west-region"
+episode = 9
+kind = "area"
+name = "Edge Knot City and the western end of the network"
+task = "Record what each world shows of the other's strand when one save has the west connected and the other not."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 10: Die-Hardman
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep10-journey-capital"
+episode = 10
+kind = "mission"
+name = "The journey back to Capital Knot City"
+notes = "A cross-map journey with no numbered order in public lists."
+task = "Make a save at this point and record whether other players are shown and whether group features stay on during the journey."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 11: Clifford Unger
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep11-boss-cliff-ww2"
+episode = 11
+kind = "boss"
+name = "Order No. 67: Escape the Battlefield: Cliff, the third battlefield (WW2)"
+notes = "Boss Battle replay code 294."
+record = "docs/VERIFICATION.md#story-bosses-in-group-play"
+task = "Fight replay 294 together with group_boss_cliff on, then the campaign battlefield from a save at this point."
+shared = { state = "unknown", note = "Not recognised by the link" }
+side_by_side = { state = "built", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "Cliff's reader found his actor in replay 294 (live probe); no fight together recorded" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 12: Bridges
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep12-order-cryptobiote"
+episode = 12
+kind = "order"
+name = "Order No. 68: Cryptobiote Delivery: Capital Knot City Isolation Ward"
+notes = "Starts at Port Knot City; the catcher and whale fights below happen on the way."
+task = "Make an Episode 12 save and play the order with a second player near."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+[[piece]]
+id = "ep12-boss-octopus"
+episode = 12
+kind = "boss"
+name = "The octopus-like BT catcher boss again, at Port Knot City"
+notes = "The same catcher kind as Episode 2 (Boss Battle replay code 287)."
+record = "docs/VERIFICATION.md#story-bosses-in-group-play"
+task = "Fight the campaign fight with two saves at this point, group_bosses on."
+shared = { state = "unknown", note = "Not recognised by the link" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "Replay 287 fought together (live 2026-11-22)" }
+
+[[piece]]
+id = "ep12-boss-whale"
+episode = 12
+kind = "boss"
+name = "The whale BT boss"
+notes = "Boss Battle replay code 291."
+record = "docs/VERIFICATION.md#story-bosses-in-group-play"
+task = "Fight the campaign whale with two saves at this point, group_bosses on, and read the whale's life in both games."
+shared = { state = "unknown", note = "Not recognised by the link" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "Replay 291 fought together (live 2026-11-22/23)" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 13: Sam Strand
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep13-mission-beach"
+episode = 13
+kind = "mission"
+name = "Order No. 69: Go to Her Beach"
+notes = "A beach set piece away from the open world."
+task = "Make a save at this point and record whether presence and the relay stay up on the beach, and what the others see of a player there."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 14: Lou
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep14-order-cremation"
+episode = 14
+kind = "mission"
+name = "Order No. 70: Cremation: BB"
+notes = "The last order; cutscene-heavy, and the story ends after it."
+task = "Make a save at this point and check that the story's end and the return to the open world leave the co-op save loadable with others."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Episode 15: the open world after the story
+# ---------------------------------------------------------------------------------------------------------------
+
+[[piece]]
+id = "ep15-post-game"
+episode = 15
+kind = "area"
+name = "The open world after the story (Episode 15 in some lists)"
+notes = "The complete (100%) test save is here."
+task = "Run group play with one player on the complete test save and one on the Episode 3 save; record presence, structures received both ways and boss fights."
+shared = { state = "unknown", note = "Not run" }
+side_by_side = { state = "unknown", note = "Not run with the complete save" }
