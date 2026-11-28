@@ -101,7 +101,7 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     (research).
 - `puppet.cargo`
   - Verbs: `create ID`, `give ID`, `delete`, `list M`, `hand 6/7`, `part N`, `stream 1/2/3`, `gear 1/2`, `upgrade 0/ID`,
-    `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID`, `gazer 1/2`, `catcher
+    `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID/2000000+ID*10+K`, `gazer 1/2`, `catcher
     0/1/4/100+N`, `storybosshit 100+N`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain
     S`, `unitlose`, `unit`, `loadinfo`, `loadsave`, `loadmake`, `rewards 0/1`, `reward_add`, `order N/+1e9/+2e9`, `mule
     0..3`, `muleat N`, `mulemove CM`, `mulegoal N`, `mulegoto CM`, `unbuild MASK`, `request CODE`, `construct TYPE`,
@@ -125,6 +125,15 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
     `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
     `perfpbd`, `voidout 1000+N` (research or two-step tests).
+
+  - `paver`: `paver 0` lists the 52 pavers (level, place, own, net, the next level's requirement, the online materials
+    not counted yet) and each paver's entry in the game's online ledger: `ledger none` for a paver the ledger has no
+    share for (it takes nothing from the server), else `share F`, `after P (level L)` for the paver that must be built
+    first, `room` per material (what the game would still take from other players: `round(need * F)` less all the
+    paver holds, `-` for no cap) and `answered K:N taken T` per material the server has answered. `paver ID*10+K`
+    delivers 100 of material K as this player, `paver 1000000+ID` all that is missing; adding 2000000 also queues the
+    delivery for `devoteHighwayResources` as the terminal does. Research:
+    [game_offsets.md](../../mod/game_offsets.md#why-an-answer-of-the-server-changed-nothing-2026-11-17-static-follow-up).
 - `puppet.story`
   - Verbs: `save 1`, `state 0`, `key 1`, `watch S`, `load TYPE*100+SLOT`
   - In menu: World.

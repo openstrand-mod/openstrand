@@ -211,9 +211,15 @@ Auto-paver aggregation for the game's 52 pavers (construction IDs `252` and `203
   - Response: `{}`. Adds likes only to other players whose contributions are currently shared and nonzero; others
     dropped.
 
-- **Running total:** the game keeps the last `n` it saw per paver and resource and takes the difference; a smaller `n`
-  takes nothing back. The game takes at most a part of each requirement from others, and only for pavers in connected
-  areas.
+- **Running total:** the game keeps the last `n` it saw per paver and resource (in its save too) and takes the
+  difference, and at least enough to bring all the paver holds up to `n`; a smaller `n` takes nothing back. The game
+  takes from others only up to a share of each requirement, `round(need * share)` less all the paver holds, his own
+  deliveries included, and only for pavers in connected areas. The share is drawn per paver from the game's data and
+  kept in the save. A paver the game's ledger has no share for, or whose paver-to-build-first is not built, takes
+  nothing. Why a correct answer can still change nothing, and the live probe for it:
+  [game_offsets.md](../../mod/game_offsets.md#why-an-answer-of-the-server-changed-nothing-2026-11-17-static-follow-up).
+- **What the game reads of the answer:** per `pr` entry `cid`, `rid` and `n` (numbers; `n` an int64); `id` is not read,
+  `un` only lists the player among the contributors, `cs` and `ul` may be absent. Plain JSON, no envelope.
 - **Sharing rule:** evaluated dynamically at read time; a player's contributions are included in `n` iff an upload by
   them would be shared immediately (`offer_builds=yes`, `accept_offers=auto`, and `build` allows them). Own `un` is
   always returned.
