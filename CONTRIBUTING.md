@@ -79,6 +79,13 @@ on a desktop PC, most of it in the mod's tests. Run the groups you changed while
 suite before merging. The Makefiles compile through `tools/objcache.py`, which keeps objects in `~/.cache` so a rebuild
 compiles only what changed (`make OBJCACHE= ...` compiles directly).
 
+Mutant runs have three more variables (details in `mod/mutants.py`). `MUTANT_OPT` is the optimisation flag of the
+mutant compiles that go through `MacroBuilds` (default `-O0`: faster to compile, and the mutants only have to fail; the
+normal builds keep their flags). `MUTANT_SAMPLE=0.2` runs a deterministic fifth of the mutants, chosen by name with
+`MUTANT_SEED` (default 0); every mutant whose macro appears in a file changed against `MUTANT_BASE` (default
+`origin/main`, with uncommitted and untracked files) and every mutant of a family whose `*_test` file changed always
+runs, and each run prints how many ran and were skipped. Unset, all mutants run. Run the whole set before a release.
+
 Some tests start Windows programs (the proxy fixture, crash recorder, import-table and module tests). They run under
 WSL with Windows interop and are skipped elsewhere, so a plain Linux run does not cover them.
 

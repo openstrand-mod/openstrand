@@ -93,5 +93,10 @@ with tempfile.TemporaryDirectory() as directory:
         result=subprocess.run([str(executable)],text=True,capture_output=True,timeout=120)
         assert result.returncode==1 and 'oracle' in result.stderr,(macro,result.returncode,result.stderr)
         return macro
-    for macro in mutants.parallel(one,[(family,name,sources) for family,names,sources in families for name in names]):
+    jobs=[(family,name,sources) for family,names,sources in families for name in names]
+    total=len(jobs);keep=set()
+    for family,names,sources in families:keep.update(mutants.select(['MUTANT_'+family.upper()+'_'+n for n in names],[ROOT/s for s in sources],report=False))
+    jobs=[j for j in jobs if 'MUTANT_'+j[0].upper()+'_'+j[1] in keep]
+    if len(jobs)<total:print(f'mutants: ran {len(jobs)}, skipped {total-len(jobs)} of {total} (MUTANT_SAMPLE; see mutants.py)',flush=True)
+    for macro in mutants.parallel(one,jobs):
         print('KILLED',macro,flush=True)

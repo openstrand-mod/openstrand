@@ -4,7 +4,7 @@ import os,subprocess,sys,tempfile
 from concurrent.futures import ThreadPoolExecutor
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT.parent/'mod'))
-from mutants import MacroBuilds
+from mutants import MacroBuilds,select
 families=[('link_events_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['LINK_EVENTS_EXPORT','LINK_EVENTS_IMPORT','LINK_EVENTS_POLICY_OUT','LINK_EVENTS_POLICY_IN','LINK_EVENTS_OBJECT_OUT','LINK_EVENTS_AUTHORITY','LINK_EVENTS_LEADER','LINK_EVENTS_TIMEOUT','LINK_EVENTS_ATOMIC','LINK_EVENTS_PEER','LINK_EVENTS_OBJECT_IN']),
           ('swarm_test.cpp',['swarm.cpp','front.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','relay.cpp','../core/core.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['LOCKERS_SECOND_TAKE','HANDOVER_TWICE']),
           ('voidouts_test.cpp',['../mod/groupvoidouts.cpp','../mod/groupevents.cpp','../mod/voidout.cpp','../mod/discovery.cpp','front.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['VOIDOUT_PAYLOAD','VOIDOUT_EXPIRES','VOIDOUT_SAVE','VOIDOUT_PAGE']),
@@ -92,13 +92,15 @@ with tempfile.TemporaryDirectory() as d:
     if sys.argv[1:]:
         wanted=set(sys.argv[1:]);families=[f for f in families if f[0] in wanted]
         assert {f[0] for f in families}==wanted,'unknown mutant family'
-    jobs=[]
+    jobs=[];total=0
     for test,sources,names in families:
         if 'api.cpp' in sources and 'link_events.cpp' not in sources:sources=[*sources,'link_events.cpp']
         if 'world.cpp' in sources and 'stats.cpp' not in sources:sources=[*sources,'stats.cpp']
         if 'api.cpp' in sources and 'dashboard.cpp' not in sources:sources=[*sources,'dashboard.cpp']
         if 'api.cpp' in sources and 'travel.cpp' not in sources:sources=[*sources,'travel.cpp']
-        jobs.extend((test,sources,name) for name in names)
+        total+=len(names)
+        jobs.extend((test,sources,name) for name in select(names,[ROOT/x for x in [test,*sources]],report=False))
+    if len(jobs)<total:print(f'mutants: ran {len(jobs)}, skipped {total-len(jobs)} of {total} (MUTANT_SAMPLE, MUTANT_SEED, MUTANT_BASE; see mod/mutants.py)',flush=True)
     builds=MacroBuilds(d,[ROOT,ROOT.parent/'core'])
     builds.prepare([ROOT/s for test,sources,name in jobs for s in [test,*sources]])
     def one(job):
