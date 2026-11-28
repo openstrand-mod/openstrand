@@ -1,0 +1,9 @@
+# Story grid
+
+How far each piece of the game's story (orders, missions, bosses, cutscenes, areas and systems) works in story mode,
+in its two variants: **shared** (one playthrough progressed together) and **side by side** (each player their own
+save and story, playing through together). For contributors and testers. Generated from
+[story.toml](README.md#storytoml); features and their status are in [STATUS.md](../../STATUS.md), open work in
+[TASKS.md](../TASKS.md).
+
+A mark links to the record of the check behind it when there is one.
