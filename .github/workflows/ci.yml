@@ -50,10 +50,12 @@ jobs:
         include:
           - { target: test-base, shard: "" }
           - { target: test-core, shard: "" }
-          - { target: test-mod, shard: "1/4" }
-          - { target: test-mod, shard: "2/4" }
-          - { target: test-mod, shard: "3/4" }
-          - { target: test-mod, shard: "4/4" }
+          - { target: test-mod, shard: "1/6" }
+          - { target: test-mod, shard: "2/6" }
+          - { target: test-mod, shard: "3/6" }
+          - { target: test-mod, shard: "4/6" }
+          - { target: test-mod, shard: "5/6" }
+          - { target: test-mod, shard: "6/6" }
           - { target: test-launcher, shard: "" }
           - { target: test-world, shard: "" }
           - { target: all, shard: "" }
