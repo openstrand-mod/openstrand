@@ -8,7 +8,7 @@ How to take a task:
 
 - **A live test.** Follow the item's test steps with the current release, then report the result with the
   [Test result form](https://github.com/openstrand-mod/openstrand/issues/new?template=test-result.yml), also when it worked.
-  Name the task in the report. Anything that broke also gets a [bug report](../README.md#reporting-a-bug) with the
+  Give the task's id (shown after its title) in the report. Anything that broke also gets a [bug report](../README.md#reporting-a-bug) with the
   diagnostics zip.
 - **Build, research, design or polish.** Open an issue that names the task before you start, so work is not done
   twice, then a pull request. How to build, test and submit: @CONTRIBUTING@ and

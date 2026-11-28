@@ -193,7 +193,7 @@ docs/
     jobs.md              When jobs are built: the job board, convoys, races
     troubleshooting.md   Known issues, bug reports, diagnostics, other programs in the game
     privacy.md
-    testers.md           The closed alpha
+    testers.md           Testing OpenStrand
   hosting/               Server hosts
     group-server.md      Hosting from the launcher
     rented-server.md     A Linux server

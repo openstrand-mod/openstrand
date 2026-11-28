@@ -110,7 +110,8 @@ unverified in the real game.
 4. Report what happened, also when it worked, with the
    [Test result form](https://github.com/openstrand-mod/openstrand/issues/new?template=test-result.yml). Report
    anything that broke as a [bug](#reporting-a-bug).
-5. Ask for a test server invite or a second tester in the [Discord](https://discord.gg/cXVDf3dfSt).
+5. Find someone to test with in **#looking-for-group** on the [Discord](https://discord.gg/cXVDf3dfSt); the
+   [tester guide](docs/players/testers.md) explains the two-player lobby and group servers.
 
 ## Contribute
 
