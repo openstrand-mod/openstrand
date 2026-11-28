@@ -2,6 +2,7 @@
 #include "strand.h"
 #include "group_features.h"
 #include "jobs.h"
+#include <cctype>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -560,8 +561,21 @@ std::string groupInvite(uint32_t secret,unsigned serverPort,const std::vector<ci
     for(size_t i=0;i<routes.size();++i)v.route[i]=routes[i];
     char code[CI_CODE_MAX];return ci_encode(&v,GroupPrefix,code,sizeof(code))?std::string(code):std::string();
 }
-int recognise(const std::string& text,cr_result& result,bool& group) {
+std::string handlerCode(const std::string& text) {
+    static const std::string scheme="openstrand://";
+    auto a=text.find_first_not_of(" \t\r\n");if(a==std::string::npos||text.find('#')!=std::string::npos)return text;
+    auto b=text.find_last_not_of(" \t\r\n");auto link=text.substr(a,b-a+1);
+    if(link.size()<=scheme.size())return text;
+    for(size_t i=0;i<scheme.size();++i)if(std::tolower(static_cast<unsigned char>(link[i]))!=scheme[i])return text;
+#ifdef MUTANT_OPENSTRAND_SCHEME
+    return text;
+#endif
+    auto code=link.substr(link.rfind('/')+1);
+    return code.empty()?text:code;
+}
+int recognise(const std::string& raw,cr_result& result,bool& group) {
     group=false;
+    auto text=handlerCode(raw);
     int kind=coop_recognise(text.data(),text.size(),Prefix,&result);
 #ifndef MUTANT_GROUP_INVITE_KIND
     // The kit says "an invite for another game" for the other prefix of this game: read it as what it is.

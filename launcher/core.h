@@ -102,6 +102,9 @@ std::string relayAddress(const Session&);
 std::string groupInvite(uint32_t secret,unsigned serverPort,const std::vector<ci_route>& routes);
 // One pasted text (the kit's recogniser): `group` says a group invite (DSG-...), otherwise as coop_recognise for DS.
 int recognise(const std::string& text,cr_result& result,bool& group);
+// The kit reads join-page links (#CODE) and <mod>-coop:// handler links (the earlier deathstranding-coop://); this mod's
+// own handler link openstrand://join/CODE is given to it as its CODE. Any other text comes back as it is.
+std::string handlerCode(const std::string& text);
 // Which of a group invite's routes to use: the first one, in the host's order, whose server answered. -1: none.
 int groupRoute(const ci_invite&,const std::vector<bool>& answered);
 // The joiner's session from a group invite and the chosen route (name and player id from `mine`). Throws on an invite
