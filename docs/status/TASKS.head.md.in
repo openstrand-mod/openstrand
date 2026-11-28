@@ -1,0 +1,20 @@
+# Tasks
+
+Open work on OpenStrand, feature by feature: what a contributor builds or researches next, and what a tester checks
+in the real game. For contributors and testers. This file is generated from [docs/status/](status/README.md) together
+with [STATUS.md](../STATUS.md); each item links to its STATUS row and to the record of its last check.
+
+How to take a task:
+
+- **A live test.** Follow the item's test steps with the current release, then report the result with the
+  [playtest form](https://github.com/openstrand-mod/openstrand/issues/new?template=playtest.yml), also when it worked.
+  Name the task in the report. Anything that broke also gets a [bug report](../README.md#reporting-a-bug) with the
+  diagnostics zip.
+- **Build, research, design or polish.** Open an issue that names the task before you start, so work is not done
+  twice, then a pull request. How to build, test and submit: @CONTRIBUTING@ and
+  [docs/contributing/](contributing/testing.md).
+
+**Needs** says what the next step needs: the game (one copy), two PCs (two players, each in their own game), or no
+game. Live tests run only on DEATH STRANDING DIRECTOR'S CUT, build 13300582.
+
+Grids of the same work by piece: [Strandbox entities](status/entities.md), [story](status/story.md).

@@ -1,0 +1,12 @@
+## Known gaps
+
+- Players in different homes, behind other routers, have not played together. Two PCs in one home have, through a
+  rented server (2026-11-18). Invite links (`deathstranding-coop://`) have not been opened on a real PC.
+- More than two real games on one server, and more than one visitor in a fight, have not run live.
+- Server traffic is not encrypted. Play on a LAN or a VPN, or on a server you trust.
+- Received structures skip the game's own spacing and area checks, so they can overlap the player's own.
+- Not shared in either story variant: cutscenes; where BTs drift and whom they notice; MULE fights; a player's own
+  controller input; likes and porter grade for a delivery.
+- Only build 13300582 is supported.
+
+The full list of open checks, as of 2026-11-23: [docs/VERIFICATION.md](docs/VERIFICATION.md#open-checks).

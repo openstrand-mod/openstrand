@@ -1,6 +1,8 @@
-.PHONY: test all
+.PHONY: test all status status-check
 # Game-free: the presence core (simulator, fuzzer, mutants), the mod adapter and every proxy protection with its mutant.
 test:
+	python3 -B tools/test_status.py
+	$(MAKE) status-check
 	python3 -B tools/test_diag.py
 	python3 -B tools/test_objcache.py
 	$(MAKE) -C common test
@@ -13,6 +15,11 @@ test:
 	$(MAKE) -C launcher test
 	$(MAKE) -C world test
 	cd mod && python3 -B -m unittest -q test_analyse_presence
+# STATUS.md, docs/TASKS.md and the grids in docs/status/, generated from docs/status/*.toml.
+status:
+	python3 -B tools/status.py
+status-check:
+	python3 -B tools/status.py --check
 # Windows binaries (MinGW): the proxy, the mod, the probes and the mutant DLLs.
 all:
 	$(MAKE) -C mod all

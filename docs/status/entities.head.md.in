@@ -1,0 +1,8 @@
+# Strandbox entity grid
+
+What Strandbox can do with each kind of thing in the game: spawn it in the open world, despawn it, make many, wake its
+AI, let it fight any player, path it, set its options, place it on a job's route, show it to the other players. For
+contributors, testers and job makers. Generated from [entities.toml](README.md#entitiestoml); features and their
+status are in [STATUS.md](../../STATUS.md), open work in [TASKS.md](../TASKS.md).
+
+A mark links to the record of the check behind it when there is one.
