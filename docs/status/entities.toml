@@ -1,5 +1,29 @@
-# The Strandbox entity grid: what Strandbox can do with each kind of thing in the game.
-# tools/status.py renders docs/status/entities.md from this file. Schema: docs/status/README.md.
+# Entity grid: every kind of thing Strandbox (the in-game job editor) could place, and how well each works.
+# For contributors choosing work. Data only; tools/status.py renders it. As of 2026-11-28, build 13300582.
+#
+# Evidence rules for every cell:
+# - works:    verified in the real game; `ref` points to the dated record (docs/VERIFICATION.md or the
+#             research record that holds the live reading).
+# - partly:   part of it verified in the real game; the note says which part.
+# - built:    code exists and passes game-free tests; no live record for this entity.
+# - research: a research document covers it; nothing built for it.
+# - unknown:  nobody has looked, or the evidence does not settle it.
+# - blocked:  tried and refused by the game, or limited by the game itself; the note says why.
+# - n/a:      the column does not apply to this kind.
+# Columns, for an entity placed by the mod:
+# - spawn: placed at will in the open world, away from its story place.
+# - despawn: given back at once by the mod (a release, not a kill).
+# - count: several at once, beyond what the game normally has.
+# - ai: its AI awake and doing what it does in the game (fighting, catching, hunting).
+# - multi_sam: in a convoy, it engages any player's Sam, not only one game's porter (today: a copy per game,
+#   or the `sync=authority` hand-over for walking kinds; one AI choosing among several Sams is research).
+# - pathing: hold, drawn route, follow (the trap's `move` options).
+# - options: the kind's trap options (life, weapon, awareness, kind options) applied in the game.
+# - route: placeable on a job route through a job document or Strandbox's rows.
+# - synced: shown in the other players' games (a copy per game, places or life kept in step, or the world's sharing).
+# `verified` is the date of the latest live pass for the entity in the repository's evidence; `record` links it.
+# A conflict between documents is resolved in favour of the dated live record in docs/VERIFICATION.md.
+# Order: by category, then value for players playing together (big bosses first), as research/spawn-atlas.md ranks.
 
 [columns]
 spawn = "Spawns in the open world"
@@ -12,36 +36,1149 @@ options = "Options in Strandbox"
 route = "Placeable on a job route"
 synced = "Shown to other players"
 
+# ---------------------------------------------------------------------------------------------------------------
+# Bosses: the BT catchers
+# ---------------------------------------------------------------------------------------------------------------
+
+[[entity]]
+id = "titan"
+name = "Titan (giant catcher)"
+category = "boss"
+verified = "2026-11-26"
+record = "docs/VERIFICATION.md#bosses-at-will"
+notes = "The most complete kind: many at once, held, routed, despawned within a frame. Its Higgs and Amelie riders and tar balls come with its own setup and are not controlled."
+task = "Live-test a titan trap with games=all in a two-copy convoy: each copy fights its own Sam and the shared life falls in both; record the kind in VERIFICATION.md."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#arena-scene-load", note = "arena file streamed where the porter is" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#bosses-at-will", note = "62-66 ms" }
+count = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "10 on hold at once; keyed fights up to 64" }
+ai = { state = "works", ref = "docs/VERIFICATION.md#arena-scene-load", note = "came onto the porter, hurt and killed him" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "games=all: a copy per game hunts its own Sam; not recorded live per kind" }
+pathing = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "hold ring, drawn route patrolled, follow" }
+options = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "waves, lifetime, weather, tar.structures; damage, parts, phase not built" }
+route = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "Strandbox job: 2 titans on hold per stage" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "one shared life, placed by the owner beyond 12 m" }
+
+[[entity]]
+id = "whale"
+name = "Whale (tar sea catcher)"
+category = "boss"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#bosses-at-will"
+notes = "Several at once and held within 80 m of a point; its own move and attack paths are AI data, so no drawn route. A whale job trap has not run live."
+task = "Run a whale job trap live to its end (beaten, abandoned, Game Over and reload) and record the teardown."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#arena-scene-load", note = "arena file streamed where the porter is" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#bosses-at-will", note = "within about 70 ms" }
+count = { state = "works", ref = "docs/VERIFICATION.md#bosses-at-will", note = "3 at once" }
+ai = { state = "works", ref = "docs/VERIFICATION.md#arena-scene-load", note = "hunted and killed the porter" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game" }
+pathing = { state = "partly", ref = "docs/VERIFICATION.md#bosses-at-will", note = "hold within its clamp; route and toward need its AI path facts" }
+options = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "dive and fly off, abandon distance" }
+route = { state = "built", ref = "docs/VERIFICATION.md#arena-scene-load", note = "job_arena_bosses: whale trap not run live" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "one shared life, placed by the owner" }
+
+[[entity]]
+id = "quad"
+name = "Quad (lion-like catcher)"
+category = "boss"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#bosses-at-will"
+notes = "Fights anywhere and holds its point; its fight ends when the porter leaves its territory unless held (territory kept at 400 m). No route or toward: its AI has no path."
+task = "Research a drawn route or toward for the quad (which writer moves its entity, from the write watch on a quad) and probe it live."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "spawn quad 2; far fights 1 km from a BT area" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#bosses-at-will" }
+count = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "6 at once" }
+ai = { state = "works", ref = "docs/VERIFICATION.md#open-world-spawners", note = "a far quad fight ran and circled the porter" }
+multi_sam = { state = "partly", ref = "docs/VERIFICATION.md#fights-with-visitors", note = "a convoy's catcher trap is one fight, visitors' hits count; it catches only its owner's porter" }
+pathing = { state = "partly", ref = "docs/VERIFICATION.md#bosses-at-will", note = "hold live; route, toward, follow not possible yet" }
+options = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "life 200 %, no reinforcements, abandon distance" }
+route = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "Strandbox job with a quad" }
+synced = { state = "partly", ref = "docs/VERIFICATION.md#fights-with-visitors", note = "visitors see the owner's fight and its life" }
+
+[[entity]]
+id = "octopus"
+name = "Octopus (the first catcher)"
+category = "boss"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#bosses-at-will"
+notes = "Placed from its arena file, held and put to sleep live; several octopuses at once and its attacks on a placed porter are not recorded."
+task = "Live-test two octopuses at once and record a placed octopus catching the porter (porterstate)."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "spawn octopus 1" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "0 ms in the boss options run" }
+count = { state = "built", ref = "docs/VERIFICATION.md#bosses-at-will", note = "one with three titans and a whale; several octopuses not recorded" }
+ai = { state = "partly", ref = "docs/VERIFICATION.md#bosses-at-will", note = "alive, held, asleep with aware=calm; attacks not recorded" }
+multi_sam = { state = "partly", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "the Boss Battle octopus fought together with one life; a placed one is per game" }
+pathing = { state = "partly", ref = "docs/VERIFICATION.md#bosses-at-will", note = "hold within 10 m; no path in its AI" }
+options = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "aware=calm, weather=off, abandon distance" }
+route = { state = "partly", ref = "docs/VERIFICATION.md#jobs", note = "catcher boss traps near a BT area live; the octopus spawn kind in a job not recorded" }
+synced = { state = "partly", ref = "docs/VERIFICATION.md#story-bosses-in-group-play", note = "replay boss life shared live; placed copies built" }
+
+[[entity]]
+id = "ghost-catcher"
+name = "Ghost catcher (the grab)"
+category = "boss"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "Its encounter is the grab: it lifts the porter and clears once he is free. One at a time (the game's unit has a pool of 1); godmode ends its grab at once, so it is tested with godmode off."
+task = "Research giving the ghost back at once and a second ghost (remaking its unit with a larger pool while none is alive)."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "twice at one point" }
+despawn = { state = "research", ref = "docs/design/strandbox-dream.md#enemies-and-bosses-kinds-counts-speed", note = "SB-ENEMY-016" }
+count = { state = "blocked", ref = "docs/design/boss-trap-options.md#kind-options", note = "pool 1; a larger pool means remaking the game's unit" }
+ai = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "grabbed and lifted the porter" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game" }
+pathing = { state = "built", ref = "docs/design/boss-trap-options.md#targeting-and-pathing", note = "hold as the octopus" }
+options = { state = "built", ref = "docs/reference/features/spawn-registry.md#trap-options", note = "life, weather, mercy built; not run live" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Human bosses
+# ---------------------------------------------------------------------------------------------------------------
+
+[[entity]]
+id = "higgs"
+name = "Higgs (open-world fight, phases 0 and 1)"
+category = "human-boss"
+verified = "2026-11-26"
+record = "docs/VERIFICATION.md#human-bosses-streamed"
+notes = "Placed with his own weapons and battle ring; each Higgs has a private unit (up to 64, more than one lab-only). He roams only: hold is refused, he walked 28-30 m to the porter."
+task = "Record a placed Higgs fighting the porter (damage taken, his phase lives), then allow several Higgs outside the lab."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#human-bosses-streamed", note = "his scene file streamed, his own weapons" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#human-bosses-streamed", note = "released and respawned" }
+count = { state = "partly", ref = "docs/VERIFICATION.md#human-bosses-streamed", note = "2 and 3 at once live; lab only" }
+ai = { state = "partly", ref = "docs/VERIFICATION.md#human-bosses-streamed", note = "his lines played, he walked to the porter; combat not recorded" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game" }
+pathing = { state = "partly", ref = "docs/VERIFICATION.md#trap-options", note = "battle ring live; hold refused" }
+options = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "ring, phase 1, life 150 %" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds", note = "one Higgs per job" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#trap-members-in-the-same-place", note = "a copy per game; his places not sent" }
+
+[[entity]]
+id = "cliff"
+name = "Cliff (WW1, WW2, Vietnam)"
+category = "human-boss"
+verified = "2026-11-26"
+record = "docs/VERIFICATION.md#human-bosses-streamed"
+notes = "Placed at his point from his locator in each era's area file. Whether he fights without his battlefield (battle points, camp) is not recorded."
+task = "Live-test a placed Cliff against the porter with his soldiers and record what he does; research hold from his battle points."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#human-bosses-streamed", note = "every era at his point (0.0 m)" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#human-bosses-streamed", note = "released, files given back" }
+count = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds", note = "pool N; several at once not recorded" }
+ai = { state = "unknown", note = "alive at his point; his fight not recorded" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game" }
+pathing = { state = "partly", ref = "docs/design/boss-trap-options.md#soldiers-higgs-and-cliff", note = "roam only; hold needs his battle points" }
+options = { state = "built", ref = "docs/reference/features/spawn-registry.md#trap-options", note = "ground=keep and the shared options" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#trap-members-in-the-same-place", note = "a copy per game; places not sent" }
+
+[[entity]]
+id = "higgs-final"
+name = "Higgs (the final fistfight)"
+category = "human-boss"
+notes = "Not one of the Boss Battle replays (codes 295-298 are the catcher arenas). Whether it is the same unit at another phase is unknown; phases beyond 0 and 1 are gated."
+task = "Census the Higgs units inside the fistfight's mission (unitcensus) to name its unit, file and phase."
+[entity.cells]
+spawn = { state = "unknown", ref = "research/spawn-atlas.md#boss-battle-codes-areas-and-arena-locations" }
+despawn = { state = "unknown" }
+count = { state = "unknown" }
+ai = { state = "unknown" }
+multi_sam = { state = "unknown" }
+pathing = { state = "unknown" }
+options = { state = "unknown" }
+route = { state = "unknown" }
+synced = { state = "unknown" }
+
+[[entity]]
+id = "amelie"
+name = "Amelie (the Beach)"
+category = "human-boss"
+notes = "Her unit class exists and its setup passes a null locator on; which scene holds her unit is unknown."
+task = "Find the scene that holds Amelie's unit (census of the late-story missions), then try one insertion with a null locator."
+[entity.cells]
+spawn = { state = "research", ref = "research/spawn-atlas.md#route-limits-and-probes-per-kind", note = "row 18" }
+despawn = { state = "unknown" }
+count = { state = "unknown" }
+ai = { state = "unknown" }
+multi_sam = { state = "unknown" }
+pathing = { state = "unknown" }
+options = { state = "unknown" }
+route = { state = "unknown" }
+synced = { state = "unknown" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Enemies: MULEs, Demens, soldiers and their machines
+# ---------------------------------------------------------------------------------------------------------------
+
 [[entity]]
 id = "mule"
 name = "MULE"
 category = "enemy"
 verified = "2026-11-27"
-record = "docs/VERIFICATION.md#spawn-registry"
+record = "docs/VERIFICATION.md#jobs"
+notes = "The most complete walking kind: camp-less, 120 at once, mod-owned patrol paths, the engaged Sam's game runs it in a convoy. Other games' copies are asleep puppets that slide in their standing pose."
+task = "Make a puppet copy walk: an awake MULE kept off its local Sam (the per-AI local-player redirect in research/multi-sam-authority.md), live on two copies."
 [entity.cells]
-spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry" }
-despawn = { state = "works", ref = "docs/VERIFICATION.md#trap-options" }
-count = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "120 MULEs and 40 Demens alive at once with the actor pool raised at start-up." }
-ai = "unknown"
-multi_sam = { state = "research", ref = "docs/VERIFICATION.md#jobs", note = "Enemies with several Sams (sync=authority) passed in a convoy; which Sam a MULE engages in its own game is being researched." }
-pathing = { state = "works", ref = "docs/VERIFICATION.md#patrol-paths", note = "Lab only." }
-options = { state = "works", ref = "docs/VERIFICATION.md#trap-options" }
-route = "unknown"
-synced = { state = "partly", ref = "docs/VERIFICATION.md#jobs", note = "Convoy traps: shared life, cleared and position sync passed; a plain despawn does not reach the other games." }
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "at points away from any camp" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "0 ms" }
+count = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "120 MULEs with 40 Demens" }
+ai = { state = "works", ref = "research/multi-sam-authority.md#live-isdummyai-does-not-stop-a-mules-fight-2026-11-27", note = "walked in and fought the porter" }
+multi_sam = { state = "partly", ref = "docs/VERIFICATION.md#jobs", note = "sync=authority: hand-over live; puppets slide" }
+pathing = { state = "works", ref = "docs/VERIFICATION.md#patrol-paths", note = "hold, route on its own patrol path, follow" }
+options = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "speed 200 %, steal=false, lifetime" }
+route = { state = "works", ref = "docs/VERIFICATION.md#jobs", note = "MULE traps in races and convoys" }
+synced = { state = "works", ref = "docs/VERIFICATION.md#jobs", note = "convoy copies 0.2-0.5 m apart" }
 
 [[entity]]
-id = "titan"
-name = "Titan"
-category = "boss"
+id = "demens"
+name = "Homo Demens (terrorists)"
+category = "enemy"
 verified = "2026-11-25"
 record = "docs/VERIFICATION.md#spawn-registry"
+notes = "MULE class with MuleType 2. Placed, alerted and armed live; their fight, hold and route and the convoy hand-over are not recorded for Demens."
+task = "Add Demens rows to the live matrix: hold, route, a fight with the porter, and sync=authority on two copies."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "away from any camp" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "made, released and dropped" }
+count = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "40 at once" }
+ai = { state = "partly", ref = "docs/VERIFICATION.md#trap-options", note = "aware=alert 3 of 3; their fight not recorded" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#authority-the-engaged-sams-game-owns-a-member", note = "sync=authority covers Demens" }
+pathing = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds", note = "as MULEs; live rows were MULEs and soldiers" }
+options = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "weapon 80, aware=alert" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#jobs-and-strandbox" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#trap-members-in-the-same-place" }
+
+[[entity]]
+id = "soldier-ww1"
+name = "WW1 soldiers (Cliff's battlefield)"
+category = "enemy"
+verified = "2026-11-27"
+record = "docs/VERIFICATION.md#patrol-paths"
+notes = "Made at their own point on a patrol path of the mod's own; 40 at once. A following soldier keeps about 11.5 m from the porter; their fire at the porter is not recorded."
+task = "Record soldiers firing at and hurting the porter (porterstate), then a damage option from the attacker of the porter's damage intake."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#human-bosses-streamed", note = "WW1 area file streamed" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "0 ms" }
+count = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "40 with 40 MULEs" }
+ai = { state = "partly", ref = "docs/VERIFICATION.md#patrol-paths", note = "an alert soldier left its hold; fire not recorded" }
+multi_sam = { state = "partly", ref = "docs/VERIFICATION.md#jobs", note = "sync=authority stable after the fix" }
+pathing = { state = "works", ref = "docs/VERIFICATION.md#patrol-paths", note = "own patrol path, hold, route" }
+options = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "life 300 %, target=none, weapon" }
+route = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "Strandbox job: soldiers 3" }
+synced = { state = "partly", ref = "docs/VERIFICATION.md#jobs", note = "copies 0.29 m apart; follow distance off" }
+
+[[entity]]
+id = "soldier-ww2"
+name = "WW2 soldiers"
+category = "enemy"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "Placed with all four eras together and put to sleep live; larger counts, movement and fights are recorded only for WW1."
+task = "Run the soldier rows of the live matrix (hold, route, count 30) for the WW2 kind."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "soldier_ww2 3" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "files given back" }
+count = { state = "partly", ref = "docs/VERIFICATION.md#spawn-registry", note = "3 at once with the other eras" }
+ai = { state = "unknown", note = "asleep with aware=calm; awake fight not recorded" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#authority-the-engaged-sams-game-owns-a-member" }
+pathing = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds", note = "the soldiers' patrol path code" }
+options = { state = "partly", ref = "docs/VERIFICATION.md#trap-options", note = "aware=calm 3 of 3" }
+route = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "Strandbox job: soldier_ww2 2" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#trap-members-in-the-same-place" }
+
+[[entity]]
+id = "soldier-vietnam"
+name = "Vietnam soldiers"
+category = "enemy"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "Placed and given back live, 3 with each other era; nothing else recorded for this era."
+task = "Run the soldier rows of the live matrix (hold, route, a fight, count 30) for the Vietnam kind."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "soldier_vn 3" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry" }
+count = { state = "partly", ref = "docs/VERIFICATION.md#spawn-registry", note = "3 at once" }
+ai = { state = "unknown" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#authority-the-engaged-sams-game-owns-a-member" }
+pathing = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds" }
+options = { state = "built", ref = "docs/reference/features/spawn-registry.md#trap-options" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#jobs-and-strandbox" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#trap-members-in-the-same-place" }
+
+[[entity]]
+id = "soldier-afghanistan"
+name = "Afghanistan soldiers (unused by the story)"
+category = "enemy"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "Their unit is in the WW2 area file; no scene of the game is known to use them. Placed and given back live."
+task = "Run the soldier rows of the live matrix for the Afghanistan kind and record what they carry and do."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "soldier_afg 2" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry" }
+count = { state = "partly", ref = "docs/VERIFICATION.md#spawn-registry", note = "3 at once" }
+ai = { state = "unknown" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#authority-the-engaged-sams-game-owns-a-member" }
+pathing = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds" }
+options = { state = "built", ref = "docs/reference/features/spawn-registry.md#trap-options" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#jobs-and-strandbox" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#trap-members-in-the-same-place" }
+
+[[entity]]
+id = "tank-ww1"
+name = "WW1 tank"
+category = "enemy"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "Made from its acting scene's locator and alive with soldiers and planes; it takes its scene's own data, so its movement and target are not controlled. No WW2 tank unit exists."
+task = "Read what the tank acting scene's locator steers (target, route) and record a placed tank's behaviour."
 [entity.cells]
 spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry" }
-despawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "A boss despawned in 76 ms with spawn mode on." }
-count = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "10 titans on hold at once." }
-ai = { state = "unknown", note = "A titan following closed on the porter; a full fight outside its replay is not checked." }
-multi_sam = "unknown"
-pathing = { state = "works", ref = "docs/VERIFICATION.md#trap-options", note = "Patrolled a drawn route of 5 points." }
-options = { state = "works", ref = "docs/VERIFICATION.md#trap-options" }
-route = "unknown"
-synced = "unknown"
+despawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry" }
+count = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds", note = "one at a time live" }
+ai = { state = "unknown", note = "alive; what it does not recorded" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game" }
+pathing = { state = "research", ref = "docs/design/boss-trap-options.md#guns-launchers-tanks-and-planes", note = "tank movement takes its scene's data" }
+options = { state = "built", ref = "docs/reference/features/spawn-registry.md#trap-options", note = "yaw" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#jobs-and-strandbox" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#trap-members-in-the-same-place", note = "places not sent" }
+
+[[entity]]
+id = "shell-launchers"
+name = "Shell launchers and mortars (WW1, WW2, Vietnam)"
+category = "enemy"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "Kinds launcher, launcher_b, launcher_ww2, launcher_vn; placed 2 each live, one with gas shells. What their locators aim at is not read."
+task = "Read the launcher locator's target data and add a target-area option; record a launcher firing at a point."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry" }
+count = { state = "partly", ref = "docs/VERIFICATION.md#spawn-registry", note = "2 each" }
+ai = { state = "unknown", note = "made and alive; firing at the porter not recorded" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game" }
+pathing = { state = "n/a", note = "fixed" }
+options = { state = "built", ref = "docs/reference/features/spawn-registry.md#trap-options", note = "yaw; target area research" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#jobs-and-strandbox" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#trap-members-in-the-same-place", note = "places not sent" }
+
+[[entity]]
+id = "airplanes"
+name = "Airplanes (WW1 planes and bombers, WW2 fighters, Vietnam helicopters)"
+category = "enemy"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "Kinds plane_ww1, plane_ww2, plane_vn; placed live from their scenes' locators. Their routes and strafing are the scenes' own data."
+task = "Read the airplane locator's exported move and strafe calls and drive a placed plane along a drawn route."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry" }
+count = { state = "partly", ref = "docs/VERIFICATION.md#spawn-registry", note = "2 each" }
+ai = { state = "unknown", note = "made and alive; attacks not recorded" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game" }
+pathing = { state = "research", ref = "research/spawn-atlas.md#identity-and-how-the-game-makes-each-kind", note = "locator script exports" }
+options = { state = "built", ref = "docs/reference/features/spawn-registry.md#trap-options", note = "yaw" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#jobs-and-strandbox" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#trap-members-in-the-same-place", note = "places not sent" }
+
+[[entity]]
+id = "fixed-gun-ww1"
+name = "WW1 fixed guns"
+category = "enemy"
+verified = "2026-11-24"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "Each gun gets a locator of its own; its weapon comes from the body data after a crash with no weapon parameter."
+task = "Record a placed WW1 gun firing at the porter and add it to the live matrix."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "gun_ww1 2" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry" }
+count = { state = "partly", ref = "docs/VERIFICATION.md#spawn-registry", note = "2 at once" }
+ai = { state = "unknown", note = "firing not recorded" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game" }
+pathing = { state = "n/a", note = "fixed" }
+options = { state = "built", ref = "docs/reference/features/spawn-registry.md#trap-options", note = "yaw" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#jobs-and-strandbox" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#trap-members-in-the-same-place", note = "places not sent" }
+
+[[entity]]
+id = "fixed-gun-demens"
+name = "Demens fixed guns (turrets)"
+category = "enemy"
+verified = "2026-11-24"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "The open world's own unit (pool 48), taken as it is."
+task = "Record a placed Demens turret firing at the porter and add it to the live matrix."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "gun_demens 2" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry" }
+count = { state = "partly", ref = "docs/VERIFICATION.md#spawn-registry", note = "2 at once; pool 48" }
+ai = { state = "unknown", note = "firing not recorded" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game" }
+pathing = { state = "n/a", note = "fixed" }
+options = { state = "built", ref = "docs/reference/features/spawn-registry.md#trap-options", note = "yaw" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#jobs-and-strandbox" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#trap-members-in-the-same-place", note = "places not sent" }
+
+[[entity]]
+id = "fixed-gun-rubber"
+name = "Rubber-bullet fixed guns"
+category = "enemy"
+notes = "In the kinds table (the open world's own unit, pool 48); not run live."
+task = "Place gun_rubber live, read it back and give it back; add it to the live matrix."
+[entity.cells]
+spawn = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds" }
+despawn = { state = "built", ref = "docs/reference/features/spawn-registry.md#what-a-placement-does" }
+count = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds", note = "pool 48" }
+ai = { state = "unknown" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game" }
+pathing = { state = "n/a", note = "fixed" }
+options = { state = "built", ref = "docs/reference/features/spawn-registry.md#trap-options", note = "yaw" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#jobs-and-strandbox" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#trap-members-in-the-same-place", note = "places not sent" }
+
+[[entity]]
+id = "particle-warriors"
+name = "Chiral particle warriors (MuleType 3)"
+category = "enemy"
+notes = "A MULE type of their own in the WW2 and Vietnam battlefields; the registry picks MuleType 4 units first, so these are not placed on purpose."
+task = "Census replays 293 and 294 (humaninv) for MuleType 3 units, their bodies and weapons; add a kind if one is found."
+[entity.cells]
+spawn = { state = "research", ref = "research/spawn-atlas.md#route-limits-and-probes-per-kind", note = "row 10" }
+despawn = { state = "unknown" }
+count = { state = "unknown" }
+ai = { state = "unknown" }
+multi_sam = { state = "unknown" }
+pathing = { state = "unknown" }
+options = { state = "unknown" }
+route = { state = "unknown" }
+synced = { state = "unknown" }
+
+[[entity]]
+id = "mule-truck"
+name = "MULE trucks with riders"
+category = "enemy"
+notes = "Camp riders are child entities of a truck, and camp-less MULEs leave the vehicle code early (no camp actor). No spawner researched."
+task = "Research a MULE truck spawner: how a camp makes its truck and riders, and whether a camp-less group can drive one."
+[entity.cells]
+spawn = { state = "research", ref = "research/enemy-options-research.md#2c-mule-vehicle-use" }
+despawn = { state = "unknown" }
+count = { state = "unknown" }
+ai = { state = "unknown" }
+multi_sam = { state = "unknown" }
+pathing = { state = "research", ref = "docs/design/strandbox-dream.md#enemies-and-bosses-kinds-counts-speed", note = "SB-ENEMY-033" }
+options = { state = "unknown" }
+route = { state = "unknown" }
+synced = { state = "unknown" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# BTs
+# ---------------------------------------------------------------------------------------------------------------
+
+[[entity]]
+id = "gazer"
+name = "Gazers (ordinary BTs)"
+category = "bt"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "Placed from the resident unit (pool 256), 40 at once live. A placed gazer hunting the porter is not recorded; gazer movement is not read, so no hold or route."
+task = "Record a placed gazer noticing and hunting the porter in an active BT area, then read gazer movement for hold."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "btat gazer with the area's settings" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "release verified" }
+count = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "40 at once" }
+ai = { state = "partly", ref = "docs/VERIFICATION.md#spawn-registry", note = "an active area's gazers hunted and caught; a placed one not recorded" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game within 300 m" }
+pathing = { state = "research", ref = "docs/design/boss-trap-options.md#bts", note = "gazer movement not read" }
+options = { state = "partly", ref = "docs/VERIFICATION.md#trap-options", note = "life 50 % live; detect not decoded" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#jobs-and-strandbox" }
+synced = { state = "built", ref = "docs/VERIFICATION.md#bts-kills-the-boss-fight-and-the-cleared-area", note = "the world's gazer kills shared; placed ones have no shared id" }
+
+[[entity]]
+id = "bt-area"
+name = "BT area (timefall and gazers at a point)"
+category = "bt"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "Inside a real BT area the mod's rain makes it active and the game's catch chain runs; a new area at any point is rain and placed gazers, and its registration with the gazer manager is unknown."
+task = "Probe whether a BT area scene streamed by Location registers far from its place (arenascene of the area by 668,252), so a full BT area can be placed anywhere."
+[entity.cells]
+spawn = { state = "partly", ref = "docs/VERIFICATION.md#spawn-registry", note = "a real area made active (74 gazers)" }
+despawn = { state = "built", ref = "docs/reference/debug-menu.md#ordinary-bts-btareas", note = "btarea_drop; not recorded" }
+count = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds", note = "several areas at once not recorded" }
+ai = { state = "partly", ref = "docs/VERIFICATION.md#spawn-registry", note = "the game's chain caught the porter in a real area" }
+multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game" }
+pathing = { state = "n/a" }
+options = { state = "partly", ref = "docs/design/boss-trap-options.md#bts", note = "radius and gazer count; timefall strength and catch_brings designed" }
+route = { state = "built", ref = "docs/design/strandbox-dream.md#weather-time-and-bt-areas", note = "SB-WORLD-001 timefall action not live" }
+synced = { state = "partly", ref = "docs/VERIFICATION.md#bt-areas-follow-the-shared-rain", note = "shared rain activates the world's areas" }
+
+[[entity]]
+id = "hands"
+name = "Hands (hunters that drag)"
+category = "bt"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "The game's own hands: a hunting gazer is brought to the point inside a BT area and the game sends them. Refused outside a BT area; nothing to give back, they are the game's."
+task = "Run the hands kind through the spawn registry live (not only huntnear), then research the direct crowd request for hands anywhere."
+[entity.cells]
+spawn = { state = "partly", ref = "docs/VERIFICATION.md#spawn-registry", note = "inside a BT area only; through huntnear" }
+despawn = { state = "research", ref = "docs/design/strandbox-dream.md#enemies-and-bosses-kinds-counts-speed", note = "SB-ENEMY-016" }
+count = { state = "blocked", ref = "docs/reference/features/spawn-registry.md#kinds", note = "one at a time, the game's own" }
+ai = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "caught the porter; killed him with godmode off" }
+multi_sam = { state = "research", ref = "research/multi-sam-targeting.md#damage-and-catches", note = "a catch needs the local player's controller" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/reference/features/spawn-registry.md#kinds", note = "kind.radius needs a read" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds", note = "needs a BT area at the point" }
+synced = { state = "research", note = "each game's catch is its own" }
+
+[[entity]]
+id = "catcher-jellyfish"
+name = "Catcher jellyfish"
+category = "bt"
+verified = "2026-11-25"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "Placed from its resident unit (pool 400), 30 at once live. What it is and does in the game is unknown."
+task = "Read the jellyfish unit's live actors during a catcher and a whale fight to learn what it does, then record a placed one's behaviour."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "jellyfish 3" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "all released" }
+count = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "30 at once; pool 400" }
+ai = { state = "unknown", ref = "research/spawn-atlas.md#route-limits-and-probes-per-kind", note = "its role is unknown" }
+multi_sam = { state = "unknown" }
+pathing = { state = "research", ref = "docs/design/boss-trap-options.md#bts" }
+options = { state = "built", ref = "docs/reference/features/spawn-registry.md#trap-options", note = "ground=keep" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#jobs-and-strandbox" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Creatures
+# ---------------------------------------------------------------------------------------------------------------
+
+[[entity]]
+id = "animals"
+name = "Animals"
+category = "creature"
+notes = "Animal entity resources are among the loaded NPC resources; nothing else is known about them."
+task = "List the animal units and resources (unitcensus at open ground) and say whether they can be placed like gazers."
+[entity.cells]
+spawn = { state = "unknown", ref = "mod/game_offsets.md#live-resource-inventory-npcs-are-not-humanoidresources" }
+despawn = { state = "unknown" }
+count = { state = "unknown" }
+ai = { state = "unknown" }
+multi_sam = { state = "n/a" }
+pathing = { state = "unknown" }
+options = { state = "unknown" }
+route = { state = "unknown" }
+synced = { state = "unknown" }
+
+[[entity]]
+id = "cryptobiote"
+name = "Cryptobiotes"
+category = "creature"
+notes = "Known only as healing items (Higgs's config heals by them); how the world places them is not researched."
+task = "Find how the game places cryptobiotes in the world and whether a placement call exists."
+[entity.cells]
+spawn = { state = "unknown" }
+despawn = { state = "unknown" }
+count = { state = "unknown" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "unknown" }
+route = { state = "unknown" }
+synced = { state = "unknown" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Vehicles
+# ---------------------------------------------------------------------------------------------------------------
+
+[[entity]]
+id = "truck"
+name = "Truck (every variant)"
+category = "vehicle"
+verified = "2026-11-23"
+record = "docs/verification/tools.md#debug-menu"
+notes = "The debug menu makes a drivable truck with its body; there is no removal yet and it is not a job asset. Variants are not checked one by one."
+task = "Add a vehicle family to the asset model: place a truck as a job asset, read it back (vehiclestate) and give it back at the run's end."
+[entity.cells]
+spawn = { state = "works", ref = "docs/verification/tools.md#debug-menu", note = "vehicles.truck: drawn with its prompts; a debug vehicle driven" }
+despawn = { state = "research", ref = "docs/reference/debug-menu.md#vehicles", note = "no actor-only removal action yet" }
+count = { state = "unknown", ref = "docs/reference/debug-menu.md#vehicles", note = "the mod allows 4 requests per world" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", note = "variant and paint read in presence; no spawn option" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets", note = "SB-ASSET-006 designed" }
+synced = { state = "works", ref = "docs/VERIFICATION.md#vehicles-in-group-play", note = "others' trucks shown; riding along" }
+
+[[entity]]
+id = "trike"
+name = "Reverse trike (every variant)"
+category = "vehicle"
+verified = "2026-11-23"
+record = "docs/verification/tools.md#debug-menu"
+notes = "The debug menu makes a trike with its body; driving was recorded for a spawned vehicle without naming which kind."
+task = "Drive a debug trike live and record it, then add it to the vehicle asset family with the truck."
+[entity.cells]
+spawn = { state = "partly", ref = "docs/verification/tools.md#debug-menu", note = "vehicles.bike made with its body" }
+despawn = { state = "research", ref = "docs/reference/debug-menu.md#vehicles", note = "no actor-only removal action yet" }
+count = { state = "unknown", ref = "docs/reference/debug-menu.md#vehicles", note = "the mod allows 4 requests per world" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", note = "variant and paint read in presence; no spawn option" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets", note = "SB-ASSET-006 designed" }
+synced = { state = "works", ref = "docs/VERIFICATION.md#vehicles-in-group-play" }
+
+[[entity]]
+id = "floating-carrier"
+name = "Floating carrier"
+category = "vehicle"
+verified = "2026-11-20"
+record = "docs/VERIFICATION.md#floating-carriers-in-group-play"
+notes = "Made, moved and removed by the lab (cart, cartmove, cartdel) through the game's own calls; one made with no cargo record is not saved. Not yet a job asset."
+task = "Add the floating carrier to the asset model as a job prop (placed at a checkpoint, removed at the run's end)."
+[entity.cells]
+spawn = { state = "works", ref = "mod/game_offsets.md#floating-carriers", note = "lab cart N: attached, towed, ridden" }
+despawn = { state = "works", ref = "mod/game_offsets.md#floating-carriers", note = "the release call removed it" }
+count = { state = "unknown" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "mod/game_offsets.md#floating-carriers", note = "the request's variant word" }
+route = { state = "research", note = "not in the asset design yet" }
+synced = { state = "works", ref = "docs/VERIFICATION.md#floating-carriers-in-group-play", note = "others' carriers shown and ridden" }
+
+[[entity]]
+id = "roadster"
+name = "Roadster (speed car)"
+category = "vehicle"
+notes = "Its unit class and online sync type are known; the mod has never made one."
+task = "Try the online-vehicle request with the speed car's unit and record whether a drivable roadster appears."
+[entity.cells]
+spawn = { state = "research", ref = "research/spawn-atlas.md#classes-found-in-the-executable" }
+despawn = { state = "unknown" }
+count = { state = "unknown" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "unknown" }
+route = { state = "unknown" }
+synced = { state = "unknown", note = "the presence reader knows the class; display not checked" }
+
+[[entity]]
+id = "delivery-bot"
+name = "Delivery bots and buddy bot"
+category = "vehicle"
+notes = "The delivery bot unit has its own direct pool insertion in the executable; nothing built."
+task = "Research the delivery bot's creation call and what a bot needs to walk a route on its own."
+[entity.cells]
+spawn = { state = "research", ref = "research/spawn-atlas.md#classes-found-in-the-executable" }
+despawn = { state = "unknown" }
+count = { state = "unknown" }
+ai = { state = "unknown" }
+multi_sam = { state = "n/a" }
+pathing = { state = "unknown" }
+options = { state = "unknown" }
+route = { state = "unknown" }
+synced = { state = "unknown" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Structures (the game's construction types; placed today by the lab line `construct TYPE`, received structures
+# and the game's own build; none is a job asset yet)
+# ---------------------------------------------------------------------------------------------------------------
+
+[[entity]]
+id = "postbox"
+name = "Postbox"
+category = "structure"
+verified = "2026-11-12"
+record = "docs/VERIFICATION.md#structures-built-with-the-games-own-controls"
+notes = "Built at once by the game's construction request (Player and Net variants). A job's structures must stay out of the save, which is unsolved."
+task = "Build the structure asset family: place a postbox from a job at a checkpoint and take it down at the run's end, read back with structstate."
+[entity.cells]
+spawn = { state = "works", ref = "mod/game_offsets.md#what-completes-a-structure", note = "built at once" }
+despawn = { state = "built", ref = "mod/game_offsets.md#structures", note = "the removal call; not recorded for posts" }
+count = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object", note = "3140 records; LimitOfNetCreation" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/boss-trap-options.md#future-structures-and-props", note = "variant, level, owner" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets", note = "SB-ASSET-002 designed" }
+synced = { state = "works", ref = "docs/VERIFICATION.md#structures-built-with-the-games-own-controls" }
+
+[[entity]]
+id = "ladder"
+name = "Ladder"
+category = "structure"
+verified = "2026-11-17"
+record = "docs/VERIFICATION.md#offering-the-existing-strand-to-our-server"
+notes = "The first structure the mod made and removed; ladders and ropes skip the build wait."
+task = "Make ladder the first structure asset of a job, with its removal at the run's end and a save check that it is gone."
+[entity.cells]
+spawn = { state = "works", ref = "mod/game_offsets.md#structures", note = "built at once" }
+despawn = { state = "works", ref = "mod/game_offsets.md#structures", note = "own and Net ladders removed" }
+count = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object", note = "3140 records" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/boss-trap-options.md#future-structures-and-props" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets", note = "SB-ASSET-002 designed" }
+synced = { state = "works", ref = "docs/VERIFICATION.md#structures-built-with-the-games-own-controls", note = "shared structures" }
+
+[[entity]]
+id = "climbing-rope"
+name = "Climbing rope"
+category = "structure"
+verified = "2026-11-17"
+record = "docs/VERIFICATION.md#offering-the-existing-strand-to-our-server"
+notes = "Its type is known and a save's ropes were uploaded live; the mod has not made one."
+task = "Make a climbing rope with the construction request live (types 27-29) and read it back."
+[entity.cells]
+spawn = { state = "research", ref = "mod/game_offsets.md#structures", note = "types 27-29; not tried" }
+despawn = { state = "built", ref = "mod/game_offsets.md#structures", note = "the removal call" }
+count = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/boss-trap-options.md#future-structures-and-props" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets" }
+synced = { state = "built", ref = "docs/VERIFICATION.md#what-others-build-at-once", note = "received ropes not seen" }
+
+[[entity]]
+id = "bridge-30m"
+name = "Bridge (30 m)"
+category = "structure"
+verified = "2026-11-17"
+record = "docs/VERIFICATION.md#other-players-structures-built-when-received"
+notes = "Built at once by the request and from a server's answer; bridges keep the game's placement rules under free build."
+task = "Place a 30 m bridge as a job asset across a river on a recorded line and check its removal."
+[entity.cells]
+spawn = { state = "works", ref = "mod/game_offsets.md#what-completes-a-structure" }
+despawn = { state = "built", ref = "mod/game_offsets.md#structures", note = "the removal call" }
+count = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/boss-trap-options.md#future-structures-and-props" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets" }
+synced = { state = "works", ref = "docs/VERIFICATION.md#other-players-structures-built-when-received" }
+
+[[entity]]
+id = "bridge-45m"
+name = "Bridge (45 m)"
+category = "structure"
+notes = "Its type is known (33-35); never made by the mod."
+task = "Make a 45 m bridge with the construction request live and read it back."
+[entity.cells]
+spawn = { state = "research", ref = "mod/game_offsets.md#structures", note = "types 33-35" }
+despawn = { state = "built", ref = "mod/game_offsets.md#structures", note = "the removal call" }
+count = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/boss-trap-options.md#future-structures-and-props" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets" }
+synced = { state = "built", ref = "docs/VERIFICATION.md#what-others-build-at-once" }
+
+[[entity]]
+id = "generator"
+name = "Generator (charger)"
+category = "structure"
+verified = "2026-11-20"
+record = "docs/VERIFICATION.md#free-build"
+notes = "Built at once by the request; a generator another player built stood in the other game at once."
+task = "Place a generator as a job asset (a charging stop on a long line) and check its removal."
+[entity.cells]
+spawn = { state = "works", ref = "mod/game_offsets.md#what-completes-a-structure" }
+despawn = { state = "built", ref = "mod/game_offsets.md#structures", note = "the removal call" }
+count = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/boss-trap-options.md#future-structures-and-props" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets" }
+synced = { state = "works", ref = "docs/VERIFICATION.md#what-others-build-at-once" }
+
+[[entity]]
+id = "timefall-shelter"
+name = "Timefall shelter"
+category = "structure"
+verified = "2026-11-19"
+record = "docs/VERIFICATION.md#what-others-build-at-once"
+notes = "Built at once by the request; one taken down on the server went from both games. Received shelters need the area check marked done."
+task = "Place a timefall shelter as a job asset next to a timefall trigger and check its removal."
+[entity.cells]
+spawn = { state = "works", ref = "mod/game_offsets.md#what-completes-a-structure" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#what-others-build-at-once", note = "taken down in both games" }
+count = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/boss-trap-options.md#future-structures-and-props" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets" }
+synced = { state = "works", ref = "docs/VERIFICATION.md#what-others-build-at-once" }
+
+[[entity]]
+id = "watchtower"
+name = "Watchtower"
+category = "structure"
+verified = "2026-11-12"
+record = "docs/VERIFICATION.md#structures-built-with-the-games-own-controls"
+notes = "Built at once by the request; not seen arriving from another player."
+task = "Place a watchtower as a job asset overlooking a trap and check its removal."
+[entity.cells]
+spawn = { state = "works", ref = "mod/game_offsets.md#what-completes-a-structure" }
+despawn = { state = "built", ref = "mod/game_offsets.md#structures", note = "the removal call" }
+count = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/boss-trap-options.md#future-structures-and-props" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets" }
+synced = { state = "built", ref = "docs/VERIFICATION.md#what-others-build-at-once" }
+
+[[entity]]
+id = "zipline"
+name = "Zipline"
+category = "structure"
+verified = "2026-11-12"
+record = "docs/VERIFICATION.md#structures-built-with-the-games-own-controls"
+notes = "Built at once by the request; links are made by each game when a zipline is made, so others' ziplines join networks once they stand."
+task = "Place a pair of ziplines as job assets and check that the game links them and a porter can ride across."
+[entity.cells]
+spawn = { state = "works", ref = "mod/game_offsets.md#what-completes-a-structure" }
+despawn = { state = "built", ref = "mod/game_offsets.md#structures", note = "the removal call" }
+count = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/boss-trap-options.md#future-structures-and-props" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets" }
+synced = { state = "built", ref = "docs/VERIFICATION.md#zipline-networks-across-players", note = "received zipline not seen" }
+
+[[entity]]
+id = "safe-house"
+name = "Safe house"
+category = "structure"
+verified = "2026-11-17"
+record = "docs/VERIFICATION.md#offering-the-existing-strand-to-our-server"
+notes = "The game refused a Net safe house made by the request (no record); a Net safe house has an extra check. A save's safe house was uploaded live."
+task = "Try the Player variant of the safe house request and read the extra Net check (0x2c35cc0) to find what the game wants."
+[entity.cells]
+spawn = { state = "blocked", ref = "mod/game_offsets.md#what-completes-a-structure", note = "the Net variant got no record" }
+despawn = { state = "built", ref = "mod/game_offsets.md#structures", note = "the removal call" }
+count = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/boss-trap-options.md#future-structures-and-props" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets" }
+synced = { state = "built", ref = "docs/VERIFICATION.md#what-others-build-at-once", note = "received safe house not seen" }
+
+[[entity]]
+id = "chiral-bridge"
+name = "Chiral bridge"
+category = "structure"
+notes = "Its construction types (41/42) and server letter are known; never made by the mod."
+task = "Make a chiral bridge with the construction request live and read it back."
+[entity.cells]
+spawn = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object", note = "types 41/42" }
+despawn = { state = "built", ref = "mod/game_offsets.md#structures", note = "the removal call" }
+count = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/boss-trap-options.md#future-structures-and-props" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets" }
+synced = { state = "built", ref = "docs/VERIFICATION.md#what-others-build-at-once" }
+
+[[entity]]
+id = "jump-ramp"
+name = "Jump ramp"
+category = "structure"
+verified = "2026-11-26"
+record = "docs/VERIFICATION.md#tar-structures"
+notes = "Construction types 44/45; a save's jump ramp is spared from a boss trap's tar (tar.structures). Never made by the mod."
+task = "Make a jump ramp with the construction request live and use it as a race job asset."
+[entity.cells]
+spawn = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object", note = "types 44/45" }
+despawn = { state = "built", ref = "mod/game_offsets.md#structures", note = "the removal call" }
+count = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/boss-trap-options.md#future-structures-and-props" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets" }
+synced = { state = "built", ref = "docs/VERIFICATION.md#what-others-build-at-once" }
+
+[[entity]]
+id = "cargo-catapult"
+name = "Cargo catapult"
+category = "structure"
+notes = "Construction types 12/13 and the catapult shell's category are known; never made by the mod."
+task = "Make a cargo catapult with the construction request live and fire a case from it."
+[entity.cells]
+spawn = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object", note = "types 12/13" }
+despawn = { state = "built", ref = "mod/game_offsets.md#structures", note = "the removal call" }
+count = { state = "research", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/boss-trap-options.md#future-structures-and-props" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets" }
+synced = { state = "built", ref = "docs/VERIFICATION.md#what-others-build-at-once" }
+
+[[entity]]
+id = "sign"
+name = "Signs (signboards)"
+category = "structure"
+notes = "Put up through the game's sign manager with phrases, writer and likes; built and tested without the game only."
+task = "Run group_signs live on two copies, then reuse its put-up path for a sign job asset."
+[entity.cells]
+spawn = { state = "built", ref = "docs/VERIFICATION.md#signs-at-once" }
+despawn = { state = "built", ref = "docs/VERIFICATION.md#signs-at-once", note = "Net signs only" }
+count = { state = "research", ref = "docs/VERIFICATION.md#signs-at-once", note = "the game holds 150" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", note = "kind and phrases from the game's tables" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets", note = "SB-ASSET-007" }
+synced = { state = "built", ref = "docs/VERIFICATION.md#signs-at-once" }
+
+[[entity]]
+id = "road"
+name = "Roads and auto-pavers"
+category = "structure"
+verified = "2026-11-20"
+record = "docs/VERIFICATION.md#roads-paved-together-in-group-play"
+notes = "Pavers are the game's own fixed places (construction type 36); materials and built roads are shared, but no new road or paver can be placed."
+task = "Research whether a road segment can be built or taken down at will (the paver's level and its road mesh), for job lines on roads."
+[entity.cells]
+spawn = { state = "research", ref = "mod/game_offsets.md#roads-auto-pavers", note = "the game's own pavers only" }
+despawn = { state = "unknown" }
+count = { state = "n/a" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "unknown" }
+route = { state = "unknown" }
+synced = { state = "works", ref = "docs/VERIFICATION.md#roads-paved-together-in-group-play", note = "paver materials and levels" }
+
+[[entity]]
+id = "cairn"
+name = "Cairns (pile stones)"
+category = "structure"
+verified = "2026-11-17"
+record = "mod/game_offsets.md#what-the-game-does-with-a-served-object"
+notes = "Placed only as objects a server serves at an area's load; the game fails cairns closer than 8-20 m to each other."
+task = "Find a direct placement call for cairns (not the area-load answer) so a job can put one at a checkpoint."
+[entity.cells]
+spawn = { state = "partly", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object", note = "served at an area's load" }
+despawn = { state = "blocked", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object", note = "a deleted cairn stayed until the area loaded again" }
+count = { state = "partly", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object", note = "4 of 5 at 20 m apart" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "unknown" }
+route = { state = "unknown" }
+synced = { state = "partly", ref = "mod/game_offsets.md#what-the-game-does-with-a-served-object", note = "at the next area load" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Cargo
+# ---------------------------------------------------------------------------------------------------------------
+
+[[entity]]
+id = "cargo"
+name = "Cargo by type (cases on the ground)"
+category = "cargo"
+verified = "2026-11-20"
+record = "docs/VERIFICATION.md#cargo-set-down-for-the-others"
+notes = "Made with the game's CreateBaggage and removed with DeleteBaggage for cargo set down by others; the debug line makes cargo by catalogue key. Not yet a job prop."
+task = "Add cargo as a job prop (to fetch or protect) with a cargostate read, removed when the run ends."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#cargo-set-down-for-the-others", note = "another player's crate made 4 s later" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#cargo-set-down-for-the-others", note = "removed in both games when taken" }
+count = { state = "built", ref = "docs/reference/debug-menu.md#material-crates-and-cargo-by-type", note = "8 at a time; 20 tracked debug crates" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets", note = "SB-ASSET-005" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#cargo-orders-and-objectives", note = "SB-CARGO-005 not started" }
+synced = { state = "works", ref = "docs/VERIFICATION.md#cargo-set-down-for-the-others" }
+
+[[entity]]
+id = "material-crate"
+name = "Material crates"
+category = "cargo"
+verified = "2026-11-23"
+record = "docs/verification/tools.md#debug-menu"
+notes = "The debug menu makes real crates of the six materials; each crate's pickup credit is unknown."
+task = "Use material crates as a job prop (a resupply point on a line) with their removal at the run's end."
+[entity.cells]
+spawn = { state = "works", ref = "docs/verification/tools.md#debug-menu", note = "all six materials" }
+despawn = { state = "unknown" }
+count = { state = "unknown" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets", note = "SB-ASSET-005" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#structures-props-and-assets", note = "SB-ASSET-005" }
+synced = { state = "unknown", note = "crates the mod makes are never told to the server" }
+
+[[entity]]
+id = "job-cargo"
+name = "The job's own cargo"
+category = "cargo"
+notes = "A job gives each runner cargo at the start (start.give); only the job's own cases counting, and handing them in at a terminal as a real order, are not built."
+task = "Track the job's own cases by record so only they count for delivery (SB-CARGO-003), then run start.give live."
+[entity.cells]
+spawn = { state = "built", ref = "docs/design/strandbox-dream.md#cargo-orders-and-objectives", note = "SB-CARGO-001 start.give" }
+despawn = { state = "unknown" }
+count = { state = "unknown" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "research", ref = "docs/design/strandbox-dream.md#cargo-orders-and-objectives", note = "damage and weight rules" }
+route = { state = "built", ref = "docs/design/strandbox-dream.md#cargo-orders-and-objectives", note = "no Strandbox row yet" }
+synced = { state = "unknown" }
+
+[[entity]]
+id = "lost-cargo"
+name = "Lost cargo"
+category = "cargo"
+notes = "The game's own lost-cargo missions through the players' server; built and tested without the game only."
+task = "Run lost cargo through the server live on two copies, then decide whether a job may place lost cargo to recover."
+[entity.cells]
+spawn = { state = "built", ref = "docs/VERIFICATION.md#lost-cargo-through-the-server", note = "the game's mission calls" }
+despawn = { state = "unknown" }
+count = { state = "research", ref = "docs/VERIFICATION.md#lost-cargo-through-the-server", note = "caps per kind" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "n/a" }
+route = { state = "unknown" }
+synced = { state = "built", ref = "docs/VERIFICATION.md#lost-cargo-through-the-server" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Props
+# ---------------------------------------------------------------------------------------------------------------
+
+[[entity]]
+id = "mule-camp"
+name = "MULE camps, posts and sensor poles"
+category = "prop"
+verified = "2026-11-20"
+record = "docs/VERIFICATION.md#the-worlds-enemies-in-group-play"
+notes = "Scene-placed only; a reinforcement can join an existing camp but no camp can be made. Existing camps can be alarmed (shared in group play)."
+task = "Research streaming a MULE camp scene by Location (as the boss arenas are), so a job can place a camp with its MULEs."
+[entity.cells]
+spawn = { state = "research", ref = "research/spawn-atlas.md#route-limits-and-probes-per-kind", note = "row 15" }
+despawn = { state = "unknown" }
+count = { state = "unknown" }
+ai = { state = "unknown" }
+multi_sam = { state = "unknown" }
+pathing = { state = "n/a" }
+options = { state = "unknown" }
+route = { state = "unknown" }
+synced = { state = "partly", ref = "docs/VERIFICATION.md#the-worlds-enemies-in-group-play", note = "the world's camps' alarms shared" }
+
+[[entity]]
+id = "terminal"
+name = "Delivery terminals and preppers' shelters"
+category = "prop"
+notes = "Construction types 0 (delivery base) and 1 (preppers' shelter) exist in the game's table; never made by the mod. Native custom orders need research."
+task = "Research whether a delivery terminal can be placed and serve a job's order (the order cargo, state and terminal list)."
+[entity.cells]
+spawn = { state = "research", ref = "mod/game_offsets.md#structures", note = "types 0 and 1" }
+despawn = { state = "unknown" }
+count = { state = "unknown" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "unknown" }
+route = { state = "research", ref = "docs/design/strandbox-dream.md#cargo-orders-and-objectives", note = "SB-CARGO-004" }
+synced = { state = "unknown" }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Other
+# ---------------------------------------------------------------------------------------------------------------
+
+[[entity]]
+id = "stand-in-porter"
+name = "Stand-in porters (Sam bodies)"
+category = "other"
+verified = "2026-11-16"
+record = "docs/VERIFICATION.md#many-sams-in-one-game"
+notes = "Bodies made as other players' bodies are; 80 at once. They mirror a player; one that walks on its own, and enemies that see one, are not built."
+task = "Build a stand-in that walks a route by itself (an autonomous bot body) for jobs and enemy tests."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#many-sams-in-one-game", note = "crowd N" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#many-sams-in-one-game", note = "crowd 0" }
+count = { state = "works", ref = "docs/VERIFICATION.md#many-sams-in-one-game", note = "80 extra bodies" }
+ai = { state = "research", ref = "docs/reference/debug-menu.md#not-yet-implemented", note = "a stand-in that walks on its own" }
+multi_sam = { state = "research", ref = "research/ai-faction-hostility.md#making-a-stand-in-body-a-valid-target", note = "enemies do not see a stand-in body" }
+pathing = { state = "research", ref = "docs/reference/debug-menu.md#not-yet-implemented" }
+options = { state = "n/a" }
+route = { state = "unknown" }
+synced = { state = "n/a", note = "they are how other players are shown" }
+
+[[entity]]
+id = "friendly-mule"
+name = "Friendly MULEs (porters)"
+category = "other"
+verified = "2026-11-24"
+record = "docs/VERIFICATION.md#spawn-registry"
+notes = "A private unit cloned from the region's own friendly MULE unit, so only while that region is loaded."
+task = "Record what a placed friendly MULE does (walks, follows, carries) and add it to the live matrix."
+[entity.cells]
+spawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "mule_friendly" }
+despawn = { state = "works", ref = "docs/VERIFICATION.md#spawn-registry", note = "spawn, despawn and 60 s after" }
+count = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds", note = "pool 48" }
+ai = { state = "unknown" }
+multi_sam = { state = "n/a", note = "friendly" }
+pathing = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds", note = "hold and route as MULEs" }
+options = { state = "built", ref = "docs/reference/features/spawn-registry.md#kinds", note = "weapon, speed, life" }
+route = { state = "built", ref = "docs/reference/features/spawn-registry.md#jobs-and-strandbox" }
+synced = { state = "built", ref = "docs/reference/features/jobs.md#trap-members-in-the-same-place" }
+
+[[entity]]
+id = "voidout-crater"
+name = "Voidout crater"
+category = "other"
+verified = "2026-11-14"
+record = "docs/VERIFICATION.md#voidout-craters-are-shared"
+notes = "Not a spawn target: it ends every catcher fight, is saved and destroys structures. Another game's crater can be added to this one's queue."
+task = "None for Strandbox; keep tar.structures=spare as the default so traps never sink players' structures."
+[entity.cells]
+spawn = { state = "partly", ref = "docs/VERIFICATION.md#voidout-craters-are-shared", note = "another game's crater added" }
+despawn = { state = "research", ref = "research/spawn-atlas.md#route-limits-and-probes-per-kind", note = "healing is the game's own" }
+count = { state = "research", ref = "research/spawn-atlas.md#route-limits-and-probes-per-kind", note = "one per area list" }
+ai = { state = "n/a" }
+multi_sam = { state = "n/a" }
+pathing = { state = "n/a" }
+options = { state = "n/a" }
+route = { state = "n/a", note = "saved and destructive" }
+synced = { state = "works", ref = "docs/VERIFICATION.md#voidout-craters-are-shared", note = "two-player link" }
+
+[[entity]]
+id = "firing-range-targets"
+name = "Firing Range targets"
+category = "other"
+notes = "Targets, MULEs, Demens, gazers, jellyfish and cargo of the Firing Range missions, in an area of their own; low value."
+task = "None planned; the open-world kinds above cover the same enemies."
+[entity.cells]
+spawn = { state = "research", ref = "research/spawn-atlas.md#identity-and-how-the-game-makes-each-kind", note = "row 19" }
+despawn = { state = "unknown" }
+count = { state = "unknown" }
+ai = { state = "unknown" }
+multi_sam = { state = "unknown" }
+pathing = { state = "unknown" }
+options = { state = "unknown" }
+route = { state = "unknown" }
+synced = { state = "unknown" }
