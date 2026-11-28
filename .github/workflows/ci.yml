@@ -79,7 +79,7 @@ jobs:
           echo "HUB=$GITHUB_WORKSPACE/coop-anything" >> "$GITHUB_ENV"
           echo "OBJCACHE_DIR=$HOME/.cache/openstrand-objcache" >> "$GITHUB_ENV"
           echo "CACHE_NAME=${{ matrix.target }}-${{ matrix.shard }}" | tr '/' '-' >> "$GITHUB_ENV"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/openstrand-objcache
           key: objcache-${{ env.CACHE_NAME }}-${{ github.sha }}
