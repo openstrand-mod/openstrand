@@ -26,21 +26,405 @@ A mark links to the record of the check behind it when there is one.
 
 | State | Shared story | Side by side |
 |---|---:|---:|
-| ✅ works | 1 | 0 |
-| 🟡 partly | 1 | 0 |
-| 🔵 built | 0 | 1 |
-| ❔ unknown | 0 | 1 |
-| Pieces | 2 | 2 |
+| ✅ works | 5 | 3 |
+| 🟡 partly | 18 | 20 |
+| 🔵 built | 2 | 5 |
+| ❔ unknown | 34 | 33 |
+| — n/a | 2 | 0 |
+| Pieces | 61 | 61 |
 
 ## Whole story
 
 | Piece | Kind | Shared story | Side by side |
 |---|---|---|---|
-| <a id="standard-orders"></a>Standard orders | system | [✅](../VERIFICATION.md#a-standard-order-one-player-takes-on-is-the) | [🔵](../VERIFICATION.md#orders-taken-together-in-group-play) |
-| <a id="main-orders"></a>Main and sub orders | system | [🟡](../VERIFICATION.md#the-guest-catches-up-with-the-hosts-story) | ❔ |
+| <a id="sys-story-progress"></a>Story progress: the save's main orders and story state | system | [🟡](../VERIFICATION.md#the-guest-catches-up-with-the-hosts-story) | [🔵](../reference/features/fights.md#when-a-visitors-own-story-has-the-same-boss) |
+| <a id="sys-main-orders-together"></a>Main and sub orders done together | system | [🔵](../reference/features/two-player-link.md#story-within-a-session) | [❔](../VERIFICATION.md#orders-taken-together-in-group-play) |
+| <a id="sys-standard-orders"></a>Standard orders taken and delivered together | system | [✅](../VERIFICATION.md#one-shared-load-per-order) | [🔵](../VERIFICATION.md#orders-taken-together-in-group-play) |
+| <a id="sys-episode-transitions"></a>Chapter and episode transitions | system | [🔵](../reference/features/two-player-link.md#story-within-a-session) | ❔ |
+| <a id="sys-cutscenes"></a>Cutscenes | system | [🟡](../VERIFICATION.md#a-standard-order-one-player-takes-on-is-the) | [🔵](../reference/features/others.md) |
+| <a id="sys-private-room"></a>The private room | system | [🟡](../VERIFICATION.md#session-notices-in-the-games-info-log) | [🟡](../VERIFICATION.md#story-bosses-in-group-play) |
+| <a id="sys-equipment-unlocks"></a>Equipment and unlock progression | system | [🟡](../VERIFICATION.md#connection-levels-rise-together) | [🟡](../VERIFICATION.md#the-structures-a-save-already-has-reach-the) |
+| <a id="sys-chiral-network"></a>Chiral network and area connection | system | [🟡](../VERIFICATION.md#the-guest-starts-from-the-hosts-save) | [❔](../VERIFICATION.md#free-build) |
+| <a id="sys-online-features-start"></a>The game's online features before the story starts them | system | — | ❔ |
+| <a id="sys-porter-grade-likes"></a>Porter grade and likes | system | [🟡](../VERIFICATION.md#likes-for-the-partner) | [🟡](../VERIFICATION.md#pings-and-likes-in-group-play) |
+| <a id="sys-saving-loading"></a>Saving and loading | system | [🟡](../VERIFICATION.md#return-to-the-title-screen-and-load-again-while) | [🟡](../VERIFICATION.md#disposable-test-copies-with-their-own-saves) |
+| <a id="sys-death-voidout"></a>Death, voidout and respawn | system | [🟡](../VERIFICATION.md#voidout-craters-are-shared) | [🟡](../VERIFICATION.md#a-downed-or-caught-partner-in-the-games-own) |
+| <a id="sys-vehicles-cargo"></a>Vehicles and cargo ownership | system | [🟡](../VERIFICATION.md#shared-structures) | [🟡](../VERIFICATION.md#vehicles-in-group-play) |
+| <a id="sys-boss-ownership"></a>Boss fight entry and ownership: one game owns the fight, others visit | system | [🟡](../VERIFICATION.md#bts-kills-the-boss-fight-and-the-cleared-area) | [🟡](../VERIFICATION.md#story-bosses-in-group-play) |
+| <a id="sys-boss-other-story-point"></a>Fighting a boss another player's story has not reached | system | — | [🟡](../VERIFICATION.md#jobs) |
+| <a id="sys-bt-areas"></a>BT areas | system | [🟡](../VERIFICATION.md#bt-areas-follow-the-shared-rain) | [🟡](../VERIFICATION.md#fights-with-visitors) |
+| <a id="sys-timefall"></a>Timefall and rain | system | [✅](../VERIFICATION.md#shared-rain-and-timefall) | [✅](../VERIFICATION.md#timefall-shared-in-group-play) |
+| <a id="sys-mule-camps"></a>MULE camps and terrorist camps | system | [🟡](../VERIFICATION.md#a-mule-one-player-puts-down-is-down-for-the) | [🟡](../VERIFICATION.md#mules-in-the-same-place-in-group-play) |
+| <a id="sys-area-unlocks"></a>Knot cities and region unlocks | system | [🟡](../VERIFICATION.md#the-guest-starts-from-the-hosts-save) | [❔](../VERIFICATION.md#go-to-another-player-in-group-play) |
+| <a id="sys-set-pieces"></a>Story set-piece sequences | system | ❔ | ❔ |
+| <a id="sys-join-mid-story"></a>Joining mid-story | system | [✅](../VERIFICATION.md#the-guest-starts-from-the-hosts-save) | [🟡](../VERIFICATION.md#group-play-config-and-launcher-for-many-players) |
+| <a id="sys-different-story-points"></a>Players at different story points | system | [🟡](../VERIFICATION.md#the-guest-catches-up-with-the-hosts-story) | [🟡](../VERIFICATION.md#the-structures-a-save-already-has-reach-the) |
+| <a id="sys-test-saves"></a>Story points testers can start from (test saves) | system | [✅](../VERIFICATION.md#alpha-for-outside-testers) | [✅](../VERIFICATION.md#alpha-for-outside-testers) |
 
-- **Standard orders**: Checked with an Episode 3 save.
-- **Standard orders**, Shared story: Taken on, completed and given up together (share_orders); split deliveries (share_order_units).
-- **Standard orders**, Side by side: Orders taken together (group_orders): not run in the game.
-- **Main and sub orders**: Checked with an Episode 3 save.
-- **Main and sub orders**, Shared story: The guest's catch-up key works; the host's main and sub orders reaching the guest (share_story_orders) have not run live.
+- **Story progress: the save's main orders and story state**: Shared: whose save is the story. Side by side: each save keeps its own, untouched by co-op. ([record](../VERIFICATION.md#the-guest-catches-up-with-the-hosts-story))
+- **Story progress: the save's main orders and story state**, next: Side by side: read every main order's state from both processes before and after a group session on two different saves and confirm nothing changed; shared: run story_resync in auto mode live.
+- **Story progress: the save's main orders and story state**, Shared story: The guest loads the host's checkpoint on a key (live, 6 of 6 runs); auto mode not run live
+- **Story progress: the save's main orders and story state**, Side by side: Group play writes no story state by design (game-free tests and mutants); no live before/after comparison
+- **Main and sub orders done together**: Main and sub orders move the story; every live order check so far used standard orders. ([record](../VERIFICATION.md#the-guest-catches-up-with-the-hosts-story))
+- **Main and sub orders done together**, next: Shared: run share_story_orders live with a sub order at Lake Knot City and watch what the request sets off in the guest's game; side by side: research whether group_orders can cover a main order both saves have under way.
+- **Main and sub orders done together**, Shared story: share_story_orders sends the host's main and sub orders through the game's mission requests; game-free only
+- **Main and sub orders done together**, Side by side: group_orders and group_together exclude main and sub orders; no design for them
+- **Standard orders taken and delivered together**: The repeatable deliveries and collections that fill every episode between main orders. ([record](../VERIFICATION.md#one-shared-load-per-order))
+- **Standard orders taken and delivered together**, next: Side by side: run group_orders and group_together live with two copies at the Lake Knot distribution centre on the Episode 3 save.
+- **Standard orders taken and delivered together**, Shared story: Taken, handed in in parts and completed in both games, one shared load (live 2026-11-12 and 2026-11-16)
+- **Standard orders taken and delivered together**, Side by side: Orders taken together, deliveries together and the shared board are built, not run live
+- **Chapter and episode transitions**: An episode change often loads a new place or moves the porter; the game reads the episode as a resource index. ([record](../VERIFICATION.md#story-progress-in-the-handshake))
+- **Chapter and episode transitions**, next: Cross one episode boundary (end of Episode 2 from a save near Port Knot City) in group play and in story_resync auto mode; record what the others see and whether they reappear after the load.
+- **Chapter and episode transitions**, Shared story: story_resync auto asks for a checkpoint when the host's episode changes; auto not run live
+- **Chapter and episode transitions**, Side by side: No episode change has been made with other players shown
+- **Cutscenes**: STATUS lists cutscenes together as Planned and as not shared in either mode. ([reference](../../STATUS.md#known-gaps))
+- **Cutscenes**, next: Research how the game starts a story cutscene and whether the others' bodies can wait at the place it ends; decide whether players watch together or wait.
+- **Cutscenes**, Shared story: The partner is told as away and back around an order cutscene (live 2026-11-12); nothing of the cutscene is shared
+- **Cutscenes**, Side by side: A player in a cutscene is hidden from the others by design; not recorded live, and the visual cutscene gate is unknown
+- **The private room**: Rest, equipment and the Boss Battle menu; each player's room is their own game's. ([record](../verification/offsets.md#private-room-exit-and-landing))
+- **The private room**, next: Decide what of the private room is shared; then check live where a player lands after the room when others are near (roomexit).
+- **The private room**, Shared story: The partner is hidden while in his room and announced (live); nothing of the room is shared
+- **The private room**, Side by side: Boss Battle replays started from each player's room were fought together (live); hiding a player in his room not recorded live
+- **Equipment and unlock progression**: Gear, vehicles and structures unlock with main orders and facility connection levels. ([record](../VERIFICATION.md#connection-levels-rise-together))
+- **Equipment and unlock progression**, next: Side by side: in group play, receive a structure type the receiving save has not unlocked (Episode 1 save beside an Episode 3 player) and record whether the player can use it; shared: check the level-ups share_rewards triggers unlock the same items in both games.
+- **Equipment and unlock progression**, Shared story: Connection points and levels rise together (live); the level stays held to each game's story cap; unlocked items not compared
+- **Equipment and unlock progression**, Side by side: An Episode 1 world built an Episode 3 player's 30 structures (live, two-player link without story sharing); use not checked
+- **Chiral network and area connection**: Connecting a facility joins its area to the network; building and the social strand depend on it. ([record](../VERIFICATION.md#free-build))
+- **Chiral network and area connection**, next: Research which objects the game asks the server for in an area its save has not connected, then run one save behind the other in group play and compare what each world shows.
+- **Chiral network and area connection**, Shared story: The guest takes the host's network with the checkpoint (live); connections made later reach the guest only by resync
+- **Chiral network and area connection**, Side by side: Each save's own network; free build lifts the building check (live) but what others' strand shows outside a connected area is unknown
+- **The game's online features before the story starts them**: Early in the story the game's social strand is not yet in use; the strand server only sees what the game asks for.
+- **The game's online features before the story starts them**, next: Sign in the Episode 1 start test save to an OpenStrand server and record which calls the game makes before the first area joins the network.
+- **The game's online features before the story starts them**, Shared story: The legacy link shares structures directly, not through the game's online calls (live in early Episode 1)
+- **The game's online features before the story starts them**, Side by side: Group play sign-in and the shared world were run on the Episode 3 save only
+- **Porter grade and likes**: Each game pays its own porter for a delivery; STATUS lists likes and grade for a delivery as not shared. ([record](../VERIFICATION.md#one-shared-load-per-order))
+- **Porter grade and likes**, next: Decide whether a delivery made together pays each porter; then run group_together live and read each porter's likes and grade totals before and after.
+- **Porter grade and likes**, Shared story: Likes given to the partner (live); delivery likes and grade are each game's own (183 and 97 likes for one shared order)
+- **Porter grade and likes**, Side by side: Likes between players (live); credits for deliveries together built, not live
+- **Saving and loading**: Co-op saves are kept apart from the player's ordinary saves. ([record](../VERIFICATION.md#return-to-the-title-screen-and-load-again-while))
+- **Saving and loading**, next: Shared: decide what the guest's own later saves mean; side by side: load an older checkpoint during group play and confirm the others reappear and nothing the server holds is lowered.
+- **Saving and loading**, Shared story: Return to title and reload while connected (live); the host's save is the story, the guest's own saves are copies
+- **Saving and loading**, Side by side: Co-op saves apart from ordinary saves (live); a load during group play not recorded; copying ordinary saves built only
+- **Death, voidout and respawn**: Each game respawns its own porter; a voidout leaves a crater in the world. ([record](../VERIFICATION.md#voidout-craters-are-shared))
+- **Death, voidout and respawn**, next: Side by side: run group_voidouts live (a real voidout in one game, the crater in the other); both: record where a player who died reappears relative to the others.
+- **Death, voidout and respawn**, Shared story: Craters shared, the partner down and caught shown (live); respawn is each game's own
+- **Death, voidout and respawn**, Side by side: Down and caught poses (live); craters, rescue and death animation built or partly live
+- **Vehicles and cargo ownership**: Each vehicle and case exists in one game; the others see a copy or a shared copy. ([record](../VERIFICATION.md#vehicles-in-group-play))
+- **Vehicles and cargo ownership**, next: Side by side: run parked_vehicles live; both: decide who owns order cargo carried by another player and record what each save keeps.
+- **Vehicles and cargo ownership**, Shared story: Shared cargo put down and picked up, the partner's vehicle and riding along (live); vehicles not shared as objects
+- **Vehicles and cargo ownership**, Side by side: Others' vehicles, riding along, cargo set down and handed over (live); vehicles left for others built only
+- **Boss fight entry and ownership: one game owns the fight, others visit**: Owner decision: one game owns a boss fight and others join as visitors; shared progress when both are on the same boss is undecided. ([record](../VERIFICATION.md#fights-with-visitors))
+- **Boss fight entry and ownership: one game owns the fight, others visit**, next: Fight a story boss inside the campaign (not a replay) with two copies on saves at that boss, with group_bosses on, and record what each save keeps after the fight.
+- **Boss fight entry and ownership: one game owns the fight, others visit**, Shared story: A BT-area catcher fight starts for the partner with one health bar (live); scripted story bosses not recognised by the link
+- **Boss fight entry and ownership: one game owns the fight, others visit**, Side by side: BT-area fights with visitors and the six replay bosses fought together (live); no campaign boss fight run
+- **Fighting a boss another player's story has not reached**: A scripted boss exists only in a save at that point; the mod never spawns a story boss into a bystander's game. ([record](../VERIFICATION.md#spawn-registry))
+- **Fighting a boss another player's story has not reached**, next: Run group_boss_replays live so players on any save fight a whale or titan replay together; decide whether a campaign fight may be visited by a player at another story point.
+- **Fighting a boss another player's story has not reached**, Shared story: In a shared playthrough both games are at the same point
+- **Fighting a boss another player's story has not reached**, Side by side: Boss Battle replays as story jobs and boss traps in the open world (live); a visit into another player's campaign fight not built
+- **BT areas**: Each game runs its own BTs; where they drift and whom they notice is not shared (STATUS known gaps). ([record](../VERIFICATION.md#bt-areas-follow-the-shared-rain))
+- **BT areas**, next: Side by side: see a gazer destroyed in one game removed in the other live (group_enemies); research whether BT awareness of the other Sams can be shared.
+- **BT areas**, Shared story: Areas follow the host's rain, kills and cleared areas shared (live); BT movement and awareness per game
+- **BT areas**, Side by side: Catcher fights joined by visitors (live); gazer kills through the server not yet seen live
+- **Timefall and rain**: Wear of shared structures from timefall is a separate feature (In development). ([record](../VERIFICATION.md#timefall-shared-in-group-play))
+- **Timefall and rain**, next: Run group_wear live so timefall wear on shared structures stays in step.
+- **Timefall and rain**, Shared story: The host's rain and timefall placed in the guest's world (live 2026-11-09 and 2026-11-12)
+- **Timefall and rain**, Side by side: Timefall shared where it falls (live 2026-11-20)
+- **MULE camps and terrorist camps**: MULEs are matched by their locator UUID, the same in every game; MULE fights and chases stay per game. ([record](../VERIFICATION.md#the-worlds-enemies-in-group-play))
+- **MULE camps and terrorist camps**, next: Check a story-placed camp (one a main order sends the porter through) in group play: alarms, MULEs down and positions with two copies; terrorist camps not checked at all.
+- **MULE camps and terrorist camps**, Shared story: MULEs down and camps alarmed (live); positions from the host parked
+- **MULE camps and terrorist camps**, Side by side: MULEs down, camps alarmed (live) and MULEs in the same place (experimental, live)
+- **Knot cities and region unlocks**: The east, the central region and the west open with the story; a player may not yet be able to reach another. ([record](../VERIFICATION.md#go-to-another-player-in-group-play))
+- **Knot cities and region unlocks**, next: Side by side: decide whether a player may travel to another player in a region his story has not opened; then run travel to another player live.
+- **Knot cities and region unlocks**, Shared story: The guest takes the host's unlocked regions with the checkpoint (live)
+- **Knot cities and region unlocks**, Side by side: Players in regions the other has not reached; travel to another player built only
+- **Story set-piece sequences**: Scripted sequences: battlefields, escapes, journeys with fixed gear, ship and beach sequences.
+- **Story set-piece sequences**, next: List each set piece's game state flags (WW1, beach and the others game_offsets.md names) and check whether presence hides or shows others inside each.
+- **Story set-piece sequences**, Shared story: No set piece run with a partner
+- **Story set-piece sequences**, Side by side: Only the Boss Battle replays' arenas were played with others
+- **Joining mid-story**: A player joins a session or server at any point of their save. ([record](../VERIFICATION.md#the-guest-starts-from-the-hosts-save))
+- **Joining mid-story**, next: Side by side: join a running group with an Episode 1 save while the others play Episode 3 and record what each sees.
+- **Joining mid-story**, Shared story: The guest (Episode 1) took the host's Episode 3 save through the lobby and both loaded it (live 2026-11-14)
+- **Joining mid-story**, Side by side: Any save signs in and joins (live, Episode 3 saves); a mixed-episode group not recorded
+- **Players at different story points**: Side by side makes this normal; shared tries to remove it. ([record](../VERIFICATION.md#different-episodes-are-told-in-the-game))
+- **Players at different story points**, next: Side by side: run group play with an Episode 1 save and an Episode 3 save and record presence, structures, fights and orders; shared: see the different-episode notice live.
+- **Players at different story points**, Shared story: Catch-up by checkpoint (live); the different-episode notice and refusal built only
+- **Players at different story points**, Side by side: An Episode 1 world received an Episode 3 player's structures (live, no story shared); group play across episodes not run
+- **Story points testers can start from (test saves)**: Today: Episode 1 start, Episode 3 at Lake Knot City, and a complete (100%) set. ([record](../VERIFICATION.md#alpha-for-outside-testers))
+- **Story points testers can start from (test saves)**, next: Add test saves at the start of Episodes 2, 4, 5, 7, 9, 11 and 12 so every boss and region can be reached without playing there.
+- **Story points testers can start from (test saves)**, Shared story: Test saves signed for the player's account (live)
+- **Story points testers can start from (test saves)**, Side by side: The same test saves
+
+## Prologue
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep0-opening-delivery"></a>Prologue: the opening delivery and the first BT encounter | mission | ❔ | ❔ |
+
+- **Prologue: the opening delivery and the first BT encounter**: Played before the first test save's point; a new game.
+- **Prologue: the opening delivery and the first BT encounter**, next: Start a new game with the mod in group play and record whether presence and the server sign-in run during the prologue.
+- **Prologue: the opening delivery and the first BT encounter**, Shared story: Not run
+- **Prologue: the opening delivery and the first BT encounter**, Side by side: Not run
+
+## Episode 1
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep1-capital-knot-city"></a>Capital Knot City and the start of the eastern region | area | [🟡](../VERIFICATION.md#shared-structures) | ❔ |
+| <a id="ep1-order-smart-drug"></a>Order No. 1: Smart Drug Delivery | order | ❔ | ❔ |
+| <a id="ep1-order-morphine"></a>Order No. 2: Morphine Delivery: Isolation Ward | order | ❔ | ❔ |
+| <a id="ep1-order-cremation"></a>Order No. 3: Cremation (the journey to the incinerator) | mission | ❔ | ❔ |
+| <a id="ep1-cutscenes"></a>Episode 1 story cutscenes and the first private room | cutscene | [🟡](../VERIFICATION.md#session-notices-in-the-games-info-log) | ❔ |
+
+- **Capital Knot City and the start of the eastern region**: The Episode 1 start test save is here. ([record](../VERIFICATION.md#shared-structures))
+- **Capital Knot City and the start of the eastern region**, next: Run the group-play live checks once on the Episode 1 start save (presence, structures, cargo).
+- **Capital Knot City and the start of the eastern region**, Shared story: Shared cargo and structures with a stand-in partner in early Episode 1 (live 2026-11-07)
+- **Capital Knot City and the start of the eastern region**, Side by side: Group play was run on Episode 3 saves only; test mode ran here on one game
+- **Order No. 1: Smart Drug Delivery**, next: With two copies on the Episode 1 start save, take the order in one game and record what the other game shows (shared: with share_story_orders).
+- **Order No. 1: Smart Drug Delivery**, Shared story: Main order; share_story_orders built, not run
+- **Order No. 1: Smart Drug Delivery**, Side by side: Main order; not covered by group orders
+- **Order No. 2: Morphine Delivery: Isolation Ward**, next: Same check as order No. 1 once that passes.
+- **Order No. 2: Morphine Delivery: Isolation Ward**, Shared story: Not run
+- **Order No. 2: Morphine Delivery: Isolation Ward**, Side by side: Not run
+- **Order No. 3: Cremation (the journey to the incinerator)**: A main order with a scripted BT sequence on the way.
+- **Order No. 3: Cremation (the journey to the incinerator)**, next: Play the order with a second player near and record whether the BT sequence starts in both games and what the other player sees.
+- **Order No. 3: Cremation (the journey to the incinerator)**, Shared story: Not run
+- **Order No. 3: Cremation (the journey to the incinerator)**, Side by side: Not run
+- **Episode 1 story cutscenes and the first private room**: The longest run of cutscenes in the game's opening.
+- **Episode 1 story cutscenes and the first private room**, next: Depends on sys-cutscenes: decide watch-together or wait, then check that hidden players reappear after each.
+- **Episode 1 story cutscenes and the first private room**, Shared story: Away and back notices around a cutscene (live, generic)
+- **Episode 1 story cutscenes and the first private room**, Side by side: Not run at this point
+
+## Episode 2
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep2-first-network-connections"></a>Waystation and Distribution Center West of Capital Knot City: the first chiral network connections | area | ❔ | ❔ |
+| <a id="ep2-east-region"></a>The eastern region: Wind Farm, Distribution Center West, Port Knot City | area | ❔ | ❔ |
+| <a id="ep2-order-port-knot"></a>Order No. 14: Aid Package Delivery: Port Knot City | order | ❔ | ❔ |
+| <a id="ep2-boss-octopus"></a>The first BT catcher boss (octopus-like) near Port Knot City | boss | ❔ | [🟡](../VERIFICATION.md#story-bosses-in-group-play) |
+| <a id="ep2-order-hematic-elimination"></a>Orders No. 15 and 16: Equipment Trial: Hematic Grenade, Elimination: BT | order | ❔ | ❔ |
+| <a id="ep2-ship-transition"></a>The crossing from Port Knot City to the central region | cutscene | ❔ | ❔ |
+
+- **Waystation and Distribution Center West of Capital Knot City: the first chiral network connections**: Main orders No. 4 and 5 join the first facilities to the network.
+- **Waystation and Distribution Center West of Capital Knot City: the first chiral network connections**, next: With an Episode 2 save signed in to an OpenStrand server, connect the first facility and record whether others' structures appear afterwards.
+- **Waystation and Distribution Center West of Capital Knot City: the first chiral network connections**, Shared story: Not run
+- **Waystation and Distribution Center West of Capital Knot City: the first chiral network connections**, Side by side: Not run; see sys-online-features-start
+- **The eastern region: Wind Farm, Distribution Center West, Port Knot City**, next: Make an Episode 2 test save and run presence, structures and orders together there.
+- **The eastern region: Wind Farm, Distribution Center West, Port Knot City**, Shared story: Not run
+- **The eastern region: Wind Farm, Distribution Center West, Port Knot City**, Side by side: Not run
+- **Order No. 14: Aid Package Delivery: Port Knot City**: Ends the eastern part of the story; the first catcher boss follows.
+- **Order No. 14: Aid Package Delivery: Port Knot City**, next: Take the order on two saves at this point and deliver it together; record what each game pays.
+- **Order No. 14: Aid Package Delivery: Port Knot City**, Shared story: Not run
+- **Order No. 14: Aid Package Delivery: Port Knot City**, Side by side: Not run
+- **The first BT catcher boss (octopus-like) near Port Knot City**: Boss Battle replay code 287. ([record](../VERIFICATION.md#story-bosses-in-group-play))
+- **The first BT catcher boss (octopus-like) near Port Knot City**, next: Fight the campaign fight with two copies on saves just before it, group_bosses on, and read each game's boss life and saved state after.
+- **The first BT catcher boss (octopus-like) near Port Knot City**, Shared story: The link's catcher sharing does not recognise this scripted fight
+- **The first BT catcher boss (octopus-like) near Port Knot City**, Side by side: Replay 287 fought together: owner, visitor, hits on both games (live 2026-11-22)
+- **Orders No. 15 and 16: Equipment Trial: Hematic Grenade, Elimination: BT**, next: Play the BT elimination with a visitor (host_fights, join_fights) and record whether the order completes in the owner's game and is left alone in the visitor's.
+- **Orders No. 15 and 16: Equipment Trial: Hematic Grenade, Elimination: BT**, Shared story: Not run
+- **Orders No. 15 and 16: Equipment Trial: Hematic Grenade, Elimination: BT**, Side by side: Fights with visitors ran in an ordinary BT area, not this order
+- **The crossing from Port Knot City to the central region**: An episode transition that moves the porter across the map (Order No. 17 in some lists).
+- **The crossing from Port Knot City to the central region**, next: Cross with two players and record when each disappears and reappears for the other.
+- **The crossing from Port Knot City to the central region**, Shared story: Not run; story_resync auto would offer a checkpoint at the episode change
+- **The crossing from Port Knot City to the central region**, Side by side: Not run
+
+## Episode 3
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep3-lake-knot"></a>Lake Knot City and the central region | area | [✅](../VERIFICATION.md#a-standard-order-one-player-takes-on-is-the) | [✅](../VERIFICATION.md#fights-with-visitors) |
+| <a id="ep3-order-lake-knot-aid"></a>Order No. 18: Aid Package Delivery: Lake Knot City | order | ❔ | ❔ |
+| <a id="ep3-prepper-connections"></a>Central region prepper connections (Engineer, Craftsman, Elder, Weather Station and others) | order | [🟡](../VERIFICATION.md#connection-levels-rise-together) | ❔ |
+| <a id="ep3-order-road-reconstruction"></a>Order No. 25: Road Reconstruction | order | [🟡](../VERIFICATION.md#roads-paver-deliveries-and-built-roads-are) | [🟡](../VERIFICATION.md#roads-paved-together-in-group-play) |
+| <a id="ep3-order-south-knot"></a>Order No. 38: Emergency Provisions Delivery: South Knot City | order | ❔ | ❔ |
+
+- **Lake Knot City and the central region**: The Episode 3 Lake Knot test save: most live checks in both variants ran here. ([record](../VERIFICATION.md#a-standard-order-one-player-takes-on-is-the))
+- **Lake Knot City and the central region**, Shared story: Orders, rewards, BT areas, MULEs, vehicles and structures shared here (live 2026-11-12 to 2026-11-16)
+- **Lake Knot City and the central region**, Side by side: Presence, shared world, enemies, fights with visitors and vehicles in group play here (live 2026-11-17 to 2026-11-22)
+- **Order No. 18: Aid Package Delivery: Lake Knot City**, next: From a save just before this order, deliver it with a second player near on their own save; record what each game's order record says after.
+- **Order No. 18: Aid Package Delivery: Lake Knot City**, Shared story: Main order; not run
+- **Order No. 18: Aid Package Delivery: Lake Knot City**, Side by side: Main order; not run
+- **Central region prepper connections (Engineer, Craftsman, Elder, Weather Station and others)**: Main and sub orders that join preppers to the network; their connection levels unlock gear. ([record](../VERIFICATION.md#connection-levels-rise-together))
+- **Central region prepper connections (Engineer, Craftsman, Elder, Weather Station and others)**, next: Connect a prepper with two players near and compare both games' connection records (side by side: each should change only its own).
+- **Central region prepper connections (Engineer, Craftsman, Elder, Weather Station and others)**, Shared story: Connection levels rise together after a shared delivery at the Engineer (live); the joining order itself not run
+- **Central region prepper connections (Engineer, Craftsman, Elder, Weather Station and others)**, Side by side: Not run
+- **Order No. 25: Road Reconstruction**: Introduces the auto-pavers. ([record](../VERIFICATION.md#roads-paved-together-in-group-play))
+- **Order No. 25: Road Reconstruction**, next: Deliver this order's paver materials with two players and check the road is built in both games and the order completes in each that has it.
+- **Order No. 25: Road Reconstruction**, Shared story: Paver deliveries and built roads shared (live); the order itself not run
+- **Order No. 25: Road Reconstruction**, Side by side: Roads paved together (live 2026-11-20); the order itself not run
+- **Order No. 38: Emergency Provisions Delivery: South Knot City**: Leads into the first battlefield of Episode 4.
+- **Order No. 38: Emergency Provisions Delivery: South Knot City**, next: Deliver with two players and record what happens to the second player when the first enters the battlefield.
+- **Order No. 38: Emergency Provisions Delivery: South Knot City**, Shared story: Not run
+- **Order No. 38: Emergency Provisions Delivery: South Knot City**, Side by side: Not run
+
+## Episode 4
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep4-boss-cliff-ww1"></a>Order No. 39: Escape the Battlefield: Cliff, the first battlefield (WW1) | boss | ❔ | [🟡](../VERIFICATION.md#story-bosses-in-group-play) |
+| <a id="ep4-south-knot-city"></a>South Knot City joined to the network | area | ❔ | ❔ |
+
+- **Order No. 39: Escape the Battlefield: Cliff, the first battlefield (WW1)**: A separate battlefield world (game state WW1). Boss Battle replay code 292. ([record](../VERIFICATION.md#story-bosses-in-group-play))
+- **Order No. 39: Escape the Battlefield: Cliff, the first battlefield (WW1)**, next: Fight the campaign battlefield with two saves at this point, group_boss_cliff on, and record the battlefield's soldiers and Cliff's life in both games.
+- **Order No. 39: Escape the Battlefield: Cliff, the first battlefield (WW1)**, Shared story: Not recognised by the link
+- **Order No. 39: Escape the Battlefield: Cliff, the first battlefield (WW1)**, Side by side: Replay 292 fought together (live 2026-11-23); Cliff's sharing is opt-in
+- **South Knot City joined to the network**, next: Record what of the other player's strand each world shows in the South Knot area when one save has it connected and the other not.
+- **South Knot City joined to the network**, Shared story: Not run
+- **South Knot City joined to the network**, Side by side: Not run
+
+## Episode 5
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep5-mountain-route"></a>Mama's laboratory and the route to Mountain Knot City | area | ❔ | ❔ |
+| <a id="ep5-order-mama-delivery"></a>Order No. 46: Mama Delivery: Mountain Knot City | order | ❔ | ❔ |
+| <a id="ep5-boss-quad"></a>The four-legged BT catcher boss after Mama's laboratory | boss | ❔ | [🟡](../VERIFICATION.md#story-bosses-in-group-play) |
+
+- **Mama's laboratory and the route to Mountain Knot City**, next: Make an Episode 5 test save and run presence and structures together on the mountain route.
+- **Mama's laboratory and the route to Mountain Knot City**, Shared story: Not run
+- **Mama's laboratory and the route to Mountain Knot City**, Side by side: Not run
+- **Order No. 46: Mama Delivery: Mountain Knot City**: Main order whose cargo is carried as part of the story.
+- **Order No. 46: Mama Delivery: Mountain Knot City**, next: Check whether this cargo can be handed over or set down for another player and refuse it if it must stay with its porter.
+- **Order No. 46: Mama Delivery: Mountain Knot City**, Shared story: Not run
+- **Order No. 46: Mama Delivery: Mountain Knot City**, Side by side: Not run
+- **The four-legged BT catcher boss after Mama's laboratory**: Boss Battle replay code 288. ([record](../VERIFICATION.md#story-bosses-in-group-play))
+- **The four-legged BT catcher boss after Mama's laboratory**, next: Fight the campaign fight with two saves at this point, group_bosses on, and read each game's saved state after.
+- **The four-legged BT catcher boss after Mama's laboratory**, Shared story: Not recognised by the link
+- **The four-legged BT catcher boss after Mama's laboratory**, Side by side: Replay of this catcher fought together (live 2026-11-22/23)
+
+## Episode 6
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep6-snow-mountains"></a>The snowy mountains and their preppers (Mountaineer, Spiritualist and others) | area | ❔ | ❔ |
+
+- **The snowy mountains and their preppers (Mountaineer, Spiritualist and others)**: Main orders No. 47 to 53.
+- **The snowy mountains and their preppers (Mountaineer, Spiritualist and others)**, next: Make an Episode 6 save and check presence, vehicles and structures together in the snow.
+- **The snowy mountains and their preppers (Mountaineer, Spiritualist and others)**, Shared story: Not run
+- **The snowy mountains and their preppers (Mountaineer, Spiritualist and others)**, Side by side: Not run
+
+## Episode 7
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep7-boss-cliff-vietnam"></a>Order No. 54: Escape the Battlefield: Cliff, the second battlefield (Vietnam) | boss | ❔ | [🔵](../VERIFICATION.md#story-bosses-in-group-play) |
+| <a id="ep7-order-heartman-lab"></a>Order No. 55: Corpse Delivery: Heartman's Lab | order | ❔ | ❔ |
+
+- **Order No. 54: Escape the Battlefield: Cliff, the second battlefield (Vietnam)**: Boss Battle replay code 293. ([record](../VERIFICATION.md#story-bosses-in-group-play))
+- **Order No. 54: Escape the Battlefield: Cliff, the second battlefield (Vietnam)**, next: Fight replay 293 together with group_boss_cliff on, then the campaign battlefield from a save at this point.
+- **Order No. 54: Escape the Battlefield: Cliff, the second battlefield (Vietnam)**, Shared story: Not recognised by the link
+- **Order No. 54: Escape the Battlefield: Cliff, the second battlefield (Vietnam)**, Side by side: Cliff's reader found his actor in replay 293 (live probe); a fight together was recorded only for the first battlefield
+- **Order No. 55: Corpse Delivery: Heartman's Lab**, next: Deliver with a second player near and record each game's order record after.
+- **Order No. 55: Corpse Delivery: Heartman's Lab**, Shared story: Not run
+- **Order No. 55: Corpse Delivery: Heartman's Lab**, Side by side: Not run
+
+## Episode 8
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep8-order-chiral-relay"></a>Order No. 62: Repair: Chiral Relay | order | ❔ | ❔ |
+
+- **Order No. 62: Repair: Chiral Relay**: Ends a run of main orders around Heartman's Lab (No. 58 to 62).
+- **Order No. 62: Repair: Chiral Relay**, next: Make an Episode 8 save and play this order with a second player near.
+- **Order No. 62: Repair: Chiral Relay**, Shared story: Not run
+- **Order No. 62: Repair: Chiral Relay**, Side by side: Not run
+
+## Episode 9
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep9-order-edge-knot"></a>Order No. 63: Network Activation Key Delivery: Edge Knot City | order | ❔ | ❔ |
+| <a id="ep9-boss-titan"></a>Order No. 64: Elimination: BT: the giant BT north of Edge Knot City | boss | ❔ | [🟡](../VERIFICATION.md#story-bosses-in-group-play) |
+| <a id="ep9-boss-higgs"></a>Order No. 65: Elimination: Higgs | boss | ❔ | [🟡](../VERIFICATION.md#story-bosses-in-group-play) |
+| <a id="ep9-west-region"></a>Edge Knot City and the western end of the network | area | ❔ | ❔ |
+
+- **Order No. 63: Network Activation Key Delivery: Edge Knot City**, next: Make an Episode 9 save and deliver with a second player near.
+- **Order No. 63: Network Activation Key Delivery: Edge Knot City**, Shared story: Not run
+- **Order No. 63: Network Activation Key Delivery: Edge Knot City**, Side by side: Not run
+- **Order No. 64: Elimination: BT: the giant BT north of Edge Knot City**: Boss Battle replay code 289; the titan's life is read through its damage component. ([record](../VERIFICATION.md#story-bosses-in-group-play))
+- **Order No. 64: Elimination: BT: the giant BT north of Edge Knot City**, next: Fight the campaign titan with two saves at this point, group_bosses on, and read the titan's life in both games through the fight.
+- **Order No. 64: Elimination: BT: the giant BT north of Edge Knot City**, Shared story: Not recognised by the link
+- **Order No. 64: Elimination: BT: the giant BT north of Edge Knot City**, Side by side: Replay 289 fought together (live 2026-11-22/23)
+- **Order No. 65: Elimination: Higgs**: Boss Battle replay code 290; Higgs's life has phases. ([record](../VERIFICATION.md#story-bosses-in-group-play))
+- **Order No. 65: Elimination: Higgs**, next: Fight the campaign fight with two saves at this point, group_boss_higgs on, and check each phase change in both games.
+- **Order No. 65: Elimination: Higgs**, Shared story: Not recognised by the link
+- **Order No. 65: Elimination: Higgs**, Side by side: Replay 290 fought together (live 2026-11-22/23); Higgs's sharing is opt-in
+- **Edge Knot City and the western end of the network**, next: Record what each world shows of the other's strand when one save has the west connected and the other not.
+- **Edge Knot City and the western end of the network**, Shared story: Not run
+- **Edge Knot City and the western end of the network**, Side by side: Not run
+
+## Episode 10
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep10-journey-capital"></a>The journey back to Capital Knot City | mission | ❔ | ❔ |
+
+- **The journey back to Capital Knot City**: A cross-map journey with no numbered order in public lists.
+- **The journey back to Capital Knot City**, next: Make a save at this point and record whether other players are shown and whether group features stay on during the journey.
+- **The journey back to Capital Knot City**, Shared story: Not run
+- **The journey back to Capital Knot City**, Side by side: Not run
+
+## Episode 11
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep11-boss-cliff-ww2"></a>Order No. 67: Escape the Battlefield: Cliff, the third battlefield (WW2) | boss | ❔ | [🔵](../VERIFICATION.md#story-bosses-in-group-play) |
+
+- **Order No. 67: Escape the Battlefield: Cliff, the third battlefield (WW2)**: Boss Battle replay code 294. ([record](../VERIFICATION.md#story-bosses-in-group-play))
+- **Order No. 67: Escape the Battlefield: Cliff, the third battlefield (WW2)**, next: Fight replay 294 together with group_boss_cliff on, then the campaign battlefield from a save at this point.
+- **Order No. 67: Escape the Battlefield: Cliff, the third battlefield (WW2)**, Shared story: Not recognised by the link
+- **Order No. 67: Escape the Battlefield: Cliff, the third battlefield (WW2)**, Side by side: Cliff's reader found his actor in replay 294 (live probe); no fight together recorded
+
+## Episode 12
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep12-order-cryptobiote"></a>Order No. 68: Cryptobiote Delivery: Capital Knot City Isolation Ward | order | ❔ | ❔ |
+| <a id="ep12-boss-octopus"></a>The octopus-like BT catcher boss again, at Port Knot City | boss | ❔ | [🟡](../VERIFICATION.md#story-bosses-in-group-play) |
+| <a id="ep12-boss-whale"></a>The whale BT boss | boss | ❔ | [🟡](../VERIFICATION.md#story-bosses-in-group-play) |
+
+- **Order No. 68: Cryptobiote Delivery: Capital Knot City Isolation Ward**: Starts at Port Knot City; the catcher and whale fights below happen on the way.
+- **Order No. 68: Cryptobiote Delivery: Capital Knot City Isolation Ward**, next: Make an Episode 12 save and play the order with a second player near.
+- **Order No. 68: Cryptobiote Delivery: Capital Knot City Isolation Ward**, Shared story: Not run
+- **Order No. 68: Cryptobiote Delivery: Capital Knot City Isolation Ward**, Side by side: Not run
+- **The octopus-like BT catcher boss again, at Port Knot City**: The same catcher kind as Episode 2 (Boss Battle replay code 287). ([record](../VERIFICATION.md#story-bosses-in-group-play))
+- **The octopus-like BT catcher boss again, at Port Knot City**, next: Fight the campaign fight with two saves at this point, group_bosses on.
+- **The octopus-like BT catcher boss again, at Port Knot City**, Shared story: Not recognised by the link
+- **The octopus-like BT catcher boss again, at Port Knot City**, Side by side: Replay 287 fought together (live 2026-11-22)
+- **The whale BT boss**: Boss Battle replay code 291. ([record](../VERIFICATION.md#story-bosses-in-group-play))
+- **The whale BT boss**, next: Fight the campaign whale with two saves at this point, group_bosses on, and read the whale's life in both games.
+- **The whale BT boss**, Shared story: Not recognised by the link
+- **The whale BT boss**, Side by side: Replay 291 fought together (live 2026-11-22/23)
+
+## Episode 13
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep13-mission-beach"></a>Order No. 69: Go to Her Beach | mission | ❔ | ❔ |
+
+- **Order No. 69: Go to Her Beach**: A beach set piece away from the open world.
+- **Order No. 69: Go to Her Beach**, next: Make a save at this point and record whether presence and the relay stay up on the beach, and what the others see of a player there.
+- **Order No. 69: Go to Her Beach**, Shared story: Not run
+- **Order No. 69: Go to Her Beach**, Side by side: Not run
+
+## Episode 14
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep14-order-cremation"></a>Order No. 70: Cremation: BB | mission | ❔ | ❔ |
+
+- **Order No. 70: Cremation: BB**: The last order; cutscene-heavy, and the story ends after it.
+- **Order No. 70: Cremation: BB**, next: Make a save at this point and check that the story's end and the return to the open world leave the co-op save loadable with others.
+- **Order No. 70: Cremation: BB**, Shared story: Not run
+- **Order No. 70: Cremation: BB**, Side by side: Not run
+
+## Episode 15
+
+| Piece | Kind | Shared story | Side by side |
+|---|---|---|---|
+| <a id="ep15-post-game"></a>The open world after the story (Episode 15 in some lists) | area | ❔ | ❔ |
+
+- **The open world after the story (Episode 15 in some lists)**: The complete (100%) test save is here.
+- **The open world after the story (Episode 15 in some lists)**, next: Run group play with one player on the complete test save and one on the Episode 3 save; record presence, structures received both ways and boss fights.
+- **The open world after the story (Episode 15 in some lists)**, Shared story: Not run
+- **The open world after the story (Episode 15 in some lists)**, Side by side: Not run with the complete save

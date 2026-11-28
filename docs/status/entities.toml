@@ -994,7 +994,7 @@ synced = { state = "partly", ref = "mod/game_offsets.md#what-the-game-does-with-
 # ---------------------------------------------------------------------------------------------------------------
 
 [[entity]]
-id = "cargo"
+id = "cargo-by-type"
 name = "Cargo by type (cases on the ground)"
 category = "cargo"
 verified = "2026-11-20"

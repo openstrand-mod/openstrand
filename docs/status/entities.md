@@ -25,30 +25,509 @@ A mark links to the record of the check behind it when there is one.
 
 | State | Spawns in the open world | Despawns instantly | Many at once | AI awake and fighting | Targets any player | Paths / patrols | Options in Strandbox | Placeable on a job route | Shown to other players |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| ✅ works | 2 | 2 | 2 | 0 | 0 | 2 | 2 | 0 | 0 |
-| 🟡 partly | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 🔍 research | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
-| ❔ unknown | 0 | 0 | 0 | 2 | 1 | 0 | 0 | 2 | 1 |
-| Entities | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| ✅ works | 33 | 25 | 9 | 6 | 0 | 3 | 8 | 5 | 12 |
+| 🟡 partly | 5 | 0 | 9 | 6 | 4 | 5 | 3 | 1 | 6 |
+| 🔵 built | 4 | 14 | 7 | 0 | 17 | 6 | 12 | 19 | 28 |
+| 🔍 research | 14 | 5 | 16 | 1 | 2 | 6 | 21 | 20 | 1 |
+| ❔ unknown | 3 | 15 | 16 | 20 | 7 | 6 | 13 | 14 | 12 |
+| ⛔ blocked | 1 | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| — n/a | 0 | 0 | 1 | 27 | 30 | 34 | 3 | 1 | 1 |
+| Entities | 60 | 60 | 60 | 60 | 60 | 60 | 60 | 60 | 60 |
+
+## BTs
+
+| Entity | Spawns in the open world | Despawns instantly | Many at once | AI awake and fighting | Targets any player | Paths / patrols | Options in Strandbox | Placeable on a job route | Shown to other players | Verified live |
+|---|---|---|---|---|---|---|---|---|---|---|
+| <a id="gazer"></a>Gazers (ordinary BTs) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [🟡](../VERIFICATION.md#spawn-registry) | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | [🔍](../design/boss-trap-options.md#bts) | [🟡](../VERIFICATION.md#trap-options) | [🔵](../reference/features/spawn-registry.md#jobs-and-strandbox) | [🔵](../VERIFICATION.md#bts-kills-the-boss-fight-and-the-cleared-area) | [2026-11-25](../VERIFICATION.md#spawn-registry) |
+| <a id="bt-area"></a>BT area (timefall and gazers at a point) | [🟡](../VERIFICATION.md#spawn-registry) | [🔵](../reference/debug-menu.md#ordinary-bts-btareas) | [🔵](../reference/features/spawn-registry.md#kinds) | [🟡](../VERIFICATION.md#spawn-registry) | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | — | [🟡](../design/boss-trap-options.md#bts) | [🔵](../design/strandbox-dream.md#weather-time-and-bt-areas) | [🟡](../VERIFICATION.md#bt-areas-follow-the-shared-rain) | [2026-11-25](../VERIFICATION.md#spawn-registry) |
+| <a id="hands"></a>Hands (hunters that drag) | [🟡](../VERIFICATION.md#spawn-registry) | [🔍](../design/strandbox-dream.md#enemies-and-bosses-kinds-counts-speed) | [⛔](../reference/features/spawn-registry.md#kinds) | [✅](../VERIFICATION.md#spawn-registry) | [🔍](../../research/multi-sam-targeting.md#damage-and-catches) | — | [🔍](../reference/features/spawn-registry.md#kinds) | [🔵](../reference/features/spawn-registry.md#kinds) | 🔍 | [2026-11-25](../VERIFICATION.md#spawn-registry) |
+| <a id="catcher-jellyfish"></a>Catcher jellyfish | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [❔](../../research/spawn-atlas.md#route-limits-and-probes-per-kind) | ❔ | [🔍](../design/boss-trap-options.md#bts) | [🔵](../reference/features/spawn-registry.md#trap-options) | [🔵](../reference/features/spawn-registry.md#jobs-and-strandbox) | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | [2026-11-25](../VERIFICATION.md#spawn-registry) |
+
+- **Gazers (ordinary BTs)**: Placed from the resident unit (pool 256), 40 at once live. A placed gazer hunting the porter is not recorded; gazer movement is not read, so no hold or route.
+- **Gazers (ordinary BTs)**, next: Record a placed gazer noticing and hunting the porter in an active BT area, then read gazer movement for hold.
+- **Gazers (ordinary BTs)**, Spawns in the open world: btat gazer with the area's settings
+- **Gazers (ordinary BTs)**, Despawns instantly: release verified
+- **Gazers (ordinary BTs)**, Many at once: 40 at once
+- **Gazers (ordinary BTs)**, AI awake and fighting: an active area's gazers hunted and caught; a placed one not recorded
+- **Gazers (ordinary BTs)**, Targets any player: a copy per game within 300 m
+- **Gazers (ordinary BTs)**, Paths / patrols: gazer movement not read
+- **Gazers (ordinary BTs)**, Options in Strandbox: life 50 % live; detect not decoded
+- **Gazers (ordinary BTs)**, Shown to other players: the world's gazer kills shared; placed ones have no shared id
+- **BT area (timefall and gazers at a point)**: Inside a real BT area the mod's rain makes it active and the game's catch chain runs; a new area at any point is rain and placed gazers, and its registration with the gazer manager is unknown.
+- **BT area (timefall and gazers at a point)**, next: Probe whether a BT area scene streamed by Location registers far from its place (arenascene of the area by 668,252), so a full BT area can be placed anywhere.
+- **BT area (timefall and gazers at a point)**, Spawns in the open world: a real area made active (74 gazers)
+- **BT area (timefall and gazers at a point)**, Despawns instantly: btarea_drop; not recorded
+- **BT area (timefall and gazers at a point)**, Many at once: several areas at once not recorded
+- **BT area (timefall and gazers at a point)**, AI awake and fighting: the game's chain caught the porter in a real area
+- **BT area (timefall and gazers at a point)**, Targets any player: a copy per game
+- **BT area (timefall and gazers at a point)**, Options in Strandbox: radius and gazer count; timefall strength and catch_brings designed
+- **BT area (timefall and gazers at a point)**, Placeable on a job route: SB-WORLD-001 timefall action not live
+- **BT area (timefall and gazers at a point)**, Shown to other players: shared rain activates the world's areas
+- **Hands (hunters that drag)**: The game's own hands: a hunting gazer is brought to the point inside a BT area and the game sends them. Refused outside a BT area; nothing to give back, they are the game's.
+- **Hands (hunters that drag)**, next: Run the hands kind through the spawn registry live (not only huntnear), then research the direct crowd request for hands anywhere.
+- **Hands (hunters that drag)**, Spawns in the open world: inside a BT area only; through huntnear
+- **Hands (hunters that drag)**, Despawns instantly: SB-ENEMY-016
+- **Hands (hunters that drag)**, Many at once: one at a time, the game's own
+- **Hands (hunters that drag)**, AI awake and fighting: caught the porter; killed him with godmode off
+- **Hands (hunters that drag)**, Targets any player: a catch needs the local player's controller
+- **Hands (hunters that drag)**, Options in Strandbox: kind.radius needs a read
+- **Hands (hunters that drag)**, Placeable on a job route: needs a BT area at the point
+- **Hands (hunters that drag)**, Shown to other players: each game's catch is its own
+- **Catcher jellyfish**: Placed from its resident unit (pool 400), 30 at once live. What it is and does in the game is unknown.
+- **Catcher jellyfish**, next: Read the jellyfish unit's live actors during a catcher and a whale fight to learn what it does, then record a placed one's behaviour.
+- **Catcher jellyfish**, Spawns in the open world: jellyfish 3
+- **Catcher jellyfish**, Despawns instantly: all released
+- **Catcher jellyfish**, Many at once: 30 at once; pool 400
+- **Catcher jellyfish**, AI awake and fighting: its role is unknown
+- **Catcher jellyfish**, Options in Strandbox: ground=keep
+- **Catcher jellyfish**, Shown to other players: a copy per game
 
 ## Enemies
 
 | Entity | Spawns in the open world | Despawns instantly | Many at once | AI awake and fighting | Targets any player | Paths / patrols | Options in Strandbox | Placeable on a job route | Shown to other players | Verified live |
 |---|---|---|---|---|---|---|---|---|---|---|
-| <a id="mule"></a>MULE | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#trap-options) | [✅](../VERIFICATION.md#spawn-registry) | ❔ | [🔍](../VERIFICATION.md#jobs) | [✅](../VERIFICATION.md#patrol-paths) | [✅](../VERIFICATION.md#trap-options) | ❔ | [🟡](../VERIFICATION.md#jobs) | [2026-11-27](../VERIFICATION.md#spawn-registry) |
+| <a id="mule"></a>MULE | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#trap-options) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../../research/multi-sam-authority.md#live-isdummyai-does-not-stop-a-mules-fight-2026-11-27) | [🟡](../VERIFICATION.md#jobs) | [✅](../VERIFICATION.md#patrol-paths) | [✅](../VERIFICATION.md#trap-options) | [✅](../VERIFICATION.md#jobs) | [✅](../VERIFICATION.md#jobs) | [2026-11-27](../VERIFICATION.md#jobs) |
+| <a id="demens"></a>Homo Demens (terrorists) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [🟡](../VERIFICATION.md#trap-options) | [🔵](../reference/features/jobs.md#authority-the-engaged-sams-game-owns-a-member) | [🔵](../reference/features/spawn-registry.md#kinds) | [✅](../VERIFICATION.md#trap-options) | [🔵](../reference/features/spawn-registry.md#jobs-and-strandbox) | [🔵](../reference/features/jobs.md#trap-members-in-the-same-place) | [2026-11-25](../VERIFICATION.md#spawn-registry) |
+| <a id="soldier-ww1"></a>WW1 soldiers (Cliff's battlefield) | [✅](../VERIFICATION.md#human-bosses-streamed) | [✅](../VERIFICATION.md#trap-options) | [✅](../VERIFICATION.md#spawn-registry) | [🟡](../VERIFICATION.md#patrol-paths) | [🟡](../VERIFICATION.md#jobs) | [✅](../VERIFICATION.md#patrol-paths) | [✅](../VERIFICATION.md#trap-options) | [✅](../VERIFICATION.md#spawn-registry) | [🟡](../VERIFICATION.md#jobs) | [2026-11-27](../VERIFICATION.md#patrol-paths) |
+| <a id="soldier-ww2"></a>WW2 soldiers | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [🟡](../VERIFICATION.md#spawn-registry) | ❔ | [🔵](../reference/features/jobs.md#authority-the-engaged-sams-game-owns-a-member) | [🔵](../reference/features/spawn-registry.md#kinds) | [🟡](../VERIFICATION.md#trap-options) | [✅](../VERIFICATION.md#spawn-registry) | [🔵](../reference/features/jobs.md#trap-members-in-the-same-place) | [2026-11-25](../VERIFICATION.md#spawn-registry) |
+| <a id="soldier-vietnam"></a>Vietnam soldiers | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [🟡](../VERIFICATION.md#spawn-registry) | ❔ | [🔵](../reference/features/jobs.md#authority-the-engaged-sams-game-owns-a-member) | [🔵](../reference/features/spawn-registry.md#kinds) | [🔵](../reference/features/spawn-registry.md#trap-options) | [🔵](../reference/features/spawn-registry.md#jobs-and-strandbox) | [🔵](../reference/features/jobs.md#trap-members-in-the-same-place) | [2026-11-25](../VERIFICATION.md#spawn-registry) |
+| <a id="soldier-afghanistan"></a>Afghanistan soldiers (unused by the story) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [🟡](../VERIFICATION.md#spawn-registry) | ❔ | [🔵](../reference/features/jobs.md#authority-the-engaged-sams-game-owns-a-member) | [🔵](../reference/features/spawn-registry.md#kinds) | [🔵](../reference/features/spawn-registry.md#trap-options) | [🔵](../reference/features/spawn-registry.md#jobs-and-strandbox) | [🔵](../reference/features/jobs.md#trap-members-in-the-same-place) | [2026-11-25](../VERIFICATION.md#spawn-registry) |
+| <a id="tank-ww1"></a>WW1 tank | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [🔵](../reference/features/spawn-registry.md#kinds) | ❔ | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | [🔍](../design/boss-trap-options.md#guns-launchers-tanks-and-planes) | [🔵](../reference/features/spawn-registry.md#trap-options) | [🔵](../reference/features/spawn-registry.md#jobs-and-strandbox) | [🔵](../reference/features/jobs.md#trap-members-in-the-same-place) | [2026-11-25](../VERIFICATION.md#spawn-registry) |
+| <a id="shell-launchers"></a>Shell launchers and mortars (WW1, WW2, Vietnam) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [🟡](../VERIFICATION.md#spawn-registry) | ❔ | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | — | [🔵](../reference/features/spawn-registry.md#trap-options) | [🔵](../reference/features/spawn-registry.md#jobs-and-strandbox) | [🔵](../reference/features/jobs.md#trap-members-in-the-same-place) | [2026-11-25](../VERIFICATION.md#spawn-registry) |
+| <a id="airplanes"></a>Airplanes (WW1 planes and bombers, WW2 fighters, Vietnam helicopters) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [🟡](../VERIFICATION.md#spawn-registry) | ❔ | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | [🔍](../../research/spawn-atlas.md#identity-and-how-the-game-makes-each-kind) | [🔵](../reference/features/spawn-registry.md#trap-options) | [🔵](../reference/features/spawn-registry.md#jobs-and-strandbox) | [🔵](../reference/features/jobs.md#trap-members-in-the-same-place) | [2026-11-25](../VERIFICATION.md#spawn-registry) |
+| <a id="fixed-gun-ww1"></a>WW1 fixed guns | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [🟡](../VERIFICATION.md#spawn-registry) | ❔ | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | — | [🔵](../reference/features/spawn-registry.md#trap-options) | [🔵](../reference/features/spawn-registry.md#jobs-and-strandbox) | [🔵](../reference/features/jobs.md#trap-members-in-the-same-place) | [2026-11-24](../VERIFICATION.md#spawn-registry) |
+| <a id="fixed-gun-demens"></a>Demens fixed guns (turrets) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [🟡](../VERIFICATION.md#spawn-registry) | ❔ | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | — | [🔵](../reference/features/spawn-registry.md#trap-options) | [🔵](../reference/features/spawn-registry.md#jobs-and-strandbox) | [🔵](../reference/features/jobs.md#trap-members-in-the-same-place) | [2026-11-24](../VERIFICATION.md#spawn-registry) |
+| <a id="fixed-gun-rubber"></a>Rubber-bullet fixed guns | [🔵](../reference/features/spawn-registry.md#kinds) | [🔵](../reference/features/spawn-registry.md#what-a-placement-does) | [🔵](../reference/features/spawn-registry.md#kinds) | ❔ | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | — | [🔵](../reference/features/spawn-registry.md#trap-options) | [🔵](../reference/features/spawn-registry.md#jobs-and-strandbox) | [🔵](../reference/features/jobs.md#trap-members-in-the-same-place) | — |
+| <a id="particle-warriors"></a>Chiral particle warriors (MuleType 3) | [🔍](../../research/spawn-atlas.md#route-limits-and-probes-per-kind) | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | — |
+| <a id="mule-truck"></a>MULE trucks with riders | [🔍](../../research/enemy-options-research.md#2c-mule-vehicle-use) | ❔ | ❔ | ❔ | ❔ | [🔍](../design/strandbox-dream.md#enemies-and-bosses-kinds-counts-speed) | ❔ | ❔ | ❔ | — |
 
-- **MULE**, Many at once: 120 MULEs and 40 Demens alive at once with the actor pool raised at start-up.
-- **MULE**, Targets any player: Enemies with several Sams (sync=authority) passed in a convoy; which Sam a MULE engages in its own game is being researched.
-- **MULE**, Paths / patrols: Lab only.
-- **MULE**, Shown to other players: Convoy traps: shared life, cleared and position sync passed; a plain despawn does not reach the other games.
+- **MULE**: The most complete walking kind: camp-less, 120 at once, mod-owned patrol paths, the engaged Sam's game runs it in a convoy. Other games' copies are asleep puppets that slide in their standing pose.
+- **MULE**, next: Make a puppet copy walk: an awake MULE kept off its local Sam (the per-AI local-player redirect in research/multi-sam-authority.md), live on two copies.
+- **MULE**, Spawns in the open world: at points away from any camp
+- **MULE**, Despawns instantly: 0 ms
+- **MULE**, Many at once: 120 MULEs with 40 Demens
+- **MULE**, AI awake and fighting: walked in and fought the porter
+- **MULE**, Targets any player: sync=authority: hand-over live; puppets slide
+- **MULE**, Paths / patrols: hold, route on its own patrol path, follow
+- **MULE**, Options in Strandbox: speed 200 %, steal=false, lifetime
+- **MULE**, Placeable on a job route: MULE traps in races and convoys
+- **MULE**, Shown to other players: convoy copies 0.2-0.5 m apart
+- **Homo Demens (terrorists)**: MULE class with MuleType 2. Placed, alerted and armed live; their fight, hold and route and the convoy hand-over are not recorded for Demens.
+- **Homo Demens (terrorists)**, next: Add Demens rows to the live matrix: hold, route, a fight with the porter, and sync=authority on two copies.
+- **Homo Demens (terrorists)**, Spawns in the open world: away from any camp
+- **Homo Demens (terrorists)**, Despawns instantly: made, released and dropped
+- **Homo Demens (terrorists)**, Many at once: 40 at once
+- **Homo Demens (terrorists)**, AI awake and fighting: aware=alert 3 of 3; their fight not recorded
+- **Homo Demens (terrorists)**, Targets any player: sync=authority covers Demens
+- **Homo Demens (terrorists)**, Paths / patrols: as MULEs; live rows were MULEs and soldiers
+- **Homo Demens (terrorists)**, Options in Strandbox: weapon 80, aware=alert
+- **WW1 soldiers (Cliff's battlefield)**: Made at their own point on a patrol path of the mod's own; 40 at once. A following soldier keeps about 11.5 m from the porter; their fire at the porter is not recorded.
+- **WW1 soldiers (Cliff's battlefield)**, next: Record soldiers firing at and hurting the porter (porterstate), then a damage option from the attacker of the porter's damage intake.
+- **WW1 soldiers (Cliff's battlefield)**, Spawns in the open world: WW1 area file streamed
+- **WW1 soldiers (Cliff's battlefield)**, Despawns instantly: 0 ms
+- **WW1 soldiers (Cliff's battlefield)**, Many at once: 40 with 40 MULEs
+- **WW1 soldiers (Cliff's battlefield)**, AI awake and fighting: an alert soldier left its hold; fire not recorded
+- **WW1 soldiers (Cliff's battlefield)**, Targets any player: sync=authority stable after the fix
+- **WW1 soldiers (Cliff's battlefield)**, Paths / patrols: own patrol path, hold, route
+- **WW1 soldiers (Cliff's battlefield)**, Options in Strandbox: life 300 %, target=none, weapon
+- **WW1 soldiers (Cliff's battlefield)**, Placeable on a job route: Strandbox job: soldiers 3
+- **WW1 soldiers (Cliff's battlefield)**, Shown to other players: copies 0.29 m apart; follow distance off
+- **WW2 soldiers**: Placed with all four eras together and put to sleep live; larger counts, movement and fights are recorded only for WW1.
+- **WW2 soldiers**, next: Run the soldier rows of the live matrix (hold, route, count 30) for the WW2 kind.
+- **WW2 soldiers**, Spawns in the open world: soldier_ww2 3
+- **WW2 soldiers**, Despawns instantly: files given back
+- **WW2 soldiers**, Many at once: 3 at once with the other eras
+- **WW2 soldiers**, AI awake and fighting: asleep with aware=calm; awake fight not recorded
+- **WW2 soldiers**, Paths / patrols: the soldiers' patrol path code
+- **WW2 soldiers**, Options in Strandbox: aware=calm 3 of 3
+- **WW2 soldiers**, Placeable on a job route: Strandbox job: soldier_ww2 2
+- **Vietnam soldiers**: Placed and given back live, 3 with each other era; nothing else recorded for this era.
+- **Vietnam soldiers**, next: Run the soldier rows of the live matrix (hold, route, a fight, count 30) for the Vietnam kind.
+- **Vietnam soldiers**, Spawns in the open world: soldier_vn 3
+- **Vietnam soldiers**, Many at once: 3 at once
+- **Afghanistan soldiers (unused by the story)**: Their unit is in the WW2 area file; no scene of the game is known to use them. Placed and given back live.
+- **Afghanistan soldiers (unused by the story)**, next: Run the soldier rows of the live matrix for the Afghanistan kind and record what they carry and do.
+- **Afghanistan soldiers (unused by the story)**, Spawns in the open world: soldier_afg 2
+- **Afghanistan soldiers (unused by the story)**, Many at once: 3 at once
+- **WW1 tank**: Made from its acting scene's locator and alive with soldiers and planes; it takes its scene's own data, so its movement and target are not controlled. No WW2 tank unit exists.
+- **WW1 tank**, next: Read what the tank acting scene's locator steers (target, route) and record a placed tank's behaviour.
+- **WW1 tank**, Many at once: one at a time live
+- **WW1 tank**, AI awake and fighting: alive; what it does not recorded
+- **WW1 tank**, Targets any player: a copy per game
+- **WW1 tank**, Paths / patrols: tank movement takes its scene's data
+- **WW1 tank**, Options in Strandbox: yaw
+- **WW1 tank**, Shown to other players: places not sent
+- **Shell launchers and mortars (WW1, WW2, Vietnam)**: Kinds launcher, launcher_b, launcher_ww2, launcher_vn; placed 2 each live, one with gas shells. What their locators aim at is not read.
+- **Shell launchers and mortars (WW1, WW2, Vietnam)**, next: Read the launcher locator's target data and add a target-area option; record a launcher firing at a point.
+- **Shell launchers and mortars (WW1, WW2, Vietnam)**, Many at once: 2 each
+- **Shell launchers and mortars (WW1, WW2, Vietnam)**, AI awake and fighting: made and alive; firing at the porter not recorded
+- **Shell launchers and mortars (WW1, WW2, Vietnam)**, Targets any player: a copy per game
+- **Shell launchers and mortars (WW1, WW2, Vietnam)**, Paths / patrols: fixed
+- **Shell launchers and mortars (WW1, WW2, Vietnam)**, Options in Strandbox: yaw; target area research
+- **Shell launchers and mortars (WW1, WW2, Vietnam)**, Shown to other players: places not sent
+- **Airplanes (WW1 planes and bombers, WW2 fighters, Vietnam helicopters)**: Kinds plane_ww1, plane_ww2, plane_vn; placed live from their scenes' locators. Their routes and strafing are the scenes' own data.
+- **Airplanes (WW1 planes and bombers, WW2 fighters, Vietnam helicopters)**, next: Read the airplane locator's exported move and strafe calls and drive a placed plane along a drawn route.
+- **Airplanes (WW1 planes and bombers, WW2 fighters, Vietnam helicopters)**, Many at once: 2 each
+- **Airplanes (WW1 planes and bombers, WW2 fighters, Vietnam helicopters)**, AI awake and fighting: made and alive; attacks not recorded
+- **Airplanes (WW1 planes and bombers, WW2 fighters, Vietnam helicopters)**, Targets any player: a copy per game
+- **Airplanes (WW1 planes and bombers, WW2 fighters, Vietnam helicopters)**, Paths / patrols: locator script exports
+- **Airplanes (WW1 planes and bombers, WW2 fighters, Vietnam helicopters)**, Options in Strandbox: yaw
+- **Airplanes (WW1 planes and bombers, WW2 fighters, Vietnam helicopters)**, Shown to other players: places not sent
+- **WW1 fixed guns**: Each gun gets a locator of its own; its weapon comes from the body data after a crash with no weapon parameter.
+- **WW1 fixed guns**, next: Record a placed WW1 gun firing at the porter and add it to the live matrix.
+- **WW1 fixed guns**, Spawns in the open world: gun_ww1 2
+- **WW1 fixed guns**, Many at once: 2 at once
+- **WW1 fixed guns**, AI awake and fighting: firing not recorded
+- **WW1 fixed guns**, Targets any player: a copy per game
+- **WW1 fixed guns**, Paths / patrols: fixed
+- **WW1 fixed guns**, Options in Strandbox: yaw
+- **WW1 fixed guns**, Shown to other players: places not sent
+- **Demens fixed guns (turrets)**: The open world's own unit (pool 48), taken as it is.
+- **Demens fixed guns (turrets)**, next: Record a placed Demens turret firing at the porter and add it to the live matrix.
+- **Demens fixed guns (turrets)**, Spawns in the open world: gun_demens 2
+- **Demens fixed guns (turrets)**, Many at once: 2 at once; pool 48
+- **Demens fixed guns (turrets)**, AI awake and fighting: firing not recorded
+- **Demens fixed guns (turrets)**, Targets any player: a copy per game
+- **Demens fixed guns (turrets)**, Paths / patrols: fixed
+- **Demens fixed guns (turrets)**, Options in Strandbox: yaw
+- **Demens fixed guns (turrets)**, Shown to other players: places not sent
+- **Rubber-bullet fixed guns**: In the kinds table (the open world's own unit, pool 48); not run live.
+- **Rubber-bullet fixed guns**, next: Place gun_rubber live, read it back and give it back; add it to the live matrix.
+- **Rubber-bullet fixed guns**, Many at once: pool 48
+- **Rubber-bullet fixed guns**, Targets any player: a copy per game
+- **Rubber-bullet fixed guns**, Paths / patrols: fixed
+- **Rubber-bullet fixed guns**, Options in Strandbox: yaw
+- **Rubber-bullet fixed guns**, Shown to other players: places not sent
+- **Chiral particle warriors (MuleType 3)**: A MULE type of their own in the WW2 and Vietnam battlefields; the registry picks MuleType 4 units first, so these are not placed on purpose.
+- **Chiral particle warriors (MuleType 3)**, next: Census replays 293 and 294 (humaninv) for MuleType 3 units, their bodies and weapons; add a kind if one is found.
+- **Chiral particle warriors (MuleType 3)**, Spawns in the open world: row 10
+- **MULE trucks with riders**: Camp riders are child entities of a truck, and camp-less MULEs leave the vehicle code early (no camp actor). No spawner researched.
+- **MULE trucks with riders**, next: Research a MULE truck spawner: how a camp makes its truck and riders, and whether a camp-less group can drive one.
+- **MULE trucks with riders**, Paths / patrols: SB-ENEMY-033
 
 ## BT bosses
 
 | Entity | Spawns in the open world | Despawns instantly | Many at once | AI awake and fighting | Targets any player | Paths / patrols | Options in Strandbox | Placeable on a job route | Shown to other players | Verified live |
 |---|---|---|---|---|---|---|---|---|---|---|
-| <a id="titan"></a>Titan | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | ❔ | ❔ | [✅](../VERIFICATION.md#trap-options) | [✅](../VERIFICATION.md#trap-options) | ❔ | ❔ | [2026-11-25](../VERIFICATION.md#spawn-registry) |
+| <a id="titan"></a>Titan (giant catcher) | [✅](../VERIFICATION.md#arena-scene-load) | [✅](../VERIFICATION.md#bosses-at-will) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#arena-scene-load) | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | [✅](../VERIFICATION.md#trap-options) | [✅](../VERIFICATION.md#trap-options) | [✅](../VERIFICATION.md#spawn-registry) | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | [2026-11-26](../VERIFICATION.md#bosses-at-will) |
+| <a id="whale"></a>Whale (tar sea catcher) | [✅](../VERIFICATION.md#arena-scene-load) | [✅](../VERIFICATION.md#bosses-at-will) | [✅](../VERIFICATION.md#bosses-at-will) | [✅](../VERIFICATION.md#arena-scene-load) | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | [🟡](../VERIFICATION.md#bosses-at-will) | [✅](../VERIFICATION.md#trap-options) | [🔵](../VERIFICATION.md#arena-scene-load) | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | [2026-11-25](../VERIFICATION.md#bosses-at-will) |
+| <a id="quad"></a>Quad (lion-like catcher) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#bosses-at-will) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#open-world-spawners) | [🟡](../VERIFICATION.md#fights-with-visitors) | [🟡](../VERIFICATION.md#bosses-at-will) | [✅](../VERIFICATION.md#trap-options) | [✅](../VERIFICATION.md#spawn-registry) | [🟡](../VERIFICATION.md#fights-with-visitors) | [2026-11-25](../VERIFICATION.md#bosses-at-will) |
+| <a id="octopus"></a>Octopus (the first catcher) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#trap-options) | [🔵](../VERIFICATION.md#bosses-at-will) | [🟡](../VERIFICATION.md#bosses-at-will) | [🟡](../VERIFICATION.md#story-bosses-in-group-play) | [🟡](../VERIFICATION.md#bosses-at-will) | [✅](../VERIFICATION.md#trap-options) | [🟡](../VERIFICATION.md#jobs) | [🟡](../VERIFICATION.md#story-bosses-in-group-play) | [2026-11-25](../VERIFICATION.md#bosses-at-will) |
+| <a id="ghost-catcher"></a>Ghost catcher (the grab) | [✅](../VERIFICATION.md#spawn-registry) | [🔍](../design/strandbox-dream.md#enemies-and-bosses-kinds-counts-speed) | [⛔](../design/boss-trap-options.md#kind-options) | [✅](../VERIFICATION.md#spawn-registry) | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | [🔵](../design/boss-trap-options.md#targeting-and-pathing) | [🔵](../reference/features/spawn-registry.md#trap-options) | [🔵](../reference/features/spawn-registry.md#kinds) | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | [2026-11-25](../VERIFICATION.md#spawn-registry) |
 
-- **Titan**, Despawns instantly: A boss despawned in 76 ms with spawn mode on.
-- **Titan**, Many at once: 10 titans on hold at once.
-- **Titan**, AI awake and fighting: A titan following closed on the porter; a full fight outside its replay is not checked.
-- **Titan**, Paths / patrols: Patrolled a drawn route of 5 points.
+- **Titan (giant catcher)**: The most complete kind: many at once, held, routed, despawned within a frame. Its Higgs and Amelie riders and tar balls come with its own setup and are not controlled.
+- **Titan (giant catcher)**, next: Live-test a titan trap with games=all in a two-copy convoy: each copy fights its own Sam and the shared life falls in both; record the kind in VERIFICATION.md.
+- **Titan (giant catcher)**, Spawns in the open world: arena file streamed where the porter is
+- **Titan (giant catcher)**, Despawns instantly: 62-66 ms
+- **Titan (giant catcher)**, Many at once: 10 on hold at once; keyed fights up to 64
+- **Titan (giant catcher)**, AI awake and fighting: came onto the porter, hurt and killed him
+- **Titan (giant catcher)**, Targets any player: games=all: a copy per game hunts its own Sam; not recorded live per kind
+- **Titan (giant catcher)**, Paths / patrols: hold ring, drawn route patrolled, follow
+- **Titan (giant catcher)**, Options in Strandbox: waves, lifetime, weather, tar.structures; damage, parts, phase not built
+- **Titan (giant catcher)**, Placeable on a job route: Strandbox job: 2 titans on hold per stage
+- **Titan (giant catcher)**, Shown to other players: one shared life, placed by the owner beyond 12 m
+- **Whale (tar sea catcher)**: Several at once and held within 80 m of a point; its own move and attack paths are AI data, so no drawn route. A whale job trap has not run live.
+- **Whale (tar sea catcher)**, next: Run a whale job trap live to its end (beaten, abandoned, Game Over and reload) and record the teardown.
+- **Whale (tar sea catcher)**, Spawns in the open world: arena file streamed where the porter is
+- **Whale (tar sea catcher)**, Despawns instantly: within about 70 ms
+- **Whale (tar sea catcher)**, Many at once: 3 at once
+- **Whale (tar sea catcher)**, AI awake and fighting: hunted and killed the porter
+- **Whale (tar sea catcher)**, Targets any player: a copy per game
+- **Whale (tar sea catcher)**, Paths / patrols: hold within its clamp; route and toward need its AI path facts
+- **Whale (tar sea catcher)**, Options in Strandbox: dive and fly off, abandon distance
+- **Whale (tar sea catcher)**, Placeable on a job route: job_arena_bosses: whale trap not run live
+- **Whale (tar sea catcher)**, Shown to other players: one shared life, placed by the owner
+- **Quad (lion-like catcher)**: Fights anywhere and holds its point; its fight ends when the porter leaves its territory unless held (territory kept at 400 m). No route or toward: its AI has no path.
+- **Quad (lion-like catcher)**, next: Research a drawn route or toward for the quad (which writer moves its entity, from the write watch on a quad) and probe it live.
+- **Quad (lion-like catcher)**, Spawns in the open world: spawn quad 2; far fights 1 km from a BT area
+- **Quad (lion-like catcher)**, Many at once: 6 at once
+- **Quad (lion-like catcher)**, AI awake and fighting: a far quad fight ran and circled the porter
+- **Quad (lion-like catcher)**, Targets any player: a convoy's catcher trap is one fight, visitors' hits count; it catches only its owner's porter
+- **Quad (lion-like catcher)**, Paths / patrols: hold live; route, toward, follow not possible yet
+- **Quad (lion-like catcher)**, Options in Strandbox: life 200 %, no reinforcements, abandon distance
+- **Quad (lion-like catcher)**, Placeable on a job route: Strandbox job with a quad
+- **Quad (lion-like catcher)**, Shown to other players: visitors see the owner's fight and its life
+- **Octopus (the first catcher)**: Placed from its arena file, held and put to sleep live; several octopuses at once and its attacks on a placed porter are not recorded.
+- **Octopus (the first catcher)**, next: Live-test two octopuses at once and record a placed octopus catching the porter (porterstate).
+- **Octopus (the first catcher)**, Spawns in the open world: spawn octopus 1
+- **Octopus (the first catcher)**, Despawns instantly: 0 ms in the boss options run
+- **Octopus (the first catcher)**, Many at once: one with three titans and a whale; several octopuses not recorded
+- **Octopus (the first catcher)**, AI awake and fighting: alive, held, asleep with aware=calm; attacks not recorded
+- **Octopus (the first catcher)**, Targets any player: the Boss Battle octopus fought together with one life; a placed one is per game
+- **Octopus (the first catcher)**, Paths / patrols: hold within 10 m; no path in its AI
+- **Octopus (the first catcher)**, Options in Strandbox: aware=calm, weather=off, abandon distance
+- **Octopus (the first catcher)**, Placeable on a job route: catcher boss traps near a BT area live; the octopus spawn kind in a job not recorded
+- **Octopus (the first catcher)**, Shown to other players: replay boss life shared live; placed copies built
+- **Ghost catcher (the grab)**: Its encounter is the grab: it lifts the porter and clears once he is free. One at a time (the game's unit has a pool of 1); godmode ends its grab at once, so it is tested with godmode off.
+- **Ghost catcher (the grab)**, next: Research giving the ghost back at once and a second ghost (remaking its unit with a larger pool while none is alive).
+- **Ghost catcher (the grab)**, Spawns in the open world: twice at one point
+- **Ghost catcher (the grab)**, Despawns instantly: SB-ENEMY-016
+- **Ghost catcher (the grab)**, Many at once: pool 1; a larger pool means remaking the game's unit
+- **Ghost catcher (the grab)**, AI awake and fighting: grabbed and lifted the porter
+- **Ghost catcher (the grab)**, Targets any player: a copy per game
+- **Ghost catcher (the grab)**, Paths / patrols: hold as the octopus
+- **Ghost catcher (the grab)**, Options in Strandbox: life, weather, mercy built; not run live
+
+## Human bosses
+
+| Entity | Spawns in the open world | Despawns instantly | Many at once | AI awake and fighting | Targets any player | Paths / patrols | Options in Strandbox | Placeable on a job route | Shown to other players | Verified live |
+|---|---|---|---|---|---|---|---|---|---|---|
+| <a id="higgs"></a>Higgs (open-world fight, phases 0 and 1) | [✅](../VERIFICATION.md#human-bosses-streamed) | [✅](../VERIFICATION.md#human-bosses-streamed) | [🟡](../VERIFICATION.md#human-bosses-streamed) | [🟡](../VERIFICATION.md#human-bosses-streamed) | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | [🟡](../VERIFICATION.md#trap-options) | [✅](../VERIFICATION.md#trap-options) | [🔵](../reference/features/spawn-registry.md#kinds) | [🔵](../reference/features/jobs.md#trap-members-in-the-same-place) | [2026-11-26](../VERIFICATION.md#human-bosses-streamed) |
+| <a id="cliff"></a>Cliff (WW1, WW2, Vietnam) | [✅](../VERIFICATION.md#human-bosses-streamed) | [✅](../VERIFICATION.md#human-bosses-streamed) | [🔵](../reference/features/spawn-registry.md#kinds) | ❔ | [🔵](../reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync) | [🟡](../design/boss-trap-options.md#soldiers-higgs-and-cliff) | [🔵](../reference/features/spawn-registry.md#trap-options) | [🔵](../reference/features/spawn-registry.md#kinds) | [🔵](../reference/features/jobs.md#trap-members-in-the-same-place) | [2026-11-26](../VERIFICATION.md#human-bosses-streamed) |
+| <a id="higgs-final"></a>Higgs (the final fistfight) | [❔](../../research/spawn-atlas.md#boss-battle-codes-areas-and-arena-locations) | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | — |
+| <a id="amelie"></a>Amelie (the Beach) | [🔍](../../research/spawn-atlas.md#route-limits-and-probes-per-kind) | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | — |
+
+- **Higgs (open-world fight, phases 0 and 1)**: Placed with his own weapons and battle ring; each Higgs has a private unit (up to 64, more than one lab-only). He roams only: hold is refused, he walked 28-30 m to the porter.
+- **Higgs (open-world fight, phases 0 and 1)**, next: Record a placed Higgs fighting the porter (damage taken, his phase lives), then allow several Higgs outside the lab.
+- **Higgs (open-world fight, phases 0 and 1)**, Spawns in the open world: his scene file streamed, his own weapons
+- **Higgs (open-world fight, phases 0 and 1)**, Despawns instantly: released and respawned
+- **Higgs (open-world fight, phases 0 and 1)**, Many at once: 2 and 3 at once live; lab only
+- **Higgs (open-world fight, phases 0 and 1)**, AI awake and fighting: his lines played, he walked to the porter; combat not recorded
+- **Higgs (open-world fight, phases 0 and 1)**, Targets any player: a copy per game
+- **Higgs (open-world fight, phases 0 and 1)**, Paths / patrols: battle ring live; hold refused
+- **Higgs (open-world fight, phases 0 and 1)**, Options in Strandbox: ring, phase 1, life 150 %
+- **Higgs (open-world fight, phases 0 and 1)**, Placeable on a job route: one Higgs per job
+- **Higgs (open-world fight, phases 0 and 1)**, Shown to other players: a copy per game; his places not sent
+- **Cliff (WW1, WW2, Vietnam)**: Placed at his point from his locator in each era's area file. Whether he fights without his battlefield (battle points, camp) is not recorded.
+- **Cliff (WW1, WW2, Vietnam)**, next: Live-test a placed Cliff against the porter with his soldiers and record what he does; research hold from his battle points.
+- **Cliff (WW1, WW2, Vietnam)**, Spawns in the open world: every era at his point (0.0 m)
+- **Cliff (WW1, WW2, Vietnam)**, Despawns instantly: released, files given back
+- **Cliff (WW1, WW2, Vietnam)**, Many at once: pool N; several at once not recorded
+- **Cliff (WW1, WW2, Vietnam)**, AI awake and fighting: alive at his point; his fight not recorded
+- **Cliff (WW1, WW2, Vietnam)**, Targets any player: a copy per game
+- **Cliff (WW1, WW2, Vietnam)**, Paths / patrols: roam only; hold needs his battle points
+- **Cliff (WW1, WW2, Vietnam)**, Options in Strandbox: ground=keep and the shared options
+- **Cliff (WW1, WW2, Vietnam)**, Shown to other players: a copy per game; places not sent
+- **Higgs (the final fistfight)**: Not one of the Boss Battle replays (codes 295-298 are the catcher arenas). Whether it is the same unit at another phase is unknown; phases beyond 0 and 1 are gated.
+- **Higgs (the final fistfight)**, next: Census the Higgs units inside the fistfight's mission (unitcensus) to name its unit, file and phase.
+- **Amelie (the Beach)**: Her unit class exists and its setup passes a null locator on; which scene holds her unit is unknown.
+- **Amelie (the Beach)**, next: Find the scene that holds Amelie's unit (census of the late-story missions), then try one insertion with a null locator.
+- **Amelie (the Beach)**, Spawns in the open world: row 18
+
+## Creatures
+
+| Entity | Spawns in the open world | Despawns instantly | Many at once | AI awake and fighting | Targets any player | Paths / patrols | Options in Strandbox | Placeable on a job route | Shown to other players | Verified live |
+|---|---|---|---|---|---|---|---|---|---|---|
+| <a id="animals"></a>Animals | [❔](../../mod/game_offsets.md#live-resource-inventory-npcs-are-not-humanoidresources) | ❔ | ❔ | ❔ | — | ❔ | ❔ | ❔ | ❔ | — |
+| <a id="cryptobiote"></a>Cryptobiotes | ❔ | ❔ | ❔ | — | — | — | ❔ | ❔ | ❔ | — |
+
+- **Animals**: Animal entity resources are among the loaded NPC resources; nothing else is known about them.
+- **Animals**, next: List the animal units and resources (unitcensus at open ground) and say whether they can be placed like gazers.
+- **Cryptobiotes**: Known only as healing items (Higgs's config heals by them); how the world places them is not researched.
+- **Cryptobiotes**, next: Find how the game places cryptobiotes in the world and whether a placement call exists.
+
+## Vehicles
+
+| Entity | Spawns in the open world | Despawns instantly | Many at once | AI awake and fighting | Targets any player | Paths / patrols | Options in Strandbox | Placeable on a job route | Shown to other players | Verified live |
+|---|---|---|---|---|---|---|---|---|---|---|
+| <a id="truck"></a>Truck (every variant) | [✅](../verification/tools.md#debug-menu) | [🔍](../reference/debug-menu.md#vehicles) | [❔](../reference/debug-menu.md#vehicles) | — | — | — | 🔍 | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [✅](../VERIFICATION.md#vehicles-in-group-play) | [2026-11-23](../verification/tools.md#debug-menu) |
+| <a id="trike"></a>Reverse trike (every variant) | [🟡](../verification/tools.md#debug-menu) | [🔍](../reference/debug-menu.md#vehicles) | [❔](../reference/debug-menu.md#vehicles) | — | — | — | 🔍 | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [✅](../VERIFICATION.md#vehicles-in-group-play) | [2026-11-23](../verification/tools.md#debug-menu) |
+| <a id="floating-carrier"></a>Floating carrier | [✅](../../mod/game_offsets.md#floating-carriers) | [✅](../../mod/game_offsets.md#floating-carriers) | ❔ | — | — | — | [🔍](../../mod/game_offsets.md#floating-carriers) | 🔍 | [✅](../VERIFICATION.md#floating-carriers-in-group-play) | [2026-11-20](../VERIFICATION.md#floating-carriers-in-group-play) |
+| <a id="roadster"></a>Roadster (speed car) | [🔍](../../research/spawn-atlas.md#classes-found-in-the-executable) | ❔ | ❔ | — | — | — | ❔ | ❔ | ❔ | — |
+| <a id="delivery-bot"></a>Delivery bots and buddy bot | [🔍](../../research/spawn-atlas.md#classes-found-in-the-executable) | ❔ | ❔ | ❔ | — | ❔ | ❔ | ❔ | ❔ | — |
+
+- **Truck (every variant)**: The debug menu makes a drivable truck with its body; there is no removal yet and it is not a job asset. Variants are not checked one by one.
+- **Truck (every variant)**, next: Add a vehicle family to the asset model: place a truck as a job asset, read it back (vehiclestate) and give it back at the run's end.
+- **Truck (every variant)**, Spawns in the open world: vehicles.truck: drawn with its prompts; a debug vehicle driven
+- **Truck (every variant)**, Despawns instantly: no actor-only removal action yet
+- **Truck (every variant)**, Many at once: the mod allows 4 requests per world
+- **Truck (every variant)**, Options in Strandbox: variant and paint read in presence; no spawn option
+- **Truck (every variant)**, Placeable on a job route: SB-ASSET-006 designed
+- **Truck (every variant)**, Shown to other players: others' trucks shown; riding along
+- **Reverse trike (every variant)**: The debug menu makes a trike with its body; driving was recorded for a spawned vehicle without naming which kind.
+- **Reverse trike (every variant)**, next: Drive a debug trike live and record it, then add it to the vehicle asset family with the truck.
+- **Reverse trike (every variant)**, Spawns in the open world: vehicles.bike made with its body
+- **Reverse trike (every variant)**, Despawns instantly: no actor-only removal action yet
+- **Reverse trike (every variant)**, Many at once: the mod allows 4 requests per world
+- **Reverse trike (every variant)**, Options in Strandbox: variant and paint read in presence; no spawn option
+- **Reverse trike (every variant)**, Placeable on a job route: SB-ASSET-006 designed
+- **Floating carrier**: Made, moved and removed by the lab (cart, cartmove, cartdel) through the game's own calls; one made with no cargo record is not saved. Not yet a job asset.
+- **Floating carrier**, next: Add the floating carrier to the asset model as a job prop (placed at a checkpoint, removed at the run's end).
+- **Floating carrier**, Spawns in the open world: lab cart N: attached, towed, ridden
+- **Floating carrier**, Despawns instantly: the release call removed it
+- **Floating carrier**, Options in Strandbox: the request's variant word
+- **Floating carrier**, Placeable on a job route: not in the asset design yet
+- **Floating carrier**, Shown to other players: others' carriers shown and ridden
+- **Roadster (speed car)**: Its unit class and online sync type are known; the mod has never made one.
+- **Roadster (speed car)**, next: Try the online-vehicle request with the speed car's unit and record whether a drivable roadster appears.
+- **Roadster (speed car)**, Shown to other players: the presence reader knows the class; display not checked
+- **Delivery bots and buddy bot**: The delivery bot unit has its own direct pool insertion in the executable; nothing built.
+- **Delivery bots and buddy bot**, next: Research the delivery bot's creation call and what a bot needs to walk a route on its own.
+
+## Structures
+
+| Entity | Spawns in the open world | Despawns instantly | Many at once | AI awake and fighting | Targets any player | Paths / patrols | Options in Strandbox | Placeable on a job route | Shown to other players | Verified live |
+|---|---|---|---|---|---|---|---|---|---|---|
+| <a id="postbox"></a>Postbox | [✅](../../mod/game_offsets.md#what-completes-a-structure) | [🔵](../../mod/game_offsets.md#structures) | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | [🔍](../design/boss-trap-options.md#future-structures-and-props) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [✅](../VERIFICATION.md#structures-built-with-the-games-own-controls) | [2026-11-12](../VERIFICATION.md#structures-built-with-the-games-own-controls) |
+| <a id="ladder"></a>Ladder | [✅](../../mod/game_offsets.md#structures) | [✅](../../mod/game_offsets.md#structures) | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | [🔍](../design/boss-trap-options.md#future-structures-and-props) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [✅](../VERIFICATION.md#structures-built-with-the-games-own-controls) | [2026-11-17](../VERIFICATION.md#offering-the-existing-strand-to-our-server) |
+| <a id="climbing-rope"></a>Climbing rope | [🔍](../../mod/game_offsets.md#structures) | [🔵](../../mod/game_offsets.md#structures) | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | [🔍](../design/boss-trap-options.md#future-structures-and-props) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [🔵](../VERIFICATION.md#what-others-build-at-once) | [2026-11-17](../VERIFICATION.md#offering-the-existing-strand-to-our-server) |
+| <a id="bridge-30m"></a>Bridge (30 m) | [✅](../../mod/game_offsets.md#what-completes-a-structure) | [🔵](../../mod/game_offsets.md#structures) | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | [🔍](../design/boss-trap-options.md#future-structures-and-props) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [✅](../VERIFICATION.md#other-players-structures-built-when-received) | [2026-11-17](../VERIFICATION.md#other-players-structures-built-when-received) |
+| <a id="bridge-45m"></a>Bridge (45 m) | [🔍](../../mod/game_offsets.md#structures) | [🔵](../../mod/game_offsets.md#structures) | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | [🔍](../design/boss-trap-options.md#future-structures-and-props) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [🔵](../VERIFICATION.md#what-others-build-at-once) | — |
+| <a id="generator"></a>Generator (charger) | [✅](../../mod/game_offsets.md#what-completes-a-structure) | [🔵](../../mod/game_offsets.md#structures) | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | [🔍](../design/boss-trap-options.md#future-structures-and-props) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [✅](../VERIFICATION.md#what-others-build-at-once) | [2026-11-20](../VERIFICATION.md#free-build) |
+| <a id="timefall-shelter"></a>Timefall shelter | [✅](../../mod/game_offsets.md#what-completes-a-structure) | [✅](../VERIFICATION.md#what-others-build-at-once) | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | [🔍](../design/boss-trap-options.md#future-structures-and-props) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [✅](../VERIFICATION.md#what-others-build-at-once) | [2026-11-19](../VERIFICATION.md#what-others-build-at-once) |
+| <a id="watchtower"></a>Watchtower | [✅](../../mod/game_offsets.md#what-completes-a-structure) | [🔵](../../mod/game_offsets.md#structures) | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | [🔍](../design/boss-trap-options.md#future-structures-and-props) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [🔵](../VERIFICATION.md#what-others-build-at-once) | [2026-11-12](../VERIFICATION.md#structures-built-with-the-games-own-controls) |
+| <a id="zipline"></a>Zipline | [✅](../../mod/game_offsets.md#what-completes-a-structure) | [🔵](../../mod/game_offsets.md#structures) | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | [🔍](../design/boss-trap-options.md#future-structures-and-props) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [🔵](../VERIFICATION.md#zipline-networks-across-players) | [2026-11-12](../VERIFICATION.md#structures-built-with-the-games-own-controls) |
+| <a id="safe-house"></a>Safe house | [⛔](../../mod/game_offsets.md#what-completes-a-structure) | [🔵](../../mod/game_offsets.md#structures) | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | [🔍](../design/boss-trap-options.md#future-structures-and-props) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [🔵](../VERIFICATION.md#what-others-build-at-once) | [2026-11-17](../VERIFICATION.md#offering-the-existing-strand-to-our-server) |
+| <a id="chiral-bridge"></a>Chiral bridge | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | [🔵](../../mod/game_offsets.md#structures) | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | [🔍](../design/boss-trap-options.md#future-structures-and-props) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [🔵](../VERIFICATION.md#what-others-build-at-once) | — |
+| <a id="jump-ramp"></a>Jump ramp | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | [🔵](../../mod/game_offsets.md#structures) | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | [🔍](../design/boss-trap-options.md#future-structures-and-props) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [🔵](../VERIFICATION.md#what-others-build-at-once) | [2026-11-26](../VERIFICATION.md#tar-structures) |
+| <a id="cargo-catapult"></a>Cargo catapult | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | [🔵](../../mod/game_offsets.md#structures) | [🔍](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | [🔍](../design/boss-trap-options.md#future-structures-and-props) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [🔵](../VERIFICATION.md#what-others-build-at-once) | — |
+| <a id="sign"></a>Signs (signboards) | [🔵](../VERIFICATION.md#signs-at-once) | [🔵](../VERIFICATION.md#signs-at-once) | [🔍](../VERIFICATION.md#signs-at-once) | — | — | — | 🔍 | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [🔵](../VERIFICATION.md#signs-at-once) | — |
+| <a id="road"></a>Roads and auto-pavers | [🔍](../../mod/game_offsets.md#roads-auto-pavers) | ❔ | — | — | — | — | ❔ | ❔ | [✅](../VERIFICATION.md#roads-paved-together-in-group-play) | [2026-11-20](../VERIFICATION.md#roads-paved-together-in-group-play) |
+| <a id="cairn"></a>Cairns (pile stones) | [🟡](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | [⛔](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | [🟡](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | — | — | — | ❔ | ❔ | [🟡](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) | [2026-11-17](../../mod/game_offsets.md#what-the-game-does-with-a-served-object) |
+
+- **Postbox**: Built at once by the game's construction request (Player and Net variants). A job's structures must stay out of the save, which is unsolved.
+- **Postbox**, next: Build the structure asset family: place a postbox from a job at a checkpoint and take it down at the run's end, read back with structstate.
+- **Postbox**, Spawns in the open world: built at once
+- **Postbox**, Despawns instantly: the removal call; not recorded for posts
+- **Postbox**, Many at once: 3140 records; LimitOfNetCreation
+- **Postbox**, Options in Strandbox: variant, level, owner
+- **Postbox**, Placeable on a job route: SB-ASSET-002 designed
+- **Ladder**: The first structure the mod made and removed; ladders and ropes skip the build wait.
+- **Ladder**, next: Make ladder the first structure asset of a job, with its removal at the run's end and a save check that it is gone.
+- **Ladder**, Spawns in the open world: built at once
+- **Ladder**, Despawns instantly: own and Net ladders removed
+- **Ladder**, Many at once: 3140 records
+- **Ladder**, Placeable on a job route: SB-ASSET-002 designed
+- **Ladder**, Shown to other players: shared structures
+- **Climbing rope**: Its type is known and a save's ropes were uploaded live; the mod has not made one.
+- **Climbing rope**, next: Make a climbing rope with the construction request live (types 27-29) and read it back.
+- **Climbing rope**, Spawns in the open world: types 27-29; not tried
+- **Climbing rope**, Despawns instantly: the removal call
+- **Climbing rope**, Shown to other players: received ropes not seen
+- **Bridge (30 m)**: Built at once by the request and from a server's answer; bridges keep the game's placement rules under free build.
+- **Bridge (30 m)**, next: Place a 30 m bridge as a job asset across a river on a recorded line and check its removal.
+- **Bridge (30 m)**, Despawns instantly: the removal call
+- **Bridge (45 m)**: Its type is known (33-35); never made by the mod.
+- **Bridge (45 m)**, next: Make a 45 m bridge with the construction request live and read it back.
+- **Bridge (45 m)**, Spawns in the open world: types 33-35
+- **Bridge (45 m)**, Despawns instantly: the removal call
+- **Generator (charger)**: Built at once by the request; a generator another player built stood in the other game at once.
+- **Generator (charger)**, next: Place a generator as a job asset (a charging stop on a long line) and check its removal.
+- **Generator (charger)**, Despawns instantly: the removal call
+- **Timefall shelter**: Built at once by the request; one taken down on the server went from both games. Received shelters need the area check marked done.
+- **Timefall shelter**, next: Place a timefall shelter as a job asset next to a timefall trigger and check its removal.
+- **Timefall shelter**, Despawns instantly: taken down in both games
+- **Watchtower**: Built at once by the request; not seen arriving from another player.
+- **Watchtower**, next: Place a watchtower as a job asset overlooking a trap and check its removal.
+- **Watchtower**, Despawns instantly: the removal call
+- **Zipline**: Built at once by the request; links are made by each game when a zipline is made, so others' ziplines join networks once they stand.
+- **Zipline**, next: Place a pair of ziplines as job assets and check that the game links them and a porter can ride across.
+- **Zipline**, Despawns instantly: the removal call
+- **Zipline**, Shown to other players: received zipline not seen
+- **Safe house**: The game refused a Net safe house made by the request (no record); a Net safe house has an extra check. A save's safe house was uploaded live.
+- **Safe house**, next: Try the Player variant of the safe house request and read the extra Net check (0x2c35cc0) to find what the game wants.
+- **Safe house**, Spawns in the open world: the Net variant got no record
+- **Safe house**, Despawns instantly: the removal call
+- **Safe house**, Shown to other players: received safe house not seen
+- **Chiral bridge**: Its construction types (41/42) and server letter are known; never made by the mod.
+- **Chiral bridge**, next: Make a chiral bridge with the construction request live and read it back.
+- **Chiral bridge**, Spawns in the open world: types 41/42
+- **Chiral bridge**, Despawns instantly: the removal call
+- **Jump ramp**: Construction types 44/45; a save's jump ramp is spared from a boss trap's tar (tar.structures). Never made by the mod.
+- **Jump ramp**, next: Make a jump ramp with the construction request live and use it as a race job asset.
+- **Jump ramp**, Spawns in the open world: types 44/45
+- **Jump ramp**, Despawns instantly: the removal call
+- **Cargo catapult**: Construction types 12/13 and the catapult shell's category are known; never made by the mod.
+- **Cargo catapult**, next: Make a cargo catapult with the construction request live and fire a case from it.
+- **Cargo catapult**, Spawns in the open world: types 12/13
+- **Cargo catapult**, Despawns instantly: the removal call
+- **Signs (signboards)**: Put up through the game's sign manager with phrases, writer and likes; built and tested without the game only.
+- **Signs (signboards)**, next: Run group_signs live on two copies, then reuse its put-up path for a sign job asset.
+- **Signs (signboards)**, Despawns instantly: Net signs only
+- **Signs (signboards)**, Many at once: the game holds 150
+- **Signs (signboards)**, Options in Strandbox: kind and phrases from the game's tables
+- **Signs (signboards)**, Placeable on a job route: SB-ASSET-007
+- **Roads and auto-pavers**: Pavers are the game's own fixed places (construction type 36); materials and built roads are shared, but no new road or paver can be placed.
+- **Roads and auto-pavers**, next: Research whether a road segment can be built or taken down at will (the paver's level and its road mesh), for job lines on roads.
+- **Roads and auto-pavers**, Spawns in the open world: the game's own pavers only
+- **Roads and auto-pavers**, Shown to other players: paver materials and levels
+- **Cairns (pile stones)**: Placed only as objects a server serves at an area's load; the game fails cairns closer than 8-20 m to each other.
+- **Cairns (pile stones)**, next: Find a direct placement call for cairns (not the area-load answer) so a job can put one at a checkpoint.
+- **Cairns (pile stones)**, Spawns in the open world: served at an area's load
+- **Cairns (pile stones)**, Despawns instantly: a deleted cairn stayed until the area loaded again
+- **Cairns (pile stones)**, Many at once: 4 of 5 at 20 m apart
+- **Cairns (pile stones)**, Shown to other players: at the next area load
+
+## Cargo
+
+| Entity | Spawns in the open world | Despawns instantly | Many at once | AI awake and fighting | Targets any player | Paths / patrols | Options in Strandbox | Placeable on a job route | Shown to other players | Verified live |
+|---|---|---|---|---|---|---|---|---|---|---|
+| <a id="cargo-by-type"></a>Cargo by type (cases on the ground) | [✅](../VERIFICATION.md#cargo-set-down-for-the-others) | [✅](../VERIFICATION.md#cargo-set-down-for-the-others) | [🔵](../reference/debug-menu.md#material-crates-and-cargo-by-type) | — | — | — | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [🔍](../design/strandbox-dream.md#cargo-orders-and-objectives) | [✅](../VERIFICATION.md#cargo-set-down-for-the-others) | [2026-11-20](../VERIFICATION.md#cargo-set-down-for-the-others) |
+| <a id="material-crate"></a>Material crates | [✅](../verification/tools.md#debug-menu) | ❔ | ❔ | — | — | — | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | [🔍](../design/strandbox-dream.md#structures-props-and-assets) | ❔ | [2026-11-23](../verification/tools.md#debug-menu) |
+| <a id="job-cargo"></a>The job's own cargo | [🔵](../design/strandbox-dream.md#cargo-orders-and-objectives) | ❔ | ❔ | — | — | — | [🔍](../design/strandbox-dream.md#cargo-orders-and-objectives) | [🔵](../design/strandbox-dream.md#cargo-orders-and-objectives) | ❔ | — |
+| <a id="lost-cargo"></a>Lost cargo | [🔵](../VERIFICATION.md#lost-cargo-through-the-server) | ❔ | [🔍](../VERIFICATION.md#lost-cargo-through-the-server) | — | — | — | — | ❔ | [🔵](../VERIFICATION.md#lost-cargo-through-the-server) | — |
+
+- **Cargo by type (cases on the ground)**: Made with the game's CreateBaggage and removed with DeleteBaggage for cargo set down by others; the debug line makes cargo by catalogue key. Not yet a job prop.
+- **Cargo by type (cases on the ground)**, next: Add cargo as a job prop (to fetch or protect) with a cargostate read, removed when the run ends.
+- **Cargo by type (cases on the ground)**, Spawns in the open world: another player's crate made 4 s later
+- **Cargo by type (cases on the ground)**, Despawns instantly: removed in both games when taken
+- **Cargo by type (cases on the ground)**, Many at once: 8 at a time; 20 tracked debug crates
+- **Cargo by type (cases on the ground)**, Options in Strandbox: SB-ASSET-005
+- **Cargo by type (cases on the ground)**, Placeable on a job route: SB-CARGO-005 not started
+- **Material crates**: The debug menu makes real crates of the six materials; each crate's pickup credit is unknown.
+- **Material crates**, next: Use material crates as a job prop (a resupply point on a line) with their removal at the run's end.
+- **Material crates**, Spawns in the open world: all six materials
+- **Material crates**, Options in Strandbox: SB-ASSET-005
+- **Material crates**, Placeable on a job route: SB-ASSET-005
+- **Material crates**, Shown to other players: crates the mod makes are never told to the server
+- **The job's own cargo**: A job gives each runner cargo at the start (start.give); only the job's own cases counting, and handing them in at a terminal as a real order, are not built.
+- **The job's own cargo**, next: Track the job's own cases by record so only they count for delivery (SB-CARGO-003), then run start.give live.
+- **The job's own cargo**, Spawns in the open world: SB-CARGO-001 start.give
+- **The job's own cargo**, Options in Strandbox: damage and weight rules
+- **The job's own cargo**, Placeable on a job route: no Strandbox row yet
+- **Lost cargo**: The game's own lost-cargo missions through the players' server; built and tested without the game only.
+- **Lost cargo**, next: Run lost cargo through the server live on two copies, then decide whether a job may place lost cargo to recover.
+- **Lost cargo**, Spawns in the open world: the game's mission calls
+- **Lost cargo**, Many at once: caps per kind
+
+## Props
+
+| Entity | Spawns in the open world | Despawns instantly | Many at once | AI awake and fighting | Targets any player | Paths / patrols | Options in Strandbox | Placeable on a job route | Shown to other players | Verified live |
+|---|---|---|---|---|---|---|---|---|---|---|
+| <a id="mule-camp"></a>MULE camps, posts and sensor poles | [🔍](../../research/spawn-atlas.md#route-limits-and-probes-per-kind) | ❔ | ❔ | ❔ | ❔ | — | ❔ | ❔ | [🟡](../VERIFICATION.md#the-worlds-enemies-in-group-play) | [2026-11-20](../VERIFICATION.md#the-worlds-enemies-in-group-play) |
+| <a id="terminal"></a>Delivery terminals and preppers' shelters | [🔍](../../mod/game_offsets.md#structures) | ❔ | ❔ | — | — | — | ❔ | [🔍](../design/strandbox-dream.md#cargo-orders-and-objectives) | ❔ | — |
+
+- **MULE camps, posts and sensor poles**: Scene-placed only; a reinforcement can join an existing camp but no camp can be made. Existing camps can be alarmed (shared in group play).
+- **MULE camps, posts and sensor poles**, next: Research streaming a MULE camp scene by Location (as the boss arenas are), so a job can place a camp with its MULEs.
+- **MULE camps, posts and sensor poles**, Spawns in the open world: row 15
+- **MULE camps, posts and sensor poles**, Shown to other players: the world's camps' alarms shared
+- **Delivery terminals and preppers' shelters**: Construction types 0 (delivery base) and 1 (preppers' shelter) exist in the game's table; never made by the mod. Native custom orders need research.
+- **Delivery terminals and preppers' shelters**, next: Research whether a delivery terminal can be placed and serve a job's order (the order cargo, state and terminal list).
+- **Delivery terminals and preppers' shelters**, Spawns in the open world: types 0 and 1
+- **Delivery terminals and preppers' shelters**, Placeable on a job route: SB-CARGO-004
+
+## Other
+
+| Entity | Spawns in the open world | Despawns instantly | Many at once | AI awake and fighting | Targets any player | Paths / patrols | Options in Strandbox | Placeable on a job route | Shown to other players | Verified live |
+|---|---|---|---|---|---|---|---|---|---|---|
+| <a id="stand-in-porter"></a>Stand-in porters (Sam bodies) | [✅](../VERIFICATION.md#many-sams-in-one-game) | [✅](../VERIFICATION.md#many-sams-in-one-game) | [✅](../VERIFICATION.md#many-sams-in-one-game) | [🔍](../reference/debug-menu.md#not-yet-implemented) | [🔍](../../research/ai-faction-hostility.md#making-a-stand-in-body-a-valid-target) | [🔍](../reference/debug-menu.md#not-yet-implemented) | — | ❔ | — | [2026-11-16](../VERIFICATION.md#many-sams-in-one-game) |
+| <a id="friendly-mule"></a>Friendly MULEs (porters) | [✅](../VERIFICATION.md#spawn-registry) | [✅](../VERIFICATION.md#spawn-registry) | [🔵](../reference/features/spawn-registry.md#kinds) | ❔ | — | [🔵](../reference/features/spawn-registry.md#kinds) | [🔵](../reference/features/spawn-registry.md#kinds) | [🔵](../reference/features/spawn-registry.md#jobs-and-strandbox) | [🔵](../reference/features/jobs.md#trap-members-in-the-same-place) | [2026-11-24](../VERIFICATION.md#spawn-registry) |
+| <a id="voidout-crater"></a>Voidout crater | [🟡](../VERIFICATION.md#voidout-craters-are-shared) | [🔍](../../research/spawn-atlas.md#route-limits-and-probes-per-kind) | [🔍](../../research/spawn-atlas.md#route-limits-and-probes-per-kind) | — | — | — | — | — | [✅](../VERIFICATION.md#voidout-craters-are-shared) | [2026-11-14](../VERIFICATION.md#voidout-craters-are-shared) |
+| <a id="firing-range-targets"></a>Firing Range targets | [🔍](../../research/spawn-atlas.md#identity-and-how-the-game-makes-each-kind) | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | — |
+
+- **Stand-in porters (Sam bodies)**: Bodies made as other players' bodies are; 80 at once. They mirror a player; one that walks on its own, and enemies that see one, are not built.
+- **Stand-in porters (Sam bodies)**, next: Build a stand-in that walks a route by itself (an autonomous bot body) for jobs and enemy tests.
+- **Stand-in porters (Sam bodies)**, Spawns in the open world: crowd N
+- **Stand-in porters (Sam bodies)**, Despawns instantly: crowd 0
+- **Stand-in porters (Sam bodies)**, Many at once: 80 extra bodies
+- **Stand-in porters (Sam bodies)**, AI awake and fighting: a stand-in that walks on its own
+- **Stand-in porters (Sam bodies)**, Targets any player: enemies do not see a stand-in body
+- **Stand-in porters (Sam bodies)**, Shown to other players: they are how other players are shown
+- **Friendly MULEs (porters)**: A private unit cloned from the region's own friendly MULE unit, so only while that region is loaded.
+- **Friendly MULEs (porters)**, next: Record what a placed friendly MULE does (walks, follows, carries) and add it to the live matrix.
+- **Friendly MULEs (porters)**, Spawns in the open world: mule_friendly
+- **Friendly MULEs (porters)**, Despawns instantly: spawn, despawn and 60 s after
+- **Friendly MULEs (porters)**, Many at once: pool 48
+- **Friendly MULEs (porters)**, Targets any player: friendly
+- **Friendly MULEs (porters)**, Paths / patrols: hold and route as MULEs
+- **Friendly MULEs (porters)**, Options in Strandbox: weapon, speed, life
+- **Voidout crater**: Not a spawn target: it ends every catcher fight, is saved and destroys structures. Another game's crater can be added to this one's queue.
+- **Voidout crater**, next: None for Strandbox; keep tar.structures=spare as the default so traps never sink players' structures.
+- **Voidout crater**, Spawns in the open world: another game's crater added
+- **Voidout crater**, Despawns instantly: healing is the game's own
+- **Voidout crater**, Many at once: one per area list
+- **Voidout crater**, Placeable on a job route: saved and destructive
+- **Voidout crater**, Shown to other players: two-player link
+- **Firing Range targets**: Targets, MULEs, Demens, gazers, jellyfish and cargo of the Firing Range missions, in an area of their own; low value.
+- **Firing Range targets**, next: None planned; the open-world kinds above cover the same enemies.
+- **Firing Range targets**, Spawns in the open world: row 19

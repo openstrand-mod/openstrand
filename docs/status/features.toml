@@ -1573,10 +1573,10 @@ pillar = "both"
 area = "world"
 rules = ["lockers"]
 status = "In development"
-verified = "partly 2026-11-21"
+verified = "partly 2026-11-22"
 record = "docs/VERIFICATION.md#shared-lockers-through-the-server"
 next = "live-test"
-task = "Check that a case left in a facility's shared locker reaches another player's game, can be taken once, and what the depositor's game shows (a deposit has been kept by the server; the rest not seen)."
+task = "Check that a case another player left shows in your game's shared locker, can be taken once, and what the depositor's game shows (a menu deposit and another game's find passed live; showing and taking not seen)."
 test = "Setup: two players on one group server with the Friends or Public rules. Do: player A leaves a case in a facility's shared locker through the game's menu; player B opens the same facility's shared locker and takes it. Expect: B sees A's case, B can take it, A gets a like for the take."
 needs = "two-pcs"
 
