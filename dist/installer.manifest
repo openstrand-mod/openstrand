@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="DeathStrandingCoop.Setup" version="1.0.0.0"/>
-  <description>Death Stranding Co-op Setup</description>
+  <assemblyIdentity type="win32" name="OpenStrand.Setup" version="1.0.0.0"/>
+  <description>OpenStrand Setup</description>
   <!-- asInvoker: Windows would otherwise ask for administrator rights because the file name says Setup. Setup works per
        user; only the optional firewall rule asks for administrator permission, for that one step. -->
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">

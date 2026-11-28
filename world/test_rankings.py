@@ -1,4 +1,4 @@
-"""The game's leaderboards through the real coop-world over HTTP (rankings.h, README "Rankings"): three players sign in
+"""The game's leaderboards through the real openstrand-server over HTTP (rankings.h, README "Rankings"): three players sign in
 as the game does and send its ranking calls with its own bodies ({"data":"<json, quotes not escaped>"}): the seasons
 (four, the second the current one, always open), records uploaded and answered with this server's ranks, a worse run
 that keeps the best, the boards with names through the mod's token (/coop/rankings), and after a restart on the same

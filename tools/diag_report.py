@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read Death Stranding Co-op diagnostics without extracting archives.
+"""Read OpenStrand diagnostics without extracting archives.
 
     python3 tools/diag_report.py host.zip guest.zip --timeline merged.txt --align
     python3 tools/diag_report.py player.zip --map matching.map --dll matching.dll

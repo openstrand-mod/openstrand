@@ -46,7 +46,7 @@ Puller::Result Puller::poll(int64_t now){
         if(!fetch_(ask.dump(),answer))return Result::Unreachable;
         json::Value in;
         try{in=json::parse(answer);}catch(const std::exception& e){return refused(e.what());}
-        if(!in.isObject()||!in.get("format").isInt()||in.get("format").integer()!=1||in.get("kind").string()!="coop-world-objects")return refused("not a page of coop-world objects");
+        if(!in.isObject()||!in.get("format").isInt()||in.get("format").integer()!=1||in.get("kind").string()!="coop-world-objects")return refused("not a page of OpenStrand server objects");
         const std::string server=in.get("server").string(),v=in.get("version").string();
         if(!serverIdText(server)||v.empty()||v.size()>64)return refused("bad server id or version");
         if(server==mine)return refused("the other server has this server's id (a copy of the same world file?)");

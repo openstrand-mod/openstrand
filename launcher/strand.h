@@ -3,7 +3,7 @@
 // launcher reads the server's policy (../world/api.h, GET /coop/policy) and shows it with his own choices for that
 // server; it remembers them per server in launcher.ini and sends them (POST /coop/choices), then starts the game.
 // "My strand on this server" lists what he built there (GET /coop/mine) and offers or withdraws it. Portable
-// (Winsock on Windows, POSIX sockets elsewhere), so the game-free tests run it against the built coop-world.
+// (Winsock on Windows, POSIX sockets elsewhere), so the game-free tests run it against the built openstrand-server.
 #include "core.h"
 #include "../world/identity.h"
 #include <filesystem>
@@ -46,7 +46,7 @@ std::string base(const Target&);                       // "/PREFIX", or "" witho
 // owner's calls: owner.h), on the server's clock. false when no answer in HTTP form came.
 bool call(const Target&,const Transport&,const std::string& method,const std::string& path,const std::string& body,Http& out);
 std::string message(const Http&);                      // the server's reason in its answer, else its status
-// Reading the policy. Old: the server answers the game (its gateway knows the key) but has no /coop/ (a coop-world
+// Reading the policy. Old: the server answers the game (its gateway knows the key) but has no /coop/ (an OpenStrand server
 // from before the launcher's API): it shares what everyone builds and has no choices. WrongKey: it does not know the
 // group's key. Unreachable: no answer. Bad: an answer this launcher cannot read.
 enum class Fetch : uint8_t {Ok,Old,WrongKey,Unreachable,Bad};

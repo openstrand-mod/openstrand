@@ -1,5 +1,5 @@
 """The player list and watching a player in group play (group_roster; the relay's broadcast mode and the server's map
-list), in the fake world through the real server: four copies of the real mod (fake.so) and the real coop-world. Ann,
+list), in the fake world through the real server: four copies of the real mod (fake.so) and the real openstrand-server. Ann,
 Bob and Cee are near each other (Bob 30 m east of Ann and down, Cee 40 m north), Dee far above them (only on the map).
 Ann holds O: her list names Bob, Cee and Dee with distance, direction and state, never herself, Dee once (from the map);
 ] watches Bob (his row and his tag marked, the watch line, a HUD mark at his place), ] again Cee, Esc stops it, letting
@@ -25,7 +25,7 @@ def oracle(ok,what):
     if not ok:raise AssertionError('roster-group oracle: '+str(what))
 def roster(s):return s['group_roster']
 class Server(strand.Server):
-    """coop-world with its relay (its key the server's prefix, as test_map.py), the map rule on (the default)."""
+    """openstrand-server with its relay (its key the server's prefix, as test_map.py), the map rule on (the default)."""
     def __init__(self,world,folder,port,relay):
         self.world,self.folder,self.port=world,Path(folder),port;self.data,self.trace=self.folder/'world.json',self.folder/'calls.log';self.process=None
         self.start('--name','North','--relay-port',str(relay),'--relay-key',strand.PREFIX)
@@ -119,4 +119,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-roster-group.so'),'roster'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-roster-group.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-roster-group.so')
-        print('The player list in group play (fake world through coop-world): near and far players with distance, direction and state, ] and [ watch one (row, tag, line, HUD mark), Esc and release stop it')
+        print('The player list in group play (fake world through openstrand-server): near and far players with distance, direction and state, ] and [ watch one (row, tag, line, HUD mark), Esc and release stop it')

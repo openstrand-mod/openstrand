@@ -38,9 +38,9 @@ static uint64_t monoMs() {
         std::chrono::steady_clock::now().time_since_epoch()).count());
 }
 
-// Live UDP stand-in driver against a real coop-world relay on loopback.
+// Live UDP stand-in driver against a real openstrand-server relay on loopback.
 // Usage: voice-client-test --socket-test RELAY_PORT TOKEN SPEAKER_ID LISTENER_ID
-// Speaker captures 48 kHz stereo float32 400 Hz sine -> CaptureResampler -> Client -> UDP -> coop-world
+// Speaker captures 48 kHz stereo float32 400 Hz sine -> CaptureResampler -> Client -> UDP -> openstrand-server
 // Listener receives UDP -> Client -> RenderResampler -> 48 kHz stereo float32 -> prints measured RMS.
 static int runSocketTest(uint16_t relayPort, const std::string& token, uint64_t speakerId, uint64_t listenerId) {
     auto makeSock = []() {

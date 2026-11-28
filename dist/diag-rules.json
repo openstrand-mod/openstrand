@@ -69,7 +69,7 @@
   },
   {
    "id": "invite",
-   "pattern": "(?i)(?:deathstranding-coop://[^\\s\"<>]+|DSG?-[A-Z0-9-]{6,})",
+   "pattern": "(?i)(?:(?:openstrand|deathstranding-coop)://[^\\s\"<>]+|DSG?-[A-Z0-9-]{6,})",
    "replacement": "<invite>"
   },
   {

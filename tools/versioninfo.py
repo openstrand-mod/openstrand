@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-PRODUCT = 'Death Stranding Co-op'
+PRODUCT = 'OpenStrand'
 
 
 def numbers(version):

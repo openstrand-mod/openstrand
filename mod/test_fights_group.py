@@ -1,5 +1,5 @@
-"""One owner and four visitors, plus a mid-fight join, through the real coop-world.
-Also exercises two linked coop-world processes with colliding player ids. Game-free only.
+"""One owner and four visitors, plus a mid-fight join, through the real openstrand-server.
+Also exercises two linked openstrand-server processes with colliding player ids. Game-free only.
 """
 from test_fights import Game, oracle, run, near, free_port, KEY, ROOT
 import ctypes as c
@@ -20,7 +20,7 @@ def scenario(library,world,linked=False):
                 args=[world,'--port',str(port),'--relay-port',str(relays[i]),'--relay-key',KEY,'--fight-visitors','8']
                 if linked:args += ['--data',str(Path(folder)/('world%d.json'%i)),'--link','other','--link-key','fight-link-key','--link-presence','yes','--link-fights','yes','--link-relay','127.0.0.1:%d'%relays[1-i]]
                 server=subprocess.Popen(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True);servers.append(server)
-                oracle('listening' in server.stdout.readline(),'coop-world did not start')
+                oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             def add(name,player,x,index):
                 g=Game(folder,library,name,(x,0,0),player,len(games),relays[index],dict(host_fights=True,join_fights=True,fight_handoff=True));games.append(g)
                 g.lib.mod_test_set_area.argtypes=[c.c_uint];g.lib.mod_test_set_area(200)   # every porter in the same map, as live (MAP area 200)

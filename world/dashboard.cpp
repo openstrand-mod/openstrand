@@ -110,15 +110,15 @@ Reply World::dashboardRead(const std::string& token,const std::string& signer,in
 }
 std::string dashboardPage(){return R"HTML(<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Strand server · live dashboard</title>
+<title>OpenStrand server · live dashboard</title>
 <style>
 :root{color-scheme:dark;font:16px system-ui;background:#101c25;color:#e6f3f7}body{max-width:1200px;margin:2rem auto;padding:0 1rem}h1{font-weight:500}h2{font-size:1.15rem;color:#8ddae6}input,button,select{font:inherit;padding:.5rem;background:#20333e;color:inherit;border:1px solid #59818d;border-radius:4px}input{max-width:60%;width:28rem}button{cursor:pointer}#status{min-height:1.5em;color:#b4d3dc}section{background:#172833;padding:1rem;margin:1rem 0;border-radius:8px}svg{background:#0e202a;width:100%;height:460px}table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{text-align:left;border-bottom:1px solid #304651;padding:.5rem;overflow-wrap:anywhere}ol{padding-left:1.4rem}li{padding:.25rem}.scroll{max-height:25rem;overflow:auto}.hint{font-size:.9rem;color:#b4c9ce}#health{white-space:pre-wrap}circle{fill:#67edca}rect.marker{fill:#ffd18c}svg text{fill:#e6f3f7;font-size:12px}
 </style>
-<h1 id="title">Strand server · live dashboard</h1>
+<h1 id="title">OpenStrand server · live dashboard</h1>
 <p>Read the world your group shares.</p>
 <label>Browser token <input id="token" type="password" autocomplete="off" spellcheck="false"></label>
 <button id="connect" type="button">Connect</button> <button id="disconnect" type="button">Disconnect</button>
-<p id="status" role="status">Paste a browser token from a signed dashboard-token call (coop-world call --key owner.key, or a player's player.key, ... POST dashboard-token).</p>
+<p id="status" role="status">Paste a browser token from a signed dashboard-token call (openstrand-server call --key owner.key, or a player's player.key, ... POST dashboard-token).</p>
 <div id="data" hidden>
 <section><h2>Online players</h2><p id="online"></p></section>
 <section><h2>World map</h2><label>Game area <select id="area"></select></label>
@@ -148,7 +148,7 @@ function draw(){if(!snapshot)return;const d=snapshot,area=Number(el('area').valu
  map.append(svg('text',{x,y:435},(cx+(x-500)/scale).toFixed(0)));map.append(svg('text',{x:5,y},(cy-(y-220)/scale).toFixed(0)));}
  for(const p of points){const x=500+(p.x-cx)*scale,y=220-(p.y-cy)*scale,n=p.player?svg('circle',{cx:x,cy:y,r:5}):svg('rect',{x:x-3,y:y-3,width:6,height:6,class:'marker'});
  const label=p.player?p.name:`${p.kind} · ${p.builder} · level ${p.level??'unknown'} · ${p.likes} likes`;n.append(svg('title',{},`${label} (${place(p)})`));map.append(n);if(p.player)map.append(svg('text',{x:x+8,y:y-8},p.name));}}
-function render(d){snapshot=d;el('data').hidden=false;el('title').textContent=(d.name||'Strand server')+' · live dashboard';el('online').textContent=d.players.map(p=>p.name||'Porter').join(', ')||'Nobody on the relay';
+function render(d){snapshot=d;el('data').hidden=false;el('title').textContent=(d.name||'OpenStrand server')+' · live dashboard';el('online').textContent=d.players.map(p=>p.name||'Porter').join(', ')||'Nobody on the relay';
  const chosen=el('area').value,areas=[...new Set([...d.positions,...d.structures].map(o=>Number(o.area)||0))].sort((a,b)=>a-b);el('area').replaceChildren();
  for(const area of areas){const o=document.createElement('option');o.value=String(area);o.textContent=area?`Area ${area}`:'Area unknown';el('area').append(o);}if(areas.includes(Number(chosen)))el('area').value=chosen;
  el('structures').replaceChildren();for(const o of d.structures)row(el('structures'),'tr',[o.kind,o.builder,`${o.area||'unknown'} / ${place(o)}`,o.level??'unknown',o.likes]);

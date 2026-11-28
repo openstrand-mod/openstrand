@@ -1,6 +1,6 @@
 """Signals of the players near in group play (group_signals, group_shout; the relay's broadcast mode), in the fake world
 through the real server: four copies of the real mod (fake.so, each with a log folder of its own) and the real
-coop-world. Ann, Bob and Cee stand a few metres apart, Dee far away. Ann's gauges (blood 90 %, stamina 30 %) are on her
+openstrand-server. Ann, Bob and Cee stand a few metres apart, Dee far away. Ann's gauges (blood 90 %, stamina 30 %) are on her
 tag in Bob's game; Ann goes down and gets up, Bob is caught by BTs and gets free, Cee calls out: each line is told once
 by name in the info log of the two others near (and Cee's call voiced on her body there), never in the player's own game
 and never at Dee's. Every log's chain holds.
@@ -34,7 +34,7 @@ def group_signals(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'group_signals':True,'group_shout':True}))
@@ -97,7 +97,7 @@ def swarm_signals(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         stand=None;game=None;before=os.environ.get('XDG_STATE_HOME')
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             os.environ['XDG_STATE_HOME']=str(root/'state-Ann')
             game=Game(folder,library,'Ann',(10,20,30),1,0,relay,{'group_signals':True,'group_shout':True})
             # The stand-in two metres from her (the core's axes: x, y up, z), standing still.
@@ -131,7 +131,7 @@ def help_markers(library,world):
         DOWN,CAUGHT=0x4844,0x4843
         def marks(g):return [(m['tag'],[round(x) for x in m['at']]) for m in g.status()['group_help']]
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
                 os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
                 games.append(Game(folder,library,name,at,player,0,relay,{'group_signals':True}))
@@ -167,4 +167,4 @@ if __name__=='__main__':
             r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-signals-group.so'),prop],capture_output=True,text=True,timeout=300)
             assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-signals-group.so',prop,r.returncode,r.stderr[-800:])
             print('KILLED fake-signals-group.so',prop)
-        print('Signals in group play (fake world through coop-world): down, up, caught, free and a call told by name at the players near, the call voiced, gauges on the tag, nothing at home or far; a marker on a player near while he is down or caught')
+        print('Signals in group play (fake world through openstrand-server): down, up, caught, free and a call told by name at the players near, the call voiced, gauges on the tag, nothing at home or far; a marker on a player near while he is down or caught')

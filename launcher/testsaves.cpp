@@ -283,12 +283,18 @@ bool versionBefore(const std::string& a,const std::string& b) {
 std::optional<fs::path> find(const fs::path& launcherFolder) {
     std::error_code ec;auto folder=launcherFolder/FolderName;
     if(fs::is_regular_file(folder/Manifest,ec))return folder;
-    std::optional<fs::path> best;std::string bestVersion;const std::string prefix=ZipPrefix;
+    std::optional<fs::path> best;std::string bestVersion;
     for(fs::directory_iterator it(launcherFolder,ec),end;!ec&&it!=end;it.increment(ec)) {
         auto name=it->path().filename().string();
-        if(name.size()<=prefix.size()+4||lower(name.substr(0,prefix.size()))!=prefix||lower(name.substr(name.size()-4))!=".zip"||!it->is_regular_file(ec))continue;
-        auto version=name.substr(prefix.size(),name.size()-prefix.size()-4);
-        if(!best||versionBefore(bestVersion,version)){best=it->path();bestVersion=version;}
+#ifndef MUTANT_TESTSAVES_LEGACY_NAME
+        for(std::string prefix:{ZipPrefix,LegacyZipPrefix}) {   // a pack downloaded under the earlier name too
+#else
+        for(std::string prefix:{ZipPrefix}) {
+#endif
+            if(name.size()<=prefix.size()+4||lower(name.substr(0,prefix.size()))!=prefix||lower(name.substr(name.size()-4))!=".zip"||!it->is_regular_file(ec))continue;
+            auto version=name.substr(prefix.size(),name.size()-prefix.size()-4);
+            if(!best||versionBefore(bestVersion,version)){best=it->path();bestVersion=version;}
+        }
     }
     return best;
 }

@@ -3,7 +3,7 @@
 inline bool release_ticket_selected=false;
 
 inline bool release_passthrough() {
-    const char* line="Death Stranding co-op: off (no valid launcher session); system DLL pass-through.\n";
+    const char* line="OpenStrand: off (no valid launcher session); system DLL pass-through.\n";
     OutputDebugStringA(line);
     DWORD written;auto err=GetStdHandle(STD_ERROR_HANDLE);
     if(err&&err!=INVALID_HANDLE_VALUE)WriteFile(err,line,DWORD(strlen(line)),&written,nullptr);
@@ -30,7 +30,7 @@ inline bool release_redirect_enabled() {
         auto n=GetEnvironmentVariableW(L"LOCALAPPDATA",local,32768);
         auto e=GetModuleFileNameW(nullptr,exe,32768);
         if(n&&n<32768&&e&&e<32768) {
-            file=std::wstring(local)+L"\\DeathStrandingCoop\\launcher-session.ini";
+            file=std::wstring(local)+L"\\OpenStrand\\launcher-session.ini";
             HANDLE f=CreateFileW(file.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
             if(f!=INVALID_HANDLE_VALUE) {
                 char bytes[16385];DWORD count=0;bool ok=ReadFile(f,bytes,sizeof(bytes),&count,nullptr)!=FALSE;CloseHandle(f);

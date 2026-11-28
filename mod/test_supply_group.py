@@ -1,5 +1,5 @@
 """Materials and repairs on shared structures (group_materials, groupsupply.h) in the fake world through the real server:
-two copies of the real mod (fake.so) with online_server and the notice tokens this test takes from the real coop-world,
+two copies of the real mod (fake.so) with online_server and the notice tokens this test takes from the real openstrand-server,
 each with the same structure in its fake construction table (Ann's own generator; in Bob's game the copy of another
 player's). What Ann puts in reaches Bob's copy as others' materials, once; what Bob puts in reaches hers, which then
 has its next level supplied and queues its level-up (once), and her info log tells her a porter put materials into one

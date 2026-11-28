@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Build the release (co-op mod standard J5, J8). Everything lands in local/release/ (ignored by git):
-#   DeathStrandingCoop-Setup.exe (+ .sha256)        the single-file Setup, the main download: the zip's files embedded,
+#   OpenStrand-Setup.exe (+ .sha256)        the single-file Setup, the main download: the zip's files embedded,
 #                                                    checked against their SHA-256 before they are unpacked
-#   deathstranding-coop-<version>.zip (+ .sha256)    the same files in one top folder, for a manual install or Nexus; its
-#                                                    own DeathStrandingCoop-Setup.exe uses the files beside it
+#   openstrand-<version>.zip (+ .sha256)    the same files in one top folder, for a manual install or Nexus; its
+#                                                    own OpenStrand-Setup.exe uses the files beside it
 #   NEXUS-<version>.txt, PUBLISH-<version>.txt       the copy note for Nexus and the gh release command (never run here)
 #   tools/release.sh                version from `git describe --tags --always --dirty`
 #   tools/release.sh v0.1.0-alpha.1 explicit version (the tag)
@@ -21,7 +21,7 @@ ver="${1:-$(git -C "$here" describe --tags --always --dirty)}"
 if [[ ! "$ver" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]]; then
     echo 'release: the version may contain only letters, digits, dot, underscore, plus or hyphen' >&2; exit 2
 fi
-name="deathstranding-coop-$ver"
+name="openstrand-$ver"
 out="${RELEASE_OUT:-$here/local/release}"
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
 stage="$out/$name"; work="$out/work-$ver"
@@ -37,7 +37,7 @@ sign_files() {
 }
 [ -n "${SIGN_CMD:-}" ] || echo 'release: WARNING: SIGN_CMD is not set, so the exes and dlls are UNSIGNED (Windows SmartScreen will warn players).' >&2
 
-rm -rf "$stage" "$work" "$out/$name.zip" "$out/$name.zip.sha256" "$out/DeathStrandingCoop-Setup.exe" "$out/DeathStrandingCoop-Setup.exe.sha256"
+rm -rf "$stage" "$work" "$out/$name.zip" "$out/$name.zip.sha256" "$out/OpenStrand-Setup.exe" "$out/OpenStrand-Setup.exe.sha256"
 mkdir -p "$work"
 
 # VERSIONINFO for every shipped binary, then everything built (make all) with them linked in.
@@ -47,43 +47,43 @@ res() {   # res <file name> <description> -> object path
     echo "$work/$1-res.o"
 }
 if [ -z "${RELEASE_PREBUILT:-}" ]; then
-    avrt_res=$(res avrt.dll 'Death Stranding Co-op proxy')
-    mod_res=$(res mod.dll 'Death Stranding Co-op mod')
-    world_res=$(res coop-world.exe 'Death Stranding Co-op server')
-    rm -f "$here/redirect/build/avrt.dll" "$here/mod/build/mod.dll" "$here/world/build/coop-world.exe" "$here/launcher/build/deathstranding-coop.exe"
+    avrt_res=$(res avrt.dll 'OpenStrand proxy')
+    mod_res=$(res mod.dll 'OpenStrand mod')
+    world_res=$(res openstrand-server.exe 'OpenStrand server')
+    rm -f "$here/redirect/build/avrt.dll" "$here/mod/build/mod.dll" "$here/world/build/openstrand-server.exe" "$here/launcher/build/openstrand.exe"
     make -C "$here" all COOP_RELEASE=1 VERSION="$ver" AVRT_VERSION_RES="$avrt_res" MOD_VERSION_RES="$mod_res" WORLD_VERSION_RES="$world_res"
-    bin=("$here/launcher/build/deathstranding-coop.exe" "$here/world/build/coop-world.exe" "$here/redirect/build/avrt.dll" "$here/mod/build/mod.dll")
+    bin=("$here/launcher/build/openstrand.exe" "$here/world/build/openstrand-server.exe" "$here/redirect/build/avrt.dll" "$here/mod/build/mod.dll")
 else    # tools/test_release.py only: stand-in binaries from this folder instead of `make all`
-    bin=("$RELEASE_PREBUILT/deathstranding-coop.exe" "$RELEASE_PREBUILT/coop-world.exe" "$RELEASE_PREBUILT/avrt.dll" "$RELEASE_PREBUILT/mod.dll")
+    bin=("$RELEASE_PREBUILT/openstrand.exe" "$RELEASE_PREBUILT/openstrand-server.exe" "$RELEASE_PREBUILT/avrt.dll" "$RELEASE_PREBUILT/mod.dll")
 fi
 
 python3 -B "$here/tools/package.py" stage "$stage" "$ver" "${bin[@]}"
 
 # The zip's Setup: no payload, it starts the scripts beside it.
-python3 -B "$here/tools/versioninfo.py" "$ver" DeathStrandingCoop-Setup.exe 'Death Stranding Co-op Setup' "$work/setup-version.rc"
+python3 -B "$here/tools/versioninfo.py" "$ver" OpenStrand-Setup.exe 'OpenStrand Setup' "$work/setup-version.rc"
 "$WINDRES" "$work/setup-version.rc" -o "$work/setup-version-res.o"
 (cd "$here/dist" && "$WINDRES" installer.rc -o "$work/installer-res.o")
-"$CC" -Os -Wall -Wextra -Werror -Wl,--no-insert-timestamp -mwindows -o "$stage/DeathStrandingCoop-Setup.exe" \
+"$CC" -Os -Wall -Wextra -Werror -Wl,--no-insert-timestamp -mwindows -o "$stage/OpenStrand-Setup.exe" \
     "$here/dist/installer.c" "$work/installer-res.o" "$work/setup-version-res.o" -lshell32
-sign_files "$stage/deathstranding-coop.exe" "$stage/coop-world.exe" "$stage/avrt.dll" "$stage/redirect-data/mod/mod.dll" "$stage/DeathStrandingCoop-Setup.exe"
+sign_files "$stage/openstrand.exe" "$stage/openstrand-server.exe" "$stage/avrt.dll" "$stage/redirect-data/mod/mod.dll" "$stage/OpenStrand-Setup.exe"
 
 # coop-mod.json of the signed bytes; then the single-file Setup with every file of the zip but its own Setup embedded.
 python3 -B "$here/tools/mod_manifest.py" "$ver" "$stage" > "$stage/coop-mod.json"
 mapfile -t args < <(python3 -B "$here/tools/package.py" payload-args "$stage")
 python3 -B "$here/tools/payload.py" pack "$work" "$ver" "${args[@]}"
 "$WINDRES" "$work/setup.rc" -o "$work/setup-res.o"
-"$CC" -Os -Wall -Wextra -Werror -Wl,--no-insert-timestamp -mwindows -o "$out/DeathStrandingCoop-Setup.exe" \
+"$CC" -Os -Wall -Wextra -Werror -Wl,--no-insert-timestamp -mwindows -o "$out/OpenStrand-Setup.exe" \
     "$here/dist/installer.c" "$work/setup-res.o" "$work/setup-version-res.o" -lshell32
-sign_files "$out/DeathStrandingCoop-Setup.exe"
-python3 -B "$here/tools/package.py" sha256 "$out/DeathStrandingCoop-Setup.exe"
+sign_files "$out/OpenStrand-Setup.exe"
+python3 -B "$here/tools/package.py" sha256 "$out/OpenStrand-Setup.exe"
 rm -rf "$work"
 
 python3 -B "$here/tools/package.py" zip "$out" "$name"
 # The test save pack (a separate download; the saves stay outside the repository): only when TEST_SAVES_DIR is set.
-rm -f "$out"/deathstranding-coop-test-saves-*.zip "$out"/deathstranding-coop-test-saves-*.zip.sha256
+rm -f "$out"/openstrand-test-saves-*.zip "$out"/openstrand-test-saves-*.zip.sha256
 if [ -n "${TEST_SAVES_DIR:-}" ]; then VERSION="$ver" sh "$here/tools/build_test_saves.sh" "$out"; fi
 python3 -B "$here/tools/package.py" notes "$out" "$ver"
 python3 -B "$here/tools/check_release_package.py" "$out/$name.zip"
-echo "$out/DeathStrandingCoop-Setup.exe ($(du -h "$out/DeathStrandingCoop-Setup.exe" | cut -f1))"
+echo "$out/OpenStrand-Setup.exe ($(du -h "$out/OpenStrand-Setup.exe" | cut -f1))"
 echo "$out/$name.zip ($(du -h "$out/$name.zip" | cut -f1))"
 echo "$out/PUBLISH-$ver.txt (the gh release command; nothing was published)"

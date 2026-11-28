@@ -195,7 +195,7 @@ class Builder(unittest.TestCase):
 
     def test_pack(self):
         with tempfile.TemporaryDirectory() as d:
-            out = Path(d)/'deathstranding-coop-test-saves-0.1.0-alpha.1.zip'
+            out = Path(d)/'openstrand-test-saves-0.1.0-alpha.1.zip'
             builder.build(source_tree(Path(d)/'src'), out, '0.1.0-alpha.1')
             with zipfile.ZipFile(out) as z:
                 names = z.namelist()
@@ -250,7 +250,7 @@ class Builder(unittest.TestCase):
             env = dict(os.environ, TEST_SAVES_DIR=str(src), VERSION='v0.1.0-alpha.1')
             r = subprocess.run(['sh', str(ROOT/'tools'/'build_test_saves.sh'), str(Path(d)/'out')], env=env, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
-            pack = Path(d)/'out'/'deathstranding-coop-test-saves-0.1.0-alpha.1.zip'
+            pack = Path(d)/'out'/'openstrand-test-saves-0.1.0-alpha.1.zip'
             line = (Path(d)/'out'/(pack.name + '.sha256')).read_text()
             self.assertEqual(line, hashlib.sha256(pack.read_bytes()).hexdigest() + '  ' + pack.name + '\n')
             env['TEST_SAVES_DIR'] = str(ROOT/'tools')   # saves inside the repository: refused

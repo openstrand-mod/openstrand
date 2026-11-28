@@ -5166,8 +5166,8 @@ struct Runtime final:ds::Transport {
         gmtime_r(&t,&utc);
 #endif
         char b[32];std::strftime(b,sizeof b,"%Y%m%d-%H%M%S",&utc);return b;}
-    // The co-op data folder's routes\ (beside logs\: %LOCALAPPDATA%\DeathStrandingCoop for a player, a test copy's own
-    // folder in the lab, $XDG_STATE_HOME/DeathStrandingCoop in the fake world). Never a path from the config.
+    // The co-op data folder's routes\ (beside logs\: %LOCALAPPDATA%\OpenStrand for a player, a test copy's own
+    // folder in the lab, $XDG_STATE_HOME/OpenStrand in the fake world). Never a path from the config.
     // Beside the mod's own files (the mod config's folder, redirect-data\mod): the proxy lets the mod write there; a folder
     // beside the logs is outside it (live 2026-11-18: "routes folder unavailable" in every game).
     std::filesystem::path modFolder;
@@ -5989,7 +5989,7 @@ struct Runtime final:ds::Transport {
             a.showColoured=[this](const mod::colours::Text& t,uint8_t){fakeNotices.push_back(t.text);fakeNoticeColours.push_back(t.rgb);return true;};noticeApi=a;}
 #endif
         if(!noticeApi)return;
-        if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
+        if(noticeTest){noticeTest=false;note(noticeApi->show(u"OpenStrand: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
         if(!config.notices&&!config.strandNotices&&!routeTold&&!jobTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate)return;
 #else

@@ -1,11 +1,11 @@
-"""Group play over real sockets, game-free: the server command line the launcher makes starts the built coop-world
+"""Group play over real sockets, game-free: the server command line the launcher makes starts the built openstrand-server
 with its relay and the host's choice of rules, the sign-in addresses the launcher writes for the host and for a joiner
 are two players there, and stand-in players (mod/swarm.cpp) holding the key and session number of the launcher's mod
 config find each other through it. Then the launcher's side of the server's rules (strand.h) on the same server: the
 policy read, the joiner's choices remembered and sent, his objects listed, offered and withdrawn; and the joins that
 are refused (a wrong key, nobody listening, choices a full server does not take) or go on with defaults (a server
 from before the launcher's API, stood in for by a small HTTP server here). Arguments: the launcher's test program,
-coop-world, coop-swarm."""
+openstrand-server, coop-swarm."""
 import http.client,http.server,json,os,re,socket,subprocess,sys,tempfile,threading
 helper,world,swarm=sys.argv[1:4]
 def check(ok,what):

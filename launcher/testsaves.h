@@ -1,6 +1,6 @@
 #pragma once
 // Test saves: a pack of ready-made co-op saves the player can start from (Saves tab, "Test saves"). The pack is a
-// separate download beside each release (deathstranding-coop-test-saves-<version>.zip), never part of the repository;
+// separate download beside each release (openstrand-test-saves-<version>.zip), never part of the repository;
 // tools/make_test_saves.py builds it. Portable and game-free; the window and the command line only call it.
 //
 // The pack: test-saves.json at its root (schema 1, below) and one folder per set holding checkpoint folders
@@ -24,8 +24,9 @@
 namespace launcher::testsaves {
 inline constexpr const char* Manifest="test-saves.json";
 inline constexpr const char* FolderName="test-saves";                       // <launcher folder>\test-saves\ (extracted)
-inline constexpr const char* ZipPrefix="deathstranding-coop-test-saves-";   // <prefix><version>.zip beside the launcher
-inline constexpr const char* ReleasePage="https://github.com/TommoDotCommo/death-stranding-coop/releases";
+inline constexpr const char* ZipPrefix="openstrand-test-saves-";   // <prefix><version>.zip beside the launcher
+inline constexpr const char* LegacyZipPrefix="deathstranding-coop-test-saves-";   // the same, released under the earlier name
+inline constexpr const char* ReleasePage="https://github.com/openstrand-mod/openstrand/releases";
 inline constexpr size_t ManifestMax=1u<<20,SetsMax=200,FilesMax=64,DescriptionMax=2000;
 
 // A pack that cannot be used as it is (missing pieces, a file that does not match the manifest, a file the manifest
@@ -51,7 +52,7 @@ public:
 // The manifest alone (also what the pack's files are checked against). Throws PackError.
 void parseManifest(const std::string& text,std::string& version,std::vector<Set>& sets);
 // Where the pack is: <launcher folder>\test-saves\ with its manifest, else the newest-version
-// deathstranding-coop-test-saves-*.zip beside the launcher. nullopt: there is none.
+// openstrand-test-saves-*.zip beside the launcher. nullopt: there is none.
 std::optional<std::filesystem::path> find(const std::filesystem::path& launcherFolder);
 // "0.1.0-alpha.10" after "0.1.0-alpha.9": digit runs compare as numbers.
 bool versionBefore(const std::string& a,const std::string& b);

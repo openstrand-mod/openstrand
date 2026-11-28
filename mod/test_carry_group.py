@@ -1,5 +1,5 @@
 """Carrying another player in group play (group_carry; the relay's broadcast mode), in the fake world through the real
-server: three copies of the real mod (fake.so, each with a log folder of its own) and the real coop-world. Ann stands
+server: three copies of the real mod (fake.so, each with a log folder of its own) and the real openstrand-server. Ann stands
 at (10, 20, 30) facing +y, Bob 1 m beside her is down (mod_test_set_vitals), Cee stands 6 m away.
 
 Ann's H: Bob's game agrees and holds his porter at Ann's back (status held_at: 0.35 m behind her, 0.25 m up, as its
@@ -44,7 +44,7 @@ def group_carry(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(11,20,30),2),('Cee',(10,26,30),3)]:
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_carry':True}))
@@ -160,4 +160,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-carry-route.so'),'route'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-carry-route.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-carry-route.so')
-        print('Carrying another player in group play (fake world through coop-world): held at the carrier\'s back, his body drawn there, every end told, nothing for the others; H shared with the hand-over goes to one of them')
+        print('Carrying another player in group play (fake world through openstrand-server): held at the carrier\'s back, his body drawn there, every end told, nothing for the others; H shared with the hand-over goes to one of them')

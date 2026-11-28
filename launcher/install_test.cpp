@@ -1,5 +1,6 @@
 // Game-free oracle of the install core (install.h) in fake game, package and data folders: states, receipts, update,
-// repair, rollback, uninstall keeping foreign and changed files, Steam library parsing. Every protection has a mutant in
+// repair, rollback, uninstall keeping foreign and changed files, the move of the data folder from its earlier name and an
+// install made under it, Steam library parsing. Every protection has a mutant in
 // test_mutants.py that must make this fail ("install oracle:" on stderr, exit 1).
 #include "install.h"
 #include "../world/json.h"
@@ -25,7 +26,7 @@ static const std::string Game="ds.exe of build 13300582";
 static void package(const fs::path& p,const std::string& v,bool extra=false) {
     fs::remove_all(p);
     std::vector<std::pair<std::string,std::string>> files={{"avrt.dll","proxy COOP_REDIRECT_INSTANCE "+v},{"redirect-data/mod/mod.dll","mod "+v},
-        {"deathstranding-coop.exe","launcher "+v},{"coop-world.exe","server "+v},{"README.txt","readme "+v}};
+        {"openstrand.exe","launcher "+v},{"openstrand-server.exe","server "+v},{"README.txt","readme "+v}};
     if(extra)files.push_back({"extra.txt","only in "+v});
     json::Value list=json::Value::array();
     for(auto& [rel,bytes]:files) {
@@ -39,7 +40,7 @@ static void package(const fs::path& p,const std::string& v,bool extra=false) {
     json::Value build=json::Value::object();build.set("name","Steam build 13300582");build.set("sha256",sha256File(p/"build.tmp"));fs::remove(p/"build.tmp");
     json::Value builds=json::Value::array();builds.push(build);
     json::Value game=json::Value::object();game.set("name","DEATH STRANDING DIRECTOR'S CUT");game.set("steam_appid",1850570);game.set("builds",builds);
-    json::Value m=json::Value::object();m.set("schema",1);m.set("id",Id);m.set("name","Death Stranding Co-op");m.set("version",v);m.set("game",game);m.set("files",list);
+    json::Value m=json::Value::object();m.set("schema",1);m.set("id",Id);m.set("name","OpenStrand");m.set("version",v);m.set("game",game);m.set("files",list);
     put(p/"coop-mod.json",m.dump());
 }
 static bool none(){return false;}
@@ -77,7 +78,7 @@ int main(int argc,char** argv) {
         auto r=install(l,none);
         check(r.state==State::UpToDate&&r.installedBy=="setup"&&r.installedVersion=="v1","installed and up to date");
         check(get(game/"avrt.dll")==get(pkg/"avrt.dll")&&get(data/"redirect-data/mod/mod.dll")==get(pkg/"redirect-data/mod/mod.dll"),"the proxy into the game, the mod into the data folder");
-        for(auto f:{"deathstranding-coop.exe","coop-world.exe","avrt.dll","redirect-data/mod/mod.dll","README.txt","extra.txt","coop-mod.json"})
+        for(auto f:{"openstrand.exe","openstrand-server.exe","avrt.dll","redirect-data/mod/mod.dll","README.txt","extra.txt","coop-mod.json"})
             check(get(data/"app"/f)==get(pkg/f)&&fs::exists(data/"app"/(std::string(f)+ReceiptSuffix)),std::string("the launcher's folder with receipts: ")+f);
         for(auto f:{game/"avrt.dll",data/"redirect-data/mod/mod.dll"}){auto rc=readReceipt(f);check(rc.valid&&rc.installed==sha256File(f)&&rc.pending.empty()&&rc.version=="v1","a receipt beside "+f.string());}
         auto now=tree(game);now.erase("avrt.dll");now.erase(std::string("avrt.dll")+ReceiptSuffix);check(now==before,"nothing of the game changed");
@@ -94,7 +95,7 @@ int main(int argc,char** argv) {
         package(pkg,"v2");
         auto s=status(l);check(s.state==State::UpdateAvailable&&s.installedVersion=="v1"&&s.version=="v2","v2 over v1: Update");
         auto r=install(l,none);
-        check(r.state==State::UpToDate&&get(game/"avrt.dll")==get(pkg/"avrt.dll")&&get(data/"app/deathstranding-coop.exe")=="launcher v2","updated");
+        check(r.state==State::UpToDate&&get(game/"avrt.dll")==get(pkg/"avrt.dll")&&get(data/"app/openstrand.exe")=="launcher v2","updated");
         check(!fs::exists(data/"app/extra.txt")&&!fs::exists(data/"app/extra.txt.coop-receipt.json"),"a file the new version does not ship is removed");
         check(get(data/"redirect-data/mod/mod.json")=="{\"role\":\"host\"}"&&get(data/"redirect-data/local/save.bin")=="a co-op save","settings and saves untouched");
         check(!fs::exists(game/"avrt.dll.coop-old")&&!fs::exists(game/"avrt.dll.coop-stage"),"no leftovers");
@@ -102,7 +103,7 @@ int main(int argc,char** argv) {
     {   // an update interrupted after the journal: the receipt names the bytes it was putting there, so it is not a conflict
         auto r=readReceipt(game/"avrt.dll");auto v2=get(game/"avrt.dll");
         put(game/"avrt.dll","proxy COOP_REDIRECT_INSTANCE v1.5");
-        put(game/(std::string("avrt.dll")+ReceiptSuffix),"{\"schema\":1,\"id\":\"death-stranding-coop\",\"version\":\"v2\",\"installed\":\""+r.installed+"\",\"pending\":\""+sha256File(game/"avrt.dll")+"\"}");
+        put(game/(std::string("avrt.dll")+ReceiptSuffix),"{\"schema\":1,\"id\":\"openstrand\",\"version\":\"v2\",\"installed\":\""+r.installed+"\",\"pending\":\""+sha256File(game/"avrt.dll")+"\"}");
         check(status(l).state==State::UpdateAvailable,"a half-finished update reads as Update, not Needs attention");
         check(install(l,none).state==State::UpToDate&&get(game/"avrt.dll")==v2,"and finishes");
     }
@@ -120,7 +121,7 @@ int main(int argc,char** argv) {
         put(game/"AVRT.dll","another mod's avrt");
         auto s=status(l);check(s.state==State::Conflict&&std::string(button(s.state))=="Needs attention","a foreign avrt.dll needs attention");
         auto why=message([&]{install(l,none);});
-        check(why.find("not from the co-op mod")!=std::string::npos&&why.find("cannot load another")!=std::string::npos,"the refusal says why: "+why);
+        check(why.find("not from OpenStrand")!=std::string::npos&&why.find("cannot load another")!=std::string::npos,"the refusal says why: "+why);
         check(get(game/"AVRT.dll")=="another mod's avrt"&&!fs::exists(game/"avrt.dll")&&!fs::exists(data/"redirect-data/mod/mod.dll"),"nothing changed");
         auto u=uninstall(l,none);check(get(game/"AVRT.dll")=="another mod's avrt"&&u.foreign.size()==1&&u.kept.empty(),"uninstall keeps another program's file");
         fs::remove(game/"AVRT.dll");
@@ -160,11 +161,11 @@ int main(int argc,char** argv) {
         auto u=uninstall(l,none);
         chmod((data/"app").c_str(),0755);
         bool said=false;for(auto& k:u.kept)said|=k.find("in use")!=std::string::npos;
-        check(said&&fs::exists(data/"app"/"deathstranding-coop.exe")&&fs::exists(data/"app"/(std::string("deathstranding-coop.exe")+ReceiptSuffix)),"a file that cannot be removed is reported, not counted as removed");
+        check(said&&fs::exists(data/"app"/"openstrand.exe")&&fs::exists(data/"app"/(std::string("openstrand.exe")+ReceiptSuffix)),"a file that cannot be removed is reported, not counted as removed");
         uninstall(l,none);check(!fs::exists(data/"app")&&tree(game)==before,"and goes on the next uninstall");
     }
     {   // a damaged package: refused before anything is written
-        put(pkg/"coop-world.exe","truncated");
+        put(pkg/"openstrand-server.exe","truncated");
         auto why=message([&]{install(l,none);});
         check(why.find("package is damaged")!=std::string::npos&&!fs::exists(data/"app")&&tree(game)==before,"a damaged package is refused: "+why);
         package(pkg,"v2");
@@ -178,6 +179,70 @@ int main(int argc,char** argv) {
         auto m=get(pkg/"coop-mod.json");auto at=m.find("app/README.txt");put(pkg/"coop-mod.json",m.substr(0,at)+"app/../../README.txt"+m.substr(at+14));
         check(code([&]{readManifest(pkg);})==Usage,"a manifest path with .. is refused");
         package(pkg,"v2");
+    }
+    {   // the data folder under the project's earlier name moves to the new one, once, losing nothing
+        using R=Migration::Result;
+        auto local=root/"local",old=local/LegacyDataFolder,now=local/DataFolder;
+        fs::create_directories(local);
+        check(migrateData(local,none).result==R::Nothing&&!fs::exists(now),"no earlier folder: nothing happens");
+        put(old/"launcher.ini","[launcher]\nname=Porter\n");put(old/"player.key","key");put(old/"logs"/"launcher-1.log","log");
+        put(old/"redirect-data"/"local"/"KojimaProductions"/"DeathStrandingDC"/"1"/"profile"/"checkpoint.dat","a co-op save");
+        put(old/"app"/"deathstranding-coop.exe","old launcher");
+        auto was=tree(old);
+        check(migrateData(local,[]{return true;}).result==R::Busy&&tree(old)==was&&!fs::exists(now),"the game or the old launcher running: nothing changed");
+        check(migrateData(local,[]()->bool{throw std::runtime_error("no process list");}).result==R::Busy&&tree(old)==was,"a running check that fails counts as running");
+        auto m=migrateData(local,none);
+        check(m.result==R::Moved&&tree(now)==was&&!fs::exists(old),"moved whole, byte for byte");
+        check(migrateData(local,none).result==R::Nothing&&tree(now)==was,"running it again changes nothing");
+        // Setup's working folder (or a log) made the new folder first: merged entry by entry
+        put(old/"launcher.ini","[launcher]\nname=Old\n");put(old/"setup"/"0.1.0"/"a.txt","old setup");put(old/"logs"/"launcher-0.log","older log");
+        put(old/"redirect-data"/"roaming"/"r.txt","roaming");put(now/"setup"/"0.2.0"/"b.txt","new setup");
+        auto newBefore=tree(now);
+        m=migrateData(local,none);
+        check(m.result==R::Partial&&get(now/"launcher.ini")=="[launcher]\nname=Porter\n"&&get(old/"launcher.ini")=="[launcher]\nname=Old\n","a file both have: the new one stays, the old one is kept where it was");
+        check(get(now/"setup"/"0.1.0"/"a.txt")=="old setup"&&get(now/"setup"/"0.2.0"/"b.txt")=="new setup"&&get(now/"logs"/"launcher-0.log")=="older log"&&get(now/"logs"/"launcher-1.log")=="log","folders both have are merged");
+        check(get(now/"redirect-data"/"roaming"/"r.txt")=="roaming"&&get(now/"redirect-data"/"local"/"KojimaProductions"/"DeathStrandingDC"/"1"/"profile"/"checkpoint.dat")=="a co-op save","saves merged in, none lost");
+        check(m.kept.size()==1&&m.kept[0].rfind("launcher.ini",0)==0&&m.message.find("launcher.ini")!=std::string::npos,"what stayed is said: "+m.message);
+        check(tree(old)==std::map<std::string,std::string>{{"launcher.ini","[launcher]\nname=Old\n"}},"the old folder keeps only what stayed, nothing else");
+        auto after=tree(now);
+        check(migrateData(local,none).result==R::Partial&&tree(now)==after&&get(old/"launcher.ini")=="[launcher]\nname=Old\n","again: nothing changed, nothing lost");
+        fs::remove(old/"launcher.ini");
+        check(migrateData(local,none).result==R::Merged&&!fs::exists(old)&&tree(now)==after,"once the player removed it, the empty old folder goes");
+        (void)newBefore;
+        if(geteuid()!=0) {   // an entry Windows will not move (in use): kept, said, the rest moved
+            put(old/"locked"/"f.txt","in use");put(old/"free.txt","free");chmod((old/"locked").c_str(),0555);
+            m=migrateData(local,none);
+            chmod((old/"locked").c_str(),0755);
+            bool said=false;for(auto& k:m.kept)said|=k=="locked (in use)";
+            check(m.result==R::Partial&&said&&get(old/"locked"/"f.txt")=="in use"&&get(now/"free.txt")=="free","an entry that cannot be moved stays and is said");
+            check(migrateData(local,none).result==R::Merged&&get(now/"locked"/"f.txt")=="in use"&&!fs::exists(old),"and moves on the next start");
+        }
+        // a link is never followed: neither the old folder nor the new one
+        fs::remove_all(local);fs::create_directories(local);
+        put(root/"elsewhere-data"/"launcher.ini","linked");fs::create_directory_symlink(root/"elsewhere-data",old);
+        check(migrateData(local,none).result==R::Refused&&!fs::exists(now)&&fs::is_symlink(old)&&get(root/"elsewhere-data"/"launcher.ini")=="linked","an old folder that is a link: refused, nothing changed");
+        fs::remove(old);put(old/"launcher.ini","real");fs::create_directories(root/"elsewhere-new");fs::create_directory_symlink(root/"elsewhere-new",now);
+        check(migrateData(local,none).result==R::Refused&&fs::is_empty(root/"elsewhere-new")&&get(old/"launcher.ini")=="real","a new folder that is a link: refused, nothing written through it");
+        fs::remove(now);fs::remove_all(local);
+    }
+    {   // an install made under the earlier name (receipts with the earlier id, the launcher and server under their earlier
+        // names): Update replaces it and removes the earlier programs; Uninstall removes all of it
+        auto g=root/"legacy-game",d=root/"legacy-data",p=root/"legacy-pkg";
+        package(p,"v3");put(g/"ds.exe",Game);
+        auto receipted=[&](const fs::path& f,const std::string& bytes){put(f,bytes);
+            put(fs::path(f.string()+ReceiptSuffix),"{\"schema\":1,\"id\":\""+std::string(LegacyId)+"\",\"version\":\"0.1.1-alpha.1\",\"installed\":\""+sha256File(f)+"\",\"pending\":null}\n");};
+        auto old=[&]{receipted(g/"avrt.dll","proxy COOP_REDIRECT_INSTANCE 0.1.1");receipted(d/"redirect-data/mod/mod.dll","mod 0.1.1");
+            receipted(d/"app"/"deathstranding-coop.exe","launcher 0.1.1");receipted(d/"app"/"coop-world.exe","server 0.1.1");receipted(d/"app"/"coop-mod.json","{}");};
+        old();
+        Layout ll{p,g,d,true};
+        auto s=status(ll);check(s.state==State::UpdateAvailable&&s.installedVersion=="0.1.1-alpha.1","an install under the earlier name reads as Update, not Needs attention");
+        check(install(ll,none).state==State::UpToDate&&get(d/"app"/"openstrand.exe")=="launcher v3"&&get(g/"avrt.dll")==get(p/"avrt.dll"),"updated to the new names");
+        check(!fs::exists(d/"app"/"deathstranding-coop.exe")&&!fs::exists(d/"app"/"coop-world.exe")&&!fs::exists(d/"app"/(std::string("coop-world.exe")+ReceiptSuffix)),"the launcher and server under their earlier names are gone");
+        uninstall(ll,none);fs::remove_all(d);fs::remove(g/"avrt.dll");
+        old();
+        auto u=uninstall(ll,none);
+        check(u.kept.empty()&&!fs::exists(g/"avrt.dll")&&!fs::exists(d/"app")&&!fs::exists(d/"redirect-data/mod/mod.dll"),"Uninstall removes an install made under the earlier name");
+        fs::remove_all(g);fs::remove_all(d);fs::remove_all(p);
     }
     {   // Steam libraries
         auto lf=libraryFolders("// comment\n\"LibraryFolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"C:\\\\Program Files (x86)\\\\Steam\"\n\t\t\"apps\" { \"1850570\" \"1\" }\n\t}\n"
@@ -197,5 +262,5 @@ int main(int argc,char** argv) {
         check(findGames({steam},{}).size()==1,"found through the appmanifest alone");
         check(findGames({root/"no steam"},{}).empty(),"no Steam: nothing found");
     }
-    std::cout<<"PASS: install states, receipts beside every file, update, repair, interrupted update, rollback, uninstall keeps foreign and changed files and the co-op data, mod-manager and by-hand installs, Steam libraries\n";
+    std::cout<<"PASS: install states, receipts beside every file, update, repair, interrupted update, rollback, uninstall keeps foreign and changed files and the co-op data, mod-manager and by-hand installs, the data folder and install under the earlier name, Steam libraries\n";
 }

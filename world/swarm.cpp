@@ -36,7 +36,7 @@ struct Item {
     size_t giver=0,winner=0,rival=0;
     std::string ref,handover,lost,locker;
 };
-// The same adapters as coop-world's main: spotted/online/viewer join the relay and world.
+// The same adapters as openstrand-server's main: spotted/online/viewer join the relay and world.
 class Swarm {
 public:
     explicit Swarm(Options o):options(o),random(o.seed),w([this]{return "swarmtoken"+std::to_string(++tokens);}),front(w,"swarm"){

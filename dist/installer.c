@@ -1,30 +1,31 @@
-/* DeathStrandingCoop-Setup.exe: a small windowless entry point; the window is readable PowerShell (installer-gui.ps1) and
- * every file decision is the launcher's (deathstranding-coop.exe --setup ..., launcher/install.cpp). Adapted from the
+/* OpenStrand-Setup.exe: a small windowless entry point; the window is readable PowerShell (installer-gui.ps1) and
+ * every file decision is the launcher's (openstrand.exe --setup ..., launcher/install.cpp). Adapted from the
  * MDK2 co-op Setup.
  *
  * Two forms of the same program (tools/release.sh builds both):
  *  - the single-file Setup (the main download) carries the release files as resource 10, checks them against the SHA-256 in
- *    resource 12, writes them into a fresh folder %LOCALAPPDATA%\DeathStrandingCoop\setup\<version> and starts
+ *    resource 12, writes them into a fresh folder %LOCALAPPDATA%\OpenStrand\setup\<version> and starts
  *    installer-gui.ps1 there;
  *  - the copy inside the zip has no payload and starts the scripts beside it. If they are missing (Setup was double-clicked
  *    inside the zip without extracting) it says what to do instead.
  * "Setup.exe /extract <new folder>" writes the payload to a folder and stops: for tests and for anyone who wants to read the
  * scripts first. DS_COOP_SETUP_LOG=<file> makes messages go to that file instead of a message box (tests).
- * Scriptable verbs (co-op mod standard J9), run by deathstranding-coop-setup.ps1 without a window, waiting for it and
+ * Scriptable verbs (co-op mod standard J9), run by openstrand-setup.ps1 without a window, waiting for it and
  * returning its exit code:
  *   Setup.exe status [--json] [<game folder>] | install <game folder> --yes | uninstall <game folder> --yes
  *   exit codes 0 done, 1 failed (including a damaged Setup), 2 usage, 3 unsupported game build, 4 the game is running.
  * Output goes to Setup's own standard output (redirect it: Setup.exe status --json > status.json), else to the console of
  * the command prompt it was started from. */
 #include <windows.h>
+#include <tlhelp32.h>
 #include <wchar.h>
 #include <stdio.h>
 #include "setup-core.h"
 
 enum { RES_PAYLOAD = 10, RES_VERSION = 11, RES_SHA256 = 12 };
 enum { EXIT_OK = 0, EXIT_FAIL = 1, EXIT_USAGE = 2, EXIT_DAMAGED = 3, EXIT_UNSAFE = 4, EXIT_NO_FILES = 5 };
-#define TITLE L"Death Stranding Co-op Setup"
-#define VERBS L"deathstranding-coop-setup.ps1"
+#define TITLE L"OpenStrand Setup"
+#define VERBS L"openstrand-setup.ps1"
 
 static void say(const wchar_t *text)
 {
@@ -57,6 +58,38 @@ static int plain_dir(const wchar_t *path)
     DWORD a = GetFileAttributesW(path);
     if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY)) return 0;
     return !(a & FILE_ATTRIBUTE_REPARSE_POINT);
+}
+
+/* The data folder under the project's earlier name (%LOCALAPPDATA%\DeathStrandingCoop) becomes %LOCALAPPDATA%\OpenStrand
+ * in one step before Setup makes its working folder there, unless the new folder exists already or a program that uses
+ * the old one runs (the game, the earlier launcher, its server). The launcher's own move (launcher/install.cpp
+ * migrateData) does the rest, entry by entry, and says what it could not move. Nothing is ever deleted or replaced. */
+static int earlier_running(void)
+{
+    static const wchar_t *names[] = { L"ds.exe", L"deathstranding-coop.exe", L"coop-world.exe" };
+    PROCESSENTRY32W p;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    int found = 0;
+    size_t i;
+    if (snap == INVALID_HANDLE_VALUE) return 1;
+    p.dwSize = sizeof(p);
+    if (Process32FirstW(snap, &p)) {
+        do {
+            for (i = 0; i < sizeof(names) / sizeof(*names); i++) if (!_wcsicmp(p.szExeFile, names[i])) found = 1;
+        } while (!found && Process32NextW(snap, &p));
+    }
+    CloseHandle(snap);
+    return found;
+}
+
+static void move_earlier(const wchar_t *local)
+{
+    wchar_t old[MAX_PATH], now[MAX_PATH];
+    if (wcslen(local) + 32 >= MAX_PATH) return;
+    swprintf(old, MAX_PATH, L"%ls\\DeathStrandingCoop", local);
+    swprintf(now, MAX_PATH, L"%ls\\OpenStrand", local);
+    if (!plain_dir(old) || GetFileAttributesW(now) != INVALID_FILE_ATTRIBUTES || earlier_running()) return;
+    MoveFileExW(old, now, 0);     /* no MOVEFILE_REPLACE_EXISTING: never over anything; in use: left to the launcher */
 }
 
 static int ensure_dir(const wchar_t *path)
@@ -137,7 +170,7 @@ static void start_gui(const wchar_t *dir, int *code)   /* the Setup exe's own pa
     CloseHandle(process.hProcess);
 }
 
-/* A verb: deathstranding-coop-setup.ps1 in dir with the arguments as given; the exit code is the script's. */
+/* A verb: openstrand-setup.ps1 in dir with the arguments as given; the exit code is the script's. */
 static int run_verb(const wchar_t *dir, int argc, wchar_t **argv)
 {
     wchar_t powershell[MAX_PATH], cmd[4096];
@@ -202,7 +235,7 @@ static int exists(const wchar_t *dir, const wchar_t *name)
 
 static int run_beside(const wchar_t *self, int argc, wchar_t **argv)
 {
-    static const wchar_t *need[] = { L"installer-gui.ps1", VERBS, L"install-state.ps1", L"deathstranding-coop.exe",
+    static const wchar_t *need[] = { L"installer-gui.ps1", VERBS, L"install-state.ps1", L"openstrand.exe",
                                      L"avrt.dll", L"redirect-data\\mod\\mod.dll", L"coop-mod.json" };
     wchar_t dir[MAX_PATH], temp[MAX_PATH], longself[MAX_PATH], longtemp[MAX_PATH], *end;
     size_t i;
@@ -217,7 +250,7 @@ static int run_beside(const wchar_t *self, int argc, wchar_t **argv)
     if (GetTempPathW(MAX_PATH, temp)) { wcscpy(longtemp, temp); GetLongPathNameW(temp, longtemp, MAX_PATH); } else longtemp[0] = 0;
     if (missing || (longtemp[0] && sc_run_from_zip(longself, longtemp))) {
         say(L"Setup cannot find the files that belong with it.\n\nExtract the whole zip first (right-click the zip, Extract All, "
-            L"then open the extracted folder), or download the single DeathStrandingCoop-Setup.exe from the release page: "
+            L"then open the extracted folder), or download the single OpenStrand-Setup.exe from the release page: "
             L"that one needs no extracting.");
         return is_verb(argc, argv) ? EXIT_FAIL : EXIT_NO_FILES;
     }
@@ -235,7 +268,7 @@ static int run_payload(const wchar_t *explicit_leaf, int argc, wchar_t **argv)
     wchar_t leaf[MAX_PATH], version[64];
     size_t i;
     if (code == EXIT_DAMAGED) {
-        say(L"This Setup file is damaged (its contents do not match their checksum). Download DeathStrandingCoop-Setup.exe again.");
+        say(L"This Setup file is damaged (its contents do not match their checksum). Download OpenStrand-Setup.exe again.");
         return is_verb(argc, argv) ? EXIT_FAIL : code;
     }
     if (code) return is_verb(argc, argv) ? EXIT_FAIL : code;
@@ -259,10 +292,11 @@ static int run_payload(const wchar_t *explicit_leaf, int argc, wchar_t **argv)
         int n;
         if (!GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH - 120) || !base[0]) { say(L"Setup could not find your user profile folder (LOCALAPPDATA)."); return EXIT_FAIL; }
         if (!plain_dir(base)) { say(L"Your user profile folder is not a normal folder; Setup stopped."); return EXIT_UNSAFE; }
-        wcscat(base, L"\\DeathStrandingCoop");
-        if (!ensure_dir(base)) { say(L"Setup stopped: the DeathStrandingCoop folder in your profile is a link or cannot be created."); return EXIT_UNSAFE; }
+        move_earlier(base);
+        wcscat(base, L"\\OpenStrand");
+        if (!ensure_dir(base)) { say(L"Setup stopped: the OpenStrand folder in your profile is a link or cannot be created."); return EXIT_UNSAFE; }
         wcscat(base, L"\\setup");
-        if (!ensure_dir(base)) { say(L"Setup stopped: the DeathStrandingCoop\\setup folder in your profile is a link or cannot be created."); return EXIT_UNSAFE; }
+        if (!ensure_dir(base)) { say(L"Setup stopped: the OpenStrand\\setup folder in your profile is a link or cannot be created."); return EXIT_UNSAFE; }
         /* a fresh folder every run: exclusive create, so nothing already there is ever reused or overwritten */
         for (n = 1; n < 100; n++) {
             if (n == 1) swprintf(leaf, MAX_PATH, L"%ls\\%ls", base, version);
@@ -270,7 +304,7 @@ static int run_payload(const wchar_t *explicit_leaf, int argc, wchar_t **argv)
             if (CreateDirectoryW(leaf, NULL)) break;
             if (GetLastError() != ERROR_ALREADY_EXISTS) { say(L"Setup could not create its working folder in your profile."); return EXIT_FAIL; }
         }
-        if (n >= 100) { say(L"Setup found too many old working folders in %LOCALAPPDATA%\\DeathStrandingCoop\\setup. Delete them and try again."); return EXIT_FAIL; }
+        if (n >= 100) { say(L"Setup found too many old working folders in %LOCALAPPDATA%\\OpenStrand\\setup. Delete them and try again."); return EXIT_FAIL; }
     }
     code = write_files(leaf, files, count);
     if (code) { say(L"Setup could not unpack its files into your profile folder."); return is_verb(argc, argv) ? EXIT_FAIL : code; }

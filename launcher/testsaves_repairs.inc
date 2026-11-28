@@ -1,4 +1,4 @@
-// tools/pack_repairs.py deathstranding-coop-test-saves-0.1.0-alpha.1.zip (as released) against the same sources rebuilt: 36 checkpoint(s).
+// tools/pack_repairs.py deathstranding-coop-test-saves-0.1.0-alpha.1.zip (as released, under the project's earlier name) against the same sources rebuilt: 36 checkpoint(s).
 {"ccc2407569e3bfe15b75d7a587c21aaddd30d5abf4714e8a7fe43cbf895166bf","9c8aacd81c7a3cdd8bf3417468605db50e8aed9eea542586e870648b1626598f","56",1274555},   // complete-100/quicksave9/checkpoint.dat
 {"fd02fe6d3250e8a4c52cc81c0a00cccd443a1772a2971abca1b83ff1aa7d0dcc","79de16c2278f4507ed5e66805f55182bdc6eedb5598385e04ff6c79e3903b72e","41e883",1463820},   // complete-100/autosave0/checkpoint.dat
 {"c7956ba4a6c6f0761cfd42075717b35455732808ab333fd4004a7131db54f00a","e2cdcc5efb55e6f8705f01affdfa41893fdea7dcd0302849a0ec33d3f1c5173e","dc705055c9ad",1473819},   // complete-100/autosave1/checkpoint.dat

@@ -8,7 +8,7 @@ collection"), never by his own id: his game sets objects of its own player that 
 server Ann's game is handed his too. Then the same run against a server built with MUTANT_COLLECTION_CREATOR_SELF
 (the games told that he built them) must fail.
 
-  python3 test_collections.py COOP-WORLD"""
+  python3 test_collections.py OPENSTRAND-SERVER"""
 import http.client,json,os,socket,struct,subprocess,sys,tempfile,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
@@ -27,7 +27,7 @@ class Server:
                                 stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         for _ in range(4):
             if 'listening' in self.p.stdout.readline():break
-        else:raise AssertionError('coop-world did not start')
+        else:raise AssertionError('openstrand-server did not start')
     def stop(self):self.p.kill();self.p.wait()
     def call(self,method,path,body=None,headers=None):
         h=http.client.HTTPConnection('127.0.0.1',self.port,timeout=10)
@@ -100,7 +100,7 @@ if __name__=='__main__':
     run(exe)
     # The mutant: a server that tells the games the importer built them (so his game is not handed them) must fail.
     with tempfile.TemporaryDirectory(prefix='ds-collections-mutant-') as d:
-        mutant=os.path.join(d,'coop-world-creator-self')
+        mutant=os.path.join(d,'openstrand-server-creator-self')
         mono=[str(ROOT/'../vendor/monocypher'/f) for f in ('monocypher.c','monocypher-ed25519.c')]
         subprocess.run(['g++','-std=c++17','-O1','-pthread','-DMUTANT_COLLECTION_CREATOR_SELF',
                         *[str(ROOT/f) for f in ('main.cpp','front.cpp','travel.cpp','dashboard.cpp','api.cpp','link_events.cpp','link.cpp','world.cpp','stats.cpp','collections.cpp','collection.cpp','relay.cpp','voice.cpp','identity.cpp','signatures.cpp','challenges.cpp','jobs.cpp','job_document.cpp','../mod/jobs.cpp','../mod/route.cpp')],*mono,'-o',mutant],check=True)

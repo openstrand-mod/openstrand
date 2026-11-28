@@ -3,7 +3,7 @@
 and VERSIONINFO with the release version, the Setup scripts equal to dist/, coop-mod.json against the zip (with the
 pinned ds.exe build), and the single-file Setup whose embedded payload passes its SHA-256 and equals the zip.
 
-  check_release_package.py <zip>     the zip and DeathStrandingCoop-Setup.exe beside it (with their .sha256 files)
+  check_release_package.py <zip>     the zip and OpenStrand-Setup.exe beside it (with their .sha256 files)
 """
 import hashlib
 from pathlib import Path
@@ -37,8 +37,8 @@ def check_pe(data, version, name):
 
 def check(archive):
     archive = Path(archive)
-    assert archive.name.startswith('deathstranding-coop-') and archive.name.endswith('.zip'), 'not a release zip name'
-    version = archive.name[len('deathstranding-coop-'):-len('.zip')]
+    assert archive.name.startswith('openstrand-') and archive.name.endswith('.zip'), 'not a release zip name'
+    version = archive.name[len('openstrand-'):-len('.zip')]
     top = archive.name[:-len('.zip')] + '/'
     check_sha256(archive)
     with zipfile.ZipFile(archive) as z:
@@ -48,7 +48,7 @@ def check(archive):
         check_pe(members[name], version, name)
     for name in package.SCRIPTS:
         assert members[name] == package.crlf((ROOT / 'dist' / name).read_text(encoding='utf-8')).encode('utf-8'), 'stale Setup script: ' + name
-    assert ('Death Stranding Co-op %s' % version).encode() in members['README.txt'], 'README.txt does not name the version'
+    assert ('OpenStrand %s' % version).encode() in members['README.txt'], 'README.txt does not name the version'
     assert payload.read_exe_bytes(members[package.SETUP]) is None, 'the zip\'s Setup must not carry a payload (it uses the files beside it)'
     mod_manifest.check(archive)
     setup = archive.with_name(package.SETUP)

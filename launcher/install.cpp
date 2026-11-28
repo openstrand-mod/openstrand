@@ -64,7 +64,7 @@ std::string receiptText(const std::string& version,const std::string& installed,
 }
 void replaceFile(const fs::path& from,const fs::path& to) {
 #ifdef _WIN32
-    if(!MoveFileExW(from.c_str(),to.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))throw Error("Windows could not replace "+to.u8string()+". Close the co-op launcher and the game, then try again.");
+    if(!MoveFileExW(from.c_str(),to.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))throw Error("Windows could not replace "+to.u8string()+". Close the OpenStrand launcher and the game, then try again.");
 #else
     fs::rename(from,to);
 #endif
@@ -107,7 +107,13 @@ Receipt readReceipt(const fs::path& target) {
     try {
         auto v=json::parse(slurp(p));
         r.version=v.get("version").string();r.installed=v.get("installed").string();r.pending=v.get("pending").string();
-        r.valid=v.get("schema").integer()==1&&v.get("id").string()==Id&&(r.installed.empty()||hex64(r.installed))&&(r.pending.empty()||hex64(r.pending))&&!(r.installed.empty()&&r.pending.empty());
+        auto id=v.get("id").string();
+#ifdef MUTANT_INSTALL_LEGACY_RECEIPT_REFUSED
+        bool ours=id==Id;
+#else
+        bool ours=id==Id||id==LegacyId;   // an install made under the earlier name is this mod's too
+#endif
+        r.valid=v.get("schema").integer()==1&&ours&&(r.installed.empty()||hex64(r.installed))&&(r.pending.empty()||hex64(r.pending))&&!(r.installed.empty()&&r.pending.empty());
     }catch(const std::exception&){r.valid=false;}
 #ifdef MUTANT_INSTALL_RECEIPT_IGNORES_PENDING
     r.pending.clear();
@@ -188,12 +194,12 @@ std::string problem(const Item& i) {
     switch(i.state) {
     case File::Missing:return i.path+": missing";
     case File::Outdated:return i.path+": an earlier version (Update replaces it)";
-    case File::Ours:return i.path+": an earlier co-op version without a receipt (Update replaces it)";
+    case File::Ours:return i.path+": an earlier OpenStrand version without a receipt (Update replaces it)";
     case File::Adoptable:return i.path+": installed without Setup (Repair lets Setup look after it)";
     case File::Modified:return i.path+": changed since Setup installed it, so Setup leaves it alone. Delete it (and "+i.target.filename().u8string()+ReceiptSuffix+") to repair";
-    case File::Foreign:return i.root=="game"?"The game folder already has an "+i.target.filename().u8string()+" that is not from the co-op mod (another mod's file?). "
-        "The co-op proxy cannot load another "+i.target.filename().u8string()+" after itself, so Setup changes nothing. Remove or rename that file (or uninstall the other mod), then run Setup again."
-        :i.path+": not the co-op mod's file; Setup leaves it alone";
+    case File::Foreign:return i.root=="game"?"The game folder already has an "+i.target.filename().u8string()+" that is not from OpenStrand (another mod's file?). "
+        "The OpenStrand proxy cannot load another "+i.target.filename().u8string()+" after itself, so Setup changes nothing. Remove or rename that file (or uninstall the other mod), then run Setup again."
+        :i.path+": not OpenStrand's file; Setup leaves it alone";
     default:return {};
     }
 }
@@ -207,7 +213,7 @@ Report status(const Layout& l) {
 #ifndef MUTANT_INSTALL_NO_BUILD_CHECK
     if(!m.builds.empty()&&std::find(m.builds.begin(),m.builds.end(),r.gameSha256)==m.builds.end()) {
         r.state=State::UnsupportedBuild;r.build="unsupported";
-        r.problems.push_back("This game build is not the one the co-op mod supports (Steam Director's Cut build 13300582), so co-op would stay off. "
+        r.problems.push_back("This game build is not the one OpenStrand supports (Steam Director's Cut build 13300582), so co-op would stay off. "
                              "Verify the game's files in Steam (Properties, Installed Files) and opt out of betas, then run Setup again.");
         return r;
     }
@@ -327,7 +333,7 @@ Removed uninstall(const Layout& l,const std::function<bool()>& running) {
     // A file Windows will not delete (the launcher or the game still running) is reported, never counted as removed.
     auto drop=[&](const fs::path& target,const std::string& name) {
 #ifndef MUTANT_INSTALL_UNINSTALL_IGNORES_FAILURE
-        if(!removeFile(target)&&present(target)){out.kept.push_back(name+" (in use: close the co-op launcher and the game, then uninstall again)");return;}
+        if(!removeFile(target)&&present(target)){out.kept.push_back(name+" (in use: close the OpenStrand launcher and the game, then uninstall again)");return;}
 #else
         removeFile(target);
 #endif
@@ -367,6 +373,94 @@ Removed uninstall(const Layout& l,const std::function<bool()>& running) {
         std::error_code e;if(fs::is_directory(l.data/"app",e)&&fs::is_empty(l.data/"app",e))fs::remove(l.data/"app",e);
     }
     return out;
+}
+
+// ---- The data folder's earlier name ----
+namespace {
+bool reparse(const fs::path& p) {   // a symbolic link, junction or other reparse point
+#ifdef _WIN32
+    auto a=GetFileAttributesW(p.c_str());return a!=INVALID_FILE_ATTRIBUTES&&(a&FILE_ATTRIBUTE_REPARSE_POINT);
+#else
+    std::error_code ec;return fs::is_symlink(fs::symlink_status(p,ec));
+#endif
+}
+bool plainDir(const fs::path& p){std::error_code ec;return !reparse(p)&&fs::is_directory(fs::symlink_status(p,ec));}
+// `from` to `to` when nothing is at `to`; never replaces anything.
+bool moveNew(const fs::path& from,const fs::path& to) {
+#ifdef _WIN32
+    return MoveFileExW(from.c_str(),to.c_str(),0)!=0;   // without MOVEFILE_REPLACE_EXISTING it fails when `to` exists
+#else
+    if(present(to))return false;
+    std::error_code ec;fs::rename(from,to,ec);return !ec;
+#endif
+}
+void merge(const fs::path& from,const fs::path& to,const std::string& rel,Migration& m) {
+    std::vector<fs::path> entries;std::error_code ec;
+    for(fs::directory_iterator it(from,ec),end;!ec&&it!=end;it.increment(ec))entries.push_back(it->path());
+    if(ec){m.kept.push_back((rel.empty()?std::string("."):rel)+" (cannot be read)");return;}
+    std::sort(entries.begin(),entries.end());
+    for(auto& e:entries) {
+        auto name=e.filename();auto r=(rel.empty()?std::string():rel+"/")+name.u8string();auto target=to/name;
+        if(!present(target)){if(moveNew(e,target))m.moved.push_back(r);else m.kept.push_back(r+" (in use)");continue;}
+#ifndef MUTANT_INSTALL_MIGRATE_NO_RECURSE
+        if(plainDir(e)&&plainDir(target)){merge(e,target,r,m);continue;}
+#endif
+#ifdef MUTANT_INSTALL_MIGRATE_OVERWRITES
+        {std::error_code x;fs::remove_all(target,x);if(moveNew(e,target)){m.moved.push_back(r);continue;}}
+#endif
+        m.kept.push_back(r+" (OpenStrand already has one)");
+    }
+}
+// Empty folders below `d`, and `d` itself, removed deepest first; a folder with anything in it stays.
+void prune(const fs::path& d) {
+    std::vector<fs::path> dirs;std::error_code ec;
+    for(fs::recursive_directory_iterator it(d,fs::directory_options::none,ec),end;!ec&&it!=end;it.increment(ec))if(plainDir(it->path()))dirs.push_back(it->path());
+    std::sort(dirs.begin(),dirs.end(),[](const fs::path& a,const fs::path& b){return a.u8string().size()>b.u8string().size();});
+    dirs.push_back(d);
+    for(auto& x:dirs){std::error_code e;if(fs::is_empty(x,e)&&!e)fs::remove(x,e);}
+}
+}
+
+Migration migrateData(const fs::path& local,const std::function<bool()>& running) {
+    Migration m;using R=Migration::Result;
+    auto old=local/LegacyDataFolder,now=local/DataFolder;
+    if(!present(old))return m;
+    const std::string from="%LOCALAPPDATA%\\"+std::string(LegacyDataFolder),to="%LOCALAPPDATA%\\"+std::string(DataFolder);
+#ifndef MUTANT_INSTALL_MIGRATE_FOLLOWS_LINKS
+    if(!plainDir(old)||(present(now)&&!plainDir(now))) {
+        m.result=R::Refused;
+        m.message=from+" or "+to+" is a link or not a folder, so OpenStrand moved nothing. Move the co-op saves and settings to "+to+" by hand.";
+        return m;
+    }
+#endif
+    bool busy=false;
+#ifndef MUTANT_INSTALL_MIGRATE_IGNORES_RUNNING
+    try{busy=running&&running();}catch(...){busy=true;}
+#else
+    (void)running;
+#endif
+    const std::string close="OpenStrand moves the co-op saves and settings from "+from+" to "+to+" (the project's new name) "
+        "and cannot while the game, the earlier co-op launcher or its server is running. Close them (in Task Manager: ds.exe, "
+        "deathstranding-coop.exe, coop-world.exe), then start OpenStrand again. Nothing was changed.";
+    if(busy){m.result=R::Busy;m.message=close;return m;}
+    if(!present(now)) {
+        if(!moveNew(old,now)){m.result=R::Busy;m.message=close;return m;}
+        m.result=R::Moved;m.moved.push_back(".");
+        m.message="The co-op saves, settings and logs moved from "+from+" to "+to+".";
+        return m;
+    }
+    merge(old,now,"",m);
+    prune(old);
+#ifdef MUTANT_INSTALL_MIGRATE_DROPS_OLD
+    {std::error_code ec;fs::remove_all(old,ec);}
+#endif
+    m.result=present(old)?R::Partial:R::Merged;
+    m.message="The co-op saves, settings and logs moved from "+from+" to "+to+".";
+    if(m.result==R::Partial) {
+        m.message+=" These stayed in "+from+" and nothing was deleted; compare them with "+to+" and keep what you need:";
+        for(auto& k:m.kept)m.message+="\n  "+k;
+    }
+    return m;
 }
 
 // ---- Steam libraries ----

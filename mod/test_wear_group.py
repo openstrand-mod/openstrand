@@ -1,5 +1,5 @@
 """Timefall wear kept in step on shared structures (group_wear, groupwear.h) in the fake world through the real server:
-two copies of the real mod (fake.so) with online_server and the notice tokens this test takes from the real coop-world,
+two copies of the real mod (fake.so) with online_server and the notice tokens this test takes from the real openstrand-server,
 each with the same structure in its fake construction table (Ann's own generator; in Bob's game the copy of another
 player's). Ann's wears: Bob's copy follows hers. Bob's wears faster: it is set back to hers, and hers never follows his.
 A difference below the threshold (2% of its most durability) is left alone. A server whose rules say nobody builds:

@@ -1,6 +1,6 @@
 """Lost cargo notices (lostcargo.h) in the fake world through the real server: the real mod (fake.so: fake game memory,
 the game's info log recorded) in a group config with online_server, lost_cargo_notices and the notice token this test
-takes from the real coop-world, while the test is the players' games: Ann's game sends what she lost (addMissions),
+takes from the real openstrand-server, while the test is the players' games: Ann's game sends what she lost (addMissions),
 Bob's game is handed it (findMissions) and delivers it (setMissionProgress). Checked from Ann's game's status (the lines
 its info log took): nothing for a delivery made before her game started; Bob's delivery after it told once, in the right
 words; nothing for a delivery of another player's lost cargo. Without lost_cargo_notices: no line and no read of
@@ -30,7 +30,7 @@ def deliver(server,session,mission):
         status,now=server.call('POST','/gate/e/setMissionProgress',{'cr':mission['cr'],'id':mission['id'],'pr':state,'bgs':[],'did':7,'qid':100},{'Authorization':'Bearer '+session})
         oracle(status==200 and now['pr']==state,now)
 class LostServer(Server):
-    """The real coop-world as test_strand_notices has it, under the friends rules (everyone's lost cargo shared)."""
+    """The real openstrand-server as test_strand_notices has it, under the friends rules (everyone's lost cargo shared)."""
     def __init__(self,world,folder,port):
         self.world,self.folder,self.port=world,Path(folder),port
         self.data,self.trace=self.folder/'world.json',self.folder/'calls.log'
@@ -85,4 +85,4 @@ if __name__=='__main__':
             assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED '+build,r.returncode,r.stderr[-800:])
             return build
         for build in mutants.parallel(one,MUTANTS):print('KILLED '+build)
-        print('lost cargo notices (fake world through coop-world): a delivery told once in words, nothing from before the game, nothing of others, nothing and no read when off passed')
+        print('lost cargo notices (fake world through openstrand-server): a delivery told once in words, nothing from before the game, nothing of others, nothing and no read when off passed')
