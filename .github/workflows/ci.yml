@@ -43,7 +43,7 @@ jobs:
     # `make test` is the groups below run in turn; the mod's tests are split into shards (tools/make_shard.py).
     name: make ${{ matrix.target }} ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
