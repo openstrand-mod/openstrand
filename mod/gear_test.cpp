@@ -407,13 +407,17 @@ int main(){
          auto w=worn(nodes,Image);CHECK(w.size()==2&&w[1].helper==helperHash(BootsTag));
          auto pf=planFor(nodes,Image,w);CHECK(pf.size()==2&&pf[1].helper==BootsTag);   // the wire set brings it to another porter
          // Made on the body: attached with the tag (the native attach re-parents it with no helper), dressed like its source.
-         World bw;unsigned dresses=0;uint64_t dressedSource=0;auto api=bw.api();
+         World bw;unsigned dresses=0,wears=0,wearOthers=0;uint64_t dressedSource=0;auto api=bw.api();
          api.dress=[&](uint64_t copy,uint64_t source){if(bw.made.count(copy)&&bw.made[copy].helper==BootsTag){dressedSource=source;++dresses;return true;}return false;};
+         api.wearBoots=[&](uint64_t copy){if(bw.made.count(copy)&&bw.made[copy].helper==BootsTag)++wears;else ++wearOthers;return true;};
          lines.clear();Mirror bm(api,[](const std::string& x){lines.push_back(x);});
          mod::puppet::Transform t{};const uint64_t body=0x65000000;auto get=[&]{return pl;};
          for(unsigned i=0;i<Mirror::CheckEvery*(Mirror::StableChecks+4);++i)bm.tick(body,b.porter,get,t,true);
          CHECK(bw.live()==2&&bw.parentOf(BootsTag)==body&&dresses>=1&&dressedSource==b.boots);
-         unsigned said=0;for(auto& l:lines)said+=l.find("GEAR boots:")!=std::string::npos;CHECK(said==1);
+         // Set up to draw like the porter's boots: once, the boots only.
+         CHECK(wears==1&&wearOthers==0);
+         unsigned said=0,drawn=0;for(auto& l:lines){said+=l.find("GEAR boots: a copy")!=std::string::npos;drawn+=l.find("GEAR boots: drawn")!=std::string::npos;}
+         CHECK(said==1&&drawn==1);
          // Hidden with the body, removed with it.
          bm.tick(body,b.porter,get,t,false);CHECK(bw.byHelper(BootsTag)&&!bw.byHelper(BootsTag)->visible);
          bm.tick(0,b.porter,get,t,true);CHECK(bw.live()==0);}
@@ -424,6 +428,15 @@ int main(){
         {Boots b;b.m.put(b.inv,Image+0x1234);CHECK(bootsEntity(b.m.sampler,b.porter)==0);}
         {Boots b;b.m.put<uint64_t>(b.porter+PorterInventory,0);CHECK(bootsEntity(b.m.sampler,b.porter)==0&&snapshot(b.m.sampler,b.porter).size()==2);}
         {Boots b(false);auto nodes=snapshot(b.m.sampler,b.porter);CHECK(bootsEntity(b.m.sampler,b.porter)==b.boots&&plan(nodes,Image).size()==1);}   // hidden: not copied
+        // The render flags the inventory init gives the porter's boots, from the copy's flags read live (2026-11-29).
+        CHECK(BootsRenderBits(0x57c3300)==0x5723300&&BootsRenderBits(0x5723300)==0x5723300&&BootsRenderBits(0)==0x120000);
+        // A refused set-up is said, and the copy is still made and kept.
+        {Boots b;auto nodes=snapshot(b.m.sampler,b.porter);auto pl=plan(nodes,Image);World bw;auto api=bw.api();
+         api.wearBoots=[](uint64_t){return false;};lines.clear();Mirror bm(api,[](const std::string& x){lines.push_back(x);});
+         mod::puppet::Transform t{};auto get=[&]{return pl;};
+         for(unsigned i=0;i<Mirror::CheckEvery*(Mirror::StableChecks+4);++i)bm.tick(0x65000000,b.porter,get,t,true);
+         unsigned refused=0;for(auto& l:lines)refused+=l.find("GEAR boots: render set-up refused")!=std::string::npos;
+         CHECK(bw.live()==2&&refused==1);}
     }
     if(failures)return 1;
     std::puts("gear tests passed");

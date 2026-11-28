@@ -76,7 +76,24 @@ struct Api {
     // entity exists, so a copy made from the entity resource can stay bare). True when the game was asked to dress it; a
     // piece that needs nothing, or cannot be dressed yet, returns false. Never throws for a refusal.
     std::function<bool(uint64_t copy,uint64_t source)> dress;
+    // Optional. Set a boots copy up the way the porter's inventory sets up the porter's boots after it hangs them on the
+    // porter (BootsRenderBits below, then the art-parts shader variable BootsShaderVariable = 1.0). True when done.
+    std::function<bool(uint64_t copy)> wearBoots;
 };
+// The porter's inventory init (27c0d66..27c0e94, build 13300582), right after it re-parents the boots entity onto the
+// porter: shader variable 0x42a726aa = 1.0 on the entity's ArtPartsShaderVariableComponent (made by 22b03c0 when the
+// art parts have none at +f0; set by 22bd420 with mode 1, index -1), then on the entity's render node (entity+60) the
+// flags at +38 lose 0xc0000 and gain 0x120000, pushed to the renderer by 1c6b0e0(node+10). A copy made from the entity
+// resource alone keeps the resource's flags and draws nothing (live 2026-11-29: copy 0x57c3300, porter's 0x5723300).
+constexpr uint32_t BootsShaderVariable=0x42a726aa;
+constexpr uint64_t RenderNode=0x60,RenderNodeFlags=0x38,ArtPartsShaderVariables=0xf0,ShaderVariablesArtParts=0x80,ArtPartsVtable=0x3cf2b18;
+constexpr uint32_t BootsRenderBits(uint32_t flags){
+#ifdef MUTANT_GEAR_BOOTS_BITS
+    return flags|0x120000u;
+#else
+    return (flags&~0xc0000u)|0x120000u;
+#endif
+}
 // Makes and keeps the copies on one body. Call tick once per game-thread tick.
 class Mirror {
 public:
