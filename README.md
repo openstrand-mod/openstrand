@@ -1,4 +1,29 @@
-# OpenStrand
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/openstrand-logo-white.png">
+    <img alt="OpenStrand" src="docs/assets/openstrand-logo-dark.png" width="440">
+  </picture>
+</h1>
+
+<p align="center"><b>Co-op and shared-world play for DEATH STRANDING DIRECTOR'S CUT on PC</b></p>
+
+<p align="center">
+  <a href="https://discord.gg/cXVDf3dfSt"><img alt="Discord" src="https://img.shields.io/discord/1576062528205758557?label=discord&logo=discord&logoColor=white&color=5865F2"></a>
+  <a href="https://github.com/openstrand-mod/openstrand/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/openstrand-mod/openstrand?include_prereleases&label=release&color=e0ae45"></a>
+  <a href="https://github.com/openstrand-mod/openstrand/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/openstrand-mod/openstrand/total?label=downloads&color=2ea44f"></a>
+  <a href="https://github.com/openstrand-mod/openstrand/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/openstrand-mod/openstrand?label=stars&color=007ec6"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/openstrand-mod/openstrand?color=007ec6"></a>
+  <br>
+  <img alt="Game: DEATH STRANDING DIRECTOR'S CUT" src="https://img.shields.io/badge/game-DEATH%20STRANDING%20DIRECTOR%27S%20CUT-2f3a44">
+  <img alt="Platform: Windows, Steam" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Steam-2f3a44">
+</p>
+
+<p align="center">
+  <a href="https://github.com/openstrand-mod/openstrand/releases/tag/v0.2.0">Download</a> ·
+  <a href="docs/players/testers.md">Help test</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a> ·
+  <a href="https://discord.gg/cXVDf3dfSt">Discord</a>
+</p>
 
 OpenStrand is a co-op and shared-world mod for DEATH STRANDING DIRECTOR'S CUT on PC (Steam, build 13300582). Players
 who meet in the world see each other and play together, on a server the players run themselves. It is for players,
