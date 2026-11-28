@@ -1,27 +1,60 @@
-# Testing OpenStrand (closed alpha)
+# Testing OpenStrand
 
-For testers of the closed alpha: how to install, join the test server, report a problem, and what is recorded. The
-alpha is unfinished: expect bugs, crashes and features that do not work yet. The project was called Death Stranding
-Co-op until 2026-11; [install.md](install.md#renamed-from-death-stranding-co-op) says what moved.
+How to test OpenStrand: install it, find people to play with, pick a task, report the result and stay safe. For
+anyone who owns DEATH STRANDING DIRECTOR'S CUT on PC; testing is open to the public and needs no invitation. OpenStrand
+is an alpha: expect bugs, crashes and features that do not work yet. The project was called Death Stranding Co-op
+until 2026-11; [install.md](install.md#renamed-from-death-stranding-co-op) says what moved.
 
+- [Test session checklist](#test-session-checklist)
 - [What you need](#what-you-need)
 - [Install](#install)
-- [Join the test server](#join-the-test-server)
+- [Find people to test with](#find-people-to-test-with)
+- [Choose a task](#choose-a-task)
+- [Start a session](#start-a-session)
 - [Keys in the game](#keys-in-the-game)
 - [Test mode](#test-mode)
-- [Test a task](#test-a-task)
-- [Report a problem](#report-a-problem)
+- [Report the result](#report-the-result)
 - [What is recorded](#what-is-recorded)
 - [Other programs inside the game](#other-programs-inside-the-game)
 - [Stay safe](#stay-safe)
 
+## Test session checklist
+
+About 10 minutes, apart from the testing itself.
+
+Before:
+
+1. In the launcher, **About**: note the version. Compare it with the newest on the
+   [Releases page](https://github.com/openstrand-mod/openstrand/releases). If it is older, run the new
+   `OpenStrand-Setup.exe` and choose **Update**. Everyone in a group needs the same version.
+2. Choose one or more tasks in [docs/TASKS.md](../TASKS.md) and write down their titles
+   ([Choose a task](#choose-a-task)).
+3. Agree the task, the time and who hosts with the other players
+   ([Find people to test with](#find-people-to-test-with)).
+4. Read what the task needs: a test save, a server, a second PC.
+
+During:
+
+1. Follow the task's steps. Note what each player sees.
+2. Press **F2** at once when something goes wrong, on every PC that sees it. It marks the moment in the logs.
+
+After:
+
+1. Fill in one [Test result](https://github.com/openstrand-mod/openstrand/issues/new?template=test-result.yml) per
+   task, also when it worked.
+2. For Partly and Fail: **About**, **Send diagnostics** on every PC, look inside each zip, attach them
+   ([Report the result](#report-the-result)).
+3. A real bug gets its own [bug report](https://github.com/openstrand-mod/openstrand/issues/new?template=bug.yml).
+4. Optional: one post for the whole session in the **#test-results** forum on Discord.
+
 ## What you need
 
-- DEATH STRANDING DIRECTOR'S CUT on Steam (Windows), kept up to date by Steam. The launcher checks the game's build
-  and tells you if it is not the supported one.
-- The alpha's files from the link the organiser sent you: `OpenStrand-Setup.exe` (or the zip package) and,
-  optionally, the test saves.
-- The group invite for the test server, a code starting with `DSG-`, sent to you privately.
+- DEATH STRANDING DIRECTOR'S CUT on Steam (Windows, build 13300582, betas: None), kept up to date by Steam. The
+  launcher checks the build and tells you if it is not the supported one.
+- `OpenStrand-Setup.exe` from the [Releases page](https://github.com/openstrand-mod/openstrand/releases) and,
+  optionally, the test saves from the same page.
+- Other players, for almost every task ([Find people to test with](#find-people-to-test-with)). Some tasks need only
+  your own copy of the game, and some need no game at all.
 
 ## Install
 
@@ -34,27 +67,65 @@ Co-op until 2026-11; [install.md](install.md#renamed-from-death-stranding-co-op)
    once in the game (Options, Graphics Settings); the co-op game keeps its own settings.
 
 To remove it, run Setup again and choose **Uninstall**, or use the launcher's **About**, **Remove OpenStrand from the
-game**. Starting the game from Steam then plays without the mod.
+game**. Starting the game from Steam then plays without the mod. Full steps, update and repair:
+[install.md](install.md).
 
-## Join the test server
+## Find people to test with
+
+The project's own server is invite-only and not open to testers. Testers play with friends, on a server one of them
+hosts.
+
+- Ask in the [OpenStrand Discord](https://discord.gg/cXVDf3dfSt), channel **#looking-for-group**: name the task, the
+  part (story or post-story) and your time zone. **#how-to-test** explains the channels.
+- **Two players:** a two-player lobby. One chooses **Play**, **Host a game**, **Open lobby** and sends the `DS-...`
+  invite; the other chooses **Join a friend**, pastes it and **Ready**; the host chooses **Start game**. This links
+  the two PCs directly: each player can see the other's IP address, so use it only with someone you trust.
+- **Two or more players:** a group server. One player hosts it from the launcher, or on a rented machine, and sends
+  the `DSG-...` invite. Hosting from the launcher: **Settings**, **Group server** on, then **Play**, **Host a game**,
+  **Start group server and play**; the host's Windows Firewall must allow the server's port, and players in other
+  homes need a route to the host (a port forwarded on the router, or a VPN). A rented machine avoids this:
+  [group-server.md](../hosting/group-server.md#hosting-from-the-launcher),
+  [rented-server.md](../hosting/rented-server.md).
+- **One PC, one copy of the game:** many tasks need one copy only (see **Needs** in the task list), and you can test
+  them alone.
+
+Use only a group server run by someone you know. The host sees every player's IP address.
+
+## Choose a task
+
+[docs/TASKS.md](../TASKS.md) lists the open work. Each task has a title in bold, its status, what it **needs**, and
+under **Live tests wanted** the steps and the expected result.
+
+- **By part.** The list is grouped as OpenStrand is: **Story mode** (a shared playthrough, where the players
+  progress one story, or side by side, where each keeps their own save and they play together), **Post-story mode** (the
+  Strandbox, jobs, traps, convoys, races and hostile mode), and the foundation under both (the launcher, Setup, the
+  OpenStrand server, the network). **Both parts** collects tasks that apply to either. Terms:
+  [GLOSSARY.md](../GLOSSARY.md#the-two-parts).
+- **By what you have.** **One copy of the game:** you alone. **Two PCs:** two players, each in their own game, on
+  one home network or in different homes. **No game:** reading, research and design, and the tasks of
+  [CONTRIBUTING.md](../../CONTRIBUTING.md).
+- **By test saves.** A task that starts at a place in the story names the test save to use
+  ([test-saves.md](test-saves.md)): launcher **Saves**, **Use this test save**.
+
+Only the live tests are for testers. The Test result form asks for the task id: write the task's title as shown in the
+list. A feature that is not in the list can still be tested; give its name from [STATUS.md](../../STATUS.md).
+
+## Start a session
 
 1. Start **OpenStrand**. In **Play**, set your name. Use a nickname: it is shown over your character.
-2. If the organiser named a test save for the session (for example *Episode 3: Lake Knot distribution centre*),
-   choose it in **Saves**, **Use this test save**, so everyone starts in the same place. Your own co-op saves are
-   kept in a backups folder.
-3. Choose **Join a friend**, paste the `DSG-...` invite and choose **Join group**.
+2. If the task names a test save, choose it in **Saves**, **Use this test save**, so every player starts in the same
+   place. Your own co-op saves are kept in a backups folder.
+3. To join a group server, choose **Join a friend**, paste the `DSG-...` invite and choose **Join group**. For a
+   lobby, follow [Find people to test with](#find-people-to-test-with).
 4. The launcher shows the server's rules and asks two things: whether to share what you build there, and whether the
    server may take the structures already in your save. Choose, then **Join with these choices**. The game starts.
 
-In the game you see the players near you, with their nicknames. Structures other testers build appear in your world
-within a few seconds, once the organiser has accepted them. On a server with public rules you see only the server's
-structures: the ones in your save are hidden while you play there and return when you play without the server.
+In the game you see the players near you, with their nicknames. Structures other players build appear in your world
+within a few seconds, once the server's host has accepted them. On a server with public rules you see only the
+server's structures: the ones in your save are hidden while you play there and return when you play without the
+server.
 
-Use only the test server's `DSG-` invite. Do not use **Host a game** or a `DS-...` invite with people you do not
-know: a two-player lobby connects your PC directly to the other player's, and each of you can see the other's IP
-address. Through the test server, only the server sees your address.
-
-The launcher creates a **player key** on first start (`player.key` in the co-op folder). It identifies you on the
+The launcher creates a **player key** on first start (`player.key` in the co-op folder). It identifies you on a
 server, so nobody else can play or build in your name. Do not share the file. If you lose it, you start as a new
 player.
 
@@ -71,8 +142,8 @@ Where the rules allow it, the game's map shows the other players on the same par
 
 ## Test mode
 
-The test server may run in test mode, so you can try features without gathering materials or resting. The rules
-shown before you join say so, and the game confirms it once in its message feed.
+Test mode lets you try features without gathering materials or resting. A group server's rules show whether it is on,
+and the game confirms it once in its message feed. In your own games: launcher **Settings**, **Test mode (alpha)**.
 
 - **U** puts a set of material crates on the ground two metres behind you: one crate each of chiral crystals,
   metals, ceramics, chemicals, special alloys and resins. Pick them up as any cargo. One set every 5 seconds; at most
@@ -82,31 +153,40 @@ shown before you join say so, and the game confirms it once in its message feed.
   or Esc leaves.
 - Not covered: your vehicle's battery, cargo damage, equipment wear and timefall work as in the normal game.
 
-Test mode changes your co-op save (the crates you pick up stay in it), not your normal saves. To use it in your own
-games: launcher **Settings**, **Test mode (alpha)**.
+Test mode changes your co-op save (the crates you pick up stay in it), not your normal saves.
 
-## Test a task
+## Report the result
 
-The list of open tasks, [docs/TASKS.md](../TASKS.md), names what needs testing, each task with an id. Pick one, try
-it as it describes, and report the result with the
-[test result form](https://github.com/openstrand-mod/openstrand/issues/new?template=test-result.yml): the task id, the
-version, the mode, the players, PCs, network and server, and pass, partly or fail. A pass is as useful as a failure.
-Attach the diagnostics zip (below) for partly and fail. For a whole session rather than one task, use the playtest
-report form.
+**One Test result per task.** Open the
+[Test result form](https://github.com/openstrand-mod/openstrand/issues/new?template=test-result.yml) and give the task,
+the version, the mode, the players and PCs, the network, the server and the result: pass, partly or fail. A pass counts
+as much as a failure: most features have been checked on one PC only, and a pass on a second PC or in another home is
+new information. For a whole session rather than one task, use the
+[playtest form](https://github.com/openstrand-mod/openstrand/issues/new?template=playtest.yml).
 
-## Report a problem
+**A real bug** (a crash, a wrong state, something that cannot be repeated by changing your steps) also gets a
+[bug report](https://github.com/openstrand-mod/openstrand/issues/new?template=bug.yml).
 
 1. Press **F2** in the game when something goes wrong. It marks the moment in your logs, in the logs of nearby
    players who can see you and in the server's log. One press every 2 seconds counts, at most 30 an hour.
 2. In the launcher, **About**, **Send diagnostics**. This saves `OpenStrand-diagnostics-...zip` on your
-   Desktop and shows it in Explorer. Your Windows user and computer names, network addresses, Steam ids and account
-   numbers and e-mail addresses are replaced before it is saved. The launcher sends nothing; you send the zip.
-3. Open a [bug report](https://github.com/openstrand-mod/openstrand/issues/new/choose) and attach the zip, with
-   what you did, what you expected, what happened, and roughly when. If you cannot use GitHub, send the same to the
-   organiser.
+   Desktop and shows it in Explorer. Use this button; do not zip your logs by hand. Only the button replaces your
+   Windows user and computer names, network addresses, Steam ids, account numbers and e-mail addresses before the zip
+   is saved. The launcher sends nothing; you send the zip.
+3. Open the zip and look inside before you attach it ([contents](troubleshooting.md#what-the-diagnostics-zip-contains)).
+   Do not attach it if something private is left in it.
+4. Attach the zip to the Test result for Partly and Fail, and to the bug report, with what you did, what you
+   expected, what happened and roughly when. Ask the other players to attach theirs.
 
-Questions that are not bug reports go to the [OpenStrand Discord](https://discord.gg/cXVDf3dfSt): #bug-help for quick help, #test-results to
-share a test session.
+Discord ([invite](https://discord.gg/cXVDf3dfSt)):
+
+- **#how-to-test**: how testing works and where to start.
+- **#test-results**: a forum; one post per session, with what you played and how it went.
+- **#bug-help**: quick help with a problem. Bugs are still reported on GitHub.
+- **#looking-for-group**: find players to test with.
+
+Do not report a security problem in a public issue or on Discord: follow [SECURITY.md](../../SECURITY.md), which
+describes how to report it privately.
 
 ## What is recorded
 
@@ -114,42 +194,46 @@ On your PC, in `%LOCALAPPDATA%\OpenStrand\`:
 
 - logs of the mod, the launcher and the game's co-op parts: what the mod did, errors, and where your character was;
 - after a crash, a crash report and possibly a memory dump of the game, which can contain whatever was in the game's
-  memory. Send it only with the diagnostics, to the organiser;
+  memory. Send it only with the diagnostics, and only to people you trust;
 - your settings, your player key and the co-op saves.
 
 Nothing is uploaded automatically.
 
-On the test server, run by the organiser:
+On a group server, kept by whoever runs it:
 
 - your nickname, your player key (a random number made by your launcher, not your Steam account), what you build and
   like there, and your choices for that server;
 - while you play: your position in the game and what you carry and wear, so nearby players can see it;
-- your IP address, in the server's log for 14 days, so the organiser can block an address that attacks the server.
-  Other players never see it.
+- your IP address, in the server's log, so the host can block an address that attacks the server. Other players never
+  see it. How long the log is kept depends on the host; the OpenStrand server keeps it 14 days.
 
-The game sends its Steam sign-in data to the server it is given. The test server does not store your Steam id and
-never shows it to other players.
+In a two-player lobby, no server is involved and each player's PC sees the other's IP address.
+
+The game sends its Steam sign-in data to the server it is given. The OpenStrand server does not store your Steam id and
+never shows it to other players. The README's [Privacy](../../README.md#privacy) section has the full list.
 
 ## Other programs inside the game
 
 Antivirus programs, overlays and capture tools often load themselves into running games. The mod lets the game
 continue, records the file in its log and holds it to the mod's limits on network and file access, so such a tool may
 not work fully inside the game. If the game misbehaves with one of them, try without it and mention it in your
-report.
+report. More: [troubleshooting.md](troubleshooting.md#other-programs-in-the-game).
 
 ## Stay safe
 
-- Do not share personal information with other testers: your real name, age, where you live, social media or Steam
+- Do not share personal information with other players: your real name, age, where you live, social media or Steam
   profile. Other players see only your nickname, your character and what you build; never your IP address, Steam
   name or Steam id.
-- **Text chat** is off on the test server unless the organiser turns it on (P shows the rules). When it is on,
-  everyone on the server reads what you type, the organiser can read it in the server's log, and there are no
-  private messages.
-- **Players on the map** is off on the test server unless the organiser turns it on. When it is on, everyone on the
-  server can see where you are in the game.
+- **Text chat** is off on a server unless its host turns it on (P shows the rules). When it is on, everyone on the
+  server reads what you type, the host can read it in the server's log, and there are no private messages.
+- **Players on the map** is off on a server unless its host turns it on. When it is on, everyone on the server can see
+  where you are in the game.
 - **Voice chat** is off in every server preset.
-- Tell the organiser about anyone who makes you uncomfortable. The organiser can remove and ban a player.
-- You do not have to move a conversation to Discord, Steam or social media because someone asks.
-- Do not pass the invite on: anyone who has it can join the server.
-- The connection to the test server is not encrypted. Someone on the same network (for example public Wi-Fi) could
-  read what the game sends. Prefer your home network.
+- Play on a group server only with people you know and a host you trust. The host can see your IP address and can
+  remove and ban a player.
+- A person you meet through **#looking-for-group** is a stranger. You do not have to move a conversation to Discord,
+  Steam or social media because someone asks, and you do not have to play with anyone who makes you uncomfortable.
+  Report conduct problems as [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md) describes.
+- Do not pass an invite on: anyone who has it can join the server.
+- The connection to a server is not encrypted. Someone on the same network (for example public Wi-Fi) could read what
+  the game sends. Prefer your home network or a VPN.
