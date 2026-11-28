@@ -1,4 +1,4 @@
-// vps-invite: the group invite (DSG-...) for a coop-world on a rented server, made with the launcher's own invite code
+// vps-invite: the group invite (DSG-...) for an OpenStrand server on a rented server, made with the launcher's own invite code
 // (../../launcher/vendor/coop_invite.h), so testers paste it into Join a friend as they would a host's invite.
 //   vps-invite KEY PORT ADDRESS     KEY the group's key (1..4294967295, the server's prefix is "w" and KEY), PORT
 //                                   49100..49114 (TCP and UDP), ADDRESS the server's public IPv4 address
