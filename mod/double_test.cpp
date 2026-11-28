@@ -163,10 +163,34 @@ void ownBody(){
      for(unsigned i=0;i<=OwnBody::ReadyWaitTicks+50;++i)got|=u.tick(porter);
      CHECK(got==0&&u.body()==0&&u.undressed()&&!u.exhausted()&&w->creates==creates+1&&w->removes==removes+1);
      bool told=false;for(auto& l:lines)told=told||l.find("the body is removed")!=std::string::npos;CHECK(told);
+     for(unsigned i=0;i<OwnBody::RemakeSettleTicks;++i)u.tick(porter);   // the removal's settle time (below)
      *ready=true;*dress=true;auto b2=u.tick(porter);CHECK(b2!=0&&!u.undressed()&&w->creates==creates+2&&u.tick(porter)==b2&&w->creates==creates+2);
      // A new world forgets the wait.
      OwnBody v(a4,[&](const std::string&){});*ready=false;*dress=false;for(unsigned i=0;i<=OwnBody::ReadyWaitTicks+5;++i)v.tick(porter);CHECK(v.undressed());
      *dress=true;Anchor other=porter;other.entity=0x777;uint64_t later=0;for(unsigned i=0;i<=OwnBody::ReadyWaitTicks+5;++i)later|=v.tick(other);CHECK(later!=0&&!v.undressed());}
+    // Issue #10 (a brand-new save, the end of the first mission): the body removed for want of dress and made again at
+    // once, while the game still had the first one queued for removal; the game crashed in an Odradek arm's update.
+    {auto ready=std::make_shared<bool>(false),dress=std::make_shared<bool>(false),can=std::make_shared<bool>(true);OwnBodyApi a5=api;w->refuse=false;
+     a5.ready=[ready](uint64_t){return *ready;};a5.dress=[dress](uint64_t){return *dress;};a5.dressable=[can](uint64_t){return *can;};
+     // Made again only after RemakeSettleTicks, however soon the porter is dressed.
+     {OwnBody s(a5,[&](const std::string&){});Anchor p3=porter;p3.entity=0x880;
+      for(unsigned i=0;i<=OwnBody::ReadyWaitTicks;++i)s.tick(p3);CHECK(s.undressed());
+      auto c0=w->creates;*ready=true;*dress=true;
+      for(unsigned i=0;i<OwnBody::RemakeSettleTicks;++i)CHECK(s.tick(p3)==0);CHECK(w->creates==c0&&s.undressed());
+      CHECK(s.tick(p3)!=0&&w->creates==c0+1);}
+     // Each world waits for its own porter: a second world's undressed porter makes nothing for ReadyWaitTicks.
+     {*ready=false;*dress=true;OwnBody t(a5,[&](const std::string&){});Anchor p4=porter;p4.entity=0x990;uint64_t got=0;
+      for(unsigned i=0;i<=OwnBody::ReadyWaitTicks+1;++i)got|=t.tick(p4);CHECK(got!=0);   // the first world: made anyway
+      Anchor p5=porter;p5.entity=0x991;auto c0=w->creates;
+      for(unsigned i=0;i+1<OwnBody::ReadyWaitTicks;++i)CHECK(t.tick(p5)==0);CHECK(w->creates==c0);
+      *ready=true;CHECK(t.tick(p5)!=0&&w->creates==c0+1);}
+     // Nothing dressed to copy from (neither the porter nor the resident double): no body at all, told once, until there is.
+     {*ready=false;*dress=false;*can=false;std::vector<std::string> lines;OwnBody n(a5,[&](const std::string& r){lines.push_back(r);});
+      Anchor p6=porter;p6.entity=0xaa0;auto c0=w->creates,r0=w->removes;
+      for(unsigned i=0;i<OwnBody::ReadyWaitTicks+200;++i)CHECK(n.tick(p6)==0);
+      CHECK(w->creates==c0&&w->removes==r0&&!n.undressed());
+      unsigned still=0;for(auto& l:lines)still+=l.find("still waiting")!=std::string::npos;CHECK(still==1);
+      *can=true;*dress=true;CHECK(n.tick(p6)!=0&&w->creates==c0+1);}}
 }
 void ownCommand(){
     CHECK(parseOwnCommand("own S1\n"," S1\n")==DressArtPartsInPlace);CHECK(parseOwnCommand("own9 S1\n"," S1\n")==9u);
