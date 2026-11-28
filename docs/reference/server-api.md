@@ -1,6 +1,6 @@
 # OpenStrand server API and protocol reference
 
-Complete engineering reference for the OpenStrand server (`coop-world`, `world/`): HTTP game gateway, launcher and mod
+Complete engineering reference for the OpenStrand server (`openstrand-server`, `world/`): HTTP game gateway, launcher and mod
 `/coop/*` API, identity signing, UDP relay (pairs, broadcast, fights, signals, steer, voice), OpenStrand link
 protocols and `world.json` persistence. For contributors and engineering reference.
 
@@ -1003,7 +1003,7 @@ zero). Uses broadcast kind `115` (`TRANSFER`) and presence kind `116` (`FIGHT`: 
 ## World file format and persistence
 
 `world.json` is written atomically (temp file + rename) after every persistent mutation. Current schema is **format 2**
-(pre-policy format-1 worlds load as `friends` with all objects shared; pre-policy `coop-world` binaries reject format
+(pre-policy format-1 worlds load as `friends` with all objects shared; pre-policy `openstrand-server` binaries reject format
 2).
 
 Persisted in `world.json`:
@@ -1026,11 +1026,11 @@ Memory-only (reset on restart):
 **Compatibility notes:**
 
 - Adding new policy keys (`order`, `per_builder`, `spread`, `near_cap`, `import`, `import_cost`, `contracts`, `lockers`,
-  `test_mode`, `rankings`, etc.) causes older `coop-world` binaries to refuse loading the newer `world.json` (strict
+  `test_mode`, `rankings`, etc.) causes older `openstrand-server` binaries to refuse loading the newer `world.json` (strict
   unknown-setting check).
 - Older `world.json` files missing optional sections (`picks`, `highway`, `missions`, `wasted`, `footpaths`, `vehicles`,
   `supply`, `together`, `contracts`, `voidouts`, `stats`, `rankings`) load cleanly with empty defaults; older worlds
   default to `identity=none`, `spread=8` (update via `policy --set spread=20`), `contracts=on`, `test_mode=off`,
   `rankings=on` (older files only), `stats=everyone`, and player colour indices assigned in stored player order.
-- Older `coop-world` binaries silently ignore unknown top-level/player fields such as `highway`, `vehicles` or `banned`
+- Older `openstrand-server` binaries silently ignore unknown top-level/player fields such as `highway`, `vehicles` or `banned`
   and drop them on their next save.

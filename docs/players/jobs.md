@@ -79,7 +79,7 @@ Browsing and queuing do not turn on **Publish jobs from Strandbox on group serve
   the clipboard** or **Open a server job (type its id)**. Then on the Dry run page choose **Dry run: run the draft alone now**. A dry run
   is always alone and is never reported to the server ([Dry run](strandbox.md#dry-run)).
 - **The `puppet.job` command file:** a run as a convoy or a race, and a run the server referees, are started through
-  the mod's command file `puppet.job` in `%LOCALAPPDATA%\DeathStrandingCoop\redirect-data\mod\`: `fetch ID [coop|race]`
+  the mod's command file `puppet.job` in `%LOCALAPPDATA%\OpenStrand\redirect-data\mod\`: `fetch ID [coop|race]`
   (a job published on this server), `load NAME [coop|race]` (a file `jobs\NAME.dsjob.json`, or a `DSJ1-` or `DSR1-`
   string), `go` (the countdown), `abandon`, `unload`. Each line ends with the game's run stamp
   ([command files](../reference/debug-menu.md#inventory)).

@@ -43,7 +43,7 @@ game).
 Tests: `groupmarkers_test.cpp` (which records are his pins, their map, when the set is said, the answer on the map, the
 labels, the ids, the link with a refused post and a server gone) and eleven mutants (`GROUPMARKERS_PARTIAL`, `_UNUSED`,
 `_STAMPED`, `_AREA`, `_REFRESH`, `_GAP`, `_SPLIT`, `_IDS`, `_OFF`, `_MANY`, `_STUCK`); the config rule in `unit.cpp`
-(`CONFIG_GROUP_MARKERS`); `test_group_markers.py`: two fake-world games through the real `coop-world`: Ann's three pins
+(`CONFIG_GROUP_MARKERS`); `test_group_markers.py`: two fake-world games through the real `openstrand-server`: Ann's three pins
 on Bob's map with place, map and label, the mod's own pin never, a removed pin gone, a menu changing nothing, all removed
 gone, and nothing said or shown under `map=off` (a build with `MUTANT_GROUPMARKERS_STAMPED` fails it); the server's
 `pins_test.cpp`. Not done: the others' pins in the world's HUD (as the game draws its own), route lines between a route's

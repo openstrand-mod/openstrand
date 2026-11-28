@@ -6,8 +6,8 @@ body:
     attributes:
       value: |
         Thanks for testing! Press **F2** in the game the moment something goes wrong: it marks that moment in the
-        co-op log. Then, in the co-op launcher: **About > Send diagnostics**. It writes
-        `DeathStrandingCoop-diagnostics-<time>.zip` to your Desktop with user and computer names, addresses and
+        co-op log. Then, in the OpenStrand launcher: **About > Send diagnostics**. It writes
+        `OpenStrand-diagnostics-<time>.zip` to your Desktop with user and computer names, addresses and
         Steam ids taken out. Look inside before you attach it.
   - type: textarea
     id: what
@@ -61,8 +61,8 @@ body:
     attributes:
       label: Diagnostics zip and screenshots
       description: |
-        Drag the `DeathStrandingCoop-diagnostics-...zip` from your Desktop here, plus any screenshots. If the launcher
-        does not start, run `deathstranding-coop.exe --diagnostics` from `%LOCALAPPDATA%\DeathStrandingCoop\app`.
+        Drag the `OpenStrand-diagnostics-...zip` from your Desktop here, plus any screenshots. If the launcher
+        does not start, run `openstrand.exe --diagnostics` from `%LOCALAPPDATA%\OpenStrand\app`.
         For a Setup problem, copy the text Setup showed.
     validations:
       required: true

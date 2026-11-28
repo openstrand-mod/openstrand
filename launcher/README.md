@@ -1,4 +1,4 @@
-# launcher: Windows launcher (`deathstranding-coop.exe`)
+# launcher: Windows launcher (`openstrand.exe`)
 
 Native Win32/C++17 launcher for OpenStrand: Play, Saves, Challenges, Jobs, Settings and About tabs, group server hosting and
 joining, player keys, Server owner controls, test saves, proximity voice chat, diagnostics export and Setup install

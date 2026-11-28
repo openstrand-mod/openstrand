@@ -1,6 +1,6 @@
 # Fast-timers mode (test only)
 
-Engineering reference for the test-only fast-timers mode in the OpenStrand server (`coop-world`) and mod (`mod.dll`).
+Engineering reference for the test-only fast-timers mode in the OpenStrand server (`openstrand-server`) and mod (`mod.dll`).
 For contributors and maintainers writing or running automated tests. Fast-timers mode shrinks every mod- and
 server-controlled interval (polling, refresh, debounce, settle, retry backoff, rate cooldown and heartbeat) to the
 smallest safe value so automated live checks do not wait minutes on timers.
@@ -13,8 +13,8 @@ smallest safe value so automated live checks do not wait minutes on timers.
 
 Fast-timers mode is **off by default and refused in release builds**:
 
-- **OpenStrand server (`coop-world`):** pass `--test-fast-timers` on the command line (default off). When built with
-  `COOP_RELEASE=1` (`-DCOOP_RELEASE`, used by `tools/release.sh`), `coop-world --test-fast-timers` exits with status
+- **OpenStrand server (`openstrand-server`):** pass `--test-fast-timers` on the command line (default off). When built with
+  `COOP_RELEASE=1` (`-DCOOP_RELEASE`, used by `tools/release.sh`), `openstrand-server --test-fast-timers` exits with status
   `2`, and `world::fastTimers()` / `world::timers()` always return `world::normalTimers()`. Explicit CLI flags
   (`--relay-timeout`, `--broadcast-interval`, `--broadcast-flush`, `--link-every`) still override fast defaults when
   passed.

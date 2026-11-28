@@ -18,8 +18,8 @@ nothing:
    launcher's **About** page.
 2. If `SIGN_CMD` is set, signs every `.exe` and `.dll` before hashing and embedding.
 3. Stages the package with `tools/package.py` and generates `coop-mod.json` (`tools/mod_manifest.py`).
-4. Builds both the payload-less Setup included inside `deathstranding-coop-<version>.zip` and the standalone single-file
-   `DeathStrandingCoop-Setup.exe` with the package embedded (`tools/payload.py`; the executable verifies the embedded
+4. Builds both the payload-less Setup included inside `openstrand-<version>.zip` and the standalone single-file
+   `OpenStrand-Setup.exe` with the package embedded (`tools/payload.py`; the executable verifies the embedded
    payload's SHA-256 before unpacking it).
 5. If `TEST_SAVES_DIR` is set, runs `tools/build_test_saves.sh` to build the test saves asset.
 6. Writes `.sha256` checksum files, `NEXUS-<version>.txt` and `PUBLISH-<version>.txt` (containing the
@@ -29,11 +29,11 @@ nothing:
 
 ## Test saves pack
 
-Test saves are distributed as a separate release asset (`deathstranding-coop-test-saves-<version>.zip`) and are never
+Test saves are distributed as a separate release asset (`openstrand-test-saves-<version>.zip`) and are never
 committed to git.
 
 ```sh
-python3 tools/make_test_saves.py SETS_DIR deathstranding-coop-test-saves-<version>.zip --version <version>
+python3 tools/make_test_saves.py SETS_DIR openstrand-test-saves-<version>.zip --version <version>
 TEST_SAVES_DIR=SETS_DIR tools/build_test_saves.sh [OUT_DIR]
 python3 -B tools/test_make_test_saves.py
 ```

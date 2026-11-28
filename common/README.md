@@ -2,8 +2,8 @@
 
 `diag_log.h` is the header-only UTF-8 logger used by the mod, proxy, launcher
 and world server. Windows runs write to
-`%LOCALAPPDATA%\DeathStrandingCoop\logs\`; Linux servers use
-`$XDG_STATE_HOME/DeathStrandingCoop/logs`, or `~/.local/state/DeathStrandingCoop/logs`.
+`%LOCALAPPDATA%\OpenStrand\logs\`; Linux servers use
+`$XDG_STATE_HOME/OpenStrand/logs`, or `~/.local/state/OpenStrand/logs`.
 
 Names are `<UTC yyyymmdd-hhmmss>_<component>_p<pid>.log`. Lines are
 `<sequence> <UTC milliseconds> <chain hex8> <text>`. The chain starts at

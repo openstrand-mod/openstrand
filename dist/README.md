@@ -1,11 +1,11 @@
 # dist
 
-Windows Setup installer (`DeathStrandingCoop-Setup.exe`) wrapper, package notices and the PowerShell diagnostics
+Windows Setup installer (`OpenStrand-Setup.exe`) wrapper, package notices and the PowerShell diagnostics
 exporter (`diag.ps1`, `diag-rules.json`). For contributors.
 
 - `installer.c`, `setup-core.h`, `sha256.h`, `installer.rc`, `installer.manifest`: Setup executable and embedded
   payload verifier.
-- `installer-gui.ps1`, `deathstranding-coop-setup.ps1`, `install-state.ps1`: Windows GUI, CLI verb forwarding and
+- `installer-gui.ps1`, `openstrand-setup.ps1`, `install-state.ps1`: Windows GUI, CLI verb forwarding and
   desktop integration (shortcut, invite links, firewall rule).
 - `diag.ps1`, `diag-rules.json`: diagnostics exporter embedded as launcher resources.
 - `README.txt`, `THIRD-PARTY-NOTICES.txt`: files included in release packages.

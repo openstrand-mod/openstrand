@@ -43,7 +43,7 @@ The server decides: a player's entries are taken and listed only while what he p
 `group_materials` (said, heard, given, repaired, level_ups, credits, players). `groupsupply.h`; tests
 `groupsupply_test.cpp` (mutants LIST_ANY, SAY_AGAIN, TOP, ADDS, PAST_TOP, TWICE, CREDIT_ANY, CREDIT_FIRST,
 QUEUE_AGAIN; two games through a server, without a game), `test_supply_group.py` (two copies of the real mod in the
-fake world through the real `coop-world`; mutant build `fake-supply-adds.so`); config mutant CONFIG_GROUP_MATERIALS.
+fake world through the real `openstrand-server`; mutant build `fake-supply-adds.so`); config mutant CONFIG_GROUP_MATERIALS.
 Not run with a game; not in the launcher yet.
 
 Test commands in `puppet.cargo` (lab only, each `VERB N <stamp>`): `supply 0` lists every structure with an online id
@@ -80,7 +80,7 @@ the server's world events ([Timefall wear kept in step](../server-api.md#world-e
 
 Log lines `WEAR ...`; status `group_wear` (said, heard, set, held). `groupwear.h`; tests `groupwear_test.cpp` (mutants
 GRACE, NEAR, READY, OWNER, CLAMP, THRESHOLD; two games through a server, without a game), `test_wear_group.py` (two
-copies of the real mod in the fake world through the real `coop-world`; mutant build `fake-wear-threshold.so`); config
+copies of the real mod in the fake world through the real `openstrand-server`; mutant build `fake-wear-threshold.so`); config
 mutant CONFIG_GROUP_WEAR. Not run with a game; not in the launcher yet. Unknown: whether the game's own wear or its
 structure state reacts to a durability written from outside (the lab's half-durability write was followed by a repair
 live, 2026-11-20, so the field is the one the game reads), and how fast timefall wears a structure (so whether 2% is

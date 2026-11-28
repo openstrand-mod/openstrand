@@ -125,7 +125,7 @@ once; a visitor whose reports are lost for two seconds (no heal, his damage arri
 claim refused, then the last hit taken; the owner leaving; a visitor that also hosts; a game with its own fight; the
 floor; a visitor released out of reach who joins the same fight again (nothing counted twice); the formats) with 9 mutants (FIGHT_VISITOR_HOSTS, FIGHT_OWN, FIGHT_HEAL, FIGHT_KILL, FIGHT_ECHO, FIGHT_DOUBLE,
 FIGHT_KILL_CLAIM, FIGHT_RELEASE, FIGHT_GONE_CLEARS); `test_fights.py` (five copies of the real mod in the fake world,
-each with a UDP socket to the real `coop-world --fight-visitors 2`: the fight offered and joined by two, each showing
+each with a UDP socket to the real `openstrand-server --fight-visitors 2`: the fight offered and joined by two, each showing
 it, a visitor that also hosts never announcing it, one health bar, a gazer, the cap leaving a third out, a game with a
 fight of its own and one without the settings untouched, the owner's game going away and both visitors released with
 nothing more written) and its mutant builds `fake-fight-visitor-hosts.so`, `fake-fight-gone-clears.so`,
@@ -197,7 +197,7 @@ to another server. Fight participants are not forwarded through a third server.
 
 Game-free checks: `fights_test.cpp` runs two through eight visitors, cumulative retries, a late join, outstanding
 successor damage and consecutive transfers. `test_fights_group.py` runs one owner, four visitors and a late join
-through the real `coop-world`, both on one relay and across two linked servers with colliding ids; mutant shared
+through the real `openstrand-server`, both on one relay and across two linked servers with colliding ids; mutant shared
 libraries double damage, lose the hand-off, and create two owners. `world/fight_link_test.cpp` checks the same
 production fight logic on linked relays with separate clocks, both link policy switches and link loss.
 The in-memory scenarios also cover a former owner taking over an unrelated fight: the relay skips any fight id
@@ -207,7 +207,7 @@ Run the fight simulation and its protection mutants with `make fights-test`, or 
 `make fights-group-test`.
 
 Live smoke specification (not run for this change): start two disposable copies on the Episode 3 28-hour save, in
-group play on loopback `coop-world`, with enforced networking, identical rebuilt proxies/mods and wire identity,
+group play on loopback `openstrand-server`, with enforced networking, identical rebuilt proxies/mods and wire identity,
 `host_fights`, `join_fights` and `fight_handoff` enabled. Use `pad.script` and catcher test commands to bring both
 porters within 300 m of one catcher fight. Read the catcher manager's active count and each catcher's component life
 (`game_offsets.md`, "Catcher life"), cleared spheres, and `mod_status.fights` from each process. Start the owner's

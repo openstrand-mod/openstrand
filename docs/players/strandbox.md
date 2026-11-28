@@ -217,7 +217,7 @@ publish and the dry run are refused.
 
 | Row | Result |
 |---|---|
-| Save draft | `jobs\draft-NAME.dsjob.json` in `%LOCALAPPDATA%\DeathStrandingCoop\redirect-data\mod\` |
+| Save draft | `jobs\draft-NAME.dsjob.json` in `%LOCALAPPDATA%\OpenStrand\redirect-data\mod\` |
 | Copy the DSJ1 string | The `DSJ1-...` string on the clipboard and in `jobs\draft-NAME.dsj1.txt` |
 | Publish to this server | The job on the server, with the job token; the draft is also saved |
 
