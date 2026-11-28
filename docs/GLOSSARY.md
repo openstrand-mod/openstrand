@@ -9,6 +9,7 @@ something agreed but not built yet.
 
 - [Which word do I use?](#which-word-do-i-use)
 - [Product names](#product-names)
+- [The two parts](#the-two-parts)
 - [Parts of the mod](#parts-of-the-mod)
 - [Jobs](#jobs)
 - [Game terms](#game-terms)
@@ -25,6 +26,8 @@ something agreed but not built yet.
 | Two servers connected to share objects and players | [OpenStrand link](#openstrand-link) | linked servers, federation |
 | Players playing together; a job's co-op mode | [convoy](#convoy) | party, squad, team |
 | A piece of play that can be started at will | [job](#job) ([story job](#story-job) or [community job](#community-job)) | mission, order, contract, quest |
+| Playing the game's story together | [story mode](#story-mode) ([shared playthrough](#shared-playthrough) or [side by side](#side-by-side)) | campaign co-op |
+| Free open-world play apart from the story | [post-story mode](#post-story-mode) | endgame, sandbox mode |
 | The in-game job editor | [Strandbox](#strandbox) | job editor, sandbox |
 | A recorded route | [line](#line) | track, path |
 | Enemies a job spawns when a player arrives | [trap](#trap) (boss trap, BT trap, MULE trap) | trigger, spawn |
@@ -51,8 +54,8 @@ something agreed but not built yet.
 
 ## Product names
 
-Decided 2026-11-23. Program, file and configuration names in the code keep their current form until they are
-renamed; documents use the product names and give the current file name where a reader needs it.
+Decided 2026-11-23; the programs, folders and links took these names on 2026-11-28. A few internal names keep
+their earlier form for compatibility; [configuration.md](reference/configuration.md) lists them.
 
 <a id="openstrand"></a>**OpenStrand**: the project: the mod, its launcher, its installer and its server. It targets
 DEATH STRANDING DIRECTOR'S CUT on PC and is not affiliated with the game's developer or publisher. Its programs are
@@ -72,6 +75,30 @@ the publisher's service. *Where:* `world/`.
 direction with filters by kind, builder, area and age) and, with `--link-presence yes`, show each other's players,
 named with their home server ("Bea · north"). Objects never travel back to where they came from. *Where:*
 `world/link.h`; [OpenStrand link](hosting/openstrand-link.md).
+
+## The two parts
+
+OpenStrand is organised in two parts, with a foundation under both. [STATUS.md](../STATUS.md) and the
+[task list](TASKS.md) are grouped this way.
+
+<a id="foundation"></a>**Foundation**: what both parts stand on: the launcher, Setup, the OpenStrand server, the
+proxy, the network and the tests.
+
+<a id="post-story-mode"></a>**Post-story mode**: free, open-world play together, separate from the story: the
+[Strandbox](#strandbox), [jobs](#job), [traps](#trap), [convoys](#convoy), [races](#race) and
+[hostile mode](#hostile-mode). The name is a label; a player need not have finished the story.
+
+<a id="shared-playthrough"></a>**Shared playthrough** (a [story mode](#story-mode) variant; in the status data
+`shared`): two or more players play one story together, from start to end. Not the same as the
+[Shared world](#shared-world) launcher setting.
+
+<a id="side-by-side"></a>**Side by side** (a [story mode](#story-mode) variant; in the status data `side-by-side`):
+each player keeps their own save and story, and they play them together in one world, meeting, helping and sharing
+structures.
+
+<a id="story-mode"></a>**Story mode**: playing the game's story together. Both variants, a
+[shared playthrough](#shared-playthrough) and [side by side](#side-by-side), are kept open; the
+[story grid](status/story.md) shows what works in each.
 
 ## Parts of the mod
 

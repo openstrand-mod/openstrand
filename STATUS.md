@@ -44,8 +44,8 @@ whether each one is used. Features not yet verified live and without a server ru
 | [Story mode](#story-mode) | 24 | 8 | 1 | 1 | 34 |
 | [Post-story mode](#post-story-mode) | 0 | 19 | 5 | 10 | 34 |
 | [Both parts](#both-parts) | 19 | 11 | 31 | 3 | 64 |
-| [Foundation](#foundation) | 24 | 18 | 10 | 14 | 66 |
-| All | 67 | 56 | 47 | 28 | 198 |
+| [Foundation](#foundation) | 24 | 18 | 12 | 14 | 68 |
+| All | 67 | 56 | 49 | 28 | 200 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -363,6 +363,7 @@ What every part runs on: the OpenStrand server and the OpenStrand link, hosting,
 | <a id="server-directory"></a>Server directory: a static site and a small API; servers register with heartbeats signed by their owner key | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
 | <a id="public-servers-list"></a>A Public servers list in the launcher, with its own ping to each server | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
 | <a id="port-mapping"></a>Router port mapping (UPnP, NAT-PMP) for players who host; Steam friends discovery | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
+| <a id="vps-rename"></a>Taking over a rented server installed as `coop-world` | In development | — | [reference](deploy/vps/README.md) |
 
 <a id="foundation-link"></a>
 ### The OpenStrand link
@@ -393,6 +394,7 @@ What every part runs on: the OpenStrand server and the OpenStrand link, hosting,
 | Feature | Status | Verified live | Record |
 |---|---|---|---|
 | <a id="setup"></a>Setup: single-file installer, update, repair, uninstall | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#setup-and-the-release-package) |
+| <a id="rename-move"></a>Moving an install made under the earlier name (Death Stranding Co-op) to OpenStrand | In development | — | [reference](docs/reference/installer.md) |
 | <a id="launcher"></a>Launcher: Play, Saves, Challenges, Settings, About | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
 | <a id="test-saves"></a>Test saves, signed for the player's account | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
 | <a id="bug-marks"></a>Bug marks (F2) and the diagnostics zip | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |

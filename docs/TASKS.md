@@ -26,8 +26,8 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | [Story mode](#story-mode) | 12 | 0 | 1 | 4 | 1 | 18 |
 | [Post-story mode](#post-story-mode) | 15 | 3 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
-| [Foundation](#foundation) | 25 | 9 | 3 | 3 | 1 | 41 |
-| All | 99 | 12 | 14 | 10 | 4 | 139 |
+| [Foundation](#foundation) | 27 | 9 | 3 | 3 | 1 | 43 |
+| All | 101 | 12 | 14 | 10 | 4 | 141 |
 
 ## Story mode
 
@@ -376,8 +376,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
   - Task: Play with three or more real games on one server using hand-overs, signs, pings and lockers at once (more than two real games have never run on one server).
   - Test: Setup: three or more players join one group server, with **New group-play features** on. Do: for 15 minutes, hand cargo over, put up and like signs, ping and use a shared locker, near each other. Expect: no item ends up with two owners, no one is disconnected; press **F2** at any problem.
 - **Players joining from other homes, behind ordinary routers**: Experimental; needs two PCs. [status](../STATUS.md#other-homes) · [record](VERIFICATION.md#alpha-for-outside-testers)
-  - Task: Play together from two different homes through a rented server, and open a `deathstranding-coop://` invite link on a real PC (two PCs in one home have played through a rented server; other homes have not).
+  - Task: Play together from two different homes through a rented server, and open an `openstrand://` invite link on a real PC (two PCs in one home have played through a rented server; other homes have not).
   - Test: Setup: two players in different homes, each with OpenStrand installed; a server on a rented machine or hosted from the launcher with its port reachable. Do: one player sends the `DSG-` invite (also try the web join link); the other uses **Join a friend**, **Join group**; meet in the game. Expect: both see each other move, text chat (**Y**) works, a structure one builds appears for the other; press **F2** at any problem and send diagnostics.
+- **Taking over a rented server installed as `coop-world`**: In development; needs no game. [status](../STATUS.md#vps-rename) · [reference](../deploy/vps/README.md)
+  - Task: Run the new `deploy/vps` install over a real server installed under the old names and check the world, keys and invite survive (tested only in a fake root on Linux).
+  - Test: Setup: a rented Linux server running the old `coop-world` service with some structures built. Do: run the new `deploy/vps` install as its README says. Expect: `openstrand-server` runs, the old unit and user are gone, the same invite works and the structures are still there; the firewall still allows the port.
 - **OpenStrand link: linked servers with import and export filters**: Experimental; needs two PCs. [status](../STATUS.md#openstrand-link) · [record](VERIFICATION.md#linked-servers)
   - Task: Have a game handed an object imported over a link and check its builder is shown as 'Name · Home' (no game has been handed an imported object yet).
   - Test: Setup: two servers linked with a filter that passes ladders (see docs/hosting/openstrand-link.md); player A joins server 1, player B server 2. Do: A builds a ladder; B goes to the same place. Expect: the ladder stands in B's game and its hologram names 'A · <server 1's name>'.
@@ -390,6 +393,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Setup: single-file installer, update, repair, uninstall**: Supported; needs the game. [status](../STATUS.md#setup) · [record](VERIFICATION.md#setup-and-the-release-package)
   - Task: Run Setup downloaded from the GitHub Releases page on a PC that has never run it, as a Windows user without administrator rights, and record SmartScreen's wording and whether the firewall option's administrator prompt appears and works.
   - Test: Setup: a Windows user that is not an administrator; download `OpenStrand-Setup.exe` from the Releases page with a browser. Do: run it and note SmartScreen's exact text; choose **Install** with the firewall rule turned on. Expect: one administrator prompt, for the firewall rule only; the install finishes and the launcher starts. Report SmartScreen's wording and the prompt in a playtest report.
+- **Moving an install made under the earlier name (Death Stranding Co-op) to OpenStrand**: In development; needs the game. [status](../STATUS.md#rename-move) · [reference](reference/installer.md)
+  - Task: Update a v0.1.x install with the OpenStrand Setup on a real PC and check that the data folder, saves, shortcut, invite links and firewall rules move to the new names (tested only in fake folders on Linux).
+  - Test: Setup: a PC with v0.1.0-alpha.1 installed and used once (a test save made, the shortcut and firewall rule on). Do: close the game and the old launcher; run `OpenStrand-Setup.exe`, choose **Update**; start the launcher; open an old `deathstranding-coop://` link and a new `openstrand://` link. Expect: `%LOCALAPPDATA%\DeathStrandingCoop` is gone or empty and its files are in `%LOCALAPPDATA%\OpenStrand`; the saves and test saves still show; one **OpenStrand** shortcut; both links open the launcher. Also try it once with the game running: the launcher should say what to close and change nothing.
 - **Bug marks (F2) and the diagnostics zip**: Supported; needs two PCs. [status](../STATUS.md#bug-marks) · [record](VERIFICATION.md#alpha-for-outside-testers)
   - Task: Align the F2 marks of three or more players' diagnostics zips from one group session with `tools/diag_report.py --align` (only two logs have been aligned so far).
   - Test: Setup: three players on one group server. Do: one player presses **F2** two or three times while near the others; each player then uses **About**, **Send diagnostics** in the launcher and sends the zip. Expect: `python3 tools/diag_report.py a.zip b.zip c.zip --timeline merged.txt --align` lines up the marks of all three logs without a warning.
