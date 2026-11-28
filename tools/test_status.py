@@ -242,10 +242,12 @@ class StatusTest(unittest.TestCase):
         self.assertIn('  - Task: Find the "wording".', tasks)
         self.assertNotIn('partner-gear', tasks)  # next = none: no task
         self.assertLess(tasks.index('### Live tests wanted'), tasks.index('## Foundation'))
-        self.assertIn('CONTRIBUTING.md (not written yet)', tasks)
+        self.assertIn('[CONTRIBUTING.md](../CONTRIBUTING.md)', tasks)
+        (self.tree.root/'CONTRIBUTING.md').unlink()
+        outputs, errors = self.tree.build()
+        self.assertIn('CONTRIBUTING.md (not written yet)', outputs['docs/TASKS.md'])
         self.tree.write('CONTRIBUTING.md', '# Contributing\n')
         outputs, errors = self.tree.build()
-        self.assertIn('[CONTRIBUTING.md](../CONTRIBUTING.md)', outputs['docs/TASKS.md'])
         ent = outputs['docs/status/entities.md']
         self.assertIn('| <a id="mule"></a>MULE | [✅](../VERIFICATION.md#a-section) | 🟡 | '
                       '[2026-11-26](../VERIFICATION.md#a-section) |', ent)
