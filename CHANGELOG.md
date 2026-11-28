@@ -3,6 +3,24 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## v0.2.1 (2026-11-28, alpha)
+
+Changes since `v0.2.0`. Release notes: [docs/releases/v0.2.1.md](docs/releases/v0.2.1.md).
+
+### Fixed
+
+- **Crash on Resume Game after the first mission's delivery**
+  ([#10](https://github.com/openstrand-mod/openstrand/issues/10)): on a new game, the body shown for another player was
+  made before the game had dressed anyone, removed and made again within a second, and the game crashed in its
+  Odradek. Each world now waits for its own porter to be dressed, no body is made while nothing is dressed to copy
+  from, and a removed body's successor waits about 5 s. Seen in the game for a reload with two players; not yet
+  replayed at the end of the first mission ([record](docs/VERIFICATION.md#a-partner-body-that-cannot-be-dressed)).
+
+### Known issues
+
+- The other player's body shows no feet (the boots are not copied yet).
+- The Medal clips app is refused at start; close it before starting the game.
+
 ## v0.2.0 (2026-11-28, alpha)
 
 Changes since `v0.1.0-alpha.1` (2026-11-18). A release `v0.1.1-alpha.1` was prepared (release notes and live checks)
