@@ -228,11 +228,15 @@ struct OwnBodyApi {
     // Optional: the game has dressed the porter (his ArtPartsData holds the full set). Right after a load it has not
     // (live 2026-11-08), and a body made then cannot be dressed; creation waits, at most ReadyWaitTicks.
     std::function<bool(uint64_t porter)> ready;
+    // Optional: something to dress a body from (the porter or the resident double wears more than one part). When the
+    // wait for `ready` runs out and this is false, no body is made: it could not be dressed and would be removed at once.
+    std::function<bool(uint64_t porter)> dressable;
 };
 class OwnBody {
 public:
     static constexpr unsigned MaxFailures=3;
     static constexpr unsigned ReadyWaitTicks=600;   // about 30 s at the 20 Hz game-thread tick
+    static constexpr unsigned RemakeSettleTicks=100;   // about 5 s between removing an undressed body and making the next
     explicit OwnBody(OwnBodyApi api,std::function<void(const std::string&)> record):api_(std::move(api)),record_(std::move(record)) {}
     // One call per game-thread tick while own-body mode is wanted. Returns the body to drive (0: none yet, or given
     // up after MaxFailures refusals: the caller falls back to the resident double). A new porter entity means a new
@@ -243,7 +247,7 @@ public:
     uint64_t body() const {return body_;}
     bool undressed() const {return undressed_;}   // the body could not be dressed and was removed: waiting for the porter to be dressed
 private:
-    OwnBodyApi api_;std::function<void(const std::string&)> record_;uint64_t porter_=0,body_=0;unsigned failures_=0;unsigned waited_=0;bool undressed_=false;
+    OwnBodyApi api_;std::function<void(const std::string&)> record_;uint64_t porter_=0,body_=0;unsigned failures_=0;unsigned waited_=0,sinceRemoved_=0;bool undressed_=false,stalled_=false,anyway_=false;
 };
 class Double {
 public:

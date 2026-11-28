@@ -9521,6 +9521,9 @@ struct Runtime final:ds::Transport {
                     auto hide=driver.visible;auto rest=driver.sleep;oa.park=[hide,rest](uint64_t b){hide(b,false);rest(b,true);};
                     oa.dress=mod::puppet::nativeDress(*sampler,[this]{return dressMask;},[this](const std::string& row){note(row.c_str());});
                     oa.ready=[sp](uint64_t porter){return mod::puppet::wornParts(*sp,porter,sp->base+0x3cf2b18)>1;};   // dressed by the game
+                    // Something to dress the body from: the porter or the resident double in more than one part (issue #10).
+                    oa.dressable=[sp,camera,akukan](uint64_t porter){const uint64_t parts=sp->base+0x3cf2b18;if(mod::puppet::wornParts(*sp,porter,parts)>1)return true;
+                        auto d=mod::puppet::findDouble(*sp,porter,camera,akukan);return d&&mod::puppet::wornParts(*sp,d,parts)>1;};
                     own=std::make_unique<mod::puppet::OwnBody>(std::move(oa),[this](const std::string& row){note(row.c_str());});
                     driver.find=[this](uint64_t){return ownEntity;};
                     ownTwin=std::make_unique<mod::puppet::Double>(std::move(driver),[this](const std::string& row){note(row.c_str());});
@@ -9535,6 +9538,8 @@ struct Runtime final:ds::Transport {
                         auto hide=p.drive.visible;auto rest=p.drive.sleep;p.own.park=[hide,rest](uint64_t b){hide(b,false);rest(b,true);};
                         p.own.dress=mod::puppet::nativeDress(*sp,[this]{return dressMask;},[this](const std::string& row){note(row.c_str());});
                         p.own.ready=[sp](uint64_t porter){return mod::puppet::wornParts(*sp,porter,sp->base+0x3cf2b18)>1;};
+                        p.own.dressable=[sp,camera,akukan](uint64_t porter){const uint64_t parts=sp->base+0x3cf2b18;if(mod::puppet::wornParts(*sp,porter,parts)>1)return true;
+                            auto d=mod::puppet::findDouble(*sp,porter,camera,akukan);return d&&mod::puppet::wornParts(*sp,d,parts)>1;};
                         // As for the partner's body: its inventory component kept quiet, and updated in this porter's group.
                         struct Kept{uint64_t quietBody=0,quietComponent=0,linkedBody=0,linkedTo=0;};auto kept=std::make_shared<Kept>();
                         p.settle=[this,kept](uint64_t body,uint64_t porter,uint64_t now){

@@ -396,7 +396,13 @@ std::vector<BodyPart> readOwnParts(const discovery::Sampler& s,uint64_t body,uin
 uint64_t OwnBody::tick(const Anchor& porter){
     if(!porter.entity||!porter.pose.available)return 0;
 #ifndef MUTANT_OWNBODY_WORLD
-    if(porter.entity!=porter_){if(body_)record_("BODY world changed: a new body will be made\n");porter_=porter.entity;body_=0;undressed_=false;}
+    if(porter.entity!=porter_){if(body_)record_("BODY world changed: a new body will be made\n");porter_=porter.entity;body_=0;undressed_=false;
+#ifndef MUTANT_OWNBODY_WAIT_WORLD
+        // Each world waits for its own porter to be dressed (issue #10: the first world's count carried over, so after
+        // the first mission the body was made at once on the loading screen, before anyone was dressed).
+        waited_=0;stalled_=false;anyway_=false;
+#endif
+    }
 #endif
 #ifndef MUTANT_OWNBODY_ALIVE
     if(body_&&!api_.alive(body_)){record_("BODY lost: a new body will be made\n");body_=0;}
@@ -404,15 +410,27 @@ uint64_t OwnBody::tick(const Anchor& porter){
     if(body_||exhausted())return body_;
     // A body that could not be dressed was removed (below): the resident double stands in until the game has dressed
     // the porter, then the body is made again. (A brand-new save: the porter wears a one-part set in the prologue.)
+    // The removal is queued by the game; the next body waits RemakeSettleTicks so the two never overlap (issue #10:
+    // made again 0.7 s after the removal, the game crashed in an Odradek arm's update 6 s later).
     if(undressed_){
+#ifndef MUTANT_OWNBODY_REMAKE_SETTLE
+        if(sinceRemoved_<RemakeSettleTicks){++sinceRemoved_;return 0;}
+#endif
         if(!api_.ready||!api_.ready(porter.entity))return 0;
         undressed_=false;record_("BODY the porter is dressed now: making the body again\n");
     }
 #ifndef MUTANT_OWNBODY_READY
-    if(api_.ready&&waited_<ReadyWaitTicks&&!api_.ready(porter.entity)){
-        if(!waited_++)record_("BODY waiting: the game has not dressed the porter yet\n");
-        if(waited_==ReadyWaitTicks)record_("BODY waited long enough; making the body anyway\n");
-        return 0;
+    if(api_.ready&&!api_.ready(porter.entity)){
+        if(waited_<ReadyWaitTicks){if(!waited_++)record_("BODY waiting: the game has not dressed the porter yet\n");return 0;}
+#ifndef MUTANT_OWNBODY_DRESSABLE
+        // Neither the porter nor the resident double is dressed: a body made now could not be dressed either and would be
+        // removed at once. Keep waiting; the resident double stands in.
+        if(api_.dressable&&!api_.dressable(porter.entity)){
+            if(!stalled_){stalled_=true;record_("BODY waited long enough, but nothing is dressed to copy from yet: still waiting, the resident double stands in\n");}
+            return 0;
+        }
+#endif
+        if(!anyway_){anyway_=true;record_("BODY waited long enough; making the body anyway\n");}
     }
 #endif
     auto resource=api_.resource(porter.entity);if(!resource)return 0;
@@ -427,7 +445,7 @@ uint64_t OwnBody::tick(const Anchor& porter){
 #ifndef MUTANT_OWNBODY_BARE
         else{
             // Kept, it would be a body nobody can see with the gear and the name label floating on it.
-            api_.remove(body_);body_=0;undressed_=true;
+            api_.remove(body_);body_=0;undressed_=true;sinceRemoved_=0;
             record_("BODY model components could not be built: the body is removed, the resident double is used until the porter is dressed\n");
             return 0;
         }

@@ -935,6 +935,12 @@ Read live afterwards (2026-11-28, two copies): the boots entity has no helper, s
 
 On a brand-new save the porter wears a one-part set, so the body made for the partner could not be dressed and was kept: gear and name label followed a body nobody could see. It is now removed and the game's resident double stands in until the porter is dressed. Not seen live: there was no prologue save to try it on.
 
+A tester's report (issue #10, 2026-11-27, new game, end of the first mission) is the first time this ran: after the delivery cutscenes the world changed while the game waited on Resume Game. The wait for a dressed porter had been counted from the first world, so it had already run out and the body was made anyway on the first tick after Resume, before the porter or the double was dressed. It could not be dressed and was removed, and a second body was made 0.7 s later, while the game still had the first queued for removal. About 6 s later the game crashed on a worker thread: an access violation reading `0x578` at `0x296f4fe`, in the `MsgEntityUpdate` handler of `DSOdradekArmEntity` (message table `0x4be92c0`, handler `0x296cdb0`). The arm reads its parent's `DSPlayerController` (arm `+0x418`, looked up by `0x2978ee5`), and that controller's `+0x54d0` was null. Which body's arm it was, the removed one or the new one, is not established (no dump was read). Changes (game-free tests and mutants `WAIT_WORLD`, `REMAKE_SETTLE`, `DRESSABLE`; not yet seen live):
+
+- Each world waits for its own porter to be dressed.
+- When the wait runs out and neither the porter nor the resident double wears more than one part, no body is made. It could not be dressed and would only be removed, so the resident double stands in until there is something to dress from.
+- After an undressed body is removed, the next one waits about 5 s (`RemakeSettleTicks`), so the queued removal finishes before a new body is made.
+
 <a id="a-split-delivery"></a>
 ### A split delivery (`share_order_units`, on in the launcher, 2026-11-12)
 
