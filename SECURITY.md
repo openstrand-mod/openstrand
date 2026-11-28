@@ -5,7 +5,7 @@ server hosts and players.
 
 ## Supported versions
 
-OpenStrand is in closed alpha. Only the latest alpha release receives security fixes.
+OpenStrand is in alpha, with open public testing. Only the latest alpha release receives security fixes.
 
 | Version | Supported |
 |---|---|

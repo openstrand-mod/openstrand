@@ -14,7 +14,7 @@ body:
     attributes:
       label: Task or feature id
       description: The id from docs/TASKS.md, or the feature's name in STATUS.md.
-      placeholder: e.g. the id shown in docs/TASKS.md
+      placeholder: e.g. other-homes
     validations:
       required: true
   - type: input

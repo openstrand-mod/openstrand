@@ -708,7 +708,7 @@ def render_tasks(root, data):
                 if f.get('record'):
                     links.append(f'[{record_label(f["record"])}]({rel_link(f["record"], out)})')
                 variant = f' ({variant_text(f)})' if f.get('variant') else ''
-                lines.append(f'- **{feature_title(f)}**{variant}: {status_text(f)}; needs {NEEDS[f["needs"]]}. '
+                lines.append(f'- **{feature_title(f)}** (id `{f["id"]}`){variant}: {status_text(f)}; needs {NEEDS[f["needs"]]}. '
                              + ' · '.join(links))
                 lines.append(f'  - Task: {f["task"]}')
                 if f.get('test'):

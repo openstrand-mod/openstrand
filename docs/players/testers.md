@@ -27,7 +27,7 @@ Before:
 1. In the launcher, **About**: note the version. Compare it with the newest on the
    [Releases page](https://github.com/openstrand-mod/openstrand/releases). If it is older, run the new
    `OpenStrand-Setup.exe` and choose **Update**. Everyone in a group needs the same version.
-2. Choose one or more tasks in [docs/TASKS.md](../TASKS.md) and write down their titles
+2. Choose one or more tasks in [docs/TASKS.md](../TASKS.md) and write down their ids
    ([Choose a task](#choose-a-task)).
 3. Agree the task, the time and who hosts with the other players
    ([Find people to test with](#find-people-to-test-with)).
@@ -93,7 +93,7 @@ Use only a group server run by someone you know. The host sees every player's IP
 
 ## Choose a task
 
-[docs/TASKS.md](../TASKS.md) lists the open work. Each task has a title in bold, its status, what it **needs**, and
+[docs/TASKS.md](../TASKS.md) lists the open work. Each task has a title in bold, its id (such as `other-homes`), its status, what it **needs**, and
 under **Live tests wanted** the steps and the expected result.
 
 - **By part.** The list is grouped as OpenStrand is: **Story mode** (a shared playthrough, where the players
@@ -107,8 +107,7 @@ under **Live tests wanted** the steps and the expected result.
 - **By test saves.** A task that starts at a place in the story names the test save to use
   ([test-saves.md](test-saves.md)): launcher **Saves**, **Use this test save**.
 
-Only the live tests are for testers. The Test result form asks for the task id: write the task's title as shown in the
-list. A feature that is not in the list can still be tested; give its name from [STATUS.md](../../STATUS.md).
+Only the live tests are for testers. The Test result form asks for the task id: copy it from the list. A feature that is not in the list can still be tested; give its name from [STATUS.md](../../STATUS.md).
 
 ## Start a session
 
