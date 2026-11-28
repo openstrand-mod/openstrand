@@ -11,7 +11,7 @@
   <a href="https://discord.gg/cXVDf3dfSt"><img alt="Discord" src="https://img.shields.io/discord/1576062528205758557?label=discord&logo=discord&logoColor=white&color=5865F2"></a>
   <a href="https://github.com/openstrand-mod/openstrand/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/openstrand-mod/openstrand?include_prereleases&label=release&color=e0ae45"></a>
   <a href="https://github.com/openstrand-mod/openstrand/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/openstrand-mod/openstrand/total?label=downloads&color=2ea44f"></a>
-  <a href="https://github.com/openstrand-mod/openstrand/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/openstrand-mod/openstrand?label=stars&color=007ec6"></a>
+  <a href="https://github.com/openstrand-mod/openstrand/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/openstrand-mod/openstrand?label=stars&color=007ec6&style=flat"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/openstrand-mod/openstrand?color=007ec6"></a>
   <br>
   <img alt="Game: DEATH STRANDING DIRECTOR'S CUT" src="https://img.shields.io/badge/game-DEATH%20STRANDING%20DIRECTOR%27S%20CUT-2f3a44">
