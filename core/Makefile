@@ -1,5 +1,8 @@
 .DEFAULT_GOAL := test
-HUB ?= $(HOME)/source/coop-anything
+# The coop-anything playbook (https://github.com/cranebeaker/coop-anything), for its fuzzer. Default: a checkout named
+# coop-anything next to this repository's main checkout (worktrees share it). CI and other layouts pass HUB=<path>.
+HUB_NEXT_TO := $(dir $(shell git -C .. rev-parse --path-format=absolute --git-common-dir 2>/dev/null))
+HUB ?= $(abspath $(if $(HUB_NEXT_TO),$(HUB_NEXT_TO)..,../..)/coop-anything)
 CXX ?= g++
 MINGW ?= x86_64-w64-mingw32-g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror
@@ -8,15 +11,19 @@ BUILD := build
 
 $(BUILD):
 	mkdir -p $@
+$(FUZZ)/%:
+	@echo "core: $@ is missing. Clone https://github.com/cranebeaker/coop-anything and pass HUB=<path to it>." >&2; exit 1
 $(BUILD)/core.o: core.cpp core.h build_id.h | $(BUILD)
 	$(CXX) $(CXXFLAGS) -c core.cpp -o $@
 $(BUILD)/net.o: $(FUZZ)/src/net.cpp $(FUZZ)/include/coopfuzz/net.h $(FUZZ)/include/coopfuzz/rng.h | $(BUILD)
 	$(CXX) $(CXXFLAGS) -I$(FUZZ)/include -c $< -o $@
 $(BUILD)/tests: tests/test.cpp core.cpp core.h build_id.h $(BUILD)/net.o | $(BUILD)
 	$(CXX) $(CXXFLAGS) -DDS_TESTING -I$(FUZZ)/include tests/test.cpp core.cpp $(BUILD)/net.o -o $@
-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test broadcast-test
-	python3 tests/run.py $(BUILD)/tests
+# The core's own tests (core-test), then the mod's host tests, which build on the core.
+test: core-test
 	$(MAKE) -C ../mod test
+core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test broadcast-test
+	python3 tests/run.py $(BUILD)/tests
 $(BUILD)/core-win64.o: core.cpp core.h build_id.h | $(BUILD)
 	$(MINGW) $(CXXFLAGS) -c core.cpp -o $@
 mingw: check-build $(BUILD)/core-win64.o
@@ -27,7 +34,7 @@ clean:
 	rm -rf $(BUILD)
 check-build:
 	python3 build_id.py
-.PHONY: test mingw sanitize clean check-build
+.PHONY: test core-test mingw sanitize clean check-build
 
 $(BUILD)/environment-tests: tests/environment.cpp core.cpp core.h build_id.h $(BUILD)/net.o | $(BUILD)
 	$(CXX) $(CXXFLAGS) -DDS_TESTING -I$(FUZZ)/include tests/environment.cpp core.cpp $(BUILD)/net.o -o $@

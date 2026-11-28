@@ -1,17 +1,31 @@
 name: Playtest report
-description: Tell us how a session went, including what worked.
-labels: [playtest]
+description: How a whole session went, including what worked.
+labels: ["type:test-result"]
 body:
   - type: markdown
     attributes:
       value: |
         Sessions that went well matter too: two PCs, real networks, long sessions and many players can only be
-        checked by real players. Anything that broke also deserves its own bug report (with the diagnostics zip).
+        checked by real players. To report one task from the
+        [list of open tasks](https://github.com/openstrand-mod/openstrand/blob/main/docs/TASKS.md), use the
+        **Test result** form instead. Anything that broke also deserves its own bug report, with the diagnostics zip.
   - type: input
     id: version
     attributes:
-      label: Mod version
+      label: OpenStrand version
       placeholder: e.g. v0.1.0-alpha.1
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: What you played
+      multiple: true
+      options:
+        - "Story mode: shared playthrough"
+        - "Story mode: side by side (own saves)"
+        - "Post-story: Strandbox, jobs, convoys, races"
+        - Hosting or running a server
     validations:
       required: true
   - type: input
@@ -24,7 +38,7 @@ body:
   - type: input
     id: played
     attributes:
-      label: What you played
+      label: Where and how long
       placeholder: e.g. Episode 3, deliveries around Port Knot City, about 90 minutes
     validations:
       required: true
@@ -33,12 +47,13 @@ body:
     attributes:
       label: What you tried
       options:
-        - label: Setup on a PC that never had the mod (Install, then Play)
-        - label: Setup's Uninstall, then the game from Steam without co-op
+        - label: Setup on a PC that never had OpenStrand (Install, then Play)
+        - label: Setup's Uninstall, then the game from Steam without OpenStrand
         - label: Two PCs on different networks
         - label: Three or more players at once
         - label: Seeing each other, riding along (J), pings (B)
         - label: Structures one player built showing up for the others
+        - label: A job, convoy or race made in Strandbox
         - label: An hour or more in one session
         - label: Rejoining after a crash or a dropped connection
   - type: textarea

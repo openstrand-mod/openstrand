@@ -224,7 +224,7 @@ tools/release.sh v0.1.0-alpha.1    # release files into local/release/; publishe
 ```
 
 The supported build host is Linux. On Windows, MSYS2 (`mingw-w64-x86_64-gcc`, `make`, `python`) builds `make all`;
-run the test suites one directory at a time there (`make -C redirect portable-test` needs `rg` on `PATH`). Other
+run the test suites one directory at a time there. Other
 compiler names can be set with `MINGW=...` and `WINDRES=...`. Compiler caching and the rest of the build:
 [AGENTS.md](AGENTS.md) and [docs/contributing/testing.md](docs/contributing/testing.md).
 
