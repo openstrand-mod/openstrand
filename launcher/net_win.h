@@ -129,7 +129,7 @@ public:
                 else result.status+="Tailscale off. ";
                 for(int i=0;i<recent.n;++i){auto ip=mod::peerAddress(recent.r[i].host);if(ip)cd_add_recent(&candidates,&recent.r[i],*ip);}
                 if(!paste.empty()) {
-                    cr_result r{};int kind=coop_recognise(paste.data(),paste.size(),Prefix,&r);
+                    auto code=handlerCode(paste);cr_result r{};int kind=coop_recognise(code.data(),code.size(),Prefix,&r);
                     if(kind==CR_INVITE||kind==CR_LINK)cd_add_invite(&candidates,&r.invite,1);
                     else if(kind==CR_ADDRESS)cd_add(&candidates,cd_ip(r.ip),r.port?r.port:port,CD_RECENT,0,0,1);
                     else if(kind==CR_HOST||kind==CR_TAILSCALE) {
