@@ -3,7 +3,7 @@ with a display name (--name North) and one without. A game on either is told its
 and a builder from the other server as "Name · Home": the other server's own name, or, where it has none, the name of
 the link to it; a long name is cut so the whole label stays within 24 characters and 32 bytes and the home still shows.
 The name is in the policy the launcher reads and in the world file, every import's home too, and `origins` prints it.
-Argument: coop-world."""
+Argument: openstrand-server."""
 import http.client,json,os,socket,subprocess,sys,tempfile,time
 exe=sys.argv[1]
 DOT=' · '

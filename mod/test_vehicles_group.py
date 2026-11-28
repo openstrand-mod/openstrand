@@ -1,5 +1,5 @@
 """Other players' vehicles in group play (others_vehicles, rider_pose, vehicle_push), in the fake world through the real
-server: two copies of the real mod (fake.so) and the real coop-world in broadcast mode. Bob drives a truck (the fake
+server: two copies of the real mod (fake.so) and the real openstrand-server in broadcast mode. Bob drives a truck (the fake
 porter's vehicle, under him) at (10,20,30), facing +y. In Ann's game, checked from her status and her fake porter:
   - walked into Bob's truck she is put just outside its side (it has no collision of its own);
   - J beside it seats her in the cab's other seat with the game's riding pose (Is_Vehicle, Vehicle_Type 1) and she
@@ -35,7 +35,7 @@ def vehicles(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME')
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             for name,at,player,extra in [('Ann',(14,20,30),1,{'virtual_pad':True,'others_vehicles':True,'rider_pose':True,'vehicle_push':True}),
                                          ('Bob',(10,20,30),2,{'others_vehicles':True})]:
                 os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
@@ -103,4 +103,4 @@ if __name__=='__main__':
             r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),'vehicles'],capture_output=True,text=True,timeout=300)
             assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED '+mutant,r.returncode,r.stderr[-800:])
             print('KILLED '+mutant)
-        print('Vehicles in group play (fake world through coop-world): kept out of another player\'s truck, seated in its cab in the riding pose and carried, put back on the seat, set down on the ground, a driven bike pushed out')
+        print('Vehicles in group play (fake world through openstrand-server): kept out of another player\'s truck, seated in its cab in the riding pose and carried, put back on the seat, set down on the ground, a driven bike pushed out')

@@ -1,5 +1,5 @@
 """Pings and likes in group play (group_pings, the relay's broadcast mode), in the fake world through the real server:
-four copies of the real mod (fake.so, each with a log folder of its own) and the real coop-world. Ann, Bob and Cee stand
+four copies of the real mod (fake.so, each with a log folder of its own) and the real openstrand-server. Ann, Bob and Cee stand
 a few metres apart, Dee far away. Ann's B: "PING sent" in her log and her ping on her own HUD; in Bob's and Cee's logs
 "PING from Ann", a HUD mark at her place with a ping's id, and the info-log line naming her ("Ann pinged a place ...");
 nothing at Dee's. Ann's L: a like for the nearest player (Bob, 3 m), given in his game ("LIKE received from Ann", the
@@ -32,7 +32,7 @@ def group_pings(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_pings':True}))
@@ -86,7 +86,7 @@ def aimed_pings(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_pings':True}))
@@ -132,4 +132,4 @@ if __name__=='__main__':
             r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-pings-group.so'),prop],capture_output=True,text=True,timeout=300)
             assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-pings-group.so',prop,r.returncode,r.stderr[-800:])
             print('KILLED fake-pings-group.so',prop)
-        print('Pings and likes in group play (fake world through coop-world): the ping on the near players\' HUD and info log, the like given to the nearest, nothing far; a held B pings where she looks')
+        print('Pings and likes in group play (fake world through openstrand-server): the ping on the near players\' HUD and info log, the like given to the nearest, nothing far; a held B pings where she looks')

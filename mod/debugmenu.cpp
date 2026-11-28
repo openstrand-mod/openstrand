@@ -362,7 +362,7 @@ std::vector<Category> catalogue(const Facts& f){
         press("server.page","Server page: who is on, the rules (P)",0x50),
         cmd("server.notice","A test line in the info log",ride,"notice"),
         later("server.say","Send a chat line","typing is chat's (Y): the menu has no text field"),
-        later("server.admin","Kick, mute or set a rule","server administration is the server's (coop-world), not the game's"),
+        later("server.admin","Kick, mute or set a rule","server administration is the server's (openstrand-server), not the game's"),
     }});
     if(f.strandbox)c.push_back({"Strandbox (job editor)",{
         cmd("strandbox.new","New job here (opens Strandbox)","puppet.job","edit",{},words("new")),

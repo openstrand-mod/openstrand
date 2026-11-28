@@ -1,6 +1,6 @@
 """Strand notices (strand_notices.h) in the fake world through the real server: the real mod (fake.so: fake game memory, the
 game's info log recorded) in a group config with online_server, strand_notices and the notice token this test takes
-from the real coop-world, while the test uploads as the player's game would. A server named North shares members'
+from the real openstrand-server, while the test uploads as the player's game would. A server named North shares members'
 builds only. Checked from the game's status (the lines its info log took, in order): nothing for what was there before
 the game started; a held ladder told once, in the right words; a held cairn told once; nothing for another player's
 upload; after the owner made the player a member, accepted the ladder and started the server again, "now shared" for the
@@ -39,7 +39,7 @@ def free_port():
     s=socket.socket();s.bind(('127.0.0.1',0));p=s.getsockname()[1];s.close();return p
 
 class Server:
-    """The real coop-world on loopback, its world in a file; the test is the players' games and their launchers."""
+    """The real openstrand-server on loopback, its world in a file; the test is the players' games and their launchers."""
     def __init__(self,world,folder,port):
         self.world,self.folder,self.port=world,Path(folder),port
         self.data,self.trace=self.folder/'world.json',self.folder/'calls.log'
@@ -48,7 +48,7 @@ class Server:
         self.process=subprocess.Popen([self.world,'--port',str(self.port),'--prefix',PREFIX,'--data',str(self.data),'--trace',str(self.trace),*more],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         for _ in range(4):
             if 'listening' in self.process.stdout.readline():return
-        raise AssertionError('coop-world did not start')
+        raise AssertionError('openstrand-server did not start')
     def stop(self):self.process.kill();self.process.wait()
     def command(self,*args):
         r=subprocess.run([self.world,*args,'--data',str(self.data)],capture_output=True,text=True,timeout=30);oracle(r.returncode==0,(args,r.stdout,r.stderr))
@@ -180,4 +180,4 @@ if __name__=='__main__':
             assert r.returncode==1 and 'strand-notices oracle' in r.stderr,('SURVIVED '+build,r.returncode,r.stderr[-800:])
             return build
         for build in mutants.parallel(one,MUTANTS):print('KILLED '+build)
-        print('strand notices (fake world through coop-world): held told once in words, now shared after a restart, nothing for shared or others, nothing when off, the server word on the older strand read and nothing told for offer_strand alone passed')
+        print('strand notices (fake world through openstrand-server): held told once in words, now shared after a restart, nothing for shared or others, nothing when off, the server word on the older strand read and nothing told for offer_strand alone passed')

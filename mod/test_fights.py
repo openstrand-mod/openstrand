@@ -1,7 +1,7 @@
 """Fights with visitors (config host_fights, join_fights; fights.h) in the fake world through the real server: copies of
 the real mod (fake.so: fake game memory, a fake catcher manager and gazers, mod_test_bts_*; the relay's datagrams
 handed over by this test) in group configs in broadcast mode, each with a UDP socket of this test's own to the real
-coop-world, started with --fight-visitors 2. Checked from each game's status: a catcher fight in the owner's game is
+openstrand-server, started with --fight-visitors 2. Checked from each game's status: a catcher fight in the owner's game is
 offered and joined by two visitors, each visitor's game shows it with a fight of its own at the owner's life, a
 visitor's hit and the owner's own come off one health bar on the owner's terms, a gazer a visitor destroys goes in the
 owner's world and in nobody else's, the cap leaves a third player out, a game with a fight of its own and a game without
@@ -98,7 +98,7 @@ def visit(library,world):
     games=[]
     with tempfile.TemporaryDirectory() as folder:
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             both=dict(host_fights=True,join_fights=True)
             o=Game(folder,library,'Ona',(0,0,0),1,0,relay,dict(host_fights=True))
             a=Game(folder,library,'Abe',(6,0,0),2,1,relay,both)          # a visitor that also hosts its own fights
@@ -168,4 +168,4 @@ if __name__=='__main__':
             r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/m),'visit'],capture_output=True,text=True,timeout=300)
             assert r.returncode==1 and 'fights oracle' in r.stderr,('SURVIVED '+m,r.returncode,r.stderr[-800:])
             print('KILLED '+m)
-        print('fights with visitors (fake world through coop-world): offered, joined to the cap, one health bar, gazers, own fights first, the owner leaving passed')
+        print('fights with visitors (fake world through openstrand-server): offered, joined to the cap, one health bar, gazers, own fights first, the owner leaving passed')

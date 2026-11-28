@@ -1,6 +1,6 @@
 """MULEs in the same place in group play (group_enemy_positions, groupmules.h; the relay's STEER, types 106 and 107), in
 the fake world through the real server: three copies of the real mod (fake.so, each with MULEs of its own in the fake
-world's herd) and the real coop-world. Ann and Bob stand 30 m apart near one camp, each with his own copy of two MULEs
+world's herd) and the real openstrand-server. Ann and Bob stand 30 m apart near one camp, each with his own copy of two MULEs
 in other places; Dee is far away with her own copy. Ann is nearer the camp's centre: she holds the enemy group, Bob's
 copies walk to her places (the one 30 m off is teleported), hers never move, and Dee's never move. Then Bob comes much
 nearer the camp than Ann: he takes the group over, she gives it up, and her copy of a MULE he moved walks to his place.
@@ -36,7 +36,7 @@ def group_mules(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME')
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             extra=dict(group_enemies=True,group_enemy_positions=True,strand_notices=True,strand_token='abcDEF123',online_server='http://127.0.0.1:%d/w46/auth/ds'%port)
             # The game's axes (x, y flat, z up). The camp's cell runs from 128 to 256 m on both flat axes: centre (192, 192).
             for name,place,player in [('Ann',(192,162,0),1),('Bob',(192,132,0),2),('Dee',(192,162,3000),4)]:
@@ -94,4 +94,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-groupmules-keep.so'),'mules'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-groupmules-keep.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-groupmules-keep.so')
-        print('MULEs in the same place in group play (fake world through coop-world): the nearest porter holds the group, the others walk theirs to its places, a far one is teleported, the holder\'s and a far player\'s never move, the hand-off, the bytes')
+        print('MULEs in the same place in group play (fake world through openstrand-server): the nearest porter holds the group, the others walk theirs to its places, a far one is teleported, the holder\'s and a far player\'s never move, the hand-off, the bytes')

@@ -1,5 +1,5 @@
 """Blood for a downed or caught player (group_rescue, the relay's broadcast mode), in the fake world through the real
-server: four copies of the real mod (fake.so, each with a log folder of its own) and the real coop-world. Bob is down
+server: four copies of the real mod (fake.so, each with a log folder of its own) and the real openstrand-server. Bob is down
 (the fake porter's state) with a quarter of his blood, Ann (full) 2 m from him, Cee (full) 2 m from Ann, Dee far away.
 Ann's N: Bob's game gives him a quarter of his maximum (his gauge 1000 -> 2000 of 4000), both info logs name the other
 ("Ann gave you blood (25%).", "You gave Bob blood (25%)."), and Bob's answer costs Ann the same share (4000 -> 3000).
@@ -34,7 +34,7 @@ def group_rescue(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(12,20,30),2),('Cee',(10,22,30),3),('Dee',(10,20,3000),4)]:
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 g=Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_rescue':True})
@@ -90,4 +90,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-rescue-group.so'),'rescue'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-rescue-group.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-rescue-group.so')
-        print('Blood for a downed or caught player (fake world through coop-world): a quarter given to the downed player and paid by the helper, a second helper refused, nothing far')
+        print('Blood for a downed or caught player (fake world through openstrand-server): a quarter given to the downed player and paid by the helper, a second helper refused, nothing far')

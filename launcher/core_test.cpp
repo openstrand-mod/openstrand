@@ -197,7 +197,8 @@ int main(int argc,char** argv) {
         auto code=launcher::groupInvite(h.secret,launcher::worldPort(h),routes);
         check(code.rfind("DSG-",0)==0,"group invite prefix");
         cr_result r{};bool group=false;
-        for(auto text:{code,"deathstranding-coop://join/"+code,"https://tommodotcommo.github.io/death-stranding-coop/join/#"+code,"  "+code+"\n"}) {
+        for(auto text:{code,"openstrand://join/"+code,"https://openstrand-mod.github.io/openstrand/join/#"+code,"  "+code+"\n",
+                       "deathstranding-coop://join/"+code,"https://tommodotcommo.github.io/death-stranding-coop/join/#"+code}) {   // links made under the earlier name still join
             int kind=launcher::recognise(text,r,group);
             check((kind==CR_INVITE||kind==CR_LINK)&&group&&r.invite.secret==h.secret&&r.invite.port==49103&&r.invite.n==2&&r.invite.route[1].ip[0]==100,"group invite round trip");}
         ci_invite lobby{};lobby.secret=7;lobby.port=49000;lobby.n=1;lobby.route[0]={CI_LAN,{192,168,1,20}};char text[CI_CODE_MAX];
@@ -304,7 +305,7 @@ int main(int argc,char** argv) {
                         edit("\"key\":\"offer_builds\"","\"key\":\"offer_new\""),edit("Open to anyone.","Open\\u0007"),edit("\"value\":\"ask\"","\"value\":\"maybe\""),
                         edit("\"players\":{\"count\":2","\"players\":{\"count\":\"2\""),std::string("[]"),std::string("not json"),std::string()})
             rejects([&]{st::parsePolicy(wrong);});
-        {   // A server with more rules than before (coop-world has 33 since strand contracts) is read; more than 64 is refused.
+        {   // A server with more rules than before (openstrand-server has 33 since strand contracts) is read; more than 64 is refused.
             auto many=[&](int n){std::string x=doc.substr(0,doc.size()-2);for(int i=0;i<n;++i)x+=R"(,{"key":"k)"+std::to_string(i)+R"(","value":"on","preset":"on","text":"A rule."})";return x+"]}";};
             check(st::parsePolicy(many(60)).settings.size()==64,"64 settings: read");
             rejects([&]{st::parsePolicy(many(61));});}
@@ -512,7 +513,8 @@ int main(int argc,char** argv) {
     for(auto name:{"", "x\"", "x\\", "x\n", "012345678901234567890123456789012"}){s.name=name;rejects([&]{launcher::config(s);});}s.name="Porter";
     ci_invite v{};v.secret=s.secret;v.port=49000;v.n=2;v.route[0]={CI_LAN,{192,168,1,20}};v.route[1]={CI_VPN,{100,70,1,2}};
     char code[CI_CODE_MAX];check(ci_encode(&v,"DS",code,sizeof(code))>0,"DS code encoding");
-    for(auto text:{std::string(code),std::string("deathstranding-coop://join/")+code,std::string("https://tommodotcommo.github.io/death-stranding-coop/join/#")+code}) {
+    for(auto text:{std::string(code),std::string("openstrand://join/")+code,std::string("https://openstrand-mod.github.io/openstrand/join/#")+code,
+                  std::string("deathstranding-coop://join/")+code,std::string("https://tommodotcommo.github.io/death-stranding-coop/join/#")+code}) {
         cr_result r{};auto kind=coop_recognise(text.data(),text.size(),"DS",&r);check((kind==CR_INVITE||kind==CR_LINK)&&r.invite.secret==v.secret&&r.invite.port==49000&&r.invite.n==2,"DS invite round trip");}
     ci_invite other{};check(ci_decode(code,strlen(code),"WIT",&other,nullptr)==CI_WRONG_GAME,"wrong game rejected");
     code[6]=code[6]=='1'?'2':'1';check(ci_decode(code,strlen(code),"DS",&other,nullptr)!=CI_OK,"damaged DS invite rejected");
@@ -536,7 +538,7 @@ int main(int argc,char** argv) {
     check(release_startup::decide(true,false,true)==M::ticket,"valid ticket enables isolation");
     {
         using namespace redirect;
-        Policy p{L"c:\\users\\p\\local\\deathstrandingcoop\\redirect-data",L"c:\\steam",{{L"c:\\users\\p\\local",L"c:\\users\\p\\local\\deathstrandingcoop\\redirect-data\\local"}}};
+        Policy p{L"c:\\users\\p\\local\\openstrand\\redirect-data",L"c:\\steam",{{L"c:\\users\\p\\local",L"c:\\users\\p\\local\\openstrand\\redirect-data\\local"}}};
         auto real=L"c:\\users\\p\\local\\kojimaproductions\\save";
         check(map(p,real,true).action==Action::deny,"lab still refuses nested real roots");
         check(map_query(p,real).action==Action::deny,"lab still refuses nested real-root queries");

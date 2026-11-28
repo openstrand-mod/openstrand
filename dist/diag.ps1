@@ -1,4 +1,4 @@
-# Death Stranding Co-op diagnostics. Embedded in the launcher; reads only, uploads nothing.
+# OpenStrand diagnostics. Embedded in the launcher; reads only, uploads nothing.
 # powershell -NoProfile -File diag.ps1 -GameDir '<game folder>' -ReportFile '<text report>'
 param(
     [string]$GameDir = '',
@@ -20,11 +20,11 @@ function Finish([string]$message) {
     if ($ResultFile) { [IO.File]::WriteAllText($ResultFile, $message, [Text.Encoding]::UTF8) }
 }
 try {
-    if (-not $DataDir) { $DataDir = Join-Path $env:LOCALAPPDATA 'DeathStrandingCoop' }
+    if (-not $DataDir) { $DataDir = Join-Path $env:LOCALAPPDATA 'OpenStrand' }
     if (-not $OutDir) { $OutDir = [Environment]::GetFolderPath('Desktop') }
     if (-not $OutDir -or -not (Test-Path -LiteralPath $OutDir -PathType Container)) { throw 'Desktop/output folder is unavailable.' }
     $policy = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'diag-rules.json') -Raw | ConvertFrom-Json
-    $stage = Join-Path ([IO.Path]::GetTempPath()) ('DeathStrandingCoop-diag-' + [Guid]::NewGuid().ToString('N'))
+    $stage = Join-Path ([IO.Path]::GetTempPath()) ('OpenStrand-diag-' + [Guid]::NewGuid().ToString('N'))
     [void](New-Item -ItemType Directory -Path $stage)
     $problems = New-Object Collections.ArrayList
     $chains = @{}
@@ -176,13 +176,13 @@ public static class DsDiag {
         }
     }
     if ($ReportFile -and (Test-Path -LiteralPath $ReportFile -PathType Leaf)) { Stage 'report.txt' ([DsDiag]::Decode([DsDiag]::Read($ReportFile, 256KB))) }
-    else { Stage 'report.txt' 'Text report unavailable. Run deathstranding-coop.exe --diagnostics, or use About > Send diagnostics.' }
+    else { Stage 'report.txt' 'Text report unavailable. Run openstrand.exe --diagnostics, or use About > Send diagnostics.' }
     Stage 'system.txt' 'System queries unavailable (see manifest problems).'
     Stage 'network.txt' 'Network queries unavailable (see manifest problems).'
     Section 'game folder' {
         $lines = @('Mod-related files only; no game files copied.')
         if ($GameDir -and (Test-Path -LiteralPath $GameDir -PathType Container)) {
-            foreach ($f in Get-ChildItem -LiteralPath $GameDir -File | Where-Object { $_.Name -match '^(avrt(\.chain)?\.dll|coop-mod.*\.json|deathstranding-coop\.exe|coop-world\.exe)$' }) {
+            foreach ($f in Get-ChildItem -LiteralPath $GameDir -File | Where-Object { $_.Name -match '^(avrt(\.chain)?\.dll|coop-mod.*\.json|openstrand\.exe|openstrand-server\.exe|deathstranding-coop\.exe|coop-world\.exe)$' }) {
                 $lines += '{0}  {1} bytes  sha256 {2}' -f $f.Name, $f.Length, (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             }
         } else { $lines += 'Game folder unknown or unavailable.' }
@@ -214,7 +214,7 @@ public static class DsDiag {
             } catch { $lines += "unavailable or no entries: $($_.Exception.Message)" }
             $lines += '== Defender detections touching mod files'
             try {
-                $detections = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object { ($_.Resources -join ' ') -match '(?i)DeathStrandingCoop|avrt\.dll|deathstranding-coop|coop-world|redirect-data[\\/]mod' } | Select-Object -First 8)
+                $detections = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object { ($_.Resources -join ' ') -match '(?i)OpenStrand|DeathStrandingCoop|avrt\.dll|deathstranding-coop|coop-world|redirect-data[\\/]mod' } | Select-Object -First 8)
                 foreach ($d in $detections) { $lines += "$($d.InitialDetectionTime) threat $($d.ThreatID): $($d.Resources -join ', ')" }
                 if (-not $detections.Count) { $lines += 'none' }
             } catch { $lines += "unavailable: $($_.Exception.Message)" }
@@ -227,7 +227,7 @@ public static class DsDiag {
             $lines += Query 'network profiles' { Get-NetConnectionProfile | Select-Object InterfaceAlias,NetworkCategory,IPv4Connectivity | Format-Table | Out-String }
             $lines += '== firewall rules for ds.exe / the mod'
             $lines += Query 'firewall' {
-                $filters = @(Get-NetFirewallApplicationFilter | Where-Object { $_.Program -match '(?i)[\\/](ds|deathstranding-coop|coop-world)\.exe$' })
+                $filters = @(Get-NetFirewallApplicationFilter | Where-Object { $_.Program -match '(?i)[\\/](ds|openstrand|openstrand-server|deathstranding-coop|coop-world)\.exe$' })
                 foreach ($filter in $filters) { $filter | Get-NetFirewallRule | Select-Object Direction,Action,Profile,Enabled | Format-Table | Out-String }
                 if (-not $filters.Count) { 'no matching rules' }
             }
@@ -261,7 +261,7 @@ public static class DsDiag {
         }
     }
     Stage 'README.txt' @'
-Death Stranding Co-op diagnostics. Nothing uploaded. No saves or game files copied.
+OpenStrand diagnostics. Nothing uploaded. No saves or game files copied.
 New logs are in logs/, older redirect-data logs in legacy/. Configs are masked.
 Names, profile paths, IPv4 addresses, MACs, Steam IDs, emails and secrets are masked.
 Dump strings are overwritten in place with same-length text; dumps may contain other memory.
@@ -279,10 +279,10 @@ files that do not fit are omitted and recorded. There is no crash-file budget ex
         }
         $entries += $entry
     }
-    $manifest = [ordered]@{format=1; product='Death Stranding Co-op'; mod_version=(Redact $Version); created_utc=[DateTime]::UtcNow.ToString('o'); max_log_bytes=([int64]$MaxLogMB*1MB); collected_log_bytes=([int64]$MaxLogMB*1MB-$budget); problems=@($problems); files=$entries}
+    $manifest = [ordered]@{format=1; product='OpenStrand'; mod_version=(Redact $Version); created_utc=[DateTime]::UtcNow.ToString('o'); max_log_bytes=([int64]$MaxLogMB*1MB); collected_log_bytes=([int64]$MaxLogMB*1MB-$budget); problems=@($problems); files=$entries}
     [IO.File]::WriteAllText((Join-Path $stage 'manifest.json'), ($manifest | ConvertTo-Json -Depth 8), $utf8)
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $zip = Join-Path $OutDir ('DeathStrandingCoop-diagnostics-' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff') + '.zip')
+    $zip = Join-Path $OutDir ('OpenStrand-diagnostics-' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff') + '.zip')
     $archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
     try {
         foreach ($f in Get-ChildItem -LiteralPath $stage -Recurse -File) {

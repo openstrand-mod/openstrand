@@ -33,7 +33,7 @@ def stand_in(folder, name):
 
 def refused(out, what):
     try:
-        check_release_package.check(out / ('deathstranding-coop-%s.zip' % VERSION))
+        check_release_package.check(out / ('openstrand-%s.zip' % VERSION))
     except (AssertionError, KeyError, ValueError) as e:
         return str(e)
     raise SystemExit('release oracle: a tampered release passed: ' + what)
@@ -59,7 +59,7 @@ def main():
         tmp = Path(tmp)
         bins = tmp / 'bin'
         bins.mkdir()
-        for name in ('deathstranding-coop.exe', 'coop-world.exe', 'avrt.dll', 'mod.dll'):
+        for name in ('openstrand.exe', 'openstrand-server.exe', 'avrt.dll', 'mod.dll'):
             stand_in(bins, name)
         good = tmp / 'good'
         r = subprocess.run(['bash', str(HERE / 'release.sh'), VERSION], capture_output=True, text=True,
@@ -67,8 +67,8 @@ def main():
         if r.returncode:
             raise SystemExit('release oracle: release.sh failed\n' + r.stdout + r.stderr)
         assert 'PASS:' in r.stdout, 'release.sh ran the package check'
-        name = 'deathstranding-coop-%s' % VERSION
-        for f in ('DeathStrandingCoop-Setup.exe', 'DeathStrandingCoop-Setup.exe.sha256', name + '.zip', name + '.zip.sha256',
+        name = 'openstrand-%s' % VERSION
+        for f in ('OpenStrand-Setup.exe', 'OpenStrand-Setup.exe.sha256', name + '.zip', name + '.zip.sha256',
                   'NEXUS-%s.txt' % VERSION, 'PUBLISH-%s.txt' % VERSION):
             assert (good / f).is_file(), 'release output ' + f
         publish = (good / ('PUBLISH-%s.txt' % VERSION)).read_text()
@@ -82,9 +82,9 @@ def main():
             return copy
         zip_name = name + '.zip'
         v = variant('checksum'); (v / (zip_name + '.sha256')).write_text('0' * 64 + '  ' + zip_name + '\n'); refused(v, 'a wrong zip checksum')
-        v = variant('payload'); setup = v / 'DeathStrandingCoop-Setup.exe'; data = bytearray(setup.read_bytes())
+        v = variant('payload'); setup = v / 'OpenStrand-Setup.exe'; data = bytearray(setup.read_bytes())
         at = data.find(payload.read_exe_bytes(bytes(data))[2]) + 40; data[at] ^= 0xff; setup.write_bytes(bytes(data))
-        (v / 'DeathStrandingCoop-Setup.exe.sha256').write_text('%s  DeathStrandingCoop-Setup.exe\n' % hashlib.sha256(bytes(data)).hexdigest())
+        (v / 'OpenStrand-Setup.exe.sha256').write_text('%s  OpenStrand-Setup.exe\n' % hashlib.sha256(bytes(data)).hexdigest())
         why = refused(v, 'a damaged embedded payload'); assert 'SHA-256' in why, why
         v = variant('script'); rezip(v / zip_name, lambda n, d: d + b'\r\n# changed\r\n' if n.endswith('install-state.ps1') else d); refused(v, 'a stale Setup script')
         v = variant('manifest'); rezip(v / zip_name, lambda n, d: d.replace(b'"size": ', b'"size": 1', 1) if n.endswith('coop-mod.json') else d); refused(v, 'a manifest that does not match')

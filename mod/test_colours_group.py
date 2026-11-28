@@ -1,5 +1,5 @@
 """One colour per player in group play (player_colours), in the fake world through the real server: two copies of the
-real mod (fake.so, each with a log folder of its own) on the real coop-world's relay (broadcast mode), each with the
+real mod (fake.so, each with a log folder of its own) on the real openstrand-server's relay (broadcast mode), each with the
 notice token this test takes for it as the launcher does (its colour choice and its relay id in the request). Ann
 chooses teal, Bob leaves it automatic and gets the next colour in join order (orange: Ann's account came first).
 
@@ -83,4 +83,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-colours-lookup.so'),'colours'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-colours-lookup.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-colours-lookup.so')
-        print('Player colours in group play (fake world through coop-world): one roster in both games from the server, each ping line in its sender\'s colour')
+        print('Player colours in group play (fake world through openstrand-server): one roster in both games from the server, each ping line in its sender\'s colour')

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the test save pack, deathstranding-coop-test-saves-<version>.zip, a separate download beside each release.
+"""Build the test save pack, openstrand-test-saves-<version>.zip, a separate download beside each release.
 
     python3 tools/make_test_saves.py SRC_DIR OUT.zip --version V
 
@@ -245,7 +245,7 @@ def build(source, out, version):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('source', help='folder with sets.json and one folder of checkpoint folders per set')
-    parser.add_argument('out', help='the zip to write, deathstranding-coop-test-saves-<version>.zip')
+    parser.add_argument('out', help='the zip to write, openstrand-test-saves-<version>.zip')
     parser.add_argument('--version', required=True, help='the release version the pack goes with')
     args = parser.parse_args(argv)
     try:

@@ -1,12 +1,12 @@
 """The server owner's calls over real sockets, game-free: the launcher's core (owner::run, which its --dev-direct
---owner-... flags and its Server owner window use) against the built coop-world on loopback, started with the command
+--owner-... flags and its Server owner window use) against the built openstrand-server on loopback, started with the command
 line the launcher makes for public rules and the host's key as the owner's. Two joiners build (held: only members'
 builds are shared); the owner lists the players (key short, counts, likes) and what waits (builder, kind, area), makes
 one a member, accepts all of his, rejects all of the other's and nobody else's, accepts one object (the other is
 handed three of them, and his own rejected one back, as the world is the server's), changes a rule on
 the running server (the words of /coop/policy), and removes all of a player's objects (his account stays). A joiner's
 key is refused as the owner, and an owner call sent twice (the same nonce) is refused. Arguments: the launcher's test
-program, coop-world."""
+program, openstrand-server."""
 import http.client,json,os,socket,subprocess,sys,tempfile
 helper,world=sys.argv[1:3]
 def check(ok,what):

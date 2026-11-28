@@ -1,5 +1,5 @@
 """Deliveries made together in group play (group_together; the server's rule together), in the fake world through the
-real server: four copies of the real mod (fake.so, each with a log folder of its own) and the real coop-world with its
+real server: four copies of the real mod (fake.so, each with a log folder of its own) and the real openstrand-server with its
 relay in broadcast mode. Ann, Bob and Cee stand within 30 m of each other, Dee 3 km away. Ann takes order no. 414 (3
 cases) and completes it: her game says it to the server with Bob and Cee, the server's own record of places credits
 both and not Dee, Bob and Cee are told once in their info log who they delivered with, Ann is told who was credited,
@@ -41,7 +41,7 @@ def group_together(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(14,20,30),2),('Cee',(10,40,30),3),('Dee',(10,20,3000),4)]:
                 key=name.lower();status,given=call(port,'POST','/coop/notice-token',{'player':key});oracle(status==200,given)
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
@@ -97,4 +97,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-together-group.so'),'together'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-together-group.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-together-group.so')
-        print('Deliveries made together (fake world through coop-world): the helpers near credited by the server and told once, the porter told, likes in the history, nothing far')
+        print('Deliveries made together (fake world through openstrand-server): the helpers near credited by the server and told once, the porter told, likes in the history, nothing far')

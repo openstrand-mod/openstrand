@@ -7,7 +7,7 @@
   mod_manifest.py --nexus-note <zip>                  prints the copy note for Nexus Mods (same zip, same version)
 
 "files" lists every installed file: root "game" is the game folder (only the proxy goes there), root "data" the co-op data
-folder %LOCALAPPDATA%\\DeathStrandingCoop. A data path starting "app/" is the launcher's folder; its file is the package's
+folder %LOCALAPPDATA%\\OpenStrand. A data path starting "app/" is the launcher's folder; its file is the package's
 file of the same name without "app/" (launcher/install.h). The supported game build is the launcher's and the mod's pinned
 ds.exe hash, read from mod/discovery_options.h: one source of truth.
 """
@@ -19,11 +19,11 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-ID = 'death-stranding-coop'
-NAME = 'Death Stranding Co-op'
+ID = 'openstrand'
+NAME = 'OpenStrand'
 # (root, installed path); the package file is the path without "app/"
 LAYOUT = [('game', 'avrt.dll'), ('data', 'redirect-data/mod/mod.dll'),
-          ('data', 'app/deathstranding-coop.exe'), ('data', 'app/coop-world.exe'), ('data', 'app/avrt.dll'),
+          ('data', 'app/openstrand.exe'), ('data', 'app/openstrand-server.exe'), ('data', 'app/avrt.dll'),
           ('data', 'app/redirect-data/mod/mod.dll'), ('data', 'app/README.txt'), ('data', 'app/LICENSE.txt'),
           ('data', 'app/THIRD-PARTY-NOTICES.txt')]
 KEYS = ['schema', 'id', 'name', 'version', 'game', 'proxy', 'proton', 'files', 'user_data', 'homepage', 'updates']
@@ -57,9 +57,9 @@ def manifest(version, files):
         'proton': {'dll_overrides': {'avrt': 'native,builtin'}},
         'files': [{'path': p, 'sha256': hashlib.sha256(files[package_path(p)]).hexdigest(),
                    'size': len(files[package_path(p)]), 'root': root} for root, p in LAYOUT],
-        'user_data': '%LOCALAPPDATA%\\DeathStrandingCoop',
-        'homepage': 'https://github.com/TommoDotCommo/death-stranding-coop',
-        'updates': {'github': 'TommoDotCommo/death-stranding-coop', 'nexus': None},
+        'user_data': '%LOCALAPPDATA%\\OpenStrand',
+        'homepage': 'https://github.com/openstrand-mod/openstrand',
+        'updates': {'github': 'openstrand-mod/openstrand', 'nexus': None},
     }
 
 
@@ -72,7 +72,7 @@ def check(zip_path):
         m = json.loads(z.read(top + 'coop-mod.json'))
         assert list(m) == KEYS, 'coop-mod.json keys differ from the standard: %s' % list(m)
         assert m['schema'] == 1 and m['id'] == ID, 'coop-mod.json schema or id'
-        assert m['version'] == zip_path.name[len('deathstranding-coop-'):-len('.zip')], 'coop-mod.json version differs from the zip name'
+        assert m['version'] == zip_path.name[len('openstrand-'):-len('.zip')], 'coop-mod.json version differs from the zip name'
         assert sorted(m['game']) == ['builds', 'exe', 'name', 'steam_appid'], 'coop-mod.json game keys'
         assert [b['sha256'] for b in m['game']['builds']] == [pinned_hash()], 'coop-mod.json build differs from the pinned ds.exe hash'
         assert sorted(m['proxy']) == ['chain_file', 'file', 'system_dll'], 'coop-mod.json proxy keys'
@@ -90,15 +90,15 @@ def nexus_note(zip_path):
     zip_path = Path(zip_path)
     m = check(zip_path)
     digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
-    return ('Death Stranding Co-op %(v)s for Nexus Mods (copy note; nothing is uploaded by the release script)\n\n'
+    return ('OpenStrand %(v)s for Nexus Mods (copy note; nothing is uploaded by the release script)\n\n'
             'File to upload: %(zip)s (the same file as on GitHub Releases, unchanged)\n'
             'SHA-256: %(sha)s\n'
             'Version field: %(v)s (exactly this string; Setup compares it)\n'
             "Requirements: DEATH STRANDING DIRECTOR'S CUT on Steam, build 13300582. Alpha: for testers.\n\n"
-            'Install notes: the zip has one top folder, %(top)s/. Players run DeathStrandingCoop-Setup.exe from it (or the\n'
-            'single-file Setup from GitHub). Not a drop-in for mod managers: the mod also needs the co-op launcher and its\n'
-            'data folder, which Setup puts in %%LOCALAPPDATA%%\\DeathStrandingCoop. coop-mod.json lists every file.\n\n'
-            'Canonical release: https://github.com/TommoDotCommo/death-stranding-coop/releases/tag/%(v)s\n'
+            'Install notes: the zip has one top folder, %(top)s/. Players run OpenStrand-Setup.exe from it (or the\n'
+            'single-file Setup from GitHub). Not a drop-in for mod managers: the mod also needs the OpenStrand launcher and its\n'
+            'data folder, which Setup puts in %%LOCALAPPDATA%%\\OpenStrand. coop-mod.json lists every file.\n\n'
+            'Canonical release: https://github.com/openstrand-mod/openstrand/releases/tag/%(v)s\n'
             % {'v': m['version'], 'zip': zip_path.name, 'sha': digest, 'top': zip_path.name[:-len('.zip')]})
 
 

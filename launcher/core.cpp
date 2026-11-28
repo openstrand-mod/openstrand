@@ -291,7 +291,7 @@ world::identity::Keys playerKeys(const std::filesystem::path& file) {
     }
 #endif
     auto k=id::makeKeys();
-    atomicWrite(file,"# Death Stranding co-op player key: made once by this launcher, never sent anywhere. Keep it private;\n"
+    atomicWrite(file,"# OpenStrand player key: made once by this launcher, never sent anywhere. Keep it private;\n"
                      "# on a server that takes keys it is you. Deleting it makes you a new player there.\n"
                      "ed25519-seed "+id::hex(k.seed)+"\n");
     return k;
@@ -528,7 +528,7 @@ std::string redact(const std::string& in) {
 }
 std::string diagnostics(const std::filesystem::path& data,const std::string& header) {
     auto mod=data/"redirect-data"/"mod";auto proxy=data/"redirect-data";
-    std::string out="Death Stranding co-op diagnostics\n"+header;
+    std::string out="OpenStrand diagnostics\n"+header;
     if(out.back()!='\n')out+='\n';
     out+="data folder: "+data.string()+"\n\n== mod.json ==\n";
     {std::ifstream f(mod/"mod.json",std::ios::binary);std::string bytes((std::istreambuf_iterator<char>(f)),{});

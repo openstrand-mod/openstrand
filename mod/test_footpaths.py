@@ -1,5 +1,5 @@
 """Footpaths walked together (groupfootpaths.h, config group_footpaths) in the fake world through the real server:
-a copy of the real mod (fake.so) with its notice token reads GET .../coop/footpaths on the real coop-world.
+a copy of the real mod (fake.so) with its notice token reads GET .../coop/footpaths on the real openstrand-server.
 When another player uploads a walk (createRoad, wrapped as the game sends it), the mod reads the new walk,
 marks a refresh pending, runs the byte-for-byte code check (and refuses to write on non-matching fake memory),
 and shuts down cleanly. Without group_footpaths, the server is never read. Under policy footpaths=nobody, the
@@ -136,4 +136,4 @@ if __name__ == '__main__':
     world = str(Path(sys.argv[1]).resolve())
     lib = Path(sys.argv[2]).resolve() if len(sys.argv) == 3 else ROOT / 'build/fake.so'
     run(world, lib)
-    print('group footpaths (fake world through coop-world): reads /coop/footpaths, reacts to new walks with code check, silent when off or footpaths=nobody passed')
+    print('group footpaths (fake world through openstrand-server): reads /coop/footpaths, reacts to new walks with code check, silent when off or footpaths=nobody passed')

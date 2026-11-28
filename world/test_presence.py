@@ -1,4 +1,4 @@
-"""Presence across linked servers with the built server: two coop-world processes on loopback, linked with
+"""Presence across linked servers with the built server: two openstrand-server processes on loopback, linked with
 --link-presence, one knowing the other's relay and the other learning it. Players written here byte by byte (the layout
 in core/broadcast.h) on each: Bea in the north and Carl in the south see each other, walking, under ids of the other
 server, with their names followed by their servers' names; Fay far away in the north is never sent. Then the north
@@ -56,7 +56,7 @@ class Server:
     def start(self,*links):
         if os.path.exists(self.log):os.remove(self.log)
         self.p=subprocess.Popen([exe,'--port',str(self.port),'--relay-port',str(self.relay),'--prefix','abc','--log',self.log,*self.args,*links],stdout=subprocess.DEVNULL)
-        assert until(lambda:'coop-world relay speaks' in self.text(),10),self.text()
+        assert until(lambda:'openstrand-server relay speaks' in self.text(),10),self.text()
     def stop(self):
         if self.p:self.p.kill();self.p.wait();self.p=None
     def text(self):return open(self.log,encoding='utf-8').read() if os.path.exists(self.log) else ''

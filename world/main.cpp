@@ -1,5 +1,5 @@
-// coop-world: the players' own server for the game's shared world (README.md). One process, one world file.
-//   coop-world --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix SECRET] [--log events.log] [--trace calls.log]
+// openstrand-server: the players' own server for the game's shared world (README.md). One process, one world file.
+//   openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix SECRET] [--log events.log] [--trace calls.log]
 //              [--idle-exit SECONDS] [--owner KEY] [--name TEXT]
 //              [--relay-port N [--relay-key TEXT] [--relay-enter METRES] [--relay-leave METRES] [--relay-timeout SECONDS]
 //               [--relay-players N] [--relay-rate N] [--broadcast-full METRES] [--broadcast-interval MS]
@@ -8,17 +8,17 @@
 //              [--link NAME --link-key KEY [--link-url http://ADDRESS:PORT[/PREFIX]] [--link-export FILTER] [--link-import FILTER]
 //               [--link-every SECONDS] [--link-presence yes|no [--link-relay ADDRESS:PORT] [--link-presence-budget BYTES]
 //               [--link-presence-players N] [--link-signals yes|no] [--link-fights yes|no]]]...
-//   coop-world export  --data world.json --out FILE [--filter FILTER]
-//   coop-world import  --data world.json --in FILE [--filter FILTER] [--prune]
-//   coop-world forget  --data world.json --server ID
-//   coop-world origins --data world.json
-//   coop-world policy|players|player-set|offer|withdraw|remove-player|review --data world.json ...   (README, "Server policy")
-//   coop-world policy --data world.json --name TEXT                    this world's display name (README, "Builder names")
-//   coop-world keygen --out FILE                                       a key pair for signed calls (README, "Administration over SSH")
-//   coop-world call --key FILE --port N [--prefix SECRET] METHOD CALL [BODY]   one signed call to this PC's server
+//   openstrand-server export  --data world.json --out FILE [--filter FILTER]
+//   openstrand-server import  --data world.json --in FILE [--filter FILTER] [--prune]
+//   openstrand-server forget  --data world.json --server ID
+//   openstrand-server origins --data world.json
+//   openstrand-server policy|players|player-set|offer|withdraw|remove-player|review --data world.json ...   (README, "Server policy")
+//   openstrand-server policy --data world.json --name TEXT                    this world's display name (README, "Builder names")
+//   openstrand-server keygen --out FILE                                       a key pair for signed calls (README, "Administration over SSH")
+//   openstrand-server call --key FILE --port N [--prefix SECRET] METHOD CALL [BODY]   one signed call to this PC's server
 // Limits per address (README, "Limits per address", limits.h): --max-connections N --ip-connections N --ip-rate N
 // --ip-burst N --ip-strikes N --ip-block SECONDS --request-seconds N [--limit-loopback | --no-ip-limits].
-//   coop-world pubkey --key FILE                                       the public half of a key file
+//   openstrand-server pubkey --key FILE                                       the public half of a key file
 // Plain HTTP/1.1 with keep-alive, one thread per connection, bounded sizes. It only answers, except for the linked
 // servers it was given an address for (--link-url): those it asks for objects, and nothing else is ever connected to.
 // With --relay-port it is also the relay of the real-time layer (relay.h): one UDP socket on the same address, one thread.
@@ -221,17 +221,17 @@ int loadWorld(world::World& w,bool mustExist){
     catch(const std::exception& e){std::cerr<<"cannot read "<<dataPath<<": "<<e.what()<<" (left untouched; move it away to start a new world)\n";return 1;}
     return 0;
 }
-const char* OfflineUsage="usage: coop-world export  --data FILE --out FILE [--filter FILTER]\n"
-                         "       coop-world import  --data FILE --in FILE [--filter FILTER] [--prune]\n"
-                         "       coop-world forget  --data FILE --server ID\n"
-                         "       coop-world origins --data FILE\n"
-                         "       coop-world policy        --data FILE [--preset friends|solo|public] [--set KEY=VALUE]... [--name TEXT]\n"
-                         "       coop-world players       --data FILE\n"
-                         "       coop-world player-set    --data FILE --player ID KEY=VALUE...   (offer_builds=yes|no|ask|default offer_old=yes|no|default member=yes|no banned=yes|no)\n"
-                         "       coop-world offer         --data FILE --player ID (--object ID | --all) [--no]\n"
-                         "       coop-world withdraw      --data FILE --player ID (--object ID | --all)\n"
-                         "       coop-world remove-player --data FILE --player ID\n"
-                         "       coop-world review        --data FILE [--accept ID | --reject ID | --accept-player ID]\n"
+const char* OfflineUsage="usage: openstrand-server export  --data FILE --out FILE [--filter FILTER]\n"
+                         "       openstrand-server import  --data FILE --in FILE [--filter FILTER] [--prune]\n"
+                         "       openstrand-server forget  --data FILE --server ID\n"
+                         "       openstrand-server origins --data FILE\n"
+                         "       openstrand-server policy        --data FILE [--preset friends|solo|public] [--set KEY=VALUE]... [--name TEXT]\n"
+                         "       openstrand-server players       --data FILE\n"
+                         "       openstrand-server player-set    --data FILE --player ID KEY=VALUE...   (offer_builds=yes|no|ask|default offer_old=yes|no|default member=yes|no banned=yes|no)\n"
+                         "       openstrand-server offer         --data FILE --player ID (--object ID | --all) [--no]\n"
+                         "       openstrand-server withdraw      --data FILE --player ID (--object ID | --all)\n"
+                         "       openstrand-server remove-player --data FILE --player ID\n"
+                         "       openstrand-server review        --data FILE [--accept ID | --reject ID | --accept-player ID]\n"
                          "FILTER: all, none, or terms separated by ';': types=l,rope,e  owners=NAME,ID  areas=226  max-age=30d  likes=no  imported=yes\n";
 // The server policy (README, "Server policy"): one line for the log, or a table; the preset's value where it differs.
 std::string policyText(const world::Policy& p,bool table){
@@ -241,7 +241,7 @@ std::string policyText(const world::Policy& p,bool table){
         std::string differs=items[i].second==preset[i].second?"":" (preset: "+preset[i].second+")";
         if(table)out+="  "+items[i].first+std::string(15-items[i].first.size(),' ')+items[i].second+differs+"\n";
         else out+=std::string(i?",":"")+" "+items[i].first+" "+items[i].second+differs;}
-    if(table)out+="join is recorded only; offer_old is acted on by a player's mod (offer_strand); offer_builds and offer_old are what a player who chose nothing has (coop-world players)\n";
+    if(table)out+="join is recorded only; offer_old is acted on by a player's mod (offer_strand); offer_builds and offer_old are what a player who chose nothing has (openstrand-server players)\n";
     return out;
 }
 // The policy commands on a world file (README, "Server policy"): -1 when argv[1] is not one of them.
@@ -290,7 +290,7 @@ int policyCommand(int argc,char** argv){
         if(!acceptPlayer.empty()){auto n=w.reviewPlayer(acceptPlayer);save(w);std::cout<<"accepted "<<n<<" objects of "<<acceptPlayer<<"\n";return 0;}
         auto list=w.waiting();
         if(list.empty())std::cout<<"nothing waits\n";
-        for(auto& o:list)std::cout<<o.id<<"  type "<<o.type<<", area "<<o.area<<", by "<<o.name<<" ("<<o.creator<<"): "<<(!o.held.empty()?"held for its builder only: "+world::heldText(o.held)+(o.forBuilder?" (and then its builder's answer)":""):o.forBuilder?"waits for its builder (coop-world offer)":"waits for the owner")<<"\n";
+        for(auto& o:list)std::cout<<o.id<<"  type "<<o.type<<", area "<<o.area<<", by "<<o.name<<" ("<<o.creator<<"): "<<(!o.held.empty()?"held for its builder only: "+world::heldText(o.held)+(o.forBuilder?" (and then its builder's answer)":""):o.forBuilder?"waits for its builder (openstrand-server offer)":"waits for the owner")<<"\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"refused, nothing changed: "<<e.what()<<"\n";return 1;}
 }
@@ -299,7 +299,7 @@ int startPolicy(world::World& w,const std::string& preset,const std::vector<std:
     world::Policy p=w.policy();
     try{
         if(!preset.empty()&&newWorld)p=world::presetPolicy(preset);
-        else if(!preset.empty()&&preset!=p.preset)note=" (this world keeps its preset: --policy "+preset+" is for a new world, coop-world policy --preset changes it)";
+        else if(!preset.empty()&&preset!=p.preset)note=" (this world keeps its preset: --policy "+preset+" is for a new world, openstrand-server policy --preset changes it)";
         for(auto& s:sets)world::setPolicy(p,s);
     }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 2;}
     if(newWorld||world::policyItems(p)!=world::policyItems(w.policy())){w.setPolicy(p);save(w);}
@@ -343,10 +343,10 @@ int keyCommand(int argc,char** argv){
         if(a=="--out"&&command=="keygen")out=next();else if(a=="--key"&&command!="keygen")keyPath=next();
         else if(a=="--port"&&command=="call")port=std::atoi(next().c_str());else if(a=="--prefix"&&command=="call")prefix=next();
         else if(command=="call"&&a.compare(0,2,"--")!=0)rest.push_back(a);
-        else{std::cerr<<"usage: coop-world keygen --out FILE\n       coop-world pubkey --key FILE\n       coop-world call --key FILE --port N [--prefix SECRET] GET|POST CALL [BODY]   (CALL: policy, owner/players, owner/ban, ...)\n";return 2;}}
+        else{std::cerr<<"usage: openstrand-server keygen --out FILE\n       openstrand-server pubkey --key FILE\n       openstrand-server call --key FILE --port N [--prefix SECRET] GET|POST CALL [BODY]   (CALL: policy, owner/players, owner/ban, ...)\n";return 2;}}
     namespace id=world::identity;
     if(command=="keygen"){
-        if(out.empty()){std::cerr<<"usage: coop-world keygen --out FILE\n";return 2;}
+        if(out.empty()){std::cerr<<"usage: openstrand-server keygen --out FILE\n";return 2;}
         if(std::ifstream(out).good()){std::cerr<<out<<" exists: it is left as it is (a new key would be a new owner)\n";return 1;}
         id::Keys k;try{k=id::makeKeys();}catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
 #ifndef _WIN32
@@ -358,9 +358,9 @@ int keyCommand(int argc,char** argv){
 #endif
         std::cout<<id::hex(k.pub)<<"\n";return 0;}
     id::Keys k;
-    if(keyPath.empty()||!readKey(keyPath,k)){std::cerr<<"--key FILE: a key file made by coop-world keygen\n";return 2;}
+    if(keyPath.empty()||!readKey(keyPath,k)){std::cerr<<"--key FILE: a key file made by openstrand-server keygen\n";return 2;}
     if(command=="pubkey"){std::cout<<id::hex(k.pub)<<"\n";return 0;}
-    if(port<1||port>65535||rest.size()<2||rest.size()>3||(rest[0]!="GET"&&rest[0]!="POST")){std::cerr<<"usage: coop-world call --key FILE --port N [--prefix SECRET] GET|POST CALL [BODY]\n";return 2;}
+    if(port<1||port>65535||rest.size()<2||rest.size()>3||(rest[0]!="GET"&&rest[0]!="POST")){std::cerr<<"usage: openstrand-server call --key FILE --port N [--prefix SECRET] GET|POST CALL [BODY]\n";return 2;}
     for(char c:prefix)if(!std::isalnum(static_cast<unsigned char>(c))&&c!='-'&&c!='_'){std::cerr<<"--prefix: letters, digits, - and _ only\n";return 2;}
     const std::string base=prefix.empty()?"/coop/":"/"+prefix+"/coop/",target=base+rest[1],body=rest.size()>2?rest[2]:"";
 #ifdef _WIN32
@@ -391,7 +391,7 @@ int offline(int argc,char** argv){
     if(!known||dataPath.empty()||(command=="export")!=!out.empty()||(command=="import")!=!in.empty()||(command=="forget")!=!server.empty()||(prune&&command!="import")){std::cerr<<OfflineUsage;return 2;}
     world::Filter filter;
     try{filter=world::parseFilter(filterText);}catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 2;}
-    if(command=="forget"&&!world::serverIdText(server)){std::cerr<<"--server: a server id (coop-world origins lists them)\n";return 2;}
+    if(command=="forget"&&!world::serverIdText(server)){std::cerr<<"--server: a server id (openstrand-server origins lists them)\n";return 2;}
     world::World w;
     if(loadWorld(w,command!="import"))return 1;
     save(w);   // a world file from before linked servers gets its id now, so every export of it names the same server
@@ -541,7 +541,7 @@ int main(int argc,char** argv){
         else if(a=="--limit-loopback")gateConfig.loopback=true;else if(a=="--no-ip-limits")limits=false;
         else if(a=="--owner"){owner=world::identity::AccountPrefix+next();if(!world::identity::accountIsKey(owner)){std::cerr<<"--owner: the owner's public key, 64 hex digits\n";return 2;}}
         else if(a=="--name"){name=next();naming=true;if(!world::serverNameText(name)){std::cerr<<"--name: 1 to "<<world::MaxHomeChars<<" characters (at most "<<world::MaxHomeBytes<<" bytes of UTF-8), no control characters, no space at either end\n";return 2;}}
-        else{std::cerr<<"usage: coop-world --port N [--bind ADDRESS] [--data FILE] [--prefix SECRET] [--log FILE] [--trace FILE] [--idle-exit SECONDS] [--owner KEY] [--name TEXT]\n"
+        else{std::cerr<<"usage: openstrand-server --port N [--bind ADDRESS] [--data FILE] [--prefix SECRET] [--log FILE] [--trace FILE] [--idle-exit SECONDS] [--owner KEY] [--name TEXT]\n"
                         "                  [--policy friends|solo|public] [--policy-set KEY=VALUE]...\n"
                         "                  [--max-connections N] [--ip-connections N] [--ip-rate N] [--ip-burst N] [--ip-strikes N] [--ip-block SECONDS] [--request-seconds N] [--limit-loopback | --no-ip-limits]\n"
                         "                  [--relay-port N [--relay-key TEXT] [--relay-enter METRES] [--relay-leave METRES] [--relay-timeout SECONDS] [--relay-players N] [--relay-rate N]]\n"
@@ -662,16 +662,16 @@ int main(int argc,char** argv){
         lastRequest=nowSeconds();
         const int idlePoll=world::timers(fastTimers).idleExitPollSeconds;
         std::thread([idleExit,idlePoll,&w]{while(true){std::this_thread::sleep_for(std::chrono::seconds(idlePoll));if(nowSeconds()-lastRequest.load()>=idleExit){save(w);line("idle: leaving");diagnostic->Close();std::_Exit(0);}}}).detach();}
-    line("coop-world listening on "+bind+":"+std::to_string(port)+(prefix.empty()?"":" (secret prefix set)"));
+    line("openstrand-server listening on "+bind+":"+std::to_string(port)+(prefix.empty()?"":" (secret prefix set)"));
     if(w.fastTimers())line("TEST-ONLY --test-fast-timers enabled");
     for(size_t i=0;i<links.size();++i){
         line("link "+links[i].name+": "+(links[i].exportFilter.none?"gives nothing":"gives objects")+", "+(links[i].importFilter.none?"takes nothing":"takes objects from "+links[i].url)+" (this server is "+w.serverId()+")");
         if(!links[i].url.empty()&&(!links[i].importFilter.none||!links[i].eventImport.empty()))std::thread([&w,l=links[i],e=linkEndpoints[i]]{serveLink(w,l,e);}).detach();}
-    if(relayPort)line("coop-world relay on "+bind+":"+std::to_string(relayPort)+" (UDP; near from "+std::to_string(int(relayConfig.enterMetres))+" m to "+std::to_string(int(relayConfig.leaveMetres))+" m, "+std::to_string(relayConfig.maxPlayers)+" players)");
+    if(relayPort)line("openstrand-server relay on "+bind+":"+std::to_string(relayPort)+" (UDP; near from "+std::to_string(int(relayConfig.enterMetres))+" m to "+std::to_string(int(relayConfig.leaveMetres))+" m, "+std::to_string(relayConfig.maxPlayers)+" players)");
     for(auto& l:relayConfig.links)
         line("link "+l.name+": presence of broadcast players with the relay at "+(l.peer.ip?std::to_string(l.peer.ip>>24)+"."+std::to_string((l.peer.ip>>16)&255)+"."+std::to_string((l.peer.ip>>8)&255)+"."+std::to_string(l.peer.ip&255)+":"+std::to_string(l.peer.port):std::string("the address of its first HELLO"))
              +" (at most "+std::to_string(l.budget)+" bytes a second and "+std::to_string(l.players)+" players each way"+(l.signals?"; pings and likes":"")+(l.fights?"; fights":"")+")");
-    if(relayPort)line("coop-world relay speaks pairs and broadcast (every update within "+std::to_string(int(relayConfig.fullMetres))+" m, beyond it one in "+std::to_string(relayConfig.intervalMs)+" ms, animation within "
+    if(relayPort)line("openstrand-server relay speaks pairs and broadcast (every update within "+std::to_string(int(relayConfig.fullMetres))+" m, beyond it one in "+std::to_string(relayConfig.intervalMs)+" ms, animation within "
                       +std::to_string(int(relayConfig.animationMetres))+" m, frames of "+std::to_string(relayConfig.budget)+" bytes within "+std::to_string(relayConfig.flushMs)+" ms"+(relayConfig.pinBuild?", one build":"")
                       +(nearGiven?relayConfig.nearCap?", at most "+std::to_string(relayConfig.nearCap)+" players near shown to each":", every player near shown to each"
                                   :", at most the policy's near_cap players near shown to each ("+std::to_string(w.policy().nearCap)+" now)")

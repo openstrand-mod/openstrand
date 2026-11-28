@@ -1,4 +1,4 @@
-"""A bounded BT struggle assist and N's blood fallback through the real coop-world, without a game.
+"""A bounded BT struggle assist and N's blood fallback through the real openstrand-server, without a game.
 The fake receiver exposes its progress separately from its acknowledgements: a no-write mutant must fail.
 """
 import ctypes as c

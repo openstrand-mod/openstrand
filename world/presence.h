@@ -1,6 +1,6 @@
 #pragma once
 // Presence across linked servers (README.md, "Presence across linked servers"): envelope version 3 on the relay's UDP
-// port, spoken between the relays of two linked coop-world servers and never by a game. Header-only and game-free; the
+// port, spoken between the relays of two linked OpenStrand servers and never by a game. Header-only and game-free; the
 // relay's side is relay.cpp ("Linked servers' presence").
 //
 // Every datagram has the same 32-byte header and ends in an 8-byte tag; integers are little endian, reserved bytes are

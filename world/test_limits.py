@@ -3,7 +3,7 @@ loopback. Connections at once per address, the request rate (429), a block after
 a request that drips its bytes is cut off, and the admin's signed call (keygen, call) with kick and ban through it.
 Then the drip mutant (MUTANT_GATE_DRIP) must fail its check.
 
-usage: test_limits.py build/coop-world"""
+usage: test_limits.py build/openstrand-server"""
 import json, os, socket, subprocess, sys, tempfile, time
 from pathlib import Path
 
@@ -141,7 +141,7 @@ def main():
             server.kill(); log = server.communicate()[0]
         check('blocked: too many requests for paths' in log, 'the block is logged')
         # The mutant: without the request deadline the drip is not cut off.
-        mutant = os.path.join(d, 'coop-world-drip')
+        mutant = os.path.join(d, 'openstrand-server-drip')
         mono = [str(ROOT / '../vendor/monocypher' / f) for f in ('monocypher.c', 'monocypher-ed25519.c')]
         subprocess.run(['g++', '-std=c++17', '-O1', '-pthread', '-DMUTANT_GATE_DRIP',
                         *[str(ROOT / f) for f in ('main.cpp', 'front.cpp', 'travel.cpp', 'dashboard.cpp','api.cpp', 'link_events.cpp', 'link.cpp', 'world.cpp', 'stats.cpp', 'collections.cpp', 'collection.cpp', 'relay.cpp','voice.cpp',

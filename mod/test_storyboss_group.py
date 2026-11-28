@@ -1,6 +1,6 @@
-"""Story bosses fought together (config `group_bosses`, storyboss.h) in the fake world through the real coop-world:
+"""Story bosses fought together (config `group_bosses`, storyboss.h) in the fake world through the real openstrand-server:
 copies of the real mod (fake.so: fake game memory, fake story boss sandbox, mod_test_boss_*) in broadcast group play
-over real UDP loopback sockets to the real coop-world binary.
+over real UDP loopback sockets to the real openstrand-server binary.
 
 Asserts:
 - Ann, Bob and Cy enter the same BT Whale story boss (kind 111), see each other's bodies, and elect the nearest player
@@ -168,7 +168,7 @@ def shared(library, world):
         before = os.environ.get('XDG_STATE_HOME')
         states = {}
         try:
-            oracle('listening' in server.stdout.readline(), 'coop-world did not start')
+            oracle('listening' in server.stdout.readline(), 'openstrand-server did not start')
             on = dict(group_bosses=True)
             specs = [
                 ('Ann', (5, 0, 0), 1, 0, on),     # 5 m from boss -> nearest!
@@ -280,4 +280,4 @@ if __name__ == '__main__':
             assert r.returncode == 1 and 'storyboss-group oracle' in r.stderr, (
                 'SURVIVED ' + m, r.returncode, r.stderr[-800:])
             print('KILLED ' + m)
-        print('story bosses together (fake world through coop-world): nearest owner, shared health, takeover, isolation, safe unknown refusal passed')
+        print('story bosses together (fake world through openstrand-server): nearest owner, shared health, takeover, isolation, safe unknown refusal passed')

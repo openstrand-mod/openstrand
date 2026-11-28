@@ -1,5 +1,5 @@
 """F2 in group play (the relay's broadcast mode), in the fake world through the real server: four copies of the real mod
-(fake.so, each with a log folder of its own) in group configs with the slot every group player has, the real coop-world
+(fake.so, each with a log folder of its own) in group configs with the slot every group player has, the real openstrand-server
 with a log folder of its own, and two coop-swarm stand-ins near the first player. One F2 of Ann's gives "BUGMARK <n>" and
 its flight file in her log, "BUGMARK <n> from Ann" and a flight file in the log of every player near her (Bob, Cee and
 the stand-ins), nothing in the far player's (Dee), and one "bugmark <n> from <relay id> (Ann) at <UTC ms>" line in the
@@ -31,7 +31,7 @@ def verify_chain(path):
         for byte in f'{number} {utc} {text}'.encode():chain=((chain^byte)*16777619)&0xffffffff
         oracle(chain==int(recorded,16),('continued FNV chain',path.name))
 def logs(folder,component):
-    return sorted((folder/'DeathStrandingCoop'/'logs').glob('*_%s_p*.log'%component))
+    return sorted((folder/'OpenStrand'/'logs').glob('*_%s_p*.log'%component))
 def marks(text):return re.findall(r'^\d+ \d+ [0-9a-f]{8} (BUGMARK \d+(?: from .*)?)$',text,re.M)
 
 def group_marks(library,world,swarm):
@@ -42,7 +42,7 @@ def group_marks(library,world,swarm):
         games=[];stand=None;stop=root/'stop';before=os.environ.get('XDG_STATE_HOME');states={}
         began=int(time.time()*1000)
         try:
-            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
             # Group play: every player has the launcher's slot for the group's port (0 here), so the slot cannot tell
             # their marks apart.
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
@@ -109,4 +109,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,world,swarm,str(ROOT/'build/fake-mark-group.so'),'marks'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-mark-group.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-mark-group.so')
-        print('F2 in group play (fake world through coop-world): the mark in every near player\'s log, the stand-ins\', the server\'s, none far, the rate passed')
+        print('F2 in group play (fake world through openstrand-server): the mark in every near player\'s log, the stand-ins\', the server\'s, none far, the rate passed')

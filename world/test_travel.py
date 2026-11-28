@@ -4,7 +4,7 @@ in the same region (area 200), heartbeat their travel states, verify the eligibl
 grant coordinates (relay axes x, up, y -> game axes x, y, z up), target notice delivery, and
 cooldown refusal (429). Also checks travel=nobody default refusal.
 
-  python3 test_travel.py build/coop-world
+  python3 test_travel.py build/openstrand-server
 """
 import http.client
 import json
@@ -51,7 +51,7 @@ def start(exe, port, relay, data, *extra):
         except OSError:
             time.sleep(0.05)
     p.kill()
-    raise AssertionError('coop-world did not start')
+    raise AssertionError('openstrand-server did not start')
 
 
 def signed(exe, key, port, method, call, body=''):

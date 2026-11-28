@@ -13,11 +13,11 @@
 //   --mode     how the players talk through the relay: pairs (core sessions, the relay passing each pair's datagrams;
 //              the default) or broadcast (one client each, the server copying every update to everybody near; mod
 //              config relay_mode). --session, --only and --role are for pairs only.
-//   --relay    the server's relay address (numeric IPv4) and UDP port (coop-world --relay-port)
+//   --relay    the server's relay address (numeric IPv4) and UDP port (openstrand-server --relay-port)
 //   --count    how many players (1..1000)
 //   --centre   the middle of the circle, in the core's axes: metres, x, y up, z
 //   --radius   the circle's radius in metres (0: everyone stands at the centre); the players start evenly spread
-//   --key      the relay's key (coop-world --relay-key, or its --prefix); default none
+//   --key      the relay's key (openstrand-server --relay-key, or its --prefix); default none
 //   --session  the group's session number (default 1; each pair's core session is derived from it and the two ids); a real game copy must use the same
 //   --speed    walking speed in metres a second (default 1.6; above 3.7 they sprint)
 //   --area     the area number reported to the relay (default 0)

@@ -1,5 +1,5 @@
 """Jobs in the fake world through the real server (docs/reference/features/jobs.md, phase 1): four copies of the real mod (fake.so)
-in group play with `jobs` and the real coop-world relay.
+in group play with `jobs` and the real openstrand-server relay.
 
 - A convoy (co-op) job, by "any", team of at least 2: Ann and Bob load it (Ann through puppet.job from a file, Bob from a
   DSJ1 paste string in his config, written by a Python encoder here: a second reading of the format), stand at its start;
@@ -96,7 +96,7 @@ def walk(games,paths,speed):
 def server(root,port,relay,extra=()):
     s=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),*extra],
                        stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
-    oracle('listening' in s.stdout.readline(),'coop-world did not start');return s
+    oracle('listening' in s.stdout.readline(),'openstrand-server did not start');return s
 def stop(s):
     s.terminate()
     try:s.wait(timeout=10)
@@ -272,7 +272,7 @@ def convoyTraps(library,world_):
             else:os.environ['XDG_STATE_HOME']=before
 
 def serverRound(library,world_):
-    """The server's jobs (jobclient.h) through the real coop-world: Ann publishes a job file with her job token (publish),
+    """The server's jobs (jobclient.h) through the real openstrand-server: Ann publishes a job file with her job token (publish),
     Ann and Bob fetch it by its id and run it as a convoy started together: each game reports the run (the convoy id as
     its team), its events and its result with the track; the referee's verdict comes back to the caption and the log,
     and the board lists the run. Then the owner sets job_actions=message: Cee's game, configured for boss, refuses a
@@ -284,7 +284,7 @@ def serverRound(library,world_):
         key=root/'owner.key';owner=subprocess.check_output([world,'keygen','--out',str(key)],text=True).strip()
         srv=subprocess.Popen([world,'--port',str(port),'--prefix','group','--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),'--owner',owner],
                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
-        oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'coop-world did not start')
+        oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'openstrand-server did not start')
         def call(method,path,body=None):
             c_=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
             try:
@@ -337,7 +337,7 @@ def serverRound(library,world_):
             else:os.environ['XDG_STATE_HOME']=before
 
 def boardAndStory(library,world_):
-    """The job board and story jobs (jobboard.h, jobs.h "Story jobs") through the real coop-world: Fay publishes a job;
+    """The job board and story jobs (jobboard.h, jobs.h "Story jobs") through the real openstrand-server: Fay publishes a job;
     `puppet.job page open` shows the board, which asks the server for its list; the board's keys load the community job
     and ask its board; on the story list the first catcher's Boss Battle loads as a race, starts with `go`, posts
     `privateroom 1` and in the room (made-up flags) `replaycode 287`; the boss beaten and back, the job finishes. A
@@ -351,7 +351,7 @@ def boardAndStory(library,world_):
         key=root/'owner.key';owner=subprocess.check_output([world,'keygen','--out',str(key)],text=True).strip()
         srv=subprocess.Popen([world,'--port',str(port),'--prefix','group','--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),'--owner',owner],
                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
-        oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'coop-world did not start')
+        oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'openstrand-server did not start')
         def call(method,path,body=None):
             c_=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
             try:
@@ -428,7 +428,7 @@ def boardAndStory(library,world_):
             else:os.environ['XDG_STATE_HOME']=before
 
 def hostileRace(library,world_):
-    """Hostile mode (hostile.h) through the real coop-world with `hostile=on`: Ann and Bob (both `hostile`) load a hostile
+    """Hostile mode (hostile.h) through the real openstrand-server with `hostile=on`: Ann and Bob (both `hostile`) load a hostile
     race and start it together; side by side 2 m apart out of the start zone Ann's shove lands on Bob once: his stamina
     drops from 100 to 60 (never below 20) and Ann is told; a second shove within the immunity changes nothing. Both
     captions show the places. Cee (no `hostile`) cannot load the job as a hostile race. The job is published with both
@@ -440,7 +440,7 @@ def hostileRace(library,world_):
         root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
         srv=subprocess.Popen([world,'--port',str(port),'--prefix','group','--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),'--policy-set','hostile=on'],
                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
-        oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'coop-world did not start')
+        oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'openstrand-server did not start')
         games=[];before=os.environ.get('XDG_STATE_HOME')
         try:
             def call(method,path,body=None,token=''):
@@ -661,4 +661,4 @@ if __name__=='__main__':
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-visit-end-refused.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-job-visit-end-refused.so')
         hostileMutant(ROOT/'build/fake-hostile-battery-stamina.so')
-        print('Jobs in the fake world through coop-world: a convoy started together merges its checkpoints and finishes; a member out by a rule is not waited for; the trap fallback posts its two lines; a convoy\'s traps reach every member and are cleaned up in each game; a titan trap loads its arena, fights, and is given back on every way out; a titan trap without job_arena_bosses and a job above the tier are refused; the job board loads a community job and story jobs (a Boss Battle replay, a standard order) run to their end')
+        print('Jobs in the fake world through openstrand-server: a convoy started together merges its checkpoints and finishes; a member out by a rule is not waited for; the trap fallback posts its two lines; a convoy\'s traps reach every member and are cleaned up in each game; a titan trap loads its arena, fights, and is given back on every way out; a titan trap without job_arena_bosses and a job above the tier are refused; the job board loads a community job and story jobs (a Boss Battle replay, a standard order) run to their end')
