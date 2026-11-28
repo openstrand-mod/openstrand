@@ -17,7 +17,7 @@ OBJCACHE_BIG_SLOTS (default 3) as well (mod.cpp: near 2 GB of compiler memory; s
 parallel builds cannot pile up compilers. A second build that needs the same object waits for the first and reuses
 it. Cache: OBJCACHE_DIR, default ~/.cache/openstrand/objcache, trimmed to OBJCACHE_MAX_GB (default 5).
 OBJCACHE_LOG=FILE appends one line per object (hit/miss, seconds).
-A source that a mutant macro (a -D name containing MUTANT) reaches is compiled with MUTANT_OPT (default -O0) in place
+A source that a mutant macro (a -D name containing MUTANT) reaches is compiled with MUTANT_OPT (default -O0; not for MinGW) in place
 of the command's -O flag: a mutant only has to behave differently, and mod.cpp compiles at -O0 in ~60% of the -O2 time.
 MUTANT_OPT= keeps the command's flag (then a mutant binary is byte for byte the direct build's).
 Anything it does not understand (-E, -M.., -x, no -o, no source) runs the compiler unchanged."""
@@ -246,6 +246,10 @@ class Builder:
         opt = os.environ.get('MUTANT_OPT', '-O0')
         mutant = {n: a for n, a in droppable.items() if 'MUTANT' in n}
         if not opt or not mutant or not any(a.startswith('-O') for a in keep):
+            return keep
+        if 'mingw' in os.path.basename(self.compiler):
+            # PE objects hold at most 32767 sections; mod.cpp at -O0 makes ~100k (as: "too many sections"), so the
+            # Windows mutant builds (build/mod-no-build.dll ...) keep the command's flag.
             return keep
         normal = digest(json.dumps([CACHE_VERSION, self.compiler_id, keep, source] + ([os.getcwd()] if any(a.startswith('-g') for a in keep) else [])))
         if not self.estimate(os.path.join(self.root, 'o', normal[:2], normal), source, mutant):
