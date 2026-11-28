@@ -71,10 +71,10 @@ path: `make test HUB=/path/to/coop-anything`.
 
 `make test` runs five groups in turn, which can also be run on their own: `make test-base` (tools, common, proxy,
 Setup), `test-core`, `test-mod`, `test-launcher` and `test-world`. It compiles and runs many mutant builds side by
-side, one per CPU. On a machine with little memory, limit
-them: `MUTANT_JOBS=2 make test`. A full run with a warm compiler cache takes a few minutes; the first run takes
-longer. The Makefiles compile through `tools/objcache.py`, which keeps objects in `~/.cache` so a rebuild compiles only
-what changed (`make OBJCACHE= ...` compiles directly).
+side, one per CPU; on a machine with little memory, limit them with `MUTANT_JOBS=2`. A full run takes one to two hours
+on a desktop PC, most of it in the mod's tests. Run the groups you changed while you work; CI runs the whole suite on
+every pull request. The Makefiles compile through `tools/objcache.py`, which keeps objects in `~/.cache` so a rebuild
+compiles only what changed (`make OBJCACHE= ...` compiles directly).
 
 Some tests start Windows programs (the proxy fixture, crash recorder, import-table and module tests). They run under
 WSL with Windows interop and are skipped elsewhere, so a plain Linux run, including CI, does not cover them.
@@ -111,7 +111,7 @@ describes it in the same pull request.
 1. Fork the repository and create a branch from `main` (`fix/relay-timeout`, `feat/trap-options`, `docs/hosting`).
 2. Keep a pull request to one subject. Commit messages start with the area: `Relay: ...`, `Launcher: ...`,
    `Docs: ...`.
-3. Run `make test`, `make all` and the docs link check locally.
+3. Run the test groups your change touches (or all of `make test`), `make all` and the docs link check locally.
 4. Open the pull request against `main` and fill in the template: the part, the checks you ran, any live evidence.
 5. CI runs `make test`, `make all` and the link check. It must pass before a maintainer reviews.
 6. A maintainer reviews and merges. Work that needs a live check can merge with the status In development; its
