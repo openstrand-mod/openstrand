@@ -326,13 +326,60 @@ void bootsOnBody(){
      for(unsigned i=0;i+1<OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==1);
      o.tick(porter);CHECK(asked.size()==2);
      *ok=true;for(unsigned i=0;i<OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==3);
-     for(unsigned i=0;i<5*OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==3);   // worn: never asked again
+     for(unsigned i=0;i<5*OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==8);   // worn: kept like his, once a second
+     *ok=false;for(unsigned i=0;i<(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks;++i)o.tick(porter);   // a worn body is never given up
+     CHECK(asked.size()==8+OwnBody::MaxBootsTries+3);*ok=true;asked.resize(3);
      *ok=false;made=0;CHECK(o.tick(porter)==0x9002&&asked.size()==4&&asked.back()==0x9002);     // lost: the new body is asked at once
      for(unsigned i=0;i<(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks;++i)o.tick(porter);
      CHECK(asked.size()==3+OwnBody::MaxBootsTries);
      unsigned gave=0;for(auto& r:rows)gave+=r.find("given up")!=std::string::npos;CHECK(gave==1);
+     for(unsigned i=0;i<5*OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==3+OwnBody::MaxBootsTries);   // given up: not asked
      // Without the hook nothing changes.
      OwnBodyApi bare=api;bare.boots=nullptr;OwnBody n(bare,[](const std::string&){});made=0;CHECK(n.tick(porter)!=0);}
+}
+// The body's boots set made like the porter's (planBootParts, followBoots): only differing parts toggled, to the
+// porter's state; the shader variable set once; sets of different sizes refused.
+void bootsFollow(){
+    struct Feet {
+        Wardrobe w;unsigned adds=0,toggles=0,shades=0;bool shadeOk=true,stuck=false;
+        std::vector<uint8_t> his{0x0f,0x0f,0x0c,0x0c};
+        Feet(){
+            w.artParts(0xe300,0xe000,0xe400,4,0xe600);w.f.put<uint64_t>(0xe000+0x180,w.B+0xe300);
+            for(unsigned i=0;i<his.size();++i){w.f.put<uint64_t>(0xe600+8*i,w.B+0xe700+0x40*i);w.f.data[0xe700+0x40*i+0x2c]=his[i];}
+        }
+        uint64_t part(unsigned i){return w.B+0xc700+0x40*i;}
+        BootsCalls calls(){BootsCalls c;
+            c.add=[this](uint64_t b,uint64_t r){CHECK(b==w.B+0xb000&&r==w.B+0xe400);++adds;
+                w.artParts(0xc400,0xb000,0xe400,4,0xc600);w.list(0xb000,0xb800,{0xb100,0xb300,0xc400});
+                for(unsigned i=0;i<4;++i){w.f.put<uint64_t>(0xc600+8*i,part(i));w.f.data[0xc700+0x40*i+0x2c]=0x0f;}};
+            c.toggle=[this](uint64_t p,bool on,uint64_t b,uint64_t set){CHECK(b==w.B+0xb000&&set==w.B+0xc400);++toggles;
+                if(!stuck){auto& st=w.f.data[p-w.B+0x2c];st=on?(st|1):(st&~1);}};
+            c.shade=[this](uint64_t b,uint64_t set){CHECK(b==w.B+0xb000&&set==w.B+0xc400);++shades;if(shadeOk)w.f.put<uint64_t>(0xc400+0xf0,w.B+0xbf00);return shadeOk;};
+            return c;}
+        bool follow(std::vector<std::string>* rows=nullptr){auto s=w.f.sampler();
+            return followBoots(s,w.B+0xb000,w.B+0xe000,w.art,calls(),[&](const std::string& r){if(rows)rows->push_back(r);});}
+        uint8_t state(unsigned i){return w.f.data[0xc700+0x40*i+0x2c];}
+    };
+    {Feet f;std::vector<std::string> rows;
+     CHECK(f.follow(&rows)&&f.adds==1&&f.toggles==2&&f.shades==1);
+     CHECK((f.state(0)&1)&&(f.state(1)&1)&&!(f.state(2)&1)&&!(f.state(3)&1));
+     bool parts=false,shade=false;for(auto& r:rows){parts|=r.find("2 parts made like")!=std::string::npos;shade|=r.find("shader variable set")!=std::string::npos;}CHECK(parts&&shade);
+     // Matching: nothing more is called, nothing said.
+     rows.clear();CHECK(f.follow(&rows)&&f.adds==1&&f.toggles==2&&f.shades==1&&rows.empty());
+     // The porter changes boots (part 2 on, part 0 off): only those two follow.
+     f.w.f.data[0xe700+0x2c]=0x0c;f.w.f.data[0xe780+0x2c]=0x0f;
+     CHECK(f.follow()&&f.toggles==4&&!(f.state(0)&1)&&(f.state(2)&1)&&(f.state(1)&1));}
+    // Only the enabled-request bit counts: other state bits differing toggle nothing.
+    {Feet f;f.follow();f.w.f.data[0xe700+0x2c]=0x0d;unsigned t=f.toggles;CHECK(f.follow()&&f.toggles==t);}
+    // A toggle that does not take: not done (tried again next time).
+    {Feet f;f.stuck=true;CHECK(!f.follow()&&f.toggles==2);}
+    // The shader variable refused: the parts still follow, the result is not done.
+    {Feet f;f.shadeOk=false;CHECK(!f.follow()&&f.toggles==2&&f.shades==1);}
+    // Sets of different part counts: refused, nothing toggled.
+    {Feet f;f.follow();f.w.f.put<uint32_t>(0xe300+0x100,3);auto s=f.w.f.sampler();
+     auto p=planBootParts(s,f.w.B+0xb000,f.w.B+0xe000,f.w.art);CHECK(!p.body&&p.refusal.find("differ")!=std::string::npos);}
+    // No boots set on the body: planBootParts refuses.
+    {Feet f;auto s=f.w.f.sampler();CHECK(!planBootParts(s,f.w.B+0xb000,f.w.B+0xe000,f.w.art).body);}
 }
 void modelSwap(){
     {Wardrobe w;auto s=w.f.sampler();
@@ -559,7 +606,7 @@ void resumeGraceTest(){
 }
 int main(){
     triggerLiveness();
-    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();bootsOnBody();bodyReport();resumeGraceTest();
+    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();bootsOnBody();bootsFollow();bodyReport();resumeGraceTest();
     try{transient();}catch(const std::exception& e){std::fprintf(stderr,"double oracle: transient threw %s\n",e.what());++failures;}
     hold();busy();yields(true);yields(false);identity();unconfirmed();tree();ownParts();conversion();
     if(!failures)std::puts("double borrow, yield, release and pointer-path checks passed");

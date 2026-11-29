@@ -210,8 +210,36 @@ BootsPlan planBoots(const discovery::Sampler&,uint64_t body,uint64_t source,uint
 // Plan, one call of add(body, wanted), then read back: true when the body wears the boots (already, or now).
 bool wearBoots(const discovery::Sampler&,uint64_t body,uint64_t source,uint64_t artPartsVtable,
                const std::function<void(uint64_t body,uint64_t resource)>& add,const std::function<void(const std::string&)>& note);
-// The game's AddComponentFromResource (234ae90), first bytes checked (throws when they differ); game thread. Takes the
-// body and the porter's boots entity. Each refusal is said once per body.
+// The boots set as added shows every boots part at once and draws nothing (live 2026-11-30: 32 parts, all enabled; the
+// porter's boots set has parts 0 and 1 enabled). The porter's DSPlayerBootsComponent picks the parts each foot wears
+// (its update 27d2270, by part name) and, on MsgArtPartsChanged (27babc0), sets the art-parts shader variable
+// BootsShaderVariable (0x42a726aa) to 1.0 on the set's ArtPartsShaderVariableComponent (22b03c0 finds or makes it on the
+// entity; the set links it at +f0, the component the set at +80; 22bd420 sets it). The body's boots set follows the
+// porter's: each part's enabled request (part +2c bit 0) is made the porter's with the part toggle 22b8fe0 (only parts
+// that differ), and the shader variable is set once.
+constexpr uint32_t BootsShaderVariable=0x42a726aa;
+constexpr uint64_t ArtPartsCount=0x100,ArtPartsArray=0x108,PartState=0x2c,ArtPartsShaderVariables=0xf0,ShaderVariablesArtParts=0x80;
+constexpr unsigned MaxBootParts=256;
+struct BootParts {
+    uint64_t body=0,porter=0;                        // the body's boots set and the porter's (both from the same resource)
+    std::vector<std::pair<uint64_t,bool>> toggles;   // body parts whose enabled request differs from the porter's, and the porter's
+    bool shaded=false;                               // the body's set has its shader-variable component (+f0)
+    std::string refusal;                             // why body or porter is 0
+};
+// Reads only. Refused when either set is missing, unreadable, or their part counts differ.
+BootParts planBootParts(const discovery::Sampler&,uint64_t body,uint64_t source,uint64_t artPartsVtable);
+struct BootsCalls {
+    std::function<void(uint64_t body,uint64_t resource)> add;                      // AddComponentFromResource, replace off
+    std::function<void(uint64_t part,bool on,uint64_t body,uint64_t set)> toggle;  // the part toggle on the body's boots set
+    std::function<bool(uint64_t body,uint64_t set)> shade;                         // shader variable on the set; true when set
+};
+// wearBoots, then the body's boots set made like the porter's (parts, shader variable). True when the body wears the
+// boots and every part matches. Rows only on a change or a new refusal (the caller says a refusal once per body).
+bool followBoots(const discovery::Sampler&,uint64_t body,uint64_t source,uint64_t artPartsVtable,const BootsCalls&,
+                 const std::function<void(const std::string&)>& note);
+// The game's AddComponentFromResource (234ae90), part toggle (22b8fe0), shader-variable component (22b03c0) and setter
+// (22bd420), first bytes checked (throws when they differ); game thread. Takes the body and the porter's boots entity.
+// Each refusal is said once per body.
 std::function<bool(uint64_t body,uint64_t source)> nativeBoots(discovery::Sampler&,std::function<void(const std::string&)> note={});
 // Reads only: the entity the streaming control dresses as the double, 269c560(*global): the reference at +30 minus 0x20
 // (global = image + 7be79b0). 0 when unreadable or empty. The 0x40 report compares it with the double the mod found.
@@ -244,9 +272,9 @@ struct OwnBodyApi {
     // Optional: something to dress a body from (the porter or the resident double wears more than one part). When the
     // wait for `ready` runs out and this is false, no body is made: it could not be dressed and would be removed at once.
     std::function<bool(uint64_t porter)> dressable;
-    // Optional: give the body the porter's boots (nativeBoots below). True once the body wears them; false while it
-    // cannot yet (the porter's boots are not dressed) or was refused. Tried after a body is dressed, then every
-    // BootsEveryTicks until true, at most MaxBootsTries times a body.
+    // Optional: give the body the porter's boots and keep them like his (nativeBoots below). True while the body wears
+    // them as he does; false while it cannot yet (his boots are not dressed) or was refused. Called after a body is
+    // dressed, then every BootsEveryTicks for the body's life; before the first true at most MaxBootsTries times.
     std::function<bool(uint64_t body,uint64_t porter)> boots;
 };
 class OwnBody {

@@ -464,12 +464,18 @@ uint64_t OwnBody::tick(const Anchor& porter){
 }
 void OwnBody::wearBoots(uint64_t porter){
 #ifndef MUTANT_OWNBODY_BOOTS_OFF
-    if(!api_.boots||!body_||booted_||bootsTries_>=MaxBootsTries)return;
+    if(!api_.boots||!body_||(!booted_&&bootsTries_>=MaxBootsTries))return;
 #ifndef MUTANT_OWNBODY_BOOTS_PACE
     if(bootsWait_){--bootsWait_;return;}
 #endif
-    ++bootsTries_;bootsWait_=BootsEveryTicks-1;
-    booted_=api_.boots(body_,porter);
+    bootsWait_=BootsEveryTicks-1;
+    if(!booted_)++bootsTries_;
+    bool ok=api_.boots(body_,porter);
+#ifndef MUTANT_OWNBODY_BOOTS_FOLLOW
+    booted_=booted_||ok;
+#else
+    booted_=ok;
+#endif
     if(!booted_&&bootsTries_>=MaxBootsTries)record_("BODY boots: given up; the body has bare feet\n");
 #endif
 }
@@ -636,6 +642,65 @@ bool wearBoots(const discovery::Sampler& s,uint64_t body,uint64_t source,uint64_
     add(body,plan.wanted);
     bool done=planBoots(s,body,source,artParts).worn;
     say(done?"BODY boots: the porter's boots "+hex(plan.wanted)+" are on the body\n":"BODY boots: added "+hex(plan.wanted)+", but the body does not hold them\n");
+    return done;
+}
+namespace {
+// The body's own ArtPartsData built from `resource`, 0 when it has none.
+uint64_t ownSetOf(const discovery::Sampler& s,uint64_t entity,uint64_t artParts,uint64_t resource){
+    std::vector<uint64_t> all;if(!resource||!ownComponents(s,entity,artParts,all))return 0;
+    for(auto c:all){uint64_t r=0;if(q(s,c+ComponentResourceOffset,r)&&r==resource)return c;}
+    return 0;
+}
+bool partsOf(const discovery::Sampler& s,uint64_t set,std::vector<uint64_t>& parts){
+    uint32_t n=0;uint64_t arr=0;
+    if(!s.read(set+ArtPartsCount,&n,4)||n>MaxBootParts||!q(s,set+ArtPartsArray,arr)||(n&&!arr))return false;
+    parts.assign(n,0);for(uint32_t i=0;i<n;++i)if(!q(s,arr+8*i,parts[i])||!parts[i])return false;
+    return true;
+}
+}
+BootParts planBootParts(const discovery::Sampler& s,uint64_t body,uint64_t source,uint64_t artParts){
+    BootParts p;
+    uint64_t porterSet=source?ownSlot(s,source,EntityArtPartsOffset,artParts):0,resource=0;
+    if(!porterSet||!q(s,porterSet+ComponentResourceOffset,resource)||!resource){p.refusal="the porter's boots are not dressed yet";return p;}
+    uint64_t bodySet=ownSetOf(s,body,artParts,resource);
+    if(!bodySet){p.refusal="the body has no boots set";return p;}
+    std::vector<uint64_t> mine,his;
+    if(!partsOf(s,bodySet,mine)||!partsOf(s,porterSet,his)){p.refusal="boots parts unreadable";return p;}
+#ifndef MUTANT_OWNBODY_BOOTS_COUNT
+    if(mine.size()!=his.size()){p.refusal="the boots sets differ ("+std::to_string(mine.size())+" and "+std::to_string(his.size())+" parts)";return p;}
+#endif
+    for(size_t i=0;i<mine.size()&&i<his.size();++i){
+        uint8_t a=0,b=0;if(!s.read(mine[i]+PartState,&a,1)||!s.read(his[i]+PartState,&b,1)){p.refusal="boots parts unreadable";p.toggles.clear();return p;}
+#ifndef MUTANT_OWNBODY_BOOTS_BIT
+        if((a&1)!=(b&1))p.toggles.push_back({mine[i],bool(b&1)});
+#else
+        if(a!=b)p.toggles.push_back({mine[i],bool(b&1)});
+#endif
+    }
+    uint64_t vars=0;p.shaded=q(s,bodySet+ArtPartsShaderVariables,vars)&&vars;
+    p.body=bodySet;p.porter=porterSet;return p;
+}
+bool followBoots(const discovery::Sampler& s,uint64_t body,uint64_t source,uint64_t artParts,const BootsCalls& calls,
+                 const std::function<void(const std::string&)>& note){
+    auto say=[&](const std::string& row){if(note)note(row);};
+    if(!wearBoots(s,body,source,artParts,calls.add,note))return false;
+    auto plan=planBootParts(s,body,source,artParts);
+    if(!plan.body){say("BODY boots refused: "+plan.refusal+"\n");return false;}
+    bool done=true;
+    if(!plan.toggles.empty()){
+#ifndef MUTANT_OWNBODY_BOOTS_PARTS
+        for(auto& [part,on]:plan.toggles)calls.toggle(part,on,body,plan.body);
+#endif
+        done=planBootParts(s,body,source,artParts).toggles.empty();
+        say("BODY boots: "+std::to_string(plan.toggles.size())+" parts made like the porter's boots"+(done?"\n":", but they still differ\n"));
+    }
+#ifndef MUTANT_OWNBODY_BOOTS_SHADE
+    if(!plan.shaded){
+        bool shaded=calls.shade&&calls.shade(body,plan.body);
+        say(shaded?"BODY boots: shader variable set like the porter's boots\n":"BODY boots refused: the shader variable could not be set\n");
+        done=done&&shaded;
+    }
+#endif
     return done;
 }
 uint64_t readStreamingDouble(const discovery::Sampler& s,uint64_t global){
@@ -841,15 +906,36 @@ std::function<bool(uint64_t,uint64_t)> nativeBoots(discovery::Sampler& s,std::fu
 #ifndef _WIN32
     (void)s;(void)note;throw std::runtime_error("native boots API requires Windows");
 #else
-    // AddComponentFromResource 234ae90 (entity, resource, replace): ApplyArtPartsVariation's call, here with replace = false.
-    const std::vector<uint8_t> sig={0x4c,0x8b,0xdc,0x55,0x41,0x56,0x48,0x83,0xec,0x68,0x48,0x8b,0x05,0x8f,0x61,0xc1,0x02,0x48,0x33,0xc4,
-        0x48,0x89,0x44,0x24,0x40,0x4c,0x8b,0xf2,0x48,0x8b,0xe9,0x48};
-    {std::vector<uint8_t> at(sig.size());require(s.read(s.base+0x234ae90,at.data(),at.size())&&at==sig,"add component signature differs");}
-    using AddFn=uint64_t(*)(uint64_t,uint64_t,bool);auto add=reinterpret_cast<AddFn>(s.base+0x234ae90);
+    struct Entry{uint64_t rva;std::vector<uint8_t> bytes;const char* what;};
+    const std::array<Entry,4> entries={{
+        // AddComponentFromResource 234ae90 (entity, resource, replace): ApplyArtPartsVariation's call, here with replace = false.
+        {0x234ae90,{0x4c,0x8b,0xdc,0x55,0x41,0x56,0x48,0x83,0xec,0x68,0x48,0x8b,0x05,0x8f,0x61,0xc1,0x02,0x48,0x33,0xc4,
+            0x48,0x89,0x44,0x24,0x40,0x4c,0x8b,0xf2,0x48,0x8b,0xe9,0x48},"add component"},
+        // The part toggle worker 22b8fe0 (part, enable, entity, entity model, ArtPartsData), as nativePartToggle.
+        {0x22b8fe0,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x41,0x54,0x41,0x57,0x48,0x83,0xec,0x30,0x0f,0xb6,0x59,0x2c,0x4d},"part toggle"},
+        // ArtPartsShaderVariableComponent find-or-make (22b03c0: entity) and its setter (22bd420: component, names, values, count, index).
+        {0x22b03c0,{0x40,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x63,0x0c,0xcb,0x02,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x30,0x48,0x8b,0xf9,
+            0x48,0x8d,0x15,0x41,0x41,0x83,0x02,0x48},"shader variables"},
+        {0x22bd420,{0x40,0x53,0x55,0x56,0x57,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0x80,0,0,0,0x48,0x8b,0x05,0xf7,0x3b,0xca,0x02,
+            0x48,0x33,0xc4,0x48,0x89,0x44,0x24},"shader variable setter"}}};
+    for(auto& e:entries){std::vector<uint8_t> at(e.bytes.size());if(!(s.read(s.base+e.rva,at.data(),at.size())&&at==e.bytes))throw std::runtime_error(std::string(e.what)+" signature differs");}
+    using AddFn=uint64_t(*)(uint64_t,uint64_t,bool);auto add=reinterpret_cast<AddFn>(s.base+entries[0].rva);
+    using ToggleFn=void(*)(uint64_t,bool,uint64_t,uint64_t,uint64_t);auto toggle=reinterpret_cast<ToggleFn>(s.base+entries[1].rva);
+    using VarsFn=uint64_t(*)(uint64_t);auto vars=reinterpret_cast<VarsFn>(s.base+entries[2].rva);
+    using SetFn=void(*)(uint64_t,const uint32_t*,const float*,int,int);auto set=reinterpret_cast<SetFn>(s.base+entries[3].rva);
     const uint64_t artParts=s.base+0x3cf2b18;
     auto* sp=&s;auto last=std::make_shared<std::pair<uint64_t,std::string>>();   // the last refusal said, and for which body
-    return [sp,artParts,add,note,last](uint64_t body,uint64_t source){
-        return wearBoots(*sp,body,source,artParts,[add](uint64_t b,uint64_t res){add(b,res,false);},[&](const std::string& row){
+    BootsCalls calls;
+    calls.add=[add](uint64_t b,uint64_t res){add(b,res,false);};
+    calls.toggle=[sp,toggle](uint64_t part,bool on,uint64_t b,uint64_t set){uint64_t model=0;if(q(*sp,b+EntityModelOffset,model)&&model)toggle(part,on,b,model,set);};
+    calls.shade=[sp,vars,set](uint64_t b,uint64_t boots){
+        // As the boots component does: find or make the entity's component, link it both ways when it is free, set 1.0.
+        uint64_t c=vars(b),linked=0;if(!c||!q(*sp,c+ShaderVariablesArtParts,linked))return false;
+        if(linked&&linked!=boots)return false;   // the body's component serves another set: left alone
+        *reinterpret_cast<uint64_t*>(c+ShaderVariablesArtParts)=boots;*reinterpret_cast<uint64_t*>(boots+ArtPartsShaderVariables)=c;
+        const uint32_t name=BootsShaderVariable;const float one=1.0f;set(c,&name,&one,1,-1);return true;};
+    return [sp,artParts,calls,note,last](uint64_t body,uint64_t source){
+        return followBoots(*sp,body,source,artParts,calls,[&](const std::string& row){
             if(row.find("refused")!=std::string::npos){if(last->first==body&&last->second==row)return;*last={body,row};}
             if(note)note(row);});
     };
