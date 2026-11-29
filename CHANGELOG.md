@@ -3,6 +3,32 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## v0.2.2 (2026-11-30, alpha)
+
+Changes since `v0.2.1`. Release notes: [docs/releases/v0.2.2.md](docs/releases/v0.2.2.md).
+
+### Fixed
+
+- **Crash after the lift at the end of the first mission** (a tester's report on v0.2.1): the body shown for the other
+  player was made while the game's stand-in wore the private room's clothes, and the game crashed building its face
+  once those were freed. No body is made during a cutscene or game event now, only after about 3 s of play. The
+  reported crash was reproduced in the game on v0.2.1 and the same route ran cleanly on this version
+  ([record](docs/VERIFICATION.md#a-partner-body-made-during-a-game-event)).
+- **The other player's body shows feet**: each body the mod makes gets a copy of the porter's boots
+  ([record](docs/VERIFICATION.md#boots-on-made-bodies)).
+
+### In development (not yet tried in the game)
+
+- Launcher: update check, Public servers list, controller navigation, router port mapping (off by default).
+- Server: server directory, several servers per region, rate limits per player key.
+- Jobs: a web job editor on the dashboard's map; more Strandbox job options; route challenge results from test mode
+  marked and kept apart.
+- Enemies shared between players: puppets animated from the copy that runs the enemy's AI (opt-in, research).
+
+### Known issues
+
+- The Medal clips app is refused at start; close it before starting the game.
+
 ## v0.2.1 (2026-11-28, alpha)
 
 Changes since `v0.2.0`. Release notes: [docs/releases/v0.2.1.md](docs/releases/v0.2.1.md).
