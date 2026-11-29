@@ -616,6 +616,13 @@ Challenges tab: game-free in `challenges.*`, `challenges_test.cpp` (`make challe
 
 ### Server (`world/`)
 
+The separate server directory has socket-free protocol and static page coverage in
+`make -C world directory-test`, including signature, replay, clock-window, unsigned-request, expiry,
+signed-answer, source-address, probe-rate, public-address, schema and owner-key mutants.
+`make -C world directory-socket-test` checks registration between the real service and server, `keygen`/`call`,
+replay after a directory restart, and the off-by-default endpoint. Neither target needs a game.
+See the [directory API](../reference/server-directory.md) and [hosting guide](../hosting/server-directory.md).
+
 Collections: `collection_test.cpp` (the DSK string and its fuzzer, under the sanitizers), `collections_test.cpp` (the
 two calls, the policy, the transform, the spot), `relay_test.cpp` and `broadcast_test.cpp` (the spot the relay
 reports), `test_collections.py` (the built server, stand-in games, the importer's game handed his imports as another

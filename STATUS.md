@@ -44,8 +44,8 @@ whether each one is used. Features not yet verified live and without a server ru
 | [Story mode](#story-mode) | 24 | 8 | 1 | 1 | 34 |
 | [Post-story mode](#post-story-mode) | 0 | 19 | 5 | 10 | 34 |
 | [Both parts](#both-parts) | 19 | 11 | 31 | 3 | 64 |
-| [Foundation](#foundation) | 24 | 18 | 12 | 14 | 68 |
-| All | 67 | 56 | 49 | 28 | 200 |
+| [Foundation](#foundation) | 24 | 18 | 13 | 13 | 68 |
+| All | 67 | 56 | 50 | 27 | 200 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -360,7 +360,7 @@ What every part runs on: the OpenStrand server and the OpenStrand link, hosting,
 | <a id="web-dashboard"></a>Live web map and dashboard | In development | — | [record](docs/VERIFICATION.md#live-web-map-and-dashboard) |
 | <a id="swarm"></a>Many players using the group features at once (`make -C world swarm-test`) | In development | — | [record](docs/VERIFICATION.md#many-players-using-the-group-features-at-once) |
 | <a id="other-homes"></a>Players joining from other homes, behind ordinary routers | Experimental | Partly, 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
-| <a id="server-directory"></a>Server directory: a static site and a small API; servers register with heartbeats signed by their owner key | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
+| <a id="server-directory"></a>Server directory: a static site and a small API; servers register with heartbeats signed by their owner key | In development | — | [reference](docs/reference/features/server-directory.md) |
 | <a id="public-servers-list"></a>A Public servers list in the launcher, with its own ping to each server | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
 | <a id="port-mapping"></a>Router port mapping (UPnP, NAT-PMP) for players who host; Steam friends discovery | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
 | <a id="vps-rename"></a>Taking over a rented server installed as `coop-world` | In development | — | [reference](deploy/vps/README.md) |

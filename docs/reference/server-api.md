@@ -738,6 +738,9 @@ over an OpenStrand link. The dashboard lists the jobs with their geometry (read 
 
 ## Identity keys and request signing
 
+Opt-in directory registration reuses these owner keys and signatures. Its separate API, signed answer endpoint
+and launcher list schema are specified in [server-directory.md](server-directory.md).
+
 Implemented in `world/identity.h` and `world/signatures.cpp` using vendored Monocypher Ed25519 (RFC 8032) and SHA-512:
 
 - **Account key:** `ed25519-<64 lowercase hex digits>`. Created and acted on only via valid signature from that key

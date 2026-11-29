@@ -26,8 +26,8 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | [Story mode](#story-mode) | 12 | 0 | 1 | 4 | 1 | 18 |
 | [Post-story mode](#post-story-mode) | 15 | 3 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
-| [Foundation](#foundation) | 27 | 9 | 3 | 3 | 1 | 43 |
-| All | 101 | 12 | 14 | 10 | 4 | 141 |
+| [Foundation](#foundation) | 28 | 8 | 3 | 3 | 1 | 43 |
+| All | 102 | 11 | 14 | 10 | 4 | 141 |
 
 ## Story mode
 
@@ -378,6 +378,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Players joining from other homes, behind ordinary routers** (id `other-homes`): Experimental; needs two PCs. [status](../STATUS.md#other-homes) · [record](VERIFICATION.md#alpha-for-outside-testers)
   - Task: Play together from two different homes through a rented server, and open an `openstrand://` invite link on a real PC (two PCs in one home have played through a rented server; other homes have not).
   - Test: Setup: two players in different homes, each with OpenStrand installed; a server on a rented machine or hosted from the launcher with its port reachable. Do: one player sends the `DSG-` invite (also try the web join link); the other uses **Join a friend**, **Join group**; meet in the game. Expect: both see each other move, text chat (**Y**) works, a structure one builds appears for the other; press **F2** at any problem and send diagnostics.
+- **Server directory: a static site and a small API; servers register with heartbeats signed by their owner key** (id `server-directory`): In development; needs no game. [status](../STATUS.md#server-directory) · [reference](reference/features/server-directory.md)
+  - Task: Run the directory and an opted-in server on the chosen hosts; verify public registration, the signed answer check, JSON and web listings, and expiry after stopping heartbeats. Hosting and domain selection remain the owner's decision.
+  - Test: Setup: build the directory and server, choose a reachable directory host, keep the existing owner key. Do: run make -C world directory-socket-test; publish a server with --directory-* options; read /v1/servers and the static page; stop its heartbeats. Expect: a signed answering server appears with region, preset, version and relay player count; unsigned, replayed or unanswered heartbeats never refresh it; it disappears after 180 s. No game client is needed.
 - **Taking over a rented server installed as `coop-world`** (id `vps-rename`): In development; needs no game. [status](../STATUS.md#vps-rename) · [reference](../deploy/vps/README.md)
   - Task: Run the new `deploy/vps` install over a real server installed under the old names and check the world, keys and invite survive (tested only in a fake root on Linux).
   - Test: Setup: a rented Linux server running the old `coop-world` service with some structures built. Do: run the new `deploy/vps` install as its README says. Expect: `openstrand-server` runs, the old unit and user are gone, the same invite works and the structures are still there; the firewall still allows the port.
@@ -448,8 +451,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 <a id="foundation-build"></a>
 ### Build
 
-- **Server directory: a static site and a small API; servers register with heartbeats signed by their owner key** (id `server-directory`): Planned; needs no game. [status](../STATUS.md#server-directory) · [roadmap](ROADMAP.md#before-a-public-release)
-  - Task: Build the directory: signed heartbeats from servers, a check that a listed server answers, and its region, rules preset, version and player count.
 - **A Public servers list in the launcher, with its own ping to each server** (id `public-servers-list`): Planned; needs no game. [status](../STATUS.md#public-servers-list) · [roadmap](ROADMAP.md#before-a-public-release)
   - Task: Add a Public servers list to the launcher's Play page that reads the server directory and pings each server.
 - **Router port mapping (UPnP, NAT-PMP) for players who host; Steam friends discovery** (id `port-mapping`): Planned; needs no game. [status](../STATUS.md#port-mapping) · [roadmap](ROADMAP.md#before-a-public-release)

@@ -98,8 +98,10 @@ checks used two copies of the game on one PC. The main paths also ran on two PCs
   are only partly verified: see the [story grid](docs/status/story.md).
 - **Post-story mode.** Everything here is Experimental, In development or Planned. Nothing is Supported yet. See the
   [Strandbox entity grid](docs/status/entities.md) for what each kind of enemy, boss and object can do.
-- **Not built.** Encryption of server traffic, moderation, automatic updates and a server directory are open
+- **Not built.** Encryption of server traffic, moderation and automatic updates are open
   ([roadmap](docs/ROADMAP.md#before-a-public-release)).
+- **Server directory.** The opt-in service and static page are built; public hosting is not configured
+  ([hosting guide](docs/hosting/server-directory.md)).
 
 Per feature: [STATUS.md](STATUS.md). Open work, with test steps: [docs/TASKS.md](docs/TASKS.md). Evidence behind each
 status: [docs/VERIFICATION.md](docs/VERIFICATION.md). Plans: [docs/ROADMAP.md](docs/ROADMAP.md).
