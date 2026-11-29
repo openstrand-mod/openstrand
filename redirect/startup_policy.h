@@ -4,6 +4,7 @@
 #include <string>
 #include <cstdint>
 #include "redirect.h"
+#include "../common/utf8.h"
 
 // The release proxy is inert without an explicit, short-lived launcher ticket.
 // Explicit environment configuration always selects the existing lab path.
@@ -15,7 +16,15 @@ inline const char* const Keys[] = {
     "COOP_REAL_LOCAL", "COOP_REAL_ROAMING", "COOP_REAL_DOCUMENTS", "COOP_REAL_SAVEDGAMES",
     "COOP_MODULE_POLICY", "COOP_NETWORK_POLICY", "COOP_NETWORK_PEERS"
 };
-inline std::wstring wide(const std::string& s) { return {s.begin(),s.end()}; }
+// Ticket values are UTF-8 (../common/utf8.h): a data or game folder under C:\Users\José or D:\Spiele\Ä is spelled
+// exactly. Throws on bytes that are not UTF-8.
+inline std::wstring wide(const std::string& s) {
+#ifdef MUTANT_TICKET_LATIN1
+    return {s.begin(),s.end()};   // the old reading: one byte, one character
+#else
+    return unicode::wide(s);
+#endif
+}
 inline Values parse(const std::string& text) {
     if(text.size()>16384) throw std::runtime_error("launcher ticket too large");
     Values out;
@@ -25,7 +34,10 @@ inline Values parse(const std::string& text) {
         auto line=text.substr(at,end-at);at=end+1;
         auto eq=line.find('=');
         if(eq==std::string::npos||!eq||eq+1==line.size())throw std::runtime_error("invalid launcher ticket");
-        for(unsigned char c:line)if(c<32||c>126)throw std::runtime_error("ticket requires ASCII paths");
+        for(unsigned char c:line)if(c<32||c==127)throw std::runtime_error("ticket line holds a control character");
+#ifndef MUTANT_TICKET_ANY_BYTES
+        std::wstring text;if(!unicode::decode(line,text))throw std::runtime_error("ticket requires UTF-8 text");
+#endif
         auto key=line.substr(0,eq);bool known=key=="target"||key=="expires";
         for(auto k:Keys)known|=key==k;
         if(!known||!out.emplace(key,line.substr(eq+1)).second)throw std::runtime_error("duplicate/unknown ticket field");

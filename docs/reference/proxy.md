@@ -93,6 +93,21 @@ executable path for 120 seconds. `avrt.dll` reads and deletes (consumes) the tic
   `d3dcompiler_47.dll` always uses the fail-closed lab path and exits with code `125` if configuration is missing.
 - Neither path weakens the network policy.
 
+### Unicode folders
+
+A player's folders may have any name (`C:\Users\José`, `D:\Spiele\Ä`, Greek, Cyrillic or CJK names). The narrow
+encoding between the launcher, the proxy and the mod is UTF-8 (`common/utf8.h`, strict like
+`MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS)`): the ticket's values, the environment a `--dev-direct` launch
+sets, and the config path the proxy passes to `mod_init`. Every Win32 call takes the wide path.
+
+`canonical()` (`path_map.cpp`) keeps such names and folds their case the way Windows compares file names: each UTF-16
+unit by the system's simple uppercase (`LCMapStringEx`, invariant locale), kept as its lowercase when that maps back.
+No Unicode normalisation is applied, as on NTFS. Control characters, unpaired surrogates and `COM`/`LPT` with a
+superscript digit (device names to Windows) are refused. ANSI queries that map into the copy are answered by the wide
+API, because the ANSI code page may not spell the copy's path. `redirect/unicode_test.cpp` checks the case table
+against `CompareStringOrdinal` for every unit, the codec against Windows' UTF-8, NTFS, and a real ticket in a folder
+named in four scripts (`make -C redirect unicode-test`); `test_proxy_windows.py` runs the proxy from such a folder.
+
 ## Why `avrt.dll` and how exports forward
 
 `d3dcompiler_47.dll` is shipped by the game, so proxying it requires renaming the original file, which Steam updates or

@@ -54,10 +54,13 @@ inline bool release_redirect_enabled() {
         return release_passthrough();
 #endif
     }
-    for(auto key:release_startup::Keys) {
-        auto k=release_startup::wide(key),v=release_startup::wide(ticket.at(key));
-        if(!SetEnvironmentVariableW(k.c_str(),v.c_str()))return release_passthrough();
-    }
+    // The values are UTF-8 (parse checked every line): set as the wide text they spell.
+    try {
+        for(auto key:release_startup::Keys) {
+            auto k=release_startup::wide(key),v=release_startup::wide(ticket.at(key));
+            if(!SetEnvironmentVariableW(k.c_str(),v.c_str()))return release_passthrough();
+        }
+    } catch(...) {return release_passthrough();}
     // The launcher's mod config always runs the mod on the game thread (game_thread), which needs the thread observer;
     // a valid ticket already guarantees enforced networking. Without this an ordinary player's game refused to start
     // ("game_thread requires observer hooks", first live run of the Steam path, 2026-11-17).

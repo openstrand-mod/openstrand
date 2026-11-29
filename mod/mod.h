@@ -12,7 +12,7 @@ extern "C" {
 #endif
 /* Call init/shutdown outside the loader lock. tick belongs to ONE game thread.
    dt is seconds; the adapter uses a monotonic clock for wire timestamps.
-   init takes an absolute config path. One mod instance per process. */
+   init takes an absolute config path in UTF-8. One mod instance per process. */
 MOD_API int mod_init(const char* config_path);
 MOD_API int mod_tick(double dt);
 /* Trusted proxy callback, versioned and checked again by the mod. Caller is the

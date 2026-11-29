@@ -333,8 +333,9 @@ package to `%LOCALAPPDATA%\OpenStrand\app\`. Release version comes from `VERSION
 - **Data folder and backup confinement:** co-op data lives in `%LOCALAPPDATA%\OpenStrand\` (`redirect-data\`,
   `backups\`, `collections\`, `logs\`, `world\`, `launcher.ini`, `player.key`, `recents.tsv`). **Back up** copies only
   `redirect-data\{local,roaming,documents,savedgames,profile}` to `backups\` while the game and lobby are closed,
-  rejecting symbolic links, Windows reparse points and hard-linked save files. Game and data paths must currently be
-  ASCII-only.
+  rejecting symbolic links, Windows reparse points and hard-linked save files. Game and data paths may hold any Unicode
+  name: the ticket and the environment carry them as UTF-8, `launcher.ini` is written and read as UTF-8, and the group or
+  shared-world server is started in `world\` and given `world.json` by name ([proxy.md](proxy.md#unicode-folders)).
 - **Protocol handler and join page:** `openstrand.exe --register-protocol` writes `HKCU` only, quoting the
   launcher path and URI separately. Web invites point to
   `https://openstrand-mod.github.io/openstrand/join/#DS-...` (pasting the URL or code into the launcher works

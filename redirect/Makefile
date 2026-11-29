@@ -137,7 +137,24 @@ crash-record-test: crash_record_test.cpp test_crash_record_windows.py build/cras
 	 for mutant in $(CRASH_WINDOWS_MUTANTS); do \
 	 if python3 -B -u test_crash_record_windows.py --exe build/mutant-crash-$$mutant.exe --work build/crash-fixture-mutant >build/mutant-crash-$$mutant.log 2>&1; then echo "SURVIVED CRASH_$$mutant"; exit 1; fi; done
 .PHONY: crash-record-test
-test: thread-trace-test iat-race-test module-hold-test avrt-proxy-test crash-record-test portable-test
+# Unicode folders (a player's C:\Users\José, a game in D:\Spiele\Ä): the UTF-8 codec (../common/utf8.h), canonical() with
+# such names and the start ticket's text (unicode_test.cpp). Host: the portable rules and 6 mutants. Native Windows (WSL
+# interop): the system's case table against CompareStringOrdinal for every unit, the codec against Windows' UTF-8, NTFS,
+# and a real ticket taken by release_redirect_enabled() in a folder named in four scripts; 2 mutant builds must fail it.
+UNICODE_DEPS = unicode_test.cpp path_map.cpp redirect.h startup_policy.h release_startup_win.h ../common/utf8.h
+unicode-test: $(UNICODE_DEPS) | build
+	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror unicode_test.cpp path_map.cpp -o build/unicode-test
+	./build/unicode-test
+	@python3 -B ../mod/mutants.py --sources "path_map.cpp unicode_test.cpp" --prefix build/mutant-unicode- UNICODE_FOLD UNICODE_DEVICE UNICODE_SURROGATE UNICODE_LENIENT TICKET_LATIN1 TICKET_ANY_BYTES && echo KILLED 6 unicode mutants
+	$(CXX) $(FLAGS) -Werror -DCOOP_PROXY_AVRT unicode_test.cpp path_map.cpp -o build/unicode-test.exe
+	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -DMUTANT_UNICODE_FOLD unicode_test.cpp path_map.cpp -o build/mutant-unicode-fold.exe
+	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -DMUTANT_TICKET_LATIN1 unicode_test.cpp path_map.cpp -o build/mutant-unicode-ticket-latin1.exe
+	@./build/unicode-test.exe --interop-check >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "unicode-test: no Windows interop, Windows part skipped"; exit 0; fi; \
+	 test $$code -eq 0 || { echo "unicode-test: the Windows test does not start ($$code)"; exit 1; }; \
+	 ./build/unicode-test.exe || exit 1; \
+	 for m in fold ticket-latin1; do if ./build/mutant-unicode-$$m.exe >build/mutant-unicode-$$m.log 2>&1; then echo "SURVIVED Windows unicode $$m"; exit 1; fi; done; echo "KILLED 2 Windows unicode mutants"
+.PHONY: unicode-test
+test: thread-trace-test iat-race-test module-hold-test avrt-proxy-test crash-record-test portable-test unicode-test
 portable-test: thread-trace-test | build
 	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror network_policy.cpp network_test.cpp -o build/network-test
 	./build/network-test

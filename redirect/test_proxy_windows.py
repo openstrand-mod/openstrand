@@ -5,7 +5,9 @@ A fixture exe that imports avrt.dll statically (as ds.exe does) runs from a temp
 the proxy loaded first (the module bound to the exe's import is the folder's avrt.dll, not System32's), calls forward
 to the real System32 DLL (same results as calling it directly, including a 5-argument call), the redirect initialised
 (known-folder environment and a file under the "real" folder land in the instance) and the first forwarded call started
-the mod bootstrap. Negative controls: no proxy in the folder, and a mutant proxy with broken forwarding, must fail.
+the mod bootstrap. The proxy works the same from a folder named outside ASCII (a player's C:\\Users\\José: accented
+Latin, Greek, Cyrillic, CJK, an emoji and spaces). Negative controls: no proxy in the folder, and a mutant proxy with
+broken forwarding, must fail.
 Never launches ds.exe or touches a game or save root. --work-dir must be an existing disposable drive folder.
 """
 import argparse
@@ -24,8 +26,11 @@ def winpath(path):
     return subprocess.run(['wslpath', '-w', str(path)], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def run_case(work, fixture, proxy):
-    root = work/('avrt-proxy-'+uuid.uuid4().hex)
+UNICODE_NAME = 'Jos\u00e9 M\u00fcller \u03a9\u03bc\u03ad\u03b3\u03b1 \u041c\u0438\u0440 \u4e2d\u6587 \U0001F600'
+
+
+def run_case(work, fixture, proxy, name=''):
+    root = work/('avrt-proxy-'+uuid.uuid4().hex+(' '+name if name else ''))
     instance = root/'instance'
     data = instance/'redirect-data'
     (data/'mod').mkdir(parents=True)
@@ -74,13 +79,14 @@ def main():
     if not a.work_dir.is_dir():
         raise SystemExit('existing disposable --work-dir required')
     good = run_case(a.work_dir, a.fixture, a.proxy)
+    unicode = run_case(a.work_dir, a.fixture, a.proxy, UNICODE_NAME)
     no_proxy = run_case(a.work_dir, a.fixture, None)
     broken = run_case(a.work_dir, a.fixture, a.mutant)
-    ok = passes(good) and not passes(no_proxy) and not passes(broken)
+    ok = passes(good) and passes(unicode) and not passes(no_proxy) and not passes(broken)
     if ok:  # keep the fixture folders of a failing run for inspection
-        for case in (good, no_proxy, broken):
+        for case in (good, unicode, no_proxy, broken):
             shutil.rmtree(case['fixture'], ignore_errors=True)
-    print(json.dumps(dict(ok=ok, good=good, no_proxy_must_fail=no_proxy, mutant_must_fail=broken), indent=1))
+    print(json.dumps(dict(ok=ok, good=good, unicode_folder=unicode, no_proxy_must_fail=no_proxy, mutant_must_fail=broken), indent=1))
     return 0 if ok else 1
 
 

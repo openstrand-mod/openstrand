@@ -554,6 +554,20 @@ int main(int argc,char** argv) {
     auto broken=t;broken["COOP_NETWORK_POLICY"]="log-only";check(!release_startup::valid(broken,L"C:\\Game\\ds.exe",1000),"network enforcement");
     broken=t;broken.erase("COOP_REAL_LOCAL");check(!release_startup::valid(broken,L"C:\\Game\\ds.exe",1000),"partial ticket rejected");
     rejects([&]{release_startup::parse("target=x\ntarget=y\n");});
+    {   // A player named José with the game in D:\Spiele\Ä: the ticket carries the folders as UTF-8 and reads back the same.
+        const std::string jose="C:\\Users\\Jos\xc3\xa9 M\xc3\xbcller\\AppData",game="D:\\Spiele\\\xc3\x84\\\xe6\x9d\x8e \xce\xa9\\ds.exe";
+        release_startup::Values u{{"COOP_MODULE_INSTANCE",jose+"\\Local\\OpenStrand"},{"COOP_REDIRECT_INSTANCE",jose+"\\Local\\OpenStrand\\redirect-data"},{"COOP_REDIRECT_STEAM","D:\\Spiele\\\xc3\x84"},
+            {"COOP_REAL_LOCAL",jose+"\\Local"},{"COOP_REAL_ROAMING",jose+"\\Roaming"},{"COOP_REAL_DOCUMENTS","C:\\Users\\Jos\xc3\xa9 M\xc3\xbcller\\Documents"},{"COOP_REAL_SAVEDGAMES","C:\\Users\\Jos\xc3\xa9 M\xc3\xbcller\\Saved Games"},
+            {"COOP_MODULE_POLICY","allowlist"},{"COOP_NETWORK_POLICY","enforce"},{"COOP_NETWORK_PEERS","127.0.0.1"}};
+        std::string text;release_startup::Values back;
+        try{text=launcher::ticket(u,game,1000);back=release_startup::parse(text);}catch(const std::exception&){check(false,"a Unicode ticket is accepted");}
+        check(text.find("D:\\Spiele\\\xc3\x84\\")!=std::string::npos&&back.count("COOP_REAL_LOCAL")&&back.at("COOP_REAL_LOCAL")==jose+"\\Local","a Unicode ticket is written as UTF-8 and reads back");
+        check(release_startup::valid(back,L"d:\\SPIELE\\\u00e4\\\u674e \u03c9\\DS.EXE",1000)&&!release_startup::valid(back,L"D:\\Spiele\\A\\\u674e \u03a9\\ds.exe",1000),"bound to his game folder, in any case");
+        rejects([&]{launcher::ticket(u,"D:\\Spiele\\\xc4\\ds.exe",1000);});   // an ANSI byte is not a path
+        // launcher.ini keeps the game folder in UTF-8; the launcher reads it back with iniGet, not in the ANSI code page.
+        auto ini=launcher::settingsText("[launcher]\nname=Porter\n",{{"game","D:\\Spiele\\\xc3\x84\\DEATH STRANDING"}});
+        check(launcher::strand::iniGet(ini,"launcher","game")=="D:\\Spiele\\\xc3\x84\\DEATH STRANDING","a Unicode game folder round-trips through launcher.ini");
+    }
     fs::create_directories(root/"redirect-data/local/Game");std::ofstream(root/"redirect-data/local/Game/save")<<"fake isolated save";
     fs::create_directories(root/"real");std::ofstream(root/"real/save")<<"untouched sentinel";
     launcher::backup(root,root/"backup1");check(fs::exists(root/"backup1/local/Game/save")&&!fs::exists(root/"backup1/mod"),"backup only isolated save trees");
