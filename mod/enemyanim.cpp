@@ -185,4 +185,34 @@ std::vector<Op> plan(const Sample& s,const std::vector<Record>& dest,bool pulses
 #endif
     return ops;
 }
+namespace {
+bool word(const discovery::Sampler& s,uint64_t at,uint64_t& v){v=0;return at&&at<0x800000000000ULL&&s.read(at,&v,8);}
+// Whether `part` is one of the entity's components (count +0x90, array +0x98, bounded as animBind reads them).
+bool component(const discovery::Sampler& s,uint64_t entity,uint64_t part){
+    uint32_t n=0;uint64_t list=0;
+    if(!part||!s.read(entity+0x90,&n,4)||n>4096||!word(s,entity+0x98,list))return false;
+    for(uint32_t i=0;i<n;++i){uint64_t c=0;if(word(s,list+8*i,c)&&c==part)return true;}
+    return false;
+}
+}
+bool stillBound(const discovery::Sampler& s,const Bound& k,uint64_t entityNow,uint64_t aimBodyNow,const Parts& p){
+    uint64_t v=0,owner=0;
+#ifndef MUTANT_ENEMYANIM_STALE_ENTITY
+    if(!k.actor||!entityNow||k.entity!=entityNow)return false;
+#else
+    if(!k.actor||!k.entity)return false;
+#endif
+#ifndef MUTANT_ENEMYANIM_STALE_MANAGER
+    if(!k.manager||!word(s,k.manager,v)||v!=p.animator||!word(s,k.manager+0x48,owner)||owner!=k.entity||!component(s,k.entity,k.manager))return false;
+#else
+    if(!k.manager)return false;
+#endif
+#ifndef MUTANT_ENEMYANIM_STALE_WEAPON
+    if(k.weapon&&(!word(s,k.weapon,v)||v!=p.weapon||!component(s,k.entity,k.weapon)))return false;
+#endif
+#ifndef MUTANT_ENEMYANIM_STALE_AIM
+    if(k.aimBody!=aimBodyNow)return false;
+#endif
+    return true;
+}
 }

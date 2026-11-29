@@ -232,9 +232,23 @@ std::vector<ds::CargoEvent> WornSender::observe(const std::optional<WornSet>& re
     return encode(sent_,++generation_);
 }
 size_t Mirror::made() const {size_t n=0;for(auto& m:made_)n+=m.entity!=0;return n;}
+bool sourceWorn(const discovery::Sampler& s,uint64_t porter,uint64_t entity){
+    uint64_t vtable=0,parent=0;
+    if(!porter||!q(s,entity,vtable)||!q(s,entity+ParentOffset,parent))return false;
+#ifdef MUTANT_GEAR_SOURCE_ANY
+    parent=porter;
+#endif
+    return parent==porter&&(vtable==s.base+EntityVtable||vtable==s.base+BackpackVtable||vtable==s.base+WeaponVtable);
+}
 void Mirror::removeCopies(){
     unsigned removed=0;
-    for(auto& m:made_)if(m.entity&&api_.alive(m.entity)){api_.remove(m.entity);++removed;}
+    // A plan lists a parent before its children, so the copies leave in the opposite order: children first.
+#ifndef MUTANT_GEAR_REMOVE_ORDER
+    for(size_t i=made_.size();i-->0;){auto& m=made_[i];
+#else
+    for(size_t i=0;i<made_.size();++i){auto& m=made_[i];
+#endif
+        if(m.entity&&api_.alive(m.entity)){api_.remove(m.entity);++removed;}}
     if(body_&&!made_.empty())log_("GEAR removed "+std::to_string(removed)+" pieces\n");
     made_.clear();
 }
@@ -268,7 +282,7 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
         return k;};
     auto flat=[](const std::vector<Piece>& plan){for(auto& p:plan)if(p.parent!=-1)return false;return true;};
     auto adopt=[&](std::vector<Piece> plan){
-        pieces_=std::move(plan);keys_=keysOf(pieces_);next_=0;made_.assign(pieces_.size(),{});candidate_.clear();stable_=0;ticks_=0;
+        pieces_=std::move(plan);keys_=keysOf(pieces_);next_=0;replan_=false;made_.assign(pieces_.size(),{});candidate_.clear();stable_=0;ticks_=0;
         std::string names;for(size_t i=0;i<pieces_.size()&&i<8;++i)names+=(i?",":" (")+pieces_[i].helper;
         if(pieces_.size()>8)names+=",...";
         if(!names.empty())names+=")";
@@ -276,12 +290,13 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
     };
     // A new body: nothing is made until the porter's visible gear has held still for StableChecks reads.
     if(!body_){body_=body;pieces_.clear();made_.clear();next_=0;candidate_.clear();stable_=0;ticks_=CheckEvery-1;}
-    else if(next_>=pieces_.size()&&shown&&++ticks_>=CheckEvery){
+    else if(!hold_&&next_>=pieces_.size()&&shown&&++ticks_>=CheckEvery){
         ticks_=0;auto now=pieces();
         bool same=now==pieces_;
         if(!same&&!now.empty()&&now.size()==pieces_.size()&&flat(now)&&flat(pieces_)){
             auto a=keysOf(now),b=keys_;std::sort(a.begin(),a.end());std::sort(b.begin(),b.end());same=a==b;
         }
+        if(replan_&&!now.empty())same=false;   // a source was gone when its copy was due: the plan is taken again
         if(same||now.empty()){candidate_.clear();stable_=0;}
         else{
             if(now==candidate_)++stable_;else{candidate_=now;stable_=1;}
@@ -300,18 +315,27 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
                         std::snprintf(hex,sizeof hex," (0x%llx)",static_cast<unsigned long long>(made_[j].entity));gone+=" "+keys_[j].first+hex;api_.remove(made_[j].entity);++removed;}
                     for(size_t i=0;i<now.size();++i)if(!next[i].entity)fresh+=" "+keys[i].first;
                     log_("GEAR the porter's gear changed: "+std::to_string(kept)+" pieces kept, "+std::to_string(removed)+" removed"+(gone.empty()?"":":"+gone)+(fresh.empty()?"":"; to make:"+fresh)+"\n");
-                    pieces_=std::move(now);keys_=std::move(keys);made_=std::move(next);next_=0;candidate_.clear();stable_=0;ticks_=0;
+                    pieces_=std::move(now);keys_=std::move(keys);made_=std::move(next);next_=0;replan_=false;candidate_.clear();stable_=0;ticks_=0;
                 }else
 #endif
                 {if(!pieces_.empty())log_("GEAR the porter's gear changed\n");removeCopies();adopt(std::move(now));}
             }
         }
     }
+#ifndef MUTANT_GEAR_HOLD
+    if(!hold_)
+#endif
     for(unsigned k=0;k<PerTick&&next_<pieces_.size()&&failures_<MaxFailures;++k,++next_){
         auto& p=pieces_[next_];
         if(made_[next_].entity)continue;   // kept from before the change
         uint64_t parent=p.parent<0?body:made_.at(size_t(p.parent)).entity;
         if(!parent)continue;   // its parent was not made
+#ifndef MUTANT_GEAR_STALE_SOURCE
+        if(api_.sourceValid&&!api_.sourceValid(p.source,world_)){
+            // The game replaced this gear entity since the plan was taken: nothing is read through it. The piece waits
+            // for the next plan (taken again, kept copies stay).
+            log_("GEAR skipped "+p.helper+": its source is gone\n");replan_=true;ticks_=CheckEvery-1;continue;}
+#endif
         uint64_t resource=api_.resource(p.source);
         if(!resource){log_("GEAR skipped "+p.helper+": no resource\n");continue;}
 #ifndef MUTANT_GEAR_SET_BUDGET
@@ -386,6 +410,7 @@ void Mirrors::tick(uint64_t world,const std::vector<Wearer>& wearers){
             if(!w.local)return std::vector<Piece>{};
 #endif
             return plan(shared_,image_);};
+        mirror.hold(hold_);
         mirror.tick(w.body,world,pieces,site->at,site->shown,&budget);
     }
 }
@@ -444,6 +469,7 @@ Api nativeApi(discovery::Sampler& s){
     a.visible=[identity,visible](uint64_t e,bool on){if(identity(e))visible(e,on);};
     a.remove=[identity,made,remove](uint64_t e){if(identity(e)){puppet::invokeRemove(remove,e);made->erase(e);}};
     a.alive=identity;
+    a.sourceValid=[sp](uint64_t source,uint64_t porter){return sourceWorn(*sp,porter,source);};
     return a;
 #endif
 }

@@ -18,6 +18,7 @@
 // u8 n, n bytes).
 //
 // Pure: no game, socket or clock. The mod reads and writes the records and sends the payload.
+#include "discovery.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -26,6 +27,24 @@
 #include <utility>
 #include <vector>
 namespace mod::enemyanim {
+// What a copy's binding keeps between ticks: the actor, its entity, the entity's animation manager, its AI's body (the
+// aim block's owner, 0 for none) and the weapon component (0 for none). All of them are the game's, and the game frees
+// them with the world (a load, a private room, a battlefield) or replaces them with the actor.
+struct Bound { uint64_t actor=0,entity=0,manager=0,aimBody=0,weapon=0; };
+struct Parts { uint64_t animator=0,weapon=0; };   // the vtables of the animation manager and of the weapon component
+// Whether the binding still names live parts of the actor now: `entityNow` is the actor's entity read again, `aimBodyNow`
+// its AI's body read again (both 0 when it has none); the manager and the weapon must still be components of that
+// entity with their vtables (a manager's owner is the entity). Nothing is written through a binding that fails this.
+bool stillBound(const discovery::Sampler&,const Bound& kept,uint64_t entityNow,uint64_t aimBodyNow,const Parts&);
+// The bindings are made by the tick; a frame may write through them only while the tick has seen them this recently.
+constexpr uint64_t BindMaxAgeMs=500;
+inline bool fresh(uint64_t now,uint64_t tickedAt){
+#ifndef MUTANT_ENEMYANIM_STALE_TICK
+    return tickedAt&&now>=tickedAt&&now-tickedAt<=BindMaxAgeMs;
+#else
+    (void)now;return tickedAt!=0;
+#endif
+}
 constexpr size_t RecordsMax=255,PayloadMax=1100;
 constexpr uint8_t Version=4;   // 2: the aim point; 3: typed values (vec3, vec4); 4: state blocks
 constexpr size_t BlocksMax=8,BlockBytesMax=96;

@@ -72,7 +72,13 @@ struct Api {
     std::function<void(uint64_t entity,bool)> visible;
     std::function<void(uint64_t entity)> remove;                                     // the game's queued removal
     std::function<bool(uint64_t entity)> alive;                                      // still the entity we made
+    // The planned source is still one of the porter's own gear entities (empty: always). The game replaces the porter's
+    // gear entities (the cuff in a terminal, all of them in private rooms and battlefields), so a source kept from an
+    // earlier tick may be freed: it is checked right before each copy is made, never read through when it is not.
+    std::function<bool(uint64_t source,uint64_t porter)> sourceValid;
 };
+// A porter's gear entity as it stands now: a plain entity, the backpack or a weapon (by vtable) whose parent is the porter.
+bool sourceWorn(const discovery::Sampler&,uint64_t porter,uint64_t entity);
 // Makes and keeps the copies on one body. Call tick once per game-thread tick.
 class Mirror {
 public:
@@ -94,6 +100,9 @@ public:
     void clear();
     // Test: every copy shown or hidden now (the next tick puts them back as the body is).
     void flash(bool on){for(auto& m:made_)if(m.entity&&api_.alive(m.entity)){api_.visible(m.entity,on);m.shown=on;}}
+    // While held nothing is read from the porter and no copy is made (a game event is on or only just over: the
+    // porter's gear is being replaced). Copies that exist stay and keep following the body's visibility.
+    void hold(bool on){hold_=on;}
     void stop(){clear();stopped_=true;}
     void start(){stopped_=false;}
     size_t made() const;
@@ -106,7 +115,7 @@ private:
     struct Made {uint64_t entity=0;bool shown=false;};
     Api api_;std::function<void(const std::string&)> log_;
     std::vector<std::pair<std::string,uint64_t>> keys_;   // each planned piece's helper and resource, as planned
-    uint64_t body_=0,world_=0;std::vector<Piece> pieces_;std::vector<Made> made_;size_t next_=0;unsigned failures_=0;bool stopped_=false;
+    uint64_t body_=0,world_=0;std::vector<Piece> pieces_;std::vector<Made> made_;size_t next_=0;unsigned failures_=0;bool stopped_=false,hold_=false,replan_=false;
     std::vector<Piece> candidate_;unsigned stable_=0,ticks_=0;
     void removeCopies();
 };
@@ -209,6 +218,8 @@ public:
     // Where a weapon in a set hangs (planFor): "" off, a helper name, or WeaponHolster. Taken at the next look of each
     // mirror (a change replaces only the weapon's copy).
     void weaponAt(std::string at){weaponAt_=std::move(at);}
+    // Every mirror holds (see Mirror::hold) from the next tick on.
+    void hold(bool on){hold_=on;}
     const std::string& weaponAt() const {return weaponAt_;}
     Mirror* of(uint64_t key){auto it=mirrors_.find(key);return it==mirrors_.end()?nullptr:it->second.get();}
     uint64_t copyAt(uint64_t key,const std::string& helper) const {auto it=mirrors_.find(key);return it==mirrors_.end()?0:it->second->copyAt(helper);}
@@ -220,7 +231,7 @@ private:
     Api api_;Look look_;Nodes nodes_;uint64_t image_;std::function<void(const std::string&)> log_;
     std::map<uint64_t,std::unique_ptr<Mirror>> mirrors_;
     std::vector<Node> shared_;uint64_t tick_=0,sharedAt_=0,sharedWorld_=0,reads_=0;bool haveShared_=false;
-    std::string weaponAt_;bool unarmedNoted_=false;
+    std::string weaponAt_;bool unarmedNoted_=false,hold_=false;
 };
 // Signature-checked native calls (Windows); throws elsewhere or when the pinned image differs.
 Api nativeApi(discovery::Sampler&);
