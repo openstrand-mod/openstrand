@@ -45,6 +45,7 @@ void kinds(){
 void roundTrip(){
     Sample a=make(1,135,{b1(0),fl(7,-3.5f),v3(20,1.5f,-2.f,0.25f),v4(30,0,0,0,1.f),fl(134,0.1f)},{0,5});
     a.aim=true;a.aimAt={1145.27,-295.5,148.88};
+    a.blocks={{1,{1,2,3}},{4,std::vector<uint8_t>(96,7)}};
     Sample b=make(KeyMax,3,{});b.at={100000,-100000,0};b.heading=Pi;
     Sample c=make(77,0,{});c.at={0.004,-0.006,12.345};c.heading=-Pi;
     Sample d=make(4,255,{b1(254)},{254});d.heading=0;
@@ -59,14 +60,16 @@ void roundTrip(){
         CHECK(std::fabs((*got)[0].heading-0.5)<1e-4);   // sign and scale
         CHECK(std::fabs((*got)[2].at[1]+0.01)<1e-9);    // centimetres, rounded
         CHECK((*got)[0].aim&&std::fabs((*got)[0].aimAt[2]-148.88)<0.006&&!(*got)[1].aim);
+        CHECK((*got)[0].blocks==a.blocks&&(*got)[1].blocks.empty());
         auto again=encode(*got);CHECK(again==bytes);}
     // sizes: 2 + 29 per sample + per value 2 + (1 bool, 4 float, 12 vec3, 16 vec4) + rises + 12 with an aim point
-    CHECK(good().size()==2+29+(2+1)+(2+4)+2);
-    CHECK(encode({make(3,9,{v3(1,1,2,3),v4(2,1,2,3,4)})}).size()==2+29+14+18);
-    Sample w=make(3,4,{b1(1)});w.aim=true;CHECK(encode({w}).size()==2+29+3+12);
+    CHECK(good().size()==2+30+(2+1)+(2+4)+2);
+    CHECK(encode({make(3,9,{v3(1,1,2,3),v4(2,1,2,3,4)})}).size()==2+30+14+18);
+    Sample w=make(3,4,{b1(1)});w.aim=true;CHECK(encode({w}).size()==2+30+3+12);
+    w.blocks={{2,{9,9}}};CHECK(encode({w}).size()==2+30+3+12+4);
 }
 void budget(){
-    Sample big=make(1,255,{});for(int i=0;i<60;++i)big.values.push_back(v4(uint8_t(i),1,1,1,1));   // 2+29+60*18 = 1112: never fits
+    Sample big=make(1,255,{});for(int i=0;i<60;++i)big.values.push_back(v4(uint8_t(i),1,1,1,1));   // 2+30+60*18 = 1112: never fits
     Sample mid=make(5,255,{});for(int i=0;i<55;++i)mid.values.push_back(v4(uint8_t(i),1,1,1,1));   // 29+990 = 1019
     Sample small=make(2,4,{b1(1)});                                                              // 32
     auto b=encode({big,small,mid});
@@ -75,9 +78,9 @@ void budget(){
     CHECK(b.size()<=PayloadMax);
     CHECK(encode({big}).empty());
     auto b2=encode({mid,small},500);auto g2=decode(b2.data(),b2.size());CHECK(g2&&g2->size()==1&&(*g2)[0].key==2);
-    CHECK(encode({small},2+32).size()==2+32&&encode({small},2+31).empty());
+    CHECK(encode({small},2+33).size()==2+33&&encode({small},2+32).empty());
     std::vector<Sample> many;for(uint64_t k=1;k<=60;++k)many.push_back(make(k,4,{b1(1)}));
-    auto m=encode(many);auto gm=decode(m.data(),m.size());CHECK(gm&&gm->size()==(PayloadMax-2)/32);
+    auto m=encode(many);auto gm=decode(m.data(),m.size());CHECK(gm&&gm->size()==(PayloadMax-2)/33);
 }
 void encodeRefuses(){
     Sample ok=make(5,10,{b1(1),fl(4,2.5f)},{1});CHECK(!throws([&]{encode({ok});}));
@@ -93,13 +96,17 @@ void encodeRefuses(){
     CHECK(bad([](Sample& s){s.rose={4};}));                          // a rise of a float
     CHECK(bad([](Sample& s){s.rose={10};}));CHECK(bad([](Sample& s){s.rose={2,2};}));
     CHECK(throws([&]{encode({ok,ok});}));
+    CHECK(bad([](Sample& s){s.blocks={{2,{1}},{1,{1}}};}));                     // blocks out of order
+    CHECK(bad([](Sample& s){s.blocks={{1,{}}};}));                              // empty
+    CHECK(bad([](Sample& s){s.blocks={{1,std::vector<uint8_t>(97,0)}};}));      // too long
+    CHECK(bad([](Sample& s){for(uint8_t i=0;i<9;++i)s.blocks.push_back({i,{1}});}));   // too many
     CHECK(throws([&]{Sample s=ok;s.key=0;encode({s},1);}));   // refused even when it would not have fitted
 }
 void putLe(std::vector<uint8_t>& o,uint64_t v,int n){for(int i=0;i<n;++i)o.push_back(uint8_t(v>>(8*i)));}
 std::vector<uint8_t> raw(uint64_t key,uint8_t records,std::vector<std::vector<uint8_t>> values,std::vector<uint8_t> rose,uint8_t aim=0){
     std::vector<uint8_t> o;putLe(o,key,7);putLe(o,100,4);putLe(o,0,4);putLe(o,0,4);putLe(o,0,2);putLe(o,1,4);
     o.push_back(records);o.push_back(uint8_t(values.size()));for(auto& v:values)o.insert(o.end(),v.begin(),v.end());
-    o.push_back(uint8_t(rose.size()));for(uint8_t r:rose)o.push_back(r);o.push_back(aim);if(aim==1)putLe(o,0,12);return o;}
+    o.push_back(uint8_t(rose.size()));for(uint8_t r:rose)o.push_back(r);o.push_back(aim);if(aim==1)putLe(o,0,12);o.push_back(0);return o;}   // no blocks
 std::vector<uint8_t> payload(uint8_t ver,uint8_t count,std::vector<std::vector<uint8_t>> s){
     std::vector<uint8_t> o{ver,count};for(auto& x:s)o.insert(o.end(),x.begin(),x.end());return o;}
 void decodeRefuses(){
@@ -107,7 +114,7 @@ void decodeRefuses(){
     CHECK(!refused(g));
     CHECK(!decode(nullptr,0)&&!decode(nullptr,5));
     CHECK(refused({}));CHECK(refused({Version}));
-    for(uint8_t v:{0,1,2,4}){auto x=g;x[0]=v;CHECK(refused(x));}
+    for(uint8_t v:{0,1,2,3,5}){auto x=g;x[0]=v;CHECK(refused(x));}
     auto z=g;z[1]=0;CHECK(refused(z));
     auto more=g;more[1]=2;CHECK(refused(more));
     for(size_t n=0;n<g.size();++n)CHECK(refused(std::vector<uint8_t>(g.begin(),g.begin()+n)));
@@ -124,7 +131,8 @@ void decodeRefuses(){
     CHECK(refused(payload(Version,1,{raw(0,10,{},{})})));                  // key 0
     CHECK(refused(payload(Version,2,{raw(5,10,{},{}),raw(5,10,{},{})})));  // a key twice
     CHECK(!refused(payload(Version,2,{raw(5,10,{},{}),raw(6,10,{},{})})));
-    auto cut=payload(Version,1,{raw(5,10,{fvec3},{})});cut.erase(cut.begin()+2+29+4);CHECK(refused(cut));   // a vector short
+    {auto b=payload(Version,1,{raw(5,10,{},{})});b.back()=1;b.push_back(3);b.push_back(2);b.push_back(7);CHECK(refused(b));b.push_back(8);CHECK(!refused(b));}   // a block short, then whole
+    auto cut=payload(Version,1,{raw(5,10,{fvec3},{})});cut.erase(cut.begin()+2+30+4);CHECK(refused(cut));   // a vector short
 }
 std::vector<Record> frame(std::vector<std::pair<Kind,Raw>> r){std::vector<Record> f;for(auto& [k,v]:r)f.push_back(rec(k,v));return f;}
 void gather(){

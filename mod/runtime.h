@@ -679,8 +679,14 @@ struct Runtime final:ds::Transport {
     // last two samples' places (one sample interval behind), so it moves and fights as the authority's copy does.
     // aimBody: the AI's body object + 0x10 (DSNpcIKAndAimComponent's aim source, 0x2ba4880): its aim point at +0x410
     // (three doubles, game axes) is used while bit 0x10 of +0x488 is set (0x2bc17e0); aimSet: this mod set that bit.
-    struct AnimBind {uint64_t actor=0,entity=0,manager=0,aimBody=0;uint32_t layout=0,records=0;std::vector<bool> skip;bool aimSet=false;};
-    static constexpr uint64_t AimPoint=0x410,AimFlags=0x488;static constexpr uint8_t AimOn=0x10;
+    // weapon: the entity's DSMuleWeaponComponent (vtable image+0x3dba588), its aim target +0x510..+0x54f (a point, and at
+    // +0x540 an entity id: the gun's right-arm IK aims there, 0x2b543f0); the AI body's aim block (0x2ea13e0 writes it,
+    // DSNpcIKAndAimComponent's upper body 0x2bc1c70 and look 0x2bc17e0 read it): +0x3e0..+0x427 targets and the look
+    // point, +0x430/+0x434 the aim type, flags +0x488 (0x1 target, 0x2 second target, 0x4, 0x10 look).
+    struct AnimBind {uint64_t actor=0,entity=0,manager=0,aimBody=0,weapon=0;uint32_t layout=0,records=0;std::vector<bool> skip;};
+    static constexpr uint64_t AimBlock=0x3e0,AimBlockBytes=0x48,AimType=0x430,AimFlags=0x488,WeaponTarget=0x510,WeaponTargetBytes=0x40,WeaponTargetId=0x540;
+    static constexpr uint8_t AimFlagMask=0x17;
+    enum AnimBlock : uint8_t {BlockAim=1,BlockAimType=2,BlockAimFlags=3,BlockWeapon=4};
     struct AnimMine {AnimBind b;mod::enemyanim::Gather gather;};
     struct AnimHeard {mod::enemyanim::Sample s,prev;uint64_t from=0,at=0,prevAt=0;bool two=false,pulsed=false;};
     std::map<uint64_t,AnimMine> animMine;std::map<uint64_t,AnimBind> animPuppets;std::map<uint64_t,AnimHeard> animHeard;

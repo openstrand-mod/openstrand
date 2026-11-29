@@ -424,6 +424,7 @@ namespace mod_runtime {
             b.skip[i]=names[i]=="Distance_To_Camera"||names[i]=="Teleported";}   // each game's own camera and teleports
         b.layout=mod::enemyanim::layoutHash(names);b.records=n;
         if(const auto c=mod::mulegoal::read(*sampler,sampler->base,actor);c.ai&&*c.ai){uint64_t body=0;if(q(*c.ai+0x3690,body)&&body)b.aimBody=body+0x10;}
+        for(uint32_t i=0;i<components&&!b.weapon;++i){uint64_t c=0,v=0;if(q(list+8*i,c)&&q(c,v)&&v==sampler->base+0x3dba588)b.weapon=c;}
         return true;}
     bool Runtime::readJoints(uint64_t e,std::vector<float>& quats){
         uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
@@ -488,9 +489,14 @@ namespace mod_runtime {
                 if(!sampler->read(m.b.actor+sp::ActorPosition,at.data(),24)||!sampler->read(m.b.actor+sp::ActorPosition+0x18,rot.data(),36)||!std::isfinite(at[0]))continue;
                 const auto* e=trapAuth.find(mk);
                 auto sample=m.gather.take(mod::authority::withEpoch(mk,e?e->epoch:0),at,mod::enemyposes::heading(rot),m.b.layout);
-                uint8_t flags=0;std::array<double,3> aim{};
-                if(m.b.aimBody&&sampler->read(m.b.aimBody+AimFlags,&flags,1)&&(flags&AimOn)&&sampler->read(m.b.aimBody+AimPoint,aim.data(),24)
-                   &&std::isfinite(aim[0])&&std::isfinite(aim[1])&&std::isfinite(aim[2])&&std::fabs(aim[0])<ea::PositionMax&&std::fabs(aim[1])<ea::PositionMax&&std::fabs(aim[2])<ea::PositionMax){sample.aim=true;sample.aimAt=aim;}
+                // The aim and weapon state outside the records (blocks, raw bytes; world points are the same in every game).
+                auto block=[&](uint8_t id,uint64_t at,size_t n)->std::vector<uint8_t>*{std::vector<uint8_t> v(n);if(!at||!sampler->read(at,v.data(),n))return nullptr;
+                    sample.blocks.push_back({id,std::move(v)});return &sample.blocks.back().bytes;};
+                if(m.b.aimBody){block(BlockAim,m.b.aimBody+AimBlock,AimBlockBytes);block(BlockAimType,m.b.aimBody+AimType,8);block(BlockAimFlags,m.b.aimBody+AimFlags,1);}
+                if(m.b.weapon)if(auto* w=block(BlockWeapon,m.b.weapon+WeaponTarget,WeaponTargetBytes)){
+                    uint32_t id=0,none=0;std::memcpy(&id,w->data()+(WeaponTargetId-WeaponTarget),4);
+                    if(sampler->read(sampler->base+0x4af1150,&none,4)&&id!=none&&m.b.aimBody){   // an entity: its id means nothing elsewhere; the AI's aim point instead
+                        sampler->read(m.b.aimBody+AimBlock,w->data(),24);std::memcpy(w->data()+(WeaponTargetId-WeaponTarget),&none,4);}}
                 out.push_back(std::move(sample));}
             if(!out.empty()){std::vector<uint8_t> payload;try{payload=ea::encode(out);}catch(const std::exception& x){note((std::string("ENEMYANIM not said: ")+x.what()+"\n").c_str());}
                 if(!payload.empty()&&client.act(payload.data(),payload.size(),now))++animSent;}}
@@ -550,11 +556,14 @@ namespace mod_runtime {
                         case ea::Kind::Vec4:setV4(p.manager,o.index,v);break;}
                     ++animOps;}}
 #endif
-            // The aim (a soldier's arms and gun): the authority's aim point into the puppet's asleep AI body, the flag on.
-            if(animWrites&&p.aimBody){static const auto poke=mod::mulegoal::nativePoke();uint8_t flags=0;
-                if(sampler->read(p.aimBody+AimFlags,&flags,1)){
-                    if(H.s.aim){poke(p.aimBody+AimPoint,H.s.aimAt.data(),24);if(!(flags&AimOn)){const uint8_t f=uint8_t(flags|AimOn);poke(p.aimBody+AimFlags,&f,1);p.aimSet=true;}}
-                    else if(p.aimSet&&(flags&AimOn)){const uint8_t f=uint8_t(flags&~AimOn);poke(p.aimBody+AimFlags,&f,1);p.aimSet=false;}}}
+            // The aim (a soldier's arms and gun): the authority's aim block into the puppet's asleep AI body, its weapon's target.
+            if(animWrites){static const auto poke=mod::mulegoal::nativePoke();
+                for(const auto& b:H.s.blocks){
+                    if(b.id==BlockAim&&p.aimBody&&b.bytes.size()==AimBlockBytes)poke(p.aimBody+AimBlock,b.bytes.data(),b.bytes.size());
+                    else if(b.id==BlockAimType&&p.aimBody&&b.bytes.size()==8)poke(p.aimBody+AimType,b.bytes.data(),8);
+                    else if(b.id==BlockAimFlags&&p.aimBody&&b.bytes.size()==1){uint8_t f=0;
+                        if(sampler->read(p.aimBody+AimFlags,&f,1)){const uint8_t n=uint8_t((f&~AimFlagMask)|(b.bytes[0]&AimFlagMask));if(n!=f)poke(p.aimBody+AimFlags,&n,1);}}
+                    else if(b.id==BlockWeapon&&p.weapon&&b.bytes.size()==WeaponTargetBytes)poke(p.weapon+WeaponTarget,b.bytes.data(),b.bytes.size());}}
             // The place: between the last two samples, one sample interval behind the newest.
             mod::enemyposes::Place place;double heading=H.s.heading;place.position=H.s.at;
             if(H.two&&H.at>H.prevAt){const double t=std::clamp(double(now-H.at)/double(H.at-H.prevAt),0.0,1.0);

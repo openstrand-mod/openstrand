@@ -6,7 +6,7 @@
 namespace mod::enemyanim {
 namespace {
 constexpr double Pi=3.14159265358979323846;
-constexpr size_t HeaderBytes=2,FixedBytes=7+12+2+4+1+1+1+1;
+constexpr size_t HeaderBytes=2,FixedBytes=7+12+2+4+1+1+1+1+1;
 size_t valueBytes(Kind k){return k==Kind::Bool?1:4*words(k);}
 bool finite(const Vec3& v){for(double c:v)if(!std::isfinite(c)||std::fabs(c)>PositionMax)return false;return true;}
 bool valid(const Sample& s){
@@ -14,6 +14,8 @@ bool valid(const Sample& s){
     if(!finite(s.at)||(s.aim&&!finite(s.aimAt)))return false;
     if(!std::isfinite(s.heading)||std::fabs(s.heading)>Pi+1e-6)return false;
     if(s.values.size()>255||s.rose.size()>255)return false;
+    if(s.blocks.size()>BlocksMax)return false;
+    {int pb=-1;for(const auto& b:s.blocks){if(int(b.id)<=pb||b.bytes.empty()||b.bytes.size()>BlockBytesMax)return false;pb=b.id;}}
     int prev=-1;
     for(const auto& v:s.values){if(int(v.index)<=prev||v.index>=s.records||uint8_t(v.kind)>KindLast||zero(v.kind,v.raw))return false;prev=v.index;}
     prev=-1;
@@ -21,7 +23,7 @@ bool valid(const Sample& s){
         for(const auto& v:s.values)if(v.index==r&&v.kind!=Kind::Bool)return false;}
     return true;
 }
-size_t sizeOf(const Sample& s){size_t n=FixedBytes+s.rose.size()+(s.aim?12:0);for(const auto& v:s.values)n+=2+valueBytes(v.kind);return n;}
+size_t sizeOf(const Sample& s){size_t n=FixedBytes+s.rose.size()+(s.aim?12:0);for(const auto& b:s.blocks)n+=2+b.bytes.size();for(const auto& v:s.values)n+=2+valueBytes(v.kind);return n;}
 void put(std::vector<uint8_t>& o,uint64_t v,int n){for(int i=0;i<n;++i)o.push_back(uint8_t(v>>(8*i)));}
 int32_t cm(double m){return int32_t(std::lround(m*100));}
 int16_t quant(double h){
@@ -50,7 +52,7 @@ bool same(Kind k,const Raw& a,const Raw& b){
 bool zero(Kind k,const Raw& a){return same(k,a,Raw{});}
 bool Value::operator==(const Value& o)const{return index==o.index&&kind==o.kind&&same(kind,raw,o.raw);}
 bool Sample::operator==(const Sample& o)const{
-    return key==o.key&&at==o.at&&heading==o.heading&&layout==o.layout&&records==o.records&&values==o.values&&rose==o.rose&&aim==o.aim&&(!aim||aimAt==o.aimAt);}
+    return key==o.key&&at==o.at&&heading==o.heading&&layout==o.layout&&records==o.records&&values==o.values&&rose==o.rose&&aim==o.aim&&(!aim||aimAt==o.aimAt)&&blocks==o.blocks;}
 bool Op::operator==(const Op& o)const{return index==o.index&&op==o.op&&kind==o.kind&&raw==o.raw;}
 uint32_t layoutHash(const std::vector<std::string>& names){
     uint32_t h=2166136261u;
@@ -104,9 +106,14 @@ std::vector<uint8_t> encode(const std::vector<Sample>& in,size_t budget){
             if(v.kind==Kind::Bool)o.push_back(uint8_t(v.raw[0]));else for(unsigned w=0;w<words(v.kind);++w)put(o,v.raw[w],4);}
         o.push_back(uint8_t(s->rose.size()));for(uint8_t r:s->rose)o.push_back(r);
 #ifndef MUTANT_ENEMYANIM_AIM_LOST
-        o.push_back(s->aim?1:0);if(s->aim)for(double c:s->aimAt)put(o,uint32_t(cm(c)),4);}
+        o.push_back(s->aim?1:0);if(s->aim)for(double c:s->aimAt)put(o,uint32_t(cm(c)),4);
 #else
-        o.push_back(0);}   // the mutant: the aim point never said
+        o.push_back(0);   // the mutant: the aim point never said
+#endif
+#ifndef MUTANT_ENEMYANIM_BLOCKS_LOST
+        o.push_back(uint8_t(s->blocks.size()));for(const auto& b:s->blocks){o.push_back(b.id);o.push_back(uint8_t(b.bytes.size()));o.insert(o.end(),b.bytes.begin(),b.bytes.end());}}
+#else
+        o.push_back(0);}   // the mutant: no block said
 #endif
     return o;
 }
@@ -138,6 +145,10 @@ std::optional<std::vector<Sample>> decode(const uint8_t* p,size_t n){
         for(size_t j=0;j<nr;++j)s.rose.push_back(uint8_t(r.get(1)));
         const uint64_t aim=r.get(1);if(aim>1)return std::nullopt;
         if(aim){if(!r.has(12))return std::nullopt;s.aim=true;for(double& c:s.aimAt)c=double(int32_t(uint32_t(r.get(4))))/100.0;}
+        if(!r.has(1))return std::nullopt;
+        const size_t nb=size_t(r.get(1));
+        for(size_t j=0;j<nb;++j){if(!r.has(2))return std::nullopt;Sample::Block b;b.id=uint8_t(r.get(1));const size_t len=size_t(r.get(1));
+            if(!r.has(len))return std::nullopt;b.bytes.assign(r.p+r.i,r.p+r.i+len);r.i+=len;s.blocks.push_back(std::move(b));}
 #ifndef MUTANT_ENEMYANIM_DECODE_LOOSE
         if(!valid(s))return std::nullopt;
 #else

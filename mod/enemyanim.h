@@ -14,7 +14,8 @@
 //
 // Wire (Version 3): [u8 Version][u8 count], then per sample: u56 key | i32 x, y, z in centimetres | i16 heading |
 // u32 layout | u8 records | u8 nvalues | nvalues x (u8 index, u8 kind, value: bool u8, float 4 bytes, vec3 12, vec4 16)
-// | u8 nrose | nrose x u8 index | u8 aim (0/1) | when 1: i32 x, y, z in centimetres.
+// | u8 nrose | nrose x u8 index | u8 aim (0/1) | when 1: i32 x, y, z in centimetres | u8 nblocks | nblocks x (u8 id,
+// u8 n, n bytes).
 //
 // Pure: no game, socket or clock. The mod reads and writes the records and sends the payload.
 #include <array>
@@ -26,7 +27,8 @@
 #include <vector>
 namespace mod::enemyanim {
 constexpr size_t RecordsMax=255,PayloadMax=1100;
-constexpr uint8_t Version=3;   // 2: the aim point; 3: typed values (vec3, vec4)
+constexpr uint8_t Version=4;   // 2: the aim point; 3: typed values (vec3, vec4); 4: state blocks
+constexpr size_t BlocksMax=8,BlockBytesMax=96;
 constexpr uint64_t KeyMax=(uint64_t(1)<<52)-1;
 constexpr double PositionMax=100000;
 using Vec3=std::array<double,3>;
@@ -50,6 +52,10 @@ struct Sample {
     std::vector<Value> values;   // every record whose value is not zero; indices strictly increasing, < records
     std::vector<uint8_t> rose;   // bool records (strictly increasing, < records) that went from 0 to nonzero in any frame since the last take
     bool aim=false;Vec3 aimAt{};  // where its AI has it aim (a soldier's arms and gun follow it; game axes, metres)
+    // Other per-frame state the owner's copy holds outside the animation records (the mod names the ids: an AI aim block,
+    // a weapon's aim target ...): raw bytes, ids strictly increasing, each 1..BlockBytesMax bytes, at most BlocksMax.
+    struct Block { uint8_t id=0; std::vector<uint8_t> bytes; bool operator==(const Block& o) const {return id==o.id&&bytes==o.bytes;} };
+    std::vector<Block> blocks;
     bool operator==(const Sample&) const;
 };
 // FNV-1a 32 over the names in order, each followed by a 0 byte.
@@ -74,7 +80,8 @@ private:
 // later ones still tried; empty when none fits. Throws std::invalid_argument for a sample the wire cannot carry (key 0 or
 // above KeyMax, a coordinate or aim coordinate not finite or beyond PositionMax, a heading not finite or beyond pi, an
 // index not below records, indices not strictly increasing, a kind above KindLast, a listed zero value, more than 255
-// values or rises, a rise that is not a listed-or-zero bool index) and for two samples with one key.
+// values or rises, a rise that is not a listed-or-zero bool index, blocks out of order, empty, too long or too many)
+// and for two samples with one key.
 std::vector<uint8_t> encode(const std::vector<Sample>&,size_t budget=PayloadMax);
 // The samples, or nullopt for anything malformed (wrong version, no samples, truncated or trailing bytes, any rule encode
 // enforces, a key twice, an aim byte other than 0/1).
