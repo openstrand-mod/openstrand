@@ -338,8 +338,37 @@ static void together(){
         c.arm(3000,"You");CHECK(c.tick(500,"Straight")==std::optional<std::string>("You start Straight together in 3 s."));}
 }
 
+// The test-mode mark (route.h Track::testMode): format 2 with a flags byte, only for a marked run; an unmarked track is
+// format 1 as before; a flag nobody knows is refused; the result file carries "test_mode":true only for a marked run.
+static void testMark(){
+    Route r=straight();Walk w(r);w.wait(0,0,600);w.go(0,0,300,0,5);
+    CHECK(w.c.phase()==Phase::Finished);
+    Track plain{id(encode(r)),w.c.result(),w.c.track()};Track marked=plain;marked.testMode=true;
+    const std::string a=encodeTrack(plain,r.points[0]),b=encodeTrack(marked,r.points[0]);
+    auto bytes=[](const std::string& t){return *unbase32(t.substr(5));};
+    CHECK(bytes(a)[0]==1&&bytes(b)[0]==2&&bytes(b)[1]==TrackTestMode&&b!=a);
+    auto da=decodeTrack(a,r.points[0]),db=decodeTrack(b,r.points[0]);
+    CHECK(da&&!da->testMode&&db&&db->testMode);
+    if(da&&db){CHECK(db->points.size()==da->points.size()&&db->claimedMs==da->claimedMs&&db->route==da->route);
+        CHECK(verify(r,*da).empty()&&verify(r,*db).empty());}   // the mark changes nothing about the replay
+    // Format 1 as an older mod wrote it (no flags byte) still reads, unmarked: the version byte and the sum are all that differ.
+    {auto v=bytes(a);CHECK(v[0]==1&&v.size()+1==bytes(b).size());}
+    // A flag nobody knows (and a sum that holds) is refused; so is a format 3.
+    for(unsigned flag:{2u,3u,0x80u}){
+        auto v=bytes(b);v[1]=uint8_t(flag);uint32_t sum=crc32(v.data(),v.size()-4);for(int i=0;i<4;++i)v[v.size()-4+size_t(i)]=uint8_t(sum>>(8*i));
+        CHECK(!decodeTrack("DST1-"+base32(v),r.points[0]));}
+    {auto v=bytes(b);v[0]=3;uint32_t sum=crc32(v.data(),v.size()-4);for(int i=0;i<4;++i)v[v.size()-4+size_t(i)]=uint8_t(sum>>(8*i));
+        std::string why;CHECK(!decodeTrack("DST1-"+base32(v),r.points[0],&why)&&why.find("another format")!=std::string::npos);}
+    // The result file.
+    const std::string n=resultJson("DSR1-X",true,754500,"ignored",true,b,true),m=resultJson("DSR1-X",true,754500,"ignored",true,a,false);
+    CHECK(n.find("\"test_mode\":true")!=std::string::npos&&m.find("test_mode")==std::string::npos);
+    CHECK(m=="{\"route\":\"DSR1-X\",\"outcome\":\"finished\",\"ms\":754500,\"reason\":\"\",\"cases_verified\":true,\"track\":\""+a+"\"}\n");   // as before
+    const std::string f=resultJson("DSR1-X",false,1000,"left the corridor",false,"",true);
+    CHECK(f.find("\"outcome\":\"failed\"")!=std::string::npos&&f.find("\"reason\":\"left the corridor\"")!=std::string::npos&&f.find("\"cases_verified\":false")!=std::string::npos&&f.find("\"test_mode\":true}")!=std::string::npos);
+}
+
 int main(){
-    geometry();runs();format();recording();track();together();
+    geometry();runs();format();recording();track();testMark();together();
     if(failures){std::fprintf(stderr,"route: %d checks failed\n",failures);return 1;}
     std::puts("route: geometry, runs, the string, recording and the track hold");
     return 0;

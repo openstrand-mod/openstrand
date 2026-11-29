@@ -45,7 +45,7 @@ build/challenges-test: challenges_test.cpp challenges.h $(CHALLENGE_SRC) ../mod/
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror challenges_test.cpp $(CHALLENGE_SRC) $(SRC) ../world/signatures.cpp -o $@
 challenges-test: build/challenges-test
 	./build/challenges-test
-	python3 -B ../mod/mutants.py --sources "challenges_test.cpp $(CHALLENGE_SRC) $(SRC) ../world/signatures.cpp" --prefix build/mutant-challenges- CHALLENGES_EDIT_POINTS CHALLENGES_SEND_FAILED CONFIG_ROUTE_DROPPED && echo KILLED 3 launcher challenge mutants
+	python3 -B ../mod/mutants.py --sources "challenges_test.cpp $(CHALLENGE_SRC) $(SRC) ../world/signatures.cpp" --prefix build/mutant-challenges- CHALLENGES_EDIT_POINTS CHALLENGES_SEND_FAILED CONFIG_ROUTE_DROPPED CHALLENGES_TEST_MARK && echo KILLED 4 launcher challenge mutants
 .PHONY: challenges-test
 # Job publishing credentials: opt-in host/join preparation, generated config and diagnostics, without a game.
 JOBS_TEST_SRC = jobs_test.cpp $(SRC) ../world/signatures.cpp

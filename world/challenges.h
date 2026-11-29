@@ -3,7 +3,7 @@
 // send finished runs with their track (DST1), which is replayed through the mod's own checker (../mod/route.h verify)
 // before it counts; one board of best times per challenge. Kept beside the world and saved in the same file
 // ("challenges"); the launcher's API reaches it through the Front (front.h `challenges`):
-//   GET  [/PREFIX]/coop/challenges                                         every challenge with its board
+//   GET  [/PREFIX]/coop/challenges                                         every challenge with its board and its test-mode board
 //   POST [/PREFIX]/coop/challenge-publish {"player":KEY,"route":"DSR1-...","name":TEXT}
 //   POST [/PREFIX]/coop/challenge-result  {"player":KEY,"challenge":ID,"track":"DST1-...","name":TEXT}
 //   POST [/PREFIX]/coop/challenge-remove  {"player":KEY,"challenge":ID}    its author, or the owner's signed call
@@ -18,11 +18,14 @@ constexpr size_t MaxChallenges=200,MaxChallengesPerPlayer=20,MaxBoard=100,BoardS
 class Challenges {
 public:
     struct Run { std::string account,name;int64_t ms=0,when=0; };
-    struct Entry { std::string id,route,account,name;uint32_t crc=0;int64_t published=0,runs=0;std::vector<Run> board; };   // board: best first
+    // board: best first. testBoard: the same for runs a game in test mode made (a track marked so, route.h Track::testMode):
+    // kept apart, never ranked with `board`; testRuns counts them as runs counts the others.
+    struct Entry { std::string id,route,account,name;uint32_t crc=0;int64_t published=0,runs=0,testRuns=0;std::vector<Run> board,testBoard; };
     // Each throws std::runtime_error with the reason when refused, and then changed nothing.
     Entry publish(const std::string& account,const std::string& name,const std::string& route,int64_t now);
-    // A finished run: verified against the challenge before it counts. Returns the player's place (1 = best).
-    size_t result(const std::string& account,const std::string& name,const std::string& id,const std::string& track,int64_t now);
+    // A finished run: verified against the challenge before it counts. Returns the player's place (1 = best)
+    // on the board the track belongs to: `testMode` is set when that is the test-mode board.
+    size_t result(const std::string& account,const std::string& name,const std::string& id,const std::string& track,int64_t now,bool* testMode=nullptr);
     void remove(const std::string& id);
     bool has(const std::string& id) const;
     std::string author(const std::string& id) const;     // the publisher's account ("" for none)

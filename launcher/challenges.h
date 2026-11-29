@@ -14,7 +14,9 @@ std::filesystem::path folder(const std::filesystem::path& data);   // data\route
 struct Recorded { std::filesystem::path file;std::string text;mod::route::Route route; };
 // The recordings (recorded-*.txt), newest first; a file that holds no good string is left out.
 std::vector<Recorded> recordings(const std::filesystem::path& data);
-struct Result { std::filesystem::path file;std::string route,outcome,reason,track;uint64_t ms=0;bool casesVerified=false;std::string name; };
+// testMode: the game that ran it was in test mode (the file's "test_mode", or the mark inside the track); a file from an
+// older game has neither and is a normal result.
+struct Result { std::filesystem::path file;std::string route,outcome,reason,track;uint64_t ms=0;bool casesVerified=false,testMode=false;std::string name; };
 // The results (result-*.json), newest first; a file that is not a result is left out.
 std::vector<Result> results(const std::filesystem::path& data);
 // One line for a list or the paste box: "Ridge by Ann: 5 m wide, 5 s grace, no vehicles; 1.2 km, 41 points", or why
@@ -35,13 +37,15 @@ std::string choose(const std::string& ini,const std::string& text);
 
 // ---- The group server's challenges -------------------------------------------------------------------------------
 struct Board { std::string name,key,time;int64_t place=0,ms=0; };
-struct Listed { std::string id,name,author,authorKey,route,rulesText;int64_t length=0,runs=0;std::vector<Board> board;std::string text() const; };
+// board: the normal board; testBoard: runs from games in test mode, kept apart by the server (never ranked together).
+struct Listed { std::string id,name,author,authorKey,route,rulesText;int64_t length=0,runs=0,testRuns=0;std::vector<Board> board,testBoard;std::string text() const; };
 std::vector<Listed> parseList(const std::string& body);   // GET /coop/challenges; throws for anything else
 bool fetchList(const strand::Target&,const strand::Transport&,std::vector<Listed>&,std::string& why);
 // Publish a string under this player (`t.account`) with his launcher name; `id` the server's id for it.
 bool publish(const strand::Target&,const strand::Transport&,const std::string& text,std::string& id,std::string& why);
 // Send a finished run of one of the server's challenges (`id`); `place` on its board. A failed run is not sent.
-bool submit(const strand::Target&,const strand::Transport&,const std::string& id,const Result&,int64_t& place,std::string& why);
+// `testMode` (when given) is set to whether the server counted it on the test-mode board, where a marked run goes.
+bool submit(const strand::Target&,const strand::Transport&,const std::string& id,const Result&,int64_t& place,std::string& why,bool* testMode=nullptr);
 // The server's challenge a result belongs to: the one whose string has the same route (by its CRC), or "".
 std::string challengeOf(const std::vector<Listed>&,const Result&);
 }

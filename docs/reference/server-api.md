@@ -626,7 +626,8 @@ All require `X-Coop-Token`:
 ### Route challenges, collections and live web dashboard
 
 - **Route challenges (`/coop/challenge*`, `world/challenges.h`, rule `challenges`):** replays submitted `DST1-...`
-  tracks through `mod/route.h` `verify` before recording on best-time boards, persisted in `world.json` (`challenges`).
+  tracks through `mod/route.h` `verify` before recording on best-time boards, persisted in `world.json` (`challenges`);
+  a track marked as made in test mode goes to the challenge's separate test-mode board (`test_board`).
   Full protocol in [route-challenges.md](features/route-challenges.md).
 - **Collections (`POST .../coop/collection`, `POST .../coop/import`, `world/collections.cpp`, `world/collection.h`,
   rules `import`, `import_cost`):** exports 1–200 local builds (selected IDs or within 1–2000 m of relay spot) as a

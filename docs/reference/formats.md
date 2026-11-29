@@ -65,12 +65,17 @@ track of a finished route challenge run for server verification. Prefix: `DST1-`
 
 | Bytes | Field |
 |---|---|
-| 1 | Format version: `1`. |
+| 1 | Format version: `1`, or `2` for a run from a game in test mode. |
+| 1 | Format 2 only: flags; bit 0 = test mode, all other bits must be `0`. |
 | 4 | Claimed run time in milliseconds (`u32`). |
 | 2 | Point count (`u16`, `1..1024`). |
 | 4 | Route challenge IEEE CRC-32 (`u32`, identifying which `DSR1` challenge the run belongs to). |
 | var | Per point: unsigned varint `(dt_100ms << 1) | vehicle_flag`, followed by `dx`, `dz` (0.5 m units) and `dy` (1 m units) as zigzag varints relative to the previous point (the first point is relative to the route's start point). |
 | 4 | IEEE CRC-32 of all preceding bytes. |
+
+Format 1 is what every game not in test mode writes. A reader of format 1 only refuses format 2 as "of another
+format"; a format 2 reader reads both. The server keeps format 2 runs on a separate board
+([test-mode results](features/route-challenges.md#test-mode-results)).
 
 ### Caps and sampling
 

@@ -13,6 +13,7 @@ verification, server API and launcher integration. For contributors and maintain
 - [Running a challenge](#running-a-challenge)
 - [Starting together](#starting-together)
 - [Result verification](#result-verification)
+- [Test-mode results](#test-mode-results)
 - [Server API](#server-api)
 - [Launcher integration](#launcher-integration)
 - [Planned extensions](#planned-extensions)
@@ -124,6 +125,8 @@ During a run:
 {"route":"DSR1-...","outcome":"finished","ms":754500,"reason":"","cases_verified":true,"track":"DST1-..."}
 ```
 
+A game in test mode adds `"test_mode":true` after the track (see [Test-mode results](#test-mode-results)).
+
 One run is allowed per game launch; restarting the game from the launcher starts a new attempt. Map pins along the
 route are not drawn because the game's user markers are saved with the save file (see
 [Planned extensions](#planned-extensions)).
@@ -168,6 +171,30 @@ others, no peer and **K**) lets nearby players running the same challenge start 
 This detects obvious cheats (teleports, forbidden vehicles, time edits beyond 3 s); a modified mod could still
 fabricate a plausible track.
 
+## Test-mode results
+
+A game with `test_mode` on (material crates, full gauges) can make a run no normal game could, so its results are marked
+and kept apart.
+
+- **The mark travels with the result.** `route::resultJson` writes `"test_mode":true` into `result-*.json` only for a game
+  in test mode, and the mod writes the track as `DST1` format 2 (a flags byte after the version; bit 0 = test mode,
+  [formats](../formats.md#the-result-track-string-dst1)). The track carries the mark because it is the one thing the
+  launcher sends; its CRC covers it. The mod logs `ROUTE result ..., test mode track=...`.
+- **Older games stay normal.** A game without the feature writes no key and format 1 tracks; every game not in test
+  mode still writes format 1, byte for byte as before. A server that knows only format 1 refuses a marked track as "of
+  another format", so such a run cannot reach its normal board.
+- **The server** replays a marked track like any other (`verify` ignores the mark) and records it on the challenge's
+  separate test-mode board (`testBoard`, `testRuns`), never on `board`. A player may be on both boards. `GET
+  /coop/challenges` adds `test_runs` and `test_board` (top 10, same fields as `board`) to each challenge, and
+  `challenge-result` answers `"test_mode":true` when it counted the run there; `place` is then on the test-mode board.
+  World files save `test_runs` and `test_board` only when a challenge has test runs, so older files and older readers
+  are unaffected.
+- **The launcher** marks a result as test mode when its file says so or its track does (`describe`: `, test mode`),
+  shows the server's test-mode runs and best beside the normal ones, and tells the player a sent run was counted on
+  the test-mode board.
+- **Not covered:** the job boards ([jobs](../../jobs-design.md)) take no mark yet; the live web dashboard shows no
+  challenges.
+
 ## Server API
 
 The OpenStrand server (`openstrand-server`, [`world/challenges.h`](../../../world/challenges.h),
@@ -177,9 +204,9 @@ identity-key signature rules:
 
 | Call | Purpose |
 |---|---|
-| `GET /coop/challenges` | Lists all challenges: id, name, author name, short author key, `DSR1` string, rules, length, run count, and top 10 times (`board`: name, short key, ms, timestamp). |
+| `GET /coop/challenges` | Lists all challenges: id, name, author name, short author key, `DSR1` string, rules, length, run count, and top 10 times (`board`: name, short key, ms, timestamp); `test_runs` and `test_board` list the runs of games in test mode apart. |
 | `POST /coop/challenge-publish` `{"player":KEY,"route":"DSR1-...","name":"Ann"}` | Publishes a challenge (signed under identity keys); `name` is shown on the board. |
-| `POST /coop/challenge-result` `{"player":KEY,"challenge":ID,"track":"DST1-...","name":"Ann"}` | Verifies track via `route::verify`; records best time and returns board place, or `403` with reason. |
+| `POST /coop/challenge-result` `{"player":KEY,"challenge":ID,"track":"DST1-...","name":"Ann"}` | Verifies track via `route::verify`; records best time and returns board place (`test_mode` true when it was a test-mode run, placed on the test-mode board), or `403` with reason. |
 | `POST /coop/challenge-remove` `{"player":KEY,"challenge":ID}` | Author removes own challenge; server owner's signed `{"challenge":ID}` removes any challenge. |
 
 - **Policy.** Server rule `challenges`: `everyone` (Friends and Solo presets), `members` (Public preset), `owner` or
@@ -217,7 +244,7 @@ STANDARD.md A1; numeric rules use typed fields rather than Settings choosers und
 
 ## Tests
 
-`mod/route_test.cpp` (31 mutants), `mod/test_route_world.py` (the fake world through the pad script, mutant build
+`mod/route_test.cpp` (34 mutants), `mod/test_route_world.py` (the fake world through the pad script, mutant build
 `fake-route-axes.so`), `mod/test_route_together.py` (four games through the real `openstrand-server`, mutant build
 `fake-route-together.so`), the configuration in `mod/unit.cpp` (mutants `CONFIG_ROUTE`, `CONFIG_ROUTE_TOGETHER`),
 `world/challenges_test.cpp`, `world/test_challenges.py`, `world/broadcast_test.cpp` (`raceRelay`) and

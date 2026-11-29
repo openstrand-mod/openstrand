@@ -448,7 +448,13 @@ std::string encodeTrack(const Track& t,const Point& o){
         for(size_t i=0;i<pts.size();++i)if(i<2||i+1==pts.size()||i%2==0)half.push_back(pts[i]);
         pts.swap(half);}
     if(pts.empty())throw std::invalid_argument("an empty track");
-    Writer w;w.u8(1);w.u32(uint32_t(std::min<uint64_t>(t.claimedMs,0xffffffffu)));w.u32(t.route);w.u16(unsigned(pts.size()));
+#ifndef MUTANT_ROUTE_TRACK_MARK
+    const bool marked=t.testMode;
+#else
+    const bool marked=false;   // the mark is lost on the way
+#endif
+    Writer w;w.u8(marked?2:1);if(marked)w.u8(TrackTestMode);
+    w.u32(uint32_t(std::min<uint64_t>(t.claimedMs,0xffffffffu)));w.u32(t.route);w.u16(unsigned(pts.size()));
     int64_t pm=0,px=0,pz=0,py=0;
     for(size_t i=0;i<pts.size();++i){
         int64_t m=int64_t((pts[i].ms+50)/100);if(m<pm)m=pm;
@@ -469,7 +475,14 @@ std::optional<Track> decodeTrack(const std::string& text,const Point& o,std::str
     uint32_t sum=uint32_t((*bytes)[bytes->size()-4])|uint32_t((*bytes)[bytes->size()-3])<<8|uint32_t((*bytes)[bytes->size()-2])<<16|uint32_t((*bytes)[bytes->size()-1])<<24;
     if(crc32(bytes->data(),bytes->size()-4)!=sum)return no("the track is damaged");
     Reader rd(*bytes);Track t;
-    if(rd.u8()!=1)return no("the track is of another format");
+    const unsigned version=rd.u8();
+    if(version!=1&&version!=2)return no("the track is of another format");
+    if(version==2){
+        const unsigned flags=rd.u8();
+#ifndef MUTANT_ROUTE_TRACK_FLAGS
+        if(flags&~unsigned(TrackTestMode))return no("the track is of another format");
+#endif
+        t.testMode=(flags&TrackTestMode)!=0;}
     t.claimedMs=rd.u32();t.route=rd.u32();unsigned n=rd.u16();
     if(rd.bad||!n||n>TrackPointsMax)return no("the track is damaged");
     int64_t pm=0,px=0,pz=0,py=0;
@@ -510,6 +523,16 @@ std::string verify(const Route& r,const Track& t){
 #endif
 #endif
     return {};
+}
+std::string resultJson(const std::string& route,bool finished,uint64_t ms,const std::string& reason,bool casesVerified,const std::string& track,bool testMode){
+    return "{\"route\":\""+route+"\",\"outcome\":\""+(finished?"finished":"failed")+"\",\"ms\":"+std::to_string(ms)
+        +",\"reason\":\""+(finished?"":reason)+"\",\"cases_verified\":"+(casesVerified?"true":"false")+",\"track\":\""+track+"\""
+#ifndef MUTANT_ROUTE_RESULT_MARK
+        +(testMode?",\"test_mode\":true":"")
+#else
+        +((void)testMode,"")
+#endif
+        +"}\n";
 }
 std::optional<std::string> Countdown::tick(uint64_t now,const std::string& name){
     if(!go_)return std::nullopt;

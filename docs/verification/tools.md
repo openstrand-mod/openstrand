@@ -80,7 +80,7 @@ collection, debug menu and release-notes documentation. For contributors and mai
     notices, grace, time limit, vehicles, cases, teleports and speed, progress on loops and hairpins, simplification
     and recording, `DSR1` encode/decode, fuzzed parser (random strings, every truncation, every single-character
     change, random byte edits with valid CRC) and crafted byte tests for non-CRC checks, `DST1` track and `verify`,
-    plus 31 `MUTANT_ROUTE_*` mutants.
+    plus 34 `MUTANT_ROUTE_*` mutants (34 since 2026-11-29; the test-mode mark is covered in the entry of that date).
   - `mod/test_route_world.py`: real mod (`fake.so`) in fake world; **K** via pad script records a 60 m walk over a hill
     and writes log + `routes/recorded-*.txt`; running that string finishes 300 m above recorded heights and 2 m aside,
     fails as `left the corridor` at 15 m aside, fails as `teleported` on a 35 m jump, and refuses damaged strings;
@@ -89,11 +89,23 @@ collection, debug menu and release-notes documentation. For contributors and mai
     8192-byte cap with maximum route), mutant `CONFIG_ROUTE`.
   - `world/challenges_test.cpp`: publish, list, damaged/duplicate refusal, bad bodies, track replay, best time kept,
     teleport/edited-time/wrong-challenge refusal, policy (`nobody`, `owner`, `members`), identity keys/signatures, ban,
-    limits, author/owner removal, save/restore; 6 `CHALLENGE_*` mutants.
+    limits, author/owner removal, save/restore; 6 `CHALLENGE_*` mutants (8 from 2026-11-29).
   - `world/test_challenges.py`: real `coop-world` over HTTP using an independent Python `DSR1`/`DST1` encoder: publish,
     list, valid run counted, teleport refused, persistence across restart.
   - `launcher/challenges_test.cpp`: reading recordings/results from routes folder, paste canonicalisation, rule
-    editing, `launcher.ini` and game config generation, server list/publish/submit over stand-in transport; 3 mutants.
+    editing, `launcher.ini` and game config generation, server list/publish/submit over stand-in transport; 3 mutants (4 from 2026-11-29).
+- **2026-11-29, game-free (test-mode marks).**
+  - `mod/route_test.cpp` (`testMark`): a marked track is `DST1` format 2 with a flags byte, an unmarked one stays format 1,
+    both replay the same, an unknown flag or format 3 is refused, the result file carries `"test_mode":true` only for a
+    marked run and is otherwise byte for byte as before (mutants `ROUTE_TRACK_MARK`, `ROUTE_TRACK_FLAGS`,
+    `ROUTE_RESULT_MARK`).
+  - `world/challenges_test.cpp` (`testMode`): marked runs are replayed (teleport and edited time refused), land on the
+    test-mode board and count, never on the normal board, one player may be on both, saved and restored; a challenge
+    saved before has empty test boards (mutants `CHALLENGE_TEST_BOARD`, `CHALLENGE_TEST_SAVED`);
+    `world/test_challenges.py` still passes.
+  - `launcher/challenges_test.cpp`: a result is test mode by its file or by its track, older files are normal, the
+    server's test board and the answer's `test_mode` are read (mutant `CHALLENGES_TEST_MARK`).
+  - Not run: a game in test mode finishing a challenge (live check open in [STATUS.md](../../STATUS.md#route-test-mode-marks)).
 - **2026-11-18, live, one real game, Episode 1 save, driven by pad script.**
   - Pressed **K**, walked 57 m with a right turn, pressed **K**: logged `ROUTE recorded 3 points, 57 m: DSR1-...` and
     wrote `redirect-data\mod\routes\recorded-*.txt`.

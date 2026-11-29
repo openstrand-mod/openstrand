@@ -799,8 +799,8 @@ void sendResult(){
     strand::Transport send;auto t=challengeTarget(send);std::string why;
     if(!challenges::fetchList(t,send,serverList,why))throw std::runtime_error(why);
     auto id=challenges::challengeOf(serverList,r);if(id.empty())throw std::runtime_error("That challenge is not on the group server: publish it there first, then run it again.");
-    int64_t place=0;if(!challenges::submit(t,send,id,r,place,why))throw std::runtime_error("Not counted: "+why);
-    refreshServer();MessageBoxW(window,wtext("Counted: place "+std::to_string(place)+" on "+id+".").c_str(),L"Run sent",MB_OK);}
+    int64_t place=0;bool test=false;if(!challenges::submit(t,send,id,r,place,why,&test))throw std::runtime_error("Not counted: "+why);
+    refreshServer();MessageBoxW(window,wtext(test?"Counted on the test-mode board (apart from the normal one): place "+std::to_string(place)+" on "+id+".":"Counted: place "+std::to_string(place)+" on "+id+".").c_str(),L"Run sent",MB_OK);}
 // Jobs: the portable core owns the format, server calls, policy and queue. This tab only binds controls.
 std::vector<jobs::Listed> jobRows;
 std::optional<jobs::Detail> jobDetail;

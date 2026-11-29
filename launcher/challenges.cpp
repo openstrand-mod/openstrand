@@ -42,7 +42,12 @@ std::vector<Result> results(const fs::path& data){
             Result r;r.file=f;r.route=v.get("route").string();r.outcome=v.get("outcome").string();r.reason=v.get("reason").string();
             r.track=v.get("track").string();r.ms=uint64_t(std::max<int64_t>(0,v.get("ms").integer()));r.casesVerified=v.get("cases_verified").boolean();
             auto route=rt::decode(r.route);if(!route||(r.outcome!="finished"&&r.outcome!="failed"))continue;
-            r.name=route->name;out.push_back(r);
+            r.name=route->name;
+#ifndef MUTANT_CHALLENGES_TEST_MARK
+            r.testMode=v.get("test_mode").boolean();
+            if(auto t=rt::decodeTrack(r.track,route->points.front());t&&t->testMode)r.testMode=true;   // the track's own mark counts too
+#endif
+            out.push_back(r);
         }catch(const std::exception&){}}
     return out;
 }
@@ -52,7 +57,7 @@ std::string describe(const std::string& text){
     return r->name+(r->author.empty()?std::string():" by "+r->author)+": "+rt::rulesText(r->rules)+"; "+metres(rt::length(r->points))+", "+std::to_string(r->points.size())+" points";
 }
 std::string describe(const Result& r){
-    return r.name+": "+(r.outcome=="finished"?"finished in "+rt::clock(r.ms):"failed ("+r.reason+")")+(r.casesVerified?"":", cases unverified");
+    return r.name+": "+(r.outcome=="finished"?"finished in "+rt::clock(r.ms):"failed ("+r.reason+")")+(r.casesVerified?"":", cases unverified")+(r.testMode?", test mode":"");
 }
 std::string canonical(const std::string& text){
     std::string why;auto r=rt::decode(text,&why);
@@ -81,6 +86,7 @@ std::string choose(const std::string& ini,const std::string& text){
 std::string Listed::text() const {
     std::string t=name+" by "+author+(authorKey.empty()?std::string():" ("+authorKey+")")+": "+rulesText+"; "+metres(double(length))+", "+std::to_string(runs)+(runs==1?" run":" runs");
     if(!board.empty())t+="; best "+board[0].time+" by "+board[0].name;
+    if(testRuns)t+="; test mode: "+std::to_string(testRuns)+(testRuns==1?" run":" runs")+(testBoard.empty()?std::string():", best "+testBoard[0].time+" by "+testBoard[0].name);
     return t;
 }
 std::vector<Listed> parseList(const std::string& body){
@@ -91,7 +97,9 @@ std::vector<Listed> parseList(const std::string& body){
         Listed l;l.id=c.get("id").string();l.name=c.get("name").string();l.author=c.get("author").string();l.authorKey=c.get("author_key").string();
         l.route=c.get("route").string();l.rulesText=c.get("rules_text").string();l.length=c.get("length_m").integer();l.runs=c.get("runs").integer();
         if(l.id.empty()||!rt::decode(l.route))throw std::runtime_error("a challenge in the list is damaged");
+        l.testRuns=c.get("test_runs").integer();   // absent from an older server: none
         for(auto& b:c.get("board").items())l.board.push_back({b.get("name").string(),b.get("key").string(),b.get("time").string(),b.get("place").integer(),b.get("ms").integer()});
+        for(auto& b:c.get("test_board").items())l.testBoard.push_back({b.get("name").string(),b.get("key").string(),b.get("time").string(),b.get("place").integer(),b.get("ms").integer()});
         out.push_back(l);}
     return out;
 }
@@ -114,7 +122,7 @@ bool publish(const strand::Target& t,const strand::Transport& io,const std::stri
     if(id.empty()){why="The server's answer has no id.";return false;}
     return true;
 }
-bool submit(const strand::Target& t,const strand::Transport& io,const std::string& id,const Result& r,int64_t& place,std::string& why){
+bool submit(const strand::Target& t,const strand::Transport& io,const std::string& id,const Result& r,int64_t& place,std::string& why,bool* testMode){
 #ifndef MUTANT_CHALLENGES_SEND_FAILED
     if(r.outcome!="finished"){why="Only a finished run goes to the server.";return false;}
 #endif
@@ -122,7 +130,7 @@ bool submit(const strand::Target& t,const strand::Transport& io,const std::strin
     strand::Http h;
     if(!strand::call(t,io,"POST",strand::base(t)+"/coop/challenge-result",b.dump(),h)){why="The server did not answer.";return false;}
     if(h.status!=200){why=strand::message(h);return false;}
-    try{place=json::parse(h.body).get("place").integer();}catch(const std::exception&){place=0;}
+    try{auto a=json::parse(h.body);place=a.get("place").integer();if(testMode)*testMode=a.get("test_mode").boolean();}catch(const std::exception&){place=0;}
     return place>0||(why="The server's answer has no place.",false);
 }
 std::string challengeOf(const std::vector<Listed>& list,const Result& r){

@@ -42,10 +42,10 @@ whether each one is used. Features not yet verified live and without a server ru
 | Part | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
 | [Story mode](#story-mode) | 24 | 8 | 1 | 1 | 34 |
-| [Post-story mode](#post-story-mode) | 0 | 19 | 5 | 10 | 34 |
+| [Post-story mode](#post-story-mode) | 0 | 19 | 6 | 9 | 34 |
 | [Both parts](#both-parts) | 19 | 11 | 31 | 3 | 64 |
 | [Foundation](#foundation) | 24 | 18 | 12 | 14 | 68 |
-| All | 67 | 56 | 49 | 28 | 200 |
+| All | 67 | 56 | 50 | 27 | 200 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -188,7 +188,7 @@ A free open-world mode apart from the story: jobs and story jobs started at will
 | <a id="route"></a>Route challenges: record a line, run it in a corridor, K (`route`) | Experimental | 2026-11-18 | [record](docs/VERIFICATION.md#route-challenges) |
 | <a id="route-together"></a>Races: challenges started together and the game's leaderboards (`route_together`) | In development | — | [record](docs/VERIFICATION.md#racing-together-the-games-leaderboards-and) |
 | <a id="player-stats"></a>Player statistics and server leaderboards (`player_stats`) | In development | — | [record](docs/VERIFICATION.md#player-statistics-and-leaderboards) |
-| <a id="route-test-mode-marks"></a>Route challenge results from a game in test mode, marked and kept apart on boards | Planned | — | [roadmap](docs/ROADMAP.md#later) |
+| <a id="route-test-mode-marks"></a>Route challenge results from a game in test mode, marked and kept apart on boards | In development | — | [reference](docs/reference/features/route-challenges.md#test-mode-results) |
 
 <a id="orders-races-and-jobs"></a>
 <a id="post-story-jobs"></a>

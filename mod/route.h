@@ -25,7 +25,8 @@ constexpr uint64_t SpeedWindowMs=1000;
 // verify: the claimed time against the track's own. Its points are 2 s apart and quantised to 0.5 m, so the replay may
 // see the start or the finish one point late (a point a few centimetres outside a zone lands on its edge).
 constexpr uint64_t ClaimSlackMs=1000+TrackEveryMs;
-constexpr uint64_t CountdownMs=5000;                    // a start together: from the server's word to the start
+constexpr unsigned TrackTestMode=1;                     // a track's flags byte (format 2): the game was in test mode
+constexpr uint64_t CountdownMs=5000;                   // a start together: from the server's word to the start
 
 struct Point { double x=0,y=0,z=0; };                   // y up
 struct Rules {
@@ -129,7 +130,10 @@ private:
 };
 
 // ---- The track a result carries ----------------------------------------------------------------------------------
-struct Track { uint32_t route=0;uint64_t claimedMs=0;std::vector<TrackPoint> points; };
+// testMode: the game that ran it was in test mode (testmode.h): material crates, full gauges. Such a track is written as
+// format 2 (a flags byte follows the version, bit 0 = test mode); every other track stays format 1, byte for byte. A reader
+// that knows only format 1 refuses a test-mode track as "of another format", which keeps it off a board it must not reach.
+struct Track { uint32_t route=0;uint64_t claimedMs=0;std::vector<TrackPoint> points;bool testMode=false; };
 // "DST1-..."; relative to `origin` (the route's start point); quantised 0.1 s, 0.5 m on the ground, 1 m up. Above
 // TrackPointsMax every second point (but the first two and the last) is dropped until it fits.
 std::string encodeTrack(const Track&,const Point& origin);
@@ -138,6 +142,10 @@ std::optional<Track> decodeTrack(const std::string&,const Point& origin,std::str
 // The claimed time may be longer than the replay's own (a run started together counts from the common moment, while the
 // replay counts from leaving the start zone), up to the track's span from its first point; never shorter.
 std::string verify(const Route&,const Track&);
+
+// The result file the mod writes after a run (routes\result-*.json), one line: "test_mode":true follows the track only when
+// the game was in test mode; a file without it (an older game) is a normal result.
+std::string resultJson(const std::string& route,bool finished,uint64_t ms,const std::string& reason,bool casesVerified,const std::string& track,bool testMode);
 
 // ---- A start together: the countdown's lines -------------------------------------------------------------------
 // Armed with the moment and who started it ("You" for this player): "Ann starts NAME together in 5 s.", then one line

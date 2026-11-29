@@ -24,10 +24,10 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | Part | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
 | [Story mode](#story-mode) | 12 | 0 | 1 | 4 | 1 | 18 |
-| [Post-story mode](#post-story-mode) | 15 | 3 | 7 | 2 | 1 | 28 |
+| [Post-story mode](#post-story-mode) | 16 | 2 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
 | [Foundation](#foundation) | 27 | 9 | 3 | 3 | 1 | 43 |
-| All | 101 | 12 | 14 | 10 | 4 | 141 |
+| All | 102 | 11 | 14 | 10 | 4 | 141 |
 
 ## Story mode
 
@@ -115,6 +115,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Player statistics and server leaderboards (`player_stats`)** (id `player-stats`): In development; needs two PCs. [status](../STATUS.md#player-stats) · [record](VERIFICATION.md#player-statistics-and-leaderboards)
   - Task: Check the server page's Players pages in the game, whether the travel totals match what the porters did, and how many lines the game's dialogue shows before it cuts a page (unknown).
   - Test: Setup: two players on one group server (the launcher writes `player_stats`). Do: deliver, build and walk for a while, then press **P** and open the Players pages. Expect: the counts match what each player did, with the top five and your own line.
+- **Route challenge results from a game in test mode, marked and kept apart on boards** (id `route-test-mode-marks`): In development; needs the game. [status](../STATUS.md#route-test-mode-marks) · [reference](reference/features/route-challenges.md#test-mode-results)
+  - Task: Finish one route challenge in a game with test mode on and check the result file, the launcher's Challenges tab and the server's board all mark it (built and tested without the game: the mark in the result file and the track, the server's separate board, the launcher; job boards do not take it yet).
+  - Test: Setup: a group server with challenges allowed and one published challenge; a game with test mode on (**Test mode** in the launcher's Settings) running it. Do: finish the challenge, then in the **Challenges** tab choose the run (it reads "test mode") and **Send to server**. Expect: the result file in the routes folder holds "test_mode":true; the server answers with a place on the test-mode board; the challenge's normal board does not change, and a normal run from a game without test mode still ranks on it.
 - **Jobs: community jobs run alone, as a convoy or as a race; the server's job store, referee and boards (`jobs`)** (id `community-jobs`): Experimental; needs two PCs. [status](../STATUS.md#community-jobs) · [record](VERIFICATION.md#jobs)
   - Task: Run a community job as a convoy of two players to its finish and check both get the team's time on the job board (the live records cover a race, traps and convoy traps; a convoy finish is not recorded).
   - Test: Setup: two players on one group server that allows jobs; queue the same job in convoy mode in the launcher's **Jobs** tab (**Queue for next launch**). Do: both go to its start, start it, reach every checkpoint. Expect: both finish with the team's time, and the run appears once on the job's board.
@@ -149,8 +152,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 <a id="post-story-build"></a>
 ### Build
 
-- **Route challenge results from a game in test mode, marked and kept apart on boards** (id `route-test-mode-marks`): Planned; needs no game. [status](../STATUS.md#route-test-mode-marks) · [roadmap](ROADMAP.md#later)
-  - Task: Mark a run's result when its game is in test mode and keep such results apart on the server's challenge and job boards.
 - **Strandbox: the in-game job editor, with dry runs (`strandbox`)** (id `strandbox-editor`): Experimental; needs no game. [status](../STATUS.md#strandbox-editor) · [record](VERIFICATION.md#strandbox)
   - Task: Build the editor parts not done: polygons and height bands, renaming checkpoints, a trigger's `who` and `every` and several actions per trigger, stages beyond the managed one, the arena fallback and the story catalogue in the editor.
 - **A web editor for jobs on the dashboard's map: polygons and checkpoints** (id `job-web-editor`): Planned; needs no game. [status](../STATUS.md#job-web-editor) · [reference](reference/features/jobs.md#phase-2-spawners-and-the-catalogue)

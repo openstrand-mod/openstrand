@@ -29,6 +29,17 @@ static void local(const fs::path& data){
     auto res=challenges::results(data);
     CHECK(res.size()==2&&res[0].outcome=="failed"&&res[1].outcome=="finished"&&res[1].ms==754500&&res[1].track=="DST1-X");
     CHECK(challenges::describe(res[1])=="Ridge: finished in 12:34.5"&&challenges::describe(res[0])=="Ridge: failed (left the corridor), cases unverified");
+    // The test-mode mark: from the file's "test_mode", or from the track itself; an older file has none.
+    {rt::Track t{rt::id(a),754500,{{0,{0,0,0},false},{2000,{150,0,0},false}}};t.testMode=true;const std::string marked=rt::encodeTrack(t,rt::decode(a)->points.front());
+     t.testMode=false;const std::string plain=rt::encodeTrack(t,rt::decode(a)->points.front());
+     write(challenges::folder(data)/"result-20261118-101900-0000.json","{\"route\":\""+a+"\",\"outcome\":\"finished\",\"ms\":900,\"reason\":\"\",\"cases_verified\":true,\"track\":\"DST1-X\",\"test_mode\":true}\n");
+     write(challenges::folder(data)/"result-20261118-102000-0000.json","{\"route\":\""+a+"\",\"outcome\":\"finished\",\"ms\":800,\"reason\":\"\",\"cases_verified\":true,\"track\":\""+marked+"\"}\n");
+     write(challenges::folder(data)/"result-20261118-102100-0000.json","{\"route\":\""+a+"\",\"outcome\":\"finished\",\"ms\":700,\"reason\":\"\",\"cases_verified\":true,\"track\":\""+plain+"\"}\n");
+     auto more=challenges::results(data);
+     CHECK(more.size()==5&&more[0].ms==700&&!more[0].testMode&&more[1].ms==800&&more[1].testMode&&more[2].ms==900&&more[2].testMode);
+     CHECK(!more[3].testMode&&!more[4].testMode);   // the older files
+     CHECK(challenges::describe(more[2])=="Ridge: finished in 0:00.9, test mode");
+     fs::remove(challenges::folder(data)/"result-20261118-101900-0000.json");fs::remove(challenges::folder(data)/"result-20261118-102000-0000.json");fs::remove(challenges::folder(data)/"result-20261118-102100-0000.json");}
     // Reading a pasted string: what it holds, or why not; lower case and spaces read the same and are written canonical.
     CHECK(challenges::describe(a)=="Ridge by Ann: 10 m wide, 5 s grace; 300 m, 3 points");
     CHECK(challenges::describe("DSG-ABCDE").find("not a challenge")!=std::string::npos);
@@ -60,6 +71,10 @@ static void server(){
     std::vector<std::pair<std::string,std::string>> sent;   // path, body
     std::string list="{\"format\":1,\"challenges\":[{\"id\":\"c4\",\"name\":\"Ridge\",\"author\":\"Ann\",\"author_key\":\"a1b2 c3d4 e5f6 a7b8\",\"route\":\""+a+
                      "\",\"rules_text\":\"10 m wide, 5 s grace\",\"length_m\":300,\"runs\":2,\"board\":[{\"place\":1,\"name\":\"Bob\",\"key\":\"\",\"ms\":40000,\"time\":\"0:40.0\",\"when\":1}]}]}";
+    // The same challenge from a server that keeps test-mode runs apart.
+    const std::string testList="{\"format\":1,\"challenges\":[{\"id\":\"c4\",\"name\":\"Ridge\",\"author\":\"Ann\",\"author_key\":\"\",\"route\":\""+a+
+                     "\",\"rules_text\":\"10 m wide, 5 s grace\",\"length_m\":300,\"runs\":1,\"board\":[{\"place\":1,\"name\":\"Bob\",\"key\":\"\",\"ms\":40000,\"time\":\"0:40.0\",\"when\":1}],"
+                     "\"test_runs\":2,\"test_board\":[{\"place\":1,\"name\":\"Cee\",\"key\":\"\",\"ms\":20000,\"time\":\"0:20.0\",\"when\":2}]}]}";
     strand::Transport io=[&](const std::string& method,const std::string& path,const strand::Headers&,const std::string& body,strand::Http& out){
         sent.push_back({method+" "+path,body});
         if(path=="/w9/coop/challenges"){out.status=200;out.body=list;return true;}
@@ -80,6 +95,14 @@ static void server(){
     int64_t place=0;size_t before=sent.size();
     CHECK(challenges::submit(t,io,"c4",done,place,why)&&place==2);
     body=json::parse(sent.back().second);CHECK(body.get("track").string()=="DST1-ABC"&&body.get("challenge").string()=="c4");
+    // A server that keeps test-mode runs apart: its test board is read apart from the normal one; an older one has none.
+    {auto l=challenges::parseList(testList);CHECK(l.size()==1&&l[0].board.size()==1&&l[0].board[0].name=="Bob"&&l[0].testRuns==2&&l[0].testBoard.size()==1&&l[0].testBoard[0].name=="Cee");
+     if(l.size()==1)CHECK(l[0].text().find("; best 0:40.0 by Bob; test mode: 2 runs, best 0:20.0 by Cee")!=std::string::npos);
+     auto old=challenges::parseList(list);CHECK(old.size()==1&&old[0].testRuns==0&&old[0].testBoard.empty()&&old[0].text().find("test mode")==std::string::npos);}
+    // The server's answer for a marked run says so.
+    {strand::Transport marked=[&](const std::string&,const std::string&,const strand::Headers&,const std::string&,strand::Http& out){out.status=200;out.body="{\"place\":1,\"test_mode\":true}";return true;};
+     bool test=false;int64_t p=0;CHECK(challenges::submit(t,marked,"c4",done,p,why,&test)&&p==1&&test);
+     CHECK(challenges::submit(t,io,"c4",done,p,why,&test)&&p==2&&!test);}
     // A failed run is never sent.
     challenges::Result failed=done;failed.outcome="failed";before=sent.size();
     CHECK(!challenges::submit(t,io,"c4",failed,place,why)&&sent.size()==before);

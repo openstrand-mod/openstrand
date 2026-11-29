@@ -98,7 +98,7 @@ build/challenges-test: challenges_test.cpp $(CHALLENGES) front.cpp front.h $(API
 	$(CXX) $(FLAGS) $(CHALLENGE_SOURCES) -o $@
 challenges-test: build/challenges-test
 	./build/challenges-test
-	python3 -B ../mod/mutants.py --sources "$(CHALLENGE_SOURCES)" --prefix build/mutant-challenge- CHALLENGE_LIMITS CHALLENGE_SAME CHALLENGE_VERIFY CHALLENGE_BEST CHALLENGE_UNSIGNED CHALLENGE_POLICY && echo KILLED 6 challenge mutants
+	python3 -B ../mod/mutants.py --sources "$(CHALLENGE_SOURCES)" --prefix build/mutant-challenge- CHALLENGE_LIMITS CHALLENGE_SAME CHALLENGE_VERIFY CHALLENGE_BEST CHALLENGE_UNSIGNED CHALLENGE_POLICY CHALLENGE_TEST_BOARD CHALLENGE_TEST_SAVED && echo KILLED 8 challenge mutants
 .PHONY: challenges-test
 # Limits per address (README "Limits per address"): connections, request rate, blocks after wrong guesses.
 build/limits-test: limits_test.cpp limits.h | build

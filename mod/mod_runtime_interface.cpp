@@ -90,13 +90,12 @@ namespace mod_runtime {
         if(phase!=mod::route::Phase::Failed&&phase!=mod::route::Phase::Finished)return;
         routeOver=true;const bool done=phase==mod::route::Phase::Finished;
         std::string track;
-        try{auto r=routeRun->route();track=mod::route::encodeTrack({mod::route::id(routeString),routeRun->result(),routeRun->track()},r.points.front());}
+        try{auto r=routeRun->route();mod::route::Track t{mod::route::id(routeString),routeRun->result(),routeRun->track()};t.testMode=config.testMode.on;track=mod::route::encodeTrack(t,r.points.front());}
         catch(const std::exception& e){note((std::string("ROUTE track not kept: ")+e.what()+"\n").c_str());}
         char id[16];std::snprintf(id,sizeof id,"%08x",mod::route::id(routeString));
         note(("ROUTE result "+std::string(done?"finished":"failed")+" "+std::to_string(routeRun->result())+" ms"+(done?"":" ("+routeRun->reason()+")")
-              +(routeRun->casesVerified()?"":", cases unverified")+" track="+track+"\n").c_str());
-        std::string json="{\"route\":\""+routeString+"\",\"outcome\":\""+(done?"finished":"failed")+"\",\"ms\":"+std::to_string(routeRun->result())
-            +",\"reason\":\""+(done?"":routeRun->reason())+"\",\"cases_verified\":"+(routeRun->casesVerified()?"true":"false")+",\"track\":\""+track+"\"}\n";
+              +(routeRun->casesVerified()?"":", cases unverified")+(config.testMode.on?", test mode":"")+" track="+track+"\n").c_str());
+        const std::string json=mod::route::resultJson(routeString,done,routeRun->result(),routeRun->reason(),routeRun->casesVerified(),track,config.testMode.on);
         const std::string file="result-"+routeStamp()+"-"+id+".json";
         note((routeWrite(file,json)?"ROUTE result file routes/"+file+"\n":"ROUTE result file not written (routes folder unavailable)\n").c_str());
     }

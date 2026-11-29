@@ -36,13 +36,13 @@ static std::string resultBody(const std::string& player,const std::string& chall
     return "{\"player\":"+q(player)+",\"challenge\":"+q(challenge)+",\"track\":"+q(track)+",\"name\":"+q(name)+"}";}
 static rt::Route straight(double to=300,const char* name="Ridge"){rt::Route r;r.name=name;r.author="Ann";r.points={{0,0,0},{to/2,0,0},{to,0,0}};return r;}
 // A run at `speed` m/s along the route, the start zone first; `jump`: one point moved 500 m on.
-static std::string track(const rt::Route& r,double speed,bool jump=false,int64_t claimSkew=0){
+static std::string track(const rt::Route& r,double speed,bool jump=false,int64_t claimSkew=0,bool testMode=false){
     rt::Checker c(r);uint64_t ms=1000;
     auto at=[&](double x){rt::Sample s;s.ms=ms;s.at={x,0,0};c.feed(s);};
     for(int i=0;i<5;++i){ms+=100;at(0);}
     for(double x=0;x<=r.points.back().x;x+=speed/10){ms+=100;at(x);}
     auto t=c.track();if(jump&&t.size()>6)t[5].at.x+=500;
-    return rt::encodeTrack({rt::id(rt::encode(r)),uint64_t(int64_t(c.result())+claimSkew),t},r.points.front());
+    return rt::encodeTrack({rt::id(rt::encode(r)),uint64_t(int64_t(c.result())+claimSkew),t,testMode},r.points.front());
 }
 
 static void publishing(){
@@ -96,6 +96,43 @@ static void results(){
     CHECK(s.api(nullptr,"POST","challenge-result",resultBody("cee","c1",std::string(17000,'A'),"Cee")).status==400);
     // Names on the board: printable and short.
     CHECK(displayName("Ann")=="Ann"&&displayName(std::string(40,'a')).size()==24&&displayName("a\x01").empty());
+}
+// Runs a game in test mode made (the track carries the mark): replayed like any, kept on their own board and count, never
+// ranked with the normal board, listed apart, saved and restored; a world file from before has none.
+static void testMode(){
+    Server s;const auto route=straight();
+    CHECK(s.api(nullptr,"POST","challenge-publish",publishBody("ann",rt::encode(route))).status==200);
+    // A fast test-mode run: first on its own board, nothing on the normal one.
+    auto r=s.api(nullptr,"POST","challenge-result",resultBody("bob","c1",track(route,9,false,0,true),"Bob"));
+    CHECK(r.status==200&&json::parse(r.body).get("place").integer()==1&&json::parse(r.body).get("test_mode").boolean());
+    auto c=s.list().items()[0];
+    CHECK(c.get("board").items().empty()&&c.get("runs").integer()==0&&c.get("test_runs").integer()==1);
+    CHECK(c.get("test_board").items().size()==1&&c.get("test_board").items()[0].get("name").string()=="Bob");
+    // A slower normal run is first on the normal board though the test run was faster; the answer says it is not a test run.
+    r=s.api(nullptr,"POST","challenge-result",resultBody("ann","c1",track(route,5),"Ann"));
+    CHECK(r.status==200&&json::parse(r.body).get("place").integer()==1&&!json::parse(r.body).get("test_mode").boolean());
+    c=s.list().items()[0];
+    CHECK(c.get("board").items().size()==1&&c.get("board").items()[0].get("name").string()=="Ann"&&c.get("runs").integer()==1);
+    CHECK(c.get("test_board").items().size()==1&&c.get("test_runs").integer()==1);
+    // The same player may be on both; the test board keeps his best there only; a test run is still replayed.
+    r=s.api(nullptr,"POST","challenge-result",resultBody("ann","c1",track(route,7,false,0,true),"Ann"));
+    CHECK(r.status==200&&json::parse(r.body).get("place").integer()==2);
+    r=s.api(nullptr,"POST","challenge-result",resultBody("ann","c1",track(route,4,false,0,true),"Ann"));
+    CHECK(r.status==200&&json::parse(r.body).get("place").integer()==2);
+    r=s.api(nullptr,"POST","challenge-result",resultBody("cee","c1",track(route,6,true,0,true),"Cee"));CHECK(r.status==403&&r.body.find("teleported")!=std::string::npos);
+    r=s.api(nullptr,"POST","challenge-result",resultBody("cee","c1",track(route,6,false,-20000,true),"Cee"));CHECK(r.status==403&&r.body.find("not the track's")!=std::string::npos);
+    c=s.list().items()[0];
+    CHECK(c.get("board").items().size()==1&&c.get("test_board").items().size()==2&&c.get("test_runs").integer()==3);
+    CHECK(c.get("test_board").items()[0].get("name").string()=="Bob"&&c.get("test_board").items()[1].get("name").string()=="Ann");
+    CHECK(s.lines.back().find("test-mode run")!=std::string::npos&&s.lines.back().find("test-mode board")!=std::string::npos);
+    // Saved with the world and read back; a challenge saved before (no test fields) restores with empty test boards.
+    auto snap=s.ch.snapshot();Challenges back;back.restore(json::parse(snap.dump()));
+    CHECK(back.list().dump()==s.ch.list().dump());
+    Server plain;CHECK(plain.api(nullptr,"POST","challenge-publish",publishBody("ann",rt::encode(route))).status==200);
+    CHECK(plain.api(nullptr,"POST","challenge-result",resultBody("ann","c1",track(route,5),"Ann")).status==200);
+    auto old=plain.ch.snapshot().dump();CHECK(old.find("test_")==std::string::npos);
+    Challenges before;before.restore(json::parse(old));
+    auto b=before.list().get("challenges").items()[0];CHECK(b.get("test_board").items().empty()&&b.get("test_runs").integer()==0&&b.get("board").items().size()==1);
 }
 static void policy(){
     const std::string route=rt::encode(straight());
@@ -153,7 +190,7 @@ static void saving(){
     threw=false;try{Challenges x;x.restore(json::parse("{\"list\":[{\"id\":\"zz\",\"route\":"+q(rt::encode(route))+",\"account\":\"ann\"}]}"));}catch(const std::exception&){threw=true;}CHECK(threw);
 }
 int main(){
-    publishing();results();policy();limits();saving();
+    publishing();results();testMode();policy();limits();saving();
     if(failures){std::fprintf(stderr,"challenges: %u checks failed\n",failures);return 1;}
     std::puts("challenges: publish, results replayed, the board, policy, keys, limits, removal and the world file hold");
     return 0;

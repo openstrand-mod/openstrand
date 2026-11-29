@@ -36,7 +36,7 @@ Challenges::Entry Challenges::publish(const std::string& account,const std::stri
     e.name=displayName(name);if(e.name.empty())e.name=route->author.empty()?"Porter":route->author;
     entries_[e.id]=e;dirty_=true;return e;
 }
-size_t Challenges::result(const std::string& account,const std::string& name,const std::string& id,const std::string& text,int64_t now){
+size_t Challenges::result(const std::string& account,const std::string& name,const std::string& id,const std::string& text,int64_t now,bool* testMode){
     std::string route;
     {std::lock_guard<std::mutex> g(lock_);auto it=entries_.find(id);if(it==entries_.end())bad("no challenge "+id+" on this server");route=it->second.route;}
     auto r=mod::route::decode(route);if(!r)bad("the challenge is damaged");
@@ -47,19 +47,28 @@ size_t Challenges::result(const std::string& account,const std::string& name,con
 #endif
     std::lock_guard<std::mutex> g(lock_);
     auto it=entries_.find(id);if(it==entries_.end())bad("no challenge "+id+" on this server");
-    Entry& e=it->second;++e.runs;dirty_=true;
+    Entry& e=it->second;dirty_=true;
+    // A run marked as made in test mode has its own board and count; it never reaches the normal one.
+#ifndef MUTANT_CHALLENGE_TEST_BOARD
+    const bool test=track->testMode;
+#else
+    const bool test=false;
+#endif
+    if(testMode)*testMode=test;
+    ++(test?e.testRuns:e.runs);
+    std::vector<Run>& board=test?e.testBoard:e.board;
     const int64_t ms=int64_t(track->claimedMs);
     std::string shown=displayName(name);if(shown.empty())shown="Porter";
-    auto mine=std::find_if(e.board.begin(),e.board.end(),[&](const Run& x){return x.account==account;});
+    auto mine=std::find_if(board.begin(),board.end(),[&](const Run& x){return x.account==account;});
 #ifndef MUTANT_CHALLENGE_BEST
-    if(mine!=e.board.end()&&mine->ms<=ms){mine->name=shown;return size_t(mine-e.board.begin())+1;}   // his best stands
+    if(mine!=board.end()&&mine->ms<=ms){mine->name=shown;return size_t(mine-board.begin())+1;}   // his best stands
 #endif
-    if(mine!=e.board.end())e.board.erase(mine);
+    if(mine!=board.end())board.erase(mine);
     Run run{account,shown,ms,now};
-    auto at=std::upper_bound(e.board.begin(),e.board.end(),run,[](const Run& a,const Run& b){return a.ms<b.ms;});
-    size_t place=size_t(at-e.board.begin())+1;
-    e.board.insert(at,run);
-    if(e.board.size()>MaxBoard)e.board.resize(MaxBoard);
+    auto at=std::upper_bound(board.begin(),board.end(),run,[](const Run& a,const Run& b){return a.ms<b.ms;});
+    size_t place=size_t(at-board.begin())+1;
+    board.insert(at,run);
+    if(board.size()>MaxBoard)board.resize(MaxBoard);
     return place;
 }
 void Challenges::remove(const std::string& id){
@@ -69,6 +78,15 @@ void Challenges::remove(const std::string& id){
 }
 bool Challenges::has(const std::string& id) const {std::lock_guard<std::mutex> g(lock_);return entries_.count(id)!=0;}
 std::string Challenges::author(const std::string& id) const {std::lock_guard<std::mutex> g(lock_);auto it=entries_.find(id);return it==entries_.end()?std::string():it->second.account;}
+namespace {
+// A board's top BoardShown entries as the list shows them.
+json::Value shown(const std::vector<Challenges::Run>& runs){
+    json::Value board=json::Value::array();
+    for(size_t i=0;i<runs.size()&&i<BoardShown;++i){const Challenges::Run& x=runs[i];
+        json::Value b=json::Value::object();b.set("place",int64_t(i+1));b.set("name",x.name);b.set("key",shortKey(x.account));b.set("ms",x.ms);
+        b.set("time",mod::route::clock(uint64_t(x.ms)));b.set("when",x.when);board.push(b);}
+    return board;}
+}
 json::Value Challenges::list() const {
     std::lock_guard<std::mutex> g(lock_);
     Value list=Value::array();
@@ -81,11 +99,9 @@ json::Value Challenges::list() const {
         rules.set("time_limit",int64_t(r->rules.timeLimit));rules.set("no_vehicles",r->rules.noVehicles);v.set("rules",rules);
         v.set("length_m",int64_t(mod::route::length(r->points)+0.5));v.set("points",int64_t(r->points.size()));
         v.set("published",e.published);v.set("runs",e.runs);
-        Value board=Value::array();
-        for(size_t i=0;i<e.board.size()&&i<BoardShown;++i){const Run& x=e.board[i];
-            Value b=Value::object();b.set("place",int64_t(i+1));b.set("name",x.name);b.set("key",shortKey(x.account));b.set("ms",x.ms);
-            b.set("time",mod::route::clock(uint64_t(x.ms)));b.set("when",x.when);board.push(b);}
-        v.set("board",board);list.push(v);}
+        v.set("board",shown(e.board));
+        v.set("test_runs",e.testRuns);v.set("test_board",shown(e.testBoard));   // runs made in test mode: apart, never ranked with the board
+        list.push(v);}
     Value out=Value::object();out.set("format",1);out.set("challenges",list);return out;
 }
 json::Value Challenges::snapshot() const {
@@ -93,23 +109,28 @@ json::Value Challenges::snapshot() const {
     Value out=Value::object();out.set("next",int64_t(next_));Value list=Value::array();
     for(auto& kv:entries_){const Entry& e=kv.second;
         Value v=Value::object();v.set("id",e.id);v.set("route",e.route);v.set("account",e.account);v.set("name",e.name);v.set("published",e.published);v.set("runs",e.runs);
-        Value board=Value::array();for(auto& x:e.board){Value b=Value::object();b.set("account",x.account);b.set("name",x.name);b.set("ms",x.ms);b.set("when",x.when);board.push(b);}
-        v.set("board",board);list.push(v);}
+        auto keep=[](const std::vector<Run>& runs){Value board=Value::array();for(auto& x:runs){Value b=Value::object();b.set("account",x.account);b.set("name",x.name);b.set("ms",x.ms);b.set("when",x.when);board.push(b);}return board;};
+        v.set("board",keep(e.board));
+#ifndef MUTANT_CHALLENGE_TEST_SAVED
+        if(e.testRuns||!e.testBoard.empty()){v.set("test_runs",e.testRuns);v.set("test_board",keep(e.testBoard));}   // absent when empty: a world file without test runs reads as before
+#endif
+        list.push(v);}
     out.set("list",list);return out;
 }
 void Challenges::restore(const json::Value& v){
     std::map<std::string,Entry> entries;
     for(auto& item:v.get("list").items()){
         Entry e;e.id=item.get("id").string();e.route=item.get("route").string();e.account=item.get("account").string();e.name=item.get("name").string();
-        e.published=item.get("published").integer();e.runs=item.get("runs").integer();
+        e.published=item.get("published").integer();e.runs=item.get("runs").integer();e.testRuns=item.get("test_runs").integer();
         if(e.id.size()<2||e.id[0]!='c'||e.id.find_first_not_of("0123456789",1)!=std::string::npos)bad("world file: bad challenge id");
         if(!mod::route::decode(e.route)||!accountKeyText(e.account))bad("world file: bad challenge "+e.id);
         e.crc=mod::route::id(e.route);
-        for(auto& b:item.get("board").items()){Run x{b.get("account").string(),b.get("name").string(),b.get("ms").integer(),b.get("when").integer()};
-            if(!accountKeyText(x.account)||x.ms<0)bad("world file: bad challenge board "+e.id);
-            e.board.push_back(x);}
-        std::sort(e.board.begin(),e.board.end(),[](const Run& a,const Run& b){return a.ms<b.ms;});
-        if(e.board.size()>MaxBoard)e.board.resize(MaxBoard);
+        for(int test=0;test<2;++test){auto& board=test?e.testBoard:e.board;
+            for(auto& b:item.get(test?"test_board":"board").items()){Run x{b.get("account").string(),b.get("name").string(),b.get("ms").integer(),b.get("when").integer()};
+                if(!accountKeyText(x.account)||x.ms<0)bad("world file: bad challenge board "+e.id);
+                board.push_back(x);}
+            std::sort(board.begin(),board.end(),[](const Run& a,const Run& b){return a.ms<b.ms;});
+            if(board.size()>MaxBoard)board.resize(MaxBoard);}
         entries[e.id]=e;}
     int64_t next=v.get("next").integer(1);
     for(auto& e:entries)next=std::max<int64_t>(next,std::stoll(e.first.substr(1))+1);
@@ -154,9 +175,10 @@ Reply challengesApi(World& w,Challenges& ch,const std::string& method,const std:
             if(w.log)w.log("challenge "+e.id+" published by "+playerId(key)+" ("+e.name+")");
             Value out=Value::object();out.set("id",e.id);out.set("challenges",ch.list().get("challenges"));return ok(out);}
         if(call=="challenge-result"){
-            size_t place=ch.result(key,in.get("name").string(),id,in.get("track").string(),now);
-            if(w.log)w.log("challenge "+id+": a run of "+playerId(key)+", place "+std::to_string(place));
-            Value out=Value::object();out.set("place",int64_t(place));out.set("challenges",ch.list().get("challenges"));return ok(out);}
+            bool test=false;
+            size_t place=ch.result(key,in.get("name").string(),id,in.get("track").string(),now,&test);
+            if(w.log)w.log("challenge "+id+": a "+(test?"test-mode ":"")+"run of "+playerId(key)+", place "+std::to_string(place)+(test?" on the test-mode board":""));
+            Value out=Value::object();out.set("place",int64_t(place));out.set("test_mode",test);out.set("challenges",ch.list().get("challenges"));return ok(out);}
         // challenge-remove by its author
         if(!ch.has(id))return answer(404,"no challenge "+id+" on this server");
         if(ch.author(id)!=key)return answer(403,"only its author or the server's owner removes a challenge");

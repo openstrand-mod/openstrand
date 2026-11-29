@@ -647,11 +647,12 @@ id = "route-test-mode-marks"
 name = "Route challenge results from a game in test mode, marked and kept apart on boards"
 pillar = "post-story"
 area = "races"
-status = "Planned"
-record = "docs/ROADMAP.md#later"
-next = "build"
-task = "Mark a run's result when its game is in test mode and keep such results apart on the server's challenge and job boards."
-needs = "none"
+status = "In development"
+record = "docs/reference/features/route-challenges.md#test-mode-results"
+next = "live-test"
+task = "Finish one route challenge in a game with test mode on and check the result file, the launcher's Challenges tab and the server's board all mark it (built and tested without the game: the mark in the result file and the track, the server's separate board, the launcher; job boards do not take it yet)."
+test = "Setup: a group server with challenges allowed and one published challenge; a game with test mode on (**Test mode** in the launcher's Settings) running it. Do: finish the challenge, then in the **Challenges** tab choose the run (it reads \"test mode\") and **Send to server**. Expect: the result file in the routes folder holds \"test_mode\":true; the server answers with a place on the test-mode board; the challenge's normal board does not change, and a normal run from a game without test mode still ranks on it."
+needs = "game"
 
 # ---- Post-story mode: Jobs
 

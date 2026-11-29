@@ -70,5 +70,5 @@ In group play on a server, nearby players running the same challenge can start o
 
 - One attempt per game launch; restart the game from the launcher to run again.
 - Map pins along the route are not shown yet.
-- Challenge results made on a test-mode server are not marked as test-mode runs.
+- A run made in a game with test mode on is marked (the launcher's list says "test mode") and counts on the challenge's separate test-mode board, never on the normal one. Runs from before this change carry no mark and count as normal.
 - Pasted strings from outside your current server run locally and cannot be submitted to that server's board.
