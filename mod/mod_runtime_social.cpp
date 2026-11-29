@@ -1202,6 +1202,18 @@ namespace mod_runtime {
         return false;
 #endif
     }
+    // A load, a Game Over or another porter/actor manager: every cart id remembered here was the old world's, and the
+    // new world may reuse it for an unrelated cart, so a move or a removal must not name it. Forgotten, never removed.
+    void Runtime::forgetCartsAtWorldChange(){
+        if(!sampler||(!config.partnerCart&&!config.othersCarts))return;
+        uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+        const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        const bool loaded=cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)));
+        if(!cartWorld.step(anchorNow().entity,manager,loaded))return;
+        bool had=cartDisplay.count()!=0;for(auto& d:otherCarts)had=had||d.second.count()!=0;
+        cartDisplay.forget();for(auto& d:otherCarts)d.second.forget();
+        if(had)note("CART another world (a load or a Game Over): the carts drawn here forgotten, not removed in the new one\n");
+    }
     std::set<uint32_t> Runtime::otherCartIds() const {std::set<uint32_t> ids;for(auto& d:otherCarts)for(auto id:d.second.ids())ids.insert(id);return ids;}
     void Runtime::tickOtherCarts(bool event,uint64_t now){
         if(!config.othersCarts||!sampler)return;

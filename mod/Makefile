@@ -772,7 +772,7 @@ game-thread-test: build/commands-test build/groupmules-test build/quickchat-test
 	./build/offer-strand-test
 	./build/bts-test
 	./build/carts-test
-	for m in CARTS_VTABLE CARTS_ANY CARTS_ECHO CARTS_MANY CARTS_PLACE_KEPT_OLD; do $(CXX) $(FLAGS) -DMUTANT_$$m carts_test.cpp carts.cpp carry_place.cpp discovery.cpp -o build/carts-mutant && if ./build/carts-mutant >/dev/null 2>&1; then echo SURVIVED $$m; exit 1; else echo KILLED MUTANT_$$m; fi; done
+	for m in CARTS_VTABLE CARTS_ANY CARTS_ECHO CARTS_MANY CARTS_PLACE_KEPT_OLD CARTS_FORGET_KEEPS CARTS_WORLD_KEEPS; do $(CXX) $(FLAGS) -DMUTANT_$$m carts_test.cpp carts.cpp carry_place.cpp discovery.cpp -o build/carts-mutant && if ./build/carts-mutant >/dev/null 2>&1; then echo SURVIVED $$m; exit 1; else echo KILLED MUTANT_$$m; fi; done
 	./build/enemies-test
 	./build/enemy-poses-test
 	./build/groupmules-test

@@ -34,8 +34,13 @@ std::vector<ds::CartPose> towed(const std::vector<Cart>&,const std::array<double
 struct Place { std::array<double,3> position{}; std::array<float,9> rotation{}; };
 // Where one of the partner's carts goes: his body plus the offset.
 Place place(const ds::CartPose&,const std::array<double,3>& body);
+// The world a Display's actor ids belong to: the porter, the actor manager and whether a world is loaded (not a load
+// or a Game Over). step(): true while a load or a Game Over is up (or the porter/actor manager changed), so every
+// display forgets its ids (in the next world a reused id names another cart), never removes them there.
+struct World { uint64_t porter=0,manager=0;bool loaded=false;bool step(uint64_t porter,uint64_t manager,bool loaded); };
 // The carts made here for the partner. show(): make what is missing (one at a time: the game makes a cart a few
-// frames after it is asked), move the rest, remove the extra ones. clear(): remove every one.
+// frames after it is asked), move the rest, remove the extra ones. clear(): remove every one. forget(): the ids were
+// another world's: drop them without removing anything there.
 struct Api {
     std::function<uint32_t(const Place&)> make;            // the new cart's actor id, 0 when refused
     std::function<bool(uint32_t,const Place&)> move;       // false while the cart does not exist (yet)
@@ -46,6 +51,7 @@ public:
     static constexpr uint64_t MakeWaitMs=5000;   // a cart asked for and not there after this is given up (removed)
     void show(const std::vector<Place>&,Api&,uint64_t now);
     void clear(Api&);
+    void forget();
     std::set<uint32_t> ids() const;
     // Where the cart was last put (its entity's own pose lags the teleports by metres while it is moved: live): none
     // until a move of it has been taken.

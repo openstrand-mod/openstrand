@@ -1287,6 +1287,9 @@ struct Runtime final:ds::Transport {
     std::vector<mod::carryplace::Placed> partnerHands;
     // Floating carriers (carts.h): the partner's towed carts made here, and what this porter tows.
     mod::carts::Display cartDisplay;std::optional<mod::carts::Api> cartApi;bool cartTried=false;size_t cartsNoted=0,partnerCartsNoted=0;
+    // The world those displays' actor ids belong to: a load, a Game Over or another porter/actor manager forgets them
+    // without removal (the game may reuse an id for an unrelated cart); inside one world they are removed normally.
+    mod::carts::World cartWorld;void forgetCartsAtWorldChange();
     std::vector<mod::wheels::Joint> partnerJoints;uint16_t partnerSkeleton=0;bool wheelsReadNoted=false,wheelsWriteNoted=false;   // the partner's wheels (tickRide)   // the cases in the partner's hands, relative to his root (tickStack)
     std::deque<std::pair<uint64_t,ds::Animation>> echoControls;std::array<uint8_t,ds::AnimationBoolBytes> echoLast{};bool echoHave=false;
     std::function<void(uint64_t,const mod::puppet::Transform&)> keepOut;uint64_t keptOutNoted=0;
