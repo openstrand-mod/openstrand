@@ -11,8 +11,8 @@ WINDRES ?= $(shell command -v x86_64-w64-mingw32-windres >/dev/null 2>&1 && echo
 FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
-SRC = jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-HEADERS = jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h launch_win.h firewall_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h vendor/coop_discover.h vendor/coop_discover_win.h
+SRC = update.cpp jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
+HEADERS = update.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h launch_win.h firewall_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h vendor/coop_discover.h vendor/coop_discover_win.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
 all: build/openstrand.exe build/net-fixture.exe build/discover-win-test.exe
@@ -24,7 +24,7 @@ VOICE_SRC = voice.cpp voice_client.cpp
 VOICE_HEADERS = voice.h voice_wire.h voice_client.h voice_wasapi_win.h ../vendor/g711/g711.h
 build/openstrand.exe: main.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
 	$(WINDRES) launcher.rc -o build/launcher-res.o
-	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) voice_wasapi_win.cpp build/launcher-res.o -o $@ -lcomctl32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt
+	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) voice_wasapi_win.cpp build/launcher-res.o -o $@ -lcomctl32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp
 build/core-test: core_test.cpp $(SRC) $(HEADERS) ../world/signatures.cpp ../world/signatures.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror core_test.cpp $(SRC) ../world/signatures.cpp -o $@
 # The install core shared with Setup (install.h), in fake folders.
@@ -114,3 +114,13 @@ jobboard-socket-test: build/jobboard-test ../world/build/openstrand-server
 jobboard-test: jobboard-unit-test jobboard-socket-test
 test: jobboard-test
 .PHONY: jobboard-test jobboard-unit-test jobboard-socket-test
+
+# Update check: versions, the release list, the choice, the checksum and the download over a stand-in network.
+UPDATE_TEST_SRC = update_test.cpp update.cpp
+build/update-test: $(UPDATE_TEST_SRC) update.h ../dist/sha256.h ../world/json.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(UPDATE_TEST_SRC) -o $@
+update-test: build/update-test
+	./build/update-test
+	python3 -B ../mod/mutants.py --sources "$(UPDATE_TEST_SRC)" --prefix build/mutant-update- UPDATE_NUMERIC UPDATE_SEMVER_PRE UPDATE_TAG_PATH UPDATE_URL_ANY UPDATE_ASSET_CHOICE UPDATE_DRAFT UPDATE_URL_TAG UPDATE_OFF UPDATE_DAILY UPDATE_PRERELEASE_OPTIN UPDATE_OLDER UPDATE_HASH_NAME UPDATE_GAME UPDATE_QUERY UPDATE_OFFLINE_LOUD UPDATE_SKIPPED UPDATE_SIZE UPDATE_HASH_SKIP && echo KILLED 18 launcher update mutants
+test: update-test
+.PHONY: update-test

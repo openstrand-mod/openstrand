@@ -480,6 +480,7 @@ make -C launcher test   # production config round trip, DS codec/URIs, discovery
                        # the pack against its manifest, refusals, use;
                        # fuzzers and mutants
 make all               # mod, both proxies, launcher and Windows fixtures
+make -C launcher update-test   # update check: versions, release list, checksum, download, 18 mutants
 ```
 
 Saves: `saves_test.cpp` also re-signs files that end after a part word against independent vectors (`VectorTailA`,

@@ -27,6 +27,10 @@ nothing:
    automatically).
 7. Verifies the output with `tools/check_release_package.py`.
 
+The launcher's update check downloads `OpenStrand-Setup.exe` and `OpenStrand-Setup.exe.sha256` from the release
+([Automatic updates](features/auto-updates.md)). Publish both under exactly those names, and use a tag that is a
+version (`v0.3.0`, `v0.4.0-rc.1`; a tag with a pre-release part is offered only to players who opt in).
+
 The notes of the next release are written ahead in `docs/releases/NEXT.md` (none is open right after a release). Before running the build, rename it to
 `docs/releases/<version>.md` (`git mv`), replace its `<version>` placeholders and fix the links to it
 (`grep -rn "releases/NEXT.md" .`); `tools/package.py` and `tools/test_release.py` expect that name. Start a new
@@ -97,6 +101,8 @@ python3 -B tools/test_diag.py
 - `python3 -B tools/test_release.py`: runs `tools/release.sh` end to end on stand-in binaries (`RELEASE_PREBUILT`) and
   verifies `tools/check_release_package.py` refuses tampered zips, checksums, embedded payloads, scripts, manifests,
   extra files and modified proxies.
+- `make -C launcher update-test`: the launcher's update check (versions, release list, checksum, download) and its
+  mutants, without a network.
 - `tools/test_setup_windows.ps1` (optional, Windows, game-free): tests `/extract` and Setup verbs on fake folders and
   cleans up after itself.
 - `python3 -B tools/test_make_test_saves.py`: tests against the synthetic saves in `launcher/saves_vectors.h`

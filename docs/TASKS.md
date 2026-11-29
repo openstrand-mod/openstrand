@@ -26,8 +26,8 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | [Story mode](#story-mode) | 12 | 0 | 1 | 4 | 1 | 18 |
 | [Post-story mode](#post-story-mode) | 15 | 3 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
-| [Foundation](#foundation) | 27 | 9 | 3 | 3 | 1 | 43 |
-| All | 101 | 12 | 14 | 10 | 4 | 141 |
+| [Foundation](#foundation) | 28 | 8 | 3 | 3 | 1 | 43 |
+| All | 102 | 11 | 14 | 10 | 4 | 141 |
 
 ## Story mode
 
@@ -420,6 +420,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Launcher setting "New group-play features"** (id `new-group-features`): In development; needs two PCs. [status](../STATUS.md#new-group-features) · [record](VERIFICATION.md#launcher-opt-in-for-new-group-play-features)
   - Task: Turn the launcher setting on and off and check in two games on one server that signals, shouts, rescue, handover, lost-cargo notices, materials and signs are on only with it (game-free tests only).
   - Test: Setup: two players on one group server, both with launcher **Settings**, **New group-play features** on. Do: join with **Play**, **Join a friend**, **Join group**; try **H** (hand cargo over) and **N** (give blood to a downed player) near each other; then turn the setting off, join again and try them. Expect: the keys work with the setting on and do nothing with it off.
+- **Automatic updates: the launcher checks the release page** (id `auto-updates`): In development; needs no game. [status](../STATUS.md#auto-updates) · [reference](reference/features/auto-updates.md)
+  - Task: Run the launcher on Windows against the real release page and a test release: the offer, the download, the checksum refusal and the Setup start.
+  - Test: Setup: a Windows PC with OpenStrand installed, no game running; a launcher whose version is older than the newest release (a build with a lower VERSION, or edit nothing and wait for a newer release). Do: open **About** and choose **Check for updates**; choose **Download and install** and answer **Yes**. Expect: a message that the newer version is available, then Setup starts and the launcher closes; with the game running the same button says to close the game first; with the PC offline the check says the release page could not be reached and no dialog appears at start.
 - **What many players cost, measured** (id `many-players-cost`): Supported; needs the game. [status](../STATUS.md#many-players-cost) · [record](VERIFICATION.md#what-many-players-cost-measured)
   - Task: Check in a game that bodies beyond `body_detail_metres` (30 m) drop their shadow and cloth and get them back when they come near, and try `body_hide_metres`; whether the switch itself happens live is unknown.
   - Test: Lab build, one copy with many stand-in bodies (`crowd N`). Do: walk away from the bodies past 30 m and back; set `body_hide_metres` and walk past it. Expect: far bodies lose shadow and cloth, near ones get them back within the 5 m margin; hidden bodies show as HUD markers; frame rate noted.
@@ -460,8 +463,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
   - Task: Add rate limits per player key (today they are per address) and a cap on new accounts per address and day to the server, with mutants.
 - **Code signing for Setup and the binaries** (id `code-signing`): Planned; needs no game. [status](../STATUS.md#code-signing) · [reference](reference/release.md#release-build)
   - Task: Obtain a code-signing certificate (owner) and set `SIGN_CMD` for `tools/release.sh` so every `.exe` and `.dll` is signed.
-- **Automatic updates: the launcher checks the release page** (id `auto-updates`): Planned; needs no game. [status](../STATUS.md#auto-updates) · [roadmap](ROADMAP.md#before-a-public-release)
-  - Task: Make the launcher check the release page for a newer version and offer to run the new Setup.
 - **Controller navigation in the launcher; Steam Deck** (id `launcher-controller`): Planned; needs no game. [status](../STATUS.md#launcher-controller) · [roadmap](ROADMAP.md#before-a-public-release)
   - Task: Make every launcher page usable with a controller; whether the mod runs on Steam Deck is unknown.
 - **Chain-loading another mod's `avrt.dll` instead of refusing to install beside it** (id `avrt-chain-load`): Planned; needs the game. [status](../STATUS.md#avrt-chain-load) · [reference](players/install.md#conflicts)

@@ -44,8 +44,8 @@ whether each one is used. Features not yet verified live and without a server ru
 | [Story mode](#story-mode) | 24 | 8 | 1 | 1 | 34 |
 | [Post-story mode](#post-story-mode) | 0 | 19 | 5 | 10 | 34 |
 | [Both parts](#both-parts) | 19 | 11 | 31 | 3 | 64 |
-| [Foundation](#foundation) | 24 | 18 | 12 | 14 | 68 |
-| All | 67 | 56 | 49 | 28 | 200 |
+| [Foundation](#foundation) | 24 | 18 | 13 | 13 | 68 |
+| All | 67 | 56 | 50 | 27 | 200 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -409,7 +409,7 @@ What every part runs on: the OpenStrand server and the OpenStrand link, hosting,
 | <a id="crash-recorder"></a>Crash and hang recorder | Experimental | 2026-11-08 | [record](docs/VERIFICATION.md#crash-and-hang-recorder) |
 | <a id="help-page-group-keys"></a>The F1 page explains the new group-play keys | In development | — | [record](docs/VERIFICATION.md#finding-the-group-play-features) |
 | <a id="new-group-features"></a>Launcher setting "New group-play features" | In development | — | [record](docs/VERIFICATION.md#launcher-opt-in-for-new-group-play-features) |
-| <a id="auto-updates"></a>Automatic updates: the launcher checks the release page | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
+| <a id="auto-updates"></a>Automatic updates: the launcher checks the release page | In development | — | [reference](docs/reference/features/auto-updates.md) |
 | <a id="launcher-controller"></a>Controller navigation in the launcher; Steam Deck | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
 | <a id="avrt-chain-load"></a>Chain-loading another mod's `avrt.dll` instead of refusing to install beside it | Planned | — | [reference](docs/players/install.md#conflicts) |
 
