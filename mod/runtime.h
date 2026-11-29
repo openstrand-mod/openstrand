@@ -690,7 +690,7 @@ struct Runtime final:ds::Transport {
     struct AnimMine {AnimBind b;mod::enemyanim::Gather gather;};
     struct AnimHeard {mod::enemyanim::Sample s,prev;uint64_t from=0,at=0,prevAt=0;bool two=false,pulsed=false;};
     std::map<uint64_t,AnimMine> animMine;std::map<uint64_t,AnimBind> animPuppets;std::map<uint64_t,AnimHeard> animHeard;
-    uint64_t animTickAt=0,animNoteAt=0,animSent=0,animHeardN=0,animRefused=0,animOps=0,animPlaces=0,animMismatch=0,animStale=0;
+    uint64_t animBlocksSaid=0,animBlocksWritten=0,animTickAt=0,animNoteAt=0,animSent=0,animHeardN=0,animRefused=0,animOps=0,animPlaces=0,animMismatch=0,animStale=0;
     bool animSettersOk=false,animSettersTried=false,animWrites=true;   // animWrites: `enemyanim write off` (lab): puppets placed only, the control
     // Lab (puppet_probe): every 200 ms an ENEMYPOSE line per awake copy and puppet: its key, role and every joint's
     // rotation (the model's current pose record, game_offsets.md "final pose destination"), to compare the games' logs.

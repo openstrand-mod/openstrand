@@ -444,6 +444,11 @@ namespace mod_runtime {
         uint64_t m=0,sk=0,joints=0;int32_t k=0,n=0;
         if(q(e+0xb8,m)&&sampler->read(m+0x250,&k,4)&&k>=0&&k<=1&&q(m+0x190+0x70ull*uint64_t(k),sk)&&sampler->read(sk+0x20,&n,4)&&q(sk+0x28,joints)&&n>0&&n<=512){
             o<<" joints "<<n<<":";for(int32_t j=0;j<n;++j){uint64_t name=0;char t[48]{};if(q(joints+0x10ull*uint64_t(j),name)&&sampler->read(name,t,sizeof t-1))o<<" "<<j<<"="<<t;else o<<" "<<j<<"=?";}}
+        {uint64_t man=0;for(const auto& [k2,m]:animMine)if(m.b.entity==e)man=m.b.manager;for(const auto& [k2,p]:animPuppets)if(p.entity==e)man=p.manager;
+         uint32_t rn=0;uint64_t slots=0;
+         if(man&&sampler->read(man+0x50,&rn,4)&&rn<=512&&q(man+0x58,slots)){o<<" | records "<<rn<<":";
+            for(uint32_t i=0;i<rn;++i){uint64_t nm=0;char t[48]{};uint8_t k=0;sampler->read(slots+48ull*i+0xd,&k,1);
+                if(q(slots+48ull*i,nm)&&sampler->read(nm,t,sizeof t-1))o<<" "<<i<<"="<<t<<"/"<<unsigned(k);}}}
         uint32_t c=0;uint64_t list=0;
         if(sampler->read(e+0x90,&c,4)&&c<=4096&&q(e+0x98,list)){o<<" | components "<<c<<":";
             for(uint32_t i=0;i<c;++i){uint64_t comp=0,v=0;if(q(list+8*i,comp)&&q(comp,v))o<<" image+"<<std::hex<<(v-sampler->base)<<std::dec;}}
@@ -497,7 +502,7 @@ namespace mod_runtime {
                     uint32_t id=0,none=0;std::memcpy(&id,w->data()+(WeaponTargetId-WeaponTarget),4);
                     if(sampler->read(sampler->base+0x4af1150,&none,4)&&id!=none&&m.b.aimBody){   // an entity: its id means nothing elsewhere; the AI's aim point instead
                         sampler->read(m.b.aimBody+AimBlock,w->data(),24);std::memcpy(w->data()+(WeaponTargetId-WeaponTarget),&none,4);}}
-                out.push_back(std::move(sample));}
+                animBlocksSaid+=sample.blocks.size();out.push_back(std::move(sample));}
             if(!out.empty()){std::vector<uint8_t> payload;try{payload=ea::encode(out);}catch(const std::exception& x){note((std::string("ENEMYANIM not said: ")+x.what()+"\n").c_str());}
                 if(!payload.empty()&&client.act(payload.data(),payload.size(),now))++animSent;}}
         if(config.puppetProbe&&!cargoCommand.empty()&&now>=animDumpAt&&(!animMine.empty()||!animPuppets.empty())){animDumpAt=now+200;
@@ -506,6 +511,17 @@ namespace mod_runtime {
                 <<"ENEMYPOSE key 0x"<<std::hex<<mk<<std::dec<<" "<<role<<" t "<<now<<" joints "<<qs.size()/4<<" q";for(float f:qs)o<<" "<<f;o<<"\n";note(o.str().c_str());};
             for(const auto& [mk,m]:animMine)dump(mk,m.b.entity,"mine");
             for(const auto& [mk,p]:animPuppets)dump(mk,p.entity,"puppet");
+            // ENEMYREC: each copy's nonzero records (index:kind:value words), to diff the games record by record.
+            auto recs=[&](uint64_t mk,const AnimBind& b,const char* role){uint64_t slots=0;uint32_t n=0;
+                if(!b.manager||!sampler->read(b.manager+0x50,&n,4)||n!=b.records||!sampler->read(b.manager+0x58,&slots,8)||!slots)return;
+                std::vector<uint8_t> blk(size_t(n)*48);if(!sampler->read(slots,blk.data(),blk.size()))return;
+                std::ostringstream o;o<<"ENEMYREC key 0x"<<std::hex<<mk<<" "<<role<<" t "<<std::dec<<now<<" r";
+                for(uint32_t i=0;i<n;++i){const uint8_t k=blk[48*size_t(i)+0xd];uint32_t w[4];std::memcpy(w,blk.data()+48*size_t(i)+0x20,16);
+                    const unsigned nw=k==3?4:k==2?3:1;bool z=true;for(unsigned j=0;j<nw;++j)if(k==0?(w[0]&0xff)!=0:w[j]!=0)z=false;if(z)continue;
+                    o<<" "<<i<<":"<<unsigned(k);for(unsigned j=0;j<nw;++j)o<<":"<<std::hex<<(k==0?(w[0]&0xff):w[j])<<std::dec;}
+                o<<"\n";note(o.str().c_str());};
+            for(const auto& [mk,m]:animMine)recs(mk,m.b,"mine");
+            for(const auto& [mk,p]:animPuppets)recs(mk,p,"puppet");
             auto look=[&](uint64_t mk,uint64_t e,const char* role){enemyDescribe(mk,e,role);const uint64_t c=lookAtOf(e);if(!c)return;
                 std::array<uint8_t,0x318> bytes{};if(!sampler->read(c,bytes.data(),bytes.size()))return;
                 std::ostringstream o;o<<"ENEMYLOOK key 0x"<<std::hex<<mk<<" "<<role<<" comp "<<c<<" bytes ";
@@ -514,7 +530,7 @@ namespace mod_runtime {
             for(const auto& [mk,p]:animPuppets)look(mk,p.entity,"puppet");}
         if((animSent||animHeardN)&&now>=animNoteAt){animNoteAt=now+10000;std::ostringstream o;
             o<<"ENEMYANIM mine "<<animMine.size()<<" puppets "<<animPuppets.size()<<" said "<<animSent<<" heard "<<animHeardN<<" refused "<<animRefused
-             <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<"\n";note(o.str().c_str());}
+             <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<"\n";note(o.str().c_str());}
     }
     void Runtime::enemyAnimFrame(){
         namespace ea=mod::enemyanim;
@@ -563,7 +579,9 @@ namespace mod_runtime {
                     else if(b.id==BlockAimType&&p.aimBody&&b.bytes.size()==8)poke(p.aimBody+AimType,b.bytes.data(),8);
                     else if(b.id==BlockAimFlags&&p.aimBody&&b.bytes.size()==1){uint8_t f=0;
                         if(sampler->read(p.aimBody+AimFlags,&f,1)){const uint8_t n=uint8_t((f&~AimFlagMask)|(b.bytes[0]&AimFlagMask));if(n!=f)poke(p.aimBody+AimFlags,&n,1);}}
-                    else if(b.id==BlockWeapon&&p.weapon&&b.bytes.size()==WeaponTargetBytes)poke(p.weapon+WeaponTarget,b.bytes.data(),b.bytes.size());}}
+                    else if(b.id==BlockWeapon&&p.weapon&&b.bytes.size()==WeaponTargetBytes)poke(p.weapon+WeaponTarget,b.bytes.data(),b.bytes.size());
+                    else continue;
+                    ++animBlocksWritten;}}
             // The place: between the last two samples, one sample interval behind the newest.
             mod::enemyposes::Place place;double heading=H.s.heading;place.position=H.s.at;
             if(H.two&&H.at>H.prevAt){const double t=std::clamp(double(now-H.at)/double(H.at-H.prevAt),0.0,1.0);
