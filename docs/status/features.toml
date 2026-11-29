@@ -799,8 +799,9 @@ keys = ["strandbox"]
 status = "Experimental"
 verified = "2026-11-23"
 record = "docs/VERIFICATION.md#strandbox"
-next = "build"
-task = "Build the editor parts not done: polygons and height bands, renaming checkpoints, a trigger's `who` and `every` and several actions per trigger, stages beyond the managed one, the arena fallback and the story catalogue in the editor."
+next = "live-test"
+task = "Run the editor parts built on 2026-11-29 in the game (they ran only without it): a polygon placed corner by corner with a height band, a renamed checkpoint, a trigger's `who` and `every` with a second action, a second stage, the arena fallback and a story job made from the catalogue."
+test = "Setup: a test copy with `strandbox` and `job_arena_fallback` on, standing on open ground. Do: open Strandbox (F6), **New job here**. On **Areas** choose **Polygon: start placing corners**, walk to four places and choose **Polygon: add a corner here** at each, then **Polygon: close it** with a band of 15; on **Points** drop a checkpoint and rename it; on **Triggers** make a message trigger, set it to **team** and **every** 20 s; on **Actions** add timefall to it; on **Stages** add a stage and a reach objective for the checkpoint; on **Traps** add an arena (the first catcher) at 30 s; on **Dry run** run the draft. Then on **Story** make a story job of the first catcher entry and dry-run it. Expect: the HUD shows the polygon's corners, the draft stays valid after every edit, the message repeats every 20 s in the dry run, the arena takes the porter to the private room and back, and the story job starts the Boss Battle replay."
 needs = "none"
 
 [[feature]]

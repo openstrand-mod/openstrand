@@ -1,11 +1,14 @@
 #include "jobeditor.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <sstream>
 namespace mod::jobeditor {
 namespace {
-const char* const PageNames[]={"Job","Line","Points","Areas","Traps","Triggers","Rules","Dry run","Share"};
-const char* const OnNames[]={"enter area","leave area","reach checkpoint","after seconds","porter down","caught by BTs","trap cleared"};
+const char* const PageNames[]={"Job","Line","Points","Areas","Traps","Triggers","Rules","Dry run","Share","Stages","Actions","Story"};
+const char* const OnNames[]={"enter area","leave area","reach checkpoint","after seconds","porter down","caught by BTs","trap cleared","stage starts","stage ends","cases below"};
+const char* const WhoNames[]={"first","each","all","team"};
+const char* const WhereNames[]={"self","team","one"};
 const char* const Bosses[]={"catcher","octopus","quad","whale","titan","higgs","cliff"};
 const char* const RuleOn[]={"off","warn","fail","penalty"};
 const jobs::Rule Rules[]={jobs::Rule::NoVehicles,jobs::Rule::TimeLimit,jobs::Rule::MinCases,jobs::Rule::NoDeath,jobs::Rule::NoDown,jobs::Rule::NoCaught,jobs::Rule::NoFastTravel};
@@ -32,6 +35,43 @@ std::string unplaced(const Here& h){
 #endif
     return {};
 }
+// ---- Polygons (the web editor's checks, dashboard_editor.h polygonProblems) ----------------------------------------------
+using Corners=std::vector<std::array<double,2>>;
+#ifndef MUTANT_STRANDBOX_CORNER_QUANT
+double quantised(double d){const double q=std::round(d/jobs::Quantum)*jobs::Quantum;return q==0?0:q;}
+#else
+double quantised(double d){return d;}
+#endif
+int orient(const std::array<double,2>& a,const std::array<double,2>& b,const std::array<double,2>& c){
+    const double d=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);return d>0?1:d<0?-1:0;}
+bool onSegment(const std::array<double,2>& a,const std::array<double,2>& b,const std::array<double,2>& c){
+    return std::min(a[0],b[0])<=c[0]&&c[0]<=std::max(a[0],b[0])&&std::min(a[1],b[1])<=c[1]&&c[1]<=std::max(a[1],b[1]);}
+bool segmentsCross(const std::array<double,2>& a,const std::array<double,2>& b,const std::array<double,2>& c,const std::array<double,2>& d){
+    const int o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);
+    if(o1!=o2&&o3!=o4)return true;
+    return (o1==0&&onSegment(a,b,c))||(o2==0&&onSegment(a,b,d))||(o3==0&&onSegment(c,d,a))||(o4==0&&onSegment(c,d,b));
+}
+struct PolygonCheck { std::string error,warning; };
+// error: the corners cannot be an area (too few or many, two in a row at one place, all in a line); warning: they can, but
+// the polygon crosses itself (the zone is the even-odd fill).
+PolygonCheck polygonCheck(const Corners& c){
+    PolygonCheck r;
+    if(c.size()<jobs::CornersMin){r.error="a polygon needs at least 3 corners";return r;}
+    if(c.size()>jobs::CornersMax){r.error="a polygon has at most 32 corners";return r;}
+#ifndef MUTANT_STRANDBOX_POLYGON_SAME
+    for(size_t i=0;i<c.size();++i){const auto& a=c[i];const auto& b=c[(i+1)%c.size()];if(a[0]==b[0]&&a[1]==b[1]){r.error="two corners in a row are at the same place";return r;}}
+#endif
+#ifndef MUTANT_STRANDBOX_POLYGON_LINE
+    bool line=true;for(auto& k:c)if(std::fabs((c[1][0]-c[0][0])*(k[1]-c[0][1])-(c[1][1]-c[0][1])*(k[0]-c[0][0]))>=1)line=false;
+    if(line){r.error="the polygon has no area (its corners are in a line)";return r;}
+#endif
+    const size_t n=c.size();
+    for(size_t i=0;i<n;++i)for(size_t k=i+1;k<n;++k){
+        if(k==i+1||(i==0&&k==n-1))continue;
+        if(segmentsCross(c[i],c[(i+1)%n],c[k],c[(k+1)%n])){r.warning="the polygon crosses itself: the zone is the even-odd fill";return r;}}
+    return r;
+}
+std::string number1(double d){char b[32];std::snprintf(b,sizeof b,"%.2f",d);std::string s=b;while(s.back()=='0')s.pop_back();if(s.back()=='.')s.pop_back();return s;}
 Result refuse(std::string why){Result r;r.ok=false;r.line="refused: "+std::move(why);return r;}
 Result done(std::string what,Effect e=Effect::None){Result r;r.ok=true;r.line=std::move(what);r.effect=e;return r;}
 Param num(std::string name,int64_t min,int64_t max,int64_t value,int64_t step=1){Param p;p.name=std::move(name);p.min=min;p.max=max;p.value=value;p.step=step;return p;}
@@ -71,6 +111,31 @@ std::string spawnUnavailable(size_t i){
     return {};
 #endif
 }
+namespace {
+const jobs::StoryEntry* replayEntry(unsigned replay){
+    for(auto& e:jobs::storyCatalogue())if(e.kind==jobs::StoryKind::BossReplay&&e.replay==replay)return &e;
+    return nullptr;
+}
+}
+std::string arenaName(unsigned replay){
+    if(const auto* e=replayEntry(replay))return e->name;
+    return "Replay "+std::to_string(replay);
+}
+std::string arenaUnavailable(unsigned replay){
+    if(replay<jobs::ReplayFirst||replay>jobs::ReplayLast)return "no such replay";
+    const auto* e=replayEntry(replay);
+    if(!e)return "this replay is not in the story catalogue";
+#ifndef MUTANT_STRANDBOX_ARENA_ANY
+    if(!e->verified)return "not verified as a job: "+e->why;
+#endif
+    return {};
+}
+const std::vector<jobs::StoryEntry>& storyEntries(){
+    static const std::vector<jobs::StoryEntry> v=[]{std::vector<jobs::StoryEntry> o;for(auto& e:jobs::storyCatalogue())if(!e.family)o.push_back(e);return o;}();
+    return v;
+}
+const char* whoName(unsigned k){return k<4?WhoNames[k]:"?";}
+const char* whereName(unsigned k){return k<3?WhereNames[k]:"?";}
 jobs::Rule ruleOf(unsigned r){return Rules[std::min(r,RuleRows-1)];}
 const std::vector<Unchecked>& unchecked(){
     static const std::vector<Unchecked> u={{"vehicle kind","the riding vehicle's kind is not read"},{"cargo damage","a case's damage is not verified"},
@@ -143,9 +208,20 @@ void Editor::buildRows(){
     points.push_back(mkrow("Move checkpoint N earlier","cpmove",{num("checkpoint",1,jobs::CheckpointsMax,1)}));
     points.push_back(mkrow("Move checkpoint N later","cplater",{num("checkpoint",1,jobs::CheckpointsMax,1)}));
     points.push_back(mkrow("Delete checkpoint N","cpdel",{num("checkpoint (0: nearest)",0,jobs::CheckpointsMax,0)}));
+    points.push_back(textRow("Rename checkpoint N (type the name)","cpname",jobs::NameMax,{num("checkpoint (0: nearest)",0,jobs::CheckpointsMax,0)}));
     auto& areas=rows_[size_t(Page::Areas)];
     areas.push_back(mkrow("Circle here","area",{num("radius",2,jobs::CircleMax,20,5)}));
     areas.push_back(mkrow("Delete area N","areadel",{num("area (0: nearest)",0,jobs::AreasMax,0)}));
+    // A polygon: its corners one by one where the porter stands, closed with an optional height band; then corner by corner.
+    areas.push_back(mkrow("Polygon: start placing corners","poly start"));
+    areas.push_back(mkrow("Polygon: add a corner here","poly corner"));
+    areas.push_back(mkrow("Polygon: take the last corner back","poly undo"));
+    areas.push_back(mkrow("Polygon: close it (height band +/- m of my height, 0: none)","poly close",{num("band",0,500,0,5)}));
+    areas.push_back(mkrow("Polygon: cancel","poly cancel"));
+    areas.push_back(mkrow("Polygon N: move corner K here","poly move",{num("polygon (0: nearest)",0,jobs::AreasMax,0),num("corner",1,jobs::CornersMax,1)}));
+    areas.push_back(mkrow("Polygon N: add a corner after K, here","poly ins",{num("polygon (0: nearest)",0,jobs::AreasMax,0),num("corner",1,jobs::CornersMax,1)}));
+    areas.push_back(mkrow("Polygon N: delete corner K","poly del",{num("polygon (0: nearest)",0,jobs::AreasMax,0),num("corner",1,jobs::CornersMax,1)}));
+    areas.push_back(mkrow("Polygon N: height band, my height +/- m (0: none)","band",{num("polygon (0: nearest)",0,jobs::AreasMax,0),num("metres",0,500,20,5)}));
     auto& traps=rows_[size_t(Page::Traps)];
     {auto p=when();p.insert(p.begin(),num("boss",0,BossKinds-1,0));traps.push_back(mkrow("Boss trap here","boss",p));
      auto q=p;q.push_back(num("at checkpoint",1,jobs::CheckpointsMax,1));traps.push_back(mkrow("Boss trap at a checkpoint","boss",q));}
@@ -161,11 +237,16 @@ void Editor::buildRows(){
         num("option",0,int64_t(trapopts::count())-1,0),num("value",-1,5000,-1)}));
     // The finish needs a trap beaten (a defeat objective in the managed stage); again: no longer.
     traps.push_back(mkrow("Finish needs trap N beaten (again: not)","defeat",{num("trigger",0,jobs::TriggersMax,0)}));
+    // The temporary fallback: a Boss Battle replay in the private room (a replay not verified as a job is greyed).
+    {auto p=when();p.insert(p.begin(),num("replay",jobs::ReplayFirst,jobs::ReplayLast,jobs::ReplayFirst));traps.push_back(mkrow("Arena: a Boss Battle replay (fallback)","arena",p));}
     traps.push_back(mkrow("Delete trigger N (0: the last)","trigdel",{num("trigger",0,jobs::TriggersMax,0)}));
     auto& trig=rows_[size_t(Page::Triggers)];
     trig.push_back(textRow("Message","message",jobs::MessageMax,when()));
     {auto p=when();p.insert(p.begin(),num("rain seconds",jobs::RainMin,jobs::RainMax,60,10));trig.push_back(mkrow("Timefall (rain)","rain",p));}
     trig.push_back(mkrow("Delete trigger N (0: the last)","trigdel",{num("trigger",0,jobs::TriggersMax,0)}));
+    trig.push_back(mkrow("Trigger N fires for: first, each, all or team","trigwho",{num("trigger (0: the last)",0,jobs::TriggersMax,0),num("who",0,3,0)}));
+    trig.push_back(mkrow("Trigger N: once, or every S seconds (0: once)","trigevery",{num("trigger (0: the last)",0,jobs::TriggersMax,0),num("seconds",0,3600,0,10)}));
+    {auto p=when();p.insert(p.begin(),num("trigger (0: the last)",0,jobs::TriggersMax,0));trig.push_back(mkrow("Change trigger N's condition","trigwhen",p));}
     auto& rules=rows_[size_t(Page::Rules)];
     for(unsigned i=0;i<RuleRows;++i){
         std::vector<Param> p{num("on",0,3,2)};
@@ -176,6 +257,44 @@ void Editor::buildRows(){
         rules.push_back(mkrow(RuleText[i],"rule "+std::to_string(i),p));}
     rules.push_back(mkrow("Hostile race: actions allowed","hostile",{num("shove",0,1,1),num("battery",0,1,0)}));
     for(auto& u:unchecked())rules.push_back(later(std::string("Rule: ")+u.name,std::string("not checkable in this build: ")+u.why));
+    // Stages: the first is Strandbox's own until one is added; then every stage's objectives are written here.
+    auto& stages=rows_[size_t(Page::Stages)];
+    auto stage=[](){return num("stage",1,jobs::StagesMax,1);};
+    stages.push_back(mkrow("Add a stage (from then on the stages are yours)","stageadd"));
+    stages.push_back(mkrow("Delete stage N","stagedel",{stage()}));
+    stages.push_back(mkrow("Stage N ends when any objective is done (1) or all (0)","stageany",{stage(),num("any",0,1,0)}));
+    stages.push_back(mkrow("Objective: reach checkpoints","obj reach",{stage(),num("in order",0,1,1),num("by all players",0,1,0),num("from checkpoint",1,jobs::CheckpointsMax,1),num("to checkpoint",1,jobs::CheckpointsMax,1)}));
+    stages.push_back(mkrow("Objective: follow the line","obj follow",{stage()}));
+    stages.push_back(mkrow("Objective: deliver cases","obj deliver",{stage(),num("cases",1,jobs::CasesMax,1),num("to (0: the finish, N: checkpoint N)",0,jobs::CheckpointsMax,0)}));
+    stages.push_back(mkrow("Objective: beat a trap","obj defeat",{stage(),num("trigger (0: the last trap)",0,jobs::TriggersMax,0)}));
+    stages.push_back(mkrow("Objective: survive","obj survive",{stage(),num("seconds",1,jobs::SecondsMax,60,10),num("area (0: anywhere)",0,jobs::AreasMax,0)}));
+    stages.push_back(mkrow("Objective: hold an area","obj hold",{stage(),num("area",1,jobs::AreasMax,1),num("players",1,jobs::TeamMax,1),num("seconds",1,jobs::SecondsMax,30,10)}));
+    stages.push_back(mkrow("Delete objective K of stage N","objdel",{stage(),num("objective (0: the last)",0,jobs::ObjectivesMax,0)}));
+    stages.push_back(mkrow("Set the finish here (own stages)","finishhere",{num("radius",jobs::ZoneMin,jobs::ZoneMax,10)}));
+    // Actions: several to a trigger; each is added to trigger N (0: the last).
+    auto& acts=rows_[size_t(Page::Actions)];
+    auto trg=[](){return num("trigger (0: the last)",0,jobs::TriggersMax,0);};
+    auto at=[](){return num("at (0: here, N: checkpoint N)",0,jobs::CheckpointsMax,0);};
+    acts.push_back(textRow("Add a message to trigger N (type it)","actadd message",jobs::MessageMax,{trg()}));
+    acts.push_back(mkrow("Add timefall (rain)","actadd rain",{trg(),num("rain seconds",jobs::RainMin,jobs::RainMax,60,10)}));
+    acts.push_back(mkrow("Add a HUD marker","actadd marker",{trg(),num("seconds",jobs::MarkerMin,jobs::MarkerMax,30,5),at()}));
+    acts.push_back(mkrow("Add: alarm the calm camps","actadd alarm",{trg()}));
+    acts.push_back(mkrow("Add: a catcher here","actadd catcher",{trg()}));
+    acts.push_back(mkrow("Add: the nearest MULEs go east (x 100 m)","actadd mules",{trg(),num("hundreds of metres",1,jobs::MulesEastMax,1)}));
+    acts.push_back(mkrow("Add a boss trap","actadd boss",{trg(),num("boss",0,BossKinds-1,0),at()}));
+    acts.push_back(mkrow("Add a MULE trap","actadd mule",{trg(),num("MULEs",1,jobs::MuleTrapMax,2),at()}));
+    acts.push_back(mkrow("Add a spawn (any boss or enemy)","actadd spawn",{trg(),num("kind",0,int64_t(spawnKinds())-1,0),num("count",1,spawnkinds::CountMax,1),
+        num("behaviour",0,2,1),num("spread (0: the kind's)",0,int64_t(spawnkinds::SpreadMax),0,5),at()}));
+    acts.push_back(mkrow("Add an arena (Boss Battle replay, fallback)","actadd arena",{trg(),num("replay",jobs::ReplayFirst,jobs::ReplayLast,jobs::ReplayFirst)}));
+    acts.push_back(textRow("Add: the job succeeds, with a message","actadd succeed",jobs::MessageMax,{trg()}));
+    acts.push_back(textRow("Add: the job fails, with a message","actadd fail",jobs::MessageMax,{trg()}));
+    acts.push_back(mkrow("Add: go to a stage","actadd stage",{trg(),num("stage",1,jobs::StagesMax,1)}));
+    acts.push_back(mkrow("Delete action M of trigger N","actdel",{trg(),num("action (0: the last)",0,jobs::ActionsMax,0)}));
+    acts.push_back(mkrow("Action M of trigger N is for","actwhere",{trg(),num("action",1,jobs::ActionsMax,1),num("where",0,2,0)}));
+    // The story catalogue: the game's own content as a job, then rules and triggers on top.
+    auto& story=rows_[size_t(Page::Story)];
+    story.push_back(mkrow("Make a story job of an entry (replaces the draft)","story",{num("entry",1,int64_t(std::max<size_t>(storyEntries().size(),1)),1)}));
+    story.push_back(textRow("A standard order by its id (type order-HEX)","story",24));
     auto& dry=rows_[size_t(Page::DryRun)];
     dry.push_back(mkrow("Dry run: run the draft alone now","dry"));
     dry.push_back(mkrow("Go to the start (test mode)","goto"));
@@ -196,18 +315,27 @@ std::string Editor::dryRunDocument() const {
 void Editor::fresh(const Here& h){
     draft_=jobs::Job();draft_.name="New job";draft_.modes={jobs::Mode::Coop};draft_.teamMin=1;draft_.teamMax=8;
     draft_.start.at=h.at;draft_.start.radius=10;draft_.stages={jobs::Stage{"s1",false,{}}};
-    managed_=true;finishRadius_=10;recording_=false;recordingPath_=false;raw_.clear();undo_.clear();dry_=false;++draftSerial_;
+    managed_=true;finishRadius_=10;recording_=false;recordingPath_=false;raw_.clear();undo_.clear();dry_=false;placing_=false;corners_.clear();++draftSerial_;
 }
 void Editor::remember(){undo_.push_back(draft_);while(undo_.size()>UndoMax)undo_.pop_front();}
 void Editor::changed(){
+#ifndef MUTANT_STRANDBOX_STAGES_REBUILT
     if(managed_){
+#else
+    if(managed_||draft_.stages.size()>1){
+#endif
         jobs::Stage s;s.id=draft_.stages.empty()?"s1":draft_.stages[0].id;
         if(!draft_.checkpoints.empty()){jobs::Objective o;o.kind=jobs::ObjectiveKind::Reach;o.order=true;o.all=false;
             for(auto& c:draft_.checkpoints)o.checkpoints.push_back(c.id);s.objectives.push_back(o);}
         if(draft_.line){jobs::Objective o;o.kind=jobs::ObjectiveKind::Follow;s.objectives.push_back(o);}
         // Defeat objectives (`defeat N`) stay while their trigger does.
         if(!draft_.stages.empty())for(auto& o:draft_.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Defeat&&s.objectives.size()<jobs::ObjectivesMax)
-            for(auto& t:draft_.triggers)if(t.id==o.trigger){s.objectives.push_back(o);break;}
+            for(auto& t:draft_.triggers)if(t.id==o.trigger){
+                bool trap=false;for(auto& a:t.actions)trap|=a.kind==jobs::ActionKind::Spawn||a.kind==jobs::ActionKind::BossTrap||a.kind==jobs::ActionKind::Arena;
+#ifndef MUTANT_STRANDBOX_DEFEAT_KEPT
+                if(trap)
+#endif
+                s.objectives.push_back(o);break;}
         draft_.stages={s};
         if(draft_.line&&!draft_.line->decoded.empty())draft_.finish=jobs::Zone{draft_.line->decoded.back(),finishRadius_};
         else draft_.finish.reset();}
@@ -288,7 +416,7 @@ std::string Editor::optionValue(int64_t option,int64_t value) const {
     return {};
 }
 bool Editor::when(jobs::Trigger& t,int64_t on,int64_t which,int64_t seconds,std::string& why) const {
-    if(on<0||on>int64_t(OnLast)){why="the condition is 0 to 5";return false;}
+    if(on<0||on>int64_t(OnLast)){why="the condition is 0 to "+std::to_string(OnLast);return false;}
     switch(On(on)){
     case On::Enter:case On::Leave:{
         if(draft_.areas.empty()){why="place an area first (Areas)";return false;}
@@ -301,6 +429,13 @@ bool Editor::when(jobs::Trigger& t,int64_t on,int64_t which,int64_t seconds,std:
     case On::After:
         if(seconds<1||seconds>int64_t(jobs::SecondsMax)){why="after 1 to 43200 seconds";return false;}
         t.when.kind=jobs::WhenKind::After;t.when.seconds=unsigned(seconds);return true;
+    case On::StageStart:case On::StageEnd:{
+        if(draft_.stages.empty()){why="there is no stage";return false;}
+        if(which<0||which>int64_t(draft_.stages.size())){why="there is no stage "+std::to_string(which);return false;}
+        t.when.kind=On(on)==On::StageStart?jobs::WhenKind::StageStart:jobs::WhenKind::StageEnd;t.when.ref=draft_.stages[which?size_t(which-1):draft_.stages.size()-1].id;return true;}
+    case On::CasesBelow:   // the seconds picker's number is the cases
+        if(seconds<1||seconds>int64_t(jobs::CasesMax)){why="cases below 1 to 40";return false;}
+        t.when.kind=jobs::WhenKind::CasesBelow;t.when.cases=unsigned(seconds);return true;
     case On::Down:t.when.kind=jobs::WhenKind::Down;return true;
     case On::Caught:t.when.kind=jobs::WhenKind::Caught;return true;
     case On::Cleared:{   // a spawn trap's trigger: WHICH its number (0: the last spawn trap)
@@ -320,8 +455,283 @@ Result Editor::trigger(jobs::Trigger t,const std::vector<std::string>& w,size_t 
     std::string why;if(!when(t,*on,*which,*sec,why))return refuse(why);
     if(draft_.triggers.size()>=jobs::TriggersMax)return refuse("at most 64 triggers");
     remember();t.id=nextId('t');t.who=jobs::Who::First;t.once=true;draft_.triggers.push_back(t);changed();
-    std::string cond=t.when.kind==jobs::WhenKind::After?"after "+std::to_string(t.when.seconds)+" s":std::string(onName(unsigned(*on)))+(t.when.ref.empty()?"":" "+t.when.ref);
+    std::string cond=t.when.kind==jobs::WhenKind::After?"after "+std::to_string(t.when.seconds)+" s":t.when.kind==jobs::WhenKind::CasesBelow?"cases below "+std::to_string(t.when.cases):std::string(onName(unsigned(*on)))+(t.when.ref.empty()?"":" "+t.when.ref);
     return done(t.id+": "+cond+" -> "+jobs::actionName(t.actions.front().kind));
+}
+// ---- Places and actions shared by the trap verbs and "actadd" --------------------------------------------------------
+std::optional<size_t> Editor::triggerAt(int64_t n) const {
+    if(n<0||draft_.triggers.empty()||size_t(n)>draft_.triggers.size())return std::nullopt;
+    return n?size_t(n-1):draft_.triggers.size()-1;
+}
+std::optional<size_t> Editor::stageAt(int64_t n) const {
+    if(n<1||size_t(n)>draft_.stages.size())return std::nullopt;
+    return size_t(n-1);
+}
+bool Editor::place(int64_t at,const Here& h,jobs::Action& a,std::string& why) const {
+    if(at==0){why=unplaced(h);if(!why.empty())return false;a.at=h.at;return true;}
+    if(at>0&&size_t(at)<=draft_.checkpoints.size()){a.at=draft_.checkpoints[size_t(at-1)].at;return true;}
+    why="there is no checkpoint "+std::to_string(at);return false;
+}
+std::optional<jobs::Action> Editor::makeBoss(int64_t k,int64_t at,const Here& h,std::string& why) const {
+    if(k<0||k>=int64_t(BossKinds)){why="the boss is 0 to 6";return std::nullopt;}
+    if(auto no=bossUnavailable(unsigned(k));!no.empty()){why=std::string(bossName(unsigned(k)))+" boss trap: "+no;return std::nullopt;}
+    jobs::Action a;a.kind=jobs::ActionKind::BossTrap;a.boss=bossName(unsigned(k));a.where=jobs::Where::Self;
+    if(!place(at,h,a,why))return std::nullopt;
+    return a;
+}
+std::optional<jobs::Action> Editor::makeMule(int64_t k,int64_t at,const Here& h,std::string& why) const {
+    if(k<1||k>int64_t(jobs::MuleTrapMax)){why="a MULE trap has 1 to 8 MULEs";return std::nullopt;}
+    jobs::Action a;a.kind=jobs::ActionKind::MuleTrap;a.count=unsigned(k);a.where=jobs::Where::Self;
+    if(!place(at,h,a,why))return std::nullopt;
+    return a;
+}
+std::optional<jobs::Action> Editor::makeSpawn(int64_t k,int64_t c,int64_t b,int64_t r,int64_t at,const Here& h,std::string& why) const {
+    if(k<0||k>=int64_t(spawnKinds())){why="which kind (0 to "+std::to_string(spawnKinds()-1)+")";return std::nullopt;}
+    const auto* info=spawnkinds::at(size_t(k));
+    if(auto no=spawnUnavailable(size_t(k));!no.empty()){why=std::string(info->name)+": not available: "+no;return std::nullopt;}
+    const int64_t most=int64_t(std::min(spawnkinds::CountMax,info->limit));   // the kind's own ceiling (a ghost 1, gazers 256)
+    if(c<1||c>most){why=std::string("a spawn of ")+info->name+" has 1 to "+std::to_string(most);return std::nullopt;}
+    if(b<0||b>2||!spawnkinds::allows(*info,spawnkinds::Behaviour(b))){why=std::string(info->name)+" cannot "+(b>=0&&b<=2?spawnkinds::behaviourName(spawnkinds::Behaviour(b)):"do that");return std::nullopt;}
+    if(r<0||r>int64_t(spawnkinds::SpreadMax)){why="the spread is 0 to 500 m";return std::nullopt;}
+    jobs::Action a;a.kind=jobs::ActionKind::Spawn;a.spawn=info->name;a.count=unsigned(c);a.behaviour=spawnkinds::Behaviour(b);
+    a.spread=r?unsigned(r):unsigned(info->spread);
+    if(a.spawn=="btarea"&&a.spread<10){why="a BT area's radius (spread) is 10 to 500 m";return std::nullopt;}
+    a.where=jobs::Where::Self;
+    if(!place(at,h,a,why))return std::nullopt;
+    return a;
+}
+std::optional<jobs::Action> Editor::makeArena(int64_t replay,std::string& why) const {
+    if(replay<int64_t(jobs::ReplayFirst)||replay>int64_t(jobs::ReplayLast)){why="the replay is "+std::to_string(jobs::ReplayFirst)+" to "+std::to_string(jobs::ReplayLast);return std::nullopt;}
+    if(auto no=arenaUnavailable(unsigned(replay));!no.empty()){why=arenaName(unsigned(replay))+": "+no;return std::nullopt;}
+    jobs::Action a;a.kind=jobs::ActionKind::Arena;a.replay=unsigned(replay);a.where=jobs::Where::Self;
+    return a;
+}
+// ---- Polygons and height bands ---------------------------------------------------------------------------------------
+std::optional<size_t> Editor::polygonAt(int64_t n,const Here& h) const {
+    if(n<0)return std::nullopt;
+    if(n>0){if(size_t(n)>draft_.areas.size()||draft_.areas[size_t(n-1)].circle)return std::nullopt;return size_t(n-1);}
+    if(!h.known)return std::nullopt;
+    std::optional<size_t> best;double bestAt=0;
+    for(size_t i=0;i<draft_.areas.size();++i){const auto& a=draft_.areas[i];if(a.circle)continue;
+        jobs::Point c;for(auto& k:a.corners){c.x+=k[0];c.z+=k[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());
+        const double d=route::ground(c,h.at);if(!best||d<bestAt){best=i;bestAt=d;}}
+    return best;
+}
+Result Editor::polyEdit(const std::vector<std::string>& w,const Here& h){
+    const std::string what=w.size()>1?w[1]:"";
+    auto n=[&](size_t i)->std::optional<int64_t>{return i<w.size()?number(w[i]):std::nullopt;};
+    auto here=[&]{return std::array<double,2>{quantised(h.at.x),quantised(h.at.z)};};
+    if(what=="start"){
+        if(placing_)return refuse("already placing a polygon: add corners, close it or cancel");
+        if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");
+        placing_=true;corners_.clear();return done("polygon: stand at each corner and add it (3 to 32), then close");}
+    if(what=="corner"){
+        if(!placing_)return refuse("no polygon is being placed: start one first");
+        if(auto no=unplaced(h);!no.empty())return refuse(no);
+        if(corners_.size()>=jobs::CornersMax)return refuse("a polygon has at most 32 corners");
+        const auto c=here();
+        if(!corners_.empty()&&corners_.back()==c)return refuse("this is the last corner's place: move on first");
+        corners_.push_back(c);return done("polygon corner "+std::to_string(corners_.size())+" at "+number1(c[0])+", "+number1(c[1]));}
+    if(what=="undo"){
+        if(!placing_||corners_.empty())return refuse("no corner to take back");
+        corners_.pop_back();return done("the last corner taken back; "+std::to_string(corners_.size())+" left");}
+    if(what=="cancel"){
+        if(!placing_)return refuse("no polygon is being placed");
+        placing_=false;corners_.clear();return done("polygon cancelled");}
+    if(what=="close"){
+        if(!placing_)return refuse("no polygon is being placed: start one first");
+        const auto half=n(2).value_or(0);if(half<0||half>500)return refuse("the height band is 0 (none) to 500 m either side of your height");
+        const auto check=polygonCheck(corners_);if(!check.error.empty())return refuse(check.error);
+        if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");
+        if(half>0)if(auto no=unplaced(h);!no.empty())return refuse(no);
+        remember();jobs::Area a;a.id=nextId('a');a.circle=false;a.corners=corners_;
+#ifndef MUTANT_STRANDBOX_BAND_FLIPPED
+        if(half>0){a.band=true;a.low=quantised(h.at.y-double(half));a.high=quantised(h.at.y+double(half));}
+#else
+        if(half>0){a.band=true;a.low=quantised(h.at.y+double(half));a.high=quantised(h.at.y-double(half));}
+#endif
+        draft_.areas.push_back(a);placing_=false;corners_.clear();changed();
+        return done("area "+std::to_string(draft_.areas.size())+" ("+a.id+"): a polygon of "+std::to_string(a.corners.size())+" corners"+
+                    (a.band?", height "+number1(a.low)+" to "+number1(a.high):std::string())+(check.warning.empty()?"":"; "+check.warning));}
+    if(what=="move"||what=="ins"||what=="del"){
+        const auto x=n(2),k=n(3);if(!x||!k)return refuse("poly "+what+" POLYGON CORNER");
+        const auto i=polygonAt(*x,h);if(!i)return refuse(*x?"area "+std::to_string(*x)+" is not a polygon":"there is no polygon");
+        jobs::Area& a=draft_.areas[*i];
+        if(*k<1||size_t(*k)>a.corners.size())return refuse("polygon "+a.id+" has corners 1 to "+std::to_string(a.corners.size()));
+        Corners c=a.corners;const size_t at=size_t(*k-1);
+        if(what!="del")if(auto no=unplaced(h);!no.empty())return refuse(no);
+        if(what=="move")c[at]=here();
+        else if(what=="ins"){if(c.size()>=jobs::CornersMax)return refuse("a polygon has at most 32 corners");c.insert(c.begin()+long(at)+1,here());}
+        else{if(c.size()<=jobs::CornersMin)return refuse("a polygon has at least 3 corners");c.erase(c.begin()+long(at));}
+        const auto check=polygonCheck(c);if(!check.error.empty())return refuse(check.error);
+        remember();a.corners=c;changed();
+        return done("polygon "+a.id+": corner "+std::to_string(*k)+(what=="move"?" moved here":what=="ins"?" has a new corner after it":" deleted")+(check.warning.empty()?"":"; "+check.warning));}
+    return refuse("poly start, corner, undo, close, cancel, move, ins or del");
+}
+Result Editor::bandEdit(const std::vector<std::string>& w,const Here& h){
+    auto n=[&](size_t i)->std::optional<int64_t>{return i<w.size()?number(w[i]):std::nullopt;};
+    const auto x=n(1),half=n(2);if(!x||!half||*half<0||*half>500)return refuse("band POLYGON METRES (0 takes it off; at most 500)");
+    const auto i=polygonAt(*x,h);if(!i)return refuse(*x?"area "+std::to_string(*x)+" is not a polygon (only a polygon has a height band)":"there is no polygon");
+    jobs::Area& a=draft_.areas[*i];
+    if(*half==0){if(!a.band)return refuse("polygon "+a.id+" has no height band");remember();a.band=false;a.low=a.high=0;changed();return done("polygon "+a.id+": no height band");}
+    if(auto no=unplaced(h);!no.empty())return refuse(no);
+    remember();a.band=true;a.low=quantised(h.at.y-double(*half));a.high=quantised(h.at.y+double(*half));changed();
+    return done("polygon "+a.id+": height "+number1(a.low)+" to "+number1(a.high)+" (your height +/- "+std::to_string(*half)+" m)");
+}
+// ---- Stages and objectives -------------------------------------------------------------------------------------------
+std::string Editor::ownStages() const {
+#ifndef MUTANT_STRANDBOX_MANAGED_EDIT
+    if(managed_)return "Strandbox makes this draft's stage from its checkpoints and line: add a stage (Stages) to write the stages yourself";
+#endif
+    return {};
+}
+Result Editor::stageEdit(const std::string& v,const std::vector<std::string>& w,const Here& h){
+    auto n=[&](size_t i)->std::optional<int64_t>{return i<w.size()?number(w[i]):std::nullopt;};
+    if(v=="stageadd"){
+        if(draft_.stages.size()>=jobs::StagesMax)return refuse("at most 32 stages");
+        remember();const bool was=managed_;managed_=false;
+        jobs::Stage s;s.id=nextId('s');draft_.stages.push_back(s);changed();
+        return done("stage "+s.id+" added"+(was?": the stages are yours from now on (new checkpoints are no longer added to them)":"")+"; give it an objective");}
+    if(v=="stagedel"){
+        const auto i=n(1)?stageAt(*n(1)):std::nullopt;if(!i)return refuse("there is no such stage");
+        if(draft_.stages.size()==1)return refuse("a job needs one stage");
+        remember();const std::string id=draft_.stages[*i].id;draft_.stages.erase(draft_.stages.begin()+long(*i));changed();
+        return done("stage "+id+" deleted");}
+    if(v=="stageany"){
+        if(auto no=ownStages();!no.empty())return refuse(no);
+        const auto i=n(1)?stageAt(*n(1)):std::nullopt;if(!i)return refuse("there is no such stage");
+        const auto a=n(2);if(!a||*a<0||*a>1)return refuse("stageany STAGE 0 (all objectives) or 1 (any)");
+        remember();draft_.stages[*i].any=*a!=0;changed();
+        return done("stage "+draft_.stages[*i].id+(*a?" ends when any objective is done":" ends when every objective is done"));}
+    if(v=="finishhere"){
+        if(auto no=ownStages();!no.empty())return refuse("the finish is the line's end: "+no);
+        auto r=n(1);if(!r||*r<int64_t(jobs::ZoneMin)||*r>int64_t(jobs::ZoneMax))return refuse("the finish radius is 2 to 50 m");
+        if(auto no=unplaced(h);!no.empty())return refuse(no);
+        remember();draft_.finish=jobs::Zone{h.at,unsigned(*r)};finishRadius_=unsigned(*r);changed();return done("finish here, "+std::to_string(*r)+" m");}
+    return refuse("unknown edit \""+v+"\"");
+}
+Result Editor::objectiveEdit(const std::string& v,const std::vector<std::string>& w){
+    auto n=[&](size_t i)->std::optional<int64_t>{return i<w.size()?number(w[i]):std::nullopt;};
+    if(auto no=ownStages();!no.empty())return refuse(no);
+    if(v=="objdel"){
+        const auto i=n(1)?stageAt(*n(1)):std::nullopt;if(!i)return refuse("there is no such stage");
+        auto& obj=draft_.stages[*i].objectives;const auto k=n(2);
+        if(!k||*k<0||size_t(*k)>obj.size()||obj.empty())return refuse("there is no such objective");
+        remember();obj.erase(obj.begin()+long(*k?*k-1:long(obj.size())-1));changed();return done("objective deleted from stage "+draft_.stages[*i].id);}
+    // obj KIND STAGE ...
+    if(w.size()<3)return refuse("obj KIND STAGE ...");
+    const std::string kind=w[1];const auto si=n(2)?stageAt(*n(2)):std::nullopt;if(!si)return refuse("there is no such stage");
+    jobs::Stage& st=draft_.stages[*si];
+    if(st.objectives.size()>=jobs::ObjectivesMax)return refuse("at most 8 objectives in a stage");
+    jobs::Objective o;
+    auto cp=[&](int64_t x,std::string& id)->bool{if(x<1||size_t(x)>draft_.checkpoints.size())return false;id=draft_.checkpoints[size_t(x-1)].id;return true;};
+    if(kind=="reach"){
+        const auto order=n(3),all=n(4);if(!order||!all||*order<0||*order>1||*all<0||*all>1||w.size()<6)return refuse("obj reach STAGE ORDER ALL CHECKPOINT...");
+        o.kind=jobs::ObjectiveKind::Reach;o.order=*order!=0;o.all=*all!=0;
+        for(size_t k=5;k<w.size();++k){const auto x=number(w[k]);std::string id;if(!x||!cp(*x,id))return refuse("there is no checkpoint "+w[k]);o.checkpoints.push_back(id);}}
+    else if(kind=="follow"){if(!draft_.line)return refuse("record a line first");o.kind=jobs::ObjectiveKind::Follow;}
+    else if(kind=="deliver"){
+        const auto c=n(3),to=n(4);if(!c||!to||*c<1||*c>int64_t(jobs::CasesMax))return refuse("obj deliver STAGE CASES TO: 1 to 40 cases");
+        o.kind=jobs::ObjectiveKind::Deliver;o.cases=unsigned(*c);
+        if(*to==0){if(!draft_.finish)return refuse("deliver to the finish needs a finish (Stages: Set the finish here)");o.to="finish";}
+        else if(!cp(*to,o.to))return refuse("there is no checkpoint "+std::to_string(*to));}
+    else if(kind=="defeat"){
+        const auto t=n(3);if(!t||*t<0||size_t(*t)>draft_.triggers.size())return refuse("there is no such trigger");
+        size_t i=draft_.triggers.size();
+        auto trap=[&](const jobs::Trigger& g){for(auto& a:g.actions)if(a.kind==jobs::ActionKind::Spawn||a.kind==jobs::ActionKind::BossTrap||a.kind==jobs::ActionKind::Arena)return true;return false;};
+        if(*t)i=size_t(*t-1);else for(size_t k=0;k<draft_.triggers.size();++k)if(trap(draft_.triggers[k]))i=k;
+        if(i>=draft_.triggers.size()||!trap(draft_.triggers[i]))return refuse("that trigger has no spawn, boss trap or arena");
+        o.kind=jobs::ObjectiveKind::Defeat;o.trigger=draft_.triggers[i].id;}
+    else if(kind=="survive"){
+        const auto s=n(3),a=n(4);if(!s||*s<1||*s>int64_t(jobs::SecondsMax))return refuse("survive 1 to 43200 seconds");
+        o.kind=jobs::ObjectiveKind::Survive;o.seconds=unsigned(*s);
+        if(a&&*a>0){if(size_t(*a)>draft_.areas.size())return refuse("there is no area "+std::to_string(*a));o.area=draft_.areas[size_t(*a-1)].id;}}
+    else if(kind=="hold"){
+        const auto a=n(3),p=n(4),s=n(5);
+        if(!a||*a<1||size_t(*a)>draft_.areas.size())return refuse("obj hold STAGE AREA PLAYERS SECONDS: there is no such area");
+        if(!p||*p<1||*p>int64_t(jobs::TeamMax))return refuse("hold needs 1 to 32 players");
+        if(!s||*s<1||*s>int64_t(jobs::SecondsMax))return refuse("hold 1 to 43200 seconds");
+        o.kind=jobs::ObjectiveKind::Hold;o.area=draft_.areas[size_t(*a-1)].id;o.players=unsigned(*p);o.seconds=unsigned(*s);}
+    else return refuse("the objective is reach, follow, deliver, defeat, survive or hold");
+    remember();st.objectives.push_back(o);changed();
+    return done("stage "+st.id+": objective "+std::to_string(st.objectives.size())+" "+kind);
+}
+// ---- Triggers: who, every, the condition; several actions ---------------------------------------------------------------
+Result Editor::triggerEdit(const std::string& v,const std::vector<std::string>& w,const Here&){
+    auto n=[&](size_t i)->std::optional<int64_t>{return i<w.size()?number(w[i]):std::nullopt;};
+    const auto x=n(1);const auto i=x?triggerAt(*x):std::nullopt;if(!i)return refuse("there is no such trigger");
+    jobs::Trigger& t=draft_.triggers[*i];
+    if(v=="trigwho"){
+        const auto k=n(2);if(!k||*k<0||*k>3)return refuse("trigwho TRIGGER WHO: 0 first, 1 each, 2 all, 3 team");
+        remember();t.who=jobs::Who(*k);changed();return done(t.id+" fires for "+whoName(unsigned(*k)));}
+    if(v=="trigevery"){
+        const auto s=n(2);if(!s||(*s!=0&&(*s<int64_t(jobs::EveryMin)||*s>3600)))return refuse("every is 0 (once) or 10 to 3600 seconds");
+        remember();
+#ifndef MUTANT_STRANDBOX_EVERY_ONCE
+        t.once=*s==0;
+#endif
+        t.every=unsigned(*s);changed();
+        return done(*s?t.id+" fires every "+std::to_string(*s)+" s":t.id+" fires once");}
+    // trigwhen TRIGGER WHEN WHICH SECONDS
+    const auto on=n(2),which=n(3),sec=n(4);if(!on||!which||!sec)return refuse("trigwhen TRIGGER WHEN WHICH SECONDS");
+    jobs::Trigger c=t;c.when=jobs::When{};std::string why;if(!when(c,*on,*which,*sec,why))return refuse(why);
+#ifndef MUTANT_STRANDBOX_CLEARED_SELF
+    if(c.when.kind==jobs::WhenKind::Cleared&&c.when.ref==t.id)return refuse("a trap cannot clear itself: name another trigger's trap");
+#endif
+    remember();t=c;changed();return done(t.id+": "+onName(unsigned(*on))+(t.when.ref.empty()?"":" "+t.when.ref));
+}
+Result Editor::actionEdit(const std::string& v,const std::vector<std::string>& w,const Here& h){
+    auto n=[&](size_t i)->std::optional<int64_t>{return i<w.size()?number(w[i]):std::nullopt;};
+    if(v=="actdel"||v=="actwhere"){
+        const auto i=n(1)?triggerAt(*n(1)):std::nullopt;if(!i)return refuse("there is no such trigger");
+        jobs::Trigger& t=draft_.triggers[*i];const auto m=n(2);
+        if(!m||*m<0||size_t(*m)>t.actions.size())return refuse(t.id+" has "+std::to_string(t.actions.size())+" actions");
+        const size_t k=*m?size_t(*m-1):t.actions.size()-1;
+        if(v=="actdel"){
+#ifndef MUTANT_STRANDBOX_ACTION_LAST
+            if(t.actions.size()==1)return refuse("a trigger needs one action: delete the trigger (trigdel) instead");
+#endif
+            remember();t.actions.erase(t.actions.begin()+long(k));changed();return done(t.id+": action "+std::to_string(k+1)+" deleted");}
+        const auto wh=n(3);if(!*m||!wh||*wh<0||*wh>2)return refuse("actwhere TRIGGER ACTION WHERE: 0 self, 1 team, 2 one");
+        remember();t.actions[k].where=jobs::Where(*wh);changed();return done(t.id+": action "+std::to_string(k+1)+" is for "+whereName(unsigned(*wh)));}
+    // actadd KIND TRIGGER ...
+    if(w.size()<3)return refuse("actadd KIND TRIGGER ...");
+    const std::string kind=w[1];const auto i=n(2)?triggerAt(*n(2)):std::nullopt;if(!i)return refuse("there is no such trigger");
+    jobs::Trigger& t=draft_.triggers[*i];
+    if(t.actions.size()>=jobs::ActionsMax)return refuse(t.id+" has 8 actions already");
+    std::string why;jobs::Action a;
+    auto fail=[&](const std::string& s){return refuse(s);};
+    if(kind=="message"||kind=="succeed"||kind=="fail"){
+        const std::string text=rest(w,3);if(!printable(text,jobs::MessageMax,false))return fail("a message is 1 to 120 printable characters");
+        a.kind=kind=="message"?jobs::ActionKind::Message:kind=="succeed"?jobs::ActionKind::Succeed:jobs::ActionKind::Fail;a.text=text;
+        a.where=kind=="message"?jobs::Where::Team:jobs::Where::Self;}
+    else if(kind=="rain"){const auto s=n(3);if(!s||*s<int64_t(jobs::RainMin)||*s>int64_t(jobs::RainMax))return fail("timefall lasts 10 to 600 s");
+        a.kind=jobs::ActionKind::Rain;a.seconds=unsigned(*s);a.where=jobs::Where::Team;}
+    else if(kind=="marker"){const auto s=n(3);if(!s||*s<int64_t(jobs::MarkerMin)||*s>int64_t(jobs::MarkerMax))return fail("a marker lasts 5 to 600 s");
+        a.kind=jobs::ActionKind::Marker;a.seconds=unsigned(*s);a.where=jobs::Where::Team;if(!place(n(4).value_or(0),h,a,why))return fail(why);}
+    else if(kind=="alarm"){a.kind=jobs::ActionKind::Alarm;}
+    else if(kind=="catcher"){a.kind=jobs::ActionKind::Catcher;}
+    else if(kind=="mules"){const auto e=n(3);if(!e||*e<1||*e>int64_t(jobs::MulesEastMax))return fail("the MULEs go 1 to 50 (hundreds of metres) east");
+        a.kind=jobs::ActionKind::MulesTo;a.east=unsigned(*e);}
+    else if(kind=="boss"){const auto k=n(3);if(!k)return fail("which boss");auto b=makeBoss(*k,n(4).value_or(0),h,why);if(!b)return fail(why);a=*b;}
+    else if(kind=="mule"){const auto k=n(3);if(!k)return fail("how many MULEs");auto b=makeMule(*k,n(4).value_or(0),h,why);if(!b)return fail(why);a=*b;}
+    else if(kind=="spawn"){const auto k=n(3),c=n(4),b=n(5),r=n(6);if(!k||!c||!b||!r)return fail("actadd spawn TRIGGER KIND COUNT BEHAVIOUR SPREAD [AT]");
+        auto s=makeSpawn(*k,*c,*b,*r,n(7).value_or(0),h,why);if(!s)return fail(why);a=*s;}
+    else if(kind=="arena"){const auto r=n(3);if(!r)return fail("which replay");auto b=makeArena(*r,why);if(!b)return fail(why);a=*b;}
+    else if(kind=="stage"){const auto s=n(3)?stageAt(*n(3)):std::nullopt;if(!s)return fail("there is no such stage");a.kind=jobs::ActionKind::Stage;a.stage=draft_.stages[*s].id;}
+    else return fail("the action is message, rain, marker, alarm, catcher, mules, boss, mule, spawn, arena, succeed, fail or stage");
+    remember();t.actions.push_back(a);changed();
+    return done(t.id+": action "+std::to_string(t.actions.size())+" "+jobs::actionName(a.kind)+(a.kind==jobs::ActionKind::Arena?" (a fallback: needs job_arena_fallback on in the config and the server's job_fallback)":""));
+}
+// ---- The story catalogue -----------------------------------------------------------------------------------------------
+Result Editor::storyEdit(const std::vector<std::string>& w){
+    if(w.size()!=2)return refuse("story ENTRY (a catalogue entry's id, or order-HEX)");
+    std::string why;auto e=jobs::storyEntry(jobs::CatalogueId,w[1],&why);
+    if(!e)return refuse(why);
+    recording_=false;recordingPath_=false;raw_.clear();undo_.clear();dry_=false;placing_=false;corners_.clear();++draftSerial_;
+    draft_=jobs::storyJob(*e);draft_.id.clear();managed_=false;finishRadius_=10;
+    active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;
+    return done("story job: "+e->name+"; add rules and triggers on top",Effect::Show);
 }
 Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     (void)now;
@@ -346,6 +756,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         const std::string& name=w[1];
         if(w.size()!=2||name.size()>48||name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos)return result(refuse("a draft's name is a-z, 0-9, _ and -"));
         Result r=done("opening jobs/"+name+".dsjob.json",Effect::OpenFile);r.file=name;return result(r);}
+    if(v=="story")return result(storyEdit(w));
     if(!active_)return result(refuse("no draft open: start a new job (edit new)"));
     if(v=="show"){shown_=true;return result(done("shown",Effect::Show));}
     if(v=="hide"){hide();return result(done("hidden (F7 shows it again)",Effect::Hide));}
@@ -378,6 +789,11 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         remember();
         if(draft_.author){jobs::Fork f;f.id=draft_.id;f.version=draft_.version;f.author=*draft_.author;draft_.forkedFrom=f;}
         draft_.id.clear();draft_.version=1;draft_.author.reset();++draftSerial_;changed();return result(done("your own copy: publishing makes a new job"));}
+    // A story job's start and end are its catalogue entry's own: no line, start, finish or checkpoints of its own to place.
+#ifndef MUTANT_STRANDBOX_STORY_PLACES
+    if(draft_.story)for(const char* b:{"rec","line","width","grace","follow","start","finish","finishhere","cp","cphere","cpmove","cplater"})
+        if(v==b)return result(refuse("a story job's start and end are the story entry's own"));
+#endif
     // ---- Line ----
     if(v=="rec"){
         const std::string what=w.size()>1?w[1]:"";
@@ -447,7 +863,16 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         if(later?i+1>=draft_.checkpoints.size():i==0)return result(refuse(later?"it is already the last":"it is already the first"));
         remember();std::swap(draft_.checkpoints[i],draft_.checkpoints[later?i+1:i-1]);changed();
         return result(done("checkpoint "+std::to_string(*x)+" is now "+std::to_string(later?*x+1:*x-1)));}
+    if(v=="cpname"){
+        auto x=n(1);if(!x||*x<0||w.size()<2)return result(refuse("which checkpoint"));
+        std::optional<size_t> i=*x?std::optional<size_t>(size_t(*x-1)):nearestCheckpoint(h);
+        if(!i||*i>=draft_.checkpoints.size())return result(refuse("there is no such checkpoint"));
+        const std::string t=rest(w,2);if(!printable(t,jobs::NameMax,true))return result(refuse("a name is at most 48 printable characters"));
+        remember();auto& c=draft_.checkpoints[*i];c.name=t.empty()?"CP "+std::to_string(*i+1):t;changed();
+        return result(done("checkpoint "+std::to_string(*i+1)+" ("+c.id+") is named \""+c.name+"\""));}
     // ---- Areas ----
+    if(v=="poly")return result(polyEdit(w,h));
+    if(v=="band")return result(bandEdit(w,h));
     if(v=="area"){auto r=n(1);if(!r||*r<2||*r>int64_t(jobs::CircleMax))return result(refuse("a circle's radius is 2 to 500 m"));
         if(auto no=unplaced(h);!no.empty())return result(refuse(no));
         if(draft_.areas.size()>=jobs::AreasMax)return result(refuse("at most 64 areas"));
@@ -462,37 +887,24 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     if(v=="boss"||v=="mule"){
         // boss KIND WHEN WHICH SECONDS [AT]; mule COUNT WHEN WHICH SECONDS [AT]. AT: 0 here, N checkpoint N.
         auto k=n(1);if(!k)return result(refuse(v=="boss"?"which boss":"how many MULEs"));
-        jobs::Action a;
-        if(v=="boss"){if(*k<0||*k>=int64_t(BossKinds))return result(refuse("the boss is 0 to 6"));
-            if(auto no=bossUnavailable(unsigned(*k));!no.empty())return result(refuse(std::string(bossName(unsigned(*k)))+" boss trap: "+no));
-            a.kind=jobs::ActionKind::BossTrap;a.boss=bossName(unsigned(*k));}
-        else{if(*k<1||*k>int64_t(jobs::MuleTrapMax))return result(refuse("a MULE trap has 1 to 8 MULEs"));a.kind=jobs::ActionKind::MuleTrap;a.count=unsigned(*k);}
-        const int64_t at=n(5).value_or(0);
-        if(at==0){if(auto no=unplaced(h);!no.empty())return result(refuse(no));a.at=h.at;}
-        else if(at>0&&size_t(at)<=draft_.checkpoints.size())a.at=draft_.checkpoints[size_t(at-1)].at;
-        else return result(refuse("there is no checkpoint "+std::to_string(at)));
-        a.where=jobs::Where::Self;
-        jobs::Trigger t;t.actions.push_back(a);return result(trigger(t,w,2,h));}
+        std::string why;auto a=v=="boss"?makeBoss(*k,n(5).value_or(0),h,why):makeMule(*k,n(5).value_or(0),h,why);
+        if(!a)return result(refuse(why));
+        jobs::Trigger t;t.actions.push_back(*a);return result(trigger(t,w,2,h));}
     if(v=="spawn"){
         // spawn KIND COUNT BEHAVIOUR SPREAD WHEN WHICH SECONDS [AT]: KIND the registry's index, BEHAVIOUR 0 hold, 1 roam,
         // 2 toward, SPREAD 0 the kind's own; AT 0 here, N checkpoint N.
         auto k=n(1),c=n(2),b=n(3),r=n(4);
-        if(!k||*k<0||*k>=int64_t(spawnKinds()))return result(refuse("which kind (0 to "+std::to_string(spawnKinds()-1)+")"));
-        const auto* info=spawnkinds::at(size_t(*k));
-        if(auto no=spawnUnavailable(size_t(*k));!no.empty())return result(refuse(std::string(info->name)+": not available: "+no));
-        const int64_t most=int64_t(std::min(spawnkinds::CountMax,info->limit));   // the kind's own ceiling (a ghost 1, gazers 256)
-        if(!c||*c<1||*c>most)return result(refuse(std::string("a spawn of ")+info->name+" has 1 to "+std::to_string(most)));
-        if(!b||*b<0||*b>2||!spawnkinds::allows(*info,spawnkinds::Behaviour(*b)))return result(refuse(std::string(info->name)+" cannot "+(b&&*b>=0&&*b<=2?spawnkinds::behaviourName(spawnkinds::Behaviour(*b)):"do that")));
-        if(!r||*r<0||*r>int64_t(spawnkinds::SpreadMax))return result(refuse("the spread is 0 to 500 m"));
-        jobs::Action a;a.kind=jobs::ActionKind::Spawn;a.spawn=info->name;a.count=unsigned(*c);a.behaviour=spawnkinds::Behaviour(*b);
-        a.spread=*r?unsigned(*r):unsigned(info->spread);
-        if(a.spawn=="btarea"&&a.spread<10)return result(refuse("a BT area's radius (spread) is 10 to 500 m"));
-        const int64_t at=n(8).value_or(0);
-        if(at==0){if(auto no=unplaced(h);!no.empty())return result(refuse(no));a.at=h.at;}
-        else if(at>0&&size_t(at)<=draft_.checkpoints.size())a.at=draft_.checkpoints[size_t(at-1)].at;
-        else return result(refuse("there is no checkpoint "+std::to_string(at)));
-        a.where=jobs::Where::Self;
-        jobs::Trigger t;t.actions.push_back(a);return result(trigger(t,w,5,h));}
+        if(!k||!c||!b||!r)return result(refuse("spawn KIND COUNT BEHAVIOUR SPREAD WHEN WHICH SECONDS [AT]"));
+        std::string why;auto a=makeSpawn(*k,*c,*b,*r,n(8).value_or(0),h,why);
+        if(!a)return result(refuse(why));
+        jobs::Trigger t;t.actions.push_back(*a);return result(trigger(t,w,5,h));}
+    if(v=="arena"){
+        // arena REPLAY WHEN WHICH SECONDS: a Boss Battle replay in the private room, the temporary fallback.
+        auto k=n(1);if(!k)return result(refuse("which replay"));
+        std::string why;auto a=makeArena(*k,why);if(!a)return result(refuse(why));
+        jobs::Trigger t;t.actions.push_back(*a);Result r=trigger(t,w,2,h);
+        if(r.ok)r.line+=" (a fallback: needs job_arena_fallback on in the config and the server's job_fallback)";
+        return result(r);}
     if(v=="message"){
         if(w.size()<5)return result(refuse("message WHEN WHICH SECONDS TEXT"));
         const std::string t=rest(w,4);if(!printable(t,jobs::MessageMax,false))return result(refuse("a message is 1 to 120 printable characters"));
@@ -533,9 +945,9 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         auto x=n(1);if(!x||*x<0||size_t(*x)>draft_.triggers.size()||draft_.triggers.empty())return result(refuse("there is no such trigger"));
         if(!managed_)return result(refuse("this job has its own stages: edit its objectives in the document"));
         size_t i=draft_.triggers.size();
-        if(*x)i=size_t(*x-1);else for(size_t k=0;k<draft_.triggers.size();++k)for(auto& a:draft_.triggers[k].actions)if(a.kind==jobs::ActionKind::Spawn||a.kind==jobs::ActionKind::BossTrap)i=k;
-        bool trap=false;if(i<draft_.triggers.size())for(auto& a:draft_.triggers[i].actions)trap|=a.kind==jobs::ActionKind::Spawn||(a.kind==jobs::ActionKind::BossTrap&&jobs::trapRuns(a.boss));
-        if(!trap)return result(refuse("that trigger has no spawn or boss trap"));
+        if(*x)i=size_t(*x-1);else for(size_t k=0;k<draft_.triggers.size();++k)for(auto& a:draft_.triggers[k].actions)if(a.kind==jobs::ActionKind::Spawn||a.kind==jobs::ActionKind::BossTrap||a.kind==jobs::ActionKind::Arena)i=k;
+        bool trap=false;if(i<draft_.triggers.size())for(auto& a:draft_.triggers[i].actions)trap|=a.kind==jobs::ActionKind::Spawn||a.kind==jobs::ActionKind::Arena||(a.kind==jobs::ActionKind::BossTrap&&jobs::trapRuns(a.boss));
+        if(!trap)return result(refuse("that trigger has no spawn, boss trap or arena"));
         const std::string id=draft_.triggers[i].id;auto& obj=draft_.stages[0].objectives;
         remember();
         for(size_t k=0;k<obj.size();++k)if(obj[k].kind==jobs::ObjectiveKind::Defeat&&obj[k].trigger==id){obj.erase(obj.begin()+long(k));changed();return result(done(id+": no longer needed to finish"));}
@@ -552,6 +964,10 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     if(v=="trigdel"){auto x=n(1);if(!x||*x<0||size_t(*x)>draft_.triggers.size()||draft_.triggers.empty())return result(refuse("there is no such trigger"));
         const size_t i=*x?size_t(*x-1):draft_.triggers.size()-1;remember();const std::string id=draft_.triggers[i].id;
         draft_.triggers.erase(draft_.triggers.begin()+long(i));changed();return result(done("trigger "+id+" deleted"));}
+    if(v=="trigwho"||v=="trigevery"||v=="trigwhen")return result(triggerEdit(v,w,h));
+    if(v=="actadd"||v=="actdel"||v=="actwhere")return result(actionEdit(v,w,h));
+    if(v=="stageadd"||v=="stagedel"||v=="stageany"||v=="finishhere")return result(stageEdit(v,w,h));
+    if(v=="obj"||v=="objdel")return result(objectiveEdit(v,w));
     // ---- Rules ----
     if(v=="rule"){
         // rule ROW ON VALUE PENALTY: ON 0 off, 1 warn, 2 fail, 3 penalty
@@ -592,6 +1008,7 @@ bool Editor::load(const std::string& text,std::string* why){
     else j=jobs::parse(text,&w);
     if(!j){if(why)*why=w;return false;}
     if(recording_){recording_=false;raw_.clear();}
+    placing_=false;corners_.clear();
     draft_=*j;undo_.clear();dry_=false;++draftSerial_;
     if(draft_.id.rfind("local-",0)==0)draft_.id.clear();
     // Managed: one stage of the editor's own shape (reach every checkpoint in order, follow the line).
@@ -618,6 +1035,12 @@ std::string Editor::rowLine(size_t page,size_t r) const {
     std::string l="edit "+x.verb;
     if(x.verb=="open"&&x.params.size()==1){const int64_t i=x.params[0].value;
         if(i<1||size_t(i)>drafts_.size())return {};return l+" "+drafts_[size_t(i-1)];}
+    if(x.verb=="story"&&x.params.size()==1){const int64_t i=x.params[0].value;const auto& e=storyEntries();
+        if(i<1||size_t(i)>e.size())return {};return l+" "+e[size_t(i-1)].id;}
+    if(x.verb=="obj reach"&&x.params.size()==5){   // the picker's checkpoints FROM to TO, as a list
+        const int64_t from=x.params[3].value,to=x.params[4].value;if(to<from)return {};
+        for(size_t k=0;k<3;++k)l+=" "+std::to_string(x.params[k].value);
+        for(int64_t c=from;c<=to;++c)l+=" "+std::to_string(c);return l;}
     if(x.verb.rfind("rule ",0)==0){   // the value slot is unused for most rules
         for(auto& p:x.params)l+=" "+std::to_string(p.value);return l;}
     // A trap "here" puts AT 0 last; "at a checkpoint" has it as its last picker.
@@ -691,7 +1114,9 @@ std::string Editor::status() const {
     if(recording_)s+=" | recording "+metres(recorded());
     else if(j.line)s+=" | line "+metres(route::length(j.line->decoded));
     s+=std::string(" | tier ")+jobs::tierName(jobs::tier(j));
-    if(!managed_)s+=" | its own stages";
+    if(j.story)s+=" | story "+j.contentRef.entry;
+    else if(!managed_)s+=" | its own stages";
+    if(placing_)s+=" | polygon "+std::to_string(corners_.size())+" corners";
     return s;
 }
 std::string Editor::body(const Here& h) const {
@@ -720,6 +1145,11 @@ std::string Editor::body(const Here& h) const {
                 else if(p.name=="value"&&x.verb=="spawnopt"&&x.params.size()==3){const auto v=optionValue(x.params[1].value,p.value);
                     b+=p.value<0?" (its default)":v.empty()?" (not a value of this option)":" "+v;}
                 else if(p.name=="mode"&&x.verb=="pathmode")b+=std::string(" ")+jobs::pathModeName(jobs::PathMode(std::clamp<int64_t>(p.value,0,2)));
+                else if(p.name=="who")b+=std::string(" ")+whoName(unsigned(std::clamp<int64_t>(p.value,0,3)));
+                else if(p.name=="where")b+=std::string(" ")+whereName(unsigned(std::clamp<int64_t>(p.value,0,2)));
+                else if(p.name=="replay"){b+=" "+arenaName(unsigned(p.value));const auto no=arenaUnavailable(unsigned(p.value));if(!no.empty())b+=" (not available: "+no+")";}
+                else if(p.name=="entry"){const auto& e=storyEntries();
+                    if(p.value>=1&&size_t(p.value)<=e.size()){const auto& y=e[size_t(p.value-1)];b+=" "+y.name+(y.verified?std::string():" (not available: "+y.why+")");}}
                 else if(p.name=="on")b+=std::string(" ")+RuleOn[std::clamp<int64_t>(p.value,0,3)];
                 else if(p.name=="modes")b+=p.value==0?" convoy":p.value==1?" race":p.value==2?" both":p.value==3?" race, hostile":" all three";
                 else if(p.name=="draft")b+=p.value>=1&&size_t(p.value)<=drafts_.size()?" "+drafts_[size_t(p.value-1)]:" (none saved)";
@@ -739,13 +1169,30 @@ std::string Editor::body(const Here& h) const {
         case Page::Points:{b+="Start r"+std::to_string(j.start.radius)+away(j.start.at);
             for(size_t i=0;i<j.checkpoints.size()&&i<3;++i)b+=" | "+std::to_string(i+1)+" "+j.checkpoints[i].name+away(j.checkpoints[i].at);
             if(j.checkpoints.size()>3)b+=" | ...";b+="\n";break;}
-        case Page::Areas:{b+=std::to_string(j.areas.size())+" areas";for(size_t i=0;i<j.areas.size()&&i<3;++i)b+=" | "+std::to_string(i+1)+" "+j.areas[i].id+" r"+std::to_string(j.areas[i].radius)+away(j.areas[i].at);b+="\n";break;}
+        case Page::Areas:{b+=std::to_string(j.areas.size())+" areas";
+            for(size_t i=0;i<j.areas.size()&&i<3;++i){const auto& a=j.areas[i];b+=" | "+std::to_string(i+1)+" "+a.id;
+                if(a.circle)b+=" r"+std::to_string(a.radius)+away(a.at);
+                else b+=" polygon "+std::to_string(a.corners.size())+" corners"+(a.band?", y "+number1(a.low)+" to "+number1(a.high):std::string());}
+            b+="\n";
+            if(placing_)b+="Placing a polygon: "+std::to_string(corners_.size())+" corners so far (3 to 32), then close it\n";
+            break;}
         case Page::Traps:case Page::Triggers:{
             b+=std::to_string(j.triggers.size())+" triggers";
-            for(size_t i=j.triggers.size()>3?j.triggers.size()-3:0;i<j.triggers.size();++i){auto& t=j.triggers[i];b+=" | "+t.id+" "+(t.when.ref.empty()?"":t.when.ref+" ")+jobs::actionName(t.actions.front().kind);}
+            for(size_t i=j.triggers.size()>3?j.triggers.size()-3:0;i<j.triggers.size();++i){auto& t=j.triggers[i];b+=" | "+std::to_string(i+1)+" "+t.id+" "+(t.when.ref.empty()?"":t.when.ref+" ")+jobs::actionName(t.actions.front().kind);
+                if(t.actions.size()>1)b+=" +"+std::to_string(t.actions.size()-1);
+                if(t.who!=jobs::Who::First)b+=std::string(" ")+whoName(unsigned(t.who));
+                if(!t.once)b+=" every "+std::to_string(t.every)+"s";}
             b+="\n";break;}
         case Page::Rules:{b+="Hostile race: shove "+std::string(!j.pvp||j.pvp->shove?"on":"off")+", battery drain "+(j.pvp&&j.pvp->battery?"on":"off")+", never between friends\n";std::string r;for(auto& x:j.restrictions){if(!r.empty())r+=", ";r+=std::string(jobs::ruleName(x.rule))+" "+RuleOn[size_t(x.on)+1];}
             b+=(r.empty()?std::string("No rules"):r)+"\n";break;}
+        case Page::Stages:{b+=std::to_string(j.stages.size())+" stages"+(managed_?" (Strandbox's own)":" (yours)");
+            for(size_t i=0;i<j.stages.size()&&i<3;++i)b+=" | "+std::to_string(i+1)+" "+j.stages[i].id+" "+std::to_string(j.stages[i].objectives.size())+" objectives"+(j.stages[i].any?", any":"");
+            b+="\n";break;}
+        case Page::Actions:{b+="Actions of the last triggers";
+            for(size_t i=j.triggers.size()>3?j.triggers.size()-3:0;i<j.triggers.size();++i){auto& t=j.triggers[i];b+=" | "+std::to_string(i+1)+" "+t.id+":";
+                for(size_t k=0;k<t.actions.size();++k)b+=std::string(k?",":"")+" "+jobs::actionName(t.actions[k].kind);}
+            b+="\n";break;}
+        case Page::Story:b+=j.story?"A story job: "+j.contentRef.entry+"\n":std::string("The game's own content as a job; the entry replaces the draft\n");break;
         case Page::DryRun:b+=dry_?"A dry run is under way\n":"Runs the draft alone: at the start, a 5 s countdown\n";break;
         case Page::Share:b+=std::string(valid()?"Ready to save, copy and publish":"Fix the problems below first")+"\n";break;}
     }
@@ -761,7 +1208,11 @@ std::vector<Mark> Editor::marks(const Here& h) const {
     v.push_back({draft_.start.at,"Start"});
     if(draft_.finish)v.push_back({draft_.finish->at,"Finish"});
     for(auto& c:draft_.checkpoints)v.push_back({c.at,c.name.empty()?c.id:c.name});
-    for(auto& a:draft_.areas)if(a.circle)v.push_back({a.at,"Area "+a.id});
+    for(auto& a:draft_.areas){
+        if(a.circle)v.push_back({a.at,"Area "+a.id});
+        else for(size_t k=0;k<a.corners.size();++k){jobs::Point p;p.x=a.corners[k][0];p.z=a.corners[k][1];p.y=a.band?(a.low+a.high)/2:h.known?h.at.y:draft_.start.at.y;
+            v.push_back({p,a.id+" corner "+std::to_string(k+1)});}}
+    for(size_t k=0;k<corners_.size();++k){jobs::Point p;p.x=corners_[k][0];p.z=corners_[k][1];p.y=h.known?h.at.y:draft_.start.at.y;v.push_back({p,"Corner "+std::to_string(k+1)});}
     for(auto& t:draft_.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::BossTrap||a.kind==jobs::ActionKind::MuleTrap||a.kind==jobs::ActionKind::Spawn)v.push_back({a.at,"Trap "+t.id});
     for(auto& p:draft_.paths)if(!p.decoded.empty())v.push_back({p.decoded.front(),"Route "+p.id});
     if(recording_&&!raw_.empty())v.push_back({raw_.back(),"Recording"});

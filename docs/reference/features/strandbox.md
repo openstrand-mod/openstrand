@@ -20,13 +20,13 @@ through the command path and a test driver writes the same ones.
   back.
 - **Pages:** Job (name, description, modes, team size, open a saved draft or a server job, fork, undo, close), Line
   (record, stop, undo the last 50 m, clear; corridor width, must follow, grace, finish radius), Points (start,
-  checkpoints, move, reorder, delete), Areas (circles), Traps (a catcher boss trap or a MULE trap here or at a
+  checkpoints, move, reorder, rename, delete), Areas (circles; polygons corner by corner with a height band), Traps (a catcher boss trap or a MULE trap here or at a
   checkpoint, fired on entering or leaving an area, a checkpoint, after N s, down or caught; the boss a catcher, an
   octopus, a quad, the whale or the titan; a spawn trap of any [spawn registry](spawn-registry.md) kind, count,
-  behaviour and spread, its refused kinds shown with their reason), Triggers (a message, timefall), Rules (no vehicles, time limit, cases, no
+  behaviour and spread, its refused kinds shown with their reason; an arena), Triggers (a message, timefall, who, once or every N s, the condition), Rules (no vehicles, time limit, cases, no
   death, never down, not caught, no fast travel: off, warn, fail or penalty; allowed hostile actions: shove and
   battery drain, with team friendly fire off; the unreadable rules listed with why), Dry run, Share (save, publish,
-  copy). Modes include convoy, race, both, race and hostile, or all three.
+  copy), Stages (stages and their objectives), Actions (several to a trigger), Story (a catalogue entry as a job). Modes include convoy, race, both, race and hostile, or all three.
 - **Keys:** as the debug menu: arrows or the D-pad, **Enter** (A), **Esc** (B); text rows take typed characters. While
   a draft is open, **K** records its line instead of a route challenge, and its places (start, finish, checkpoints,
   areas, traps, the nearest 16) are HUD markers.
@@ -45,7 +45,7 @@ through the command path and a test driver writes the same ones.
 
 ## Status and tests
 
-`mod_status` has `strandbox` (shown, page, level, counts, valid, errors, digest, dry run, the last edits). The lab
+`mod_status` has `strandbox` (shown, page, level, counts including polygons and stages, a polygon being placed, managed or story, valid, errors, digest, dry run, the last edits). The lab
 read `jobdoc` (puppet.cargo, stamped; `puppet_probe`; refused in a release build) prints the open draft as one `JOBDOC
 {json}` line: `open` (false and nothing else when no draft is open), `name`, `id`, `valid`, `errors`, `format` (the
 document's own), `digest` (the rules digest of the document read back; `null` when it cannot be read), `tier`, and

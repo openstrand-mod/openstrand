@@ -24,10 +24,10 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | Part | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
 | [Story mode](#story-mode) | 12 | 0 | 1 | 4 | 1 | 18 |
-| [Post-story mode](#post-story-mode) | 17 | 1 | 7 | 2 | 1 | 28 |
+| [Post-story mode](#post-story-mode) | 18 | 0 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
 | [Foundation](#foundation) | 30 | 6 | 4 | 3 | 1 | 44 |
-| All | 106 | 7 | 15 | 10 | 4 | 142 |
+| All | 107 | 6 | 15 | 10 | 4 | 142 |
 
 ## Story mode
 
@@ -130,6 +130,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors; co-op traps (`games`, shared life, cleared, position sync)** (id `convoy-traps`): Experimental; needs two PCs. [status](../STATUS.md#convoy-traps) · [record](VERIFICATION.md#jobs)
   - Task: Beat a convoy's MULE trap in a real fight and check every member's game counts it beaten (the registry counted owned members, not their life; unknown).
   - Test: Setup: two players on one group server with enemies on, a job with a MULE trap queued in convoy mode. Do: spring the trap and put every MULE down in a real fight. Expect: both games show the trap cleared by the convoy.
+- **Strandbox: the in-game job editor, with dry runs (`strandbox`)** (id `strandbox-editor`): Experimental; needs no game. [status](../STATUS.md#strandbox-editor) · [record](VERIFICATION.md#strandbox)
+  - Task: Run the editor parts built on 2026-11-29 in the game (they ran only without it): a polygon placed corner by corner with a height band, a renamed checkpoint, a trigger's `who` and `every` with a second action, a second stage, the arena fallback and a story job made from the catalogue.
+  - Test: Setup: a test copy with `strandbox` and `job_arena_fallback` on, standing on open ground. Do: open Strandbox (F6), **New job here**. On **Areas** choose **Polygon: start placing corners**, walk to four places and choose **Polygon: add a corner here** at each, then **Polygon: close it** with a band of 15; on **Points** drop a checkpoint and rename it; on **Triggers** make a message trigger, set it to **team** and **every** 20 s; on **Actions** add timefall to it; on **Stages** add a stage and a reach objective for the checkpoint; on **Traps** add an arena (the first catcher) at 30 s; on **Dry run** run the draft. Then on **Story** make a story job of the first catcher entry and dry-run it. Expect: the HUD shows the polygon's corners, the draft stays valid after every edit, the message repeats every 20 s in the dry run, the arena takes the porter to the private room and back, and the story job starts the Boss Battle replay.
 - **Strandbox's own key, **F6**, without the debug menu (`strandbox_key`; the launcher's publishing setting)** (id `strandbox-key`): In development; needs the game. [status](../STATUS.md#strandbox-key) · [record](VERIFICATION.md#strandbox)
   - Task: Open and hide Strandbox with **F6** in a real game without test mode or the debug menu (tested without the game only).
   - Test: Setup: **Settings**, turn on **Publish jobs from Strandbox on group servers (opt-in)**; join a group server that allows jobs. Do: in the world press **F6**, then **F6** again. Expect: Strandbox opens with the last or a new draft, then hides.
@@ -151,12 +154,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Trap options for spawn and boss traps: hold, route, follow, alert and calm, lifetime, waves, life, weapon, speed, abandon distance (`spawn` options, job format 3, Strandbox)** (id `trap-options`): Experimental; needs the game. [status](../STATUS.md#trap-options) · [record](VERIFICATION.md#trap-options)
   - Task: Check the `mercy` option on a real catch (it acts only on a catch and was not checked live).
   - Test: Developer test, lab build, one copy: spawn a catching enemy with `mercy` set and let it catch the porter. Expect: the catch ends as the option says.
-
-<a id="post-story-build"></a>
-### Build
-
-- **Strandbox: the in-game job editor, with dry runs (`strandbox`)** (id `strandbox-editor`): Experimental; needs no game. [status](../STATUS.md#strandbox-editor) · [record](VERIFICATION.md#strandbox)
-  - Task: Build the editor parts not done: polygons and height bands, renaming checkpoints, a trigger's `who` and `every` and several actions per trigger, stages beyond the managed one, the arena fallback and the story catalogue in the editor.
 
 <a id="post-story-research"></a>
 ### Research

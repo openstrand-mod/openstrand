@@ -10,6 +10,9 @@ real openstrand-server: the real mod (fake.so) with `strandbox`.
   draft on the telop, F6 again hides it, a third press shows it again.
 - gate: Bob has jobs but not strandbox: there is no Strandbox in his debug menu, F6 does nothing and an edit line is
   refused.
+- shapes: Gus places a polygon corner by corner with a height band, renames a checkpoint, gives a trigger who and every and a
+  second action, adds a second stage with an objective and an arena trap, and makes a story job (and is refused a line on it
+  and an unverified entry).
 - The mutant builds fake-strandbox-ungated.so (the editor whatever the config says) must fail the gate and
   fake-strandbox-key-menu.so (the key only beside the debug menu) the key.
 
@@ -189,7 +192,49 @@ def gate(library,world_):
             if before is None:os.environ.pop('XDG_STATE_HOME',None)
             else:os.environ['XDG_STATE_HOME']=before
 
-PROPERTIES=dict(editor=editor,key=key,gate=gate)
+def shapes(library,world_):
+    """The editor's later parts through the job command file: a polygon placed corner by corner with a height band, a renamed
+    checkpoint, a trigger's who and every, a second action, a second stage with objectives, an arena trap, a story job."""
+    global world;world=world_
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);srv,port,relay,call=server(root)
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            os.environ['XDG_STATE_HOME']=str(root/'state-Gus')
+            g=Game(folder,library,'Gus',(0,0,5),4,0,relay,{'virtual_pad':True,'jobs':True,'strandbox':True});games.append(g)
+            oracle(run(games,4,lambda:sb(g)['on']),('Strandbox not on',sb(g)))
+            edit(games,g,'new',lambda:sb(g)['active'])
+            g.place((40,0,5));run(games,0.1);edit(games,g,'cp 6')
+            edit(games,g,'cpname 1 The gate')
+            edit(games,g,'poly start')
+            for pos in ((10,10,5),(50,10,5),(50,50,5)):
+                g.place(pos);run(games,2);edit(games,g,'poly corner',lambda:sb(g)['corners']>0)
+            oracle(sb(g)['placing'] and sb(g)['corners']==3,('three corners placed',sb(g)))
+            g.place((30,30,20));run(games,2);edit(games,g,'poly close 15',lambda:not sb(g)['placing'])
+            s=sb(g);oracle(s['polygons']==1 and s['areas']==1 and s['valid'],('the polygon',s))
+            edit(games,g,'message 0 1 30 In the yard')
+            edit(games,g,'trigwho 1 1');edit(games,g,'trigevery 1 20')
+            edit(games,g,'actadd rain 1 60')
+            s=sb(g);oracle(s['valid'] and s['triggers']==1,('who, every and a second action',s))
+            edit(games,g,'stageadd')
+            s=sb(g);oracle(not s['managed'] and s['stages']==2 and not s['valid'],('a second stage',s))
+            edit(games,g,'obj reach 2 1 0 1')
+            edit(games,g,'arena 287 3 0 30')
+            s=sb(g);oracle(s['valid'] and s['stages']==2 and s['triggers']==2 and s['tier']=='boss',('objectives and an arena',s))
+            digest=s['digest'];oracle(len(digest)==32,s)
+            edit(games,g,'story boss-octopus',lambda:sb(g)['story'])
+            s=sb(g);oracle(s['story'] and s['valid'] and s['digest']!=digest and s['line_points']==0,('a story job',s))
+            edit(games,g,'rec start')
+            oracle(any('refused' in l and "story entry" in l for l in sb(g)['log']),('a story job takes no line',sb(g)['log']))
+            edit(games,g,'story boss-cliff2')
+            oracle(any('not verified' in l for l in sb(g)['log']) and sb(g)['story'],('an unverified entry refused',sb(g)['log']))
+        finally:
+            for k in games:k.close()
+            stop(srv)
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
+PROPERTIES=dict(editor=editor,key=key,gate=gate,shapes=shapes)
 world=None
 if __name__=='__main__':
     w=str(Path(sys.argv[1]).resolve())

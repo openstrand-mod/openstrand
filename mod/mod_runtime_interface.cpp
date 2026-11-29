@@ -661,6 +661,8 @@ namespace mod_runtime {
          <<",\"name\":\""<<routeJson(j.name)<<"\",\"id\":\""<<routeJson(j.id)<<"\",\"recording\":"<<(e.recording()?"true":"false")<<",\"samples\":"<<e.samples()
          <<",\"line_points\":"<<(j.line?j.line->decoded.size():0)<<",\"line_m\":"<<long(std::lround(j.line?mod::route::length(j.line->decoded):0.0))
          <<",\"checkpoints\":"<<j.checkpoints.size()<<",\"areas\":"<<j.areas.size()<<",\"triggers\":"<<j.triggers.size()<<",\"rules\":"<<j.restrictions.size()
+         <<",\"polygons\":"<<std::count_if(j.areas.begin(),j.areas.end(),[](const mod::jobs::Area& x){return !x.circle;})<<",\"placing\":"<<(e.placing()?"true":"false")<<",\"corners\":"<<e.corners().size()<<",\"stages\":"<<j.stages.size()
+         <<",\"managed\":"<<(e.managed()?"true":"false")<<",\"story\":"<<(j.story?"true":"false")
          <<",\"valid\":"<<(e.valid()?"true":"false")<<",\"errors\":"<<list(e.errors(),4)<<",\"digest\":\""<<digest<<"\",\"tier\":\""<<mod::jobs::tierName(mod::jobs::tier(j))<<"\""
          <<",\"dry_run\":"<<(editorDry?"true":"false")<<",\"edits\":"<<e.edits()<<",\"refused\":"<<e.refused()<<",\"marks\":"<<(e.active()?e.marks(editorHere()).size():0)<<",\"log\":"<<list(log,4)<<"}";
         return o.str();}

@@ -149,9 +149,9 @@
  ],
  "summary": {
   "Live-proven": 74,
-  "Built not live": 63,
-  "Designed": 26,
-  "Not started": 38,
+  "Built not live": 66,
+  "Designed": 25,
+  "Not started": 36,
   "Needs research": 31
  },
  "items": [
@@ -866,8 +866,8 @@
    "id": "SB-PLACE-022",
    "area": "Placing and editing",
    "behaviour": "Checkpoints and other items can be renamed with typed text.",
-   "status": "Not started",
-   "evidence": "listed as not done in docs/players/strandbox.md#limits",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#points-and-areas (`cpname`); game-free tests; fake world",
    "value": 1,
    "size": "S",
    "deps": [
@@ -4356,7 +4356,7 @@
    "area": "Triggers and logic",
    "behaviour": "Polygon areas with a height band.",
    "status": "Built not live",
-   "evidence": "jobs.md#interfaces-as-built (format and runner; no Strandbox rows)",
+   "evidence": "docs/players/strandbox.md#points-and-areas (`poly`, `band`); game-free tests; fake world",
    "value": 1,
    "size": "M",
    "deps": [
@@ -4470,7 +4470,7 @@
    "area": "Triggers and logic",
    "behaviour": "A trigger repeats every N s (`every`).",
    "status": "Built not live",
-   "evidence": "jobs.md#interfaces-as-built (format; no Strandbox row)",
+   "evidence": "docs/players/strandbox.md#traps-and-triggers (`trigevery`); game-free tests; fake world",
    "value": 2,
    "size": "S",
    "deps": [
@@ -4508,7 +4508,7 @@
    "area": "Triggers and logic",
    "behaviour": "A trigger fires at a stage's start or end.",
    "status": "Built not live",
-   "evidence": "jobs.md#interfaces-as-built (format; Strandbox has one managed stage)",
+   "evidence": "docs/players/strandbox.md#traps-and-triggers (stage conditions); game-free tests",
    "value": 2,
    "size": "S",
    "deps": [
@@ -4587,7 +4587,7 @@
    "area": "Triggers and logic",
    "behaviour": "A trigger fires when carried cases fall below N.",
    "status": "Built not live",
-   "evidence": "jobs.md#interfaces-as-built (format; no Strandbox row)",
+   "evidence": "docs/players/strandbox.md#traps-and-triggers (cases below); game-free tests",
    "value": 1,
    "size": "S",
    "deps": [
@@ -4644,7 +4644,7 @@
    "area": "Triggers and logic",
    "behaviour": "Who sets a trigger off: the first runner, each runner, all runners inside, the team.",
    "status": "Built not live",
-   "evidence": "jobs.md#triggers-and-actions (format; Strandbox writes first only)",
+   "evidence": "docs/players/strandbox.md#traps-and-triggers (`trigwho`); game-free tests; fake world",
    "value": 2,
    "size": "M",
    "deps": [
@@ -4661,7 +4661,7 @@
    "area": "Triggers and logic",
    "behaviour": "A trigger runs several actions in order (spawn two kinds, then a message).",
    "status": "Built not live",
-   "evidence": "jobs.md#interfaces-as-built (1..8 actions; Strandbox makes one)",
+   "evidence": "docs/players/strandbox.md#traps-and-triggers (`actadd`, `actdel`); game-free tests; fake world",
    "value": 3,
    "size": "S",
    "deps": [],
@@ -4697,8 +4697,8 @@
    "id": "SB-TRIG-012",
    "area": "Triggers and logic",
    "behaviour": "Several stages, each with its own objectives, made in Strandbox.",
-   "status": "Not started",
-   "evidence": "format has 1..32 stages; Strandbox keeps one managed stage",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#stages (`stageadd`, `obj`); game-free tests; fake world",
    "value": 3,
    "size": "M",
    "deps": [],
@@ -4834,7 +4834,7 @@
    "area": "Triggers and logic",
    "behaviour": "Actions: message to the convoy, HUD marker for N s, succeed, fail, jump to a stage.",
    "status": "Built not live",
-   "evidence": "message: VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop); marker, succeed, fail and stage: format only",
+   "evidence": "message: VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop); marker, succeed, fail and stage: `actadd` (game-free tests)",
    "value": 2,
    "size": "S",
    "deps": [],
@@ -5793,8 +5793,8 @@
    "id": "SB-SHARE-017",
    "area": "Save, share and publish",
    "behaviour": "A story entry opened in Strandbox gets rules and triggers on top.",
-   "status": "Designed",
-   "evidence": "jobs.md#kind; jobs.md#4-the-editor-in-the-game (Catalogue page)",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md#story-jobs (`story`); game-free tests; fake world",
    "value": 2,
    "size": "M",
    "deps": [

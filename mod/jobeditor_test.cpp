@@ -267,6 +267,228 @@ int main(){
      assert(!x.apply("defeat 2",at(0,0)).ok);
      // The kind's own ceiling.
      r=x.apply("spawn "+std::to_string(mod::spawnkinds::indexOf("ghost"))+" 2 1 0 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("1 to 1")!=std::string::npos);}
-    std::puts("Strandbox: pages and pickers post the edit lines; edits keep a document the parser accepts or say why not; line, points, areas, traps, messages, rules, undo; the dry run finishes; the paste string has the same digest; unavailable bosses refused");
+    // ---- Polygons and height bands ----------------------------------------------------------------------------------------
+    {jobeditor::Editor x;assert(x.apply("new",at(0,0),1).ok);assert(x.apply("cp 10",at(100,0)).ok);
+     assert(!x.apply("poly corner",at(0,0)).ok&&!x.apply("poly close",at(0,0)).ok);   // none being placed
+     assert(x.apply("poly start",at(0,0)).ok&&x.placing()&&!x.apply("poly start",at(0,0)).ok);
+     assert(x.apply("poly corner",at(10,10)).ok&&!x.apply("poly corner",at(10,10)).ok);                     // the same place twice
+     assert(x.apply("poly corner",at(40,10)).ok&&x.corners().size()==2);
+     assert(!x.apply("poly close",at(0,0)).ok&&x.placing());                                                // two corners: not a polygon
+     assert(x.apply("poly corner",at(70,10)).ok);
+     {auto r=x.apply("poly close",at(0,0));assert(!r.ok&&r.line.find("in a line")!=std::string::npos&&x.placing());}   // all in a line
+     assert(x.apply("poly undo",at(0,0)).ok&&x.corners().size()==2);
+     assert(x.apply("poly corner",at(40,40.1),1).ok);                                                       // quantised to quarter metres
+     assert(x.corners().back()[1]==40);
+     {unsigned c=0;for(auto& m:x.marks(at(0,0)))c+=m.what.rfind("Corner",0)==0;assert(c==3);}                // the corners so far on the HUD
+     {auto h=at(5,5);h.settled=false;assert(!x.apply("poly corner",h).ok);}                                   // a falling porter takes no corner
+     {auto r=x.apply("poly close 30",at(5,5,100));assert(r.ok&&!x.placing()&&x.draft().areas.size()==1);}
+     {const auto& a=x.draft().areas[0];assert(!a.circle&&a.corners.size()==3&&a.band&&a.low==70&&a.high==130&&a.id=="a1");}
+     assert(x.valid()&&x.document().find("\"polygon\":[[10,10],[40,10],[40,40]]")!=std::string::npos&&x.document().find("\"y\":[70,130]")!=std::string::npos);
+     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&jobs::canonical(*j)==jobs::canonical(x.draft().stages.empty()?*j:*j)&&j->areas[0].corners.size()==3&&j->areas[0].band);}
+     // A trigger fires on the polygon; the height band moves with the porter's height and comes off.
+     assert(x.apply("message 0 1 30 Inside",at(0,0)).ok&&x.draft().triggers[0].when.ref=="a1");
+     assert(!x.apply("band 1 0",at(0,0,0)).ok||!x.draft().areas[0].band);
+     assert(x.apply("band 1 10",at(0,0,20)).ok&&x.draft().areas[0].low==10&&x.draft().areas[0].high==30);
+     assert(x.apply("band 0 0",at(0,0)).ok&&!x.draft().areas[0].band);                                      // the nearest polygon, band off
+     assert(!x.apply("band 1 0",at(0,0)).ok&&!x.apply("band 1 600",at(0,0)).ok&&!x.apply("band 2 5",at(0,0)).ok);
+     {auto h=at(0,0);h.settled=false;assert(!x.apply("band 1 10",h).ok);}
+     // Corner by corner: move, add after, delete.
+     assert(x.apply("poly move 1 3",at(60,60)).ok&&x.draft().areas[0].corners[2]==(std::array<double,2>{60,60}));
+     assert(x.apply("poly ins 1 1",at(25,-20)).ok&&x.draft().areas[0].corners.size()==4&&x.draft().areas[0].corners[1]==(std::array<double,2>{25,-20}));
+     assert(x.apply("poly del 1 2",at(0,0)).ok&&x.draft().areas[0].corners.size()==3);
+     assert(!x.apply("poly del 1 1",at(0,0)).ok&&x.draft().areas[0].corners.size()==3);                      // at least three corners
+     assert(!x.apply("poly move 1 4",at(60,60)).ok&&!x.apply("poly move 2 1",at(60,60)).ok);                // no such corner or polygon
+     assert(!x.apply("poly move 1 1",at(40,10)).ok);                                                         // onto its neighbour
+     assert(x.apply("poly move 0 1",at(0,0)).ok);                                                            // the nearest polygon
+     {jobeditor::Editor y;y.apply("new",at(0,0),1);y.apply("cp 10",at(50,0));y.apply("poly start",at(0,0));
+      y.apply("poly corner",at(0,0));y.apply("poly corner",at(40,40));y.apply("poly corner",at(40,0));y.apply("poly corner",at(0,40));
+      auto r=y.apply("poly close",at(0,0));assert(r.ok&&r.line.find("crosses itself")!=std::string::npos&&y.valid());   // a bow tie: allowed, with a note
+      assert(!y.apply("poly corner",at(0,0)).ok);}                                                          // nothing is being placed any more
+     // A circle has no height band; undo takes a closed polygon back; cancel drops the corners; 32 corners at most.
+     assert(x.apply("area 20",at(5,5)).ok&&!x.apply("band 2 10",at(0,0)).ok);
+     assert(x.apply("undo",at(0,0)).ok&&x.draft().areas.size()==1);
+     assert(x.apply("poly start",at(0,0)).ok&&x.apply("poly cancel",at(0,0)).ok&&!x.placing()&&x.corners().empty()&&!x.apply("poly cancel",at(0,0)).ok);
+     assert(x.apply("poly start",at(0,0)).ok);for(int i=0;i<32;++i)assert(x.apply("poly corner",at(i*3,(i%2)*5)).ok);
+     assert(!x.apply("poly corner",at(200,200)).ok);assert(x.apply("poly cancel",at(0,0)).ok);
+     // The nearest polygon by its centre; the telop's rows post the same lines.
+     while(x.level()>0)x.key(Key::Back,at(0,0),1);while(x.page()!=jobeditor::Page::Areas)x.key(Key::Down,at(0,0),1);
+     {bool close=false;for(size_t i=0;i<x.rows().size();++i)if(x.rows()[i].verb=="poly close"){close=true;assert(x.rowLine(size_t(jobeditor::Page::Areas),i)=="edit poly close 0");}assert(close);}
+     x.key(Key::Enter,at(0,0),1);assert(x.body(at(0,0)).find("polygon 3 corners")!=std::string::npos);}
+    // A polygon read from a document keeps its corners and band; the editor edits it.
+    {jobeditor::Editor x;std::string why;
+     const std::string doc=R"({"format":1,"name":"Poly","start":{"at":[0,0,0]},"checkpoints":[{"id":"c1","at":[50,0,0]}],"areas":[{"id":"a1","polygon":[[0,0],[20,0],[20,20],[0,20]],"y":[-5,25]}],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]})";
+     assert(x.load(doc,&why));assert(x.draft().areas[0].band&&x.draft().areas[0].corners.size()==4);
+     {auto r=x.apply("poly move 1 1",at(20,0));assert(!r.ok&&r.line.find("same place")!=std::string::npos);}   // onto its neighbour: an edge of no length
+     assert(x.apply("poly del 1 4",at(0,0)).ok&&x.draft().areas[0].corners.size()==3&&x.draft().areas[0].band);
+     assert(x.document().find("\"y\":[-5,25]")!=std::string::npos);
+     assert(x.marks(at(0,0)).size()>=5);}
+    // ---- Renaming checkpoints ----------------------------------------------------------------------------------------
+    {jobeditor::Editor x;x.apply("new",at(0,0),1);x.apply("cp 10",at(40,0));x.apply("cp 10",at(80,0));
+     assert(x.draft().checkpoints[1].name=="CP 2");
+     assert(x.apply("cpname 2 The old bridge",at(0,0)).ok&&x.draft().checkpoints[1].name=="The old bridge"&&x.valid());
+     assert(x.document().find("\"name\":\"The old bridge\"")!=std::string::npos);
+     assert(x.apply("cpname 0 Gate",at(85,0)).ok&&x.draft().checkpoints[1].name=="Gate");                    // the nearest
+     assert(x.apply("cpname 1",at(0,0)).ok&&x.draft().checkpoints[0].name=="CP 1");                           // no name: the default
+     assert(!x.apply("cpname 3 Nope",at(0,0)).ok&&!x.apply("cpname 1 "+std::string(49,'x'),at(0,0)).ok&&!x.apply("cpname x y",at(0,0)).ok);
+     assert(x.apply("cpname 1 Start gate",at(0,0)).ok&&x.apply("cpmove 1",at(0,0)).ok==false);
+     assert(x.apply("cplater 1",at(0,0)).ok&&x.draft().checkpoints[1].name=="Start gate");                    // the name goes with its checkpoint
+     assert(x.apply("undo",at(0,0)).ok&&x.apply("undo",at(0,0)).ok&&x.draft().checkpoints[0].name=="CP 1");
+     while(x.level()>0)x.key(Key::Back,at(0,0),1);while(x.page()!=jobeditor::Page::Points)x.key(Key::Down,at(0,0),1);
+     {bool r=false;for(size_t i=0;i<x.rows().size();++i)if(x.rows()[i].verb=="cpname"){r=true;assert(x.rows()[i].text&&x.rowLine(size_t(jobeditor::Page::Points),i)=="edit cpname 0");}assert(r);}}
+    // ---- A trigger's who and every; changing its condition ---------------------------------------------------------------
+    {jobeditor::Editor x;x.apply("new",at(0,0),1);x.apply("cp 10",at(40,0));x.apply("area 20",at(20,0));
+     x.apply("message 0 0 30 Hello",at(0,0));x.apply("rain 60 3 0 20",at(0,0));
+     assert(x.draft().triggers[0].who==jobs::Who::First&&x.draft().triggers[0].once&&x.draft().triggers[0].every==0);
+     assert(x.apply("trigwho 1 3",at(0,0)).ok&&x.draft().triggers[0].who==jobs::Who::Team&&x.draft().triggers[1].who==jobs::Who::First);
+     assert(x.apply("trigwho 0 1",at(0,0)).ok&&x.draft().triggers[1].who==jobs::Who::Each);                  // 0: the last
+     assert(!x.apply("trigwho 1 4",at(0,0)).ok&&!x.apply("trigwho 3 1",at(0,0)).ok&&!x.apply("trigwho 1",at(0,0)).ok);
+     assert(x.apply("trigevery 1 30",at(0,0)).ok&&!x.draft().triggers[0].once&&x.draft().triggers[0].every==30&&x.valid());
+     assert(x.document().find("\"who\":\"team\",\"once\":false,\"every\":30")!=std::string::npos);
+     assert(!x.apply("trigevery 1 5",at(0,0)).ok&&!x.apply("trigevery 1 4000",at(0,0)).ok&&!x.apply("trigevery 3 30",at(0,0)).ok);
+     assert(x.apply("trigevery 1 0",at(0,0)).ok&&x.draft().triggers[0].once&&x.draft().triggers[0].every==0&&x.valid());
+     assert(x.apply("trigevery 1 3600",at(0,0)).ok&&x.draft().triggers[0].every==3600);
+     assert(x.apply("trigwhen 1 2 1 0",at(0,0)).ok&&x.draft().triggers[0].when.kind==jobs::WhenKind::Checkpoint&&x.draft().triggers[0].when.ref=="c1"&&x.valid());
+     assert(x.apply("trigwhen 1 3 0 90",at(0,0)).ok&&x.draft().triggers[0].when.kind==jobs::WhenKind::After&&x.draft().triggers[0].when.seconds==90&&x.draft().triggers[0].when.ref.empty());
+     assert(x.apply("trigwhen 1 9 0 5",at(0,0)).ok&&x.draft().triggers[0].when.kind==jobs::WhenKind::CasesBelow&&x.draft().triggers[0].when.cases==5&&x.valid());
+     assert(!x.apply("trigwhen 1 9 0 50",at(0,0)).ok&&!x.apply("trigwhen 1 10 0 5",at(0,0)).ok&&!x.apply("trigwhen 5 3 0 5",at(0,0)).ok);
+     assert(x.apply("trigwhen 1 4 0 0",at(0,0)).ok&&x.draft().triggers[0].when.kind==jobs::WhenKind::Down);
+     while(x.level()>0)x.key(Key::Back,at(0,0),1);while(x.page()!=jobeditor::Page::Triggers)x.key(Key::Down,at(0,0),1);
+     {bool r=false;for(size_t i=0;i<x.rows().size();++i)if(x.rows()[i].verb=="trigevery"){r=true;assert(x.rowLine(size_t(jobeditor::Page::Triggers),i)=="edit trigevery 0 0");}assert(r);}
+     x.key(Key::Enter,at(0,0),1);assert(x.level()==1);}
+    // ---- Several actions to a trigger ------------------------------------------------------------------------------------------
+    {jobeditor::Editor x;x.apply("new",at(0,0),1);x.apply("cp 10",at(40,0));x.apply("cp 10",at(80,0));x.apply("area 20",at(20,0));
+     x.apply("message 2 1 0 First",at(0,0));
+     assert(!x.apply("actadd message 2 Second",at(0,0)).ok&&!x.apply("actadd nothing 1",at(0,0)).ok);          // trigger 2: none
+     assert(x.apply("actadd message 1 Second line",at(0,0)).ok&&x.draft().triggers[0].actions.size()==2&&x.draft().triggers[0].actions[1].text=="Second line");
+     assert(x.apply("actadd rain 1 60",at(0,0)).ok&&x.apply("actadd marker 1 30 2",at(0,0)).ok&&x.apply("actadd marker 1 30 0",at(55,0)).ok);
+     assert(x.draft().triggers[0].actions[3].at.x==80&&x.draft().triggers[0].actions[4].at.x==55);
+     assert(x.apply("actadd alarm 0",at(0,0)).ok&&x.apply("actadd catcher 1",at(0,0)).ok&&x.apply("actadd mules 1 3",at(0,0)).ok);   // trigger 0: the last
+     assert(x.draft().triggers[0].actions.size()==8&&x.valid());
+     assert(!x.apply("actadd rain 1 60",at(0,0)).ok);                                                       // eight at most
+     assert(x.apply("actdel 1 8",at(0,0)).ok&&x.draft().triggers[0].actions.size()==7&&x.apply("actdel 1 0",at(0,0)).ok&&x.draft().triggers[0].actions.size()==6);
+     assert(x.apply("actwhere 1 1 2",at(0,0)).ok&&x.draft().triggers[0].actions[0].where==jobs::Where::One&&x.apply("actwhere 1 7 1",at(0,0)).ok==false);
+     assert(!x.apply("actwhere 1 0 1",at(0,0)).ok&&!x.apply("actwhere 1 1 3",at(0,0)).ok);
+     assert(x.document().find("\"where\":\"one\"")!=std::string::npos);
+    }
+    {jobeditor::Editor x;x.apply("new",at(0,0),1);x.apply("cp 10",at(40,0));x.apply("message 3 0 30 Only",at(0,0));
+     assert(!x.apply("actdel 1 1",at(0,0)).ok);                                                              // a trigger needs an action
+     // Traps as further actions; a spawn lifts the format; the finish may need the trap beaten.
+     assert(x.apply("actadd boss 1 5 0",at(0,0)).ok==false);                                                  // Higgs
+     assert(x.apply("actadd boss 1 4 0",at(60,0)).ok&&x.draft().triggers[0].actions[1].boss=="titan"&&x.draft().triggers[0].actions[1].at.x==60);
+     assert(x.apply("actadd mule 1 3 0",at(60,0)).ok&&!x.apply("actadd mule 1 9 0",at(0,0)).ok&&!x.apply("actadd mule 1 3 5",at(0,0)).ok);
+     {const size_t k=spawnkinds::indexOf("ghost");assert(!x.apply("actadd spawn 1 "+std::to_string(k)+" 2 1 0 0",at(0,0)).ok);   // a ghost: one
+      assert(x.draft().format==1);
+      assert(x.apply("actadd spawn 1 "+std::to_string(k)+" 1 1 0 0",at(70,0)).ok&&x.draft().format>=2&&x.valid());}
+     assert(x.apply("defeat 1",at(0,0)).ok&&x.valid());
+     assert(x.apply("actdel 1 4",at(0,0)).ok);                                                                // the spawn goes: the defeat with it
+     assert(x.valid());
+     {bool d=false;for(auto& o:x.draft().stages[0].objectives)d|=o.kind==jobs::ObjectiveKind::Defeat;assert(d);}   // (the boss trap is still a trap)
+     assert(x.apply("actdel 1 2",at(0,0)).ok&&x.apply("actdel 1 2",at(0,0)).ok&&x.valid());
+     {bool d=false;for(auto& o:x.draft().stages[0].objectives)d|=o.kind==jobs::ObjectiveKind::Defeat;assert(!d);}  // no trap left: no defeat
+     // Succeed, fail and a stage jump.
+     assert(x.apply("actadd succeed 1 Well done",at(0,0)).ok&&x.apply("actadd fail 1 Too slow",at(0,0)).ok);
+     assert(!x.apply("actadd succeed 1",at(0,0)).ok&&!x.apply("actadd fail 1 "+std::string(121,'x'),at(0,0)).ok);
+     assert(!x.apply("actadd stage 1 2",at(0,0)).ok&&x.apply("actadd stage 1 1",at(0,0)).ok&&x.valid());}
+    // A trap cannot be cleared by itself; another trigger's condition may name it.
+    {jobeditor::Editor x;x.apply("new",at(0,0),1);x.apply("cp 10",at(40,0));
+     assert(x.apply("spawn "+std::to_string(spawnkinds::indexOf("ghost"))+" 1 1 0 3 0 60 0",at(0,0)).ok);
+     assert(!x.apply("trigwhen 1 6 0 0",at(0,0)).ok&&x.valid());
+     assert(x.apply("message 3 0 30 Hi",at(0,0)).ok&&x.apply("trigwhen 2 6 1 0",at(0,0)).ok&&x.draft().triggers[1].when.ref=="t1"&&x.valid());}
+    // ---- Arena: the fallback --------------------------------------------------------------------------------------------------
+    {jobeditor::Editor x;x.apply("new",at(0,0),1);x.apply("cp 10",at(40,0));
+     assert(!jobeditor::arenaName(287).empty()&&jobeditor::arenaName(287).find("catcher")!=std::string::npos&&jobeditor::arenaName(100)=="Replay 100");
+     assert(jobeditor::arenaUnavailable(287).empty()&&!jobeditor::arenaUnavailable(293).empty()&&!jobeditor::arenaUnavailable(299).empty()&&!jobeditor::arenaUnavailable(286).empty());
+     assert(!x.apply("arena 293 3 0 30",at(0,0)).ok&&!x.apply("arena 200 3 0 30",at(0,0)).ok);               // not verified; no such replay
+     {auto r=x.apply("arena 287 3 0 30",at(0,0));assert(r.ok&&r.line.find("job_arena_fallback")!=std::string::npos);}
+     assert(x.draft().triggers[0].actions[0].kind==jobs::ActionKind::Arena&&x.draft().triggers[0].actions[0].replay==287&&x.valid());
+     assert(jobs::usesFallback(x.draft())&&x.draft().format==1);
+     assert(x.apply("defeat 1",at(0,0)).ok&&x.valid());                                                       // the finish needs its boss beaten
+     assert(x.document().find("{\"defeat\":\"t1\"}")!=std::string::npos);
+     assert(x.apply("actadd arena 1 289",at(0,0)).ok&&x.draft().triggers[0].actions.size()==2&&!x.apply("actadd arena 1 293",at(0,0)).ok);
+     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&jobs::suspends(*j));}
+     while(x.level()>0)x.key(Key::Back,at(0,0),1);while(x.page()!=jobeditor::Page::Traps)x.key(Key::Down,at(0,0),1);
+     {bool r=false;for(size_t i=0;i<x.rows().size();++i)if(x.rows()[i].verb=="arena"){r=true;x.key(Key::Enter,at(0,0),1);}
+      assert(r);}}
+    // ---- Stages beyond the managed one ---------------------------------------------------------------------------------------
+    {jobeditor::Editor x;x.apply("new",at(0,0),1);x.apply("cp 10",at(40,0));x.apply("cp 10",at(80,0));x.apply("area 20",at(60,0));
+     assert(x.managed()&&!x.apply("obj follow 1",at(0,0)).ok&&!x.apply("stageany 1 1",at(0,0)).ok&&!x.apply("finishhere 10",at(0,0)).ok);   // Strandbox's own stage
+     assert(!x.apply("stagedel 1",at(0,0)).ok);                                                               // a job needs one stage
+     {auto r=x.apply("stageadd",at(0,0));assert(r.ok&&!x.managed()&&x.draft().stages.size()==2&&x.draft().stages[1].id=="s2"&&!x.valid());}
+     assert(x.errors().front().find("nothing to do")!=std::string::npos);
+     assert(x.apply("cp 10",at(120,0)).ok&&x.draft().stages[0].objectives[0].checkpoints.size()==2);        // the first stage is no longer rebuilt
+     assert(x.apply("obj reach 2 1 0 3",at(0,0)).ok&&x.valid()&&x.draft().stages[1].objectives[0].checkpoints==std::vector<std::string>{"c3"});
+     assert(x.apply("obj reach 2 0 1 1 2 3",at(0,0)).ok&&x.draft().stages[1].objectives[1].checkpoints.size()==3&&x.draft().stages[1].objectives[1].all&&!x.draft().stages[1].objectives[1].order);
+     assert(!x.apply("obj reach 2 1 0 9",at(0,0)).ok&&!x.apply("obj reach 3 1 0 1",at(0,0)).ok&&!x.apply("obj reach 2 2 0 1",at(0,0)).ok&&!x.apply("obj reach 2 1 0",at(0,0)).ok);
+     assert(x.apply("objdel 2 0",at(0,0)).ok&&x.draft().stages[1].objectives.size()==1&&!x.apply("objdel 2 5",at(0,0)).ok);
+     assert(x.apply("obj survive 2 90 1",at(0,0)).ok&&x.draft().stages[1].objectives[1].area=="a1"&&x.apply("obj survive 2 30 0",at(0,0)).ok&&x.draft().stages[1].objectives[2].area.empty());
+     assert(!x.apply("obj survive 2 0 0",at(0,0)).ok&&!x.apply("obj survive 2 30 5",at(0,0)).ok);
+     assert(x.apply("obj hold 2 1 1 20",at(0,0)).ok&&!x.apply("obj hold 2 5 1 20",at(0,0)).ok&&!x.apply("obj hold 2 1 99 20",at(0,0)).ok&&x.valid());
+     assert(x.apply("stageany 2 1",at(0,0)).ok&&x.draft().stages[1].any&&x.valid());
+     assert(!x.apply("stageany 2 2",at(0,0)).ok&&!x.apply("stageany 5 1",at(0,0)).ok);
+     // Deliver needs a finish: the draft has none (no line) until one is set.
+     assert(!x.apply("obj deliver 2 3 0",at(0,0)).ok&&x.apply("obj deliver 2 3 2",at(0,0)).ok);
+     assert(x.apply("finishhere 15",at(150,0)).ok&&x.draft().finish&&x.draft().finish->radius==15&&x.apply("obj deliver 2 3 0",at(0,0)).ok&&x.valid());
+     // Triggers fire when a stage starts or ends; an action jumps to a stage; deleting a stage keeps the rest.
+     assert(x.apply("message 7 2 0 Stage two begins",at(0,0)).ok&&x.draft().triggers.back().when.kind==jobs::WhenKind::StageStart&&x.draft().triggers.back().when.ref=="s2");
+     assert(x.apply("message 8 1 0 Stage one over",at(0,0)).ok&&x.draft().triggers.back().when.kind==jobs::WhenKind::StageEnd&&x.draft().triggers.back().when.ref=="s1");
+     assert(!x.apply("message 7 3 0 Nope",at(0,0)).ok&&x.valid());
+     assert(x.apply("actadd stage 2 2",at(0,0)).ok&&x.valid());
+     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&j->stages.size()==2&&j->stages[1].any&&j->finish&&j->stages[1].objectives.size()>=4);}
+     assert(x.apply("stagedel 2",at(0,0)).ok==true&&!x.valid());                                              // the triggers that named it say so
+     assert(x.errors().front().find("s2")!=std::string::npos);
+     assert(x.apply("undo",at(0,0)).ok&&x.valid());
+     // Saving and reading it again keeps the stages; the editor is not managed for it.
+     {jobeditor::Editor y;std::string why;assert(y.load(x.document(),&why)&&!y.managed()&&y.draft().stages.size()==2&&y.valid());
+      assert(y.apply("stageadd",at(0,0)).ok&&y.draft().stages.size()==3);}
+     // Rows: the list of checkpoints from..to posted whole.
+     while(x.level()>0)x.key(Key::Back,at(0,0),1);while(x.page()!=jobeditor::Page::Stages)x.key(Key::Down,at(0,0),1);
+     {bool r=false;for(size_t i=0;i<x.rows().size();++i)if(x.rows()[i].verb=="obj reach"){r=true;assert(x.rowLine(size_t(jobeditor::Page::Stages),i)=="edit obj reach 1 1 0 1");}assert(r);}
+     x.key(Key::Enter,at(0,0),1);assert(x.body(at(0,0)).find("2 stages (yours)")!=std::string::npos);}
+    // A stage in the middle: a document opened with two stages keeps them; one with a defeat of an arena.
+    {jobeditor::Editor x;std::string why;
+     const std::string doc=R"({"format":1,"name":"Two","start":{"at":[0,0,0]},"checkpoints":[{"id":"x","at":[10,0,0]}],"stages":[{"id":"s1","objectives":[{"reach":["x"]}]}]})";
+     assert(x.load(doc,&why)&&x.managed());assert(x.apply("stageadd",at(0,0)).ok&&!x.managed()&&x.apply("obj follow 2",at(0,0)).ok==false);}   // no line: no follow
+    // ---- The story catalogue -----------------------------------------------------------------------------------------------
+    {jobeditor::Editor x;
+     assert(!jobeditor::storyEntries().empty()&&jobeditor::storyEntries()[0].id=="boss-octopus");
+     for(auto& e:jobeditor::storyEntries())assert(!e.family);
+     assert(!x.apply("story",at(0,0)).ok&&!x.apply("story nothing",at(0,0)).ok);
+     {auto r=x.apply("story boss-cliff2",at(0,0));assert(!r.ok&&r.line.find("not verified")!=std::string::npos&&!x.active());}   // listed, not verified: refused with its reason
+     {auto r=x.apply("story boss-octopus",jobeditor::Here{});assert(r.ok&&r.effect==jobeditor::Effect::Show&&x.active()&&x.shown()&&!x.managed());}   // no place needed
+     assert(x.draft().story&&x.draft().contentRef.entry=="boss-octopus"&&x.valid()&&x.draft().start.anywhere&&x.draft().id.empty());
+     assert(x.status().find("story boss-octopus")!=std::string::npos);
+     assert(x.document().find("\"kind\":\"story\"")!=std::string::npos&&x.document().find("\"start\":null")!=std::string::npos);
+     // Rules and triggers go on top; the line and the places are the entry's own.
+     assert(x.apply("rule 3 2 0 0",at(0,0)).ok&&x.apply("rule 1 2 900 0",at(0,0)).ok&&x.apply("message 3 0 30 Careful",at(0,0)).ok&&x.valid());
+     assert(x.apply("name My boss fight",at(0,0)).ok&&x.apply("mode 2",at(0,0)).ok&&x.valid());
+     for(const char* v:{"rec start","line clear","start 10","cp 10","finish 10","width 20","follow 1"})assert(!x.apply(v,at(0,0)).ok);
+     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&j->story&&j->restrictions.size()==2&&j->triggers.size()==1&&jobs::tier(*j)==jobs::Tier::Boss);}
+     assert(x.apply("dry",at(0,0)).ok);assert(x.dryRunDocument().find("\"kind\":\"story\"")!=std::string::npos);assert(x.apply("back",at(0,0)).ok);
+     assert(x.apply("copy",at(0,0)).ok);
+     // A standard order by its id; a new job leaves the story job.
+     assert(x.apply("story order-36330",at(0,0)).ok&&x.draft().contentRef.entry=="order-36330"&&x.valid());
+     assert(x.apply("story order-1f2a",at(0,0)).ok&&x.valid()&&x.draft().contentRef.entry=="order-1f2a");
+     assert(!x.apply("story order-",at(0,0)).ok&&!x.apply("story order-zz",at(0,0)).ok);
+     assert(x.apply("new",at(0,0)).ok&&!x.draft().story&&x.managed()&&x.apply("cp 10",at(40,0)).ok);
+     // The story job opened again from its document keeps its kind.
+     assert(x.apply("story boss-titan",at(0,0)).ok);{jobeditor::Editor y;std::string why;assert(y.load(x.document(),&why)&&y.draft().story&&!y.managed()&&y.valid());}
+     // The Story page: a picker over the entries, a text row for an order; the rows post the same lines.
+     while(x.level()>0)x.key(Key::Back,at(0,0),1);while(x.page()!=jobeditor::Page::Story)x.key(Key::Down,at(0,0),1);
+     assert(x.rows().size()==2&&x.rowLine(size_t(jobeditor::Page::Story),0)=="edit story boss-octopus"&&x.rows()[1].text);
+     x.key(Key::Enter,at(0,0),1);x.key(Key::Enter,at(0,0),1);assert(x.body(at(0,0)).find("entry: < 1 >")!=std::string::npos&&x.body(at(0,0)).find("Boss Battle: the first catcher")!=std::string::npos);}
+    // ---- The telop's new pages ---------------------------------------------------------------------------------------------------
+    {jobeditor::Editor x;x.apply("new",at(0,0),1);
+     std::vector<std::string> names;for(unsigned i=0;i<jobeditor::PageCount;++i)names.push_back(jobeditor::pageName(jobeditor::Page(i)));
+     assert(jobeditor::PageCount==12&&names[9]=="Stages"&&names[10]=="Actions"&&names[11]=="Story");
+     while(x.level()>0)x.key(Key::Back,at(0,0),1);
+     for(int i=0;i<12;++i){x.key(Key::Down,at(0,0),1);assert(!x.body(at(0,0)).empty());}
+     // Every row of every page makes a line the editor knows (no row posts an unknown verb).
+     for(size_t pg=0;pg<jobeditor::PageCount;++pg){
+         jobeditor::Editor y;y.apply("new",at(0,0),1);
+         while(y.level()>0)y.key(Key::Back,at(0,0),1);while(size_t(y.page())!=pg)y.key(Key::Down,at(0,0),1);y.key(Key::Enter,at(0,0),1);
+         for(size_t r=0;r<y.rows().size();++r){const std::string l=y.rowLine(pg,r);if(l.empty())continue;
+             jobeditor::Editor t;t.apply("new",at(0,0),1);auto res=t.apply(l.substr(5)+(y.rows()[r].text?" text":""),at(0,0));
+             assert(res.line.find("unknown edit")==std::string::npos&&res.line.find("an empty edit")==std::string::npos);}}}
+    std::puts("Strandbox: pages and pickers post the edit lines; edits keep a document the parser accepts or say why not; line, points, areas, polygons and height bands, renamed checkpoints, traps, messages, who and every, several actions, stages and objectives, the arena, story jobs, rules, undo; the dry run finishes; the paste string has the same digest; unavailable bosses and replays refused");
     return 0;
 }
