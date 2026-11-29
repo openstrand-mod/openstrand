@@ -685,7 +685,9 @@ struct Runtime final:ds::Transport {
     bool animSettersOk=false,animSettersTried=false,animWrites=true;   // animWrites: `enemyanim write off` (lab): puppets placed only, the control
     // Lab (puppet_probe): every 200 ms an ENEMYPOSE line per awake copy and puppet: its key, role and every joint's
     // rotation (the model's current pose record, game_offsets.md "final pose destination"), to compare the games' logs.
-    uint64_t animDumpAt=0;
+    uint64_t animDumpAt=0;std::set<uint64_t> animDescribed;   // entities whose ENEMYBIND line was written
+    void enemyDescribe(uint64_t key,uint64_t entity,const char* role);   // ENEMYBIND: joint names and component vtables
+    uint64_t lookAtOf(uint64_t entity);   // the entity's LookAtComponent (vtable image+0x3ef96d8), 0 when none
     bool readJoints(uint64_t entity,std::vector<float>& quats);
     static constexpr uint64_t AnimStaleMs=500;
     bool animBind(AnimBind& b,uint64_t actor);   // its entity, animation manager and layout; false while it has none

@@ -429,6 +429,22 @@ namespace mod_runtime {
            ||!sampler->read(sk+0x20,&n,4)||n<=0||n>512||!sampler->read(m+0x1a0+0x70ull*uint64_t(k),&b,8)||!b)return false;
         std::vector<float> all(size_t(n)*12);if(!sampler->read(b,all.data(),all.size()*4))return false;
         quats.resize(size_t(n)*4);for(int32_t j=0;j<n;++j)std::memcpy(&quats[size_t(j)*4],&all[size_t(j)*12],16);return true;}
+    uint64_t Runtime::lookAtOf(uint64_t e){
+        auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
+        uint32_t n=0;uint64_t list=0;if(!e||!sampler->read(e+0x90,&n,4)||n>4096||!q(e+0x98,list))return 0;
+        for(uint32_t i=0;i<n;++i){uint64_t c=0,v=0;if(q(list+8*i,c)&&q(c,v)&&v==sampler->base+0x3ef96d8)return c;}
+        return 0;}
+    void Runtime::enemyDescribe(uint64_t key,uint64_t e,const char* role){
+        if(!e||animDescribed.count(e))return;animDescribed.insert(e);
+        auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
+        std::ostringstream o;o<<"ENEMYBIND key 0x"<<std::hex<<key<<std::dec<<" "<<role<<" entity "<<mod::bosstrap::hexText(e);
+        uint64_t m=0,sk=0,joints=0;int32_t k=0,n=0;
+        if(q(e+0xb8,m)&&sampler->read(m+0x250,&k,4)&&k>=0&&k<=1&&q(m+0x190+0x70ull*uint64_t(k),sk)&&sampler->read(sk+0x20,&n,4)&&q(sk+0x28,joints)&&n>0&&n<=512){
+            o<<" joints "<<n<<":";for(int32_t j=0;j<n;++j){uint64_t name=0;char t[48]{};if(q(joints+0x10ull*uint64_t(j),name)&&sampler->read(name,t,sizeof t-1))o<<" "<<j<<"="<<t;else o<<" "<<j<<"=?";}}
+        uint32_t c=0;uint64_t list=0;
+        if(sampler->read(e+0x90,&c,4)&&c<=4096&&q(e+0x98,list)){o<<" | components "<<c<<":";
+            for(uint32_t i=0;i<c;++i){uint64_t comp=0,v=0;if(q(list+8*i,comp)&&q(comp,v))o<<" image+"<<std::hex<<(v-sampler->base)<<std::dec;}}
+        o<<"\n";note(o.str().c_str());}
     bool Runtime::enemyAnimPlaces(uint64_t key,uint64_t now) const{
         if(!animPuppets.count(key))return false;auto h=animHeard.find(key);
         return h!=animHeard.end()&&now<=h->second.at+AnimStaleMs;}
@@ -477,7 +493,13 @@ namespace mod_runtime {
             auto dump=[&](uint64_t mk,uint64_t e,const char* role){if(!readJoints(e,qs))return;std::ostringstream o;o<<std::fixed<<std::setprecision(3)
                 <<"ENEMYPOSE key 0x"<<std::hex<<mk<<std::dec<<" "<<role<<" t "<<now<<" joints "<<qs.size()/4<<" q";for(float f:qs)o<<" "<<f;o<<"\n";note(o.str().c_str());};
             for(const auto& [mk,m]:animMine)dump(mk,m.b.entity,"mine");
-            for(const auto& [mk,p]:animPuppets)dump(mk,p.entity,"puppet");}
+            for(const auto& [mk,p]:animPuppets)dump(mk,p.entity,"puppet");
+            auto look=[&](uint64_t mk,uint64_t e,const char* role){enemyDescribe(mk,e,role);const uint64_t c=lookAtOf(e);if(!c)return;
+                std::array<uint8_t,0x318> bytes{};if(!sampler->read(c,bytes.data(),bytes.size()))return;
+                std::ostringstream o;o<<"ENEMYLOOK key 0x"<<std::hex<<mk<<" "<<role<<" comp "<<c<<" bytes ";
+                for(size_t i=0x50;i<bytes.size();++i)o<<std::setw(2)<<std::setfill('0')<<unsigned(bytes[i]);o<<std::dec<<"\n";note(o.str().c_str());};
+            for(const auto& [mk,m]:animMine)look(mk,m.b.entity,"mine");
+            for(const auto& [mk,p]:animPuppets)look(mk,p.entity,"puppet");}
         if((animSent||animHeardN)&&now>=animNoteAt){animNoteAt=now+10000;std::ostringstream o;
             o<<"ENEMYANIM mine "<<animMine.size()<<" puppets "<<animPuppets.size()<<" said "<<animSent<<" heard "<<animHeardN<<" refused "<<animRefused
              <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<"\n";note(o.str().c_str());}
