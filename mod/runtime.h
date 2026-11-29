@@ -699,7 +699,8 @@ struct Runtime final:ds::Transport {
     struct AnimHeard {mod::enemyanim::Sample s,prev;uint64_t from=0,at=0,prevAt=0;bool two=false,pulsed=false,shotsTaken=false;};
     std::map<uint64_t,AnimMine> animMine;std::map<uint64_t,AnimBind> animPuppets;std::map<uint64_t,AnimHeard> animHeard;
     bool animMsgTried=false;uint64_t animEventsSaid=0,animEventsReplayed=0,animBlocksSaid=0,animBlocksWritten=0,animTickAt=0,animNoteAt=0,animSent=0,animHeardN=0,animRefused=0,animOps=0,animPlaces=0,animMismatch=0,animStale=0;
-    bool animSettersOk=false,animSettersTried=false,animWrites=true;   // animWrites: `enemyanim write off` (lab): puppets placed only, the control
+    bool animSettersOk=false,animSettersTried=false,animWrites=true,animCameraCopied=true;   // animCameraCopied: the authority's Distance_To_Camera too (`enemyanim camera off|on`)
+    bool animSkipDirty=false;   // animWrites: `enemyanim write off` (lab): puppets placed only, the control
     // Lab (puppet_probe): every 200 ms an ENEMYPOSE line per awake copy and puppet: its key, role and every joint's
     // rotation (the model's current pose record, game_offsets.md "final pose destination"), to compare the games' logs.
     uint64_t animDumpAt=0;std::set<uint64_t> animDescribed;   // entities whose ENEMYBIND line was written
