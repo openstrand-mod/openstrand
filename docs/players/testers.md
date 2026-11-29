@@ -83,7 +83,8 @@ hosts.
 - **Two or more players:** a group server. One player hosts it from the launcher, or on a rented machine, and sends
   the `DSG-...` invite. Hosting from the launcher: **Settings**, **Group server** on, then **Play**, **Host a game**,
   **Start group server and play**; the host's Windows Firewall must allow the server's port, and players in other
-  homes need a route to the host (a port forwarded on the router, or a VPN). A rented machine avoids this:
+  homes need a route to the host (the launcher's **Open my router's port while hosting** setting, a port forwarded by hand,
+  or a VPN: [players outside your home network](../hosting/group-server.md#players-outside-your-home-network)). A rented machine avoids this:
   [group-server.md](../hosting/group-server.md#hosting-from-the-launcher),
   [rented-server.md](../hosting/rented-server.md).
 - **One PC, one copy of the game:** many tasks need one copy only (see **Needs** in the task list), and you can test

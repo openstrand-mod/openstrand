@@ -20,11 +20,12 @@ build:
 	mkdir -p build
 build/version.rc: FORCE | build
 	python3 -B ../tools/versioninfo.py "$(VERSION)" openstrand.exe "OpenStrand launcher" $@
+PORTMAP_SRC = portmap.cpp
 VOICE_SRC = voice.cpp voice_client.cpp
 VOICE_HEADERS = voice.h voice_wire.h voice_client.h voice_wasapi_win.h ../vendor/g711/g711.h
-build/openstrand.exe: main.cpp padnav.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
+build/openstrand.exe: main.cpp padnav.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
 	$(WINDRES) launcher.rc -o build/launcher-res.o
-	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp padnav.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) voice_wasapi_win.cpp build/launcher-res.o -o $@ -lcomctl32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp
+	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp padnav.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) voice_wasapi_win.cpp build/launcher-res.o -o $@ -lcomctl32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp
 build/core-test: core_test.cpp $(SRC) $(HEADERS) ../world/signatures.cpp ../world/signatures.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror core_test.cpp $(SRC) ../world/signatures.cpp -o $@
 # The install core shared with Setup (install.h), in fake folders.
@@ -135,3 +136,14 @@ padnav-test: build/padnav-test
 	python3 -B ../mod/mutants.py --sources "$(PADNAV_TEST_SRC)" --prefix build/mutant-padnav- PADNAV_DISCONNECT PADNAV_HYSTERESIS PADNAV_DEADZONE PADNAV_HELD_BUTTON PADNAV_FRESH PADNAV_FIRST_DELAY PADNAV_NO_WRAP PADNAV_FOCUS_BEHIND PADNAV_FOCUS_TIER PADNAV_LIST_EDGE PADNAV_BACK_COMBO PADNAV_DIALOG_BACK PADNAV_PAGES_BEHIND PADNAV_START PADNAV_OSK_LIMIT PADNAV_OSK_UTF8 PADNAV_OSK_PASTE && echo KILLED 17 launcher pad navigation mutants
 test: padnav-test
 .PHONY: padnav-test
+
+# Router port mapping: addresses, SSDP, the IGD description, SOAP, NAT-PMP and PCP packets and the open / renew / close
+# cycle against fake routers (../docs/reference/features/port-mapping.md).
+PORTMAP_TEST_SRC = portmap_test.cpp portmap.cpp
+build/portmap-test: $(PORTMAP_TEST_SRC) portmap.h vendor/coop_invite.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(PORTMAP_TEST_SRC) -o $@
+portmap-test: build/portmap-test
+	./build/portmap-test
+	python3 -B ../mod/mutants.py --sources "$(PORTMAP_TEST_SRC)" --prefix build/mutant-portmap- PORTMAP_SOAP_ESCAPE PORTMAP_CGNAT_PUBLIC PORTMAP_SSDP_SPOOF PORTMAP_CONTROL_HOST PORTMAP_PORTS PORTMAP_LEASE_PERMANENT PORTMAP_NO_UDP PORTMAP_PMP_RESULT PORTMAP_EXT_PORT PORTMAP_PCP_NONCE PORTMAP_CLIENT_ADDR PORTMAP_725_FALLBACK PORTMAP_PCP_FALLBACK PORTMAP_RENEW_NOOP PORTMAP_NO_CLOSE PORTMAP_NO_PERSIST PORTMAP_OPTIN PORTMAP_ROUTE_ORDER && echo KILLED 18 launcher port-mapping mutants
+test: portmap-test
+.PHONY: portmap-test
