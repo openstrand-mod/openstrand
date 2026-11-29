@@ -15,6 +15,7 @@
 #include "challenges.h"
 #include "jobs.h"
 #include "voice_wasapi_win.h"
+#include "update_win.h"
 #include "../world/json.h"
 #include "../common/crash_handler.h"
 #include <sstream>
@@ -42,6 +43,10 @@ std::string pasted,lastState,lastRows,saveNote;   // saveNote: what happened to 
 uint32_t requestedSecret=0,lastScan=0,groupSecret=0;   // groupSecret: the key of the group this player hosts (settings)
 uint64_t playerNumber=0;                                // this player's number on a group's relay (core.h playerId; settings)
 std::string groupPolicy="friends";                      // the rules the host's launcher gives a new group world (settings)
+// Updates (update.h): the settings, the background job, what the last check found and the release on offer.
+update::Settings updateSettings;update::Job updateJob;update::Outcome updateSeen;update::Download updateGot;
+std::optional<update::Release> updateOffer;bool updateManual=false,updateDownloading=false;std::string updateNote;
+void updateShow();
 Session strandSession;bool haveStrand=false;            // the group server this launcher last hosted or joined: "My strand on this server"
 world::identity::Keys keys;                             // this install's key pair (player.key beside launcher.ini; core.h playerKeys)
 // The tabs (STANDARD.md A1: Play, Saves, the game's own tab, Settings, About).
@@ -54,7 +59,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,Invite,Copy,Leave,Ready,BackUp,OpenSaves,GamePath,Port,Lan,Tailscale,Privacy,Protocol,Guide,Home,Diagnose,World,HostSave,Import,Remove,GroupHost,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,TestModeBox,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote};
 const char* PolicyNames[]={"friends","solo","public"};
 HWND child(int id){return GetDlgItem(window,id);}
 std::wstring text(HWND h){int n=GetWindowTextLengthW(h);std::wstring s(n+1,0);GetWindowTextW(h,s.data(),n+1);s.resize(n);return s;}
@@ -230,6 +235,7 @@ void writeSettings(){
     std::vector<std::pair<std::string,std::string>> pairs{{"name",name},{"game",game},{"choice",std::to_string(choice)},{"port",std::to_string(port)},{"lan",std::to_string(lan)},{"tailscale",std::to_string(tailscale)},
         {"your_colour",yourColour},{"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group",std::to_string(groupHost)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"quick_chat",std::to_string(quickChat)},{"challenge",challenge},{"test_mode",std::to_string(testMode)},{"new_group_features",std::to_string(newGroupFeatures)},{"publish_jobs",std::to_string(publishJobs)}};
     for(auto& kv:ds::voice::settingsPairs(voiceSettings))pairs.push_back(std::move(kv));
+    for(auto& kv:update::settingsPairs(updateSettings))pairs.push_back(std::move(kv));
     atomicWrite(settingsFile,settingsText(readIni(),pairs));
 }
 void saveSettings(){if(!initializing)writeSettings();}
@@ -993,7 +999,10 @@ void render(){
         place(JQueued,30,594,w-220,42);place(JClear,w-180,594,150,32);place(JNote,30,646,w-60,70);
         showJobActions();
     }
-    if(selectedTab==PageAbout){place(230,30,120,w-60,240);place(Guide,30,390,w-60,40);place(Home,30,445,w-60,40);place(Diagnose,30,500,w-60,40);place(Remove,30,555,w-60,40);}
+    if(selectedTab==PageAbout){int third=(w-80)/3;place(230,30,120,w-60,240);
+        place(UpdateNote,30,362,w-60,24);place(UpdateCheck,30,390,third,34);place(UpdateInstall,40+third,390,third,34);place(UpdateSkip,50+2*third,390,third,34);
+        place(UpdateAuto,30,432,w-60,24);place(UpdatePre,30,458,w-60,24);
+        place(Guide,30,494,w-60,36);place(Home,30,536,w-60,36);place(Diagnose,30,578,w-60,36);place(Remove,30,620,w-60,36);updateShow();}
 }
 void copyInvite(){
     bool group=hostingGroup();auto code=group?groupCode():net->invite();char msg[1024];ci_message(group?utf8(player).c_str():net->session.name.c_str(),"OpenStrand","openstrand-mod.github.io/openstrand/join",code.c_str(),msg,sizeof(msg));
@@ -1039,8 +1048,68 @@ void primary(){
     }
     render();
 }
+// Updates (update.h, update_win.h, ../docs/reference/features/auto-updates.md): one request a day to the release page
+// (and About's button), an offer the player accepts or not, a download checked against the release's SHA-256, then
+// the new Setup is started and this launcher closes. Never while a game runs; quiet when the PC is offline.
+bool gameBusy(){try{return gameRunning({},true);}catch(const std::exception&){return true;}}   // an unreadable process list counts as busy
+void updateShow(){
+    set(UpdateNote,wtext(updateNote));
+    bool idle=!updateJob.busy();
+    EnableWindow(child(UpdateCheck),idle);
+    EnableWindow(child(UpdateInstall),idle&&updateOffer);EnableWindow(child(UpdateSkip),idle&&updateOffer);
+    set(UpdateInstall,updateOffer?wtext("Download and install "+updateOffer->tag):L"Download and install");
+}
+void startUpdateCheck(bool manual){
+    if(updateJob.busy())return;
+    updateManual=manual;updateDownloading=false;if(manual)updateNote="Checking the release page...";
+    auto settings=updateSettings;auto now=int64_t(std::time(nullptr));
+    updateJob.start([settings,now,manual]{updateSeen=update::check(update::winhttpFetch,COOP_VERSION,settings,now,manual);});
+    updateShow();
+}
+void startUpdateDownload(bool confirmed){
+    if(!updateOffer||updateJob.busy())return;
+    auto why=update::blocked(gameBusy(),net->lobby);
+    if(!why.empty()){MessageBoxW(window,wtext(why).c_str(),L"OpenStrand update",MB_OK|MB_ICONINFORMATION);return;}
+    auto release=*updateOffer;
+    if(!confirmed&&MessageBoxW(window,wtext("Download OpenStrand "+release.tag+" and run its Setup?\n\nThe download is checked against the SHA-256 published with the release. This launcher closes when Setup starts; choose Update there. Your co-op saves and settings are kept.").c_str(),L"OpenStrand update",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+    updateDownloading=true;updateNote="Downloading "+release.tag+"...";
+    updateJob.start([release]{updateGot=update::download(update::winhttpFetch,release);});
+    updateShow();
+}
+void finishUpdateDownload(){
+    auto fail=[&](const std::string& why){updateNote=why;diagnostic.Line("update: "+why);updateShow();MessageBoxW(window,wtext(why).c_str(),L"OpenStrand update",MB_OK|MB_ICONWARNING);};
+    if(!updateGot.ok||!updateOffer){fail(updateGot.message.empty()?"The download did not finish.":updateGot.message);return;}
+    auto why=update::blocked(gameBusy(),net->lobby);   // the game may have started during the download
+    if(!why.empty()){fail(why+" The download is discarded; choose Download and install again afterwards.");return;}
+    auto dir=options.data/"update";std::error_code ec;fs::remove_all(dir,ec);
+    auto file=dir/update::stagedName(updateOffer->tag);
+    atomicWrite(file,updateGot.bytes);
+    if(fileHash(file)!=updateGot.sha256){fs::remove(file,ec);fail("The saved file does not match its SHA-256. Nothing was started.");return;}
+    auto r=reinterpret_cast<INT_PTR>(ShellExecuteW(window,L"open",file.c_str(),nullptr,dir.c_str(),SW_SHOWNORMAL));
+    if(r<=32){fail("Windows could not start the new Setup. It is saved in "+dir.string()+".");return;}
+    diagnostic.Line("update: started Setup of "+updateOffer->tag);
+    PostMessageW(window,WM_CLOSE,0,0);
+}
+void updateTick(){
+    if(!updateJob.finished())return;
+    updateJob.collect();
+    if(updateDownloading){updateDownloading=false;finishUpdateDownload();return;}
+    auto o=updateSeen;
+    if(o.asked){updateSettings.last=int64_t(std::time(nullptr));writeSettings();}
+    using S=update::State;
+    updateOffer.reset();updateNote.clear();
+    if(o.state==S::Available||o.state==S::Skipped)updateOffer=o.release;
+    if(o.state==S::Skipped)updateNote=o.message+" You chose to skip it; Download and install still works.";
+    else if(o.state==S::Available||o.state==S::Current||o.state==S::Failed)updateNote=o.message;
+    else if(o.state==S::Offline&&updateManual)updateNote=o.message+" Check your internet connection.";
+    diagnostic.Line("update check: "+(updateNote.empty()?std::string("nothing to report"):updateNote));
+    updateShow();
+    if(o.state==S::Available&&!updateManual&&!gameBusy()&&!net->lobby&&MessageBoxW(window,wtext("OpenStrand "+o.release.tag+" is available (this is "+COOP_VERSION+").\n\nDownload it now and run its Setup? The download is checked against the SHA-256 published with the release. Choose No to decide later: About has the button.").c_str(),L"OpenStrand update",MB_YESNO|MB_ICONQUESTION)==IDYES)
+        startUpdateDownload(true);
+}
 void timer(){
     net->tick();
+    updateTick();
     if(net->collectScan()){
         refreshRows();
         if(joinAfterScan&&!joinScanStarted){net->scan(false,false,port,joinQuery);joinScanStarted=true;}
@@ -1123,6 +1192,10 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==UseTest)useTestSave(h);
                 if(id==GetTest)ShellExecuteW(h,L"open",wtext(testsaves::ReleasePage).c_str(),nullptr,nullptr,SW_SHOWNORMAL);
                 if(id==Remove)removeSetup(h);
+                if(id==UpdateCheck)startUpdateCheck(true);
+                if(id==UpdateInstall)startUpdateDownload(false);
+                if(id==UpdateSkip&&updateOffer){updateSettings.skipped=updateOffer->tag;updateOffer.reset();updateNote="Skipped. You will be told about a newer version.";writeSettings();updateShow();}
+                if(id==UpdateAuto||id==UpdatePre){auto on=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;(id==UpdateAuto?updateSettings.check:updateSettings.prereleases)=on;if(id==UpdatePre)updateSettings.skipped.clear();saveSettings();}
                 if(id==Lan||id==Tailscale||id==Privacy||id==World||id==GroupHost||id==BuildReceived||id==TestModeBox||id==NewGroupFeatures||id==PublishJobs){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==Lan)lan=checked;if(id==Tailscale)tailscale=checked;if(id==Privacy)privacy=checked;if(id==World)sharedWorld=checked;if(id==GroupHost)groupHost=checked;if(id==BuildReceived)buildReceived=checked;if(id==TestModeBox)testMode=checked;if(id==NewGroupFeatures)newGroupFeatures=checked;if(id==PublishJobs)publishJobs=checked;saveSettings();}
                 if(id==Protocol){registerHandler(executable);MessageBoxW(h,L"Invite links now open this launcher for your Windows account.",L"Invite links",MB_OK);}
                 if(id==OpenSaves){fs::create_directories(options.data/"redirect-data");ShellExecuteW(h,L"open",(options.data/"redirect-data").c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
@@ -1217,6 +1290,9 @@ void buildControls(){
     control(PageSettings,Protocol,L"BUTTON",L"Open openstrand:// invite links in this launcher");label(PageSettings,222,L"Settings are saved on change. Each game uses two adjacent UDP ports. A group world that exists keeps its own rules.\nCo-op networking is always enforced offline. Proximity voice is opt-in (server policy voice=on; unencrypted UDP). Controller navigation and router mapping are not available yet.");
     label(PageAbout,230,(L"OpenStrand "+wtext(COOP_VERSION)+L"\nSteam Director's Cut build 13300582\n\nExperimental; not a playable release. Native Windows launcher.\nCo-op mod standard: Play, Saves, Challenges, Settings, About; DS invites and LAN/Tailscale discovery.\n\nInvite/discovery reference code: coop-mod-kit (MIT).\nNot affiliated with Kojima Productions or the game's publishers.\n\nWire version: "+wtext(wireVersion())).c_str());
     control(PageAbout,Guide,L"BUTTON",L"Quick guide (F1)");control(PageAbout,Home,L"BUTTON",L"Project and issue tracker");control(PageAbout,Diagnose,L"BUTTON",L"Send diagnostics");control(PageAbout,Remove,L"BUTTON",L"Remove OpenStrand from the game");
+    label(PageAbout,UpdateNote,L"");control(PageAbout,UpdateCheck,L"BUTTON",L"Check for updates");control(PageAbout,UpdateInstall,L"BUTTON",L"Download and install");control(PageAbout,UpdateSkip,L"BUTTON",L"Skip this version");
+    control(PageAbout,UpdateAuto,L"BUTTON",L"Check for updates once a day (asks only the release page; nothing about you is sent)",BS_AUTOCHECKBOX);SendMessageW(child(UpdateAuto),BM_SETCHECK,updateSettings.check?BST_CHECKED:BST_UNCHECKED,0);
+    control(PageAbout,UpdatePre,L"BUTTON",L"Also offer pre-releases (release candidates)",BS_AUTOCHECKBOX);SendMessageW(child(UpdatePre),BM_SETCHECK,updateSettings.prereleases?BST_CHECKED:BST_UNCHECKED,0);
 }
 }
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
@@ -1261,6 +1337,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         newGroupFeatures=GetPrivateProfileIntW(L"launcher",L"new_group_features",0,settingsFile.c_str())!=0;
         testMode=GetPrivateProfileIntW(L"launcher",L"test_mode",0,settingsFile.c_str())!=0;             // off unless turned on
         voiceSettings=ds::voice::settingsFromIni(readIni());
+        updateSettings=update::settingsFromIni(readIni());
         {auto kept=utf8(read(L"group_policy",L"friends"));for(auto name:PolicyNames)if(kept==name)groupPolicy=name;}
         std::string listTests,useTest;bool listTestsOnly=false;   // --list-test-saves, --use-test-save ID
         bool registerOnly=false,devStart=false,diagnosticsOnly=false,diagnosticsZipOnly=false,firewallOnly=false,forceWorld=false,devSessionGiven=false;std::string devPeer="127.0.0.1",groupTarget;uint32_t devSession=1;fs::path takeSave;
@@ -1398,6 +1475,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         window=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,L"OpenStrand",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,960,770,nullptr,nullptr,instance,nullptr);if(!window)throw std::runtime_error("Cannot create launcher window.");
         buildControls();if(!pasted.empty())set(Paste,wtext(pasted));initializing=false;render();ShowWindow(window,showCommand);SetTimer(window,1,100,nullptr);scan(true);
         try{offerSetup(window);}catch(const std::exception& e){error(e);}
+        if(!options.direct&&!options.prepareOnly&&update::due(updateSettings,int64_t(std::time(nullptr))))startUpdateCheck(false);   // lab copies and scripted runs never ask the network
         try{repairSaves(window);}catch(const std::exception& e){error(e);}
         MSG msg;while(GetMessageW(&msg,nullptr,0,0)>0){
             try{
@@ -1407,6 +1485,6 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
                 if(!IsDialogMessageW(window,&msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}
             }catch(const std::exception& e){error(e);}
         }
-        stopVoice();net.reset();DeleteObject(font);DeleteObject(titleFont);WSACleanup();CoUninitialize();return 0;
+        update::stopFetching=true;stopVoice();net.reset();DeleteObject(font);DeleteObject(titleFont);WSACleanup();CoUninitialize();return 0;
     }catch(const std::exception& e){diagnostic.Line(std::string("fatal: ")+e.what());MessageBoxW(nullptr,wtext(e.what()).c_str(),L"OpenStrand",MB_OK|MB_ICONERROR);return 1;}
 }

@@ -58,7 +58,13 @@ running or is not build 13300582.
 
 ## Update and repair
 
-Download the new `OpenStrand-Setup.exe` and run it. One button shows the action needed:
+The launcher checks the [Releases page](https://github.com/openstrand-mod/openstrand/releases) for a newer version once
+a day. When there is one it asks before doing anything; **Yes** downloads `OpenStrand-Setup.exe`, checks it against the
+SHA-256 published with the release, starts it and closes the launcher. It never updates while the game runs and sends
+nothing about you. In the launcher, **About** has **Check for updates**, **Skip this version** and two checkboxes: the
+daily check, and pre-releases (off by default). Details: [Automatic updates](../reference/features/auto-updates.md).
+
+To update by hand, download the new `OpenStrand-Setup.exe` and run it. One button shows the action needed:
 
 - **Update:** installs the newer version over an earlier OpenStrand install. Everyone in a group needs the same
   version.

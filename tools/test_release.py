@@ -74,6 +74,11 @@ def main():
         publish = (good / ('PUBLISH-%s.txt' % VERSION)).read_text()
         assert 'gh release create %s' % VERSION in publish and '--prerelease' in publish, 'the publish note holds the gh command'
         assert '--notes-file docs/releases/%s.md' % VERSION in publish, 'the publish note names the release notes in docs/releases'
+        # The launcher's update check (launcher/update.h) downloads these two assets of the release and trusts the checksum
+        # file to name OpenStrand-Setup.exe: one line, "<sha256>  OpenStrand-Setup.exe".
+        assert 'OpenStrand-Setup.exe ' in publish and 'OpenStrand-Setup.exe.sha256' in publish, 'the publish note uploads Setup and its checksum'
+        want = '%s  OpenStrand-Setup.exe\n' % hashlib.sha256((good / 'OpenStrand-Setup.exe').read_bytes()).hexdigest()
+        assert (good / 'OpenStrand-Setup.exe.sha256').read_text() == want, 'the Setup checksum file is one sha256sum line naming OpenStrand-Setup.exe'
         assert not (good / ('work-' + VERSION)).exists(), 'no work folder left'
 
         def variant(label):

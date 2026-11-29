@@ -154,6 +154,9 @@ When started from an extracted release zip (`coop-mod.json`, `avrt.dll` and `red
 and `%LOCALAPPDATA%\OpenStrand\`. It never replaces another mod's `avrt.dll`, or one changed since it was
 installed.
 
+The launcher also checks once a day for a newer release and asks before downloading it (**About** → **Check for
+updates**; the daily check can be switched off there): [Update and repair](install.md#update-and-repair).
+
 To remove OpenStrand from the game folder while keeping your co-op saves and settings, open **About** and choose
 **Remove OpenStrand from the game**, or run `OpenStrand-Setup.exe` and choose **Uninstall**.
 
