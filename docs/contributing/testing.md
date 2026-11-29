@@ -481,6 +481,7 @@ make -C launcher test   # production config round trip, DS codec/URIs, discovery
                        # fuzzers and mutants
 make all               # mod, both proxies, launcher and Windows fixtures
 make -C launcher update-test   # update check: versions, release list, checksum, download, 18 mutants
+make -C launcher publiclist-test   # public servers list: the directory list against the directory's own check, ping, order, join, hostile servers, 18 mutants; then a real directory and server
 make -C launcher padnav-test   # controller navigation: pad mapping, repeat, focus, scenes, on-screen keyboard, 17 mutants
 ```
 

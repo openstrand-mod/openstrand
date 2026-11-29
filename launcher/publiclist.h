@@ -1,0 +1,84 @@
+#pragma once
+// The Public servers list on the Play page: the launcher reads the server directory's list (docs/reference/server-directory.md,
+// "Launcher list format"), pings each server itself and joins the one the player picks. Portable and window-free: the
+// directory request is a `Fetch` the caller supplies (publiclist_win.h in the launcher, a socket one in the test), and the
+// ping is a `Probe` over the same plain HTTP the launcher uses for a group server's rules (strand.h). See
+// ../docs/reference/features/public-servers-list.md.
+//
+// Everything the directory sends is untrusted. Rows are checked with the limits the directory enforces on a heartbeat
+// (directory/protocol.cpp `listing`); a row that fails is dropped, never repaired. A row can name only the server to join:
+// its address, ports and prefix. Nothing in it reaches any other setting.
+#include "core.h"
+#include "update.h"
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace launcher::publiclist {
+inline constexpr size_t MaxBytes=1024*1024;   // one list; the directory keeps at most 1024 servers of about 460 bytes
+inline constexpr size_t MaxRows=1024;         // the directory's own cap: a longer list is not from a directory
+inline constexpr size_t MaxPinged=64;         // servers pinged (and offered) at once
+inline constexpr unsigned PingTimeoutMs=2000; // one server's answer
+inline constexpr int MaxPingMs=9999;
+inline constexpr size_t MaxSetting=200;       // the directory address
+
+using Fetch=update::Fetch;
+
+struct Server {
+    std::string id,name,address,prefix,region,preset,version,ownerKey;   // as listed; ownerKey is 64 hex digits
+    unsigned port=0,relayPort=0;                                         // HTTP and UDP relay ports
+    int players=0,capacity=0;
+    int64_t expiresAt=0;                                                 // on the directory's clock
+    bool reached=false;                                                  // its own answer arrived and named this server
+    int pingMs=-1;                                                       // round trip of that answer
+};
+struct Options {bool loopback=false;};   // loopback addresses are only for a directory run on this PC in development
+struct List {
+    std::vector<Server> servers;
+    int64_t time=0;                      // the directory's clock
+    size_t refused=0,expired=0,total=0;  // rows dropped as invalid, as expired or duplicated, and rows read
+};
+
+// The directory address setting (launcher.ini [launcher] `directory`, no default): "http://HOST[:PORT][/PATH]" or https,
+// no user name, query or fragment. Returns the address without a trailing slash; empty with `why` set when it is not one.
+std::string directoryAddress(const std::string& setting,std::string& why);
+// The only address the launcher asks the directory for.
+std::string listUrl(const std::string& directory);
+// The setting in launcher.ini ("" when none), and what to write back.
+std::string settingFromIni(const std::string& ini);
+std::vector<std::pair<std::string,std::string>> settingPairs(const std::string& directory);
+
+// Is `address` a numeric IPv4 address a public server can have (not local, shared, reserved or multicast)?
+bool publicAddress(const std::string& address,bool loopback=false);
+// The list as the directory sends it. Throws std::runtime_error (one sentence) for text that is not a list: not JSON,
+// another format, no `servers` array, more than MaxRows rows.
+List parseList(const std::string& body,const Options& = {});
+
+// One request for the list: the address the setting names, at most MaxBytes, status 200. Throws with a sentence for the
+// player (no setting, the network, a refusal, a list that cannot be read).
+List fetchList(const Fetch&,const std::string& setting,const Options& = {});
+
+// One server's answer: true when the server at its address and port answered the rules request (GET
+// /PREFIX/coop/policy), with the id it names itself. Called from several threads at once.
+using Probe=std::function<bool(const Server&,std::string& answeredId)>;
+using Clock=std::function<int64_t()>;   // milliseconds, monotonic
+// The launcher's own Probe: plain HTTP to the listed address (strand.h), PingTimeoutMs for each step.
+Probe policyProbe(unsigned timeoutMs=PingTimeoutMs);
+// Ping one server: reached only when it answered and named the id the list gave it.
+void ping(Server&,const Probe&,const Clock&);
+// Ping the first MaxPinged servers one after another (the launcher runs `ping` on several threads instead) and drop
+// the rest; returns how many were dropped.
+size_t pingAll(std::vector<Server>&,const Probe&,const Clock&);
+// Nearest first; servers that did not answer last; ties by name, then id.
+void order(std::vector<Server>&);
+
+// One line for the list box: name, region, players/capacity, preset, version, ping.
+std::string rowText(const Server&);
+// Why this server cannot be joined now; empty when it can. Not answered, or full.
+std::string cannotJoin(const Server&);
+// The session for joining `server`, from the player's own session `mine`: the server's address, ports and prefix, and
+// nothing else (name, colour, settings and keys stay the player's). Throws std::runtime_error with the reason when the
+// server cannot be joined or its fields are not those of a public server.
+Session join(const Server& server,Session mine,const Options& = {});
+}

@@ -13,6 +13,7 @@ make -C launcher voice-test
 make -C launcher challenges-test
 make -C launcher jobboard-test
 make -C launcher update-test
+make -C launcher publiclist-test
 make -C launcher padnav-test
 ```
 
@@ -22,6 +23,15 @@ make -C launcher padnav-test
 the checksum file and the download over a `Fetch` function. `update_win.h` supplies the WinHTTP `Fetch` and the
 background thread; `main.cpp` binds them to the **About** controls. `update-test` runs without a network and kills 18
 mutants. See [Automatic updates](../docs/reference/features/auto-updates.md).
+
+## Public servers list
+
+`publiclist.h` and `publiclist.cpp` hold the portable core: the directory address setting, the list and its validation
+(the directory's own limits), the ping, the order and the join session. `publiclist_win.h` supplies the WinHTTP request
+and the parallel pings; `main.cpp` binds them to the **Public servers** choice on **Play**. `Session::listed` carries a
+listed server's ports and prefix through `worldPort`, `relayPort` and `worldPrefix`. `publiclist-test` runs without a
+network, checks the row rules against `directory/protocol.cpp` and kills 18 mutants; `publiclist-socket-test` runs a
+real directory and server. See [Public servers list](../docs/reference/features/public-servers-list.md).
 
 ## Controller navigation
 

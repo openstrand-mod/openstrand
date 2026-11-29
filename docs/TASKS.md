@@ -26,8 +26,8 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | [Story mode](#story-mode) | 12 | 0 | 1 | 4 | 1 | 18 |
 | [Post-story mode](#post-story-mode) | 17 | 1 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
-| [Foundation](#foundation) | 32 | 4 | 4 | 3 | 1 | 44 |
-| All | 108 | 5 | 15 | 10 | 4 | 142 |
+| [Foundation](#foundation) | 33 | 3 | 4 | 3 | 1 | 44 |
+| All | 109 | 4 | 15 | 10 | 4 | 142 |
 
 ## Story mode
 
@@ -383,6 +383,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Server directory: a static site and a small API; servers register with heartbeats signed by their owner key** (id `server-directory`): In development; needs no game. [status](../STATUS.md#server-directory) · [reference](reference/features/server-directory.md)
   - Task: Run the directory and an opted-in server on the chosen hosts; verify public registration, the signed answer check, JSON and web listings, and expiry after stopping heartbeats. Hosting and domain selection remain the owner's decision.
   - Test: Setup: build the directory and server, choose a reachable directory host, keep the existing owner key. Do: run make -C world directory-socket-test; publish a server with --directory-* options; read /v1/servers and the static page; stop its heartbeats. Expect: a signed answering server appears with region, preset, version and relay player count; unsigned, replayed or unanswered heartbeats never refresh it; it disappears after 180 s. No game client is needed.
+- **A Public servers list in the launcher, with its own ping to each server** (id `public-servers-list`): In development; needs the game. [status](../STATUS.md#public-servers-list) · [reference](reference/features/public-servers-list.md)
+  - Task: Run the Windows launcher against a real directory with listed servers: the list, the ping order, the refusal of a stopped or full server and the join into a game. The directory address and its hosting remain the owner's decision.
+  - Test: Setup: a Windows PC with OpenStrand installed; a reachable directory with at least one opted-in public server (the hosting guide), its address from the operator. Do: open **Play**, choose **Public servers**, enter the directory address and choose **Refresh**; select the nearest server and choose **Join selected server**. Expect: each server shows name, region, players and capacity, preset, version and a ping in ms, nearest first; a server that is stopped or full is not joinable; the server's rules screen opens and the game starts on that server. With no address entered the page asks for one and sends nothing.
 - **Router port mapping (UPnP, NAT-PMP, PCP) for players who host** (id `port-mapping`): In development; needs no game. [status](../STATUS.md#port-mapping) · [reference](reference/features/port-mapping.md)
   - Task: Run the launcher on a Windows PC behind a home router that has UPnP or NAT-PMP, host a group server with the setting on, and check from outside the home network that the invite's internet address connects, and that the router's table is empty after the launcher closes.
   - Test: Setup: a Windows PC on a home router with UPnP or NAT-PMP switched on, OpenStrand installed, a friend (or a phone on mobile data) outside the home network. Do: in **Settings** turn on **Group server** and **Open my router's port while hosting (UPnP, NAT-PMP)**; in **Play** choose **Host a game** and **Start group server and play**; read the line under the status; look at the router's port-forwarding page; close the launcher and look again. Expect: a line that names the method and your internet address, the invite ending in that address, TCP and UDP 49100 listed on the router as OpenStrand, and the mapping gone after the launcher closes; on a router with UPnP off the line says no router answered and the manual forward instructions apply.
@@ -465,8 +468,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 <a id="foundation-build"></a>
 ### Build
 
-- **A Public servers list in the launcher, with its own ping to each server** (id `public-servers-list`): Planned; needs no game. [status](../STATUS.md#public-servers-list) · [roadmap](ROADMAP.md#before-a-public-release)
-  - Task: Add a Public servers list to the launcher's Play page that reads the server directory and pings each server.
 - **Several servers per region when one fills: the directory sends new players to the least full one; linked presence between a region's servers** (id `region-scaling`): Planned; needs no game. [status](../STATUS.md#region-scaling) · [roadmap](ROADMAP.md#the-openstrand-link)
   - Task: Build placement of new players on the least full server of a region through the server directory, and presence links between a region's servers.
 - **Code signing for Setup and the binaries** (id `code-signing`): Planned; needs no game. [status](../STATUS.md#code-signing) · [reference](reference/release.md#release-build)

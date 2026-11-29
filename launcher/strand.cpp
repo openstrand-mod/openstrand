@@ -122,8 +122,8 @@ static void blocking(Sock s,bool yes){int f=fcntl(s,F_GETFL,0);fcntl(s,F_SETFL,y
 static bool connecting(){return errno==EINPROGRESS;}
 static void timeouts(Sock s,unsigned ms){timeval t{long(ms/1000),long(ms%1000)*1000};setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,&t,sizeof t);setsockopt(s,SOL_SOCKET,SO_SNDTIMEO,&t,sizeof t);}
 #endif
-Transport transport(const Target& t,unsigned ms){
-    return [t,ms](const std::string& method,const std::string& path,const Headers& headers,const std::string& body,Http& out){
+Transport transport(const Target& t,unsigned ms,unsigned totalMs,size_t maxBytes){
+    return [t,ms,totalMs,maxBytes](const std::string& method,const std::string& path,const Headers& headers,const std::string& body,Http& out){
         auto ip=mod::peerAddress(t.address);if(!ip||!t.port||t.port>65535)return false;
         Sock s=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);if(s==NoSock)return false;
         sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(uint16_t(t.port));a.sin_addr.s_addr=htonl(*ip);
@@ -137,7 +137,15 @@ Transport transport(const Target& t,unsigned ms){
         auto text=request(t,method,path,headers,body);size_t at=0;
         while(at<text.size()){auto n=send(s,text.data()+at,int(text.size()-at),0);if(n<=0){closeSock(s);return false;}at+=size_t(n);}
         std::string in;char chunk[8192];
-        while(in.size()<=MaxAnswer+16*1024){auto n=recv(s,chunk,sizeof chunk,0);if(n<=0)break;in.append(chunk,size_t(n));}
+        const auto began=std::chrono::steady_clock::now();
+        const size_t limit=maxBytes?maxBytes:MaxAnswer+16*1024;
+        while(in.size()<=limit){
+            auto n=recv(s,chunk,sizeof chunk,0);if(n<=0)break;in.append(chunk,size_t(n));
+#ifndef MUTANT_PUBLIST_PING_DEADLINE
+            if(totalMs&&std::chrono::steady_clock::now()-began>std::chrono::milliseconds(totalMs)){closeSock(s);return false;}   // a server that drips its answer
+#endif
+        }
+        if(maxBytes&&in.size()>maxBytes){closeSock(s);return false;}
         closeSock(s);return parseResponse(in,out);};
 }
 const char* fetchText(Fetch f){

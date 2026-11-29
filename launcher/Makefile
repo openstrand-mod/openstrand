@@ -11,8 +11,8 @@ WINDRES ?= $(shell command -v x86_64-w64-mingw32-windres >/dev/null 2>&1 && echo
 FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
-SRC = update.cpp jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-HEADERS = padnav.h padnav_win.h update.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h launch_win.h firewall_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h vendor/coop_discover.h vendor/coop_discover_win.h
+SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
+HEADERS = padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h launch_win.h firewall_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h vendor/coop_discover.h vendor/coop_discover_win.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
 all: build/openstrand.exe build/net-fixture.exe build/discover-win-test.exe
@@ -147,3 +147,19 @@ portmap-test: build/portmap-test
 	python3 -B ../mod/mutants.py --sources "$(PORTMAP_TEST_SRC)" --prefix build/mutant-portmap- PORTMAP_SOAP_ESCAPE PORTMAP_CGNAT_PUBLIC PORTMAP_SSDP_SPOOF PORTMAP_CONTROL_HOST PORTMAP_PORTS PORTMAP_LEASE_PERMANENT PORTMAP_NO_UDP PORTMAP_PMP_RESULT PORTMAP_EXT_PORT PORTMAP_PCP_NONCE PORTMAP_CLIENT_ADDR PORTMAP_725_FALLBACK PORTMAP_PCP_FALLBACK PORTMAP_RENEW_NOOP PORTMAP_NO_CLOSE PORTMAP_NO_PERSIST PORTMAP_OPTIN PORTMAP_ROUTE_ORDER && echo KILLED 18 launcher port-mapping mutants
 test: portmap-test
 .PHONY: portmap-test
+
+# Public servers list: the directory address, the list and its validation (checked against the directory's own check),
+# the ping, the order and the join, without a window; then over real sockets against a running directory and server.
+PUBLIST_TEST_SRC = publiclist_test.cpp $(SRC) ../world/signatures.cpp ../directory/protocol.cpp
+build/publiclist-test: $(PUBLIST_TEST_SRC) $(HEADERS) ../directory/protocol.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $(PUBLIST_TEST_SRC) -o $@
+publiclist-unit-test: build/publiclist-test
+	./build/publiclist-test
+	python3 -B ../mod/mutants.py --sources "$(PUBLIST_TEST_SRC)" --prefix build/mutant-publist- PUBLIST_ADDRESS PUBLIST_TEXT PUBLIST_PUBLIC_ADDRESS PUBLIST_SCHEMA PUBLIST_FORMAT PUBLIST_ROWS PUBLIST_EXPIRED PUBLIST_DUPLICATE PUBLIST_PING_ID PUBLIST_PING_CLOCK PUBLIST_PING_DEADLINE PUBLIST_SORT PUBLIST_UNREACHED PUBLIST_FULL PUBLIST_JOIN_ONLY PUBLIST_JOIN_PORT PUBLIST_JOIN_RELAY PUBLIST_JOIN_PREFIX && echo KILLED 18 launcher public servers list mutants
+../directory/build/openstrand-directory: FORCE
+	$(MAKE) -C ../directory build/openstrand-directory
+publiclist-socket-test: build/publiclist-test ../directory/build/openstrand-directory ../world/build/openstrand-server
+	python3 -B test_publiclist.py build/publiclist-test ../directory/build/openstrand-directory ../world/build/openstrand-server
+publiclist-test: publiclist-unit-test publiclist-socket-test
+test: publiclist-test
+.PHONY: publiclist-test publiclist-unit-test publiclist-socket-test

@@ -28,8 +28,25 @@ static void safeAncestors(const std::filesystem::path& path) {
 #endif
     }
 }
-unsigned worldPort(const Session& s){return 49100+(s.port-49000);}
-std::string worldPrefix(const Session& s){return "w"+std::to_string(s.secret);}
+unsigned worldPort(const Session& s){
+#ifndef MUTANT_PUBLIST_JOIN_PORT
+    if(s.listed.on)return s.listed.port;
+#endif
+    return 49100+(s.port-49000);
+}
+unsigned relayPort(const Session& s){
+#ifndef MUTANT_PUBLIST_JOIN_RELAY
+    if(s.listed.on)return s.listed.relayPort;
+#endif
+    return worldPort(s);
+}
+std::string worldPrefix(const Session& s){
+#ifndef MUTANT_PUBLIST_JOIN_PREFIX
+    if(s.listed.on)return s.listed.prefix;
+#endif
+    return "w"+std::to_string(s.secret);
+}
+namespace {std::string pathOf(const std::string& prefix){return prefix.empty()?std::string():"/"+prefix;}}   // a listed server may have no prefix
 namespace {bool onePc(const Session& s){auto a=mod::peerAddress(s.peer);return a&&(*a>>24)==127;}}
 namespace {
 // Group play: where this game reaches the server (the host's own game on loopback), and whether that is the host's PC.
@@ -42,7 +59,7 @@ std::string networkPeers(const Session& s){
 #endif
     return s.peer;
 }
-std::string relayAddress(const Session& s){return groupServer(s)+":"+std::to_string(worldPort(s));}
+std::string relayAddress(const Session& s){return groupServer(s)+":"+std::to_string(relayPort(s));}
 std::string worldAddress(const Session& s){
     if(s.group!=Group::None){
         // A joiner who reaches the server on loopback is on the host's PC, so on the host's Steam account: the address
@@ -55,7 +72,7 @@ std::string worldAddress(const Session& s){
         // A server that takes keys: the ticket the launcher took names the player (never an address anyone can write).
         if(!s.signInTicket.empty())who="/t/"+s.signInTicket;
 #endif
-        return "http://"+groupServer(s)+":"+std::to_string(worldPort(s))+"/"+worldPrefix(s)+who+"/auth/ds";
+        return "http://"+groupServer(s)+":"+std::to_string(worldPort(s))+pathOf(worldPrefix(s))+who+"/auth/ds";
     }
 #ifndef MUTANT_WORLD_GUEST_ADDRESS
     std::string at=s.host?"127.0.0.1":s.peer;
