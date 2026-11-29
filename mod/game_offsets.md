@@ -2724,12 +2724,32 @@ attach here is the same 2348220), and whether a later outfit change should be re
 (vtable 3d04050), a direct child of the porter, visible, with no helper mover; the component at `inv+4d88` (vtable 3d831f0)
 is owned by it (+b8 non-zero, +c0 0, +68 = 3). `inv+4d90` is the child on `HLP_Boot` (hidden), `inv+4d98` one on
 `MTP_L_Hand_a` (hidden). The gear plan skipped the boots entity (no helper), so the made bodies had none, and the dress
-hook found nothing to do. The boots entity is now found through the inventory (`bootsEntity`: inventory vtable, plain
+hook found nothing to do. The boots entity was then found through the inventory (`bootsEntity`: inventory vtable, plain
 Entity whose parent (+70) is the porter, component whose owner (+48) is the entity), named `@boots` by `snapshot`, planned
 like any visible piece, made from its entity resource and hung on the body with `235e990(entity, body, true)`, the call the
 inventory init makes (`234ceb0` makes it with false); signature-checked. The copy is then dressed like the porter's boots
-by the dress hook. Unknown: whether `true` is the right flag for a body, whether the copy follows the body's skeleton
-without a helper mover, and whether the copy's boots component needs the +b8/+c0/+68 values.
+by the dress hook. That copy was never drawn and is gone (next paragraph); `bootsEntity` stays, the source of the
+boots art parts a made body wears.
+
+**Why a copy of the boots entity is never drawn, and boots on a made body instead (2026-11-29/30, build 13300582).**
+Live (two copies): the copy existed, followed the body, was processed by the model update, wore the porter's boots
+art parts, and after replaying the inventory's set-up (art-parts shader variable 0x42a726aa = 1.0 on an
+`ArtPartsShaderVariableComponent`, render-node flags at node+38 `&~0xc0000 |0x120000` pushed with 1c6b0e0) its memory
+matched the porter's boots, yet it was not drawn; hung on the porter instead of the body it was not drawn either. The
+remaining difference is its `ExternalAnimationComponent` (type 4b39570, vtable 3d1ab68): its pose handles stayed -1.
+Static: that component binds in its `MsgEntityInit` handler (243fcd0) and again on `MsgInitAnimationManager` (2440b30)
+to an `AnimationManager` found on its OWN entity (22b2a60 on entity+90); `MorphemeAnimationManager::OnMsgEntityInit`
+(23a2fc0) and the graph manager (23a2e70) send that message to their own entity only. So the boots entity is posed by
+wiring the porter alone has, and a copy is not.
+A made body therefore gets the boots as art parts of its own: `AddComponentFromResource` (234ae90: entity, resource,
+replace) with the porter's boots art-parts resource and replace = false. It refuses an entity whose +88 bit 31 is set;
+otherwise it builds the component (22b5970, generic: the resource's own type) and attaches it (2348220), which on an
+initialised entity sends the component `MsgEntityInit`; `ArtPartsData`'s handler (22b3800) then adds its parts to the
+owner's model (owner+b8) with a pose deformer from the resource (+20; +30/+38 answer
+`MsgGetSkinnedModelPoseDeformer`, 22b3780), so the parts skin to the body's own skeleton. With replace = true it would
+remove same-resource sets with the plain removal 235b930 (the hang above), so the mod never replaces or removes the set.
+The 2026-11-08 mask 8 (`ApplyArtPartsVariation`, the same call with replace = true) drew a second set this way.
+`double.h` `nativeBoots`, `OwnBody` (`OwnBodyApi::boots`).
 
 **What the hang at 1a0873b waits for.** 1a086a0 is the job system's wait for a counter to reach zero (it runs other
 jobs, 1a07fa0, while it waits). On the hung main thread it is called from 1cd4890, whose profiling label is the string
