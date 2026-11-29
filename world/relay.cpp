@@ -32,7 +32,7 @@ Relay::Relay(RelayConfig c,Send send):config_(std::move(c)),timers_(world::timer
     if(config_.fightVisitors>bc::FightVisitorsMax)throw std::invalid_argument("fight visitors: 0..32");
     if(config_.fightSilentMs<1000||config_.fightSilentMs>60000)throw std::invalid_argument("fight silence: 1..60 seconds");
     if(config_.links.size()>LinksMax)throw std::invalid_argument("relay links: at most 16");
-    if(!config_.links.empty()){
+    if(!config_.links.empty()||config_.regionLinks){
         bool id=config_.serverId.size()>=4&&config_.serverId.size()<=presence::ServerIdBytes;
         for(char c:config_.serverId)id=id&&((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9'));
         if(!id)throw std::invalid_argument("relay links: this server's id (4..32 letters and digits)");}
@@ -48,6 +48,32 @@ Relay::Relay(RelayConfig c,Send send):config_(std::move(c)),timers_(world::timer
         do l.mine=mix(world^mix(uint64_t(config_.seed)<<8^i));while(!l.mine);
         l.salt=mix(l.mine^0x6c696e6b73616c74ull);l.tokens=double(c.budget);
         links_.push_back(std::move(l));}
+}
+Relay::Added Relay::addLink(const RelayLink& c){
+    if(!nameText(c.name,1,32)||!nameText(c.key,8,64)||c.budget<2000||c.budget>100000000||c.players<1||c.players>RelayPlayersMax||!c.peer.ip||!c.peer.port)return Added::Refused;
+    for(auto& l:links_){
+#ifndef MUTANT_REGION_KEY
+        if(l.config.key==c.key){
+            if(l.address==c.peer)return Added::Same;
+#ifndef MUTANT_REGION_MOVED
+            l.address=c.peer;l.configured=true;linkDown(l,"its server moved");
+#endif
+            return Added::Moved;}
+#endif
+#ifndef MUTANT_REGION_NAME
+        if(l.config.name==c.name)return Added::Refused;
+#endif
+    }
+#ifndef MUTANT_REGION_CAP
+    if(links_.size()>=LinksMax)return Added::Refused;
+#endif
+    uint64_t world=presence::siphash(1,2,reinterpret_cast<const uint8_t*>(config_.serverId.data()),config_.serverId.size());
+    Link l;l.config=c;l.key=presence::keyOf(c.key);l.configured=true;l.address=c.peer;
+    do l.mine=mix(world^mix(uint64_t(config_.seed)<<8^links_.size()));while(!l.mine);
+    l.salt=mix(l.mine^0x6c696e6b73616c74ull);l.tokens=double(c.budget);
+    links_.push_back(std::move(l));
+    note("link "+c.name+": presence of broadcast players with the relay at "+text(c.peer));
+    return Added::Added;
 }
 bool Relay::areNear(uint64_t a,uint64_t b) const {auto it=players_.find(a);return it!=players_.end()&&it->second.nearby.count(b)!=0;}
 bool Relay::shows(uint64_t a,uint64_t b) const {auto it=players_.find(a);return it!=players_.end()&&it->second.shown.count(b)!=0;}
@@ -374,6 +400,7 @@ void Relay::remove(uint64_t id,const char* why){
 }
 void Relay::tick(uint64_t now){
     now_=std::max(now_,now);
+    if(config_.regionLinks)for(auto& l:config_.regionLinks())addLink(l);
 #ifndef MUTANT_RELAY_EVICT
     if(config_.evicted)for(auto id:config_.evicted()){auto it=players_.find(id);if(it!=players_.end()&&!it->second.link)remove(id,"removed by the owner");}
 #endif

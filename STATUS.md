@@ -44,8 +44,8 @@ whether each one is used. Features not yet verified live and without a server ru
 | [Story mode](#story-mode) | 24 | 8 | 1 | 1 | 34 |
 | [Post-story mode](#post-story-mode) | 0 | 19 | 7 | 8 | 34 |
 | [Both parts](#both-parts) | 19 | 11 | 31 | 3 | 64 |
-| [Foundation](#foundation) | 24 | 18 | 18 | 9 | 69 |
-| All | 67 | 56 | 57 | 21 | 201 |
+| [Foundation](#foundation) | 24 | 18 | 19 | 8 | 69 |
+| All | 67 | 56 | 58 | 20 | 201 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -375,7 +375,7 @@ What every part runs on: the OpenStrand server and the OpenStrand link, hosting,
 | <a id="link-presence"></a>Seeing players of a linked server | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#linked-servers) |
 | <a id="link-events"></a>World events across linked servers (`--link-events-export`, `--link-events-import`) | In development | — | [record](docs/VERIFICATION.md#linked-servers) |
 | <a id="official-servers"></a>Official servers in three regions (Asia-Pacific, Americas, Europe), linked: structures travel worldwide, presence stays regional | Planned | — | [roadmap](docs/ROADMAP.md#the-openstrand-link) |
-| <a id="region-scaling"></a>Several servers per region when one fills: the directory sends new players to the least full one; linked presence between a region's servers | Planned | — | [roadmap](docs/ROADMAP.md#the-openstrand-link) |
+| <a id="region-scaling"></a>Several servers per region when one fills: the directory sends new players to the least full one; linked presence between a region's servers | In development | — | [reference](docs/reference/features/region-scaling.md) |
 
 <a id="foundation-security"></a>
 ### Security and safety

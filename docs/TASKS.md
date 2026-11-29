@@ -26,8 +26,8 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | [Story mode](#story-mode) | 12 | 0 | 1 | 4 | 1 | 18 |
 | [Post-story mode](#post-story-mode) | 18 | 0 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
-| [Foundation](#foundation) | 33 | 3 | 4 | 3 | 1 | 44 |
-| All | 110 | 3 | 15 | 10 | 4 | 142 |
+| [Foundation](#foundation) | 34 | 2 | 4 | 3 | 1 | 44 |
+| All | 111 | 2 | 15 | 10 | 4 | 142 |
 
 ## Story mode
 
@@ -398,6 +398,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **World events across linked servers (`--link-events-export`, `--link-events-import`)** (id `link-events`): In development; needs two PCs. [status](../STATUS.md#link-events) · [record](VERIFICATION.md#linked-servers)
   - Task: Check in two real games on two linked servers that a world event (a MULE downed, rain, a structure level) crosses the link (not run live).
   - Test: Setup: two linked servers with `--link-events-export` and `--link-events-import` naming `enemies` events on both; player A joins server 1, player B server 2, both near the same MULE camp. Do: A puts a MULE down. Expect: the MULE is down in B's game too.
+- **Several servers per region when one fills: the directory sends new players to the least full one; linked presence between a region's servers** (id `region-scaling`): In development; needs two PCs. [status](../STATUS.md#region-scaling) · [reference](reference/features/region-scaling.md)
+  - Task: Run a directory and two or three opted-in servers of one region group on separate hosts; verify placement on the least full server and that players near each other on different servers see each other in the game. Hosting selection remains the owner's decision.
+  - Test: Setup: a directory and two servers with the same --region-group, --directory-region and --directory-version, each with its own relay port; one player's game on each. Do: ask GET /v1/place?region=REGION for a server, join it, and stand near the other player. Expect: placement names the less full server and keeps a returning peer on it; the other player's Sam appears with their name followed by the other server's name.
 - **Rate limits per player key, and a cap on new accounts per address and time window** (id `rate-limits`): In development; needs two PCs. [status](../STATUS.md#rate-limits) · [reference](reference/features/rate-limits.md)
   - Task: Verify ordinary game and launcher traffic stays within the account limits, and a limited remote account recovers after refill.
   - Test: Setup: host a server with player keys and join from another PC. Do: play normally, then lower player_rate and player_burst through owner policy calls and repeat requests; exhaust new_accounts with fresh launcher keys. Expect: ordinary play works at defaults, excess requests receive 429, existing accounts can sign in at the creation cap, and requests resume after refill or window expiry.
@@ -465,8 +468,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 <a id="foundation-build"></a>
 ### Build
 
-- **Several servers per region when one fills: the directory sends new players to the least full one; linked presence between a region's servers** (id `region-scaling`): Planned; needs no game. [status](../STATUS.md#region-scaling) · [roadmap](ROADMAP.md#the-openstrand-link)
-  - Task: Build placement of new players on the least full server of a region through the server directory, and presence links between a region's servers.
 - **Code signing for Setup and the binaries** (id `code-signing`): Planned; needs no game. [status](../STATUS.md#code-signing) · [reference](reference/release.md#release-build)
   - Task: Obtain a code-signing certificate (owner) and set `SIGN_CMD` for `tools/release.sh` so every `.exe` and `.dll` is signed.
 - **Chain-loading another mod's `avrt.dll` instead of refusing to install beside it** (id `avrt-chain-load`): Planned; needs the game. [status](../STATUS.md#avrt-chain-load) · [reference](players/install.md#conflicts)

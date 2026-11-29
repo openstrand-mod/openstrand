@@ -138,6 +138,9 @@ build/presence-test: presence_test.cpp $(RELAY) $(PLAYER) | build
 # Pings and likes across a link (README "Pings and likes across a link"): on presence_test.cpp's network in memory.
 build/link-signals-test: link_signals_test.cpp presence_test.cpp $(RELAY) $(PLAYER) | build
 	$(CXX) $(FLAGS) link_signals_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
+# Presence links added while running (a region's servers found through the directory): on presence_test.cpp's network in memory.
+build/region-link-test: region_link_test.cpp presence_test.cpp $(RELAY) $(PLAYER) | build
+	$(CXX) $(FLAGS) region_link_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
 JOB_SOURCES := jobs.cpp job_document.cpp ../mod/jobs.cpp ../mod/route.cpp
 JOBS := jobs.cpp jobs.h job_document.cpp ../mod/jobs.cpp ../mod/jobs.h ../mod/spawnkinds.h ../mod/trapopts.h ../mod/assets.h ../mod/storyjobs.inc ../mod/route.cpp ../mod/route.h
 DIRECTORY := ../directory/protocol.cpp ../directory/protocol.h ../directory/http.cpp ../directory/http.h
@@ -228,6 +231,7 @@ $(eval $(call wtest,dashboard-ui,,@if command -v node >/dev/null 2>&1; then node
 $(eval $(call wtest,job-editor,build/job_editor_vectors.json,@if command -v node >/dev/null 2>&1; then node test_job_editor.js build/job_editor_vectors.json; else echo "node not found: the job editor's page logic check skipped"; fi))
 $(eval $(call wtest,link-events-test,build/link-events-test,./build/link-events-test))
 $(eval $(call wtest,link-signals-test,build/link-signals-test,./build/link-signals-test))
+$(eval $(call wtest,region-link-test,build/region-link-test,./build/region-link-test))
 $(eval $(call wtest,test-server,build/openstrand-server,python3 -B test_server.py build/openstrand-server))
 $(eval $(call wtest,test-link,build/openstrand-server,python3 -B test_link.py build/openstrand-server))
 $(eval $(call wtest,test-names,build/openstrand-server,python3 -B test_names.py build/openstrand-server))

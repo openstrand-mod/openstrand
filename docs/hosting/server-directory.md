@@ -66,9 +66,18 @@ The server sends immediately, then once per 60 s. A directory outage never stops
 is logged and the next interval retries. A server that stops answering or publishing disappears after its
 180 s lease. Remove all `--directory-*` options and restart to opt out; its old entry then expires.
 
+## Several servers in a region
+
+The directory can place a new player on the least full server of a region
+([`GET /v1/place`](../reference/server-directory.md#placement)), and servers of one region can link their presence
+through it ([region group](openstrand-link.md#region-group)). Both are opt-in. Placement needs nothing beyond
+registered servers with the same region label and release version. Adding `--region-group SECRET` to the server
+options above links the region's servers that share the secret.
+
 ## Local verification
 
 For local development, use `127.0.0.1` for both addresses and start the directory with `--allow-loopback`.
-Run `make -C world directory-socket-test` for the game-free service integration; the socket-free protections
+Run `make -C world directory-socket-test` for the game-free service integration, which also runs four servers
+through placement and a region group; the socket-free protections
 and their mutants run with `make -C directory directory-test`. Hosting selection and a public deployment
 reachability check remain the owner's decision.

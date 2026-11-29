@@ -13,6 +13,7 @@ Exact HTTP endpoints, UDP envelope v3 formats and protocol invariants are in
 - [Live links for structures](#live-links-for-structures)
 - [Presence across linked servers](#presence-across-linked-servers)
 - [World events across linked servers](#world-events-across-linked-servers)
+- [Region group](#region-group)
 - [Pings, likes and fights across linked servers](#pings-likes-and-fights-across-linked-servers)
 - [Loop prevention](#loop-prevention)
 - [Security and limits](#security-and-limits)
@@ -161,6 +162,39 @@ openstrand-server ... --relay-port 8090 --link north --link-key one-key-for-this
 
 Linked players count toward each local player's `near_cap` and respect `show_others` and friends lists. Players are
 shown one hop only (a chain A–B–C does not connect A and C; link every pair that should see each other).
+
+## Region group
+
+Servers of one region that the host runs or agrees on can link their presence without configuring each pair.
+It is off by default and needs [directory registration](server-directory.md#publishing-an-openstrand-server)
+and a relay:
+
+```sh
+openstrand-server ... --relay-port 8090 --directory-url ... --directory-region Oceania \
+    --region-group LONG-SHARED-SECRET [--region-links N] [--region-every SECONDS]
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--region-group SECRET` | off | 8 to 64 letters, digits, `-` or `_`. Publishes a tag of the secret in the listing and links to every listed server with the same region and tag. |
+| `--region-links N` | `8` | At most this many region links; with the `--link` links at most 16. |
+| `--region-every SECONDS` | `30` | How often the server reads the directory's list (1 to 3600). |
+
+Each server reads `GET /v1/servers`, and for each other server of its region with its tag adds a presence link to
+that server's advertised address and relay port. Both sides do this, so both start sending HELLO. The link key of a
+pair is derived from the secret and the two server IDs ([derivation](../reference/server-directory.md#region-groups)),
+so each pair has its own key and a listed stranger cannot compute it. A link is named after the other server's
+name (letters and digits, at most 12), else the start of its server ID; players show as `Name · Home` as on any link.
+
+The links are presence only: with default budget and players (250000 bytes a second, 64 players), and no pings,
+likes, fights, structures or events. Use `--link` for those. Players one server shows are never forwarded to a third,
+so every pair of the region is linked directly. A region group of N servers makes N-1 links on each. Links are
+never removed while the server runs: a server that leaves loses its players after 3 s of silence and its link stays
+idle, and one that returns at another address takes its old link over. A restart drops all of them.
+
+The secret is not sent to the directory and the tag does not reveal it, but listed servers see each other's
+addresses. Sharing the secret with someone gives them presence links with your servers. Presence is unencrypted;
+see [Security and limits](#security-and-limits).
 
 ## World events across linked servers
 

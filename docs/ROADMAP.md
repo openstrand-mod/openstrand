@@ -80,8 +80,9 @@ Decided (2026-11-23):
 ## The OpenStrand link
 
 Built: export and import between servers with filters, players of linked servers shown to each other, world events
-across a link ([STATUS.md](../STATUS.md#foundation-link)). Planned: [official servers in three
-regions](../STATUS.md#official-servers) and [several servers per region](../STATUS.md#region-scaling).
+across a link ([STATUS.md](../STATUS.md#foundation-link)), and [several servers per
+region](../STATUS.md#region-scaling) (placement through the directory, presence links; in development). Planned:
+[official servers in three regions](../STATUS.md#official-servers).
 
 ## Before a public release
 

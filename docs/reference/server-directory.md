@@ -9,6 +9,7 @@ The [hosting guide](../hosting/server-directory.md) describes deployment and opt
 |---|---|---|
 | `GET /v1/info` | Format, instance identifier, clock and heartbeat intervals | Public |
 | `GET /v1/servers` | Fresh verified listings, format 1 | Public |
+| `GET /v1/place?region=REGION` | The server a new player should join in a region | Public |
 | `POST /v1/heartbeat` | Probe the server and insert or refresh its listing | Signed owner key |
 | `GET /`, `/app.js`, `/style.css` | Static site, when `--site` is set | Public |
 
@@ -55,7 +56,8 @@ It must equal the TCP connection's source address. `X-Forwarded-For` is ignored.
 shared, reserved and multicast addresses are refused. `--allow-loopback` additionally permits `127.0.0.0/8`
 for local development; it never permits private-network callbacks.
 
-All 12 fields are required, with no duplicates or unknown fields. `server_id` is 16 hex digits from `world.json`.
+All 12 fields are required, with no duplicates or unknown fields. One optional thirteenth field, `group`,
+is the tag of a [region group](#region-groups), 16 hex digits. `server_id` is 16 hex digits from `world.json`.
 `name`, `region` and `version` are nonempty UTF-8 strings of at most 64, 32 and 64 bytes, without control characters.
 `preset` is `friends`, `solo` or `public`. Both ports are integers from 1 to 65535. `prefix` is empty or at most
 64 ASCII letters, digits, hyphens or underscores. `capacity` is 1 to 4096; `players` is 0 to capacity.
@@ -103,6 +105,48 @@ The directory requires HTTP `200` and verifies this signature with the heartbeat
 unrelated web server, copied response, different key or changed heartbeat fails. It does not test UDP or game
 compatibility. Answer checks and outgoing heartbeats do not keep a server's `--idle-exit` timer alive.
 
+## Placement
+
+`GET /v1/place?region=REGION[&preset=PRESET][&version=VERSION]` returns the server a new player should join.
+The query accepts only these three parameters, each once, percent-encoded (`%20`) and valid as in a heartbeat
+(`region` 1 to 32 bytes, `preset` `friends`, `solo` or `public`, `version` 1 to 64 bytes). Anything else is `400`.
+A launcher passes its own release as `version`: only servers with exactly that version string run a compatible
+build.
+
+```json
+{"format":1,"time":1795900000,"region":"Oceania","server":{"format":1,"server_id":"0123456789abcdef","...":"a listing row"}}
+```
+
+`server` is a row of the [list format](#launcher-list-format), or `null` when no listed server of the region (with the
+preset and version) has a free place. The answer comes from the same fresh listings as `GET /v1/servers`, so a server
+that stopped heartbeating is never placed. Rules:
+
+- **Least full.** The server with the lowest `taken / capacity` wins, where `taken` is the heartbeat's `players` plus
+  the places this directory gave out since that heartbeat (`players` counts connected players, so it lags by up to
+  60 s). A heartbeat resets the places given out. Servers with `taken >= capacity` are left out. The count is
+  advisory: the server enforces its own capacity.
+- **Stable tie-break.** Equal fill goes to the lowest `server_id`.
+- **Hysteresis.** The server last chosen for the same question (region, preset, version) stays chosen until
+  another one is 10 percentage points less full, or the chosen one is full or gone. New players then go to one
+  server in turn instead of alternating.
+- **Same peer, same server.** A peer (source address) asking the same question again within 120 s is given the
+  same server and no second place, while that server still has room. At most 4096 peers are remembered.
+
+The route reads and reserves only; it needs no signature. The answer is a recommendation, not a promise: the
+launcher still reads `/coop/policy` at the server and pings it before joining.
+
+## Region groups
+
+Servers of one region that share a secret form presence links through the directory. A server started with
+`--region-group SECRET` publishes `group`, the first 16 digits of the lowercase hex
+SHA-512 of `"openstrand-region-group-v1\ntag\n" + SECRET`, in its listing. Another server in the same `region` with the
+same tag is a group peer. The tag cannot be reversed to the secret, but it is public: use a long random secret.
+
+Both servers derive the link key of a pair as the first 48 digits of the lowercase hex SHA-512 of
+`"openstrand-region-group-v1\nkey\n" + H + "\n" + LOW + "\n" + HIGH`, where `H` is the lowercase hex SHA-512 of the
+secret and `LOW` and `HIGH` are the two server IDs in byte order. It needs the secret, so a listed stranger cannot compute it. The directory does not
+check the group: it only carries the tag. See the [server's region group](../hosting/openstrand-link.md#region-group).
+
 ## Launcher list format
 
 `GET /v1/servers` returns:
@@ -125,6 +169,7 @@ compatibility. Answer checks and outgoing heartbeats do not keep a server's `--i
       "version": "v0.2.1",
       "players": 3,
       "capacity": 16,
+      "group": "0123456789abcdef",
       "owner_key": "0000000000000000000000000000000000000000000000000000000000000000",
       "last_seen": 1795899970,
       "expires_at": 1795900150
@@ -133,7 +178,7 @@ compatibility. Answer checks and outgoing heartbeats do not keep a server's `--i
 }
 ```
 
-An empty directory returns `servers: []`. Times are integer Unix seconds on the directory's clock.
+`group` is present only for servers in a region group. An empty directory returns `servers: []`. Times are integer Unix seconds on the directory's clock.
 Rows sort by server ID. Treat `(owner_key, server_id)` as identity; an expired server ID can be registered by
 another key. Heartbeat metadata is host reported; verification proves control and a recent HTTP answer.
 

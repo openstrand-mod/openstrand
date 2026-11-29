@@ -12,7 +12,8 @@ make -C world all                   # Windows executable (build/openstrand-serve
 make -C world linux                 # static x86_64 Linux executable (build/openstrand-server-linux)
 make -C world swarm-test            # 30-player in-process group-feature stress test
 make -C world directory-test        # directory protocol protections and mutants, no sockets
-make -C world directory-socket-test # directory registration with a real server, no game
+make -C world directory-socket-test # directory registration, placement and region group with real servers, no game
+make -C world region-link-test      # presence links added while running (a region's servers), with mutants through test_mutants.py
 ```
 
 `mod/swarm.cpp` (`make -C mod build/coop-swarm`) runs stand-in players against a live relay; options and measurements
