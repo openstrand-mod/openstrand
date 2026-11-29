@@ -418,6 +418,10 @@ namespace mod_runtime {
                 if(auto a=mod::tarstructs::parse(text,mod::runStamp()))runStructState(*a);
                 if(auto k=mod::labreads::parseKill(text,mod::runStamp()))runKillGroup(*k);
                 if(auto k=mod::labreads::parseLife(text,mod::runStamp()))runLifeState(*k);
+                {const std::string stamp=mod::runStamp();const std::string head="enemyanim write ";
+                 if(config.puppetProbe&&!cargoCommand.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
+                    animWrites=text.compare(head.size(),2,"on")==0;
+                    note(animWrites?"ENEMYANIM writes on: puppets get their authority's controls\n":"ENEMYANIM writes off: puppets are placed only (the control)\n");}}
                 if(mod::labreads::parseWord(text,mod::runStamp(),"lastrun"))runLastRun();
                 if(mod::labreads::parseWord(text,mod::runStamp(),"jobdoc"))runJobDoc();
                 if(mod::labreads::parseWord(text,mod::runStamp(),"boardstate"))runBoardState();
