@@ -191,6 +191,25 @@ void ownBody(){
       CHECK(w->creates==c0&&w->removes==r0&&!n.undressed());
       unsigned still=0;for(auto& l:lines)still+=l.find("still waiting")!=std::string::npos;CHECK(still==1);
       *can=true;*dress=true;CHECK(n.tick(p6)!=0&&w->creates==c0+1);}}
+    // 2026-11-30 (a tester and live r3, the private room after the first mission): a body made and dressed during a game
+    // event wore the double's event clothes; first shown when the event ended, after the game had freed them, it crashed
+    // the game building its face. Nothing is made during an event, nor for EventSettleTicks of play after it.
+    {w->refuse=false;std::vector<std::string> lines;OwnBody e(api,[&](const std::string& r){lines.push_back(r);});
+     Anchor p7=porter;p7.entity=0xbb0;auto c0=w->creates,d0=*dressed;
+     for(unsigned i=0;i<OwnBody::ReadyWaitTicks+50;++i)CHECK(e.tick(p7,true)==0);
+     CHECK(w->creates==c0&&*dressed==d0);
+     unsigned told=0;for(auto& l:lines)told+=l.find("game event or cutscene is on")!=std::string::npos;CHECK(told==1);
+     // The event's flag drops for a tick between two scenes: still nothing.
+     for(unsigned i=0;i<OwnBody::EventSettleTicks;++i){CHECK(e.tick(p7,false)==0);CHECK(e.tick(p7,true)==0);}
+     CHECK(w->creates==c0);
+     for(unsigned i=0;i<OwnBody::EventSettleTicks;++i)CHECK(e.tick(p7,false)==0);   // play, settling
+     CHECK(w->creates==c0);
+     auto made=e.tick(p7,false);CHECK(made!=0&&w->creates==c0+1&&*dressed==d0+1);
+     unsigned over=0;for(auto& l:lines)over+=l.find("event is over")!=std::string::npos;CHECK(over==1);
+     // A body made in play is kept through a later event (the event hides it; it was dressed in the porter's clothes).
+     CHECK(e.tick(p7,true)==made&&e.tick(p7,false)==made&&w->creates==c0+1);
+     // A world with no event at all: made at once, as before.
+     OwnBody f(api,[&](const std::string&){});Anchor p8=porter;p8.entity=0xbb8;CHECK(f.tick(p8,false)!=0&&w->creates==c0+2);}
 }
 void ownCommand(){
     CHECK(parseOwnCommand("own S1\n"," S1\n")==DressArtPartsInPlace);CHECK(parseOwnCommand("own9 S1\n"," S1\n")==9u);
