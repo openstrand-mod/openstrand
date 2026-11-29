@@ -16,6 +16,8 @@
 #include "jobs.h"
 #include "voice_wasapi_win.h"
 #include "update_win.h"
+#include "padnav_win.h"
+#include <algorithm>
 #include "../world/json.h"
 #include "../common/crash_handler.h"
 #include <sstream>
@@ -37,6 +39,7 @@ std::string yourColour="auto";
 unsigned othersDrawn=GroupOthers;   // Settings: other players drawn as full bodies
 bool lan=true,tailscale=true,privacy=false,sharedWorld=false,groupHost=false,buildReceived=true,quickChat=false,testMode=false,newGroupFeatures=false,publishJobs=false,pasteGroup=false,initializing=true,joinAfterScan=false,joinScanStarted=false,remembered=false;
 std::string joinQuery;
+HWND ringControl=nullptr;   // the control the pad last moved to: the windows frame it (padnav_win.h drawRing)
 unsigned port=49000;
 std::wstring player=L"Porter",gameFolder;
 std::string pasted,lastState,lastRows,saveNote;   // saveNote: what happened to the guest's saves, kept on the lobby page
@@ -278,6 +281,7 @@ LRESULT CALLBACK popupProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     try{
         if(msg==WM_COMMAND&&popup&&popup->h==h&&HIWORD(wp)==BN_CLICKED){popup->command(LOWORD(wp));return 0;}
         if(msg==WM_CLOSE&&popup&&popup->h==h){popup->done=true;return 0;}
+        if(msg==WM_PAINT&&ringControl&&GetParent(ringControl)==h){auto r=DefWindowProcW(h,msg,wp,lp);padnav::drawRing(h,ringControl);return r;}
     }catch(const std::exception& e){MessageBoxW(h,wtext(e.what()).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);}
     return DefWindowProcW(h,msg,wp,lp);
 }
@@ -1107,6 +1111,122 @@ void updateTick(){
     if(o.state==S::Available&&!updateManual&&!gameBusy()&&!net->lobby&&MessageBoxW(window,wtext("OpenStrand "+o.release.tag+" is available (this is "+COOP_VERSION+").\n\nDownload it now and run its Setup? The download is checked against the SHA-256 published with the release. Choose No to decide later: About has the button.").c_str(),L"OpenStrand update",MB_YESNO|MB_ICONQUESTION)==IDYES)
         startUpdateDownload(true);
 }
+// ---- Controller (padnav.h). A timer polls the pad while one of this launcher's windows is in front; the core decides
+// what a button does, the code below carries it out. Not tried on a Steam Deck (docs/reference/features/launcher-controller.md).
+padnav::XInputReader padReader;padnav::Mapper padMapper;
+HWND padFront=nullptr,padCombo=nullptr;int padComboBefore=-1;
+padnav::Osk* oskOpen=nullptr;std::function<void()> oskUpdate;   // the on-screen keyboard being shown
+void setRing(HWND c){auto old=ringControl;ringControl=c;padnav::redrawRing(old);padnav::redrawRing(c);}
+std::string clipboardUtf8(){
+    std::string value;if(!OpenClipboard(window))return value;
+    auto h=GetClipboardData(CF_UNICODETEXT);
+    if(h&&GlobalSize(h)<=(1u<<20)){auto p=static_cast<const wchar_t*>(GlobalLock(h));if(p){auto cap=GlobalSize(h)/sizeof(wchar_t);size_t n=0;while(n<cap&&p[n])++n;if(n<cap)value=utf8(std::wstring(p,n));GlobalUnlock(h);}}
+    CloseClipboard();return value;
+}
+// Types into a text field with the on-screen keyboard: a popup whose keys are buttons, so the pad moves over them like
+// over any control (X erases, Y types a space, LB is Shift, Start is Done, B cancels). Done writes the field.
+void typeWithPad(HWND field){
+    bool numeric=(GetWindowLongPtrW(field,GWL_STYLE)&ES_NUMBER)!=0;
+    padnav::Osk osk(utf8(text(field)),size_t(SendMessageW(field,EM_GETLIMITTEXT,0,0)),numeric);
+    std::vector<padnav::Key> keys;std::vector<HWND> buttons;HWND shown=nullptr;
+    auto refresh=[&]{
+        keys.clear();for(auto& r:osk.layout())for(auto& k:r)keys.push_back(k);
+        for(size_t i=0;i<keys.size()&&i<buttons.size();++i)SetWindowTextW(buttons[i],wtext(keys[i].label).c_str());
+        auto s=wtext(osk.text());if(s.size()>56)s=L"..."+s.substr(s.size()-56);SetWindowTextW(shown,(s+L"_").c_str());};
+    Popup p;
+    p.command=[&](int id){int i=id-700;if(i>=0&&size_t(i)<keys.size()){osk.press(keys[size_t(i)],clipboardUtf8());refresh();if(osk.done()||osk.cancelled())p.done=true;}};
+    struct Restore {padnav::Osk* o;std::function<void()> u;~Restore(){oskOpen=o;oskUpdate=u;}} restore{oskOpen,oskUpdate};
+    oskOpen=&osk;oskUpdate=refresh;
+    size_t rows=osk.layout().size();
+    runPopup(p,L"Type with the controller",690,int(56+rows*52+60),[&](HWND h){
+        shown=popupControl(h,720,L"STATIC",L"",SS_LEFTNOWORDWRAP,20,14,640,30);
+        int y=56;size_t index=0;
+        for(auto& r:osk.layout()){
+            int n=int(r.size()),gap=6,w=(640-(n-1)*gap)/n;
+            for(int k=0;k<n;++k){buttons.push_back(popupControl(h,700+int(index),L"BUTTON",wtext(r[size_t(k)].label).c_str(),BS_PUSHBUTTON,20+k*(w+gap),y,w,44));++index;}
+            y+=52;}
+        refresh();SetFocus(buttons[buttons.size()>10&&!numeric?10:0]);});
+    if(osk.done()&&!osk.cancelled())SetWindowTextW(field,wtext(osk.text()).c_str());   // the field's own EN_CHANGE does the rest
+}
+void padFocus(HWND scope,HWND c){
+    SetFocus(c);padnav::showFocusRectangles(scope);setRing(c);
+    if(padnav::className(c)==L"Edit"&&!(GetWindowLongPtrW(c,GWL_STYLE)&(ES_MULTILINE|ES_READONLY)))SendMessageW(c,EM_SETSEL,0,-1);
+}
+void padFocusPage(){
+    std::vector<HWND> controls;std::vector<padnav::Rect> rects;padnav::focusables(window,controls,rects);
+    if(selectedTab==PagePlay&&IsWindowVisible(child(Primary))&&IsWindowEnabled(child(Primary))){padFocus(window,child(Primary));return;}
+    int i=padnav::firstFocus(rects);if(i>=0)padFocus(window,controls[size_t(i)]);
+}
+void padNotify(HWND list,UINT code){SendMessageW(GetParent(list),WM_COMMAND,MAKEWPARAM(GetDlgCtrlID(list),code),reinterpret_cast<LPARAM>(list));}
+void padAct(padnav::Scene scene,HWND scope,padnav::Intent intent){
+    using namespace padnav;using K=Action::Kind;
+    if(scene==Scene::Dialog){   // a message box: its buttons through the system's own dialog navigation
+        Action a=decide(scene,Widget::Button,Edge{},intent,selectedTab);
+        if(a.kind==K::Focus){showFocusRectangles(scope);SendMessageW(scope,WM_NEXTDLGCTL,a.direction==Intent::Left||a.direction==Intent::Up?1:0,0);}
+        else if(a.kind==K::Click){HWND f=GetFocus();if(f&&GetParent(f)==scope&&className(f)==L"Button")SendMessageW(f,BM_CLICK,0,0);else if(HWND ok=GetDlgItem(scope,IDOK))SendMessageW(ok,BM_CLICK,0,0);}
+        else if(a.kind==K::Close){for(int id:{IDCANCEL,IDNO,IDOK}){HWND b=GetDlgItem(scope,id);if(b&&IsWindowEnabled(b)){SendMessageW(b,BM_CLICK,0,0);break;}}}
+        return;}
+    std::vector<HWND> controls;std::vector<Rect> rects;focusables(scope,controls,rects);
+    HWND f=GetFocus();int cur=-1;for(size_t i=0;i<controls.size();++i)if(controls[i]==f)cur=int(i);
+    Edge edge;Widget w=cur>=0?classify(f,edge):Widget::Button;
+    Action a=decide(scene,w,edge,intent,selectedTab);
+    bool needsControl=a.kind==K::Focus||a.kind==K::Click||a.kind==K::TypeInto||a.kind==K::ListUp||a.kind==K::ListDown||a.kind==K::ListChoose||
+        a.kind==K::ScrollUp||a.kind==K::ScrollDown||a.kind==K::ComboPrev||a.kind==K::ComboNext||a.kind==K::ComboOpen;
+    if(needsControl&&cur<0){   // the focus is somewhere a pad cannot use (or nowhere): this press only shows where it starts
+        if(scene==Scene::Main)padFocusPage();else{int i=firstFocus(rects);if(i>=0)padFocus(scope,controls[size_t(i)]);}
+        return;}
+    switch(a.kind){
+    case K::None:break;
+    case K::Focus:{int next=moveFocus(rects,cur,a.direction);if(next>=0&&next!=cur)padFocus(scope,controls[size_t(next)]);else{showFocusRectangles(scope);setRing(f);}break;}
+    case K::Click:SendMessageW(f,BM_CLICK,0,0);break;
+    case K::TypeInto:typeWithPad(f);setRing(f);break;
+    case K::ListUp:case K::ListDown:{
+        int sel=int(SendMessageW(f,LB_GETCURSEL,0,0)),n=int(SendMessageW(f,LB_GETCOUNT,0,0));
+        int to=std::clamp(sel+(a.kind==K::ListUp?-1:1),0,n-1);
+        if(n>0&&to!=sel){SendMessageW(f,LB_SETCURSEL,to,0);padNotify(f,LBN_SELCHANGE);}
+        break;}
+    case K::ListChoose:if(GetDlgCtrlID(f)==Rows)SendMessageW(child(Primary),BM_CLICK,0,0);break;
+    case K::ScrollUp:SendMessageW(f,EM_SCROLL,SB_LINEUP,0);break;
+    case K::ScrollDown:SendMessageW(f,EM_SCROLL,SB_LINEDOWN,0);break;
+    case K::ComboPrev:case K::ComboNext:{
+        int sel=int(SendMessageW(f,CB_GETCURSEL,0,0)),n=int(SendMessageW(f,CB_GETCOUNT,0,0));
+        int to=std::clamp(sel+(a.kind==K::ComboPrev?-1:1),0,n-1);
+        if(n>0&&to!=sel){SendMessageW(f,CB_SETCURSEL,to,0);padNotify(f,CBN_SELCHANGE);}
+        break;}
+    case K::ComboOpen:padCombo=f;padComboBefore=int(SendMessageW(f,CB_GETCURSEL,0,0));SendMessageW(f,CB_SHOWDROPDOWN,TRUE,0);break;
+    case K::ComboKeyUp:case K::ComboKeyDown:{
+        int sel=int(SendMessageW(f,CB_GETCURSEL,0,0)),n=int(SendMessageW(f,CB_GETCOUNT,0,0));
+        if(n>0)SendMessageW(f,CB_SETCURSEL,std::clamp(sel+(a.kind==K::ComboKeyUp?-1:1),0,n-1),0);   // chosen when A closes the list
+        break;}
+    case K::ComboAccept:{
+        int sel=int(SendMessageW(f,CB_GETCURSEL,0,0));SendMessageW(f,CB_SHOWDROPDOWN,FALSE,0);
+        if(padCombo!=f||sel!=padComboBefore)padNotify(f,CBN_SELCHANGE);
+        break;}
+    case K::ComboCancel:if(padCombo==f&&padComboBefore>=0)SendMessageW(f,CB_SETCURSEL,padComboBefore,0);SendMessageW(f,CB_SHOWDROPDOWN,FALSE,0);break;
+    case K::Close:if(popup){popup->result=0;popup->done=true;}break;
+    case K::ShowPlay:switchTab(PagePlay);scan(true);padFocusPage();break;
+    case K::Page:switchTab(pageStep(selectedTab,a.delta,Pages));scan(true);padFocusPage();break;
+    case K::PressPlay:SendMessageW(child(Primary),BM_CLICK,0,0);break;
+    case K::KeyErase:if(oskOpen){oskOpen->backspace();oskUpdate();}break;
+    case K::KeySpace:if(oskOpen){oskOpen->space();oskUpdate();}break;
+    case K::KeyShift:if(oskOpen){oskOpen->toggleShift();oskUpdate();}break;
+    case K::KeyDone:if(oskOpen&&popup){oskOpen->accept();popup->done=true;}break;
+    }
+}
+// Every 33 ms. Only while a window of this launcher is in front (so a game in front never feels the pad), and what
+// is held when one comes to the front is ignored until let go (the mapper's reset).
+void padPoll(){
+    HWND front=GetForegroundWindow();DWORD pid=0;if(front)GetWindowThreadProcessId(front,&pid);
+    if(!front||pid!=GetCurrentProcessId()){padFront=nullptr;return;}
+    padnav::Scene scene;
+    if(popup&&front==popup->h)scene=oskOpen?padnav::Scene::Keyboard:padnav::Scene::Popup;
+    else if(!popup&&front==window)scene=padnav::Scene::Main;
+    else if(padnav::className(front)==L"#32770")scene=padnav::Scene::Dialog;
+    else{padFront=nullptr;return;}   // something else of ours (a file chooser): left to the mouse and keyboard
+    if(front!=padFront){padMapper.reset();padFront=front;}
+    DWORD now=GetTickCount();
+    for(auto intent:padMapper.poll(now,padReader.read(now)))padAct(scene,front,intent);
+}
 void timer(){
     net->tick();
     updateTick();
@@ -1135,7 +1255,8 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
         if(msg==WM_GETMINMAXINFO){auto p=reinterpret_cast<MINMAXINFO*>(lp);p->ptMinTrackSize={800,760};return 0;}
         if(msg==WM_ACTIVATE&&LOWORD(wp)!=WA_INACTIVE&&!initializing){PostMessageW(h,WM_APP+2,0,0);}
         if(msg==WM_APP+2){offerClipboard();return 0;}
-        if(msg==WM_TIMER){timer();return 0;}
+        if(msg==WM_TIMER){if(wp==2)padPoll();else timer();return 0;}
+        if(msg==WM_PAINT&&ringControl&&GetParent(ringControl)==h){auto r=DefWindowProcW(h,msg,wp,lp);padnav::drawRing(h,ringControl);return r;}
         if(msg==WM_NOTIFY&&reinterpret_cast<NMHDR*>(lp)->hwndFrom==tab&&reinterpret_cast<NMHDR*>(lp)->code==TCN_SELCHANGE){switchTab(TabCtrl_GetCurSel(tab));scan(true);return 0;}
         if(msg==WM_COMMAND){int id=LOWORD(wp),event=HIWORD(wp);
             if(id==JList&&event==LBN_SELCHANGE)selectJob();
@@ -1473,12 +1594,13 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         font=CreateFontW(-17,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");titleFont=CreateFontW(-24,0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
         WNDCLASSW cls{};cls.hInstance=instance;cls.lpszClassName=L"OpenStrandLauncher";cls.lpfnWndProc=procedure;cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);RegisterClassW(&cls);
         window=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,L"OpenStrand",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,960,770,nullptr,nullptr,instance,nullptr);if(!window)throw std::runtime_error("Cannot create launcher window.");
-        buildControls();if(!pasted.empty())set(Paste,wtext(pasted));initializing=false;render();ShowWindow(window,showCommand);SetTimer(window,1,100,nullptr);scan(true);
+        buildControls();if(!pasted.empty())set(Paste,wtext(pasted));initializing=false;render();ShowWindow(window,showCommand);SetTimer(window,1,100,nullptr);SetTimer(window,2,33,nullptr);scan(true);
         try{offerSetup(window);}catch(const std::exception& e){error(e);}
         if(!options.direct&&!options.prepareOnly&&update::due(updateSettings,int64_t(std::time(nullptr))))startUpdateCheck(false);   // lab copies and scripted runs never ask the network
         try{repairSaves(window);}catch(const std::exception& e){error(e);}
         MSG msg;while(GetMessageW(&msg,nullptr,0,0)>0){
             try{
+                if(msg.message==WM_KEYDOWN||msg.message==WM_LBUTTONDOWN)setRing(nullptr);   // the keyboard or mouse took over: no pad frame
                 if(msg.message==WM_KEYDOWN&&msg.wParam==VK_F1){SendMessageW(window,WM_COMMAND,Guide,0);continue;}
                 if(msg.message==WM_KEYDOWN&&msg.wParam==VK_ESCAPE){if(net->lobby&&MessageBoxW(window,L"Leave this lobby?",L"Leave co-op",MB_YESNO)!=IDYES)continue;if(net->lobby)SendMessageW(window,WM_COMMAND,Leave,0);switchTab(0);continue;}
                 if(msg.message==WM_KEYDOWN&&msg.wParam==VK_RETURN){auto focus=GetFocus();if(selectedTab==0&&(focus==child(Name)||focus==child(Paste)||focus==child(Rows))){primary();continue;}}

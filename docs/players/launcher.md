@@ -5,6 +5,7 @@ group server, manage your structures and settings, run route challenges and jobs
 For saves and test saves, see [test-saves.md](test-saves.md). For proximity voice chat, see [voice.md](voice.md).
 
 - [First launch and keyboard controls](#first-launch-and-keyboard-controls)
+- [Using a controller](#using-a-controller)
 - [Joining a group server](#joining-a-group-server)
 - [Managing your strand and who you see](#managing-your-strand-and-who-you-see)
 - [Hosting a group server](#hosting-a-group-server)
@@ -24,6 +25,25 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 
 Keyboard shortcuts in the launcher: **Enter** confirms the focused button, **Esc** returns to **Play** (asking before
 leaving a lobby), and **F1** opens the quick guide.
+
+## Using a controller
+
+Every page and popup works with a game controller (XInput: an Xbox pad, or a pad Steam presents as one). The launcher
+reads the pad only while its own window is in front.
+
+| Pad | Does |
+|---|---|
+| D-pad or left stick | Moves the focus (a frame shows where it is); on a list, changes the selection; on a drop-down, Left and Right change the value |
+| **A** | Presses the focused button or box; opens a drop-down; opens the on-screen keyboard on a text field |
+| **B** | Back to **Play**; closes a popup or message box; **Play** itself is left alone |
+| **LB**, **RB** | Previous and next page |
+| **Start** | Goes to **Play**; on **Play**, presses the main button (Open lobby, Host, Join or Play solo) |
+
+The on-screen keyboard has **Paste**, so an invite copied elsewhere does not need typing. On it, **X** erases, **Y**
+types a space, **LB** is Shift, **Start** is Done and **B** cancels.
+
+The Steam Deck is untested: use the Deck's desktop mode, where Steam's keyboard (Steam + X) also types into any field.
+Details: [Controller navigation](../reference/features/launcher-controller.md).
 
 ## Joining a group server
 

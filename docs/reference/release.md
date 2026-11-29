@@ -103,6 +103,7 @@ python3 -B tools/test_diag.py
   extra files and modified proxies.
 - `make -C launcher update-test`: the launcher's update check (versions, release list, checksum, download) and its
   mutants, without a network.
+- `make -C launcher padnav-test`: the launcher's controller navigation core and its mutants, without a window or pad.
 - `tools/test_setup_windows.ps1` (optional, Windows, game-free): tests `/extract` and Setup verbs on fake folders and
   cleans up after itself.
 - `python3 -B tools/test_make_test_saves.py`: tests against the synthetic saves in `launcher/saves_vectors.h`

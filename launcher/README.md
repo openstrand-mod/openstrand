@@ -13,6 +13,7 @@ make -C launcher voice-test
 make -C launcher challenges-test
 make -C launcher jobboard-test
 make -C launcher update-test
+make -C launcher padnav-test
 ```
 
 ## Updates
@@ -21,6 +22,14 @@ make -C launcher update-test
 the checksum file and the download over a `Fetch` function. `update_win.h` supplies the WinHTTP `Fetch` and the
 background thread; `main.cpp` binds them to the **About** controls. `update-test` runs without a network and kills 18
 mutants. See [Automatic updates](../docs/reference/features/auto-updates.md).
+
+## Controller navigation
+
+`padnav.h` and `padnav.cpp` hold the portable core: the pad mapping and repeat timing, the page order, the focus
+movement over control rectangles, what each button does in each scene and the on-screen keyboard. `padnav_win.h`
+(XInput loaded by name, control queries, the focus frame) and the `pad*` functions in `main.cpp` are the thin Windows
+glue, compiled with the launcher and not run by any automated test. `padnav-test` runs without a window and kills 17
+mutants. See [Controller navigation](../docs/reference/features/launcher-controller.md).
 
 ## Jobs tab
 

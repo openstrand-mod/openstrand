@@ -26,8 +26,8 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | [Story mode](#story-mode) | 12 | 0 | 1 | 4 | 1 | 18 |
 | [Post-story mode](#post-story-mode) | 16 | 2 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
-| [Foundation](#foundation) | 28 | 8 | 3 | 3 | 1 | 43 |
-| All | 103 | 10 | 14 | 10 | 4 | 141 |
+| [Foundation](#foundation) | 29 | 7 | 3 | 3 | 1 | 43 |
+| All | 104 | 9 | 14 | 10 | 4 | 141 |
 
 ## Story mode
 
@@ -424,6 +424,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Automatic updates: the launcher checks the release page** (id `auto-updates`): In development; needs no game. [status](../STATUS.md#auto-updates) · [reference](reference/features/auto-updates.md)
   - Task: Run the launcher on Windows against the real release page and a test release: the offer, the download, the checksum refusal and the Setup start.
   - Test: Setup: a Windows PC with OpenStrand installed, no game running; a launcher whose version is older than the newest release (a build with a lower VERSION, or edit nothing and wait for a newer release). Do: open **About** and choose **Check for updates**; choose **Download and install** and answer **Yes**. Expect: a message that the newer version is available, then Setup starts and the launcher closes; with the game running the same button says to close the game first; with the PC offline the check says the release page could not be reached and no dialog appears at start.
+- **Controller navigation in the launcher; Steam Deck** (id `launcher-controller`): In development; needs no game. [status](../STATUS.md#launcher-controller) · [reference](reference/features/launcher-controller.md)
+  - Task: Run the launcher on Windows with a real controller, then on a Steam Deck (untested; whether the mod runs there is unknown): every page, popup, message box and the on-screen keyboard.
+  - Test: Setup: a Windows PC with OpenStrand installed, no game running, and an Xbox-style controller (XInput) connected. Do: open the launcher and use only the pad. Press **RB** and **LB** to cycle all six pages; move the focus with the D-pad and the left stick over every control of each page; on **Play** press **A** on **Your name** and type with the on-screen keyboard (**X** erases, **Y** space, **LB** Shift, **Start** Done, **B** cancels), use **Paste** after copying text elsewhere; open a drop-down in **Settings** with **A**, choose with Up and Down, accept with **A**; press **B** inside a message box; press **Start** on another page and again on **Play**. Expect: a frame shows the focused control; every action does what the mouse click does; the pad does nothing while another window is in front; with no pad the launcher behaves as before.
 - **What many players cost, measured** (id `many-players-cost`): Supported; needs the game. [status](../STATUS.md#many-players-cost) · [record](VERIFICATION.md#what-many-players-cost-measured)
   - Task: Check in a game that bodies beyond `body_detail_metres` (30 m) drop their shadow and cloth and get them back when they come near, and try `body_hide_metres`; whether the switch itself happens live is unknown.
   - Test: Lab build, one copy with many stand-in bodies (`crowd N`). Do: walk away from the bodies past 30 m and back; set `body_hide_metres` and walk past it. Expect: far bodies lose shadow and cloth, near ones get them back within the 5 m margin; hidden bodies show as HUD markers; frame rate noted.
@@ -464,8 +467,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
   - Task: Add rate limits per player key (today they are per address) and a cap on new accounts per address and day to the server, with mutants.
 - **Code signing for Setup and the binaries** (id `code-signing`): Planned; needs no game. [status](../STATUS.md#code-signing) · [reference](reference/release.md#release-build)
   - Task: Obtain a code-signing certificate (owner) and set `SIGN_CMD` for `tools/release.sh` so every `.exe` and `.dll` is signed.
-- **Controller navigation in the launcher; Steam Deck** (id `launcher-controller`): Planned; needs no game. [status](../STATUS.md#launcher-controller) · [roadmap](ROADMAP.md#before-a-public-release)
-  - Task: Make every launcher page usable with a controller; whether the mod runs on Steam Deck is unknown.
 - **Chain-loading another mod's `avrt.dll` instead of refusing to install beside it** (id `avrt-chain-load`): Planned; needs the game. [status](../STATUS.md#avrt-chain-load) · [reference](players/install.md#conflicts)
   - Task: Make Setup keep another mod's `avrt.dll` under a new name and have the proxy load it, instead of refusing to install.
 
