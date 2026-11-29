@@ -29,7 +29,7 @@
 namespace world {
 bool accountKeyText(const std::string&);    // 1..MaxKeyBytes letters, digits, '_', '-', '.'
 // `call` is what follows /coop/ ("policy"); `player` is the address's ?player= (decoded), for the two GET calls.
-Reply launcherApi(World&,const std::string& method,const std::string& call,const std::string& player,const std::string& body,const std::string& signer={},int64_t now=0);
+Reply launcherApi(World&,const std::string& method,const std::string& call,const std::string& player,const std::string& body,const std::string& signer={},int64_t now=0,const AccountSource& source={});
 // What the relay holds for a broadcast player (relay.h RelayViewer), from what the world holds (World::relayViewer):
 // the relay's `viewer`. `capGiven`: the relay was given its cap (--broadcast-near), else the policy's near_cap is it.
 RelayViewer relayViewer(const World&,uint64_t relayId,bool capGiven);

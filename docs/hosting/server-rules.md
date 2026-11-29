@@ -59,6 +59,10 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `limit` | `0..4000` (`0` = none) | `0` | `0` | `200` |
 | `withdrawal` | `stay`, `go` | `go` | `go` | `stay` |
 | `players` | `1..65536` | `65536` | `1` | `65536` |
+| `player_rate` | `0..10000` requests/s (`0` = off) | `20` | `20` | `20` |
+| `player_burst` | `1..100000` requests | `200` | `200` | `200` |
+| `new_accounts` | `0..65536` (`0` = off) | `10` | `10` | `10` |
+| `account_window` | `1..604800` s | `86400` | `86400` | `86400` |
 | `offer_builds` | `yes`, `no`, `ask` | `yes` | `yes` | `yes` |
 | `offer_old` | `yes`, `no` | `no` | `no` | `no` |
 | `order` | `newest`, `liked` | `newest` | `newest` | `liked` |
@@ -110,6 +114,13 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`players`**: total accounts the world ever accepts. Once reached, new accounts are refused at sign-in (`403`) while
   existing accounts still sign in. `remove-player` does not free an account slot. Concurrent play is capped separately
   by `--relay-players` (up to 1024). The `solo` preset sets `players=1` as a personal archive.
+- **`player_rate`**, **`player_burst`**: HTTP requests per second and burst per player account, shared across its
+  addresses, launcher calls, sign-in tickets, game sessions and mod tokens. Excess requests receive `429`.
+- **`new_accounts`**, **`account_window`**: each address may create at most 10 accounts per 86400 s by default.
+  The window starts with its first new account. Existing accounts still sign in; all HTTP account-creation paths
+  count toward the same cap. Excess requests receive `429`. Counters reset on restart; settings are saved with the
+  world. Loopback is exempt from these limits unless `--limit-loopback` is set. `--no-ip-limits` disables only the
+  older address gate; set `player_rate=0` or `new_accounts=0` to disable the corresponding account limit.
 - **`offer_builds`**, **`offer_old`**: defaults for players who have not set their own choices.
 - **`order`**, **`per_builder`**, **`spread`**: control which objects in an area a game receives when more exist than
   the game requested ([Which objects a game receives](#which-objects-a-game-receives)).
@@ -264,8 +275,8 @@ any player. Use `identity=none` only with trusted friends.
 - HTTP and UDP traffic are unencrypted. An eavesdropper on the network path can read traffic and reuse a captured
   sign-in ticket, game session token (sessions do not expire) or relay token within its lifetime.
 - Anyone who copies `player.key` from a player's PC controls that identity.
-- Rate limits apply per IPv4 address, not per key; many new keys from distributed addresses can fill the nonce table
-  and the world's `players` limit.
+- HTTP rate limits apply per IPv4 address and per player account. New accounts are capped per address and time
+  window. Many new keys from distributed addresses can still fill the nonce table and the world's `players` limit.
 - Linked servers are trusted for the objects and players they report.
 
 ## Kick and ban

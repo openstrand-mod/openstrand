@@ -249,7 +249,8 @@ void Jobs::boardRows(){
         oldest->erase(oldest->begin()+long(at));--n;dirty_=true;}
     for(auto i=boards_.begin();i!=boards_.end();)if(i->second.empty())i=boards_.erase(i);else ++i;
 }
-Reply Jobs::api(World& w,const std::string& method,const std::string& call,const std::string& query,const std::string& body,const std::string& signer,const std::string& token,const std::string& signature,int64_t now){
+Reply Jobs::api(World& w,const std::string& method,const std::string& call,const std::string& query,const std::string& body,const std::string& signer,const std::string& token,const std::string& signature,int64_t now,const AccountSource& remote){
+    AccountSource source=remote;source.now=now/1000;
     try{
         if(!jobCall(call))return error(404,"not found");
         const auto p=w.policy();const bool read=call=="jobs"||call=="job"||call=="job-board"||call=="job-runs";
@@ -265,7 +266,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             if(!signer.empty()&&signer!=account)fail(403,"call acts only for its signer");
 #endif
             if(!accountKeyText(account)||w.banned(account))fail(403,"invalid or banned player");
-            return ok(w.apiJobToken(account,in.get("publish").boolean(),now/1000));
+            return ok(w.apiJobToken(account,in.get("publish").boolean(),now/1000,source));
         }
         std::string account=signer;bool publishing=call=="job-publish";
         if(account.empty()&&!token.empty())account=w.jobAccount(token,publishing,now/1000);
@@ -327,7 +328,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
 #endif
             int64_t n=e.versions.empty()?1:e.versions.back().doc.value.get("version").integer()+1;
             // The server assigns identity; an imported author's label never grants ownership.
-            std::string name=jobName(w.jobPlayerName(account));
+            std::string name=jobName(w.jobPlayerName(account,source));
             auto author=Value::object();author.set("key",account);author.set("name",name);
             d.value.set("id",e.id);d.value.set("version",n);d.value.set("author",author);d=jobdoc::parse(d.value);
             // The documents' bytes: an author's share, then the server's (the oldest removed entries make room).
@@ -405,7 +406,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
                 fail(409,"finish or abandon your active run first");
 #endif
             }
-            Run r;r.id="run-"+std::to_string(nextRun_++);r.job=e.id;r.account=account;r.name=jobName(w.jobPlayerName(account));
+            Run r;r.id="run-"+std::to_string(nextRun_++);r.job=e.id;r.account=account;r.name=jobName(w.jobPlayerName(account,source));
             identity::PublicKey pub{};if(identity::keyOf(account,pub))r.relayId=identity::relayId(pub);
             r.version=in.get("version").integer();r.digest=digest;r.mode=mode;r.team=team;r.start=start;runs_[r.id]=r;started_[account]=now;dirty_=true;return ok(runView(r));
         }

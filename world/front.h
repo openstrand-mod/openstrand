@@ -18,7 +18,11 @@
 #include <string>
 #include <vector>
 namespace world {
-struct Request { std::string method,target,body;std::map<std::string,std::string> headers; };   // header names lower-case
+struct Request {
+    std::string method,target,body;std::map<std::string,std::string> headers; // header names lower-case
+    AccountSource source; // socket peer in host order, never X-Forwarded-For
+    uint64_t receivedMs=0; // monotonic clock; zero uses handle's seconds for in-process callers
+};
 // The 64-bit Steam id in a session ticket's hex text ("" when it is not there).
 std::string steamIdOf(const std::string& ticketHex);
 class Front {
@@ -33,6 +37,8 @@ public:
     std::function<Reply(const Request&,const std::string& call,const std::string& query,const std::string& signer,int64_t now)> jobs;
     std::function<json::Value()> dashboardJobs;
 private:
+    bool allowPlayer(const Request&,const std::string& account,int64_t now);
+    PlayerLimits playerLimits_;std::mutex limitsLock_;
     World& world_;std::string prefix_;std::vector<LinkConfig> links_;identity::Checker signatures_;
 };
 }

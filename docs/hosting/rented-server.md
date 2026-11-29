@@ -135,7 +135,7 @@ openstrand-server --port 49100 --bind 0.0.0.0 ...
 | `--ip-strikes N`, `--ip-block S` | `30`, `900` | `404` answers in a minute that block the address for `S` s. |
 | `--request-seconds N` | `30` | Seconds from the first byte to a complete request, on any connection. |
 | `--limit-loopback` | off | Apply the limits to `127.0.0.0/8` too. |
-| `--no-ip-limits` | off | Turn all per-address limits off. |
+| `--no-ip-limits` | off | Turn the address connection/rate/unknown-path gate off; account policy limits stay on. |
 
 - **`--ip-rate`:** a request over the rate is answered `429` and its connection closed; `--ip-rate 0` sets no cap.
 - **`--ip-strikes`:** `0` never blocks.
@@ -145,6 +145,13 @@ default, so local games, the launcher and `openstrand-server call` over SSH are 
 most 4096 IPv4 addresses: idle entries are evicted when space is needed, blocked entries never early; when all 4096
 are active, new addresses are turned away. The UDP relay port has no per-address rate limit: it drops any datagram
 without a valid key or relay token.
+
+The saved [policy settings](server-rules.md#presets-and-settings) also limit each player account to 20 HTTP
+requests/s (burst 200), across all addresses, and each address to 10 new accounts per 86400 s window.
+Use `--policy-set player_rate=N`, `player_burst=N`, `new_accounts=N` and `account_window=N` to change them.
+Returning players can still sign in after the creation cap is reached. Excess requests receive `429`.
+Loopback is exempt unless `--limit-loopback` is set. `--no-ip-limits` leaves these account limits active;
+`player_rate=0` and `new_accounts=0` disable them separately. Counters reset on restart.
 
 | Protection | Purpose |
 |---|---|
@@ -280,6 +287,8 @@ HTTP request, relay rate limits), the VPS configuration enforces:
 
 - 8 concurrent connections per IPv4 address, 64 total connections;
 - 20 HTTP requests per second per address (burst 200);
+- 20 HTTP requests per second per player account across addresses (burst 200);
+- 10 new accounts per address per 86400 s window;
 - 30 s deadline for a request to arrive (prevents slow-drip connection holding);
 - 15-minute block after 30 `404` responses in 1 minute.
 
@@ -293,11 +302,13 @@ Loopback (`127.0.0.1`) is exempt so `openstrand-admin` calls are never blocked.
   relayed (no peer IP exposure), identity keys limit tokens to one player for a short lifetime, and Steam IDs are
   neither stored nor served. Wrapping the game's plain HTTP traffic requires TLS support in the mod or proxy
   ([Roadmap](../ROADMAP.md#before-a-public-release)).
-- **Account exhaustion.** Each new public key consumes one of the 65536 account slots on its first signed call;
-  `remove` and `ban` do not free slots. Mitigation: `ban` abusive keys, run `rotate-key`, and share the new invite only
+- **Account exhaustion.** Each new public key consumes one of the 65536 account slots when first registered;
+  `remove` and `ban` do not free slots. The per-address creation cap slows this down; distributed addresses and
+  server restarts can still exhaust the slots. Ban abusive keys, run `rotate-key`, and share the new invite only
   with trusted players.
 - **Unfiltered nicknames.** Nicknames are free text; remove offensive ones by banning the key.
-- **Per-address rate limits.** A distributed flood using many IP addresses is bounded only by the server-wide caps.
+- **Distributed floods.** One account shares a rate bucket across addresses. Many accounts from many addresses
+  remain bounded by the address limits, creation caps and server-wide caps.
 - **Unauthenticated UDP parsing.** Every unauthenticated UDP datagram still incurs a parse before being dropped; there
   is no per-address UDP rate limit.
 - **14-day server logs.** `journald` retains player IP addresses and nicknames for 14 days.

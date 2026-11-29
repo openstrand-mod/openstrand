@@ -65,7 +65,32 @@ With `online_server` configured, the mod forces plain JSON bodies on the game's 
 
 Per-address limits: 8 connections, 20 requests a second (burst 200), 30 `404` answers in a minute block the address for
 900 s, and a request must arrive within 30 s. The IPv4 table holds at most 4096 entries; blocked entries are never
-evicted early. `--no-ip-limits` turns the limits off.
+evicted early. `--no-ip-limits` turns this address gate off.
+
+Account limits are saved policy settings, listed in `policy friends: ...` and `/coop/policy`:
+
+| Setting | Default | Accepted values |
+|---|---|---|
+| `player_rate` | `20` requests/s | `0..10000`; `0` disables the account bucket. |
+| `player_burst` | `200` requests | `1..100000`; maximum saved allowance. |
+| `new_accounts` | `10` accounts per address per window | `0..65536`; `0` disables the creation cap. |
+| `account_window` | `86400` s | `1..604800`; window duration from the first account. |
+
+A player's HTTP token bucket spans all source addresses and credentials: verified launcher signatures, game
+sign-in tickets and session tokens, and notice, job and dashboard tokens. Under `identity=none`, the account name
+supplied in a sign-in or launcher call is the identity. Unknown credentials have no account bucket; the address
+gate still applies. Over-budget requests receive `429` before dispatch. UDP limits are separate.
+
+Every insertion of a new player consumes an address slot, including launcher choices, friend lists, imports and
+token issuance. Returning players consume no creation slots. The peer address comes from the socket;
+`X-Forwarded-For` is ignored. Creation windows retain up to 4096 addresses, never evict an unexpired window, and
+refuse new addresses with `429` when full. Player buckets retain up to 65536 accounts, evict only refilled buckets,
+and otherwise refuse new buckets. Both counters are transient and reset when the server restarts.
+
+Loopback (`127.0.0.0/8`) is exempt unless `--limit-loopback` is set. `--no-ip-limits` affects the address gate only;
+the policy settings independently control account limits. Raising `player_burst` does not refill a bucket;
+lowering it clamps the allowance. Changing `new_accounts` preserves the count; changing `account_window` starts a
+new window on the next creation attempt.
 
 ## Game gateway HTTP API
 

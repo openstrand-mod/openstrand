@@ -52,7 +52,7 @@ public:
         std::vector<RelaySample> relay;std::set<std::string> stamped;int64_t finish=0;bool relayLost=false;
     };
     Reply api(World&,const std::string& method,const std::string& call,const std::string& query,const std::string& body,
-              const std::string& signer,const std::string& token,const std::string& signature,int64_t serverMs);
+              const std::string& signer,const std::string& token,const std::string& signature,int64_t serverMs,const AccountSource& source={});
     // The relay's question for a shove or a battery drain: do the rules (`pvp`) of the job with this digest32 allow it.
     bool hostileAllowed(uint32_t digest,bool battery,bool friends) const;
     // Only the authenticated local relay's samples, keyed by account-derived relay id. Never a name or client id.

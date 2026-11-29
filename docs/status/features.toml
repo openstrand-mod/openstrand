@@ -2063,14 +2063,15 @@ needs = "game"
 
 [[feature]]
 id = "rate-limits"
-name = "Rate limits per player key, and a cap on new accounts per address and day"
+name = "Rate limits per player key, and a cap on new accounts per address and time window"
 pillar = "foundation"
 area = "security"
-status = "Planned"
-record = "docs/ROADMAP.md#before-a-public-release"
-next = "build"
-task = "Add rate limits per player key (today they are per address) and a cap on new accounts per address and day to the server, with mutants."
-needs = "none"
+status = "In development"
+record = "docs/reference/features/rate-limits.md"
+next = "live-test"
+task = "Verify ordinary game and launcher traffic stays within the account limits, and a limited remote account recovers after refill."
+test = "Setup: host a server with player keys and join from another PC. Do: play normally, then lower player_rate and player_burst through owner policy calls and repeat requests; exhaust new_accounts with fresh launcher keys. Expect: ordinary play works at defaults, excess requests receive 429, existing accounts can sign in at the creation cap, and requests resume after refill or window expiry."
+needs = "two-pcs"
 
 [[feature]]
 id = "moderation"

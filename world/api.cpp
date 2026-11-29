@@ -22,6 +22,10 @@ bool accountKeyText(const std::string& k){
     for(char c:k)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.'))return false;
     return true;}
 std::string settingText(const std::string& key,const std::string& value,size_t players){
+    if(key=="player_rate")return value=="0"?"No HTTP request rate cap per player account.":"Each player account may make "+value+" HTTP requests per second across all addresses.";
+    if(key=="player_burst")return "Each player account may save up to "+value+" HTTP requests for a burst.";
+    if(key=="new_accounts")return value=="0"?"No new-account cap per address.":"Each address may create at most "+value+" accounts per account window.";
+    if(key=="account_window")return "New-account windows last "+value+" seconds; loopback is exempt by default.";
     if(key=="join")return value=="open"?"Open to anyone (recorded only: the group's key is still the way in).":"By invitation: the group's key is the way in.";
     if(key=="build")return value=="members"?"Only members' builds are shared; what anyone else builds is held for its builder alone.":
                            value=="nobody"?"Nobody's builds are shared: what you build is held for you alone.":"What any player builds here may be shared with the others.";
@@ -170,7 +174,7 @@ json::Value World::apiWaiting() const {
         v.set("area",o.area);v.set("updated",o.updated);v.set("held",o.held);v.set("waiting_for",o.forBuilder?"builder":"owner");items.push(v);}
     Value out=Value::object();out.set("format",1);out.set("waiting",items);return out;
 }
-void World::apiChoices(const std::string& key,const std::string& offerBuilds,const std::string& offerOld){
+void World::apiChoices(const std::string& key,const std::string& offerBuilds,const std::string& offerOld,const AccountSource& source){
 #ifndef MUTANT_API_STRICT
     if(!oneOf(offerBuilds,{"","yes","no","ask","default"}))bad("offer_builds is yes, no, ask or default");
     if(!oneOf(offerOld,{"","yes","no","default"}))bad("offer_old is yes, no or default");
@@ -184,6 +188,7 @@ void World::apiChoices(const std::string& key,const std::string& offerBuilds,con
         size_t room=std::min(MaxAccounts,size_t(policy_.players));
         if(players_.size()>=room){note("choices refused: world is full ("+std::to_string(room)+" players)");bad("this world has all its players");}
 #endif
+        admitAccount(source);
         Player p;p.key=key;p.id=playerId(key);p.name="Porter";found=players_.emplace(key,p).first;note("new player "+p.id+" (choices from the launcher)");}
     Player& p=found->second;
     if(!offerBuilds.empty())p.offerBuilds=offerBuilds=="default"?"":offerBuilds;
@@ -227,7 +232,7 @@ json::Value World::apiContracts(const std::string& key) const {
         Value v=Value::object();v.set("id",e.id);const Player* them=playerById(e.id);v.set("name",them?them->name:std::string());v.set("since",e.since);list.push(v);}
     out.set("contracts",list);return out;
 }
-void World::apiSetFriends(const std::string& key,const std::vector<std::string>& add,const std::vector<std::string>& remove,const std::string& show){
+void World::apiSetFriends(const std::string& key,const std::vector<std::string>& add,const std::vector<std::string>& remove,const std::string& show,const AccountSource& source){
     if(!oneOf(show,{"","everyone","friends","nobody","default"}))bad("show_others is everyone, friends, nobody or default");
     if(add.empty()&&remove.empty()&&show.empty())bad("nothing chosen (add, remove, show_others)");
     if(add.size()+remove.size()>MaxFriends)bad("at most "+std::to_string(MaxFriends)+" friends");
@@ -246,6 +251,7 @@ void World::apiSetFriends(const std::string& key,const std::vector<std::string>&
     if(found==players_.end()){
         size_t room=std::min(MaxAccounts,size_t(policy_.players));
         if(players_.size()>=room){note("friends refused: world is full ("+std::to_string(room)+" players)");bad("this world has all its players");}
+        admitAccount(source);
         Player p;p.key=key;p.id=playerId(key);p.name="Porter";found=players_.emplace(key,p).first;note("new player "+p.id+" (friends from the launcher)");}
     Player& p=found->second;p.friends=std::move(next);
     if(!show.empty())p.showOthers=show=="default"?"":show;
@@ -873,7 +879,7 @@ Reply ownerApi(World& w,const std::string& method,const std::string& call,const 
     }catch(const std::exception& e){return answer(403,e.what());}
 }
 }
-Reply launcherApi(World& w,const std::string& method,const std::string& call,const std::string& player,const std::string& text,const std::string& signer,int64_t now){
+Reply launcherApi(World& w,const std::string& method,const std::string& call,const std::string& player,const std::string& text,const std::string& signer,int64_t now,const AccountSource& source){
     if(call.compare(0,6,"owner/")==0)return ownerApi(w,method,call.substr(6),text,signer);
     const bool friends=call=="friends";   // GET reads the list, POST changes it
     // notice-token is taken as a change is: for any player under identity none, signed by its player under keys.
@@ -950,7 +956,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
                 if(in.has("objects")&&ids.empty())return answer(400,"objects: name at least one");
                 return ok(w.apiCollection(key,ids,in.get("near").integer(),in.get("name").string(),relayId,now));}
             const bool owner=!signer.empty()&&signer==w.owner();
-            return ok(w.apiImport(key,in.get("collection").string(),in.get("place").string(),relayId,owner,now));
+            return ok(w.apiImport(key,in.get("collection").string(),in.get("place").string(),relayId,owner,now,source));
         }catch(const Refused& e){return answer(e.status,e.what());}
         catch(const std::exception& e){return answer(403,e.what());}}
     if(friends){
@@ -963,7 +969,8 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
 #endif
         if(barred(key))return answer(403,"this player is banned from this server");
         std::vector<std::string> add,remove;for(auto& i:in.get("add").items())add.push_back(i.string());for(auto& i:in.get("remove").items())remove.push_back(i.string());
-        try{w.apiSetFriends(key,add,remove,in.get("show_others").string());}
+        try{w.apiSetFriends(key,add,remove,in.get("show_others").string(),source);}
+        catch(const Refused& e){return answer(e.status,e.what());}
         catch(const std::exception& e){std::string m=e.what();return answer(m.find("all its players")!=std::string::npos||m.find("no player of this world")!=std::string::npos||m.find("two players")!=std::string::npos?403:400,m);}
         return ok(w.apiFriends(key));}
     // A change: one JSON object with exactly the fields of this call, all of them checked before anything changes.
@@ -986,9 +993,9 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
     if(barred(key))return answer(403,"this player is banned from this server");
     try{
         if(pass){
-            if(call=="ticket")return ok(w.apiTicket(key,now,in.get("name").string()));
+            if(call=="ticket")return ok(w.apiTicket(key,now,in.get("name").string(),source));
             identity::PublicKey k{};if(!identity::keyOf(key,k))return answer(403,"a relay token is for a player's key");
-            return ok(w.apiRelayToken(key,identity::relayId(k),now));}
+            return ok(w.apiRelayToken(key,identity::relayId(k),now,source));}
         if(call=="notice-token"){
             try{colours::preference(in.get("colour").string());}catch(const std::exception& e){return answer(400,e.what());}
             uint64_t relay=0;
@@ -998,10 +1005,10 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
                 for(char c:id){if(c<'0'||c>'9'||relay>(UINT64_MAX-uint64_t(c-'0'))/10)return answer(400,"bad relay id");relay=relay*10+uint64_t(c-'0');}
                 if(!relay)return answer(400,"bad relay id");
             }
-            return ok(w.apiNoticeToken(key,now,in.get("colour").string(),relay));
+            return ok(w.apiNoticeToken(key,now,in.get("colour").string(),relay,source));
         }
         if(call=="choices"){
-            w.apiChoices(key,in.get("offer_builds").string(),in.get("offer_old").string());
+            w.apiChoices(key,in.get("offer_builds").string(),in.get("offer_old").string(),source);
 #ifdef MUTANT_API_CHOICES_MEMBER
             if(in.has("member"))w.setPlayer(playerId(key),"member="+in.get("member").string());
 #endif
@@ -1017,7 +1024,8 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
             out.set(a=="no"?"kept":"offered",int64_t(w.offer(playerId(key),object,a!="no")));}
         else{auto r=w.withdraw(playerId(key),object);out.set("remnants",int64_t(r.remnants));out.set("removed",int64_t(r.removed));}
         out.set("me",w.apiMe(key));return ok(out);
-    }catch(const std::exception& e){return answer(403,e.what());}
+    }catch(const Refused& e){return answer(e.status,e.what());}
+    catch(const std::exception& e){return answer(403,e.what());}
 }
 // Vehicles left for the others (world.h vehicleSay, vehicleRead; README "Vehicles left for the others"), under the rule
 // `cargo`: what a player leaves in the world lies there for the others until someone takes it.

@@ -893,6 +893,11 @@ the game. Test files are in `world/` unless a folder is named.
   `WORLD_ID_TAKEN`, `WORLD_ID_KEEP`, `WORLD_STRIP_STORE`, `WORLD_STRIP_SERVE`.
 - **Per-address HTTP limits** (`limits_test.cpp`, `test_limits.py` (includes `keygen` and `call`)): `GATE_BLOCK`,
   `GATE_CONNECTIONS`, `GATE_RATE`, `GATE_STRIKES`, `GATE_UNBOUNDED`, `GATE_DRIP`.
+- **Account HTTP limits** (`rate_limits_test.cpp`, `make -C world rate-limits-test`): buckets shared across addresses
+  and credentials, account creation through game and launcher paths, concurrent creation, window expiry, policy
+  persistence, loopback and bounded tables. Mutants: `PLAYER_RATE`, `PLAYER_ADDRESS`, `PLAYER_CREDENTIALS`,
+  `PLAYER_EXPIRED`, `PLAYER_TRACKED`, `PLAYER_LOOPBACK`, `ACCOUNT_CAP`, `ACCOUNT_WINDOW`, `ACCOUNT_TRACKED`,
+  `ACCOUNT_LOOPBACK`.
 - **Server policy** (`policy_test.cpp`, `test_server.py`): 18 mutants: `POLICY_PLAYERS`, `POLICY_BUILD_NOBODY`,
   `POLICY_BUILD_MEMBERS`, `POLICY_LIMIT`, `POLICY_ASK`, `POLICY_REVIEW`, `POLICY_PENDING_SERVED`,
   `POLICY_OFFER_NO_SERVED`, `POLICY_REMNANT_CHANGE`, `POLICY_REMNANT_LIKES`, `POLICY_PLAYER_ANY`,

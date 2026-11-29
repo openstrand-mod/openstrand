@@ -26,8 +26,8 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | [Story mode](#story-mode) | 12 | 0 | 1 | 4 | 1 | 18 |
 | [Post-story mode](#post-story-mode) | 15 | 3 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
-| [Foundation](#foundation) | 27 | 9 | 3 | 3 | 1 | 43 |
-| All | 101 | 12 | 14 | 10 | 4 | 141 |
+| [Foundation](#foundation) | 28 | 8 | 3 | 3 | 1 | 43 |
+| All | 102 | 11 | 14 | 10 | 4 | 141 |
 
 ## Story mode
 
@@ -390,6 +390,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **World events across linked servers (`--link-events-export`, `--link-events-import`)** (id `link-events`): In development; needs two PCs. [status](../STATUS.md#link-events) · [record](VERIFICATION.md#linked-servers)
   - Task: Check in two real games on two linked servers that a world event (a MULE downed, rain, a structure level) crosses the link (not run live).
   - Test: Setup: two linked servers with `--link-events-export` and `--link-events-import` naming `enemies` events on both; player A joins server 1, player B server 2, both near the same MULE camp. Do: A puts a MULE down. Expect: the MULE is down in B's game too.
+- **Rate limits per player key, and a cap on new accounts per address and time window** (id `rate-limits`): In development; needs two PCs. [status](../STATUS.md#rate-limits) · [reference](reference/features/rate-limits.md)
+  - Task: Verify ordinary game and launcher traffic stays within the account limits, and a limited remote account recovers after refill.
+  - Test: Setup: host a server with player keys and join from another PC. Do: play normally, then lower player_rate and player_burst through owner policy calls and repeat requests; exhaust new_accounts with fresh launcher keys. Expect: ordinary play works at defaults, excess requests receive 429, existing accounts can sign in at the creation cap, and requests resume after refill or window expiry.
 - **Setup: single-file installer, update, repair, uninstall** (id `setup`): Supported; needs the game. [status](../STATUS.md#setup) · [record](VERIFICATION.md#setup-and-the-release-package)
   - Task: Run Setup downloaded from the GitHub Releases page on a PC that has never run it, as a Windows user without administrator rights, and record SmartScreen's wording and whether the firewall option's administrator prompt appears and works.
   - Test: Setup: a Windows user that is not an administrator; download `OpenStrand-Setup.exe` from the Releases page with a browser. Do: run it and note SmartScreen's exact text; choose **Install** with the firewall rule turned on. Expect: one administrator prompt, for the firewall rule only; the install finishes and the launcher starts. Report SmartScreen's wording and the prompt in a test result.
@@ -456,8 +459,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
   - Task: Open the server's port on the host's router with UPnP or NAT-PMP when hosting from the launcher; how to discover Steam friends' servers is unknown.
 - **Several servers per region when one fills: the directory sends new players to the least full one; linked presence between a region's servers** (id `region-scaling`): Planned; needs no game. [status](../STATUS.md#region-scaling) · [roadmap](ROADMAP.md#the-openstrand-link)
   - Task: Build placement of new players on the least full server of a region through the server directory, and presence links between a region's servers.
-- **Rate limits per player key, and a cap on new accounts per address and day** (id `rate-limits`): Planned; needs no game. [status](../STATUS.md#rate-limits) · [roadmap](ROADMAP.md#before-a-public-release)
-  - Task: Add rate limits per player key (today they are per address) and a cap on new accounts per address and day to the server, with mutants.
 - **Code signing for Setup and the binaries** (id `code-signing`): Planned; needs no game. [status](../STATUS.md#code-signing) · [reference](reference/release.md#release-build)
   - Task: Obtain a code-signing certificate (owner) and set `SIGN_CMD` for `tools/release.sh` so every `.exe` and `.dll` is signed.
 - **Automatic updates: the launcher checks the release page** (id `auto-updates`): Planned; needs no game. [status](../STATUS.md#auto-updates) · [roadmap](ROADMAP.md#before-a-public-release)

@@ -11,7 +11,85 @@
 #include <cstdint>
 #include <map>
 #include <mutex>
+#include <string>
 namespace world {
+// Supplied by the socket, never by an HTTP header. In-process callers default to loopback.
+struct AccountSource {
+    uint32_t address=0x7f000001;
+    bool limitLoopback=false;
+    int64_t now=0; // seconds
+    bool exempt() const {
+#ifndef MUTANT_ACCOUNT_LOOPBACK
+        return !limitLoopback&&(address>>24)==127;
+#else
+        return false;
+#endif
+    }
+};
+// Account creation windows are never evicted early. When all slots are live, fail closed.
+class AccountLimits {
+public:
+    explicit AccountLimits(size_t tracked=4096):tracked_(tracked){}
+    bool admit(const AccountSource& source,int64_t cap,int64_t seconds){
+        if(source.exempt()||cap==0)return true;
+        auto it=entries_.find(source.address);
+        if(it==entries_.end()){
+            for(auto e=entries_.begin();e!=entries_.end();){
+                bool expired=source.now>=e->second.until;
+#ifdef MUTANT_ACCOUNT_WINDOW
+                expired=false;
+#endif
+                if(expired)e=entries_.erase(e);else ++e;}
+#ifndef MUTANT_ACCOUNT_TRACKED
+            if(entries_.size()>=tracked_)return false;
+#endif
+            it=entries_.emplace(source.address,Entry{source.now+seconds,seconds,0}).first;}
+        auto& e=it->second;
+        // A changed window starts afresh; a changed cap applies to the existing count.
+        bool expired=source.now>=e.until;
+#ifdef MUTANT_ACCOUNT_WINDOW
+        expired=false;
+#endif
+        if(expired||e.seconds!=seconds)e={source.now+seconds,seconds,0};
+#ifndef MUTANT_ACCOUNT_CAP
+        if(e.count>=cap)return false;
+#endif
+        ++e.count;return true;
+    }
+private:
+    struct Entry {int64_t until,seconds,count;};
+    size_t tracked_;std::map<uint32_t,Entry> entries_;
+};
+// One token bucket per account, shared by all of its HTTP credentials and addresses.
+// Called under its owner's mutex. Busy buckets cannot be displaced to reset a player's allowance.
+class PlayerLimits {
+public:
+    explicit PlayerLimits(size_t tracked=65536):tracked_(tracked){}
+    bool request(const std::string& account,uint64_t now,int64_t rate,int64_t burst){
+        if(account.empty()||rate==0)return true;
+        auto it=entries_.find(account);
+        if(it==entries_.end()){
+            if(entries_.size()>=tracked_){
+                auto victim=entries_.end();
+                for(auto e=entries_.begin();e!=entries_.end();++e)
+                    if(available(e->second,now,rate,burst)>=burst){victim=e;break;}
+#ifndef MUTANT_PLAYER_TRACKED
+                if(victim==entries_.end())return false;
+#endif
+                if(victim!=entries_.end())entries_.erase(victim);}
+            it=entries_.emplace(account,Entry{double(burst),now}).first;}
+        auto& e=it->second;e.tokens=available(e,now,rate,burst);e.filled=std::max(now,e.filled);
+#ifndef MUTANT_PLAYER_RATE
+        if(e.tokens<1)return false;
+#endif
+        e.tokens-=1;return true;
+    }
+private:
+    struct Entry {double tokens;uint64_t filled;};
+    static double available(const Entry& e,uint64_t now,int64_t rate,int64_t burst){
+        return std::min(double(burst),e.tokens+double(now>e.filled?now-e.filled:0)*double(rate)/1000.0);}
+    size_t tracked_;std::map<std::string,Entry> entries_;
+};
 struct GateConfig {
     int connections=8;          // connections one address holds at once (0: no cap)
     double rate=20,burst=200;   // requests a second one address may make, and how many can be saved up (rate 0: no cap)
