@@ -924,6 +924,16 @@ struct Runtime final:ds::Transport {
     // `animset NAME b|f VALUE` (lab, game thread): sets one animation variable, by its slot name, on every member of the
     // nearest live walking group, through the game's setters behind liveAnimationControl. For a puppet's walk (Move, Speed).
     void runAnimSet(const std::string& name,char kind,float value,bool gameContext);
+    // `animcopy SRC DST [OFFSET_M]` / `animcopy off` (lab, game thread, PROBE ONLY): every game frame, every animation
+    // control of registry group SRC's first member is written into group DST's first member (records matched by name;
+    // a record's type is learnt from its values: a raw 0/1 is a bool, anything else a float), and DST is put at SRC's
+    // place moved OFFSET_M (default 6) along the world x axis, with SRC's heading. For a puppet animated only from its
+    // authority's controls (research/multi-sam-authority.md, "A puppet animated from its authority").
+    struct AnimCopy {bool on=false;uint32_t src=0,dst=0;double offset=6;uint64_t srcE=0,dstE=0,srcM=0,dstM=0;
+        std::vector<int> map;std::vector<int8_t> type;uint64_t frames=0,sets=0,places=0,misses=0,lastNote=0;std::string why;};
+    AnimCopy animCopy;
+    void runAnimCopy(const std::string& args,bool gameContext);
+    void tickAnimCopy(uint64_t now,bool gameContext);
     // `perceive off|on` (lab, game thread): the nearest live walking group's members stop (off) or start again (on)
     // perceiving players and cargo with their visual sensor. Each MULE's sensor list (AI +0x3ad8 * +0x40: int count, int
     // capacity, items; each item's first dword an id the filter 0x2521960 looks for: 1 player, 4 cargo) has its 1 and 4

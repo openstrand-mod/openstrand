@@ -1191,7 +1191,7 @@ test: lpredirect-test
 # Enemy perception lab (perception.h): lines, gate, reads on a fake AI manager, the filter's decision and put-back, the
 # mute's thunks and vtable copy, the body's stimulus; on Windows (WSL interop) the real filter and both thunks executed.
 PERCEPTION_SRC = perception_test.cpp perception.cpp perception_hooks.cpp
-PERCEPTION_MUTANTS = PERCEPTION_RELEASE PERCEPTION_PICK_ANY PERCEPTION_FOLLOW_ANY PERCEPTION_SWAP_NONE PERCEPTION_BLOCK_NONE PERCEPTION_RESTORE_ANY PERCEPTION_THUNK_TARGET
+PERCEPTION_MUTANTS = PERCEPTION_RELEASE PERCEPTION_PICK_ANY PERCEPTION_FOLLOW_ANY PERCEPTION_SWAP_NONE PERCEPTION_BLOCK_NONE PERCEPTION_RESTORE_ANY PERCEPTION_THUNK_TARGET PERCEPTION_NODE_ANY
 build/perception-test: $(PERCEPTION_SRC) perception.h perception_hooks.h | build
 	$(CXX) $(FLAGS) $(PERCEPTION_SRC) -o $@
 perception-test: build/perception-test

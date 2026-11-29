@@ -157,6 +157,9 @@ std::optional<std::array<uint8_t,ResourceSize>> timedResource(const std::array<u
 // Nodes of the global list whose source is `object`; those whose GameActorID is not `id` get it (write). Returns how
 // many were found; `written` how many were changed.
 unsigned markNodes(const Read&,const Write&,uint64_t base,uint64_t object,uint32_t id,unsigned* written=nullptr);
+// The resource of the first live stimulus node whose source is `object` (the porter has no visual stimulus component;
+// his node is made elsewhere and still carries its AIVisualStimulusResource at +0x8). 0 when none.
+uint64_t nodeResource(const Read&,uint64_t base,uint64_t object);
 struct StimState {uint64_t entity=0,object=0,resource=0,until=0,next=0;uint32_t id=1,body=0;uint64_t made=0,refused=0,found=0,written=0;bool on=false;std::string why;};
 std::string stimJson(const StimState&);
 }

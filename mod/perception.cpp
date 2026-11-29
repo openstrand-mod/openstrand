@@ -409,6 +409,15 @@ unsigned markNodes(const Read& r,const Write& w,uint64_t base,uint64_t object,ui
         p=q(r,p+StimNext);}
     if(written)*written=changed;
     return found;}
+uint64_t nodeResource(const Read& r,uint64_t base,uint64_t object){
+    const uint64_t mgr=q(r,base+AiManagerSlot);uint64_t p=mgr&&object?q(r,mgr+MgrStimHead):0;
+    for(unsigned i=0;p&&i<MaxStims;++i){
+#ifndef MUTANT_PERCEPTION_NODE_ANY
+        if(q(r,p+StimSource)==object)
+#endif
+            return q(r,p+StimResource);
+        p=q(r,p+StimNext);}
+    return 0;}
 std::string stimJson(const StimState& s){
     return Obj().yes("on",s.on).num("body",s.body).hx("entity",s.entity).hx("object",s.object).hx("resource",s.resource).hx("id",s.id)
         .num("made",int64_t(s.made)).num("refused",int64_t(s.refused)).num("found",int64_t(s.found)).num("written",int64_t(s.written)).str("why",s.why).done();}

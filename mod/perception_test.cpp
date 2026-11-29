@@ -203,6 +203,9 @@ static void stimulus(){
     CHECK(pc::markNodes(r,wr,Base,W.bodyObj,5,&written)==1&&written==1&&W.m.get<uint32_t>(W.stimBody+pc::StimId)==(0xa0000000u|5));
     CHECK(W.m.get<uint32_t>(W.stimPorter+pc::StimId)==0);
     CHECK(pc::markNodes(r,wr,Base,W.bodyObj,5,&written)==1&&written==0);
+    // the porter's node gives its resource (+0x8); an object with no node gives 0
+    W.m.put(W.stimBody+pc::StimResource,uint64_t(0x1111));W.m.put(W.stimPorter+pc::StimResource,uint64_t(0x2222));
+    CHECK(pc::nodeResource(r,Base,W.porterObj)==0x2222);CHECK(pc::nodeResource(r,Base,W.bodyObj)==0x1111);CHECK(pc::nodeResource(r,Base,0x5)==0);
     pc::StimState s;s.on=true;s.made=3;CHECK(has(pc::stimJson(s),"\"made\":3"));
 }
 

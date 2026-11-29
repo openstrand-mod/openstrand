@@ -511,6 +511,56 @@ namespace mod_runtime {
             if(handle<0||!mod::puppet::liveAnimationControl(*sampler,manager,handle))continue;
             if(kind=='b')setB(manager,handle,value!=0);else setF(manager,handle,value);++done;}
         note(("ANIMSET "+name+" "+kind+" "+std::to_string(value)+" on "+std::to_string(done)+" of "+std::to_string(actors.size())+" member(s) of group "+std::to_string(best)+"\n").c_str());}
+    // animcopy: the members' entities and animation managers (as animvars finds them), the name map, the per-frame copy.
+    void Runtime::runAnimCopy(const std::string& args,bool gameContext){
+        std::istringstream in(args);std::string a,b,c;in>>a>>b>>c;
+        auto say=[this](const std::string& t){note(("ANIMCOPY "+t+"\n").c_str());};
+        if(a=="off"||a.empty()){animCopy.on=false;std::ostringstream o;o<<"off after "<<animCopy.frames<<" frames, "<<animCopy.sets<<" sets, "<<animCopy.places<<" places, "<<animCopy.misses<<" misses";say(o.str());return;}
+        if(!gameContext){say("refused: not on the game thread");return;}
+        AnimCopy n;n.src=uint32_t(std::strtoul(a.c_str(),nullptr,10));n.dst=uint32_t(std::strtoul(b.c_str(),nullptr,10));
+        if(!c.empty()&&c.find_first_not_of("-.0123456789")==std::string::npos)n.offset=std::strtod(c.c_str(),nullptr);
+        if(!n.src||!n.dst||n.src==n.dst){say("usage: animcopy SRC DST [OFFSET_M] | animcopy off (registry group keys)");return;}
+        n.on=true;animCopy=n;say("on: group "+std::to_string(n.src)+" -> group "+std::to_string(n.dst)+" offset "+std::to_string(n.offset)+" m");}
+    void Runtime::tickAnimCopy(uint64_t now,bool gameContext){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;namespace sp=mod::spawners;
+        auto& k=animCopy;if(!k.on||!gameContext||!sampler)return;
+        auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
+        auto first=[&](uint32_t key)->uint64_t{auto g=spawnReg.groups().find(key);if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive)return 0;
+            const auto as=groupActors(key,g->second);return as.empty()?0:as[0];};
+        auto managerOf=[&](uint64_t e)->uint64_t{uint32_t components=0;uint64_t list=0;
+            if(!e||!sampler->read(e+0x90,&components,4)||components>4096||!q(e+0x98,list))return 0;
+            for(uint32_t i=0;i<components;++i){uint64_t m=0,v=0,owner=0;if(q(list+8*i,m)&&q(m,v)&&v==animatorVtable&&q(m+0x48,owner)&&owner==e)return m;}
+            return 0;};
+        auto stop=[&](const std::string& why){k.on=false;k.why=why;note(("ANIMCOPY stopped: "+why+"\n").c_str());};
+        const uint64_t sa=first(k.src),da=first(k.dst);if(!sa||!da){stop("a group is not alive");return;}
+        const uint64_t se=mt::actorEntity(*sampler,sa),de=mt::actorEntity(*sampler,da);
+        if(!se||!de){++k.misses;return;}
+        if(se!=k.srcE||de!=k.dstE){   // (re)bind: the managers and the name map
+            k.srcE=se;k.dstE=de;k.srcM=managerOf(se);k.dstM=managerOf(de);k.map.clear();k.type.clear();
+            uint32_t ns=0,nd=0;uint64_t ss=0,ds=0;
+            if(!k.srcM||!k.dstM||!sampler->read(k.srcM+0x50,&ns,4)||!sampler->read(k.dstM+0x50,&nd,4)||!ns||!nd||ns>4096||nd>4096||!q(k.srcM+0x58,ss)||!q(k.dstM+0x58,ds)){stop("no animation manager");return;}
+            auto names=[&](uint64_t slots,uint32_t n){std::vector<std::string> v(n);for(uint32_t i=0;i<n;++i){uint64_t nm=0;char t[48]{};if(q(slots+48ull*i,nm)&&sampler->read(nm,t,sizeof t-1))v[i]=t;}return v;};
+            const auto sn=names(ss,ns),dn=names(ds,nd);std::map<std::string,int> at;for(uint32_t j=0;j<nd;++j)if(!dn[j].empty())at[dn[j]]=int(j);
+            k.map.assign(ns,-1);k.type.assign(ns,0);unsigned matched=0;
+            for(uint32_t i=0;i<ns;++i){auto f=at.find(sn[i]);if(f!=at.end()&&sn[i]!="Distance_To_Camera"&&sn[i]!="Teleported"){k.map[i]=f->second;++matched;}}
+            note(("ANIMCOPY bound: src entity "+mod::bosstrap::hexText(se)+" "+std::to_string(ns)+" records, dst entity "+mod::bosstrap::hexText(de)+" "+std::to_string(nd)+", "+std::to_string(matched)+" matched\n").c_str());}
+        uint64_t ss=0,ds=0;if(!q(k.srcM+0x58,ss)||!q(k.dstM+0x58,ds)){++k.misses;return;}
+        using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);
+        auto setF=reinterpret_cast<SetFloatFn>(sampler->base+0x2397220);auto setB=reinterpret_cast<SetBoolFn>(sampler->base+0x23971e0);
+        for(size_t i=0;i<k.map.size();++i){const int j=k.map[i];if(j<0)continue;
+            uint32_t sv=0,dv=0;if(!sampler->read(ss+48ull*i+0x20,&sv,4)||!sampler->read(ds+48ull*uint64_t(j)+0x20,&dv,4))continue;
+            // the type, learnt: raw 1 is a bool (a float 1.0 is 0x3f800000), any value other than 0/1 a float
+            for(uint32_t v:{sv,dv}){if(v==1)k.type[i]=1;else if(v>1&&(v&0xffffff00u))k.type[i]=2;}
+            const int8_t t=k.type[i];if(!t)continue;
+            if(t==1){if(uint8_t(sv)==uint8_t(dv))continue;if(!mod::puppet::liveAnimationControl(*sampler,k.dstM,j))continue;setB(k.dstM,j,uint8_t(sv)!=0);}
+            else{if(sv==dv)continue;if(!mod::puppet::liveAnimationControl(*sampler,k.dstM,j))continue;float f=0;std::memcpy(&f,&sv,4);setF(k.dstM,j,f);}
+            ++k.sets;}
+        // the place: SRC's, moved along x; SRC's rotation
+        mod::enemyposes::Place p;uint8_t live=0;
+        if(leashTeleport&&sampler->read(sa+sp::ActorLive,&live,1)&&live&&sampler->read(sa+sp::ActorPosition,p.position.data(),24)&&sampler->read(sa+0x40,p.rotation.data(),36)&&std::isfinite(p.position[0])){
+            p.position[0]+=k.offset;if(leashTeleport(da,p))++k.places;else ++k.misses;}
+        ++k.frames;
+        if(now>=k.lastNote+5000){k.lastNote=now;std::ostringstream o;o<<"ANIMCOPY "<<k.frames<<" frames, "<<k.sets<<" sets, "<<k.places<<" places, "<<k.misses<<" misses\n";note(o.str().c_str());}}
     void Runtime::runPerceive(bool on,bool gameContext){
         namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
         const auto anchor=anchorNow();
@@ -859,7 +909,10 @@ namespace mod_runtime {
             if(!e||!sampler->read(e+pc::EntityObject,&obj,8)||!obj){refuse("body "+std::to_string(a.n)+" has no object at +0x170");return;}
             // The porter's own stimulus resource, copied with a finite Duration (the export refuses "for ever").
             const uint64_t comp=pc::visualComponent(read,w.base,w.porter);uint64_t res=0,sres=0;
-            if(!comp||!sampler->read(comp+pc::ComponentResource,&res,8)||!res||!sampler->read(res+pc::ComponentResStim,&sres,8)||!sres){refuse("the porter has no visual stimulus resource");return;}
+            if(!comp||!sampler->read(comp+pc::ComponentResource,&res,8)||!res||!sampler->read(res+pc::ComponentResStim,&sres,8)||!sres){
+                // No component (the live porter has none): his node in the global list carries the resource.
+                uint64_t pobj=0;sres=w.porter&&sampler->read(w.porter+pc::EntityObject,&pobj,8)&&pobj?pc::nodeResource(read,w.base,pobj):0;
+                if(!sres){refuse("the porter has no visual stimulus resource (no component, no node)");return;}}
             std::array<uint8_t,pc::ResourceSize> bytes{};if(!sampler->read(sres,bytes.data(),bytes.size())){refuse("the porter's stimulus resource is unreadable");return;}
             const auto timed=pc::timedResource(bytes,w.base,pc::StimDurationS);if(!timed){refuse("the porter's stimulus resource is not an AIVisualStimulusResource");return;}
             if(!percResource&&!(percResource=ph::allocate(pc::ResourceSize,false))){refuse("no memory");return;}   // never freed: nodes keep it
