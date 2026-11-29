@@ -453,6 +453,10 @@ namespace mod_runtime {
         if(sampler->read(e+0x90,&c,4)&&c<=4096&&q(e+0x98,list)){o<<" | components "<<c<<":";
             for(uint32_t i=0;i<c;++i){uint64_t comp=0,v=0;if(q(list+8*i,comp)&&q(comp,v))o<<" image+"<<std::hex<<(v-sampler->base)<<std::dec;}}
         o<<"\n";note(o.str().c_str());}
+    uint64_t Runtime::weaponState(uint64_t comp){
+        uint64_t arr=0,w=0;uint8_t i=0;
+        if(!comp||!sampler->read(comp+0x68,&arr,8)||!arr||!sampler->read(comp+0xa0,&i,1)||i>8||!sampler->read(arr+8ull*i,&w,8))return 0;
+        return w;}
     bool Runtime::enemyAnimPlaces(uint64_t key,uint64_t now) const{
         if(!animPuppets.count(key))return false;auto h=animHeard.find(key);
         return h!=animHeard.end()&&now<=h->second.at+AnimStaleMs;}
@@ -468,7 +472,7 @@ namespace mod_runtime {
                 if(trapAuth.of(bare)!=n.player){++animRefused;continue;}
                 auto& h=animHeard[bare];
                 h.two=h.from==n.player&&h.at&&now-h.at<=AnimStaleMs;if(h.two){h.prev=h.s;h.prevAt=h.at;}
-                h.s=s;h.from=n.player;h.at=now;h.pulsed=false;++animHeardN;}}
+                h.s=s;h.from=n.player;h.at=now;h.pulsed=false;h.shotsTaken=false;++animHeardN;}}
         for(auto it=animHeard.begin();it!=animHeard.end();)if(now>it->second.at+10*AnimStaleMs)it=animHeard.erase(it);else ++it;
         if(now<animTickAt)return;animTickAt=now+bc::ActEveryMs;
         // Whose is each member: this game's awake copies are said, the others are puppets.
@@ -502,6 +506,8 @@ namespace mod_runtime {
                     uint32_t id=0,none=0;std::memcpy(&id,w->data()+(WeaponTargetId-WeaponTarget),4);
                     if(sampler->read(sampler->base+0x4af1150,&none,4)&&id!=none&&m.b.aimBody){   // an entity: its id means nothing elsewhere; the AI's aim point instead
                         sampler->read(m.b.aimBody+AimBlock,w->data(),24);std::memcpy(w->data()+(WeaponTargetId-WeaponTarget),&none,4);}}
+                if(m.shots){std::vector<uint8_t> v(19);v[0]=m.shotAimed?1:0;const uint16_t n=uint16_t(std::min<uint32_t>(m.shots,0xffff));std::memcpy(v.data()+1,&n,2);
+                    std::memcpy(v.data()+3,m.shotAim.data(),16);sample.blocks.push_back({BlockShots,std::move(v)});animShotsSaid+=m.shots;m.shots=0;}
                 animBlocksSaid+=sample.blocks.size();out.push_back(std::move(sample));}
             if(!out.empty()){std::vector<uint8_t> payload;try{payload=ea::encode(out);}catch(const std::exception& x){note((std::string("ENEMYANIM not said: ")+x.what()+"\n").c_str());}
                 if(!payload.empty()&&client.act(payload.data(),payload.size(),now))++animSent;}}
@@ -530,7 +536,7 @@ namespace mod_runtime {
             for(const auto& [mk,p]:animPuppets)look(mk,p.entity,"puppet");}
         if((animSent||animHeardN)&&now>=animNoteAt){animNoteAt=now+10000;std::ostringstream o;
             o<<"ENEMYANIM mine "<<animMine.size()<<" puppets "<<animPuppets.size()<<" said "<<animSent<<" heard "<<animHeardN<<" refused "<<animRefused
-             <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<"\n";note(o.str().c_str());}
+             <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<"\n";note(o.str().c_str());}
     }
     void Runtime::enemyAnimFrame(){
         namespace ea=mod::enemyanim;
@@ -544,6 +550,10 @@ namespace mod_runtime {
             raw.resize(n);for(uint32_t i=0;i<n;++i){raw[i].kind=ea::Kind(block[48*size_t(i)+0xd]);std::memcpy(raw[i].raw.data(),block.data()+48*size_t(i)+0x20,16);}
             return true;};
         for(auto& [mk,m]:animMine)if(readRaw(m.b)){for(size_t i=0;i<raw.size()&&i<m.b.skip.size();++i)if(m.b.skip[i])raw[i].raw={};m.gather.add(raw);}
+        // The authority's shots this frame (the weapon update counts them, 0x2940a60) and the aim they flew at.
+        for(auto& [mk,m]:animMine)if(const uint64_t W=weaponState(m.b.weapon)){int32_t n=0;
+            if(sampler->read(W+0x45c,&n,4)&&n>0&&n<64){m.shots+=uint32_t(n);uint32_t f=0;
+                m.shotAimed=sampler->read(W+0x450,&f,4)&&(f&0x40)&&sampler->read(W+0x390,m.shotAim.data(),16);}}
         if(animPuppets.empty())return;
         // The setters AnimationManager_ExportedSet{Bool,Float,Vec3,Vec4}AnimationVariable (0x23971e0, 0x2397220, 0x2397260,
         // 0x23972c0): each starts `test rcx,rcx; je ..; movsxd rax,edx; lea rdx,[rax+rax*2]; shl rdx,4` (the je's offset aside).
@@ -580,8 +590,26 @@ namespace mod_runtime {
                     else if(b.id==BlockAimFlags&&p.aimBody&&b.bytes.size()==1){uint8_t f=0;
                         if(sampler->read(p.aimBody+AimFlags,&f,1)){const uint8_t n=uint8_t((f&~AimFlagMask)|(b.bytes[0]&AimFlagMask));if(n!=f)poke(p.aimBody+AimFlags,&n,1);}}
                     else if(b.id==BlockWeapon&&p.weapon&&b.bytes.size()==WeaponTargetBytes)poke(p.weapon+WeaponTarget,b.bytes.data(),b.bytes.size());
+                    else if(b.id==BlockShots&&b.bytes.size()==19&&!H.shotsTaken){auto& q=animShots[mk];uint16_t n=0;std::memcpy(&n,b.bytes.data()+1,2);
+                        q.pending=std::min<uint32_t>(q.pending+n,8);q.aimed=b.bytes[0]!=0;std::memcpy(q.aim.data(),b.bytes.data()+3,16);}
                     else continue;
-                    ++animBlocksWritten;}}
+                    ++animBlocksWritten;}
+                H.shotsTaken=true;
+                // Fire: aim (vt+0x110 0x2bbef60), press (vt+0xf0 0x2bacf40) this frame, release (vt+0xf8 0x2bacf70) the next;
+                // the component's own update fires (bullets, effects, recoil). Only while its weapon is equipped and loaded.
+                auto sh=animShots.find(mk);
+                if(sh!=animShots.end()&&p.weapon){auto& q=sh->second;uint64_t vt=0;
+                    if(sampler->read(p.weapon,&vt,8)&&vt==sampler->base+0x3dba588){
+                        using AimFn=void(*)(uint64_t,const float*);using PressFn=void(*)(uint64_t);
+                        auto slot=[&](uint64_t off)->uint64_t{uint64_t f=0;return sampler->read(vt+off,&f,8)?f-sampler->base:0;};
+                        const bool calls=slot(0x110)==0x2bbef60&&slot(0xf0)==0x2bacf40&&slot(0xf8)==0x2bacf70;
+                        if(calls&&q.held){reinterpret_cast<PressFn>(sampler->base+0x2bacf70)(p.weapon);q.held=false;}
+                        else if(calls&&q.pending){const uint64_t W=weaponState(p.weapon);uint32_t f=0;uint16_t kind=0;uint64_t ent=0;
+                            const bool ready=W&&sampler->read(W+0x450,&f,4)&&(f&0x2)&&(f&0x8000000)&&sampler->read(W+0x12,&kind,2)&&kind!=0&&kind!=0x5d&&sampler->read(W+0x308,&ent,8)&&ent;
+                            if(ready){alignas(16) float a[4];std::memcpy(a,q.aim.data(),16);a[3]=0;
+                                if(q.aimed&&!(f&0x8))reinterpret_cast<AimFn>(sampler->base+0x2bbef60)(p.weapon,a);
+                                reinterpret_cast<PressFn>(sampler->base+0x2bacf40)(p.weapon);q.held=true;--q.pending;++q.fired;++animShotsFired;}
+                            else{q.pending=0;++q.refused;++animShotsRefused;}}}}}
             // The place: between the last two samples, one sample interval behind the newest.
             mod::enemyposes::Place place;double heading=H.s.heading;place.position=H.s.at;
             if(H.two&&H.at>H.prevAt){const double t=std::clamp(double(now-H.at)/double(H.at-H.prevAt),0.0,1.0);
