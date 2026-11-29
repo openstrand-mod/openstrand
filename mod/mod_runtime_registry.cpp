@@ -517,9 +517,14 @@ namespace mod_runtime {
         auto say=[this](const std::string& t){note(("ANIMCOPY "+t+"\n").c_str());};
         if(a=="off"||a.empty()){animCopy.on=false;std::ostringstream o;o<<"off after "<<animCopy.frames<<" frames, "<<animCopy.sets<<" sets, "<<animCopy.places<<" places, "<<animCopy.misses<<" misses";say(o.str());return;}
         if(!gameContext){say("refused: not on the game thread");return;}
-        AnimCopy n;n.src=uint32_t(std::strtoul(a.c_str(),nullptr,10));n.dst=uint32_t(std::strtoul(b.c_str(),nullptr,10));
+        // a negative key counts back from the newest live group (-1 the newest, -2 the one before)
+        std::vector<uint32_t> live;for(const auto& [key,g]:spawnReg.groups())if(g.state==mod::spawnreg::State::Alive)live.push_back(key);
+        std::sort(live.begin(),live.end());
+        auto keyOf=[&](const std::string& t)->uint32_t{const long v=std::strtol(t.c_str(),nullptr,10);
+            if(v<0){const size_t back=size_t(-v);return back<=live.size()?live[live.size()-back]:0;}return uint32_t(v);};
+        AnimCopy n;n.src=keyOf(a);n.dst=keyOf(b);
         if(!c.empty()&&c.find_first_not_of("-.0123456789")==std::string::npos)n.offset=std::strtod(c.c_str(),nullptr);
-        if(!n.src||!n.dst||n.src==n.dst){say("usage: animcopy SRC DST [OFFSET_M] | animcopy off (registry group keys)");return;}
+        if(!n.src||!n.dst||n.src==n.dst){say("usage: animcopy SRC DST [OFFSET_M] | animcopy off (registry group keys; -1 the newest live group, -2 the one before)");return;}
         n.on=true;animCopy=n;say("on: group "+std::to_string(n.src)+" -> group "+std::to_string(n.dst)+" offset "+std::to_string(n.offset)+" m");}
     void Runtime::tickAnimCopy(uint64_t now,bool gameContext){
         namespace mt=mod::multitarget;namespace sr=mod::spawnreg;namespace sp=mod::spawners;
