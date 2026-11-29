@@ -100,6 +100,8 @@ uint32_t readActions(const discovery::Sampler&,uint64_t entity,uint64_t animator
 bool liveAnimationControl(const discovery::Sampler&,uint64_t manager,int handle);
 // One float animation control of an entity by name (the manager's slot table, as readActions); nothing when absent.
 struct FloatVariable {uint64_t manager=0,entity=0;uint32_t count=0;int index=-1;};
+// Whether the animation control `handle` (a slot index) has its entry in the manager's running network (set only then).
+bool liveAnimationControl(const discovery::Sampler&,uint64_t manager,int handle);
 std::optional<float> readFloatVariable(const discovery::Sampler&,uint64_t entity,uint64_t animatorVtable,const char* name,FloatVariable&);
 // Adapter state (Y up) to a game transform (Z up), facing yaw; inverse of stateFromPose.
 Transform fromState(const std::array<double,3>& position,double yaw);

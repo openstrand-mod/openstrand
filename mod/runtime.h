@@ -168,6 +168,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "authority.h"
 #include "enemyanim.h"
 #include "animmsg.h"
+#include "lpredirect.h"
+#include "perception_hooks.h"
 #include "bosstrap.h"
 #include "multiboss.h"
 #include "arenaplan.h"
@@ -786,6 +788,7 @@ struct Runtime final:ds::Transport {
                 auto& w=ws[i];const uint32_t aid=actors[i].first;const uint64_t a=actors[i].second;sr::Vec3 at{};uint8_t live=0;
                 w.steering=w.engaged=false;
                 if(!a||!sampler->read(a+sp::ActorLive,&live,1)||!live||!sampler->read(a+sp::ActorPosition,at.data(),24)||!std::isfinite(at[0]))continue;
+                if(lpFreeSteer&&lpWatch&&std::find(lpWatch->actors.begin(),lpWatch->actors.end(),a)!=lpWatch->actors.end())continue;   // lpredirect free: its own AI only
                 if(w.actor!=a){w=Walker{};w.actor=a;
                     if(!patrolPaths.forGroup(key)){
                         if(route)w.patrol=sr::routePatrol(g.p.route,routeMode,i,actors.size());
@@ -955,9 +958,73 @@ struct Runtime final:ds::Transport {
     struct AiTargetWatch {uint32_t group=0;size_t body=0;std::vector<uint64_t> members;uint64_t at1=0,at5=0;};std::optional<AiTargetWatch> aiTargetWatch;
     std::vector<std::pair<std::string,uint64_t>> playerBodies();
     std::vector<uint64_t> groupActors(uint32_t key,const mod::spawnreg::Group& g);
+    // `animvars` (lab, read only): every animation variable of the nearest live walking group's members (the entity's
+    // AnimationManager component: +0x50 the count, +0x58 48-byte slots: +0 the name, +0x20 the value as f32 or a byte),
+    // one ANIMVARS line each: for finding what a MULE's walk sets, so a puppet (authority.h) can be made to walk.
+    void runAnimVars();
+    // `animset NAME b|f VALUE` (lab, game thread): sets one animation variable, by its slot name, on every member of the
+    // nearest live walking group, through the game's setters behind liveAnimationControl. For a puppet's walk (Move, Speed).
+    void runAnimSet(const std::string& name,char kind,float value,bool gameContext);
+    // `animcopy SRC DST [OFFSET_M]` / `animcopy off` (lab, game thread, PROBE ONLY): every game frame, every animation
+    // control of registry group SRC's first member is written into group DST's first member (records matched by name;
+    // a record's type is learnt from its values: a raw 0/1 is a bool, anything else a float), and DST is put at SRC's
+    // place moved OFFSET_M (default 6) along the world x axis, with SRC's heading. For a puppet animated only from its
+    // authority's controls (research/multi-sam-authority.md, "A puppet animated from its authority").
+    struct AnimCopy {bool on=false;uint32_t src=0,dst=0;double offset=6;uint64_t srcE=0,dstE=0,srcM=0,dstM=0;
+        std::vector<int> map;std::vector<int8_t> type;uint64_t frames=0,sets=0,places=0,misses=0,lastNote=0;std::string why;
+        bool placeOnly=false;   // `place`: only the placement (the control: how different the poses are without the copy)
+        double diffSum=0,diffMaxSum=0;unsigned diffN=0;};
+    // The two members' skeleton poses (game_offsets.md, "final pose destination": model entity+0xb8, record k = model
+    // +0x250, skeleton +0x190+0x70k (joint count +0x20), local joints +0x1a0+0x70k, 0x30 bytes, quaternion first):
+    // the mean and largest angle (degrees) between their joint rotations; nullopt when either cannot be read or the
+    // skeletons differ in joint count.
+    std::optional<std::pair<double,double>> poseDiff(uint64_t e1,uint64_t e2);
+    AnimCopy animCopy;
+    void runAnimCopy(const std::string& args,bool gameContext);
+    void tickAnimCopy(uint64_t now,bool gameContext);
+    void animCopyFrame();
+    // `perceive off|on` (lab, game thread): the nearest live walking group's members stop (off) or start again (on)
+    // perceiving players and cargo with their visual sensor. Each MULE's sensor list (AI +0x3ad8 * +0x40: int count, int
+    // capacity, items; each item's first dword an id the filter 0x2521960 looks for: 1 player, 4 cargo) has its 1 and 4
+    // rewritten to ids no stimulus has (0x40000001, 0x40000004), and back. For a puppet that walks (authority.h).
+    void runPerceive(bool on,bool gameContext);
+    // `dummyai on|off` (lab, game thread, PROBE ONLY): the IsDummyAi byte of the nearest walking group's AI resource
+    // (*(AI+0x40)+0xb8; the AI update 0x22ed320 then runs only 0x25bfaa0: no sensors, knowledge, planner or combat).
+    // The resource is SHARED by every AI of the kind: this flips it for all of them until `dummyai off`.
+    void runDummyAi(bool on,bool gameContext);
+    // `seqflag on|off` (lab, game thread, PROBE ONLY): bit 0x1000 of the nearest walking group's actors at +0x124 and
+    // +0xea8, the bits the game's 0x2b2fa40 sets for a MULE in a sequence (research/multi-sam-authority.md).
+    void runSeqFlag(bool on,bool gameContext);
     void runTargetInfo(uint32_t n);
     void runAiTarget(const mod::multitarget::Ask& ask,bool gameContext);
+    // Per-AI local-player redirect, lab (lpredirect.h, research/multi-sam-authority.md): `lpredirect GROUP|last BODY`
+    // makes every member of a registry group ask for body BODY of the last targetinfo whenever its AI, actor or MULE
+    // components look up the local player; `lpredirect off`; `lpredirect` prints the counters. The stand-in Players are
+    // refreshed each tick; members' distances to the porter and the body are logged 1, 5, 10 and 20 s after.
+    struct LpStandin {uint64_t body=0;uint8_t* block=nullptr;};
+    uint8_t* lpActorBlock=nullptr;size_t lpActorCopied=0;uint64_t lpActorBody=0;   // the porter's GameActor copy for the body (lpredirect actor on)
+    bool lpSwap=false;uint64_t lpSwaps=0;   // lpredirect swap on: AI+0x30 list entries naming the porter written as the body
+    bool lpFreeSteer=false;   // lpredirect free on: the watched group's members are not steered by leashGroups (their own AI)
+    std::vector<LpStandin> lpStandins;
+    struct LpWatch {uint32_t group=0;uint64_t body=0,standin=0,since=0,registerAt=0;bool redirect=false;std::vector<uint64_t> actors;unsigned told=0;};std::optional<LpWatch> lpWatch;
+    uint64_t lpRealPlayer();
+    std::optional<std::array<double,3>> lpPlace(uint64_t entity);
+    void runLpRedirect(const mod::lpredirect::Ask& ask);
+    // `lpredirect seen`: for each slot, the sampled `this` values that lie inside a registered key's object (key + off)
+    // or hold a pointer to one in their first 0x400 bytes (this + off = key); the counts of the rest.
+    void lpSeen();
+    // `lpredirect scan`: every qword in a watched member's AI (0x6000 bytes), actor (0x2000), entity (0x1000) and each
+    // component (0x600) that holds the porter: his entity (or + 0x20), his GameActor, the real Player or its status block.
+    void lpScan();
+    // Every member's actor, entity and AI as keys of the watched group's stand-in (members realized later join).
+    void lpRegister();
+    void tickLpRedirect(uint64_t now);
     void tickAiTargetWatch(uint64_t now);
+    // Enemy perception lab (perception.h, research/enemy-perception.md): `perc ...` reads and reversible writes (the
+    // notice filter, the no-perception mute, a body's timed visual stimulus, which tickPerception makes again each second).
+    mod::perception::StimState percStim;uint8_t* percResource=nullptr;
+    void runPerception(const mod::perception::Ask& a,bool gameContext);
+    void tickPerception(uint64_t now);
     // Write watch, lab tooling (writewatch.h, research/write-watch.md): `watch ADDR [LEN] [w|rw|x] [SECS] [HITS]` arms a
     // debug register on every thread of the game, `watch off|list`, `watchreport`. The handler only counts into the
     // engine's table; new rows, timeouts and the hit limit are told here twice a second.

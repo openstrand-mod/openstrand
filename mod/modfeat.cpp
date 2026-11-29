@@ -21,6 +21,7 @@
 //
 // Read-only diagnostics (step 2) taken from the resident while a module is loaded:
 //   unitcensus [json] [noloc] [lines=N] [muletype=N] [catcher=N] [WORD]   (unitcensus.h, through host->read)
+//   perc mgr | perc ais [N] | perc ai 0xADDR|mule K | perc stims [N]       (perception.h; answers carry "by":"feat")
 // Rules for code here: modfeat_abi.h (no threads, no game callbacks except through host->patch, nothing parked that
 // points into this module).
 #include "modfeat_abi.h"
@@ -28,6 +29,7 @@
 #include "bossplace.h"
 #include "spawnfront.h"
 #include "unitcensus.h"
+#include "perception.h"
 #include <cstdio>
 #include <cstring>
 #include <exception>
@@ -90,9 +92,36 @@ int unitCensus(const std::string& line){
     }catch(const std::exception& e){host->log(host->ctx,(std::string("UNITCENSUS failed: ")+e.what()+"\n").c_str());}
     return 1;
 }
+// The perception lab's reads (perception.h) on the module's own reader, so a read can be fixed by a reload; the
+// resident answers what this does not take (the bodies, registry members and every write: 0).
+int perceptionRead(const std::string& line){
+    namespace pc=mod::perception;static const std::string stamp="0-0000000000000000";
+    const auto a=pc::parse(line+" "+stamp,stamp);
+    if(!a||pc::residentOnly(*a))return 0;
+    modfeat_world w{};w.size=sizeof w;
+    const bool known=host->services&&host->services->world&&host->services->world(host->ctx,&w)==1;
+    const std::string verb=pc::verbName(a->verb);
+    if(auto why=pc::refusal(pc::Gate{known&&w.lab,false,known&&w.thread},*a);!why.empty()){host->log(host->ctx,("PERC refused: "+verb+": "+why).c_str());return 1;}
+    const pc::Read read=[](uint64_t at,void* out,size_t n){return host->read(host->ctx,at,out,n)==1;};
+    pc::World world;world.base=host->image_base;world.porter=known&&w.porter_known?w.porter:0;
+    if(world.porter){pc::Vec3 v{};if(read(world.porter+pc::EntityPosition,v.data(),sizeof v))world.porterAt=v;}
+    std::string j;
+    try{
+        if(a->verb==pc::Ask::Mgr)j=pc::mgrJson(read,world);
+        else if(a->verb==pc::Ask::Ais)j=pc::aisJson(read,world,a->n);
+        else if(a->verb==pc::Ask::Stims)j=pc::stimsJson(read,world,a->n);
+        else if(a->verb==pc::Ask::Ai){const uint64_t ai=pc::pick(pc::aiList(read,world),a->sel,world.base);
+            if(!ai){host->log(host->ctx,("PERC refused: "+verb+": no such AI").c_str());return 1;}
+            j=pc::aiJson(read,world,ai);}
+        else return 0;
+    }catch(const std::exception& e){host->log(host->ctx,("PERC refused: "+verb+": "+e.what()).c_str());return 1;}
+    j.insert(1,"\"by\":\"feat\",");host->log(host->ctx,("PERC "+verb+" "+j).c_str());
+    return 1;
+}
 int run(const std::string& line){
     std::istringstream in(line);std::string verb,sub;in>>verb;
     if(verb=="unitcensus")return unitCensus(line);
+    if(verb=="perc")return perceptionRead(line);
     if(verb!="feat")return 0;
     in>>sub;
     if(sub=="ver"){

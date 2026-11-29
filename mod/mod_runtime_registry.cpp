@@ -687,6 +687,201 @@ namespace mod_runtime {
         if(k->family==mod::spawnreg::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
         else for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);
         return actors;}
+    void Runtime::runAnimVars(){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const auto anchor=anchorNow();
+        if(!sampler||!anchor.entity||!anchor.pose.available){note("ANIMVARS refused: no porter\n");return;}
+        const auto porter=anchor.pose.position;
+        uint32_t best=0;double bestD=1e18;std::vector<uint64_t> actors;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=sr::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            auto as=groupActors(key,g);
+            for(auto a:as){mt::Vec3 at{};if(a&&sampler->read(a+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0])){
+                const double d=std::hypot(at[0]-porter[0],at[1]-porter[1]);if(d<bestD){bestD=d;best=key;actors=as;}break;}}}
+        if(!best){note("ANIMVARS no live group of a walking kind\n");return;}
+        auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
+        size_t lines=0;
+        for(size_t j=0;j<actors.size()&&j<4;++j){
+            const uint64_t e=mt::actorEntity(*sampler,actors[j]);if(!e)continue;
+            uint32_t components=0;uint64_t list=0,manager=0;
+            if(!sampler->read(e+0x90,&components,4)||components>4096||!q(e+0x98,list))continue;
+            for(uint32_t i=0;i<components&&!manager;++i){uint64_t m=0,v=0,owner=0;if(q(list+8*i,m)&&q(m,v)&&v==animatorVtable&&q(m+0x48,owner)&&owner==e)manager=m;}
+            uint32_t count=0;uint64_t slots=0;
+            if(!manager||!sampler->read(manager+0x50,&count,4)||!count||count>4096||!q(manager+0x58,slots)){note(("ANIMVARS group "+std::to_string(best)+" member "+std::to_string(j)+" no animation manager\n").c_str());continue;}
+            std::ostringstream o;o<<"ANIMVARS group "<<best<<" member "<<j<<" entity "<<mod::bosstrap::hexText(e)<<" manager "<<mod::bosstrap::hexText(manager)<<" vars "<<count<<"\n";
+            for(uint32_t i=0;i<count;++i){uint64_t name=0;char text[48]{};float f=0;uint8_t b=0;
+                if(!q(slots+48ull*i,name)||!sampler->read(name,text,sizeof text-1))continue;
+                sampler->read(slots+48ull*i+0x20,&f,4);sampler->read(slots+48ull*i+0x20,&b,1);
+                o<<"ANIMVARS m"<<j<<" "<<i<<" "<<text<<" f="<<f<<" b="<<unsigned(b)<<"\n";++lines;}
+            note(o.str().c_str());}
+        note(("ANIMVARS row=end group "+std::to_string(best)+" lines "+std::to_string(lines)+"\n").c_str());}
+    void Runtime::runAnimSet(const std::string& name,char kind,float value,bool gameContext){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const auto anchor=anchorNow();
+        if(!gameContext){note("ANIMSET refused: not on the game thread\n");return;}
+        if(!sampler||!anchor.entity||!anchor.pose.available){note("ANIMSET refused: no porter\n");return;}
+        const auto porter=anchor.pose.position;uint32_t best=0;double bestD=1e18;std::vector<uint64_t> actors;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=sr::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            auto as=groupActors(key,g);
+            for(auto a:as){mt::Vec3 at{};if(a&&sampler->read(a+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0])){
+                const double d=std::hypot(at[0]-porter[0],at[1]-porter[1]);if(d<bestD){bestD=d;best=key;actors=as;}break;}}}
+        if(!best){note("ANIMSET no live group of a walking kind\n");return;}
+        auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
+        using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);
+        auto setF=reinterpret_cast<SetFloatFn>(sampler->base+0x2397220);auto setB=reinterpret_cast<SetBoolFn>(sampler->base+0x23971e0);
+        size_t done=0;
+        for(auto a:actors){const uint64_t e=mt::actorEntity(*sampler,a);if(!e)continue;
+            uint32_t components=0;uint64_t list=0,manager=0;
+            if(!sampler->read(e+0x90,&components,4)||components>4096||!q(e+0x98,list))continue;
+            for(uint32_t i=0;i<components&&!manager;++i){uint64_t m=0,v=0,owner=0;if(q(list+8*i,m)&&q(m,v)&&v==animatorVtable&&q(m+0x48,owner)&&owner==e)manager=m;}
+            uint32_t count=0;uint64_t slots=0;if(!manager||!sampler->read(manager+0x50,&count,4)||!count||count>4096||!q(manager+0x58,slots))continue;
+            int handle=-1;for(uint32_t i=0;i<count&&handle<0;++i){uint64_t nm=0;char text[48]{};if(q(slots+48ull*i,nm)&&sampler->read(nm,text,sizeof text-1)&&name==text)handle=int(i);}
+            if(handle<0||!mod::puppet::liveAnimationControl(*sampler,manager,handle))continue;
+            if(kind=='b')setB(manager,handle,value!=0);else setF(manager,handle,value);++done;}
+        note(("ANIMSET "+name+" "+kind+" "+std::to_string(value)+" on "+std::to_string(done)+" of "+std::to_string(actors.size())+" member(s) of group "+std::to_string(best)+"\n").c_str());}
+    // animcopy: the members' entities and animation managers (as animvars finds them), the name map, the per-frame copy.
+    void Runtime::runAnimCopy(const std::string& args,bool gameContext){
+        std::istringstream in(args);std::string a,b,c;in>>a>>b>>c;
+        auto say=[this](const std::string& t){note(("ANIMCOPY "+t+"\n").c_str());};
+        if(a=="off"||a.empty()){animCopy.on=false;std::ostringstream o;o<<"off after "<<animCopy.frames<<" frames, "<<animCopy.sets<<" sets, "<<animCopy.places<<" places, "<<animCopy.misses<<" misses";say(o.str());return;}
+        if(!gameContext){say("refused: not on the game thread");return;}
+        // a negative key counts back from the newest live group (-1 the newest, -2 the one before)
+        std::vector<uint32_t> live;for(const auto& [key,g]:spawnReg.groups())if(g.state==mod::spawnreg::State::Alive)live.push_back(key);
+        std::sort(live.begin(),live.end());
+        auto keyOf=[&](const std::string& t)->uint32_t{const long v=std::strtol(t.c_str(),nullptr,10);
+            if(v<0){const size_t back=size_t(-v);return back<=live.size()?live[live.size()-back]:0;}return uint32_t(v);};
+        AnimCopy n;n.src=keyOf(a);n.dst=keyOf(b);
+        if(!c.empty()&&c.find_first_not_of("-.0123456789")==std::string::npos)n.offset=std::strtod(c.c_str(),nullptr);
+        {std::string d;in>>d;n.placeOnly=(d=="place"||c=="place");}
+        if(!n.src||!n.dst||n.src==n.dst){say("usage: animcopy SRC DST [OFFSET_M] | animcopy off (registry group keys; -1 the newest live group, -2 the one before)");return;}
+        n.on=true;animCopy=n;say("on: group "+std::to_string(n.src)+" -> group "+std::to_string(n.dst)+" offset "+std::to_string(n.offset)+" m"+(n.placeOnly?" (place only: no controls copied)":""));}
+    std::optional<std::pair<double,double>> Runtime::poseDiff(uint64_t e1,uint64_t e2){
+        auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
+        struct P{uint64_t joints=0;int32_t n=0;};
+        auto rec=[&](uint64_t e)->std::optional<P>{uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
+            if(!q(e+0xb8,m)||!sampler->read(m+0x250,&k,4)||k<0||k>1||!q(m+0x190+0x70ull*uint64_t(k),sk)||!sampler->read(sk+0x20,&n,4)||n<=0||n>512||!q(m+0x1a0+0x70ull*uint64_t(k),b))return std::nullopt;
+            return P{b,n};};
+        const auto a=rec(e1),b=rec(e2);if(!a||!b||a->n!=b->n)return std::nullopt;
+        std::vector<float> x(size_t(a->n)*12),y(size_t(b->n)*12);
+        if(!sampler->read(a->joints,x.data(),x.size()*4)||!sampler->read(b->joints,y.data(),y.size()*4))return std::nullopt;
+        double sum=0,mx=0;unsigned used=0;
+        for(int32_t j=0;j<a->n;++j){const float* u=&x[size_t(j)*12];const float* v=&y[size_t(j)*12];
+            const double nu=std::sqrt(double(u[0])*u[0]+double(u[1])*u[1]+double(u[2])*u[2]+double(u[3])*u[3]),nv=std::sqrt(double(v[0])*v[0]+double(v[1])*v[1]+double(v[2])*v[2]+double(v[3])*v[3]);
+            if(!(nu>0.5&&nu<1.5&&nv>0.5&&nv<1.5))continue;
+            const double d=std::min(1.0,std::fabs((double(u[0])*v[0]+double(u[1])*v[1]+double(u[2])*v[2]+double(u[3])*v[3])/(nu*nv)));
+            const double ang=2*std::acos(d)*180/3.14159265358979;sum+=ang;mx=std::max(mx,ang);++used;}
+        if(!used)return std::nullopt;
+        return std::make_pair(sum/used,mx);}
+    void Runtime::tickAnimCopy(uint64_t now,bool gameContext){
+        auto& k=animCopy;if(!k.on||!gameContext||!sampler)return;
+        if(!k.srcE||!k.dstE)return;
+        if(const auto d=poseDiff(k.srcE,k.dstE)){k.diffSum+=d->first;k.diffMaxSum+=d->second;++k.diffN;}
+        if(now>=k.lastNote+1000){k.lastNote=now;std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ANIMCOPY "<<k.frames<<" frames, "<<k.sets<<" sets, "<<k.places<<" places, "<<k.misses<<" misses";
+            if(k.diffN)o<<", pose diff mean "<<k.diffSum/k.diffN<<" deg, max "<<k.diffMaxSum/k.diffN<<" deg over "<<k.diffN<<" samples";else o<<", pose diff unread";
+            o<<(k.placeOnly?" (place only)":"")<<"\n";note(o.str().c_str());k.diffSum=k.diffMaxSum=0;k.diffN=0;}}
+    // Every game frame on the game thread (mod_game_thread_frame): the copy and the placement.
+    void Runtime::animCopyFrame(){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;namespace sp=mod::spawners;
+        auto& k=animCopy;if(!k.on||!sampler)return;
+        const uint64_t now=mod::nowMs();
+        auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
+        auto first=[&](uint32_t key)->uint64_t{auto g=spawnReg.groups().find(key);if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive)return 0;
+            const auto as=groupActors(key,g->second);return as.empty()?0:as[0];};
+        auto managerOf=[&](uint64_t e)->uint64_t{uint32_t components=0;uint64_t list=0;
+            if(!e||!sampler->read(e+0x90,&components,4)||components>4096||!q(e+0x98,list))return 0;
+            for(uint32_t i=0;i<components;++i){uint64_t m=0,v=0,owner=0;if(q(list+8*i,m)&&q(m,v)&&v==animatorVtable&&q(m+0x48,owner)&&owner==e)return m;}
+            return 0;};
+        auto stop=[&](const std::string& why){k.on=false;k.why=why;note(("ANIMCOPY stopped: "+why+"\n").c_str());};
+        const uint64_t sa=first(k.src),da=first(k.dst);if(!sa||!da){stop("a group is not alive");return;}
+        const uint64_t se=mt::actorEntity(*sampler,sa),de=mt::actorEntity(*sampler,da);
+        if(!se||!de){++k.misses;return;}
+        if(se!=k.srcE||de!=k.dstE){   // (re)bind: the managers and the name map
+            k.srcE=se;k.dstE=de;k.srcM=managerOf(se);k.dstM=managerOf(de);k.map.clear();k.type.clear();
+            uint32_t ns=0,nd=0;uint64_t ss=0,ds=0;
+            if(!k.srcM||!k.dstM||!sampler->read(k.srcM+0x50,&ns,4)||!sampler->read(k.dstM+0x50,&nd,4)||!ns||!nd||ns>4096||nd>4096||!q(k.srcM+0x58,ss)||!q(k.dstM+0x58,ds)){stop("no animation manager");return;}
+            auto names=[&](uint64_t slots,uint32_t n){std::vector<std::string> v(n);for(uint32_t i=0;i<n;++i){uint64_t nm=0;char t[48]{};if(q(slots+48ull*i,nm)&&sampler->read(nm,t,sizeof t-1))v[i]=t;}return v;};
+            const auto sn=names(ss,ns),dn=names(ds,nd);std::map<std::string,int> at;for(uint32_t j=0;j<nd;++j)if(!dn[j].empty())at[dn[j]]=int(j);
+            k.map.assign(ns,-1);k.type.assign(ns,0);unsigned matched=0;
+            for(uint32_t i=0;i<ns;++i){auto f=at.find(sn[i]);if(f!=at.end()&&sn[i]!="Distance_To_Camera"&&sn[i]!="Teleported"){k.map[i]=f->second;++matched;}}
+            note(("ANIMCOPY bound: src entity "+mod::bosstrap::hexText(se)+" "+std::to_string(ns)+" records, dst entity "+mod::bosstrap::hexText(de)+" "+std::to_string(nd)+", "+std::to_string(matched)+" matched\n").c_str());}
+        uint64_t ss=0,ds=0;if(!q(k.srcM+0x58,ss)||!q(k.dstM+0x58,ds)){++k.misses;return;}
+        using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);
+        auto setF=reinterpret_cast<SetFloatFn>(sampler->base+0x2397220);auto setB=reinterpret_cast<SetBoolFn>(sampler->base+0x23971e0);
+        for(size_t i=0;i<k.map.size()&&!k.placeOnly;++i){const int j=k.map[i];if(j<0)continue;
+            uint32_t sv=0,dv=0;if(!sampler->read(ss+48ull*i+0x20,&sv,4)||!sampler->read(ds+48ull*uint64_t(j)+0x20,&dv,4))continue;
+            // the type, learnt: raw 1 is a bool (a float 1.0 is 0x3f800000), any value other than 0/1 a float
+            for(uint32_t v:{sv,dv}){if(v==1)k.type[i]=1;else if(v>1&&(v&0xffffff00u))k.type[i]=2;}
+            const int8_t t=k.type[i];if(!t)continue;
+            if(t==1){if(uint8_t(sv)==uint8_t(dv))continue;if(!mod::puppet::liveAnimationControl(*sampler,k.dstM,j))continue;setB(k.dstM,j,uint8_t(sv)!=0);}
+            else{if(sv==dv)continue;if(!mod::puppet::liveAnimationControl(*sampler,k.dstM,j))continue;float f=0;std::memcpy(&f,&sv,4);setF(k.dstM,j,f);}
+            ++k.sets;}
+        // the place: SRC's, moved along x; SRC's rotation
+        mod::enemyposes::Place p;uint8_t live=0;
+        if(leashTeleport&&sampler->read(sa+sp::ActorLive,&live,1)&&live&&sampler->read(sa+sp::ActorPosition,p.position.data(),24)&&sampler->read(sa+0x40,p.rotation.data(),36)&&std::isfinite(p.position[0])){
+            p.position[0]+=k.offset;if(leashTeleport(da,p))++k.places;else ++k.misses;}
+        ++k.frames;(void)now;}
+    void Runtime::runPerceive(bool on,bool gameContext){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const auto anchor=anchorNow();
+        if(!gameContext){note("PERCEIVE refused: not on the game thread\n");return;}
+        if(!sampler||!anchor.entity||!anchor.pose.available){note("PERCEIVE refused: no porter\n");return;}
+        const auto porter=anchor.pose.position;uint32_t best=0;double bestD=1e18;std::vector<uint64_t> actors;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=sr::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            auto as=groupActors(key,g);
+            for(auto a:as){mt::Vec3 at{};if(a&&sampler->read(a+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0])){
+                const double d=std::hypot(at[0]-porter[0],at[1]-porter[1]);if(d<bestD){bestD=d;best=key;actors=as;}break;}}}
+        if(!best){note("PERCEIVE no live group of a walking kind\n");return;}
+        size_t changed=0,members=0;
+        for(auto a:actors){const uint64_t e=mt::actorEntity(*sampler,a);if(!e)continue;const auto m=mt::readMind(*sampler,sampler->base,e);
+            if(!m.agree())continue;uint64_t obj=0,items=0;int32_t count=0;
+            sampler->read(*m.ai+0x3ad8,&obj,8);if(obj&&obj<0x800000000000ULL){sampler->read(obj+0x40,&count,4);sampler->read(obj+0x48,&items,8);}
+            {std::ostringstream o;o<<"PERCEIVE member ai "<<std::hex<<*m.ai<<" obj "<<obj<<" count "<<std::dec<<count<<" items "<<std::hex<<items;
+             for(int32_t i=0;i<count&&i<12;++i){uint64_t it=0;uint32_t id=0;if(sampler->read(items+8ull*i,&it,8)&&it&&sampler->read(it,&id,4))o<<" "<<std::dec<<id;}
+             o<<"\n";note(o.str().c_str());}
+            if(!obj||obj>=0x800000000000ULL||count<=0||count>32||!items)continue;
+            ++members;
+            for(int32_t i=0;i<count;++i){uint64_t it=0;uint32_t id=0;if(!sampler->read(items+8ull*i,&it,8)||!it||!sampler->read(it,&id,4))continue;
+                const uint32_t from=on?(id==0x40000001u?id:id==0x40000004u?id:0):(id==1u||id==4u?id:0);if(!from)continue;
+                const uint32_t to=on?(from&0xff):(0x40000000u|from);
+                *reinterpret_cast<volatile uint32_t*>(it)=to;++changed;}}
+        note(("PERCEIVE "+std::string(on?"on":"off")+" group "+std::to_string(best)+": "+std::to_string(changed)+" id(s) rewritten on "+std::to_string(members)+" of "+std::to_string(actors.size())+" member(s)\n").c_str());}
+    void Runtime::runDummyAi(bool on,bool gameContext){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const auto anchor=anchorNow();
+        if(!gameContext){note("DUMMYAI refused: not on the game thread\n");return;}
+        if(!sampler||!anchor.entity||!anchor.pose.available){note("DUMMYAI refused: no porter\n");return;}
+        const auto porter=anchor.pose.position;uint32_t best=0;double bestD=1e18;std::vector<uint64_t> actors;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=sr::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            auto as=groupActors(key,g);
+            for(auto a:as){mt::Vec3 at{};if(a&&sampler->read(a+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0])){
+                const double d=std::hypot(at[0]-porter[0],at[1]-porter[1]);if(d<bestD){bestD=d;best=key;actors=as;}break;}}}
+        if(!best){note("DUMMYAI no live group of a walking kind\n");return;}
+        std::set<uint64_t> done;
+        for(auto a:actors){const uint64_t e=mt::actorEntity(*sampler,a);if(!e)continue;const auto m=mt::readMind(*sampler,sampler->base,e);
+            if(!m.agree())continue;uint64_t res=0;uint8_t was=0;
+            if(!sampler->read(*m.ai+0x40,&res,8)||!res||res>=0x800000000000ULL||!sampler->read(res+0xb8,&was,1)||done.count(res))continue;
+            done.insert(res);*reinterpret_cast<volatile uint8_t*>(res+0xb8)=on?1:0;
+            note(("DUMMYAI "+std::string(on?"on":"off")+" resource "+mod::bosstrap::hexText(res)+" was "+std::to_string(was)+" (ai "+mod::bosstrap::hexText(*m.ai)+")\n").c_str());}
+        if(done.empty())note("DUMMYAI no resource read\n");}
+    void Runtime::runSeqFlag(bool on,bool gameContext){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const auto anchor=anchorNow();
+        if(!gameContext){note("SEQFLAG refused: not on the game thread\n");return;}
+        if(!sampler||!anchor.entity||!anchor.pose.available){note("SEQFLAG refused: no porter\n");return;}
+        const auto porter=anchor.pose.position;uint32_t best=0;double bestD=1e18;std::vector<uint64_t> actors;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=sr::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            auto as=groupActors(key,g);
+            for(auto a:as){mt::Vec3 at{};if(a&&sampler->read(a+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0])){
+                const double d=std::hypot(at[0]-porter[0],at[1]-porter[1]);if(d<bestD){bestD=d;best=key;actors=as;}break;}}}
+        if(!best){note("SEQFLAG no live group of a walking kind\n");return;}
+        for(auto a:actors){uint32_t x=0,y=0;if(!a||!sampler->read(a+0x124,&x,4)||!sampler->read(a+0xea8,&y,4))continue;
+            const uint32_t nx=on?(x|0x1000u):(x&~0x1000u),ny=on?(y|0x1000u):(y&~0x1000u);
+            *reinterpret_cast<volatile uint32_t*>(a+0x124)=nx;*reinterpret_cast<volatile uint32_t*>(a+0xea8)=ny;
+            std::ostringstream o;o<<"SEQFLAG "<<(on?"on":"off")<<" actor "<<std::hex<<a<<" +124 "<<x<<"->"<<nx<<" +ea8 "<<y<<"->"<<ny<<"\n";note(o.str().c_str());}}
     void Runtime::runTargetInfo(uint32_t n){
         namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
         const auto anchor=anchorNow();
@@ -742,11 +937,263 @@ namespace mod_runtime {
         note(("AITARGET done: "+std::to_string(o.called)+" called, "+std::to_string(o.refused)+" refused; the minds again in 1 s and 5 s\n").c_str());
         if(o.called){AiTargetWatch w;w.group=key;w.body=ask.body;w.members=members;w.at1=mod::nowMs()+1000;w.at5=mod::nowMs()+5000;aiTargetWatch=w;}
     }
+    uint64_t Runtime::lpRealPlayer(){
+        namespace lp=mod::lpredirect;uint64_t pm=0,list=0;int32_t n=0;
+        if(!sampler->read(sampler->base+lp::PlayerManagerSlot,&pm,8)||!pm||!sampler->read(pm+lp::ManagerCount,&n,4)||n<=0||n>64||!sampler->read(pm+lp::ManagerList,&list,8)||!list)return 0;
+        for(int32_t i=0;i<n;++i){uint64_t p=0;uint32_t idx=1;if(sampler->read(list+8*uint64_t(i),&p,8)&&p&&sampler->read(p+lp::PlayerIndex,&idx,4)&&idx==0)return p;}
+        return 0;}
+    std::optional<std::array<double,3>> Runtime::lpPlace(uint64_t entity){std::array<double,3> v{};
+        if(!entity||!sampler->read(entity+mod::lpredirect::EntityPosition,v.data(),24)||!std::isfinite(v[0]))return std::nullopt;
+        return v;}
+    void Runtime::runLpRedirect(const mod::lpredirect::Ask& ask){
+        namespace lp=mod::lpredirect;namespace sr=mod::spawnreg;namespace mg=mod::mulegoal;
+        auto say=[this](const std::string& t){note(("LPREDIRECT "+t+"\n").c_str());};
+        if(!sampler){say("refused: no reader");return;}
+        if(ask.kind==lp::Ask::Status){say(std::string(lp::installed()?"installed":"not installed")+", stand-ins "+std::to_string(lpStandins.size())+": "+lp::describeStats());return;}
+        if(ask.kind==lp::Ask::Off){lp::table().clear();lpWatch.reset();say("off: every key removed ("+lp::describeStats()+")");return;}
+        if(ask.kind==lp::Ask::Sample){lp::seen().on=true;say("sampling every slot's `this` (up to "+std::to_string(lp::SeenMax)+" each)");return;}
+        if(ask.kind==lp::Ask::Seen){lpSeen();return;}
+        if(ask.kind==lp::Ask::Scan){lpScan();return;}
+        if(ask.kind==lp::Ask::SwapOn||ask.kind==lp::Ask::SwapOff){lpSwap=ask.kind==lp::Ask::SwapOn;lpSwaps=0;say(std::string("swap ")+(lpSwap?"on: the porter's entry in each member's AI+0x30 list becomes the body's, every tick":"off"));return;}
+        if(ask.kind==lp::Ask::FreeOn||ask.kind==lp::Ask::FreeOff){lpFreeSteer=ask.kind==lp::Ask::FreeOn;say(std::string("free ")+(lpFreeSteer?"on: the watched group's members are left to their own AI":"off: steered as their options say"));return;}
+        if(ask.kind==lp::Ask::ForceOn||ask.kind==lp::Ask::ForceOff){
+            if(!lp::installed()||lpStandins.empty()){say("force refused: run lpredirect GROUP BODY first (installs, makes the stand-in)");return;}
+            lp::forcedStandin()=uint64_t(lpStandins.front().block);std::string done;
+            for(size_t i=0;i<lp::ForcedFns.size();++i){const std::string nm=lp::ForcedFns[i].name;
+                if(ask.name=="all"?(ask.kind==lp::Ask::ForceOn&&(nm=="mgr"||nm=="mgr2"||nm=="cbb750")):ask.name!=nm)continue;   // all: not the three that crashed live (lp18, lp19)
+                try{if(ask.kind==lp::Ask::ForceOn)lp::force(i,sampler->base+lp::ForcedFns[i].rva,sampler->base);else lp::unforce(i);done+=std::string(" ")+lp::ForcedFns[i].name;}
+                catch(const std::exception& e){say(std::string("force ")+lp::ForcedFns[i].name+" refused: "+e.what());}}
+            say(std::string("force ")+(ask.kind==lp::Ask::ForceOn?"on:":"off:")+done+" (stand-in for body "+mod::bosstrap::hexText(lpStandins.front().body)+")");return;}
+        if(ask.kind==lp::Ask::ActorOff){lp::actors().replace=false;say("actor off: the porter's id resolves to his own actor ("+lp::describeStats()+")");return;}
+        if(ask.kind==lp::Ask::BlindOn||ask.kind==lp::Ask::BlindOff){
+            if(ask.kind==lp::Ask::BlindOn&&(!lp::installed()||lp::actors().porterId.load()==lp::NoId)){say("blind on refused: "+std::string(!lp::installed()?"not installed":"the porter's actor id is not learned yet"));return;}
+            lp::actors().blind=ask.kind==lp::Ask::BlindOn;say(std::string("blind ")+(lp::actors().blind?"on: in a puppet context the visual filter rejects the porter's stimuli":"off"));return;}
+        if(ask.kind==lp::Ask::IdOff){lp::actors().fakeId=false;say("id off: the porter-id getter answers the porter ("+lp::describeStats()+")");return;}
+        if(ask.kind==lp::Ask::ActorOn||ask.kind==lp::Ask::IdOn){auto& a=lp::actors();const uint64_t real=a.porterActor.load();const char* what=ask.kind==lp::Ask::IdOn?"id on":"actor on";
+            if(!lp::installed()||!real||!lpWatch||!lpWatch->redirect){say(std::string(what)+" refused: "+(!lp::installed()?"not installed":!real?"the porter's actor id is not learned yet":"no redirected group"));return;}
+            if(!lpActorBlock){lpActorBlock=newParamPool(0x1000);if(!lpActorBlock){say(std::string(what)+" refused: no memory");return;}   // never freed
+                size_t n=0;for(size_t want:{size_t(0x800),size_t(0x400),size_t(0x200)})if(sampler->read(real,lpActorBlock,want)){n=want;break;}
+                if(!n){say(std::string(what)+" refused: the porter's actor is unreadable");return;}
+                lpActorCopied=n;}
+            const uint64_t weak=lpWatch->body+0x20;std::memcpy(lpActorBlock+lp::ActorEntityWeak,&weak,8);
+            if(const auto at=lpPlace(lpWatch->body))std::memcpy(lpActorBlock+lp::ActorPlace,at->data(),24);
+            lpActorBody=lpWatch->body;a.standin=uint64_t(lpActorBlock);if(ask.kind==lp::Ask::IdOn)a.fakeId=true;else a.replace=true;
+            std::ostringstream o;o<<what<<": porter id 0x"<<std::hex<<a.porterId.load()<<" actor 0x"<<real<<" -> stand-in 0x"<<uint64_t(lpActorBlock)<<std::dec<<" ("<<lpActorCopied<<" bytes copied), body entity "<<mod::bosstrap::hexText(lpActorBody)
+                <<(ask.kind==lp::Ask::IdOn?", the getter answers id "+std::to_string(lp::FakeId)+" in a context":"");say(o.str());return;}
+        if(!(config.puppetProbe&&!cargoCommand.empty())){say("refused: needs puppet_probe (the lab's command files)");return;}
+        if(ask.body>=targetBodies.size()){say("refused: no body "+std::to_string(ask.body)+" in the last targetinfo (run targetinfo first)");return;}
+        uint32_t key=ask.group;
+        if(ask.last){key=mod::multitarget::newestLive(spawnReg.groups(),[](const sr::Group& x){return x.state==sr::State::Alive;});if(!key){say("refused: no live registry group (last)");return;}}
+        auto g=spawnReg.groups().find(key);
+        if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive){say("refused: group "+std::to_string(key)+" is not a live registry group");return;}
+        const uint64_t body=targetBodies[ask.body].entity;const auto bodyAt=lpPlace(body);
+        LpWatch w;w.group=key;w.body=body;w.since=mod::nowMs();w.redirect=ask.kind==lp::Ask::On;
+        for(auto a:groupActors(key,g->second))if(a)w.actors.push_back(a);
+        if(!w.redirect){lpWatch=w;say("watch only: group "+std::to_string(key)+" "+g->second.p.kind+" ("+std::to_string(w.actors.size())+" members), body "+std::to_string(ask.body)+" "+targetBodies[ask.body].label);return;}
+        const uint64_t real=lpRealPlayer();if(!real){say("refused: no local Player in the manager");return;}
+        if(!lp::installed()){
+            auto t=lp::gameTargets(sampler->base);std::array<uint64_t,lp::Slots.size()> fns{};for(size_t i=0;i<fns.size();++i)fns[i]=sampler->base+lp::Slots[i].fn;
+            // The porter-id getter through the live manager's own vtable (live lp27: the static 0x3e1b408 copy is not the one called).
+            {uint64_t mgr=0,vt=0,fn=0;
+             if(sampler->read(sampler->base+lp::ActorManagerSlot,&mgr,8)&&mgr&&sampler->read(mgr,&vt,8)&&vt&&sampler->read(vt+0x40,&fn,8)&&fn==sampler->base+lp::IdGetterFn){
+                 t.idSlot=vt+0x40;std::ostringstream o;o<<"porter-id getter: the live manager's vtable 0x"<<std::hex<<vt<<" (image+0x"<<(vt-sampler->base)<<") slot +0x40";say(o.str());}
+             else{t.idSlot=0;say("porter-id getter not hooked: the live manager's vtable slot +0x40 is not 0x2f0fe20");}}
+            if(auto why=lp::verify(t,fns);!why.empty()){say("refused: "+why);return;}
+            try{lp::install(t);}catch(const std::exception& e){say(std::string("refused: install failed: ")+e.what());return;}
+            lp::actors().porterWeak=anchorNow().entity+0x20;   // the porter's actor holds his entity + 0x20 at +0x68 (mule_goal.h)
+            say("installed (TLS index "+std::to_string(lp::tlsIndex())+", game thread "+std::to_string(currentThread())+")");}
+        LpStandin* st=nullptr;for(auto& x:lpStandins)if(x.body==body)st=&x;
+        if(!st){if(lpStandins.size()>=lp::MaxStandins){say("refused: stand-ins full");return;}
+            auto* b=newParamPool(0x1000);if(!b){say("refused: no memory");return;}   // never freed: AI daemons keep the pointer
+            std::vector<uint8_t> copy(lp::PlayerGameSize);if(!sampler->read(real,copy.data(),copy.size())){say("refused: the real Player is unreadable");return;}
+            lp::fill(b,copy.data(),body,bodyAt?bodyAt->data():nullptr);lpStandins.push_back({body,b});st=&lpStandins.back();}
+        std::array<double,3> realAt{};sampler->read(real+lp::PlayerPosition,realAt.data(),24);const auto porterAt=lpPlace(anchorNow().entity);
+        std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"group "<<key<<" "<<g->second.p.kind<<" -> body "<<ask.body<<" "<<targetBodies[ask.body].label<<" entity "<<mod::bosstrap::hexText(body)
+            <<" stand-in "<<mod::bosstrap::hexText(uint64_t(st->block))<<" (real Player "<<mod::bosstrap::hexText(real)<<" +0x520 "<<realAt[0]<<","<<realAt[1]<<","<<realAt[2];
+        if(porterAt)o<<"; porter entity +0xc8 "<<(*porterAt)[0]<<","<<(*porterAt)[1]<<","<<(*porterAt)[2];
+        if(bodyAt)o<<"; body "<<(*bodyAt)[0]<<","<<(*bodyAt)[1]<<","<<(*bodyAt)[2];
+        o<<")";say(o.str());
+        w.standin=uint64_t(st->block);lpWatch=w;lp::seen().on=true;lpRegister();   // sampling finds the member's camp (lpRegister)
+    }
+    void Runtime::lpSeen(){
+        namespace lp=mod::lpredirect;std::vector<uint64_t> keys;
+        if(lpWatch)for(auto a:lpWatch->actors){const auto c=mod::mulegoal::read(*sampler,sampler->base,a);keys.push_back(a);if(c.entity&&*c.entity)keys.push_back(*c.entity);if(c.ai&&*c.ai)keys.push_back(*c.ai);}
+        if(keys.empty()){note("LPREDIRECT seen refused: no watched group (lpredirect [watch] GROUP BODY first)\n");return;}
+        for(size_t i=0;i<lp::Slots.size();++i){size_t n=0,inside=0,holds=0;std::ostringstream o;
+            for(auto& x:lp::seen().v[i]){const uint64_t t=x.load();if(!t)continue;++n;
+                for(size_t k=0;k<keys.size();++k){if(t>=keys[k]&&t<keys[k]+0x8000){++inside;o<<" key"<<k<<"+0x"<<std::hex<<(t-keys[k])<<std::dec;}}
+                std::array<uint64_t,0x80> q{};if(sampler->read(t,q.data(),sizeof q))for(size_t j=0;j<q.size();++j)for(size_t k=0;k<keys.size();++k)
+                    if(q[j]==keys[k]||q[j]==keys[k]+0x20){++holds;o<<" [0x"<<std::hex<<t<<"+0x"<<8*j<<"]=key"<<std::dec<<k<<(q[j]!=keys[k]?"+0x20":"");}}
+            note(("LPREDIRECT seen "+std::string(lp::Slots[i].name)+": "+std::to_string(n)+" distinct, inside "+std::to_string(inside)+", holding "+std::to_string(holds)+o.str()+"\n").c_str());}
+        std::ostringstream o;for(size_t k=0;k<keys.size();++k)o<<" key"<<k<<" 0x"<<std::hex<<keys[k]<<std::dec;note(("LPREDIRECT seen keys (actor, entity, AI per member):"+o.str()+"\n").c_str());
+        for(size_t c=0;c<lp::Slots.size();++c){if(std::string(lp::Slots[c].name)!="mulecp+e8")continue;
+            for(auto& x:lp::seen().v[c]){const uint64_t cp=x.load();if(!cp)continue;int32_t n=0;uint64_t arr=0;std::ostringstream q;q<<std::hex<<"LPREDIRECT camp 0x"<<cp;
+                if(sampler->read(cp+0x4c0,&n,4)&&n>0&&n<=256&&sampler->read(cp+0x4c8,&arr,8)&&arr){std::vector<uint64_t> it(static_cast<size_t>(std::min(n,8)));sampler->read(arr,it.data(),8*it.size());q<<std::dec<<" MULEs "<<n<<std::hex<<":";for(auto v:it)q<<" 0x"<<v;}
+                else q<<std::dec<<" MULEs "<<n<<" (no list)";
+                note((q.str()+"\n").c_str());}}
+    }
+    void Runtime::lpScan(){
+        namespace lp=mod::lpredirect;namespace mg=mod::mulegoal;
+        if(!lpWatch){note("LPREDIRECT scan refused: no watched group\n");return;}
+        const uint64_t E=anchorNow().entity,P=lpRealPlayer(),A=lp::actors().porterActor.load();
+        struct Want {uint64_t v;const char* what;};const std::vector<Want> wants{{E,"porter entity"},{E+0x20,"porter entity+0x20"},{A,"porter actor"},{P,"Player"},{P+lp::PlayerStatus,"Player status"},{E+0x38,"porter entity+0x38"}};
+        for(auto a:lpWatch->actors){const auto c=mg::read(*sampler,sampler->base,a);
+            std::vector<std::pair<std::string,std::pair<uint64_t,size_t>>> areas{{"actor",{a,0x2000}}};
+            if(c.entity&&*c.entity)areas.push_back({"entity",{*c.entity,0x1000}});
+            if(c.ai&&*c.ai)areas.push_back({"AI",{*c.ai,0x6000}});
+            if(c.entity&&*c.entity){int32_t n=0;uint64_t arr=0;
+                if(sampler->read(*c.entity+mg::ComponentCount,&n,4)&&n>0&&n<=int32_t(mg::MaxComponents)&&sampler->read(*c.entity+mg::ComponentArray,&arr,8)&&arr)
+                    for(int32_t i=0;i<n;++i){uint64_t comp=0,vt=0;if(sampler->read(arr+8*uint64_t(i),&comp,8)&&comp&&sampler->read(comp,&vt,8)){std::ostringstream o;o<<"comp"<<i<<"(vt image+0x"<<std::hex<<(vt-sampler->base)<<")";areas.push_back({o.str(),{comp,0x600}});}}}
+            size_t hits=0;
+            for(const auto& [name,ar]:areas){std::vector<uint64_t> q(ar.second/8);
+                for(size_t off=0;off<ar.second;off+=0x200){const size_t n=std::min<size_t>(0x200,ar.second-off);if(!sampler->read(ar.first+off,reinterpret_cast<uint8_t*>(q.data())+off,n))std::memset(reinterpret_cast<uint8_t*>(q.data())+off,0,n);}
+                for(size_t j=0;j<q.size();++j)for(const auto& w:wants)if(w.v&&q[j]==w.v){++hits;std::ostringstream o;o<<"LPREDIRECT scan actor "<<mod::bosstrap::hexText(a)<<" "<<name<<" 0x"<<std::hex<<ar.first<<"+0x"<<8*j<<std::dec<<" = "<<w.what<<"\n";note(o.str().c_str());}}
+            // One pointer deeper from the AI: every qword of the AI that points into the heap near it, 0x400 bytes there.
+            if(c.ai&&*c.ai){std::vector<uint64_t> q(0x6000/8);for(size_t off=0;off<0x6000;off+=0x200)if(!sampler->read(*c.ai+off,reinterpret_cast<uint8_t*>(q.data())+off,0x200))std::memset(reinterpret_cast<uint8_t*>(q.data())+off,0,0x200);
+                std::set<uint64_t> done;size_t deep=0;
+                for(size_t j=0;j<q.size();++j){const uint64_t p=q[j];if(p<0x10000000000ull||p>0x7ff000000000ull||(p&7)||!done.insert(p).second||done.size()>4000)continue;
+                    std::array<uint64_t,0x80> r{};if(!sampler->read(p,r.data(),sizeof r))continue;++deep;
+                    for(size_t k=0;k<r.size();++k)for(const auto& w:wants)if(w.v&&r[k]==w.v){++hits;std::ostringstream o;o<<"LPREDIRECT scan actor "<<mod::bosstrap::hexText(a)<<" AI+0x"<<std::hex<<8*j<<" -> 0x"<<p<<"+0x"<<8*k<<" (its qword 0 0x"<<r[0];
+                        if(r[0]>sampler->base&&r[0]<sampler->base+0x10000000)o<<" = image+0x"<<(r[0]-sampler->base);
+                        o<<"; head";for(size_t h=0;h<6;++h)o<<" "<<r[h];o<<")"<<std::dec<<" = "<<w.what<<"\n";note(o.str().c_str());}}
+                note(("LPREDIRECT scan actor "+mod::bosstrap::hexText(a)+": "+std::to_string(deep)+" objects one pointer from the AI read\n").c_str());}
+            note(("LPREDIRECT scan actor "+mod::bosstrap::hexText(a)+": "+std::to_string(hits)+" hit(s) in "+std::to_string(areas.size())+" areas\n").c_str());}
+    }
+    void Runtime::lpRegister(){
+        namespace lp=mod::lpredirect;namespace mg=mod::mulegoal;if(!lpWatch||!lpWatch->redirect||!lpWatch->standin)return;auto& w=*lpWatch;
+        for(auto a:w.actors){const auto chain=mg::read(*sampler,sampler->base,a);
+            std::vector<uint64_t> keys{a};if(chain.entity&&*chain.entity)keys.push_back(*chain.entity);if(chain.ai&&*chain.ai)keys.push_back(*chain.ai);
+            size_t added=0;for(auto k:keys)if(lp::table().find(k)!=w.standin){added+=lp::table().add(k,w.standin);}
+            // Its camp (DSMuleCPGameActor, the camp MULEs at CP+0x4c8[CP+0x4c0]; static 2026-11-28): every sampled camp
+            // whose list holds this member's actor, entity (or weak) or AI is keyed too, so the camp's sensing and
+            // combat requests run in the puppet context.
+            if(lp::seen().on)for(size_t c=0;c<lp::Slots.size();++c){if(std::string(lp::Slots[c].name)!="mulecp+e8")continue;
+                for(auto& x:lp::seen().v[c]){const uint64_t cp=x.load();if(!cp||lp::table().find(cp)==w.standin)continue;
+                    int32_t n=0;uint64_t arr=0;if(!sampler->read(cp+0x4c0,&n,4)||n<=0||n>256||!sampler->read(cp+0x4c8,&arr,8)||!arr)continue;
+                    std::vector<uint64_t> items(static_cast<size_t>(n));if(!sampler->read(arr,items.data(),8*items.size()))continue;
+                    for(auto it:items){bool hit=false;for(auto k:keys)hit=hit||it==k||it==k+0x20;
+                        if(hit&&lp::table().add(cp,w.standin)){++added;note(("LPREDIRECT camp 0x"+[&]{std::ostringstream o;o<<std::hex<<cp;return o.str();}()+" holds member actor "+mod::bosstrap::hexText(a)+" ("+std::to_string(n)+" camp MULEs): keyed\n").c_str());break;}}}}
+            if(added)note(("LPREDIRECT member actor "+mod::bosstrap::hexText(a)+" entity "+(chain.entity?mod::bosstrap::hexText(*chain.entity):std::string("?"))
+                +" AI "+(chain.ai?mod::bosstrap::hexText(*chain.ai):std::string("?"))+": "+std::to_string(added)+" key(s) added\n").c_str());}
+    }
+    void Runtime::tickLpRedirect(uint64_t now){
+        namespace lp=mod::lpredirect;if(!sampler)return;
+        if(lp::installed())for(auto& s:lpStandins){const auto at=lpPlace(s.body);lp::refresh(s.block,s.body,at?at->data():nullptr);}
+        if(lpActorBlock&&lpActorBody)if(const auto at=lpPlace(lpActorBody))std::memcpy(lpActorBlock+lp::ActorPlace,at->data(),24);
+        if(!lpWatch)return;auto& w=*lpWatch;
+        if(now>=w.registerAt){w.registerAt=now+500;lpRegister();}
+        if(lpSwap&&w.redirect){const uint64_t E=anchorNow().entity;const auto poke=mod::mulegoal::nativePoke();
+            for(auto a:w.actors){const auto c=mod::mulegoal::read(*sampler,sampler->base,a);uint64_t list=0;
+                if(!c.ai||!*c.ai||!sampler->read(*c.ai+0x30,&list,8)||!list)continue;std::array<uint64_t,16> it{};if(!sampler->read(list,it.data(),sizeof it))continue;
+                for(size_t k=0;k<it.size();++k)if(it[k]==E){const uint64_t b=w.body;poke(list+8*k,&b,8);if(lpSwaps++%200==0)note(("LPREDIRECT swap: AI+0x30 list entry "+std::to_string(k)+" of actor "+mod::bosstrap::hexText(a)+" porter -> body ("+std::to_string(lpSwaps)+" so far)\n").c_str());}}}
+        static constexpr uint64_t marks[]{1000,5000,10000,15000,20000,30000,45000};constexpr unsigned N=sizeof marks/sizeof marks[0];
+        if(w.told>=N||now-w.since<marks[w.told])return;
+        const auto porter=lpPlace(anchorNow().entity),body=lpPlace(w.body);
+        for(auto a:w.actors){std::array<double,3> at{};if(!sampler->read(a+mod::spawners::ActorPosition,at.data(),24))continue;
+            auto d=[&](const std::optional<std::array<double,3>>& p){return p?std::hypot(at[0]-(*p)[0],at[1]-(*p)[1]):-1.0;};
+            std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"after "<<marks[w.told]/1000<<" s group "<<w.group<<(w.redirect?" redirected":" watched")<<" actor "<<mod::bosstrap::hexText(a)<<" at "<<at[0]<<","<<at[1]<<" to porter "<<d(porter)<<" m, to body "<<d(body)<<" m";
+            note(("LPREDIRECT "+o.str()+"\n").c_str());}
+        if(w.redirect)note(("LPREDIRECT after "+std::to_string(marks[w.told]/1000)+" s: "+lp::describeStats()+"\n").c_str());
+        ++w.told;
+    }
     void Runtime::tickAiTargetWatch(uint64_t now){
         if(!aiTargetWatch||!sampler)return;auto& w=*aiTargetWatch;
         const bool first=w.at1&&now>=w.at1,last=now>=w.at5;if(!first&&!last)return;
         for(auto e:w.members)note(("AITARGET "+std::string(last?"5 s":"1 s")+" after, group "+std::to_string(w.group)+" body "+std::to_string(w.body)+" member"+mod::multitarget::describe(mod::multitarget::readMind(*sampler,sampler->base,e),sampler->base,targetBodies)+"\n").c_str());
         if(last)aiTargetWatch.reset();else w.at1=0;
+    }
+    void Runtime::runPerception(const mod::perception::Ask& a,bool gameContext){
+        namespace pc=mod::perception;namespace ph=mod::perception::hooks;namespace sr=mod::spawnreg;
+        const std::string verb=pc::verbName(a.verb);
+        auto say=[this,&verb](const std::string& json){std::string j=json;j.insert(1,"\"by\":\"mod\",");note(("PERC "+verb+" "+j+"\n").c_str());};
+        auto refuse=[this,&verb](const std::string& why){note(("PERC refused: "+verb+": "+why+"\n").c_str());};
+#ifdef COOP_RELEASE
+        const bool release=true;
+#else
+        const bool release=false;
+#endif
+        if(auto why=pc::refusal(pc::Gate{config.puppetProbe&&!cargoCommand.empty(),release,gameContext},a);!why.empty()){refuse(why);return;}
+        if(!sampler){refuse("no reader");return;}
+        const pc::Read read=[this](uint64_t at,void* out,size_t n){return sampler->read(at,out,n);};
+        const pc::Write write=[](uint64_t at,const void* in,size_t n){return ph::poke(at,in,n);};
+        pc::World w;w.base=sampler->base;w.porter=anchorNow().entity;w.porterAt=lpPlace(w.porter);
+        if(targetBodies.size()>1)w.body=targetBodies[1].entity;
+        if(percStim.on&&percStim.entity)w.body=percStim.entity;
+        // The AI a selector names: a registry group's member through its actor's chain, else among the manager's AIs.
+        auto resolve=[&](const pc::Sel& s,uint64_t& actor,std::string& why)->uint64_t{
+            actor=0;
+            if(s.kind==pc::Sel::Group||s.kind==pc::Sel::Last){
+                uint32_t key=s.group;
+                if(s.kind==pc::Sel::Last){key=mod::multitarget::newestLive(spawnReg.groups(),[](const sr::Group& x){return x.state==sr::State::Alive;});
+                    if(!key){why="no live registry group (last)";return 0;}}
+                auto g=spawnReg.groups().find(key);
+                if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive){why="group "+std::to_string(key)+" is not a live registry group";return 0;}
+                const auto as=groupActors(key,g->second);
+                if(s.member>=as.size()||!as[s.member]){why="group "+std::to_string(key)+" has no member "+std::to_string(s.member);return 0;}
+                actor=as[s.member];const auto c=mod::mulegoal::read(*sampler,sampler->base,actor);
+                if(!c.ai||!*c.ai){why="member "+std::to_string(s.member)+" has no AI (actor "+mod::bosstrap::hexText(actor)+")";return 0;}
+                return *c.ai;}
+            const uint64_t ai=pc::pick(pc::aiList(read,w),s,w.base);
+            if(!ai)why=s.kind==pc::Sel::Mule?"no MULE AI "+std::to_string(s.index)+" (the Kth nearest with the MULE notice filter)":"not an AI of the manager's list";
+            return ai;};
+        switch(a.verb){
+        case pc::Ask::Mgr:say(pc::mgrJson(read,w));return;
+        case pc::Ask::Ais:say(pc::aisJson(read,w,a.n));return;
+        case pc::Ask::Stims:say(pc::stimsJson(read,w,a.n));return;
+        case pc::Ask::Body:{
+            if(a.n>=targetBodies.size()){refuse("no body "+std::to_string(a.n)+" in the last targetinfo (run targetinfo first)");return;}
+            say(pc::bodyJson(read,w,targetBodies[a.n].entity,a.n));return;}
+        case pc::Ask::Ai:{uint64_t actor=0;std::string why;const uint64_t ai=resolve(a.sel,actor,why);if(!ai){refuse(why);return;}
+            std::string j=pc::aiJson(read,w,ai);j.insert(1,"\"actor\":\""+pc::hex(actor)+"\",");say(j);return;}
+        case pc::Ask::FilterStat:say(pc::filterJson(ph::filters(),w.base));return;
+        case pc::Ask::MuteStat:say(pc::muteJson(ph::mutes(),read,w.base));return;
+        case pc::Ask::StimStat:say(pc::stimJson(percStim));return;
+        default:break;}
+        std::string why;if(!ph::available(why)){refuse(why);return;}
+        switch(a.verb){
+        case pc::Ask::FilterOn:{uint64_t actor=0;const uint64_t ai=resolve(a.sel,actor,why);if(!ai){refuse(why);return;}
+            why=pc::filterInstall(ph::filters(),ai,a.mode,a.id,ph::filterFunction(),read,write);if(!why.empty()){refuse(why);return;}
+            say(pc::filterJson(ph::filters(),w.base));return;}
+        case pc::Ask::FilterOff:{unsigned skipped=0;const unsigned n=pc::filterRestore(ph::filters(),ph::filterFunction(),read,write,&skipped);
+            std::string j=pc::filterJson(ph::filters(),w.base);j.insert(1,"\"restored\":"+std::to_string(n)+",\"skipped\":"+std::to_string(skipped)+",");say(j);return;}
+        case pc::Ask::MuteOn:{uint64_t actor=0,comp=0;const uint64_t ai=resolve(a.sel,actor,why);if(!ai){refuse(why);return;}
+            why=pc::muteInstall(ph::mutes(),w.base,ai,actor,a.mode,read,write,[](size_t n,bool x){return ph::allocate(n,x);},&comp);
+            if(!why.empty()){refuse(why+(comp?" (component "+pc::hex(comp)+")":""));return;}
+            say(pc::muteJson(ph::mutes(),read,w.base));return;}
+        case pc::Ask::MuteOff:{unsigned skipped=0;const unsigned n=pc::muteRestore(ph::mutes(),read,write,&skipped);
+            std::string j=pc::muteJson(ph::mutes(),read,w.base);j.insert(1,"\"restored\":"+std::to_string(n)+",\"skipped\":"+std::to_string(skipped)+",");say(j);return;}
+        case pc::Ask::StimOff:percStim.on=false;percStim.why="off";say(pc::stimJson(percStim));return;
+        case pc::Ask::StimOn:{
+            if(a.n>=targetBodies.size()){refuse("no body "+std::to_string(a.n)+" in the last targetinfo (run targetinfo first)");return;}
+            const uint64_t e=targetBodies[a.n].entity;uint64_t obj=0;
+            if(!e||!sampler->read(e+pc::EntityObject,&obj,8)||!obj){refuse("body "+std::to_string(a.n)+" has no object at +0x170");return;}
+            // The porter's own stimulus resource, copied with a finite Duration (the export refuses "for ever").
+            const uint64_t comp=pc::visualComponent(read,w.base,w.porter);uint64_t res=0,sres=0;
+            if(!comp||!sampler->read(comp+pc::ComponentResource,&res,8)||!res||!sampler->read(res+pc::ComponentResStim,&sres,8)||!sres){
+                // No component (the live porter has none): his node in the global list carries the resource.
+                uint64_t pobj=0;sres=w.porter&&sampler->read(w.porter+pc::EntityObject,&pobj,8)&&pobj?pc::nodeResource(read,w.base,pobj):0;
+                if(!sres){refuse("the porter has no visual stimulus resource (no component, no node)");return;}}
+            std::array<uint8_t,pc::ResourceSize> bytes{};if(!sampler->read(sres,bytes.data(),bytes.size())){refuse("the porter's stimulus resource is unreadable");return;}
+            const auto timed=pc::timedResource(bytes,w.base,pc::StimDurationS);if(!timed){refuse("the porter's stimulus resource is not an AIVisualStimulusResource");return;}
+            if(!percResource&&!(percResource=ph::allocate(pc::ResourceSize,false))){refuse("no memory");return;}   // never freed: nodes keep it
+            std::memcpy(percResource,timed->data(),timed->size());
+            const uint64_t now=mod::nowMs();
+            percStim=pc::StimState{};percStim.on=true;percStim.body=a.n;percStim.entity=e;percStim.object=obj;percStim.resource=uint64_t(percResource);
+            percStim.id=a.id;percStim.until=now+uint64_t(a.secs)*1000;percStim.next=now;
+            say(pc::stimJson(percStim));return;}
+        default:return;}
+    }
+    void Runtime::tickPerception(uint64_t now){
+        namespace pc=mod::perception;namespace ph=mod::perception::hooks;
+        if(!percStim.on||!sampler)return;
+        if(now>=percStim.until){percStim.on=false;percStim.why="time";note(("PERC stim {\"by\":\"mod\","+pc::stimJson(percStim).substr(1)+"\n").c_str());return;}
+        if(now<percStim.next)return;percStim.next=now+pc::StimEveryMs;
+        uint64_t obj=0;if(!sampler->read(percStim.entity+pc::EntityObject,&obj,8)||obj!=percStim.object){
+            percStim.on=false;percStim.why="the body's object changed";note(("PERC stim {\"by\":\"mod\","+pc::stimJson(percStim).substr(1)+"\n").c_str());return;}
+        std::string why;if(ph::createStimulus(sampler->base,percStim.resource,percStim.entity,why))++percStim.made;else{++percStim.refused;percStim.why=why;}
+        const pc::Read read=[this](uint64_t at,void* out,size_t n){return sampler->read(at,out,n);};
+        const pc::Write write=[](uint64_t at,const void* in,size_t n){return ph::poke(at,in,n);};
+        unsigned written=0;percStim.found+=pc::markNodes(read,write,sampler->base,percStim.object,percStim.id,&written);percStim.written+=written;
     }
     mod::writewatch::Format Runtime::writeWatchFormat(){
         mod::writewatch::Format f;f.module=mod::writewatch::engine::module;
