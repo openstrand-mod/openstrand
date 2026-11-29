@@ -342,7 +342,7 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif
-                tickAiTargetWatch(now);tickLpRedirect(now);tickWriteWatch(now);tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);tickBtAreas(now,gameContext);}
+                tickAiTargetWatch(now);tickLpRedirect(now);tickPerception(now);tickWriteWatch(now);tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);tickBtAreas(now,gameContext);}
 #ifndef COOP_RELEASE
             stage="feature module";stages.enter("feature module",mod::nowUs());
             if(gameContext&&featHost)featHost->tick(mod::nowMs());
@@ -447,6 +447,7 @@ namespace mod_runtime {
                     if(config.puppetProbe&&!cargoCommand.empty())runTargetInfo(*n);else note("TARGETINFO refused: needs puppet_probe (the lab's command files)\n");}
                 if(auto a=mod::multitarget::parseTarget(text,mod::runStamp()))runAiTarget(*a,gameContext);
                 if(auto a=mod::lpredirect::parse(text,mod::runStamp()))runLpRedirect(*a);
+                if(auto a=mod::perception::parse(text,mod::runStamp()))runPerception(*a,gameContext);
                 if(auto c=mod::writewatch::parse(text,mod::runStamp()))runWriteWatch(*c);
                 if(auto t=mod::spawnreg::parseTrapLife(text,mod::runStamp())){if(config.puppetProbe&&!cargoCommand.empty())runTrapLife(*t);}
                 if(const auto mode=mod::spawnreg::parseSpawnMode(text,mod::runStamp())){
@@ -1167,6 +1168,8 @@ namespace mod_runtime {
         if(mod::whaleclamp::installed())mod::whaleclamp::uninstall();
         if(mod::moverclamp::installed())mod::moverclamp::uninstall();
         if(mod::lpredirect::installed()){mod::lpredirect::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}   // the stubs' page stays: a thread may still return through it
+        // The perception lab's notice filters point into this module, its vtable copies at its thunks: put back first.
+        if(mod::perception::hooks::shutdown())std::this_thread::sleep_for(std::chrono::milliseconds(50));
         if(mod::weaponslots::installed()){mod::weaponslots::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}
         // All async readers must finish while their sampler, logs and Winsock
         // still exist (member destruction used to happen after Close/WSACleanup).

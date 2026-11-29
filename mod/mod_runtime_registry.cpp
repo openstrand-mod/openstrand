@@ -792,6 +792,96 @@ namespace mod_runtime {
         for(auto e:w.members)note(("AITARGET "+std::string(last?"5 s":"1 s")+" after, group "+std::to_string(w.group)+" body "+std::to_string(w.body)+" member"+mod::multitarget::describe(mod::multitarget::readMind(*sampler,sampler->base,e),sampler->base,targetBodies)+"\n").c_str());
         if(last)aiTargetWatch.reset();else w.at1=0;
     }
+    void Runtime::runPerception(const mod::perception::Ask& a,bool gameContext){
+        namespace pc=mod::perception;namespace ph=mod::perception::hooks;namespace sr=mod::spawnreg;
+        const std::string verb=pc::verbName(a.verb);
+        auto say=[this,&verb](const std::string& json){std::string j=json;j.insert(1,"\"by\":\"mod\",");note(("PERC "+verb+" "+j+"\n").c_str());};
+        auto refuse=[this,&verb](const std::string& why){note(("PERC refused: "+verb+": "+why+"\n").c_str());};
+#ifdef COOP_RELEASE
+        const bool release=true;
+#else
+        const bool release=false;
+#endif
+        if(auto why=pc::refusal(pc::Gate{config.puppetProbe&&!cargoCommand.empty(),release,gameContext},a);!why.empty()){refuse(why);return;}
+        if(!sampler){refuse("no reader");return;}
+        const pc::Read read=[this](uint64_t at,void* out,size_t n){return sampler->read(at,out,n);};
+        const pc::Write write=[](uint64_t at,const void* in,size_t n){return ph::poke(at,in,n);};
+        pc::World w;w.base=sampler->base;w.porter=anchorNow().entity;w.porterAt=lpPlace(w.porter);
+        if(targetBodies.size()>1)w.body=targetBodies[1].entity;
+        if(percStim.on&&percStim.entity)w.body=percStim.entity;
+        // The AI a selector names: a registry group's member through its actor's chain, else among the manager's AIs.
+        auto resolve=[&](const pc::Sel& s,uint64_t& actor,std::string& why)->uint64_t{
+            actor=0;
+            if(s.kind==pc::Sel::Group||s.kind==pc::Sel::Last){
+                uint32_t key=s.group;
+                if(s.kind==pc::Sel::Last){key=mod::multitarget::newestLive(spawnReg.groups(),[](const sr::Group& x){return x.state==sr::State::Alive;});
+                    if(!key){why="no live registry group (last)";return 0;}}
+                auto g=spawnReg.groups().find(key);
+                if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive){why="group "+std::to_string(key)+" is not a live registry group";return 0;}
+                const auto as=groupActors(key,g->second);
+                if(s.member>=as.size()||!as[s.member]){why="group "+std::to_string(key)+" has no member "+std::to_string(s.member);return 0;}
+                actor=as[s.member];const auto c=mod::mulegoal::read(*sampler,sampler->base,actor);
+                if(!c.ai||!*c.ai){why="member "+std::to_string(s.member)+" has no AI (actor "+mod::bosstrap::hexText(actor)+")";return 0;}
+                return *c.ai;}
+            const uint64_t ai=pc::pick(pc::aiList(read,w),s,w.base);
+            if(!ai)why=s.kind==pc::Sel::Mule?"no MULE AI "+std::to_string(s.index)+" (the Kth nearest with the MULE notice filter)":"not an AI of the manager's list";
+            return ai;};
+        switch(a.verb){
+        case pc::Ask::Mgr:say(pc::mgrJson(read,w));return;
+        case pc::Ask::Ais:say(pc::aisJson(read,w,a.n));return;
+        case pc::Ask::Stims:say(pc::stimsJson(read,w,a.n));return;
+        case pc::Ask::Body:{
+            if(a.n>=targetBodies.size()){refuse("no body "+std::to_string(a.n)+" in the last targetinfo (run targetinfo first)");return;}
+            say(pc::bodyJson(read,w,targetBodies[a.n].entity,a.n));return;}
+        case pc::Ask::Ai:{uint64_t actor=0;std::string why;const uint64_t ai=resolve(a.sel,actor,why);if(!ai){refuse(why);return;}
+            std::string j=pc::aiJson(read,w,ai);j.insert(1,"\"actor\":\""+pc::hex(actor)+"\",");say(j);return;}
+        case pc::Ask::FilterStat:say(pc::filterJson(ph::filters(),w.base));return;
+        case pc::Ask::MuteStat:say(pc::muteJson(ph::mutes(),read,w.base));return;
+        case pc::Ask::StimStat:say(pc::stimJson(percStim));return;
+        default:break;}
+        std::string why;if(!ph::available(why)){refuse(why);return;}
+        switch(a.verb){
+        case pc::Ask::FilterOn:{uint64_t actor=0;const uint64_t ai=resolve(a.sel,actor,why);if(!ai){refuse(why);return;}
+            why=pc::filterInstall(ph::filters(),ai,a.mode,a.id,ph::filterFunction(),read,write);if(!why.empty()){refuse(why);return;}
+            say(pc::filterJson(ph::filters(),w.base));return;}
+        case pc::Ask::FilterOff:{unsigned skipped=0;const unsigned n=pc::filterRestore(ph::filters(),ph::filterFunction(),read,write,&skipped);
+            std::string j=pc::filterJson(ph::filters(),w.base);j.insert(1,"\"restored\":"+std::to_string(n)+",\"skipped\":"+std::to_string(skipped)+",");say(j);return;}
+        case pc::Ask::MuteOn:{uint64_t actor=0,comp=0;const uint64_t ai=resolve(a.sel,actor,why);if(!ai){refuse(why);return;}
+            why=pc::muteInstall(ph::mutes(),w.base,ai,actor,a.mode,read,write,[](size_t n,bool x){return ph::allocate(n,x);},&comp);
+            if(!why.empty()){refuse(why+(comp?" (component "+pc::hex(comp)+")":""));return;}
+            say(pc::muteJson(ph::mutes(),read,w.base));return;}
+        case pc::Ask::MuteOff:{unsigned skipped=0;const unsigned n=pc::muteRestore(ph::mutes(),read,write,&skipped);
+            std::string j=pc::muteJson(ph::mutes(),read,w.base);j.insert(1,"\"restored\":"+std::to_string(n)+",\"skipped\":"+std::to_string(skipped)+",");say(j);return;}
+        case pc::Ask::StimOff:percStim.on=false;percStim.why="off";say(pc::stimJson(percStim));return;
+        case pc::Ask::StimOn:{
+            if(a.n>=targetBodies.size()){refuse("no body "+std::to_string(a.n)+" in the last targetinfo (run targetinfo first)");return;}
+            const uint64_t e=targetBodies[a.n].entity;uint64_t obj=0;
+            if(!e||!sampler->read(e+pc::EntityObject,&obj,8)||!obj){refuse("body "+std::to_string(a.n)+" has no object at +0x170");return;}
+            // The porter's own stimulus resource, copied with a finite Duration (the export refuses "for ever").
+            const uint64_t comp=pc::visualComponent(read,w.base,w.porter);uint64_t res=0,sres=0;
+            if(!comp||!sampler->read(comp+pc::ComponentResource,&res,8)||!res||!sampler->read(res+pc::ComponentResStim,&sres,8)||!sres){refuse("the porter has no visual stimulus resource");return;}
+            std::array<uint8_t,pc::ResourceSize> bytes{};if(!sampler->read(sres,bytes.data(),bytes.size())){refuse("the porter's stimulus resource is unreadable");return;}
+            const auto timed=pc::timedResource(bytes,w.base,pc::StimDurationS);if(!timed){refuse("the porter's stimulus resource is not an AIVisualStimulusResource");return;}
+            if(!percResource&&!(percResource=ph::allocate(pc::ResourceSize,false))){refuse("no memory");return;}   // never freed: nodes keep it
+            std::memcpy(percResource,timed->data(),timed->size());
+            const uint64_t now=mod::nowMs();
+            percStim=pc::StimState{};percStim.on=true;percStim.body=a.n;percStim.entity=e;percStim.object=obj;percStim.resource=uint64_t(percResource);
+            percStim.id=a.id;percStim.until=now+uint64_t(a.secs)*1000;percStim.next=now;
+            say(pc::stimJson(percStim));return;}
+        default:return;}
+    }
+    void Runtime::tickPerception(uint64_t now){
+        namespace pc=mod::perception;namespace ph=mod::perception::hooks;
+        if(!percStim.on||!sampler)return;
+        if(now>=percStim.until){percStim.on=false;percStim.why="time";note(("PERC stim {\"by\":\"mod\","+pc::stimJson(percStim).substr(1)+"\n").c_str());return;}
+        if(now<percStim.next)return;percStim.next=now+pc::StimEveryMs;
+        uint64_t obj=0;if(!sampler->read(percStim.entity+pc::EntityObject,&obj,8)||obj!=percStim.object){
+            percStim.on=false;percStim.why="the body's object changed";note(("PERC stim {\"by\":\"mod\","+pc::stimJson(percStim).substr(1)+"\n").c_str());return;}
+        std::string why;if(ph::createStimulus(sampler->base,percStim.resource,percStim.entity,why))++percStim.made;else{++percStim.refused;percStim.why=why;}
+        const pc::Read read=[this](uint64_t at,void* out,size_t n){return sampler->read(at,out,n);};
+        const pc::Write write=[](uint64_t at,const void* in,size_t n){return ph::poke(at,in,n);};
+        unsigned written=0;percStim.found+=pc::markNodes(read,write,sampler->base,percStim.object,percStim.id,&written);percStim.written+=written;
+    }
     mod::writewatch::Format Runtime::writeWatchFormat(){
         mod::writewatch::Format f;f.module=mod::writewatch::engine::module;
         if(!sampler)return f;

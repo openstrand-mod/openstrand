@@ -167,6 +167,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "trapsteer.h"
 #include "authority.h"
 #include "lpredirect.h"
+#include "perception_hooks.h"
 #include "bosstrap.h"
 #include "multiboss.h"
 #include "arenaplan.h"
@@ -960,6 +961,11 @@ struct Runtime final:ds::Transport {
     void lpRegister();
     void tickLpRedirect(uint64_t now);
     void tickAiTargetWatch(uint64_t now);
+    // Enemy perception lab (perception.h, research/enemy-perception.md): `perc ...` reads and reversible writes (the
+    // notice filter, the no-perception mute, a body's timed visual stimulus, which tickPerception makes again each second).
+    mod::perception::StimState percStim;uint8_t* percResource=nullptr;
+    void runPerception(const mod::perception::Ask& a,bool gameContext);
+    void tickPerception(uint64_t now);
     // Write watch, lab tooling (writewatch.h, research/write-watch.md): `watch ADDR [LEN] [w|rw|x] [SECS] [HITS]` arms a
     // debug register on every thread of the game, `watch off|list`, `watchreport`. The handler only counts into the
     // engine's table; new rows, timeouts and the hit limit are told here twice a second.
