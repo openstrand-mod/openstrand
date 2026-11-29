@@ -32,6 +32,7 @@
 #include "feature_module.h"
 #include "crash_record.h"
 #include "../common/diag_log.h"
+#include "../common/utf8.h"
 #include <set>
 #include <winternl.h>
 #include <atomic>
@@ -184,8 +185,7 @@ Query query_path(LPCWSTR raw,bool wildcard,std::wstring& out) {
     }
     note(L"DENY",raw,L"query under a redirected root");SetLastError(ERROR_ACCESS_DENIED);return Query::denied;
 }
-std::string narrow(const std::wstring& w) {std::string n;for(auto c:w) n+=(char)c;return n;} // mapped paths are ASCII
-// ANSI front end: unconvertible bytes cannot name an ASCII save root, so they pass through.
+// ANSI front end: the caller's bytes are read in the ANSI code page, as the A API reads them, and mapped like a wide path.
 BOOL WINAPI cf_write(DWORD access,DWORD disposition,DWORD flags) {
     return (access&(GENERIC_WRITE|GENERIC_ALL|DELETE|WRITE_DAC|WRITE_OWNER|FILE_WRITE_DATA|FILE_APPEND_DATA|FILE_WRITE_EA|FILE_WRITE_ATTRIBUTES|MAXIMUM_ALLOWED)) || disposition!=OPEN_EXISTING || (flags&FILE_FLAG_DELETE_ON_CLOSE);
 }
@@ -794,12 +794,24 @@ bool ansi(LPCSTR p,std::wstring& out) {
     if(!n) return false;
     out.resize(n);MultiByteToWideChar(CP_ACP,MB_ERR_INVALID_CHARS,p,-1,&out[0],n);out.resize(n-1);return true;
 }
-Query query_path_a(LPCSTR raw,bool wildcard,std::string& out) {
-    std::wstring w,q;
+// A mapped path is answered by the wide API: the copy's path may hold letters the ANSI code page cannot spell (a data
+// folder under C:\Users\Łukasz on a Western code page).
+Query query_path_a(LPCSTR raw,bool wildcard,std::wstring& out) {
+    std::wstring w;
     if(!raw || !ansi(raw,w)) return Query::pass;
-    auto r=query_path(w.c_str(),wildcard,q);
-    if(r==Query::mapped) out=narrow(q);
-    return r;
+    return query_path(w.c_str(),wildcard,out);
+}
+// The ANSI find record of a wide one, names in the ANSI code page as FindFirstFileA gives them.
+void find_data_a(const WIN32_FIND_DATAW& w,LPWIN32_FIND_DATAA a) {
+    a->dwFileAttributes=w.dwFileAttributes;a->ftCreationTime=w.ftCreationTime;a->ftLastAccessTime=w.ftLastAccessTime;a->ftLastWriteTime=w.ftLastWriteTime;
+    a->nFileSizeHigh=w.nFileSizeHigh;a->nFileSizeLow=w.nFileSizeLow;a->dwReserved0=w.dwReserved0;a->dwReserved1=w.dwReserved1;
+    if(!WideCharToMultiByte(CP_ACP,0,w.cFileName,-1,a->cFileName,MAX_PATH,nullptr,nullptr)) a->cFileName[0]=0;
+    if(!WideCharToMultiByte(CP_ACP,0,w.cAlternateFileName,-1,a->cAlternateFileName,14,nullptr,nullptr)) a->cAlternateFileName[0]=0;
+}
+HANDLE find_mapped_a(const std::wstring& q,FINDEX_INFO_LEVELS l,LPVOID d,FINDEX_SEARCH_OPS o,LPVOID f,DWORD fl) {
+    WIN32_FIND_DATAW w{};HANDLE h=::FindFirstFileExW(q.c_str(),l,&w,o,f,fl);
+    if(h!=INVALID_HANDLE_VALUE && d) find_data_a(w,static_cast<LPWIN32_FIND_DATAA>(d));
+    return h;
 }
 void refuse_api(const wchar_t* api,const std::wstring& a,const std::wstring& b=L"") {
     note(L"DENY",std::wstring(L"unsupported mutating API ")+api+L": "+a,b);SetLastError(ERROR_ACCESS_DENIED);
@@ -845,21 +857,22 @@ BOOL WINAPI hook_ReplaceFileA(LPCSTR a,LPCSTR b,LPCSTR c,DWORD flags,LPVOID e,LP
     std::wstring x,y,z;if(!ansi(a,x)||!ansi(b,y)||!ansi(c,z)) {refuse_api(L"ReplaceFileA",L"<unconvertible path>");return FALSE;}
     return hook_ReplaceFileW(x.c_str(),y.c_str(),c?z.c_str():nullptr,flags,e,f);
 }
-// ANSI queries: the real ANSI API is called with the (ASCII) mapped path, or with the caller's own bytes.
+// ANSI queries: a mapped path goes to the wide API (the attribute data and free space are the same; a find record is
+// converted back, and FindNextFileA continues on the handle); anything else to the real ANSI API with the caller's bytes.
 DWORD WINAPI hook_GetFileAttributesA(LPCSTR p) {
-    std::string q;switch(query_path_a(p,false,q)) {case Query::denied:return INVALID_FILE_ATTRIBUTES;case Query::mapped:return ::GetFileAttributesA(q.c_str());default:return ::GetFileAttributesA(p);}
+    std::wstring q;switch(query_path_a(p,false,q)) {case Query::denied:return INVALID_FILE_ATTRIBUTES;case Query::mapped:return ::GetFileAttributesW(q.c_str());default:return ::GetFileAttributesA(p);}
 }
 BOOL WINAPI hook_GetFileAttributesExA(LPCSTR p,GET_FILEEX_INFO_LEVELS l,LPVOID d) {
-    std::string q;switch(query_path_a(p,false,q)) {case Query::denied:return FALSE;case Query::mapped:return ::GetFileAttributesExA(q.c_str(),l,d);default:return ::GetFileAttributesExA(p,l,d);}
+    std::wstring q;switch(query_path_a(p,false,q)) {case Query::denied:return FALSE;case Query::mapped:return ::GetFileAttributesExW(q.c_str(),l,d);default:return ::GetFileAttributesExA(p,l,d);}
 }
 HANDLE WINAPI hook_FindFirstFileA(LPCSTR p,LPWIN32_FIND_DATAA d) {
-    std::string q;switch(query_path_a(p,true,q)) {case Query::denied:return INVALID_HANDLE_VALUE;case Query::mapped:return ::FindFirstFileA(q.c_str(),d);default:return ::FindFirstFileA(p,d);}
+    std::wstring q;switch(query_path_a(p,true,q)) {case Query::denied:return INVALID_HANDLE_VALUE;case Query::mapped:return find_mapped_a(q,FindExInfoStandard,d,FindExSearchNameMatch,nullptr,0);default:return ::FindFirstFileA(p,d);}
 }
 HANDLE WINAPI hook_FindFirstFileExA(LPCSTR p,FINDEX_INFO_LEVELS l,LPVOID d,FINDEX_SEARCH_OPS o,LPVOID f,DWORD fl) {
-    std::string q;switch(query_path_a(p,true,q)) {case Query::denied:return INVALID_HANDLE_VALUE;case Query::mapped:return ::FindFirstFileExA(q.c_str(),l,d,o,f,fl);default:return ::FindFirstFileExA(p,l,d,o,f,fl);}
+    std::wstring q;switch(query_path_a(p,true,q)) {case Query::denied:return INVALID_HANDLE_VALUE;case Query::mapped:return find_mapped_a(q,l,d,o,f,fl);default:return ::FindFirstFileExA(p,l,d,o,f,fl);}
 }
 BOOL WINAPI hook_GetDiskFreeSpaceExA(LPCSTR p,PULARGE_INTEGER a,PULARGE_INTEGER b,PULARGE_INTEGER c) {
-    std::string q;switch(query_path_a(p,false,q)) {case Query::denied:return FALSE;case Query::mapped:return ::GetDiskFreeSpaceExA(q.c_str(),a,b,c);default:return ::GetDiskFreeSpaceExA(p,a,b,c);}
+    std::wstring q;switch(query_path_a(p,false,q)) {case Query::denied:return FALSE;case Query::mapped:return ::GetDiskFreeSpaceExW(q.c_str(),a,b,c);default:return ::GetDiskFreeSpaceExA(p,a,b,c);}
 }
 // Not implemented because the second operand, a callback, a link target or an information class
 // can reach a path the map has not seen. They stay denied, by name.
@@ -1310,7 +1323,7 @@ struct HotModule {
 };
 HotModule hot_current,hot_candidate;
 redirect::reload::Machine hot_machine;
-std::string hot_config_bytes,hot_config_ascii;
+std::string hot_config_bytes,hot_config_utf8;
 std::wstring hot_config_path;
 uint64_t hot_generation=0,hot_poll_at=0;
 bool read_hot_file(const std::wstring& path,std::string& out,size_t cap) {
@@ -1372,7 +1385,7 @@ bool stage_hot() {
     m.pad=reinterpret_cast<PadFn>(real_gpa(m.handle,"mod_pad"));
     if(!m.init||!m.probe||!m.generation||!m.ready||!m.stop||!m.tick||!m.frame||(pad_enabled&&!m.pad)||
        !real_gpa(m.handle,"mod_shutdown")||!real_gpa(m.handle,"mod_tick"))return false;
-    if(m.probe(hot_config_ascii.c_str())!=1||!m.generation(hot_generation))return false;
+    if(m.probe(hot_config_utf8.c_str())!=1||!m.generation(hot_generation))return false;
     auto bind=reinterpret_cast<void(*)(const diag::Host*)>(real_gpa(m.handle,diag::HostBind));if(bind)bind(&game_log_host);
     return true;
 }
@@ -1401,7 +1414,7 @@ struct HotBackend {
     }
     bool shutdown(){return hot_current.stop&&hot_current.stop()==1;}
     bool unload(){mod_handle=nullptr;return unload_hot(hot_current);}
-    bool init(){return hot_candidate.init&&hot_candidate.init(hot_config_ascii.c_str())!=0;}
+    bool init(){return hot_candidate.init&&hot_candidate.init(hot_config_utf8.c_str())!=0;}
     void attach(){attach_hot();}
 };
 void poll_hot_reload() {
@@ -1464,9 +1477,9 @@ BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
         if(c.serverAddress&&!redirect::net_reaches(net,c.serverAddress))fatal("redirect: the mod config's server is not in COOP_NETWORK_PEERS\n");
         if(hot_reload_enabled){
             if(!c.gameThread||net.mode!=redirect::NetMode::enforce)fatal("redirect: hot reload requires guarded game_thread and enforced networking\n");
-            hot_config_path=config;hot_config_bytes.assign(bytes,n);hot_config_ascii.clear();
-            for(auto ch:config){if(ch>127)fatal("redirect: hot reload config requires ASCII path\n");hot_config_ascii+=char(ch);}
-            if(!stage_hot()||!hot_candidate.init(hot_config_ascii.c_str()))fatal("redirect: test reload DLL/profile failed preflight or init\n");
+            hot_config_path=config;hot_config_bytes.assign(bytes,n);
+            if(!unicode::encode(config,hot_config_utf8))fatal("redirect: hot reload config path is not valid Unicode\n");
+            if(!stage_hot()||!hot_candidate.init(hot_config_utf8.c_str()))fatal("redirect: test reload DLL/profile failed preflight or init\n");
             attach_hot();mod_result=1;hot_status("ready");return TRUE;
         }
         // This single reviewed library is the only explicit loader exception.
@@ -1485,8 +1498,9 @@ BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
         bool started=false;
         if(init&&tick&&stop&&error) {
             patch(mod_handle); // does not weaken any file or general loader rule
-            std::string ascii;for(auto ch:config) {if(ch>127) fatal("redirect: mod config requires ASCII path\n");ascii+=char(ch);}
-            started=init(ascii.c_str())!=0;
+            // mod_init takes the config path as UTF-8 (../common/utf8.h; the mod decodes it): any folder name works.
+            std::string path;if(!unicode::encode(config,path)) fatal("redirect: mod config path is not valid Unicode\n");
+            started=init(path.c_str())!=0;
             if(!started) {OutputDebugStringA(error());note(L"MOD_INIT_FAILED",L"provider/hook/load unavailable",dll);}
         }
         if(!started) {

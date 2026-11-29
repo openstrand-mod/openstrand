@@ -27,8 +27,12 @@ std::vector<Mapping> driver_roots(const std::wstring& real_local, const std::wst
 // FILE_FLAG_OPEN_REPARSE_POINT opens are refused unless they only read or only touch the instance.
 bool reparse_open_allowed(bool write, Action);
 // Pure lexical classifier. Caller supplies reparse/alias evidence from the OS.
-// No relative, UNC, device, ADS, dot, ambiguous DOS names or non-ASCII paths.
+// No relative, UNC, device, ADS, dot, ambiguous DOS names, control characters or unpaired surrogates. Any other
+// Unicode name is kept (a player's folder under C:\Users\José), its case folded the way Windows compares names (fold).
 std::wstring canonical(const std::wstring&);
+// One UTF-16 unit in the case canonical() keeps: ASCII lowered; another letter as the lowercase of the system's simple
+// uppercase when that maps back to it, else the uppercase. 0 when the system cannot say.
+wchar_t fold(wchar_t);
 bool within(const std::wstring&, const std::wstring&);
 Result map(const Policy&, const std::wstring&, bool write, bool unsafe=false);
 // Queries (attributes, existence, enumeration, free space) are reads that must obey the same roots as

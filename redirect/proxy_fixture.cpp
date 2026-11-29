@@ -13,6 +13,8 @@ static std::string narrow(const std::wstring& s) {
     return q;
 }
 static std::wstring env(const wchar_t* k) {wchar_t b[32768];auto n=GetEnvironmentVariableW(k,b,32768);return n&&n<32768?b:L"";}
+// Names compared as Windows compares file names, in any script and case (_wcsicmp depends on the C runtime's locale).
+static bool same_name(const std::wstring& a,const std::wstring& b) {return CompareStringOrdinal(a.c_str(),int(a.size()),b.c_str(),int(b.size()),TRUE)==CSTR_EQUAL;}
 static std::wstring module_path(HMODULE m) {wchar_t b[32768];auto n=GetModuleFileNameW(m,b,32768);return n&&n<32768?std::wstring(b):L"";}
 using Set=HANDLE(WINAPI*)(LPCWSTR,LPDWORD);
 using Revert=BOOL(WINAPI*)(HANDLE);
@@ -25,13 +27,13 @@ int main() {
     std::wstring bound_path=module_path(bound);
     wchar_t exe[32768];GetModuleFileNameW(nullptr,exe,32768);
     std::wstring folder(exe);folder.resize(folder.find_last_of(L'\\')+1);
-    bool proxy_first=!bound_path.empty() && !_wcsicmp(bound_path.c_str(),(folder+L"avrt.dll").c_str());
+    bool proxy_first=!bound_path.empty() && same_name(bound_path,folder+L"avrt.dll");
     // 2. Reference: the real DLL by full path, called directly.
     HMODULE real=LoadLibraryExW(system.c_str(),nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
     auto rset=real?reinterpret_cast<Set>(GetProcAddress(real,"AvSetMmThreadCharacteristicsW")):nullptr;
     auto rrev=real?reinterpret_cast<Revert>(GetProcAddress(real,"AvRevertMmThreadCharacteristics")):nullptr;
     auto rord=real?reinterpret_cast<OrderEx>(GetProcAddress(real,"AvRtCreateThreadOrderingGroupExW")):nullptr;
-    bool real_distinct=real && real!=bound && !_wcsicmp(module_path(real).c_str(),system.c_str());
+    bool real_distinct=real && real!=bound && same_name(module_path(real),system);
     // 3. The same calls through the proxy (static imports) must behave exactly like the real DLL.
     // One MMCSS registration per thread: call through the proxy and revert, then repeat on the real DLL.
     DWORD idx=0,ridx=0;
@@ -51,7 +53,7 @@ int main() {
     // 4. Redirect initialised: known-folder environment points into the instance, and a file created under the
     // "real" folder lands in the instance instead.
     std::wstring local=env(L"LOCALAPPDATA"),instance=env(L"COOP_REDIRECT_INSTANCE"),real_local=env(L"COOP_REAL_LOCAL");
-    bool env_redirected=!instance.empty() && !_wcsicmp(local.c_str(),(instance+L"\\local").c_str());
+    bool env_redirected=!instance.empty() && same_name(local,instance+L"\\local");
     DWORD marker=1;
     if(!real_local.empty()) {
         HANDLE f=CreateFileW((real_local+L"\\proxy-fixture-marker.txt").c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);

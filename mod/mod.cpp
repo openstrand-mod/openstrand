@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "../common/utf8.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -417,7 +418,7 @@ int mod_pad(mod_pad_state* s) {
 }
 int mod_init(const char* path) {
     std::lock_guard<std::mutex> lock(lifecycle);
-    try {if(runtime) throw std::runtime_error("mod already initialized");if(!path) throw std::runtime_error("null config path");auto r=std::make_unique<Runtime>();r->init(std::filesystem::path(path));runtime=r.release();error.clear();return 1;}
+    try {if(runtime) throw std::runtime_error("mod already initialized");if(!path) throw std::runtime_error("null config path");auto r=std::make_unique<Runtime>();r->init(unicode::path(path));runtime=r.release();error.clear();return 1;}
     catch(const std::exception& e) {error=e.what();std::cerr<<"mod_init FAILED: "<<error<<'\n';return 0;}
 }
 int mod_tick(double dt) {
@@ -468,7 +469,7 @@ int mod_reload_probe(const char* path) {
     try {
         auto* flag=std::getenv("COOP_MOD_HOT_RELOAD");
         if(!flag||std::string(flag)!="1"||!path)return 0;
-        return mod::reload::unsupported(mod::parseConfig(readConfig(std::filesystem::path(path))))?0:1;
+        return mod::reload::unsupported(mod::parseConfig(readConfig(unicode::path(path))))?0:1;
     }catch(...){return 0;}
 }
 int mod_reload_generation(uint64_t generation) {

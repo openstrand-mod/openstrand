@@ -1,5 +1,7 @@
 #include "redirect.h"
-#include <cwctype>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 namespace redirect {
 static bool nested_allowed(const Policy& c) {
 #ifdef MUTANT_NESTED_LAB
@@ -10,17 +12,63 @@ static bool nested_allowed(const Policy& c) {
     return c.allowNestedInstance;
 #endif
 }
+// One spelling for every name Windows takes as the same. NTFS and CompareStringOrdinal(..., TRUE) compare names by the
+// system's simple uppercase of each UTF-16 unit, without Unicode normalisation (a precomposed é and e + U+0301 are two
+// names). The spelling kept is the lowercase of that uppercase when it maps back to it, else the uppercase, so the
+// canonical path still opens the same file; ASCII is lowered as before. 0: the system could not say (refused).
+// Windows: the system's own table (LCMapStringEx, invariant locale); unicode_test.cpp checks it against
+// CompareStringOrdinal for every unit. Elsewhere (the host tests) a stand-in for Latin-1, Latin Extended-A, Greek and
+// Cyrillic letters.
+wchar_t fold(wchar_t c) {
+    if(c<0x80) return (c>=L'A'&&c<=L'Z')?wchar_t(c+32):c;
+#ifdef MUTANT_UNICODE_FOLD
+    return c;   // the case of other letters kept: JOSÉ and josé are two names
+#endif
+    if(c>=0xD800&&c<=0xDFFF) return c;   // surrogates have no case (NTFS folds no unit outside the BMP)
+#ifdef _WIN32
+    wchar_t up=c,low=c,back=c;
+    if(LCMapStringEx(LOCALE_NAME_INVARIANT,LCMAP_UPPERCASE,&c,1,&up,1,nullptr,nullptr,0)!=1) return 0;
+    if(LCMapStringEx(LOCALE_NAME_INVARIANT,LCMAP_LOWERCASE,&up,1,&low,1,nullptr,nullptr,0)!=1) return 0;
+    if(LCMapStringEx(LOCALE_NAME_INVARIANT,LCMAP_UPPERCASE,&low,1,&back,1,nullptr,nullptr,0)!=1) return 0;
+    return back==up?low:up;
+#else
+    unsigned u=unsigned(c);
+    if((u>=0xC0&&u<=0xDE&&u!=0xD7)||(u>=0x391&&u<=0x3AB&&u!=0x3A2)||(u>=0x410&&u<=0x42F)) return wchar_t(u+0x20);
+    if(u>=0x400&&u<=0x40F) return wchar_t(u+0x50);
+    if(u==0x178) return wchar_t(0xFF);
+    bool oddUpper=(u>=0x139&&u<=0x148)||(u>=0x179&&u<=0x17E);
+    bool evenUpper=(u>=0x100&&u<=0x12F)||(u>=0x132&&u<=0x137)||(u>=0x14A&&u<=0x177);
+    if((oddUpper&&u%2==1)||(evenUpper&&u%2==0)) return wchar_t(u+1);
+    return c;
+#endif
+}
 std::wstring canonical(const std::wstring& input) {
     auto p = input;
-    for (auto& c : p) {
-        if (c < 32 || c > 126) return L""; // fail closed on unreviewed case aliases
+    for (size_t i=0; i<p.size(); ++i) {
+        auto& c=p[i];
+        // Control characters (C0, DEL, C1) never name a folder a player has; refused as before.
+        if (c < 32 || c == 127 || (c >= 0x80 && c < 0xA0)) return L"";
+#ifndef MUTANT_UNICODE_SURROGATE
+        // UTF-16 surrogates only in pairs: an unpaired one has no UTF-8 spelling and no reviewed meaning.
+        if (c >= 0xD800 && c <= 0xDBFF) { if (i+1==p.size() || p[i+1] < 0xDC00 || p[i+1] > 0xDFFF) return L""; ++i; continue; }
+        if (c >= 0xDC00 && c <= 0xDFFF) return L"";
+#endif
+        unsigned long code=c;   // a wider wchar_t (UTF-32, the host tests): no value beyond Unicode
+        if (code > 0x10FFFF) return L"";
         if (c == L'/') c = L'\\';
 #ifndef MUTANT_CASE
-        c = std::towlower(c);
+        c = fold(c);
+        if (!c) return L"";
 #endif
     }
     if (p.size()<3 || p[0]<L'a' || p[0]>L'z' || p[1]!=L':' || p[2]!=L'\\') return L"";
     if (p.size()>3 && p.back()==L'\\') p.pop_back();
+    // Windows reads COM1-COM9 and LPT1-LPT9 with a superscript one, two or three as device names too.
+    auto digit=[](wchar_t d) { return (d>=L'0' && d<=L'9')
+#ifndef MUTANT_UNICODE_DEVICE
+        || d==0xB9 || d==0xB2 || d==0xB3
+#endif
+        ; };
     for (size_t at=3; at<p.size();) {
         auto end=p.find(L'\\',at); if(end==std::wstring::npos) end=p.size();
         auto c=p.substr(at,end-at);
@@ -30,7 +78,7 @@ std::wstring canonical(const std::wstring& input) {
         if(c.find_first_of(L":*?\"<>|~")!=std::wstring::npos) return L"";
         auto stem=c.substr(0,c.find(L'.'));
         if(stem==L"con" || stem==L"prn" || stem==L"aux" || stem==L"nul" ||
-           (stem.size()==4 && (stem.substr(0,3)==L"com" || stem.substr(0,3)==L"lpt") && stem[3]>=L'0' && stem[3]<=L'9')) return L"";
+           (stem.size()==4 && (stem.substr(0,3)==L"com" || stem.substr(0,3)==L"lpt") && digit(stem[3]))) return L"";
         at=end+1;
     }
     return p;
@@ -190,7 +238,7 @@ Result map(const Policy& c,const std::wstring& raw,bool write,bool unsafe) {
 
 namespace redirect {
 namespace {
-// Lexical normal form of a drive path that failed the strict classifier: separators, ASCII case, `.`/`..`,
+// Lexical normal form of a drive path that failed the strict classifier: separators, case (fold), `.`/`..`,
 // trailing dots/spaces and `:stream` suffixes removed per component, as Windows would. "" if not drive-absolute.
 std::wstring lenient(const std::wstring& raw) {
     std::wstring s=raw;
@@ -202,7 +250,11 @@ std::wstring lenient(const std::wstring& raw) {
         auto c=s.substr(at,end-at);
         auto colon=c.find(L':'); if(colon!=std::wstring::npos) c.resize(colon);
         while(!c.empty() && (c.back()==L'.' || c.back()==L' ')) { if(c==L"." || c==L"..") break; c.pop_back(); }
-        for(auto& ch:c) if(ch>=L'A'&&ch<=L'Z') ch=wchar_t(ch+32);
+#ifndef MUTANT_UNICODE_LENIENT
+        for(auto& ch:c) if(auto f=fold(ch)) ch=f;
+#else
+        for(auto& ch:c) if(ch>=L'A'&&ch<=L'Z') ch=wchar_t(ch+32);   // ASCII only: JOSÉ\. passes beside josé
+#endif
         if(c==L".." ) { if(!parts.empty()) parts.pop_back(); }
         else if(!c.empty() && c!=L".") parts.push_back(c);
         at=end+1;
@@ -215,7 +267,7 @@ bool wildcard_leaf(const std::wstring& leaf) {
     if(leaf.empty() || leaf==L"." || leaf==L".." || leaf.compare(0,2,L"..")==0) return false;
     bool wild=false;
     for(auto c:leaf) {
-        if(c<32 || c>126 || c==L':' || c==L'|' || c==L'\\' || c==L'/' || c==L'~') return false;
+        if(c<32 || c==127 || (c>=0x80 && c<0xA0) || c==L':' || c==L'|' || c==L'\\' || c==L'/' || c==L'~') return false;
         if(c==L'*' || c==L'?' || c==L'<' || c==L'>' || c==L'"') wild=true;
     }
     return wild;

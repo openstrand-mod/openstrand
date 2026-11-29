@@ -17,7 +17,8 @@ inline std::wstring wtext(const std::string& s) {
     if(!n)throw std::runtime_error("Invalid UTF-8 text.");
     std::wstring v(n,0);MultiByteToWideChar(CP_UTF8,0,s.data(),int(s.size()),v.data(),n);return v;
 }
-inline std::string asciiPath(const fs::path& p) {std::string s;for(auto c:p.wstring()){if(c<32||c>126)throw std::runtime_error("The current proxy needs an ASCII-only data and game path. Choose another folder.");s+=char(c);}return s;}
+// A path as the start ticket and the proxy's environment carry it: UTF-8 (../common/utf8.h), any folder name.
+inline std::string pathText(const fs::path& p) {std::string s;if(!unicode::encode(p.wstring(),s))throw std::runtime_error("A folder name is not valid Unicode. Choose another folder.");return s;}
 inline fs::path environment(const wchar_t* key) {wchar_t b[32768];auto n=GetEnvironmentVariableW(key,b,32768);return n&&n<32768?fs::path(b):fs::path();}
 inline fs::path known(REFKNOWNFOLDERID key) {PWSTR s=nullptr;if(FAILED(SHGetKnownFolderPath(key,KF_FLAG_DONT_VERIFY,nullptr,&s)))throw std::runtime_error("Windows could not locate a required user folder.");fs::path p=s;CoTaskMemFree(s);return p;}
 inline fs::path registryPath(HKEY hive,const wchar_t* subkey,const wchar_t* value) {wchar_t b[32768];DWORD bytes=sizeof(b);return RegGetValueW(hive,subkey,value,RRF_RT_REG_SZ,nullptr,b,&bytes)==ERROR_SUCCESS?fs::path(b):fs::path();}
@@ -71,7 +72,7 @@ inline std::string fileHash(const fs::path& path) {
 struct LaunchOptions {fs::path game,data,world;bool direct=false,prepareOnly=false;};   // world: openstrand-server.exe (beside the launcher)
 inline release_startup::Values launchValues(const LaunchOptions& o,const Session& s) {
     release_startup::Values v;
-    auto put=[&](const char* key,const fs::path& fallback) {auto p=o.direct?environment(release_startup::wide(key).c_str()):fs::path();v[key]=asciiPath(p.empty()?fallback:p);};
+    auto put=[&](const char* key,const fs::path& fallback) {auto p=o.direct?environment(release_startup::wide(key).c_str()):fs::path();v[key]=pathText(p.empty()?fallback:p);};
     put("COOP_MODULE_INSTANCE",o.data);put("COOP_REDIRECT_INSTANCE",o.data/"redirect-data");
     if(!equalPath(release_startup::wide(v.at("COOP_MODULE_INSTANCE")),o.data))throw std::runtime_error("The data folder differs from COOP_MODULE_INSTANCE. Choose the test copy's data folder.");
     put("COOP_REDIRECT_STEAM",steamRoot());
@@ -95,16 +96,18 @@ inline void launchGame(const LaunchOptions& o,Session s,bool solo=false,const st
     // Shared world, and group play: the host's launcher runs the group's server (a second start cannot take the port
     // and leaves; the one already running keeps serving). It starts first: on a server that takes keys the host's own
     // game needs a ticket from it before its config is written.
-    if(auto arguments=worldArguments(s,asciiPath(o.data/"world"/"world.json"));!arguments.empty()&&!o.prepareOnly) {
+    // The server runs in the data folder's world folder and is given its file by name there: its narrow file names then
+    // never spell the data folder (a user name outside the ANSI code page).
+    if(auto arguments=worldArguments(s,"world.json");!arguments.empty()&&!o.prepareOnly) {
         if(!fs::is_regular_file(o.world))throw std::runtime_error(s.group!=Group::None?"The group server (openstrand-server.exe) is missing beside the launcher. Repair the package.":"The shared-world server (openstrand-server.exe) is missing beside the launcher. Repair the package or turn the shared world off in Settings.");
         fs::create_directories(o.data/"world");
         std::wstring command=L"\""+o.world.wstring()+L"\"";for(auto& a:arguments)command+=L" \""+wtext(a)+L"\"";
         STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};
-        if(!CreateProcessW(o.world.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&process))throw std::runtime_error("Windows could not start the shared-world server.");
+        if(!CreateProcessW(o.world.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,(o.data/"world").c_str(),&startup,&process))throw std::runtime_error("Windows could not start the shared-world server.");
         CloseHandle(process.hThread);CloseHandle(process.hProcess);
     }
     if(ready)ready(s);
-    auto bytes=ticket(values,asciiPath(exe),uint64_t(std::time(nullptr)));   // the proxy's start ticket: good for 120 s from here
+    auto bytes=ticket(values,pathText(exe),uint64_t(std::time(nullptr)));   // the proxy's start ticket: good for 120 s from here
     writeConfig(o.data,s);
     for(auto name:{"local","roaming","documents","savedgames","profile"})fs::create_directories(o.data/"redirect-data"/name);
     if(o.direct) {

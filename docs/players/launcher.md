@@ -22,7 +22,8 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 1. Start **OpenStrand** from the desktop shortcut or `openstrand.exe`.
 2. In **Play**, set your player name (1–32 printable ASCII characters). Use a nickname; it appears over your character.
 3. In **Settings**, confirm the Steam copy of DEATH STRANDING DIRECTOR'S CUT is selected. The game and co-op data
-   paths must use ASCII characters only.
+   folders may have any name, including letters outside English (a Windows user name like `José` or `Müller`, a
+   library in `D:\Spiele\Ä`).
 
 Keyboard shortcuts in the launcher: **Enter** confirms the focused button, **Esc** returns to **Play** (asking before
 leaving a lobby), and **F1** opens the quick guide.
