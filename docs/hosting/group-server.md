@@ -8,6 +8,7 @@ repository contains no game files.
 
 - [How the server works](#how-the-server-works)
 - [Hosting from the launcher](#hosting-from-the-launcher)
+- [Players outside your home network](#players-outside-your-home-network)
 - [Running `openstrand-server` directly](#running-openstrand-server-directly)
 - [Relay options](#relay-options)
 - [Connecting games by hand](#connecting-games-by-hand)
@@ -42,6 +43,27 @@ The launcher (`openstrand.exe`) starts and stops `openstrand-server.exe` for you
 
 Windows Firewall must allow `openstrand-server.exe` to receive incoming connections on the server's port for both TCP and UDP.
 The launcher keeps the world file (`world.json`) in `world\` inside `%LOCALAPPDATA%\OpenStrand\`.
+
+### Players outside your home network
+
+Players on your LAN or Tailscale need nothing more. Players elsewhere on the internet need the server's port (TCP and
+UDP, the same number) to reach this PC through your router. Two ways:
+
+- **Automatic (UPnP, NAT-PMP, PCP).** In **Settings**, turn on **Open my router's port while hosting (UPnP, NAT-PMP)**
+  (off by default). When you start the group server, the launcher asks your router to forward the server's port for one
+  hour at a time, renews it while the launcher runs, and removes it when you close the launcher or clear the box. A
+  mapping left by a crash is removed at the next start. The launcher then says which method worked and your internet
+  address, and adds that address to the invite as its last route. It talks only to your router and asks no outside
+  service for your address. It opens only the group server's port (`49100` to `49114`).
+- **By hand.** If the launcher says no router answered, or you prefer it, forward TCP and UDP port `49100 + slot` (shown
+  in the invite's port) to this PC in your router's settings, give this PC a fixed address in the router, and send the
+  address your internet provider gives you (your router's status page shows it) along with the invite. Use Tailscale
+  or [a rented server](rented-server.md) when neither works.
+
+Automatic mapping does not work when the router has UPnP and NAT-PMP switched off, or when your internet address is
+shared with other homes by your provider (the launcher says its address is not public). Closing the launcher removes the
+mapping but leaves the server running until it has been idle for six hours. Details:
+[port-mapping.md](../reference/features/port-mapping.md).
 
 ## Running `openstrand-server` directly
 

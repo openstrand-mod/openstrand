@@ -26,8 +26,8 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | [Story mode](#story-mode) | 12 | 0 | 1 | 4 | 1 | 18 |
 | [Post-story mode](#post-story-mode) | 16 | 2 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
-| [Foundation](#foundation) | 28 | 8 | 3 | 3 | 1 | 43 |
-| All | 103 | 10 | 14 | 10 | 4 | 141 |
+| [Foundation](#foundation) | 29 | 7 | 4 | 3 | 1 | 44 |
+| All | 104 | 9 | 15 | 10 | 4 | 142 |
 
 ## Story mode
 
@@ -379,6 +379,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Players joining from other homes, behind ordinary routers** (id `other-homes`): Experimental; needs two PCs. [status](../STATUS.md#other-homes) · [record](VERIFICATION.md#alpha-for-outside-testers)
   - Task: Play together from two different homes through a rented server, and open an `openstrand://` invite link on a real PC (two PCs in one home have played through a rented server; other homes have not).
   - Test: Setup: two players in different homes, each with OpenStrand installed; a server on a rented machine or hosted from the launcher with its port reachable. Do: one player sends the `DSG-` invite (also try the web join link); the other uses **Join a friend**, **Join group**; meet in the game. Expect: both see each other move, text chat (**Y**) works, a structure one builds appears for the other; press **F2** at any problem and send diagnostics.
+- **Router port mapping (UPnP, NAT-PMP, PCP) for players who host** (id `port-mapping`): In development; needs no game. [status](../STATUS.md#port-mapping) · [reference](reference/features/port-mapping.md)
+  - Task: Run the launcher on a Windows PC behind a home router that has UPnP or NAT-PMP, host a group server with the setting on, and check from outside the home network that the invite's internet address connects, and that the router's table is empty after the launcher closes.
+  - Test: Setup: a Windows PC on a home router with UPnP or NAT-PMP switched on, OpenStrand installed, a friend (or a phone on mobile data) outside the home network. Do: in **Settings** turn on **Group server** and **Open my router's port while hosting (UPnP, NAT-PMP)**; in **Play** choose **Host a game** and **Start group server and play**; read the line under the status; look at the router's port-forwarding page; close the launcher and look again. Expect: a line that names the method and your internet address, the invite ending in that address, TCP and UDP 49100 listed on the router as OpenStrand, and the mapping gone after the launcher closes; on a router with UPnP off the line says no router answered and the manual forward instructions apply.
 - **Taking over a rented server installed as `coop-world`** (id `vps-rename`): In development; needs no game. [status](../STATUS.md#vps-rename) · [reference](../deploy/vps/README.md)
   - Task: Run the new `deploy/vps` install over a real server installed under the old names and check the world, keys and invite survive (tested only in a fake root on Linux).
   - Test: Setup: a rented Linux server running the old `coop-world` service with some structures built. Do: run the new `deploy/vps` install as its README says. Expect: `openstrand-server` runs, the old unit and user are gone, the same invite works and the structures are still there; the firewall still allows the port.
@@ -456,8 +459,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
   - Task: Build the directory: signed heartbeats from servers, a check that a listed server answers, and its region, rules preset, version and player count.
 - **A Public servers list in the launcher, with its own ping to each server** (id `public-servers-list`): Planned; needs no game. [status](../STATUS.md#public-servers-list) · [roadmap](ROADMAP.md#before-a-public-release)
   - Task: Add a Public servers list to the launcher's Play page that reads the server directory and pings each server.
-- **Router port mapping (UPnP, NAT-PMP) for players who host; Steam friends discovery** (id `port-mapping`): Planned; needs no game. [status](../STATUS.md#port-mapping) · [roadmap](ROADMAP.md#before-a-public-release)
-  - Task: Open the server's port on the host's router with UPnP or NAT-PMP when hosting from the launcher; how to discover Steam friends' servers is unknown.
 - **Several servers per region when one fills: the directory sends new players to the least full one; linked presence between a region's servers** (id `region-scaling`): Planned; needs no game. [status](../STATUS.md#region-scaling) · [roadmap](ROADMAP.md#the-openstrand-link)
   - Task: Build placement of new players on the least full server of a region through the server directory, and presence links between a region's servers.
 - **Rate limits per player key, and a cap on new accounts per address and day** (id `rate-limits`): Planned; needs no game. [status](../STATUS.md#rate-limits) · [roadmap](ROADMAP.md#before-a-public-release)
@@ -472,6 +473,8 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 <a id="foundation-research"></a>
 ### Research
 
+- **Steam friends' servers discovery** (id `steam-friends-discovery`): Planned; needs no game. [status](../STATUS.md#steam-friends-discovery) · [roadmap](ROADMAP.md#before-a-public-release)
+  - Task: Find out how the launcher can list a Steam friend's group server without an invite; unknown.
 - **Encryption of server traffic** (id `encryption`): Planned; needs no game. [status](../STATUS.md#encryption) · [roadmap](ROADMAP.md#before-a-public-release)
   - Task: Find how the mod or proxy can carry the game's plain HTTP over TLS (a certificate per server or a TLS front), then design an encrypted relay keyed from the player's signed session.
 - **No Steam ids handed to other players through `lookup` on servers without player keys** (id `lookup-steam-ids`): Planned; needs the game. [status](../STATUS.md#lookup-steam-ids) · [reference](hosting/rented-server.md#unfixed-gaps)

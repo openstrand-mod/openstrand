@@ -1967,13 +1967,25 @@ needs = "none"
 
 [[feature]]
 id = "port-mapping"
-name = "Router port mapping (UPnP, NAT-PMP) for players who host; Steam friends discovery"
+name = "Router port mapping (UPnP, NAT-PMP, PCP) for players who host"
+pillar = "foundation"
+area = "hosting"
+status = "In development"
+record = "docs/reference/features/port-mapping.md"
+next = "live-test"
+task = "Run the launcher on a Windows PC behind a home router that has UPnP or NAT-PMP, host a group server with the setting on, and check from outside the home network that the invite's internet address connects, and that the router's table is empty after the launcher closes."
+test = "Setup: a Windows PC on a home router with UPnP or NAT-PMP switched on, OpenStrand installed, a friend (or a phone on mobile data) outside the home network. Do: in **Settings** turn on **Group server** and **Open my router's port while hosting (UPnP, NAT-PMP)**; in **Play** choose **Host a game** and **Start group server and play**; read the line under the status; look at the router's port-forwarding page; close the launcher and look again. Expect: a line that names the method and your internet address, the invite ending in that address, TCP and UDP 49100 listed on the router as OpenStrand, and the mapping gone after the launcher closes; on a router with UPnP off the line says no router answered and the manual forward instructions apply."
+needs = "none"
+
+[[feature]]
+id = "steam-friends-discovery"
+name = "Steam friends' servers discovery"
 pillar = "foundation"
 area = "hosting"
 status = "Planned"
 record = "docs/ROADMAP.md#before-a-public-release"
-next = "build"
-task = "Open the server's port on the host's router with UPnP or NAT-PMP when hosting from the launcher; how to discover Steam friends' servers is unknown."
+next = "research"
+task = "Find out how the launcher can list a Steam friend's group server without an invite; unknown."
 needs = "none"
 
 # ---- Foundation: The OpenStrand link

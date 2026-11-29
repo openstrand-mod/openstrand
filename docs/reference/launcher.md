@@ -446,7 +446,8 @@ One-copy check against the stand-in partner:
 ## Remaining standard work
 
 Group play sits outside the two-player lobby flow of `STANDARD.md` (no lobby, roster, ready state or discovery row).
-Not yet implemented in the launcher: Steam friend/lobby SDK integration, UPnP/NAT-PMP port mapping, automated firewall
+Router port mapping for a group server host is described in [features/port-mapping.md](features/port-mapping.md).
+Not yet implemented in the launcher: Steam friend/lobby SDK integration, automated firewall
 rule creation, controller and Steam Deck navigation, save metadata/slot management, recent-host
 rename/pin/forget, automatic lobby return after game exit, in-game discovery replies (the lobby port is released before
 the mod binds it, so hosts are discoverable in the pre-game lobby only), and NAT traversal (internet play uses LAN,

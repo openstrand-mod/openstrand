@@ -16,6 +16,7 @@
 #include "jobs.h"
 #include "voice_wasapi_win.h"
 #include "update_win.h"
+#include "portmap_win.h"
 #include "../world/json.h"
 #include "../common/crash_handler.h"
 #include <sstream>
@@ -47,6 +48,12 @@ std::string groupPolicy="friends";                      // the rules the host's 
 update::Settings updateSettings;update::Job updateJob;update::Outcome updateSeen;update::Download updateGot;
 std::optional<update::Release> updateOffer;bool updateManual=false,updateDownloading=false;std::string updateNote;
 void updateShow();
+// Router port mapping (portmap.h, ../docs/reference/features/port-mapping.md): opt-in; opened after the group server
+// starts, renewed while the launcher runs, removed when it closes (or the box is cleared) and, after a crash, at the
+// next start from the state file.
+enum class PortTask {None,Open,Renew,Close,Cleanup};
+bool portMapping=false,portMapped=false,portPending=false;portmap::WinNet portNet;update::Job portJob;portmap::Outcome portOutcome;PortTask portTask=PortTask::None;
+int64_t portRenewAt=0;std::vector<unsigned> portPorts;std::string portNote,portRenewFailed;portmap::Outcome portRenewed;bool portClosed=false;
 Session strandSession;bool haveStrand=false;            // the group server this launcher last hosted or joined: "My strand on this server"
 world::identity::Keys keys;                             // this install's key pair (player.key beside launcher.ini; core.h playerKeys)
 // The tabs (STANDARD.md A1: Play, Saves, the game's own tab, Settings, About).
@@ -59,7 +66,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,Invite,Copy,Leave,Ready,BackUp,OpenSaves,GamePath,Port,Lan,Tailscale,Privacy,Protocol,Guide,Home,Diagnose,World,HostSave,Import,Remove,GroupHost,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,TestModeBox,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox};
 const char* PolicyNames[]={"friends","solo","public"};
 HWND child(int id){return GetDlgItem(window,id);}
 std::wstring text(HWND h){int n=GetWindowTextLengthW(h);std::wstring s(n+1,0);GetWindowTextW(h,s.data(),n+1);s.resize(n);return s;}
@@ -233,7 +240,7 @@ void writeSettings(){
     std::string name=utf8(player),game=utf8(gameFolder);
     if(name.find_first_of("\r\n")!=std::string::npos||game.find_first_of("\r\n")!=std::string::npos)return;
     std::vector<std::pair<std::string,std::string>> pairs{{"name",name},{"game",game},{"choice",std::to_string(choice)},{"port",std::to_string(port)},{"lan",std::to_string(lan)},{"tailscale",std::to_string(tailscale)},
-        {"your_colour",yourColour},{"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group",std::to_string(groupHost)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"quick_chat",std::to_string(quickChat)},{"challenge",challenge},{"test_mode",std::to_string(testMode)},{"new_group_features",std::to_string(newGroupFeatures)},{"publish_jobs",std::to_string(publishJobs)}};
+        {"your_colour",yourColour},{"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group",std::to_string(groupHost)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"quick_chat",std::to_string(quickChat)},{"challenge",challenge},{"test_mode",std::to_string(testMode)},{"new_group_features",std::to_string(newGroupFeatures)},{"publish_jobs",std::to_string(publishJobs)},{"port_mapping",std::to_string(portMapping)}};
     for(auto& kv:ds::voice::settingsPairs(voiceSettings))pairs.push_back(std::move(kv));
     for(auto& kv:update::settingsPairs(updateSettings))pairs.push_back(std::move(kv));
     atomicWrite(settingsFile,settingsText(readIni(),pairs));
@@ -613,7 +620,7 @@ void ownerView(){
 // addresses. It is the same every session while the key and the addresses stay the same.
 bool hostingGroup(){return groupHost&&choice==0&&!net->lobby;}
 std::string groupCode(){
-    Session s=chosenSession();s.secret=groupKey();auto code=groupInvite(s.secret,worldPort(s),localRoutes());
+    Session s=chosenSession();s.secret=groupKey();auto code=groupInvite(s.secret,worldPort(s),portmap::withInternet(localRoutes(),portMapped?portOutcome:portmap::Outcome()));
     if(code.empty())throw std::runtime_error("No LAN or Tailscale IPv4 address is available. Connect to a network and try again.");
     return code;
 }
@@ -665,11 +672,71 @@ void populateVoiceDevices(){
     fill(VoiceInput,voiceInputs,voiceSettings.inputDevice);
     fill(VoiceOutput,voiceOutputs,voiceSettings.outputDevice);
 }
+fs::path portStateFile(){return options.data/"portmap.state";}
+void beginPortOpen(){
+    auto file=portStateFile();auto ports=portPorts;
+    portTask=PortTask::Open;portNote="Opening the server's port on your router...";
+    portJob.start([file,ports]{portOutcome=portmap::open(portNet,ports,portmap::Lease,[&](const portmap::State& st){atomicWrite(file,portmap::stateText(st));});});
+}
+// After the group's server started: map its port (a job: the router may take seconds to answer or not at all).
+void startPortMapping(const Session& s){
+    if(!portmap::wanted(portMapping,true,options.prepareOnly)||options.direct)return;
+    portPorts={worldPort(s)};portClosed=false;
+    if(portJob.busy()){portPending=true;return;}
+    if(portMapped){return;}
+    beginPortOpen();
+}
+void startPortCleanup(){
+    // A mapping a crashed launcher left behind: remove what its state file names, then the file.
+    std::ifstream f(portStateFile(),std::ios::binary);if(!f)return;
+    std::string text((std::istreambuf_iterator<char>(f)),{});auto st=portmap::parseState(text);std::error_code ec;
+    if(!st){fs::remove(portStateFile(),ec);return;}
+    auto file=portStateFile();portTask=PortTask::Cleanup;
+    portJob.start([st,file]{portOutcome=portmap::Outcome();portOutcome.state=*st;portOutcome.ok=portmap::close(portNet,*st);if(portOutcome.ok){std::error_code e;fs::remove(file,e);}});
+}
+void portAnnounce(const std::string& text,const std::string& log){portNote=text;diagnostic.Line("port mapping: "+log);if(net)net->status+=" "+text;}   // the log never carries an address
+// The job finished (or is waited for): take its result.
+void portCollect(){
+    portJob.collect();
+    auto task=portTask;portTask=PortTask::None;std::error_code ec;
+    auto now=int64_t(std::time(nullptr));
+    if(task==PortTask::Open) {
+        portMapped=portOutcome.ok;
+        if(portOutcome.ok){portRenewAt=portOutcome.lease?now+std::max<int64_t>(60,portOutcome.lease/2):0;}
+        else fs::remove(portStateFile(),ec);   // nothing was left mapped
+        portAnnounce(portmap::describe(portOutcome,portPorts.empty()?0:portPorts[0]),portOutcome.ok?"opened with "+portOutcome.state.method:"not opened: "+portOutcome.why);
+    } else if(task==PortTask::Renew) {
+        if(portRenewFailed.empty()){portOutcome=portRenewed;portRenewAt=portOutcome.lease?now+std::max<int64_t>(60,portOutcome.lease/2):0;}
+        else{portRenewAt=now+300;portAnnounce("Could not renew the router's port mapping: "+portRenewFailed,"renew failed: "+portRenewFailed);}
+    } else if(task==PortTask::Cleanup) {
+        if(portOutcome.ok)diagnostic.Line("port mapping: removed what an earlier launcher left on the router");
+        portOutcome=portmap::Outcome();
+    }
+}
+void portTick(){
+    if(portJob.finished())portCollect();
+    if(portJob.busy())return;
+    if(portPending){portPending=false;if(portmap::wanted(portMapping,true,options.prepareOnly)&&!portMapped)beginPortOpen();return;}
+    if(portMapped&&portRenewAt&&int64_t(std::time(nullptr))>=portRenewAt) {
+        auto state=portOutcome.state;portTask=PortTask::Renew;
+        portJob.start([state]{auto o=portmap::renew(portNet,state,portmap::Lease);portRenewFailed=o.ok?std::string():o.why.empty()?std::string("no answer"):o.why;if(o.ok)portRenewed=o;});
+    }
+}
+// Hosting stops (the launcher closes, or the box is cleared): take the mapping off the router now, waiting for a job in progress.
+void stopPortMapping(){
+    portPending=false;
+    if(portJob.busy()||portJob.finished())portCollect();
+    if(!portMapped)return;
+    auto state=portOutcome.state;std::error_code ec;
+    if(portmap::close(portNet,state))fs::remove(portStateFile(),ec);
+    else diagnostic.Line("port mapping: could not remove the mapping; it ends by itself within an hour and is retried at the next start");
+    portMapped=false;portOutcome=portmap::Outcome();portRenewAt=0;portNote.clear();
+}
 void startGroup(){
     Session s=chosenSession();s.group=Group::Host;s.secret=groupKey();s.ownerKey=world::identity::hex(keys.pub);options.game=gameFolder;
     launchGame(options,s,false,[&](Session& prepared){hostIdentity(prepared);s=prepared;});
     jobLaunched(s);
-    strandSession=s;haveStrand=true;startVoiceForGroup(strandSession);
+    strandSession=s;haveStrand=true;startVoiceForGroup(strandSession);startPortMapping(s);
     net->status=options.prepareOnly?"Configuration prepared; no game started.":"Group server started on this PC; Steam launch requested using separate co-op saves. Friends can join with the invite at any time.";
 }
 void joinGroup(const ci_invite& invite){
@@ -955,7 +1022,7 @@ void render(){
              SendMessageW(child(HostSave),BM_SETCHECK,net->wantSave?BST_CHECKED:BST_UNCHECKED,0);EnableWindow(child(HostSave),!net->ready&&!net->fetchingSave());}}
         set(203,wtext(std::string(net->hosting?"Friends can join by: same network or Tailscale. Internet needs a VPN.\n":"Your host decides when to start. Choose Ready, then keep this launcher open.\n")+firewallText(firewall)+(net->hosting?"\n"+hostSaveLine():saveNote.empty()?std::string():"\n"+saveNote)));
         EnableWindow(child(Ready),net->joined);set(Ready,net->fetchingSave()?L"Stop":net->ready?L"Not ready":L"Ready");
-        if(!net->lobby&&choice!=1){set(203,choice==0?(groupHost?L"Group server (experimental): this PC runs the server; everyone plays their own save and sees the players who are near.\nSend the invite below. Friends paste it under Join a friend, at any time. Allow openstrand-server.exe in Windows Firewall (TCP and UDP).":L"Open a two-player lobby, copy its invite, then start when your friend is ready."):L"Play by yourself with the separate co-op saves. Your ordinary Steam saves stay separate.");show(203,true);}
+        if(!net->lobby&&choice!=1){set(203,choice==0?(groupHost?L"Group server (experimental): this PC runs the server; everyone plays their own save and sees the players who are near.\nSend the invite below. Friends paste it under Join a friend, at any time. Allow openstrand-server.exe in Windows Firewall (TCP and UDP). For friends outside your home, turn on Settings: Open my router's port while hosting, or forward the port on your router yourself.":L"Open a two-player lobby, copy its invite, then start when your friend is ready."):L"Play by yourself with the separate co-op saves. Your ordinary Steam saves stay separate.");show(203,true);}
         if(hostingGroup()){std::string code;try{code=groupCode();}catch(const std::exception& e){code=e.what();}set(Invite,wtext(code));}
         set(Status,wtext(net->status));refreshRows();
     }
@@ -974,8 +1041,8 @@ void render(){
         place(231,30,508,105,22);place(VoiceOutput,140,504,w-170,160);
         place(232,30,544,105,22);place(YourColour,140,540,200,260);
         place(CoopRules,30,580,100,22);place(NewGroupFeatures,135,576,w-165,26);
-        place(PublishJobs,30,606,w-60,26);place(Protocol,30,636,w-60,28);place(222,30,668,w-60,50);
-        bool edit=!net->lobby;for(int id:{GamePath,Port,Lan,Tailscale,Privacy,World,GroupHost,BuildReceived,GroupPolicy,TestModeBox,OthersDrawn,YourColour,NewGroupFeatures,PublishJobs})EnableWindow(child(id),edit);
+        place(PublishJobs,30,606,half,26);place(PortMapBox,45+half,606,half,26);place(Protocol,30,636,w-60,28);place(222,30,668,w-60,50);
+        bool edit=!net->lobby;for(int id:{GamePath,Port,Lan,Tailscale,Privacy,World,GroupHost,BuildReceived,GroupPolicy,TestModeBox,OthersDrawn,YourColour,NewGroupFeatures,PublishJobs,PortMapBox})EnableWindow(child(id),edit);
         bool voiceOn=voiceSettings.mode!=ds::voice::Mode::Off;
         EnableWindow(child(VoicePtt),voiceSettings.mode==ds::voice::Mode::PushToTalk);
         for(int id:{VoiceVolume,VoiceInput,VoiceOutput})EnableWindow(child(id),voiceOn);}
@@ -1110,6 +1177,7 @@ void updateTick(){
 void timer(){
     net->tick();
     updateTick();
+    portTick();
     if(net->collectScan()){
         refreshRows();
         if(joinAfterScan&&!joinScanStarted){net->scan(false,false,port,joinQuery);joinScanStarted=true;}
@@ -1196,7 +1264,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==UpdateInstall)startUpdateDownload(false);
                 if(id==UpdateSkip&&updateOffer){updateSettings.skipped=updateOffer->tag;updateOffer.reset();updateNote="Skipped. You will be told about a newer version.";writeSettings();updateShow();}
                 if(id==UpdateAuto||id==UpdatePre){auto on=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;(id==UpdateAuto?updateSettings.check:updateSettings.prereleases)=on;if(id==UpdatePre)updateSettings.skipped.clear();saveSettings();}
-                if(id==Lan||id==Tailscale||id==Privacy||id==World||id==GroupHost||id==BuildReceived||id==TestModeBox||id==NewGroupFeatures||id==PublishJobs){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==Lan)lan=checked;if(id==Tailscale)tailscale=checked;if(id==Privacy)privacy=checked;if(id==World)sharedWorld=checked;if(id==GroupHost)groupHost=checked;if(id==BuildReceived)buildReceived=checked;if(id==TestModeBox)testMode=checked;if(id==NewGroupFeatures)newGroupFeatures=checked;if(id==PublishJobs)publishJobs=checked;saveSettings();}
+                if(id==Lan||id==Tailscale||id==Privacy||id==World||id==GroupHost||id==BuildReceived||id==TestModeBox||id==NewGroupFeatures||id==PublishJobs||id==PortMapBox){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==Lan)lan=checked;if(id==Tailscale)tailscale=checked;if(id==Privacy)privacy=checked;if(id==World)sharedWorld=checked;if(id==GroupHost)groupHost=checked;if(id==BuildReceived)buildReceived=checked;if(id==TestModeBox)testMode=checked;if(id==NewGroupFeatures)newGroupFeatures=checked;if(id==PublishJobs)publishJobs=checked;if(id==PortMapBox){portMapping=checked;if(!checked)stopPortMapping();}saveSettings();}
                 if(id==Protocol){registerHandler(executable);MessageBoxW(h,L"Invite links now open this launcher for your Windows account.",L"Invite links",MB_OK);}
                 if(id==OpenSaves){fs::create_directories(options.data/"redirect-data");ShellExecuteW(h,L"open",(options.data/"redirect-data").c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
                 if(id==BackUp){if(!backupAllowed(net->lobby,gameRunning(gameFolder)))throw std::runtime_error("Leave the lobby and close the game before backing up.");auto dest=options.data/"backups"/std::to_string(std::time(nullptr));backup(options.data,dest);MessageBoxW(h,(L"Co-op saves backed up to:\n"+dest.wstring()).c_str(),L"Backup complete",MB_OK);}
@@ -1207,7 +1275,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                     }catch(...){EnableWindow(child(Diagnose),TRUE);throw;}EnableWindow(child(Diagnose),TRUE);}
             }return 0;
         }
-        if(msg==WM_CLOSE){if(net->lobby&&MessageBoxW(h,net->hosting?L"Close the lobby? Your friend will need to join again.":L"Leave the lobby? The host can keep playing.",L"Leave co-op",MB_YESNO)!=IDYES)return 0;stopVoice();net->leave();DestroyWindow(h);return 0;}
+        if(msg==WM_CLOSE){if(net->lobby&&MessageBoxW(h,net->hosting?L"Close the lobby? Your friend will need to join again.":L"Leave the lobby? The host can keep playing.",L"Leave co-op",MB_YESNO)!=IDYES)return 0;stopVoice();net->leave();stopPortMapping();DestroyWindow(h);return 0;}
         if(msg==WM_DESTROY){PostQuitMessage(0);return 0;}
     }catch(const std::exception& e){net->launch=false;joinAfterScan=false;error(e);}
     return DefWindowProcW(h,msg,wp,lp);
@@ -1275,6 +1343,8 @@ void buildControls(){
     SendMessageW(child(NewGroupFeatures),BM_SETCHECK,newGroupFeatures?BST_CHECKED:BST_UNCHECKED,0);
     control(PageSettings,PublishJobs,L"BUTTON",L"Publish jobs from Strandbox on group servers (opt-in)",BS_AUTOCHECKBOX);
     SendMessageW(child(PublishJobs),BM_SETCHECK,publishJobs?BST_CHECKED:BST_UNCHECKED,0);
+    control(PageSettings,PortMapBox,L"BUTTON",L"Open my router's port while hosting (UPnP, NAT-PMP)",BS_AUTOCHECKBOX);
+    SendMessageW(child(PortMapBox),BM_SETCHECK,portMapping?BST_CHECKED:BST_UNCHECKED,0);
     label(PageSettings,223,L"Rules of a new group world:");control(PageSettings,GroupPolicy,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"Friends: everything shared",L"Solo archive: one player",L"Public: members, review, limits"})SendMessageW(child(GroupPolicy),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     for(int i=0;i<3;++i)if(groupPolicy==PolicyNames[i])SendMessageW(child(GroupPolicy),CB_SETCURSEL,i,0);
@@ -1334,6 +1404,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         othersDrawn=std::min(unsigned(GetPrivateProfileIntW(L"launcher",L"others_drawn",int(GroupOthers),settingsFile.c_str())),32u);
         try{challenge=challenges::chosen(readIni());if(!challenge.empty())challenge=challenges::canonical(challenge);}catch(const std::exception&){challenge.clear();}   // a damaged one is dropped
         publishJobs=GetPrivateProfileIntW(L"launcher",L"publish_jobs",0,settingsFile.c_str())!=0;
+        portMapping=GetPrivateProfileIntW(L"launcher",L"port_mapping",0,settingsFile.c_str())!=0;   // off unless turned on
         newGroupFeatures=GetPrivateProfileIntW(L"launcher",L"new_group_features",0,settingsFile.c_str())!=0;
         testMode=GetPrivateProfileIntW(L"launcher",L"test_mode",0,settingsFile.c_str())!=0;             // off unless turned on
         voiceSettings=ds::voice::settingsFromIni(readIni());
@@ -1477,6 +1548,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         try{offerSetup(window);}catch(const std::exception& e){error(e);}
         if(!options.direct&&!options.prepareOnly&&update::due(updateSettings,int64_t(std::time(nullptr))))startUpdateCheck(false);   // lab copies and scripted runs never ask the network
         try{repairSaves(window);}catch(const std::exception& e){error(e);}
+        if(!options.direct&&!options.prepareOnly)startPortCleanup();
         MSG msg;while(GetMessageW(&msg,nullptr,0,0)>0){
             try{
                 if(msg.message==WM_KEYDOWN&&msg.wParam==VK_F1){SendMessageW(window,WM_COMMAND,Guide,0);continue;}
@@ -1485,6 +1557,6 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
                 if(!IsDialogMessageW(window,&msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}
             }catch(const std::exception& e){error(e);}
         }
-        update::stopFetching=true;stopVoice();net.reset();DeleteObject(font);DeleteObject(titleFont);WSACleanup();CoUninitialize();return 0;
+        update::stopFetching=true;stopVoice();stopPortMapping();net.reset();DeleteObject(font);DeleteObject(titleFont);WSACleanup();CoUninitialize();return 0;
     }catch(const std::exception& e){diagnostic.Line(std::string("fatal: ")+e.what());MessageBoxW(nullptr,wtext(e.what()).c_str(),L"OpenStrand",MB_OK|MB_ICONERROR);return 1;}
 }
