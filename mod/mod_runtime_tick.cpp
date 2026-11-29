@@ -338,7 +338,7 @@ namespace mod_runtime {
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
             if(gameContext)tickHelp(now);
-            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickBosses(now);tickSpawnReg(now);tickTrapSteer(now);tickHandsWatch(now);
+            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickBosses(now);tickSpawnReg(now);tickTrapSteer(now);tickEnemyAnim(now);tickHandsWatch(now);
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif

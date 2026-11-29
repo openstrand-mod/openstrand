@@ -166,6 +166,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "hotload_host.h"
 #include "trapsteer.h"
 #include "authority.h"
+#include "enemyanim.h"
 #include "bosstrap.h"
 #include "multiboss.h"
 #include "arenaplan.h"
@@ -672,6 +673,25 @@ struct Runtime final:ds::Transport {
     // says its place; every other game's copy is a puppet (AI asleep, placed by tickPuppets). authorityHeard feeds the
     // table before the mirror, so a hand-over's first pose is already taken from the new authority.
     mod::authority::Table trapAuth;uint64_t puppetTickAt=0;
+    // Enemy animation (enemyanim.h, sync=authority): every game frame the animation records of this game's awake
+    // authority copies are gathered (enemyAnimFrame); once a tick they are said with their places through ACT
+    // (tickEnemyAnim). A puppet is written from the latest sample its authority said, every frame, and placed between its
+    // last two samples' places (one sample interval behind), so it moves and fights as the authority's copy does.
+    struct AnimBind {uint64_t actor=0,entity=0,manager=0;uint32_t layout=0,records=0;std::vector<bool> skip;};
+    struct AnimMine {AnimBind b;mod::enemyanim::Gather gather;};
+    struct AnimHeard {mod::enemyanim::Sample s,prev;uint64_t from=0,at=0,prevAt=0;bool two=false,pulsed=false;};
+    std::map<uint64_t,AnimMine> animMine;std::map<uint64_t,AnimBind> animPuppets;std::map<uint64_t,AnimHeard> animHeard;
+    uint64_t animTickAt=0,animNoteAt=0,animSent=0,animHeardN=0,animRefused=0,animOps=0,animPlaces=0,animMismatch=0,animStale=0;
+    bool animSettersOk=false,animSettersTried=false;
+    // Lab (puppet_probe): every 200 ms an ENEMYPOSE line per awake copy and puppet: its key, role and every joint's
+    // rotation (the model's current pose record, game_offsets.md "final pose destination"), to compare the games' logs.
+    uint64_t animDumpAt=0;
+    bool readJoints(uint64_t entity,std::vector<float>& quats);
+    static constexpr uint64_t AnimStaleMs=500;
+    bool animBind(AnimBind& b,uint64_t actor);   // its entity, animation manager and layout; false while it has none
+    void tickEnemyAnim(uint64_t now);            // game thread, each tick: who is whose, what was heard, ACT
+    void enemyAnimFrame();                       // game thread, each frame: gather this game's, write and place puppets
+    bool enemyAnimPlaces(uint64_t key,uint64_t now) const;   // a fresh sample places this puppet (tickPuppets leaves it)
     bool syncAuthority(const mod::spawnreg::Group& g);
     void authorityHeard(const ds::broadcast::SteerNews& n,uint64_t now);
     // Every live Sam (authority::Sam, game axes): this porter and each connected other player at his last known place.
@@ -897,6 +917,7 @@ struct Runtime final:ds::Transport {
             if(g==spawnReg.groups().end()||g->second.state!=mod::spawnreg::State::Alive||!syncAuthority(g->second))continue;
             for(size_t i=0;i<ws.size();++i){auto& w=ws[i];if(!w.puppet||!w.actor)continue;
                 const auto mk=trapMemberKey(key,i);if(!mk||trapAuth.mine(*mk,config.playerId))continue;   // leashGroups wakes it
+                if(enemyAnimPlaces(*mk,now))continue;   // its authority's animation samples place it, every frame
                 const auto m=trapMirror.where(*mk,now);if(!m)continue;
                 au::Vec3 at{};uint8_t live=0;
                 if(!sampler->read(w.actor+sp::ActorLive,&live,1)||!live||!sampler->read(w.actor+sp::ActorPosition,at.data(),24)||!std::isfinite(at[0]))continue;
