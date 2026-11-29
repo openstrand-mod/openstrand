@@ -6,10 +6,11 @@
 namespace mod::enemyanim {
 namespace {
 constexpr double Pi=3.14159265358979323846;
-constexpr size_t HeaderBytes=2,FixedBytes=7+12+2+4+1+1+1;
+constexpr size_t HeaderBytes=2,FixedBytes=7+12+2+4+1+1+1+1;
 bool valid(const Sample& s){
     if(s.key==0||s.key>KeyMax)return false;
     for(double c:s.at)if(!std::isfinite(c)||std::fabs(c)>PositionMax)return false;
+    if(s.aim)for(double c:s.aimAt)if(!std::isfinite(c)||std::fabs(c)>PositionMax)return false;
     if(!std::isfinite(s.heading)||std::fabs(s.heading)>Pi+1e-6)return false;
     if(s.values.size()>255||s.rose.size()>255)return false;
     int prev=-1;
@@ -18,7 +19,7 @@ bool valid(const Sample& s){
     for(uint8_t r:s.rose){if(int(r)<=prev||r>=s.records)return false;prev=r;}
     return true;
 }
-size_t sizeOf(const Sample& s){return FixedBytes+5*s.values.size()+s.rose.size();}
+size_t sizeOf(const Sample& s){return FixedBytes+5*s.values.size()+s.rose.size()+(s.aim?12:0);}
 void put(std::vector<uint8_t>& o,uint64_t v,int n){for(int i=0;i<n;++i)o.push_back(uint8_t(v>>(8*i)));}
 int32_t cm(double m){return int32_t(std::lround(m*100));}
 int16_t quant(double h){
@@ -36,7 +37,7 @@ struct Reader {
 };
 }
 bool Sample::operator==(const Sample& o)const{
-    return key==o.key&&at==o.at&&heading==o.heading&&layout==o.layout&&records==o.records&&values==o.values&&rose==o.rose;}
+    return key==o.key&&at==o.at&&heading==o.heading&&layout==o.layout&&records==o.records&&values==o.values&&rose==o.rose&&aim==o.aim&&(!aim||aimAt==o.aimAt);}
 bool Op::operator==(const Op& o)const{return index==o.index&&kind==o.kind&&raw==o.raw;}
 uint32_t layoutHash(const std::vector<std::string>& names){
     uint32_t h=2166136261u;
@@ -81,7 +82,12 @@ std::vector<uint8_t> encode(const std::vector<Sample>& in,size_t budget){
         put(o,uint16_t(quant(s->heading)),2);put(o,s->layout,4);
         o.push_back(s->records);o.push_back(uint8_t(s->values.size()));
         for(const auto& v:s->values){o.push_back(v.first);put(o,v.second,4);}
-        o.push_back(uint8_t(s->rose.size()));for(uint8_t r:s->rose)o.push_back(r);}
+        o.push_back(uint8_t(s->rose.size()));for(uint8_t r:s->rose)o.push_back(r);
+#ifndef MUTANT_ENEMYANIM_AIM_LOST
+        o.push_back(s->aim?1:0);if(s->aim)for(double c:s->aimAt)put(o,uint32_t(cm(c)),4);}
+#else
+        o.push_back(0);}   // the mutant: the aim point never said
+#endif
     return o;
 }
 std::optional<std::vector<Sample>> decode(const uint8_t* p,size_t n){
@@ -103,6 +109,9 @@ std::optional<std::vector<Sample>> decode(const uint8_t* p,size_t n){
         const size_t nr=size_t(r.get(1));
         if(!r.has(nr))return std::nullopt;
         for(size_t j=0;j<nr;++j)s.rose.push_back(uint8_t(r.get(1)));
+        if(!r.has(1))return std::nullopt;
+        const uint64_t aim=r.get(1);if(aim>1)return std::nullopt;
+        if(aim){if(!r.has(12))return std::nullopt;s.aim=true;for(double& c:s.aimAt)c=double(int32_t(uint32_t(r.get(4))))/100.0;}
 #ifndef MUTANT_ENEMYANIM_DECODE_LOOSE
         if(!valid(s))return std::nullopt;
 #else

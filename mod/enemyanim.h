@@ -12,7 +12,8 @@
 // records not to write.
 //
 // Wire: [u8 Version][u8 count], then per sample: u56 key | i32 x, y, z in centimetres | i16 heading | u32 layout |
-// u8 records | u8 nvalues | nvalues x (u8 index, u32 raw) | u8 nrose | nrose x u8 index.
+// u8 records | u8 nvalues | nvalues x (u8 index, u32 raw) | u8 nrose | nrose x u8 index | u8 aim (0/1) | when 1: i32 x, y, z
+// in centimetres.
 //
 // Pure: no game, socket or clock. The mod reads and writes the records and sends the payload.
 #include <array>
@@ -24,7 +25,7 @@
 #include <vector>
 namespace mod::enemyanim {
 constexpr size_t RecordsMax=255,PayloadMax=1100;
-constexpr uint8_t Version=1;
+constexpr uint8_t Version=2;   // 2: the aim point
 constexpr uint64_t KeyMax=(uint64_t(1)<<52)-1;
 constexpr double PositionMax=100000;
 using Vec3=std::array<double,3>;
@@ -36,6 +37,7 @@ struct Sample {
     uint8_t records=0;   // the sender's record count
     std::vector<std::pair<uint8_t,uint32_t>> values;  // every record whose raw value is not 0: (index, raw); indices strictly increasing, < records
     std::vector<uint8_t> rose;                        // indices (strictly increasing, < records) of records that went from raw 0 to raw 1 in any frame since the last take
+    bool aim=false;Vec3 aimAt{};                     // where its AI has it aim (a soldier's arms and gun follow it; game axes, metres)
     bool operator==(const Sample&) const;
 };
 // FNV-1a 32 over the names in order, each followed by a 0 byte.

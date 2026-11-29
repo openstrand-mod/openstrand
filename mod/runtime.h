@@ -677,7 +677,10 @@ struct Runtime final:ds::Transport {
     // authority copies are gathered (enemyAnimFrame); once a tick they are said with their places through ACT
     // (tickEnemyAnim). A puppet is written from the latest sample its authority said, every frame, and placed between its
     // last two samples' places (one sample interval behind), so it moves and fights as the authority's copy does.
-    struct AnimBind {uint64_t actor=0,entity=0,manager=0;uint32_t layout=0,records=0;std::vector<bool> skip;};
+    // aimBody: the AI's body object + 0x10 (DSNpcIKAndAimComponent's aim source, 0x2ba4880): its aim point at +0x410
+    // (three doubles, game axes) is used while bit 0x10 of +0x488 is set (0x2bc17e0); aimSet: this mod set that bit.
+    struct AnimBind {uint64_t actor=0,entity=0,manager=0,aimBody=0;uint32_t layout=0,records=0;std::vector<bool> skip;bool aimSet=false;};
+    static constexpr uint64_t AimPoint=0x410,AimFlags=0x488;static constexpr uint8_t AimOn=0x10;
     struct AnimMine {AnimBind b;mod::enemyanim::Gather gather;};
     struct AnimHeard {mod::enemyanim::Sample s,prev;uint64_t from=0,at=0,prevAt=0;bool two=false,pulsed=false;};
     std::map<uint64_t,AnimMine> animMine;std::map<uint64_t,AnimBind> animPuppets;std::map<uint64_t,AnimHeard> animHeard;

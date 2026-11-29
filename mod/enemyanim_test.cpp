@@ -16,6 +16,8 @@ Sample make(uint64_t key,uint8_t records,std::vector<std::pair<uint8_t,uint32_t>
     Sample s;s.key=key;s.at={1.25,-2.5,30};s.heading=0.5;s.layout=0xabcdef01;s.records=records;s.values=std::move(v);s.rose=std::move(rose);return s;}
 bool near(const Sample& a,const Sample& b){
     for(int i=0;i<3;++i)if(std::fabs(a.at[i]-b.at[i])>0.0051)return false;
+    if(a.aim!=b.aim)return false;
+    if(a.aim)for(int i=0;i<3;++i)if(std::fabs(a.aimAt[i]-b.aimAt[i])>0.0051)return false;
     return std::fabs(a.heading-b.heading)<1e-4&&a.key==b.key&&a.layout==b.layout&&a.records==b.records&&a.values==b.values&&a.rose==b.rose;}
 std::vector<uint8_t> good(){return encode({make(5,10,{{1,1},{4,bits(2.5f)}},{2,3})});}
 bool refused(std::vector<uint8_t> b){return !decode(b.data(),b.size()).has_value();}
@@ -31,6 +33,7 @@ void roundTrip(){
     Sample b=make(KeyMax,3,{});b.at={100000,-100000,0};b.heading=Pi;
     Sample c=make(77,0,{});c.at={0.004,-0.006,12.345};c.heading=-Pi;
     Sample d=make(4,255,{{254,2}},{254});d.heading=0;
+    a.aim=true;a.aimAt={1145.27,-295.5,148.88};   // a soldier's aim point
     auto bytes=encode({a,b,c,d});
     CHECK(!bytes.empty()&&bytes[0]==Version&&bytes[1]==4);
     auto got=decode(bytes.data(),bytes.size());
@@ -42,15 +45,19 @@ void roundTrip(){
         CHECK(std::fabs((*got)[2].at[0]-0.0)<1e-9&&std::fabs((*got)[2].at[1]+0.01)<1e-9);   // centimetres, rounded
         // a second round trip changes nothing
         auto again=encode(*got);CHECK(again==bytes);}
-    // size: 2 + 28+5n+r per sample
-    CHECK(good().size()==2+28+10+2);
+    // size: 2 + 29+5n+r per sample (+12 with an aim point)
+    CHECK(good().size()==2+29+10+2);
+    {Sample w=make(3,4,{{1,1}});w.aim=true;w.aimAt={100000,-100000,0.5};auto b=encode({w});CHECK(b.size()==2+29+5+12);
+     auto g=decode(b.data(),b.size());CHECK(g&&g->size()==1&&(*g)[0].aim&&std::fabs((*g)[0].aimAt[2]-0.5)<1e-9&&near((*g)[0],w));
+     w.aimAt[0]=NAN;bool threw=false;try{encode({w});}catch(const std::invalid_argument&){threw=true;}CHECK(threw);
+     b.back()=0xff;b[b.size()-13]=2;CHECK(!decode(b.data(),b.size()));}   // aim byte 2: refused
     Sample e=make(9,255,{});for(int i=0;i<200;++i)e.values.emplace_back(uint8_t(i),uint32_t(i+1));
-    CHECK(encode({e}).size()==2+28+5*200);
-    CHECK(decode(encode({e}).data(),2+28+5*200).has_value());
+    CHECK(encode({e}).size()==2+29+5*200);
+    CHECK(decode(encode({e}).data(),2+29+5*200).has_value());
 }
 void budget(){
-    Sample big=make(1,255,{});for(int i=0;i<200;++i)big.values.emplace_back(uint8_t(i),1);   // 1030 bytes
-    Sample small=make(2,4,{{1,1}});                                                        // 33 bytes
+    Sample big=make(1,255,{});for(int i=0;i<200;++i)big.values.emplace_back(uint8_t(i),1);   // 1031 bytes
+    Sample small=make(2,4,{{1,1}});                                                        // 34 bytes
     Sample big2=big;big2.key=3;
     auto b=encode({big,small,big2});
     auto got=decode(b.data(),b.size());
@@ -60,13 +67,13 @@ void budget(){
     auto g2=decode(b2.data(),b2.size());
     CHECK(g2&&g2->size()==1&&(*g2)[0].key==2);
     CHECK(encode({big,small},10).empty());
-    CHECK(encode({small},2+28+5-1).empty());
-    CHECK(encode({small},2+28+5).size()==2+28+5);
+    CHECK(encode({small},2+29+5-1).empty());
+    CHECK(encode({small},2+29+5).size()==2+29+5);
     CHECK(encode({}).empty());
     // never more than PayloadMax, whatever the budget asked
     std::vector<Sample> many;for(uint64_t k=1;k<=60;++k)many.push_back(make(k,4,{{1,1}}));
     auto m=encode(many,100000);CHECK(m.size()<=PayloadMax&&m.size()>PayloadMax-40);
-    auto gm=decode(m.data(),m.size());CHECK(gm&&gm->size()==(PayloadMax-2)/33);
+    auto gm=decode(m.data(),m.size());CHECK(gm&&gm->size()==(PayloadMax-2)/34);
 }
 template<class F> bool throws(F f){try{f();}catch(const std::invalid_argument&){return true;}return false;}
 void encodeRefuses(){
@@ -97,7 +104,7 @@ void putLe(std::vector<uint8_t>& o,uint64_t v,int n){for(int i=0;i<n;++i)o.push_
 std::vector<uint8_t> raw(uint64_t key,int32_t x,uint16_t head,uint8_t records,std::vector<std::pair<uint8_t,uint32_t>> v,std::vector<uint8_t> rose){
     std::vector<uint8_t> o;putLe(o,key,7);putLe(o,uint32_t(x),4);putLe(o,0,4);putLe(o,0,4);putLe(o,head,2);putLe(o,1,4);
     o.push_back(records);o.push_back(uint8_t(v.size()));for(auto& p:v){o.push_back(p.first);putLe(o,p.second,4);}
-    o.push_back(uint8_t(rose.size()));for(uint8_t r:rose)o.push_back(r);return o;}
+    o.push_back(uint8_t(rose.size()));for(uint8_t r:rose)o.push_back(r);o.push_back(0);return o;}   // no aim point
 std::vector<uint8_t> payload(uint8_t ver,uint8_t count,std::vector<std::vector<uint8_t>> s){
     std::vector<uint8_t> o{ver,count};for(auto& x:s)o.insert(o.end(),x.begin(),x.end());return o;}
 void decodeRefuses(){
@@ -105,32 +112,32 @@ void decodeRefuses(){
     CHECK(!refused(g));
     CHECK(!decode(nullptr,0)&&!decode(nullptr,5));
     CHECK(refused({}));CHECK(refused({Version}));
-    auto v=g;v[0]=2;CHECK(refused(v));v[0]=0;CHECK(refused(v));
+    auto v=g;v[0]=1;CHECK(refused(v));v[0]=0;CHECK(refused(v));   // version 1 (before the aim point) refused
     auto z=g;z[1]=0;CHECK(refused(z));
     auto more=g;more[1]=2;CHECK(refused(more));   // says two, holds one
     for(size_t n=0;n<g.size();++n)CHECK(refused(std::vector<uint8_t>(g.begin(),g.begin()+n)));
     auto t=g;t.push_back(0);CHECK(refused(t));
     // every rule encode enforces, on hand-made bytes
     auto okS=raw(5,100,0,10,{{1,1}},{2});
-    CHECK(!refused(payload(1,1,{okS})));
-    CHECK(refused(payload(1,1,{raw(0,100,0,10,{},{})})));
-    CHECK(refused(payload(1,1,{raw(KeyMax+1,100,0,10,{},{})})));   // 2^52 does not fit, key 7 bytes: bit 52 set
-    CHECK(!refused(payload(1,1,{raw(KeyMax,100,0,10,{},{})})));
-    CHECK(refused(payload(1,1,{raw(5,10000001,0,10,{},{})})));
-    CHECK(!refused(payload(1,1,{raw(5,10000000,0,10,{},{})})));
-    CHECK(refused(payload(1,1,{raw(5,100,0x8000,10,{},{})})));      // heading -32768 is beyond pi
-    CHECK(!refused(payload(1,1,{raw(5,100,0x8001,10,{},{})})));
-    CHECK(refused(payload(1,1,{raw(5,100,0,10,{{10,1}},{})})));    // index == records
-    CHECK(refused(payload(1,1,{raw(5,100,0,10,{{200,1}},{})})));
-    CHECK(refused(payload(1,1,{raw(5,100,0,10,{{3,1},{2,1}},{})})));
-    CHECK(refused(payload(1,1,{raw(5,100,0,10,{{3,1},{3,2}},{})})));
-    CHECK(refused(payload(1,1,{raw(5,100,0,10,{{3,0}},{})})));
-    CHECK(refused(payload(1,1,{raw(5,100,0,10,{},{10})})));
-    CHECK(refused(payload(1,1,{raw(5,100,0,10,{},{4,4})})));
-    CHECK(refused(payload(1,1,{raw(5,100,0,10,{},{4,3})})));
-    CHECK(refused(payload(1,1,{raw(5,100,0,0,{{0,1}},{})})));      // no records, a value
-    CHECK(refused(payload(1,2,{raw(5,100,0,10,{},{}),raw(5,200,0,10,{},{})})));   // key twice
-    CHECK(!refused(payload(1,2,{raw(5,100,0,10,{},{}),raw(6,200,0,10,{},{})})));
+    CHECK(!refused(payload(Version,1,{okS})));
+    CHECK(refused(payload(Version,1,{raw(0,100,0,10,{},{})})));
+    CHECK(refused(payload(Version,1,{raw(KeyMax+1,100,0,10,{},{})})));   // 2^52 does not fit, key 7 bytes: bit 52 set
+    CHECK(!refused(payload(Version,1,{raw(KeyMax,100,0,10,{},{})})));
+    CHECK(refused(payload(Version,1,{raw(5,10000001,0,10,{},{})})));
+    CHECK(!refused(payload(Version,1,{raw(5,10000000,0,10,{},{})})));
+    CHECK(refused(payload(Version,1,{raw(5,100,0x8000,10,{},{})})));      // heading -32768 is beyond pi
+    CHECK(!refused(payload(Version,1,{raw(5,100,0x8001,10,{},{})})));
+    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{{10,1}},{})})));    // index == records
+    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{{200,1}},{})})));
+    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{{3,1},{2,1}},{})})));
+    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{{3,1},{3,2}},{})})));
+    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{{3,0}},{})})));
+    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{},{10})})));
+    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{},{4,4})})));
+    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{},{4,3})})));
+    CHECK(refused(payload(Version,1,{raw(5,100,0,0,{{0,1}},{})})));      // no records, a value
+    CHECK(refused(payload(Version,2,{raw(5,100,0,10,{},{}),raw(5,200,0,10,{},{})})));   // key twice
+    CHECK(!refused(payload(Version,2,{raw(5,100,0,10,{},{}),raw(6,200,0,10,{},{})})));
 }
 std::vector<uint32_t> frame(size_t n,std::vector<std::pair<size_t,uint32_t>> v={}){std::vector<uint32_t> f(n,0);for(auto& p:v)f[p.first]=p.second;return f;}
 void gather(){
