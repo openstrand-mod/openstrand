@@ -108,6 +108,16 @@
 // Positions and cells are in the game's axes (x, y flat, z up): a cell is floor(x / 128), floor(y / 128); the core's
 // State axes are (x, z, y). The server takes at most one STEER every SteerEveryMs from a player, only while its rule
 // `enemies` is on, and only when every cell's centre is within SteerReachMetres (flat) of where it has the sender.
+//
+// Enemy animation in group play: the game that holds a trap's enemies (the authority) says their animation controls
+// about 17 times a second to the players near, whose games show puppet copies. The payload is the mod's own and opaque:
+// the server and the client never read it. Types 116 and 117, same rule (`enemies`) as STEER.
+//   ACT     116  player -> server: 8 u64 player id | 16 u32 sequence | 20 u16 payload bytes (1..ActMax)
+//                | 22 reserved[2] (zero) | 24 payload
+//   ACTED   117  server -> player: as ACT with the source (the server's record of the sender) in place of the player id
+// Every datagram is at most ActHeader + ActMax = 1124 bytes. The server takes at most one ACT every ActEveryMs from a
+// player, only while its rule `enemies` is on and while it has a place for the sender, and passes it on to the players
+// near who are shown him and speak this version (never a linked server's). The sequence rises with each ACT sent.
 // A route challenge started together (../docs/ROUTES.md, "Starting together"): RaceStart (111), a player at the start of
 // a challenge asks for a start; its serial is the challenge's id (the CRC-32 of its DSR1 string), its target 0, its place
 // where he stands (within PingReachMetres of where the server has him). The server answers with RaceGo (112, the same
@@ -179,6 +189,8 @@ constexpr uint64_t HostileEveryMs=1000;constexpr size_t HostilePerMinute=30;
 constexpr uint16_t FightRadiusMax=1000;
 constexpr size_t SteerHeader=24,SteerGroupBytes=12,SteerPoseBytes=22,SteerGroupsMax=4,SteerPosesMax=12;
 constexpr uint64_t SteerEveryMs=400;
+constexpr size_t ActHeader=24,ActMax=1100;
+constexpr uint64_t ActEveryMs=50;
 constexpr double SteerCellMetres=128,SteerReachMetres=250;
 constexpr uint64_t SteerKeyMax=(uint64_t(1)<<52)-1;
 constexpr uint8_t SteerFlagMask=15;
@@ -190,9 +202,9 @@ constexpr uint8_t StoryBossKindFirst=110,StoryBossKindLast=114;
 constexpr uint8_t StoryBossCatcher=110,StoryBossWhale=111,StoryBossTitan=112,StoryBossHiggs=113,StoryBossCliff=114;
 inline bool storyBossFightKind(uint8_t k){return k>=StoryBossKindFirst&&k<=StoryBossKindLast;}
 enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, State, Share, Fetch, Bye, Fight, Offer, Join, Status, Post, Deliver, Mark, Marked, Signal, Signalled,
-                            Steer=106, Steered=107, Transfer=115 };
+                            Steer=106, Steered=107, Transfer=115, Act=116, Acted=117 };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);   // the contiguous types; typeKnown has every type
-inline bool typeKnown(uint8_t t){return (t>=1&&t<=TypeLast)||t==uint8_t(Type::Steer)||t==uint8_t(Type::Steered)||t==uint8_t(Type::Transfer);}
+inline bool typeKnown(uint8_t t){return (t>=1&&t<=TypeLast)||t==uint8_t(Type::Steer)||t==uint8_t(Type::Steered)||t==uint8_t(Type::Transfer)||t==uint8_t(Type::Act)||t==uint8_t(Type::Acted);}
 enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76, RaceStart=111, RaceGo=112, JobJoin=113, JobEvent=114, JobLeave=115, HostileHit=116, HostileAck=117, HostileBattery=118, PullFree=125, PullHelped=126, PullOrBlood=127 };
 constexpr uint8_t SignalKindLast=uint8_t(SignalKind::QuickChat);   // the contiguous kinds; signalKindKnown has every kind
 constexpr uint64_t QuickChatMax=8;
@@ -278,6 +290,8 @@ struct SteerPose { uint64_t key=0; std::array<double,3> position{}; double headi
 struct SteerGroup { int32_t x=0,y=0; uint16_t distance=0; std::vector<SteerPose> poses;
     bool operator==(const SteerGroup& o) const {return x==o.x&&y==o.y&&distance==o.distance&&poses==o.poses;} };
 struct Steer { uint64_t player=0; uint32_t sequence=0; std::vector<SteerGroup> groups; };
+// An enemy animation payload (ACT up, ACTED down): opaque bytes. On decode `payload` points into the datagram.
+struct Act { uint64_t player=0; uint32_t sequence=0; const uint8_t* payload=nullptr; size_t size=0; };
 // The cell of a place (the game's axes) and the centre of a cell.
 inline std::array<int32_t,2> steerCell(const std::array<double,3>& p){return {int32_t(std::floor(p[0]/SteerCellMetres)),int32_t(std::floor(p[1]/SteerCellMetres))};}
 inline std::array<double,2> steerCentre(int32_t x,int32_t y){return {(double(x)+0.5)*SteerCellMetres,(double(y)+0.5)*SteerCellMetres};}
@@ -286,7 +300,7 @@ struct Transfer { uint64_t previous=0,owner=0; uint32_t fight=0; FightInfo info;
 struct Message {
     Type type=Type::Hello; Hello hello; Welcome welcome; Refused refused; relay::Roster roster; Update publish; Frame frame;
     StatePost state; Share share; Fetch fetch; relay::Bye bye;
-    Fight fight; Offer offer; Join join; Status status; Post post; Mark mark; Signal signal; Steer steer; Transfer transfer;
+    Fight fight; Offer offer; Join join; Status status; Post post; Mark mark; Signal signal; Steer steer; Transfer transfer; Act act;
 };
 // The version of a datagram's envelope (0 when it is no envelope at all): the server's dispatch.
 inline uint16_t versionOf(const uint8_t* b,size_t n){
@@ -473,7 +487,13 @@ inline Buffer steerBody(Type t,const Steer& s){
         put(b,p.key,7);for(double x:p.position)put(b,uint32_t(int32_t(std::llround(x*100))),4);
         put(b,uint16_t(int16_t(std::lround(std::max(-1.,std::min(1.,p.heading/3.14159265358979323846))*32767))),2);b.push_back(p.flags);}
     return b;}
+inline Buffer actBody(Type t,const Act& a){
+    need(a.player&&a.payload&&a.size>=1&&a.size<=ActMax,"broadcast: act");
+    auto b=start(t,ActHeader+a.size);put(b,a.player,8);put(b,a.sequence,4);put(b,a.size,2);put(b,0,2);
+    b.insert(b.end(),a.payload,a.payload+a.size);return b;}
 }
+inline Buffer encodeAct(const Act& a){return detail::actBody(Type::Act,a);}
+inline Buffer encodeActed(const Act& a){return detail::actBody(Type::Acted,a);}
 inline Buffer encodeSteer(const Steer& s){return detail::steerBody(Type::Steer,s);}
 inline Buffer encodeSteered(const Steer& s){return detail::steerBody(Type::Steered,s);}
 // The size a STEER or STEERED of these groups takes on the wire.
@@ -667,6 +687,15 @@ inline Error parse(const uint8_t* b,size_t n,Message& m){
         if(!detail::steerValid(s))return Error::Range;
 #endif
         return Error::None;}
+    case Type::Act:case Type::Acted:{
+        if(n<ActHeader)return Error::Length;
+        auto& k=m.act;k=Act{};k.player=get(b+8,8);k.sequence=uint32_t(get(b+16,4));k.size=size_t(get(b+20,2));
+        if(get(b+22,2))return Error::Reserved;
+#ifndef MUTANT_BCAST_WIRE_ACT
+        if(!k.player||k.size<1||k.size>ActMax)return Error::Range;
+#endif
+        if(n!=ActHeader+k.size)return Error::Length;
+        k.payload=b+ActHeader;return Error::None;}
     case Type::Signal:case Type::Signalled:{
         if(n<SignalSize)return Error::Length;
         auto& s=m.signal;s=Signal{};

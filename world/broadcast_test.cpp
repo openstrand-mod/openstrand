@@ -639,6 +639,57 @@ static void steers(){
     s.now+=bc::SteerEveryMs;CHECK(b.client->steer({steerGroup(0,0,1)},b.clock(s.now)));s.step(10);
     CHECK(steered(a)==1&&steered(c)==0&&steered(d)==0&&a.client->takeSteers().size()==1);
 }
+// Enemy animation (core/broadcast.h types 116, 117): an ACT to the players near who are shown the sender and to nobody
+// else, one every ActEveryMs, only under the `enemies` rule and with a place for the sender; the payload is never read.
+static Buffer actRaw(uint64_t player,uint32_t sequence,const std::vector<uint8_t>& payload){
+    bc::Act k;k.player=player;k.sequence=sequence;k.payload=payload.data();k.size=payload.size();return bc::encodeAct(k);}
+static void acts(){
+    bool rule=true;RelayConfig config;config.steer=[&]{return rule;};Sim s(config);
+    // Bob near and shown Ann; Cy near but shown nobody (his choice); Di far away.
+    auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& c=s.add(3,"Cy",{20,0,0},buildOf(1),ds::GameBuild,bc::Show::Nobody);auto& d=s.add(4,"Di",{1000,0,0});
+    s.run(1000);CHECK(b.sees(1)&&s.relay->shows(2,1)&&s.relay->areNear(3,1)&&!s.relay->shows(3,1)&&!s.relay->areNear(4,1));
+    s.clear();
+    auto acted=[&](Sim::Peer& p){return p.count(bc::Type::Acted);};
+    std::vector<uint8_t> pay(bc::ActMax);for(size_t i=0;i<pay.size();++i)pay[i]=uint8_t(i*13+5);   // nothing the relay could parse
+    std::vector<uint8_t> small(pay.begin(),pay.begin()+37);
+    CHECK(a.client->act(small.data(),small.size(),a.clock(s.now)));s.step(10);
+    auto got=b.client->takeActs();
+    CHECK(got.size()==1&&got[0].player==1&&got[0].sequence==1&&got[0].payload==small);
+    CHECK(acted(b)==1&&acted(a)==0&&acted(c)==0&&acted(d)==0&&c.client->takeActs().empty()&&d.client->takeActs().empty());
+    CHECK(s.relay->stats().acts==1&&s.relay->stats().actsSent==1&&s.relay->stats().actBytesIn==bc::ActHeader+37&&s.relay->stats().actBytesOut==bc::ActHeader+37&&s.relay->stats().actsRefused==0);
+    // The rate: another within ActEveryMs is dropped by the server (the game's own check skipped), the next one taken.
+    uint64_t first=s.now;s.now=first+bc::ActEveryMs-5;s.raw(a.address,actRaw(1,2,small));
+    CHECK(acted(b)==1&&s.relay->stats().actsRefused==1);
+    s.now=first+bc::ActEveryMs;s.raw(a.address,actRaw(1,2,small));CHECK(acted(b)==2&&s.relay->stats().acts==2);
+    // The largest payload goes through whole.
+    s.now+=bc::ActEveryMs;s.raw(a.address,actRaw(1,3,pay));
+    got=b.client->takeActs();CHECK(got.size()==2&&got[1].sequence==3&&got[1].payload==pay&&s.relay->stats().actBytesOut==3*bc::ActHeader+2*37+bc::ActMax);
+    // The rule: off, nothing goes; on again, it does.
+    rule=false;s.now+=bc::ActEveryMs;s.raw(a.address,actRaw(1,4,small));CHECK(acted(b)==3&&s.relay->stats().actsRefused==2);
+    rule=true;s.now+=bc::ActEveryMs;s.raw(a.address,actRaw(1,5,small));CHECK(acted(b)==4&&b.client->takeActs().size()==1);
+    // Senders: a stranger's address, and one player in another's name, are not taken.
+    auto unknown=s.relay->stats().unknownSource,spoofed=s.relay->stats().spoofed;
+    s.now+=bc::ActEveryMs;s.raw(Stranger,actRaw(1,6,small));s.raw(c.address,actRaw(1,6,small));s.raw(d.address,actRaw(2,6,small));
+    CHECK(s.relay->stats().unknownSource==unknown+1&&s.relay->stats().spoofed==spoofed+2&&acted(b)==4&&acted(a)==0&&s.stray.empty());
+    // Bob's own goes to Ann (shown him), not to Cy or Di.
+    s.now+=bc::ActEveryMs;CHECK(b.client->act(small.data(),small.size(),b.clock(s.now)));s.step(10);
+    CHECK(acted(a)==1&&acted(c)==0&&acted(d)==0&&a.client->takeActs().size()==1);
+    // A malformed one (size 0, ActMax+1, a reserved byte) is dropped as malformed, never forwarded.
+    auto bad=actRaw(2,9,small);auto malformed=s.relay->stats().malformed;s.now+=bc::ActEveryMs;
+    {auto v=bad;v[22]=1;s.raw(b.address,v);v=bad;v.resize(bc::ActHeader);v[20]=0;v[21]=0;s.raw(b.address,v);
+     v=actRaw(2,9,pay);v.push_back(0);v[20]=uint8_t((bc::ActMax+1)&255);v[21]=uint8_t((bc::ActMax+1)>>8);s.raw(b.address,v);}
+    CHECK(s.relay->stats().malformed==malformed+3&&acted(a)==1);
+}
+// No place for the sender: an ACT before the relay has any presence of him is refused (and counted), never sent on.
+static void actsNoPlace(){
+    Sim s;auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});
+    s.run(1000);s.clear();
+    auto& e=s.place(5);{bc::ClientConfig c;c.id=5;c.token="group";c.nickname="Eve";c.build=buildOf(1);c.game=ds::GameBuild;e.client=std::make_unique<bc::Client>(c,s.sender(&e));}   // no position given: the relay has no place for her
+    s.step(300);CHECK(e.client->online());
+    std::vector<uint8_t> small(8,7);
+    s.raw(e.address,actRaw(5,1,small));
+    CHECK(s.relay->stats().actsSent==0&&s.relay->stats().acts==0&&s.relay->stats().actsRefused==1&&b.client->takeActs().empty()&&a.client->takeActs().empty());
+}
 // The budget: ten players around one camp, one of them its authority with twelve MULEs, two STEERs a second for 10 s.
 static void steerBudget(){
     Sim s;const unsigned N=10;
@@ -768,7 +819,7 @@ static void nearConvoy(){
 }
 
 int main(){
-    marks();signalsRelay();rescueRelay();scansRelay();carryRelay();raceRelay();jobRelay();hostileRelay();spots();steers();steerBudget();
+    marks();signalsRelay();rescueRelay();scansRelay();carryRelay();raceRelay();jobRelay();hostileRelay();spots();steers();acts();actsNoPlace();steerBudget();
     interest();teleport();shownState();senders();orderAndStamp();modesAndBuilds();batching();crowd();
     nearCap();nearConvoy();nearHysteresis();showChoice();hundred();
     if(failures)return 1;

@@ -690,6 +690,31 @@ once per datagram; group pose counts must sum to `p` (mutant `BCAST_WIRE_STEER`)
 `BCAST_CLIENT_STEER_STRANGER`). Datagram and byte counters are tracked in `steers`, `steerBytes`, `steered` and
 `steeredBytes`. Delivery is unreliable.
 
+### Enemy animation (ACT)
+
+Types `116` (`ACT`, player to server) and `117` (`ACTED`, server to player) carry the animation controls of the enemies
+a game holds (the authority of a trap) to the games that show puppet copies ([server-api.md](server-api.md#enemy-animation-act)).
+Like `106..107` they sit above the contiguous range (`typeKnown`).
+
+| Type | Direction | Size (bytes) |
+|---|---|---|
+| `ACT` 116 | Player to server | `24 + n`, `n` in `1..1100` |
+| `ACTED` 117 | Server to player | As `ACT` |
+
+- `ACT` body after the 8-byte header: `u64` player id; `u32` sequence; `u16 n` payload bytes (`1..ActMax` = 1100);
+  `reserved[2]` (zero); `n` payload bytes. The payload is the mod's own and opaque: neither the server nor the client
+  parses it. A datagram is at most `ActHeader + ActMax` = 1124 bytes.
+- `ACTED`: the same layout with the server's record of the sender as `source` in place of the player id.
+- A player id of `0`, `n` of `0` or above `ActMax`, a nonzero reserved byte, or an `n` that does not match the datagram
+  rejects the whole datagram (mutant `BCAST_WIRE_ACT`).
+
+Client: `act(payload, n, now)` sends at most one `ACT` per `ActEveryMs` (50 ms) while online (`actsHeld` counts those
+not sent; mutant `BCAST_CLIENT_ACT_RATE`); the sequence rises with each one sent. `takeActs()` returns `ActNews`
+(`player`, `sequence`, `payload`; capped at `ActNewsMax` = 64) from rostered sources only, never self, and only a
+sequence later than the last taken from that source (`later`; mutant `BCAST_CLIENT_ACT_ORDER`); the order restarts when
+a source leaves the roster. Counters: `acts`, `actBytes`, `actsHeld`, `acted`, `actedBytes`, `actRefused`. Delivery is
+unreliable.
+
 ## Tests, mutants and adapter requirements
 
 What each suite checks, in full: [Core suites](../contributing/testing.md#core-core).

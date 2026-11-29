@@ -63,6 +63,7 @@ Central definitions live in [`world/fast_timers.h`](../../world/fast_timers.h) (
 | `world.relayFetchEveryMs` | 250 ms | 50 ms | `world/relay.cpp:582` |
 | `world.relayFightOfferEveryMs` | 900 ms | 200 ms | `world/relay.cpp:813` |
 | `world.relaySteerEveryMs` | 400 ms | 100 ms | `world/relay.cpp:627` |
+| `world.relayActEveryMs` | 50 ms | 20 ms | `world/relay.cpp` (`Relay::act`) |
 | `world.relaySignalEveryMs` | 500 ms | 100 ms | `world/relay.cpp:660` |
 | `world.relayMarkEveryMs` | 2000 ms | 200 ms | `world/relay.cpp:600` |
 | `world.relayRaceEveryMs` | 10000 ms | 1000 ms | `world/relay.cpp:702` |
