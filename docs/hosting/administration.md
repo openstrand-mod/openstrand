@@ -51,7 +51,7 @@ See [Server rules and policy](server-rules.md) for what each action does and
 Open `http://HOST:PORT/PREFIX/dashboard` in a browser (omit `PREFIX/` when no `--prefix` is set). The server bundles
 the HTML and JavaScript directly: it loads no CDN scripts, map tiles, game assets or third-party resources.
 
-The dashboard is read-only. It polls every 3 s, backs off on errors, clears its display when access ends, and keeps the
+The dashboard shows the world read-only, except its job editor, which publishes jobs with the browser token under the `jobs` rule ([jobs.md](../reference/features/jobs.md#the-web-job-editor)). It polls every 3 s, backs off on errors, clears its display when access ends, and keeps the
 token in browser memory only (**Disconnect** clears it).
 
 ### Access and tokens

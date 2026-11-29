@@ -298,21 +298,50 @@ json::Value World::apiJobToken(const std::string& account,bool publish,int64_t n
     out.set("expires",now+NoticeTokenUnusedSeconds);out.set("idle_seconds",NoticeTokenIdleSeconds);return out;
 }
 std::string World::jobAccount(const std::string& token,bool publishing,int64_t now){
+    {
     std::lock_guard<std::mutex> g(lock_);
     auto t=passText(token)?jobTokens_.find(token):jobTokens_.end();
-    if(t==jobTokens_.end())return {};
+    if(t!=jobTokens_.end()){
 #ifndef MUTANT_JOB_TOKEN_EXPIRY
-    if(now<t->second.issued||now>(t->second.used?t->second.used+NoticeTokenIdleSeconds:t->second.issued+NoticeTokenUnusedSeconds))return {};
+        if(now<t->second.issued||now>(t->second.used?t->second.used+NoticeTokenIdleSeconds:t->second.issued+NoticeTokenUnusedSeconds))return {};
 #endif
 #ifndef MUTANT_JOB_TOKEN_PUBLISH
-    if(publishing&&!t->second.publish)return {};
+        if(publishing&&!t->second.publish)return {};
 #else
-    (void)publishing;
+        (void)publishing;
 #endif
-    const auto p=players_.find(t->second.account);
-    if(p==players_.end()||p->second.banned)return {};
-    if(!t->second.used||now>=t->second.used+NoticeTokenSaveSeconds)dirty_=true;
-    t->second.used=std::max(now,t->second.used);return p->first;
+        const auto p=players_.find(t->second.account);
+        if(p==players_.end()||p->second.banned)return {};
+        if(!t->second.used||now>=t->second.used+NoticeTokenSaveSeconds)dirty_=true;
+        t->second.used=std::max(now,t->second.used);return p->first;
+    }
+    }
+    // The job editor of the dashboard (dashboard-editor.js) publishes with the browser token of the dashboard, nothing else.
+#ifndef MUTANT_JOB_DASH_ANY
+    if(!publishing)return {};
+#endif
+    return dashboardAccount(token,now);
+}
+// A dashboard (browser) token as the credential of the account it was made for, while the token lives and the dashboard rule
+// still lets that account in (as dashboardRead decides). Only the publishing of a job accepts it (jobAccount).
+std::string World::dashboardAccount(const std::string& token,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto t=passText(token)?dashboardTokens_.find(token):dashboardTokens_.end();
+    if(t==dashboardTokens_.end())return {};
+#ifndef MUTANT_JOB_DASH_EXPIRED
+    if(now<t->second.issued||now>(t->second.used?t->second.used+NoticeTokenIdleSeconds:t->second.issued+NoticeTokenUnusedSeconds))return {};
+#endif
+    const std::string account=t->second.account;
+#ifndef MUTANT_JOB_DASH_OFF
+    if(policy_.dashboard=="off")return {};
+#endif
+    const bool owner=!owner_.empty()&&account==owner_;
+    auto me=players_.find(account);
+#ifndef MUTANT_JOB_DASH_POLICY
+    if(!owner&&(policy_.dashboard!="players"||me==players_.end()||me->second.banned))return {};
+#endif
+    t->second.used=std::max(now,t->second.used);
+    return account;
 }
 std::string World::jobPlayerName(const std::string& account){
     std::lock_guard<std::mutex> g(lock_);return playerFor(account,"jobs").name;

@@ -733,7 +733,7 @@ tolerance when leaving the start zone so the first running sample still counts i
 Free starts report `team: 0`; a relay convoy id alone does not indicate a countdown. The game uses exact zones.
 
 Not stopped: a modified game that tells the relay plausible places while doing something else. Jobs are not carried
-over an OpenStrand link. The dashboard lists the jobs with their geometry (read only). Tests: `world/jobs_test.cpp`
+over an OpenStrand link. The dashboard lists the jobs with their geometry, and its job editor ([jobs.md](features/jobs.md#the-web-job-editor)) publishes with the browser token: `job-publish` accepts a dashboard token in `X-Coop-Token` (no other job call does). Tests: `world/jobs_test.cpp`
 (the store, tokens, policy, runs, clocks, relay, boards, limits, persistence; 48 mutants in `test_mutants.py`) and
 `world/test_jobs.py` (the real server over HTTP, with the digest and the track encoded in Python).
 

@@ -113,6 +113,12 @@ std::string dashboardPage(){return R"HTML(<!doctype html>
 <title>OpenStrand server · live dashboard</title>
 <style>
 :root{color-scheme:dark;font:16px system-ui;background:#101c25;color:#e6f3f7}body{max-width:1200px;margin:2rem auto;padding:0 1rem}h1{font-weight:500}h2{font-size:1.15rem;color:#8ddae6}input,button,select{font:inherit;padding:.5rem;background:#20333e;color:inherit;border:1px solid #59818d;border-radius:4px}input{max-width:60%;width:28rem}button{cursor:pointer}#status{min-height:1.5em;color:#b4d3dc}section{background:#172833;padding:1rem;margin:1rem 0;border-radius:8px}svg{background:#0e202a;width:100%;height:460px}table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{text-align:left;border-bottom:1px solid #304651;padding:.5rem;overflow-wrap:anywhere}ol{padding-left:1.4rem}li{padding:.25rem}.scroll{max-height:25rem;overflow:auto}.hint{font-size:.9rem;color:#b4c9ce}#health{white-space:pre-wrap}circle{fill:#67edca}rect.marker{fill:#ffd18c}svg text{fill:#e6f3f7;font-size:12px}
+#jemap{height:600px;touch-action:none;cursor:crosshair}#jemap .jegrid{stroke:#223c48;fill:none}#jemap .jelabel{fill:#8aa9b3;font-size:11px;pointer-events:none}#jemap .jeref{fill:#ffd18c;opacity:.5}#jemap .jeplayer{fill:#67edca;opacity:.7}
+#jemap .jearea{fill:#6aa5ff33;stroke:#6aa5ff}#jemap .jezone{fill:#67edca14;stroke:#67edca88}#jemap .jeroute{fill:none;stroke:#ffd18c;stroke-width:2}#jemap .jepending{fill:#fff3;stroke:#fff;stroke-dasharray:4}
+#jemap .jehandle{fill:#6aa5ff;stroke:#0e202a;cursor:move}#jemap .jecp{fill:#67edca;stroke:#0e202a;cursor:move}#jemap .jestart{fill:#4ade80;stroke:#0e202a;cursor:move}#jemap .jefinish{fill:#f87171;stroke:#0e202a;cursor:move}#jemap .jetrap{fill:#fb923c;stroke:#0e202a;cursor:move}
+.jebar{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.5rem 0}.jebar button.on{background:#3b6f80}#jestatus{color:#e6f3f7}.jeitem{border:1px solid #304651;border-radius:6px;padding:.4rem;margin:.4rem 0;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.jerow{display:flex;gap:.5rem;align-items:center;margin:.3rem 0}.jerow>span{min-width:9rem}.jeplace{display:inline-flex;gap:.25rem;align-items:center}.jeplace input{width:6rem;padding:.25rem}#jobeditor textarea{width:100%;box-sizing:border-box;font:inherit;background:#20333e;color:inherit;border:1px solid #59818d}
+#jobeditor input[type=checkbox]{width:auto;max-width:none}#jobeditor .jechk{margin-right:.8rem}#jobeditor input[type=number]{width:5.5rem;padding:.25rem}#jobeditor details{margin:.5rem 0;border-top:1px solid #304651}#jobeditor summary{cursor:pointer;padding:.4rem 0;color:#8ddae6}.warn{color:#ffd18c}
 </style>
 <h1 id="title">OpenStrand server · live dashboard</h1>
 <p>Read the world your group shares.</p>
@@ -126,12 +132,15 @@ std::string dashboardPage(){return R"HTML(<!doctype html>
 <svg id="map" viewBox="0 0 1000 460" role="img" aria-label="Players and structures in the selected game area"></svg><p id="mapstatus" class="hint"></p></section>
 <section><h2>Structures</h2><p id="more" class="hint"></p><div class="scroll"><table><thead><tr><th>Kind</th><th>Builder</th><th>Area / place (m)</th><th>Level</th><th>Likes</th></tr></thead><tbody id="structures"></tbody></table></div></section>
 <section><h2>Jobs</h2><p class="hint">Convoys and races. Pick a job in the launcher or Strandbox to run it.</p><ol id="jobs" class="scroll"></ol></section>
+<section id="jobeditor"><h2>Job editor</h2></section>
 <section><h2>Recent world events</h2><ol id="events" class="scroll"></ol></section>
 <section><h2>Chat</h2><p id="chatstatus"></p><ol id="chat" class="scroll"></ol></section>
 <section><h2>Server health</h2><p id="health"></p></section>
-</div><script src="./dashboard.js" defer></script></html>)HTML";}
+</div><script src="./dashboard.js" defer></script><script src="./dashboard-editor.js" defer></script></html>)HTML";}
 std::string dashboardScript(){return R"JS('use strict';
-const el=id=>document.getElementById(id);let token='',timer=0,generation=0,snapshot=null;
+const el=id=>document.getElementById(id);let token='',timer=0,generation=0,snapshot=null;const listeners=[];
+// What the job editor (dashboard-editor.js) may use of this page: the browser token, the last data, and a call on every update.
+globalThis.OpenStrandDashboard={token:()=>token,data:()=>snapshot,onData:fn=>{listeners.push(fn);}};
 function clear(){snapshot=null;el('data').hidden=true;for(const id of ['online','structures','events','chat','jobs','health','map','mapstatus'])el(id).replaceChildren();}
 function stop(){++generation;clearTimeout(timer);token='';el('token').value='';clear();}
 function row(parent,tag,values){const r=document.createElement(tag);for(const value of values){const td=document.createElement('td');td.textContent=String(value);r.append(td);}parent.append(r);}
@@ -156,7 +165,7 @@ function render(d){snapshot=d;el('data').hidden=false;el('title').textContent=(d
  list('jobs',(d.jobs||[]).map(j=>`${j.name} · ${j.author} · ${(j.modes||[]).map(m=>m==='coop'?'convoy':m).join(' / ')} · ${Math.round(j.length_m)} m · ${j.tier} · ${j.runs} runs · ${j.likes} likes${(j.best||[]).length?' · best '+j.best.map(b=>b.name+' '+(b.ms/1000).toFixed(1)+' s').join(', '):''}`));
  list('events',d.events.map(e=>`${new Date(e.at*1000).toLocaleTimeString()} · ${e.by}: ${e.kind} ${e.key} → ${e.value}`));
  el('chatstatus').textContent=d.chat_on?'Recent server chat':'Chat is off on this server';list('chat',d.chat.map(l=>`${l.name}: ${l.text}`));
- const h=d.health,r=h.relay||{};el('health').textContent=`TCP connections: ${h.connections??'unknown'}\nRelay: ${r.enabled?'on':'off'} · players: ${r.players??0} · linked: ${r.linked_players??0}\nDatagrams received: ${r.received??0} · forwarded: ${r.forwarded??0} · frames: ${r.frames??0} · frame bytes: ${r.frame_bytes??0} · rate dropped: ${r.rate_dropped??0}`;draw();}
+ const h=d.health,r=h.relay||{};el('health').textContent=`TCP connections: ${h.connections??'unknown'}\nRelay: ${r.enabled?'on':'off'} · players: ${r.players??0} · linked: ${r.linked_players??0}\nDatagrams received: ${r.received??0} · forwarded: ${r.forwarded??0} · frames: ${r.frames??0} · frame bytes: ${r.frame_bytes??0} · rate dropped: ${r.rate_dropped??0}`;draw();for(const f of listeners)f(d);}
 async function poll(g){if(g!==generation||!token)return;let delay=3000;try{const response=await fetch('./coop/dashboard',{headers:{'X-Coop-Token':token},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(10000)});if(g!==generation)return;
  if(response.status===401||response.status===403){stop();el('status').textContent='Access refused or token expired. Obtain a new browser token.';return;}
  if(!response.ok)throw Error(`Server returned ${response.status}`);const d=await response.json();if(g!==generation)return;render(d);delay=Math.max(3000,Math.min(30000,d.wait_ms||3000));el('status').textContent='Updated '+new Date().toLocaleTimeString();

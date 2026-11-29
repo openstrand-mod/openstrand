@@ -55,7 +55,7 @@ MONO := ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed2551
 KEYS := identity.cpp identity.h signatures.cpp signatures.h $(MONO) ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h
 build/identity-test: identity_test.cpp $(KEYS) | build
 	$(CXX) $(FLAGS) identity_test.cpp identity.cpp signatures.cpp $(MONO) -o $@
-API := travel.cpp link_events.cpp link_events.h dashboard.cpp dashboard.h api.cpp api.h voidouts.h pins.h handover.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
+API := travel.cpp link_events.cpp link_events.h dashboard.cpp dashboard.h dashboard_editor.h api.cpp api.h voidouts.h pins.h handover.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
 build/front-test: front_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) front_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/api-test: api_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
@@ -213,6 +213,7 @@ $(eval $(call wtest,fight-test,build/fight-test,./build/fight-test))
 $(eval $(call wtest,presence-test,build/presence-test,./build/presence-test))
 $(eval $(call wtest,test-dashboard,build/openstrand-server,python3 -B test_dashboard.py build/openstrand-server))
 $(eval $(call wtest,dashboard-ui,,@if command -v node >/dev/null 2>&1; then node test_dashboard_ui.js; else echo "node not found: dashboard page logic check skipped"; fi))
+$(eval $(call wtest,job-editor,build/job_editor_vectors.json,@if command -v node >/dev/null 2>&1; then node test_job_editor.js build/job_editor_vectors.json; else echo "node not found: the job editor's page logic check skipped"; fi))
 $(eval $(call wtest,link-events-test,build/link-events-test,./build/link-events-test))
 $(eval $(call wtest,link-signals-test,build/link-signals-test,./build/link-signals-test))
 $(eval $(call wtest,test-server,build/openstrand-server,python3 -B test_server.py build/openstrand-server))
@@ -360,3 +361,16 @@ hostile-test: build/jobs-test build/broadcast-test
 	python3 -B ../mod/mutants.py --sources "$(JOBS_TEST_SOURCES)" --prefix build/mutant-hostile-jobs- JOB_HOSTILE_POLICY JOB_HOSTILE_ALONE JOB_SCORE_BOUNDS JOB_HOSTILE_RULES
 	python3 -B ../mod/mutants.py --sources "broadcast_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp" --prefix build/mutant-hostile-relay- RELAY_HOSTILE_POLICY RELAY_HOSTILE_RATE RELAY_HOSTILE_CONVOY RELAY_HOSTILE_REACH RELAY_HOSTILE_FRIENDS RELAY_HOSTILE_ACTION
 .PHONY: hostile-test
+
+# The web job editor of the dashboard (dashboard_editor.h, ../docs/reference/features/jobs.md "The web job editor"): the browser token
+# publishes a job (and does nothing else in the job API); the editor's JavaScript port of the job code is held to the answers of
+# the C++ code itself (job_vectors.cpp writes them for the cases of job_vectors.py), with its own mutants.
+build/job-vectors: job_vectors.cpp $(JOBS) json.h | build
+	$(CXX) $(FLAGS) job_vectors.cpp ../mod/jobs.cpp ../mod/route.cpp $(MONO) -o $@
+build/job_editor_vectors.json: build/job-vectors job_vectors.py
+	python3 -B job_vectors.py build/job-vectors $@
+job-editor-test: build/jobs-test build/job_editor_vectors.json
+	./build/jobs-test
+	@if command -v node >/dev/null 2>&1; then node test_job_editor.js build/job_editor_vectors.json; else echo "node not found: the job editor's page logic check skipped"; fi
+	python3 -B ../mod/mutants.py --sources "$(JOBS_TEST_SOURCES)" --prefix build/mutant-job-editor- JOB_DASH_ANY JOB_DASH_EXPIRED JOB_DASH_OFF JOB_DASH_POLICY && echo KILLED 4 job editor mutants
+.PHONY: job-editor-test
