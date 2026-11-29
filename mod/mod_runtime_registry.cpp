@@ -533,7 +533,19 @@ namespace mod_runtime {
                 std::ostringstream o;o<<"ENEMYLOOK key 0x"<<std::hex<<mk<<" "<<role<<" comp "<<c<<" bytes ";
                 for(size_t i=0x50;i<bytes.size();++i)o<<std::setw(2)<<std::setfill('0')<<unsigned(bytes[i]);o<<std::dec<<"\n";note(o.str().c_str());};
             for(const auto& [mk,m]:animMine)look(mk,m.b.entity,"mine");
-            for(const auto& [mk,p]:animPuppets)look(mk,p.entity,"puppet");}
+            for(const auto& [mk,p]:animPuppets)look(mk,p.entity,"puppet");
+            // ENEMYWPN: the weapon's active handler (comp+0x270, as an offset into comp), the weapon state's flags W+0x450, and
+            // the IK component's (vtable image+0x3dc97f8) right-arm mode +0x4d0, enables +0x664..+0x66b, +0xd68, quat +0x530.
+            auto wpn=[&](uint64_t mk,const AnimBind& b,const char* role){if(!b.weapon)return;
+                uint64_t h=0;uint32_t f=0;const uint64_t W=weaponState(b.weapon);sampler->read(b.weapon+0x270,&h,8);if(W)sampler->read(W+0x450,&f,4);
+                uint64_t ik=0;{uint32_t n=0;uint64_t list=0;if(sampler->read(b.entity+0x90,&n,4)&&n<=4096&&sampler->read(b.entity+0x98,&list,8))
+                    for(uint32_t i=0;i<n&&!ik;++i){uint64_t c=0,v=0;if(sampler->read(list+8*i,&c,8)&&c&&sampler->read(c,&v,8)&&v==sampler->base+0x3dc97f8)ik=c;}}
+                std::ostringstream o;o<<"ENEMYWPN key 0x"<<std::hex<<mk<<" "<<role<<" handler "<<(h?h-b.weapon:0)<<" wflags "<<f;
+                if(ik){uint32_t mode=0;uint8_t en[8]{};uint32_t d68=0;float qt[4]{};sampler->read(ik+0x4d0,&mode,4);sampler->read(ik+0x664,en,8);sampler->read(ik+0xd68,&d68,4);sampler->read(ik+0x530,qt,16);
+                    o<<" ik_mode "<<mode<<" ik_en";for(auto e:en)o<<" "<<unsigned(e);o<<" ik_d68 "<<d68<<std::dec<<std::setprecision(3)<<" ik_q "<<qt[0]<<" "<<qt[1]<<" "<<qt[2]<<" "<<qt[3];}
+                o<<"\n";note(o.str().c_str());};
+            for(const auto& [mk,m]:animMine)wpn(mk,m.b,"mine");
+            for(const auto& [mk,p]:animPuppets)wpn(mk,p,"puppet");}
         if((animSent||animHeardN)&&now>=animNoteAt){animNoteAt=now+10000;std::ostringstream o;
             o<<"ENEMYANIM mine "<<animMine.size()<<" puppets "<<animPuppets.size()<<" said "<<animSent<<" heard "<<animHeardN<<" refused "<<animRefused
              <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<"\n";note(o.str().c_str());}
