@@ -20,6 +20,7 @@ directory-test: build/protocol-test
 	python3 -B ../mod/mutants.py --sources "$(SOURCES)" --prefix build/mutant-directory- SIGN_NO_VERIFY SIGN_REPLAY SIGN_WINDOW DIRECTORY_UNSIGNED DIRECTORY_EXPIRY DIRECTORY_ANSWER DIRECTORY_ADDRESS DIRECTORY_RATE DIRECTORY_PUBLIC DIRECTORY_SCHEMA DIRECTORY_OWNER DIRECTORY_PLACE_REGION DIRECTORY_PLACE_VERSION DIRECTORY_PLACE_FULL DIRECTORY_PLACE_LEAST DIRECTORY_PLACE_TIE DIRECTORY_PLACE_HYSTERESIS DIRECTORY_PLACE_RESERVE DIRECTORY_PLACE_HOLD DIRECTORY_GROUP
 	@if command -v node >/dev/null 2>&1; then node test_site.js; else echo "node not found: directory site tests skipped"; fi
 socket-test: build/openstrand-directory
+	$(MAKE) -C ../world build/openstrand-server   # the server under test, never a stale one
 	python3 -B test_socket.py build/openstrand-directory ../world/build/openstrand-server
 	python3 -B test_region.py build/openstrand-directory ../world/build/openstrand-server
 test: directory-test socket-test
