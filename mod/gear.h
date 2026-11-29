@@ -44,8 +44,8 @@ struct Node {
 // The porter's boots entity (live 2026-11-28, build 13300582): a plain Entity made by the porter's inventory component
 // (DSPlayerInventoryComponent at porter+54c8, vtable 3d81a88) at inv+4d80, a direct child of the porter with NO helper
 // mover; the component of the boots (vtable 3d831f0) is at inv+4d88 and its owner (+48) is that entity. The porter's
-// own `235d320` dresses it with the body variant's boots. It is not copied as gear: a copy is posed by nothing and never
-// drawn (live 2026-11-29); a made body wears the boots' art parts itself (double.h, nativeBoots), read from this entity.
+// own `235d320` dresses it with the body variant's boots. It is not gear (no helper, so the plan leaves it alone): every
+// made body gets a copy of it of its own (double.h, Boots), whatever the gear setting.
 constexpr uint64_t PorterInventory=0x54c8,InventoryBoots=0x4d80,InventoryBootsComponent=0x4d88,ParentOffset=0x70,ComponentOwner=0x48;
 constexpr uint64_t InventoryVtable=0x3d81a88,BootsComponentVtable=0x3d831f0;
 // The boots entity of that porter, 0 unless every link checks: the inventory's vtable, a plain Entity whose parent is

@@ -6,6 +6,7 @@
 // target transform of the double's FixedPositionMover, which otherwise puts the double back where it rests every
 // frame (game_offsets.md). Everything it changes is restored on release.
 #include "puppet.h"
+#include <array>
 #include <functional>
 #include <cmath>
 #include <optional>
@@ -188,59 +189,44 @@ struct ArtPartsSwapPlan {
 // wears art parts of its own, and the body does not wear those already.
 ArtPartsSwapPlan planArtPartsSwap(const discovery::Sampler&,uint64_t body,uint64_t resident,uint64_t artPartsVtable);
 // The porter's boots on a made body (game_offsets.md, "Boots on a made body"). The game keeps the feet out of the body's
-// art parts: the porter's inventory makes a separate boots entity, a child of the porter, which the body-variant state
-// machine dresses with the variant's boots (`BootsSkinnedModelResource` +30). That entity is posed by the porter's
-// animation through an ExternalAnimationComponent the porter alone binds, so a copy of it on a body is never drawn (live
-// 2026-11-29). Instead the body gets one more ArtPartsData of its own, built from the boots' art-parts resource with the
-// game's AddComponentFromResource (234ae90: entity, resource, replace = false), as ApplyArtPartsVariation adds a set:
-// its parts go onto the body's own model and skeleton. Nothing is removed (a plain component removal of a drawn set hung
-// the game, "Who dresses the resident double").
-struct BootsPlan {
-    uint64_t wanted=0;     // the boots' art-parts resource to add; 0 = nothing to do now
-    bool worn=false;       // the body already has an ArtPartsData of its own built from it
-    std::string refusal;   // why wanted is 0 (empty when worn)
+// art parts: the porter's inventory makes a boots entity (gear::bootsEntity), hangs it on the porter without a helper
+// (235e990 with true) and sets it up (art-parts shader variable 0x42a726aa = 1.0, render-node flags, BootsRenderBits).
+// The entity's DSPlayerBootsComponent (vtable 3d831f0) poses the boots from its PARENT's model by bone name
+// (MsgModifyAnimatedPose, 27c4880), glues the entity to the parent (update 27d2270) and enables the boots parts from its
+// state bytes +68 (kind), +69 and +6a (each foot), which the porter's equipment writes. A copy made from the entity's
+// resource has them zero and shows no part (live 2026-11-30: copy 00 00 00, all 32 parts off; porter 03 04 04, two on).
+// Parts added to the body's own model instead skin to the wrong skeleton (the boots set has a Skeleton of its own) and
+// were not drawn either. So each made body gets a copy of the porter's boots entity, hung on the body the inventory's
+// way, whose state bytes are kept equal to the porter's, shown and hidden with the body, and re-dressed (235d320) when
+// the porter's boots set changes. Removed with the body.
+constexpr uint64_t BootsStatesOffset=0x68;constexpr unsigned BootsStateBytes=3;
+using BootsStates=std::array<uint8_t,BootsStateBytes>;
+struct BootsApi {
+    std::function<uint64_t(uint64_t porter)> source;                       // the porter's boots entity, 0 when none
+    std::function<uint64_t(uint64_t source,uint64_t body)> make;           // a copy hung on the body and set up; 0 refused
+    std::function<bool(uint64_t copy)> alive;                              // still the copy we made
+    std::function<void(uint64_t copy)> remove;                             // the game's queued removal
+    std::function<void(uint64_t copy,bool on)> visible;
+    std::function<std::optional<bool>(uint64_t body)> shown;               // is the body visible; nothing: unreadable
+    std::function<std::optional<BootsStates>(uint64_t entity)> states;     // the boots component's +68..+6a
+    std::function<bool(uint64_t copy,const BootsStates&)> setStates;
+    std::function<uint64_t(uint64_t entity)> wears;                        // the entity's primary art-parts resource, 0 none
+    std::function<void(uint64_t copy,uint64_t resource)> dress;            // 235d320(copy, resource, true)
 };
-// Reads only. `source` is the porter's boots entity (gear::bootsEntity); it must wear art parts of its own (its primary
-// ArtPartsData). Refused when the body's components are unreadable, it has no model or primary ArtPartsData of its own
-// (an undressed body), it is being removed (entity +88 bit 31, which AddComponentFromResource refuses too) or it already
-// holds MaxBodyArtParts sets.
-constexpr unsigned MaxBodyArtParts=2;
-constexpr uint64_t EntityFlagsOffset=0x88,EntityRemovingBit=1ull<<31;
-BootsPlan planBoots(const discovery::Sampler&,uint64_t body,uint64_t source,uint64_t artPartsVtable);
-// Plan, one call of add(body, wanted), then read back: true when the body wears the boots (already, or now).
-bool wearBoots(const discovery::Sampler&,uint64_t body,uint64_t source,uint64_t artPartsVtable,
-               const std::function<void(uint64_t body,uint64_t resource)>& add,const std::function<void(const std::string&)>& note);
-// The boots set as added shows every boots part at once and draws nothing (live 2026-11-30: 32 parts, all enabled; the
-// porter's boots set has parts 0 and 1 enabled). The porter's DSPlayerBootsComponent picks the parts each foot wears
-// (its update 27d2270, by part name) and, on MsgArtPartsChanged (27babc0), sets the art-parts shader variable
-// BootsShaderVariable (0x42a726aa) to 1.0 on the set's ArtPartsShaderVariableComponent (22b03c0 finds or makes it on the
-// entity; the set links it at +f0, the component the set at +80; 22bd420 sets it). The body's boots set follows the
-// porter's: each part's enabled request (part +2c bit 0) is made the porter's with the part toggle 22b8fe0 (only parts
-// that differ), and the shader variable is set once.
-constexpr uint32_t BootsShaderVariable=0x42a726aa;
-constexpr uint64_t ArtPartsCount=0x100,ArtPartsArray=0x108,PartState=0x2c,ArtPartsShaderVariables=0xf0,ShaderVariablesArtParts=0x80;
-constexpr unsigned MaxBootParts=256;
-struct BootParts {
-    uint64_t body=0,porter=0;                        // the body's boots set and the porter's (both from the same resource)
-    std::vector<std::pair<uint64_t,bool>> toggles;   // body parts whose enabled request differs from the porter's, and the porter's
-    bool shaded=false;                               // the body's set has its shader-variable component (+f0)
-    std::string refusal;                             // why body or porter is 0
+// One made body's boots. tick: true when the body has its copy and the copy's states are the porter's.
+class Boots {
+public:
+    static constexpr unsigned MaxDresses=6;   // per copy: a porter changing boots that often is not followed further
+    Boots(BootsApi api,std::function<void(const std::string&)> log):api_(std::move(api)),log_(std::move(log)){}
+    bool tick(uint64_t body,uint64_t porter);
+    void drop();   // the copy removed now (the body is about to be removed)
+    uint64_t copy() const {return copy_;}
+private:
+    BootsApi api_;std::function<void(const std::string&)> log_;
+    uint64_t copy_=0,body_=0;bool shown_=false;unsigned dresses_=0;std::optional<BootsStates> told_;
 };
-// Reads only. Refused when either set is missing, unreadable, or their part counts differ.
-BootParts planBootParts(const discovery::Sampler&,uint64_t body,uint64_t source,uint64_t artPartsVtable);
-struct BootsCalls {
-    std::function<void(uint64_t body,uint64_t resource)> add;                      // AddComponentFromResource, replace off
-    std::function<void(uint64_t part,bool on,uint64_t body,uint64_t set)> toggle;  // the part toggle on the body's boots set
-    std::function<bool(uint64_t body,uint64_t set)> shade;                         // shader variable on the set; true when set
-};
-// wearBoots, then the body's boots set made like the porter's (parts, shader variable). True when the body wears the
-// boots and every part matches. Rows only on a change or a new refusal (the caller says a refusal once per body).
-bool followBoots(const discovery::Sampler&,uint64_t body,uint64_t source,uint64_t artPartsVtable,const BootsCalls&,
-                 const std::function<void(const std::string&)>& note);
-// The game's AddComponentFromResource (234ae90), part toggle (22b8fe0), shader-variable component (22b03c0) and setter
-// (22bd420), first bytes checked (throws when they differ); game thread. Takes the body and the porter's boots entity.
-// Each refusal is said once per body.
-std::function<bool(uint64_t body,uint64_t source)> nativeBoots(discovery::Sampler&,std::function<void(const std::string&)> note={});
+// The native BootsApi (signature-checked calls; throws when one differs). `note` gets the rows.
+BootsApi nativeBootsApi(discovery::Sampler&);
 // Reads only: the entity the streaming control dresses as the double, 269c560(*global): the reference at +30 minus 0x20
 // (global = image + 7be79b0). 0 when unreadable or empty. The 0x40 report compares it with the double the mod found.
 constexpr uint64_t StreamingDoubleGlobal=0x7be79b0,StreamingDoubleRef=0x30;
@@ -272,10 +258,12 @@ struct OwnBodyApi {
     // Optional: something to dress a body from (the porter or the resident double wears more than one part). When the
     // wait for `ready` runs out and this is false, no body is made: it could not be dressed and would be removed at once.
     std::function<bool(uint64_t porter)> dressable;
-    // Optional: give the body the porter's boots and keep them like his (nativeBoots below). True while the body wears
-    // them as he does; false while it cannot yet (his boots are not dressed) or was refused. Called after a body is
-    // dressed, then every BootsEveryTicks for the body's life; before the first true at most MaxBootsTries times.
+    // Optional: give the body the porter's boots and keep them like his (Boots below). True while the body wears them as
+    // he does; false while it cannot yet or was refused. Called after a body is made, then every BootsEveryTicks until
+    // the first true (at most MaxBootsTries times), then every tick for the body's life. dropBoots: the body is about to
+    // be removed by the mod.
     std::function<bool(uint64_t body,uint64_t porter)> boots;
+    std::function<void(uint64_t body)> dropBoots;
 };
 class OwnBody {
 public:

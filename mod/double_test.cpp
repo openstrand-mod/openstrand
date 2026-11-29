@@ -279,107 +279,81 @@ void inPlaceSwap(){
     CHECK(parseOwnCommand("own80 S1\n"," S1\n")==DressArtPartsInPlace);CHECK(parseOwnCommand("ownc0 S1\n"," S1\n")==(DressArtPartsInPlace|DressReport));
     CHECK(parseOwnCommand("own S1\n"," S1\n")==DressArtPartsInPlace);   // the default own dress is the in-place swap
 }
-// The porter's boots on a made body (planBoots, wearBoots): one more ArtPartsData of the body's own, built from the
-// boots entity's art-parts resource; never a second time, never on an undressed or dying body, at most MaxBodyArtParts.
+// The porter's boots on a made body (Boots): a copy of his boots entity hung on the body, its boots states kept equal to
+// his, shown with the body, dressed like his boots, removed with the body only when the mod removes it.
+struct BootsWorld {
+    uint64_t source=0x5000,next=0x7000;std::map<uint64_t,BootsStates> states;std::map<uint64_t,uint64_t> wears,parentOf;
+    std::map<uint64_t,bool> visible,alive;bool shownBody=false,refuse=false,stuckStates=false;unsigned makes=0,removes=0,dresses=0,sets=0,shows=0;
+    std::vector<std::string> rows;
+    BootsWorld(){states[source]={3,4,4};wears[source]=0x900;}
+    BootsApi api(){BootsApi a;
+        a.source=[this](uint64_t porter){CHECK(porter==0x100);return source;};
+        a.make=[this](uint64_t src,uint64_t body){CHECK(src==source);++makes;if(refuse)return uint64_t(0);uint64_t e=next;next+=0x100;
+            alive[e]=true;states[e]={0,0,0};wears[e]=0x900;parentOf[e]=body;visible[e]=true;return e;};
+        a.alive=[this](uint64_t e){return alive.count(e)&&alive[e];};
+        a.remove=[this](uint64_t e){CHECK(alive[e]);alive[e]=false;++removes;};
+        a.visible=[this](uint64_t e,bool on){CHECK(alive[e]);visible[e]=on;++shows;};
+        a.shown=[this](uint64_t){return std::optional<bool>{shownBody};};
+        a.states=[this](uint64_t e){if(!states.count(e))return std::optional<BootsStates>{};return std::optional<BootsStates>{states[e]};};
+        a.setStates=[this](uint64_t e,const BootsStates& st){CHECK(alive[e]);++sets;if(!stuckStates)states[e]=st;return true;};
+        a.wears=[this](uint64_t e){return wears.count(e)?wears[e]:uint64_t(0);};
+        a.dress=[this](uint64_t e,uint64_t r){CHECK(alive[e]);++dresses;wears[e]=r;};
+        return a;}
+    Boots make(){return Boots(api(),[this](const std::string& r){rows.push_back(r);});}
+    bool said(const char* text) const {for(auto& r:rows)if(r.find(text)!=std::string::npos)return true;return false;}
+};
 void bootsOnBody(){
-    auto boots=[](Wardrobe& w){w.artParts(0xe300,0xe000,0xe400,3,0xe600);w.f.put<uint64_t>(0xe000+0x180,w.B+0xe300);};
-    auto engine=[](Wardrobe& w,unsigned& calls){return [&w,&calls](uint64_t b,uint64_t r){CHECK(b==w.B+0xb000&&r==w.B+0xe400);++calls;
-        w.artParts(0xb700,0xb000,0xe400,3,0xe600);w.list(0xb000,0xb800,{0xb100,0xb300,0xb700});};};
-    {Wardrobe w;boots(w);auto s=w.f.sampler();
-     auto p=planBoots(s,w.B+0xb000,w.B+0xe000,w.art);CHECK(p.wanted==w.B+0xe400&&!p.worn);
-     unsigned calls=0;std::vector<std::string> rows;
-     CHECK(wearBoots(s,w.B+0xb000,w.B+0xe000,w.art,engine(w,calls),[&](const std::string& r){rows.push_back(r);})&&calls==1);
-     CHECK(!rows.empty()&&rows.back().find("are on the body")!=std::string::npos);
-     auto t=w.f.sampler();CHECK(planBoots(t,w.B+0xb000,w.B+0xe000,w.art).worn);
-     CHECK(dressedLike(t,w.B+0xb000,w.art,w.B+0xb400)==false);   // two sets now: the body's own and the boots
-     // Worn already: true, nothing called again.
-     CHECK(wearBoots(t,w.B+0xb000,w.B+0xe000,w.art,engine(w,calls),nullptr)&&calls==1);}
-    // The porter's boots not dressed yet (no ArtPartsData, or one that is not its own): refused, nothing called.
-    {Wardrobe w;auto s=w.f.sampler();unsigned calls=0;std::vector<std::string> rows;
-     CHECK(!wearBoots(s,w.B+0xb000,w.B+0xe000,w.art,engine(w,calls),[&](const std::string& r){rows.push_back(r);})&&calls==0);
-     CHECK(!rows.empty()&&rows.back().find("not dressed yet")!=std::string::npos);}
-    {Wardrobe w;boots(w);w.f.put<uint64_t>(0xe300+0x48,w.B+0xb000);auto s=w.f.sampler();CHECK(!planBoots(s,w.B+0xb000,w.B+0xe000,w.art).wanted);}
-    // A body being removed (entity +88 bit 31): refused.
-    {Wardrobe w;boots(w);w.f.put<uint64_t>(0xb000+0x88,EntityRemovingBit|0x2);auto s=w.f.sampler();
-     auto p=planBoots(s,w.B+0xb000,w.B+0xe000,w.art);CHECK(!p.wanted&&p.refusal.find("removed")!=std::string::npos);}
-    // An undressed body (no primary ArtPartsData or no model of its own): refused.
-    {Wardrobe w;boots(w);w.f.put<uint64_t>(0xb000+0x180,0);auto s=w.f.sampler();CHECK(!planBoots(s,w.B+0xb000,w.B+0xe000,w.art).wanted);}
-    {Wardrobe w;boots(w);w.f.put<uint64_t>(0xb000+0xb8,0);auto s=w.f.sampler();CHECK(!planBoots(s,w.B+0xb000,w.B+0xe000,w.art).wanted);}
-    // A body that holds MaxBodyArtParts sets of other resources already: refused (sets never pile up).
-    {Wardrobe w;boots(w);w.artParts(0xb700,0xb000,0xa400,52,0xa600);w.list(0xb000,0xb800,{0xb100,0xb300,0xb700});auto s=w.f.sampler();
-     auto p=planBoots(s,w.B+0xb000,w.B+0xe000,w.art);CHECK(!p.wanted&&!p.worn&&p.refusal.find("sets already")!=std::string::npos);}
-    // An engine that adds nothing is not reported as done.
-    {Wardrobe w;boots(w);auto s=w.f.sampler();unsigned calls=0;std::vector<std::string> rows;
-     CHECK(!wearBoots(s,w.B+0xb000,w.B+0xe000,w.art,[&](uint64_t,uint64_t){++calls;},[&](const std::string& r){rows.push_back(r);})&&calls==1);
-     CHECK(!rows.empty()&&rows.back().find("does not hold")!=std::string::npos);}
-    // No source, or the body itself: refused.
-    {Wardrobe w;boots(w);auto s=w.f.sampler();CHECK(!planBoots(s,w.B+0xb000,0,w.art).wanted&&!planBoots(s,w.B+0xb000,w.B+0xb000,w.art).wanted&&!planBoots(s,0,w.B+0xe000,w.art).wanted);}
-    // OwnBody: tried as soon as the body is made, then every BootsEveryTicks until it works, then never again; a new body
-    // starts over; a body that never gets them is given up after MaxBootsTries, said once.
-    {uint64_t made=0;unsigned creates=0;auto ok=std::make_shared<bool>(false);std::vector<uint64_t> asked;
+    {BootsWorld w;auto b=w.make();
+     CHECK(b.tick(0x9000,0x100));uint64_t c=b.copy();
+     CHECK(c&&w.makes==1&&w.parentOf[c]==0x9000&&w.states[c]==(BootsStates{3,4,4})&&!w.visible[c]&&w.dresses==0);   // hidden like the parked body
+     CHECK(w.said("is on the body")&&w.said("states (3 4 4)"));
+     auto sets=w.sets;CHECK(b.tick(0x9000,0x100)&&w.makes==1&&w.sets==sets);                                         // nothing more to do
+     w.shownBody=true;CHECK(b.tick(0x9000,0x100)&&w.visible[c]);                                                     // shown with the body
+     w.shownBody=false;CHECK(b.tick(0x9000,0x100)&&!w.visible[c]);
+     auto shows=w.shows;for(unsigned i=0;i<5;++i)b.tick(0x9000,0x100);CHECK(w.shows==shows);                          // only on a change
+     // The porter's boots wear out (other states): followed; said again only for new states.
+     w.states[w.source]={3,1,4};CHECK(b.tick(0x9000,0x100)&&w.states[c]==(BootsStates{3,1,4})&&w.said("states (3 1 4)"));
+     // The porter's boots set changes: the copy is dressed like it, once, at most MaxDresses times.
+     w.wears[w.source]=0x980;CHECK(b.tick(0x9000,0x100)&&w.wears[c]==0x980&&w.dresses==1);CHECK(b.tick(0x9000,0x100)&&w.dresses==1);
+     for(unsigned i=0;i<Boots::MaxDresses+3;++i){w.wears[w.source]=0xa00+i;b.tick(0x9000,0x100);}CHECK(w.dresses==Boots::MaxDresses);
+     // The mod removes the body: the copy goes first.
+     b.drop();CHECK(!w.alive[c]&&w.removes==1&&b.copy()==0);}
+    // Another body (the old one went with its world): the old copy is forgotten, not removed; the new body gets its own.
+    {BootsWorld w;auto b=w.make();b.tick(0x9000,0x100);uint64_t c=b.copy();
+     CHECK(b.tick(0x9100,0x100)&&b.copy()!=c&&w.removes==0&&w.parentOf[b.copy()]==0x9100);}
+    // The copy disappears (the game removed it): a new one is made.
+    {BootsWorld w;auto b=w.make();b.tick(0x9000,0x100);uint64_t c=b.copy();w.alive[c]=false;
+     CHECK(b.tick(0x9000,0x100)&&b.copy()!=c&&w.makes==2&&w.said("the copy is gone"));}
+    // No boots on the porter, or the copy refused: false, nothing kept.
+    {BootsWorld w;w.source=0;auto b=w.make();CHECK(!b.tick(0x9000,0x100)&&w.makes==0);}
+    {BootsWorld w;w.refuse=true;auto b=w.make();CHECK(!b.tick(0x9000,0x100)&&b.copy()==0&&w.said("refused"));}
+    // States that do not take: not done.
+    {BootsWorld w;w.stuckStates=true;auto b=w.make();CHECK(!b.tick(0x9000,0x100));}
+    // No body: nothing.
+    {BootsWorld w;auto b=w.make();CHECK(!b.tick(0,0x100)&&w.makes==0);}
+    // OwnBody: tried as soon as the body is made, then every BootsEveryTicks until it works, then every tick; a new body
+    // starts over; a body that never gets them is given up after MaxBootsTries, said once; dropBoots before the mod removes it.
+    {uint64_t made=0;unsigned creates=0,drops=0;auto ok=std::make_shared<bool>(false);std::vector<uint64_t> asked;
      OwnBodyApi api;api.resource=[](uint64_t){return uint64_t(0x500);};api.create=[&](uint64_t,const Transform&){return made=0x9000+ ++creates;};
-     api.alive=[&](uint64_t b){return b==made;};api.park=[](uint64_t){};api.remove=[](uint64_t){};api.dress=[](uint64_t){return true;};
+     api.alive=[&](uint64_t b){return b==made;};api.park=[](uint64_t){};api.remove=[&](uint64_t b){CHECK(drops&&b==made);made=0;};api.dress=[](uint64_t){return true;};
      api.boots=[&,ok](uint64_t b,uint64_t porter){CHECK(b==made&&porter==0x100);asked.push_back(b);return *ok;};
+     api.dropBoots=[&](uint64_t b){CHECK(b==made);++drops;};
      std::vector<std::string> rows;OwnBody o(api,[&](const std::string& r){rows.push_back(r);});
      Anchor porter;porter.entity=0x100;porter.pose.available=porter.pose.coherent=true;porter.pose.rotation={1,0,0,0,1,0,0,0,1};
      CHECK(o.tick(porter)==0x9001&&asked.size()==1);
      for(unsigned i=0;i+1<OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==1);
      o.tick(porter);CHECK(asked.size()==2);
      *ok=true;for(unsigned i=0;i<OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==3);
-     for(unsigned i=0;i<5*OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==8);   // worn: kept like his, once a second
-     *ok=false;for(unsigned i=0;i<(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks;++i)o.tick(porter);   // a worn body is never given up
-     CHECK(asked.size()==8+OwnBody::MaxBootsTries+3);*ok=true;asked.resize(3);
-     *ok=false;made=0;CHECK(o.tick(porter)==0x9002&&asked.size()==4&&asked.back()==0x9002);     // lost: the new body is asked at once
+     for(unsigned i=0;i<10;++i)o.tick(porter);CHECK(asked.size()==13);                                // on: followed every tick
+     *ok=false;for(unsigned i=0;i<(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks;++i)o.tick(porter);  // a booted body is never given up
+     CHECK(asked.size()==13+(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks);
+     made=0;asked.clear();CHECK(o.tick(porter)==0x9002&&asked.size()==1);                              // lost: the new body is asked at once
      for(unsigned i=0;i<(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks;++i)o.tick(porter);
-     CHECK(asked.size()==3+OwnBody::MaxBootsTries);
+     CHECK(asked.size()==OwnBody::MaxBootsTries);
      unsigned gave=0;for(auto& r:rows)gave+=r.find("given up")!=std::string::npos;CHECK(gave==1);
-     for(unsigned i=0;i<5*OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==3+OwnBody::MaxBootsTries);   // given up: not asked
+     o.remove();CHECK(drops==1&&made==0);
      // Without the hook nothing changes.
-     OwnBodyApi bare=api;bare.boots=nullptr;OwnBody n(bare,[](const std::string&){});made=0;CHECK(n.tick(porter)!=0);}
-}
-// The body's boots set made like the porter's (planBootParts, followBoots): only differing parts toggled, to the
-// porter's state; the shader variable set once; sets of different sizes refused.
-void bootsFollow(){
-    struct Feet {
-        Wardrobe w;unsigned adds=0,toggles=0,shades=0;bool shadeOk=true,stuck=false;
-        std::vector<uint8_t> his{0x0f,0x0f,0x0c,0x0c};
-        Feet(){
-            w.artParts(0xe300,0xe000,0xe400,4,0xe600);w.f.put<uint64_t>(0xe000+0x180,w.B+0xe300);
-            for(unsigned i=0;i<his.size();++i){w.f.put<uint64_t>(0xe600+8*i,w.B+0xe700+0x40*i);w.f.data[0xe700+0x40*i+0x2c]=his[i];}
-        }
-        uint64_t part(unsigned i){return w.B+0xc700+0x40*i;}
-        BootsCalls calls(){BootsCalls c;
-            c.add=[this](uint64_t b,uint64_t r){CHECK(b==w.B+0xb000&&r==w.B+0xe400);++adds;
-                w.artParts(0xc400,0xb000,0xe400,4,0xc600);w.list(0xb000,0xb800,{0xb100,0xb300,0xc400});
-                for(unsigned i=0;i<4;++i){w.f.put<uint64_t>(0xc600+8*i,part(i));w.f.data[0xc700+0x40*i+0x2c]=0x0f;}};
-            c.toggle=[this](uint64_t p,bool on,uint64_t b,uint64_t set){CHECK(b==w.B+0xb000&&set==w.B+0xc400);++toggles;
-                if(!stuck){auto& st=w.f.data[p-w.B+0x2c];st=on?(st|1):(st&~1);}};
-            c.shade=[this](uint64_t b,uint64_t set){CHECK(b==w.B+0xb000&&set==w.B+0xc400);++shades;if(shadeOk)w.f.put<uint64_t>(0xc400+0xf0,w.B+0xbf00);return shadeOk;};
-            return c;}
-        bool follow(std::vector<std::string>* rows=nullptr){auto s=w.f.sampler();
-            return followBoots(s,w.B+0xb000,w.B+0xe000,w.art,calls(),[&](const std::string& r){if(rows)rows->push_back(r);});}
-        uint8_t state(unsigned i){return w.f.data[0xc700+0x40*i+0x2c];}
-    };
-    {Feet f;std::vector<std::string> rows;
-     CHECK(f.follow(&rows)&&f.adds==1&&f.toggles==2&&f.shades==1);
-     CHECK((f.state(0)&1)&&(f.state(1)&1)&&!(f.state(2)&1)&&!(f.state(3)&1));
-     bool parts=false,shade=false;for(auto& r:rows){parts|=r.find("2 parts made like")!=std::string::npos;shade|=r.find("shader variable set")!=std::string::npos;}CHECK(parts&&shade);
-     // Matching: nothing more is called, nothing said.
-     rows.clear();CHECK(f.follow(&rows)&&f.adds==1&&f.toggles==2&&f.shades==1&&rows.empty());
-     // The porter changes boots (part 2 on, part 0 off): only those two follow.
-     f.w.f.data[0xe700+0x2c]=0x0c;f.w.f.data[0xe780+0x2c]=0x0f;
-     CHECK(f.follow()&&f.toggles==4&&!(f.state(0)&1)&&(f.state(2)&1)&&(f.state(1)&1));}
-    // Only the enabled-request bit counts: other state bits differing toggle nothing.
-    {Feet f;f.follow();f.w.f.data[0xe700+0x2c]=0x0d;unsigned t=f.toggles;CHECK(f.follow()&&f.toggles==t);}
-    // A toggle that does not take: not done (tried again next time).
-    {Feet f;f.stuck=true;CHECK(!f.follow()&&f.toggles==2);}
-    // The shader variable refused: the parts still follow, the result is not done.
-    {Feet f;f.shadeOk=false;CHECK(!f.follow()&&f.toggles==2&&f.shades==1);}
-    // Sets of different part counts: refused, nothing toggled.
-    {Feet f;f.follow();f.w.f.put<uint32_t>(0xe300+0x100,3);auto s=f.w.f.sampler();
-     auto p=planBootParts(s,f.w.B+0xb000,f.w.B+0xe000,f.w.art);CHECK(!p.body&&p.refusal.find("differ")!=std::string::npos);}
-    // No boots set on the body: planBootParts refuses.
-    {Feet f;auto s=f.w.f.sampler();CHECK(!planBootParts(s,f.w.B+0xb000,f.w.B+0xe000,f.w.art).body);}
+     OwnBodyApi bare=api;bare.boots=nullptr;bare.dropBoots=nullptr;bare.remove=[](uint64_t){};OwnBody n(bare,[](const std::string&){});CHECK(n.tick(porter)!=0);}
 }
 void modelSwap(){
     {Wardrobe w;auto s=w.f.sampler();
@@ -606,7 +580,7 @@ void resumeGraceTest(){
 }
 int main(){
     triggerLiveness();
-    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();bootsOnBody();bootsFollow();bodyReport();resumeGraceTest();
+    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();bootsOnBody();bodyReport();resumeGraceTest();
     try{transient();}catch(const std::exception& e){std::fprintf(stderr,"double oracle: transient threw %s\n",e.what());++failures;}
     hold();busy();yields(true);yields(false);identity();unconfirmed();tree();ownParts();conversion();
     if(!failures)std::puts("double borrow, yield, release and pointer-path checks passed");
