@@ -127,7 +127,7 @@ Reply request(const Endpoint& e,const Request& r){
     bool ok=send(s,out+"\r\n"+r.body,deadline)&&message(s,first,headers,body,MaxBody,deadline);close(s);
     if(!ok||!headers.count("content-length"))return failure;
     std::istringstream line(first);std::string version;int status=0;line>>version>>status;
-    if(version!="HTTP/1.1"||status<100||status>599)return failure;
+    if((version!="HTTP/1.1"&&version!="HTTP/1.0")||status<100||status>599)return failure;   // a proxy in front of the directory may answer 1.0
     return {status,body};
 }
 }

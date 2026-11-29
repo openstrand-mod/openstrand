@@ -84,7 +84,10 @@ def main():
                     '--directory-url', f'http://127.0.0.1:{proxy_port}', '--directory-key', str(key),
                     '--directory-address', '127.0.0.1', '--directory-region', 'Test', '--directory-version', 'test-build']
                 processes.append(subprocess.Popen(args, stdout=output, stderr=output))
-                wait_for(lambda: captured)
+                try:
+                    wait_for(lambda: captured)
+                except AssertionError:
+                    raise AssertionError('no heartbeat reached the directory; process output:\n' + log.read_text())
                 body, headers, status = captured[0]
                 assert status == 200, log.read_text()
                 rows = json.loads(call(directory_port, '/v1/servers')[1])['servers']
