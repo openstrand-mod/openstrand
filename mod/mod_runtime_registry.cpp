@@ -524,8 +524,26 @@ namespace mod_runtime {
             if(v<0){const size_t back=size_t(-v);return back<=live.size()?live[live.size()-back]:0;}return uint32_t(v);};
         AnimCopy n;n.src=keyOf(a);n.dst=keyOf(b);
         if(!c.empty()&&c.find_first_not_of("-.0123456789")==std::string::npos)n.offset=std::strtod(c.c_str(),nullptr);
+        {std::string d;in>>d;n.placeOnly=(d=="place"||c=="place");}
         if(!n.src||!n.dst||n.src==n.dst){say("usage: animcopy SRC DST [OFFSET_M] | animcopy off (registry group keys; -1 the newest live group, -2 the one before)");return;}
-        n.on=true;animCopy=n;say("on: group "+std::to_string(n.src)+" -> group "+std::to_string(n.dst)+" offset "+std::to_string(n.offset)+" m");}
+        n.on=true;animCopy=n;say("on: group "+std::to_string(n.src)+" -> group "+std::to_string(n.dst)+" offset "+std::to_string(n.offset)+" m"+(n.placeOnly?" (place only: no controls copied)":""));}
+    std::optional<std::pair<double,double>> Runtime::poseDiff(uint64_t e1,uint64_t e2){
+        auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
+        struct P{uint64_t joints=0;int32_t n=0;};
+        auto rec=[&](uint64_t e)->std::optional<P>{uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
+            if(!q(e+0xb8,m)||!sampler->read(m+0x250,&k,4)||k<0||k>1||!q(m+0x190+0x70ull*uint64_t(k),sk)||!sampler->read(sk+0x20,&n,4)||n<=0||n>512||!q(m+0x1a0+0x70ull*uint64_t(k),b))return std::nullopt;
+            return P{b,n};};
+        const auto a=rec(e1),b=rec(e2);if(!a||!b||a->n!=b->n)return std::nullopt;
+        std::vector<float> x(size_t(a->n)*12),y(size_t(b->n)*12);
+        if(!sampler->read(a->joints,x.data(),x.size()*4)||!sampler->read(b->joints,y.data(),y.size()*4))return std::nullopt;
+        double sum=0,mx=0;unsigned used=0;
+        for(int32_t j=0;j<a->n;++j){const float* u=&x[size_t(j)*12];const float* v=&y[size_t(j)*12];
+            const double nu=std::sqrt(double(u[0])*u[0]+double(u[1])*u[1]+double(u[2])*u[2]+double(u[3])*u[3]),nv=std::sqrt(double(v[0])*v[0]+double(v[1])*v[1]+double(v[2])*v[2]+double(v[3])*v[3]);
+            if(!(nu>0.5&&nu<1.5&&nv>0.5&&nv<1.5))continue;
+            const double d=std::min(1.0,std::fabs((double(u[0])*v[0]+double(u[1])*v[1]+double(u[2])*v[2]+double(u[3])*v[3])/(nu*nv)));
+            const double ang=2*std::acos(d)*180/3.14159265358979;sum+=ang;mx=std::max(mx,ang);++used;}
+        if(!used)return std::nullopt;
+        return std::make_pair(sum/used,mx);}
     void Runtime::tickAnimCopy(uint64_t now,bool gameContext){
         namespace mt=mod::multitarget;namespace sr=mod::spawnreg;namespace sp=mod::spawners;
         auto& k=animCopy;if(!k.on||!gameContext||!sampler)return;
@@ -552,7 +570,7 @@ namespace mod_runtime {
         uint64_t ss=0,ds=0;if(!q(k.srcM+0x58,ss)||!q(k.dstM+0x58,ds)){++k.misses;return;}
         using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);
         auto setF=reinterpret_cast<SetFloatFn>(sampler->base+0x2397220);auto setB=reinterpret_cast<SetBoolFn>(sampler->base+0x23971e0);
-        for(size_t i=0;i<k.map.size();++i){const int j=k.map[i];if(j<0)continue;
+        for(size_t i=0;i<k.map.size()&&!k.placeOnly;++i){const int j=k.map[i];if(j<0)continue;
             uint32_t sv=0,dv=0;if(!sampler->read(ss+48ull*i+0x20,&sv,4)||!sampler->read(ds+48ull*uint64_t(j)+0x20,&dv,4))continue;
             // the type, learnt: raw 1 is a bool (a float 1.0 is 0x3f800000), any value other than 0/1 a float
             for(uint32_t v:{sv,dv}){if(v==1)k.type[i]=1;else if(v>1&&(v&0xffffff00u))k.type[i]=2;}
@@ -565,7 +583,10 @@ namespace mod_runtime {
         if(leashTeleport&&sampler->read(sa+sp::ActorLive,&live,1)&&live&&sampler->read(sa+sp::ActorPosition,p.position.data(),24)&&sampler->read(sa+0x40,p.rotation.data(),36)&&std::isfinite(p.position[0])){
             p.position[0]+=k.offset;if(leashTeleport(da,p))++k.places;else ++k.misses;}
         ++k.frames;
-        if(now>=k.lastNote+5000){k.lastNote=now;std::ostringstream o;o<<"ANIMCOPY "<<k.frames<<" frames, "<<k.sets<<" sets, "<<k.places<<" places, "<<k.misses<<" misses\n";note(o.str().c_str());}}
+        if(k.frames%15==0)if(const auto d=poseDiff(se,de)){k.diffSum+=d->first;k.diffMaxSum+=d->second;++k.diffN;}
+        if(now>=k.lastNote+1000){k.lastNote=now;std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ANIMCOPY "<<k.frames<<" frames, "<<k.sets<<" sets, "<<k.places<<" places, "<<k.misses<<" misses";
+            if(k.diffN)o<<", pose diff mean "<<k.diffSum/k.diffN<<" deg, max "<<k.diffMaxSum/k.diffN<<" deg over "<<k.diffN<<" samples";else o<<", pose diff unread";
+            o<<(k.placeOnly?" (place only)":"")<<"\n";note(o.str().c_str());k.diffSum=k.diffMaxSum=0;k.diffN=0;}}
     void Runtime::runPerceive(bool on,bool gameContext){
         namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
         const auto anchor=anchorNow();

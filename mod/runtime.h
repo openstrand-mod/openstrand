@@ -930,7 +930,14 @@ struct Runtime final:ds::Transport {
     // place moved OFFSET_M (default 6) along the world x axis, with SRC's heading. For a puppet animated only from its
     // authority's controls (research/multi-sam-authority.md, "A puppet animated from its authority").
     struct AnimCopy {bool on=false;uint32_t src=0,dst=0;double offset=6;uint64_t srcE=0,dstE=0,srcM=0,dstM=0;
-        std::vector<int> map;std::vector<int8_t> type;uint64_t frames=0,sets=0,places=0,misses=0,lastNote=0;std::string why;};
+        std::vector<int> map;std::vector<int8_t> type;uint64_t frames=0,sets=0,places=0,misses=0,lastNote=0;std::string why;
+        bool placeOnly=false;   // `place`: only the placement (the control: how different the poses are without the copy)
+        double diffSum=0,diffMaxSum=0;unsigned diffN=0;};
+    // The two members' skeleton poses (game_offsets.md, "final pose destination": model entity+0xb8, record k = model
+    // +0x250, skeleton +0x190+0x70k (joint count +0x20), local joints +0x1a0+0x70k, 0x30 bytes, quaternion first):
+    // the mean and largest angle (degrees) between their joint rotations; nullopt when either cannot be read or the
+    // skeletons differ in joint count.
+    std::optional<std::pair<double,double>> poseDiff(uint64_t e1,uint64_t e2);
     AnimCopy animCopy;
     void runAnimCopy(const std::string& args,bool gameContext);
     void tickAnimCopy(uint64_t now,bool gameContext);
