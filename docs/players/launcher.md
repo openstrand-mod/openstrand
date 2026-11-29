@@ -7,6 +7,7 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 - [First launch and keyboard controls](#first-launch-and-keyboard-controls)
 - [Using a controller](#using-a-controller)
 - [Joining a group server](#joining-a-group-server)
+- [Joining a public server](#joining-a-public-server)
 - [Managing your strand and who you see](#managing-your-strand-and-who-you-see)
 - [Hosting a group server](#hosting-a-group-server)
 - [Two-player lobby and solo play](#two-player-lobby-and-solo-play)
@@ -65,6 +66,23 @@ On servers with player keys (the Public preset), your launcher signs in with `pl
 `%LOCALAPPDATA%\OpenStrand\`. Keep `player.key` private and back it up separately if you play on public servers
 (**Back up** does not copy it); deleting it starts you as a new player there. Each sign-in ticket lasts 30 minutes
 until the game signs in, so always start the game from the launcher.
+
+## Joining a public server
+
+**Public servers** lists servers that opted in to a server directory, with the launcher's own ping to each. The
+launcher has no directory address built in: you need one from a directory operator.
+
+1. In **Play**, choose **Public servers**.
+2. Enter the directory address (`https://HOST`) and choose **Refresh**. The launcher remembers it (`directory` in
+   `launcher.ini`).
+3. The list shows each server's name, region, players and capacity, rules preset, version and ping, nearest first.
+   A server that did not answer the ping is listed last and cannot be joined, nor can a full one.
+4. Select a server and choose **Join selected server**. The steps after that are those of
+   [Joining a group server](#joining-a-group-server).
+
+The list is read when you choose **Refresh**, so players and ping are as of then. The directory's entries are reported
+by the servers themselves: read a server's rules before joining. Details:
+[Public servers list](../reference/features/public-servers-list.md).
 
 ## Managing your strand and who you see
 

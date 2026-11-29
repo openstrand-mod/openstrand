@@ -1,7 +1,7 @@
 # Server directory
 
 The opt-in directory service and server publisher, for contributors. It lists reachable OpenStrand servers for
-the static web page and the later launcher **Public servers** feature.
+the static web page and the launcher's **Public servers** list.
 
 `directory/` builds a separate `openstrand-directory` program. Servers send heartbeats signed with their existing
 owner identity key. The directory verifies the signature and freshness, then asks the advertised server to sign
@@ -13,8 +13,8 @@ address, region and deployed version. The key must match the server's configured
 every 60 s. Heartbeats publish name, region, rules preset, version, relay player count and connection details.
 
 The static page reads the same versioned JSON intended for the launcher, renders host strings as text and clears
-its list on fetch failure. It does not join servers. The launcher's own directory reader and ping remain the
-separate `public-servers-list` task. The directory verifies HTTP control, not UDP reachability or gameplay.
+its list on fetch failure. It does not join servers. The launcher's directory reader and ping are the
+[Public servers list](public-servers-list.md). The directory verifies HTTP control, not UDP reachability or gameplay.
 
 - [API reference](../server-directory.md): exact signing, callbacks, bounds and launcher list schema.
 - [Hosting guide](../../hosting/server-directory.md): running the service and publishing a listing.

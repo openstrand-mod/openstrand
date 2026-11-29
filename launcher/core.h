@@ -84,6 +84,9 @@ struct Session {
     bool newGroupFeatures=false;   // experimental group-play features; the player's choice, off by default
     bool serverFreeBuild=false;   // group play: the server's rule free_build (../mod/README.md, "Free build")
     bool serverVoice=false;       // group play: the server's rule voice (launcher/VOICE.md; launcher only, never mod.json)
+    // A server chosen from the public list (publiclist.h) rather than a group invite: the ports and the path prefix the
+    // directory lists for it, which the invite's slot arithmetic and the group key's "w<key>" prefix do not give.
+    struct Listed {bool on=false;unsigned port=0,relayPort=0;std::string prefix;} listed;
 };
 // The mod config's test_mode object: every switch at its default (U drops crates; stamina and blood kept full).
 inline constexpr const char* TestModeConfig=",\"test_mode\":{}";
@@ -117,6 +120,7 @@ Session groupJoin(const ci_invite&,int route,Session mine);
 // host's command line also turns the relay on, with the same key, and listens on every address; a joiner on the
 // host's own PC (one Steam account) signs in under a name made from its player id.
 unsigned worldPort(const Session&);
+unsigned relayPort(const Session&);   // the relay's UDP port: the server's own port, unless the public list says another
 std::string worldPrefix(const Session&);
 std::string worldAddress(const Session&);
 std::vector<std::string> worldArguments(const Session&,const std::string& dataFile);

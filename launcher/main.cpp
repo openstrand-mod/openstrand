@@ -16,6 +16,7 @@
 #include "jobs.h"
 #include "voice_wasapi_win.h"
 #include "update_win.h"
+#include "publiclist_win.h"
 #include "padnav_win.h"
 #include <algorithm>
 #include "portmap_win.h"
@@ -49,6 +50,12 @@ uint64_t playerNumber=0;                                // this player's number 
 std::string groupPolicy="friends";                      // the rules the host's launcher gives a new group world (settings)
 // Updates (update.h): the settings, the background job, what the last check found and the release on offer.
 update::Settings updateSettings;update::Job updateJob;update::Outcome updateSeen;update::Download updateGot;
+// The Public servers list (publiclist.h, ../docs/reference/features/public-servers-list.md): the directory address is the
+// player's setting (no default); one background job reads the list and pings every server; the window takes the result.
+namespace pl=launcher::publiclist;
+std::string directorySetting;update::Job publicJob;
+struct PublicResult {std::vector<pl::Server> servers;std::string note;bool ok=false;} publicGot;
+std::vector<pl::Server> publicServers;std::string publicNote;bool publicLoaded=false;
 std::optional<update::Release> updateOffer;bool updateManual=false,updateDownloading=false;std::string updateNote;
 void updateShow();
 // Router port mapping (portmap.h, ../docs/reference/features/port-mapping.md): opt-in; opened after the group server
@@ -69,7 +76,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,Invite,Copy,Leave,Ready,BackUp,OpenSaves,GamePath,Port,Lan,Tailscale,Privacy,Protocol,Guide,Home,Diagnose,World,HostSave,Import,Remove,GroupHost,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,TestModeBox,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote};
 const char* PolicyNames[]={"friends","solo","public"};
 HWND child(int id){return GetDlgItem(window,id);}
 std::wstring text(HWND h){int n=GetWindowTextLengthW(h);std::wstring s(n+1,0);GetWindowTextW(h,s.data(),n+1);s.resize(n);return s;}
@@ -244,6 +251,7 @@ void writeSettings(){
     if(name.find_first_of("\r\n")!=std::string::npos||game.find_first_of("\r\n")!=std::string::npos)return;
     std::vector<std::pair<std::string,std::string>> pairs{{"name",name},{"game",game},{"choice",std::to_string(choice)},{"port",std::to_string(port)},{"lan",std::to_string(lan)},{"tailscale",std::to_string(tailscale)},
         {"your_colour",yourColour},{"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group",std::to_string(groupHost)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"quick_chat",std::to_string(quickChat)},{"challenge",challenge},{"test_mode",std::to_string(testMode)},{"new_group_features",std::to_string(newGroupFeatures)},{"publish_jobs",std::to_string(publishJobs)},{"port_mapping",std::to_string(portMapping)}};
+    for(auto& kv:pl::settingPairs(directorySetting))pairs.push_back(std::move(kv));
     for(auto& kv:ds::voice::settingsPairs(voiceSettings))pairs.push_back(std::move(kv));
     for(auto& kv:update::settingsPairs(updateSettings))pairs.push_back(std::move(kv));
     atomicWrite(settingsFile,settingsText(readIni(),pairs));
@@ -644,7 +652,7 @@ void startVoiceForGroup(const Session& s){
     ds::voice::WorkerConfig cfg;
     cfg.playerId=s.playerId;
     cfg.serverIp=*ip;
-    cfg.serverPort=uint16_t(worldPort(s));
+    cfg.serverPort=uint16_t(relayPort(s));   // the relay's UDP port
     cfg.token=s.relayToken.empty()?worldPrefix(s):s.relayToken;
     cfg.serverVoice=s.serverVoice;
     cfg.settings=voiceSettings;
@@ -743,8 +751,7 @@ void startGroup(){
     strandSession=s;haveStrand=true;startVoiceForGroup(strandSession);startPortMapping(s);
     net->status=options.prepareOnly?"Configuration prepared; no game started.":"Group server started on this PC; Steam launch requested using separate co-op saves. Friends can join with the invite at any time.";
 }
-void joinGroup(const ci_invite& invite){
-    auto s=groupJoin(invite,groupRoute(invite,probeServers(invite)),chosenSession());
+void joinSession(Session s){
     saveNote.clear();if(!agreeToServer(s)){net->status="Not joined: you cancelled before the game started.";return;}
     strandSession=s;haveStrand=true;
     options.game=gameFolder;launchGame(options,s);
@@ -752,7 +759,53 @@ void joinGroup(const ci_invite& invite){
     startVoiceForGroup(strandSession);
     net->status=(options.prepareOnly?"Configuration prepared; no game started.":"Joining the group's server at "+s.server+". Steam launch requested using separate co-op saves.")+(saveNote.empty()?"":" "+saveNote);
 }
-const wchar_t* primaryLabel(){return net->lobby?L"Start game":choice==0?(groupHost?L"Start group server and play":L"Open lobby"):choice==1?(pasteGroup?L"Join group":L"Join selected host"):L"Play solo";}
+void joinGroup(const ci_invite& invite){joinSession(groupJoin(invite,groupRoute(invite,probeServers(invite)),chosenSession()));}
+// ---- Public servers (publiclist.h): the list is read and every server pinged by one background job; the player joins one
+// that answered. The same rules screen and choices as any group server come before the game starts (agreeToServer).
+void showPublic(){
+    if(!window)return;
+    int selected=int(SendMessageW(child(PubRows),LB_GETCURSEL,0,0));
+    SendMessageW(child(PubRows),LB_RESETCONTENT,0,0);
+    for(auto& server:publicServers){auto w=wtext(pl::rowText(server));SendMessageW(child(PubRows),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(w.c_str()));}
+    if(!publicServers.empty())SendMessageW(child(PubRows),LB_SETCURSEL,selected>=0&&size_t(selected)<publicServers.size()?selected:0,0);
+    EnableWindow(child(PubRefresh),!publicJob.busy());
+    set(PubNote,wtext(publicJob.busy()?"Reading the list and pinging the servers...":publicNote));
+}
+void startPublicList(){
+    if(publicJob.busy())return;
+    std::string why;auto directory=pl::directoryAddress(utf8(text(child(PubAddr))),why);
+    if(directory.empty()){publicServers.clear();publicLoaded=false;directorySetting.clear();saveSettings();publicNote=why+" Enter the address of a server directory above (https://HOST), then choose Refresh.";showPublic();return;}
+    if(directory!=directorySetting){directorySetting=directory;saveSettings();}
+    set(PubAddr,wtext(directory));
+    publicJob.start([directory]{
+        PublicResult r;
+        try{
+            auto list=pl::fetchList(pl::winhttpGet,directory);
+            r.servers=std::move(list.servers);
+            auto dropped=pl::pingParallel(r.servers,pl::policyProbe());
+            pl::order(r.servers);
+            size_t reached=0;for(auto& s:r.servers)reached+=s.reached;
+            r.note=std::to_string(r.servers.size())+(r.servers.size()==1?" server":" servers")+", "+std::to_string(reached)+" answered."
+                +(dropped?" "+std::to_string(dropped)+" more were not pinged.":"")+(list.refused?" "+std::to_string(list.refused)+" invalid listings were ignored.":"");
+            r.ok=true;
+        }catch(const std::exception& e){r.note=e.what();}
+        publicGot=std::move(r);});
+    showPublic();
+}
+void publicTick(){
+    if(!publicJob.finished())return;
+    publicJob.collect();
+    publicLoaded=true;publicServers=std::move(publicGot.servers);publicNote=publicGot.note;if(!publicGot.ok)publicServers.clear();
+    publicGot=PublicResult();
+    showPublic();render();
+}
+const pl::Server* publicSelected(){int i=int(SendMessageW(child(PubRows),LB_GETCURSEL,0,0));return i>=0&&size_t(i)<publicServers.size()?&publicServers[size_t(i)]:nullptr;}
+void joinPublic(){
+    auto server=publicSelected();
+    if(!server)throw std::runtime_error("Choose a server from the list first. Refresh the list if it is empty.");
+    joinSession(pl::join(*server,chosenSession()));
+}
+const wchar_t* primaryLabel(){return net->lobby?L"Start game":choice==3?L"Join selected server":choice==0?(groupHost?L"Start group server and play":L"Open lobby"):choice==1?(pasteGroup?L"Join group":L"Join selected host"):L"Play solo";}
 // The report for a bug report (core.h `diagnostics`), saved in the co-op data folder. The header is what only the
 // launcher can tell: its version, the game folder, whether its executable is the supported build, the installed parts.
 fs::path saveDiagnostics(){
@@ -1004,7 +1057,7 @@ void render(){
     TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=const_cast<wchar_t*>(net->lobby?L"Lobby":L"Play");TabCtrl_SetItem(tab,0,&item);
     if(selectedTab==0){
         place(200,30,115,120,24);place(Name,155,110,w-185,28);
-        for(int i=0;i<3;++i){place(Host+i,30+i*(w-60)/3,155,(w-75)/3,56);SendMessageW(child(Host+i),BM_SETCHECK,i==choice?BST_CHECKED:BST_UNCHECKED,0);show(Host+i,!net->lobby);}
+        for(int i=0;i<4;++i){int id=i<3?Host+i:PubChoice;place(id,30+i*(w-60)/4,155,(w-90)/4,56);SendMessageW(child(id),BM_SETCHECK,i==choice?BST_CHECKED:BST_UNCHECKED,0);show(id,!net->lobby);}
         bool strandShown=haveStrand&&!net->lobby,ownerShown=strandShown&&owner::available(strandSession,keys),voiceShown=voiceWorker.running()&&!net->lobby;
         show(Strand,strandShown);show(Owner,ownerShown);show(204,voiceShown);show(VoiceMute,voiceShown);show(VoiceDeafen,voiceShown);show(VoiceStop,voiceShown);
         if(voiceShown){
@@ -1016,9 +1069,11 @@ void render(){
         place(Strand,30,h-182,ownerShown?(w-75)/2:w-60,40);place(Owner,45+(w-75)/2,h-182,(w-75)/2,40);
         place(201,30,230,w-60,28);place(Paste,30,260,w-60,30);place(202,30,298,w-60,25);place(Rows,30,330,w-60,h-480-(strandShown?50:0)-(voiceShown?38:0));
         place(Status,30,h-132,w-60,50);place(Primary,30,h-70,w-60,40);
-        bool join=choice==1&&!net->lobby;show(201,join);show(Paste,join);show(202,join);show(Rows,join);show(Primary,!net->lobby||net->hosting);
+        bool join=choice==1&&!net->lobby,pub=choice==3&&!net->lobby;show(201,join);show(Paste,join);show(202,join);show(Rows,join);show(Primary,!net->lobby||net->hosting);
+        place(PubLabel,30,230,w-60,28);place(PubAddr,30,260,w-170,30);place(PubRefresh,w-130,258,100,32);place(PubNote,30,298,w-60,25);place(PubRows,30,330,w-60,h-480-(strandShown?50:0)-(voiceShown?38:0));
+        show(PubLabel,pub);show(PubAddr,pub);show(PubRefresh,pub);show(PubNote,pub);show(PubRows,pub);
         set(Primary,primaryLabel());
-        EnableWindow(child(Primary),!net->lobby||(net->joined&&net->peerReady));EnableWindow(child(Name),!net->lobby);
+        EnableWindow(child(Primary),choice==3&&!net->lobby?[&]{auto p=publicSelected();return p&&pl::cannotJoin(*p).empty();}():!net->lobby||(net->joined&&net->peerReady));EnableWindow(child(Name),!net->lobby);
         place(203,30,235,w-60,72);place(Invite,30,310,w-60,64);place(HostSave,30,310,w-60,64);place(Copy,30,390,(w-75)/2,36);place(Leave,45+(w-75)/2,390,(w-75)/2,36);place(Ready,30,450,w-60,40);
         show(203,net->lobby);show(Invite,(net->lobby&&net->hosting)||hostingGroup());show(Copy,(net->lobby&&net->hosting)||hostingGroup());show(Leave,net->lobby);show(Ready,net->lobby&&!net->hosting);
         {bool offered=net->lobby&&!net->hosting&&net->joined&&net->incoming.offered&&net->incoming.size;show(HostSave,offered);
@@ -1026,9 +1081,11 @@ void render(){
              SendMessageW(child(HostSave),BM_SETCHECK,net->wantSave?BST_CHECKED:BST_UNCHECKED,0);EnableWindow(child(HostSave),!net->ready&&!net->fetchingSave());}}
         set(203,wtext(std::string(net->hosting?"Friends can join by: same network or Tailscale. Internet needs a VPN.\n":"Your host decides when to start. Choose Ready, then keep this launcher open.\n")+firewallText(firewall)+(net->hosting?"\n"+hostSaveLine():saveNote.empty()?std::string():"\n"+saveNote)));
         EnableWindow(child(Ready),net->joined);set(Ready,net->fetchingSave()?L"Stop":net->ready?L"Not ready":L"Ready");
-        if(!net->lobby&&choice!=1){set(203,choice==0?(groupHost?L"Group server (experimental): this PC runs the server; everyone plays their own save and sees the players who are near.\nSend the invite below. Friends paste it under Join a friend, at any time. Allow openstrand-server.exe in Windows Firewall (TCP and UDP). For friends outside your home, turn on Settings: Open my router's port while hosting, or forward the port on your router yourself.":L"Open a two-player lobby, copy its invite, then start when your friend is ready."):L"Play by yourself with the separate co-op saves. Your ordinary Steam saves stay separate.");show(203,true);}
+        if(!net->lobby&&choice!=1&&choice!=3){set(203,choice==0?(groupHost?L"Group server (experimental): this PC runs the server; everyone plays their own save and sees the players who are near.\nSend the invite below. Friends paste it under Join a friend, at any time. Allow openstrand-server.exe in Windows Firewall (TCP and UDP). For friends outside your home, turn on Settings: Open my router's port while hosting, or forward the port on your router yourself.":L"Open a two-player lobby, copy its invite, then start when your friend is ready."):L"Play by yourself with the separate co-op saves. Your ordinary Steam saves stay separate.");show(203,true);}
         if(hostingGroup()){std::string code;try{code=groupCode();}catch(const std::exception& e){code=e.what();}set(Invite,wtext(code));}
-        set(Status,wtext(net->status));refreshRows();
+        if(pub){auto p=publicSelected();set(Status,wtext(p&&!pl::cannotJoin(*p).empty()?pl::cannotJoin(*p):net->status));}
+        else set(Status,wtext(net->status));
+        refreshRows();
     }
     if(selectedTab==1){int half=(w-75)/2;place(210,30,115,w-60,45);place(211,30,160,w-60,85);place(OpenSaves,30,250,half,36);place(BackUp,45+half,250,half,36);place(Import,30,292,w-60,36);
         place(212,30,342,w-60,25);place(TestList,30,370,half,150);place(213,45+half,370,half,150);place(UseTest,30,530,half,36);place(GetTest,45+half,530,half,36);}
@@ -1100,9 +1157,10 @@ void beginJoin(){
 }
 void primary(){
     if(net->lobby){net->start();return;}
-    if(choice!=2)readFirewallNow();
+    if(choice!=2&&choice!=3)readFirewallNow();
     if(choice==0&&groupHost)startGroup();
     else if(choice==0){net->openHost(chosenSession(),privacy);net->offer.offer(ownSave());set(Invite,wtext(net->invite()));}
+    else if(choice==3)joinPublic();
     else if(choice==2){auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s,true);net->status=options.prepareOnly?"Configuration prepared; no game started.":"Steam launch requested using separate co-op saves.";}
     else {
         auto paste=utf8(text(child(Paste)));
@@ -1297,6 +1355,7 @@ void padPoll(){
 void timer(){
     net->tick();
     updateTick();
+    publicTick();
     portTick();
     if(net->collectScan()){
         refreshRows();
@@ -1350,6 +1409,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(i>=0&&size_t(i)<voiceInputs.size()){voiceSettings.inputDevice=voiceInputs[size_t(i)].id;applyVoiceChange();}}
             if(id==VoiceOutput&&event==CBN_SELCHANGE){auto i=SendMessageW(child(VoiceOutput),CB_GETCURSEL,0,0);
                 if(i>=0&&size_t(i)<voiceOutputs.size()){voiceSettings.outputDevice=voiceOutputs[size_t(i)].id;applyVoiceChange();}}
+            if(id==PubRows&&event==LBN_SELCHANGE)render();
             if(id==Paste&&event==EN_CHANGE){auto s=utf8(text(child(Paste)));cr_result r{};bool group=false;int kind=recognise(s,r,group);char desc[256];
                 pasteGroup=group&&(kind==CR_INVITE||kind==CR_LINK);
                 set(202,pasteGroup?wtext("Group invite: "+std::to_string(r.invite.n)+(r.invite.n==1?" route":" routes")+" to the group's server. Join starts your game there; there is no lobby."):wtext(cr_describe(&r,desc,sizeof(desc))));
@@ -1357,6 +1417,8 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(event==BN_CLICKED){
                 if(id>=JRefresh&&id<=JClear)jobAction(id);
                 if(id>=Host&&id<=Solo){choice=id-Host;saveSettings();render();scan(true);}
+                if(id==PubChoice){choice=3;saveSettings();render();if(!publicLoaded&&!directorySetting.empty())startPublicList();else showPublic();}
+                if(id==PubRefresh)startPublicList();
                 if(id==Primary)primary();
                 if(id==Strand)strandView();
                 if(id==Owner)ownerView();
@@ -1406,9 +1468,11 @@ void buildControls(){
     for(auto name:{L"Play",L"Saves",L"Challenges",L"Jobs",L"Settings",L"About"}){TCITEMW t{};t.mask=TCIF_TEXT;t.pszText=const_cast<wchar_t*>(name);TabCtrl_InsertItem(tab,TabCtrl_GetItemCount(tab),&t);}
     auto title=CreateWindowExW(0,L"STATIC",L"OpenStrand",WS_CHILD|WS_VISIBLE,25,18,710,32,window,nullptr,nullptr,nullptr);SendMessageW(title,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont),TRUE);
     label(0,200,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);
-    control(0,Host,L"BUTTON",L"Host a game",BS_AUTORADIOBUTTON|WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend",BS_AUTORADIOBUTTON);control(0,Solo,L"BUTTON",L"Play solo",BS_AUTORADIOBUTTON);
+    control(0,Host,L"BUTTON",L"Host a game",BS_AUTORADIOBUTTON|WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend",BS_AUTORADIOBUTTON);control(0,Solo,L"BUTTON",L"Play solo",BS_AUTORADIOBUTTON);control(0,PubChoice,L"BUTTON",L"Public servers",BS_AUTORADIOBUTTON);
     label(0,201,L"Paste an invite code, link, address or Tailscale name");control(0,Paste,L"EDIT",L"",ES_AUTOHSCROLL);SendMessageW(child(Paste),EM_SETLIMITTEXT,CR_INPUT_MAX,0);
     label(0,202,L"LAN and Tailscale hosts appear below.");control(0,Rows,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);label(0,Status,L"");control(0,Primary,L"BUTTON",L"Open lobby",BS_DEFPUSHBUTTON);
+    label(0,PubLabel,L"Server directory address (the list is read from it; no address is built in)");control(0,PubAddr,L"EDIT",wtext(directorySetting).c_str(),ES_AUTOHSCROLL);SendMessageW(child(PubAddr),EM_SETLIMITTEXT,pl::MaxSetting,0);
+    control(0,PubRefresh,L"BUTTON",L"Refresh");label(0,PubNote,L"");control(0,PubRows,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);
     label(0,203,L"");label(0,204,L"");control(0,VoiceMute,L"BUTTON",L"Mute");control(0,VoiceDeafen,L"BUTTON",L"Deafen");control(0,VoiceStop,L"BUTTON",L"Stop voice");control(0,Strand,L"BUTTON",L"My strand on this server");control(0,Owner,L"BUTTON",L"Server owner");control(0,Invite,L"EDIT",L"",ES_READONLY|ES_MULTILINE);control(0,Copy,L"BUTTON",L"Copy invite");control(0,Leave,L"BUTTON",L"Leave lobby");control(0,Ready,L"BUTTON",L"Ready");control(0,HostSave,L"BUTTON",L"",BS_AUTOCHECKBOX|BS_MULTILINE|BS_TOP);
     label(1,210,L"Co-op saves\nOnly the separate co-op save trees are included in backups. Close the game first.");
     label(1,211,(L"Co-op data: "+options.data.wstring()+L"\nSave trees: redirect-data\\local, roaming, documents, savedgames, profile. Backups: backups\\<time>\nYour ordinary game saves are opened only when you choose Copy my Steam saves, and then only read.").c_str());
@@ -1516,7 +1580,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
          if(!headless&&migration.result==M::Partial&&!migration.moved.empty())MessageBoxW(nullptr,wtext(migration.message).c_str(),L"OpenStrand",MB_OK|MB_ICONINFORMATION);}
         auto read=[&](const wchar_t* key,const wchar_t* fallback){wchar_t b[32768];GetPrivateProfileStringW(L"launcher",key,fallback,b,32768,settingsFile.c_str());return std::wstring(b);};
         player=read(L"name",L"Porter");gameFolder=read(L"game",steamGame().c_str());
-        choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>2)choice=0;
+        choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>3)choice=0;
         port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<49000||port>49014)port=49000;
         lan=GetPrivateProfileIntW(L"launcher",L"lan",1,settingsFile.c_str());tailscale=GetPrivateProfileIntW(L"launcher",L"tailscale",1,settingsFile.c_str());privacy=GetPrivateProfileIntW(L"launcher",L"privacy",0,settingsFile.c_str());sharedWorld=GetPrivateProfileIntW(L"launcher",L"world",0,settingsFile.c_str())!=0;groupHost=GetPrivateProfileIntW(L"launcher",L"group",0,settingsFile.c_str())!=0;
         buildReceived=GetPrivateProfileIntW(L"launcher",L"build_received",1,settingsFile.c_str())!=0;   // on unless turned off
@@ -1527,6 +1591,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         publishJobs=GetPrivateProfileIntW(L"launcher",L"publish_jobs",0,settingsFile.c_str())!=0;
         portMapping=GetPrivateProfileIntW(L"launcher",L"port_mapping",0,settingsFile.c_str())!=0;   // off unless turned on
         newGroupFeatures=GetPrivateProfileIntW(L"launcher",L"new_group_features",0,settingsFile.c_str())!=0;
+        directorySetting=utf8(read(L"directory",L""));
         testMode=GetPrivateProfileIntW(L"launcher",L"test_mode",0,settingsFile.c_str())!=0;             // off unless turned on
         voiceSettings=ds::voice::settingsFromIni(readIni());
         updateSettings=update::settingsFromIni(readIni());

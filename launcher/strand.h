@@ -40,7 +40,7 @@ using Headers=std::vector<std::pair<std::string,std::string>>;
 using Transport=std::function<bool(const std::string& method,const std::string& path,const Headers& headers,const std::string& body,Http& out)>;
 std::string request(const Target&,const std::string& method,const std::string& path,const Headers& headers,const std::string& body);
 bool parseResponse(const std::string& raw,Http& out);
-Transport transport(const Target&,unsigned ms=3000);   // a TCP connection per exchange, at most `ms` for each step
+Transport transport(const Target&,unsigned ms=3000,unsigned totalMs=0,size_t maxBytes=0);   // a TCP connection per exchange, at most `ms` for each step; `totalMs` (0: none) bounds the whole exchange and `maxBytes` (0: 16 MiB) the answer, for a server that is not trusted
 std::string base(const Target&);                       // "/PREFIX", or "" without a prefix
 // One call to the API (path with the prefix): signed with the target's key when `sign` is set (identify(), or the
 // owner's calls: owner.h), on the server's clock. false when no answer in HTTP form came.
