@@ -941,6 +941,7 @@ struct Runtime final:ds::Transport {
     AnimCopy animCopy;
     void runAnimCopy(const std::string& args,bool gameContext);
     void tickAnimCopy(uint64_t now,bool gameContext);
+    void animCopyFrame();
     // `perceive off|on` (lab, game thread): the nearest live walking group's members stop (off) or start again (on)
     // perceiving players and cargo with their visual sensor. Each MULE's sensor list (AI +0x3ad8 * +0x40: int count, int
     // capacity, items; each item's first dword an id the filter 0x2521960 looks for: 1 player, 4 cargo) has its 1 and 4

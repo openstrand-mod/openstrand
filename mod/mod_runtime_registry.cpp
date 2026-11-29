@@ -545,8 +545,17 @@ namespace mod_runtime {
         if(!used)return std::nullopt;
         return std::make_pair(sum/used,mx);}
     void Runtime::tickAnimCopy(uint64_t now,bool gameContext){
-        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;namespace sp=mod::spawners;
         auto& k=animCopy;if(!k.on||!gameContext||!sampler)return;
+        if(!k.srcE||!k.dstE)return;
+        if(const auto d=poseDiff(k.srcE,k.dstE)){k.diffSum+=d->first;k.diffMaxSum+=d->second;++k.diffN;}
+        if(now>=k.lastNote+1000){k.lastNote=now;std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ANIMCOPY "<<k.frames<<" frames, "<<k.sets<<" sets, "<<k.places<<" places, "<<k.misses<<" misses";
+            if(k.diffN)o<<", pose diff mean "<<k.diffSum/k.diffN<<" deg, max "<<k.diffMaxSum/k.diffN<<" deg over "<<k.diffN<<" samples";else o<<", pose diff unread";
+            o<<(k.placeOnly?" (place only)":"")<<"\n";note(o.str().c_str());k.diffSum=k.diffMaxSum=0;k.diffN=0;}}
+    // Every game frame on the game thread (mod_game_thread_frame): the copy and the placement.
+    void Runtime::animCopyFrame(){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;namespace sp=mod::spawners;
+        auto& k=animCopy;if(!k.on||!sampler)return;
+        const uint64_t now=mod::nowMs();
         auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
         auto first=[&](uint32_t key)->uint64_t{auto g=spawnReg.groups().find(key);if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive)return 0;
             const auto as=groupActors(key,g->second);return as.empty()?0:as[0];};
@@ -582,11 +591,7 @@ namespace mod_runtime {
         mod::enemyposes::Place p;uint8_t live=0;
         if(leashTeleport&&sampler->read(sa+sp::ActorLive,&live,1)&&live&&sampler->read(sa+sp::ActorPosition,p.position.data(),24)&&sampler->read(sa+0x40,p.rotation.data(),36)&&std::isfinite(p.position[0])){
             p.position[0]+=k.offset;if(leashTeleport(da,p))++k.places;else ++k.misses;}
-        ++k.frames;
-        if(k.frames%15==0)if(const auto d=poseDiff(se,de)){k.diffSum+=d->first;k.diffMaxSum+=d->second;++k.diffN;}
-        if(now>=k.lastNote+1000){k.lastNote=now;std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ANIMCOPY "<<k.frames<<" frames, "<<k.sets<<" sets, "<<k.places<<" places, "<<k.misses<<" misses";
-            if(k.diffN)o<<", pose diff mean "<<k.diffSum/k.diffN<<" deg, max "<<k.diffMaxSum/k.diffN<<" deg over "<<k.diffN<<" samples";else o<<", pose diff unread";
-            o<<(k.placeOnly?" (place only)":"")<<"\n";note(o.str().c_str());k.diffSum=k.diffMaxSum=0;k.diffN=0;}}
+        ++k.frames;(void)now;}
     void Runtime::runPerceive(bool on,bool gameContext){
         namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
         const auto anchor=anchorNow();
