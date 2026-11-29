@@ -9,6 +9,7 @@ code that carries them. Engineering reference. Paths are relative to the reposit
 - [Buttons](#buttons)
 - [Focus and controls](#focus-and-controls)
 - [Typing](#typing)
+- [Public servers page](#public-servers-page)
 - [Popups and message boxes](#popups-and-message-boxes)
 - [Steam Deck](#steam-deck)
 - [Code and tests](#code-and-tests)
@@ -49,18 +50,22 @@ not flutter. The D-pad wins over the stick; the stick's stronger axis picks its 
 ## Focus and controls
 
 The focus moves over the controls that are visible, enabled and take Tab, by their position on screen, not their Tab
-order: from the current control, the nearest one whose centre lies in the pressed direction, those that overlap the
-current one across the movement first. When nothing lies that way the focus stays (**LB** and **RB** change the page).
-The tab strip is not a stop; the page buttons replace it.
+order: from the current control, among those whose centre lies in the pressed direction, the ones that overlap the
+current one across the movement first, then the one whose facing edge is nearest (a wide list or field does not win
+over a small control just because its centre is nearer), then the one nearest across the movement, then by centres.
+When nothing lies that way the focus stays (**LB** and **RB** change the page). The tab strip is not a stop; the page
+buttons replace it.
 
 A press while the focus is somewhere the pad cannot use (after a mouse click on the tab strip, or on a new page) only
-shows where the focus is: the first control, or the main button on **Play**.
+shows where the focus is: the first control, or the main button on **Play**. When the control the pad was on is
+switched off under it (**Refresh** while the list is read), that press moves to the nearest control instead, and the
+focus returns to the control itself when it is on again.
 
 | Control | Up, Down | Left, Right | A |
 |---|---|---|---|
 | Button, check box, radio button | Move | Move | Press (a radio button chooses itself) |
 | Text field | Move | Move | Open the [on-screen keyboard](#typing) |
-| List | Move the selection, leaving at its first and last line | Move | **Play** list: join that host (as Enter) |
+| List | Move the selection, leaving at its first and last line | Move | **Play** lists (hosts, public servers): join that entry (as Enter); other lists: nothing |
 | Drop-down, closed | Move | Change the value | Open the list |
 | Drop-down, open | Choose in the list | Nothing | Accept (**B** puts the old value back) |
 | Read-only text (job details) | Scroll, leaving at its ends | Move | Nothing |
@@ -91,6 +96,25 @@ moves over it like over any control (`Osk` in `launcher/padnav.h`).
 keyboard, which is not reliable under Wine or Proton. On a Steam Deck, Steam's own keyboard (Steam + X) works in any
 text field as well, and the launcher does not interfere with it. Read-only text is read, not typed into.
 
+## Public servers page
+
+**Play**, choice **Public servers** ([list](public-servers-list.md), [quick join](public-servers-list.md#quick-join)).
+Every control is reachable and usable with the pad:
+
+| Control | Pad |
+|---|---|
+| **Public servers** (radio button) | **A** chooses it and reads the list when an address is set |
+| Directory address | **A** opens the on-screen keyboard (`:` `/` `.` `-` and, with Shift, `_` are on it); **Paste** adds an address copied elsewhere; **Done** writes the box |
+| **Refresh** | **A** reads and pings the list. While it runs the button is off; the focus comes back to it when the list is shown |
+| **Region** drop-down | Left and Right change the region; **A** opens the list, Up and Down choose, **A** accepts, **B** puts the old one back |
+| **Join the best server in this region** | **A** asks the directory for a server and joins it (off until a list names regions) |
+| The list | Up and Down move the selection and leave at its first and last row; **A** joins the selected server |
+| **Join selected server** | **A**, or **Start** from anywhere on **Play**; off until a server that answered and is not full is selected |
+
+Down from the address, or from **Refresh**, reaches the region row before the list; Down from the list's last row
+reaches **Join selected server**. The list's rows are the same as with the mouse: **A** on a row does exactly what the
+button does, so a server that did not answer or is full is not joined.
+
 ## Popups and message boxes
 
 Popups (`runPopup` in `launcher/main.cpp`) use the same focus rules, each over its own controls; the launcher behind
@@ -112,8 +136,8 @@ mapping never sees a pad.
 
 | File | Role |
 |---|---|
-| `launcher/padnav.h`, `launcher/padnav.cpp` | The portable core: `Mapper` (buttons, stick, repeat timing), `pageStep`, `moveFocus`, `firstFocus`, `decide` (what each button does in each scene on each kind of control) and `Osk` (the on-screen keyboard). |
-| `launcher/padnav_test.cpp` | The game-free test: `make -C launcher padnav-test`. It runs the core against scripted pad states and rectangle layouts and kills 17 mutants (`MUTANT_PADNAV_*`). |
+| `launcher/padnav.h`, `launcher/padnav.cpp` | The portable core: `Mapper` (buttons, stick, repeat timing), `pageStep`, `moveFocus`, `firstFocus`, `focusAfterLoss`, `decide` (what each button does in each scene on each kind of control, `Widget::JoinList` for a list that **A** joins) and `Osk` (the on-screen keyboard). |
+| `launcher/padnav_test.cpp` | The game-free test: `make -C launcher padnav-test`. It runs the core against scripted pad states and rectangle layouts (including the Public servers page as `render` lays it out) and kills 20 mutants (`MUTANT_PADNAV_*`). |
 | `launcher/padnav_win.h` | The thin Windows side: XInput loaded by name, the kind of a control, the focusable controls and their rectangles, the focus frame. |
 | `launcher/main.cpp` | The glue (`padPoll`, `padAct`, `typeWithPad`): the 33 ms timer, the choice of scene, and carrying out each `Action` with window messages. |
 

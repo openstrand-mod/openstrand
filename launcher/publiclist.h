@@ -22,6 +22,8 @@ inline constexpr size_t MaxPinged=64;         // servers pinged (and offered) at
 inline constexpr unsigned PingTimeoutMs=2000; // one server's answer
 inline constexpr int MaxPingMs=9999;
 inline constexpr size_t MaxSetting=200;       // the directory address
+inline constexpr size_t MaxPlaceBytes=16*1024;  // one placement answer: a listing row of about 460 bytes in a small envelope
+inline constexpr size_t MaxRegions=64;        // regions offered for a quick join
 
 using Fetch=update::Fetch;
 
@@ -72,6 +74,29 @@ void ping(Server&,const Probe&,const Clock&);
 size_t pingAll(std::vector<Server>&,const Probe&,const Clock&);
 // Nearest first; servers that did not answer last; ties by name, then id.
 void order(std::vector<Server>&);
+
+// The regions the servers name, each once, sorted by name, at most MaxRegions. The region a quick join starts on: the
+// player's `previous` choice when still listed, else the nearest server that answered (`ordered` is `order`'s result),
+// else the first region; empty when there is none.
+std::vector<std::string> regions(const std::vector<Server>&);
+std::string defaultRegion(const std::vector<Server>& ordered,const std::vector<std::string>& regions,const std::string& previous);
+
+// Quick join (docs/reference/server-directory.md "Placement"): ask the directory which server of a region a new player
+// should join, with this launcher's release as `version`. The answer is as untrusted as the list.
+// "ADDRESS/v1/place?region=R&version=V", both percent-encoded. Throws std::runtime_error for a region or version outside
+// the directory's limits (1 to 32 and 1 to 64 bytes, UTF-8 without control characters).
+std::string placeUrl(const std::string& directory,const std::string& region,const std::string& version);
+struct Place {
+    bool found=false;    // false: the directory has no server of the region with a free place
+    Server server;       // a validated row, not yet pinged
+    int64_t time=0;
+};
+// The directory's answer: a JSON object with `format` 1, an integer `time`, the `region` asked for and `server`, null or a
+// row checked like a list row, live at `time`, of that region and of that version. Anything else throws one sentence.
+Place parsePlace(const std::string& body,const std::string& region,const std::string& version,const Options& = {});
+// The whole quick join up to the session: request, validate, ping the one server, refuse one that did not answer or is
+// full. Returns the server for `join`, which checks it again. Throws a sentence for the player.
+Server quickPlace(const Fetch&,const Probe&,const Clock&,const std::string& setting,const std::string& region,const std::string& version,const Options& = {});
 
 // One line for the list box: name, region, players/capacity, preset, version, ping.
 std::string rowText(const Server&);

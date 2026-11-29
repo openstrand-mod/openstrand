@@ -66,9 +66,13 @@ struct Rect {int left=0,top=0,right=0,bottom=0;};
 int moveFocus(const std::vector<Rect>& items,int current,Intent direction);
 // The control to start from on a page: the top one, the left one of them first. -1 for an empty page.
 int firstFocus(const std::vector<Rect>& items);
+// Where the focus goes when the control that had it is gone for now (disabled while a job runs, hidden): the control whose
+// centre is nearest to where that one was. -1 for an empty page.
+int focusAfterLoss(const std::vector<Rect>& items,const Rect& lost);
 
 // What kind of control has the focus, and (for a list or a read-only text) whether it is at its first or last line.
-enum class Widget {Button,Toggle,Edit,List,Combo,ComboOpen,Text};
+// JoinList is a list whose entries are joined with A: the Play page's hosts and its public servers.
+enum class Widget {Button,Toggle,Edit,List,JoinList,Combo,ComboOpen,Text};
 struct Edge {bool first=false,last=false;};
 // Where the pad is used: a page of the launcher, a popup the launcher opened, a message box, the on-screen keyboard.
 enum class Scene {Main,Popup,Dialog,Keyboard};
@@ -79,7 +83,7 @@ struct Action {
         Focus,                       // move the focus: `direction`
         Click,                       // press the button, tick the box, choose the radio button, press a key
         TypeInto,                    // open the on-screen keyboard for this text field
-        ListUp,ListDown,ListChoose,  // move the list's selection; choose (the Play page's list joins that host)
+        ListUp,ListDown,ListChoose,  // move the list's selection; choose (a JoinList: the Play page joins that entry)
         ScrollUp,ScrollDown,         // read-only text
         ComboPrev,ComboNext,ComboOpen,ComboKeyUp,ComboKeyDown,ComboAccept,ComboCancel,
         Close,                       // the popup, message box or keyboard closes without choosing (Esc)

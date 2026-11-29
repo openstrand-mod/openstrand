@@ -139,6 +139,37 @@ static void focus() {
     CHECK(firstFocus(g)==0);
     CHECK(firstFocus({{50,20,60,30},{10,20,20,30},{0,40,5,50}})==1);
     CHECK(firstFocus({})==-1);
+    // A control that is gone for now (disabled while a job runs): the focus goes to the nearest one, not the page's first.
+    CHECK(focusAfterLoss(g,{230,60,330,90})==3&&focusAfterLoss(g,{220,200,320,230})==6&&focusAfterLoss(g,{10,320,110,350})==7);
+    CHECK(focusAfterLoss(g,{10,400,110,430})==7&&focusAfterLoss({},{0,0,1,1})==-1&&focusAfterLoss({{5,5,6,6}},{900,900,901,901})==0);
+}
+
+// The Public servers page as the launcher lays it out (main.cpp `render`, window 960 wide): the focus reaches every
+// control and the pad's steps between them are the natural ones.
+static void publicPage() {
+    enum {Radio0,Radio1,Radio2,Radio3,Addr,Refresh,Region,Quick,Rows,Join,Count};
+    int w=960;
+    std::vector<Rect> p(Count);
+    for(int i=0;i<4;++i)p[size_t(i)]={30+i*(w-60)/4,155,30+i*(w-60)/4+(w-90)/4,155+56};
+    p[Addr]={30,260,30+w-170,290};p[Refresh]={w-130,258,w-30,290};
+    p[Region]={105,330,325,360};p[Quick]={335,328,w-30,360};
+    p[Rows]={30,370,w-30,560};p[Join]={30,700,w-30,740};
+    CHECK(moveFocus(p,Radio3,Intent::Down)==Addr||moveFocus(p,Radio3,Intent::Down)==Refresh);
+    CHECK(moveFocus(p,Addr,Intent::Right)==Refresh&&moveFocus(p,Refresh,Intent::Left)==Addr);
+    CHECK((moveFocus(p,Addr,Intent::Down)==Region||moveFocus(p,Addr,Intent::Down)==Quick)&&moveFocus(p,Refresh,Intent::Down)==Quick);   // the row, not the list below it
+    CHECK(moveFocus(p,Region,Intent::Right)==Quick&&moveFocus(p,Quick,Intent::Left)==Region);
+    CHECK(moveFocus(p,Region,Intent::Down)==Rows&&moveFocus(p,Quick,Intent::Down)==Rows);
+    CHECK(moveFocus(p,Rows,Intent::Up)==Region||moveFocus(p,Rows,Intent::Up)==Quick);
+    CHECK(moveFocus(p,Rows,Intent::Down)==Join&&moveFocus(p,Join,Intent::Up)==Rows);
+    // Every control can be reached from the first one with the four directions.
+    std::vector<bool> seen(Count,false);std::vector<int> todo={firstFocus(p)};seen[size_t(todo[0])]=true;
+    while(!todo.empty()){int c=todo.back();todo.pop_back();
+        for(auto d:{Intent::Up,Intent::Down,Intent::Left,Intent::Right}){int n=moveFocus(p,c,d);if(n>=0&&!seen[size_t(n)]){seen[size_t(n)]=true;todo.push_back(n);}}}
+    for(int i=0;i<Count;++i)CHECK(seen[size_t(i)]);
+    // While the list is being read Refresh and the quick join are disabled: the focus that was on Refresh goes to a
+    // neighbour on the page, not to the first radio button.
+    std::vector<Rect> busy=p;busy.erase(busy.begin()+Quick);busy.erase(busy.begin()+Refresh);
+    int next=focusAfterLoss(busy,p[Refresh]);CHECK(next>=0&&busy[size_t(next)].top==p[Addr].top&&busy[size_t(next)].left==p[Addr].left);
 }
 
 using K=Action::Kind;
@@ -155,7 +186,12 @@ static void decisions() {
     CHECK(D(Scene::Main,Widget::List,bottom,Intent::Down)==act(K::Focus,Intent::Down)&&D(Scene::Main,Widget::List,bottom,Intent::Up)==act(K::ListUp));
     CHECK(D(Scene::Main,Widget::List,only,Intent::Down)==act(K::Focus,Intent::Down)&&D(Scene::Popup,Widget::List,only,Intent::Up)==act(K::Focus,Intent::Up));
     CHECK(D(Scene::Main,Widget::List,mid,Intent::Left)==act(K::Focus,Intent::Left));
-    CHECK(D(Scene::Main,Widget::List,mid,Intent::Activate)==act(K::ListChoose));
+    // A joins an entry of the Play page's lists (hosts, public servers); other lists have nothing to choose. A join list
+    // moves and leaves exactly like any list.
+    CHECK(D(Scene::Main,Widget::JoinList,mid,Intent::Activate)==act(K::ListChoose)&&D(Scene::Main,Widget::List,mid,Intent::Activate)==act(K::None));
+    CHECK(D(Scene::Main,Widget::JoinList,mid,Intent::Down)==act(K::ListDown)&&D(Scene::Main,Widget::JoinList,mid,Intent::Up)==act(K::ListUp));
+    CHECK(D(Scene::Main,Widget::JoinList,top,Intent::Up)==act(K::Focus,Intent::Up)&&D(Scene::Main,Widget::JoinList,bottom,Intent::Down)==act(K::Focus,Intent::Down));
+    CHECK(D(Scene::Main,Widget::JoinList,mid,Intent::Left)==act(K::Focus,Intent::Left)&&D(Scene::Main,Widget::JoinList,mid,Intent::Start,0)==act(K::PressPlay));
     // Read-only text scrolls the same way.
     CHECK(D(Scene::Main,Widget::Text,mid,Intent::Down)==act(K::ScrollDown)&&D(Scene::Main,Widget::Text,top,Intent::Up)==act(K::Focus,Intent::Up));
     CHECK(D(Scene::Main,Widget::Text,bottom,Intent::Down)==act(K::Focus,Intent::Down)&&D(Scene::Main,Widget::Text,mid,Intent::Activate)==act(K::None));
@@ -247,7 +283,7 @@ static void keyboard() {
 }
 
 int main() {
-    mapping();pages();focus();decisions();keyboard();
+    mapping();pages();focus();publicPage();decisions();keyboard();
     if(failures){std::fprintf(stderr,"padnav oracle: %d check(s) failed\n",failures);return 1;}
     std::puts("padnav oracle: ok");
     return 0;

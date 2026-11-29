@@ -4,6 +4,7 @@
 #include "../world/json.h"
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -120,6 +121,25 @@ std::string directoryAddress(const std::string& setting,std::string& why) {
 }
 std::string listUrl(const std::string& directory) {return directory+"/v1/servers";}
 
+namespace {
+std::string encoded(const std::string& s) {
+#ifdef MUTANT_PUBLIST_PLACE_URL
+    return s;
+#endif
+    std::string out;
+    for(unsigned char c:s){
+        if((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-'||c=='.'||c=='_'||c=='~')out.push_back(char(c));
+        else{char b[4];std::snprintf(b,sizeof b,"%%%02X",c);out+=b;}
+    }
+    return out;
+}
+}
+std::string placeUrl(const std::string& directory,const std::string& region,const std::string& version) {
+    if(!text(json::Value(region),32))throw std::runtime_error("That region cannot be asked for.");
+    if(!text(json::Value(version),64))throw std::runtime_error("This launcher's version cannot be sent to a directory.");
+    return directory+"/v1/place?region="+encoded(region)+"&version="+encoded(version);
+}
+
 std::string settingFromIni(const std::string& ini) {
     std::istringstream in(ini);std::string line;bool inside=false;
     while(std::getline(in,line)) {
@@ -214,6 +234,83 @@ void order(std::vector<Server>& servers) {
         return a.id<b.id;
 #endif
     });
+}
+
+std::vector<std::string> regions(const std::vector<Server>& servers) {
+    std::vector<std::string> out;
+    for(auto& s:servers)out.push_back(s.region);
+    std::sort(out.begin(),out.end());
+#ifndef MUTANT_PUBLIST_REGIONS
+    out.erase(std::unique(out.begin(),out.end()),out.end());
+#endif
+    if(out.size()>MaxRegions)out.resize(MaxRegions);
+    return out;
+}
+std::string defaultRegion(const std::vector<Server>& ordered,const std::vector<std::string>& list,const std::string& previous) {
+    if(list.empty())return {};
+    if(std::find(list.begin(),list.end(),previous)!=list.end())return previous;
+    for(auto& s:ordered)
+#ifdef MUTANT_PUBLIST_REGION_NEAREST
+        if(std::find(list.begin(),list.end(),s.region)!=list.end())return s.region;
+#else
+        if(s.reached&&std::find(list.begin(),list.end(),s.region)!=list.end())return s.region;
+#endif
+    return list.front();
+}
+
+Place parsePlace(const std::string& body,const std::string& region,const std::string& version,const Options& options) {
+    const char* bad="The directory's answer is not a placement.";
+    if(body.size()>MaxPlaceBytes)throw std::runtime_error(bad);
+    json::Value v;
+    try{v=json::parseFile(body,MaxPlaceBytes);}catch(const std::exception&){throw std::runtime_error(bad);}
+#ifndef MUTANT_PUBLIST_PLACE_FORMAT
+    if(!v.isObject()||!v.get("format").isInt()||v.get("format").integer()!=1)throw std::runtime_error("The directory's placement has another format. Update the launcher.");
+#endif
+    if(!v.isObject()||!v.get("time").isInt()||!v.get("region").isString()||!v.has("server"))throw std::runtime_error(bad);
+#ifndef MUTANT_PUBLIST_PLACE_ANSWER
+    if(v.get("region").string()!=region)throw std::runtime_error("The directory answered for another region.");
+#endif
+    Place out;out.time=v.get("time").integer();
+    auto& item=v.get("server");
+    if(item.isNull())return out;
+    Server s;
+#ifdef MUTANT_PUBLIST_PLACE_ROW
+    if(!item.isObject())throw std::runtime_error(bad);
+    s.id=item.get("server_id").string();s.name=item.get("name").string();s.address=item.get("address").string();s.prefix=item.get("prefix").string();
+    s.region=item.get("region").string();s.version=item.get("version").string();s.port=unsigned(item.get("port").integer());s.relayPort=unsigned(item.get("relay_port").integer());
+    s.players=int(item.get("players").integer());s.capacity=int(item.get("capacity").integer());s.expiresAt=item.get("expires_at").integer();
+#else
+    if(!row(item,options,s))throw std::runtime_error("The directory placed a server whose listing is not valid. It is not joined.");
+#endif
+#ifndef MUTANT_PUBLIST_PLACE_EXPIRED
+    if(s.expiresAt<=out.time)throw std::runtime_error("The directory placed a server whose listing has expired. Try again.");
+#endif
+#ifndef MUTANT_PUBLIST_PLACE_REGION
+    if(s.region!=region)throw std::runtime_error("The directory placed a server of another region. It is not joined.");
+#endif
+#ifndef MUTANT_PUBLIST_PLACE_VERSION
+    if(s.version!=version)throw std::runtime_error("The directory placed a server that runs another version of OpenStrand. It is not joined.");
+#endif
+    out.found=true;out.server=std::move(s);
+    return out;
+}
+
+Server quickPlace(const Fetch& fetch,const Probe& probe,const Clock& clock,const std::string& setting,const std::string& region,const std::string& version,const Options& options) {
+    std::string why;
+    auto directory=directoryAddress(setting,why);
+    if(directory.empty())throw std::runtime_error(why+" Set the directory address under Settings, or in launcher.ini as directory=https://HOST.");
+    auto url=placeUrl(directory,region,version);
+    int status=0;std::string body;
+    if(!fetch(url,MaxPlaceBytes,status,body))throw std::runtime_error("The directory did not answer. Check the address and your connection.");
+    if(status!=200)throw std::runtime_error("The directory answered "+std::to_string(status)+" instead of a placement. Check the address.");
+    auto place=parsePlace(body,region,version,options);
+    if(!place.found)throw std::runtime_error("No server in "+region+" has a free place for this version of OpenStrand. Choose another region or refresh the list.");
+#ifndef MUTANT_PUBLIST_PLACE_PING
+    ping(place.server,probe,clock);
+#endif
+    auto reason=cannotJoin(place.server);
+    if(!reason.empty())throw std::runtime_error(reason);
+    return place.server;
 }
 
 std::string rowText(const Server& s) {

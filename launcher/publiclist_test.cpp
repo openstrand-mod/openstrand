@@ -1,6 +1,6 @@
 // The Public servers list without a window or a network (publiclist.h): the directory address, the list and its
 // validation (checked against the directory's own `listing` on a corpus of rows), the ping and the order, the session
-// built for a join and what it cannot change. `--socket DIRECTORY-PORT SERVER-PORT up|down` is the same path over real
+// built for a join and what it cannot change. `--socket DIRECTORY-PORT SERVER-PORT up|down` and `--place DIRECTORY-PORT REGION VERSION ID|none|dead` are the same path over real
 // sockets against a running openstrand-directory and openstrand-server (test_publiclist.py). MUTANT_PUBLIST_* must fail here.
 #include "publiclist.h"
 #include "strand.h"
@@ -8,6 +8,7 @@
 #include "../mod/config.h"
 #include "../world/json.h"
 #include <arpa/inet.h>
+#include <algorithm>
 #include <chrono>
 #include <map>
 #include <cstdio>
@@ -162,6 +163,77 @@ static void pinging() {
     CHECK(pl::rowText(servers[0])=="Bravo | Oceania | 3/16 | public | v0.2.1 | 20 ms"&&pl::rowText(servers[4]).find("no answer")!=std::string::npos);
 }
 
+// The quick join: the question asked of the directory, its untrusted answer, and what is done with the one server.
+static std::string placeOf(const json::Value& server,const std::string& region="Oceania",int64_t time=1000,int format=1) {
+    json::Value v=json::Value::object();v.set("format",format);v.set("time",time);v.set("region",region);v.set("server",server);return v.dump();
+}
+static void placing() {
+    // The URL: both values percent-encoded, nothing else asked.
+    CHECK(pl::placeUrl("https://d.example/x","Oceania","v0.2.1")=="https://d.example/x/v1/place?region=Oceania&version=v0.2.1");
+    CHECK(pl::placeUrl("https://d.example","Asia Pacific","v1")=="https://d.example/v1/place?region=Asia%20Pacific&version=v1");
+    CHECK(pl::placeUrl("https://d.example","Caf\xc3\xa9","1")=="https://d.example/v1/place?region=Caf%C3%A9&version=1");
+    CHECK(pl::placeUrl("https://d.example","a&version=x#b=c","v1")=="https://d.example/v1/place?region=a%26version%3Dx%23b%3Dc&version=v1");
+    CHECK(pl::placeUrl("https://d.example","r","0.1.0-dev_~")=="https://d.example/v1/place?region=r&version=0.1.0-dev_~");
+    for(auto bad:{std::string(),std::string(33,'a'),std::string("a\nb"),std::string("a\x7f"),std::string("\xc3(")})CHECK(throws([&]{pl::placeUrl("https://d.example",bad,"v1");}));
+    CHECK(pl::placeUrl("https://d.example",std::string(32,'a'),std::string(64,'v')).size()>0);
+    CHECK(throws([&]{pl::placeUrl("https://d.example","r","");})&&throws([&]{pl::placeUrl("https://d.example","r",std::string(65,'v'));})&&throws([&]{pl::placeUrl("https://d.example","r","v\n");}));
+
+    // Regions: each once, sorted, capped; the quick join starts on the player's own, else the nearest that answered.
+    auto in=[](const std::string& region,const std::string& id){auto r=goodRow(id,"203.0.114."+std::to_string(id[0]%100+1));r.set("region",region);return r;};
+    auto list=pl::parseList(listOf({in("Oceania","1123456789abcdef"),in("Europe","2123456789abcdef"),in("Oceania","3123456789abcdef"),in("Asia","4123456789abcdef")})).servers;
+    auto names=pl::regions(list);
+    CHECK(names==std::vector<std::string>({"Asia","Europe","Oceania"})&&pl::regions({}).empty());
+    { std::vector<pl::Server> many;for(size_t i=0;i<pl::MaxRegions+5;++i){pl::Server s;s.region="r"+std::to_string(1000+i);many.push_back(s);}
+      CHECK(pl::regions(many).size()==pl::MaxRegions); }
+    std::vector<pl::Server> ordered=list;                       // as `order` leaves them: reached first
+    ordered[0].reached=false;ordered[1].reached=true;ordered[2].reached=true;ordered[3].reached=false;   // the first listed one did not answer
+    CHECK(pl::defaultRegion(ordered,names,"Asia")=="Asia"&&pl::defaultRegion(ordered,names,"")=="Europe"&&pl::defaultRegion(ordered,names,"Nowhere")=="Europe");
+    for(auto& s:ordered)s.reached=false;
+    CHECK(pl::defaultRegion(ordered,names,"")=="Asia"&&pl::defaultRegion({},{},"x").empty()&&pl::defaultRegion({},names,"")=="Asia");
+
+    // The answer: a listing row of the region and version asked for, live, valid; or null.
+    auto good=goodRow();                                          // Oceania, v0.2.1, expires 1180
+    auto p=pl::parsePlace(placeOf(good),"Oceania","v0.2.1");
+    CHECK(p.found&&p.time==1000&&p.server.id=="0123456789abcdef"&&p.server.address=="203.0.114.10"&&p.server.port==49100&&p.server.relayPort==49101&&p.server.prefix=="public-group"&&!p.server.reached);
+    CHECK(!pl::parsePlace(placeOf(json::Value()),"Oceania","v0.2.1").found);
+    { json::Value extra=json::parse(placeOf(good));extra.set("note","x");CHECK(pl::parsePlace(extra.dump(),"Oceania","v0.2.1").found); }
+    auto refuses=[&](const std::string& body,const std::string& region="Oceania",const std::string& version="v0.2.1"){return throws([&]{pl::parsePlace(body,region,version);});};
+    CHECK(refuses(placeOf(good,"Europe")));                                              // the answer is for another region
+    CHECK(refuses(placeOf(with(good,"region","Europe"))));                               // a server of another region
+    CHECK(refuses(placeOf(with(good,"version","v0.2.0"))));                              // a server of another version
+    CHECK(refuses(placeOf(good),"Oceania","v0.3.0")&&refuses(placeOf(good),"Europe","v0.2.1"));
+    CHECK(refuses(placeOf(with(good,"expires_at",1000)))&&refuses(placeOf(with(good,"expires_at",5))));   // expired at the directory's clock
+    CHECK(!refuses(placeOf(with(good,"expires_at",1001))));
+    CHECK(refuses(placeOf(with(good,"address","10.0.0.5")))&&refuses(placeOf(with(good,"address","127.0.0.1")))&&refuses(placeOf(with(good,"address","localhost"))));
+    CHECK(refuses(placeOf(with(good,"port",0)))&&refuses(placeOf(with(good,"name","a\nb")))&&refuses(placeOf(with(good,"preset","other")))&&refuses(placeOf(with(good,"prefix","a b"))));
+    { auto r=good;r.erase("owner_key");CHECK(refuses(placeOf(r))); }
+    CHECK(refuses(placeOf(json::Value(5)))&&refuses(placeOf(json::Value("x")))&&refuses(placeOf(json::Value::array())));
+    CHECK(refuses(placeOf(good,"Oceania",1000,2))&&refuses("")&&refuses("not json")&&refuses("[]")&&refuses("{}"));
+    CHECK(refuses("{\"format\":1,\"time\":1000,\"region\":\"Oceania\"}")&&refuses("{\"format\":1,\"region\":\"Oceania\",\"server\":null}")&&refuses("{\"format\":1,\"time\":1000,\"server\":null}"));
+    CHECK(refuses(std::string(pl::MaxPlaceBytes+1,' ')));
+    { pl::Options o;o.loopback=true;CHECK(pl::parsePlace(placeOf(with(good,"address","127.0.0.1")),"Oceania","v0.2.1",o).found); }
+
+    // The whole quick join against stand-ins for the network and the server.
+    Net net;net.body=placeOf(good);int64_t now=0;pl::Clock clock=[&]{return now;};
+    std::string answers="0123456789abcdef";int pings=0;
+    pl::Probe probe=[&](const pl::Server&,std::string& id){++pings;now+=40;id=answers;return !answers.empty();};
+    auto server=pl::quickPlace(net.fetch(),probe,clock,"https://dir.example/api/","Oceania","v0.2.1");
+    CHECK(net.url=="https://dir.example/api/v1/place?region=Oceania&version=v0.2.1"&&server.reached&&server.pingMs==40&&server.id=="0123456789abcdef"&&pings==1&&net.calls==1);
+    { Session mine;mine.name="Porter";mine.playerId=7;auto s=pl::join(server,mine);CHECK(s.server=="203.0.114.10"&&s.listed.on&&s.listed.port==49100&&s.listed.prefix=="public-group"&&s.name=="Porter"); }
+    CHECK(throws([&]{pl::quickPlace(net.fetch(),probe,clock,"","Oceania","v0.2.1");})&&net.calls==1);    // no address: nothing is asked
+    CHECK(throws([&]{pl::quickPlace(net.fetch(),probe,clock,"https://dir.example","","v0.2.1");})&&net.calls==1);   // no region: nothing is asked
+    answers="";CHECK(throws([&]{pl::quickPlace(net.fetch(),probe,clock,"https://dir.example","Oceania","v0.2.1");}));   // the placed server does not answer
+    answers="ffffffffffffffff";CHECK(throws([&]{pl::quickPlace(net.fetch(),probe,clock,"https://dir.example","Oceania","v0.2.1");}));   // another server answers there
+    answers="0123456789abcdef";
+    { auto full=with(good,"players",16);net.body=placeOf(full);CHECK(throws([&]{pl::quickPlace(net.fetch(),probe,clock,"https://dir.example","Oceania","v0.2.1");})); }
+    net.body=placeOf(json::Value());
+    try{pl::quickPlace(net.fetch(),probe,clock,"https://dir.example","Oceania","v0.2.1");CHECK(false);}catch(const std::exception& e){CHECK(std::string(e.what()).find("Oceania")!=std::string::npos);}
+    net.body=placeOf(good);pings=0;
+    net.status=500;CHECK(throws([&]{pl::quickPlace(net.fetch(),probe,clock,"https://dir.example","Oceania","v0.2.1");})&&pings==0);
+    net.status=200;net.down=true;CHECK(throws([&]{pl::quickPlace(net.fetch(),probe,clock,"https://dir.example","Oceania","v0.2.1");})&&pings==0);
+    net.down=false;net.body=placeOf(with(good,"region","Europe"));CHECK(throws([&]{pl::quickPlace(net.fetch(),probe,clock,"https://dir.example","Oceania","v0.2.1");})&&pings==0);   // refused before any ping
+}
+
 static void joining() {
     auto parsed=pl::parseList(listOf({goodRow()})).servers;auto server=parsed[0];
     Session mine;mine.name="Porter One";mine.colour="red";mine.port=49003;mine.playerId=4242;mine.policy="public";mine.buildReceived=false;mine.testMode=true;mine.othersDrawn=7;
@@ -222,46 +294,78 @@ static void hostileServers() {
     }
 }
 
-// The same path over real sockets: a running directory and a server that publishes to it.
+// The same path over real sockets: a running directory and servers that publish to it.
+static bool socketGet(const std::string& url,size_t,int& status,std::string& body) {
+    // http://127.0.0.1:PORT/PATH
+    auto colon=url.find(':',7);auto slash=url.find('/',colon);
+    strand::Target t;t.address=url.substr(7,colon-7);t.port=unsigned(std::stoul(url.substr(colon+1,slash-colon-1)));
+    strand::Http h;if(!strand::call(t,strand::transport(t,3000),"GET",url.substr(slash),"",h))return false;
+    status=h.status;body=h.body;return true;
+}
+static pl::Clock realClock(){return []{return int64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());};}
 static int socketRun(unsigned directoryPort,unsigned serverPort,bool up) {
-    auto get=[](const std::string& url,size_t,int& status,std::string& body){
-        // http://127.0.0.1:PORT/PATH
-        auto colon=url.find(':',7);auto slash=url.find('/',colon);
-        strand::Target t;t.address=url.substr(7,colon-7);t.port=unsigned(std::stoul(url.substr(colon+1,slash-colon-1)));
-        strand::Http h;if(!strand::call(t,strand::transport(t,3000),"GET",url.substr(slash),"",h))return false;
-        status=h.status;body=h.body;return true;};
     pl::Options dev;dev.loopback=true;
     std::string setting="http://127.0.0.1:"+std::to_string(directoryPort);
-    auto list=pl::fetchList(get,setting,dev);
-    CHECK(list.servers.size()==1&&list.refused==0);
-    if(list.servers.size()!=1)return 1;
-    auto& s=list.servers[0];
-    CHECK(s.name=="Socket test"&&s.address=="127.0.0.1"&&s.port==serverPort&&s.relayPort==serverPort&&s.prefix=="published"&&s.region=="Test"&&s.version=="test-build"&&s.preset=="public"&&s.players==0&&s.capacity>0);
-    CHECK(pl::fetchList(get,setting).servers.empty()&&pl::fetchList(get,setting).refused==1);   // without the development option a loopback address is not listed
-    pl::Clock real=[]{return int64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());};
-    auto servers=list.servers;pl::pingAll(servers,pl::policyProbe(),real);pl::order(servers);
+    auto list=pl::fetchList(socketGet,setting,dev);
+    CHECK(!list.servers.empty()&&list.refused==0);
+    const pl::Server* mine_=nullptr;for(auto& s:list.servers)if(s.port==serverPort)mine_=&s;
+    CHECK(mine_!=nullptr);
+    if(!mine_)return 1;
+    CHECK(mine_->address=="127.0.0.1"&&mine_->relayPort==serverPort&&mine_->prefix=="published"&&mine_->version=="test-build"&&mine_->preset=="public"&&mine_->players==0&&mine_->capacity>0);
+    CHECK(!up||(mine_->name=="Socket test"&&mine_->region=="Test"));
+    CHECK(pl::fetchList(socketGet,setting).servers.empty()&&pl::fetchList(socketGet,setting).refused==list.servers.size());   // without the development option a loopback address is not listed
+    auto servers=list.servers;pl::pingAll(servers,pl::policyProbe(),realClock());pl::order(servers);
+    const pl::Server* ours=nullptr;for(auto& s:servers)if(s.port==serverPort)ours=&s;
     Session mine;mine.name="Socket porter";mine.playerId=99;
     if(up) {
-        CHECK(servers[0].reached&&servers[0].pingMs>=1&&servers[0].pingMs<2000&&pl::cannotJoin(servers[0]).empty());
-        auto session=pl::join(servers[0],mine,dev);
+        CHECK(ours->reached&&ours->pingMs>=1&&ours->pingMs<2000&&pl::cannotJoin(*ours).empty());
+        auto session=pl::join(*ours,mine,dev);
         auto c=mod::parseConfig(config(session));
         CHECK(c.relay=="127.0.0.1:"+std::to_string(serverPort)&&c.relayKey=="published"&&c.onlineServer=="http://127.0.0.1:"+std::to_string(serverPort)+"/published/k/p99/auth/ds");   // a joiner on the server's own PC is named by his number
         // The real server takes the join the launcher built: its rules answer on the address the game is given.
         strand::Target t=strand::target(session,1);strand::Policy rules;
-        CHECK(strand::fetchPolicy(t,strand::transport(t),rules)==strand::Fetch::Ok&&rules.server==servers[0].id&&rules.keys());
+        CHECK(strand::fetchPolicy(t,strand::transport(t),rules)==strand::Fetch::Ok&&rules.server==ours->id&&rules.keys());
     } else {
-        CHECK(!servers[0].reached&&throws([&]{pl::join(servers[0],mine,dev);}));
+        CHECK(!ours->reached&&throws([&]{pl::join(*ours,mine,dev);}));
     }
+    return failures?1:0;
+}
+// A quick join against the running directory: `expect` is the id of the server the directory must place (the test
+// computes it from the rule: least full, then the lowest id), "none" when the region has no free place for the version,
+// "dead" when it places a server that has stopped (its listing is still there) and the launcher must not join it.
+static int placeRun(unsigned directoryPort,const std::string& region,const std::string& version,const std::string& expect) {
+    pl::Options dev;dev.loopback=true;
+    std::string setting="http://127.0.0.1:"+std::to_string(directoryPort);
+    auto list=pl::fetchList(socketGet,setting,dev);
+    auto names=pl::regions(list.servers);
+    CHECK(std::find(names.begin(),names.end(),"Test")!=names.end()&&std::find(names.begin(),names.end(),"Elsewhere")!=names.end());
+    Session mine;mine.name="Socket porter";mine.playerId=99;
+    if(expect=="none"||expect=="dead") {
+        try{pl::quickPlace(socketGet,pl::policyProbe(),realClock(),setting,region,version,dev);CHECK(false);}
+        catch(const std::exception& e){std::string what=e.what();CHECK(expect=="none"?what.find("free place")!=std::string::npos:what.find("did not answer")!=std::string::npos);}
+        return failures?1:0;
+    }
+    auto server=pl::quickPlace(socketGet,pl::policyProbe(),realClock(),setting,region,version,dev);
+    CHECK(server.id==expect&&server.region==region&&server.reached&&server.pingMs>=1);
+    auto session=pl::join(server,mine,dev);
+    CHECK(session.server=="127.0.0.1"&&session.listed.on&&session.listed.port==server.port&&session.listed.relayPort==server.relayPort&&session.listed.prefix=="published");
+    strand::Target t=strand::target(session,1);strand::Policy rules;   // the server that answers at the joined address is the placed one
+    CHECK(strand::fetchPolicy(t,strand::transport(t),rules)==strand::Fetch::Ok&&rules.server==expect);
     return failures?1:0;
 }
 
 int main(int argc,char** argv) {
+    if(argc==6&&std::string(argv[1])=="--place") {   // --place DIRECTORY-PORT REGION VERSION EXPECTED
+        int r=placeRun(unsigned(std::stoul(argv[2])),argv[3],argv[4],argv[5]);
+        if(!r)std::printf("public servers list sockets: quick join in %s -> %s passed\n",argv[3],argv[5]);
+        return r;
+    }
     if(argc==5&&std::string(argv[1])=="--socket") {
         int r=socketRun(unsigned(std::stoul(argv[2])),unsigned(std::stoul(argv[3])),std::string(argv[4])=="up");
         if(!r)std::puts(std::string(argv[4])=="up"?"public servers list sockets: list, ping, join and the server's own rules passed":"public servers list sockets: a stopped server is listed but not offered passed");
         return r;
     }
-    addresses();lists();corpus();fetching();pinging();joining();hostileServers();
+    addresses();lists();corpus();fetching();pinging();placing();joining();hostileServers();
     if(failures){std::fprintf(stderr,"%d public servers list checks failed\n",failures);return 1;}
     std::puts("public servers list: address, list validation against the directory's check, ping, order, join and hostile servers passed");
     return 0;

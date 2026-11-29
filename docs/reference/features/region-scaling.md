@@ -15,8 +15,8 @@ contributors and server hosts. Both are opt-in and need the [server directory](s
   Links carry presence only.
 - **Limits.** The directory's counts lag a heartbeat (60 s), so placement is advisory; the server enforces its own
   capacity. Region links are added while the server runs and removed only by a restart, at most 16 links per server
-  with the `--link` ones. The launcher does not call placement yet: its Public servers list is the separate
-  [public servers list](../../../STATUS.md#public-servers-list) feature.
+  with the `--link` ones. The launcher's [quick join](public-servers-list.md#quick-join) on its Public servers page calls
+  placement and checks the answer as it checks the list.
 
 Tests run without the game: `make -C directory directory-test` (protocol, placement and group mutants),
 `make -C world region-link-test` (links added while running, with mutants through `world/test_mutants.py

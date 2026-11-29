@@ -80,7 +80,9 @@ int moveFocus(const std::vector<Rect>& items,int current,Intent direction) {
     int sign=direction==Intent::Right||direction==Intent::Down?1:-1;
     // Centres are kept doubled so that no division is needed.
     long cx=long(c.left)+c.right,cy=long(c.top)+c.bottom;
-    int best=-1;long bestScore=0;int bestTier=0;
+    // The nearest by the gap between the facing edges (a wide list or field must not win over a small control just
+    // because its centre is nearer), then by the gap across the movement, then by how far the centres are across it.
+    int best=-1;long bestScore[4]={0,0,0,0};
     for(int i=0;i<int(items.size());++i){
         if(i==current)continue;
         const Rect& r=items[size_t(i)];
@@ -94,8 +96,23 @@ int moveFocus(const std::vector<Rect>& items,int current,Intent direction) {
 #ifdef MUTANT_PADNAV_FOCUS_TIER
         tier=0;
 #endif
-        long score=std::labs(along)+2*cross;
-        if(best<0||tier<bestTier||(tier==bestTier&&score<bestScore)){best=i;bestTier=tier;bestScore=score;}
+        long edge,gap;
+        if(horizontal){
+            edge=sign>0?long(r.left)-c.right:long(c.left)-r.right;
+            gap=std::max<long>(0,std::max<long>(long(r.top)-c.bottom,long(c.top)-r.bottom));
+        } else {
+            edge=sign>0?long(r.top)-c.bottom:long(c.top)-r.bottom;
+            gap=std::max<long>(0,std::max<long>(long(r.left)-c.right,long(c.left)-r.right));
+        }
+        if(edge<0)edge=0;
+#ifdef MUTANT_PADNAV_FOCUS_EDGE
+        long score[4]={tier,std::labs(along)+2*cross,0,0};
+#else
+        long score[4]={tier,edge,gap,cross};
+#endif
+        bool better=best<0;
+        for(int k=0;k<4&&!better;++k){if(score[k]<bestScore[k])better=true;else if(score[k]>bestScore[k])break;}
+        if(better){best=i;for(int k=0;k<4;++k)bestScore[k]=score[k];}
     }
     return best<0?current:best;
 }
@@ -109,6 +126,25 @@ int firstFocus(const std::vector<Rect>& items) {
     return best;
 }
 
+int focusAfterLoss(const std::vector<Rect>& items,const Rect& lost) {
+#ifdef MUTANT_PADNAV_LOSS
+    (void)lost;return firstFocus(items);
+#else
+    // The gap between the rectangles (wide controls would otherwise lose to a small one that is further off but centred),
+    // then the distance of the centres (doubled, so that no division is needed).
+    int best=-1;long bestGap=0,bestCentres=0;
+    long cx=long(lost.left)+lost.right,cy=long(lost.top)+lost.bottom;
+    for(int i=0;i<int(items.size());++i){
+        const Rect& r=items[size_t(i)];
+        long gx=std::max<long>(0,std::max<long>(long(r.left)-lost.right,long(lost.left)-r.right));
+        long gy=std::max<long>(0,std::max<long>(long(r.top)-lost.bottom,long(lost.top)-r.bottom));
+        long dx=long(r.left)+r.right-cx,dy=long(r.top)+r.bottom-cy,gap=gx*gx+gy*gy,centres=dx*dx+dy*dy;
+        if(best<0||gap<bestGap||(gap==bestGap&&centres<bestCentres)){best=i;bestGap=gap;bestCentres=centres;}
+    }
+    return best;
+#endif
+}
+
 using K=Action::Kind;
 static Action act(K kind,Intent direction=Intent::None,int delta=0){Action a;a.kind=kind;a.direction=direction;a.delta=delta;return a;}
 
@@ -120,9 +156,9 @@ Action decide(Scene scene,Widget widget,Edge edge,Intent intent,int page) {
         if(scene==Scene::Dialog)return act(K::Focus,intent);
         if(dropped)return act(up?K::ComboKeyUp:K::ComboKeyDown);
 #ifdef MUTANT_PADNAV_LIST_EDGE
-        if(widget==Widget::List)return act(up?K::ListUp:K::ListDown);
+        if(widget==Widget::List||widget==Widget::JoinList)return act(up?K::ListUp:K::ListDown);
 #else
-        if(widget==Widget::List&&!(up?edge.first:edge.last))return act(up?K::ListUp:K::ListDown);
+        if((widget==Widget::List||widget==Widget::JoinList)&&!(up?edge.first:edge.last))return act(up?K::ListUp:K::ListDown);
 #endif
         if(widget==Widget::Text&&!(up?edge.first:edge.last))return act(up?K::ScrollUp:K::ScrollDown);
         return act(K::Focus,intent);
@@ -137,7 +173,12 @@ Action decide(Scene scene,Widget widget,Edge edge,Intent intent,int page) {
         switch(widget){
         case Widget::Button:case Widget::Toggle:return act(K::Click);
         case Widget::Edit:return scene==Scene::Keyboard?act(K::None):act(K::TypeInto);
-        case Widget::List:return act(K::ListChoose);
+#ifdef MUTANT_PADNAV_JOIN_LIST
+        case Widget::List:case Widget::JoinList:return act(K::ListChoose);
+#else
+        case Widget::JoinList:return act(K::ListChoose);
+        case Widget::List:return act(K::None);
+#endif
         case Widget::Combo:return act(K::ComboOpen);
         case Widget::ComboOpen:return act(K::ComboAccept);
         case Widget::Text:return act(K::None);

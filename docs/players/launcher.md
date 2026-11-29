@@ -40,6 +40,10 @@ reads the pad only while its own window is in front.
 | **LB**, **RB** | Previous and next page |
 | **Start** | Goes to **Play**; on **Play**, presses the main button (Open lobby, Host, Join or Play solo) |
 
+On **Public servers** every control works with the pad: the address (on-screen keyboard), **Refresh**, the region
+drop-down, the quick join button, the list (Up and Down move through the rows, **A** joins the selected server) and
+**Join selected server**.
+
 The on-screen keyboard has **Paste**, so an invite copied elsewhere does not need typing. On it, **X** erases, **Y**
 types a space, **LB** is Shift, **Start** is Done and **B** cancels.
 
@@ -79,6 +83,11 @@ launcher has no directory address built in: you need one from a directory operat
    A server that did not answer the ping is listed last and cannot be joined, nor can a full one.
 4. Select a server and choose **Join selected server**. The steps after that are those of
    [Joining a group server](#joining-a-group-server).
+
+To skip the choosing, pick a **Region** (it starts on the region of the nearest server) and choose **Join the best
+server in this region**: the directory names the least full server there that runs your version of OpenStrand, the
+launcher pings it and joins it like a listed one, or says why it cannot (nothing has a free place, the server did not
+answer). Both need a list: choose **Refresh** first.
 
 The list is read when you choose **Refresh**, so players and ping are as of then. The directory's entries are reported
 by the servers themselves: read a server's rules before joining. Details:

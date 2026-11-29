@@ -54,8 +54,9 @@ update::Settings updateSettings;update::Job updateJob;update::Outcome updateSeen
 // player's setting (no default); one background job reads the list and pings every server; the window takes the result.
 namespace pl=launcher::publiclist;
 std::string directorySetting;update::Job publicJob;
-struct PublicResult {std::vector<pl::Server> servers;std::string note;bool ok=false;} publicGot;
-std::vector<pl::Server> publicServers;std::string publicNote;bool publicLoaded=false;
+// One job is a list read (servers, regions) or a quick join (`placed`): the server the directory placed in `region`, pinged.
+struct PublicResult {std::vector<pl::Server> servers;std::vector<std::string> regions;std::string region,note;bool ok=false,quick=false;pl::Server placed;} publicGot;
+std::vector<pl::Server> publicServers;std::vector<std::string> publicRegions;std::string quickRegion,publicNote,publicBusy;bool publicLoaded=false;
 std::optional<update::Release> updateOffer;bool updateManual=false,updateDownloading=false;std::string updateNote;
 void updateShow();
 // Router port mapping (portmap.h, ../docs/reference/features/port-mapping.md): opt-in; opened after the group server
@@ -76,7 +77,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,Invite,Copy,Leave,Ready,BackUp,OpenSaves,GamePath,Port,Lan,Tailscale,Privacy,Protocol,Guide,Home,Diagnose,World,HostSave,Import,Remove,GroupHost,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,TestModeBox,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick};
 const char* PolicyNames[]={"friends","solo","public"};
 HWND child(int id){return GetDlgItem(window,id);}
 std::wstring text(HWND h){int n=GetWindowTextLengthW(h);std::wstring s(n+1,0);GetWindowTextW(h,s.data(),n+1);s.resize(n);return s;}
@@ -768,22 +769,38 @@ void showPublic(){
     SendMessageW(child(PubRows),LB_RESETCONTENT,0,0);
     for(auto& server:publicServers){auto w=wtext(pl::rowText(server));SendMessageW(child(PubRows),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(w.c_str()));}
     if(!publicServers.empty())SendMessageW(child(PubRows),LB_SETCURSEL,selected>=0&&size_t(selected)<publicServers.size()?selected:0,0);
-    EnableWindow(child(PubRefresh),!publicJob.busy());
-    set(PubNote,wtext(publicJob.busy()?"Reading the list and pinging the servers...":publicNote));
+    bool busy=publicJob.busy();
+    EnableWindow(child(PubRefresh),!busy);
+    EnableWindow(child(PubRegion),!busy&&!publicRegions.empty());EnableWindow(child(PubQuick),!busy&&!publicRegions.empty());
+    set(PubNote,wtext(busy?publicBusy:publicNote));
+}
+// The drop-down of regions for the quick join: those the last list named, on the player's own choice when it is still there.
+void fillRegions(){
+    SendMessageW(child(PubRegion),CB_RESETCONTENT,0,0);
+    for(auto& r:publicRegions){auto w=wtext(r);SendMessageW(child(PubRegion),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(w.c_str()));}
+    for(size_t i=0;i<publicRegions.size();++i)if(publicRegions[i]==quickRegion)SendMessageW(child(PubRegion),CB_SETCURSEL,i,0);
+}
+// The directory address in the box, checked and remembered; empty (with the page's note set) when it is not one.
+std::string publicDirectory(){
+    std::string why;auto directory=pl::directoryAddress(utf8(text(child(PubAddr))),why);
+    if(directory.empty()){publicServers.clear();publicRegions.clear();quickRegion.clear();fillRegions();publicLoaded=false;directorySetting.clear();saveSettings();publicNote=why+" Enter the address of a server directory above (https://HOST), then choose Refresh.";showPublic();return {};}
+    if(directory!=directorySetting){directorySetting=directory;saveSettings();}
+    set(PubAddr,wtext(directory));
+    return directory;
 }
 void startPublicList(){
     if(publicJob.busy())return;
-    std::string why;auto directory=pl::directoryAddress(utf8(text(child(PubAddr))),why);
-    if(directory.empty()){publicServers.clear();publicLoaded=false;directorySetting.clear();saveSettings();publicNote=why+" Enter the address of a server directory above (https://HOST), then choose Refresh.";showPublic();return;}
-    if(directory!=directorySetting){directorySetting=directory;saveSettings();}
-    set(PubAddr,wtext(directory));
-    publicJob.start([directory]{
+    auto directory=publicDirectory();if(directory.empty())return;
+    publicBusy="Reading the list and pinging the servers...";
+    publicJob.start([directory,previous=quickRegion]{
         PublicResult r;
         try{
             auto list=pl::fetchList(pl::winhttpGet,directory);
             r.servers=std::move(list.servers);
+            r.regions=pl::regions(r.servers);   // of every valid row, not only the ones pinged
             auto dropped=pl::pingParallel(r.servers,pl::policyProbe());
             pl::order(r.servers);
+            r.region=pl::defaultRegion(r.servers,r.regions,previous);
             size_t reached=0;for(auto& s:r.servers)reached+=s.reached;
             r.note=std::to_string(r.servers.size())+(r.servers.size()==1?" server":" servers")+", "+std::to_string(reached)+" answered."
                 +(dropped?" "+std::to_string(dropped)+" more were not pinged.":"")+(list.refused?" "+std::to_string(list.refused)+" invalid listings were ignored.":"");
@@ -792,12 +809,37 @@ void startPublicList(){
         publicGot=std::move(r);});
     showPublic();
 }
+// Quick join: the directory places a new player in a region (publiclist.h quickPlace, its answer as untrusted as the list);
+// the server it names is pinged and then joined like a row of the list, with the same rules screen before the game starts.
+void startQuickJoin(){
+    if(publicJob.busy())return;
+    auto directory=publicDirectory();if(directory.empty())return;
+    int i=int(SendMessageW(child(PubRegion),CB_GETCURSEL,0,0));
+    if(i<0||size_t(i)>=publicRegions.size()){publicNote="Choose a region first. Refresh the list if there is none.";showPublic();return;}
+    auto region=publicRegions[size_t(i)];quickRegion=region;
+    publicBusy="Asking the directory for the best server in "+region+"...";
+    publicJob.start([directory,region]{
+        PublicResult r;r.quick=true;r.region=region;
+        try{r.placed=pl::quickPlace(pl::winhttpGet,pl::policyProbe(),pl::nowMs,directory,region,COOP_VERSION);r.ok=true;}
+        catch(const std::exception& e){r.note=e.what();}
+        publicGot=std::move(r);});
+    showPublic();
+}
+void padRestoreFocus();
 void publicTick(){
     if(!publicJob.finished())return;
     publicJob.collect();
-    publicLoaded=true;publicServers=std::move(publicGot.servers);publicNote=publicGot.note;if(!publicGot.ok)publicServers.clear();
-    publicGot=PublicResult();
-    showPublic();render();
+    auto got=std::move(publicGot);publicGot=PublicResult();
+    if(got.quick){
+        publicNote=got.ok?"Joining "+got.placed.name+" in "+got.region+".":got.note;
+        showPublic();render();padRestoreFocus();
+        if(got.ok)joinSession(pl::join(got.placed,chosenSession()));
+        return;
+    }
+    publicLoaded=true;publicServers=std::move(got.servers);publicNote=got.note;
+    if(got.ok){publicRegions=std::move(got.regions);quickRegion=got.region;}else{publicServers.clear();publicRegions.clear();quickRegion.clear();}
+    fillRegions();
+    showPublic();render();padRestoreFocus();
 }
 const pl::Server* publicSelected(){int i=int(SendMessageW(child(PubRows),LB_GETCURSEL,0,0));return i>=0&&size_t(i)<publicServers.size()?&publicServers[size_t(i)]:nullptr;}
 void joinPublic(){
@@ -1070,8 +1112,9 @@ void render(){
         place(201,30,230,w-60,28);place(Paste,30,260,w-60,30);place(202,30,298,w-60,25);place(Rows,30,330,w-60,h-480-(strandShown?50:0)-(voiceShown?38:0));
         place(Status,30,h-132,w-60,50);place(Primary,30,h-70,w-60,40);
         bool join=choice==1&&!net->lobby,pub=choice==3&&!net->lobby;show(201,join);show(Paste,join);show(202,join);show(Rows,join);show(Primary,!net->lobby||net->hosting);
-        place(PubLabel,30,230,w-60,28);place(PubAddr,30,260,w-170,30);place(PubRefresh,w-130,258,100,32);place(PubNote,30,298,w-60,25);place(PubRows,30,330,w-60,h-480-(strandShown?50:0)-(voiceShown?38:0));
-        show(PubLabel,pub);show(PubAddr,pub);show(PubRefresh,pub);show(PubNote,pub);show(PubRows,pub);
+        place(PubLabel,30,230,w-60,28);place(PubAddr,30,260,w-170,30);place(PubRefresh,w-130,258,100,32);place(PubNote,30,298,w-60,25);
+        place(PubRegionLabel,30,334,70,24);place(PubRegion,105,330,220,200);place(PubQuick,335,328,w-365,32);place(PubRows,30,372,w-60,h-522-(strandShown?50:0)-(voiceShown?38:0));
+        show(PubLabel,pub);show(PubAddr,pub);show(PubRefresh,pub);show(PubNote,pub);show(PubRegionLabel,pub);show(PubRegion,pub);show(PubQuick,pub);show(PubRows,pub);
         set(Primary,primaryLabel());
         EnableWindow(child(Primary),choice==3&&!net->lobby?[&]{auto p=publicSelected();return p&&pl::cannotJoin(*p).empty();}():!net->lobby||(net->joined&&net->peerReady));EnableWindow(child(Name),!net->lobby);
         place(203,30,235,w-60,72);place(Invite,30,310,w-60,64);place(HostSave,30,310,w-60,64);place(Copy,30,390,(w-75)/2,36);place(Leave,45+(w-75)/2,390,(w-75)/2,36);place(Ready,30,450,w-60,40);
@@ -1277,6 +1320,11 @@ void padFocus(HWND scope,HWND c){
     SetFocus(c);padnav::showFocusRectangles(scope);setRing(c);
     if(padnav::className(c)==L"Edit"&&!(GetWindowLongPtrW(c,GWL_STYLE)&(ES_MULTILINE|ES_READONLY)))SendMessageW(c,EM_SETSEL,0,-1);
 }
+// A control the pad was on is usable again (the list was being read and Refresh was off): the focus goes back to it.
+void padRestoreFocus(){
+    if(!ringControl||popup||GetFocus()||GetParent(ringControl)!=window||!IsWindowVisible(ringControl)||!IsWindowEnabled(ringControl)||GetForegroundWindow()!=window)return;
+    padFocus(window,ringControl);
+}
 void padFocusPage(){
     std::vector<HWND> controls;std::vector<padnav::Rect> rects;padnav::focusables(window,controls,rects);
     if(selectedTab==PagePlay&&IsWindowVisible(child(Primary))&&IsWindowEnabled(child(Primary))){padFocus(window,child(Primary));return;}
@@ -1294,10 +1342,13 @@ void padAct(padnav::Scene scene,HWND scope,padnav::Intent intent){
     std::vector<HWND> controls;std::vector<Rect> rects;focusables(scope,controls,rects);
     HWND f=GetFocus();int cur=-1;for(size_t i=0;i<controls.size();++i)if(controls[i]==f)cur=int(i);
     Edge edge;Widget w=cur>=0?classify(f,edge):Widget::Button;
+    if(w==Widget::List&&(GetDlgCtrlID(f)==Rows||GetDlgCtrlID(f)==PubRows))w=Widget::JoinList;   // A joins the entry
     Action a=decide(scene,w,edge,intent,selectedTab);
     bool needsControl=a.kind==K::Focus||a.kind==K::Click||a.kind==K::TypeInto||a.kind==K::ListUp||a.kind==K::ListDown||a.kind==K::ListChoose||
         a.kind==K::ScrollUp||a.kind==K::ScrollDown||a.kind==K::ComboPrev||a.kind==K::ComboNext||a.kind==K::ComboOpen;
     if(needsControl&&cur<0){   // the focus is somewhere a pad cannot use (or nowhere): this press only shows where it starts
+        if(scene==Scene::Main&&ringControl&&GetParent(ringControl)==scope&&IsWindowVisible(ringControl)&&!IsWindowEnabled(ringControl)){   // it was switched off under the pad (a job running): the nearest one
+            RECT r;GetWindowRect(ringControl,&r);int i=focusAfterLoss(rects,{r.left,r.top,r.right,r.bottom});if(i>=0){padFocus(scope,controls[size_t(i)]);return;}}
         if(scene==Scene::Main)padFocusPage();else{int i=firstFocus(rects);if(i>=0)padFocus(scope,controls[size_t(i)]);}
         return;}
     switch(a.kind){
@@ -1310,7 +1361,7 @@ void padAct(padnav::Scene scene,HWND scope,padnav::Intent intent){
         int to=std::clamp(sel+(a.kind==K::ListUp?-1:1),0,n-1);
         if(n>0&&to!=sel){SendMessageW(f,LB_SETCURSEL,to,0);padNotify(f,LBN_SELCHANGE);}
         break;}
-    case K::ListChoose:if(GetDlgCtrlID(f)==Rows)SendMessageW(child(Primary),BM_CLICK,0,0);break;
+    case K::ListChoose:SendMessageW(child(Primary),BM_CLICK,0,0);break;   // only a JoinList chooses: the Play page's main button is "Join ..." for it
     case K::ScrollUp:SendMessageW(f,EM_SCROLL,SB_LINEUP,0);break;
     case K::ScrollDown:SendMessageW(f,EM_SCROLL,SB_LINEDOWN,0);break;
     case K::ComboPrev:case K::ComboNext:{
@@ -1410,6 +1461,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==VoiceOutput&&event==CBN_SELCHANGE){auto i=SendMessageW(child(VoiceOutput),CB_GETCURSEL,0,0);
                 if(i>=0&&size_t(i)<voiceOutputs.size()){voiceSettings.outputDevice=voiceOutputs[size_t(i)].id;applyVoiceChange();}}
             if(id==PubRows&&event==LBN_SELCHANGE)render();
+            if(id==PubRegion&&event==CBN_SELCHANGE){auto i=SendMessageW(child(PubRegion),CB_GETCURSEL,0,0);if(i>=0&&size_t(i)<publicRegions.size())quickRegion=publicRegions[size_t(i)];}
             if(id==Paste&&event==EN_CHANGE){auto s=utf8(text(child(Paste)));cr_result r{};bool group=false;int kind=recognise(s,r,group);char desc[256];
                 pasteGroup=group&&(kind==CR_INVITE||kind==CR_LINK);
                 set(202,pasteGroup?wtext("Group invite: "+std::to_string(r.invite.n)+(r.invite.n==1?" route":" routes")+" to the group's server. Join starts your game there; there is no lobby."):wtext(cr_describe(&r,desc,sizeof(desc))));
@@ -1419,6 +1471,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id>=Host&&id<=Solo){choice=id-Host;saveSettings();render();scan(true);}
                 if(id==PubChoice){choice=3;saveSettings();render();if(!publicLoaded&&!directorySetting.empty())startPublicList();else showPublic();}
                 if(id==PubRefresh)startPublicList();
+                if(id==PubQuick)startQuickJoin();
                 if(id==Primary)primary();
                 if(id==Strand)strandView();
                 if(id==Owner)ownerView();
@@ -1472,7 +1525,9 @@ void buildControls(){
     label(0,201,L"Paste an invite code, link, address or Tailscale name");control(0,Paste,L"EDIT",L"",ES_AUTOHSCROLL);SendMessageW(child(Paste),EM_SETLIMITTEXT,CR_INPUT_MAX,0);
     label(0,202,L"LAN and Tailscale hosts appear below.");control(0,Rows,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);label(0,Status,L"");control(0,Primary,L"BUTTON",L"Open lobby",BS_DEFPUSHBUTTON);
     label(0,PubLabel,L"Server directory address (the list is read from it; no address is built in)");control(0,PubAddr,L"EDIT",wtext(directorySetting).c_str(),ES_AUTOHSCROLL);SendMessageW(child(PubAddr),EM_SETLIMITTEXT,pl::MaxSetting,0);
-    control(0,PubRefresh,L"BUTTON",L"Refresh");label(0,PubNote,L"");control(0,PubRows,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);
+    control(0,PubRefresh,L"BUTTON",L"Refresh");label(0,PubNote,L"");
+    label(0,PubRegionLabel,L"Region");control(0,PubRegion,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(0,PubQuick,L"BUTTON",L"Join the best server in this region");
+    control(0,PubRows,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);
     label(0,203,L"");label(0,204,L"");control(0,VoiceMute,L"BUTTON",L"Mute");control(0,VoiceDeafen,L"BUTTON",L"Deafen");control(0,VoiceStop,L"BUTTON",L"Stop voice");control(0,Strand,L"BUTTON",L"My strand on this server");control(0,Owner,L"BUTTON",L"Server owner");control(0,Invite,L"EDIT",L"",ES_READONLY|ES_MULTILINE);control(0,Copy,L"BUTTON",L"Copy invite");control(0,Leave,L"BUTTON",L"Leave lobby");control(0,Ready,L"BUTTON",L"Ready");control(0,HostSave,L"BUTTON",L"",BS_AUTOCHECKBOX|BS_MULTILINE|BS_TOP);
     label(1,210,L"Co-op saves\nOnly the separate co-op save trees are included in backups. Close the game first.");
     label(1,211,(L"Co-op data: "+options.data.wstring()+L"\nSave trees: redirect-data\\local, roaming, documents, savedgames, profile. Backups: backups\\<time>\nYour ordinary game saves are opened only when you choose Copy my Steam saves, and then only read.").c_str());
