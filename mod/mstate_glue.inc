@@ -7,70 +7,15 @@
     mod::mstate::PorterWatch porterWatch;   // porterstate: a catch seen between reads, Game Overs counted
     // Members of a group still in the world: a boss whose fight is not gone yet (the registry's release asks the Director,
     // which ends the fight over the next ticks); every other family gives its members back within the release.
-    uint32_t mstatePresent(const mod::spawnreg::Group& g){
-        const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||k->family!=mod::spawnreg::Family::Boss)return 0;
-        uint32_t n=0;namespace ba=mod::bossapi;
-        for(auto m:g.members){auto b=bosses.bosses().find(uint32_t(m));if(b!=bosses.bosses().end()&&b->second.state!=ba::State::Gone&&b->second.state!=ba::State::Refused)++n;}
-        return n;}
-    size_t mstateLoaded(){
-        size_t in=0;for(const auto& name:spawnModeKinds){if(const auto b=mod::bossapi::kindNamed(name))in+=bosses.loaded(*b);else in+=spawnReg.loaded(name);}return in;}
+    uint32_t mstatePresent(const mod::spawnreg::Group& g);
+    size_t mstateLoaded();
     // The human actors of a group still owned (released ones leave the owned lists).
-    uint32_t mstateHumans(const mod::spawnreg::Group& g){
-        const auto k=mod::humanload::kindNamed(g.p.kind);if(!k)return 0;namespace hl=mod::humanload;using mod::spawnreg::stillOwned;
-        const auto f=hl::family(*k);
-        return f==hl::Family::Soldier?stillOwned(warriorMade.owned,g.members):f==hl::Family::Higgs?stillOwned(higgsMade.owned,g.members)
-            :f==hl::Family::Cliff?stillOwned(cliffMade.owned,g.members):stillOwned(actorMade.owned,g.members);}
+    uint32_t mstateHumans(const mod::spawnreg::Group& g);
     // The row's points (each group's point and its members' own points since the reset before): cleared spheres there.
-    std::vector<mod::bossapi::Vec3> mstatePoints(){
-        std::vector<mod::bossapi::Vec3> v;
-        for(const auto& [k,g]:spawnReg.groups()){if(k<mstateRowFrom)continue;v.push_back(g.p.at);
-            for(size_t i=0;i<g.p.count&&i<64;++i)v.push_back(mod::mstate::homeOf(g.p,i));}
-        return v;}
-    mod::mstate::Census mstateCensus(uint64_t now){
-        namespace sr=mod::spawnreg;mod::mstate::Census c;
-        for(const auto& [k,g]:spawnReg.groups()){
-            if(g.state==sr::State::Queued||g.state==sr::State::Placing||g.state==sr::State::Alive||g.state==sr::State::Releasing)++c.groups;
-            c.bosses+=mstatePresent(g);
-            if(k>=mstateRowFrom)c.humans+=mstateHumans(g);}
-        c.mules=spawnMules.size();c.bts=spawnBts.size();c.drops=pendingDrops.size();c.paths=patrolPaths.count();
-#ifndef MOD_FAKE_NETWORK
-        if(!sampler){c.world=false;return c;}
-        {const auto l=spawnLook();const auto going=worldGoing();c.world=l.loaded&&l.inWorld&&l.porter&&!going.first&&!going.second;}
-        if(c.world){auto centres=placedSpheres.centres(now);for(const auto& p:mstatePoints())centres.push_back(p);
-            if(const size_t k=mod::bossapi::removeSpheresAt(*sampler,centres,[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);}))
-                note(("MRESET took out "+std::to_string(k)+" cleared sphere(s) at the row's points\n").c_str());
-            for(const auto& s:mod::spawners::clearedSpheres(*sampler,sampler->base))
-                for(const auto& p:centres)if(std::hypot(double(s[0])-p[0],double(s[1])-p[1])<=mod::bossapi::SphereNear){++c.spheres;break;}}
-#else
-        (void)now;
-#endif
-        return c;}
-    void mstateTick(uint64_t now){
-#ifndef MOD_FAKE_NETWORK
-        if(sampler){const uint64_t porter=anchorNow().entity;std::optional<bool> caught;
-            if(porter){const auto v=mod::vitals::read(*sampler,porter);if(v.known)caught=v.caught;}
-            porterWatch.observe(caught,worldGoing().first,now);
-            for(const auto& [key,g]:spawnReg.groups()){
-                if(g.state!=mod::spawnreg::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
-                for(uint64_t a:groupActors(key,g)){
-                    const auto mp=mod::patrolpath::readMemberPatrol(*sampler,sampler->base,a);
-                    if(mp.activePath&&mp.node&&patrolPaths.isOurs(mp.activePath))patrolVisits.observe(a,*mp.node);}}}
-#endif
-        // Nodes reached by the forced-destination steering are counted where it advances (leashGroups, patrolVisits.steered).
-        mstateTimes.observe(spawnReg.groups(),now,[this](const mod::spawnreg::Group& g){return mstatePresent(g);});
-        mstateTimes.mode(spawnModeOn,spawnModeAt,mstateLoaded(),spawnModeKinds.size(),now);
-        if(!mstateReset.active()||now<mstateAt)return;
-        mstateAt=now+250;
-        if(auto line=mstateReset.step(mstateCensus(now),now))note((*line+"\n").c_str());}
-    void runMReset(uint64_t timeoutMs){
-        if(!(config.puppetProbe&&!cargoCommand.empty())){note("MRESET refused: needs puppet_probe (the lab's command files)\n");return;}
-        spawnRegSetup();const uint64_t now=mod::nowMs();
-        mstateRowFrom=mstateReset.firstKey();   // the last row's groups: their spheres and actors are what is checked
-        const uint32_t first=mod::mstate::nextKey(spawnReg.groups());const size_t n=spawnFront.releaseAll();
-        mstateReset.ask(now,first,timeoutMs);mstateAt=0;patrolVisits.clear();
-        patrolPaths.resetCounts();patrolBorrowed=0;patrolStalls=0;if(!patrolPaths.count())patrolBase.reset();
-        note(("MRESET row=asked released="+std::to_string(n)+" first_key="+std::to_string(first)+" timeout_ms="+std::to_string(timeoutMs)+"\n").c_str());
-        tickSpawnReg(now);}   // released in this frame
+    std::vector<mod::bossapi::Vec3> mstatePoints();
+    mod::mstate::Census mstateCensus(uint64_t now);
+    void mstateTick(uint64_t now);
+    void runMReset(uint64_t timeoutMs);   // released in this frame
     // One member of a group, read (index i, its id in the group's members).
     mod::mstate::Member mstateMember(uint32_t key,const mod::spawnreg::Group& g,size_t i,const std::optional<mod::spawnreg::Vec3>& porter,uint64_t porterObject,
                                      [[maybe_unused]] const std::optional<mod::bossstate::Snapshot>& snap){
@@ -166,49 +111,8 @@
         return m;}
     // The porter's place, his AI object (what an AI's target names) and the boss snapshot, for one read.
     struct MstateLook {std::optional<mod::spawnreg::Vec3> porter;uint64_t porterObject=0;std::optional<mod::bossstate::Snapshot> snap;};
-    MstateLook mstateLook(){
-        MstateLook l;
-#ifndef MOD_FAKE_NETWORK
-        if(sampler){const auto a=anchorNow();
-            if(a.entity&&a.pose.available)l.porter=mod::puppet::transform(a.pose).position;
-            if(a.entity)sampler->read(a.entity+mod::multitarget::EntityAiObject,&l.porterObject,8);
-            try{l.snap=mod::bossstate::read(*sampler,a.entity);}catch(const std::exception&){}}
-#endif
-        return l;}
-    bool mstateAllowed(const char* what){
-        if(config.puppetProbe&&!cargoCommand.empty()){spawnRegSetup();return true;}
-        note((std::string(what)+" refused: needs puppet_probe (the lab's command files)\n").c_str());return false;}
-    void runSpawnMembers(const mod::mstate::MembersAsk& ask){
-        namespace ms=mod::mstate;if(!mstateAllowed("SPAWNMEMBERS"))return;
-        const auto l=mstateLook();const auto keys=ms::selected(spawnReg.groups(),ask,mstateReset.firstKey());std::vector<ms::Member> all;
-        for(const uint32_t key:keys){const auto& g=spawnReg.groups().at(key);
-            for(size_t i=0;i<g.members.size()&&i<256;++i)all.push_back(mstateMember(key,g,i,l.porter,l.porterObject,l.snap));}
-        const std::string what=ask.by==ms::MembersAsk::All?"all":ask.by==ms::MembersAsk::Key?std::to_string(ask.n):"tag "+std::to_string(ask.n);
-        note((ms::membersLine(what,keys,all,mstateTimes)+"\n").c_str());}
-    void runPorterState(){
-        namespace ms=mod::mstate;if(!mstateAllowed("PORTER"))return;
-        const uint64_t now=mod::nowMs();mstateTick(now);   // the watch read once more now
-        const auto l=mstateLook();ms::Porter p;p.at=l.porter;
-#ifndef MOD_FAKE_NETWORK
-        if(l.snap&&l.snap->porter.blood){p.blood=l.snap->porter.blood->current;p.bloodFull=l.snap->porter.blood->full;}
-        if(sampler)if(const uint64_t e=anchorNow().entity){const auto v=mod::vitals::read(*sampler,e);if(v.known){p.dead=v.dead;p.caught=v.caught;}}
-#endif
-        note((ms::porterLine(p,porterWatch,now)+"\n").c_str());porterWatch.read();}
-    void runMState(const mod::mstate::Ask& ask){
-        namespace ms=mod::mstate;
-        if(!mstateAllowed("MSTATE"))return;
-        const auto look=mstateLook();const auto& porter=look.porter;const uint64_t porterObject=look.porterObject;const auto& snap=look.snap;
-        ms::World w;w.porter=porter;w.spawnMode=spawnModeOn;w.kinds=spawnModeKinds.size();w.loaded=mstateLoaded();w.firstKey=mstateReset.firstKey();w.reset=mstateReset.state();
-        for(const auto& [k,g]:spawnReg.groups())w.groupsLive+=g.state==mod::spawnreg::State::Queued||g.state==mod::spawnreg::State::Placing||g.state==mod::spawnreg::State::Alive||g.state==mod::spawnreg::State::Releasing;
-        w.godmode=godmode.isOn();w.mercy=mercyOurs;
-#ifndef MOD_FAKE_NETWORK
-        if(sampler)w.patrolPaths=mod::patrolpath::countRegisteredPaths(*sampler,sampler->base);
-#endif
-        w.modPaths=patrolPaths.count();w.pathsMade=patrolPaths.made();w.pathsTorn=patrolPaths.torn();w.pathsBorrowed=patrolBorrowed;w.pathsBase=patrolBase;
-        note((ms::worldLine(w,mstateTimes)+"\n").c_str());
-        size_t groups=0,members=0;
-        for(const uint32_t key:ms::selected(spawnReg.groups(),ask,mstateReset.firstKey())){
-            const auto& g=spawnReg.groups().at(key);++groups;
-            note((ms::groupLine(g,mstateTimes,mstatePresent(g))+"\n").c_str());
-            for(size_t i=0;i<g.members.size()&&i<256;++i){++members;note((ms::memberLine(mstateMember(key,g,i,porter,porterObject,snap),mstateTimes)+"\n").c_str());}}
-        note((ms::endLine(groups,members)+"\n").c_str());}
+    MstateLook mstateLook();
+    bool mstateAllowed(const char* what);
+    void runSpawnMembers(const mod::mstate::MembersAsk& ask);
+    void runPorterState();
+    void runMState(const mod::mstate::Ask& ask);

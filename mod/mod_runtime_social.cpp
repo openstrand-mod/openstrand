@@ -1,0 +1,1392 @@
+#include "runtime.h"
+
+namespace mod_runtime {
+#ifndef _WIN32
+#pragma GCC visibility push(hidden)
+#endif
+    std::optional<mod::grouppings::Aim> Runtime::aimNow(const std::array<double,3>& porter,std::string& why){
+        mod::hudmarkers::Camera c;
+#ifndef MOD_FAKE_NETWORK
+        if(!mod::hudmarkers::camera(c)){why="no camera read (HUD markers not on, or its camera call not found)";return std::nullopt;}
+#else
+        if(!fakeCamera){why="no camera read";return std::nullopt;}
+        c=*fakeCamera;
+#endif
+        auto a=mod::grouppings::aim(c.at,c.rot,porter);
+        if(!a){std::ostringstream o;o<<"the camera at "<<c.at[0]<<","<<c.at[1]<<","<<c.at[2]<<" does not look at the porter";why=o.str();}
+        return a;
+    }
+    bool Runtime::groupLikesReady(){
+#ifndef MOD_FAKE_NETWORK
+        if(!likesTried){
+            auto* sp=&*sampler;if(!likesJob.ready([sp]{return mod::likes::nativeApi(*sp);}))return false;
+            likesTried=true;
+            try{likesApi=likesJob.job.get();note("LIKE on (group play), key L\n");}
+            catch(const std::exception& e){note((std::string("LIKE unavailable: ")+e.what()+"\n").c_str());}}
+#else
+        if(!likesApi){mod::likes::Api a;a.give=[](uint32_t n){return n==1;};likesApi=a;}   // the fake world: a like is counted
+#endif
+        return likesApi.has_value();
+    }
+    void Runtime::tickGroupPings(uint64_t now){
+        if(!config.groupPings||!crowd)return;
+        auto& client=crowd->client();
+        if(!groupPingsNoted){groupPingsNoted=true;groupSerials=mod::grouppings::Serials(uint32_t(nonce()));
+            note("PINGS on (group play): B pings where this porter stands, B held (0.5 s) where the player looks, L likes the nearest player within 25 m\n");}
+        const bool play=cache.available&&!cache.gated&&!inEvent;
+        // The game's likes are found in the background as soon as this porter is in play, not when the first like
+        // arrives: that like would be dropped while the search runs, and with no other like nothing collected the result.
+        const bool likesReady=play&&groupLikesReady();
+        std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes (y up)
+        auto game=[](const std::array<double,3>& a){return std::array<double,3>{a[0],a[2],a[1]};};   // -> game axes (z up)
+        auto named=[](const ds::broadcast::SignalNews& n){return n.name.empty()?"player "+std::to_string(n.source):n.name;};
+        for(auto& n:takeGroupSignals(SignalQueue::Pings)){
+            const std::string name=named(n);
+            if(n.kind==ds::broadcast::SignalKind::Ping){
+                if(!groupPings.take(n.source,n.serial,game(n.place),now))continue;
+                ++groupPingsShown;double d=-1;
+                if(here){d=0;for(int i=0;i<3;++i)d+=(n.place[i]-(*here)[i])*(n.place[i]-(*here)[i]);d=std::sqrt(d);}
+                std::ostringstream o;o<<"PING from "<<name<<" at "<<n.place[0]<<","<<n.place[1]<<","<<n.place[2]<<" ("<<long(std::lround(d))<<" m)\n";note(o.str().c_str());
+                pingLines.emplace_back(mod::grouppings::pingLine(name,d),playerColour(n.source),mod::nametag::fromUtf8(name).size());
+                continue;}
+            if(!play){note(("LIKE from "+name+" dropped: not in play\n").c_str());continue;}
+            if(!likesReady){note(("LIKE from "+name+(likesTried?" dropped: likes unavailable\n":" dropped: likes not found yet\n")).c_str());continue;}
+            if(!groupLikeGate.accept(n.source,n.serial,now)){note(("LIKE from "+name+" dropped: too many\n").c_str());continue;}
+            if(likesApi->give(1)){++groupLikesGiven;note(("LIKE received from "+name+"\n").c_str());if(notices)notices->event(mod::notice::Kind::Liked,name,now);}
+            else note(("LIKE from "+name+" dropped: no likes state\n").c_str());
+        }
+        const bool keys=play&&here.has_value();
+#ifndef MOD_MUTANT_PINGS_GROUP
+        // B: a tap pings where this porter stands, a hold (0.5 s) where the player looks (grouppings.h PingPress, aim).
+        const auto press=groupPingPress.tick(keys&&keyFree(mod::grouppings::PingKey)&&modKey(mod::grouppings::PingKey),now);
+        mod::hudmarkers::wantCamera(groupPingPress.holding()||muleWantCamera);   // the HUD's job reads its camera while the key is held (or MULEs are followed)
+        if(press!=mod::grouppings::PingPress::Kind::None){
+            std::array<double,3> place=*here;std::string how;bool aimed=false;   // the core's State axes (y up)
+            if(press==mod::grouppings::PingPress::Kind::Aimed){
+                std::string why;
+                if(auto a=aimNow(game(*here),why)){place=game(a->at);aimed=true;   // game -> State axes (the same swap)
+                    std::ostringstream o;o<<" (aimed: camera row "<<a->axis<<", "<<long(std::lround(a->metres))<<" m from the porter"<<(a->clamped?", at the limit":"")<<")";how=o.str();}
+                else how=" (aimed, but "+why+": where the porter stands)";}
+            const uint32_t serial=groupSerials.next();
+            if(client.signal(ds::broadcast::SignalKind::Ping,serial,0,place,now)){
+                ++groupPingsSent;if(aimed)++groupPingsAimed;
+                groupPings.take(config.playerId,serial,game(place),now);   // on his own HUD too
+                std::ostringstream o;o<<"PING sent at "<<place[0]<<","<<place[1]<<","<<place[2]<<how<<"\n";note(o.str().c_str());}
+            else note(client.online()?"PING not sent: at most one every 500 ms and 20 a minute\n":"PING not sent: offline\n");
+        }
+#endif
+        if(groupLikeEdge.pressed(keys&&keyFree(mod::grouppings::LikeKey)&&modKey(mod::grouppings::LikeKey),now)){
+            std::vector<mod::grouppings::Candidate> candidates;
+            for(auto& s:othersShown)candidates.push_back({s.id,s.render.state.position,s.visible});
+            auto target=mod::grouppings::likeTarget(*here,candidates);
+            if(!target){note("LIKE not sent: nobody within 25 m\n");pingLines.emplace_back(u"Nobody is near enough to like.");}
+            else if(!groupLikeTx.press(now,true))note("LIKE not sent: at most one every 1.5 s\n");
+            else{std::string name;for(auto& s:othersShown)if(s.id==*target)name=s.name;
+                if(client.signal(ds::broadcast::SignalKind::Like,groupSerials.next(),*target,*here,now)){++groupLikesSent;note(("LIKE sent to "+(name.empty()?"player "+std::to_string(*target):name)+"\n").c_str());}
+                else note(client.online()?"LIKE not sent: at most one signal every 500 ms and 20 a minute\n":"LIKE not sent: offline\n");}
+        }
+    }
+    mod::hudmarkers::Board& Runtime::helpBoard(){static mod::hudmarkers::Board b;return b;}
+    void Runtime::groupGaugesInto(ds::State& state,uint64_t now){
+        if(!config.groupSignals||!crowd||!sampler)return;
+        if(now>=groupGaugesAt){groupGaugesAt=now+500;
+            auto anchor=anchorNow();mod::signals::Raw raw;
+#ifndef MOD_FAKE_NETWORK
+            raw=mod::groupsignals::readGauges(*sampler,anchor.entity?mod::testmode::statusComponent(*sampler,sampler->base,anchor.entity):0);
+#else
+            raw=mod::groupsignals::readGauges(*sampler,anchor.entity&&fake?fake->base+0xf800:0);   // the fake world's status block (mod_test_set_gauges)
+#endif
+            if(anchor.entity){
+                auto u=mod::puppet::readFloatVariable(*sampler,anchor.entity,animatorVtable,"Unbalance_Rate",unbalanceVar);raw.unsteady=u&&*u>=mod::signals::UnsteadyFrom;
+                auto v=mod::puppet::readFloatVariable(*sampler,anchor.entity,animatorVtable,"Is_Loading_Over",overVar);uint32_t bits=0;if(v)std::memcpy(&bits,&*v,4);raw.overloaded=(bits&0xff)!=0;}
+            auto g=groupGaugeTx.tick(now,raw);
+            if(g!=groupGauges){groupGauges=g;
+                note(("SIGNALS gauges published: health byte "+std::to_string(g.first)+" stamina byte "+std::to_string(g.second)+"\n").c_str());}}
+        state.health=groupGauges.first;state.stamina=groupGauges.second;
+    }
+    bool Runtime::groupVoiceReady(){
+#ifndef MOD_FAKE_NETWORK
+        if(!voiceTried){auto* sp=&*sampler;if(!voiceJob.ready([sp]{return mod::signals::nativeVoiceApi(*sp);}))return false;voiceTried=true;
+            try{voiceApi=voiceJob.job.get();note("SHOUT voice on (group play)\n");}catch(const std::exception& e){note((std::string("SHOUT voice unavailable: ")+e.what()+"\n").c_str());}}
+#else
+        if(!voiceApi){mod::signals::VoiceApi a;a.play=[](uint64_t body,unsigned index){return body!=0&&index<mod::signals::VoiceContainers;};voiceApi=a;}   // the fake world: asked, counted
+#endif
+        return voiceApi.has_value();
+    }
+    void Runtime::tickGroupSignals(uint64_t now){
+        if(!config.groupSignals||!crowd)return;
+        if(!groupSignalsNoted){groupSignalsNoted=true;
+            note(config.groupShout?"SIGNALS on (group play): the players near who are down, caught or calling out, their gauges on the tags, their calls voiced\n"
+                                  :"SIGNALS on (group play): the players near who are down, caught or calling out, their gauges on the tags\n");}
+        const bool play=cache.available&&!cache.gated&&!inEvent;
+        std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes
+        std::vector<mod::groupsignals::Seen> seen;seen.reserve(othersShown.size());
+        for(auto& o:othersShown){mod::groupsignals::Seen v;v.id=o.id;v.name=o.name.empty()?"player "+std::to_string(o.id):o.name;
+            const auto& st=o.render.state;v.flags=st.flags;v.shown=o.visible&&!(st.flags&ds::PrivateRoom);v.at={st.position[0],st.position[2],st.position[1]};   // game axes
+            if(here){double d=0;for(int i=0;i<3;++i)d+=(st.position[i]-(*here)[i])*(st.position[i]-(*here)[i]);v.metres=std::sqrt(d);}
+            seen.push_back(std::move(v));}
+        // The players near who are down or caught: a HUD marker on each while it lasts (tickHudMarkers draws the set).
+#ifndef MOD_MUTANT_SIGNALS_GROUP
+        {auto marks=mod::groupsignals::helpMarks(config.playerId,seen);
+         if(marks.size()!=helpMarksNoted){helpMarksNoted=marks.size();note(("SIGNALS help markers: "+std::to_string(marks.size())+"\n").c_str());}
+         helpBoard().publish(marks);}
+#endif
+#ifndef MOD_MUTANT_SIGNALS_GROUP
+        auto step=groupWatch.tick(now,config.playerId,seen);
+#else
+        mod::groupsignals::Step step;   // the mutant: the others' flags are never looked at
+#endif
+        for(auto& l:step.lines){++groupSignalsTold;
+            {std::string text;for(auto ch:mod::notice::text(l.kind,l.name))text+=ch>=0x20&&ch<0x7f?char(ch):'?';note(("SIGNALS from "+std::to_string(l.id)+": "+text+"\n").c_str());}
+            groupSignalLines.push_back(l);}
+        if(groupSignalLines.size()>16)groupSignalLines.erase(groupSignalLines.begin(),groupSignalLines.end()-16);   // no info log yet: the newest
+        if(!config.groupShout)return;
+        if(play)groupVoiceReady();   // look for the voice as soon as the porter is in play, not at the first call (that one was lost; the live signals smoke checks it)
+        for(auto id:step.voices){
+            uint64_t body=otherBodies?otherBodies->entity(id):0;
+            if(!play||!body){note(("SHOUT of "+std::to_string(id)+" not voiced: "+(play?"no body":"not in play")+"\n").c_str());continue;}
+            if(!groupVoiceReady()){note(("SHOUT of "+std::to_string(id)+(voiceTried?" not voiced: voice unavailable\n":" not voiced: voice not found yet\n")).c_str());continue;}
+            bool ok=voiceApi->play(body,config.partnerShoutVoice);
+            note(((ok?"SHOUT voiced on the body of ":"SHOUT refused (not the body class) on the body of ")+std::to_string(id)+", container "+std::to_string(config.partnerShoutVoice)+"\n").c_str());
+            if(ok){++groupVoices;groupVoiced.push_back(id);if(groupVoiced.size()>32)groupVoiced.pop_front();}
+        }
+    }
+    std::vector<ds::broadcast::SignalNews> Runtime::takeGroupSignals(SignalQueue which){
+        if(crowd)for(auto& n:crowd->client().takeSignals()){
+            using K=ds::broadcast::SignalKind;
+            auto keep=[&](std::vector<ds::broadcast::SignalNews>& to){if(to.size()<ds::broadcast::SignalNewsMax)to.push_back(std::move(n));};
+            if(n.kind==K::BloodGive||n.kind==K::BloodGiven||n.kind==K::PullFree||n.kind==K::PullHelped||n.kind==K::PullOrBlood){if(config.groupRescue||config.groupPullFree)keep(rescueSignalsIn);}
+            else if(mod::carryplayer::isCarryKind(uint8_t(n.kind))){if(config.groupCarry)keep(carrySignalsIn);}
+            else if(n.kind==K::QuickChat){if(config.quickChat)keep(quickChatSignalsIn);}
+            else if(n.kind==K::RaceGo){if(config.jobs&&jobSignalsIn.size()<ds::broadcast::SignalNewsMax)jobSignalsIn.push_back(n);if(config.routeTogether)keep(routeSignalsIn);}   // a start together: a challenge's or a job's (by its serial)
+            else if(ds::broadcast::jobKind(n.kind)||ds::broadcast::hostileKind(n.kind)){if(config.jobs)keep(jobSignalsIn);}   // hostile mode's shoves go to the job's glue
+            else if((n.kind==K::Ping||n.kind==K::Like)&&config.groupPings)keep(pingSignalsIn);}
+        auto& in=which==SignalQueue::Rescue?rescueSignalsIn:which==SignalQueue::Carry?carrySignalsIn:which==SignalQueue::QuickChat?quickChatSignalsIn:which==SignalQueue::Route?routeSignalsIn:which==SignalQueue::Jobs?jobSignalsIn:pingSignalsIn;
+        auto out=std::move(in);in.clear();return out;}
+    bool Runtime::rescueReady(){
+#ifndef MOD_FAKE_NETWORK
+        if(!rescueTried){
+            auto* sp=&*sampler;if(!rescueJob.ready([sp]{return mod::rescue::nativeApi(*sp);}))return false;   // checked beside the game
+            rescueTried=true;
+            try{rescueApi=rescueJob.job.get();note("RESCUE blood setter found\n");}
+            catch(const std::exception& e){note((std::string("RESCUE unavailable: ")+e.what()+"\n").c_str());}}
+#else
+        if(!rescueApi&&fake){   // the fake world: the status block at 0xf800 (as test mode's), written as the setter would
+            mod::rescue::Api a;const uint64_t block=fake->base+0xf800;
+            a.status=[block](uint64_t entity){return entity?block:0;};
+            a.read=[this](uint64_t status,float& v,float& m){return status&&sampler->read(status+mod::testmode::BloodValue,&v,4)&&sampler->read(status+mod::testmode::BloodMax,&m,4)&&mod::rescue::rate(v,m).has_value();};
+            a.set=[this](uint64_t status,float value){if(!status)return false;fake->mutate([&]{fake->put<float>(status-fake->base+mod::testmode::BloodValue,value);});return true;};
+            rescueApi=a;}
+#endif
+        return rescueApi.has_value();
+    }
+    bool Runtime::pullReady(){
+#ifndef MOD_FAKE_NETWORK
+        if(!pullTried){auto* sp=&*sampler;if(!pullJob.ready([sp]{return mod::rescue::nativePullApi(*sp);}))return false;
+            pullTried=true;try{pullApi=pullJob.job.get();note("PULL struggle path found\n");}
+            catch(const std::exception& e){note((std::string("PULL unavailable: ")+e.what()+"\n").c_str());}}
+#else
+        if(!pullApi){mod::rescue::PullApi a;
+            a.read=[this](uint64_t)->std::optional<mod::rescue::Struggle>{return fakeStruggle;};
+            a.apply=[this](const mod::rescue::Struggle& s){
+#ifndef MOD_MUTANT_PULL_FREE_GROUP
+                if(!fakeStruggle||fakeStruggle->before!=s.before)return false;
+                fakeStruggle->before=s.after;
+                const auto next=mod::rescue::assisted(s.after,s.threshold,25,1);
+                if(next)fakeStruggle->after=*next;else fakeStruggle.reset();
+#else
+                (void)s;
+#endif
+                return true;};pullApi=a;}
+#endif
+        return pullApi.has_value();
+    }
+    void Runtime::tickGroupRescue(uint64_t now){
+        if((!config.groupRescue&&!config.groupPullFree)||!crowd)return;
+        auto& client=crowd->client();
+        if(!rescueNoted){rescueNoted=true;rescueSerials=mod::grouppings::Serials(uint32_t(nonce()^0x5eedu));
+            note("RESCUE on (group play): N helps a downed or caught player within 3 m\n");
+            if(config.groupPullFree)note("PULL on (group play): N assists an active BT struggle before blood\n");}
+        const bool play=cache.available&&!cache.gated&&!inEvent;
+        const auto anchor=anchorNow();
+        const bool ready=config.groupRescue&&play&&anchor.entity&&rescueReady();
+        const bool pullAvailable=config.groupPullFree&&play&&anchor.entity&&pullReady();
+        std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes (y up)
+        auto nameOf=[this](uint64_t id,const std::string& given){if(!given.empty())return given;for(auto& s:othersShown)if(s.id==id&&!s.name.empty())return s.name;return "player "+std::to_string(id);};
+        auto blood=[&](float& v,float& m)->uint64_t{uint64_t status=ready?rescueApi->status(anchor.entity):0;return status&&rescueApi->read(status,v,m)?status:0;};
+        for(auto& n:takeGroupSignals(SignalQueue::Rescue)){
+            const std::string name=nameOf(n.source,n.name);
+            using K=ds::broadcast::SignalKind;
+            if(n.kind==K::PullHelped){
+                if(pullAsker.answered(n.source,mod::rescue::answerSerial(1,n.serial),now)){
+                    rescueAsker.answered(n.source,mod::rescue::answerSerial(1,n.serial),now);   // closes blood fallback without charging
+                    ++pullHelped;rescueLines.push_back(u"You helped "+mod::nametag::fromUtf8(name)+u" with the struggle.");
+                    note(("PULL helped "+name+": struggle progress accepted; release unconfirmed\n").c_str());}
+                continue;}
+            if(n.kind==K::PullFree||n.kind==K::PullOrBlood){
+                auto s=pullAvailable?pullApi->read(anchor.entity):std::nullopt;
+                if(s){
+                    auto why=rescueGate.accept(n.source,n.serial,now,(vitalsFlags&ds::Caught)!=0);
+                    if(!why.empty()){note(("PULL from "+name+" refused: "+why+"\n").c_str());continue;}
+                    if(!pullApi->apply(*s)){note(("PULL from "+name+" refused: struggle changed\n").c_str());continue;}
+                    ++pullReceived;std::ostringstream o;o<<"PULL progress from "<<name<<": "<<s->before<<" -> "<<s->after<<" of "<<s->threshold<<" (release left to the game)\n";note(o.str().c_str());
+                    rescueLines.push_back(mod::nametag::fromUtf8(name)+u" helped your struggle.");
+                    client.signal(K::PullHelped,n.serial,n.source,here?*here:std::array<double,3>{},now);continue;}
+                if(n.kind==K::PullFree||!config.groupRescue){note(("PULL from "+name+" refused: no active struggle\n").c_str());continue;}
+                // PullOrBlood explicitly permits the existing transfusion when no active struggle can be assisted.
+            }
+            if(n.kind==K::BloodGive||n.kind==K::PullOrBlood){
+                if(!ready){note(("RESCUE blood from "+name+" dropped: "+(play?"blood unavailable":"not in play")+"\n").c_str());continue;}
+                auto why=rescueGate.accept(n.source,n.serial,now,(vitalsFlags&(ds::Down|ds::Caught))!=0);
+                if(!why.empty()){++rescueRefused;note(("RESCUE blood from "+name+" refused: "+why+"\n").c_str());continue;}
+                float v=0,m=0;const uint64_t status=blood(v,m);
+                if(!status){note(("RESCUE blood from "+name+" dropped: no blood gauge\n").c_str());continue;}
+                auto t=mod::rescue::transfused(v,m);
+                if(!t){note(("RESCUE blood from "+name+" refused: blood full\n").c_str());continue;}
+                if(!rescueApi->set(status,t->value)){note(("RESCUE blood from "+name+" dropped: not set\n").c_str());continue;}
+                ++rescueReceived;
+                {float r=0,rm=0;const bool back=rescueApi->read(status,r,rm);   // read back from the game
+                 std::ostringstream o;o<<"RESCUE blood from "<<name<<": "<<t->percent<<"% ("<<v<<" -> "<<t->value<<" of "<<m<<", read back "<<(back?std::to_string(long(std::lround(r))):"unknown")<<")\n";note(o.str().c_str());}
+                rescueLines.push_back(mod::rescue::receivedLine(name,t->percent));
+                if(!client.signal(ds::broadcast::SignalKind::BloodGiven,mod::rescue::answerSerial(t->percent,n.serial),n.source,here?*here:std::array<double,3>{},now))
+                    note(("RESCUE answer to "+name+" not sent: "+(client.online()?"at most one signal every 500 ms":"offline")+"\n").c_str());
+                continue;}
+            if(n.kind!=K::BloodGiven||!config.groupRescue)continue;
+            // An answer: this porter pays the share his blood was taken for, once per ask; an answer nobody asked for costs nothing.
+            auto percent=rescueAsker.answered(n.source,n.serial,now);
+            if(!percent){note(("RESCUE answer from "+name+" ignored: nothing asked\n").c_str());continue;}
+            pullAsker.answered(n.source,mod::rescue::answerSerial(1,n.serial),now);
+            ++rescueGiven;rescueLines.push_back(mod::rescue::givenLine(name,*percent));
+            float v=0,m=0;const uint64_t status=blood(v,m);std::optional<float> w;
+#ifndef MOD_MUTANT_RESCUE_GROUP
+            if(status)w=mod::rescue::donated(v,m,*percent);
+            if(w&&!rescueApi->set(status,*w))w.reset();
+#endif
+            std::ostringstream o;o<<"RESCUE blood given to "<<name<<" ("<<*percent<<"%)";
+            if(w){float r=0,rm=0;const bool back=rescueApi->read(status,r,rm);
+                o<<", this porter's blood "<<v<<" -> "<<*w<<" of "<<m<<", read back "<<(back?std::to_string(long(std::lround(r))):"unknown");}
+            else o<<", nothing taken from this porter";
+            note((o.str()+"\n").c_str());
+        }
+        if(rescueEdge.pressed(play&&here.has_value()&&keyFree(mod::rescue::Key)&&modKey(mod::rescue::Key),now)){
+            std::vector<mod::rescue::Candidate> candidates;
+            for(auto& s:othersShown)if(config.groupRescue||(s.render.state.flags&ds::Caught))candidates.push_back({s.id,s.render.state.position,s.visible,s.render.state.flags});
+            auto target=mod::rescue::target(*here,candidates);
+            std::optional<double> rate;{float v=0,m=0;if(blood(v,m))rate=mod::rescue::rate(v,m);}
+            const uint32_t serial=rescueSerials.next();bool caught=false;
+            for(auto& c:candidates)if(target&&c.id==*target)caught=(c.flags&ds::Caught)!=0;
+            if(config.groupPullFree&&target&&caught){
+                auto p=pullAsker.press(now,target,1.0,serial);
+                if(!p.ask){note(("PULL not offered: "+p.refused+"\n").c_str());return;}
+                const bool mayGive=config.groupRescue&&rate&&*rate>=mod::rescue::DonorMinRate
+                    &&rescueAsker.press(now,target,rate,serial).ask.has_value();
+                const auto kind=mayGive?ds::broadcast::SignalKind::PullOrBlood:ds::broadcast::SignalKind::PullFree;
+                if(client.signal(kind,serial,*target,*here,now)){++pullAsked;note(("PULL offered to "+nameOf(*target,"")+"\n").c_str());}
+                return;}
+            if(!config.groupRescue)return;
+            auto p=rescueAsker.press(now,target,rate,serial);
+            if(!p.ask){++rescueRefused;note(("RESCUE not offered: "+p.refused+"\n").c_str());rescueLines.push_back(mod::rescue::refusedLine(p.refused));
+                if(!target){   // where the nearest player who needs help is (game axes), for a player or a test to walk there
+                    auto distant=mod::rescue::target(*here,candidates,1e7);
+                    for(auto& c:candidates)if(distant&&c.id==*distant){double d=0;for(int i=0;i<3;++i)d+=(c.at[i]-(*here)[i])*(c.at[i]-(*here)[i]);
+                        std::ostringstream o;o<<"RESCUE nearest down or caught: "<<nameOf(c.id,"")<<" "<<long(std::lround(std::sqrt(d)))<<" m away at "<<c.at[0]<<","<<c.at[2]<<","<<c.at[1]<<"\n";note(o.str().c_str());}}}
+            else if(client.signal(ds::broadcast::SignalKind::BloodGive,p.ask->serial,p.ask->target,*here,now)){++rescueAsked;note(("RESCUE blood offered to "+nameOf(p.ask->target,"")+"\n").c_str());}
+            else note(client.online()?"RESCUE not offered: at most one signal every 500 ms and 20 a minute\n":"RESCUE not offered: offline\n");
+        }
+    }
+    bool Runtime::gestureApiReady(){
+#ifndef MOD_FAKE_NETWORK
+        if(!gestureTried){auto* sp=&*sampler;if(!gestureJob.ready([sp]{return mod::gestures::nativeApi(*sp);}))return false;
+            gestureTried=true;
+            try{gestureApi=gestureJob.job.get();note("GESTURES the game's gesture messages found\n");}
+            catch(const std::exception& e){note((std::string("GESTURES unavailable: ")+e.what()+"\n").c_str());}}
+#else
+        if(!gestureApi){mod::gestures::Api a;
+            a.send=[this](uint32_t message,int32_t arg){for(size_t i=0;i<mod::gestures::Count;++i){auto& g=mod::gestures::Table[i];
+                if(g.message==message&&g.arg==arg){fakeGesture=int(i);fakeGestureAt=fakeGestureNow;return true;}}return false;};
+            gestureApi=a;}
+#endif
+        return gestureApi.has_value();
+    }
+    void Runtime::tickGestures(uint64_t now){
+        if(!config.gestures||!sampler)return;
+        if(!gesturesNoted){gesturesNoted=true;note("GESTURES on: NumPad 1-5 play the game's in-game gestures on this porter\n");}
+        auto anchor=anchorNow();
+#ifndef MOD_MUTANT_GESTURES_EVENT
+        const bool play=cache.available&&!cache.gated&&!inEvent&&anchor.entity&&anchor.pose.available;
+#else
+        const bool play=cache.available&&!cache.gated&&anchor.entity&&anchor.pose.available;
+#endif
+        const bool ready=play&&gestureApiReady();
+        mod::gestures::Situation s;s.inPlay=play;std::array<float,ds::AnimationFloats> floats{};
+#ifndef MOD_FAKE_NETWORK
+        if(play)s.controlsRead=mod::controls::readPorter(*sampler,anchor.entity,animatorVtable,gestureBinding,s.held,floats);
+#else
+        fakeGestureNow=now;s.controlsRead=play;
+        if(fakeGesture>=0&&now-fakeGestureAt<1200){
+            auto find=[](const char* const* names,unsigned n,const char* name){for(unsigned i=0;i<n;++i)if(names[i]&&!std::strcmp(names[i],name))return i;return n;};
+            mod::controls::setBit(s.held,find(mod::controls::BoolNames,mod::controls::BoolCount,"Is_InGameGesture"),true);
+            floats[find(mod::controls::FloatNames,mod::controls::FloatCount,"InGameGesture_Type")]=std::max(0.f,mod::gestures::Table[size_t(fakeGesture)].type);}
+#endif
+        if(s.controlsRead)if(auto o=gestureWatch.sample(s.held,floats,now)){
+            if(o->played){++gesturesPlayed;gestureLastType=o->type;}else ++gesturesMissed;
+            note((mod::gestures::line(*o)+"\n").c_str());}
+        for(size_t i=0;i<mod::gestures::Count;++i){auto& g=mod::gestures::Table[i];
+            if(!gestureEdges[i].pressed(keyFree(g.key)&&modKey(g.key),now))continue;
+            const std::string name="GESTURE "+std::to_string(i+1);
+            if(play&&!ready){++gesturesRefused;note((name+(gestureTried?" refused: the game's gesture messages are unavailable\n":" refused: the game's gesture messages are not found yet\n")).c_str());continue;}
+            auto d=mod::gestures::decide(g,s,gesturePacer,now);
+            if(!d.request){++gesturesRefused;note((name+" refused: "+d.why+"\n").c_str());continue;}
+            if(!gestureApi->send(g.message,g.arg)){++gesturesRefused;note((name+" refused: the game has no player to take it\n").c_str());continue;}
+            ++gesturesRequested;gestureWatch.requested(int(i),now);
+            std::ostringstream o;o<<name<<" asked (message 0x"<<std::hex<<g.message<<std::dec<<", argument "<<g.arg<<", request "<<unsigned(g.kind)<<")\n";note(o.str().c_str());
+        }
+        // The other players' gestures, for the log only (their bodies play them through the mirror): who, the type, the body.
+        for(auto& o:othersShown){if(!o.animation)continue;
+            if(auto type=gestureSeen.feed(o.id,o.animation->animation)){++gesturesSeen;
+                std::ostringstream m;m<<"GESTURE seen from "<<(o.name.empty()?"player "+std::to_string(o.id):o.name)<<": InGameGesture_Type "<<*type;
+                if(otherBodies)if(auto e=otherBodies->entity(o.id))m<<" (body 0x"<<std::hex<<e<<std::dec<<")";
+                m<<"\n";note(m.str().c_str());}}
+    }
+    void Runtime::tickGroupScan(uint64_t now){
+        if(!config.groupScan||!crowd||!sampler)return;
+        auto& client=crowd->client();
+        if(!groupScanNoted){groupScanNoted=true;groupScanSerials=mod::grouppings::Serials(uint32_t(nonce()));groupScans.emplace(config.playerId);
+            note("SCAN on (group play): this porter's Odradek scans go to the players near, theirs are told and shown\n");}
+        const bool play=cache.available&&!cache.gated&&!inEvent;
+        std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes (y up)
+        auto state=[](const std::array<double,3>& a){return std::array<double,3>{a[0],a[2],a[1]};};   // game axes (z up) <-> State axes
+        // The others' scans: told once each, shown for a while.
+        auto arrived=client.takeScans();
+        if(!arrived.empty()&&now>=groupScanGazersAt){groupScanGazersAt=now+2000;groupScanGazers.clear();   // this game's BTs, for their places here
+            for(auto& g:mod::groupscan::readGazers(*sampler,sampler->base))groupScanGazers[mod::groupscan::uuidKey(g.uuid)]=g.at;}
+        for(auto& n:arrived){
+            mod::groupscan::Scan s;s.sender=n.source;s.serial=n.serial;s.origin=n.place;s.range=n.range;s.marks=n.marks;
+            if(!groupScans->take(s,now))continue;
+            ++groupScansTold;const std::string name=n.name.empty()?"player "+std::to_string(n.source):n.name;
+            auto tally=mod::groupscan::tally(n.marks,n.place,n.range,here);
+            std::ostringstream o;o<<"SCAN from "<<name<<" at "<<n.place[0]<<","<<n.place[1]<<","<<n.place[2]<<": "<<tally.bts<<" BTs, "<<tally.cargo<<" cargo, range "<<n.range
+                <<" m ("<<(tally.metres<0?std::string("unknown"):std::to_string(long(std::lround(tally.metres)))+" m")<<" away)\n";note(o.str().c_str());
+            scanLines.push_back(mod::groupscan::scanLine(name,tally));}
+        if(scanLines.size()>8)scanLines.erase(scanLines.begin(),scanLines.end()-8);   // no info log yet: the newest
+        // This porter's scans: the counter read ten times a second; a new pulse read and sent once its wave has spread.
+        if(now<groupScanReadAt)return;
+        groupScanReadAt=now+100;
+        auto anchor=anchorNow();std::optional<uint32_t> pulse;
+#ifndef MOD_FAKE_NETWORK
+        if(play)pulse=mod::signals::readScanCount(*sampler,anchor.entity);
+#else
+        if(play)pulse=fakeScanPulse;
+#endif
+        auto due=groupScanTx.observe(now,pulse,play?here:std::nullopt);
+        if(!due)return;
+        std::vector<mod::groupscan::Found> found;uint16_t range=mod::groupscan::DefaultRange;
+#ifndef MOD_FAKE_NETWORK
+        range=mod::groupscan::rangeOf(mod::groupscan::readRange(*sampler,sampler->base));
+        auto revealed=mod::groupscan::readRevealed(*sampler,anchor.entity,due->pulse);
+        if(!revealed.empty())for(auto& g:mod::groupscan::readGazers(*sampler,sampler->base))
+            if(std::find(revealed.begin(),revealed.end(),g.id)!=revealed.end()){mod::groupscan::Found f;f.kind=ds::broadcast::ScanMarkKind::Bt;f.at=state(g.at);f.id=g.uuid;found.push_back(f);}
+        uint64_t manager=0;
+        if(cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
+            for(auto& r:mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords)){
+                if(mod::cargo::location(r)!=mod::cargo::InWorld)continue;   // lying in the world, not carried or stored
+                mod::groupscan::Found f;f.kind=ds::broadcast::ScanMarkKind::Cargo;f.at=state(r.position);std::memcpy(f.id.data(),&r.hash,4);found.push_back(f);}
+#else
+        found=fakeScanFound;if(fakeScanRange)range=fakeScanRange;(void)state;
+#endif
+        auto marks=mod::groupscan::compose(due->origin,range,found);
+        size_t bts=0;for(auto& k:marks)bts+=k.kind==ds::broadcast::ScanMarkKind::Bt;
+        std::ostringstream o;o<<bts<<" BTs, "<<marks.size()-bts<<" cargo, range "<<range<<" m, pulse "<<due->pulse;
+#ifndef MOD_MUTANT_SCAN_GROUP
+        if(client.scan(groupScanSerials.next(),due->origin,range,marks,now)){++groupScansSent;groupScanLast={bts,marks.size()-bts,range};note(("SCAN sent: "+o.str()+"\n").c_str());}
+        else note(client.online()?("SCAN not sent (the signals' rate: one every 500 ms, 20 a minute): "+o.str()+"\n").c_str():"SCAN not sent: offline\n");
+#else
+        note(("SCAN read, not sent (mutant): "+o.str()+"\n").c_str());
+#endif
+    }
+    std::optional<mod::hudmarkers::Mark> Runtime::rosterMark() const {
+        if(!roster||!roster->watched())return std::nullopt;
+        auto& w=*roster->watched();
+        if(config.spectate&&spectating()&&spectator->target()==w.key)return std::nullopt;   // the free camera shows him
+        mod::hudmarkers::Mark m;m.x=float(w.at[0]);m.y=float(w.at[1]);m.z=float(w.at[2]);m.id=mod::roster::markId(w.key);return m;}
+    void Runtime::tickGroupRoster(uint64_t now){
+        if(!config.groupRoster||!crowd)return;
+        if(!rosterNoted){rosterNoted=true;
+            note(keyFree(mod::roster::ListKey)?"ROSTER on (group play): hold O for the players, [ and ] watch one\n":"ROSTER off: O is another key of this game's config\n");}
+        if(!keyFree(mod::roster::ListKey))return;
+        if(!roster&&!rosterTried){
+#ifndef MOD_FAKE_NETWORK
+            auto* sp=&*sampler;if(!rosterJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;   // checked beside the game
+            rosterTried=true;
+            try{auto telop=rosterJob.job.get();mod::roster::Api a;
+                a.show=[this,telop](const std::u16string& t,const std::u16string& b){return telop.show(t,b,rosterPlace);};a.hide=telop.hide;
+                roster=std::make_unique<mod::roster::List>(std::move(a),[this](const std::string& row){note(row.c_str());});}
+            catch(const std::exception& e){note((std::string("ROSTER unavailable: ")+e.what()+"\n").c_str());}
+#else
+            rosterTried=true;mod::roster::Api a;
+            a.show=[this](const std::u16string& t,const std::u16string& b){fakeTelopTitle=t;fakeTelopBody=b;fakeTelopUp=true;return true;};
+            a.hide=[this]{fakeTelopUp=false;};
+            roster=std::make_unique<mod::roster::List>(std::move(a),[this](const std::string& row){note(row.c_str());});
+#endif
+        }
+        if(!roster)return;
+        // A separate map read: the list works without player_map and includes other regions (the device map's
+        // request filters by this porter's region). The server's map policy and visibility choices still apply.
+        if(!rosterMapLink&&!config.strandToken.empty())if(auto at=serverAt()){
+            const std::string target=at->base+"/coop/map",token=config.strandToken;
+            const uint32_t address=at->address;const uint16_t port=at->port;
+            rosterMapLink=std::make_unique<mod::mapicons::Link>([=]{
+                auto r=mod::strand::get(address,port,target,token,mod::strand::ConnectMs);
+                return mod::mapicons::Result{r.status,r.body};},rosterMap,std::to_string(config.playerId));}
+        if(commandWaiting(rosterCommand)){
+            auto text=takeCommand(rosterCommand);
+            std::istringstream in(text);std::string verb,stamp;in>>verb;mod::help::Place p=rosterPlace;
+            if(verb=="at")in>>p.pivot>>p.x>>p.y;
+            in>>stamp;
+            if(stamp!=mod::runStamp())note("ROSTER ignored command for another process\n");
+            else if(verb=="at"){roster->close();rosterPlace=p;std::ostringstream o;o<<"ROSTER at "<<p.pivot<<" "<<p.x<<" "<<p.y<<"\n";note(o.str().c_str());}
+        }
+        // The players: near from the relay, far from the server's map list (its entry of a near player is left out).
+        std::vector<mod::roster::Near> nearPlayers;nearPlayers.reserve(othersShown.size());
+#ifndef MOD_MUTANT_ROSTER_GROUP
+        for(auto& o:othersShown){mod::roster::Near n;n.id=o.id;n.icon=mod::hudmarkers::iconId(o.id);n.name=o.name;n.connected=o.connected;
+            n.stale=o.render.stale;n.flags=o.render.state.flags;n.at=o.render.state.position;nearPlayers.push_back(std::move(n));}
+#endif
+        std::vector<mod::roster::Far> farPlayers;
+        if(rosterMapLink){static mod::mapicons::Board::Picture p;rosterMap.read(p);   // static: a large picture, read on the game thread only
+            for(uint32_t i=0;i<p.count&&i<mod::mapicons::MaxIcons;++i){const auto& k=p.icons[i];mod::roster::Far f;f.id=k.id;f.at={k.x,k.y,k.z};f.area=k.area;
+                for(size_t j=0;j<mod::mapicons::NameChars&&k.name[j];++j){uint32_t cp=k.name[j];
+                    if(cp>=0xd800&&cp<0xdc00&&j+1<mod::mapicons::NameChars&&k.name[j+1]>=0xdc00&&k.name[j+1]<0xe000){cp=0x10000+((cp-0xd800)<<10)+(k.name[j+1]-0xdc00);++j;}
+                    else if(cp>=0xd800&&cp<0xe000)continue;
+                    if(cp<0x80)f.name+=char(cp);
+                    else if(cp<0x800){f.name+=char(0xc0|(cp>>6));f.name+=char(0x80|(cp&0x3f));}
+                    else if(cp<0x10000){f.name+=char(0xe0|(cp>>12));f.name+=char(0x80|((cp>>6)&0x3f));f.name+=char(0x80|(cp&0x3f));}
+                    else{f.name+=char(0xf0|(cp>>18));f.name+=char(0x80|((cp>>12)&0x3f));f.name+=char(0x80|((cp>>6)&0x3f));f.name+=char(0x80|(cp&0x3f));}}
+                farPlayers.push_back(std::move(f));}}
+        mod::roster::Here here;if(cache.available){here.known=true;here.at=cache.local.position;here.area=gameArea;}
+        rosterRows=mod::roster::rows(nearPlayers,farPlayers,here,config.playerId,&rosterLeft);
+        // The keys: O held; [, ] and Esc on the tick they go down.
+        // While the free camera watches (spectate.h) the mod's keys are held back from the other features; the list's own
+        // keys are read as they are, so holding O keeps the watch.
+        auto key=[this](unsigned vk){return spectating()?rawKeyDown(vk):modKey(vk);};
+        const bool prev=key(mod::roster::PrevKey),next=key(mod::roster::NextKey),stop=key(mod::roster::StopKey);
+        mod::roster::Keys k;k.held=key(mod::roster::ListKey);k.prev=prev&&!rosterPrevDown;k.next=next&&!rosterNextDown;k.stop=stop&&!rosterStopDown;
+        rosterPrevDown=prev;rosterNextDown=next;rosterStopDown=stop;
+        const bool pageUp=keyFree(mod::roster::PageUpKey)&&modKey(mod::roster::PageUpKey),pageDown=keyFree(mod::roster::PageDownKey)&&modKey(mod::roster::PageDownKey);
+        k.pageUp=pageUp&&!rosterPageUpDown;k.pageDown=pageDown&&!rosterPageDownDown;rosterPageUpDown=pageUp;rosterPageDownDown=pageDown;
+        const auto& client=crowd->client();const int ping=client.online()&&client.rttMs()>=0?int(std::lround(client.rttMs())):-1;
+        // F1 owns the common caption while held. Close its previous page before the roster takes it back.
+        const bool help=helpHeld||modKey(mod::help::Key);
+        if(k.held&&!help&&helpPage)helpPage->close();
+        roster->tick(k,inWorldNow()&&!help&&(!chatBox||!chatBox->typing())&&(!dialogApi||dialogApi->free()),rosterRows,rosterLeft,ping,now);
+        // The watch through the free camera (spectate.h) when `spectate` is on: started for the watched player and stopped
+        // with the watch. A player for whom the game kept its own camera over the free one stays on the HUD marker.
+        if(config.spectate){
+            const uint64_t w=roster->watching();
+            if(rosterSpectated&&!spectating()&&spectateCameraOverridden())rosterCameraGaveUp=rosterSpectated;
+            if(!w){if(rosterSpectated&&spectating()&&spectator->target()==rosterSpectated)spectateStop("roster watch ended");rosterSpectated=0;rosterCameraGaveUp=0;}
+            else if(spectator&&roster->watched()&&roster->watched()->nearby   // the free camera follows a shown body only
+                    &&mod::roster::watchView(true,rosterCameraGaveUp==w)==mod::roster::WatchView::Camera&&(!spectating()||spectator->target()!=w)){
+                if(spectateWatch(w,roster->watched()->name))rosterSpectated=w;else rosterCameraGaveUp=w;}}
+    }
+    bool Runtime::carryHoldReady(){
+        if(carryHoldTried)return bool(carryHold);
+        carryHoldTried=true;
+#ifndef MOD_FAKE_NETWORK
+        try{auto api=mod::passenger::nativeApi(*sampler);carryHold=api.hold;carryMove=api.move;carryRelease=api.release;note("CARRY hold ready (the passenger code's hold at a place)\n");}
+        catch(const std::exception& e){note((std::string("CARRY hold unavailable: ")+e.what()+"\n").c_str());}
+#else
+        // The fake world: the hold is where the porter would be put (status held_at), as the game's would take it.
+        carryHold=[this](uint64_t porter,const mod::puppet::Transform& at){if(!porter)return false;fakeCarryAt=at.position;return true;};
+        carryMove=carryHold;carryRelease=[this](uint64_t){fakeCarryAt.reset();};
+#endif
+        return bool(carryHold);
+    }
+    std::optional<mod::puppet::Transform> Runtime::carrierTransform(){
+        if(carryLink.role()!=mod::carryplayer::Role::Carried)return std::nullopt;
+        for(auto& s:othersShown)if(s.id==carryLink.other()&&s.visible){
+            try{return mod::puppet::fromState(s.render.state.position,s.render.state.yaw);}catch(const std::exception&){return std::nullopt;}}
+        return std::nullopt;
+    }
+    void Runtime::moveCarried(){
+        if(!carryHeld||!carryMove||!carryPorter)return;
+        if(auto c=carrierTransform()){carryAt=mod::carryplayer::backPlace(*c);carryMoved=carryMove(carryPorter,*carryAt);if(carryMoved)++carryMoves;}
+    }
+    void Runtime::carryPlaceBody(){
+        if(!config.groupCarry||carryLink.role()!=mod::carryplayer::Role::Carrying||!cache.available)return;
+        for(auto& s:othersShown)if(s.id==carryLink.other()){
+            auto& st=s.render.state;st.position=mod::carryplayer::backState(cache.local.position,cache.local.yaw);st.yaw=cache.local.yaw;st.velocity=cache.local.velocity;
+            carryBodyAt=st.position;++carryBodyPlaced;}
+    }
+    std::optional<uint64_t> Runtime::carryTargetNow(){
+        if(!cache.available)return std::nullopt;
+        std::vector<mod::carryplayer::Candidate> cs;
+        for(auto& s:othersShown)cs.push_back({s.id,s.render.state.position,s.visible&&!(s.render.state.flags&ds::PrivateRoom),s.render.state.flags});
+        return mod::carryplayer::target(cache.local.position,cs);
+    }
+    bool Runtime::handKeyShared() const {return config.groupCarry&&config.groupHandover&&config.handoverKey==mod::carryplayer::Key;}
+    void Runtime::routeHandKey(uint64_t now){
+        handKeyNow=mod::carryplayer::KeyOwner::None;
+        if(!handKeyShared()||!crowd)return;
+        if(!handKeyEdge.pressed(keyFree(mod::carryplayer::Key)&&modKey(mod::carryplayer::Key),now))return;
+        handKeyNow=mod::carryplayer::keyOwner(true,true,carryLink.role(),carryTargetNow().has_value());
+        if(handKeyNow==mod::carryplayer::KeyOwner::Carry)++handKeyToCarry;else if(handKeyNow==mod::carryplayer::KeyOwner::Handover)++handKeyToHandover;
+        note((std::string("KEY H to ")+mod::carryplayer::keyOwnerName(handKeyNow)+"\n").c_str());
+    }
+    void Runtime::tickGroupCarry(uint64_t now){
+        if(!config.groupCarry||!crowd)return;
+        auto& client=crowd->client();
+        if(!carryNoted){carryNoted=true;carrySerials=mod::grouppings::Serials(uint32_t(nonce()^0xca77u));
+            note("CARRY on (group play): H carries a player within 3 m who is down or caught; again, sets him down\n");}
+        auto anchor=anchorNow();
+        const bool play=cache.available&&!cache.gated&&!inEvent;
+        std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes (y up)
+        auto nameOf=[&](uint64_t id){for(auto& s:othersShown)if(s.id==id&&!s.name.empty())return s.name;return std::string();};
+        auto shown=[&](uint64_t id){for(auto& s:othersShown)if(s.id==id&&s.visible)return true;return false;};
+        if(carryHeld&&anchor.entity!=carryPorter){carryHeld=false;carryAt.reset();note("CARRY the world was replaced: nothing held\n");}
+        auto apply=[&](const mod::carryplayer::Step& st){
+            for(auto& row:st.log)note(("CARRY "+row+"\n").c_str());
+            for(auto& l:st.lines){carryLines.push_back(mod::carryplayer::line(l,l.id?nameOf(l.id):std::string()));++carryTold;
+                std::string text;for(auto ch:carryLines.back())text+=ch>=0x20&&ch<0x7f?char(ch):'?';note(("CARRY told: "+text+"\n").c_str());}
+            if(st.release&&carryHeld){carryHeld=false;if(carryRelease)carryRelease(carryPorter);
+                std::ostringstream o;o<<"CARRY let go";if(carryAt)o<<" at "<<carryAt->position[0]<<","<<carryAt->position[1]<<","<<carryAt->position[2];o<<"\n";note(o.str().c_str());carryAt.reset();}
+            if(st.hold){
+                auto c=carrierTransform();
+                if(c&&anchor.entity&&carryHoldReady()){auto at=mod::carryplayer::backPlace(*c);
+                    if(carryHold(anchor.entity,at)){carryHeld=true;carryPorter=anchor.entity;carryAt=at;
+                        std::ostringstream o;o<<"CARRY held at the back of "<<carryLink.other()<<" at "<<at.position[0]<<","<<at.position[1]<<","<<at.position[2]<<"\n";note(o.str().c_str());}}
+                if(!carryHeld){note(c?"CARRY hold refused by the game: getting down\n":"CARRY the carrier is not drawn here: getting down\n");
+                    auto end=carryLink.press(now,std::nullopt,false,0);for(auto& row:end.log)note(("CARRY "+row+"\n").c_str());}}
+        };
+        // This porter down or caught by its own reading; free to be held or to carry.
+        const bool down=(vitalsFlags&(ds::Down|ds::Caught))!=0;
+        const bool onFoot=!cache.local.vehicle&&!rider.riding();
+        auto in=takeGroupSignals(SignalQueue::Carry);
+#ifndef MOD_MUTANT_CARRY_GROUP
+        for(auto& n:in)apply(carryLink.receive(now,mod::carryplayer::Msg(uint8_t(n.kind)),n.source,n.serial,down,play&&anchor.entity&&onFoot&&carryHoldReady()));
+#else
+        (void)in;   // the mutant: no carry message is ever answered
+#endif
+        const bool carryPressed=handKeyShared()?handKeyNow==mod::carryplayer::KeyOwner::Carry   // routeHandKey: H shared with the hand-over
+                                               :carryEdge.pressed(keyFree(mod::carryplayer::Key)&&modKey(mod::carryplayer::Key),now);
+        if(carryPressed)apply(carryLink.press(now,carryTargetNow(),play&&here.has_value()&&anchor.entity&&onFoot&&!down,carrySerials.next()));
+        apply(carryLink.tick(now,carryLink.role()!=mod::carryplayer::Role::None&&shown(carryLink.other()),inEvent));
+        carryMoved=true;moveCarried();
+        // The game no longer holds this porter at a place (its own state took the mover): get down rather than pretend.
+        carryMoveFails=carryHeld&&!carryMoved?carryMoveFails+1:0;
+        if(carryMoveFails>=10){carryMoveFails=0;note("CARRY the game no longer holds this porter: getting down\n");apply(carryLink.press(now,std::nullopt,false,0));}
+        // The outbox: as many as the client's rate takes now (one every 500 ms, shared with pings and likes).
+        for(int i=0;i<4;++i){auto s=carryLink.next(now);if(!s)break;
+            if(!client.signal(ds::broadcast::SignalKind(uint8_t(s->msg)),s->serial,s->to,here?*here:std::array<double,3>{},now)){++carrySendsHeld;break;}
+            carryLink.sent();
+            if(s->msg!=mod::carryplayer::Msg::Hold){std::ostringstream o;o<<"CARRY sent kind "<<int(s->msg)<<" to "<<s->to<<" serial 0x"<<std::hex<<s->serial<<"\n";note(o.str().c_str());}}
+    }
+    bool Runtime::playVoice(unsigned index,const char* why) {
+        if(!voiceApi||!signalBody){note((std::string("SHOUT not played (")+why+"): "+(voiceApi?"no partner body":"voice unavailable")+"\n").c_str());return false;}
+        bool ok=voiceApi->play(signalBody,index);
+        note((std::string(ok?"SHOUT voice asked on the partner body, container ":"SHOUT refused: not the body class, container ")+std::to_string(index)+" ("+why+")\n").c_str());return ok;
+    }
+    bool Runtime::showPulse(const char* why) {
+        auto pose=signalBody?mod::puppet::readEntityPose(*sampler,signalBody):mod::Pose{};
+        if(!pulseApi||!(pose.available&&pose.coherent)){note((std::string("SCAN pulse not shown (")+why+"): "+(pulseApi?"no partner body":"pulse unavailable")+"\n").c_str());return false;}
+        // The slot this porter's own last scan did not use (the game writes slot count & 1 after counting); all the way round, 60 m (the game's own range is unread).
+        auto count=mod::signals::readScanCount(*sampler,anchorNow().entity);unsigned slot=count?((*count+1)&1):0;
+        bool ok=pulseApi->show(slot,pose.position,pose.rotation[3],pose.rotation[4],6.2831853f,60.f);
+        note((std::string(ok?"SCAN pulse variables written, slot ":"SCAN pulse refused, slot ")+std::to_string(slot)+" ("+why+")\n").c_str());return ok;
+    }
+    void Runtime::tickSignals(uint64_t now) {
+        bool wantVoice=config.partnerShout||voiceTest>=0,wantPulse=config.partnerScan=="pulse"||pulseTest;
+        if(!core||!sampler){signalIn.clear();return;}
+#ifndef MOD_FAKE_NETWORK
+        if(wantVoice&&!voiceTried){auto* sp=&*sampler;if(voiceJob.ready([sp]{return mod::signals::nativeVoiceApi(*sp);})){voiceTried=true;
+            try{voiceApi=voiceJob.job.get();note("SHOUT voice on\n");}catch(const std::exception& e){note((std::string("SHOUT voice unavailable: ")+e.what()+"\n").c_str());}}}
+        if(wantPulse&&!pulseTried){auto* sp=&*sampler;if(pulseJob.ready([sp]{return mod::signals::nativePulseApi(*sp);})){pulseTried=true;
+            try{pulseApi=pulseJob.job.get();note("SCAN pulse on\n");}catch(const std::exception& e){note((std::string("SCAN pulse unavailable: ")+e.what()+"\n").c_str());}}}
+#else
+        voiceTried=pulseTried=true;
+#endif
+        bool coop=partnerMode()&&core->connected();auto anchor=anchorNow();
+        if(voiceTest>=0&&(voiceTried||!wantVoice)){playVoice(unsigned(voiceTest),"test");voiceTest=-1;}
+        if(pulseTest&&pulseTried){showPulse("test");pulseTest=false;}
+        if(vitalsTest){vitalsTest=false;auto c=mod::signals::readScanCount(*sampler,anchor.entity);auto i=mod::signals::readInfo(*sampler,sampler->base,anchor.entity);
+            auto u=mod::puppet::readFloatVariable(*sampler,anchor.entity,animatorVtable,"Unbalance_Rate",unbalanceVar);
+            std::ostringstream o;o<<"SIGNAL test: scan count "<<(c?std::to_string(*c):"unknown")<<", first pair "<<(i.first?std::to_string(*i.first):"unknown")
+                <<", second pair "<<(i.second?std::to_string(*i.second):"unknown")<<", Unbalance_Rate "<<(u?std::to_string(*u):"unknown")<<"\n";note(o.str().c_str());}
+        // This porter's shout and scan, each once.
+        if(config.partnerShout)if(auto e=signalTx.shout(now,coop,callSeen)){core->queueCargo(*e);note("SHOUT sent to the partner\n");}
+        if(config.partnerScan!="off"&&now>=signalReadAt){signalReadAt=now+100;
+            auto count=mod::signals::readScanCount(*sampler,anchor.entity);
+            if(bool(count)!=scanNoted){scanNoted=bool(count);note(count?"SCAN counter read\n":"SCAN counter not readable\n");}
+            if(auto e=signalTx.scan(now,coop,count)){core->queueCargo(*e);note("SCAN sent to the partner\n");}}
+        // This porter's vitals, read twice a second, sent only when what the partner would see changes.
+        if(config.partnerVitals&&now>=vitalsReadAt){vitalsReadAt=now+500;
+            mod::signals::Raw raw;auto info=mod::signals::readInfo(*sampler,sampler->base,anchor.entity);raw.blood=info.first;raw.stamina=info.second;
+            if(anchor.entity){
+                auto u=mod::puppet::readFloatVariable(*sampler,anchor.entity,animatorVtable,"Unbalance_Rate",unbalanceVar);raw.unsteady=u&&*u>=mod::signals::UnsteadyFrom;
+                // A bool control's byte read as a float is a denormal: the bits (as for Is_TakeABreak).
+                auto v=mod::puppet::readFloatVariable(*sampler,anchor.entity,animatorVtable,"Is_Loading_Over",overVar);uint32_t bits=0;if(v)std::memcpy(&bits,&*v,4);raw.overloaded=(bits&0xff)!=0;}
+            if(auto e=vitalsTx.tick(now,coop,raw)){core->queueCargo(*e);
+                if(vitalsTx.shown()!=vitalsNoted){vitalsNoted=vitalsTx.shown();auto& w=vitalsNoted;
+                    note(("SIGNAL vitals sent: blood "+std::to_string(w.blood)+" stamina "+std::to_string(w.stamina)+" overloaded "+std::to_string(w.overloaded)+" unsteady "+std::to_string(w.unsteady)+"\n").c_str());}}}
+        // What the partner did.
+        for(auto& e:signalIn){
+            auto kind=mod::signals::decodeEvent(e);if(!kind){note("SIGNAL refused: malformed\n");continue;}
+            bool shout=*kind==mod::signals::Kind::Shout;
+            if(!coop||inEvent||(shout?!config.partnerShout:config.partnerScan=="off")){note("SIGNAL dropped: not in play\n");continue;}
+            if(!signalRx.accept(*kind,now)){note("SIGNAL dropped: too many\n");continue;}
+            if(shout)playVoice(config.partnerShoutVoice,"the partner shouted");
+            else{note("SCAN the partner scanned\n");if(notices)notices->scan(now,true);if(config.partnerScan=="pulse")showPulse("the partner scanned");}
+        }
+        signalIn.clear();
+    }
+    void Runtime::tickOnline(uint64_t now) {
+        if(config.onlineServer.empty())return;
+#ifndef MOD_FAKE_NETWORK
+        if(!onlineApi&&!onlineTried){
+            auto* sp=&*sampler;if(!onlineJob.ready([sp]{return mod::online::nativeApi(*sp);}))return;
+            onlineTried=true;
+            try{onlineApi=onlineJob.job.get();}
+            catch(const std::exception& e){note((std::string("ONLINE unavailable: ")+e.what()+"\n").c_str());}}
+#endif
+        if(!onlineApi)return;
+        if(!onlinePointed){
+            onlinePointed=true;
+            if(!onlineApi->plain()||!onlineApi->point(config.onlineServer)){note("ONLINE unavailable: address or body functions not set\n");onlineApi.reset();return;}
+            note(("ONLINE server "+config.onlineServer+"\n").c_str());
+            freeBuildPatch();receivedPatch();serverWorldPatch();structureSocialPatch();}   // before the game can sign in or load a save: no answer has arrived yet
+        auto st=onlineApi->state();
+        if(onlineResume.tick(st)){
+            bool done=onlineApi->resume&&onlineApi->resume();
+            note(done?"ONLINE login task knocked back to step 3 by a Steam ticket answer not its own: signed in again (step 7)\n"
+                     :"ONLINE login task knocked back to step 3: not resumed (state changed)\n");
+            if(done)st=onlineApi->state();}
+        if(!(st==onlineSeen)){
+            onlineSeen=st;
+            note(("ONLINE login task state "+std::to_string(st.taskState)+" step "+std::to_string(st.step)+" error "+std::to_string(st.error)+(st.signedIn()?" (signed in)":"")+"\n").c_str());}
+        if(onlineAsk.tick(now,st))note(onlineApi->request()?"ONLINE sign-in asked\n":"ONLINE sign-in not asked: no login task\n");
+    }
+    void Runtime::freeBuildPatch() {
+        if(!sampler||!config.freeBuild)return;
+        auto* sp=&*sampler;
+        freeBuild=mod::freebuild::apply(sampler->base,true,[sp](uint64_t at,uint8_t* out,size_t n){return sp->read(at,out,n);},mod::received::nativeCodeWrite());
+        note((std::string("FREEBUILD ")+mod::freebuild::label(freeBuild)+"\n").c_str());
+    }
+    void Runtime::serverWorldPatch() {
+        if(config.serverWorld.empty()||!sampler||serverWorld)return;
+#ifdef _WIN32
+        static mod::serverworld::Filter filter(config.serverWorld);   // the game's code calls it for as long as it runs
+        try{mod::serverworld::install(*sampler,filter);serverWorld=&filter;note("SERVERWORLD on: only this server's structures stand in the world\n");}
+        catch(const std::exception& e){note((std::string("SERVERWORLD unavailable: ")+e.what()+"\n").c_str());config.serverWorld.clear();}
+#else
+        static mod::serverworld::Filter filter(config.serverWorld);serverWorld=&filter;note("SERVERWORLD on: only this server's structures stand in the world\n");
+#endif
+    }
+    void Runtime::tickServerWorld(uint64_t now) {
+        if(!serverWorld)return;
+        if(!serverWorldLink){
+            auto at=serverAt();if(!at){note("SERVERWORLD: no server address, its older structures stay hidden\n");serverWorld=nullptr;return;}
+            const std::string target=at->base+"/coop/world-ids",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            serverWorldLink=std::make_unique<mod::serverworld::Link>([=]{auto r=mod::strand::get(address,port,target,token,mod::strand::ConnectMs);return mod::serverworld::Result{r.status,r.body};},*serverWorld,config.serverWorld,[this](const std::string& s){note(s.c_str());});
+        }
+        const auto seen=mod::serverworld::stats();
+        if(seen.saves!=serverWorldSaves){serverWorldSaves=seen.saves;note(("SERVERWORLD save: left out "+std::to_string(seen.leftOut)+" of the server's records\n").c_str());}
+        if(now>=serverWorldNotedAt+60000&&seen.refused!=serverWorldRefused){serverWorldNotedAt=now;serverWorldRefused=seen.refused;std::ostringstream o;o<<"SERVERWORLD kept out: asked "<<seen.asked<<" refused "<<seen.refused<<" loads "<<seen.loads<<" saves "<<seen.saves<<" left out of the last "<<seen.leftOut<<" listed "<<serverWorld->listed()<<"\n";note(o.str().c_str());}
+    }
+    void Runtime::receivedPatch() {
+        if(!sampler||!mod::received::early(config.buildReceived,!config.onlineServer.empty()))return;
+        receivedEarly=mod::received::patchAnswers(*sampler,sampler->base,mod::received::nativeCodeWrite());
+        note(mod::received::line(receivedEarly).c_str());
+    }
+    void Runtime::tickReceived() {
+        bool on=sampler&&mod::received::active(config.buildReceived,!config.onlineServer.empty(),onlineSeen.signedIn());
+        if(on!=receivedOn){receivedOn=on;if(config.buildReceived)note(on?"RECEIVED on: structures this server hands the game are built at once\n":"RECEIVED off: not signed in to the server\n");}
+        if(!on)return;
+        if(!receivedWrite)receivedWrite=mod::received::nativeWrite();
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+        auto t0=mod::nowUs();
+        for(auto& c:receivedBuilder.step(*sampler,sampler->base,imageSize,receivedWrite))note(mod::received::Builder::line(c).c_str());
+        if(!receivedTimed){receivedTimed=true;std::ostringstream o;o<<"RECEIVED first scan: "<<(mod::nowUs()-t0)/1000.<<" ms\n";note(o.str().c_str());}
+    }
+    void Runtime::structureSocialApply(const mod::own_strand::Structure& s,const mod::structure_social::Metadata& social) {
+        auto was=structureSocialMemo.find(s.online);const bool had=was!=structureSocialMemo.end();
+        const uint64_t object=had?was->second.object:0;const int64_t likes=had?was->second.social.likes:-1;
+        if(!mod::structure_social::apply(*sampler,s,social,*structureSocial,&structureSocialMemo)){
+            if(structureSocialRefused.size()<256&&structureSocialRefused.insert(s.online).second)note(("STRUCTURE SOCIAL not applied to "+s.online+" (record changed, or no builder or likes from the server)\n").c_str());
+            return;}
+        auto now=structureSocialMemo.find(s.online);
+        if(now!=structureSocialMemo.end()&&(!had||now->second.object!=object||now->second.social.likes!=likes)){
+            std::ostringstream o;o<<"STRUCTURE SOCIAL "<<s.online<<" record "<<s.record.id<<" builder "<<social.creator<<" \""<<social.name<<"\" likes "<<social.likes<<" user "<<now->second.creator<<" key "<<now->second.key<<"\n";note(o.str().c_str());}
+    }
+    void Runtime::structureSocialPatch() {
+        if(!sampler||!config.buildSocial||!config.buildReceived||config.onlineServer.empty())return;
+        auto* sp=&*sampler;
+        auto byte=mod::received::nativeCodeWrite();   // byte by byte, once, before the game signs in (as the changes beside it)
+        const bool on=mod::structure_social::patchHistory(sampler->base,[sp](uint64_t at,uint8_t* out,size_t n){return sp->read(at,out,n);},
+            [byte](uint64_t at,const uint8_t* in,size_t n){for(size_t i=0;i<n;++i)if(!byte(at+i,in[i]))return false;return true;});
+        note(on?"STRUCTURE SOCIAL native like history every 3 s (awards and notices stay native)\n":"STRUCTURE SOCIAL history pace unavailable: code differs or write refused\n");
+    }
+    void Runtime::tickLiveBuild(uint64_t now) {
+        // The notice token is all the reads need: the game's own sign-in may come and go (one more game on the same
+        // Steam account ends it), what others build still arrives.
+        if(!config.buildReceived||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;
+        if(!liveReader){
+            auto at=serverAt();if(!at)return;
+            const std::string target=at->base+"/coop/built",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            liveReader=std::make_unique<mod::livebuild::Reader>([=](const std::string& since){
+                auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);
+                return mod::livebuild::Result{r.status,r.body};},[this](const std::string& s){note(s.c_str());});
+            note("LIVEBUILD on: what other players build here is built at once\n");
+        }
+        for(auto& a:liveReader->take()){
+            livePlan.take(a);
+            if(!a.pieces.empty()||!a.removed.empty()||a.skipped){std::ostringstream o;o<<"LIVEBUILD read "<<(a.full?"all":"changes")<<": "<<a.pieces.size()<<" structures, "<<a.removed.size()<<" removed"<<(a.skipped?", "+std::to_string(a.skipped)+" not understood":"")<<(a.more?" (more on the server)":"")<<"\n";note(o.str().c_str());}
+        }
+        if(now<liveStepAt+mod::activeTimers().liveBuildStepMs||livePlan.idle())return;
+        liveStepAt=now;
+        if(!cache.available||cache.gated||inEvent)return;
+        if(!constructServed&&!liveTried){liveTried=true;
+            try{constructServed=mod::puppet::nativeConstructServed(*sampler);}catch(const std::exception& e){note((std::string("LIVEBUILD unavailable: ")+e.what()+"\n").c_str());}}
+        if(!constructServed)return;
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+        std::vector<mod::livebuild::Seen> seen;
+        if(config.buildSocial&&!structureSocial&&!structureSocialTried){structureSocialTried=true;
+#ifndef MOD_FAKE_NETWORK
+            try{structureSocial=mod::structure_social::nativeCalls(*sampler);note("STRUCTURE SOCIAL native builder names and likes on\n");}
+            catch(const std::exception& e){note((std::string("STRUCTURE SOCIAL unavailable: ")+e.what()+"\n").c_str());}
+#endif
+        }
+        for(auto& s:mod::own_strand::readStructures(*sampler,sampler->base,imageSize)){
+            if(structureSocial)if(auto p=livePlan.find(s.online))structureSocialApply(s,p->social);
+            mod::livebuild::Seen v;v.online=s.online;v.owner=s.owner;v.state=s.record.state;v.position=s.record.at.position;seen.push_back(std::move(v));}
+        auto anchor=anchorNow();
+        auto step=livePlan.step(seen,anchor.pose.position,anchor.entity&&anchor.pose.available,now);
+        for(auto& p:step.build){
+            mod::puppet::Transform t;t.position=p.at.position;t.rotation=p.at.rotation;
+            uint32_t id=constructServed(p.type,t,p.id);++liveBuilt;
+            std::ostringstream o;o<<"LIVEBUILD built "<<p.id<<" type "<<int(p.type)<<" record "<<id<<" at "<<p.at.position[0]<<","<<p.at.position[1]<<","<<p.at.position[2]<<"\n";note(o.str().c_str());
+        }
+        for(auto& r:step.remove){
+            if(!unconstruct)break;
+            mod::puppet::Transform t;t.position=r.position;t.rotation={1,0,0,0,1,0,0,0,1};
+            unconstruct({-1.5f,-1.5f,-3,0},{1.5f,1.5f,3,0},t,false,false,true);++liveRemoved;   // Net only, a 3 m box
+            std::ostringstream o;o<<"LIVEBUILD removed "<<r.online<<" at "<<r.position[0]<<","<<r.position[1]<<","<<r.position[2]<<"\n";note(o.str().c_str());
+        }
+        for(auto& id:step.givenUp)note(("LIVEBUILD given up: "+id+" did not stand after "+std::to_string(mod::livebuild::TriesPerPiece)+" asks\n").c_str());
+        if(step.twice!=liveTwice){liveTwice=step.twice;note(("LIVEBUILD records with one online id twice: "+std::to_string(step.twice)+"\n").c_str());}
+    }
+    void Runtime::tickGroupSigns(uint64_t now) {
+        if(!config.groupSigns||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;
+        if(!signReader){
+            auto at=serverAt();if(!at)return;
+            #ifndef MOD_MUTANT_SIGNS_TOKEN
+            const std::string target=at->base+"/coop/signs",token=config.strandToken;
+#else
+            const std::string target=at->base+"/coop/signs",token;
+#endif
+            const uint32_t address=at->address;const uint16_t port=at->port;
+            signReader=std::make_unique<mod::groupsigns::Reader>([=](const std::string& since){
+                auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);
+                return mod::groupsigns::Result{r.status,r.body};},[this](const std::string& s){note(s.c_str());});
+            note("SIGNS on: signs other players put up here stand at once\n");
+        }
+        for(auto& a:signReader->take()){
+            signPlan.take(a);
+            if(!a.signs.empty()||!a.removed.empty()||a.skipped){std::ostringstream o;o<<"SIGNS read "<<(a.full?"all":"changes")<<": "<<a.signs.size()<<" signs, "<<a.removed.size()<<" removed"<<(a.skipped?", "+std::to_string(a.skipped)+" not understood":"")<<(a.more?" (more on the server)":"")<<"\n";note(o.str().c_str());}
+        }
+        if(now<signStepAt+mod::activeTimers().groupSignsStepMs||signPlan.idle())return;
+        signStepAt=now;
+        if(!cache.available||cache.gated||inEvent)return;
+        if(!signGame&&!signTried){signTried=true;
+            try{signGame=mod::groupsigns::openGame(*sampler);}catch(const std::exception& e){note((std::string("SIGNS unavailable: ")+e.what()+"\n").c_str());}}
+        if(!signGame)return;
+        auto anchor=anchorNow();
+        auto step=signPlan.step(signGame->held(),anchor.pose.position,anchor.entity&&anchor.pose.available,now);
+        for(auto& s:step.make){
+            auto made=signGame->make(s);std::ostringstream o;
+            if(made.ok){++signsMade;o<<"SIGNS put up "<<s.id<<" kind "<<s.kind<<" comments "<<s.comments.size()<<" at "<<s.at.position[0]<<","<<s.at.position[1]<<","<<s.at.position[2]<<"\n";}
+            else{++signsRefused;if(!made.transient)signPlan.refused(s.id);o<<"SIGNS refused "<<s.id<<": "<<made.why<<"\n";}
+            note(o.str().c_str());}
+        for(auto& r:step.remove){
+            if(signGame->remove(r)){++signsRemoved;note(("SIGNS taken down "+r.id+"\n").c_str());}
+            else note(("SIGNS not taken down "+r.id+": it moved in the game's list, tried again with the next read\n").c_str());}
+        for(auto& u:step.update)if(signGame->update(u)){std::ostringstream o;o<<"SIGNS likes "<<u.sign.id<<":";for(auto& c:u.sign.comments)o<<" "<<c.likes;o<<"\n";note(o.str().c_str());}
+        for(auto& id:step.givenUp)note(("SIGNS given up: "+id+" did not stand after "+std::to_string(mod::groupsigns::TriesPerSign)+" tries\n").c_str());
+    }
+    void Runtime::tickGroupZiplines(uint64_t now){
+        if(!config.groupZiplines||!sampler||now<zipAt+mod::activeTimers().ziplinesStepMs)return;
+        zipAt=now;
+        auto* courier=groupCourier();if(!courier)return;
+        zipLevels.hear(std::exchange(zipReads,{}));   // keep levels through loads and until their ziplines arrive
+        if(!cache.available||cache.gated||inEvent)return;
+        if(!zipTried){zipTried=true;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+            try{zipApi=mod::ziplines::nativeApi(*sampler);note("ZIPLINES on: links between players' ziplines are checked and repaired\n");}
+            catch(const std::exception& e){note((std::string("ZIPLINES repair unavailable, links only read: ")+e.what()+"\n").c_str());}
+#elif defined(MOD_FAKE_NETWORK)
+            zipApi=fakeZips.api();
+#else
+            note("ZIPLINES on: links only read (no game to call)\n");
+#endif
+        }
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+#ifdef MOD_FAKE_NETWORK
+        auto all=fakeZips.all;
+#else
+        auto all=mod::ziplines::read(*sampler,sampler->base,imageSize);
+#endif
+        if(!levelTried){levelTried=true;
+#ifdef MOD_FAKE_NETWORK
+            levelApi.raise=[this](uint64_t object,uint32_t level){return fakeZips.raise(object,level)?std::string("raised"):std::string("missing");};
+#else
+            try{levelApi=mod::roads::nativeLevels(*sampler);}catch(const std::exception& e){note((std::string("ZIPLINES upgrades unavailable: ")+e.what()+"\n").c_str());}
+#endif
+        }
+        if(levelApi.raise)for(auto& l:zipLevels.step(all)){
+            const auto done=levelApi.raise(l.object,l.level);
+            note(("ZIPLINES another player raised "+l.online+" to level "+std::to_string(l.level)+": "+done+"\n").c_str());}
+        auto c=mod::ziplines::check(all);auto step=zipKeeper.step(all,c);
+        unsigned linked=0,unlinked=0;
+        if(zipApi){for(auto& p:step.unlink)unlinked+=zipApi->unlink(p.from,p.to);for(auto& p:step.link)linked+=zipApi->link(p.from,p.to);}
+        const std::string text=mod::ziplines::line(c);
+        if(text!=zipNoted){zipNoted=text;note(text.c_str());}
+        if(linked||unlinked){std::ostringstream o;o<<"ZIPLINES repaired: "<<linked<<" linked, "<<unlinked<<" unlinked with the game's routine\n";note(o.str().c_str());}
+        if(!step.givenUp.empty())note(("ZIPLINES given up on "+std::to_string(step.givenUp.size())+" links after "+std::to_string(mod::ziplines::TriesPerPair)+" tries\n").c_str());
+        if(!step.say.empty()){std::vector<mod::groupevents::Event> out;
+            for(auto& l:step.say){out.push_back({"level",mod::groupevents::levelKey(l.online),int64_t(l.level)});note(("ZIPLINES "+l.online+" is level "+std::to_string(l.level)+" here -> server\n").c_str());}
+            courier->send(std::move(out));}
+        const auto command=modFolder/"puppet.zipline";
+        if(!modFolder.empty()&&commandWaiting(command)){
+            auto words=takeCommand(command);
+            if(words.find("links")==0&&words.find(mod::runStamp())!=std::string::npos)for(auto& row:mod::ziplines::dump(all))note(row.c_str());
+            else note("ZIPLINES ignored command for another process\n");}
+    }
+    void Runtime::tickGroupCargo(uint64_t now) {
+        if(!config.groupCargo||config.strandToken.empty()||config.onlineServer.empty()||!sampler||!cargoCreate||!cargoManagerSlot)return;   // the token is enough (tickLiveBuild)
+        if(!courier){
+            auto at=serverAt();if(!at)return;
+            const std::string target=at->base+"/coop/cargo",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            const uint64_t base=(nonce()>>32)<<20;groupSync.setIdBase(base);groupPlan=std::make_unique<mod::groupcargo::Plan>(base+(uint64_t(1)<<19));
+            courier=std::make_unique<mod::groupcargo::Courier>(
+                [=](const std::string& since){auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);return mod::groupcargo::Result{r.status,r.body};},
+                [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::groupcargo::Result{r.status,r.body};},
+                [this](const std::string& s){note(s.c_str());});
+            note("CARGOSRV on: cargo set down here is shared through the server\n");
+        }
+        for(auto& a:courier->answered()){
+            courier->send(groupPlan->answered(a.local,a.id));
+            note(("CARGOSRV set-down "+std::to_string(a.local)+(a.id.empty()?" refused by the server: it stays in this world only":" is "+a.id+" on the server")+"\n").c_str());}
+        for(auto& r:courier->reads())groupPlan->take(r);
+        if(now-groupReadAt<250)return;
+        groupReadAt=now;uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return;
+        auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
+        bool full=!groupFullAt||now-groupFullAt>=mod::activeTimers().cargoFullScanMs;
+        auto records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,full?mod::cargo::MaxRecords:groupLimit);if(records.empty())return;
+        if(full){groupFullAt=now;groupLimit=mod::cargo::scanLimit(records);}
+        if(!cache.gated&&!inEvent){
+            auto step=groupPlan->step(anchor.pose.position,true);
+            for(auto& p:step.make){
+                mod::puppet::Transform t;t.position=p.position;t.rotation={1,0,0,0,1,0,0,0,1};
+                groupSync.expect(p,now);cargoCreate(p.hash,t);++groupMade;
+                std::ostringstream o;o<<"CARGOSRV made another player's item "<<p.hash<<" at "<<p.position[0]<<","<<p.position[1]<<","<<p.position[2]<<"\n";note(o.str().c_str());}
+            for(auto id:step.gone){
+                auto index=groupSync.partnerTook(id);
+                if(index&&cargoDelete){cargoDelete(*index);++groupRemoved;note(("CARGOSRV another player took it: removed record "+std::to_string(*index)+"\n").c_str());}}
+        }
+        for(auto& p:groupSync.observe(records,anchor.pose.position,now)){
+            if(p.mission)continue;   // an order's case stays this porter's
+            courier->send(groupPlan->placed(p,gameArea));++groupPlaced;
+            std::ostringstream o;o<<"CARGOSRV set down item "<<p.hash<<" at "<<p.position[0]<<","<<p.position[1]<<","<<p.position[2]<<" -> server\n";note(o.str().c_str());}
+        for(auto index:groupSync.takeDoomed())if(cargoDelete){cargoDelete(index);++groupRemoved;}
+        groupSync.takeKept();
+        for(auto& tk:groupSync.takeTaken()){
+            auto says=groupPlan->taken(tk);if(says.empty())continue;
+            courier->send(std::move(says));++groupTook;note(("CARGOSRV took a shared item "+std::to_string(tk.hash)+" -> server\n").c_str());}
+    }
+    std::vector<mod::vehicleload::Target> Runtime::loadTargets(){
+        std::vector<mod::vehicleload::Target> out;std::set<uint64_t> riding;
+        for(auto& s:othersShown){
+            if(!s.visible||!s.render.visible)continue;
+            const auto& st=s.render.state;
+            if(config.othersVehicles&&st.vehicle){auto v=mod::ride::vehicleTransform(st.position,st.vehicleOffset,st.vehicleAngles);
+                out.push_back({s.id,st.vehicle,v.position,v.rotation,s.name});riding.insert(s.id);}
+            if(config.othersCarts&&s.animation){auto body=mod::puppet::fromState(st.position,st.yaw).position;
+                for(size_t i=0;i<s.animation->animation.cartCount;++i){auto c=mod::carts::place(s.animation->animation.carts[i],body);
+                    out.push_back({s.id,mod::vehicleload::CartKind,c.position,c.rotation,s.name});}}}
+        if(fleet)for(auto& v:fleet->vehicles())if(!riding.count(v.id)&&v.at.position!=std::array<double,3>{}){
+            std::string name;for(auto& s:othersShown)if(s.id==v.id)name=s.name;
+            out.push_back({v.id,v.kind,v.at.position,v.at.rotation,name});}
+        return out;
+    }
+    void Runtime::setupLoad(){
+#ifndef MOD_FAKE_NETWORK
+        std::shared_ptr<mod::vehicleload::Native> native;
+#ifdef _WIN32
+        try{native=std::make_shared<mod::vehicleload::Native>(mod::vehicleload::nativeLoad(*sampler));}
+        catch(const std::exception& e){note((std::string("LOAD the game's load call is not used (")+e.what()+"): cases are set down beside the vehicle\n").c_str());}
+#endif
+        loadFind=[this](mod::vehicleload::Dest d,const std::array<double,3>& place)->std::optional<mod::vehicleload::Own>{
+            auto all=mod::vehicleload::readCarriers(*sampler,sampler->base);
+            auto said=[this](const mod::vehicleload::Carrier& c,const char* how){
+                std::ostringstream o;o<<"LOAD own carrier "<<c.id<<" type "<<c.type<<" slots";for(auto t:c.slots)o<<" "<<int(t);o<<" -> slot "<<int(c.slot)<<how<<"\n";note(o.str().c_str());};
+            // The vehicle he rides, else the one he last rode when it stands near the offer: its own carrier (vehicleload.h).
+            const bool riding=localVehicle.riding&&localVehicle.entity;
+            const uint64_t vehicle=riding?localVehicle.entity:loadRidden;std::vector<uint64_t> rode;
+            if(d==mod::vehicleload::Dest::Vehicle&&vehicle){
+                std::array<double,3> at=localVehicle.position;
+                const bool near=riding||(sampler->read(vehicle+mod::vehicleload::EntityPosition,at.data(),24)&&std::isfinite(at[0])&&std::isfinite(at[1])&&std::isfinite(at[2])
+                                          &&std::hypot(at[0]-place[0],at[1]-place[1],at[2]-place[2])<=mod::vehicleload::OwnReachMetres);
+                if(near)rode=mod::vehicleload::entityCarriers(*sampler,vehicle);
+                if(auto c=mod::vehicleload::ridden(d,rode,all)){said(*c,riding?" (the vehicle he rides)":" (the vehicle he last rode)");return mod::vehicleload::Own{c->placed?c->at:at,c->id,c->slot};}}
+            std::set<uint64_t> drawn;if(fleet)for(auto& v:fleet->vehicles())drawn.insert(v.entity);
+            if(auto c=mod::vehicleload::own(d,place,all,otherCartIds(),drawn)){said(*c,"");return mod::vehicleload::Own{c->at,c->id,c->slot};}
+            note(("LOAD no carrier of his found: "+mod::vehicleload::describe(all,rode)+"\n").c_str());
+            if(d==mod::vehicleload::Dest::Vehicle&&riding)return mod::vehicleload::Own{localVehicle.position,0,mod::vehicleload::NoSlot};   // under him, its carrier not found
+            return std::nullopt;};
+        loadedOn=[this](uint32_t index)->std::optional<uint32_t>{uint64_t m=0;if(!sampler->read(cargoManagerSlot,&m,8)||!m)return std::nullopt;return mod::vehicleload::holder(*sampler,m,index);};
+        loadAct=[this,native](const mod::vehicleload::Act& a){
+            if(!native)return;
+            uint64_t m=0;if(!sampler->read(cargoManagerSlot,&m,8)||!m)return;
+            uint64_t slot=0;for(auto& c:mod::vehicleload::readCarriers(*sampler,sampler->base))if(c.id==a.carrier)slot=mod::vehicleload::slotOf(*sampler,c,a.slot);
+            std::ostringstream o;o<<"LOAD record "<<a.index<<" carrier "<<a.carrier<<" slot "<<int(a.slot);
+            if(!slot){note((o.str()+": the carrier or its slot is gone, left beside it\n").c_str());return;}
+            if(!native->fits(mod::vehicleload::recordAddress(m,a.index),slot)){note((o.str()+": does not fit (the game's own test), left beside it\n").c_str());return;}
+            native->queue(mod::vehicleload::request(a.index,a.carrier,a.slot));note((o.str()+": load asked\n").c_str());};
+#else
+        loadFind=[this](mod::vehicleload::Dest d,const std::array<double,3>& place)->std::optional<mod::vehicleload::Own>{
+            if(auto c=mod::vehicleload::own(d,place,fakeCarriers))return mod::vehicleload::Own{c->at,c->id,c->slot};
+            return std::nullopt;};
+        loadedOn=[this](uint32_t index)->std::optional<uint32_t>{
+#ifdef MOD_MUTANT_VEHICLELOAD_GROUP
+            (void)index;if(!fakeCarriers.empty())return fakeCarriers.front().id;   // the mutant: never reads the record
+#endif
+            auto f=fakeOnto.find(index);if(f==fakeOnto.end())return std::nullopt;return f->second;};
+        loadAct=[this](const mod::vehicleload::Act& a){
+            if(fakeFull.count(a.carrier))return;
+            for(auto& c:fakeCarriers)if(c.id==a.carrier&&c.slot==a.slot)for(auto& r:fakeHand)if(r.index==a.index){fakeOnto[a.index]=a.carrier;r.state=8u<<8|mod::cargo::SharedKind;}};
+#endif
+        loadDesk=std::make_unique<mod::vehicleload::Desk>(config.playerId,mod::handover::hex(nonce()).substr(6)+"v");
+        note(("LOAD on: "+keyName(config.handoverKey)+" next to another player's vehicle or floating carrier loads the cargo held onto it\n").c_str());
+    }
+    void Runtime::tickGroupHandover(uint64_t now){
+        if(!config.groupHandover||!crowd||!sampler)return;
+        if(!handDesk){
+            auto at=serverAt();if(!at)return;
+#ifndef MOD_FAKE_NETWORK
+            if(!cargoGive||!cargoDelete||!cargoCreate||!cargoManagerSlot){
+                if(!handNoted){handNoted=true;note("HANDOVER unavailable: the game's cargo calls were not found\n");}
+                return;}
+            handRecords=[this](bool full){
+                uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::vector<mod::cargo::Record>{};
+                auto r=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,full?mod::cargo::MaxRecords:handLimit);if(full&&!r.empty())handLimit=mod::cargo::scanLimit(r);
+                return r;};
+            handCarried=[this]()->std::optional<std::vector<mod::carry::Item>>{
+                auto anchor=anchorNow();uint64_t manager=0;
+                if(!anchor.entity||!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::nullopt;
+                return mod::carry::readCarried(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager);};
+            handRemove=[this](uint32_t index){cargoDelete(index);};
+            handGive=[this](uint32_t hash){cargoGive(hash);};
+            handDrop=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
+#else
+            handRecords=[this](bool){return fakeHand;};
+            // The fake porter's carrier: what mod_test_hand_set put in a slot, in its order (the last on top), else nothing
+            // readable (the records alone, as before).
+            handCarried=[this]()->std::optional<std::vector<mod::carry::Item>>{
+                if(fakeHandSlots.empty())return std::nullopt;
+                std::vector<mod::carry::Item> v;uint8_t level=0;
+                for(auto& x:fakeHand){if(mod::cargo::location(x)!=mod::cargo::OnPorter)continue;auto s=fakeHandSlots.find(x.index);
+                    mod::carry::Item i;i.hash=x.hash;i.index=x.index;i.slot=s==fakeHandSlots.end()?1:s->second;i.level=level++;v.push_back(i);}
+                return v;};
+            handRemove=[this](uint32_t index){for(auto it=fakeHand.begin();it!=fakeHand.end();++it)if(it->index==index){fakeHand.erase(it);break;}};
+            handGive=[this](uint32_t hash){mod::cargo::Record r;r.index=fakeHandNext++;r.hash=hash;r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;fakeHand.push_back(r);};
+            handDrop=[this](uint32_t hash,const std::array<double,3>& p){mod::cargo::Record r;r.index=fakeHandNext++;r.hash=hash;r.position=p;r.state=uint32_t(mod::cargo::InWorld)<<8|mod::cargo::SharedKind;fakeHand.push_back(r);};
+#endif
+            const std::string target=at->base+"/coop/handover",token=config.strandToken,relay=mod::handover::hex(config.playerId);
+            const uint32_t address=at->address;const uint16_t port=at->port;
+            handCourier=std::make_unique<mod::handover::Courier>(
+                [=]{auto r=mod::strand::get(address,port,target+"?relay="+relay,token,mod::strand::ConnectMs);return mod::handover::Result{r.status,r.body};},
+                [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::handover::Result{r.status,r.body};});
+            handDesk=std::make_unique<mod::handover::Desk>(config.playerId,mod::handover::hex(nonce()).substr(6)+"n");
+            note(("HANDOVER on: "+keyName(config.handoverKey)+" hands the cargo held to the nearest player within 4 m, or takes what one offers\n").c_str());
+        }
+        if(config.groupLoad&&!loadDesk)setupLoad();
+        if(localVehicle.riding&&localVehicle.entity)loadRidden=localVehicle.entity;
+        for(auto& r:handCourier->replies()){if(r.say.dest.empty())handDesk->answered(r,now);else if(loadDesk)loadDesk->answered(r,now);}
+        for(auto& a:handCourier->reads()){handDesk->read(a,now);if(loadDesk)loadDesk->read(a,now);}
+        handCourier->quick(handDesk->busy()||(loadDesk&&loadDesk->busy()));
+        // Nothing is done to the game while it is not in play: the answers and reads wait in the Desk.
+        if(!cache.available||cache.gated||inEvent)return;
+        auto game=[](const std::array<double,3>& a){return std::array<double,3>{a[0],a[2],a[1]};};   // the core's State axes -> game axes
+        const auto here=game(cache.local.position);
+        auto handle=[&](mod::handover::Step st){
+            for(auto& l:st.log)note((l+"\n").c_str());
+            for(auto& l:st.lines)handoverLines.push_back(l);
+            for(auto& a:st.act){
+#ifndef MOD_MUTANT_HANDOVER_GROUP
+                if(a.kind==mod::handover::Act::Remove)handRemove(a.index);
+#else
+                if(a.kind==mod::handover::Act::Remove){}   // the mutant: the giver's game never takes the item out
+#endif
+                else if(a.kind==mod::handover::Act::Give)handGive(a.hash);
+                else handDrop(a.hash,here);}
+            handCourier->send(std::move(st.say));};
+        auto handleLoad=[&](mod::vehicleload::Step st){
+            for(auto& l:st.log)note((l+"\n").c_str());
+            for(auto& l:st.lines)handoverLines.push_back(l);
+            for(auto& a:st.act){
+                if(a.kind==mod::vehicleload::Act::Remove)handRemove(a.index);
+                else if(a.kind==mod::vehicleload::Act::Load)loadAct(a);
+                else handDrop(a.hash,a.at);}   // Drop (back at the giver's feet), Make (beside the owner's vehicle)
+            handCourier->send(std::move(st.say));};
+        const bool handPressed=handKeyShared()?handKeyNow==mod::carryplayer::KeyOwner::Handover   // routeHandKey: H shared with carrying
+                                              :handEdge.pressed(keyFree(config.handoverKey)&&modKey(config.handoverKey),now);
+        if(handPressed){
+            std::vector<mod::handover::Near> nearby;
+            for(auto& o:othersShown)nearby.push_back({o.id,game(o.render.state.position),o.visible,o.name});
+            // His own gear: its case type from the item's list entry (cargo.h), read now for the records on him.
+            auto records=handSeen;
+#ifndef MOD_FAKE_NETWORK
+            for(auto& r:records)if(mod::cargo::location(r)==mod::cargo::OnPorter&&mod::cargo::kind(r)==mod::cargo::PrivateKind&&r.def){
+                uint8_t c=0;if(sampler->read(r.def+mod::cargo::CaseTypeInItem,&c,1))r.caseType=c;}
+#endif
+            auto choice=mod::handover::choose(handCarried(),records);
+            if(choice.gear){uint8_t c=mod::cargo::NoCase;for(auto& r:records)if(r.index==choice.index)c=r.caseType;
+                note(("HANDOVER gear chosen: item "+std::to_string(choice.hash)+" record "+std::to_string(choice.index)+" case type "+std::to_string(c)+"\n").c_str());}
+            // The key's target: an offer shown or his own hand-over first; else his load offer, or a vehicle he stands next
+            // to (cargo only: gear goes to a player); else the nearest player (the hand-over).
+            std::optional<mod::vehicleload::Target> aimed;
+            const bool loadable=loadDesk&&!handDesk->keyBusy()&&!choice.gear;
+            if(loadable)aimed=mod::vehicleload::aim(here,loadTargets());
+            if(loadable&&(aimed||loadDesk->offerOpen()))
+                handleLoad(loadDesk->press(choice,aimed,here,int64_t(gameArea),now));
+            else handle(handDesk->press(choice,mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}
+        if(now-handReadAt<250)return;
+        handReadAt=now;const bool full=!handFullAt||now-handFullAt>=mod::activeTimers().cargoFullScanMs;if(full)handFullAt=now;
+        handSeen=handRecords(full);
+        handle(handDesk->step(handSeen,here,int64_t(gameArea),now));
+        if(loadDesk)handleLoad(loadDesk->step(handSeen,here,int64_t(gameArea),loadFind,loadedOn,now));
+    }
+    void Runtime::tickParked(uint64_t now){
+        if(!config.parkedVehicles||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;
+        if(!parkedTried){parkedTried=true;
+#ifdef MOD_FAKE_NETWORK
+            parkedApi=fakeParkedApi();
+#else
+            try{parkedApi=mod::parked::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("PARKED unavailable: ")+e.what()+"\n").c_str());}
+#endif
+        }
+        if(!parkedApi)return;
+        if(!parkedCourier){
+            auto at=serverAt();if(!at)return;
+            const std::string target=at->base+"/coop/vehicles",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            parkedPlan=std::make_unique<mod::parked::Plan>();
+            parkedCourier=std::make_unique<mod::parked::Courier>(
+                [=](const std::string& since){auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);return mod::parked::Result{r.status,r.body};},
+                [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::parked::Result{r.status,r.body};},
+                [this](const std::string& s){note(s.c_str());});
+            note("PARKED on: vehicles this porter leaves are shared through the server, the others' stand here\n");
+        }
+        for(auto& a:parkedCourier->answered()){
+            auto backs=parkedPlan->answered(a.local,a.id);parkedBacks+=backs.size();parkedCourier->send(std::move(backs));
+            note(("PARKED left vehicle "+std::to_string(a.local)+(a.id.empty()?" refused by the server: it stays in this world only":" is "+a.id+" on the server")+"\n").c_str());}
+        for(auto& r:parkedCourier->reads()){parkedPlan->take(r);++parkedReads;}
+        if(now-parkedAt<250)return;
+        parkedAt=now;
+        auto anchor=anchorNow();
+        if(anchor.entity!=parkedPorter){if(parkedPorter)parkedPlan->forget();parkedPorter=anchor.entity;}
+        if(!anchor.entity||cache.gated||inEvent)return;   // a game event or no porter: nothing made, removed or concluded
+        mod::parked::Seen seen;seen.porterKnown=anchor.pose.available;seen.porter=anchor.pose.position;seen.area=gameArea;seen.me=config.playerId;
+#ifdef MOD_FAKE_NETWORK
+        seen.rideKnown=true;seen.riding=fakeRiding;
+#else
+        seen.rideKnown=localVehicle.at+1500>now;seen.riding=localVehicle.riding?localVehicle.entity:0;   // a stale read concludes nothing
+#endif
+        if(seen.riding)if(auto w=parkedApi->where(seen.riding)){seen.kind=w->kind;seen.look=w->look;}
+        for(auto e:parkedPlan->wanted())if(auto w=parkedApi->where(e))seen.own[e]=w->at;
+        seen.copies=parkedApi->copies();
+        // Debug requests have their own lifetime, outside the server planner.
+        for(auto it=seen.copies.begin();it!=seen.copies.end();)if(it->first.compare(0,7,"ydebug-")==0)it=seen.copies.erase(it);else ++it;
+        auto step=parkedPlan->step(seen,now);
+        for(auto& n:step.notes)note((n+"\n").c_str());
+        for(auto& say:step.say){if(say.op==mod::parked::Op::Park)++parkedParks;else if(say.op==mod::parked::Op::Take)++parkedTakes;else ++parkedBacks;}
+        parkedCourier->send(std::move(step.say));
+        for(auto& v:step.make){
+            std::set<uint64_t> before;if(config.puppetProbe&&parkedApi->unitActors)for(auto& a:parkedApi->unitActors(v.kind))before.insert(a.actor);
+            const bool asked=parkedApi->spawn(v);if(asked)++parkedMade;
+            if(asked&&config.puppetProbe){
+                if(vehicleBodyPorter!=anchor.entity)vehicleBodyRequests.clear();
+                vehicleBodyPorter=anchor.entity;vehicleBodyRequests.push_back({mod::vehiclebody::Probe(v,std::move(before),now),false});}
+            std::ostringstream o;o<<"PARKED "<<(asked?"asked the game for":"could not ask for")<<" another player's "<<(v.kind==1?"bike ":"truck ")<<v.id<<" at "<<v.at.position[0]<<","<<v.at.position[1]<<","<<v.at.position[2]<<"\n";note(o.str().c_str());}
+        for(auto& id:step.remove)if(parkedApi->remove(id))++parkedRemoved;
+        if(fleet)for(auto id:step.hide)fleet->hide(id,now);
+    }
+    void Runtime::tickOtherVehicles(const mod::puppet::Anchor& anchor,bool event,uint64_t now){
+        if(!config.othersVehicles||!sampler)return;
+        if(!fleet){
+            fleet=std::make_unique<mod::othervehicles::Fleet>([this]()->std::optional<mod::ride::Api>{
+#ifdef MOD_FAKE_NETWORK
+                return fakeVehicleApi();
+#else
+                try{return mod::ride::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("VEHICLES pool unavailable: ")+e.what()+"\n").c_str());return std::nullopt;}
+#endif
+            },[this](const std::string& row){note(row.c_str());});
+            note("VEHICLES on: other players' trucks and bikes are shown here\n");}
+        if(anchor.entity!=fleetPorter){if(fleetPorter)fleet->forget("world changed");fleetPorter=anchor.entity;if(rider.riding())rider.forget();groupRideId=0;riderSeated=false;riderHeight.reset();heldSeat.reset();ridden.clear();}
+        std::vector<mod::othervehicles::Seen> seen;
+        for(auto& s:othersShown){
+            mod::othervehicles::Seen v;v.id=s.id;v.visible=s.visible&&s.render.visible;const auto& st=s.render.state;v.kind=st.vehicle;
+            if(v.kind){v.at=mod::ride::vehicleTransform(st.position,st.vehicleOffset,st.vehicleAngles);v.look={st.vehicleVariant,st.vehicleLook};}
+            seen.push_back(v);}
+        fleet->tick(now,!event&&anchor.entity,seen);
+        tickGroupPassenger(anchor,event,now);
+        tickSolidVehicles(anchor,event,now);
+    }
+    void Runtime::tickSolidVehicles(const mod::puppet::Anchor& anchor,bool event,uint64_t now){
+        if(!fleet||!anchor.entity||event||!sampler)return;
+        // Read now, not the tick's start: a set-down or a move back to the seat may have moved him this tick.
+        const auto pose=mod::puppet::readEntityPose(*sampler,anchor.entity);if(!pose.available)return;
+        const auto here=mod::puppet::transform(pose);riderHere=here.position;
+        const auto vs=fleet->vehicles();if(vs.empty())return;
+#ifndef MOD_MUTANT_OTHERS_VEHICLES_GHOSTS
+        if(!rider.riding()&&!localVehicle.riding&&!cache.local.vehicle)
+            if(auto out=mod::othervehicles::keepOut(vs,here.position)){
+                auto t=here;t.position=*out;
+                if(movePorter(t,false)){++rideCount.keptOut;if(now>=keptOutOthersAt+10000){keptOutOthersAt=now;note("PASSENGER kept out of another player's vehicle\n");}}}
+#endif
+        if(!config.vehiclePush||!localVehicle.riding||!localVehicle.entity||localVehicle.at+1500<=now)return;
+        mod::ride::Transform own;own.position=localVehicle.position;own.rotation=localVehicle.rotation;
+        auto m=mod::othervehicles::push(vs,own,localVehicle.kind);if(!m)return;
+        if(!placeVehicleTried){placeVehicleTried=true;placeVehicle=vehiclePlacer();if(!placeVehicle)note("VEHICLES push unavailable: the game's entity placement differs\n");}
+        if(!placeVehicle)return;
+        auto t=own;t.position[0]+=(*m)[0];t.position[1]+=(*m)[1];
+        if(placeVehicle(localVehicle.entity,t)){++rideCount.pushes;localVehicle.position=t.position;
+            if(now>=pushedAt+2000){pushedAt=now;std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"VEHICLES this porter's vehicle pushed out of another player's by "<<std::hypot((*m)[0],(*m)[1])<<" m\n";note(o.str().c_str());}}
+        else ++rideCount.pushRefused;
+    }
+    std::function<bool(uint64_t,const mod::puppet::Transform&)> Runtime::vehiclePlacer(){
+#ifdef MOD_FAKE_NETWORK
+        return [this](uint64_t,const mod::puppet::Transform& t){fakePlace(t,false);return true;};
+#elif defined(_WIN32)
+        auto same=[this](uint64_t rva,std::initializer_list<uint8_t> want){std::vector<uint8_t> got(want.size());return sampler->read(sampler->base+rva,got.data(),got.size())&&std::equal(want.begin(),want.end(),got.begin());};
+        if(!same(0x2361c00,{0x48,0x85,0xc9,0x74,0x08,0x45,0x33,0xc9,0xe9,0x03,0x84,0xff,0xff})||!same(0x235a010,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56}))return {};
+        return [this](uint64_t vehicle,const mod::puppet::Transform& t){
+            uint64_t vt=0;if(!sampler->read(vehicle,&vt,8))return false;
+            const uint64_t b=sampler->base;if(vt!=b+0x3e25db8&&vt!=b+0x3e26790&&vt!=b+0x3e274d8)return false;   // motorbike, truck, speed car
+            for(double x:t.position)if(!std::isfinite(x))return false;
+            alignas(16) mod::puppet::Transform copy=t;
+            reinterpret_cast<void(*)(uint64_t,const mod::puppet::Transform*,bool)>(b+0x2361c00)(vehicle,&copy,false);
+            return true;};
+#else
+        return {};
+#endif
+    }
+    void Runtime::tickTow(uint64_t now){
+        if(!config.passengerKey||!localVehicle.riding)return;   // only while this porter drives: on foot the key is the passenger's
+        if(towEdge.pressed(modKey(config.passengerKey),now))towWhileDriving();
+    }
+    bool Runtime::towWhileDriving(){
+        if(!localVehicle.riding||!localVehicle.entity||!sampler)return false;
+#ifdef _WIN32
+        static const uint8_t want[14]={0x40,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xf1};uint8_t got[14]{};
+        if(!sampler->read(sampler->base+0x265a260,got,14)||std::memcmp(got,want,14)){note("TOW unavailable: the link routine differs\n");return true;}
+        auto shown=otherCartIds();for(auto id:cartDisplay.ids())shown.insert(id);
+        const mod::carts::Cart* best=nullptr;double bestD=TowReach;auto all=mod::carts::read(*sampler,sampler->base);const auto& v=localVehicle.position;
+        for(auto& c:all){if(!c.entity||shown.count(c.id))continue;double d=std::hypot(c.position[0]-v[0],c.position[1]-v[1],c.position[2]-v[2]);if(d<=bestD){bestD=d;best=&c;}}
+        if(!best){note("TOW no floating carrier of yours within 8 m of the vehicle\n");return true;}
+        uint32_t mode=0;sampler->read(best->entity+0x698,&mode,4);
+        const bool letGo=mode==2;
+        reinterpret_cast<void(*)(uint64_t,uint64_t,bool)>(sampler->base+0x265a260)(best->entity,letGo?0:localVehicle.entity,false);
+        uint32_t after=0,puller=0;sampler->read(best->entity+0x698,&after,4);sampler->read(best->entity+0x77c,&puller,4);
+        std::ostringstream o;o<<"TOW "<<(letGo?"let go":"hooked")<<" floating carrier "<<best->id<<" at "<<std::fixed<<std::setprecision(1)<<bestD<<" m: mode "<<mode<<" -> "<<after<<" puller 0x"<<std::hex<<puller<<"\n";note(o.str().c_str());
+        return true;
+#else
+        return false;
+#endif
+    }
+    std::set<uint32_t> Runtime::otherCartIds() const {std::set<uint32_t> ids;for(auto& d:otherCarts)for(auto id:d.second.ids())ids.insert(id);return ids;}
+    void Runtime::tickOtherCarts(bool event,uint64_t now){
+        if(!config.othersCarts||!sampler)return;
+#ifdef _WIN32
+        if(!cartTried){cartTried=true;try{cartApi=mod::carts::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("CART unavailable: ")+e.what()+"\n").c_str());}}
+#endif
+        if(!cartApi)return;
+        // A copy this porter attached is the other player's, not his: it goes (made again at its owner).
+        {auto shown=otherCartIds();if(!shown.empty())for(auto& c:mod::carts::read(*sampler,sampler->base))if(c.attached&&shown.count(c.id)){cartApi->remove(c.id);note("CART this porter took another player's cart: removed, made again at him\n");}}
+        std::set<uint64_t> here;size_t withAnimation=0,cartsSent=0;
+        for(auto& s:othersShown){
+            std::vector<mod::carts::Place> places;
+            if(s.animation){++withAnimation;cartsSent+=s.animation->animation.cartCount;}
+            if(!event&&s.visible&&s.render.visible&&s.animation){
+                auto body=mod::puppet::fromState(s.render.state.position,s.render.state.yaw).position;
+                for(size_t i=0;i<s.animation->animation.cartCount;++i)places.push_back(mod::carts::place(s.animation->animation.carts[i],body));}
+            if(places.empty()&&!otherCarts.count(s.id))continue;
+            here.insert(s.id);otherCarts[s.id].show(places,*cartApi,now);}
+        for(auto it=otherCarts.begin();it!=otherCarts.end();){
+            if(!here.count(it->first)||!it->second.count()){it->second.clear(*cartApi);it=otherCarts.erase(it);}else ++it;}
+        if(now>=otherCartsSummaryAt+60000){otherCartsSummaryAt=now;std::ostringstream o;o<<"CART others: "<<othersShown.size()<<" drawn, "<<withAnimation<<" with animation, "<<cartsSent<<" carts in their samples\n";note(o.str().c_str());}
+        size_t n=0;for(auto& d:otherCarts)n+=d.second.count();
+        if(n!=otherCartsNoted){otherCartsNoted=n;note(("CART other players' floating carriers here: "+std::to_string(n)+"\n").c_str());}
+    }
+    void Runtime::tickGroupPassenger(const mod::puppet::Anchor& anchor,bool event,uint64_t now){
+        heldPorter=anchor.entity;
+        if(!config.passengerKey||!fleet||!anchor.entity)return;
+        if(!passengerTried){passengerTried=true;
+#ifndef MOD_FAKE_NETWORK
+            try{passengerApi=mod::passenger::nativeApi(*sampler);note("PASSENGER ready: the passenger key gets on and off another player's truck or bike\n");}catch(const std::exception& e){note((std::string("PASSENGER unavailable: ")+e.what()+"\n").c_str());}
+#ifdef _WIN32
+            try{rideTeleport=mod::join::nativeTeleport(*sampler);}catch(const std::exception&){}
+#endif
+#else
+            passengerApi=fakePassengerApi();rideTeleport=[](uint64_t,const mod::puppet::Transform&){};   // the fake world's (movePorter)
+#endif
+            if(config.riderPose&&!passengerApi.seated)note("PASSENGER rider pose unavailable: the game's riding setters differ\n");
+        }
+#ifdef MOD_FAKE_NETWORK
+        fakeMoverStep();
+#endif
+        if(!passengerApi.attach)return;
+        auto here=anchor.pose.available?std::optional<mod::puppet::Transform>(mod::puppet::transform(anchor.pose)):std::nullopt;
+        std::vector<mod::othervehicles::Candidate> cs;
+        // Where each one is: where it was last put (the mover's playback target; the entity's own pose lags it by tens of
+        // metres while it is driven: live), else its entity's pose.
+        std::map<uint64_t,mod::puppet::Transform> placed;
+        for(auto& v:fleet->vehicles()){
+            mod::puppet::Transform t;t.position=v.at.position;t.rotation=v.at.rotation;
+            if(t.position==std::array<double,3>{}){auto p=mod::puppet::readEntityPose(*sampler,v.entity);if(!p.available)continue;t=mod::puppet::transform(p);}
+            placed[v.entity]=t;cs.push_back({v.id*16+v.kind,v.entity,v.kind,v.driven,t.position});}
+        // The floating carriers other players tow, shown here: each one a place to stand on while he pulls it.
+        if(!otherCarts.empty())for(auto& c:mod::carts::read(*sampler,sampler->base))for(auto& d:otherCarts)if(d.second.ids().count(c.id)&&c.entity)
+            {auto p=d.second.placed(c.id);mod::puppet::Transform t;t.position=p?p->position:c.position;t.rotation=p?p->rotation:c.rotation;placed[c.entity]=t;
+             cs.push_back({d.first*16+mod::passenger::CartKind,c.entity,mod::passenger::CartKind,true,t.position});}
+        auto chosen=here?mod::othervehicles::choose(cs,here->position,rider.riding()?1e9:mod::passenger::Reach,rider.riding()?groupRideId:0):std::nullopt;
+        mod::passenger::Look l;
+        l.permitted=!event&&(rider.riding()||!cache.local.vehicle);
+        auto seat=chosen?mod::passenger::seat(chosen->kind,config.riderPose):std::nullopt;
+        l.partnerInTruck=chosen&&seat;l.truck=l.partnerInTruck?chosen->entity:0;
+        std::optional<mod::puppet::Transform> at;
+        if(chosen){if(placed.count(chosen->entity))at=placed[chosen->entity];else{auto p=mod::puppet::readEntityPose(*sampler,chosen->entity);if(p.available)at=mod::puppet::transform(p);}}
+        if(here&&at){double dx=here->position[0]-at->position[0],dy=here->position[1]-at->position[1];l.distance=std::sqrt(dx*dx+dy*dy);}   // across the ground, as the choice is; the height is board's (below)
+        l.key=passengerEdge.pressed(modKey(config.passengerKey),now);
+        if(l.key&&localVehicle.riding)l.key=false;   // driving: the key tows (tickTow)
+        l.mover=passengerApi.state(anchor.entity);
+        // From above or below the seat (a roof, a ledge): moved to the vehicle first, or refused (passenger.h board).
+        auto boarding=mod::passenger::Board::Hold;std::optional<mod::puppet::Transform> boardTo;
+        if(l.key&&!rider.riding()&&seat&&at&&here){
+            // Measured from the vehicle's own height (its wheels' ground), not the seat's: the cab seat is 1.94 m up.
+            const auto s=*at;
+            boarding=mod::passenger::board(here->position[2],s.position[2],bool(rideTeleport));
+            if(boarding==mod::passenger::Board::Refuse&&l.permitted&&l.distance<=mod::passenger::Reach&&l.mover==mod::passenger::Free){l.key=false;
+                std::ostringstream o;o<<"PASSENGER key: not now ("<<std::fixed<<std::setprecision(1)<<here->position[2]-s.position[2]<<" m above the vehicle: "
+                    <<(rideTeleport?"further than "+std::to_string(int(mod::passenger::SeatClimb))+" m":std::string("the move to it is unavailable"))<<")\n";note(o.str().c_str());}
+            if(boarding==mod::passenger::Board::MoveFirst)boardTo=mod::passenger::boardPlace(*at,chosen->kind,*seat,here);}
+        if(l.key&&!rider.riding()&&!(l.permitted&&l.partnerInTruck&&l.distance<=mod::passenger::Reach&&l.mover==mod::passenger::Free)){
+            std::ostringstream o;o<<"PASSENGER key: not now (permitted "<<l.permitted<<", a driven truck or bike near "<<l.partnerInTruck<<", distance "<<l.distance<<" m, mover "<<int(l.mover)<<"; "<<cs.size()<<" candidates";
+            for(auto& c:cs)o<<" | "<<c.id<<" kind "<<int(c.kind)<<" driven "<<c.driven<<" at "<<int(c.at[0])<<","<<int(c.at[1])<<","<<int(c.at[2]);
+            if(here)o<<"; porter at "<<int(here->position[0])<<","<<int(here->position[1])<<","<<int(here->position[2]);else o<<"; porter not read";
+            o<<")\n";note(o.str().c_str());}
+        switch(rider.tick(l)){
+            case mod::passenger::Do::GetOn:{
+                if(boardTo&&rideTeleport){   // the game's teleport with its ground placement (a dismount first), then the hold
+                    auto porter=mod::join::readPorter(*sampler);
+                    try{if(porter.readable){rideTeleport(porter.player,*boardTo);std::ostringstream o;o<<"PASSENGER moved to the vehicle first ("<<std::fixed<<std::setprecision(1)
+                        <<here->position[2]-at->position[2]<<" m above the vehicle) to "<<boardTo->position[0]<<","<<boardTo->position[1]<<","<<boardTo->position[2]<<"\n";note(o.str().c_str());}}
+                    catch(const std::exception& e){note((std::string("PASSENGER move to the vehicle failed: ")+e.what()+"\n").c_str());}}
+                if(seat&&(seat->place?(at&&passengerApi.hold(anchor.entity,mod::passenger::seatPlace(*at,*seat))):passengerApi.attach(anchor.entity,rider.truck(),*seat))){if(seat->place)heldSeat=*seat;}
+                if(seat&&passengerApi.state(anchor.entity)!=mod::passenger::Free){groupRideId=chosen->id;if(at)ridden.see(*at,chosen->kind);riderHeight.reset();note(("PASSENGER on player "+std::to_string(chosen->id/16)+(chosen->kind==ds::Truck?"'s truck\n":chosen->kind==mod::passenger::CartKind?"'s floating carrier\n":"'s bike\n")).c_str());seatRider(anchor.entity,chosen->kind);}
+                else{rider.forget();ridden.clear();note("PASSENGER refused by the game\n");}
+                break;}
+            case mod::passenger::Do::GetOff:{
+                heldSeat.reset();passengerApi.release(anchor.entity);groupRideId=0;standRider(anchor.entity);
+                // Set down beside the vehicle (where it is now, else where it last was: a game event or the fleet may
+                // have taken it this tick) on the ground, never where he hung: held up high he would fall from there.
+                if(!at&&ridden.vehicle(at))note("PASSENGER set down beside the vehicle's last place\n");
+                if(rideTeleport)setDownBeside(ridden.vehicle(at),ridden.kind(),here,anchor.entity);
+                else note("PASSENGER set-down unavailable: no teleport\n");
+                ridden.clear();
+                note(("PASSENGER off: "+rider.why()+"\n").c_str());break;}
+            default:break;
+        }
+        if(rider.riding()&&at)ridden.see(*at,chosen->kind);
+        if(!rider.riding()){heldSeat.reset();ridden.clear();standRider(anchor.entity);}
+        if(rider.riding()&&here&&now>=riderNotedAt+2000){riderNotedAt=now;std::ostringstream o;o<<"PASSENGER riding at "<<here->position[0]<<","<<here->position[1]<<","<<here->position[2];
+            if(heldSeat)o<<" seat at "<<seatTarget[0]<<","<<seatTarget[1]<<","<<seatTarget[2]<<(seatMoved?" (held there)":" (not held: the game's hold is off)");o<<"\n";note(o.str().c_str());}
+        movePassenger();
+        keepSeatHeight(anchor,here,at,chosen?chosen->kind:ridden.kind(),l.mover,now);
+    }
+    void Runtime::tickOffer(uint64_t now) {
+        if(!config.offerStrand)return;
+        // Without strand_notices the token's reads are for the server's word only: their lines are not told.
+        if(strandPoller&&!config.strandNotices){for(auto& row:strandPoller->logs())note(row.c_str());
+#ifndef MOD_MUTANT_OFFER_LINES
+            strandPoller->lines();
+#endif
+        }
+        const std::string old=strandPoller?strandPoller->offerOld():std::string();
+        bool on=sampler&&mod::offer_strand::active(config.offerStrand,!config.onlineServer.empty(),onlineSeen.signedIn(),old);
+        if(on&&!offerTried){
+            offerTried=true;
+#ifdef _WIN32
+            try{offerAsk=mod::offer_strand::nativeAsk(*sampler);note("OFFER the game's upload call and re-create queue are this build's\n");}
+            catch(const std::exception& e){note((std::string("OFFER unavailable: ")+e.what()+"\n").c_str());}
+#else
+            note("OFFER unavailable: the game's upload call is Windows only\n");
+#endif
+        }
+        if(!offerAsk)return;
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+        mod::offer_strand::Offerer::Calls calls;
+        calls.scan=[this]{return mod::own_strand::readStructures(*sampler,sampler->base,imageSize,mod::offer_strand::select());};
+        calls.ask=offerAsk;
+        calls.queued=[this](uint64_t object,bool again){return mod::offer_strand::queued(*sampler,mod::offer_strand::uploader(*sampler),object,again);};
+        for(auto& line:offerer.step(on,poseAvailable&&!inEvent,now,calls))note(line.c_str());
+    }
+    void Runtime::strandStart() {
+#ifndef MOD_MUTANT_STRAND_OFF
+        if(!config.strandNotices&&!config.offerStrand)return;
+#else
+        if(config.onlineServer.empty())return;   // the mutant: every game with a server reads, whatever its config says
+#endif
+        const std::string& url=config.onlineServer;const size_t colon=url.find(':',7),slash=url.find('/',7);
+        auto address=mod::peerAddress(url.substr(7,colon-7));if(!address||colon==std::string::npos||slash==std::string::npos)return;   // checked by the config
+        const uint16_t port=uint16_t(std::stoul(url.substr(colon+1,slash-colon-1)));const std::string token=config.strandToken;
+        const std::string base=mod::serverApiBase(url).value_or(std::string());
+        strandPoller=std::make_unique<mod::strand::Poller>(base,[a=*address,port,token](const std::string& target){return mod::strand::get(a,port,target,token,mod::strand::ConnectMs);});
+        note(config.strandNotices?"STRAND notices on: this player's builds on the server are read every 5 s\n":"STRAND read on: the server's word on this player's older strand is read every 5 s (offer_strand)\n");
+    }
+    void Runtime::lostStart() {
+        if(!config.lostCargoNotices)return;
+        const std::string& url=config.onlineServer;const size_t colon=url.find(':',7),slash=url.find('/',7);
+        auto address=mod::peerAddress(url.substr(7,colon-7));if(!address||colon==std::string::npos||slash==std::string::npos)return;   // checked by the config
+        const uint16_t port=uint16_t(std::stoul(url.substr(colon+1,slash-colon-1)));const std::string token=config.strandToken;
+        lostReader=std::make_unique<mod::lostcargo::Reader>(mod::serverApiBase(url).value_or(std::string()),[a=*address,port,token](const std::string& target){
+            auto r=mod::strand::get(a,port,target,token,mod::strand::ConnectMs);return mod::lostcargo::Fetched{r.status,r.body};});
+        note("LOST notices on: this player's lost cargo delivered by others is read every 10 s\n");
+    }
+    std::string Runtime::routeJson(const std::string& s){std::string o;for(unsigned char c:s)o+=char(c>=0x20&&c<0x7f&&c!='"'&&c!='\\'?c:'?');return o;}
+    std::u16string Runtime::routeWide(const std::string& s){std::u16string w;for(unsigned char c:s)w+=char16_t(c>=0x20&&c<0x7f?c:'?');return w;}
+    std::string Runtime::routeStamp(){
+        std::time_t t=std::time(nullptr);std::tm utc{};
+#ifdef _WIN32
+        gmtime_s(&utc,&t);
+#else
+        gmtime_r(&t,&utc);
+#endif
+        char b[32];std::strftime(b,sizeof b,"%Y%m%d-%H%M%S",&utc);return b;}
+    std::filesystem::path Runtime::routesDir() const {return modFolder.empty()?modFolder:modFolder/"routes";}
+    bool Runtime::routeWrite(const std::string& name,const std::string& text){
+        auto dir=routesDir();if(dir.empty())return false;
+        std::error_code ec;std::filesystem::create_directories(dir,ec);
+        auto file=dir/name;
+#ifdef _WIN32
+        HANDLE h=CreateFileW(file.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);if(h==INVALID_HANDLE_VALUE)return false;
+        DWORD n=0;bool ok=WriteFile(h,text.data(),DWORD(text.size()),&n,nullptr)&&n==text.size();CloseHandle(h);return ok;
+#else
+        int fd=::open(file.c_str(),O_CREAT|O_EXCL|O_WRONLY,0600);if(fd<0)return false;
+        bool ok=::write(fd,text.data(),text.size())==ssize_t(text.size());::close(fd);return ok;
+#endif
+    }
+    void Runtime::routeSay(const std::string& line){routeTold=true;routeLines.push_back(routeWide(line));if(routeLines.size()>8)routeLines.erase(routeLines.begin());}
+
+#ifndef _WIN32
+#pragma GCC visibility pop
+#endif
+} // namespace mod_runtime

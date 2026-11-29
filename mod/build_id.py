@@ -21,6 +21,8 @@ names += ['patrolpath.h', 'patrolpath.cpp']
 names += ['hotload.h', 'hotload.cpp', 'hotload_host.h', 'hotload_host.cpp', 'hotload_name.h', 'modfeat_abi.h']
 names += ['spawnfront.h', 'spawnfront.cpp', 'spawnwire.h', 'spawnwire.cpp', 'trapwants.h', 'trapwants.cpp']
 names += ['bossfront.h', 'bossfront.cpp', 'bossplace.h', 'bossplace.cpp']
+# The private runtime declaration and out-of-class feature definitions.
+names += ['runtime.h', 'mod_runtime_spawn.cpp', 'mod_runtime_registry.cpp', 'mod_runtime_presence.cpp', 'mod_runtime_social.cpp', 'mod_runtime_interface.cpp', 'mod_runtime_events.cpp', 'mod_runtime_replay.cpp', 'mod_runtime_network.cpp', 'mod_runtime_tick.cpp', 'tarstructs_glue.inc']
 for name in names:
     b = (root/name).read_bytes()
     h.update(name.encode()+b'\0'+len(b).to_bytes(8, 'little')+b)

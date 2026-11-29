@@ -14,7 +14,8 @@ tools. For contributors. The repository contains no game files. What the mod doe
 
 | Files | What they hold |
 |---|---|
-| `mod.h`, `mod.cpp` | The C ABI (`mod_init`, `mod_tick`, `mod_shutdown`, `mod_status`, `mod_last_error`) and the runtime that ties the features together |
+| `mod.h`, `mod.cpp` | The C ABI (`mod_init`, `mod_tick`, `mod_shutdown`, `mod_status`, `mod_last_error`) and process globals |
+| `runtime.h`, `mod_runtime_*.cpp` | The private runtime declaration and feature groups: spawners, registry, presence, social features, interface, events, replay, network and ticking |
 | `config.h`, `config.cpp` | The `mod.json` parser and its rules |
 | `providers.*`, `pose.*`, `discovery*`, `signature.h`, `game_thread.*`, `timing.h` | Reading the game: signatures, the local pose, the game-thread hook, timing |
 | `double.*`, `puppet.*`, `body.*`, `others.*`, `crowd.*`, `gear.*`, `outfit.*`, `nametag.*`, `controls.*`, `bodylod.*`, `death_pose.*` | The bodies of the partner and of other players |
@@ -29,7 +30,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `jobs.*`, `storyjobs.inc`, `jobaction.*`, `jobrunner.*`, `jobclient.*`, `jobboard.*`, `jobeditor.*` | Jobs: the format and runner (shared with the server), the story catalogue, actions and their gates, the glue, the server client, the job board page, Strandbox |
 | `spawnreg.*`, `spawnkinds.h` | The spawn registry: every boss and enemy placed at will through one front door (`spawn`, `spawned`, `despawn`), its kinds table (read by the job format and Strandbox), streamed loads with pools on demand, per-group release, a world change forgotten ([reference](../docs/reference/features/spawn-registry.md)) |
 | `bodypool.*` | A unit's pool of bodies: a Higgs, Cliff or WW1 machine the mod makes never takes a body another actor of its unit had (free ones destroyed, pending ones waited for; [research](game_offsets.md#a-units-pool-of-bodies-bodypool)) |
-| `mstate.*`, `mstate_glue.inc` | The spawn registry's groups as machine-readable rows for a live test matrix (`mstate`, `mreset`; lab only): the format and bookkeeping (pure), and the reads (included in `mod.cpp`) |
+| `mstate.*`, `mstate_glue.inc` | The spawn registry's groups as machine-readable rows for a live test matrix (`mstate`, `mreset`; lab only): the format and bookkeeping (pure), declarations included in `runtime.h`, and reads in `mod_runtime_registry.cpp` |
 | `muleat.*` | Direct MULE and Demens resource streaming, private pools and owned locators (`muleat`, `mulecensus`, release/drop); typed API for jobs |
 | `spawners.*`, `bossstate.*` | Open-world spawners: catcher fights at a point or anywhere, MULE reinforcements, replay-independent boss diagnostics (lab commands and job traps) |
 | `patrolpath.*` | Mod-owned `DSPatrolPath` registration on the game heap, runtime path switching (`MsgDSSetPatrolPath`), safe ordered teardown and `mstate` patrol readback (lab-gated) |
@@ -53,6 +54,15 @@ python3 mod/build_id.py --write
 
 The test tools, the sandbox, the Windows verifier and the live test commands are described in
 [docs/contributing/testing.md](../docs/contributing/testing.md).
+
+The runtime is split for build time: an edit recompiles one part of the mod (about 8 s) instead of all of the old
+`mod.cpp` (about 30 s), and each fake-world mutant only the part that holds its macro. Edit the `mod_runtime_*.cpp`
+part that holds a member, and its declaration in `runtime.h`. To bring a branch made before the split up to date, run
+`python3 tools/split_mod.py --source mod/mod.cpp --output mod` from the repository root. It reads that branch's
+class fragments too, preserves member bodies, and prints the member groups and line counts. Bring over the
+`SRC`/`HEADERS` additions in `Makefile` and the runtime file list in `build_id.py`, then regenerate `identity.h`.
+`--check` compares generated files with the output directory; its input must still be the unsplit source and
+fragments. `python3 -B tools/test_split_mod.py` checks extraction and reapplication to a member edit.
 
 ## Documents
 
