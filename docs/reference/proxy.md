@@ -36,7 +36,10 @@ When active, the proxy patches the import address tables (IATs) of every loaded 
   (players), `allowlist-closed` (test copies) or `log-only` (research only).
   - `allowlist` admits the copy's own folder (and exact executable directory), System32, Steam client libraries,
     Windows Defender's in-process scanner, and Discord's 64-bit overlay/clips hook (`DiscordHook64.dll` and its SDK,
-    restricted to `%LOCALAPPDATA%\Discord*\app-*\modules\discord_hook-*\discord_hook\<hex>`).
+    restricted to `%LOCALAPPDATA%\Discord*\app-*\modules\discord_hook-*\discord_hook\<hex>`), and the overlay and
+    capture hooks `graphics-hook64.dll` (OBS, Streamlabs), `rtsshooks64.dll` (RivaTuner Statistics Server) and
+    `medal-hook64.dll` (Medal; also `medal*.dll` in a top-level `medal` folder) by exact name under ProgramData,
+    Program Files, Program Files (x86) or `%LOCALAPPDATA%`, never inside a Steam library (`steamapps`).
   - Under `allowlist`, a refused load request is denied cleanly (`error=5`, audited as `MODULE_REFUSE` and
     `MODULE_LOAD_FAILED`) so the game continues without it (for example, third-party input methods). A module noticed
     only after it is already loaded (injected antivirus, overlays, capture tools or loader-pulled dependencies) has
@@ -44,7 +47,7 @@ When active, the proxy patches the import address tables (IATs) of every loaded 
     game continues; anything it later tries to load remains subject to the allowlist.
   - Under `allowlist-closed`, a noticed foreign module terminates the process (`MODULE_REFUSE`).
   - **Per-copy extra modules (`extra-modules.txt`):** placed beside `redirect-data` (the data folder). One full plain
-    ASCII path to an exact `.dll` file per line, `#` for comments, at most 32 entries. No folders or wildcards. Each
+    ASCII path to an exact `.dll` file per line, `#` for comments, any number of entries. No folders or wildcards. Each
     entry is audited at startup (`MODULE_EXTRA`); an unreadable or malformed file refuses startup. The exact path to
     add appears in the `MODULE_REFUSE` log record. Listed modules run inside the game with the game's privileges while
     remaining subject to the network policy.

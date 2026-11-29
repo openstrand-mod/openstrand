@@ -1,7 +1,7 @@
 // vps-invite: the group invite (DSG-...) for an OpenStrand server on a rented server, made with the launcher's own invite code
 // (../../launcher/vendor/coop_invite.h), so testers paste it into Join a friend as they would a host's invite.
 //   vps-invite KEY PORT ADDRESS     KEY the group's key (1..4294967295, the server's prefix is "w" and KEY), PORT
-//                                   49100..49114 (TCP and UDP), ADDRESS the server's public IPv4 address
+//                                   1024..65535 (TCP and UDP), ADDRESS the server's public IPv4 address
 //   vps-invite --read CODE          what the launcher's join reads from an invite: key, port and routes
 // The invite holds one route, of the kind "internet" (3): the launcher tries it as it tries a host's LAN or VPN route.
 // Exit 0, or 2 for anything the launcher would not take (and then nothing is printed on standard output).
@@ -31,7 +31,7 @@ static bool read(const char* code,ci_invite& v){
     cr_result r{};int kind=coop_recognise(code,std::strlen(code),"DSG",&r);
     if(kind!=CR_INVITE&&kind!=CR_LINK)return false;
     v=r.invite;
-    return v.secret&&v.port>=49100&&v.port<=49114&&!(v.flags&CI_FLAG_STEAM)&&v.n>=1;}
+    return v.secret&&v.port>=1024&&!(v.flags&CI_FLAG_STEAM)&&v.n>=1;}
 int main(int argc,char** argv){
     if(argc==3&&std::strcmp(argv[1],"--read")==0){
         ci_invite v{};if(!read(argv[2],v)){std::fprintf(stderr,"not a group invite the launcher takes\n");return 2;}
@@ -46,10 +46,10 @@ int main(int argc,char** argv){
         if(std::sscanf(argv[3],"%u.%u.%u.%u%c",&w[0],&w[1],&w[2],&w[3],&e)!=4||w[0]>255||w[1]>255||w[2]>255||w[3]>255||publicAddress(argv[3],probe)){
             std::fprintf(stderr,"--private takes a LAN or Tailscale address\n");return 2;}
         for(int i=0;i<4;++i)ip[i]=uint8_t(w[i]);
-        if(!number(argv[1],4294967295ull,key)||!key||!number(argv[2],49114,port)||port<49100){std::fprintf(stderr,"bad key or port\n");return 2;}
+        if(!number(argv[1],4294967295ull,key)||!key||!number(argv[2],65535,port)||port<1024){std::fprintf(stderr,"bad key or port\n");return 2;}
     } else
-    if(argc!=4||!number(argv[1],4294967295ull,key)||!key||!number(argv[2],49114,port)||port<49100||!publicAddress(argv[3],ip)){
-        std::fprintf(stderr,"usage: vps-invite KEY(1..4294967295) PORT(49100..49114) PUBLIC-IPv4\n       vps-invite --private KEY PORT LAN-OR-TAILSCALE-IPv4   (a rehearsal on your own network)\n       vps-invite --read CODE\n");return 2;}
+    if(argc!=4||!number(argv[1],4294967295ull,key)||!key||!number(argv[2],65535,port)||port<1024||!publicAddress(argv[3],ip)){
+        std::fprintf(stderr,"usage: vps-invite KEY(1..4294967295) PORT(1024..65535) PUBLIC-IPv4\n       vps-invite --private KEY PORT LAN-OR-TAILSCALE-IPv4   (a rehearsal on your own network)\n       vps-invite --read CODE\n");return 2;}
     ci_invite v{};v.secret=uint32_t(key);v.port=uint16_t(port);v.n=1;v.route[0].kind=priv?CI_VPN:CI_INTERNET;std::memcpy(v.route[0].ip,ip,4);
     char code[CI_CODE_MAX];
     if(!ci_encode(&v,"DSG",code,sizeof code)){std::fprintf(stderr,"the invite could not be made\n");return 2;}

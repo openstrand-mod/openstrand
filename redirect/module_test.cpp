@@ -86,6 +86,26 @@ int main(int argc,char** argv) {
                       L"C:\\Users\\Bob\\AppData\\Local\\Discord\\app-1\\modules\\discord_hook-1\\discord_hook\\ab\\DiscordHook64.dll",
                       L"C:\\Users\\Ann\\AppData\\Local\\evil.dll"})check(!module_allowed(d,bad,true));
         auto strict=d;strict.mode=ModuleMode::strict;check(!module_allowed(strict,hook+L"DiscordHook64.dll",true));}
+    {   // Overlay and capture hooks (OBS, RivaTuner, Medal): their own file names under the four install roots, nowhere else.
+        auto d=c;d.windows=L"c:\\windows";d.local_app_data=L"C:\\Users\\Ann\\AppData\\Local";d.program_files=L"C:\\Program Files";d.program_files_x86=L"C:\\Program Files (x86)";
+        d.program_data=L"C:\\ProgramData";d.steam=L"C:\\Program Files (x86)\\Steam";d.release_game=L"C:\\Program Files (x86)\\Steam\\steamapps\\common\\DEATH STRANDING DIRECTORS CUT";d.instance=L"C:\\Users\\Ann\\AppData\\Local\\OpenStrand";
+        auto bare=d;bare.program_data.clear();bare.program_files.clear();bare.program_files_x86.clear();bare.local_app_data.clear();   // no roots
+        for(auto good:{L"C:\\ProgramData\\obs-studio-hook\\graphics-hook64.dll",L"c:\\programdata\\OBS-Studio-Hook\\Graphics-Hook64.DLL",
+                       L"C:\\Program Files\\obs-studio\\data\\obs-plugins\\win-capture\\graphics-hook64.dll",L"C:\\Program Files (x86)\\obs-studio\\data\\obs-plugins\\win-capture\\graphics-hook64.dll",
+                       L"C:\\Users\\Ann\\AppData\\Local\\Programs\\streamlabs-desktop\\resources\\data\\obs-plugins\\win-capture\\graphics-hook64.dll",
+                       L"C:\\Program Files (x86)\\RivaTuner Statistics Server\\Hooks\\RTSSHooks64.dll",L"C:\\Program Files\\RivaTuner Statistics Server\\Hooks\\rtsshooks64.dll",
+                       L"C:\\Users\\Ann\\AppData\\Local\\Medal\\app-4.2\\medal-hook64.dll",L"C:\\Users\\Ann\\AppData\\Local\\Medal\\app-4.2\\MedalOverlay.dll",L"C:\\ProgramData\\Medal\\medalcapture.dll"}) {
+            check(module_allowed(d,good,true));check(!module_allowed(d,good,false));check(!module_allowed(bare,good,true));   // evidence; and not without the roots
+            auto strict=d;strict.mode=ModuleMode::strict;check(!module_allowed(strict,good,true));}
+        for(auto bad:{L"C:\\ProgramData\\obs-studio-hook\\evil.dll",L"C:\\ProgramData\\obs-studio-hook\\graphics-hook32.dll",L"C:\\ProgramData\\obs-studio-hook\\graphics-hook64.dll.dll",
+                      L"C:\\Program Files (x86)\\Steam\\steamapps\\common\\Other\\graphics-hook64.dll",L"C:\\Program Files (x86)\\Steam\\steamapps\\common\\Other\\rtsshooks64.dll",L"C:\\Program Files (x86)\\Steam\\steamapps\\common\\Other\\medal-hook64.dll",
+                      L"C:\\Users\\Ann\\AppData\\Roaming\\obs\\graphics-hook64.dll",
+                      L"C:\\Users\\Bob\\AppData\\Local\\Medal\\medal-hook64.dll.exe",L"C:\\Users\\Ann\\Downloads\\graphics-hook64.dll",L"C:\\Games\\graphics-hook64.dll",L"D:\\ProgramData\\obs-studio-hook\\graphics-hook64.dll",
+                      L"C:\\Users\\Ann\\AppData\\Local\\Other\\medalx.dll",L"C:\\Users\\Ann\\AppData\\Local\\Medalist\\medal-x.dll",L"C:\\Users\\Ann\\AppData\\Local\\Medal\\notmedal.dll",L"C:\\Users\\Ann\\AppData\\Local\\Medal\\medal.dll",
+                      L"C:\\Program Files\\Medal\\medalx.dll",L"C:\\Windows\\Temp\\rtsshooks64.dll",L"C:\\lab\\s1\\graphics-hook64.dll"})check(!module_allowed(d,bad,true));
+        {auto lab=d;lab.instance=L"c:\\lab\\s0";check(!module_allowed(lab,L"c:\\lab\\s1\\graphics-hook64.dll",true));}   // the instance's sibling, outside the roots
+        auto none=d;none.program_files.clear();none.program_files_x86.clear();check(!module_allowed(none,L"C:\\Program Files\\obs-studio\\data\\obs-plugins\\win-capture\\graphics-hook64.dll",true));
+    }
     {   // The player's extra modules for this copy: the exact file only, with evidence like any other module.
         std::vector<std::wstring> extra;
         check(parse_module_extra("# my input method\r\n\r\n  C:\\Program Files\\Vendor\\IME\\x64\\Ime.DLL  \r\nD:/tools/overlay/hook64.dll\n",extra));
@@ -102,8 +122,8 @@ int main(int argc,char** argv) {
         for(auto bad:{"ime.dll","..\\ime.dll","C:\\Program Files\\Vendor","C:\\Program Files\\Vendor\\","C:\\Program Files\\Vendor\\*.dll","C:\\x\\ime.exe",
                       "C:\\ime.dll","\\\\server\\share\\ime.dll","C:\\x\\..\\y\\ime.dll","C:\\x\\im\xc3\xa9.dll","C:\\x\\a.dll\nnot a path"})
             check(!parse_module_extra(bad,extra));
-        std::string many;for(size_t i=0;i<=MaxExtraModules;++i)many+="C:\\x\\m"+std::to_string(i)+".dll\n";check(!parse_module_extra(many,extra));
-        many.clear();for(size_t i=0;i<MaxExtraModules;++i)many+="C:\\x\\m"+std::to_string(i)+".dll\n";check(parse_module_extra(many,extra)&&extra.size()==MaxExtraModules);
+        // No cap on the number of entries.
+        std::string many;for(size_t i=0;i<200;++i)many+="C:\\x\\m"+std::to_string(i)+".dll\n";check(parse_module_extra(many,extra)&&extra.size()==200);
     }
     // A refused request fails the load and the game goes on; what the game's own request brought from elsewhere ends it;
     // a module only noticed (injected from outside) is tolerated for a player and ends a closed test copy.

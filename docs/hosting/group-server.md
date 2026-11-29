@@ -36,7 +36,7 @@ The launcher (`openstrand.exe`) starts and stops `openstrand-server.exe` for you
 
 - **Group play (any number of players).** In **Settings**, turn on **Group server**. In **Play**, choose
   **Host a game**, then **Start group server and play**. The launcher starts `openstrand-server.exe` with the strand server
-  and relay on one port (`49100 + slot`, TCP and UDP), `--bind 0.0.0.0`, one shared key for both `--prefix` and
+  and relay on one port (the host port + 100, `49100` by default; TCP and UDP), `--bind 0.0.0.0`, one shared key for both `--prefix` and
   `--relay-key`, and `--idle-exit` set to six hours. Send the printed group invite (`DSG-...`) to players who join.
 - **Two-player lobby with shared world (legacy).** Turn on **Shared world** in **Settings** to start `openstrand-server.exe`
   for a two-player lobby session.
@@ -54,8 +54,8 @@ UDP, the same number) to reach this PC through your router. Two ways:
   hour at a time, renews it while the launcher runs, and removes it when you close the launcher or clear the box. A
   mapping left by a crash is removed at the next start. The launcher then says which method worked and your internet
   address, and adds that address to the invite as its last route. It talks only to your router and asks no outside
-  service for your address. It opens only the group server's port (`49100` to `49114`).
-- **By hand.** If the launcher says no router answered, or you prefer it, forward TCP and UDP port `49100 + slot` (shown
+  service for your address. It opens only the group server's port (`49100` by default).
+- **By hand.** If the launcher says no router answered, or you prefer it, forward TCP and UDP port `49100` (the host port + 100; shown
   in the invite's port) to this PC in your router's settings, give this PC a fixed address in the router, and send the
   address your internet provider gives you (your router's status page shows it) along with the invite. Use Tailscale
   or [a rented server](rented-server.md) when neither works.

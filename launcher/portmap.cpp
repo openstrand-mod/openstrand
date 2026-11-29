@@ -235,7 +235,7 @@ std::string stateText(const State& s) {
     return "openstrand-portmap 1\nmethod="+s.method+"\nrouter="+ipText(s.router)+"\nclient="+ipText(s.client)+"\ncontrol="+s.control+"\ntype="+s.type+"\nports="+p+"\nnonce="+s.nonce+"\npermanent="+(s.permanent?"1":"0")+"\n";
 }
 bool allowedPorts(const std::vector<unsigned>& ports) {
-    if(ports.empty()||ports.size()>LastPort-FirstPort+1)return false;
+    if(ports.empty()||ports.size()>MaxPorts)return false;
 #ifndef MUTANT_PORTMAP_PORTS
     for(auto p:ports)if(p<FirstPort||p>LastPort)return false;
 #endif

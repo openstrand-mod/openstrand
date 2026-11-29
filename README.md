@@ -196,6 +196,8 @@ Details: [docs/players/test-saves.md](docs/players/test-saves.md).
 - A structure removed from the server stays in a running game until its area loads again.
 - The game accepts only a limited number of objects of each kind per area (for example 5 cairns at Lake Knot); the
   server chooses which.
+- The Medal, OBS (and Streamlabs) and RivaTuner (MSI Afterburner) overlays and capture hooks are allowed but have not
+  been tried in the game. Discord's overlay hook has been (only the hook file).
 - Server traffic is not encrypted. Play on a LAN, a VPN or a server you trust.
 - Only build 13300582 is supported; other builds are refused.
 - The alpha's binaries are not code-signed; SmartScreen and some antivirus programs warn.

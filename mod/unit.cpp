@@ -113,8 +113,20 @@ int main() {
     assert(refused(withKeys(good,"\"carry_visual\":true")));                                // needs the game provider
     // Partner presence from the start: off by default; peer/own need puppet_probe and an explicit role.
     auto probe=withKeys(threaded,"\"puppet_probe\":true,\"required\":true");
-    assert(!mod::parseConfig(probe).labGodmode&&mod::parseConfig(withKeys(probe,"\"lab_godmode\":true")).labGodmode);   // lab only
+    assert(!mod::parseConfig(probe).labGodmode);
+#ifndef COOP_RELEASE
+    assert(mod::parseConfig(withKeys(probe,"\"lab_godmode\":true")).labGodmode);   // lab only
+#endif
     assert(refused(withKeys(threaded,"\"lab_godmode\":true"))&&refused(withKeys(probe,"\"lab_godmode\":1")));
+#ifdef COOP_RELEASE
+    assert(refused(withKeys(probe,"\"lab_godmode\":true")));   // the launcher sets puppet_probe in every config
+#endif
+    // The partner link's UDP ports: slot-derived unless named; both or neither, 1024..65535, with a partner.
+    {auto base=std::string(good);auto named=mod::parseConfig(withKeys(base,"\"udp_port\":50000,\"peer_udp_port\":50001"));
+     assert(named.udpPort==50000&&named.peerUdpPort==50001&&mod::parseConfig(base).udpPort==0);
+     assert(mod::parseConfig(withKeys(base,"\"udp_port\":1024,\"peer_udp_port\":65535")).peerUdpPort==65535);
+     assert(refused(withKeys(base,"\"udp_port\":50000"))&&refused(withKeys(base,"\"peer_udp_port\":50001")));
+     assert(refused(withKeys(base,"\"udp_port\":1023,\"peer_udp_port\":50001"))&&refused(withKeys(base,"\"udp_port\":50000,\"peer_udp_port\":65536"))&&refused(withKeys(base,"\"udp_port\":\"50000\",\"peer_udp_port\":50001")));}
     assert(mod::parseConfig(probe).partner=="off");
     assert(mod::parseConfig(withKeys(probe,"\"partner\":\"own\"")).partner=="own");
     assert(mod::parseConfig(withKeys(probe,"\"partner\":\"peer\"")).partner=="peer");
@@ -130,32 +142,24 @@ int main() {
     assert(refused(withKeys(threaded,"\"others\":4")));                                    // no puppet_probe
     assert(mod::parseConfig(withKeys(threaded,"\"others\":0")).others==0);
     // What other players wear and carry: off by default; gear needs other players and the game provider; carried cases
-    // need the gear (they hang on the backpack's copy) and are for at most 8 players at once.
+    // need the gear (they hang on the backpack's copy) and are for at most 32 players at once.
     {std::string porter=R"({"server":"10.1.2.3","slot":0,"nickname":"test","provider":"game","session":123,"game_thread":true,"puppet_probe":true,"required":true,)"+pin+"}";
      auto o=withKeys(porter,"\"others\":4");
      assert(!mod::parseConfig(o).othersGear&&mod::parseConfig(o).othersCarry==0);
      auto g=mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_carry\":4"));assert(g.othersGear&&g.othersCarry==4);
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true")).othersCarry==0&&mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_carry\":8")).othersCarry==8);
-#ifdef COOP_RELEASE
-     assert(refused(withKeys(o,"\"others_gear\":true,\"others_carry\":9")));
-#else
-     assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_carry\":32")).othersCarry==32);   // a lab crowd of stand-ins
-#endif
+     assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_carry\":32")).othersCarry==32);   // a crowd of stand-ins
      assert(refused(withKeys(o,"\"others_gear\":true,\"others_carry\":33")));assert(refused(withKeys(o,"\"others_carry\":4")));
-     // A weapon on other players' bodies: lab only, with others_gear; "hand" is HLP_R_Hand, "holster", or a helper name.
+     // A weapon on other players' bodies: with others_gear; "hand" is HLP_R_Hand, "holster", or a helper name.
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true")).othersWeapon.empty());
      assert(refused(withKeys(o,"\"others_weapon\":\"hand\"")));                          // no others_gear
      assert(refused(withKeys(o,"\"others_gear\":true,\"others_weapon\":\"HLP_\"")));
      assert(refused(withKeys(o,"\"others_gear\":true,\"others_weapon\":\"R_Hand\"")));
      assert(refused(withKeys(o,"\"others_gear\":true,\"others_weapon\":true")));
      assert(mod::parseConfig(withKeys(o,"\"others_weapon\":\"\"")).othersWeapon.empty());
-#ifdef COOP_RELEASE
-     assert(refused(withKeys(o,"\"others_gear\":true,\"others_weapon\":\"hand\"")));
-#else
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_weapon\":\"hand\"")).othersWeapon=="HLP_R_Hand");
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_weapon\":\"holster\"")).othersWeapon=="holster");
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_weapon\":\"HLP_Weapon\"")).othersWeapon=="HLP_Weapon");
-#endif
      assert(refused(withKeys(o,"\"others_gear\":true,\"others_carry\":true")));assert(refused(withKeys(o,"\"others_gear\":1")));
      assert(refused(withKeys(porter,"\"others_gear\":true")));                            // no other players
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":false,\"others_carry\":0")).othersCarry==0);

@@ -17,7 +17,7 @@
 
 namespace launcher::portmap {
 inline constexpr unsigned Lease=3600;            // seconds a mapping lives without a renewal
-inline constexpr unsigned FirstPort=49100,LastPort=49114;   // the group servers' ports (core.h worldPort)
+inline constexpr unsigned FirstPort=1024,LastPort=65535,MaxPorts=15;   // the group server's port (core.h worldPort): any unprivileged port, at most 15 at once
 inline constexpr const char* Description="OpenStrand";
 inline constexpr size_t MaxHttpBytes=256*1024;
 

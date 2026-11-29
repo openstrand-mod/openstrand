@@ -28,11 +28,19 @@ static void safeAncestors(const std::filesystem::path& path) {
 #endif
     }
 }
+static bool badHostPort(unsigned port){
+#ifdef MUTANT_PORT_RANGE
+    (void)port;return false;
+#else
+    return port<MinHostPort||port>MaxHostPort;
+#endif
+}
 unsigned worldPort(const Session& s){
 #ifndef MUTANT_PUBLIST_JOIN_PORT
     if(s.listed.on)return s.listed.port;
 #endif
-    return 49100+(s.port-49000);
+    if(s.serverPort)return s.serverPort;
+    return s.port+ServerPortOffset;   // 49000 -> 49100
 }
 unsigned relayPort(const Session& s){
 #ifndef MUTANT_PUBLIST_JOIN_RELAY
@@ -130,10 +138,13 @@ static std::string routeKey(const Session& s){
 #endif
 }
 std::string config(const Session& s) {
-    if(s.port<49000||s.port>49014||!s.secret||!mod::peerAddress(s.peer))throw std::runtime_error("Use a unicast IPv4 peer and host port 49000..49014.");
+    if(badHostPort(s.port))throw std::runtime_error("The host port must be 1024..65435.");
+    if(!s.secret||!mod::peerAddress(s.peer))throw std::runtime_error("Use a unicast IPv4 peer.");
     if(s.name.empty()||s.name.size()>32)throw std::runtime_error("Your name must have 1..32 characters.");
     for(unsigned char c:s.name)if(c<32||c>126||c=='"'||c=='\\')throw std::runtime_error("Use a name with plain letters, numbers and spaces.");
-    auto slot=s.port-49000;
+    // The mod's slot (0..15) names its UDP port 49000 + slot; a port outside 49000..49014 is given to it as udp_port instead.
+    bool slotPort=s.port>=49000&&s.port<=49014;
+    auto slot=slotPort?s.port-49000:0u;
 #ifndef MUTANT_GROUP_PEER
     if(s.group!=Group::None){
         // Group play: no peer, no role and nothing shared over a two-player session. The server is the only address;
@@ -270,7 +281,8 @@ std::string config(const Session& s) {
 #else
     const std::string world=s.sharedWorld?",\"online_server\":\""+worldAddress(s)+"\"":"";
 #endif
-    std::string json="{\"role\":\""+std::string(host?"host":"client")+"\",\"peer\":\""+s.peer+"\",\"slot\":"+std::to_string(slot+(s.host?0:1))+",\"peer_slot\":"+std::to_string(slot+(s.host?1:0))+",\"nickname\":\""+s.name+"\",\"provider\":\"game\",\"session\":"+std::to_string(s.secret)+",\"required\":true,\"logging\":true,"+play+world+routeKey(s)+(s.testMode?TestModeConfig:"")+",\"discovery_sha256\":\""+mod::discovery::PinnedHash+"\"}\n";
+    std::string json="{\"role\":\""+std::string(host?"host":"client")+"\",\"peer\":\""+s.peer+"\",\"slot\":"+std::to_string(slot+(s.host?0:1))+",\"peer_slot\":"+std::to_string(slot+(s.host?1:0))
+        +(slotPort?std::string():",\"udp_port\":"+std::to_string(s.port+(s.host?0:1))+",\"peer_udp_port\":"+std::to_string(s.port+(s.host?1:0)))+",\"nickname\":\""+s.name+"\",\"provider\":\"game\",\"session\":"+std::to_string(s.secret)+",\"required\":true,\"logging\":true,"+play+world+routeKey(s)+(s.testMode?TestModeConfig:"")+",\"discovery_sha256\":\""+mod::discovery::PinnedHash+"\"}\n";
     mod::parseConfig(json); // Use the production schema before writing anything.
     return json;
 }
@@ -573,7 +585,7 @@ std::string diagnostics(const std::filesystem::path& data,const std::string& hea
     return out;
 }
 std::string groupInvite(uint32_t secret,unsigned serverPort,const std::vector<ci_route>& routes) {
-    if(!secret||serverPort<49100||serverPort>49114||routes.empty()||routes.size()>CI_MAX_ROUTES)return {};
+    if(!secret||serverPort<MinHostPort||serverPort>65535||routes.empty()||routes.size()>CI_MAX_ROUTES)return {};
     ci_invite v{};v.secret=secret;v.port=uint16_t(serverPort);v.n=int(routes.size());
     for(size_t i=0;i<routes.size();++i)v.route[i]=routes[i];
     char code[CI_CODE_MAX];return ci_encode(&v,GroupPrefix,code,sizeof(code))?std::string(code):std::string();
@@ -616,16 +628,17 @@ int groupRoute(const ci_invite& invite,const std::vector<bool>& answered) {
     return -1;
 }
 Session groupJoin(const ci_invite& invite,int route,Session mine) {
-    if(!invite.secret||invite.port<49100||invite.port>49114||(invite.flags&CI_FLAG_STEAM))throw std::runtime_error("This is not a group invite this version can use. Ask for a new one.");
+    if(!invite.secret||invite.port<1024||(invite.flags&CI_FLAG_STEAM))throw std::runtime_error("This is not a group invite this version can use. Ask for a new one.");
     if(route<0||route>=invite.n)throw std::runtime_error("The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again.");
     auto& ip=invite.route[route].ip;
-    mine.group=Group::Join;mine.host=false;mine.solo=false;mine.secret=invite.secret;mine.port=unsigned(invite.port)-100;
+    mine.group=Group::Join;mine.host=false;mine.solo=false;mine.secret=invite.secret;mine.serverPort=invite.port;
+    mine.port=invite.port>=MinHostPort+ServerPortOffset?unsigned(invite.port)-ServerPortOffset:49000;   // group play binds no port from it
     mine.server=std::to_string(ip[0])+"."+std::to_string(ip[1])+"."+std::to_string(ip[2])+"."+std::to_string(ip[3]);
     config(mine);   // the production schema decides
     return mine;
 }
 std::string packet(const Packet& p) {
-    if(p.port<49000||p.port>49014||!p.nonce)throw std::runtime_error("Invalid lobby packet.");
+    if(badHostPort(p.port)||!p.nonce)throw std::runtime_error("Invalid lobby packet.");
     std::string b="DSL1";b+=char(p.kind);b+=char((p.ready?1:0)|(p.world?2:0));b+=char(p.port);b+=char(p.port>>8);
     for(auto n:{p.secret,p.nonce})for(unsigned k=0;k<4;++k)b+=char(n>>(k*8));
     return b;
@@ -638,7 +651,7 @@ bool parsePacket(const std::string& b,Packet& out) {
 #endif
 p.port=uint8_t(b[6])|(unsigned(uint8_t(b[7]))<<8);
     p.secret=cd_le32(reinterpret_cast<const uint8_t*>(b.data()+8));p.nonce=cd_le32(reinterpret_cast<const uint8_t*>(b.data()+12));
-    if(p.port<49000||p.port>49014||!p.nonce)return false;
+    if(badHostPort(p.port)||!p.nonce)return false;
     out=p;return true;
 }
 bool allowJoin(const Packet& p,uint32_t secret,bool inviteOnly,bool occupied) {

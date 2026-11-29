@@ -159,6 +159,8 @@ int main(int argc,char** argv) {
         launcher::Packet p;p.kind=launcher::Kind::accepted;p.secret=7;p.nonce=9;p.port=49002;
         for(bool ready:{false,true})for(bool world:{false,true}){p.ready=ready;p.world=world;launcher::Packet q;
             check(launcher::parsePacket(launcher::packet(p),q)&&q.ready==ready&&q.world==world&&q.secret==7&&q.nonce==9&&q.port==49002,"lobby packet round trip");}
+        for(unsigned port:{1024u,50000u,65435u}){launcher::Packet p2;p2.kind=launcher::Kind::join;p2.secret=7;p2.nonce=9;p2.port=port;launcher::Packet q2;check(launcher::parsePacket(launcher::packet(p2),q2)&&q2.port==port,"lobby packet for any host port");}
+        for(unsigned port:{0u,1023u,65436u}){launcher::Packet p2;p2.secret=7;p2.nonce=9;p2.port=port;rejects([&]{launcher::packet(p2);});}
         auto bytes=launcher::packet(p);bytes[5]=4;launcher::Packet q;check(!launcher::parsePacket(bytes,q),"unknown lobby flag refused");
         check(launcher::sessionWorld(true,true,false)&&!launcher::sessionWorld(true,false,true),"the host's own setting");
         check(launcher::sessionWorld(false,false,true)&&!launcher::sessionWorld(false,true,false),"a guest follows the host");
@@ -209,7 +211,7 @@ int main(int argc,char** argv) {
         {cr_result q{};bool g=true;check(launcher::recognise(text,q,g)==CR_ERROR&&!g&&q.error==CI_WRONG_GAME,"another game's invite is refused as before");}
         {auto damaged=code;damaged[8]=damaged[8]=='1'?'2':'1';cr_result q{};bool g=false;check(launcher::recognise(damaged,q,g)==CR_ERROR&&g&&q.error!=CI_WRONG_GAME,"a damaged group invite is refused as a group invite");}
         {cr_result q{};bool g=true;check(launcher::recognise("192.168.1.20:49000",q,g)==CR_ADDRESS&&!g,"addresses as before");}
-        check(launcher::groupInvite(0,49103,routes).empty()&&launcher::groupInvite(1,49003,routes).empty()&&launcher::groupInvite(1,49103,{}).empty(),"no invite without a key, a server port or a route");
+        check(launcher::groupInvite(0,49103,routes).empty()&&launcher::groupInvite(1,1023,routes).empty()&&launcher::groupInvite(1,65536,routes).empty()&&launcher::groupInvite(1,49103,{}).empty(),"no invite without a key, a server port or a route");
         check(launcher::groupRoute(r.invite,{false,true})==1&&launcher::groupRoute(r.invite,{true,true})==0&&launcher::groupRoute(r.invite,{false,false})==-1&&launcher::groupRoute(r.invite,{})==-1,"the first route whose server answered");
         launcher::Session me;me.name="Fragile";me.playerId=77;me.peer="10.9.9.9";
         auto j=launcher::groupJoin(r.invite,1,me);auto jc=mod::parseConfig(launcher::config(j));
@@ -222,7 +224,11 @@ int main(int argc,char** argv) {
         auto third=me;third.name="Deadman";third.playerId=78;auto t=mod::parseConfig(launcher::config(launcher::groupJoin(r.invite,0,third)));
         check(t.server=="192.168.1.20"&&t.session==jc.session&&t.relayKey==jc.relayKey&&t.playerId!=jc.playerId,"more than two players join one server");
         rejects([&]{launcher::groupJoin(r.invite,-1,me);});rejects([&]{launcher::groupJoin(r.invite,2,me);});
-        {auto wrong=r.invite;wrong.port=49003;rejects([&]{launcher::groupJoin(wrong,0,me);});}
+        {auto wrong=r.invite;wrong.port=1023;rejects([&]{launcher::groupJoin(wrong,0,me);});}
+        // Any server port 1024..65535 joins, and is the world's port as given (not the old 49100..49114).
+        for(unsigned port:{1024u,1100u,49115u,50100u,65535u}){auto any=r.invite;any.port=uint16_t(port);auto joined=launcher::groupJoin(any,0,me);
+            check(launcher::worldPort(joined)==port&&launcher::relayPort(joined)==port&&mod::parseConfig(launcher::config(joined)).group,"a group invite for any server port joins at that port");}
+        check(launcher::groupInvite(r.invite.secret,1024,routes)!=""&&launcher::groupInvite(r.invite.secret,65535,routes)!="","invites for the lowest and the highest port");
         {auto nobody=me;nobody.playerId=0;rejects([&]{launcher::groupJoin(r.invite,0,nobody);});}
         {auto local=r.invite;local.route[0]={CI_LAN,{127,0,0,1}};
          check(mod::parseConfig(launcher::config(launcher::groupJoin(local,0,me))).onlineServer=="http://127.0.0.1:49103/w305419896/k/p77/auth/ds","a joiner on the host's PC (one Steam account) signs in under its own name");}
@@ -509,7 +515,13 @@ int main(int argc,char** argv) {
          auto rows=ow::rules(go);check(rows.size()==1&&rows[0]=="withdrawal = go (preset public: stay)   If you take back what you built, it is removed for everyone.","a rule's row: the value, the preset's where it differs, its words");}
     }
     for(auto peer:{"0.0.0.0","example.com","255.255.255.255","192.168.01.2","224.0.0.1"}) {s.peer=peer;rejects([&]{launcher::config(s);});}s.peer="127.0.0.1";
-    for(auto port:{0u,48999u,49015u,65535u}) {s.port=port;rejects([&]{launcher::config(s);});}s.port=49000;
+    for(auto port:{0u,1023u,65436u,65535u}) {s.port=port;rejects([&]{launcher::config(s);});}   // 65436: the server's port (+ 100) would not exist
+    // Any host port 1024..65435: slot ports as before, other ports named to the mod; the server's port is the host's + 100.
+    {s.port=49000;auto c=mod::parseConfig(launcher::config(s));check(c.slot==0&&c.peerSlot==1&&c.udpPort==0&&c.peerUdpPort==0&&launcher::worldPort(s)==49100,"the default port: slot ports as before");
+     s.port=49014;c=mod::parseConfig(launcher::config(s));check(c.slot==14&&c.peerSlot==15&&c.udpPort==0&&launcher::worldPort(s)==49114,"the last old port: slot ports as before");
+     for(auto port:{1024u,49015u,50000u,65435u}){s.port=port;s.host=true;auto h=mod::parseConfig(launcher::config(s));s.host=false;auto g=mod::parseConfig(launcher::config(s));s.host=true;
+        check(h.udpPort==port&&h.peerUdpPort==port+1&&g.udpPort==port+1&&g.peerUdpPort==port&&h.slot==0&&g.slot==1&&launcher::worldPort(s)==port+100,"a host port outside the old range: the mod's ports are named");}
+     s.port=49000;}
     for(auto name:{"", "x\"", "x\\", "x\n", "012345678901234567890123456789012"}){s.name=name;rejects([&]{launcher::config(s);});}s.name="Porter";
     ci_invite v{};v.secret=s.secret;v.port=49000;v.n=2;v.route[0]={CI_LAN,{192,168,1,20}};v.route[1]={CI_VPN,{100,70,1,2}};
     char code[CI_CODE_MAX];check(ci_encode(&v,"DS",code,sizeof(code))>0,"DS code encoding");
