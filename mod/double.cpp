@@ -920,7 +920,7 @@ std::function<bool()> nativeGameEvent(discovery::Sampler& s){
     return [event]{return event();};
 #endif
 }
-static bool liveAnimationControl(const discovery::Sampler& s,uint64_t manager,int handle){
+bool liveAnimationControl(const discovery::Sampler& s,uint64_t manager,int handle){
     uint64_t slots=0,network=0,holder=0,table=0,object=0;int32_t id=-1;
     if(!manager||handle<0||!s.read(manager+0x58,&slots,8)||!slots||!s.read(slots+uint64_t(handle)*48+8,&id,4))return false;
     if(id==-1)return true;   // the setter stores the value and sends nothing

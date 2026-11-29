@@ -704,9 +704,19 @@ authority, and only that game's copy thinks (`mod/authority.h`):
   replaced by the nearest other live game.
 - **The authority's copy:** awake and native: it chases its own porter, which is the engaged Sam. It says its place
   through the STEER path above (the epoch in the key).
-- **Puppets:** every other game's copy has its AI asleep (`MsgSleepAIIndividual`, the `aware` `calm` call) and is put
-  toward the authority's place (carried forward by its speed, at most 400 ms) by the MULE actor's teleport every 50 ms,
-  at most 12 m/s (0.6 m a step), at once beyond 40 m, not within 0.3 m; it faces its walk.
+- **Puppets:** every other game's copy has its AI asleep (`MsgSleepAIIndividual`, the `aware` `calm` call) and moves as
+  the authority's copy does (`mod/enemyanim.h`): the authority reads its awake copy's animation records every game frame
+  (each record's type and value: bools, floats, vec3, vec4; a bool set for one frame is kept) and, once a tick, says
+  them with the copy's place, heading and aim point through the relay's ACT (types 116 and 117, at most one every 50 ms,
+  to the players near who are shown it). A puppet's records are written through the game's own setters every frame
+  from the latest sample its authority said (samples from anyone else are dropped), its AI body gets the aim point,
+  and it is placed between its last two samples' places (one sample interval behind). Measured across two games
+  (2026-11-30): a MULE puppet's moving joints are within 1.9 degrees (median) of the authority's copy, against 20.6
+  placed only. Without fresh samples (an older build, a lost authority) the puppet is put toward the authority's STEER
+  place by the MULE actor's teleport every 50 ms, at most 12 m/s (0.6 m a step), at once beyond 40 m, not within
+  0.3 m, facing its walk.
+- **Not yet like the authority:** a soldier's gun hand and arms (about 30 degrees off: driven outside the animation
+  records); legs and feet differ by a few degrees where each game's ground differs.
 - **Hand-over:** the game that claims a member wakes its copy (the `move.engage` wake call) from where the puppet
   stood; the old authority hears the later epoch and puts its copy to sleep. Life is still shared by the trap's
   `shared_life` (`traplife`).

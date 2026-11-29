@@ -38,6 +38,7 @@ measurements and open checks live in [Server verification](../verification/serve
   - [Signals (pings, likes, quick chat, rescue, carry, scans, races, struggle
     assist)](#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist)
   - [MULE steering](#mule-steering)
+  - [Enemy animation (ACT)](#enemy-animation-act)
   - [Proximity voice chat](#proximity-voice-chat)
 - [OpenStrand link protocol](#openstrand-link-protocol)
   - [Object origin, ID remapping and builder names](#object-origin-id-remapping-and-builder-names)
@@ -921,6 +922,19 @@ Envelope v2 types `106` (`STEER`) and `107` (`STEERED`):
 - Every group's cell centre must be within `250 m` (flat) of the server's sender position.
 - Rate limit: at most 1 `STEER` per 400 ms per player (`steersRefused`).
 - `RelayStats`: `steers`, `steersRefused`, `steersSent`, `steerBytesIn`, `steerBytesOut`.
+
+### Enemy animation (ACT)
+
+Envelope v2 types `116` (`ACT`) and `117` (`ACTED`); the payload is opaque and the relay never reads it:
+
+- Authenticated by sender address; dropped while `enemies=off` (the same switch as `STEER`); a linked server's players
+  send nothing here.
+- Refused (`actsRefused`) while the relay has no place for the sender. No reach check.
+- Forwards `ACTED` (the sender's id as source) only to nearby local broadcast players shown the sender (never linked).
+- Rate limit: at most 1 `ACT` per 50 ms per player (20 ms with `test_fast_timers`; `world.relayActEveryMs`).
+- `RelayStats`: `acts`, `actsRefused`, `actsSent`, `actBytesIn`, `actBytesOut`.
+- Mutants: `RELAY_ACT_RULE`, `RELAY_ACT_RATE`, `RELAY_ACT_HIDDEN` (`world/test_mutants.py`, `broadcast_test.cpp`).
+- Wire layout: [wire-protocol.md](wire-protocol.md#enemy-animation-act).
 
 ### Proximity voice chat
 

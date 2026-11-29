@@ -54,6 +54,7 @@ Source comments cite section titles of this file's earlier version. Each former 
 | <a id="bug-marks-f2"></a>Bug marks (F2) | [server-api.md](../docs/reference/server-api.md#bug-marks) |
 | <a id="pings-and-likes"></a>Pings and likes | [server-api.md](../docs/reference/server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist) |
 | <a id="mules-in-the-same-place"></a>MULEs in the same place | [server-api.md](../docs/reference/server-api.md#mule-steering) |
+| <a id="enemy-animation-act"></a>Enemy animation (ACT) | [server-api.md](../docs/reference/server-api.md#enemy-animation-act), [wire-protocol.md](../docs/reference/wire-protocol.md#enemy-animation-act) |
 | <a id="a-swarm-of-stand-in-players-coop-swarm"></a>A swarm of stand-in players (`coop-swarm`) | [server.md](../docs/verification/server.md#stand-in-swarm-tool-coop-swarm) |
 | <a id="linked-servers"></a>Linked servers | [openstrand-link.md](../docs/hosting/openstrand-link.md) |
 | <a id="what-travels-and-the-filters"></a>What travels, and the filters | [openstrand-link.md](../docs/hosting/openstrand-link.md#what-travels-and-filter-syntax) |

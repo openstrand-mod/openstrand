@@ -769,6 +769,47 @@ static void steersTest(){
         CHECK(t.client.takeSteers().size()==SteerNewsMax);}
 }
 
+// Enemy animation (types 116, 117): an opaque payload, 1..ActMax bytes, up and down; the client's rate and ordering.
+static void actsTest(){
+    std::vector<uint8_t> pay(ActMax);for(size_t i=0;i<pay.size();++i)pay[i]=uint8_t(i*7+1);
+    auto act=[&](uint64_t player,uint32_t sequence,size_t n){Act k;k.player=player;k.sequence=sequence;k.payload=pay.data();k.size=n;return k;};
+    {   CHECK(uint8_t(Type::Act)==116&&uint8_t(Type::Acted)==117&&typeKnown(116)&&typeKnown(117)&&!typeKnown(118)&&!typeKnown(114)&&ActHeader+ActMax<=MaxDatagram);
+        auto b=encodeAct(act(5,9,3));CHECK(b.size()==ActHeader+3&&b[6]==116&&encodeActed(act(5,9,3))[6]==117);
+        Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.type==Type::Act&&m.act.player==5&&m.act.sequence==9&&m.act.size==3&&std::equal(pay.begin(),pay.begin()+3,m.act.payload));
+        auto d=encodeActed(act(5,9,ActMax));CHECK(d.size()==ActHeader+ActMax&&parseBuffer(d,m)==WireError::None&&m.type==Type::Acted&&m.act.size==ActMax&&std::equal(pay.begin(),pay.end(),m.act.payload)&&encodeActed(m.act)==d);
+        auto one=encodeAct(act(5,9,1));CHECK(parseBuffer(one,m)==WireError::None&&m.act.size==1);
+        // Refused whole: size 0 and ActMax+1 (the field matching the datagram), a size that does not match, reserved bytes, player 0, a cut header.
+        Buffer v=one;v.pop_back();v[20]=0;v[21]=0;CHECK(parseBuffer(v)==WireError::Range);
+        v=d;v.push_back(1);v[20]=uint8_t((ActMax+1)&255);v[21]=uint8_t((ActMax+1)>>8);CHECK(parseBuffer(v)==WireError::Range);
+        v=b;v.pop_back();CHECK(parseBuffer(v)==WireError::Length);v=b;v.push_back(0);CHECK(parseBuffer(v)==WireError::Length);
+        v=b;v[22]=1;CHECK(parseBuffer(v)==WireError::Reserved);v=b;v[23]=1;CHECK(parseBuffer(v)==WireError::Reserved);
+        v=b;for(size_t i=8;i<16;++i)v[i]=0;CHECK(parseBuffer(v)==WireError::Range);
+        v=b;v.resize(ActHeader-1);CHECK(parseBuffer(v)==WireError::Length);
+        CHECK(throws([&]{encodeAct(act(5,1,0));}));CHECK(throws([&]{encodeAct(act(5,1,ActMax+1));}));CHECK(throws([&]{encodeActed(act(0,1,3));}));
+        Act none=act(5,1,3);none.payload=nullptr;CHECK(throws([&]{encodeAct(none);}));}
+    {   // Sending: offline or invalid nothing; online one, then none within ActEveryMs; one again after it.
+        Bench t;CHECK(!t.client.act(pay.data(),3,t.now)&&t.take(Type::Act).empty());
+        t.online();CHECK(t.client.act(pay.data(),3,t.now));
+        auto sent=t.take(Type::Act);CHECK(sent.size()==1&&sent[0].act.player==1&&sent[0].act.sequence==1&&sent[0].act.size==3);
+        CHECK(!t.client.act(pay.data(),3,t.now+ActEveryMs-1)&&t.take(Type::Act).size()==1);
+        CHECK(t.client.act(pay.data(),ActMax,t.now+ActEveryMs));sent=t.take(Type::Act);CHECK(sent.size()==2&&sent[1].act.sequence==2&&sent[1].act.size==ActMax);
+        CHECK(!t.client.act(pay.data(),0,t.now+10*ActEveryMs)&&!t.client.act(pay.data(),ActMax+1,t.now+10*ActEveryMs)&&!t.client.act(nullptr,3,t.now+10*ActEveryMs));
+        CHECK(t.client.counters().acts==2&&t.client.counters().actBytes==2*ActHeader+3+ActMax&&t.client.counters().actsHeld==5);}
+    {   // Receiving: from a player in the roster; strangers and himself nothing; an old or repeated sequence nothing; a later one taken.
+        Bench t;t.online();t.roster({{true,2,"Ann"},{true,3,"Bob"}});
+        auto acted=[&](uint64_t source,uint32_t sequence,size_t n=4){auto b=encodeActed(act(source,sequence,n));t.client.receive(b.data(),b.size(),t.now);};
+        acted(2,5);acted(9,1);acted(1,1);
+        auto got=t.client.takeActs();
+        CHECK(got.size()==1&&got[0].player==2&&got[0].sequence==5&&got[0].payload==std::vector<uint8_t>(pay.begin(),pay.begin()+4));
+        CHECK(t.client.counters().acted==1&&t.client.counters().actRefused==2&&t.client.counters().actedBytes==ActHeader+4);
+        acted(2,5);acted(2,4);CHECK(t.client.takeActs().empty()&&t.client.counters().actRefused==4);   // the same and an older one
+        acted(2,6);acted(3,1);got=t.client.takeActs();CHECK(got.size()==2&&got[0].sequence==6&&got[1].player==3);   // a later one; another source has its own order
+        {auto b=encodeAct(act(2,50,4));t.client.receive(b.data(),b.size(),t.now);}CHECK(t.client.takeActs().empty());   // the server's type is not his
+        t.roster({{false,2,"Ann"}});t.roster({{true,2,"Ann"}});acted(2,1);CHECK(t.client.takeActs().size()==1);   // back in the roster: his order starts again
+        for(unsigned i=0;i<ActNewsMax+10;++i)acted(3,uint32_t(10+i));
+        CHECK(t.client.takeActs().size()==ActNewsMax);}
+}
+
 static void storyBossKinds(){
     CHECK(StoryBossKindFirst==110&&StoryBossKindLast==114);
     CHECK(StoryBossCatcher==110&&StoryBossWhale==111&&StoryBossTitan==112&&StoryBossHiggs==113&&StoryBossCliff==114);
@@ -783,7 +824,7 @@ static void storyBossKinds(){
 }
 
 int main(){
-    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();scansTest();steersTest();storyBossKinds();
+    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();scansTest();steersTest();actsTest();storyBossKinds();
     if(failures)return 1;
     std::puts("broadcast tests passed");return 0;
 }

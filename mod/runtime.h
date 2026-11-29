@@ -166,6 +166,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "hotload_host.h"
 #include "trapsteer.h"
 #include "authority.h"
+#include "enemyanim.h"
+#include "animmsg.h"
 #include "bosstrap.h"
 #include "multiboss.h"
 #include "arenaplan.h"
@@ -672,6 +674,44 @@ struct Runtime final:ds::Transport {
     // says its place; every other game's copy is a puppet (AI asleep, placed by tickPuppets). authorityHeard feeds the
     // table before the mirror, so a hand-over's first pose is already taken from the new authority.
     mod::authority::Table trapAuth;uint64_t puppetTickAt=0;
+    // Enemy animation (enemyanim.h, sync=authority): every game frame the animation records of this game's awake
+    // authority copies are gathered (enemyAnimFrame); once a tick they are said with their places through ACT
+    // (tickEnemyAnim). A puppet is written from the latest sample its authority said, every frame, and placed between its
+    // last two samples' places (one sample interval behind), so it moves and fights as the authority's copy does.
+    // aimBody: the AI's body object + 0x10 (DSNpcIKAndAimComponent's aim source, 0x2ba4880): its aim point at +0x410
+    // (three doubles, game axes) is used while bit 0x10 of +0x488 is set (0x2bc17e0); aimSet: this mod set that bit.
+    // weapon: the entity's DSMuleWeaponComponent (vtable image+0x3dba588), its aim target +0x510..+0x54f (a point, and at
+    // +0x540 an entity id: the gun's right-arm IK aims there, 0x2b543f0); the AI body's aim block (0x2ea13e0 writes it,
+    // DSNpcIKAndAimComponent's upper body 0x2bc1c70 and look 0x2bc17e0 read it): +0x3e0..+0x427 targets and the look
+    // point, +0x430/+0x434 the aim type, flags +0x488 (0x1 target, 0x2 second target, 0x4, 0x10 look).
+    struct AnimBind {uint64_t actor=0,entity=0,manager=0,aimBody=0,weapon=0;uint32_t layout=0,records=0;std::vector<bool> skip;};
+    static constexpr uint64_t AimBlock=0x3e0,AimBlockBytes=0x48,AimType=0x430,AimFlags=0x488,WeaponTarget=0x510,WeaponTargetBytes=0x40,WeaponTargetId=0x540;
+    static constexpr uint8_t AimFlagMask=0x17;
+    enum AnimBlock : uint8_t {BlockAim=1,BlockAimType=2,BlockAimFlags=3,BlockWeapon=4,BlockShots=5,BlockEvents=6};   // BlockEvents: animmsg.h   // BlockShots: u8 aimed, u16 shots, float[4] aim
+    // shots: the authority's shots since the last sample (the weapon state's per-frame count W+0x45c, read each frame) and
+    // the last shot's aim point (W+0x390, used while W+0x450 has 0x40).
+    struct AnimMine {AnimBind b;mod::enemyanim::Gather gather;uint32_t shots=0;std::array<float,4> shotAim{};bool shotAimed=false;};
+    // A puppet's shots still to fire (pressed one frame, released the next) and the aim point to fire them at.
+    struct AnimShots {uint32_t pending=0;bool held=false;std::array<float,4> aim{};bool aimed=false;uint64_t fired=0,refused=0;};
+    std::map<uint64_t,AnimShots> animShots;uint64_t animShotsSaid=0,animShotsFired=0,animShotsRefused=0;
+    // The weapon state W of a DSMuleWeaponComponent: (*(comp+0x68))[*(u8*)(comp+0xa0)] (its vt+0xa0, 0x2baded0).
+    uint64_t weaponState(uint64_t comp);
+    struct AnimHeard {mod::enemyanim::Sample s,prev;uint64_t from=0,at=0,prevAt=0;bool two=false,pulsed=false,shotsTaken=false;};
+    std::map<uint64_t,AnimMine> animMine;std::map<uint64_t,AnimBind> animPuppets;std::map<uint64_t,AnimHeard> animHeard;
+    bool animMsgTried=false;uint64_t animEventsSaid=0,animEventsReplayed=0,animBlocksSaid=0,animBlocksWritten=0,animTickAt=0,animNoteAt=0,animSent=0,animHeardN=0,animRefused=0,animOps=0,animPlaces=0,animMismatch=0,animStale=0;
+    bool animSettersOk=false,animSettersTried=false,animWrites=true,animCameraCopied=true;   // animCameraCopied: the authority's Distance_To_Camera too (`enemyanim camera off|on`)
+    bool animSkipDirty=false;   // animWrites: `enemyanim write off` (lab): puppets placed only, the control
+    // Lab (puppet_probe): every 200 ms an ENEMYPOSE line per awake copy and puppet: its key, role and every joint's
+    // rotation (the model's current pose record, game_offsets.md "final pose destination"), to compare the games' logs.
+    uint64_t animDumpAt=0;std::set<uint64_t> animDescribed;   // entities whose ENEMYBIND line was written
+    void enemyDescribe(uint64_t key,uint64_t entity,const char* role);   // ENEMYBIND: joint names and component vtables
+    uint64_t lookAtOf(uint64_t entity);   // the entity's LookAtComponent (vtable image+0x3ef96d8), 0 when none
+    bool readJoints(uint64_t entity,std::vector<float>& quats);
+    static constexpr uint64_t AnimStaleMs=500;
+    bool animBind(AnimBind& b,uint64_t actor);   // its entity, animation manager and layout; false while it has none
+    void tickEnemyAnim(uint64_t now);            // game thread, each tick: who is whose, what was heard, ACT
+    void enemyAnimFrame();                       // game thread, each frame: gather this game's, write and place puppets
+    bool enemyAnimPlaces(uint64_t key,uint64_t now) const;   // a fresh sample places this puppet (tickPuppets leaves it)
     bool syncAuthority(const mod::spawnreg::Group& g);
     void authorityHeard(const ds::broadcast::SteerNews& n,uint64_t now);
     // Every live Sam (authority::Sam, game axes): this porter and each connected other player at his last known place.
@@ -897,6 +937,7 @@ struct Runtime final:ds::Transport {
             if(g==spawnReg.groups().end()||g->second.state!=mod::spawnreg::State::Alive||!syncAuthority(g->second))continue;
             for(size_t i=0;i<ws.size();++i){auto& w=ws[i];if(!w.puppet||!w.actor)continue;
                 const auto mk=trapMemberKey(key,i);if(!mk||trapAuth.mine(*mk,config.playerId))continue;   // leashGroups wakes it
+                if(enemyAnimPlaces(*mk,now))continue;   // its authority's animation samples place it, every frame
                 const auto m=trapMirror.where(*mk,now);if(!m)continue;
                 au::Vec3 at{};uint8_t live=0;
                 if(!sampler->read(w.actor+sp::ActorLive,&live,1)||!live||!sampler->read(w.actor+sp::ActorPosition,at.data(),24)||!std::isfinite(at[0]))continue;

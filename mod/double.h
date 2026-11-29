@@ -95,6 +95,8 @@ constexpr const char* ActionNames[]={"Sprint","Is_Crouch","Is_Jump","Action_Move
 constexpr uint32_t ActionBits[]={FlagSprintBit,FlagCrouchBit,JumpBit,ActionMoveBit,ActionsBit,FallBit,LandedBit};
 struct ActionCache {uint64_t manager=0,entity=0;uint32_t count=0;int index[7]={-1,-1,-1,-1,-1,-1,-1};};
 uint32_t readActions(const discovery::Sampler&,uint64_t entity,uint64_t animatorVtable,ActionCache&);
+// Whether the animation control `handle` (a slot index) has its entry in the manager's running network (set only then).
+bool liveAnimationControl(const discovery::Sampler&,uint64_t manager,int handle);
 // One float animation control of an entity by name (the manager's slot table, as readActions); nothing when absent.
 struct FloatVariable {uint64_t manager=0,entity=0;uint32_t count=0;int index=-1;};
 std::optional<float> readFloatVariable(const discovery::Sampler&,uint64_t entity,uint64_t animatorVtable,const char* name,FloatVariable&);
