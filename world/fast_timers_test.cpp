@@ -101,6 +101,7 @@ int main(){
     strictlyFaster(f.relayFetchEveryMs,n.relayFetchEveryMs);
     strictlyFaster(int64_t(f.relayFightOfferEveryMs),int64_t(n.relayFightOfferEveryMs));
     strictlyFaster(int64_t(f.relaySteerEveryMs),int64_t(n.relaySteerEveryMs));
+    strictlyFaster(int64_t(f.relayActEveryMs),int64_t(n.relayActEveryMs));
     strictlyFaster(int64_t(f.relaySignalEveryMs),int64_t(n.relaySignalEveryMs));
     strictlyFaster(int64_t(f.relayMarkEveryMs),int64_t(n.relayMarkEveryMs));
     strictlyFaster(int64_t(f.relayRaceEveryMs),int64_t(n.relayRaceEveryMs));

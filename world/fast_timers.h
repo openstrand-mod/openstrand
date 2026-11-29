@@ -37,6 +37,7 @@ struct Timers {
     uint32_t relayFetchEveryMs=250;
     uint64_t relayFightOfferEveryMs=900;
     uint64_t relaySteerEveryMs=400;
+    uint64_t relayActEveryMs=50;
     uint64_t relaySignalEveryMs=500;
     uint64_t relayMarkEveryMs=2000;
     uint64_t relayRaceEveryMs=10000;
@@ -89,6 +90,7 @@ inline const Timers& fastTimers(){
         /*relayFetchEveryMs*/ 50,
         /*relayFightOfferEveryMs*/ 200,
         /*relaySteerEveryMs*/ 100,
+        /*relayActEveryMs*/ 20,
         /*relaySignalEveryMs*/ 100,
         /*relayMarkEveryMs*/ 200,
         /*relayRaceEveryMs*/ 1000,

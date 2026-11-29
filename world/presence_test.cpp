@@ -178,6 +178,9 @@ static void across(){
     auto q=bea.client->render(carlThere,bea.clock(net.now));CHECK(q.visible&&distance(q.state.position,{10,0,0})<2.5);
     size_t due=0,got=0;for(auto& [t,k]:bea.pulsesSent)if(t+1000<net.now&&t>start){++due;got+=carl.pulsesGot[beaThere].count(k);}
     CHECK(due>=30&&got==due);
+    // An ACT (enemy animation) is for this server's own players: Carl, a player of the other server, is sent nothing.
+    {std::vector<uint8_t> pay(20,3);CHECK(bea.client->act(pay.data(),pay.size(),bea.clock(net.now)));net.run(200);
+     CHECK(north.relay->stats().acts==1&&north.relay->stats().actsSent==0&&carl.client->takeActs().empty()&&carl.client->counters().acted==0);}
     CHECK(carl.client->counters().refused==0&&carl.client->counters().unknown==0);
     std::printf("linked presence: across two servers %zu updates of Bea to Carl in 3 s, link north->south %llu bytes a second\n",carl.entries(beaThere),
                 (unsigned long long)(north.relay->linkStats(0).sentBytes/9));

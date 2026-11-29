@@ -469,6 +469,7 @@ void Relay::receiveBroadcast(const RelayAddress& from,Player* sender,const uint8
         return;
     case bc::Type::Signal:if(auto* p=from2(m.signal.player))signal(*p,m.signal,now);return;
     case bc::Type::Steer:if(auto* p=from2(m.steer.player))steer(*p,m.steer,size,now);return;
+    case bc::Type::Act:if(auto* p=from2(m.act.player))act(*p,m.act,size,now);return;
     case bc::Type::Bye:
         if(sender&&sender->id==m.bye.id&&rightToken(m.bye.token,m.bye.id))remove(sender->id,"left");
         return;
@@ -676,6 +677,29 @@ void Relay::steer(Player& s,const bc::Steer& k,size_t bytes,uint64_t now){
         if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
 #endif
         send_(r.address,b.data(),b.size());++stats_.steersSent;stats_.steerBytesOut+=b.size();}
+}
+
+// ---- Enemy animation (README.md, "Enemy animation (ACT)") ---------------------------------------------------------------
+// The payload is the mod's own: the relay checks the rule, the rate and that it has a place for the sender, nothing else.
+void Relay::act(Player& s,const bc::Act& k,size_t bytes,uint64_t now){
+    if(s.link)return;   // a linked server's player sends nothing here
+    auto refuse=[&]{++stats_.actsRefused;};
+#ifndef MUTANT_RELAY_ACT_RULE
+    if(config_.steer&&!config_.steer())return refuse();
+#endif
+#ifndef MUTANT_RELAY_ACT_RATE
+    if(s.acted&&now<s.actAt+timers_.relayActEveryMs)return refuse();
+#endif
+    if(!s.have&&!s.haveAt)return refuse();
+    s.acted=true;s.actAt=now;++stats_.acts;stats_.actBytesIn+=bytes;
+    bc::Act out=k;out.player=s.id;Buffer b=bc::encodeActed(out);
+    for(auto id:s.nearby){
+        auto it=players_.find(id);if(it==players_.end())continue;
+        Player& r=it->second;if(r.mode!=bc::Version||r.link)continue;
+#ifndef MUTANT_RELAY_ACT_HIDDEN
+        if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
+#endif
+        send_(r.address,b.data(),b.size());++stats_.actsSent;stats_.actBytesOut+=b.size();}
 }
 
 // ---- Pings and likes (README.md, "Pings and likes") ------------------------------------------------------------------
