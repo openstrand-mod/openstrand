@@ -44,10 +44,10 @@ struct Node {
 // The porter's boots entity (live 2026-11-28, build 13300582): a plain Entity made by the porter's inventory component
 // (DSPlayerInventoryComponent at porter+54c8, vtable 3d81a88) at inv+4d80, a direct child of the porter with NO helper
 // mover; the component of the boots (vtable 3d831f0) is at inv+4d88 and its owner (+48) is that entity. The porter's
-// own `235d320` dresses it with the body variant's boots. snapshot() names it BootsTag so the plan can copy it.
+// own `235d320` dresses it with the body variant's boots. It is not copied as gear: a copy is posed by nothing and never
+// drawn (live 2026-11-29); a made body wears the boots' art parts itself (double.h, nativeBoots), read from this entity.
 constexpr uint64_t PorterInventory=0x54c8,InventoryBoots=0x4d80,InventoryBootsComponent=0x4d88,ParentOffset=0x70,ComponentOwner=0x48;
 constexpr uint64_t InventoryVtable=0x3d81a88,BootsComponentVtable=0x3d831f0;
-constexpr const char* BootsTag="@boots";
 // The boots entity of that porter, 0 unless every link checks: the inventory's vtable, a plain Entity whose parent is
 // the porter, and the boots component whose owner is that entity.
 uint64_t bootsEntity(const discovery::Sampler&,uint64_t porter);
@@ -72,32 +72,11 @@ struct Api {
     std::function<void(uint64_t entity,bool)> visible;
     std::function<void(uint64_t entity)> remove;                                     // the game's queued removal
     std::function<bool(uint64_t entity)> alive;                                      // still the entity we made
-    // Optional. Dress the copy like its source piece (the game gives some pieces, the boots, their art parts after the
-    // entity exists, so a copy made from the entity resource can stay bare). True when the game was asked to dress it; a
-    // piece that needs nothing, or cannot be dressed yet, returns false. Never throws for a refusal.
-    std::function<bool(uint64_t copy,uint64_t source)> dress;
-    // Optional. Set a boots copy up the way the porter's inventory sets up the porter's boots after it hangs them on the
-    // porter (BootsRenderBits below, then the art-parts shader variable BootsShaderVariable = 1.0). True when done.
-    std::function<bool(uint64_t copy)> wearBoots;
 };
-// The porter's inventory init (27c0d66..27c0e94, build 13300582), right after it re-parents the boots entity onto the
-// porter: shader variable 0x42a726aa = 1.0 on the entity's ArtPartsShaderVariableComponent (made by 22b03c0 when the
-// art parts have none at +f0; set by 22bd420 with mode 1, index -1), then on the entity's render node (entity+60) the
-// flags at +38 lose 0xc0000 and gain 0x120000, pushed to the renderer by 1c6b0e0(node+10). A copy made from the entity
-// resource alone keeps the resource's flags and draws nothing (live 2026-11-29: copy 0x57c3300, porter's 0x5723300).
-constexpr uint32_t BootsShaderVariable=0x42a726aa;
-constexpr uint64_t RenderNode=0x60,RenderNodeFlags=0x38,ArtPartsShaderVariables=0xf0,ShaderVariablesArtParts=0x80,ArtPartsVtable=0x3cf2b18;
-constexpr uint32_t BootsRenderBits(uint32_t flags){
-#ifdef MUTANT_GEAR_BOOTS_BITS
-    return flags|0x120000u;
-#else
-    return (flags&~0xc0000u)|0x120000u;
-#endif
-}
 // Makes and keeps the copies on one body. Call tick once per game-thread tick.
 class Mirror {
 public:
-    static constexpr unsigned PerTick=2,MaxFailures=3,MaxDresses=6;
+    static constexpr unsigned PerTick=2,MaxFailures=3;
     // The porter's visible gear is read again every CheckEvery ticks (about 1 s) while the body shows; a different set
     // seen StableChecks times in a row replaces the copies; a new body gets its first copies the same way. Right after a
     // load the game shows gear it hides moments later (live: 15 pieces, then 2), and the porter's gear changes in
@@ -124,13 +103,11 @@ public:
         for(size_t i=0;i<pieces_.size()&&i<made_.size();++i)if(pieces_[i].parent<0&&pieces_[i].helper==helper)return made_[i].entity;
         return 0;}
 private:
-    struct Made {uint64_t entity=0;bool shown=false;unsigned dresses=0;};
+    struct Made {uint64_t entity=0;bool shown=false;};
     Api api_;std::function<void(const std::string&)> log_;
     std::vector<std::pair<std::string,uint64_t>> keys_;   // each planned piece's helper and resource, as planned
     uint64_t body_=0,world_=0;std::vector<Piece> pieces_;std::vector<Made> made_;size_t next_=0;unsigned failures_=0;bool stopped_=false;
     std::vector<Piece> candidate_;unsigned stable_=0,ticks_=0;
-    unsigned dressTicks_=0;
-    void dressCopies();   // each copy asked to wear what its source wears now (Api::dress), one call a look
     void removeCopies();
 };
 // A backpack carries a cargo carrier component (DSBaggage2CarrierComponent, vtable image+3dd9750). The game's cargo

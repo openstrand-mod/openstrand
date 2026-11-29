@@ -279,30 +279,60 @@ void inPlaceSwap(){
     CHECK(parseOwnCommand("own80 S1\n"," S1\n")==DressArtPartsInPlace);CHECK(parseOwnCommand("ownc0 S1\n"," S1\n")==(DressArtPartsInPlace|DressReport));
     CHECK(parseOwnCommand("own S1\n"," S1\n")==DressArtPartsInPlace);   // the default own dress is the in-place swap
 }
-// A gear copy dressed like its source (planGearDress, dressGearLike): the boots entity is made from its entity resource
-// and gets its art parts later from the game's body variant, so a copy can stay bare or wear the wrong set.
-void gearDress(){
-    // Source: the double's art parts (52 parts) stand in for the porter's dressed piece. Copy: the made body's one-part set.
-    {Wardrobe w;auto s=w.f.sampler();
-     auto p=planGearDress(s,w.B+0xb000,w.B+0xa000,w.art);CHECK(p.wanted==w.B+0xa400&&p.wears==w.B+0xb400);
-     std::vector<std::string> rows;unsigned calls=0;
-     CHECK(dressGearLike(s,w.B+0xb000,w.B+0xa000,w.art,[&](uint64_t c,uint64_t r){CHECK(c==w.B+0xb000&&r==w.B+0xa400);++calls;},[&](const std::string& r){rows.push_back(r);})&&calls==1);
-     CHECK(!rows.empty()&&rows.back().find("dressed like its source")!=std::string::npos);}
-    // Already the same set: nothing is called.
-    {Wardrobe w;w.f.put<uint64_t>(0xb300+0x30,w.B+0xa400);auto s=w.f.sampler();unsigned calls=0;
-     CHECK(!dressGearLike(s,w.B+0xb000,w.B+0xa000,w.art,[&](uint64_t,uint64_t){++calls;},nullptr)&&calls==0);}
-    // The source is not dressed yet (no ArtPartsData, or one that is not its own): refused.
-    {Wardrobe w;w.f.put<uint64_t>(0xa000+0x180,0);auto s=w.f.sampler();CHECK(!planGearDress(s,w.B+0xb000,w.B+0xa000,w.art).wanted);}
-    {Wardrobe w;w.f.put<uint64_t>(0xa300+0x48,w.B+0xb000);auto s=w.f.sampler();CHECK(!planGearDress(s,w.B+0xb000,w.B+0xa000,w.art).wanted);}
-    // A copy with no model of its own, or with a second ArtPartsData: refused.
-    {Wardrobe w;w.f.put<uint64_t>(0xb000+0xb8,0);auto s=w.f.sampler();CHECK(!planGearDress(s,w.B+0xb000,w.B+0xa000,w.art).wanted);}
-    {Wardrobe w;w.artParts(0xb700,0xb000,0xa400,52,0xa600);w.list(0xb000,0xb800,{0xb100,0xb300,0xb700});
-     auto s=w.f.sampler();CHECK(!planGearDress(s,w.B+0xb000,w.B+0xa000,w.art).wanted);}
-    // A bare copy (a model, no ArtPartsData at all, what a boots entity made from its resource may be): dressed.
-    {Wardrobe w;w.f.put<uint64_t>(0xb000+0x180,0);w.list(0xb000,0xb800,{0xb100});auto s=w.f.sampler();
-     auto p=planGearDress(s,w.B+0xb000,w.B+0xa000,w.art);CHECK(p.wanted==w.B+0xa400&&p.wears==0);}
-    // The piece itself, and nothing: refused.
-    {Wardrobe w;auto s=w.f.sampler();CHECK(!planGearDress(s,w.B+0xa000,w.B+0xa000,w.art).wanted&&!planGearDress(s,0,w.B+0xa000,w.art).wanted&&!planGearDress(s,w.B+0xb000,0,w.art).wanted);}
+// The porter's boots on a made body (planBoots, wearBoots): one more ArtPartsData of the body's own, built from the
+// boots entity's art-parts resource; never a second time, never on an undressed or dying body, at most MaxBodyArtParts.
+void bootsOnBody(){
+    auto boots=[](Wardrobe& w){w.artParts(0xe300,0xe000,0xe400,3,0xe600);w.f.put<uint64_t>(0xe000+0x180,w.B+0xe300);};
+    auto engine=[](Wardrobe& w,unsigned& calls){return [&w,&calls](uint64_t b,uint64_t r){CHECK(b==w.B+0xb000&&r==w.B+0xe400);++calls;
+        w.artParts(0xb700,0xb000,0xe400,3,0xe600);w.list(0xb000,0xb800,{0xb100,0xb300,0xb700});};};
+    {Wardrobe w;boots(w);auto s=w.f.sampler();
+     auto p=planBoots(s,w.B+0xb000,w.B+0xe000,w.art);CHECK(p.wanted==w.B+0xe400&&!p.worn);
+     unsigned calls=0;std::vector<std::string> rows;
+     CHECK(wearBoots(s,w.B+0xb000,w.B+0xe000,w.art,engine(w,calls),[&](const std::string& r){rows.push_back(r);})&&calls==1);
+     CHECK(!rows.empty()&&rows.back().find("are on the body")!=std::string::npos);
+     auto t=w.f.sampler();CHECK(planBoots(t,w.B+0xb000,w.B+0xe000,w.art).worn);
+     CHECK(dressedLike(t,w.B+0xb000,w.art,w.B+0xb400)==false);   // two sets now: the body's own and the boots
+     // Worn already: true, nothing called again.
+     CHECK(wearBoots(t,w.B+0xb000,w.B+0xe000,w.art,engine(w,calls),nullptr)&&calls==1);}
+    // The porter's boots not dressed yet (no ArtPartsData, or one that is not its own): refused, nothing called.
+    {Wardrobe w;auto s=w.f.sampler();unsigned calls=0;std::vector<std::string> rows;
+     CHECK(!wearBoots(s,w.B+0xb000,w.B+0xe000,w.art,engine(w,calls),[&](const std::string& r){rows.push_back(r);})&&calls==0);
+     CHECK(!rows.empty()&&rows.back().find("not dressed yet")!=std::string::npos);}
+    {Wardrobe w;boots(w);w.f.put<uint64_t>(0xe300+0x48,w.B+0xb000);auto s=w.f.sampler();CHECK(!planBoots(s,w.B+0xb000,w.B+0xe000,w.art).wanted);}
+    // A body being removed (entity +88 bit 31): refused.
+    {Wardrobe w;boots(w);w.f.put<uint64_t>(0xb000+0x88,EntityRemovingBit|0x2);auto s=w.f.sampler();
+     auto p=planBoots(s,w.B+0xb000,w.B+0xe000,w.art);CHECK(!p.wanted&&p.refusal.find("removed")!=std::string::npos);}
+    // An undressed body (no primary ArtPartsData or no model of its own): refused.
+    {Wardrobe w;boots(w);w.f.put<uint64_t>(0xb000+0x180,0);auto s=w.f.sampler();CHECK(!planBoots(s,w.B+0xb000,w.B+0xe000,w.art).wanted);}
+    {Wardrobe w;boots(w);w.f.put<uint64_t>(0xb000+0xb8,0);auto s=w.f.sampler();CHECK(!planBoots(s,w.B+0xb000,w.B+0xe000,w.art).wanted);}
+    // A body that holds MaxBodyArtParts sets of other resources already: refused (sets never pile up).
+    {Wardrobe w;boots(w);w.artParts(0xb700,0xb000,0xa400,52,0xa600);w.list(0xb000,0xb800,{0xb100,0xb300,0xb700});auto s=w.f.sampler();
+     auto p=planBoots(s,w.B+0xb000,w.B+0xe000,w.art);CHECK(!p.wanted&&!p.worn&&p.refusal.find("sets already")!=std::string::npos);}
+    // An engine that adds nothing is not reported as done.
+    {Wardrobe w;boots(w);auto s=w.f.sampler();unsigned calls=0;std::vector<std::string> rows;
+     CHECK(!wearBoots(s,w.B+0xb000,w.B+0xe000,w.art,[&](uint64_t,uint64_t){++calls;},[&](const std::string& r){rows.push_back(r);})&&calls==1);
+     CHECK(!rows.empty()&&rows.back().find("does not hold")!=std::string::npos);}
+    // No source, or the body itself: refused.
+    {Wardrobe w;boots(w);auto s=w.f.sampler();CHECK(!planBoots(s,w.B+0xb000,0,w.art).wanted&&!planBoots(s,w.B+0xb000,w.B+0xb000,w.art).wanted&&!planBoots(s,0,w.B+0xe000,w.art).wanted);}
+    // OwnBody: tried as soon as the body is made, then every BootsEveryTicks until it works, then never again; a new body
+    // starts over; a body that never gets them is given up after MaxBootsTries, said once.
+    {uint64_t made=0;unsigned creates=0;auto ok=std::make_shared<bool>(false);std::vector<uint64_t> asked;
+     OwnBodyApi api;api.resource=[](uint64_t){return uint64_t(0x500);};api.create=[&](uint64_t,const Transform&){return made=0x9000+ ++creates;};
+     api.alive=[&](uint64_t b){return b==made;};api.park=[](uint64_t){};api.remove=[](uint64_t){};api.dress=[](uint64_t){return true;};
+     api.boots=[&,ok](uint64_t b,uint64_t porter){CHECK(b==made&&porter==0x100);asked.push_back(b);return *ok;};
+     std::vector<std::string> rows;OwnBody o(api,[&](const std::string& r){rows.push_back(r);});
+     Anchor porter;porter.entity=0x100;porter.pose.available=porter.pose.coherent=true;porter.pose.rotation={1,0,0,0,1,0,0,0,1};
+     CHECK(o.tick(porter)==0x9001&&asked.size()==1);
+     for(unsigned i=0;i+1<OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==1);
+     o.tick(porter);CHECK(asked.size()==2);
+     *ok=true;for(unsigned i=0;i<OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==3);
+     for(unsigned i=0;i<5*OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==3);   // worn: never asked again
+     *ok=false;made=0;CHECK(o.tick(porter)==0x9002&&asked.size()==4&&asked.back()==0x9002);     // lost: the new body is asked at once
+     for(unsigned i=0;i<(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks;++i)o.tick(porter);
+     CHECK(asked.size()==3+OwnBody::MaxBootsTries);
+     unsigned gave=0;for(auto& r:rows)gave+=r.find("given up")!=std::string::npos;CHECK(gave==1);
+     // Without the hook nothing changes.
+     OwnBodyApi bare=api;bare.boots=nullptr;OwnBody n(bare,[](const std::string&){});made=0;CHECK(n.tick(porter)!=0);}
 }
 void modelSwap(){
     {Wardrobe w;auto s=w.f.sampler();
@@ -529,7 +559,7 @@ void resumeGraceTest(){
 }
 int main(){
     triggerLiveness();
-    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();gearDress();bodyReport();resumeGraceTest();
+    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();bootsOnBody();bodyReport();resumeGraceTest();
     try{transient();}catch(const std::exception& e){std::fprintf(stderr,"double oracle: transient threw %s\n",e.what());++failures;}
     hold();busy();yields(true);yields(false);identity();unconfirmed();tree();ownParts();conversion();
     if(!failures)std::puts("double borrow, yield, release and pointer-path checks passed");

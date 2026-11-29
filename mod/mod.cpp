@@ -2912,15 +2912,9 @@ struct Runtime final:ds::Transport {
         piece(0x7003,mod::gear::WeaponVtable,mod::gear::HelperMoverVtable,"HLP_WeaponHolster",worn&4);   // a weapon (others_weapon), shown with bit 2
         return out;
 #else
-        if(porter){   // the boots entity is found through the inventory, not by a helper: said whenever it changes
-            auto boots=mod::gear::bootsEntity(*sampler,porter);
-            if(boots!=gearBoots){gearBoots=boots;
-                note(boots?("GEAR boots: the porter's boots entity is 0x"+[&]{char h[24];std::snprintf(h,sizeof h,"%llx",static_cast<unsigned long long>(boots));return std::string(h);}()+"\n").c_str()
-                          :"GEAR boots: the porter's boots entity was not found (the inventory links differ), no boots are copied\n");}}
         return mod::gear::snapshot(*sampler,porter);
 #endif
     }
-    uint64_t gearBoots=~0ull;
     // Is the body visible, and where: nothing while it cannot be read (no piece is ever made at an unreadable place).
     std::optional<mod::gear::Site> gearSite(uint64_t body) {
         auto pose=mod::puppet::readEntityPose(*sampler,body);if(!(pose.available&&pose.coherent))return std::nullopt;
@@ -9524,6 +9518,10 @@ struct Runtime final:ds::Transport {
                     // Something to dress the body from: the porter or the resident double in more than one part (issue #10).
                     oa.dressable=[sp,camera,akukan](uint64_t porter){const uint64_t parts=sp->base+0x3cf2b18;if(mod::puppet::wornParts(*sp,porter,parts)>1)return true;
                         auto d=mod::puppet::findDouble(*sp,porter,camera,akukan);return d&&mod::puppet::wornParts(*sp,d,parts)>1;};
+                    // The porter's boots on the body: one more art-parts set of the body's own (double.h, nativeBoots).
+                    try{auto boots=mod::puppet::nativeBoots(*sampler,[this](const std::string& row){note(row.c_str());});
+                        oa.boots=[sp,boots](uint64_t body,uint64_t porter){auto source=mod::gear::bootsEntity(*sp,porter);return source&&boots(body,source);};}
+                    catch(const std::exception& e){note((std::string("BODY boots unavailable: ")+e.what()+"\n").c_str());}
                     own=std::make_unique<mod::puppet::OwnBody>(std::move(oa),[this](const std::string& row){note(row.c_str());});
                     driver.find=[this](uint64_t){return ownEntity;};
                     ownTwin=std::make_unique<mod::puppet::Double>(std::move(driver),[this](const std::string& row){note(row.c_str());});
@@ -9540,6 +9538,9 @@ struct Runtime final:ds::Transport {
                         p.own.ready=[sp](uint64_t porter){return mod::puppet::wornParts(*sp,porter,sp->base+0x3cf2b18)>1;};
                         p.own.dressable=[sp,camera,akukan](uint64_t porter){const uint64_t parts=sp->base+0x3cf2b18;if(mod::puppet::wornParts(*sp,porter,parts)>1)return true;
                             auto d=mod::puppet::findDouble(*sp,porter,camera,akukan);return d&&mod::puppet::wornParts(*sp,d,parts)>1;};
+                        try{auto boots=mod::puppet::nativeBoots(*sp,[this](const std::string& row){note(row.c_str());});
+                            p.own.boots=[sp,boots](uint64_t body,uint64_t porter){auto source=mod::gear::bootsEntity(*sp,porter);return source&&boots(body,source);};}
+                        catch(const std::exception&){}   // said once for the partner's body above
                         // As for the partner's body: its inventory component kept quiet, and updated in this porter's group.
                         struct Kept{uint64_t quietBody=0,quietComponent=0,linkedBody=0,linkedTo=0;};auto kept=std::make_shared<Kept>();
                         p.settle=[this,kept](uint64_t body,uint64_t porter,uint64_t now){
@@ -9550,12 +9551,7 @@ struct Runtime final:ds::Transport {
                         return std::make_unique<mod::others::Body>(bodyParts(),[this,label](const std::string& row){note((std::string(label)+row).c_str());});});};
                     crowdBodies=bodiesNamed("CROWD ");otherBodies=bodiesNamed("OTHERS ");
                     gearOn=config.partnerGear;
-                    {auto gearApi=mod::gear::nativeApi(*sampler);
-                     // A copy dressed like its source (the boots get their art parts from the game's body variant, not from
-                     // their entity resource). A changed function refuses it and the gear is made as before.
-                     try{gearApi.dress=mod::puppet::nativeGearDress(*sampler,[this](const std::string& row){note(("GEAR dress "+row).c_str());});}
-                     catch(const std::exception& e){note((std::string("GEAR dress unavailable: ")+e.what()+"\n").c_str());}
-                     makeGears(std::move(gearApi));}
+                    makeGears(mod::gear::nativeApi(*sampler));
                 }
 #endif
                 // The partner shown from the start (config partner), as the puppet.double command would; the Double

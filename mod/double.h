@@ -187,19 +187,32 @@ struct ArtPartsSwapPlan {
 // Reads only. Refused unless the body has exactly one ArtPartsData of its own and it is the primary one, the double
 // wears art parts of its own, and the body does not wear those already.
 ArtPartsSwapPlan planArtPartsSwap(const discovery::Sampler&,uint64_t body,uint64_t resident,uint64_t artPartsVtable);
-// A gear copy dressed like the piece it was copied from (gear.h, Api::dress). The game gives some pieces their art parts
-// after the entity exists (the boots: the porter's body-variant state machine calls 235d320 on the boots entity with the
-// variant's boots resource), so a copy made from the entity resource alone can stay bare. Reads only. `copy` needs a
-// model of its own and at most one ArtPartsData (its own, the primary one); `source` must wear art parts of its own.
-// Refused (wanted 0, the reason in `refusal`) when the source is not dressed yet, the copy cannot take a replacement, or
-// the copy wears the source's art parts already. wears is 0 for a copy with no ArtPartsData at all.
-ArtPartsSwapPlan planGearDress(const discovery::Sampler&,uint64_t copy,uint64_t source,uint64_t artPartsVtable);
-// Plan, one call of setArtParts(copy, wanted). True when it was called (the caller counts calls, not successes).
-bool dressGearLike(const discovery::Sampler&,uint64_t copy,uint64_t source,uint64_t artPartsVtable,
-                   const std::function<void(uint64_t copy,uint64_t resource)>& setArtParts,const std::function<void(const std::string&)>& note);
-// The game's in-place replacement for gear.h: plain gear entities only (entity vtable checked on both), the function's
-// first bytes checked before any call; throws when they differ. Called on the game thread.
-std::function<bool(uint64_t copy,uint64_t source)> nativeGearDress(discovery::Sampler&,std::function<void(const std::string&)> note={});
+// The porter's boots on a made body (game_offsets.md, "Boots on a made body"). The game keeps the feet out of the body's
+// art parts: the porter's inventory makes a separate boots entity, a child of the porter, which the body-variant state
+// machine dresses with the variant's boots (`BootsSkinnedModelResource` +30). That entity is posed by the porter's
+// animation through an ExternalAnimationComponent the porter alone binds, so a copy of it on a body is never drawn (live
+// 2026-11-29). Instead the body gets one more ArtPartsData of its own, built from the boots' art-parts resource with the
+// game's AddComponentFromResource (234ae90: entity, resource, replace = false), as ApplyArtPartsVariation adds a set:
+// its parts go onto the body's own model and skeleton. Nothing is removed (a plain component removal of a drawn set hung
+// the game, "Who dresses the resident double").
+struct BootsPlan {
+    uint64_t wanted=0;     // the boots' art-parts resource to add; 0 = nothing to do now
+    bool worn=false;       // the body already has an ArtPartsData of its own built from it
+    std::string refusal;   // why wanted is 0 (empty when worn)
+};
+// Reads only. `source` is the porter's boots entity (gear::bootsEntity); it must wear art parts of its own (its primary
+// ArtPartsData). Refused when the body's components are unreadable, it has no model or primary ArtPartsData of its own
+// (an undressed body), it is being removed (entity +88 bit 31, which AddComponentFromResource refuses too) or it already
+// holds MaxBodyArtParts sets.
+constexpr unsigned MaxBodyArtParts=2;
+constexpr uint64_t EntityFlagsOffset=0x88,EntityRemovingBit=1ull<<31;
+BootsPlan planBoots(const discovery::Sampler&,uint64_t body,uint64_t source,uint64_t artPartsVtable);
+// Plan, one call of add(body, wanted), then read back: true when the body wears the boots (already, or now).
+bool wearBoots(const discovery::Sampler&,uint64_t body,uint64_t source,uint64_t artPartsVtable,
+               const std::function<void(uint64_t body,uint64_t resource)>& add,const std::function<void(const std::string&)>& note);
+// The game's AddComponentFromResource (234ae90), first bytes checked (throws when they differ); game thread. Takes the
+// body and the porter's boots entity. Each refusal is said once per body.
+std::function<bool(uint64_t body,uint64_t source)> nativeBoots(discovery::Sampler&,std::function<void(const std::string&)> note={});
 // Reads only: the entity the streaming control dresses as the double, 269c560(*global): the reference at +30 minus 0x20
 // (global = image + 7be79b0). 0 when unreadable or empty. The 0x40 report compares it with the double the mod found.
 constexpr uint64_t StreamingDoubleGlobal=0x7be79b0,StreamingDoubleRef=0x30;
@@ -231,12 +244,17 @@ struct OwnBodyApi {
     // Optional: something to dress a body from (the porter or the resident double wears more than one part). When the
     // wait for `ready` runs out and this is false, no body is made: it could not be dressed and would be removed at once.
     std::function<bool(uint64_t porter)> dressable;
+    // Optional: give the body the porter's boots (nativeBoots below). True once the body wears them; false while it
+    // cannot yet (the porter's boots are not dressed) or was refused. Tried after a body is dressed, then every
+    // BootsEveryTicks until true, at most MaxBootsTries times a body.
+    std::function<bool(uint64_t body,uint64_t porter)> boots;
 };
 class OwnBody {
 public:
     static constexpr unsigned MaxFailures=3;
     static constexpr unsigned ReadyWaitTicks=600;   // about 30 s at the 20 Hz game-thread tick
     static constexpr unsigned RemakeSettleTicks=100;   // about 5 s between removing an undressed body and making the next
+    static constexpr unsigned BootsEveryTicks=20,MaxBootsTries=90;   // about 1 s apart, for about 90 s
     explicit OwnBody(OwnBodyApi api,std::function<void(const std::string&)> record):api_(std::move(api)),record_(std::move(record)) {}
     // One call per game-thread tick while own-body mode is wanted. Returns the body to drive (0: none yet, or given
     // up after MaxFailures refusals: the caller falls back to the resident double). A new porter entity means a new
@@ -248,6 +266,8 @@ public:
     bool undressed() const {return undressed_;}   // the body could not be dressed and was removed: waiting for the porter to be dressed
 private:
     OwnBodyApi api_;std::function<void(const std::string&)> record_;uint64_t porter_=0,body_=0;unsigned failures_=0;unsigned waited_=0,sinceRemoved_=0;bool undressed_=false,stalled_=false,anyway_=false;
+    bool booted_=false;unsigned bootsTries_=0,bootsWait_=0;
+    void wearBoots(uint64_t porter);   // the porter's boots on body_ (OwnBodyApi::boots), paced and bounded
 };
 class Double {
 public:

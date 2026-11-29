@@ -54,7 +54,7 @@ uint64_t bootsEntity(const discovery::Sampler& s,uint64_t porter){
     return e;
 }
 std::vector<Node> snapshot(const discovery::Sampler& s,uint64_t porter){
-    std::vector<Node> out;const uint64_t boots=bootsEntity(s,porter);
+    std::vector<Node> out;
     struct Frame{Block block;int parent;unsigned depth;};
     // Depth first, parents before children, siblings in list order: a stack of (child, parent index).
     std::vector<Frame> todo;
@@ -72,7 +72,6 @@ std::vector<Node> snapshot(const discovery::Sampler& s,uint64_t porter){
         if(!field(s,f.block,0,n.vtable)||!field(s,f.block,Flags,n.flags))continue;
         uint64_t mover=0;Block m;
         if(field(s,f.block,Mover,mover)&&mover&&load(s,mover,m)&&field(s,m,0,n.moverVtable)){uint64_t text=0;if(field(s,m,HelperName,text))n.helper=helperName(s,text);}
-        if(boots&&n.entity==boots&&n.parent<0&&n.helper.empty())n.helper=BootsTag;   // no helper mover: named for the plan
         out.push_back(n);
         if(f.depth<MaxDepth)push(f.block,int(out.size()-1),f.depth+1);
     }
@@ -99,9 +98,6 @@ std::vector<Piece> plan(const std::vector<Node>& nodes,uint64_t image){
         bool rooted=n.parent<0;
 #else
         bool rooted=n.parent<0||parent!=copied.end();
-#endif
-#ifndef MUTANT_GEAR_BOOTS_HELPER
-        if(n.helper==BootsTag)mover=true;   // the boots entity has no helper mover (bootsEntity)
 #endif
         if(!kind||!mover||!shown||n.helper.empty()||!rooted)continue;
         copied[i]=int(out.size());out.push_back({n.entity,n.parent<0||parent==copied.end()?-1:parent->second,n.helper});
@@ -138,9 +134,6 @@ namespace {
 bool copyable(const Node& n,uint64_t image){
     bool kind=n.vtable==image+EntityVtable||n.vtable==image+BackpackVtable;
     bool mover=n.moverVtable==image+HelperMoverVtable||n.moverVtable==image+BackpackMoverVtable;
-#ifndef MUTANT_GEAR_BOOTS_HELPER
-    if(n.helper==BootsTag)mover=true;
-#endif
     return kind&&mover&&!n.helper.empty()&&n.parent<0;
 }
 uint8_t ordinalOf(const std::vector<Node>& nodes,size_t i){
@@ -245,22 +238,8 @@ void Mirror::removeCopies(){
     if(body_&&!made_.empty())log_("GEAR removed "+std::to_string(removed)+" pieces\n");
     made_.clear();
 }
-void Mirror::dressCopies(){
-#ifndef MUTANT_GEAR_DRESS_OFF
-    if(!api_.dress)return;
-    for(size_t i=0;i<made_.size()&&i<pieces_.size();++i){
-        auto& m=made_[i];
-#ifndef MUTANT_GEAR_DRESS_CAP
-        if(m.dresses>=MaxDresses)continue;
-#endif
-        if(!m.entity||!api_.alive(m.entity))continue;
-        // One game call a look, as the gear itself is made PerTick: the game's replacement rebuilds the piece's model.
-        if(api_.dress(m.entity,pieces_[i].source)){++m.dresses;log_("GEAR dressed "+pieces_[i].helper+" like the porter's piece\n");break;}
-    }
-#endif
-}
 void Mirror::clear(){
-    dressTicks_=0;removeCopies();pieces_.clear();body_=0;next_=0;candidate_.clear();stable_=0;
+    removeCopies();pieces_.clear();body_=0;next_=0;candidate_.clear();stable_=0;
 }
 void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<Piece>()>& pieces,const puppet::Transform& at,bool shown,unsigned* budget){
     if(world!=world_){
@@ -343,22 +322,9 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
         uint64_t e=api_.create(resource,at);
         if(!e){++failures_;log_("GEAR refused "+p.helper+(failures_>=MaxFailures?" (giving up)\n":"\n"));continue;}
         api_.attach(e,parent,p.helper);
-        if(p.helper==BootsTag)log_("GEAR boots: a copy of the porter's boots 0x"+[&]{char h[24];std::snprintf(h,sizeof h,"%llx",static_cast<unsigned long long>(p.source));return std::string(h);}()+" is on the body\n");
         api_.visible(e,shown);made_[next_]={e,shown};
-#ifndef MUTANT_GEAR_BOOTS_RENDER
-        if(p.helper==BootsTag&&api_.wearBoots)log_(api_.wearBoots(e)?"GEAR boots: drawn like the porter's (render flags, shader variable)\n"
-                                                                  :"GEAR boots: render set-up refused, the copy may not show\n");
-#endif
         if(next_+1==pieces_.size())log_("GEAR "+std::to_string(made())+" pieces on the body\n");
     }
-    // Every look (about a second) once the copies are made and shown: dress each like its source. A bare copy at the
-    // first look is dressed as soon as the porter's piece is (the boots wear nothing until the body variant streams in).
-#ifndef MUTANT_GEAR_DRESS_HIDDEN
-    if(shown&&next_>=pieces_.size()&&!pieces_.empty()&&++dressTicks_>=CheckEvery)
-#else
-    if(next_>=pieces_.size()&&!pieces_.empty()&&++dressTicks_>=CheckEvery)
-#endif
-    {dressTicks_=0;dressCopies();}
     for(auto& m:made_)if(m.entity&&m.shown!=shown){
 #ifndef MUTANT_GEAR_VISIBILITY
         api_.visible(m.entity,shown);
@@ -428,7 +394,7 @@ Api nativeApi(discovery::Sampler& s){
     (void)s;throw std::runtime_error("native gear API requires Windows");
 #else
     struct Entry{uint64_t rva;std::vector<uint8_t> bytes;};
-    const std::array<Entry,9> entries={{
+    const std::array<Entry,5> entries={{
         // Entity resource getter (entity+58), EntityResource_ExportedCreateEntity, Entity_ExportedSetVisible,
         // Entity_ExportedRemove (as puppet.cpp / double.cpp), and Entity_ExportedSetParentAndAttachToHelper's body.
         {0x2362ba0,{0x48,0x85,0xc9,0x75,0x03,0x33,0xc0,0xc3,0x48,0x83,0xc1,0x58,0xe9,0xdf,0xbd,0xa7,0xff}},
@@ -437,19 +403,8 @@ Api nativeApi(discovery::Sampler& s){
         {0x2361c20,{0xe9,0x7b,0xae,0xfe,0xff}},
         {0x234ceb0,{0x48,0x85,0xc9,0x0f,0x84,0xd8,0,0,0,0x53,0x56,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,0x69,0x41,0xc1,0x02,0x48,0x33,0xc4,
                     0x48,0x89,0x44,0x24,0x48,0x48,0x8b,0xfa,0x48,0xc7,0x44,0x24,0x20,0,0,0,0,0x48,0x8b,0xd9,0x49,0x8b,0xd0,0x48,0x8d,0x4c,0x24,0x20,
-                    0x41,0x0f,0xb6,0xf1,0xe8,0x11,0xdb,0x5b,0xff}},
-        // Entity re-parent (235e990: entity, parent, bool), the call the inventory init makes for the boots entity
-        // (no helper mover) with true; 234ceb0 makes it with false and then installs the helper mover.
-        {0x235e990,{0x40,0x55,0x53,0x57,0x48,0x8d,0x6c,0x24,0xb9,0x48,0x81,0xec,0xa0,0,0,0,0x48,0x8b,0x05,0x89,0x26,0xc0,0x02,
-                    0x48,0x33,0xc4,0x48,0x89,0x45,0x37,0x48,0x8b,0x79,0x70,0x48,0x8b,0xd9}},
-        // The boots set-up the inventory init makes after the re-parent (gear.h, BootsRenderBits): the render node's
-        // flags push (1c6b0e0), the art parts' shader-variable component (22b03c0: find or make) and its setter (22bd420).
-        {0x1c6b0e0,{0x48,0x83,0xec,0x28,0x4c,0x8b,0x1d,0x45,0x10,0xb2,0x03,0x4c,0x8b,0xd1,0x4d,0x85,0xdb,0x0f,0x84,0xf2,0,0,0,0x48}},
-        {0x22b03c0,{0x40,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x63,0x0c,0xcb,0x02,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x30,0x48,0x8b,0xf9,
-                    0x48,0x8d,0x15,0x41,0x41,0x83,0x02,0x48}},
-        {0x22bd420,{0x40,0x53,0x55,0x56,0x57,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0x80,0,0,0,0x48,0x8b,0x05,0xf7,0x3b,0xca,0x02,
-                    0x48,0x33,0xc4,0x48,0x89,0x44,0x24}}}};
-    std::array<unsigned,9> counts{};
+                    0x41,0x0f,0xb6,0xf1,0xe8,0x11,0xdb,0x5b,0xff}}}};
+    std::array<unsigned,5> counts{};
     for(auto section:s.sections)if(section.executable){
         require(section.size<=128*1024*1024,"gear code size cap");std::vector<uint8_t> code(section.size);
         require(s.readOnce(section.address,code.data(),code.size()),"gear code unreadable");
@@ -461,10 +416,6 @@ Api nativeApi(discovery::Sampler& s){
     auto get=reinterpret_cast<puppet::GetResourceFn>(s.base+entries[0].rva);auto create=reinterpret_cast<puppet::CreateFn>(s.base+entries[1].rva);
     auto visible=reinterpret_cast<VisibleFn>(s.base+entries[2].rva);auto remove=reinterpret_cast<puppet::RemoveFn>(s.base+entries[3].rva);
     auto attach=reinterpret_cast<AttachFn>(s.base+entries[4].rva);
-    using ReparentFn=void(*)(uint64_t,uint64_t,bool);auto parentTo=reinterpret_cast<ReparentFn>(s.base+entries[5].rva);
-    using PushFlagsFn=void(*)(uint64_t);using ShaderVariablesFn=uint64_t(*)(uint64_t);using SetShaderVariableFn=void(*)(uint64_t,const uint32_t*,const float*,int,int);
-    auto pushFlags=reinterpret_cast<PushFlagsFn>(s.base+entries[6].rva);auto shaderVariables=reinterpret_cast<ShaderVariablesFn>(s.base+entries[7].rva);
-    auto setShaderVariable=reinterpret_cast<SetShaderVariableFn>(s.base+entries[8].rva);
     // Identity of each made piece: its vtable and resource reference when made.
     struct Made{uint64_t vtable=0,resourceRef=0;};auto made=std::make_shared<std::map<uint64_t,Made>>();
     auto* sp=&s;auto carriers=std::make_shared<std::vector<std::unique_ptr<EmptyCarrier>>>();   // kept for the process
@@ -489,24 +440,10 @@ Api nativeApi(discovery::Sampler& s){
         }
         if(e){Made m;require(q(*sp,e,m.vtable)&&sp->region(m.vtable,8,true),"gear piece vtable outside image");q(*sp,e+0x58,m.resourceRef);(*made)[e]=m;}
         return e;};
-    a.attach=[identity,attach,parentTo](uint64_t e,uint64_t parent,const std::string& helper){require(identity(e),"gear piece identity changed");
-        if(helper==BootsTag)parentTo(e,parent,true);   // the boots entity hangs on its parent with no helper, as the inventory init does it
-        else attach(e,parent,helper.c_str(),false);};
+    a.attach=[identity,attach](uint64_t e,uint64_t parent,const std::string& helper){require(identity(e),"gear piece identity changed");attach(e,parent,helper.c_str(),false);};
     a.visible=[identity,visible](uint64_t e,bool on){if(identity(e))visible(e,on);};
     a.remove=[identity,made,remove](uint64_t e){if(identity(e)){puppet::invokeRemove(remove,e);made->erase(e);}};
     a.alive=identity;
-    a.wearBoots=[sp,identity,pushFlags,shaderVariables,setShaderVariable](uint64_t e){
-        uint64_t art=0,owner=0,v=0,node=0,vars=0;
-        if(!identity(e)||!q(*sp,e+0x180,art)||!art||!q(*sp,art,v)||v!=sp->base+ArtPartsVtable||!q(*sp,art+ComponentOwner,owner)||owner!=e)return false;
-        uint64_t readable=0;   // the node is heap memory: a guarded read, not an image region
-        if(!q(*sp,e+RenderNode,node)||!node||!q(*sp,node+RenderNodeFlags,readable))return false;
-        // The shader variable first, as the game does: find or make the component, link it both ways, set it.
-        if(!q(*sp,art+ArtPartsShaderVariables,vars)||!vars){
-            vars=shaderVariables(e);if(!vars)return false;
-            *reinterpret_cast<uint64_t*>(vars+ShaderVariablesArtParts)=art;*reinterpret_cast<uint64_t*>(art+ArtPartsShaderVariables)=vars;}
-        const uint32_t name=BootsShaderVariable;const float one=1.0f;setShaderVariable(vars,&name,&one,1,-1);
-        auto* flags=reinterpret_cast<uint32_t*>(node+RenderNodeFlags);*flags=BootsRenderBits(*flags);pushFlags(node+0x10);
-        return true;};
     return a;
 #endif
 }
