@@ -177,7 +177,7 @@ age, delay slew, `PONG`, environment and enemy rates) are ordered.
 - `BYE` immediately clears state and rotates the nonce; explicit `disconnect` sends `BYE` once. No reliable delivery or
   close acknowledgement is promised for `BYE`. Repeated `BYE` or old-session traffic cannot affect the new connection.
 - **UDP ports:** `portForSlot(slot) = 49000 + slot` for slot `0..15` (invalid slots throw), giving range
-  `49000..49015/UDP`. Each instance binds its slot's port and targets the partner slot's port. No fixed peer port or
+  `49000..49015/UDP`. A config may name the ports instead (`udp_port`, `peer_udp_port`, `1024..65535`). Each instance binds its slot's port and targets the partner slot's port. No fixed peer port or
   runtime allocator is included in `core/`.
 
 ## Frame sampling and safety boundary

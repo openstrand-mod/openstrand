@@ -37,7 +37,7 @@ Config parseConfig(const std::string& s) {
     }
     take('}');ws();if(at!=s.size()) throw std::runtime_error("trailing JSON");
     if(values.count("test_mode")&&!testGiven) throw std::runtime_error("test_mode must be an object");
-    for(auto& kv:values) if(!std::set<std::string>{"slot","debug_menu","quick_chat","group_board","group_materials","group_wear","group_orders","server","relay","relay_key","relay_mode","show_others","host_fights","join_fights","fight_handoff","group_bosses","group_boss_replays","group_boss_higgs","group_boss_cliff","group_boss_higgs_unit_rva","group_boss_cliff_unit_rva","player_id","share_story_orders","share_rewards","story_resync","story_key","share_environment","share_enemies","share_enemy_positions","enemy_position_pull","enemy_position_goal","share_orders","share_order_units","share_order_load","share_roads","group_footpaths","share_saved_structures","body_rep_guard","body_update_link","passenger_key","partner_poses","partner_animation","partner_cart","record_animation","join_move","carry_visual","partner","partner_gear","others_gear","others_carry","others_weapon","partner_marker","partner_vehicle","partner_likes","partner_tag","help_page","server_info","chat","server_world","player_hud","player_map","group_markers","free_build","notices","online_server","strand_notices","strand_token","lost_cargo_notices","build_received","build_social","group_signs","group_cargo","others_vehicles","rider_pose","vehicle_push","others_carts","others_death_pose","group_enemies","group_enemy_positions","group_replays","group_roads","group_pings","group_ziplines","group_signals","group_shout","group_rescue","group_pull_free","offer_strand","peer_slot","role","peer","nickname","provider","session","logging","required","impairment","link","fault","discovery","discovery_sha256","discovery_hz","discovery_max_mib","discovery_animation_slots","discovery_player_rva","discovery_worldnode_rva","discovery_controller_rva","discovery_animation_rva","discovery_vehicle_rva","discovery_bb_rva","discovery_velocity_rva","discovery_angular_velocity_rva","self_tick","game_thread","puppet_probe","virtual_pad","auto_continue","presence_log_max_mib","max_log_mb","bind","progress_mismatch","join_at_host","partner_shout","partner_shout_voice","partner_scan","partner_vitals","others","route","route_record_key","route_together","test_mode","test_fast_timers","body_detail_metres","body_hide_metres","group_handover","handover_key","group_load","player_stats","travel","spectate","group_voidouts","group_carry","player_colours","gestures","group_scan","parked_vehicles","group_together","group_roster","jobs","job","job_mode","job_actions","job_saves","job_arena_fallback","job_arena_bosses","job_arena_preload_metres","job_token","strandbox","strandbox_key","job_board_key","hostile","hostile_key","lab_godmode","mule_actor_pool","spawn_preload","spawn_pool","spawn_boss_pool"}.count(kv.first)) throw std::runtime_error("unknown config key: "+kv.first);
+    for(auto& kv:values) if(!std::set<std::string>{"slot","udp_port","peer_udp_port","debug_menu","quick_chat","group_board","group_materials","group_wear","group_orders","server","relay","relay_key","relay_mode","show_others","host_fights","join_fights","fight_handoff","group_bosses","group_boss_replays","group_boss_higgs","group_boss_cliff","group_boss_higgs_unit_rva","group_boss_cliff_unit_rva","player_id","share_story_orders","share_rewards","story_resync","story_key","share_environment","share_enemies","share_enemy_positions","enemy_position_pull","enemy_position_goal","share_orders","share_order_units","share_order_load","share_roads","group_footpaths","share_saved_structures","body_rep_guard","body_update_link","passenger_key","partner_poses","partner_animation","partner_cart","record_animation","join_move","carry_visual","partner","partner_gear","others_gear","others_carry","others_weapon","partner_marker","partner_vehicle","partner_likes","partner_tag","help_page","server_info","chat","server_world","player_hud","player_map","group_markers","free_build","notices","online_server","strand_notices","strand_token","lost_cargo_notices","build_received","build_social","group_signs","group_cargo","others_vehicles","rider_pose","vehicle_push","others_carts","others_death_pose","group_enemies","group_enemy_positions","group_replays","group_roads","group_pings","group_ziplines","group_signals","group_shout","group_rescue","group_pull_free","offer_strand","peer_slot","role","peer","nickname","provider","session","logging","required","impairment","link","fault","discovery","discovery_sha256","discovery_hz","discovery_max_mib","discovery_animation_slots","discovery_player_rva","discovery_worldnode_rva","discovery_controller_rva","discovery_animation_rva","discovery_vehicle_rva","discovery_bb_rva","discovery_velocity_rva","discovery_angular_velocity_rva","self_tick","game_thread","puppet_probe","virtual_pad","auto_continue","presence_log_max_mib","max_log_mb","bind","progress_mismatch","join_at_host","partner_shout","partner_shout_voice","partner_scan","partner_vitals","others","route","route_record_key","route_together","test_mode","test_fast_timers","body_detail_metres","body_hide_metres","group_handover","handover_key","group_load","player_stats","travel","spectate","group_voidouts","group_carry","player_colours","gestures","group_scan","parked_vehicles","group_together","group_roster","jobs","job","job_mode","job_actions","job_saves","job_arena_fallback","job_arena_bosses","job_arena_preload_metres","job_token","strandbox","strandbox_key","job_board_key","hostile","hostile_key","lab_godmode","mule_actor_pool","spawn_preload","spawn_pool","spawn_boss_pool"}.count(kv.first)) throw std::runtime_error("unknown config key: "+kv.first);
     auto text=[&](const char* k){if(!strings.count(k)) throw std::runtime_error(std::string("missing/string expected: ")+k);return values.at(k);};
     auto number=[&](const char* k){auto v=values[k];if(strings.count(k)||v.empty()||v.size()>15||v.find_first_not_of("0123456789")!=std::string::npos||(v.size()>1&&v[0]=='0')) throw std::runtime_error(std::string("invalid integer: ")+k);return std::stoull(v);};
     auto boolean=[&](const char* k,bool d){if(!values.count(k)) return d;auto v=values[k];if(strings.count(k)||(v!="true"&&v!="false")) throw std::runtime_error("boolean expected");return v=="true";};
@@ -46,6 +46,16 @@ Config parseConfig(const std::string& s) {
     // over the two-player session (it would silently do nothing).
     Config c;c.group=!values.count("peer");
     auto slot=number("slot"),peer=c.group?(number("slot")?0ull:1ull):number("peer_slot");if(slot>=16||peer>=16||slot==peer) throw std::runtime_error("distinct slots 0..15 required");c.slot=slot;c.peerSlot=peer;
+    // The partner link's UDP ports: slot-derived (49000 + slot, ds::portForSlot) unless named, for any port 1024..65535.
+    for(auto key:{"udp_port","peer_udp_port"})if(values.count(key)){
+        if(c.group)throw std::runtime_error(std::string(key)+" requires peer (a partner)");
+        auto v=number(key);
+#ifndef MUTANT_CONFIG_UDP_PORT
+        if(v<1024||v>65535)throw std::runtime_error(std::string(key)+" must be 1024..65535");
+#endif
+        (std::string(key)=="udp_port"?c.udpPort:c.peerUdpPort)=unsigned(v);
+    }
+    if((c.udpPort!=0)!=(c.peerUdpPort!=0))throw std::runtime_error("udp_port and peer_udp_port go together");
     c.session=number("session");if(!c.session) throw std::runtime_error("nonzero session required");
     if(values.count("role"))c.role=text("role");
     if(!c.group)c.peer=text("peer");
@@ -497,6 +507,10 @@ Config parseConfig(const std::string& s) {
 #ifndef MUTANT_CONFIG_LAB_GODMODE
     if(c.labGodmode&&!c.puppetProbe)throw std::runtime_error("lab_godmode requires puppet_probe (lab only)");
 #endif
+#if defined(COOP_RELEASE) && !defined(MUTANT_CONFIG_GODMODE_RELEASE)
+    // The launcher sets puppet_probe in every config, so puppet_probe alone does not keep a player out of god mode.
+    if(c.labGodmode)throw std::runtime_error("lab_godmode is refused in release builds (lab only)");
+#endif
     c.groupRescue=boolean("group_rescue",false);
 #ifndef MUTANT_CONFIG_GROUP_RESCUE
     if(c.groupRescue&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
@@ -574,11 +588,7 @@ Config parseConfig(const std::string& s) {
     if(values.count("others_carry")){
         auto n=number("others_carry");
 #ifndef MUTANT_CONFIG_OTHERS_SHOW
-#ifdef COOP_RELEASE
-        if(n>OthersCarryMax)throw std::runtime_error("others_carry must be 0..8");
-#else
-        if(n>OthersCarryLabMax)throw std::runtime_error("others_carry must be 0..32 (0..8 in a release build)");
-#endif
+        if(n>OthersCarryMax)throw std::runtime_error("others_carry must be 0..32");
         if(n&&!c.othersGear)throw std::runtime_error("others_carry requires others_gear (the cases hang on the copy of the backpack)");
 #endif
         c.othersCarry=unsigned(n);
@@ -586,7 +596,7 @@ Config parseConfig(const std::string& s) {
 #ifndef MUTANT_CONFIG_OTHERS_SHOW
     if(c.othersGear&&(!c.others||c.provider!="game"))throw std::runtime_error("others_gear requires others and the game provider");
 #endif
-    // A weapon on other players' bodies (gear.h, planFor): lab only, with their gear.
+    // A weapon on other players' bodies (gear.h, planFor): with their gear.
     if(values.count("others_weapon")){
         auto w=text("others_weapon");
         if(w=="hand")w="HLP_R_Hand";   // gear.h: MaxHelper 63, WeaponHolster "holster"
@@ -594,9 +604,6 @@ Config parseConfig(const std::string& s) {
         if(!w.empty()&&w!="holster"&&!helper)throw std::runtime_error("others_weapon is \"hand\", \"holster\" or a helper name HLP_...");
 #ifndef MUTANT_CONFIG_OTHERS_WEAPON
         if(!w.empty()&&!c.othersGear)throw std::runtime_error("others_weapon requires others_gear (the weapon is one of the copies on the body)");
-#endif
-#if defined(COOP_RELEASE) && !defined(MUTANT_CONFIG_WEAPON_RELEASE)
-        if(!w.empty())throw std::runtime_error("others_weapon is refused in release builds (lab only)");
 #endif
         c.othersWeapon=w;
     }

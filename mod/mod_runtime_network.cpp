@@ -456,7 +456,10 @@ namespace mod_runtime {
         if(config.group)note("NET no partner (group play): the direct socket is not opened\n");
         else {
         socket=::socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);if(socket==INVALID_SOCKET) throw std::runtime_error("UDP socket failed");
-        peer.sin_family=AF_INET;peer.sin_port=htons(ds::portForSlot(config.peerSlot));peer.sin_addr.s_addr=htonl(config.peerAddress);
+        // The ports: the slots' (49000 + slot) unless the config names them (udp_port, peer_udp_port).
+        auto localPort=[&]{return config.udpPort?uint16_t(config.udpPort):ds::portForSlot(config.slot);};
+        auto peerPort=[&]{return config.peerUdpPort?uint16_t(config.peerUdpPort):ds::portForSlot(config.peerSlot);};
+        peer.sin_family=AF_INET;peer.sin_port=htons(peerPort());peer.sin_addr.s_addr=htonl(config.peerAddress);
         // Local address: loopback for a loopback peer; otherwise the configured bind address, or the address of the
         // interface that routes to the peer (a connected UDP socket's name; nothing is sent). Never all interfaces.
         uint32_t localAddress=(config.peerAddress>>24)==127?(config.bindAddress?config.bindAddress:0x7f000001):config.bindAddress;
@@ -478,10 +481,10 @@ namespace mod_runtime {
             if(!ok||!route.sin_addr.s_addr) throw std::runtime_error("no local address routes to the peer");
             localAddress=ntohl(route.sin_addr.s_addr);
         }
-        sockaddr_in local{};local.sin_family=AF_INET;local.sin_port=htons(ds::portForSlot(config.slot));local.sin_addr.s_addr=htonl(localAddress);
+        sockaddr_in local{};local.sin_family=AF_INET;local.sin_port=htons(localPort());local.sin_addr.s_addr=htonl(localAddress);
         if(bind(socket,reinterpret_cast<sockaddr*>(&local),sizeof(local))) throw std::runtime_error("slot UDP bind failed (busy?)");
         {std::ostringstream o;o<<"NET local "<<(localAddress>>24)<<'.'<<((localAddress>>16)&255)<<'.'<<((localAddress>>8)&255)<<'.'<<(localAddress&255)
-                              <<':'<<ds::portForSlot(config.slot)<<" peer "<<config.peer<<':'<<ds::portForSlot(config.peerSlot)<<"\n";
+                              <<':'<<localPort()<<" peer "<<config.peer<<':'<<peerPort()<<"\n";
          if(config.link!="none")o<<"LINK stand-in "<<config.link<<": loss "<<linkProfile.lossPerMille/10.0<<" %, delay "<<linkProfile.delayMinMs<<".."<<linkProfile.delayMinMs+linkProfile.delaySpanMs-1<<" ms on every received packet\n";
          note(o.str().c_str());}
 #ifdef _WIN32
@@ -540,22 +543,7 @@ namespace mod_runtime {
     void Runtime::tickBody() {
         if(commandWaiting(bodyCommand)) {
             auto command=takeCommand(bodyCommand,"body");auto stamp=" "+mod::runStamp()+"\n";
-            if(command=="create"+stamp) {
-#ifndef MOD_BODY_CREATE_EXPERIMENT
-                // Live 2026-11-07 the creator call never returned and froze the mod (game_offsets.md); refused by default.
-                note("BODY refused: the direct creator route froze the mod live (build with MOD_BODY_CREATE_EXPERIMENT to retry)\n");
-                return;
-#endif
-                auto anchor=anchorNow();
-                auto twinEntity=anchor.entity?mod::puppet::findDouble(*sampler,anchor.entity,sampler->base+0x3d198e8,sampler->base+0x3d7de48):0;
-                if(!anchor.entity||!anchor.pose.available||!twinEntity)note("BODY refused: no porter or no double\n");
-                else {
-                    auto t=mod::puppet::transform(anchor.pose);double rx=t.rotation[0],ry=t.rotation[1],l=std::hypot(rx,ry);
-                    if(l>.5){t.position[0]+=3*rx/l;t.position[1]+=3*ry/l;}
-                    std::array<uint64_t,2> id{mod::nowUs()^0x436f6f70426f6479ULL,std::hash<std::string>{}(mod::runStamp())|1};
-                    body->create(twinEntity,t,id);
-                }
-            } else if(command=="remove"+stamp)body->remove();
+            if(command=="remove"+stamp)body->remove();
             else note("BODY ignored command for another process\n");
         }
         body->tick();

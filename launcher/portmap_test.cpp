@@ -284,12 +284,12 @@ static void silence() {
     struct NoGateway : Router {uint32_t gateway() override {return 0;}} none;none.upnp=true;auto u=open(none,{49100},Lease,nullptr);CHECK(u.ok&&none.udpSent==0);
     // A gateway that is not a home address is never sent to.
     struct Far : Router {uint32_t gateway() override {return PublicIp;}} far;far.pmp=true;CHECK(!open(far,{49100},Lease,nullptr).ok&&far.udpSent==0);
-    // Only the group's server ports.
+    // Only unprivileged ports (1024..65535).
     Router r;r.pmp=r.pcp=r.upnp=true;
-    for(auto bad:{std::vector<unsigned>{},std::vector<unsigned>{22},std::vector<unsigned>{80,49100},std::vector<unsigned>{49115},std::vector<unsigned>{49099},std::vector<unsigned>{3389}}) {
+    for(auto bad:{std::vector<unsigned>{},std::vector<unsigned>{22},std::vector<unsigned>{80,49100},std::vector<unsigned>{1023},std::vector<unsigned>{65536},std::vector<unsigned>{0}}) {
         auto x=open(r,bad,Lease,nullptr);CHECK(!x.ok&&r.table.empty()&&r.udpSent==0&&r.httpSent==0&&r.ssdpSent==0);
     }
-    CHECK(allowedPorts({49100})&&allowedPorts({49114})&&!allowedPorts({49115}));
+    CHECK(allowedPorts({49100})&&allowedPorts({49114})&&allowedPorts({49115})&&allowedPorts({1024})&&allowedPorts({65535})&&!allowedPorts({1023})&&!allowedPorts({65536}));
 }
 
 static void state() {

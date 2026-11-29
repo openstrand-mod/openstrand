@@ -50,8 +50,9 @@ Two-player lobbies are legacy; new development targets group play on an OpenStra
   - A 16-byte `DSL1` launcher exchange negotiates the session, observed peer address, readiness and acknowledged Start;
     it is not a game-protocol packet and never contacts the publisher's service.
 - **Ports and two-player `mod.json` (`core.cpp`):**
-  - Mod ports are `49000 + slot`. Host selects `49000`–`49014`; guest uses the next port with opposite host/client
-    slots. Both configs share the nonzero 32-bit invite secret as `session` and list the peer's numeric IPv4 address in
+  - Mod ports are `49000 + slot` by default. The host selects any port `1024`–`65435` (`--port`, Settings; default `49000`);
+    the guest uses the next port with opposite host/client slots. A host port outside `49000`–`49014` is given to the mod as
+    `udp_port` and `peer_udp_port` (slots 0 and 1). The upper bound keeps the server port (host port + 100) valid. Both configs share the nonzero 32-bit invite secret as `session` and list the peer's numeric IPv4 address in
     `COOP_NETWORK_PEERS`.
   - Generated keys (`launcher/core.cpp` `config`): `role` (`host` or `client`), `peer`, `slot`, `peer_slot`,
     `nickname`, `provider: "game"`, `session`, `required: true`, `logging: true`, `game_thread`, `puppet_probe`,
@@ -79,7 +80,7 @@ When **Settings** → **Shared world** is enabled (off by default; `--shared-wor
 starts `openstrand-server.exe` beside the launcher for the two-player session ([group-server.md](../hosting/group-server.md)):
 
 - The host's setting travels in the lobby packets and overrides the guest's (both launchers must match version).
-- Listens on TCP `49100 + slot` (`49100` for UDP `49000`), bound to loopback if both games are on one PC and `0.0.0.0`
+- Listens on TCP the host port + 100 (`49100` for UDP `49000`), bound to loopback if both games are on one PC and `0.0.0.0`
   otherwise, with path prefix `w<secret>`. The host's Windows Firewall must allow `openstrand-server.exe` on that port.
 - Host signs in at `127.0.0.1`, guest at the host's IP; same-PC runs append `/k/host` and `/k/guest` to distinguish
   accounts under one Steam login.
@@ -97,8 +98,8 @@ server) and every game connects to that server alone.
   `friends`, `solo` or `public`; see [server-rules.md](../hosting/server-rules.md)).
   1. Generates `group_secret` once (random nonzero 32-bit integer in `launcher.ini`; delete the line to rotate).
   2. Starts `openstrand-server.exe` before writing `mod.json`: `--port P --bind 0.0.0.0 --prefix wKEY --data world\world.json
-     --idle-exit 21600 --policy RULES --relay-port P --relay-key wKEY --owner HOSTKEY`, where `P = 49100 + slot`
-     (`49100`–`49114`, TCP and UDP). `--policy` sets rules for a new world only; existing worlds retain their saved
+     --idle-exit 21600 --policy RULES --relay-port P --relay-key wKEY --owner HOSTKEY`, where `P` is the host port + 100
+     (`49100` by default; TCP and UDP). `--policy` sets rules for a new world only; existing worlds retain their saved
      policy (the owner changes it with `openstrand-server policy` while the server is stopped). An already-running server stays
      running and the duplicate start exits. The server exits after 6 hours idle. Windows Firewall must allow
      `openstrand-server.exe` on `P` TCP and UDP (the launcher does not check or modify server firewall rules).
@@ -119,7 +120,7 @@ server) and every game connects to that server alone.
 ### Group invite (`DSG-`), player ID and player keys
 
 - **`DSG-` invite:** reuses the CRC-checked Crockford base32 v1 payload of `DS-`, encoding `group_secret`, server port
-  `P` (`49100`–`49114`) and LAN/Tailscale routes. Older launchers without `DSG` support treat it as a hostname and fail
+  `P` (`1024`–`65535`; an older launcher accepts only `49100`–`49114`) and LAN/Tailscale routes. Older launchers without `DSG` support treat it as a hostname and fail
   without joining a lobby. Whoever has the invite can join: it is the only secret, and it travels unencrypted.
 - **`player_id` (`launcher.ini`):** generated once from 49 random bits of the OS RNG (`1` to `562949953421312`, fitting
   the 15-digit limit of `mod.json`). Never derived from the Steam ID. On keyed servers, `player_id` is replaced by the
@@ -230,7 +231,7 @@ all** / **Remove all** with `stay` vs `go` explanation and non-ban notice), **Wa
 selected** / **Reject selected**, skipping items awaiting builder confirmation), and **Rules** (live per-key edits and
 preset reset; applies to subsequent uploads).
 
-Headless test flags (all require `--dev-direct`; exit `0` on success, `3` on refusal with no dialog):
+Headless test flags (all imply `--dev-direct` or go with it; exit `0` on success, `3` on refusal with no dialog):
 
 - **Owner calls (no `--dev-start`; targets local server on `--port` with `--dev-session N` or kept `group_secret`):**
   one of `--owner-list`, `--owner-member PLAYER yes|no`, `--owner-remove PLAYER`, `--owner-accept OBJECT`,
@@ -430,8 +431,7 @@ One-copy check against the stand-in partner:
 ```
 
 - `--dev-direct` is the only path that calls `CreateProcess` directly (still hashes `ds.exe`, requires matching mod,
-  forces `COOP_NETWORK_POLICY=enforce`, sets peer allowlist/role/ports/session, rejects data folders inside real user
-  folders, performs no Steam emulation). Custom `--data-dir` requires `--dev-direct`.
+  forces `COOP_NETWORK_POLICY=enforce`, sets peer allowlist/role/ports/session, performs no Steam emulation). `--data-dir` and `--dev-start` imply `--dev-direct`.
 - Additional flags: `--dev-client` (client role), `--dev-take-save FILE` (installs `FILE` as a lobby save transfer),
   `--prepare-only` (writes/validates config and exits without starting the game).
 - **Expected signals:** proxy `READY` and `MOD_STARTED`, then mod `POSE available` after continuing a save, and

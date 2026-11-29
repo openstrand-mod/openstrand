@@ -42,7 +42,7 @@ Replace `203.0.113.7` with your server's IPv4 address. A host alias from `~/.ssh
 Send the group invite to players privately: anyone with it can join. Re-running `deploy.sh` updates the server binary
 while preserving the world file, group key and owner key.
 
-Options passed through to `install.sh`: `--port 49100..49114`, `--name TEXT` (world display name, up to 12 letters,
+Options passed through to `install.sh`: `--port 1024..65535`, `--name TEXT` (world display name, up to 12 letters,
 default `Alpha`), `--ssh-port N`, `--fail2ban yes`.
 
 ## What install.sh configures
@@ -101,8 +101,8 @@ players. To share builds from everyone without review:
 deploy/vps/admin.sh root@203.0.113.7 policy-set build=everyone accept_offers=auto
 ```
 
-Ports are restricted to `49100..49114` (TCP and UDP on the same number) because the launcher's `DSG-` group invite
-encodes only that range.
+Any port `1024..65535` works (TCP and UDP on the same number). The `DSG-` group invite carries it. A launcher from an earlier
+release joins only `49100..49114`.
 
 ## Running openstrand-server by hand
 
@@ -113,7 +113,7 @@ server. Whenever `openstrand-server` listens on a public address:
 - Use `--policy public` and pass `--policy-set identity=keys` at every start, so players authenticate with Ed25519
   player keys instead of unverified Steam tickets or URL names.
 - Generate the owner key on the server (`openstrand-server keygen`) and pass its public half to `--owner`.
-- Use a port in `49100..49114` (the same port for TCP and UDP) if players join with a `DSG-...` group invite.
+- Use the same port for TCP and UDP (`1024..65535`; older launchers join only `49100..49114`) if players join with a `DSG-...` group invite.
 
 ## Limits per address
 

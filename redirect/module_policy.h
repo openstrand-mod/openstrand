@@ -16,14 +16,16 @@ struct ModulePolicy {
     // The player's %LOCALAPPDATA%: Discord's in-game overlay and clips put their hook there, and Discord injects it into a
     // running game, so it is only seen once it is loaded. Empty admits nothing.
     std::wstring local_app_data=L"";
+    // %ProgramFiles% and %ProgramFiles(x86)%: where the capture and overlay programs (OBS, RivaTuner) install their hooks.
+    // Empty admits nothing.
+    std::wstring program_files=L"", program_files_x86=L"";
     // Exact module paths the player has added for this copy (`extra-modules.txt` in the copy's data folder): software
     // Windows loads into every process, such as a third-party input method. Canonical; matched whole, never as a folder.
     std::vector<std::wstring> extra={};
 };
 // The player's list: one full path of a .dll per line; blank lines and lines starting with # are skipped. False (the
 // proxy then refuses to start) for anything else: a relative path, a folder, a wildcard, a path that is not plain
-// ASCII, more than MaxExtraModules entries.
-constexpr size_t MaxExtraModules=32;
+// ASCII. The number of entries is not limited (the proxy reads at most 16 KiB of the file).
 bool parse_module_extra(const std::string& text,std::vector<std::wstring>& out);
 // Evidence means an absolute long path opened without reparse ancestors, whose
 // final DOS path equals its lexical path. Hard links are permitted for DLL reads.

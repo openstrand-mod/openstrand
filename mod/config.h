@@ -5,8 +5,7 @@
 #include <cstdint>
 namespace mod {
 constexpr unsigned OthersMax=32;   // others.h MaxOthers
-constexpr unsigned OthersCarryMax=8;       // others_carry in a release build
-constexpr unsigned OthersCarryLabMax=32;   // others_carry elsewhere (others.h MaxCarriers): a crowd of stand-ins in the lab
+constexpr unsigned OthersCarryMax=32;      // others_carry (others.h MaxCarriers)
 constexpr unsigned BodyMetresMax=10000;   // bodylod.h MetresMax
 // Test mode for alpha testers (testmode.h, README "Test mode"): the config's one nested object,
 // "test_mode":{"materials":85,"stamina":true,"blood":true,"battery":true}. Absent: off. Present (even {}): on, every
@@ -20,6 +19,7 @@ bool testKeyRefused(unsigned vk);
 struct Config {
     bool playerColours=false;
     unsigned slot=0, peerSlot=1;
+    unsigned udpPort=0, peerUdpPort=0;   // the partner link's UDP ports (udp_port, peer_udp_port); 0: 49000 + slot
     std::string role="none", progressMismatch="warn", joinMove="log", peer, nickname, provider, fault="none", bind;   // bind: local IPv4 for a non-loopback peer (empty = the route's)
     uint32_t peerAddress=0x7f000001, bindAddress=0;                       // host byte order; 0 = choose the route's local address
     uint64_t session=0;

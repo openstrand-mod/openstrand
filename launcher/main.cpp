@@ -1447,7 +1447,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==Name&&event==EN_CHANGE){player=text(child(Name));saveSettings();}
             if(id==GamePath&&event==EN_CHANGE){gameFolder=text(child(GamePath));saveSettings();}
             if(id==OthersDrawn&&event==EN_CHANGE){auto v=utf8(text(child(OthersDrawn)));if(!v.empty()&&v.size()<=2&&v.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(v));if(n<=32){othersDrawn=n;saveSettings();}}}
-            if(id==Port&&event==EN_CHANGE){auto v=utf8(text(child(Port)));if(!v.empty()&&v.find_first_not_of("0123456789")==std::string::npos&&v.size()==5){auto p=std::stoul(v);if(p>=49000&&p<=49014){port=unsigned(p);saveSettings();}}}
+            if(id==Port&&event==EN_CHANGE){auto v=utf8(text(child(Port)));if(!v.empty()&&v.find_first_not_of("0123456789")==std::string::npos&&v.size()>=4&&v.size()<=5){auto p=std::stoul(v);if(p>=launcher::MinHostPort&&p<=launcher::MaxHostPort){port=unsigned(p);saveSettings();}}}
             if(id==GroupPolicy&&event==CBN_SELCHANGE){auto i=SendMessageW(child(GroupPolicy),CB_GETCURSEL,0,0);if(i>=0&&i<3){groupPolicy=PolicyNames[i];saveSettings();}}
             if(id==VoiceMode&&event==CBN_SELCHANGE){auto i=SendMessageW(child(VoiceMode),CB_GETCURSEL,0,0);
                 voiceSettings.mode=i==1?ds::voice::Mode::PushToTalk:i==2?ds::voice::Mode::Activity:ds::voice::Mode::Off;
@@ -1569,7 +1569,7 @@ void buildControls(){
     unsigned selectedColour=0;for(size_t i=0;i<world::colours::Palette.size();++i){auto name=world::colours::Palette[i].name;SendMessageW(child(YourColour),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(name).c_str()));if(yourColour==name)selectedColour=unsigned(i+1);}
     SendMessageW(child(YourColour),CB_SETCURSEL,selectedColour,0);
     label(PageSettings,225,L"Other players drawn as full bodies (0..32; more costs frame rate)");control(PageSettings,OthersDrawn,L"EDIT",std::to_wstring(othersDrawn).c_str(),ES_NUMBER|ES_AUTOHSCROLL);
-    label(PageSettings,221,L"Network / host UDP port (49000..49014)");control(PageSettings,Port,L"EDIT",std::to_wstring(port).c_str(),ES_NUMBER|ES_AUTOHSCROLL);
+    label(PageSettings,221,L"Network / host UDP port (1024..65435, default 49000)");control(PageSettings,Port,L"EDIT",std::to_wstring(port).c_str(),ES_NUMBER|ES_AUTOHSCROLL);
     control(PageSettings,Lan,L"BUTTON",L"Find games on my network",BS_AUTOCHECKBOX);control(PageSettings,Tailscale,L"BUTTON",L"Find friends on Tailscale",BS_AUTOCHECKBOX);control(PageSettings,Privacy,L"BUTTON",L"Invite only (host decides)",BS_AUTOCHECKBOX);control(PageSettings,World,L"BUTTON",L"Shared world (experimental; the host decides): each other's ladders and cairns through the game's own online layer",BS_AUTOCHECKBOX);
     SendMessageW(child(Lan),BM_SETCHECK,lan?BST_CHECKED:BST_UNCHECKED,0);SendMessageW(child(Tailscale),BM_SETCHECK,tailscale?BST_CHECKED:BST_UNCHECKED,0);SendMessageW(child(Privacy),BM_SETCHECK,privacy?BST_CHECKED:BST_UNCHECKED,0);SendMessageW(child(World),BM_SETCHECK,sharedWorld?BST_CHECKED:BST_UNCHECKED,0);
     control(PageSettings,GroupHost,L"BUTTON",L"Group server (experimental): Host a game starts a server for many players, each in their own save, instead of a two-player lobby",BS_AUTOCHECKBOX);SendMessageW(child(GroupHost),BM_SETCHECK,groupHost?BST_CHECKED:BST_UNCHECKED,0);
@@ -1636,7 +1636,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         auto read=[&](const wchar_t* key,const wchar_t* fallback){wchar_t b[32768];GetPrivateProfileStringW(L"launcher",key,fallback,b,32768,settingsFile.c_str());return std::wstring(b);};
         player=read(L"name",L"Porter");gameFolder=read(L"game",steamGame().c_str());
         choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>3)choice=0;
-        port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<49000||port>49014)port=49000;
+        port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<launcher::MinHostPort||port>launcher::MaxHostPort)port=49000;
         lan=GetPrivateProfileIntW(L"launcher",L"lan",1,settingsFile.c_str());tailscale=GetPrivateProfileIntW(L"launcher",L"tailscale",1,settingsFile.c_str());privacy=GetPrivateProfileIntW(L"launcher",L"privacy",0,settingsFile.c_str());sharedWorld=GetPrivateProfileIntW(L"launcher",L"world",0,settingsFile.c_str())!=0;groupHost=GetPrivateProfileIntW(L"launcher",L"group",0,settingsFile.c_str())!=0;
         buildReceived=GetPrivateProfileIntW(L"launcher",L"build_received",1,settingsFile.c_str())!=0;   // on unless turned off
         {wchar_t name[32];GetPrivateProfileStringW(L"launcher",L"your_colour",L"auto",name,32,settingsFile.c_str());try{world::colours::preference(utf8(name));yourColour=utf8(name);}catch(const std::exception&){yourColour="auto";}}
@@ -1694,7 +1694,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             else if(a==L"--owner-preset"){ownerKind("policy");ownerAction.preset=utf8(value());}
             else if(a==L"--owner-set"){ownerKind("policy");ownerAction.sets.push_back(utf8(value()));}
             else if(a==L"--owner-report")ownerReport=utf8(value());
-            else if(a==L"--port"){auto raw=utf8(value());if(raw.size()!=5||raw.find_first_not_of("0123456789")!=std::string::npos)throw std::runtime_error("Host port must be 49000..49014.");auto v=std::stoul(raw);if(v<49000||v>49014)throw std::runtime_error("Host port must be 49000..49014.");port=unsigned(v);}
+            else if(a==L"--port"){auto raw=utf8(value());if(raw.size()<4||raw.size()>5||raw.find_first_not_of("0123456789")!=std::string::npos)throw std::runtime_error("Host port must be 1024..65435.");auto v=std::stoul(raw);if(v<launcher::MinHostPort||v>launcher::MaxHostPort)throw std::runtime_error("Host port must be 1024..65435.");port=unsigned(v);}
             else if(a.rfind(L"openstrand://",0)==0||a.rfind(L"deathstranding-coop://",0)==0){pasted=utf8(a);choice=1;}   // and the earlier name's links
             else throw std::runtime_error("Unknown launcher option.");
         }LocalFree(argv);
@@ -1702,8 +1702,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         if(groupMode==1){groupHost=true;choice=0;}
         if(groupMode==2){pasted=groupTarget;choice=1;}
         auto defaultData=known(FOLDERID_LocalAppData)/install::DataFolder;
-        if(!options.direct&&!equalPath(options.data,defaultData))throw std::runtime_error("Custom data folders require --dev-direct.");
-        if(devStart&&!options.direct)throw std::runtime_error("--dev-start requires --dev-direct.");
+        if(!equalPath(options.data,defaultData)||devStart)options.direct=true;   // --data-dir and --dev-start imply --dev-direct
         if((!given.offerBuilds.empty()||!given.offerOld.empty()||!strandReport.empty())&&!(devStart&&groupMode==2))throw std::runtime_error("--strand-builds, --strand-old and --strand-policy go with --dev-direct --dev-start --group-join.");
         if(policyGiven&&!(devStart&&groupMode==1))throw std::runtime_error("--group-policy goes with --dev-direct --dev-start --group-host.");
         if((!ownerAction.kind.empty()||!ownerReport.empty())&&ownerError.empty()&&(!options.direct||devStart||groupMode||ownerAction.kind.empty()||ownerReport.empty()))

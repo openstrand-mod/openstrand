@@ -19,7 +19,7 @@ When **Settings** → **Open my router's port while hosting (UPnP, NAT-PMP)** is
 
 1. A background job looks for a router that maps ports: PCP and NAT-PMP at the default gateway, then UPnP IGD over SSDP.
    The launcher window never waits for the network.
-2. The server's port (`49100 + slot`, see [`worldPort`](../../../launcher/core.h)) is mapped for TCP and for UDP, to the
+2. The server's port (the host port + 100 (`49100` by default), see [`worldPort`](../../../launcher/core.h)) is mapped for TCP and for UDP, to the
    same external number, to this PC's address on the way to the router.
 3. The launcher tells the player which method worked and the router's internet address, and adds that address to the
    group invite as a last route (kind internet). The LAN and Tailscale routes stay first, so a friend in the same home
@@ -66,7 +66,7 @@ A launcher started for a lab copy (`--dev-direct`) or with `--prepare-only` neve
 - **State file:** before the first mapping the launcher writes `portmap.state` in its data folder: method, router, this PC's
   address, control address, port and the PCP nonce. It is removed when the mapping is removed. At the next start the
   launcher removes what the file names, then the file; a file that does not parse (router not on the home network, port
-  outside `49100..49114`) is deleted and nothing is sent.
+  outside `1024..65535`) is deleted and nothing is sent.
 - The server process is not stopped by closing the launcher (it exits after six idle hours, see
   [group-server.md](../../hosting/group-server.md#hosting-from-the-launcher)); after the mapping is removed, only players
   who reach it by LAN, VPN or a manual forward still can.
@@ -82,7 +82,7 @@ diagnostic log records the method and the result, never an address.
 
 ## Limits
 
-- Only the group server's port range `49100..49114` can be mapped; the core refuses any other port.
+- Only ports `1024..65535` (at most 15 at once) can be mapped; the core refuses any other port.
 - IPv4 only. A router with IPv6 firewall pinholes (PCP, UPnP `WANIPv6FirewallControl`) is not used.
 - A double NAT (a second router behind the provider's, or a mobile hotspot) maps only the first router.
 - Steam friends discovery is a separate feature ([STATUS.md](../../../STATUS.md#steam-friends-discovery)).

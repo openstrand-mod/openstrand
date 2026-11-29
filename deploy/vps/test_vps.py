@@ -103,6 +103,14 @@ def main():
         bad = d / 'bad.conf'; bad.write_text(conf.read_text().replace('COOP_NAME=Alpha', 'COOP_NAME=Al pha --trace /x'))
         refused = subprocess.run(['sh', str(HERE / 'install.sh'), '--print-unit', '--conf', str(bad)], capture_output=True, text=True)
         check(refused.returncode != 0 and refused.stdout == '', 'a configuration that would add options is refused')
+        # Any port 1024..65535 (the launcher's invite carries it), nothing below or above, nothing written oddly.
+        def unit_for(text, script=HERE / 'install.sh'):
+            c = d / 'port.conf'; c.write_text(conf.read_text().replace(f'COOP_PORT={port}', f'COOP_PORT={text}'))
+            return subprocess.run(['sh', str(script), '--print-unit', '--conf', str(c)], capture_output=True, text=True)
+        check(all(unit_for(p).returncode == 0 for p in ('1024', '49115', '65535')), 'the ports 1024, 49115 and 65535 are taken')
+        check(all(unit_for(p).returncode != 0 for p in ('1023', '65536', '0', '01024', '12x4', '')), 'a port below 1024, above 65535 or oddly written is refused')
+        loose = d / 'install-loose.sh'; loose.write_text((HERE / 'install.sh').read_text().replace('"$port" -ge 1024 ] && [ "$port" -le 65535 ] || die "COOP_PORT', 'true ] && [ true ] || die "COOP_PORT'))
+        check(unit_for('1023', loose).returncode == 0, 'the loosened script takes 1023, so the refusal above is its range check')
         # systemd's own reading of the unit, where systemd-analyze is installed (the installed paths replaced by this test's).
         if shutil.which('systemd-analyze'):
             u = d / 'openstrand-server.service'
@@ -136,6 +144,10 @@ def main():
             code = subprocess.run([invite_tool, str(group), str(port), '203.0.113.7'], capture_output=True, text=True).stdout.strip()
             read = subprocess.run([invite_tool, '--read', code], capture_output=True, text=True).stdout.strip()
             check(code.startswith('DSG-') and read == f'key {group} port {port} route 3:203.0.113.7', f'the invite reads back ({code}: {read})')
+            for p, ok in ((1024, True), (65535, True), (1023, False), (65536, False)):
+                made = subprocess.run([invite_tool, str(group), str(p), '203.0.113.7'], capture_output=True, text=True)
+                check((made.returncode == 0 and subprocess.run([invite_tool, '--read', made.stdout.strip()], capture_output=True, text=True).stdout.strip() == f'key {group} port {p} route 3:203.0.113.7') if ok else made.returncode == 2 and made.stdout == '',
+                      f'an invite for port {p} is {"made and read back" if ok else "refused"}')
             check(subprocess.run([invite_tool, str(group), str(port), '10.11.12.13'], capture_output=True).returncode == 2,
                   'an invite with a home (private) address is refused')
             # A sign-in by name (or a Steam ticket) is refused; a launcher's ticket signs in.

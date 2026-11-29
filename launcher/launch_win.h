@@ -77,10 +77,6 @@ inline release_startup::Values launchValues(const LaunchOptions& o,const Session
     put("COOP_REDIRECT_STEAM",steamRoot());
     put("COOP_REAL_LOCAL",known(FOLDERID_LocalAppData));put("COOP_REAL_ROAMING",known(FOLDERID_RoamingAppData));put("COOP_REAL_DOCUMENTS",known(FOLDERID_Documents));put("COOP_REAL_SAVEDGAMES",known(FOLDERID_SavedGames));
     v["COOP_MODULE_POLICY"]="allowlist";v["COOP_NETWORK_POLICY"]="enforce";v["COOP_NETWORK_PEERS"]=networkPeers(s);   // the partner, or in group play the server
-    if(o.direct)for(auto key:{"COOP_REAL_LOCAL","COOP_REAL_ROAMING","COOP_REAL_DOCUMENTS","COOP_REAL_SAVEDGAMES"}) {
-        auto instance=redirect::canonical(wtext(v.at("COOP_REDIRECT_INSTANCE"))),real=redirect::canonical(wtext(v.at(key)));
-        if(redirect::within(instance,real))throw std::runtime_error("Lab/direct copies need --data-dir outside the real user folders. The LocalAppData layout is reserved for release tickets.");
-    }
     return v;
 }
 // `ready`: called after the group's server is started (when this launcher starts one) and before the game's config is

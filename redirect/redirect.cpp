@@ -1057,6 +1057,7 @@ HINTERNET WINAPI hook_WinHttpConnect(HINTERNET session,LPCWSTR server,INTERNET_P
     return ::WinHttpConnect(session,server,port,reserved);
 }
 }
+static bool release_session=false;   // a player's release session (a ticket), as install_redirect was told; the nested instance is now allowed in every session
 void flush_redirect_log() {flush_counts();player_game_log.Close(true);player_log.Close(true);}
 void install_redirect(void* self,bool releaseSession) {
     {char flag[8]{};auto n=::GetEnvironmentVariableA("COOP_MOD_HOT_RELOAD",flag,sizeof flag);
@@ -1066,7 +1067,8 @@ void install_redirect(void* self,bool releaseSession) {
          hot_reload_enabled=true;
      }}
     own=(HMODULE)self;game_thread_owner=GetCurrentThreadId();
-    policy.allowNestedInstance=releaseSession;
+    release_session=releaseSession;
+    policy.allowNestedInstance=true;   // every session keeps its data folder in the real LocalAppData or beside it; the instance is excluded from the mapping
     policy.instance=env(L"COOP_REDIRECT_INSTANCE");policy.steam=env(L"COOP_REDIRECT_STEAM");
     for(auto pair:std::vector<std::pair<const wchar_t*,const wchar_t*>>{
         {L"COOP_REAL_LOCAL",L"local"},{L"COOP_REAL_ROAMING",L"roaming"},
@@ -1087,7 +1089,7 @@ void install_redirect(void* self,bool releaseSession) {
         }
     }
     if(!safe_tree(policy.instance,true)) fatal("redirect: unsafe instance\n");
-    modules.instance=env(L"COOP_MODULE_INSTANCE");modules.windows=env(L"SystemRoot");modules.steam=policy.steam;modules.local_app_data=env(L"LOCALAPPDATA");
+    modules.instance=env(L"COOP_MODULE_INSTANCE");modules.windows=env(L"SystemRoot");modules.steam=policy.steam;modules.local_app_data=env(L"LOCALAPPDATA");modules.program_files=env(L"ProgramFiles");modules.program_files_x86=env(L"ProgramFiles(x86)");
     {   // The graphics settings: the game writes settings.cfg beside ds.exe, where nothing may be written, so they were lost at
         // every exit. They live in this copy's data; what the player had set without the mod is the starting point.
         wchar_t exe[32768];auto count=GetModuleFileNameW(nullptr,exe,32768);
@@ -1453,7 +1455,7 @@ BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
 #if defined(COOP_PROXY_AVRT) || defined(COOP_RELEASE)
         if(c.testFastTimers)fatal("redirect: test_fast_timers is refused in release/player builds\n");
 #else
-        if(c.testFastTimers&&policy.allowNestedInstance)fatal("redirect: test_fast_timers is refused in release sessions\n");
+        if(c.testFastTimers&&release_session)fatal("redirect: test_fast_timers is refused in release sessions\n");
 #endif
         if(c.gameThread&&(!trace_enabled||net.mode!=redirect::NetMode::enforce))fatal("redirect: game_thread requires observer hooks and enforced networking\n");
         if(c.virtualPad!=pad_enabled)fatal("redirect: COOP_VIRTUAL_PAD and mod virtual_pad must agree\n");

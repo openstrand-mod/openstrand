@@ -218,5 +218,5 @@ To remove OpenStrand from the game folder while keeping your co-op saves and set
 - **Allowing a required third-party DLL (`extra-modules.txt`):** OpenStrand blocks unknown DLL load requests cleanly
   and logs the exact path in a `MODULE_REFUSE` line of the proxy audit log. If you need an input method, screen reader
   or overlay to load into the game, create `extra-modules.txt` in `%LOCALAPPDATA%\OpenStrand\` with one full
-  ASCII path to each `.dll` per line (`#` for comments, up to 32 entries, no folders or wildcards). Listed DLLs remain
+  ASCII path to each `.dll` per line (`#` for comments, no folders or wildcards). Listed DLLs remain
   subject to the network policy.

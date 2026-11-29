@@ -33,13 +33,14 @@ struct Session {
     bool host=true;
     std::string peer="127.0.0.1",name="Porter";
     unsigned port=49000;
+    unsigned serverPort=0;   // group Join: the invite's server port when it is not port + 100 (worldPort); 0: port + 100
     uint32_t secret=1;
     bool solo=false;   // "Play solo": nobody is expected, so the session notices (and their "no partner yet" hint) stay off
     // Opt-in: the game's own online layer (other players' structures, signs, likes) on the group's own server
     // (world/README.md). The host's launcher runs the server; both games get its address as `online_server`.
     bool sharedWorld=false;
     // Group play. `secret` is the group's key (session number, server path and relay key all come from it), `port`
-    // 49000 + the server's slot (its TCP and UDP port is 49100 + slot), `server` the address this game reaches the
+    // the server's port - 100 (its TCP and UDP port is port + 100), `server` the address this game reaches the
     // server at (Join; the host's own game uses loopback) and `playerId` this player's number on the relay.
     Group group=Group::None;
     std::string server="127.0.0.1";
@@ -101,7 +102,7 @@ std::string networkPeers(const Session&);
 // the relay key (the server's secret path element).
 std::string relayAddress(const Session&);
 // A group invite: "DSG-" and the lobby invite's payload, with the group's key as the secret, the server's port
-// (49100..49114, TCP and UDP) and the addresses the host can be reached at, best first. Empty when it cannot be made.
+// (1024..65535, TCP and UDP) and the addresses the host can be reached at, best first. Empty when it cannot be made.
 std::string groupInvite(uint32_t secret,unsigned serverPort,const std::vector<ci_route>& routes);
 // One pasted text (the kit's recogniser): `group` says a group invite (DSG-...), otherwise as coop_recognise for DS.
 int recognise(const std::string& text,cr_result& result,bool& group);
@@ -111,15 +112,17 @@ std::string handlerCode(const std::string& text);
 // Which of a group invite's routes to use: the first one, in the host's order, whose server answered. -1: none.
 int groupRoute(const ci_invite&,const std::vector<bool>& answered);
 // The joiner's session from a group invite and the chosen route (name and player id from `mine`). Throws on an invite
-// that is not a group's (port outside 49100..49114, no such route, no key).
+// that is not a group's (port outside 1024..65535, no such route, no key).
 Session groupJoin(const ci_invite&,int route,Session mine);
-// The shared world's server for a session: its TCP port (49100 + the session's slot), the secret path element both
+// The shared world's server for a session: its TCP port (the session's port + 100), the secret path element both
 // players derive from the session secret, the address a game signs in to (the host's game on loopback, the guest's at
 // the host; on one PC, where both games are the same Steam account, the address names the player), and the server's
 // command line (host only; it listens beyond loopback only when the partner is on another PC). In group play the
 // host's command line also turns the relay on, with the same key, and listens on every address; a joiner on the
 // host's own PC (one Steam account) signs in under a name made from its player id.
 unsigned worldPort(const Session&);
+// A host's UDP port (the default 49000): 1024..65435, so that the group server's port (+ 100) and the guest's (+ 1) are valid too.
+inline constexpr unsigned MinHostPort=1024,MaxHostPort=65435,ServerPortOffset=100;
 unsigned relayPort(const Session&);   // the relay's UDP port: the server's own port, unless the public list says another
 std::string worldPrefix(const Session&);
 std::string worldAddress(const Session&);

@@ -18,6 +18,28 @@ bool discord_hook(const std::wstring& p,const std::wstring& local) {
     for(auto ch:part[5]) if(!((ch>=L'0'&&ch<=L'9')||(ch>=L'a'&&ch<=L'f'))) return false;
     return part[6]==L"discordhook64.dll"||part[6]==L"discord_overlay_sdk_x64.dll";
 }
+// Known overlay and capture hooks, injected into a running game by the program the player runs, by exact file name (the path is
+// canonical, so the case is lower):
+//   OBS Studio and Streamlabs game capture: graphics-hook64.dll (OBS copies it to ProgramData\obs-studio-hook; older installs
+//     load it from <Program Files>\obs-studio\data\obs-plugins\win-capture);
+//   RivaTuner Statistics Server (MSI Afterburner's overlay): rtsshooks64.dll;
+//   Medal.tv clips: medal-hook64.dll, or any medal*.dll in a folder named medal at the top of LocalAppData or ProgramData.
+// Only under ProgramData, Program Files, Program Files (x86) or the player's LocalAppData, and never in a Steam library (Steam is
+// usually under Program Files (x86)): a game folder is somewhere a download can put a file, and the name alone would then be enough.
+// (The game's own folder and the data folder are admitted before this, wholly, as they always were.)
+bool overlay_hook(const ModulePolicy& c,const std::wstring& p,const std::wstring& base) {
+    std::vector<std::wstring> roots;
+    for(auto* r:{&c.program_data,&c.program_files,&c.program_files_x86,&c.local_app_data}) {auto k=canonical(*r);if(!k.empty())roots.push_back(k);}
+    bool under=false;for(auto& r:roots) if(within(p,r)) under=true;
+    if(!under) return false;
+    auto steam=canonical(c.steam);
+    if(!steam.empty()&&within(p,steam+L"\\steamapps")) return false;
+    if(base==L"graphics-hook64.dll" || base==L"rtsshooks64.dll" || base==L"medal-hook64.dll") return true;
+    if(base.size()>9 && base.compare(0,5,L"medal")==0 && base.compare(base.size()-4,4,L".dll")==0) {
+        for(auto* r:{&c.local_app_data,&c.program_data}) {auto k=canonical(*r);if(!k.empty()&&within(p,k+L"\\medal")) return true;}
+    }
+    return false;
+}
 }
 bool module_allowed(const ModulePolicy& c,const std::wstring& raw,bool evidence) {
 #ifdef MUTANT_MODULE_ALL
@@ -68,6 +90,11 @@ bool module_allowed(const ModulePolicy& c,const std::wstring& raw,bool evidence)
 #else
     {auto local=canonical(c.local_app_data);if(!local.empty()&&within(p,local)) return true;}
 #endif
+#ifndef MUTANT_MODULE_OVERLAY
+    if(overlay_hook(c,p,base)) return true;
+#else
+    if(base==L"graphics-hook64.dll"||base==L"rtsshooks64.dll"||base==L"medal-hook64.dll") return true;
+#endif
     // The player's own additions for this copy: the exact file, with the same evidence as every other module.
 #ifdef MUTANT_MODULE_EXTRA_ANY
     if(!c.extra.empty()) return true;
@@ -100,7 +127,6 @@ bool parse_module_extra(const std::string& text,std::vector<std::wstring>& out) 
 #endif
         auto slash=p.find_last_of(L'\\');if(slash==std::wstring::npos||slash<3)return false;   // a file in a drive's root is not a module anyone installs
         out.push_back(p);
-        if(out.size()>MaxExtraModules)return false;
     }
     return true;
 }

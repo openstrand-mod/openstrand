@@ -11,7 +11,7 @@
 # Options (each only changes what it names; without it a value set before is kept):
 #   --binary FILE   the openstrand-server built by `make -C world linux` (static, x86_64)
 #   --admin FILE    openstrand-admin.sh, installed as /opt/openstrand-server/openstrand-admin (deploy.sh passes it)
-#   --port N        the server's TCP and UDP port, 49100..49114 (the launcher's group ports); default 49100
+#   --port N        the server's TCP and UDP port, 1024..65535 (TCP and UDP; default 49100, the launcher's group port)
 #   --name TEXT     the world's display name (1..12 characters); default "Alpha"
 #   --ssh-port N    the SSH port the firewall keeps open; default: the port sshd says it listens on, else 22
 #   --fail2ban      yes: install fail2ban and ban addresses that keep failing SSH logins; default no
@@ -103,7 +103,8 @@ conf_get() {
 
 check_conf() {
     port=$(conf_get COOP_PORT "$1"); key=$(conf_get COOP_KEY "$1"); owner=$(conf_get COOP_OWNER "$1"); name=$(conf_get COOP_NAME "$1")
-    case $port in 491[0-1][0-9]) [ "$port" -ge 49100 ] && [ "$port" -le 49114 ] || die "COOP_PORT: 49100..49114";; *) die "COOP_PORT: 49100..49114";; esac
+    case $port in ''|*[!0-9]*|0*) die "COOP_PORT: 1024..65535";; esac
+    [ "${#port}" -le 5 ] && [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || die "COOP_PORT: 1024..65535"
     case $key in ''|*[!0-9]*) die "COOP_KEY: a number 1..4294967295";; esac
     [ "${#key}" -le 10 ] && [ "$key" -ge 1 ] && [ "$key" -le 4294967295 ] || die "COOP_KEY: a number 1..4294967295"
     case $owner in *[!0-9a-f]*) die "COOP_OWNER: 64 lower-case hex digits";; esac
@@ -172,8 +173,8 @@ if [ -z "$ssh_port" ]; then
 fi
 case $ssh_port in ''|*[!0-9]*) die "--ssh-port: a port number";; esac
 
-case $port in ''|491[0-1][0-9]) ;; *) die "--port: 49100..49114";; esac
-[ -z "$port" ] || { [ "$port" -ge 49100 ] && [ "$port" -le 49114 ]; } || die "--port: 49100..49114"
+case $port in *[!0-9]*|0*) die "--port: 1024..65535";; esac
+[ -z "$port" ] || { [ "${#port}" -le 5 ] && [ "$port" -ge 1024 ] && [ "$port" -le 65535 ]; } || die "--port: 1024..65535"
 case $name in *[!A-Za-z0-9_-]*) die "--name: 1..12 letters, digits, - and _";; esac
 [ "${#name}" -le 12 ] || die "--name: 1..12 letters, digits, - and _"
 # The binary must run here, and be this version (it has keygen), before anything is changed.

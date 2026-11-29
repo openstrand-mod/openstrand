@@ -22,6 +22,7 @@ feature's design document.
 
 | Key | Type | Default | What it does | Doc |
 |---|---|---|---|---|
+| `udp_port`, `peer_udp_port` | integer 1024..65535 | slot ports | The partner link's UDP ports (both or neither; with `peer`); without them `49000 + slot` and `49000 + peer_slot` | [doc](wire-protocol.md) |
 | `slot` | integer 0..15 | required | This game's slot: the standalone probe port is 49000 + slot; in group play no port is bound from it | [doc](../contributing/architecture.md#transport-and-providers) |
 | `peer` | string, numeric unicast IPv4 | absent | The partner's address; without it the config is a group config with no partner | [doc](#a-group-config-no-partner) |
 | `peer_slot` | integer 0..15 | required with `peer` | The partner's slot, distinct from `slot` | [doc](#a-group-config-no-partner) |
@@ -45,7 +46,7 @@ feature's design document.
 | `self_tick` | bool | false | The mod ticks itself, off the game thread (read-only pose reading) | [doc](features/presence.md#pose-exchange) |
 | `game_thread` | bool | false | The mod's work runs on the game thread | [doc](features/presence.md#game-thread-dispatch-and-the-one-shot-actor-probe) |
 | `puppet_probe` | bool | false | Allows the game calls that make and move bodies and the other in-game writes | [doc](features/presence.md#game-thread-dispatch-and-the-one-shot-actor-probe) |
-| `lab_godmode` | bool | false | Lab only: the porter kept alive (`godmode on`) in every settled world, for showcase screenshots | [doc](debug-menu.md#porter-invulnerability-godmode) |
+| `lab_godmode` | bool | false | Lab only (refused in release builds): the porter kept alive (`godmode on`) in every settled world, for showcase screenshots | [doc](debug-menu.md#porter-invulnerability-godmode) |
 | `mule_actor_pool` | integer | 0 | The MULE manager's actor pool, set at start-up (each MULE, Demens and soldier takes one entry): 0 is 512 with `puppet_probe` or the Strandbox, else the game's 256; at most 494, what the game's object registry holds (256..8192 accepted, clamped) | [doc](../../mod/game_offsets.md#the-mule-managers-actor-pool-crash-ov3) |
 | `virtual_pad` | bool | false | Scripted input for test runs | [doc](../contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
 | `auto_continue` | bool | false | From the title screen, continues the last save with no menu input | [doc](../contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
@@ -133,8 +134,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `show_others` | string `everyone`, `friends`, `nobody` | `everyone` | Who of the players near this player is shown (broadcast only) | [doc](#a-group-config-no-partner) |
 | `others` | integer 0..32 | 0 | The most other players shown besides the partner; 0: off | [doc](features/others.md) |
 | `others_gear` | bool | false | Each other player's gear copied onto his body | [doc](features/others.md#other-players-gear-and-carried-cases) |
-| `others_carry` | integer 0..8 (0..32 outside release builds) | 0 | Carried cases of the nearest N other players; 0: off | [doc](features/others.md#other-players-gear-and-carried-cases) |
-| `others_weapon` | string | "" | Lab only (refused in release builds), with `others_gear`: where a weapon another player's set names hangs on his body: `hand` (`HLP_R_Hand`), `holster`, or a helper name `HLP_...`; "": off | [doc](features/others.md#a-weapon-in-a-stand-ins-hand-lab) |
+| `others_carry` | integer 0..32 | 0 | Carried cases of the nearest N other players; 0: off | [doc](features/others.md#other-players-gear-and-carried-cases) |
+| `others_weapon` | string | "" | With `others_gear`: where a weapon another player's set names hangs on his body: `hand` (`HLP_R_Hand`), `holster`, or a helper name `HLP_...`; "": off | [doc](features/others.md#a-weapon-in-a-stand-ins-hand-lab) |
 | `body_detail_metres` | integer 0..10000 | 30 | Beyond this distance bodies cast no shadow and run no cloth simulation; 0: never | [doc](features/others.md#bodies-far-away) |
 | `body_hide_metres` | integer 0..10000 | 0 | Beyond this distance bodies are hidden and shown as far players on the HUD; 0: never | [doc](features/others.md#bodies-far-away) |
 | `body_rep_guard` | bool | true | The mod's bodies never run the inventory display for this porter's cargo; false only to compare | [doc](features/others.md) |
@@ -263,6 +264,7 @@ Values and combinations:
 - `role requires peer (a partner)`
 - `KEY requires peer (a partner)`
 - `partner requires peer (a partner)`
+- `udp_port must be 1024..65535`, `peer_udp_port must be 1024..65535`, `udp_port and peer_udp_port go together`
 - `bind must be a numeric unicast IPv4 address`
 - `max_log_mb must be 5..2000`
 - `link must be none, internet or poor`
@@ -300,6 +302,7 @@ Values and combinations:
 - `partner_shout_voice must be 0..15`
 - `partner_scan must be off, notice or pulse`
 - `lab_godmode requires puppet_probe (lab only)`
+- `lab_godmode is refused in release builds (lab only)`
 - `partner_marker requires puppet_probe`
 - `partner_vehicle requires puppet_probe`
 - `partner_likes requires puppet_probe`
@@ -385,10 +388,9 @@ Values and combinations:
 - `KEY must be an aligned 32-bit RVA (0 = unknown)`
 - `partner_gear requires game provider`
 - `carry_visual requires game provider`
-- `others_carry must be 0..8` (release builds), `others_carry must be 0..32 (0..8 in a release build)` (others)
+- `others_carry must be 0..32` (others)
 - `others_weapon is "hand", "holster" or a helper name HLP_...`
 - `others_weapon requires others_gear (the weapon is one of the copies on the body)`
-- `others_weapon is refused in release builds (lab only)`
 - `others_carry requires others_gear (the cases hang on the copy of the backpack)`
 - `others_gear requires others and the game provider`
 - `virtual_pad requires a ticking mod (self_tick or game_thread), no discovery and required true`
