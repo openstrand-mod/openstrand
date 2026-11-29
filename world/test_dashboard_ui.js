@@ -44,7 +44,13 @@ async function settle() { for (let i = 0; i < 8; ++i) await Promise.resolve(); }
   assert.ok(Number(circle.attrs.cx) < Number(marker.attrs.x));
   assert.ok(Number(circle.attrs.cy) > Number(marker.attrs.y)); // north is upward
   assert.equal(circle.children[0].textContent, '<img src=x> (10.0, 20.0, 30.0)');
+  // The job editor's view of the page: the token, the last data, a call on every update.
+  assert.equal(vm.runInContext('OpenStrandDashboard.token()', ctx), 'secret-token');
+  assert.equal(vm.runInContext('OpenStrandDashboard.data().name', ctx), '<script>name</script>');
+  let heard = 0; vm.runInContext('OpenStrandDashboard.onData', ctx)(d => { heard = d.players.length; }); answer = response(200);
+  await vm.runInContext('poll(generation)', ctx); assert.equal(heard, 1);
   answer = response(403); await vm.runInContext('poll(generation)', ctx);
+  assert.equal(vm.runInContext('OpenStrandDashboard.token()', ctx), '');
   assert.equal(el('data').hidden, true); assert.equal(el('map').children.length, 0);
   assert.equal(el('jobs').children.length, 0);
   // An old in-flight answer cannot restore data after Disconnect.

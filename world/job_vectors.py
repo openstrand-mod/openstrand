@@ -1,0 +1,298 @@
+"""Test vectors for the dashboard's job editor: documents, routes and strings run through the C++ job code
+(build/job-vectors, from job_vectors.cpp), so test_job_editor.js can hold the editor's JavaScript port to the same answers.
+Usage: python3 job_vectors.py build/job-vectors OUT.json"""
+import copy
+import json
+import subprocess
+import sys
+
+
+def run(tool, request):
+    done = subprocess.run([tool], input=json.dumps(request), capture_output=True, text=True, check=True)
+    return json.loads(done.stdout)
+
+
+def route_points(n, step=7.5, y=0.0):
+    return [[100.5 + i * step, y + (i % 3) * 0.5, -40.25 + i * step * 0.5] for i in range(n)]
+
+
+def put(doc, path, value):
+    d = copy.deepcopy(doc)
+    cur = d
+    for key in path[:-1]:
+        cur = cur[key]
+    cur[path[-1]] = value
+    return d
+
+
+def drop(doc, path):
+    d = copy.deepcopy(doc)
+    cur = d
+    for key in path[:-1]:
+        cur = cur[key]
+    del cur[path[-1]]
+    return d
+
+
+def main(tool, out_path):
+    routes = [route_points(2), route_points(3), route_points(40), route_points(300), route_points(301),
+              [[0, 0, 0], [0, 0, 0]], [[0, 0, 0], [0.1, 0, 0.1]], [[-5.55, 3.33, -7.77], [-1200.5, 90.25, 800.75], [3000, -20, 1.5]],
+              [[0, 0, 0], [100001, 0, 0]], [[0, 0, 0]], route_points(150, 1.25), [[-0.05, -0.05, -0.05], [-0.04, 0.2, 0.3]]]
+    first = run(tool, {"docs": [], "routes": routes, "pastes": [], "decodes": []})
+    dsr = [r["dsr1"] for r in first["routes"] if r["ok"]]
+    line = dsr[1]   # three points
+    longer = dsr[2]
+    minimal = {"format": 1, "name": "Minimal", "start": {"at": [0, 0, 0]},
+               "stages": [{"id": "s1", "objectives": [{"reach": ["c1"]}]}], "checkpoints": [{"id": "c1", "at": [10, 0, 0]}]}
+    full = {
+        "format": 2, "id": "abcdefghij12", "version": 3, "author": {"key": "ed25519-" + "ab" * 32, "name": "Ann"},
+        "forked_from": {"id": "local-0123abcd", "version": 2, "author": {"key": "ed25519-" + "cd" * 32, "name": "Bob"}},
+        "name": "Mountain express", "text": "Two cases over the pass. A catcher waits at the top.",
+        "kind": "player", "content": None, "modes": ["hostile", "coop", "race"], "team": {"min": 2, "max": 6},
+        "start": {"at": [1520.1, 210.5, -880.25], "radius": 12, "cases": 2, "give": [{"item": "resins", "count": 2}], "countdown": False},
+        "route": {"points": longer, "width": 5, "must_follow": True, "grace": 7},
+        "checkpoints": [{"id": "c1", "at": [1610, 260, -950], "radius": 8, "name": "Ridge"},
+                        {"id": "c2", "at": [1700.126, 410, -1010], "radius": 12, "name": "Pass"}, {"id": "c3", "at": [1, 2, 3]}],
+        "areas": [{"id": "a1", "circle": {"at": [1690, 400, -1000], "radius": 40}},
+                  {"id": "a2", "polygon": [[1500, -900], [1540, -880], [1530, -840.5]], "y": [150, 260]},
+                  {"id": "a3", "polygon": [[0, 0], [10, 0], [10, 10], [0, 10]], "y": None}],
+        "stages": [{"id": "s1", "objectives": [{"reach": ["c1", "c2"], "order": True}, {"follow": True}]},
+                   {"id": "s2", "any": True, "objectives": [{"defeat": "t1"}, {"survive": {"seconds": 60, "in": "a1"}},
+                                                           {"hold": {"area": "a1", "players": 2, "seconds": 30}}]},
+                   {"id": "s3", "objectives": [{"deliver": {"cases": 2, "to": "finish"}}, {"deliver": {"cases": 1, "to": "c3"}}]}],
+        "finish": {"at": [1850, 300, -1200], "radius": 10},
+        "restrictions": [{"rule": "corridor", "on": "warn"}, {"rule": "no_vehicles", "on": "fail"}, {"rule": "time_limit", "seconds": 1200, "on": "penalty", "penalty": 30},
+                         {"rule": "min_cases", "cases": 2, "who": "team"}, {"rule": "no_death", "who": "each"}, {"rule": "no_down"}, {"rule": "no_caught"}, {"rule": "no_fast_travel"}],
+        "triggers": [{"id": "t1", "when": {"enter": "a1"}, "who": "first", "once": True,
+                      "do": [{"message": "Something is coming."}, {"boss_trap": {"boss": "octopus", "at": [1690, 400, -1000]}, "where": "one"}]},
+                     {"id": "t2", "when": {"checkpoint": "c1"}, "who": "each", "once": False, "every": 30, "do": [{"rain": {"seconds": 120}, "where": "team"}]},
+                     {"id": "t3", "when": {"leave": "a2"}, "do": [{"alarm": True}, {"mules_to": {"east": 20}}, {"mule_trap": {"count": 3, "at": [1, 2, 3]}}]},
+                     {"id": "t4", "when": {"stage": "s2", "at": "end"}, "do": [{"stage": "s3"}, {"succeed": "Done"}, {"fail": "Lost"}]},
+                     {"id": "t5", "when": {"after": 90, "since": "stage"}, "who": "all", "do": [{"marker": {"at": [5, 6, 7], "seconds": 40}}]},
+                     {"id": "t6", "when": {"down": True}, "who": "team", "do": [{"message": "Down"}]},
+                     {"id": "t7", "when": {"caught": True}, "do": [{"arena": {"replay": 289}}]},
+                     {"id": "t8", "when": {"cases_below": 2}, "do": [{"catcher": True}]},
+                     {"id": "t9", "when": {"stage": "s1"}, "do": [{"spawn": {"kind": "mule", "count": 4, "at": [10, 0, 10], "behaviour": "hold", "spread": 12}}]},
+                     {"id": "t10", "when": {"after": 5}, "do": [{"spawn": {"kind": "gazer", "count": 8, "at": [10, 0, 10]}}]}],
+        "pvp": {"actions": ["battery", "shove"], "friendly_fire": False}}
+    docs = []
+
+    def case(name, doc, note=""):
+        docs.append({"name": name, "doc": doc if isinstance(doc, str) else json.dumps(doc), "note": note})
+
+    case("minimal", minimal)
+    case("full", full)
+    case("defaults", {"format": 1, "name": "x", "start": {"at": [1, 2, 3]}, "stages": [{"id": "s1", "objectives": [{"follow": True}]}], "route": {"points": line}})
+    case("reordered keys", {"stages": minimal["stages"], "checkpoints": minimal["checkpoints"], "start": {"at": [0, 0, 0]}, "name": "Reordered", "format": 1})
+    case("local id only", put(minimal, ["id"], "local-0123abcd"))
+    case("quarter metres", put(minimal, ["start", "at"], [0.1, -0.125, 12.3750001]))
+    case("negative zero", put(minimal, ["start", "at"], [-0.0, -0.1, 0.12]))
+    case("world edge", put(minimal, ["start", "at"], [200000, -200000, 199999.9]))
+    case("route 40", {"format": 1, "name": "Line", "start": {"at": [100.5, 0, -40.25]}, "route": {"points": longer, "width": 3, "must_follow": False, "grace": 0},
+                       "stages": [{"id": "s1", "objectives": [{"follow": True}]}], "restrictions": [{"rule": "no_vehicles"}]})
+    case("polygons", {"format": 1, "name": "Poly", "start": {"at": [0, 0, 0]}, "stages": [{"id": "s1", "objectives": [{"survive": {"seconds": 5}}]}],
+                      "areas": [{"id": "a1", "polygon": [[0, 0], [10.2, 0], [5, 8]], "y": [-5.5, 12]},
+                                {"id": "a2", "polygon": [[x * 3, (x % 5) * 2] for x in range(32)]}]})
+    case("format 3 paths", {"format": 3, "name": "Paths", "start": {"at": [0, 0, 0]},
+                            "paths": [{"id": "r1", "points": line, "mode": "pingpong"}, {"id": "r2", "points": longer}],
+                            "stages": [{"id": "s1", "objectives": [{"survive": {"seconds": 5, "in": None}}]}]})
+    case("format 3 cleared", {"format": 3, "name": "Cleared", "start": {"at": [0, 0, 0]},
+                              "stages": [{"id": "s1", "objectives": [{"defeat": "t1"}]}],
+                              "triggers": [{"id": "t1", "when": {"after": 1}, "do": [{"spawn": {"kind": "soldier", "count": 2, "at": [0, 0, 0]}}]},
+                                           {"id": "t2", "when": {"cleared": "t1"}, "do": [{"message": "Done"}]}]})
+    for kind in ("titan", "whale", "octopus", "quad", "ghost", "gazer", "jellyfish", "btarea", "hands", "mule", "demens", "mule_friendly", "soldier", "higgs", "cliff", "gun_demens", "launcher_vn"):
+        case("spawn " + kind, {"format": 2, "name": "Spawn", "start": {"at": [0, 0, 0]}, "stages": [{"id": "s1", "objectives": [{"survive": {"seconds": 5}}]}],
+                               "triggers": [{"id": "t1", "when": {"after": 1}, "do": [{"spawn": {"kind": kind, "count": 1, "at": [3, 0, 4],
+                                                                                              "spread": 20 if kind == "btarea" else 6}}]}]})
+
+    # Every limit of the format, one bad value at a time, on top of the full job (so a reference or format rule shows too).
+    def bad(name, doc):
+        case("bad: " + name, doc)
+
+    bad("format 0", put(minimal, ["format"], 0)); bad("format 4", put(minimal, ["format"], 4)); bad("format text", put(minimal, ["format"], "1"))
+    bad("format fraction", put(minimal, ["format"], 1.5))
+    bad("no name", drop(minimal, ["name"])); bad("no stages", drop(minimal, ["stages"])); bad("no start", drop(minimal, ["start"])); bad("no format", drop(minimal, ["format"]))
+    bad("unknown field", put(minimal, ["colour"], 1)); bad("unknown nested", put(minimal, ["start", "colour"], 1))
+    bad("name empty", put(minimal, ["name"], "")); bad("name 49", put(minimal, ["name"], "x" * 49)); bad("name edge space", put(minimal, ["name"], " x"))
+    bad("name end space", put(minimal, ["name"], "x ")); bad("name accent", put(minimal, ["name"], "café")); bad("name control", put(minimal, ["name"], "a\tb"))
+    bad("name number", put(minimal, ["name"], 5))
+    case("name 48", put(minimal, ["name"], "n" * 48)); case("text 280", put(minimal, ["text"], "t" * 280)); bad("text 281", put(minimal, ["text"], "t" * 281))
+    case("text quote and backslash", put(minimal, ["text"], 'He said "go" \\ now'))
+    bad("id short", put(minimal, ["id"], "abc")); bad("id upper", put(minimal, ["id"], "ABCDEFGHIJ12")); bad("id local upper", put(minimal, ["id"], "local-0123ABCD"))
+    bad("id number", put(minimal, ["id"], 12))
+    bad("version 0", put(minimal, ["version"], 0)); bad("version big", put(minimal, ["version"], 1000001)); case("version max", put(minimal, ["version"], 1000000))
+    bad("author no name", put(minimal, ["author"], {"key": "k"})); bad("author key long", put(minimal, ["author"], {"key": "k" * 129, "name": "A"}))
+    bad("author name 25", put(minimal, ["author"], {"key": "k", "name": "n" * 25})); case("author name 24", put(minimal, ["author"], {"key": "k", "name": "n" * 24}))
+    bad("fork no author", put(minimal, ["forked_from"], {"id": "local-0123abcd", "version": 1})); bad("fork id", put(minimal, ["forked_from"], {"id": "x", "version": 1, "author": {"key": "k", "name": "A"}}))
+    bad("kind story", put(minimal, ["kind"], "story")); bad("kind other", put(minimal, ["kind"], "npc")); bad("content player", put(minimal, ["content"], {"catalogue": "x", "entry": "y"}))
+    case("kind player", put(put(minimal, ["kind"], "player"), ["content"], None))
+    bad("modes empty", put(minimal, ["modes"], [])); bad("modes four", put(minimal, ["modes"], ["coop", "race", "hostile", "coop"])); bad("modes twice", put(minimal, ["modes"], ["coop", "coop"]))
+    bad("modes unknown", put(minimal, ["modes"], ["tag"])); bad("modes text", put(minimal, ["modes"], "coop")); case("modes hostile only", put(minimal, ["modes"], ["hostile"]))
+    bad("team min 0", put(minimal, ["team"], {"min": 0})); bad("team max 33", put(minimal, ["team"], {"max": 33})); bad("team inverted", put(minimal, ["team"], {"min": 5, "max": 4}))
+    case("team 32", put(minimal, ["team"], {"min": 32, "max": 32})); bad("team unknown", put(minimal, ["team"], {"size": 3}))
+    bad("start null", put(minimal, ["start"], None)); bad("start no at", put(minimal, ["start"], {"radius": 10})); bad("start radius 1", put(minimal, ["start", "radius"], 1))
+    bad("start radius 51", put(minimal, ["start", "radius"], 51)); case("start radius 50", put(minimal, ["start", "radius"], 50)); case("start radius 2", put(minimal, ["start", "radius"], 2))
+    bad("start radius fraction", put(minimal, ["start", "radius"], 10.5)); bad("start cases 41", put(minimal, ["start", "cases"], 41)); case("start cases 40", put(minimal, ["start", "cases"], 40))
+    bad("start at 2", put(minimal, ["start", "at"], [1, 2])); bad("start at text", put(minimal, ["start", "at"], ["1", 2, 3])); bad("start at far", put(minimal, ["start", "at"], [200001, 0, 0]))
+    bad("start countdown text", put(minimal, ["start", "countdown"], "yes"))
+    bad("give 5", put(minimal, ["start", "give"], [{"item": "resins"}] * 5)); case("give 4", put(minimal, ["start", "give"], [{"item": "resins", "count": 20}] * 4))
+    bad("give item", put(minimal, ["start", "give"], [{"item": "gold"}])); bad("give count 21", put(minimal, ["start", "give"], [{"item": "resins", "count": 21}]))
+    bad("give count 0", put(minimal, ["start", "give"], [{"item": "resins", "count": 0}])); bad("give no item", put(minimal, ["start", "give"], [{"count": 1}]))
+    bad("route no points", put(minimal, ["route"], {"width": 5})); bad("route points junk", put(minimal, ["route"], {"points": "DSR1-AAAA"}))
+    bad("route points other", put(minimal, ["route"], {"points": "hello"})); bad("route width 1", put(minimal, ["route"], {"points": line, "width": 1}))
+    bad("route width 101", put(minimal, ["route"], {"points": line, "width": 101})); case("route width 100", put(minimal, ["route"], {"points": line, "width": 100}))
+    bad("route grace 61", put(minimal, ["route"], {"points": line, "grace": 61})); bad("route must_follow text", put(minimal, ["route"], {"points": line, "must_follow": 1}))
+    case("route lower case", put(minimal, ["route"], {"points": line.lower(), "width": 5}))
+    case("route spaced", put(minimal, ["route"], {"points": " " + line + "\n", "width": 5}))
+    bad("route crc", put(minimal, ["route"], {"points": line[:-1] + ("0" if line[-1] != "0" else "1")}))
+    bad("route DST1", put(minimal, ["route"], {"points": "DST1-" + line[5:]}))
+    bad("route truncated", put(minimal, ["route"], {"points": line[:-6]}))
+    bad("paths format 1", put(minimal, ["paths"], [{"id": "r1", "points": line}])); bad("paths 17", put(put(minimal, ["format"], 3), ["paths"], [{"id": "r%d" % i, "points": line} for i in range(17)]))
+    bad("path mode", put(put(minimal, ["format"], 3), ["paths"], [{"id": "r1", "points": line, "mode": "random"}])); bad("path no points", put(put(minimal, ["format"], 3), ["paths"], [{"id": "r1"}]))
+    case("paths 16", put(put(minimal, ["format"], 3), ["paths"], [{"id": "r%d" % i, "points": line} for i in range(16)]))
+    bad("checkpoints 201", put(minimal, ["checkpoints"], [{"id": "p%d" % i, "at": [0, 0, 0]} for i in range(201)]))
+    cps = [{"id": "p%d" % i, "at": [i, 0, 0]} for i in range(200)]
+    case("checkpoints 200", put(put(minimal, ["checkpoints"], cps), ["stages"], [{"id": "s1", "objectives": [{"reach": [c["id"] for c in cps]}]}]))
+    bad("checkpoint no at", put(minimal, ["checkpoints"], [{"id": "c1"}])); bad("checkpoint id caps", put(minimal, ["checkpoints"], [{"id": "C1", "at": [0, 0, 0]}]))
+    bad("checkpoint id 17", put(minimal, ["checkpoints"], [{"id": "c" * 17, "at": [0, 0, 0]}])); case("checkpoint id 16", put(put(minimal, ["checkpoints"], [{"id": "c" * 16, "at": [0, 0, 0]}]), ["stages"], [{"id": "s1", "objectives": [{"reach": ["c" * 16]}]}]))
+    bad("checkpoint id empty", put(minimal, ["checkpoints"], [{"id": "", "at": [0, 0, 0]}])); bad("checkpoint id start", put(minimal, ["checkpoints"], [{"id": "start", "at": [0, 0, 0]}]))
+    bad("checkpoint id finish", put(minimal, ["checkpoints"], [{"id": "finish", "at": [0, 0, 0]}])); bad("checkpoint id twice", put(minimal, ["checkpoints"], [{"id": "c1", "at": [0, 0, 0]}, {"id": "c1", "at": [1, 0, 0]}]))
+    bad("checkpoint id as stage", put(minimal, ["checkpoints"], [{"id": "s1", "at": [0, 0, 0]}])); bad("checkpoint radius 1", put(minimal, ["checkpoints"], [{"id": "c1", "at": [0, 0, 0], "radius": 1}]))
+    bad("checkpoint radius 51", put(minimal, ["checkpoints"], [{"id": "c1", "at": [0, 0, 0], "radius": 51}])); bad("checkpoint name 49", put(minimal, ["checkpoints"], [{"id": "c1", "at": [0, 0, 0], "name": "n" * 49}]))
+    case("checkpoint name empty", put(minimal, ["checkpoints"], [{"id": "c1", "at": [0, 0, 0], "name": ""}]))
+    area_doc = lambda a: put(minimal, ["areas"], a)
+    bad("areas 65", area_doc([{"id": "a%d" % i, "circle": {"at": [0, 0, 0], "radius": 5}} for i in range(65)]))
+    case("areas 64", area_doc([{"id": "a%d" % i, "circle": {"at": [0, 0, 0], "radius": 5}} for i in range(64)]))
+    bad("area no id", area_doc([{"circle": {"at": [0, 0, 0], "radius": 5}}])); bad("area neither", area_doc([{"id": "a1"}]))
+    bad("area both", area_doc([{"id": "a1", "circle": {"at": [0, 0, 0], "radius": 5}, "polygon": [[0, 0], [1, 0], [0, 1]]}]))
+    bad("circle radius 1", area_doc([{"id": "a1", "circle": {"at": [0, 0, 0], "radius": 1}}])); bad("circle radius 501", area_doc([{"id": "a1", "circle": {"at": [0, 0, 0], "radius": 501}}]))
+    case("circle radius 500", area_doc([{"id": "a1", "circle": {"at": [0, 0, 0], "radius": 500}}])); case("circle radius 2", area_doc([{"id": "a1", "circle": {"at": [0, 0, 0], "radius": 2}}]))
+    bad("circle no radius", area_doc([{"id": "a1", "circle": {"at": [0, 0, 0]}}])); bad("circle with y", area_doc([{"id": "a1", "circle": {"at": [0, 0, 0], "radius": 5}, "y": [0, 1]}]))
+    bad("polygon 2", area_doc([{"id": "a1", "polygon": [[0, 0], [1, 0]]}])); bad("polygon 33", area_doc([{"id": "a1", "polygon": [[i, i * i % 7] for i in range(33)]}]))
+    case("polygon 3", area_doc([{"id": "a1", "polygon": [[0, 0], [1, 0], [0, 1]]}])); bad("polygon corner 3", area_doc([{"id": "a1", "polygon": [[0, 0, 0], [1, 0], [0, 1]]}]))
+    bad("polygon corner text", area_doc([{"id": "a1", "polygon": [["a", 0], [1, 0], [0, 1]]}])); bad("polygon far", area_doc([{"id": "a1", "polygon": [[0, 0], [300000, 0], [0, 1]]}]))
+    bad("band inverted", area_doc([{"id": "a1", "polygon": [[0, 0], [1, 0], [0, 1]], "y": [5, 1]}])); bad("band equal", area_doc([{"id": "a1", "polygon": [[0, 0], [1, 0], [0, 1]], "y": [5, 5]}]))
+    bad("band 3", area_doc([{"id": "a1", "polygon": [[0, 0], [1, 0], [0, 1]], "y": [1, 2, 3]}])); case("band negative", area_doc([{"id": "a1", "polygon": [[0, 0], [1, 0], [0, 1]], "y": [-50, -10]}]))
+    bad("band rounds to equal", area_doc([{"id": "a1", "polygon": [[0, 0], [1, 0], [0, 1]], "y": [1.01, 1.02]}]))
+    bad("stages 33", put(minimal, ["stages"], [{"id": "s%d" % i, "objectives": [{"reach": ["c1"]}]} for i in range(33)]))
+    case("stages 32", put(minimal, ["stages"], [{"id": "s%d" % i, "objectives": [{"reach": ["c1"]}]} for i in range(32)]))
+    bad("stages empty", put(minimal, ["stages"], [])); bad("stage no objectives", put(minimal, ["stages"], [{"id": "s1", "objectives": []}]))
+    bad("objectives 9", put(minimal, ["stages"], [{"id": "s1", "objectives": [{"reach": ["c1"]}] * 9}])); case("objectives 8", put(minimal, ["stages"], [{"id": "s1", "objectives": [{"reach": ["c1"]}] * 8}]))
+    bad("stage any text", put(minimal, ["stages"], [{"id": "s1", "any": "yes", "objectives": [{"reach": ["c1"]}]}]))
+    obj = lambda o: put(minimal, ["stages"], [{"id": "s1", "objectives": [o]}])
+    bad("reach empty", obj({"reach": []})); bad("reach unknown cp", obj({"reach": ["zz"]})); bad("reach by", obj({"reach": ["c1"], "by": "some"})); bad("reach order text", obj({"reach": ["c1"], "order": "yes"}))
+    case("reach all unordered", obj({"reach": ["c1", "c1"], "order": False, "by": "all"}))
+    bad("follow without route", obj({"follow": True})); bad("follow false", put(obj({"follow": False}), ["route"], {"points": line}))
+    bad("deliver no cases", obj({"deliver": {"to": "finish"}})); bad("deliver finish without finish", obj({"deliver": {"cases": 2}})); bad("deliver cases 41", put(obj({"deliver": {"cases": 41}}), ["finish"], {"at": [1, 1, 1]}))
+    bad("deliver cases 0", put(obj({"deliver": {"cases": 0}}), ["finish"], {"at": [1, 1, 1]})); bad("deliver unknown cp", obj({"deliver": {"cases": 1, "to": "zz"}}))
+    case("deliver to cp", obj({"deliver": {"cases": 1, "to": "c1"}})); case("deliver to finish", put(obj({"deliver": {"cases": 40}}), ["finish"], {"at": [1, 1, 1], "radius": 50}))
+    bad("defeat unknown", obj({"defeat": "t9"})); bad("defeat message trigger", put(put(obj({"defeat": "t1"}), ["triggers"], [{"id": "t1", "when": {"after": 1}, "do": [{"message": "hi"}]}]), ["format"], 1))
+    bad("defeat spawn format 2", put(put(obj({"defeat": "t1"}), ["triggers"], [{"id": "t1", "when": {"after": 1}, "do": [{"spawn": {"kind": "mule", "count": 1, "at": [0, 0, 0]}}]}]), ["format"], 2))
+    case("defeat boss trap", put(obj({"defeat": "t1"}), ["triggers"], [{"id": "t1", "when": {"after": 1}, "do": [{"boss_trap": {"boss": "catcher", "at": [0, 0, 0]}}]}]))
+    bad("survive no seconds", obj({"survive": {}})); bad("survive 0", obj({"survive": {"seconds": 0}})); bad("survive 43201", obj({"survive": {"seconds": 43201}}))
+    case("survive 43200", obj({"survive": {"seconds": 43200, "in": None}})); bad("survive area", obj({"survive": {"seconds": 5, "in": "a9"}}))
+    bad("hold no area", obj({"hold": {"seconds": 5}})); bad("hold unknown area", obj({"hold": {"area": "a9", "seconds": 5}}))
+    ha = put(minimal, ["areas"], [{"id": "a1", "circle": {"at": [0, 0, 0], "radius": 5}}])
+    case("hold ok", put(ha, ["stages"], [{"id": "s1", "objectives": [{"hold": {"area": "a1", "players": 8, "seconds": 5}}]}]))
+    bad("hold too many", put(ha, ["stages"], [{"id": "s1", "objectives": [{"hold": {"area": "a1", "players": 9, "seconds": 5}}]}]))
+    bad("hold players 0", put(ha, ["stages"], [{"id": "s1", "objectives": [{"hold": {"area": "a1", "players": 0, "seconds": 5}}]}]))
+    bad("objective story", obj({"story": True})); bad("objective custom", obj({"custom": True})); bad("objective unknown", obj({"dance": True})); bad("objective empty", obj({})); bad("objective text", obj("reach"))
+    bad("objective two kinds", obj({"reach": ["c1"], "follow": True}))
+    bad("finish no at", put(minimal, ["finish"], {"radius": 5})); bad("finish radius 1", put(minimal, ["finish"], {"at": [0, 0, 0], "radius": 1}))
+    case("finish null", put(minimal, ["finish"], None))
+    rs = lambda r: put(minimal, ["restrictions"], r)
+    bad("restrictions 17", rs([{"rule": "no_vehicles"}] * 17)); bad("rule unknown", rs([{"rule": "fly"}])); bad("rule phase 2", rs([{"rule": "night"}])); bad("rule twice", rs([{"rule": "no_death"}, {"rule": "no_death"}]))
+    bad("rule no name", rs([{"on": "fail"}])); bad("rule on", rs([{"rule": "no_death", "on": "maybe"}])); bad("rule who", rs([{"rule": "no_death", "who": "all"}]))
+    bad("rule corridor no route", rs([{"rule": "corridor"}])); case("rule corridor", put(rs([{"rule": "corridor"}]), ["route"], {"points": line}))
+    bad("rule corridor no follow", put(rs([{"rule": "corridor"}]), ["route"], {"points": line, "must_follow": False}))
+    bad("time_limit none", rs([{"rule": "time_limit"}])); bad("time_limit 0", rs([{"rule": "time_limit", "seconds": 0}])); bad("time_limit 43201", rs([{"rule": "time_limit", "seconds": 43201}]))
+    case("time_limit max", rs([{"rule": "time_limit", "seconds": 43200}])); bad("time_limit cases", rs([{"rule": "time_limit", "seconds": 5, "cases": 2}]))
+    bad("min_cases none", rs([{"rule": "min_cases"}])); bad("min_cases 41", rs([{"rule": "min_cases", "cases": 41}])); case("min_cases 40", rs([{"rule": "min_cases", "cases": 40}]))
+    bad("penalty none", rs([{"rule": "no_death", "on": "penalty"}])); bad("penalty 0", rs([{"rule": "no_death", "on": "penalty", "penalty": 0}]))
+    bad("penalty 3601", rs([{"rule": "no_death", "on": "penalty", "penalty": 3601}])); case("penalty 3600", rs([{"rule": "no_death", "on": "penalty", "penalty": 3600}]))
+    bad("penalty on fail", rs([{"rule": "no_death", "on": "fail", "penalty": 5}]))
+    for i, rule in enumerate(("no_vehicles", "no_death", "no_down", "no_caught", "no_fast_travel")):
+        case("rule " + rule, rs([{"rule": rule, "on": ["warn", "fail", "penalty"][i % 3], "who": "team", **({"penalty": 9} if i % 3 == 2 else {})}]))
+    tg = lambda t: put(put(ha, ["format"], 3), ["triggers"], t)
+    ok_when = [{"enter": "a1"}, {"leave": "a1"}, {"checkpoint": "c1"}, {"stage": "s1"}, {"stage": "s1", "at": "end"}, {"stage": "s1", "at": "start"}, {"after": 0}, {"after": 43200, "since": "stage"},
+               {"down": True}, {"caught": True}, {"cases_below": 1}, {"cases_below": 40}]
+    for w in ok_when:
+        case("when " + json.dumps(w), tg([{"id": "t1", "when": w, "do": [{"message": "m"}]}]))
+    for w in [{"enter": "zz"}, {"leave": "c1"}, {"checkpoint": "a1"}, {"stage": "zz"}, {"stage": "s1", "at": "middle"}, {"after": -1}, {"after": 43201}, {"after": 5, "since": "never"},
+              {"down": False}, {"down": True, "caught": True}, {"cases_below": 0}, {"cases_below": 41}, {"damage_above": 50}, {"enter": "a1", "leave": "a1"}, {}, {"hover": 1}, "x",
+              {"cleared": "t1"}, {"cleared": "t9"}]:
+        bad("when " + json.dumps(w), tg([{"id": "t1", "when": w, "do": [{"message": "m"}]}]))
+    case("when cleared", put(tg([{"id": "t1", "when": {"after": 1}, "do": [{"spawn": {"kind": "mule", "count": 1, "at": [0, 0, 0]}}]}, {"id": "t2", "when": {"cleared": "t1"}, "do": [{"message": "m"}]}]), ["format"], 3))
+    bad("cleared format 2", put(tg([{"id": "t1", "when": {"after": 1}, "do": [{"spawn": {"kind": "mule", "count": 1, "at": [0, 0, 0]}}]}, {"id": "t2", "when": {"cleared": "t1"}, "do": [{"message": "m"}]}]), ["format"], 2))
+    bad("triggers 65", tg([{"id": "t%d" % i, "when": {"after": 1}, "do": [{"message": "m"}]} for i in range(65)]))
+    case("triggers 64", tg([{"id": "t%d" % i, "when": {"after": 1}, "do": [{"message": "m"}]} for i in range(64)]))
+    bad("trigger no do", tg([{"id": "t1", "when": {"after": 1}}])); bad("trigger no when", tg([{"id": "t1", "do": [{"message": "m"}]}])); bad("trigger no id", tg([{"when": {"after": 1}, "do": [{"message": "m"}]}]))
+    bad("trigger who", tg([{"id": "t1", "when": {"after": 1}, "who": "some", "do": [{"message": "m"}]}])); bad("trigger every with once", tg([{"id": "t1", "when": {"after": 1}, "every": 30, "do": [{"message": "m"}]}]))
+    bad("trigger not once no every", tg([{"id": "t1", "when": {"after": 1}, "once": False, "do": [{"message": "m"}]}])); bad("trigger every 9", tg([{"id": "t1", "when": {"after": 1}, "once": False, "every": 9, "do": [{"message": "m"}]}]))
+    case("trigger every 10", tg([{"id": "t1", "when": {"after": 1}, "once": False, "every": 10, "do": [{"message": "m"}]}])); case("trigger every 3600", tg([{"id": "t1", "when": {"after": 1}, "once": False, "every": 3600, "do": [{"message": "m"}]}]))
+    bad("trigger every 3601", tg([{"id": "t1", "when": {"after": 1}, "once": False, "every": 3601, "do": [{"message": "m"}]}]))
+    bad("trigger do empty", tg([{"id": "t1", "when": {"after": 1}, "do": []}])); bad("trigger do 9", tg([{"id": "t1", "when": {"after": 1}, "do": [{"message": "m"}] * 9}]))
+    case("trigger do 8", tg([{"id": "t1", "when": {"after": 1}, "do": [{"message": "m"}] * 8}]))
+    act = lambda a: tg([{"id": "t1", "when": {"after": 1}, "do": [a]}])
+    good = [{"message": "m" * 120}, {"marker": {"at": [1, 2, 3]}}, {"marker": {"at": [1, 2, 3], "seconds": 5}}, {"marker": {"at": [1, 2, 3], "seconds": 600}}, {"rain": {"seconds": 10}}, {"rain": {"seconds": 600}},
+            {"alarm": True}, {"catcher": True}, {"mules_to": {"east": 1}}, {"mules_to": {"east": 50}}, {"boss_trap": {"boss": "catcher", "at": [1, 2, 3]}}, {"boss_trap": {"boss": "cliff", "at": [1, 2, 3]}},
+            {"boss_trap": {"boss": "titan", "at": [1, 2, 3]}, "where": "team"}, {"mule_trap": {"count": 1, "at": [1, 2, 3]}}, {"mule_trap": {"count": 8, "at": [1, 2, 3]}}, {"arena": {"replay": 287}}, {"arena": {"replay": 298}},
+            {"succeed": "yes"}, {"fail": "no"}, {"stage": "s1"}, {"message": "m", "where": "one"}, {"message": "m", "where": "team"}]
+    for a in good:
+        case("action " + json.dumps(a)[:60], act(a))
+    for a in [{"message": ""}, {"message": "m" * 121}, {"message": 5}, {"message": " m"}, {"marker": {}}, {"marker": {"at": [1, 2, 3], "seconds": 4}}, {"marker": {"at": [1, 2, 3], "seconds": 601}}, {"marker": {"at": [1, 2]}},
+              {"rain": {"seconds": 9}}, {"rain": {"seconds": 601}}, {"rain": {}}, {"alarm": False}, {"alarm": 1}, {"catcher": "yes"}, {"mules_to": {"east": 0}}, {"mules_to": {"east": 51}}, {"mules_to": {}},
+              {"boss_trap": {"boss": "dragon", "at": [1, 2, 3]}}, {"boss_trap": {"boss": "titan"}}, {"mule_trap": {"count": 0, "at": [1, 2, 3]}}, {"mule_trap": {"count": 9, "at": [1, 2, 3]}}, {"mule_trap": {"count": 1}},
+              {"arena": {"replay": 286}}, {"arena": {"replay": 299}}, {"arena": {}}, {"succeed": ""}, {"fail": 5}, {"stage": "zz"}, {"stage": "S1"}, {"message": "m", "where": "everyone"}, {"message": "m", "colour": "red"},
+              {"message": "m", "alarm": True}, {"weather": {"kind": "rain"}}, {"time": {"hour": 5}}, {"spawn_mules": {}}, {"bt_area": {}}, {"spawn_boss": {}}, {"spawn_vehicle": {}}, {"dance": True}, {}, "x"]:
+        bad("action " + json.dumps(a)[:60], act(a))
+    sp = lambda p: put(minimal, ["triggers"], [{"id": "t1", "when": {"after": 1}, "do": [{"spawn": p}]}])
+    s2 = lambda p, f=2: put(sp(p), ["format"], f)
+    bad("spawn format 1", sp({"kind": "mule", "count": 1, "at": [0, 0, 0]})); bad("spawn no kind", s2({"count": 1, "at": [0, 0, 0]})); bad("spawn unknown kind", s2({"kind": "dragon", "count": 1, "at": [0, 0, 0]}))
+    bad("spawn kind number", s2({"kind": 3, "count": 1, "at": [0, 0, 0]})); bad("spawn count 0", s2({"kind": "mule", "count": 0, "at": [0, 0, 0]})); bad("spawn count 8193", s2({"kind": "mule", "count": 8193, "at": [0, 0, 0]}))
+    case("spawn count 8192", s2({"kind": "mule", "count": 8192, "at": [0, 0, 0]})); bad("spawn ghost 2", s2({"kind": "ghost", "count": 2, "at": [0, 0, 0]})); bad("spawn gazer 257", s2({"kind": "gazer", "count": 257, "at": [0, 0, 0]}))
+    case("spawn gazer 256", s2({"kind": "gazer", "count": 256, "at": [0, 0, 0]})); bad("spawn titan 65", s2({"kind": "titan", "count": 65, "at": [0, 0, 0]})); bad("spawn gun 49", s2({"kind": "gun_rubber", "count": 49, "at": [0, 0, 0]}))
+    bad("spawn behaviour", s2({"kind": "mule", "count": 1, "at": [0, 0, 0], "behaviour": "dance"})); bad("spawn higgs hold", s2({"kind": "higgs", "count": 1, "at": [0, 0, 0], "behaviour": "hold"}))
+    bad("spawn gazer hold", s2({"kind": "gazer", "count": 1, "at": [0, 0, 0], "behaviour": "hold"})); bad("spawn mule toward", s2({"kind": "mule", "count": 1, "at": [0, 0, 0], "behaviour": "toward"}))
+    case("spawn titan toward", s2({"kind": "titan", "count": 1, "at": [0, 0, 0], "behaviour": "toward"})); bad("spawn spread 501", s2({"kind": "mule", "count": 1, "at": [0, 0, 0], "spread": 501}))
+    case("spawn spread 0", s2({"kind": "mule", "count": 1, "at": [0, 0, 0], "spread": 0})); case("spawn spread 500", s2({"kind": "mule", "count": 1, "at": [0, 0, 0], "spread": 500}))
+    bad("spawn btarea spread 9", s2({"kind": "btarea", "count": 1, "at": [0, 0, 0], "spread": 9})); case("spawn btarea default", s2({"kind": "btarea", "count": 1, "at": [0, 0, 0]}))
+    bad("spawn unknown field", s2({"kind": "mule", "count": 1, "at": [0, 0, 0], "speed": 5})); bad("spawn no at", s2({"kind": "mule", "count": 1}))
+    bad("spawn options format 2", s2({"kind": "mule", "count": 1, "at": [0, 0, 0], "options": {"weather": "off"}}))
+    bad("pvp friendly", put(minimal, ["pvp"], {"actions": [], "friendly_fire": True})); bad("pvp three", put(minimal, ["pvp"], {"actions": ["shove", "battery", "shove"]}))
+    bad("pvp twice", put(minimal, ["pvp"], {"actions": ["shove", "shove"]})); bad("pvp unknown", put(minimal, ["pvp"], {"actions": ["punch"]})); bad("pvp no actions", put(minimal, ["pvp"], {}))
+    case("pvp none", put(minimal, ["pvp"], {"actions": []})); case("pvp both", put(minimal, ["pvp"], {"actions": ["battery", "shove"]})); case("pvp null", put(minimal, ["pvp"], None))
+    bad("not an object", "[]"); bad("not json", "{"); bad("not json word", "hello"); bad("empty", ""); bad("number", "5")
+    bad("too long", json.dumps(put(minimal, ["text"], "t" * 280)) + " " * 66000)
+    case("ids across lists", {"format": 1, "name": "Ids", "start": {"at": [0, 0, 0]}, "checkpoints": [{"id": "a-1_x", "at": [0, 0, 0]}], "areas": [{"id": "a2", "circle": {"at": [0, 0, 0], "radius": 5}}],
+                              "stages": [{"id": "s1", "objectives": [{"reach": ["a-1_x"]}]}]})
+    bad("id across lists", {"format": 1, "name": "Ids", "start": {"at": [0, 0, 0]}, "checkpoints": [{"id": "x1", "at": [0, 0, 0]}], "areas": [{"id": "x1", "circle": {"at": [0, 0, 0], "radius": 5}}],
+                            "stages": [{"id": "s1", "objectives": [{"reach": ["x1"]}]}]})
+    bad("trigger id as stage", {"format": 1, "name": "Ids", "start": {"at": [0, 0, 0]}, "stages": [{"id": "s1", "objectives": [{"survive": {"seconds": 3}}]}],
+                                "triggers": [{"id": "s1", "when": {"after": 1}, "do": [{"message": "m"}]}]})
+    case("trigger refers forward", {"format": 1, "name": "Fwd", "start": {"at": [0, 0, 0]}, "stages": [{"id": "s1", "objectives": [{"defeat": "t2"}]}],
+                                    "triggers": [{"id": "t1", "when": {"stage": "s1", "at": "end"}, "do": [{"stage": "s1"}]},
+                                                 {"id": "t2", "when": {"after": 1}, "do": [{"boss_trap": {"boss": "quad", "at": [1, 2, 3]}}]}]})
+    # Strings made from the vectors above, then damaged: the editor must read what the C++ code writes and refuse what it refuses.
+    second = run(tool, {"docs": [d["doc"] for d in docs], "routes": [], "pastes": [], "decodes": []})
+    pastes = []
+    for d, r in zip(docs, second["docs"]):
+        if r["ok"]:
+            p = r["paste"]
+            pastes.append({"name": "paste of " + d["name"], "text": p})
+    first_paste = pastes[0]["text"]
+    for name, text in [("lower case", first_paste.lower()), ("spaced", " " + first_paste[:20] + "\n" + first_paste[20:] + " "), ("no dashes", first_paste.replace("-", "")),
+                       ("truncated", first_paste[:-5]), ("crc byte", first_paste[:6] + ("1" if first_paste[6] != "1" else "2") + first_paste[7:]), ("prefix", "DSJ2" + first_paste[4:]),
+                       ("junk", "DSJ1-@@@@@"), ("short", "DSJ1-0"), ("empty", ""), ("route string", dsr[1]), ("appended", first_paste + "0000"), ("O for zero", first_paste.replace("0", "O")),
+                       ("I L for one", first_paste.replace("1", "I", 1))]:
+        pastes.append({"name": "paste " + name, "text": text})
+    third = run(tool, {"docs": [], "routes": [], "pastes": [p["text"] for p in pastes], "decodes": dsr + [first_paste, "", "DSR1-", dsr[0][:-3], dsr[0].lower(), " " + dsr[0] + " "]})
+    out = {"docs": [dict(d, **r) for d, r in zip(docs, second["docs"])], "routes": [{"input": p, **r} for p, r in zip(routes, first["routes"])],
+           "pastes": [dict(p, **r) for p, r in zip(pastes, third["pastes"])], "decodes": third["decodes"], "decode_inputs": dsr + [first_paste, "", "DSR1-", dsr[0][:-3], dsr[0].lower(), " " + dsr[0] + " "],
+           "limits": third["limits"], "spawn_kinds": third["spawn_kinds"], "rules": third["rules"], "bosses": third["bosses"]}
+    with open(out_path, "w") as f:
+        json.dump(out, f, separators=(",", ":"))
+    print("job vectors: %d documents (%d valid), %d routes, %d strings" % (len(docs), sum(1 for r in second["docs"] if r["ok"]), len(routes), len(pastes)))
+
+
+main(sys.argv[1], sys.argv[2])

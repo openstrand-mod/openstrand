@@ -24,10 +24,10 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | Part | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
 | [Story mode](#story-mode) | 12 | 0 | 1 | 4 | 1 | 18 |
-| [Post-story mode](#post-story-mode) | 16 | 2 | 7 | 2 | 1 | 28 |
+| [Post-story mode](#post-story-mode) | 17 | 1 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
 | [Foundation](#foundation) | 28 | 8 | 3 | 3 | 1 | 43 |
-| All | 103 | 10 | 14 | 10 | 4 | 141 |
+| All | 104 | 9 | 14 | 10 | 4 | 141 |
 
 ## Story mode
 
@@ -133,6 +133,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Strandbox's own key, **F6**, without the debug menu (`strandbox_key`; the launcher's publishing setting)** (id `strandbox-key`): In development; needs the game. [status](../STATUS.md#strandbox-key) · [record](VERIFICATION.md#strandbox)
   - Task: Open and hide Strandbox with **F6** in a real game without test mode or the debug menu (tested without the game only).
   - Test: Setup: **Settings**, turn on **Publish jobs from Strandbox on group servers (opt-in)**; join a group server that allows jobs. Do: in the world press **F6**, then **F6** again. Expect: Strandbox opens with the last or a new draft, then hides.
+- **A web editor for jobs on the dashboard's map: polygons and checkpoints** (id `job-web-editor`): In development; needs the game. [status](../STATUS.md#job-web-editor) · [reference](reference/features/jobs.md#the-web-job-editor)
+  - Task: Draw a job in the dashboard's editor, upload it with the browser token, then load and run it in a game from the launcher or Strandbox.
+  - Test: Setup: a server whose `jobs` rule lets you publish and a browser token (see docs/hosting/administration.md, Live web dashboard). Do: open the dashboard, connect, draw a start, two checkpoints and a finish in the Job editor, press **One stage: reach the checkpoints**, then **Upload to this server**; in the game load the job from the job board or Strandbox and run it. Expect: the job is listed with the drawn places, starts at the start, counts both checkpoints and finishes.
 - **Several Higgs at once: a private unit and a locator-set id of his own per Higgs, up to 64 (more than one: lab `spawn` only); the same id rule for Cliff and the WW1 machines** (id `several-higgs`): Experimental; needs the game. [status](../STATUS.md#several-higgs) · [record](VERIFICATION.md#human-bosses-streamed)
   - Task: Spawn several of Cliff and of the WW1 machines with the lab `spawn` command, respawn them, and check each keeps an id of its own and is released cleanly (live runs checked several Higgs, and Higgs then one Cliff).
   - Test: Developer test, lab build, one copy: `spawn` Cliff and the WW1 machines several times, `spawned`, then `despawn` each group. Expect: every group alive with its own id, released with no fault record.
@@ -154,8 +157,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 - **Strandbox: the in-game job editor, with dry runs (`strandbox`)** (id `strandbox-editor`): Experimental; needs no game. [status](../STATUS.md#strandbox-editor) · [record](VERIFICATION.md#strandbox)
   - Task: Build the editor parts not done: polygons and height bands, renaming checkpoints, a trigger's `who` and `every` and several actions per trigger, stages beyond the managed one, the arena fallback and the story catalogue in the editor.
-- **A web editor for jobs on the dashboard's map: polygons and checkpoints** (id `job-web-editor`): Planned; needs no game. [status](../STATUS.md#job-web-editor) · [reference](reference/features/jobs.md#phase-2-spawners-and-the-catalogue)
-  - Task: Build an editor on the server dashboard's coordinate map that draws polygons and checkpoints and writes the same job JSON Strandbox writes.
 
 <a id="post-story-research"></a>
 ### Research

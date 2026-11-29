@@ -34,6 +34,11 @@ int main(){
     CHECK(s.raw("GET","/secret/dashboard").contentType=="text/html; charset=utf-8");
     auto js=s.raw("GET","/secret/dashboard.js");CHECK(js.status==200&&js.contentType=="text/javascript; charset=utf-8");
     CHECK(js.body.find("textContent")!=std::string::npos&&js.body.find("innerHTML")==std::string::npos);
+    // The job editor's script: served like the page's, text only, no storage, no external fetch; the page loads it after the dashboard's.
+    auto editor=s.raw("GET","/secret/dashboard-editor.js");CHECK(editor.status==200&&editor.contentType=="text/javascript; charset=utf-8");
+    CHECK(editor.body.find("JobEditorCore")!=std::string::npos&&editor.body.find("innerHTML")==std::string::npos&&editor.body.find("localStorage")==std::string::npos);
+    CHECK(editor.body.find("eval(")==std::string::npos&&editor.body.find("https://")==std::string::npos&&editor.body.find("document.write")==std::string::npos);
+    CHECK(s.raw("GET","/secret/dashboard").body.find("./dashboard-editor.js")!=std::string::npos&&s.raw("POST","/secret/dashboard-editor.js").status==404);
     CHECK(s.raw("GET","/secret/coop/dashboard?token="+owner).status==403);
     CHECK(s.signedCall(s.owner).status==200);
     s.set("dashboard=players");auto ann=s.mint(s.ann),bob=s.mint(s.bob);

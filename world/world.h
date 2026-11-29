@@ -233,7 +233,9 @@ public:
     json::Value apiNoticeToken(const std::string& account,int64_t now,const std::string& colour="",uint64_t relayId=0);
     // Separate write credential: never accepted by the gateway, notice reads or owner calls.
     json::Value apiJobToken(const std::string& account,bool publish,int64_t now);
+    // A job token's account; for a job being published also a dashboard token's (dashboardAccount): the job editor of the dashboard.
     std::string jobAccount(const std::string& token,bool publishing,int64_t now);
+    std::string dashboardAccount(const std::string& token,int64_t now);
     // Idempotent job rewards in the game's like history (object is the unique run id).
     std::string jobPlayerName(const std::string& account);
     bool jobReward(const std::string& account,const std::string& once,const std::string& run,int64_t now);   // false: already given for `once`

@@ -42,10 +42,10 @@ whether each one is used. Features not yet verified live and without a server ru
 | Part | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
 | [Story mode](#story-mode) | 24 | 8 | 1 | 1 | 34 |
-| [Post-story mode](#post-story-mode) | 0 | 19 | 6 | 9 | 34 |
+| [Post-story mode](#post-story-mode) | 0 | 19 | 7 | 8 | 34 |
 | [Both parts](#both-parts) | 19 | 11 | 31 | 3 | 64 |
 | [Foundation](#foundation) | 24 | 18 | 13 | 13 | 68 |
-| All | 67 | 56 | 51 | 26 | 200 |
+| All | 67 | 56 | 52 | 25 | 200 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -215,7 +215,7 @@ A free open-world mode apart from the story: jobs and story jobs started at will
 |---|---|---|---|
 | <a id="strandbox-editor"></a>Strandbox: the in-game job editor, with dry runs (`strandbox`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#strandbox) |
 | <a id="strandbox-key"></a>Strandbox's own key, **F6**, without the debug menu (`strandbox_key`; the launcher's publishing setting) | In development | — | [record](docs/VERIFICATION.md#strandbox) |
-| <a id="job-web-editor"></a>A web editor for jobs on the dashboard's map: polygons and checkpoints | Planned | — | [reference](docs/reference/features/jobs.md#phase-2-spawners-and-the-catalogue) |
+| <a id="job-web-editor"></a>A web editor for jobs on the dashboard's map: polygons and checkpoints | In development | — | [reference](docs/reference/features/jobs.md#the-web-job-editor) |
 
 <a id="post-story-spawning"></a>
 ### Spawning and traps

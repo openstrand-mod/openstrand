@@ -821,13 +821,12 @@ id = "job-web-editor"
 name = "A web editor for jobs on the dashboard's map: polygons and checkpoints"
 pillar = "post-story"
 area = "strandbox"
-status = "Planned"
-record = "docs/reference/features/jobs.md#phase-2-spawners-and-the-catalogue"
-next = "build"
-task = "Build an editor on the server dashboard's coordinate map that draws polygons and checkpoints and writes the same job JSON Strandbox writes."
-needs = "none"
-
-# ---- Post-story mode: Spawning and traps
+status = "In development"
+record = "docs/reference/features/jobs.md#the-web-job-editor"
+next = "live-test"
+task = "Draw a job in the dashboard's editor, upload it with the browser token, then load and run it in a game from the launcher or Strandbox."
+test = "Setup: a server whose `jobs` rule lets you publish and a browser token (see docs/hosting/administration.md, Live web dashboard). Do: open the dashboard, connect, draw a start, two checkpoints and a finish in the Job editor, press **One stage: reach the checkpoints**, then **Upload to this server**; in the game load the job from the job board or Strandbox and run it. Expect: the job is listed with the drawn places, starts at the start, counts both checkpoints and finishes."
+needs = "game"
 
 [[feature]]
 id = "traps"

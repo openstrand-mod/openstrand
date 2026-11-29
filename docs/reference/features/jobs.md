@@ -36,6 +36,7 @@ Sections 1–5 preserve the initial design. The current format and behavior are 
 - [Strandbox as built](#strandbox-as-built)
 - [Story jobs as built](#story-jobs-as-built)
 - [The job board as built](#the-job-board-as-built)
+- [The web job editor](#the-web-job-editor)
 - [Hostile mode](#hostile-mode)
 
 ## What exists to build on
@@ -1156,6 +1157,38 @@ typing chat, while spectating, and when Strandbox or the debug menu takes the te
   the filter; mutant `BOARDSTATE_MODE`); `mod/test_jobs_world.py` `story` (opened by `page open`, the server's
   list, a community job loaded and its board asked, a story job loaded and started from the board; no board without
   `jobs`); `mod/unit.cpp` (`job_board_key`).
+
+## The web job editor
+
+The editor on the server dashboard's map (`world/dashboard_editor.h`, served as `/dashboard-editor.js`; plain JavaScript, no
+libraries, no `innerHTML`). For contributors (engineering reference). It makes the job document Strandbox makes, in a browser.
+
+- **Use:** connect the dashboard with a browser token, then use the Job editor section. Tools: Select (drag a place or corner to move
+  it), Start, Finish, Checkpoint, Circle, Polygon (clicks, then Close polygon, with an optional height band), Route (clicks; two
+  points make it). Drag pans, the wheel zooms. Forms set the name, description, modes, team, the start's radius, cases, resins and
+  countdown, the finish, checkpoints (name, radius, order), areas, stages with their objectives, triggers (every condition and action
+  of the format, including `spawn` of any registry kind; a spawn's `options` are kept as read but not edited), the rules and
+  `pvp`. Heights of new places come from one field. The map shows the dashboard's players and structures of the chosen area.
+- **Checks:** every edit writes the canonical document and parses it again with a port of `mod/jobs.cpp` (`parse`, `canonical`) and
+  `mod/route.cpp` (`DSR1-`), so the problem shown is the parser's sentence. The server's job policy (`job_actions`, `job_saves`,
+  `job_fallback`, `jobs=nobody`) is read from `GET jobs` and applied as `allowed` does; upload is off while there is a problem.
+  Deleting a checkpoint, area, stage or trigger also removes what cannot stand without it and says so. A polygon needs 3 to 32
+  corners, no zero-length edge and corners not in a line; a self-crossing polygon is allowed with a note. The format rises to 2 or
+  3 with what the draft uses, never down.
+- **Share:** download `NAME.dsjob.json`, copy or show the `DSJ1-` string (the same bytes as `encodePaste`), import a `.dsjob.json`
+  file or text, a `DSJ1-` string, or a `DSR1-` string (it becomes the draft's route), open a published job from the dashboard's list,
+  fork it. A story job is refused (made in the game).
+- **Upload:** `POST ../coop/job-publish` with the dashboard token in `X-Coop-Token`. The server accepts a dashboard token for
+  `job-publish` only (`World::dashboardAccount`; no likes, removals or runs), while the token lives and the `dashboard` rule
+  lets the account in; the `jobs` rule and the one publish a minute apply as for any publisher. The answer's id and version are
+  kept in the draft, so the next upload is a new version.
+- **Tests:** `make -C world job-editor-test`: `world/job_vectors.cpp` and `job_vectors.py` run 378 documents, routes and strings
+  through the C++ code; `world/test_job_editor.js` holds the JavaScript port to those answers (acceptance, reasons, canonical
+  form, paste bytes, limits, spawn kinds), tests the editing operations, the polygon checks, the map view and the page on a fake DOM, and
+  kills 34 editor mutants; `world/jobs_test.cpp` `dashboardEditor` and four mutants (`JOB_DASH_ANY`, `JOB_DASH_EXPIRED`,
+  `JOB_DASH_OFF`, `JOB_DASH_POLICY`). Run in a real browser against the server on 2026-11-29: a job drawn and uploaded.
+- **Not done:** editing a spawn's trap options and patrol `paths` (kept when imported), story jobs, duplicate keys in an imported file
+  (the server catches them), the rules digest in the browser.
 
 ## Hostile mode
 

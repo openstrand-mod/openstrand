@@ -62,6 +62,10 @@ with tempfile.TemporaryDirectory() as tmp:
         status, headers, script = request('/group/dashboard.js')
         assert status == 200 and headers['Content-Type'].startswith('text/javascript')
         assert 'innerHTML' not in script and 'localStorage' not in script
+        assert './dashboard-editor.js' in html
+        status, headers, editor = request('/group/dashboard-editor.js')
+        assert status == 200 and headers['Content-Type'].startswith('text/javascript')
+        assert 'JobEditorCore' in editor and 'innerHTML' not in editor and 'localStorage' not in editor and 'https://' not in editor
         assert request('/group/coop/dashboard')[0] == 403
         token = json.loads(call('POST', 'dashboard-token'))['token']
         status, headers, body = request('/group/coop/dashboard', token)
@@ -76,8 +80,27 @@ with tempfile.TemporaryDirectory() as tmp:
         # The public key alone is no password: an unsigned key header is refused before any data.
         status, _, body = request('/group/coop/dashboard', headers={'X-Coop-Key': pub})
         assert status in (401, 403) and 'structures' not in body
+        # The job editor publishes with the browser token: a job through the real server, the answer is the job's id.
+        job = {'format': 1, 'name': 'Browser job', 'start': {'at': [0, 0, 0]},
+               'stages': [{'id': 's1', 'objectives': [{'reach': ['c1']}]}], 'checkpoints': [{'id': 'c1', 'at': [30, 0, 5]}]}
+        c = http.client.HTTPConnection('127.0.0.1', p, timeout=5)
+        c.request('POST', '/group/coop/job-publish', json.dumps({'job': job}), {'X-Coop-Token': token, 'Content-Type': 'application/json'})
+        r = c.getresponse()
+        answer = json.loads(r.read())
+        c.close()
+        assert r.status == 200 and len(answer['id']) == 12 and answer['version'] == 1, answer
+        status, _, body = request('/group/coop/job?id=' + answer['id'])
+        assert status == 200 and json.loads(body)['job']['name'] == 'Browser job' and json.loads(body)['paste'].startswith('DSJ1-')
+        c = http.client.HTTPConnection('127.0.0.1', p, timeout=5)
+        c.request('POST', '/group/coop/job-like', json.dumps({'id': answer['id']}), {'X-Coop-Token': token, 'Content-Type': 'application/json'})
+        assert c.getresponse().status == 403
+        c.close()
         call('POST', 'owner/policy', '{"set":["dashboard=off"]}')
         assert request('/group/coop/dashboard', token)[0] == 403
+        c = http.client.HTTPConnection('127.0.0.1', p, timeout=5)
+        c.request('POST', '/group/coop/job-publish', json.dumps({'job': dict(job, name='Again')}), {'X-Coop-Token': token, 'Content-Type': 'application/json'})
+        assert c.getresponse().status == 403   # the dashboard rule off ends the token's use for jobs too
+        c.close()
         # Both the shell and data use the server's existing address bucket.
         codes = [request('/group/dashboard')[0] for _ in range(160)]
         assert 429 in codes

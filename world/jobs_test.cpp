@@ -20,13 +20,16 @@ struct Server {
     World w;Jobs jobs;Front front;int64_t now=Now;
     explicit Server(const char* preset="friends"):w([]{return "pass"+std::to_string(++counter);}),front(w,"secret"){
         w.setPolicy(presetPolicy(preset));
-        front.jobs=[this](const Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){auto t=r.headers.find("x-coop-job-token"),s=r.headers.find("x-coop-signature");return jobs.api(w,r.method,call,q,r.body,signer,t==r.headers.end()?"":t->second,s==r.headers.end()?"":s->second,now);};
+        front.jobs=[this](const Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){
+            // As main.cpp: the job token, else the token of the dashboard.
+            auto t=r.headers.find("x-coop-job-token"),s=r.headers.find("x-coop-signature");if(t==r.headers.end())t=r.headers.find("x-coop-token");
+            return jobs.api(w,r.method,call,q,r.body,signer,t==r.headers.end()?"":t->second,s==r.headers.end()?"":s->second,now);};
         front.dashboardJobs=[this]{return jobs.listing(w.policy(),"",true);};
     }
     void policy(const char* setting){auto p=w.policy();setPolicy(p,setting);w.setPolicy(p);}
-    Reply call(const char* method,const std::string& name,const Value& body=Value(),const std::string& token="",const id::Keys* k=nullptr){
+    Reply call(const char* method,const std::string& name,const Value& body=Value(),const std::string& token="",const id::Keys* k=nullptr,const char* header="x-coop-job-token"){
         Request r;r.method=method;r.target="/secret/coop/"+name;r.body=body.isNull()?"":body.dump();r.headers["host"]="localhost";
-        if(!token.empty())r.headers["x-coop-job-token"]=token;
+        if(!token.empty())r.headers[header]=token;
         if(k)for(const auto& h:id::signRequest(*k,method,r.target,w.serverId(),r.body,now/1000,id::newNonce())){auto n=h.first;for(auto& c:n)c=char(std::tolower(static_cast<unsigned char>(c)));r.headers[n]=h.second;}
         return front.handle(r,now/1000);
     }
@@ -459,8 +462,48 @@ static void hostileRuns(){
     if(ra.status==200){auto run=json::parse(ra.body);CHECK(run.get("mode").string()=="hostile");auto trace=track(s.fetch(pub));s.now+=trace.last;CHECK(s.end(run,a,trace.text,trace.ms).status==200);}
     CHECK(json::parse(s.call("GET","jobs?mode=hostile").body).get("jobs").items().size()==1);
 }
+// The job editor of the dashboard (dashboard-editor.js) publishes with the browser token, and with it only publishes.
+static void dashboardEditor(){
+    Server s;s.token("ann");s.token("bob");s.policy("dashboard=players");
+    auto mint=[&](const char* who){auto r=s.w.dashboardToken(who,s.now/1000);CHECK(r.status==200);return json::parse(r.body).get("token").string();};
+    auto post=[&](const std::string& call,const Value& body,const std::string& token){return s.call("POST",call,body,token,nullptr,"x-coop-token");};
+    const auto t=mint("ann");
+    auto doc=document();auto r=post("job-publish",object({{"job",doc}}),t);CHECK(r.status==200);
+    const auto pub=json::parse(r.body);CHECK(pub.get("id").string().size()==12&&pub.get("version").integer()==1);
+    CHECK(s.fetch(pub).get("author").get("key").string()=="ann");
+    // The one publish a minute and the job policy are the ordinary ones.
+    CHECK(post("job-publish",object({{"job",doc}}),t).status==429);
+    s.now+=60000;auto next=document(260);CHECK(post("job-publish",object({{"job",next}}),t).status==200);
+    // The browser token is no other credential: no likes, removals, runs; and a wrong, copied or notice token is nothing.
+    CHECK(post("job-like",object({{"id",pub.get("id")}}),t).status==403&&post("job-remove",object({{"id",pub.get("id")}}),t).status==403);
+    CHECK(post("job-run-start",object({{"id",pub.get("id")},{"version",1},{"digest",pub.get("digest")},{"mode","race"},{"team",0}}),t).status==403);
+    CHECK(s.call("GET","job-runs",Value(),t,nullptr,"x-coop-token").status==403);
+    CHECK(post("job-publish",object({{"job",doc}}),"nonsense").status==403&&post("job-publish",object({{"job",doc}}),"").status==403);
+    CHECK(s.w.jobAccount(t,false,s.now/1000).empty()&&s.w.jobAccount(t,true,s.now/1000)=="ann");
+    // The player may not publish for another player; the policy for publishing holds.
+    CHECK(post("job-publish",object({{"job",doc},{"player","bob"}}),t).status==403);
+    s.now+=60000;s.policy("jobs=owner");CHECK(post("job-publish",object({{"job",document(270)}}),t).status==403);
+    s.policy("jobs=nobody");CHECK(post("job-publish",object({{"job",document(270)}}),t).status==403);
+    s.policy("jobs=everyone");CHECK(post("job-publish",object({{"job",document(270)}}),t).status==200);
+    // The dashboard's own rule: off, or back to the owner only, ends the token's use.
+    s.now+=60000;s.policy("dashboard=owner");CHECK(post("job-publish",object({{"job",document(280)}}),t).status==403);
+    s.policy("dashboard=off");CHECK(post("job-publish",object({{"job",document(280)}}),t).status==403);
+    s.policy("dashboard=players");CHECK(post("job-publish",object({{"job",document(280)}}),t).status==200);
+    // Idle and unused tokens end, a ban and a kick end the token.
+    s.now+=60000;const auto stale=mint("bob");s.now+=(NoticeTokenUnusedSeconds+1)*1000;CHECK(post("job-publish",object({{"job",document(290)}}),stale).status==403);
+    const auto idle=mint("bob");CHECK(post("job-publish",object({{"job",document(300)}}),idle).status==200);
+    s.now+=(NoticeTokenIdleSeconds+1)*1000;CHECK(post("job-publish",object({{"job",document(310)}}),idle).status==403);
+    const auto fresh=mint("ann");s.w.ban(playerId("ann"),true);CHECK(post("job-publish",object({{"job",document(320)}}),fresh).status==403);
+    // The owner's browser token publishes as the owner, under the owner's rules.
+    Server o;auto keys=id::makeKeys();const auto owner=id::account(keys.pub);o.w.setOwner(owner);o.policy("jobs=owner");
+    auto minted=o.w.dashboardToken(owner,o.now/1000);CHECK(minted.status==200);const auto ot=json::parse(minted.body).get("token").string();
+    auto published=o.call("POST","job-publish",object({{"job",document()}}),ot,nullptr,"x-coop-token");CHECK(published.status==200);
+    CHECK(o.fetch(json::parse(published.body)).get("author").get("key").string()==owner);
+    o.now+=60000;o.policy("dashboard=off");CHECK(o.call("POST","job-publish",object({{"job",document(330)}}),ot,nullptr,"x-coop-token").status==403);
+    o.policy("dashboard=owner");CHECK(o.call("POST","job-publish",object({{"job",document(330)}}),ot,nullptr,"x-coop-token").status==200);
+}
 int main(){
-    for(auto part:{publishAndRead,tokensAndPolicy,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
+    for(auto part:{publishAndRead,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}
