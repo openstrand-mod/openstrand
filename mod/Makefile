@@ -1169,7 +1169,7 @@ test: trapsteer-test
 # An enemy's animation controls (enemyanim.h): the owner's samples, the payload and the receiver's write plan; also built
 # for Windows (the compiler the mod uses) and run through WSL interop when there is one.
 ENEMYANIM_SRC = enemyanim_test.cpp enemyanim.cpp
-ENEMYANIM_MUTANTS = ENEMYANIM_ROSE_LOST ENEMYANIM_ZERO_FLOAT ENEMYANIM_NO_PULSE ENEMYANIM_DECODE_LOOSE ENEMYANIM_BUDGET ENEMYANIM_HEADING ENEMYANIM_AIM_LOST
+ENEMYANIM_MUTANTS = ENEMYANIM_ROSE_LOST ENEMYANIM_KIND_FROM_SAMPLE ENEMYANIM_VEC_PARTIAL ENEMYANIM_NO_PULSE ENEMYANIM_DECODE_LOOSE ENEMYANIM_BUDGET ENEMYANIM_HEADING ENEMYANIM_AIM_LOST
 build/enemyanim-test: $(ENEMYANIM_SRC) enemyanim.h | build
 	$(CXX) $(FLAGS) $(ENEMYANIM_SRC) -o $@
 build/enemyanim-test.exe: $(ENEMYANIM_SRC) enemyanim.h | build

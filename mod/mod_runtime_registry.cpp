@@ -514,21 +514,26 @@ namespace mod_runtime {
         namespace ea=mod::enemyanim;
         if((animMine.empty()&&animPuppets.empty())||!sampler)return;
         const uint64_t now=mod::nowMs();
-        std::vector<uint32_t> raw;std::vector<uint8_t> block;
+        // A record (48 bytes): its type at +0xd (0 bool, 1 float, 2 vec3, 3 vec4), its value at +0x20 (16 bytes).
+        std::vector<ea::Record> raw;std::vector<uint8_t> block;
         auto readRaw=[&](const AnimBind& b)->bool{uint64_t slots=0;uint32_t n=0;
             if(!b.manager||!sampler->read(b.manager+0x50,&n,4)||n!=b.records||!sampler->read(b.manager+0x58,&slots,8)||!slots)return false;
             block.resize(size_t(n)*48);if(!sampler->read(slots,block.data(),block.size()))return false;
-            raw.resize(n);for(uint32_t i=0;i<n;++i)std::memcpy(&raw[i],block.data()+48*size_t(i)+0x20,4);return true;};
-        for(auto& [mk,m]:animMine)if(readRaw(m.b)){for(size_t i=0;i<raw.size()&&i<m.b.skip.size();++i)if(m.b.skip[i])raw[i]=0;m.gather.add(raw);}
+            raw.resize(n);for(uint32_t i=0;i<n;++i){raw[i].kind=ea::Kind(block[48*size_t(i)+0xd]);std::memcpy(raw[i].raw.data(),block.data()+48*size_t(i)+0x20,16);}
+            return true;};
+        for(auto& [mk,m]:animMine)if(readRaw(m.b)){for(size_t i=0;i<raw.size()&&i<m.b.skip.size();++i)if(m.b.skip[i])raw[i].raw={};m.gather.add(raw);}
         if(animPuppets.empty())return;
-        // The setters, as the double's backend checks them (double.cpp): AnimationManager_ExportedSet{Float,Bool}AnimationVariable.
-        if(!animSettersTried){animSettersTried=true;
-            const std::array<uint8_t,16> f{0x48,0x85,0xc9,0x74,0x33,0x48,0x63,0xc2,0x48,0x8d,0x14,0x40,0x48,0xc1,0xe2,0x04},b{0x48,0x85,0xc9,0x74,0x2b,0x48,0x63,0xc2,0x48,0x8d,0x14,0x40,0x48,0xc1,0xe2,0x04};
-            std::array<uint8_t,16> x{},y{};
-            animSettersOk=sampler->read(sampler->base+0x2397220,x.data(),16)&&sampler->read(sampler->base+0x23971e0,y.data(),16)&&x==f&&y==b;
+        // The setters AnimationManager_ExportedSet{Bool,Float,Vec3,Vec4}AnimationVariable (0x23971e0, 0x2397220, 0x2397260,
+        // 0x23972c0): each starts `test rcx,rcx; je ..; movsxd rax,edx; lea rdx,[rax+rax*2]; shl rdx,4` (the je's offset aside).
+        static constexpr std::array<uint64_t,4> Setters{0x23971e0,0x2397220,0x2397260,0x23972c0};
+        if(!animSettersTried){animSettersTried=true;animSettersOk=true;
+            const std::array<uint8_t,16> want{0x48,0x85,0xc9,0x74,0,0x48,0x63,0xc2,0x48,0x8d,0x14,0x40,0x48,0xc1,0xe2,0x04};
+            for(uint64_t rva:Setters){std::array<uint8_t,16> x{};
+                if(!sampler->read(sampler->base+rva,x.data(),16)){animSettersOk=false;break;}x[4]=0;if(x!=want){animSettersOk=false;break;}}
             if(!animSettersOk)note("ENEMYANIM the animation setters are not the pinned build's: puppets are placed, not animated\n");}
-        using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);
-        auto setF=reinterpret_cast<SetFloatFn>(sampler->base+0x2397220);auto setB=reinterpret_cast<SetBoolFn>(sampler->base+0x23971e0);
+        using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);using SetVecFn=void(*)(uint64_t,int,const float*);
+        auto setB=reinterpret_cast<SetBoolFn>(sampler->base+Setters[0]);auto setF=reinterpret_cast<SetFloatFn>(sampler->base+Setters[1]);
+        auto setV3=reinterpret_cast<SetVecFn>(sampler->base+Setters[2]);auto setV4=reinterpret_cast<SetVecFn>(sampler->base+Setters[3]);
         for(auto& [mk,p]:animPuppets){auto h=animHeard.find(mk);if(h==animHeard.end())continue;
             auto& H=h->second;if(now>H.at+AnimStaleMs){++animStale;continue;}
             if(H.s.layout!=p.layout||H.s.records!=p.records){++animMismatch;continue;}
@@ -536,7 +541,13 @@ namespace mod_runtime {
             if(animSettersOk&&animWrites&&readRaw(p)){
                 const auto ops=ea::plan(H.s,raw,!H.pulsed,&p.skip);H.pulsed=true;
                 for(const auto& o:ops){if(!mod::puppet::liveAnimationControl(*sampler,p.manager,o.index))continue;
-                    if(o.kind==ea::OpKind::Float){float v=0;std::memcpy(&v,&o.raw,4);setF(p.manager,o.index,v);}else setB(p.manager,o.index,o.raw!=0);
+                    alignas(16) float v[4];std::memcpy(v,o.raw.data(),16);
+                    if(o.op==ea::OpKind::Pulse)setB(p.manager,o.index,true);   // set now; the next frame's plan puts it back
+                    else switch(o.kind){
+                        case ea::Kind::Bool:setB(p.manager,o.index,uint8_t(o.raw[0])!=0);break;
+                        case ea::Kind::Float:setF(p.manager,o.index,v[0]);break;
+                        case ea::Kind::Vec3:setV3(p.manager,o.index,v);break;
+                        case ea::Kind::Vec4:setV4(p.manager,o.index,v);break;}
                     ++animOps;}}
 #endif
             // The aim (a soldier's arms and gun): the authority's aim point into the puppet's asleep AI body, the flag on.

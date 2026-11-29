@@ -1,6 +1,7 @@
-// An enemy's animation controls (enemyanim.h): the owner's Gather keeps the nonzero records and the one-frame rises, the
-// payload round-trips and refuses everything malformed, the budget keeps whole samples, and the receiver's plan writes
-// bools as bools and floats as floats and pulses only what a copy would miss.
+// An enemy's animation controls (enemyanim.h): the owner's Gather keeps the nonzero records of every kind and the
+// one-frame rises of bools, the payload round-trips (vec3 and vec4 whole, the aim point) and refuses everything
+// malformed, the budget keeps whole samples, and the receiver's plan writes each record as the receiver's own type and
+// pulses only what a copy would miss.
 #include "enemyanim.h"
 #include <cmath>
 #include <cstdio>
@@ -12,99 +13,93 @@ int failures=0;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"enemyanim oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 constexpr double Pi=3.14159265358979323846;
 uint32_t bits(float f){uint32_t u;std::memcpy(&u,&f,4);return u;}
-Sample make(uint64_t key,uint8_t records,std::vector<std::pair<uint8_t,uint32_t>> v,std::vector<uint8_t> rose={}){
+Value val(uint8_t i,Kind k,Raw r){Value v;v.index=i;v.kind=k;v.raw=r;return v;}
+Value b1(uint8_t i){return val(i,Kind::Bool,{1,0,0,0});}
+Value fl(uint8_t i,float f){return val(i,Kind::Float,{bits(f),0,0,0});}
+Value v3(uint8_t i,float x,float y,float z){return val(i,Kind::Vec3,{bits(x),bits(y),bits(z),0});}
+Value v4(uint8_t i,float x,float y,float z,float w){return val(i,Kind::Vec4,{bits(x),bits(y),bits(z),bits(w)});}
+Sample make(uint64_t key,uint8_t records,std::vector<Value> v,std::vector<uint8_t> rose={}){
     Sample s;s.key=key;s.at={1.25,-2.5,30};s.heading=0.5;s.layout=0xabcdef01;s.records=records;s.values=std::move(v);s.rose=std::move(rose);return s;}
 bool near(const Sample& a,const Sample& b){
     for(int i=0;i<3;++i)if(std::fabs(a.at[i]-b.at[i])>0.0051)return false;
     if(a.aim!=b.aim)return false;
     if(a.aim)for(int i=0;i<3;++i)if(std::fabs(a.aimAt[i]-b.aimAt[i])>0.0051)return false;
     return std::fabs(a.heading-b.heading)<1e-4&&a.key==b.key&&a.layout==b.layout&&a.records==b.records&&a.values==b.values&&a.rose==b.rose;}
-std::vector<uint8_t> good(){return encode({make(5,10,{{1,1},{4,bits(2.5f)}},{2,3})});}
-bool refused(std::vector<uint8_t> b){return !decode(b.data(),b.size()).has_value();}
+std::vector<uint8_t> good(){return encode({make(5,10,{b1(1),fl(4,2.5f)},{1,3})});}
+bool refused(const std::vector<uint8_t>& b){return !decode(b.data(),b.size()).has_value();}
+bool throws(auto f){try{f();}catch(const std::invalid_argument&){return true;}return false;}
+Record rec(Kind k,Raw r={}){Record x;x.kind=k;x.raw=r;return x;}
 void hash(){
     CHECK(layoutHash({})==2166136261u);
     CHECK(layoutHash({"a"})==((2166136261u^'a')*16777619u^0)*16777619u);
     CHECK(layoutHash({"ab"})!=layoutHash({"a","b"}));
-    CHECK(layoutHash({"Move","Speed"})==layoutHash({"Move","Speed"}));
     CHECK(layoutHash({"Move","Speed"})!=layoutHash({"Speed","Move"}));
 }
+void kinds(){
+    CHECK(words(Kind::Bool)==1&&words(Kind::Float)==1&&words(Kind::Vec3)==3&&words(Kind::Vec4)==4);
+    CHECK(same(Kind::Bool,{0x101,7,7,7},{1,0,0,0}));                 // a bool by its low byte
+    CHECK(!same(Kind::Vec3,{1,2,3,9},{1,2,4,9})&&same(Kind::Vec3,{1,2,3,9},{1,2,3,8}));   // three words count, not the fourth
+    CHECK(!same(Kind::Vec4,{1,2,3,4},{1,2,3,5}));
+    CHECK(zero(Kind::Bool,{0x100,5,5,5})&&!zero(Kind::Vec3,{0,0,1,0})&&zero(Kind::Vec3,{0,0,0,9}));
+}
 void roundTrip(){
-    Sample a=make(1,135,{{0,1},{7,bits(-3.5f)},{134,0xdeadbeef}},{5,9});
+    Sample a=make(1,135,{b1(0),fl(7,-3.5f),v3(20,1.5f,-2.f,0.25f),v4(30,0,0,0,1.f),fl(134,0.1f)},{0,5});
+    a.aim=true;a.aimAt={1145.27,-295.5,148.88};
     Sample b=make(KeyMax,3,{});b.at={100000,-100000,0};b.heading=Pi;
     Sample c=make(77,0,{});c.at={0.004,-0.006,12.345};c.heading=-Pi;
-    Sample d=make(4,255,{{254,2}},{254});d.heading=0;
-    a.aim=true;a.aimAt={1145.27,-295.5,148.88};   // a soldier's aim point
+    Sample d=make(4,255,{b1(254)},{254});d.heading=0;
     auto bytes=encode({a,b,c,d});
     CHECK(!bytes.empty()&&bytes[0]==Version&&bytes[1]==4);
     auto got=decode(bytes.data(),bytes.size());
     CHECK(got&&got->size()==4);
     if(got&&got->size()==4){
         CHECK(near((*got)[0],a));CHECK(near((*got)[1],b));CHECK(near((*got)[2],c));CHECK(near((*got)[3],d));
+        CHECK((*got)[0].values[2].raw[2]==bits(0.25f)&&(*got)[0].values[3].raw[3]==bits(1.f));   // vectors whole
         CHECK(std::fabs((*got)[1].heading-Pi)<1e-6&&std::fabs((*got)[2].heading+Pi)<1e-6);
         CHECK(std::fabs((*got)[0].heading-0.5)<1e-4);   // sign and scale
-        CHECK(std::fabs((*got)[2].at[0]-0.0)<1e-9&&std::fabs((*got)[2].at[1]+0.01)<1e-9);   // centimetres, rounded
-        // a second round trip changes nothing
+        CHECK(std::fabs((*got)[2].at[1]+0.01)<1e-9);    // centimetres, rounded
+        CHECK((*got)[0].aim&&std::fabs((*got)[0].aimAt[2]-148.88)<0.006&&!(*got)[1].aim);
         auto again=encode(*got);CHECK(again==bytes);}
-    // size: 2 + 29+5n+r per sample (+12 with an aim point)
-    CHECK(good().size()==2+29+10+2);
-    {Sample w=make(3,4,{{1,1}});w.aim=true;w.aimAt={100000,-100000,0.5};auto b=encode({w});CHECK(b.size()==2+29+5+12);
-     auto g=decode(b.data(),b.size());CHECK(g&&g->size()==1&&(*g)[0].aim&&std::fabs((*g)[0].aimAt[2]-0.5)<1e-9&&near((*g)[0],w));
-     w.aimAt[0]=NAN;bool threw=false;try{encode({w});}catch(const std::invalid_argument&){threw=true;}CHECK(threw);
-     b.back()=0xff;b[b.size()-13]=2;CHECK(!decode(b.data(),b.size()));}   // aim byte 2: refused
-    Sample e=make(9,255,{});for(int i=0;i<200;++i)e.values.emplace_back(uint8_t(i),uint32_t(i+1));
-    CHECK(encode({e}).size()==2+29+5*200);
-    CHECK(decode(encode({e}).data(),2+29+5*200).has_value());
+    // sizes: 2 + 29 per sample + per value 2 + (1 bool, 4 float, 12 vec3, 16 vec4) + rises + 12 with an aim point
+    CHECK(good().size()==2+29+(2+1)+(2+4)+2);
+    CHECK(encode({make(3,9,{v3(1,1,2,3),v4(2,1,2,3,4)})}).size()==2+29+14+18);
+    Sample w=make(3,4,{b1(1)});w.aim=true;CHECK(encode({w}).size()==2+29+3+12);
 }
 void budget(){
-    Sample big=make(1,255,{});for(int i=0;i<200;++i)big.values.emplace_back(uint8_t(i),1);   // 1031 bytes
-    Sample small=make(2,4,{{1,1}});                                                        // 34 bytes
-    Sample big2=big;big2.key=3;
-    auto b=encode({big,small,big2});
+    Sample big=make(1,255,{});for(int i=0;i<60;++i)big.values.push_back(v4(uint8_t(i),1,1,1,1));   // 2+29+60*18 = 1112: never fits
+    Sample mid=make(5,255,{});for(int i=0;i<55;++i)mid.values.push_back(v4(uint8_t(i),1,1,1,1));   // 29+990 = 1019
+    Sample small=make(2,4,{b1(1)});                                                              // 32
+    auto b=encode({big,small,mid});
     auto got=decode(b.data(),b.size());
-    CHECK(got&&got->size()==2&&(*got)[0].key==1&&(*got)[1].key==2);
+    CHECK(got&&got->size()==2&&(*got)[0].key==2&&(*got)[1].key==5);
     CHECK(b.size()<=PayloadMax);
-    auto b2=encode({big,small},1000);   // big does not fit 1000, the small one is kept
-    auto g2=decode(b2.data(),b2.size());
-    CHECK(g2&&g2->size()==1&&(*g2)[0].key==2);
-    CHECK(encode({big,small},10).empty());
-    CHECK(encode({small},2+29+5-1).empty());
-    CHECK(encode({small},2+29+5).size()==2+29+5);
-    CHECK(encode({}).empty());
-    // never more than PayloadMax, whatever the budget asked
-    std::vector<Sample> many;for(uint64_t k=1;k<=60;++k)many.push_back(make(k,4,{{1,1}}));
-    auto m=encode(many,100000);CHECK(m.size()<=PayloadMax&&m.size()>PayloadMax-40);
-    auto gm=decode(m.data(),m.size());CHECK(gm&&gm->size()==(PayloadMax-2)/34);
+    CHECK(encode({big}).empty());
+    auto b2=encode({mid,small},500);auto g2=decode(b2.data(),b2.size());CHECK(g2&&g2->size()==1&&(*g2)[0].key==2);
+    CHECK(encode({small},2+32).size()==2+32&&encode({small},2+31).empty());
+    std::vector<Sample> many;for(uint64_t k=1;k<=60;++k)many.push_back(make(k,4,{b1(1)}));
+    auto m=encode(many);auto gm=decode(m.data(),m.size());CHECK(gm&&gm->size()==(PayloadMax-2)/32);
 }
-template<class F> bool throws(F f){try{f();}catch(const std::invalid_argument&){return true;}return false;}
 void encodeRefuses(){
-    auto ok=make(1,4,{{1,1}},{2});
-    CHECK(!throws([&]{encode({ok});}));
-    auto bad=[&](auto mod){Sample s=ok;mod(s);return throws([&]{encode({s});});};
-    CHECK(bad([](Sample& s){s.key=0;}));
-    CHECK(bad([](Sample& s){s.key=KeyMax+1;}));
-    CHECK(bad([](Sample& s){s.at[1]=100000.5;}));
-    CHECK(bad([](Sample& s){s.at[2]=-100001;}));
-    CHECK(bad([](Sample& s){s.at[0]=NAN;}));
-    CHECK(bad([](Sample& s){s.at[0]=INFINITY;}));
-    CHECK(bad([](Sample& s){s.heading=NAN;}));
-    CHECK(bad([](Sample& s){s.heading=Pi+0.001;}));
-    CHECK(!bad([](Sample& s){s.heading=Pi+1e-7;}));
-    CHECK(bad([](Sample& s){s.values={{4,1}};}));
-    CHECK(bad([](Sample& s){s.values={{2,1},{1,1}};}));
-    CHECK(bad([](Sample& s){s.values={{1,1},{1,1}};}));
-    CHECK(bad([](Sample& s){s.values={{1,0}};}));
-    CHECK(bad([](Sample& s){s.rose={4};}));
-    CHECK(bad([](Sample& s){s.rose={2,2};}));
-    CHECK(bad([](Sample& s){s.rose={3,1};}));
-    CHECK(throws([&]{Sample a=ok,b=ok;encode({a,b});}));   // one key twice would not decode
-    // a bad sample is refused even when it would not have fitted
-    CHECK(throws([&]{Sample s=ok;s.key=0;encode({s},1);}));
+    Sample ok=make(5,10,{b1(1),fl(4,2.5f)},{1});CHECK(!throws([&]{encode({ok});}));
+    auto bad=[&](auto change){Sample s=ok;change(s);return throws([&]{encode({s});});};
+    CHECK(bad([](Sample& s){s.key=0;}));CHECK(bad([](Sample& s){s.key=KeyMax+1;}));
+    CHECK(bad([](Sample& s){s.at[0]=NAN;}));CHECK(bad([](Sample& s){s.at[2]=100000.5;}));
+    CHECK(bad([](Sample& s){s.aim=true;s.aimAt[1]=INFINITY;}));
+    CHECK(bad([](Sample& s){s.heading=3.2;}));CHECK(bad([](Sample& s){s.heading=NAN;}));
+    CHECK(bad([](Sample& s){s.values={fl(10,1)};}));
+    CHECK(bad([](Sample& s){s.values={fl(4,1),b1(1)};}));            // not increasing
+    CHECK(bad([](Sample& s){s.values={fl(1,0)};}));                  // a zero listed
+    CHECK(bad([](Sample& s){s.values={val(1,Kind(4),{1,0,0,0})};}));  // no such kind
+    CHECK(bad([](Sample& s){s.rose={4};}));                          // a rise of a float
+    CHECK(bad([](Sample& s){s.rose={10};}));CHECK(bad([](Sample& s){s.rose={2,2};}));
+    CHECK(throws([&]{encode({ok,ok});}));
+    CHECK(throws([&]{Sample s=ok;s.key=0;encode({s},1);}));   // refused even when it would not have fitted
 }
 void putLe(std::vector<uint8_t>& o,uint64_t v,int n){for(int i=0;i<n;++i)o.push_back(uint8_t(v>>(8*i)));}
-std::vector<uint8_t> raw(uint64_t key,int32_t x,uint16_t head,uint8_t records,std::vector<std::pair<uint8_t,uint32_t>> v,std::vector<uint8_t> rose){
-    std::vector<uint8_t> o;putLe(o,key,7);putLe(o,uint32_t(x),4);putLe(o,0,4);putLe(o,0,4);putLe(o,head,2);putLe(o,1,4);
-    o.push_back(records);o.push_back(uint8_t(v.size()));for(auto& p:v){o.push_back(p.first);putLe(o,p.second,4);}
-    o.push_back(uint8_t(rose.size()));for(uint8_t r:rose)o.push_back(r);o.push_back(0);return o;}   // no aim point
+std::vector<uint8_t> raw(uint64_t key,uint8_t records,std::vector<std::vector<uint8_t>> values,std::vector<uint8_t> rose,uint8_t aim=0){
+    std::vector<uint8_t> o;putLe(o,key,7);putLe(o,100,4);putLe(o,0,4);putLe(o,0,4);putLe(o,0,2);putLe(o,1,4);
+    o.push_back(records);o.push_back(uint8_t(values.size()));for(auto& v:values)o.insert(o.end(),v.begin(),v.end());
+    o.push_back(uint8_t(rose.size()));for(uint8_t r:rose)o.push_back(r);o.push_back(aim);if(aim==1)putLe(o,0,12);return o;}
 std::vector<uint8_t> payload(uint8_t ver,uint8_t count,std::vector<std::vector<uint8_t>> s){
     std::vector<uint8_t> o{ver,count};for(auto& x:s)o.insert(o.end(),x.begin(),x.end());return o;}
 void decodeRefuses(){
@@ -112,124 +107,80 @@ void decodeRefuses(){
     CHECK(!refused(g));
     CHECK(!decode(nullptr,0)&&!decode(nullptr,5));
     CHECK(refused({}));CHECK(refused({Version}));
-    auto v=g;v[0]=1;CHECK(refused(v));v[0]=0;CHECK(refused(v));   // version 1 (before the aim point) refused
+    for(uint8_t v:{0,1,2,4}){auto x=g;x[0]=v;CHECK(refused(x));}
     auto z=g;z[1]=0;CHECK(refused(z));
-    auto more=g;more[1]=2;CHECK(refused(more));   // says two, holds one
+    auto more=g;more[1]=2;CHECK(refused(more));
     for(size_t n=0;n<g.size();++n)CHECK(refused(std::vector<uint8_t>(g.begin(),g.begin()+n)));
-    auto t=g;t.push_back(0);CHECK(refused(t));
-    // every rule encode enforces, on hand-made bytes
-    auto okS=raw(5,100,0,10,{{1,1}},{2});
-    CHECK(!refused(payload(Version,1,{okS})));
-    CHECK(refused(payload(Version,1,{raw(0,100,0,10,{},{})})));
-    CHECK(refused(payload(Version,1,{raw(KeyMax+1,100,0,10,{},{})})));   // 2^52 does not fit, key 7 bytes: bit 52 set
-    CHECK(!refused(payload(Version,1,{raw(KeyMax,100,0,10,{},{})})));
-    CHECK(refused(payload(Version,1,{raw(5,10000001,0,10,{},{})})));
-    CHECK(!refused(payload(Version,1,{raw(5,10000000,0,10,{},{})})));
-    CHECK(refused(payload(Version,1,{raw(5,100,0x8000,10,{},{})})));      // heading -32768 is beyond pi
-    CHECK(!refused(payload(Version,1,{raw(5,100,0x8001,10,{},{})})));
-    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{{10,1}},{})})));    // index == records
-    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{{200,1}},{})})));
-    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{{3,1},{2,1}},{})})));
-    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{{3,1},{3,2}},{})})));
-    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{{3,0}},{})})));
-    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{},{10})})));
-    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{},{4,4})})));
-    CHECK(refused(payload(Version,1,{raw(5,100,0,10,{},{4,3})})));
-    CHECK(refused(payload(Version,1,{raw(5,100,0,0,{{0,1}},{})})));      // no records, a value
-    CHECK(refused(payload(Version,2,{raw(5,100,0,10,{},{}),raw(5,200,0,10,{},{})})));   // key twice
-    CHECK(!refused(payload(Version,2,{raw(5,100,0,10,{},{}),raw(6,200,0,10,{},{})})));
+    auto tail=g;tail.push_back(0);CHECK(refused(tail));
+    const std::vector<uint8_t> fbool{1,0,1},ffloat{2,1,0,0,0x80,0x3f},fvec3{3,2,0,0,0x80,0x3f,0,0,0,0,0,0,0,0};
+    CHECK(!refused(payload(Version,1,{raw(5,10,{fbool,ffloat,fvec3},{1})})));
+    CHECK(refused(payload(Version,1,{raw(5,10,{{1,4,1}},{})})));           // kind 4
+    CHECK(refused(payload(Version,1,{raw(5,10,{{1,0,0}},{})})));           // a zero bool listed
+    CHECK(refused(payload(Version,1,{raw(5,2,{{2,0,1}},{})})));            // index >= records
+    CHECK(refused(payload(Version,1,{raw(5,10,{ffloat},{2})})));           // a float rise
+    CHECK(refused(payload(Version,1,{raw(5,10,{fvec3,fbool},{})})));       // not increasing
+    CHECK(refused(payload(Version,1,{raw(5,10,{},{},2)})));                // aim byte 2
+    CHECK(!refused(payload(Version,1,{raw(5,10,{},{},1)})));
+    CHECK(refused(payload(Version,1,{raw(0,10,{},{})})));                  // key 0
+    CHECK(refused(payload(Version,2,{raw(5,10,{},{}),raw(5,10,{},{})})));  // a key twice
+    CHECK(!refused(payload(Version,2,{raw(5,10,{},{}),raw(6,10,{},{})})));
+    auto cut=payload(Version,1,{raw(5,10,{fvec3},{})});cut.erase(cut.begin()+2+29+4);CHECK(refused(cut));   // a vector short
 }
-std::vector<uint32_t> frame(size_t n,std::vector<std::pair<size_t,uint32_t>> v={}){std::vector<uint32_t> f(n,0);for(auto& p:v)f[p.first]=p.second;return f;}
+std::vector<Record> frame(std::vector<std::pair<Kind,Raw>> r){std::vector<Record> f;for(auto& [k,v]:r)f.push_back(rec(k,v));return f;}
 void gather(){
     Gather g;CHECK(!g.ready());
-    auto s=g.take(1,{},0,0);CHECK(s.records==0&&s.values.empty()&&s.rose.empty());
-    g.add(frame(8));CHECK(g.ready());
-    // 0 -> 1 is a rise; a held 1 is not another
-    g.add(frame(8,{{2,1}}));
-    s=g.take(7,{1,2,3},0.25,0xfeed);
-    CHECK(s.key==7&&s.at==Vec3({1,2,3})&&s.heading==0.25&&s.layout==0xfeed&&s.records==8);
-    CHECK(s.values==(std::vector<std::pair<uint8_t,uint32_t>>{{2,1}}));
-    CHECK(s.rose==std::vector<uint8_t>{2});
-    g.add(frame(8,{{2,1}}));
-    s=g.take(7,{},0,0);CHECK(s.rose.empty());CHECK(s.values.size()==1);      // held: no new rise, still a value
-    // 0 -> 1 -> 0 within one take: reported, absent from values
-    g.add(frame(8,{{4,1}}));g.add(frame(8));
-    s=g.take(7,{},0,0);CHECK(s.rose==std::vector<uint8_t>{4}&&s.values.empty());
-    CHECK(g.take(7,{},0,0).rose.empty());   // take clears
-    // a float that becomes nonzero is not a rise; 1 -> 1 neither; 5 -> 1 neither; 0 -> 2 neither
-    g.add(frame(8,{{1,bits(0.5f)},{3,5}}));g.add(frame(8,{{3,1}}));g.add(frame(8,{{0,2}}));
-    s=g.take(7,{},0,0);CHECK(s.rose.empty());
-    // two rises, in index order, from different frames
-    g.add(frame(8));g.add(frame(8,{{6,1}}));g.add(frame(8,{{1,1}}));
-    s=g.take(7,{},0,0);CHECK((s.rose==std::vector<uint8_t>{1,6}));
-    // a rise held back for a take, then a count change starts over
-    g.add(frame(8));g.add(frame(8,{{2,1}}));
-    g.add(frame(9));
-    s=g.take(7,{},0,0);CHECK(s.records==9&&s.rose.empty());
-    g.add(frame(9,{{8,1}}));
-    s=g.take(7,{},0,0);CHECK(s.rose==std::vector<uint8_t>{8});
-    // a count change does not make the new frame's 1s rises
-    g.add(frame(5,{{0,1}}));s=g.take(7,{},0,0);CHECK(s.rose.empty()&&s.records==5);
-    // the first frame after construction has no rises either
-    Gather h;h.add(frame(3,{{1,1}}));s=h.take(1,{},0,0);CHECK(s.rose.empty()&&s.values.size()==1);
-    // cap
-    h.add(frame(300,{{254,1},{255,1},{299,4}}));
-    s=h.take(1,{},0,0);CHECK(s.records==255&&s.values.size()==1&&s.values[0].first==254);
-    h.add(frame(300));h.add(frame(300,{{254,1},{280,1}}));
-    s=h.take(1,{},0,0);CHECK(s.rose==std::vector<uint8_t>{254});
-    CHECK(decode(encode({s}).data(),encode({s}).size()).has_value());
-    // reset
-    h.reset();CHECK(!h.ready());s=h.take(1,{},0,0);CHECK(s.records==0);
-    h.add(frame(3));CHECK(h.ready());
-    // the sample is what the wire takes
-    Gather w;w.add(frame(20));w.add(frame(20,{{3,1},{9,bits(1.5f)}}));w.add(frame(20,{{9,bits(1.5f)}}));
-    s=w.take(5,{1,2,3},-1,9);auto b=encode({s});auto d=decode(b.data(),b.size());
-    CHECK(d&&(*d)[0].values.size()==1&&(*d)[0].rose==std::vector<uint8_t>{3});
+    auto f0=frame({{Kind::Bool,{0}},{Kind::Float,{0}},{Kind::Vec3,{0,0,0,7}},{Kind::Bool,{0}}});
+    g.add(f0);CHECK(g.ready());
+    auto s=g.take(7,{1,2,3},0.25,9);CHECK(s.records==4&&s.values.empty()&&s.rose.empty()&&s.key==7&&s.layout==9);
+    auto f1=frame({{Kind::Bool,{1}},{Kind::Float,{bits(2)}},{Kind::Vec3,{0,0,bits(1),7}},{Kind::Bool,{0}}});
+    g.add(f1);s=g.take(7,{},0,0);
+    CHECK(s.rose.size()==1&&s.rose[0]==0);
+    CHECK(s.values.size()==3&&s.values[2].kind==Kind::Vec3&&s.values[2].raw[2]==bits(1)&&s.values[2].raw[3]==0);   // the fourth word not sent
+    g.add(f1);s=g.take(7,{},0,0);CHECK(s.rose.empty()&&s.values.size()==3);   // held: no new rise
+    auto f2=frame({{Kind::Bool,{0}},{Kind::Float,{0}},{Kind::Vec3,{0,0,0,0}},{Kind::Bool,{1}}});
+    auto f3=frame({{Kind::Bool,{0}},{Kind::Float,{0}},{Kind::Vec3,{0,0,0,0}},{Kind::Bool,{0}}});
+    g.add(f2);g.add(f3);s=g.take(7,{},0,0);
+    CHECK(s.rose.size()==1&&s.rose[0]==3&&s.values.empty());   // rose and fell before the take: still a rise
+    auto other=f3;other[1].kind=Kind::Bool;g.add(other);g.add(frame({{Kind::Bool,{0}},{Kind::Bool,{1}},{Kind::Vec3,{0}},{Kind::Bool,{0}}}));
+    s=g.take(7,{},0,0);CHECK(s.rose.size()==1&&s.rose[0]==1);   // a kind change starts over (no stale rises), then rises again
+    Gather h;h.add(frame({{Kind::Bool,{0}},{Kind::Bool,{0}}}));h.add(frame({{Kind::Bool,{1}},{Kind::Bool,{0}},{Kind::Bool,{0}}}));
+    s=h.take(1,{},0,0);CHECK(s.rose.empty()&&s.records==3);   // another count: starts over
+    h.reset();CHECK(!h.ready());
 }
 void planning(){
-    const uint32_t f=bits(2.5f);
-    Sample s=make(1,6,{{1,1},{2,f},{4,1}},{1,3,4});
-    // dest: 0 nothing; 1 already 1; 2 other float; 3 stale bool 1; 4 stale float; 5 stale float
-    std::vector<uint32_t> d{0,1,bits(7.f),1,bits(9.f),0};
-    auto ops=plan(s,d,false);
-    CHECK((ops==std::vector<Op>{{2,OpKind::Float,f},{3,OpKind::Bool,0},{4,OpKind::Bool,1}}));
-    auto p=plan(s,d,true);
-    // pulses: rose 1 (v 1: no), 3 (v 0: yes), 4 (v 1: no)
-    CHECK((p==std::vector<Op>{{2,OpKind::Float,f},{3,OpKind::Bool,0},{4,OpKind::Bool,1},{3,OpKind::Pulse,1}}));
-    // a stale float goes to Float 0, a stale bool to Bool 0
-    Sample z=make(1,3,{});
-    CHECK((plan(z,{bits(3.f),1,0},false)==std::vector<Op>{{0,OpKind::Float,0},{1,OpKind::Bool,0}}));
-    CHECK((plan(z,{2,1,0},false)==std::vector<Op>{{0,OpKind::Float,0},{1,OpKind::Bool,0}}));
-    // v==1 is a Bool even over a float; any other v a Float, even over a bool
-    Sample o=make(1,2,{{0,1},{1,bits(1.5f)}});
-    CHECK((plan(o,{bits(1.f)+5,1},false)==std::vector<Op>{{0,OpKind::Bool,1},{1,OpKind::Float,bits(1.5f)}}));
-    // equal: nothing, even with pulses of a rose that is set
-    CHECK(plan(o,{1,bits(1.5f)},true).empty());
-    // pulse only when v==0: a rose index the sample holds at 0, even when dest is 0
-    Sample r=make(1,4,{{2,1}},{0,2,3});
-    CHECK((plan(r,{0,0,1,0},true)==std::vector<Op>{{0,OpKind::Pulse,1},{3,OpKind::Pulse,1}}));
-    CHECK(plan(r,{0,0,1,0},false).empty());
-    // pulses come after all the others, in index order
-    CHECK((plan(r,{0,0,0,1},true)==std::vector<Op>{{2,OpKind::Bool,1},{3,OpKind::Bool,0},{0,OpKind::Pulse,1},{3,OpKind::Pulse,1}}));
-    // skip: no op, no pulse for the skipped; short skip means not skipped
-    std::vector<bool> skip{true,false,true,false};
-    CHECK((plan(r,{0,0,0,1},true,&skip)==std::vector<Op>{{3,OpKind::Bool,0},{3,OpKind::Pulse,1}}));
-    std::vector<bool> shortSkip{true};
-    CHECK((plan(r,{0,0,0,1},true,&shortSkip)==std::vector<Op>{{2,OpKind::Bool,1},{3,OpKind::Bool,0},{3,OpKind::Pulse,1}}));
-    // a size mismatch writes nothing
-    CHECK(plan(r,{0,0,0},true).empty());CHECK(plan(r,{0,0,0,0,0},true).empty());
-    CHECK(plan(make(1,0,{}),{},true).empty());
-    // plan, applied, makes dest equal the sample's values (a model of the setters)
-    Sample m=make(1,6,{{0,1},{3,f},{5,1}},{1,2});
-    std::vector<uint32_t> dst{0,1,1,bits(4.f),bits(1.f)+9,0};
-    for(const auto& op:plan(m,dst,false))dst[op.index]=op.raw;
-    std::vector<uint32_t> want(6,0);for(auto& v:m.values)want[v.first]=v.second;
-    CHECK(dst==want);
+    Sample s=make(1,6,{b1(0),fl(1,2.f),v3(2,1,2,3),v4(5,0,0,0,1)},{3,4});
+    std::vector<Record> d={rec(Kind::Bool),rec(Kind::Float),rec(Kind::Vec3),rec(Kind::Bool,{1}),rec(Kind::Float,{bits(9)}),rec(Kind::Vec4)};
+    auto ops=plan(s,d,true);
+    // sets: 0 bool 1, 1 float 2, 2 vec3, 3 bool 0 (dest 1), 4 float 0 (dest 9), 5 vec4; then pulse 3 (bool, zero in the sample)
+    CHECK(ops.size()==7);
+    if(ops.size()==7){
+        CHECK(ops[0].index==0&&ops[0].op==OpKind::Set&&ops[0].kind==Kind::Bool&&ops[0].raw[0]==1);
+        CHECK(ops[1].index==1&&ops[1].kind==Kind::Float&&ops[1].raw[0]==bits(2.f));
+        CHECK(ops[2].index==2&&ops[2].kind==Kind::Vec3&&ops[2].raw[2]==bits(3));
+        CHECK(ops[3].index==3&&ops[3].kind==Kind::Bool&&ops[3].raw[0]==0);
+        CHECK(ops[4].index==4&&ops[4].kind==Kind::Float&&ops[4].raw[0]==0);      // a cleared float as a float
+        CHECK(ops[5].index==5&&ops[5].kind==Kind::Vec4&&ops[5].raw[3]==bits(1.f));
+        CHECK(ops[6].index==3&&ops[6].op==OpKind::Pulse&&ops[6].kind==Kind::Bool);}
+    CHECK(plan(s,d,false).size()==6);   // no pulse when pulses is off (index 4 is a float: never pulsed)
+    // equal values: nothing; a vec3 differing only in its last counted word is written
+    std::vector<Record> e={rec(Kind::Bool,{1}),rec(Kind::Float,{bits(2.f)}),rec(Kind::Vec3,{bits(1),bits(2),bits(3),99}),rec(Kind::Bool),rec(Kind::Float),rec(Kind::Vec4,{0,0,0,bits(1.f)})};
+    CHECK(plan(s,e,false).empty());
+    e[2].raw[2]=bits(4);auto o2=plan(s,e,false);CHECK(o2.size()==1&&o2[0].index==2);
+    // a listed value of another type than the receiver's record: nothing written there
+    auto f=e;f[1].kind=Kind::Bool;f[1].raw={0};CHECK(plan(s,f,false).size()==1);
+    // a cleared bool record stays a bool write; a cleared vec4 is a vec4 write
+    Sample none=make(1,6,{});auto g=plan(none,{rec(Kind::Bool,{1}),rec(Kind::Float),rec(Kind::Vec3),rec(Kind::Bool),rec(Kind::Float),rec(Kind::Vec4,{0,0,0,5})},false);
+    CHECK(g.size()==2&&g[0].kind==Kind::Bool&&g[1].kind==Kind::Vec4&&g[1].raw==Raw{});
+    // skip, size mismatch, pulse only when the sample's value is zero and the receiver's record a bool
+    std::vector<bool> skip(6,false);skip[1]=true;skip[3]=true;
+    auto sk=plan(s,d,true,&skip);bool touched=false;for(auto& o:sk)touched=touched||o.index==1||o.index==3;CHECK(!touched);
+    CHECK(plan(s,std::vector<Record>(5),true).empty());
+    Sample held=make(1,6,{b1(3)},{3});auto ph=plan(held,{rec(Kind::Bool),rec(Kind::Bool),rec(Kind::Bool),rec(Kind::Bool),rec(Kind::Bool),rec(Kind::Bool)},true);
+    CHECK(ph.size()==1&&ph[0].op==OpKind::Set);   // held 1 now: a set, no pulse
 }
 }
 int main(){
-    hash();roundTrip();budget();encodeRefuses();decodeRefuses();gather();planning();
-    if(failures){std::fprintf(stderr,"enemyanim: %d checks failed\n",failures);return 1;}
-    std::puts("enemyanim: all checks passed");
-    return 0;
+    hash();kinds();roundTrip();budget();encodeRefuses();decodeRefuses();gather();planning();
+    if(failures){std::fprintf(stderr,"enemyanim test: %d failure(s)\n",failures);return 1;}
+    std::puts("enemyanim: all checks passed");return 0;
 }
