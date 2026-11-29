@@ -392,7 +392,7 @@ std::vector<BodyPart> readOwnParts(const discovery::Sampler& s,uint64_t body,uin
 #endif
     return out;
 }
-uint64_t OwnBody::tick(const Anchor& porter){
+uint64_t OwnBody::tick(const Anchor& porter,bool event){
     if(!porter.entity||!porter.pose.available)return 0;
 #ifndef MUTANT_OWNBODY_WORLD
     if(porter.entity!=porter_){if(body_)record_("BODY world changed: a new body will be made\n");porter_=porter.entity;body_=0;undressed_=false;
@@ -407,6 +407,19 @@ uint64_t OwnBody::tick(const Anchor& porter){
     if(body_&&!api_.alive(body_)){record_("BODY lost: a new body will be made\n");body_=0;}
 #endif
     if(body_||exhausted())return body_;
+#ifndef MUTANT_OWNBODY_EVENT
+    // Never made or dressed during a game event or cutscene, and only after EventSettleTicks of play since one (the game
+    // puts its double back into the porter's clothes first; the event's flag can drop for a tick between two scenes).
+    if(event){
+        sincePlay_=0;
+        if(!eventWait_){eventWait_=true;record_("BODY waiting: a game event or cutscene is on; the body is made after it\n");}
+        return 0;
+    }
+#ifndef MUTANT_OWNBODY_EVENT_SETTLE
+    if(sincePlay_<EventSettleTicks){++sincePlay_;return 0;}
+#endif
+    if(eventWait_){eventWait_=false;record_("BODY the game event is over: the body can be made\n");}
+#endif
     // A body that could not be dressed was removed (below): the resident double stands in until the game has dressed
     // the porter, then the body is made again. (A brand-new save: the porter wears a one-part set in the prologue.)
     // The removal is queued by the game; the next body waits RemakeSettleTicks so the two never overlap (issue #10:

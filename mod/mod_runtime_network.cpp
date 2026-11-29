@@ -732,7 +732,7 @@ namespace mod_runtime {
         bool useOwn=(twinMode==TwinMode::Own||(twinMode==TwinMode::Echo&&echoOwn))&&own&&ownTwin&&!own->exhausted();
         auto anchor=anchorNow();
         stages.enter("body make",mod::nowUs());
-        if(useOwn)ownEntity=own->tick(anchor);
+        if(useOwn)ownEntity=own->tick(anchor,event);
         stages.enter("body drive",mod::nowUs());
         {double steer=partnerMode()&&cache.remote.visible?cache.remote.state.steer:0;twin->steering(steer);if(ownTwin)ownTwin->steering(steer);}
         // Continuous controls blended between the two samples around the shown time (controls.h).

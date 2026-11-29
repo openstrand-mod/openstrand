@@ -224,17 +224,22 @@ public:
     static constexpr unsigned MaxFailures=3;
     static constexpr unsigned ReadyWaitTicks=600;   // about 30 s at the 20 Hz game-thread tick
     static constexpr unsigned RemakeSettleTicks=100;   // about 5 s between removing an undressed body and making the next
+    // After a game event or cutscene: about 3 s of play before a body is made (the game dresses its double back first).
+    static constexpr unsigned EventSettleTicks=60;
     explicit OwnBody(OwnBodyApi api,std::function<void(const std::string&)> record):api_(std::move(api)),record_(std::move(record)) {}
     // One call per game-thread tick while own-body mode is wanted. Returns the body to drive (0: none yet, or given
     // up after MaxFailures refusals: the caller falls back to the resident double). A new porter entity means a new
-    // world: the old body went with it and a new one is made.
-    uint64_t tick(const Anchor& porter);
+    // world: the old body went with it and a new one is made. event: a game event or cutscene is on (the double is the
+    // game's): no body is made then, nor until EventSettleTicks of play after it. The double wears the event's own
+    // clothes during one (the private room after the first mission); a body dressed from them was first shown when the
+    // event ended, after the game had freed those meshes, and the game crashed building its face (2026-11-30).
+    uint64_t tick(const Anchor& porter,bool event=false);
     void remove();   // leaving own-body mode: the game removes the body
     bool exhausted() const {return failures_>=MaxFailures;}
     uint64_t body() const {return body_;}
     bool undressed() const {return undressed_;}   // the body could not be dressed and was removed: waiting for the porter to be dressed
 private:
-    OwnBodyApi api_;std::function<void(const std::string&)> record_;uint64_t porter_=0,body_=0;unsigned failures_=0;unsigned waited_=0,sinceRemoved_=0;bool undressed_=false,stalled_=false,anyway_=false;
+    OwnBodyApi api_;std::function<void(const std::string&)> record_;uint64_t porter_=0,body_=0;unsigned failures_=0;unsigned waited_=0,sinceRemoved_=0,sincePlay_=EventSettleTicks;bool undressed_=false,stalled_=false,anyway_=false,eventWait_=false;
 };
 class Double {
 public:
