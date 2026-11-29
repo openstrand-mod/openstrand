@@ -489,6 +489,10 @@ namespace mod_runtime {
                     mineKeys.insert(*mk);}
                 else if(w.puppet){if(animBind(animPuppets[*mk],w.actor))puppetKeys.insert(*mk);}}}
         for(auto it=animMine.begin();it!=animMine.end();)if(!mineKeys.count(it->first))it=animMine.erase(it);else ++it;
+        // The network events (messages, forced states) of this game's awake copies are recorded by the vtable wraps.
+        if(!animMsgTried&&!animMine.empty()){animMsgTried=true;std::string why;
+            note(mod::animmsg::install(sampler->base,why)?"ENEMYANIM network events: the animation manager's message and state slots wrapped\n":("ENEMYANIM network events unavailable: "+why+"\n").c_str());}
+        {std::set<uint64_t> managers;for(const auto& [mk,m]:animMine)if(m.b.manager)managers.insert(m.b.manager);mod::animmsg::watch(managers);}
         for(auto it=animPuppets.begin();it!=animPuppets.end();)if(!puppetKeys.count(it->first))it=animPuppets.erase(it);else ++it;
         // Said: every awake copy's latest controls, its place and heading.
         if(!animMine.empty()&&!client.nearby().empty()){
@@ -508,6 +512,7 @@ namespace mod_runtime {
                         sampler->read(m.b.aimBody+AimBlock,w->data(),24);std::memcpy(w->data()+(WeaponTargetId-WeaponTarget),&none,4);}}
                 if(m.shots){std::vector<uint8_t> v(19);v[0]=m.shotAimed?1:0;const uint16_t n=uint16_t(std::min<uint32_t>(m.shots,0xffff));std::memcpy(v.data()+1,&n,2);
                     std::memcpy(v.data()+3,m.shotAim.data(),16);sample.blocks.push_back({BlockShots,std::move(v)});animShotsSaid+=m.shots;m.shots=0;}
+                if(auto ev=mod::animmsg::take(m.b.manager);!ev.empty()){animEventsSaid+=ev.size();sample.blocks.push_back({BlockEvents,mod::animmsg::encode(ev)});}
                 animBlocksSaid+=sample.blocks.size();out.push_back(std::move(sample));}
             if(!out.empty()){std::vector<uint8_t> payload;try{payload=ea::encode(out);}catch(const std::exception& x){note((std::string("ENEMYANIM not said: ")+x.what()+"\n").c_str());}
                 if(!payload.empty()&&client.act(payload.data(),payload.size(),now))++animSent;}}
@@ -548,7 +553,7 @@ namespace mod_runtime {
             for(const auto& [mk,p]:animPuppets)wpn(mk,p,"puppet");}
         if((animSent||animHeardN)&&now>=animNoteAt){animNoteAt=now+10000;std::ostringstream o;
             o<<"ENEMYANIM mine "<<animMine.size()<<" puppets "<<animPuppets.size()<<" said "<<animSent<<" heard "<<animHeardN<<" refused "<<animRefused
-             <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<"\n";note(o.str().c_str());}
+             <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<" events_said "<<animEventsSaid<<" events_replayed "<<animEventsReplayed<<" events_recorded "<<mod::animmsg::recorded()<<"\n";note(o.str().c_str());}
     }
     void Runtime::enemyAnimFrame(){
         namespace ea=mod::enemyanim;
@@ -602,6 +607,7 @@ namespace mod_runtime {
                     else if(b.id==BlockAimFlags&&p.aimBody&&b.bytes.size()==1){uint8_t f=0;
                         if(sampler->read(p.aimBody+AimFlags,&f,1)){const uint8_t n=uint8_t((f&~AimFlagMask)|(b.bytes[0]&AimFlagMask));if(n!=f)poke(p.aimBody+AimFlags,&n,1);}}
                     else if(b.id==BlockWeapon&&p.weapon&&b.bytes.size()==WeaponTargetBytes)poke(p.weapon+WeaponTarget,b.bytes.data(),b.bytes.size());
+                    else if(b.id==BlockEvents&&!H.shotsTaken)animEventsReplayed+=mod::animmsg::replay(p.manager,mod::animmsg::decode(b.bytes));
                     else if(b.id==BlockShots&&b.bytes.size()==19&&!H.shotsTaken){auto& q=animShots[mk];uint16_t n=0;std::memcpy(&n,b.bytes.data()+1,2);
                         q.pending=std::min<uint32_t>(q.pending+n,8);q.aimed=b.bytes[0]!=0;std::memcpy(q.aim.data(),b.bytes.data()+3,16);}
                     else continue;

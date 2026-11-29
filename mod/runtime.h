@@ -167,6 +167,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "trapsteer.h"
 #include "authority.h"
 #include "enemyanim.h"
+#include "animmsg.h"
 #include "bosstrap.h"
 #include "multiboss.h"
 #include "arenaplan.h"
@@ -686,7 +687,7 @@ struct Runtime final:ds::Transport {
     struct AnimBind {uint64_t actor=0,entity=0,manager=0,aimBody=0,weapon=0;uint32_t layout=0,records=0;std::vector<bool> skip;};
     static constexpr uint64_t AimBlock=0x3e0,AimBlockBytes=0x48,AimType=0x430,AimFlags=0x488,WeaponTarget=0x510,WeaponTargetBytes=0x40,WeaponTargetId=0x540;
     static constexpr uint8_t AimFlagMask=0x17;
-    enum AnimBlock : uint8_t {BlockAim=1,BlockAimType=2,BlockAimFlags=3,BlockWeapon=4,BlockShots=5};   // BlockShots: u8 aimed, u16 shots, float[4] aim
+    enum AnimBlock : uint8_t {BlockAim=1,BlockAimType=2,BlockAimFlags=3,BlockWeapon=4,BlockShots=5,BlockEvents=6};   // BlockEvents: animmsg.h   // BlockShots: u8 aimed, u16 shots, float[4] aim
     // shots: the authority's shots since the last sample (the weapon state's per-frame count W+0x45c, read each frame) and
     // the last shot's aim point (W+0x390, used while W+0x450 has 0x40).
     struct AnimMine {AnimBind b;mod::enemyanim::Gather gather;uint32_t shots=0;std::array<float,4> shotAim{};bool shotAimed=false;};
@@ -697,7 +698,7 @@ struct Runtime final:ds::Transport {
     uint64_t weaponState(uint64_t comp);
     struct AnimHeard {mod::enemyanim::Sample s,prev;uint64_t from=0,at=0,prevAt=0;bool two=false,pulsed=false,shotsTaken=false;};
     std::map<uint64_t,AnimMine> animMine;std::map<uint64_t,AnimBind> animPuppets;std::map<uint64_t,AnimHeard> animHeard;
-    uint64_t animBlocksSaid=0,animBlocksWritten=0,animTickAt=0,animNoteAt=0,animSent=0,animHeardN=0,animRefused=0,animOps=0,animPlaces=0,animMismatch=0,animStale=0;
+    bool animMsgTried=false;uint64_t animEventsSaid=0,animEventsReplayed=0,animBlocksSaid=0,animBlocksWritten=0,animTickAt=0,animNoteAt=0,animSent=0,animHeardN=0,animRefused=0,animOps=0,animPlaces=0,animMismatch=0,animStale=0;
     bool animSettersOk=false,animSettersTried=false,animWrites=true;   // animWrites: `enemyanim write off` (lab): puppets placed only, the control
     // Lab (puppet_probe): every 200 ms an ENEMYPOSE line per awake copy and puppet: its key, role and every joint's
     // rotation (the model's current pose record, game_offsets.md "final pose destination"), to compare the games' logs.
