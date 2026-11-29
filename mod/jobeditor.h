@@ -5,18 +5,21 @@
 //
 // Every edit is one command line, "edit VERB ARGS", for the job command file (puppet.job, through commands.h): the
 // telop's rows post those lines and a test driver writes the same ones, so there is one way to change a draft.
-// Pages: Job, Line, Points, Areas, Traps, Triggers, Rules, Dry run, Share. The keys are the debug menu's (arrows or the
+// Pages: Job, Line, Points, Areas, Traps, Triggers, Rules, Dry run, Share, Stages, Actions, Story. The keys are the debug menu's (arrows or the
 // D-pad choose, Enter runs or edits a row's numbers, Esc goes back); a text row takes typed characters.
 //
 // What Strandbox makes (a "managed" draft): one stage whose objectives are "reach every checkpoint in the order placed"
 // and "follow the line" (when one is recorded); the start and the finish are the line's ends (the start can be moved);
 // traps and messages are triggers. A job opened from a file, a string or the server with other stages keeps them as
-// they are (not managed): its places, triggers and rules can still be edited.
+// they are (not managed): its places, triggers and rules can still be edited. A draft turns into its own stages
+// (not managed) when a stage is added (Stages page: stageadd): then every stage's objectives are edited as written.
+// A story job (Story page: story ENTRY) is the catalogue entry's own start and end; rules and triggers go on top of it.
 //
 // Pure: no game, no files, no clock. Axes: the presence axes of route.h (x and z on the ground, y up, metres).
 #include "assets.h"
 #include "jobs.h"
 #include "route.h"
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -29,14 +32,16 @@ constexpr double UndoLineMetres=50;     // "rec undo": the last 50 m of the line
 constexpr size_t MarksMax=16;           // places drawn on the HUD while editing, the nearest first
 constexpr size_t RowsShown=8,LogShown=3,LogKept=24,ErrorsShown=2;
 constexpr unsigned DraftsMax=32;        // saved drafts offered on the Job page
-enum class Page : uint8_t { Job, Line, Points, Areas, Traps, Triggers, Rules, DryRun, Share };
-constexpr unsigned PageCount=9;
+enum class Page : uint8_t { Job, Line, Points, Areas, Traps, Triggers, Rules, DryRun, Share, Stages, Actions, Story };
+constexpr unsigned PageCount=12;
 const char* pageName(Page);
 // Conditions a trap or a message fires on (the rows' "when" picker): enter or leave an area, reach a checkpoint, after N
 // seconds from the start, the porter down, caught by BTs.
 // Cleared: every group of a spawn trap beaten (WHICH: its trigger's number, 0 the last spawn trap; format 3).
-enum class On : uint8_t { Enter=0, Leave=1, Checkpoint=2, After=3, Down=4, Caught=5, Cleared=6 };
-constexpr unsigned OnLast=6;
+// StageStart, StageEnd: a stage begins or ends (WHICH: its number, 0 the last); CasesBelow: fewer cases than the
+// seconds picker's number.
+enum class On : uint8_t { Enter=0, Leave=1, Checkpoint=2, After=3, Down=4, Caught=5, Cleared=6, StageStart=7, StageEnd=8, CasesBelow=9 };
+constexpr unsigned OnLast=9;
 const char* onName(unsigned);
 // The boss kinds of a boss trap, in the kind picker's order (jobs.h BossNames); a catcher (spawners.h catcherat), the
 // whale and the titan (the arena load, bosstrap.h) start outside their story fights; Higgs and Cliff are listed as not
@@ -50,6 +55,15 @@ std::string bossUnavailable(unsigned);  // "" when a boss trap of this kind can 
 size_t spawnKinds();                    // the placeable assets (assets.h): the `spawn` line's KIND indexes them
 std::string spawnName(size_t);
 std::string spawnUnavailable(size_t);   // "" when it can run in this build, else why not
+// The Boss Battle replays an arena trap can start (jobs.h ReplayFirst..ReplayLast, named by the story catalogue); one not
+// verified as a job is listed greyed with its reason and refused. An arena is the temporary fallback: it runs only
+// where the config (`job_arena_fallback`) and the server's policy allow it.
+std::string arenaName(unsigned replay);
+std::string arenaUnavailable(unsigned replay);      // "" when an arena trap of this replay can run in this build
+// The story catalogue's entries a story job can be made of, in the catalogue's order (the any-order family is typed).
+const std::vector<jobs::StoryEntry>& storyEntries();
+const char* whoName(unsigned);                      // a trigger's who: first, each, all, team
+const char* whereName(unsigned);                    // an action's where: self, team, one
 // The rules the editor offers, in its rows' order (jobs.h Rule; corridor is the line's "must follow").
 constexpr unsigned RuleRows=7;
 jobs::Rule ruleOf(unsigned row);
@@ -141,6 +155,9 @@ public:
     std::vector<Mark> marks(const Here&) const;
     unsigned edits() const {return edits_;}
     unsigned refused() const {return refused_;}
+    // A polygon being placed corner by corner (poly start, corner, close): the corners so far (x, z).
+    bool placing() const {return placing_;}
+    const std::vector<std::array<double,2>>& corners() const {return corners_;}
     // The row's line as the telop would post it ("" when its values make none): "edit VERB ARGS".
     std::string rowLine(size_t page,size_t row) const;
 private:
@@ -155,12 +172,31 @@ private:
     void setLine(const std::vector<jobs::Point>&);
     Result trigger(jobs::Trigger,const std::vector<std::string>& w,size_t at,const Here&);
     bool when(jobs::Trigger&,int64_t on,int64_t which,int64_t seconds,std::string& why) const;
+    // The editing verbs of the polygons and height bands, the stages and objectives, the triggers and their actions, the story
+    // catalogue (apply dispatches to them).
+    Result polyEdit(const std::vector<std::string>& w,const Here&);
+    Result bandEdit(const std::vector<std::string>& w,const Here&);
+    Result stageEdit(const std::string& v,const std::vector<std::string>& w,const Here&);
+    Result objectiveEdit(const std::string& v,const std::vector<std::string>& w);
+    Result triggerEdit(const std::string& v,const std::vector<std::string>& w,const Here&);
+    Result actionEdit(const std::string& v,const std::vector<std::string>& w,const Here&);
+    Result storyEdit(const std::vector<std::string>& w);
+    std::string ownStages() const;                      // "" when the draft's stages are its own, else why not
+    std::optional<size_t> stageAt(int64_t n) const;     // N the Nth stage (1-based)
+    std::optional<size_t> triggerAt(int64_t n) const;   // 0 the last trigger, N the Nth (1-based)
+    std::optional<size_t> polygonAt(int64_t n,const Here&) const;   // 0 the nearest polygon, N area N (a polygon)
+    bool place(int64_t at,const Here&,jobs::Action&,std::string& why) const;   // 0 here, N checkpoint N
+    std::optional<jobs::Action> makeBoss(int64_t kind,int64_t at,const Here&,std::string& why) const;
+    std::optional<jobs::Action> makeMule(int64_t count,int64_t at,const Here&,std::string& why) const;
+    std::optional<jobs::Action> makeSpawn(int64_t kind,int64_t count,int64_t behaviour,int64_t spread,int64_t at,const Here&,std::string& why) const;
+    std::optional<jobs::Action> makeArena(int64_t replay,std::string& why) const;
     void buildRows();
     void post(size_t page,size_t row);
     std::function<bool(const std::string&)> post_;
     jobs::Job draft_;bool active_=false,shown_=false,managed_=true,dry_=false,recording_=false,recordingPath_=false;   // recordingPath_: a patrol route, not the line
     std::vector<std::string> errors_;std::deque<jobs::Job> undo_;
     std::vector<jobs::Point> raw_;uint64_t rawAt_=0;unsigned finishRadius_=10;
+    bool placing_=false;std::vector<std::array<double,2>> corners_;   // the polygon being placed
     std::vector<std::vector<Row>> rows_;unsigned level_=0;size_t page_=0,row_=0,param_=0;std::string typed_;
     std::deque<std::string> log_;std::vector<std::string> drafts_;unsigned edits_=0,refused_=0;uint64_t draftSerial_=1;
 };

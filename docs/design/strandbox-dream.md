@@ -151,8 +151,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   tests only | Depends on: SB-PLACE-002 | Accept: Setting move.radius on trigger 1 keeps the draft valid and marks it
   format 3. | Matrix: yes
 - [ ] **SB-PLACE-022** Checkpoints and other items can be renamed with typed text.
-  Not started (value 1, size S) | listed as not done in docs/players/strandbox.md#limits | Depends on: SB-PLACE-017 |
-  Accept: A renamed checkpoint shows the new name in the document. | Matrix: no row yet
+  Built not live (value 1, size S) | docs/players/strandbox.md#points-and-areas (`cpname`); game-free tests; fake world
+  | Depends on: SB-PLACE-017 | Accept: A renamed checkpoint shows the new name in the document. | Matrix: no row yet
 - [ ] **SB-PLACE-023** Items are placed along the recorded line: every N m, or at each checkpoint, with one action.
   Designed (value 2, size M) | docs/design/boss-trap-options.md#future-structures-and-props (line points as anchors) |
   Depends on: SB-PATH-001, SB-ASSET-001 | Accept: A 300 m line with "every 50 m" gives six placements on the line (+-2
@@ -608,8 +608,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23); VERIFICATION.md#jobs (live 2026-11-23) |
   Depends on: none | Accept: Entering the area of a message trigger fires it once. | Matrix: yes
 - [ ] **SB-TRIG-002** Polygon areas with a height band.
-  Built not live (value 1, size M) | jobs.md#interfaces-as-built (format and runner; no Strandbox rows) | Depends on:
-  SB-TRIG-001 | Accept: Entering a polygon's corner region fires; above its band it does not. | Matrix: yes
+  Built not live (value 1, size M) | docs/players/strandbox.md#points-and-areas (`poly`, `band`); game-free tests; fake
+  world | Depends on: SB-TRIG-001 | Accept: Entering a polygon's corner region fires; above its band it does not. |
+  Matrix: yes
 - [x] **SB-TRIG-003** A trigger fires when a checkpoint is reached.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) (a MULE trap fired on reaching checkpoint
   2 in the dry run) | Depends on: none | Accept: Reaching c1 fires t1. | Matrix: yes
@@ -617,29 +618,32 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers; live unknown | Depends on: none |
   Accept: t1 after 5 s has fired 8 s after the go. | Matrix: yes
 - [ ] **SB-TRIG-005** A trigger repeats every N s (`every`).
-  Built not live (value 2, size S) | jobs.md#interfaces-as-built (format; no Strandbox row) | Depends on: SB-TRIG-004 |
-  Accept: A message every 10 s has posted at least three times after 35 s. | Matrix: yes
+  Built not live (value 2, size S) | docs/players/strandbox.md#traps-and-triggers (`trigevery`); game-free tests; fake
+  world | Depends on: SB-TRIG-004 | Accept: A message every 10 s has posted at least three times after 35 s. | Matrix:
+  yes
 - [ ] **SB-TRIG-006** A trigger fires at a stage's start or end.
-  Built not live (value 2, size S) | jobs.md#interfaces-as-built (format; Strandbox has one managed stage) | Depends on:
-  SB-TRIG-012 | Accept: The stage-2 start trigger fires when stage 1 is done. | Matrix: yes
+  Built not live (value 2, size S) | docs/players/strandbox.md#traps-and-triggers (stage conditions); game-free tests |
+  Depends on: SB-TRIG-012 | Accept: The stage-2 start trigger fires when stage 1 is done. | Matrix: yes
 - [ ] **SB-TRIG-007** A trigger fires when a runner is down or caught by BTs.
   Built not live (value 2, size M) | docs/players/strandbox.md#traps-and-triggers; live unknown | Depends on: none |
   Accept: Caught by a ghost, the caught trigger fires. | Matrix: yes
 - [ ] **SB-TRIG-008** A trigger fires when carried cases fall below N.
-  Built not live (value 1, size S) | jobs.md#interfaces-as-built (format; no Strandbox row) | Depends on: SB-CARGO-001 |
-  Accept: Dropping a case below the count fires t1. | Matrix: needs `porterstate`
+  Built not live (value 1, size S) | docs/players/strandbox.md#traps-and-triggers (cases below); game-free tests |
+  Depends on: SB-CARGO-001 | Accept: Dropping a case below the count fires t1. | Matrix: needs `porterstate`
 - [ ] **SB-TRIG-009** A trigger fires when another trap is cleared (every group beaten, waves and respawns included).
   Built not live (value 3, size S) | b60bbee; game-free tests only | Depends on: SB-CARGO-016 | Accept: Killing trap
   t1's group fires t2. | Matrix: yes (its job file is still to be written)
 - [ ] **SB-TRIG-010** Who sets a trigger off: the first runner, each runner, all runners inside, the team.
-  Built not live (value 2, size M) | jobs.md#triggers-and-actions (format; Strandbox writes first only) | Depends on:
-  SB-MODE-001 | Accept: With who=each a message fires once per member in a two-copy convoy. | Matrix: needs `copy2`
+  Built not live (value 2, size M) | docs/players/strandbox.md#traps-and-triggers (`trigwho`); game-free tests; fake
+  world | Depends on: SB-MODE-001 | Accept: With who=each a message fires once per member in a two-copy convoy. |
+  Matrix: needs `copy2`
 - [ ] **SB-TRIG-011** A trigger runs several actions in order (spawn two kinds, then a message).
-  Built not live (value 3, size S) | jobs.md#interfaces-as-built (1..8 actions; Strandbox makes one) | Depends on: none
-  | Accept: A trigger with three actions posts all three. | Matrix: yes
+  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers (`actadd`, `actdel`); game-free tests;
+  fake world | Depends on: none | Accept: A trigger with three actions posts all three. | Matrix: yes
 - [ ] **SB-TRIG-012** Several stages, each with its own objectives, made in Strandbox.
-  Not started (value 3, size M) | format has 1..32 stages; Strandbox keeps one managed stage | Depends on: none |
-  Accept: A draft with two stages is valid and the runner reports stages 2. | Matrix: needs `edit stage` (proposed
+  Built not live (value 3, size M) | docs/players/strandbox.md#stages (`stageadd`, `obj`); game-free tests; fake world |
+  Depends on: none | Accept: A draft with two stages is valid and the runner reports stages 2. | Matrix: needs `edit
+  stage` (proposed
   row)
 - [ ] **SB-TRIG-013** Conditions combine (all of, any of, not): "in area a1 and trap t1 cleared".
   Not started (value 2, size M) | none | Depends on: SB-TRIG-009 | Accept: The combined trigger fires only when both
@@ -658,8 +662,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   unknown | Depends on: none | Accept: unknown until researched | Matrix: no
 - [ ] **SB-TRIG-018** Actions: message to the convoy, HUD marker for N s, succeed, fail, jump to a stage.
   Built not live (value 2, size S) | message: VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop); marker,
-  succeed, fail and stage: format only | Depends on: none | Accept: A fail action ends the run as failed with its
-  reason. | Matrix: yes
+  succeed, fail and stage: `actadd` (game-free tests) | Depends on: none | Accept: A fail action ends the run as failed
+  with its reason. | Matrix: yes
 
 ## Testing a job
 
@@ -805,8 +809,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Not started (value 2, size M) | none | Depends on: SB-UI-006 | Accept: The board's detail lists route length, traps
   and tier. | Matrix: no row yet
 - [ ] **SB-SHARE-017** A story entry opened in Strandbox gets rules and triggers on top.
-  Designed (value 2, size M) | jobs.md#kind; jobs.md#4-the-editor-in-the-game (Catalogue page) | Depends on:
-  SB-CARGO-010 | Accept: A story job with a time limit added saves and runs with the limit. | Matrix: no row yet
+  Built not live (value 2, size M) | docs/players/strandbox.md#story-jobs (`story`); game-free tests; fake world |
+  Depends on: SB-CARGO-010 | Accept: A story job with a time limit added saves and runs with the limit. | Matrix: no row
+  yet
 
 ## Interface in the game
 
@@ -975,19 +980,19 @@ SB-PLACE-003 one that waits for its feature.
 
 | Area | Live-proven | Built not live | Designed | Not started | Needs research | All |
 |---|---|---|---|---|---|---|
-| Placing and editing | 6 | 6 | 3 | 8 | 1 | 24 |
+| Placing and editing | 6 | 7 | 3 | 7 | 1 | 24 |
 | Enemies and bosses: kinds, counts, speed | 22 | 5 | 0 | 0 | 8 | 35 |
 | Boss options | 14 | 3 | 2 | 0 | 11 | 30 |
 | Movement, routes and targeting | 7 | 4 | 3 | 3 | 1 | 18 |
 | Structures, props and assets | 0 | 1 | 4 | 3 | 1 | 9 |
 | Cargo, orders and objectives | 3 | 7 | 2 | 1 | 3 | 16 |
 | Weather, time and BT areas | 1 | 2 | 3 | 0 | 3 | 9 |
-| Triggers and logic | 2 | 10 | 0 | 5 | 1 | 18 |
+| Triggers and logic | 2 | 11 | 0 | 4 | 1 | 18 |
 | Testing a job | 1 | 3 | 3 | 3 | 1 | 11 |
 | Convoy, race, hostile mode and co-op | 11 | 0 | 2 | 3 | 0 | 16 |
-| Save, share and publish | 5 | 5 | 3 | 4 | 0 | 17 |
+| Save, share and publish | 5 | 6 | 2 | 4 | 0 | 17 |
 | Interface in the game | 5 | 3 | 0 | 8 | 1 | 17 |
 | Limits and safety | 5 | 6 | 1 | 0 | 0 | 12 |
-| **All** | **82** | **55** | **26** | **38** | **31** | **232** |
+| **All** | **82** | **58** | **25** | **37** | **31** | **232** |
 
 By value: value 3: 49 of 91 Live-proven; value 2: 32 of 99 Live-proven; value 1: 1 of 42 Live-proven.

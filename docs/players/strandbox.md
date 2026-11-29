@@ -12,6 +12,8 @@ Engineering details: [Strandbox (reference)](../reference/features/strandbox.md)
 - [Recording a line](#recording-a-line)
 - [Points and areas](#points-and-areas)
 - [Traps and triggers](#traps-and-triggers)
+- [Stages](#stages)
+- [Story jobs](#story-jobs)
 - [Rules](#rules)
 - [Dry run](#dry-run)
 - [Save, copy and publish](#save-copy-and-publish)
@@ -75,13 +77,16 @@ its places (start, finish, checkpoints, areas, traps; the nearest 16) are HUD ma
 |---|---|
 | Job | Name, description, modes, team size, new job here, open a saved draft, open a server job by id, open a `DSJ1-` string from the clipboard, make it my own copy (fork), undo, close |
 | Line | Start recording, stop recording, undo the last 50 m, clear the line, corridor width, must follow, grace, finish radius, record a patrol route, a patrol route's mode, delete a patrol route |
-| Points | Set the start here, drop a checkpoint here, move checkpoint N here, earlier, later, delete |
-| Areas | Circle here, delete area N |
-| Traps | Boss trap here or at a checkpoint, MULE trap here or at a checkpoint, spawn here or at a checkpoint, spawn option of trigger N, delete trigger N |
-| Triggers | Message, timefall (rain), delete trigger N |
+| Points | Set the start here, drop a checkpoint here, move checkpoint N here, earlier, later, delete, rename |
+| Areas | Circle here, delete area N; polygons: start, add a corner here, take the last corner back, close (with a height band), cancel, move, add or delete a corner of polygon N, a polygon's height band |
+| Traps | Boss trap here or at a checkpoint, MULE trap here or at a checkpoint, spawn here or at a checkpoint, spawn option of trigger N, an arena (a Boss Battle replay), finish needs trap N beaten, delete trigger N |
+| Triggers | Message, timefall (rain), delete trigger N, who a trigger fires for, once or every N seconds, change a trigger's condition |
 | Rules | One row per rule |
 | Dry run | Dry run, go to the start (test mode), stop the dry run |
 | Share | Save draft, publish to this server, copy the `DSJ1-` string |
+| Stages | Add a stage, delete stage N, any or all objectives; objectives (reach checkpoints, follow the line, deliver cases, beat a trap, survive, hold an area), delete an objective, set the finish here |
+| Actions | Add to trigger N: a message, timefall, a HUD marker, the alarm of the camps, a catcher, MULEs moved east, a boss trap, a MULE trap, a spawn, an arena, success, failure, a jump to a stage; delete or redirect an action |
+| Story | Make a story job of a catalogue entry, or of a standard order by its id |
 
 - **Name:** 1 to 48 characters. **Description:** up to 280.
 - **Modes:** 0 convoy, 1 race, 2 both, 3 race and hostile, 4 all three. A new draft is a convoy.
@@ -119,15 +124,25 @@ Points page. **Undo the last 50 m** cuts the end of the line; **Clear the line**
   checkpoints in the order placed, then follow the line to the finish.
 - **Move checkpoint N here**, **Move checkpoint N earlier**, **Move checkpoint N later**, **Delete checkpoint N:**
   0 means the nearest checkpoint.
+- **Rename checkpoint N:** type the name (1 to 48 characters; typing nothing gives "CP N" back). 0 means the nearest.
 - **Circle here:** an area where your porter stands, radius 2 to 500 m. Areas set off traps and triggers.
 - **Delete area N:** 0 means the nearest area.
+- **A polygon** (page Areas), corner by corner: **Polygon: start placing corners**, then stand at each corner in turn and
+  choose **Polygon: add a corner here** (3 to 32; **take the last corner back** undoes one), then **Polygon: close it**.
+  Corners are kept to a quarter metre, and the corners so far are HUD markers. The band number of **close** (0: none)
+  gives the polygon a height band: your height minus and plus that many metres (up to 500); only a polygon has one, and
+  it counts for the whole area (a runner above or below the band is outside). Strandbox refuses a polygon whose
+  corners are all in a line or with two corners in a row at one place, and says when it crosses itself (that is
+  allowed). **Polygon N: move corner K here**, **add a corner after K, here** and **delete corner K** change a closed
+  polygon one corner at a time (0 for N: the nearest polygon); **Polygon N: height band** sets the band from your
+  height again, or takes it off with 0. A porter whose height is still changing (a fall) takes no corner and no band.
 
 A job made in Strandbox has one stage: every checkpoint in order, then the line. A job opened from elsewhere with
 other stages keeps them, and new checkpoints are not added to its stages.
 
 ## Traps and triggers
 
-Each trap and trigger fires once, for the first runner who sets it off. Choose when it fires:
+A new trap or trigger fires once, for the first runner who sets it off (change that on the Triggers page, below). Choose when it fires:
 
 | When | Number to choose |
 |---|---|
@@ -138,6 +153,8 @@ Each trap and trigger fires once, for the first runner who sets it off. Choose w
 | Porter down | None |
 | Caught by BTs | None |
 | Trap cleared | The trigger's number of a spawn trap (0: the last spawn trap): every group of it beaten, its waves and respawns too |
+| Stage starts, Stage ends | The stage's number (0: the last stage) |
+| Cases below | The number in the seconds picker (1 to 40): the runner carries fewer cases |
 
 **Traps** (page Traps), placed where your porter stands or at a chosen checkpoint:
 
@@ -151,6 +168,10 @@ Each trap and trigger fires once, for the first runner who sets it off. Choose w
   the area's gazers is hunting (it brings the nearest to the point, waiting up to a minute for one), and outside a BT
   area they are refused. Kinds the mod cannot place yet are listed with "not available" and why. A
   job with a spawn trap is saved in job format 2. Experimental: spawn traps ran in the game; see [STATUS.md](../../STATUS.md#spawn-registry).
+- **Arena (a Boss Battle replay):** the temporary fallback for a boss: the porter goes to the private room, fights the
+  replay's boss and comes back. The picker names the replays; one not yet verified as a job is listed with "not
+  available" and why. An arena runs only where the game's config allows `job_arena_fallback` and the server's
+  `job_fallback` does; Strandbox says so when it adds one.
 - **Finish needs trap N beaten:** the job finishes only once trigger N's trap is beaten (a spawn trap: every group of
   it, waves and respawns included). Choosing it again takes it back.
 - **Spawn option of trigger N:** sets one option of a spawn trap (0: the last spawn trap): the option (its name and
@@ -172,9 +193,45 @@ Each trap and trigger fires once, for the first runner who sets it off. Choose w
 
 - **Message:** a line of 1 to 120 characters shown to every member of a convoy.
 - **Timefall (rain):** 10 to 600 s of timefall, for every member of a convoy.
+- **Trigger N fires for:** first (the first runner of the team, the default), each (once per runner), all (every runner
+  of the team inside the area) or team (the team's merged state). 0 for N is the last trigger.
+- **Trigger N: once, or every S seconds:** 0 fires once; 10 to 3600 repeats it every S seconds.
+- **Change trigger N's condition:** gives an existing trigger another condition and keeps its actions.
+
+**Actions** (page Actions): a trigger may do up to eight things in order. Each row adds one to trigger N (0: the last):
+a message, timefall, a HUD marker for 5 to 600 s (here or at a checkpoint), the alarm of the calm MULE camps, a catcher,
+the nearest MULEs sent east (hundreds of metres), a boss trap, a MULE trap, a spawn, an arena, success or failure
+with a message, or a jump to a stage. **Delete action M of trigger N** removes one (a trigger keeps at least one: delete
+the trigger instead); **Action M of trigger N is for** chooses who it reaches (self, team or one).
 
 Triggers and traps are numbered `t1`, `t2`, ...; **Delete trigger N** removes one (0: the last). What happens when a
 trap fires is described in [Jobs](jobs.md#traps).
+
+## Stages
+
+A job made in Strandbox has one stage of its own: every checkpoint in order, then the line. **Add a stage** (page Stages)
+changes that: from then on the stages are yours, the first one keeps what it had and new checkpoints are no longer added
+to it. Then, for each stage N:
+
+- **Objectives:** reach checkpoints (from one checkpoint number to another, in order or in any order, by one player or by
+  all), follow the line, deliver 1 to 40 cases to the finish or a checkpoint, beat a trap (0: the last trap), survive
+  for some seconds (anywhere or in an area), hold an area with some players for some seconds. **Delete objective K**
+  removes one (0: the last).
+- **Stage N ends when any objective is done (1) or all (0).**
+- **Set the finish here:** the finish zone, for a job without a line (a delivery goes to it).
+- **Triggers on a stage:** a stage starting or ending (page Triggers), and the action jump to a stage (page Actions).
+
+A stage needs an objective ("nothing to do yet" until it has one). **Delete stage N** keeps the others; a job needs one.
+Deleting a stage that a trigger names leaves that trigger's problem on the screen until it is fixed.
+
+## Story jobs
+
+Page Story. **Make a story job of an entry** replaces the draft with a job that starts one piece of the game's own
+content: the picker lists the catalogue (Boss Battle replays and standard orders), and an entry that is not verified
+shows "not available" and why. **A standard order by its id** takes `order-` and the order's hexadecimal id. The story
+job's start and end are the entry's own, so the line, start, finish and checkpoints cannot be placed; add rules (a time
+limit, no deaths), traps and triggers on top, dry-run it, save, copy or publish it. **New job here** on the Job page
+makes an ordinary job again.
 
 ## Rules
 
@@ -231,6 +288,7 @@ publish and the dry run are refused.
 
 ## Limits
 
-- Not in Strandbox: polygon areas and height bands, renaming checkpoints, more than one action per trigger, triggers
-  that fire more than once or for each runner, more than one stage, story jobs.
+- Not in Strandbox: conditions that combine, a wait between actions, and changing an objective's numbers in place (delete
+  it and add it again). Polygons, stages, several actions, who and every, the arena and story jobs have run only
+  without the game: [STATUS.md](../../STATUS.md#orders-races-and-jobs) says when they are tested in it.
 - A server keeps at most 50 jobs per player, 500 jobs in all, and 20 versions of a job.

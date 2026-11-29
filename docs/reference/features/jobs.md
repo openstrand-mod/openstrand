@@ -1020,8 +1020,20 @@ porter stands):
 | `width W`, `follow 0\|1`, `grace S`, `finish R` | the line's corridor, must follow, grace, the finish's radius |
 | `start R`, `cp R` | the start, a checkpoint (`c1`, `c2`, ... named "CP n") here with this radius |
 | `cphere N`, `cpdel N` | checkpoint N (1-based; 0 the nearest) moved here, deleted |
+| `cpname N NAME` | checkpoint N named (up to 48 characters; no name: "CP N") |
 | `cpmove N`, `cplater N` | checkpoint N one earlier, one later |
 | `area R`, `areadel N` | a circle here (2..500 m); area N deleted (0 the nearest) |
+| `poly start`, `corner`, `undo`, `cancel` | a polygon placed corner by corner where the porter stands (3 to 32, kept to a quarter metre; the same place twice is refused) |
+| `poly close [HALF]` | the polygon becomes an area; HALF 1..500: a height band of the porter's height minus and plus HALF; refused with its corners in a line or two in a row at one place, noted when it crosses itself (the web editor's checks) |
+| `poly move N K`, `ins N K`, `del N K` | corner K of polygon N (0 the nearest polygon) moved here, a corner added after it here, deleted (3 stay); the same checks |
+| `band N HALF` | polygon N's height band from the porter's height; HALF 0 takes it off; refused for a circle |
+| `arena REPLAY WHEN WHICH S` | an arena trap (jobs.h `ReplayFirst`..`ReplayLast`; a replay not verified in the story catalogue is refused with its reason); the result says it needs `job_arena_fallback`; `defeat` takes an arena too |
+| `trigwho N WHO`, `trigevery N S` | trigger N (0 the last): who 0 first, 1 each, 2 all, 3 team; every S s (0: once, else 10..3600) |
+| `trigwhen N WHEN WHICH S` | trigger N's condition; WHEN 7 a stage starts, 8 a stage ends (WHICH its number, 0 the last), 9 cases below (S the cases) |
+| `actadd KIND N ...`, `actdel N M`, `actwhere N M WHERE` | an action added to trigger N (at most 8): `message TEXT`, `rain S`, `marker S AT`, `alarm`, `catcher`, `mules EAST`, `boss KIND AT`, `mule COUNT AT`, `spawn KIND COUNT BEHAVIOUR SPREAD AT`, `arena REPLAY`, `succeed TEXT`, `fail TEXT`, `stage N`; action M deleted (a trigger keeps one); who it reaches (0 self, 1 team, 2 one) |
+| `stageadd`, `stagedel N`, `stageany N 0\|1` | a stage added (the draft then has its own stages: the first keeps its objectives and is no longer rebuilt), deleted (one stays), any or all objectives |
+| `obj reach S ORDER ALL N...`, `follow S`, `deliver S CASES TO`, `defeat S TRIGGER`, `survive S SECONDS AREA`, `hold S AREA PLAYERS SECONDS`, `objdel S K` | objectives of stage S (own stages only; checkpoints and areas by number, TO 0 the finish, AREA 0 anywhere); `finishhere R` sets the finish (own stages) |
+| `story ENTRY` | the draft becomes a story job of a catalogue entry (`order-HEX` for a standard order by its id; not verified: refused with the reason); no line, start, finish or checkpoints of its own, rules and triggers on top |
 | `boss KIND WHEN WHICH S [AT]` | a boss trap: KIND 0 catcher (any), 1 octopus, 2 quad, 3 whale, 4 titan; 5..6 Higgs, Cliff are refused "needs the open-world spawner" |
 | `mule COUNT WHEN WHICH S [AT]` | a MULE trap of 1..8 |
 | `spawn KIND COUNT BEHAVIOUR SPREAD WHEN WHICH S [AT]` | a spawn trap ([spawn registry](spawn-registry.md)): KIND the registry's index (`spawnkinds.h` order), COUNT 1..the kind's ceiling, BEHAVIOUR 0 hold, 1 roam, 2 toward, SPREAD 0 the kind's own; a refused kind is refused with its reason; the draft becomes format 2 |
@@ -1040,7 +1052,7 @@ spawn trap cleared (WHICH: its trigger's number, 0 the last spawn trap; format 3
 WHICH: the area's or checkpoint's number (0 the last placed). AT: 0 here, N at checkpoint N. Each trigger is `who:
 first`, `once: true`; ids `t1`, `t2`, ... never reused while their item exists.
 
-**The telop.** Title "Strandbox" and the page; level 0 the nine pages, level 1 a page's rows (eight shown), level 2 a
+**The telop.** Title "Strandbox" and the page; level 0 the twelve pages (Stages, Actions and Story after Share), level 1 a page's rows (eight shown), level 2 a
 row's number pickers (Left/Right step, PgUp/PgDn ten steps), level 3 typing a text row. Under the rows: what the page
 holds, the summary line, up to two problems and the last three edits. Drawn on the common telop as the job's caption is
 (`jobrunner.h` Caption: hidden before each show, at most one show a second, only on a change); the job's caption and the
@@ -1063,8 +1075,21 @@ draft), five mutants (`STRANDBOX_NO_CHECK`, `STRANDBOX_SAVE_INVALID`, `STRANDBOX
 checkpoints, an area with a message, a MULE trap, save, copy, the dry run to the finish, publish, the server's document;
 off without `strandbox`, mutant build `MOD_MUTANT_STRANDBOX_UNGATED`); `unit.cpp` (the config; `CONFIG_STRANDBOX_DEFAULT_ON`).
 
-**Not done:** polygons and height bands, renaming checkpoints, a trigger's `who`, `every` and several actions per
-trigger, stages beyond the managed one, the arena fallback and the story catalogue in the editor.
+**Polygons, stages, actions, story** (2026-11-29, game-free and fake-world tests only; live test: `strandbox-editor` in
+`docs/status/features.toml`). A polygon is placed through the editor's `poly` verbs (the pending corners are HUD markers
+and in `status`); a band is the porter's settled height ± a picker (`HeightWatch` as for any place). A managed draft
+stays managed until `stageadd`: then its stages are the author's (`managed_` false, shown "its own stages"), the first
+stage keeps its objectives, and `obj`, `stageany` and `finishhere` work; the draft never becomes managed again in the
+session (opening a one-stage document does). A trigger's `who`, `every`, condition and several actions are edited by
+index (0 the last); a `defeat` objective is kept only while its trigger still has a spawn, boss trap or arena. A story
+draft is `jobs::storyJob` of the entry, unmanaged; the verbs that would give it a line or places are refused. New tests
+in `mod/jobeditor_test.cpp` (polygons and bands, names, who and every, actions, stages, arena, story, every row's verb
+known) and twelve more mutants (`STRANDBOX_POLYGON_SAME`, `_POLYGON_LINE`, `_ARENA_ANY`, `_MANAGED_EDIT`, `_EVERY_ONCE`,
+`_STORY_PLACES`, `_ACTION_LAST`, `_DEFEAT_KEPT`, `_STAGES_REBUILT`, `_BAND_FLIPPED`, `_CORNER_QUANT`, `_CLEARED_SELF`);
+`test_strandbox_world.py` property `shapes`.
+
+**Not done:** editing a number of an objective or of an action in place (delete and add again), conditions that
+combine, a wait between actions, and the live check of all of the above.
 
 ## Story jobs as built
 
