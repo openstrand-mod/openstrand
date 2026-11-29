@@ -44,8 +44,8 @@ whether each one is used. Features not yet verified live and without a server ru
 | [Story mode](#story-mode) | 24 | 8 | 1 | 1 | 34 |
 | [Post-story mode](#post-story-mode) | 0 | 19 | 7 | 8 | 34 |
 | [Both parts](#both-parts) | 19 | 11 | 31 | 3 | 64 |
-| [Foundation](#foundation) | 24 | 18 | 15 | 12 | 69 |
-| All | 67 | 56 | 54 | 24 | 201 |
+| [Foundation](#foundation) | 24 | 18 | 16 | 11 | 69 |
+| All | 67 | 56 | 55 | 23 | 201 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -384,7 +384,7 @@ What every part runs on: the OpenStrand server and the OpenStrand link, hosting,
 |---|---|---|---|
 | <a id="encryption"></a>Encryption of server traffic | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
 | <a id="lookup-steam-ids"></a>No Steam ids handed to other players through `lookup` on servers without player keys | Planned | — | [reference](docs/hosting/rented-server.md#unfixed-gaps) |
-| <a id="rate-limits"></a>Rate limits per player key, and a cap on new accounts per address and day | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
+| <a id="rate-limits"></a>Rate limits per player key, and a cap on new accounts per address and time window | In development | — | [reference](docs/reference/features/rate-limits.md) |
 | <a id="moderation"></a>Moderation: nickname filter, report button in the launcher and the game, bans shared across the project's servers, an owner's view of reports | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
 | <a id="attack-resistant-hosting"></a>Hosting that withstands attacks on a public UDP port; server addresses served by the directory, not printed on a website | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
 | <a id="code-signing"></a>Code signing for Setup and the binaries | Planned | — | [reference](docs/reference/release.md#release-build) |

@@ -4,6 +4,7 @@
 // message shapes are the game's own (mod/game_offsets.md, "Online protocol"); nothing here talks to the publisher's
 // service or knows its keys. One World is one co-op group's shared world and is saved as one JSON document.
 #include "fast_timers.h"
+#include "limits.h"
 #include "handover.h"
 #include "footpaths.h"
 #include "identity.h"
@@ -151,6 +152,7 @@ struct ImportResult { size_t added=0,updated=0,unchanged=0,removed=0,filtered=0,
 //   contracts on|off: a player's strand contracts (contracts.h) put those builders' objects, locker cases and lost cargo
 //   first in what his game is handed; off: they are kept and listed but change no answer
 struct Policy {
+    int64_t playerRate=20,playerBurst=200,newAccounts=10,accountWindow=86400;
     std::string jobs="everyone",jobActions="boss",jobSaves="off",jobBoard="on",jobFallback="off";
     std::string preset="friends",join="invite",build="everyone",acceptOffers="auto",withdrawal="go",offerBuilds="yes",offerOld="no",order="newest",identity="none",challenges="everyone";
     std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on",stats="everyone";
@@ -214,15 +216,15 @@ public:
     // Sign-in. `key` names the account (a Steam id read from the ticket, or a key in the address); the same key is
     // always the same player. Returns the game's auth response, with a fresh session token and `gateway` as given.
     // Refused (403) under identity keys, and for an account of the key form (identity.h) whatever the policy.
-    Reply signIn(const std::string& key,const std::string& displayName,const std::string& gateway);
+    Reply signIn(const std::string& key,const std::string& displayName,const std::string& gateway,const AccountSource& source={});
     // Identity (README, "Identity"). A sign-in with a ticket the launcher took for its player (apiTicket): that
     // player's session, while the ticket is good.
     Reply signInTicket(const std::string& ticket,const std::string& displayName,const std::string& gateway,int64_t now);
     // For a signed call of the player whose account (identity::account) this is, under identity keys: a sign-in ticket,
     // or a relay token for his relay id. Makes the player when the account is new (the `players` setting applies).
     // Throws std::runtime_error with the reason when refused, and then changed nothing.
-    json::Value apiTicket(const std::string& account,int64_t now,const std::string& name={});   // name: the launcher's name for him
-    json::Value apiRelayToken(const std::string& account,uint64_t relayId,int64_t now);
+    json::Value apiTicket(const std::string& account,int64_t now,const std::string& name={},const AccountSource& source={});   // name: the launcher's name for him
+    json::Value apiRelayToken(const std::string& account,uint64_t relayId,int64_t now,const AccountSource& source={});
     // May this HELLO's (or BYE's) token speak for relay id `id`? identity none: the token is the group's key
     // (`groupKey`); keys: a good relay token of that id (a HELLO it admits keeps it good).
     bool relayAdmit(uint64_t id,const std::string& token,const std::string& groupKey,int64_t now);
@@ -230,14 +232,16 @@ public:
     // when new, as by choices; any identity: the API's own rules say who may ask), and the read it allows: the states of
     // his own objects built here and nothing else. `since` is the `version` of his last answer: the objects whose state
     // changed after it, or every one of his objects (`full`) when it is not a version of this process.
-    json::Value apiNoticeToken(const std::string& account,int64_t now,const std::string& colour="",uint64_t relayId=0);
+    json::Value apiNoticeToken(const std::string& account,int64_t now,const std::string& colour="",uint64_t relayId=0,const AccountSource& source={});
     // Separate write credential: never accepted by the gateway, notice reads or owner calls.
-    json::Value apiJobToken(const std::string& account,bool publish,int64_t now);
+    json::Value apiJobToken(const std::string& account,bool publish,int64_t now,const AccountSource& source={});
     // A job token's account; for a job being published also a dashboard token's (dashboardAccount): the job editor of the dashboard.
     std::string jobAccount(const std::string& token,bool publishing,int64_t now);
     std::string dashboardAccount(const std::string& token,int64_t now);
     // Idempotent job rewards in the game's like history (object is the unique run id).
-    std::string jobPlayerName(const std::string& account);
+    std::string jobPlayerName(const std::string& account,const AccountSource& source={});
+    // Resolve only server-issued credentials; this does not authorize a call or renew a token.
+    std::string requestAccount(const std::string& token,const std::string& kind,int64_t now) const;
     bool jobReward(const std::string& account,const std::string& once,const std::string& run,int64_t now);   // false: already given for `once`
     Reply playerColours(const std::string& token,int64_t now);
     // Server totals and top five per stat, gated by a notice token; stats=own hides other players and ranks.
@@ -413,7 +417,7 @@ public:
     json::Value apiWaiting() const;
     json::Value apiMe(const std::string& key) const;
     json::Value apiMine(const std::string& key) const;
-    void apiChoices(const std::string& key,const std::string& offerBuilds,const std::string& offerOld);
+    void apiChoices(const std::string& key,const std::string& offerBuilds,const std::string& offerOld,const AccountSource& source={});
     // Who a player sees on the relay (README, "How many players one player sees"): his friend list (account keys; a
     // short key "a1b2 c3d4 e5f6 a7b8" names the one player of this world whose key begins so) and his choice
     // `show_others` everyone|friends|nobody|default ("" leaves it). Throws std::runtime_error with the reason when
@@ -426,11 +430,11 @@ public:
     // identity keys, else the one his launcher names; 0 none), for his spot. Both throw Refused with the status and the
     // reason, and then changed nothing. `owner`: the call is signed with the owner's key (the import setting `owner`).
     json::Value apiCollection(const std::string& key,const std::vector<std::string>& objects,int64_t nearMetres,const std::string& name,uint64_t relayId,int64_t now);
-    json::Value apiImport(const std::string& key,const std::string& text,const std::string& place,uint64_t relayId,bool owner,int64_t now);
+    json::Value apiImport(const std::string& key,const std::string& text,const std::string& place,uint64_t relayId,bool owner,int64_t now,const AccountSource& source={});
     // Where a player's game is, from the relay (about once a second for each player who says where he is). Not saved.
     void noteSpot(uint64_t relayId,const Spot&);
     bool spotOf(uint64_t relayId,Spot&) const;
-    void apiSetFriends(const std::string& key,const std::vector<std::string>& add,const std::vector<std::string>& remove,const std::string& show);
+    void apiSetFriends(const std::string& key,const std::vector<std::string>& add,const std::vector<std::string>& remove,const std::string& show,const AccountSource& source={});
     // What the relay holds for a broadcast player (relay.h RelayViewer), by his relay id. Only under identity keys is a
     // relay id someone's (made from his key: identity::relayId): there, his choice ("" none) and the relay ids of the
     // friends on his list who have keys. Elsewhere nothing but the cap. `cap`: the policy's near_cap.
@@ -471,6 +475,8 @@ private:
     std::string homeLocked(const std::string& server,const std::string& given) const;
     std::map<std::pair<std::string,std::string>,std::string> byOrigin_;   // (origin server, id there) -> id here
     Policy policy_;
+    AccountLimits accountLimits_; // transient; protected by lock_, checked only for a new insertion
+    void admitAccount(const AccountSource&);
     // Identity: the owner's account, and the tickets and relay tokens the launchers took (by text).
     struct Pass { std::string account;uint64_t relayId=0;int64_t issued=0,used=0;bool publish=false; };   // used: first sign-in; a token's last HELLO
     std::string owner_;std::map<std::string,Pass> tickets_,relayTokens_,noticeTokens_,dashboardTokens_,jobTokens_;
@@ -518,7 +524,7 @@ private:
 #endif
     }
     std::string pass(std::map<std::string,Pass>& passes,const std::string& account,uint64_t relayId,int64_t now);
-    Player& playerFor(const std::string& account,const char* why);   // made when new, within `players`
+    Player& playerFor(const std::string& account,const char* why,const AccountSource& source={});   // made when new, within `players`
     size_t kickLocked(Player&);
     std::vector<std::string> evictions_,online_;bool onlineKnown_=false;
     struct ChatLine {uint64_t n=0;std::string name,text;unsigned colour=0;};
@@ -527,7 +533,7 @@ private:
     static Reply noticeTokenRefused();
     uint64_t relayIdOf(const std::string& account) const;   // under identity keys; 0 none
     Viewer viewerOf(uint64_t relayId) const;
-    Reply signInLocked(const std::string& key,const std::string& displayName,const std::string& gateway);
+    Reply signInLocked(const std::string& key,const std::string& displayName,const std::string& gateway,const AccountSource& source={});
     // What each player's game was handed per area (curate): kept so the same structures come back, saved with the world.
     struct Picks { int64_t asked=0;std::vector<std::string> ids; };
     std::map<std::string,std::map<int64_t,Picks>> picks_;   // player id -> area -> picks

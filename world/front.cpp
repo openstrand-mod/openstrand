@@ -6,6 +6,7 @@
 namespace world {
 namespace {
 Reply notFound(){return Reply{404,"{\"status\":\"404\",\"code\":404,\"message\":\"not found\"}"};}
+Reply rateLimited(){return Reply{429,"{\"message\":\"player request rate exceeded\"}"};}
 int hexValue(char c){return c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:c>='A'&&c<='F'?c-'A'+10:-1;}
 std::string query(const std::string& q,const std::string& name){
     size_t at=0;
@@ -30,7 +31,24 @@ std::string steamIdOf(const std::string& hex){
     if((id>>32)!=0x01100001)return {};   // an individual account in the public universe
     return std::to_string(id);
 }
+bool Front::allowPlayer(const Request& r,const std::string& account,int64_t now){
+#ifndef MUTANT_PLAYER_LOOPBACK
+    if(r.source.exempt())return true;
+#endif
+    const auto policy=world_.policy();std::lock_guard<std::mutex> g(limitsLock_);
+    std::string key=account;
+#ifdef MUTANT_PLAYER_ADDRESS
+    if(!key.empty())key+="/"+std::to_string(r.source.address);
+#endif
+    return playerLimits_.request(key,r.receivedMs?r.receivedMs:uint64_t(std::max<int64_t>(0,now))*1000,policy.playerRate,policy.playerBurst);
+}
 Reply Front::handle(const Request& r,int64_t now){
+    AccountSource source=r.source;source.now=now;
+    std::string charged;
+    auto charge=[&](const std::string& account){
+        if(account.empty()||account==charged)return true;
+        if(!allowPlayer(r,account,now))return false;
+        charged=account;return true;};
     std::string path=r.target,q;
     if(auto mark=path.find('?');mark!=std::string::npos){q=path.substr(mark+1);path.resize(mark);}
     std::string base;
@@ -61,6 +79,9 @@ Reply Front::handle(const Request& r,int64_t now){
             if(link->eventExport.empty())return notFound();
             return world_.linkEvents(link->eventExport,link->exportFilter,r.body,now);}
         return world_.linkPull(link->exportFilter,r.body,now);}
+    // Mod credentials share the launcher's and game's bucket. A credential never takes its account from the body.
+    if(auto t=r.headers.find("x-coop-token");t!=r.headers.end()&&path!="/coop/dashboard"&&path.compare(0,9,"/coop/job")!=0)
+        if(!charge(world_.requestAccount(t->second,"notice",now)))return rateLimited();
     // The mod's read of its player's own objects (world.h notices): its notice token is the only credential it has,
     // in a header (never in the address, which --trace writes), and the token reads and does nothing else.
     if(path=="/coop/notices"){
@@ -168,6 +189,19 @@ Reply Front::handle(const Request& r,int64_t now){
             if(world_.log)world_.log("signed call refused: "+why);
             Reply e;e.status=401;json::Value v=json::Value::object();v.set("status","401");v.set("code",401);v.set("message",why);e.body=v.dump();return e;}
         const std::string call=path.substr(6);
+        std::string account=signer;
+        if(account.empty()){
+            auto t=r.headers.find("x-coop-job-token");
+            if(t==r.headers.end())t=r.headers.find("x-coop-token");
+            if(t!=r.headers.end()){
+                account=world_.requestAccount(t->second,call=="dashboard"?"dashboard":"job",now);
+                if(account.empty()&&call=="dashboard")account=world_.requestAccount(t->second,"notice",now);}}
+        // Under identity none, an unsigned launcher names its own account (there is no proof of identity).
+        if(account.empty()&&world_.policy().identity=="none"){
+            account=query(q,"player");
+            if(account.empty()&&r.body.size()<=8192){try{account=json::parse(r.body).get("player").string();}catch(const std::exception&){}}
+            if(!accountKeyText(account)||identity::accountIsKey(account))account.clear();}
+        if(!charge(account))return rateLimited();
         if(call=="dashboard-token"&&r.method=="POST")return world_.dashboardToken(signer,now);
         if(call=="dashboard"&&r.method=="GET"){
             auto t=r.headers.find("x-coop-token");
@@ -178,7 +212,7 @@ Reply Front::handle(const Request& r,int64_t now){
         if(jobs&&(call=="jobs"||call=="job"||call.compare(0,4,"job-")==0))return jobs(r,call,q,signer,now);
 
         if(challenges&&(call=="challenges"||call.compare(0,10,"challenge-")==0))return challenges(r.method,call,r.body,signer,now);
-        return launcherApi(world_,r.method,call,query(q,"player"),r.body,signer,now);}
+        return launcherApi(world_,r.method,call,query(q,"player"),r.body,signer,now,source);}
     std::string key,ticket;
     if(path.compare(0,3,"/k/")==0){
         size_t end=path.find('/',3);if(end==std::string::npos)return notFound();
@@ -195,12 +229,14 @@ Reply Front::handle(const Request& r,int64_t now){
         if(!ticket.empty()){
             auto host=r.headers.find("host");
             if(host==r.headers.end()||host->second.empty())return Reply{400,"{\"status\":\"400\",\"code\":400,\"message\":\"no host\"}"};
+            if(!charge(world_.requestAccount(ticket,"ticket",now)))return rateLimited();
             return world_.signInTicket(ticket,query(q,"display_name"),"http://"+host->second+base+"/gate",now);}
         if(key.empty())key=steamIdOf(query(q,"code"));
         if(key.empty())return Reply{400,"{\"status\":\"400\",\"code\":400,\"message\":\"no account in the sign-in\"}"};
         auto host=r.headers.find("host");
         if(host==r.headers.end()||host->second.empty())return Reply{400,"{\"status\":\"400\",\"code\":400,\"message\":\"no host\"}"};
-        return world_.signIn(key,query(q,"display_name"),"http://"+host->second+base+"/gate");}
+        if(world_.policy().identity=="none"&&!identity::accountIsKey(key)&&!charge(key))return rateLimited();
+        return world_.signIn(key,query(q,"display_name"),"http://"+host->second+base+"/gate",source);}
     if(path.compare(0,6,"/gate/")==0&&key.empty()&&ticket.empty()){
         std::string name=path.substr(6);
         if(name.compare(0,2,"e/")==0)name.erase(0,2);
@@ -212,6 +248,7 @@ Reply Front::handle(const Request& r,int64_t now){
         if(auth!=r.headers.end())token=auth->second.size()>7?auth->second.substr(7):"";
         if(token.empty()&&!q.empty())token=query(q,"token");
 #endif
+        if(!charge(world_.requestAccount(token,"session",now)))return rateLimited();
         return world_.call(token,name,r.body,now);}
     return notFound();
 }

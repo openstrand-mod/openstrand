@@ -85,7 +85,7 @@ bool sendAll(sock_t s,const std::string& data){
 const char* reason(int status){return status==200?"OK":status==400?"Bad Request":status==401?"Unauthorized":status==403?"Forbidden":status==404?"Not Found":status==429?"Too Many Requests":"Error";}
 uint64_t steadyMs(){return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
 std::string ipText(uint32_t ip){return std::to_string(ip>>24)+"."+std::to_string((ip>>16)&255)+"."+std::to_string((ip>>8)&255)+"."+std::to_string(ip&255);}
-void serve(sock_t s,uint32_t ip,world::Front& front,world::World& w){
+void serve(sock_t s,uint32_t ip,bool limitLoopback,world::Front& front,world::World& w){
     std::string buffer;char chunk[8192];
     while(true){
         size_t headEnd;
@@ -118,6 +118,7 @@ void serve(sock_t s,uint32_t ip,world::Front& front,world::World& w){
         while(buffer.size()<length){auto n=recv(s,chunk,sizeof chunk,0);if(n<=0)return;buffer.append(chunk,size_t(n));
             if(steadyMs()-started>uint64_t(requestSeconds)*1000)return;}
         r.body=buffer.substr(0,length);buffer.erase(0,length);
+        r.source={ip,limitLoopback,nowSeconds()};r.receivedMs=steadyMs();
         // Over its rate (or blocked meanwhile): 429 and the connection ends; nothing is handled.
         if(gate&&!gate->request(ip,steadyMs())){sendAll(s,"HTTP/1.1 429 Too Many Requests\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}");return;}
         world::Reply reply;
@@ -608,7 +609,7 @@ int main(int argc,char** argv){
     front.jobs=[&w](const world::Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){
         auto header=[&](const char* name){auto i=r.headers.find(name);return i==r.headers.end()?std::string():i->second;};
         auto token=header("x-coop-job-token");if(token.empty())token=header("x-coop-token");
-        auto out=jobs.api(w,r.method,call,q,r.body,signer,token,header("x-coop-signature"),int64_t(diag::UtcMs()));
+        auto out=jobs.api(w,r.method,call,q,r.body,signer,token,header("x-coop-signature"),int64_t(diag::UtcMs()),r.source);
         if(jobs.dirty()||w.dirty())save(w);
         return out;};
     front.dashboardJobs=[&w]{return jobs.listing(w.policy(),"",true);};
@@ -697,5 +698,5 @@ int main(int argc,char** argv){
         // Limits per address: one address cannot hold every connection, nor come back while it is blocked.
         if(gate&&gate->open(ip,steadyMs())!=world::Gate::Open::Ok){closeSocket(s);continue;}
         ++connections;
-        std::thread([s,ip,&front,&w]{serve(s,ip,front,w);closeSocket(s);if(gate)gate->close(ip);--connections;}).detach();}
+        std::thread([s,ip,limitLoopback=gateConfig.loopback,&front,&w]{serve(s,ip,limitLoopback,front,w);closeSocket(s);if(gate)gate->close(ip);--connections;}).detach();}
 }

@@ -152,7 +152,7 @@ json::Value World::apiCollection(const std::string& key,const std::vector<std::s
     if(c.headingKnown){a.set("heading",double(c.heading)/100);}
     out.set("anchor",a);
     return out;}
-json::Value World::apiImport(const std::string& key,const std::string& text,const std::string& place,uint64_t relayId,bool owner,int64_t now){
+json::Value World::apiImport(const std::string& key,const std::string& text,const std::string& place,uint64_t relayId,bool owner,int64_t now,const AccountSource& remote){
     std::lock_guard<std::mutex> g(lock_);
     if(place!="here"&&place!="original")refuse(400,"place is here or original");
     // Who may import (the policy's `import`).
@@ -167,7 +167,7 @@ json::Value World::apiImport(const std::string& key,const std::string& text,cons
 #endif
     collection::Collection c;std::string why;
     if(!collection::parse(text,c,why))refuse(400,"not a collection: "+why);
-    Player& me=[&]()->Player&{try{return playerFor(key,"import");}catch(const std::exception& e){refuse(403,e.what());}}();
+    Player& me=[&]()->Player&{try{return playerFor(key,"import",remote);}catch(const Refused&){throw;}catch(const std::exception& e){refuse(403,e.what());}}();
     // Where they go: the anchor, the turn, and (here) the area, cell and map of the nearest object with a place.
     int64_t ax=c.x,ay=c.y,az=c.z,area=c.area,turnBy=0;bool cellHere=false;int64_t hx=0,hy=0,hm=0;
     if(place=="here"){

@@ -181,7 +181,31 @@ Reply World::relationships(const Player& me,const Value& in) const {
     for(size_t i=0;i<order.size()&&i<contracts::History;++i){Value v=Value::object();v.set("uid",order[i].second);v.set("t",order[i].first);history.push(v);}
     out.set("strand",strand);out.set("history",history);return ok(out);}
 std::string World::playerOf(const std::string& token) const {std::lock_guard<std::mutex> g(lock_);auto t=tokens_.find(token);return t==tokens_.end()?std::string():t->second;}
-Reply World::signIn(const std::string& key,const std::string& displayName,const std::string& gateway){
+std::string World::requestAccount(const std::string& token,const std::string& kind,int64_t now) const {
+#ifdef MUTANT_PLAYER_CREDENTIALS
+    (void)token;(void)kind;(void)now;return {};
+#else
+    std::lock_guard<std::mutex> g(lock_);
+    if(kind=="session"){
+        auto t=tokens_.find(token);if(t==tokens_.end())return {};
+        const auto* p=playerById(t->second);return p?p->key:std::string();}
+    const auto& passes=kind=="ticket"?tickets_:kind=="job"?jobTokens_:kind=="dashboard"?dashboardTokens_:noticeTokens_;
+    auto t=passes.find(token);if(t==passes.end())return {};
+    const auto& p=t->second;
+    const auto until=kind=="ticket"?(p.used?p.used+TicketGraceSeconds:p.issued+TicketUnusedSeconds):
+        (p.used?p.used+NoticeTokenIdleSeconds:p.issued+NoticeTokenUnusedSeconds);
+#ifndef MUTANT_PLAYER_EXPIRED
+    if(now<p.issued||now>until)return {};
+#else
+    (void)now;(void)until;
+#endif
+    return p.account;
+#endif
+}
+void World::admitAccount(const AccountSource& source){
+    if(!accountLimits_.admit(source,policy_.newAccounts,policy_.accountWindow))throw Refused(429,"new accounts from this address have reached the window limit");
+}
+Reply World::signIn(const std::string& key,const std::string& displayName,const std::string& gateway,const AccountSource& source){
     std::lock_guard<std::mutex> g(lock_);
 #ifndef MUTANT_IDENTITY_NAME_SIGN_IN
     // Under keys the account comes from a launcher's ticket only: not from an address anyone can write, nor from a
@@ -191,7 +215,7 @@ Reply World::signIn(const std::string& key,const std::string& displayName,const 
 #ifndef MUTANT_IDENTITY_KEY_NAME
     if(identity::accountIsKey(key)){note("sign-in refused: an account of a key signs in with a ticket");return refuse(403,"key-account","an account of a key signs in with a ticket from its launcher");}
 #endif
-    return signInLocked(key,displayName,gateway);
+    return signInLocked(key,displayName,gateway,source);
 }
 Reply World::signInTicket(const std::string& ticket,const std::string& displayName,const std::string& gateway,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
@@ -216,7 +240,7 @@ Reply World::signInTicket(const std::string& ticket,const std::string& displayNa
     return signInLocked(t->second.account,displayName,gateway);
 #endif
 }
-World::Player& World::playerFor(const std::string& account,const char* why){
+World::Player& World::playerFor(const std::string& account,const char* why,const AccountSource& source){
     auto found=players_.find(account);
 #ifndef MUTANT_BAN_PASS
     if(found!=players_.end()&&found->second.banned){note(std::string(why)+" refused: "+found->second.id+" is banned");bad("this player is banned from this server");}
@@ -224,6 +248,7 @@ World::Player& World::playerFor(const std::string& account,const char* why){
     if(found!=players_.end())return found->second;
     size_t room=std::min(MaxAccounts,size_t(policy_.players));
     if(players_.size()>=room){note(std::string(why)+" refused: world is full ("+std::to_string(room)+" players)");bad("this world has all its players");}
+    admitAccount(source);
     Player p;p.colour=colours::assigned(players_.size());p.key=account;p.id=playerId(account);p.name="Porter";note("new player "+p.id+" ("+why+")");
     dirty_=true;++changes_;return players_.emplace(account,p).first->second;
 }
@@ -243,11 +268,11 @@ std::string World::pass(std::map<std::string,Pass>& passes,const std::string& ac
     if(!passText(text)||passes.count(text))bad("no fresh ticket could be made");
     passes[text]=Pass{account,relayId,now,0};dirty_=true;return text;
 }
-json::Value World::apiTicket(const std::string& account,int64_t now,const std::string& name){
+json::Value World::apiTicket(const std::string& account,int64_t now,const std::string& name,const AccountSource& source){
     std::lock_guard<std::mutex> g(lock_);
     if(policy_.identity!="keys")bad("this server has no player keys (identity none): its game sign-in needs no ticket");
     if(!identity::accountIsKey(account))bad("a ticket is for a player's key");
-    auto& player=playerFor(account,"ticket");
+    auto& player=playerFor(account,"ticket",source);
     // The launcher's name for its player (printable, short): what the others see, instead of a placeholder or Steam name.
     bool printable=!name.empty()&&name.size()<=MaxNameBytes;for(unsigned char c:name)printable=printable&&c>=32&&c<127;
 #ifndef MUTANT_TICKET_NAME
@@ -258,19 +283,19 @@ json::Value World::apiTicket(const std::string& account,int64_t now,const std::s
     Value out=Value::object();out.set("format",1);out.set("ticket",pass(tickets_,account,0,now));out.set("expires",now+TicketUnusedSeconds);
     note("sign-in ticket for "+playerId(account));return out;
 }
-json::Value World::apiRelayToken(const std::string& account,uint64_t relayId,int64_t now){
+json::Value World::apiRelayToken(const std::string& account,uint64_t relayId,int64_t now,const AccountSource& source){
     std::lock_guard<std::mutex> g(lock_);
     if(policy_.identity!="keys")bad("this server has no player keys (identity none): its relay takes the group's key");
     if(!identity::accountIsKey(account)||!relayId)bad("a relay token is for a player's key and his relay id");
-    playerFor(account,"relay token");
+    playerFor(account,"relay token",source);
     Value out=Value::object();out.set("format",1);out.set("token",pass(relayTokens_,account,relayId,now));out.set("relay_id",int64_t(relayId));out.set("expires",now+RelayTokenUnusedSeconds);
     note("relay token for "+playerId(account));return out;
 }
-json::Value World::apiNoticeToken(const std::string& account,int64_t now,const std::string& colour,uint64_t relayId){
+json::Value World::apiNoticeToken(const std::string& account,int64_t now,const std::string& colour,uint64_t relayId,const AccountSource& source){
     std::lock_guard<std::mutex> g(lock_);
     if(account.empty()||account.size()>MaxKeyBytes)bad("a notice token is for a player's account");
     colours::preference(colour);   // validate before allocating an account or changing it
-    Player& p=playerFor(account,"notice token");
+    Player& p=playerFor(account,"notice token",source);
     unsigned chosen=colours::selected(p.colour,colour);
     if(p.colour!=chosen||(relayId&&p.relayId!=relayId)){p.colour=chosen;if(relayId)p.relayId=relayId;dirty_=true;}
 #ifndef MUTANT_COLOURS_UNIQUE
@@ -290,9 +315,9 @@ Reply World::playerColours(const std::string& token,int64_t now){
 #endif
     return Reply{200,colours::roster(players_,spots_,now,MapFreshSeconds,timers().coloursWaitMs).dump()};
 }
-json::Value World::apiJobToken(const std::string& account,bool publish,int64_t now){
+json::Value World::apiJobToken(const std::string& account,bool publish,int64_t now,const AccountSource& source){
     std::lock_guard<std::mutex> g(lock_);
-    playerFor(account,"job token");
+    playerFor(account,"job token",source);
     const auto token=pass(jobTokens_,account,0,now);jobTokens_.at(token).publish=publish;
     Value out=Value::object();out.set("token",token);out.set("publish",publish);
     out.set("expires",now+NoticeTokenUnusedSeconds);out.set("idle_seconds",NoticeTokenIdleSeconds);return out;
@@ -343,8 +368,8 @@ std::string World::dashboardAccount(const std::string& token,int64_t now){
     t->second.used=std::max(now,t->second.used);
     return account;
 }
-std::string World::jobPlayerName(const std::string& account){
-    std::lock_guard<std::mutex> g(lock_);return playerFor(account,"jobs").name;
+std::string World::jobPlayerName(const std::string& account,const AccountSource& source){
+    std::lock_guard<std::mutex> g(lock_);return playerFor(account,"jobs",source).name;
 }
 bool World::jobReward(const std::string& account,const std::string& once,const std::string& run,int64_t now){
     std::lock_guard<std::mutex> g(lock_);auto p=players_.find(account);if(p==players_.end()||p->second.banned)return false;
@@ -508,7 +533,7 @@ void World::setOwner(const std::string& account){
     std::lock_guard<std::mutex> g(lock_);
     if(owner_!=account){owner_=account;dirty_=true;++changes_;note(account.empty()?"no owner key":"owner key "+account.substr(8,16));}
 }
-Reply World::signInLocked(const std::string& key,const std::string& displayName,const std::string& gateway){
+Reply World::signInLocked(const std::string& key,const std::string& displayName,const std::string& gateway,const AccountSource& source){
     if(key.empty()||key.size()>MaxKeyBytes||displayName.size()>MaxNameBytes)return refuse(400,"bad-account","account key or name refused");
     auto found=players_.find(key);
     if(found==players_.end()){
@@ -523,6 +548,7 @@ Reply World::signInLocked(const std::string& key,const std::string& displayName,
 #else
         (void)room;
 #endif
+        try{admitAccount(source);}catch(const Refused& e){return refuse(e.status,"account-limit",e.what());}
         Player p;p.colour=colours::assigned(players_.size());p.key=key;p.id=playerId(key);p.name=displayName.empty()?"Porter":displayName;
         found=players_.emplace(key,p).first;note("new player "+p.id+" "+p.name);
     }else if(!displayName.empty()&&found->second.name!=displayName){found->second.name=displayName;++changes_;}
@@ -1075,7 +1101,7 @@ void World::restore(const json::Value& v){
     const std::string owner=v.get("owner").string(),worldName=v.get("name").string();
     if(!owner.empty()&&!identity::accountIsKey(owner))throw std::runtime_error("world file: bad owner");
     if(v.has("name")&&!serverNameText(worldName))throw std::runtime_error("world file: bad server name");
-    travelAccounts_.clear();travelIndexSize_=0;players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();dashboardTokens_.clear();jobTokens_.clear();++changes_;board_=board::Store{};policy_=policy;owner_=owner;name_=worldName;
+    travelAccounts_.clear();travelIndexSize_=0;players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();dashboardTokens_.clear();jobTokens_.clear();accountLimits_=AccountLimits{};++changes_;board_=board::Store{};policy_=policy;owner_=owner;name_=worldName;
     // A world file from before linked servers has no id: it keeps the one made for this process, and is saved with it.
     bool hadId=v.has("server_id");
     if(hadId){if(!serverIdText(v.get("server_id").string()))throw std::runtime_error("world file: bad server id");serverId_=v.get("server_id").string();}
@@ -1640,7 +1666,11 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="footpath_days")number(p.footpathDays,0,footpaths::MaxDays);
     else if(key=="board")pick(p.board,{"on","off"});
     else if(key=="contracts")pick(p.contracts,{"on","off"});
-    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, jobs, job_actions, job_saves, job_fallback, job_board, hostile, friendly_fire, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board, contracts, rankings)");
+    else if(key=="player_rate")number(p.playerRate,0,10000);
+    else if(key=="player_burst")number(p.playerBurst,1,100000);
+    else if(key=="new_accounts")number(p.newAccounts,0,int64_t(MaxAccounts));
+    else if(key=="account_window")number(p.accountWindow,1,604800);
+    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, jobs, job_actions, job_saves, job_fallback, job_board, hostile, friendly_fire, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board, contracts, rankings, player_rate, player_burst, new_accounts, account_window)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
     return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
@@ -1648,7 +1678,8 @@ std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
             {"order",p.order},{"per_builder",std::to_string(p.perBuilder)},{"spread",std::to_string(p.spread)},{"identity",p.identity},{"near_cap",std::to_string(p.nearCap)},{"challenges",p.challenges},
             {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"lockers",p.lockers},{"together",p.together},{"test_mode",p.testMode},
             {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)},{"board",p.board},{"contracts",p.contracts},{"rankings",p.rankings},
-             {"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_fallback",p.jobFallback},{"job_board",p.jobBoard},{"hostile",p.hostile},{"friendly_fire",p.friendlyFire}};
+             {"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_fallback",p.jobFallback},{"job_board",p.jobBoard},{"hostile",p.hostile},{"friendly_fire",p.friendlyFire},
+             {"player_rate",std::to_string(p.playerRate)},{"player_burst",std::to_string(p.playerBurst)},{"new_accounts",std::to_string(p.newAccounts)},{"account_window",std::to_string(p.accountWindow)}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {
