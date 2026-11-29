@@ -298,6 +298,82 @@ void inPlaceSwap(){
     CHECK(parseOwnCommand("own80 S1\n"," S1\n")==DressArtPartsInPlace);CHECK(parseOwnCommand("ownc0 S1\n"," S1\n")==(DressArtPartsInPlace|DressReport));
     CHECK(parseOwnCommand("own S1\n"," S1\n")==DressArtPartsInPlace);   // the default own dress is the in-place swap
 }
+// The porter's boots on a made body (Boots): a copy of his boots entity hung on the body, its boots states kept equal to
+// his, shown with the body, dressed like his boots, removed with the body only when the mod removes it.
+struct BootsWorld {
+    uint64_t source=0x5000,next=0x7000;std::map<uint64_t,BootsStates> states;std::map<uint64_t,uint64_t> wears,parentOf;
+    std::map<uint64_t,bool> visible,alive;bool shownBody=false,refuse=false,stuckStates=false;unsigned makes=0,removes=0,dresses=0,sets=0,shows=0;
+    std::vector<std::string> rows;
+    BootsWorld(){states[source]={3,4,4};wears[source]=0x900;}
+    BootsApi api(){BootsApi a;
+        a.source=[this](uint64_t porter){CHECK(porter==0x100);return source;};
+        a.make=[this](uint64_t src,uint64_t body){CHECK(src==source);++makes;if(refuse)return uint64_t(0);uint64_t e=next;next+=0x100;
+            alive[e]=true;states[e]={0,0,0};wears[e]=0x900;parentOf[e]=body;visible[e]=true;return e;};
+        a.alive=[this](uint64_t e){return alive.count(e)&&alive[e];};
+        a.remove=[this](uint64_t e){CHECK(alive[e]);alive[e]=false;++removes;};
+        a.visible=[this](uint64_t e,bool on){CHECK(alive[e]);visible[e]=on;++shows;};
+        a.shown=[this](uint64_t){return std::optional<bool>{shownBody};};
+        a.states=[this](uint64_t e){if(!states.count(e))return std::optional<BootsStates>{};return std::optional<BootsStates>{states[e]};};
+        a.setStates=[this](uint64_t e,const BootsStates& st){CHECK(alive[e]);++sets;if(!stuckStates)states[e]=st;return true;};
+        a.wears=[this](uint64_t e){return wears.count(e)?wears[e]:uint64_t(0);};
+        a.dress=[this](uint64_t e,uint64_t r){CHECK(alive[e]);++dresses;wears[e]=r;};
+        return a;}
+    Boots make(){return Boots(api(),[this](const std::string& r){rows.push_back(r);});}
+    bool said(const char* text) const {for(auto& r:rows)if(r.find(text)!=std::string::npos)return true;return false;}
+};
+void bootsOnBody(){
+    {BootsWorld w;auto b=w.make();
+     CHECK(b.tick(0x9000,0x100));uint64_t c=b.copy();
+     CHECK(c&&w.makes==1&&w.parentOf[c]==0x9000&&w.states[c]==(BootsStates{3,4,4})&&!w.visible[c]&&w.dresses==0);   // hidden like the parked body
+     CHECK(w.said("is on the body")&&w.said("states (3 4 4)"));
+     auto sets=w.sets;CHECK(b.tick(0x9000,0x100)&&w.makes==1&&w.sets==sets);                                         // nothing more to do
+     w.shownBody=true;CHECK(b.tick(0x9000,0x100)&&w.visible[c]);                                                     // shown with the body
+     w.shownBody=false;CHECK(b.tick(0x9000,0x100)&&!w.visible[c]);
+     auto shows=w.shows;for(unsigned i=0;i<5;++i)b.tick(0x9000,0x100);CHECK(w.shows==shows);                          // only on a change
+     // The porter's boots wear out (other states): followed; said again only for new states.
+     w.states[w.source]={3,1,4};CHECK(b.tick(0x9000,0x100)&&w.states[c]==(BootsStates{3,1,4})&&w.said("states (3 1 4)"));
+     // The porter's boots set changes: the copy is dressed like it, once, at most MaxDresses times.
+     w.wears[w.source]=0x980;CHECK(b.tick(0x9000,0x100)&&w.wears[c]==0x980&&w.dresses==1);CHECK(b.tick(0x9000,0x100)&&w.dresses==1);
+     for(unsigned i=0;i<Boots::MaxDresses+3;++i){w.wears[w.source]=0xa00+i;b.tick(0x9000,0x100);}CHECK(w.dresses==Boots::MaxDresses);
+     // The mod removes the body: the copy goes first.
+     b.drop();CHECK(!w.alive[c]&&w.removes==1&&b.copy()==0);}
+    // Another body (the old one went with its world): the old copy is forgotten, not removed; the new body gets its own.
+    {BootsWorld w;auto b=w.make();b.tick(0x9000,0x100);uint64_t c=b.copy();
+     CHECK(b.tick(0x9100,0x100)&&b.copy()!=c&&w.removes==0&&w.parentOf[b.copy()]==0x9100);}
+    // The copy disappears (the game removed it): a new one is made.
+    {BootsWorld w;auto b=w.make();b.tick(0x9000,0x100);uint64_t c=b.copy();w.alive[c]=false;
+     CHECK(b.tick(0x9000,0x100)&&b.copy()!=c&&w.makes==2&&w.said("the copy is gone"));}
+    // No boots on the porter, or the copy refused: false, nothing kept.
+    {BootsWorld w;w.source=0;auto b=w.make();CHECK(!b.tick(0x9000,0x100)&&w.makes==0);}
+    {BootsWorld w;w.refuse=true;auto b=w.make();CHECK(!b.tick(0x9000,0x100)&&b.copy()==0&&w.said("refused"));}
+    // States that do not take: not done.
+    {BootsWorld w;w.stuckStates=true;auto b=w.make();CHECK(!b.tick(0x9000,0x100));}
+    // No body: nothing.
+    {BootsWorld w;auto b=w.make();CHECK(!b.tick(0,0x100)&&w.makes==0);}
+    // OwnBody: tried as soon as the body is made, then every BootsEveryTicks until it works, then every tick; a new body
+    // starts over; a body that never gets them is given up after MaxBootsTries, said once; dropBoots before the mod removes it.
+    {uint64_t made=0;unsigned creates=0,drops=0;auto ok=std::make_shared<bool>(false);std::vector<uint64_t> asked;
+     OwnBodyApi api;api.resource=[](uint64_t){return uint64_t(0x500);};api.create=[&](uint64_t,const Transform&){return made=0x9000+ ++creates;};
+     api.alive=[&](uint64_t b){return b==made;};api.park=[](uint64_t){};api.remove=[&](uint64_t b){CHECK(drops&&b==made);made=0;};api.dress=[](uint64_t){return true;};
+     api.boots=[&,ok](uint64_t b,uint64_t porter){CHECK(b==made&&porter==0x100);asked.push_back(b);return *ok;};
+     api.dropBoots=[&](uint64_t b){CHECK(b==made);++drops;};
+     std::vector<std::string> rows;OwnBody o(api,[&](const std::string& r){rows.push_back(r);});
+     Anchor porter;porter.entity=0x100;porter.pose.available=porter.pose.coherent=true;porter.pose.rotation={1,0,0,0,1,0,0,0,1};
+     CHECK(o.tick(porter)==0x9001&&asked.size()==1);
+     for(unsigned i=0;i+1<OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==1);
+     o.tick(porter);CHECK(asked.size()==2);
+     *ok=true;for(unsigned i=0;i<OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==3);
+     for(unsigned i=0;i<10;++i)o.tick(porter);CHECK(asked.size()==13);                                // on: followed every tick
+     *ok=false;for(unsigned i=0;i<(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks;++i)o.tick(porter);  // a booted body is never given up
+     CHECK(asked.size()==13+(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks);
+     made=0;asked.clear();CHECK(o.tick(porter)==0x9002&&asked.size()==1);                              // lost: the new body is asked at once
+     for(unsigned i=0;i<(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks;++i)o.tick(porter);
+     CHECK(asked.size()==OwnBody::MaxBootsTries);
+     unsigned gave=0;for(auto& r:rows)gave+=r.find("given up")!=std::string::npos;CHECK(gave==1);
+     o.remove();CHECK(drops==1&&made==0);
+     // Without the hook nothing changes.
+     OwnBodyApi bare=api;bare.boots=nullptr;bare.dropBoots=nullptr;bare.remove=[](uint64_t){};OwnBody n(bare,[](const std::string&){});CHECK(n.tick(porter)!=0);}
+}
 void modelSwap(){
     {Wardrobe w;auto s=w.f.sampler();
      auto p=planModelSwap(s,w.B+0xb000,w.B+0xa000,w.art,true);CHECK(p.model==w.B+0xa200&&p.builds==w.B+0xa400&&p.wanted==w.B+0xa400);
@@ -523,7 +599,7 @@ void resumeGraceTest(){
 }
 int main(){
     triggerLiveness();
-    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();bodyReport();resumeGraceTest();
+    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();bootsOnBody();bodyReport();resumeGraceTest();
     try{transient();}catch(const std::exception& e){std::fprintf(stderr,"double oracle: transient threw %s\n",e.what());++failures;}
     hold();busy();yields(true);yields(false);identity();unconfirmed();tree();ownParts();conversion();
     if(!failures)std::puts("double borrow, yield, release and pointer-path checks passed");

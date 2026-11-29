@@ -348,6 +348,28 @@ int main(){
         unsigned said=0;for(auto& l:lines)said+=l.find("has none to copy")!=std::string::npos;
         CHECK(wu.live()==1&&said==1);
     }
+    // The boots entity: found through the inventory (it has no helper mover), every link cross-checked. It is not gear:
+    // the plan leaves it alone (a made body wears the boots' art parts itself, double.h nativeBoots).
+    {
+        struct Boots {
+            Mem m;uint64_t porter,cuff,boots,inv,comp;
+            Boots(){
+                porter=m.entity(0x3d7d0d8,true);cuff=m.entity(EntityVtable,true);m.helper(cuff,HelperMoverVtable,"HLP_Hcuf");
+                boots=m.entity(EntityVtable,true);m.put<uint64_t>(boots+ParentOffset,porter);   // no mover
+                inv=m.alloc(0x5000);m.put(inv,Image+InventoryVtable);comp=m.alloc(0x100);m.put(comp,Image+BootsComponentVtable);m.put(comp+ComponentOwner,boots);
+                m.put(inv+InventoryBoots,boots);m.put(inv+InventoryBootsComponent,comp);m.put(porter+PorterInventory,inv);
+                m.children(porter,{cuff,boots});
+            }
+        };
+        {Boots b;CHECK(bootsEntity(b.m.sampler,b.porter)==b.boots);
+         auto nodes=snapshot(b.m.sampler,b.porter);CHECK(nodes.size()==2&&plan(nodes,Image).size()==1&&worn(nodes,Image).size()==1);}
+        {Boots b;b.m.put<uint64_t>(b.boots+ParentOffset,b.cuff);CHECK(bootsEntity(b.m.sampler,b.porter)==0);}
+        {Boots b;b.m.put<uint64_t>(b.comp+ComponentOwner,b.cuff);CHECK(bootsEntity(b.m.sampler,b.porter)==0);}
+        {Boots b;b.m.put(b.comp,Image+0x1234);CHECK(bootsEntity(b.m.sampler,b.porter)==0);}
+        {Boots b;b.m.put(b.boots,Image+BackpackVtable);CHECK(bootsEntity(b.m.sampler,b.porter)==0);}
+        {Boots b;b.m.put(b.inv,Image+0x1234);CHECK(bootsEntity(b.m.sampler,b.porter)==0);}
+        {Boots b;b.m.put<uint64_t>(b.porter+PorterInventory,0);CHECK(bootsEntity(b.m.sampler,b.porter)==0);}
+    }
     if(failures)return 1;
     std::puts("gear tests passed");
     return 0;

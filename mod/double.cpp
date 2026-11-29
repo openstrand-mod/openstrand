@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <iomanip>
+#include <map>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -406,7 +407,8 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event){
 #ifndef MUTANT_OWNBODY_ALIVE
     if(body_&&!api_.alive(body_)){record_("BODY lost: a new body will be made\n");body_=0;}
 #endif
-    if(body_||exhausted())return body_;
+    if(body_){wearBoots(porter.entity);return body_;}
+    if(exhausted())return body_;
 #ifndef MUTANT_OWNBODY_EVENT
     // Never made or dressed during a game event or cutscene, and only after EventSettleTicks of play since one (the game
     // puts its double back into the porter's clothes first; the event's flag can drop for a tick between two scenes).
@@ -457,7 +459,7 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event){
 #ifndef MUTANT_OWNBODY_BARE
         else{
             // Kept, it would be a body nobody can see with the gear and the name label floating on it.
-            api_.remove(body_);body_=0;undressed_=true;sinceRemoved_=0;
+            if(api_.dropBoots)api_.dropBoots(body_);api_.remove(body_);body_=0;undressed_=true;sinceRemoved_=0;
             record_("BODY model components could not be built: the body is removed, the resident double is used until the porter is dressed\n");
             return 0;
         }
@@ -470,9 +472,27 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event){
     api_.park(body_);
 #endif
     std::ostringstream o;o<<"BODY own body 0x"<<std::hex<<body_<<" made and parked\n";record_(o.str());
+    booted_=false;bootsTries_=0;bootsWait_=0;wearBoots(porter.entity);
     return body_;
 }
-void OwnBody::remove(){if(body_){api_.remove(body_);record_("BODY own body removed\n");body_=0;}}
+void OwnBody::wearBoots(uint64_t porter){
+#ifndef MUTANT_OWNBODY_BOOTS_OFF
+    if(!api_.boots||!body_||(!booted_&&bootsTries_>=MaxBootsTries))return;
+#ifndef MUTANT_OWNBODY_BOOTS_PACE
+    if(!booted_&&bootsWait_){--bootsWait_;return;}   // paced until the boots are on, then followed every tick
+#endif
+    bootsWait_=BootsEveryTicks-1;
+    if(!booted_)++bootsTries_;
+    bool ok=api_.boots(body_,porter);
+#ifndef MUTANT_OWNBODY_BOOTS_FOLLOW
+    booted_=booted_||ok;
+#else
+    booted_=ok;
+#endif
+    if(!booted_&&bootsTries_>=MaxBootsTries)record_("BODY boots: given up; the body has bare feet\n");
+#endif
+}
+void OwnBody::remove(){if(body_){if(api_.dropBoots)api_.dropBoots(body_);api_.remove(body_);record_("BODY own body removed\n");body_=0;}}
 std::optional<unsigned> parseOwnCommand(const std::string& command,const std::string& stamp){
     if(command=="own"+stamp)return DressArtPartsInPlace;   // live 2026-11-08: one ArtPartsData, drawn cleanly (was 8: apply, two sets)
     if(command.rfind("own",0)!=0||command.size()<=3+stamp.size()||command.compare(command.size()-stamp.size(),stamp.size(),stamp))return std::nullopt;
@@ -602,6 +622,53 @@ ArtPartsSwapPlan planArtPartsSwap(const discovery::Sampler& s,uint64_t body,uint
     if(wanted==p.wears){p.refusal="body already wears the double's art parts";return p;}
 #endif
     p.wanted=wanted;return p;
+}
+bool Boots::tick(uint64_t body,uint64_t porter){
+    auto say=[&](const std::string& row){if(log_)log_(row);};
+    // Another body (the old one was lost with its world or removed after drop()): the old copy is forgotten, not touched.
+    if(body!=body_){copy_=0;body_=body;dresses_=0;told_.reset();shown_=false;}
+    if(!body)return false;
+    if(copy_&&!api_.alive(copy_)){say("BODY boots: the copy is gone; a new one will be made\n");copy_=0;dresses_=0;told_.reset();}
+    uint64_t source=api_.source?api_.source(porter):0;
+    if(!source)return false;
+    if(!copy_){
+        copy_=api_.make(source,body);
+        if(!copy_){say("BODY boots refused: no copy of the porter's boots could be made\n");return false;}
+        char h[24];std::snprintf(h,sizeof h,"%llx",static_cast<unsigned long long>(copy_));
+        say(std::string("BODY boots: a copy of the porter's boots is on the body (0x")+h+")\n");
+        shown_=!api_.shown(body).value_or(false);   // forces the visibility below
+    }
+    if(auto on=api_.shown(body))
+#ifndef MUTANT_OWNBODY_BOOTS_VISIBLE
+        if(*on!=shown_)
+#endif
+        {api_.visible(copy_,*on);shown_=*on;}
+    // Dressed like the porter's boots (the body variant gives his boots their set after they exist, and again on a change).
+    uint64_t want=api_.wears?api_.wears(source):0,has=api_.wears?api_.wears(copy_):0;
+#ifndef MUTANT_OWNBODY_BOOTS_DRESS
+    if(want&&want!=has&&dresses_<MaxDresses&&api_.dress)
+#else
+    if(want&&dresses_<MaxDresses&&api_.dress)
+#endif
+    {api_.dress(copy_,want);++dresses_;say("BODY boots: the copy dressed like the porter's boots\n");}
+    auto his=api_.states(source),mine=api_.states(copy_);
+    if(!his||!mine)return false;
+#ifndef MUTANT_OWNBODY_BOOTS_STATES
+    if(*his!=*mine)
+#endif
+    {
+        if(!api_.setStates(copy_,*his))return false;
+        if(!told_||*told_!=*his){told_=*his;char t[64];std::snprintf(t,sizeof t,"%u %u %u",(*his)[0],(*his)[1],(*his)[2]);
+            say(std::string("BODY boots: the copy wears the porter's boots states (")+t+")\n");}
+        mine=api_.states(copy_);
+    }
+    return mine&&*mine==*his;
+}
+void Boots::drop(){
+#ifndef MUTANT_OWNBODY_BOOTS_DROP
+    if(copy_&&api_.alive(copy_))api_.remove(copy_);
+#endif
+    copy_=0;body_=0;told_.reset();dresses_=0;
 }
 uint64_t readStreamingDouble(const discovery::Sampler& s,uint64_t global){
     uint64_t object=0,ref=0;
@@ -800,6 +867,82 @@ std::function<bool(uint64_t,unsigned,bool)> nativePartToggle(discovery::Sampler&
         }
         return false;
     };
+#endif
+}
+BootsApi nativeBootsApi(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("native boots API requires Windows");
+#else
+    struct Entry{uint64_t rva;std::vector<uint8_t> bytes;const char* what;};
+    const std::array<Entry,9> entries={{
+        // Entity re-parent (235e990: entity, parent, bool), the inventory init's call for the boots (true: no helper).
+        {0x235e990,{0x40,0x55,0x53,0x57,0x48,0x8d,0x6c,0x24,0xb9,0x48,0x81,0xec,0xa0,0,0,0,0x48,0x8b,0x05,0x89,0x26,0xc0,0x02,
+            0x48,0x33,0xc4,0x48,0x89,0x45,0x37,0x48,0x8b,0x79,0x70,0x48,0x8b,0xd9},"re-parent"},
+        // The inventory's boots set-up: render node flags push (1c6b0e0), the art parts' shader-variable component
+        // (22b03c0: find or make) and its setter (22bd420).
+        {0x1c6b0e0,{0x48,0x83,0xec,0x28,0x4c,0x8b,0x1d,0x45,0x10,0xb2,0x03,0x4c,0x8b,0xd1,0x4d,0x85,0xdb,0x0f,0x84,0xf2,0,0,0,0x48},"render flags push"},
+        {0x22b03c0,{0x40,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x63,0x0c,0xcb,0x02,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x30,0x48,0x8b,0xf9,
+            0x48,0x8d,0x15,0x41,0x41,0x83,0x02,0x48},"shader variables"},
+        {0x22bd420,{0x40,0x53,0x55,0x56,0x57,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0x80,0,0,0,0x48,0x8b,0x05,0xf7,0x3b,0xca,0x02,
+            0x48,0x33,0xc4,0x48,0x89,0x44,0x24},"shader variable setter"},
+        // The in-place art-parts replacement (235d320: entity, ArtPartsDataResource, force), the body variant's call.
+        {0x235d320,{0x40,0x55,0x57,0x41,0x56,0x48,0x8b,0xec,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,0xfd,0x3c,0xc0,0x02,0x48,0x33,0xc4,
+            0x48,0x89,0x45,0xe0,0x48,0x8b,0x81,0x80,0x01,0x00,0x00,0x4c,0x8b,0xf2,0x48,0x8b,0xf9,0x48,0x85,0xc0,0x74,0x0f,0x48,0x39,0x50,0x30},"in-place art parts"},
+        // Entity_ExportedSetVisible.
+        {0x2361e90,{0x48,0x85,0xc9,0x0f,0x85,0xa7,0xd7,0xff,0xff,0xc3},"set visible"},
+        // The entity resource getter (entity+58), EntityResource_ExportedCreateEntity and Entity_ExportedRemove, as the
+        // gear copies use them (the puppet creator keeps one identity only).
+        {0x2362ba0,{0x48,0x85,0xc9,0x75,0x03,0x33,0xc0,0xc3,0x48,0x83,0xc1,0x58,0xe9,0xdf,0xbd,0xa7,0xff},"resource getter"},
+        {0x23806a0,{0x48,0x83,0xec,0x58,0x48,0x8b,0x84,0x24,0x98,0,0,0,0x4c,0x8b,0x94,0x24,0x90,0,0,0,0x4c,0x8b,0x9c,0x24,0x88,0,0,0,0xc5,0xf8,0x10,0},"create entity"},
+        {0x2361c20,{0xe9,0x7b,0xae,0xfe,0xff},"remove entity"}}};
+    for(auto& e:entries){std::vector<uint8_t> at(e.bytes.size());if(!(s.read(s.base+e.rva,at.data(),at.size())&&at==e.bytes))throw std::runtime_error(std::string(e.what)+" signature differs");}
+    using ReparentFn=void(*)(uint64_t,uint64_t,bool);auto parentTo=reinterpret_cast<ReparentFn>(s.base+entries[0].rva);
+    using PushFn=void(*)(uint64_t);auto push=reinterpret_cast<PushFn>(s.base+entries[1].rva);
+    using VarsFn=uint64_t(*)(uint64_t);auto vars=reinterpret_cast<VarsFn>(s.base+entries[2].rva);
+    using SetFn=void(*)(uint64_t,const uint32_t*,const float*,int,int);auto setVar=reinterpret_cast<SetFn>(s.base+entries[3].rva);
+    using InPlaceFn=void(*)(uint64_t,uint64_t,bool);auto inPlace=reinterpret_cast<InPlaceFn>(s.base+entries[4].rva);
+    using VisibleFn=void(*)(uint64_t,bool);auto setVisible=reinterpret_cast<VisibleFn>(s.base+entries[5].rva);
+    auto getResource=reinterpret_cast<GetResourceFn>(s.base+entries[6].rva);auto create=reinterpret_cast<CreateFn>(s.base+entries[7].rva);
+    auto removeEntity=reinterpret_cast<RemoveFn>(s.base+entries[8].rva);
+    const uint64_t artParts=s.base+0x3cf2b18,plain=s.base+0x3d04050,bootsComponent=s.base+0x3d831f0;
+    auto* sp=&s;
+    struct Copy{uint64_t vtable=0,resourceRef=0;};auto copies=std::make_shared<std::map<uint64_t,Copy>>();
+    auto identity=[sp,copies](uint64_t e){auto it=copies->find(e);uint64_t v=0,r=0;
+        return it!=copies->end()&&q(*sp,e,v)&&v==it->second.vtable&&q(*sp,e+0x58,r)&&r==it->second.resourceRef;};
+    // The entity's own DSPlayerBootsComponent (component list +90/+98, owner +48), 0 when none.
+    auto component=[sp,bootsComponent](uint64_t e){uint32_t n=0;uint64_t list=0;
+        if(!e||!sp->read(e+0x90,&n,4)||n>256||!q(*sp,e+0x98,list))return uint64_t(0);
+        for(uint32_t i=0;i<n;++i){uint64_t c=0,v=0,owner=0;if(q(*sp,list+8*i,c)&&c&&q(*sp,c,v)&&v==bootsComponent&&q(*sp,c+ComponentOwnerOffset,owner)&&owner==e)return c;}
+        return uint64_t(0);};
+    BootsApi a;
+    // a.source is the caller's (gear::bootsEntity), so this module does not depend on the gear module.
+    a.make=[sp,getResource,create,removeEntity,parentTo,push,vars,setVar,copies,plain,artParts](uint64_t source,uint64_t body){
+        uint64_t resource=getResource(source),rv=0;if(!resource||!q(*sp,resource,rv)||!sp->region(rv,8,true))return uint64_t(0);
+        auto pose=readEntityPose(*sp,body);if(!(pose.available&&pose.coherent))return uint64_t(0);
+        uint64_t e=invokeCreate(create,resource,transform(pose));
+        uint64_t v=0;if(!e||!q(*sp,e,v)||v!=plain){if(e)invokeRemove(removeEntity,e);return uint64_t(0);}
+        Copy c;c.vtable=v;q(*sp,e+0x58,c.resourceRef);(*copies)[e]=c;
+        parentTo(e,body,true);
+        // The inventory's set-up of the porter's boots, replayed (gear.h history, live 2026-11-29: the copy's node flags
+        // then match the porter's boots): shader variable 1.0 on the set's component, render-node flags pushed.
+        uint64_t art=ownSlot(*sp,e,EntityArtPartsOffset,artParts),node=0,readable=0,vs=0;
+        if(art&&q(*sp,e+0x60,node)&&node&&q(*sp,node+0x38,readable)){
+            if(!q(*sp,art+0xf0,vs)||!vs){vs=vars(e);if(vs){*reinterpret_cast<uint64_t*>(vs+0x80)=art;*reinterpret_cast<uint64_t*>(art+0xf0)=vs;}}
+            if(vs){const uint32_t name=0x42a726aa;const float one=1.0f;setVar(vs,&name,&one,1,-1);}
+            auto* flags=reinterpret_cast<uint32_t*>(node+0x38);*flags=(*flags&~0xc0000u)|0x120000u;push(node+0x10);
+        }
+        return e;};
+    a.alive=identity;
+    a.remove=[identity,removeEntity,copies](uint64_t e){if(identity(e)){invokeRemove(removeEntity,e);copies->erase(e);}};
+    a.visible=[identity,setVisible](uint64_t e,bool on){if(identity(e))setVisible(e,on);};
+    a.shown=[sp](uint64_t body){uint64_t f=0;if(!q(*sp,body+0x88,f))return std::optional<bool>{};return std::optional<bool>{bool(f&FlagVisible)};};
+    a.states=[sp,component](uint64_t e){uint64_t c=component(e);BootsStates st{};
+        if(!c||!sp->read(c+BootsStatesOffset,st.data(),st.size()))return std::optional<BootsStates>{};return std::optional<BootsStates>{st};};
+    a.setStates=[identity,component](uint64_t e,const BootsStates& st){uint64_t c=identity(e)?component(e):0;if(!c)return false;
+        std::memcpy(reinterpret_cast<void*>(c+BootsStatesOffset),st.data(),st.size());return true;};
+    a.wears=[sp,artParts](uint64_t e){uint64_t art=ownSlot(*sp,e,EntityArtPartsOffset,artParts),r=0;return art&&q(*sp,art+ComponentResourceOffset,r)?r:uint64_t(0);};
+    a.dress=[identity,inPlace](uint64_t e,uint64_t res){if(identity(e))inPlace(e,res,true);};
+    return a;
 #endif
 }
 std::function<bool(uint64_t)> nativeDress(discovery::Sampler& s,std::function<unsigned()> mask,std::function<void(const std::string&)> note){

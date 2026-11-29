@@ -43,6 +43,16 @@ std::string helperName(const discovery::Sampler& s,uint64_t at){
     return {};
 }
 }
+uint64_t bootsEntity(const discovery::Sampler& s,uint64_t porter){
+    uint64_t inv=0,v=0,e=0,comp=0,parent=0,owner=0;
+    if(!q(s,porter+PorterInventory,inv)||!inv||!q(s,inv,v)||v!=s.base+InventoryVtable)return 0;
+    if(!q(s,inv+InventoryBoots,e)||!e||!q(s,inv+InventoryBootsComponent,comp)||!comp)return 0;
+#ifndef MUTANT_GEAR_BOOTS_CHECKS
+    if(!q(s,e,v)||v!=s.base+EntityVtable||!q(s,e+ParentOffset,parent)||parent!=porter)return 0;
+    if(!q(s,comp,v)||v!=s.base+BootsComponentVtable||!q(s,comp+ComponentOwner,owner)||owner!=e)return 0;
+#endif
+    return e;
+}
 std::vector<Node> snapshot(const discovery::Sampler& s,uint64_t porter){
     std::vector<Node> out;
     struct Frame{Block block;int parent;unsigned depth;};

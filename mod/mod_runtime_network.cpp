@@ -349,6 +349,11 @@ namespace mod_runtime {
                     // Something to dress the body from: the porter or the resident double in more than one part (issue #10).
                     oa.dressable=[sp,camera,akukan](uint64_t porter){const uint64_t parts=sp->base+0x3cf2b18;if(mod::puppet::wornParts(*sp,porter,parts)>1)return true;
                         auto d=mod::puppet::findDouble(*sp,porter,camera,akukan);return d&&mod::puppet::wornParts(*sp,d,parts)>1;};
+                    // The porter's boots on the body: one more art-parts set of the body's own (double.h, nativeBoots).
+                    try{auto ba=mod::puppet::nativeBootsApi(*sampler);ba.source=[sp](uint64_t porter){return mod::gear::bootsEntity(*sp,porter);};
+                        auto boots=std::make_shared<mod::puppet::Boots>(std::move(ba),[this](const std::string& row){note(row.c_str());});
+                        oa.boots=[boots](uint64_t body,uint64_t porter){return boots->tick(body,porter);};oa.dropBoots=[boots](uint64_t){boots->drop();};}
+                    catch(const std::exception& e){note((std::string("BODY boots unavailable: ")+e.what()+"\n").c_str());}
                     own=std::make_unique<mod::puppet::OwnBody>(std::move(oa),[this](const std::string& row){note(row.c_str());});
                     driver.find=[this](uint64_t){return ownEntity;};
                     ownTwin=std::make_unique<mod::puppet::Double>(std::move(driver),[this](const std::string& row){note(row.c_str());});
@@ -365,6 +370,10 @@ namespace mod_runtime {
                         p.own.ready=[sp](uint64_t porter){return mod::puppet::wornParts(*sp,porter,sp->base+0x3cf2b18)>1;};
                         p.own.dressable=[sp,camera,akukan](uint64_t porter){const uint64_t parts=sp->base+0x3cf2b18;if(mod::puppet::wornParts(*sp,porter,parts)>1)return true;
                             auto d=mod::puppet::findDouble(*sp,porter,camera,akukan);return d&&mod::puppet::wornParts(*sp,d,parts)>1;};
+                        try{auto ba=mod::puppet::nativeBootsApi(*sp);ba.source=[sp](uint64_t porter){return mod::gear::bootsEntity(*sp,porter);};
+                            auto boots=std::make_shared<mod::puppet::Boots>(std::move(ba),[this](const std::string& row){note(row.c_str());});
+                            p.own.boots=[boots](uint64_t body,uint64_t porter){return boots->tick(body,porter);};p.own.dropBoots=[boots](uint64_t){boots->drop();};}
+                        catch(const std::exception&){}   // said once for the partner's body above
                         // As for the partner's body: its inventory component kept quiet, and updated in this porter's group.
                         struct Kept{uint64_t quietBody=0,quietComponent=0,linkedBody=0,linkedTo=0;};auto kept=std::make_shared<Kept>();
                         p.settle=[this,kept](uint64_t body,uint64_t porter,uint64_t now){

@@ -2698,9 +2698,64 @@ runs alone: with it, bits 1, 2, 8, 0x10 and 0x20 are ignored (0x40 still reports
 `double_test.cpp`; mutants that must fail: `MUTANT_OWNBODY_INPLACE_{SINGLE,RESOURCE,SAME}` (accept a body with a second
 `ArtPartsData`, take the art parts the double's model builds instead of those it wears, repeat on a dressed body) and
 `MUTANT_OWNBODY_STREAMING_REF` (the report's reading of the global without the 0x20 adjustment).
-Not replayed: the boots entity and the 7bf6e78 manager calls, which the game makes for the porter only. Unknown: whether
+Not replayed by this swap: the boots entity and the 7bf6e78 manager calls, which the game makes for the porter only.
+
+**The boots (static, 2026-11-28; nothing called).** The feet are not part of the body's art parts: the variant keeps the
+body (`SkinnedModelResource` +38) and the boots (`BootsSkinnedModelResource` +40) apart, and state 2 gives the porter and the
+double only the first. The boots entity is made by the porter's inventory component (`DSPlayerInventoryComponent`,
+`porter+54c8`; its init, chunk 27c0c60..27c1100): `inv+4d80` is an entity made from an entity resource of the component's
+resource (`[inv+30]+108`, virtual +88), re-parented to the porter with 235e990 (so a direct child of the porter, like the
+gear), and `inv+4d88` is the component of type 4bcfa10 found on it at +90 (22b2a60); the same init makes the entities at
+`inv+4d90` and `inv+4d98` from resources at porter-resource +7b0 and +7b8. State 2 then runs `235d320(owner of
+inv+4d88 (component+48), variant+40 -> +30, true)` and stores the variant's `ShoesArtPartsVariation` / `ReflectShoesArtPartsVariation` in
+that component at +b8 / +c0 and the variant-state byte at +68. So a piece made from the boots entity's own entity resource
+(the gear copy) has the resource's default model at best; it is not given the variant's boots, whatever the porter wears.
+Inferred, not read: that the default is bare (the streaming resource's `DefaultShoesModelResource` +28 suggests the entity
+may carry no boots model of its own), and which of the porter's direct children is this entity (the gear plan copies it
+only when it is visible, a plain `Entity` and has a named helper, else the made body has no feet at all).
+`Api::dress` of the gear mirror (`gear.h`, `double.cpp` `planGearDress`, `nativeGearDress`) asks the game to dress each
+plain gear copy with the resource its source piece wears now (235d320 with the source's primary `ArtPartsData` resource,
+once a look, at most six calls a piece); refused unless the copy has a model of its own and at most one `ArtPartsData`. Not
+replayed: the `+b8/+c0` shoes variations and the +68 byte of the boots component on the copy. Unknown: whether
 the made body's cover, cover+animation and facial-rig components appear after this swap (the apply built them; the
 attach here is the same 2348220), and whether a later outfit change should be replayed on the body too.
+
+**The boots entity has no helper (live, 2026-11-28, read-only probe, build 13300582).** `inv+4d80` is a plain Entity
+(vtable 3d04050), a direct child of the porter, visible, with no helper mover; the component at `inv+4d88` (vtable 3d831f0)
+is owned by it (+b8 non-zero, +c0 0, +68 = 3). `inv+4d90` is the child on `HLP_Boot` (hidden), `inv+4d98` one on
+`MTP_L_Hand_a` (hidden). The gear plan skipped the boots entity (no helper), so the made bodies had none, and the dress
+hook found nothing to do. The boots entity was then found through the inventory (`bootsEntity`: inventory vtable, plain
+Entity whose parent (+70) is the porter, component whose owner (+48) is the entity), named `@boots` by `snapshot`, planned
+like any visible piece, made from its entity resource and hung on the body with `235e990(entity, body, true)`, the call the
+inventory init makes (`234ceb0` makes it with false); signature-checked. The copy is then dressed like the porter's boots
+by the dress hook. That copy drew nothing: its boots state bytes were zero (next paragraph); the gear plan no longer
+copies it, every made body gets its own copy instead.
+
+**Boots on a made body (2026-11-29/30, build 13300582, live).** The porter's boots entity is posed and dressed by its own
+`DSPlayerBootsComponent` (type 4bcfa10, vtable 3d831f0, size 0xd0), not by its `ExternalAnimationComponent` (whose pose
+handles read -1 on the porter's boots too):
+- `MsgEntityInit` (27c04e0): entity flags |= 0x10000; +b8 / +c0 = the component resource's default shoes variations
+  (+20 / +28); +a8 = the entity's `MeshPaintTextureComponent`.
+- `MsgModifyAnimatedPose` (27c4880): copies ten bones, by name hash (0x4186bc17, 0x53364fd4, ...), from the PARENT's model
+  (entity+70 -> +b8; vfunc +70 the pose, +e8 bone index from hash) into the boots pose. Any parent with those bones
+  poses the boots, the made body included.
+- `MsgEntityUpdate` (27d2270): without a parent it logs "Boots visible status is invalid" once (+c8 bit 0x20) and stops;
+  while flag +c8 bit 8 is set (a cutscene) likewise; else it glues the entity to the parent's transform (22dff80 with
+  parent+c8) and, when +68..+6a differ from the applied +50..+52, looks the boot parts up by name in the set (22b69b0) per
+  foot: +68 the kind (2 picks other names), +69 / +6a the left and right foot's state (1/3/7, 5, 6/9/10, 8, default);
+  states 9 and 10 on both feet add the shoes variation +b8 / +c0 as an `ArtPartsVariation` component (22ba410).
+- `MsgArtPartsChanged` (27babc0): shader variable 0x42a726aa (DAT 4be7ba8) = 1.0 on the set's shader-variable component.
+The state bytes are written by the porter's equipment (2754e40 builds them from the boots' wear; 27db6c0 sets +c8 bits).
+Live 2026-11-30 (ep1): porter 03 04 04, two of 32 parts enabled; a copy made from the entity resource 00 00 00, all parts
+off, which is why the 2026-11-29 copy was never drawn although its set, shader variable and render flags matched.
+Tried and dropped: the boots art parts added to the made body itself (`AddComponentFromResource` 234ae90 with replace
+false). The set arrived with all 32 parts enabled; with parts and shader variable made the porter's it still drew
+nothing, because the boots `ArtPartsDataResource` has a `Skeleton` (+40) of its own and its parts skinned to the body's.
+What the mod does (`double.h` `Boots`, `nativeBootsApi`): a copy of the porter's boots entity made from its entity resource
+at the body, re-parented with 235e990(copy, body, true), shader variable and render-node flags set as the inventory init
+does, then every tick: state bytes +68..+6a made the porter's, visibility the body's, dressed with 235d320 when the
+porter's boots set changes (at most 6 times a copy); removed before the mod removes the body. Live: black boots on the
+made body following its legs.
 
 **What the hang at 1a0873b waits for.** 1a086a0 is the job system's wait for a counter to reach zero (it runs other
 jobs, 1a07fa0, while it waits). On the hung main thread it is called from 1cd4890, whose profiling label is the string

@@ -6,6 +6,7 @@
 // target transform of the double's FixedPositionMover, which otherwise puts the double back where it rests every
 // frame (game_offsets.md). Everything it changes is restored on release.
 #include "puppet.h"
+#include <array>
 #include <functional>
 #include <cmath>
 #include <optional>
@@ -189,6 +190,45 @@ struct ArtPartsSwapPlan {
 // Reads only. Refused unless the body has exactly one ArtPartsData of its own and it is the primary one, the double
 // wears art parts of its own, and the body does not wear those already.
 ArtPartsSwapPlan planArtPartsSwap(const discovery::Sampler&,uint64_t body,uint64_t resident,uint64_t artPartsVtable);
+// The porter's boots on a made body (game_offsets.md, "Boots on a made body"). The game keeps the feet out of the body's
+// art parts: the porter's inventory makes a boots entity (gear::bootsEntity), hangs it on the porter without a helper
+// (235e990 with true) and sets it up (art-parts shader variable 0x42a726aa = 1.0, render-node flags, BootsRenderBits).
+// The entity's DSPlayerBootsComponent (vtable 3d831f0) poses the boots from its PARENT's model by bone name
+// (MsgModifyAnimatedPose, 27c4880), glues the entity to the parent (update 27d2270) and enables the boots parts from its
+// state bytes +68 (kind), +69 and +6a (each foot), which the porter's equipment writes. A copy made from the entity's
+// resource has them zero and shows no part (live 2026-11-30: copy 00 00 00, all 32 parts off; porter 03 04 04, two on).
+// Parts added to the body's own model instead skin to the wrong skeleton (the boots set has a Skeleton of its own) and
+// were not drawn either. So each made body gets a copy of the porter's boots entity, hung on the body the inventory's
+// way, whose state bytes are kept equal to the porter's, shown and hidden with the body, and re-dressed (235d320) when
+// the porter's boots set changes. Removed with the body.
+constexpr uint64_t BootsStatesOffset=0x68;constexpr unsigned BootsStateBytes=3;
+using BootsStates=std::array<uint8_t,BootsStateBytes>;
+struct BootsApi {
+    std::function<uint64_t(uint64_t porter)> source;                       // the porter's boots entity, 0 when none
+    std::function<uint64_t(uint64_t source,uint64_t body)> make;           // a copy hung on the body and set up; 0 refused
+    std::function<bool(uint64_t copy)> alive;                              // still the copy we made
+    std::function<void(uint64_t copy)> remove;                             // the game's queued removal
+    std::function<void(uint64_t copy,bool on)> visible;
+    std::function<std::optional<bool>(uint64_t body)> shown;               // is the body visible; nothing: unreadable
+    std::function<std::optional<BootsStates>(uint64_t entity)> states;     // the boots component's +68..+6a
+    std::function<bool(uint64_t copy,const BootsStates&)> setStates;
+    std::function<uint64_t(uint64_t entity)> wears;                        // the entity's primary art-parts resource, 0 none
+    std::function<void(uint64_t copy,uint64_t resource)> dress;            // 235d320(copy, resource, true)
+};
+// One made body's boots. tick: true when the body has its copy and the copy's states are the porter's.
+class Boots {
+public:
+    static constexpr unsigned MaxDresses=6;   // per copy: a porter changing boots that often is not followed further
+    Boots(BootsApi api,std::function<void(const std::string&)> log):api_(std::move(api)),log_(std::move(log)){}
+    bool tick(uint64_t body,uint64_t porter);
+    void drop();   // the copy removed now (the body is about to be removed)
+    uint64_t copy() const {return copy_;}
+private:
+    BootsApi api_;std::function<void(const std::string&)> log_;
+    uint64_t copy_=0,body_=0;bool shown_=false;unsigned dresses_=0;std::optional<BootsStates> told_;
+};
+// The native BootsApi (signature-checked calls; throws when one differs). `note` gets the rows.
+BootsApi nativeBootsApi(discovery::Sampler&);
 // Reads only: the entity the streaming control dresses as the double, 269c560(*global): the reference at +30 minus 0x20
 // (global = image + 7be79b0). 0 when unreadable or empty. The 0x40 report compares it with the double the mod found.
 constexpr uint64_t StreamingDoubleGlobal=0x7be79b0,StreamingDoubleRef=0x30;
@@ -220,6 +260,12 @@ struct OwnBodyApi {
     // Optional: something to dress a body from (the porter or the resident double wears more than one part). When the
     // wait for `ready` runs out and this is false, no body is made: it could not be dressed and would be removed at once.
     std::function<bool(uint64_t porter)> dressable;
+    // Optional: give the body the porter's boots and keep them like his (Boots below). True while the body wears them as
+    // he does; false while it cannot yet or was refused. Called after a body is made, then every BootsEveryTicks until
+    // the first true (at most MaxBootsTries times), then every tick for the body's life. dropBoots: the body is about to
+    // be removed by the mod.
+    std::function<bool(uint64_t body,uint64_t porter)> boots;
+    std::function<void(uint64_t body)> dropBoots;
 };
 class OwnBody {
 public:
@@ -228,6 +274,7 @@ public:
     static constexpr unsigned RemakeSettleTicks=100;   // about 5 s between removing an undressed body and making the next
     // After a game event or cutscene: about 3 s of play before a body is made (the game dresses its double back first).
     static constexpr unsigned EventSettleTicks=60;
+    static constexpr unsigned BootsEveryTicks=20,MaxBootsTries=90;   // about 1 s apart, for about 90 s
     explicit OwnBody(OwnBodyApi api,std::function<void(const std::string&)> record):api_(std::move(api)),record_(std::move(record)) {}
     // One call per game-thread tick while own-body mode is wanted. Returns the body to drive (0: none yet, or given
     // up after MaxFailures refusals: the caller falls back to the resident double). A new porter entity means a new
@@ -242,6 +289,8 @@ public:
     bool undressed() const {return undressed_;}   // the body could not be dressed and was removed: waiting for the porter to be dressed
 private:
     OwnBodyApi api_;std::function<void(const std::string&)> record_;uint64_t porter_=0,body_=0;unsigned failures_=0;unsigned waited_=0,sinceRemoved_=0,sincePlay_=EventSettleTicks;bool undressed_=false,stalled_=false,anyway_=false,eventWait_=false;
+    bool booted_=false;unsigned bootsTries_=0,bootsWait_=0;
+    void wearBoots(uint64_t porter);   // the porter's boots on body_ (OwnBodyApi::boots), paced and bounded
 };
 class Double {
 public:
