@@ -505,7 +505,7 @@ namespace mod_runtime {
             auto& H=h->second;if(now>H.at+AnimStaleMs){++animStale;continue;}
             if(H.s.layout!=p.layout||H.s.records!=p.records){++animMismatch;continue;}
 #ifndef MUTANT_ENEMYANIM_NO_WRITE
-            if(animSettersOk&&readRaw(p)){
+            if(animSettersOk&&animWrites&&readRaw(p)){
                 const auto ops=ea::plan(H.s,raw,!H.pulsed,&p.skip);H.pulsed=true;
                 for(const auto& o:ops){if(!mod::puppet::liveAnimationControl(*sampler,p.manager,o.index))continue;
                     if(o.kind==ea::OpKind::Float){float v=0;std::memcpy(&v,&o.raw,4);setF(p.manager,o.index,v);}else setB(p.manager,o.index,o.raw!=0);
