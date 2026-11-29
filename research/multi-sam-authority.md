@@ -36,6 +36,7 @@ calm MULE woken by `move.engage` then behaved like a MULE that never slept.
 
 ## Unknown
 
+- (Answered 2026-11-30, below: a puppet given its authority's animation records every frame moves as the authority does.)
 - Whether a puppet moved every 50 ms (0.6 m steps) animates as walking: live 2026-11-27 it slides in its standing
   pose (see the section below for the walking attempt).
 - The yaw convention for a MULE's basis: the puppet uses double.h `fromState`'s (forward along the walk if the MULE's
@@ -339,3 +340,26 @@ record-`0x38`) [dis]. The sites are direct `0x23c60b0` calls unless a wrapper is
    - Damage and grab paths are untraced.
 8. **First live probe.** One puppet MULE, stand-in at a fixed spot 10 m from the porter. Check that it walks to the
    stand-in, not to the porter (`mstate`, `muleat`). Log thread ids, and count hook returns per entry point.
+
+
+## A puppet animated from its authority's controls (2026-11-30, live)
+
+The perception route (the sections above) tried to make an awake copy target another game's Sam. A different question
+settles the puppet: does a MULE whose AI is asleep move like the authority's copy when it is given that copy's animation
+records? Lab `animcopy` (one game, two MULEs: A awake fighting the porter, B `aware=calm`) wrote every record of A into
+B every game frame through the game's setters and placed B 6 m beside A. B's AI stayed asleep throughout (AI state 1),
+its life stayed full, and it ran, raised and swung its electric rod as A did. The mean angle between the two skeletons'
+joint rotations (the model's current pose record, `game_offsets.md` "final pose destination") was 13-19 degrees with
+placement only and 0.6-2.8 most seconds with the records copied (after about 3 s; a copy at the mod's 17 Hz tick instead
+of every frame converged more slowly: one-frame bools are missed).
+
+A record (48 bytes at manager +0x58) has its type at +0xd (0 bool, 1 float, 2 vec3, 3 vec4; the record maker
+`0x2390e70`) and its value at +0x20..+0x2f; the exported setters are `0x23971e0` bool, `0x2397220` float, `0x2397260`
+vec3, `0x23972c0` vec4.
+
+Across two games through the real server (`mod/enemyanim.h`, ACT): MULE puppet, 56 moving joints, placement only 19.3
+degrees (median 20.6, at any lag); records written 3.3 (median 1.9, 90th percentile 8.1) at 0-50 ms, rising with the lag.
+A soldier: 20.9 placed only, 8.1 with the records (visible joints; mount-point joints excluded); the rest is the gun hand
+and arms (right hand about 34 degrees), which follow something outside the records. The AI body's aim point
+(`*(AI+0x3690)+0x10`: point +0x410, flag bit 0x10 of +0x488, read by `DSNpcIKAndAimComponent`'s update `0x2bc17e0`) is
+said and written too; it changed the soldier's numbers little.
