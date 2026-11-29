@@ -1,6 +1,7 @@
 #include "protocol.h"
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 
 namespace {
 void check(bool ok,const char* why){if(!ok){std::cerr<<"FAIL: "<<why<<"\n";std::exit(1);}}
@@ -20,6 +21,28 @@ struct Fixture {
         return service.handle(r,"93.184.216.34",now,[&](const directory::Endpoint& e,const directory::Request& q){
             ++probes;check(e.address==value.get("address").string()&&e.port==49100,"probe endpoint");return publisher.answer(q);});}
     json::Value list(int64_t now=Now){return json::parse(service.handle({"GET","/v1/servers","",{}},"",now,{}).body);}
+};
+// Several servers of one directory, each with its own key, address and answer.
+struct Farm {
+    directory::Directory service;std::string instance;
+    struct Server {directory::Publisher pub;json::Value value;std::string address;Server(unsigned char n):pub(key(n)){}};
+    std::vector<std::unique_ptr<Server>> servers;
+    Farm(){instance=json::parse(service.handle({"GET","/v1/info","",{}},"",Now,{}).body).get("instance").string();}
+    size_t add(const std::string& id,int players,int capacity,const std::string& region="Oceania",const std::string& version="v0.2.1",const std::string& preset="public"){
+        auto s=std::make_unique<Server>(static_cast<unsigned char>(servers.size()+1));
+        s->address="93.184.216."+std::to_string(30+servers.size());
+        s->value=metadata();s->value.set("server_id",id);s->value.set("address",s->address);s->value.set("players",players);s->value.set("capacity",capacity);
+        s->value.set("region",region);s->value.set("version",version);s->value.set("preset",preset);
+        servers.push_back(std::move(s));beat(servers.size()-1,Now);return servers.size()-1;}
+    int beat(size_t i,int64_t now,int players=-1){
+        auto& s=*servers[i];if(players>=0)s.value.set("players",players);
+        return service.handle(s.pub.heartbeat(s.value,instance,now),s.address,now,[&](const directory::Endpoint&,const directory::Request& q){return s.pub.answer(q);}).status;}
+    // The server id placed (empty: none), "?" when the reply is not a well formed answer.
+    std::string place(const std::string& query,const std::string& peer="198.51.100.7",int64_t now=Now){
+        auto r=service.handle({"GET","/v1/place"+query,"",{}},peer,now,{});
+        if(r.status!=200)return "status "+std::to_string(r.status);
+        auto v=json::parse(r.body);if(v.get("format").integer()!=1)return "?";
+        return v.get("server").isNull()?"":v.get("server").get("server_id").string();}
 };
 }
 int main(){
@@ -73,5 +96,60 @@ int main(){
         auto duplicate=metadata().dump();duplicate.insert(1,"\"name\":\"duplicate\",");check(!listing(json::parse(duplicate)),"duplicate fields refused");}
     {Endpoint e;check(endpoint("http://127.0.0.1:49100",e)&&e.port==49100,"numeric development directory URL");
         check(!endpoint("http://127.0.0.1:0",e)&&!endpoint("http://example.invalid:80",e)&&!endpoint("http://127.0.0.1:80/x/y",e),"invalid URLs refused");}
+    // ---- Placement of new players on the least full server of a region.
+    {Farm f;f.add("a000000000000001",8,16);f.add("a000000000000002",2,16);f.add("a000000000000003",15,16);
+        check(f.place("?region=Oceania")=="a000000000000002","least full server of the region");
+        auto r=f.service.handle({"GET","/v1/place?region=Oceania","",{}},"198.51.100.8",Now,{});auto v=json::parse(r.body);
+        check(v.get("region").string()=="Oceania"&&v.get("server").get("address").string()=="93.184.216.31"&&v.get("server").get("port").integer()==49100&&v.get("server").get("relay_port").integer()==49101,"placement carries the connection details");}
+    {Farm f;f.add("a000000000000001",0,16,"Europe");f.add("a000000000000002",9,16,"Oceania");
+        check(f.place("?region=Oceania")=="a000000000000002","only the region's servers");check(f.place("?region=Asia")=="","a region without servers places nobody");
+        check(f.place("?region=oceania")=="","region names match exactly");}
+    {Farm f;f.add("a000000000000001",0,16,"Oceania","v0.2.0");f.add("a000000000000002",9,16,"Oceania","v0.2.1");
+        check(f.place("?region=Oceania&version=v0.2.1")=="a000000000000002","only servers of the player's version");
+        check(f.place("?region=Oceania&version=v0.3.0")=="","no server of that version");
+        check(f.place("?region=Oceania",std::string("198.51.100.9"))=="a000000000000001","no version asked: any");}
+    {Farm f;f.add("a000000000000001",0,16,"Oceania","v1","friends");f.add("a000000000000002",9,16,"Oceania","v1","public");
+        check(f.place("?region=Oceania&preset=public")=="a000000000000002","preset narrows");check(f.place("?region=Oceania&preset=solo")=="","no server of that preset");}
+    {Farm f;f.add("a000000000000001",16,16);f.add("a000000000000002",4,4);
+        check(f.place("?region=Oceania")=="","full servers are never placed");f.beat(0,Now+16,15);
+        check(f.place("?region=Oceania","198.51.100.9",Now+16)=="a000000000000001","a place frees up");}
+    {Farm f;f.add("a000000000000002",8,16);f.add("a000000000000001",4,8);f.add("a000000000000003",1,2);
+        check(f.place("?region=Oceania")=="a000000000000001","equal fill (compared as a fraction): the lowest server id");}
+    {Farm f;f.add("a000000000000001",0,16);f.add("a000000000000002",0,16);std::string order;
+        for(int i=0;i<7;++i)order+=f.place("?region=Oceania","198.51.100."+std::to_string(10+i))=="a000000000000001"?'A':'B';
+        check(order=="AABBBBA",("places held by the directory count, and the choice changes only by a margin: "+order).c_str());}
+    {Farm f;f.add("a000000000000001",0,1);
+        check(f.place("?region=Oceania")=="a000000000000001","placed");check(f.place("?region=Oceania","198.51.100.8")=="","the placed player's place is counted before the next heartbeat");
+        check(f.beat(0,Now+60,0)==200&&f.place("?region=Oceania","198.51.100.8",Now+60)=="a000000000000001","a heartbeat replaces the count");}
+    {Farm f;f.add("a000000000000001",0,1);
+        check(f.place("?region=Oceania")=="a000000000000001","first ask");check(f.place("?region=Oceania")=="a000000000000001","the same peer asking again gets the same server and no second place");
+        check(f.place("?region=Oceania&version=v0.2.1")=="","another question is another place");
+        check(f.place("?region=Oceania","198.51.100.7",Now+PlaceHoldSeconds-1)=="a000000000000001","held until the hold ends");
+        check(f.place("?region=Oceania","198.51.100.7",Now+PlaceHoldSeconds)=="","hold ended: the full server is not offered again");}
+    {Farm f;f.add("a000000000000001",0,16);f.add("a000000000000002",10,16);
+        check(f.place("?region=Oceania")=="a000000000000001","before expiry");
+        f.beat(1,Now+100,10);check(f.place("?region=Oceania","198.51.100.9",Now+ExpirySeconds)=="a000000000000002","a silent server is not placed");}
+    {Farm f;f.add("a000000000000001",0,16,"New York");
+        check(f.place("?region=New%20York")=="a000000000000001","percent-encoded region");
+        for(const std::string& bad:std::vector<std::string>{"","?","?region=","?region=Oceania&region=Oceania","?region=Oceania&extra=1","?region=Oceania&preset=other","?region=Oceania&version=","?region=%zz","?region=%2","?region=Oceania&","?region=a%0Ab","?region=Oceania&version="+std::string(65,(char)118)})
+            check(f.place(bad)=="status 400","malformed placement query refused");
+        check(f.service.handle({"POST","/v1/place?region=Oceania","",{}},"",Now,{}).status==404,"placement reads only");
+        check(f.service.handle({"GET","/v1/placement?region=Oceania","",{}},"",Now,{}).status==404,"other paths stay unknown");}
+    // ---- Region groups.
+    {auto tag=groupTag("a-shared-secret");check(tag.size()==16&&tag==groupTag("a-shared-secret")&&tag!=groupTag("another-secret"),"group tag");
+        check(tag.find("shared")==std::string::npos,"the tag does not reveal the secret");
+        auto key=pairKey("a-shared-secret","a000000000000001","a000000000000002");
+        check(key.size()==48&&key==pairKey("a-shared-secret","a000000000000002","a000000000000001"),"both servers derive the same pair key");
+        check(key!=pairKey("another-secret","a000000000000001","a000000000000002")&&key!=pairKey("a-shared-secret","a000000000000001","a000000000000003"),"the key depends on the secret and on the pair");
+        check(key.find_first_not_of("0123456789abcdef")==std::string::npos,"the key is link key text");
+        auto v=metadata();v.set("group",tag);check(listing(v),"listing may carry a group tag");
+        for(auto bad:{"","0123456789abcde","0123456789abcdeg","0123456789abcdef0"}){v.set("group",bad);check(!listing(v),"group tag is 16 hex digits");}
+        v.set("group",1);check(!listing(v),"group tag is text");
+        v=metadata();v.set("other","0123456789abcdef");check(!listing(v),"no other optional field");
+}
+    {Farm f;f.add("a000000000000001",0,16);auto& s=*f.servers[0];s.value.set("group",groupTag("secret-one"));
+        check(f.beat(0,Now+16)==200,"a grouped heartbeat is accepted");
+        auto rows=json::parse(f.service.handle({"GET","/v1/servers","",{}},"",Now+16,{}).body).get("servers").items();
+        check(rows.size()==1&&rows[0].get("group").string()==groupTag("secret-one"),"the list carries the group tag");}
     std::cout<<"directory protocol tests passed\n";
 }

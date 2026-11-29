@@ -16,6 +16,14 @@ std::string answerTarget(const json::Value&,const std::string& challenge,const s
 std::string answerText(const std::string& challenge,const std::string& digest);
 using Probe=std::function<Reply(const Endpoint&,const Request&)>;
 constexpr int HeartbeatSeconds=60,ExpirySeconds=180;
+// Placement (GET /v1/place): a player asking again within PlaceHoldSeconds gets the same server; the chosen server of a
+// region changes only when another one is PlaceMarginPercent points less full (or the chosen one is full or gone).
+constexpr int PlaceHoldSeconds=120,PlaceMarginPercent=10;
+constexpr size_t PlaceAssignedMax=4096;
+// Region groups: servers that publish the same group tag (from a shared secret) in one region link their presence.
+std::string groupTag(const std::string& secret);                                    // 16 hex digits, public
+std::string pairKey(const std::string& secret,const std::string& a,const std::string& b);   // the link key of two server ids, 48 characters
+bool parseQuery(const std::string& target,std::string& path,std::map<std::string,std::string>& params);
 
 class Publisher {
 public:
@@ -30,10 +38,14 @@ public:
     explicit Directory(bool loopback=false):instance_(world::identity::newNonce()),loopback_(loopback){}
     Reply handle(const Request&,const std::string& peer,int64_t now,const Probe&);
 private:
-    struct Entry {json::Value value;std::string key;int64_t seen=0;};
+    struct Entry {json::Value value;std::string key;int64_t seen=0;int reserved=0;};
+    struct Assigned {std::string server;int64_t at=0;};
+    Reply place(const std::map<std::string,std::string>& query,const std::string& peer,int64_t now);
     std::string instance_;bool loopback_;std::mutex lock_;world::identity::Checker signatures_;
     std::map<std::string,Entry> entries_;
     // Keep failed probes rate limited too. Bounded, removed after the replay window.
     std::map<std::string,int64_t> attempts_;
+    // Placement state: the server last chosen for a (region, preset, version) question, and the server a peer was given.
+    std::map<std::string,std::string> chosen_;std::map<std::string,Assigned> assigned_;
 };
 }

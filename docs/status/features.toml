@@ -2044,11 +2044,12 @@ id = "region-scaling"
 name = "Several servers per region when one fills: the directory sends new players to the least full one; linked presence between a region's servers"
 pillar = "foundation"
 area = "link"
-status = "Planned"
-record = "docs/ROADMAP.md#the-openstrand-link"
-next = "build"
-task = "Build placement of new players on the least full server of a region through the server directory, and presence links between a region's servers."
-needs = "none"
+status = "In development"
+record = "docs/reference/features/region-scaling.md"
+next = "live-test"
+task = "Run a directory and two or three opted-in servers of one region group on separate hosts; verify placement on the least full server and that players near each other on different servers see each other in the game. Hosting selection remains the owner's decision."
+test = "Setup: a directory and two servers with the same --region-group, --directory-region and --directory-version, each with its own relay port; one player's game on each. Do: ask GET /v1/place?region=REGION for a server, join it, and stand near the other player. Expect: placement names the less full server and keeps a returning peer on it; the other player's Sam appears with their name followed by the other server's name."
+needs = "two-pcs"
 
 # ---- Foundation: Security and safety
 

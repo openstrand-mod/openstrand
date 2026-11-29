@@ -127,6 +127,9 @@ struct RelayConfig {
     // Set: asked at every tick for the relay ids the owner kicked or banned (World::takeEvictions); each is taken off
     // at once, with a LEAVE for everyone near him.
     std::function<std::vector<uint64_t>()> evicted;
+    // Set: asked at every tick for presence links to add while running (a region's servers, found through the
+    // directory); each goes through Relay::addLink. Needs `serverId`.
+    std::function<std::vector<RelayLink>()> regionLinks;
     double enterMetres=150,leaveMetres=200;  // 1..65535, leave >= enter
     uint32_t timeoutMs=10000;
     size_t maxPlayers=RelayPlayersMax;       // 1..RelayPlayersMax
@@ -216,6 +219,12 @@ public:
     size_t players() const {return players_.size()-remotes_;}   // the players of this server
     size_t remotePlayers() const {return remotes_;}             // the linked servers' players held now
     bool known(uint64_t id) const {return players_.count(id)!=0;}
+    // Adds a presence link while running, with the checks of the configuration. Same key and peer: nothing changes
+    // (Same); same key at another address: the link goes down and takes the new address (Moved); a name or key that
+    // another link has, a full table or a bad value: Refused.
+    enum class Added { Added, Same, Moved, Refused };
+    Added addLink(const RelayLink&);
+    size_t links() const {return links_.size();}
     // Linked servers' presence, by the link's place in RelayConfig::links.
     bool linkUp(size_t link) const;
     size_t exported(size_t link) const;                          // players of this server sent to that server now

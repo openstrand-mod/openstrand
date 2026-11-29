@@ -31,6 +31,8 @@
 #include "../directory/http.h"
 #include <algorithm>
 #include <memory>
+#include <set>
+#include <utility>
 #include <random>
 #include <atomic>
 #include <chrono>
@@ -66,6 +68,7 @@ diag::Session* diagnostic=new diag::Session; // worker threads may still run at 
 std::unique_ptr<world::Gate> gate;   // limits per address (limits.h)
 std::unique_ptr<directory::Publisher> directoryPublisher;
 std::atomic<int> directoryPlayers{0};
+std::mutex regionLock;std::vector<world::RelayLink> regionPending;   // links found through the directory, taken by the relay's tick
 std::string dataPath,logPath,tracePath;
 void line(const std::string& text){
     std::lock_guard<std::mutex> g(outLock);diagnostic->Line(text);std::cout<<text<<std::endl;
@@ -494,7 +497,7 @@ int main(int argc,char** argv){
     std::vector<world::LinkConfig> links;std::vector<bool> linkEveryGiven;
     struct Presence {std::string on,relay,signals,fights;long budget=250000,players=64;};std::vector<Presence> presence;   // per link: --link-presence and its options
     std::string policyPreset,owner,name;bool naming=false;std::vector<std::string> policySets;
-    std::string directoryUrl,directoryKey,directoryAddress,directoryRegion,directoryVersion;
+    std::string directoryUrl,directoryKey,directoryAddress,directoryRegion,directoryVersion,regionGroup;long regionLinks=8,regionEvery=30;
     world::GateConfig gateConfig;bool limits=true;
     auto link=[&](const std::string& option)->world::LinkConfig&{if(links.empty()){std::cerr<<option<<" comes after --link NAME\n";std::exit(2);}return links.back();};
     auto filter=[](const std::string& option,const std::string& text){
@@ -506,6 +509,7 @@ int main(int argc,char** argv){
         else if(a=="--directory-url")directoryUrl=next();else if(a=="--directory-key")directoryKey=next();
         else if(a=="--directory-address")directoryAddress=next();else if(a=="--directory-region")directoryRegion=next();
         else if(a=="--directory-version")directoryVersion=next();
+        else if(a=="--region-group")regionGroup=next();else if(a=="--region-links")regionLinks=std::atol(next().c_str());else if(a=="--region-every")regionEvery=std::atol(next().c_str());
         else if(a=="--prefix")prefix=next();else if(a=="--log")logPath=next();else if(a=="--trace")tracePath=next();else if(a=="--idle-exit")idleExit=std::atol(next().c_str());
         else if(a=="--test-fast-timers"){
 #ifdef COOP_RELEASE
@@ -554,7 +558,8 @@ int main(int argc,char** argv){
         else if(a=="--name"){name=next();naming=true;if(!world::serverNameText(name)){std::cerr<<"--name: 1 to "<<world::MaxHomeChars<<" characters (at most "<<world::MaxHomeBytes<<" bytes of UTF-8), no control characters, no space at either end\n";return 2;}}
         else{std::cerr<<"usage: openstrand-server --port N [--bind ADDRESS] [--data FILE] [--prefix SECRET] [--log FILE] [--trace FILE] [--idle-exit SECONDS] [--owner KEY] [--name TEXT]\n"
                         "                  [--policy friends|solo|public] [--policy-set KEY=VALUE]...\n"
-                        "                  [--directory-url http://IPv4:PORT --directory-key FILE --directory-address IPv4 --directory-region TEXT --directory-version VERSION]\n"
+                        "                  [--directory-url http://IPv4:PORT --directory-key FILE --directory-address IPv4 --directory-region TEXT --directory-version VERSION\n"
+                        "                   [--region-group SECRET [--region-links N] [--region-every SECONDS]]]\n"
                         "                  [--max-connections N] [--ip-connections N] [--ip-rate N] [--ip-burst N] [--ip-strikes N] [--ip-block SECONDS] [--request-seconds N] [--limit-loopback | --no-ip-limits]\n"
                         "                  [--relay-port N [--relay-key TEXT] [--relay-enter METRES] [--relay-leave METRES] [--relay-timeout SECONDS] [--relay-players N] [--relay-rate N]]\n"
                         "                   [--broadcast-full METRES] [--broadcast-interval MS] [--broadcast-animation METRES] [--broadcast-budget BYTES]\n"
@@ -626,8 +631,16 @@ int main(int argc,char** argv){
         directoryListing.set("players",0);directoryListing.set("capacity",int64_t(relayConfig.maxPlayers));
         if(!directory::listing(directoryListing,true)){
             std::cerr<<"directory registration needs a name, public IPv4 (or loopback for development), relay, region and version; capacity must be 1..4096\n";return 2;}
+        if(!regionGroup.empty()){
+            bool text=regionGroup.size()>=8&&regionGroup.size()<=64;
+            for(char c:regionGroup)text=text&&(std::isalnum(static_cast<unsigned char>(c))||c=='-'||c=='_');
+            if(!text||!relayPort||regionLinks<1||regionLinks>long(world::LinksMax)-long(links.size())||regionEvery<1||regionEvery>3600){
+                std::cerr<<"--region-group is 8 to 64 letters, digits, - and _, and needs --relay-port and directory registration; --region-links 1.. (with the --link links at most 16); --region-every 1..3600 seconds\n";return 2;}
+            directoryListing.set("group",directory::groupTag(regionGroup));
+            if(!directory::listing(directoryListing,true)){std::cerr<<"region group: the listing is not valid\n";return 2;}}
         directoryPublisher=std::make_unique<directory::Publisher>(key);
     }
+    else if(!regionGroup.empty()||regionLinks!=8||regionEvery!=30){std::cerr<<"--region-group, --region-links and --region-every need the --directory-* options\n";return 2;}
     world::Front front(w,prefix,links);
     front.dashboardHealth=[] {std::lock_guard<std::mutex> g(dashboardLock);auto h=json::Value::object();
         h.set("connections",connections.load());h.set("relay",dashboardRelay);return h;};
@@ -661,6 +674,7 @@ int main(int argc,char** argv){
         relayConfig.travelled=[&w](uint64_t id,uint32_t area,const std::array<double,3>& at,uint16_t flags,uint64_t ms){w.noteTravel(id,area,at,flags,ms);};
         relayConfig.spotted=[&w](uint64_t id,uint32_t area,const std::array<double,3>& at,bool haveYaw,double yaw,const std::string& name){auto s=world::relaySpot(at,haveYaw,yaw,nowSeconds());s.name=name;s.area=area;w.noteSpot(id,s);if(w.policy().identity=="keys")jobs.spot(id,at,int64_t(diag::UtcMs()));};
         relayConfig.online=[&w](std::vector<std::string> names){directoryPlayers=int(names.size());w.setOnline(std::move(names));};   // who is on, for the policy
+        if(!regionGroup.empty())relayConfig.regionLinks=[]{std::lock_guard<std::mutex> g(regionLock);return std::exchange(regionPending,{});};
         relayConfig.steer=[&w]{return w.policy().enemies=="on";};   // MULE positions in group play: the rule `enemies`
         relayConfig.hostileAction=[](uint32_t digest,bool battery,bool friends){return jobs.hostileAllowed(digest,battery,friends);};
         relayConfig.hostile=[&w]{return w.policy().hostile=="on";};             // hostile mode's shoves: the rule `hostile` (off)
@@ -698,6 +712,41 @@ int main(int argc,char** argv){
                     else line("directory unavailable");
                 }catch(const std::exception&){line("directory heartbeat failed");}
                 std::this_thread::sleep_for(std::chrono::seconds(directory::HeartbeatSeconds));
+            }
+        }).detach();
+    }
+    if(directoryPublisher&&!regionGroup.empty()){
+        line("region group enabled: presence links to this region's servers of the same group, found through the directory (at most "+std::to_string(regionLinks)+")");
+        std::set<std::string> names;for(auto& l:links)names.insert(l.name);
+        std::thread([&w,directoryEndpoint,regionGroup,regionLinks,regionEvery,region=directoryRegion,own=directoryAddress,names]() mutable {
+            const auto tag=directory::groupTag(regionGroup);std::set<std::string> keys;const bool development=own.compare(0,4,"127.")==0;
+            for(;;){
+                try{
+                    auto reply=directory::http::request(directoryEndpoint,{"GET","/v1/servers","",{}});
+                    if(reply.status==200){
+                        auto list=json::parse(reply.body);
+                        if(list.get("format").integer()==1)for(auto& row:list.get("servers").items()){
+                            const auto id=row.get("server_id").string(),address=row.get("address").string();
+                            if(row.get("group").string()!=tag||row.get("region").string()!=region||id==w.serverId()||id.size()!=16)continue;
+                            if(!directory::ipv4(address,development)||!row.get("relay_port").isInt())continue;
+                            const auto relay=row.get("relay_port").integer();if(relay<1||relay>65535)continue;
+                            const auto key=directory::pairKey(regionGroup,w.serverId(),id);
+                            if(keys.count(key)){
+                                // The same server again: a changed address is handed on (the relay moves the link).
+                                world::RelayLink l;l.key=key;l.name="x";if(!parseRelayAddress(address+":"+std::to_string(relay),l.peer))continue;
+                                std::lock_guard<std::mutex> g(regionLock);regionPending.push_back(l);continue;}
+                            if(long(keys.size())>=regionLinks)continue;
+                            // What its players show after their names: its name as letters and digits, else its id.
+                            std::string name;for(unsigned char c:row.get("name").string())if(std::isalnum(c)&&name.size()<12)name+=char(c);
+                            if(name.empty()||names.count(name))name=id.substr(0,12);
+                            if(names.count(name))continue;
+                            world::RelayLink l;l.name=name;l.key=key;
+                            if(!parseRelayAddress(address+":"+std::to_string(relay),l.peer))continue;
+                            names.insert(name);keys.insert(key);
+                            {std::lock_guard<std::mutex> g(regionLock);regionPending.push_back(l);}
+                            line("region group: server "+id+" ("+row.get("name").string()+") found at "+address+":"+std::to_string(relay));}}
+                }catch(const std::exception&){line("region group: the directory's list could not be read");}
+                std::this_thread::sleep_for(std::chrono::seconds(regionEvery));
             }
         }).detach();
     }

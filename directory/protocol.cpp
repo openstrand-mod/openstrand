@@ -10,10 +10,9 @@ bool token(const std::string& s,size_t min,size_t max){
     for(unsigned char c:s)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-'||c=='_'))return false;
     return true;
 }
-bool text(const json::Value& v,size_t max){
-    if(!v.isString()||v.string().empty()||v.string().size()>max)return false;
+bool text(const std::string& s,size_t max){
+    if(s.empty()||s.size()>max)return false;
     // Keep the whole list valid UTF-8 even when a hostile host signs malformed JSON string bytes.
-    const auto& s=v.string();
     for(size_t i=0;i<s.size();){
         unsigned char c=static_cast<unsigned char>(s[i++]);
         if(c<0x80){if(c<32||c==127)return false;continue;}
@@ -25,6 +24,7 @@ bool text(const json::Value& v,size_t max){
     }
     return true;
 }
+bool text(const json::Value& v,size_t max){return v.isString()&&text(v.string(),max);}
 bool hex(const std::string& s,size_t bytes){std::vector<uint8_t> b(bytes);return id::unhex(s,b.data(),b.size());}
 Reply error(int status){return {status,"{}","application/json"};}
 }
@@ -55,8 +55,13 @@ bool endpoint(const std::string& url,Endpoint& e){
 }
 bool listing(const json::Value& v,bool loopback){
     static const std::set<std::string> fields={"format","server_id","name","address","port","relay_port","prefix","region","preset","version","players","capacity"};
-    if(!v.isObject()||v.members().size()!=fields.size())return false;
-    std::set<std::string> found;for(auto& m:v.members())if(!fields.count(m.first)||!found.insert(m.first).second)return false;
+    // "group" is the one optional field: the tag of a region group (groupTag), 16 hex digits.
+    if(!v.isObject()||v.members().size()<fields.size()||v.members().size()>fields.size()+1)return false;
+    std::set<std::string> found;for(auto& m:v.members())if((!fields.count(m.first)&&m.first!="group")||!found.insert(m.first).second)return false;
+    if(v.members().size()!=fields.size()+(found.count("group")?1:0))return false;
+#ifndef MUTANT_DIRECTORY_GROUP
+    if(found.count("group")&&!(v.get("group").isString()&&v.get("group").string().size()==16&&hex(v.get("group").string(),8)))return false;
+#endif
     auto integer=[&](const char* key,int min,int max){auto& x=v.get(key);return x.isInt()&&x.integer()>=min&&x.integer()<=max;};
     const auto preset=v.get("preset").string();
     bool valid=integer("format",1,1)&&hex(v.get("server_id").string(),8)&&text(v.get("name"),64)&&
@@ -74,6 +79,34 @@ std::string answerTarget(const json::Value& v,const std::string& challenge,const
     return (v.get("prefix").string().empty()?"":"/"+v.get("prefix").string())+"/coop/directory?challenge="+challenge+"&digest="+digest;
 }
 std::string answerText(const std::string& challenge,const std::string& digest){return "openstrand-directory-answer-v1\n"+challenge+"\n"+digest;}
+std::string groupTag(const std::string& secret){return id::sha512Hex("openstrand-region-group-v1\ntag\n"+secret).substr(0,16);}
+std::string pairKey(const std::string& secret,const std::string& a,const std::string& b){
+    // Order independent: both servers derive the same key. Needs the secret, so a stranger in the region cannot.
+    const auto& low=a<b?a:b;const auto& high=a<b?b:a;
+    return id::sha512Hex("openstrand-region-group-v1\nkey\n"+id::sha512Hex(secret)+"\n"+low+"\n"+high).substr(0,48);
+}
+bool parseQuery(const std::string& target,std::string& path,std::map<std::string,std::string>& params){
+    params.clear();auto q=target.find('?');path=target.substr(0,q);
+    if(q==std::string::npos)return true;
+    const auto rest=target.substr(q+1);if(rest.empty()||rest.size()>512)return false;
+    auto digit=[](char c)->int{return c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:c>='A'&&c<='F'?c-'A'+10:-1;};
+    auto decode=[&](const std::string& in,std::string& out){
+        out.clear();
+        for(size_t i=0;i<in.size();++i){
+            if(in[i]=='%'){if(i+2>=in.size())return false;
+                int hi=digit(in[i+1]),lo=digit(in[i+2]);if(hi<0||lo<0)return false;out+=char(hi*16+lo);i+=2;}
+            else out+=in[i];}
+        return true;};
+    size_t pos=0;
+    while(pos<=rest.size()){
+        auto end=rest.find('&',pos);if(end==std::string::npos)end=rest.size();
+        auto pair=rest.substr(pos,end-pos);auto eq=pair.find('=');
+        if(eq==std::string::npos||eq==0)return false;
+        std::string key,value;if(!decode(pair.substr(0,eq),key)||!decode(pair.substr(eq+1),value))return false;
+        if(!params.emplace(key,value).second)return false;
+        pos=end+1;}
+    return true;
+}
 Request Publisher::heartbeat(const json::Value& value,const std::string& instance,int64_t now){
     Request r{"POST","/v1/heartbeat",value.dump(),{}};
     {std::lock_guard<std::mutex> g(lock_);body_=r.body;}
@@ -90,6 +123,79 @@ Reply Publisher::answer(const Request& r) const {
     if(!hex(challenge,16)||r.target!=answerTarget(v,challenge,digest))return error(404);
     return {200,id::hex(id::sign(keys_,answerText(challenge,digest))),"text/plain"};
 }
+// The server a new player should join: the least full (players plus those placed since its last heartbeat, over capacity)
+// of the region's listed servers with the player's version (and preset), full ones left out. Ties go to the lowest
+// server id. The server chosen last for the same question stays chosen until another is PlaceMarginPercent points less
+// full, and one peer asking again within PlaceHoldSeconds is given the same server and no second place.
+Reply Directory::place(const std::map<std::string,std::string>& q,const std::string& peer,int64_t now){
+    for(auto& p:q)if(p.first!="region"&&p.first!="preset"&&p.first!="version")return error(400);
+    auto region=q.find("region");if(region==q.end()||!text(region->second,32))return error(400);
+    auto preset=q.find("preset"),version=q.find("version");
+    if(preset!=q.end()&&preset->second!="friends"&&preset->second!="solo"&&preset->second!="public")return error(400);
+    if(version!=q.end()&&!text(version->second,64))return error(400);
+    const std::string question=region->second+"\n"+(preset==q.end()?"":preset->second)+"\n"+(version==q.end()?"":version->second);
+    std::vector<std::map<std::string,Entry>::iterator> open;
+    for(auto it=entries_.begin();it!=entries_.end();++it){
+        auto& v=it->second.value;
+#ifndef MUTANT_DIRECTORY_PLACE_REGION
+        if(v.get("region").string()!=region->second)continue;
+#endif
+        if(preset!=q.end()&&v.get("preset").string()!=preset->second)continue;
+#ifndef MUTANT_DIRECTORY_PLACE_VERSION
+        if(version!=q.end()&&v.get("version").string()!=version->second)continue;
+#endif
+        open.push_back(it);}
+    auto taken=[](std::map<std::string,Entry>::iterator it){return it->second.reserved+it->second.value.get("players").integer();};
+    auto capacity=[](std::map<std::string,Entry>::iterator it){return it->second.value.get("capacity").integer();};
+    auto fill=[](std::map<std::string,Entry>::iterator it){   // taken places and capacity
+        auto& v=it->second.value;return std::make_pair(int64_t(v.get("players").integer())+it->second.reserved,int64_t(v.get("capacity").integer()));};
+    auto build=[&](std::map<std::string,Entry>::iterator it){
+        auto row=it->second.value;row.set("owner_key",it->second.key);row.set("last_seen",it->second.seen);row.set("expires_at",it->second.seen+ExpirySeconds);return row;};
+    auto answer=[&](json::Value server){auto v=json::Value::object();v.set("format",1);v.set("time",now);v.set("region",region->second);v.set("server",std::move(server));return Reply{200,v.dump()};};
+    for(auto it=assigned_.begin();it!=assigned_.end();)if(now-it->second.at>=PlaceHoldSeconds||!entries_.count(it->second.server))it=assigned_.erase(it);else ++it;
+    for(auto it=chosen_.begin();it!=chosen_.end();)if(!entries_.count(it->second))it=chosen_.erase(it);else ++it;
+    const auto holdKey=peer+"\n"+question;
+#ifndef MUTANT_DIRECTORY_PLACE_HOLD
+    if(!peer.empty()){
+        // The place this peer holds is its own: the server is still offered while it has room besides that place.
+        auto held=assigned_.find(holdKey);
+        if(held!=assigned_.end())for(auto it:open)if(it->first==held->second.server&&taken(it)-1<capacity(it))return answer(build(it));}
+#endif
+#ifndef MUTANT_DIRECTORY_PLACE_FULL
+    open.erase(std::remove_if(open.begin(),open.end(),[&](auto it){return taken(it)>=capacity(it);}),open.end());
+#endif
+    if(open.empty())return answer(json::Value());
+    auto best=open[0];
+    for(auto it:open){
+        auto a=fill(it),b=fill(best);
+        // a.first/a.second < b.first/b.second, without division; equal fill: the lower server id.
+        auto less=a.first*b.second-b.first*a.second;
+#ifdef MUTANT_DIRECTORY_PLACE_LEAST
+        less=-less;
+#endif
+#ifdef MUTANT_DIRECTORY_PLACE_TIE
+        if(less<0||(less==0&&it->first>best->first))best=it;
+#else
+        if(less<0||(less==0&&it->first<best->first))best=it;
+#endif
+    }
+    auto pick=best;
+    auto last=chosen_.find(question);
+    if(last!=chosen_.end()){
+        for(auto it:open)if(it->first==last->second){
+            auto c=fill(it),b=fill(best);
+            // Stay unless the best is at least the margin less full: 100*(c/cc - b/cb) < margin.
+#ifndef MUTANT_DIRECTORY_PLACE_HYSTERESIS
+            if(100*(c.first*b.second-b.first*c.second)<int64_t(PlaceMarginPercent)*c.second*b.second)pick=it;
+#endif
+            break;}}
+    chosen_[question]=pick->first;
+#ifndef MUTANT_DIRECTORY_PLACE_RESERVE
+    ++pick->second.reserved;
+#endif
+    if(!peer.empty()&&(assigned_.size()<PlaceAssignedMax||assigned_.count(holdKey)))assigned_[holdKey]={pick->first,now};
+    return answer(build(pick));
+}
 Reply Directory::handle(const Request& r,const std::string& peer,int64_t now,const Probe& probe){
     std::unique_lock<std::mutex> g(lock_);
     if(r.method=="GET"&&r.target=="/v1/info"){
@@ -103,6 +209,10 @@ Reply Directory::handle(const Request& r,const std::string& peer,int64_t now,con
         auto v=json::Value::object(),rows=json::Value::array();v.set("format",1);v.set("time",now);
         for(auto& pair:entries_){auto row=pair.second.value;row.set("owner_key",pair.second.key);row.set("last_seen",pair.second.seen);row.set("expires_at",pair.second.seen+ExpirySeconds);rows.push(row);}
         v.set("servers",rows);return {200,v.dump()};}
+    if(r.method=="GET"&&r.target.compare(0,9,"/v1/place")==0){
+        std::string path;std::map<std::string,std::string> params;
+        if(parseQuery(r.target,path,params)&&path=="/v1/place")return place(params,peer,now);
+        if(path=="/v1/place")return error(400);}
     if(r.method!="POST"||r.target!="/v1/heartbeat")return error(404);
     if(r.body.size()>4096)return error(413);
     json::Value value;try{value=json::parse(r.body);}catch(const std::exception&){return error(400);}
