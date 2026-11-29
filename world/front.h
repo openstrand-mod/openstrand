@@ -20,7 +20,7 @@
 namespace world {
 struct Request {
     std::string method,target,body;std::map<std::string,std::string> headers; // header names lower-case
-    AccountSource source; // socket peer in host order, never X-Forwarded-For
+    AccountSource source{}; // socket peer in host order, never X-Forwarded-For (empty for in-process callers)
     uint64_t receivedMs=0; // monotonic clock; zero uses handle's seconds for in-process callers
 };
 // The 64-bit Steam id in a session ticket's hex text ("" when it is not there).
