@@ -42,7 +42,7 @@ SUITES = {
                 tools=['g++', 'mingw', 'python3']),
     'launcher': dict(paths=COMMON + ['launcher', 'world', 'mod', 'core', 'redirect', 'dist', 'docs/reference'],
                      tools=['g++', 'mingw', 'python3']),
-    'world': dict(paths=COMMON + ['world', 'mod', 'core', 'launcher', 'redirect', 'docs/reference', 'docs/ROUTES.md',
+    'world': dict(paths=COMMON + ['world', 'directory', 'mod', 'core', 'launcher', 'redirect', 'docs/reference', 'docs/ROUTES.md',
                                   'docs/COLLECTIONS.md'],
                   tools=['g++', 'mingw', 'python3', 'node']),
 }

@@ -19,8 +19,8 @@
 // Limits per address (README, "Limits per address", limits.h): --max-connections N --ip-connections N --ip-rate N
 // --ip-burst N --ip-strikes N --ip-block SECONDS --request-seconds N [--limit-loopback | --no-ip-limits].
 //   openstrand-server pubkey --key FILE                                       the public half of a key file
-// Plain HTTP/1.1 with keep-alive, one thread per connection, bounded sizes. It only answers, except for the linked
-// servers it was given an address for (--link-url): those it asks for objects, and nothing else is ever connected to.
+// Plain HTTP/1.1 with keep-alive, one thread per connection, bounded sizes. Outgoing HTTP is limited to explicitly
+// configured linked servers (--link-url) and the opt-in server directory (--directory-url).
 // With --relay-port it is also the relay of the real-time layer (relay.h): one UDP socket on the same address, one thread.
 #include "api.h"
 #include "front.h"
@@ -28,6 +28,7 @@
 #include "jobs.h"
 #include "limits.h"
 #include "relay.h"
+#include "../directory/http.h"
 #include <algorithm>
 #include <memory>
 #include <random>
@@ -63,6 +64,8 @@ std::mutex dashboardLock;json::Value dashboardRelay=json::Value::object();
 std::mutex outLock;std::atomic<int> connections{0};std::atomic<int64_t> lastRequest{0};
 diag::Session* diagnostic=new diag::Session; // worker threads may still run at process exit
 std::unique_ptr<world::Gate> gate;   // limits per address (limits.h)
+std::unique_ptr<directory::Publisher> directoryPublisher;
+std::atomic<int> directoryPlayers{0};
 std::string dataPath,logPath,tracePath;
 void line(const std::string& text){
     std::lock_guard<std::mutex> g(outLock);diagnostic->Line(text);std::cout<<text<<std::endl;
@@ -123,8 +126,11 @@ void serve(sock_t s,uint32_t ip,bool limitLoopback,world::Front& front,world::Wo
         if(gate&&!gate->request(ip,steadyMs())){sendAll(s,"HTTP/1.1 429 Too Many Requests\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}");return;}
         world::Reply reply;
         // A linked server asking is not a game asking: two servers that ask each other would never be idle.
-        if(r.target.find("/link/")==std::string::npos)lastRequest=nowSeconds();
-        try{reply=front.handle(r,nowSeconds());}
+        const bool directoryAnswer=directoryPublisher&&r.target.find("/coop/directory?")!=std::string::npos;
+        if(r.target.find("/link/")==std::string::npos&&!directoryAnswer)lastRequest=nowSeconds();
+        try{
+            if(directoryAnswer){auto answer=directoryPublisher->answer({r.method,r.target,r.body,r.headers});reply.status=answer.status;reply.body=answer.body;reply.contentType=answer.type;}
+            else reply=front.handle(r,nowSeconds());}
         catch(const std::exception& e){reply.status=500;reply.body="{}";line(std::string("error: ")+e.what());}
         save(w);
         if(gate&&gate->answered(ip,reply.status,steadyMs()))line("address "+ipText(ip)+" blocked: too many requests for paths that are no one's");
@@ -488,6 +494,7 @@ int main(int argc,char** argv){
     std::vector<world::LinkConfig> links;std::vector<bool> linkEveryGiven;
     struct Presence {std::string on,relay,signals,fights;long budget=250000,players=64;};std::vector<Presence> presence;   // per link: --link-presence and its options
     std::string policyPreset,owner,name;bool naming=false;std::vector<std::string> policySets;
+    std::string directoryUrl,directoryKey,directoryAddress,directoryRegion,directoryVersion;
     world::GateConfig gateConfig;bool limits=true;
     auto link=[&](const std::string& option)->world::LinkConfig&{if(links.empty()){std::cerr<<option<<" comes after --link NAME\n";std::exit(2);}return links.back();};
     auto filter=[](const std::string& option,const std::string& text){
@@ -496,6 +503,9 @@ int main(int argc,char** argv){
         std::string a=argv[i];auto next=[&]{if(i+1>=argc){std::cerr<<"missing value for "<<a<<"\n";std::exit(2);}return std::string(argv[++i]);};
         if(a=="--port")port=std::atoi(next().c_str());else if(a=="--bind")bind=next();else if(a=="--data")dataPath=next();
         else if(a=="--max-log-mb"){next();}
+        else if(a=="--directory-url")directoryUrl=next();else if(a=="--directory-key")directoryKey=next();
+        else if(a=="--directory-address")directoryAddress=next();else if(a=="--directory-region")directoryRegion=next();
+        else if(a=="--directory-version")directoryVersion=next();
         else if(a=="--prefix")prefix=next();else if(a=="--log")logPath=next();else if(a=="--trace")tracePath=next();else if(a=="--idle-exit")idleExit=std::atol(next().c_str());
         else if(a=="--test-fast-timers"){
 #ifdef COOP_RELEASE
@@ -544,6 +554,7 @@ int main(int argc,char** argv){
         else if(a=="--name"){name=next();naming=true;if(!world::serverNameText(name)){std::cerr<<"--name: 1 to "<<world::MaxHomeChars<<" characters (at most "<<world::MaxHomeBytes<<" bytes of UTF-8), no control characters, no space at either end\n";return 2;}}
         else{std::cerr<<"usage: openstrand-server --port N [--bind ADDRESS] [--data FILE] [--prefix SECRET] [--log FILE] [--trace FILE] [--idle-exit SECONDS] [--owner KEY] [--name TEXT]\n"
                         "                  [--policy friends|solo|public] [--policy-set KEY=VALUE]...\n"
+                        "                  [--directory-url http://IPv4:PORT --directory-key FILE --directory-address IPv4 --directory-region TEXT --directory-version VERSION]\n"
                         "                  [--max-connections N] [--ip-connections N] [--ip-rate N] [--ip-burst N] [--ip-strikes N] [--ip-block SECONDS] [--request-seconds N] [--limit-loopback | --no-ip-limits]\n"
                         "                  [--relay-port N [--relay-key TEXT] [--relay-enter METRES] [--relay-leave METRES] [--relay-timeout SECONDS] [--relay-players N] [--relay-rate N]]\n"
                         "                   [--broadcast-full METRES] [--broadcast-interval MS] [--broadcast-animation METRES] [--broadcast-budget BYTES]\n"
@@ -603,6 +614,20 @@ int main(int argc,char** argv){
     if(!owner.empty()&&owner!=w.owner()){w.setOwner(owner);save(w);}
     // This world's display name, saved with it (README, "Builder names").
     if(naming&&name!=w.name()){w.setName(name);save(w);}
+    directory::Endpoint directoryEndpoint;json::Value directoryListing=json::Value::object();
+    const bool directoryOptions=!directoryUrl.empty()||!directoryKey.empty()||!directoryAddress.empty()||!directoryRegion.empty()||!directoryVersion.empty();
+    if(directoryOptions){
+        world::identity::Keys key;
+        if(!directory::endpoint(directoryUrl,directoryEndpoint)||!directoryEndpoint.prefix.empty()||!readKey(directoryKey,key)||w.owner()!=world::identity::account(key.pub)){
+            std::cerr<<"directory registration needs http://IPv4:PORT and a --directory-key matching the world's owner key\n";return 2;}
+        directoryListing.set("format",1);directoryListing.set("server_id",w.serverId());directoryListing.set("name",w.name());
+        directoryListing.set("address",directoryAddress);directoryListing.set("port",port);directoryListing.set("relay_port",relayPort);directoryListing.set("prefix",prefix);
+        directoryListing.set("region",directoryRegion);directoryListing.set("preset",w.policy().preset);directoryListing.set("version",directoryVersion);
+        directoryListing.set("players",0);directoryListing.set("capacity",int64_t(relayConfig.maxPlayers));
+        if(!directory::listing(directoryListing,true)){
+            std::cerr<<"directory registration needs a name, public IPv4 (or loopback for development), relay, region and version; capacity must be 1..4096\n";return 2;}
+        directoryPublisher=std::make_unique<directory::Publisher>(key);
+    }
     world::Front front(w,prefix,links);
     front.dashboardHealth=[] {std::lock_guard<std::mutex> g(dashboardLock);auto h=json::Value::object();
         h.set("connections",connections.load());h.set("relay",dashboardRelay);return h;};
@@ -635,7 +660,7 @@ int main(int argc,char** argv){
         relayConfig.liked=[&w](uint64_t from,uint64_t to,uint32_t serial){w.noteLike(from,to,serial);};
         relayConfig.travelled=[&w](uint64_t id,uint32_t area,const std::array<double,3>& at,uint16_t flags,uint64_t ms){w.noteTravel(id,area,at,flags,ms);};
         relayConfig.spotted=[&w](uint64_t id,uint32_t area,const std::array<double,3>& at,bool haveYaw,double yaw,const std::string& name){auto s=world::relaySpot(at,haveYaw,yaw,nowSeconds());s.name=name;s.area=area;w.noteSpot(id,s);if(w.policy().identity=="keys")jobs.spot(id,at,int64_t(diag::UtcMs()));};
-        relayConfig.online=[&w](std::vector<std::string> names){w.setOnline(std::move(names));};   // who is on, for the policy
+        relayConfig.online=[&w](std::vector<std::string> names){directoryPlayers=int(names.size());w.setOnline(std::move(names));};   // who is on, for the policy
         relayConfig.steer=[&w]{return w.policy().enemies=="on";};   // MULE positions in group play: the rule `enemies`
         relayConfig.hostileAction=[](uint32_t digest,bool battery,bool friends){return jobs.hostileAllowed(digest,battery,friends);};
         relayConfig.hostile=[&w]{return w.policy().hostile=="on";};             // hostile mode's shoves: the rule `hostile` (off)
@@ -658,6 +683,24 @@ int main(int argc,char** argv){
     setsockopt(listener,SOL_SOCKET,SO_REUSEADDR,reinterpret_cast<const char*>(&yes),sizeof yes);
 #endif
     if(::bind(listener,reinterpret_cast<sockaddr*>(&address),sizeof address)!=0||listen(listener,16)!=0){std::cerr<<"cannot listen on "<<bind<<":"<<port<<"\n";return 1;}
+    if(directoryPublisher){
+        line("directory registration enabled: address, prefix and server metadata become public");
+        std::thread([&w,directoryEndpoint,directoryListing]() mutable {
+            for(;;){
+                try{
+                    auto info=directory::http::request(directoryEndpoint,{"GET","/v1/info","",{}});
+                    if(info.status==200){auto v=json::parse(info.body);auto instance=v.get("instance").string();std::array<uint8_t,16> bytes{};
+                        if(v.get("format").integer()==1&&world::identity::unhex(instance,bytes.data(),bytes.size())){
+                            directoryListing.set("name",w.name());directoryListing.set("preset",w.policy().preset);directoryListing.set("players",directoryPlayers.load());
+                            if(directory::listing(directoryListing,true)){
+                                auto heartbeat=directoryPublisher->heartbeat(directoryListing,instance,nowSeconds());
+                                if(directory::http::request(directoryEndpoint,heartbeat).status!=200)line("directory heartbeat refused or unanswered");}}}
+                    else line("directory unavailable");
+                }catch(const std::exception&){line("directory heartbeat failed");}
+                std::this_thread::sleep_for(std::chrono::seconds(directory::HeartbeatSeconds));
+            }
+        }).detach();
+    }
     if(idleExit>0){
         // Started by a launcher for one session: leave when no game has asked anything for this long.
         lastRequest=nowSeconds();

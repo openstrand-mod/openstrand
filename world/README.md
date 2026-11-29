@@ -11,6 +11,8 @@ make -C world test                  # all unit tests, socket tests, dashboard JS
 make -C world all                   # Windows executable (build/openstrand-server.exe)
 make -C world linux                 # static x86_64 Linux executable (build/openstrand-server-linux)
 make -C world swarm-test            # 30-player in-process group-feature stress test
+make -C world directory-test        # directory protocol protections and mutants, no sockets
+make -C world directory-socket-test # directory registration with a real server, no game
 ```
 
 `mod/swarm.cpp` (`make -C mod build/coop-swarm`) runs stand-in players against a live relay; options and measurements
@@ -26,6 +28,7 @@ are in [Server verification](../docs/verification/server.md#stand-in-swarm-tool-
 | [OpenStrand link](../docs/hosting/openstrand-link.md) | Server hosts | Linking servers: filters, file export/import, live links, presence, events, signals, fights |
 | [Server administration and dashboard](../docs/hosting/administration.md) | Server hosts | Owner actions, live web dashboard, player statistics, rankings, logs and crash dumps |
 | [Server API and relay reference](../docs/reference/server-api.md) | Engineering reference | Complete HTTP gateway, `/coop/*` API, identity signing, UDP relay, link protocol, `world.json` format |
+| [Server directory hosting](../docs/hosting/server-directory.md) | Server hosts | Opt-in signed registration and the separate directory service |
 | [Testing](../docs/contributing/testing.md#server-world) | Contributors | What each game-free suite of the server checks, and its mutants |
 | [Server verification](../docs/verification/server.md) | Contributors | Live checks, test suites, mutant lists, benchmarks and open verification items |
 

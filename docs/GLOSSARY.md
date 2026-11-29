@@ -386,6 +386,11 @@ about who runs a server. See the table above.
 the [core](#core) with its own pings and used to line up the two games' clocks. It is part of what a slow
 [link](#link) costs, alongside the [delay](#delay).
 
+<a id="server-directory"></a>**Server directory** (`openstrand-directory`): a separate service and static page
+listing OpenStrand servers that opt in. Servers sign heartbeats with their existing owner's key; the directory
+checks their signed answer and expires silent listings. *Where:* `directory/`;
+[Directory API](reference/server-directory.md), [hosting](hosting/server-directory.md).
+
 <a id="server-owner"></a>**Server owner**: the player whose [player key](#player-key) started the
 [OpenStrand server](#openstrand-server), normally the group's host. Through the launcher window Server owner they
 [review](#review) builds, accept or reject a player, remove a player's objects and change the rules on the running
