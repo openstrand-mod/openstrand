@@ -1,0 +1,55 @@
+#pragma once
+// Split the cases of main/sub orders already under way here. Pure planner: the glue persists remembered cases
+// before removing any world copy, then reports successful row writes. A carried copy is always this porter's own.
+#include "groupevents.h"
+#include "orders.h"
+#include "orderload.h"
+#include "../world/storycases.h"
+#include <optional>
+namespace mod::storycases {
+using Place=std::array<double,3>;
+constexpr uint64_t HeartbeatMs=10000,HoldMs=world::storycases::HoldSeconds*1000;
+struct View {
+    bool sharing=true,gated=false,event=false;
+    std::vector<orders::Order> orders;
+    std::vector<orders::Unit> units;
+    std::vector<cargo::Record> records;
+    std::optional<Place> porter;
+    std::map<uint64_t,Place> goals;
+};
+struct Step {
+    std::vector<groupevents::Event> say;
+    std::vector<orders::Unit> deliver;
+    std::vector<uint32_t> remove;
+    std::vector<orderload::Case> make;
+    std::vector<std::string> log;
+};
+struct Ops {
+    std::function<bool(const std::string&)> persist;
+    std::function<void(uint32_t)> remove;
+    std::function<bool(const orderload::Case&)> make;
+    std::function<bool(const orders::Unit&)> deliver;
+};
+class Share {
+public:
+    void hear(const groupevents::Answer&,uint64_t now);
+    Step step(const View&,uint64_t now);
+    void delivered(uint64_t mission,uint8_t unit);
+    bool apply(const Step&,const Ops&);   // persist first; failed writes/remakes are retried on the next look
+    // A load changes the local baseline, never the recovery ledger. Older saves learn the currently shared rows
+    // again; the final open row is still local. A server epoch change forgets leases, never the recovery ledger.
+    void reset();
+    std::string dump() const;
+    bool load(const std::string&);   // all-or-nothing, bounded, no I/O
+private:
+    struct Hold { groupevents::Event e; uint64_t expires=0; };
+    std::string epoch_;std::set<std::string> oldEpochs_;
+    std::map<uint64_t,Hold> holds_;
+    std::map<uint64_t,groupevents::Event> heard_,said_;
+    std::map<uint64_t,uint64_t> revisions_;
+    std::map<uint64_t,uint16_t> seen_;
+    std::set<uint64_t> applied_,carried_,released_,lastTold_;
+    std::map<uint64_t,orderload::Case> remembered_;
+    uint64_t nextSay_=0,serial_=0;
+};
+}

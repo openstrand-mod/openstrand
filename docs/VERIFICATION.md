@@ -555,6 +555,19 @@ Static (2026-11-20, `mod/game_offsets.md`, "Ziplines: how the game links them"):
 
 Built and tested without a game (2026-11-20; [Orders taken together in group play](reference/features/group-orders.md), [Orders taken together](reference/server-api.md#world-events)): a standard order one player takes at a terminal starts a party; the games of the players standing within 30 m of him within two minutes take it on too with the game's own start request; a unit any of them hands in is marked delivered in the others' games, a success completes it there, the leader's give-up gives it up there, a member's give-up leaves alone. The server keeps one entry per order and party for a day and lets only the leader start or give up his party. Game-free tests, 9 decision mutants, 3 server mutants, a config mutant. The launcher writes it with the notice token (`launcher/core.cpp`); not run in a game
 
+### Shared story cases
+
+**2026-11-30, game-free.** `make -C mod storycases-test storycases-config-test` and
+`make -C world storycases-test` passed. The planner tests cover main/sub scope, the final open row, carried copies,
+lease expiry, loss, put-down, recovery at a destination, gated/event looks, reordered reads, server epochs,
+rollback and persistence before removal. The real event-server simulation ran two and three games at three
+deterministic seeds, with lost and reordered requests and reads, duplicate carrying and deliveries, holder
+disconnect, older saves and server restart. It checked holders or persisted recovery for absent cases, then
+independent completion after recovery. Twelve planner mutants, three server mutants and the config mutant were
+killed. The existing group-order and event-reader tests passed. The native fake mod linked, the Windows runtime
+translation unit compiled, and both proxy variants rebuilt. Unknown: the complete feature in real games,
+including the terminal's final story sequence; no game clients were run.
+
 <a id="shared-lockers-through-the-server"></a>
 ### Shared lockers through the server (the game's own mission calls; policy `lockers`)
 

@@ -115,6 +115,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupsupply.h"
 #include "groupwear.h"
 #include "grouporders.h"
+#include "storycases.h"
 #include "roadshare.h"
 #include "groupfootpaths.h"
 #include "freebuild.h"
@@ -2229,6 +2230,9 @@ struct Runtime final:ds::Transport {
     std::optional<mod::grouporders::Together> together;uint64_t groupOrderAt=0,groupOrderPorter=0;bool groupOrderOffTold=false;
     std::vector<std::u16string> orderLines;
     void tickGroupOrders(uint64_t now);
+    mod::storycases::Share storyCases;uint64_t storyCasesAt=0,storyCasesPorter=0;bool storyCasesRead=false,storyCasesOn=true;
+    std::filesystem::path storyCasesFile;std::string storyCasesSaved;
+    void tickStoryCases(uint64_t now);
     // Persistent group craters, independently opt-in; reads survive loading/private-room gates.
     mod::groupvoidouts::Group groupVoids;std::vector<std::u16string> voidLines;
     std::function<uint32_t()> groupVoidArea;uint64_t groupVoidAt=0;bool groupVoidTried=false;

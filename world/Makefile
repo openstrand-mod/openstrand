@@ -56,6 +56,13 @@ KEYS := identity.cpp identity.h signatures.cpp signatures.h $(MONO) ../vendor/mo
 build/identity-test: identity_test.cpp $(KEYS) | build
 	$(CXX) $(FLAGS) identity_test.cpp identity.cpp signatures.cpp $(MONO) -o $@
 API := travel.cpp link_events.cpp link_events.h dashboard.cpp dashboard.h dashboard_editor.h api.cpp api.h voidouts.h pins.h handover.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
+STORYCASES_SRC = storycases_test.cpp ../mod/storycases.cpp ../mod/groupevents.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/storycases-test: $(STORYCASES_SRC) storycases.h world.h ../mod/storycases.h ../mod/groupevents.h | build
+	$(CXX) $(FLAGS) $(STORYCASES_SRC) -o $@
+.PHONY: storycases-test
+storycases-test: build/storycases-test
+	./build/storycases-test
+test: storycases-test
 RATE_LIMIT_SOURCES := rate_limits_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
 build/rate-limits-test: $(RATE_LIMIT_SOURCES) limits.h front.h world.h $(API) collection.h | build
 	$(CXX) $(FLAGS) $(RATE_LIMIT_SOURCES) -o $@

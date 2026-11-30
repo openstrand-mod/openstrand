@@ -38,7 +38,7 @@ A mark links to the record of the check behind it when there is one.
 | Piece | Kind | Shared story | Side by side |
 |---|---|---|---|
 | <a id="sys-story-progress"></a>Story progress: the save's main orders and story state | system | [🟡](../VERIFICATION.md#the-guest-catches-up-with-the-hosts-story) | [🔵](../reference/features/fights.md#when-a-visitors-own-story-has-the-same-boss) |
-| <a id="sys-main-orders-together"></a>Main and sub orders done together | system | [🔵](../reference/features/two-player-link.md#story-within-a-session) | [❔](../VERIFICATION.md#orders-taken-together-in-group-play) |
+| <a id="sys-main-orders-together"></a>Main and sub orders done together | system | [🔵](../reference/features/group-orders.md#shared-story-cases) | [❔](../VERIFICATION.md#orders-taken-together-in-group-play) |
 | <a id="sys-standard-orders"></a>Standard orders taken and delivered together | system | [✅](../VERIFICATION.md#one-shared-load-per-order) | [🔵](../VERIFICATION.md#orders-taken-together-in-group-play) |
 | <a id="sys-episode-transitions"></a>Chapter and episode transitions | system | [🔵](../reference/features/two-player-link.md#story-within-a-session) | ❔ |
 | <a id="sys-cutscenes"></a>Cutscenes | system | [🟡](../VERIFICATION.md#a-standard-order-one-player-takes-on-is-the) | [🔵](../reference/features/others.md) |
@@ -65,10 +65,10 @@ A mark links to the record of the check behind it when there is one.
 - **Story progress: the save's main orders and story state**, next: Side by side: read every main order's state from both processes before and after a group session on two different saves and confirm nothing changed; shared: run story_resync in auto mode live.
 - **Story progress: the save's main orders and story state**, Shared story: The guest loads the host's checkpoint on a key (live, 6 of 6 runs); auto mode not run live
 - **Story progress: the save's main orders and story state**, Side by side: Group play writes no story state by design (game-free tests and mutants); no live before/after comparison
-- **Main and sub orders done together**: Main and sub orders move the story; every live order check so far used standard orders. ([record](../VERIFICATION.md#the-guest-catches-up-with-the-hosts-story))
-- **Main and sub orders done together**, next: Shared: run share_story_orders live with a sub order at Lake Knot City and watch what the request sets off in the guest's game; side by side: research whether group_orders can cover a main order both saves have under way.
-- **Main and sub orders done together**, Shared story: share_story_orders sends the host's main and sub orders through the game's mission requests; game-free only
-- **Main and sub orders done together**, Side by side: group_orders and group_together exclude main and sub orders; no design for them
+- **Main and sub orders done together**: Main and sub orders move the story; group story case splitting keeps the final terminal hand-in local. ([record](../VERIFICATION.md#the-guest-catches-up-with-the-hosts-story))
+- **Main and sub orders done together**, next: Shared: run share_story_cases in group play with two and three players and verify recovery plus each final terminal story sequence; side by side: keep each player's own story independent.
+- **Main and sub orders done together**, Shared story: share_story_cases splits cases of a main/sub order already under way in each save, without lifecycle requests; game-free only
+- **Main and sub orders done together**, Side by side: group_orders and group_together exclude main/sub orders; share_story_cases is an opt-in shared-story path
 - **Standard orders taken and delivered together**: The repeatable deliveries and collections that fill every episode between main orders. ([record](../VERIFICATION.md#one-shared-load-per-order))
 - **Standard orders taken and delivered together**, next: Side by side: run group_orders and group_together live with two copies at the Lake Knot distribution centre on the Episode 3 save.
 - **Standard orders taken and delivered together**, Shared story: Taken, handed in in parts and completed in both games, one shared load (live 2026-11-12 and 2026-11-16)

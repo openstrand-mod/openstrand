@@ -53,11 +53,11 @@ id = "sys-main-orders-together"
 episode = 0
 kind = "system"
 name = "Main and sub orders done together"
-notes = "Main and sub orders move the story; every live order check so far used standard orders."
+notes = "Main and sub orders move the story; group story case splitting keeps the final terminal hand-in local."
 record = "docs/VERIFICATION.md#the-guest-catches-up-with-the-hosts-story"
-task = "Shared: run share_story_orders live with a sub order at Lake Knot City and watch what the request sets off in the guest's game; side by side: research whether group_orders can cover a main order both saves have under way."
-shared = { state = "built", ref = "docs/reference/features/two-player-link.md#story-within-a-session", note = "share_story_orders sends the host's main and sub orders through the game's mission requests; game-free only" }
-side_by_side = { state = "unknown", ref = "docs/VERIFICATION.md#orders-taken-together-in-group-play", note = "group_orders and group_together exclude main and sub orders; no design for them" }
+task = "Shared: run share_story_cases in group play with two and three players and verify recovery plus each final terminal story sequence; side by side: keep each player's own story independent."
+shared = { state = "built", ref = "docs/reference/features/group-orders.md#shared-story-cases", note = "share_story_cases splits cases of a main/sub order already under way in each save, without lifecycle requests; game-free only" }
+side_by_side = { state = "unknown", ref = "docs/VERIFICATION.md#orders-taken-together-in-group-play", note = "group_orders and group_together exclude main/sub orders; share_story_cases is an opt-in shared-story path" }
 
 [[piece]]
 id = "sys-standard-orders"

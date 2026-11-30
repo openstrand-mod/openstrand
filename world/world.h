@@ -79,6 +79,7 @@ constexpr int64_t SignsWaitMs=3000;constexpr size_t SignsFullMax=1000;   // sign
 constexpr int64_t EventWaitMs=2000,EventKeepSeconds=3600,LevelKeepSeconds=30*24*3600,RainKeepSeconds=60,ReplayKeepSeconds=300;constexpr size_t EventsMax=20000;   // world events (eventSay, eventRead)
 // Orders taken together (README, "Orders taken together"): kinds `order` and `unit` are kept per party (a run of one
 // order that its leader started), a day; a party is a number 1..MaxParty; `place` and `data` hold at most 3 numbers.
+// Story case holds use the mission-derived party (storycases.h) and six tag/name/condition values in data.
 constexpr int64_t OrderKeepSeconds=24*3600,MaxParty=(int64_t(1)<<53)-1;constexpr size_t EventDataMax=3;
 // Materials and repairs on shared structures (README, "Materials and repairs on shared structures"): kind `supply`, one
 // entry per structure (key) and player (party: supplyParty of his id), data six material and six repair counts.
@@ -497,13 +498,13 @@ private:
     void parkedGoneId(const std::string& id){parkedGone_.emplace_back(id,++stamps_);if(parkedGone_.size()>VehicleGoneMax){parkedFloor_=parkedGone_.front().second;parkedGone_.pop_front();}}
     void parkedPrune(int64_t now);
     // leader: for an order's party, who said its start (only he may say its start or its end in failure again).
-    struct Event { std::string by,leader;int64_t value=0,at=0;uint64_t stamp=0;std::vector<double> place,data; };
+    struct Event { std::string by,leader;int64_t value=0,at=0;uint64_t stamp=0;std::vector<double> place,data;std::map<std::string,uint64_t> serials; };
     std::map<std::tuple<std::string,int64_t,int64_t>,Event> events_;   // (kind, key, party: 0 but for orders)
     struct LinkedEvents {std::string server;int64_t heard=0,lease=15;Filter objectImport,objectExport;std::map<EventKey,LinkEvent> entries;};
     std::map<std::string,LinkedEvents> linkedEvents_; // isolated by configured link, never re-exported or saved
     void appendLinkedEvents(json::Value& list,const std::string& player,uint64_t after,bool full,int64_t now) const;
     bool linkedParty(const EventKey&,int64_t now) const;
-    static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit";}
+    static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit"||kind=="casehold";}
     // A boss replay started and a replay boss's life last five minutes (a replay is joined from the private room soon
     // after it starts; a fight's life is said again while it runs).
     static int64_t eventKeep(const std::string& kind){

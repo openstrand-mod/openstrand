@@ -1802,6 +1802,20 @@ test = "Setup: two players on one group server (the launcher writes `group_order
 needs = "two-pcs"
 
 [[feature]]
+id = "shared-story-cases"
+name = "Story cases split between players"
+pillar = "story"
+variant = ["shared"]
+area = "orders"
+keys = ["share_story_cases"]
+status = "In development"
+record = "docs/VERIFICATION.md#shared-story-cases"
+next = "live-test"
+task = "Run split main and sub deliveries with two and three players, then disconnect a holder and load an older save; check recovery and each player's terminal story sequence."
+test = "Setup: players on one group server with group_orders and share_story_cases enabled, each with the same main or sub order under way. Do: carry different cases, put one down, hand in a partial load, disconnect a holder, then finish at each terminal. Expect: carried copies stay, missing copies return, one row stays open locally, and each player finishes with the game's story."
+needs = "two-pcs"
+
+[[feature]]
 id = "group-together"
 name = "Deliveries made together"
 pillar = "both"

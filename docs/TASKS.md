@@ -23,11 +23,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Part | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [Story mode](#story-mode) | 12 | 0 | 1 | 4 | 1 | 18 |
+| [Story mode](#story-mode) | 13 | 0 | 1 | 4 | 1 | 19 |
 | [Post-story mode](#post-story-mode) | 18 | 0 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
 | [Foundation](#foundation) | 34 | 2 | 4 | 3 | 1 | 44 |
-| All | 111 | 2 | 15 | 10 | 4 | 142 |
+| All | 112 | 2 | 15 | 10 | 4 | 143 |
 
 ## Story mode
 
@@ -70,6 +70,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Split deliveries (`share_order_units`)** (id `share-order-units`) (shared): Supported; needs two PCs. [status](../STATUS.md#share-order-units) · [record](VERIFICATION.md#a-split-delivery)
   - Task: Have both players carry their copy of the same cargo unit of a shared order and one hand it in; only cargo lying in the world is removed from the partner's game, so what happens to the carried copy is unknown.
   - Test: Setup: a two-player lobby; one player takes a standard order at a terminal, both pick up their copy of the same case. Do: one player hands it in. Expect: unknown; report whether the other player's carried copy stays, goes, or can be handed in again, and press **F2** then.
+- **Story cases split between players (`share_story_cases`)** (id `shared-story-cases`) (shared): In development; needs two PCs. [status](../STATUS.md#shared-story-cases) · [record](VERIFICATION.md#shared-story-cases)
+  - Task: Run split main and sub deliveries with two and three players, then disconnect a holder and load an older save; check recovery and each player's terminal story sequence.
+  - Test: Setup: players on one group server with group_orders and share_story_cases enabled, each with the same main or sub order under way. Do: carry different cases, put one down, hand in a partial load, disconnect a holder, then finish at each terminal. Expect: carried copies stay, missing copies return, one row stays open locally, and each player finishes with the game's story.
 
 <a id="story-research"></a>
 ### Research

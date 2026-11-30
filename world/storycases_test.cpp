@@ -1,0 +1,129 @@
+// Real event server + two/three story-case planners over a deterministic lossy, reordering link. No game or sockets.
+#include "world.h"
+#include "storycases.h"
+#include "../mod/storycases.h"
+#include <algorithm>
+#include <cstdio>
+#include <memory>
+#include <random>
+using namespace world;
+using mod::groupevents::Event;
+using mod::storycases::Share;
+using mod::storycases::View;
+static unsigned failures=0,counter=0;
+#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"storycases server oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+constexpr int64_t Now=1800000000;
+constexpr uint64_t M=10;
+struct Server {
+    World w;std::vector<std::string> tokens;
+    explicit Server(unsigned n=3):w([]{return "tok"+std::to_string(++counter);}){
+        auto p=presetPolicy("friends");p.identity="none";w.setPolicy(p);
+        for(unsigned i=0;i<n;++i){auto id="porter"+std::to_string(i);CHECK(w.signIn(id,id,"g").status==200);
+            tokens.push_back(w.apiNoticeToken(id,Now).get("token").string());CHECK(!tokens.back().empty());}
+    }
+    Reply say(unsigned i,const Event& e,int64_t now=Now){return w.eventSay(tokens.at(i),mod::groupevents::body(e),now);}
+    mod::groupevents::Answer read(unsigned i,int64_t now=Now){const auto r=w.eventRead(tokens.at(i),"",now);CHECK(r.status==200);return mod::groupevents::parse(r.body);}
+};
+static Event hold(unsigned u,int value=1,uint64_t serial=1){
+    Event e{"casehold",int64_t(mod::orders::UnitSync::key(M,uint8_t(u))),value,storycases::party(M),{100,200,300},{123,456,1,1,90,80}};e.serial=serial;return e;
+}
+static void protocol(){
+    Server s;
+    for(int what:{1,2,3})CHECK(s.say(0,Event{"order",M,what,storycases::party(M),{1,2,3},{}}).status==400);
+    CHECK(s.say(0,Event{"order",77,1,123,{1,2,3},{}}).status==200);   // standard clients retain their existing protocol
+    CHECK(s.say(1,Event{"unit",int64_t(mod::orders::UnitSync::key(77,0)),1,123,{}, {1,2,3}}).status==200);
+    CHECK(s.say(0,hold(0)).status==200);CHECK(s.say(1,hold(0)).status==409);CHECK(s.say(1,hold(0,0,2)).status==409);
+    auto a=s.read(0);bool own=false;for(auto& e:a.events)if(e.kind=="casehold")own=e.own&&e.stamp>0;CHECK(own);
+    auto release=hold(0,0,2);release.place={40,50,60};CHECK(s.say(0,release).status==200);
+    CHECK(s.say(0,hold(0,1,1)).status==409);   // delayed pre-drop heartbeat cannot resurrect the hold
+    CHECK(s.say(1,hold(0,1,3)).status==200);
+    CHECK(s.say(2,hold(0,1,4),Now+119).status==409);CHECK(s.say(2,hold(0,1,5),Now+120).status==200);
+    // A release received before this owner's first hold leaves a sequence tombstone.
+    CHECK(s.say(0,hold(1,0,20)).status==200);CHECK(s.say(0,hold(1,1,19)).status==409);
+    auto bad=hold(2);bad.party=storycases::party(11);CHECK(s.say(0,bad).status==400);
+    bad=hold(2);bad.data[2]=2;CHECK(s.say(0,bad).status==400);bad=hold(2);bad.data.pop_back();CHECK(s.say(0,bad).status==400);
+    bad=hold(2);bad.data[0]=0;CHECK(s.say(0,bad).status==400);
+    CHECK(s.w.eventSay(s.tokens[0],"{\"kind\":\"casehold\",\"key\":10,\"value\":1}",Now).status==400);
+    auto p=s.w.policy();p.cargo="off";s.w.setPolicy(p);CHECK(s.say(0,hold(2)).status==403);CHECK(!s.read(2).orders);
+}
+static View initial(){
+    View v;v.porter=mod::storycases::Place{1,2,3};v.goals[M]=*v.porter;v.orders={{M,mod::orders::Progress,2,0}};
+    for(uint8_t i=0;i<4;++i){mod::orders::Unit u;u.mission=M;u.unit=i;u.state=mod::orders::NotDelivered;v.units.push_back(u);
+        mod::cargo::Record r;r.mission=M;r.unit=i;r.slot=mod::orders::UnitSync::key(M,i);r.index=i+1;r.state=1|(mod::cargo::InWorld<<8);
+        r.hash=456;r.item=123;r.flags=1u<<20;r.type=1;r.position={100,200,300};r.life[0]=90;r.life[1]=80;v.records.push_back(r);}
+    return v;
+}
+struct Game {Share core;View v=initial();std::string saved;bool online=true;};
+struct Up {unsigned from;Event e;};
+struct Down {unsigned to;mod::groupevents::Answer a;};
+static void simulate(unsigned players,unsigned seed){
+    auto server=std::make_unique<Server>(players);std::vector<Game> games(players);std::mt19937 rng(seed);
+    std::vector<Up> up;std::vector<Down> down;uint64_t now=1000;
+    auto step=[&](bool loss){
+        for(unsigned i=0;i<players;++i){auto& g=games[i];if(!g.online)continue;
+            auto st=g.core.step(g.v,now);mod::storycases::Ops ops;
+            ops.persist=[&](const std::string& text){g.saved=text;return true;};
+            ops.remove=[&](uint32_t index){g.v.records.erase(std::remove_if(g.v.records.begin(),g.v.records.end(),[&](auto& r){return r.index==index;}),g.v.records.end());};
+            ops.deliver=[&](const mod::orders::Unit& u){for(auto& row:g.v.units)if(row.unit==u.unit){CHECK(row.state==mod::orders::NotDelivered);row=u;row.state=mod::orders::Delivered;}
+                g.v.records.erase(std::remove_if(g.v.records.begin(),g.v.records.end(),[&](auto& r){return r.unit==u.unit&&mod::cargo::location(r)==mod::cargo::InWorld;}),g.v.records.end());return true;};
+            ops.make=[&](const mod::orderload::Case& c){for(auto& r:g.v.records)if(r.unit==c.tag.unit)return false;
+                auto r=initial().records.at(c.tag.unit);r.position=c.position;g.v.records.push_back(r);return true;};
+            CHECK(g.core.apply(st,ops));for(auto& e:st.say){CHECK(e.kind!="order");up.push_back({i,e});}
+            auto a=server->read(i,Now+int64_t(now/1000));CHECK(a.read);down.push_back({i,a});
+        }
+        std::shuffle(up.begin(),up.end(),rng);std::shuffle(down.begin(),down.end(),rng);
+        std::vector<Up> pendingUp;
+        for(auto& p:up)if(loss&&rng()%5==0)continue;else if(loss&&rng()%2)pendingUp.push_back(p);else{
+            auto r=server->say(p.from,p.e,Now+int64_t(now/1000));CHECK(r.status==200||r.status==409);}
+        up.swap(pendingUp);
+        // Half the pages wait another tick, allowing old lease pages to arrive after new release pages.
+        std::vector<Down> pending;
+        for(auto& p:down)if(loss&&rng()%5==0)continue;else if(loss&&rng()%2)pending.push_back(p);else games[p.to].core.hear(p.a,now);
+        down.swap(pending);now+=1000;
+        // While nobody disappears, every missing open copy must have a living holder, or a journal that can recover
+        // it after a broken connection. The latter is essential during the bounded lease grace after a crash.
+        for(auto& g:games)if(g.online)for(auto& u:g.v.units)if(u.state==mod::orders::NotDelivered){bool exists=false,held=false;
+            for(auto& r:g.v.records)if(r.unit==u.unit)exists=true;
+            for(auto& other:games)if(other.online)for(auto& r:other.v.records)if(r.unit==u.unit&&mod::cargo::location(r)==mod::cargo::OnPorter)held=true;
+            Share recover;CHECK(recover.load(g.saved));auto alone=g.v;alone.sharing=false;auto recovery=recover.step(alone,now);
+            bool remakes=false;for(auto& c:recovery.make)if(c.tag.unit==u.unit)remakes=true;CHECK(exists||held||remakes);
+        }
+    };
+    for(int n=0;n<4;++n)step(false);
+    // Two porters already carrying the same unit: neither loses it, and the third strips only its world copy.
+    games[0].v.records[0].state=games[1].v.records[0].state=1|(mod::cargo::OnPorter<<8);
+    for(int n=0;n<25;++n)step(true);
+    for(unsigned i=0;i<2;++i){bool held=false;for(auto& r:games[i].v.records)if(r.unit==0&&mod::cargo::location(r)==mod::cargo::OnPorter)held=true;CHECK(held);}
+    // Drop at a new position, including lost and reordered heartbeats.
+    for(unsigned i=0;i<2;++i)for(auto& r:games[i].v.records)if(r.unit==0){r.state=1|(mod::cargo::InWorld<<8);r.position={30,40,50};}
+    for(int n=0;n<150;++n)step(true);
+    for(auto& g:games){bool exists=false;for(auto& r:g.v.records)if(r.unit==0)exists=true;CHECK(exists);}
+    // Loss of a holder without a server restart is recovered after its lease, even if the release never arrives.
+    for(auto& r:games[0].v.records)if(r.unit==1)r.state=1|(mod::cargo::OnPorter<<8);
+    for(int n=0;n<15;++n)step(false);
+    for(unsigned i=1;i<players;++i){bool exists=false;for(auto& r:games[i].v.records)if(r.unit==1)exists=true;CHECK(!exists);}
+    // Simulate quitting after a checkpoint saved the stripped copy: only the account journal remembers its tag.
+    {auto& g=games.back();Share next;CHECK(next.load(g.saved));g.core=std::move(next);}
+    games[0].online=false;
+    for(int n=0;n<125;++n)step(false);
+    for(unsigned i=1;i<players;++i){bool exists=false;for(auto& r:games[i].v.records)if(r.unit==1)exists=true;CHECK(exists);}
+    games[0].online=true;
+    // Same unit handed in twice, while another unit is held; local final units must survive the batch.
+    for(unsigned i=0;i<2;++i){games[i].v.units[0].state=mod::orders::Delivered;games[i].v.units[0].packed=17;games[i].v.units[0].life[0]=89;games[i].v.units[0].life[1]=78;}
+    games[0].v.units[1].state=mod::orders::Delivered;games[0].v.units[2].state=mod::orders::Delivered;
+    for(int n=0;n<30;++n)step(true);
+    for(auto& g:games){unsigned open=0;for(auto& u:g.v.units)if(u.state==mod::orders::NotDelivered)++open;CHECK(open>=1);}
+    // Quit with a case away, late join/older save and a server restart. Persistence outlives all three.
+    games[0].online=false;
+    auto& last=games.back();Share loaded;CHECK(loaded.load(last.saved));last.core=std::move(loaded);last.v=initial();
+    server=std::make_unique<Server>(players);down.clear();
+    for(int n=0;n<125;++n)step(true);
+    // Every remaining game can now finish alone, using the journal to recover any absent open case.
+    for(auto& g:games)if(g.online){g.v.sharing=false;auto st=g.core.step(g.v,now);std::set<uint8_t> present;
+        for(auto& r:g.v.records)present.insert(r.unit);
+        for(auto& c:st.make)present.insert(c.tag.unit);
+        for(auto& u:g.v.units)if(u.state==mod::orders::NotDelivered)CHECK(present.count(u.unit));}
+}
+int main(){protocol();for(unsigned n:{2u,3u})for(unsigned seed:{1u,19u,113u})simulate(n,seed);
+    if(failures)return 1;
+    std::puts("storycases server and lossy-link oracles passed");}

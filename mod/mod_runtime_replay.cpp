@@ -335,6 +335,7 @@ namespace mod_runtime {
             if(config.groupVoidouts)note("VOIDOUTSRV on: new craters are shared through the server\n");
             if(config.groupOrders)note("GROUPORDER on: standard orders are taken together by the players at one terminal, through the server\n");}
         for(auto& a:enemyCourier->reads()){
+            if(config.shareStoryCases){storyCasesOn=a.orders;storyCases.hear(a,mod::nowMs());}
             if(config.groupVoidouts)voidReads.push_back(a);
             if(config.groupOrders)orderReads.push_back(a);
             if(config.groupReplays)replayReads.push_back(a);
@@ -346,7 +347,56 @@ namespace mod_runtime {
         cap(enemyReads);cap(orderReads);cap(replayReads);cap(supplyReads);cap(wearReads);cap(voidReads);cap(zipReads);
         return enemyCourier.get();
     }
+    void Runtime::tickStoryCases(uint64_t now){
+        if(!sampler||now<storyCasesAt+1000||!cache.available||cache.gated||inEvent)return;
+        storyCasesAt=now;
+        if(config.shareStoryCases)groupCourier();
+        auto anchor=anchorNow();if(!anchor.entity)return;
+        if(anchor.entity!=storyCasesPorter){storyCases.reset();storyCasesPorter=anchor.entity;}
+        if(!storyCasesRead){
+            // The same redirected save-account discovery used by story resync. The ledger is outside the saves,
+            // in the mod's data folder, so loading an older checkpoint cannot forget a removed case.
+            try {
+                auto account=mod::story::account(modFolder);storyCasesFile=modFolder/("story-cases-"+std::to_string(account.id)+".json");
+                std::ifstream f(storyCasesFile);std::stringstream b;b<<f.rdbuf();
+                if(f&& !storyCases.load(b.str())){note("STORYCASES recovery file unreadable; world copies kept\n");return;}
+                storyCasesSaved=storyCases.dump();storyCasesRead=true;
+            }catch(const std::exception&){return;}   // account discovery is retried after a save tree appears
+        }
+        mod::storycases::View v;v.sharing=config.shareStoryCases&&config.groupOrders&&storyCasesOn&&!config.strandToken.empty();
+        v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);if(v.orders.empty())return;
+        v.units=mod::orders::readUnits(*sampler,sampler->base);
+        uint64_t manager=0;if(!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8)||!manager)return;
+        v.records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords);
+        if(anchor.pose.available)v.porter=mod::puppet::transform(anchor.pose).position;
+        try {auto call=mod::orders::nativeGoal(*sampler);
+            for(auto& g:mod::orders::readGoals(*sampler,sampler->base,0,call))if(g.found)v.goals[g.id]={g.at[0],g.at[1],g.at[2]};
+        }catch(const std::exception&){}   // recovery still uses the remembered world/hand-in place
+        auto step=storyCases.step(v,now);
+        mod::storycases::Ops ops;
+        ops.persist=[this](const std::string& text){
+            if(text==storyCasesSaved)return true;
+            auto temp=storyCasesFile;temp+=".tmp";
+            {std::ofstream f(temp,std::ios::binary|std::ios::trunc);if(!f)return false;f<<text;f.flush();if(!f)return false;}
+#ifdef _WIN32
+            if(!MoveFileExW(temp.c_str(),storyCasesFile.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))return false;
+#else
+            std::error_code ec;std::filesystem::rename(temp,storyCasesFile,ec);if(ec)return false;
+#endif
+            storyCasesSaved=text;return true;
+        };
+        ops.remove=[this](uint32_t n){if(cargoDelete)cargoDelete(n);};
+        ops.make=[this](const mod::orderload::Case& c){needOrderCaseCreate();return orderCaseCreate&&orderCaseCreate(c);};
+        ops.deliver=[this](const mod::orders::Unit& u){
+            deliverUnitHere(u,u.packed,u.life[0],u.life[1]);uint16_t state=0;
+            return sampler->read(u.stateAt,&state,2)&&state==mod::orders::Delivered;
+        };
+        if(!storyCases.apply(step,ops))note("STORYCASES recovery file could not be written; world copies kept\n");
+        for(auto& line:step.log){note((line+"\n").c_str());orderLines.push_back(u"Hand in the last case yourself to finish this order with its story.");}
+        if(!step.say.empty())if(auto* courier=groupCourier())courier->send(std::move(step.say));
+    }
     void Runtime::tickGroupOrders(uint64_t now){
+        tickStoryCases(now);
         if(!config.groupOrders||config.strandToken.empty()||!sampler)return;
         if(!orderTried){orderTried=true;try{orderRequest=mod::orders::nativeRequest(*sampler);}catch(const std::exception& e){note((std::string("ORDER unavailable: ")+e.what()+"\n").c_str());}}
         if(!orderRequest)return;

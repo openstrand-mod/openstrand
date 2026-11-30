@@ -1,6 +1,6 @@
 # Orders taken together
 
-Standard orders taken together at one terminal. Engineering reference. Paths are relative to the repository root; a
+Standard orders taken together at one terminal and opt-in story case splitting. Engineering reference. Paths are relative to the repository root; a
 file name without a folder is in `mod/`. The server side: [Orders taken
 together](../server-api.md#world-events). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
@@ -40,3 +40,41 @@ What a live run must check: that the start request takes an order on in a second
 terminal (the request worked live from the partner's game, 2026-11-12); what the joiner's game makes of the cases it
 lays out; a unit handed in by one player marked delivered in the other's game and that copy gone; the success reaching
 the other game; the leader's give-up; and that nothing is told twice.
+
+## Shared story cases
+
+`share_story_cases` (off by default; requires `group_orders`) splits the cases of a shared main or sub order among
+players on one server. Every player must already have that same mission under way in their own save. Different
+story points stay separate. This is group play; the two-player link is unchanged.
+
+A story party is implicit: `2^52 + mission id`, outside standard orders' random party range. The mod never sends
+or applies a story start, success or failure. The server rejects those requests for story parties. Completing or
+giving up an order here changes only this save's story.
+
+When a unit goes from not delivered to delivered here, the mod sends its packed word and two condition values.
+Other games mark their waiting row delivered, except when it is their last open row. An info-log message tells
+that player to hand in the last case themselves. Each player finishes through the terminal, with the game's own
+delivery and story sequence. Several unit reports received together still leave one row open.
+
+Carrying a case renews a 120 s hold every 10 s. The first holder wins on the server. A second player already
+carrying the same unit keeps their copy. Other games remove only copies lying in the world, after remembering
+their story tag, case name and position. A put-down releases the hold and those copies are recreated at that
+position. Sender sequences and server revisions reject reordered holds, releases and read pages. Unit hand-ins
+and releases are repeated to repair lost messages.
+
+An absent case is recreated when its hold expires, its holder releases or loses it, sharing stops, or it becomes
+the last open unit. A disconnected holder's hold expires within 120 s of its last accepted heartbeat. Recovery
+uses the last known world position. For the final unit it uses this porter's position when they are within 30 m
+of the goal or a reported hand-in position. A local case already on a porter, shelf or vehicle is kept.
+
+The mod writes remembered tags to `story-cases-<save account>.json` in its data folder before removing world
+copies. Tags remain available after completion or give-up because a later load may use an older save. A quit,
+late join or server restart therefore leaves recovery possible. An unwritable recovery file keeps world copies
+in place. Failed case creation is retried. No observation or game action runs while loading is gated or a game
+event is in progress.
+
+`mod/storycases_test.cpp` covers the pure planner and journal ordering. `world/storycases_test.cpp` connects two
+and three planners to the real event server with packet loss and reordered pages. It checks that absent open
+copies have a holder or a persisted recovery tag, and that each game can finish alone after recovery. Disconnected
+holds have a bounded recovery interval; these tests do not claim immediate recreation after a crash. Live
+verification of the complete group feature remains open.

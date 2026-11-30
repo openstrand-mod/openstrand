@@ -81,6 +81,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('outfit',['COUNT','SKIP','RESEND','ELEMENTS'],['outfit_test.cpp','outfit.cpp','discovery.cpp']),
           ('weather',['KEEP','MARGIN','RENEW'],['weather_test.cpp','weather.cpp','discovery.cpp']),
           ('ride',['LEAK','IDENTITY','PAINT'],['ride_test.cpp','ride.cpp','providers.cpp','pose.cpp','discovery.cpp','../core/core.cpp'])]
+families.append(('storycases',['SCOPE','LAST','CARRIED','TIMEOUT','RECOVER','GOAL','GATE','REORDER','PERSIST','JOURNAL','ROLLBACK','FORGET'],['storycases_test.cpp','storycases.cpp','groupevents.cpp']))
 unknown=[a for a in sys.argv[1:] if a not in [f[0] for f in families]]
 if unknown:sys.exit('no such mutant family: '+' '.join(unknown))   # a misspelt name must not pass with nothing run
 families=[f for f in families if not sys.argv[1:] or f[0] in sys.argv[1:]]

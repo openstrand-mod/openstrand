@@ -380,6 +380,9 @@ int main() {
       assert(!mod::parseConfig(token).groupBoard&&mod::parseConfig(withKeys(token,"\"group_board\":true")).groupBoard);
       assert(refused(withKeys(online,"\"group_board\":true"))&&refused(withKeys(game,"\"group_board\":true")));
       assert(!mod::parseConfig(token).groupOrders&&mod::parseConfig(withKeys(token,"\"group_orders\":true")).groupOrders);
+      assert(!mod::parseConfig(token).shareStoryCases&&refused(withKeys(token,"\"share_story_cases\":true")));
+      assert(mod::parseConfig(withKeys(token,"\"group_orders\":true,\"share_story_cases\":true")).shareStoryCases);
+      assert(refused(withKeys(token,"\"group_orders\":true,\"share_story_cases\":1")));
       assert(refused(withKeys(online,"\"group_orders\":true"))&&refused(withKeys(game,"\"group_orders\":true")));
       assert(mod::parseConfig(withKeys(online,"\"group_roads\":true")).groupRoads&&refused(withKeys(game,"\"group_roads\":true")));
       // Materials and repairs on shared structures (groupsupply.h): group play with the notice token only.
