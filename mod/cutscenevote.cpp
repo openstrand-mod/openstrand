@@ -371,8 +371,8 @@ Step Vote::step(const View& v,uint64_t at){
 #endif
         if(use!=Rule::Each&&t.total>1){
             if(local_.decided)out.hud="Skipping the cutscene.";
-            else if(use==Rule::Host&&hostIn)out.hud="The host decides whether to skip. Hold skip for 3 s to skip alone.";
-            else out.hud="Skip the cutscene: "+std::to_string(t.votes)+" of "+std::to_string(t.total)+" voted, "+std::to_string(required)+" needed. Hold skip for 3 s to skip alone.";
+            else if(use==Rule::Host&&hostIn)out.hud="The host decides whether to skip. Hold F10 for 3 s to skip alone.";
+            else out.hud="Skip the cutscene: "+std::to_string(t.votes)+" of "+std::to_string(t.total)+" voted, "+std::to_string(required)+" needed. Hold F10 for 3 s to skip alone.";
         }
     }
     // What this player says: every change at once and twice more, then every 5 s while he is in it, and his leave for a while.
