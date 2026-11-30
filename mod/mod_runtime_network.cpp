@@ -260,11 +260,16 @@ namespace mod_runtime {
                     // Own body in the fake world: made at 0xc800 (the double's class), visible and awake, as the game makes it.
                     mod::puppet::OwnBodyApi oa;
                     oa.resource=[this](uint64_t porter){return mod::puppet::findDouble(*sampler,porter,fake->base+0xff00,fake->base+0xff10)?fake->base+0x9000:0;};
-                    oa.create=[this](uint64_t,const mod::puppet::Transform& t){fake->mutate([&]{fake->put<uint64_t>(0xc800,fake->base+0xff10);
+                    oa.create=[this](uint64_t,const mod::puppet::Transform& t){++fakeOwnMade;fake->mutate([&]{fake->put<uint64_t>(0xc800,fake->base+0xff10);
                         fake->put<uint64_t>(0xc888,mod::puppet::FlagVisible|0x453);});fake->setEntityPose(0xc800,t.position.data(),t.rotation.data());return fake->base+0xc800;};
                     oa.alive=[this](uint64_t b){uint64_t v=0;return sampler->read(b,&v,8)&&v==fake->base+0xff10;};
                     oa.park=[this](uint64_t){fake->mutate([&]{uint64_t f=0;memcpy(&f,fake->data.data()+0xc888,8);fake->put<uint64_t>(0xc888,(f|mod::puppet::FlagSleeping)&~uint64_t(mod::puppet::FlagVisible));});};
-                    oa.dress=[](uint64_t){return true;};oa.remove=[this](uint64_t){fake->mutate([&]{fake->put<uint64_t>(0xc800,0);});};
+                    oa.dress=[](uint64_t){return true;};oa.remove=[this](uint64_t b){
+                        for(auto& [id,x]:fakePieces)if(x.parent==b)++fakeOrphaned;
+                        if(ownTwin&&ownTwin->entity()==b)++fakeOwnBorrowed;
+                        ++fakeOwnRemoved;fake->mutate([&]{fake->put<uint64_t>(0xc800,0);});};
+                    oa.boots=[this](uint64_t,uint64_t){fakeOwnBoots=true;return true;};
+                    oa.dropBoots=[this](uint64_t){if(fakeOwnBoots)++fakeOwnBootsRemoved;fakeOwnBoots=false;};
                     own=std::make_unique<mod::puppet::OwnBody>(std::move(oa),[this](const std::string& row){note(row.c_str());});
                     mod::puppet::DoubleApi oapi=twinApi;oapi.find=[this](uint64_t){return ownEntity;};
                     auto flag=[this](uint64_t bit,bool on){fake->mutate([&]{uint64_t f=0;memcpy(&f,fake->data.data()+0xc888,8);fake->put<uint64_t>(0xc888,on?f|bit:f&~bit);});};
@@ -735,7 +740,30 @@ namespace mod_runtime {
         bool useOwn=(twinMode==TwinMode::Own||(twinMode==TwinMode::Echo&&echoOwn))&&own&&ownTwin&&!own->exhausted();
         auto anchor=anchorNow();
         stages.enter("body make",mod::nowUs());
-        if(useOwn)ownEntity=own->tick(anchor,event);
+        // Like the other players' bodies, this one borrows the porter's streamed outfit. Retire it before an event
+        // can unload that outfit, including while own mode is switched off. Gear and the driver leave before boots
+        // and body; never release a driver through a body already removed (issue #10).
+        const bool bodyEvent=event||cache.gated;
+        const unsigned settleTicks=std::max(mod::others::Bodies::QuietTicks,mod::puppet::OwnBody::RemakeSettleTicks);
+        if(bodyEvent)ownQuietTicks=0;
+        else if(anchor.entity&&anchor.pose.available&&ownQuietTicks<settleTicks)++ownQuietTicks;
+#ifndef MOD_MUTANT_PARTNER_EVENT_BODY
+        if(bodyEvent&&own&&own->body()){
+#ifndef MOD_MUTANT_PARTNER_EVENT_GEAR
+            if(gears)gears->remove(0,anchor.entity);
+#endif
+#ifndef MOD_MUTANT_PARTNER_EVENT_RELEASE
+            if(ownTwin){ownTwin->mirror(nullptr,false);ownTwin->tick(true,nullptr);}
+#endif
+            if(!anchor.entity||anchor.entity!=ownWorld)own->forget();else own->remove();
+            ownEntity=0;
+        }
+#endif
+        bool mayMake=ownQuietTicks>=settleTicks;
+#ifdef MOD_MUTANT_PARTNER_EVENT_SETTLE
+        mayMake=true;
+#endif
+        if(useOwn){ownEntity=own->tick(anchor,bodyEvent,mayMake);if(anchor.entity&&anchor.pose.available)ownWorld=anchor.entity;}
         stages.enter("body drive",mod::nowUs());
         {double steer=partnerMode()&&cache.remote.visible?cache.remote.state.steer:0;twin->steering(steer);if(ownTwin)ownTwin->steering(steer);}
         // Continuous controls blended between the two samples around the shown time (controls.h).

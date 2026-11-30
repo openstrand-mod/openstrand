@@ -4,7 +4,7 @@ bodies and name labels for the other players C and D. This test is the relay: it
 carries the others' datagrams by player id.
 
   python3 test_others_partner.py                    the test
-  python3 test_others_partner.py LIBRARY PROPERTY   one property (together, no_relay, dressed) against another build: the mutants
+  python3 test_others_partner.py LIBRARY PROPERTY   one property (together, no_relay, dressed, partner_event): the mutants
 """
 import ctypes as c
 import json
@@ -240,12 +240,14 @@ def dressed(library):
                                  and se['cases_shown']['dropped_events']>0,('a game without the settings took something',se['gear_shown'],se['cases_shown']))
             # Cee sees Ann the same way (Ann shows the backpack and carries nothing).
             sc=cc.status();oracle(sc['gear_shown']['by']=={'1':1} and sc['cases_shown']['cases']==0,('Cee\'s view of Ann',sc['gear_shown'],sc['cases_shown']))
-            # A local game event: every body is hidden, with it every piece; no case is drawn. Over: all back, nothing made twice.
+            # A local game event retires every body and its gear copies; cases go too. After settled play they return.
             a.lib.mod_test_set_event(1)
             oracle(w.run(5,lambda:a.status()['cases']==[] and not any(p['visible'] for p in a.status()['pieces'])),('shown during a game event',a.status()['pieces'],a.status()['cases']))
-            oracle(len(a.status()['pieces'])==4,'pieces were removed for a game event')
+            oracle(a.status()['pieces']==[],'pieces stayed through a game event')
             a.lib.mod_test_set_event(0)
-            oracle(w.run(8,lambda:len(a.status()['cases'])==3 and all(p['visible'] for p in a.status()['pieces'])),('not back after the game event',a.status()['pieces'],a.status()['cases']))
+            # New copies wait for the 8 s gear settle and then the stable source reads, rather than merely reappearing.
+            oracle(w.run(15,lambda:a.status()['gear_shown']['by']==want_gear and len(a.status()['cases'])==3 and all(p['visible'] for p in a.status()['pieces'])),
+                   ('not back after the game event',a.status()['pieces'],a.status()['cases']))
             # Dee leaves: her gear, her cases and her body go (the copies before the body); Cee (6 m) is the nearest
             # carrier now and the cases are hers; the partner's stay as they are.
             w.leave(a,d)
@@ -270,7 +272,57 @@ def dressed(library):
         finally:
             for g in games:g.close()
 
-PROPERTIES=dict(together=routing,no_relay=no_relay,dressed=dressed)   # `together` runs A, B, C and D once and ends with the strays
+def partner_event(library):
+    """An outfit-changing event retires the partner too: copies, driver, boots, body, then 100 play ticks."""
+    with tempfile.TemporaryDirectory() as folder:
+        a=Game(folder,library,'Ann',(10,20,30),partner=('host',0),others=0,extra=dict(partner_gear=True))
+        b=Game(folder,library,'Bob',(13,20,30),partner=('client',1),others=0)
+        w=World([a,b],a,b)
+        try:
+            a.wear(3);b.wear(3)
+            oracle(w.run(15,lambda:a.status()['connected'] and a.status()['gear_shown']['pieces']==2),
+                   ('partner never dressed',a.status()['gear_shown']))
+            def body():return a.status()['partner_body']
+            initial=body();oracle(initial['entity'] and initial['boots'] and initial['made']==1,initial)
+            a.lib.mod_test_set_event(1);a.tick()
+            retired=body()
+            oracle(retired['entity']==0 and retired['removed']==1 and not retired['boots'] and retired['boots_removed']==1,
+                   ('partner kept through event',retired))
+            oracle(retired['removed_borrowed']==0,('body removed before driver released',retired))
+            oracle(a.status()['double']['entity']!=initial['entity'],'resident driver used the removed body')
+            oracle(a.status()['pieces_orphaned']==0 and a.status()['pieces']==[],('gear outlived body',a.status()['pieces']))
+            for _ in range(120):a.tick()
+            oracle(body()==retired,('churn during event',body(),retired))
+            a.lib.mod_test_set_event(0)
+            for _ in range(70):a.tick()
+            oracle(body()==retired,('remade before settle',body(),retired))
+            # A one-tick event between scenes restarts the whole play settle, even though there is no body now.
+            a.lib.mod_test_set_event(1);a.tick();a.lib.mod_test_set_event(0)
+            # Loading ticks are not play ticks, even if the event flag itself has already dropped.
+            a.lib.mod_test_set_pose((c.c_double*3)(10,20,30),(c.c_float*9)(1,0,0,0,1,0,0,0,1),1)
+            for _ in range(120):a.tick()
+            oracle(body()==retired,('remade while loading',body(),retired))
+            a.place(a.position)
+            for _ in range(99):a.tick()
+            oracle(body()==retired,('brief event failed to restart settle',body(),retired))
+            a.tick();remade=body()
+            oracle(remade['entity'] and remade['made']==2 and remade['removed']==1 and remade['boots'],('not remade after 100 ticks',remade))
+            # Removal immediately after a remake must not queue another creation inside RemakeSettleTicks.
+            a.lib.mod_test_set_event(1);a.tick();a.lib.mod_test_set_event(0)
+            for _ in range(99):a.tick()
+            oracle(body()['made']==2 and body()['removed']==2 and body()['entity']==0,('remake churn',body()))
+            a.tick();oracle(body()['made']==3 and body()['entity'],('second remake',body()))
+            # Own mode can be switched off while its body is kept; events still retire that parked body.
+            a.lib.mod_test_run_stamp.restype=c.c_char_p
+            (a.root/'puppet.double').write_text('off '+a.lib.mod_test_run_stamp().decode()+'\n');a.tick()
+            a.lib.mod_test_set_event(1);a.tick()
+            oracle(body()['removed']==3 and body()['entity']==0,('off mode kept an event body',body()))
+            oracle(body()['removed_borrowed']==0 and a.status()['pieces_orphaned']==0,('unsafe removal',body()))
+            print('partner event lifetime: ordered removal, loading, 100 play ticks, short events and repeated remakes passed')
+        finally:
+            a.close();b.close()
+
+PROPERTIES=dict(together=routing,no_relay=no_relay,dressed=dressed,partner_event=partner_event)   # `together` runs A, B, C and D once and ends with the strays
 if __name__=='__main__':
     if len(sys.argv)==3:
         PROPERTIES[sys.argv[2]](Path(sys.argv[1]).resolve())

@@ -1,6 +1,7 @@
 """The fake-world test of the partner with other players (test_others_partner.py) must fail on a build whose seam
 leaks: one where another player's datagram is also handed to the partner's core, one where `others` starts
 sessions without a relay configured, and one where a player's body is removed while it still wears gear copies.
+The partner's event mutants keep its body, remake it too soon, or remove it before its gear or driver has left.
 Each mutant library is run against the property that guards it, side by side."""
 from pathlib import Path
 import subprocess
@@ -8,6 +9,10 @@ import sys
 import mutants
 ROOT=Path(__file__).resolve().parent
 CASES=[('fake-others-to-partner.so','together'),('fake-others-no-relay.so','no_relay'),('fake-others-undressed.so','dressed')]
+CASES += [('fake-partner-event-'+name+'.so','partner_event') for name in ('body','settle','gear','release')]
+if sys.argv[1:]:
+    assert all(prop in {p for _,p in CASES} for prop in sys.argv[1:]),'unknown property'
+    CASES=[case for case in CASES if case[1] in sys.argv[1:]]
 def one(case):
     library,prop=case
     r=subprocess.run([sys.executable,'-B',str(ROOT/'test_others_partner.py'),str(ROOT/'build'/library),prop],capture_output=True,text=True,timeout=300)

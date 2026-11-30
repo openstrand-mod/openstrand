@@ -292,16 +292,25 @@ void bodyEvents(){
         CHECK(world.creates==1);bodies.drive({w},world.anchor,now+=20,false);CHECK(world.creates==2&&bodies.entity(50)!=0);
     }
 }
-// Departure and world loss can happen in the same frame, including a frozen body and a loading/menu anchor.
+// Departure and world loss can happen in the same frame, including a frozen body; a loading/menu anchor (no porter) says
+// nothing about the world: the body is neither removed nor forgotten until a porter is read again.
 void goneBodies(){
     for(bool menu:{false,true})for(bool frozen:{false,true}){
         World world;Bodies bodies([&](uint64_t key){return std::make_unique<Body>(world.parts(key),[](const std::string&){});});
         auto t=mod::puppet::fromState({5,0,0},0);Want w;w.key=50;w.goal=&t;bodies.drive({w},world.anchor,1000);CHECK(world.creates==1);
-        world.reload();if(menu){world.anchor.entity=0;world.anchor.pose.available=false;}
-        if(frozen){w.freeze=true;bodies.drive({w},world.anchor,2000,true);CHECK(bodies.entity(50)==0);}
+        world.reload();auto there=world.anchor;
+        if(menu){world.anchor.entity=0;world.anchor.pose.available=false;}
+        if(frozen){w.freeze=true;bodies.drive({w},world.anchor,2000,true);if(!menu)CHECK(bodies.entity(50)==0);}
         bodies.drive({},world.anchor,2100,true);
+        if(menu){CHECK(bodies.size()==1&&world.removes==0);bodies.drive({},there,2200,true);}   // the new world's porter: forgotten
         CHECK(bodies.size()==0&&world.removes==0&&world.live.empty());
     }
+    // One torn read in the same world: the same body goes on, none is made or removed; gone while unread: removed after.
+    World world;Bodies bodies([&](uint64_t key){return std::make_unique<Body>(world.parts(key),[](const std::string&){});});
+    auto t=mod::puppet::fromState({5,0,0},0);Want w;w.key=50;w.goal=&t;bodies.drive({w},world.anchor,1000);auto body=bodies.entity(50);CHECK(body!=0);
+    auto there=world.anchor,torn=there;torn.entity=0;torn.pose.available=false;
+    bodies.drive({w},torn,1020);bodies.drive({w},there,1040);CHECK(bodies.entity(50)==body&&world.creates==1&&world.removes==0);
+    bodies.drive({},torn,1060);CHECK(bodies.size()==1&&world.removes==0);bodies.drive({},there,1080);CHECK(bodies.size()==0&&world.removes==1);
 }
 // How a player is shown.
 void showing(){

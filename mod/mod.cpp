@@ -764,6 +764,10 @@ unsigned mod_status(char* out,unsigned cap) {
 #endif
         o<<",\"carry\":{\"enabled\":"<<(r.config.carryVisual?"true":"false")<<",\"events_sent\":"<<r.carrySent<<",\"shown_entries\":"<<r.carry.view().shown().size()<<"}";   // ds3
         o<<",\"double\":{\"stage\":\""<<(r.twin?r.twin->name():"disabled")<<"\",\"mode\":\""<<(r.twinMode==Runtime::TwinMode::Echo?"echo":r.twinMode==Runtime::TwinMode::Lead?"lead":r.twinMode==Runtime::TwinMode::Peer?"peer":r.twinMode==Runtime::TwinMode::Own?"own":"none")<<"\",\"entity\":"<<(r.twin?r.twin->entity():0)<<"}";
+#ifdef MOD_FAKE_NETWORK
+        o<<",\"partner_body\":{\"entity\":"<<r.ownEntity<<",\"made\":"<<r.fakeOwnMade<<",\"removed\":"<<r.fakeOwnRemoved
+         <<",\"removed_borrowed\":"<<r.fakeOwnBorrowed<<",\"boots\":"<<(r.fakeOwnBoots?"true":"false")<<",\"boots_removed\":"<<r.fakeOwnBootsRemoved<<"}";
+#endif
         o<<",\"timing\":{\"clock\":\""
 #ifdef _WIN32
         <<"QueryPerformanceCounter"

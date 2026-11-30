@@ -131,7 +131,8 @@ class ApiTests(unittest.TestCase):
                 # Own body: the mod makes its body (dressed, parked) and leaves the resident double alone.
                 twin.write_text('own '+stamp+'\n');self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
                 self.assertEqual(status()['double']['mode'],'own');self.assertEqual(status()['double']['stage'],'parked')
-                self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
+                # The event observed above, even before own mode was selected, needs 100 available play ticks.
+                for _ in range(100):self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
                 log=next(root.glob('mod-*.log')).read_text()
                 self.assertEqual(log.count('made and parked'),1);self.assertIn('BODY model components built',log)
                 self.assertEqual(status()['double']['stage'],'parked')   # no partner yet: nothing borrowed

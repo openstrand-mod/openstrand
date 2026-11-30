@@ -315,6 +315,10 @@ struct Runtime final:ds::Transport {
     uint64_t peerCopied=~0ull;   // group play's `peer`: the other player the double copies (0: none shown; ~0: not copying)
     // Own-body mode: the partner is drawn with a Sam the mod made (OwnBody), driven by a second Double backend.
     std::unique_ptr<mod::puppet::OwnBody> own;std::unique_ptr<mod::puppet::Double> ownTwin;uint64_t ownEntity=0;unsigned dressMask=mod::puppet::DressArtPartsInPlace;
+    uint64_t ownWorld=0;unsigned ownQuietTicks=mod::others::Bodies::QuietTicks;
+#ifdef MOD_FAKE_NETWORK
+    unsigned fakeOwnMade=0,fakeOwnRemoved=0,fakeOwnBorrowed=0,fakeOwnBootsRemoved=0;bool fakeOwnBoots=false;
+#endif
     bool partnerMode() const;
     std::filesystem::path cargoCommand;std::function<void(uint32_t,const mod::puppet::Transform&)> cargoCreate;
     // Open-world spawner lab commands (spawners.h, puppet.cargo): what they made in this world (the MULEs by trap key, the
