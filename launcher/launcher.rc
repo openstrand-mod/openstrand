@@ -2,6 +2,13 @@
 // VERSIONINFO comes from the release version (tools/versioninfo.py, make VERSION=...).
 #include "build/version.rc"
 
+// The app icon (the project's icon, built by tools/make_icon.py), the manifest (Common Controls 6, per-monitor DPI) and the
+// logo of the header band (a PNG, drawn with GDI+).
+1 ICON "assets/openstrand.ico"
+1 24 "launcher.manifest"
+110 RCDATA "../docs/assets/openstrand-logo-white.png"
+111 RCDATA "../docs/assets/openstrand-logo-dark.png"
+
 // Diagnostics exporter and its shared privacy policy.
 101 RCDATA "../dist/diag.ps1"
 102 RCDATA "../dist/diag-rules.json"

@@ -15,7 +15,42 @@ make -C launcher jobboard-test
 make -C launcher update-test
 make -C launcher publiclist-test
 make -C launcher padnav-test
+make -C launcher theme-test
+make -C launcher options-text-test
+make -C launcher ids-test
+make -C launcher owner-rules-test
 ```
+
+## Look
+
+The launcher is dark and uses the project's brand colours (the join page's tokens, `docs/join/index.html`). `theme.h` and
+`theme.cpp` hold the portable part: the palette (dark, light, and the system colours in Windows' high-contrast mode),
+the contrast helper, the spacing and type scale, the DPI arithmetic and the reading of a status sentence as an error,
+a caution or a result. `theme_win.h` draws with them: the dark title bar (DWM, where Windows has it), the fonts at the
+window's DPI, the colours of text, edits and lists (`WM_CTLCOLOR*`), buttons and options (`NM_CUSTOMDRAW`: the controls
+keep their own text, state and ids, so screen readers and automation read what they read before), list and drop-down
+rows (owner draw with the strings kept), the tab strip, the header band with the logo (a PNG resource drawn with GDI+),
+the scroll bar of a page taller than the window and the frames around fields. `theme-test` checks the brand tokens, the
+contrast of every text and background pair (4.5:1, 3:1 for disabled text) in all three palettes, the scale arithmetic
+and the status tones, and kills 8 mutants. The app icon is `assets/openstrand.ico`, built from `docs/assets/openstrand-icon.png`
+by `python3 tools/make_icon.py` (`--check` for a stale file); Setup carries the same icon.
+
+Pages are laid out in logical pixels (96 DPI) as a column of rows (`layoutPlay` and its siblings in `main.cpp`); `place`
+scales them, scrolls a page that is taller than the window and keeps each field inside its frame. A new option is a
+`control(page,id,...)` in `buildControls` and one `place(...)` row in its page's layout function: a taller page scrolls.
+One primary button per page (`ui::role(child(id),ui::Role::Primary)`); `setHelpText` fills the strip at the foot of the page.
+The manifest (`launcher.manifest`) asks for Common Controls 6 and per-monitor DPI. A test copy (`--dev-direct`) reads `OPENSTRAND_UI_DPI`
+(for example 144), `OPENSTRAND_UI_HIGH_CONTRAST=1` and `--ui-preview NAME` (a pop-up or page state without a server).
+
+## Server owner window
+
+The window has two sections. **Players and waiting** lists the players and what waits for the owner. **Rules** lists every rule of
+the server by topic (`owner_rules.h`, `owner_rules.cpp`): a readable name, the value in words and the server's own key quietly at
+the end; selecting one shows what it does, what each allowed value means, the preset's value and any warning, and the field that
+fits it (a drop-down for fixed choices, a number with its range, text for a rule this launcher has no words for). A preset is
+chosen from a drop-down with a sentence on what it does and is confirmed before it replaces the rules. `owner-rules-test` reads the
+server's policy code (`world/world.cpp`, `setPolicy`) and fails when a rule has no name and explanation here or the allowed
+values or range differ, and kills 4 mutants. The calls and their format are `owner.h`'s, unchanged.
 
 ## Updates
 

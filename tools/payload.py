@@ -118,7 +118,8 @@ def main(argv):
         (outdir / 'payload.sha256').write_text(hashlib.sha256(blob).hexdigest())
         (outdir / 'version.txt').write_text(version)
         dist = Path(__file__).resolve().parents[1] / 'dist'
-        rc = ['1 24 "%s"' % (dist / 'installer.manifest').as_posix()]
+        icon = dist.parent / 'launcher' / 'assets' / 'openstrand.ico'   # the same app icon as the launcher (tools/make_icon.py)
+        rc = ['1 24 "%s"' % (dist / 'installer.manifest').as_posix(), '1 ICON "%s"' % icon.as_posix()]
         for rid, f in ((RES_PAYLOAD, 'payload.bin'), (RES_VERSION, 'version.txt'), (RES_SHA256, 'payload.sha256')):
             rc.append('%d RCDATA "%s"' % (rid, (outdir / f).resolve().as_posix()))
         (outdir / 'setup.rc').write_text('\n'.join(rc) + '\n')

@@ -96,17 +96,22 @@ inline void focusables(HWND scope,std::vector<HWND>& controls,std::vector<Rect>&
 // The focus is shown by Windows' own focus rectangle (Windows hides it until the keyboard is used, so a pad turns it
 // on) and by a frame around the control, which the window paints (drawRing) while a pad was the last thing used.
 inline void showFocusRectangles(HWND window){SendMessageW(window,WM_CHANGEUISTATE,MAKEWPARAM(UIS_CLEAR,UISF_HIDEFOCUS),0);}
+// The frame's colour (the theme's accent when set), its width and its distance from the control, in device pixels.
+inline COLORREF ringColour=CLR_INVALID;
+inline int ringWidth=2,ringGap=4;
 inline RECT ringRect(HWND control){
     RECT r;GetWindowRect(control,&r);HWND parent=GetParent(control);
     MapWindowPoints(nullptr,parent,reinterpret_cast<POINT*>(&r),2);
-    InflateRect(&r,4,4);return r;
+    InflateRect(&r,ringGap+ringWidth-2,ringGap+ringWidth-2);return r;
 }
 inline void drawRing(HWND parent,HWND control) {
     if(!control||GetParent(control)!=parent||!IsWindowVisible(control))return;
     RECT r=ringRect(control);
     HDC dc=GetDC(parent);if(!dc)return;
-    HBRUSH brush=GetSysColorBrush(COLOR_HIGHLIGHT);
-    for(int i=0;i<2;++i){FrameRect(dc,&r,brush);InflateRect(&r,-1,-1);}
+    HBRUSH own=ringColour==CLR_INVALID?nullptr:CreateSolidBrush(ringColour);
+    HBRUSH brush=own?own:GetSysColorBrush(COLOR_HIGHLIGHT);
+    for(int i=0;i<ringWidth;++i){FrameRect(dc,&r,brush);InflateRect(&r,-1,-1);}
+    if(own)DeleteObject(own);
     ReleaseDC(parent,dc);
 }
 inline void redrawRing(HWND control) {

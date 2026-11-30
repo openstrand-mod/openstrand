@@ -12,7 +12,7 @@ FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -stati
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
 SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-HEADERS = padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h launch_win.h firewall_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h vendor/coop_discover.h vendor/coop_discover_win.h
+HEADERS = theme.h theme_win.h padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h launch_win.h firewall_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h vendor/coop_discover.h vendor/coop_discover_win.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
 all: build/openstrand.exe build/net-fixture.exe build/discover-win-test.exe
@@ -21,12 +21,12 @@ build:
 build/version.rc: FORCE | build
 	python3 -B ../tools/versioninfo.py "$(VERSION)" openstrand.exe "OpenStrand launcher" $@
 PORTMAP_SRC = portmap.cpp
-OPTIONS_SRC = options_text.cpp
+OPTIONS_SRC = options_text.cpp owner_rules.cpp
 VOICE_SRC = voice.cpp voice_client.cpp
 VOICE_HEADERS = voice.h voice_wire.h voice_client.h voice_wasapi_win.h ../vendor/g711/g711.h
-build/openstrand.exe: main.cpp padnav.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
+build/openstrand.exe: main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
 	$(WINDRES) launcher.rc -o build/launcher-res.o
-	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp padnav.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) voice_wasapi_win.cpp build/launcher-res.o -o $@ -lcomctl32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp
+	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) voice_wasapi_win.cpp build/launcher-res.o -o $@ -lcomctl32 -lgdiplus -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp
 build/core-test: core_test.cpp $(SRC) $(HEADERS) ../world/signatures.cpp ../world/signatures.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror core_test.cpp $(SRC) ../world/signatures.cpp -o $@
 # The install core shared with Setup (install.h), in fake folders.
@@ -137,6 +137,35 @@ padnav-test: build/padnav-test
 	python3 -B ../mod/mutants.py --sources "$(PADNAV_TEST_SRC)" --prefix build/mutant-padnav- PADNAV_DISCONNECT PADNAV_HYSTERESIS PADNAV_DEADZONE PADNAV_HELD_BUTTON PADNAV_FRESH PADNAV_FIRST_DELAY PADNAV_NO_WRAP PADNAV_FOCUS_BEHIND PADNAV_FOCUS_TIER PADNAV_LIST_EDGE PADNAV_BACK_COMBO PADNAV_DIALOG_BACK PADNAV_PAGES_BEHIND PADNAV_START PADNAV_OSK_LIMIT PADNAV_OSK_UTF8 PADNAV_OSK_PASTE PADNAV_LOSS PADNAV_JOIN_LIST PADNAV_FOCUS_EDGE && echo KILLED 20 launcher pad navigation mutants
 test: padnav-test
 .PHONY: padnav-test
+
+# The launcher's look: palette, contrast of every text and background pair, the spacing and type scale and the DPI
+# arithmetic, without a window (theme.h; theme_win.h draws with these values).
+THEME_TEST_SRC = theme_test.cpp theme.cpp
+build/theme-test: $(THEME_TEST_SRC) theme.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(THEME_TEST_SRC) -o $@
+theme-test: build/theme-test
+	./build/theme-test
+	python3 -B ../mod/mutants.py --sources "$(THEME_TEST_SRC)" --prefix build/mutant-theme- THEME_LUMINANCE THEME_ACCENT THEME_DIM THEME_PRESSED THEME_SCALE_TRUNCATE THEME_DPI_GUARD THEME_TONE THEME_STATES && echo KILLED 8 launcher theme mutants
+test: theme-test
+.PHONY: theme-test
+
+# No two controls of the launcher window share a dialog id (read from main.cpp), with mutants that must clash.
+ids-test:
+	python3 -B test_ids.py main.cpp
+test: ids-test
+.PHONY: ids-test
+
+# The server owner's rule words (owner_rules.h) against the server's own policy code (../world/world.cpp setPolicy): a rule with
+# no name or explanation, other allowed values or another range fail it.
+OWNER_RULES_SRC = owner_rules_test.cpp owner_rules.cpp
+OWNER_RULES_ARGS = ../world/world.cpp ../world/world.h ../world/footpaths.h
+build/owner-rules-test: $(OWNER_RULES_SRC) owner_rules.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(OWNER_RULES_SRC) -o $@
+owner-rules-test: build/owner-rules-test
+	./build/owner-rules-test $(OWNER_RULES_ARGS)
+	python3 -B ../mod/mutants.py --sources "$(OWNER_RULES_SRC)" --prefix build/mutant-ownerrules- OWNERRULES_MISSING OWNERRULES_CHOICE OWNERRULES_RANGE OWNERRULES_WARNING --args "$(OWNER_RULES_ARGS)" && echo KILLED 4 owner rule mutants
+test: owner-rules-test
+.PHONY: owner-rules-test
 
 # Router port mapping: addresses, SSDP, the IGD description, SOAP, NAT-PMP and PCP packets and the open / renew / close
 # cycle against fake routers (../docs/reference/features/port-mapping.md).
