@@ -22,7 +22,7 @@ Body::Body(BodyParts parts,std::function<void(const std::string&)> log)
 }
 void Body::world(const puppet::Anchor& porter){
 #ifndef MUTANT_BODIES_WORLD_REMOVE
-    if(porter_&&porter.entity!=porter_){
+    if(porter_&&porter.entity&&porter.entity!=porter_){   // an unreadable porter (a torn read, the menu) says nothing about the world
         entity_=0;own_.forget();drive_.mirror(nullptr,false);drive_.tick(true,nullptr);porter_=0;
     }
 #endif
@@ -65,7 +65,7 @@ void Bodies::drive(const std::vector<Want>& wants,const puppet::Anchor& porter,u
 #ifndef MUTANT_BODIES_REMOVE
     for(auto it=bodies_.begin();it!=bodies_.end();){
         bool wanted=std::any_of(wants.begin(),wants.end(),[&](const Want& w){return w.key==it->first;});
-        if(wanted){++it;continue;}
+        if(wanted||!porter.entity){++it;continue;}   // no porter: it cannot be told whether the body's world still stands; asked again
         it->second->remove();++removes_;it=bodies_.erase(it);
     }
 #endif

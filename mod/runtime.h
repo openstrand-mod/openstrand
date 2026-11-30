@@ -1148,6 +1148,7 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
     std::atomic<bool> fakePhotoMode{false};std::map<uint64_t,uint32_t> fakeOtherActions;
 #endif
+    bool othersAway=false;   // a game event is on: no other player has a body (tickOthers)
     std::vector<mod::others::Shown> othersShown;   // the other players as of this tick's tickOthers (their labels use it)
     mod::controls::Gather othersGather;std::atomic<bool> othersControls{false};   // this porter's controls for them (under controlsLock)
     // ---- SEAM: the transport for other players. ---------------------------------------------------------------------

@@ -1208,7 +1208,9 @@ namespace mod_runtime {
         if(!sampler||(!config.partnerCart&&!config.othersCarts))return;
         uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
         const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
-        const bool loaded=cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)));
+        if(!u.flagsKnown)return;   // a torn read is not a load
+        const bool loaded=!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)));
+        if(loaded&&(!anchorNow().entity||!manager))return;   // nor is one unreadable porter
         if(!cartWorld.step(anchorNow().entity,manager,loaded))return;
         bool had=cartDisplay.count()!=0;for(auto& d:otherCarts)had=had||d.second.count()!=0;
         cartDisplay.forget();for(auto& d:otherCarts)d.second.forget();

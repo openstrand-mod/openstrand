@@ -220,7 +220,8 @@ namespace mod_runtime {
         // made again once play has settled (others.cpp).
         static const std::vector<mod::others::Shown> nobody;
 #ifndef MOD_MUTANT_OTHERS_EVENT_BODIES
-        const auto& shown=event&&!photoGuard.paused()?nobody:othersShown;
+        othersAway=event&&!photoGuard.paused();
+        const auto& shown=othersAway?nobody:othersShown;
 #else
         const auto& shown=othersShown;
 #endif
@@ -233,7 +234,7 @@ namespace mod_runtime {
 #ifndef MOD_MUTANT_DEATH_POSE_OFF
         // Not while this game loads or plays a cutscene: nobody is shown then, not even a player dying in his own event.
         if(config.othersDeathPose&&!photoGuard.paused())
-            deathPose.apply(shown,show&&!cache.gated,config.partnerPoses,now,othersPlan,[this](uint64_t id,mod::deathpose::Stage st){
+            deathPose.apply(othersShown,show&&!cache.gated,config.partnerPoses,now,othersPlan,[this](uint64_t id,mod::deathpose::Stage st){
                 note(("DEATH player "+std::to_string(id)+" "+mod::deathpose::stageName(st)+"\n").c_str());});
 #endif
         // A player who left while the body wears gear copies: the copies' removal is queued now, the body's next tick.

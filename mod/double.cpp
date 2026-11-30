@@ -414,6 +414,9 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake){
         if(porter_)sincePlay_=0;
 #endif
         porter_=porter.entity;body_=0;undressed_=false;
+#ifndef MUTANT_OWNBODY_WORLD_FAILURES
+        failures_=0;   // a new world: refusals of the last one say nothing about it
+#endif
 #ifndef MUTANT_OWNBODY_WAIT_WORLD
         // Each world waits for its own porter to be dressed (issue #10: the first world's count carried over, so after
         // the first mission the body was made at once on the loading screen, before anyone was dressed).

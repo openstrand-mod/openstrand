@@ -611,6 +611,11 @@ namespace mod_runtime {
         // bodies leaves calls waiting on their queues must be seen live (REP and GUARD lines, fault records) before
         // others_gear is on for anybody; generalising the watch to every body is the step after that.
         if(forOthers){
+            // Nobody wears anything while the bodies are away for an event: a mirror made again here kept its body wanted,
+            // and with others_gear (the launcher's group play) no body ever left (2026-11-30).
+#ifndef MOD_MUTANT_OTHERS_EVENT_GEAR
+            if(!othersAway)
+#endif
             for(auto& w:mod::others::wearers(othersShown,*otherBodies))wearers.push_back(std::move(w));
 #ifndef MOD_MUTANT_PHOTO_HIDES
             if(photoGuard.inGrace(now))for(auto key:gears->keys())if(key&&photoGuard.holding(key,now)){
