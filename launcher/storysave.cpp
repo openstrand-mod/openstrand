@@ -31,7 +31,7 @@ bool describe(const strand::Target& t,const Fetch& fetch,Description& out,std::s
     if(d.nextGeneration<=d.save.generation||d.nextGeneration<=0){why="Invalid story checkpoint generation.";return false;}
     out=std::move(d);return true;}
 bool describe(const strand::Target& t,const Fetch& fetch,Meta& out,std::string& why){Description d;if(!describe(t,fetch,d,why))return false;out=d.save;return true;}
-Download download(const strand::Target& t,const Fetch& fetch,const Meta& m,const std::filesystem::path& temp,int64_t minimum){
+Download download(const strand::Target& t,const Fetch& fetch,const Meta& m,const std::filesystem::path& temp,int64_t minimum,const std::function<bool(int64_t,int64_t)>& progress){
     Download out;std::string bytes;auto fail=[&](const char* why){out.message=why;return out;};
     try{
         (void)wire::metadata(wire::document(m,m.created));
@@ -57,6 +57,7 @@ Download download(const strand::Target& t,const Fetch& fetch,const Meta& m,const
                     got=h.status==200&&h.body.size()==n;}
                 if(!got)return fail("The story checkpoint download did not complete; it can resume.");
                 f.write(h.body.data(),std::streamsize(h.body.size()));f.flush();if(!f)return fail("The story checkpoint temporary file cannot be written.");bytes+=h.body;
+                if(progress&&bytes.size()<size_t(m.size)&&!progress(int64_t(bytes.size()),m.size))return fail("Cancelled.");
             }}
 #ifndef MUTANT_STORYCLIENT_HASH
         if(bytes.size()!=size_t(m.size)||wire::hash(bytes)!=m.hash){std::ofstream clear(temp,std::ios::binary|std::ios::trunc);return fail("The story checkpoint checksum differs.");}

@@ -15,7 +15,7 @@ Status: [STATUS.md](../../../STATUS.md#port-mapping).
 ## What the launcher does
 
 When **Settings** → **Open my router's port while hosting (UPnP, NAT-PMP)** is on and the player starts a group server
-(**Play** → **Host a game** → **Start group server and play**):
+(**Play** → **Host a game** → **Host and play**, or **Host the shared story and play**):
 
 1. A background job looks for a router that maps ports: PCP and NAT-PMP at the default gateway, then UPnP IGD over SSDP.
    The launcher window never waits for the network.

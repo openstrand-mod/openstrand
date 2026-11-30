@@ -9,6 +9,7 @@ repository contains no game files.
 - [How the server works](#how-the-server-works)
 - [Hosting from the launcher](#hosting-from-the-launcher)
 - [Players outside your home network](#players-outside-your-home-network)
+- [Shared story](#shared-story)
 - [Running `openstrand-server` directly](#running-openstrand-server-directly)
 - [Relay options](#relay-options)
 - [Connecting games by hand](#connecting-games-by-hand)
@@ -34,8 +35,8 @@ publicly reachable Linux server, see [Hosting on a rented Linux server](rented-s
 
 The launcher (`openstrand.exe`) starts and stops `openstrand-server.exe` for you:
 
-- **Group play (any number of players).** In **Settings**, turn on **Group server**. In **Play**, choose
-  **Host a game**, then **Start group server and play**. The launcher starts `openstrand-server.exe` with the strand server
+- **Group play (any number of players).** In **Play**, choose
+  **Host a game**, answer **Shared story** or **Each our own story**, then **Host and play**. The launcher starts `openstrand-server.exe` with the strand server
   and relay on one port (the host port + 100, `49100` by default; TCP and UDP), `--bind 0.0.0.0`, one shared key for both `--prefix` and
   `--relay-key`, and `--idle-exit` set to six hours. Send the printed group invite (`DSG-...`) to players who join.
 - **Two-player lobby with shared world (legacy).** Turn on **Shared world** in **Settings** to start `openstrand-server.exe`
@@ -64,6 +65,25 @@ Automatic mapping does not work when the router has UPnP and NAT-PMP switched of
 shared with other homes by your provider (the launcher says its address is not public). Closing the launcher removes the
 mapping but leaves the server running until it has been idle for six hours. Details:
 [port-mapping.md](../reference/features/port-mapping.md).
+
+## Shared story
+
+In development. In **Play**, **Host a game**, **Shared story** makes your server hold your newest co-op save so that players who
+join start from it. **Each our own story** sends nothing.
+
+What the launcher sends: your newest co-op save (one file of at most 16 MiB), to the server this PC runs, signed with your
+owner key. It sends when the game starts, at most every two minutes while you play and after the game exits, and only when the
+file has stopped changing and differs from what the server has. Nothing is sent when the rule `story_save` is off (it is on
+in the **Friends** preset and off in **Solo archive** and **Public**); **Play** then says so once. Turn it on under **Server owner**, **Rules**.
+
+What the server keeps: the newest save and the previous two, beside the world file, never read or parsed by the server
+([Shared story checkpoint](server-rules.md#shared-story-checkpoint)). Any player of the group can download the newest one,
+and the save names your Steam account id inside its encrypted block (a joining launcher replaces it for the player), so
+share a save only with players you would show it to. The rule `story_start` says which save a joining player starts from:
+`players` (each player's launcher chooses; the default of a launcher is your save the first time, then their own),
+`host_first`, `host_always`, `mine` or `ask`. A joining player's own saves are not touched until the whole save has arrived
+and passed its checks, and a save it replaces stays in their playthrough's history ([Starting from the host's
+save](../players/launcher.md#starting-from-the-hosts-save)).
 
 ## Running `openstrand-server` directly
 

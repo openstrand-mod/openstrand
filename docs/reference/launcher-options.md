@@ -25,8 +25,8 @@ The default of every option is the one in [configuration.md](configuration.md) a
 
 | Group | Count |
 |---|---|
-| Launcher controls with an explanation | 102 |
-| `launcher.ini` keys with an explanation | 45 |
+| Launcher controls with an explanation | 119 |
+| `launcher.ini` keys with an explanation | 49 |
 | Mod configuration keys listed | 165 |
 | Keys with a control of their own | 31 |
 | Keys the launcher writes automatically | 44 |
@@ -46,7 +46,7 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | Option | Key | What it does | Applies | Who | Status |
 |---|---|---|---|---|---|
 | Your name | `name` | The name the other players see with your character. | next game start | me | Supported or part of the normal setup |
-| Host a game |  | Start a game for friends to join. Depending on your Settings it opens a two-player lobby or runs a server for a whole group. | now | me | Supported or part of the normal setup |
+| Host a game |  | Start a game for friends to join. Below, choose a shared story or each our own story on a group server, or the legacy two-player lobby. | now | me | Supported or part of the normal setup |
 | Join a friend |  | Join a game a friend hosts, with their invite code or a host found on your network. | now | me | Supported or part of the normal setup |
 | Play solo |  | Start the game with OpenStrand but nobody else. Nothing waits for another player. | now | me | Supported or part of the normal setup |
 | Public servers |  | Pick a server from a public list, see how quickly each one answers and join it. | now | me | In development |
@@ -68,6 +68,10 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | Leave lobby |  | Closes the lobby, or leaves the one you joined, without starting the game. | when clicked | me | Supported or part of the normal setup |
 | Ready |  | Tells the host you are ready to start. Click it again to take it back. | when clicked | me | Supported or part of the normal setup |
 | Start from the host's save |  | Starts your game from the host's co-op save instead of your own. Your own co-op saves are kept in a backup folder. | next game start | me | Supported or part of the normal setup |
+| Shared story | `host_story` | This PC runs the group server and everyone plays the same story. A friend who joins starts from your newest save the first time, then continues their own. Your newest save is kept on the server. | only as host | host | In development |
+| Each our own story |  | This PC runs the group server and everyone plays their own story with their own saves. Players who are near each other see each other. | only as host | host | Experimental |
+| Two players, direct connection (legacy) |  | The older way for two players: a lobby over a direct connection with no server. It works as before. Settings has the same choice. | only as host | host | Supported or part of the normal setup |
+| Change playthrough |  | Opens the list of your playthroughs. A playthrough is one story with its own saves. You can switch, start a new one, rename, remove, or undo the last host save. | when clicked | me | In development |
 
 ### Saves
 
@@ -104,6 +108,23 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | Your runs |  | Your finished runs. A run of a challenge from the server can be sent to its board. | when clicked | me | Experimental |
 | Send to server |  | Sends the selected run to the board of its challenge on the group server. | when clicked | me | Experimental |
 
+### Playthroughs window
+
+Opened by **Change...** on **Play**.
+
+| Option | Key | What it does | Applies | Who | Status |
+|---|---|---|---|---|---|
+| Playthroughs |  | Your stories, each with its own saves: its kind, the place and play time of its newest save, and when you last played it. Select one to read about it. | when clicked | me | In development |
+| About this playthrough |  | What the selected playthrough is, its newest save, what it starts from on a server, and how many earlier save sets are kept in its history. | when clicked | me | In development |
+| When you join its server |  | For a story that belongs to a group server: which save it starts from. A server can decide this for all its players, and then the host decides. | next game start | me | In development |
+| Name |  | The name for a new playthrough, or the new name for the selected one. Only you see it. | when clicked | me | In development |
+| New playthrough |  | Makes an empty playthrough with the name you typed. Your other playthroughs keep their saves. Use this playthrough then starts a new story in it. | when clicked | me | In development |
+| Rename |  | Gives the selected playthrough the name you typed. Its saves are not touched. | when clicked | me | In development |
+| Use this playthrough |  | Makes the selected playthrough the one you play. The one you leave keeps its saves, and nothing is deleted. Not while the game runs. | when clicked | me | In development |
+| Undo last host save |  | Puts back the save that the last host save replaced in the selected playthrough. The save that is there now goes to its history. | when clicked | me | In development |
+| Remove (to the trash) |  | Moves the selected playthrough with its saves to the trash folder. Nothing is deleted, and the one you are playing cannot be removed. | when clicked | me | In development |
+| Close |  | Closes this window. Everything you did here is already done and saved. | when clicked | me | In development |
+
 ### Jobs
 
 | Option | Key | What it does | Applies | Who | Status |
@@ -134,7 +155,7 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | Find friends on Tailscale | `tailscale` | Lets the launcher look for games among your Tailscale friends, and lets them find yours. | now | me | Supported or part of the normal setup |
 | Invite only | `privacy` | When you host a two-player lobby, nobody can join from the list of games found. Friends need your invite code. | only as host | host | Supported or part of the normal setup |
 | Shared world | `world` | In a two-player lobby, uses the game's own online layer through your own server, so you see each other's ladders and cairns. | only as host | host | Experimental |
-| Group server | `group` | Makes Host a game run a server for many players instead of a two-player lobby. Everyone plays their own save and sees the players who are near. | only as host | host | Experimental |
+| Two players, direct (legacy) | `legacy_lobby` | Host a game opens the older two-player lobby over a direct connection instead of running a group server. Leave it off to host a group server, which is the way to play now. | only as host | host | Supported or part of the normal setup |
 | Build other players' structures | `build_received` | Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them. One may overlap something in your world. | next game start | me | Supported or part of the normal setup |
 | Test mode | `test_mode` | For testing: unlimited materials, stamina and blood in your solo and two-player games. The game does not play as it should. A server's rules decide for its games. | next game start | me | Experimental |
 | New group-play features | `new_group_features` | Turns on signals, shouts, blood rescue, cargo hand-over, lost-cargo notices, structure materials and signs in group play. | next game start | me | In development |
@@ -155,9 +176,8 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | Split story cargo | `share_story_cases` | Players with the same story order under way share its cases instead of each carrying all of them. Each still finishes at the terminal. | next game start | everyone in the group | Experimental |
 | Last case | `story_last_case` | Whether the last case of a story order waits while another player carries it, or comes back to you at once. | next game start | everyone in the group | Experimental |
 | Cases others delivered | `story_delivered_cargo` | Whether a case you carry is taken from you when another player has already handed it in, or you keep it. | next game start | everyone in the group | Experimental |
-| Skipping cutscenes | `cutscene_skip` | Whether the players in a cutscene vote to skip it: more than half, all, or the host decides. Hold skip for 3 s to skip alone. The host may have set this. | next game start | everyone in the group | In development |
+| Skipping cutscenes | `cutscene_skip` | Whether the players in a cutscene vote to skip it: more than half, all, or the host decides. Hold F10 for 3 seconds to skip alone. Tried with two players in one order. The host may have set this. | next game start | everyone in the group | Experimental |
 | Waiting for votes | `cutscene_vote_seconds` | How many seconds, from 10 to 120, you wait for the others to vote to skip a cutscene before you can skip it alone. | next game start | everyone in the group | In development |
-| Start cutscenes together | `cutscene_together` | Waits for the players near you, for as long as the voting time, before a cutscene starts, so that you see it together. | next game start | everyone in the group | In development |
 | Quick chat wheel | `quick_chat` | Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server. | next game start | me | In development |
 | Watch other players' deliveries | `spectate` | Lets you watch a player near you make a delivery, through their view. | next game start | me | Experimental |
 | Story bosses together | `group_bosses` | Players near each other fight a story boss together, with one health bar for all of them. | next game start | everyone in the group | Experimental |
@@ -262,9 +282,8 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `share_story_cases` | false | Group settings: Split story cargo and its two choices | Experimental | everyone |
 | `story_last_case` | 'delivered' | Group settings: Split story cargo and its two choices | not tracked | everyone |
 | `story_delivered_cargo` | 'remove' | Group settings: Split story cargo and its two choices | not tracked | everyone |
-| `cutscene_skip` | 'each' | Group settings: Skipping cutscenes | In development | everyone |
+| `cutscene_skip` | 'each' | Group settings: Skipping cutscenes | Experimental | everyone |
 | `cutscene_vote_seconds` | 60 | Group settings: Waiting for votes | In development | everyone |
-| `cutscene_together` | false | Group settings: Start cutscenes together | In development | everyone |
 | `group_signals` | false | Settings: New group-play features | In development | everyone |
 | `group_shout` | false | Settings: New group-play features | In development | everyone |
 | `group_rescue` | false | Settings: New group-play features | In development | everyone |
@@ -435,7 +454,7 @@ The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your na
 
 - **New group-play features** switches on seven keys at once (signals, shouts, rescue, hand-over, lost-cargo notices, materials, signs). The help line lists them. They are In development; the setting stays one switch because they were designed together.
 - **Test mode (alpha)** applies to solo and two-player games only; in group play the server rule decides. The help line says so.
-- **Group server** and **Shared world** are both Experimental and look alike. **Group server** runs a server for many players, each in their own save; **Shared world** runs the game's online layer between two players. The help lines say which is which.
+- **Two players, direct (legacy)** replaced the **Group server** check box: Host a game runs a group server unless it is ticked, and an earlier `group` setting is read once. **Shared world** runs the game's online layer between two players. The help lines say which is which.
 - **Your colour** has no visible effect yet (the game does not tint the character); the help line says so.
 - **Proximity voice**, **Open my router's port**, **Public servers** and the update controls are In development, so their help lines say "not yet tried in a real game".
 - `max_log_mb` is read from `launcher.ini` and has no control; it is explained for people who edit the file.
@@ -444,7 +463,7 @@ The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your na
 ### Not exposed, and should be (added)
 
 - `share_story_cases`, `story_last_case`, `story_delivered_cargo`: **Split story cargo** and two choices. Off by default. Experimental: tried with two players in the first order. Everyone in the group must agree.
-- `cutscene_skip`, `cutscene_vote_seconds`, `cutscene_together`: **Skipping cutscenes**, **Waiting for votes** and **Start cutscenes together**. In development.
+- `cutscene_skip`, `cutscene_vote_seconds`: **Skipping cutscenes** (Experimental: tried with two players in one order) and **Waiting for votes** (In development). The mod's `cutscene_together` is not offered: it is not wired in the mod yet, and the launcher does not write it.
 - `quick_chat`: **Quick chat wheel**. In development.
 - `spectate`, `group_bosses`, `host_fights`, `join_fights`, `group_enemy_positions`: Experimental; one checkbox each; the labels say which need everyone.
 - `body_detail_metres`, `body_hide_metres`: two distances for far characters; the mod's defaults (30 m and never).

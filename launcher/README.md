@@ -19,6 +19,8 @@ make -C launcher theme-test
 make -C launcher options-text-test
 make -C launcher ids-test
 make -C launcher owner-rules-test
+make -C launcher playthroughs-test
+make -C launcher playflow-test
 ```
 
 ## Look
@@ -91,6 +93,14 @@ queued. Queuing loads a job; it does not start a run. See [Jobs](../docs/players
 `jobboard-test` covers the core, real server sockets and one mutant for each new protection. Live acceptance must
 show tab navigation, clipboard import/copy, sorting and filtering, persistent likes and unlike after refresh, hidden
 forbidden modes with a reason, and one queued job loaded on the next group launch but absent from the following one.
+
+## Play page and playthroughs
+
+`playflow.h` and `playflow.cpp` hold the portable rules of the Play page: what **Host a game** starts (and the migration of
+the earlier `group` setting to `legacy_lobby`), which save a join uses, the words, and what a shared-story host sends. The
+Playthroughs window and the join and share glue are in `main.cpp` (`playthroughsView`, `joinStory`, `downloadStory`,
+`shareTick`). `playthroughs.h` is the store. `playflow-test` runs against the real store and the server's own code and
+kills 11 mutants. See [Playthroughs on the Play page](../docs/reference/launcher.md#playthroughs-on-the-play-page).
 
 ## Documentation
 

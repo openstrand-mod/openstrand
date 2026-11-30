@@ -7,11 +7,13 @@
 #include "challenges.h"
 #include "group_features.h"
 #include "jobs.h"
+#include "playflow.h"
 #include "publiclist.h"
 #include "update.h"
 #include "voice_client.h"
 #include <cstdio>
 #include <fstream>
+#include <cctype>
 #include <iterator>
 #include <regex>
 #include <set>
@@ -67,6 +69,7 @@ int main(int argc,char** argv){
 
     // ---- every control of the window
     auto found=matches(main_,std::regex(R"re(\bcontrol\(\w+,(\w+),L"(?:BUTTON|EDIT|COMBOBOX|LISTBOX)")re"));
+    for(auto& c:matches(main_,std::regex(R"re(\bpopupControl\(h,(Pt\w+),L"(?:BUTTON|EDIT|COMBOBOX|LISTBOX)")re")))found.insert(c);   // the Playthroughs window's controls
     check(found.size()>=80,"the controls of main.cpp are found ("+std::to_string(found.size())+")");
     for(auto& c:found)check(controls.count(c)>0,"control without an explanation: "+c);
     for(auto& c:controls)check(found.count(c)>0,"explanation for a control that does not exist: "+c);
@@ -87,6 +90,7 @@ int main(int argc,char** argv){
     add(ds::voice::settingsPairs(ds::voice::Settings{}));
     add(launcher::publiclist::settingPairs("http://127.0.0.1:1"));
     add(launcher::groupChoicesPairs(launcher::GroupChoices{}));
+    add(launcher::playflow::hostPairs(launcher::playflow::HostSettings{}));
     {   // the job queue and the challenge write their own keys into the file's text
         auto ini=launcher::jobs::remember("",launcher::jobs::Queue{"p","s","m"});
         ini=launcher::challenges::choose(ini,"");
@@ -96,10 +100,12 @@ int main(int argc,char** argv){
     for(auto& k:inis)check(keys.count(k)>0,"explanation for a launcher.ini key nothing writes or reads: "+k);
 
     // ---- the options added with the Group settings page
-    for(auto key:{"cutscene_skip","cutscene_vote_seconds","cutscene_together"}){   // not yet tried in a real game
+    for(auto key:{"cutscene_skip","cutscene_vote_seconds"}){   // skipping was tried with two players in one order; the vote time is not tried
         auto o=op::forIni(key);
-        check(o&&o->who==op::Who::Group&&o->status==op::Status::InDevelopment,std::string("the cutscene choices are group choices that are in development: ")+key);
+        check(o&&o->who==op::Who::Group&&o->status==(std::string(key)=="cutscene_skip"?op::Status::Experimental:op::Status::InDevelopment),std::string("skipping is experimental and the vote time in development: ")+key);
     }
+    {auto o=op::forIni("cutscene_skip");check(o&&std::string(o->what).find("F10")!=std::string::npos&&std::string(o->what).find("3 seconds")!=std::string::npos,"the skip help names the real key");}
+    check(!op::forControl("CutsceneTogether")&&!op::forIni("cutscene_together"),"the unwired cutscene wait is not offered");
     {auto o=op::forIni("cutscene_skip");check(o&&std::string(o->what).find("The host may have set this")!=std::string::npos&&o->control==std::string("CutsceneSkip"),"the cutscene rule explains the host rule");}
     for(auto key:{"share_story_cases","story_last_case","story_delivered_cargo"}){
         auto o=op::forIni(key);
@@ -110,6 +116,17 @@ int main(int argc,char** argv){
     for(auto key:{"spectate","host_fights","join_fights","group_bosses","group_enemy_positions"}){
         auto o=op::forIni(key);check(o&&o->status==op::Status::Experimental,std::string("an experimental group option is marked: ")+key);}
     check(op::forIni("body_detail_metres")&&op::forIni("body_hide_metres"),"the far-character distances are explained");
+
+    // ---- the Play page's host choices and the Playthroughs window
+    {auto o=op::forControl("LegacyLobby");check(o&&std::string(o->ini)=="legacy_lobby"&&std::string(o->label).find("legacy")!=std::string::npos&&o->who==op::Who::Host,"the legacy lobby choice says it is legacy and the host's");}
+    check(!op::forIni("group"),"the earlier group server key is not an option any more (playflow migrates it)");
+    {auto o=op::forControl("HostLegacy");check(o&&std::string(o->label).find("(legacy)")!=std::string::npos,"the legacy choice on Play is labelled legacy");}
+    for(auto c:{"HostShared","HostOwn","HostLegacy"}){auto o=op::forControl(c);check(o&&o->who==op::Who::Host&&op::help(*o).find("The host decides")!=std::string::npos,std::string("a host choice shows that the host decides: ")+c);}
+    {auto o=op::forControl("HostShared");check(o&&o->status==op::Status::InDevelopment&&std::string(o->ini)=="host_story","the shared story is in development");}
+    for(auto c:{"PlayChange","PtList","PtStart","PtName","PtNew","PtRename","PtUse","PtUndo","PtRemove"}){auto o=op::forControl(c);check(o&&o->status==op::Status::InDevelopment,std::string("a playthrough control is in development: ")+c);}
+    {auto o=op::forControl("PtStart");check(o&&std::string(o->what).find("the host decides")!=std::string::npos,"the start choice says that a server's host can decide");}
+    for(auto& o:op::all()){std::string l=std::string(o.what)+" "+o.label;for(auto& ch:l)ch=char(std::tolower(static_cast<unsigned char>(ch)));
+        for(auto w:{"checkpoint","fingerprint","opaque"})check(l.find(w)==std::string::npos,std::string("a word the style keeps out: ")+w+" in "+o.label);}
 
     if(failures){std::printf("%d failures\n",failures);return 1;}
     std::printf("options text: %zu entries, %zu controls, %zu launcher.ini keys\n",op::all().size(),found.size(),keys.size());

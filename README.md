@@ -115,8 +115,7 @@ running.
    [Releases page](https://github.com/openstrand-mod/openstrand/releases) and run it. Choose **Install**.
 2. Start **OpenStrand** (`openstrand.exe`) from the desktop shortcut and set your name. Use a nickname.
 3. To join a server: **Play**, **Join a friend**, paste the group invite (`DSG-...`), **Join group**.
-4. To host one: **Settings**, turn on **Group server**; then **Play**, **Host a game**, **Start group server and
-   play**. Send the `DSG-...` invite shown there to your players.
+4. To host one: **Play**, **Host a game**, choose **Shared story** or **Each our own story**, then **Host and play**. Send the `DSG-...` invite shown there to your players.
 
 Setup, the launcher and the mod are not code-signed yet, so SmartScreen warns on first run
 ([why and what to do](docs/players/install.md)).
@@ -228,7 +227,7 @@ The OpenStrand server (`openstrand-server`) has two parts on one port (49100 by 
 which shares structures, likes, roads and the other shared-world data, and the relay (UDP), which carries the
 real-time presence of players who are near each other.
 
-- **From the launcher.** Turn on **Group server** in Settings and choose **Start group server and play**. Windows
+- **From the launcher.** In **Play**, choose **Host a game** and then **Host and play**. Windows
   Firewall must allow `openstrand-server.exe` to receive on the server's port, TCP and UDP
   ([docs/hosting/group-server.md](docs/hosting/group-server.md)).
 - **On a rented Linux server.** [docs/hosting/rented-server.md](docs/hosting/rented-server.md).

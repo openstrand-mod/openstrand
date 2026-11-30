@@ -18,7 +18,6 @@ struct GroupChoices {
     std::string storyDelivered="remove";      // story_delivered_cargo: remove | keep
     std::string cutsceneSkip="each";          // cutscene_skip: each | majority | all | host
     unsigned cutsceneVote=60;                 // cutscene_vote_seconds, 10..120
-    bool cutsceneTogether=false;              // cutscene_together: the optional wait for the players near
     bool spectate=false,storyBosses=false,hostFights=false,joinFights=false,enemyPositions=false;
     unsigned bodyDetail=30,bodyHide=0;        // body_detail_metres, body_hide_metres (0: never); the mod's defaults
 };

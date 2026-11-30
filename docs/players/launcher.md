@@ -67,13 +67,37 @@ no lobby or Ready step.
      that server) or **Ask me** (waits until you offer it).
    - **Let this server take my older strand:** **Yes** (uploads structures already in your save one by one while you
      play) or **No** (only new builds while connected go to this server).
-4. Choose **Join with these choices**. The launcher remembers your choices per server and starts the game through
-   Steam.
+4. Choose **Join with these choices**. The launcher remembers your choices per server.
+5. When the server keeps the host's story save, the launcher may offer it before the game starts, as the next section
+   describes. Then it starts the game through Steam.
 
 On servers with player keys (the Public preset), your launcher signs in with `player.key` in
 `%LOCALAPPDATA%\OpenStrand\`. Keep `player.key` private and back it up separately if you play on public servers
 (**Back up** does not copy it); deleting it starts you as a new player there. Each sign-in ticket lasts 30 minutes
 until the game signs in, so always start the game from the launcher.
+
+### Starting from the host's save
+
+In development. A host who chose **Shared story** keeps their newest save on the server, and the server's rules
+(`story_save`, `story_start`) say whether a joining player may start from it. The first time you join such a server:
+
+- The launcher makes a playthrough of its own for that server, named after the server (with the first letters of its id
+  when it has no name or that name is already used), so your own story is not touched.
+- Your game starts from the host's newest save in it. A progress window shows the percent and a **Cancel** button;
+  nothing of yours changes until the whole save has arrived and been checked.
+- Next time you join, you continue your own save in that playthrough.
+
+You can change this for each server in **Change...** under **When you join its server**: the host's save the first time
+and then your own (the default), the host's save every time, your own save always, or ask each time. A server's host can
+set this for all its players; the choice is then the host's, and the window says so.
+
+A server's id is whatever it says. If a server names a playthrough you have but its invite is not the one you joined with,
+the launcher asks first (**Start a new one** is the default, or **Use that playthrough**) and takes nothing into the old
+one until you choose. A new invite from the same host gets a new playthrough this way.
+
+When the host's save and yours cannot simply be told apart, or yours is further ahead, the launcher asks first and shows
+both saves (place, play time, date). **Use my own save** is always there, and **Cancel** does not start the game. A save
+the host's replaces is kept in that playthrough's history: **Change...**, **Undo last host save** puts it back.
 
 ## Joining a public server
 
@@ -117,14 +141,25 @@ Structures brought in across an OpenStrand link from another server are not list
 
 ## Hosting a group server
 
-1. In **Settings**, turn on **Group server** and choose **Rules of a new group world**: **Friends** (everything
-   shared), **Solo archive** (one player) or **Public** (members' builds only, owner review, 200-object limit per
-   player, withdrawn objects stay as remnants, player keys).
-2. In **Play**, choose **Host a game** and copy the `DSG-...` group invite shown there for your players. Delete the
-   `group_secret` line in `launcher.ini` if you want to generate a new invite key.
-3. Choose **Start group server and play**. The launcher starts `openstrand-server.exe` on port 49100 (by default, TCP and UDP)
+1. In **Settings**, choose **Rules of a new group world**: **Friends** (everything shared), **Solo archive** (one
+   player) or **Public** (members' builds only, owner review, 200-object limit per player, withdrawn objects stay as
+   remnants, player keys). **Host a game** runs a group server unless **Two players, direct (legacy)** is ticked.
+2. In **Play**, choose **Host a game** and answer one question:
+   - **Shared story:** everyone plays the same story. Your newest save is kept on the server, and a friend who joins
+     starts from it the first time and then continues their own. In development.
+   - **Each our own story:** everyone plays their own story with their own saves.
+
+   Copy the `DSG-...` group invite shown there for your players. Delete the `group_secret` line in `launcher.ini` if you
+   want to generate a new invite key.
+3. Choose **Host the shared story and play** or **Host and play**. The launcher starts `openstrand-server.exe` on port 49100 (by default, TCP and UDP)
    and launches your game. Allow `openstrand-server.exe` through Windows Firewall when Windows prompts. The server stops
    automatically 6 hours after the last player leaves.
+
+With **Shared story**, the launcher sends your newest save to the server when the game starts, at most every two minutes
+while you play and after the game exits, using your owner key. **Play** says in a line whether the server has your
+newest save. Nothing is sent when the server's rule `story_save` is off (**Server owner**, **Rules**; the line says so
+once), and a host with no save yet is told that there is nothing to share. A failed send is retried quietly.
+What the server keeps: [Shared story save](../hosting/server-rules.md#shared-story-checkpoint).
 
 After hosting, **Play** shows **Server owner** beside **My strand on this server** (only on the PC that holds the
 server's owner key):
@@ -140,7 +175,9 @@ server's owner key):
 ## Two-player lobby and solo play
 
 Two-player lobbies connect two PCs directly (legacy mode) and share your IP address with the other player; use a group
-server when playing with people you do not know.
+server when playing with people you do not know. To use one, choose **Two players, direct connection (legacy)** under
+**Host a game**, or tick **Two players, direct (legacy)** in **Settings**. **Host a game** runs a group server for
+everyone otherwise, also on a launcher that opened the lobby before; **Play** says so once.
 
 - **Host a game** → **Open lobby:** copy the `DS-...` invite, wait for your partner to join and click **Ready**, then
   click **Start game**.
@@ -154,11 +191,26 @@ server when playing with people you do not know.
 
 ## Playthroughs
 
-In development: the launcher window does not show playthroughs yet.
+In development. A playthrough is one story with its own saves. Exactly one is active: the game starts with its saves.
+Switching moves whole save folders; nothing is deleted or overwritten, and nothing changes while the game runs. A save the
+launcher replaces (for example by the host's save) is kept in that playthrough's history and can be put back.
 
-Each story you play gets its own set of saves. You choose which one the game starts with. Switching moves whole save
-folders; nothing is deleted or overwritten. A save the launcher replaces (for example by the host's save) is kept in
-that playthrough's history and can be put back. Close the game before switching.
+**Play** shows which one is active: `Playing: My co-op story - Capital Knot City, 28:51:39` (name, place and play time of
+the newest save). **Change...** opens the **Playthroughs** window:
+
+| Part | What it does |
+|---|---|
+| The list | Each playthrough with its kind (own story or shared story for one server), the place and play time of its newest save and when you last played it |
+| **Use this playthrough** | Makes it the one you play. The one you leave keeps its saves |
+| **New playthrough** | Makes an empty playthrough with the name you typed; the game starts a new story in it |
+| **Rename** | Gives it the name you typed |
+| **Remove (to the trash)** | Moves it and its saves to `playthroughs\trash` in the OpenStrand data folder; nothing is deleted. The active one cannot be removed |
+| **Undo last host save** | Puts back the save the host's save replaced; the save that is there now goes to the history |
+| **When you join its server** | For a shared playthrough: the host's save the first time, every time, your own always, or ask |
+
+The window shows the history count and why a button is off (the game is running). When the playthrough list cannot be read,
+the window says so and changes nothing, and the launcher does not start the game. After the game closes, the launcher
+reads the saves again and updates the line. Reference: [Playthroughs](../reference/launcher.md#playthroughs).
 
 ## Challenges and collections
 
@@ -183,8 +235,9 @@ See [Jobs](jobs.md#launcher-jobs-tab) for the queue and server policy rules.
 
 Settings save immediately when changed:
 
-- **Group server / Rules of a new group world:** switch hosting to an OpenStrand server and choose the preset for a new
-  world.
+- **Two players, direct (legacy):** off by default. When on, **Host a game** opens the older two-player lobby instead of
+  running a group server (`legacy_lobby`).
+- **Rules of a new group world:** the preset for a new world a group server starts.
 - **Build other players' structures when they arrive (group servers):** on by default (`build_received`). Bridges and
   rain shelters the server hands your game are built at once; otherwise the game holds another player's bridge back
   until you are 1 km away and takes received rain shelters down. They skip the game's spacing and area checks, so one

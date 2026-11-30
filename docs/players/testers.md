@@ -81,8 +81,8 @@ hosts.
   invite; the other chooses **Join a friend**, pastes it and **Ready**; the host chooses **Start game**. This links
   the two PCs directly: each player can see the other's IP address, so use it only with someone you trust.
 - **Two or more players:** a group server. One player hosts it from the launcher, or on a rented machine, and sends
-  the `DSG-...` invite. Hosting from the launcher: **Settings**, **Group server** on, then **Play**, **Host a game**,
-  **Start group server and play**; the host's Windows Firewall must allow the server's port, and players in other
+  the `DSG-...` invite. Hosting from the launcher: **Play**, **Host a game**, **Shared story** or **Each our own story**, then
+  **Host and play**; the host's Windows Firewall must allow the server's port, and players in other
   homes need a route to the host (the launcher's **Open my router's port while hosting** setting, a port forwarded by hand,
   or a VPN: [players outside your home network](../hosting/group-server.md#players-outside-your-home-network)). A rented machine avoids this:
   [group-server.md](../hosting/group-server.md#hosting-from-the-launcher),

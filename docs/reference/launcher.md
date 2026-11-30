@@ -95,7 +95,7 @@ server) and every game connects to that server alone.
 
 ### Hosting and joining flow
 
-- **Host:** **Settings** → **Group server** (`launcher.ini`) and **Rules of a new group world** (`group_policy`:
+- **Host:** **Play** → **Host a game** (a group server unless `legacy_lobby` is on; `host_story` is `own` or `shared`) and **Settings** → **Rules of a new group world** (`group_policy`:
   `friends`, `solo` or `public`; see [server-rules.md](../hosting/server-rules.md)).
   1. Generates `group_secret` once (random nonzero 32-bit integer in `launcher.ini`; delete the line to rotate).
   2. Starts `openstrand-server.exe` before writing `mod.json`: `--port P --bind 0.0.0.0 --prefix wKEY --data world\world.json
@@ -406,8 +406,8 @@ Exit codes: `0` done, `1` failed (unknown ID, no Steam account, unwritable save 
 
 ## Playthroughs
 
-Status: In development. `launcher/playthroughs.h` and `playthroughs.cpp` hold the portable, game-free core; no window
-calls it yet. Each story a player plays has its own set of save folders. One playthrough is active: its checkpoint
+Status: In development. `launcher/playthroughs.h` and `playthroughs.cpp` hold the portable, game-free core; the Play page and
+the Playthroughs window use it ([below](#playthroughs-on-the-play-page)). Each story a player plays has its own set of save folders. One playthrough is active: its checkpoint
 folders are the ones the game sees under `redirect-data`. The others are stored beside it.
 
 ### Layout on disk
@@ -446,6 +446,58 @@ while the game runs leaves everything as it is and refuses changes.
   folder down to a save set stops the change.
 - The game running refuses a switch, a take into the active playthrough and an undo of it.
 
+### Playthroughs on the Play page
+
+Status: In development. `launcher/playflow.h` and `playflow.cpp` (portable; `playflow_test.cpp`, `make -C launcher
+playflow-test`, 10 `PLAYFLOW_*` and `STORYCLIENT_INTERVAL` mutants) hold the rules; `main.cpp` carries them out.
+
+- **Opening.** `Store::open()` runs right after the data folder is known, before any save is read or changed: it
+  finishes or rolls back a change that a crash of the launcher interrupted (see above). The game never starts while
+  `Store::error()` is set, the store is not loaded, or a switch failed (`startBlocker`); every start path (solo, host,
+  join, a lobby start, the headless group options) checks it. Saves changed outside the store (a test save, a copy of
+  the Steam saves, the host's save in the legacy lobby) and the end of a game call `refresh(active)`; the launcher
+  watches `ds.exe` every two seconds.
+- **Host a game.** `launcher.ini` keys `legacy_lobby` (`0` group server, `1` the legacy two-player lobby) and
+  `host_story` (`own` or `shared`). The group server is the default for everyone: only `legacy_lobby=1` (chosen with the
+  legacy radio on Play or the check box in Settings) gives the lobby. The earlier check box key `group` is not read,
+  because every earlier launcher wrote `group=0`. A launcher.ini that has `group=0` and no `legacy_lobby` gets one quiet
+  line on Play once (`hostNotice`); the settings are written at once, which puts `legacy_lobby` in and ends it.
+  `--group-host` forces the group server.
+- **Joining.** After the server's rules screen (`agreeToServer`), `joinStory` reads the policy's `story_save` and
+  `story_start` (`rulesOf`). With `story_save` off nothing is looked at and the active playthrough carries on. Otherwise
+  `storysave::describe` reads the host's save, and `planJoin` combines the rule with the player's own choice (the
+  playthrough's `start`; `story_start` other than `players` is the host's rule and wins, `effectiveStart`) through
+  `playthroughs::decide`. The server's playthrough is found by `Kind::Shared` and the server's own id (`Policy::server`,
+  letters and digits, 4 to 32) and made on the first take. It is named after the server's own name (`Policy::name`,
+  cleaned: control characters, markup and more than 40 bytes out) and carries the short id only when that is empty or
+  already used; the name is display only and the folder id stays the random one.
+  - **A server's id is whatever it says.** The playthrough keeps a hash of the invite's group key (`group_hash` in its
+    `extra`, `groupHash`). When a server names a playthrough the player has but the hash differs, `findShared` reports a
+    mismatch and `askSpoof` asks (default **Start a new one**; Esc does not start the game); `enactJoin` refuses to use
+    or take into the old one until the player has answered. A new invite from the same host gets its own playthrough.
+    A playthrough with no hash kept (made before) takes the hash of the invite it is joined with.
+  - `Mine`: nothing is taken. The server's playthrough becomes active when it has been taken into before; with `start`
+    `mine` or without an offer the active playthrough carries on.
+  - `Take`: `enactJoin` downloads the save first (`downloadStory`: a progress window with the percent and **Cancel**;
+    the part received is kept in `playthroughs\host-save-<hash>.part` and resumed), then makes and activates the
+    playthrough and calls `takeHostSave`. A failed or cancelled download changes nothing; a failed switch is put back.
+  - `Ask` and `Warn`: a window shows both saves (title, place, play time, date) with **Use my own save**, **Use the
+    host's save** and **Cancel**. Cancel and every failure leave the game not started.
+- **Sharing.** With **Shared story** the host's launcher runs `publishRound` on a worker thread: policy, `describe`, the
+  `storysave::Publisher` (two looks that agree; at most once in two minutes while the game runs; at once after it
+  exits) and `put` with the owner key. Every two seconds until the first result (three minutes at most), every 15 s
+  while the game runs, then up to eight tries after the exit. The result is one line on **Play**: uploaded, the server
+  already has it, no save yet, the rule `story_save` is off (checked again every minute), or failed (retried after two
+  minutes, quietly). No dialog is ever shown.
+- **Window.** **Change...** opens the Playthroughs popup (`playthroughsView`): list, details, **Use this playthrough**,
+  **New playthrough**, **Rename**, **Remove (to the trash)**, **Undo last host save**, the history count and the start
+  choice of a shared playthrough. Every control has a tooltip from `options_text`. It reads the store's state on opening and
+  once a second, and again before every action: a running game, `Store::error()` or a changed `index.json` shows why
+  and turns the buttons off, and the action does nothing.
+- **Preview.** A test copy (`--dev-direct`) takes `--ui-preview` `host-shared`, `host-own`, `host-legacy`, `settings`,
+  `playthroughs`, `playthroughs-shared`, `ask`, `warn` and `blocked`.
+- Not covered by tests: the windows (checked by pictures only), a real second Steam account, a real network.
+
 ### Taking the host's save
 
 `takeHostSave` makes the host's checkpoint the only save of that account in the playthrough, re-signed for the
@@ -475,7 +527,7 @@ make all                # mod, both proxies, launcher and Windows fixtures
 
 - **Unit, fuzz and socket suites:** `core_test.cpp` (config round trip, group/strand/keys/notice-token/owner/test-mode/
   quick-chat/colour/new-group-features checks against `mod::parseConfig`), `install_test.cpp`, `saves_test.cpp`
-  (`saves_vectors.h`), `testsaves_test.cpp` + `test_testsaves.py`, `playthroughs_test.cpp` (`make -C launcher playthroughs-test`, 30 `PT_*` mutants), `challenges_test.cpp` (3 mutants), `invite-test`
+  (`saves_vectors.h`), `testsaves_test.cpp` + `test_testsaves.py`, `playthroughs_test.cpp` (`make -C launcher playthroughs-test`, 30 `PT_*` mutants), `playflow_test.cpp` (`make -C launcher playflow-test`: host settings and migration, the join plans against the real store, the words, sharing and the download's cancel against the server's own code; 15 mutants), `challenges_test.cpp` (3 mutants), `invite-test`
   (20,000 fuzz rounds), `discover-test` (10,000 fuzz rounds), `test_group.py` (real `openstrand-server` + `coop-swarm` with
   `identity=none`), `test_identity.py` (real `openstrand-server` with `identity=keys`), `test_owner.py`,
   `test_collections.py` (mutant `LAUNCHER_COLLECTION_UNCHECKED`), `voice-test` (see [voice.md](voice.md)).

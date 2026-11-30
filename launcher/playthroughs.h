@@ -100,6 +100,7 @@ public:
     // saves that are there (moves nothing). Never throws: a file this version cannot read leaves everything in place
     // and every change refuses with error().
     void open();
+    bool busy() const {return running();}            // a game is running (or cannot be told not to): changes to the active saves are refused
     bool ok() const {return loaded;}                 // the index was read: list/get/progress work
     const std::string& error() const {return blocked;}   // non-empty: changes are refused, and why
     const std::string& note() const {return notice;}     // what open() did to an interrupted change, or ""
@@ -113,6 +114,9 @@ public:
     std::string create(const std::string& name,Kind kind,const std::string& serverId="",std::optional<Start> start={});   // returns the id; no saves, not active
     void rename(const std::string& id,const std::string& name);
     void setStart(const std::string& id,Start);
+    // A short text kept with the playthrough in the index (its `extra`): key lower case letters and '_', value printable, at most 128 bytes.
+    void setField(const std::string& id,const std::string& key,const std::string& value);
+    std::string field(const std::string& id,const std::string& key) const;
     // Makes `id` the active playthrough: the active set moves to its folder and the chosen set in. Only while no game runs.
     void activate(const std::string& id);
     // Moves the playthrough to playthroughs\trash\; refuses the active one. The saves stay on disk.

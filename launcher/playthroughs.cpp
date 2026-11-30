@@ -599,6 +599,18 @@ void Store::rename(const std::string& id,const std::string& name) {
     auto old=p->name;p->name=n;
     try {writeIndex();} catch(...) {p->name=old;throw;}
 }
+void Store::setField(const std::string& id,const std::string& key,const std::string& value) {
+    requireChange();
+    auto* p=find(id);if(!p)fail("No such playthrough.");
+    if(key.empty()||key.size()>32||key.find_first_not_of("abcdefghijklmnopqrstuvwxyz_")!=std::string::npos||value.size()>128)fail("That setting cannot be kept.");
+    for(unsigned char c:value)if(c<32||c==127)fail("That setting cannot be kept.");
+    auto before=p->extra;if(!p->extra.isObject())p->extra=json::Value::object();
+    p->extra.set(key,value);
+    try {writeIndex();} catch(...) {p->extra=before;throw;}
+}
+std::string Store::field(const std::string& id,const std::string& key) const {
+    auto* p=find(id);return p&&p->extra.isObject()&&p->extra.get(key).isString()?p->extra.get(key).string():std::string();
+}
 void Store::setStart(const std::string& id,Start s) {
     requireChange();
     auto* p=find(id);if(!p)fail("No such playthrough.");
