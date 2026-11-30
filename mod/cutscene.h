@@ -17,13 +17,13 @@ struct Sequence {
     uint64_t address=0;Identity resource;std::optional<uint64_t> parent;std::optional<uint8_t> playing,a01,a02;
     std::optional<int32_t> frame,end,pause; // pause cache: 0 unknown, 1 paused, 2 running; flags also contribute
 };
-struct Policy {uint64_t event=0,sequence=0;Identity resource;std::optional<int32_t> behavior,start,stop;
+struct SkipPolicy {uint64_t event=0,sequence=0;Identity resource;std::optional<int32_t> behavior,start,stop;
     std::optional<uint64_t> autoFact;std::optional<uint8_t> confirmation,disabled,loading,fade,context;};
 struct Fast {uint64_t skip=0;std::optional<uint8_t> bits,demo,done,consumed;};
 struct State {
     ui::State ui;Fast fast;Identity requested,current,queued,menuMovie;std::optional<int32_t> moviePause;
     std::optional<uint8_t> stopMovie;std::optional<uint64_t> master;
-    std::vector<Sequence> sequences;std::vector<Policy> policies;
+    std::vector<Sequence> sequences;std::vector<SkipPolicy> policies;
     bool sequencesComplete=true,eventsComplete=true,tagsComplete=true;
 };
 Fast readFast(const discovery::Sampler&);

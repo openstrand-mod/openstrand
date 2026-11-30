@@ -135,7 +135,7 @@ void sequences(const discovery::Sampler& s,State& out){
             if(*active!=1)continue;
 #endif
             if(ptr(s,e,0x40)!=p){out.eventsComplete=false;continue;}
-            Policy policy;policy.event=e;policy.sequence=p;auto res=ptr(s,e,0x38);policy.resource.address=res;
+            SkipPolicy policy;policy.event=e;policy.sequence=p;auto res=ptr(s,e,0x38);policy.resource.address=res;
             if(object(s,res,SkipResourceClass)){
                 auto uuid=rd<std::array<uint8_t,16>>(s,res,8);policy.resource.known=bool(uuid);if(uuid)policy.resource.uuid=*uuid;
                 policy.behavior=rd<int32_t>(s,res,0x30);policy.start=rd<int32_t>(s,res,0x20);policy.stop=rd<int32_t>(s,res,0x28);

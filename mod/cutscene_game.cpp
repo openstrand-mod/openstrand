@@ -1,0 +1,189 @@
+#include "cutscene_game.h"
+#include <algorithm>
+#include <cstring>
+#include <cmath>
+namespace mod::cutscene {
+namespace {
+uint64_t hash(const void* bytes,size_t n,uint64_t h=14695981039346656037ull){
+    auto p=static_cast<const uint8_t*>(bytes);while(n--){h^=*p++;h*=1099511628211ull;}return h;
+}
+uint64_t number(uint64_t h,uint64_t v){for(unsigned i=0;i<8;++i){uint8_t b=uint8_t(v>>(i*8));h=hash(&b,1,h);}return h;}
+uint64_t key(uint64_t h,bool fallback){
+    // The domain bit survives keyOf's 62-bit wire mask. UUID and fallback keys cannot collide.
+    h&=(uint64_t(1)<<61)-1;if(!h)h=1;
+#ifndef MUTANT_CUTGAME_DOMAIN
+    if(fallback)h|=uint64_t(1)<<61;
+#else
+    (void)fallback;
+#endif
+    return h;
+}
+bool safe(const Scene& s){return s.active&&s.id&&s.skippable&&!s.loading&&!s.choice;}
+}
+const char* sourceName(IdSource s){switch(s){case IdSource::MovieUuid:return "movie-uuid";case IdSource::SequenceUuid:return "sequence-uuid";
+    case IdSource::StorySegment:return "story-order-segment-fallback";default:return "unknown";}}
+void GroupView::hear(const groupevents::Answer& a){
+    if(!a.read)return;
+    std::set<int64_t> present;
+    for(auto& e:a.events){if(e.kind!="cutscene"||e.party<=0||e.data.size()!=4)continue;
+        const double flags=e.data[1];if(!std::isfinite(flags)||std::floor(flags)!=flags||flags<0||flags>127)continue;
+#ifndef MUTANT_CUTGAME_VIEW
+        if(e.own)host=(int(flags)&world::cutscene::FlagHost)!=0;
+#else
+        host=(int(flags)&world::cutscene::FlagHost)!=0;
+#endif
+        present.insert(e.party);gone.erase(e.party);
+    }
+    if(a.full){for(auto party:parties_)if(!present.count(party))gone.insert(party);parties_=present;}
+    else parties_.insert(present.begin(),present.end());
+    while(gone.size()>PeersMax)gone.erase(gone.begin());
+}
+void Identify::orders(const std::vector<mod::orders::Order>& rows){
+    // Stable row order for simultaneous changes, independent of native table iteration order.
+    std::map<uint64_t,mod::orders::Order> sorted;for(auto& o:rows)if(mod::orders::story(o))sorted[o.id]=o;
+    for(auto& [id,o]:sorted){auto f=orders_.find(id);
+        if(f!=orders_.end()&&(f->second.state!=o.state||f->second.result!=o.result)){
+            story_=number(number(number(14695981039346656037ull,id),o.state),o.result);
+        }
+        orders_[id]=o;
+    }
+}
+Scene Identify::sample(const State& s){
+    Scene out;const auto flags=s.ui.flags|s.ui.next;
+    out.loading=!s.ui.flagsKnown||bool(flags&ui::LoadingMask);
+    out.choice=s.ui.menuKnown&&s.ui.page&&s.ui.pageId==6;
+    const auto scene=s.ui.flags&(ui::bit(18)|ui::bit(19)|ui::bit(20)|ui::bit(6));
+    out.active=s.ui.flagsKnown&&scene&&!out.loading;
+    out.kind=(scene&ui::bit(18))?Kind::Movie:(scene&ui::bit(20))?Kind::Acting:Kind::Realtime;
+    out.pageReady=s.ui.menuKnown&&s.ui.page&&(s.ui.pageId==2||(s.ui.pageId==5&&s.fast.bits&&(*s.fast.bits&1)));
+#ifdef MUTANT_CUTGAME_PAGE
+    out.pageReady=s.ui.menuKnown&&s.ui.page&&(s.ui.pageId==2||s.ui.pageId==5);
+#endif
+    if(!out.active){
+        if(!out.loading&&s.ui.flagsKnown&&!(flags&(ui::StoppingMask|ui::CutsceneMask)))segment_=0;
+        previous_=out;resourceKnown_=false;loading_=out.loading;return out;
+    }
+    const Identity* resource=nullptr;
+    if(out.kind==Kind::Movie){
+        // GameMovie's resource was readable throughout the observed Movie intervals. Current direct request wins
+        // when present; the menu's resource covers MovieMenu playback; requested is the direct GameMovie fallback.
+        resource=s.requested.known?&s.requested:s.current.known?&s.current:s.menuMovie.known?&s.menuMovie:nullptr;
+        if(resource)out.source=IdSource::MovieUuid;
+    }
+    if(out.kind==Kind::Movie&&!resource){out.active=false;previous_=out;return out;}
+    // The conditional master is not a verified scene/player root listing all playing sequences. Do not select a
+    // seemingly playing child from it: real-time identity uses the explicitly labelled fallback until that is proven.
+    if(!resource)out.source=IdSource::StorySegment;
+    std::set<std::array<uint8_t,16>> seen;
+    for(auto& seq:s.sequences)if(seq.playing&&*seq.playing&&seq.resource.known)seen.insert(seq.resource.uuid);
+    uint64_t fingerprint=0;for(auto& uuid:seen)fingerprint=hash(uuid.data(),uuid.size(),fingerprint);
+    bool changed=!previous_.active||previous_.kind!=out.kind||previous_.source!=out.source||resourceKnown_!=bool(resource)
+        ||(resource&&resource_!=resource->uuid)||fingerprint_!=fingerprint||loading_;
+#ifdef MUTANT_CUTGAME_SEGMENT
+    changed=!previous_.active;
+#endif
+    if(changed){++segment_;++occurrence_;}
+    out.occurrence=occurrence_;resourceKnown_=bool(resource);fingerprint_=fingerprint;if(resource)resource_=resource->uuid;
+    if(resource)out.id=key(number(hash(resource->uuid.data(),resource->uuid.size()),unsigned(out.kind)),false);
+    else out.id=key(number(number(story_,segment_),unsigned(out.kind)),true);
+#ifdef MUTANT_CUTGAME_STORY
+    if(!resource)out.id=key(number(number(0,segment_),unsigned(out.kind)),true);
+#endif
+    out.skippable=!(flags&(ui::bit(52)|ui::LoadingMask))&&!out.choice;
+    for(auto& p:s.policies)if(p.behavior&&*p.behavior==2)out.skippable=false;
+#ifdef MUTANT_CUTGAME_POLICY
+    out.skippable=true;
+#endif
+    previous_=out;loading_=false;return out;
+}
+bool MenuHook::valid(const Memory& m) const {
+    uint64_t vt=0;return object_&&m.read(object_,&vt,8)&&vt==copy();
+}
+bool MenuHook::install(const Memory& m,uint64_t obj,uint64_t vt,uint64_t update,uint64_t destroy,uint64_t thunk,uint64_t dying){
+    if(object_){if(object_==obj)return valid(m);if(!restore(m))return false;}
+    uint64_t seen=0;if(!obj||!m.read(obj,&seen,8))return false;
+#ifndef MUTANT_CUTGAME_VTABLE
+    if(seen!=vt)return false;
+#endif
+    if(vt<8||!m.read(vt-8,table_.data(),sizeof table_)||table_[Update+1]!=update||table_[Destroy+1]!=destroy)return false;
+    for(size_t i=1;i<table_.size();++i)if(!m.executable(table_[i],1))return false;
+    vtable_=vt;object_=obj;
+    // Preserve native entries separately: copy lives in this object, originals needed by both thunks.
+    originalUpdate_=table_[Update+1];originalDestroy_=table_[Destroy+1];
+    table_[Update+1]=thunk;table_[Destroy+1]=dying;
+    auto address=copy();if(!m.write(obj,&address,8)){object_=0;return false;}return true;
+}
+bool MenuHook::restore(const Memory& m){
+    if(!object_)return true;
+    uint64_t seen=0;const bool read=m.read(object_,&seen,8);
+    // Never restore through another owner's vtable, an already freed allocation, or a reconstructed object.
+    bool ok=true;
+#ifndef MUTANT_CUTGAME_RESTORE
+    if(read&&seen==copy())ok=m.write(object_,&vtable_,8);
+#endif
+    if(ok)object_=0;
+    return ok;
+}
+void MenuHook::died(const Memory& m){restore(m);object_=0;}
+bool MenuHook::request(const Memory& m,uint64_t skip,uint64_t klass,bool allow,bool held,const std::function<void()>& vote){
+#ifndef MUTANT_CUTGAME_REENTRANT
+    if(busy_)return true;
+#endif
+    struct Busy{bool& b;Busy(bool& x):b(x){b=true;}~Busy(){b=false;}} guard(busy_);
+    if(!valid(m))return false;
+    uint64_t vt=0;uint8_t bits=0;if(!skip||!m.read(skip,&vt,8)||vt!=klass||!m.read(skip+0x20,&bits,1))return false;
+#ifdef MUTANT_CUTGAME_ALLOWED
+    allow=false;held=false;
+#endif
+    if(!(bits&2)||allow||held)return true;
+    uint8_t cleared=uint8_t(bits&~2u);
+#ifdef MUTANT_CUTGAME_BITS
+    cleared=0;
+#endif
+#ifndef MUTANT_CUTGAME_REQUEST
+    if(!m.write(skip+0x20,&cleared,1))return false;
+#endif
+    vote();return true;
+}
+bool MenuHook::dispatch(const std::function<bool()>& filter,const std::function<void()>& original){
+    bool ok=true;const bool nested=dispatching_;
+    struct Leave{bool& b;bool nested;~Leave(){if(!nested)b=false;}} leave{dispatching_,nested};
+    if(!nested){dispatching_=true;try{ok=filter();}catch(...){ok=false;}}
+#ifndef MUTANT_CUTGAME_ORIGINAL
+    original();
+#endif
+    return ok;
+}
+bool Trigger::ask(const Scene& s){
+    if(!safe(s))return false;
+    if(id_!=s.id||occurrence_!=s.occurrence){reset();id_=s.id;occurrence_=s.occurrence;}
+    if(pending_)return true;
+    if(attempts_>=2)return false;
+    pending_=true;return true;
+}
+void Trigger::tick(const Scene& s,uint64_t now,const Ops& ops){
+    constexpr unsigned limit=
+#ifdef MUTANT_CUTGAME_TRIGGER_TRIES
+        4;
+#else
+        2;
+#endif
+    if(!pending_)return;
+#ifndef MUTANT_CUTGAME_TRIGGER_ID
+    if(s.id!=id_||s.occurrence!=occurrence_){reset();return;}
+#endif
+#ifndef MUTANT_CUTGAME_TRIGGER_GATE
+    if(!safe(s)){pending_=false;return;}
+#endif
+    if(queued_){if(now>=at_&&now-at_>=SkipAckMs){pending_=false;waiting_=false;queued_=false;}return;}
+    if(waiting_&&now>=at_&&now-at_>=SkipAckMs){waiting_=false;if(attempts_>=limit){pending_=false;return;}}
+    if(!waiting_){
+        if(attempts_>=limit){pending_=false;return;}
+        ++attempts_;at_=now;waiting_=true;
+        // Even if the page is already present, dispatch on the next callback after validating it again.
+        if(!s.pageReady&&(!ops.open||!ops.open())){waiting_=false;if(attempts_>=limit)pending_=false;}
+        return;
+    }
+    if(s.pageReady){if(ops.skip&&ops.skip()){queued_=true;at_=now;}else{waiting_=false;if(attempts_>=limit)pending_=false;}}
+}
+}

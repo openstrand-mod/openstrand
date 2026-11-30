@@ -29,6 +29,7 @@ names += ['bossfront.h', 'bossfront.cpp', 'bossplace.h', 'bossplace.cpp']
 names += ['runtime.h', 'mod_runtime_spawn.cpp', 'mod_runtime_registry.cpp', 'mod_runtime_presence.cpp', 'mod_runtime_social.cpp', 'mod_runtime_interface.cpp', 'mod_runtime_events.cpp', 'mod_runtime_replay.cpp', 'mod_runtime_network.cpp', 'mod_runtime_tick.cpp', 'tarstructs_glue.inc']
 names += ['cargo_snapshot.h', 'cargo_snapshot.cpp']
 names += ['cutscene.h', 'cutscene.cpp']
+names += ['cutscene_game.h', 'cutscene_game.cpp', 'cutscene_native.cpp', 'mod_runtime_cutscene.cpp']
 for name in names:
     b = (root/name).read_bytes()
     h.update(name.encode()+b'\0'+len(b).to_bytes(8, 'little')+b)

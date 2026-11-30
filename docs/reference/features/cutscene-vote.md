@@ -6,13 +6,14 @@ the repository root; a file name without a folder is in `mod/`. Configuration ke
 [configuration.md](../configuration.md). Server rules: [server-rules.md](../../hosting/server-rules.md). Status:
 [STATUS.md](../../../STATUS.md).
 
-Status: In development. The planner and the server event are built and tested without the game. The game side (how a
-cutscene is identified, entered, left and skipped) is not connected yet.
+Status: In development. The planner, server event and game-thread adapter are connected. The adapter has game-free
+tests; native interception and coordinated skipping have not been verified in the game.
 
 - [Rules](#rules)
 - [Who is in the group](#who-is-in-the-group)
 - [Guarantees](#guarantees)
 - [The planner](#the-planner)
+- [Game adapter](#game-adapter)
 - [The server event](#the-server-event)
 - [Ready phase](#ready-phase)
 - [Limits](#limits)
@@ -59,7 +60,7 @@ Each guarantee has a test and a mutant ([Tests](#tests)).
 |---|---|
 | Holding skip for 3 s | The glue reports the held input separately; after 3 s the game's skip is triggered for this player alone, under every rule. He leaves without a vote. |
 | Lost server connection | When the glue says the connection is lost, or nothing was heard for 15 s, the rule is `each`: the game's own skip works. |
-| Refused skip | A decided skip that the game refuses (or that does not end the cutscene within 4 s) is tried at most twice more; then the player's own skip works and the log says so. |
+| Refused skip | The planner permits three requests; the game adapter caps native attempts at two per occurrence. After failure the player's own skip works. |
 | Vote expiry | After `cutscene_vote_seconds` the vote runs out; the player's own skip works. |
 | Cutscene end | Leaving the cutscene clears its votes; seeing it again starts a new generation and counts nobody from the earlier viewing. |
 | Alone | A player with nobody else in the group has his own skip at once. |
@@ -86,6 +87,41 @@ Each guarantee has a test and a mutant ([Tests](#tests)).
 `Step::allowLocalSkip` tells the glue what to do with the player's skip input: when true the game's own skip acts;
 when false the press is a call to `vote`.
 
+## Game adapter
+
+`cutscene_game.*`, `cutscene_native.cpp` and `mod_runtime_cutscene.cpp` connect the planner to the serialized game
+callbacks. The player default is `each`; without group play this default does no adapter sampling or network work.
+The server rule uses the existing policy reader, and cutscene events use the existing event courier.
+
+- Movies use the resource UUID read from GameMovie. A movie without a readable UUID leaves native input alone.
+- A universal scene/player root listing playing real-time sequences is unproven. Real-time and acting segments use
+  `story-order-segment-fallback`: a deterministic hash of the last observed main/sub order state change, the segment
+  ordinal since gameplay and the kind. Before any observed order change the order hash is zero. Matching assumes
+  both players observed the same story changes and segment boundaries; this is weaker than resource identity.
+- A dedicated bit in the 62-bit wire key separates fallback identities from UUID identities. Every load, kind
+  change and observed resource change starts a new segment and local occurrence. The conditional master traversal
+  can detect resource changes but is not used to assert which real-time sequence is the scene.
+- Only a non-`each` rule needing a vote installs instance-owned copies of the DemoPause and MovieMenu vtables.
+  Update slot 14 checks the skip-state class and clears exactly request bit 1 before native consumption, converting
+  the request to a vote. Every update still calls the original. The deleting destructor restores the original table
+  before the object dies. Exit, replacement, load and rule changes restore live tables too. A failed check leaves
+  native input available under `each` and logs once. No executable bytes are patched.
+- **F10** is a separate hold-to-skip input: hold it for 3 s to skip alone. It uses the same scripted-key reader as the
+  other mod keys. The transient OnSkip bit does not measure a hold.
+- The trigger checks the current identity, occurrence, scene and policy, opens DemoPause with `0x3112570`, waits
+  for DemoPause or MovieMenu, then queues the game's OnSkip (`0x327b090`). It makes at most two native attempts per
+  occurrence. It never writes the consumed byte `0x7be630a`. Credits, loads, dialogue choices and an observed
+  NotSkippable policy prevent dispatch. Native authored skip checks still apply when the policy is unknown.
+
+The planner's text uses the existing common-telop HUD API. The host bit comes from the server's acknowledgement of
+this player's cutscene event. A full event snapshot removes previously heard parties absent from it. Nearby-roster
+departures do not prove disconnection: the relay also removes a player whose pose is hidden by a cutscene. Explicit
+cutscene leaves and the planner's timeout cover those departures.
+
+The existing `puppet.ui` command gate accepts `cutvote state <stamp>` and `cutvote skip <stamp>`, with a trailing
+newline. State reports identity source, id, occurrence, skippability, local-skip permission and native attempt count.
+Skip asks the same trigger directly for a one-game test; it does not create a group vote.
+
 ## The server event
 
 Kind `cutscene` of [world events](../server-api.md#world-events). The mod says its state when it changes, twice more
@@ -103,8 +139,9 @@ does not use it unless the glue asks.
 
 ## Limits
 
-- Unknown: how the game identifies, starts, ends and skips a cutscene, and whether a skip can be triggered from
-  outside the game's own input. The glue has to provide those facts.
+- Unknown: native adapter behavior across movie/menu reconstruction, special scenes and different player histories,
+  the HUD's visibility during playback, and a universal real-time sequence root. A simultaneous-start barrier is
+  not connected; `cutscene_together` remains a planner setting.
 - The server cannot tell a forged state from a true one beyond one vote per player: a player who says a decision for a
   cutscene before others enter can make a later joiner with the same rule skip.
 - Players with different rules each count for themselves.
@@ -112,6 +149,9 @@ does not use it unless the glue asks.
 
 ## Tests
 
+- `cutscene_game_test.cpp`: fallback identity, resource/load segmentation, fake-memory vtable ownership, replacement,
+  destruction, request filtering, reentrancy, allowed/held input, and the bounded trigger with stale-occurrence,
+  loading, choice and policy checks. Run `make -C mod cutscene-game-test`; its `CUTGAME_*` mutants must fail.
 - `cutscenevote_test.cpp` (mod): every rule, every guarantee, joins, leaves, late joiners, hostile and reordered
   events, a server restart, and a simulator of two and three games over a lossy, reordering link. Run
   `make -C mod cutscenevote-test`; its mutants (`CUTSCENE_*`) must fail.

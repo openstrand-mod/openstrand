@@ -7485,9 +7485,27 @@ whether the case shows in its shared locker (`M+0x50` entries, and the locker's 
 
 ## Cutscenes
 
-Engineering reference for `cutscene.h` and `cutscene.cpp`, a read-only sampler of the pinned build. Evidence is static:
-the reflected type atlas and disassembly/decompilation of the functions below. No game calls or additional hooks are
-used. Runtime reads use the executable hash checked by `openHostSampler` and guarded object readers.
+Engineering reference for the cutscene sampler and vote adapter in the pinned build. The layouts and native calls
+below come from the reflected type atlas and static code analysis. Runtime reads use the executable hash checked by
+`openHostSampler` and guarded object readers. The vote adapter is In development; its native hooks and trigger have
+not been verified in the game. See [Cutscene vote](../docs/reference/features/cutscene-vote.md#game-adapter).
+
+- **ESTABLISHED (static):** DSUIDemoPauseMenuFunction vtable `0x3e685a8` and DSUIMovieMenuFunction vtable
+  `0x3e90408` each have 17 slots. Slot 14 is `0x31023e0` / `0x3257e00`; deleting slot 1 is `0x3102690` /
+  `0x30ddfa0`. The bounded layer-manager UUID map described below contains their function objects. The adapter
+  copies each instance's table, including the MSVC RTTI word at slot -1, changes slots 14 and 1, and restores before
+  the native deleting destructor. All other entries remain native. Every copied entry must point into an executable
+  section and both replaced native entries must match. No executable bytes change.
+- **ESTABLISHED (static):** `0x3112570(demoState,mode)` opens DemoPause after the game's UI-busy check. Its
+  prefix is `48 89 5c 24 08 57 48 83 ec 20`. Native `0x35705b0` maps authored fade values 1/2 to modes 1/2,
+  otherwise mode 0. `0x327b090()` requests OnSkip; its prefix is `48 83 ec 28 e8 07 75 d9 ff`, and instruction
+  `0x327b0a0` ORs bit 1 into skip-state `+0x20`. The adapter calls these functions on the checked game thread,
+  waits for page 2 or 5 before OnSkip, and never writes `0x7be630a`.
+- **UNKNOWN:** A verified scene/player root enumerating every playing real-time Sequence. A conditional-master
+  candidate cannot establish it. The adapter labels its real-time identity `story-order-segment-fallback`; the order
+  hash starts at zero until a main/sub order change is observed. It uses kind and segment ordinal, splits on loads
+  and observed resource changes, and reserves bit 61 of the wire key so a fallback never equals a UUID key. The
+  local occurrence additionally prevents a queued native skip crossing a replay of the same resource.
 
 - **ESTABLISHED:** `puppet.ui` accepts `cutscene on <stamp>`, `cutscene off <stamp>` and `cutscene once <stamp>`, each
   ending in a newline. These use the existing command path and process stamp. Off is the default; it performs no

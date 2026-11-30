@@ -12,6 +12,7 @@ namespace mod_runtime {
         try {
             if(gameContext)sampleCutscene(mod::cutscene::Callback::Tick);
             auto clock=mod::nowUs();auto now=clock/1000;
+            if(gameContext)tickCutvote(now);
             if(core)for(auto& e:core->takeCargo(mod::bugmark::WireType))
                 if(auto mark=mod::bugmark::Decode(e))diagnostic.Bugmark(*mark);
             // Group play: the marks of the players near, passed on by the server (the sender's name as its roster gave it).
@@ -1215,6 +1216,7 @@ namespace mod_runtime {
     }
     Runtime::~Runtime() {
         running=false;if(ticker.joinable())ticker.join();if(worker.joinable())worker.join();
+        mod::cutscene::native::shutdown();
         // Debug registers of the write watch cleared on every thread and its handler removed before this module goes.
         mod::writewatch::engine::shutdown();
         // The weapon slot overflow's detours point into this module: the game's bytes go back before it unloads, then a
