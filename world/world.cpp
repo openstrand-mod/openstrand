@@ -1614,6 +1614,9 @@ Policy presetPolicy(const std::string& name){
 #ifdef MUTANT_STORY_POLICY_PRESET
     p.storyCases="on";
 #endif
+#ifdef MUTANT_CUTSCENE_PRESET
+    p.cutsceneSkip="majority";
+#endif
     if(name=="friends")return p;
     p.storySave="off";
     if(name=="solo"){p.stats="own";p.players=1;p.board="off";p.chat="off";p.map="off";p.cargo="off";p.enemies="off";p.footpaths="nobody";p.lockers="off";p.together="off";return p;}
@@ -1631,6 +1634,9 @@ void setPolicy(Policy& p,const std::string& keyValue){
 #endif
 #ifdef MUTANT_STORY_POLICY_UNKNOWN
         if(key=="story_cases"){field=value;return;}
+#endif
+#ifdef MUTANT_CUTSCENE_UNKNOWN
+        if(key=="cutscene_skip"){field=value;return;}
 #endif
         if(oneOf(value,allowed)){field=value;return;}
         std::string list;for(auto a:allowed)list+=std::string(list.empty()?"":", ")+a;bad("policy: "+key+" is one of "+list);};
@@ -1669,6 +1675,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="story_start")pick(p.storyStart,{"players","host_first","host_always","mine","ask"});
     else if(key=="story_last_case")pick(p.storyLastCase,{"players","delivered","always"});
     else if(key=="story_delivered_cargo")pick(p.storyDeliveredCargo,{"players","remove","keep"});
+    else if(key=="cutscene_skip")pick(p.cutsceneSkip,{"players","each","majority","all","host"});
     else if(key=="together")pick(p.together,{"on","off"});   // deliveries made together (together.h)
     else if(key=="rankings")pick(p.rankings,{"on","off"});
     else if(key=="map")pick(p.map,{"on","off"});
@@ -1688,7 +1695,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="player_burst")number(p.playerBurst,1,100000);
     else if(key=="new_accounts")number(p.newAccounts,0,int64_t(MaxAccounts));
     else if(key=="account_window")number(p.accountWindow,1,604800);
-    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, jobs, job_actions, job_saves, job_fallback, job_board, hostile, friendly_fire, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, story_cases, story_last_case, story_delivered_cargo, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board, contracts, rankings, player_rate, player_burst, new_accounts, account_window)");
+    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, jobs, job_actions, job_saves, job_fallback, job_board, hostile, friendly_fire, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, story_cases, story_last_case, story_delivered_cargo, cutscene_skip, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board, contracts, rankings, player_rate, player_burst, new_accounts, account_window)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
     return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
@@ -1698,7 +1705,7 @@ std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
             {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)},{"board",p.board},{"contracts",p.contracts},{"rankings",p.rankings},
              {"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_fallback",p.jobFallback},{"job_board",p.jobBoard},{"hostile",p.hostile},{"friendly_fire",p.friendlyFire},
              {"player_rate",std::to_string(p.playerRate)},{"player_burst",std::to_string(p.playerBurst)},{"new_accounts",std::to_string(p.newAccounts)},{"account_window",std::to_string(p.accountWindow)},
-             {"story_save",p.storySave},{"story_start",p.storyStart},{"story_cases",p.storyCases},{"story_last_case",p.storyLastCase},{"story_delivered_cargo",p.storyDeliveredCargo}};
+             {"story_save",p.storySave},{"story_start",p.storyStart},{"story_cases",p.storyCases},{"story_last_case",p.storyLastCase},{"story_delivered_cargo",p.storyDeliveredCargo},{"cutscene_skip",p.cutsceneSkip}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {
@@ -1790,6 +1797,10 @@ size_t World::kickLocked(Player& p){
 #endif
 #ifndef MUTANT_PINS_KICK
     pins_.forget(p.id);
+#endif
+#ifndef MUTANT_CUTSCENE_KICK
+    for(auto it=events_.begin();it!=events_.end();)if(std::get<0>(it->first)=="cutscene"&&it->second.by==p.id){it=events_.erase(it);++n;}else ++it;   // the others stop counting him
+    cutsceneSays_.erase(p.id);
 #endif
     dirty_=true;return n;
 }

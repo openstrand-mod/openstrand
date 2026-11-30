@@ -536,6 +536,17 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Special rules: Cap: 256 structures/player (`429`). Authority chosen per structure among reports `< 60 s` old:
     builder (`built==1`, lowest `party` on tie), else lowest `party`. Only authority's entry is served, never back to
     authority.
+- `cutscene`
+  - Payload: `key` (62-bit hash of the game's identity of the cutscene), `value` (state: `0` left, `1` in, `2` voted to
+    skip, `3` waiting to start, `4` skipping by decision, `5` left after a decision), `data: [generation, flags, sequence,
+    seconds in]`; `flags`: bits 0-1 kind (movie, realtime, acting), bit 2 skippable, bits 3-4 the sender's rule; the
+    server ignores a `party` and sets bit 6 (the host) when it hands the entry out
+  - Rule: `cutscene_skip` (`403` when `each`; nothing is handed out then)
+  - Expiry / persistence: 2 minutes (memory); the mod says its state again every 5 s while it is in the cutscene
+  - Special rules: One entry per `(key, player)` tagged with server `party`. A state replaces an earlier one only with a
+    higher generation, or the same generation and a higher sequence (`409` otherwise); the same again keeps it. Cap: 16
+    entries/player, a finished one (`0`, `5`) makes room (`429` otherwise); 24 says per 10 s/player (`429`). A kick
+    removes the player's entries. Entries of linked servers are not exchanged.
 - `voidout`
   - Payload: `key` (52-bit area+cm hash), `value: 1`, `place: [x,y,z]`, `data: [radius, yaw, areaFlags]`
   - Rule: `enemies`

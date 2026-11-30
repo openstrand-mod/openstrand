@@ -1,0 +1,120 @@
+# Cutscene vote
+
+How players in the same cutscene skip it together: the rules, the planner in the mod, the server's event and the
+guarantees that nobody is left waiting. Engineering reference, for contributors and server hosts. Paths are relative to
+the repository root; a file name without a folder is in `mod/`. Configuration keys:
+[configuration.md](../configuration.md). Server rules: [server-rules.md](../../hosting/server-rules.md). Status:
+[STATUS.md](../../../STATUS.md).
+
+Status: In development. The planner and the server event are built and tested without the game. The game side (how a
+cutscene is identified, entered, left and skipped) is not connected yet.
+
+- [Rules](#rules)
+- [Who is in the group](#who-is-in-the-group)
+- [Guarantees](#guarantees)
+- [The planner](#the-planner)
+- [The server event](#the-server-event)
+- [Ready phase](#ready-phase)
+- [Limits](#limits)
+- [Tests](#tests)
+
+## Rules
+
+`cutscene_skip` is the player's setting and the host's rule. The host's rule `players` (the default in every preset)
+uses each player's own setting; any other value applies to everyone.
+
+| Value | A cutscene is skipped for the whole group when |
+|---|---|
+| `each` | never by a vote: each player skips for himself, as without this feature (the player default) |
+| `majority` | more than half of the players in it voted to skip |
+| `all` | every player in it voted to skip |
+| `host` | the host voted to skip; if the host is not in it, more than half voted |
+
+- A single player in a cutscene skips at once, under every rule.
+- A vote can be taken back until the group has decided.
+- A player who leaves the cutscene, disconnects or is not heard for 45 s is taken out of the count.
+- When the required number is reached, every player in the group skips, including those who did not vote.
+- A player who enters a cutscene the group has already decided skips at once if his rule is the rule that decided it.
+  He never counts as a vote for the others.
+- `cutscene_vote_seconds` (10 to 120, default 60) is how long a vote waits. When it has run out the vote is withdrawn
+  and the player's own skip works, for him alone.
+- Players whose rule is `each` say nothing and are not counted.
+
+## Who is in the group
+
+A group is the players whose game is in the same cutscene (the 62-bit key of the game's id for it) and who entered it
+within `cutscene_window_seconds` (default 120) of each other. Consecutive entry times closer than the window form one
+group; every player computes the same group from the same events. A player in another cutscene, or in this one outside
+the window, or in an earlier viewing of it, is not in the group and his votes count for nothing. A cutscene that the
+game does not let the player skip is not voted on and is never in a group.
+
+Each player entering a cutscene gets a new generation number. An entry of an earlier generation, or an older sequence of
+the same generation, is ignored.
+
+## Guarantees
+
+Each guarantee has a test and a mutant ([Tests](#tests)).
+
+| Guarantee | What happens |
+|---|---|
+| Holding skip for 3 s | The glue reports the held input separately; after 3 s the game's skip is triggered for this player alone, under every rule. He leaves without a vote. |
+| Lost server connection | When the glue says the connection is lost, or nothing was heard for 15 s, the rule is `each`: the game's own skip works. |
+| Refused skip | A decided skip that the game refuses (or that does not end the cutscene within 4 s) is tried at most twice more; then the player's own skip works and the log says so. |
+| Vote expiry | After `cutscene_vote_seconds` the vote runs out; the player's own skip works. |
+| Cutscene end | Leaving the cutscene clears its votes; seeing it again starts a new generation and counts nobody from the earlier viewing. |
+| Alone | A player with nobody else in the group has his own skip at once. |
+| Disconnects | A player not heard for 45 s, or named gone by the glue, leaves the count. |
+
+## The planner
+
+`cutscenevote.h` is pure: no game, no I/O. The glue passes the game's facts in and applies what `Vote::step` returns.
+
+| Call | Meaning |
+|---|---|
+| `Vote::enter(id,kind,skippable,now)` | The game enters a cutscene. `id` is the 64-bit hash of the game's identity for it; `kind` is movie, realtime or acting. Entering another cutscene leaves the first. |
+| `Vote::leave(id,why,now)` | The game leaves it (ended or skipped). |
+| `Vote::vote(id,skip,now)` | The player pressed skip (true) or took his vote back (false). Ignored for a cutscene this game is not in. |
+| `Vote::holdSkip(down,now)` | The separate hold-to-skip input is down or up. Held for 3 s it skips alone. |
+| `Vote::ready(id,view,now)` | Optional: `Go` or `Wait` before a cutscene may start ([Ready phase](#ready-phase)). |
+| `Vote::hear(answer,now)` | The server's events, as read by the courier. |
+| `Vote::step(view,now)` | Returns the events to say, a skip to trigger, whether the game's own skip may act, the vote counts, the HUD text and log lines. |
+| `Vote::apply(step,ops,now)` | Sends, logs, shows and triggers; false when the game refused the skip. |
+
+`Policy::read` takes the server's rule from its policy answer (`GET .../coop/policy`, about every 10 s) and
+`Policy::settings` combines it with the player's own choices. Without a good answer for 60 s, `players` applies.
+
+`Step::allowLocalSkip` tells the glue what to do with the player's skip input: when true the game's own skip acts;
+when false the press is a call to `vote`.
+
+## The server event
+
+Kind `cutscene` of [world events](../server-api.md#world-events). The mod says its state when it changes, twice more
+within 4 s, and then every 5 s while it is in the cutscene; it says its leave for 30 s. The server keeps one entry per
+cutscene and player, sets the player's number as the party, and tells the readers which sender is the owner of the
+server (the host). Entries expire after 2 minutes, are not saved with the world and are never exchanged with linked
+servers.
+
+## Ready phase
+
+`cutscene_together` (off by default) lets the glue ask `ready(id,...)` before a cutscene may start. The answer is `Wait`
+while players near (the glue's count) have not said they are ready or in, for at most `cutscene_vote_seconds`. It
+answers `Go` at once when the setting is off, the rule is `each`, nobody is near, or the connection is lost. The mod
+does not use it unless the glue asks.
+
+## Limits
+
+- Unknown: how the game identifies, starts, ends and skips a cutscene, and whether a skip can be triggered from
+  outside the game's own input. The glue has to provide those facts.
+- The server cannot tell a forged state from a true one beyond one vote per player: a player who says a decision for a
+  cutscene before others enter can make a later joiner with the same rule skip.
+- Players with different rules each count for themselves.
+- A group never covers a player who is elsewhere, so a player who walks into the cutscene late and alone skips alone.
+
+## Tests
+
+- `cutscenevote_test.cpp` (mod): every rule, every guarantee, joins, leaves, late joiners, hostile and reordered
+  events, a server restart, and a simulator of two and three games over a lossy, reordering link. Run
+  `make -C mod cutscenevote-test`; its mutants (`CUTSCENE_*`) must fail.
+- `cutscene-config-test` (mod): the configuration keys and their mutants.
+- `world/cutscenevote_test.cpp`: validation, order, limits, expiry, the rule, the host flag, a kick and the planners on
+  the real server. Run `make -C world cutscenevote-test`; mutants are in `world/test_mutants.py`.

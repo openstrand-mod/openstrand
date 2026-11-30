@@ -77,6 +77,9 @@ int main(int argc,char** argv) {
         auto r=find(key);CHECK(r&&r->group==Group::Story&&std::string(r->what).find("Experimental story cargo")!=std::string::npos);
         CHECK(valueWords(key,"players").find("own")!=std::string::npos);
     }
+    {auto r=find("cutscene_skip");CHECK(r&&r->group==Group::Story&&std::string(r->what).find("same cutscene")!=std::string::npos);}
+    CHECK(valueWords("cutscene_skip","players").find("own")!=std::string::npos&&valueWords("cutscene_skip","host").find("host decides")!=std::string::npos);
+    CHECK(valueWords("cutscene_skip","majority").find("more than half")!=std::string::npos&&valueWords("cutscene_skip","all").find("every player")!=std::string::npos);
     CHECK(valueWords("story_cases","on").find("without a local")!=std::string::npos);
     CHECK(find("story_save")&&find("story_save")->group==Group::Story&&valueWords("story_save","off").find("kept")!=std::string::npos);
     CHECK(find("story_start")&&find("story_start")->group==Group::Story&&valueWords("story_start","players").find("own")!=std::string::npos);
