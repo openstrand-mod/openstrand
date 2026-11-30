@@ -17,7 +17,7 @@ Answer parse(const std::string& text){
         a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(t.groupEventsWaitMinMs),int64_t(t.groupEventsWaitMaxMs)));
         for(auto& e:d.get("events").items()){
             Event v;v.kind=e.get("kind").string();
-            if((v.kind!="mule"&&v.kind!="camp"&&v.kind!="gazer"&&v.kind!="level"&&v.kind!="rain"&&v.kind!="order"&&v.kind!="unit"&&v.kind!="casehold"&&v.kind!="supply"&&v.kind!="voidout"&&v.kind!="wear"&&v.kind!="cutscene")||!e.get("key").isInt()||!e.get("value").isInt())continue;
+            if((v.kind!="mule"&&v.kind!="camp"&&v.kind!="gazer"&&v.kind!="level"&&v.kind!="rain"&&v.kind!="order"&&v.kind!="unit"&&v.kind!="casehold"&&v.kind!="caseready"&&v.kind!="supply"&&v.kind!="voidout"&&v.kind!="wear"&&v.kind!="cutscene")||!e.get("key").isInt()||!e.get("value").isInt())continue;
             v.key=e.get("key").integer();v.value=e.get("value").integer();
             if(v.kind=="supply"){   // groupsupply.h: whose (party) and twelve counts
                 if(!e.get("party").isInt()||e.get("party").integer()<=0)continue;
@@ -29,7 +29,7 @@ Answer parse(const std::string& text){
                 v.party=e.get("party").integer();const double d=e.get("data").items()[0].real(std::nan("")),b=e.get("data").items()[1].real(std::nan(""));
                 if(!std::isfinite(d)||d<0||(b!=0&&b!=1))continue;
                 v.data={d,b};}
-            if(v.kind=="order"||v.kind=="unit"||v.kind=="casehold"||v.kind=="voidout"||v.kind=="cutscene"){   // cutscene: cutscenevote.h
+            if(v.kind=="order"||v.kind=="unit"||v.kind=="casehold"||v.kind=="caseready"||v.kind=="voidout"||v.kind=="cutscene"){   // cutscene: cutscenevote.h
                 if(v.kind!="voidout"&&(!e.get("party").isInt()||e.get("party").integer()<=0))continue;
                 v.name=e.get("name").string();v.party=e.get("party").integer();v.age=std::max<int64_t>(0,e.get("age").integer());
                 bool fine=true;
@@ -37,6 +37,7 @@ Answer parse(const std::string& text){
                 numbers("place",v.place);numbers("data",v.data);
                 v.stamp=uint64_t(std::max<int64_t>(0,e.get("stamp").integer()));v.own=e.get("own").boolean();
                 if(!fine||(!v.place.empty()&&v.place.size()!=3)||v.data.size()>(v.kind=="casehold"?6u:v.kind=="cutscene"?4u:v.kind=="unit"&&world::storycases::reserved(v.party)?7u:3u)||(v.kind=="cutscene"&&v.data.size()!=4))continue;}
+            if(v.kind=="caseready"&&(v.key<1||uint64_t(v.key)>0xffffffffull||v.value<0||v.value>2||!v.place.empty()||!v.data.empty()))continue;
             a.events.push_back(v);}
         a.read=true;
     }catch(const std::exception&){a=Answer{};}
@@ -44,7 +45,7 @@ Answer parse(const std::string& text){
 }
 int64_t levelKey(const std::string& online){uint64_t h=1469598103934665603ull;for(unsigned char c:online){h^=c;h*=1099511628211ull;}return int64_t(h&((uint64_t(1)<<52)-1));}
 std::string body(const Event& e){json::Value v=json::Value::object();v.set("kind",e.kind);v.set("key",e.key);v.set("value",e.value);
-    if(e.kind=="casehold"&&e.serial)v.set("serial",int64_t(e.serial));
+    if((e.kind=="casehold"||e.kind=="caseready")&&e.serial)v.set("serial",int64_t(e.serial));
     if(e.kind=="supply"){json::Value a=json::Value::array();for(double x:e.data)a.push(int64_t(x));v.set("data",a);}   // the server sets the party
     if(e.party||e.kind=="voidout"||e.kind=="wear"||e.kind=="cutscene"){if(e.party&&e.kind!="cutscene")v.set("party",e.party);   // the server sets a cutscene entry's party
         auto numbers=[&](const char* k,const std::vector<double>& in){if(in.empty())return;json::Value a=json::Value::array();for(double x:in)a.push(std::floor(x)==x&&std::fabs(x)<9e15?json::Value(int64_t(x)):json::Value(x));v.set(k,a);};
@@ -56,6 +57,13 @@ uint64_t delayAfter(const Answer& a,unsigned& failures){
     failures=std::min(failures+1,6u);return std::min<uint64_t>(t.groupEventsFailWaitMs<<(failures-1),t.groupEventsWaitMaxMs);
 }
 bool Refusals::log(const Event& e,int status){
+    if(e.kind=="caseready"){
+#ifndef MUTANT_STORY_FINISH_REFUSAL
+        if(status>=400&&status<500)return held_.insert(-e.key).second;
+#endif
+        if(status==200)held_.erase(-e.key);
+        return status!=200;
+    }
     if(e.kind!="casehold")return status!=200;
 #ifndef MUTANT_CASEHOLD_CONFLICT_LOG
     if(status==409)return held_.insert(e.key).second;
@@ -72,15 +80,24 @@ void Courier::send(std::vector<Event> events){
 }
 std::vector<Answer> Courier::reads(){std::lock_guard<std::mutex> g(lock_);std::vector<Answer> out;out.swap(reads_);return out;}
 void Courier::run(){
-    Refusals refusals;unsigned failures=0;std::string since;bool told=false;auto next=std::chrono::steady_clock::now();
+    Refusals refusals;unsigned failures=0;std::string since;bool told=false,readyRefused=false;auto next=std::chrono::steady_clock::now();
     std::unique_lock<std::mutex> g(lock_);
     while(!stop_){
         while(!out_.empty()&&!stop_){
-            Event e=out_.front();out_.pop_front();g.unlock();
+            Event e=out_.front();out_.pop_front();if(readyRefused&&e.kind=="caseready")continue;g.unlock();
             Result r;try{r=post_(body(e));}catch(const std::exception&){r=Result{};}
             sent_.fetch_add(1,std::memory_order_relaxed);
             if(refusals.log(e,r.status))log_("ENEMYSRV "+e.kind+" refused: status "+std::to_string(r.status)+"\n");
-            g.lock();}
+            g.lock();
+            const bool unsupported=r.status==400||r.status==404||r.status==405||r.status==501;
+            bool policyRefused=false;
+#ifdef MUTANT_STORY_FINISH_POLICY_REFUSAL
+            policyRefused=r.status==403;
+#endif
+            if(e.kind=="caseready"&&(unsupported||policyRefused)){
+                readyRefused=true;Answer a;a.readyRefused=true;reads_.push_back(a);
+            }
+        }
         if(stop_)break;
         if(std::chrono::steady_clock::now()>=next){
             g.unlock();

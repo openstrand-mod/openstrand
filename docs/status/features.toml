@@ -1826,12 +1826,12 @@ name = "Story cases split between players"
 pillar = "story"
 variant = ["shared"]
 area = "orders"
-keys = ["share_story_cases"]
+keys = ["share_story_cases", "story_finish"]
 status = "In development"
 verified = "partly 2026-12-01"
 record = "docs/VERIFICATION.md#shared-story-cases"
 next = "live-test"
-task = "Try the early finish and idle player with destination arrivals and the choices with three games; then run split main and sub deliveries with cases picked up by three players and on orders other than 1 and 5, then disconnect a holder over a real network, join late and load an older save; check recovery and each player's terminal story sequence."
+task = "Verify the together finish style in the game, including six-of-six and early Min 1, readiness, lease expiry, old-server fallback and rule changes. Try the early finish and idle player with destination arrivals and the choices with three games; then run split main and sub deliveries with cases picked up by three players and on orders other than 1 and 5, then disconnect a holder over a real network, join late and load an older save; check recovery and each player's terminal story sequence."
 test = "Setup: players on one group server with group_orders and share_story_cases enabled, each with the same main or sub order under way. Do: carry different cases, put one down, hand in a partial load, disconnect a holder, then finish at each terminal. Expect: carried copies stay, missing copies return, story rows stay open until their own terminal takes the carried and nearby cases, including friends' arrivals, and each player finishes with the game's story."
 needs = "two-pcs"
 

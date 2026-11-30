@@ -360,7 +360,7 @@ namespace mod_runtime {
             if(auto at=serverAt())storyPolicyRead=std::async(std::launch::async,[a=*at]{
                 return mod::strand::get(a.address,a.port,a.base+"/coop/policy",std::string(),mod::strand::ConnectMs);});
         }
-        auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,config.storyLastCase,config.storyDeliveredCargo,now,config.storyTakeCases);
+        auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,config.storyLastCase,config.storyDeliveredCargo,now,config.storyTakeCases,config.storyFinish);
         if(storyPolicy.noticeOrders(settings)){note("STORYCASES server requested sharing; group_orders is off, story sharing unavailable\n");}
         if(settings.sharing)groupCourier();
         auto anchor=anchorNow();
@@ -376,7 +376,7 @@ namespace mod_runtime {
             }catch(const std::exception&){return;}   // account discovery is retried after a save tree appears
         }
         mod::storycases::View v;v.connected=config.group&&crowd&&crowd->client().online();v.sharing=settings.sharing&&storyCasesOn&&!config.strandToken.empty();
-        v.takeCases=settings.takeCases;v.lastCase=settings.lastCase;v.deliveredCargo=settings.deliveredCargo;
+        v.finish=settings.finish;v.takeCases=settings.takeCases;v.lastCase=settings.lastCase;v.deliveredCargo=settings.deliveredCargo;
         v.gated=!cache.available||cache.gated||!anchor.entity;v.event=inEvent;v.loading=worldGoing().second;
         v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
         v.units=mod::orders::readUnits(*sampler,sampler->base);

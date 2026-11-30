@@ -1,6 +1,6 @@
 #pragma once
 // Story case parties occupy a separate range from grouporders' random 52-bit parties. No story lifecycle request
-// belongs to this protocol: only unit hand-ins and renewable case holds, scoped to the same static mission id.
+// belongs to this protocol: only unit hand-ins, renewable case holds and per-player readiness, scoped to the same static mission id.
 #include <cstdint>
 namespace world::storycases {
 constexpr int64_t PartyBase=int64_t(1)<<52;

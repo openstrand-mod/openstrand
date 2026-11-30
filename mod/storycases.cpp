@@ -9,15 +9,16 @@ void Policy::read(const std::string& body,uint64_t now){
 #endif
     // A lost or malformed answer keeps the last good one until it is stale (PolicyAgeMs): one dropped reply must not switch sharing off and
     // on again. A readable answer without a rule (an older server) means players.
-    std::string take="players",cases="players",last="players",delivered="players";
+    std::string finish="players",take="players",cases="players",last="players",delivered="players";
     try{
         auto d=json::parse(body);
         if(!d.get("format").isInt()||d.get("format").integer()!=1||!d.get("settings").isArray())throw std::runtime_error("not a policy");
         std::set<std::string> seen;
         for(auto& s:d.get("settings").items()){
             const auto key=s.get("key").string(),value=s.get("value").string();
-            if(key!="story_take_cases"&&key!="story_cases"&&key!="story_last_case"&&key!="story_delivered_cargo")continue;
+            if(key!="story_finish"&&key!="story_take_cases"&&key!="story_cases"&&key!="story_last_case"&&key!="story_delivered_cargo")continue;
             if(!seen.insert(key).second)throw std::runtime_error("duplicate story rule");
+            if(key=="story_finish"&&(value=="players"||value=="each"||value=="together"))finish=value;
             if(key=="story_cases"&&(value=="players"||value=="off"||value=="on"))cases=value;
             if(key=="story_take_cases"&&(value=="players"||value=="keep"||value=="share"))take=value;
             if(key=="story_last_case"&&(value=="players"||value=="delivered"||value=="always"))last=value;
@@ -32,7 +33,7 @@ void Policy::read(const std::string& body,uint64_t now){
 #endif
         return;
     }
-    take_=take;cases_=cases;last_=last;delivered_=delivered;at_=now;read_=true;
+    finish_=finish;take_=take;cases_=cases;last_=last;delivered_=delivered;at_=now;read_=true;
 }
 bool Policy::noticeOrders(const Settings& s){
     if(!s.needsOrders)return false;
@@ -41,13 +42,17 @@ bool Policy::noticeOrders(const Settings& s){
 #endif
     ordersTold_=true;return true;
 }
-Settings Policy::settings(bool own,bool groupOrders,const std::string& last,const std::string& delivered,uint64_t now,const std::string& take) const {
+Settings Policy::settings(bool own,bool groupOrders,const std::string& last,const std::string& delivered,uint64_t now,const std::string& take,const std::string& finish) const {
     bool fresh=read_&&now>=at_&&now-at_<=PolicyAgeMs;
 #ifdef MUTANT_STORY_POLICY_AGE
     fresh=read_;
 #endif
     const auto cases=fresh?cases_:"players",lastCase=fresh?last_:"players",deliveredCargo=fresh?delivered_:"players";
-    Settings s;s.sharing=cases=="players"?own:cases=="on";s.needsOrders=cases=="on"&&!groupOrders;
+    Settings s;s.finish=fresh&&finish_!="players"?finish_:finish;
+#ifdef MUTANT_STORY_FINISH_POLICY
+    s.finish=finish;
+#endif
+    s.sharing=cases=="players"?own:cases=="on";s.needsOrders=cases=="on"&&!groupOrders;
 #ifndef MUTANT_STORY_POLICY_ORDERS
     s.sharing=s.sharing&&groupOrders;
 #endif
@@ -106,15 +111,26 @@ orderload::Case from(const groupevents::Event& e){
 }
 }
 void Share::hear(const groupevents::Answer& a,uint64_t now){
+    if(a.readyRefused)readyRefused_=true;
     if(!a.read)return;
     const auto split=a.version.rfind('-');const std::string epoch=a.version.substr(0,split);
     if(epoch!=epoch_){
         if(oldEpochs_.count(epoch))return;
         if(!epoch_.empty())oldEpochs_.insert(epoch_);
         if(!epoch_.empty()){orderStates_.clear();takenAt_.clear();takeNew_.clear();takeBefore_.clear();porterBefore_.clear();takenGated_.clear();porterSeen_=false;}
-        epoch_=epoch;holds_.clear();heard_.clear();revisions_.clear();
+        epoch_=epoch;ready_.clear();readySaid_.clear();holds_.clear();heard_.clear();revisions_.clear();
     }
     for(auto& e:a.events){
+        if(e.kind=="caseready"){
+            if(e.key<1||uint64_t(e.key)>0xffffffffull||e.party<1||e.value<0||e.value>2||!e.data.empty()||!e.place.empty())continue;
+            const auto k=std::make_pair(uint64_t(e.key),e.party);auto old=ready_.find(k);
+#ifndef MUTANT_STORY_FINISH_REORDER
+            if(old!=ready_.end()&&old->second.e.stamp>=e.stamp)continue;
+#endif
+            const uint64_t ago=uint64_t(std::max<int64_t>(0,e.age))*1000;
+            ready_[k]={e,now+(ago<HoldMs?HoldMs-ago:0)};continue;
+        }
+
         if(!world::storycases::valid(e.party,e.key)||(e.kind!="casehold"&&e.kind!="unit"))continue;
         if(e.kind=="casehold"&&(!payload(e)||(e.value!=0&&e.value!=1)))continue;
         if(e.kind=="unit"&&!unitPayload(e))continue;
@@ -144,12 +160,17 @@ void Share::hear(const groupevents::Answer& a,uint64_t now){
 Step Share::step(const View& v,uint64_t now){
     Step out;
     serial_=std::max(serial_,now*1024);
+    if(readyRefused_&&!refusalTold_){refusalTold_=true;out.log.push_back("STORYCASES finish announcements refused; using each for this session");}
 #ifndef MUTANT_STORYCASES_LOADING
     const bool loading=v.loading;
 #else
     const bool loading=false;
 #endif
-    if(loading){seen_.clear();active_.clear();
+    if(loading){
+#ifndef MUTANT_STORY_FINISH_LOAD
+        together_.clear();
+#endif
+        goals_.clear();readyTold_.clear();seen_.clear();active_.clear();
 #ifndef MUTANT_STORY_TAKE_LOAD
         orderStates_.clear();takenAt_.clear();takeBefore_.clear();takeNew_.clear();porterBefore_.clear();takenGated_.clear();porterSeen_=false;
 #endif
@@ -227,7 +248,6 @@ Step Share::step(const View& v,uint64_t now){
 #ifndef MUTANT_STORYCASES_FINAL
     for(auto& o:v.orders)if(orders::story(o)&&o.result==orders::Completed&&active_.count(o.id))observe.insert(o.id);
 #endif
-    active_=missions;
     std::map<uint64_t,uint16_t> next;
     bool rollback=false;
     for(auto& u:v.units)if(observe.count(u.mission)){
@@ -251,6 +271,7 @@ Step Share::step(const View& v,uint64_t now){
             said_[k]=e;out.say.push_back(e);
         }
     }
+    active_=missions;
     seen_.swap(next);
     const bool heartbeat=now>=nextSay_;if(heartbeat)nextSay_=now+HeartbeatMs;
     if(v.sharing&&heartbeat)for(auto& [k,e]:said_){
@@ -258,6 +279,64 @@ Step Share::step(const View& v,uint64_t now){
         if(!observe.count(world::storycases::mission(k)))continue;
 #endif
         if(std::none_of(out.say.begin(),out.say.end(),[&](const auto& sent){return sent.key==e.key&&sent.kind=="unit";}))out.say.push_back(e);
+    }
+    // Every sharing player announces, including one using each: friends may have chosen together.
+    for(auto& [m,p]:v.goals)if(place(p))goals_[m]=p;
+    std::map<uint64_t,int> announcing;
+    if(v.sharing&&connected&&!loading)for(auto m:missions){
+        const bool here=v.porter&&goals_.count(m)&&near(*v.porter,goals_.at(m));
+        announcing[m]=here?2:1;
+    }
+    if(!readyRefused_){
+        auto announce=[&](uint64_t m,int value){groupevents::Event e{"caseready",int64_t(m),value};e.serial=++serial_;out.say.push_back(e);};
+#ifndef MUTANT_STORY_FINISH_ANNOUNCE
+        for(auto& [m,value]:announcing)if(heartbeat||!readySaid_.count(m)||readySaid_.at(m)!=value)announce(m,value);
+#endif
+#ifndef MUTANT_STORY_FINISH_WITHDRAW
+        for(auto& [m,value]:readySaid_)if(!announcing.count(m))announce(m,0);
+#endif
+    }
+    readySaid_=announcing;
+    std::set<uint64_t> waitingTogether;
+#ifndef MUTANT_STORY_FINISH_END
+    if(!loading)for(auto& o:v.orders)if(o.state!=orders::Progress)together_.erase(o.id);
+#else
+    for(auto it=together_.begin();it!=together_.end();)if(!loading&&!missions.count(*it))it=together_.erase(it);else ++it;
+#endif
+    for(auto m:missions){
+        unsigned n=1,r=announcing.count(m)&&announcing.at(m)==2?1:0;
+        for(auto& [k,peer]:ready_)if(k.first==m&&
+#ifndef MUTANT_STORY_FINISH_OWN
+            !peer.e.own&&
+#endif
+            peer.e.value&&
+#ifndef MUTANT_STORY_FINISH_LEASE
+            now<peer.expires&&
+#endif
+            true){++n;if(peer.e.value==2)++r;}
+        if(v.sharing&&v.finish=="together"&&!readyRefused_){
+            if(
+#ifndef MUTANT_STORY_FINISH_ALONE
+                n>=2&&
+#endif
+                r==n){
+#ifndef MUTANT_STORY_FINISH_LATCH
+                if(together_.insert(m).second)out.info.push_back("Everyone is here: hand in now.");
+#endif
+            }
+            if(!together_.count(m)&&n>=2){
+#ifndef MUTANT_STORY_FINISH_WAIT
+                waitingTogether.insert(m);
+#endif
+                const auto count=std::make_pair(r,n);
+                if(r<n&&announcing.count(m)&&announcing.at(m)==2&&(!readyTold_.count(m)||readyTold_.at(m)!=count))
+                    out.info.push_back(std::to_string(r)+" of "+std::to_string(n)+" players are at the destination. Waiting for the others.");
+
+            }
+        }
+#ifndef MUTANT_STORY_FINISH_COUNTS
+        readyTold_[m]={r,n};
+#endif
     }
     std::map<uint64_t,orders::Unit> rows;
     for(auto& u:v.units)if(missions.count(u.mission)){rows[key(u.mission,u.unit)]=u;}
@@ -413,9 +492,10 @@ Step Share::step(const View& v,uint64_t now){
 #ifdef MUTANT_STORYCASES_LAST_HOLDER
         const bool destination=arrived;
 #else
-        const bool destination=arrived||(v.sharing&&v.lastCase=="always"&&atGoal);
+        const bool destination=arrived||(v.sharing&&v.lastCase=="always"&&atGoal&&!waitingTogether.count(c.tag.mission))||together_.count(c.tag.mission);
 #endif
-        if(destination)away=false;
+        const bool waiting=waitingTogether.count(c.tag.mission);
+        if(destination&&!waiting)away=false;
         if(last&&away&&waitingTold_.insert(k).second)out.log.push_back("waiting for another player to bring unit "+std::to_string(c.tag.unit));
         auto r=records.find(k);
         if(!arrived&&away&&r!=records.end()){
@@ -452,7 +532,7 @@ Step Share::step(const View& v,uint64_t now){
 #ifdef MUTANT_STORYCASES_FAR
             ready=true;
 #endif
-            if(!exists&&ready&&target){
+            if(!exists&&ready&&target&&!waiting){
                 bool waited=true;
 #ifndef MUTANT_STORYCASES_REMAKE_WAIT
                 if(made_.count(k)){auto at=missing_.emplace(k,now).first;waited=now>=at->second+TakeoverMs;}
@@ -489,6 +569,7 @@ bool Share::apply(const Step& s,const Ops& ops){
 #ifndef MUTANT_STORYCASES_JOURNAL
     if(!ops.persist||!ops.persist(dump()))return false;
 #endif
+    if(ops.info)for(auto& text:s.info)ops.info(text);
     auto waiting=s.waiting;
     for(auto n:s.remove)if(ops.remove){ops.remove(n);auto at=s.redundant.find(n);
         if(at!=s.redundant.end()
@@ -521,7 +602,7 @@ bool Share::apply(const Step& s,const Ops& ops){
     if(!s.make.empty()&&ops.persist&&!ops.persist(dump()))return false;
     return true;
 }
-void Share::reset(){orderStates_.clear();takenAt_.clear();porterBefore_.clear();takenGated_.clear();porterSeen_=false;takeBefore_.clear();takeNew_.clear();takeTold_.clear();seen_.clear();active_.clear();carried_.clear();released_.clear();settling_.clear();lost_.clear();arrivalTold_.clear();unknownTold_.clear();goalTold_.clear();waitingCount_.clear();missing_.clear();waitingTold_.clear();cargoTold_.clear();logged_.clear();nextSay_=0;}
+void Share::reset(){ready_.clear();readySaid_.clear();readyTold_.clear();goals_.clear();orderStates_.clear();takenAt_.clear();porterBefore_.clear();takenGated_.clear();porterSeen_=false;takeBefore_.clear();takeNew_.clear();takeTold_.clear();seen_.clear();active_.clear();carried_.clear();released_.clear();settling_.clear();lost_.clear();arrivalTold_.clear();unknownTold_.clear();goalTold_.clear();waitingCount_.clear();missing_.clear();waitingTold_.clear();cargoTold_.clear();logged_.clear();nextSay_=0;}
 std::string Share::dump() const {
     json::Value d=json::Value::object(),list=json::Value::array(),pending=json::Value::array(),made=json::Value::array();d.set("format",3);
     for(auto& [_,c]:remembered_)list.push(json::parse(groupevents::body(event(c,0))));
@@ -534,6 +615,11 @@ std::string Share::dump() const {
     for(auto k:arrived_)arrived.push(int64_t(k));
 #endif
     d.set("arrived",arrived);
+    json::Value together=json::Value::array();
+#ifndef MUTANT_STORY_FINISH_PERSIST
+    for(auto m:together_)together.push(int64_t(m));
+#endif
+    d.set("together",together);
     d.set("cases",list);d.set("pending",pending);d.set("made",made);return d.dump();
 }
 bool Share::load(const std::string& text){
@@ -563,6 +649,11 @@ bool Share::load(const std::string& text){
             }
             for(auto& x:d.get("made").items()){if(!x.isInt())return false;auto k=uint64_t(x.integer());if(!cases.count(k)||!made.insert(k).second)return false;}
         }
+        std::set<uint64_t> together;
+        if(d.get("together").kind()!=json::Value::Null){
+            if(!d.get("together").isArray()||d.get("together").items().size()>4096)return false;
+            for(auto& x:d.get("together").items())if(!x.isInt()||x.integer()<1||uint64_t(x.integer())>0xffffffffull||!together.insert(uint64_t(x.integer())).second)return false;
+        }
         std::set<uint64_t> arrived;
         if(format==3){
             if(!d.get("arrived").isArray()||d.get("arrived").items().size()>4096)return false;
@@ -572,7 +663,7 @@ bool Share::load(const std::string& text){
 #ifndef MUTANT_STORYCASES_PERSIST
         remembered_.swap(cases);
 #endif
-        said_.swap(pending);made_.swap(made);arrived_.swap(arrived);
+        said_.swap(pending);made_.swap(made);arrived_.swap(arrived);together_.swap(together);
         return true;
     }catch(const std::exception&){return false;}
 }

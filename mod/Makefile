@@ -740,13 +740,14 @@ cutscene-config-test: build/unit
 test: cutscene-config-test
 build/storycases-test: storycases_test.cpp storycases.cpp storycases.h ../world/storycases.h groupevents.cpp groupevents.h orders.h orderload.h ../world/json.h | build
 	$(CXX) $(FLAGS) storycases_test.cpp storycases.cpp groupevents.cpp -o $@
-STORYCASES_CONFIG_MUTANTS = CONFIG_STORY_TAKE_CASES CONFIG_STORY_LAST_CASE CONFIG_STORY_DELIVERED_CARGO CONFIG_STORY_CASE_OPTIONS
+STORYCASES_CONFIG_MUTANTS = CONFIG_STORY_FINISH CONFIG_STORY_TAKE_CASES CONFIG_STORY_LAST_CASE CONFIG_STORY_DELIVERED_CARGO CONFIG_STORY_CASE_OPTIONS
 STORY_TAKE_MUTANTS = STORY_TAKE_BLIND STORY_TAKE_GATE_BASELINE STORY_TAKE_ACCEPT STORY_TAKE_GATED_WINDOW STORY_TAKE_ALONE STORY_TAKE_RECONNECT STORY_TAKE_BASELINE STORY_TAKE_EXISTING STORY_TAKE_WINDOW STORY_TAKE_LOAD STORY_TAKE_LAST STORY_TAKE_REMOVE STORY_TAKE_OWN STORY_TAKE_EXPIRED STORY_TAKE_RELEASE STORY_TAKE_PLACE STORY_TAKE_INFO
+STORY_FINISH_MUTANTS = STORY_FINISH_END STORY_FINISH_COUNTS STORY_FINISH_LOAD STORY_FINISH_ANNOUNCE STORY_FINISH_WITHDRAW STORY_FINISH_OWN STORY_FINISH_ALONE STORY_FINISH_POLICY STORY_FINISH_REORDER STORY_FINISH_LEASE STORY_FINISH_LATCH STORY_FINISH_WAIT STORY_FINISH_PERSIST
 STORY_POLICY_MUTANTS = STORY_TAKE_POLICY STORY_POLICY_STICKY STORY_POLICY_FALLBACK STORY_POLICY_FLAP STORY_POLICY_AGE STORY_POLICY_ORDERS STORY_POLICY_OWN STORY_POLICY_OPTIONS STORY_POLICY_LOG
 .PHONY: storycases-test storycases-config-test
 storycases-test: build/storycases-test
 	./build/storycases-test
-	python3 -B mutants.py --sources "storycases_test.cpp storycases.cpp groupevents.cpp" --prefix build/mutant-storypolicy- $(STORY_POLICY_MUTANTS) $(STORY_TAKE_MUTANTS)
+	python3 -B mutants.py --sources "storycases_test.cpp storycases.cpp groupevents.cpp" --prefix build/mutant-storypolicy- $(STORY_POLICY_MUTANTS) $(STORY_TAKE_MUTANTS) $(STORY_FINISH_MUTANTS)
 storycases-config-test: build/unit
 	./build/unit
 	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS)

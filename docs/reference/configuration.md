@@ -648,7 +648,7 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 
 | `launcher.ini` key | Mod key | Written when |
 |---|---|---|
-| `share_story_cases` (0) | `share_story_cases`, with `story_take_cases`, `story_last_case` and `story_delivered_cargo` | on, with the notice token; all three choices are written then, with their values |
+| `share_story_cases` (0) | `share_story_cases`, with `story_take_cases`, `story_finish`, `story_last_case` and `story_delivered_cargo` | on, with the notice token; all four choices are written then, with their values |
 | `story_take_cases` (`keep`) | `story_take_cases` | `keep` or `share` |
 | `story_last_case` (`delivered`) | `story_last_case` | `delivered` or `always` |
 | `story_delivered_cargo` (`remove`) | `story_delivered_cargo` | `remove` or `keep` |

@@ -12,18 +12,18 @@ constexpr uint64_t HeartbeatMs=10000,HoldMs=world::storycases::HoldSeconds*1000,
 constexpr uint64_t TakeoverMs=HeartbeatMs+5000;   // a freed case waits this long for another player who carries one to claim it
 // The public policy answer is refreshed without opening the server page. Failed/old answers mean players.
 constexpr uint64_t PolicyReadMs=groupevents::FailWaitMs,PolicyAgeMs=groupevents::WaitMaxMs;
-struct Settings {bool sharing=false,needsOrders=false;std::string lastCase="delivered",deliveredCargo="remove",takeCases="keep";};
+struct Settings {bool sharing=false,needsOrders=false;std::string finish="each",lastCase="delivered",deliveredCargo="remove",takeCases="keep";};
 class Policy {
 public:
     void read(const std::string& body,uint64_t now);
     bool noticeOrders(const Settings&);   // once per session when the server asks for unavailable group orders
-    Settings settings(bool own,bool groupOrders,const std::string& last,const std::string& delivered,uint64_t now,const std::string& take="keep") const;
+    Settings settings(bool own,bool groupOrders,const std::string& last,const std::string& delivered,uint64_t now,const std::string& take="keep",const std::string& finish="each") const;
 private:
-    std::string take_="players",cases_="players",last_="players",delivered_="players";uint64_t at_=0;bool read_=false,ordersTold_=false;
+    std::string finish_="players",take_="players",cases_="players",last_="players",delivered_="players";uint64_t at_=0;bool read_=false,ordersTold_=false;
 };
 struct View {
     bool recordsKnown=true,connected=true,sharing=true,gated=false,event=false,loading=false;
-    std::string lastCase="delivered",deliveredCargo="remove",takeCases="keep";
+    std::string finish="each",lastCase="delivered",deliveredCargo="remove",takeCases="keep";
     std::vector<orders::Order> orders;
     std::vector<orders::Unit> units;
     std::vector<cargo::Record> records;
@@ -39,7 +39,7 @@ struct Step {
     std::vector<orderload::Case> make;
     std::set<uint64_t> destination;
     std::map<uint64_t,unsigned> waiting;
-    std::vector<std::string> log;
+    std::vector<std::string> log,info;
 };
 struct Ops {
     std::function<bool(const std::string&)> persist;
@@ -59,6 +59,10 @@ public:
     bool load(const std::string&);   // all-or-nothing, bounded, no I/O
     bool made(const cargo::Record& r) const {return made_.count(orders::UnitSync::key(r.mission,r.unit))!=0;}
 private:
+    struct Ready {groupevents::Event e;uint64_t expires=0;};
+    std::map<std::pair<uint64_t,int64_t>,Ready> ready_;
+    std::map<uint64_t,int> readySaid_;std::map<uint64_t,std::pair<unsigned,unsigned>> readyTold_;
+    std::map<uint64_t,Place> goals_;std::set<uint64_t> together_;bool readyRefused_=false,refusalTold_=false;
     struct Hold { groupevents::Event e; uint64_t expires=0,freed=0; };   // freed: when the release was first heard
     std::string epoch_;std::set<std::string> oldEpochs_;
     std::map<uint64_t,Hold> holds_;

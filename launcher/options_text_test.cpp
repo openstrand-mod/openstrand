@@ -113,6 +113,7 @@ int main(int argc,char** argv){
         check(o&&o->who==op::Who::Group,std::string("the story choices say the whole group must agree: ")+key);
         check(o&&o->status==op::Status::Experimental,std::string("the story choices are marked experimental: ")+key);
     }
+    {auto o=op::forIni("story_finish");check(o&&o->status==op::Status::InDevelopment&&o->who==op::Who::Group,"the finish style is in development and affects the group");}
     for(auto key:{"spectate","host_fights","join_fights","group_bosses","group_enemy_positions"}){
         auto o=op::forIni(key);check(o&&o->status==op::Status::Experimental,std::string("an experimental group option is marked: ")+key);}
     check(op::forIni("body_detail_metres")&&op::forIni("body_hide_metres"),"the far-character distances are explained");

@@ -66,6 +66,8 @@ std::vector<Rule> build() {
         {{"players","each player's own sharing setting applies"},{"off","nobody shares story cases"},{"on","everyone with group orders enabled shares, without a local sharing setting"}}));
     r.push_back(choice("story_take_cases","Cases when you take an order",G::Story,"Experimental story cargo; not yet tried in a real game. Choose whether fresh duplicates stay on the porter when taking an order.",
         {{"players","each player's own take-order setting applies"},{"keep","keep all cases when taking an order"},{"share","remove fresh carried duplicates already held by another player"}}));
+    r.push_back(choice("story_finish","Finish story orders",G::Story,"Experimental story cargo: finish independently, or wait at each player's own destination.",
+        {{"players","each player's own finish setting applies"},{"each","each player finishes independently"},{"together","wait for everyone with the order at their destinations, then hand in"}}));
     r.push_back(choice("story_last_case","Last story case",G::Story,"Experimental story cargo: when the last case comes back to you at the destination.",
         {{"players","each player's own last-case setting applies"},{"delivered","waits for a friend's hand-in, then arrives at the destination"},{"always","missing cases arrive when you reach the destination, even while friends carry them"}}));
     r.push_back(choice("story_delivered_cargo","Story cases others delivered",G::Story,"Experimental story cargo: what happens to cases you carry that another player already delivered.",

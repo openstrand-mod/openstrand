@@ -160,7 +160,7 @@ struct Policy {
     std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on",stats="everyone";
     std::string rankings="off";  // rankings on|off: the game's leaderboards (races, the firing range, ranking orders) among this server's players (rankings.h)
     std::string lockers="on";   // lockers on|off: what one player leaves in a facility's shared locker is there for the others (lockers.h)
-    std::string storyTakeCases="players",storyCases="players",storyLastCase="players",storyDeliveredCargo="players";   // experimental story cargo; players keep their own settings
+    std::string storyFinish="players",storyTakeCases="players",storyCases="players",storyLastCase="players",storyDeliveredCargo="players";   // experimental story cargo; players keep their own settings
     std::string storySave="on",storyStart="players"; // Friends trusts its invitees; public and solo keep story saves off
     std::string cutsceneSkip="players";   // cutscene_skip players|each|majority|all|host: how a cutscene is skipped by the players in it (cutscenevote.h)
     std::string together="on";   // deliveries made together (together.h): off in the solo preset
@@ -508,7 +508,7 @@ private:
     std::map<std::string,LinkedEvents> linkedEvents_; // isolated by configured link, never re-exported or saved
     void appendLinkedEvents(json::Value& list,const std::string& player,uint64_t after,bool full,int64_t now) const;
     bool linkedParty(const EventKey&,int64_t now) const;
-    static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit"||kind=="casehold";}
+    static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit"||kind=="casehold"||kind=="caseready";}
     std::map<std::string,std::deque<int64_t>> cutsceneSays_;   // per player: when he said a cutscene state (a flood limit)
     // A boss replay started and a replay boss's life last five minutes (a replay is joined from the private room soon
     // after it starts; a fight's life is said again while it runs).

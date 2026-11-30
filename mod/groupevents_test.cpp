@@ -2,6 +2,7 @@
 // and the courier's order (messages first, then reads since the last version).
 #include "groupevents.h"
 #include <chrono>
+#include <algorithm>
 #include <cstdio>
 #include <thread>
 using namespace mod::groupevents;
@@ -14,6 +15,10 @@ int main(){
      CHECK(!r.log(a,200)&&r.log(a,409)&&!r.log(b,409));
      a.kind="unit";CHECK(r.log(a,409)&&r.log(a,409)&&!r.log(a,200));}
 
+    {Refusals r;Event e{"caseready",10,2};CHECK(r.log(e,400)&&!r.log(e,400));CHECK(!r.log(e,200)&&r.log(e,409)&&!r.log(e,409));}
+    {auto a=parse(R"({"format":1,"version":"epoch-1","events":[{"kind":"caseready","key":10,"value":2,"party":123,"stamp":44,"age":12,"own":true}]})");
+     CHECK(a.read&&a.events.size()==1&&a.events[0].stamp==44&&a.events[0].own&&a.events[0].age==12);
+     Event e{"caseready",10,2};e.serial=5;CHECK(body(e)==R"({"kind":"caseready","key":10,"value":2,"serial":5})");}
     auto a=parse(R"({"format":1,"on":true,"version":"e-4","full":false,"wait_ms":2000,"events":[
         {"kind":"mule","key":4503599627370495,"value":0},{"kind":"camp","key":7,"value":100},{"kind":"tank","key":1,"value":0},{"kind":"gazer","key":"x","value":1}]})");
     CHECK(a.read&&a.on&&!a.full&&a.version=="e-4"&&a.waitMs==2000&&a.events.size()==2);
@@ -39,6 +44,20 @@ int main(){
     {auto w=parse(R"({"format":1,"version":"v","events":[{"kind":"wear","key":9,"value":0,"party":4,"data":[512.5,1]},{"kind":"wear","key":9,"value":0,"party":4,"data":[5]},{"kind":"wear","key":9,"value":0,"data":[5,0]},{"kind":"wear","key":9,"value":0,"party":4,"data":[5,2]},{"kind":"wear","key":9,"value":0,"party":4,"data":[-1,0]}]})");
      CHECK(w.events.size()==1&&w.events[0].party==4&&w.events[0].data==(std::vector<double>{512.5,1}));
      CHECK(body(Event{"wear",9,0,0,{},{512.5,0}})==R"({"kind":"wear","key":9,"value":0,"data":[512.5,0]})");}
+    {unsigned posted=0;std::mutex lock;std::vector<Answer> reads;
+     Courier c([](const std::string&){return Result{200,R"({"format":1,"version":"old-1","events":[]})"};},
+         [&](const std::string&){std::lock_guard<std::mutex> g(lock);++posted;return Result{400,{}};},[](const std::string&){});
+     c.send({Event{"caseready",10,2},Event{"caseready",10,2}});
+     std::this_thread::sleep_for(std::chrono::milliseconds(100));reads=c.reads();
+     CHECK(std::any_of(reads.begin(),reads.end(),[](auto& a){return a.readyRefused;}));
+     std::lock_guard<std::mutex> g(lock);CHECK(posted==1);}
+    // Cargo may be switched off and on while playing: its 403 is a policy answer, not an old-server verdict.
+    {unsigned posted=0;std::mutex lock;
+     Courier c([](const std::string&){return Result{200,R"({"format":1,"version":"new-1","events":[]})"};},
+         [&](const std::string&){std::lock_guard<std::mutex> g(lock);return Result{++posted==1?403:200,{}};},[](const std::string&){});
+     c.send({Event{"caseready",10,2},Event{"caseready",10,2}});std::this_thread::sleep_for(std::chrono::milliseconds(100));
+     auto reads=c.reads();CHECK(std::none_of(reads.begin(),reads.end(),[](auto& a){return a.readyRefused;}));
+     std::lock_guard<std::mutex> g(lock);CHECK(posted==2);}
     unsigned f=0;Answer bad;CHECK(delayAfter(bad,f)==FailWaitMs&&delayAfter(a,f)==2000&&f==0);
     std::vector<std::string> posted,since;std::mutex m;
     {

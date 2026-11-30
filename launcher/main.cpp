@@ -95,7 +95,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,Invite,Copy,Leave,Ready,BackUp,OpenSaves,GamePath,Port,Lan,Tailscale,Privacy,Protocol,Guide,Home,Diagnose,World,HostSave,Import,Remove,LegacyLobby,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,TestModeBox,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,StoryCases=300,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,FightsHost,FightsJoin,EnemyPos,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,HostLegacy,StoryTake};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,StoryCases=300,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,FightsHost,FightsJoin,EnemyPos,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,HostLegacy,StoryTake,StoryFinish};
 const char* PolicyNames[]={"friends","solo","public"};
 const char* CutsceneRules[]={"each","majority","all","host"};   // the order of the choices of CutsceneSkip
 HWND child(int id){return GetDlgItem(window,id);}
@@ -1671,6 +1671,7 @@ void layoutGroup(int W){
     place(HStory,X0,y,W,26);y+=34;
     int h=wrapH(260,W);place(260,X0,y,W,h);y+=h+6;
     h=optionH(StoryCases,W);place(StoryCases,X0,y,W,h);y+=h+8;
+    y+=settingsRow(272,StoryFinish,y,col,W-col,W);
     y+=settingsRow(271,StoryTake,y,col,W-col,W);
     y+=settingsRow(261,StoryLast,y,col,W-col,W);y+=settingsRow(262,StoryDelivered,y,col,W-col,W)+14;
     place(HTogether,X0,y,W,26);y+=34;
@@ -1684,7 +1685,7 @@ void layoutGroup(int W){
     h=wrapH(264,W);place(264,X0,y,W,h);y+=h+8;
     y+=settingsRow(265,BodyDetail,y,col,100,W);y+=settingsRow(266,BodyHide,y,col,100,W)+12;
     h=wrapH(267,W);place(267,X0,y,W,h);
-    bool edit=!net->lobby;for(int id:{StoryCases,StoryTake,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,EnemyPos,FightsHost,FightsJoin,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote})EnableWindow(child(id),edit);
+    bool edit=!net->lobby;for(int id:{StoryCases,StoryTake,StoryFinish,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,EnemyPos,FightsHost,FightsJoin,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote})EnableWindow(child(id),edit);
 }
 void layoutAbout(int W){
     int y=0,half=(W-12)/2,third=(W-24)/3;
@@ -2136,6 +2137,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==GamePath&&event==EN_CHANGE){gameFolder=text(child(GamePath));saveSettings();}
             if(id==OthersDrawn&&event==EN_CHANGE){auto v=utf8(text(child(OthersDrawn)));if(!v.empty()&&v.size()<=2&&v.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(v));if(n<=32){othersDrawn=n;saveSettings();}}}
             if(id==Port&&event==EN_CHANGE){auto v=utf8(text(child(Port)));if(!v.empty()&&v.find_first_not_of("0123456789")==std::string::npos&&v.size()>=4&&v.size()<=5){auto p=std::stoul(v);if(p>=launcher::MinHostPort&&p<=launcher::MaxHostPort){port=unsigned(p);saveSettings();}}}
+            if(id==StoryFinish&&event==CBN_SELCHANGE){groupChoices.storyFinish=SendMessageW(child(id),CB_GETCURSEL,0,0)==1?"together":"each";saveSettings();}
             if(id==StoryTake&&event==CBN_SELCHANGE){groupChoices.storyTake=SendMessageW(child(id),CB_GETCURSEL,0,0)==1?"share":"keep";saveSettings();}
             if((id==StoryLast||id==StoryDelivered)&&event==CBN_SELCHANGE){bool second=SendMessageW(child(id),CB_GETCURSEL,0,0)==1;
                 if(id==StoryLast)groupChoices.storyLast=second?"always":"delivered";else groupChoices.storyDelivered=second?"keep":"remove";saveSettings();}
@@ -2314,6 +2316,9 @@ void buildControls(){
     // The Group settings page: choices for group play only (group_features.h), each with its status in the words of the label.
     label(PageGroup,260,L"The cases of a story order that everyone has under way are shared between the players. Tried with two and three players in the first order.");
     control(PageGroup,StoryCases,L"BUTTON",L"Split story cargo (experimental; everyone)",BS_AUTOCHECKBOX);
+    label(PageGroup,272,L"Finish story orders:");control(PageGroup,StoryFinish,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    for(auto name:{L"Each player independently",L"Together at our destinations"})SendMessageW(child(StoryFinish),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    SendMessageW(child(StoryFinish),CB_SETCURSEL,groupChoices.storyFinish=="together"?1:0,0);
     label(PageGroup,271,L"Cases when you take an order:");control(PageGroup,StoryTake,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"Keep all cases",L"Share cases already carried by the group"})SendMessageW(child(StoryTake),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     SendMessageW(child(StoryTake),CB_SETCURSEL,groupChoices.storyTake=="share"?1:0,0);

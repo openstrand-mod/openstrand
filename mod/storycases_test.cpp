@@ -24,11 +24,11 @@ static void hear(Share& s,std::vector<groupevents::Event> events,uint64_t now=10
 }
 static size_t says(const Step& s,const char* kind,int value){size_t n=0;for(auto& e:s.say)if(e.kind==kind&&e.value==value)++n;return n;}
 static void scopeAndUnits(){
-    Share local;auto v=view();CHECK(local.step(v,1000).say.empty());v.units[0].state=orders::Delivered;v.units[0].packed=77;v.units[0].life[0]=10;v.units[0].life[1]=20;
+    Share local;auto v=view();CHECK(says(local.step(v,1000),"unit",1)==0);v.units[0].state=orders::Delivered;v.units[0].packed=77;v.units[0].life[0]=10;v.units[0].life[1]=20;
     auto st=local.step(v,2000);CHECK(says(st,"unit",1)==1&&st.say[0].data==std::vector<double>({77,10,20,123,456,1,1}));
-    CHECK(says(local.step(v,12000),"unit",1)==1);Share late;CHECK(late.step(v,12000).say.empty());
+    CHECK(says(local.step(v,12000),"unit",1)==1);Share late;CHECK(says(late.step(v,12000),"unit",1)==0);
     for(auto detail:{uint8_t(0),uint8_t(1)}){Share t;auto x=view();x.orders[0].detail=detail;x.records.clear();x.goals[M]=*x.porter;hear(t,{hold(0),handin(0)});CHECK(t.step(x,2000).make.size()==1);}
-    for(auto state:{orders::Available,uint16_t(8),uint16_t(16)}){Share t;auto x=view();x.orders[0].state=state;hear(t,{handin(0),hold(1)});st=t.step(x,2000);CHECK(st.remove.empty()&&st.make.empty()&&st.say.empty());}
+    for(auto state:{orders::Available,uint16_t(8),uint16_t(16)}){Share t;auto x=view();x.orders[0].state=state;hear(t,{handin(0),hold(1)});st=t.step(x,2000);CHECK(st.remove.empty()&&st.make.empty()&&says(st,"casehold",1)==0);}
     for(auto detail:{uint8_t(2),uint8_t(3)}){Share t;auto x=view();x.orders[0].detail=detail;hear(t,{handin(0),hold(1)});st=t.step(x,2000);CHECK(st.remove.empty()&&st.make.empty());}
     Share different;v=view();v.orders[0].id=11;hear(different,{handin(0),hold(1)});CHECK(different.step(v,2000).make.empty());
     Share multi;v=view();v.multipleGoals.insert(M);v.goals[M]=*v.porter;v.records.clear();hear(multi,{hold(0),handin(0)});st=multi.step(v,2000);CHECK(st.make.empty()&&st.remove.empty()&&st.say.empty());
@@ -51,7 +51,7 @@ static void holdsAndRecovery(){
     v.records.erase(v.records.begin());CHECK(own.step(v,6000).make.size()==1);
     // Gated/event looks observe local hand-ins but never plan game effects. Pending work survives the event.
     Share gated;v=view();hear(gated,{hold(0),handin(1)});for(int gate=0;gate<2;++gate){v.gated=!gate;v.event=gate;
-        st=gated.step(v,2000);CHECK(st.remove.empty()&&st.make.empty()&&st.say.empty());}
+        st=gated.step(v,2000);CHECK(st.remove.empty()&&st.make.empty()&&says(st,"casehold",1)==0);}
     v.gated=v.event=false;CHECK(!gated.step(v,3000).log.empty());
     // Reordered pages never resurrect a released lease. A new server epoch expires the former server's holds.
     Share reorder;v=view();reorder.step(v,1000);hear(reorder,{dropped},2000);hear(reorder,{hold(0)},3000);
@@ -190,7 +190,7 @@ static void gatedHolder(){
 }
 static void singleCase(){
     Share s;auto v=view(1);v.records[0]=record(0,cargo::OnPorter);CHECK(s.step(v,1000).say.empty());
-    v=view(1);hear(s,{hold(0)});auto st=s.step(v,2000);CHECK(st.remove.empty()&&st.make.empty()&&st.say.empty());
+    v=view(1);hear(s,{hold(0)});auto st=s.step(v,2000);CHECK(st.remove.empty()&&st.make.empty()&&says(st,"casehold",1)==0);
     hear(s,{handin(0)});st=s.step(v,3000);CHECK(st.remove.empty()&&st.make.empty());
     v.units[0].state=orders::Delivered;st=s.step(v,4000);CHECK(st.say.empty());
 }
@@ -372,4 +372,56 @@ static void arrivals(){
     auto invalid=json::parse(journal);
     auto bad=json::Value::array();bad.push(0);invalid.set("arrived",bad);const auto before=migration.dump();CHECK(!migration.load(invalid.dump())&&migration.dump()==before);
 }
-int main(){arrivals();taking();serverRules();scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();gatedHolder();singleCase();takeover();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}
+static groupevents::Event ready(int value=1,uint64_t stamp=1,int64_t player=99){auto e=groupevents::Event{"caseready",int64_t(M),value,player};e.stamp=stamp;return e;}
+static void finishTogether(){
+    // Both announcements are renewable and separate from exclusive case holds. Terminal screens retain their goal.
+    {Share s;auto v=view();v.goals[M]=*v.porter;auto st=s.step(v,1000);CHECK(says(st,"caseready",2)==1);
+     CHECK(says(s.step(v,2000),"caseready",2)==0);v.gated=true;v.goals.clear();CHECK(says(s.step(v,11000),"caseready",2)==1);
+     v.gated=false;v.porter=Place{1000,2000,3000};CHECK(says(s.step(v,12000),"caseready",1)==1);
+     v.sharing=false;CHECK(says(s.step(v,13000),"caseready",0)==1);CHECK(says(s.step(v,14000),"caseready",0)==0);}
+    for(auto last:{"delivered","always"}){
+        Share s;auto v=view();v.finish="together";v.lastCase=last;v.goals[M]=*v.porter;s.step(v,1000);
+        v.records.erase(v.records.begin(),v.records.begin()+2);hear(s,{hold(0),handin(1),ready()},2000);
+        auto st=s.step(v,2000);CHECK(st.make.empty());CHECK(st.info==std::vector<std::string>{"1 of 2 players are at the destination. Waiting for the others."});
+        CHECK(s.step(v,3000).info.empty());auto own=ready(2,2,100);own.own=true;hear(s,{own},3100);CHECK(s.step(v,3200).info.empty());
+        hear(s,{ready(2,2)},4000);st=s.step(v,4000);CHECK(st.make.size()==1&&destinationCase(st.make[0],*v.porter));
+        CHECK(st.info==std::vector<std::string>{"Everyone is here: hand in now."});CHECK(s.step(v,4100).info.empty());
+        const auto saved=s.dump();CHECK(json::parse(saved).get("together").items().size()==1);
+        Share restored;CHECK(restored.load(saved));restored.reset();hear(restored,{hold(0),ready()},5000,"restart-1");
+        CHECK(restored.step(v,5000).make.size()==1);
+        auto rows=v.units;v.units.clear();restored.step(v,5100);v.units=rows;CHECK(restored.step(v,5200).make.size()==1);
+        hear(restored,{},6000,"server-9");CHECK(restored.step(v,6000).make.size()==1);
+        // Walking away and another player finishing cannot undo the latch. Effects still wait for this porter and gates.
+        v.porter=Place{900,900,900};CHECK(restored.step(v,7000).make.empty());v.porter=v.goals[M];CHECK(restored.step(v,8000).make.size()==1);
+        v.loading=true;restored.step(v,9000);v.loading=false;hear(restored,{ready(1,3),hold(0)},10000,"newrestart-1");CHECK(restored.step(v,10000).make.empty());
+        v.orders[0].state=16;restored.step(v,11000);CHECK(json::parse(restored.dump()).get("together").items().empty());
+    }
+    // A stale or withdrawn participant stops counting; old/duplicate pages cannot resurrect an earlier readiness.
+    {Share s;auto v=view();v.finish="together";v.goals[M]=*v.porter;s.step(v,1000);v.records.erase(v.records.begin());
+     hear(s,{hold(0),ready(2,2),ready(1,3)},2000);CHECK(s.step(v,2000).make.empty());hear(s,{ready(2,2)},3000);CHECK(s.step(v,3000).make.empty());
+     CHECK(s.step(v,122000).make.empty());CHECK(s.step(v,137000).make.size()==1);}
+    {Share s;auto v=view();v.finish="together";v.lastCase="always";v.goals[M]=*v.porter;s.step(v,1000);v.records.erase(v.records.begin());
+     hear(s,{hold(0),ready()},2000);CHECK(s.step(v,2000).make.empty());hear(s,{ready(0,2)},3000);CHECK(s.step(v,3000).make.size()==1);}
+    {Share s;auto v=view();v.finish="together";v.goals[M]=*v.porter;s.step(v,1000);v.records.erase(v.records.begin());
+     hear(s,{handin(0),ready()},2000);CHECK(s.step(v,2000).make.empty());CHECK(s.step(v,122000).make.size()==1);}
+    {Share s;auto v=view();v.finish="together";v.goals[M]=*v.porter;s.step(v,1000);hear(s,{ready()},2000);
+     CHECK(s.step(v,2000).info.size()==1);CHECK(s.step(v,3000).info.empty());hear(s,{ready(0,2)},4000);CHECK(s.step(v,4000).info.empty());
+     hear(s,{ready(1,3)},5000);CHECK(s.step(v,5000).info.size()==1);CHECK(s.step(v,6000).info.empty());}
+    // An old server's permanent refusal means each for the session, with one explanation and no more announcements.
+    {Share s;auto v=view();v.finish="together";v.lastCase="always";v.goals[M]=*v.porter;s.step(v,1000);v.records.erase(v.records.begin());
+     hear(s,{hold(0),ready()},2000);CHECK(s.step(v,2000).make.empty());groupevents::Answer a;a.readyRefused=true;s.hear(a,3000);
+     auto st=s.step(v,3000);CHECK(st.make.size()==1&&st.log.size()==1&&says(st,"caseready",2)==0);CHECK(s.step(v,14000).log.empty());s.reset();auto after=s.step(v,15000);CHECK(std::none_of(after.log.begin(),after.log.end(),[](auto& text){return text.find("using each")!=std::string::npos;}));}
+    // An early finisher (Min 1) announces only what they handed in: nothing is taken off a friend's back; their leftovers recover as ever.
+    {Share s;auto v=view();v.finish="together";s.step(v,1000);v.units[0].state=orders::Delivered;v.orders[0].state=16;v.orders[0].result=orders::Completed;
+     auto st=s.step(v,2000);CHECK(says(st,"unit",1)==1&&says(st,"caseready",0)==1);}
+    // Older journals omit the optional latch; malformed additions fail atomically.
+    {Share s;auto v=view();s.step(v,1000);auto d=json::parse(s.dump());d.erase("together");Share old;CHECK(old.load(d.dump()));
+     for(int f:{1,2,3}){d.set("format",f);CHECK(old.load(d.dump()));}
+     const auto before=old.dump();auto bad=json::Value::array();bad.push(0);d.set("together",bad);CHECK(!old.load(d.dump())&&old.dump()==before);}
+    for(auto rule:{"players","each","together"})for(auto own:{"each","together"}){
+        Policy p;p.read("{\"format\":1,\"settings\":[{\"key\":\"story_finish\",\"value\":\""+std::string(rule)+"\"}]}",1000);
+        CHECK(p.settings(true,true,"delivered","remove",1000,"keep",own).finish==(std::string(rule)=="players"?own:rule));
+        CHECK(p.settings(true,true,"delivered","remove",1001+PolicyAgeMs,"keep",own).finish==own);
+    }
+}
+int main(){finishTogether();arrivals();taking();serverRules();scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();gatedHolder();singleCase();takeover();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}

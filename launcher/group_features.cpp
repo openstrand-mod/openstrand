@@ -57,6 +57,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     auto flag=[&](const char* key){return strand::iniGet(ini,"launcher",key)=="1";};
     c.storyCases=flag("share_story_cases");
     if(strand::iniGet(ini,"launcher","story_take_cases")=="share")c.storyTake="share";
+    if(strand::iniGet(ini,"launcher","story_finish")=="together")c.storyFinish="together";
     auto last=strand::iniGet(ini,"launcher","story_last_case"),delivered=strand::iniGet(ini,"launcher","story_delivered_cargo");
     if(last=="always")c.storyLast=last;
     if(delivered=="keep")c.storyDelivered=delivered;
@@ -72,7 +73,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
 }
 std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupChoices& c) {
     auto b=[](bool v){return std::string(v?"1":"0");};
-    return {{"share_story_cases",b(c.storyCases)},{"story_take_cases",c.storyTake},{"story_last_case",c.storyLast},{"story_delivered_cargo",c.storyDelivered},
+    return {{"share_story_cases",b(c.storyCases)},{"story_take_cases",c.storyTake},{"story_finish",c.storyFinish},{"story_last_case",c.storyLast},{"story_delivered_cargo",c.storyDelivered},
             {"cutscene_skip",c.cutsceneSkip},{"cutscene_vote_seconds",std::to_string(c.cutsceneVote)},
             {"spectate",b(c.spectate)},{"group_bosses",b(c.storyBosses)},{"host_fights",b(c.hostFights)},{"join_fights",b(c.joinFights)},
             {"group_enemy_positions",b(c.enemyPositions)},
@@ -91,6 +92,9 @@ std::string groupChoicesConfig(const Session& s) {
 #ifndef MUTANT_CHOICES_STORY_OPTIONS
 #ifndef MUTANT_CHOICES_STORY_TAKE
         json+=",\"story_take_cases\":\""+std::string(c.storyTake=="share"?"share":"keep")+"\"";
+#endif
+#ifndef MUTANT_CHOICES_STORY_FINISH
+        json+=",\"story_finish\":\""+std::string(c.storyFinish=="together"?"together":"each")+"\"";
 #endif
         json+=",\"story_last_case\":\""+std::string(c.storyLast=="always"?"always":"delivered")+"\"";
         json+=",\"story_delivered_cargo\":\""+std::string(c.storyDelivered=="keep"?"keep":"remove")+"\"";

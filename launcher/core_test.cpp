@@ -702,7 +702,7 @@ int main(int argc,char** argv) {
     {   // The Group settings page (group_features.h): defaults change nothing, each choice reaches the mod's real parser, a
         // choice that needs the notice token is left out without it, and the ini keeps what the player chose.
         launcher::GroupChoices none;
-        check(!none.storyCases&&none.storyLast=="delivered"&&none.storyDelivered=="remove"&&!none.spectate&&!none.storyBosses&&!none.hostFights&&!none.joinFights&&!none.enemyPositions
+        check(none.storyFinish=="each"&&!none.storyCases&&none.storyLast=="delivered"&&none.storyDelivered=="remove"&&!none.spectate&&!none.storyBosses&&!none.hostFights&&!none.joinFights&&!none.enemyPositions
               &&none.bodyDetail==30&&none.bodyHide==0&&none.cutsceneSkip=="each"&&none.cutsceneVote==60&&true,"the Group settings start off, at the mod's defaults");
         auto base=[&](launcher::Group group,bool token){launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";return s;};
         for(auto group:{launcher::Group::Host,launcher::Group::Join})for(bool token:{false,true}){
@@ -713,9 +713,9 @@ int main(int argc,char** argv) {
             check(parsed.shareStoryCases==token&&parsed.groupOrders==token,"split story cargo needs the notice token (it is written with the orders)");
             check((text.find("\"share_story_cases\":true")!=std::string::npos)==token,"split story cargo written only with the token");
             if(token)check(parsed.storyTakeCases=="keep"&&parsed.storyLastCase=="delivered"&&parsed.storyDeliveredCargo=="remove"&&text.find("\"story_last_case\":\"delivered\"")!=std::string::npos,"the story choices are written with their defaults");
-            s.choices.storyLast="always";s.choices.storyDelivered="keep";
+            s.choices.storyFinish="together";s.choices.storyLast="always";s.choices.storyDelivered="keep";
             parsed=mod::parseConfig(launcher::config(s));
-            check(!token||(parsed.storyLastCase=="always"&&parsed.storyDeliveredCargo=="keep"),"the story choices reach the mod");
+            check(!token||(parsed.storyFinish=="together"&&parsed.storyLastCase=="always"&&parsed.storyDeliveredCargo=="keep"),"the story choices reach the mod");
             s.choices=none;s.choices.storyLast="always";s.choices.storyDelivered="keep";
             check(launcher::config(s)==before,"story options alone, with split cargo off, are not written (the mod refuses them)");
             s.choices=none;s.choices.spectate=s.choices.storyBosses=s.choices.hostFights=s.choices.joinFights=s.choices.enemyPositions=true;
@@ -742,16 +742,16 @@ int main(int argc,char** argv) {
          launcher::Session two=solo;two.sharedWorld=true;
          launcher::Session plain,plain2;plain2.sharedWorld=true;
          check(launcher::config(solo)==launcher::config(plain)&&launcher::config(two)==launcher::config(plain2),"group choices leave solo and two-player config unchanged");}
-        launcher::GroupChoices set;set.storyCases=set.spectate=set.storyBosses=set.hostFights=set.joinFights=set.enemyPositions=true;set.storyLast="always";set.storyDelivered="keep";set.bodyDetail=75;set.bodyHide=900;set.cutsceneSkip="host";set.cutsceneVote=45;
+        launcher::GroupChoices set;set.storyCases=set.spectate=set.storyBosses=set.hostFights=set.joinFights=set.enemyPositions=true;set.storyFinish="together";set.storyLast="always";set.storyDelivered="keep";set.bodyDetail=75;set.bodyHide=900;set.cutsceneSkip="host";set.cutsceneVote=45;
         std::string ini;for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
         auto back=launcher::groupChoicesFromIni(ini);
-        check(back.storyCases&&back.spectate&&back.storyBosses&&back.hostFights&&back.joinFights&&back.enemyPositions&&back.storyLast=="always"&&back.storyDelivered=="keep"&&back.bodyDetail==75&&back.bodyHide==900&&back.cutsceneSkip=="host"&&back.cutsceneVote==45,"the choices are kept in the settings and read back");
+        check(back.storyFinish=="together"&&back.storyCases&&back.spectate&&back.storyBosses&&back.hostFights&&back.joinFights&&back.enemyPositions&&back.storyLast=="always"&&back.storyDelivered=="keep"&&back.bodyDetail==75&&back.bodyHide==900&&back.cutsceneSkip=="host"&&back.cutsceneVote==45,"the choices are kept in the settings and read back");
         {launcher::Session take;take.group=launcher::Group::Host;take.noticeToken="token";take.choices.storyCases=true;take.choices.storyTake="share";
          auto fields=launcher::groupChoicesConfig(take);check(fields.find("\"story_take_cases\":\"share\"")!=std::string::npos,"the fresh take choice reaches the mod");
          auto pairs=launcher::groupChoicesPairs(take.choices);check(std::find(pairs.begin(),pairs.end(),std::make_pair(std::string("story_take_cases"),std::string("share")))!=pairs.end(),"the fresh take choice is saved");}
         auto taken=launcher::groupChoicesFromIni("[launcher]\nstory_take_cases=share\n");check(taken.storyTake=="share","the take-order choice is read");
-        auto defaulted=launcher::groupChoicesFromIni("[launcher]\nstory_last_case=sometimes\nstory_delivered_cargo=\nbody_detail_metres=99999\nbody_hide_metres=abc\nspectate=2\n");
-        check(defaulted.storyLast=="delivered"&&defaulted.storyDelivered=="remove"&&defaulted.bodyDetail==30&&defaulted.bodyHide==0&&!defaulted.spectate,"values that are not valid are the defaults");
+        auto defaulted=launcher::groupChoicesFromIni("[launcher]\nstory_finish=host\nstory_last_case=sometimes\nstory_delivered_cargo=\nbody_detail_metres=99999\nbody_hide_metres=abc\nspectate=2\n");
+        check(defaulted.storyFinish=="each"&&defaulted.storyLast=="delivered"&&defaulted.storyDelivered=="remove"&&defaulted.bodyDetail==30&&defaulted.bodyHide==0&&!defaulted.spectate,"values that are not valid are the defaults");
         {auto bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_skip=players\ncutscene_vote_seconds=9\ncutscene_together=1\n");
          check(bad.cutsceneSkip=="each"&&bad.cutsceneVote==60,"cutscene values that are not valid are the defaults");
          bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_vote_seconds=121\n");check(bad.cutsceneVote==60,"a limit above 120 s is the default");

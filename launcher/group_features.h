@@ -15,6 +15,7 @@ std::string groupFeaturesConfig(const Session&);
 struct GroupChoices {
     bool storyCases=false;                    // share_story_cases: split the cases of a story order already under way
     std::string storyTake="keep";              // story_take_cases: keep | share
+    std::string storyFinish="each";             // story_finish: each | together
     std::string storyLast="delivered";        // story_last_case: delivered (wait for the holder) | always
     std::string storyDelivered="remove";      // story_delivered_cargo: remove | keep
     std::string cutsceneSkip="each";          // cutscene_skip: each | majority | all | host

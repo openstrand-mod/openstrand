@@ -44,7 +44,7 @@ the other game; the leader's give-up; and that nothing is told twice.
 ## Shared story cases
 
 The host's [story rules](../../hosting/server-rules.md#presets-and-settings) may set sharing, the
-take-order behaviour, last-case behaviour and delivered-cargo behaviour for the group. Each rule defaults to
+take-order behaviour, finish style, last-case behaviour and delivered-cargo behaviour for the group. Each rule defaults to
 `players`, using the player's setting. `story_cases=on` needs no local sharing setting but still requires `group_orders`; `off`
 stops sharing and recovers absent cases. The mod reads policy every 10 s. An unreadable answer keeps the last good
 one until it is 60 s old; after that, before any good answer, and for a rule the server does not know, `players` applies.
@@ -93,6 +93,38 @@ A just-released unit is kept. The journal stores each removed case at the taker'
 uses that place after release, loss, departure or timeout, with the existing 15 s wait. Once per order the player
 sees "Your group already carries N of these cases."
 
+`story_finish` (default `"each"`; requires `share_story_cases`) chooses how the group reaches the hand-in.
+`"each"` keeps independent finishing and the existing last-case setting. `"together"` waits for every participating
+porter to stand within 60 m of their own destination. Participation means a fresh announcement that the same order
+is under way; players who never take it do not count. Every sharing game announces participation, including games
+using `"each"`, so the finish style can change during play. `"host"` is not accepted.
+
+The first-class `caseready` event uses the mission id as its key. The server assigns the player party; value 0
+withdraws, 1 means under way and 2 means ready. Positive sender sequences reject duplicate and reordered states;
+server stamps reject reordered read pages. Announcements renew every 10 s and expire locally after 120 s, using
+the server's event age, like holds. Leaving the destination changes ready to under way. Ending the order, loading,
+disconnecting or stopping sharing withdraws participation or lets its lease expire. Server epochs discard leases.
+An older server's unsupported-kind refusal disables these announcements for the session, logs once that `each` applies,
+and keeps independent finishing available. A cargo-policy 403 remains retryable when the server enables cargo
+again. Peers without announcements do not count.
+
+While some participating players are away, friends' arrived cases wait and cases still held by others are not made
+at the destination. Ordinary recovery, world-copy removal and carried-duplicate rules still apply. When everyone
+is ready and at least two players participate, the game latches that meeting for this order and makes every open
+unit without any local record at its own destination, including cases friends still carry. It uses the same
+spread, one-per-look limit, retries and missing-case waits as arrivals. Friends keep their carried cases.
+With one participant the game behaves as `"each"`. The `"always"` last-case setting also waits while a group is
+waiting; alone or after the meeting it retains its usual destination behavior.
+
+At the destination the info log says "R of N players are at the destination. Waiting for the others." once per
+count change, then "Everyone is here: hand in now." once when the meeting latches. After that, walking away,
+disconnecting, finishing first or changing the finish rule cannot undo the meeting. Creation still requires this
+porter at the destination and waits for terminal screens or game events to clear. An observed save load clears the
+meeting, and an ended order clears it. The journal retains it across process restarts until such an observation.
+The game's own confirm remains available throughout: a player may finish a Min 1 order early. Only what that player
+handed in arrives for the others; nothing is taken off another porter's back, and cases the finisher still held come
+back through the ordinary recovery. Both Min 1 and all-cases orders use the game's own delivery and story sequence.
+
 `story_last_case` (default `"delivered"`; requires `share_story_cases`) waits for a friend's hand-in while that
 friend holds the missing case. The hand-in then arrives at the destination. `"always"` makes missing cases at the
 destination as soon as this porter is within 60 m, even while another player carries them. Existing local records
@@ -114,7 +146,8 @@ units that have not arrived. Hold logs say "held" or "released" only when holder
 409 refusal is logged once per unit until a hold or release succeeds; other refusal statuses keep their logging.
 
 The mod writes remembered tags to `story-cases-<save account>.json` in its data folder before removing world
-copies. Journal format 3 adds arrivals and reads formats 1 and 2. Arrivals survive save loads and server restarts, and apply
+copies. Journal format 3 adds arrivals and reads formats 1 and 2. Its optional `together` mission list stores meetings;
+older journals without that list have no latched meetings. Arrivals survive save loads and server restarts, and apply
 again after loading an older save while the order is under way. Completing or giving up the order clears arrivals.
 Tags remain available after completion or give-up because a later load may use an older save. A quit,
 late join or server restart therefore leaves recovery possible. An unwritable recovery file keeps world copies

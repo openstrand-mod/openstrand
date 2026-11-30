@@ -64,9 +64,9 @@ struct Game {Share core;View v=initial();std::string saved;bool online=true;};
 struct Up {unsigned from;Event e;};
 struct Down {unsigned to;mod::groupevents::Answer a;};
 struct Scenario {
-    Server server;std::vector<Game> games;uint64_t now=1000;bool reading=true;std::vector<std::vector<std::string>> logs,info;
+    Server server;std::vector<Game> games;std::vector<Up> up;std::vector<Down> down;std::mt19937 rng{47};uint64_t now=1000;bool reading=true;std::vector<std::vector<std::string>> logs,info;
     explicit Scenario(unsigned n):server(n),games(n),logs(n),info(n){}
-    void tick(){
+    void tick(bool chaos=false){
         for(unsigned i=0;i<games.size();++i){auto& g=games[i];if(!g.online)continue;auto st=g.core.step(g.v,now);
             logs[i].insert(logs[i].end(),st.log.begin(),st.log.end());mod::storycases::Ops ops;
             ops.info=[&](const std::string& text){info[i].push_back(text);};
@@ -75,9 +75,20 @@ struct Scenario {
             ops.make=[&](const mod::orderload::Case& c){CHECK(g.v.units[c.tag.unit].state==mod::orders::NotDelivered);
                 for(auto& r:g.v.records)if(r.unit==c.tag.unit)return false;
                 auto r=initial().records[0];r.unit=c.tag.unit;r.index=c.tag.unit+1;r.slot=mod::orders::UnitSync::key(M,c.tag.unit);r.position=c.position;g.v.records.push_back(r);return true;};
-            CHECK(g.core.apply(st,ops));for(auto& e:st.say){auto r=server.say(i,e,Now+int64_t(now/1000));CHECK(r.status==200||r.status==409);}
+            CHECK(g.core.apply(st,ops));for(auto& e:st.say)up.push_back({i,e});
         }
-        for(unsigned i=0;i<games.size();++i)if(reading&&games[i].online)games[i].core.hear(server.read(i,Now+int64_t(now/1000)),now);
+        if(chaos)std::shuffle(up.begin(),up.end(),rng);
+        std::vector<Up> delayed;
+        for(auto& p:up){if(chaos&&rng()%5==0)continue;if(chaos&&rng()%3==0){delayed.push_back(p);continue;}
+            auto r=server.say(p.from,p.e,Now+int64_t(now/1000));CHECK(r.status==200||r.status==409);
+            if(chaos&&rng()%3==0){r=server.say(p.from,p.e,Now+int64_t(now/1000));CHECK(r.status==200||r.status==409);}}
+        up.swap(delayed);
+        for(unsigned i=0;i<games.size();++i)if(reading&&games[i].online)down.push_back({i,server.read(i,Now+int64_t(now/1000))});
+        if(chaos)std::shuffle(down.begin(),down.end(),rng);
+        std::vector<Down> later;
+        for(auto& p:down){if(chaos&&rng()%5==0)continue;if(chaos&&rng()%3==0){later.push_back(p);continue;}
+            games[p.to].core.hear(p.a,now);if(chaos&&rng()%3==0)games[p.to].core.hear(p.a,now);}
+        down.swap(later);
         now+=1000;
     }
     void handin(unsigned i,unsigned unit){auto& g=games[i];g.v.units[unit].state=mod::orders::Delivered;
@@ -319,6 +330,94 @@ static void takeCases(unsigned players){
             for(unsigned other=1;other<players;++other)if(other!=i)for(unsigned u=2*(other-1);u<2*other;++u)CHECK(!s.has(i,u));}
     }
 }
-int main(){unseenArrival();for(unsigned n:{2u,3u})takeCases(n);policyAnswer();protocol();gatedHolder();duplicateLost();finalRetry();for(unsigned n:{2u,3u})minAll(n);for(unsigned n:{2u,3u}){lastHolder(n);duplicateCargo(n);for(unsigned seed:{1u,19u,113u})simulate(n,seed);}
+static Event readiness(int value=1,uint64_t serial=1){Event e{"caseready",int64_t(M),value};e.serial=serial;return e;}
+static void finishProtocol(){
+    Server s;CHECK(s.say(0,readiness()).status==200);CHECK(s.say(1,readiness(2)).status==200);
+    auto a=s.read(0);unsigned n=0,own=0;std::set<int64_t> players;
+    for(auto& e:a.events)if(e.kind=="caseready"){++n;own+=e.own;players.insert(e.party);CHECK(e.stamp&&e.age==0);}
+    CHECK(n==2&&own==1&&players.size()==2);
+    auto e=readiness(0,3);CHECK(s.say(0,e).status==200);CHECK(s.say(0,readiness(2,2)).status==409);CHECK(s.say(0,e).status==409);
+    for(int field=0;field<6;++field){auto bad=readiness(2,10);bad.party=1;
+        if(field==0)bad.key=0;
+        if(field==1)bad.key=int64_t(1)<<48;
+        if(field==2)bad.value=3;
+        if(field==3)bad.serial=0;
+        if(field==4)bad.place={1,2,3};
+        if(field==5)bad.data={1};
+        CHECK(s.say(0,bad).status==400);}
+    auto p=s.w.policy();p.cargo="off";s.w.setPolicy(p);CHECK(s.say(0,readiness()).status==403);
+    CHECK(s.read(0).events.empty());
+    for(auto value:{"players","each","together"}){p.cargo="on";setPolicy(p,std::string("story_finish=")+value);s.w.setPolicy(p);
+        mod::storycases::Policy rules;rules.read(s.w.apiPolicy(Now).dump(),1000);
+        CHECK(rules.settings(true,true,"delivered","remove",1000,"keep","each").finish==(std::string(value)=="players"?"each":value));}
+    bool rejected=false;try{setPolicy(p,"story_finish=host");}catch(const std::exception&){rejected=true;}CHECK(rejected);
+}
+static void finishTogether(unsigned players){
+    // Six-of-six and Min 1; the game owns the final row/confirm in both cases.
+    for(unsigned mode=0;mode<7;++mode){Scenario s(players);
+        for(auto& g:s.games){g.v.finish="together";for(uint8_t u=4;u<6;++u){auto row=g.v.units[0];row.unit=u;g.v.units.push_back(row);
+            auto r=initial().records[0];r.unit=u;r.index=u+1;r.slot=mod::orders::UnitSync::key(M,u);g.v.records.push_back(r);}}
+        auto& last=s.games.back();last.v.porter=mod::storycases::Place{1000,2000,3000};
+        // The first player carries three cases; the last carries the other three.
+        for(unsigned i=0;i<players;++i)for(auto& r:s.games[i].v.records)if((i==0&&r.unit<3)||(i==players-1&&r.unit>=3))r.state=1|(mod::cargo::OnPorter<<8);
+        for(int t=0;t<25;++t)s.tick();
+        CHECK(!s.has(0,3));CHECK(std::count(s.info[0].begin(),s.info[0].end(),std::to_string(players-1)+" of "+std::to_string(players)+" players are at the destination. Waiting for the others.")==1);
+        if(mode==0||mode==1||mode==2){last.v.porter=last.v.goals[M];for(int t=0;t<12;++t)s.tick();
+            for(unsigned i=0;i<players;++i){for(unsigned u=0;u<6;++u)CHECK(s.has(i,u));
+                CHECK(std::count(s.info[i].begin(),s.info[i].end(),"Everyone is here: hand in now.")==1);}
+            if(mode==1){last.v.porter=mod::storycases::Place{1000,2000,3000};last.online=false;}
+            if(mode==2){s.handin(players-1,3);last.v.orders[0].state=16;last.v.orders[0].result=mod::orders::Completed;}
+        }
+        if(mode==3){last.online=false;
+            auto older=json::parse(s.games[0].saved);older.set("format",2);older.erase("arrived");older.erase("together");
+            Share loaded;CHECK(loaded.load(older.dump()));s.games[0].core=loaded;s.games[0].core.reset();s.games[0].v.loading=true;s.tick();s.games[0].v.loading=false;
+            for(int t=0;t<150;++t)s.tick();}   // both leases expire: finish alone
+        if(mode==4){last.v.orders[0].state=mod::orders::Available;for(int t=0;t<150;++t)s.tick();}   // never/ no longer under way
+        if(mode==5){s.handin(players-1,3);last.v.orders[0].state=16;last.v.orders[0].result=mod::orders::Completed;for(int t=0;t<150;++t)s.tick();}   // early Min 1: the leftovers come back when the finisher's holds end
+        if(mode==6){last.v.sharing=false;for(int t=0;t<150;++t)s.tick();}   // sharing rule changes, ready withdrawn
+        for(int t=0;t<20;++t)s.tick();
+        // All other games can hand in their own six cases. Missing world copies recover on the ordinary lease path.
+        for(unsigned i=0;i<players-1;++i)for(unsigned u=0;u<6;++u)CHECK(s.has(i,u));
+        if(mode==0){for(unsigned i=0;i<players;++i)for(unsigned u=0;u<6;++u)s.handin(i,u);
+            for(auto& g:s.games){g.v.orders[0].state=16;g.v.orders[0].result=mod::orders::Completed;}s.tick();}
+    }
+    {Scenario s(players);auto policy=s.server.w.policy();policy.storyFinish="together";s.server.w.setPolicy(policy);
+     mod::storycases::Policy rules;
+     auto refresh=[&]{rules.read(s.server.w.apiPolicy(Now).dump(),s.now);for(auto& g:s.games){auto set=rules.settings(true,true,"always","remove",s.now);
+         g.v.sharing=set.sharing;g.v.finish=set.finish;g.v.lastCase=set.lastCase;}};
+     refresh();s.games.back().v.porter=mod::storycases::Place{1000,2000,3000};s.games.back().v.records[0].state=1|(mod::cargo::OnPorter<<8);
+     for(int t=0;t<25;++t)s.tick();
+     CHECK(!s.has(0,0));
+     policy.storyFinish="each";s.server.w.setPolicy(policy);refresh();for(int t=0;t<8;++t)s.tick();CHECK(s.has(0,0));
+     policy.storyFinish="together";policy.storyCases="off";s.server.w.setPolicy(policy);refresh();s.tick();
+     CHECK(!s.games[0].v.sharing);policy.storyCases="on";s.server.w.setPolicy(policy);refresh();for(int t=0;t<8;++t)s.tick();
+     CHECK(s.games[0].v.sharing&&s.games[0].v.finish=="together");
+     policy.cargo="off";s.server.w.setPolicy(policy);
+     CHECK(s.server.say(0,readiness(2,100000000)).status==403);
+     auto a=s.server.read(0,Now+int64_t(s.now/1000));CHECK(!a.orders);
+     for(auto& g:s.games){g.core.hear(a,s.now);g.v.sharing=false;}
+     policy.cargo="on";s.server.w.setPolicy(policy);refresh();for(int t=0;t<8;++t)s.tick();
+     CHECK(s.games[0].v.sharing&&s.games[0].v.finish=="together");
+    }
+    // Loss, duplication and reordered sends/pages converge, including across the real server's restart epoch.
+    {Scenario s(players);for(auto& g:s.games)g.v.finish="together";
+     s.games.back().v.porter=mod::storycases::Place{1000,2000,3000};
+     for(int t=0;t<30;++t)s.tick(true);
+     auto old=s.server.read(0,Now+int64_t(s.now/1000));s.server.w.restore(s.server.w.snapshot());
+     for(int t=0;t<20;++t)s.tick(true);
+     for(auto& g:s.games)g.v.porter=g.v.goals[M];
+     for(int t=0;t<60;++t)s.tick(true);
+     for(int t=0;t<15;++t)s.tick();
+     for(auto& g:s.games){CHECK(!json::parse(g.core.dump()).get("together").items().empty());g.core.hear(old,s.now);
+         for(auto& u:g.v.units)CHECK(u.state==mod::orders::NotDelivered);}
+    }
+    // A late join starts counting only after it takes the order; a walk-away clears ready immediately.
+    {Scenario s(players);for(auto& g:s.games)g.v.finish="together";auto& last=s.games.back();last.v.orders[0].state=mod::orders::Available;
+     last.v.porter=mod::storycases::Place{1000,2000,3000};for(int t=0;t<5;++t)s.tick();
+     last.v.orders[0].state=mod::orders::Progress;for(int t=0;t<5;++t)s.tick();last.v.porter=last.v.goals[M];s.tick();
+     last.v.porter=mod::storycases::Place{1000,2000,3000};s.tick();last.v.porter=last.v.goals[M];for(int t=0;t<10;++t)s.tick();
+     for(auto& g:s.games)CHECK(!json::parse(g.core.dump()).get("together").items().empty());}
+}
+int main(){finishProtocol();finishTogether(2);finishTogether(3);unseenArrival();for(unsigned n:{2u,3u})takeCases(n);policyAnswer();protocol();gatedHolder();duplicateLost();finalRetry();for(unsigned n:{2u,3u})minAll(n);for(unsigned n:{2u,3u}){lastHolder(n);duplicateCargo(n);for(unsigned seed:{1u,19u,113u})simulate(n,seed);}
     if(failures)return 1;
     std::puts("storycases server and lossy-link oracles passed");}
