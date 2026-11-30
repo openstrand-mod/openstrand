@@ -393,6 +393,16 @@ int main() {
          for(auto value:{"true","1","\"\"","\"bogus\""})assert(refused(withKeys(cases,std::string("\"")+key+"\":"+value)));
          assert(refused(withKeys(token,std::string("\"")+key+"\":\""+(std::string(key)=="story_last_case"?"delivered":"remove")+"\"")));
        }}
+      // Shared cutscenes (cutscenevote.h): the player's rule, the waiting limit, the window and the ready phase; group play with the notice token only.
+      {auto d=mod::parseConfig(token);assert(d.cutsceneSkip=="each"&&d.cutsceneVoteSeconds==60&&d.cutsceneWindowSeconds==120&&!d.cutsceneTogether);
+       for(auto rule:{"each","majority","all","host"})assert(mod::parseConfig(withKeys(token,std::string("\"cutscene_skip\":\"")+rule+"\"")).cutsceneSkip==rule);
+       for(auto bad:{"\"cutscene_skip\":\"players\"","\"cutscene_skip\":\"\"","\"cutscene_skip\":true","\"cutscene_skip\":1","\"cutscene_skip\":\"Majority\""})assert(refused(withKeys(token,bad)));
+       assert(mod::parseConfig(withKeys(token,"\"cutscene_vote_seconds\":10")).cutsceneVoteSeconds==10&&mod::parseConfig(withKeys(token,"\"cutscene_vote_seconds\":120")).cutsceneVoteSeconds==120);
+       for(auto bad:{"\"cutscene_vote_seconds\":9","\"cutscene_vote_seconds\":121","\"cutscene_vote_seconds\":0","\"cutscene_vote_seconds\":\"60\"","\"cutscene_vote_seconds\":-1"})assert(refused(withKeys(token,bad)));
+       assert(mod::parseConfig(withKeys(token,"\"cutscene_window_seconds\":10")).cutsceneWindowSeconds==10&&mod::parseConfig(withKeys(token,"\"cutscene_window_seconds\":600")).cutsceneWindowSeconds==600);
+       for(auto bad:{"\"cutscene_window_seconds\":9","\"cutscene_window_seconds\":601"})assert(refused(withKeys(token,bad)));
+       assert(mod::parseConfig(withKeys(token,"\"cutscene_together\":true")).cutsceneTogether&&refused(withKeys(token,"\"cutscene_together\":1")));
+       for(auto key:{"\"cutscene_skip\":\"all\"","\"cutscene_vote_seconds\":30","\"cutscene_window_seconds\":30","\"cutscene_together\":true"})assert(refused(withKeys(online,key))&&refused(withKeys(game,key)));}
       assert(refused(withKeys(online,"\"group_orders\":true"))&&refused(withKeys(game,"\"group_orders\":true")));
       assert(mod::parseConfig(withKeys(online,"\"group_roads\":true")).groupRoads&&refused(withKeys(game,"\"group_roads\":true")));
       // Materials and repairs on shared structures (groupsupply.h): group play with the notice token only.

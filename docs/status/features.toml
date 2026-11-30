@@ -183,14 +183,18 @@ next = "none"
 
 [[feature]]
 id = "cutscenes-together"
-name = "Cutscenes together"
+name = "Cutscenes together, with a vote to skip"
 pillar = "story"
 variant = ["shared", "side-by-side"]
 area = "story"
-status = "Planned"
-next = "design"
-task = "Decide what cutscenes together means in each story variant (one playthrough shared, or each player's own story) and research how the game starts and ends a cutscene; no design exists yet, everything else is unknown."
-needs = "none"
+keys = ["cutscene_skip", "cutscene_vote_seconds", "cutscene_together"]
+rules = ["cutscene_skip"]
+status = "In development"
+record = "docs/reference/features/cutscene-vote.md"
+next = "live-test"
+task = "Connect the vote to the game (how a cutscene is identified, entered, left and skipped is unknown), then play one cutscene with two players and check that the vote skips it for both and that holding skip for 3 s skips alone."
+test = "Setup: two players on one group server whose rule `cutscene_skip` is `majority`, both in the same cutscene. Do: one presses skip; then the other presses skip; in a second cutscene hold skip for 3 s. Expect: the cutscene goes on after the first press, ends for both after the second, and ends for the one who holds skip alone."
+needs = "two-pcs"
 
 [[feature]]
 id = "different-episodes"

@@ -155,6 +155,12 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   lost answer keeps the last good one for up to 60 s, then `players` applies, as with an older server. Turning sharing off restores absent cases through the
   existing recovery journal. Each player still finishes their own story at the terminal
   ([shared story cases](../reference/features/group-orders.md#shared-story-cases)).
+- **`cutscene_skip`**: In development. How the players who are in the same cutscene skip it
+  ([cutscene vote](../reference/features/cutscene-vote.md)). `players` uses each player's own setting (default in every
+  preset); `each` makes everyone skip for himself, with no vote; `majority` skips for all when more than half of the
+  players in the cutscene vote to skip; `all` needs every one of them; `host` lets the host decide (a majority decides
+  when the host is not in it). A player who holds skip for 3 s always skips alone. The mod reads changes while
+  playing; one lost answer keeps the last good one for up to 60 s, then `players` applies.
 - **`together`**: enables co-op delivery credits and likes for nearby helpers.
 - **`test_mode`**: instructs joining launchers to enable test mode (material crates on **U**, full stamina and blood)
   for every player on the server. The policy text reads: *"Test mode: unlimited materials (U), stamina and blood for

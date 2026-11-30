@@ -703,7 +703,7 @@ int main(int argc,char** argv) {
         // choice that needs the notice token is left out without it, and the ini keeps what the player chose.
         launcher::GroupChoices none;
         check(!none.storyCases&&none.storyLast=="delivered"&&none.storyDelivered=="remove"&&!none.spectate&&!none.storyBosses&&!none.hostFights&&!none.joinFights&&!none.enemyPositions
-              &&none.bodyDetail==30&&none.bodyHide==0,"the Group settings start off, at the mod's defaults");
+              &&none.bodyDetail==30&&none.bodyHide==0&&none.cutsceneSkip=="each"&&none.cutsceneVote==60&&!none.cutsceneTogether,"the Group settings start off, at the mod's defaults");
         auto base=[&](launcher::Group group,bool token){launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";return s;};
         for(auto group:{launcher::Group::Host,launcher::Group::Join})for(bool token:{false,true}){
             auto s=base(group,token);auto before=launcher::config(s);
@@ -730,17 +730,28 @@ int main(int argc,char** argv) {
             check(launcher::config(s)==before,"distances at the mod's defaults are not written");
             s.choices.bodyDetail=launcher::BodyMetresMax+1;
             check(launcher::config(s)==before,"a distance the mod would refuse is not written");
+            s.choices=none;s.choices.cutsceneSkip="majority";s.choices.cutsceneVote=30;s.choices.cutsceneTogether=true;
+            {auto text=launcher::config(s);parsed=mod::parseConfig(text);
+             check(token?(parsed.cutsceneSkip=="majority"&&parsed.cutsceneVoteSeconds==30&&parsed.cutsceneTogether):text==before,"the cutscene choices reach the mod, with the token only");}
+            for(auto rule:{"all","host","each"}){s.choices=none;s.choices.cutsceneSkip=rule;parsed=mod::parseConfig(launcher::config(s));check(parsed.cutsceneSkip==(token?rule:"each"),"every cutscene rule is written");}
+            s.choices=none;s.choices.cutsceneSkip="each";s.choices.cutsceneVote=60;check(launcher::config(s)==before,"cutscene choices at the mod's defaults are not written");
+            s.choices.cutsceneSkip="players";s.choices.cutsceneVote=9;check(launcher::config(s)==before,"a rule or a limit the mod would refuse is not written");
+            s.choices.cutsceneVote=121;check(launcher::config(s)==before,"a limit above 120 s is not written");
         }
         {launcher::Session solo;solo.choices.storyCases=solo.choices.spectate=solo.choices.hostFights=true;solo.choices.bodyDetail=90;
          launcher::Session two=solo;two.sharedWorld=true;
          launcher::Session plain,plain2;plain2.sharedWorld=true;
          check(launcher::config(solo)==launcher::config(plain)&&launcher::config(two)==launcher::config(plain2),"group choices leave solo and two-player config unchanged");}
-        launcher::GroupChoices set;set.storyCases=set.spectate=set.storyBosses=set.hostFights=set.joinFights=set.enemyPositions=true;set.storyLast="always";set.storyDelivered="keep";set.bodyDetail=75;set.bodyHide=900;
+        launcher::GroupChoices set;set.storyCases=set.spectate=set.storyBosses=set.hostFights=set.joinFights=set.enemyPositions=true;set.storyLast="always";set.storyDelivered="keep";set.bodyDetail=75;set.bodyHide=900;set.cutsceneSkip="host";set.cutsceneVote=45;set.cutsceneTogether=true;
         std::string ini;for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
         auto back=launcher::groupChoicesFromIni(ini);
-        check(back.storyCases&&back.spectate&&back.storyBosses&&back.hostFights&&back.joinFights&&back.enemyPositions&&back.storyLast=="always"&&back.storyDelivered=="keep"&&back.bodyDetail==75&&back.bodyHide==900,"the choices are kept in the settings and read back");
+        check(back.storyCases&&back.spectate&&back.storyBosses&&back.hostFights&&back.joinFights&&back.enemyPositions&&back.storyLast=="always"&&back.storyDelivered=="keep"&&back.bodyDetail==75&&back.bodyHide==900&&back.cutsceneSkip=="host"&&back.cutsceneVote==45&&back.cutsceneTogether,"the choices are kept in the settings and read back");
         auto defaulted=launcher::groupChoicesFromIni("[launcher]\nstory_last_case=sometimes\nstory_delivered_cargo=\nbody_detail_metres=99999\nbody_hide_metres=abc\nspectate=2\n");
         check(defaulted.storyLast=="delivered"&&defaulted.storyDelivered=="remove"&&defaulted.bodyDetail==30&&defaulted.bodyHide==0&&!defaulted.spectate,"values that are not valid are the defaults");
+        {auto bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_skip=players\ncutscene_vote_seconds=9\ncutscene_together=2\n");
+         check(bad.cutsceneSkip=="each"&&bad.cutsceneVote==60&&!bad.cutsceneTogether,"cutscene values that are not valid are the defaults");
+         bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_vote_seconds=121\n");check(bad.cutsceneVote==60,"a limit above 120 s is the default");
+         bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_vote_seconds=120\n");check(bad.cutsceneVote==120,"120 s is taken");}
         check(launcher::groupChoicesFromIni("").bodyDetail==30&&!launcher::groupChoicesFromIni("").storyCases,"no settings at all: the defaults");
     }
     // Setup from the launcher: install_test.cpp (the shared install core).

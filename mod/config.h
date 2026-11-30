@@ -166,6 +166,9 @@ struct Config {
     bool groupOrders=false;      // group_orders: standard orders taken together by the players at one terminal, through the server (grouporders.h)
     bool shareStoryCases=false;  // share_story_cases: split cases of main/sub orders already under way here (storycases.h)
     std::string storyLastCase="delivered",storyDeliveredCargo="remove";
+    std::string cutsceneSkip="each";   // cutscene_skip: each | majority | all | host, how the players in one cutscene skip it (cutscenevote.h)
+    unsigned cutsceneVoteSeconds=60,cutsceneWindowSeconds=120;   // cutscene_vote_seconds 10..120, cutscene_window_seconds 10..600
+    bool cutsceneTogether=false;   // cutscene_together: a cutscene waits for the players near, up to the vote seconds
     bool groupRoads=false;       // group_roads: the others' paver materials the server names given into this game's pavers (roadshare.h)     // group_enemies: MULEs down and camps alarmed shared through the server (groupevents.h)      // others_carts: the floating carriers other players tow, sent and shown (carts.h)   // others_vehicles: other players' trucks and bikes shown, and ridden along (othervehicles.h)   // group_cargo: cargo set down shared through the server (groupcargo.h)
     bool groupWear=false;        // group_wear: the durability of shared structures kept in step through the server (groupwear.h)
     bool groupMaterials=false;   // group_materials: materials and repairs put into structures shared through the server (groupsupply.h)

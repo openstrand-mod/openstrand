@@ -64,6 +64,9 @@ std::vector<Rule> build() {
         {{"players","each player's own last-case setting applies"},{"delivered","waits while another player carries it; comes back after delivery"},{"always","comes back even while another player carries it"}}));
     r.push_back(choice("story_delivered_cargo","Story cases others delivered",G::Story,"Experimental story cargo: what happens to cases you carry that another player already delivered.",
         {{"players","each player's own delivered-cargo setting applies"},{"remove","carried cases already delivered by another player are removed"},{"keep","you keep carried cases already delivered by another player"}}));
+    r.push_back(choice("cutscene_skip","Skipping cutscenes",G::Story,"Experimental: how the players who are in the same cutscene skip it.",
+        {{"players","each player's own cutscene setting applies"},{"each","everyone skips for himself: nobody votes"},{"majority","more than half of the players in it must vote to skip; then all skip"},
+         {"all","every player in it must vote to skip; then all skip"},{"host","the host decides; more than half decide when the host is not in it"}}));
     r.push_back(choice("together","Deliveries made together",G::Story,"Whether players near each other when they deliver an order credit each other.",
         {{"on","each gets likes from the others near"},{"off","deliveries are each player's own"}}));
     r.push_back(choice("board","Delivery board",G::Story,"Whether each player's active orders are shown to the others so they can team up.",
@@ -107,6 +110,9 @@ std::vector<Rule> build() {
         {{"everyone","every player sees everyone's"},{"own","each player sees only his own"}}));
     r.push_back(choice("dashboard","Web dashboard",G::Other,"Who may read the server's web dashboard.",
         {{"owner","only you"},{"players","the players"},{"off","nobody: it is off"}}));
+#ifdef MUTANT_OWNERRULES_CUTSCENE
+    for(auto& x:r)if(std::string(x.key)=="cutscene_skip")x.what="Cutscenes";
+#endif
 #ifdef MUTANT_OWNERRULES_STORY
     for(auto& x:r)if(std::string(x.key).rfind("story_",0)==0)x.what="Story cargo";
 #endif

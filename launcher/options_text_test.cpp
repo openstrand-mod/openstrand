@@ -96,6 +96,11 @@ int main(int argc,char** argv){
     for(auto& k:inis)check(keys.count(k)>0,"explanation for a launcher.ini key nothing writes or reads: "+k);
 
     // ---- the options added with the Group settings page
+    for(auto key:{"cutscene_skip","cutscene_vote_seconds","cutscene_together"}){   // not yet tried in a real game
+        auto o=op::forIni(key);
+        check(o&&o->who==op::Who::Group&&o->status==op::Status::InDevelopment,std::string("the cutscene choices are group choices that are in development: ")+key);
+    }
+    {auto o=op::forIni("cutscene_skip");check(o&&std::string(o->what).find("The host may have set this")!=std::string::npos&&o->control==std::string("CutsceneSkip"),"the cutscene rule explains the host rule");}
     for(auto key:{"share_story_cases","story_last_case","story_delivered_cargo"}){
         auto o=op::forIni(key);
         check(o&&std::string(o->what).find("The host may have set this for the group.")!=std::string::npos,std::string("story choices explain the host rule: ")+key);
