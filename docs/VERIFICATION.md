@@ -568,14 +568,14 @@ killed. The existing group-order and event-reader tests passed. The native fake 
 translation unit compiled, and both proxy variants rebuilt. Unknown: the complete feature in real games,
 including the terminal's final story sequence; no game clients were run.
 
-**2026-11-30, two real games on one PC, order 1 (four cases), one run from cases lying in the world:** passed. Each
+**2026-11-30, two real games on one PC, order 1 (four cases), from cases lying in the world:** passed. Each
 player picked up a different case; it stayed with that player and left the other game's world. The first player handed
 in three; the other player's two carried duplicates were removed. The first player did not get the fourth case while
 the other carried it. The other player handed it in and the order completed with its cutscenes; the first player then
 got a copy, handed it in at the terminal, and the order completed with its cutscenes and order 2 started. No crash.
 The same run split order 2, which has one case, and told one player to wait. Orders of one case are excluded since
-then; that change passed its game-free tests (33 planner mutants killed) and was not run live. Unknown: three players,
-an idle player, an early finish while others carry cases, disconnects, orders other than order 1, and the settings
+then (33 planner mutants killed); a second run of the same steps passed and neither game shared order 2. Unknown: three
+players, an idle player, an early finish while others carry cases, disconnects, orders other than order 1, and the settings
 `story_last_case=always` and `story_delivered_cargo=keep` in a real game.
 
 <a id="shared-lockers-through-the-server"></a>
