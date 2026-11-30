@@ -1,5 +1,8 @@
 #include "orders.h"
+#include <cmath>
+#include <iomanip>
 #include <cstring>
+#include <sstream>
 #include <stdexcept>
 namespace mod::orders {
 std::vector<Order> readOrders(const discovery::Sampler& s,uint64_t base,std::map<uint64_t,uint8_t>& details){
@@ -123,6 +126,100 @@ std::function<bool(uint64_t,uint8_t)> nativeRequest(discovery::Sampler& s){
         if(what==Fail){uint8_t info[0xa0]{};std::memcpy(info+0x38,&id,8);   // the fail request reads only the id of the record
             reinterpret_cast<void(*)(void*,void*)>(base+0x33b75e0)(sys,info);return true;}
         return false;};
+#endif
+}
+
+// First bytes of 0x333d700 (build 13300582): mov [rsp+8],rbx; push rdi; sub rsp,0x20; mov rbx,rcx; mov rdi,rdx.
+static const uint8_t GoalBytes[16]={0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0xfa};
+bool goalSiteOk(const discovery::Sampler& s){
+#ifdef MUTANT_ORDER_GOAL_BYTES
+    (void)s;return true;
+#endif
+    uint8_t got[16]{};return s.read(s.base+0x333d700,got,16)&&!std::memcmp(got,GoalBytes,16);
+}
+namespace {
+// The resource class decides where its delivery points array is: virtual +0xd0 is one of three functions, each reading
+// the first element of an array (count i32 at the offset, data pointer 8 later). Main and sub orders (0x336b250): +0xd8;
+// delivery and collection orders (0x3366180): +0xc0; the dynamic lost cargo order (0x336d2e0): +0xd0.
+struct Layout { uint64_t slot26;uint32_t array; };
+const Layout Layouts[]={{0x336b250,0xd8},{0x3366180,0xc0},{0x336d2e0,0xd0}};
+constexpr uint64_t ExOptionalGoal=0x336bd40;     // virtual +0x1a8 of a main or sub order: returns this+0x168
+bool inImage(const discovery::Sampler& s,uint64_t a){return a&&s.region(a,1);}
+// An object whose virtual +0x80 will be called: it has a vtable in data and the slot points into the image.
+bool pointOk(const discovery::Sampler& s,uint64_t point,std::string& why){
+    uint64_t vt=0,slot=0;
+    if(!s.read(point,&vt,8)||!vt||!s.region(vt,0x88,true)){why="delivery point vtable unreadable";return false;}
+    if(!s.read(vt+0x80,&slot,8)||!inImage(s,slot)){why="delivery point position slot outside the image";return false;}
+    return true;
+}
+}
+std::vector<Goal> readGoals(const discovery::Sampler& s,uint64_t base,uint64_t id,const GoalCall& call){
+    std::vector<Goal> out;uint64_t system=0,array=0,data=0;int32_t count=0;
+    if(!s.read(base+0x7c0aff8,&system,8)||!system||!s.read(system+0x108,&array,8)||!array||!s.read(array,&count,4)||!s.read(array+8,&data,8)||!data||count<=0||count>8192){
+        Goal g;g.id=id;g.reason="mission system not readable";out.push_back(g);return out;}
+    std::vector<uint8_t> blob(size_t(count)*0xa0);
+    if(!s.readOnce(data,blob.data(),blob.size())){Goal g;g.id=id;g.reason="order records not readable";out.push_back(g);return out;}
+    for(int32_t i=0;i<count;++i){
+        const uint8_t* e=blob.data()+size_t(i)*0xa0;Goal g;uint64_t resource=0;
+        std::memcpy(&g.id,e+0x38,8);if(!g.id)continue;
+        std::memcpy(&g.state,e+0x2c,2);g.result=e[0x2a];std::memcpy(&resource,e,8);
+        if(id&&g.id!=id)continue;
+        uint8_t d=255;if(resource&&s.read(resource+0x46,&d,1))g.detail=d;
+        if(resource)s.read(resource+0x40,&g.no,4);
+#ifndef MUTANT_ORDER_GOAL_FILTER
+        if(!id&&!(g.detail==0||g.state==Progress))continue;
+#endif
+        auto fail=[&](const char* why){g.reason=why;out.push_back(g);};
+#ifndef MUTANT_ORDER_GOAL_NULL
+        if(!resource){fail("order has no resource");continue;}
+#else
+        if(resource){
+#endif
+        uint64_t vt=0,slot26=0,slot53=0;
+        if(!s.read(resource,&vt,8)||!vt||!s.region(vt,0x1b0,true)){fail("resource vtable unreadable");continue;}
+        if(!s.read(vt+0xd0,&slot26,8)||!s.read(vt+0x1a8,&slot53,8)||!inImage(s,slot26)||!inImage(s,slot53)){fail("resource virtual slots outside the image");continue;}
+        std::string why;bool bad=false;
+        for(auto& l:Layouts)if(slot26==base+l.slot26){
+            int32_t n=0;uint64_t points=0,first=0;
+            if(!s.read(resource+l.array,&n,4)||n<0||n>64){why="delivery point count unreadable";bad=true;break;}
+            g.points=n;
+            if(n>0){if(!s.read(resource+l.array+8,&points,8)||!points||!s.read(points,&first,8)){why="delivery points unreadable";bad=true;break;}
+                    if(first&&!pointOk(s,first,why)){bad=true;break;}}
+            else if(slot53==base+ExOptionalGoal){uint64_t optional=0;
+                if(!s.read(resource+0x168,&optional,8)){why="optional goal point unreadable";bad=true;break;}
+                if(optional&&!pointOk(s,optional,why)){bad=true;break;}}
+        }
+        if(bad){fail(why.c_str());continue;}
+#ifdef MUTANT_ORDER_GOAL_NULL
+        }
+#endif
+        const uint64_t holder=resource;double at[3]{};
+#ifdef MUTANT_ORDER_GOAL_NONE
+        call(&holder,at);if(false)
+#else
+        if(!call(&holder,at))
+#endif
+        {fail("the game has no goal delivery point for it (not loaded or none)");continue;}
+        if(!std::isfinite(at[0])||!std::isfinite(at[1])||!std::isfinite(at[2])){fail("position is not finite");continue;}
+        g.found=true;std::memcpy(g.at,at,sizeof at);out.push_back(g);
+    }
+    if(id&&out.empty()){Goal g;g.id=id;g.reason="no such static order";out.push_back(g);}
+    return out;
+}
+std::string goalLine(const Goal& g){
+    std::ostringstream o;o<<"ORDER goal id "<<std::hex<<g.id<<std::dec<<" no "<<g.no<<" state "<<g.state<<" result "<<int(g.result);
+    if(g.found)o<<std::fixed<<std::setprecision(2)<<" at "<<g.at[0]<<","<<g.at[1]<<","<<g.at[2];else o<<" none: "<<g.reason;
+    if(g.points>=0)o<<" points "<<g.points;
+    return o.str();
+}
+GoalCall nativeGoal(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("native goal function requires Windows");
+#else
+    if(!goalSiteOk(s))throw std::runtime_error("goal position function differs");
+    const uint64_t base=s.base;
+    return [base](const uint64_t* holder,double* out)->bool{
+        return reinterpret_cast<uint8_t(*)(const uint64_t*,double*)>(base+0x333d700)(holder,out)!=0;};
 #endif
 }
 }

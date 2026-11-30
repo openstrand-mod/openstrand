@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <string>
 #include <vector>
 namespace mod::orders {
 constexpr uint8_t WireType=12;                       // the ordered event stream's type for an order change
@@ -82,6 +83,29 @@ public:
 private:
     std::map<uint64_t,uint16_t> seen_;std::map<uint64_t,bool> applied_;bool primed_=false;
 };
+// Where the game wants an order delivered (lab, read-only: puppet.cargo "goal"). The game's own
+// DSMissionInfo_GetGoalDeliveryPointPosition (0x335e630, a jump to 0x333d700): rcx points at an 8-byte holder whose
+// content is the order's resource (the first field of the 0xa0-byte order record), rdx at 24 writable bytes that
+// get three doubles; it returns al 1, or 0 when the resource has no goal delivery point. It asks the resource's
+// virtual +0xd0 (the first of the delivery points) and, with none, +0x1a8 (the optional goal point of a main or sub
+// order), then the point's virtual +0x80 (its world transform, whose first member is the position).
+struct Goal {
+    uint64_t id=0;uint32_t no=0;uint16_t state=0;uint8_t result=0,detail=0;
+    bool found=false;double at[3]{};
+    int points=-1;                 // the order's delivery points when the class is known, else -1
+    std::string reason;            // why there is no position
+};
+using GoalCall=std::function<bool(const uint64_t* holder,double* out)>;
+// The function's first bytes are the ones this build has (false: the call is never made).
+bool goalSiteOk(const discovery::Sampler&);
+// The mission system's static orders: the one with `id`, or with id 0 every main order (category detail 0) and every
+// order under way. Each order's resource is checked (readable, a vtable and the two virtual slots in the image, the
+// first delivery point's vtable when the class is known) before the game's function is asked; `call` is that function.
+std::vector<Goal> readGoals(const discovery::Sampler&,uint64_t base,uint64_t id,const GoalCall& call);
+// "ORDER goal id 372d7 no 414 state 4 result 2 at x,y,z points 1", or "... none: reason".
+std::string goalLine(const Goal&);
+// The game's function with the signature check; throws when the bytes differ or off Windows.
+GoalCall nativeGoal(discovery::Sampler&);
 // The game's own requests: start (0x33b80a0), success (0x33b82d0), fail (0x33b75e0). Returns whether it was accepted.
 std::function<bool(uint64_t id,uint8_t what)> nativeRequest(discovery::Sampler&);
 }
