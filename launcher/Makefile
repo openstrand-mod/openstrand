@@ -13,6 +13,8 @@ FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -stati
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
 SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
 HEADERS = theme.h theme_win.h padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h launch_win.h firewall_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h vendor/coop_discover.h vendor/coop_discover_win.h
+SRC += storysave.cpp
+HEADERS += storysave.h ../world/storysave_format.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
 all: build/openstrand.exe build/net-fixture.exe build/discover-win-test.exe
@@ -76,6 +78,18 @@ test: build/core-test build/install-test build/saves-test build/testsaves-test b
 	./build/discover-test 10000
 	python3 -B test_mutants.py
 .PHONY: all test FORCE
+
+STORYSAVE_SRC = storysave_test.cpp $(SRC) ../world/front.cpp ../world/dashboard.cpp ../world/travel.cpp ../world/api.cpp ../world/link_events.cpp ../world/link.cpp ../world/world.cpp ../world/stats.cpp ../world/collections.cpp ../world/signatures.cpp
+build/storysave-test: $(STORYSAVE_SRC) $(HEADERS) ../world/storysave.h ../world/front.h ../world/world.h saves_vectors.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $(STORYSAVE_SRC) -o $@
+storysave-test: build/storysave-test
+	./build/storysave-test
+storysave-mutants:
+	python3 -B ../mod/mutants.py --sources "$(STORYSAVE_SRC)" --prefix build/mutant-storysave- STORYCLIENT_HASH STORYCLIENT_CHANGED STORYCLIENT_CHECKPOINT STORYCLIENT_STALE STORYCLIENT_STABLE STORYCLIENT_INTERVAL STORYCLIENT_RETRY STORYCLIENT_RESUME
+storysave-socket-test: build/storysave-test ../world/build/openstrand-server
+	python3 -B test_storysave.py ../world/build/openstrand-server build/storysave-test
+.PHONY: storysave-test storysave-mutants storysave-socket-test
+test: storysave-test storysave-mutants storysave-socket-test
 
 build/net-fixture.exe: net_fixture.cpp saves_vectors.h net_win.h $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) net_fixture.cpp $(SRC) -o $@ -lws2_32 -liphlpapi -lbcrypt

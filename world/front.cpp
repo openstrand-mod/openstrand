@@ -201,7 +201,11 @@ Reply Front::handle(const Request& r,int64_t now){
             account=query(q,"player");
             if(account.empty()&&r.body.size()<=8192){try{account=json::parse(r.body).get("player").string();}catch(const std::exception&){}}
             if(!accountKeyText(account)||identity::accountIsKey(account))account.clear();}
+#ifdef MUTANT_STORYSAVE_RATE
+        if(call!="story-save"&&call!="story-save-range"&&call!="owner/story-save")
+#endif
         if(!charge(account))return rateLimited();
+        if(call=="story-save"||call=="story-save-range"||call=="owner/story-save")return storySaves.api(world_,r.method,call,query(q,"player"),r.body,signer,now,query(q,"generation"),query(q,"offset"),query(q,"size"));
         if(call=="dashboard-token"&&r.method=="POST")return world_.dashboardToken(signer,now);
         if(call=="dashboard"&&r.method=="GET"){
             auto t=r.headers.find("x-coop-token");

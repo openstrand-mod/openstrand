@@ -1,0 +1,33 @@
+#pragma once
+// Portable shared-story client. Only `download` writes, and only to the caller's temporary file. Returned bytes are
+// complete, checksum checked checkpoints; saves::install replaces the encrypted host account id for the receiver.
+#include "strand.h"
+#include "saves.h"
+#include "../world/storysave_format.h"
+namespace launcher::storysave {
+using Meta=world::storysave::Meta;
+using Fetch=strand::Transport;
+constexpr int64_t UploadInterval=120;
+inline constexpr const char* DefaultStart="host_first";
+// The caller identifies the target from the server policy first (strand::identify). No public listing exists.
+bool describe(const strand::Target&,const Fetch&,Meta&,std::string& why);
+struct Download { bool ok=false;std::string bytes,message; };
+// Resumes the caller's temporary file at its current length, retries a lost/truncated range, pins the generation,
+// and rechecks metadata before returning. `minimumGeneration` is the newest generation the caller already knows.
+Download download(const strand::Target&,const Fetch&,const Meta&,const std::filesystem::path& temp,int64_t minimumGeneration=0);
+// Connects through owner::connect and signs every chunk with the owner key, even under identity none. Resending the
+// same fingerprint is a no-op. Generation comes from describe/put's next_generation (not a wall clock).
+bool put(strand::Target,const Fetch&,const saves::Checkpoint&,int64_t generation,Meta&,std::string& why);
+bool remove(strand::Target,const Fetch&,std::string& why);
+struct Description { Meta save;int64_t nextGeneration=1; };
+bool describe(const strand::Target&,const Fetch&,Description&,std::string& why);
+class Publisher {
+    std::filesystem::path previous_;uintmax_t size_=0;std::filesystem::file_time_type time_{};std::string hash_;
+    bool observed_=false,attempted_=false;int64_t last_=0;
+public:
+    // Call twice on the newest checkpoint's actual file. Both looks must agree in size, mtime and bytes, and match
+    // saves::newest's checkpoint. While running, offers at most once per two minutes; exit bypasses that interval.
+    std::optional<saves::Checkpoint> newestToPublish(const saves::Checkpoint&,const std::filesystem::path& file,const Meta& server,
+                                                    int64_t now,bool gameRunning,bool onExit=false);
+};
+}

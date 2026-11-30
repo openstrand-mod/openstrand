@@ -1608,10 +1608,14 @@ void World::remember(const std::string& player,int64_t area,const std::vector<st
 // ---- Server policy (README, "Server policy"): presets, settings, the players' choices, withdrawal, moderation.
 Policy presetPolicy(const std::string& name){
     Policy p;p.preset=name;
+#ifdef MUTANT_STORYSAVE_DEFAULT
+    p.storySave="off";
+#endif
 #ifdef MUTANT_STORY_POLICY_PRESET
     p.storyCases="on";
 #endif
     if(name=="friends")return p;
+    p.storySave="off";
     if(name=="solo"){p.stats="own";p.players=1;p.board="off";p.chat="off";p.map="off";p.cargo="off";p.enemies="off";p.footpaths="nobody";p.lockers="off";p.together="off";return p;}
     // Everyone on a public server sees the same world: the server's. Friends and a solo server keep what each save holds.
     if(name=="public"){p.stats="own";p.chat="off";p.map="off";p.world="server";p.join="open";p.build="members";p.acceptOffers="review";p.limit=200;p.withdrawal="stay";p.order="liked";p.perBuilder=3;p.identity="keys";p.nearCap=16;p.challenges="members";p.jobs="members";p.jobActions="enemies";p.importWho="members";
@@ -1622,6 +1626,9 @@ void setPolicy(Policy& p,const std::string& keyValue){
     auto eq=keyValue.find('=');if(eq==std::string::npos)bad("policy: '"+keyValue+"' is not KEY=VALUE");
     const std::string key=trim(keyValue.substr(0,eq)),value=trim(keyValue.substr(eq+1));
     auto pick=[&](std::string& field,std::initializer_list<const char*> allowed){
+#ifdef MUTANT_STORYSAVE_RULES
+        if(key=="story_save"||key=="story_start"){field=value;return;}
+#endif
 #ifdef MUTANT_STORY_POLICY_UNKNOWN
         if(key=="story_cases"){field=value;return;}
 #endif
@@ -1658,6 +1665,8 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="enemies")pick(p.enemies,{"on","off"});
     else if(key=="lockers")pick(p.lockers,{"on","off"});
     else if(key=="story_cases")pick(p.storyCases,{"players","off","on"});
+    else if(key=="story_save")pick(p.storySave,{"off","on"});
+    else if(key=="story_start")pick(p.storyStart,{"players","host_first","host_always","mine","ask"});
     else if(key=="story_last_case")pick(p.storyLastCase,{"players","delivered","always"});
     else if(key=="story_delivered_cargo")pick(p.storyDeliveredCargo,{"players","remove","keep"});
     else if(key=="together")pick(p.together,{"on","off"});   // deliveries made together (together.h)
@@ -1689,7 +1698,7 @@ std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
             {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)},{"board",p.board},{"contracts",p.contracts},{"rankings",p.rankings},
              {"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_fallback",p.jobFallback},{"job_board",p.jobBoard},{"hostile",p.hostile},{"friendly_fire",p.friendlyFire},
              {"player_rate",std::to_string(p.playerRate)},{"player_burst",std::to_string(p.playerBurst)},{"new_accounts",std::to_string(p.newAccounts)},{"account_window",std::to_string(p.accountWindow)},
-             {"story_cases",p.storyCases},{"story_last_case",p.storyLastCase},{"story_delivered_cargo",p.storyDeliveredCargo}};
+             {"story_save",p.storySave},{"story_start",p.storyStart},{"story_cases",p.storyCases},{"story_last_case",p.storyLastCase},{"story_delivered_cargo",p.storyDeliveredCargo}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {

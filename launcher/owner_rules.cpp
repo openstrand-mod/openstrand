@@ -58,6 +58,10 @@ std::vector<Rule> build() {
         {{"everyone","every player's"},{"members","members'"},{"nobody","nobody's: they stay in each player's own world"}}));
     r.push_back(number("footpath_days","Paths fade after",G::Cleanup,"How long a walked path stays before it fades unless it is walked again.",0,365,"days","never fades"));
     // ---- Story, orders and jobs
+    r.push_back(choice("story_save","Story save on the server",G::Story,"Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.",
+        {{"off","no story save is sent or fetched; one already stored is kept"},{"on","the host sends it, the group can start from it"}}));
+    r.push_back(choice("story_start","Starting a shared story",G::Story,"Which save a player starts this group's story from.",
+        {{"players","each player's own launcher setting"},{"host_first","the host's save the first time, then their own"},{"host_always","the host's newest save at each start"},{"mine","the player's own save"},{"ask","ask the player each time"}}));
     r.push_back(choice("story_cases","Shared story cases",G::Story,"Experimental story cargo: whether players with group orders enabled share cases of story orders already under way.",
         {{"players","each player's own sharing setting applies"},{"off","nobody shares story cases"},{"on","everyone with group orders enabled shares, without a local sharing setting"}}));
     r.push_back(choice("story_last_case","Last story case",G::Story,"Experimental story cargo: when the last case comes back to you at the destination.",

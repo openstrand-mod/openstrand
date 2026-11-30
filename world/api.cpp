@@ -23,6 +23,11 @@ bool accountKeyText(const std::string& k){
     for(char c:k)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.'))return false;
     return true;}
 std::string settingText(const std::string& key,const std::string& value,size_t players){
+#ifdef MUTANT_STORYSAVE_TEXT
+    if(key=="story_save"||key=="story_start")return key+" "+value;
+#endif
+    if(key=="story_save")return value=="on"?"The host's story save is kept here for the group to start from (marked members only, where only members build). The server does not read it.":"No story save is sent or fetched; one already stored is kept.";
+    if(key=="story_start")return value=="players"?"Each player's launcher chooses how to start a shared story.":value=="host_first"?"Players start from the host's save the first time here, then continue their own.":value=="host_always"?"Players start from the host's newest save at each start.":value=="mine"?"Players continue their own save.":"Each player is asked which save to start from.";
     if(key=="player_rate")return value=="0"?"No HTTP request rate cap per player account.":"Each player account may make "+value+" HTTP requests per second across all addresses.";
     if(key=="player_burst")return "Each player account may save up to "+value+" HTTP requests for a burst.";
     if(key=="new_accounts")return value=="0"?"No new-account cap per address.":"Each address may create at most "+value+" accounts per account window.";

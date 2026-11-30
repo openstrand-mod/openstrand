@@ -78,6 +78,8 @@ int main(int argc,char** argv) {
         CHECK(valueWords(key,"players").find("own")!=std::string::npos);
     }
     CHECK(valueWords("story_cases","on").find("without a local")!=std::string::npos);
+    CHECK(find("story_save")&&find("story_save")->group==Group::Story&&valueWords("story_save","off").find("kept")!=std::string::npos);
+    CHECK(find("story_start")&&find("story_start")->group==Group::Story&&valueWords("story_start","players").find("own")!=std::string::npos);
     CHECK(valueWords("story_cases","off").find("nobody")!=std::string::npos);
     for(auto g:groups())CHECK(std::string(groupName(g)).size()>3);
     // The words around the values.

@@ -1472,3 +1472,9 @@ $(eval $(call world_test,group_markers,test_group_markers.py ../world/build/open
 $(eval $(call world_test,parked_group,test_parked_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,spectate_group,test_spectate_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,death_photo_group,test_death_photo_group.py ../world/build/openstrand-server))
+
+# Shared story checkpoint storage and portable client; no game process.
+storysave-test:
+	$(MAKE) -C ../world storysave-test
+	$(MAKE) -C ../launcher storysave-test storysave-socket-test
+.PHONY: storysave-test

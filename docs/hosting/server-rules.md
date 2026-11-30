@@ -16,6 +16,7 @@ Exact HTTP calls, wire signatures and implementation invariants are in
 - [Kick and ban](#kick-and-ban)
 - [Which objects a game receives](#which-objects-a-game-receives)
 - [Jobs](#jobs)
+- [Shared story checkpoint](#shared-story-checkpoint)
 - [Limits and gaps](#limits-and-gaps)
 
 ## Core rule
@@ -63,6 +64,8 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `player_burst` | `1..100000` requests | `200` | `200` | `200` |
 | `new_accounts` | `0..65536` (`0` = off) | `10` | `10` | `10` |
 | `account_window` | `1..604800` s | `86400` | `86400` | `86400` |
+| `story_save` | `off`, `on` | `on` | `off` | `off` |
+| `story_start` | `players`, `host_first`, `host_always`, `mine`, `ask` | `players` | `players` | `players` |
 | `offer_builds` | `yes`, `no`, `ask` | `yes` | `yes` | `yes` |
 | `offer_old` | `yes`, `no` | `no` | `no` | `no` |
 | `order` | `newest`, `liked` | `newest` | `newest` | `liked` |
@@ -395,6 +398,28 @@ The world file keeps the last 1000 finished runs.
 ([administration](administration.md#live-web-dashboard)).
 
 Jobs are not carried over an [OpenStrand link](openstrand-link.md).
+
+## Shared story checkpoint
+
+`story_save` defaults to `on` in Friends because its invite preset already trusts players to build and share
+automatically. Public and Solo archive default to `off`. Only the owner's signed key may publish or remove a
+checkpoint. Any player of the group may read it, with the group's key and, under `identity=keys`, their signature; where `build` is not
+`everyone`, only marked members and the owner. Banned players are refused.
+Switching the rule off refuses uploads and downloads and keeps the stored checkpoints. Removal remains available.
+
+The server keeps the newest checkpoint and the previous two beside the world file. Each checkpoint is at most
+16 MiB. An interrupted upload leaves the previous complete checkpoint available. Transfers use the server's normal
+request limits and share its disk budget. No public listing, dashboard entry, save bytes or title appears in traces
+or logs. The server never parses or trusts save contents; the receiving launcher validates them.
+
+`story_start` defaults to `players`, which lets each player's launcher choose. The shared-story launcher default is
+`host_first`: use the host's checkpoint the first time, then continue the player's progress. `host_always` uses the
+host's latest checkpoint each time, `mine` continues the player's checkpoint, and `ask` asks the player each time.
+The portable client exposes these rules for the launcher flow; it does not itself install a checkpoint or start a game.
+
+The checkpoint names the host's Steam account id inside its encrypted block. The receiving launcher replaces that
+id for the receiver when installing the checkpoint. A save is shared with the group's players; do not treat its
+encryption as anonymity from them.
 
 ## Limits and gaps
 
