@@ -574,9 +574,16 @@ in three; the other player's two carried duplicates were removed. The first play
 the other carried it. The other player handed it in and the order completed with its cutscenes; the first player then
 got a copy, handed it in at the terminal, and the order completed with its cutscenes and order 2 started. No crash.
 The same run split order 2, which has one case, and told one player to wait. Orders of one case are excluded since
-then (33 planner mutants killed); a second run of the same steps passed and neither game shared order 2. Unknown: three
-players, an idle player, an early finish while others carry cases, disconnects, orders other than order 1, and the settings
-`story_last_case=always` and `story_delivered_cargo=keep` in a real game.
+then (33 planner mutants killed); a second run of the same steps passed and neither game shared order 2.
+
+**2026-11-30, three real games on one PC, order 1 (four cases):** passed once, after two failed runs stopped at a tutorial box
+that the test did not expect and one run that found a fault: a case whose holder lost a duplicate was recreated at once in
+another game although a third player still carried his. The other games now wait 15 s (35 planner mutants killed). In the
+passing run the first player handed in two cases and the second one, all three games counted three, the first two waited
+for the third player's case, the third completed the order, and then the other two each got a last case and completed it,
+all with their cutscenes and order 2 under way. The cases were divided by a test command, not by picking them up. No crash.
+Unknown: three players picking cases up, an idle player, an early finish while others carry cases, disconnects, orders
+other than order 1, and the settings `story_last_case=always` and `story_delivered_cargo=keep` in a real game.
 
 <a id="shared-lockers-through-the-server"></a>
 ### Shared lockers through the server (the game's own mission calls; policy `lockers`)

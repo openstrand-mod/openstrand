@@ -1993,7 +1993,7 @@ void buildControls(){
     control(PageSettings,Protocol,L"BUTTON",L"Open openstrand:// invite links in this launcher");label(PageSettings,222,L"Settings are saved on change. Each game uses two adjacent UDP ports. A group world that exists keeps its own rules.\nCo-op networking is always enforced offline. Proximity voice is opt-in: it works only where the server allows it, and it is not encrypted.");
     label(PageAbout,230,(L"OpenStrand "+wtext(COOP_VERSION)+L"\nSteam Director's Cut build 13300582\n\nExperimental; not a playable release. Native Windows launcher.\nCo-op mod standard: Play, Saves, Challenges, Settings, About; DS invites and LAN/Tailscale discovery.\n\nInvite/discovery reference code: coop-mod-kit (MIT).\nNot affiliated with Kojima Productions or the game's publishers.\n\nWire version: "+wtext(wireVersion())).c_str());
     // The Group settings page: choices for group play only (group_features.h), each with its status in the words of the label.
-    label(PageGroup,260,L"The cases of a story order that everyone has under way are shared between the players. Tried with two players in the first order.");
+    label(PageGroup,260,L"The cases of a story order that everyone has under way are shared between the players. Tried with two and three players in the first order.");
     control(PageGroup,StoryCases,L"BUTTON",L"Split story cargo (experimental; everyone)",BS_AUTOCHECKBOX);
     label(PageGroup,261,L"Last case:");control(PageGroup,StoryLast,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"Wait while another player carries it",L"Give it to me at once"})SendMessageW(child(StoryLast),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
