@@ -82,7 +82,7 @@ struct Scenario {
 };
 static void lastHolder(unsigned players){
     for(int recovery=0;recovery<4;++recovery){Scenario s(players);
-        for(auto& g:s.games){g.v.units.resize(1);g.v.records.resize(1);if(recovery==3)g.v.lastCase="always";}
+        for(auto& g:s.games){g.v.units.resize(2);g.v.units[1].state=mod::orders::Delivered;g.v.records.resize(1);   /* one open case left of two */ if(recovery==3)g.v.lastCase="always";}
         s.games[0].v.records[0].state=1|(mod::cargo::OnPorter<<8);
         for(int t=0;t<25;++t)s.tick();
         for(unsigned i=1;i<players;++i){CHECK(s.has(i,0)==(recovery==3));
