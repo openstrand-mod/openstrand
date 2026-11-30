@@ -969,6 +969,7 @@ Shared cargo, first version (`mod/cargo.{h,cpp}`, core CARGO events):
   position dropped to the ground. Equipped items read `0x200`.
 - Record `+84` is a persistent cargo id for game-placed cargo (`0x2003`, `0x202e`, `0x2061`...; repeated at `+f8`).
   Cargo made by `CreateBaggage` has `0x1fffff` there (no id).
+- Read-only `snapshot` reads u32 `+0x84` and `+0xf8` independently; meaning of `+0x84`: UNKNOWN (the observed id interpretation above remains a hypothesis).
 - `DeleteBaggage` (2cd1460 -> 2cd6d40) queues a kind-2 request with its argument at request `+8`. The queue loop
   (2c95540, branch at 2c95b2b, taken when request `+4` is -1) masks the argument with `0x1fff`, uses it as the
   **index of the record in the manager's array** (`manager+20+index*0x240`) and goes on only when record byte `+21`

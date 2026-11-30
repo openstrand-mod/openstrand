@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "cargo_snapshot.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -1109,10 +1110,26 @@ namespace mod_runtime {
                     if(spawn->keyed)spawn->fights=uint8_t(fightCap.value);   // the lab's limit (multiboss cap); the job runner sets its own
                     runSpawner(*spawn,anchor,gameContext);}
                 else if(auto bt=mod::btareas::parse(text,mod::runStamp());bt)runBtAreas(*bt,gameContext);
+                else if(auto snapshot=mod::cargosnapshot::parse(text,mod::runStamp());snapshot){
+                    uint64_t manager=0;if(cargoManagerSlot)sampler->read(cargoManagerSlot,&manager,8);
+                    mod::cargosnapshot::Context c;if(anchor.pose.available)c.porter=anchor.pose.position;
+                    c.made=[this](const mod::cargo::Record& r){return storyCases.made(r)||cargoSync.mirrored(r)||groupSync.mirrored(r);};
+                    // Only name a porter index when the existing selection and carried-record readers agree.
+                    if(anchor.entity&&sampler->signatures.size()==6){auto slot=sampler->signatures[0].targets.find("player_manager_global");
+                        uint64_t pm=0,entity=0;
+                        if(slot!=sampler->signatures[0].targets.end()&&sampler->read(slot->second,&pm,8)&&pm){
+                            auto selected=sampler->selectPlayer(pm);
+                            if(selected.player&&sampler->read(selected.player+0x70,&entity,8)&&entity==anchor.entity)
+                                if(auto carried=mod::carry::readCarried(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager))
+                                    for(const auto& r:*carried)c.porters[r.index]=unsigned((selected.slot-pm-0x48)/8);
+                        }
+                    }
+                    mod::cargosnapshot::scan(*sampler,manager,cargoManagerVtable,*snapshot,c,[this](const std::string& line){note(line.c_str());});
+                }
                 else if(list) {
                     // Every record in use within `list` metres of the porter (0 = all): slot, +1c, +20, hash, position.
                     uint64_t manager=0;std::vector<mod::cargo::Record> records;
-                    if(cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8))records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable);
+                    if(cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8))records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords);
                     std::ostringstream o;o<<"CARGO list "<<records.size()<<" records"<<std::hex;
                     for(auto& r:records){
                         double d=anchor.pose.available?std::hypot(r.position[0]-anchor.pose.position[0],r.position[1]-anchor.pose.position[1]):0;

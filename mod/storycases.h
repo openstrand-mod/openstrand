@@ -46,6 +46,7 @@ public:
     void reset();
     std::string dump() const;
     bool load(const std::string&);   // all-or-nothing, bounded, no I/O
+    bool made(const cargo::Record& r) const {return made_.count(orders::UnitSync::key(r.mission,r.unit))!=0;}
 private:
     struct Hold { groupevents::Event e; uint64_t expires=0,freed=0; };   // freed: when the release was first heard
     std::string epoch_;std::set<std::string> oldEpochs_;

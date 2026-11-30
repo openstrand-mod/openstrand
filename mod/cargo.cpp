@@ -12,7 +12,13 @@ unsigned scanLimit(const std::vector<Record>& full){
     unsigned high=0;for(auto& r:full)high=std::max(high,r.index+1);
     return std::min(MaxRecords,std::max(FirstRecords,high+64));
 }
-std::vector<Record> readRecords(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,unsigned limit){
+bool readRecordField(const discovery::Sampler& s,uint64_t manager,unsigned index,unsigned offset,void* out,size_t size){
+#ifndef MUTANT_CARGOSNAPSHOT_BOUNDS
+    if(!manager||index>=MaxRecords||offset>Stride||size>Stride-offset||manager>UINT64_MAX-Records-Stride*MaxRecords)return false;
+#endif
+    return s.read(manager+Records+Stride*index+offset,out,size);
+}
+std::vector<Record> readRecords(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,unsigned limit,std::vector<unsigned>* unreadable){
     std::vector<Record> out;uint64_t v=0;
     if(!manager||!s.read(manager,&v,8)||v!=vtable)return out;
 #ifndef MUTANT_CARGO_FIRST511
@@ -24,8 +30,25 @@ std::vector<Record> readRecords(const discovery::Sampler& s,uint64_t manager,uin
     for(unsigned at=0;at<limit;at+=Chunk){
         unsigned n=std::min(Chunk,limit-at);
         // One copy per chunk (readOnce): a full double-checked scan cost 126 ms on the game thread (live 2026-11-09).
-        if(!s.readOnce(manager+Records+Stride*at,chunk.data(),Stride*n))break;
+        if(manager>UINT64_MAX-Records-Stride*MaxRecords)break;
+        bool copied=s.readOnce(manager+Records+Stride*at,chunk.data(),Stride*n);
+        if(!copied&&!unreadable)break;
       for(unsigned k=0;k<n;++k){unsigned i=at+k;const uint8_t* block=chunk.data()+Stride*k;
+        if(!copied){
+#ifdef MUTANT_CARGOSNAPSHOT_STOP
+            break;
+#endif
+            // Leave the optional id copies (+84, +f8) and condition (+30, +34) out of recovery reads. One inaccessible field must not
+            // hide the rest of this record or the records after it. Empty records need only the item pointer.
+            uint64_t item=0;
+            if(!readRecordField(s,manager,i,0x28,&item,8)){unreadable->push_back(i);continue;}
+            if(!item)continue;
+            auto b=chunk.data()+Stride*k;std::memset(b,0,Stride);
+            bool ok=true;
+            for(auto range:{std::pair<unsigned,unsigned>{0x18,0x18},{0x38,0x18},{0xa0,0x40},{0x104,1},{0x204,8}})
+                if(!readRecordField(s,manager,i,range.first,b+range.first,range.second))ok=false;
+            if(!ok){unreadable->push_back(i);continue;}
+        }
         uint64_t item=0;std::memcpy(&item,block+0x28,8);if(!item)continue;
         Record r;std::memcpy(&r.slot,block+0x18,8);
 #ifdef MUTANT_CARGO_SLOT32
@@ -36,8 +59,8 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
         std::memcpy(&r.point,block+0xa0,4);
 #endif
         std::memcpy(r.position.data(),block+0x38,24);std::memcpy(&r.holder,block+0x1c,4);r.index=i;std::memcpy(&r.mission,block+0xb0,8);r.unit=block[0xdc];r.def=item;
-        if(r.mission){r.type=block[0x104];std::memcpy(&r.flags,block+0x204,4);std::memcpy(&r.flags2,block+0x208,4);std::memcpy(r.life,block+0x30,8);
-            if(!s.read(item+0x34,&r.item,4))r.item=0;}
+        if(r.mission||unreadable){r.type=block[0x104];std::memcpy(&r.flags,block+0x204,4);std::memcpy(&r.flags2,block+0x208,4);std::memcpy(r.life,block+0x30,8);
+            if((unreadable&&item>UINT64_MAX-0x38)||!s.read(item+0x34,&r.item,4))r.item=0;}
         out.push_back(r);
       }
     }

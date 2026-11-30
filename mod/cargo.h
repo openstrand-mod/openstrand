@@ -50,7 +50,11 @@ inline uint8_t kind(const Record& r){return uint8_t(r.state);}
 // The game scans 0x1e98 records (0x2c55180) and a late save used records past 511 (live 2026-11-09: index 557).
 // limit: how many records to read (at most MaxRecords); read in chunks to keep the copies few.
 constexpr unsigned MaxRecords=0x1e98, FirstRecords=511;
-std::vector<Record> readRecords(const discovery::Sampler&, uint64_t manager, uint64_t managerVtable, unsigned limit=FirstRecords);
+// unreadable: research scan only; recover each record after a failed chunk and report skipped indexes. Ordinary
+// scans keep their existing bulk-copy behaviour. readRecordField bounds every field to the inline table.
+std::vector<Record> readRecords(const discovery::Sampler&, uint64_t manager, uint64_t managerVtable, unsigned limit=FirstRecords,
+                                std::vector<unsigned>* unreadable=nullptr);
+bool readRecordField(const discovery::Sampler&,uint64_t manager,unsigned index,unsigned offset,void*,size_t);
 // How far the next quick scans must reach after a full one: past the highest record in use, never below FirstRecords.
 unsigned scanLimit(const std::vector<Record>& fullScan);
 // mission and the fields after it are set only for a case of a shared order (Sync::shareMissions): orderload.h.
@@ -100,6 +104,8 @@ public:
     // of one names the order and the unit. Any other order's cargo (story cargo too) is handled as before.
     void shareMissions(std::vector<uint64_t> missions){missions_=std::move(missions);}
     size_t mirrored() const;
+    bool mirrored(const Record& r) const {auto t=tracks_.find(r.slot);return t!=tracks_.end()&&t->second.mirror&&
+        t->second.index==r.index&&t->second.hash==r.hash;}
     size_t pending() const {return expected_.size()+cancelled_.size();}   // expectations and cancellations still held
     size_t shared() const;
 private:
