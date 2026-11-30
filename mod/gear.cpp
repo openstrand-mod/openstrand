@@ -414,9 +414,102 @@ void Mirrors::tick(uint64_t world,const std::vector<Wearer>& wearers){
         mirror.tick(w.body,world,pieces,site->at,site->shown,&budget);
     }
 }
-Api nativeApi(discovery::Sampler& s){
+const std::vector<BackpackCall>& backpackCalls(){
+    static const std::vector<BackpackCall> calls={
+        {0x373fa50,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x33,0xc0,0x48,0x8d,0x7a,0x20,0x48,0x85,0xd2,0x48,0x8d,0x99,0x48,0x06,0x00,0x00,0x48,0x0f,0x44,0xf8,0x48,0x39}},
+        {0x283af00,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x8b,0xf1,0x48,0x8b,0x0d,0x4d,0xc6,0x38,0x05,0x33,0xd2,0x41,0x0f,0xb6}},
+        {0x284a670,{0x40,0x53,0x48,0x83,0xec,0x20,0x8b,0xd9,0x33,0xd2,0x48,0x8b,0x0d,0xe7,0xce,0x37,0x05,0xe8,0x2a,0xba,0xb7,0xff,0x48,0x85,0xc0,0x74,0x0f,0x8b,0xd3,0x48,0x8b,0xc8}},
+        {0x23c60b0,{0x48,0x8b,0x41,0x40,0x48,0x63,0x49,0x38,0x4c,0x8d,0x04,0xc8,0x49,0x3b,0xc0,0x74,0x14,0x48,0x8b,0x08,0x39,0x91,0x88,0x00,0x00,0x00,0x74,0x0c,0x48,0x83,0xc0,0x08}},
+        {0x23c5d80,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x30,0x48,0x8d,0x99,0x48,0x01,0x00,0x00,0x48,0x8b,0xf9,0x48,0x8b,0xcb,0x48,0x8b,0xf2,0xe8}},
+        // The wrappers above enter these locked implementations. Registration does NOT replace a duplicate key.
+        {0x23c3640,{0x40,0x53,0x57,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x30,0x4d,0x8b,0xe0,0x44,0x8b,0xfa,0x4c,0x8b,0xf1,0x45,0x84,0xc9,0x74,0x7d,0x48,0x8d,0x99,0x48,0x01}},
+        {0x23c6ef0,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x30,0x48,0x8b,0x05,0x2f,0xa1,0xb9,0x02,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x28,0x48,0x8d,0x99,0x48,0x01,0x00,0x00}}};
+    return calls;
+}
+bool backpackSignatures(const discovery::Sampler& s){
+    for(auto& call:backpackCalls()){
+        uint64_t at=s.base+call.rva;std::array<uint8_t,32> bytes{};
+        bool code=false;for(auto& section:s.sections)if(section.executable&&at>=section.address&&at-section.address<=section.size&&bytes.size()<=section.size-(at-section.address))code=true;
+        if(!code||!s.readOnce(at,bytes.data(),bytes.size())||bytes!=call.bytes)return false;
+    }
+    return true;
+}
+bool BackpackRestore::copyAllowed(uint64_t source){
+    uint64_t vt=0;q(s_,source,vt);
+#ifndef MUTANT_GEAR_BACKPACK_SIGNATURE
+    if(vt==s_.base+BackpackVtable&&!checked_){
+        if(!warned_){warned_=true;if(log_)log_("GEAR backpack copies unavailable: restore signature check failed (count=1)\n");}
+        return false;
+    }
+#endif
+    return true;
+}
+bool BackpackRestore::owns(uint64_t e) const {
+#ifdef MUTANT_GEAR_BACKPACK_OWN
+    (void)e;return false;
+#else
+    return e&&(copies_.count(e)||recent_.count(e));
+#endif
+}
+void BackpackRestore::note(unsigned kind){
+    if(++restored_[kind]!=1||!log_)return;
+    const char* names[]={"porter reference","inventory 0x0e183ae5","inventory 0x04b03cdc"};
+    log_(std::string("GEAR backpack restored ")+names[kind]+" (count="+std::to_string(restored_[kind])+")\n");
+}
+void BackpackRestore::created(uint64_t e){if(e){copies_.insert(e);recent_.erase(e);restore();}}
+void BackpackRestore::removed(uint64_t e){if(copies_.erase(e))recent_[e]=RemovalTicks;}
+void BackpackRestore::tick(uint64_t porter){
+#ifndef MUTANT_GEAR_BACKPACK_TORN
+    if(!porter)return;   // a torn read is no new world: the copies still stand
+#endif
+    if(porter!=porter_){porter_=porter;copies_.clear();recent_.clear();}
+    if(!checked_||!porter_)return;
+    if(api_.alive)for(auto it=copies_.begin();it!=copies_.end();){
+        uint64_t e=*it++;if(!api_.alive(e))removed(e);}
+    restore();
+    for(auto it=recent_.begin();it!=recent_.end();)if(!--it->second)it=recent_.erase(it);else ++it;
+}
+void BackpackRestore::restore(){
+    if(!checked_||!porter_)return;
+#ifndef MUTANT_GEAR_BACKPACK_WINDOW
+    if(copies_.empty()&&recent_.empty())return;
+#endif
+    uint64_t real=0,e=0;
+    if(!q(s_,porter_+FirstChild,e))return;
+    for(unsigned n=0;e&&n<MaxNodes;++n){
+        uint64_t vt=0,parent=0;
+        if(!owns(e)&&q(s_,e,vt)&&vt==s_.base+BackpackVtable&&q(s_,e+ParentOffset,parent)&&parent==porter_){real=e;break;}
+        if(!q(s_,e+NextSibling,e))break;
+    }
+#ifndef MUTANT_GEAR_BACKPACK_WORN
+    if(!real)return;
+#endif
+    uint64_t ref=0;
+    if(q(s_,porter_+PorterBackpack,ref)&&((ref>=0x20&&owns(ref-0x20))||(!ref&&!recent_.empty()))){
+#ifndef MUTANT_GEAR_BACKPACK_SET
+        api_.set(porter_,real);note(0);
+#endif
+    }
+    for(unsigned i=0;i<2;++i){
+        uint64_t child=0,parent=0;
+        if(!q(s_,real+BackpackChildren[i],child)||!child||!q(s_,child+ParentOffset,parent)||parent!=real)continue;
+        auto current=api_.find(BackpackNames[i]);if(!current)continue;
+        if(*current&&(!q(s_,*current+ParentOffset,parent)||!owns(parent)))continue;
+#ifndef MUTANT_GEAR_BACKPACK_NAMES
+        // The native calls acquire/release Player+148 themselves; never hold it across either call. A duplicate is
+        // ignored even with the register call's third argument false, so remove the proven copy's entry first.
+        if(*current){
+#ifndef MUTANT_GEAR_BACKPACK_DUPLICATE
+            api_.erase(BackpackNames[i]);
+#endif
+        }
+        api_.add(BackpackNames[i],child);note(i+1);
+#endif
+    }
+}
+Api nativeApi(discovery::Sampler& s,std::function<void(const std::string&)> log){
 #ifndef _WIN32
-    (void)s;throw std::runtime_error("native gear API requires Windows");
+    (void)s;(void)log;throw std::runtime_error("native gear API requires Windows");
 #else
     struct Entry{uint64_t rva;std::vector<uint8_t> bytes;};
     const std::array<Entry,5> entries={{
@@ -446,28 +539,47 @@ Api nativeApi(discovery::Sampler& s){
     auto* sp=&s;auto carriers=std::make_shared<std::vector<std::unique_ptr<EmptyCarrier>>>();   // kept for the process
     auto identity=[sp,made](uint64_t e){auto it=made->find(e);uint64_t v=0,r=0;
         return it!=made->end()&&q(*sp,e,v)&&v==it->second.vtable&&q(*sp,e+0x58,r)&&r==it->second.resourceRef;};
+    const bool checked=backpackSignatures(s);
+    BackpackApi ba;
+    if(checked){
+        using Set=void(*)(uint64_t,uint64_t);using Player=uint64_t(*)(uint64_t,int);
+        using Find=uint64_t(*)(uint64_t,const uint32_t*);using Add=void(*)(uint32_t,uint64_t,bool);using Erase=void(*)(uint32_t);
+        auto player=reinterpret_cast<Player>(s.base+0x23c60b0);auto find=reinterpret_cast<Find>(s.base+0x23c5d80);
+        auto add=reinterpret_cast<Add>(s.base+0x283af00);auto erase=reinterpret_cast<Erase>(s.base+0x284a670);
+        ba.set=reinterpret_cast<Set>(s.base+0x373fa50);
+        ba.find=[sp,player,find](uint32_t name)->std::optional<uint64_t>{uint64_t manager=0;
+            if(!q(*sp,sp->base+0x7bc7568,manager)||!manager)return std::nullopt;
+            uint64_t p=player(manager,0);if(!p)return std::nullopt;return find(p,&name);};
+        ba.add=[add](uint32_t name,uint64_t child){add(name,child,false);};
+        ba.erase=erase;ba.alive=identity;
+    }
+    auto backpack=std::make_shared<BackpackRestore>(s,std::move(ba),checked,std::move(log));
     Api a;
-    a.resource=[get](uint64_t e){return get(e);};
-    a.create=[sp,made,create,remove,carriers](uint64_t resource,const puppet::Transform& t){
+    a.restoreBackpack=[backpack](uint64_t porter){backpack->tick(porter);};
+    a.resource=[get,backpack](uint64_t e){return backpack->copyAllowed(e)?get(e):uint64_t(0);};
+    a.create=[sp,made,create,remove,carriers,backpack](uint64_t resource,const puppet::Transform& t){
         uint64_t vt=0;require(q(*sp,resource,vt)&&sp->region(vt,8,true),"gear resource vtable outside image");
         uint64_t e=puppet::invokeCreate(create,resource,t);
         // A backpack copy needs a carrier before its first update (gear.h, EmptyCarrier).
         uint64_t ev=0;
         if(e&&q(*sp,e,ev)&&ev==sp->base+BackpackVtable){
+            // MsgEntityInit has already run and may have replaced the porter's reference. Record this copy before
+            // searching the porter's children (the initializer temporarily parents the copy there too).
+            backpack->created(e);
             uint64_t component=carrierComponent(*sp,e),current=1;
             if(component&&q(*sp,component+ComponentCarrier,current)&&!current){
                 carriers->push_back(std::make_unique<EmptyCarrier>());
                 *reinterpret_cast<uint64_t*>(component+ComponentCarrier)=carriers->back()->address();
             } else if(!component){
                 // A backpack without the component the update needs: removed at once rather than left to fault.
-                puppet::invokeRemove(remove,e);return uint64_t(0);
+                backpack->removed(e);puppet::invokeRemove(remove,e);return uint64_t(0);
             }
         }
         if(e){Made m;require(q(*sp,e,m.vtable)&&sp->region(m.vtable,8,true),"gear piece vtable outside image");q(*sp,e+0x58,m.resourceRef);(*made)[e]=m;}
         return e;};
     a.attach=[identity,attach](uint64_t e,uint64_t parent,const std::string& helper){require(identity(e),"gear piece identity changed");attach(e,parent,helper.c_str(),false);};
     a.visible=[identity,visible](uint64_t e,bool on){if(identity(e))visible(e,on);};
-    a.remove=[identity,made,remove](uint64_t e){if(identity(e)){puppet::invokeRemove(remove,e);made->erase(e);}};
+    a.remove=[identity,made,remove,backpack](uint64_t e){if(identity(e)){backpack->removed(e);puppet::invokeRemove(remove,e);made->erase(e);}};
     a.alive=identity;
     a.sourceValid=[sp](uint64_t source,uint64_t porter){return sourceWorn(*sp,porter,source);};
     return a;

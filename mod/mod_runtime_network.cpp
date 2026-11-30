@@ -389,7 +389,7 @@ namespace mod_runtime {
                         return std::make_unique<mod::others::Body>(bodyParts(),[this,label](const std::string& row){note((std::string(label)+row).c_str());});});};
                     crowdBodies=bodiesNamed("CROWD ");otherBodies=bodiesNamed("OTHERS ");
                     gearOn=config.partnerGear;
-                    makeGears(mod::gear::nativeApi(*sampler));
+                    makeGears(mod::gear::nativeApi(*sampler,[this](const std::string& row){note(row.c_str());}));
                 }
 #endif
                 // The partner shown from the start (config partner), as the puppet.double command would; the Double
@@ -555,6 +555,7 @@ namespace mod_runtime {
     }
     void Runtime::tickGear(uint64_t bodyEntity,const mod::puppet::Anchor& anchor,uint64_t now) {
         if(!gears)return;
+        gears->restoreBackpack(anchor.entity);
         if(commandWaiting(gearCommand)) {
             auto command=takeCommand(gearCommand,"gear");auto stamp=" "+mod::runStamp()+"\n";
             // As the single mirror did: off removes the partner body's copies and stops; on lets it make them again.

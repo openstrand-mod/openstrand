@@ -65,6 +65,26 @@ struct World {
     uint64_t idOf(const std::string& h){for(auto& [k,v]:made)if(v.helper==h&&!v.removed)return k;return 0;}
     unsigned live(){unsigned n=0;for(auto& [k,v]:made)n+=!v.removed;return n;}
 };
+struct BackpackWorld {
+    Mem m;uint64_t porter=m.alloc(0x700),real=pack(porter),copy=pack(porter),other=m.alloc(0x100);
+    std::map<uint32_t,uint64_t> names;std::set<uint64_t> live{copy};unsigned sets=0,adds=0,erases=0;
+    std::vector<std::string> log;
+    uint64_t pack(uint64_t parent){uint64_t e=m.alloc(0x5600);m.put(e,Image+BackpackVtable);m.put(e+ParentOffset,parent);
+        for(auto off:BackpackChildren){uint64_t child=m.entity(EntityVtable,true);m.put(child+ParentOffset,e);m.put(e+off,child);}return e;}
+    uint64_t get(uint64_t at){uint64_t v=0;CHECK(m.sampler.read(at,&v,8));return v;}
+    BackpackWorld(){m.children(porter,{real});}
+    BackpackApi api(){BackpackApi a;
+        a.set=[this](uint64_t p,uint64_t e){CHECK(p==porter);++sets;m.put(p+PorterBackpack,e?e+0x20:0);};
+        a.find=[this](uint32_t n)->std::optional<uint64_t>{auto it=names.find(n);return it==names.end()?0:it->second;};
+        a.erase=[this](uint32_t n){++erases;names.erase(n);};
+        a.add=[this](uint32_t n,uint64_t e){++adds;names.emplace(n,e);};   // native duplicate rule
+        a.alive=[this](uint64_t e){return live.count(e)!=0;};return a;}
+    BackpackRestore guard(bool checked=true){return BackpackRestore(m.sampler,api(),checked,[this](const std::string& row){log.push_back(row);});}
+    void stolen(){m.children(porter,{copy,real});m.put(porter+PorterBackpack,copy+0x20);
+        for(unsigned i=0;i<2;++i)names[BackpackNames[i]]=get(copy+BackpackChildren[i]);}
+    void correct(){CHECK(get(porter+PorterBackpack)==real+0x20);
+        for(unsigned i=0;i<2;++i)CHECK(names[BackpackNames[i]]==get(real+BackpackChildren[i]));}
+};
 std::vector<std::string> lines;
 }
 int main(){
@@ -415,6 +435,82 @@ int main(){
         CHECK(!sourceWorn(u.m.sampler,u.porter,u.corpse));       // cargo is not gear
         CHECK(!sourceWorn(u.m.sampler,u.porter+0x40,u.cuff));    // another porter
         CHECK(!sourceWorn(u.m.sampler,u.porter,0)&&!sourceWorn(u.m.sampler,u.porter,0x1234)&&!sourceWorn(u.m.sampler,0,u.cuff));
+    }
+    // The initializer runs inside create, before attach: the copy can itself be the first child of the porter.
+    // Detect only our copies, restore through the setter (reference is entity+20), and erase before registering a
+    // replacement name because the game's register ignores duplicates. Both inventory names are independent.
+    {
+        BackpackWorld b;auto g=b.guard();g.tick(b.porter);CHECK(b.sets==0&&b.adds==0);
+        b.stolen();g.created(b.copy);CHECK(g.owns(b.copy)&&!g.owns(b.real));b.correct();
+        CHECK(b.sets==1&&b.adds==2&&b.erases==2&&b.log.size()==3);
+        b.stolen();g.tick(b.porter);b.correct();CHECK(b.sets==2&&b.adds==4&&b.log.size()==3);
+        // The game legitimately swapping to an unrelated reference or unrelated inventory children stays alone.
+        b.m.put(b.porter+PorterBackpack,b.other+0x20);
+        for(auto n:BackpackNames)b.names[n]=b.other;
+        b.m.put(b.other+ParentOffset,b.porter);g.tick(b.porter);
+        CHECK(b.get(b.porter+PorterBackpack)==b.other+0x20&&b.sets==2&&b.adds==4&&b.erases==4);
+        // A null reference is repaired only after one of our copies has been removed, even with copies present.
+        b.m.put<uint64_t>(b.porter+PorterBackpack,0);g.tick(b.porter);CHECK(b.sets==2);
+        g.removed(b.copy);b.live.clear();
+        for(unsigned i=0;i<5;++i)g.tick(b.porter);
+        // Prepare-for-removal happens later than the removal request and deletes names by hash.
+        b.names.clear();g.tick(b.porter);b.correct();CHECK(b.sets==3&&b.adds==6&&b.erases==4);
+        for(unsigned i=0;i<BackpackRestore::RemovalTicks;++i)g.tick(b.porter);
+        CHECK(!g.owns(b.copy));b.names.clear();b.m.put<uint64_t>(b.porter+PorterBackpack,0);
+        auto reads=b.m.sampler.reads;g.tick(b.porter);
+        CHECK(b.sets==3&&b.adds==6&&b.names.empty()&&b.m.sampler.reads==reads);   // outside the bounded window
+    }
+    {
+        // Every tick while a copy exists, without an arbitrary active lifetime limit.
+        BackpackWorld b;auto g=b.guard();g.tick(b.porter);b.stolen();g.created(b.copy);
+        for(unsigned i=0;i<BackpackRestore::RemovalTicks+20;++i)g.tick(b.porter);
+        b.stolen();g.tick(b.porter);b.correct();CHECK(b.sets==2);
+        // One unreadable porter is no new world: the copy is still known afterwards.
+        g.tick(0);CHECK(g.owns(b.copy));
+        // An engine removal outside Mirror::clear is noticed too; its cleanup still gets a bounded window.
+        b.live.clear();g.tick(b.porter);b.names.clear();b.m.put<uint64_t>(b.porter+PorterBackpack,0);g.tick(b.porter);b.correct();
+        // A world change forgets every old identity and performs no repair using the old porter.
+        b.m.put(b.porter+PorterBackpack,b.copy+0x20);b.names.clear();unsigned sets=b.sets,adds=b.adds;
+        g.tick(0);g.tick(b.porter);CHECK(!g.owns(b.copy)&&b.sets==sets&&b.adds==adds);
+    }
+    {
+        // Wearing none: the copy alone is a direct child, and a remembered real backpack on another parent is not worn.
+        BackpackWorld b;auto g=b.guard();g.tick(b.porter);b.stolen();b.m.children(b.porter,{b.copy});g.created(b.copy);
+        CHECK(b.sets==0&&b.adds==0&&b.log.empty());
+        b.m.children(b.porter,{b.real,b.copy});b.m.put(b.real+ParentOffset,b.other);g.tick(b.porter);
+        CHECK(b.sets==0&&b.adds==0);
+        // A backpack-shaped entity of the wrong type is not the real backpack either.
+        b.m.put(b.real+ParentOffset,b.porter);b.m.put(b.real,Image+EntityVtable);g.tick(b.porter);CHECK(b.sets==0&&b.adds==0);
+    }
+    {
+        // Missing names are registered, but missing/stale children of the real backpack are never invented.
+        BackpackWorld b;auto g=b.guard();g.tick(b.porter);g.created(b.copy);CHECK(b.adds==2&&b.sets==0&&b.erases==0);
+        b.names.clear();b.m.put<uint64_t>(b.real+BackpackChildren[0],0);
+        b.m.put(b.get(b.real+BackpackChildren[1])+ParentOffset,b.other);g.tick(b.porter);CHECK(b.adds==2&&b.names.empty());
+        BackpackWorld c;auto a=c.api();a.find=[](uint32_t)->std::optional<uint64_t>{return std::nullopt;};
+        BackpackRestore h(c.m.sampler,a,true,{});h.tick(c.porter);h.created(c.copy);CHECK(c.adds==0&&c.erases==0);
+    }
+    {
+        // Pin every native call, including the lock-taking inventory getter and the register/remove implementations.
+        std::map<uint64_t,std::array<uint8_t,32>> code;
+        mod::discovery::Sampler s{[&](uint64_t a,void* out,size_t n){auto it=code.find(a);
+            if(it==code.end()||n!=it->second.size())return false;
+            std::memcpy(out,it->second.data(),n);return true;},Image};
+        for(auto& c:backpackCalls()){code[Image+c.rva]=c.bytes;s.sections.push_back({Image+c.rva,c.bytes.size(),true});}
+        CHECK(backpackSignatures(s));
+        for(auto& c:backpackCalls()){
+            code[Image+c.rva][0]^=1;CHECK(!backpackSignatures(s));
+            BackpackWorld b;auto g=b.guard(backpackSignatures(s));
+            World w;auto a=w.api();auto get=a.resource;a.resource=[&](uint64_t e){return g.copyAllowed(e)?get(e):0;};
+            b.m.put(b.other,Image+EntityVtable);
+            Mirror mirror(a,[](const std::string&){});std::vector<Piece> plan={{b.real,-1,"HLP_Backpack"},{b.other,-1,"HLP_Hcuf"}};
+            for(unsigned i=0;i<Mirror::CheckEvery*(Mirror::StableChecks+1);++i)mirror.tick(body,b.porter,[&]{return plan;},t,true);
+            CHECK(w.creates==1&&w.byHelper("HLP_Hcuf")&&!w.byHelper("HLP_Backpack"));
+            CHECK(!g.copyAllowed(b.real)&&!g.copyAllowed(b.real)&&b.log.size()==1);
+            code[Image+c.rva]=c.bytes;
+        }
+        s.sections[0].executable=false;CHECK(!backpackSignatures(s));s.sections[0].executable=true;
+        code.erase(code.begin());CHECK(!backpackSignatures(s));
     }
     if(failures)return 1;
     std::puts("gear tests passed");

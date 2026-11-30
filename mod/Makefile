@@ -700,6 +700,9 @@ build/outfit-test: outfit_test.cpp outfit.cpp outfit.h discovery.cpp | build
 	$(CXX) $(FLAGS) outfit_test.cpp outfit.cpp discovery.cpp -o $@
 build/gear-test: gear_test.cpp gear.cpp gear.h puppet.cpp puppet.h pose.cpp discovery.cpp | build
 	$(CXX) $(FLAGS) gear_test.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp -o $@
+gear-test: build/gear-test
+	./build/gear-test
+.PHONY: gear-test
 build/carry-visual-test: carry_visual_test.cpp carry_visual.cpp carry_visual.h discovery.cpp ../core/core.cpp ../core/core.h | build
 	$(CXX) $(FLAGS) carry_visual_test.cpp carry_visual.cpp discovery.cpp ../core/core.cpp -o $@
 build/ui-test: ui_test.cpp ui.cpp ui.h discovery.cpp | build

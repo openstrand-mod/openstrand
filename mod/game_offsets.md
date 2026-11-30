@@ -1223,6 +1223,36 @@ owns (one slot for each of 32 slot types, no stacks or items), the next fault wa
 initialised, a copied backpack follows the body while it walks and runs, and a two-minute soak, parking, hiding and
 removal ran without a fault (`mod/gear.h`).
 
+### Backpack initialization and the local porter
+
+Static call paths in build 13300582:
+
+- `23806a0` calls `2374400`, which calls `234f3e0`. The latter sends `MsgEntityInit` synchronously through
+  `237c430`; the backpack's handler `2bf7dd0` jumps to `2bdf370`. Initialization runs inside create, before it
+  returns. The initializer parents the new backpack to the local porter, attaches it at `HLP_Backpack` and calls
+  `373fa50(porter, backpack)`. That setter maintains porter `+648` as a counted reference to backpack `+20`.
+- `2bdf370` creates the dream catcher at backpack `+370` and BB pod bag at `+390` and registers them as
+  `0x0e183ae5` and `0x04b03cdc`, respectively, through `283af00(hash, child, false)`. Both names belong to
+  Player 0, found through `23c60b0(manager, 0)` with manager global `7bc7568`. Lookup `23c5d80(player, &hash)`
+  takes Player `+148`'s exclusive SRW lock. Registration `23c3640` takes the same lock and ignores duplicate
+  names even with its last argument false. A replacement requires unregistering first with `284a670(hash)`;
+  its implementation `23c6ef0` takes the same lock. Callers must not hold that lock across these calls.
+- Prepare-for-removal `2be2cf0` runs after queued removal and unregisters both names by hash, regardless of
+  which backpack owns their current entries. `gear::BackpackRestore` repairs the porter's reference and the two
+  names immediately after create, each gear tick while a copy exists, and for 120 ticks after removal. It accepts
+  only a direct child with the backpack vtable and parent equal to the porter, excluding its own copies. An empty
+  porter reference is repaired only after a copy removal; missing names or names belonging to a copy are repaired
+  only when the real backpack has the corresponding child. Outside that window the game's swaps stay alone.
+- `2992d10` / `2993e90` register/unregister the entity's ArtParts resource (`entity+180`, resource `+30`) in global
+  `7bf6e78` through `2dcd770` / `2dcdae0`. Resources shared with the local player share a GUID entry, but the entry's
+  `+18` count is incremented/decremented; removal frees it only at zero. No unbalanced local-player overwrite is
+  established here.
+- The rain-cover effect at backpack `+360` is a per-instance handle. Update `2be36e0` registers the cover's `+20`
+  reference through `32f7980`, whose locked global counter supplies the handle; `32f8580` removes that handle.
+  The initializer's renderer flag writes and `1c6b0e0` / `1c6af90` calls target the new backpack's and its new
+  children's `+60` instances. These paths use global managers but do not replace the local player's instance.
+  No repair is applied to these resource, effect or renderer registrations.
+
 ### A weapon on another player's body
 
 **Evidence:** Static (2026-11-24, the pinned executable read instruction by instruction; nothing called). Fake-world

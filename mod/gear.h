@@ -25,6 +25,8 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <set>
+#include <array>
 namespace mod::gear {
 constexpr uint64_t FirstChild=0x78,NextSibling=0x80,Flags=0x88,Mover=0xb0,HelperName=0xb0;
 constexpr uint64_t FlagVisible=1ull<<1;
@@ -76,6 +78,40 @@ struct Api {
     // gear entities (the cuff in a terminal, all of them in private rooms and battlefields), so a source kept from an
     // earlier tick may be freed: it is checked right before each copy is made, never read through when it is not.
     std::function<bool(uint64_t source,uint64_t porter)> sourceValid;
+    std::function<void(uint64_t porter)> restoreBackpack;                            // game thread, including after gear is turned off
+};
+// DSBackpackEntity's MsgEntityInit runs INSIDE CreateEntity: it parents itself to the local porter and overwrites
+// porter+648 (a reference to entity+20). Its prepare-for-removal later unregisters two names on Player 0, by hash.
+// Keep the real worn backpack in those slots only while our copies exist and briefly after queued removal. A world
+// change forgets the old copies. All native calls and this maintenance run on the game thread.
+constexpr uint64_t PorterBackpack=0x648;
+constexpr uint32_t BackpackNames[2]={0x0e183ae5,0x04b03cdc};
+constexpr uint64_t BackpackChildren[2]={0x370,0x390};
+struct BackpackCall {uint64_t rva;std::array<uint8_t,32> bytes;};
+const std::vector<BackpackCall>& backpackCalls();
+bool backpackSignatures(const discovery::Sampler&);
+struct BackpackApi {
+    std::function<void(uint64_t porter,uint64_t backpack)> set;
+    std::function<std::optional<uint64_t>(uint32_t name)> find;   // 0: missing, nullopt: no player
+    std::function<void(uint32_t name)> erase;
+    std::function<void(uint32_t name,uint64_t child)> add;         // native register ignores duplicate names
+    std::function<bool(uint64_t copy)> alive;
+};
+class BackpackRestore {
+public:
+    static constexpr unsigned RemovalTicks=120;
+    BackpackRestore(const discovery::Sampler& s,BackpackApi api,bool checked,std::function<void(const std::string&)> log)
+        :s_(s),api_(std::move(api)),checked_(checked),log_(std::move(log)){}
+    bool copyAllowed(uint64_t source);   // a bad signature disables backpack copies only
+    void tick(uint64_t porter);
+    void created(uint64_t copy);         // immediately after create returns, before attach
+    void removed(uint64_t copy);         // removal is queued; keep its identity for RemovalTicks
+    bool owns(uint64_t entity) const;
+private:
+    const discovery::Sampler& s_;BackpackApi api_;bool checked_,warned_=false;std::function<void(const std::string&)> log_;
+    uint64_t porter_=0;std::set<uint64_t> copies_;std::map<uint64_t,unsigned> recent_;unsigned restored_[3]{};
+    void restore();
+    void note(unsigned kind);
 };
 // A porter's gear entity as it stands now: a plain entity, the backpack or a weapon (by vtable) whose parent is the porter.
 bool sourceWorn(const discovery::Sampler&,uint64_t porter,uint64_t entity);
@@ -210,6 +246,7 @@ public:
         :api_(std::move(api)),look_(std::move(look)),nodes_(std::move(nodes)),image_(image),log_(std::move(log)){}
     // One game-thread tick with everybody who should wear gear now. world: the porter entity, never 0.
     void tick(uint64_t world,const std::vector<Wearer>&);
+    void restoreBackpack(uint64_t porter){if(api_.restoreBackpack)api_.restoreBackpack(porter);}
     // That key's copies removed now and its mirror dropped. world: the porter entity now (0: none); copies of another
     // world are forgotten, never touched.
     void remove(uint64_t key,uint64_t world);
@@ -234,5 +271,5 @@ private:
     std::string weaponAt_;bool unarmedNoted_=false,hold_=false;
 };
 // Signature-checked native calls (Windows); throws elsewhere or when the pinned image differs.
-Api nativeApi(discovery::Sampler&);
+Api nativeApi(discovery::Sampler&,std::function<void(const std::string&)> log={});
 }
