@@ -279,10 +279,17 @@ void bodyEvents(){
         for(unsigned i=0;i<OwnBody::EventSettleTicks+5;++i)bodies.drive({w},world.anchor,now+=20,!crowd);
         CHECK(world.creates==0&&bodies.made()==0);
         bodies.event(false);
-        for(unsigned i=0;i<OwnBody::EventSettleTicks;++i)bodies.drive({w},world.anchor,now+=20,false);
+        for(unsigned i=0;i+1<Bodies::QuietTicks;++i)bodies.drive({w},world.anchor,now+=20,false);
         CHECK(world.creates==0);bodies.drive({w},world.anchor,now+=20,false);CHECK(world.creates==1);
         auto body=bodies.entity(50);world.frame();bodies.drive({w},world.anchor,now+=20,true);
         CHECK(bodies.entity(50)==body&&!world.shown(body)&&world.removes==0);
+        // The runtime wants nobody while an event is on: the body goes (natively, in its own world) and is made again only
+        // after QuietTicks of play; a one-tick flag drop between two scenes starts the wait over.
+        bodies.drive({},world.anchor,now+=20,true);CHECK(bodies.size()==0&&world.removes==1&&world.live.empty());
+        for(unsigned i=0;i<Bodies::QuietTicks/2;++i)bodies.drive({w},world.anchor,now+=20,false);
+        bodies.drive({},world.anchor,now+=20,true);now+=MakeEveryMs;
+        for(unsigned i=0;i+1<Bodies::QuietTicks;++i)bodies.drive({w},world.anchor,now+=20,false);
+        CHECK(world.creates==1);bodies.drive({w},world.anchor,now+=20,false);CHECK(world.creates==2&&bodies.entity(50)!=0);
     }
 }
 // Departure and world loss can happen in the same frame, including a frozen body and a loading/menu anchor.

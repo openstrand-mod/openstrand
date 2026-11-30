@@ -214,7 +214,16 @@ namespace mod_runtime {
         if(!otherBodies||(!others&&!otherBodies->size()))return;
         if(others)othersShown=others->frame(now);
         carryPlaceBody();   // group_carry: the carried player's body at this porter's back
+        // A game event (a delivery, a cutscene, the story's private room) can swap this porter's outfit, and the game then
+        // unloads the old set under the bodies made from it: every game crashed at the end of order 2's delivery
+        // (2026-11-30). So nobody has a body while one is on: they leave as a player who left does (gear first), and are
+        // made again once play has settled (others.cpp).
+        static const std::vector<mod::others::Shown> nobody;
+#ifndef MOD_MUTANT_OTHERS_EVENT_BODIES
+        const auto& shown=event&&!photoGuard.paused()?nobody:othersShown;
+#else
         const auto& shown=othersShown;
+#endif
 #ifndef MOD_MUTANT_PHOTO_HIDES
         const bool show=!event||photoGuard.paused();
 #else
@@ -253,7 +262,7 @@ namespace mod_runtime {
             tickOtherVehicles(anchor,event,now);
             tickOtherCarts(event,now);
         }
-        std::array<size_t,4> state{{shown.size(),others?others->connected():0,otherBodies->made(),otherBodies->driving()}};
+        std::array<size_t,4> state{{othersShown.size(),others?others->connected():0,otherBodies->made(),otherBodies->driving()}};
         if(state!=othersNoted&&now-othersNotedAt>=2000){othersNoted=state;othersNotedAt=now;std::ostringstream o;
             o<<"OTHERS near "<<state[0]<<" connected "<<state[1]<<" bodies made "<<state[2]<<" shown "<<state[3]<<"\n";note(o.str().c_str());}
     }

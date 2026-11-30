@@ -74,6 +74,7 @@ public:
     using Make=std::function<std::unique_ptr<Body>(uint64_t key)>;
     explicit Bodies(Make make):make_(std::move(make)){}
     bool available() const {return bool(make_);}
+    static constexpr unsigned QuietTicks=100;   // about 5 s of play after an event before a new body (issue #10: a remake too soon crashed)
     void event(bool active){event_=active;} // for a caller whose crowd planner invokes drive()
     void drive(const std::vector<Want>& wants,const puppet::Anchor& porter,uint64_t now,bool event=false);
     size_t size() const {return bodies_.size();}
@@ -85,7 +86,7 @@ public:
     uint64_t makes() const {return makes_;}       // entities the game was asked for and made
     uint64_t removes() const {return removes_;}
 private:
-    Make make_;std::map<uint64_t,std::unique_ptr<Body>> bodies_;uint64_t madeAt_=0,makes_=0,removes_=0;bool madeOnce_=false,event_=false;
+    Make make_;std::map<uint64_t,std::unique_ptr<Body>> bodies_;uint64_t madeAt_=0,makes_=0,removes_=0;bool madeOnce_=false,event_=false;unsigned quiet_=QuietTicks;
     size_t made_=0,driving_=0,givenUp_=0;
 };
 

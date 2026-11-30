@@ -58,6 +58,10 @@ void Bodies::drive(const std::vector<Want>& wants,const puppet::Anchor& porter,u
     event=event||event_;
 #endif
     for(auto& [key,body]:bodies_)body->world(porter);
+#ifndef MUTANT_BODIES_EVENT_QUIET
+    // The bodies of before an event were removed when it started: none is made until play has settled after it.
+    if(event)quiet_=0;else if(quiet_<QuietTicks)++quiet_;
+#endif
 #ifndef MUTANT_BODIES_REMOVE
     for(auto it=bodies_.begin();it!=bodies_.end();){
         bool wanted=std::any_of(wants.begin(),wants.end(),[&](const Want& w){return w.key==it->first;});
@@ -75,6 +79,7 @@ void Bodies::drive(const std::vector<Want>& wants,const puppet::Anchor& porter,u
 #endif
         if(it==bodies_.end()){
             if(w.freeze)continue;   // never make a brand-new body while paused/frozen
+            if(quiet_<QuietTicks)continue;
             // One new body object per call: building one looks the game's routines up again, and thirty players
             // arriving in one tick held the game thread for over 5 s (live 2026-11-16).
 #ifndef MUTANT_BODIES_ONE_NEW
