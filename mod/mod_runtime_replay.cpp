@@ -661,8 +661,9 @@ namespace mod_runtime {
     void Runtime::tickPad() {
         if(!config.virtualPad)return;
         if(std::filesystem::exists(padCommand)) {
-            auto text=readConfig(padCommand);
-            if(!std::filesystem::remove(padCommand))throw std::runtime_error("cannot consume pad script");
+            std::string text;
+            try{text=readConfig(padCommand);std::filesystem::remove(padCommand);}
+            catch(const std::exception&){return;}   // busy: asked again next tick, never a failed tick (that ends the game)
             try {
                 auto steps=mod::pad::parse(text,mod::runStamp());auto n=steps.size();
                 {std::lock_guard<std::mutex> l(padShared.lock);padShared.player.load(std::move(steps));}

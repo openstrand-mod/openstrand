@@ -31,7 +31,14 @@ void safePath(const std::filesystem::path& p) {
 std::string readConfig(const std::filesystem::path& p) {
     safePath(p);
 #ifdef _WIN32
-    HANDLE f=CreateFileW(p.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+    // Another program may be renaming or writing the file this instant (a command file put in place): an open that does not
+    // share, or one failed try, threw out of the tick and the proxy then ended the game (2026-11-30).
+    HANDLE f=INVALID_HANDLE_VALUE;
+    for(int tries=0;tries<5&&f==INVALID_HANDLE_VALUE;++tries){
+        if(tries)Sleep(2);
+        f=CreateFileW(p.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+        if(f==INVALID_HANDLE_VALUE&&GetLastError()!=ERROR_SHARING_VIOLATION&&GetLastError()!=ERROR_ACCESS_DENIED)break;
+    }
     if(f==INVALID_HANDLE_VALUE) throw std::runtime_error("cannot read mod config");
     char b[4097];DWORD n=0;BOOL ok=ReadFile(f,b,sizeof(b),&n,nullptr);CloseHandle(f);
     if(!ok||n>4096) throw std::runtime_error("config read/size failure");
