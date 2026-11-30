@@ -589,8 +589,21 @@ player's cases lying there, and all three still finished. Every game closed orde
 and no friend's hand-in completed an order or changed a receiver's rows. No crash and no fault line. The players' splits
 were set up by the test, and the porters were placed near the terminal rather than walking there. The first order 5
 attempt stopped at a 2 m limit in the test for lying cases; the limit is now 5 m. Unknown: other orders, several
-destinations, a real network, a holder who disconnects, a late joiner, an older save loaded, the early finish and idle
-player with this design, and `story_last_case=always`, `story_delivered_cargo=keep`, `story_take_cases=share` in a game.
+destinations, a real network, a holder who disconnects, a late joiner, an older save loaded, and the early finish and idle
+player with this design.
+
+**2026-12-01, live choices on order 5 (two real games, one PC).** With commit 006f7899: `story_last_case=always` (the player
+at the terminal got the three missing cases while the other carried them and finished alone; the other's carried copies
+went, all six arrived at that game's own terminal, and it finished carrying nothing); `story_delivered_cargo=keep` (both
+carried all six; after one finished, the other kept all six, none doubled, and finished) and `remove` (the six carried
+copies went, then arrived at the terminal); host rule `story_cases=off` with the players' own setting on (no feature line,
+nothing held, removed or made, both finished); the host rule changed off, on, off during play (holds began after on; after
+off every game had all six cases, none twice, and no new line). First attempts of always and remove stopped on a test
+fault: a finished order shows no unit rows. `story_take_cases=share`: **failed first** (the second taker kept all six: the
+terminal loads the cases on the porter while the row still reads available, so they counted as carried before), and passed
+with commit 8008b895: the first taker kept six, the second ended with none, each unit carried once, still so after the
+take-over wait; the log shows that a notice appeared, its words were not read. Unknown: these choices with three games or
+on other orders, two players taking the order within the same seconds, and a holder leaving after a shared take.
 
 **2026-12-01, game-free destination arrivals.** Planner, story configuration, standard group-order and event-reader
 checks passed. The real event-server simulator passed with two and three games, including the Min-all six-case

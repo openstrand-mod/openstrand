@@ -87,10 +87,11 @@ under a fresh server lease. The first taker keeps all cases; later takers get no
 released. An order is fresh only after this session observes its row change from not under way to under way,
 and only for 60 s after the porter is back in the world. The terminal loads the cases on the porter while the row
 still reads available, so what counts as carried before is what they carried in the world before those screens.
-Loading or reconnecting with an order already under way is a baseline. Records carried before, the last open row, gated states and game events are excluded.
+Loading or reconnecting with an order already under way is a baseline. Records carried before, the last open row,
+gated states and game events are excluded.
 A just-released unit is kept. The journal stores each removed case at the taker's place before deletion; recovery
 uses that place after release, loss, departure or timeout, with the existing 15 s wait. Once per order the player
-sees "Your group already carries N of these cases." This choice is not yet tried in a real game.
+sees "Your group already carries N of these cases."
 
 `story_last_case` (default `"delivered"`; requires `share_story_cases`) waits for a friend's hand-in while that
 friend holds the missing case. The hand-in then arrives at the destination. `"always"` makes missing cases at the

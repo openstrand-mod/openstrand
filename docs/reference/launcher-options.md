@@ -174,7 +174,7 @@ Opened by **Change...** on **Play**.
 | Option | Key | What it does | Applies | Who | Status |
 |---|---|---|---|---|---|
 | Split story cargo | `share_story_cases` | Players with the same story order under way share its cases instead of each carrying all of them. Each still finishes at the terminal. | next game start | everyone in the group | Experimental |
-| Cases when you take an order | `story_take_cases` | Keep all cases, or share fresh duplicates already held by the group. Not yet tried in a real game. | next game start | everyone in the group | Experimental |
+| Cases when you take an order | `story_take_cases` | Keep all cases, or share fresh duplicates already held by the group. | next game start | everyone in the group | Experimental |
 | Last case | `story_last_case` | Whether the last case of a story order waits while another player carries it, or comes back to you at once. | next game start | everyone in the group | Experimental |
 | Cases others delivered | `story_delivered_cargo` | Whether a case you carry is taken from you when another player has already handed it in, or you keep it. | next game start | everyone in the group | Experimental |
 | Skipping cutscenes | `cutscene_skip` | Whether the players in a cutscene vote to skip it: more than half, all, or the host decides. Hold F10 for 3 seconds to skip alone. Tried with two players in one order. The host may have set this. | next game start | everyone in the group | Experimental |
@@ -464,7 +464,7 @@ The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your na
 
 ### Not exposed, and should be (added)
 
-- `share_story_cases`, `story_take_cases`, `story_last_case`, `story_delivered_cargo`: **Split story cargo** and three choices. The take-order share choice is not yet tried in a real game. Off by default. Experimental: tried with two players in the first order. Everyone in the group must agree.
+- `share_story_cases`, `story_take_cases`, `story_last_case`, `story_delivered_cargo`: **Split story cargo** and three choices. Off by default. Experimental: tried with two and three players in orders 1 and 5; the three choices with two players in order 5. Everyone in the group must agree.
 - `cutscene_skip`, `cutscene_vote_seconds`: **Skipping cutscenes** (Experimental: tried with two players in one order) and **Waiting for votes** (In development). The mod's `cutscene_together` is not offered: it is not wired in the mod yet, and the launcher does not write it.
 - `quick_chat`: **Quick chat wheel**. In development.
 - `spectate`, `group_bosses`, `host_fights`, `join_fights`, `group_enemy_positions`: Experimental; one checkbox each; the labels say which need everyone.
