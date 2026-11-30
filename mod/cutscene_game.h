@@ -15,7 +15,7 @@ private:
 };
 struct Scene {
     uint64_t id=0,occurrence=0;Kind kind=Kind::Realtime;IdSource source=IdSource::None;
-    bool active=false,loading=false,skippable=false,pageReady=false,choice=false;
+    bool active=false,loading=false,skippable=false,pageReady=false,choice=false,paused=false;   // paused: the pause state is up, its page not (opening or closing)
 };
 class Identify {
 public:
@@ -38,7 +38,8 @@ public:
     bool restore(const Memory&);
     void died(const Memory&); // before native deleting destructor; never touch the freed object afterwards
     bool valid(const Memory&) const;
-    bool request(const Memory&,uint64_t skip,uint64_t skipClass,bool allow,bool held,const std::function<void()>& vote);
+    // again: asked after the vote was cast: true lets this very request through (it was the deciding vote).
+    bool request(const Memory&,uint64_t skip,uint64_t skipClass,bool allow,bool held,const std::function<void()>& vote,const std::function<bool()>& again={});
     bool dispatch(const std::function<bool()>& filter,const std::function<void()>& original);
     uint64_t object() const{return object_;}
     uint64_t original(size_t slot) const{return slot==Update?originalUpdate_:slot==Destroy?originalDestroy_:table_[slot+1];}
@@ -56,7 +57,7 @@ public:
     bool exhausted() const{return attempts_>=2&&!pending_;}
     unsigned attempts() const{return attempts_;}
 private:
-    uint64_t id_=0,occurrence_=0,at_=0;unsigned attempts_=0;bool pending_=false,waiting_=false,queued_=false;
+    uint64_t id_=0,occurrence_=0,at_=0,busyAt_=0;unsigned attempts_=0;bool pending_=false,waiting_=false,queued_=false;
 };
 // The native bridge owns two instance vtables, never executable patches. All methods except shutdown are game-thread
 // only. The callback returns allow-local-skip after refreshing the planner; false converts this request to a vote.

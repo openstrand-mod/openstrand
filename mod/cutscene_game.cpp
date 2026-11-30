@@ -63,6 +63,7 @@ Scene Identify::sample(const State& s){
     out.active=s.ui.flagsKnown&&scene&&!out.loading&&!screen;
     out.kind=(scene&ui::bit(18))?Kind::Movie:(scene&ui::bit(20))?Kind::Acting:Kind::Realtime;
     out.pageReady=s.ui.menuKnown&&s.ui.page&&(s.ui.pageId==2||(s.ui.pageId==5&&s.fast.bits&&(*s.fast.bits&1)));
+    out.paused=(flags&ui::PausedMask)&&!out.pageReady;
 #ifdef MUTANT_CUTGAME_PAGE
     out.pageReady=s.ui.menuKnown&&s.ui.page&&(s.ui.pageId==2||s.ui.pageId==5);
 #endif
@@ -132,7 +133,7 @@ bool MenuHook::restore(const Memory& m){
     return ok;
 }
 void MenuHook::died(const Memory& m){restore(m);object_=0;}
-bool MenuHook::request(const Memory& m,uint64_t skip,uint64_t klass,bool allow,bool held,const std::function<void()>& vote){
+bool MenuHook::request(const Memory& m,uint64_t skip,uint64_t klass,bool allow,bool held,const std::function<void()>& vote,const std::function<bool()>& again){
 #ifndef MUTANT_CUTGAME_REENTRANT
     if(busy_)return true;
 #endif
@@ -143,6 +144,12 @@ bool MenuHook::request(const Memory& m,uint64_t skip,uint64_t klass,bool allow,b
     allow=false;held=false;
 #endif
     if(!(bits&2)||allow||held)return true;
+    vote();
+    // The vote that decides it: the request of this very press goes through, instead of the page closing under a skip asked from outside
+    // (live: the mod's own opening of the page failed while it closed).
+#ifndef MUTANT_CUTGAME_DECIDING
+    if(again&&again())return true;
+#endif
     // The request goes (bit 1), and the pause page with it (bit 0: what the game's own Continue clears): the vote is cast, the player
     // sees the scene go on instead of a page that does nothing.
     uint8_t cleared=uint8_t(bits&~3u);
@@ -155,7 +162,7 @@ bool MenuHook::request(const Memory& m,uint64_t skip,uint64_t klass,bool allow,b
 #ifndef MUTANT_CUTGAME_REQUEST
     if(!m.write(skip+0x20,&cleared,1))return false;
 #endif
-    vote();return true;
+    return true;
 }
 bool MenuHook::dispatch(const std::function<bool()>& filter,const std::function<void()>& original){
     bool ok=true;const bool nested=dispatching_;
@@ -186,6 +193,11 @@ void Trigger::tick(const Scene& s,uint64_t now,const Ops& ops){
 #endif
 #ifndef MUTANT_CUTGAME_TRIGGER_GATE
     if(!safe(s)){pending_=false;return;}
+#endif
+#ifndef MUTANT_CUTGAME_BUSY
+    // The page is opening or closing (a vote just closed it): wait, uncounted, until it has been gone for a moment.
+    if(s.paused){busyAt_=now;if(!queued_&&!waiting_)return;}
+    else if(busyAt_&&!waiting_&&!queued_&&now<busyAt_+1500)return;
 #endif
     if(queued_){if(now>=at_&&now-at_>=SkipAckMs){pending_=false;waiting_=false;queued_=false;}return;}
     if(waiting_&&now>=at_&&now-at_>=SkipAckMs){waiting_=false;if(attempts_>=limit){pending_=false;return;}}

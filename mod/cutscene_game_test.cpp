@@ -76,6 +76,9 @@ void hooks(){
     assert(!install(obj)); // mismatched vtable, no install
     f.put(obj,vt);f.put(vt+14*8,uint64_t(0x900d));assert(!install(obj));f.table(vt);
     f.refuse=true;assert(!install(obj));f.refuse=false;assert(install(obj));
+    // The deciding vote: this press's request goes through untouched; any other is cleared with its page.
+    f.put(skip+0x20,uint8_t(0xb7));{unsigned asked=0;assert(h.request(mem,skip,klass,false,false,[&]{++votes;},[&]{++asked;return true;}));assert(asked==1&&f.get<uint8_t>(skip+0x20)==0xb7);}
+    f.put(skip+0x20,uint8_t(0xb7));assert(h.request(mem,skip,klass,false,false,[&]{++votes;},[]{return false;}));assert(f.get<uint8_t>(skip+0x20)==0xb4);
     f.put(skip,uint64_t(0));assert(!h.request(mem,skip,klass,false,false,[&]{++votes;}));
     assert(h.restore(mem)&&f.get<uint64_t>(obj)==vt); // exit, reload and each use this same operation
     unsigned filters=0,originals=0;
@@ -102,6 +105,9 @@ void trigger(){
         if(bad==2)s.skippable=false;
         if(bad==3)s.active=false;
         auto before=skips;t.tick(s,2,ops);assert(skips==before&&!t.pending());assert(!t.ask(s));}
+    // The page is closing under a vote that was just cast (live): the mod's own opening waits, uncounted, until it has been gone a moment.
+    t.reset();s=playable();opens=0;assert(t.ask(s));s.paused=true;for(unsigned i=0;i<20;++i)t.tick(s,1000+i*50,ops);assert(opens==0&&t.attempts()==0);
+    s.paused=false;t.tick(s,2000,ops);assert(opens==0);t.tick(s,3400,ops);assert(opens==0);t.tick(s,3451,ops);assert(opens==1);   // last seen closing at 1950: gone for 1.5 s
     t.reset();s=playable();unsigned failed=0;Trigger::Ops noPage{[&]{++failed;return false;},[&]{assert(false);return false;}};
     assert(t.ask(s));for(unsigned i=0;i<8;++i)t.tick(s,i,noPage);assert(failed==2&&t.exhausted());
     t.reset();failed=0;assert(t.ask(s));for(unsigned i=0;i<5;++i)t.tick(s,i*SkipAckMs,ops);assert(t.exhausted());

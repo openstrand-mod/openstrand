@@ -27,7 +27,7 @@ void update(MenuHook& hook,uint64_t self){
         try{
             // Refresh flags, identity and the planner at consumption, rather than polling the short request pulse.
             const bool allow=!request||request();auto u=ptr(base+Ui),skip=object(u,UiClass)?ptr(u+0x2b0):0;
-            filtered=hook.request(memory,skip,base+SkipClass,allow,false,[]{if(vote)vote();});
+            filtered=hook.request(memory,skip,base+SkipClass,allow,false,[]{if(vote)vote();},[]{return !request||request();});
         }catch(...){filtered=false;}
         inside=false;
         if(!filtered)fail();
