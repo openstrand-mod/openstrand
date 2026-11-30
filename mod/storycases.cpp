@@ -164,8 +164,36 @@ Step Share::step(const View& v,uint64_t now){
     }
     std::set<uint64_t> delivering;for(auto& u:out.deliver)delivering.insert(key(u.mission,u.unit));
 #ifndef MUTANT_STORYCASES_LOG
-    if(v.sharing)for(auto& [k,h]:holds_)if(rows.count(k)&&!h.e.own&&(!logged_.count(k)||logged_.at(k)!=h.e.stamp)){
-        out.log.push_back(line(k,h.e.value?"held":"released"));logged_[k]=h.e.stamp;}
+    if(v.sharing)for(auto& [k,h]:holds_)if(rows.count(k)){
+        const bool held=h.e.value==1&&!h.e.own&&now<h.expires;
+#ifdef MUTANT_STORYCASES_HEARTBEAT_LOG
+        const uint64_t state=h.e.stamp;
+#else
+        const uint64_t state=held;
+#endif
+        if(!h.e.own&&(!logged_.count(k)||logged_.at(k)!=state))out.log.push_back(line(k,held?"held":"released"));
+        logged_[k]=state;}
+#endif
+    // Remote hand-ins also retire a duplicate on this porter. The last open row must keep its own case.
+#ifndef MUTANT_STORYCASES_DELIVERED_CARGO
+    if(v.sharing&&(v.deliveredCargo=="remove"
+#ifdef MUTANT_STORYCASES_DELIVERED_KEEP
+        ||true
+#endif
+    ))for(auto& r:v.records){auto k=key(r.mission,r.unit);auto row=rows.find(k);
+        auto e=heard_.find(k);
+        if(row!=rows.end()&&e!=heard_.end()&&
+#ifndef MUTANT_STORYCASES_DELIVERED_OWN
+            !e->second.own&&
+#endif
+#ifndef MUTANT_STORYCASES_DELIVERED_LAST
+            (delivering.count(k)||row->second.state==orders::Delivered)&&
+#endif
+            cargo::location(r)==cargo::OnPorter&&
+#ifndef MUTANT_STORYCASES_DELIVERED_STORED
+            !stored(r)&&   // the terminal's own record of a hand-in reads like a carried one (live: point 101, at 0,0,0)
+#endif
+            r.type==orderload::TypeStory&&(r.flags&(1u<<20))){out.remove.push_back(r.index);out.redundant[r.index]=k;}}
 #endif
     // Revisit delivered rows every look, including after an unsuccessful deletion and after order completion.
 #ifndef MUTANT_STORYCASES_CLEANUP
@@ -193,7 +221,15 @@ Step Share::step(const View& v,uint64_t now){
         if(h!=holds_.end()&&h->second.e.value==1&&!h->second.e.own)away=true;
 #endif
         const bool last=open[c.tag.mission]<=1;
+        if(last&&(v.lastCase=="always"
+#ifndef MUTANT_STORYCASES_LAST_DELIVERED
+            ||(heard_.count(k)&&!heard_.at(k).own)
+#endif
+        ))away=false;
+#ifdef MUTANT_STORYCASES_LAST_HOLDER
         if(last)away=false;
+#endif
+        if(last&&away&&waitingTold_.insert(k).second)out.log.push_back("waiting for another player to bring unit "+std::to_string(c.tag.unit));
         auto r=records.find(k);
         if(away&&r!=records.end()){
 #ifndef MUTANT_STORYCASES_CARRIED
@@ -228,7 +264,12 @@ bool Share::apply(const Step& s,const Ops& ops){
         if(ops.log)ops.log(line(key(u.mission,u.unit),"handed in by another player"));
 #endif
     }
-    for(auto n:s.remove)if(ops.remove)ops.remove(n);
+    for(auto n:s.remove)if(ops.remove){ops.remove(n);auto at=s.redundant.find(n);
+        if(at!=s.redundant.end()
+#ifndef MUTANT_STORYCASES_DELIVERED_INFO
+            &&cargoTold_.insert(at->second).second
+#endif
+        )if(ops.info)ops.info("Case already delivered by your group");}
     for(auto& c:s.make)if(ops.make&&ops.make(c)){made_.insert(key(c.tag.mission,c.tag.unit));
 #ifndef MUTANT_STORYCASES_LOG
         if(ops.log)ops.log(line(key(c.tag.mission,c.tag.unit),"remade"));
@@ -237,7 +278,7 @@ bool Share::apply(const Step& s,const Ops& ops){
     if(!s.make.empty()&&ops.persist&&!ops.persist(dump()))return false;
     return true;
 }
-void Share::reset(){seen_.clear();active_.clear();applied_.clear();carried_.clear();released_.clear();settling_.clear();lastTold_.clear();logged_.clear();nextSay_=0;}
+void Share::reset(){seen_.clear();active_.clear();applied_.clear();carried_.clear();released_.clear();settling_.clear();lastTold_.clear();waitingTold_.clear();cargoTold_.clear();logged_.clear();nextSay_=0;}
 std::string Share::dump() const {
     json::Value d=json::Value::object(),list=json::Value::array(),pending=json::Value::array(),made=json::Value::array();d.set("format",2);
     for(auto& [_,c]:remembered_)list.push(json::parse(groupevents::body(event(c,0))));

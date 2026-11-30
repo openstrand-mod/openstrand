@@ -364,6 +364,7 @@ namespace mod_runtime {
             }catch(const std::exception&){return;}   // account discovery is retried after a save tree appears
         }
         mod::storycases::View v;v.sharing=config.shareStoryCases&&config.groupOrders&&storyCasesOn&&!config.strandToken.empty();
+        v.lastCase=config.storyLastCase;v.deliveredCargo=config.storyDeliveredCargo;
         v.gated=!cache.available||cache.gated||!anchor.entity;v.event=inEvent;v.loading=worldGoing().second;
         v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
         v.units=mod::orders::readUnits(*sampler,sampler->base);
@@ -394,6 +395,7 @@ namespace mod_runtime {
             return sampler->read(u.stateAt,&state,2)&&state==mod::orders::Delivered;
         };
         ops.log=[this](const std::string& line){note((line+"\n").c_str());};
+        ops.info=[this](const std::string&){orderLines.push_back(u"Case already delivered by your group");};
         if(!storyCases.apply(step,ops)){note("STORYCASES recovery file could not be written\n");return;}
         for(auto& line:step.log){note((line+"\n").c_str());if(line.find("waiting for your last case")!=std::string::npos)orderLines.push_back(u"Hand in the last case yourself to finish this order with its story.");}
         if(!step.say.empty())if(auto* courier=groupCourier())courier->send(std::move(step.say));

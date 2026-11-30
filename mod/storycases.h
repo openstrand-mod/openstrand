@@ -1,6 +1,6 @@
 #pragma once
 // Split the cases of main/sub orders already under way here. Pure planner: the glue persists remembered cases
-// before removing any world copy, then reports successful row writes. A carried copy is always this porter's own.
+// before removing any copy, then reports successful row writes. The final open row is handed in locally.
 #include "groupevents.h"
 #include "orders.h"
 #include "orderload.h"
@@ -11,6 +11,7 @@ using Place=std::array<double,3>;
 constexpr uint64_t HeartbeatMs=10000,HoldMs=world::storycases::HoldSeconds*1000,SettleMs=3000;
 struct View {
     bool sharing=true,gated=false,event=false,loading=false;
+    std::string lastCase="delivered",deliveredCargo="remove";
     std::vector<orders::Order> orders;
     std::vector<orders::Unit> units;
     std::vector<cargo::Record> records;
@@ -21,6 +22,7 @@ struct Step {
     std::vector<groupevents::Event> say;
     std::vector<orders::Unit> deliver;
     std::vector<uint32_t> remove;
+    std::map<uint32_t,uint64_t> redundant;   // carried copies removed because another player delivered their unit
     std::vector<orderload::Case> make;
     std::vector<std::string> log;
 };
@@ -30,6 +32,7 @@ struct Ops {
     std::function<bool(const orderload::Case&)> make;
     std::function<bool(const orders::Unit&)> deliver;
     std::function<void(const std::string&)> log;
+    std::function<void(const std::string&)> info;
 };
 class Share {
 public:
@@ -49,7 +52,7 @@ private:
     std::map<uint64_t,groupevents::Event> heard_,said_;
     std::map<uint64_t,uint64_t> revisions_;
     std::map<uint64_t,uint16_t> seen_;
-    std::set<uint64_t> applied_,carried_,released_,lastTold_,active_,made_;
+    std::set<uint64_t> applied_,carried_,released_,lastTold_,waitingTold_,cargoTold_,active_,made_;
     std::map<uint64_t,uint64_t> settling_,logged_;
     std::map<uint64_t,orderload::Case> remembered_;
     uint64_t nextSay_=0,serial_=0;

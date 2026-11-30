@@ -81,7 +81,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('outfit',['COUNT','SKIP','RESEND','ELEMENTS'],['outfit_test.cpp','outfit.cpp','discovery.cpp']),
           ('weather',['KEEP','MARGIN','RENEW'],['weather_test.cpp','weather.cpp','discovery.cpp']),
           ('ride',['LEAK','IDENTITY','PAINT'],['ride_test.cpp','ride.cpp','providers.cpp','pose.cpp','discovery.cpp','../core/core.cpp'])]
-families.append(('storycases',['SCOPE','LAST','CARRIED','TIMEOUT','RECOVER','GOAL','GATE','REORDER','PERSIST','JOURNAL','ROLLBACK','FORGET','FINAL','RETRY','PENDING','ACK','STORAGE','SETTLE','CLEANUP','BATCH','LOG','LOADING','PENDING_ROLLBACK'],['storycases_test.cpp','storycases.cpp','groupevents.cpp']))
+families.append(('storycases',['SCOPE','LAST','CARRIED','TIMEOUT','RECOVER','GOAL','GATE','REORDER','PERSIST','JOURNAL','ROLLBACK','FORGET','FINAL','RETRY','PENDING','ACK','STORAGE','SETTLE','CLEANUP','BATCH','LOG','LOADING','PENDING_ROLLBACK','LAST_HOLDER','LAST_DELIVERED','DELIVERED_CARGO','DELIVERED_KEEP','DELIVERED_OWN','DELIVERED_STORED','DELIVERED_LAST','DELIVERED_INFO','HEARTBEAT_LOG'],['storycases_test.cpp','storycases.cpp','groupevents.cpp']))
 unknown=[a for a in sys.argv[1:] if a not in [f[0] for f in families]]
 if unknown:sys.exit('no such mutant family: '+' '.join(unknown))   # a misspelt name must not pass with nothing run
 families=[f for f in families if not sys.argv[1:] or f[0] in sys.argv[1:]]

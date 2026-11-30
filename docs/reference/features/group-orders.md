@@ -57,15 +57,27 @@ that player to hand in the last case themselves. Each player finishes through th
 delivery and story sequence. Several unit reports received together still leave one row open.
 
 Carrying a case renews a 120 s hold every 10 s. The first holder wins on the server. A second player already
-carrying the same unit keeps their copy. Other games remove only copies lying in the world, after remembering
+carrying the same unit keeps their copy until another player hands it in. Other games remove copies lying in the world, after remembering
 their story tag, case name and position. A put-down releases the hold and those copies are recreated at that
 position. Sender sequences and server revisions reject reordered holds, releases and read pages. Unit hand-ins
 and releases are repeated to repair lost messages.
 
-An absent case is recreated when its hold expires, its holder releases or loses it, sharing stops, or it becomes
-the last open unit. A disconnected holder's hold expires within 120 s of its last accepted heartbeat. Recovery
+`story_last_case` (default `"delivered"`; requires `share_story_cases`) keeps the last open unit waiting while
+another player holds it. Its case is recreated when another player hands that unit in, or nobody holds it any
+more. The log says "waiting for another player to bring unit U" once for that unit; the holder's identity is
+unknown. `"always"` recreates the last case immediately, even while another player holds it.
+
+An absent case is also recreated when its hold expires, its holder releases or loses it, or sharing stops.
+A disconnected holder's hold expires within 120 s of its last accepted heartbeat, so each player can finish
+after the holder leaves or times out. Recovery
 uses the last known world position. For the final unit it uses this porter's position when they are within 30 m
-of the goal or a reported hand-in position. A local case already on a porter, shelf or vehicle is kept.
+of the goal or a reported hand-in position. A local case on a shelf or vehicle is kept.
+
+`story_delivered_cargo` (default `"remove"`; requires `share_story_cases`) removes this porter's carried copy of a
+unit handed in by another player. It uses the same deletion as a world copy and tells the player once per unit
+in the info log: "Case already delivered by your group". It never removes the last open row's case or acts
+while gated or in a game event. `"keep"` keeps carried copies as before. Hold logs say "held" or "released"
+only when the holder state changes; renewed heartbeats do not repeat them.
 
 The mod writes remembered tags to `story-cases-<save account>.json` in its data folder before removing world
 copies. Tags remain available after completion or give-up because a later load may use an older save. A quit,

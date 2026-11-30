@@ -175,6 +175,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_board` | bool | false | Read-only delivery summaries on the server and player pages | [doc](features/delivery-board.md) |
 | `group_orders` | bool | false | Standard orders taken together at one terminal | [doc](features/group-orders.md) |
 | `share_story_cases` | bool | false | Split cases of main/sub orders already under way here; requires `group_orders` | [doc](features/group-orders.md#shared-story-cases) |
+| `story_last_case` | string `delivered`, `always` | `delivered` | Wait for the last unit's holder; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
+| `story_delivered_cargo` | string `remove`, `keep` | `remove` | Remove carried duplicates handed in by another player; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
 | `group_together` | bool | false | Deliveries made with players near credited through the server | [doc](features/deliveries-together.md) |
 | `group_pings` | bool | false | B pings, L likes the nearest other player | [doc](features/pings.md) |
 | `group_signals` | bool | false | Players near who are down, caught or calling, told by name | [doc](features/signals.md) |
@@ -346,6 +348,10 @@ Values and combinations:
 - `group_board requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `group_orders requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `share_story_cases requires group_orders`
+- `story_last_case must be delivered or always`
+- `story_delivered_cargo must be remove or keep`
+- `story_last_case requires share_story_cases`
+- `story_delivered_cargo requires share_story_cases`
 - `build_social requires build_received and game_thread`
 - `others must be 0..32`
 - `others requires puppet_probe`

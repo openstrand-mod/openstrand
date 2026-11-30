@@ -383,6 +383,16 @@ int main() {
       assert(!mod::parseConfig(token).shareStoryCases&&refused(withKeys(token,"\"share_story_cases\":true")));
       assert(mod::parseConfig(withKeys(token,"\"group_orders\":true,\"share_story_cases\":true")).shareStoryCases);
       assert(refused(withKeys(token,"\"group_orders\":true,\"share_story_cases\":1")));
+      {auto cases=withKeys(token,"\"group_orders\":true,\"share_story_cases\":true");
+       auto defaults=mod::parseConfig(cases);assert(defaults.storyLastCase=="delivered"&&defaults.storyDeliveredCargo=="remove");
+       assert(mod::parseConfig(withKeys(cases,"\"story_last_case\":\"always\",\"story_delivered_cargo\":\"keep\"")).storyLastCase=="always");
+       assert(mod::parseConfig(withKeys(cases,"\"story_last_case\":\"always\",\"story_delivered_cargo\":\"keep\"")).storyDeliveredCargo=="keep");
+       for(auto mode:{"delivered","always"})assert(!refused(withKeys(cases,std::string("\"story_last_case\":\"")+mode+"\"")));
+       for(auto mode:{"remove","keep"})assert(!refused(withKeys(cases,std::string("\"story_delivered_cargo\":\"")+mode+"\"")));
+       for(auto key:{"story_last_case","story_delivered_cargo"}){
+         for(auto value:{"true","1","\"\"","\"bogus\""})assert(refused(withKeys(cases,std::string("\"")+key+"\":"+value)));
+         assert(refused(withKeys(token,std::string("\"")+key+"\":\""+(std::string(key)=="story_last_case"?"delivered":"remove")+"\"")));
+       }}
       assert(refused(withKeys(online,"\"group_orders\":true"))&&refused(withKeys(game,"\"group_orders\":true")));
       assert(mod::parseConfig(withKeys(online,"\"group_roads\":true")).groupRoads&&refused(withKeys(game,"\"group_roads\":true")));
       // Materials and repairs on shared structures (groupsupply.h): group play with the notice token only.
