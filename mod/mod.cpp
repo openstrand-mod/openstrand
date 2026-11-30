@@ -447,7 +447,7 @@ int mod_game_thread_frame(const mod_game_thread_context* context) {
     auto& r=*runtime;
     if(!r.config.gameThread||!r.dispatchVerified||!r.gameGate.accept(*context,currentThread()))return 0;
     if(r.failed)return 0;
-    try{r.movePassenger();r.moveCarried();r.applySpectateFrame();r.enemyAnimFrame();r.animCopyFrame();return r.sampleControls()?1:0;}catch(...){return 0;}
+    try{r.sampleCutscene(mod::cutscene::Callback::Frame);r.movePassenger();r.moveCarried();r.applySpectateFrame();r.enemyAnimFrame();r.animCopyFrame();return r.sampleControls()?1:0;}catch(...){return 0;}
 }
 int mod_game_thread_tick(const mod_game_thread_context* context) {
     // A hook must never wait for bootstrap or shutdown to release lifecycle.

@@ -26,6 +26,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "fast_timers.h"
 #include "board.h"
 #include "discovery.h"
+#include "cutscene.h"
 #include "providers.h"
 #include "timing.h"
 #include "identity.h"
@@ -2287,6 +2288,8 @@ struct Runtime final:ds::Transport {
     // `puppet.ui on`; `puppet.ui state` writes the line now, `puppet.ui dump` the candidate memory for the highlighted
     // entry. A running script's waitui step is answered here.
     std::filesystem::path uiCommand;mod::ui::Watch uiWatch;bool uiOn=false;
+    mod::cutscene::Watch cutsceneWatch;
+    void sampleCutscene(mod::cutscene::Callback source);
     void tickUi();
     // One line per change, so an outside driver can wait for gameplay by reading the log.
     void notePose();

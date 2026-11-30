@@ -739,13 +739,25 @@ namespace mod_runtime {
             if(done&&failed){padRunning=false;note(("PAD script FAILED: "+why+" (UI state: "+(uiWatch.text().empty()?"not read":uiWatch.text())+")\n").c_str());}
             else if(done){padRunning=false;note("PAD script finished\n");}}
     }
+    void Runtime::sampleCutscene(mod::cutscene::Callback source){
+        if(!cutsceneWatch.enabled()||!sampler)return;
+        auto line=cutsceneWatch.sample(*sampler,mod::nowMs(),source);if(line.empty())return;
+        // Diagnostics stay in the mod log; note() also echoes to the in-game command panel.
+#ifdef _WIN32
+        if(log!=INVALID_HANDLE_VALUE){DWORD n=0;auto length=DWORD(line.size());
+            if(!WriteFile(log,line.data(),length,&n,nullptr)||n!=length||!FlushFileBuffers(log))throw std::runtime_error("mod log write failure");}
+#else
+        if(log!=-1&&write(log,line.data(),line.size())!=static_cast<ssize_t>(line.size()))throw std::runtime_error("mod log write failure");
+#endif
+    }
     void Runtime::tickUi() {
         bool force=false,dump=false;auto now=mod::nowMs();
         if(commandWaiting(uiCommand)) {
             auto text=takeCommand(uiCommand,"ui");auto stamp=" "+mod::runStamp()+"\n";
-            if(text=="on"+stamp)uiOn=true;else if(text=="off"+stamp)uiOn=false;
+            if(cutsceneWatch.command(text,mod::runStamp())){}
+            else if(text=="on"+stamp)uiOn=true;else if(text=="off"+stamp)uiOn=false;
             else if(text=="state"+stamp)force=true;else if(text=="dump"+stamp)dump=true;
-            else note("UI command refused (on, off, state, dump)\n");
+            else note("UI command refused (on, off, state, dump, cutscene on|off|once)\n");
         }
         std::string wanted;
         if(padRunning){std::lock_guard<std::mutex> l(padShared.lock);if(auto w=padShared.player.waiting(now))wanted=*w;}

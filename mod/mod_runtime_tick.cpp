@@ -10,6 +10,7 @@ namespace mod_runtime {
         stages.enter("start",mod::nowUs());++tickId;
         if(failed) {err=failure;return false;}
         try {
+            if(gameContext)sampleCutscene(mod::cutscene::Callback::Tick);
             auto clock=mod::nowUs();auto now=clock/1000;
             if(core)for(auto& e:core->takeCargo(mod::bugmark::WireType))
                 if(auto mark=mod::bugmark::Decode(e))diagnostic.Bugmark(*mark);
