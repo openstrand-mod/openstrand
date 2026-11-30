@@ -258,8 +258,9 @@ Headless test flags (all imply `--dev-direct` or go with it; exit `0` on success
 
 Every control of the launcher window and every `launcher.ini` key has an entry in `options_text.cpp` (portable, no window):
 a short label, one or two plain sentences, when the option applies (now, next game start, only as host, when clicked, next
-launcher start), who it affects (only the player, everyone in the group, the host) and its status (Experimental or In
-development, per [STATUS.md](../../STATUS.md)). `options_text.h` assembles the sentences (`help`, `helpLine`).
+launcher start), who it affects (only the player, everyone in the group, the host) and, for a feature that is not complete, "Unfinished" with what is
+missing (`Status::Unfinished` and `missing`; a built feature has no label, tried or not, and its verification is in
+[STATUS.md](../../STATUS.md)). `options_text.h` assembles the sentences (`help`, `helpLine`).
 
 - **Help strip:** a strip under the pages shows the text of the control under the mouse while the mouse moves, otherwise of the
   control with the focus, so keyboard and controller navigation read it too (`updateHelp` in the 100 ms timer). The
@@ -269,9 +270,11 @@ development, per [STATUS.md](../../STATUS.md)). `options_text.h` assembles the s
 - **Check:** `options_text_test.cpp` reads `main.cpp` as text and fails when a control, or a key the launcher writes or reads in
   `launcher.ini` (including the keys of the update, voice, public list, job queue, challenge and group choices code), has no
   entry, when an entry names nothing that exists, when a text is empty, longer than the help strip, or uses an internal name,
-  and when the Experimental and In development marks, the "everyone must agree" mark or the story choices' marks are lost.
+  when an unfinished option does not say what is missing, when a built option is labelled, when a word for how far a feature was tried comes back, and
+  when the "everyone must agree" mark is lost; it also fixes which options are unfinished and that a key the mod does not act on is not offered.
 - **Group settings page:** `GroupChoices` (`group_features.h`) holds the choices; `groupChoicesFromIni`, `groupChoicesPairs` and
-  `groupChoicesConfig` read, keep and write them. [Keys the launcher writes from its Group settings](configuration.md#keys-the-launcher-writes-from-its-group-settings)
+  `groupChoicesConfig` read, keep and write them; `extras()` lists the 19 built features that have a check box each, `keyOptions()` the keys of
+  the three key pickers, and `routeKeyConfig` and `keyChoicesConfig` write the keys that depend on the rest of the config. [Keys the launcher writes from its Group settings](configuration.md#keys-the-launcher-writes-from-its-group-settings)
   lists them. The audit of all options is [launcher-options.md](launcher-options.md).
 
 ## Jobs tab

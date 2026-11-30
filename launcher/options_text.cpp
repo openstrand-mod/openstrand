@@ -94,7 +94,7 @@ const std::vector<Option> base{
     {"","queued_job_mode","Mode of the queued job","How the queued job is played: together, as a race or as a hostile race.",W::NextGame,H::Me,S::Plain},
     // ---- Settings
     {"GamePath","game","Game folder","The folder of the game that OpenStrand starts. With Steam it must be the folder Steam has registered.",W::NextStart,H::Me,S::Plain},
-    {"YourColour","your_colour","Your colour","The colour you ask the group server for. Automatic keeps the colour the server gave you. The game does not tint your character yet.",W::NextGame,H::Me,S::Plain},
+    {"YourColour","your_colour","Your colour","The colour you ask the group server for. Automatic keeps the colour the server gave you.",W::NextGame,H::Me,S::Unfinished,"the game does not draw it on your character, name tag or the map yet"},
     {"OthersDrawn","others_drawn","Other players shown","How many of the nearest other players are drawn as full characters, from 0 to 32. More cost frame rate. The rest show on the map.",W::NextGame,H::Me,S::Plain},
     {"Port","port","Game port","The network port a game you host uses, with the next one. Change it only if another program needs the default.",W::NextGame,H::Me,S::Plain},
     {"Lan","lan","Find games on my network","Lets the launcher look for games on your own network, and lets players there find yours. Turn it off if you share the network with strangers.",W::Now,H::Me,S::Plain},
@@ -119,11 +119,12 @@ const std::vector<Option> base{
     // ---- Group settings (new)
     {"StoryCases","share_story_cases","Split story cargo","Friends' shares wait at your destination. Hand them in yourself to finish the story order. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
     {"StoryTake","story_take_cases","Cases when you take an order","Take a story order a friend carries: get its cases too, or leave theirs out. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
-    {"StoryFinish","story_finish","Finish story orders","Wait for everyone with the order at their destinations, or finish independently. The host may have set this for the group.",W::NextGame,H::Group,S::InDevelopment},
+    {"StoryFinish","story_finish","Finish story orders","Wait for everyone with the order at their destinations, or finish independently. The host may have set this for the group.",W::NextGame,H::Group,S::Plain},
     {"StoryLast","story_last_case","Last case","Wait for friends' hand-ins, or get missing cases when you reach the destination. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
     {"StoryDelivered","story_delivered_cargo","Cases others delivered","Whether a case a friend handed in leaves your load and waits at the destination, or stays with you. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
-    {"CutsceneSkip","cutscene_skip","Skipping cutscenes","Players in a cutscene can vote to skip it. Hold F10 for 3 seconds to skip alone. Tried with two players in one order. The host may have set this.",W::NextGame,H::Group,S::Experimental},
+    {"CutsceneSkip","cutscene_skip","Skipping cutscenes","Players in a cutscene can vote to skip it. Hold F10 for 3 seconds to skip alone. The host may have set this.",W::NextGame,H::Group,S::Experimental},
     {"CutsceneVote","cutscene_vote_seconds","Waiting for votes","How many seconds, from 10 to 120, you wait for the others to vote to skip a cutscene before you can skip it alone.",W::NextGame,H::Group,S::InDevelopment},
+    {"CutsceneWindow","cutscene_window_seconds","Players in a cutscene together","How many seconds apart, from 10 to 600, players can enter the same cutscene and still count as one group for the vote. Needs a group server.",W::NextGame,H::Group,S::Experimental},
     {"QuickChatBox","quick_chat","Quick chat wheel","Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server.",W::NextGame,H::Me,S::InDevelopment},
     {"Spectate","spectate","Watch other players' deliveries","Lets you watch a player near you make a delivery, through their view.",W::NextGame,H::Me,S::Experimental},
     {"StoryBosses","group_bosses","Story bosses together","Players near each other fight a story boss together, with one health bar for all of them.",W::NextGame,H::Group,S::Experimental},
@@ -132,6 +133,30 @@ const std::vector<Option> base{
     {"EnemyPos","group_enemy_positions","MULEs in the same place","The players near each other see the MULEs of a camp in the same places. Needs the server to share enemies.",W::NextGame,H::Group,S::Experimental},
     {"BodyDetail","body_detail_metres","Simple characters beyond","Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate.",W::NextGame,H::Me,S::Plain},
     {"BodyHide","body_hide_metres","Hidden characters beyond","Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate.",W::NextGame,H::Me,S::Plain},
+    // ---- Group settings: the built features that had no control (owner, 2026-12-01: every built option is shown; only
+    // an unfinished feature is labelled, and the label says what is missing)
+    {"GroupPullFree","group_pull_free","Help a caught player struggle free","Press N next to a player caught by a BT to help him struggle free, or to give blood to one who is down. Needs other players shown.",W::NextGame,H::Group,S::Experimental},
+    {"GroupCarry","group_carry","Carry a player who is down","Press H next to a player who is down or caught to carry him, and again to set him down. Needs other players shown. H also hands over cargo.",W::NextGame,H::Group,S::Experimental},
+    {"GroupLoad","group_load","Load cargo onto a friend's vehicle","Press H next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs cargo hand-over (New group-play features in Settings) and other players shown.",W::NextGame,H::Group,S::Experimental},
+    {"GestureBox","gestures","Gestures","Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only.",W::NextGame,H::Me,S::Experimental},
+    {"GroupRoster","group_roster","Player list","Hold O to list the players on the server with distance and state. [ and ] mark one and show where he is; the camera does not follow him. Needs other players shown.",W::NextGame,H::Me,S::Experimental},
+    {"GroupScan","group_scan","Share Odradek scans","When you scan, the players near you are told what it found, as a message and marks. Needs other players shown.",W::NextGame,H::Group,S::Unfinished,"the game's own scan reveal is not shown for another player's scan"},
+    {"GroupMarkers","group_markers","Share map pins","The pins you put on your map show on the other players' maps with your name, and theirs on yours. The server's map rule must allow it.",W::NextGame,H::Group,S::Experimental},
+    {"OthersDeath","others_death_pose","Death animation of others","Another player who dies is shown collapsing and lying where he fell, instead of standing. Needs other players shown.",W::NextGame,H::Me,S::Experimental},
+    {"RiderPose","rider_pose","Seated riders","A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it. Needs other players shown.",W::NextGame,H::Me,S::Experimental},
+    {"VehiclePush","vehicle_push","Solid vehicles","Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs. Needs other players shown.",W::NextGame,H::Me,S::Experimental},
+    {"ParkedVehicles","parked_vehicles","Vehicles left for the others","A truck or bike you leave for 3 seconds is offered to the other players. The first to get in takes it. The server's cargo rule must allow it.",W::NextGame,H::Group,S::Experimental},
+    {"GroupVoidouts","group_voidouts","Share voidout craters","A crater left by a voidout appears in the other players' games at the same place. Needs a group server that shares enemies.",W::NextGame,H::Group,S::Experimental},
+    {"GroupFootpaths","group_footpaths","Footpaths walked together","Paths other players walked are asked for and handed to your game, the most walked first. The server's footpath rule must allow it.",W::NextGame,H::Group,S::Experimental},
+    {"GroupWear","group_wear","Timefall wear in step","A shared structure wears the same in every game: yours follows the builder's. Needs a group server that shares structures.",W::NextGame,H::Group,S::Experimental},
+    {"GroupZiplines","group_ziplines","Ziplines across players","The ziplines other players built join your network: broken links are repaired and levels are shared. Needs Build other players' structures in Settings.",W::NextGame,H::Group,S::Experimental},
+    {"GroupBoard","group_board","Shared delivery board","Press P, then Next page, to see the other players' active orders with destination and cargo. The server's board rule must allow it.",W::NextGame,H::Group,S::Experimental},
+    {"GroupReplays","group_replays","Boss Battle replays together","A Boss Battle replay you start also starts in the private room of players who chose this, with one boss life for all. Needs a group server that shares enemies.",W::NextGame,H::Group,S::Experimental},
+    {"BossReplays","group_boss_replays","Story boss on demand","Fight a whale or titan Boss Battle replay together as a story boss, without the story save. Needs Story bosses together.",W::NextGame,H::Group,S::Experimental},
+    {"FightHandoff","fight_handoff","Fights carry on when a player leaves","When the player who offered a fight leaves, another player in it takes it over. Needs Offer my fights or Join offered fights.",W::NextGame,H::Group,S::Experimental},
+    {"RouteKey","route_record_key","Key to record a route","The key that records a route in the game and starts a challenge at its start. K is the default. F2, J and F9 cannot be used, and a key the mod already uses is warned about.",W::NextGame,H::Me,S::Plain},
+    {"BoardKey","job_board_key","Key for the job board","A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox.",W::NextGame,H::Me,S::Plain},
+    {"HostileKey","hostile_key","Key to shove in a hostile race","A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile.",W::NextGame,H::Me,S::Plain},
     // ---- About
     {"Guide","","Quick guide","Opens the short guide to the launcher. F1 does the same.",W::Click,H::Me,S::Plain},
     {"Home","","Project and issue tracker","Opens the OpenStrand page in your browser, where you can report a problem.",W::Click,H::Me,S::Plain},
@@ -170,14 +195,26 @@ const std::vector<Option>& table(){
 #ifdef MUTANT_OPTIONS_MISSING_CONTROL
             if(!std::strcmp(o.control,"StoryCases"))o.control="StoryCasesBox";
 #endif
-#ifdef MUTANT_OPTIONS_CUTSCENE_STATUS
-            if(!std::strcmp(o.control,"CutsceneVote"))o.status=Status::Plain;
+#ifdef MUTANT_OPTIONS_COLOUR_PLAIN
+            if(!std::strcmp(o.control,"YourColour"))o.status=Status::Plain;
+#endif
+#ifdef MUTANT_OPTIONS_SCAN_NO_MISSING
+            if(!std::strcmp(o.control,"GroupScan"))o.missing="";
+#endif
+#ifdef MUTANT_OPTIONS_TRIED_WORDS
+            if(!std::strcmp(o.control,"Spectate"))o.what="Lets you watch a player near you make a delivery. Not yet tried in a real game.";
+#endif
+#ifdef MUTANT_OPTIONS_GROUP_LOAD_NEEDS
+            if(!std::strcmp(o.control,"GroupLoad"))o.what="Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.";
+#endif
+#ifdef MUTANT_OPTIONS_BUILT_LABELLED
+            if(!std::strcmp(o.control,"GroupCarry")){o.status=Status::Unfinished;o.missing="a part that is not named here";}
 #endif
 #ifdef MUTANT_OPTIONS_STORY_HOST
             if(!std::strcmp(o.control,"StoryCases"))o.what="Players share story cargo.";
 #endif
 #ifdef MUTANT_OPTIONS_STORY_STATUS
-            if(!std::strcmp(o.control,"StoryCases"))o.status=Status::Plain;
+            if(!std::strcmp(o.control,"StoryCases")){o.status=Status::Unfinished;o.missing="the story finish is not wired in the mod yet";}
 #endif
 #ifdef MUTANT_OPTIONS_STORY_WHO
             if(!std::strcmp(o.control,"StoryCases"))o.who=Who::Me;
@@ -205,12 +242,8 @@ std::string whoText(Who w){
     }
     return {};
 }
-std::string statusText(Status s){
-    switch(s){
-    case Status::Experimental:return "Experimental: it worked in a test game but may still fail.";
-    case Status::InDevelopment:return "In development: not yet tried in a real game.";
-    case Status::Plain:break;
-    }
+std::string statusText(const Option& o){
+    if(o.status==Status::Unfinished)return std::string("Unfinished: ")+o.missing+".";
     return {};
 }
 }
@@ -229,7 +262,7 @@ const Option* forIni(const std::string& key){
 std::string help(const Option& o){
     std::string s=o.what;
 #ifndef MUTANT_OPTIONS_NO_STATUS
-    auto st=statusText(o.status);if(!st.empty())s+=" "+st;
+    auto st=statusText(o);if(!st.empty())s+=" "+st;
 #endif
 #ifndef MUTANT_OPTIONS_NO_WHO
     s+=" "+whoText(o.who);

@@ -73,8 +73,8 @@ int main(int argc,char** argv) {
         }
         CHECK(details(r.key,"x","","friends","").find(r.name)!=std::string::npos);
     }
-    for(auto key:{"story_cases","story_take_cases","story_last_case","story_delivered_cargo"}){
-        auto r=find(key);CHECK(r&&r->group==Group::Story&&std::string(r->what).find("Experimental story cargo")!=std::string::npos);
+    for(auto key:{"story_cases","story_take_cases","story_finish","story_last_case","story_delivered_cargo"}){
+        auto r=find(key);CHECK(r&&r->group==Group::Story&&std::string(r->what).find("Story cargo: ")==0&&std::string(r->what).size()>40);
         CHECK(valueWords(key,"players").find("own")!=std::string::npos);
     }
     {auto r=find("cutscene_skip");CHECK(r&&r->group==Group::Story&&std::string(r->what).find("same cutscene")!=std::string::npos);}

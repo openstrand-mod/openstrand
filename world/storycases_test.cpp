@@ -287,7 +287,7 @@ static void policyAnswer(){
     for(auto cases:{"players","off","on"})for(auto last:{"players","delivered","always"})for(auto cargo:{"players","remove","keep"}){
         setPolicy(p,std::string("story_cases=")+cases);setPolicy(p,std::string("story_last_case=")+last);setPolicy(p,std::string("story_delivered_cargo=")+cargo);s.w.setPolicy(p);
         auto body=s.w.apiPolicy(Now);unsigned n=0;
-        for(auto& setting:body.get("settings").items())if(setting.get("key").string()=="story_cases"||setting.get("key").string()=="story_take_cases"||setting.get("key").string()=="story_last_case"||setting.get("key").string()=="story_delivered_cargo"){++n;CHECK(setting.get("text").string().find("Experimental story cargo")!=std::string::npos);CHECK(setting.get("preset").string()=="players");}
+        for(auto& setting:body.get("settings").items())if(setting.get("key").string()=="story_cases"||setting.get("key").string()=="story_take_cases"||setting.get("key").string()=="story_last_case"||setting.get("key").string()=="story_delivered_cargo"){++n;CHECK(setting.get("text").string().find("Story cargo")!=std::string::npos);CHECK(setting.get("preset").string()=="players");}
         CHECK(n==4);rules.read(body.dump(),1000);
         for(bool own:{false,true}){auto r=rules.settings(own,true,"always","keep",1000);CHECK(r.sharing==(std::string(cases)=="players"?own:std::string(cases)=="on"));CHECK(r.lastCase==(std::string(last)=="players"?"always":last));CHECK(r.deliveredCargo==(std::string(cargo)=="players"?"keep":cargo));}
     }

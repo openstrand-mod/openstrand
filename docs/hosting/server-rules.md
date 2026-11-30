@@ -146,21 +146,21 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`enemies`**: shares MULE downs, camp alarms, BT gazers, rain, boss replays, voidout craters and MULE positions.
 - **`lockers`**: shares facility and postbox shared-locker deposits through the game's mission calls.
 - **`free_build`**: instructs joining launchers to disable the game's structure-placement restrictions.
-- **`story_cases`**: Experimental story cargo. `players` uses each player's own sharing setting; `off` stops
+- **`story_cases`**: Story cargo. `players` uses each player's own sharing setting; `off` stops
   story-case sharing for everyone; `on` makes every player with `group_orders` enabled share without a local
   `share_story_cases` setting. A mod without `group_orders` cannot start sharing and logs that once.
-- **`story_take_cases`**: Experimental story cargo; not yet tried in a real game. `players` uses each player's
+- **`story_take_cases`**: Story cargo. `players` uses each player's
   own setting; `keep` keeps all carried cases when taking an order; `share` removes fresh duplicates already held
   by another player, with journal recovery at the taker's place.
 - **`story_finish`**: In development. `players` uses each player's own finish style; `each` keeps independent
   finishing; `together` waits for everyone with that order under way at their own destinations, then makes missing
   cases there for each player to hand in. Alone, or after the others leave, each player can finish independently.
   The game's own confirm remains available, including an early Min 1 finish. `host` is not accepted.
-- **`story_last_case`**: Experimental story cargo. `players` uses each player's own setting; `delivered` waits
+- **`story_last_case`**: Story cargo. `players` uses each player's own setting; `delivered` waits
   while another player carries the last case and recreates it after delivery; `always` recreates it at the
   destination even while another player carries it. With `story_finish=together`, it waits while the group is
   waiting; after the meeting, or alone, it applies as usual.
-- **`story_delivered_cargo`**: Experimental story cargo. `players` uses each player's own setting; `remove`
+- **`story_delivered_cargo`**: Story cargo. `players` uses each player's own setting; `remove`
   removes carried cases already delivered by another player; `keep` keeps them.
   All five story rules default to `players` in every preset. The mod reads changes while playing; one
   lost answer keeps the last good one for up to 60 s, then `players` applies, as with an older server. Turning sharing off restores absent cases through the

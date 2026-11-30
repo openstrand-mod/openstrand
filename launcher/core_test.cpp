@@ -14,6 +14,7 @@
 #include <map>
 namespace fs=std::filesystem;
 static void check(bool b,const char* what) {if(!b){std::cerr<<"launcher oracle: "<<what<<'\n';std::exit(1);}}
+static void check(bool b,const std::string& what) {check(b,what.c_str());}
 template<class F> static void rejects(F f) {bool rejected=false;try{f();}catch(...){rejected=true;}check(rejected,"invalid input accepted");}
 int main(int argc,char** argv) {
     if((argc==5||argc==6)&&std::string(argv[1])=="--group") {   // for test_group.py: what the launcher gives the group's server and the games
@@ -757,6 +758,97 @@ int main(int argc,char** argv) {
          bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_vote_seconds=121\n");check(bad.cutsceneVote==60,"a limit above 120 s is the default");
          bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_vote_seconds=120\n");check(bad.cutsceneVote==120,"120 s is taken");}
         check(launcher::groupChoicesFromIni("").bodyDetail==30&&!launcher::groupChoicesFromIni("").storyCases,"no settings at all: the defaults");
+    }
+    {   // The built group features that had no control, and the key choices (group_features.h extras(), keyOptions()). Each is
+        // written only where the mod's own parser accepts it, so a session never fails to start because of a choice.
+        using launcher::Group;using launcher::GroupChoices;
+        auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){check(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
+        check(launcher::extras().size()==19,"nineteen features are offered");
+        {std::set<std::string> seen;for(auto& e:launcher::extras())check(seen.insert(e.key).second&&!(GroupChoices{}.*e.field),std::string("one entry each, off by default: ")+e.key);}
+        // what each feature needs, written out here independently of the code under test
+        auto expected=[&](const std::string& key,bool token,bool handover,bool buildReceived,const GroupChoices& c){
+            if(key=="group_markers"||key=="parked_vehicles"||key=="group_voidouts"||key=="group_footpaths"||key=="group_wear"||key=="group_board"||key=="group_replays")return token;
+            if(key=="group_ziplines")return token&&buildReceived;
+            if(key=="group_load")return handover;
+            if(key=="group_boss_replays")return c.storyBosses;
+            if(key=="fight_handoff")return c.hostFights||c.joinFights;
+            return true;};   // the others need only other players shown (set), gestures nothing
+        auto mod_has=[&](const mod::Config& m,const std::string& key){
+            const std::map<std::string,bool> fields={{"group_markers",m.groupMarkers},{"rider_pose",m.riderPose},{"vehicle_push",m.vehiclePush},{"others_death_pose",m.othersDeathPose},{"gestures",m.gestures},
+                {"group_load",m.groupLoad},{"parked_vehicles",m.parkedVehicles},{"group_voidouts",m.groupVoidouts},{"group_replays",m.groupReplays},{"group_boss_replays",m.groupBossReplays},
+                {"group_footpaths",m.groupFootpaths},{"group_wear",m.groupWear},{"group_ziplines",m.groupZiplines},{"group_board",m.groupBoard},{"group_pull_free",m.groupPullFree},{"group_scan",m.groupScan},
+                {"group_roster",m.groupRoster},{"group_carry",m.groupCarry},{"fight_handoff",m.fightHandoff}};
+            auto it=fields.find(key);check(it!=fields.end(),"known feature: "+key);return it!=fields.end()&&it->second;};
+        for(auto group:{Group::Host,Group::Join})for(bool token:{false,true})for(bool features:{false,true})for(bool build:{true,false})for(int fights=0;fights<3;++fights)for(auto& e:launcher::extras()){
+            launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";s.newGroupFeatures=features;s.buildReceived=build;
+            s.choices.*e.field=true;s.choices.hostFights=fights==1;s.choices.joinFights=fights==2;s.choices.storyBosses=std::string(e.key)=="group_boss_replays";
+            std::string text;bool refused=false;mod::Config parsed;
+            try{text=launcher::config(s);parsed=mod::parseConfig(text);}catch(const std::exception&){refused=true;}
+            check(!refused,std::string("a feature never makes a config the mod refuses: ")+e.key);
+            if(refused)continue;
+            bool handover=features&&token;
+            bool want=expected(e.key,token,handover,build,s.choices);
+            check(mod_has(parsed,e.key)==want,std::string("the feature reaches the mod exactly where it can work: ")+e.key);
+            check((text.find(std::string("\"")+e.key+"\":true")!=std::string::npos)==want,std::string("written exactly where it can work: ")+e.key);
+        }
+        {   // no other players drawn: the config is refused before this page (the relay needs bodies), whatever is chosen
+            launcher::Session zero;zero.group=Group::Host;zero.playerId=77;zero.noticeToken="Ab12cd34";zero.othersDrawn=0;zero.choices.groupScan=zero.choices.groupCarry=true;
+            bool refused=false;try{launcher::config(zero);}catch(const std::exception&){refused=true;}check(refused,"zero bodies stays refused as before");
+            check(launcher::groupChoicesConfig(zero).find("group_scan")==std::string::npos&&launcher::groupChoicesConfig(zero).find("group_carry")==std::string::npos,"features that need bodies are not written for zero bodies");}
+        {   // all of them at once, with everything they build on, parse
+            launcher::Session all;all.group=Group::Host;all.server="100.70.1.2";all.playerId=77;all.noticeToken="Ab12cd34";all.newGroupFeatures=true;
+            for(auto& e:launcher::extras())all.choices.*e.field=true;
+            all.choices.storyBosses=all.choices.hostFights=all.choices.joinFights=true;
+            auto parsed=mod::parseConfig(launcher::config(all));
+            bool every=true;for(auto& e:launcher::extras())every=every&&mod_has(parsed,e.key);check(every,"every feature at once reaches the mod");}
+        {   // solo and two-player configs never get them
+            launcher::Session solo;for(auto& e:launcher::extras())solo.choices.*e.field=true;launcher::Session plain;
+            check(launcher::config(solo)==launcher::config(plain),"the group features leave a solo config unchanged");
+            launcher::Session two=solo;two.sharedWorld=true;launcher::Session plain2;plain2.sharedWorld=true;check(launcher::config(two)==launcher::config(plain2),"and a two-player config");}
+        {   // kept in launcher.ini, and an invalid value is the default
+            GroupChoices set;for(auto& e:launcher::extras())set.*e.field=true;set.routeKey=0x77;set.jobBoardKey=0x4a;set.hostileKey=0x73;set.cutsceneWindow=300;
+            std::string ini;for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
+            auto back=launcher::groupChoicesFromIni(ini);bool all=true;for(auto& e:launcher::extras())all=all&&back.*e.field;
+            check(all&&back.routeKey==0x77&&back.jobBoardKey==0x4a&&back.hostileKey==0x73&&back.cutsceneWindow==300,"the features and keys are kept in the settings");
+            check(ini.find("route_record_key=F8")!=std::string::npos&&ini.find("hostile_key=F4")!=std::string::npos&&ini.find("job_board_key=J")!=std::string::npos,"keys are kept by name");
+            auto bad=launcher::groupChoicesFromIni("[launcher]\nroute_record_key=off\njob_board_key=Q\nhostile_key=999\ncutscene_window_seconds=9\ngroup_scan=2\n");
+            check(bad.routeKey==0x4b&&bad.jobBoardKey==0x51&&bad.hostileKey==0&&bad.cutsceneWindow==120&&!bad.groupScan,"the route key is never off; an unknown key or a window out of range is the default");
+            check(launcher::groupChoicesFromIni("[launcher]\ncutscene_window_seconds=600\n").cutsceneWindow==600&&launcher::groupChoicesFromIni("[launcher]\ncutscene_window_seconds=601\n").cutsceneWindow==120,"the cutscene window is 10 to 600");}
+        {   // the cutscene window reaches the mod with the token only, and the default is not written
+            launcher::Session s;s.group=Group::Host;s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";auto before=cfgOk(s);
+            s.choices.cutsceneWindow=300;auto parsed=mod::parseConfig(cfgOk(s));check(parsed.cutsceneWindowSeconds==300,"the cutscene window reaches the mod");
+            s.choices.cutsceneWindow=120;check(cfgOk(s)==before,"the default window is not written");
+            s.choices.cutsceneWindow=601;check(cfgOk(s)==before,"a window the mod would refuse is not written");
+            s.choices.cutsceneWindow=300;s.noticeToken="";launcher::Session none=s;none.choices=GroupChoices{};check(cfgOk(s)==cfgOk(none),"and not without the token");}
+        // ---- the three key choices
+        check(launcher::parseKey("K",0)==0x4b&&launcher::parseKey("F8",0)==0x77&&launcher::parseKey("off",9)==0&&launcher::parseKey("nonsense",9)==9&&launcher::parseKey("",9)==9,"keys are read by name");
+        for(auto& o:launcher::keyOptions()){check(launcher::parseKey(o.name,0)==o.vk&&launcher::keyName(o.vk)==o.name&&o.vk>0&&o.vk<0xff,std::string("a key round trips: ")+o.name);
+            check(o.vk!=0x1b&&o.vk>6&&!(o.vk>=0x10&&o.vk<=0x12)&&!(o.vk>=0xa0&&o.vk<=0xa5),std::string("no mouse button, modifier or Esc: ")+o.name);}
+        check(launcher::keyName(0)=="off"&&launcher::keyName(0x01)=="off","off is 0");
+        check(launcher::keyUse(0x48,0).find("hand")!=std::string::npos&&launcher::keyUse(0x4b,0x4b).empty()&&!launcher::keyUse(0x4b,0).empty()&&launcher::keyUse(0x51,0).empty()&&launcher::keyUse(0,0).empty(),"a key the mod uses is named, its own default is not a conflict");
+        for(unsigned vk:{0x71u,0x4au,0x78u})check(!launcher::routeKeyUsable(vk,false),"the mod refuses this route key");
+        check(launcher::routeKeyUsable(0x48,false)&&!launcher::routeKeyUsable(0x48,true)&&launcher::routeKeyUsable(0x77,true)&&!launcher::routeKeyUsable(0,false),"H is refused only with cargo hand-over; off is never written");
+        for(auto group:{Group::None,Group::Host})for(bool features:{false,true}){
+            launcher::Session s;s.group=group;if(group!=Group::None){s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";s.newGroupFeatures=features;}
+            auto before=cfgOk(s);
+            s.choices.routeKey=0x77;auto parsed=mod::parseConfig(cfgOk(s));check(parsed.routeRecordKey==0x77,"the route key reaches the mod, in every kind of session");
+            s.choices.routeKey=0x4b;check(cfgOk(s)==before,"the default route key is not written");
+            for(unsigned bad:{0x71u,0x4au,0x78u,0u}){s.choices.routeKey=bad;check(cfgOk(s)==before,"a route key the mod would refuse is not written");}
+            s.choices.routeKey=0x48;bool handoverOn=group!=Group::None&&features;
+            parsed=mod::parseConfig(cfgOk(s));check(parsed.routeRecordKey==(handoverOn?0x4bu:0x48u),"H is the route key unless cargo hand-over has it");
+        }
+        {   // the job board key needs jobs, the shove key needs hostile mode: the config built so far decides
+            launcher::Session s;s.group=Group::Host;s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";s.choices.jobBoardKey=0x77;s.choices.hostileKey=0x73;
+            auto plain=cfgOk(s);auto parsed=mod::parseConfig(plain);check(!parsed.jobs&&parsed.jobBoardKey==0&&parsed.hostileKey==0&&plain==cfgOk(launcher::Session{s}),"neither key is written without jobs");
+            check(launcher::keyChoicesConfig(s,"{}").empty()&&launcher::keyChoicesConfig(s,"{\"jobs\":false}").empty(),"no jobs, no keys");
+            check(launcher::keyChoicesConfig(s,"{\"jobs\":true}")==",\"job_board_key\":119","the job board key goes with jobs");
+            check(launcher::keyChoicesConfig(s,"{\"jobs\":true,\"hostile\":true}")==",\"job_board_key\":119,\"hostile_key\":115","the shove key goes with hostile mode");
+            check(launcher::keyChoicesConfig(s,"{\"hostile\":true}")==",\"hostile_key\":115","the shove key is judged by hostile mode alone, the mod then refuses a missing jobs");
+            launcher::Session none=s;none.group=Group::None;check(launcher::keyChoicesConfig(none,"{\"jobs\":true}").empty(),"outside group play nothing is written");
+            s.publishJobs=true;s.jobToken="Tok12345";parsed=mod::parseConfig(cfgOk(s));
+            check(parsed.jobs&&parsed.jobBoardKey==0x77&&parsed.hostileKey==0,"with publishing on, the job board key reaches the mod and the shove key waits for hostile mode");
+            s.choices.jobBoardKey=0;check(mod::parseConfig(cfgOk(s)).jobBoardKey==0,"off is not written");
+        }
     }
     // Setup from the launcher: install_test.cpp (the shared install core).
     std::cout<<"PASS: launcher config, DS invites, discovery, rendezvous, safe release startup, isolated backups and diagnostics\n";

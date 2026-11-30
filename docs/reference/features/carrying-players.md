@@ -66,7 +66,7 @@ property of `test_carry_group.py` (both features on, Ann holding a crate: Bob do
 nothing, her next H sets him down; Bob up, her H offers him the crate and asks nobody to be carried), which the mutant
 build `fake-carry-route.so` fails.
 
-Not run in a game. The launcher does not write the key.
+Not run in a game. The launcher writes the key when it is chosen on Group settings (with other players shown).
 
 The live check (two copies, group play with `group_carry`, both porters on foot a few metres apart):
 1. Make B down (a long fall) or caught (a BT area); read B's presence flags in A's log (`SIGNALS`, with `group_signals`) or

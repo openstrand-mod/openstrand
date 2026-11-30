@@ -7,7 +7,7 @@ An audit of every option of OpenStrand: the keys of `mod.json`, the server rules
 - [Launcher controls and settings](#launcher-controls-and-settings)
 - [Server rules](#server-rules)
 - [Mod configuration keys](#mod-configuration-keys)
-- [The four lists](#the-four-lists)
+- [The four lists](#the-four-lists), with [what the launcher leaves out](#what-the-launcher-leaves-out)
 - [Findings](#findings)
 
 ## Reading the tables
@@ -16,8 +16,11 @@ An audit of every option of OpenStrand: the keys of `mod.json`, the server rules
 |---|---|
 | Audience | Player (changes how the player's own game behaves), host (runs or administers a server), developer (lab, research, test or frozen two-player experiment) |
 | In the launcher | A control (page and name), automatic (the launcher writes the key without a control of its own, from a server rule or because group play needs it), file only (`launcher.ini`, no control), or not exposed |
-| Status | The status of the feature in [STATUS.md](../../STATUS.md): Supported, Experimental, In development, Planned, with the date of its latest live check. "not tracked" means the key has no row of its own |
+| Status | In the tables of mod keys: the status of the feature in [STATUS.md](../../STATUS.md) (Supported, Experimental, In development, Planned, with the date of its latest live check), which tracks verification for developers. "not tracked" means the key has no row of its own |
+| Label | In the tables of launcher controls: what the player sees. "none" for a built feature, tried in a real game or not. "Unfinished: ..." for a feature with a part that is not wired, a known fault or a stub, with what is missing |
 | Who must have it | me (only this player's game), everyone (every player of the group, or the options do not fit together), host (the server's owner decides) |
+
+The launcher shows every option that is built (owner decision, 2026-12-01: it is for testers to try everything built). A feature that is built but not, or only partly, tried in a real game has no label; its verification is in [STATUS.md](../../STATUS.md). Only an unfinished feature is labelled, with what is missing. A key the mod does not act on is not offered (see [What the launcher leaves out](#what-the-launcher-leaves-out)).
 
 The default of every option is the one in [configuration.md](configuration.md) and the launcher; the Group settings page changes none. The launcher writes a key only in the sessions it applies to: group keys only in group play, two-player keys only in a lobby.
 
@@ -25,197 +28,219 @@ The default of every option is the one in [configuration.md](configuration.md) a
 
 | Group | Count |
 |---|---|
-| Launcher controls with an explanation | 119 |
-| `launcher.ini` keys with an explanation | 49 |
-| Mod configuration keys listed | 165 |
-| Keys with a control of their own | 31 |
+| Launcher controls with an explanation | 142 |
+| `launcher.ini` keys with an explanation | 72 |
+| Mod configuration keys listed | 166 |
+| Keys with a control of their own | 54 |
 | Keys the launcher writes automatically | 44 |
-| Player-facing keys not exposed yet | 22 |
 | Developer, lab and research keys (never exposed) | 29 |
 | Frozen two-player link keys (not exposed) | 39 |
 | Server rules | 48 |
 
-Keys added to the launcher with this audit: 11 controls (the Group settings page: split story cargo and its two choices, the quick chat wheel, watching deliveries, story bosses together, MULEs in the same place, offering and joining fights, and the two distances for far characters).
+Keys added to the launcher with this audit: 11 controls (the Group settings page: split story cargo and its two choices, the quick chat wheel, watching deliveries, story bosses together, MULEs in the same place, offering and joining fights, and the two distances for far characters). Added afterwards: 23 controls (the 19 built features that had none, the route, job board and shove keys, and the time within which players entering a cutscene vote together).
 
 ## Launcher controls and settings
 
-Every row is a control of the launcher window or a key of `launcher.ini`, or both. The columns "applies" and "who" are the ones the player reads in the help line. Entries marked "In development" are labelled as not yet tried in a real game.
+Every row is a control of the launcher window or a key of `launcher.ini`, or both. The columns "applies" and "who" are the ones the player reads in the help line. The label column is "none" except for the two unfinished options, whose help line and caption say "Unfinished" and what is missing.
 
 ### Play
 
-| Option | Key | What it does | Applies | Who | Status |
+| Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Your name | `name` | The name the other players see with your character. | next game start | me | Supported or part of the normal setup |
-| Host a game |  | Start a game for friends to join. Below, choose a shared story or each our own story on a group server, or the legacy two-player lobby. | now | me | Supported or part of the normal setup |
-| Join a friend |  | Join a game a friend hosts, with their invite code or a host found on your network. | now | me | Supported or part of the normal setup |
-| Play solo |  | Start the game with OpenStrand but nobody else. Nothing waits for another player. | now | me | Supported or part of the normal setup |
-| Public servers |  | Pick a server from a public list, see how quickly each one answers and join it. | now | me | In development |
-| Invite or address |  | Where to join. Paste a friend's invite code, an OpenStrand link, an address or a Tailscale name. | when clicked | me | Supported or part of the normal setup |
-| Games found |  | The games found on your network or Tailscale. Select one, then use the main button to join it. | when clicked | me | Supported or part of the normal setup |
-| Main button |  | Does what the chosen mode says: opens a lobby, joins, starts solo play or joins the selected public server. | when clicked | me | Supported or part of the normal setup |
-| List address | `directory` | The address of the list of public servers. No list is built in: paste the address of one you trust. Only the request for the list is sent. | now | me | In development |
-| Refresh |  | Asks the list for its servers again and measures how quickly each one answers. | when clicked | me | In development |
-| Region |  | Shows only the servers of one region. The best-server button chooses among them. | now | me | In development |
-| Join the best server |  | Asks the list for the least busy server of your region and joins it. | when clicked | me | In development |
-| Public servers |  | The servers of the list, with their players and how quickly they answered. Select one and use the main button. | when clicked | me | In development |
-| Mute |  | Stops sending your voice to the others until you click it again. You still hear them. | now | me | In development |
-| Deafen |  | Stops playing the others' voices and your own until you click it again. | now | me | In development |
-| Stop voice |  | Turns proximity voice off for this game. Choose a voice mode in Settings to use it again. | now | me | In development |
-| My strand on this server |  | Opens your choices on this group server: what of your builds you share, which of your friends you see and who sees you. | when clicked | me | Supported or part of the normal setup |
-| Server owner |  | Opens the controls of the server you host: its players, what waits for your review and its rules. | when clicked | host | Supported or part of the normal setup |
-| Invite code |  | The code friends paste under Join a friend to join you. Anyone who has it can join, so share it only with people you want. | now | host | Supported or part of the normal setup |
-| Copy invite |  | Copies your invite code so you can send it to your friends. | when clicked | me | Supported or part of the normal setup |
-| Leave lobby |  | Closes the lobby, or leaves the one you joined, without starting the game. | when clicked | me | Supported or part of the normal setup |
-| Ready |  | Tells the host you are ready to start. Click it again to take it back. | when clicked | me | Supported or part of the normal setup |
-| Start from the host's save |  | Starts your game from the host's co-op save instead of your own. Your own co-op saves are kept in a backup folder. | next game start | me | Supported or part of the normal setup |
-| Shared story | `host_story` | This PC runs the group server and everyone plays the same story. A friend who joins starts from your newest save the first time, then continues their own. Your newest save is kept on the server. | only as host | host | In development |
-| Each our own story |  | This PC runs the group server and everyone plays their own story with their own saves. Players who are near each other see each other. | only as host | host | Experimental |
-| Two players, direct connection (legacy) |  | The older way for two players: a lobby over a direct connection with no server. It works as before. Settings has the same choice. | only as host | host | Supported or part of the normal setup |
-| Change playthrough |  | Opens the list of your playthroughs. A playthrough is one story with its own saves. You can switch, start a new one, rename, remove, or undo the last host save. | when clicked | me | In development |
+| Your name | `name` | The name the other players see with your character. | next game start | me | none |
+| Host a game |  | Start a game for friends to join. Below, choose a shared story or each our own story on a group server, or the legacy two-player lobby. | now | me | none |
+| Join a friend |  | Join a game a friend hosts, with their invite code or a host found on your network. | now | me | none |
+| Play solo |  | Start the game with OpenStrand but nobody else. Nothing waits for another player. | now | me | none |
+| Public servers |  | Pick a server from a public list, see how quickly each one answers and join it. | now | me | none |
+| Invite or address |  | Where to join. Paste a friend's invite code, an OpenStrand link, an address or a Tailscale name. | when clicked | me | none |
+| Games found |  | The games found on your network or Tailscale. Select one, then use the main button to join it. | when clicked | me | none |
+| Main button |  | Does what the chosen mode says: opens a lobby, joins, starts solo play or joins the selected public server. | when clicked | me | none |
+| List address | `directory` | The address of the list of public servers. No list is built in: paste the address of one you trust. Only the request for the list is sent. | now | me | none |
+| Refresh |  | Asks the list for its servers again and measures how quickly each one answers. | when clicked | me | none |
+| Region |  | Shows only the servers of one region. The best-server button chooses among them. | now | me | none |
+| Join the best server |  | Asks the list for the least busy server of your region and joins it. | when clicked | me | none |
+| Public servers |  | The servers of the list, with their players and how quickly they answered. Select one and use the main button. | when clicked | me | none |
+| Mute |  | Stops sending your voice to the others until you click it again. You still hear them. | now | me | none |
+| Deafen |  | Stops playing the others' voices and your own until you click it again. | now | me | none |
+| Stop voice |  | Turns proximity voice off for this game. Choose a voice mode in Settings to use it again. | now | me | none |
+| My strand on this server |  | Opens your choices on this group server: what of your builds you share, which of your friends you see and who sees you. | when clicked | me | none |
+| Server owner |  | Opens the controls of the server you host: its players, what waits for your review and its rules. | when clicked | host | none |
+| Invite code |  | The code friends paste under Join a friend to join you. Anyone who has it can join, so share it only with people you want. | now | host | none |
+| Copy invite |  | Copies your invite code so you can send it to your friends. | when clicked | me | none |
+| Leave lobby |  | Closes the lobby, or leaves the one you joined, without starting the game. | when clicked | me | none |
+| Ready |  | Tells the host you are ready to start. Click it again to take it back. | when clicked | me | none |
+| Start from the host's save |  | Starts your game from the host's co-op save instead of your own. Your own co-op saves are kept in a backup folder. | next game start | me | none |
+| Shared story | `host_story` | This PC runs the group server and everyone plays the same story. A friend who joins starts from your newest save the first time, then continues their own. Your newest save is kept on the server. | only as host | host | none |
+| Each our own story |  | This PC runs the group server and everyone plays their own story with their own saves. Players who are near each other see each other. | only as host | host | none |
+| Two players, direct connection (legacy) |  | The older way for two players: a lobby over a direct connection with no server. It works as before. Settings has the same choice. | only as host | host | none |
+| Change playthrough |  | Opens the list of your playthroughs. A playthrough is one story with its own saves. You can switch, start a new one, rename, remove, or undo the last host save. | when clicked | me | none |
 
 ### Saves
 
-| Option | Key | What it does | Applies | Who | Status |
+| Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Open co-op save folder |  | Shows the folder where your co-op saves are kept. Co-op play never writes to your ordinary saves. | when clicked | me | Supported or part of the normal setup |
-| Back up co-op saves |  | Copies your co-op saves into a backup folder, so you can go back to them. | when clicked | me | Supported or part of the normal setup |
-| Copy my Steam saves into co-op |  | Copies your ordinary saves into the co-op folder as a starting point. The ordinary saves stay as they are. | when clicked | me | In development |
-| Test saves |  | Saves made for testing: a new game, or a game far along. They are used only for co-op play. | when clicked | me | Supported or part of the normal setup |
-| Use this test save |  | Puts the selected test save in your co-op folder. The save you had there is kept in a backup folder. | when clicked | me | Supported or part of the normal setup |
-| Get test saves |  | Opens the page in your browser where the test saves can be downloaded. Nothing is installed until you choose a save. | when clicked | me | Supported or part of the normal setup |
+| Open co-op save folder |  | Shows the folder where your co-op saves are kept. Co-op play never writes to your ordinary saves. | when clicked | me | none |
+| Back up co-op saves |  | Copies your co-op saves into a backup folder, so you can go back to them. | when clicked | me | none |
+| Copy my Steam saves into co-op |  | Copies your ordinary saves into the co-op folder as a starting point. The ordinary saves stay as they are. | when clicked | me | none |
+| Test saves |  | Saves made for testing: a new game, or a game far along. They are used only for co-op play. | when clicked | me | none |
+| Use this test save |  | Puts the selected test save in your co-op folder. The save you had there is kept in a backup folder. | when clicked | me | none |
+| Get test saves |  | Opens the page in your browser where the test saves can be downloaded. Nothing is installed until you choose a save. | when clicked | me | none |
 
 ### Challenges
 
-| Option | Key | What it does | Applies | Who | Status |
+| Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Recorded routes |  | The routes you recorded in the game with K, newest first. Select one to give it rules. | when clicked | me | Experimental |
-| Challenge name |  | The name other players see for this challenge. | when clicked | me | Experimental |
-| Corridor |  | How wide the allowed path around the route is, in metres. Leaving it for too long fails the run. | when clicked | me | Experimental |
-| Start zone |  | The size of the circle around the start, in metres. The clock starts when you leave it into the corridor. | when clicked | me | Experimental |
-| Finish zone |  | The size of the circle around the finish, in metres. Reaching it ends the run. | when clicked | me | Experimental |
-| Grace |  | How many seconds you may stay outside the corridor before the run fails. | when clicked | me | Experimental |
-| Time limit |  | The minutes a run may take. 0 means no limit. | when clicked | me | Experimental |
-| Cases to carry |  | The fewest cases you must carry during the run. 0 means no rule. | when clicked | me | Experimental |
-| No vehicles |  | Forbids bikes, trucks and riding along on another player's vehicle during the run. | when clicked | me | Experimental |
-| Copy string |  | Copies the challenge as a line of text that you can send to anyone, who can then paste it to run it. | when clicked | me | Experimental |
-| Run it next game |  | Makes this challenge the one your next game runs. | next game start | me | Experimental |
-| Publish on the group server |  | Puts the challenge on your group server for its players to run, if the server's rules allow it. | when clicked | me | Experimental |
-| Paste a challenge |  | Where you paste the text of a challenge someone sent you. | when clicked | me | Experimental |
-| Server's challenges |  | The challenges published on your group server. Select one to run it. | when clicked | me | Experimental |
-| Refresh the server's challenges |  | Asks your group server for its challenges again. | when clicked | me | Experimental |
-| Run this challenge next game |  | Makes the challenge you pasted or selected the one your next game runs. | next game start | me | Experimental |
-| Run no challenge |  | Your next game runs no challenge. | next game start | me | Experimental |
-| Your runs |  | Your finished runs. A run of a challenge from the server can be sent to its board. | when clicked | me | Experimental |
-| Send to server |  | Sends the selected run to the board of its challenge on the group server. | when clicked | me | Experimental |
+| Recorded routes |  | The routes you recorded in the game with K, newest first. Select one to give it rules. | when clicked | me | none |
+| Challenge name |  | The name other players see for this challenge. | when clicked | me | none |
+| Corridor |  | How wide the allowed path around the route is, in metres. Leaving it for too long fails the run. | when clicked | me | none |
+| Start zone |  | The size of the circle around the start, in metres. The clock starts when you leave it into the corridor. | when clicked | me | none |
+| Finish zone |  | The size of the circle around the finish, in metres. Reaching it ends the run. | when clicked | me | none |
+| Grace |  | How many seconds you may stay outside the corridor before the run fails. | when clicked | me | none |
+| Time limit |  | The minutes a run may take. 0 means no limit. | when clicked | me | none |
+| Cases to carry |  | The fewest cases you must carry during the run. 0 means no rule. | when clicked | me | none |
+| No vehicles |  | Forbids bikes, trucks and riding along on another player's vehicle during the run. | when clicked | me | none |
+| Copy string |  | Copies the challenge as a line of text that you can send to anyone, who can then paste it to run it. | when clicked | me | none |
+| Run it next game |  | Makes this challenge the one your next game runs. | next game start | me | none |
+| Publish on the group server |  | Puts the challenge on your group server for its players to run, if the server's rules allow it. | when clicked | me | none |
+| Paste a challenge |  | Where you paste the text of a challenge someone sent you. | when clicked | me | none |
+| Server's challenges |  | The challenges published on your group server. Select one to run it. | when clicked | me | none |
+| Refresh the server's challenges |  | Asks your group server for its challenges again. | when clicked | me | none |
+| Run this challenge next game |  | Makes the challenge you pasted or selected the one your next game runs. | next game start | me | none |
+| Run no challenge |  | Your next game runs no challenge. | next game start | me | none |
+| Your runs |  | Your finished runs. A run of a challenge from the server can be sent to its board. | when clicked | me | none |
+| Send to server |  | Sends the selected run to the board of its challenge on the group server. | when clicked | me | none |
 
 ### Playthroughs window
 
 Opened by **Change...** on **Play**.
 
-| Option | Key | What it does | Applies | Who | Status |
+| Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Playthroughs |  | Your stories, each with its own saves: its kind, the place and play time of its newest save, and when you last played it. Select one to read about it. | when clicked | me | In development |
-| About this playthrough |  | What the selected playthrough is, its newest save, what it starts from on a server, and how many earlier save sets are kept in its history. | when clicked | me | In development |
-| When you join its server |  | For a story that belongs to a group server: which save it starts from. A server can decide this for all its players, and then the host decides. | next game start | me | In development |
-| Name |  | The name for a new playthrough, or the new name for the selected one. Only you see it. | when clicked | me | In development |
-| New playthrough |  | Makes an empty playthrough with the name you typed. Your other playthroughs keep their saves. Use this playthrough then starts a new story in it. | when clicked | me | In development |
-| Rename |  | Gives the selected playthrough the name you typed. Its saves are not touched. | when clicked | me | In development |
-| Use this playthrough |  | Makes the selected playthrough the one you play. The one you leave keeps its saves, and nothing is deleted. Not while the game runs. | when clicked | me | In development |
-| Undo last host save |  | Puts back the save that the last host save replaced in the selected playthrough. The save that is there now goes to its history. | when clicked | me | In development |
-| Remove (to the trash) |  | Moves the selected playthrough with its saves to the trash folder. Nothing is deleted, and the one you are playing cannot be removed. | when clicked | me | In development |
-| Close |  | Closes this window. Everything you did here is already done and saved. | when clicked | me | In development |
+| Playthroughs |  | Your stories, each with its own saves: its kind, the place and play time of its newest save, and when you last played it. Select one to read about it. | when clicked | me | none |
+| About this playthrough |  | What the selected playthrough is, its newest save, what it starts from on a server, and how many earlier save sets are kept in its history. | when clicked | me | none |
+| When you join its server |  | For a story that belongs to a group server: which save it starts from. A server can decide this for all its players, and then the host decides. | next game start | me | none |
+| Name |  | The name for a new playthrough, or the new name for the selected one. Only you see it. | when clicked | me | none |
+| New playthrough |  | Makes an empty playthrough with the name you typed. Your other playthroughs keep their saves. Use this playthrough then starts a new story in it. | when clicked | me | none |
+| Rename |  | Gives the selected playthrough the name you typed. Its saves are not touched. | when clicked | me | none |
+| Use this playthrough |  | Makes the selected playthrough the one you play. The one you leave keeps its saves, and nothing is deleted. Not while the game runs. | when clicked | me | none |
+| Undo last host save |  | Puts back the save that the last host save replaced in the selected playthrough. The save that is there now goes to its history. | when clicked | me | none |
+| Remove (to the trash) |  | Moves the selected playthrough with its saves to the trash folder. Nothing is deleted, and the one you are playing cannot be removed. | when clicked | me | none |
+| Close |  | Closes this window. Everything you did here is already done and saved. | when clicked | me | none |
 
 ### Jobs
 
-| Option | Key | What it does | Applies | Who | Status |
+| Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Sort jobs |  | Chooses the order of the job list. | now | me | Experimental |
-| Filter jobs |  | Shows only the jobs of one kind. | now | me | Experimental |
-| Refresh jobs |  | Asks your group server for its jobs again. | when clicked | me | Experimental |
-| Jobs |  | The jobs on your group server. Select one to read its details and rules. | when clicked | me | Experimental |
-| Job details |  | What the selected job does and which rules of your server it needs. | when clicked | me | Experimental |
-| Paste a job |  | Where you paste a job someone sent you. | when clicked | me | Experimental |
-| Import a job |  | Reads the pasted job and shows what it does. The server's rules still decide whether it may run. | when clicked | me | Experimental |
-| Copy a job |  | Copies the selected job as a line of text that you can send to anyone. | when clicked | me | Experimental |
-| Like |  | Gives the selected job a like. | when clicked | me | Experimental |
-| Unlike |  | Takes your like back from the selected job. | when clicked | me | Experimental |
-| How to play it |  | Chooses how the job is played: together, as a race or as a hostile race where runners may shove each other. | when clicked | me | Experimental |
-| Queue for next launch |  | Makes the selected job start with your next game on this server, if its rules allow it. | next game start | me | Experimental |
-| Clear queue |  | Takes the queued job away. Your next game starts without it. | next game start | me | Experimental |
+| Sort jobs |  | Chooses the order of the job list. | now | me | none |
+| Filter jobs |  | Shows only the jobs of one kind. | now | me | none |
+| Refresh jobs |  | Asks your group server for its jobs again. | when clicked | me | none |
+| Jobs |  | The jobs on your group server. Select one to read its details and rules. | when clicked | me | none |
+| Job details |  | What the selected job does and which rules of your server it needs. | when clicked | me | none |
+| Paste a job |  | Where you paste a job someone sent you. | when clicked | me | none |
+| Import a job |  | Reads the pasted job and shows what it does. The server's rules still decide whether it may run. | when clicked | me | none |
+| Copy a job |  | Copies the selected job as a line of text that you can send to anyone. | when clicked | me | none |
+| Like |  | Gives the selected job a like. | when clicked | me | none |
+| Unlike |  | Takes your like back from the selected job. | when clicked | me | none |
+| How to play it |  | Chooses how the job is played: together, as a race or as a hostile race where runners may shove each other. | when clicked | me | none |
+| Queue for next launch |  | Makes the selected job start with your next game on this server, if its rules allow it. | next game start | me | none |
+| Clear queue |  | Takes the queued job away. Your next game starts without it. | next game start | me | none |
 
 ### Settings
 
-| Option | Key | What it does | Applies | Who | Status |
+| Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Game folder | `game` | The folder of the game that OpenStrand starts. With Steam it must be the folder Steam has registered. | next launcher start | me | Supported or part of the normal setup |
-| Your colour | `your_colour` | The colour you ask the group server for. Automatic keeps the colour the server gave you. The game does not tint your character yet. | next game start | me | Supported or part of the normal setup |
-| Other players shown | `others_drawn` | How many of the nearest other players are drawn as full characters, from 0 to 32. More cost frame rate. The rest show on the map. | next game start | me | Supported or part of the normal setup |
-| Game port | `port` | The network port a game you host uses, with the next one. Change it only if another program needs the default. | next game start | me | Supported or part of the normal setup |
-| Find games on my network | `lan` | Lets the launcher look for games on your own network, and lets players there find yours. Turn it off if you share the network with strangers. | now | me | Supported or part of the normal setup |
-| Find friends on Tailscale | `tailscale` | Lets the launcher look for games among your Tailscale friends, and lets them find yours. | now | me | Supported or part of the normal setup |
-| Invite only | `privacy` | When you host a two-player lobby, nobody can join from the list of games found. Friends need your invite code. | only as host | host | Supported or part of the normal setup |
-| Shared world | `world` | In a two-player lobby, uses the game's own online layer through your own server, so you see each other's ladders and cairns. | only as host | host | Experimental |
-| Two players, direct (legacy) | `legacy_lobby` | Host a game opens the older two-player lobby over a direct connection instead of running a group server. Leave it off to host a group server, which is the way to play now. | only as host | host | Supported or part of the normal setup |
-| Build other players' structures | `build_received` | Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them. One may overlap something in your world. | next game start | me | Supported or part of the normal setup |
-| Test mode | `test_mode` | For testing: unlimited materials, stamina and blood in your solo and two-player games. The game does not play as it should. A server's rules decide for its games. | next game start | me | Experimental |
-| New group-play features | `new_group_features` | Turns on signals, shouts, blood rescue, cargo hand-over, lost-cargo notices, structure materials and signs in group play. | next game start | me | In development |
-| Publish jobs from Strandbox | `publish_jobs` | Lets your game publish jobs to the group server and report runs. The start fails if the server refuses. | next game start | me | Experimental |
-| Open my router's port | `port_mapping` | While you host, asks your router to forward the port so friends outside your home can join. The router is asked to close it again when you stop. | only as host | host | In development |
-| Rules of a new group world | `group_policy` | Which rules a new group world starts with: friends share everything, a solo archive keeps one player, public asks for members and review. A world that exists keeps its rules. | only as host | host | Supported or part of the normal setup |
-| Proximity voice | `voice_mode` | Talk to players near you in the game. Push to talk sends while you hold the key; voice activation sends when you speak. The server must allow it. | next game start | me | In development |
-| Push-to-talk key | `voice_ptt` | The key you hold to talk when the mode is push to talk. | next game start | me | In development |
-| Voice volume | `voice_volume` | How loud the other players' voices are, in percent. | now | me | In development |
-| Microphone | `voice_input` | The microphone that your voice is taken from. | next game start | me | In development |
-| Playback device | `voice_output` | The speakers or headset the other players' voices play on. | next game start | me | In development |
-| Open invite links here |  | Makes links that start with openstrand:// open in this launcher, for your Windows user only. | when clicked | me | Supported or part of the normal setup |
+| Game folder | `game` | The folder of the game that OpenStrand starts. With Steam it must be the folder Steam has registered. | next launcher start | me | none |
+| Your colour | `your_colour` | The colour you ask the group server for. Automatic keeps the colour the server gave you. | next game start | me | Unfinished: the game does not draw it on your character, name tag or the map yet |
+| Other players shown | `others_drawn` | How many of the nearest other players are drawn as full characters, from 0 to 32. More cost frame rate. The rest show on the map. | next game start | me | none |
+| Game port | `port` | The network port a game you host uses, with the next one. Change it only if another program needs the default. | next game start | me | none |
+| Find games on my network | `lan` | Lets the launcher look for games on your own network, and lets players there find yours. Turn it off if you share the network with strangers. | now | me | none |
+| Find friends on Tailscale | `tailscale` | Lets the launcher look for games among your Tailscale friends, and lets them find yours. | now | me | none |
+| Invite only | `privacy` | When you host a two-player lobby, nobody can join from the list of games found. Friends need your invite code. | only as host | host | none |
+| Shared world | `world` | In a two-player lobby, uses the game's own online layer through your own server, so you see each other's ladders and cairns. | only as host | host | none |
+| Two players, direct (legacy) | `legacy_lobby` | Host a game opens the older two-player lobby over a direct connection instead of running a group server. Leave it off to host a group server, which is the way to play now. | only as host | host | none |
+| Build other players' structures | `build_received` | Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them. One may overlap something in your world. | next game start | me | none |
+| Test mode | `test_mode` | For testing: unlimited materials, stamina and blood in your solo and two-player games. The game does not play as it should. A server's rules decide for its games. | next game start | me | none |
+| New group-play features | `new_group_features` | Turns on signals, shouts, blood rescue, cargo hand-over, lost-cargo notices, structure materials and signs in group play. | next game start | me | none |
+| Publish jobs from Strandbox | `publish_jobs` | Lets your game publish jobs to the group server and report runs. The start fails if the server refuses. | next game start | me | none |
+| Open my router's port | `port_mapping` | While you host, asks your router to forward the port so friends outside your home can join. The router is asked to close it again when you stop. | only as host | host | none |
+| Rules of a new group world | `group_policy` | Which rules a new group world starts with: friends share everything, a solo archive keeps one player, public asks for members and review. A world that exists keeps its rules. | only as host | host | none |
+| Proximity voice | `voice_mode` | Talk to players near you in the game. Push to talk sends while you hold the key; voice activation sends when you speak. The server must allow it. | next game start | me | none |
+| Push-to-talk key | `voice_ptt` | The key you hold to talk when the mode is push to talk. | next game start | me | none |
+| Voice volume | `voice_volume` | How loud the other players' voices are, in percent. | now | me | none |
+| Microphone | `voice_input` | The microphone that your voice is taken from. | next game start | me | none |
+| Playback device | `voice_output` | The speakers or headset the other players' voices play on. | next game start | me | none |
+| Open invite links here |  | Makes links that start with openstrand:// open in this launcher, for your Windows user only. | when clicked | me | none |
 
 ### Group settings
 
-| Option | Key | What it does | Applies | Who | Status |
+| Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Split story cargo | `share_story_cases` | Players with the same story order under way share its cases instead of each carrying all of them. Each still finishes at the terminal. | next game start | everyone in the group | Experimental |
-| Cases when you take an order | `story_take_cases` | Keep all cases, or share fresh duplicates already held by the group. | next game start | everyone in the group | Experimental |
-| Finish story orders | `story_finish` | Finish independently, or wait for everyone with the order at their own destinations before making missing cases there. The server may set the style. | next game start | everyone in the group | In development |
-| Last case | `story_last_case` | Whether the last case of a story order waits while another player carries it, or comes back to you at once. | next game start | everyone in the group | Experimental |
-| Cases others delivered | `story_delivered_cargo` | Whether a case you carry is taken from you when another player has already handed it in, or you keep it. | next game start | everyone in the group | Experimental |
-| Skipping cutscenes | `cutscene_skip` | Whether the players in a cutscene vote to skip it: more than half, all, or the host decides. Hold F10 for 3 seconds to skip alone. Tried with two players in one order. The host may have set this. | next game start | everyone in the group | Experimental |
-| Waiting for votes | `cutscene_vote_seconds` | How many seconds, from 10 to 120, you wait for the others to vote to skip a cutscene before you can skip it alone. | next game start | everyone in the group | In development |
-| Quick chat wheel | `quick_chat` | Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server. | next game start | me | In development |
-| Watch other players' deliveries | `spectate` | Lets you watch a player near you make a delivery, through their view. | next game start | me | Experimental |
-| Story bosses together | `group_bosses` | Players near each other fight a story boss together, with one health bar for all of them. | next game start | everyone in the group | Experimental |
-| Offer my fights | `host_fights` | A fight with catchers in your game is offered to the players near you, who may join as visitors. | next game start | everyone in the group | Experimental |
-| Join offered fights | `join_fights` | Your game joins a fight that a player near you offers, as a visitor. | next game start | everyone in the group | Experimental |
-| MULEs in the same place | `group_enemy_positions` | The players near each other see the MULEs of a camp in the same places. Needs the server to share enemies. | next game start | everyone in the group | Experimental |
-| Simple characters beyond | `body_detail_metres` | Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate. | next game start | me | Supported or part of the normal setup |
-| Hidden characters beyond | `body_hide_metres` | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | next game start | me | Supported or part of the normal setup |
+| Split story cargo | `share_story_cases` | Friends' shares wait at your destination. Hand them in yourself to finish the story order. The host may have set this for the group. | next game start | everyone in the group | none |
+| Cases when you take an order | `story_take_cases` | Take a story order a friend carries: get its cases too, or leave theirs out. The host may have set this for the group. | next game start | everyone in the group | none |
+| Finish story orders | `story_finish` | Finish on your own, or when everyone with the order is at the destination. The host may have set this for the group. | next game start | everyone in the group | none |
+| Last case | `story_last_case` | Wait for friends' hand-ins, or get missing cases when you reach the destination. The host may have set this for the group. | next game start | everyone in the group | none |
+| Cases others delivered | `story_delivered_cargo` | Whether a case a friend handed in leaves your load and waits at the destination, or stays with you. The host may have set this for the group. | next game start | everyone in the group | none |
+| Skipping cutscenes | `cutscene_skip` | Players in a cutscene can vote to skip it. Hold F10 for 3 seconds to skip alone. The host may have set this. | next game start | everyone in the group | none |
+| Waiting for votes | `cutscene_vote_seconds` | How many seconds, from 10 to 120, you wait for the others to vote to skip a cutscene before you can skip it alone. | next game start | everyone in the group | none |
+| Quick chat wheel | `quick_chat` | Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server. | next game start | me | none |
+| Watch other players' deliveries | `spectate` | Lets you watch a player near you make a delivery, through their view. | next game start | me | none |
+| Story bosses together | `group_bosses` | Players near each other fight a story boss together, with one health bar for all of them. | next game start | everyone in the group | none |
+| Offer my fights | `host_fights` | A fight with catchers in your game is offered to the players near you, who may join as visitors. | next game start | everyone in the group | none |
+| Join offered fights | `join_fights` | Your game joins a fight that a player near you offers, as a visitor. | next game start | everyone in the group | none |
+| MULEs in the same place | `group_enemy_positions` | The players near each other see the MULEs of a camp in the same places. Needs the server to share enemies. | next game start | everyone in the group | none |
+| Simple characters beyond | `body_detail_metres` | Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate. | next game start | me | none |
+| Hidden characters beyond | `body_hide_metres` | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | next game start | me | none |
+| Players in a cutscene together | `cutscene_window_seconds` | How many seconds apart, from 10 to 600, players can enter the same cutscene and still count as one group for the vote. Needs a group server. | next game start | everyone in the group | none |
+| Help a caught player struggle free | `group_pull_free` | Press N next to a player caught by a BT to help him struggle free, or to give blood to one who is down. Needs other players shown. | next game start | everyone in the group | none |
+| Carry a player who is down | `group_carry` | Press H next to a player who is down or caught to carry him, and again to set him down. Needs other players shown. H also hands over cargo. | next game start | everyone in the group | none |
+| Load cargo onto a friend's vehicle | `group_load` | Press H next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs cargo hand-over (New group-play features in Settings) and other players shown. | next game start | everyone in the group | none |
+| Gestures | `gestures` | Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only. | next game start | me | none |
+| Player list | `group_roster` | Hold O to list the players on the server with distance and state. [ and ] mark one and show where he is; the camera does not follow him. Needs other players shown. | next game start | me | none |
+| Share Odradek scans | `group_scan` | When you scan, the players near you are told what it found, as a message and marks. Needs other players shown. | next game start | everyone in the group | Unfinished: the game's own scan reveal is not shown for another player's scan |
+| Share map pins | `group_markers` | The pins you put on your map show on the other players' maps with your name, and theirs on yours. The server's map rule must allow it. | next game start | everyone in the group | none |
+| Death animation of others | `others_death_pose` | Another player who dies is shown collapsing and lying where he fell, instead of standing. Needs other players shown. | next game start | me | none |
+| Seated riders | `rider_pose` | A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it. Needs other players shown. | next game start | me | none |
+| Solid vehicles | `vehicle_push` | Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs. Needs other players shown. | next game start | me | none |
+| Vehicles left for the others | `parked_vehicles` | A truck or bike you leave for 3 seconds is offered to the other players. The first to get in takes it. The server's cargo rule must allow it. | next game start | everyone in the group | none |
+| Share voidout craters | `group_voidouts` | A crater left by a voidout appears in the other players' games at the same place. Needs a group server that shares enemies. | next game start | everyone in the group | none |
+| Footpaths walked together | `group_footpaths` | Paths other players walked are asked for and handed to your game, the most walked first. The server's footpath rule must allow it. | next game start | everyone in the group | none |
+| Timefall wear in step | `group_wear` | A shared structure wears the same in every game: yours follows the builder's. Needs a group server that shares structures. | next game start | everyone in the group | none |
+| Ziplines across players | `group_ziplines` | The ziplines other players built join your network: broken links are repaired and levels are shared. Needs Build other players' structures in Settings. | next game start | everyone in the group | none |
+| Shared delivery board | `group_board` | Press P, then Next page, to see the other players' active orders with destination and cargo. The server's board rule must allow it. | next game start | everyone in the group | none |
+| Boss Battle replays together | `group_replays` | A Boss Battle replay you start also starts in the private room of players who chose this, with one boss life for all. Needs a group server that shares enemies. | next game start | everyone in the group | none |
+| Story boss on demand | `group_boss_replays` | Fight a whale or titan Boss Battle replay together as a story boss, without the story save. Needs Story bosses together. | next game start | everyone in the group | none |
+| Fights carry on when a player leaves | `fight_handoff` | When the player who offered a fight leaves, another player in it takes it over. Needs Offer my fights or Join offered fights. | next game start | everyone in the group | none |
+| Key to record a route | `route_record_key` | The key that records a route in the game and starts a challenge at its start. K is the default. F2, J and F9 cannot be used, and a key the mod already uses is warned about. | next game start | me | none |
+| Key for the job board | `job_board_key` | A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox. | next game start | me | none |
+| Key to shove in a hostile race | `hostile_key` | A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile. | next game start | me | none |
 
 ### About
 
-| Option | Key | What it does | Applies | Who | Status |
+| Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Quick guide |  | Opens the short guide to the launcher. F1 does the same. | when clicked | me | Supported or part of the normal setup |
-| Project and issue tracker |  | Opens the OpenStrand page in your browser, where you can report a problem. | when clicked | me | Supported or part of the normal setup |
-| Send diagnostics |  | Saves a zip of logs for a bug report on your desktop. Nothing is uploaded. Look inside before you share it. | when clicked | me | Supported or part of the normal setup |
-| Remove OpenStrand |  | Takes OpenStrand out of the game folder. Your co-op saves and settings stay. | when clicked | me | Supported or part of the normal setup |
-| Check for updates |  | Asks the release page whether a newer version exists. Nothing about you is sent. | when clicked | me | In development |
-| Download and install |  | Downloads the newer version, checks it and installs it. | when clicked | me | In development |
-| Skip this version | `update_skipped` | Stops the launcher from offering this version again. A later one is still offered. | when clicked | me | In development |
-| Check once a day | `update_check` | Asks the release page for a newer version once a day. Nothing about you is sent. | next launcher start | me | In development |
-| Offer pre-releases | `update_prereleases` | Also offers release candidates, which are newer but less tested. | next launcher start | me | In development |
+| Quick guide |  | Opens the short guide to the launcher. F1 does the same. | when clicked | me | none |
+| Project and issue tracker |  | Opens the OpenStrand page in your browser, where you can report a problem. | when clicked | me | none |
+| Send diagnostics |  | Saves a zip of logs for a bug report on your desktop. Nothing is uploaded. Look inside before you share it. | when clicked | me | none |
+| Remove OpenStrand |  | Takes OpenStrand out of the game folder. Your co-op saves and settings stay. | when clicked | me | none |
+| Check for updates |  | Asks the release page whether a newer version exists. Nothing about you is sent. | when clicked | me | none |
+| Download and install |  | Downloads the newer version, checks it and installs it. | when clicked | me | none |
+| Skip this version | `update_skipped` | Stops the launcher from offering this version again. A later one is still offered. | when clicked | me | none |
+| Check once a day | `update_check` | Asks the release page for a newer version once a day. Nothing about you is sent. | next launcher start | me | none |
+| Offer pre-releases | `update_prereleases` | Also offers release candidates, which are newer but less tested. | next launcher start | me | none |
 
 ### Keys of launcher.ini without a control
 
-| Option | Key | What it does | Applies | Who | Status |
+| Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Last mode | `choice` | Remembers whether you last chose to host, join, play solo or use a public server, so the launcher opens on it. | next launcher start | me | Supported or part of the normal setup |
-| Chosen challenge | `challenge` | The challenge your next game runs. It is cleared with Run no challenge. | next game start | me | Supported or part of the normal setup |
-| Queued job | `queued_job` | The job your next game on a group server starts. It is cleared once the game has started. | next game start | me | Supported or part of the normal setup |
-| Server of the queued job | `queued_job_server` | The server the queued job was chosen on. The job starts only there. | next game start | me | Supported or part of the normal setup |
-| Mode of the queued job | `queued_job_mode` | How the queued job is played: together, as a race or as a hostile race. | next game start | me | Supported or part of the normal setup |
-| Group key | `group_secret` | A secret number that makes your group's invite the same every time. Do not change it, or your friends need a new invite. | only as host | host | Supported or part of the normal setup |
-| Player number | `player_id` | A random number the launcher made once so servers can tell players apart. It says nothing about you. Do not change it. | next game start | me | Supported or part of the normal setup |
-| Last update check | `update_last` | When the launcher last asked for a newer version. It decides when the daily check is due. | next launcher start | me | In development |
-| Log size limit | `max_log_mb` | The most disk space, in megabytes, that the launcher's and the game's logs may use. Only this file sets it. | next launcher start | me | Supported or part of the normal setup |
+| Last mode | `choice` | Remembers whether you last chose to host, join, play solo or use a public server, so the launcher opens on it. | next launcher start | me | none |
+| Chosen challenge | `challenge` | The challenge your next game runs. It is cleared with Run no challenge. | next game start | me | none |
+| Queued job | `queued_job` | The job your next game on a group server starts. It is cleared once the game has started. | next game start | me | none |
+| Server of the queued job | `queued_job_server` | The server the queued job was chosen on. The job starts only there. | next game start | me | none |
+| Mode of the queued job | `queued_job_mode` | How the queued job is played: together, as a race or as a hostile race. | next game start | me | none |
+| Group key | `group_secret` | A secret number that makes your group's invite the same every time. Do not change it, or your friends need a new invite. | only as host | host | none |
+| Player number | `player_id` | A random number the launcher made once so servers can tell players apart. It says nothing about you. Do not change it. | next game start | me | none |
+| Last update check | `update_last` | When the launcher last asked for a newer version. It decides when the daily check is due. | next launcher start | me | none |
+| Log size limit | `max_log_mb` | The most disk space, in megabytes, that the launcher's and the game's logs may use. Only this file sets it. | next launcher start | me | none |
 
 ## Server rules
 
@@ -252,7 +277,7 @@ Not in the launcher, and not meant to be: the server program's command-line opti
 
 ## Mod configuration keys
 
-Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the eight research addresses of the discovery worker (developer; never exposed). The first three tables are player-facing, the last two developer-facing. "Status" is the status of the feature the key belongs to.
+Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the eight research addresses of the discovery worker (developer; never exposed). The first two tables are player-facing, the last three developer-facing. "Status" is the status of the feature the key belongs to.
 
 ### Keys with a control of their own
 
@@ -293,6 +318,29 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `group_rescue` | false | Settings: New group-play features | In development | everyone |
 | `host_fights` | false | Group settings: Offer my fights | Experimental 2026-11-23 | everyone |
 | `join_fights` | false | Group settings: Join fights others offer | Experimental 2026-11-23 | everyone |
+| `route_record_key` | 75 (K) | Group settings: Key to record a route | not tracked | me |
+| `job_board_key` | 0 (off) | Group settings: Key for the job board | Experimental 2026-11-23 | me |
+| `hostile_key` | 0 (off) | Group settings: Key to shove in a hostile race | not tracked | me |
+| `group_markers` | false | Group settings: Share map pins | In development | everyone |
+| `rider_pose` | false | Group settings: Seated riders | In development | me |
+| `vehicle_push` | false | Group settings: Solid vehicles | In development | me |
+| `others_death_pose` | false | Group settings: Death animation of others | In development partly 2026-11-22 | me |
+| `gestures` | false | Group settings: Gestures | In development | me |
+| `group_load` | false | Group settings: Load cargo onto a friend's vehicle | In development partly 2026-11-22 | everyone |
+| `parked_vehicles` | false | Group settings: Vehicles left for the others | In development | everyone |
+| `group_voidouts` | false | Group settings: Share voidout craters | In development | everyone |
+| `group_replays` | false | Group settings: Boss Battle replays together | In development | everyone |
+| `group_boss_replays` | false | Group settings: Story boss on demand | In development | everyone |
+| `group_footpaths` | false | Group settings: Footpaths walked together | In development | everyone |
+| `group_wear` | false | Group settings: Timefall wear in step | In development | everyone |
+| `group_ziplines` | false | Group settings: Ziplines across players | In development | everyone |
+| `group_board` | false | Group settings: Shared delivery board | In development | everyone |
+| `group_pull_free` | false | Group settings: Help a caught player struggle free | In development | everyone |
+| `group_scan` | false | Group settings: Share Odradek scans | In development | everyone |
+| `group_roster` | false | Group settings: Player list | In development | me |
+| `group_carry` | false | Group settings: Carry a player who is down | In development | everyone |
+| `fight_handoff` | false | Group settings: Fights carry on when a player leaves | In development | everyone |
+| `cutscene_window_seconds` | 120 | Group settings: Players in a cutscene together | Experimental 2026-12-01 | everyone |
 
 ### Keys the launcher writes automatically
 
@@ -342,33 +390,6 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `group_orders` | false | on with the notice token (group_pings: always); the server rules cargo, enemies, together decide | In development | everyone |
 | `group_together` | false | on with the notice token (group_pings: always); the server rules cargo, enemies, together decide | In development | everyone |
 | `group_pings` | false | on with the notice token (group_pings: always); the server rules cargo, enemies, together decide | Experimental 2026-11-20 | everyone |
-
-### Player-facing keys not exposed yet
-
-| Key | Default | In the launcher | Status | Who must have it |
-|---|---|---|---|---|
-| `route_record_key` | 75 (K) | key choice: no key picker yet | not tracked | me |
-| `job_board_key` | 0 (off) | key choice: no key picker yet | Experimental 2026-11-23 | me |
-| `hostile_key` | 0 (off) | key choice: no key picker yet | not tracked | me |
-| `group_markers` | false | In development | In development | everyone |
-| `rider_pose` | false | In development | In development | me |
-| `vehicle_push` | false | In development | In development | me |
-| `others_death_pose` | false | In development | In development partly 2026-11-22 | me |
-| `gestures` | false | In development | In development | me |
-| `group_load` | false | In development | In development partly 2026-11-22 | everyone |
-| `parked_vehicles` | false | In development | In development | everyone |
-| `group_voidouts` | false | In development | In development | everyone |
-| `group_replays` | false | In development | In development | everyone |
-| `group_boss_replays` | false | In development | In development | everyone |
-| `group_footpaths` | false | In development | In development | everyone |
-| `group_wear` | false | In development | In development | everyone |
-| `group_ziplines` | false | In development | In development | everyone |
-| `group_board` | false | In development | In development | everyone |
-| `group_pull_free` | false | In development | In development | everyone |
-| `group_scan` | false | In development | In development | everyone |
-| `group_roster` | false | In development | In development | everyone |
-| `group_carry` | false | In development | In development | everyone |
-| `fight_handoff` | false | In development | In development | everyone |
 
 ### Developer, lab and research keys
 
@@ -452,33 +473,40 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 
 ### Exposed and fine
 
-The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your name**, **Game folder**, **Find games on my network**, **Find friends on Tailscale**, **Invite only**, **Game port**, **Other players shown**, **Your colour**, **Rules of a new group world**, **Build other players' structures**, **Publish jobs from Strandbox** and the voice controls. Each says in the help line what it does, to whom and when. Server rules are all in **Server owner**, each with the server's own explanation.
+The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your name**, **Game folder**, **Find games on my network**, **Find friends on Tailscale**, **Invite only**, **Game port**, **Other players shown**, **Rules of a new group world**, **Build other players' structures**, **Publish jobs from Strandbox** and the voice controls. Each says in the help line what it does, to whom and when. Server rules are all in **Server owner**, each with the server's own explanation.
 
 ### Exposed but unclear (now explained, with open points)
 
-- **New group-play features** switches on seven keys at once (signals, shouts, rescue, hand-over, lost-cargo notices, materials, signs). The help line lists them. They are In development; the setting stays one switch because they were designed together.
+- **New group-play features** switches on seven keys at once (signals, shouts, rescue, hand-over, lost-cargo notices, materials, signs). The help line lists them; the setting stays one switch because they were designed together. **Load cargo onto a friend's vehicle** on Group settings needs its hand-over, and says so.
 - **Test mode (alpha)** applies to solo and two-player games only; in group play the server rule decides. The help line says so.
 - **Two players, direct (legacy)** replaced the **Group server** check box: Host a game runs a group server unless it is ticked, and an earlier `group` setting is read once. **Shared world** runs the game's online layer between two players. The help lines say which is which.
-- **Your colour** has no visible effect yet (the game does not tint the character); the help line says so.
-- **Proximity voice**, **Open my router's port**, **Public servers** and the update controls are In development, so their help lines say "not yet tried in a real game".
+- **Your colour** is labelled Unfinished: the server hands each player a colour, but the game draws it nowhere yet (names, tags, the map and lists keep their own style; [Player colours](features/player-colours.md)).
+- **Share Odradek scans** is labelled Unfinished: the other players get a message and marks on their screen, not the game's own scan reveal ([Odradek scans in group play](features/odradek-scan.md)).
+- **Public servers** has no list built in: the player pastes the address of a directory ([Public servers list](features/public-servers-list.md)); the help line says so.
 - `max_log_mb` is read from `launcher.ini` and has no control; it is explained for people who edit the file.
-- `quick_chat` had a key in `launcher.ini` and no control; it now has one on Group settings.
 
 ### Not exposed, and should be (added)
 
-- `story_finish`: **Finish story orders**, `each` by default or `together`. In development. The server may set the
-  style. See [Shared story cases](features/group-orders.md#shared-story-cases) for participation, waiting and recovery.
-- `share_story_cases`, `story_take_cases`, `story_finish`, `story_last_case`, `story_delivered_cargo`: **Split story cargo** and four choices. Off by default. Experimental: tried with two and three players in orders 1 and 5; the three choices with two players in order 5. Everyone in the group must agree.
-- `cutscene_skip`, `cutscene_vote_seconds`: **Skipping cutscenes** (Experimental: tried with two players in one order) and **Waiting for votes** (In development). The mod's `cutscene_together` is not offered: it is not wired in the mod yet, and the launcher does not write it.
-- `quick_chat`: **Quick chat wheel**. In development.
-- `spectate`, `group_bosses`, `host_fights`, `join_fights`, `group_enemy_positions`: Experimental; one checkbox each; the labels say which need everyone.
-- `body_detail_metres`, `body_hide_metres`: two distances for far characters; the mod's defaults (30 m and never).
+Owner decision, 2026-12-01: the launcher is for testers to try everything built, so every built option has a control. Added since the first audit:
+
+- The 19 features that were "not exposed yet", one check box each on Group settings, in four sections (**Helping each other**: `group_pull_free`, `group_carry`, `group_load`, `gestures`; **Seeing each other**: `group_roster`, `group_scan`, `group_markers`, `others_death_pose`, `rider_pose`, `vehicle_push`; **The shared world**: `parked_vehicles`, `group_voidouts`, `group_footpaths`, `group_wear`, `group_ziplines`, `group_board`; **Fights and bosses**: `group_replays`, `group_boss_replays`, `fight_handoff`). All are off by default. The launcher writes a feature only where the mod's configuration accepts it: those that need the group server's notice token, other players shown, hand-over, received structures, story bosses or offered fights are left out of a session that lacks them, never refused. Each explanation names what it needs.
+- The three key choices, **Key to record a route** (`route_record_key`, K by default, never off: the group's race start needs it), **Key for the job board** (`job_board_key`, off by default) and **Key to shove in a hostile race** (`hostile_key`, off by default), as drop-down lists of letters, F4, F5, F6, F8, F11, F12, Insert, Delete, Home and End (no mouse button, modifier or Esc, which the mod does not read as a key press). A key the mod or the game already uses is named in a note under the lists, because both would react. The route key is not written when the mod would refuse it (F2, J, F9 and, with hand-over on, H); the game then keeps K. The job board key is written only with jobs on, and the shove key only with hostile mode on.
+- `cutscene_window_seconds`: **Players in a cutscene together** (10 to 600; the first audit missed it).
+- Earlier: `share_story_cases`, `story_take_cases`, `story_finish`, `story_last_case`, `story_delivered_cargo` (**Split story cargo** and four choices; participation and waiting of `story_finish` in [Shared story cases](features/group-orders.md#shared-story-cases)), `cutscene_skip`, `cutscene_vote_seconds`, `quick_chat`, `spectate`, `group_bosses`, `host_fights`, `join_fights`, `group_enemy_positions`, `body_detail_metres`, `body_hide_metres`.
 
 ### Not exposed, and should be later
 
-- The 22 player-facing keys In development or without a key picker (table above, "not exposed yet"): each moves to Group settings when its feature is Experimental or Supported (its row in [features.toml](../status/features.toml) says when).
-- Key choices (`handover_key`, `route_record_key`, `strandbox_key`, `job_board_key`, `hostile_key`, `passenger_key`): need a key picker control; the defaults stay.
-- A per-feature switch for the keys under **New group-play features**, once each is verified.
+- Key choices `handover_key` and `strandbox_key` (the launcher writes H and F6): a picker beside the other three, when someone wants to move them.
+- A per-feature switch for the keys under **New group-play features**.
+
+### What the launcher leaves out
+
+A key the mod does not act on must not look as if it works, so it has no control:
+
+| Key | Why it is left out |
+|---|---|
+| `cutscene_together` | The mod parses it and hands it to the cutscene vote, but nothing acts on it ([cutscene-vote.md](features/cutscene-vote.md)); the launcher never writes it |
+| `share_story_orders` | Only the frozen two-player link reads it, with an explicit role and `share_orders`; group play has no use for it |
 
 ### Must not be exposed
 

@@ -89,16 +89,16 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
 #ifdef MUTANT_STORY_POLICY_TEXT
     if(key.rfind("story_",0)==0)return key+" "+value;
 #endif
-    if(key=="story_cases")return value=="players"?"Experimental story cargo: each player's own sharing setting applies.":
-        value=="off"?"Experimental story cargo: nobody shares story cases.":"Experimental story cargo: every player with group orders enabled shares story cases, without a local sharing setting.";
-    if(key=="story_take_cases")return value=="players"?"Experimental story cargo: each player's own take-order setting applies.":
-        value=="keep"?"Experimental story cargo: you keep all cases when taking an order.":"Experimental story cargo: taking an order removes fresh carried duplicates already held by your group; not yet tried in a real game.";
-    if(key=="story_finish")return value=="players"?"Experimental story cargo: each player's own finish style applies.":
-        value=="together"?"Experimental story cargo: wait for players with the order at their destinations, then hand in together.":"Experimental story cargo: each player finishes independently.";
-    if(key=="story_last_case")return value=="players"?"Experimental story cargo: each player's own last-case setting applies.":
-        value=="delivered"?"Experimental story cargo: missing cases wait for a friend's hand-in, then arrive at the destination.":"Experimental story cargo: missing cases arrive when you reach the destination, even while friends carry them.";
-    if(key=="story_delivered_cargo")return value=="players"?"Experimental story cargo: each player's own delivered-cargo setting applies.":
-        value=="remove"?"Experimental story cargo: carried cases already delivered by another player are removed.":"Experimental story cargo: you keep carried cases already delivered by another player.";
+    if(key=="story_cases")return value=="players"?"Story cargo: each player's own sharing setting applies.":
+        value=="off"?"Story cargo: nobody shares story cases.":"Story cargo: every player with group orders enabled shares story cases, without a local sharing setting.";
+    if(key=="story_take_cases")return value=="players"?"Story cargo: each player's own take-order setting applies.":
+        value=="keep"?"Story cargo: you keep all cases when taking an order.":"Story cargo: taking an order removes fresh carried duplicates already held by your group.";
+    if(key=="story_finish")return value=="players"?"Story cargo: each player's own finish style applies.":
+        value=="together"?"Story cargo: wait for players with the order at their destinations, then hand in together.":"Story cargo: each player finishes independently.";
+    if(key=="story_last_case")return value=="players"?"Story cargo: each player's own last-case setting applies.":
+        value=="delivered"?"Story cargo: missing cases wait for a friend's hand-in, then arrive at the destination.":"Story cargo: missing cases arrive when you reach the destination, even while friends carry them.";
+    if(key=="story_delivered_cargo")return value=="players"?"Story cargo: each player's own delivered-cargo setting applies.":
+        value=="remove"?"Story cargo: carried cases already delivered by another player are removed.":"Story cargo: you keep carried cases already delivered by another player.";
 #ifdef MUTANT_CUTSCENE_TEXT
     if(key=="cutscene_skip")return key+" "+value;
 #endif

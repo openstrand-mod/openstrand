@@ -11,8 +11,8 @@ Configuration: `group_voidouts`.
 Built and tested without a game; not run live. `"group_voidouts": true` opts into sharing new voidout craters
 through the strand server's world events, independently of `group_enemies`. It requires group play (no `peer`),
 `online_server`, `strand_token`, `game_thread` and `puppet_probe`; the server's `enemies` rule must be on. The
-token must be the server's alphanumeric notice token; other notice options may stay off. The launcher does not
-enable this option: add it to the game's generated config for a controlled test.
+token must be the server's alphanumeric notice token; other notice options may stay off. The launcher writes
+it when it is chosen on Group settings (with the notice token).
 
 Every second the mod reads the game's crater table. The first read learns its history; subsequent new craters go
 to `…/coop/events` as kind `voidout`. The server keeps their position, radius, yaw, area and disabled bit in its

@@ -123,7 +123,7 @@ std::vector<std::string> worldArguments(const Session& s,const std::string& data
 // config is read and decodes it whole when it starts.
 static std::string routeKey(const Session& s){
 #ifndef MUTANT_CONFIG_ROUTE_DROPPED
-    return s.route.empty()?std::string():",\"route\":\""+s.route+"\"";
+    return (s.route.empty()?std::string():",\"route\":\""+s.route+"\"")+routeKeyConfig(s);   // and the key chosen for recording one
 #else
     (void)s;return {};
 #endif
@@ -256,7 +256,9 @@ std::string config(const Session& s) {
 #else
             +(s.testMode?TestModeConfig:"")
 #endif
-            +",\"discovery_sha256\":\""+mod::discovery::PinnedHash+"\"}\n";
+;
+        json+=keyChoicesConfig(s,json);   // job_board_key and hostile_key: only beside the jobs and hostile mode they belong to
+        json+=std::string(",\"discovery_sha256\":\"")+mod::discovery::PinnedHash+"\"}\n";
         mod::parseConfig(json);
         return json;
     }

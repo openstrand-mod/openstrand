@@ -61,7 +61,7 @@ Live check for an operator (not run):
 1. Use two disposable copies on the supported build with the same mod wire identity and enforced network policy.
    Join the same private server on separate saves with ziplines unlocked. Add `group_ziplines: true` to both configs
    with `build_received`, `strand_token`, `game_thread` and `puppet_probe`; omit `peer`. Leave `group_enemies` off and
-   set the server's `enemies` rule off. The launcher does not write `group_ziplines` yet.
+   set the server's `enemies` rule off. The launcher writes `group_ziplines` when it is chosen on Group settings (with the notice token and received structures).
 2. Through each copy's `pad.script`, build one zipline per player in the same area within 200 m of the other.
    Write `links STAMP` to each process's `puppet.zipline` (`STAMP` is its run stamp). Read the actual construction
    table and weak-handle lists in both processes: type 22 for its own, 23 for a Net copy; both class pointers as in

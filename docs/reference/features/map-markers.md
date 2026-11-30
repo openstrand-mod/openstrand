@@ -37,8 +37,7 @@ Log lines: `PINS on: ...`, `PINS own: N`, `PINS shown: N of P players (server on
 `shown`, `players`). The lab's `puppet.pins` takes, each with the run stamp, `kind N` (another of the map's icon kinds for
 the pins), `place X Y Z GROUP POINT` (a pin of this player's own, game axes, with the game's own set routine: the call the
 map menu makes; its signature is checked first, beside the game) and `remove GROUP` (his pins of that group, one at a
-time with the game's own remove), so a test needs no hand on the map. The launcher does not turn it on yet (not run in a
-game).
+time with the game's own remove), so a test needs no hand on the map. The launcher writes it when it is chosen on Group settings (with the notice token).
 
 Tests: `groupmarkers_test.cpp` (which records are his pins, their map, when the set is said, the answer on the map, the
 labels, the ids, the link with a refused post and a server gone) and eleven mutants (`GROUPMARKERS_PARTIAL`, `_UNUSED`,

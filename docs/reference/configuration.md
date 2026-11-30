@@ -542,7 +542,7 @@ config names the server instead:
   notice token
 - `group_markers`: the pins each player puts on his map shown on the others' maps ([Map markers
   shared](features/map-markers.md)); requires `online_server`, `strand_token`, the game provider, `game_thread` and no
-  `peer`. Off by default; the launcher does not write it yet
+  `peer`. Off by default; the launcher writes it when it is chosen on Group settings
 - `server_world`: the server's id: only that server's structures stand in the world ([A world that is the
   server's](features/server-world.md)); requires `online_server`, `strand_token`, the game provider and `game_thread`.
   The launcher sets it from the server's rule `world`
@@ -571,7 +571,7 @@ config names the server instead:
 - `group_load`: The hand-over key next to another player's truck, bike or floating carrier loads the cargo held onto it,
   in its owner's game ([Loading cargo onto another player's
   vehicle](features/cargo-handover.md#loading-cargo-onto-another-players-vehicle)); requires `group_handover` and
-  `others_vehicles` or `others_carts`. Off by default; the launcher does not write it
+  `others_vehicles` or `others_carts`. Off by default; the launcher writes it when it is chosen on Group settings
 - `group_rescue`: N gives a downed or caught player within 3 m a quarter of this porter's maximum blood, through the
   broadcast relay ([Blood for a downed or caught player](features/rescue.md#blood-for-a-downed-or-caught-player));
   requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not
@@ -580,7 +580,7 @@ config names the server instead:
   together](features/story-bosses.md#story-bosses-together)): players near each other in the same `BossBattle` share one
   authoritative boss health bar over the broadcast relay's fight channel (kinds 110–114), with nearest-player ownership,
   hand-off, and safe refusal for unrecognised boss types; requires `relay_mode` `"broadcast"`, `others`, `game_thread`
-  and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet
+  and `puppet_probe`, and no `peer`. Off by default; the launcher writes it when it is chosen on Group settings
 - `group_boss_replays`: with `group_bosses`: a private-room Boss Battle replay (fact 12) is shared as a story boss too,
   so a BT boss (whale, titan) can be fought together on demand, without a save at that point of the story ("Story bosses
   together", "Boss Battle replays as story bosses"). With `group_replays` on as well, that feature still shares the
@@ -598,14 +598,14 @@ config names the server instead:
 - `group_ziplines`: a zipline network across players: the links between this world's ziplines checked against the game's
   own rule and repaired, this player's zipline levels said to the server ([Zipline networks across
   players](features/ziplines.md)); requires `build_received`, `strand_token`, `game_thread` and `puppet_probe`, and no
-  `peer`. Off by default; the launcher does not write it yet
+  `peer`. Off by default; the launcher writes it when it is chosen on Group settings
 - `gestures`: NumPad 1-5 play one of the game's in-game gestures on this porter, carried to the others by the mirrored
   animation controls ([Gestures](features/gestures.md)); requires `game_thread`, `puppet_probe` and `partner_animation`.
-  Off by default; the launcher does not write it yet
+  Off by default; the launcher writes it when it is chosen on Group settings
 - `parked_vehicles`: the vehicles this player leaves are told to the server, the others' stand here as real vehicles of
   the game, the first to get in has one ([Vehicles left for the
   others](features/vehicles.md#vehicles-left-for-the-others)); requires `online_server`, `strand_token`, `game_thread`
-  and `puppet_probe`. Off by default; the launcher does not write it yet
+  and `puppet_probe`. Off by default; the launcher writes it when it is chosen on Group settings
 - `group_together`: a standard order this porter completes with other players near is said to the server, which credits
   them with likes; each game tells its own credits in the info log ([Deliveries made together in group
   play](features/deliveries-together.md)); requires `relay_mode` `"broadcast"`, `others`, `game_thread`, `puppet_probe`,
@@ -613,14 +613,14 @@ config names the server instead:
   token
 - `group_roster`: hold O for the players on this server (near and far, distance, direction, state) and, while it is
   held, ] and [ to watch one ([The player list in group play](features/roster.md)); the rule of `group_pings`. Off by
-  default; the launcher does not write it yet
+  default; the launcher writes it when it is chosen on Group settings
 - `spectate`: watch another nearby player's delivery through a camera the mod pushes on the game's camera stack
   (free-follow write on the porter's camera as fallback), local keyboard/mouse held back, Esc to return ([Watching
   another player](features/spectate.md)); requires `others`, `relay`, `game_thread` and `puppet_probe`, and no `peer`.
-  Off by default; the launcher does not write it yet
+  Off by default; the launcher writes it when it is chosen on Group settings
 - `others_death_pose`: smooth collapse-and-respawn transition for downed other players in group play ([Death animation
   for other players](features/death-animation.md)); requires `puppet_probe`, `others`, and no `peer`. Off by default;
-  the launcher does not write it yet
+  the launcher writes it when it is chosen on Group settings
 - `slot`: still required (0..15), but no port is bound from it
 - refused without `peer`: `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and
   every `share_*` setting that is on: they need the partner and would silently do nothing
@@ -643,7 +643,7 @@ the mutant build `fake-group-sends.so`. Not run: the Windows socket path in a ga
 
 The launcher's **Group settings** page keeps the player's choices in `launcher.ini` and writes the matching keys into a group
 config only (never a two-player or solo config). A choice that needs a part of group play the session lacks is left out, not
-refused: the keys that need the server's notice token (`share_story_cases`, `group_enemy_positions`) are written only with it.
+refused: the keys that need the server's notice token (`share_story_cases`, `group_enemy_positions`, `group_markers` and others) are written only with it.
 Every option is listed with its audience and status in [launcher-options.md](launcher-options.md).
 
 | `launcher.ini` key | Mod key | Written when |
@@ -654,12 +654,21 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 | `story_delivered_cargo` (`remove`) | `story_delivered_cargo` | `remove` or `keep` |
 | `cutscene_skip` (`each`) | `cutscene_skip` | `majority`, `all` or `host`, with the notice token |
 | `cutscene_vote_seconds` (60) | `cutscene_vote_seconds` | 10 to 120 and not 60, with the notice token |
-| `cutscene_together` (0) | `cutscene_together` | on, with the notice token |
+| `cutscene_window_seconds` (120) | `cutscene_window_seconds` | 10 to 600 and not 120, with the notice token |
 | `quick_chat` (0) | `quick_chat` | on, with `chat` |
 | `spectate` (0), `group_bosses` (0) | the same names | on, with other players drawn |
 | `group_enemy_positions` (0) | the same name | on, with other players drawn and the notice token |
 | `host_fights` (0), `join_fights` (0) | the same names | on |
 | `body_detail_metres` (30), `body_hide_metres` (0) | the same names | a value other than the default, 0..10000 |
+| `group_markers`, `parked_vehicles`, `group_voidouts`, `group_footpaths`, `group_wear`, `group_board`, `group_replays` (0) | the same names | on, with the notice token |
+| `group_ziplines` (0) | the same name | on, with the notice token and `build_received` |
+| `rider_pose`, `vehicle_push`, `others_death_pose`, `group_pull_free`, `group_scan`, `group_roster`, `group_carry` (0) | the same names | on, with other players drawn |
+| `gestures` (0) | the same name | on |
+| `group_load` (0) | the same name | on, with cargo hand-over (`new_group_features`, the notice token and other players drawn) |
+| `group_boss_replays` (0) | the same name | on, with `group_bosses` written |
+| `fight_handoff` (0) | the same name | on, with `host_fights` or `join_fights` |
+| `route_record_key` (K) | the same name | a key other than K that the mod accepts (not F2, J, F9, or H with hand-over), in every kind of session |
+| `job_board_key` (off), `hostile_key` (off) | the same names | a key, only where `jobs` (or hostile mode) is also written |
 
 ## Names kept from the earlier project name
 

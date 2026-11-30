@@ -38,7 +38,8 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
                                       'OWNER_UNSIGNED', 'OWNER_CLOCK', 'OWNER_REJECT_ALL', 'OWNER_REFUSAL', 'OWNER_REMOVE_TEXT', 'OWNER_HOST_ONLY', 'OWNER_PARSE',
                                       'PORT_RANGE', 'BACKUP_RUNNING', 'NESTED_LAB', 'NESTED_RELEASE',
                                       'DIAG_SECRET', 'DIAG_STEAM_ACCOUNT', 'DIAG_ADDRESS', 'DIAG_USER', 'DIAG_BOUND', 'FIREWALL_BLOCK_WINS', 'FIREWALL_ANY_PROGRAM',
-                                      'LAUNCHER_COLLECTION_UNCHECKED', 'CHOICES_STORY_CASES', 'CHOICES_STORY_FINISH', 'CHOICES_STORY_OPTIONS','CHOICES_STORY_TAKE', 'CHOICES_NEEDS', 'CHOICES_BODY_DEFAULT', 'CHOICES_CUTSCENE']):
+                                      'LAUNCHER_COLLECTION_UNCHECKED', 'CHOICES_STORY_CASES', 'CHOICES_STORY_FINISH', 'CHOICES_STORY_OPTIONS','CHOICES_STORY_TAKE', 'CHOICES_NEEDS', 'CHOICES_BODY_DEFAULT', 'CHOICES_CUTSCENE',
+                                      'CHOICES_EXTRA_NEEDS', 'CHOICES_EXTRA_OFF', 'CHOICES_ROUTE_KEY_ANY', 'CHOICES_ROUTE_KEY_DROPPED', 'CHOICES_BOARD_KEY_ALWAYS', 'CHOICES_HOSTILE_KEY_ALWAYS', 'CHOICES_WINDOW_RANGE']):
         print('killed', name)
     # The socket test (test_group.py) must fail too when the games' key is not the server's, the server has no relay,
     # a joiner on the host's PC signs in or acts as the host's account, the host's rules do not reach a new world, or
