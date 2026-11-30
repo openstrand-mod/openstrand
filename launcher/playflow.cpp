@@ -1,0 +1,282 @@
+#include "playflow.h"
+#include <algorithm>
+#include <cstdio>
+
+namespace launcher::playflow {
+namespace pt=playthroughs;
+namespace {
+std::string two(int v){return std::string(v<10?"0":"")+std::to_string(v);}
+// Days since 1970-01-01 to a civil date (Howard Hinnant's algorithm), so the text needs neither a locale nor a time zone database.
+void civil(int64_t z,int& y,int& m,int& d){
+    z+=719468;int64_t era=(z>=0?z:z-146096)/146097;auto doe=unsigned(z-era*146097);
+    auto yoe=(doe-doe/1460+doe/36524-doe/146096)/365;int64_t yy=int64_t(yoe)+era*400;
+    auto doy=doe-(365*yoe+yoe/4-yoe/100);auto mp=(5*doy+2)/153;
+    d=int(doy-(153*mp+2)/5+1);m=int(mp<10?mp+3:mp-9);y=int(yy+(m<=2));
+}
+std::string placeAndTime(const pt::Summary& s){
+    std::string out=s.place;auto t=playTime(s.playSeconds);
+    if(!t.empty())out+=(out.empty()?"":", ")+t;
+    return out;
+}
+}
+
+// ---- host settings ----
+HostSettings hostSettings(const std::string& ini) {
+    HostSettings h;
+    auto legacy=strand::iniGet(ini,"launcher","legacy_lobby");
+    if(legacy=="0"||legacy=="1")h.mode=legacy=="1"?Mode::Legacy:Mode::Group;
+    else {
+        auto old=strand::iniGet(ini,"launcher","group");   // the earlier check box
+#ifndef MUTANT_PLAYFLOW_MIGRATE
+        if(old=="0")h.mode=Mode::Legacy;
+#else
+        (void)old;
+#endif
+#ifdef MUTANT_PLAYFLOW_FRESH
+        if(old.empty())h.mode=Mode::Legacy;
+#endif
+    }
+    if(auto s=storyFrom(strand::iniGet(ini,"launcher","host_story")))h.story=*s;
+    return h;
+}
+std::vector<std::pair<std::string,std::string>> hostPairs(const HostSettings& h) {
+    return {{"legacy_lobby",h.mode==Mode::Legacy?"1":"0"},{"host_story",text(h.story)}};
+}
+const char* text(Story s) {return s==Story::Shared?"shared":"own";}
+std::optional<Story> storyFrom(const std::string& v) {
+    if(v=="shared")return Story::Shared;
+    if(v=="own")return Story::Own;
+    return std::nullopt;
+}
+const char* hostLabel(Mode m,Story s) {
+    if(m==Mode::Legacy)return "Two players, direct connection (legacy)";
+    return s==Story::Shared?"Shared story":"Each our own story";
+}
+std::string hostDescription(Mode m,Story s) {
+    if(m==Mode::Legacy)
+        return "The older way for two players, over a direct connection with no server. It works as before. Open a lobby, copy its invite, then start when your friend is ready.";
+    if(s==Story::Shared)
+        return "Everyone plays the same story. This PC runs the server and keeps your newest save on it: a friend who joins starts from your save the first time, then continues their own.";
+    return "Everyone plays their own story with their own saves. This PC runs the server, and players who are near each other see each other.";
+}
+std::string primaryLabel(Mode m,Story s) {
+    if(m==Mode::Legacy)return "Open lobby";
+    return s==Story::Shared?"Host the shared story and play":"Host and play";
+}
+
+// ---- words ----
+std::string playTime(int64_t s) {
+    if(s<0)return {};
+    char b[48];std::snprintf(b,sizeof b,"%lld:%02lld:%02lld",(long long)(s/3600),(long long)(s/60%60),(long long)(s%60));return b;
+}
+std::string dateText(int64_t unix,int64_t offset) {
+    if(unix<=0)return {};
+    int64_t t=unix+offset,days=t/86400,rest=t%86400;if(rest<0){rest+=86400;--days;}
+    int y,m,d;civil(days,y,m,d);
+    return std::to_string(y)+"-"+two(m)+"-"+two(d)+" "+two(int(rest/3600))+":"+two(int(rest/60%60));
+}
+std::string playingLine(const pt::Playthrough& p,const pt::Summary& s) {
+#ifndef MUTANT_PLAYFLOW_PLAYING
+    if(!s.known)return "Playing: "+p.name+" - no save yet";
+    auto where=placeAndTime(s);
+    return "Playing: "+p.name+" - "+(where.empty()?s.title.empty()?std::string("a save"):s.title:where);
+#else
+    (void)s;return "Playing: "+p.name;
+#endif
+}
+std::string kindText(pt::Kind k) {return k==pt::Kind::Shared?"shared story":"own story";}
+std::string startText(pt::Start s) {
+    switch(s) {
+    case pt::Start::HostFirst:return "The host's save the first time, then my own";
+    case pt::Start::HostAlways:return "The host's save every time";
+    case pt::Start::Mine:return "My own save always";
+    default:return "Ask me each time";
+    }
+}
+const std::vector<pt::Start>& startChoices() {
+    static const std::vector<pt::Start> v{pt::Start::HostFirst,pt::Start::HostAlways,pt::Start::Mine,pt::Start::Ask};
+    return v;
+}
+std::string listRow(const pt::Playthrough& p,const pt::Summary& s,bool active,int64_t offset) {
+    std::string row=p.name+(active?" (playing now)":"")+" | "+kindText(p.kind)+" | ";
+    row+=s.known?(placeAndTime(s).empty()?std::string("a save"):placeAndTime(s)):std::string("no save yet");
+    row+=" | "+(p.lastPlayed>0?"last played "+dateText(p.lastPlayed,offset):std::string("not played yet"));
+    return row;
+}
+std::string saveLines(const pt::Summary& s,int64_t offset) {
+    if(!s.known)return "No save yet.";
+    std::string out;
+    if(!s.title.empty())out+=s.title+"\n";
+    if(!s.place.empty())out+=s.place+"\n";
+    std::string when;
+    if(s.playSeconds>=0)when="Play time "+playTime(s.playSeconds);
+    if(s.savedAt>0)when+=(when.empty()?"Saved ":", saved ")+dateText(s.savedAt,offset);
+    if(!when.empty())out+=when+"\n";
+    if(!out.empty())out.pop_back();
+    return out.empty()?"A save.":out;
+}
+std::string detailText(const pt::Playthrough& p,const pt::Summary& s,bool active,size_t history,int64_t offset) {
+    std::string out=p.name+"\n"+kindText(p.kind)+(p.kind==pt::Kind::Shared?" for one group server":"")+(active?". You are playing it now.":".")+"\n\n";
+    out+="Newest save\n"+saveLines(s,offset)+"\n\n";
+    if(p.kind==pt::Kind::Shared){
+        out+=p.hostFingerprint.empty()?"It has not taken the host's save yet.\n":"It took the host's save.\n";
+        out+="A server can decide this for all its players: then the host decides.\n";
+    }
+    out+="History: "+std::to_string(history)+(history==1?" earlier save set is":" earlier save sets are")+" kept.";
+    return out;
+}
+std::string startBlocker(const pt::Store& s) {
+#ifdef MUTANT_PLAYFLOW_BLOCKER
+    (void)s;return {};
+#else
+    if(!s.error().empty())return "Your saves cannot be used right now: "+s.error()+" Nothing was changed and the game is not started.";
+    if(!s.ok())return "Your playthroughs could not be read, so the game is not started. Close the launcher and start it again.";
+    return {};
+#endif
+}
+
+// ---- joining ----
+Rules rulesOf(const strand::Policy& p) {
+    Rules r;r.storySave=p.value("story_save");r.storyStart=p.value("story_start");
+    if(r.storyStart.empty())r.storyStart="players";
+    return r;
+}
+pt::Start effectiveStart(const Rules& r,pt::Start own,bool* hostDecides) {
+    if(hostDecides)*hostDecides=false;
+#ifndef MUTANT_PLAYFLOW_RULE
+    if(r.storyStart!="players")if(auto s=pt::startFrom(r.storyStart)){if(hostDecides)*hostDecides=true;return *s;}
+#endif
+    return own;
+}
+pt::Offer offerOf(const Looked& l) {
+    pt::Offer o;
+#ifndef MUTANT_PLAYFLOW_OFFER
+    if(!l.ok||l.meta.generation<=0||l.meta.size<=0)return o;
+#else
+    if(!l.ok)return o;
+#endif
+    o.present=true;
+    o.host.known=true;o.host.title=l.meta.title;o.host.playSeconds=pt::playSecondsOfTitle(l.meta.title);o.host.savedAt=l.meta.created;
+    return o;
+}
+Plan planJoin(const Rules& r,pt::Start own,bool hasOwn,const pt::Summary& mine,const std::string& lastTaken,const Looked& l) {
+    Plan p;p.start=effectiveStart(r,own,&p.hostDecides);
+    p.decision.mine=mine;
+#ifndef MUTANT_PLAYFLOW_RULE_OFF
+    if(r.storySave!="on"){p.decision.reason="This server does not keep a story save.";return p;}
+#endif
+    if(!l.ok){
+        p.note="The host's story save could not be read ("+l.why+"), so you start from your own save.";
+        p.decision.reason=p.note;return p;
+    }
+    auto offer=offerOf(l);
+    p.decision=pt::decide(p.start,hasOwn,offer,lastTaken,mine);
+    switch(p.decision.choice) {
+    case pt::Choice::TakeHost:p.act=Plan::Take;break;
+    case pt::Choice::Ask:p.act=Plan::Ask;break;
+    case pt::Choice::WarnMineAhead:p.act=Plan::Warn;break;
+    default:p.act=Plan::Mine;
+    }
+#ifndef MUTANT_PLAYFLOW_SERVER
+    p.serverStory=offer.present&&p.start!=pt::Start::Mine;
+#else
+    p.serverStory=offer.present;
+#endif
+    if(p.act==Plan::Take&&p.decision.report)p.note="The host's save replaces your own, which was further ahead. Your own save is kept in the history.";
+    return p;
+}
+std::string askText(const Plan& p,const std::string& mineName,int64_t offset) {
+    std::string out=p.decision.reason+"\n\n";
+    out+="Your own save"+(mineName.empty()?std::string():" ("+mineName+")")+":\n"+saveLines(p.decision.mine,offset)+"\n\n";
+    out+="The host's save:\n"+saveLines(p.decision.host,offset)+"\n\n";
+    out+="Taking the host's save keeps your own in the history: Playthroughs, Undo last host save puts it back.";
+    return out;
+}
+std::string serverStoryName(const std::string& id) {return "Server "+id.substr(0,6);}
+
+Joined enactJoin(pt::Store& store,const Plan& plan,Answer answer,const std::string& serverId,uint32_t account,
+                 const std::function<bool(std::string&,std::string&)>& fetch) {
+    Joined out;out.playthrough=store.active();
+    if(auto why=startBlocker(store);!why.empty()){out.status=why;return out;}
+    if(plan.serverStory&&store.busy()){out.status="The game is running, so your saves cannot be switched. Close the game and join again. Nothing was changed.";return out;}
+    auto find=[&]()->std::optional<pt::Playthrough>{
+        for(auto& p:store.list())if(p.kind==pt::Kind::Shared&&p.serverId==serverId)return p;
+        return std::nullopt;};
+    auto nameOf=[&](const std::string& id){auto p=store.get(id);return p?p->name:std::string();};
+    try {
+        if(!plan.serverStory||!pt::Store::validServerId(serverId)){out.start=true;return out;}   // the active playthrough carries on
+        auto mine=find();
+        bool take=plan.act==Plan::Take||((plan.act==Plan::Ask||plan.act==Plan::Warn)&&answer==Answer::Take);
+        if(!take&&(plan.act==Plan::Ask||plan.act==Plan::Warn)&&answer==Answer::Cancel){out.status="Not joined: you cancelled before the game started.";return out;}
+        if(!take) {   // continue with a save of the player's own
+            if(mine&&(store.hasProgress(mine->id)||plan.act==Plan::Mine)) {
+                if(store.active()!=mine->id)store.activate(mine->id);
+                out.status="Playing "+mine->name+" from your own save.";
+            }
+            out.start=true;out.playthrough=store.active();
+            if(!out.status.empty())store.refresh(store.active());
+            return out;
+        }
+        std::string bytes,why;
+        if(!fetch||!fetch(bytes,why)){out.status="The host's save was not taken: "+(why.empty()?std::string("it could not be downloaded."):why)+" Nothing was changed.";return out;}
+        const std::string before=store.active();bool made=false;std::string id;
+        try {
+            if(mine)id=mine->id;
+            else{id=store.create(serverStoryName(serverId),pt::Kind::Shared,serverId,pt::Start::HostFirst);made=true;}
+            if(store.active()!=id)store.activate(id);
+            auto r=store.takeHostSave(id,account,bytes);
+            store.refresh(id);
+            out.status=r.outcome==pt::TakeResult::Unchanged?"You already have the host's save in "+nameOf(id)+".":
+                "You start from the host's save in "+nameOf(id)+"."+(r.moved?" Your earlier save is kept in its history.":"");
+            out.start=true;out.playthrough=id;
+        } catch(...) {
+            try{if(store.active()!=before)store.activate(before);}catch(const std::exception&){}
+            (void)made;throw;
+        }
+    } catch(const std::exception& e) {
+        out.start=false;out.playthrough=store.active();
+        out.status=std::string(e.what())+" The game is not started and your saves are as they were.";
+    }
+    return out;
+}
+
+// ---- sharing ----
+bool settled(Shared s) {return s==Shared::Uploaded||s==Shared::Unchanged||s==Shared::RuleOff||s==Shared::NoSave;}
+PublishResult publishRound(storysave::Publisher& pub,strand::Target t,const storysave::Fetch& fetch,const std::optional<saves::Checkpoint>& newest,
+                           const std::filesystem::path& file,int64_t now,bool running,bool onExit,int64_t offset) {
+    PublishResult r;
+    auto fail=[&](const std::string& why){r.what=Shared::Failed;r.message="Shared story: your save could not be sent ("+why+"). The launcher tries again.";return r;};
+    strand::Policy rules;auto fetched=strand::fetchPolicy(t,fetch,rules);
+    if(fetched!=strand::Fetch::Ok)return fail(strand::fetchText(fetched));
+#ifndef MUTANT_PLAYFLOW_RULE_OFF
+    if(rules.value("story_save")!="on"){
+        r.what=Shared::RuleOff;
+        r.message="Shared story: this server's rules do not keep a story save, so your save is not shared. Server owner, Rules, Story save on shares it.";
+        return r;
+    }
+#endif
+    if(!newest){
+#ifndef MUTANT_PLAYFLOW_NOSAVE
+        r.what=Shared::NoSave;r.message="Shared story: you have no co-op save yet, so there is nothing to share. Play and save in the game: your newest save is shared then.";
+#else
+        r.what=Shared::Waiting;
+#endif
+        return r;
+    }
+    std::string why;if(!strand::identify(t,rules,now,why))return fail(why);
+    storysave::Description d;if(!storysave::describe(t,fetch,d,why))return fail(why);
+    auto offer=pub.newestToPublish(*newest,file,d.save,now,running,onExit);
+    if(!offer){
+        if(world::storysave::hash(newest->bytes)==d.save.hash){
+            r.what=Shared::Unchanged;r.meta=d.save;
+            r.message="Shared story: the server has your newest save"+(d.save.title.empty()?std::string():" ("+d.save.title+")")+".";
+        }
+        return r;   // Waiting: the file is not stable yet, or the two minutes are not over
+    }
+    storysave::Meta m;
+    if(!storysave::put(t,fetch,*offer,d.nextGeneration,m,why))return fail(why);
+    r.what=Shared::Uploaded;r.meta=m;
+    r.message="Shared story: your newest save is on the server ("+(m.title.empty()?std::string("saved ")+dateText(now,offset):m.title+", "+dateText(now,offset))+").";
+    return r;
+}
+}

@@ -88,6 +88,10 @@ proxy, the network and the tests.
 [Strandbox](#strandbox), [jobs](#job), [traps](#trap), [convoys](#convoy), [races](#race) and
 [hostile mode](#hostile-mode). The name is a label; a player need not have finished the story.
 
+<a id="playthrough"></a>**Playthrough** (in the launcher): one story with its own set of saves; exactly one is active and the game
+starts with its saves. A **shared playthrough** in the launcher's sense is one made for a group server. Not the
+[story mode](#story-mode) variant of the same name, which is about playing one story together.
+
 <a id="shared-playthrough"></a>**Shared playthrough** (a [story mode](#story-mode) variant; in the status data
 `shared`): two or more players play one story together, from start to end. Not the same as the
 [Shared world](#shared-world) launcher setting.

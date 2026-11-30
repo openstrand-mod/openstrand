@@ -1,6 +1,7 @@
 #pragma once
 // Portable shared-story client. Only `download` writes, and only to the caller's temporary file. Returned bytes are
 // complete, checksum checked checkpoints; saves::install replaces the encrypted host account id for the receiver.
+#include <functional>
 #include "strand.h"
 #include "saves.h"
 #include "../world/storysave_format.h"
@@ -14,7 +15,10 @@ bool describe(const strand::Target&,const Fetch&,Meta&,std::string& why);
 struct Download { bool ok=false;std::string bytes,message; };
 // Resumes the caller's temporary file at its current length, retries a lost/truncated range, pins the generation,
 // and rechecks metadata before returning. `minimumGeneration` is the newest generation the caller already knows.
-Download download(const strand::Target&,const Fetch&,const Meta&,const std::filesystem::path& temp,int64_t minimumGeneration=0);
+// `progress` (optional) is called with the bytes held and the total after each range; returning false cancels with the
+// message "Cancelled." and keeps the temporary file, so the next call resumes.
+Download download(const strand::Target&,const Fetch&,const Meta&,const std::filesystem::path& temp,int64_t minimumGeneration=0,
+                  const std::function<bool(int64_t,int64_t)>& progress={});
 // Connects through owner::connect and signs every chunk with the owner key, even under identity none. Resending the
 // same fingerprint is a no-op. Generation comes from describe/put's next_generation (not a wall clock).
 bool put(strand::Target,const Fetch&,const saves::Checkpoint&,int64_t generation,Meta&,std::string& why);

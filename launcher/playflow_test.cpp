@@ -1,0 +1,281 @@
+// Game-free oracle for playflow.{h,cpp}: what "Host a game" starts (and the migration of the earlier check box), which save a
+// join uses, the words of the Play page and the playthrough list, and what the host shares, against the real playthrough store
+// in a temporary tree and the real server code in this process. MUTANT_PLAYFLOW_* builds of playflow.cpp must fail here.
+#include "playflow.h"
+#include "saves_vectors.h"
+#include "../world/front.h"
+#include <cctype>
+#include <cstdio>
+#include <fstream>
+#include <random>
+#include <unistd.h>
+namespace fs=std::filesystem;
+namespace pf=launcher::playflow;
+namespace pt=launcher::playthroughs;
+namespace sv=launcher::saves;
+namespace ss=launcher::storysave;
+namespace strand=launcher::strand;
+namespace wire=world::storysave;
+namespace id=world::identity;
+static unsigned failures=0;
+#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"playflow oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+#define VEC(v) std::string(v,sizeof(v)-1)
+static void put(const fs::path& p,const std::string& b){fs::create_directories(p.parent_path());std::ofstream f(p,std::ios::binary|std::ios::trunc);f.write(b.data(),std::streamsize(b.size()));}
+static std::string pct(const std::string& s){std::string o;char b[4];for(unsigned char c:s){if(isalnum(c)||c=='-'||c=='.'||c==':')o+=char(c);else{std::snprintf(b,sizeof b,"%%%02X",c);o+=b;}}return o;}
+// A checkpoint with the header the game writes; `tag` makes the bytes distinct.
+static std::string mk(const std::string& title,const std::string& detail,unsigned long long ticks,int tag=0){
+    std::string a=VEC(VectorA);size_t meta=std::stoul(a.substr(0,8)),picture=std::stoul(a.substr(8,8));
+    std::string block=a.substr(24+meta+picture),pic=a.substr(24+meta,picture);
+    std::mt19937 r(unsigned(tag)*7919u+1);for(int i=0;i<tag%50+1;++i)block+=char(r());
+    std::string m="[Slot]\r\nTitle                           = "+pct(title)+"\r\nSubTitle                        = DEATH STRANDING DIRECTOR'S CUT - Manual save\r\n"
+                  "Detail                          = "+pct(detail)+"\r\nUserParam                       = #004356D3\r\nModificationTime                = "+std::to_string(ticks)+"\r\n";
+    std::string out;for(size_t v:{m.size(),pic.size(),block.size()}){auto t=std::to_string(v);t.resize(8,'\0');out+=t;}
+    return out+m+pic+block;
+}
+static const unsigned long long Ticks=63929688374000000ull;
+static std::string save(int hours,int tag,const char* place="Lake Knot City"){
+    char t[64];std::snprintf(t,sizeof t,"Order In Progress: No. %d \"Delivery\" - %d:05:09",tag,hours);
+    return mk(t,std::string("First line\n")+place,Ticks,tag);
+}
+static bool banned(const std::string& s){   // the words STYLE.md keeps out of player text
+    std::string l;for(char c:s)l+=char(std::tolower(static_cast<unsigned char>(c)));
+    for(auto w:{"checkpoint","fingerprint","opaque"}){if(l.find(w)!=std::string::npos)return true;}
+    return false;}
+
+// ---- the host settings and their migration ----
+static void settings() {
+    using pf::Mode;using pf::Story;
+    auto h=pf::hostSettings("");CHECK(h.mode==Mode::Group&&h.story==Story::Own);                        // a fresh install: the group server
+    CHECK(pf::hostSettings("[launcher]\nname=Anna\nchoice=0\n").mode==Mode::Group);                    // no key at all
+    CHECK(pf::hostSettings("[launcher]\ngroup=0\n").mode==Mode::Legacy);                                // the lobby, as that player left it
+    CHECK(pf::hostSettings("[launcher]\ngroup=1\n").mode==Mode::Group);                                 // the group server check box was on
+    CHECK(pf::hostSettings("[launcher]\ngroup=0\nlegacy_lobby=0\n").mode==Mode::Group);                 // the new key wins
+    CHECK(pf::hostSettings("[launcher]\ngroup=1\nlegacy_lobby=1\n").mode==Mode::Legacy);
+    CHECK(pf::hostSettings("[launcher]\nlegacy_lobby=maybe\ngroup=0\n").mode==Mode::Legacy);           // a value this version does not know: the old key decides
+    CHECK(pf::hostSettings("[other]\ngroup=0\n").mode==Mode::Group);                                    // another section's key is not the player's
+    CHECK(pf::hostSettings("[launcher]\nhost_story=shared\n").story==Story::Shared&&pf::hostSettings("[launcher]\nhost_story=odd\n").story==Story::Own);
+    for(auto m:{Mode::Group,Mode::Legacy})for(auto s:{Story::Own,Story::Shared}){   // what is written is what is read
+        std::string ini="[launcher]\n";for(auto& kv:pf::hostPairs({m,s}))ini+=kv.first+"="+kv.second+"\n";
+        auto back=pf::hostSettings(ini);CHECK(back.mode==m&&back.story==s);}
+    CHECK(std::string(pf::hostLabel(Mode::Legacy,Story::Own))=="Two players, direct connection (legacy)");
+    CHECK(std::string(pf::hostLabel(Mode::Group,Story::Shared))=="Shared story"&&std::string(pf::hostLabel(Mode::Group,Story::Own))=="Each our own story");
+    for(auto m:{Mode::Group,Mode::Legacy})for(auto s:{Story::Own,Story::Shared}){
+        auto d=pf::hostDescription(m,s);CHECK(!d.empty()&&!banned(d)&&!banned(pf::hostLabel(m,s))&&!banned(pf::primaryLabel(m,s)));
+        CHECK((m==Mode::Legacy)==(std::string(pf::hostLabel(m,s)).find("legacy")!=std::string::npos));}
+    CHECK(pf::hostDescription(Mode::Group,Story::Shared).find("your save")!=std::string::npos&&pf::hostDescription(Mode::Group,Story::Own).find("own saves")!=std::string::npos);
+    CHECK(pf::primaryLabel(Mode::Legacy,Story::Own)=="Open lobby"&&pf::primaryLabel(Mode::Group,Story::Shared)!=pf::primaryLabel(Mode::Group,Story::Own));
+}
+
+// ---- words ----
+static void words() {
+    CHECK(pf::playTime(0)=="0:00:00"&&pf::playTime(27*60+51)=="0:27:51"&&pf::playTime(28*3600+51*60+39)=="28:51:39"&&pf::playTime(-1).empty());
+    CHECK(pf::dateText(1800000000)=="2027-01-15 08:00"&&pf::dateText(1800000000,3600)=="2027-01-15 09:00"&&pf::dateText(1800000000,-9*3600)=="2027-01-14 23:00"&&pf::dateText(0).empty());
+    CHECK(pf::dateText(951782400)=="2000-02-29 00:00");   // a leap day
+    pt::Playthrough p;p.name="My co-op story";pt::Summary s;
+    CHECK(pf::playingLine(p,s)=="Playing: My co-op story - no save yet");
+    s.known=true;s.place="Lake Knot City";s.playSeconds=27*60+51;
+    CHECK(pf::playingLine(p,s)=="Playing: My co-op story - Lake Knot City, 0:27:51");
+    s.place.clear();CHECK(pf::playingLine(p,s)=="Playing: My co-op story - 0:27:51");
+    s.place="Mountain Knot City";s.playSeconds=-1;CHECK(pf::playingLine(p,s)=="Playing: My co-op story - Mountain Knot City");
+    s.known=true;s.place.clear();s.title="Order 7";CHECK(pf::playingLine(p,s)=="Playing: My co-op story - Order 7");
+    s={};s.known=true;s.place="Lake Knot City";s.playSeconds=100;s.savedAt=1800000000;
+    p.kind=pt::Kind::Shared;p.serverId="abcdef12";p.lastPlayed=1800000000;
+    auto row=pf::listRow(p,s,true);
+    CHECK(row.find("My co-op story (playing now)")==0&&row.find("shared story")!=std::string::npos&&row.find("Lake Knot City, 0:01:40")!=std::string::npos&&row.find("last played 2027-01-15 08:00")!=std::string::npos);
+    auto other=pf::listRow(p,{},false);CHECK(other.find("playing now")==std::string::npos&&other.find("no save yet")!=std::string::npos);
+    p.lastPlayed=0;CHECK(pf::listRow(p,s,false).find("not played yet")!=std::string::npos);
+    p.kind=pt::Kind::Own;CHECK(pf::listRow(p,s,false).find("own story")!=std::string::npos);
+    auto detail=pf::detailText(p,s,true,3);CHECK(detail.find("You are playing it now")!=std::string::npos&&detail.find("host decides")==std::string::npos&&detail.find("History: 3 earlier save sets are kept")!=std::string::npos&&detail.find("Lake Knot City")!=std::string::npos);
+    p.kind=pt::Kind::Shared;p.start=pt::Start::HostAlways;p.hostFingerprint="x";
+    detail=pf::detailText(p,s,false,1);CHECK(detail.find("took the host's save")!=std::string::npos&&detail.find("then the host decides")!=std::string::npos&&detail.find("History: 1 earlier save set is kept")!=std::string::npos);
+    for(auto st:pf::startChoices())CHECK(!pf::startText(st).empty()&&!banned(pf::startText(st)));
+    CHECK(pf::startChoices().size()==4&&pf::startText(pt::Start::Mine)=="My own save always");
+    CHECK(pf::saveLines({})=="No save yet."&&pf::saveLines(s).find("Play time 0:01:40, saved 2027-01-15 08:00")!=std::string::npos);
+    CHECK(!banned(detail)&&!banned(row)&&!banned(pf::saveLines(s)));
+    CHECK(pf::serverStoryName("3fa9c2d4e5")=="Server 3fa9c2");
+}
+
+// ---- the store and the start blocker ----
+struct Tree {
+    fs::path data;int64_t time=1800000000;int counter=0;bool running=false;
+    explicit Tree(const std::string& name){data=fs::temp_directory_path()/("openstrand-pf-"+std::to_string(getpid())+"-"+name);fs::remove_all(data);fs::create_directories(data);}
+    ~Tree(){std::error_code ec;fs::remove_all(data,ec);}
+    fs::path account() const{return data/"redirect-data"/"local"/"kojimaproductions"/"deathstrandingdc"/"1001";}
+    pt::Config cfg(){pt::Config c;c.data=data;c.gameRunning=[this]{return running;};c.clock=[this]{return time+=7;};
+        c.newId=[this]{char b[32];std::snprintf(b,sizeof b,"p-%012x",unsigned(++counter));return std::string(b);};return c;}
+};
+static void blocker() {
+    Tree t("blocker");put(t.account()/"manualsave0"/"checkpoint.dat",save(10,1));
+    {pt::Store s(t.cfg());s.open();CHECK(s.ok()&&pf::startBlocker(s).empty());}
+    {pt::Store s(t.cfg());CHECK(!pf::startBlocker(s).empty());}                       // never opened
+    put(t.data/"playthroughs"/"index.json","{not json");
+    pt::Store bad(t.cfg());bad.open();auto why=pf::startBlocker(bad);
+    CHECK(!bad.ok()&&why.find(bad.error())!=std::string::npos&&why.find("not started")!=std::string::npos&&!banned(why));
+    pf::Plan plan;plan.serverStory=true;plan.act=pf::Plan::Take;bool fetched=false;
+    auto j=pf::enactJoin(bad,plan,pf::Answer::Take,"abcdef12",1001,[&](std::string&,std::string&){fetched=true;return true;});
+    CHECK(!j.start&&!fetched&&j.status==why);                                          // nothing downloaded, nothing started
+}
+
+// ---- joining ----
+static pf::Looked looked(int64_t generation,const std::string& title,int64_t created=1799990000){
+    pf::Looked l;l.ok=true;l.meta.generation=generation;l.meta.size=generation?1000:0;l.meta.title=title;l.meta.created=created;l.next=generation+1;return l;}
+static void rules_and_plans() {
+    strand::Policy p;p.settings.push_back({"story_save","on","on","x"});p.settings.push_back({"story_start","host_always","players","x"});
+    auto r=pf::rulesOf(p);CHECK(r.storySave=="on"&&r.storyStart=="host_always");
+    strand::Policy none;auto d=pf::rulesOf(none);CHECK(d.storySave.empty()&&d.storyStart=="players");   // an older server: no story rules
+    pf::Rules open{"on","players"};bool decides=true;
+    CHECK(pf::effectiveStart(open,pt::Start::Ask,&decides)==pt::Start::Ask&&!decides);
+    CHECK(pf::effectiveStart({"on","host_first"},pt::Start::Mine,&decides)==pt::Start::HostFirst&&decides);
+    CHECK(pf::effectiveStart({"on","mine"},pt::Start::HostAlways,&decides)==pt::Start::Mine&&decides);
+    CHECK(pf::effectiveStart({"on","nonsense"},pt::Start::Ask,&decides)==pt::Start::Ask&&!decides);   // a rule this version does not know
+    CHECK(!pf::offerOf(looked(0,"")).present&&!pf::offerOf(pf::Looked{}).present);
+    auto o=pf::offerOf(looked(2,"Order No. 7 - 10:05:09"));CHECK(o.present&&o.host.known&&o.host.playSeconds==10*3600+5*60+9&&o.host.savedAt==1799990000);
+    pt::Summary none_,mine;mine.known=true;mine.playSeconds=20*3600;
+    auto host=looked(2,"Order - 10:00:00");
+    // the host's save the first time, with no save of mine in the server's playthrough
+    auto plan=pf::planJoin(open,pt::Start::HostFirst,false,none_,"",host);
+    CHECK(plan.act==pf::Plan::Take&&plan.serverStory&&!plan.hostDecides&&plan.note.empty());
+    // the rule off: nothing is taken and nothing is said
+    plan=pf::planJoin({"off","players"},pt::Start::HostFirst,false,none_,"",host);CHECK(plan.act==pf::Plan::Mine&&!plan.serverStory&&plan.note.empty());
+    plan=pf::planJoin({"","players"},pt::Start::HostFirst,false,none_,"",host);CHECK(plan.act==pf::Plan::Mine&&!plan.serverStory);
+    // no save on the server yet: nothing to take, nothing to say
+    plan=pf::planJoin(open,pt::Start::HostFirst,false,none_,"",looked(0,""));CHECK(plan.act==pf::Plan::Mine&&!plan.serverStory&&plan.note.empty());
+    // a failed look: your own save, said plainly
+    pf::Looked failed;failed.why="timed out";plan=pf::planJoin(open,pt::Start::HostAlways,false,none_,"",failed);
+    CHECK(plan.act==pf::Plan::Mine&&!plan.serverStory&&plan.note.find("timed out")!=std::string::npos&&plan.note.find("own save")!=std::string::npos);
+    // already taken once: mine, in the server's playthrough
+    plan=pf::planJoin(open,pt::Start::HostFirst,true,mine,"aa-1",host);CHECK(plan.act==pf::Plan::Mine&&plan.serverStory);
+    // mine is further ahead: the player is shown both
+    plan=pf::planJoin(open,pt::Start::HostFirst,true,mine,"",host);CHECK(plan.act==pf::Plan::Warn&&plan.serverStory);
+    auto text=pf::askText(plan,"Server 3fa9c2");CHECK(text.find("Server 3fa9c2")!=std::string::npos&&text.find("20:00:00")!=std::string::npos&&text.find("10:00:00")!=std::string::npos&&text.find("Undo last host save")!=std::string::npos&&!banned(text));
+    // ask, and the player's own choice of mine
+    plan=pf::planJoin(open,pt::Start::Ask,false,none_,"",host);CHECK(plan.act==pf::Plan::Ask&&plan.serverStory);
+    plan=pf::planJoin(open,pt::Start::Mine,true,mine,"",host);CHECK(plan.act==pf::Plan::Mine&&!plan.serverStory);
+    // the host decides over the player's choice
+    plan=pf::planJoin({"on","mine"},pt::Start::HostAlways,true,mine,"",host);CHECK(plan.act==pf::Plan::Mine&&!plan.serverStory&&plan.hostDecides);
+    plan=pf::planJoin({"on","host_always"},pt::Start::Mine,true,mine,"aa-1",host);CHECK(plan.act==pf::Plan::Take&&plan.hostDecides&&plan.decision.report&&!plan.note.empty());
+}
+static std::vector<std::string> names(pt::Store& s){std::vector<std::string> v;for(auto& p:s.list())v.push_back(p.name);return v;}
+static void enacting() {
+    Tree t("join");const std::string server="abcdef12345";
+    auto mineSave=save(28,5,"Capital Knot City");put(t.account()/"manualsave0"/"checkpoint.dat",mineSave);
+    pt::Store s(t.cfg());s.open();CHECK(s.ok()&&s.list().size()==1);auto first=s.active();
+    auto hostSave=save(10,9);auto host=looked(1,"Order In Progress: No. 9 \"Delivery\" - 10:05:09");
+    auto fetchHost=[&](std::string& b,std::string&){b=hostSave;return true;};
+    pf::Rules rules{"on","players"};
+    // 1. the first join: a playthrough of the server's own is made, becomes active and takes the host's save
+    auto plan=pf::planJoin(rules,pt::Start::HostFirst,false,{},"",host);
+    auto j=pf::enactJoin(s,plan,pf::Answer::Take,server,1001,fetchHost);
+    CHECK(j.start&&s.list().size()==2&&s.active()!=first&&j.playthrough==s.active()&&j.status.find("Server abcdef")!=std::string::npos);
+    auto shared=*s.get(s.active());CHECK(shared.kind==pt::Kind::Shared&&shared.serverId==server&&shared.start==pt::Start::HostFirst&&!shared.hostFingerprint.empty());
+    CHECK(s.progress(shared.id).playSeconds==10*3600+5*60+9&&s.progress(first).playSeconds==28*3600+5*60+9);   // theirs is untouched in its own playthrough
+    CHECK(shared.last.known&&shared.last.place=="Lake Knot City");
+    // 2. the second join: continue the own save, no download
+    j=pf::enactJoin(s,pf::planJoin(rules,shared.start,true,s.progress(shared.id),shared.hostFingerprint,host),pf::Answer::Take,server,1001,[&](std::string&,std::string&){CHECK(false);return false;});
+    CHECK(j.start&&s.active()==shared.id);
+    // ...even after the player went back to their own story: the server's playthrough is used again
+    s.activate(first);CHECK(s.active()==first);
+    j=pf::enactJoin(s,pf::planJoin(rules,shared.start,true,s.progress(shared.id),shared.hostFingerprint,host),pf::Answer::Take,server,1001,[&](std::string&,std::string&){CHECK(false);return false;});
+    CHECK(j.start&&s.active()==shared.id);
+    // 3. a download that fails (or is cancelled) changes nothing and starts nothing
+    s.activate(first);auto before=s.list().size();
+    pf::Plan take;take.act=pf::Plan::Take;take.serverStory=true;
+    j=pf::enactJoin(s,take,pf::Answer::Take,server,1001,[&](std::string&,std::string& why){why="Cancelled.";return false;});
+    CHECK(!j.start&&s.active()==first&&s.list().size()==before&&j.status.find("Cancelled.")!=std::string::npos&&j.status.find("Nothing was changed")!=std::string::npos);
+    // 4. a warning answered with "mine": the own save of the server's playthrough, or stay
+    auto warn=pf::planJoin(rules,pt::Start::HostFirst,true,pt::Summary{true,"","",20*3600,0},"",host);CHECK(warn.act==pf::Plan::Warn);
+    j=pf::enactJoin(s,warn,pf::Answer::Mine,server,1001,fetchHost);CHECK(j.start&&s.active()==shared.id);
+    s.activate(first);
+    j=pf::enactJoin(s,warn,pf::Answer::Cancel,server,1001,fetchHost);CHECK(!j.start&&s.active()==first&&j.status.find("cancelled")!=std::string::npos);
+    // 5. a different server gets its own playthrough
+    auto j2=pf::enactJoin(s,take,pf::Answer::Take,"zzzzzz9999",1001,fetchHost);
+    CHECK(j2.start&&s.list().size()==3&&s.active()!=first&&s.active()!=shared.id);
+    // 6. the plan says the active playthrough carries on: nothing changes
+    s.activate(first);pf::Plan stay;j=pf::enactJoin(s,stay,pf::Answer::Take,server,1001,fetchHost);CHECK(j.start&&s.active()==first&&j.status.empty());
+    // 7. an invalid server id never makes a playthrough
+    auto n=s.list().size();j=pf::enactJoin(s,take,pf::Answer::Take,"../x",1001,fetchHost);CHECK(j.start&&s.list().size()==n&&s.active()==first);
+    // 8. the game runs: refused plainly, nothing changed
+    t.running=true;j=pf::enactJoin(s,take,pf::Answer::Take,"qqqqqq1111",1001,fetchHost);CHECK(!j.start&&s.list().size()==n&&s.active()==first&&!j.status.empty());t.running=false;
+    // 9. ask, answered with the host's save (a host_always rule replaces the progress and says so)
+    auto always=pf::planJoin({"on","host_always"},pt::Start::Mine,true,s.progress(shared.id),shared.hostFingerprint,looked(2,"Order - 12:00:00"));
+    CHECK(always.act==pf::Plan::Take&&always.hostDecides);
+    auto newer=save(12,11);
+    j=pf::enactJoin(s,always,pf::Answer::Take,server,1001,[&](std::string& b,std::string&){b=newer;return true;});
+    CHECK(j.start&&s.active()==shared.id&&s.progress(shared.id).playSeconds==12*3600+5*60+9);
+    CHECK(s.undo(shared.id,1001)&&s.progress(shared.id).playSeconds==10*3600+5*60+9);   // Undo last host save puts the earlier set back
+    (void)names;
+}
+
+// ---- sharing, against the server's own code ----
+struct Server {
+    world::World w;world::Front f;id::Keys keys=id::makeKeys();strand::Target t;int posts=0;
+    Server():f(w,"secret"){w.setOwner(id::account(keys.pub));w.apiChoices(id::account(keys.pub),"yes","no");t.prefix="secret";t.keys=&keys;t.account=id::account(keys.pub);t.server=w.serverId();t.sign=true;}
+    ss::Fetch fetch(){return [this](const std::string& method,const std::string& path,const strand::Headers& headers,const std::string& body,strand::Http& h){
+        world::Request r;r.method=method;r.target=path;r.body=body;for(auto& pair:headers){auto k=pair.first;for(auto& c:k)c=char(std::tolower(static_cast<unsigned char>(c)));r.headers[k]=pair.second;}
+        if(method=="POST"&&path.find("owner/story-save")!=std::string::npos)++posts;
+        auto reply=f.handle(r,std::time(nullptr));h={reply.status,reply.body};return true;};}
+    void rule(const std::string& kv){auto p=w.policy();world::setPolicy(p,kv);w.setPolicy(p);}
+};
+static void sharing() {
+    Tree t("share");auto dir=t.data/"host";
+    auto a=save(10,1),b=save(11,2);
+    auto file=dir/"checkpoint.dat";put(file,a);sv::Checkpoint c{"manualsave0",a,""};
+    {   // the host's launcher offers the newest save once it is stable, then has nothing more to do
+        Server s;ss::Publisher pub;int64_t now=1000;
+        auto r=pf::publishRound(pub,s.t,s.fetch(),c,file,now,false,false);CHECK(r.what==pf::Shared::Waiting&&s.posts==0&&!pf::settled(r.what));   // the first look
+        r=pf::publishRound(pub,s.t,s.fetch(),c,file,now+2,false,false);
+        CHECK(r.what==pf::Shared::Uploaded&&r.meta.hash==wire::hash(a)&&pf::settled(r.what)&&r.message.find("on the server")!=std::string::npos&&!banned(r.message));
+        auto before=s.posts;r=pf::publishRound(pub,s.t,s.fetch(),c,file,now+4,false,false);
+        CHECK(r.what==pf::Shared::Unchanged&&pf::settled(r.what)&&s.posts==before&&r.message.find("newest save")!=std::string::npos);   // nothing sent twice
+        // the game runs and the save changes: at most once in two minutes
+        put(file,b);sv::Checkpoint c2{"manualsave0",b,""};
+        r=pf::publishRound(pub,s.t,s.fetch(),c2,file,now+10,true,false);CHECK(r.what==pf::Shared::Waiting);
+        r=pf::publishRound(pub,s.t,s.fetch(),c2,file,now+12,true,false);CHECK(r.what==pf::Shared::Waiting&&s.posts==before);   // inside the two minutes
+        r=pf::publishRound(pub,s.t,s.fetch(),c2,file,now+130,true,false);CHECK(r.what==pf::Shared::Uploaded&&r.meta.hash==wire::hash(b));
+        // after the game exits: at once
+        auto d=save(12,3);put(file,d);sv::Checkpoint c3{"manualsave0",d,""};
+        r=pf::publishRound(pub,s.t,s.fetch(),c3,file,now+140,false,true);r=pf::publishRound(pub,s.t,s.fetch(),c3,file,now+142,false,true);
+        CHECK(r.what==pf::Shared::Uploaded&&r.meta.hash==wire::hash(d));
+    }
+    {   // the rule off: said once, nothing sent, nothing the player must do
+        Server s;s.rule("story_save=off");ss::Publisher pub;put(file,a);
+        auto r=pf::publishRound(pub,s.t,s.fetch(),c,file,1000,false,false);r=pf::publishRound(pub,s.t,s.fetch(),c,file,1002,false,false);
+        CHECK(r.what==pf::Shared::RuleOff&&pf::settled(r.what)&&s.posts==0&&r.message.find("rules")!=std::string::npos&&!banned(r.message));
+    }
+    {   // a host with no save is told so
+        Server s;ss::Publisher pub;auto r=pf::publishRound(pub,s.t,s.fetch(),std::nullopt,file,1000,false,false);
+        CHECK(r.what==pf::Shared::NoSave&&pf::settled(r.what)&&r.message.find("no co-op save")!=std::string::npos&&s.posts==0);
+    }
+    {   // the server does not answer: a plain failure, tried again
+        Server s;ss::Publisher pub;ss::Fetch dead=[](const std::string&,const std::string&,const strand::Headers&,const std::string&,strand::Http&){return false;};
+        auto r=pf::publishRound(pub,s.t,dead,c,file,1000,false,false);CHECK(r.what==pf::Shared::Failed&&!pf::settled(r.what)&&r.message.find("tries again")!=std::string::npos);
+    }
+    {   // a file that is not a save is never sent
+        Server s;ss::Publisher pub;put(file,VEC(VectorProfile));sv::Checkpoint bad{"manualsave0",VEC(VectorProfile),""};
+        auto r=pf::publishRound(pub,s.t,s.fetch(),bad,file,1000,false,false);r=pf::publishRound(pub,s.t,s.fetch(),bad,file,1002,false,false);CHECK(r.what!=pf::Shared::Uploaded&&s.posts==0);
+    }
+}
+
+// ---- the download's progress and its cancel ----
+static void downloading() {
+    Tree t("down");Server s;auto a=save(10,1);
+    auto host=[&](const std::string& bytes){auto call=[&](json::Value in){return s.f.storySaves.api(s.w,"POST","owner/story-save","",in.dump(),id::account(s.keys.pub),std::time(nullptr));};
+        auto b=json::Value::object();b.set("op","begin");b.set("generation",1);b.set("size",int64_t(bytes.size()));b.set("sha256",wire::hash(bytes));b.set("title","t");CHECK(call(b).status==200);
+        for(size_t at=0;at<bytes.size();at+=wire::ChunkBytes){auto c=json::Value::object();c.set("op","chunk");c.set("generation",1);c.set("offset",int64_t(at));c.set("sha256",wire::hash(bytes));c.set("bytes",wire::hex(bytes.substr(at,wire::ChunkBytes)));CHECK(call(c).status==200);}};
+    std::string big=a+std::string(wire::ChunkBytes*3,'x');   // the block grows: the header's sizes no longer match, so build a valid large one
+    {auto v=VEC(VectorA);size_t meta=std::stoul(v.substr(0,8)),picture=std::stoul(v.substr(8,8));auto block=v.substr(24+meta+picture)+std::string(wire::ChunkBytes*3,'x');std::string out;
+        for(size_t n:{meta,picture,block.size()}){auto x=std::to_string(n);x.resize(8,'\0');out+=x;}big=out+v.substr(24,meta+picture)+block;}
+    host(big);ss::Meta m;std::string why;CHECK(ss::describe(s.t,s.fetch(),m,why));
+    auto temp=t.data/"download.tmp";std::vector<int64_t> seen;
+    auto d=ss::download(s.t,s.fetch(),m,temp,0,[&](int64_t got,int64_t total){seen.push_back(got);CHECK(total==m.size);return got<int64_t(wire::ChunkBytes);});
+    CHECK(!d.ok&&d.message=="Cancelled."&&d.bytes.empty()&&fs::exists(temp)&&!seen.empty());   // cancelled after the first range, the part is kept
+    seen.clear();d=ss::download(s.t,s.fetch(),m,temp,0,[&](int64_t got,int64_t){seen.push_back(got);return true;});
+    CHECK(d.ok&&d.bytes==big&&!seen.empty()&&seen.front()>=int64_t(wire::ChunkBytes));          // and the next call resumes from it
+    for(size_t i=1;i<seen.size();++i)CHECK(seen[i]>seen[i-1]);
+}
+
+int main(){
+    settings();words();blocker();rules_and_plans();enacting();sharing();downloading();
+    if(failures){std::fprintf(stderr,"playflow oracle: %u check(s) failed\n",failures);return 1;}
+    std::puts("playflow oracle: ok");return 0;
+}
