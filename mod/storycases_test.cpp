@@ -50,12 +50,12 @@ static void holdsAndRecovery(){
     // The second porter already carrying the same unit keeps it, even with another holder acknowledged.
     Share carrying;v=view();v.records[0]=record(0,cargo::OnPorter);hear(carrying,{hold(0)});st=carrying.step(v,2000);
     CHECK(st.remove.empty()&&says(st,"casehold",1)==1);CHECK(says(carrying.step(v,12000),"casehold",1)==1);
-    v.records.erase(v.records.begin());st=carrying.step(v,13000);CHECK(says(st,"casehold",0)==1);
+    v.records.erase(v.records.begin());st=carrying.step(v,13000);CHECK(says(st,"casehold",0)==0);CHECK(says(carrying.step(v,16000),"casehold",0)==1);
     // A lost local record is remade when no other holder exists; a put-down says the actual world place.
     Share own;v=view();v.records[0]=record(0,cargo::OnPorter);own.step(v,1000);v.records[0]=record(0);v.records[0].position={88,99,100};
-    st=own.step(v,2000);CHECK(says(st,"casehold",0)==1&&st.say[0].place==std::vector<double>({88,99,100}));
-    v.records.erase(v.records.begin());CHECK(own.step(v,3000).make.size()==1);
-    // Gated/event looks neither observe transitions nor plan effects. Pending work survives the event.
+    st=own.step(v,2000);CHECK(says(st,"casehold",0)==0);st=own.step(v,5000);CHECK(says(st,"casehold",0)==1&&st.say[0].place==std::vector<double>({88,99,100}));
+    v.records.erase(v.records.begin());CHECK(own.step(v,6000).make.size()==1);
+    // Gated/event looks observe local hand-ins but never plan game effects. Pending work survives the event.
     Share gated;v=view();hear(gated,{hold(0),handin(1)});for(int gate=0;gate<2;++gate){v.gated=!gate;v.event=gate;
         const auto before=gated.dump();st=gated.step(v,2000);CHECK(st.remove.empty()&&st.make.empty()&&st.deliver.empty()&&st.say.empty()&&gated.dump()==before);}
     v.gated=v.event=false;CHECK(gated.step(v,3000).deliver.size()==1);
@@ -72,6 +72,7 @@ static void holdsAndRecovery(){
     v.units[1].state=orders::Delivered;v.records.erase(v.records.begin());st=place.step(v,3000);CHECK(st.make.size()==1&&st.make[0].position==*v.porter);
 }
 static void journal(){
+    Share legacy;CHECK(legacy.load("{\"format\":1,\"cases\":[]}"));
     Share s;auto v=view();s.step(v,1000);const auto saved=s.dump();Share next;CHECK(next.load(saved));v.records.clear();
     auto st=next.step(v,2000);CHECK(st.make.size()==3);CHECK(!next.load("{}")&&next.dump()==saved);CHECK(!next.load(saved+"bad")&&next.dump()==saved);
     // Persist completes before any destructive operation. Refused journal writes leave all copies available.
@@ -87,4 +88,68 @@ static void journal(){
     const auto e=hold(0);auto a=groupevents::parse("{\"format\":1,\"version\":\"s-1\",\"events\":["+groupevents::body(e)+"]}");
     CHECK(a.read&&a.events.size()==1&&a.events[0].data.size()==6);
 }
-int main(){scopeAndUnits();holdsAndRecovery();journal();if(failures)return 1;std::puts("storycases oracles passed");}
+static void finalHandin(){
+    for(bool gate:{false,true}){Share s;auto v=view();s.step(v,1000);v.gated=gate;v.event=!gate;
+        v.orders[0].state=16;v.orders[0].result=orders::Completed;v.units[0].state=orders::Delivered;
+        auto st=s.step(v,2000);CHECK(says(st,"unit",1)==1&&st.deliver.empty()&&st.make.empty()&&st.remove.empty());
+        Share restarted;CHECK(restarted.load(s.dump()));restarted.reset();v.orders.clear();v.units.clear();v.records.clear();
+        CHECK(says(restarted.step(v,12000),"unit",1)==1);
+        auto ack=handin(0);hear(restarted,{ack},13000);CHECK(says(restarted.step(v,23000),"unit",1)==0);
+    }
+    Share load;auto v=view();load.step(v,1000);load.reset();v.units[0].state=orders::Delivered;
+    CHECK(says(load.step(v,2000),"unit",1)==0);   // a save load is a baseline, never a hand-in
+    Share restored;v=view();restored.step(v,1000);v.units[0].state=orders::Delivered;restored.step(v,2000);
+    restored.reset();v.units[0].state=orders::NotDelivered;CHECK(says(restored.step(v,12000),"unit",1)==1);   // a genuine pending hand-in is retained until acknowledgement
+    Share older;v=view();v.units[0].state=orders::Delivered;older.step(v,1000);
+    v.units[0].state=orders::NotDelivered;v.units[1].state=orders::Delivered;CHECK(says(older.step(v,12000),"unit",1)==0);
+    Share samePorter;v=view();samePorter.step(v,1000);v.loading=true;v.units[1].state=orders::Delivered;
+    CHECK(says(samePorter.step(v,2000),"unit",1)==0);v.loading=false;CHECK(says(samePorter.step(v,3000),"unit",1)==0);
+}
+static void terminalAndCleanup(){
+    Share s;auto v=view();v.records[0]=record(0,cargo::OnPorter);s.step(v,1000);v.records[0]=record(0);
+    CHECK(says(s.step(v,2000),"casehold",0)==0);CHECK(says(s.step(v,4999),"casehold",0)==0);
+    CHECK(says(s.step(v,5000),"casehold",0)==1);
+    for(int storage=0;storage<4;++storage){Share t;v=view();v.records[0]=record(0,cargo::OnPorter);t.step(v,1000);v.records[0]=record(0);
+        if(storage==0)v.units[0].state=orders::Delivered;
+        if(storage==1)v.records[0].flags|=0x80;
+        if(storage==2)v.records[0].position={0,0,0};
+        if(storage==3)v.records[0].point=101;
+        CHECK(says(t.step(v,2000),"casehold",0)==0);CHECK(says(t.step(v,6000),"casehold",0)==0);
+    }
+    Share made;v=view();made.step(v,1000);v.records.erase(v.records.begin());auto st=made.step(v,2000);
+    Ops ops;ops.persist=[](const std::string&){return true;};ops.make=[](const orderload::Case&){return true;};CHECK(made.apply(st,ops));
+    v.records.push_back(record(0));v.units[0].state=orders::Delivered;
+    CHECK(made.step(v,3000).remove==std::vector<uint32_t>{1});CHECK(made.step(v,4000).remove==std::vector<uint32_t>{1});
+    v.records.back().state=1|(cargo::OnPorter<<8);CHECK(made.step(v,5000).remove.empty());
+    v.records.back()=record(0);v.records.back().flags|=0x80;CHECK(made.step(v,6000).remove.empty());
+    v.records.back()=record(0);v.records.back().point=101;CHECK(made.step(v,7000).remove.empty());
+    v.records.back()=record(0);v.records.back().position={0,0,0};CHECK(made.step(v,8000).remove.empty());
+    Share restarted;CHECK(restarted.load(made.dump()));v.records.back()=record(0);v.orders[0].state=16;v.orders[0].result=orders::Completed;
+    CHECK(restarted.step(v,9000).remove==std::vector<uint32_t>{1});v.event=true;CHECK(restarted.step(v,10000).remove.empty());
+    Share natural;v=view();natural.step(v,1000);v.units[0].state=orders::Delivered;CHECK(natural.step(v,2000).remove.empty());
+    for(int storage=0;storage<4;++storage){Share remote;v=view();hear(remote,{handin(0)});
+        if(storage==0)v.records[0].point=101;
+        if(storage==1)v.records[0].flags|=0x80;
+        if(storage==2)v.records[0].position={0,0,0};
+        if(storage==3)v.records[0].state=1|(cargo::OnPorter<<8);
+        st=remote.step(v,2000);CHECK(st.deliver.size()==1&&st.remove.empty());
+    }
+}
+static void lastFromBatch(){
+    Share s;auto v=view(4);s.step(v,1000);hear(s,{handin(0),handin(1),handin(2),hold(3)});v.records.clear();v.goals[M]=*v.porter;
+    auto st=s.step(v,2000);CHECK(st.deliver.size()==3);CHECK(st.make.size()==1&&st.make[0].tag.unit==3&&st.make[0].position==*v.porter);
+    Share joining;v=view(4);v.records.clear();hear(joining,{handin(0),handin(1),handin(2),hold(3)});v.goals[M]=*v.porter;
+    st=joining.step(v,2000);CHECK(st.deliver.size()==3&&st.make.size()==1&&st.make[0].tag.unit==3);
+}
+static void eventLogs(){
+    Share s;auto v=view();s.step(v,1000);hear(s,{hold(0)});auto st=s.step(v,2000);
+    CHECK(st.log==std::vector<std::string>{"STORYCASES unit 0 of order 10 held"});CHECK(s.step(v,3000).log.empty());
+    auto e=hold(0,0);e.stamp=2;hear(s,{e},4000);st=s.step(v,4000);
+    CHECK(st.log==std::vector<std::string>{"STORYCASES unit 0 of order 10 released"});
+    std::vector<std::string> logs;Ops ops;ops.persist=[](const std::string&){return true;};ops.log=[&](const std::string& x){logs.push_back(x);};
+    hear(s,{handin(1)},5000);st=s.step(v,5000);ops.deliver=[](const orders::Unit&){return false;};CHECK(s.apply(st,ops)&&logs.empty());
+    ops.deliver=[&](const orders::Unit& u){v.units[u.unit].state=orders::Delivered;return true;};CHECK(s.apply(st,ops));CHECK(logs==std::vector<std::string>{"STORYCASES unit 1 of order 10 handed in by another player"});
+    logs.clear();v.records.erase(v.records.begin());st=s.step(v,6000);ops.make=[](const orderload::Case&){return false;};CHECK(s.apply(st,ops)&&logs.empty());
+    ops.make=[](const orderload::Case&){return true;};CHECK(s.apply(st,ops));CHECK(logs==std::vector<std::string>{"STORYCASES unit 0 of order 10 remade"});
+}
+int main(){scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();if(failures)return 1;std::puts("storycases oracles passed");}

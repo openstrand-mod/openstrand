@@ -15,7 +15,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('ownbody',['PARTS_BODY','PARTS_FROZEN','PARTS_SAME','PARTS_RESTORE','PARTS_FLOOR','PARTS_ARM','WORLD','ALIVE','PARK','DRESS','OWN_PARSE','MODEL_OWNER','MODEL_EXACT','DRESSED_COUNT','APPLY_ALWAYS','INPLACE_SINGLE','INPLACE_PORTER','READY','INPLACE_RESOURCE','INPLACE_SAME','STREAMING_REF','BARE','WAIT_WORLD','WORLD_SETTLE','EVENT_EXISTING','EVENT_BOOTS','EVENT_BOOTS_SETTLE','WORLD_FAILURES','REMAKE_SETTLE','DRESSABLE','EVENT','EVENT_SETTLE','BOOTS_OFF','BOOTS_PACE','BOOTS_FOLLOW','BOOTS_VISIBLE','BOOTS_DRESS','BOOTS_STATES','BOOTS_DROP'],['double_test.cpp','double.cpp','puppet.cpp','pose.cpp','discovery.cpp']),
           ('padscript',['BOUNDS','STAMP','TIMING','WAITUI_NAME','WAITUI_TIMEOUT','WAITUI_SKIP','POINT_BOUNDS'],['pad_test.cpp','pad.cpp']),
           ('ui',['UNKNOWN_IS_GAMEPLAY','PAUSE_ORDER','NEGATE','LOG_EVERY','STATE_VTABLE','MENU_VTABLE','PAGES_OWNER','LAYER_BOUND','RESOURCE_VTABLE','NAME_BOUND'],['ui_test.cpp','ui.cpp','discovery.cpp']),
-          ('cargo',['ECHO','HELD','TAKEN','TOOK_ECHO','DOOM','FIND','NEAR_HELD','CARRY_FRAME','LOCAL','STAGED','MOVED','OTHER_ID','RUN','FIRST511','SLOT32','ORDER_ANY','ORDER_KIND','ORDER_STALE'],['cargo_test.cpp','cargo.cpp','discovery.cpp']),
+          ('cargo',['ECHO','HELD','TAKEN','TOOK_ECHO','DOOM','FIND','NEAR_HELD','CARRY_FRAME','LOCAL','STAGED','MOVED','OTHER_ID','RUN','FIRST511','SLOT32','ORDER_ANY','ORDER_KIND','ORDER_STALE','POINT'],['cargo_test.cpp','cargo.cpp','discovery.cpp']),
           ('load',['DECODE_RANGE','LINK','ENDED','STRIP_TAKER','STRIP_SHARED','STRIP_CARRIED','CANCEL','DUPLICATE','STALE'],['orderload_test.cpp','orderload.cpp','cargo.cpp','discovery.cpp']),
           ('carry',['SLOT','HOLDER','CAP','DROP','DUPLICATE','REAL','LOST','VARIANT','ITEM'],['carry_visual_test.cpp','carry_visual.cpp','discovery.cpp','../core/core.cpp']),
           ('partner',['TELEPORT','ACCEL','WIRE','WIRE_ANY','OFFSET','OFFSET_RANGE','PROGRESS_RANGE','WIRE_LONG_ANY','CONTROLS_ONLY','CURSOR_ONCE','CIRCLE_SPEED','STANDIN_SAME'],['partner_test.cpp','partner_logic.cpp','../core/core.cpp']),
@@ -81,7 +81,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('outfit',['COUNT','SKIP','RESEND','ELEMENTS'],['outfit_test.cpp','outfit.cpp','discovery.cpp']),
           ('weather',['KEEP','MARGIN','RENEW'],['weather_test.cpp','weather.cpp','discovery.cpp']),
           ('ride',['LEAK','IDENTITY','PAINT'],['ride_test.cpp','ride.cpp','providers.cpp','pose.cpp','discovery.cpp','../core/core.cpp'])]
-families.append(('storycases',['SCOPE','LAST','CARRIED','TIMEOUT','RECOVER','GOAL','GATE','REORDER','PERSIST','JOURNAL','ROLLBACK','FORGET'],['storycases_test.cpp','storycases.cpp','groupevents.cpp']))
+families.append(('storycases',['SCOPE','LAST','CARRIED','TIMEOUT','RECOVER','GOAL','GATE','REORDER','PERSIST','JOURNAL','ROLLBACK','FORGET','FINAL','RETRY','PENDING','ACK','STORAGE','SETTLE','CLEANUP','BATCH','LOG','LOADING','PENDING_ROLLBACK'],['storycases_test.cpp','storycases.cpp','groupevents.cpp']))
 unknown=[a for a in sys.argv[1:] if a not in [f[0] for f in families]]
 if unknown:sys.exit('no such mutant family: '+' '.join(unknown))   # a misspelt name must not pass with nothing run
 families=[f for f in families if not sys.argv[1:] or f[0] in sys.argv[1:]]

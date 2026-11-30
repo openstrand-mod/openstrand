@@ -377,6 +377,9 @@ build/structures-test: structures_test.cpp structures.cpp structures.h discovery
 	$(CXX) $(FLAGS) structures_test.cpp structures.cpp discovery.cpp -o $@
 build/cargo-test: cargo_test.cpp cargo.cpp cargo.h discovery.cpp | build
 	$(CXX) $(FLAGS) cargo_test.cpp cargo.cpp discovery.cpp -o $@
+.PHONY: cargo-test
+cargo-test: build/cargo-test
+	./build/cargo-test
 build/marker-test: marker_test.cpp marker.cpp marker.h discovery.cpp | build
 	$(CXX) $(FLAGS) marker_test.cpp marker.cpp discovery.cpp -o $@
 # The empty carrier's critical sections on Windows (WSL interop; skipped without it); the uninitialised mutant must fail.

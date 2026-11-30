@@ -669,7 +669,11 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         if(kind=="supply"){const Player* by=playerById(e.second.by);if(!by||!contributes(*by))continue;}   // whatever stops him now stops what he put in before
 #endif
 #ifndef MUTANT_EVENTS_OWN
-        if(e.second.by==myId&&kind!="casehold")continue;
+        if(e.second.by==myId&&kind!="casehold"
+#ifndef MUTANT_STORYCASES_SERVER_ACK
+            &&!(kind=="unit"&&storycases::reserved(std::get<2>(e.first)))
+#endif
+        )continue;
 #endif
 #ifndef MUTANT_EVENTS_FOREVER
         if(now-e.second.at>eventKeep(kind))continue;

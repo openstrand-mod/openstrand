@@ -1038,7 +1038,7 @@ namespace mod_runtime {
             }
         }
     }
-    unsigned Runtime::deliverUnitHere(const mod::orders::Unit& u,uint32_t packed,float l0,float l1){
+    unsigned Runtime::deliverUnitHere(const mod::orders::Unit& u,uint32_t packed,float l0,float l1,bool removeCopies){
 #ifdef _WIN32
         uint16_t seen=0;
         if(sampler->read(u.stateAt,&seen,2)&&seen==mod::orders::NotDelivered){
@@ -1049,7 +1049,7 @@ namespace mod_runtime {
         (void)packed;(void)l0;(void)l1;
 #endif
         unsigned removed=0;uint64_t manager=0;
-        if(cargoDelete&&cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
+        if(removeCopies&&cargoDelete&&cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
             for(auto& r:mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords))
                 if(r.mission==u.mission&&r.unit==u.unit&&mod::cargo::location(r)==mod::cargo::InWorld){cargoDelete(r.index);++removed;}
         return removed;

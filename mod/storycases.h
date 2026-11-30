@@ -8,9 +8,9 @@
 #include <optional>
 namespace mod::storycases {
 using Place=std::array<double,3>;
-constexpr uint64_t HeartbeatMs=10000,HoldMs=world::storycases::HoldSeconds*1000;
+constexpr uint64_t HeartbeatMs=10000,HoldMs=world::storycases::HoldSeconds*1000,SettleMs=3000;
 struct View {
-    bool sharing=true,gated=false,event=false;
+    bool sharing=true,gated=false,event=false,loading=false;
     std::vector<orders::Order> orders;
     std::vector<orders::Unit> units;
     std::vector<cargo::Record> records;
@@ -29,6 +29,7 @@ struct Ops {
     std::function<void(uint32_t)> remove;
     std::function<bool(const orderload::Case&)> make;
     std::function<bool(const orders::Unit&)> deliver;
+    std::function<void(const std::string&)> log;
 };
 class Share {
 public:
@@ -48,7 +49,8 @@ private:
     std::map<uint64_t,groupevents::Event> heard_,said_;
     std::map<uint64_t,uint64_t> revisions_;
     std::map<uint64_t,uint16_t> seen_;
-    std::set<uint64_t> applied_,carried_,released_,lastTold_;
+    std::set<uint64_t> applied_,carried_,released_,lastTold_,active_,made_;
+    std::map<uint64_t,uint64_t> settling_,logged_;
     std::map<uint64_t,orderload::Case> remembered_;
     uint64_t nextSay_=0,serial_=0;
 };

@@ -2062,7 +2062,7 @@ struct Runtime final:ds::Transport {
     // two condition values, then the state; only while the row still says not delivered), and this game's copy of that
     // cargo lying in the world removed (never one on the porter). For the partner's hand-ins (tickOrders) and a party's
     // (tickGroupOrders). Returns how many cargo records were removed.
-    unsigned deliverUnitHere(const mod::orders::Unit& u,uint32_t packed,float l0,float l1);
+    unsigned deliverUnitHere(const mod::orders::Unit& u,uint32_t packed,float l0,float l1,bool removeCopies=true);
     void tickOrders(uint64_t now);
     // Shared rewards (rewards.h): opt-in share_rewards, with share_orders. A facility's connection points that rise
     // here are told to the partner as a total; his total is topped up here with the game's own routine.

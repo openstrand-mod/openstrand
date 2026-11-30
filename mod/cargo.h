@@ -26,7 +26,8 @@ namespace mod::cargo {
 // def: +28, the item's DSGameBaggageListItem; caseType: its TypeOfCase (+0x3b), read only where it is needed (NoCase: not read).
 constexpr uint8_t NoCase=0xff;
 struct Record { uint64_t slot=0; uint32_t state=0, hash=0; std::array<double,3> position{}; uint32_t holder=0, index=0; uint64_t mission=0; uint8_t unit=0;
-                uint32_t item=0; uint8_t type=0; uint32_t flags=0, flags2=0; float life[2]{}; uint64_t def=0; uint8_t caseType=NoCase; };
+                uint32_t item=0; uint8_t type=0; uint32_t flags=0, flags2=0; float life[2]{}; uint64_t def=0; uint8_t caseType=NoCase;
+                int32_t point=-1; };   // +a0: terminal storage/claim point, -1 when unclaimed
 //   // game axes, z up;
 // holder = +1c (candidate); index = position in the manager's array (what DeleteBaggage takes)
 constexpr uint8_t InWorld=1,OnPorter=2;

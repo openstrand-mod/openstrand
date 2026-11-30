@@ -15,7 +15,8 @@ int main(){
         auto put=[&](uint64_t a,uint64_t v){std::memcpy(mem.data()+(a-base),&v,8);};
         mod::discovery::Sampler sm{[&](uint64_t a,void* o,size_t n){if(a<base||a-base+n>mem.size())return false;std::memcpy(o,mem.data()+(a-base),n);return true;},base};
         put(manager,vt);for(unsigned i:{10u,600u,7000u}){uint64_t r=manager+0x20+0x240ull*i;put(r+0x28,0x1234);put(r+0xc8,1000+i);}
-        auto quick=readRecords(sm,manager,vt);CHECK(quick.size()==1&&quick[0].index==10);
+        put(manager+0x20+0x240ull*10+0xa0,101);
+        auto quick=readRecords(sm,manager,vt);CHECK(quick.size()==1&&quick[0].index==10);CHECK(quick[0].point==101);
         auto full=readRecords(sm,manager,vt,MaxRecords);CHECK(full.size()==3&&full[1].index==600&&full[2].index==7000&&full[2].hash==8000);
         CHECK(scanLimit(full)==7065&&scanLimit(quick)==FirstRecords&&scanLimit({})==FirstRecords);
         CHECK(readRecords(sm,manager,0x78,MaxRecords).empty());   // wrong manager vtable: nothing

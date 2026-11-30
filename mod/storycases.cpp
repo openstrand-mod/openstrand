@@ -7,6 +7,14 @@ namespace {
 uint64_t key(uint64_t m,uint8_t u){return orders::UnitSync::key(m,u);}
 bool place(const Place& p){for(double x:p)if(!std::isfinite(x)||std::fabs(x)>1e7)return false;return true;}
 bool near(const Place& a,const Place& b){double n=0;for(size_t i=0;i<3;++i)n+=(a[i]-b[i])*(a[i]-b[i]);return n<=30*30;}
+bool stored(const cargo::Record& r){
+#ifndef MUTANT_STORYCASES_STORAGE
+    return r.point!=-1||(r.flags&0x80)||r.position==Place{};
+#else
+    (void)r;return false;
+#endif
+}
+std::string line(uint64_t k,const char* what){return "STORYCASES unit "+std::to_string(k>>48&63)+" of order "+std::to_string(world::storycases::mission(k))+" "+what;}
 bool payload(const groupevents::Event& e){
     if(!world::storycases::valid(e.party,e.key)||e.place.size()!=3||e.data.size()!=6)return false;
     for(double x:e.place)if(!std::isfinite(x)||std::fabs(x)>1e7)return false;
@@ -49,30 +57,73 @@ void Share::hear(const groupevents::Answer& a,uint64_t now){
         if(revisions_.count(lane)&&revisions_[lane]>=revision)continue;
 #endif
         revisions_[lane]=revision;
-        if(e.kind=="unit")heard_[k]=e;
+        if(e.kind=="unit"){heard_[k]=e;
+#ifndef MUTANT_STORYCASES_ACK
+            said_.erase(k);
+#endif
+        }
         else {const uint64_t ago=uint64_t(std::max<int64_t>(0,e.age))*1000;
             holds_[k]=Hold{e,now+(ago<HoldMs?HoldMs-ago:0)};}
     }
 }
 Step Share::step(const View& v,uint64_t now){
     Step out;
-#ifndef MUTANT_STORYCASES_GATE
-    if(v.gated||v.event)return out;
-#endif
     serial_=std::max(serial_,now*1024);
-    std::set<uint64_t> missions;for(auto& o:v.orders)
+#ifndef MUTANT_STORYCASES_LOADING
+    const bool loading=v.loading;
+#else
+    const bool loading=false;
+#endif
+    if(loading){seen_.clear();active_.clear();applied_.clear();}
+    std::set<uint64_t> missions,observe;if(!loading)for(auto& o:v.orders)
 #ifdef MUTANT_STORYCASES_SCOPE
         if(o.state==orders::Progress)missions.insert(o.id);
 #else
         if(orders::story(o)&&o.state==orders::Progress)missions.insert(o.id);
 #endif
+    observe=missions;
+#ifndef MUTANT_STORYCASES_FINAL
+    for(auto& o:v.orders)if(orders::story(o)&&o.result==orders::Completed&&active_.count(o.id))observe.insert(o.id);
+#endif
+    active_=missions;
+    std::map<uint64_t,uint16_t> next;
+    bool rollback=false;
+    for(auto& u:v.units)if(observe.count(u.mission)){
+        auto k=key(u.mission,u.unit);next[k]=u.state;
+        if(u.state==orders::NotDelivered){
+#ifdef MUTANT_STORYCASES_PENDING_ROLLBACK
+            said_.erase(k);
+#endif
+            if(seen_.count(k)&&seen_.at(k)==orders::Delivered)rollback=true;}
+    }
+    for(auto& u:v.units)if(observe.count(u.mission)){
+        auto k=key(u.mission,u.unit);
+        if(!rollback&&v.sharing&&u.state==orders::Delivered&&seen_.count(k)&&seen_.at(k)==orders::NotDelivered&&!applied_.count(k)){
+            groupevents::Event e{"unit",int64_t(k),1,world::storycases::party(u.mission),{},
+                {double(u.packed),double(u.life[0]),double(u.life[1])}};
+            if(v.porter)e.place={(*v.porter)[0],(*v.porter)[1],(*v.porter)[2]};
+            said_[k]=e;out.say.push_back(e);
+        }
+    }
+    seen_.swap(next);
+    const bool heartbeat=now>=nextSay_;if(heartbeat)nextSay_=now+HeartbeatMs;
+    if(v.sharing&&heartbeat)for(auto& [k,e]:said_){
+#ifdef MUTANT_STORYCASES_RETRY
+        if(!observe.count(world::storycases::mission(k)))continue;
+#endif
+        if(std::none_of(out.say.begin(),out.say.end(),[&](const auto& sent){return sent.key==e.key&&sent.kind=="unit";}))out.say.push_back(e);
+    }
+#ifndef MUTANT_STORYCASES_GATE
+    if(v.gated||v.event||loading)return out;   // observing and saying are read-only; all game effects stay below this gate
+#endif
     std::map<uint64_t,orders::Unit> rows;std::map<uint64_t,unsigned> open;
     for(auto& u:v.units)if(missions.count(u.mission)){rows[key(u.mission,u.unit)]=u;if(u.state==orders::NotDelivered)++open[u.mission];}
 #ifndef MUTANT_STORYCASES_ROLLBACK
-    for(auto& [k,u]:rows)if(u.state==orders::NotDelivered&&seen_.count(k)&&seen_.at(k)==orders::Delivered){applied_.erase(k);said_.erase(k);}
+    for(auto& [k,u]:rows)if(u.state==orders::NotDelivered&&next.count(k)&&next.at(k)==orders::Delivered)applied_.erase(k);
 #endif
     std::map<uint64_t,const cargo::Record*> records;
-    std::set<uint64_t> carrying;
+    std::set<uint64_t> carrying,blocked;
+    for(auto& r:v.records){auto k=key(r.mission,r.unit);if(stored(r))blocked.insert(k);}
     for(auto& r:v.records){const uint64_t k=key(r.mission,r.unit);auto row=rows.find(k);
         if(row==rows.end()||row->second.state!=orders::NotDelivered||r.type!=orderload::TypeStory||!r.item||!r.hash||r.unit>63)continue;
         if(!(r.flags&(1u<<20)))continue;
@@ -81,44 +132,55 @@ Step Share::step(const View& v,uint64_t now){
         orderload::Case c;c.tag.mission=r.mission;c.tag.unit=r.unit;c.tag.type=r.type;c.tag.item=r.item;
         c.tag.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
         c.tag.life[0]=r.life[0];c.tag.life[1]=r.life[1];c.name=r.hash;c.id=k;c.rotation={1,0,0,0,1,0,0,0,1};
-        if(cargo::location(r)==cargo::InWorld)c.position=r.position;
+        if(cargo::location(r)==cargo::InWorld&&!stored(r))c.position=r.position;
         else if(remembered_.count(k))c.position=remembered_.at(k).position;
         else if(v.porter)c.position=*v.porter;else continue;
         if(place(c.position)&&payload(event(c,0))&&(remembered_.count(k)||remembered_.size()<4096))remembered_[k]=c;
     }
     // A joining game can recover even before it has seen a local copy. Never create a case for another story point.
     for(auto& [k,h]:holds_)if(rows.count(k)&&rows.at(k).state==orders::NotDelivered&&!remembered_.count(k)&&remembered_.size()<4096)remembered_[k]=from(h.e);
-    const bool heartbeat=now>=nextSay_;if(heartbeat)nextSay_=now+HeartbeatMs;
-    std::map<uint64_t,uint16_t> next;
-    for(auto& [k,u]:rows){
-        next[k]=u.state;
-        if(v.sharing&&u.state==orders::Delivered&&seen_.count(k)&&seen_.at(k)==orders::NotDelivered&&!applied_.count(k)){
-            groupevents::Event e{"unit",int64_t(k),1,world::storycases::party(u.mission),{},
-                {double(u.packed),double(u.life[0]),double(u.life[1])}};
-            if(v.porter)e.place={(*v.porter)[0],(*v.porter)[1],(*v.porter)[2]};
-            said_[k]=e;out.say.push_back(e);
-        }
+    // A terminal stages a hand-in exactly like a put-down. Wait for its rows/storage to settle before releasing.
+    for(auto k:carried_)if(!v.sharing||!carrying.count(k))settling_.emplace(k,now);
+    for(auto k:carrying)if(v.sharing){released_.erase(k);settling_.erase(k);}
+    std::set<uint64_t> fresh;
+    for(auto it=settling_.begin();it!=settling_.end();){auto k=it->first;
+        if(!rows.count(k)||rows.at(k).state==orders::Delivered||blocked.count(k)){released_.erase(k);it=settling_.erase(it);continue;}
+#ifndef MUTANT_STORYCASES_SETTLE
+        if(now<it->second+SettleMs){++it;continue;}
+#endif
+        released_.insert(k);fresh.insert(k);it=settling_.erase(it);
     }
-    seen_.swap(next);
-    if(v.sharing&&heartbeat)for(auto& [k,e]:said_)if(rows.count(k)&&rows.at(k).state==orders::Delivered)out.say.push_back(e);
-    // A drop, lost record or sharing switch releases our lease immediately. Repeated releases repair packet loss.
-    for(auto k:carried_)if(!v.sharing||!carrying.count(k))released_.insert(k);
-    for(auto k:carrying)if(v.sharing)released_.erase(k);
-    for(auto k:released_)if(remembered_.count(k)&&(heartbeat||carried_.count(k)))out.say.push_back(event(remembered_.at(k),0));
+    for(auto it=released_.begin();it!=released_.end();)if(!rows.count(*it)||rows.at(*it).state==orders::Delivered||blocked.count(*it))it=released_.erase(it);else ++it;
+    for(auto k:released_)if(remembered_.count(k)&&(heartbeat||fresh.count(k)))out.say.push_back(event(remembered_.at(k),0));
     if(v.sharing){
         for(auto k:carrying)if(remembered_.count(k)&&(heartbeat||!carried_.count(k)))out.say.push_back(event(remembered_.at(k),1));
         for(auto& [k,e]:heard_){auto row=rows.find(k);if(row==rows.end()||row->second.state!=orders::NotDelivered||applied_.count(k))continue;
 #ifndef MUTANT_STORYCASES_LAST
-            if(open[row->second.mission]<=1){if(lastTold_.insert(k).second)out.log.push_back("STORYCASES hand in the last case yourself to finish this order with its story");continue;}
+            if(open[row->second.mission]<=1){if(lastTold_.insert(k).second)out.log.push_back(line(k,"waiting for your last case"));continue;}
 #endif
             auto u=row->second;u.packed=uint32_t(e.data[0]);u.life[0]=float(e.data[1]);u.life[1]=float(e.data[2]);out.deliver.push_back(u);
             --open[u.mission];   // several arrivals in one look still leave one row open
         }
     }
+    std::set<uint64_t> delivering;for(auto& u:out.deliver)delivering.insert(key(u.mission,u.unit));
+#ifndef MUTANT_STORYCASES_LOG
+    if(v.sharing)for(auto& [k,h]:holds_)if(rows.count(k)&&!h.e.own&&(!logged_.count(k)||logged_.at(k)!=h.e.stamp)){
+        out.log.push_back(line(k,h.e.value?"held":"released"));logged_[k]=h.e.stamp;}
+#endif
+    // Revisit delivered rows every look, including after an unsuccessful deletion and after order completion.
+#ifndef MUTANT_STORYCASES_CLEANUP
+    std::set<uint64_t> deliveredRows=delivering;for(auto& u:v.units)if(u.state==orders::Delivered)deliveredRows.insert(key(u.mission,u.unit));
+    for(auto& r:v.records){auto k=key(r.mission,r.unit);
+        if((delivering.count(k)||(made_.count(k)&&deliveredRows.count(k)))&&cargo::location(r)==cargo::InWorld&&!stored(r))out.remove.push_back(r.index);}
+#endif
     carried_=v.sharing?carrying:std::set<uint64_t>{};
     for(auto it=remembered_.begin();it!=remembered_.end();){const uint64_t k=it->first;auto& c=it->second;auto row=rows.find(k);
         // Keep the tag even after completion or give-up: the next checkpoint loaded may be older than this look.
-        if(row==rows.end()||row->second.state!=orders::NotDelivered){
+        if(row==rows.end()||row->second.state!=orders::NotDelivered
+#ifndef MUTANT_STORYCASES_BATCH
+            ||delivering.count(k)
+#endif
+        ){
 #ifdef MUTANT_STORYCASES_FORGET
             it=remembered_.erase(it);
 #else
@@ -135,7 +197,7 @@ Step Share::step(const View& v,uint64_t now){
         auto r=records.find(k);
         if(away&&r!=records.end()){
 #ifndef MUTANT_STORYCASES_CARRIED
-            if(cargo::location(*r->second)==cargo::InWorld)
+            if(cargo::location(*r->second)==cargo::InWorld&&!stored(*r->second))
 #endif
                 out.remove.push_back(r->second->index);
         }
@@ -161,20 +223,33 @@ bool Share::apply(const Step& s,const Ops& ops){
 #ifndef MUTANT_STORYCASES_JOURNAL
     if(!ops.persist||!ops.persist(dump()))return false;
 #endif
-    for(auto& u:s.deliver)if(ops.deliver&&ops.deliver(u))delivered(u.mission,u.unit);
+    for(auto& u:s.deliver)if(ops.deliver&&ops.deliver(u)){delivered(u.mission,u.unit);
+#ifndef MUTANT_STORYCASES_LOG
+        if(ops.log)ops.log(line(key(u.mission,u.unit),"handed in by another player"));
+#endif
+    }
     for(auto n:s.remove)if(ops.remove)ops.remove(n);
-    for(auto& c:s.make)if(ops.make)ops.make(c);
+    for(auto& c:s.make)if(ops.make&&ops.make(c)){made_.insert(key(c.tag.mission,c.tag.unit));
+#ifndef MUTANT_STORYCASES_LOG
+        if(ops.log)ops.log(line(key(c.tag.mission,c.tag.unit),"remade"));
+#endif
+    }
+    if(!s.make.empty()&&ops.persist&&!ops.persist(dump()))return false;
     return true;
 }
-void Share::reset(){seen_.clear();applied_.clear();carried_.clear();released_.clear();said_.clear();lastTold_.clear();nextSay_=0;}
+void Share::reset(){seen_.clear();active_.clear();applied_.clear();carried_.clear();released_.clear();settling_.clear();lastTold_.clear();logged_.clear();nextSay_=0;}
 std::string Share::dump() const {
-    json::Value d=json::Value::object(),list=json::Value::array();d.set("format",1);
+    json::Value d=json::Value::object(),list=json::Value::array(),pending=json::Value::array(),made=json::Value::array();d.set("format",2);
     for(auto& [_,c]:remembered_)list.push(json::parse(groupevents::body(event(c,0))));
-    d.set("cases",list);return d.dump();
+#ifndef MUTANT_STORYCASES_PENDING
+    for(auto& [_,e]:said_)pending.push(json::parse(groupevents::body(e)));
+#endif
+    for(auto k:made_)made.push(int64_t(k));
+    d.set("cases",list);d.set("pending",pending);d.set("made",made);return d.dump();
 }
 bool Share::load(const std::string& text){
     if(text.size()>4*1024*1024)return false;
-    try {const auto d=json::parse(text);if(d.get("format").integer()!=1||d.get("cases").kind()!=json::Value::Array||d.get("cases").items().size()>4096)return false;
+    try {const auto d=json::parse(text);auto format=d.get("format").integer();if((format!=1&&format!=2)||d.get("cases").kind()!=json::Value::Array||d.get("cases").items().size()>4096)return false;
         std::map<uint64_t,orderload::Case> cases;
         for(auto& x:d.get("cases").items()){
             groupevents::Event e;e.party=x.get("party").integer();e.key=x.get("key").integer();
@@ -183,9 +258,22 @@ bool Share::load(const std::string& text){
             if(!payload(e)||cases.count(uint64_t(e.key)))return false;
             cases[uint64_t(e.key)]=from(e);
         }
+        std::map<uint64_t,groupevents::Event> pending;std::set<uint64_t> made;
+        if(format==2){
+            if(d.get("pending").kind()!=json::Value::Array||d.get("pending").items().size()>4096||d.get("made").kind()!=json::Value::Array||d.get("made").items().size()>4096)return false;
+            for(auto& x:d.get("pending").items()){
+                auto parsed=groupevents::parse("{\"format\":1,\"version\":\"journal-1\",\"events\":["+x.dump()+"]}");
+                if(!parsed.read||parsed.events.size()!=1)return false;
+                auto e=parsed.events[0];
+                if(e.kind!="unit"||e.value!=1||!world::storycases::valid(e.party,e.key)||e.data.size()!=3||e.data[0]<0||e.data[0]>4294967295.0||std::floor(e.data[0])!=e.data[0]||std::fabs(e.data[1])>100000||std::fabs(e.data[2])>100000||pending.count(uint64_t(e.key)))return false;
+                pending[uint64_t(e.key)]=e;
+            }
+            for(auto& x:d.get("made").items()){if(!x.isInt())return false;auto k=uint64_t(x.integer());if(!cases.count(k)||!made.insert(k).second)return false;}
+        }
 #ifndef MUTANT_STORYCASES_PERSIST
         remembered_.swap(cases);
 #endif
+        said_.swap(pending);made_.swap(made);
         return true;
     }catch(const std::exception&){return false;}
 }

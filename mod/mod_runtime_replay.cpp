@@ -348,11 +348,11 @@ namespace mod_runtime {
         return enemyCourier.get();
     }
     void Runtime::tickStoryCases(uint64_t now){
-        if(!sampler||now<storyCasesAt+1000||!cache.available||cache.gated||inEvent)return;
+        if(!sampler||now<storyCasesAt+1000)return;
         storyCasesAt=now;
         if(config.shareStoryCases)groupCourier();
-        auto anchor=anchorNow();if(!anchor.entity)return;
-        if(anchor.entity!=storyCasesPorter){storyCases.reset();storyCasesPorter=anchor.entity;}
+        auto anchor=anchorNow();
+        if(anchor.entity&&anchor.entity!=storyCasesPorter){storyCases.reset();storyCasesPorter=anchor.entity;}
         if(!storyCasesRead){
             // The same redirected save-account discovery used by story resync. The ledger is outside the saves,
             // in the mod's data folder, so loading an older checkpoint cannot forget a removed case.
@@ -364,12 +364,14 @@ namespace mod_runtime {
             }catch(const std::exception&){return;}   // account discovery is retried after a save tree appears
         }
         mod::storycases::View v;v.sharing=config.shareStoryCases&&config.groupOrders&&storyCasesOn&&!config.strandToken.empty();
-        v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);if(v.orders.empty())return;
+        v.gated=!cache.available||cache.gated||!anchor.entity;v.event=inEvent;v.loading=worldGoing().second;
+        v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
         v.units=mod::orders::readUnits(*sampler,sampler->base);
-        uint64_t manager=0;if(!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8)||!manager)return;
-        v.records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords);
+        uint64_t manager=0;if(cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
+            v.records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords);
+        else v.gated=true;   // keep retrying the journal, but no game writes without a cargo table
         if(anchor.pose.available)v.porter=mod::puppet::transform(anchor.pose).position;
-        try {auto call=mod::orders::nativeGoal(*sampler);
+        if(!v.gated&&!v.event)try {auto call=mod::orders::nativeGoal(*sampler);
             for(auto& g:mod::orders::readGoals(*sampler,sampler->base,0,call))if(g.found)v.goals[g.id]={g.at[0],g.at[1],g.at[2]};
         }catch(const std::exception&){}   // recovery still uses the remembered world/hand-in place
         auto step=storyCases.step(v,now);
@@ -388,11 +390,12 @@ namespace mod_runtime {
         ops.remove=[this](uint32_t n){if(cargoDelete)cargoDelete(n);};
         ops.make=[this](const mod::orderload::Case& c){needOrderCaseCreate();return orderCaseCreate&&orderCaseCreate(c);};
         ops.deliver=[this](const mod::orders::Unit& u){
-            deliverUnitHere(u,u.packed,u.life[0],u.life[1]);uint16_t state=0;
+            deliverUnitHere(u,u.packed,u.life[0],u.life[1],false);uint16_t state=0;
             return sampler->read(u.stateAt,&state,2)&&state==mod::orders::Delivered;
         };
-        if(!storyCases.apply(step,ops))note("STORYCASES recovery file could not be written; world copies kept\n");
-        for(auto& line:step.log){note((line+"\n").c_str());orderLines.push_back(u"Hand in the last case yourself to finish this order with its story.");}
+        ops.log=[this](const std::string& line){note((line+"\n").c_str());};
+        if(!storyCases.apply(step,ops)){note("STORYCASES recovery file could not be written\n");return;}
+        for(auto& line:step.log){note((line+"\n").c_str());if(line.find("waiting for your last case")!=std::string::npos)orderLines.push_back(u"Hand in the last case yourself to finish this order with its story.");}
         if(!step.say.empty())if(auto* courier=groupCourier())courier->send(std::move(step.say));
     }
     void Runtime::tickGroupOrders(uint64_t now){
