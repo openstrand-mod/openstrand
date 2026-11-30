@@ -1,6 +1,7 @@
 #include "group_features.h"
 #include "core.h"
 #include "strand.h"
+#include <cctype>
 
 namespace launcher {
 std::string groupFeaturesConfig(const Session& s) {
@@ -52,6 +53,57 @@ unsigned metres(const std::string& v,unsigned fallback){
     auto n=unsigned(std::stoul(v));return n>BodyMetresMax?fallback:n;
 }
 }
+const std::vector<Extra>& extras() {
+    static const std::vector<Extra> v={
+        {"group_pull_free",&GroupChoices::groupPullFree},{"group_carry",&GroupChoices::groupCarry},{"group_load",&GroupChoices::groupLoad},{"gestures",&GroupChoices::gestures},
+        {"group_roster",&GroupChoices::groupRoster},{"group_scan",&GroupChoices::groupScan},{"group_markers",&GroupChoices::groupMarkers},
+        {"others_death_pose",&GroupChoices::othersDeathPose},{"rider_pose",&GroupChoices::riderPose},{"vehicle_push",&GroupChoices::vehiclePush},
+        {"parked_vehicles",&GroupChoices::parkedVehicles},{"group_voidouts",&GroupChoices::groupVoidouts},{"group_footpaths",&GroupChoices::groupFootpaths},
+        {"group_wear",&GroupChoices::groupWear},{"group_ziplines",&GroupChoices::groupZiplines},{"group_board",&GroupChoices::groupBoard},
+        {"group_replays",&GroupChoices::groupReplays},{"group_boss_replays",&GroupChoices::groupBossReplays},{"fight_handoff",&GroupChoices::fightHandoff}};
+    return v;
+}
+const std::vector<KeyOption>& keyOptions() {
+    static const std::vector<KeyOption> v=[]{
+        std::vector<KeyOption> o;
+        static const char* letters[]={"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"};
+        for(unsigned i=0;i<26;++i)o.push_back({'A'+i,letters[i],letters[i]});
+        o.push_back({0x73,"F4","F4"});o.push_back({0x74,"F5","F5"});o.push_back({0x75,"F6","F6"});o.push_back({0x77,"F8","F8"});
+        o.push_back({0x7a,"F11","F11"});o.push_back({0x7b,"F12","F12"});
+        o.push_back({0x2d,"INSERT","Insert"});o.push_back({0x2e,"DELETE","Delete"});o.push_back({0x24,"HOME","Home"});o.push_back({0x23,"END","End"});
+        return o;
+    }();
+    return v;
+}
+unsigned parseKey(const std::string& name,unsigned fallback) {
+    if(name=="off")return 0;
+    for(auto& o:keyOptions())if(name==o.name)return o.vk;
+    return fallback;
+}
+std::string keyName(unsigned vk) {
+    for(auto& o:keyOptions())if(o.vk==vk)return o.name;
+    return "off";
+}
+std::string keyUse(unsigned vk,unsigned own) {
+    if(!vk||vk==own)return {};
+    struct Use {unsigned vk;const char* what;};
+    static const Use uses[]={
+        {0x70,"the guide"},{0x71,"marking a bug"},{0x72,"the test-mode switches"},{0x75,"Strandbox"},{0x76,"the debug menu and the job board"},
+        {0x77,"a key the game itself uses"},{0x78,"the story catch-up of a two-player lobby"},{0x42,"pings"},{0x4c,"likes"},{0x50,"the server page"},{0x58,"quick chat"},
+        {0x59,"text chat"},{0x4e,"giving blood"},{0x48,"handing over, loading and carrying cargo"},{0x4f,"the player list"},{0x4a,"riding along"},
+        {0x4b,"recording a route"},{0x55,"test mode's material crates"}};
+    for(auto& u:uses)if(u.vk==vk)return u.what;
+    return {};
+}
+bool routeKeyUsable(unsigned vk,bool handover) {
+    if(!vk||vk>0xfe)return false;
+#ifndef MUTANT_CHOICES_ROUTE_KEY_ANY
+    if(vk==0x71||vk==0x4a||vk==0x78)return false;
+    return !(handover&&vk==0x48);
+#else
+    (void)handover;return true;
+#endif
+}
 GroupChoices groupChoicesFromIni(const std::string& ini) {
     GroupChoices c;
     auto flag=[&](const char* key){return strand::iniGet(ini,"launcher",key)=="1";};
@@ -68,15 +120,24 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     c.enemyPositions=flag("group_enemy_positions");
     c.bodyDetail=metres(strand::iniGet(ini,"launcher","body_detail_metres"),c.bodyDetail);
     c.bodyHide=metres(strand::iniGet(ini,"launcher","body_hide_metres"),c.bodyHide);
+    for(auto& e:extras())c.*e.field=flag(e.key);
+    auto window=strand::iniGet(ini,"launcher","cutscene_window_seconds");
+    if(!window.empty()&&window.size()<=3&&window.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(window));if(n>=CutsceneWindowMin&&n<=CutsceneWindowMax)c.cutsceneWindow=n;}
+    auto key=[&](const char* k,unsigned fallback,bool allowOff){auto v=strand::iniGet(ini,"launcher",k);auto n=parseKey(v,fallback);return n==0&&!allowOff?fallback:n;};
+    c.routeKey=key("route_record_key",c.routeKey,false);c.jobBoardKey=key("job_board_key",c.jobBoardKey,true);c.hostileKey=key("hostile_key",c.hostileKey,true);
     return c;
 }
 std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupChoices& c) {
     auto b=[](bool v){return std::string(v?"1":"0");};
-    return {{"share_story_cases",b(c.storyCases)},{"story_take_cases",c.storyTake},{"story_last_case",c.storyLast},{"story_delivered_cargo",c.storyDelivered},
+    std::vector<std::pair<std::string,std::string>> pairs{{"share_story_cases",b(c.storyCases)},{"story_take_cases",c.storyTake},{"story_last_case",c.storyLast},{"story_delivered_cargo",c.storyDelivered},
             {"cutscene_skip",c.cutsceneSkip},{"cutscene_vote_seconds",std::to_string(c.cutsceneVote)},
             {"spectate",b(c.spectate)},{"group_bosses",b(c.storyBosses)},{"host_fights",b(c.hostFights)},{"join_fights",b(c.joinFights)},
             {"group_enemy_positions",b(c.enemyPositions)},
             {"body_detail_metres",std::to_string(c.bodyDetail)},{"body_hide_metres",std::to_string(c.bodyHide)}};
+    for(auto& e:extras())pairs.push_back({e.key,b(c.*e.field)});
+    pairs.push_back({"cutscene_window_seconds",std::to_string(c.cutsceneWindow)});
+    pairs.push_back({"route_record_key",keyName(c.routeKey)});pairs.push_back({"job_board_key",keyName(c.jobBoardKey)});pairs.push_back({"hostile_key",keyName(c.hostileKey)});
+    return pairs;
 }
 std::string groupChoicesConfig(const Session& s) {
     if(s.group==Group::None)return {};
@@ -103,6 +164,12 @@ std::string groupChoicesConfig(const Session& s) {
         const GroupChoices dflt;
         if(c.cutsceneSkip!=dflt.cutsceneSkip&&(c.cutsceneSkip=="majority"||c.cutsceneSkip=="all"||c.cutsceneSkip=="host"))json+=",\"cutscene_skip\":\""+c.cutsceneSkip+"\"";
         if(c.cutsceneVote!=dflt.cutsceneVote&&c.cutsceneVote>=CutsceneVoteMin&&c.cutsceneVote<=CutsceneVoteMax)json+=",\"cutscene_vote_seconds\":"+std::to_string(c.cutsceneVote);
+#ifndef MUTANT_CHOICES_WINDOW_RANGE
+        if(c.cutsceneWindow!=dflt.cutsceneWindow&&c.cutsceneWindow>=CutsceneWindowMin&&c.cutsceneWindow<=CutsceneWindowMax)
+#else
+        if(c.cutsceneWindow!=dflt.cutsceneWindow)
+#endif
+            json+=",\"cutscene_window_seconds\":"+std::to_string(c.cutsceneWindow);
     }
 #else
     if(token)json+=",\"cutscene_skip\":\""+c.cutsceneSkip+"\",\"cutscene_vote_seconds\":"+std::to_string(c.cutsceneVote);
@@ -118,12 +185,64 @@ std::string groupChoicesConfig(const Session& s) {
 #endif
     if(c.hostFights)json+=",\"host_fights\":true";
     if(c.joinFights)json+=",\"join_fights\":true";
+    // The features with no control before: each is written only where the mod's configuration accepts it, so a choice that
+    // cannot work in this session (no notice token, no other players drawn, a feature it builds on switched off) is left
+    // out, never refused. Written with their own key, in the order of extras().
+    {
+        const bool handover=s.newGroupFeatures&&token&&others;                    // group_handover, as groupFeaturesConfig writes it
+        const bool fights=c.hostFights||c.joinFights,bosses=c.storyBosses&&others;
+        for(auto& e:extras()){
+            if(!(c.*e.field))continue;
+            std::string k=e.key;
+            bool met=true;
+            if(k=="group_markers"||k=="parked_vehicles"||k=="group_voidouts"||k=="group_footpaths"||k=="group_wear"||k=="group_board"||k=="group_replays")met=token;
+            else if(k=="group_ziplines")met=token&&s.buildReceived;
+            else if(k=="rider_pose"||k=="vehicle_push"||k=="others_death_pose"||k=="group_pull_free"||k=="group_scan"||k=="group_roster"||k=="group_carry")met=others;
+            else if(k=="group_load")met=handover;
+            else if(k=="group_boss_replays")met=bosses;
+            else if(k=="fight_handoff")met=fights;
+#ifdef MUTANT_CHOICES_EXTRA_NEEDS
+            met=true;
+#endif
+#ifdef MUTANT_CHOICES_EXTRA_OFF
+            met=false;
+#endif
+            if(met)json+=",\""+k+"\":true";
+        }
+    }
 #ifndef MUTANT_CHOICES_BODY_DEFAULT
     GroupChoices dflt;
     if(c.bodyDetail!=dflt.bodyDetail&&c.bodyDetail<=BodyMetresMax)json+=",\"body_detail_metres\":"+std::to_string(c.bodyDetail);
     if(c.bodyHide!=dflt.bodyHide&&c.bodyHide<=BodyMetresMax)json+=",\"body_hide_metres\":"+std::to_string(c.bodyHide);
 #else
     json+=",\"body_detail_metres\":"+std::to_string(c.bodyDetail)+",\"body_hide_metres\":"+std::to_string(c.bodyHide);
+#endif
+    return json;
+}
+std::string routeKeyConfig(const Session& s) {
+    const GroupChoices dflt;
+    const auto& c=s.choices;
+    const bool handover=s.group!=Group::None&&s.newGroupFeatures&&!s.noticeToken.empty()&&s.othersDrawn>0;
+#ifdef MUTANT_CHOICES_ROUTE_KEY_DROPPED
+    return {};
+#endif
+    if(c.routeKey==dflt.routeKey||!routeKeyUsable(c.routeKey,handover))return {};
+    return ",\"route_record_key\":"+std::to_string(c.routeKey);
+}
+std::string keyChoicesConfig(const Session& s,const std::string& soFar) {
+    if(s.group==Group::None)return {};
+    std::string json;
+    const auto& c=s.choices;
+    auto has=[&](const char* k){return soFar.find(std::string("\"")+k+"\":true")!=std::string::npos;};
+#ifndef MUTANT_CHOICES_BOARD_KEY_ALWAYS
+    if(c.jobBoardKey&&c.jobBoardKey<=0xfe&&has("jobs"))json+=",\"job_board_key\":"+std::to_string(c.jobBoardKey);
+#else
+    if(c.jobBoardKey)json+=",\"job_board_key\":"+std::to_string(c.jobBoardKey);
+#endif
+#ifndef MUTANT_CHOICES_HOSTILE_KEY_ALWAYS
+    if(c.hostileKey&&c.hostileKey<=0xfe&&has("hostile"))json+=",\"hostile_key\":"+std::to_string(c.hostileKey);
+#else
+    if(c.hostileKey)json+=",\"hostile_key\":"+std::to_string(c.hostileKey);
 #endif
     return json;
 }

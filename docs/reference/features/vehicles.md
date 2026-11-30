@@ -49,7 +49,7 @@ LANDED, DEEP, INWARD), `othervehicles_test.cpp` (PARKED_GHOST, FIRST_ONLY, NO_PU
 CONFIG_RIDER_POSE and CONFIG_VEHICLE_PUSH, and `test_vehicles_group.py` (two fake games through the real
 `openstrand-server`: kept out, seated in the cab and carried, put back on the seat under a roof, set down on the ground on
 the side that has some, a driven bike pushed out; mutant builds `fake-rider-stands.so`, `fake-vehicles-ghosts.so`).
-The launcher does not write `rider_pose` or `vehicle_push` yet.
+The launcher writes `rider_pose` and `vehicle_push` when they are chosen on Group settings (with other players shown).
 `othervehicles.h`; tests `othervehicles_test.cpp` (mutants UNCAPPED, NO_REUSE, KEEP_GONE, ANY_DISTANCE), config
 mutant CONFIG_OTHERS_VEHICLES, launcher mutant GROUP_NO_VEHICLES. Live: the host's truck was shown in the visitor's
 game and followed the real one (2026-11-20); riding along live the same day: held on the host's truck with J and
@@ -87,8 +87,8 @@ the game that anyone may drive away, and whoever gets in first has it (`parked.h
   by its id: still on the server, it is followed again; no longer there and never driven by this porter, it is released;
   driven by him, it stays his.
 
-Requires `online_server`, `strand_token`, `game_thread` and `puppet_probe`, and no `peer`. The launcher does not write
-it yet (not run in a game). Log lines `PARKED on`, `PARKED this porter left his vehicle: told to the server`, `PARKED left
+Requires `online_server`, `strand_token`, `game_thread` and `puppet_probe`, and no `peer`. The launcher writes
+it when it is chosen on Group settings (with the notice token). Log lines `PARKED on`, `PARKED this porter left his vehicle: told to the server`, `PARKED left
 vehicle E is ID on the server`, `PARKED asked the game for another player's truck ID at X,Y,Z`, `PARKED this porter took
 the vehicle ID`, `PARKED this porter drives his vehicle ID again`, `PARKED removed the copy of ID: …`, `PARKED given up:
 …`, `PARKED unavailable: …` (the game's code differs: nothing is made). Status `parked_vehicles` (reads, listed, copies,

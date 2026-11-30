@@ -9,7 +9,7 @@ Configuration: `others_death_pose`.
 Built and tested without a game; the first live run (2026-11-22) showed no death (below, fixed since; not run live
 again). `"others_death_pose": true` opts into a staged death, lying, and
 respawn transition for other players' shown bodies in group play (no `peer`, requires `puppet_probe` and `others`;
-off by default and not written by the launcher). No new wire kinds are used: it reacts to the existing `ds::Down`
+off by default; the launcher writes it when it is chosen on Group settings). No new wire kinds are used: it reacts to the existing `ds::Down`
 presence flag.
 
 Without `others_death_pose`, a downed player's body snaps onto its back in a single frame with `Temporary_Bool0 = 1`
