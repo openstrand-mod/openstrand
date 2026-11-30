@@ -20,6 +20,11 @@ int main(){
       bad=w;bad.position[0]=3+1024*5;CHECK(!decode(bad));                             // another type
       bad=w;bad.position[0]=3.5+1024*2;CHECK(!decode(bad));bad=w;bad.position[0]=70000;CHECK(!decode(bad));bad=w;bad.position[0]=-1;CHECK(!decode(bad));
       bad=w;bad.position[1]=-3;CHECK(!decode(bad));bad=w;bad.ref=0;CHECK(!decode(bad));bad=w;bad.ref|=1ull<<50;CHECK(!decode(bad));bad=w;bad.item=0;CHECK(!decode(bad));
+      // A main or sub order's case (order 1 live: flags 0x180301, type 1) only in a shared story, and never mixed up with a standard one.
+      auto m=p;m.mission=10;m.type=1;m.flags=0x180301;CHECK(!tagOf(m));auto mt=tagOf(m,true);CHECK(mt&&(mt->flags&FlagStory)&&!(mt->flags&FlagStandard)&&mt->type==TypeStory);
+      if(mt){auto mw=encode(*mt);CHECK(!decode(mw));auto md=decode(mw,true);CHECK(md&&md->mission==10&&md->unit==3&&md->flags==mt->flags&&md->type==TypeStory);}
+      m.type=2;CHECK(!tagOf(m,true));CHECK(tagOf(p,true)&&decode(encode(*tagOf(p,true)),true));
+      bad=w;bad.position[0]=3+64*(FlagStory|FlagStandard)+1024*1;CHECK(!decode(bad,true));bad.position[0]=3+64*FlagStory+1024*2;CHECK(!decode(bad,true));
       CHECK(belongs(*d,p.id)&&!belongs(*d,p.id+1));
       CHECK(handle(M,3)==0x30000000372d7ull); }
     // Strip: in the game that took the order on for the partner, the game's own cases go while they lie in the world;

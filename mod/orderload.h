@@ -28,19 +28,19 @@ inline uint64_t handle(uint64_t mission,uint8_t unit){return (mission&~UnitMask)
 // What a case keeps of its record's flag words: +204 bit 20 (a main or sub order's cargo), bit 21 (a standard
 // order's), +208 bits 1 and 12 (two bytes of the order's cargo resource).
 constexpr uint8_t FlagStory=1,FlagStandard=2,FlagResourceA=4,FlagResourceB=8;
-constexpr uint8_t TypeStandard=2;                                // record +104 of a standard order's cargo
+constexpr uint8_t TypeStory=1,TypeStandard=2;                    // record +104 of a main or sub order's cargo, of a standard order's
 // item: the item's own hash (what the creator looks the item up by). life: the two condition values, -1 = the item's.
 // link: the low 16 bits of the shared id of the placement the tag belongs to (the next event of the stream).
 struct Tag { uint64_t mission=0; uint8_t unit=0,type=0,flags=0; uint32_t item=0; float life[2]{-1,-1}; uint16_t link=0; };
 struct Wire { uint32_t item=0; uint64_t ref=0; std::array<double,3> position{}; };
 // The tag of a placement; nothing when it is not a standard order's case or does not fit the wire (the placement
 // then goes out as plain cargo, as before).
-std::optional<Tag> tagOf(const cargo::Placement&);
+std::optional<Tag> tagOf(const cargo::Placement&,bool story=false);   // story: a main or sub order's case too (shared story only)
 Wire encode(const Tag&);
 // Whether a tag is the one of the placement with this shared id (the tag travels right before its placement).
 bool belongs(const Tag&,uint64_t placementId);
 // Refuses anything a standard order's case cannot be: story cargo, another type, a unit or id out of range.
-std::optional<Tag> decode(const Wire&);
+std::optional<Tag> decode(const Wire&,bool story=false);
 // A case to make here: the tag, the order's name for the case (record +c8, the placement's item), the shared id and
 // the place (game axes; rotation as the game's 3x3).
 struct Case { Tag tag; uint32_t name=0; uint64_t id=0; std::array<double,3> position{}; std::array<float,9> rotation{}; };

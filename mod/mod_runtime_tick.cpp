@@ -877,8 +877,8 @@ namespace mod_runtime {
                     if(cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
                         for(auto& r:mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords))if(r.mission==id&&r.unit==n&&!loadSaved){
                             mod::cargo::Placement p{r.hash,r.position,1};p.mission=r.mission;p.unit=r.unit;p.type=r.type;p.item=r.item;p.flags=r.flags;p.flags2=r.flags2;p.life[0]=r.life[0];p.life[1]=r.life[1];
-                            if(auto tag=mod::orderload::tagOf(p)){mod::orderload::Case c;c.tag=*mod::orderload::decode(mod::orderload::encode(*tag));c.name=r.hash;c.id=1;loadSaved=c;}}
-                    note(loadSaved?"ORDERLOAD test: case remembered\n":"ORDERLOAD test: no such case, or not a standard order's\n");
+                            if(auto tag=mod::orderload::tagOf(p,true)){mod::orderload::Case c;c.tag=*mod::orderload::decode(mod::orderload::encode(*tag),true);c.name=r.hash;c.id=1;loadSaved=c;}}
+                    note(loadSaved?"ORDERLOAD test: case remembered\n":"ORDERLOAD test: no such case, or not an order's\n");
                 }
                 else if(auto make=mod::puppet::parseCargoCommand(text,mod::runStamp(),"loadmake");make&&anchor.pose.available) {
                     needOrderCaseCreate();

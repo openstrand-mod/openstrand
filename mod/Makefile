@@ -750,7 +750,7 @@ game-thread-test: build/commands-test build/groupmules-test build/quickchat-test
 	./build/wire-test
 	./build/rewards-test
 	./build/orderload-test
-	python3 -B mutants.py --sources "orderload_test.cpp orderload.cpp cargo.cpp discovery.cpp" --prefix build/mutant-load- LOAD_CANCEL LOAD_DECODE_RANGE LOAD_DELIVERED LOAD_DUPLICATE LOAD_ENDED LOAD_HANDED_IN LOAD_LINK LOAD_STALE LOAD_STRIP_CARRIED LOAD_STRIP_SHARED LOAD_STRIP_TAKER && echo KILLED 11 order load mutants
+	python3 -B mutants.py --sources "orderload_test.cpp orderload.cpp cargo.cpp discovery.cpp" --prefix build/mutant-load- LOAD_STORY_TAG LOAD_CANCEL LOAD_DECODE_RANGE LOAD_DELIVERED LOAD_DUPLICATE LOAD_ENDED LOAD_HANDED_IN LOAD_LINK LOAD_STALE LOAD_STRIP_CARRIED LOAD_STRIP_SHARED LOAD_STRIP_TAKER && echo KILLED 11 order load mutants
 	./build/game-thread-test
 	./build/puppet-test
 	./build/double-test

@@ -7,11 +7,15 @@ namespace mod::orderload {
 namespace {
 float life(float v){return std::isfinite(v)&&v>=0&&v<=100000.f?v:-1.f;}
 }
-std::optional<Tag> tagOf(const cargo::Placement& p){
+std::optional<Tag> tagOf(const cargo::Placement& p,bool story){
     if(!p.mission||p.mission>0xffffffffull||!p.item)return std::nullopt;        // static orders have small ids
-    if((p.flags&0x100000)||p.type!=TypeStandard||p.unit>63)return std::nullopt; // a main or sub order's cargo is never shared
+    const bool main=(p.flags&0x100000)!=0;
+#ifndef MUTANT_LOAD_STORY_TAG
+    if(main&&!story)return std::nullopt;                                        // a main or sub order's only in a shared story
+#endif
+    if(p.type!=(main?TypeStory:TypeStandard)||p.unit>63)return std::nullopt;
     Tag t;t.mission=p.mission;t.unit=p.unit;t.type=p.type;t.item=p.item;t.link=uint16_t(p.id);
-    t.flags=uint8_t(((p.flags&0x200000)?FlagStandard:0)|((p.flags2&2)?FlagResourceA:0)|((p.flags2&0x1000)?FlagResourceB:0));
+    t.flags=uint8_t((main?FlagStory:0)|((p.flags&0x200000)?FlagStandard:0)|((p.flags2&2)?FlagResourceA:0)|((p.flags2&0x1000)?FlagResourceB:0));
     t.life[0]=life(p.life[0]);t.life[1]=life(p.life[1]);
     return t;
 }
@@ -27,7 +31,7 @@ bool belongs(const Tag& t,uint64_t id){
     return t.link==uint16_t(id);
 #endif
 }
-std::optional<Tag> decode(const Wire& w){
+std::optional<Tag> decode(const Wire& w,bool story){
     Tag t;t.mission=w.ref&0xffffffffull;t.link=uint16_t(w.ref>>32);t.item=w.item;
     double packed=w.position[0];
 #ifndef MUTANT_LOAD_DECODE_RANGE
@@ -39,7 +43,8 @@ std::optional<Tag> decode(const Wire& w){
 #endif
     unsigned v=unsigned(packed);t.unit=uint8_t(v&63);t.flags=uint8_t(v>>6&15);t.type=uint8_t(v>>10&63);
 #ifndef MUTANT_LOAD_DECODE_RANGE
-    if(t.type!=TypeStandard||(t.flags&FlagStory))return std::nullopt;
+    const bool main=(t.flags&FlagStory)!=0;
+    if((main&&!story)||t.type!=(main?TypeStory:TypeStandard)||(main&&(t.flags&FlagStandard)))return std::nullopt;
 #endif
     t.life[0]=float(w.position[1]);t.life[1]=float(w.position[2]);
     return t;
@@ -158,7 +163,7 @@ std::function<bool(const Case&)> nativeCreate(discovery::Sampler& s){
         put(0,c.position.data(),24);put(0x18,c.rotation.data(),36);
         put(0x40,&key,8);put(0x48,&c.tag.item,4);record[0x4c]=c.tag.type;put(0x50,&mission,8);put(0x64,&c.name,4);
         record[0x6e]=1;                                              // into the manager's list of order cargo
-        record[0x72]=c.tag.unit;record[0x75]=0;record[0x76]=(c.tag.flags&FlagStandard)?1:0;
+        record[0x72]=c.tag.unit;record[0x75]=(c.tag.flags&FlagStory)?1:0;record[0x76]=(c.tag.flags&FlagStandard)?1:0;
         record[0x7a]=(c.tag.flags&FlagResourceA)?1:0;record[0x80]=(c.tag.flags&FlagResourceB)?1:0;record[0xc0]=0x13;
         if(c.tag.life[0]>=1){int32_t v=int32_t(c.tag.life[0]);put(0x110,&v,4);}
         if(c.tag.life[1]>=0)put(0x114,&c.tag.life[1],4);
