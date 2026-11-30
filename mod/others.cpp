@@ -20,16 +20,24 @@ Body::Body(BodyParts parts,std::function<void(const std::string&)> log)
     :settle_(std::move(parts.settle)),own_(std::move(parts.own),std::move(log)),drive_(drivesOnly(std::move(parts.drive),&entity_),[](const std::string&){}){
     drive_.walk(true);drive_.enable();   // the porter's animation network, so the body walks (double.h)
 }
-uint64_t Body::tick(const puppet::Anchor& porter,const puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now,bool mayMake,bool freeze,bool grace){
-    if(freeze)return entity_;
-    // A body that has to be made (none yet, or the porter's world is a new one) waits for its turn.
-    bool toMake=!own_.body()||porter.entity!=porter_;
-    if(own_.exhausted()||(toMake&&!mayMake))entity_=0;
-    else{
-        uint64_t before=toMake?0:own_.body();
-        entity_=own_.tick(porter);if(porter.entity&&porter.pose.available)porter_=porter.entity;
-        if(entity_&&entity_!=before)++creations_;
+void Body::world(const puppet::Anchor& porter){
+#ifndef MUTANT_BODIES_WORLD_REMOVE
+    if(porter_&&porter.entity!=porter_){
+        entity_=0;own_.forget();drive_.mirror(nullptr,false);drive_.tick(true,nullptr);porter_=0;
     }
+#endif
+}
+uint64_t Body::tick(const puppet::Anchor& porter,const puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now,bool mayMake,bool freeze,bool grace,bool event){
+    world(porter);
+    if(freeze){if(event)entity_=own_.tick(porter,true,false);return entity_;}
+    // Observe events and count settled ticks even while another body's creation has priority.
+    uint64_t before=own_.body();
+#ifdef MUTANT_BODIES_EVENT
+    event=false;
+#endif
+    entity_=own_.tick(porter,event,mayMake);if(porter.entity&&porter.pose.available)porter_=porter.entity;
+    if(entity_&&entity_!=before)++creations_;
+    if(event)goal=nullptr;
     if(!entity_){drive_.mirror(nullptr,false);drive_.resumeGrace(false);drive_.tick(true,nullptr);return 0;}
     drive_.resumeGrace(grace);
     if(goal){drive_.mirror(sample,fresh);drive_.tick(true,goal,speed,actions,false);}
@@ -45,7 +53,11 @@ uint64_t Body::tick(const puppet::Anchor& porter,const puppet::Transform* goal,c
 }
 void Body::remove(){drive_.mirror(nullptr,false);drive_.tick(true,nullptr);own_.remove();entity_=0;}
 
-void Bodies::drive(const std::vector<Want>& wants,const puppet::Anchor& porter,uint64_t now){
+void Bodies::drive(const std::vector<Want>& wants,const puppet::Anchor& porter,uint64_t now,bool event){
+#ifndef MUTANT_BODIES_CROWD_EVENT
+    event=event||event_;
+#endif
+    for(auto& [key,body]:bodies_)body->world(porter);
 #ifndef MUTANT_BODIES_REMOVE
     for(auto it=bodies_.begin();it!=bodies_.end();){
         bool wanted=std::any_of(wants.begin(),wants.end(),[&](const Want& w){return w.key==it->first;});
@@ -83,7 +95,7 @@ void Bodies::drive(const std::vector<Want>& wants,const puppet::Anchor& porter,u
 #else
         const Want& use=wants.front();
 #endif
-        if(body.tick(porter,use.goal,use.sample,use.fresh,use.speed,use.actions,now,mayMake,use.freeze,use.grace))++made_;
+        if(body.tick(porter,use.goal,use.sample,use.fresh,use.speed,use.actions,now,mayMake,use.freeze,use.grace,event))++made_;
         if(body.creations()!=before){madeAt_=now;madeOnce_=true;++makes_;}
         if(body.givenUp())++givenUp_;
         if(body.driving())++driving_;

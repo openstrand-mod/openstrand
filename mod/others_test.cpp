@@ -12,6 +12,7 @@
 #include <vector>
 using namespace mod::others;
 using mod::puppet::Anchor;using mod::puppet::Transform;using mod::puppet::FlagSleeping;using mod::puppet::FlagVisible;
+using mod::puppet::OwnBody;
 unsigned failures=0;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"others oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
@@ -96,7 +97,7 @@ struct Sim {
         shown=me().others->frame(now+me().clock);
         for(auto& v:shown)if(v.animation&&v.animation->fresh&&mod::controls::bit(v.animation->animation.rose,Pulse))++me().pulsesFrom[v.id];
         mod::others::plan(shown,!event,true,true,plan);
-        bodies.drive(plan.wants,world.anchor,now+me().clock);
+        bodies.drive(plan.wants,world.anchor,now+me().clock,event||me().gated);
         world.frame();
     }
     void run(uint64_t ms){for(uint64_t t=0;t<ms;t+=10)step();}
@@ -261,13 +262,39 @@ void reload(){
     Sim s;s.add(100,0);auto& b=s.add(50,20);auto& c=s.add(200,40);auto& d=s.add(300,60);
     s.run(3000);CHECK(s.world.creates==3);
     s.world.reload();s.world.createdAt.clear();s.step();
-    CHECK(s.world.creates==4);
+    CHECK(s.world.creates==3);   // the next world settles before any body is made
     s.run(3000);
     CHECK(s.world.creates==6&&s.world.removes==0&&s.world.live.size()==3&&s.bodies.size()==3);
     for(size_t i=1;i<s.world.createdAt.size();++i)CHECK(s.world.createdAt[i]-s.world.createdAt[i-1]>=MakeEveryMs);
     for(auto* p:{&b,&c,&d}){CHECK(s.world.createsOf[p->id]==2);CHECK(s.error(*p)<0.6);}
     // No porter (the menu): nothing is made and nothing is called.
     Sim m;m.world.anchor.entity=0;m.add(100,0);m.add(50,20);m.run(2000);CHECK(m.world.creates==0&&m.bodies.size()==1&&m.bodies.made()==0);
+}
+// The shared driver gates creation for both other players and a command's crowd of bodies.
+void bodyEvents(){
+    for(bool crowd:{false,true}){
+        World world;Bodies bodies([&](uint64_t key){return std::make_unique<Body>(world.parts(key),[](const std::string&){});});
+        auto t=mod::puppet::fromState({5,0,0},0);Want w;w.key=50;w.goal=&t;uint64_t now=1000;
+        bodies.event(crowd);
+        for(unsigned i=0;i<OwnBody::EventSettleTicks+5;++i)bodies.drive({w},world.anchor,now+=20,!crowd);
+        CHECK(world.creates==0&&bodies.made()==0);
+        bodies.event(false);
+        for(unsigned i=0;i<OwnBody::EventSettleTicks;++i)bodies.drive({w},world.anchor,now+=20,false);
+        CHECK(world.creates==0);bodies.drive({w},world.anchor,now+=20,false);CHECK(world.creates==1);
+        auto body=bodies.entity(50);world.frame();bodies.drive({w},world.anchor,now+=20,true);
+        CHECK(bodies.entity(50)==body&&!world.shown(body)&&world.removes==0);
+    }
+}
+// Departure and world loss can happen in the same frame, including a frozen body and a loading/menu anchor.
+void goneBodies(){
+    for(bool menu:{false,true})for(bool frozen:{false,true}){
+        World world;Bodies bodies([&](uint64_t key){return std::make_unique<Body>(world.parts(key),[](const std::string&){});});
+        auto t=mod::puppet::fromState({5,0,0},0);Want w;w.key=50;w.goal=&t;bodies.drive({w},world.anchor,1000);CHECK(world.creates==1);
+        world.reload();if(menu){world.anchor.entity=0;world.anchor.pose.available=false;}
+        if(frozen){w.freeze=true;bodies.drive({w},world.anchor,2000,true);CHECK(bodies.entity(50)==0);}
+        bodies.drive({},world.anchor,2100,true);
+        CHECK(bodies.size()==0&&world.removes==0&&world.live.empty());
+    }
 }
 // How a player is shown.
 void showing(){
@@ -498,7 +525,7 @@ void freezeAndGrace(){
 }
 }
 int main(){
-    pairing();several();stale();leaving();limits();isolation();identity();jump();animation();reload();showing();labelling();wearing();undressing();carrying();kinds();freezeAndGrace();
+    pairing();several();stale();leaving();limits();isolation();identity();jump();animation();reload();bodyEvents();goneBodies();showing();labelling();wearing();undressing();carrying();kinds();freezeAndGrace();
     if(failures){std::fprintf(stderr,"others: %u failures\n",failures);return 1;}
     std::puts("others: sessions per player, bodies per player, limits, isolation, staleness and leaving hold");
     return 0;

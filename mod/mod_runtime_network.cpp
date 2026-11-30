@@ -765,6 +765,7 @@ namespace mod_runtime {
         else{twin->mirror(mirrorSample,mirrorFresh);if(ownTwin)ownTwin->mirror(nullptr,false);
             twin->tick(true,goal,speed,actions,hold);if(ownTwin)ownTwin->tick(true,nullptr);}
         stages.enter("crowd",mod::nowUs());
+        if(crowdBodies)crowdBodies->event(event||cache.gated);
         tickCrowd(anchor,goal,mirrorSample,mirrorFresh,goal?speed:0,goal?actions:0,now);
         stages.enter("others",mod::nowUs());
         tickOthers(anchor,event,now);tickRepGuard(now);

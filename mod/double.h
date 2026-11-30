@@ -284,7 +284,8 @@ public:
     // game's): no body is made then, nor until EventSettleTicks of play after it. The double wears the event's own
     // clothes during one (the private room after the first mission); a body dressed from them was first shown when the
     // event ended, after the game had freed those meshes, and the game crashed building its face (2026-11-30).
-    uint64_t tick(const Anchor& porter,bool event=false);
+    uint64_t tick(const Anchor& porter,bool event=false,bool mayMake=true);
+    void forget(){body_=0;sincePlay_=0;}   // the world is gone: no native removal, including boots
     void remove();   // leaving own-body mode: the game removes the body
     bool exhausted() const {return failures_>=MaxFailures;}
     uint64_t body() const {return body_;}

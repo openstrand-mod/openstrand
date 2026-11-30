@@ -139,7 +139,9 @@ void ownBody(){
     auto b=o.tick(porter);CHECK(b==0x9001&&w->creates==1&&w->parks==1&&*dressed==1);     // made once, dressed, parked
     CHECK(o.tick(porter)==b&&w->creates==1&&w->parks==1&&*dressed==1);                   // kept
     w->dead=true;CHECK(o.tick(porter)==0x9002&&w->creates==2&&w->parks==2);              // lost: made again
-    Anchor next=porter;next.entity=0x200;CHECK(o.tick(next)==0x9003&&w->creates==3);     // new world: made again
+    Anchor next=porter;next.entity=0x200;
+    for(unsigned i=0;i<OwnBody::EventSettleTicks;++i)CHECK(o.tick(next)==0&&w->creates==2);
+    CHECK(o.tick(next)==0x9003&&w->creates==3);     // a new world settles before it is dressed
     o.remove();CHECK(w->removes==1&&o.body()==0);
     // Refusals: given up after MaxFailures; the caller falls back to the resident double.
     w->refuse=true;OwnBody r(api,[&](const std::string&){});Anchor p2=porter;p2.entity=0x300;
@@ -167,7 +169,7 @@ void ownBody(){
      *ready=true;*dress=true;auto b2=u.tick(porter);CHECK(b2!=0&&!u.undressed()&&w->creates==creates+2&&u.tick(porter)==b2&&w->creates==creates+2);
      // A new world forgets the wait.
      OwnBody v(a4,[&](const std::string&){});*ready=false;*dress=false;for(unsigned i=0;i<=OwnBody::ReadyWaitTicks+5;++i)v.tick(porter);CHECK(v.undressed());
-     *dress=true;Anchor other=porter;other.entity=0x777;uint64_t later=0;for(unsigned i=0;i<=OwnBody::ReadyWaitTicks+5;++i)later|=v.tick(other);CHECK(later!=0&&!v.undressed());}
+     *dress=true;Anchor other=porter;other.entity=0x777;uint64_t later=0;for(unsigned i=0;i<=OwnBody::ReadyWaitTicks+OwnBody::EventSettleTicks+5;++i)later|=v.tick(other);CHECK(later!=0&&!v.undressed());}
     // Issue #10 (a brand-new save, the end of the first mission): the body removed for want of dress and made again at
     // once, while the game still had the first one queued for removal; the game crashed in an Odradek arm's update.
     {auto ready=std::make_shared<bool>(false),dress=std::make_shared<bool>(false),can=std::make_shared<bool>(true);OwnBodyApi a5=api;w->refuse=false;
@@ -208,8 +210,16 @@ void ownBody(){
      unsigned over=0;for(auto& l:lines)over+=l.find("event is over")!=std::string::npos;CHECK(over==1);
      // A body made in play is kept through a later event (the event hides it; it was dressed in the porter's clothes).
      CHECK(e.tick(p7,true)==made&&e.tick(p7,false)==made&&w->creates==c0+1);
+     w->dead=true;
+     for(unsigned i=1;i<OwnBody::EventSettleTicks;++i)CHECK(e.tick(p7,false)==0);
+     CHECK(w->creates==c0+1&&e.tick(p7,false)!=0&&w->creates==c0+2);
+     // An event while no pose is readable is still remembered when play resumes.
+     OwnBody loading(api,[](const std::string&){});Anchor unavailable=p7;unavailable.pose.available=false;
+     CHECK(loading.tick(unavailable,true)==0);
+     for(unsigned i=0;i<OwnBody::EventSettleTicks;++i)CHECK(loading.tick(p7)==0);
+     CHECK(loading.tick(p7)!=0&&w->creates==c0+3);
      // A world with no event at all: made at once, as before.
-     OwnBody f(api,[&](const std::string&){});Anchor p8=porter;p8.entity=0xbb8;CHECK(f.tick(p8,false)!=0&&w->creates==c0+2);}
+     OwnBody f(api,[&](const std::string&){});Anchor p8=porter;p8.entity=0xbb8;CHECK(f.tick(p8,false)!=0&&w->creates==c0+4);}
 }
 void ownCommand(){
     CHECK(parseOwnCommand("own S1\n"," S1\n")==DressArtPartsInPlace);CHECK(parseOwnCommand("own9 S1\n"," S1\n")==9u);
@@ -364,6 +374,8 @@ void bootsOnBody(){
      o.tick(porter);CHECK(asked.size()==2);
      *ok=true;for(unsigned i=0;i<OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==3);
      for(unsigned i=0;i<10;++i)o.tick(porter);CHECK(asked.size()==13);                                // on: followed every tick
+     for(unsigned i=0;i<OwnBody::BootsEveryTicks+1;++i)CHECK(o.tick(porter,true)==made);
+     CHECK(asked.size()==13);   // kept through events, without copying the event's boots
      *ok=false;for(unsigned i=0;i<(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks;++i)o.tick(porter);  // a booted body is never given up
      CHECK(asked.size()==13+(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks);
      made=0;asked.clear();CHECK(o.tick(porter)==0x9002&&asked.size()==1);                              // lost: the new body is asked at once
@@ -492,7 +504,18 @@ void ownParts(){
      auto t=at(5);log.clear();d.tick(true,&t);CHECK(d.stage()==Double::Stage::Driving&&(log==std::vector<int>{1}));
      log.clear();d.tick(true,nullptr,0,0,true);CHECK(d.stage()==Double::Stage::Hidden&&(log==std::vector<int>{0}));
      d.tick(true,nullptr,0,0,true);CHECK((log==std::vector<int>{0,0}));
-     log.clear();auto u=at(6);d.tick(true,&u);CHECK(d.stage()==Double::Stage::Driving&&(log==std::vector<int>{1}));}
+     log.clear();auto u=at(6);d.tick(true,&u);CHECK(d.stage()==Double::Stage::Driving&&(log==std::vector<int>{1}));
+     log.clear();s.frame();d.tick(true,nullptr);CHECK(d.stage()==Double::Stage::Parked&&(log==std::vector<int>{0}));}
+    // A lost world owns its old parts, effects and network: forgetting it makes no native calls, even from Hidden.
+    for(bool hidden:{false,true}){Scene s;unsigned parts=0;auto a=s.api();
+     a.parts=[&](uint64_t,bool){++parts;};Double d(a,[](const std::string&){});d.enable();d.walk(true);auto t=at(5);
+     d.tick(true,&t);if(hidden)d.tick(true,nullptr,0,0,true);
+     auto calls=s.calls.size();auto effects=s.effectCalls,partCalls=parts;
+     s.anchor.entity=0x2000;d.tick(true,nullptr);
+     CHECK(d.stage()==Double::Stage::Parked&&d.entity()==0&&s.calls.size()==calls&&s.effectCalls==effects&&parts==partCalls&&s.downgrades==0);
+     // On a new acquire with walking disabled, the old world's borrowed network must stay forgotten.
+     s.flags=FlagSleeping;s.network=0x500;d.walk(false);d.tick(true,&t);s.frame();d.tick(true,nullptr);
+     CHECK(s.downgrades==0);}
     // OwnParts: 0xa shown and awake, 0xb invisible and awake, 0xc shown and asleep, 0xd arrives later (a gear copy).
     struct Part{uint64_t flags;bool gone=false;};
     std::map<uint64_t,Part> w{{0xa,{FlagVisible}},{0xb,{0}},{0xc,{FlagVisible|FlagSleeping}},{0xd,{FlagVisible}}};

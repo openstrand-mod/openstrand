@@ -224,6 +224,9 @@ void Double::release(const Anchor& source,bool force){
     api_.animate(double_,0,0);   // back to the standing state the game left it in
 #endif
     api_.anchor(double_,parked_);api_.place(double_,parked_);api_.visible(double_,false);api_.sleep(double_,true);
+#ifndef MUTANT_DOUBLE_PARTS_RELEASE
+    if(api_.parts)api_.parts(double_,false);
+#endif
     auto after=api_.flags(double_);auto p=api_.read(double_);checkLocal(source);placed_=parked_;
     note(parked(after)&&atTarget(p,parked_)?"released":"release_unconfirmed",after,p);
     stage_=parked(after)?Stage::Parked:Stage::Failed;if(stage_==Stage::Parked)double_=player_=0;
@@ -393,10 +396,24 @@ std::vector<BodyPart> readOwnParts(const discovery::Sampler& s,uint64_t body,uin
 #endif
     return out;
 }
-uint64_t OwnBody::tick(const Anchor& porter,bool event){
+uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake){
+#ifndef MUTANT_OWNBODY_EVENT
+    // Record even an event during a load or while a body already exists: a lost body must wait after it too.
+#ifdef MUTANT_OWNBODY_EVENT_EXISTING
+    if(!body_)
+#endif
+    if(event){
+        sincePlay_=0;
+        if(!eventWait_){eventWait_=true;record_("BODY waiting: a game event or cutscene is on; the body is made after it\n");}
+    }
+#endif
     if(!porter.entity||!porter.pose.available)return 0;
 #ifndef MUTANT_OWNBODY_WORLD
-    if(porter.entity!=porter_){if(body_)record_("BODY world changed: a new body will be made\n");porter_=porter.entity;body_=0;undressed_=false;
+    if(porter.entity!=porter_){if(body_)record_("BODY world changed: a new body will be made\n");
+#ifndef MUTANT_OWNBODY_WORLD_SETTLE
+        if(porter_)sincePlay_=0;
+#endif
+        porter_=porter.entity;body_=0;undressed_=false;
 #ifndef MUTANT_OWNBODY_WAIT_WORLD
         // Each world waits for its own porter to be dressed (issue #10: the first world's count carried over, so after
         // the first mission the body was made at once on the loading screen, before anyone was dressed).
@@ -407,20 +424,22 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event){
 #ifndef MUTANT_OWNBODY_ALIVE
     if(body_&&!api_.alive(body_)){record_("BODY lost: a new body will be made\n");body_=0;}
 #endif
-    if(body_){wearBoots(porter.entity);return body_;}
+    bool settling=false;
+#ifndef MUTANT_OWNBODY_EVENT_SETTLE
+    if(!event&&sincePlay_<EventSettleTicks){++sincePlay_;settling=true;}
+#endif
+    if(eventWait_&&!event&&!settling){eventWait_=false;record_("BODY the game event is over: the body can be made\n");}
+    if(body_){
+#ifndef MUTANT_OWNBODY_EVENT_BOOTS
+        if(!event)
+#endif
+        wearBoots(porter.entity);return body_;}
     if(exhausted())return body_;
 #ifndef MUTANT_OWNBODY_EVENT
     // Never made or dressed during a game event or cutscene, and only after EventSettleTicks of play since one (the game
     // puts its double back into the porter's clothes first; the event's flag can drop for a tick between two scenes).
-    if(event){
-        sincePlay_=0;
-        if(!eventWait_){eventWait_=true;record_("BODY waiting: a game event or cutscene is on; the body is made after it\n");}
-        return 0;
-    }
-#ifndef MUTANT_OWNBODY_EVENT_SETTLE
-    if(sincePlay_<EventSettleTicks){++sincePlay_;return 0;}
-#endif
-    if(eventWait_){eventWait_=false;record_("BODY the game event is over: the body can be made\n");}
+    if(event)return 0;
+    if(settling)return 0;
 #endif
     // A body that could not be dressed was removed (below): the resident double stands in until the game has dressed
     // the porter, then the body is made again. (A brand-new save: the porter wears a one-part set in the prologue.)
@@ -447,6 +466,7 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event){
         if(!anyway_){anyway_=true;record_("BODY waited long enough; making the body anyway\n");}
     }
 #endif
+    if(!mayMake)return 0;
     auto resource=api_.resource(porter.entity);if(!resource)return 0;
     // Made 3 m in front of the porter (the placement tried live), then parked at once.
     auto t=transform(porter.pose);double l=std::hypot(t.rotation[3],t.rotation[4]);

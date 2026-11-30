@@ -247,7 +247,7 @@ namespace mod_runtime {
             spectatingNow.store(spectator->active(),std::memory_order_relaxed);
         }
 #endif
-        otherBodies->drive(othersPlan.wants,anchor,now);
+        otherBodies->drive(othersPlan.wants,anchor,now,event||cache.gated);
         perfBodies(anchor,now);
         if(!photoGuard.paused()){
             tickOtherVehicles(anchor,event,now);

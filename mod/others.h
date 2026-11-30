@@ -51,7 +51,8 @@ public:
     // says so, then driven to goal with that speed, those actions and that animation sample. goal==nullptr: hidden and
     // asleep where it stands, still the mod's (no new acquire when it is shown again). Returns the body's entity, 0
     // while there is none.
-    uint64_t tick(const puppet::Anchor& porter,const puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now,bool mayMake=true,bool freeze=false,bool grace=false);
+    uint64_t tick(const puppet::Anchor& porter,const puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now,bool mayMake=true,bool freeze=false,bool grace=false,bool event=false);
+    void world(const puppet::Anchor& porter); // forget a lost world's body before even an unwanted/frozen tick
     uint64_t creations() const {return creations_;}   // entities the game made for this body (one per world)
     void remove();                          // handed back and removed by the game
     uint64_t entity() const {return entity_;}
@@ -73,7 +74,8 @@ public:
     using Make=std::function<std::unique_ptr<Body>(uint64_t key)>;
     explicit Bodies(Make make):make_(std::move(make)){}
     bool available() const {return bool(make_);}
-    void drive(const std::vector<Want>& wants,const puppet::Anchor& porter,uint64_t now);
+    void event(bool active){event_=active;} // for a caller whose crowd planner invokes drive()
+    void drive(const std::vector<Want>& wants,const puppet::Anchor& porter,uint64_t now,bool event=false);
     size_t size() const {return bodies_.size();}
     std::vector<uint64_t> keys() const {std::vector<uint64_t> out;out.reserve(bodies_.size());for(const auto& [k,b]:bodies_)out.push_back(k);return out;}
     uint64_t entity(uint64_t key) const {auto it=bodies_.find(key);return it==bodies_.end()?0:it->second->entity();}
@@ -83,7 +85,7 @@ public:
     uint64_t makes() const {return makes_;}       // entities the game was asked for and made
     uint64_t removes() const {return removes_;}
 private:
-    Make make_;std::map<uint64_t,std::unique_ptr<Body>> bodies_;uint64_t madeAt_=0,makes_=0,removes_=0;bool madeOnce_=false;
+    Make make_;std::map<uint64_t,std::unique_ptr<Body>> bodies_;uint64_t madeAt_=0,makes_=0,removes_=0;bool madeOnce_=false,event_=false;
     size_t made_=0,driving_=0,givenUp_=0;
 };
 
