@@ -71,7 +71,7 @@ private:
     std::map<uint64_t,orderload::Case> remembered_;
     std::map<uint64_t,uint16_t> orderStates_;
     std::map<uint64_t,uint64_t> takenAt_;
-    std::set<uint64_t> porterBefore_,takeBefore_,takeNew_,taken_,takeTold_;
+    std::set<uint64_t> porterBefore_,takeBefore_,takeNew_,taken_,takeTold_,takenGated_;bool porterSeen_=false;
     uint64_t nextSay_=0,serial_=0;
 };
 }

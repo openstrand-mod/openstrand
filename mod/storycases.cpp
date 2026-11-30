@@ -111,7 +111,7 @@ void Share::hear(const groupevents::Answer& a,uint64_t now){
     if(epoch!=epoch_){
         if(oldEpochs_.count(epoch))return;
         if(!epoch_.empty())oldEpochs_.insert(epoch_);
-        if(!epoch_.empty()){orderStates_.clear();takenAt_.clear();takeNew_.clear();takeBefore_.clear();porterBefore_.clear();}
+        if(!epoch_.empty()){orderStates_.clear();takenAt_.clear();takeNew_.clear();takeBefore_.clear();porterBefore_.clear();takenGated_.clear();porterSeen_=false;}
         epoch_=epoch;holds_.clear();heard_.clear();revisions_.clear();
     }
     for(auto& e:a.events){
@@ -151,7 +151,7 @@ Step Share::step(const View& v,uint64_t now){
 #endif
     if(loading){seen_.clear();active_.clear();
 #ifndef MUTANT_STORY_TAKE_LOAD
-        orderStates_.clear();takenAt_.clear();takeBefore_.clear();takeNew_.clear();porterBefore_.clear();
+        orderStates_.clear();takenAt_.clear();takeBefore_.clear();takeNew_.clear();porterBefore_.clear();takenGated_.clear();porterSeen_=false;
 #endif
     }
     // A first look is a baseline, including after load/reconnect. Only an observed not-under-way -> under-way
@@ -167,8 +167,9 @@ Step Share::step(const View& v,uint64_t now){
 #ifdef MUTANT_STORY_TAKE_GATE_BASELINE
     if(v.gated)orderStates_.clear();
 #endif
-    if(!recordsKnown||!connected){orderStates_.clear();takenAt_.clear();takeBefore_.clear();takeNew_.clear();porterBefore_.clear();}
+    if(!recordsKnown||!connected){orderStates_.clear();takenAt_.clear();takeBefore_.clear();takeNew_.clear();porterBefore_.clear();takenGated_.clear();porterSeen_=false;}
     if(!loading&&recordsKnown&&connected){
+        const bool quiet=!v.gated&&!v.event;
         std::map<uint64_t,uint16_t> states;
         for(auto& o:v.orders)if(orders::story(o)){
             states[o.id]=o.state;auto old=orderStates_.find(o.id);
@@ -180,15 +181,29 @@ Step Share::step(const View& v,uint64_t now){
 #endif
             ){
                 takenAt_[o.id]=now;
+                if(!quiet)takenGated_.insert(o.id);
                 for(auto it=taken_.begin();it!=taken_.end();)if(world::storycases::mission(*it)==o.id)it=taken_.erase(it);else ++it;
                 for(auto it=takeBefore_.begin();it!=takeBefore_.end();)if(world::storycases::mission(*it)==o.id)it=takeBefore_.erase(it);else ++it;
                 for(auto k:porterBefore_)if(world::storycases::mission(k)==o.id)takeBefore_.insert(k);
             }
         }
-        orderStates_.swap(states);porterBefore_.clear();
-        for(auto& r:v.records)if(cargo::location(r)==cargo::OnPorter)porterBefore_.insert(key(r.mission,r.unit));
-        for(auto it=takeNew_.begin();it!=takeNew_.end();)if(!porterBefore_.count(*it))it=takeNew_.erase(it);else ++it;
-        for(auto k:porterBefore_)if(takenAt_.count(world::storycases::mission(k))&&!taken_.count(k)
+        // The take window runs from the player's return to the world, not through the screens that end the take.
+#ifndef MUTANT_STORY_TAKE_GATED_WINDOW
+        if(!quiet)for(auto id:takenGated_)if(takenAt_.count(id))takenAt_[id]=now;
+#endif
+        if(quiet)takenGated_.clear();
+        orderStates_.swap(states);
+        std::set<uint64_t> onPorter;
+        for(auto& r:v.records)if(cargo::location(r)==cargo::OnPorter)onPorter.insert(key(r.mission,r.unit));
+        // The terminal loads an order's cases on the porter while its row is still Available (accept and preparation screens). Only what
+        // he carried in the world before them is his from before; with no look at the world yet, nothing is called new.
+#ifndef MUTANT_STORY_TAKE_ACCEPT
+        if(quiet||!porterSeen_)
+#endif
+            porterBefore_=onPorter;
+        if(quiet)porterSeen_=true;
+        for(auto it=takeNew_.begin();it!=takeNew_.end();)if(!onPorter.count(*it))it=takeNew_.erase(it);else ++it;
+        for(auto k:onPorter)if(takenAt_.count(world::storycases::mission(k))&&!taken_.count(k)
 #ifndef MUTANT_STORY_TAKE_EXISTING
             &&!takeBefore_.count(k)
 #endif
@@ -506,7 +521,7 @@ bool Share::apply(const Step& s,const Ops& ops){
     if(!s.make.empty()&&ops.persist&&!ops.persist(dump()))return false;
     return true;
 }
-void Share::reset(){orderStates_.clear();takenAt_.clear();porterBefore_.clear();takeBefore_.clear();takeNew_.clear();takeTold_.clear();seen_.clear();active_.clear();carried_.clear();released_.clear();settling_.clear();lost_.clear();arrivalTold_.clear();unknownTold_.clear();goalTold_.clear();waitingCount_.clear();missing_.clear();waitingTold_.clear();cargoTold_.clear();logged_.clear();nextSay_=0;}
+void Share::reset(){orderStates_.clear();takenAt_.clear();porterBefore_.clear();takenGated_.clear();porterSeen_=false;takeBefore_.clear();takeNew_.clear();takeTold_.clear();seen_.clear();active_.clear();carried_.clear();released_.clear();settling_.clear();lost_.clear();arrivalTold_.clear();unknownTold_.clear();goalTold_.clear();waitingCount_.clear();missing_.clear();waitingTold_.clear();cargoTold_.clear();logged_.clear();nextSay_=0;}
 std::string Share::dump() const {
     json::Value d=json::Value::object(),list=json::Value::array(),pending=json::Value::array(),made=json::Value::array();d.set("format",3);
     for(auto& [_,c]:remembered_)list.push(json::parse(groupevents::body(event(c,0))));

@@ -326,6 +326,15 @@ static void taking(){
     for(bool event:{false,true}){Share gated;v=takingView();v.gated=!event;v.event=event;gated.step(v,1000);
         v.orders[0].state=orders::Progress;v.records={record(0,cargo::OnPorter)};hear(gated,{hold(0)},2000);
         CHECK(gated.step(v,2000).remove.empty());v.gated=v.event=false;CHECK(gated.step(v,3000).remove==std::vector<uint32_t>{1});}
+    // Live (order 5): the accept and preparation screens put the cases on the porter while the row is still Available; the row turns Progress
+    // as the player heads out. What he carried in the world before the screens stays his.
+    for(bool before:{false,true}){Share s;v=takingView();if(before)v.records={record(0,cargo::OnPorter)};s.step(v,1000);
+        v.gated=true;s.step(v,2000);v.records={record(0,cargo::OnPorter),record(1,cargo::OnPorter)};s.step(v,3000);s.step(v,30000);
+        v.orders[0].state=orders::Progress;s.step(v,31000);hear(s,{hold(0),hold(1)},120000);s.step(v,120500);   // a long screen: the window waits
+        CHECK(s.step(v,120600).remove.empty());v.gated=false;auto got=s.step(v,121000).remove;
+        CHECK(got==(before?std::vector<uint32_t>{2}:std::vector<uint32_t>({1,2})));}
+    {Share s;v=takingView();v.gated=true;s.step(v,1000);v.records={record(0,cargo::OnPorter)};s.step(v,2000);v.orders[0].state=orders::Progress;
+     s.step(v,3000);hear(s,{hold(0)},4000);v.gated=false;CHECK(s.step(v,5000).remove.empty());}   // no look at the world before: not called new
     Share blind;v=takingView();v.recordsKnown=false;blind.step(v,1000);v.recordsKnown=true;v.orders[0].state=orders::Progress;
     v.records={record(0,cargo::OnPorter)};hear(blind,{hold(0)},2000);CHECK(blind.step(v,2000).remove.empty());
     Share reconnect;v=takingView();reconnect.step(v,1000);v.connected=false;v.orders[0].state=orders::Progress;reconnect.step(v,2000);
