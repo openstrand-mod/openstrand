@@ -168,7 +168,7 @@ Playing through the game's story together, in two variants: **shared**, one play
 | <a id="share-order-units"></a>Split deliveries (`share_order_units`) | shared | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#a-split-delivery) |
 | <a id="share-order-load"></a>One shared load per order (`share_order_load`) | shared | Experimental | 2026-11-15 | [record](docs/VERIFICATION.md#one-shared-load-per-order) |
 | <a id="share-rewards"></a>Connection levels rise together (`share_rewards`) | shared | Experimental | 2026-11-16 | [record](docs/VERIFICATION.md#connection-levels-rise-together) |
-| <a id="shared-story-cases"></a>Story cases split between players (`share_story_cases`) | shared | In development | Partly, 2026-11-30 | [record](docs/VERIFICATION.md#shared-story-cases) |
+| <a id="shared-story-cases"></a>Story cases split between players (`share_story_cases`) | shared | In development | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 
 ## Post-story mode
 

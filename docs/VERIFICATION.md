@@ -579,6 +579,19 @@ reported terminal check counted two carried cases plus one lying 4.3 m from the 
 now delivers friends' shares as actual cases at the destination, with no story row writes. The earlier live
 records below describe the former implementation; they do not verify destination arrivals.
 
+**2026-12-01, live destination arrivals (build of commit 006f7899).** Two and three real games on one server, one PC,
+orders 1 (four cases, minimum one) and 5 (six cases, minimum six). Two games: the first player handed in a partial
+share; the second player's carried cases stayed and the friend's units appeared lying at that game's own terminal, not
+before the porter was there; the second player finished with carried plus lying cases; the first player, carrying
+nothing, finished from the other cases lying at the terminal. Three games: two players handed in partials, the third
+finished, then the other two finished carrying nothing. On order 5 the middle player's hand-in also took the first
+player's cases lying there, and all three still finished. Every game closed order 5 with result 4 and its own cutscenes,
+and no friend's hand-in completed an order or changed a receiver's rows. No crash and no fault line. The players' splits
+were set up by the test, and the porters were placed near the terminal rather than walking there. The first order 5
+attempt stopped at a 2 m limit in the test for lying cases; the limit is now 5 m. Unknown: other orders, several
+destinations, a real network, a holder who disconnects, a late joiner, an older save loaded, the early finish and idle
+player with this design, and `story_last_case=always`, `story_delivered_cargo=keep`, `story_take_cases=share` in a game.
+
 **2026-12-01, game-free destination arrivals.** Planner, story configuration, standard group-order and event-reader
 checks passed. The real event-server simulator passed with two and three games, including the Min-all six-case
 fault, distant and gated recipients, stored partial records, journal reload, loss, final-send retry and a receiver
