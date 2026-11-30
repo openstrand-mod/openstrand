@@ -92,7 +92,7 @@ static void lastHolder(unsigned players){
         if(recovery==0)s.handin(0,0);
         if(recovery==1)s.games[0].v.records[0].state=1|(mod::cargo::InWorld<<8);
         if(recovery==2)s.games[0].online=false;
-        for(int t=0;t<(recovery==2?125:8);++t)s.tick();
+        for(int t=0;t<(recovery==2?145:recovery==1?30:8);++t)s.tick();
         for(unsigned i=1;i<players;++i){CHECK(s.has(i,0));CHECK(s.games[i].v.units[0].state==mod::orders::NotDelivered);
             s.handin(i,0);s.games[i].v.orders[0].state=16;s.games[i].v.orders[0].result=mod::orders::Completed;}
         s.tick();for(unsigned i=1;i<players;++i)CHECK(s.games[i].v.units[0].state==mod::orders::Delivered);
@@ -157,6 +157,21 @@ static void splitFinish(bool early){
         CHECK(g.v.orders[0].state==mod::orders::Progress);
     }
 }
+// The holder of a duplicated case loses it while another player still carries his own (live, three games): the carrier
+// takes the hold over and no game makes an extra case.
+static void duplicateLost(){
+    Scenario s(3);
+    for(unsigned i=1;i<3;++i)s.games[i].v.records[2].state=1|(mod::cargo::OnPorter<<8);
+    for(int t=0;t<15;++t)s.tick();
+    CHECK(!s.has(0,2));
+    for(unsigned i=1;i<3;++i)CHECK(s.has(i,2));
+    // Whichever of the two holds it loses his copy; the other one goes on carrying.
+    unsigned holder=0;for(unsigned i=1;i<3;++i){auto a=s.server.read(i,Now+int64_t(s.now/1000));
+        for(auto& e:a.events)if(e.kind=="casehold"&&e.own&&e.value==1)holder=i;}
+    CHECK(holder);auto& records=s.games[holder].v.records;
+    records.erase(std::remove_if(records.begin(),records.end(),[](auto& r){return r.unit==2;}),records.end());
+    for(int t=0;t<60;++t){s.tick();CHECK(!s.has(0,2));CHECK(!s.has(holder,2));}
+}
 static void simulate(unsigned players,unsigned seed){
     auto server=std::make_unique<Server>(players);std::vector<Game> games(players);std::mt19937 rng(seed);
     std::vector<Up> up;std::vector<Down> down;uint64_t now=1000;
@@ -205,7 +220,7 @@ static void simulate(unsigned players,unsigned seed){
     // Simulate quitting after a checkpoint saved the stripped copy: only the account journal remembers its tag.
     {auto& g=games.back();Share next;CHECK(next.load(g.saved));g.core=std::move(next);}
     games[0].online=false;
-    for(int n=0;n<125;++n)step(false);
+    for(int n=0;n<145;++n)step(false);
     for(unsigned i=1;i<players;++i){bool exists=false;for(auto& r:games[i].v.records)if(r.unit==1)exists=true;CHECK(exists);}
     games[0].online=true;
     // Same unit handed in twice, while another unit is held; local final units must survive the batch.
@@ -224,6 +239,6 @@ static void simulate(unsigned players,unsigned seed){
         for(auto& c:st.make)present.insert(c.tag.unit);
         for(auto& u:g.v.units)if(u.state==mod::orders::NotDelivered)CHECK(present.count(u.unit));}
 }
-int main(){protocol();splitFinish(false);splitFinish(true);for(unsigned n:{2u,3u}){lastHolder(n);duplicateCargo(n);for(unsigned seed:{1u,19u,113u})simulate(n,seed);}
+int main(){protocol();duplicateLost();splitFinish(false);splitFinish(true);for(unsigned n:{2u,3u}){lastHolder(n);duplicateCargo(n);for(unsigned seed:{1u,19u,113u})simulate(n,seed);}
     if(failures)return 1;
     std::puts("storycases server and lossy-link oracles passed");}

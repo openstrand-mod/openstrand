@@ -46,10 +46,11 @@ static void scopeAndUnits(){
 static void holdsAndRecovery(){
     Share s;auto v=view();s.step(v,1000);hear(s,{hold(0)});auto st=s.step(v,2000);CHECK(st.remove==std::vector<uint32_t>{1});
     v.records.erase(v.records.begin());CHECK(s.step(v,3000).make.empty());
-    st=s.step(v,121001);CHECK(st.make.size()==1&&st.make[0].name==456&&st.make[0].tag.item==123&&st.make[0].tag.flags==1);
+    CHECK(s.step(v,121001).make.empty());st=s.step(v,136001);CHECK(st.make.size()==1&&st.make[0].name==456&&st.make[0].tag.item==123&&st.make[0].tag.flags==1);
     v.sharing=false;CHECK(s.step(v,4000).make.size()==1);   // sharing off does not abandon a removed copy
     v.sharing=true;auto dropped=hold(0,0);dropped.stamp=2;dropped.place={44,55,66};hear(s,{dropped},5000);
-    st=s.step(v,6000);CHECK(st.make.size()==1&&st.make[0].position==Place({44,55,66}));
+    CHECK(s.step(v,6000).make.empty());dropped.stamp=3;hear(s,{dropped},14000);CHECK(s.step(v,19999).make.empty());
+    st=s.step(v,20000);CHECK(st.make.size()==1&&st.make[0].position==Place({44,55,66}));
     // The second porter already carrying the same unit keeps it, even with another holder acknowledged.
     Share carrying;v=view();v.records[0]=record(0,cargo::OnPorter);hear(carrying,{hold(0)});st=carrying.step(v,2000);
     CHECK(st.remove.empty()&&says(st,"casehold",1)==1);CHECK(says(carrying.step(v,12000),"casehold",1)==1);
@@ -152,7 +153,7 @@ static void eventLogs(){
     std::vector<std::string> logs;Ops ops;ops.persist=[](const std::string&){return true;};ops.log=[&](const std::string& x){logs.push_back(x);};
     hear(s,{handin(1)},5000);st=s.step(v,5000);ops.deliver=[](const orders::Unit&){return false;};CHECK(s.apply(st,ops)&&logs.empty());
     ops.deliver=[&](const orders::Unit& u){v.units[u.unit].state=orders::Delivered;return true;};CHECK(s.apply(st,ops));CHECK(logs==std::vector<std::string>{"STORYCASES unit 1 of order 10 handed in by another player"});
-    logs.clear();v.records.erase(v.records.begin());st=s.step(v,6000);ops.make=[](const orderload::Case&){return false;};CHECK(s.apply(st,ops)&&logs.empty());
+    logs.clear();v.records.erase(v.records.begin());st=s.step(v,19000);ops.make=[](const orderload::Case&){return false;};CHECK(s.apply(st,ops)&&logs.empty());
     ops.make=[](const orderload::Case&){return true;};CHECK(s.apply(st,ops));CHECK(logs==std::vector<std::string>{"STORYCASES unit 0 of order 10 remade"});
 }
 static void lastHolder(){
@@ -165,8 +166,8 @@ static void lastHolder(){
         if(recovery==1){auto e=handin(0);e.stamp=3;hear(s,{e},11000);}
         if(recovery==2)hear(s,{},11000,"restarted-1");
         if(recovery==3)v.sharing=false;
-        if(recovery==4)CHECK(s.step(v,129999).make.empty());
-        st=s.step(v,recovery==4?130000:12000);CHECK(st.deliver.empty()&&st.make.size()==1&&st.make[0].position==*v.porter);
+        if(recovery==4)CHECK(s.step(v,144999).make.empty());
+        st=s.step(v,recovery==4?145000:recovery==0?26000:12000);CHECK(st.deliver.empty()&&st.make.size()==1&&st.make[0].position==*v.porter);
     }
     Share own;auto v=lastView();own.step(v,1000);hear(own,{hold(0)});v.records.clear();auto e=handin(0);e.own=true;hear(own,{e},2000);
     CHECK(own.step(v,3000).make.empty());   // our own acknowledgement cannot pretend another player delivered
@@ -174,6 +175,13 @@ static void lastHolder(){
     auto st=batch.step(v,2000);CHECK(st.deliver.size()==2&&st.make.empty());
 }
 // An order of one case (order 2's, order 3's) is each game's own: no hold, no removal, no hand-in said or applied.
+// Two games carry the case another player frees (a dropped duplicate): the first of them to claim it is the holder; no game makes one.
+static void takeover(){
+    Share s;auto v=view();s.step(v,1000);hear(s,{hold(0)});s.step(v,2000);v.records.erase(v.records.begin());
+    auto e=hold(0,0);e.stamp=2;hear(s,{e},3000);CHECK(s.step(v,4000).make.empty());
+    auto claim=hold(0);claim.stamp=3;hear(s,{claim},9000);CHECK(s.step(v,30000).make.empty());
+    e.stamp=4;hear(s,{e},40000);CHECK(s.step(v,54999).make.empty());CHECK(s.step(v,55000).make.size()==1);   // a new release starts a new wait
+}
 static void singleCase(){
     Share s;auto v=view(1);v.records[0]=record(0,cargo::OnPorter);CHECK(s.step(v,1000).say.empty());
     v=view(1);hear(s,{hold(0)});auto st=s.step(v,2000);CHECK(st.remove.empty()&&st.make.empty()&&st.say.empty());
@@ -209,4 +217,4 @@ static void holdTransitions(){
     e.value=1;e.stamp=5;hear(s,{e},23000);CHECK(s.step(v,23000).log.size()==1);
     CHECK(s.step(v,143000).log==std::vector<std::string>{"STORYCASES unit 0 of order 10 released"});CHECK(s.step(v,144000).log.empty());
 }
-int main(){scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();singleCase();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}
+int main(){scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();singleCase();takeover();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}

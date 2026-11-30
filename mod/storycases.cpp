@@ -63,7 +63,14 @@ void Share::hear(const groupevents::Answer& a,uint64_t now){
 #endif
         }
         else {const uint64_t ago=uint64_t(std::max<int64_t>(0,e.age))*1000;
-            holds_[k]=Hold{e,now+(ago<HoldMs?HoldMs-ago:0)};}
+            const auto old=holds_.find(k);
+            // The releaser repeats its release: only the first one starts the wait.
+            const uint64_t freed=e.value!=0?0:
+#ifndef MUTANT_STORYCASES_TAKEOVER_REPEAT
+                old!=holds_.end()&&old->second.e.value==0?old->second.freed:
+#endif
+                now;
+            holds_[k]=Hold{e,now+(ago<HoldMs?HoldMs-ago:0),freed};}
     }
 }
 Step Share::step(const View& v,uint64_t now){
@@ -145,8 +152,8 @@ Step Share::step(const View& v,uint64_t now){
     // A joining game can recover even before it has seen a local copy. Never create a case for another story point.
     for(auto& [k,h]:holds_)if(rows.count(k)&&rows.at(k).state==orders::NotDelivered&&!remembered_.count(k)&&remembered_.size()<4096)remembered_[k]=from(h.e);
     // A terminal stages a hand-in exactly like a put-down. Wait for its rows/storage to settle before releasing.
-    for(auto k:carried_)if(!v.sharing||!carrying.count(k))settling_.emplace(k,now);
-    for(auto k:carrying)if(v.sharing){released_.erase(k);settling_.erase(k);}
+    for(auto k:carried_)if(!v.sharing||!carrying.count(k)){settling_.emplace(k,now);lost_[k]=now;}
+    for(auto k:carrying)if(v.sharing){lost_.erase(k);released_.erase(k);settling_.erase(k);}
     std::set<uint64_t> fresh;
     for(auto it=settling_.begin();it!=settling_.end();){auto k=it->first;
         if(!rows.count(k)||rows.at(k).state==orders::Delivered||blocked.count(k)){released_.erase(k);it=settling_.erase(it);continue;}
@@ -242,7 +249,21 @@ Step Share::step(const View& v,uint64_t now){
 #endif
                 out.remove.push_back(r->second->index);
         }
-        if(!away&&r==records.end()){
+        // Freed a moment ago: another player who carries his own copy claims it at his next heartbeat. No extra case until then.
+        bool claimable=false;
+        if(v.sharing&&h!=holds_.end()&&!(last&&(v.lastCase=="always"||(heard_.count(k)&&!heard_.at(k).own)))){
+            const auto& held=h->second;
+            // This porter's own hold of a case he lost: his release is on its way.
+            const uint64_t since=held.e.value==0?held.freed:!held.e.own?held.expires:
+#ifndef MUTANT_STORYCASES_LOST
+                lost_.count(k)?lost_.at(k)+SettleMs:
+#endif
+                0;
+#ifndef MUTANT_STORYCASES_TAKEOVER
+            claimable=!away&&since&&now<since+TakeoverMs;
+#endif
+        }
+        if(!away&&!claimable&&r==records.end()){
             if(h!=holds_.end()&&h->second.e.value==0)c.position={h->second.e.place[0],h->second.e.place[1],h->second.e.place[2]};
             auto goal=v.goals.find(c.tag.mission);
             bool atGoal=v.porter&&goal!=v.goals.end()&&near(*v.porter,goal->second);
@@ -283,7 +304,7 @@ bool Share::apply(const Step& s,const Ops& ops){
     if(!s.make.empty()&&ops.persist&&!ops.persist(dump()))return false;
     return true;
 }
-void Share::reset(){seen_.clear();active_.clear();applied_.clear();carried_.clear();released_.clear();settling_.clear();lastTold_.clear();waitingTold_.clear();cargoTold_.clear();logged_.clear();nextSay_=0;}
+void Share::reset(){seen_.clear();active_.clear();applied_.clear();carried_.clear();released_.clear();settling_.clear();lost_.clear();lastTold_.clear();waitingTold_.clear();cargoTold_.clear();logged_.clear();nextSay_=0;}
 std::string Share::dump() const {
     json::Value d=json::Value::object(),list=json::Value::array(),pending=json::Value::array(),made=json::Value::array();d.set("format",2);
     for(auto& [_,c]:remembered_)list.push(json::parse(groupevents::body(event(c,0))));

@@ -68,6 +68,8 @@ more. The log says "waiting for another player to bring unit U" once for that un
 unknown. `"always"` recreates the last case immediately, even while another player holds it.
 
 An absent case is also recreated when its hold expires, its holder releases or loses it, or sharing stops.
+After a release, a loss or an expiry the other games wait 15 s, so that a player who carries a duplicate can claim the
+hold first; a last case that another player handed in comes at once.
 A disconnected holder's hold expires within 120 s of its last accepted heartbeat, so each player can finish
 after the holder leaves or times out. Recovery
 uses the last known world position. For the final unit it uses this porter's position when they are within 30 m

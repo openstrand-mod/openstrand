@@ -9,6 +9,7 @@
 namespace mod::storycases {
 using Place=std::array<double,3>;
 constexpr uint64_t HeartbeatMs=10000,HoldMs=world::storycases::HoldSeconds*1000,SettleMs=3000;
+constexpr uint64_t TakeoverMs=HeartbeatMs+5000;   // a freed case waits this long for another player who carries one to claim it
 struct View {
     bool sharing=true,gated=false,event=false,loading=false;
     std::string lastCase="delivered",deliveredCargo="remove";
@@ -46,14 +47,14 @@ public:
     std::string dump() const;
     bool load(const std::string&);   // all-or-nothing, bounded, no I/O
 private:
-    struct Hold { groupevents::Event e; uint64_t expires=0; };
+    struct Hold { groupevents::Event e; uint64_t expires=0,freed=0; };   // freed: when the release was first heard
     std::string epoch_;std::set<std::string> oldEpochs_;
     std::map<uint64_t,Hold> holds_;
     std::map<uint64_t,groupevents::Event> heard_,said_;
     std::map<uint64_t,uint64_t> revisions_;
     std::map<uint64_t,uint16_t> seen_;
     std::set<uint64_t> applied_,carried_,released_,lastTold_,waitingTold_,cargoTold_,active_,made_;
-    std::map<uint64_t,uint64_t> settling_,logged_;
+    std::map<uint64_t,uint64_t> settling_,lost_,logged_;
     std::map<uint64_t,orderload::Case> remembered_;
     uint64_t nextSay_=0,serial_=0;
 };
