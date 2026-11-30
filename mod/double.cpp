@@ -430,8 +430,14 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake){
 #endif
     if(eventWait_&&!event&&!settling){eventWait_=false;record_("BODY the game event is over: the body can be made\n");}
     if(body_){
+        // The boots copy wears a set only the porter's own streaming keeps loaded. An event can change his boots, and the game
+        // then unloads the old set: drawing it or taking it off afterwards crashed all three games at the end of order 2's
+        // delivery (2026-11-30). The copy comes off when the event starts and a new one is made once play has settled.
 #ifndef MUTANT_OWNBODY_EVENT_BOOTS
-        if(!event)
+        if(event){if(api_.dropBoots&&bootsOn_){bootsOn_=false;api_.dropBoots(body_);booted_=false;bootsTries_=0;bootsWait_=0;record_("BODY boots: off while a game event or cutscene is on\n");}return body_;}
+#ifndef MUTANT_OWNBODY_EVENT_BOOTS_SETTLE
+        if(settling)return body_;
+#endif
 #endif
         wearBoots(porter.entity);return body_;}
     if(exhausted())return body_;
@@ -492,7 +498,7 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake){
     api_.park(body_);
 #endif
     std::ostringstream o;o<<"BODY own body 0x"<<std::hex<<body_<<" made and parked\n";record_(o.str());
-    booted_=false;bootsTries_=0;bootsWait_=0;wearBoots(porter.entity);
+    booted_=false;bootsOn_=false;bootsTries_=0;bootsWait_=0;wearBoots(porter.entity);
     return body_;
 }
 void OwnBody::wearBoots(uint64_t porter){
@@ -503,6 +509,7 @@ void OwnBody::wearBoots(uint64_t porter){
 #endif
     bootsWait_=BootsEveryTicks-1;
     if(!booted_)++bootsTries_;
+    bootsOn_=true;
     bool ok=api_.boots(body_,porter);
 #ifndef MUTANT_OWNBODY_BOOTS_FOLLOW
     booted_=booted_||ok;

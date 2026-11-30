@@ -292,7 +292,7 @@ public:
     bool undressed() const {return undressed_;}   // the body could not be dressed and was removed: waiting for the porter to be dressed
 private:
     OwnBodyApi api_;std::function<void(const std::string&)> record_;uint64_t porter_=0,body_=0;unsigned failures_=0;unsigned waited_=0,sinceRemoved_=0,sincePlay_=EventSettleTicks;bool undressed_=false,stalled_=false,anyway_=false,eventWait_=false;
-    bool booted_=false;unsigned bootsTries_=0,bootsWait_=0;
+    bool booted_=false,bootsOn_=false;unsigned bootsTries_=0,bootsWait_=0;
     void wearBoots(uint64_t porter);   // the porter's boots on body_ (OwnBodyApi::boots), paced and bounded
 };
 class Double {

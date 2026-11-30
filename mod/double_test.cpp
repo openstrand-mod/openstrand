@@ -374,15 +374,19 @@ void bootsOnBody(){
      o.tick(porter);CHECK(asked.size()==2);
      *ok=true;for(unsigned i=0;i<OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==3);
      for(unsigned i=0;i<10;++i)o.tick(porter);CHECK(asked.size()==13);                                // on: followed every tick
+     // An event takes the copy off once, while its set is still loaded; nothing is asked during it or until play has settled.
      for(unsigned i=0;i<OwnBody::BootsEveryTicks+1;++i)CHECK(o.tick(porter,true)==made);
-     CHECK(asked.size()==13);   // kept through events, without copying the event's boots
+     CHECK(asked.size()==13&&drops==1);
+     for(unsigned i=0;i<OwnBody::EventSettleTicks;++i)o.tick(porter);CHECK(asked.size()==13&&drops==1);
+     o.tick(porter);CHECK(asked.size()==14);                                                           // then a new copy at once
+     o.tick(porter);CHECK(asked.size()==15);                                                           // on again: followed every tick
      *ok=false;for(unsigned i=0;i<(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks;++i)o.tick(porter);  // a booted body is never given up
-     CHECK(asked.size()==13+(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks);
+     CHECK(asked.size()==15+(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks);
      made=0;asked.clear();CHECK(o.tick(porter)==0x9002&&asked.size()==1);                              // lost: the new body is asked at once
      for(unsigned i=0;i<(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks;++i)o.tick(porter);
      CHECK(asked.size()==OwnBody::MaxBootsTries);
      unsigned gave=0;for(auto& r:rows)gave+=r.find("given up")!=std::string::npos;CHECK(gave==1);
-     o.remove();CHECK(drops==1&&made==0);
+     o.remove();CHECK(drops==2&&made==0);
      // Without the hook nothing changes.
      OwnBodyApi bare=api;bare.boots=nullptr;bare.dropBoots=nullptr;bare.remove=[](uint64_t){};OwnBody n(bare,[](const std::string&){});CHECK(n.tick(porter)!=0);}
 }
