@@ -20,10 +20,13 @@ enum class Mode {Group,Legacy};
 // For a group server: everyone plays the host's story (starting from the host's save), or each player their own.
 enum class Story {Own,Shared};
 struct HostSettings {Mode mode=Mode::Group;Story story=Story::Own;};
-// Reads `legacy_lobby` and `host_story` from the [launcher] section. A launcher.ini of the version that had the group
-// server as a check box (`group`) keeps what its player had: `group=0` (the lobby) is the legacy choice, `group=1` or no
-// key (a fresh install) is the group server. The new key wins when both are there.
+// Reads `legacy_lobby` and `host_story` from the [launcher] section. The group server is the default for everyone: only
+// `legacy_lobby=1` (the legacy choice, made on Play or in Settings) gives the lobby. The earlier check box (`group`) is
+// not read: launchers wrote `group=0` for every player, so it says nothing about a choice.
 HostSettings hostSettings(const std::string& ini);
+// The one quiet line for a player whose launcher.ini has `group=0` and no `legacy_lobby` yet (the first start after the
+// change). The next write of the settings puts `legacy_lobby` in, so it shows once. "" otherwise.
+std::string hostNotice(const std::string& ini);
 std::vector<std::pair<std::string,std::string>> hostPairs(const HostSettings&);   // legacy_lobby, host_story
 const char* text(Story);                       // "own" / "shared"
 std::optional<Story> storyFrom(const std::string&);
@@ -71,8 +74,18 @@ struct Plan {
 Plan planJoin(const Rules&,playthroughs::Start playerChoice,bool hasOwn,const playthroughs::Summary& mine,const std::string& lastTaken,const Looked&);
 // The question or the warning, with both saves. `mineName` is the playthrough the player would continue.
 std::string askText(const Plan&,const std::string& mineName,int64_t offset=0);
-// The name of a playthrough made for a server: "Server 3fa9c2" (the server's own id, never a name a server gives itself).
-std::string serverStoryName(const std::string& serverId);
+// The name of a playthrough made for a server: the server's own name cleaned (control characters, markup and more than 40
+// bytes out), and the short id only when that is empty ("Server 3fa9c2") or a playthrough of that name exists ("Anna's
+// server (3fa9c2)"). Display only: the folder id of the playthrough is a random one.
+std::string serverStoryName(const std::string& serverName,const std::string& serverId,const std::vector<std::string>& existing);
+// What identifies the invite a player joined with, kept with the playthrough (never the key itself): a hash of the group
+// key, or of the listed server's path for a server from the public list.
+std::string groupHash(uint32_t secret,const std::string& listedPrefix);
+// The player's playthrough for a server: the one with that server id and the same invite hash, else one with no hash kept
+// yet (made before; `adopt` is set so the caller keeps the hash), else the first with that id but another hash: then
+// `mismatch` is set (the server says it is a server this player knows, but the invite is another one).
+std::optional<playthroughs::Playthrough> findShared(const playthroughs::Store&,const std::string& serverId,const std::string& hash,bool& mismatch,bool& adopt);
+enum class Spoof {None,UseOld,StartNew};   // the answer to the question about a server whose id belongs to another invite
 
 // The player's answer to Ask and Warn (Take is also the answer when the plan is to take).
 enum class Answer {Take,Mine,Cancel};
@@ -84,7 +97,8 @@ struct Joined {
 // Carries the plan out with the store: finds or makes the server's playthrough, switches to it and takes the host's save
 // (`fetch` downloads it first, so a failed or cancelled download changes nothing). Every failure is a plain sentence in
 // `status` and `start` false; a switch that went wrong is put back. Never starts when the store cannot be used.
-Joined enactJoin(playthroughs::Store&,const Plan&,Answer,const std::string& serverId,uint32_t account,
+struct JoinTarget {std::string serverId,serverName,hash;uint32_t account=0;};
+Joined enactJoin(playthroughs::Store&,const Plan&,Answer,const JoinTarget&,Spoof,
                  const std::function<bool(std::string& bytes,std::string& why)>& fetch);
 
 // ---- What the host shares ---------------------------------------------------------------------------------------------

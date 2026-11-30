@@ -114,6 +114,9 @@ public:
     std::string create(const std::string& name,Kind kind,const std::string& serverId="",std::optional<Start> start={});   // returns the id; no saves, not active
     void rename(const std::string& id,const std::string& name);
     void setStart(const std::string& id,Start);
+    // A short text kept with the playthrough in the index (its `extra`): key lower case letters and '_', value printable, at most 128 bytes.
+    void setField(const std::string& id,const std::string& key,const std::string& value);
+    std::string field(const std::string& id,const std::string& key) const;
     // Makes `id` the active playthrough: the active set moves to its folder and the chosen set in. Only while no game runs.
     void activate(const std::string& id);
     // Moves the playthrough to playthroughs\trash\; refuses the active one. The saves stay on disk.

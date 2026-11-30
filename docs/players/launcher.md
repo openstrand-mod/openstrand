@@ -81,8 +81,8 @@ until the game signs in, so always start the game from the launcher.
 In development. A host who chose **Shared story** keeps their newest save on the server, and the server's rules
 (`story_save`, `story_start`) say whether a joining player may start from it. The first time you join such a server:
 
-- The launcher makes a playthrough of its own for that server, named **Server** and the first letters of the server's
-  id, so your own story is not touched.
+- The launcher makes a playthrough of its own for that server, named after the server (with the first letters of its id
+  when it has no name or that name is already used), so your own story is not touched.
 - Your game starts from the host's newest save in it. A progress window shows the percent and a **Cancel** button;
   nothing of yours changes until the whole save has arrived and been checked.
 - Next time you join, you continue your own save in that playthrough.
@@ -90,6 +90,10 @@ In development. A host who chose **Shared story** keeps their newest save on the
 You can change this for each server in **Change...** under **When you join its server**: the host's save the first time
 and then your own (the default), the host's save every time, your own save always, or ask each time. A server's host can
 set this for all its players; the choice is then the host's, and the window says so.
+
+A server's id is whatever it says. If a server names a playthrough you have but its invite is not the one you joined with,
+the launcher asks first (**Start a new one** is the default, or **Use that playthrough**) and takes nothing into the old
+one until you choose. A new invite from the same host gets a new playthrough this way.
 
 When the host's save and yours cannot simply be told apart, or yours is further ahead, the launcher asks first and shows
 both saves (place, play time, date). **Use my own save** is always there, and **Cancel** does not start the game. A save
@@ -172,8 +176,8 @@ server's owner key):
 
 Two-player lobbies connect two PCs directly (legacy mode) and share your IP address with the other player; use a group
 server when playing with people you do not know. To use one, choose **Two players, direct connection (legacy)** under
-**Host a game**, or tick **Two players, direct (legacy)** in **Settings**. A launcher that had the old **Group server**
-box off keeps the lobby; a new install hosts a group server.
+**Host a game**, or tick **Two players, direct (legacy)** in **Settings**. **Host a game** runs a group server for
+everyone otherwise, also on a launcher that opened the lobby before; **Play** says so once.
 
 - **Host a game** → **Open lobby:** copy the `DS-...` invite, wait for your partner to join and click **Ready**, then
   click **Start game**.
@@ -232,7 +236,7 @@ See [Jobs](jobs.md#launcher-jobs-tab) for the queue and server policy rules.
 Settings save immediately when changed:
 
 - **Two players, direct (legacy):** off by default. When on, **Host a game** opens the older two-player lobby instead of
-  running a group server (`legacy_lobby`; a launcher.ini from before keeps its `group` choice).
+  running a group server (`legacy_lobby`).
 - **Rules of a new group world:** the preset for a new world a group server starts.
 - **Build other players' structures when they arrive (group servers):** on by default (`build_received`). Bridges and
   rain shelters the server hands your game are built at once; otherwise the game holds another player's bridge back

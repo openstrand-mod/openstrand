@@ -78,6 +78,7 @@ Policy parsePolicy(const std::string& body){
 #else
     p.server=v.get("server").string();p.preset=v.get("preset").string();
 #endif
+    if(v.get("name").isString())p.name=v.get("name").string();
     p.players=v.get("players").get("count").integer();p.limit=v.get("players").get("limit").integer();p.time=v.get("time").integer();
     for(auto& s:v.get("settings").items()){
         Setting one{s.get("key").string(),s.get("value").string(),s.get("preset").string(),s.get("text").string()};

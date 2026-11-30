@@ -180,7 +180,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `cutscene_skip` | string `each`, `majority`, `all`, `host` | `each` | How the players in one cutscene skip it; the server's rule `cutscene_skip` may override it | [doc](features/cutscene-vote.md) |
 | `cutscene_vote_seconds` | int 10..120 | 60 | How long a vote waits for the others, and the longest the ready phase waits | [doc](features/cutscene-vote.md) |
 | `cutscene_window_seconds` | int 10..600 | 120 | Players who enter the same cutscene within this many seconds of each other form a group | [doc](features/cutscene-vote.md) |
-| `cutscene_together` | bool | false | Wait for the players near before a cutscene starts | [doc](features/cutscene-vote.md) |
+| `cutscene_together` | bool | false | Wait for the players near before a cutscene starts. Not used yet: nothing in the mod acts on it, and the launcher has no control for it | [doc](features/cutscene-vote.md) |
 | `group_together` | bool | false | Deliveries made with players near credited through the server | [doc](features/deliveries-together.md) |
 | `group_pings` | bool | false | B pings, L likes the nearest other player | [doc](features/pings.md) |
 | `group_signals` | bool | false | Players near who are down, caught or calling, told by name | [doc](features/signals.md) |

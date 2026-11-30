@@ -47,11 +47,16 @@ static void settings() {
     using pf::Mode;using pf::Story;
     auto h=pf::hostSettings("");CHECK(h.mode==Mode::Group&&h.story==Story::Own);                        // a fresh install: the group server
     CHECK(pf::hostSettings("[launcher]\nname=Anna\nchoice=0\n").mode==Mode::Group);                    // no key at all
-    CHECK(pf::hostSettings("[launcher]\ngroup=0\n").mode==Mode::Legacy);                                // the lobby, as that player left it
-    CHECK(pf::hostSettings("[launcher]\ngroup=1\n").mode==Mode::Group);                                 // the group server check box was on
-    CHECK(pf::hostSettings("[launcher]\ngroup=0\nlegacy_lobby=0\n").mode==Mode::Group);                 // the new key wins
-    CHECK(pf::hostSettings("[launcher]\ngroup=1\nlegacy_lobby=1\n").mode==Mode::Legacy);
-    CHECK(pf::hostSettings("[launcher]\nlegacy_lobby=maybe\ngroup=0\n").mode==Mode::Legacy);           // a value this version does not know: the old key decides
+    CHECK(pf::hostSettings("[launcher]\ngroup=0\n").mode==Mode::Group);                                 // every earlier launcher wrote group=0: it says nothing about a choice
+    CHECK(pf::hostSettings("[launcher]\ngroup=1\n").mode==Mode::Group);
+    CHECK(pf::hostSettings("[launcher]\ngroup=0\nlegacy_lobby=0\n").mode==Mode::Group);
+    CHECK(pf::hostSettings("[launcher]\ngroup=1\nlegacy_lobby=1\n").mode==Mode::Legacy);                 // the legacy radio is the only way to the lobby
+    CHECK(pf::hostSettings("[launcher]\nlegacy_lobby=maybe\ngroup=0\n").mode==Mode::Group);
+    // the one quiet line: only for the earlier group=0, before legacy_lobby has been written
+    CHECK(pf::hostNotice("[launcher]\ngroup=0\nname=A\n")=="Host a game now runs a group server. The older two-player connection is under Legacy.");
+    CHECK(pf::hostNotice("").empty()&&pf::hostNotice("[launcher]\ngroup=1\n").empty()&&pf::hostNotice("[launcher]\nname=A\n").empty());
+    CHECK(pf::hostNotice("[launcher]\ngroup=0\nlegacy_lobby=0\n").empty()&&pf::hostNotice("[launcher]\ngroup=0\nlegacy_lobby=1\n").empty());   // after the first write it is gone
+    {std::string ini="[launcher]\ngroup=0\n";for(auto& kv:pf::hostPairs(pf::hostSettings(ini)))ini+=kv.first+"="+kv.second+"\n";CHECK(pf::hostNotice(ini).empty());}
     CHECK(pf::hostSettings("[other]\ngroup=0\n").mode==Mode::Group);                                    // another section's key is not the player's
     CHECK(pf::hostSettings("[launcher]\nhost_story=shared\n").story==Story::Shared&&pf::hostSettings("[launcher]\nhost_story=odd\n").story==Story::Own);
     for(auto m:{Mode::Group,Mode::Legacy})for(auto s:{Story::Own,Story::Shared}){   // what is written is what is read
@@ -92,9 +97,18 @@ static void words() {
     CHECK(pf::startChoices().size()==4&&pf::startText(pt::Start::Mine)=="My own save always");
     CHECK(pf::saveLines({})=="No save yet."&&pf::saveLines(s).find("Play time 0:01:40, saved 2027-01-15 08:00")!=std::string::npos);
     CHECK(!banned(detail)&&!banned(row)&&!banned(pf::saveLines(s)));
-    CHECK(pf::serverStoryName("3fa9c2d4e5")=="Server 3fa9c2");
+    CHECK(pf::serverStoryName("","3fa9c2d4e5",{})=="Server 3fa9c2"&&pf::serverStoryName("Anna's server","3fa9c2d4e5",{})=="Anna's server");
+    CHECK(pf::serverStoryName("Anna's server","3fa9c2d4e5",{"My co-op story","anna's SERVER"})=="Anna's server (3fa9c2)");   // the id only when the name is used
+    CHECK(pf::serverStoryName("<b>Hi</b>\x01 & \"you\"","aaaaaabbbb",{})=="bHi/b  you"||pf::serverStoryName("<b>Hi</b>\x01 & \"you\"","aaaaaabbbb",{})=="bHi/b you");
+    {auto n=pf::serverStoryName(std::string(30,'a')+"\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9","aaaaaabbbb",{});
+     CHECK(n.size()==40);}
+    {auto n=pf::serverStoryName(std::string(39,'a')+"\xc3\xa9","aaaaaabbbb",{});CHECK(n==std::string(39,'a'));}   // never half a character   // cut on a character
+    CHECK(pf::serverStoryName("\x01\x02 <>","aaaaaabbbb",{})=="Server aaaaaa");
+    CHECK(pf::groupHash(7,"").size()==32&&pf::groupHash(7,"")!=pf::groupHash(8,"")&&pf::groupHash(7,"")==pf::groupHash(7,"")&&pf::groupHash(7,"x")!=pf::groupHash(7,""));
 }
 
+template<class F> static bool throws_(F f){try{f();}catch(const std::exception&){return true;}return false;}
+static pf::JoinTarget T(const std::string& id,const std::string& hash="hash-one",const std::string& name=""){return {id,name,hash,1001};}
 // ---- the store and the start blocker ----
 struct Tree {
     fs::path data;int64_t time=1800000000;int counter=0;bool running=false;
@@ -112,7 +126,7 @@ static void blocker() {
     pt::Store bad(t.cfg());bad.open();auto why=pf::startBlocker(bad);
     CHECK(!bad.ok()&&why.find(bad.error())!=std::string::npos&&why.find("not started")!=std::string::npos&&!banned(why));
     pf::Plan plan;plan.serverStory=true;plan.act=pf::Plan::Take;bool fetched=false;
-    auto j=pf::enactJoin(bad,plan,pf::Answer::Take,"abcdef12",1001,[&](std::string&,std::string&){fetched=true;return true;});
+    auto j=pf::enactJoin(bad,plan,pf::Answer::Take,T("abcdef12"),pf::Spoof::None,[&](std::string&,std::string&){fetched=true;return true;});
     CHECK(!j.start&&!fetched&&j.status==why);                                          // nothing downloaded, nothing started
 }
 
@@ -165,44 +179,68 @@ static void enacting() {
     pf::Rules rules{"on","players"};
     // 1. the first join: a playthrough of the server's own is made, becomes active and takes the host's save
     auto plan=pf::planJoin(rules,pt::Start::HostFirst,false,{},"",host);
-    auto j=pf::enactJoin(s,plan,pf::Answer::Take,server,1001,fetchHost);
+    auto j=pf::enactJoin(s,plan,pf::Answer::Take,T(server),pf::Spoof::None,fetchHost);
     CHECK(j.start&&s.list().size()==2&&s.active()!=first&&j.playthrough==s.active()&&j.status.find("Server abcdef")!=std::string::npos);
     auto shared=*s.get(s.active());CHECK(shared.kind==pt::Kind::Shared&&shared.serverId==server&&shared.start==pt::Start::HostFirst&&!shared.hostFingerprint.empty());
     CHECK(s.progress(shared.id).playSeconds==10*3600+5*60+9&&s.progress(first).playSeconds==28*3600+5*60+9);   // theirs is untouched in its own playthrough
     CHECK(shared.last.known&&shared.last.place=="Lake Knot City");
     // 2. the second join: continue the own save, no download
-    j=pf::enactJoin(s,pf::planJoin(rules,shared.start,true,s.progress(shared.id),shared.hostFingerprint,host),pf::Answer::Take,server,1001,[&](std::string&,std::string&){CHECK(false);return false;});
+    j=pf::enactJoin(s,pf::planJoin(rules,shared.start,true,s.progress(shared.id),shared.hostFingerprint,host),pf::Answer::Take,T(server),pf::Spoof::None,[&](std::string&,std::string&){CHECK(false);return false;});
     CHECK(j.start&&s.active()==shared.id);
     // ...even after the player went back to their own story: the server's playthrough is used again
     s.activate(first);CHECK(s.active()==first);
-    j=pf::enactJoin(s,pf::planJoin(rules,shared.start,true,s.progress(shared.id),shared.hostFingerprint,host),pf::Answer::Take,server,1001,[&](std::string&,std::string&){CHECK(false);return false;});
+    j=pf::enactJoin(s,pf::planJoin(rules,shared.start,true,s.progress(shared.id),shared.hostFingerprint,host),pf::Answer::Take,T(server),pf::Spoof::None,[&](std::string&,std::string&){CHECK(false);return false;});
     CHECK(j.start&&s.active()==shared.id);
     // 3. a download that fails (or is cancelled) changes nothing and starts nothing
     s.activate(first);auto before=s.list().size();
     pf::Plan take;take.act=pf::Plan::Take;take.serverStory=true;
-    j=pf::enactJoin(s,take,pf::Answer::Take,server,1001,[&](std::string&,std::string& why){why="Cancelled.";return false;});
+    j=pf::enactJoin(s,take,pf::Answer::Take,T(server),pf::Spoof::None,[&](std::string&,std::string& why){why="Cancelled.";return false;});
     CHECK(!j.start&&s.active()==first&&s.list().size()==before&&j.status.find("Cancelled.")!=std::string::npos&&j.status.find("Nothing was changed")!=std::string::npos);
     // 4. a warning answered with "mine": the own save of the server's playthrough, or stay
     auto warn=pf::planJoin(rules,pt::Start::HostFirst,true,pt::Summary{true,"","",20*3600,0},"",host);CHECK(warn.act==pf::Plan::Warn);
-    j=pf::enactJoin(s,warn,pf::Answer::Mine,server,1001,fetchHost);CHECK(j.start&&s.active()==shared.id);
+    j=pf::enactJoin(s,warn,pf::Answer::Mine,T(server),pf::Spoof::None,fetchHost);CHECK(j.start&&s.active()==shared.id);
     s.activate(first);
-    j=pf::enactJoin(s,warn,pf::Answer::Cancel,server,1001,fetchHost);CHECK(!j.start&&s.active()==first&&j.status.find("cancelled")!=std::string::npos);
+    j=pf::enactJoin(s,warn,pf::Answer::Cancel,T(server),pf::Spoof::None,fetchHost);CHECK(!j.start&&s.active()==first&&j.status.find("cancelled")!=std::string::npos);
     // 5. a different server gets its own playthrough
-    auto j2=pf::enactJoin(s,take,pf::Answer::Take,"zzzzzz9999",1001,fetchHost);
+    auto j2=pf::enactJoin(s,take,pf::Answer::Take,T("zzzzzz9999"),pf::Spoof::None,fetchHost);
     CHECK(j2.start&&s.list().size()==3&&s.active()!=first&&s.active()!=shared.id);
     // 6. the plan says the active playthrough carries on: nothing changes
-    s.activate(first);pf::Plan stay;j=pf::enactJoin(s,stay,pf::Answer::Take,server,1001,fetchHost);CHECK(j.start&&s.active()==first&&j.status.empty());
+    s.activate(first);pf::Plan stay;j=pf::enactJoin(s,stay,pf::Answer::Take,T(server),pf::Spoof::None,fetchHost);CHECK(j.start&&s.active()==first&&j.status.empty());
     // 7. an invalid server id never makes a playthrough
-    auto n=s.list().size();j=pf::enactJoin(s,take,pf::Answer::Take,"../x",1001,fetchHost);CHECK(j.start&&s.list().size()==n&&s.active()==first);
+    auto n=s.list().size();j=pf::enactJoin(s,take,pf::Answer::Take,T("../x"),pf::Spoof::None,fetchHost);CHECK(j.start&&s.list().size()==n&&s.active()==first);
     // 8. the game runs: refused plainly, nothing changed
-    t.running=true;j=pf::enactJoin(s,take,pf::Answer::Take,"qqqqqq1111",1001,fetchHost);CHECK(!j.start&&s.list().size()==n&&s.active()==first&&!j.status.empty());t.running=false;
+    t.running=true;j=pf::enactJoin(s,take,pf::Answer::Take,T("qqqqqq1111"),pf::Spoof::None,fetchHost);CHECK(!j.start&&s.list().size()==n&&s.active()==first&&!j.status.empty());t.running=false;
     // 9. ask, answered with the host's save (a host_always rule replaces the progress and says so)
     auto always=pf::planJoin({"on","host_always"},pt::Start::Mine,true,s.progress(shared.id),shared.hostFingerprint,looked(2,"Order - 12:00:00"));
     CHECK(always.act==pf::Plan::Take&&always.hostDecides);
     auto newer=save(12,11);
-    j=pf::enactJoin(s,always,pf::Answer::Take,server,1001,[&](std::string& b,std::string&){b=newer;return true;});
+    j=pf::enactJoin(s,always,pf::Answer::Take,T(server),pf::Spoof::None,[&](std::string& b,std::string&){b=newer;return true;});
     CHECK(j.start&&s.active()==shared.id&&s.progress(shared.id).playSeconds==12*3600+5*60+9);
     CHECK(s.undo(shared.id,1001)&&s.progress(shared.id).playSeconds==10*3600+5*60+9);   // Undo last host save puts the earlier set back
+    // 10. a server that says it is one the player knows, with another invite: never reused silently, never a take into it
+    {
+        auto before=s.list().size();const auto oldSave=s.progress(shared.id).playSeconds;
+        auto j3=pf::enactJoin(s,take,pf::Answer::Take,T(server,"hash-two"),pf::Spoof::None,fetchHost);
+        CHECK(!j3.start&&s.list().size()==before&&s.active()==shared.id&&s.progress(shared.id).playSeconds==oldSave&&j3.status.find("invite")!=std::string::npos);
+        bool mismatch=false,adopt=false;auto f=pf::findShared(s,server,"hash-two",mismatch,adopt);CHECK(f&&f->id==shared.id&&mismatch&&!adopt);
+        f=pf::findShared(s,server,"hash-one",mismatch,adopt);CHECK(f&&f->id==shared.id&&!mismatch&&!adopt);
+        // a new one: its own playthrough, named after the server, with the new invite's hash; the old one untouched
+        auto j4=pf::enactJoin(s,take,pf::Answer::Take,T(server,"hash-two","Anna's server"),pf::Spoof::StartNew,fetchHost);
+        CHECK(j4.start&&s.list().size()==before+1&&s.active()!=shared.id&&s.get(s.active())->name=="Anna's server"&&s.field(s.active(),"group_hash")=="hash-two"&&s.field(shared.id,"group_hash")=="hash-one");
+        CHECK(s.progress(shared.id).playSeconds==oldSave);
+        auto fresh=s.active();
+        f=pf::findShared(s,server,"hash-two",mismatch,adopt);CHECK(f&&f->id==fresh&&!mismatch);   // the next join with that invite finds it
+        f=pf::findShared(s,server,"hash-one",mismatch,adopt);CHECK(f&&f->id==shared.id&&!mismatch);
+        // the player may choose the old one
+        s.activate(first);
+        auto j5=pf::enactJoin(s,pf::planJoin(rules,shared.start,true,s.progress(shared.id),shared.hostFingerprint,host),pf::Answer::Take,T(server,"hash-three"),pf::Spoof::UseOld,fetchHost);
+        CHECK(j5.start&&s.active()==shared.id);
+        // a playthrough with no hash kept (made before) takes the hash of the invite it is joined with
+        s.setField(shared.id,"group_hash","");
+        auto j6=pf::enactJoin(s,pf::planJoin(rules,shared.start,true,s.progress(shared.id),shared.hostFingerprint,host),pf::Answer::Take,T(server,"hash-nine"),pf::Spoof::None,fetchHost);
+        CHECK(j6.start&&s.field(shared.id,"group_hash")=="hash-nine");
+    }
+    CHECK(throws_([&]{s.setField(first,"Bad Key","x");})&&throws_([&]{s.setField(first,"ok","a\nb");})&&throws_([&]{s.setField("p-nope","ok","x");}));
     (void)names;
 }
 

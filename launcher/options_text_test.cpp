@@ -100,10 +100,12 @@ int main(int argc,char** argv){
     for(auto& k:inis)check(keys.count(k)>0,"explanation for a launcher.ini key nothing writes or reads: "+k);
 
     // ---- the options added with the Group settings page
-    for(auto key:{"cutscene_skip","cutscene_vote_seconds","cutscene_together"}){   // not yet tried in a real game
+    for(auto key:{"cutscene_skip","cutscene_vote_seconds"}){   // skipping was tried with two players in one order; the vote time is not tried
         auto o=op::forIni(key);
-        check(o&&o->who==op::Who::Group&&o->status==op::Status::InDevelopment,std::string("the cutscene choices are group choices that are in development: ")+key);
+        check(o&&o->who==op::Who::Group&&o->status==(std::string(key)=="cutscene_skip"?op::Status::Experimental:op::Status::InDevelopment),std::string("skipping is experimental and the vote time in development: ")+key);
     }
+    {auto o=op::forIni("cutscene_skip");check(o&&std::string(o->what).find("F10")!=std::string::npos&&std::string(o->what).find("3 seconds")!=std::string::npos,"the skip help names the real key");}
+    check(!op::forControl("CutsceneTogether")&&!op::forIni("cutscene_together"),"the unwired cutscene wait is not offered");
     {auto o=op::forIni("cutscene_skip");check(o&&std::string(o->what).find("The host may have set this")!=std::string::npos&&o->control==std::string("CutsceneSkip"),"the cutscene rule explains the host rule");}
     for(auto key:{"share_story_cases","story_last_case","story_delivered_cargo"}){
         auto o=op::forIni(key);

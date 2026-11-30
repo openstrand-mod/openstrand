@@ -238,11 +238,11 @@ test: playthroughs-test
 # the migration of the earlier check box, which save a join uses (against the real playthrough store), the words, and what
 # the host shares (against the server's own code), without a window.
 PLAYFLOW_TEST_SRC = playflow_test.cpp $(SRC) ../world/front.cpp ../world/dashboard.cpp ../world/travel.cpp ../world/api.cpp ../world/link_events.cpp ../world/link.cpp ../world/world.cpp ../world/stats.cpp ../world/collections.cpp ../world/signatures.cpp
-PLAYFLOW_MUTANTS = PLAYFLOW_MIGRATE PLAYFLOW_FRESH PLAYFLOW_RULE PLAYFLOW_OFFER PLAYFLOW_RULE_OFF PLAYFLOW_SERVER PLAYFLOW_BLOCKER PLAYFLOW_PLAYING PLAYFLOW_NOSAVE STORYCLIENT_INTERVAL
+PLAYFLOW_MUTANTS = PLAYFLOW_MIGRATE PLAYFLOW_FRESH PLAYFLOW_RULE PLAYFLOW_OFFER PLAYFLOW_RULE_OFF PLAYFLOW_SERVER PLAYFLOW_BLOCKER PLAYFLOW_PLAYING PLAYFLOW_NOSAVE PLAYFLOW_NOTICE PLAYFLOW_NAME_USED PLAYFLOW_SPOOF PLAYFLOW_SPOOF_FIND STORYCLIENT_INTERVAL
 build/playflow-test: $(PLAYFLOW_TEST_SRC) $(HEADERS) ../world/storysave.h ../world/front.h ../world/world.h saves_vectors.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $(PLAYFLOW_TEST_SRC) -o $@
 playflow-test: build/playflow-test
 	./build/playflow-test
-	python3 -B ../mod/mutants.py --sources "$(PLAYFLOW_TEST_SRC)" --prefix build/mutant-playflow- $(PLAYFLOW_MUTANTS) && echo KILLED 10 launcher playflow mutants
+	python3 -B ../mod/mutants.py --sources "$(PLAYFLOW_TEST_SRC)" --prefix build/mutant-playflow- $(PLAYFLOW_MUTANTS) && echo KILLED 14 launcher playflow mutants
 test: playflow-test
 .PHONY: playflow-test

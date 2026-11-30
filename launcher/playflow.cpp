@@ -1,5 +1,6 @@
 #include "playflow.h"
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 
 namespace launcher::playflow {
@@ -23,21 +24,24 @@ std::string placeAndTime(const pt::Summary& s){
 // ---- host settings ----
 HostSettings hostSettings(const std::string& ini) {
     HostSettings h;
-    auto legacy=strand::iniGet(ini,"launcher","legacy_lobby");
-    if(legacy=="0"||legacy=="1")h.mode=legacy=="1"?Mode::Legacy:Mode::Group;
-    else {
-        auto old=strand::iniGet(ini,"launcher","group");   // the earlier check box
 #ifndef MUTANT_PLAYFLOW_MIGRATE
-        if(old=="0")h.mode=Mode::Legacy;
+    if(strand::iniGet(ini,"launcher","legacy_lobby")=="1")h.mode=Mode::Legacy;
 #else
-        (void)old;
+    if(strand::iniGet(ini,"launcher","legacy_lobby")=="1"||(strand::iniGet(ini,"launcher","legacy_lobby").empty()&&strand::iniGet(ini,"launcher","group")=="0"))h.mode=Mode::Legacy;
 #endif
 #ifdef MUTANT_PLAYFLOW_FRESH
-        if(old.empty())h.mode=Mode::Legacy;
+    if(strand::iniGet(ini,"launcher","legacy_lobby").empty())h.mode=Mode::Legacy;
 #endif
-    }
-    if(auto s=storyFrom(strand::iniGet(ini,"launcher","host_story")))h.story=*s;
+    if(auto st=storyFrom(strand::iniGet(ini,"launcher","host_story")))h.story=*st;
     return h;
+}
+std::string hostNotice(const std::string& ini) {
+#ifndef MUTANT_PLAYFLOW_NOTICE
+    if(strand::iniGet(ini,"launcher","group")!="0"||!strand::iniGet(ini,"launcher","legacy_lobby").empty())return {};
+#else
+    if(strand::iniGet(ini,"launcher","group")!="0")return {};
+#endif
+    return "Host a game now runs a group server. The older two-player connection is under Legacy.";
 }
 std::vector<std::pair<std::string,std::string>> hostPairs(const HostSettings& h) {
     return {{"legacy_lobby",h.mode==Mode::Legacy?"1":"0"},{"host_story",text(h.story)}};
@@ -192,25 +196,65 @@ std::string askText(const Plan& p,const std::string& mineName,int64_t offset) {
     out+="Taking the host's save keeps your own in the history: Playthroughs, Undo last host save puts it back.";
     return out;
 }
-std::string serverStoryName(const std::string& id) {return "Server "+id.substr(0,6);}
+std::string serverStoryName(const std::string& serverName,const std::string& id,const std::vector<std::string>& existing) {
+    std::string clean;   // markup and control characters out first, then the store's own cleaning, then at most 40 bytes on a character boundary
+    for(unsigned char c:serverName){if(c<32||c==127||c=='<'||c=='>'||c=='&'||c=='"'||c=='`')continue;clean+=char(c);}
+    clean=pt::Store::cleanName(clean);
+    if(clean.size()>40){size_t n=40;while(n>0&&(static_cast<unsigned char>(clean[n])&0xC0)==0x80)--n;clean.resize(n);}
+    while(!clean.empty()&&clean.back()==' ')clean.pop_back();
+    auto lower=[](std::string v){for(auto& c:v)c=char(std::tolower(static_cast<unsigned char>(c)));return v;};
+    auto taken=[&](const std::string& n){for(auto& e:existing)if(lower(e)==lower(n))return true;return false;};
+    auto shortId=id.substr(0,6);
+    if(clean.empty())return "Server "+shortId;
+#ifndef MUTANT_PLAYFLOW_NAME_USED
+    if(taken(clean))return clean+" ("+shortId+")";
+#endif
+    return clean;
+}
+std::string groupHash(uint32_t secret,const std::string& listedPrefix) {
+    auto h=world::storysave::hash((listedPrefix.empty()?"group:"+std::to_string(secret):"listed:"+listedPrefix));
+    return h.substr(0,32);
+}
+std::optional<pt::Playthrough> findShared(const pt::Store& store,const std::string& serverId,const std::string& hash,bool& mismatch,bool& adopt) {
+    mismatch=adopt=false;std::optional<pt::Playthrough> other,blank;
+    for(auto& p:store.list()) {
+        if(p.kind!=pt::Kind::Shared||p.serverId!=serverId)continue;
+        auto kept=store.field(p.id,"group_hash");
+        if(kept==hash&&!kept.empty())return p;
+        if(kept.empty()){if(!blank)blank=p;}
+        else if(!other)other=p;
+    }
+    if(blank){adopt=true;return blank;}
+#ifndef MUTANT_PLAYFLOW_SPOOF_FIND
+    if(other){mismatch=true;return other;}
+#endif
+    return std::nullopt;
+}
 
-Joined enactJoin(pt::Store& store,const Plan& plan,Answer answer,const std::string& serverId,uint32_t account,
+Joined enactJoin(pt::Store& store,const Plan& plan,Answer answer,const JoinTarget& target,Spoof spoof,
                  const std::function<bool(std::string&,std::string&)>& fetch) {
+    const std::string& serverId=target.serverId;const uint32_t account=target.account;
     Joined out;out.playthrough=store.active();
     if(auto why=startBlocker(store);!why.empty()){out.status=why;return out;}
     if(plan.serverStory&&store.busy()){out.status="The game is running, so your saves cannot be switched. Close the game and join again. Nothing was changed.";return out;}
+    bool mismatch=false,adopt=false;
     auto find=[&]()->std::optional<pt::Playthrough>{
-        for(auto& p:store.list())if(p.kind==pt::Kind::Shared&&p.serverId==serverId)return p;
-        return std::nullopt;};
+        auto p=findShared(store,serverId,target.hash,mismatch,adopt);
+        if(p&&mismatch&&spoof==Spoof::StartNew)return std::nullopt;
+        return p;};
     auto nameOf=[&](const std::string& id){auto p=store.get(id);return p?p->name:std::string();};
     try {
         if(!plan.serverStory||!pt::Store::validServerId(serverId)){out.start=true;return out;}   // the active playthrough carries on
         auto mine=find();
+#ifndef MUTANT_PLAYFLOW_SPOOF
+        if(mismatch&&spoof==Spoof::None){out.status="This server says it is a server you know, but its invite is not the one you joined with. Nothing was changed.";return out;}
+#endif
         bool take=plan.act==Plan::Take||((plan.act==Plan::Ask||plan.act==Plan::Warn)&&answer==Answer::Take);
         if(!take&&(plan.act==Plan::Ask||plan.act==Plan::Warn)&&answer==Answer::Cancel){out.status="Not joined: you cancelled before the game started.";return out;}
         if(!take) {   // continue with a save of the player's own
             if(mine&&(store.hasProgress(mine->id)||plan.act==Plan::Mine)) {
                 if(store.active()!=mine->id)store.activate(mine->id);
+                if(adopt)store.setField(mine->id,"group_hash",target.hash);
                 out.status="Playing "+mine->name+" from your own save.";
             }
             out.start=true;out.playthrough=store.active();
@@ -222,7 +266,11 @@ Joined enactJoin(pt::Store& store,const Plan& plan,Answer answer,const std::stri
         const std::string before=store.active();bool made=false;std::string id;
         try {
             if(mine)id=mine->id;
-            else{id=store.create(serverStoryName(serverId),pt::Kind::Shared,serverId,pt::Start::HostFirst);made=true;}
+            else{
+                std::vector<std::string> used;for(auto& p:store.list())used.push_back(p.name);
+                id=store.create(serverStoryName(target.serverName,serverId,used),pt::Kind::Shared,serverId,pt::Start::HostFirst);made=true;
+            }
+            if(made||adopt)store.setField(id,"group_hash",target.hash);
             if(store.active()!=id)store.activate(id);
             auto r=store.takeHostSave(id,account,bytes);
             store.refresh(id);
