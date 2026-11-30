@@ -26,7 +26,7 @@ records, see [docs/verification/launcher-proxy.md](../verification/launcher-prox
 requiring no GUI framework or extra runtime. It follows the
 [coop-mod-kit standard](https://github.com/TommoDotCommo/coop-mod-kit/blob/main/STANDARD.md):
 
-- **A1:** tabs **Play**, **Saves**, **Challenges** (the one game-specific tab), **Settings**, **About**.
+- **A1:** tabs **Play**, **Saves**, **Challenges** (the one game-specific tab), **Jobs**, **Settings**, **Group settings**, **About**.
 - **A2 / A3:** **Host**, **Join** and **Solo** with one primary action; lobby as a state of **Play**.
 - **B1/B2/B5–B9, C3–C5, D3:** network discovery, CRC-checked invites, readiness and start handshake.
 - **E1, F1, G3:** settings saved on change, isolated co-op saves and backups, per-user protocol URI registration.
@@ -191,8 +191,8 @@ not built.
 - **`new_group_features`:** off by default, per player (`group_features.cpp`). `group_signals`, `group_shout` and
   `group_rescue` are written whenever it is on; `group_handover`, `handover_key` (`72`), `lost_cargo_notices`,
   `group_materials` and `group_signs` also need the notice token. Shared lockers need no mod key.
-- **`quick_chat`:** `quick_chat=1` in `launcher.ini` (off by default; no Settings checkbox yet). Written beside `chat`,
-  so only with a notice token; never in solo or two-player configs.
+- **`quick_chat`:** `quick_chat=1` in `launcher.ini` (off by default), set by **Group settings** → **Quick chat wheel**. Written
+  beside `chat`, so only with a notice token; never in solo or two-player configs.
 - **`test_mode`:** in group play, written as `"test_mode":{}` solely from the server policy (`strand::usePolicy`); the
   local Settings checkbox is ignored. In solo and two-player play, controlled per player by `test_mode` in
   `launcher.ini` (off by default).
@@ -252,6 +252,26 @@ Headless test flags (all imply `--dev-direct` or go with it; exit `0` on success
 - Launcher does not show a live group roster, has no Leave button (close the game), does not check the host's firewall
   for `openstrand-server.exe`, does not auto-refresh **Server owner**, and exposes kick/ban only via the server API or SSH
   ([rented-server.md](../hosting/rented-server.md)).
+
+## Option text and Group settings
+
+Every control of the launcher window and every `launcher.ini` key has an entry in `options_text.cpp` (portable, no window):
+a short label, one or two plain sentences, when the option applies (now, next game start, only as host, when clicked, next
+launcher start), who it affects (only the player, everyone in the group, the host) and its status (Experimental or In
+development, per [STATUS.md](../../STATUS.md)). `options_text.h` assembles the sentences (`help`, `helpLine`).
+
+- **Help strip:** a strip under the pages shows the text of the control under the mouse while the mouse moves, otherwise of the
+  control with the focus, so keyboard and controller navigation read it too (`updateHelp` in the 100 ms timer). The
+  same text is each control's tooltip.
+- **One name per control:** the `control(page,Identifier,...)` helper records the identifier it was called with; the option text
+  is looked up by that name. A control added through the helper needs an entry in `options_text.cpp`.
+- **Check:** `options_text_test.cpp` reads `main.cpp` as text and fails when a control, or a key the launcher writes or reads in
+  `launcher.ini` (including the keys of the update, voice, public list, job queue, challenge and group choices code), has no
+  entry, when an entry names nothing that exists, when a text is empty, longer than the help strip, or uses an internal name,
+  and when the Experimental and In development marks, the "everyone must agree" mark or the story choices' marks are lost.
+- **Group settings page:** `GroupChoices` (`group_features.h`) holds the choices; `groupChoicesFromIni`, `groupChoicesPairs` and
+  `groupChoicesConfig` read, keep and write them. [Keys the launcher writes from its Group settings](configuration.md#keys-the-launcher-writes-from-its-group-settings)
+  lists them. The audit of all options is [launcher-options.md](launcher-options.md).
 
 ## Jobs tab
 

@@ -523,7 +523,7 @@ config names the server instead:
   `strand_token`. The launcher turns it on with the notice token
 - `quick_chat`: hold X: quick-chat wheel of eight fixed lines ([Quick chat in group
   play](features/chat.md#quick-chat-in-group-play); Y is taken by text chat); requires `chat`. Off by default; the
-  launcher writes it beside `chat` when the player set `quick_chat=1` in `launcher.ini`
+  launcher writes it beside `chat` when the player turned on **Quick chat wheel** under **Group settings** (`quick_chat=1` in `launcher.ini`)
 - `server_info`: P: the server, who is online and its rules on the game's common dialogue ([The server
   page](features/server-page.md#the-server-page)). The launcher turns it on
 - `player_map`: the other players on the game's map ([Players on the map](features/player-map.md#players-on-the-map));
@@ -627,6 +627,24 @@ Tests: the rules in `unit.cpp` with two mutants (`CONFIG_GROUP`: the partner-onl
 needed; `CONFIG_SERVER_ANY`: any address once a server is listed); `test_probe.py` runs the mod with a group config
 on the test transport and counts what reaches the partner's side: nothing, and the core's handshake datagrams from
 the mutant build `fake-group-sends.so`. Not run: the Windows socket path in a game (no socket, no bind, the relay alone).
+
+## Keys the launcher writes from its Group settings
+
+The launcher's **Group settings** page keeps the player's choices in `launcher.ini` and writes the matching keys into a group
+config only (never a two-player or solo config). A choice that needs a part of group play the session lacks is left out, not
+refused: the keys that need the server's notice token (`share_story_cases`, `group_enemy_positions`) are written only with it.
+Every option is listed with its audience and status in [launcher-options.md](launcher-options.md).
+
+| `launcher.ini` key | Mod key | Written when |
+|---|---|---|
+| `share_story_cases` (0) | `share_story_cases`, with `story_last_case` and `story_delivered_cargo` | on, with the notice token; both choices are written then, with their values |
+| `story_last_case` (`delivered`) | `story_last_case` | `delivered` or `always` |
+| `story_delivered_cargo` (`remove`) | `story_delivered_cargo` | `remove` or `keep` |
+| `quick_chat` (0) | `quick_chat` | on, with `chat` |
+| `spectate` (0), `group_bosses` (0) | the same names | on, with other players drawn |
+| `group_enemy_positions` (0) | the same name | on, with other players drawn and the notice token |
+| `host_fights` (0), `join_fights` (0) | the same names | on |
+| `body_detail_metres` (30), `body_hide_metres` (0) | the same names | a value other than the default, 0..10000 |
 
 ## Names kept from the earlier project name
 

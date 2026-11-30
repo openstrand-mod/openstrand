@@ -14,6 +14,8 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 - [Challenges and collections](#challenges-and-collections)
 - [Jobs](#jobs)
 - [Settings](#settings)
+- [Group settings](#group-settings)
+- [What an option does](#what-an-option-does)
 - [Installing, updating and removing the mod](#installing-updating-and-removing-the-mod)
 - [Bug reports, firewall and other programs](#bug-reports-firewall-and-other-programs)
 
@@ -194,6 +196,33 @@ Settings save immediately when changed:
 - **Voice chat:** see [voice.md](voice.md).
 - **Register invite links (`openstrand://`):** registers the protocol handler for the current Windows user
   only (`openstrand.exe --register-protocol`).
+
+## Group settings
+
+The **Group settings** page holds choices that apply to group servers only, from the next game start. A choice marked
+"everyone" works only when every player of the group turns it on.
+
+| Choice | What it does | Who | Status |
+|---|---|---|---|
+| **Split story cargo** | The players of a group that have the same story order under way share its cases instead of each carrying all of them. Each player still finishes at the terminal. Off by default | everyone | Experimental |
+| **Last case** | The last case of a story order waits while another player carries it, or comes back to you at once | everyone | Experimental |
+| **Cases others delivered** | A case you carry is taken from your load when another player has handed it in, or you keep it | everyone | Experimental |
+| **Quick chat wheel** | Hold **X** to say one of eight fixed lines | you | In development |
+| **Watch other players' deliveries** | Watch a player near you make a delivery | you | Experimental |
+| **Story bosses together** | Players near each other fight a story boss with one health bar | everyone | Experimental |
+| **MULEs in the same place** | The players near each other see a camp's MULEs in the same places | everyone | Experimental |
+| **Offer my fights**, **Join fights others offer** | Fights with catchers are offered to the players near you, and you join the ones offered | everyone | Experimental |
+| **Simplified beyond**, **Hidden beyond** | Far characters of other players lose shadow and cloth, or are hidden, beyond a distance in metres (0 means never) | you | not tracked |
+
+Everything is off, or at the game's own value, until you change it. A choice that needs something the server does not give (a
+notice token, other players drawn) is left out of the game's config without an error.
+
+## What an option does
+
+A strip at the bottom of the window explains the option under the mouse while the mouse moves over it, and otherwise the option
+that has the focus, so the keyboard and the controller show it too. The same text appears as a tooltip. Each text says what the
+option does, who it affects, when it applies and, where true, that it is Experimental or In development. The full list with its
+audience and status is [launcher-options.md](../reference/launcher-options.md).
 
 ## Installing, updating and removing the mod
 

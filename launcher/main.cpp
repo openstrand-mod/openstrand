@@ -18,6 +18,8 @@
 #include "update_win.h"
 #include "publiclist_win.h"
 #include "padnav_win.h"
+#include "options_text.h"
+#include <map>
 #include <algorithm>
 #include "portmap_win.h"
 #include "../world/json.h"
@@ -39,6 +41,7 @@ fs::path settingsFile,executable;
 int selectedTab=0,choice=0;
 std::string yourColour="auto";
 unsigned othersDrawn=GroupOthers;   // Settings: other players drawn as full bodies
+launcher::GroupChoices groupChoices;   // the Group settings page (group_features.h)
 bool lan=true,tailscale=true,privacy=false,sharedWorld=false,groupHost=false,buildReceived=true,quickChat=false,testMode=false,newGroupFeatures=false,publishJobs=false,pasteGroup=false,initializing=true,joinAfterScan=false,joinScanStarted=false,remembered=false;
 std::string joinQuery;
 HWND ringControl=nullptr;   // the control the pad last moved to: the windows frame it (padnav_win.h drawRing)
@@ -68,7 +71,7 @@ int64_t portRenewAt=0;std::vector<unsigned> portPorts;std::string portNote,portR
 Session strandSession;bool haveStrand=false;            // the group server this launcher last hosted or joined: "My strand on this server"
 world::identity::Keys keys;                             // this install's key pair (player.key beside launcher.ini; core.h playerKeys)
 // The tabs (STANDARD.md A1: Play, Saves, the game's own tab, Settings, About).
-enum Page {PagePlay=0,PageSaves,PageChallenges,PageJobs,PageSettings,PageAbout,Pages};
+enum Page {PagePlay=0,PageSaves,PageChallenges,PageJobs,PageSettings,PageGroup,PageAbout,Pages};
 std::vector<HWND> controls[Pages];
 std::string challenge;   // the route challenge the next game runs (../docs/ROUTES.md; launcher.ini challenge=, Session::route)
 ds::voice::Settings voiceSettings;
@@ -77,7 +80,8 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,Invite,Copy,Leave,Ready,BackUp,OpenSaves,GamePath,Port,Lan,Tailscale,Privacy,Protocol,Guide,Home,Diagnose,World,HostSave,Import,Remove,GroupHost,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,TestModeBox,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,StoryCases,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,FightsHost,FightsJoin,EnemyPos,BodyDetail,BodyHide,HelpLine};
+constexpr int HelpHeight=84;   // the strip under the pages: what the control under the mouse or with the focus does
 const char* PolicyNames[]={"friends","solo","public"};
 HWND child(int id){return GetDlgItem(window,id);}
 std::wstring text(HWND h){int n=GetWindowTextLengthW(h);std::wstring s(n+1,0);GetWindowTextW(h,s.data(),n+1);s.resize(n);return s;}
@@ -87,6 +91,20 @@ void set(int id,const std::wstring& s){if(text(child(id))!=s)SetWindowTextW(chil
 void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.what());MessageBoxW(window,wtext(e.what()).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);}
 HWND control(int page,int id,const wchar_t* klass,const wchar_t* label,DWORD style=0){auto h=CreateWindowExW(wcscmp(klass,L"EDIT")==0?WS_EX_CLIENTEDGE:0,klass,label,WS_CHILD|(wcscmp(klass,L"STATIC")?WS_TABSTOP:0)|style,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(id)),nullptr,nullptr);SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);controls[page].push_back(h);return h;}
 void label(int page,int id,const wchar_t* s){control(page,id,L"STATIC",s,SS_LEFT);}
+// The option text (options_text.h): each control that is not a label is known by its identifier, a tooltip answers from
+// that name, and updateHelp shows the same text in the help strip. `control(page,Identifier,...)` stays the one way to add one.
+std::map<int,std::string> controlNames;
+HWND tips=nullptr;
+std::wstring tipText;
+HWND controlNamed(const char* name,int page,int id,const wchar_t* klass,const wchar_t* text,DWORD style=0){
+    auto h=control(page,id,klass,text,style);
+    if(wcscmp(klass,L"STATIC")){
+        controlNames[id]=name;
+        if(tips){TOOLINFOW ti{};ti.cbSize=sizeof(ti);ti.uFlags=TTF_IDISHWND|TTF_SUBCLASS;ti.hwnd=window;ti.uId=reinterpret_cast<UINT_PTR>(h);ti.lpszText=LPSTR_TEXTCALLBACKW;SendMessageW(tips,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&ti));}
+    }
+    return h;
+}
+#define control(page,id,...) controlNamed(#id,page,id,__VA_ARGS__)
 void place(int id,int x,int y,int w,int h){MoveWindow(child(id),x,y,w,h,TRUE);}
 void show(int id,bool yes){ShowWindow(child(id),yes?SW_SHOW:SW_HIDE);}
 // Where this player's co-op saves are, and whose they are. The account is the one signed in to Steam; without Steam
@@ -255,6 +273,7 @@ void writeSettings(){
     for(auto& kv:pl::settingPairs(directorySetting))pairs.push_back(std::move(kv));
     for(auto& kv:ds::voice::settingsPairs(voiceSettings))pairs.push_back(std::move(kv));
     for(auto& kv:update::settingsPairs(updateSettings))pairs.push_back(std::move(kv));
+    for(auto& kv:launcher::groupChoicesPairs(groupChoices))pairs.push_back(std::move(kv));
     atomicWrite(settingsFile,settingsText(readIni(),pairs));
 }
 void saveSettings(){if(!initializing)writeSettings();}
@@ -287,7 +306,7 @@ uint32_t groupKey(){if(!groupSecret){groupSecret=random32();writeSettings();}ret
 // Windows Firewall's verdict for the game's two UDP ports, read when the launcher starts and when a lobby opens.
 Firewall firewall=Firewall::Unknown;
 void readFirewallNow(){if(!gameFolder.empty())firewall=readFirewall(fs::path(gameFolder)/"ds.exe",{port,port+1});}
-Session chosenSession(){Session s;s.colour=yourColour;s.name=utf8(player);s.port=port;s.sharedWorld=sharedWorld;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.testMode=testMode;s.newGroupFeatures=newGroupFeatures;s.publishJobs=publishJobs;jobs::use(s,jobs::remembered(readIni()));return s;}   // a guest's choice is replaced by the host's (net_win.h)
+Session chosenSession(){Session s;s.colour=yourColour;s.name=utf8(player);s.port=port;s.sharedWorld=sharedWorld;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.testMode=testMode;s.newGroupFeatures=newGroupFeatures;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}   // a guest's choice is replaced by the host's (net_win.h)
 void render();
 // ---- A group server's rules (strand.h): the join screen and "My strand on this server", each a window of its own
 // over the launcher, which is disabled while one is open. Built without being seen on a screen (README).
@@ -1093,8 +1112,9 @@ void refreshRows(){
 }
 void render(){
     if(!window||!tab)return;
-    RECT rect;GetClientRect(window,&rect);int w=rect.right,h=rect.bottom;
-    MoveWindow(tab,20,65,w-40,32,TRUE);
+    RECT rect;GetClientRect(window,&rect);int w=rect.right,h=rect.bottom-HelpHeight;
+    MoveWindow(tab,20,65,w-40,32,TRUE);MoveWindow(child(HelpLine),20,rect.bottom-HelpHeight+8,w-40,HelpHeight-12,TRUE);
+
     for(int page=0;page<Pages;++page)for(auto c:controls[page])ShowWindow(c,page==selectedTab?SW_SHOW:SW_HIDE);
     TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=const_cast<wchar_t*>(net->lobby?L"Lobby":L"Play");TabCtrl_SetItem(tab,0,&item);
     if(selectedTab==0){
@@ -1150,6 +1170,16 @@ void render(){
         bool voiceOn=voiceSettings.mode!=ds::voice::Mode::Off;
         EnableWindow(child(VoicePtt),voiceSettings.mode==ds::voice::Mode::PushToTalk);
         for(int id:{VoiceVolume,VoiceInput,VoiceOutput})EnableWindow(child(id),voiceOn);}
+    if(selectedTab==PageGroup){
+        int half=(w-75)/2;
+        place(260,30,110,w-60,24);place(StoryCases,30,138,w-60,44);
+        place(261,30,194,250,24);place(StoryLast,290,190,w-320,120);place(262,30,230,250,24);place(StoryDelivered,290,226,w-320,120);
+        place(263,30,282,w-60,24);
+        place(QuickChatBox,30,312,half,26);place(Spectate,45+half,312,half,26);place(StoryBosses,30,342,half,26);place(EnemyPos,45+half,342,half,26);
+        place(FightsHost,30,372,half,26);place(FightsJoin,45+half,372,half,26);
+        place(264,30,424,w-60,24);place(265,30,458,230,24);place(BodyDetail,260,454,80,26);place(266,370,458,200,24);place(BodyHide,580,454,80,26);
+        place(267,30,510,w-60,90);
+        bool edit=!net->lobby;for(int id:{StoryCases,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,EnemyPos,FightsHost,FightsJoin,BodyDetail,BodyHide})EnableWindow(child(id),edit);}
     if(selectedTab==PageChallenges){int half=(w-75)/2,q=(w-60-3*10)/4;
         place(240,30,110,w-60,22);place(ChRecorded,30,134,w-60,80);
         place(241,30,222,90,22);place(ChName,125,218,w-155,26);
@@ -1427,14 +1457,30 @@ void timer(){
     std::string state=std::to_string(net->lobby)+std::to_string(net->hosting)+std::to_string(net->joined)+std::to_string(net->ready)+std::to_string(net->peerReady)+std::to_string(net->incoming.offered)+std::to_string(net->fetchingSave())+net->incoming.title+saveNote+net->status+voiceWorker.statusText();
     if(state!=lastState){diagnostic.Line("STATE "+state);lastState=state;render();}
 }
+// The help strip (options_text.h): what the control under the mouse does while the mouse moves over it, otherwise what
+// the control with the focus does, so the keyboard and the controller read it too.
+POINT helpMouse{-1,-1};DWORD helpMoved=0;std::wstring helpShown;
+HWND windowControl(HWND h){for(;h;h=GetParent(h))if(GetParent(h)==window)return h;return nullptr;}
+std::string helpOf(HWND c){auto it=c?controlNames.find(GetDlgCtrlID(c)):controlNames.end();return it==controlNames.end()?std::string():launcher::optiontext::helpLine(it->second);}
+void updateHelp(){
+    if(!window||!child(HelpLine)||popup)return;
+    POINT p{};GetCursorPos(&p);if(p.x!=helpMouse.x||p.y!=helpMouse.y){helpMouse=p;helpMoved=GetTickCount();}
+    std::string line;
+    if(GetTickCount()-helpMoved<4000){auto under=windowControl(WindowFromPoint(p));if(under&&IsWindowVisible(under))line=helpOf(under);}
+    if(line.empty())line=helpOf(windowControl(GetFocus()));
+    auto w=line.empty()?std::wstring(L"Point at an option, or move to it with the keyboard or the controller, to read what it does."):wtext(line);
+    if(w!=helpShown){helpShown=w;SetWindowTextW(child(HelpLine),w.c_str());}
+}
 LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     try {
         if(msg==WM_SIZE){render();return 0;}
-        if(msg==WM_GETMINMAXINFO){auto p=reinterpret_cast<MINMAXINFO*>(lp);p->ptMinTrackSize={800,760};return 0;}
+        if(msg==WM_GETMINMAXINFO){auto p=reinterpret_cast<MINMAXINFO*>(lp);p->ptMinTrackSize={800,850};return 0;}
         if(msg==WM_ACTIVATE&&LOWORD(wp)!=WA_INACTIVE&&!initializing){PostMessageW(h,WM_APP+2,0,0);}
         if(msg==WM_APP+2){offerClipboard();return 0;}
-        if(msg==WM_TIMER){if(wp==2)padPoll();else timer();return 0;}
+        if(msg==WM_TIMER){if(wp==2)padPoll();else{timer();updateHelp();}return 0;}
         if(msg==WM_PAINT&&ringControl&&GetParent(ringControl)==h){auto r=DefWindowProcW(h,msg,wp,lp);padnav::drawRing(h,ringControl);return r;}
+        if(msg==WM_NOTIFY&&tips&&reinterpret_cast<NMHDR*>(lp)->hwndFrom==tips&&reinterpret_cast<NMHDR*>(lp)->code==TTN_GETDISPINFOW){   // a tooltip asks for its text
+            auto d=reinterpret_cast<NMTTDISPINFOW*>(lp);tipText=wtext(helpOf(reinterpret_cast<HWND>(d->hdr.idFrom)));d->lpszText=tipText.data();return 0;}
         if(msg==WM_NOTIFY&&reinterpret_cast<NMHDR*>(lp)->hwndFrom==tab&&reinterpret_cast<NMHDR*>(lp)->code==TCN_SELCHANGE){switchTab(TabCtrl_GetCurSel(tab));scan(true);return 0;}
         if(msg==WM_COMMAND){int id=LOWORD(wp),event=HIWORD(wp);
             if(id==JList&&event==LBN_SELCHANGE)selectJob();
@@ -1448,6 +1494,10 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==GamePath&&event==EN_CHANGE){gameFolder=text(child(GamePath));saveSettings();}
             if(id==OthersDrawn&&event==EN_CHANGE){auto v=utf8(text(child(OthersDrawn)));if(!v.empty()&&v.size()<=2&&v.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(v));if(n<=32){othersDrawn=n;saveSettings();}}}
             if(id==Port&&event==EN_CHANGE){auto v=utf8(text(child(Port)));if(!v.empty()&&v.find_first_not_of("0123456789")==std::string::npos&&v.size()>=4&&v.size()<=5){auto p=std::stoul(v);if(p>=launcher::MinHostPort&&p<=launcher::MaxHostPort){port=unsigned(p);saveSettings();}}}
+            if((id==StoryLast||id==StoryDelivered)&&event==CBN_SELCHANGE){bool second=SendMessageW(child(id),CB_GETCURSEL,0,0)==1;
+                if(id==StoryLast)groupChoices.storyLast=second?"always":"delivered";else groupChoices.storyDelivered=second?"keep":"remove";saveSettings();}
+            if((id==BodyDetail||id==BodyHide)&&event==EN_CHANGE){auto v=utf8(text(child(id)));   // 0..10000 metres; anything else is not taken
+                if(!v.empty()&&v.size()<=5&&v.find_first_not_of("0123456789")==std::string::npos&&std::stoul(v)<=launcher::BodyMetresMax){(id==BodyDetail?groupChoices.bodyDetail:groupChoices.bodyHide)=unsigned(std::stoul(v));saveSettings();}}
             if(id==GroupPolicy&&event==CBN_SELCHANGE){auto i=SendMessageW(child(GroupPolicy),CB_GETCURSEL,0,0);if(i>=0&&i<3){groupPolicy=PolicyNames[i];saveSettings();}}
             if(id==VoiceMode&&event==CBN_SELCHANGE){auto i=SendMessageW(child(VoiceMode),CB_GETCURSEL,0,0);
                 voiceSettings.mode=i==1?ds::voice::Mode::PushToTalk:i==2?ds::voice::Mode::Activity:ds::voice::Mode::Off;
@@ -1501,6 +1551,10 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==UpdateSkip&&updateOffer){updateSettings.skipped=updateOffer->tag;updateOffer.reset();updateNote="Skipped. You will be told about a newer version.";writeSettings();updateShow();}
                 if(id==UpdateAuto||id==UpdatePre){auto on=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;(id==UpdateAuto?updateSettings.check:updateSettings.prereleases)=on;if(id==UpdatePre)updateSettings.skipped.clear();saveSettings();}
                 if(id==Lan||id==Tailscale||id==Privacy||id==World||id==GroupHost||id==BuildReceived||id==TestModeBox||id==NewGroupFeatures||id==PublishJobs||id==PortMapBox){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==Lan)lan=checked;if(id==Tailscale)tailscale=checked;if(id==Privacy)privacy=checked;if(id==World)sharedWorld=checked;if(id==GroupHost)groupHost=checked;if(id==BuildReceived)buildReceived=checked;if(id==TestModeBox)testMode=checked;if(id==NewGroupFeatures)newGroupFeatures=checked;if(id==PublishJobs)publishJobs=checked;if(id==PortMapBox){portMapping=checked;if(!checked)stopPortMapping();}saveSettings();}
+                if(id==StoryCases||id==QuickChatBox||id==Spectate||id==StoryBosses||id==EnemyPos||id==FightsHost||id==FightsJoin){
+                    auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;auto& g=groupChoices;
+                    bool* flag=id==StoryCases?&g.storyCases:id==QuickChatBox?&quickChat:id==Spectate?&g.spectate:id==StoryBosses?&g.storyBosses:id==EnemyPos?&g.enemyPositions:id==FightsHost?&g.hostFights:&g.joinFights;
+                    *flag=checked;saveSettings();}
                 if(id==Protocol){registerHandler(executable);MessageBoxW(h,L"Invite links now open this launcher for your Windows account.",L"Invite links",MB_OK);}
                 if(id==OpenSaves){fs::create_directories(options.data/"redirect-data");ShellExecuteW(h,L"open",(options.data/"redirect-data").c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
                 if(id==BackUp){if(!backupAllowed(net->lobby,gameRunning(gameFolder)))throw std::runtime_error("Leave the lobby and close the game before backing up.");auto dest=options.data/"backups"/std::to_string(std::time(nullptr));backup(options.data,dest);MessageBoxW(h,(L"Co-op saves backed up to:\n"+dest.wstring()).c_str(),L"Backup complete",MB_OK);}
@@ -1517,8 +1571,11 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     return DefWindowProcW(h,msg,wp,lp);
 }
 void buildControls(){
+    tips=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP|TTS_NOPREFIX,0,0,0,0,window,nullptr,nullptr,nullptr);
+    if(tips){SendMessageW(tips,TTM_SETMAXTIPWIDTH,0,520);SendMessageW(tips,TTM_SETDELAYTIME,TTDT_INITIAL,500);}
+    {auto strip=CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_VISIBLE|SS_LEFT,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(HelpLine)),nullptr,nullptr);SendMessageW(strip,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);}
     tab=CreateWindowExW(0,WC_TABCONTROLW,L"",WS_CHILD|WS_VISIBLE|WS_TABSTOP,0,0,0,0,window,nullptr,nullptr,nullptr);SendMessageW(tab,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);
-    for(auto name:{L"Play",L"Saves",L"Challenges",L"Jobs",L"Settings",L"About"}){TCITEMW t{};t.mask=TCIF_TEXT;t.pszText=const_cast<wchar_t*>(name);TabCtrl_InsertItem(tab,TabCtrl_GetItemCount(tab),&t);}
+    for(auto name:{L"Play",L"Saves",L"Challenges",L"Jobs",L"Settings",L"Group settings",L"About"}){TCITEMW t{};t.mask=TCIF_TEXT;t.pszText=const_cast<wchar_t*>(name);TabCtrl_InsertItem(tab,TabCtrl_GetItemCount(tab),&t);}
     auto title=CreateWindowExW(0,L"STATIC",L"OpenStrand",WS_CHILD|WS_VISIBLE,25,18,710,32,window,nullptr,nullptr,nullptr);SendMessageW(title,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont),TRUE);
     label(0,200,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);
     control(0,Host,L"BUTTON",L"Host a game",BS_AUTORADIOBUTTON|WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend",BS_AUTORADIOBUTTON);control(0,Solo,L"BUTTON",L"Play solo",BS_AUTORADIOBUTTON);control(0,PubChoice,L"BUTTON",L"Public servers",BS_AUTORADIOBUTTON);
@@ -1597,8 +1654,29 @@ void buildControls(){
     label(PageSettings,228,L"Vol %:");control(PageSettings,VoiceVolume,L"EDIT",std::to_wstring(voiceSettings.volume).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(VoiceVolume),EM_SETLIMITTEXT,3,0);
     label(PageSettings,229,L"Microphone:");control(PageSettings,VoiceInput,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     label(PageSettings,231,L"Playback:");control(PageSettings,VoiceOutput,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
-    control(PageSettings,Protocol,L"BUTTON",L"Open openstrand:// invite links in this launcher");label(PageSettings,222,L"Settings are saved on change. Each game uses two adjacent UDP ports. A group world that exists keeps its own rules.\nCo-op networking is always enforced offline. Proximity voice is opt-in (server policy voice=on; unencrypted UDP). Controller navigation and router mapping are not available yet.");
+    control(PageSettings,Protocol,L"BUTTON",L"Open openstrand:// invite links in this launcher");label(PageSettings,222,L"Settings are saved on change. Each game uses two adjacent UDP ports. A group world that exists keeps its own rules.\nCo-op networking is always enforced offline. Proximity voice is opt-in: it works only where the server allows it, and it is not encrypted.");
     label(PageAbout,230,(L"OpenStrand "+wtext(COOP_VERSION)+L"\nSteam Director's Cut build 13300582\n\nExperimental; not a playable release. Native Windows launcher.\nCo-op mod standard: Play, Saves, Challenges, Settings, About; DS invites and LAN/Tailscale discovery.\n\nInvite/discovery reference code: coop-mod-kit (MIT).\nNot affiliated with Kojima Productions or the game's publishers.\n\nWire version: "+wtext(wireVersion())).c_str());
+    // The Group settings page: choices for group play only (group_features.h), each with its status in the words of the label.
+    label(PageGroup,260,L"Story (group play)");
+    control(PageGroup,StoryCases,L"BUTTON",L"Split story cargo (experimental; tried with two players in the first order). The cases of a story order that everyone has under way are shared between the players. Everyone in the group must turn it on.",BS_AUTOCHECKBOX|BS_MULTILINE|BS_TOP);
+    label(PageGroup,261,L"Last case:");control(PageGroup,StoryLast,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    for(auto name:{L"Wait while another player carries it",L"Give it to me at once"})SendMessageW(child(StoryLast),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    label(PageGroup,262,L"Cases others delivered:");control(PageGroup,StoryDelivered,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    for(auto name:{L"Take them from my load",L"Let me keep them"})SendMessageW(child(StoryDelivered),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    SendMessageW(child(StoryLast),CB_SETCURSEL,groupChoices.storyLast=="always"?1:0,0);SendMessageW(child(StoryDelivered),CB_SETCURSEL,groupChoices.storyDelivered=="keep"?1:0,0);
+    label(PageGroup,263,L"Playing together (group play only)");
+    control(PageGroup,QuickChatBox,L"BUTTON",L"Quick chat wheel: hold X (not yet tried in a real game)",BS_AUTOCHECKBOX);
+    control(PageGroup,Spectate,L"BUTTON",L"Watch other players' deliveries (experimental)",BS_AUTOCHECKBOX);
+    control(PageGroup,StoryBosses,L"BUTTON",L"Story bosses together (experimental; everyone)",BS_AUTOCHECKBOX);
+    control(PageGroup,EnemyPos,L"BUTTON",L"MULEs in the same place (experimental; everyone)",BS_AUTOCHECKBOX);
+    control(PageGroup,FightsHost,L"BUTTON",L"Offer my fights to players near (experimental)",BS_AUTOCHECKBOX);
+    control(PageGroup,FightsJoin,L"BUTTON",L"Join fights others offer (experimental)",BS_AUTOCHECKBOX);
+    for(auto kv:{std::pair<int,bool>{QuickChatBox,quickChat},{Spectate,groupChoices.spectate},{StoryBosses,groupChoices.storyBosses},{EnemyPos,groupChoices.enemyPositions},{FightsHost,groupChoices.hostFights},{FightsJoin,groupChoices.joinFights},{StoryCases,groupChoices.storyCases}})
+        SendMessageW(child(kv.first),BM_SETCHECK,kv.second?BST_CHECKED:BST_UNCHECKED,0);
+    label(PageGroup,264,L"Other players' characters far away (saves frame rate; 0 means never)");
+    label(PageGroup,265,L"Simplified beyond (m)");control(PageGroup,BodyDetail,L"EDIT",std::to_wstring(groupChoices.bodyDetail).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(BodyDetail),EM_SETLIMITTEXT,5,0);
+    label(PageGroup,266,L"Hidden beyond (m)");control(PageGroup,BodyHide,L"EDIT",std::to_wstring(groupChoices.bodyHide).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(BodyHide),EM_SETLIMITTEXT,5,0);
+    label(PageGroup,267,L"These choices apply to group servers only, from the next game start. A choice marked \"everyone\" only works when every player in the group turns it on. Point at an option, or move to it with the keyboard or the controller, to read what it does.");
     control(PageAbout,Guide,L"BUTTON",L"Quick guide (F1)");control(PageAbout,Home,L"BUTTON",L"Project and issue tracker");control(PageAbout,Diagnose,L"BUTTON",L"Send diagnostics");control(PageAbout,Remove,L"BUTTON",L"Remove OpenStrand from the game");
     label(PageAbout,UpdateNote,L"");control(PageAbout,UpdateCheck,L"BUTTON",L"Check for updates");control(PageAbout,UpdateInstall,L"BUTTON",L"Download and install");control(PageAbout,UpdateSkip,L"BUTTON",L"Skip this version");
     control(PageAbout,UpdateAuto,L"BUTTON",L"Check for updates once a day (asks only the release page; nothing about you is sent)",BS_AUTOCHECKBOX);SendMessageW(child(UpdateAuto),BM_SETCHECK,updateSettings.check?BST_CHECKED:BST_UNCHECKED,0);
@@ -1652,6 +1730,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         testMode=GetPrivateProfileIntW(L"launcher",L"test_mode",0,settingsFile.c_str())!=0;             // off unless turned on
         voiceSettings=ds::voice::settingsFromIni(readIni());
         updateSettings=update::settingsFromIni(readIni());
+        groupChoices=launcher::groupChoicesFromIni(readIni());
         {auto kept=utf8(read(L"group_policy",L"friends"));for(auto name:PolicyNames)if(kept==name)groupPolicy=name;}
         std::string listTests,useTest;bool listTestsOnly=false;   // --list-test-saves, --use-test-save ID
         bool registerOnly=false,devStart=false,diagnosticsOnly=false,diagnosticsZipOnly=false,firewallOnly=false,forceWorld=false,devSessionGiven=false;std::string devPeer="127.0.0.1",groupTarget;uint32_t devSession=1;fs::path takeSave;
@@ -1782,10 +1861,10 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             launchGame(options,s);jobLaunched(s);return 0;
         }
         if(devStart){Session s=chosenSession();s.host=choice!=1;s.peer=devPeer;s.secret=devSession;launchGame(options,s);return 0;}
-        INITCOMMONCONTROLSEX cc{sizeof(cc),ICC_TAB_CLASSES};InitCommonControlsEx(&cc);
+        INITCOMMONCONTROLSEX cc{sizeof(cc),ICC_TAB_CLASSES|ICC_WIN95_CLASSES};InitCommonControlsEx(&cc);
         font=CreateFontW(-17,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");titleFont=CreateFontW(-24,0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
         WNDCLASSW cls{};cls.hInstance=instance;cls.lpszClassName=L"OpenStrandLauncher";cls.lpfnWndProc=procedure;cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);RegisterClassW(&cls);
-        window=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,L"OpenStrand",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,960,770,nullptr,nullptr,instance,nullptr);if(!window)throw std::runtime_error("Cannot create launcher window.");
+        window=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,L"OpenStrand",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,960,860,nullptr,nullptr,instance,nullptr);if(!window)throw std::runtime_error("Cannot create launcher window.");
         buildControls();if(!pasted.empty())set(Paste,wtext(pasted));initializing=false;render();ShowWindow(window,showCommand);SetTimer(window,1,100,nullptr);SetTimer(window,2,33,nullptr);scan(true);
         try{offerSetup(window);}catch(const std::exception& e){error(e);}
         if(!options.direct&&!options.prepareOnly&&update::due(updateSettings,int64_t(std::time(nullptr))))startUpdateCheck(false);   // lab copies and scripted runs never ask the network

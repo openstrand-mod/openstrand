@@ -41,11 +41,11 @@ whether each one is used. Features not yet verified live and without a server ru
 
 | Part | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [Story mode](#story-mode) | 24 | 8 | 2 | 1 | 35 |
+| [Story mode](#story-mode) | 24 | 9 | 1 | 1 | 35 |
 | [Post-story mode](#post-story-mode) | 0 | 19 | 7 | 8 | 34 |
 | [Both parts](#both-parts) | 19 | 11 | 31 | 3 | 64 |
 | [Foundation](#foundation) | 24 | 18 | 19 | 8 | 69 |
-| All | 67 | 56 | 59 | 20 | 202 |
+| All | 67 | 57 | 58 | 20 | 202 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -167,7 +167,7 @@ Playing through the game's story together, in two variants: **shared**, one play
 | <a id="share-order-units"></a>Split deliveries (`share_order_units`) | shared | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#a-split-delivery) |
 | <a id="share-order-load"></a>One shared load per order (`share_order_load`) | shared | Experimental | 2026-11-15 | [record](docs/VERIFICATION.md#one-shared-load-per-order) |
 | <a id="share-rewards"></a>Connection levels rise together (`share_rewards`) | shared | Experimental | 2026-11-16 | [record](docs/VERIFICATION.md#connection-levels-rise-together) |
-| <a id="shared-story-cases"></a>Story cases split between players (`share_story_cases`) | shared | In development | — | [record](docs/VERIFICATION.md#shared-story-cases) |
+| <a id="shared-story-cases"></a>Story cases split between players (`share_story_cases`) | shared | Experimental | 2026-11-30 | [record](docs/VERIFICATION.md#shared-story-cases) |
 
 ## Post-story mode
 
