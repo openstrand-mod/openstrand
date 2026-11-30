@@ -1812,7 +1812,7 @@ status = "Experimental"
 verified = "2026-11-30"
 record = "docs/VERIFICATION.md#shared-story-cases"
 next = "live-test"
-task = "Run split main and sub deliveries with an idle player and with one finishing early, on orders other than order 1, then disconnect a holder and load an older save; check recovery and each player's terminal story sequence."
+task = "Run split main and sub deliveries with cases picked up by three players and on orders other than order 1, then disconnect a holder over a real network, join late and load an older save; check recovery and each player's terminal story sequence."
 test = "Setup: players on one group server with group_orders and share_story_cases enabled, each with the same main or sub order under way. Do: carry different cases, put one down, hand in a partial load, disconnect a holder, then finish at each terminal. Expect: carried copies stay, missing copies return, one row stays open locally, and each player finishes with the game's story."
 needs = "two-pcs"
 

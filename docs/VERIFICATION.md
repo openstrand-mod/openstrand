@@ -582,8 +582,15 @@ another game although a third player still carried his. The other games now wait
 passing run the first player handed in two cases and the second one, all three games counted three, the first two waited
 for the third player's case, the third completed the order, and then the other two each got a last case and completed it,
 all with their cutscenes and order 2 under way. The cases were divided by a test command, not by picking them up. No crash.
-Unknown: three players picking cases up, an idle player, an early finish while others carry cases, disconnects, orders
-other than order 1, and the settings `story_last_case=always` and `story_delivered_cargo=keep` in a real game.
+
+**2026-11-30, early finish and idle player, order 1, cases divided by a test command:** passed with two and with three
+games. Early: one player completed the order first with a single case while the others carried theirs; the others kept
+every case, only that unit was delivered in their games, and each then completed the order. With two games the first
+player's own recreated case lay beside the terminal, which took it too; the other game agreed. Idle: the waiting players
+had no copy for 40 s and said they waited; after the holder's game was closed they had one within 122 to 130 s, and each
+completed the order. One three-player idle run stopped at a test fault after the first of the two completions; its rerun
+passed. No crash. Unknown: three players picking cases up, a real network disconnect, a late join, orders other than
+order 1, and the settings `story_last_case=always` and `story_delivered_cargo=keep` in a real game.
 
 <a id="shared-lockers-through-the-server"></a>
 ### Shared lockers through the server (the game's own mission calls; policy `lockers`)

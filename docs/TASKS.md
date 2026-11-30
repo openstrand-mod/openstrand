@@ -71,7 +71,7 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
   - Task: Have both players carry their copy of the same cargo unit of a shared order and one hand it in; only cargo lying in the world is removed from the partner's game, so what happens to the carried copy is unknown.
   - Test: Setup: a two-player lobby; one player takes a standard order at a terminal, both pick up their copy of the same case. Do: one player hands it in. Expect: unknown; report whether the other player's carried copy stays, goes, or can be handed in again, and press **F2** then.
 - **Story cases split between players (`share_story_cases`)** (id `shared-story-cases`) (shared): Experimental; needs two PCs. [status](../STATUS.md#shared-story-cases) · [record](VERIFICATION.md#shared-story-cases)
-  - Task: Run split main and sub deliveries with an idle player and with one finishing early, on orders other than order 1, then disconnect a holder and load an older save; check recovery and each player's terminal story sequence.
+  - Task: Run split main and sub deliveries with cases picked up by three players and on orders other than order 1, then disconnect a holder over a real network, join late and load an older save; check recovery and each player's terminal story sequence.
   - Test: Setup: players on one group server with group_orders and share_story_cases enabled, each with the same main or sub order under way. Do: carry different cases, put one down, hand in a partial load, disconnect a holder, then finish at each terminal. Expect: carried copies stay, missing copies return, one row stays open locally, and each player finishes with the game's story.
 
 <a id="story-research"></a>
