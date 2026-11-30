@@ -18,6 +18,7 @@
 #include "update_win.h"
 #include "publiclist_win.h"
 #include "padnav_win.h"
+#include "theme_win.h"
 #include <algorithm>
 #include "portmap_win.h"
 #include "../world/json.h"
@@ -32,7 +33,8 @@ using namespace launcher;
 namespace {
 diag::Session diagnostic;
 HWND window,tab;
-HFONT font,titleFont;
+namespace ui=launcher::look;
+namespace th=launcher::theme;
 std::unique_ptr<Network> net;
 LaunchOptions options;
 fs::path settingsFile,executable;
@@ -85,10 +87,47 @@ std::wstring text_(HWND h){return text(h);}   // where a local `text` hides the 
 std::string utf8(const std::wstring& s){if(s.empty())return {};int n=WideCharToMultiByte(CP_UTF8,0,s.data(),int(s.size()),nullptr,0,nullptr,nullptr);std::string v(n,0);WideCharToMultiByte(CP_UTF8,0,s.data(),int(s.size()),v.data(),n,nullptr,nullptr);return v;}
 void set(int id,const std::wstring& s){if(text(child(id))!=s)SetWindowTextW(child(id),s.c_str());}
 void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.what());MessageBoxW(window,wtext(e.what()).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);}
-HWND control(int page,int id,const wchar_t* klass,const wchar_t* label,DWORD style=0){auto h=CreateWindowExW(wcscmp(klass,L"EDIT")==0?WS_EX_CLIENTEDGE:0,klass,label,WS_CHILD|(wcscmp(klass,L"STATIC")?WS_TABSTOP:0)|style,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(id)),nullptr,nullptr);SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);controls[page].push_back(h);return h;}
+// ---- Controls and layout. Pages are laid out in logical pixels (96 DPI) as a column of rows from y=0 at the top of the
+// content area; place() scales to the window's DPI, moves a page that is taller than the window up by its scroll
+// position and keeps each field inside the frame the window paints for it (theme_win.h). Controls are created by
+// control(page,id,...) and shown by render().
+enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp};
+int scrollY[Pages]={},contentBottom=0,viewportH=0,contentTop=0,logicalW=0,logicalH=0,maxScroll=0;
+std::vector<int> headingIds;                  // static headings: a hairline runs from the text to the right edge (paintRules)
+std::wstring helpTexts[Pages];                // what the help strip shows on each page (helpFor, setHelpText)
+HWND makeControl(HWND parent,int id,const wchar_t* klass,const wchar_t* label,DWORD style,bool visible){
+    bool edit=wcscmp(klass,L"EDIT")==0,list=wcscmp(klass,L"LISTBOX")==0,combo=wcscmp(klass,L"COMBOBOX")==0,plain=wcscmp(klass,L"STATIC")==0;
+    if(list){style&=~DWORD(WS_BORDER);style|=LBS_OWNERDRAWFIXED|LBS_HASSTRINGS|LBS_NOINTEGRALHEIGHT;}   // drawn by theme_win.h, strings kept for LB_GETTEXT
+    if(combo)style|=CBS_OWNERDRAWFIXED|CBS_HASSTRINGS;
+    auto h=CreateWindowExW(0,klass,label,WS_CHILD|WS_CLIPSIBLINGS|(visible?WS_VISIBLE:0)|(plain?0:WS_TABSTOP)|style,0,0,0,0,parent,reinterpret_cast<HMENU>(INT_PTR(id)),nullptr,nullptr);
+    SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(ui::state().body),TRUE);
+    if(edit){SendMessageW(h,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,MAKELPARAM(ui::px(8),ui::px(8)));ui::subclassEdit(h);}
+    if(list)ui::skin(h);
+    if(combo)ui::subclassCombo(h);
+    return h;
+}
+HWND control(int page,int id,const wchar_t* klass,const wchar_t* label,DWORD style=0){auto h=makeControl(window,id,klass,label,style,false);controls[page].push_back(h);return h;}
 void label(int page,int id,const wchar_t* s){control(page,id,L"STATIC",s,SS_LEFT);}
-void place(int id,int x,int y,int w,int h){MoveWindow(child(id),x,y,w,h,TRUE);}
+void dim(int id){ui::kind(child(id),ui::Kind::Dim);}
+void heading(int page,int id,const wchar_t* s){auto h=control(page,id,L"STATIC",s,SS_LEFT);ui::kind(h,ui::Kind::Heading);headingIds.push_back(id);}
+// Moves a control to (x,y,w,h) of the page (logical pixels). Fields (edits, lists, drop-downs) sit 2 px inside the frame.
+void place(int id,int x,int y,int w,int h){
+    HWND c=child(id);if(!c)return;
+    contentBottom=std::max(contentBottom,y+h);
+    auto k=ui::className(c);bool field=ui::isField(k);int inset=field?ui::fieldInset():0;
+    int X=ui::px(x)+inset,Y=ui::px(contentTop+y-scrollY[selectedTab])+inset,W=ui::px(w)-2*inset,H=ui::px(h)-2*inset;
+    if(std::find(headingIds.begin(),headingIds.end(),id)!=headingIds.end())W=std::min(W,ui::textWidth(text(c),ui::state().heading)+ui::px(6));   // as wide as its text: the window paints the hairline after it
+    if(k==L"ComboBox"){ui::placeCombo(c,X,Y,W,H);return;}
+    SetWindowPos(c,nullptr,X,Y,W,H,SWP_NOZORDER|SWP_NOACTIVATE|(k==L"Edit"?SWP_FRAMECHANGED:0));
+}
 void show(int id,bool yes){ShowWindow(child(id),yes?SW_SHOW:SW_HIDE);}
+// The height (logical) a label needs when wrapped to logical width w; an option (check box or radio) also keeps its row height.
+int wrapH(int id,int w){auto c=child(id);auto t=text(c);if(t.empty())return 0;return ui::lg(ui::textHeight(t,ui::px(w),ui::fontOf(ui::kindOf(c))))+4;}
+int optionH(int id,int w){auto t=text(child(id));if(t.empty())return th::sizes.checkRow;return std::max<int>(th::sizes.checkRow,ui::lg(ui::textHeight(t,ui::px(w-32),ui::state().body))+10);}
+// The strip at the foot of every page: one or two lines that explain what is on screen (the text is set per page by helpFor
+// and shown by setHelpText; empty hides nothing, the strip keeps its place).
+void setHelpText(const std::wstring& s){auto c=child(HelpLine);if(c&&text(c)!=s)SetWindowTextW(c,s.c_str());}
+[[maybe_unused]] void helpFor(int page,const std::wstring& s){if(page>=0&&page<Pages){helpTexts[page]=s;if(page==selectedTab)setHelpText(s);}}
 // Where this player's co-op saves are, and whose they are. The account is the one signed in to Steam; without Steam
 // running it is the only account folder the co-op saves (or, failing that, the ordinary saves) have.
 fs::path coopGame(){return saves::gameFolder(options.data/"redirect-data"/"local");}
@@ -297,22 +336,29 @@ LRESULT CALLBACK popupProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     try{
         if(msg==WM_COMMAND&&popup&&popup->h==h&&HIWORD(wp)==BN_CLICKED){popup->command(LOWORD(wp));return 0;}
         if(msg==WM_CLOSE&&popup&&popup->h==h){popup->done=true;return 0;}
-        if(msg==WM_PAINT&&ringControl&&GetParent(ringControl)==h){auto r=DefWindowProcW(h,msg,wp,lp);padnav::drawRing(h,ringControl);return r;}
+        {LRESULT out=0;if(ui::handle(h,msg,wp,lp,out))return out;}
+        if(msg==WM_PAINT){PAINTSTRUCT ps;HDC dc=wp?reinterpret_cast<HDC>(wp):BeginPaint(h,&ps);ui::paintFrames(h,dc);if(!wp)EndPaint(h,&ps);if(ringControl&&GetParent(ringControl)==h)padnav::drawRing(h,ringControl);return 0;}
     }catch(const std::exception& e){MessageBoxW(h,wtext(e.what()).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);}
     return DefWindowProcW(h,msg,wp,lp);
 }
+// A control of a pop-up at (x,y,w,h) in logical pixels (the same scaling and field frames as the pages).
 HWND popupControl(HWND parent,int id,const wchar_t* klass,const wchar_t* label,DWORD style,int x,int y,int w,int h){
-    bool framed=wcscmp(klass,L"EDIT")==0||wcscmp(klass,L"LISTBOX")==0;
-    auto c=CreateWindowExW(framed?WS_EX_CLIENTEDGE:0,klass,label,WS_CHILD|WS_VISIBLE|(wcscmp(klass,L"STATIC")?WS_TABSTOP:0)|style,x,y,w,h,parent,reinterpret_cast<HMENU>(INT_PTR(id)),nullptr,nullptr);
-    SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);return c;}
+    auto c=makeControl(parent,id,klass,label,style,true);
+    bool field=ui::isField(ui::className(c));int inset=field?ui::fieldInset():0;
+    int X=ui::px(x)+inset,Y=ui::px(y)+inset,W=ui::px(w)-2*inset,H=ui::px(h)-2*inset;
+    if(ui::className(c)==L"ComboBox")ui::placeCombo(c,X,Y,W,ui::px(th::sizes.field)-2*inset);   // the height the caller gave was the drop-down's: a face is one field tall
+    else SetWindowPos(c,nullptr,X,Y,W,H,SWP_NOZORDER|SWP_NOACTIVATE|(ui::className(c)==L"Edit"?SWP_FRAMECHANGED:0));
+    if(wcscmp(klass,L"BUTTON")==0&&(style&BS_TYPEMASK)==BS_DEFPUSHBUTTON&&wcscmp(label,L"Close")==0)ui::role(c,ui::Role::Secondary);   // Close is the default key, not the page's one action
+    return c;}
 // One popup until it is closed (Esc or the close box: result 0). Its owner (the launcher, or the popup it was opened
 // from) waits meanwhile.
 int runPopup(Popup& p,const wchar_t* title,int width,int height,const std::function<void(HWND)>& build){
     static bool registered=false;
-    if(!registered){WNDCLASSW cls{};cls.hInstance=GetModuleHandleW(nullptr);cls.lpszClassName=L"OpenStrandPopup";cls.lpfnWndProc=popupProcedure;cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);RegisterClassW(&cls);registered=true;}
+    if(!registered){WNDCLASSW cls{};cls.hInstance=GetModuleHandleW(nullptr);cls.lpszClassName=L"OpenStrandPopup";cls.lpfnWndProc=popupProcedure;cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hIcon=LoadIconW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(1));RegisterClassW(&cls);registered=true;}
     HWND owner=popup?popup->h:window;RECT r;GetWindowRect(owner,&r);
-    p.h=CreateWindowExW(WS_EX_CONTROLPARENT|WS_EX_DLGMODALFRAME,L"OpenStrandPopup",title,WS_POPUP|WS_CAPTION|WS_SYSMENU,r.left+30,r.top+30,width,height,owner,nullptr,GetModuleHandleW(nullptr),nullptr);
+    p.h=CreateWindowExW(WS_EX_CONTROLPARENT|WS_EX_DLGMODALFRAME,L"OpenStrandPopup",title,WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN,r.left+ui::px(30),r.top+ui::px(30),ui::px(width),ui::px(height),owner,nullptr,GetModuleHandleW(nullptr),nullptr);
     if(!p.h)throw std::runtime_error("Cannot open the window.");
+    ui::titleBar(p.h);
     auto previous=popup;popup=&p;
     try{build(p.h);}catch(...){popup=previous;DestroyWindow(p.h);throw;}
     EnableWindow(owner,FALSE);ShowWindow(p.h,SW_SHOW);
@@ -610,7 +656,7 @@ void ownerView(){
             if(MessageBoxW(pop.h,wtext(std::string("Use the ")+PolicyNames[i]+" preset? Every setting becomes the preset's; what you changed is lost. It applies to uploads from now on.").c_str(),L"Server rules",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
             run({"policy","","",PolicyNames[i],{}});}};
     runPopup(pop,L"Server owner",940,700,[&](HWND h){
-        popupControl(h,Info,L"EDIT",L"",ES_READONLY|ES_MULTILINE,20,15,884,52);
+        popupControl(h,Info,L"EDIT",L"",ES_READONLY|ES_MULTILINE,20,12,884,60);
         popupControl(h,0,L"STATIC",L"Players (select one):",SS_LEFT,20,74,884,22);
         popupControl(h,Players,L"LISTBOX",L"",LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|WS_VSCROLL|WS_HSCROLL,20,96,884,126);
         int x=20;for(auto b:std::initializer_list<std::pair<int,const wchar_t*>>{{MemberYes,L"Make member"},{MemberNo,L"Not a member"},{AcceptPlayer,L"Accept all of player"},{RejectPlayer,L"Reject all of player"},{RemovePlayer,L"Remove all of player..."}}){
@@ -985,7 +1031,7 @@ bool jobConnected=false,jobFromServer=false;
 void showJobRows(){
     std::vector<std::string> rows;for(auto& j:jobRows)rows.push_back(j.text());listInto(JList,rows);
     auto dc=GetDC(child(JList));if(!dc)return;
-    auto previous=SelectObject(dc,font);LONG width=0;
+    auto previous=SelectObject(dc,ui::state().body);LONG width=0;
     for(auto& row:rows){auto text=wtext(row);SIZE size{};if(GetTextExtentPoint32W(dc,text.c_str(),int(text.size()),&size))width=std::max(width,size.cx);}
     SelectObject(dc,previous);ReleaseDC(child(JList),dc);
     SendMessageW(child(JList),LB_SETHORIZONTALEXTENT,WPARAM(width+20),0);
@@ -1091,89 +1137,227 @@ void refreshRows(){
         auto w=wtext(row);SendMessageW(child(Rows),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(w.c_str()));}
     if(net->hosts.n)SendMessageW(child(Rows),LB_SETCURSEL,selected>=0&&selected<net->hosts.n?selected:0,0);
 }
+// ---- The pages. Every layout function runs with `contentBottom` reset; render() runs the page twice when the scroll
+// position had to be corrected (the page got shorter).
+constexpr int X0=24;   // left edge of the content (the page margin)
+void layoutPlay(int W){
+    bool lobby=net->lobby;
+    bool strandShown=haveStrand&&!lobby,ownerShown=strandShown&&owner::available(strandSession,keys),voiceShown=voiceWorker.running()&&!lobby;
+    bool join=choice==1&&!lobby,pub=choice==3&&!lobby;
+    for(int i=0;i<4;++i){int id=i<3?Host+i:PubChoice;SendMessageW(child(id),BM_SETCHECK,i==choice?BST_CHECKED:BST_UNCHECKED,0);show(id,!lobby);}
+    show(Strand,strandShown);show(Owner,ownerShown);show(204,voiceShown);show(VoiceMute,voiceShown);show(VoiceDeafen,voiceShown);show(VoiceStop,voiceShown);
+    if(voiceShown){set(204,wtext(voiceWorker.statusText()));set(VoiceMute,voiceMuted?L"Unmute":L"Mute");set(VoiceDeafen,voiceDeafened?L"Undeafen":L"Deafen");}
+    show(201,join);show(Paste,join);show(202,join);show(Rows,join);show(Primary,!lobby||net->hosting);
+    show(PubLabel,pub);show(PubAddr,pub);show(PubRefresh,pub);show(PubNote,pub);show(PubRegionLabel,pub);show(PubRegion,pub);show(PubQuick,pub);show(PubRows,pub);
+    set(Primary,primaryLabel());
+    EnableWindow(child(Primary),choice==3&&!lobby?[&]{auto p=publicSelected();return p&&pl::cannotJoin(*p).empty();}():!lobby||(net->joined&&net->peerReady));EnableWindow(child(Name),!lobby);
+    show(203,lobby);show(Invite,(lobby&&net->hosting)||hostingGroup());show(Copy,(lobby&&net->hosting)||hostingGroup());show(Leave,lobby);show(Ready,lobby&&!net->hosting);
+    {bool offered=lobby&&!net->hosting&&net->joined&&net->incoming.offered&&net->incoming.size;show(HostSave,offered);
+     if(offered){set(HostSave,wtext("Start from the host's save: "+(net->incoming.title.empty()?std::string("their newest co-op save"):net->incoming.title)+"\n(your own co-op saves are kept in a backups folder)"));
+         SendMessageW(child(HostSave),BM_SETCHECK,net->wantSave?BST_CHECKED:BST_UNCHECKED,0);EnableWindow(child(HostSave),!net->ready&&!net->fetchingSave());}}
+    set(203,wtext(std::string(net->hosting?"Friends can join by: same network or Tailscale. Internet needs a VPN.\n":"Your host decides when to start. Choose Ready, then keep this launcher open.\n")+firewallText(firewall)+(net->hosting?"\n"+hostSaveLine():saveNote.empty()?std::string():"\n"+saveNote)));
+    EnableWindow(child(Ready),net->joined);set(Ready,net->fetchingSave()?L"Stop":net->ready?L"Not ready":L"Ready");
+    if(!lobby&&choice!=1&&choice!=3){set(203,choice==0?(groupHost?L"Group server (experimental): this PC runs the server; everyone plays their own save and sees the players who are near.\nSend the invite below. Friends paste it under Join a friend, at any time. Allow openstrand-server.exe in Windows Firewall (TCP and UDP). For friends outside your home, turn on Settings: Open my router's port while hosting, or forward the port on your router yourself.":L"Open a two-player lobby, copy its invite, then start when your friend is ready."):L"Play by yourself with the separate co-op saves. Your ordinary Steam saves stay separate.");show(203,true);}
+    if(hostingGroup()){std::string code;try{code=groupCode();}catch(const std::exception& e){code=e.what();}set(Invite,wtext(code));}
+    if(pub){auto p=publicSelected();set(Status,wtext(p&&!pl::cannotJoin(*p).empty()?pl::cannotJoin(*p):net->status));}
+    else set(Status,wtext(net->status));
+    ui::tone(child(Status),th::toneOfStatus(utf8(text(child(Status)))));ui::tone(child(PubNote),th::toneOfStatus(utf8(text(child(PubNote)))));
+    refreshRows();
+    ui::role(child(Primary),ui::Role::Primary);ui::role(child(Ready),ui::Role::Primary);ui::role(child(Leave),ui::Role::Danger);
+    // The foot of the page (voice, strand, status, the one primary button) is as tall as what is shown; it sits at the bottom of the
+    // window while the page is shorter than the window and follows the content when it is not.
+    int statusH=std::max(22,wrapH(Status,W)),footH=statusH+12+(th::sizes.primaryButton)+(voiceShown?th::sizes.button+10:0)+(strandShown?th::sizes.button+10:0);
+    int y=0;
+    place(252,X0,y+7,110,th::sizes.labelRow);place(Name,X0+116,y,std::min(360,W-116),th::sizes.field);y+=th::sizes.field+16;
+    int listTop=0;bool listed=false;
+    if(!lobby){
+        int gap=10,tw=(W-3*gap)/4;
+        for(int i=0;i<4;++i)place(i<3?Host+i:PubChoice,X0+i*(tw+gap),y,tw,50);
+        y+=50+14;
+        if(!join&&!pub){int h=wrapH(203,W);place(203,X0,y,W,h);y+=h+12;}
+        if(join){
+            place(201,X0,y,W,th::sizes.labelRow);y+=th::sizes.labelRow+4;place(Paste,X0,y,W,th::sizes.field);y+=th::sizes.field+8;
+            int h=std::max(th::sizes.labelRow,wrapH(202,W));place(202,X0,y,W,h);y+=h+10;listTop=y;listed=true;
+        }
+        if(pub){
+            place(PubLabel,X0,y,W,th::sizes.labelRow);y+=th::sizes.labelRow+4;place(PubAddr,X0,y,W-120,th::sizes.field);place(PubRefresh,X0+W-110,y,110,th::sizes.field);y+=th::sizes.field+8;
+            int h=std::max(th::sizes.labelRow,wrapH(PubNote,W));place(PubNote,X0,y,W,h);y+=h+8;
+            place(PubRegionLabel,X0,y+7,70,th::sizes.labelRow);place(PubRegion,X0+74,y,230,th::sizes.field);place(PubQuick,X0+316,y,W-316,th::sizes.field);y+=th::sizes.field+12;listTop=y;listed=true;
+        }
+    } else {
+        int h=wrapH(203,W);place(203,X0,y,W,h);y+=h+12;
+        if((net->hosting)||hostingGroup()){place(Invite,X0,y,W,72);y+=72+12;int half=(W-12)/2;place(Copy,X0,y,half,th::sizes.button);place(Leave,X0+half+12,y,half,th::sizes.button);y+=th::sizes.button+12;}
+        else {bool offered=IsWindowVisible(child(HostSave));if(offered){int oh=optionH(HostSave,W);place(HostSave,X0,y,W,std::max(oh,48));y+=std::max(oh,48)+12;}
+              int half=(W-12)/2;place(Ready,X0,y,half,th::sizes.primaryButton);place(Leave,X0+half+12,y,half,th::sizes.primaryButton);y+=th::sizes.primaryButton+12;}
+    }
+    int footTop=std::max(y+(listed?150:0),viewportH-footH-12);   // a list gets at least 150 px
+    if(listed){int lh=std::max(150,footTop-listTop-10);place(join?Rows:PubRows,X0,listTop,W,lh);}
+    int fy=footTop;
+    if(voiceShown){int vy=fy;place(204,X0,vy+7,W-290,th::sizes.labelRow);place(VoiceMute,X0+W-280,vy,86,th::sizes.button);place(VoiceDeafen,X0+W-188,vy,92,th::sizes.button);place(VoiceStop,X0+W-90,vy,90,th::sizes.button);fy+=th::sizes.button+10;}
+    if(strandShown){place(Strand,X0,fy,ownerShown?(W-12)/2:W,th::sizes.button);place(Owner,X0+(W-12)/2+12,fy,(W-12)/2,th::sizes.button);fy+=th::sizes.button+10;}
+    place(Status,X0,fy,W,statusH);fy+=statusH+12;
+    place(Primary,X0,fy,W,th::sizes.primaryButton);
+}
+void layoutSaves(int W){
+    int y=0,third=(W-24)/3;
+    place(HSaves,X0,y,W,26);y+=34;
+    int h=wrapH(210,W);place(210,X0,y,W,h);y+=h+4;h=wrapH(211,W);place(211,X0,y,W,h);y+=h+14;
+    place(OpenSaves,X0,y,third,th::sizes.button+4);place(BackUp,X0+third+12,y,third,th::sizes.button+4);place(Import,X0+2*(third+12),y,third,th::sizes.button+4);y+=th::sizes.button+4+26;
+    place(HTests,X0,y,W,26);y+=34;h=wrapH(212,W);place(212,X0,y,W,h);y+=h+10;
+    int half=(W-16)/2;place(TestList,X0,y,half,180);place(213,X0+half+16,y+2,W-half-16,176);y+=180+14;
+    place(UseTest,X0,y,half,th::sizes.primaryButton);place(GetTest,X0+half+16,y,half,th::sizes.primaryButton);
+    ui::role(child(UseTest),ui::Role::Primary);
+}
+void layoutChallenges(int W){
+    int y=0;
+    place(HMake,X0,y,W,26);y+=34;
+    int h=wrapH(240,W);place(240,X0,y,W,h);y+=h+6;place(ChRecorded,X0,y,W,110);y+=110+12;
+    place(241,X0,y+7,90,th::sizes.labelRow);place(ChName,X0+96,y,std::min(W-96,420),th::sizes.field);y+=th::sizes.field+8;
+    int col=(W-2*16)/3,lw=col-72,rowH=th::sizes.field+4;
+    struct Cell {int label,field;};
+    Cell cells[]={{245,ChWidth},{246,ChStart},{247,ChFinish},{248,ChGrace},{249,ChTime},{250,ChCases}};
+    int cellH=th::sizes.field+4;
+    for(int i=0;i<6;++i)cellH=std::max(cellH,wrapH(cells[i].label,lw)+10);
+    rowH=cellH;
+    for(int i=0;i<6;++i){int cx=X0+(i%3)*(col+16),cy=y+(i/3)*rowH;int lh=wrapH(cells[i].label,lw);place(cells[i].label,cx,cy+(rowH-lh)/2-2,lw,lh);place(cells[i].field,cx+lw+6,cy,col-lw-6,th::sizes.field);}
+    y+=2*rowH+4;
+    place(ChVehicles,X0,y,W/2,th::sizes.checkRow);y+=th::sizes.checkRow+10;
+    int third=(W-24)/3;place(ChCopy,X0,y,third,th::sizes.button);place(ChUse,X0+third+12,y,third,th::sizes.button);place(ChPublish,X0+2*(third+12),y,third,th::sizes.button);y+=th::sizes.button+26;
+    place(HRun,X0,y,W,26);y+=34;
+    h=wrapH(242,W);place(242,X0,y,W,h);y+=h+4;place(ChPaste,X0,y,W,th::sizes.field);y+=th::sizes.field+8;
+    h=std::max(th::sizes.labelRow,wrapH(243,W));place(243,X0,y,W,h);y+=h+8;
+    place(ChServer,X0,y,W,120);y+=120+12;
+    int half=(W-12)/2;place(ChRefresh,X0,y,half,th::sizes.button);place(ChRun,X0+half+12,y,half,th::sizes.primaryButton);y+=th::sizes.primaryButton+10;
+    h=std::max(th::sizes.labelRow,wrapH(244,half));place(244,X0,y+6,half,h);place(ChClear,X0+half+12,y,half,th::sizes.button);y+=std::max(h+12,th::sizes.button)+22;
+    place(HRuns,X0,y,W,26);y+=34;
+    h=wrapH(251,W);place(251,X0,y,W,h);y+=h+6;
+    place(ChResults,X0,y,W-150,110);place(ChSend,X0+W-138,y,138,th::sizes.button);
+    ui::role(child(ChRun),ui::Role::Primary);
+}
+void layoutJobs(int W){
+    int y=0;
+    place(HJobs,X0,y,W,26);y+=34;
+    int h=wrapH(JInfo,W);place(JInfo,X0,y,W,h);y+=h+10;
+    place(JSort,X0,y,180,th::sizes.field);place(JFilter,X0+192,y,180,th::sizes.field);place(JRefresh,X0+W-150,y,150,th::sizes.field);y+=th::sizes.field+8;
+    place(JList,X0,y,W,150);y+=150+10;place(JDetails,X0,y,W,120);y+=120+22;
+    place(HJobImport,X0,y,W,26);y+=34;
+    place(JPaste,X0,y,W-150,th::sizes.field);place(JImport,X0+W-138,y,138,th::sizes.field);y+=th::sizes.field+10;
+    place(JCopy,X0,y,150,th::sizes.button);place(JLike,X0+162,y,110,th::sizes.button);place(JUnlike,X0+162,y,110,th::sizes.button);
+    place(JMode,X0+284,y,150,th::sizes.field);place(JQueue,X0+446,y,W-446,th::sizes.primaryButton);y+=th::sizes.primaryButton+10;
+    h=std::max(th::sizes.labelRow,wrapH(JQueued,W-170));place(JQueued,X0,y+4,W-170,h);place(JClear,X0+W-158,y,158,th::sizes.button);y+=std::max(h+8,th::sizes.button)+8;
+    h=std::max(th::sizes.labelRow,wrapH(JNote,W));place(JNote,X0,y,W,h);
+    ui::role(child(JQueue),ui::Role::Primary);ui::tone(child(JNote),th::toneOfStatus(utf8(text(child(JNote)))));
+    showJobActions();
+}
+// A label with its field on the same row: the label takes the left column, the field starts at X0+fieldX.
+int settingsRow(int labelId,int fieldId,int y,int fieldX,int fieldW,int W){
+    int h=std::max(th::sizes.labelRow,wrapH(labelId,fieldX-12)),row=std::max(th::sizes.field,h+8);
+    place(labelId,X0,y+(row-h)/2,fieldX-12,h);place(fieldId,X0+fieldX,y+(row-th::sizes.field)/2,std::min(fieldW,W-fieldX),th::sizes.field);return row+6;
+}
+void layoutSettings(int W){
+    int y=0,col=std::min(470,W*52/100),half=(W-16)/2;
+    auto option=[&](int id,int x,int w){int h=optionH(id,w);place(id,X0+x,y,w,h);y+=h+4;};
+    place(HGame,X0,y,W,26);y+=34;
+    int h=wrapH(220,W);place(220,X0,y,W,h);y+=h+6;place(GamePath,X0,y,W,th::sizes.field);y+=th::sizes.field+10;
+    y+=settingsRow(232,YourColour,y,col,240,W)+0;
+    y+=settingsRow(225,OthersDrawn,y,col,100,W)+0;
+    y+=settingsRow(221,Port,y,col,100,W)+14;
+    place(HGroup,X0,y,W,26);y+=34;
+    place(Lan,X0,y,half,th::sizes.checkRow);place(Tailscale,X0+half+16,y,half,th::sizes.checkRow);y+=th::sizes.checkRow+4;
+    option(Privacy,0,W);option(World,0,W);option(GroupHost,0,W);option(BuildReceived,0,W);y+=16;
+    place(CoopRules,X0,y,W,26);y+=34;
+    option(TestModeBox,0,W);option(NewGroupFeatures,0,W);option(PublishJobs,0,W);option(PortMapBox,0,W);
+    y+=6;y+=settingsRow(223,GroupPolicy,y,col,340,W)+2;
+    h=wrapH(224,W);place(224,X0,y,W,h);y+=h+20;
+    place(HVoice,X0,y,W,26);y+=34;
+    y+=settingsRow(226,VoiceMode,y,col,220,W)+0;
+    y+=settingsRow(227,VoicePtt,y,col,220,W)+0;
+    y+=settingsRow(228,VoiceVolume,y,col,100,W)+0;
+    y+=settingsRow(229,VoiceInput,y,col,W-col,W)+0;
+    y+=settingsRow(231,VoiceOutput,y,col,W-col,W)+14;
+    place(HLinks,X0,y,W,26);y+=34;
+    place(Protocol,X0,y,std::min(W,460),th::sizes.button);y+=th::sizes.button+12;
+    h=wrapH(222,W);place(222,X0,y,W,h);
+    bool edit=!net->lobby;for(int id:{GamePath,Port,Lan,Tailscale,Privacy,World,GroupHost,BuildReceived,GroupPolicy,TestModeBox,OthersDrawn,YourColour,NewGroupFeatures,PublishJobs,PortMapBox})EnableWindow(child(id),edit);
+    bool voiceOn=voiceSettings.mode!=ds::voice::Mode::Off;
+    EnableWindow(child(VoicePtt),voiceSettings.mode==ds::voice::Mode::PushToTalk);
+    for(int id:{VoiceVolume,VoiceInput,VoiceOutput})EnableWindow(child(id),voiceOn);
+}
+void layoutAbout(int W){
+    int y=0,half=(W-12)/2,third=(W-24)/3;
+    place(HAbout,X0,y,W,26);y+=34;
+    int h=wrapH(230,W);place(230,X0,y,W,h);y+=h+22;
+    place(HUpdates,X0,y,W,26);y+=34;
+    h=wrapH(UpdateNote,W);place(UpdateNote,X0,y,W,std::max(h,1));y+=h?h+8:0;
+    place(UpdateCheck,X0,y,third,th::sizes.button);place(UpdateInstall,X0+third+12,y,third,th::sizes.primaryButton);place(UpdateSkip,X0+2*(third+12),y,third,th::sizes.button);y+=th::sizes.primaryButton+10;
+    int oh=optionH(UpdateAuto,W);place(UpdateAuto,X0,y,W,oh);y+=oh+4;oh=optionH(UpdatePre,W);place(UpdatePre,X0,y,W,oh);y+=oh+22;
+    place(HHelp,X0,y,W,26);y+=34;
+    place(Guide,X0,y,half,th::sizes.button);place(Home,X0+half+12,y,half,th::sizes.button);y+=th::sizes.button+10;
+    place(Diagnose,X0,y,half,th::sizes.button);place(Remove,X0+half+12,y,half,th::sizes.button);
+    updateShow();ui::role(child(Remove),ui::Role::Danger);
+    ui::tone(child(UpdateNote),th::toneOfStatus(utf8(text(child(UpdateNote)))));
+    ui::role(child(UpdateInstall),ui::Role::Primary);
+}
+// The header, the tab strip, the help strip and the scroll bar, then the page.
 void render(){
     if(!window||!tab)return;
-    RECT rect;GetClientRect(window,&rect);int w=rect.right,h=rect.bottom;
-    MoveWindow(tab,20,65,w-40,32,TRUE);
+    RECT rect;GetClientRect(window,&rect);logicalW=ui::lg(rect.right);logicalH=ui::lg(rect.bottom);
+    int margin=th::sizes.margin;contentTop=th::sizes.header+margin/2+4;
+    viewportH=logicalH-contentTop-th::sizes.help;
+    int W=logicalW-2*margin;
+    SetWindowPos(child(Band),nullptr,0,0,rect.right,ui::px(th::sizes.header),SWP_NOZORDER|SWP_NOACTIVATE);
+    int logoW=int(double(th::sizes.header-18)*ui::state().logoW/std::max<UINT>(1,ui::state().logoH));
+    int tabX=margin+logoW+36;
+    SetWindowPos(tab,nullptr,ui::px(tabX),ui::px(th::sizes.header-th::sizes.tab),rect.right-ui::px(tabX+margin),ui::px(th::sizes.tab),SWP_NOZORDER|SWP_NOACTIVATE);
+    SetWindowPos(child(HelpLine),nullptr,ui::px(margin),rect.bottom-ui::px(th::sizes.help)+ui::px(10),rect.right-ui::px(2*margin),ui::px(th::sizes.help-14),SWP_NOZORDER|SWP_NOACTIVATE);
+    SetWindowPos(child(HelpBack),nullptr,0,rect.bottom-ui::px(th::sizes.help)+std::max(1,ui::px(1)),rect.right,ui::px(th::sizes.help),SWP_NOZORDER|SWP_NOACTIVATE);
     for(int page=0;page<Pages;++page)for(auto c:controls[page])ShowWindow(c,page==selectedTab?SW_SHOW:SW_HIDE);
     TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=const_cast<wchar_t*>(net->lobby?L"Lobby":L"Play");TabCtrl_SetItem(tab,0,&item);
-    if(selectedTab==0){
-        place(200,30,115,120,24);place(Name,155,110,w-185,28);
-        for(int i=0;i<4;++i){int id=i<3?Host+i:PubChoice;place(id,30+i*(w-60)/4,155,(w-90)/4,56);SendMessageW(child(id),BM_SETCHECK,i==choice?BST_CHECKED:BST_UNCHECKED,0);show(id,!net->lobby);}
-        bool strandShown=haveStrand&&!net->lobby,ownerShown=strandShown&&owner::available(strandSession,keys),voiceShown=voiceWorker.running()&&!net->lobby;
-        show(Strand,strandShown);show(Owner,ownerShown);show(204,voiceShown);show(VoiceMute,voiceShown);show(VoiceDeafen,voiceShown);show(VoiceStop,voiceShown);
-        if(voiceShown){
-            int vy=strandShown?h-220:h-176;
-            place(204,30,vy+4,w-345,24);place(VoiceMute,w-305,vy,85,30);place(VoiceDeafen,w-212,vy,92,30);place(VoiceStop,w-112,vy,82,30);
-            set(204,wtext(voiceWorker.statusText()));
-            set(VoiceMute,voiceMuted?L"Unmute":L"Mute");set(VoiceDeafen,voiceDeafened?L"Undeafen":L"Deafen");
+    for(int pass=0;pass<2;++pass){
+        contentBottom=0;
+        switch(selectedTab){
+        case PagePlay:layoutPlay(W);break;
+        case PageSaves:layoutSaves(W);break;
+        case PageChallenges:layoutChallenges(W);break;
+        case PageJobs:layoutJobs(W);break;
+        case PageSettings:layoutSettings(W);break;
+        case PageAbout:layoutAbout(W);break;
         }
-        place(Strand,30,h-182,ownerShown?(w-75)/2:w-60,40);place(Owner,45+(w-75)/2,h-182,(w-75)/2,40);
-        place(201,30,230,w-60,28);place(Paste,30,260,w-60,30);place(202,30,298,w-60,25);place(Rows,30,330,w-60,h-480-(strandShown?50:0)-(voiceShown?38:0));
-        place(Status,30,h-132,w-60,50);place(Primary,30,h-70,w-60,40);
-        bool join=choice==1&&!net->lobby,pub=choice==3&&!net->lobby;show(201,join);show(Paste,join);show(202,join);show(Rows,join);show(Primary,!net->lobby||net->hosting);
-        place(PubLabel,30,230,w-60,28);place(PubAddr,30,260,w-170,30);place(PubRefresh,w-130,258,100,32);place(PubNote,30,298,w-60,25);
-        place(PubRegionLabel,30,334,70,24);place(PubRegion,105,330,220,200);place(PubQuick,335,328,w-365,32);place(PubRows,30,372,w-60,h-522-(strandShown?50:0)-(voiceShown?38:0));
-        show(PubLabel,pub);show(PubAddr,pub);show(PubRefresh,pub);show(PubNote,pub);show(PubRegionLabel,pub);show(PubRegion,pub);show(PubQuick,pub);show(PubRows,pub);
-        set(Primary,primaryLabel());
-        EnableWindow(child(Primary),choice==3&&!net->lobby?[&]{auto p=publicSelected();return p&&pl::cannotJoin(*p).empty();}():!net->lobby||(net->joined&&net->peerReady));EnableWindow(child(Name),!net->lobby);
-        place(203,30,235,w-60,72);place(Invite,30,310,w-60,64);place(HostSave,30,310,w-60,64);place(Copy,30,390,(w-75)/2,36);place(Leave,45+(w-75)/2,390,(w-75)/2,36);place(Ready,30,450,w-60,40);
-        show(203,net->lobby);show(Invite,(net->lobby&&net->hosting)||hostingGroup());show(Copy,(net->lobby&&net->hosting)||hostingGroup());show(Leave,net->lobby);show(Ready,net->lobby&&!net->hosting);
-        {bool offered=net->lobby&&!net->hosting&&net->joined&&net->incoming.offered&&net->incoming.size;show(HostSave,offered);
-         if(offered){set(HostSave,wtext("Start from the host's save: "+(net->incoming.title.empty()?std::string("their newest co-op save"):net->incoming.title)+"\n(your own co-op saves are kept in a backups folder)"));
-             SendMessageW(child(HostSave),BM_SETCHECK,net->wantSave?BST_CHECKED:BST_UNCHECKED,0);EnableWindow(child(HostSave),!net->ready&&!net->fetchingSave());}}
-        set(203,wtext(std::string(net->hosting?"Friends can join by: same network or Tailscale. Internet needs a VPN.\n":"Your host decides when to start. Choose Ready, then keep this launcher open.\n")+firewallText(firewall)+(net->hosting?"\n"+hostSaveLine():saveNote.empty()?std::string():"\n"+saveNote)));
-        EnableWindow(child(Ready),net->joined);set(Ready,net->fetchingSave()?L"Stop":net->ready?L"Not ready":L"Ready");
-        if(!net->lobby&&choice!=1&&choice!=3){set(203,choice==0?(groupHost?L"Group server (experimental): this PC runs the server; everyone plays their own save and sees the players who are near.\nSend the invite below. Friends paste it under Join a friend, at any time. Allow openstrand-server.exe in Windows Firewall (TCP and UDP). For friends outside your home, turn on Settings: Open my router's port while hosting, or forward the port on your router yourself.":L"Open a two-player lobby, copy its invite, then start when your friend is ready."):L"Play by yourself with the separate co-op saves. Your ordinary Steam saves stay separate.");show(203,true);}
-        if(hostingGroup()){std::string code;try{code=groupCode();}catch(const std::exception& e){code=e.what();}set(Invite,wtext(code));}
-        if(pub){auto p=publicSelected();set(Status,wtext(p&&!pl::cannotJoin(*p).empty()?pl::cannotJoin(*p):net->status));}
-        else set(Status,wtext(net->status));
-        refreshRows();
+        maxScroll=std::max(0,contentBottom+12-viewportH);
+        int clamped=std::clamp(scrollY[selectedTab],0,maxScroll);
+        if(clamped==scrollY[selectedTab])break;
+        scrollY[selectedTab]=clamped;
     }
-    if(selectedTab==1){int half=(w-75)/2;place(210,30,115,w-60,45);place(211,30,160,w-60,85);place(OpenSaves,30,250,half,36);place(BackUp,45+half,250,half,36);place(Import,30,292,w-60,36);
-        place(212,30,342,w-60,25);place(TestList,30,370,half,150);place(213,45+half,370,half,150);place(UseTest,30,530,half,36);place(GetTest,45+half,530,half,36);}
-    if(selectedTab==PageSettings){
-        int half=(w-75)/2;
-        place(220,30,106,w-60,38);place(GamePath,30,146,w-60,26);
-        place(221,30,182,210,22);place(Port,245,178,76,26);place(TestModeBox,335,178,165,26);place(225,505,182,w-600,22);place(OthersDrawn,w-90,178,60,26);
-        place(Lan,30,210,half,24);place(Tailscale,45+half,210,half,24);
-        place(Privacy,30,238,w-60,24);place(World,30,264,w-60,24);place(GroupHost,30,290,w-60,24);place(BuildReceived,30,316,w-60,38);
-        place(223,30,362,240,22);place(GroupPolicy,280,358,w-310,120);
-        place(224,30,394,w-60,36);
-        place(226,30,440,235,22);place(VoiceMode,270,436,160,110);place(227,440,440,56,22);place(VoicePtt,500,436,130,160);place(228,640,440,52,22);place(VoiceVolume,696,436,64,26);
-        place(229,30,474,105,22);place(VoiceInput,140,470,w-170,160);
-        place(231,30,508,105,22);place(VoiceOutput,140,504,w-170,160);
-        place(232,30,544,105,22);place(YourColour,140,540,200,260);
-        place(CoopRules,30,580,100,22);place(NewGroupFeatures,135,576,w-165,26);
-        place(PublishJobs,30,606,half,26);place(PortMapBox,45+half,606,half,26);place(Protocol,30,636,w-60,28);place(222,30,668,w-60,50);
-        bool edit=!net->lobby;for(int id:{GamePath,Port,Lan,Tailscale,Privacy,World,GroupHost,BuildReceived,GroupPolicy,TestModeBox,OthersDrawn,YourColour,NewGroupFeatures,PublishJobs,PortMapBox})EnableWindow(child(id),edit);
-        bool voiceOn=voiceSettings.mode!=ds::voice::Mode::Off;
-        EnableWindow(child(VoicePtt),voiceSettings.mode==ds::voice::Mode::PushToTalk);
-        for(int id:{VoiceVolume,VoiceInput,VoiceOutput})EnableWindow(child(id),voiceOn);}
-    if(selectedTab==PageChallenges){int half=(w-75)/2,q=(w-60-3*10)/4;
-        place(240,30,110,w-60,22);place(ChRecorded,30,134,w-60,80);
-        place(241,30,222,90,22);place(ChName,125,218,w-155,26);
-        place(245,30,254,q-55,22);place(ChWidth,30+q-50,250,50,26);place(246,40+q,254,q-55,22);place(ChStart,40+2*q-50,250,50,26);
-        place(247,50+2*q,254,q-55,22);place(ChFinish,50+3*q-50,250,50,26);place(248,60+3*q,254,q-55,22);place(ChGrace,60+4*q-50,250,50,26);
-        place(249,30,286,q-55,22);place(ChTime,30+q-50,282,50,26);place(250,40+q,286,q-55,22);place(ChCases,40+2*q-50,282,50,26);place(ChVehicles,50+2*q,282,2*q+10,26);
-        int third=(w-80)/3;place(ChCopy,30,316,third,32);place(ChUse,40+third,316,third,32);place(ChPublish,50+2*third,316,third,32);
-        place(242,30,360,w-60,22);place(ChPaste,30,384,w-60,26);place(243,30,414,w-60,36);
-        place(ChServer,30,452,w-60,70);place(ChRefresh,30,528,half,32);place(ChRun,45+half,528,half,32);
-        place(244,30,568,w-60-half-15,36);place(ChClear,45+half,568,half,32);
-        place(251,30,610,w-60,22);place(ChResults,30,634,w-60-140,h-650>40?h-650:40);place(ChSend,w-160,634,130,32);}
-    if(selectedTab==PageJobs){
-        place(JInfo,30,110,w-60,38);place(JSort,30,154,200,120);place(JFilter,245,154,200,160);place(JRefresh,460,152,w-490,32);
-        place(JList,30,194,w-60,150);place(JDetails,30,354,w-60,150);
-        place(JPaste,30,514,w-200,28);place(JImport,w-160,512,130,32);
-        place(JCopy,30,552,150,32);place(JLike,190,552,110,32);place(JUnlike,190,552,110,32);
-        place(JMode,310,554,130,130);place(JQueue,450,552,w-480,32);
-        place(JQueued,30,594,w-220,42);place(JClear,w-180,594,150,32);place(JNote,30,646,w-60,70);
-        showJobActions();
+    auto bar=child(ScrollBar);
+    SetWindowPos(bar,nullptr,rect.right-ui::px(margin/2+4),ui::px(contentTop),ui::px(th::sizes.scrollbar),ui::px(viewportH),SWP_NOZORDER|SWP_NOACTIVATE);
+    ShowWindow(bar,maxScroll>0?SW_SHOW:SW_HIDE);
+    SendMessageW(bar,ui::ScrollSet,WPARAM(contentBottom+12),MAKELPARAM(viewportH,scrollY[selectedTab]));
+    setHelpText(helpTexts[selectedTab]);
+    RedrawWindow(window,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);
+}
+// Moves the page by `delta` logical pixels (the wheel, the scroll bar) and lays it out again.
+void scrollTo(int pos){pos=std::clamp(pos,0,maxScroll);if(pos==scrollY[selectedTab])return;scrollY[selectedTab]=pos;render();}
+// A control reached by Tab or the pad that is under the header or the help strip: scroll to show it.
+void ensureVisible(HWND c){
+    if(!c||GetParent(c)!=window||!IsWindowVisible(c)||maxScroll<=0)return;
+    auto k=ui::className(c);if(k==L"SysTabControl32"||c==child(ScrollBar))return;
+    RECT r;GetWindowRect(c,&r);MapWindowPoints(nullptr,window,reinterpret_cast<POINT*>(&r),2);
+    int top=ui::lg(r.top)-contentTop+scrollY[selectedTab]-6,bottom=ui::lg(r.bottom)-contentTop+scrollY[selectedTab]+6;
+    int pos=scrollY[selectedTab];
+    if(top<pos)pos=top;else if(bottom>pos+viewportH)pos=bottom-viewportH;
+    scrollTo(pos);
+}
+// What the window itself paints under its controls: a hairline after each heading and above the help strip.
+void paintRules(HDC dc){
+    auto& p=ui::pal();RECT cl;GetClientRect(window,&cl);
+    for(int id:headingIds){
+        HWND c=child(id);if(!c||!IsWindowVisible(c))continue;
+        RECT r;GetWindowRect(c,&r);MapWindowPoints(nullptr,window,reinterpret_cast<POINT*>(&r),2);
+        int tw=ui::textWidth(text(c),ui::state().heading);RECT line{r.left+tw+ui::px(14),(r.top+r.bottom)/2,cl.right-ui::px(th::sizes.margin),(r.top+r.bottom)/2+std::max(1,ui::px(1))};
+        if(line.right>line.left)ui::fill(dc,line,p.rule);
     }
-    if(selectedTab==PageAbout){int third=(w-80)/3;place(230,30,120,w-60,240);
-        place(UpdateNote,30,362,w-60,24);place(UpdateCheck,30,390,third,34);place(UpdateInstall,40+third,390,third,34);place(UpdateSkip,50+2*third,390,third,34);
-        place(UpdateAuto,30,432,w-60,24);place(UpdatePre,30,458,w-60,24);
-        place(Guide,30,494,w-60,36);place(Home,30,536,w-60,36);place(Diagnose,30,578,w-60,36);place(Remove,30,620,w-60,36);updateShow();}
+    RECT rule{ui::px(th::sizes.margin),cl.bottom-ui::px(th::sizes.help),cl.right-ui::px(th::sizes.margin),cl.bottom-ui::px(th::sizes.help)+std::max(1,ui::px(1))};
+    ui::fill(dc,rule,p.rule);
 }
 void copyInvite(){
     bool group=hostingGroup();auto code=group?groupCode():net->invite();char msg[1024];ci_message(group?utf8(player).c_str():net->session.name.c_str(),"OpenStrand","openstrand-mod.github.io/openstrand/join",code.c_str(),msg,sizeof(msg));
@@ -1427,14 +1611,82 @@ void timer(){
     std::string state=std::to_string(net->lobby)+std::to_string(net->hosting)+std::to_string(net->joined)+std::to_string(net->ready)+std::to_string(net->peerReady)+std::to_string(net->incoming.offered)+std::to_string(net->fetchingSave())+net->incoming.title+saveNote+net->status+voiceWorker.statusText();
     if(state!=lastState){diagnostic.Line("STATE "+state);lastState=state;render();}
 }
+// --ui-preview NAME (a lab copy only, --dev-direct): opens one of the pop-ups over the window with no server behind it, so
+// its look can be photographed (the server's answers are then errors, which show the error colours too). NAME: choices,
+// strand, who, import, owner, keyboard.
+std::string uiPreview;
+void preview(const std::string& name){
+    if(name=="lobby"||name=="guest"){   // the lobby page (no sockets: the fields the page reads are set)
+        net->lobby=true;net->hosting=name=="lobby";net->joined=true;net->status=net->hosting?"Waiting for your friend to join.":"Joined. Choose Ready when you are set.";
+        set(Invite,L"DSI-4X7K-Q2MP-ZR93-WD58 (invite for a friend)");render();return;}
+    if(name=="join"||name=="public"){
+        choice=name=="join"?1:3;
+        int list=name=="join"?Rows:PubRows;
+        for(auto row:{L"Anna's game | in lobby | 1/2 | LAN | 4 ms",L"Tailscale host | in game | 2/4 | Tailscale | 23 ms | different version 0.1.0",L"Invite-only host | full | 4/4 | LAN | 6 ms"})SendMessageW(child(list),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(row));
+        SendMessageW(child(list),LB_SETCURSEL,0,0);
+        if(name=="public"){set(PubAddr,L"directory.example.org");set(PubNote,L"Could not reach the directory.");}
+        render();return;}
+    Session s=chosenSession();s.group=Group::Host;s.secret=424242;s.ownerKey=world::identity::hex(keys.pub);strandSession=s;haveStrand=true;render();
+    auto t=targetOf(s);auto send=strand::transport(t);
+    if(name=="choices"){strand::Policy rules;strand::Choices c;choicesScreen(rules,"Your account has no objects on this server yet.",c,L"Join with these choices");}
+    else if(name=="strand")strandView();
+    else if(name=="who")friendsView(t,send);
+    else if(name=="import")importView(t,send);
+    else if(name=="owner")ownerView();
+    else if(name=="keyboard")typeWithPad(child(Name));
+}
+// The window's DPI: per monitor (the manifest asks for it), OPENSTRAND_UI_DPI for a lab copy (screenshots at 150 %), else the system's.
+int windowDpi(HWND h){
+    if(options.direct){wchar_t v[16]={};if(GetEnvironmentVariableW(L"OPENSTRAND_UI_DPI",v,16)&&v[0]){int d=_wtoi(v);if(d>=48&&d<=960)return d;}}
+    static auto get=reinterpret_cast<UINT(WINAPI*)(HWND)>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"),"GetDpiForWindow")));
+    if(get&&h){UINT d=get(h);if(d)return int(d);}
+    HDC dc=GetDC(nullptr);int d=GetDeviceCaps(dc,LOGPIXELSX);ReleaseDC(nullptr,dc);return th::sanitiseDpi(d);
+}
+// Fonts, item heights and margins after the DPI (or the high-contrast setting) changed.
+void restyle(){
+    auto& st=ui::state();
+    for(HWND c=GetWindow(window,GW_CHILD);c;c=GetWindow(c,GW_HWNDNEXT)){
+        auto k=ui::className(c);
+        if(k==L"OpenStrandBand"||k==L"OpenStrandScroll")continue;
+        SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(ui::fontOf(ui::kindOf(c))),TRUE);
+        if(k==L"Edit")SendMessageW(c,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,MAKELPARAM(ui::px(8),ui::px(8)));
+        if(k==L"ListBox")SendMessageW(c,LB_SETITEMHEIGHT,0,ui::px(th::sizes.listRow));
+        if(k==L"ComboBox")SendMessageW(c,CB_SETITEMHEIGHT,0,ui::px(th::sizes.listRow));
+        if(k==L"SysTabControl32")SendMessageW(c,TCM_SETPADDING,0,MAKELPARAM(ui::px(18),ui::px(8)));
+    }
+    padnav::ringWidth=ui::px(th::sizes.focusRing);padnav::ringGap=ui::px(4);padnav::ringColour=ui::cr(st.pal.accent);
+}
+void applyDpi(int dpi,const RECT* suggested){
+    ui::state().dpi=th::sanitiseDpi(dpi);ui::loadFonts();restyle();
+    if(suggested)SetWindowPos(window,nullptr,suggested->left,suggested->top,suggested->right-suggested->left,suggested->bottom-suggested->top,SWP_NOZORDER|SWP_NOACTIVATE);
+    render();InvalidateRect(window,nullptr,TRUE);
+}
+// High contrast turned on or off, or the colours changed: the palette, the brushes and the title bar again.
+void applyTheme(){ui::loadPalette();ui::titleBar(window);restyle();render();RedrawWindow(window,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);}
+// The control that had the focus when the last message was handled: a frame around a field changes when the focus moves.
+HWND lastFocus=nullptr;
+void focusMoved(){
+    HWND f=GetFocus();if(f==lastFocus)return;
+    for(HWND c:{lastFocus,f})if(c&&IsWindow(c)&&GetParent(c)==window&&ui::isField(ui::className(c))){RECT r=ui::frameRect(c);InvalidateRect(window,&r,FALSE);}
+    lastFocus=f;ensureVisible(f);
+}
 LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     try {
-        if(msg==WM_SIZE){render();return 0;}
-        if(msg==WM_GETMINMAXINFO){auto p=reinterpret_cast<MINMAXINFO*>(lp);p->ptMinTrackSize={800,760};return 0;}
+        {LRESULT out=0;if(ui::handle(h,msg,wp,lp,out))return out;}
+        if(msg==WM_SIZE){if(wp!=SIZE_MINIMIZED)render();return 0;}
+        if(msg==WM_GETMINMAXINFO){
+            auto p=reinterpret_cast<MINMAXINFO*>(lp);RECT nc{0,0,ui::px(th::MinWindowWidth),ui::px(th::MinWindowHeight)};
+            AdjustWindowRectEx(&nc,GetWindowLongW(h,GWL_STYLE),FALSE,GetWindowLongW(h,GWL_EXSTYLE));
+            p->ptMinTrackSize={nc.right-nc.left,nc.bottom-nc.top};return 0;}
+        if(msg==WM_APP+3){preview(uiPreview);return 0;}
+        if(msg==WM_DPICHANGED){RECT* r=reinterpret_cast<RECT*>(lp);applyDpi(LOWORD(wp),r);return 0;}
+        if(msg==WM_SETTINGCHANGE||msg==WM_THEMECHANGED||msg==WM_SYSCOLORCHANGE){applyTheme();return 0;}
+        if(msg==WM_MOUSEWHEEL&&maxScroll>0){scrollTo(scrollY[selectedTab]-GET_WHEEL_DELTA_WPARAM(wp)*56/WHEEL_DELTA);return 0;}
+        if(msg==ui::ScrollMoved){scrollTo(int(wp));return 0;}
         if(msg==WM_ACTIVATE&&LOWORD(wp)!=WA_INACTIVE&&!initializing){PostMessageW(h,WM_APP+2,0,0);}
         if(msg==WM_APP+2){offerClipboard();return 0;}
         if(msg==WM_TIMER){if(wp==2)padPoll();else timer();return 0;}
-        if(msg==WM_PAINT&&ringControl&&GetParent(ringControl)==h){auto r=DefWindowProcW(h,msg,wp,lp);padnav::drawRing(h,ringControl);return r;}
+        if(msg==WM_PAINT){PAINTSTRUCT ps;HDC dc=wp?reinterpret_cast<HDC>(wp):BeginPaint(h,&ps);ui::paintFrames(h,dc);paintRules(dc);if(!wp)EndPaint(h,&ps);if(ringControl&&GetParent(ringControl)==h)padnav::drawRing(h,ringControl);return 0;}
         if(msg==WM_NOTIFY&&reinterpret_cast<NMHDR*>(lp)->hwndFrom==tab&&reinterpret_cast<NMHDR*>(lp)->code==TCN_SELCHANGE){switchTab(TabCtrl_GetCurSel(tab));scan(true);return 0;}
         if(msg==WM_COMMAND){int id=LOWORD(wp),event=HIWORD(wp);
             if(id==JList&&event==LBN_SELCHANGE)selectJob();
@@ -1517,10 +1769,16 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     return DefWindowProcW(h,msg,wp,lp);
 }
 void buildControls(){
-    tab=CreateWindowExW(0,WC_TABCONTROLW,L"",WS_CHILD|WS_VISIBLE|WS_TABSTOP,0,0,0,0,window,nullptr,nullptr,nullptr);SendMessageW(tab,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);
+    // First (so they are above every page control): the tab strip, the header band with the logo, the help strip and the
+    // scroll bar. The page controls carry WS_CLIPSIBLINGS, so a page scrolled under the band or the strip is cut off there.
+    tab=CreateWindowExW(0,WC_TABCONTROLW,L"",WS_CHILD|WS_VISIBLE|WS_TABSTOP|WS_CLIPSIBLINGS,0,0,0,0,window,nullptr,nullptr,nullptr);SendMessageW(tab,WM_SETFONT,reinterpret_cast<WPARAM>(ui::state().body),TRUE);
+    SendMessageW(tab,TCM_SETPADDING,0,MAKELPARAM(ui::px(18),ui::px(8)));ui::subclassTab(tab);
     for(auto name:{L"Play",L"Saves",L"Challenges",L"Jobs",L"Settings",L"About"}){TCITEMW t{};t.mask=TCIF_TEXT;t.pszText=const_cast<wchar_t*>(name);TabCtrl_InsertItem(tab,TabCtrl_GetItemCount(tab),&t);}
-    auto title=CreateWindowExW(0,L"STATIC",L"OpenStrand",WS_CHILD|WS_VISIBLE,25,18,710,32,window,nullptr,nullptr,nullptr);SendMessageW(title,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont),TRUE);
-    label(0,200,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);
+    CreateWindowExW(0,L"OpenStrandBand",(L"Version "+wtext(COOP_VERSION)).c_str(),WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(Band)),nullptr,nullptr);
+    {auto help=CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|SS_LEFT,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(HelpLine)),nullptr,nullptr);ui::kind(help,ui::Kind::Help);
+     CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|SS_LEFT,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(HelpBack)),nullptr,nullptr);}   // HelpBack fills the rest of the strip so a scrolled page is cut off there
+    CreateWindowExW(0,L"OpenStrandScroll",L"",WS_CHILD|WS_CLIPSIBLINGS,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(ScrollBar)),nullptr,nullptr);
+    label(0,252,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);
     control(0,Host,L"BUTTON",L"Host a game",BS_AUTORADIOBUTTON|WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend",BS_AUTORADIOBUTTON);control(0,Solo,L"BUTTON",L"Play solo",BS_AUTORADIOBUTTON);control(0,PubChoice,L"BUTTON",L"Public servers",BS_AUTORADIOBUTTON);
     label(0,201,L"Paste an invite code, link, address or Tailscale name");control(0,Paste,L"EDIT",L"",ES_AUTOHSCROLL);SendMessageW(child(Paste),EM_SETLIMITTEXT,CR_INPUT_MAX,0);
     label(0,202,L"LAN and Tailscale hosts appear below.");control(0,Rows,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);label(0,Status,L"");control(0,Primary,L"BUTTON",L"Open lobby",BS_DEFPUSHBUTTON);
@@ -1529,10 +1787,10 @@ void buildControls(){
     label(0,PubRegionLabel,L"Region");control(0,PubRegion,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(0,PubQuick,L"BUTTON",L"Join the best server in this region");
     control(0,PubRows,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);
     label(0,203,L"");label(0,204,L"");control(0,VoiceMute,L"BUTTON",L"Mute");control(0,VoiceDeafen,L"BUTTON",L"Deafen");control(0,VoiceStop,L"BUTTON",L"Stop voice");control(0,Strand,L"BUTTON",L"My strand on this server");control(0,Owner,L"BUTTON",L"Server owner");control(0,Invite,L"EDIT",L"",ES_READONLY|ES_MULTILINE);control(0,Copy,L"BUTTON",L"Copy invite");control(0,Leave,L"BUTTON",L"Leave lobby");control(0,Ready,L"BUTTON",L"Ready");control(0,HostSave,L"BUTTON",L"",BS_AUTOCHECKBOX|BS_MULTILINE|BS_TOP);
-    label(1,210,L"Co-op saves\nOnly the separate co-op save trees are included in backups. Close the game first.");
+    label(1,210,L"Only the separate co-op save trees are included in backups. Close the game first.");
     label(1,211,(L"Co-op data: "+options.data.wstring()+L"\nSave trees: redirect-data\\local, roaming, documents, savedgames, profile. Backups: backups\\<time>\nYour ordinary game saves are opened only when you choose Copy my Steam saves, and then only read.").c_str());
     control(1,OpenSaves,L"BUTTON",L"Open co-op save folder");control(1,BackUp,L"BUTTON",L"Back up co-op saves");control(1,Import,L"BUTTON",L"Copy my Steam saves into co-op");
-    label(1,212,L"Test saves: ready-made co-op saves to start from (a separate download beside each release)");
+    label(1,212,L"Ready-made co-op saves to start from (a separate download beside each release)");
     control(1,TestList,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);label(1,213,L"");
     control(1,UseTest,L"BUTTON",L"Use this test save");control(1,GetTest,L"BUTTON",L"Get test saves...");
     label(PageChallenges,240,L"Recorded routes (press K in the game to start and stop recording; the newest first)");control(PageChallenges,ChRecorded,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);
@@ -1603,6 +1861,18 @@ void buildControls(){
     label(PageAbout,UpdateNote,L"");control(PageAbout,UpdateCheck,L"BUTTON",L"Check for updates");control(PageAbout,UpdateInstall,L"BUTTON",L"Download and install");control(PageAbout,UpdateSkip,L"BUTTON",L"Skip this version");
     control(PageAbout,UpdateAuto,L"BUTTON",L"Check for updates once a day (asks only the release page; nothing about you is sent)",BS_AUTOCHECKBOX);SendMessageW(child(UpdateAuto),BM_SETCHECK,updateSettings.check?BST_CHECKED:BST_UNCHECKED,0);
     control(PageAbout,UpdatePre,L"BUTTON",L"Also offer pre-releases (release candidates)",BS_AUTOCHECKBOX);SendMessageW(child(UpdatePre),BM_SETCHECK,updateSettings.prereleases?BST_CHECKED:BST_UNCHECKED,0);
+    // Look: group headings, quiet descriptions, the segmented choice, what the status lines are.
+    heading(PageSaves,HSaves,L"Co-op saves");heading(PageSaves,HTests,L"Test saves");
+    heading(PageChallenges,HMake,L"Make a challenge");heading(PageChallenges,HRun,L"Run a challenge");heading(PageChallenges,HRuns,L"Your runs");
+    heading(PageJobs,HJobs,L"Community jobs");heading(PageJobs,HJobImport,L"Import and queue");
+    heading(PageSettings,HGame,L"Game");heading(PageSettings,HGroup,L"Playing together");heading(PageSettings,HVoice,L"Voice");heading(PageSettings,HLinks,L"Invite links");
+    heading(PageAbout,HAbout,L"About");heading(PageAbout,HUpdates,L"Updates");heading(PageAbout,HHelp,L"Help and support");
+    ui::kind(child(CoopRules),ui::Kind::Heading);headingIds.push_back(CoopRules);
+    for(int id:std::initializer_list<int>{202,203,210,211,212,213,220,222,224,230,240,242,243,244,251,JInfo,JQueued,JNote,PubNote,UpdateNote})dim(id);
+    for(int id:{Host,Join,Solo,PubChoice})ui::role(child(id),ui::Role::Tile);
+    ui::kind(child(Status),ui::Kind::Status);for(int id:{PubNote,UpdateNote,JNote})ui::kind(child(id),ui::Kind::Status);
+    ui::role(child(Remove),ui::Role::Danger);ui::role(child(Leave),ui::Role::Danger);
+    helpTexts[PagePlay]=L"";
 }
 }
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
@@ -1620,7 +1890,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         {int n=0;auto v=CommandLineToArgvW(GetCommandLineW(),&n);   // Setup's verbs: no window, no network
          if(v&&n>=2&&std::wstring(v[1])==L"--setup"){auto c=setupVerb(n,v,migration);LocalFree(v);return c;}
          if(v)LocalFree(v);}
-        SetProcessDPIAware();CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);WSADATA ws;if(WSAStartup(MAKEWORD(2,2),&ws))return 1;net=std::make_unique<Network>();
+        CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);WSADATA ws;if(WSAStartup(MAKEWORD(2,2),&ws))return 1;net=std::make_unique<Network>();
         options.data=known(FOLDERID_LocalAppData)/install::DataFolder;
         // --data-dir (with --dev-direct, checked below) names the folder whose settings this launcher uses: read them from
         // there, not from the player's own co-op folder (a test copy took the player's last choice, Join, as its own).
@@ -1663,6 +1933,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         int argc=0;auto argv=CommandLineToArgvW(GetCommandLineW(),&argc);if(!argv)throw std::runtime_error("Cannot read launcher arguments.");
         for(int i=1;i<argc;++i){std::wstring a=argv[i];auto value=[&](){if(++i>=argc)throw std::runtime_error("Missing launcher option value.");return std::wstring(argv[i]);};
             if(a==L"--dev-direct")options.direct=true;
+            else if(a==L"--ui-preview")uiPreview=utf8(value());
             else if(a==L"--game-dir")gameFolder=value();
             else if(a==L"--data-dir")options.data=value();
             else if(a==L"--prepare-only")options.prepareOnly=true;
@@ -1783,10 +2054,19 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         }
         if(devStart){Session s=chosenSession();s.host=choice!=1;s.peer=devPeer;s.secret=devSession;launchGame(options,s);return 0;}
         INITCOMMONCONTROLSEX cc{sizeof(cc),ICC_TAB_CLASSES};InitCommonControlsEx(&cc);
-        font=CreateFontW(-17,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");titleFont=CreateFontW(-24,0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
-        WNDCLASSW cls{};cls.hInstance=instance;cls.lpszClassName=L"OpenStrandLauncher";cls.lpfnWndProc=procedure;cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);RegisterClassW(&cls);
-        window=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,L"OpenStrand",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,960,770,nullptr,nullptr,instance,nullptr);if(!window)throw std::runtime_error("Cannot create launcher window.");
-        buildControls();if(!pasted.empty())set(Paste,wtext(pasted));initializing=false;render();ShowWindow(window,showCommand);SetTimer(window,1,100,nullptr);SetTimer(window,2,33,nullptr);scan(true);
+        ui::start();ui::loadLogos(instance,110,111);ui::registerClasses(instance);
+        WNDCLASSW cls{};cls.hInstance=instance;cls.lpszClassName=L"OpenStrandLauncher";cls.lpfnWndProc=procedure;cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(1));RegisterClassW(&cls);
+        window=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,L"OpenStrand",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,960,770,nullptr,nullptr,instance,nullptr);if(!window)throw std::runtime_error("Cannot create launcher window.");
+        {   // the DPI of the monitor the window is on: fonts, then the client size the pages are designed for (980 x 780 logical pixels)
+            ui::state().dpi=th::sanitiseDpi(windowDpi(window));ui::loadFonts();ui::titleBar(window);
+            static auto adjust=reinterpret_cast<BOOL(WINAPI*)(LPRECT,DWORD,BOOL,DWORD,UINT)>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"),"AdjustWindowRectExForDpi")));
+            RECT want{0,0,ui::px(th::DefaultWindowWidth),ui::px(th::DefaultWindowHeight)};
+            if(adjust)adjust(&want,WS_OVERLAPPEDWINDOW,FALSE,WS_EX_CONTROLPARENT,UINT(ui::state().dpi));else AdjustWindowRectEx(&want,WS_OVERLAPPEDWINDOW,FALSE,WS_EX_CONTROLPARENT);
+            RECT work;SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
+            int w=std::min<int>(want.right-want.left,work.right-work.left),hgt=std::min<int>(want.bottom-want.top,work.bottom-work.top);
+            SetWindowPos(window,nullptr,work.left+(work.right-work.left-w)/2,work.top+(work.bottom-work.top-hgt)/2,w,hgt,SWP_NOZORDER|SWP_NOACTIVATE);
+        }
+        buildControls();restyle();if(!pasted.empty())set(Paste,wtext(pasted));initializing=false;render();ShowWindow(window,showCommand);if(!uiPreview.empty()&&options.direct)PostMessageW(window,WM_APP+3,0,0);SetTimer(window,1,100,nullptr);SetTimer(window,2,33,nullptr);scan(true);
         try{offerSetup(window);}catch(const std::exception& e){error(e);}
         if(!options.direct&&!options.prepareOnly&&update::due(updateSettings,int64_t(std::time(nullptr))))startUpdateCheck(false);   // lab copies and scripted runs never ask the network
         try{repairSaves(window);}catch(const std::exception& e){error(e);}
@@ -1798,8 +2078,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
                 if(msg.message==WM_KEYDOWN&&msg.wParam==VK_ESCAPE){if(net->lobby&&MessageBoxW(window,L"Leave this lobby?",L"Leave co-op",MB_YESNO)!=IDYES)continue;if(net->lobby)SendMessageW(window,WM_COMMAND,Leave,0);switchTab(0);continue;}
                 if(msg.message==WM_KEYDOWN&&msg.wParam==VK_RETURN){auto focus=GetFocus();if(selectedTab==0&&(focus==child(Name)||focus==child(Paste)||focus==child(Rows))){primary();continue;}}
                 if(!IsDialogMessageW(window,&msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}
+                focusMoved();
             }catch(const std::exception& e){error(e);}
         }
-        update::stopFetching=true;stopVoice();stopPortMapping();net.reset();DeleteObject(font);DeleteObject(titleFont);WSACleanup();CoUninitialize();return 0;
+        update::stopFetching=true;stopVoice();stopPortMapping();net.reset();WSACleanup();CoUninitialize();return 0;
     }catch(const std::exception& e){diagnostic.Line(std::string("fatal: ")+e.what());MessageBoxW(nullptr,wtext(e.what()).c_str(),L"OpenStrand",MB_OK|MB_ICONERROR);return 1;}
 }

@@ -15,7 +15,29 @@ make -C launcher jobboard-test
 make -C launcher update-test
 make -C launcher publiclist-test
 make -C launcher padnav-test
+make -C launcher theme-test
 ```
+
+## Look
+
+The launcher is dark and uses the project's brand colours (the join page's tokens, `docs/join/index.html`). `theme.h` and
+`theme.cpp` hold the portable part: the palette (dark, light, and the system colours in Windows' high-contrast mode),
+the contrast helper, the spacing and type scale, the DPI arithmetic and the reading of a status sentence as an error,
+a caution or a result. `theme_win.h` draws with them: the dark title bar (DWM, where Windows has it), the fonts at the
+window's DPI, the colours of text, edits and lists (`WM_CTLCOLOR*`), buttons and options (`NM_CUSTOMDRAW`: the controls
+keep their own text and state, so screen readers and the kit's `launcher_ui.py` see what they saw), list and drop-down
+rows (owner draw with the strings kept), the tab strip, the header band with the logo (a PNG resource drawn with GDI+),
+the scroll bar of a page taller than the window and the frames around fields. `theme-test` checks the brand tokens, the
+contrast of every text and background pair (4.5:1, 3:1 for disabled text) in all three palettes, the scale arithmetic
+and the status tones, and kills 8 mutants. The app icon is `assets/openstrand.ico`, built from `docs/assets/openstrand-icon.png`
+by `python3 tools/make_icon.py` (`--check` for a stale file); Setup carries the same icon.
+
+Pages are laid out in logical pixels (96 DPI) as a column of rows (`layoutPlay` and its siblings in `main.cpp`); `place`
+scales them, scrolls a page that is taller than the window and keeps each field inside its frame. A new option is a
+`control(page,id,...)` in `buildControls` and one `place(...)` row in its page's layout function: a taller page scrolls.
+One primary button per page (`ui::role(child(id),ui::Role::Primary)`); `setHelpText` fills the strip at the foot of the page.
+The manifest (`launcher.manifest`) asks for Common Controls 6 and per-monitor DPI. Lab copies read `OPENSTRAND_UI_DPI`
+(for example 144), `OPENSTRAND_UI_HIGH_CONTRAST=1` and `--ui-preview NAME` (a pop-up or page state without a server).
 
 ## Updates
 
