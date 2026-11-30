@@ -589,7 +589,11 @@ every case, only that unit was delivered in their games, and each then completed
 player's own recreated case lay beside the terminal, which took it too; the other game agreed. Idle: the waiting players
 had no copy for 40 s and said they waited; after the holder's game was closed they had one within 122 to 130 s, and each
 completed the order. One three-player idle run stopped at a test fault after the first of the two completions; its rerun
-passed. No crash. Unknown: three players picking cases up, a real network disconnect, a late join, orders other than
+passed. No crash.
+
+**2026-11-30, host rule, two games, order 1 from cases lying in the world:** passed with the server rule `story_cases=on` and
+`share_story_cases` absent from both players' configurations: pick-up holds, partial hand-in, both completions with their
+cutscenes. Unknown: `story_cases=off`, changing a rule during play, three players picking cases up, a real network disconnect, a late join, orders other than
 order 1, and the settings `story_last_case=always` and `story_delivered_cargo=keep` in a real game.
 
 <a id="shared-lockers-through-the-server"></a>
