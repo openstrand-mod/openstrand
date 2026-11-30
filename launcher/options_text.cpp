@@ -103,9 +103,9 @@ const std::vector<Option> base{
     {"VoiceOutput","voice_output","Playback device","The speakers or headset the other players' voices play on.",W::NextGame,H::Me,S::InDevelopment},
     {"Protocol","","Open invite links here","Makes links that start with openstrand:// open in this launcher, for your Windows user only.",W::Click,H::Me,S::Plain},
     // ---- Group settings (new)
-    {"StoryCases","share_story_cases","Split story cargo","Players with the same story order under way share its cases instead of each carrying all of them. Each still finishes at the terminal.",W::NextGame,H::Group,S::Experimental},
-    {"StoryLast","story_last_case","Last case","Whether the last case of a story order waits while another player carries it, or comes back to you at once.",W::NextGame,H::Group,S::Experimental},
-    {"StoryDelivered","story_delivered_cargo","Cases others delivered","Whether a case you carry is taken from you when another player has already handed it in, or you keep it.",W::NextGame,H::Group,S::Experimental},
+    {"StoryCases","share_story_cases","Split story cargo","Players on the same story order split its cases. Each still finishes at the terminal. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
+    {"StoryLast","story_last_case","Last case","Whether the last case of a story order waits while another player carries it, or comes back to you at once. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
+    {"StoryDelivered","story_delivered_cargo","Cases others delivered","Whether a case you carry is taken from you when another player has already handed it in, or you keep it. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
     {"QuickChatBox","quick_chat","Quick chat wheel","Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server.",W::NextGame,H::Me,S::InDevelopment},
     {"Spectate","spectate","Watch other players' deliveries","Lets you watch a player near you make a delivery, through their view.",W::NextGame,H::Me,S::Experimental},
     {"StoryBosses","group_bosses","Story bosses together","Players near each other fight a story boss together, with one health bar for all of them.",W::NextGame,H::Group,S::Experimental},
@@ -151,6 +151,9 @@ const std::vector<Option>& table(){
 #endif
 #ifdef MUTANT_OPTIONS_MISSING_CONTROL
             if(!std::strcmp(o.control,"StoryCases"))o.control="StoryCasesBox";
+#endif
+#ifdef MUTANT_OPTIONS_STORY_HOST
+            if(!std::strcmp(o.control,"StoryCases"))o.what="Players share story cargo.";
 #endif
 #ifdef MUTANT_OPTIONS_STORY_STATUS
             if(!std::strcmp(o.control,"StoryCases"))o.status=Status::Plain;

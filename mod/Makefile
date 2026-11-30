@@ -709,9 +709,11 @@ build/grouporders-test: grouporders_test.cpp grouporders.cpp grouporders.h group
 build/storycases-test: storycases_test.cpp storycases.cpp storycases.h ../world/storycases.h groupevents.cpp groupevents.h orders.h orderload.h ../world/json.h | build
 	$(CXX) $(FLAGS) storycases_test.cpp storycases.cpp groupevents.cpp -o $@
 STORYCASES_CONFIG_MUTANTS = CONFIG_STORY_LAST_CASE CONFIG_STORY_DELIVERED_CARGO CONFIG_STORY_CASE_OPTIONS
+STORY_POLICY_MUTANTS = STORY_POLICY_STICKY STORY_POLICY_FALLBACK STORY_POLICY_FLAP STORY_POLICY_AGE STORY_POLICY_ORDERS STORY_POLICY_OWN STORY_POLICY_OPTIONS STORY_POLICY_LOG
 .PHONY: storycases-test storycases-config-test
 storycases-test: build/storycases-test
 	./build/storycases-test
+	python3 -B mutants.py --sources "storycases_test.cpp storycases.cpp groupevents.cpp" --prefix build/mutant-storypolicy- $(STORY_POLICY_MUTANTS)
 storycases-config-test: build/unit
 	./build/unit
 	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS)

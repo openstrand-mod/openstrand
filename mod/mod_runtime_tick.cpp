@@ -1241,6 +1241,7 @@ namespace mod_runtime {
         if(chatBox)chatBox->close();chatTyping=false;chatLink.reset();   // its thread ends within a read's time-outs
         spectateStop("shutdown");spectator.reset();
         if(travelRead.valid())travelRead.wait(); // End travel HTTP work before socket teardown.
+        if(storyPolicyRead.valid())storyPolicyRead.wait();
         if(infoRead.valid())infoRead.wait();   // a read of the server page ends within its time-outs
         parkedCourier.reset();
         strandPoller.reset();   // its thread ends within a read's time-outs, before the sockets' library goes

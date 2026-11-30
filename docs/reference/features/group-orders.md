@@ -43,6 +43,12 @@ the other game; the leader's give-up; and that nothing is told twice.
 
 ## Shared story cases
 
+Experimental. The host's [story rules](../../hosting/server-rules.md#presets-and-settings) may set sharing, the
+last-case behaviour and delivered-cargo behaviour for the group. Each rule defaults to `players`, using the
+player's setting. `story_cases=on` needs no local sharing setting but still requires `group_orders`; `off`
+stops sharing and recovers absent cases. The mod reads policy every 10 s. An unreadable answer keeps the last good
+one until it is 60 s old; after that, before any good answer, and for a rule the server does not know, `players` applies.
+
 `share_story_cases` (off by default; requires `group_orders`) splits the cases of a shared main or sub order among
 players on one server. Every player must already have that same mission under way in their own save. Different
 story points stay separate. This is group play; the two-player link is unchanged.

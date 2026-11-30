@@ -335,7 +335,7 @@ namespace mod_runtime {
             if(config.groupVoidouts)note("VOIDOUTSRV on: new craters are shared through the server\n");
             if(config.groupOrders)note("GROUPORDER on: standard orders are taken together by the players at one terminal, through the server\n");}
         for(auto& a:enemyCourier->reads()){
-            if(config.shareStoryCases){storyCasesOn=a.orders;storyCases.hear(a,mod::nowMs());}
+            if(config.groupOrders){storyCasesOn=a.orders;storyCases.hear(a,mod::nowMs());}
             if(config.groupVoidouts)voidReads.push_back(a);
             if(config.groupOrders)orderReads.push_back(a);
             if(config.groupReplays)replayReads.push_back(a);
@@ -350,7 +350,17 @@ namespace mod_runtime {
     void Runtime::tickStoryCases(uint64_t now){
         if(!sampler||now<storyCasesAt+1000)return;
         storyCasesAt=now;
-        if(config.shareStoryCases)groupCourier();
+        if(storyPolicyRead.valid()&&storyPolicyRead.wait_for(std::chrono::seconds(0))==std::future_status::ready){
+            auto r=storyPolicyRead.get();storyPolicy.read(r.status==200?r.body:std::string(),now);
+        }
+        if(!storyPolicyRead.valid()&&now>=storyPolicyNext){
+            storyPolicyNext=now+mod::storycases::PolicyReadMs;
+            if(auto at=serverAt())storyPolicyRead=std::async(std::launch::async,[a=*at]{
+                return mod::strand::get(a.address,a.port,a.base+"/coop/policy",std::string(),mod::strand::ConnectMs);});
+        }
+        auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,config.storyLastCase,config.storyDeliveredCargo,now);
+        if(storyPolicy.noticeOrders(settings)){note("STORYCASES server requested sharing; group_orders is off, story sharing unavailable\n");}
+        if(settings.sharing)groupCourier();
         auto anchor=anchorNow();
         if(anchor.entity&&anchor.entity!=storyCasesPorter){storyCases.reset();storyCasesPorter=anchor.entity;}
         if(!storyCasesRead){
@@ -363,8 +373,8 @@ namespace mod_runtime {
                 storyCasesSaved=storyCases.dump();storyCasesRead=true;
             }catch(const std::exception&){return;}   // account discovery is retried after a save tree appears
         }
-        mod::storycases::View v;v.sharing=config.shareStoryCases&&config.groupOrders&&storyCasesOn&&!config.strandToken.empty();
-        v.lastCase=config.storyLastCase;v.deliveredCargo=config.storyDeliveredCargo;
+        mod::storycases::View v;v.sharing=settings.sharing&&storyCasesOn&&!config.strandToken.empty();
+        v.lastCase=settings.lastCase;v.deliveredCargo=settings.deliveredCargo;
         v.gated=!cache.available||cache.gated||!anchor.entity;v.event=inEvent;v.loading=worldGoing().second;
         v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
         v.units=mod::orders::readUnits(*sampler,sampler->base);

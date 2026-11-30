@@ -239,6 +239,16 @@ static void simulate(unsigned players,unsigned seed){
         for(auto& c:st.make)present.insert(c.tag.unit);
         for(auto& u:g.v.units)if(u.state==mod::orders::NotDelivered)CHECK(present.count(u.unit));}
 }
-int main(){protocol();duplicateLost();splitFinish(false);splitFinish(true);for(unsigned n:{2u,3u}){lastHolder(n);duplicateCargo(n);for(unsigned seed:{1u,19u,113u})simulate(n,seed);}
+static void policyAnswer(){
+    Server s;auto p=s.w.policy();mod::storycases::Policy rules;
+    for(auto cases:{"players","off","on"})for(auto last:{"players","delivered","always"})for(auto cargo:{"players","remove","keep"}){
+        setPolicy(p,std::string("story_cases=")+cases);setPolicy(p,std::string("story_last_case=")+last);setPolicy(p,std::string("story_delivered_cargo=")+cargo);s.w.setPolicy(p);
+        auto body=s.w.apiPolicy(Now);unsigned n=0;
+        for(auto& setting:body.get("settings").items())if(setting.get("key").string().rfind("story_",0)==0){++n;CHECK(setting.get("text").string().find("Experimental story cargo")!=std::string::npos);CHECK(setting.get("preset").string()=="players");}
+        CHECK(n==3);rules.read(body.dump(),1000);
+        for(bool own:{false,true}){auto r=rules.settings(own,true,"always","keep",1000);CHECK(r.sharing==(std::string(cases)=="players"?own:std::string(cases)=="on"));CHECK(r.lastCase==(std::string(last)=="players"?"always":last));CHECK(r.deliveredCargo==(std::string(cargo)=="players"?"keep":cargo));}
+    }
+}
+int main(){policyAnswer();protocol();duplicateLost();splitFinish(false);splitFinish(true);for(unsigned n:{2u,3u}){lastHolder(n);duplicateCargo(n);for(unsigned seed:{1u,19u,113u})simulate(n,seed);}
     if(failures)return 1;
     std::puts("storycases server and lossy-link oracles passed");}

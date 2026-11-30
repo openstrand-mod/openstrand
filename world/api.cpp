@@ -81,6 +81,15 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="map")return value=="on"?"Every player here is shown on the others' map, wherever they are, with the pins he puts on his map.":"Other players and their map pins are not shown on the map here.";
     if(key=="world")return value=="server"?"Only what is on this server stands in the world here. What your save holds is hidden while you play here, and stays in your save.":
                            "Your save's structures stay in the world here, with this server's added.";
+#ifdef MUTANT_STORY_POLICY_TEXT
+    if(key.rfind("story_",0)==0)return key+" "+value;
+#endif
+    if(key=="story_cases")return value=="players"?"Experimental story cargo: each player's own sharing setting applies.":
+        value=="off"?"Experimental story cargo: nobody shares story cases.":"Experimental story cargo: every player with group orders enabled shares story cases, without a local sharing setting.";
+    if(key=="story_last_case")return value=="players"?"Experimental story cargo: each player's own last-case setting applies.":
+        value=="delivered"?"Experimental story cargo: the last case waits while another player carries it; it comes back after delivery.":"Experimental story cargo: the last case always comes back to you at the destination, even while another player carries it.";
+    if(key=="story_delivered_cargo")return value=="players"?"Experimental story cargo: each player's own delivered-cargo setting applies.":
+        value=="remove"?"Experimental story cargo: carried cases already delivered by another player are removed.":"Experimental story cargo: you keep carried cases already delivered by another player.";
     if(key=="together")return value=="on"?"Deliveries made together: when you deliver an order with other players near you, each of them gets likes from you, and you from them.":
                               "Deliveries are each player's own: nobody is credited for being near.";
     if(key=="board")return value=="on"?"Each player's active orders (destination, cargo count, size class, premium) are shown to the others on the delivery board, so they can team up.":"The delivery board is off: nobody sees the others' orders.";

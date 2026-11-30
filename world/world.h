@@ -159,6 +159,7 @@ struct Policy {
     std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on",stats="everyone";
     std::string rankings="off";  // rankings on|off: the game's leaderboards (races, the firing range, ranking orders) among this server's players (rankings.h)
     std::string lockers="on";   // lockers on|off: what one player leaves in a facility's shared locker is there for the others (lockers.h)
+    std::string storyCases="players",storyLastCase="players",storyDeliveredCargo="players";   // experimental story cargo; players keep their own settings
     std::string together="on";   // deliveries made together (together.h): off in the solo preset
     std::string contracts="on"; // contracts on|off: a player's strand contracts come first in what his game is handed (contracts.h)
 #ifndef MUTANT_POLICY_TEST_DEFAULT

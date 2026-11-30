@@ -3,6 +3,63 @@
 #include <algorithm>
 #include <cmath>
 namespace mod::storycases {
+void Policy::read(const std::string& body,uint64_t now){
+#ifdef MUTANT_STORY_POLICY_STICKY
+    if(read_)return;
+#endif
+    // A lost or malformed answer keeps the last good one until it is stale (PolicyAgeMs): one dropped reply must not switch sharing off and
+    // on again. A readable answer without a rule (an older server) means players.
+    std::string cases="players",last="players",delivered="players";
+    try{
+        auto d=json::parse(body);
+        if(!d.get("format").isInt()||d.get("format").integer()!=1||!d.get("settings").isArray())throw std::runtime_error("not a policy");
+        std::set<std::string> seen;
+        for(auto& s:d.get("settings").items()){
+            const auto key=s.get("key").string(),value=s.get("value").string();
+            if(key!="story_cases"&&key!="story_last_case"&&key!="story_delivered_cargo")continue;
+            if(!seen.insert(key).second)throw std::runtime_error("duplicate story rule");
+            if(key=="story_cases"&&(value=="players"||value=="off"||value=="on"))cases=value;
+            if(key=="story_last_case"&&(value=="players"||value=="delivered"||value=="always"))last=value;
+            if(key=="story_delivered_cargo"&&(value=="players"||value=="remove"||value=="keep"))delivered=value;
+        }
+    }catch(const std::exception&){
+#ifdef MUTANT_STORY_POLICY_FLAP
+        cases_=last_=delivered_="players";at_=now;read_=true;
+#endif
+#ifdef MUTANT_STORY_POLICY_FALLBACK
+        cases_="on";at_=now;read_=true;
+#endif
+        return;
+    }
+    cases_=cases;last_=last;delivered_=delivered;at_=now;read_=true;
+}
+bool Policy::noticeOrders(const Settings& s){
+    if(!s.needsOrders)return false;
+#ifndef MUTANT_STORY_POLICY_LOG
+    if(ordersTold_)return false;
+#endif
+    ordersTold_=true;return true;
+}
+Settings Policy::settings(bool own,bool groupOrders,const std::string& last,const std::string& delivered,uint64_t now) const {
+    bool fresh=read_&&now>=at_&&now-at_<=PolicyAgeMs;
+#ifdef MUTANT_STORY_POLICY_AGE
+    fresh=read_;
+#endif
+    const auto cases=fresh?cases_:"players",lastCase=fresh?last_:"players",deliveredCargo=fresh?delivered_:"players";
+    Settings s;s.sharing=cases=="players"?own:cases=="on";s.needsOrders=cases=="on"&&!groupOrders;
+#ifndef MUTANT_STORY_POLICY_ORDERS
+    s.sharing=s.sharing&&groupOrders;
+#endif
+#ifdef MUTANT_STORY_POLICY_OWN
+    s.sharing=own&&groupOrders;
+#endif
+    s.lastCase=lastCase=="players"?last:lastCase;s.deliveredCargo=deliveredCargo=="players"?delivered:deliveredCargo;
+#ifdef MUTANT_STORY_POLICY_OPTIONS
+    s.lastCase=last;s.deliveredCargo=delivered;
+#endif
+    return s;
+}
+
 namespace {
 uint64_t key(uint64_t m,uint8_t u){return orders::UnitSync::key(m,u);}
 bool place(const Place& p){for(double x:p)if(!std::isfinite(x)||std::fabs(x)>1e7)return false;return true;}

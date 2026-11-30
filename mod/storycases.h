@@ -10,6 +10,17 @@ namespace mod::storycases {
 using Place=std::array<double,3>;
 constexpr uint64_t HeartbeatMs=10000,HoldMs=world::storycases::HoldSeconds*1000,SettleMs=3000;
 constexpr uint64_t TakeoverMs=HeartbeatMs+5000;   // a freed case waits this long for another player who carries one to claim it
+// The public policy answer is refreshed without opening the server page. Failed/old answers mean players.
+constexpr uint64_t PolicyReadMs=groupevents::FailWaitMs,PolicyAgeMs=groupevents::WaitMaxMs;
+struct Settings {bool sharing=false,needsOrders=false;std::string lastCase="delivered",deliveredCargo="remove";};
+class Policy {
+public:
+    void read(const std::string& body,uint64_t now);
+    bool noticeOrders(const Settings&);   // once per session when the server asks for unavailable group orders
+    Settings settings(bool own,bool groupOrders,const std::string& last,const std::string& delivered,uint64_t now) const;
+private:
+    std::string cases_="players",last_="players",delivered_="players";uint64_t at_=0;bool read_=false,ordersTold_=false;
+};
 struct View {
     bool sharing=true,gated=false,event=false,loading=false;
     std::string lastCase="delivered",deliveredCargo="remove";

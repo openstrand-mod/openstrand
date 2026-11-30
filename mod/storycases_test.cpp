@@ -217,4 +217,50 @@ static void holdTransitions(){
     e.value=1;e.stamp=5;hear(s,{e},23000);CHECK(s.step(v,23000).log.size()==1);
     CHECK(s.step(v,143000).log==std::vector<std::string>{"STORYCASES unit 0 of order 10 released"});CHECK(s.step(v,144000).log.empty());
 }
-int main(){scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();singleCase();takeover();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}
+static std::string policy(const std::string& cases="players",const std::string& last="players",const std::string& delivered="players"){
+    return "{\"format\":1,\"settings\":[{\"key\":\"story_cases\",\"value\":\""+cases+"\"},{\"key\":\"story_last_case\",\"value\":\""+last+"\"},{\"key\":\"story_delivered_cargo\",\"value\":\""+delivered+"\"}]}";
+}
+static void serverRules(){
+    for(auto cases:{"players","off","on"})for(bool own:{false,true})for(bool orders:{false,true})
+        for(auto last:{"players","delivered","always"})for(auto delivered:{"players","remove","keep"})
+            for(auto ownLast:{"delivered","always"})for(auto ownCargo:{"remove","keep"}){
+                Policy p;p.read(policy(cases,last,delivered),1000);auto s=p.settings(own,orders,ownLast,ownCargo,1000);
+                CHECK(s.sharing==(orders&&(std::string(cases)=="players"?own:std::string(cases)=="on")));
+                CHECK(s.needsOrders==(std::string(cases)=="on"&&!orders));
+                CHECK(s.lastCase==(std::string(last)=="players"?ownLast:last));CHECK(s.deliveredCargo==(std::string(delivered)=="players"?ownCargo:delivered));
+            }
+    const std::vector<std::string> unreadable{"","{}","{\"format\":2,\"settings\":[]}",policy()+"bad",
+        "{\"format\":1,\"settings\":[{\"key\":\"story_cases\",\"value\":\"on\"},{\"key\":\"story_cases\",\"value\":\"off\"}]}"};
+    for(bool own:{false,true})for(bool orders:{false,true})for(auto ownLast:{"delivered","always"})for(auto ownCargo:{"remove","keep"}){
+        // Readable but without a rule, or with a value this mod does not know: the player's own settings.
+        for(auto body:{std::string("{\"format\":1,\"settings\":[]}"),policy("bad","bad","bad")}){
+            Policy p;p.read(policy("on","always","keep"),1000);p.read(body,2000);
+            auto s=p.settings(own,orders,ownLast,ownCargo,2000);CHECK(s.sharing==(own&&orders)&&!s.needsOrders&&s.lastCase==ownLast&&s.deliveredCargo==ownCargo);}
+        // Unreadable: the last good answer stays until it is stale, then the own settings; before any good answer the own settings.
+        for(auto& body:unreadable){
+            Policy p;p.read(policy("on","always","keep"),1000);p.read(body,2000);
+            auto s=p.settings(own,orders,ownLast,ownCargo,2000);CHECK(s.sharing==orders&&s.lastCase=="always"&&s.deliveredCargo=="keep");
+            s=p.settings(own,orders,ownLast,ownCargo,1001+PolicyAgeMs);CHECK(s.sharing==(own&&orders)&&s.lastCase==ownLast&&s.deliveredCargo==ownCargo);
+            Policy first;first.read(body,1000);s=first.settings(own,orders,ownLast,ownCargo,1000);CHECK(s.sharing==(own&&orders)&&s.lastCase==ownLast&&s.deliveredCargo==ownCargo);}
+    }
+    // A partially upgraded server can override one rule and leave the others to each player.
+    {Policy p;p.read("{\"format\":1,\"settings\":[{\"key\":\"story_last_case\",\"value\":\"always\"}]}",1000);
+     auto s=p.settings(true,true,"delivered","keep",1000);CHECK(s.sharing&&s.lastCase=="always"&&s.deliveredCargo=="keep");}
+    Policy logged;logged.read(policy("on"),1000);
+    CHECK(!logged.noticeOrders(logged.settings(false,true,"delivered","remove",1000)));
+    CHECK(logged.noticeOrders(logged.settings(false,false,"delivered","remove",1000)));
+    CHECK(!logged.noticeOrders(logged.settings(false,false,"delivered","remove",2000)));
+    logged.read(policy("players"),3000);logged.read(policy("on"),4000);
+    CHECK(!logged.noticeOrders(logged.settings(false,false,"delivered","remove",4000)));
+    Policy p;CHECK(!p.settings(false,true,"delivered","remove",0).sharing);p.read(policy("on","always","keep"),1000);
+    CHECK(p.settings(false,true,"delivered","remove",1000+PolicyAgeMs).sharing);
+    for(auto t:{uint64_t(999),1001+PolicyAgeMs}){auto s=p.settings(false,true,"delivered","remove",t);CHECK(!s.sharing&&s.lastCase=="delivered"&&s.deliveredCargo=="remove");}
+    // A host change is effective on the next read; stopping sharing restores the removed copy.
+    Share share;auto v=view();v.sharing=false;share.step(v,1000);p.read(policy("on"),2000);
+    v.sharing=p.settings(false,true,"delivered","remove",2000).sharing;hear(share,{hold(0)},2000);
+    auto st=share.step(v,2000);CHECK(st.remove==std::vector<uint32_t>{1});v.records.erase(v.records.begin());
+    p.read(policy("off"),3000);v.sharing=p.settings(true,true,"delivered","remove",3000).sharing;
+    st=share.step(v,3000);CHECK(!v.sharing&&st.make.size()==1&&st.make[0].tag.unit==0&&st.deliver.empty());
+    p.read(policy("players"),4000);CHECK(!p.settings(false,true,"delivered","remove",4000).sharing&&p.settings(true,true,"delivered","remove",4000).sharing);
+}
+int main(){serverRules();scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();singleCase();takeover();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}

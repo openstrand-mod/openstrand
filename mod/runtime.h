@@ -2231,6 +2231,7 @@ struct Runtime final:ds::Transport {
     std::vector<std::u16string> orderLines;
     void tickGroupOrders(uint64_t now);
     mod::storycases::Share storyCases;uint64_t storyCasesAt=0,storyCasesPorter=0;bool storyCasesRead=false,storyCasesOn=true;
+    mod::storycases::Policy storyPolicy;std::future<mod::strand::Fetched> storyPolicyRead;uint64_t storyPolicyNext=0;
     std::filesystem::path storyCasesFile;std::string storyCasesSaved;
     void tickStoryCases(uint64_t now);
     // Persistent group craters, independently opt-in; reads survive loading/private-room gates.

@@ -58,6 +58,12 @@ std::vector<Rule> build() {
         {{"everyone","every player's"},{"members","members'"},{"nobody","nobody's: they stay in each player's own world"}}));
     r.push_back(number("footpath_days","Paths fade after",G::Cleanup,"How long a walked path stays before it fades unless it is walked again.",0,365,"days","never fades"));
     // ---- Story, orders and jobs
+    r.push_back(choice("story_cases","Shared story cases",G::Story,"Experimental story cargo: whether players with group orders enabled share cases of story orders already under way.",
+        {{"players","each player's own sharing setting applies"},{"off","nobody shares story cases"},{"on","everyone with group orders enabled shares, without a local sharing setting"}}));
+    r.push_back(choice("story_last_case","Last story case",G::Story,"Experimental story cargo: when the last case comes back to you at the destination.",
+        {{"players","each player's own last-case setting applies"},{"delivered","waits while another player carries it; comes back after delivery"},{"always","comes back even while another player carries it"}}));
+    r.push_back(choice("story_delivered_cargo","Story cases others delivered",G::Story,"Experimental story cargo: what happens to cases you carry that another player already delivered.",
+        {{"players","each player's own delivered-cargo setting applies"},{"remove","carried cases already delivered by another player are removed"},{"keep","you keep carried cases already delivered by another player"}}));
     r.push_back(choice("together","Deliveries made together",G::Story,"Whether players near each other when they deliver an order credit each other.",
         {{"on","each gets likes from the others near"},{"off","deliveries are each player's own"}}));
     r.push_back(choice("board","Delivery board",G::Story,"Whether each player's active orders are shown to the others so they can team up.",
@@ -101,6 +107,9 @@ std::vector<Rule> build() {
         {{"everyone","every player sees everyone's"},{"own","each player sees only his own"}}));
     r.push_back(choice("dashboard","Web dashboard",G::Other,"Who may read the server's web dashboard.",
         {{"owner","only you"},{"players","the players"},{"off","nobody: it is off"}}));
+#ifdef MUTANT_OWNERRULES_STORY
+    for(auto& x:r)if(std::string(x.key).rfind("story_",0)==0)x.what="Story cargo";
+#endif
 #ifdef MUTANT_OWNERRULES_MISSING
     r.erase(std::remove_if(r.begin(),r.end(),[](const Rule& x){return std::string(x.key)=="chat";}),r.end());
 #endif

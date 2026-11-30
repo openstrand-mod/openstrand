@@ -143,6 +143,18 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`enemies`**: shares MULE downs, camp alarms, BT gazers, rain, boss replays, voidout craters and MULE positions.
 - **`lockers`**: shares facility and postbox shared-locker deposits through the game's mission calls.
 - **`free_build`**: instructs joining launchers to disable the game's structure-placement restrictions.
+- **`story_cases`**: Experimental story cargo. `players` uses each player's own sharing setting; `off` stops
+  story-case sharing for everyone; `on` makes every player with `group_orders` enabled share without a local
+  `share_story_cases` setting. A mod without `group_orders` cannot start sharing and logs that once.
+- **`story_last_case`**: Experimental story cargo. `players` uses each player's own setting; `delivered` waits
+  while another player carries the last case and recreates it after delivery; `always` recreates it at the
+  destination even while another player carries it.
+- **`story_delivered_cargo`**: Experimental story cargo. `players` uses each player's own setting; `remove`
+  removes carried cases already delivered by another player; `keep` keeps them.
+  All three story rules default to `players` in every preset. The mod reads changes while playing; one
+  lost answer keeps the last good one for up to 60 s, then `players` applies, as with an older server. Turning sharing off restores absent cases through the
+  existing recovery journal. Each player still finishes their own story at the terminal
+  ([shared story cases](../reference/features/group-orders.md#shared-story-cases)).
 - **`together`**: enables co-op delivery credits and likes for nearby helpers.
 - **`test_mode`**: instructs joining launchers to enable test mode (material crates on **U**, full stamina and blood)
   for every player on the server. The policy text reads: *"Test mode: unlimited materials (U), stamina and blood for
