@@ -565,8 +565,9 @@ A skip press was counted as a vote and the scene played on for 18 s while the ot
 player pressed skip, both left within 14 s of that press (the mod's line: `skipped by vote: 2 of 2`), later scenes and a movie
 the same; hold to skip (F10, 3.5 s) let one player leave alone and the other stayed. Both then finished the order and started
 order 2. No crash. Two faults found on the way are fixed: the terminal's menus were taken for scenes, and a menu being rebuilt
-switched the vote off for that scene. The mod's work in the pause menu ran in scripted runs of one order. Unknown: more than two players, `majority`,
-`host` and `each` in a real game, a controller, a real network, a late joiner, other orders, credits and episode ends.
+switched the vote off for that scene. The mod's work in the pause menu ran in scripted runs of one order. The same run with `majority` first
+found that the player whose vote decides did not leave when the mod closed his pause page first; since then the deciding press
+skips by itself, and the rerun passed (both left within 14 s). Unknown: more than two players, `host` and `each` in a real game, a controller, a real network, a late joiner, other orders, credits and episode ends.
 
 ### Shared story cases
 
