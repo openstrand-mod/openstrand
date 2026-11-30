@@ -146,6 +146,9 @@ void ownBody(){
     // Refusals: given up after MaxFailures; the caller falls back to the resident double.
     w->refuse=true;OwnBody r(api,[&](const std::string&){});Anchor p2=porter;p2.entity=0x300;
     for(unsigned i=0;i<10;++i)CHECK(r.tick(p2)==0);CHECK(r.exhausted()&&w->creates==3+OwnBody::MaxFailures);
+    // Refusals belong to their world: a new porter's world is asked again once it has settled.
+    w->refuse=false;p2.entity=0x340;for(unsigned i=0;i<OwnBody::EventSettleTicks+2;++i)r.tick(p2);CHECK(!r.exhausted()&&r.body()!=0&&w->creates==4+OwnBody::MaxFailures);
+    r.remove();w->made=0;w->refuse=true;
     // No resident double resource (yet): not counted as a failure.
     auto x=std::make_shared<World>();x->resource=0;OwnBodyApi a2=api;a2.resource=[x](uint64_t){return x->resource;};
     OwnBody n(a2,[&](const std::string&){});for(unsigned i=0;i<5;++i)CHECK(n.tick(porter)==0);CHECK(!n.exhausted());
