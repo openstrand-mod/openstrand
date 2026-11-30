@@ -55,6 +55,13 @@ Place place(const ds::CartPose& p,const std::array<double,3>& body){
     Place out;for(int k=0;k<3;++k)out.position[size_t(k)]=body[size_t(k)]+double(p.offset[size_t(k)])/1000.0;
     out.rotation=carryplace::unpackRotation(p.rotation&((uint64_t(1)<<48)-1));return out;
 }
+bool World::step(uint64_t p,uint64_t m,bool now){
+    bool changed=false;
+#ifndef MUTANT_CARTS_WORLD_KEEPS
+    changed=!now||!loaded||!p||!m||p!=porter||m!=manager;   // a load (every tick), or another porter/actor manager
+#endif
+    porter=now?p:0;manager=now?m:0;loaded=now;return changed;
+}
 void Display::show(const std::vector<Place>& wanted,Api& api,uint64_t now){
     // The extra ones go first, from the back.
     while(carts_.size()>wanted.size()){api.remove(carts_.back().id);carts_.pop_back();}
@@ -74,6 +81,11 @@ void Display::show(const std::vector<Place>& wanted,Api& api,uint64_t now){
     if(carts_.size()<wanted.size())if(auto id=api.make(wanted[carts_.size()]))carts_.push_back({id,now,false});
 }
 void Display::clear(Api& api){for(auto& c:carts_)api.remove(c.id);carts_.clear();}
+void Display::forget(){
+#ifndef MUTANT_CARTS_FORGET_KEEPS
+    carts_.clear();
+#endif
+}
 std::set<uint32_t> Display::ids() const {std::set<uint32_t> s;for(auto& c:carts_)s.insert(c.id);return s;}
 #ifdef _WIN32
 namespace {

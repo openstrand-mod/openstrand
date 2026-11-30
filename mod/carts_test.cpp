@@ -56,6 +56,24 @@ int main(){
         d.show({one},a2,0);CHECK(!d.placed(500));
         live[500]=1;d.show({one},a2,10);d.show({two},a2,20);CHECK(d.placed(500)&&d.placed(500)->position==two.position&&!d.placed(501));}
     shown.clear(api);CHECK(shown.count()==0&&removed==4);
+    {   // Another world: the ids are forgotten without removal (the game may give them to other carts there), and the
+        // next show makes a new cart instead of moving the old id.
+        Display d;std::map<uint32_t,int> live;uint32_t next=700;int made=0,removed=0;
+        Api a;a.make=[&](const Place&){++made;return next++;};a.move=[&](uint32_t id,const Place&){return live.count(id)>0;};a.remove=[&](uint32_t){++removed;};
+        Place one;d.show({one},a,0);live[700]=1;d.show({one},a,10);CHECK(d.ids()==std::set<uint32_t>{700});
+        d.forget();CHECK(d.count()==0&&d.ids().empty()&&removed==0);   // forgotten, not removed
+        d.show({one},a,20);CHECK(made==2&&d.count()==1&&d.ids()==std::set<uint32_t>{701});}
+    {   // The world a display's ids belong to: a load (every tick of it, and the first tick of the world after), or
+        // another porter/actor manager.
+        World w;
+        CHECK(w.step(0x100,0x500,true));                // the first world: nothing is remembered yet
+        CHECK(!w.step(0x100,0x500,true));
+        CHECK(w.step(0,0,false));                       // a load begins: the ids were the old world's
+        CHECK(w.step(0,0,false));                       // still loading: anything made meanwhile goes too
+        CHECK(w.step(0x100,0x500,true));                // the first tick of the world after the load
+        CHECK(!w.step(0x100,0x500,true));
+        CHECK(w.step(0x200,0x500,true));                // another porter
+        CHECK(w.step(0x200,0x600,true));}               // another actor manager
     if(!failures)std::puts("carts read, towed, place and display checks passed");
     return failures?1:0;
 }

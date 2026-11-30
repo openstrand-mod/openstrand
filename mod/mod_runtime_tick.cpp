@@ -45,6 +45,7 @@ namespace mod_runtime {
                 // A bool control's byte read as a float is a denormal, which the game's floating-point mode takes for zero: the bits.
                 uint32_t bits=0;if(v)std::memcpy(&bits,&*v,4);bool resting=(bits&0xff)!=0;if(resting)cache.local.flags|=ds::Rest;
                 if(resting!=localResting){localResting=resting;note(resting?"REST this porter sits down to rest\n":"REST this porter is up again\n");}}}
+            if(gameContext)forgetCartsAtWorldChange();   // before any cart read or move this tick
             stages.enter("route",mod::nowUs());
             tickRoute(now);
             stages.enter("jobs",mod::nowUs());
