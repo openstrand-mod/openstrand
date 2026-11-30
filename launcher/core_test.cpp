@@ -714,6 +714,7 @@ int main(int argc,char** argv) {
             check(parsed.shareStoryCases==token&&parsed.groupOrders==token,"split story cargo needs the notice token (it is written with the orders)");
             check((text.find("\"share_story_cases\":true")!=std::string::npos)==token,"split story cargo written only with the token");
             if(token)check(parsed.storyTakeCases=="keep"&&parsed.storyLastCase=="delivered"&&parsed.storyDeliveredCargo=="remove"&&text.find("\"story_last_case\":\"delivered\"")!=std::string::npos,"the story choices are written with their defaults");
+            s.choices.storyFinish="host";parsed=mod::parseConfig(launcher::config(s));check(parsed.storyFinish==(token?"host":"each"),"host finish reaches the mod only with the token");
             s.choices.storyFinish="together";s.choices.storyLast="always";s.choices.storyDelivered="keep";
             parsed=mod::parseConfig(launcher::config(s));
             check(!token||(parsed.storyFinish=="together"&&parsed.storyLastCase=="always"&&parsed.storyDeliveredCargo=="keep"),"the story choices reach the mod");
@@ -750,8 +751,8 @@ int main(int argc,char** argv) {
         {launcher::Session take;take.group=launcher::Group::Host;take.noticeToken="token";take.choices.storyCases=true;take.choices.storyTake="share";
          auto fields=launcher::groupChoicesConfig(take);check(fields.find("\"story_take_cases\":\"share\"")!=std::string::npos,"the fresh take choice reaches the mod");
          auto pairs=launcher::groupChoicesPairs(take.choices);check(std::find(pairs.begin(),pairs.end(),std::make_pair(std::string("story_take_cases"),std::string("share")))!=pairs.end(),"the fresh take choice is saved");}
-        auto taken=launcher::groupChoicesFromIni("[launcher]\nstory_take_cases=share\n");check(taken.storyTake=="share","the take-order choice is read");
-        auto defaulted=launcher::groupChoicesFromIni("[launcher]\nstory_finish=host\nstory_last_case=sometimes\nstory_delivered_cargo=\nbody_detail_metres=99999\nbody_hide_metres=abc\nspectate=2\n");
+        auto taken=launcher::groupChoicesFromIni("[launcher]\nstory_take_cases=share\nstory_finish=host\n");check(taken.storyTake=="share"&&taken.storyFinish=="host","the story choices are read");
+        auto defaulted=launcher::groupChoicesFromIni("[launcher]\nstory_finish=unknown\nstory_last_case=sometimes\nstory_delivered_cargo=\nbody_detail_metres=99999\nbody_hide_metres=abc\nspectate=2\n");
         check(defaulted.storyFinish=="each"&&defaulted.storyLast=="delivered"&&defaulted.storyDelivered=="remove"&&defaulted.bodyDetail==30&&defaulted.bodyHide==0&&!defaulted.spectate,"values that are not valid are the defaults");
         {auto bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_skip=players\ncutscene_vote_seconds=9\ncutscene_together=1\n");
          check(bad.cutsceneSkip=="each"&&bad.cutsceneVote==60,"cutscene values that are not valid are the defaults");

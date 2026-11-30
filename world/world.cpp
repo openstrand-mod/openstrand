@@ -1677,7 +1677,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="story_save")pick(p.storySave,{"off","on"});
     else if(key=="story_start")pick(p.storyStart,{"players","host_first","host_always","mine","ask"});
     else if(key=="story_take_cases")pick(p.storyTakeCases,{"players","keep","share"});
-    else if(key=="story_finish")pick(p.storyFinish,{"players","each","together"});
+    else if(key=="story_finish")pick(p.storyFinish,{"players","each","together","host"});
     else if(key=="story_last_case")pick(p.storyLastCase,{"players","delivered","always"});
     else if(key=="story_delivered_cargo")pick(p.storyDeliveredCargo,{"players","remove","keep"});
     else if(key=="cutscene_skip")pick(p.cutsceneSkip,{"players","each","majority","all","host"});

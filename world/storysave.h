@@ -15,6 +15,7 @@ class Store {
     std::mutex lock_;std::filesystem::path path_,worldPath_;std::vector<Save> kept_;Save pending_;int64_t high_=0;bool available_=true;
     static Reply reply(int status,const std::string& message){auto v=json::Value::object();v.set("message",message);return {status,v.dump()};}
     Reply state(int64_t now,bool complete) const {auto v=kept_.empty()?document(Meta{},now):document(kept_.front().meta,now);size_t at=pending_.bytes.size();
+        for(auto& s:kept_)if(!s.meta.coverage.isNull()){v.set("finished",document(s.meta,now));break;}
         if(at&&int64_t(at)==pending_.meta.size)at-=std::min(at,ChunkBytes); // retry the final chunk after a failed disk commit
         v.set("complete",complete);v.set("offset",int64_t(complete?0:at));v.set("next_generation",high_+1);return {200,v.dump()};}
     bool persist(const std::vector<Save>& saves,int64_t high){
@@ -44,10 +45,10 @@ public:
     // An empty path is the in-memory test store. A corrupt sidecar fails closed; never silently replaces it.
     void open(const std::filesystem::path& worldPath){std::lock_guard<std::mutex> g(lock_);available_=false;worldPath_=worldPath;path_=worldPath;path_+=".story-save";kept_.clear();pending_={};high_=0;
         std::error_code ec;if(!std::filesystem::exists(path_,ec)){if(ec)throw std::runtime_error("story save storage unavailable");available_=true;return;}
-        if(std::filesystem::file_size(path_,ec)>3*MaxBytes+HeaderBytes||ec)throw std::runtime_error("invalid story save store");
+        if(std::filesystem::file_size(path_,ec)>3*MaxBytes+3*HeaderBytes||ec)throw std::runtime_error("invalid story save store");
         std::ifstream f(path_,std::ios::binary);std::string head;char c;
-        while(f.get(c)&&c!='\n'){head+=c;if(head.size()>HeaderBytes)throw std::runtime_error("invalid story save store");}
-        auto doc=json::parseFile(head,HeaderBytes);high_=doc.get("high").integer();
+        while(f.get(c)&&c!='\n'){head+=c;if(head.size()>3*HeaderBytes)throw std::runtime_error("invalid story save store");}
+        auto doc=json::parseFile(head,3*HeaderBytes);high_=doc.get("high").integer();
         if(doc.get("format").integer()!=1||high_<0||high_==INT64_MAX||!doc.get("saves").isArray()||doc.get("saves").items().size()>3)throw std::runtime_error("invalid story save store");
         int64_t before=high_+1;for(auto& v:doc.get("saves").items()){Save s;s.meta=metadata(v);if(!s.meta.generation||s.meta.generation>=before)throw std::runtime_error("invalid story save store");before=s.meta.generation;s.bytes.resize(size_t(s.meta.size));f.read(s.bytes.data(),std::streamsize(s.bytes.size()));
             if(!f||hash(s.bytes)!=s.meta.hash)throw std::runtime_error("invalid story save store");
@@ -84,6 +85,13 @@ public:
             if(owner&&in.get("op").string()=="remove"){
                 if(!persist({},high_))return reply(507,"story save storage unavailable");
                 kept_.clear();pending_={};return state(now,true);}
+            if(owner&&in.get("op").string()=="forget_finished"){
+                auto next=kept_;
+#ifndef MUTANT_HOSTFINISH_FORGET
+                for(auto& s:next)s.meta.coverage={};
+#endif
+                if(!persist(next,high_))return reply(507,"story save storage unavailable");
+                kept_=std::move(next);pending_={};return state(now,true);}
 #ifndef MUTANT_STORYSAVE_POLICY
             if(w.policy().storySave!="on")return reply(403,"story saves are switched off");
 #endif
@@ -93,18 +101,24 @@ public:
                 auto gen=number(generation),at=number(offset),n=number(count);
                 if(kept_.empty())return reply(409,"story save changed");
 #ifndef MUTANT_STORYSAVE_GENERATION
-                if(gen!=kept_.front().meta.generation)return reply(409,"story save changed");
+                const Save* selected=nullptr;for(auto& s:kept_)if(gen==s.meta.generation&&(&s==&kept_.front()||!s.meta.coverage.isNull())){selected=&s;break;}
+                if(!selected)return reply(409,"story save changed");
 #else
-                (void)gen;
+                (void)gen;const Save* selected=&kept_.front();
 #endif
 #ifndef MUTANT_STORYSAVE_RANGE
-                if(!n||n>int64_t(ChunkBytes)||at>kept_.front().meta.size||n>kept_.front().meta.size-at)return reply(416,"story save range out of bounds");
+                if(!n||n>int64_t(ChunkBytes)||at>selected->meta.size||n>selected->meta.size-at)return reply(416,"story save range out of bounds");
 #endif
-                Reply r;r.body=kept_.front().bytes.substr(size_t(at),size_t(n));r.contentType="application/octet-stream";return r;}
+                Reply r;r.body=selected->bytes.substr(size_t(at),size_t(n));r.contentType="application/octet-stream";return r;}
             auto op=in.get("op").string();auto gen=in.get("generation").integer();
             if(!in.get("generation").isInt()||gen<=0||gen==INT64_MAX)return reply(400,"positive story save generation required");
             if(op=="begin"){
                 Meta m;m.generation=gen;m.size=in.get("size").integer();m.hash=in.get("sha256").string();m.title=title(in.get("title").string());m.created=now;
+                if(in.has("coverage")){
+#ifndef MUTANT_HOSTFINISH_COVERAGE_BOUND
+                    if(!in.get("coverage").isObject()||in.get("coverage").dump().size()>storyfinish::MaxCoverage)return reply(400,"bounded completion coverage required");
+#endif
+                    m.coverage=in.get("coverage");}
 #ifdef MUTANT_STORYSAVE_TITLE
                 m.title=in.get("title").string();
 #endif
@@ -115,8 +129,8 @@ public:
 #ifndef MUTANT_STORYSAVE_STALE
                 if(gen<high_||(gen==high_&&(kept_.empty()||m.hash!=kept_.front().meta.hash))||gen<pending_.meta.generation)return reply(409,"stale story save generation");
 #endif
-                if(!kept_.empty()&&m.hash==kept_.front().meta.hash){if(m.size!=kept_.front().meta.size)return reply(400,"story save size differs");return state(now,true);}
-                if(pending_.meta.generation==gen){if(pending_.meta.hash!=m.hash||pending_.meta.size!=m.size)return reply(409,"generation already uploading");return state(now,false);}
+                if(!kept_.empty()&&m.hash==kept_.front().meta.hash&&m.coverage.dump()==kept_.front().meta.coverage.dump()){if(m.size!=kept_.front().meta.size)return reply(400,"story save size differs");return state(now,true);}
+                if(pending_.meta.generation==gen){if(pending_.meta.hash!=m.hash||pending_.meta.size!=m.size||pending_.meta.coverage.dump()!=m.coverage.dump())return reply(409,"generation already uploading");return state(now,false);}
                 pending_={m,{}};
 #ifdef MUTANT_STORYSAVE_ATOMIC
                 kept_.clear();
@@ -134,7 +148,12 @@ public:
 #endif
             auto next=kept_;next.insert(next.begin(),pending_);
 #ifndef MUTANT_STORYSAVE_KEEP
-            if(next.size()>3)next.resize(3);
+            if(next.size()>3){
+#ifndef MUTANT_HOSTFINISH_COVERED_KEEP
+                auto finished=std::find_if(next.begin(),next.end(),[](const auto& s){return !s.meta.coverage.isNull();});
+                if(finished>=next.begin()+3&&finished!=next.end())next[2]=*finished;
+#endif
+                next.resize(3);}
 #endif
             if(!persist(next,gen))return reply(507,"story save storage unavailable");
             kept_=std::move(next);high_=gen;pending_={};return state(now,true);

@@ -387,8 +387,8 @@ int main() {
        auto defaults=mod::parseConfig(cases);assert(defaults.storyFinish=="each"&&defaults.storyTakeCases=="keep"&&defaults.storyLastCase=="delivered"&&defaults.storyDeliveredCargo=="remove");
        assert(mod::parseConfig(withKeys(cases,"\"story_last_case\":\"always\",\"story_delivered_cargo\":\"keep\"")).storyLastCase=="always");
        assert(mod::parseConfig(withKeys(cases,"\"story_last_case\":\"always\",\"story_delivered_cargo\":\"keep\"")).storyDeliveredCargo=="keep");
-       for(auto mode:{"each","together"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_finish\":\"")+mode+"\"")).storyFinish==mode);
-       assert(refused(withKeys(cases,"\"story_finish\":\"host\"")));
+       for(auto mode:{"each","together","host"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_finish\":\"")+mode+"\"")).storyFinish==mode);
+       assert(refused(withKeys(cases,"\"story_finish\":\"unknown\"")));
        for(auto mode:{"keep","share"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_take_cases\":\"")+mode+"\"")).storyTakeCases==mode);
        for(auto mode:{"delivered","always"})assert(!refused(withKeys(cases,std::string("\"story_last_case\":\"")+mode+"\"")));
        for(auto mode:{"remove","keep"})assert(!refused(withKeys(cases,std::string("\"story_delivered_cargo\":\"")+mode+"\"")));

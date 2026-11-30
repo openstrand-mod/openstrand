@@ -17,6 +17,8 @@ SRC += storysave.cpp
 HEADERS += storysave.h ../world/storysave_format.h
 SRC += playthroughs.cpp playflow.cpp
 HEADERS += playthroughs.h playflow.h
+SRC += finishflow.cpp
+HEADERS += finishflow.h ../world/storyfinish_format.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
 all: build/openstrand.exe build/net-fixture.exe build/discover-win-test.exe
@@ -87,7 +89,11 @@ build/storysave-test: $(STORYSAVE_SRC) $(HEADERS) ../world/storysave.h ../world/
 storysave-test: build/storysave-test
 	./build/storysave-test
 storysave-mutants:
-	python3 -B ../mod/mutants.py --sources "$(STORYSAVE_SRC)" --prefix build/mutant-storysave- STORYCLIENT_HASH STORYCLIENT_CHANGED STORYCLIENT_CHECKPOINT STORYCLIENT_STALE STORYCLIENT_STABLE STORYCLIENT_INTERVAL STORYCLIENT_RETRY STORYCLIENT_RESUME
+	python3 -B ../mod/mutants.py --sources "$(STORYSAVE_SRC)" --prefix build/mutant-storysave- STORYCLIENT_HASH STORYCLIENT_CHANGED STORYCLIENT_CHECKPOINT STORYCLIENT_STALE STORYCLIENT_STABLE STORYCLIENT_INTERVAL STORYCLIENT_RETRY STORYCLIENT_RESUME $(HOSTFINISH_TRANSFER_MUTANTS)
+HOSTFINISH_TRANSFER_MUTANTS = HOSTFINISH_COVERAGE_BOUND HOSTFINISH_COVERED_KEEP HOSTFINISH_FORGET HOSTFINISH_COVERAGE HOSTFINISH_INSTANCE HOSTFINISH_EXACT_HASH HOSTFINISH_OLD HOSTFINISH_PLAYTHROUGH HOSTFINISH_READBACK HOSTFINISH_START_OWN HOSTFINISH_PUBLISHER
+hostfinish-test: storysave-test
+	python3 -B ../mod/mutants.py --sources "$(STORYSAVE_SRC)" --prefix build/mutant-hostfinish- $(HOSTFINISH_TRANSFER_MUTANTS)
+.PHONY: hostfinish-test
 storysave-socket-test: build/storysave-test ../world/build/openstrand-server
 	python3 -B test_storysave.py ../world/build/openstrand-server build/storysave-test
 .PHONY: storysave-test storysave-mutants storysave-socket-test
@@ -225,12 +231,12 @@ test: options-text-test
 # Playthroughs (playthroughs.h, ../docs/reference/launcher.md "Playthroughs"): the save sets of each story, switched
 # under a journal, in a temporary tree with a file system that fails at every operation. Links only the save code.
 PLAYTHROUGHS_TEST_SRC = playthroughs_test.cpp playthroughs.cpp saves.cpp
-PLAYTHROUGHS_MUTANTS = PT_COPY_VERIFY PT_DECIDE_SILENT PT_DECIDE_UNKNOWN PT_DELETE_ACTIVE PT_DELETE_REMOVE PT_GAME_RUNNING PT_HISTORY_EMPTY PT_ID_PATH PT_ID_VALID PT_INDEX_LOST PT_INDEX_NEWER PT_JOIN_LEFTOVER PT_JOURNAL_PATH PT_LINKED PT_LINKED_PARENT PT_MIGRATE_MOVES PT_NO_PROGRESS PT_OVERWRITE PT_PLAYTIME_LOOSE PT_PROFILE_MOVED PT_PRUNE_ALL PT_PRUNE_NONE PT_ROLLBACK_SKIP PT_TAKE_HISTORY PT_TAKE_IDEMPOTENT PT_TAKE_RESIGN PT_TAKE_VALIDATE PT_UNDO_LOSS PT_UNDO_NOOP PT_UNKNOWN_FIELDS
+PLAYTHROUGHS_MUTANTS = PT_COPY_VERIFY PT_DECIDE_SILENT PT_DECIDE_UNKNOWN PT_DELETE_ACTIVE PT_DELETE_REMOVE PT_GAME_RUNNING PT_HISTORY_EMPTY PT_ID_PATH PT_ID_VALID PT_INDEX_LOST PT_INDEX_NEWER PT_JOIN_LEFTOVER PT_JOURNAL_PATH PT_LINKED PT_LINKED_PARENT PT_MIGRATE_MOVES PT_NO_PROGRESS PT_OVERWRITE PT_PLAYTIME_LOOSE PT_PROFILE_MOVED PT_PRUNE_ALL PT_PRUNE_NONE PT_ROLLBACK_SKIP PT_TAKE_HISTORY PT_TAKE_IDEMPOTENT PT_TAKE_RESIGN PT_TAKE_VALIDATE PT_TAKE_READBACK PT_UNDO_LOSS PT_UNDO_NOOP PT_UNKNOWN_FIELDS
 build/playthroughs-test: $(PLAYTHROUGHS_TEST_SRC) playthroughs.h saves.h saves_vectors.h ../world/json.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(PLAYTHROUGHS_TEST_SRC) -o $@
 playthroughs-test: build/playthroughs-test
 	./build/playthroughs-test
-	python3 -B ../mod/mutants.py --sources "$(PLAYTHROUGHS_TEST_SRC)" --prefix build/mutant-playthroughs- $(PLAYTHROUGHS_MUTANTS) && echo KILLED 30 launcher playthroughs mutants
+	python3 -B ../mod/mutants.py --sources "$(PLAYTHROUGHS_TEST_SRC)" --prefix build/mutant-playthroughs- $(PLAYTHROUGHS_MUTANTS) && echo KILLED $(words $(PLAYTHROUGHS_MUTANTS)) launcher playthroughs mutants
 test: playthroughs-test
 .PHONY: playthroughs-test
 
@@ -238,11 +244,11 @@ test: playthroughs-test
 # the migration of the earlier check box, which save a join uses (against the real playthrough store), the words, and what
 # the host shares (against the server's own code), without a window.
 PLAYFLOW_TEST_SRC = playflow_test.cpp $(SRC) ../world/front.cpp ../world/dashboard.cpp ../world/travel.cpp ../world/api.cpp ../world/link_events.cpp ../world/link.cpp ../world/world.cpp ../world/stats.cpp ../world/collections.cpp ../world/signatures.cpp
-PLAYFLOW_MUTANTS = PLAYFLOW_MIGRATE PLAYFLOW_FRESH PLAYFLOW_RULE PLAYFLOW_OFFER PLAYFLOW_RULE_OFF PLAYFLOW_SERVER PLAYFLOW_BLOCKER PLAYFLOW_PLAYING PLAYFLOW_NOSAVE PLAYFLOW_NOTICE PLAYFLOW_NAME_USED PLAYFLOW_SPOOF PLAYFLOW_SPOOF_FIND STORYCLIENT_INTERVAL
+PLAYFLOW_MUTANTS = PLAYFLOW_MIGRATE PLAYFLOW_FRESH PLAYFLOW_RULE PLAYFLOW_OFFER PLAYFLOW_RULE_OFF PLAYFLOW_SERVER PLAYFLOW_BLOCKER PLAYFLOW_PLAYING PLAYFLOW_NOSAVE PLAYFLOW_NOTICE PLAYFLOW_NAME_USED PLAYFLOW_SPOOF PLAYFLOW_SPOOF_FIND STORYCLIENT_INTERVAL PLAYFLOW_HOST_COVERAGE PLAYFLOW_HOST_OLD
 build/playflow-test: $(PLAYFLOW_TEST_SRC) $(HEADERS) ../world/storysave.h ../world/front.h ../world/world.h saves_vectors.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $(PLAYFLOW_TEST_SRC) -o $@
 playflow-test: build/playflow-test
 	./build/playflow-test
-	python3 -B ../mod/mutants.py --sources "$(PLAYFLOW_TEST_SRC)" --prefix build/mutant-playflow- $(PLAYFLOW_MUTANTS) && echo KILLED 14 launcher playflow mutants
+	python3 -B ../mod/mutants.py --sources "$(PLAYFLOW_TEST_SRC)" --prefix build/mutant-playflow- $(PLAYFLOW_MUTANTS) && echo KILLED $(words $(PLAYFLOW_MUTANTS)) launcher playflow mutants
 test: playflow-test
 .PHONY: playflow-test

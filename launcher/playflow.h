@@ -108,7 +108,7 @@ struct PublishResult {Shared what=Shared::Waiting;std::string message;storysave:
 // (storysave::Publisher: two looks that agree, at most once in two minutes while the game runs, at once after it) and
 // sends it with the owner key. `newest`/`file` are the host's newest save and its file; empty `newest` is "no save".
 PublishResult publishRound(storysave::Publisher&,strand::Target,const storysave::Fetch&,const std::optional<saves::Checkpoint>& newest,
-                           const std::filesystem::path& file,int64_t now,bool gameRunning,bool onExit,int64_t offset=0);
+                           const std::filesystem::path& file,int64_t now,bool gameRunning,bool onExit,int64_t offset=0,const json::Value& coverage={});
 // Whether a result ends a phase (start, exit): there is nothing more to try for it.
 bool settled(Shared);
 }

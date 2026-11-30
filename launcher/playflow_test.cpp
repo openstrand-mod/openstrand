@@ -258,6 +258,14 @@ static void sharing() {
     Tree t("share");auto dir=t.data/"host";
     auto a=save(10,1),b=save(11,2);
     auto file=dir/"checkpoint.dat";put(file,a);sv::Checkpoint c{"manualsave0",a,""};
+    for(bool old:{false,true}){Server s;ss::Publisher pub;auto coverage=world::storyfinish::document(world::storyfinish::Coverage{"host1","shared1",s.w.serverId(),"host1-0",1,{10}});
+        auto transport=s.fetch();ss::Fetch fetch=[&](const auto& method,const auto& path,const auto& headers,const auto& body,strand::Http& h){
+            bool ok=transport(method,path,headers,body,h);if(old&&path.find("/coop/policy")!=std::string::npos&&h.status==200){auto v=json::parse(h.body);v.erase("story_finish_host");h.body=v.dump();}return ok;};
+        auto r=pf::publishRound(pub,s.t,fetch,c,file,1000,true,false,0,coverage);
+        if(old){CHECK(r.what==pf::Shared::Waiting);r=pf::publishRound(pub,s.t,fetch,c,file,1002,true,false,0,coverage);CHECK(r.what==pf::Shared::Uploaded&&r.meta.coverage.isNull());}
+        else{CHECK(r.what==pf::Shared::Uploaded&&r.meta.coverage.dump()==coverage.dump());auto posts=s.posts;r=pf::publishRound(pub,s.t,fetch,c,file,1002,true,false,0,coverage);CHECK(r.what==pf::Shared::Unchanged&&s.posts==posts);}
+        s.rule("story_save=off");auto posts=s.posts;r=pf::publishRound(pub,s.t,fetch,c,file,2000,true,false,0,coverage);CHECK(r.what==pf::Shared::RuleOff&&posts==s.posts);
+    }
     {   // the host's launcher offers the newest save once it is stable, then has nothing more to do
         Server s;ss::Publisher pub;int64_t now=1000;
         auto r=pf::publishRound(pub,s.t,s.fetch(),c,file,now,false,false);CHECK(r.what==pf::Shared::Waiting&&s.posts==0&&!pf::settled(r.what));   // the first look

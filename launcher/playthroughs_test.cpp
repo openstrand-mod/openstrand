@@ -51,11 +51,11 @@ static std::string save(int hours,int tag) {
 // ---- a file system that fails ----
 struct TestFs:Fs {
     long ops=0,failAt=-1;bool dead=false,crash=true;int renames=0;
-    bool corruptCopy=false;   // a copy that comes out different (a full disk, a bad write)
+    bool corruptCopy=false,corruptWrite=false;   // bytes that come out different (a full disk, a bad write)
     std::function<bool(const fs::path&,const fs::path&)> lock;   // rename refused for this pair (a scanner holds a file)
     void tick(){if(dead)throw std::runtime_error("the process is gone");++ops;if(ops==failAt){if(crash)dead=true;throw std::runtime_error("injected failure");}}
     void rename(const fs::path& a,const fs::path& b) override{tick();if(lock&&lock(a,b))throw std::runtime_error("locked");++renames;Fs::rename(a,b);}
-    void write(const fs::path& f,const std::string& s) override{tick();Fs::write(f,s);}
+    void write(const fs::path& f,const std::string& s) override{tick();Fs::write(f,corruptWrite&&f.filename()=="checkpoint.dat"?"bad readback":s);}
     void makeDirs(const fs::path& p) override{tick();Fs::makeDirs(p);}
     void copyTree(const fs::path& a,const fs::path& b) override{tick();Fs::copyTree(a,b);if(corruptCopy)for(auto& e:fs::recursive_directory_iterator(b))if(e.is_regular_file()){std::ofstream f(e.path(),std::ios::binary|std::ios::trunc);f<<"cut short";}}
     void removeAll(const fs::path& p) override{tick();Fs::removeAll(p);}
@@ -436,6 +436,8 @@ static void journals_are_not_trusted() {
 }
 
 static void host_saves() {
+    {World w("readback");populate(w);Store s(w.cfg());s.open();auto before=files(w.tree());w.fs_.corruptWrite=true;
+     CHECK(throws([&]{s.takeHostSave(s.active(),1001,save(20,20));}));CHECK(files(w.tree())==before);}
     World w("host");populate(w);Store s(w.cfg());s.open();auto A=s.active();auto B=s.create("Friend",Kind::Shared,"0123456789abcdef");
     auto host=save(30,20);auto mine=sv::resign(host,sv::userForAccount(1001));
     auto saves=allCheckpoints(w.data);auto before=files(w.data);

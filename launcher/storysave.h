@@ -21,9 +21,10 @@ Download download(const strand::Target&,const Fetch&,const Meta&,const std::file
                   const std::function<bool(int64_t,int64_t)>& progress={});
 // Connects through owner::connect and signs every chunk with the owner key, even under identity none. Resending the
 // same fingerprint is a no-op. Generation comes from describe/put's next_generation (not a wall clock).
-bool put(strand::Target,const Fetch&,const saves::Checkpoint&,int64_t generation,Meta&,std::string& why);
+bool put(strand::Target,const Fetch&,const saves::Checkpoint&,int64_t generation,Meta&,std::string& why,const json::Value& coverage={});
 bool remove(strand::Target,const Fetch&,std::string& why);
-struct Description { Meta save;int64_t nextGeneration=1; };
+bool forgetFinished(strand::Target,const Fetch&,std::string& why);
+struct Description { Meta save;int64_t nextGeneration=1;std::optional<Meta> finished; };
 bool describe(const strand::Target&,const Fetch&,Description&,std::string& why);
 class Publisher {
     std::filesystem::path previous_;uintmax_t size_=0;std::filesystem::file_time_type time_{};std::string hash_;

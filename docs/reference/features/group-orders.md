@@ -102,7 +102,7 @@ sees "Your group already carries N of these cases."
 `"each"` keeps independent finishing and the existing last-case setting. `"together"` waits for every participating
 porter to stand within 60 m of their own destination. Participation means a fresh announcement that the same order
 is under way; players who never take it do not count. Every sharing game announces participation, including games
-using `"each"`, so the finish style can change during play. `"host"` is not accepted.
+using `"each"`, so the finish style can change during play. `"host"` uses the continuation offer below.
 
 The first-class `caseready` event uses the mission id as its key. The server assigns the player party; value 0
 withdraws, 1 means under way and 2 means ready. Positive sender sequences reject duplicate and reordered states;
@@ -164,3 +164,30 @@ and three planners to the real event server with packet loss and reordered pages
 copies have a holder or a persisted recovery tag, and that each game can finish alone after recovery. Disconnected
 holds have a bounded recovery interval; these tests do not claim immediate recreation after a crash. Live
 verification of the complete group feature remains open.
+
+### Finishing through the story host
+
+With `story_finish="host"`, the player authorised to publish the group's story save hands in, and the others continue
+from that save. Cases behave as with `"each"`, at everyone's own destination, so a friend can still finish
+independently. Completed orders cannot recreate cases from remembered tags, arrivals or case holds;
+unfinished orders keep their recovery information.
+
+After observing a story order change to Completed, the host mod waits for 3 s of quiet gameplay: no menu, scene,
+load, setup or private-room transition, with the porter present and no pending save. It requests a native save,
+waits for a changed file stamp and 2 s of stability, and names that exact file and its SHA-256 in a local manifest.
+Completions waiting together share one request. Loading screens only pause it; an order that is no longer completed
+(the host loaded an older save) clears pending work and starts another timeline. The host sees “Saved for your group: they can continue from here.”
+
+The launcher publishes the named file with its completed-order coverage. Ordinary newest-save publication
+continues; saves without coverage never announce a finished order. Guest launchers download, check and re-sign
+covered saves into staging outside the active save slots. Each guest sees one notice per publication.
+
+Continuation is offered at the next start of that shared playthrough. The first-time start setting asks before
+taking a later finished save; explicit `story_start` rules still apply. Taking it uses the existing transaction
+and keeps the guest's previous save set in history. Own-story playthroughs and ordinary saves stay separate.
+`story_save=off` disables continuation transfer. Earlier servers and launchers keep their existing behaviour.
+
+Live installation, the hold-to-load key and post-load order verification are not implemented. The native save
+adapter reports pending work but does not reserve a period in which the launcher can replace an active slot
+without racing a game save. Staging therefore always falls back to the next start, including when `manualsave0`
+already exists. The host's checkpoint contents after a real story completion remain unverified.

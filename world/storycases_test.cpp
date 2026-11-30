@@ -347,10 +347,10 @@ static void finishProtocol(){
         CHECK(s.say(0,bad).status==400);}
     auto p=s.w.policy();p.cargo="off";s.w.setPolicy(p);CHECK(s.say(0,readiness()).status==403);
     CHECK(s.read(0).events.empty());
-    for(auto value:{"players","each","together"}){p.cargo="on";setPolicy(p,std::string("story_finish=")+value);s.w.setPolicy(p);
+    for(auto value:{"players","each","together","host"}){p.cargo="on";setPolicy(p,std::string("story_finish=")+value);s.w.setPolicy(p);
         mod::storycases::Policy rules;rules.read(s.w.apiPolicy(Now).dump(),1000);
         CHECK(rules.settings(true,true,"delivered","remove",1000,"keep","each").finish==(std::string(value)=="players"?"each":value));}
-    bool rejected=false;try{setPolicy(p,"story_finish=host");}catch(const std::exception&){rejected=true;}CHECK(rejected);
+    bool rejected=false;try{setPolicy(p,"story_finish=unknown");}catch(const std::exception&){rejected=true;}CHECK(rejected);
 }
 static void finishTogether(unsigned players){
     // Six-of-six and Min 1; the game owns the final row/confirm in both cases.

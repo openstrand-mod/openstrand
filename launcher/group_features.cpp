@@ -110,6 +110,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     c.storyCases=flag("share_story_cases");
     if(strand::iniGet(ini,"launcher","story_take_cases")=="share")c.storyTake="share";
     if(strand::iniGet(ini,"launcher","story_finish")=="together")c.storyFinish="together";
+    if(strand::iniGet(ini,"launcher","story_finish")=="host")c.storyFinish="host";
     auto last=strand::iniGet(ini,"launcher","story_last_case"),delivered=strand::iniGet(ini,"launcher","story_delivered_cargo");
     if(last=="always")c.storyLast=last;
     if(delivered=="keep")c.storyDelivered=delivered;
@@ -155,7 +156,7 @@ std::string groupChoicesConfig(const Session& s) {
         json+=",\"story_take_cases\":\""+std::string(c.storyTake=="share"?"share":"keep")+"\"";
 #endif
 #ifndef MUTANT_CHOICES_STORY_FINISH
-        json+=",\"story_finish\":\""+std::string(c.storyFinish=="together"?"together":"each")+"\"";
+        json+=",\"story_finish\":\""+std::string(c.storyFinish=="host"?"host":c.storyFinish=="together"?"together":"each")+"\"";
 #endif
         json+=",\"story_last_case\":\""+std::string(c.storyLast=="always"?"always":"delivered")+"\"";
         json+=",\"story_delivered_cargo\":\""+std::string(c.storyDelivered=="keep"?"keep":"remove")+"\"";

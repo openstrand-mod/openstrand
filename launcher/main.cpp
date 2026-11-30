@@ -22,6 +22,7 @@
 #include "options_text.h"
 #include "owner_rules.h"
 #include "playflow.h"
+#include "finishflow.h"
 #include <map>
 #include <algorithm>
 #include "portmap_win.h"
@@ -49,6 +50,9 @@ launcher::GroupChoices groupChoices;   // the Group settings page (group_feature
 // Playthroughs (playthroughs.h, playflow.h, ../docs/reference/launcher.md "Playthroughs on the Play page"): one save set per
 // story, exactly one active. The store is opened before anything reads or changes a save, and it recovers what a crash left half done.
 namespace pf=launcher::playflow;namespace pt=launcher::playthroughs;
+namespace ff=launcher::finishflow;
+ff::Session finishContext;std::string finishHostPlaythrough;int64_t finishAdopted=0;
+void prepareFinishContext(const Session&,const strand::Policy&,bool publisher);
 std::unique_ptr<pt::Store> store;
 pf::HostSettings hostSet;   // what Host a game starts (Settings, Play)
 bool hostsGroup(){return hostSet.mode==pf::Mode::Group;}
@@ -362,6 +366,7 @@ void hostIdentity(Session& s){
     if(keyed)strand::usePasses(s,p);
     strand::useJobToken(s,p);
     strand::useNoticeToken(s,p);   // what his game is told about his builds there, when the server gave a token
+    prepareFinishContext(s,rules,true);
 }
 uint32_t groupKey(){if(!groupSecret){groupSecret=random32();writeSettings();}return groupSecret;}
 // Windows Firewall's verdict for the game's two UDP ports, read when the launcher starts and when a lobby opens.
@@ -991,8 +996,8 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
     auto rule=pf::rulesOf(rules);
     if(rule.storySave!="on")return true;                      // the server keeps no story save: the active playthrough carries on
     auto t=targetOf(s);{std::string why;if(!strand::identify(t,rules,int64_t(std::time(nullptr)),why)){said="The host's save was not looked at ("+why+"). You start from your own save.";return true;}}
-    auto send=strand::transport(t);pf::Looked look;
-    {storysave::Description d;look.ok=storysave::describe(t,send,d,look.why);if(look.ok){look.meta=d.save;look.next=d.nextGeneration;}}
+    auto send=strand::transport(t);pf::Looked look;std::optional<storysave::Meta> finished;
+    {storysave::Description d;look.ok=storysave::describe(t,send,d,look.why);if(look.ok){look.meta=d.save;look.next=d.nextGeneration;finished=d.finished;}}
     auto hash=pf::groupHash(s.secret,s.listed.on?s.listed.prefix:std::string());
     bool mismatch=false,adopt=false;auto mine=pf::findShared(*store,rules.server,hash,mismatch,adopt);
     auto spoof=pf::Spoof::None;
@@ -1002,21 +1007,69 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
         if(spoof==pf::Spoof::StartNew)mine.reset();
     }
     bool hasOwn=mine&&store->hasProgress(mine->id);
+    bool finishedOffer=false;
+    if(mine&&finished&&rules.hostFinish&&(rules.value("story_finish")=="host"||(rules.value("story_finish")=="players"&&s.choices.storyFinish=="host"))){
+        int64_t last=0;try{last=std::stoll(store->field(mine->id,"finish_generation"));}catch(const std::exception&){}
+        finishedOffer=ff::offerAtStart(mine->kind,pf::effectiveStart(rule,mine->start),*finished,last,rules.server,store->field(mine->id,"finish_host_playthrough"));
+        if(finishedOffer)look.meta=*finished;
+    }
     auto plan=pf::planJoin(rule,mine?mine->start:pt::Start::HostFirst,hasOwn,hasOwn?store->progress(mine->id):pt::Summary{},mine?mine->hostFingerprint:std::string(),look);
+    if(finishedOffer&&plan.start==pt::Start::HostFirst&&plan.act==pf::Plan::Mine){plan.act=pf::Plan::Ask;plan.serverStory=true;plan.decision.reason="The host finished a story order. Continue from their save, keeping your present save set in history?";}
     std::string mineName=hasOwn?mine->name:std::string();
     if(!hasOwn&&(plan.act==pf::Plan::Ask||plan.act==pf::Plan::Warn)){   // nothing of the server's own yet: show the save the player would play now
         plan.decision.mine=store->progress(store->active());if(auto a=store->get(store->active()))mineName=a->name;}
     auto answer=pf::Answer::Take;
     if(plan.act==pf::Plan::Ask||plan.act==pf::Plan::Warn){answer=askJoin(plan,mineName);}
     auto joined=pf::enactJoin(*store,plan,answer,pf::JoinTarget{rules.server,rules.name,hash,steamAccount()},spoof,[&](std::string& bytes,std::string& why){return downloadStory(t,look.meta,bytes,why);});
+    if(joined.start&&!look.meta.coverage.isNull()&&(plan.act==pf::Plan::Take||((plan.act==pf::Plan::Ask||plan.act==pf::Plan::Warn)&&answer==pf::Answer::Take))){
+        try{auto covered=world::storyfinish::coverage(look.meta.coverage);store->setField(joined.playthrough,"finish_host_playthrough",covered.playthrough);store->setField(joined.playthrough,"finish_generation",std::to_string(look.meta.generation));}catch(const std::exception&){}
+    }
     refreshPlayLine();
     said=(plan.note.empty()?std::string():plan.note+" ")+joined.status;
     return joined.start;
 }
 // ---- What the host shares: his newest save, kept on his server for the group (storysave.h Publisher, playflow.h publishRound) ----
 update::Job shareJob;storysave::Publisher sharePublisher;pf::PublishResult shareGot;
+update::Job finishGuestJob;int64_t finishStaged=0;DWORD finishNext=0;int64_t finishGuestGot=0;bool gameWasUp=false;std::string finishResetSeen;
+void prepareFinishContext(const Session& s,const strand::Policy& rules,bool publisher){
+    for(auto job:{&finishGuestJob,&shareJob}){while(job->busy()&&!job->finished())Sleep(30);if(job->finished())job->collect();}
+    auto p=store?store->get(store->active()):std::nullopt;
+    finishContext={};finishHostPlaythrough.clear();finishAdopted=0;finishStaged=0;finishNext=0;finishResetSeen.clear();
+    if(p&&!rules.server.empty()){
+        finishContext={world::identity::newNonce(),p->id,rules.server,publisher?hostSet.story==pf::Story::Shared:p->kind==pt::Kind::Shared&&p->serverId==rules.server,publisher};
+        if(publisher&&!ff::authorisedPublisher(targetOf(s),strand::transport(targetOf(s))))finishContext.shared=finishContext.publisher=false;
+        finishContext.name=world::storysave::title(s.name);
+        finishHostPlaythrough=store->field(p->id,"finish_host_playthrough");
+        try{finishAdopted=std::stoll(store->field(p->id,"finish_generation"));}catch(const std::exception&){}
+    }
+    auto mod=options.data/"redirect-data"/"mod";std::error_code ec;
+    for(auto name:{"story-finish-ready.json","story-finish-offer.json","story-finish-reset.json"})fs::remove(mod/name,ec);
+    if(!finishContext.instance.empty()){
+        atomicWrite(mod/"story-finish-session.json",world::storyfinish::document(finishContext).dump());
+        if(finishContext.publisher){auto reset=world::storyfinish::document(finishContext);reset.set("reset",true);atomicWrite(mod/"story-finish-reset.json",reset.dump());}
+    }else fs::remove(mod/"story-finish-session.json",ec);
+}
+void finishGuestTick(){
+    if(finishGuestJob.finished()){finishGuestJob.collect();if(finishGuestGot>finishStaged)finishStaged=finishGuestGot;finishNext=GetTickCount()+15000;}
+    if(finishGuestJob.busy()||GetTickCount()<finishNext||!gameWasUp||!haveStrand||!finishContext.shared||finishContext.publisher)return;
+    auto c=finishContext;auto s=strandSession;auto hostPlaythrough=finishHostPlaythrough;auto last=std::max(finishAdopted,finishStaged);auto account=steamAccount();auto data=options.data;
+    finishGuestJob.start([c,s,hostPlaythrough,last,account,data]{
+        finishGuestGot=0;try{
+            auto t=targetOf(s);auto fetch=strand::transport(t);strand::Policy rules;
+            if(strand::fetchPolicy(t,fetch,rules)!=strand::Fetch::Ok||!rules.hostFinish||rules.value("story_save")!="on"||rules.server!=c.server)return;
+            auto mode=rules.value("story_finish");if(mode!="host"&&!(mode=="players"&&s.choices.storyFinish=="host"))return;
+            std::string why;if(!strand::identify(t,rules,int64_t(std::time(nullptr)),why))return;
+            storysave::Description d;if(!storysave::describe(t,fetch,d,why)||!d.finished||!ff::eligible(c,*d.finished,last,hostPlaythrough))return;
+            const auto m=*d.finished;auto folder=data/"playthroughs"/c.playthrough/"finish-staging";fs::create_directories(folder);
+            auto got=storysave::download(t,fetch,m,folder/(m.hash+".part"),last);if(!got.ok)return;
+            auto name=world::storysave::title(m.coverage.get("host").string());
+            auto staged=ff::stage(c,m,got.bytes,account,folder/"checkpoint.dat",name.empty()?"The host":name);
+            atomicWrite(folder/"offer.json",ff::document(staged,c).dump());
+            atomicWrite(data/"redirect-data"/"mod"/"story-finish-offer.json",ff::document(staged,c).dump());finishGuestGot=m.generation;
+            std::error_code ec;fs::remove(folder/(m.hash+".part"),ec);
+        }catch(const std::exception&){} });
+}
 struct Share {bool active=false,seenGame=false,exitDone=false,startDone=false;DWORD next=0,since=0;std::string line;bool exiting=false;int rounds=0;pf::Shared last=pf::Shared::Waiting;} share;
-bool gameWasUp=false;
 void beginSharing(){
     if(shareJob.busy()){while(shareJob.busy()&&!shareJob.finished())Sleep(30);}
     if(shareJob.finished())shareJob.collect();
@@ -1025,7 +1078,8 @@ void beginSharing(){
     share.active=true;share.line="Shared story: your newest save goes to the server once it is ready.";
 }
 void shareTick(){
-    if(!share.active||!haveStrand)return;
+    finishGuestTick();
+    if(!share.active||!haveStrand||strandSession.group!=Group::Host)return;
     if(shareJob.finished()){
         shareJob.collect();auto r=std::move(shareGot);share.last=r.what;
         if(r.what!=pf::Shared::Waiting&&!r.message.empty()&&r.message!=share.line){share.line=r.message;lastState.clear();}
@@ -1036,13 +1090,30 @@ void shareTick(){
     if(shareJob.busy()||GetTickCount()<share.next)return;
     if(share.exiting&&share.exitDone)return;                           // after the game: once
     if(!share.exiting&&!share.startDone&&GetTickCount()-share.since>180000)share.startDone=true;   // the start phase gives up after three minutes
-    auto session=strandSession;bool running=gameWasUp,exit=share.exiting;auto offset=localOffset(int64_t(std::time(nullptr)));
-    shareJob.start([session,running,exit,offset]{
+    auto session=strandSession;auto context=finishContext;bool running=gameWasUp,exit=share.exiting;auto offset=localOffset(int64_t(std::time(nullptr)));
+    shareJob.start([session,context,running,exit,offset]{
         pf::PublishResult r;
         try{
             auto mine=ownSave();std::filesystem::path file;
             if(mine)file=coopAccount()/mine->folder/"checkpoint.dat";
-            auto t=targetOf(session);r=pf::publishRound(sharePublisher,t,strand::transport(t),mine,file,int64_t(std::time(nullptr)),running,exit,offset);
+            auto t=targetOf(session);auto fetch=strand::transport(t);const auto mod=options.data/"redirect-data"/"mod";
+            auto reset=mod/"story-finish-reset.json";
+            if(context.shared&&context.publisher){std::ifstream f(reset);std::string text((std::istreambuf_iterator<char>(f)),{});
+                if(!text.empty())try{auto v=json::parseFile(text,2048);auto c=world::storyfinish::session(v);std::string why;
+                    if(text!=finishResetSeen&&v.get("reset").boolean()&&c.instance==context.instance&&c.playthrough==context.playthrough&&c.server==context.server&&storysave::forgetFinished(t,fetch,why))finishResetSeen=text;
+                }catch(const std::exception&){} }
+            json::Value covered;
+            auto exact=ff::exact(mod,coopAccount(),context,covered);
+            if(exact){strand::Policy rules;if(strand::fetchPolicy(t,fetch,rules)!=strand::Fetch::Ok||!rules.hostFinish)exact.reset();}
+            if(exact){
+                storysave::Description d;std::string why;
+                if(storysave::describe(t,fetch,d,why)&&d.finished){
+                    if(d.finished->hash==world::storysave::hash(exact->bytes)&&d.finished->coverage.dump()==covered.dump())exact.reset();
+                    else if(d.finished->coverage.get("timeline").string()!=covered.get("timeline").string())storysave::forgetFinished(t,fetch,why);
+                }
+            }
+            if(exact)r=pf::publishRound(sharePublisher,t,fetch,exact,coopAccount()/exact->folder/"checkpoint.dat",int64_t(std::time(nullptr)),running,exit,offset,covered);
+            else r=pf::publishRound(sharePublisher,t,fetch,mine,file,int64_t(std::time(nullptr)),running,exit,offset);
         }catch(const std::exception& e){r.what=pf::Shared::Failed;r.message=std::string("Shared story: your save could not be sent (")+e.what()+"). The launcher tries again.";}
         shareGot=std::move(r);});
 }
@@ -1164,7 +1235,7 @@ void joinSession(Session s){
     if(!rules.server.empty()){std::string said;if(!joinStory(s,rules,said)){net->status=said.empty()?"Not joined: the game is not started.":said;render();return;}if(!said.empty())saveNote+=(saveNote.empty()?"":" ")+said;}
     requireStart();
     strandSession=s;haveStrand=true;
-    options.game=gameFolder;launchGame(options,s);
+    options.game=gameFolder;launchGame(options,s,false,[&](Session& prepared){prepareFinishContext(prepared,rules,false);});
     jobLaunched(s);
     startVoiceForGroup(strandSession);
     net->status=(options.prepareOnly?"Configuration prepared; no game started.":"Joining the group's server at "+s.server+". Steam launch requested using separate co-op saves.")+(saveNote.empty()?"":" "+saveNote);
@@ -2167,7 +2238,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==GamePath&&event==EN_CHANGE){gameFolder=text(child(GamePath));saveSettings();}
             if(id==OthersDrawn&&event==EN_CHANGE){auto v=utf8(text(child(OthersDrawn)));if(!v.empty()&&v.size()<=2&&v.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(v));if(n<=32){othersDrawn=n;saveSettings();}}}
             if(id==Port&&event==EN_CHANGE){auto v=utf8(text(child(Port)));if(!v.empty()&&v.find_first_not_of("0123456789")==std::string::npos&&v.size()>=4&&v.size()<=5){auto p=std::stoul(v);if(p>=launcher::MinHostPort&&p<=launcher::MaxHostPort){port=unsigned(p);saveSettings();}}}
-            if(id==StoryFinish&&event==CBN_SELCHANGE){groupChoices.storyFinish=SendMessageW(child(id),CB_GETCURSEL,0,0)==1?"together":"each";saveSettings();}
+            if(id==StoryFinish&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyFinish=n==2?"host":n==1?"together":"each";saveSettings();}
             if(id==StoryTake&&event==CBN_SELCHANGE){groupChoices.storyTake=SendMessageW(child(id),CB_GETCURSEL,0,0)==1?"share":"keep";saveSettings();}
             if((id==StoryLast||id==StoryDelivered)&&event==CBN_SELCHANGE){bool second=SendMessageW(child(id),CB_GETCURSEL,0,0)==1;
                 if(id==StoryLast)groupChoices.storyLast=second?"always":"delivered";else groupChoices.storyDelivered=second?"keep":"remove";saveSettings();}
@@ -2358,8 +2429,8 @@ void buildControls(){
     label(PageGroup,260,L"The cases of a story order that everyone has under way are shared between the players.");
     control(PageGroup,StoryCases,L"BUTTON",L"Split story cargo (everyone)",BS_AUTOCHECKBOX);
     label(PageGroup,278,L"Finish story orders:");control(PageGroup,StoryFinish,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
-    for(auto name:{L"Each player independently",L"Together at our destinations"})SendMessageW(child(StoryFinish),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
-    SendMessageW(child(StoryFinish),CB_SETCURSEL,groupChoices.storyFinish=="together"?1:0,0);
+    for(auto name:{L"Each player independently",L"Together at our destinations",L"The story host hands in (continue at next start)"})SendMessageW(child(StoryFinish),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    SendMessageW(child(StoryFinish),CB_SETCURSEL,groupChoices.storyFinish=="host"?2:groupChoices.storyFinish=="together"?1:0,0);
     label(PageGroup,271,L"Cases when you take an order:");control(PageGroup,StoryTake,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"Keep all cases",L"Share cases already carried by the group"})SendMessageW(child(StoryTake),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     SendMessageW(child(StoryTake),CB_SETCURSEL,groupChoices.storyTake=="share"?1:0,0);

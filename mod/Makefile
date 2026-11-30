@@ -17,6 +17,20 @@ SRC = bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp tra
 HEADERS = bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h enemyanim.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h reload.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h rewards.h signals.h ui.h orderload.h carts.h wheels.h controls.h link.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h outfit.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
 SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h
+SRC += storyfinish.cpp
+HEADERS += storyfinish.h ../world/storyfinish_format.h
+HOSTFINISH_SRC = storyfinish_test.cpp storyfinish.cpp story.cpp ../launcher/saves.cpp orders.cpp discovery.cpp ../core/core.cpp
+HOSTFINISH_MUTANTS = HOSTFINISH_BASELINE HOSTFINISH_OWN HOSTFINISH_QUIET HOSTFINISH_TIMELINE HOSTFINISH_LOADING HOSTFINISH_STALE HOSTFINISH_SETTLE HOSTFINISH_WAIT HOSTFINISH_OFFER_INSTANCE
+build/hostfinish-test: $(HOSTFINISH_SRC) storyfinish.h story.h ../world/storyfinish_format.h | build
+	$(CXX) $(FLAGS) $(HOSTFINISH_SRC) -o $@
+hostfinish-test: build/hostfinish-test
+	./build/hostfinish-test
+	python3 -B mutants.py --sources "$(HOSTFINISH_SRC)" --prefix build/mutant-hostfinish- $(HOSTFINISH_MUTANTS)
+test: hostfinish-test
+.PHONY: hostfinish-test
+hostfinish-transfer-test:
+	$(MAKE) -C ../launcher hostfinish-test
+.PHONY: hostfinish-transfer-test
 SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp
 HEADERS += cutscene.h cutscene_game.h
 SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
@@ -762,9 +776,9 @@ cutscene-config-test: build/unit
 test: cutscene-config-test
 build/storycases-test: storycases_test.cpp storycases.cpp storycases.h ../world/storycases.h groupevents.cpp groupevents.h orders.h orderload.h ../world/json.h | build
 	$(CXX) $(FLAGS) storycases_test.cpp storycases.cpp groupevents.cpp -o $@
-STORYCASES_CONFIG_MUTANTS = CONFIG_STORY_FINISH CONFIG_STORY_TAKE_CASES CONFIG_STORY_LAST_CASE CONFIG_STORY_DELIVERED_CARGO CONFIG_STORY_CASE_OPTIONS
+STORYCASES_CONFIG_MUTANTS = CONFIG_STORY_FINISH CONFIG_STORY_HOST CONFIG_STORY_TAKE_CASES CONFIG_STORY_LAST_CASE CONFIG_STORY_DELIVERED_CARGO CONFIG_STORY_CASE_OPTIONS
 STORY_TAKE_MUTANTS = STORY_TAKE_BLIND STORY_TAKE_GATE_BASELINE STORY_TAKE_ACCEPT STORY_TAKE_GATED_WINDOW STORY_TAKE_ALONE STORY_TAKE_RECONNECT STORY_TAKE_BASELINE STORY_TAKE_EXISTING STORY_TAKE_WINDOW STORY_TAKE_LOAD STORY_TAKE_LAST STORY_TAKE_REMOVE STORY_TAKE_OWN STORY_TAKE_EXPIRED STORY_TAKE_RELEASE STORY_TAKE_PLACE STORY_TAKE_INFO
-STORY_FINISH_MUTANTS = STORY_FINISH_END STORY_FINISH_COUNTS STORY_FINISH_LOAD STORY_FINISH_ANNOUNCE STORY_FINISH_WITHDRAW STORY_FINISH_OWN STORY_FINISH_ALONE STORY_FINISH_POLICY STORY_FINISH_REORDER STORY_FINISH_LEASE STORY_FINISH_LATCH STORY_FINISH_WAIT STORY_FINISH_PERSIST
+STORY_FINISH_MUTANTS = STORY_FINISH_END STORY_FINISH_COUNTS STORY_FINISH_LOAD STORY_FINISH_ANNOUNCE STORY_FINISH_WITHDRAW STORY_FINISH_OWN STORY_FINISH_ALONE STORY_FINISH_POLICY STORY_FINISH_REORDER STORY_FINISH_LEASE STORY_FINISH_LATCH STORY_FINISH_WAIT STORY_FINISH_PERSIST HOSTFINISH_CASES HOSTFINISH_OLD_SERVER HOSTFINISH_SAVE_OFF
 STORY_POLICY_MUTANTS = STORY_TAKE_POLICY STORY_POLICY_STICKY STORY_POLICY_FALLBACK STORY_POLICY_FLAP STORY_POLICY_AGE STORY_POLICY_ORDERS STORY_POLICY_OWN STORY_POLICY_OPTIONS STORY_POLICY_LOG
 .PHONY: storycases-test storycases-config-test
 storycases-test: build/storycases-test

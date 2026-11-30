@@ -135,6 +135,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "auto_continue.h"
 #include "pad.h"
 #include "ui.h"
+#include "storyfinish.h"
 #include "cargo.h"
 #include "marker.h"
 #include "carry_visual.h"
@@ -2061,6 +2062,10 @@ struct Runtime final:ds::Transport {
     void storyTell(const mod::story::News& n);
     std::string storyState(const mod::story::SaveState& s);
     void tickStory(uint64_t now);
+    void tickHostFinish(uint64_t now);
+    std::optional<mod::storyfinish::Session> finishSession;std::unique_ptr<mod::storyfinish::Host> finishHost;
+    uint64_t finishAt=0;std::function<void()> finishSave;std::optional<mod::story::Account> finishAccount;
+    int64_t finishOfferSeen=0;
     // A unit of an order marked delivered here as the game's own hand-in leaves its row (the packed word and the cargo's
     // two condition values, then the state; only while the row still says not delivered), and this game's copy of that
     // cargo lying in the world removed (never one on the porter). For the partner's hand-ins (tickOrders) and a party's

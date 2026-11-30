@@ -918,7 +918,65 @@ namespace mod_runtime {
         if(storyNewest)o<<" newest="<<storyNewest->folder<<" size="<<storyNewest->size<<" time="<<storyNewest->time;else o<<" newest=none";
         return o.str();
     }
+    void Runtime::tickHostFinish(uint64_t now){
+        if(!config.group||!sampler||now<finishAt+500)return;
+        finishAt=now;
+        if(!finishSession)try{
+            std::ifstream f(storyFolder/"story-finish-session.json");std::string b((std::istreambuf_iterator<char>(f)),{});
+            finishSession=mod::storyfinish::session(json::parseFile(b,2048));
+            if(finishSession->shared&&finishSession->publisher)finishHost=std::make_unique<mod::storyfinish::Host>(*finishSession);
+        }catch(const std::exception&){return;}
+        if(!finishHost){
+            if(finishSession->shared)try{
+                std::ifstream f(storyFolder/"story-finish-offer.json");std::string b((std::istreambuf_iterator<char>(f)),{});auto v=json::parseFile(b,4096);
+                if(mod::storyfinish::offered(*finishSession,v,finishOfferSeen)){
+                    auto c=world::storyfinish::coverage(v);finishOfferSeen=v.get("generation").integer();auto host=world::storysave::title(v.get("host").string());
+                    auto text=(host.empty()?std::string("The host"):host)+(c.orders.size()==1?" finished a story order.":" finished "+std::to_string(c.orders.size())+" story orders.")+" Their save is offered at your next start. Your own save is kept, and you can finish it yourself.";
+                    chatLines.emplace_back(mod::debugmenu::wide(text));
+                }
+            }catch(const std::exception&){}
+            return;
+        }
+        const auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,config.storyLastCase,config.storyDeliveredCargo,now,config.storyTakeCases,config.storyFinish);
+        mod::storyfinish::View v;v.now=now;auto going=worldGoing();auto anchor=anchorNow();
+        v.loaded=cache.available&&anchor.entity&&!going.second;
+        const auto state=mod::story::readSaveState(*sampler,sampler->base);
+        v.active=settings.finish=="host"&&settings.hostFinish&&settings.storySave&&crowd&&crowd->client().online();
+        v.saveBusy=!state.readable||state.requests||state.pending;
+        const auto u=mod::ui::read(*sampler,sampler->base,v.loaded);
+        v.quiet=mod::storyfinish::quiet(state.inGame,cache.gated,inEvent,going.first||going.second,anchor.entity,u);
+        if(v.loaded)v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
+        if(!finishAccount)try{finishAccount=mod::story::account(storyFolder);}catch(const std::exception&){return;}
+        v.newest=mod::story::newest(finishAccount->folder);
+        auto step=finishHost->tick(v);const auto file=storyFolder/"story-finish-ready.json";
+        if(step.clear){std::error_code ec;std::filesystem::remove(file,ec);
+            try{auto v=mod::storyfinish::document(*finishSession);v.set("reset",true);v.set("timeline_reset",now);auto reset=storyFolder/"story-finish-reset.json",temp=reset;temp+=".tmp";
+                {std::ofstream f(temp,std::ios::binary|std::ios::trunc);f.exceptions(std::ios::badbit|std::ios::failbit);f<<v.dump();f.flush();}
+#ifdef _WIN32
+                MoveFileExW(temp.c_str(),reset.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);
+#else
+                std::filesystem::rename(temp,reset);
+#endif
+            }catch(const std::exception&){} }
+        if(step.save)try{if(!finishSave)finishSave=mod::story::nativeSave(*sampler);finishSave();}
+            catch(const std::exception& e){finishHost->failed();note((std::string("STORYFINISH save unavailable: ")+e.what()+"\n").c_str());}
+        if(step.ready)try{
+            auto m=*step.ready;std::string why;auto c=launcher::saves::named(finishAccount->folder,m.file.folder,&why);
+            auto after=mod::story::newest(finishAccount->folder);
+            if(!c||!after||!(*after==m.file)||c->bytes.size()!=m.file.size)return;
+            m.hash=world::storysave::hash(c->bytes);m.time=int64_t(std::time(nullptr));
+            auto manifest=mod::storyfinish::document(m);manifest.set("host",world::storysave::title(finishSession->name));
+            auto temp=file;temp+=".tmp";{std::ofstream f(temp,std::ios::binary|std::ios::trunc);f.exceptions(std::ios::badbit|std::ios::failbit);f<<manifest.dump();f.flush();}
+#ifdef _WIN32
+            if(!MoveFileExW(temp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))return;
+#else
+            std::filesystem::rename(temp,file);
+#endif
+            finishHost->published();chatLines.emplace_back(u"Saved for your group: they can continue from here.");
+        }catch(const std::exception& e){note((std::string("STORYFINISH waiting for the finished save: ")+e.what()+"\n").c_str());}
+    }
     void Runtime::tickStory(uint64_t now) {
+        tickHostFinish(now);
         if(!core||!sampler){storyIn.clear();return;}
         bool on=config.storyResync!="off";
         if((on||config.shareStoryOrders)&&cache.available&&now-storyWatchAt>=1000){

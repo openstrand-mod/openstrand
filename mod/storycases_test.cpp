@@ -343,6 +343,12 @@ static void taking(){
     v.units[1].state=v.units[2].state=orders::Delivered;CHECK(failed.step(v,3000).remove.empty());
 }
 static void arrivals(){
+    {Policy p;p.read("{\"format\":1,\"story_finish_host\":true,\"settings\":[{\"key\":\"story_save\",\"value\":\"on\"}]}",1000);auto s=p.settings(true,true,"delivered","remove",1000);CHECK(s.hostFinish&&s.storySave);
+     p.read("{\"format\":1,\"settings\":[{\"key\":\"story_save\",\"value\":\"off\"}]}",2000);s=p.settings(true,true,"delivered","remove",2000);CHECK(!s.hostFinish&&!s.storySave);}
+    {Share s;auto v=view();v.finish="host";v.goals[M]=*v.porter;s.step(v,1000);v.records.clear();hear(s,{handin(0)},2000);auto st=s.step(v,3000);
+        CHECK(std::count_if(st.make.begin(),st.make.end(),[&](const auto& c){return destinationCase(c,v.goals[M]);})==1);   // everybody can still finish alone
+        auto d=s.dump();Share loaded;CHECK(loaded.load(d));loaded.reset();v.orders[0].result=orders::Completed;st=loaded.step(v,4000);CHECK(st.make.empty()&&st.remove.empty());
+        v.orders[0].result=2;CHECK(!loaded.step(v,5000).make.empty());}
     // The friend can supply a tag even if this game never saw the case; old peers without one are reported once.
     for(bool known:{false,true}){Share s;auto v=view();v.records.clear();v.goals[M]=Place{1000,2000,3000};auto e=handin(0);
         if(known)e.data.insert(e.data.end(),{123,456,1,1});
@@ -418,7 +424,7 @@ static void finishTogether(){
     {Share s;auto v=view();s.step(v,1000);auto d=json::parse(s.dump());d.erase("together");Share old;CHECK(old.load(d.dump()));
      for(int f:{1,2,3}){d.set("format",f);CHECK(old.load(d.dump()));}
      const auto before=old.dump();auto bad=json::Value::array();bad.push(0);d.set("together",bad);CHECK(!old.load(d.dump())&&old.dump()==before);}
-    for(auto rule:{"players","each","together"})for(auto own:{"each","together"}){
+    for(auto rule:{"players","each","together","host"})for(auto own:{"each","together","host"}){
         Policy p;p.read("{\"format\":1,\"settings\":[{\"key\":\"story_finish\",\"value\":\""+std::string(rule)+"\"}]}",1000);
         CHECK(p.settings(true,true,"delivered","remove",1000,"keep",own).finish==(std::string(rule)=="players"?own:rule));
         CHECK(p.settings(true,true,"delivered","remove",1001+PolicyAgeMs,"keep",own).finish==own);

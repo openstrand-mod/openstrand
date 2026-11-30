@@ -119,7 +119,7 @@ const std::vector<Option> base{
     // ---- Group settings (new)
     {"StoryCases","share_story_cases","Split story cargo","Friends' shares wait at your destination. Hand them in yourself to finish the story order. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
     {"StoryTake","story_take_cases","Cases when you take an order","Take a story order a friend carries: get its cases too, or leave theirs out. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
-    {"StoryFinish","story_finish","Finish story orders","Wait for everyone with the order at their destinations, or finish independently. The host may have set this for the group.",W::NextGame,H::Group,S::Plain},
+    {"StoryFinish","story_finish","Finish story orders","Finish alone, meet at your destinations, or let the story host hand in and offer their save at your next start. Present saves are kept. The server may decide.",W::NextGame,H::Group,S::Plain},
     {"StoryLast","story_last_case","Last case","Wait for friends' hand-ins, or get missing cases when you reach the destination. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
     {"StoryDelivered","story_delivered_cargo","Cases others delivered","Whether a case a friend handed in leaves your load and waits at the destination, or stays with you. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
     {"CutsceneSkip","cutscene_skip","Skipping cutscenes","Players in a cutscene can vote to skip it. Hold F10 for 3 seconds to skip alone. The host may have set this.",W::NextGame,H::Group,S::Experimental},

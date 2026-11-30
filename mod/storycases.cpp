@@ -18,12 +18,14 @@ void Policy::read(const std::string& body,uint64_t now){
             const auto key=s.get("key").string(),value=s.get("value").string();
             if(key!="story_finish"&&key!="story_take_cases"&&key!="story_cases"&&key!="story_last_case"&&key!="story_delivered_cargo")continue;
             if(!seen.insert(key).second)throw std::runtime_error("duplicate story rule");
-            if(key=="story_finish"&&(value=="players"||value=="each"||value=="together"))finish=value;
+            if(key=="story_finish"&&(value=="players"||value=="each"||value=="together"||value=="host"))finish=value;
             if(key=="story_cases"&&(value=="players"||value=="off"||value=="on"))cases=value;
             if(key=="story_take_cases"&&(value=="players"||value=="keep"||value=="share"))take=value;
             if(key=="story_last_case"&&(value=="players"||value=="delivered"||value=="always"))last=value;
             if(key=="story_delivered_cargo"&&(value=="players"||value=="remove"||value=="keep"))delivered=value;
         }
+        hostFinish_=d.get("story_finish_host").boolean();storySave_=false;
+        for(auto& s:d.get("settings").items())if(s.get("key").string()=="story_save")storySave_=s.get("value").string()=="on";
     }catch(const std::exception&){
 #ifdef MUTANT_STORY_POLICY_FLAP
         cases_=last_=delivered_="players";at_=now;read_=true;
@@ -49,6 +51,13 @@ Settings Policy::settings(bool own,bool groupOrders,const std::string& last,cons
 #endif
     const auto cases=fresh?cases_:"players",lastCase=fresh?last_:"players",deliveredCargo=fresh?delivered_:"players";
     Settings s;s.finish=fresh&&finish_!="players"?finish_:finish;
+    s.hostFinish=fresh&&hostFinish_;s.storySave=fresh&&storySave_;
+#ifdef MUTANT_HOSTFINISH_OLD_SERVER
+    s.hostFinish=fresh;
+#endif
+#ifdef MUTANT_HOSTFINISH_SAVE_OFF
+    s.storySave=fresh;
+#endif
 #ifdef MUTANT_STORY_FINISH_POLICY
     s.finish=finish;
 #endif
@@ -234,7 +243,11 @@ Step Share::step(const View& v,uint64_t now){
 #ifdef MUTANT_STORYCASES_SCOPE
         if(o.state==orders::Progress)missions.insert(o.id);
 #else
-        if(orders::story(o)&&o.state==orders::Progress)missions.insert(o.id);
+        if(orders::story(o)&&o.state==orders::Progress
+#ifndef MUTANT_HOSTFINISH_CASES
+           &&o.result!=orders::Completed
+#endif
+        )missions.insert(o.id);
 #endif
 #ifndef MUTANT_STORYCASES_SINGLE
     // An order of one case cannot be split: its case stays each game's own (a story scene may need it where it is).

@@ -353,8 +353,11 @@ Config parseConfig(const std::string& s) {
     if(c.storyTakeCases!="keep"&&c.storyTakeCases!="share")throw std::runtime_error("story_take_cases must be keep or share");
 #endif
     if(values.count("story_finish"))c.storyFinish=text("story_finish");
+#ifdef MUTANT_CONFIG_STORY_HOST
+    if(c.storyFinish=="host")throw std::runtime_error("unsupported finish style");
+#endif
 #ifndef MUTANT_CONFIG_STORY_FINISH
-    if(c.storyFinish!="each"&&c.storyFinish!="together")throw std::runtime_error("story_finish must be each or together");
+    if(c.storyFinish!="each"&&c.storyFinish!="together"&&c.storyFinish!="host")throw std::runtime_error("story_finish must be each, together or host");
 #endif
     if(values.count("story_last_case"))c.storyLastCase=text("story_last_case");
     if(values.count("story_delivered_cargo"))c.storyDeliveredCargo=text("story_delivered_cargo");

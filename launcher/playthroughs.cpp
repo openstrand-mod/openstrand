@@ -764,6 +764,9 @@ TakeResult Store::takeHostSave(const std::string& id,uint32_t account,const std:
     if(present(staging))fs->removeAll(staging);
     auto staged=staging/std::to_string(account)/saves::InstallFolder;
     fs->write(staged/"checkpoint.dat",mine);
+#ifndef MUTANT_PT_TAKE_READBACK
+    if(readFile(staged/"checkpoint.dat")!=mine)fail("The host's save could not be checked after writing. Your present saves were kept.");
+#endif
     Journal j;j.op="take";j.time=now();
     auto old=checkpointFolders(acct);
     TakeResult r;r.moved=int(old.size());

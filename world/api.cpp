@@ -94,6 +94,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="story_take_cases")return value=="players"?"Story cargo: each player's own take-order setting applies.":
         value=="keep"?"Story cargo: you keep all cases when taking an order.":"Story cargo: taking an order removes fresh carried duplicates already held by your group.";
     if(key=="story_finish")return value=="players"?"Story cargo: each player's own finish style applies.":
+        value=="host"?"Story cargo: the story host hands in; friends can choose the host's finished save at their next start. Everyone can still finish independently.":
         value=="together"?"Story cargo: wait for players with the order at their destinations, then hand in together.":"Story cargo: each player finishes independently.";
     if(key=="story_last_case")return value=="players"?"Story cargo: each player's own last-case setting applies.":
         value=="delivered"?"Story cargo: missing cases wait for a friend's hand-in, then arrive at the destination.":"Story cargo: missing cases arrive when you reach the destination, even while friends carry them.";
@@ -130,6 +131,7 @@ json::Value World::apiPolicy(int64_t now) const {
     std::lock_guard<std::mutex> g(lock_);
     Value out=Value::object();out.set("format",1);out.set("server",serverId_);out.set("preset",policy_.preset);
     out.set("time",now);out.set("owner",!owner_.empty());   // the server's clock, for a launcher whose clock is off
+    out.set("story_finish_host",true);
     out.set("name",name_);                                    // this world's display name ("" none; README "Builder names")
     Value players=Value::object();players.set("count",int64_t(players_.size()));players.set("limit",int64_t(std::min<int64_t>(int64_t(MaxAccounts),policy_.players)));out.set("players",players);
 #ifndef MUTANT_API_ONLINE_ALWAYS

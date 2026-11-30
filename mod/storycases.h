@@ -12,7 +12,7 @@ constexpr uint64_t HeartbeatMs=10000,HoldMs=world::storycases::HoldSeconds*1000,
 constexpr uint64_t TakeoverMs=HeartbeatMs+5000;   // a freed case waits this long for another player who carries one to claim it
 // The public policy answer is refreshed without opening the server page. Failed/old answers mean players.
 constexpr uint64_t PolicyReadMs=groupevents::FailWaitMs,PolicyAgeMs=groupevents::WaitMaxMs;
-struct Settings {bool sharing=false,needsOrders=false;std::string finish="each",lastCase="delivered",deliveredCargo="remove",takeCases="keep";};
+struct Settings {bool sharing=false,needsOrders=false;std::string finish="each",lastCase="delivered",deliveredCargo="remove",takeCases="keep";bool hostFinish=false,storySave=false;};
 class Policy {
 public:
     void read(const std::string& body,uint64_t now);
@@ -20,6 +20,7 @@ public:
     Settings settings(bool own,bool groupOrders,const std::string& last,const std::string& delivered,uint64_t now,const std::string& take="keep",const std::string& finish="each") const;
 private:
     std::string finish_="players",take_="players",cases_="players",last_="players",delivered_="players";uint64_t at_=0;bool read_=false,ordersTold_=false;
+    bool hostFinish_=false,storySave_=false;
 };
 struct View {
     bool recordsKnown=true,connected=true,sharing=true,gated=false,event=false,loading=false;

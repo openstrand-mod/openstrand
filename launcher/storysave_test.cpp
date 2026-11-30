@@ -1,5 +1,6 @@
 // Portable client oracle: lossy ranged downloads, checkpoint validation, signed publishing and stable-file policy.
 #include "storysave.h"
+#include "finishflow.h"
 #include "owner.h"
 #include "saves_vectors.h"
 #include "../world/front.h"
@@ -34,6 +35,42 @@ struct Server {
         auto b=json::Value::object();b.set("op","begin");b.set("generation",gen);b.set("size",int64_t(bytes.size()));b.set("sha256",wire::hash(bytes));b.set("title","checkpoint");CHECK(call(b).status==200);
         for(size_t at=0;at<bytes.size();at+=wire::ChunkBytes){auto c=json::Value::object();c.set("op","chunk");c.set("generation",gen);c.set("offset",int64_t(at));c.set("sha256",wire::hash(bytes));c.set("bytes",wire::hex(bytes.substr(at,wire::ChunkBytes)));CHECK(call(c).status==200);}}
 };
+static void hostFinish(const fs::path& dir,const std::string& a,const std::string& b){
+    namespace ff=launcher::finishflow;
+    Server s;s.f.storySaves.open(dir/"covered-world");auto fetch=s.fetch();std::string why;storysave::Meta m;
+    CHECK(ff::authorisedPublisher(s.t,fetch));auto stranger=id::makeKeys();auto other=s.t;other.keys=&stranger;other.account=id::account(stranger.pub);CHECK(!ff::authorisedPublisher(other,fetch));
+    world::storyfinish::Coverage coverage{"host1","shared1",s.w.serverId(),"host1-0",1,{10,11}};
+    auto extra=world::storyfinish::document(coverage);extra.set("future","kept opaquely");
+    CHECK(storysave::put(s.t,fetch,{"autosave1",a,""},1,m,why,extra));CHECK(m.coverage.dump()==extra.dump());
+    storysave::Description d;CHECK(storysave::describe(s.t,fetch,d,why)&&d.finished&&d.finished->hash==wire::hash(a));auto covered=m;
+    for(int i=2;i<=5;++i)CHECK(storysave::put(s.t,fetch,{"autosave0",i%2?a:b,""},i,m,why));
+    CHECK(storysave::describe(s.t,fetch,d,why)&&d.finished&&d.finished->generation==1);
+    auto got=storysave::download(s.t,fetch,covered,dir/"covered.part");CHECK(got.ok&&got.bytes==a);
+    s.f.storySaves.open(dir/"covered-world");CHECK(storysave::describe(s.t,fetch,d,why)&&d.finished&&d.finished->coverage.dump()==extra.dump());
+    strand::Policy rules;CHECK(strand::fetchPolicy(s.t,fetch,rules)==strand::Fetch::Ok&&rules.hostFinish);
+    ff::Session guest{"guest1","gueststory",s.w.serverId(),true,false};
+    CHECK(ff::eligible(guest,covered,0,"shared1"));CHECK(!ff::eligible(guest,covered,1,"shared1"));CHECK(!ff::eligible(guest,covered,0,"otherstory"));
+    auto wrong=guest;wrong.server="another";CHECK(!ff::eligible(wrong,covered,0,"shared1"));wrong=guest;wrong.shared=false;CHECK(!ff::eligible(wrong,covered,0,""));
+    auto none=covered;none.coverage={};CHECK(!ff::eligible(guest,none,0,""));
+    CHECK(ff::offerAtStart(playthroughs::Kind::Shared,playthroughs::Start::HostFirst,covered,0,guest.server,"shared1"));
+    CHECK(!ff::offerAtStart(playthroughs::Kind::Own,playthroughs::Start::HostAlways,covered,0,guest.server,"shared1"));
+    CHECK(!ff::offerAtStart(playthroughs::Kind::Shared,playthroughs::Start::Mine,covered,0,guest.server,"shared1"));
+    auto staged=ff::stage(guest,covered,a,123,dir/"staging"/"checkpoint.dat","Host");
+    CHECK(staged.hash==wire::hash(saves::resign(a,saves::userForAccount(123))));
+    auto offer=ff::document(staged,guest);CHECK(offer.get("instance").string()=="guest1"&&offer.get("generation").integer()==1&&offer.get("next_start").boolean());
+    struct Corrupt:playthroughs::Fs {void write(const fs::path& file,const std::string&) override{launcher::atomicWrite(file,"bad readback");}} corrupt;
+    bool refused=false;try{ff::stage(guest,covered,a,123,dir/"bad-stage.dat","Host",&corrupt);}catch(const std::exception&){refused=true;}CHECK(refused);
+    CHECK(!fs::exists(dir/"manualsave0"));
+    ff::Session host{"host1","shared1",guest.server,true,true};auto account=dir/"account",mod=dir/"mod";fs::create_directories(account/"autosave1");fs::create_directories(mod);write(account/"autosave1"/"checkpoint.dat",a);
+    auto manifest=world::storyfinish::document(coverage);manifest.set("file","autosave1");manifest.set("stamp",1);manifest.set("size",int64_t(a.size()));manifest.set("sha256",wire::hash(a));manifest.set("time",1800000000);write(mod/"story-finish-ready.json",manifest.dump());
+    json::Value exactCoverage;CHECK(ff::exact(mod,account,host,exactCoverage).has_value());host.instance="oldhost";CHECK(!ff::exact(mod,account,host,exactCoverage));host.instance="host1";
+    write(account/"autosave1"/"checkpoint.dat",b);CHECK(!ff::exact(mod,account,host,exactCoverage));
+    auto huge=extra;huge.set("future",std::string(world::storyfinish::MaxCoverage,'x'));bool bounded=false;try{auto v=wire::document(covered,1800000000);v.set("coverage",huge);wire::metadata(v);}catch(const std::exception&){bounded=true;}CHECK(bounded);
+    // Servers keep bounded unknown fields without interpreting mission ids.
+    auto begin=json::Value::object();begin.set("op","begin");begin.set("generation",10);begin.set("size",int64_t(a.size()));begin.set("sha256",wire::hash(a));begin.set("title","");begin.set("coverage",huge);
+    CHECK(s.f.storySaves.api(s.w,"POST","owner/story-save","",begin.dump(),id::account(s.keys.pub),std::time(nullptr)).status==400);
+    CHECK(storysave::forgetFinished(s.t,fetch,why));CHECK(storysave::describe(s.t,fetch,d,why)&&!d.finished&&d.save.generation>0);
+}
 int main(int argc,char** argv){
     CHECK(std::string(storysave::DefaultStart)=="host_first");
     if(argc==2&&std::string(argv[1])=="--owner-public"){id::Seed seed{};seed[0]=17;std::puts(id::hex(id::keysFromSeed(seed).pub).c_str());return 0;}
@@ -71,5 +108,6 @@ int main(int argc,char** argv){
     // Same length but different mtime, then a stale saves::newest snapshot, are both unstable.
     fs::last_write_time(file,fs::last_write_time(file)+std::chrono::seconds(1));CHECK(!publisher.newestToPublish(c,file,m,1500,false));
     c.bytes=a;CHECK(!publisher.newestToPublish(c,file,m,1501,false));write(file,VEC(VectorProfile));c.bytes=VEC(VectorProfile);CHECK(!publisher.newestToPublish(c,file,m,1502,false));CHECK(!publisher.newestToPublish(c,file,m,1503,false));
+    hostFinish(dir,a,b);
     fs::remove_all(dir);return failures?1:0;
 }

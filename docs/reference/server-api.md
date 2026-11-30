@@ -801,7 +801,7 @@ logs or traces. The public policy still describes the two story rules.
 Metadata contains `generation`, `size`, lowercase `sha256`, sanitised `title` (at most 160 UTF-8 bytes), `created`
 (UTC seconds) and `age` (nonnegative seconds). An empty store has generation and size zero and an empty hash/title.
 `next_generation` is the durable highest committed generation plus one, including after removal. A range is at most
-262144 bytes and must fit entirely inside the current checkpoint; a changed generation returns `409`. There is no
+262144 bytes and must fit entirely inside the current checkpoint or the latest retained covered checkpoint; an unavailable generation returns `409`. There is no
 endpoint listing retained checkpoints. `story_save=off` returns `403` for reads and uploads, preserving the store.
 
 Owner operations:
@@ -810,7 +810,19 @@ Owner operations:
 {"op":"begin","generation":1,"size":12345,"sha256":"<64 lowercase hex digits>","title":"Header title text"}
 {"op":"chunk","generation":1,"sha256":"<same hash>","offset":0,"bytes":"<lowercase hex, at most 262144 decoded bytes>"}
 {"op":"remove"}
+{"op":"forget_finished"}
 ```
+
+Completion-capable servers advertise `story_finish_host: true` in `/coop/policy`. `begin` optionally accepts a
+`coverage` object of at most 1024 encoded bytes. The server keeps and returns it opaquely, with the same owner
+authorisation and atomic commit as the bytes. The current launcher uses format 1: `instance`, host `playthrough`,
+`server`, `timeline`, positive `sequence`, optional display name `host` and 1..32 distinct completed story-order ids in `orders`.
+Metadata optionally includes `coverage`; the description also includes `finished`, the full metadata of the
+latest covered publication. The server retains it within the existing three-save limit even as ordinary newest
+saves arrive. A missing `coverage` or `finished` never implies a completed order. Earlier clients ignore these
+fields. `forget_finished` clears all completion coverage while preserving checkpoints and the generation high
+water mark; the host launcher uses it after a timeline reset. Guests stage verified, re-signed bytes outside
+active saves and use the ordinary next-start adoption transaction.
 
 `begin` accepts one checkpoint of 1..16777216 bytes; the existing 4 MiB HTTP body limit stays unchanged. A generation
 is a positive signed 64-bit integer below INT64_MAX. Older generations, conflicting reuse of a generation and

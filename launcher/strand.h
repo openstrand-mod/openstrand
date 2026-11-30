@@ -27,6 +27,7 @@ Target target(const Session&,uint32_t steamAccount);
 // The server's policy as it shows it: every setting with its value, the preset's value and one line in words.
 struct Setting { std::string key,value,preset,text; };
 struct Policy {
+    bool hostFinish=false;   // optional completion-publication capability; absent on earlier servers
     std::string name;   // the server's display name as it says it ("" none); untrusted text
     std::string server,preset;int64_t players=0,limit=0,time=0;std::vector<Setting> settings;   // time: the server's clock
     bool keys() const {return value("identity")=="keys";}   // players are known by their keys there

@@ -1836,6 +1836,20 @@ test = "Setup: players on one group server with group_orders and share_story_cas
 needs = "two-pcs"
 
 [[feature]]
+id = "story-host-continuation"
+name = "Continue from the story host's finished save"
+pillar = "story"
+variant = ["shared"]
+area = "orders"
+keys = ["story_finish"]
+status = "In development"
+record = "docs/reference/features/group-orders.md#finishing-through-the-story-host"
+next = "live-test"
+task = "Verify exact post-completion saves, quiet-state deferral, coalescing, timeline resets, guest staging and next-start adoption; live slot replacement still needs a native save-writer reservation."
+test = "Setup: two players in one shared playthrough with story_finish=host and story_save=on. Do: the host finishes a story order; the guest keeps playing, then joins again and accepts the finished save. Expect: the named host save contains the completed orders, the guest's previous save set is kept in history, and completed cases do not return."
+needs = "two-pcs"
+
+[[feature]]
 id = "group-together"
 name = "Deliveries made together"
 pillar = "both"

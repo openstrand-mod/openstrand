@@ -66,6 +66,7 @@ Policy parsePolicy(const std::string& body){
     json::Value v;
     try{v=json::parseFile(body,MaxAnswer);}catch(const std::exception&){bad("not JSON");}
     Policy p;
+    p.hostFinish=v.get("story_finish_host").boolean();
 #ifndef MUTANT_STRAND_PARSE
     if(!v.isObject()||v.get("format").integer()!=1||!v.get("format").isInt())bad("not format 1");
     p.server=v.get("server").string();

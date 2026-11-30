@@ -291,7 +291,7 @@ Joined enactJoin(pt::Store& store,const Plan& plan,Answer answer,const JoinTarge
 // ---- sharing ----
 bool settled(Shared s) {return s==Shared::Uploaded||s==Shared::Unchanged||s==Shared::RuleOff||s==Shared::NoSave;}
 PublishResult publishRound(storysave::Publisher& pub,strand::Target t,const storysave::Fetch& fetch,const std::optional<saves::Checkpoint>& newest,
-                           const std::filesystem::path& file,int64_t now,bool running,bool onExit,int64_t offset) {
+                           const std::filesystem::path& file,int64_t now,bool running,bool onExit,int64_t offset,const json::Value& coverage) {
     PublishResult r;
     auto fail=[&](const std::string& why){r.what=Shared::Failed;r.message="Shared story: your save could not be sent ("+why+"). The launcher tries again.";return r;};
     strand::Policy rules;auto fetched=strand::fetchPolicy(t,fetch,rules);
@@ -313,7 +313,16 @@ PublishResult publishRound(storysave::Publisher& pub,strand::Target t,const stor
     }
     std::string why;if(!strand::identify(t,rules,now,why))return fail(why);
     storysave::Description d;if(!storysave::describe(t,fetch,d,why))return fail(why);
-    auto offer=pub.newestToPublish(*newest,file,d.save,now,running,onExit);
+    bool covered=!coverage.isNull()&&rules.hostFinish;
+#ifdef MUTANT_PLAYFLOW_HOST_COVERAGE
+    covered=false;
+#endif
+#ifdef MUTANT_PLAYFLOW_HOST_OLD
+    covered=!coverage.isNull();
+#endif
+    auto offer=covered?newest:pub.newestToPublish(*newest,file,d.save,now,running,onExit);
+    if(covered&&d.finished&&d.finished->hash==world::storysave::hash(newest->bytes)&&d.finished->coverage.dump()==coverage.dump()){
+        r.what=Shared::Unchanged;r.meta=*d.finished;return r;}
     if(!offer){
         if(world::storysave::hash(newest->bytes)==d.save.hash){
             r.what=Shared::Unchanged;r.meta=d.save;
@@ -322,7 +331,8 @@ PublishResult publishRound(storysave::Publisher& pub,strand::Target t,const stor
         return r;   // Waiting: the file is not stable yet, or the two minutes are not over
     }
     storysave::Meta m;
-    if(!storysave::put(t,fetch,*offer,d.nextGeneration,m,why))return fail(why);
+    if(!storysave::put(t,fetch,*offer,d.nextGeneration,m,why,covered?coverage:json::Value{}))return fail(why);
+    if(covered&&m.coverage.dump()!=coverage.dump())return fail("The server did not keep the completed orders.");
     r.what=Shared::Uploaded;r.meta=m;
     r.message="Shared story: your newest save is on the server ("+(m.title.empty()?std::string("saved ")+dateText(now,offset):m.title+", "+dateText(now,offset))+").";
     return r;
