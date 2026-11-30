@@ -471,7 +471,7 @@ int main(){
         b.live.clear();g.tick(b.porter);b.names.clear();b.m.put<uint64_t>(b.porter+PorterBackpack,0);g.tick(b.porter);b.correct();
         // A world change forgets every old identity and performs no repair using the old porter.
         b.m.put(b.porter+PorterBackpack,b.copy+0x20);b.names.clear();unsigned sets=b.sets,adds=b.adds;
-        g.tick(0);g.tick(b.porter);CHECK(!g.owns(b.copy)&&b.sets==sets&&b.adds==adds);
+        g.tick(b.other);CHECK(!g.owns(b.copy));g.tick(b.porter);CHECK(!g.owns(b.copy)&&b.sets==sets&&b.adds==adds);   // another porter: another world
     }
     {
         // Wearing none: the copy alone is a direct child, and a remembered real backpack on another parent is not worn.
