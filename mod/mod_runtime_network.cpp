@@ -619,6 +619,7 @@ namespace mod_runtime {
 #endif
         }
         gearPorter=anchor.entity;
+        gears->hold(!settled);   // no copy is made from the porter's gear while an event is on or just over
         gears->tick(anchor.entity,wearers);
     }
     void Runtime::tickTwin(uint64_t now) {

@@ -710,6 +710,10 @@ struct Runtime final:ds::Transport {
     uint64_t lookAtOf(uint64_t entity);   // the entity's LookAtComponent (vtable image+0x3ef96d8), 0 when none
     bool readJoints(uint64_t entity,std::vector<float>& quats);
     static constexpr uint64_t AnimStaleMs=500;
+    uint64_t animWorld=0,animTickedAt=0,animRevoked=0;   // the porter the bindings were made in; when the tick last saw them; bindings found stale
+    uint64_t animAimBody(uint64_t actor);        // the actor's AI body's aim block owner (body+0x10), 0 for none
+    bool animStillBound(const AnimBind& b);      // its parts read again: the actor's entity, manager, weapon and AI body are the bound ones
+    void animDrop();                             // every binding and what was heard through it
     bool animBind(AnimBind& b,uint64_t actor);   // its entity, animation manager and layout; false while it has none
     void tickEnemyAnim(uint64_t now);            // game thread, each tick: who is whose, what was heard, ACT
     void enemyAnimFrame();                       // game thread, each frame: gather this game's, write and place puppets

@@ -3,6 +3,7 @@
 // malformed, the budget keeps whole samples, and the receiver's plan writes each record as the receiver's own type and
 // pulses only what a copy would miss.
 #include "enemyanim.h"
+#include <vector>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -186,9 +187,36 @@ void planning(){
     Sample held=make(1,6,{b1(3)},{3});auto ph=plan(held,{rec(Kind::Bool),rec(Kind::Bool),rec(Kind::Bool),rec(Kind::Bool),rec(Kind::Bool),rec(Kind::Bool)},true);
     CHECK(ph.size()==1&&ph[0].op==OpKind::Set);   // held 1 now: a set, no pulse
 }
+// A binding kept between ticks is written through only while it still names live parts of the actor's entity.
+void binding(){
+    constexpr uint64_t Image=0x140000000,Animator=0x3d09910,WeaponVt=0x3dba588,Base=0x10000000;
+    std::vector<unsigned char> mem(0x10000);
+    auto put=[&](uint64_t a,uint64_t v){std::memcpy(mem.data()+(a-Base),&v,8);};
+    auto put32=[&](uint64_t a,uint32_t v){std::memcpy(mem.data()+(a-Base),&v,4);};
+    mod::discovery::Sampler s{[&](uint64_t a,void* p,size_t n){if(a<Base||a-Base>mem.size()||n>mem.size()-(a-Base))return false;std::memcpy(p,mem.data()+(a-Base),n);return true;},Image};
+    const uint64_t entity=Base+0x100,list=Base+0x200,manager=Base+0x300,weapon=Base+0x400,other=Base+0x500;
+    put32(entity+0x90,3);put(entity+0x98,list);put(list,other);put(list+8,manager);put(list+16,weapon);
+    put(manager,Image+Animator);put(manager+0x48,entity);put(weapon,Image+WeaponVt);put(other,Image+0x1234);
+    const Parts parts{Image+Animator,Image+WeaponVt};
+    const Bound kept{Base+0x50,entity,manager,Base+0x600,weapon};
+    CHECK(stillBound(s,kept,entity,Base+0x600,parts));
+    CHECK(stillBound(s,Bound{kept.actor,entity,manager,0,0},entity,0,parts));            // no AI body, no weapon
+    CHECK(!stillBound(s,kept,0,Base+0x600,parts)&&!stillBound(s,kept,entity+0x1000,Base+0x600,parts));   // the actor has another entity now
+    CHECK(!stillBound(s,kept,entity,Base+0x700,parts)&&!stillBound(s,kept,entity,0,parts));            // another AI body
+    CHECK(!stillBound(s,Bound{0,entity,manager,0,0},entity,0,parts)&&!stillBound(s,Bound{kept.actor,entity,0,0,0},entity,0,parts));
+    {auto saved=mem;put(manager,Image+0x4321);CHECK(!stillBound(s,kept,entity,Base+0x600,parts));mem=saved;}    // the manager's memory is something else
+    {auto saved=mem;put(manager+0x48,other);CHECK(!stillBound(s,kept,entity,Base+0x600,parts));mem=saved;}    // owned by another entity
+    {auto saved=mem;put(list+8,other);CHECK(!stillBound(s,kept,entity,Base+0x600,parts));mem=saved;}           // no longer one of its components
+    {auto saved=mem;put(weapon,Image+0x4321);CHECK(!stillBound(s,kept,entity,Base+0x600,parts));mem=saved;}    // the weapon's memory is something else
+    {auto saved=mem;put(list+16,other);CHECK(!stillBound(s,kept,entity,Base+0x600,parts));mem=saved;}          // the weapon left the entity
+    {auto saved=mem;put32(entity+0x90,9999);CHECK(!stillBound(s,kept,entity,Base+0x600,parts));mem=saved;}
+    CHECK(!stillBound(s,Bound{kept.actor,Base+0xfffff0,manager,0,0},Base+0xfffff0,0,parts));                  // unreadable
+    // The frame's age rule: a tick that never ran, one from the future, or an old one allows nothing.
+    CHECK(fresh(1000,1000)&&fresh(1000+BindMaxAgeMs,1000)&&!fresh(1001+BindMaxAgeMs,1000)&&!fresh(1000,0)&&!fresh(999,1000));
+}
 }
 int main(){
-    hash();kinds();roundTrip();budget();encodeRefuses();decodeRefuses();gather();planning();
+    hash();kinds();roundTrip();budget();encodeRefuses();decodeRefuses();gather();planning();binding();
     if(failures){std::fprintf(stderr,"enemyanim test: %d failure(s)\n",failures);return 1;}
     std::puts("enemyanim: all checks passed");return 0;
 }

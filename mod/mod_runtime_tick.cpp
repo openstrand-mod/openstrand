@@ -1157,6 +1157,7 @@ namespace mod_runtime {
         if(markers)markers->clear();
         if(stacks)stacks->clear();
         if(gears)gears->clear(); // child entities must leave before their parents
+        animDrop();animWorld=0;animTickedAt=0;   // the enemies' bindings are the old world's
         if(ride)ride->tick(mod::nowMs(),false,0,nullptr);
         if(fleet)fleet->tick(mod::nowMs(),false,{});
         if(cartApi){cartDisplay.clear(*cartApi);for(auto& c:otherCarts)c.second.clear(*cartApi);}

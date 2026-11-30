@@ -1185,9 +1185,9 @@ animmsg-test: build/animmsg-test
 test: animmsg-test
 # An enemy's animation controls (enemyanim.h): the owner's samples, the payload and the receiver's write plan; also built
 # for Windows (the compiler the mod uses) and run through WSL interop when there is one.
-ENEMYANIM_SRC = enemyanim_test.cpp enemyanim.cpp
-ENEMYANIM_MUTANTS = ENEMYANIM_ROSE_LOST ENEMYANIM_KIND_FROM_SAMPLE ENEMYANIM_VEC_PARTIAL ENEMYANIM_NO_PULSE ENEMYANIM_DECODE_LOOSE ENEMYANIM_BUDGET ENEMYANIM_HEADING ENEMYANIM_AIM_LOST ENEMYANIM_BLOCKS_LOST
-build/enemyanim-test: $(ENEMYANIM_SRC) enemyanim.h | build
+ENEMYANIM_SRC = enemyanim_test.cpp enemyanim.cpp discovery.cpp
+ENEMYANIM_MUTANTS = ENEMYANIM_ROSE_LOST ENEMYANIM_KIND_FROM_SAMPLE ENEMYANIM_VEC_PARTIAL ENEMYANIM_NO_PULSE ENEMYANIM_DECODE_LOOSE ENEMYANIM_BUDGET ENEMYANIM_HEADING ENEMYANIM_AIM_LOST ENEMYANIM_BLOCKS_LOST ENEMYANIM_STALE_ENTITY ENEMYANIM_STALE_MANAGER ENEMYANIM_STALE_WEAPON ENEMYANIM_STALE_AIM ENEMYANIM_STALE_TICK
+build/enemyanim-test: $(ENEMYANIM_SRC) enemyanim.h discovery.h | build
 	$(CXX) $(FLAGS) $(ENEMYANIM_SRC) -o $@
 build/enemyanim-test.exe: $(ENEMYANIM_SRC) enemyanim.h | build
 	$(MINGW) $(WINFLAGS) $(ENEMYANIM_SRC) -o $@

@@ -412,7 +412,7 @@ namespace mod_runtime {
         namespace mt=mod::multitarget;
         auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
         const uint64_t e=mt::actorEntity(*sampler,actor);if(!e||!animatorVtable)return false;
-        if(b.actor==actor&&b.entity==e&&b.manager)return true;
+        if(b.actor==actor&&b.entity==e&&b.manager&&animStillBound(b))return true;   // the parts are the game's: kept only while they check
         b=AnimBind{};b.actor=actor;b.entity=e;
         uint32_t components=0;uint64_t list=0;
         if(!sampler->read(e+0x90,&components,4)||components>4096||!q(e+0x98,list))return false;
@@ -423,9 +423,20 @@ namespace mod_runtime {
         for(uint32_t i=0;i<n;++i){uint64_t nm=0;char t[48]{};if(q(slots+48ull*i,nm)&&sampler->read(nm,t,sizeof t-1))names[i]=t;
             b.skip[i]=names[i]=="Teleported"||(names[i]=="Distance_To_Camera"&&!animCameraCopied);}   // each game's own teleports (and camera, unless `enemyanim camera on`)
         b.layout=mod::enemyanim::layoutHash(names);b.records=n;
-        if(const auto c=mod::mulegoal::read(*sampler,sampler->base,actor);c.ai&&*c.ai){uint64_t body=0;if(q(*c.ai+0x3690,body)&&body)b.aimBody=body+0x10;}
+        b.aimBody=animAimBody(actor);
         for(uint32_t i=0;i<components&&!b.weapon;++i){uint64_t c=0,v=0;if(q(list+8*i,c)&&q(c,v)&&v==sampler->base+0x3dba588)b.weapon=c;}
         return true;}
+    uint64_t Runtime::animAimBody(uint64_t actor){
+        auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
+        if(const auto c=mod::mulegoal::read(*sampler,sampler->base,actor);c.ai&&*c.ai){uint64_t body=0;if(q(*c.ai+0x3690,body)&&body)return body+0x10;}
+        return 0;}
+    // The binding's parts are the game's and are freed or replaced with the world or the actor: read them again.
+    bool Runtime::animStillBound(const AnimBind& b){
+        namespace ea=mod::enemyanim;
+        if(!sampler||!animatorVtable||!b.actor)return false;
+        return ea::stillBound(*sampler,ea::Bound{b.actor,b.entity,b.manager,b.aimBody,b.weapon},mod::multitarget::actorEntity(*sampler,b.actor),animAimBody(b.actor),
+            ea::Parts{animatorVtable,sampler->base+0x3dba588});}
+    void Runtime::animDrop(){animMine.clear();animPuppets.clear();animHeard.clear();animShots.clear();mod::animmsg::watch({});}
     bool Runtime::readJoints(uint64_t e,std::vector<float>& quats){
         uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
         if(!e||!sampler->read(e+0xb8,&m,8)||!m||!sampler->read(m+0x250,&k,4)||k<0||k>1||!sampler->read(m+0x190+0x70ull*uint64_t(k),&sk,8)||!sk
@@ -462,7 +473,7 @@ namespace mod_runtime {
         return h!=animHeard.end()&&now<=h->second.at+AnimStaleMs;}
     void Runtime::tickEnemyAnim(uint64_t now){
         namespace ea=mod::enemyanim;namespace bc=ds::broadcast;namespace sp=mod::spawners;
-        if(!crowd||!sampler||!spawnRegReady){animMine.clear();animPuppets.clear();animHeard.clear();return;}
+        if(!crowd||!sampler||!spawnRegReady){animDrop();animWorld=0;animTickedAt=0;return;}
         auto& client=crowd->client();
         // What was heard: a member's sample is taken from its authority only.
         for(auto& n:client.takeActs()){
@@ -475,6 +486,12 @@ namespace mod_runtime {
                 h.s=s;h.from=n.player;h.at=now;h.pulsed=false;h.shotsTaken=false;++animHeardN;}}
         for(auto it=animHeard.begin();it!=animHeard.end();)if(now>it->second.at+10*AnimStaleMs)it=animHeard.erase(it);else ++it;
         if(now<animTickAt)return;animTickAt=now+bc::ActEveryMs;
+        // A new world (the porter is another entity, or none is readable) frees every actor, entity and manager the bindings
+        // keep: they are dropped, not read, and made again from the registry.
+        {const auto porter=anchorNow();const uint64_t world=porter.pose.available?porter.entity:0;
+         if(world!=animWorld){if(animWorld&&(!animMine.empty()||!animPuppets.empty()))note("ENEMYANIM the world changed: bindings dropped\n");animDrop();animWorld=world;}
+         if(!world){animTickedAt=0;return;}}
+        animTickedAt=now;
         // Whose is each member: this game's awake copies are said, the others are puppets.
         std::set<uint64_t> mineKeys,puppetKeys;
         for(const auto& [key,g]:spawnReg.groups()){
@@ -553,12 +570,16 @@ namespace mod_runtime {
             for(const auto& [mk,p]:animPuppets)wpn(mk,p,"puppet");}
         if((animSent||animHeardN)&&now>=animNoteAt){animNoteAt=now+10000;std::ostringstream o;
             o<<"ENEMYANIM mine "<<animMine.size()<<" puppets "<<animPuppets.size()<<" said "<<animSent<<" heard "<<animHeardN<<" refused "<<animRefused
-             <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<" events_said "<<animEventsSaid<<" events_replayed "<<animEventsReplayed<<" events_recorded "<<mod::animmsg::recorded()<<"\n";note(o.str().c_str());}
+             <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" revoked "<<animRevoked<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<" events_said "<<animEventsSaid<<" events_replayed "<<animEventsReplayed<<" events_recorded "<<mod::animmsg::recorded()<<"\n";note(o.str().c_str());}
     }
     void Runtime::enemyAnimFrame(){
         namespace ea=mod::enemyanim;
         if((animMine.empty()&&animPuppets.empty())||!sampler)return;
         const uint64_t now=mod::nowMs();
+        // Everything below writes through pointers the tick bound: nothing while the tick has not seen them lately (a
+        // world that went), and each binding is read again below before it is used.
+        if(!ea::fresh(now,animTickedAt))return;
+        for(auto& [mk,m]:animMine)if(!animStillBound(m.b)){m.b=AnimBind{};++animRevoked;}
         // A record (48 bytes): its type at +0xd (0 bool, 1 float, 2 vec3, 3 vec4), its value at +0x20 (16 bytes).
         std::vector<ea::Record> raw;std::vector<uint8_t> block;
         auto readRaw=[&](const AnimBind& b)->bool{uint64_t slots=0;uint32_t n=0;
@@ -583,7 +604,8 @@ namespace mod_runtime {
         using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);using SetVecFn=void(*)(uint64_t,int,const float*);
         auto setB=reinterpret_cast<SetBoolFn>(sampler->base+Setters[0]);auto setF=reinterpret_cast<SetFloatFn>(sampler->base+Setters[1]);
         auto setV3=reinterpret_cast<SetVecFn>(sampler->base+Setters[2]);auto setV4=reinterpret_cast<SetVecFn>(sampler->base+Setters[3]);
-        for(auto& [mk,p]:animPuppets){auto h=animHeard.find(mk);if(h==animHeard.end())continue;
+        for(auto& [mk,p]:animPuppets){if(!animStillBound(p)){p=AnimBind{};++animRevoked;continue;}
+            auto h=animHeard.find(mk);if(h==animHeard.end())continue;
             auto& H=h->second;if(now>H.at+AnimStaleMs){++animStale;continue;}
             if(H.s.layout!=p.layout||H.s.records!=p.records){++animMismatch;continue;}
 #ifndef MUTANT_ENEMYANIM_NO_WRITE

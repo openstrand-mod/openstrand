@@ -50,13 +50,14 @@ struct Porter {
 // A fake engine: entities it made, their parents and helpers, visibility, removals.
 struct World {
     struct E{uint64_t resource=0,parent=0;std::string helper;bool visible=true,removed=false;};
-    std::map<uint64_t,E> made;uint64_t next=0x70000000;unsigned refuse=0,creates=0,removes=0;std::set<uint64_t> sources;
+    std::map<uint64_t,E> made;uint64_t next=0x70000000;unsigned refuse=0,creates=0,removes=0,deadReads=0;std::set<uint64_t> sources,dead;std::vector<uint64_t> order;
     Api api(){Api a;
-        a.resource=[](uint64_t e){return e^0x5000000000ULL;};
+        a.resource=[this](uint64_t e){deadReads+=dead.count(e);return e^0x5000000000ULL;};   // the native getter faults on a freed entity
+        a.sourceValid=[this](uint64_t e,uint64_t){return !dead.count(e);};
         a.create=[this](uint64_t r,const mod::puppet::Transform&){++creates;if(refuse){--refuse;return uint64_t(0);}uint64_t e=next+=0x400;made[e].resource=r;return e;};
         a.attach=[this](uint64_t e,uint64_t p,const std::string& h){made.at(e).parent=p;made.at(e).helper=h;};
         a.visible=[this](uint64_t e,bool on){made.at(e).visible=on;};
-        a.remove=[this](uint64_t e){++removes;made.at(e).removed=true;};
+        a.remove=[this](uint64_t e){++removes;order.push_back(e);made.at(e).removed=true;};
         a.alive=[this](uint64_t e){auto it=made.find(e);return it!=made.end()&&!it->second.removed;};
         return a;}
     const E* byHelper(const std::string& h){for(auto& [k,v]:made)if(v.helper==h&&!v.removed)return &v;return nullptr;}
@@ -369,6 +370,51 @@ int main(){
         {Boots b;b.m.put(b.boots,Image+BackpackVtable);CHECK(bootsEntity(b.m.sampler,b.porter)==0);}
         {Boots b;b.m.put(b.inv,Image+0x1234);CHECK(bootsEntity(b.m.sampler,b.porter)==0);}
         {Boots b;b.m.put<uint64_t>(b.porter+PorterInventory,0);CHECK(bootsEntity(b.m.sampler,b.porter)==0);}
+    }
+    // A source the game replaced since the plan was taken (the cuff in a terminal): never read through, its copy waits
+    // for the next plan (kept copies stay, the new source is used), and nothing is made while the porter's gear is held.
+    {
+        World s;Mirror m(s.api(),[](const std::string& x){lines.push_back(x);});
+        std::vector<Piece> now={{p.cuff,-1,"HLP_Hcuf"},{p.backpack,-1,"HLP_Backpack"},{p.item,-1,"HLP_Item_c"}};
+        const uint64_t item2=p.item+0x10000;
+        for(unsigned i=0;i<settle+1;++i)m.tick(body,world,[&]{return now;},t,true);
+        CHECK(s.creates==2);
+        s.dead.insert(p.item);
+        m.tick(body,world,[&]{return now;},t,true);
+        CHECK(s.deadReads==0&&s.creates==2&&s.live()==2);
+        now[2].source=item2;
+        for(unsigned i=0;i<Mirror::CheckEvery*(Mirror::StableChecks+2);++i)m.tick(body,world,[&]{return now;},t,true);
+        CHECK(s.deadReads==0&&s.creates==3&&s.live()==3&&s.byHelper("HLP_Item_c")&&s.byHelper("HLP_Item_c")->resource==(item2^0x5000000000ULL));
+        // Held: the copies that exist stay, nothing more is made or planned; released: the rest follows.
+        World h;Mirror hm(h.api(),[](const std::string& x){lines.push_back(x);});unsigned reads=0;
+        std::vector<Piece> four={{p.cuff,-1,"HLP_Hcuf"},{p.backpack,-1,"HLP_Backpack"},{p.item,-1,"HLP_Item_c"},{p.pouch,-1,"HLP_PodPouch_2nd"}};
+        auto read=[&]{++reads;return four;};
+        for(unsigned i=0;i<settle+1;++i)hm.tick(body,world,read,t,true);
+        CHECK(h.creates==2);
+        hm.hold(true);for(unsigned i=0;i<10;++i)hm.tick(body,world,read,t,true);
+        CHECK(h.creates==2&&h.live()==2);
+        hm.hold(false);hm.tick(body,world,read,t,true);CHECK(h.creates==4);
+        World g;Mirror gm(g.api(),[](const std::string& x){lines.push_back(x);});gm.hold(true);reads=0;
+        for(unsigned i=0;i<settle+Mirror::CheckEvery;++i)gm.tick(body,world,read,t,true);
+        CHECK(g.creates==0&&reads==0);
+    }
+    // Removal order: a parent's copy leaves after its children's.
+    {
+        World s;Mirror m(s.api(),[](const std::string& x){lines.push_back(x);});
+        std::vector<Piece> tree={{p.backpack,-1,"HLP_Backpack"},{p.pouch,0,"HLP_PodPouch_2nd"},{p.item,0,"HLP_Item_c"}};
+        for(unsigned i=0;i<settle+3;++i)m.tick(body,world,[&]{return tree;},t,true);
+        CHECK(s.live()==3);uint64_t pack=s.idOf("HLP_Backpack");
+        m.clear();CHECK(s.order.size()==3&&s.order.back()==pack);
+    }
+    // The check on a source in the game: a gear entity (plain, backpack, weapon) that is a child of this porter.
+    {
+        Porter u;for(uint64_t e:{u.cuff,u.backpack,u.corpse})u.m.put<uint64_t>(e+ParentOffset,u.porter);
+        u.m.put<uint64_t>(u.pouch+ParentOffset,u.backpack);
+        CHECK(sourceWorn(u.m.sampler,u.porter,u.cuff)&&sourceWorn(u.m.sampler,u.porter,u.backpack));
+        CHECK(!sourceWorn(u.m.sampler,u.porter,u.pouch));        // another entity's child
+        CHECK(!sourceWorn(u.m.sampler,u.porter,u.corpse));       // cargo is not gear
+        CHECK(!sourceWorn(u.m.sampler,u.porter+0x40,u.cuff));    // another porter
+        CHECK(!sourceWorn(u.m.sampler,u.porter,0)&&!sourceWorn(u.m.sampler,u.porter,0x1234)&&!sourceWorn(u.m.sampler,0,u.cuff));
     }
     if(failures)return 1;
     std::puts("gear tests passed");
