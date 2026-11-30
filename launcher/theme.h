@@ -55,7 +55,7 @@ std::vector<Pair> textPairs(const Palette& p);
 struct Spacing {int hairline=1,xs=4,s=8,m=12,l=16,xl=24,xxl=32;};
 constexpr Spacing spacing{};
 struct Sizes {   // controls: heights of rows, so every page agrees
-    int field=34,button=38,primaryButton=42,checkRow=28,labelRow=22,listRow=30,tab=44,header=92,help=54,margin=24,scrollbar=10,radius=6,focusRing=2;
+    int field=34,button=38,primaryButton=42,checkRow=28,labelRow=22,listRow=30,tab=44,header=92,help=76,margin=24,scrollbar=10,radius=6,focusRing=2;
 };
 constexpr Sizes sizes{};
 struct TypeStyle {int px;int weight;};   // pixel height at 96 DPI and the weight (400 regular, 600 semibold)

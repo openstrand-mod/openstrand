@@ -25,7 +25,7 @@ The launcher is dark and uses the project's brand colours (the join page's token
 the contrast helper, the spacing and type scale, the DPI arithmetic and the reading of a status sentence as an error,
 a caution or a result. `theme_win.h` draws with them: the dark title bar (DWM, where Windows has it), the fonts at the
 window's DPI, the colours of text, edits and lists (`WM_CTLCOLOR*`), buttons and options (`NM_CUSTOMDRAW`: the controls
-keep their own text and state, so screen readers and the kit's `launcher_ui.py` see what they saw), list and drop-down
+keep their own text, state and ids, so screen readers and automation read what they read before), list and drop-down
 rows (owner draw with the strings kept), the tab strip, the header band with the logo (a PNG resource drawn with GDI+),
 the scroll bar of a page taller than the window and the frames around fields. `theme-test` checks the brand tokens, the
 contrast of every text and background pair (4.5:1, 3:1 for disabled text) in all three palettes, the scale arithmetic
@@ -36,7 +36,7 @@ Pages are laid out in logical pixels (96 DPI) as a column of rows (`layoutPlay` 
 scales them, scrolls a page that is taller than the window and keeps each field inside its frame. A new option is a
 `control(page,id,...)` in `buildControls` and one `place(...)` row in its page's layout function: a taller page scrolls.
 One primary button per page (`ui::role(child(id),ui::Role::Primary)`); `setHelpText` fills the strip at the foot of the page.
-The manifest (`launcher.manifest`) asks for Common Controls 6 and per-monitor DPI. Lab copies read `OPENSTRAND_UI_DPI`
+The manifest (`launcher.manifest`) asks for Common Controls 6 and per-monitor DPI. A test copy (`--dev-direct`) reads `OPENSTRAND_UI_DPI`
 (for example 144), `OPENSTRAND_UI_HIGH_CONTRAST=1` and `--ui-preview NAME` (a pop-up or page state without a server).
 
 ## Updates

@@ -85,7 +85,7 @@ inline std::wstring className(HWND h){wchar_t c[64]={};GetClassNameW(h,c,63);ret
 inline std::wstring windowText(HWND h){int n=GetWindowTextLengthW(h);std::wstring s(size_t(n)+1,0);GetWindowTextW(h,s.data(),n+1);s.resize(size_t(n));return s;}
 
 // ---- Palette, brushes and fonts.
-// OPENSTRAND_UI_HIGH_CONTRAST=1 (a lab copy, which has COOP_MODULE_INSTANCE set) draws the high-contrast palette from the current
+// OPENSTRAND_UI_HIGH_CONTRAST=1 (a test copy, which has COOP_MODULE_INSTANCE set) draws the high-contrast palette from the current
 // system colours, to look at that path without changing the PC's settings.
 inline bool systemHighContrast(){
     wchar_t v[4]={},m[4]={};
@@ -530,7 +530,20 @@ inline LRESULT CALLBACK scrollProc(HWND h,UINT m,WPARAM w,LPARAM l) {
     }
     return DefWindowProcW(h,m,w,l);
 }
+// The foot strip's backdrop: the window colour with a hairline along its top (it covers whatever a scrolled page puts there).
+inline LRESULT CALLBACK ruleProc(HWND h,UINT m,WPARAM w,LPARAM l) {
+    if(m==WM_ERASEBKGND)return 1;
+    if(m==WM_PAINT||m==WM_PRINTCLIENT) {
+        PAINTSTRUCT ps;HDC dc=m==WM_PRINTCLIENT?reinterpret_cast<HDC>(w):BeginPaint(h,&ps);
+        RECT rc;GetClientRect(h,&rc);fill(dc,rc,pal().bg);
+        RECT rule{rc.left+px(theme::sizes.margin),rc.top,rc.right-px(theme::sizes.margin),rc.top+std::max(1,px(1))};fill(dc,rule,pal().rule);
+        if(m==WM_PAINT){EndPaint(h,&ps);}
+        return 0;
+    }
+    return DefWindowProcW(h,m,w,l);
+}
 inline void registerClasses(HINSTANCE instance) {
+    WNDCLASSW rule{};rule.hInstance=instance;rule.lpszClassName=L"OpenStrandRule";rule.lpfnWndProc=ruleProc;RegisterClassW(&rule);
     WNDCLASSW band{};band.hInstance=instance;band.lpszClassName=L"OpenStrandBand";band.lpfnWndProc=bandProc;band.hCursor=LoadCursorW(nullptr,IDC_ARROW);RegisterClassW(&band);
     WNDCLASSW bar{};bar.hInstance=instance;bar.lpszClassName=L"OpenStrandScroll";bar.lpfnWndProc=scrollProc;bar.hCursor=LoadCursorW(nullptr,IDC_ARROW);RegisterClassW(&bar);
 }

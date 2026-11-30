@@ -70,7 +70,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
                              "What you leave in a shared locker stays in your own world.";
     if(key=="contracts")return value=="on"?"Players you have a strand contract with (made in the game): their structures, signs, locker cases and lost cargo come first in what your game is handed.":
                                "Strand contracts are kept, but what your game is handed does not depend on them.";
-    if(key=="rankings")return value=="on"?"The game's leaderboards (races, the firing range, ranking orders) rank you among the players here.":
+    if(key=="rankings")return value=="on"?"The game's leaderboards (races, the firing range, ranking orders) rank you among the players here. Warning: a game crashed in a test with this on.":
                               "The game's leaderboards are off here: no ranking season is open.";
     if(key=="stats")return value=="everyone"?"Players can see each other's server statistics.":"Each player sees only their own server statistics.";
     if(key=="chat")return value=="on"?"Players can talk here with text chat (Y in the game).":"Text chat is off on this server.";

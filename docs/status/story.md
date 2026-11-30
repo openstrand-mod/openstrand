@@ -27,8 +27,8 @@ A mark links to the record of the check behind it when there is one.
 | State | Shared story | Side by side |
 |---|---:|---:|
 | ✅ works | 5 | 3 |
-| 🟡 partly | 18 | 20 |
-| 🔵 built | 2 | 5 |
+| 🟡 partly | 19 | 20 |
+| 🔵 built | 1 | 5 |
 | ❔ unknown | 34 | 33 |
 | — n/a | 2 | 0 |
 | Pieces | 61 | 61 |
@@ -38,7 +38,7 @@ A mark links to the record of the check behind it when there is one.
 | Piece | Kind | Shared story | Side by side |
 |---|---|---|---|
 | <a id="sys-story-progress"></a>Story progress: the save's main orders and story state | system | [🟡](../VERIFICATION.md#the-guest-catches-up-with-the-hosts-story) | [🔵](../reference/features/fights.md#when-a-visitors-own-story-has-the-same-boss) |
-| <a id="sys-main-orders-together"></a>Main and sub orders done together | system | [🔵](../reference/features/group-orders.md#shared-story-cases) | [❔](../VERIFICATION.md#orders-taken-together-in-group-play) |
+| <a id="sys-main-orders-together"></a>Main and sub orders done together | system | [🟡](../reference/features/group-orders.md#shared-story-cases) | [❔](../VERIFICATION.md#orders-taken-together-in-group-play) |
 | <a id="sys-standard-orders"></a>Standard orders taken and delivered together | system | [✅](../VERIFICATION.md#one-shared-load-per-order) | [🔵](../VERIFICATION.md#orders-taken-together-in-group-play) |
 | <a id="sys-episode-transitions"></a>Chapter and episode transitions | system | [🔵](../reference/features/two-player-link.md#story-within-a-session) | ❔ |
 | <a id="sys-cutscenes"></a>Cutscenes | system | [🟡](../VERIFICATION.md#a-standard-order-one-player-takes-on-is-the) | [🔵](../reference/features/others.md) |
@@ -67,7 +67,7 @@ A mark links to the record of the check behind it when there is one.
 - **Story progress: the save's main orders and story state**, Side by side: Group play writes no story state by design (game-free tests and mutants); no live before/after comparison
 - **Main and sub orders done together**: Main and sub orders move the story; group story case splitting keeps the final terminal hand-in local. ([record](../VERIFICATION.md#the-guest-catches-up-with-the-hosts-story))
 - **Main and sub orders done together**, next: Shared: run share_story_cases in group play with two and three players and verify recovery plus each final terminal story sequence; side by side: keep each player's own story independent.
-- **Main and sub orders done together**, Shared story: share_story_cases splits cases of a main/sub order already under way in each save, without lifecycle requests; game-free only
+- **Main and sub orders done together**, Shared story: share_story_cases splits cases of a main/sub order already under way in each save, without lifecycle requests; live with two games on order 1 (2026-11-30)
 - **Main and sub orders done together**, Side by side: group_orders and group_together exclude main/sub orders; share_story_cases is an opt-in shared-story path
 - **Standard orders taken and delivered together**: The repeatable deliveries and collections that fill every episode between main orders. ([record](../VERIFICATION.md#one-shared-load-per-order))
 - **Standard orders taken and delivered together**, next: Side by side: run group_orders and group_together live with two copies at the Lake Knot distribution centre on the Episode 3 save.

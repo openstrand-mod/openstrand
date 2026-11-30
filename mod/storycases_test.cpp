@@ -13,6 +13,8 @@ static cargo::Record record(uint8_t unit,uint8_t where=cargo::InWorld){
 }
 static View view(unsigned count=3){View v;v.orders={{M,orders::Progress,2,0}};v.porter=Place{1,2,3};
     for(unsigned i=0;i<count;++i){orders::Unit u;u.mission=M;u.unit=uint8_t(i);u.state=orders::NotDelivered;v.units.push_back(u);v.records.push_back(record(uint8_t(i)));}return v;}
+// One open case left of two.
+static View lastView(){auto v=view(2);v.units[1].state=orders::Delivered;v.records.pop_back();return v;}
 static groupevents::Event hold(uint8_t unit,int value=1){return {"casehold",int64_t(orders::UnitSync::key(M,unit)),value,world::storycases::party(M),{100,200,300},{123,456,1,1,90,80},0,"",1,false};}
 static groupevents::Event handin(uint8_t unit){auto e=hold(unit);e.kind="unit";e.value=1;e.data={4294967295.0,91,82};return e;}
 static void hear(Share& s,std::vector<groupevents::Event> events,uint64_t now=1000,const std::string& version="server-1"){
@@ -154,7 +156,7 @@ static void eventLogs(){
     ops.make=[](const orderload::Case&){return true;};CHECK(s.apply(st,ops));CHECK(logs==std::vector<std::string>{"STORYCASES unit 0 of order 10 remade"});
 }
 static void lastHolder(){
-    for(int recovery=0;recovery<5;++recovery){Share s;auto v=view(1);v.goals[M]=*v.porter;s.step(v,1000);hear(s,{hold(0)});
+    for(int recovery=0;recovery<5;++recovery){Share s;auto v=lastView();v.goals[M]=*v.porter;s.step(v,1000);hear(s,{hold(0)});
         auto st=s.step(v,2000);CHECK(st.remove==std::vector<uint32_t>{1});
         CHECK(std::count(st.log.begin(),st.log.end(),"waiting for another player to bring unit 0")==1);
         v.records.clear();CHECK(s.step(v,3000).make.empty());CHECK(s.step(v,4000).log.empty());
@@ -166,17 +168,24 @@ static void lastHolder(){
         if(recovery==4)CHECK(s.step(v,129999).make.empty());
         st=s.step(v,recovery==4?130000:12000);CHECK(st.deliver.empty()&&st.make.size()==1&&st.make[0].position==*v.porter);
     }
-    Share own;auto v=view(1);own.step(v,1000);hear(own,{hold(0)});v.records.clear();auto e=handin(0);e.own=true;hear(own,{e},2000);
+    Share own;auto v=lastView();own.step(v,1000);hear(own,{hold(0)});v.records.clear();auto e=handin(0);e.own=true;hear(own,{e},2000);
     CHECK(own.step(v,3000).make.empty());   // our own acknowledgement cannot pretend another player delivered
     Share batch;v=view(3);batch.step(v,1000);hear(batch,{handin(0),handin(1),hold(2)});v.records.clear();
     auto st=batch.step(v,2000);CHECK(st.deliver.size()==2&&st.make.empty());
+}
+// An order of one case (order 2's, order 3's) is each game's own: no hold, no removal, no hand-in said or applied.
+static void singleCase(){
+    Share s;auto v=view(1);v.records[0]=record(0,cargo::OnPorter);CHECK(s.step(v,1000).say.empty());
+    v=view(1);hear(s,{hold(0)});auto st=s.step(v,2000);CHECK(st.remove.empty()&&st.make.empty()&&st.say.empty());
+    hear(s,{handin(0)});st=s.step(v,3000);CHECK(st.deliver.empty()&&st.remove.empty()&&st.make.empty());
+    v.units[0].state=orders::Delivered;st=s.step(v,4000);CHECK(st.say.empty());
 }
 static void deliveredCargo(){
     for(int mode=0;mode<7;++mode){Share s;auto v=view();v.records[0]=record(0,cargo::OnPorter);s.step(v,1000);auto e=handin(0);
         if(mode==1)v.deliveredCargo="keep";
         if(mode==2)v.gated=true;
         if(mode==3)v.event=true;
-        if(mode==4){v=view(1);v.records[0]=record(0,cargo::OnPorter);}
+        if(mode==4){v=lastView();v.records[0]=record(0,cargo::OnPorter);}
         if(mode==5)e.own=true;
         if(mode==6){v.records[0].point=101;v.records[0].position={0,0,0};}   // the terminal's stored record of our own hand-in
         hear(s,{e});auto st=s.step(v,2000);CHECK((st.remove==std::vector<uint32_t>{1})==(mode==0));
@@ -200,4 +209,4 @@ static void holdTransitions(){
     e.value=1;e.stamp=5;hear(s,{e},23000);CHECK(s.step(v,23000).log.size()==1);
     CHECK(s.step(v,143000).log==std::vector<std::string>{"STORYCASES unit 0 of order 10 released"});CHECK(s.step(v,144000).log.empty());
 }
-int main(){scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}
+int main(){scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();singleCase();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}

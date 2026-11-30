@@ -1,0 +1,111 @@
+// Game-free check of the launcher's option text (options_text.h): every control of the launcher window and every key of
+// launcher.ini has a plain explanation, and the explanations follow docs/STYLE.md. It reads main.cpp as text for the
+// controls (`control(page,Identifier,L"BUTTON"...)`) and the launcher.ini keys, and asks the portable code for the keys
+// it writes (updates, voice, the public list, the job queue, the challenge, the group choices).
+// usage: options-text-test main.cpp
+#include "options_text.h"
+#include "challenges.h"
+#include "group_features.h"
+#include "jobs.h"
+#include "publiclist.h"
+#include "update.h"
+#include "voice_client.h"
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <regex>
+#include <set>
+#include <sstream>
+#include <string>
+
+namespace {
+int failures=0;
+void check(bool ok,const std::string& what){if(!ok){++failures;std::printf("FAIL: %s\n",what.c_str());}}
+std::string readFile(const char* path){std::ifstream f(path,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{});}
+std::set<std::string> matches(const std::string& text,const std::regex& re,size_t group=1){
+    std::set<std::string> out;
+    for(std::sregex_iterator it(text.begin(),text.end(),re),end;it!=end;++it)out.insert((*it)[group].str());
+    return out;
+}
+bool jargon(const std::string& s){
+    if(s.find('_')!=std::string::npos)return true;   // an internal key name
+    for(auto w:{"launcher.ini","mod.json","config","DSR1","DSJ1","DSG-","RVA","UDP","TCP","HTTP","JSON"})if(s.find(w)!=std::string::npos)return true;
+    return false;
+}
+bool endsWithSentence(const std::string& s){return !s.empty()&&(s.back()=='.'||s.back()=='!'||s.back()=='?');}
+}
+
+int main(int argc,char** argv){
+    namespace op=launcher::optiontext;
+    std::string main_=argc>1?readFile(argv[1]):std::string();
+    check(main_.size()>10000,"main.cpp is read (give its path as the argument)");
+
+    // ---- the entries themselves
+    std::set<std::string> controls,inis;
+    for(auto& o:op::all()){
+        std::string name=std::string(o.control)+"/"+o.ini;
+        check(*o.control||*o.ini,"an entry names a control or a launcher.ini key: "+std::string(o.label));
+        check(*o.label&&*o.what,"an entry has a label and a text: "+name);
+        check(std::string(o.label).size()<=40,"label short enough for a tooltip title: "+name);
+        check(endsWithSentence(o.what),"the text is whole sentences: "+name);
+        check(!jargon(o.label)&&!jargon(o.what),"no internal names or jargon: "+name);
+        auto h=op::help(o);
+        check(h.size()<=op::MaxHelp,"help fits the help line ("+std::to_string(h.size())+" characters): "+name);
+        check(h.find(o.what)==0,"help starts with what the option does: "+name);
+        check(h.find("Takes effect")!=std::string::npos||h.find("Applies only")!=std::string::npos||h.find("Happens when")!=std::string::npos,"help says when it applies: "+name);
+        check(h.find("Affects only you")!=std::string::npos||h.find("Everyone in the group")!=std::string::npos||h.find("The host decides")!=std::string::npos,"help says who it affects: "+name);
+        check((o.status==op::Status::Experimental)==(h.find("Experimental:")!=std::string::npos),"help says Experimental exactly when it is: "+name);
+        check((o.status==op::Status::InDevelopment)==(h.find("In development:")!=std::string::npos),"help says In development exactly when it is: "+name);
+        check((o.who==op::Who::Group)==(h.find("must choose the same")!=std::string::npos),"help says the group must agree exactly when it must: "+name);
+        if(*o.control)check(controls.insert(o.control).second,"one entry per control: "+name);
+        if(*o.ini)check(inis.insert(o.ini).second,"one entry per launcher.ini key: "+name);
+    }
+    check(op::all().size()>=100,"the table has its entries");
+    check(op::forControl("Lan")&&op::forIni("lan")==op::forControl("Lan"),"a control and its key find the same entry");
+    check(!op::forControl("NoSuchControl")&&!op::forControl("")&&!op::forIni("no_such_key")&&!op::forIni(""),"an unknown name finds nothing");
+    check(op::helpLine("NoSuchControl").empty()&&op::helpLine("Lan").find("Find games on my network: ")==0,"the help line is the label, then the help");
+
+    // ---- every control of the window
+    auto found=matches(main_,std::regex(R"re(\bcontrol\(\w+,(\w+),L"(?:BUTTON|EDIT|COMBOBOX|LISTBOX)")re"));
+    check(found.size()>=80,"the controls of main.cpp are found ("+std::to_string(found.size())+")");
+    for(auto& c:found)check(controls.count(c)>0,"control without an explanation: "+c);
+    for(auto& c:controls)check(found.count(c)>0,"explanation for a control that does not exist: "+c);
+
+    // ---- every launcher.ini key
+    std::set<std::string> keys;
+    {   // main.cpp: the pairs writeSettings writes, and every key it reads
+        auto at=main_.find("std::vector<std::pair<std::string,std::string>> pairs{");
+        auto end=at==std::string::npos?at:main_.find("};",at);
+        check(at!=std::string::npos&&end!=std::string::npos,"writeSettings is found in main.cpp");
+        if(at!=std::string::npos&&end!=std::string::npos)for(auto& k:matches(main_.substr(at,end-at),std::regex(R"re(\{"([a-z_]+)",)re")))keys.insert(k);
+        for(auto& k:matches(main_,std::regex(R"re(L"launcher",L"([a-z_]+)")re")))keys.insert(k);
+        for(auto& k:matches(main_,std::regex(R"re((?:read|settingNumber)\(L"([a-z_]+)")re")))keys.insert(k);
+    }
+    check(keys.size()>=20,"the launcher.ini keys of main.cpp are found ("+std::to_string(keys.size())+")");
+    auto add=[&](const std::vector<std::pair<std::string,std::string>>& pairs){for(auto& kv:pairs)keys.insert(kv.first);};
+    add(launcher::update::settingsPairs(launcher::update::Settings{}));
+    add(ds::voice::settingsPairs(ds::voice::Settings{}));
+    add(launcher::publiclist::settingPairs("http://127.0.0.1:1"));
+    add(launcher::groupChoicesPairs(launcher::GroupChoices{}));
+    {   // the job queue and the challenge write their own keys into the file's text
+        auto ini=launcher::jobs::remember("",launcher::jobs::Queue{"p","s","m"});
+        ini=launcher::challenges::choose(ini,"");
+        for(auto& k:matches(ini,std::regex(R"(\n?([a-z_]+)=)")))keys.insert(k);
+    }
+    for(auto& k:keys)check(inis.count(k)>0,"launcher.ini key without an explanation: "+k);
+    for(auto& k:inis)check(keys.count(k)>0,"explanation for a launcher.ini key nothing writes or reads: "+k);
+
+    // ---- the options added with the Group settings page
+    for(auto key:{"share_story_cases","story_last_case","story_delivered_cargo"}){
+        auto o=op::forIni(key);
+        check(o&&o->who==op::Who::Group,std::string("the story choices say the whole group must agree: ")+key);
+        check(o&&o->status==op::Status::Experimental,std::string("the story choices are marked experimental: ")+key);
+    }
+    for(auto key:{"spectate","host_fights","join_fights","group_bosses","group_enemy_positions"}){
+        auto o=op::forIni(key);check(o&&o->status==op::Status::Experimental,std::string("an experimental group option is marked: ")+key);}
+    check(op::forIni("body_detail_metres")&&op::forIni("body_hide_metres"),"the far-character distances are explained");
+
+    if(failures){std::printf("%d failures\n",failures);return 1;}
+    std::printf("options text: %zu entries, %zu controls, %zu launcher.ini keys\n",op::all().size(),found.size(),keys.size());
+    return 0;
+}

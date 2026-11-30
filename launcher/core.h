@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include "vendor/coop_discover.h"
+#include "group_features.h"
 #include "../mod/config.h"
 #include "../redirect/startup_policy.h"
 #include "../world/identity.h"
@@ -83,6 +84,7 @@ struct Session {
     // (../mod/README.md, "A world that is the server's"); "" keeps the save's.
     std::string serverWorld;
     bool newGroupFeatures=false;   // experimental group-play features; the player's choice, off by default
+    GroupChoices choices;          // the Group settings page: story cargo, experimental group play, far bodies (group_features.h)
     bool serverFreeBuild=false;   // group play: the server's rule free_build (../mod/README.md, "Free build")
     bool serverVoice=false;       // group play: the server's rule voice (launcher/VOICE.md; launcher only, never mod.json)
     // A server chosen from the public list (publiclist.h) rather than a group invite: the ports and the path prefix the

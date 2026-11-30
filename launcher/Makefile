@@ -21,11 +21,12 @@ build:
 build/version.rc: FORCE | build
 	python3 -B ../tools/versioninfo.py "$(VERSION)" openstrand.exe "OpenStrand launcher" $@
 PORTMAP_SRC = portmap.cpp
+OPTIONS_SRC = options_text.cpp
 VOICE_SRC = voice.cpp voice_client.cpp
 VOICE_HEADERS = voice.h voice_wire.h voice_client.h voice_wasapi_win.h ../vendor/g711/g711.h
-build/openstrand.exe: main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
+build/openstrand.exe: main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
 	$(WINDRES) launcher.rc -o build/launcher-res.o
-	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) voice_wasapi_win.cpp build/launcher-res.o -o $@ -lcomctl32 -lgdiplus -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp
+	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) voice_wasapi_win.cpp build/launcher-res.o -o $@ -lcomctl32 -lgdiplus -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp
 build/core-test: core_test.cpp $(SRC) $(HEADERS) ../world/signatures.cpp ../world/signatures.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror core_test.cpp $(SRC) ../world/signatures.cpp -o $@
 # The install core shared with Setup (install.h), in fake folders.
@@ -148,6 +149,12 @@ theme-test: build/theme-test
 test: theme-test
 .PHONY: theme-test
 
+# No two controls of the launcher window share a dialog id (read from main.cpp), with mutants that must clash.
+ids-test:
+	python3 -B test_ids.py main.cpp
+test: ids-test
+.PHONY: ids-test
+
 # Router port mapping: addresses, SSDP, the IGD description, SOAP, NAT-PMP and PCP packets and the open / renew / close
 # cycle against fake routers (../docs/reference/features/port-mapping.md).
 PORTMAP_TEST_SRC = portmap_test.cpp portmap.cpp
@@ -174,3 +181,15 @@ publiclist-socket-test: build/publiclist-test ../directory/build/openstrand-dire
 publiclist-test: publiclist-unit-test publiclist-socket-test
 test: publiclist-test
 .PHONY: publiclist-test publiclist-unit-test publiclist-socket-test
+
+# The option text: every control of the launcher window and every launcher.ini key has a plain explanation
+# (options_text.h, ../docs/reference/launcher-options.md), read from main.cpp as text, and the explanations follow the
+# documentation style.
+OPTIONS_TEST_SRC = options_text_test.cpp options_text.cpp voice_client.cpp voice.cpp challenges.cpp $(SRC) ../world/signatures.cpp
+build/options-text-test: $(OPTIONS_TEST_SRC) options_text.h group_features.h main.cpp $(HEADERS) $(VOICE_HEADERS) | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(OPTIONS_TEST_SRC) -o $@
+options-text-test: build/options-text-test
+	./build/options-text-test main.cpp
+	python3 -B ../mod/mutants.py --sources "$(OPTIONS_TEST_SRC)" --prefix build/mutant-options- OPTIONS_TABLE_SHORT OPTIONS_NO_STATUS OPTIONS_NO_WHO OPTIONS_NO_WHEN OPTIONS_EMPTY_TEXT OPTIONS_JARGON OPTIONS_LONG OPTIONS_MISSING_INI OPTIONS_MISSING_CONTROL OPTIONS_STORY_STATUS OPTIONS_STORY_WHO --args "main.cpp" && echo KILLED 11 launcher option text mutants
+test: options-text-test
+.PHONY: options-text-test
