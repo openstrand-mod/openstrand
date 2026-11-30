@@ -8,6 +8,11 @@ together](../server-api.md#world-events). Configuration keys:
 
 Configuration: `group_orders` (off by default; the server's rule `cargo`).
 
+The early-finish gate is not a player feature yet. Its native command hook and `puppet.handin` test verbs are off
+by default. They can trace a hand-in batch or replace the next N complete confirms with native Back; partial and
+unknown batches pass. The pure early-completion check uses a validated required-unit set and local delivery rows.
+No vote or server rule uses it. Unknown: whether Back restores a usable page in every input and animation variant.
+
 Two-player play shares every standard order with the partner (`share_orders`, `share_order_units`). In a group there is
 no partner, so an order is shared by the players who were there when it was taken (`grouporders.h`):
 

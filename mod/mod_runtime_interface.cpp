@@ -1031,6 +1031,7 @@ namespace mod_runtime {
         if(f=="puppet.marker")return has(markerCommand)?"":lab;
         if(f=="puppet.story")return config.puppetProbe&&has(storyCommand)?"":lab;
         if(f=="puppet.ui")return has(uiCommand)?"":lab;
+        if(f=="puppet.handin")return has(handinCommand)&&config.gameThread&&dispatchVerified?"":lab;
         if(f=="puppet.vehicle")return vehicleMonitor&&has(vehicleCommand)?"":"no vehicle reader here";
         if(f=="puppet.environment")return environmentReader&&has(environmentCommand)?"":"no environment reader here";
         if(f=="puppet.help")return helpPage&&has(helpCommand)?"":"needs help_page";

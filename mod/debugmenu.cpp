@@ -381,6 +381,12 @@ std::vector<Category> catalogue(const Facts& f){
      k.actions.push_back(cmd("diag.ui","Log the screen state now","puppet.ui","state"));
      k.actions.push_back(cmd("diag.uion","Log every screen change: on","puppet.ui","on"));
      k.actions.push_back(cmd("diag.uioff","Log every screen change: off","puppet.ui","off"));
+#ifndef MUTANT_HANDIN_MENU
+     k.actions.push_back(cmd("diag.handin","Hand-in: state (lab)","puppet.handin","state"));
+     k.actions.push_back(cmd("diag.handinon","Hand-in: trace on (lab, always passes)","puppet.handin","trace on"));
+     k.actions.push_back(cmd("diag.handinoff","Hand-in: trace off (lab)","puppet.handin","trace off"));
+     k.actions.push_back(cmd("diag.handinblock","Hand-in: Back for next N complete confirms (lab)","puppet.handin","block",{num("confirms",0,1000,1)}));
+#endif
      k.actions.push_back(cmd("diag.reptrace","Body render trace on",cargo,"reptrace",{},words("1")));
      k.actions.push_back(cmd("diag.reptraceoff","Body render trace off",cargo,"reptrace",{},words("0")));
      k.actions.push_back(cmd("diag.perfrate","Bodies: update rate (0..6, 9 policy)",cargo,"perfrate",{num("rate",0,9,9)}));

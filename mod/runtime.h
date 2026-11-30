@@ -28,6 +28,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "discovery.h"
 #include "cutscene.h"
 #include "cutscene_game.h"
+#include "handin_gate.h"
 #include "providers.h"
 #include "timing.h"
 #include "identity.h"
@@ -2301,6 +2302,8 @@ struct Runtime final:ds::Transport {
     std::string cutvoteState() const;
     void sampleCutscene(mod::cutscene::Callback source);
     void tickUi();
+    std::filesystem::path handinCommand;mod::handin::Lab handinLab;bool handinArmed=false;
+    void tickHandin();
     // One line per change, so an outside driver can wait for gameplay by reading the log.
     void notePose();
     Cache cache;std::unique_ptr<ds::StateProvider> provider;std::unique_ptr<ds::Core> core;

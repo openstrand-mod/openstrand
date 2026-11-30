@@ -327,6 +327,18 @@ Each command is a file in the mod folder. The mod consumes it and accepts it onl
   highlighted entry is not found yet). `state <stamp>` writes the line now, `on <stamp>` / `off <stamp>` switch the
   change log without `virtual_pad`, `dump <stamp>` writes the menu objects for research (game_offsets.md, "Which
   screen is up", with the live checklist; nothing there is confirmed in a running game yet).
+- `puppet.handin` (hand-in command gate, `handin_gate.h`, off by default; requires `puppet_probe` and verified
+  game-thread dispatch): `trace on <stamp>` / `trace off <stamp>` trace page lifetime, consumed commands, batch
+  choices and unit indexes/flags, and changes to `H+0x22`. Turning trace on clears pending blocks and passes every
+  command until an explicit block request. `block N <stamp>`
+  replaces the next N complete batch confirms with native Back (`N=0..1000`, zero clears the counter); partial and
+  unknown batches pass without using the counter. `state <stamp>` reads state without installing a hook. Turning
+  trace off and setting the counter to zero removes the hook. Logs start with `HANDIN`, are limited to 32 lines/s
+  with a suppression count, and report `input=unknown`: this command boundary does not identify keyboard/mouse.
+  Game-free coverage: `make -C mod handin-gate-test` (fake memory and matching mutants), `handin-windows-test`
+  (cross compilation), `handin-menu-test` (the debug menu posts the same stamped verbs). Live checks still needed:
+  Back and retry from both native states; held keyboard/mouse
+  confirms; mixed orders; unchanged cargo, story and rewards after Back; page destruction, load and quit.
 - `puppet.marker` (map markers, `marker.h`, OFF until armed; needs `puppet_probe` and a partner mode for the partner
   marker): `on <stamp>` shows the partner as a map pin (group 4) and arms pings on V; `off <stamp>` removes the mod's
   markers; `ping <stamp>` pings at the porter's position (group 3, here and, when connected, in the partner's world as a

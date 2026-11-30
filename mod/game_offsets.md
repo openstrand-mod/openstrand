@@ -8167,6 +8167,62 @@ request sets to 3 when it was 0.
   and an empty actor list (orders.h, `FinishCalls`). Unknown until a live run: whether the order's graph needs the terminal or the
   actors, what the evaluation does with no terminal, and what the facility flag bit 0 changes (the verb leaves it 0).
 
+## Hand-in batch command gate
+
+Engineering reference for `handin_gate.*` and `handin_native.cpp`, build 13300582. Addresses are RVAs.
+Static sources: the executable's code and vtable atlas, decompiled functions and disassembly for the indirect call.
+
+`U = *(image+0x7c00128)` has vtable `image+0x3e37280`; `H = *(U+0x1c8)` is backing state, not the
+`DSUIDeviceHandOverMenuDataSource`. Order mode is byte `H+0x20 == 0`. `Q = *(H+0x178)` owns the command
+queue and points back to H at `Q+0x30`. Creation `0x31a34b0` allocates 0x38 bytes, sets `Q+0x18 = Q`, and
+installs table `0x3e7d280`. This table has seven slots and no RTTI prefix. Slots 0 and 1 are deleting destructor
+`0x3191b80` and update `0x31a25d0`; remaining slots are `0x31a09a0`, `0x319f990`, `0x31b8230`,
+`0x319fa20`, `0x319e620`. Destruction `0x31a30e0` clears H's pointer and calls Q slot 0.
+
+`DSUIDeviceHandOverMenuFunction` has table `0x3e7d470`; slot 14 (`0x31a4350`) calls Q slot 1 at `0x31a4384`
+and forwards its float argument in XMM1. The hook copies only Q's seven instance slots, replaces slots 0/1,
+preserves the other fields (including `Q+0x18`), and always calls the original update with that float.
+
+Accept `0x31a7350` reads the enabled decision entry (`H+0xe8` count, `H+0xf0` pointer, 8-byte entries), sets
+pending command `F+0x118`, and starts hiding through `0x300e240`. Keyboard hold/release routes are
+`0x3187ae0 -> 0x31a59c0` and `0x3187b00 -> 0x31a6a90`; mouse accept is `0x3187f20 -> 0x31a49b0`.
+Hide completion `0x3187c50 -> 0x31a2fd0` appends that command through `0x3193070(Q+0x20, command)` and
+clears the pending command. Q's queue is a u32 count at `+0x20`, pointer at `+0x28`, and u32 commands.
+Its update releases the queue and clears count/pointer. The command boundary does not retain input-device identity.
+
+Current/previous states are u32 `Q+8` / `Q+0x10`. State 1 consumes confirm 1; it either accepts or moves to
+state 2. State 2 consumes confirm 2 to accept, or command 3 to cancel. Native Back is command `0xb`: in state 1
+it cancels; in state 2 with previous state 1 it returns to state 1, otherwise it cancels. Acceptance writes byte
+`H+0x22 = 1`, cancellation writes 2. A blocked confirm is replaced with Back before the original runs, including
+duplicate confirms in the same queue. Dropping the command alone is insufficient because the page has hidden.
+
+The batch is `*(image+0x7c0aff8)+0x815c8`:
+
+| Location | Meaning | Bounds used by the reader |
+|---|---|---|
+| Batch `+0`, `+8`, `+0x10` | Terminal ID, group count, group pointer | 1..256 groups, 0x50 bytes each |
+| Group `+0`, `+8` | Order ID, order record | Nonzero; unique order IDs |
+| Group `+0x10`, `+0x18` | Unit count, unit pointer | 0..64 units, 0x18 bytes each |
+| Group `+0x4a` | Choice: 0 complete, 1 partial, 2 omitted | Other values unknown |
+| Unit `+8`, `+0x14`, `+0x17` | Cargo record, unit index, flags | Unique indexes 0..63; flags 0..7 |
+
+`0x31954a0` switches choice and flag bit 2; `0x319fa20` tests complete/partial eligibility. In consumer
+`0x33b28e0`, unit flag bit 0 marks participation; bit 1 is stored/already counted, and bit 2 selects the partial
+storage branch. The reader retains all indexes/flags; a participating unit without a cargo pointer is unknown.
+Unreadable, oversized, overflowing or unexpected data makes the whole batch unknown. Partial-only and unknown
+batches pass without calling the decision callback or using a test block.
+
+Terminal update `0x289c9d0` polls H's result before `0x33b28e0` mutates cargo and story state. The direct calls to
+that consumer are `0x289d7d9`, `0x289d9b7`, `0x289da80`. Its completion path uses graph trigger `0x33a5400`,
+completion queue `0x33b7700`, drain `0x33b1410` and success request `0x33b82d0`. This is why gating the later
+success request cannot prevent all hand-in effects.
+
+`early` requires a validated resource-derived required-unit set and the local rows in `orders::readUnits`' format.
+It returns Yes when at least one required row is locally open and absent from the participating set, No when all
+are delivered or included, and Unknown for missing/duplicate/invalid rows or metadata. No rule calls it yet.
+Unknown: whether substituting Back restores a usable page across all animation/input variants; whether each held
+input produces exactly one native gesture; and correspondence of special unit flags to all delivery modes.
+
 ## Delivery rewards: likes, porter grade and facility connection levels
 
 **Evidence:** Static only, nothing called (2026-11-15).

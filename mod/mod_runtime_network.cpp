@@ -427,6 +427,7 @@ namespace mod_runtime {
             game=g.get();provider=std::move(g);
         } else provider=std::make_unique<mod::SyntheticProvider>(config.slot);
         padCommand=path.parent_path()/"pad.script";uiCommand=path.parent_path()/"puppet.ui";padShared.enabled=config.virtualPad;
+        if(config.puppetProbe)handinCommand=path.parent_path()/"puppet.handin";
         if(sampler)animatorVtable=sampler->base+0x3d09910;   // MorphemeAnimationManager (pinned build)
 #ifndef MOD_FAKE_NETWORK
         if(sampler){cargoManagerSlot=sampler->base+0x7bf4968;cargoManagerVtable=sampler->base+0x3dd9338;}   // DSBaggage2Manager global, vtable

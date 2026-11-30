@@ -62,6 +62,10 @@ void panelChecks(){
     bool stamina=true,blood=false,battery=false;
     Facts facts;facts.stamina=&stamina;facts.blood=&blood;facts.battery=&battery;facts.materialsKey=0x55;facts.materials={0x1234abcd};
     auto cats=catalogue(facts);
+    {Mod m;Panel p(cats,m.hooks(),m.screen(),m.log());
+        for(auto row:{std::pair<const char*,const char*>{"diag.handin","state"},{"diag.handinon","trace on"},{"diag.handinoff","trace off"}}){
+            p.run(row.first,{},0);CHECK(m.inbox.take("puppet.handin")==std::optional<std::string>(std::string(row.second)+" run42\n"));}
+        p.run("diag.handinblock",{3},0);CHECK(m.inbox.take("puppet.handin")==std::optional<std::string>("block 3 run42\n"));}
     {   // The catalogue: every category has actions, ids are unique, every command names a command file, and every
         // action that is not there yet says why.
         std::map<std::string,int> ids;size_t later=0;

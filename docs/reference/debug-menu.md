@@ -164,6 +164,9 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
 - `puppet.ui`
   - Verbs: `on`, `off`, `state`, `dump`
   - In menu: Diagnostics.
+- `puppet.handin`
+  - Verbs: `trace on`, `trace off`, `block N`, `state`
+  - In menu: Diagnostics. Test-only native hand-in gate; no player rule or voting.
 - `puppet.vehicle`
   - Verbs: `read`, `watch`, `off`
   - In menu: Vehicles.

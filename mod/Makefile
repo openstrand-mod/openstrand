@@ -19,6 +19,28 @@ SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h
 SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp
 HEADERS += cutscene.h cutscene_game.h
+SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
+HEADERS += handin_gate.h
+HANDIN_SRC = handin_gate_test.cpp handin_gate.cpp
+HANDIN_MUTANTS = HANDIN_BOUNDS HANDIN_UNKNOWN HANDIN_PARTIAL HANDIN_EARLY HANDIN_EARLY_ROWS HANDIN_ONCE HANDIN_BACK HANDIN_VTABLE HANDIN_RESTORE HANDIN_DESTRUCTOR HANDIN_THREAD HANDIN_FLOAT HANDIN_ORIGINAL HANDIN_OWNER HANDIN_UNIT_LAYOUT HANDIN_QUEUE_BOUNDS HANDIN_RESTORE_OWNER HANDIN_REENTRANT HANDIN_TRACE_PASS
+build/handin-gate-test: $(HANDIN_SRC) handin_gate.h | build
+	$(CXX) $(FLAGS) $(HANDIN_SRC) -o $@
+.PHONY: handin-gate-test handin-windows-test handin-menu-test
+handin-gate-test: build/handin-gate-test
+	./build/handin-gate-test
+	python3 -B mutants.py --sources "$(HANDIN_SRC)" --prefix build/mutant-handin- $(HANDIN_MUTANTS)
+handin-menu-test: build/debugmenu-test
+	./build/debugmenu-test
+	python3 -B mutants.py --sources "$(DEBUGMENU_SRC)" --prefix build/mutant-handin-menu- HANDIN_MENU
+handin-windows-test: | build
+	$(MINGW) $(WINFLAGS) -c handin_gate.cpp -o build/handin_gate.win.o
+	$(MINGW) $(WINFLAGS) -c handin_native.cpp -o build/handin_native.win.o
+	$(MINGW) $(WINFLAGS) -c mod_runtime_handin.cpp -o build/mod_runtime_handin.win.o
+	$(MINGW) $(WINFLAGS) -c mod_runtime_tick.cpp -o build/handin_runtime_tick.win.o
+	$(MINGW) $(WINFLAGS) -c mod_runtime_network.cpp -o build/handin_runtime_network.win.o
+	$(MINGW) $(WINFLAGS) -c mod_runtime_interface.cpp -o build/handin_runtime_interface.win.o
+	$(MINGW) $(WINFLAGS) -c debugmenu.cpp -o build/handin_debugmenu.win.o
+test: handin-gate-test handin-menu-test
 CUTGAME_SRC = cutscene_game_test.cpp cutscene_game.cpp
 CUTGAME_MUTANTS = CUTGAME_PERSONAL CUTGAME_DECIDING CUTGAME_BUSY CUTGAME_CONTINUE CUTGAME_SCREEN CUTGAME_DOMAIN CUTGAME_SEGMENT CUTGAME_STORY CUTGAME_POLICY CUTGAME_PAGE CUTGAME_VIEW CUTGAME_VTABLE CUTGAME_RESTORE CUTGAME_REENTRANT CUTGAME_ORIGINAL CUTGAME_ALLOWED CUTGAME_BITS CUTGAME_REQUEST CUTGAME_TRIGGER_ID CUTGAME_TRIGGER_GATE CUTGAME_TRIGGER_TRIES
 build/cutscene-game-test: $(CUTGAME_SRC) cutscene_game.h | build
