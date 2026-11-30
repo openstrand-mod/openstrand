@@ -41,11 +41,11 @@ whether each one is used. Features not yet verified live and without a server ru
 
 | Part | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [Story mode](#story-mode) | 24 | 9 | 3 | 0 | 36 |
+| [Story mode](#story-mode) | 24 | 10 | 2 | 0 | 36 |
 | [Post-story mode](#post-story-mode) | 0 | 19 | 7 | 8 | 34 |
 | [Both parts](#both-parts) | 19 | 11 | 31 | 3 | 64 |
 | [Foundation](#foundation) | 24 | 18 | 19 | 8 | 69 |
-| All | 67 | 57 | 60 | 19 | 203 |
+| All | 67 | 58 | 59 | 19 | 203 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -102,7 +102,7 @@ Playing through the game's story together, in two variants: **shared**, one play
 
 | Feature | Variant | Status | Verified live | Record |
 |---|---|---|---|---|
-| <a id="cutscenes-together"></a>Cutscenes together, with a vote to skip (`cutscene_skip`, `cutscene_vote_seconds`, `cutscene_together`; rule `cutscene_skip`) | shared, side-by-side | In development | — | [reference](docs/reference/features/cutscene-vote.md) |
+| <a id="cutscenes-together"></a>Cutscenes together, with a vote to skip (`cutscene_skip`, `cutscene_vote_seconds`, `cutscene_together`; rule `cutscene_skip`) | shared, side-by-side | Experimental | 2026-12-01 | [record](docs/VERIFICATION.md#cutscenes-together) |
 | <a id="shared-story-saves"></a>Shared story: a joining player starts from the host's save, in a playthrough of their own for that server (rules `story_save`, `story_start`) | shared | In development | — | [reference](docs/reference/launcher.md#playthroughs-on-the-play-page) |
 | <a id="different-episodes"></a>Different episodes told in the game | shared | In development | — | [record](docs/VERIFICATION.md#different-episodes-are-told-in-the-game) |
 | <a id="host-save-handoff"></a>The guest starts from the host's save (launcher) | shared | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-guest-starts-from-the-hosts-save) |

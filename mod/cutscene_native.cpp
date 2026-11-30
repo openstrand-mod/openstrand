@@ -69,9 +69,11 @@ bool sync(const discovery::Sampler& s,const State& state,bool needed,Request ask
     if(bad)return false;
     // Bounded native UUID map, not a memory scan. A stale copied table is accepted only for its exact live object.
     uint64_t a=0;uint32_t n=0;
-    if(!state.ui.menuKnown||!read(state.ui.layers+0x58,&a,8)||!read(state.ui.layers+0x64,&n,4)||n>MaxTags||(!a&&n)){fail();return false;}
+    // A menu that is being built or taken down reads as unknown for a moment: not yet, never broken for good.
+    if(!state.ui.menuKnown||!read(state.ui.layers+0x58,&a,8)||!read(state.ui.layers+0x64,&n,4))return false;
+    if(n>MaxTags||(!a&&n)){fail();return false;}
     uint64_t d=0,m=0;std::vector<uint64_t> buckets(size_t(n)*4);
-    if(n&&!read(a,buckets.data(),buckets.size()*8)){fail();return false;}
+    if(n&&!read(a,buckets.data(),buckets.size()*8))return false;
     for(size_t i=0;i<buckets.size();i+=4){if(!uint32_t(buckets[i]))continue;auto p=buckets[i+3],vt=ptr(p);
         if(vt==s.base+DemoFunctionClass||(p==demo.object()&&vt==demo.copy())){if(d&&d!=p){fail();return false;}d=p;}
         if(vt==s.base+MovieFunctionClass||(p==movie.object()&&vt==movie.copy())){if(m&&m!=p){fail();return false;}m=p;}}

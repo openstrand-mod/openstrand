@@ -47,7 +47,8 @@ namespace mod_runtime {
         if(cutvoteBypass){cutvoteStep.allowLocalSkip=true;cutvoteStep.skip=false;cutvoteStep.hud.clear();}
         bool needed=scene.active&&scene.skippable&&settings.rule!=Rule::Each&&!cutvoteStep.allowLocalSkip&&!cutvoteBypass;
         if(!intercept){
-            if(!native::sync(*sampler,state,needed,[this]{return cutvoteRequest();},[this]{cutvoteCast();})&&needed){
+            // Not installed yet (no menu to intercept, so nothing to skip with either) is no failure: the next callback tries again.
+            if(!native::sync(*sampler,state,needed,[this]{return cutvoteRequest();},[this]{cutvoteCast();})&&needed&&!native::healthy()){
                 cutvoteBypass=true;cutvoteStep.allowLocalSkip=true;
                 cutvoteStep.skip=false;cutvoteStep.say.clear();cutvoteStep.hud.clear();
                 cutvote.leave(scene.id,Why::Ended,now);

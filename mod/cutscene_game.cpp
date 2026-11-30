@@ -53,7 +53,14 @@ Scene Identify::sample(const State& s){
     out.loading=!s.ui.flagsKnown||bool(flags&ui::LoadingMask);
     out.choice=s.ui.menuKnown&&s.ui.page&&s.ui.pageId==6;
     const auto scene=s.ui.flags&(ui::bit(18)|ui::bit(19)|ui::bit(20)|ui::bit(6));
-    out.active=s.ui.flagsKnown&&scene&&!out.loading;
+    // The terminal, the cuff links and the results set the Cutscene bit too (live, two games): a screen the player works in is no scene.
+    // The hand-in animation at the terminal has no page and no screen flag of its own, and is one.
+    bool screen=flags&(ui::bit(5)|ui::bit(11));
+    if(s.ui.menuKnown&&s.ui.page&&s.ui.pageId!=2&&s.ui.pageId!=4&&s.ui.pageId!=5&&s.ui.pageId!=6)screen=true;
+#ifdef MUTANT_CUTGAME_SCREEN
+    screen=false;
+#endif
+    out.active=s.ui.flagsKnown&&scene&&!out.loading&&!screen;
     out.kind=(scene&ui::bit(18))?Kind::Movie:(scene&ui::bit(20))?Kind::Acting:Kind::Realtime;
     out.pageReady=s.ui.menuKnown&&s.ui.page&&(s.ui.pageId==2||(s.ui.pageId==5&&s.fast.bits&&(*s.fast.bits&1)));
 #ifdef MUTANT_CUTGAME_PAGE
@@ -136,7 +143,12 @@ bool MenuHook::request(const Memory& m,uint64_t skip,uint64_t klass,bool allow,b
     allow=false;held=false;
 #endif
     if(!(bits&2)||allow||held)return true;
-    uint8_t cleared=uint8_t(bits&~2u);
+    // The request goes (bit 1), and the pause page with it (bit 0: what the game's own Continue clears): the vote is cast, the player
+    // sees the scene go on instead of a page that does nothing.
+    uint8_t cleared=uint8_t(bits&~3u);
+#ifdef MUTANT_CUTGAME_CONTINUE
+    cleared=uint8_t(bits&~2u);
+#endif
 #ifdef MUTANT_CUTGAME_BITS
     cleared=0;
 #endif

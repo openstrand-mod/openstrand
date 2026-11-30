@@ -36,6 +36,12 @@ void identity(){
     Identify g;auto sg=g.sample(rt);Sequence seq;seq.playing=1;seq.resource.known=true;seq.resource.uuid[0]=2;rt.sequences={seq};
     auto sr=g.sample(rt);assert(sr.source==IdSource::StorySegment&&sr.id!=sg.id&&sr.occurrence!=sg.occurrence);
     auto acting=scene(mod::ui::bit(20));assert(g.sample(acting).kind==Kind::Acting);
+    // The terminal's own screens carry the Cutscene bit (live, two games): no scene. The hand-in animation (no page) and the pause page are.
+    for(int page:{0,1,3,7,8,10,13})  {auto menu=scene(mod::ui::bit(6)|mod::ui::bit(0));menu.ui.menuKnown=true;menu.ui.page=1;menu.ui.pageId=page;Identify h;assert(!h.sample(menu).active);}
+    for(unsigned bit:{5u,11u}){Identify h;assert(!h.sample(scene(mod::ui::bit(6)|mod::ui::bit(0)|mod::ui::bit(bit))).active);}
+    {Identify h;assert(h.sample(scene(mod::ui::bit(6)|mod::ui::bit(0))).active);}
+    {Identify h;auto paused=scene(mod::ui::bit(6)|mod::ui::bit(0)|mod::ui::bit(28));paused.ui.menuKnown=true;paused.ui.page=1;paused.ui.pageId=2;assert(h.sample(paused).active);}
+    {Identify h;auto unknown=scene(mod::ui::bit(6)|mod::ui::bit(0));unknown.ui.menuKnown=true;unknown.ui.page=0;assert(h.sample(unknown).active);}
     assert(!g.sample(scene(mod::ui::bit(18))).active); // unknown movie UUID never becomes a fallback movie
     movie.ui.menuKnown=true;movie.ui.page=1;movie.ui.pageId=5;movie.fast.bits=0;assert(!g.sample(movie).pageReady);
     movie.fast.bits=1;assert(g.sample(movie).pageReady);
@@ -59,7 +65,7 @@ void hooks(){
     assert(h.original(14)==0x900e&&h.original(1)==0x9001&&h.original(2)==0x9002);
     auto writes=f.writes;assert(install(obj)&&f.writes==writes);
     unsigned votes=0;assert(h.request(mem,skip,klass,false,false,[&]{++votes;}));
-    assert(votes==1&&f.get<uint8_t>(skip+0x20)==0xb5); // preserve bit 0 and every unrelated bit
+    assert(votes==1&&f.get<uint8_t>(skip+0x20)==0xb4); // the request and the pause page go, every unrelated bit stays
     f.put(skip+0x20,uint8_t(0xb7));assert(h.request(mem,skip,klass,true,false,[&]{++votes;}));assert(votes==1&&f.get<uint8_t>(skip+0x20)==0xb7);
     assert(h.request(mem,skip,klass,false,true,[&]{++votes;}));assert(votes==1&&f.get<uint8_t>(skip+0x20)==0xb7);
     unsigned reentered=0;assert(h.request(mem,skip,klass,false,false,[&]{++votes;f.put(skip+0x20,uint8_t(2));
