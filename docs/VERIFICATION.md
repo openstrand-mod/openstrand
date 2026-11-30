@@ -938,6 +938,17 @@ A tester's report (v0.2.1, new game, after the first mission): past Resume Game,
 
 Live (2026-11-30, one copy with a stand-in partner, ep1 save at the first mission's completion): on the previous build the route (cutscenes skipped, private room, lift) crashed with the tester's stack, the body having been made during the private room's event. On this build the body was made about 3 s after the event ended, in the porter's clothes, shown at the top of the lift; the game ran 90 s more, stopped cleanly, saves unchanged. Not checked: two real players on this route.
 
+<a id="the-first-story-orders-with-three-games"></a>
+### The first story orders with three games (2026-11-30, live)
+
+Group play, two or three copies on one PC on one loopback server, started from saves, cutscenes skipped, the porters moved between places by a lab command, deliveries made at the game's own terminals and markers.
+
+Private room after Order No. 1: on the previous main build two of three games crashed ~2 s after the scene (three games; the other players' bodies made during it, `OwnBody::tick` called without the event from `others.cpp`); on the fixed build all three ran on and showed both others (one run). Delivery of Order No. 2: the previous build crashed all three games; a build with only the boots taken off crashed two of three; with the bodies away during events all three passed (others' gear off). With `others_gear` on (the launcher's setting) both games of a pair stayed on a black screen, also on the previous build; with the backpack copy left out they passed, and with the porter's backpack reference and two inventory names restored after a copy (`BackpackRestore`) two pairs and three games together passed. The three games then went on: the body carried and cremated at the incinerator (Order No. 3), three simultaneous voidouts at the BTs outside and the repatriations, the return scene and the private room after it, Order No. 3 completed in all three, about an hour, no crash record. Order No. 1 delivered at its terminal through the private room: two games, on a build without backpack copies.
+
+Two-player link: the same delivery with two games and the partner's gear: gear and body off when the event started, made again about 3 s after it, both games in play 100 s later, no fault record (one run; the previous build was not run on the link here).
+
+Cause of the delivery crash: the game re-dresses the porter and its own double and unloads the old outfit; bodies the mod made are not told. That this unload is exactly what faulted is inferred (the fault is in a worker drawing a freed part), not read from the crash. Not checked: a new game from the opening, the journeys between places, anything after Order No. 3, three games on separate PCs, the cost of making the bodies again after every event.
+
 <a id="a-partner-body-that-cannot-be-dressed"></a>
 ### A partner body that cannot be dressed (2026-11-15, game-free tests only)
 

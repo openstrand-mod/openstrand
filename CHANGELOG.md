@@ -3,6 +3,33 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## v0.2.3 (2026-11-30, alpha)
+
+Changes since `v0.2.2`. Release notes: [docs/releases/v0.2.3.md](docs/releases/v0.2.3.md).
+
+### Fixed
+
+- **Group play crashed as the private room after Order No. 1 ended**: the v0.2.2 fix did not cover the other players'
+  bodies ([record](docs/VERIFICATION.md#the-first-story-orders-with-three-games)).
+- **Every game near crashed at the end of Order No. 2's delivery**: the other players' bodies kept an outfit the story
+  had replaced. Bodies (and the partner's in the two-player link) leave while a cutscene or game event is on and are
+  made again about 5 s after it ([record](docs/VERIFICATION.md#the-first-story-orders-with-three-games)).
+- **Black screen after Order No. 2's delivery** with the other players' gear shown: a backpack copy replaced the
+  player's own backpack in the game's records
+  ([record](docs/VERIFICATION.md#the-first-story-orders-with-three-games)).
+- Boots, gear, floating carriers and shared enemies use no game object that a load or an event has replaced; a busy
+  command file no longer ends the game (game-free tests).
+
+### In development (not yet tried in the game)
+
+- Non-English Windows user names and game folders; OBS, Streamlabs, RivaTuner and Medal overlays allowed; server ports
+  1024 to 65435; several arbitrary limits removed.
+
+### Known issues
+
+- Other players' bodies disappear for a few seconds around cutscenes and terminal visits.
+- The BB on another player's body floats outside its pod.
+
 ## v0.2.2 (2026-11-30, alpha)
 
 Changes since `v0.2.1`. Release notes: [docs/releases/v0.2.2.md](docs/releases/v0.2.2.md).
