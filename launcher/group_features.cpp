@@ -1,5 +1,6 @@
 #include "group_features.h"
 #include "core.h"
+#include "strand.h"
 
 namespace launcher {
 std::string groupFeaturesConfig(const Session& s) {
@@ -41,6 +42,69 @@ std::string groupFeaturesConfig(const Session& s) {
 #endif
         }
     }
+#endif
+    return json;
+}
+
+namespace {
+unsigned metres(const std::string& v,unsigned fallback){
+    if(v.empty()||v.size()>5||v.find_first_not_of("0123456789")!=std::string::npos)return fallback;
+    auto n=unsigned(std::stoul(v));return n>BodyMetresMax?fallback:n;
+}
+}
+GroupChoices groupChoicesFromIni(const std::string& ini) {
+    GroupChoices c;
+    auto flag=[&](const char* key){return strand::iniGet(ini,"launcher",key)=="1";};
+    c.storyCases=flag("share_story_cases");
+    auto last=strand::iniGet(ini,"launcher","story_last_case"),delivered=strand::iniGet(ini,"launcher","story_delivered_cargo");
+    if(last=="always")c.storyLast=last;
+    if(delivered=="keep")c.storyDelivered=delivered;
+    c.spectate=flag("spectate");c.storyBosses=flag("group_bosses");c.hostFights=flag("host_fights");c.joinFights=flag("join_fights");
+    c.enemyPositions=flag("group_enemy_positions");
+    c.bodyDetail=metres(strand::iniGet(ini,"launcher","body_detail_metres"),c.bodyDetail);
+    c.bodyHide=metres(strand::iniGet(ini,"launcher","body_hide_metres"),c.bodyHide);
+    return c;
+}
+std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupChoices& c) {
+    auto b=[](bool v){return std::string(v?"1":"0");};
+    return {{"share_story_cases",b(c.storyCases)},{"story_last_case",c.storyLast},{"story_delivered_cargo",c.storyDelivered},
+            {"spectate",b(c.spectate)},{"group_bosses",b(c.storyBosses)},{"host_fights",b(c.hostFights)},{"join_fights",b(c.joinFights)},
+            {"group_enemy_positions",b(c.enemyPositions)},
+            {"body_detail_metres",std::to_string(c.bodyDetail)},{"body_hide_metres",std::to_string(c.bodyHide)}};
+}
+std::string groupChoicesConfig(const Session& s) {
+    if(s.group==Group::None)return {};
+    const auto& c=s.choices;
+    std::string json;
+    // group_orders (and group_enemies) are written with the server's notice token: without it a choice that needs them
+    // is left out. Other players drawn (`others`) is 0 when the player chose to draw none.
+    bool token=!s.noticeToken.empty(),others=s.othersDrawn>0;
+#ifndef MUTANT_CHOICES_STORY_CASES
+    if(c.storyCases&&token) {
+        json+=",\"share_story_cases\":true";
+#ifndef MUTANT_CHOICES_STORY_OPTIONS
+        json+=",\"story_last_case\":\""+std::string(c.storyLast=="always"?"always":"delivered")+"\"";
+        json+=",\"story_delivered_cargo\":\""+std::string(c.storyDelivered=="keep"?"keep":"remove")+"\"";
+#endif
+    }
+#endif
+#ifndef MUTANT_CHOICES_NEEDS
+    if(c.spectate&&others)json+=",\"spectate\":true";
+    if(c.storyBosses&&others)json+=",\"group_bosses\":true";
+    if(c.enemyPositions&&others&&token)json+=",\"group_enemy_positions\":true";
+#else
+    if(c.spectate)json+=",\"spectate\":true";
+    if(c.storyBosses)json+=",\"group_bosses\":true";
+    if(c.enemyPositions)json+=",\"group_enemy_positions\":true";
+#endif
+    if(c.hostFights)json+=",\"host_fights\":true";
+    if(c.joinFights)json+=",\"join_fights\":true";
+#ifndef MUTANT_CHOICES_BODY_DEFAULT
+    GroupChoices dflt;
+    if(c.bodyDetail!=dflt.bodyDetail&&c.bodyDetail<=BodyMetresMax)json+=",\"body_detail_metres\":"+std::to_string(c.bodyDetail);
+    if(c.bodyHide!=dflt.bodyHide&&c.bodyHide<=BodyMetresMax)json+=",\"body_hide_metres\":"+std::to_string(c.bodyHide);
+#else
+    json+=",\"body_detail_metres\":"+std::to_string(c.bodyDetail)+",\"body_hide_metres\":"+std::to_string(c.bodyHide);
 #endif
     return json;
 }
