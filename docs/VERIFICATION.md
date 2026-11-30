@@ -555,6 +555,19 @@ Static (2026-11-20, `mod/game_offsets.md`, "Ziplines: how the game links them"):
 
 Built and tested without a game (2026-11-20; [Orders taken together in group play](reference/features/group-orders.md), [Orders taken together](reference/server-api.md#world-events)): a standard order one player takes at a terminal starts a party; the games of the players standing within 30 m of him within two minutes take it on too with the game's own start request; a unit any of them hands in is marked delivered in the others' games, a success completes it there, the leader's give-up gives it up there, a member's give-up leaves alone. The server keeps one entry per order and party for a day and lets only the leader start or give up his party. Game-free tests, 9 decision mutants, 3 server mutants, a config mutant. The launcher writes it with the notice token (`launcher/core.cpp`); not run in a game
 
+<a id="cutscenes-together"></a>
+### Cutscenes together, with a vote to skip (`cutscene_skip`)
+
+**2026-12-01, live, order 1's hand-in through the private room.** One game: the mod's skip ended every scene of the chain, two
+movies included, with no key pressed. Two games on one PC, server rule `cutscene_skip=all`: every scene had the same id in both
+games (movies their resource id, real-time scenes the fallback of the last changed order and the scene's place in the chain).
+A skip press was counted as a vote and the scene played on for 18 s while the other game was not affected; when the other
+player pressed skip, both left within 14 s of that press (the mod's line: `skipped by vote: 2 of 2`), later scenes and a movie
+the same; hold to skip (F10, 3.5 s) let one player leave alone and the other stayed. Both then finished the order and started
+order 2. No crash. Two faults found on the way are fixed: the terminal's menus were taken for scenes, and a menu being rebuilt
+switched the vote off for that scene. The mod's work in the pause menu ran in scripted runs of one order. Unknown: more than two players, `majority`,
+`host` and `each` in a real game, a controller, a real network, a late joiner, other orders, credits and episode ends.
+
 ### Shared story cases
 
 **2026-11-30, game-free.** `make -C mod storycases-test storycases-config-test` and

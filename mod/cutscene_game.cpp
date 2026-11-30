@@ -143,7 +143,12 @@ bool MenuHook::request(const Memory& m,uint64_t skip,uint64_t klass,bool allow,b
     allow=false;held=false;
 #endif
     if(!(bits&2)||allow||held)return true;
-    uint8_t cleared=uint8_t(bits&~2u);
+    // The request goes (bit 1), and the pause page with it (bit 0: what the game's own Continue clears): the vote is cast, the player
+    // sees the scene go on instead of a page that does nothing.
+    uint8_t cleared=uint8_t(bits&~3u);
+#ifdef MUTANT_CUTGAME_CONTINUE
+    cleared=uint8_t(bits&~2u);
+#endif
 #ifdef MUTANT_CUTGAME_BITS
     cleared=0;
 #endif

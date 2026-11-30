@@ -189,10 +189,11 @@ variant = ["shared", "side-by-side"]
 area = "story"
 keys = ["cutscene_skip", "cutscene_vote_seconds", "cutscene_together"]
 rules = ["cutscene_skip"]
-status = "In development"
-record = "docs/reference/features/cutscene-vote.md"
+status = "Experimental"
+verified = "2026-12-01"
+record = "docs/VERIFICATION.md#cutscenes-together"
 next = "live-test"
-task = "Validate the game adapter with two players: UUID and story-segment matching, menu interception, native skip, and F10 held for 3 s to skip alone. A universal real-time sequence root remains unknown."
+task = "Run the vote with three players and over a real network, with majority, host and each, on orders other than order 1, with a controller and a late joiner."
 test = "Setup: two players on one group server whose rule `cutscene_skip` is `majority`, both in the same cutscene. Do: one presses skip; then the other presses skip; in a second cutscene hold skip for 3 s. Expect: the cutscene goes on after the first press, ends for both after the second, and ends for the one who holds skip alone."
 needs = "two-pcs"
 

@@ -65,7 +65,7 @@ void hooks(){
     assert(h.original(14)==0x900e&&h.original(1)==0x9001&&h.original(2)==0x9002);
     auto writes=f.writes;assert(install(obj)&&f.writes==writes);
     unsigned votes=0;assert(h.request(mem,skip,klass,false,false,[&]{++votes;}));
-    assert(votes==1&&f.get<uint8_t>(skip+0x20)==0xb5); // preserve bit 0 and every unrelated bit
+    assert(votes==1&&f.get<uint8_t>(skip+0x20)==0xb4); // the request and the pause page go, every unrelated bit stays
     f.put(skip+0x20,uint8_t(0xb7));assert(h.request(mem,skip,klass,true,false,[&]{++votes;}));assert(votes==1&&f.get<uint8_t>(skip+0x20)==0xb7);
     assert(h.request(mem,skip,klass,false,true,[&]{++votes;}));assert(votes==1&&f.get<uint8_t>(skip+0x20)==0xb7);
     unsigned reentered=0;assert(h.request(mem,skip,klass,false,false,[&]{++votes;f.put(skip+0x20,uint8_t(2));
