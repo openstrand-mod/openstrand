@@ -20,6 +20,10 @@ Changes since `v0.2.2`. Release notes: [docs/releases/v0.2.3.md](docs/releases/v
 - Boots, gear, floating carriers and shared enemies use no game object that a load or an event has replaced; a busy
   command file no longer ends the game (game-free tests).
 
+### Added
+
+- Four test saves in Episode 1: Order No. 2, the start of Order No. 3, after its cremation, and Order No. 3 completed.
+
 ### In development (not yet tried in the game)
 
 - Non-English Windows user names and game folders; OBS, Streamlabs, RivaTuner and Medal overlays allowed; server ports
