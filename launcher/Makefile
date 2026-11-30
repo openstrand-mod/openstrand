@@ -15,6 +15,8 @@ SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.c
 HEADERS = theme.h theme_win.h padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h launch_win.h firewall_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h vendor/coop_discover.h vendor/coop_discover_win.h
 SRC += storysave.cpp
 HEADERS += storysave.h ../world/storysave_format.h
+SRC += playthroughs.cpp
+HEADERS += playthroughs.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
 all: build/openstrand.exe build/net-fixture.exe build/discover-win-test.exe
@@ -219,3 +221,15 @@ options-text-test: build/options-text-test
 	python3 -B ../mod/mutants.py --sources "$(OPTIONS_TEST_SRC)" --prefix build/mutant-options- OPTIONS_TABLE_SHORT OPTIONS_NO_STATUS OPTIONS_NO_WHO OPTIONS_NO_WHEN OPTIONS_EMPTY_TEXT OPTIONS_JARGON OPTIONS_LONG OPTIONS_MISSING_INI OPTIONS_MISSING_CONTROL OPTIONS_STORY_STATUS OPTIONS_STORY_WHO OPTIONS_STORY_HOST OPTIONS_CUTSCENE_STATUS --args "main.cpp" && echo KILLED 13 launcher option text mutants
 test: options-text-test
 .PHONY: options-text-test
+
+# Playthroughs (playthroughs.h, ../docs/reference/launcher.md "Playthroughs"): the save sets of each story, switched
+# under a journal, in a temporary tree with a file system that fails at every operation. Links only the save code.
+PLAYTHROUGHS_TEST_SRC = playthroughs_test.cpp playthroughs.cpp saves.cpp
+PLAYTHROUGHS_MUTANTS = PT_COPY_VERIFY PT_DECIDE_SILENT PT_DECIDE_UNKNOWN PT_DELETE_ACTIVE PT_DELETE_REMOVE PT_GAME_RUNNING PT_HISTORY_EMPTY PT_ID_PATH PT_ID_VALID PT_INDEX_LOST PT_INDEX_NEWER PT_JOIN_LEFTOVER PT_JOURNAL_PATH PT_LINKED PT_LINKED_PARENT PT_MIGRATE_MOVES PT_NO_PROGRESS PT_OVERWRITE PT_PLAYTIME_LOOSE PT_PROFILE_MOVED PT_PRUNE_ALL PT_PRUNE_NONE PT_ROLLBACK_SKIP PT_TAKE_HISTORY PT_TAKE_IDEMPOTENT PT_TAKE_RESIGN PT_TAKE_VALIDATE PT_UNDO_LOSS PT_UNDO_NOOP PT_UNKNOWN_FIELDS
+build/playthroughs-test: $(PLAYTHROUGHS_TEST_SRC) playthroughs.h saves.h saves_vectors.h ../world/json.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(PLAYTHROUGHS_TEST_SRC) -o $@
+playthroughs-test: build/playthroughs-test
+	./build/playthroughs-test
+	python3 -B ../mod/mutants.py --sources "$(PLAYTHROUGHS_TEST_SRC)" --prefix build/mutant-playthroughs- $(PLAYTHROUGHS_MUTANTS) && echo KILLED 30 launcher playthroughs mutants
+test: playthroughs-test
+.PHONY: playthroughs-test

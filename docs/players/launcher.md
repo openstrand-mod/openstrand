@@ -11,6 +11,7 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 - [Managing your strand and who you see](#managing-your-strand-and-who-you-see)
 - [Hosting a group server](#hosting-a-group-server)
 - [Two-player lobby and solo play](#two-player-lobby-and-solo-play)
+- [Playthroughs](#playthroughs)
 - [Challenges and collections](#challenges-and-collections)
 - [Jobs](#jobs)
 - [Settings](#settings)
@@ -150,6 +151,14 @@ server when playing with people you do not know.
     keep your own co-op save.
 - **Play solo:** starts the game with isolated co-op saves and nobody else. Ordinary Steam launches outside the
   launcher keep OpenStrand off and use your ordinary saves.
+
+## Playthroughs
+
+In development: the launcher window does not show playthroughs yet.
+
+Each story you play gets its own set of saves. You choose which one the game starts with. Switching moves whole save
+folders; nothing is deleted or overwritten. A save the launcher replaces (for example by the host's save) is kept in
+that playthrough's history and can be put back. Close the game before switching.
 
 ## Challenges and collections
 

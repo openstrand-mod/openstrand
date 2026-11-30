@@ -16,6 +16,7 @@ records, see [docs/verification/launcher-proxy.md](../verification/launcher-prox
 - [Setup integration](#setup-integration)
 - [Steam launch, launcher ticket and data layout](#steam-launch-launcher-ticket-and-data-layout)
 - [Test saves pack format and CLI](#test-saves-pack-format-and-cli)
+- [Playthroughs](#playthroughs)
 - [Game-free tests and mutants](#game-free-tests-and-mutants)
 - [Live check procedure](#live-check-procedure)
 - [Remaining standard work](#remaining-standard-work)
@@ -403,6 +404,65 @@ package to `%LOCALAPPDATA%\OpenStrand\app\`. Release version comes from `VERSION
 Exit codes: `0` done, `1` failed (unknown ID, no Steam account, unwritable save folder), `3` pack missing or damaged,
 `4` game running.
 
+## Playthroughs
+
+Status: In development. `launcher/playthroughs.h` and `playthroughs.cpp` hold the portable, game-free core; no window
+calls it yet. Each story a player plays has its own set of save folders. One playthrough is active: its checkpoint
+folders are the ones the game sees under `redirect-data`. The others are stored beside it.
+
+### Layout on disk
+
+```text
+<data>\redirect-data\local\...\DeathStrandingDC\<account>\<checkpoint folder>   the active playthrough
+<data>\playthroughs\index.json                    the list, the active id (format 1)
+<data>\playthroughs\journal.json                  present only while a change is under way
+<data>\playthroughs\<id>\saves\<account>\...      a stored playthrough
+<data>\playthroughs\<id>\history\<time>\          replaced sets: entry.json and <account>\<checkpoint folder>
+<data>\playthroughs\<id>\staging\                 a new save before it moves into place
+<data>\playthroughs\trash\<id>-<time>\            a deleted playthrough
+<data>\playthroughs\kept\                         originals left after a copy replaced a locked move
+```
+
+- Ids are `p-` and 12 lowercase hex digits, made by the launcher, never from a name. Names are display text only.
+- Only checkpoint folders (`autosaveN`, `manualsaveN`, `quicksaveN`) of numeric account folders move. Profiles, other
+  files and other accounts' folders stay where they are.
+- `index.json` keeps fields it does not know. A file that is damaged, names an unsafe id, or has a newer `format`
+  than this version leaves everything in place: `Store::error()` is set and every change is refused. A missing index
+  next to playthrough folders or a journal is refused the same way.
+- First run: the saves that are there become "My co-op story". Nothing moves; only `index.json` is written.
+
+### Journal and recovery
+
+A change that moves folders (switch, take a host save, undo, delete) writes `journal.json` first: the list of
+renames, the number done, the new active id and the index fields to set. After every rename the count is rewritten.
+Starting the launcher (`Store::open`) finishes an interrupted journal, or undoes it when it cannot be finished, and
+never deletes a save. A journal that is damaged, names a path outside `redirect-data` or `playthroughs`, or is found
+while the game runs leaves everything as it is and refuses changes.
+
+- A rename is never done over an existing path. When a folder cannot be renamed (a scanner holds a file), it is copied
+  beside its target, compared byte for byte, renamed into place, and the original moves to `kept\`.
+- A failed change rolls back every rename it did. When even that fails, changes stay refused until the next start.
+- Linked folders are refused: a link (junction, symbolic link) or a hard-linked checkpoint file anywhere from the data
+  folder down to a save set stops the change.
+- The game running refuses a switch, a take into the active playthrough and an undo of it.
+
+### Taking the host's save
+
+`takeHostSave` makes the host's checkpoint the only save of that account in the playthrough, re-signed for the
+account. The replaced checkpoint folders go to `history\<time>\`; the new file is written to `staging\` first.
+The same file taken again, and not played on since, changes nothing. `undo` puts back the set the last take replaced
+and keeps the set it replaces in history.
+
+### Limits
+
+- History keeps 10 entries per playthrough. Pruning removes only an entry that was a copy of a host save nobody
+  played on (its checksum is the one stored when it was taken); a player's own set is never pruned.
+- Host saves over 16 MB, profiles and files that are not checkpoints are refused.
+- "Further ahead" is the play time at the end of the save title (`H:MM:SS`); a save without it cannot be compared and
+  the player is asked.
+- Not covered by tests: real Windows file locks and real Steam accounts. The tests use a file system that fails at every
+  operation and a refused rename.
+
 ## Game-free tests and mutants
 
 What each suite checks, and every mutant with what it breaks: [Launcher
@@ -415,7 +475,7 @@ make all                # mod, both proxies, launcher and Windows fixtures
 
 - **Unit, fuzz and socket suites:** `core_test.cpp` (config round trip, group/strand/keys/notice-token/owner/test-mode/
   quick-chat/colour/new-group-features checks against `mod::parseConfig`), `install_test.cpp`, `saves_test.cpp`
-  (`saves_vectors.h`), `testsaves_test.cpp` + `test_testsaves.py`, `challenges_test.cpp` (3 mutants), `invite-test`
+  (`saves_vectors.h`), `testsaves_test.cpp` + `test_testsaves.py`, `playthroughs_test.cpp` (`make -C launcher playthroughs-test`, 30 `PT_*` mutants), `challenges_test.cpp` (3 mutants), `invite-test`
   (20,000 fuzz rounds), `discover-test` (10,000 fuzz rounds), `test_group.py` (real `openstrand-server` + `coop-swarm` with
   `identity=none`), `test_identity.py` (real `openstrand-server` with `identity=keys`), `test_owner.py`,
   `test_collections.py` (mutant `LAUNCHER_COLLECTION_UNCHECKED`), `voice-test` (see [voice.md](voice.md)).
