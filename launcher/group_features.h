@@ -16,10 +16,13 @@ struct GroupChoices {
     bool storyCases=false;                    // share_story_cases: split the cases of a story order already under way
     std::string storyLast="delivered";        // story_last_case: delivered (wait for the holder) | always
     std::string storyDelivered="remove";      // story_delivered_cargo: remove | keep
+    std::string cutsceneSkip="each";          // cutscene_skip: each | majority | all | host
+    unsigned cutsceneVote=60;                 // cutscene_vote_seconds, 10..120
+    bool cutsceneTogether=false;              // cutscene_together: the optional wait for the players near
     bool spectate=false,storyBosses=false,hostFights=false,joinFights=false,enemyPositions=false;
     unsigned bodyDetail=30,bodyHide=0;        // body_detail_metres, body_hide_metres (0: never); the mod's defaults
 };
-inline constexpr unsigned BodyMetresMax=10000;
+inline constexpr unsigned BodyMetresMax=10000,CutsceneVoteMin=10,CutsceneVoteMax=120;
 // launcher.ini [launcher]: a value that is missing or not valid is the default.
 GroupChoices groupChoicesFromIni(const std::string& ini);
 std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupChoices&);

@@ -83,8 +83,9 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,Invite,Copy,Leave,Ready,BackUp,OpenSaves,GamePath,Port,Lan,Tailscale,Privacy,Protocol,Guide,Home,Diagnose,World,HostSave,Import,Remove,GroupHost,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,TestModeBox,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,StoryCases=300,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,FightsHost,FightsJoin,EnemyPos,BodyDetail,BodyHide};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,StoryCases=300,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,FightsHost,FightsJoin,EnemyPos,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,CutsceneTogether};
 const char* PolicyNames[]={"friends","solo","public"};
+const char* CutsceneRules[]={"each","majority","all","host"};   // the order of the choices of CutsceneSkip
 HWND child(int id){return GetDlgItem(window,id);}
 std::wstring text(HWND h){int n=GetWindowTextLengthW(h);std::wstring s(n+1,0);GetWindowTextW(h,s.data(),n+1);s.resize(n);return s;}
 std::wstring text_(HWND h){return text(h);}   // where a local `text` hides the one above
@@ -95,7 +96,7 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // content area; place() scales to the window's DPI, moves a page that is taller than the window up by its scroll
 // position and keeps each field inside the frame the window paints for it (theme_win.h). Controls are created by
 // control(page,id,...) and shown by render().
-enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers};
+enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes};
 int scrollY[Pages]={},contentBottom=0,viewportH=0,contentTop=0,logicalW=0,logicalH=0,maxScroll=0;
 std::vector<int> headingIds;                  // static headings: a hairline runs from the text to the right edge (paintRules)
 std::wstring helpTexts[Pages];                // what the help strip shows on each page (helpFor, setHelpText)
@@ -1386,11 +1387,15 @@ void layoutGroup(int W){
     h=wrapH(263,W);place(263,X0,y,W,h);y+=h+6;
     int ids[]={QuickChatBox,Spectate,StoryBosses,EnemyPos,FightsHost,FightsJoin};
     for(int i=0;i<6;i+=2){int a=optionH(ids[i],half),b=optionH(ids[i+1],half),r=std::max(a,b);place(ids[i],X0,y,half,r);place(ids[i+1],X0+half+16,y,half,r);y+=r+4;}
+    y+=14;place(HCutscenes,X0,y,W,26);y+=34;
+    h=wrapH(268,W);place(268,X0,y,W,h);y+=h+6;
+    y+=settingsRow(269,CutsceneSkip,y,col,W-col,W);y+=settingsRow(270,CutsceneVote,y,col,100,W);
+    h=optionH(CutsceneTogether,W);place(CutsceneTogether,X0,y,W,h);y+=h+4;
     y+=14;place(HOthers,X0,y,W,26);y+=34;
     h=wrapH(264,W);place(264,X0,y,W,h);y+=h+8;
     y+=settingsRow(265,BodyDetail,y,col,100,W);y+=settingsRow(266,BodyHide,y,col,100,W)+12;
     h=wrapH(267,W);place(267,X0,y,W,h);
-    bool edit=!net->lobby;for(int id:{StoryCases,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,EnemyPos,FightsHost,FightsJoin,BodyDetail,BodyHide})EnableWindow(child(id),edit);
+    bool edit=!net->lobby;for(int id:{StoryCases,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,EnemyPos,FightsHost,FightsJoin,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,CutsceneTogether})EnableWindow(child(id),edit);
 }
 void layoutAbout(int W){
     int y=0,half=(W-12)/2,third=(W-24)/3;
@@ -1828,6 +1833,9 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==Port&&event==EN_CHANGE){auto v=utf8(text(child(Port)));if(!v.empty()&&v.find_first_not_of("0123456789")==std::string::npos&&v.size()>=4&&v.size()<=5){auto p=std::stoul(v);if(p>=launcher::MinHostPort&&p<=launcher::MaxHostPort){port=unsigned(p);saveSettings();}}}
             if((id==StoryLast||id==StoryDelivered)&&event==CBN_SELCHANGE){bool second=SendMessageW(child(id),CB_GETCURSEL,0,0)==1;
                 if(id==StoryLast)groupChoices.storyLast=second?"always":"delivered";else groupChoices.storyDelivered=second?"keep":"remove";saveSettings();}
+            if(id==CutsceneSkip&&event==CBN_SELCHANGE){auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);if(i>=0&&i<4){groupChoices.cutsceneSkip=CutsceneRules[i];saveSettings();}}
+            if(id==CutsceneVote&&event==EN_CHANGE){auto v=utf8(text(child(id)));   // 10..120 seconds; anything else is not taken
+                if(!v.empty()&&v.size()<=3&&v.find_first_not_of("0123456789")==std::string::npos&&std::stoul(v)>=launcher::CutsceneVoteMin&&std::stoul(v)<=launcher::CutsceneVoteMax){groupChoices.cutsceneVote=unsigned(std::stoul(v));saveSettings();}}
             if((id==BodyDetail||id==BodyHide)&&event==EN_CHANGE){auto v=utf8(text(child(id)));   // 0..10000 metres; anything else is not taken
                 if(!v.empty()&&v.size()<=5&&v.find_first_not_of("0123456789")==std::string::npos&&std::stoul(v)<=launcher::BodyMetresMax){(id==BodyDetail?groupChoices.bodyDetail:groupChoices.bodyHide)=unsigned(std::stoul(v));saveSettings();}}
             if(id==GroupPolicy&&event==CBN_SELCHANGE){auto i=SendMessageW(child(GroupPolicy),CB_GETCURSEL,0,0);if(i>=0&&i<3){groupPolicy=PolicyNames[i];saveSettings();}}
@@ -1883,9 +1891,9 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==UpdateSkip&&updateOffer){updateSettings.skipped=updateOffer->tag;updateOffer.reset();updateNote="Skipped. You will be told about a newer version.";writeSettings();updateShow();}
                 if(id==UpdateAuto||id==UpdatePre){auto on=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;(id==UpdateAuto?updateSettings.check:updateSettings.prereleases)=on;if(id==UpdatePre)updateSettings.skipped.clear();saveSettings();}
                 if(id==Lan||id==Tailscale||id==Privacy||id==World||id==GroupHost||id==BuildReceived||id==TestModeBox||id==NewGroupFeatures||id==PublishJobs||id==PortMapBox){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==Lan)lan=checked;if(id==Tailscale)tailscale=checked;if(id==Privacy)privacy=checked;if(id==World)sharedWorld=checked;if(id==GroupHost)groupHost=checked;if(id==BuildReceived)buildReceived=checked;if(id==TestModeBox)testMode=checked;if(id==NewGroupFeatures)newGroupFeatures=checked;if(id==PublishJobs)publishJobs=checked;if(id==PortMapBox){portMapping=checked;if(!checked)stopPortMapping();}saveSettings();}
-                if(id==StoryCases||id==QuickChatBox||id==Spectate||id==StoryBosses||id==EnemyPos||id==FightsHost||id==FightsJoin){
+                if(id==StoryCases||id==QuickChatBox||id==Spectate||id==StoryBosses||id==EnemyPos||id==FightsHost||id==FightsJoin||id==CutsceneTogether){
                     auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;auto& g=groupChoices;
-                    bool* flag=id==StoryCases?&g.storyCases:id==QuickChatBox?&quickChat:id==Spectate?&g.spectate:id==StoryBosses?&g.storyBosses:id==EnemyPos?&g.enemyPositions:id==FightsHost?&g.hostFights:&g.joinFights;
+                    bool* flag=id==CutsceneTogether?&g.cutsceneTogether:id==StoryCases?&g.storyCases:id==QuickChatBox?&quickChat:id==Spectate?&g.spectate:id==StoryBosses?&g.storyBosses:id==EnemyPos?&g.enemyPositions:id==FightsHost?&g.hostFights:&g.joinFights;
                     *flag=checked;saveSettings();}
                 if(id==Protocol){registerHandler(executable);MessageBoxW(h,L"Invite links now open this launcher for your Windows account.",L"Invite links",MB_OK);}
                 if(id==OpenSaves){fs::create_directories(options.data/"redirect-data");ShellExecuteW(h,L"open",(options.data/"redirect-data").c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
@@ -2009,6 +2017,13 @@ void buildControls(){
     control(PageGroup,FightsJoin,L"BUTTON",L"Join fights others offer (experimental)",BS_AUTOCHECKBOX);
     for(auto kv:{std::pair<int,bool>{QuickChatBox,quickChat},{Spectate,groupChoices.spectate},{StoryBosses,groupChoices.storyBosses},{EnemyPos,groupChoices.enemyPositions},{FightsHost,groupChoices.hostFights},{FightsJoin,groupChoices.joinFights},{StoryCases,groupChoices.storyCases}})
         SendMessageW(child(kv.first),BM_SETCHECK,kv.second?BST_CHECKED:BST_UNCHECKED,0);
+    label(PageGroup,268,L"Players in the same cutscene can vote to skip it. Holding skip for 3 seconds always skips it for you alone. Not yet tried in a real game.");
+    label(PageGroup,269,L"Skipping a cutscene:");control(PageGroup,CutsceneSkip,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    for(auto name:{L"Everyone skips for himself",L"More than half must vote",L"Everyone must vote",L"The host decides"})SendMessageW(child(CutsceneSkip),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    {int at=0;for(int i=0;i<4;++i)if(groupChoices.cutsceneSkip==CutsceneRules[i])at=i;SendMessageW(child(CutsceneSkip),CB_SETCURSEL,at,0);}
+    label(PageGroup,270,L"Waiting for votes (10 to 120 s)");control(PageGroup,CutsceneVote,L"EDIT",std::to_wstring(groupChoices.cutsceneVote).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(CutsceneVote),EM_SETLIMITTEXT,3,0);
+    control(PageGroup,CutsceneTogether,L"BUTTON",L"Start cutscenes together (not yet tried in a real game)",BS_AUTOCHECKBOX);
+    SendMessageW(child(CutsceneTogether),BM_SETCHECK,groupChoices.cutsceneTogether?BST_CHECKED:BST_UNCHECKED,0);
     label(PageGroup,264,L"Other players' characters far away (saves frame rate; 0 means never)");
     label(PageGroup,265,L"Simplified beyond (m)");control(PageGroup,BodyDetail,L"EDIT",std::to_wstring(groupChoices.bodyDetail).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(BodyDetail),EM_SETLIMITTEXT,5,0);
     label(PageGroup,266,L"Hidden beyond (m)");control(PageGroup,BodyHide,L"EDIT",std::to_wstring(groupChoices.bodyHide).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(BodyHide),EM_SETLIMITTEXT,5,0);
@@ -2022,7 +2037,7 @@ void buildControls(){
     heading(PageChallenges,HMake,L"Make a challenge");heading(PageChallenges,HRun,L"Run a challenge");heading(PageChallenges,HRuns,L"Your runs");
     heading(PageJobs,HJobs,L"Community jobs");heading(PageJobs,HJobImport,L"Import and queue");
     heading(PageSettings,HGame,L"Game");heading(PageSettings,HGroup,L"Hosting and joining");heading(PageSettings,HVoice,L"Voice");heading(PageSettings,HLinks,L"Invite links");
-    heading(PageGroup,HStory,L"Story");heading(PageGroup,HTogether,L"Playing together");heading(PageGroup,HOthers,L"Other characters");
+    heading(PageGroup,HStory,L"Story");heading(PageGroup,HTogether,L"Playing together");heading(PageGroup,HCutscenes,L"Cutscenes");heading(PageGroup,HOthers,L"Other characters");
     for(int id:{260,263,264,267})dim(id);
     heading(PageAbout,HAbout,L"About");heading(PageAbout,HUpdates,L"Updates");heading(PageAbout,HHelp,L"Help and support");
     ui::kind(child(CoopRules),ui::Kind::Heading);headingIds.push_back(CoopRules);

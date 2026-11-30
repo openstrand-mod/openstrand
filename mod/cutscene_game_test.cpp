@@ -1,0 +1,104 @@
+#include "cutscene_game.h"
+#include <cassert>
+#include <cstring>
+#include <iostream>
+using namespace mod::cutscene;
+namespace {
+struct Fake {
+    std::map<uint64_t,uint8_t> bytes;bool refuse=false;unsigned writes=0;
+    template<class T> void put(uint64_t a,const T& v){auto p=reinterpret_cast<const uint8_t*>(&v);for(size_t i=0;i<sizeof v;++i)bytes[a+i]=p[i];}
+    template<class T> T get(uint64_t a){T v{};assert(read(a,&v,sizeof v));return v;}
+    bool read(uint64_t a,void* out,size_t n){auto p=static_cast<uint8_t*>(out);for(size_t i=0;i<n;++i){auto f=bytes.find(a+i);if(f==bytes.end())return false;p[i]=f->second;}return true;}
+    Memory memory(){return {[this](uint64_t a,void* o,size_t n){return read(a,o,n);},
+        [this](uint64_t a,const void* in,size_t n){if(refuse)return false;++writes;auto p=static_cast<const uint8_t*>(in);for(size_t i=0;i<n;++i)bytes[a+i]=p[i];return true;},
+        [](uint64_t a,size_t){return a>=0x9000&&a<0xa000;}};}
+    void table(uint64_t vt){put(vt-8,uint64_t(0x8888));for(unsigned i=0;i<MenuHook::Slots;++i)put(vt+i*8,uint64_t(0x9000+i));}
+};
+State scene(uint64_t flag=mod::ui::bit(6)){State s;s.ui.flagsKnown=true;s.ui.flags=flag;return s;}
+Scene playable(){Scene s;s.id=7;s.occurrence=9;s.active=s.skippable=true;return s;}
+void identity(){
+    Identify a,b;auto rt=scene();auto x=a.sample(rt),y=b.sample(rt);
+    assert(x.active&&x.source==IdSource::StorySegment&&x.id==y.id&&x.occurrence==y.occurrence);
+    assert((x.id&(1ull<<61))!=0);assert(a.sample(rt).id==x.id&&a.sample(rt).occurrence==x.occurrence);
+    auto movie=scene(mod::ui::bit(18));movie.requested.known=true;movie.requested.uuid[0]=5;
+    auto m=a.sample(movie);assert(m.source==IdSource::MovieUuid&&!(m.id&(1ull<<61))&&m.id!=x.id);
+    movie.requested.uuid[0]=6;auto next=a.sample(movie);assert(next.id!=m.id&&next.occurrence!=m.occurrence);
+    assert(next.occurrence==a.sample(movie).occurrence);
+    auto load=scene(mod::ui::bit(22));assert(!a.sample(load).active);auto reload=a.sample(movie);assert(reload.id==next.id&&reload.occurrence!=next.occurrence);
+    auto r1=b.sample(rt);b.sample(load);auto r2=b.sample(rt);assert(r1.id!=r2.id&&r1.occurrence!=r2.occurrence);
+    auto gameplay=scene(0);b.sample(gameplay);assert(b.sample(rt).id==x.id);
+    Identify c,d;mod::orders::Order o;o.id=10;o.state=1;o.detail=0;c.orders({o});d.orders({o});
+    o.state=4;c.orders({o});assert(c.sample(rt).id!=d.sample(rt).id);
+    Identify e,f;auto standard=o;standard.detail=2;e.orders({standard});standard.state=5;e.orders({standard});assert(e.sample(rt).id==f.sample(rt).id);
+    auto denied=rt;SkipPolicy p;p.behavior=2;denied.policies.push_back(p);assert(!a.sample(denied).skippable);
+    assert(!a.sample(scene(mod::ui::bit(6)|mod::ui::bit(52))).skippable);
+    auto choice=rt;choice.ui.menuKnown=true;choice.ui.page=1;choice.ui.pageId=6;assert(!a.sample(choice).skippable);
+    Identify g;auto sg=g.sample(rt);Sequence seq;seq.playing=1;seq.resource.known=true;seq.resource.uuid[0]=2;rt.sequences={seq};
+    auto sr=g.sample(rt);assert(sr.source==IdSource::StorySegment&&sr.id!=sg.id&&sr.occurrence!=sg.occurrence);
+    auto acting=scene(mod::ui::bit(20));assert(g.sample(acting).kind==Kind::Acting);
+    assert(!g.sample(scene(mod::ui::bit(18))).active); // unknown movie UUID never becomes a fallback movie
+    movie.ui.menuKnown=true;movie.ui.page=1;movie.ui.pageId=5;movie.fast.bits=0;assert(!g.sample(movie).pageReady);
+    movie.fast.bits=1;assert(g.sample(movie).pageReady);
+    movie.fast.bits.reset();movie.ui.pageId=2;assert(g.sample(movie).pageReady);
+}
+void group(){
+    GroupView v;mod::groupevents::Answer a;a.read=true;a.full=true;
+    mod::groupevents::Event me;me.kind="cutscene";me.party=1;me.own=true;me.data={1,68,1,0};
+    auto peer=me;peer.party=2;peer.own=false;peer.data[1]=4;
+    a.events={me,peer};v.hear(a);assert(v.host&&v.gone.empty());
+    a.full=false;a.events={peer};v.hear(a);assert(v.host&&v.gone.empty());
+    a.full=true;a.events={me};v.hear(a);assert(v.gone.count(2));
+    a.full=false;a.events={peer};v.hear(a);assert(!v.gone.count(2));
+    a.read=false;a.full=true;a.events.clear();v.hear(a);assert(v.host&&v.gone.empty());
+}
+void hooks(){
+    Fake f;auto mem=f.memory();constexpr uint64_t vt=0x2000,obj=0x3000,other=0x4000,skip=0x5000,klass=0x6000;
+    f.table(vt);f.put(obj,vt);f.put(other,vt);f.put(skip,klass);f.put(skip+0x20,uint8_t(0xb7));MenuHook h;
+    auto install=[&](uint64_t p){return h.install(mem,p,vt,0x900e,0x9001,0xb000,0xb100);};
+    assert(install(obj)&&h.valid(mem)&&f.get<uint64_t>(obj)==h.copy());
+    assert(h.original(14)==0x900e&&h.original(1)==0x9001&&h.original(2)==0x9002);
+    auto writes=f.writes;assert(install(obj)&&f.writes==writes);
+    unsigned votes=0;assert(h.request(mem,skip,klass,false,false,[&]{++votes;}));
+    assert(votes==1&&f.get<uint8_t>(skip+0x20)==0xb5); // preserve bit 0 and every unrelated bit
+    f.put(skip+0x20,uint8_t(0xb7));assert(h.request(mem,skip,klass,true,false,[&]{++votes;}));assert(votes==1&&f.get<uint8_t>(skip+0x20)==0xb7);
+    assert(h.request(mem,skip,klass,false,true,[&]{++votes;}));assert(votes==1&&f.get<uint8_t>(skip+0x20)==0xb7);
+    unsigned reentered=0;assert(h.request(mem,skip,klass,false,false,[&]{++votes;f.put(skip+0x20,uint8_t(2));
+        if(reentered++==0)assert(h.request(mem,skip,klass,false,false,[&]{++votes;}));}));assert(votes==2);
+    assert(install(other)&&f.get<uint64_t>(obj)==vt&&h.valid(mem));
+    h.died(mem);assert(!h.object()&&f.get<uint64_t>(other)==vt); // destructor restores before native frees
+    assert(install(obj));f.put(obj,uint64_t(0x1234));assert(!h.valid(mem));assert(h.restore(mem)&&f.get<uint64_t>(obj)==0x1234);
+    assert(!install(obj)); // mismatched vtable, no install
+    f.put(obj,vt);f.put(vt+14*8,uint64_t(0x900d));assert(!install(obj));f.table(vt);
+    f.refuse=true;assert(!install(obj));f.refuse=false;assert(install(obj));
+    f.put(skip,uint64_t(0));assert(!h.request(mem,skip,klass,false,false,[&]{++votes;}));
+    assert(h.restore(mem)&&f.get<uint64_t>(obj)==vt); // exit, reload and each use this same operation
+    unsigned filters=0,originals=0;
+    assert(h.dispatch([&]{++filters;return true;},[&]{++originals;}));assert(filters==1&&originals==1);
+    assert(!h.dispatch([&]{++filters;return false;},[&]{++originals;}));assert(filters==2&&originals==2);
+    assert(!h.dispatch([]()->bool{throw 1;},[&]{++originals;}));assert(originals==3);
+    assert(h.dispatch([&]{++filters;return h.dispatch([&]{++filters;return true;},[&]{++originals;});},[&]{++originals;}));
+    assert(filters==3&&originals==5);
+    assert(h.dispatch([&]{++filters;return true;},[&]{++originals;
+        assert(h.dispatch([&]{++filters;return true;},[&]{++originals;}));}));assert(filters==4&&originals==7);
+}
+void trigger(){
+    Trigger t;auto s=playable();unsigned opens=0,skips=0;
+    Trigger::Ops ops{[&]{++opens;return true;},[&]{++skips;return true;}};
+    assert(t.ask(s));t.tick(s,100,ops);assert(opens==1&&skips==0);
+    t.tick(s,101,ops);assert(opens==1&&skips==0);s.pageReady=true;t.tick(s,102,ops);assert(skips==1);
+    t.tick(s,103,ops);assert(skips==1);t.tick(s,4200,ops);assert(!t.pending());
+    assert(t.ask(s));t.tick(s,4300,ops);t.tick(s,4301,ops);assert(skips==2);t.tick(s,8400,ops);assert(!t.ask(s));
+    t.reset();s=playable();assert(t.ask(s));t.tick(s,1,ops);s.occurrence++;s.pageReady=true;t.tick(s,2,ops);assert(skips==2&&!t.pending());
+    t.reset();s=playable();assert(t.ask(s));t.tick(s,1,ops);s.id++;s.pageReady=true;t.tick(s,2,ops);assert(skips==2&&!t.pending());
+    for(unsigned bad=0;bad<4;++bad){t.reset();s=playable();assert(t.ask(s));t.tick(s,1,ops);s.pageReady=true;
+        if(bad==0)s.loading=true;
+        if(bad==1)s.choice=true;
+        if(bad==2)s.skippable=false;
+        if(bad==3)s.active=false;
+        auto before=skips;t.tick(s,2,ops);assert(skips==before&&!t.pending());assert(!t.ask(s));}
+    t.reset();s=playable();unsigned failed=0;Trigger::Ops noPage{[&]{++failed;return false;},[&]{assert(false);return false;}};
+    assert(t.ask(s));for(unsigned i=0;i<8;++i)t.tick(s,i,noPage);assert(failed==2&&t.exhausted());
+    t.reset();failed=0;assert(t.ask(s));for(unsigned i=0;i<5;++i)t.tick(s,i*SkipAckMs,ops);assert(t.exhausted());
+}
+}
+int main(){identity();group();hooks();trigger();std::cout<<"cutscene game adapter tests passed\n";}

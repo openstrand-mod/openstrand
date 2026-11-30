@@ -134,6 +134,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Finding the marker HUD and a custom label](#finding-the-marker-hud-and-a-custom-label)
   - [Info log: the message feed, and a custom line in it](#info-log-the-message-feed-and-a-custom-line-in-it)
   - [Which screen is up: state flags and the open menu page](#which-screen-is-up-state-flags-and-the-open-menu-page)
+  - [Cutscenes](#cutscenes)
   - [Test mode: material crates and the vehicle battery](#test-mode-material-crates-and-the-vehicle-battery)
   - [Debug action adapters](#debug-action-adapters-2026-11-23-unverified-composite-actions)
   - [Icons on the device map](#icons-on-the-device-map)
@@ -7481,6 +7482,97 @@ locker: the `addMissions` body (mt, omt, sid, qid, b); (2) the second copy at th
 whether the case shows in its shared locker (`M+0x50` entries, and the locker's list on screen); (3) take it: the
 `setMissionProgress` state, and the first copy's next `getOrderedMissions` and what its locker shows; (4) any
 `sendLike` with the mission id; (5) give counted items to the shared locker: the Supply mission's `si`.
+
+## Cutscenes
+
+Engineering reference for the cutscene sampler and vote adapter in the pinned build. The layouts and native calls
+below come from the reflected type atlas and static code analysis. Runtime reads use the executable hash checked by
+`openHostSampler` and guarded object readers. The vote adapter is In development; its native hooks and trigger have
+not been verified in the game. See [Cutscene vote](../docs/reference/features/cutscene-vote.md#game-adapter).
+
+- **ESTABLISHED (static):** DSUIDemoPauseMenuFunction vtable `0x3e685a8` and DSUIMovieMenuFunction vtable
+  `0x3e90408` each have 17 slots. Slot 14 is `0x31023e0` / `0x3257e00`; deleting slot 1 is `0x3102690` /
+  `0x30ddfa0`. The bounded layer-manager UUID map described below contains their function objects. The adapter
+  copies each instance's table, including the MSVC RTTI word at slot -1, changes slots 14 and 1, and restores before
+  the native deleting destructor. All other entries remain native. Every copied entry must point into an executable
+  section and both replaced native entries must match. No executable bytes change.
+- **ESTABLISHED (static):** `0x3112570(demoState,mode)` opens DemoPause after the game's UI-busy check. Its
+  prefix is `48 89 5c 24 08 57 48 83 ec 20`. Native `0x35705b0` maps authored fade values 1/2 to modes 1/2,
+  otherwise mode 0. `0x327b090()` requests OnSkip; its prefix is `48 83 ec 28 e8 07 75 d9 ff`, and instruction
+  `0x327b0a0` ORs bit 1 into skip-state `+0x20`. The adapter calls these functions on the checked game thread,
+  waits for page 2 or 5 before OnSkip, and never writes `0x7be630a`.
+- **UNKNOWN:** A verified scene/player root enumerating every playing real-time Sequence. A conditional-master
+  candidate cannot establish it. The adapter labels its real-time identity `story-order-segment-fallback`; the order
+  hash starts at zero until a main/sub order change is observed. It uses kind and segment ordinal, splits on loads
+  and observed resource changes, and reserves bit 61 of the wire key so a fallback never equals a UUID key. The
+  local occurrence additionally prevents a queued native skip crossing a replay of the same resource.
+
+- **ESTABLISHED:** `puppet.ui` accepts `cutscene on <stamp>`, `cutscene off <stamp>` and `cutscene once <stamp>`, each
+  ending in a newline. These use the existing command path and process stamp. Off is the default; it performs no
+  sampler reads, clock queries or formatting. Once emits the next callback's snapshot, then leaves continuous
+  sampling as it was. The existing 20 Hz tick and lighter frame callback identify themselves in `CUTSCENE` log lines.
+  `callbacks` and `max_gap_ms` give tick/frame counts and the largest observed gap for each callback kind since the
+  previous line (including an interval ending after that line); `max_any_gap_ms` also measures gaps between either
+  kind. There is no gap measurement before the first callback; a standalone `once` starts fresh observations.
+- **ESTABLISHED:** Full snapshots coalesce at 100 ms intervals; an unchanged snapshot emits nothing, except a
+  heartbeat after 1 s while a current or requested cutscene bit is set. Forced `once` bypasses the interval. Request
+  bit observations run on every delivered callback. `request_observed` retains edge counts and the last number of
+  callback intervals from observing bit 1 set to observing it clear, even if both edges occur between output lines.
+  An unreadable or replaced skip object breaks that interval. These are observation intervals, not interception.
+- **UNKNOWN:** Callback continuity through each movie, acting, loading and sequence path, and native requests set
+  and consumed entirely between callbacks. The first observation of an already set request cannot date its origin.
+- **ESTABLISHED:** GameState is `*(B+0x7bf6e88)`, vtable `B+0x3dfedb0`, words `+8/+0x10` (current/requested).
+  The sampler reports both words, all named flags, open menu page, menu phase and layer counts using the `ui.h`
+  layouts. It also checks MenuPage vtable `0x3bc3c68` before reading its name (reflected MenuPage, no derived types).
+  Bits 6/18/19/20 name Cutscene/Movie/InGameCutscene/InGameActing. Loading and pause masks are documented in
+  [Which screen is up](#which-screen-is-up-state-flags-and-the-open-menu-page).
+- **INFERRED:** The second script enum's shift by 31 maps 49/52/53 to CanMoveCameraForInGameCutscene,
+  EndingStaffRoll and HeavyCutscene. These bits are reported without promoting that mapping to a live fact.
+- **ESTABLISHED:** `GameModule_sExportedGetGameMovie` (`0x2642ac0`) returns `*(B+0x7be6318)+0x880`.
+  Module and embedded GameMovie vtables are `0x3d5ca18` and `0x3d5c9e8`. GameMovie's `+0x10` retains the last
+  requested MovieResource (`0x362ed20`, `0x362ed50`); this can differ from actual playback when a request queues.
+  Direct playback request globals are `0x7c26e18` (current) and `0x7c26e20` (queued). Their records have a lock,
+  no vtable, and resource at `+0x10` (`0x36248e0`). Each final resource must have vtable `B+0x3f16f50` and a
+  readable UUID at `+8`. MovieFile at `+0x50` is a String. The sampler bounds strings at 160 bytes, reads their
+  length at character pointer minus 8 and replaces control characters and log delimiters.
+- **ESTABLISHED:** MovieResource has no reflected NameHash; `+0x20` is `Array<MovieSkipLocation>`, not a hash.
+  The log reports the movie hash as unknown. Movie pause counter is the signed 32-bit global `0x7c33c60`
+  (`0x3831710`, `0x3668ce0`); it is separate from sequence pause state.
+- **ESTABLISHED:** The menu layer manager's UUID map is at `+0x58`, capacity `+0x64`, buckets of `0x20` bytes:
+  nonzero hash at `+0`, runtime tag pointer at `+0x18` (`0x1b3fe20`, called by `0x1b1de10`). The sampler walks
+  at most 8192 buckets, checks for DSUIMovieMenuFunction vtable `0x3e90408`, then MovieTag at `+0xc0` with
+  vtable `0x3f21ea8`. MovieTag resource `+0x100` and StopMovie byte `+0x108` are reported (`0x324c760`,
+  `0x36694b0`, `0x366a6f0`). Missing tags leave these fields unknown.
+- **ESTABLISHED:** Conditional master sequence global `0x7bd21c0` is a weak handle to Sequence `+0x20`
+  (`0x24b3170`, `0x24acc60`). Sequence vtable is `0x3d293d8`. Its parent at `+0x450` is another weak handle;
+  child count/array `+0x430/+0x438` use 24-byte entries whose first word is a weak handle (`0x24acc60`). The
+  sampler traverses these documented links only, with visited-object detection and limits of 64 sequences and
+  64 children per list. Unreadable objects, oversized lists or exhausted limits mark reachable enumeration partial.
+- **UNKNOWN:** A universal root containing every playing Sequence, including unrelated InGameActing playback.
+  The log explicitly labels its scope conditional-master+parents+children and `all-playing=unknown`. A null master
+  does not prove that no sequence is playing. No memory scan supplies additional candidates.
+- **ESTABLISHED:** Sequence playback byte is `+0x341` (`0x24d08f8`), frame `+0x378`, end-frame candidate
+  `+0x33c` (`0x24acc60`, `0x35749f0`). Resource StreamingRef at `+0x58` resolves through handle `h`: loaded
+  bit 59 at `h+8`, entry `*h`, resource `entry+0x20` (`0x1dde990`). SequenceResource vtable `0x3d270e8`, UUID
+  `+8`, NameHash `+0x20`, Name String `+0x100`, StopFrame `+0x158` are reflected. Parent, playing, frame and
+  end candidate are reported for each reachable playing sequence; an unreadable playing byte stays unknown.
+- **ESTABLISHED:** Sequence pause cache `+0x3d8` is 0 unevaluated, 1 paused, 2 running; low bits of `+0xa01`
+  and `+0xa02` also contribute (`0x24a7b30`). `0x24a5d90` changes the root's pause cache. The sampler reports
+  these raw fields without calling that function or evaluating virtual event pause methods.
+- **ESTABLISHED:** Sequence event count/array `+0x3a8/+0x3b0` contain event pointers (`0x24a7b30`,
+  `0x24acc60`), bounded at 512 per list and 512 inspected pointers overall, with at most 64 policy records.
+  Exhausted budgets mark event enumeration partial. The sampler accepts SkipSequenceEventInstance vtable `0x3efd6d0`,
+  state `+0x34 == 1`, owning sequence pointer `+0x40` matching the traversed sequence and resource `+0x38`
+  with vtable `0x3efb4c8` (`0x35749f0`). The resource's reflected fields are StartFrame `+0x20`, StopFrame
+  `+0x28`, SkipBehavior `+0x30` (0 EndOfSequence, 1 EndOfEvent, 2 NotSkippable), confirmation `+0x34`,
+  DisableOnSubmission `+0x35`, extended loading check `+0x36`, fade `+0x3c`, AutoSkipFact context `+0x3d`,
+  AutoSkipFact reference `+0x40`. The reference is reported as an address; no fact evaluator is called.
+- **ESTABLISHED:** UI aggregate `*(B+0x7c00128)` has vtable `0x3e37280` (`0x2ff9c40`). Its skip state at
+  `+0x2b0` has vtable `0x3e94640` (`0x326e560`); demo state at `+0x298` has vtable `0x3e6b060`
+  (`0x31068f0`). Skip `+0x20` holds Continue bit 0 and request bit 1 (`0x327b090`, `0x31023e0`, `0x3257e00`).
+  Demo `+0x28/+0x29` hold mode/completion bytes. DemoPause consumes the UI request, and its fade path sets
+  byte `B+0x7be630a`; SkipSequenceEventInstance consumes that byte (`0x310f700`, `0x35749f0`). MovieMenu
+  instead requests StopMovie. The sampler observes all these bytes without changing them.
 
 ## Which screen is up: state flags and the open menu page
 

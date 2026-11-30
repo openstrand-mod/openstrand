@@ -1,0 +1,76 @@
+#include "runtime.h"
+namespace mod_runtime {
+    std::string Runtime::cutvoteState() const {
+        return "CUTVOTE source="+std::string(mod::cutscene::sourceName(cutvoteScene.source))+" id="+std::to_string(cutvoteScene.id)
+            +" occurrence="+std::to_string(cutvoteScene.occurrence)+" active="+std::to_string(cutvoteScene.active)
+            +" skippable="+std::to_string(cutvoteScene.skippable)+" each="+std::to_string(cutvoteBypass||cutvoteRule==mod::cutscene::Rule::Each)
+            +" allow="+std::to_string(cutvoteStep.allowLocalSkip)+" attempts="+std::to_string(cutvoteTrigger.attempts());
+    }
+    bool Runtime::cutvoteRequest(){
+        std::unique_lock<std::timed_mutex> guard(mutex,std::try_to_lock);
+        if(!guard)return true; // never hold a native menu waiting for the transport or another callback
+        tickCutvote(mod::nowMs(),true);return cutvoteBypass||cutvoteStep.allowLocalSkip;
+    }
+    void Runtime::cutvoteCast(){
+        std::unique_lock<std::timed_mutex> guard(mutex,std::try_to_lock);if(!guard)return;
+        cutvote.vote(cutvoteScene.id,true,mod::nowMs());
+    }
+    void Runtime::tickCutvote(uint64_t now,bool intercept){
+        using namespace mod::cutscene;
+        // Default two-player path has no clocks, memory reads, allocations or network work in the adapter.
+        if(!sampler||!config.gameThread||!dispatchVerified||(!config.group&&config.cutsceneSkip=="each"&&!cutvoteLab&&!cutvoteScene.active))return;
+        const Own own{config.cutsceneSkip,config.cutsceneVoteSeconds,config.cutsceneWindowSeconds,config.cutsceneTogether};
+        auto settings=cutvotePolicy.settings(own,now);
+        if(settings.rule==Rule::Each&&!cutvoteLab&&!cutvoteScene.active)return;
+        // Courier reads are shared with the other event consumers. They arrive while the world is gated too.
+        if(config.group&&!config.strandToken.empty()&&settings.rule!=Rule::Each&&!intercept)groupCourier();
+        if(now>=cutvoteOrdersAt){cutvoteOrdersAt=now+250;
+            cutvoteIdentity.orders(mod::orders::readOrders(*sampler,sampler->base,orderDetails));}
+        auto state=mod::cutscene::read(*sampler);auto scene=cutvoteIdentity.sample(state);
+        const bool changed=scene.id!=cutvoteScene.id||scene.occurrence!=cutvoteScene.occurrence||scene.active!=cutvoteScene.active;
+        if(changed||settings.rule!=cutvoteRule){
+            native::sync(*sampler,state,false,{},{});cutvoteTrigger.reset();cutvoteBypass=false;
+            if(cutvoteScene.active)cutvote.leave(cutvoteScene.id,Why::Ended,now);
+            if(scene.loading)cutvote.reset();
+            if(scene.active){cutvote.enter(scene.id,scene.kind,scene.skippable,now);note(("CUTVOTE identity="+std::string(sourceName(scene.source))+" id="+std::to_string(scene.id)+" occurrence="+std::to_string(scene.occurrence)+"\n").c_str());}
+        }
+        cutvoteScene=scene;cutvoteRule=settings.rule;
+        View view;view.settings=settings;view.hostIsMe=cutvoteGroup.host;view.gone=cutvoteGroup.gone;
+        // No nearby-roster LEAVE is called a disconnect: the relay also removes players when their pose is hidden
+        // by a cutscene. Explicit cutscene leaves and the planner's 45 s timeout supply departure evidence.
+        view.online=config.group&&crowd&&crowd->client().online();
+        if(crowd)view.nearby=unsigned(crowd->client().nearby().size());
+        if(cutvoteBypass)cutvote.leave(scene.id,Why::Ended,now); // stop counting an instance that cannot intercept
+        // A separate input, not the transient OnSkip pulse. modKey includes the scripted keyboard path.
+        cutvote.holdSkip(keyFree(0x79)&&modKey(0x79),now); // F10, hold 3 s
+        cutvoteStep=cutvote.step(view,now);
+        if(cutvoteBypass){cutvoteStep.allowLocalSkip=true;cutvoteStep.skip=false;cutvoteStep.hud.clear();}
+        bool needed=scene.active&&scene.skippable&&settings.rule!=Rule::Each&&!cutvoteStep.allowLocalSkip&&!cutvoteBypass;
+        if(!intercept){
+            if(!native::sync(*sampler,state,needed,[this]{return cutvoteRequest();},[this]{cutvoteCast();})&&needed){
+                cutvoteBypass=true;cutvoteStep.allowLocalSkip=true;
+                cutvoteStep.skip=false;cutvoteStep.say.clear();cutvoteStep.hud.clear();
+                cutvote.leave(scene.id,Why::Ended,now);
+                if(!cutvoteWarned){cutvoteWarned=true;note("CUTVOTE menu interception unavailable; each player's skip applies\n");}
+            }
+        }
+        for(auto& line:cutvoteStep.log)note((line+"\n").c_str());
+        if(!intercept&&!cutvoteStep.say.empty())if(auto* out=groupCourier())out->send(cutvoteStep.say);
+        // An intercepted request must not eat unsent planner events generated while refreshing.
+        if(intercept&&!cutvoteStep.say.empty()&&enemyCourier)enemyCourier->send(cutvoteStep.say);
+        if(!intercept&&(cutvoteStep.hud!=cutvoteHud||(!cutvoteStep.hud.empty()&&!cutvoteHudUp))&&(cutvoteStep.hud.empty()||now>=cutvoteHudAt)){
+            cutvoteHudAt=now+500;
+            if(cutvoteHudUp&&jobHud){jobHud->hide();cutvoteHudUp=false;}
+            cutvoteHud=cutvoteStep.hud;
+            if(!cutvoteHud.empty()&&jobHudReady()){mod::help::Place place;place.y=800;
+                cutvoteHudUp=jobHud->show(u"Cutscene",mod::debugmenu::wide(cutvoteHud),place);}}
+        if(cutvoteStep.skip&&cutvoteStep.skipId==scene.id)cutvoteTrigger.ask(scene);
+        if(!intercept){Trigger::Ops ops;
+            ops.open=[this]{return native::open(*sampler,cutvoteScene);};
+            ops.skip=[this]{return native::skip(*sampler,cutvoteScene);};
+            cutvoteTrigger.tick(scene,now,ops);
+            if(cutvoteTrigger.exhausted())cutvoteBypass=true;
+        }
+        if(!scene.active&&!cutvoteTrigger.pending())cutvoteLab=false;
+    }
+}

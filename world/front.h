@@ -13,6 +13,7 @@
 // (identity.h; the signature of every /coop/ call that carries one is checked here, before the API sees it).
 #include "link.h"
 #include "signatures.h"
+#include "storysave.h"
 #include <functional>
 #include <map>
 #include <string>
@@ -36,6 +37,7 @@ public:
     std::function<json::Value()> dashboardHealth;
     std::function<Reply(const Request&,const std::string& call,const std::string& query,const std::string& signer,int64_t now)> jobs;
     std::function<json::Value()> dashboardJobs;
+    storysave::Store storySaves;
 private:
     bool allowPlayer(const Request&,const std::string& account,int64_t now);
     PlayerLimits playerLimits_;std::mutex limitsLock_;

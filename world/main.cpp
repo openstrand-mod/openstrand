@@ -137,7 +137,7 @@ void serve(sock_t s,uint32_t ip,bool limitLoopback,world::Front& front,world::Wo
         catch(const std::exception& e){reply.status=500;reply.body="{}";line(std::string("error: ")+e.what());}
         save(w);
         if(gate&&gate->answered(ip,reply.status,steadyMs()))line("address "+ipText(ip)+" blocked: too many requests for paths that are no one's");
-        if(!tracePath.empty()){
+        if(!tracePath.empty()&&!world::storysave::privateTarget(r.target)){
             // Research aid: every call with its body. The Steam ticket, a launcher's sign-in ticket and the answers that hand
             // out tickets and tokens are left out; bodies can name other accounts.
             auto target=r.target;if(auto code=target.find("code=");code!=std::string::npos)target.resize(code+5);
@@ -642,6 +642,7 @@ int main(int argc,char** argv){
     }
     else if(!regionGroup.empty()||regionLinks!=8||regionEvery!=30){std::cerr<<"--region-group, --region-links and --region-every need the --directory-* options\n";return 2;}
     world::Front front(w,prefix,links);
+    try{if(!dataPath.empty())front.storySaves.open(dataPath);}catch(const std::exception&){/* An unavailable checkpoint store does not stop other server features. */}
     front.dashboardHealth=[] {std::lock_guard<std::mutex> g(dashboardLock);auto h=json::Value::object();
         h.set("connections",connections.load());h.set("relay",dashboardRelay);return h;};
     front.jobs=[&w](const world::Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){

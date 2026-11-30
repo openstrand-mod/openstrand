@@ -23,11 +23,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Part | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [Story mode](#story-mode) | 13 | 0 | 1 | 4 | 1 | 19 |
+| [Story mode](#story-mode) | 14 | 0 | 1 | 3 | 1 | 19 |
 | [Post-story mode](#post-story-mode) | 18 | 0 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
 | [Foundation](#foundation) | 34 | 2 | 4 | 3 | 1 | 44 |
-| All | 112 | 2 | 15 | 10 | 4 | 143 |
+| All | 113 | 2 | 15 | 9 | 4 | 143 |
 
 ## Story mode
 
@@ -40,6 +40,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Join at host (`join_at_host`)** (id `join-at-host`) (shared): Experimental; needs two PCs. [status](../STATUS.md#join-at-host) · [record](VERIFICATION.md#join-at-host)
   - Task: Run join at host between two real games, the guest more than 300 m from the host; it ran live only with one game and the stand-in host.
   - Test: Developer test (not a launcher setting): a two-player session with `join_at_host` on and `join_move` set to `native`, the guest's save more than 300 m from the host's. Do: start both games. Expect: once per session the guest is moved next to the host and stays on the ground there.
+- **Cutscenes together, with a vote to skip (`cutscene_skip`, `cutscene_vote_seconds`, `cutscene_together`; rule `cutscene_skip`)** (id `cutscenes-together`) (shared, side-by-side): In development; needs two PCs. [status](../STATUS.md#cutscenes-together) · [reference](reference/features/cutscene-vote.md)
+  - Task: Validate the game adapter with two players: UUID and story-segment matching, menu interception, native skip, and F10 held for 3 s to skip alone. A universal real-time sequence root remains unknown.
+  - Test: Setup: two players on one group server whose rule `cutscene_skip` is `majority`, both in the same cutscene. Do: one presses skip; then the other presses skip; in a second cutscene hold skip for 3 s. Expect: the cutscene goes on after the first press, ends for both after the second, and ends for the one who holds skip alone.
 - **Different episodes told in the game** (id `different-episodes`) (shared): In development; needs two PCs. [status](../STATUS.md#different-episodes) · [record](VERIFICATION.md#different-episodes-are-told-in-the-game)
   - Task: Join a two-player lobby from saves in different episodes and check the info-log line appears once; it is tested only without the game.
   - Test: Setup: two players whose co-op saves are in different episodes. Do: the host opens a lobby, the other joins with **Start from the host's save** unticked, **Ready**, **Start game**. Expect: each game's info log says once that the partner is in a different episode and suggests starting from the same save.
@@ -83,8 +86,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 <a id="story-design"></a>
 ### Design
 
-- **Cutscenes together** (id `cutscenes-together`) (shared, side-by-side): Planned; needs no game. [status](../STATUS.md#cutscenes-together)
-  - Task: Decide what cutscenes together means in each story variant (one playthrough shared, or each player's own story) and research how the game starts and ends a cutscene; no design exists yet, everything else is unknown.
 - **Standard orders shared (`share_orders`)** (id `share-orders`) (shared): Supported; needs no game. [status](../STATUS.md#share-orders) · [record](VERIFICATION.md#a-standard-order-one-player-takes-on-is-the)
   - Task: Decide whether a shared order pays both porters the same likes and porter grade, then build it; today each game pays its own porter (183 and 97 likes in one run).
 - **One shared load per order (`share_order_load`)** (id `share-order-load`) (shared): Experimental; needs no game. [status](../STATUS.md#share-order-load) · [record](VERIFICATION.md#one-shared-load-per-order)

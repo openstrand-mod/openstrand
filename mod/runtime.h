@@ -26,6 +26,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "fast_timers.h"
 #include "board.h"
 #include "discovery.h"
+#include "cutscene.h"
+#include "cutscene_game.h"
 #include "providers.h"
 #include "timing.h"
 #include "identity.h"
@@ -2287,6 +2289,17 @@ struct Runtime final:ds::Transport {
     // `puppet.ui on`; `puppet.ui state` writes the line now, `puppet.ui dump` the candidate memory for the highlighted
     // entry. A running script's waitui step is answered here.
     std::filesystem::path uiCommand;mod::ui::Watch uiWatch;bool uiOn=false;
+    mod::cutscene::Watch cutsceneWatch;
+    mod::cutscene::Vote cutvote;mod::cutscene::Policy cutvotePolicy;mod::cutscene::Identify cutvoteIdentity;
+    mod::cutscene::Trigger cutvoteTrigger;mod::cutscene::Scene cutvoteScene;mod::cutscene::Step cutvoteStep;
+    mod::cutscene::GroupView cutvoteGroup;
+    uint64_t cutvoteOrdersAt=0;bool cutvoteLab=false,cutvoteBypass=false,cutvoteWarned=false;
+    bool cutvoteHudUp=false;uint64_t cutvoteHudAt=0;
+    std::string cutvoteHud;mod::cutscene::Rule cutvoteRule=mod::cutscene::Rule::Each;
+    void tickCutvote(uint64_t now,bool intercept=false);
+    bool cutvoteRequest();void cutvoteCast();
+    std::string cutvoteState() const;
+    void sampleCutscene(mod::cutscene::Callback source);
     void tickUi();
     // One line per change, so an outside driver can wait for gameplay by reading the log.
     void notePose();

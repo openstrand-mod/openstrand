@@ -155,6 +155,9 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | Split story cargo | `share_story_cases` | Players with the same story order under way share its cases instead of each carrying all of them. Each still finishes at the terminal. | next game start | everyone in the group | Experimental |
 | Last case | `story_last_case` | Whether the last case of a story order waits while another player carries it, or comes back to you at once. | next game start | everyone in the group | Experimental |
 | Cases others delivered | `story_delivered_cargo` | Whether a case you carry is taken from you when another player has already handed it in, or you keep it. | next game start | everyone in the group | Experimental |
+| Skipping cutscenes | `cutscene_skip` | Whether the players in a cutscene vote to skip it: more than half, all, or the host decides. Hold skip for 3 s to skip alone. The host may have set this. | next game start | everyone in the group | In development |
+| Waiting for votes | `cutscene_vote_seconds` | How many seconds, from 10 to 120, you wait for the others to vote to skip a cutscene before you can skip it alone. | next game start | everyone in the group | In development |
+| Start cutscenes together | `cutscene_together` | Waits for the players near you, for as long as the voting time, before a cutscene starts, so that you see it together. | next game start | everyone in the group | In development |
 | Quick chat wheel | `quick_chat` | Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server. | next game start | me | In development |
 | Watch other players' deliveries | `spectate` | Lets you watch a player near you make a delivery, through their view. | next game start | me | Experimental |
 | Story bosses together | `group_bosses` | Players near each other fight a story boss together, with one health bar for all of them. | next game start | everyone in the group | Experimental |
@@ -259,6 +262,9 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `share_story_cases` | false | Group settings: Split story cargo and its two choices | Experimental | everyone |
 | `story_last_case` | 'delivered' | Group settings: Split story cargo and its two choices | not tracked | everyone |
 | `story_delivered_cargo` | 'remove' | Group settings: Split story cargo and its two choices | not tracked | everyone |
+| `cutscene_skip` | 'each' | Group settings: Skipping cutscenes | In development | everyone |
+| `cutscene_vote_seconds` | 60 | Group settings: Waiting for votes | In development | everyone |
+| `cutscene_together` | false | Group settings: Start cutscenes together | In development | everyone |
 | `group_signals` | false | Settings: New group-play features | In development | everyone |
 | `group_shout` | false | Settings: New group-play features | In development | everyone |
 | `group_rescue` | false | Settings: New group-play features | In development | everyone |
@@ -438,6 +444,7 @@ The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your na
 ### Not exposed, and should be (added)
 
 - `share_story_cases`, `story_last_case`, `story_delivered_cargo`: **Split story cargo** and two choices. Off by default. Experimental: tried with two players in the first order. Everyone in the group must agree.
+- `cutscene_skip`, `cutscene_vote_seconds`, `cutscene_together`: **Skipping cutscenes**, **Waiting for votes** and **Start cutscenes together**. In development.
 - `quick_chat`: **Quick chat wheel**. In development.
 - `spectate`, `group_bosses`, `host_fights`, `join_fights`, `group_enemy_positions`: Experimental; one checkbox each; the labels say which need everyone.
 - `body_detail_metres`, `body_hide_metres`: two distances for far characters; the mod's defaults (30 m and never).

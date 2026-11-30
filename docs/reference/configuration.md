@@ -177,6 +177,10 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `share_story_cases` | bool | false | Split cases of main/sub orders already under way here; requires `group_orders` | [doc](features/group-orders.md#shared-story-cases) |
 | `story_last_case` | string `delivered`, `always` | `delivered` | Wait for the last unit's holder; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
 | `story_delivered_cargo` | string `remove`, `keep` | `remove` | Remove carried duplicates handed in by another player; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
+| `cutscene_skip` | string `each`, `majority`, `all`, `host` | `each` | How the players in one cutscene skip it; the server's rule `cutscene_skip` may override it | [doc](features/cutscene-vote.md) |
+| `cutscene_vote_seconds` | int 10..120 | 60 | How long a vote waits for the others, and the longest the ready phase waits | [doc](features/cutscene-vote.md) |
+| `cutscene_window_seconds` | int 10..600 | 120 | Players who enter the same cutscene within this many seconds of each other form a group | [doc](features/cutscene-vote.md) |
+| `cutscene_together` | bool | false | Wait for the players near before a cutscene starts | [doc](features/cutscene-vote.md) |
 | `group_together` | bool | false | Deliveries made with players near credited through the server | [doc](features/deliveries-together.md) |
 | `group_pings` | bool | false | B pings, L likes the nearest other player | [doc](features/pings.md) |
 | `group_signals` | bool | false | Players near who are down, caught or calling, told by name | [doc](features/signals.md) |
@@ -352,6 +356,10 @@ Values and combinations:
 - `story_delivered_cargo must be remove or keep`
 - `story_last_case requires share_story_cases`
 - `story_delivered_cargo requires share_story_cases`
+- `cutscene_skip must be each, majority, all or host`
+- `cutscene_vote_seconds must be 10 to 120`
+- `cutscene_window_seconds must be 10 to 600`
+- `cutscene_skip`, `cutscene_vote_seconds`, `cutscene_window_seconds` and `cutscene_together` require online_server and strand_token, and no peer (group play)
 - `build_social requires build_received and game_thread`
 - `others must be 0..32`
 - `others requires puppet_probe`
@@ -640,6 +648,9 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 | `share_story_cases` (0) | `share_story_cases`, with `story_last_case` and `story_delivered_cargo` | on, with the notice token; both choices are written then, with their values |
 | `story_last_case` (`delivered`) | `story_last_case` | `delivered` or `always` |
 | `story_delivered_cargo` (`remove`) | `story_delivered_cargo` | `remove` or `keep` |
+| `cutscene_skip` (`each`) | `cutscene_skip` | `majority`, `all` or `host`, with the notice token |
+| `cutscene_vote_seconds` (60) | `cutscene_vote_seconds` | 10 to 120 and not 60, with the notice token |
+| `cutscene_together` (0) | `cutscene_together` | on, with the notice token |
 | `quick_chat` (0) | `quick_chat` | on, with `chat` |
 | `spectate` (0), `group_bosses` (0) | the same names | on, with other players drawn |
 | `group_enemy_positions` (0) | the same name | on, with other players drawn and the notice token |

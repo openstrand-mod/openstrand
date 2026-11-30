@@ -22,6 +22,7 @@ measurements and open checks live in [Server verification](../verification/serve
 - [Launcher, owner and mod HTTP API](#launcher-owner-and-mod-http-api)
   - [Launcher API](#launcher-api)
   - [Owner API](#owner-api)
+  - [Story checkpoint API](#story-checkpoint-api)
   - [Notice token and mod endpoints](#notice-token-and-mod-endpoints)
   - [World events](#world-events)
   - [Cargo, vehicles, hand-overs and deliveries](#cargo-vehicles-hand-overs-and-deliveries)
@@ -535,6 +536,17 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Special rules: Cap: 256 structures/player (`429`). Authority chosen per structure among reports `< 60 s` old:
     builder (`built==1`, lowest `party` on tie), else lowest `party`. Only authority's entry is served, never back to
     authority.
+- `cutscene`
+  - Payload: `key` (62-bit hash of the game's identity of the cutscene), `value` (state: `0` left, `1` in, `2` voted to
+    skip, `3` waiting to start, `4` skipping by decision, `5` left after a decision), `data: [generation, flags, sequence,
+    seconds in]`; `flags`: bits 0-1 kind (movie, realtime, acting), bit 2 skippable, bits 3-4 the sender's rule; the
+    server ignores a `party` and sets bit 6 (the host) when it hands the entry out
+  - Rule: `cutscene_skip` (`403` when `each`; nothing is handed out then)
+  - Expiry / persistence: 2 minutes (memory); the mod says its state again every 5 s while it is in the cutscene
+  - Special rules: One entry per `(key, player)` tagged with server `party`. A state replaces an earlier one only with a
+    higher generation, or the same generation and a higher sequence (`409` otherwise); the same again keeps it. Cap: 16
+    entries/player, a finished one (`0`, `5`) makes room (`429` otherwise); 24 says per 10 s/player (`429`). A kick
+    removes the player's entries. Entries of linked servers are not exchanged.
 - `voidout`
   - Payload: `key` (52-bit area+cm hash), `value: 1`, `place: [x,y,z]`, `data: [radius, yaw, areaFlags]`
   - Rule: `enemies`
@@ -762,6 +774,57 @@ Not stopped: a modified game that tells the relay plausible places while doing s
 over an OpenStrand link. The dashboard lists the jobs with their geometry, and its job editor ([jobs.md](features/jobs.md#the-web-job-editor)) publishes with the browser token: `job-publish` accepts a dashboard token in `X-Coop-Token` (no other job call does). Tests: `world/jobs_test.cpp`
 (the store, tokens, policy, runs, clocks, relay, boards, limits, persistence; 48 mutants in `test_mutants.py`) and
 `world/test_jobs.py` (the real server over HTTP, with the digest and the track encoded in Python).
+
+### Story checkpoint API
+
+The store in `world/storysave.h` keeps opaque checkpoints beside the world file in `<world-file>.story-save`.
+The server never parses or trusts checkpoint contents. The portable client in `launcher/storysave.{h,cpp}` checks
+the completed size, SHA-256 and checkpoint container before returning bytes. It writes only to a caller-supplied
+temporary file. Installation through `saves::install` replaces the host's Steam account id inside the encrypted block
+with the receiver's account id.
+
+All calls use the group prefix. Reads require membership (the owner may also read); under `identity=keys` the
+player's key signs the exact request. Under `identity=none` the group key and member's account identify the caller,
+as with other member calls. A signed read acts only for its signer, and banned accounts are refused. Owner changes
+always require the server owner's signed key, including under `identity=none`. Signature replay checks, per-player
+request limits and socket address limits apply to every chunk. No store metadata or bytes appear in the dashboard,
+logs or traces. The public policy still describes the two story rules.
+
+| Call | Request | Response |
+|---|---|---|
+| `GET /coop/story-save?player=ACCOUNT` | Player of the group (members only where `build` is not `everyone`) | Metadata and `next_generation` |
+| `GET /coop/story-save-range?player=ACCOUNT&generation=G&offset=N&size=S` | As above; decimal byte range | Raw `application/octet-stream`, exactly S bytes |
+| `POST /coop/owner/story-save` | Signed JSON operation below | Metadata, `complete` and `offset` |
+
+Metadata contains `generation`, `size`, lowercase `sha256`, sanitised `title` (at most 160 UTF-8 bytes), `created`
+(UTC seconds) and `age` (nonnegative seconds). An empty store has generation and size zero and an empty hash/title.
+`next_generation` is the durable highest committed generation plus one, including after removal. A range is at most
+262144 bytes and must fit entirely inside the current checkpoint; a changed generation returns `409`. There is no
+endpoint listing retained checkpoints. `story_save=off` returns `403` for reads and uploads, preserving the store.
+
+Owner operations:
+
+```json
+{"op":"begin","generation":1,"size":12345,"sha256":"<64 lowercase hex digits>","title":"Header title text"}
+{"op":"chunk","generation":1,"sha256":"<same hash>","offset":0,"bytes":"<lowercase hex, at most 262144 decoded bytes>"}
+{"op":"remove"}
+```
+
+`begin` accepts one checkpoint of 1..16777216 bytes; the existing 4 MiB HTTP body limit stays unchanged. A generation
+is a positive signed 64-bit integer below INT64_MAX. Older generations, conflicting reuse of a generation and
+uploads older than the active upload return `409`. A resend of the current hash and size is a no-op. Repeating a
+matching `begin` resumes the active upload at `offset`; repeating a received chunk is harmless. Only one upload is
+staged at a time, in bounded memory; a restart discards partial bytes. Sequential chunks commit only after the full
+size and SHA-256 match. The complete sidecar is written to a temporary file and atomically replaced, retaining the
+newest and previous two checkpoints. The world file, old sidecar and replacement together must fit within the
+512 MiB world disk limit (`507` on failure). A failed commit leaves the old checkpoint available.
+
+`remove` is allowed while sharing is off and atomically empties the store without resetting the generation counter.
+The launcher publisher requires two file observations with matching size, mtime and fingerprint, a parsed checkpoint
+and a fingerprint different from the server's. While a game runs it offers at most one upload per 120 seconds; an
+exit may publish immediately after the same stability check. Downloads retry missing or truncated ranges, resume
+the caller's temporary file, pin a generation and re-read metadata before returning the complete bytes. Callers pass
+their previously known generation to reject an older offer. The caller applies `story_start` and remembers first use.
 
 ## Identity keys and request signing
 

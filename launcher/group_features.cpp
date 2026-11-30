@@ -59,6 +59,11 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     auto last=strand::iniGet(ini,"launcher","story_last_case"),delivered=strand::iniGet(ini,"launcher","story_delivered_cargo");
     if(last=="always")c.storyLast=last;
     if(delivered=="keep")c.storyDelivered=delivered;
+    auto skip=strand::iniGet(ini,"launcher","cutscene_skip");
+    if(skip=="majority"||skip=="all"||skip=="host")c.cutsceneSkip=skip;
+    auto vote=strand::iniGet(ini,"launcher","cutscene_vote_seconds");
+    if(!vote.empty()&&vote.size()<=3&&vote.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(vote));if(n>=CutsceneVoteMin&&n<=CutsceneVoteMax)c.cutsceneVote=n;}
+    c.cutsceneTogether=flag("cutscene_together");
     c.spectate=flag("spectate");c.storyBosses=flag("group_bosses");c.hostFights=flag("host_fights");c.joinFights=flag("join_fights");
     c.enemyPositions=flag("group_enemy_positions");
     c.bodyDetail=metres(strand::iniGet(ini,"launcher","body_detail_metres"),c.bodyDetail);
@@ -68,6 +73,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
 std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupChoices& c) {
     auto b=[](bool v){return std::string(v?"1":"0");};
     return {{"share_story_cases",b(c.storyCases)},{"story_last_case",c.storyLast},{"story_delivered_cargo",c.storyDelivered},
+            {"cutscene_skip",c.cutsceneSkip},{"cutscene_vote_seconds",std::to_string(c.cutsceneVote)},{"cutscene_together",b(c.cutsceneTogether)},
             {"spectate",b(c.spectate)},{"group_bosses",b(c.storyBosses)},{"host_fights",b(c.hostFights)},{"join_fights",b(c.joinFights)},
             {"group_enemy_positions",b(c.enemyPositions)},
             {"body_detail_metres",std::to_string(c.bodyDetail)},{"body_hide_metres",std::to_string(c.bodyHide)}};
@@ -87,6 +93,17 @@ std::string groupChoicesConfig(const Session& s) {
         json+=",\"story_delivered_cargo\":\""+std::string(c.storyDelivered=="keep"?"keep":"remove")+"\"";
 #endif
     }
+#endif
+    // Shared cutscenes: with the server's notice token only (the mod refuses them without it); the defaults are not written.
+#ifndef MUTANT_CHOICES_CUTSCENE
+    if(token) {
+        const GroupChoices dflt;
+        if(c.cutsceneSkip!=dflt.cutsceneSkip&&(c.cutsceneSkip=="majority"||c.cutsceneSkip=="all"||c.cutsceneSkip=="host"))json+=",\"cutscene_skip\":\""+c.cutsceneSkip+"\"";
+        if(c.cutsceneVote!=dflt.cutsceneVote&&c.cutsceneVote>=CutsceneVoteMin&&c.cutsceneVote<=CutsceneVoteMax)json+=",\"cutscene_vote_seconds\":"+std::to_string(c.cutsceneVote);
+        if(c.cutsceneTogether)json+=",\"cutscene_together\":true";
+    }
+#else
+    if(token)json+=",\"cutscene_skip\":\""+c.cutsceneSkip+"\",\"cutscene_vote_seconds\":"+std::to_string(c.cutsceneVote)+",\"cutscene_together\":"+(c.cutsceneTogether?"true":"false");
 #endif
 #ifndef MUTANT_CHOICES_NEEDS
     if(c.spectate&&others)json+=",\"spectate\":true";

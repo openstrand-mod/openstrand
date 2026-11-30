@@ -20,6 +20,7 @@
 #include "link_events.h"
 #include "together.h"
 #include "board.h"
+#include "cutscenevote.h"
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -160,6 +161,8 @@ struct Policy {
     std::string rankings="off";  // rankings on|off: the game's leaderboards (races, the firing range, ranking orders) among this server's players (rankings.h)
     std::string lockers="on";   // lockers on|off: what one player leaves in a facility's shared locker is there for the others (lockers.h)
     std::string storyCases="players",storyLastCase="players",storyDeliveredCargo="players";   // experimental story cargo; players keep their own settings
+    std::string storySave="on",storyStart="players"; // Friends trusts its invitees; public and solo keep story saves off
+    std::string cutsceneSkip="players";   // cutscene_skip players|each|majority|all|host: how a cutscene is skipped by the players in it (cutscenevote.h)
     std::string together="on";   // deliveries made together (together.h): off in the solo preset
     std::string contracts="on"; // contracts on|off: a player's strand contracts come first in what his game is handed (contracts.h)
 #ifndef MUTANT_POLICY_TEST_DEFAULT
@@ -506,6 +509,7 @@ private:
     void appendLinkedEvents(json::Value& list,const std::string& player,uint64_t after,bool full,int64_t now) const;
     bool linkedParty(const EventKey&,int64_t now) const;
     static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit"||kind=="casehold";}
+    std::map<std::string,std::deque<int64_t>> cutsceneSays_;   // per player: when he said a cutscene state (a flood limit)
     // A boss replay started and a replay boss's life last five minutes (a replay is joined from the private room soon
     // after it starts; a fight's life is said again while it runs).
     static int64_t eventKeep(const std::string& kind){
@@ -517,6 +521,7 @@ private:
 #endif
         if(kind=="supply")return SupplyKeepSeconds;   // what was put into a structure stays with it
         if(kind=="wear")return WearKeepSeconds;       // a durability is said again while its game is near
+        if(kind=="cutscene")return cutscene::KeepSeconds;   // a state is said again every 10 s while its game is in the cutscene
         return kind=="level"?LevelKeepSeconds:kind=="rain"?RainKeepSeconds:orderKind(kind)?OrderKeepSeconds:EventKeepSeconds;}   // a level stays, rain a minute (it is said again while it falls), an order's party a day, the rest an hour
     void dropped(const std::string& id){
 #ifndef MUTANT_BUILT_GONE

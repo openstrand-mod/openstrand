@@ -335,6 +335,7 @@ namespace mod_runtime {
             if(config.groupVoidouts)note("VOIDOUTSRV on: new craters are shared through the server\n");
             if(config.groupOrders)note("GROUPORDER on: standard orders are taken together by the players at one terminal, through the server\n");}
         for(auto& a:enemyCourier->reads()){
+            if(config.group){cutvote.hear(a,mod::nowMs());cutvoteGroup.hear(a);}
             if(config.groupOrders){storyCasesOn=a.orders;storyCases.hear(a,mod::nowMs());}
             if(config.groupVoidouts)voidReads.push_back(a);
             if(config.groupOrders)orderReads.push_back(a);
@@ -352,6 +353,7 @@ namespace mod_runtime {
         storyCasesAt=now;
         if(storyPolicyRead.valid()&&storyPolicyRead.wait_for(std::chrono::seconds(0))==std::future_status::ready){
             auto r=storyPolicyRead.get();storyPolicy.read(r.status==200?r.body:std::string(),now);
+            cutvotePolicy.read(r.status==200?r.body:std::string(),now);
         }
         if(!storyPolicyRead.valid()&&now>=storyPolicyNext){
             storyPolicyNext=now+mod::storycases::PolicyReadMs;
@@ -739,13 +741,28 @@ namespace mod_runtime {
             if(done&&failed){padRunning=false;note(("PAD script FAILED: "+why+" (UI state: "+(uiWatch.text().empty()?"not read":uiWatch.text())+")\n").c_str());}
             else if(done){padRunning=false;note("PAD script finished\n");}}
     }
+    void Runtime::sampleCutscene(mod::cutscene::Callback source){
+        if(!cutsceneWatch.enabled()||!sampler)return;
+        auto line=cutsceneWatch.sample(*sampler,mod::nowMs(),source);if(line.empty())return;
+        // Diagnostics stay in the mod log; note() also echoes to the in-game command panel.
+#ifdef _WIN32
+        if(log!=INVALID_HANDLE_VALUE){DWORD n=0;auto length=DWORD(line.size());
+            if(!WriteFile(log,line.data(),length,&n,nullptr)||n!=length||!FlushFileBuffers(log))throw std::runtime_error("mod log write failure");}
+#else
+        if(log!=-1&&write(log,line.data(),line.size())!=static_cast<ssize_t>(line.size()))throw std::runtime_error("mod log write failure");
+#endif
+    }
     void Runtime::tickUi() {
         bool force=false,dump=false;auto now=mod::nowMs();
         if(commandWaiting(uiCommand)) {
             auto text=takeCommand(uiCommand,"ui");auto stamp=" "+mod::runStamp()+"\n";
-            if(text=="on"+stamp)uiOn=true;else if(text=="off"+stamp)uiOn=false;
+            if(cutsceneWatch.command(text,mod::runStamp())){}
+            else if(text=="cutvote state"+stamp){cutvoteLab=true;tickCutvote(now);note((cutvoteState()+"\n").c_str());}
+            else if(text=="cutvote skip"+stamp){cutvoteLab=true;tickCutvote(now);
+                note(cutvoteTrigger.ask(cutvoteScene)?"CUTVOTE native skip requested\n":"CUTVOTE native skip unavailable for this scene\n");}
+            else if(text=="on"+stamp)uiOn=true;else if(text=="off"+stamp)uiOn=false;
             else if(text=="state"+stamp)force=true;else if(text=="dump"+stamp)dump=true;
-            else note("UI command refused (on, off, state, dump)\n");
+            else note("UI command refused (on, off, state, dump, cutscene on|off|once, cutvote state|skip)\n");
         }
         std::string wanted;
         if(padRunning){std::lock_guard<std::mutex> l(padShared.lock);if(auto w=padShared.player.waiting(now))wanted=*w;}

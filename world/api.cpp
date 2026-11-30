@@ -23,6 +23,11 @@ bool accountKeyText(const std::string& k){
     for(char c:k)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.'))return false;
     return true;}
 std::string settingText(const std::string& key,const std::string& value,size_t players){
+#ifdef MUTANT_STORYSAVE_TEXT
+    if(key=="story_save"||key=="story_start")return key+" "+value;
+#endif
+    if(key=="story_save")return value=="on"?"The host's story save is kept here for the group to start from (marked members only, where only members build). The server does not read it.":"No story save is sent or fetched; one already stored is kept.";
+    if(key=="story_start")return value=="players"?"Each player's launcher chooses how to start a shared story.":value=="host_first"?"Players start from the host's save the first time here, then continue their own.":value=="host_always"?"Players start from the host's newest save at each start.":value=="mine"?"Players continue their own save.":"Each player is asked which save to start from.";
     if(key=="player_rate")return value=="0"?"No HTTP request rate cap per player account.":"Each player account may make "+value+" HTTP requests per second across all addresses.";
     if(key=="player_burst")return "Each player account may save up to "+value+" HTTP requests for a burst.";
     if(key=="new_accounts")return value=="0"?"No new-account cap per address.":"Each address may create at most "+value+" accounts per account window.";
@@ -90,6 +95,14 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
         value=="delivered"?"Experimental story cargo: the last case waits while another player carries it; it comes back after delivery.":"Experimental story cargo: the last case always comes back to you at the destination, even while another player carries it.";
     if(key=="story_delivered_cargo")return value=="players"?"Experimental story cargo: each player's own delivered-cargo setting applies.":
         value=="remove"?"Experimental story cargo: carried cases already delivered by another player are removed.":"Experimental story cargo: you keep carried cases already delivered by another player.";
+#ifdef MUTANT_CUTSCENE_TEXT
+    if(key=="cutscene_skip")return key+" "+value;
+#endif
+    if(key=="cutscene_skip")return value=="players"?"Cutscenes: each player's own skip setting applies.":
+        value=="each"?"Cutscenes: every player skips his own; nobody votes.":
+        value=="majority"?"Cutscenes: more than half of the players in a cutscene must vote to skip it; then all of them skip.":
+        value=="all"?"Cutscenes: every player in a cutscene must vote to skip it; then all of them skip.":
+        "Cutscenes: the host decides whether the players in a cutscene skip it (more than half decide if the host is not in it).";
     if(key=="together")return value=="on"?"Deliveries made together: when you deliver an order with other players near you, each of them gets likes from you, and you from them.":
                               "Deliveries are each player's own: nobody is credited for being near.";
     if(key=="board")return value=="on"?"Each player's active orders (destination, cargo count, size class, premium) are shown to the others on the delivery board, so they can team up.":"The delivery board is off: nobody sees the others' orders.";
@@ -412,8 +425,8 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(!me)return noticeTokenRefused();
     Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
-    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","casehold","replay","bosslife","supply","voidout","wear"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||d.get("value").integer()>1000)
-        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, casehold, replay, bosslife, supply, voidout or wear, an integer key, a value 0..1000");
+    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","casehold","replay","bosslife","supply","voidout","wear","cutscene"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||d.get("value").integer()>1000)
+        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, casehold, replay, bosslife, supply, voidout, wear or cutscene, an integer key, a value 0..1000");
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
@@ -474,10 +487,32 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         for(auto& x:v.items())data.push_back(x.real(0));
         party=supplyParty(me->id);
     }
+    // A cutscene the player is in (cutscenevote.h): his own entry per cutscene (key) and player (the party is his number),
+    // the state in value, generation, flags, sequence and seconds in data. The rule `cutscene_skip` decides; `each` has no vote.
+    if(kind=="cutscene"){
+#ifndef MUTANT_CUTSCENE_RULE
+        if(policy_.cutsceneSkip=="each")return refuse(403,"cutscene-off","cutscenes are skipped by each player on this server");
+#endif
+        const Value& v=d.get("data");
+        if(v.kind()!=json::Value::Array||v.items().size()!=4)return refuse(400,"cutscene","a key, a state 0..5 and four whole numbers (generation, flags, sequence, seconds in) are needed");
+#ifndef MUTANT_CUTSCENE_DATA
+        auto whole=[](const Value& x,int64_t least,int64_t most){return x.isInt()&&x.integer()>=least&&x.integer()<=most;};
+        if(key<1||key>cutscene::KeyMax||value>cutscene::StateMax||!whole(v.items()[0],1,cutscene::GenerationMax)||
+           !whole(v.items()[1],0,cutscene::FlagMax)||(v.items()[1].integer()&3)==3||!whole(v.items()[2],1,cutscene::SequenceMax)||!whole(v.items()[3],0,cutscene::InSecondsMax))
+            return refuse(400,"cutscene","a key, a state 0..5 and four whole numbers (generation, flags, sequence, seconds in) are needed");
+#endif
+        for(auto& x:v.items())data.push_back(x.real(0));
+        party=supplyParty(me->id);
+#ifndef MUTANT_CUTSCENE_SERVER_FLOOD
+        auto& says=cutsceneSays_[me->id];while(!says.empty()&&now-says.front()>=cutscene::SayWindowSeconds)says.pop_front();
+        if(says.size()>=cutscene::SayBurst)return refuse(429,"cutscene-flood","you say cutscene states too fast");
+        says.push_back(now);
+#endif
+    }
 #ifndef MUTANT_EVENTS_OFF
     // A structure's level, what was put into it and its wear follow the structure (shared as the policy shares it);
     // orders the cargo rule; the others are the enemies' rule.
-    if(kind!="level"&&kind!="supply"&&kind!="wear"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
+    if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
 #endif
     if(kind=="voidout"){
         for(auto& x:d.get("place").items())place.push_back(x.real(std::nan("")));
@@ -515,6 +550,27 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         // The same counts again (a game says its totals after every start): kept, and nobody reads them again.
         if(found!=events_.end()&&found->second.data==data){found->second.at=now;Value out=Value::object();out.set("format",1);return ok(out);}
         dirty_=true;
+    }
+    if(kind=="cutscene"){
+        // One entry per cutscene and player; his finished ones make room for new ones. A state is only replaced by a later one:
+        // a higher generation, or the same generation and a higher sequence; the same again is his repeat and only keeps it.
+        if(found!=events_.end()&&found->second.by==me->id){
+#ifndef MUTANT_CUTSCENE_ORDER
+            const auto& old=found->second.data;
+            const bool newer=data[0]>old[0]||(data[0]==old[0]&&data[2]>old[2]),same=data[0]==old[0]&&data[2]==old[2]&&value==found->second.value&&data[1]==old[1];
+            if(!newer&&!same)return refuse(409,"cutscene-old","an older cutscene state was ignored");
+#endif
+        }else if(found!=events_.end())return refuse(409,"cutscene-party","this entry belongs to another player");
+#ifndef MUTANT_CUTSCENE_UNLIMITED
+        if(found==events_.end()){
+            size_t mine=0;auto oldest=events_.end();
+            for(auto it=events_.begin();it!=events_.end();++it)if(std::get<0>(it->first)=="cutscene"&&it->second.by==me->id){
+                ++mine;if(cutscene::left(int(it->second.value))&&(oldest==events_.end()||it->second.at<oldest->second.at))oldest=it;}
+            if(mine>=cutscene::PerPlayer){if(oldest==events_.end())return refuse(429,"cutscene-limit","you are in too many cutscenes here");events_.erase(oldest);}
+        }
+#endif
+        auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;
+        Value out=Value::object();out.set("format",1);return ok(out);
     }
     if(kind=="wear"){
         size_t mine=0;for(auto& e:events_)if(std::get<0>(e.first)=="wear"&&e.second.by==me->id)++mine;
@@ -668,7 +724,10 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
     Value list=Value::array();uint64_t cursor=stamps_;bool more=false;
     for(auto it:ordered){const auto& e=*it;
         const std::string& kind=std::get<0>(e.first);
-        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"))continue;
+        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"))continue;
+#ifndef MUTANT_CUTSCENE_READ_RULE
+        if(kind=="cutscene"&&policy_.cutsceneSkip=="each")continue;
+#endif
 #ifndef MUTANT_EVENTS_WEAR_AUTHORITY
         if(kind=="wear"){auto lead=wearLead.find(std::get<1>(e.first));if(lead==wearLead.end()||lead->second!=it)continue;}
 #else
@@ -699,6 +758,15 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
             v.set("age",std::max<int64_t>(0,now-e.second.at));
             if(!e.second.place.empty()){Value p=Value::array();for(double x:e.second.place)p.push(exact(x));v.set("place",p);}
             if(!e.second.data.empty()){Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}}
+        if(kind=="cutscene"){
+            v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
+            Value p=Value::array();for(size_t i=0;i<e.second.data.size();++i){
+                int64_t x=int64_t(e.second.data[i]);
+#ifndef MUTANT_CUTSCENE_HOST
+                if(i==1){const Player* by=playerById(e.second.by);if(by&&by->key==owner_&&!owner_.empty())x|=cutscene::FlagHost;}   // the server says who is the host
+#endif
+                p.push(x);}
+            v.set("data",p);}
         if(kind=="supply"||kind=="wear"){v.set("party",std::get<2>(e.first));Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}
         list.push(v);}
     appendLinkedEvents(list,myId,after,full,now);
