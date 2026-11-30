@@ -4,6 +4,9 @@
 #include <cstring>
 #include <sstream>
 #include <stdexcept>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 namespace mod::orders {
 std::vector<Order> readOrders(const discovery::Sampler& s,uint64_t base,std::map<uint64_t,uint8_t>& details){
     std::vector<Order> out;uint64_t system=0,array=0,data=0;int32_t count=0;
@@ -220,6 +223,111 @@ GoalCall nativeGoal(discovery::Sampler& s){
     const uint64_t base=s.base;
     return [base](const uint64_t* holder,double* out)->bool{
         return reinterpret_cast<uint8_t(*)(const uint64_t*,double*)>(base+0x333d700)(holder,out)!=0;};
+#endif
+}
+
+namespace {
+// First bytes (before any rip-relative operand) of the functions finishOrder calls, build 13300582.
+struct FinishSite { uint64_t rva; size_t n; uint8_t bytes[16]; };
+const FinishSite FinishSites[]={
+    {0x333b210,12,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b}},
+    {0x33a5400,12,{0x40,0x53,0x55,0x57,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b}},
+    {0x33a6ab0,12,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b}},
+    {0x33b7700,16,{0x40,0x53,0x57,0x48,0x83,0xec,0x28,0x48,0x8b,0xfa,0x48,0x8b,0xd9,0x48,0x8b,0x12}}};
+std::string hex(uint64_t v){std::ostringstream o;o<<std::hex<<v;return o.str();}
+}
+bool finishSitesOk(const discovery::Sampler& s){
+#ifdef MUTANT_FINISH_SIGNATURE
+    (void)s;return true;
+#endif
+    for(auto& site:FinishSites){uint8_t got[16]{};if(!s.read(s.base+site.rva,got,site.n)||std::memcmp(got,site.bytes,site.n))return false;}
+    return true;
+}
+FinishResult finishOrder(const discovery::Sampler& s,uint64_t base,const FinishAsk& ask,const FinishCalls& calls){
+    FinishResult r;auto refuse=[&](const std::string& why){r.reason=why;r.steps.push_back("refused: "+why);return r;};
+    const uint64_t id=ask.id;
+    if(!id)return refuse("no order id");
+    if(!finishSitesOk(s))return refuse("a function's first bytes differ from this build's");
+    uint64_t system=0,graphs=0;
+    if(!s.read(base+0x7c0aff8,&system,8)||!system||!s.read(system+0x30,&graphs,8)||!graphs)return refuse("mission system or graph manager not readable");
+    uint64_t rec=calls.record(system+0xa8,id);
+    if(!rec)return refuse("no such order");
+    uint64_t key=0,resource=0,instance=0;uint16_t state=0;
+    if(!s.read(rec+0x38,&key,8)||key!=id)return refuse("the record does not carry that id");
+    if(!s.read(rec,&resource,8)||!s.read(rec+8,&instance,8)||!s.read(rec+0x2c,&state,2))return refuse("order record unreadable");
+    if(!resource)return refuse("order has no resource");
+    uint8_t category=255;uint16_t kind44=0,kind48=0;uint32_t flags=0;
+    if(!s.read(resource+0x46,&category,1)||!s.read(resource+0x44,&kind44,2)||!s.read(resource+0x48,&kind48,2)||!s.read(resource+0x74,&flags,4))return refuse("order resource unreadable");
+#ifndef MUTANT_FINISH_CATEGORY
+    if(category>1)return refuse("not a main or sub order (category "+std::to_string(category)+")");
+#endif
+    if(key>>61&3)return refuse("dynamic order key (bits 61 or 62)");
+    {std::ostringstream o;o<<"order "<<hex(id)<<" record "<<hex(rec)<<" instance "<<hex(instance)<<" state "<<state<<" category "<<int(category)<<" resource +0x44 "<<kind44<<" +0x48 "<<kind48<<" +0x74 0x"<<hex(flags)
+                          <<" graphs "<<hex(graphs)<<(ask.graph?" (with the graph event)":" (no graph event)");r.steps.push_back(o.str());}
+#ifndef MUTANT_FINISH_STATE
+    if(state!=Progress)return refuse("not in progress (state "+std::to_string(state)+")");
+#endif
+#ifndef MUTANT_FINISH_INSTANCE
+    if(!instance)return refuse("the order has no instance");
+#endif
+    uint16_t marks=0;
+#ifndef MUTANT_FINISH_REMARK
+    if(instance&&(!s.read(instance+0x20,&marks,2)||(marks&2)))return refuse(marks&2?"the order's instance is marked already (a finish is pending)":"instance flags unreadable");
+#endif
+#ifndef MUTANT_FINISH_BRANCH
+    if((flags&8)||(kind44==2&&kind48!=3)||((flags>>7&1)&&kind48==3))return refuse("the resource takes the terminal's other branch (not modelled)");
+#endif
+#ifndef MUTANT_FINISH_UNITS
+    {unsigned rows=0,open=0;for(auto& u:readUnits(s,base))if(u.mission==id){++rows;if(u.state!=Delivered)++open;}
+     if(!rows)return refuse("no unit rows for the order");
+     if(open)return refuse(std::to_string(open)+" of "+std::to_string(rows)+" units are not delivered");
+     r.steps.push_back(std::to_string(rows)+" unit rows, all delivered");}
+#endif
+    // The terminal's own order: the graph event, the instance mark, the completion entry.
+    const uint32_t terminal=0xffffffffu;const uint8_t actors[16]{};   // no terminal, an empty actor id list (count, capacity, data)
+    bool allowed=true;
+#ifdef MUTANT_FINISH_ORDER
+    uint8_t entry[0x18]{};std::memcpy(entry,&key,8);std::memcpy(entry+8,&terminal,4);entry[0xc]=2;
+    if(!calls.push(system,entry))return refuse("the game refused the completion entry");
+    r.steps.push_back("completion entry queued");
+#endif
+    if(ask.graph){
+        calls.trigger(graphs,rec,terminal,actors);r.steps.push_back("graph event sent (baggage args: order id, empty actor list, terminal -1)");
+#ifndef MUTANT_FINISH_ASK
+        if(flags>>11&1){allowed=calls.decides(graphs,rec);r.steps.push_back(allowed?"the order's graph accepts the completion":"the order's graph declines: the instance is not marked");}
+#endif
+    }
+    if(allowed){
+#ifdef MUTANT_FINISH_MARK
+        r.steps.push_back("instance mark skipped");
+#else
+        if(!calls.mark(instance+0x20,2))return refuse("the instance's flags are not writable memory");
+        r.steps.push_back("instance +0x20 |= 2");
+#endif
+    }
+#ifndef MUTANT_FINISH_ORDER
+    uint8_t entry[0x18]{};std::memcpy(entry,&key,8);std::memcpy(entry+8,&terminal,4);entry[0xc]=2;
+    if(!calls.push(system,entry))return refuse("the game refused the completion entry");
+    r.steps.push_back("completion entry queued: the mission system's next update completes the order");
+#endif
+    r.done=true;return r;
+}
+FinishCalls nativeFinish(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("native finish functions require Windows");
+#else
+    if(!finishSitesOk(s))throw std::runtime_error("finish functions differ");
+    const uint64_t base=s.base;FinishCalls c;
+    c.record=[base](uint64_t table,uint64_t id)->uint64_t{return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint8_t)>(base+0x333b210)(table,id,0xff);};
+    c.trigger=[base](uint64_t graphs,uint64_t record,uint32_t terminal,const void* actors){
+        reinterpret_cast<void(*)(uint64_t,uint64_t,uint32_t,const void*,uint8_t)>(base+0x33a5400)(graphs,record,terminal,actors,0);};
+    c.decides=[base](uint64_t graphs,uint64_t record)->bool{return (reinterpret_cast<uint64_t(*)(uint64_t,uint64_t)>(base+0x33a6ab0)(graphs,record)&0xff)!=0;};
+    c.mark=[](uint64_t at,uint16_t mask)->bool{MEMORY_BASIC_INFORMATION info{};
+        if(!at||at>=0x800000000000ULL||VirtualQuery(reinterpret_cast<void*>(at),&info,sizeof info)!=sizeof info||info.State!=MEM_COMMIT||info.Protect!=PAGE_READWRITE
+           ||2>info.RegionSize||at-reinterpret_cast<uint64_t>(info.BaseAddress)>info.RegionSize-2)return false;
+        *reinterpret_cast<volatile uint16_t*>(at)|=mask;return true;};
+    c.push=[base](uint64_t system,const void* entry)->bool{return (reinterpret_cast<uint64_t(*)(uint64_t,const void*)>(base+0x33b7700)(system,entry)&0xff)!=0;};
+    return c;
 #endif
 }
 }

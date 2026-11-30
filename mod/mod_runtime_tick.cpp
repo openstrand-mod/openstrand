@@ -957,6 +957,20 @@ namespace mod_runtime {
                         std::ostringstream o;o<<"ORDER goal done "<<n<<"\n";note(o.str().c_str());
                     }catch(const std::exception& e){note((std::string("ORDER goal unavailable: ")+e.what()+"\n").c_str());}
                 }
+                else if(auto finish=mod::puppet::parseCargoCommand(text,mod::runStamp(),"finish");finish) {
+                    // Lab, game thread: "finish <mission id>" completes that main or sub order, whose units are all delivered, the way
+                    // the delivery terminal does, story included (graph event, instance mark, completion entry: orders.h, FinishCalls);
+                    // "finish <id + 1000000000>" does the same without the graph event. Refuses with a logged reason.
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("FINISH refused: needs puppet_probe (the lab's command files)\n");
+                    else if(!gameContext||!sampler)note("FINISH refused: not on the game thread\n");
+                    else try{
+                        auto calls=mod::orders::nativeFinish(*sampler);auto ask=mod::orders::finishAsk(*finish);
+                        auto result=mod::orders::finishOrder(*sampler,sampler->base,ask,calls);
+                        std::ostringstream head;head<<"FINISH "<<std::hex<<ask.id<<std::dec<<(ask.graph?"":" (no graph event)")<<": ";
+                        for(auto& step:result.steps)note((head.str()+step+"\n").c_str());
+                        note((head.str()+(result.done?"done":"not done")+"\n").c_str());
+                    }catch(const std::exception& e){note((std::string("FINISH unavailable: ")+e.what()+"\n").c_str());}
+                }
                 else if(auto kind=mod::puppet::parseCargoCommand(text,mod::runStamp(),"mule");kind&&anchor.pose.available) {
                     // Test: "mule <kind>" puts the standing MULE nearest to the porter down (0 knocked, 1 fainted, 2 asleep, 3 dead).
                     try{

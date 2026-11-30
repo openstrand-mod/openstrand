@@ -108,4 +108,32 @@ std::string goalLine(const Goal&);
 GoalCall nativeGoal(discovery::Sampler&);
 // The game's own requests: start (0x33b80a0), success (0x33b82d0), fail (0x33b75e0). Returns whether it was accepted.
 std::function<bool(uint64_t id,uint8_t what)> nativeRequest(discovery::Sampler&);
+// Finishing a main or sub order the way the delivery terminal does (lab only: puppet.cargo "finish N"). A success request
+// (0x33b82d0) completes the order and runs no story; the terminal's routine (0x33b28e0) also triggers the order's logic
+// graph with the hand-in's arguments, marks the order's instance (+0x20 |= 2) and queues a completion entry that the
+// mission system's update (0x33b1410) turns into the success request. This does those three steps for an order whose
+// cargo is all delivered already, with no terminal (id -1) and no cargo actors (an empty list). Refuses, with a reason,
+// unless: main or sub order (category 0 or 1), key without the dynamic flags (bits 61, 62), state Progress, an instance,
+// instance not marked already, every unit row of the order Delivered (and at least one), a resource on the terminal's
+// ordinary branch (+0x74 bit 3 clear, +0x44 not 2 unless +0x48 is 3, not bit 7 with +0x48 3), the graph manager readable.
+// "finish N": graph event, then the mark, then the entry. "finish N + 1000000000": no graph event (and no graph question).
+constexpr uint32_t FinishNoGraph=1000000000u;
+struct FinishAsk { uint64_t id=0; bool graph=true; };
+inline FinishAsk finishAsk(uint32_t argument){
+#ifdef MUTANT_FINISH_VARIANT
+    return {argument%FinishNoGraph,true};
+#endif
+    return {argument%FinishNoGraph,argument<FinishNoGraph};}
+struct FinishCalls {
+    std::function<uint64_t(uint64_t table,uint64_t id)> record;                 // 0x333b210(S+0xa8, id, 0xff): the order's record or 0
+    std::function<void(uint64_t graphs,uint64_t record,uint32_t terminal,const void* actors)> trigger;   // 0x33a5400
+    std::function<bool(uint64_t graphs,uint64_t record)> decides;               // 0x33a6ab0: the graph's answer (resource +0x74 bit 11)
+    std::function<bool(uint64_t at,uint16_t mask)> mark;                        // *(u16*)at |= mask in writable memory
+    std::function<bool(uint64_t system,const void* entry)> push;                // 0x33b7700: queue a completion entry (0x18 bytes)
+};
+struct FinishResult { bool done=false; std::string reason; std::vector<std::string> steps; };
+// The first bytes of the four functions used are this build's (false: nothing is called).
+bool finishSitesOk(const discovery::Sampler&);
+FinishResult finishOrder(const discovery::Sampler&,uint64_t base,const FinishAsk&,const FinishCalls&);
+FinishCalls nativeFinish(discovery::Sampler&);   // throws when the bytes differ or off Windows
 }

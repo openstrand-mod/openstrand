@@ -50,6 +50,61 @@ struct World {
         put<uint16_t>(Records+5*0xa0+0x2c,4);
     }
 };
+
+// A fake image for finishOrder: the mission system with its graph manager and unit table, static order records with
+// resources and instances, and the four functions' first bytes. The calls are recorded in order.
+struct FinishWorld {
+    static constexpr uint64_t Base=0x140000000ull,Heap=0x200000000ull,Globals=Base+0x7c00000,Lookup=Base+0x3330000,Graph=Base+0x33a0000;
+    std::vector<uint8_t> globals=std::vector<uint8_t>(0x10000),lookup=std::vector<uint8_t>(0x10000),graph=std::vector<uint8_t>(0x20000),heap=std::vector<uint8_t>(0x20000);
+    mod::discovery::Sampler sampler{[this](uint64_t a,void* p,size_t n){
+        auto in=[&](uint64_t b,std::vector<uint8_t>& m){if(a<b||a-b>m.size()||n>m.size()-(a-b))return false;std::memcpy(p,m.data()+(a-b),n);return true;};
+        return in(Globals,globals)||in(Lookup,lookup)||in(Graph,graph)||in(Heap,heap);},Base};
+    template<class T> void put(uint64_t a,T v){
+        auto at=[&](std::vector<uint8_t>& m,uint64_t b){std::memcpy(m.data()+(a-b),&v,sizeof v);};
+        if(a>=Heap)at(heap,Heap);else if(a>=Globals)at(globals,Globals);else if(a>=Graph)at(graph,Graph);else at(lookup,Lookup);}
+    template<class T> T get(uint64_t a){T v{};sampler.read(a,&v,sizeof v);return v;}
+    static constexpr uint64_t System=Heap+0x100,Graphs=Heap+0x300,Records=Heap+0x800,Units=Heap+0x4000;
+    static uint64_t rec(int i){return Records+uint64_t(i)*0xa0;}
+    static uint64_t res(int i){return Heap+0x2000+uint64_t(i)*0x200;}
+    static uint64_t inst(int i){return Heap+0x3000+uint64_t(i)*0x80;}
+    int units=0;
+    void order(int i,uint64_t id,uint16_t state,uint8_t category,bool instance=true){
+        put<uint64_t>(rec(i),res(i));put<uint64_t>(rec(i)+8,instance?inst(i):0);put<uint16_t>(rec(i)+0x2c,state);put<uint64_t>(rec(i)+0x38,id);
+        put<uint8_t>(res(i)+0x46,category);
+    }
+    void unit(uint64_t id,uint8_t n,uint16_t state){   // a row of the unit table: hash at +0, key at +8, state at +0x18
+        uint64_t row=Units+uint64_t(units)*0x38;put<uint32_t>(row,1+units);put<uint64_t>(row+8,id|uint64_t(n)<<48);put<uint16_t>(row+0x18,state);++units;
+        put<uint32_t>(Heap+0x3f00+0x14,units);}
+    void signatures(){
+        const uint8_t a[12]={0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b},b[12]={0x40,0x53,0x55,0x57,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b},
+                      d[16]={0x40,0x53,0x57,0x48,0x83,0xec,0x28,0x48,0x8b,0xfa,0x48,0x8b,0xd9,0x48,0x8b,0x12};
+        std::memcpy(lookup.data()+0xb210,a,12);std::memcpy(graph.data()+0x5400,b,12);std::memcpy(graph.data()+0x6ab0,a,12);std::memcpy(graph.data()+0x17700,d,16);}
+    FinishWorld(){
+        signatures();
+        put<uint64_t>(Base+0x7c0aff8,System);put<uint64_t>(System+0x30,Graphs);put<uint64_t>(System+0x18,Heap+0x3f00);put<uint64_t>(Heap+0x3f00+8,Units);
+        order(0,0x30001,Progress,0);unit(0x30001,0,Delivered);unit(0x30001,1,Delivered);unit(0x99,0,NotDelivered);   // main order, delivered; another order's row
+        order(1,0x30002,Progress,0);unit(0x30002,0,Delivered);unit(0x30002,1,NotDelivered);                            // one unit short
+        order(2,0x30003,Progress,1);unit(0x30003,0,Delivered);                                                          // sub order, delivered
+        order(3,0x30004,Progress,2);unit(0x30004,0,Delivered);                                                          // standard delivery
+        order(4,0x30005,Available,0);unit(0x30005,0,Delivered);                                                         // not started
+        order(5,0x30006,Progress,0,false);unit(0x30006,0,Delivered);                                                    // no instance
+        order(6,0x30007,Progress,0);                                                                                    // no unit rows
+        order(7,0x30008,Progress,0);unit(0x30008,0,Delivered);put<uint16_t>(inst(7)+0x20,2);                           // already marked
+        order(8,0x30009,Progress,0);unit(0x30009,0,Delivered);put<uint32_t>(res(8)+0x74,8);                            // resource bit 3: other branch
+        order(9,0x3000a,Progress,0);unit(0x3000a,0,Delivered);put<uint32_t>(res(9)+0x74,0x800);                        // the graph decides (bit 11)
+        order(10,0x4000000000030000ull|0xb,Progress,0);unit(0x4000000000030000ull|0xb,0,Delivered);                    // dynamic order key
+    }
+    // The fake game: records every call; the lookup finds a record by id, the mark writes the word, the push keeps the entry.
+    std::vector<std::string> calls;std::vector<uint8_t> entry;bool graphAccepts=true,pushOk=true,markOk=true;uint32_t terminal=0;uint8_t actors[16]{};
+    mod::orders::FinishCalls fake(){
+        mod::orders::FinishCalls c;
+        c.record=[this](uint64_t table,uint64_t id)->uint64_t{calls.push_back("record "+std::to_string(table==System+0xa8));for(int i=0;i<11;++i)if(get<uint64_t>(rec(i)+0x38)==id)return rec(i);return 0;};
+        c.trigger=[this](uint64_t g,uint64_t,uint32_t t,const void* a){calls.push_back(g==Graphs?"trigger":"trigger wrong graphs");terminal=t;std::memcpy(actors,a,16);};
+        c.decides=[this](uint64_t,uint64_t){calls.push_back("decides");return graphAccepts;};
+        c.mark=[this](uint64_t at,uint16_t m){calls.push_back("mark");if(!markOk)return false;put<uint16_t>(at,uint16_t(get<uint16_t>(at)|m));return true;};
+        c.push=[this](uint64_t sys,const void* e){calls.push_back(sys==System?"push":"push wrong system");entry.assign(static_cast<const uint8_t*>(e),static_cast<const uint8_t*>(e)+0x18);return pushOk;};
+        return c;}
+};
 int main(){
     // On connecting, every standard order under way is reported; story orders never.
     { Sync s;auto a=s.observe({order(1,Progress,2),order(2,Available),order(3,Progress,2,0),order(4,Progress,2,3)});
@@ -127,6 +182,49 @@ int main(){
       auto gone=readGoals(empty.sampler,World::Base,0,call);CHECK(gone.size()==1&&!gone[0].found&&gone[0].reason=="mission system not readable");
       // different function bytes: refused
       World other;other.code[0x700]=0x90;CHECK(!goalSiteOk(other.sampler)); }
+
+    // Finishing a story order the way the terminal does: the graph event, the instance mark, the completion entry, in that order.
+    { FinishWorld w;auto c=w.fake();auto cat=[](const std::vector<std::string>& v){std::string o;for(auto& x:v)o+=(o.empty()?"":",")+x;return o;};
+      CHECK(finishSitesOk(w.sampler));
+      CHECK(finishAsk(0x372d7).graph&&finishAsk(0x372d7).id==0x372d7&&!finishAsk(1000000000u+0x372d7).graph&&finishAsk(1000000000u+0x372d7).id==0x372d7);
+      auto r=finishOrder(w.sampler,FinishWorld::Base,finishAsk(0x30001),c);
+      CHECK(r.done&&r.reason.empty());
+      CHECK(cat(w.calls)=="record 1,trigger,mark,push");
+      CHECK(w.get<uint16_t>(FinishWorld::inst(0)+0x20)==2&&w.terminal==0xffffffffu);
+      uint64_t k=0;uint32_t id=0;std::memcpy(&k,w.entry.data(),8);std::memcpy(&id,w.entry.data()+8,4);
+      CHECK(w.entry.size()==0x18&&k==0x30001&&id==0xffffffffu&&w.entry[0xc]==2&&w.entry[0x10]==0);
+      uint8_t zero[16]{};CHECK(!std::memcmp(w.actors,zero,16));   // an empty actor list
+      // the same order again: marked, refused, no second graph event
+      w.calls.clear();auto again=finishOrder(w.sampler,FinishWorld::Base,finishAsk(0x30001),c);
+      CHECK(!again.done&&again.reason.find("marked already")!=std::string::npos&&cat(w.calls)=="record 1");
+      // a sub order too; and without the graph event: mark and entry only
+      FinishWorld v;auto cv=v.fake();auto sub=finishOrder(v.sampler,FinishWorld::Base,finishAsk(1000000000u+0x30003),cv);
+      CHECK(sub.done&&cat(v.calls)=="record 1,mark,push"); }
+    // The refusals: nothing is called beyond the lookup, nothing is marked.
+    { struct Case{uint32_t id;const char* why;};
+      const Case cases[]={{0x30002,"1 of 2 units are not delivered"},{0x30004,"not a main or sub order"},{0x30005,"not in progress"},{0x30006,"no instance"},{0x30007,"no unit rows"},
+                          {0x3000b,"dynamic order key"},{0x30008,"marked already"},{0x30009,"other branch"},{0x77777,"no such order"},{0,"no order id"}};
+      for(auto& cs:cases){FinishWorld w;auto c=w.fake();auto r=finishOrder(w.sampler,FinishWorld::Base,{cs.id,true},c);
+          bool quiet=true;for(auto& x:w.calls)quiet=quiet&&x.rfind("record",0)==0;
+          if(cs.id==0x3000b){FinishWorld x;auto cx=x.fake();r=finishOrder(x.sampler,FinishWorld::Base,{0x4000000000030000ull|0xb,true},cx);quiet=true;for(auto& y:x.calls)quiet=quiet&&y.rfind("record",0)==0;}
+          CHECK(!r.done&&r.reason.find(cs.why)!=std::string::npos&&quiet&&w.entry.empty());}
+      // the record's id is not the one asked for (a lookup that finds a neighbour)
+      FinishWorld w;auto c=w.fake();c.record=[&](uint64_t,uint64_t){return FinishWorld::rec(1);};
+      auto r=finishOrder(w.sampler,FinishWorld::Base,{0x30001,true},c);CHECK(!r.done&&r.reason.find("does not carry")!=std::string::npos); }
+    // The graph decides (resource bit 11): a declining graph leaves the instance unmarked, the entry is queued as the terminal does.
+    { FinishWorld w;w.graphAccepts=false;auto c=w.fake();auto r=finishOrder(w.sampler,FinishWorld::Base,{0x3000a,true},c);
+      CHECK(r.done&&w.get<uint16_t>(FinishWorld::inst(9)+0x20)==0&&w.entry.size()==0x18);
+      FinishWorld y;y.graphAccepts=true;auto cy=y.fake();auto ry=finishOrder(y.sampler,FinishWorld::Base,{0x3000a,true},cy);
+      CHECK(ry.done&&y.get<uint16_t>(FinishWorld::inst(9)+0x20)==2); }
+    // Unwritable instance memory or a refused entry is a refusal, not a pretence.
+    { FinishWorld w;w.markOk=false;auto c=w.fake();auto r=finishOrder(w.sampler,FinishWorld::Base,{0x30001,true},c);CHECK(!r.done&&w.entry.empty());
+      FinishWorld x;x.pushOk=false;auto cx=x.fake();auto rx=finishOrder(x.sampler,FinishWorld::Base,{0x30001,true},cx);CHECK(!rx.done&&rx.reason.find("refused the completion entry")!=std::string::npos); }
+    // Different function bytes in any of the four: refused before any call; an unreadable mission system too.
+    { for(int site=0;site<4;++site){FinishWorld w;auto c=w.fake();
+          std::vector<uint8_t>& m=site==0?w.lookup:w.graph;size_t at=site==0?0xb210:site==1?0x5400:site==2?0x6ab0:0x17700;m[at+1]^=1;
+          CHECK(!finishSitesOk(w.sampler));auto r=finishOrder(w.sampler,FinishWorld::Base,{0x30001,true},c);CHECK(!r.done&&w.calls.empty()&&r.reason.find("first bytes")!=std::string::npos);}
+      FinishWorld e;e.put<uint64_t>(FinishWorld::Base+0x7c0aff8,uint64_t(0));auto ce=e.fake();auto re=finishOrder(e.sampler,FinishWorld::Base,{0x30001,true},ce);
+      CHECK(!re.done&&e.calls.empty()); }
     if(!failures)std::puts("order sync checks passed");
     return failures?1:0;
 }

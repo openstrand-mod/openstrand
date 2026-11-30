@@ -640,6 +640,7 @@ build/others-test: $(OTHERS_SRC) others.h double.h puppet.h nametag.h gear.h car
 others-test: build/others-test
 	./build/others-test
 .PHONY: others-test
+ORDERS_SRC = orders_test.cpp orders.cpp discovery.cpp
 build/orders-test: orders_test.cpp orders.cpp orders.h discovery.cpp | build
 	$(CXX) $(FLAGS) orders_test.cpp orders.cpp discovery.cpp -o $@
 build/guard-test: guard_test.cpp guard_win.h | build
@@ -807,6 +808,7 @@ game-thread-test: build/commands-test build/groupmules-test build/quickchat-test
 	python3 -B mutants.py --sources "$(CROWD_SRC)" --prefix build/mutant-crowd- CROWD_NO_CARTS CROWD_BLOB_LENGTH CROWD_BLOB_TYPE CROWD_BLOB_RANGE CROWD_WHOLE CROWD_EVENTS_OFF CROWD_SEND_OFF CROWD_MIX CROWD_CAP CROWD_LEFT CROWD_CARRY_LOST CROWD_CARRY_BACK CROWD_ROSE CROWD_GATED && echo KILLED 13 crowd mutants
 	./build/guard-test
 	./build/orders-test
+	python3 -B mutants.py --sources "$(ORDERS_SRC)" --prefix build/mutant-orders-finish- FINISH_VARIANT FINISH_SIGNATURE FINISH_CATEGORY FINISH_STATE FINISH_INSTANCE FINISH_REMARK FINISH_BRANCH FINISH_UNITS FINISH_ORDER FINISH_ASK FINISH_MARK && echo KILLED 11 finish mutants
 	./build/link-test
 	./build/notice-test
 	./build/help-test

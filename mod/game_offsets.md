@@ -8055,6 +8055,25 @@ request sets to 3 when it was 0.
 - The mod sends a story order's "fail" only for state 8; any other way out of "in progress" (states 32 cancel, 64
   not available, 128, 256, 512, 1024, 2048 exist in `EDSMissionState`) is logged (`ORDER story ...`) and not sent.
 
+## What the terminal's hand-in does for a main or sub order beyond the success request (finish verb)
+
+**Evidence:** Static, decompiled `0x33b28e0` (2026-11-30); the verb `puppet.cargo "finish N"` is **In development** and has not been run.
+- The routine's first argument group header is `{u32 terminal facility id, ..., u32 count at +8, groups at +0x10}`; the id is looked up with
+  `0x2c57350(*(image+0x7bf4960), id)` (the construction manager's facility lookup), so it is the terminal's id, not a porter's.
+- Per group (0x50 bytes: key, order record, unit row count/rows, an array of actor ids at +0x20) whose state byte `+0x4a` is 0:
+  the unit rows are marked, then, when the resource's category (`+0x46`) is below 2,
+  `0x33a5400(*(S+0x30), record, terminal id, &actor ids, 0)` writes four graph variables (`+0x88` mission id, `+0x8c` a
+  `DSGraphCtrlBaggageArgs` holding the actor id list, `+0x90` terminal id, `+0x94` a byte) into the order's running graph (the graph
+  registry at manager `+8`, keyed by the order key; nothing happens when the order has no running graph) and triggers it (`0x1ba2340`).
+- Then the instance word `record[1]+0x20 |= 2` when the resource has `+0x74` bit 3 clear and (`+0x44` not 2, or `+0x48` is 3); with
+  `+0x74` bit 11 set only when the graph agrees (`0x33a6ab0` sets a variable, triggers, reads the answer back).
+- Then `0x33b7700(S, {key, terminal id, byte 2 at +0xc, flags word at +0x10 bit 0 = "a facility with +0xa9 bit 0"})` queues the entry
+  (under `S+0x90`; returns 0 when the record has no instance). `0x33b1410` drains it: with the instance mark it calls the success
+  request `0x33b82d0(S, id, entry flag, ~entry flag)`.
+- The mod's `finish N` runs the graph event, the mark and the entry for an order whose units are all delivered, with terminal id -1
+  and an empty actor list (orders.h, `FinishCalls`). Unknown until a live run: whether the order's graph needs the terminal or the
+  actors, what the evaluation does with no terminal, and what the facility flag bit 0 changes (the verb leaves it 0).
+
 ## Delivery rewards: likes, porter grade and facility connection levels
 
 **Evidence:** Static only, nothing called (2026-11-15).
