@@ -21,7 +21,7 @@ build:
 build/version.rc: FORCE | build
 	python3 -B ../tools/versioninfo.py "$(VERSION)" openstrand.exe "OpenStrand launcher" $@
 PORTMAP_SRC = portmap.cpp
-OPTIONS_SRC = options_text.cpp
+OPTIONS_SRC = options_text.cpp owner_rules.cpp
 VOICE_SRC = voice.cpp voice_client.cpp
 VOICE_HEADERS = voice.h voice_wire.h voice_client.h voice_wasapi_win.h ../vendor/g711/g711.h
 build/openstrand.exe: main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
@@ -154,6 +154,18 @@ ids-test:
 	python3 -B test_ids.py main.cpp
 test: ids-test
 .PHONY: ids-test
+
+# The server owner's rule words (owner_rules.h) against the server's own policy code (../world/world.cpp setPolicy): a rule with
+# no name or explanation, other allowed values or another range fail it.
+OWNER_RULES_SRC = owner_rules_test.cpp owner_rules.cpp
+OWNER_RULES_ARGS = ../world/world.cpp ../world/world.h ../world/footpaths.h
+build/owner-rules-test: $(OWNER_RULES_SRC) owner_rules.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(OWNER_RULES_SRC) -o $@
+owner-rules-test: build/owner-rules-test
+	./build/owner-rules-test $(OWNER_RULES_ARGS)
+	python3 -B ../mod/mutants.py --sources "$(OWNER_RULES_SRC)" --prefix build/mutant-ownerrules- OWNERRULES_MISSING OWNERRULES_CHOICE OWNERRULES_RANGE OWNERRULES_WARNING --args "$(OWNER_RULES_ARGS)" && echo KILLED 4 owner rule mutants
+test: owner-rules-test
+.PHONY: owner-rules-test
 
 # Router port mapping: addresses, SSDP, the IGD description, SOAP, NAT-PMP and PCP packets and the open / renew / close
 # cycle against fake routers (../docs/reference/features/port-mapping.md).

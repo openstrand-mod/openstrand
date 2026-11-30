@@ -73,6 +73,7 @@ struct State {
     std::unordered_map<HWND,Role> roles;
     std::unordered_map<HWND,Kind> kinds;
     std::unordered_map<HWND,theme::Tone> tones;
+    std::unordered_map<HWND,std::wstring> hints;   // the quiet text of a drop-down with nothing chosen
     HWND hotTab=nullptr;int hotTabItem=-1;
 };
 inline State& state(){static State s;return s;}
@@ -217,6 +218,7 @@ inline void skin(HWND h) {
     if(set)set(h,L"DarkMode_Explorer",nullptr);
 }
 inline void role(HWND h,Role r){state().roles[h]=r;}
+inline void hint(HWND h,const std::wstring& s){state().hints[h]=s;InvalidateRect(h,nullptr,FALSE);}
 inline void kind(HWND h,Kind k){auto& s=state();s.kinds[h]=k;SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(fontOf(k)),TRUE);}
 inline void tone(HWND h,theme::Tone t){auto& s=state();auto it=s.tones.find(h);if(it!=s.tones.end()&&it->second==t)return;s.tones[h]=t;InvalidateRect(h,nullptr,TRUE);}
 inline Role roleOf(HWND h) {
@@ -331,6 +333,20 @@ inline void drawItem(DRAWITEMSTRUCT* d) {
     if(n>0&&n<1023){SendMessageW(d->hwndItem,get,d->itemID,reinterpret_cast<LPARAM>(buf));text=buf;}
     else if(n>=1023){std::wstring big(size_t(n)+1,0);SendMessageW(d->hwndItem,get,d->itemID,reinterpret_cast<LPARAM>(big.data()));big.resize(size_t(n));text=big;}
     RECT t=r;t.left+=px(10);t.right-=px(8);
+    // A heading row (item data 1, set by the page that fills the list) is a group title, never selected.
+    if(d->CtlType==ODT_LISTBOX&&SendMessageW(d->hwndItem,LB_GETITEMDATA,d->itemID,0)==1){
+        fill(dc,r,p.card);drawText(dc,t,text,state().strong,p.accent,DT_LEFT|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS);return;}
+    // Columns: "name<TAB>value<TAB>key" (the owner's rules): the first two in ink, the last quiet.
+    if(d->CtlType==ODT_LISTBOX&&text.find(L'\t')!=std::wstring::npos){
+        std::vector<std::wstring> cells;size_t from=0;
+        for(;;){auto at=text.find(L'\t',from);if(at==std::wstring::npos){cells.push_back(text.substr(from));break;}cells.push_back(text.substr(from,at-from));from=at+1;}
+        int total=width(t);int w0=total*38/100,w1=total*40/100;
+        RECT c0{t.left,t.top,t.left+w0-px(6),t.bottom},c1{t.left+w0,t.top,t.left+w0+w1-px(6),t.bottom},c2{t.left+w0+w1,t.top,t.right,t.bottom};
+        drawText(dc,c0,cells[0],state().body,ink,DT_LEFT|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS);
+        if(cells.size()>1)drawText(dc,c1,cells[1],state().body,ink,DT_LEFT|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS);
+        if(cells.size()>2)drawText(dc,c2,cells[2],state().caption,selected?ink:p.dim,DT_LEFT|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS);
+        if(selected){RECT bar{r.left,r.top+px(5),r.left+px(3),r.bottom-px(5)};fill(dc,bar,p.accent);}
+        return;}
     drawText(dc,t,text,state().body,ink,DT_LEFT|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS);
     if(selected&&d->CtlType==ODT_LISTBOX){RECT bar{r.left,r.top+px(5),r.left+px(3),r.bottom-px(5)};fill(dc,bar,p.accent);}
 }
@@ -346,6 +362,7 @@ inline void paintCombo(HWND h,HDC dc) {
     Rgb ink=enabled?p.ink:p.disabledInk;
     if(hot&&enabled&&!open){RECT inner=rc;fill(mem,inner,p.hover);}
     RECT t=rc;t.left+=px(10);t.right-=px(34);
+    if(text.empty()){auto it=state().hints.find(h);if(it!=state().hints.end()){drawText(mem,t,it->second,state().body,enabled?p.dim:p.disabledInk,DT_LEFT|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS);}}
     drawText(mem,t,text,state().body,ink,DT_LEFT|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS);
     // The chevron.
     {Gfx g(mem);float cx=float(rc.right-px(18)),cy=float(rc.top+height(rc)/2.0f),a=float(px(4));

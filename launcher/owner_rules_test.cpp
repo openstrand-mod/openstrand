@@ -1,0 +1,96 @@
+// The owner's rule words (owner_rules.h) against the server's own policy code: every rule of world/world.cpp setPolicy has a
+// name and an explanation here, with the same allowed values or range, and nothing is described that the server does not have.
+// Usage: owner-rules-test ../world/world.cpp ../world/world.h ../world/footpaths.h. MUTANT_OWNERRULES_* must fail here.
+#include "owner_rules.h"
+#include <cstdio>
+#include <fstream>
+#include <map>
+#include <regex>
+#include <set>
+#include <sstream>
+using namespace launcher::ownerrules;
+static int failures=0;
+#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"owner rules oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+#define SAY(...) do{std::fprintf(stderr,"owner rules oracle: " __VA_ARGS__);std::fputc('\n',stderr);++failures;}while(0)
+static std::string slurp(const char* path){std::ifstream f(path,std::ios::binary);std::stringstream s;s<<f.rdbuf();return s.str();}
+
+int main(int argc,char** argv) {
+    if(argc<4){std::fprintf(stderr,"usage: owner-rules-test world.cpp world.h footpaths.h\n");return 2;}
+    auto world=slurp(argv[1]),header=slurp(argv[2])+slurp(argv[3]);
+    CHECK(!world.empty()&&!header.empty());
+    // The constants the server's ranges are written with.
+    std::map<std::string,long long> constants;
+    for(auto name:{"MaxObjectsPerPlayer","MaxAccounts","MaxNearCap","MaxDays"}) {
+        std::smatch m;std::regex re(std::string(name)+"\\s*=\\s*(\\d+)");
+        if(std::regex_search(header,m,re))constants[name]=std::stoll(m[1]);else SAY("the constant %s is not in the server's headers",name);
+    }
+    auto value=[&](std::string t)->long long{
+        std::smatch m;
+        if(std::regex_search(t,m,std::regex("(MaxObjectsPerPlayer|MaxAccounts|MaxNearCap|MaxDays)")))return constants[m[1]];
+        return std::stoll(t);
+    };
+    // setPolicy: `if(key=="K")pick(p.f,{"a","b"});` and `if(key=="K")number(p.f,least,most);`
+    std::regex rule("(?:if|else if)\\(key==\"(\\w+)\"\\)(pick|number)\\(p\\.\\w+,([^;]*)\\);");
+    std::set<std::string> seen;
+    for(auto it=std::sregex_iterator(world.begin(),world.end(),rule);it!=std::sregex_iterator();++it) {
+        std::string key=(*it)[1],kind=(*it)[2],args=(*it)[3];
+        seen.insert(key);
+        auto r=find(key);
+        if(!r){SAY("the server's rule '%s' has no name and explanation",key.c_str());continue;}
+        if(kind=="pick") {
+            CHECK(r->kind==Kind::Choice);
+            std::vector<std::string> server;
+            std::regex quoted("\"(\\w+)\"");
+            for(auto v=std::sregex_iterator(args.begin(),args.end(),quoted);v!=std::sregex_iterator();++v)server.push_back((*v)[1]);
+            std::vector<std::string> ours;for(auto& c:r->choices)ours.push_back(c.value);
+            if(server!=ours)SAY("'%s': the server allows a different set of values",key.c_str());
+        } else {
+            CHECK(r->kind==Kind::Number);
+            std::string a=args;auto comma=a.find(',');
+            long long least=value(a.substr(0,comma)),most=value(a.substr(comma+1));
+            if(r->least!=least||r->most!=most)SAY("'%s': the server's range is %lld to %lld, the table's %lld to %lld",key.c_str(),least,most,r->least,r->most);
+        }
+    }
+    CHECK(seen.size()>=40);
+    for(auto& r:all())if(!seen.count(r.key))SAY("'%s' is described but the server has no such rule",r.key);
+    // Every rule is explained in words.
+    std::set<std::string> keys;
+    for(auto& r:all()) {
+        CHECK(keys.insert(r.key).second);
+        CHECK(r.name[0]&&r.what[0]);
+        CHECK(std::string(r.what).size()<=260);
+        bool grouped=false;for(auto g:groups())grouped|=g==r.group;
+        CHECK(grouped);
+        if(r.kind==Kind::Choice) {
+            CHECK(r.choices.size()>=2);
+            std::set<std::string> values;
+            for(auto& c:r.choices){CHECK(c.value[0]&&c.means[0]);CHECK(values.insert(c.value).second);CHECK(allowed(r.key,c.value));CHECK(valueWords(r.key,c.value)!=c.value);}
+            CHECK(!allowed(r.key,"zz-not-a-value"));
+        } else {
+            CHECK(r.least<=r.most);CHECK(rangeText(r).find(std::to_string(r.most))!=std::string::npos);
+            CHECK(allowed(r.key,std::to_string(r.least))&&allowed(r.key,std::to_string(r.most)));
+            CHECK(!allowed(r.key,std::to_string(r.most+1))&&!allowed(r.key,"")&&!allowed(r.key,"-1")&&!allowed(r.key,"ten"));
+        }
+        CHECK(details(r.key,"x","","friends","").find(r.name)!=std::string::npos);
+    }
+    for(auto g:groups())CHECK(std::string(groupName(g)).size()>3);
+    // The words around the values.
+    CHECK(valueWords("limit","0")=="0: no limit");
+    CHECK(valueWords("limit","200")=="200 objects");
+    CHECK(valueWords("join","invite").find("invitation")!=std::string::npos);
+    CHECK(valueWords("never_heard_of","x")=="x");
+    CHECK(valueShort("join","invite").find("invitation")!=std::string::npos&&valueShort("join","invite").find("invite")==std::string::npos);
+    CHECK(valueShort("limit","200")=="200 objects"&&valueShort("nothing","7")=="7");
+    CHECK(allowed("never_heard_of","anything"));                       // a newer server's rule is still editable
+    auto d=details("rankings","on","The leaderboards rank you.","friends","off");
+    CHECK(d.find("Warning:")!=std::string::npos&&d.find("crashed")!=std::string::npos);   // the one rule with a known crash
+    CHECK(d.find("friends preset has it as off: off")!=std::string::npos);
+    CHECK(details("chat","on","","public","off").find("Warning")==std::string::npos);
+    auto u=details("never_heard_of","7","","public","9");
+    CHECK(u.find("no words for yet")!=std::string::npos&&u.find("9")!=std::string::npos);
+    for(auto p:{"friends","solo","public"})CHECK(std::string(presetSentence(p)).size()>40);
+    CHECK(std::string(presetSentence("other"))=="");
+    if(failures){std::fprintf(stderr,"%d owner rules checks failed\n",failures);return 1;}
+    std::puts("owner rules: every rule of the server has its words");
+    return 0;
+}

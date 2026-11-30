@@ -20,6 +20,7 @@
 #include "padnav_win.h"
 #include "theme_win.h"
 #include "options_text.h"
+#include "owner_rules.h"
 #include <map>
 #include <algorithm>
 #include "portmap_win.h"
@@ -348,11 +349,12 @@ Session chosenSession(){Session s;s.colour=yourColour;s.name=utf8(player);s.port
 void render();
 // ---- A group server's rules (strand.h): the join screen and "My strand on this server", each a window of its own
 // over the launcher, which is disabled while one is open. Built without being seen on a screen (README).
-struct Popup {HWND h=nullptr;bool done=false;int result=0;std::function<void(int)> command;};
+struct Popup {HWND h=nullptr;bool done=false;int result=0;std::function<void(int)> command;std::function<void(int,int)> notify;};   // notify: id and the code of a list or drop-down's change
 Popup* popup=nullptr;
 LRESULT CALLBACK popupProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     try{
         if(msg==WM_COMMAND&&popup&&popup->h==h&&HIWORD(wp)==BN_CLICKED){popup->command(LOWORD(wp));return 0;}
+        if(msg==WM_COMMAND&&popup&&popup->h==h&&HIWORD(wp)!=BN_CLICKED&&popup->notify){popup->notify(LOWORD(wp),HIWORD(wp));return 0;}
         if(msg==WM_CLOSE&&popup&&popup->h==h){popup->done=true;return 0;}
         {LRESULT out=0;if(ui::handle(h,msg,wp,lp,out))return out;}
         if(msg==WM_PAINT){PAINTSTRUCT ps;HDC dc=wp?reinterpret_cast<HDC>(wp):BeginPaint(h,&ps);ui::paintFrames(h,dc);if(!wp)EndPaint(h,&ps);if(ringControl&&GetParent(ringControl)==h)padnav::drawRing(h,ringControl);return 0;}
@@ -374,7 +376,10 @@ int runPopup(Popup& p,const wchar_t* title,int width,int height,const std::funct
     static bool registered=false;
     if(!registered){WNDCLASSW cls{};cls.hInstance=GetModuleHandleW(nullptr);cls.lpszClassName=L"OpenStrandPopup";cls.lpfnWndProc=popupProcedure;cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hIcon=LoadIconW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(1));RegisterClassW(&cls);registered=true;}
     HWND owner=popup?popup->h:window;RECT r;GetWindowRect(owner,&r);
-    p.h=CreateWindowExW(WS_EX_CONTROLPARENT|WS_EX_DLGMODALFRAME,L"OpenStrandPopup",title,WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN,r.left+ui::px(30),r.top+ui::px(30),ui::px(width),ui::px(height),owner,nullptr,GetModuleHandleW(nullptr),nullptr);
+    RECT work;SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);   // never larger than the screen's usable area, whatever the scale
+    int ww=std::min<int>(ui::px(width),work.right-work.left),wh=std::min<int>(ui::px(height),work.bottom-work.top);
+    int wx=std::clamp<int>(r.left+ui::px(30),work.left,std::max<int>(work.left,work.right-ww)),wy=std::clamp<int>(r.top+ui::px(30),work.top,std::max<int>(work.top,work.bottom-wh));
+    p.h=CreateWindowExW(WS_EX_CONTROLPARENT|WS_EX_DLGMODALFRAME,L"OpenStrandPopup",title,WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN,wx,wy,ww,wh,owner,nullptr,GetModuleHandleW(nullptr),nullptr);
     if(!p.h)throw std::runtime_error("Cannot open the window.");
     ui::titleBar(p.h);
     auto previous=popup;popup=&p;
@@ -612,15 +617,59 @@ void strandView(){
 // "Server owner": the owner's actions on the group server this launcher hosts and gave its key as the owner's
 // (owner.h): the players with their counts, members, removing all of a player's objects, the review queue and the
 // rules, each a call signed with this install's key. Built without being seen on a screen (README).
+bool ownerOpensOnRules=false;   // --ui-preview owner-rules
 void ownerView(){
     if(!haveStrand||!owner::available(strandSession,keys))throw std::runtime_error("Host a group server from this launcher first: only its owner key makes these calls.");
     auto t=targetOf(strandSession);auto send=strand::transport(t);
     {strand::Policy first;std::string why;if(!owner::connect(t,send,first,why))throw std::runtime_error(why);}
-    enum {Info=601,Players,MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,Queue,AcceptSelected,RejectSelected,Rules,Value,SetRule,Preset,UsePreset,Note,Refresh,Close};
+    enum {Info=601,Players,MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,Queue,AcceptSelected,RejectSelected,Rules,Value,SetRule,Preset,UsePreset,Note,Refresh,Close,
+          SecPlayers,SecRules,PlayersLabel,WaitingLabel,RulesLabel,RuleDetail,ValueChoice,ValueLabel,RangeNote,PresetLabel,PresetNote};
+    namespace orl=launcher::ownerrules;
     Popup pop;owner::View view;bool shown=false;
+    std::vector<int> rowSetting;   // each row of the rules list: the index in view.policy.settings, or -1 for a group heading
+    const std::vector<int> playerIds{PlayersLabel,Players,MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,WaitingLabel,Queue,AcceptSelected,RejectSelected};
+    const std::vector<int> ruleIds{RulesLabel,Rules,RuleDetail,ValueLabel,Value,ValueChoice,RangeNote,SetRule,PresetLabel,Preset,UsePreset,PresetNote};
     auto item=[&](int id){return GetDlgItem(pop.h,id);};
     auto note=[&](const std::string& text){SetWindowTextW(item(Note),wtext(text).c_str());};
     auto fill=[&](int id,const std::vector<std::string>& rows){SendMessageW(item(id),LB_RESETCONTENT,0,0);for(auto& r:rows){auto w=wtext(r);SendMessageW(item(id),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(w.c_str()));}};
+    auto section=[&](bool rules){
+        for(int id:playerIds)ShowWindow(item(id),rules?SW_HIDE:SW_SHOW);
+        for(int id:ruleIds)ShowWindow(item(id),rules?SW_SHOW:SW_HIDE);
+        SendMessageW(item(SecPlayers),BM_SETCHECK,rules?BST_UNCHECKED:BST_CHECKED,0);SendMessageW(item(SecRules),BM_SETCHECK,rules?BST_CHECKED:BST_UNCHECKED,0);
+        if(rules){   // the editor that fits the selected rule
+            int i=int(SendMessageW(item(Rules),LB_GETCURSEL,0,0));bool pick=false;
+            if(i>=0&&size_t(i)<rowSetting.size()&&rowSetting[size_t(i)]>=0){auto r=orl::find(view.policy.settings[size_t(rowSetting[size_t(i)])].key);pick=r&&r->kind==orl::Kind::Choice;}
+            ShowWindow(item(Value),pick?SW_HIDE:SW_SHOW);ShowWindow(item(ValueChoice),pick?SW_SHOW:SW_HIDE);}};
+    // The rules list: grouped under headings, a readable name, the value in words and the server's own key quietly at the end.
+    auto showRules=[&]{
+        std::string keep;{int i=int(SendMessageW(item(Rules),LB_GETCURSEL,0,0));if(i>=0&&size_t(i)<rowSetting.size()&&rowSetting[size_t(i)]>=0)keep=view.policy.settings[size_t(rowSetting[size_t(i)])].key;}
+        SendMessageW(item(Rules),LB_RESETCONTENT,0,0);rowSetting.clear();
+        auto addRow=[&](const std::string& text,int index){auto w=wtext(text);auto at=int(SendMessageW(item(Rules),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(w.c_str())));SendMessageW(item(Rules),LB_SETITEMDATA,WPARAM(at),index<0?1:0);rowSetting.push_back(index);};
+        std::vector<char> used(view.policy.settings.size(),0);
+        for(auto g:orl::groups()){
+            bool any=false;
+            for(size_t i=0;i<view.policy.settings.size();++i){
+                auto r=orl::find(view.policy.settings[i].key);if(!r||r->group!=g)continue;
+                if(!any){addRow(orl::groupName(g),-1);any=true;}
+                auto& st=view.policy.settings[i];addRow(std::string(r->name)+"\t"+orl::valueShort(st.key,st.value)+"\t"+st.key,int(i));used[i]=1;}}
+        bool more=false;   // a rule this launcher has no words for (a newer server): listed and edited as text
+        for(size_t i=0;i<view.policy.settings.size();++i)if(!used[i]){if(!more){addRow("Rules this launcher has no words for",-1);more=true;}auto& st=view.policy.settings[i];addRow(st.key+"\t"+st.value+"\t"+st.text,int(i));}
+        int want=-1;for(size_t i=0;i<rowSetting.size();++i)if(rowSetting[i]>=0&&(keep.empty()?want<0:view.policy.settings[size_t(rowSetting[i])].key==keep)){want=int(i);if(!keep.empty())break;}
+        if(want>=0)SendMessageW(item(Rules),LB_SETCURSEL,WPARAM(want),0);
+        InvalidateRect(item(Rules),nullptr,TRUE);};
+    auto showRule=[&]{   // the selected rule: what it does, what each value means, and the field that fits it
+        int i=int(SendMessageW(item(Rules),LB_GETCURSEL,0,0));
+        if(i<0||size_t(i)>=rowSetting.size())return;
+        if(rowSetting[size_t(i)]<0){   // a heading: the next row
+            if(size_t(i)+1<rowSetting.size()){SendMessageW(item(Rules),LB_SETCURSEL,WPARAM(i+1),0);i+=1;}else return;}
+        auto& st=view.policy.settings[size_t(rowSetting[size_t(i)])];auto r=orl::find(st.key);
+        SetWindowTextW(item(RuleDetail),wtext(orl::details(st.key,st.value,st.text,view.policy.preset,st.preset)).c_str());
+        SendMessageW(item(ValueChoice),CB_RESETCONTENT,0,0);
+        if(r&&r->kind==orl::Kind::Choice){
+            int cur=-1,n=0;for(auto& c:r->choices){auto w=wtext(std::string(c.value)+": "+c.means);SendMessageW(item(ValueChoice),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(w.c_str()));if(st.value==c.value)cur=n;++n;}
+            SendMessageW(item(ValueChoice),CB_SETCURSEL,WPARAM(cur),0);SetWindowTextW(item(RangeNote),L"Choose a value, then Set rule.");}
+        else{SetWindowTextW(item(Value),wtext(st.value).c_str());SetWindowTextW(item(RangeNote),wtext(r?"A number from "+orl::rangeText(*r)+".":std::string("Any value; the server checks it.")).c_str());}
+        section(true);};
     auto refresh=[&]{
         std::string why;shown=owner::fetch(t,send,view,why);
         std::string info=shown?"Server "+(view.name.empty()?std::string("without a name"):"\""+view.name+"\"")+" ("+view.policy.server+"), "+view.policy.preset+" preset, "
@@ -632,15 +681,21 @@ void ownerView(){
         fill(Players,rows);rows.clear();
         if(shown)for(auto& w:view.waiting)rows.push_back(w.text());
         fill(Queue,rows);
-        fill(Rules,shown?owner::rules(view.policy):std::vector<std::string>());
-        for(int id:{MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,AcceptSelected,RejectSelected,SetRule,UsePreset})EnableWindow(item(id),shown);};
+        if(shown)showRules();else{SendMessageW(item(Rules),LB_RESETCONTENT,0,0);rowSetting.clear();}
+        for(int id:{MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,AcceptSelected,RejectSelected,SetRule,UsePreset,Value,ValueChoice})EnableWindow(item(id),shown);
+        showRule();};
     auto player=[&]()->const owner::Player&{
         int i=int(SendMessageW(item(Players),LB_GETCURSEL,0,0));
         if(i<0||size_t(i)>=view.players.size())throw std::runtime_error("Select a player first.");
         return view.players[size_t(i)];};
     auto run=[&](const owner::Action& a){auto done=owner::act(t,send,a);refresh();note(done.message);};
+    pop.notify=[&](int id,int code){
+        if(code==LBN_SELCHANGE&&id==Rules)showRule();
+        if(code==CBN_SELCHANGE&&id==Preset){int i=int(SendMessageW(item(Preset),CB_GETCURSEL,0,0));SetWindowTextW(item(PresetNote),i>=0&&i<3?wtext(orl::presetSentence(PolicyNames[i])).c_str():L"");}};
     pop.command=[&](int id){
         if(id==Close){pop.done=true;return;}
+        if(id==SecPlayers){section(false);return;}
+        if(id==SecRules){section(true);return;}
         if(id==Refresh){refresh();note("");return;}
         if(id==MemberYes||id==MemberNo||id==AcceptPlayer){
             auto& p=player();if(!p.known)throw std::runtime_error(p.name+" is a builder from a linked server, not a player of this server.");
@@ -666,32 +721,47 @@ void ownerView(){
             refresh();note(said);}
         if(id==SetRule){
             int i=int(SendMessageW(item(Rules),LB_GETCURSEL,0,0));
-            if(i<0||size_t(i)>=view.policy.settings.size())throw std::runtime_error("Select a rule first.");
-            auto value=utf8(text(item(Value)));if(value.empty())throw std::runtime_error("Type the rule's new value first.");
-            run({"policy","","","",{view.policy.settings[size_t(i)].key+"="+value}});}
+            if(i<0||size_t(i)>=rowSetting.size()||rowSetting[size_t(i)]<0)throw std::runtime_error("Select a rule first.");
+            auto& st=view.policy.settings[size_t(rowSetting[size_t(i)])];auto r=orl::find(st.key);std::string value;
+            if(r&&r->kind==orl::Kind::Choice){int c=int(SendMessageW(item(ValueChoice),CB_GETCURSEL,0,0));if(c<0||size_t(c)>=r->choices.size())throw std::runtime_error("Choose the rule's new value first.");value=r->choices[size_t(c)].value;}
+            else value=utf8(text(item(Value)));
+            if(value.empty())throw std::runtime_error("Type the rule's new value first.");
+            if(!orl::allowed(st.key,value))throw std::runtime_error(r?"This rule is a number from "+orl::rangeText(*r)+".":"The server does not accept that value.");
+            run({"policy","","","",{st.key+"="+value}});}
         if(id==UsePreset){
             auto i=SendMessageW(item(Preset),CB_GETCURSEL,0,0);if(i<0||i>2)throw std::runtime_error("Choose a preset first.");
-            if(MessageBoxW(pop.h,wtext(std::string("Use the ")+PolicyNames[i]+" preset? Every setting becomes the preset's; what you changed is lost. It applies to uploads from now on.").c_str(),L"Server rules",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+            if(MessageBoxW(pop.h,wtext(std::string(orl::presetSentence(PolicyNames[i]))+"\n\nUse the "+PolicyNames[i]+" preset? Every rule becomes the preset's; what you changed is lost. It applies to uploads from now on.").c_str(),L"Server rules",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES)return;
             run({"policy","","",PolicyNames[i],{}});}};
-    runPopup(pop,L"Server owner",940,700,[&](HWND h){
-        popupControl(h,Info,L"EDIT",L"",ES_READONLY|ES_MULTILINE,20,12,884,60);
-        popupControl(h,0,L"STATIC",L"Players (select one):",SS_LEFT,20,74,884,22);
-        popupControl(h,Players,L"LISTBOX",L"",LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|WS_VSCROLL|WS_HSCROLL,20,96,884,126);
+    runPopup(pop,L"Server owner",1000,650,[&](HWND h){
+        popupControl(h,Info,L"EDIT",L"",ES_READONLY|ES_MULTILINE,20,10,960,64);
+        popupControl(h,SecPlayers,L"BUTTON",L"Players and waiting",BS_AUTORADIOBUTTON|WS_GROUP,20,82,230,40);ui::role(item(SecPlayers),ui::Role::Tile);
+        popupControl(h,SecRules,L"BUTTON",L"Rules",BS_AUTORADIOBUTTON,258,82,150,40);ui::role(item(SecRules),ui::Role::Tile);
+        popupControl(h,PlayersLabel,L"STATIC",L"Players (select one):",SS_LEFT,20,134,960,22);
+        popupControl(h,Players,L"LISTBOX",L"",LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|WS_VSCROLL|WS_HSCROLL,20,158,960,132);
         int x=20;for(auto b:std::initializer_list<std::pair<int,const wchar_t*>>{{MemberYes,L"Make member"},{MemberNo,L"Not a member"},{AcceptPlayer,L"Accept all of player"},{RejectPlayer,L"Reject all of player"},{RemovePlayer,L"Remove all of player..."}}){
-            popupControl(h,b.first,L"BUTTON",b.second,0,x,228,170,32);x+=178;}
-        popupControl(h,0,L"STATIC",L"Waiting for you, or held by the rules (Shift and Ctrl select several):",SS_LEFT,20,268,884,22);
-        popupControl(h,Queue,L"LISTBOX",L"",LBS_EXTENDEDSEL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|WS_VSCROLL|WS_HSCROLL,20,290,884,110);
-        popupControl(h,AcceptSelected,L"BUTTON",L"Accept selected",0,20,406,220,32);popupControl(h,RejectSelected,L"BUTTON",L"Reject selected (kept for its builder)",0,248,406,330,32);
-        popupControl(h,0,L"STATIC",L"Rules (select one, type its new value, Set):",SS_LEFT,20,446,884,22);
-        popupControl(h,Rules,L"LISTBOX",L"",LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|WS_VSCROLL|WS_HSCROLL,20,468,884,100);
-        popupControl(h,Value,L"EDIT",L"",ES_AUTOHSCROLL,20,574,160,30);popupControl(h,SetRule,L"BUTTON",L"Set selected rule",0,188,574,200,30);
-        auto combo=popupControl(h,Preset,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,450,574,220,120);
-        for(auto name:{L"Friends",L"Solo archive",L"Public"})SendMessageW(combo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
-        popupControl(h,UsePreset,L"BUTTON",L"Use this preset",0,678,574,226,30);
-        popupControl(h,Note,L"STATIC",L"",SS_LEFT,20,612,560,44);
-        popupControl(h,Refresh,L"BUTTON",L"Refresh",0,590,614,150,36);popupControl(h,Close,L"BUTTON",L"Close",BS_DEFPUSHBUTTON,750,614,154,36);
-        SendMessageW(item(Players),LB_SETHORIZONTALEXTENT,1600,0);SendMessageW(item(Queue),LB_SETHORIZONTALEXTENT,1600,0);SendMessageW(item(Rules),LB_SETHORIZONTALEXTENT,2400,0);
-        refresh();});
+            popupControl(h,b.first,L"BUTTON",b.second,0,x,296,184,36);x+=194;}
+        popupControl(h,WaitingLabel,L"STATIC",L"Waiting for you, or held by the rules (Shift and Ctrl select several):",SS_LEFT,20,344,960,22);
+        popupControl(h,Queue,L"LISTBOX",L"",LBS_EXTENDEDSEL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|WS_VSCROLL|WS_HSCROLL,20,368,960,112);
+        popupControl(h,AcceptSelected,L"BUTTON",L"Accept selected",0,20,490,230,36);popupControl(h,RejectSelected,L"BUTTON",L"Reject selected (kept for its builder)",0,260,490,340,36);
+        popupControl(h,RulesLabel,L"STATIC",L"Rules, by topic. Select one to read what it does and what each value means.",SS_LEFT,20,134,960,22);
+        popupControl(h,Rules,L"LISTBOX",L"",LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|WS_VSCROLL,20,158,520,382);
+        popupControl(h,RuleDetail,L"EDIT",L"",ES_READONLY|ES_MULTILINE|WS_VSCROLL,552,158,428,210);
+        popupControl(h,ValueLabel,L"STATIC",L"New value:",SS_LEFT,552,384,90,22);
+        popupControl(h,Value,L"EDIT",L"",ES_AUTOHSCROLL,646,378,214,34);
+        {auto c=popupControl(h,ValueChoice,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,646,378,214,34);ui::hint(c,L"Choose a value");SendMessageW(c,CB_SETDROPPEDWIDTH,ui::px(560),0);}
+        popupControl(h,SetRule,L"BUTTON",L"Set rule",0,868,378,112,34);
+        popupControl(h,RangeNote,L"STATIC",L"",SS_LEFT,552,416,428,22);
+        popupControl(h,PresetLabel,L"STATIC",L"Preset: replaces every rule with the preset's",SS_LEFT,552,444,428,22);
+        {auto combo=popupControl(h,Preset,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,552,468,308,34);
+         for(auto name:{L"Friends",L"Solo archive",L"Public"})SendMessageW(combo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+         ui::hint(combo,L"Choose a preset to read what it does");}
+        popupControl(h,UsePreset,L"BUTTON",L"Use preset",0,868,468,112,34);
+        popupControl(h,PresetNote,L"STATIC",L"",SS_LEFT,552,508,428,56);
+        popupControl(h,Note,L"STATIC",L"",SS_LEFT,20,566,700,44);
+        popupControl(h,Refresh,L"BUTTON",L"Refresh",0,760,566,100,36);popupControl(h,Close,L"BUTTON",L"Close",BS_DEFPUSHBUTTON,874,566,106,36);
+        for(int id:{Info,RuleDetail,RangeNote,PresetNote,PresetLabel,RulesLabel,ValueLabel,PlayersLabel,WaitingLabel})if(id==RangeNote||id==PresetNote||id==PresetLabel||id==RulesLabel||id==PlayersLabel||id==WaitingLabel)ui::kind(item(id),ui::Kind::Dim);
+        SendMessageW(item(Players),LB_SETHORIZONTALEXTENT,1600,0);SendMessageW(item(Queue),LB_SETHORIZONTALEXTENT,1600,0);
+        refresh();section(ownerOpensOnRules);});
 }
 // Group play (README "A group on one server"). The host's invite: the group's key, the server's port and this PC's
 // addresses. It is the same every session while the key and the addresses stay the same.
@@ -1673,7 +1743,7 @@ void preview(const std::string& name){
     else if(name=="strand")strandView();
     else if(name=="who")friendsView(t,send);
     else if(name=="import")importView(t,send);
-    else if(name=="owner")ownerView();
+    else if(name=="owner"||name=="owner-rules"){ownerOpensOnRules=name=="owner-rules";ownerView();}
     else if(name=="keyboard")typeWithPad(child(Name));
 }
 // The window's DPI: per monitor (the manifest asks for it), OPENSTRAND_UI_DPI for a test copy (to look at 150 %), else the system's.

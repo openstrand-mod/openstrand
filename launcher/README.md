@@ -16,6 +16,9 @@ make -C launcher update-test
 make -C launcher publiclist-test
 make -C launcher padnav-test
 make -C launcher theme-test
+make -C launcher options-text-test
+make -C launcher ids-test
+make -C launcher owner-rules-test
 ```
 
 ## Look
@@ -38,6 +41,16 @@ scales them, scrolls a page that is taller than the window and keeps each field 
 One primary button per page (`ui::role(child(id),ui::Role::Primary)`); `setHelpText` fills the strip at the foot of the page.
 The manifest (`launcher.manifest`) asks for Common Controls 6 and per-monitor DPI. A test copy (`--dev-direct`) reads `OPENSTRAND_UI_DPI`
 (for example 144), `OPENSTRAND_UI_HIGH_CONTRAST=1` and `--ui-preview NAME` (a pop-up or page state without a server).
+
+## Server owner window
+
+The window has two sections. **Players and waiting** lists the players and what waits for the owner. **Rules** lists every rule of
+the server by topic (`owner_rules.h`, `owner_rules.cpp`): a readable name, the value in words and the server's own key quietly at
+the end; selecting one shows what it does, what each allowed value means, the preset's value and any warning, and the field that
+fits it (a drop-down for fixed choices, a number with its range, text for a rule this launcher has no words for). A preset is
+chosen from a drop-down with a sentence on what it does and is confirmed before it replaces the rules. `owner-rules-test` reads the
+server's policy code (`world/world.cpp`, `setPolicy`) and fails when a rule has no name and explanation here or the allowed
+values or range differ, and kills 4 mutants. The calls and their format are `owner.h`'s, unchanged.
 
 ## Updates
 
