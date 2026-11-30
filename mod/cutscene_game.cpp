@@ -53,7 +53,14 @@ Scene Identify::sample(const State& s){
     out.loading=!s.ui.flagsKnown||bool(flags&ui::LoadingMask);
     out.choice=s.ui.menuKnown&&s.ui.page&&s.ui.pageId==6;
     const auto scene=s.ui.flags&(ui::bit(18)|ui::bit(19)|ui::bit(20)|ui::bit(6));
-    out.active=s.ui.flagsKnown&&scene&&!out.loading;
+    // The terminal, the cuff links and the results set the Cutscene bit too (live, two games): a screen the player works in is no scene.
+    // The hand-in animation at the terminal has no page and no screen flag of its own, and is one.
+    bool screen=flags&(ui::bit(5)|ui::bit(11));
+    if(s.ui.menuKnown&&s.ui.page&&s.ui.pageId!=2&&s.ui.pageId!=4&&s.ui.pageId!=5&&s.ui.pageId!=6)screen=true;
+#ifdef MUTANT_CUTGAME_SCREEN
+    screen=false;
+#endif
+    out.active=s.ui.flagsKnown&&scene&&!out.loading&&!screen;
     out.kind=(scene&ui::bit(18))?Kind::Movie:(scene&ui::bit(20))?Kind::Acting:Kind::Realtime;
     out.pageReady=s.ui.menuKnown&&s.ui.page&&(s.ui.pageId==2||(s.ui.pageId==5&&s.fast.bits&&(*s.fast.bits&1)));
 #ifdef MUTANT_CUTGAME_PAGE
