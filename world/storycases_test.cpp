@@ -70,7 +70,7 @@ struct Scenario {
             ops.remove=[&](uint32_t index){g.v.records.erase(std::remove_if(g.v.records.begin(),g.v.records.end(),[&](auto& r){return r.index==index;}),g.v.records.end());};
             ops.make=[&](const mod::orderload::Case& c){CHECK(g.v.units[c.tag.unit].state==mod::orders::NotDelivered);
                 for(auto& r:g.v.records)if(r.unit==c.tag.unit)return false;
-                auto r=initial().records[c.tag.unit];r.position=c.position;g.v.records.push_back(r);return true;};
+                auto r=initial().records[0];r.unit=c.tag.unit;r.index=c.tag.unit+1;r.slot=mod::orders::UnitSync::key(M,c.tag.unit);r.position=c.position;g.v.records.push_back(r);return true;};
             CHECK(g.core.apply(st,ops));for(auto& e:st.say){auto r=server.say(i,e,Now+int64_t(now/1000));CHECK(r.status==200||r.status==409);}
         }
         for(unsigned i=0;i<games.size();++i)if(games[i].online)games[i].core.hear(server.read(i,Now+int64_t(now/1000)),now);
@@ -120,7 +120,7 @@ static void splitFinish(bool early){
             ops.remove=[&](uint32_t index){g.v.records.erase(std::remove_if(g.v.records.begin(),g.v.records.end(),[&](auto& r){return r.index==index;}),g.v.records.end());};
             ops.make=[&](const mod::orderload::Case& c){CHECK(g.v.units[c.tag.unit].state==mod::orders::NotDelivered);
                 for(auto& r:g.v.records)if(r.unit==c.tag.unit)return false;
-                auto r=initial().records[c.tag.unit];r.position=c.position;g.v.records.push_back(r);return true;};
+                auto r=initial().records[0];r.unit=c.tag.unit;r.index=c.tag.unit+1;r.slot=mod::orders::UnitSync::key(M,c.tag.unit);r.position=c.position;g.v.records.push_back(r);return true;};
             CHECK(g.core.apply(st,ops));for(auto& e:st.say)if(!(i==1&&dropFinal))CHECK(server.say(i,e,Now+int64_t(now/1000)).status==200);
         }
         for(unsigned i=0;i<games.size();++i)games[i].core.hear(server.read(i,Now+int64_t(now/1000)),now);
@@ -240,15 +240,57 @@ static void simulate(unsigned players,unsigned seed){
         for(auto& u:g.v.units)if(u.state==mod::orders::NotDelivered)CHECK(present.count(u.unit));}
 }
 static void policyAnswer(){
+    for(auto rule:{"players","keep","share"})for(auto own:{"keep","share"}){Server s;auto p=s.w.policy();setPolicy(p,std::string("story_take_cases=")+rule);s.w.setPolicy(p);
+        mod::storycases::Policy reader;reader.read(s.w.apiPolicy().dump(),1000);
+        CHECK(reader.settings(true,true,"delivered","remove",1000,own).takeCases==(std::string(rule)=="players"?own:rule));}
+
     Server s;auto p=s.w.policy();mod::storycases::Policy rules;
     for(auto cases:{"players","off","on"})for(auto last:{"players","delivered","always"})for(auto cargo:{"players","remove","keep"}){
         setPolicy(p,std::string("story_cases=")+cases);setPolicy(p,std::string("story_last_case=")+last);setPolicy(p,std::string("story_delivered_cargo=")+cargo);s.w.setPolicy(p);
         auto body=s.w.apiPolicy(Now);unsigned n=0;
-        for(auto& setting:body.get("settings").items())if(setting.get("key").string().rfind("story_",0)==0){++n;CHECK(setting.get("text").string().find("Experimental story cargo")!=std::string::npos);CHECK(setting.get("preset").string()=="players");}
-        CHECK(n==3);rules.read(body.dump(),1000);
+        for(auto& setting:body.get("settings").items())if(setting.get("key").string()=="story_cases"||setting.get("key").string()=="story_take_cases"||setting.get("key").string()=="story_last_case"||setting.get("key").string()=="story_delivered_cargo"){++n;CHECK(setting.get("text").string().find("Experimental story cargo")!=std::string::npos);CHECK(setting.get("preset").string()=="players");}
+        CHECK(n==4);rules.read(body.dump(),1000);
         for(bool own:{false,true}){auto r=rules.settings(own,true,"always","keep",1000);CHECK(r.sharing==(std::string(cases)=="players"?own:std::string(cases)=="on"));CHECK(r.lastCase==(std::string(last)=="players"?"always":last));CHECK(r.deliveredCargo==(std::string(cargo)=="players"?"keep":cargo));}
     }
 }
-int main(){policyAnswer();protocol();duplicateLost();splitFinish(false);splitFinish(true);for(unsigned n:{2u,3u}){lastHolder(n);duplicateCargo(n);for(unsigned seed:{1u,19u,113u})simulate(n,seed);}
+// Freshly taking the same six-case order shares carried duplicates, independently of list order.
+static void takeCases(unsigned players){
+    for(unsigned scenario=0;scenario<7;++scenario){Scenario s(players);
+        for(auto& g:s.games){g.v.takeCases="share";g.v.orders[0].state=mod::orders::Available;g.v.records.clear();
+            for(uint8_t u=4;u<6;++u){auto row=g.v.units[0];row.unit=u;g.v.units.push_back(row);}}
+        auto take=[&](unsigned player){auto& g=s.games[player];g.v.orders[0].state=mod::orders::Progress;
+            for(uint8_t u=0;u<6;++u){auto r=initial().records[0];r.unit=u;r.index=u+1;r.slot=mod::orders::UnitSync::key(M,u);r.state=1|(mod::cargo::OnPorter<<8);g.v.records.push_back(r);}};
+        if(scenario==4){s.tick();take(0);for(unsigned t=0;t<65;++t)s.tick();CHECK(s.games[0].v.records.size()==6);continue;}
+        if(scenario==5){for(unsigned i=0;i<players;++i)take(i);for(unsigned t=0;t<6;++t)s.tick();for(auto& g:s.games)CHECK(g.v.records.size()==6);continue;}
+        if(scenario==6){s.tick();for(unsigned i=0;i<players;++i)take(i);
+            // Unit-level winners may differ when simultaneous posts interleave on the server.
+            for(unsigned u=0;u<2;++u)CHECK(s.server.say(1,hold(u),Now+int64_t(s.now/1000)).status==200);
+            for(unsigned t=0;t<6;++t)s.tick();
+            CHECK(s.games[0].v.records.size()==4&&s.games[1].v.records.size()==2);
+            if(players==3)CHECK(s.games[2].v.records.empty());
+            continue;}
+        s.tick();take(0);
+        if(scenario==1)for(unsigned i=1;i<players;++i)take(i); // simultaneous take: only accepted holds decide
+        s.tick();
+        if(scenario!=1)for(unsigned i=1;i<players;++i){take(i);s.tick();}
+        for(unsigned t=0;t<5;++t)s.tick();
+        CHECK(s.games[0].v.records.size()==6);
+        for(unsigned i=1;i<players;++i){CHECK(s.games[i].v.records.empty());CHECK(s.info[i]==std::vector<std::string>{"Your group already carries 6 of these cases."});}
+        if(scenario==2){for(unsigned i=1;i<players;++i){auto saved=s.games[i].saved;s.games[i].core=Share{};CHECK(s.games[i].core.load(saved));}s.tick();}
+        if(scenario==3){s.games[0].online=false;s.now+=140000;s.tick();s.now+=16000;s.tick();
+            for(unsigned i=1;i<players;++i){CHECK(s.games[i].v.records.size()==6);for(auto& r:s.games[i].v.records)CHECK(r.position==*s.games[i].v.porter);}continue;}
+        // Original holder drops a different pair per partner; after 3 s settling + 15 s recovery they can pick them up.
+        for(auto& r:s.games[0].v.records){r.state=1|(mod::cargo::InWorld<<8);r.position={444,555,666};}
+        for(unsigned t=0;t<5;++t)s.tick();
+        for(unsigned i=1;i<players;++i)CHECK(s.games[i].v.records.empty());
+        for(unsigned t=0;t<18;++t)s.tick();
+        for(unsigned i=1;i<players;++i){CHECK(s.games[i].v.records.size()==6);for(auto& r:s.games[i].v.records)CHECK(r.position==mod::storycases::Place({444,555,666}));}   // where the first taker put them down
+        for(unsigned i=1;i<players;++i){for(auto& r:s.games[i].v.records)if(r.unit/2==i-1)r.state=1|(mod::cargo::OnPorter<<8);}
+        for(unsigned t=0;t<14;++t)s.tick();
+        for(unsigned i=1;i<players;++i){unsigned carried=0;for(auto& r:s.games[i].v.records)carried+=mod::cargo::location(r)==mod::cargo::OnPorter;CHECK(carried==2);
+            for(unsigned other=1;other<players;++other)if(other!=i)for(unsigned u=2*(other-1);u<2*other;++u)CHECK(!s.has(i,u));}
+    }
+}
+int main(){for(unsigned n:{2u,3u})takeCases(n);policyAnswer();protocol();duplicateLost();splitFinish(false);splitFinish(true);for(unsigned n:{2u,3u}){lastHolder(n);duplicateCargo(n);for(unsigned seed:{1u,19u,113u})simulate(n,seed);}
     if(failures)return 1;
     std::puts("storycases server and lossy-link oracles passed");}

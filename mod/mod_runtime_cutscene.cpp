@@ -29,7 +29,9 @@ namespace mod_runtime {
         auto state=mod::cutscene::read(*sampler);auto scene=cutvoteIdentity.sample(state);
         const bool changed=scene.id!=cutvoteScene.id||scene.occurrence!=cutvoteScene.occurrence||scene.active!=cutvoteScene.active;
         if(changed||settings.rule!=cutvoteRule){
-            native::sync(*sampler,state,false,{},{});cutvoteTrigger.reset();cutvoteBypass=false;
+            // A menu callback is still using its copied vtable. Restore on the next ordinary tick, after it returns.
+            if(!intercept)native::sync(*sampler,state,false,{},{});
+            cutvoteTrigger.reset();cutvoteBypass=false;
             if(cutvoteScene.active)cutvote.leave(cutvoteScene.id,Why::Ended,now);
             if(scene.loading)cutvote.reset();
             if(scene.active){cutvote.enter(scene.id,scene.kind,scene.skippable,now);note(("CUTVOTE identity="+std::string(sourceName(scene.source))+" id="+std::to_string(scene.id)+" occurrence="+std::to_string(scene.occurrence)+"\n").c_str());}

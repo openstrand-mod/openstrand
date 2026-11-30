@@ -8,6 +8,12 @@ using namespace mod::groupevents;
 unsigned failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"groupevents oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 int main(){
+    {Refusals r;Event a{"casehold",10,1},b{"casehold",11,1};
+     CHECK(r.log(a,409)&&!r.log(a,409)&&r.log(b,409)&&!r.log(b,409));
+     CHECK(r.log(a,500)&&r.log(a,500)&&!r.log(a,409));
+     CHECK(!r.log(a,200)&&r.log(a,409)&&!r.log(b,409));
+     a.kind="unit";CHECK(r.log(a,409)&&r.log(a,409)&&!r.log(a,200));}
+
     auto a=parse(R"({"format":1,"on":true,"version":"e-4","full":false,"wait_ms":2000,"events":[
         {"kind":"mule","key":4503599627370495,"value":0},{"kind":"camp","key":7,"value":100},{"kind":"tank","key":1,"value":0},{"kind":"gazer","key":"x","value":1}]})");
     CHECK(a.read&&a.on&&!a.full&&a.version=="e-4"&&a.waitMs==2000&&a.events.size()==2);

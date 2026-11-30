@@ -14,6 +14,7 @@ std::string groupFeaturesConfig(const Session&);
 // session does not have (other players drawn, the server's notice token) is left out of the config, never refused.
 struct GroupChoices {
     bool storyCases=false;                    // share_story_cases: split the cases of a story order already under way
+    std::string storyTake="keep";              // story_take_cases: keep | share
     std::string storyLast="delivered";        // story_last_case: delivered (wait for the holder) | always
     std::string storyDelivered="remove";      // story_delivered_cargo: remove | keep
     std::string cutsceneSkip="each";          // cutscene_skip: each | majority | all | host

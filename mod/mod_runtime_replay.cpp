@@ -360,7 +360,7 @@ namespace mod_runtime {
             if(auto at=serverAt())storyPolicyRead=std::async(std::launch::async,[a=*at]{
                 return mod::strand::get(a.address,a.port,a.base+"/coop/policy",std::string(),mod::strand::ConnectMs);});
         }
-        auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,config.storyLastCase,config.storyDeliveredCargo,now);
+        auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,config.storyLastCase,config.storyDeliveredCargo,now,config.storyTakeCases);
         if(storyPolicy.noticeOrders(settings)){note("STORYCASES server requested sharing; group_orders is off, story sharing unavailable\n");}
         if(settings.sharing)groupCourier();
         auto anchor=anchorNow();
@@ -375,14 +375,14 @@ namespace mod_runtime {
                 storyCasesSaved=storyCases.dump();storyCasesRead=true;
             }catch(const std::exception&){return;}   // account discovery is retried after a save tree appears
         }
-        mod::storycases::View v;v.sharing=settings.sharing&&storyCasesOn&&!config.strandToken.empty();
-        v.lastCase=settings.lastCase;v.deliveredCargo=settings.deliveredCargo;
+        mod::storycases::View v;v.connected=config.group&&crowd&&crowd->client().online();v.sharing=settings.sharing&&storyCasesOn&&!config.strandToken.empty();
+        v.takeCases=settings.takeCases;v.lastCase=settings.lastCase;v.deliveredCargo=settings.deliveredCargo;
         v.gated=!cache.available||cache.gated||!anchor.entity;v.event=inEvent;v.loading=worldGoing().second;
         v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
         v.units=mod::orders::readUnits(*sampler,sampler->base);
-        uint64_t manager=0;if(cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
+        uint64_t manager=0,table=0;if(cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager&&sampler->read(manager,&table,8)&&table==cargoManagerVtable)
             v.records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords);
-        else v.gated=true;   // keep retrying the journal, but no game writes without a cargo table
+        else {v.gated=true;v.recordsKnown=false;}   // keep retrying the journal, but no game writes without a cargo table
         if(anchor.pose.available)v.porter=mod::puppet::transform(anchor.pose).position;
         if(!v.gated&&!v.event)try {auto call=mod::orders::nativeGoal(*sampler);
             for(auto& g:mod::orders::readGoals(*sampler,sampler->base,0,call))if(g.found)v.goals[g.id]={g.at[0],g.at[1],g.at[2]};
@@ -407,7 +407,7 @@ namespace mod_runtime {
             return sampler->read(u.stateAt,&state,2)&&state==mod::orders::Delivered;
         };
         ops.log=[this](const std::string& line){note((line+"\n").c_str());};
-        ops.info=[this](const std::string&){orderLines.push_back(u"Case already delivered by your group");};
+        ops.info=[this](const std::string& text){orderLines.push_back(mod::debugmenu::wide(text));};
         if(!storyCases.apply(step,ops)){note("STORYCASES recovery file could not be written\n");return;}
         for(auto& line:step.log){note((line+"\n").c_str());if(line.find("waiting for your last case")!=std::string::npos)orderLines.push_back(u"Hand in the last case yourself to finish this order with its story.");}
         if(!step.say.empty())if(auto* courier=groupCourier())courier->send(std::move(step.say));

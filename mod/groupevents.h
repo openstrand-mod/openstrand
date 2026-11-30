@@ -10,6 +10,7 @@
 #include <deque>
 #include <functional>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -28,6 +29,12 @@ Answer parse(const std::string& body);
 std::string body(const Event&);
 uint64_t delayAfter(const Answer&,unsigned& failures);
 struct Result { int status=0; std::string body; };
+class Refusals {
+public:
+    bool log(const Event&,int status);
+private:
+    std::set<int64_t> held_;
+};
 class Courier {
 public:
     using Get=std::function<Result(const std::string& since)>;

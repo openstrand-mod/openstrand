@@ -9,16 +9,17 @@ void Policy::read(const std::string& body,uint64_t now){
 #endif
     // A lost or malformed answer keeps the last good one until it is stale (PolicyAgeMs): one dropped reply must not switch sharing off and
     // on again. A readable answer without a rule (an older server) means players.
-    std::string cases="players",last="players",delivered="players";
+    std::string take="players",cases="players",last="players",delivered="players";
     try{
         auto d=json::parse(body);
         if(!d.get("format").isInt()||d.get("format").integer()!=1||!d.get("settings").isArray())throw std::runtime_error("not a policy");
         std::set<std::string> seen;
         for(auto& s:d.get("settings").items()){
             const auto key=s.get("key").string(),value=s.get("value").string();
-            if(key!="story_cases"&&key!="story_last_case"&&key!="story_delivered_cargo")continue;
+            if(key!="story_take_cases"&&key!="story_cases"&&key!="story_last_case"&&key!="story_delivered_cargo")continue;
             if(!seen.insert(key).second)throw std::runtime_error("duplicate story rule");
             if(key=="story_cases"&&(value=="players"||value=="off"||value=="on"))cases=value;
+            if(key=="story_take_cases"&&(value=="players"||value=="keep"||value=="share"))take=value;
             if(key=="story_last_case"&&(value=="players"||value=="delivered"||value=="always"))last=value;
             if(key=="story_delivered_cargo"&&(value=="players"||value=="remove"||value=="keep"))delivered=value;
         }
@@ -31,7 +32,7 @@ void Policy::read(const std::string& body,uint64_t now){
 #endif
         return;
     }
-    cases_=cases;last_=last;delivered_=delivered;at_=now;read_=true;
+    take_=take;cases_=cases;last_=last;delivered_=delivered;at_=now;read_=true;
 }
 bool Policy::noticeOrders(const Settings& s){
     if(!s.needsOrders)return false;
@@ -40,7 +41,7 @@ bool Policy::noticeOrders(const Settings& s){
 #endif
     ordersTold_=true;return true;
 }
-Settings Policy::settings(bool own,bool groupOrders,const std::string& last,const std::string& delivered,uint64_t now) const {
+Settings Policy::settings(bool own,bool groupOrders,const std::string& last,const std::string& delivered,uint64_t now,const std::string& take) const {
     bool fresh=read_&&now>=at_&&now-at_<=PolicyAgeMs;
 #ifdef MUTANT_STORY_POLICY_AGE
     fresh=read_;
@@ -52,6 +53,10 @@ Settings Policy::settings(bool own,bool groupOrders,const std::string& last,cons
 #endif
 #ifdef MUTANT_STORY_POLICY_OWN
     s.sharing=own&&groupOrders;
+#endif
+    s.takeCases=fresh&&take_!="players"?take_:take;
+#ifdef MUTANT_STORY_TAKE_POLICY
+    s.takeCases=take;
 #endif
     s.lastCase=lastCase=="players"?last:lastCase;s.deliveredCargo=deliveredCargo=="players"?delivered:deliveredCargo;
 #ifdef MUTANT_STORY_POLICY_OPTIONS
@@ -99,6 +104,7 @@ void Share::hear(const groupevents::Answer& a,uint64_t now){
     if(epoch!=epoch_){
         if(oldEpochs_.count(epoch))return;
         if(!epoch_.empty())oldEpochs_.insert(epoch_);
+        if(!epoch_.empty()){orderStates_.clear();takenAt_.clear();takeNew_.clear();takeBefore_.clear();porterBefore_.clear();}
         epoch_=epoch;holds_.clear();heard_.clear();revisions_.clear();
     }
     for(auto& e:a.events){
@@ -138,7 +144,51 @@ Step Share::step(const View& v,uint64_t now){
 #else
     const bool loading=false;
 #endif
-    if(loading){seen_.clear();active_.clear();applied_.clear();}
+    if(loading){seen_.clear();active_.clear();applied_.clear();
+#ifndef MUTANT_STORY_TAKE_LOAD
+        orderStates_.clear();takenAt_.clear();takeBefore_.clear();takeNew_.clear();porterBefore_.clear();
+#endif
+    }
+    // A first look is a baseline, including after load/reconnect. Only an observed not-under-way -> under-way
+    // edge opens a short take window. Remember which records were already on this porter before that edge.
+    bool connected=v.connected;
+#ifdef MUTANT_STORY_TAKE_RECONNECT
+    connected=true;
+#endif
+    bool recordsKnown=v.recordsKnown;
+#ifdef MUTANT_STORY_TAKE_BLIND
+    recordsKnown=true;
+#endif
+#ifdef MUTANT_STORY_TAKE_GATE_BASELINE
+    if(v.gated)orderStates_.clear();
+#endif
+    if(!recordsKnown||!connected){orderStates_.clear();takenAt_.clear();takeBefore_.clear();takeNew_.clear();porterBefore_.clear();}
+    if(!loading&&recordsKnown&&connected){
+        std::map<uint64_t,uint16_t> states;
+        for(auto& o:v.orders)if(orders::story(o)){
+            states[o.id]=o.state;auto old=orderStates_.find(o.id);
+            if(o.state==orders::Progress&&
+#ifndef MUTANT_STORY_TAKE_BASELINE
+                old!=orderStates_.end()&&old->second!=orders::Progress
+#else
+                (old==orderStates_.end()||old->second!=orders::Progress)
+#endif
+            ){
+                takenAt_[o.id]=now;
+                for(auto it=taken_.begin();it!=taken_.end();)if(world::storycases::mission(*it)==o.id)it=taken_.erase(it);else ++it;
+                for(auto it=takeBefore_.begin();it!=takeBefore_.end();)if(world::storycases::mission(*it)==o.id)it=takeBefore_.erase(it);else ++it;
+                for(auto k:porterBefore_)if(world::storycases::mission(k)==o.id)takeBefore_.insert(k);
+            }
+        }
+        orderStates_.swap(states);porterBefore_.clear();
+        for(auto& r:v.records)if(cargo::location(r)==cargo::OnPorter)porterBefore_.insert(key(r.mission,r.unit));
+        for(auto it=takeNew_.begin();it!=takeNew_.end();)if(!porterBefore_.count(*it))it=takeNew_.erase(it);else ++it;
+        for(auto k:porterBefore_)if(takenAt_.count(world::storycases::mission(k))&&!taken_.count(k)
+#ifndef MUTANT_STORY_TAKE_EXISTING
+            &&!takeBefore_.count(k)
+#endif
+        )takeNew_.insert(k);
+    }
     std::set<uint64_t> missions,observe;if(!loading)for(auto& o:v.orders)
 #ifdef MUTANT_STORYCASES_SCOPE
         if(o.state==orders::Progress)missions.insert(o.id);
@@ -232,6 +282,38 @@ Step Share::step(const View& v,uint64_t now){
         }
     }
     std::set<uint64_t> delivering;for(auto& u:out.deliver)delivering.insert(key(u.mission,u.unit));
+    if(connected&&v.sharing&&v.takeCases=="share"&&v.porter)for(auto& r:v.records){
+        const auto k=key(r.mission,r.unit);auto h=holds_.find(k);
+        if(delivering.count(k)||!takeNew_.count(k)||!takenAt_.count(r.mission)||!rows.count(k)||rows.at(k).state!=orders::NotDelivered||
+#ifndef MUTANT_STORY_TAKE_WINDOW
+            now<takenAt_.at(r.mission)||now-takenAt_.at(r.mission)>60000||
+#endif
+#ifndef MUTANT_STORY_TAKE_LAST
+            open[r.mission]<=1||
+#endif
+            cargo::location(r)!=cargo::OnPorter||stored(r)||!remembered_.count(k)||
+            false)continue;
+        bool remote=h!=holds_.end()&&
+#ifndef MUTANT_STORY_TAKE_RELEASE
+            h->second.e.value==1&&
+#endif
+#ifndef MUTANT_STORY_TAKE_OWN
+            !h->second.e.own&&
+#endif
+#ifndef MUTANT_STORY_TAKE_EXPIRED
+            now<h->second.expires&&
+#endif
+            true;
+#ifdef MUTANT_STORY_TAKE_ALONE
+        if(h==holds_.end())remote=true;
+#endif
+        if(!remote)continue;
+#ifndef MUTANT_STORY_TAKE_REMOVE
+        out.remove.push_back(r.index);++out.taking[r.mission];
+#endif
+        remembered_[k].position=*v.porter;taken_.insert(k);
+        carrying.erase(k);carried_.erase(k);released_.erase(k);settling_.erase(k);lost_.erase(k);
+    }
 #ifndef MUTANT_STORYCASES_LOG
     if(v.sharing)for(auto& [k,h]:holds_)if(rows.count(k)){
         const bool held=h.e.value==1&&!h.e.own&&now<h.expires;
@@ -321,7 +403,13 @@ Step Share::step(const View& v,uint64_t now){
 #endif
         }
         if(!away&&!claimable&&r==records.end()){
-            if(h!=holds_.end()&&h->second.e.value==0)c.position={h->second.e.place[0],h->second.e.place[1],h->second.e.place[2]};
+            // Where its holder put it down (a player sharing by dropping: the others see it there). Without a release (lease over,
+            // reload) the place remembered here: for a case taken away at the take, the taker's own.
+            if(h!=holds_.end()&&h->second.e.value==0
+#ifdef MUTANT_STORY_TAKE_PLACE
+                &&!taken_.count(k)
+#endif
+            )c.position={h->second.e.place[0],h->second.e.place[1],h->second.e.place[2]};
             auto goal=v.goals.find(c.tag.mission);
             bool atGoal=v.porter&&goal!=v.goals.end()&&near(*v.porter,goal->second);
             if(v.porter&&!atGoal)for(auto& [_,e]:heard_)if(world::storycases::mission(uint64_t(e.key))==c.tag.mission&&e.place.size()==3&&near(*v.porter,{e.place[0],e.place[1],e.place[2]}))atGoal=true;
@@ -353,6 +441,13 @@ bool Share::apply(const Step& s,const Ops& ops){
             &&cargoTold_.insert(at->second).second
 #endif
         )if(ops.info)ops.info("Case already delivered by your group");}
+    for(auto& [mission,count]:s.taking)if(ops.remove&&ops.info&&
+#ifndef MUTANT_STORY_TAKE_INFO
+        takeTold_.insert(mission).second
+#else
+        true
+#endif
+    )ops.info("Your group already carries "+std::to_string(count)+" of these cases.");
     for(auto& c:s.make)if(ops.make&&ops.make(c)){made_.insert(key(c.tag.mission,c.tag.unit));
 #ifndef MUTANT_STORYCASES_LOG
         if(ops.log)ops.log(line(key(c.tag.mission,c.tag.unit),"remade"));
@@ -361,7 +456,7 @@ bool Share::apply(const Step& s,const Ops& ops){
     if(!s.make.empty()&&ops.persist&&!ops.persist(dump()))return false;
     return true;
 }
-void Share::reset(){seen_.clear();active_.clear();applied_.clear();carried_.clear();released_.clear();settling_.clear();lost_.clear();lastTold_.clear();waitingTold_.clear();cargoTold_.clear();logged_.clear();nextSay_=0;}
+void Share::reset(){orderStates_.clear();takenAt_.clear();porterBefore_.clear();takeBefore_.clear();takeNew_.clear();takeTold_.clear();seen_.clear();active_.clear();applied_.clear();carried_.clear();released_.clear();settling_.clear();lost_.clear();lastTold_.clear();waitingTold_.clear();cargoTold_.clear();logged_.clear();nextSay_=0;}
 std::string Share::dump() const {
     json::Value d=json::Value::object(),list=json::Value::array(),pending=json::Value::array(),made=json::Value::array();d.set("format",2);
     for(auto& [_,c]:remembered_)list.push(json::parse(groupevents::body(event(c,0))));

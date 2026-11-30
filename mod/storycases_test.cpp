@@ -217,10 +217,18 @@ static void holdTransitions(){
     e.value=1;e.stamp=5;hear(s,{e},23000);CHECK(s.step(v,23000).log.size()==1);
     CHECK(s.step(v,143000).log==std::vector<std::string>{"STORYCASES unit 0 of order 10 released"});CHECK(s.step(v,144000).log.empty());
 }
-static std::string policy(const std::string& cases="players",const std::string& last="players",const std::string& delivered="players"){
-    return "{\"format\":1,\"settings\":[{\"key\":\"story_cases\",\"value\":\""+cases+"\"},{\"key\":\"story_last_case\",\"value\":\""+last+"\"},{\"key\":\"story_delivered_cargo\",\"value\":\""+delivered+"\"}]}";
+static std::string policy(const std::string& cases="players",const std::string& last="players",const std::string& delivered="players",const std::string& take="players"){
+    return "{\"format\":1,\"settings\":[{\"key\":\"story_take_cases\",\"value\":\""+take+"\"},{\"key\":\"story_cases\",\"value\":\""+cases+"\"},{\"key\":\"story_last_case\",\"value\":\""+last+"\"},{\"key\":\"story_delivered_cargo\",\"value\":\""+delivered+"\"}]}";
 }
 static void serverRules(){
+    for(auto rule:{"players","keep","share"})for(auto own:{"keep","share"}){
+        Policy p;p.read(policy("players","players","players",rule),1000);
+        CHECK(p.settings(true,true,"delivered","remove",1000,own).takeCases==(std::string(rule)=="players"?own:rule));
+        CHECK(p.settings(true,true,"delivered","remove",1001+PolicyAgeMs,own).takeCases==own);
+        p.read("bad",2000);CHECK(p.settings(true,true,"delivered","remove",2000,own).takeCases==(std::string(rule)=="players"?own:rule));
+        p.read(policy(),3000);CHECK(p.settings(true,true,"delivered","remove",3000,own).takeCases==own);
+    }
+
     for(auto cases:{"players","off","on"})for(bool own:{false,true})for(bool orders:{false,true})
         for(auto last:{"players","delivered","always"})for(auto delivered:{"players","remove","keep"})
             for(auto ownLast:{"delivered","always"})for(auto ownCargo:{"remove","keep"}){
@@ -263,4 +271,60 @@ static void serverRules(){
     st=share.step(v,3000);CHECK(!v.sharing&&st.make.size()==1&&st.make[0].tag.unit==0&&st.deliver.empty());
     p.read(policy("players"),4000);CHECK(!p.settings(false,true,"delivered","remove",4000).sharing&&p.settings(true,true,"delivered","remove",4000).sharing);
 }
-int main(){serverRules();scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();singleCase();takeover();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}
+static View takingView(){auto v=view();v.takeCases="share";v.orders[0].state=orders::Available;v.records.clear();return v;}
+static void taking(){
+    // A fresh take, one existing carried record, a newly appearing pair, and a remote fresh holder.
+    for(unsigned mode=0;mode<13;++mode){Share s;auto v=takingView();
+        if(mode==1)v.records={record(0,cargo::OnPorter)};
+        if(mode==2)v.orders[0].state=orders::Progress;   // under way at load
+        s.step(v,1000);v.orders[0].state=orders::Progress;s.step(v,2000);
+        auto e=hold(0);if(mode==3)e.own=true;if(mode==4)e.age=120;if(mode==5)e.value=0;
+        hear(s,{e},2100);v.records={record(0,cargo::OnPorter),record(1,cargo::OnPorter),record(2,cargo::OnPorter)};
+        if(mode==6)v.units[1].state=v.units[2].state=orders::Delivered;
+        if(mode==7)v.takeCases="keep";
+        if(mode==8)v.sharing=false;
+        if(mode==9)v.gated=true;
+        if(mode==10)v.event=true;
+        if(mode==11){v.loading=true;s.step(v,2200);v.loading=false;}
+        auto st=s.step(v,mode==12?62001:3000);
+        CHECK((st.remove==std::vector<uint32_t>{1})==(mode==0));
+    }
+    // Alone: no remote holder, no removal. Late records are still fresh within the 60 s window.
+    Share lone;auto v=takingView();lone.step(v,1000);v.orders[0].state=orders::Progress;lone.step(v,2000);
+    v.records={record(0,cargo::OnPorter)};CHECK(lone.step(v,3000).remove.empty());
+    hear(lone,{hold(0)},4000);auto st=lone.step(v,4000);CHECK(st.remove==std::vector<uint32_t>{1});
+    std::string saved;unsigned removes=0;std::vector<std::string> info;Ops ops;
+    ops.persist=[&](const std::string& text){saved=text;return true;};
+    ops.remove=[&](uint32_t){CHECK(!saved.empty());++removes;};ops.info=[&](const std::string& text){info.push_back(text);};
+    CHECK(lone.apply(st,ops)&&lone.apply(st,ops)&&removes==2);
+    CHECK(info==std::vector<std::string>{"Your group already carries 1 of these cases."});
+    // A persisted removal comes back where its holder put it down, after the release wait, even after a reload; without a release at the
+    // taker's place.
+    Share restored;CHECK(restored.load(saved));restored.reset();hear(restored,{hold(0)},5000);
+    v.records.clear();CHECK(restored.step(v,6000).make.empty());
+    auto release=hold(0,0);release.stamp=2;release.place={888,999,777};hear(restored,{release},7000);
+    CHECK(restored.step(v,21999).make.empty());st=restored.step(v,22000);
+    CHECK(st.make.size()==1&&st.make[0].position==Place({888,999,777}));   // where the holder put it down, not where this porter took the order
+    {Share here;auto w=takingView();here.step(w,1000);w.orders[0].state=orders::Progress;here.step(w,2000);w.records={record(0,cargo::OnPorter)};
+     hear(here,{hold(0)},3000);CHECK(here.step(w,3000).remove==std::vector<uint32_t>{1});w.records.clear();CHECK(here.step(w,4000).make.empty());
+     auto put=hold(0,0);put.stamp=2;put.place={11,22,33};hear(here,{put},5000);CHECK(here.step(w,6000).make.empty());
+     auto back=here.step(w,20000);CHECK(back.make.size()==1&&back.make[0].position==Place({11,22,33}));}   // not at the taker's place
+    // Recovered cases can be picked up without being removed again by the take window.
+    lone.step(v,5000);v.records={record(0,cargo::OnPorter)};CHECK(lone.step(v,6000).remove.empty());
+    Share failed;v=takingView();failed.step(v,1000);v.orders[0].state=orders::Progress;v.records={record(0,cargo::OnPorter)};
+    hear(failed,{hold(0)},2000);st=failed.step(v,2000);ops.persist=[](const std::string&){return false;};
+    const auto before=removes;CHECK(!failed.apply(st,ops)&&removes==before);
+    Share batch;v=takingView();batch.step(v,1000);v.orders[0].state=orders::Progress;v.records={record(0,cargo::OnPorter)};
+    hear(batch,{hold(0),handin(1),handin(2)},2000);st=batch.step(v,2000);CHECK(st.deliver.size()==2&&st.remove.empty());
+    // Terminal/cutscene gates may surround the take itself: observe the edge now, remove only after it clears.
+    for(bool event:{false,true}){Share gated;v=takingView();v.gated=!event;v.event=event;gated.step(v,1000);
+        v.orders[0].state=orders::Progress;v.records={record(0,cargo::OnPorter)};hear(gated,{hold(0)},2000);
+        CHECK(gated.step(v,2000).remove.empty());v.gated=v.event=false;CHECK(gated.step(v,3000).remove==std::vector<uint32_t>{1});}
+    Share blind;v=takingView();v.recordsKnown=false;blind.step(v,1000);v.recordsKnown=true;v.orders[0].state=orders::Progress;
+    v.records={record(0,cargo::OnPorter)};hear(blind,{hold(0)},2000);CHECK(blind.step(v,2000).remove.empty());
+    Share reconnect;v=takingView();reconnect.step(v,1000);v.connected=false;v.orders[0].state=orders::Progress;reconnect.step(v,2000);
+    v.connected=true;v.records={record(0,cargo::OnPorter)};hear(reconnect,{hold(0)},3000);CHECK(reconnect.step(v,3000).remove.empty());
+    // Last open row: the game must retain its carried case, independent of the recovery setting.
+    v.units[1].state=v.units[2].state=orders::Delivered;CHECK(failed.step(v,3000).remove.empty());
+}
+int main(){taking();serverRules();scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();singleCase();takeover();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}

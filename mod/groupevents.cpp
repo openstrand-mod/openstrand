@@ -54,6 +54,14 @@ uint64_t delayAfter(const Answer& a,unsigned& failures){
     const auto& t=mod::activeTimers();
     failures=std::min(failures+1,6u);return std::min<uint64_t>(t.groupEventsFailWaitMs<<(failures-1),t.groupEventsWaitMaxMs);
 }
+bool Refusals::log(const Event& e,int status){
+    if(e.kind!="casehold")return status!=200;
+#ifndef MUTANT_CASEHOLD_CONFLICT_LOG
+    if(status==409)return held_.insert(e.key).second;
+#endif
+    if(status==200)held_.erase(e.key);
+    return status!=200;
+}
 Courier::Courier(Get get,Post post,std::function<void(const std::string&)> log):get_(std::move(get)),post_(std::move(post)),log_(std::move(log)){thread_=std::thread([this]{run();});}
 Courier::~Courier(){{std::lock_guard<std::mutex> g(lock_);stop_=true;}wake_.notify_all();thread_.join();}
 void Courier::send(std::vector<Event> events){
@@ -63,14 +71,14 @@ void Courier::send(std::vector<Event> events){
 }
 std::vector<Answer> Courier::reads(){std::lock_guard<std::mutex> g(lock_);std::vector<Answer> out;out.swap(reads_);return out;}
 void Courier::run(){
-    unsigned failures=0;std::string since;bool told=false;auto next=std::chrono::steady_clock::now();
+    Refusals refusals;unsigned failures=0;std::string since;bool told=false;auto next=std::chrono::steady_clock::now();
     std::unique_lock<std::mutex> g(lock_);
     while(!stop_){
         while(!out_.empty()&&!stop_){
             Event e=out_.front();out_.pop_front();g.unlock();
             Result r;try{r=post_(body(e));}catch(const std::exception&){r=Result{};}
             sent_.fetch_add(1,std::memory_order_relaxed);
-            if(r.status!=200)log_("ENEMYSRV "+e.kind+" refused: status "+std::to_string(r.status)+"\n");
+            if(refusals.log(e,r.status))log_("ENEMYSRV "+e.kind+" refused: status "+std::to_string(r.status)+"\n");
             g.lock();}
         if(stop_)break;
         if(std::chrono::steady_clock::now()>=next){

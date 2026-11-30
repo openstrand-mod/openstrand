@@ -44,8 +44,8 @@ the other game; the leader's give-up; and that nothing is told twice.
 ## Shared story cases
 
 Experimental. The host's [story rules](../../hosting/server-rules.md#presets-and-settings) may set sharing, the
-last-case behaviour and delivered-cargo behaviour for the group. Each rule defaults to `players`, using the
-player's setting. `story_cases=on` needs no local sharing setting but still requires `group_orders`; `off`
+take-order behaviour, last-case behaviour and delivered-cargo behaviour for the group. Each rule defaults to
+`players`, using the player's setting. `story_cases=on` needs no local sharing setting but still requires `group_orders`; `off`
 stops sharing and recovers absent cases. The mod reads policy every 10 s. An unreadable answer keeps the last good
 one until it is 60 s old; after that, before any good answer, and for a rule the server does not know, `players` applies.
 
@@ -63,10 +63,21 @@ that player to hand in the last case themselves. Each player finishes through th
 delivery and story sequence. Several unit reports received together still leave one row open.
 
 Carrying a case renews a 120 s hold every 10 s. The first holder wins on the server. A second player already
-carrying the same unit keeps their copy until another player hands it in. Other games remove copies lying in the world, after remembering
-their story tag, case name and position. A put-down releases the hold and those copies are recreated at that
+carrying the same unit keeps their copy until another player hands it in, unless they chose `story_take_cases=share`
+for a fresh take. Other games remove copies lying in the world, after remembering their story tag, case name and
+position. A put-down releases the hold and those copies are recreated at that
 position. Sender sequences and server revisions reject reordered holds, releases and read pages. Unit hand-ins
 and releases are repeated to repair lost messages.
+
+`story_take_cases` (default `"keep"`; requires `share_story_cases`) controls cases received when taking an order.
+`"keep"` keeps every carried copy. `"share"` removes fresh carried duplicates whose units another player holds
+under a fresh server lease. The first taker keeps all cases; later takers get none of those units until they are
+released. An order is fresh only after this session observes its row change from not under way to under way,
+and only for 60 s after that change. Loading or reconnecting with an order already under way is a baseline.
+Records already on this porter before the change, the last open row, gated states and game events are excluded.
+A just-released unit is kept. The journal stores each removed case at the taker's place before deletion; recovery
+uses that place after release, loss, departure or timeout, with the existing 15 s wait. Once per order the player
+sees "Your group already carries N of these cases." This choice is not yet tried in a real game.
 
 `story_last_case` (default `"delivered"`; requires `share_story_cases`) keeps the last open unit waiting while
 another player holds it. Its case is recreated when another player hands that unit in, or nobody holds it any
@@ -85,13 +96,13 @@ of the goal or a reported hand-in position. A local case on a shelf or vehicle i
 unit handed in by another player. It uses the same deletion as a world copy and tells the player once per unit
 in the info log: "Case already delivered by your group". It never removes the last open row's case or acts
 while gated or in a game event. `"keep"` keeps carried copies as before. Hold logs say "held" or "released"
-only when the holder state changes; renewed heartbeats do not repeat them.
+only when the holder state changes; renewed heartbeats do not repeat them. A normal `casehold` 409 refusal is
+logged once per unit until a hold or release succeeds; other refusal statuses keep their existing logging.
 
 The mod writes remembered tags to `story-cases-<save account>.json` in its data folder before removing world
 copies. Tags remain available after completion or give-up because a later load may use an older save. A quit,
 late join or server restart therefore leaves recovery possible. An unwritable recovery file keeps world copies
-in place. Failed case creation is retried. No observation or game action runs while loading is gated or a game
-event is in progress.
+in place. Failed case creation is retried. Read-only observations continue while gated or in a game event; game effects wait until both clear.
 
 `mod/storycases_test.cpp` covers the pure planner and journal ordering. `world/storycases_test.cpp` connects two
 and three planners to the real event server with packet loss and reordered pages. It checks that absent open

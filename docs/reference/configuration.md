@@ -175,6 +175,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_board` | bool | false | Read-only delivery summaries on the server and player pages | [doc](features/delivery-board.md) |
 | `group_orders` | bool | false | Standard orders taken together at one terminal | [doc](features/group-orders.md) |
 | `share_story_cases` | bool | false | Split cases of main/sub orders already under way here; requires `group_orders` | [doc](features/group-orders.md#shared-story-cases) |
+| `story_take_cases` | string `keep`, `share` | `keep` | Keep all cases on a fresh take, or share duplicates already held by the group; requires `share_story_cases`; not yet tried in a real game | [doc](features/group-orders.md#shared-story-cases) |
 | `story_last_case` | string `delivered`, `always` | `delivered` | Wait for the last unit's holder; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
 | `story_delivered_cargo` | string `remove`, `keep` | `remove` | Remove carried duplicates handed in by another player; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
 | `cutscene_skip` | string `each`, `majority`, `all`, `host` | `each` | How the players in one cutscene skip it; the server's rule `cutscene_skip` may override it | [doc](features/cutscene-vote.md) |
@@ -352,6 +353,8 @@ Values and combinations:
 - `group_board requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `group_orders requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `share_story_cases requires group_orders`
+- `story_take_cases must be keep or share`
+- `story_take_cases requires share_story_cases`
 - `story_last_case must be delivered or always`
 - `story_delivered_cargo must be remove or keep`
 - `story_last_case requires share_story_cases`
@@ -645,7 +648,8 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 
 | `launcher.ini` key | Mod key | Written when |
 |---|---|---|
-| `share_story_cases` (0) | `share_story_cases`, with `story_last_case` and `story_delivered_cargo` | on, with the notice token; both choices are written then, with their values |
+| `share_story_cases` (0) | `share_story_cases`, with `story_take_cases`, `story_last_case` and `story_delivered_cargo` | on, with the notice token; all three choices are written then, with their values |
+| `story_take_cases` (`keep`) | `story_take_cases` | `keep` or `share` |
 | `story_last_case` (`delivered`) | `story_last_case` | `delivered` or `always` |
 | `story_delivered_cargo` (`remove`) | `story_delivered_cargo` | `remove` or `keep` |
 | `cutscene_skip` (`each`) | `cutscene_skip` | `majority`, `all` or `host`, with the notice token |

@@ -91,6 +91,8 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
 #endif
     if(key=="story_cases")return value=="players"?"Experimental story cargo: each player's own sharing setting applies.":
         value=="off"?"Experimental story cargo: nobody shares story cases.":"Experimental story cargo: every player with group orders enabled shares story cases, without a local sharing setting.";
+    if(key=="story_take_cases")return value=="players"?"Experimental story cargo: each player's own take-order setting applies.":
+        value=="keep"?"Experimental story cargo: you keep all cases when taking an order.":"Experimental story cargo: taking an order removes fresh carried duplicates already held by your group; not yet tried in a real game.";
     if(key=="story_last_case")return value=="players"?"Experimental story cargo: each player's own last-case setting applies.":
         value=="delivered"?"Experimental story cargo: the last case waits while another player carries it; it comes back after delivery.":"Experimental story cargo: the last case always comes back to you at the destination, even while another player carries it.";
     if(key=="story_delivered_cargo")return value=="players"?"Experimental story cargo: each player's own delivered-cargo setting applies.":

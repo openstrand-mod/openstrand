@@ -258,6 +258,9 @@ Step Vote::step(const View& v,uint64_t at){
     Mine* c=current();
     const Rule rule=v.settings.rule;
     out.inCutscene=c!=nullptr;
+#ifndef MUTANT_CUTSCENE_INACTIVE
+    out.allowLocalSkip=!c;
+#endif
     if(c){
         c->rule=rule;
         const bool offline=lost(v,c,now);

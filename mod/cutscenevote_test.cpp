@@ -421,6 +421,10 @@ static void fuzz(){
 }
 
 int main(){
+    {Vote own;View group;group.settings.rule=Rule::All;CHECK(own.step(group,1000).allowLocalSkip);
+     own.enter(123,Kind::Realtime,true,1100);own.leave(123,Why::Ended,1200);
+     auto st=own.step(group,1200);CHECK(st.allowLocalSkip&&!st.skip&&!st.inCutscene);}
+
     rules();leaving();groups();guarantees();hostile();policy();readyPhase();policyAndSettings();simulation();fuzz();
     if(failures){std::fprintf(stderr,"cutscene oracle: %u failures\n",failures);return 1;}
     std::puts("cutscene vote: ok");return 0;

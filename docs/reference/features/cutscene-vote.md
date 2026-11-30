@@ -49,6 +49,11 @@ group; every player computes the same group from the same events. A player in an
 the window, or in an earlier viewing of it, is not in the group and his votes count for nothing. A cutscene that the
 game does not let the player skip is not voted on and is never in a group.
 
+Personal death, faint and return scenes are never entered into the group. While the game state has
+`PlayerDied` (bit 42), `PlayerFainted` (43), `KnotSpace` (9), `Faint` (14) or `GameOver` (13), skips belong to
+this player alone, as with `each`. The bits follow `mod/ui.h`'s names table (the second word starts at 31).
+The configured group rule resumes after these states clear.
+
 Each player entering a cutscene gets a new generation number. An entry of an earlier generation, or an older sequence of
 the same generation, is ignored.
 

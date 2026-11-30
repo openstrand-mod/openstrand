@@ -60,6 +60,9 @@ Scene Identify::sample(const State& s){
 #ifdef MUTANT_CUTGAME_SCREEN
     screen=false;
 #endif
+#ifndef MUTANT_CUTGAME_PERSONAL
+    screen=screen||bool(flags&(ui::bit(31+11)|ui::bit(31+12)|ui::bit(9)|ui::bit(14)|ui::bit(13)));
+#endif
     out.active=s.ui.flagsKnown&&scene&&!out.loading&&!screen;
     out.kind=(scene&ui::bit(18))?Kind::Movie:(scene&ui::bit(20))?Kind::Acting:Kind::Realtime;
     out.pageReady=s.ui.menuKnown&&s.ui.page&&(s.ui.pageId==2||(s.ui.pageId==5&&s.fast.bits&&(*s.fast.bits&1)));

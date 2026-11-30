@@ -107,7 +107,7 @@ int main(int argc,char** argv){
     {auto o=op::forIni("cutscene_skip");check(o&&std::string(o->what).find("F10")!=std::string::npos&&std::string(o->what).find("3 seconds")!=std::string::npos,"the skip help names the real key");}
     check(!op::forControl("CutsceneTogether")&&!op::forIni("cutscene_together"),"the unwired cutscene wait is not offered");
     {auto o=op::forIni("cutscene_skip");check(o&&std::string(o->what).find("The host may have set this")!=std::string::npos&&o->control==std::string("CutsceneSkip"),"the cutscene rule explains the host rule");}
-    for(auto key:{"share_story_cases","story_last_case","story_delivered_cargo"}){
+    for(auto key:{"share_story_cases","story_take_cases","story_last_case","story_delivered_cargo"}){
         auto o=op::forIni(key);
         check(o&&std::string(o->what).find("The host may have set this for the group.")!=std::string::npos,std::string("story choices explain the host rule: ")+key);
         check(o&&o->who==op::Who::Group,std::string("the story choices say the whole group must agree: ")+key);

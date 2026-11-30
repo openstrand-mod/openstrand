@@ -17,6 +17,12 @@ struct Fake {
 State scene(uint64_t flag=mod::ui::bit(6)){State s;s.ui.flagsKnown=true;s.ui.flags=flag;return s;}
 Scene playable(){Scene s;s.id=7;s.occurrence=9;s.active=s.skippable=true;return s;}
 void identity(){
+    // ui.h's names table starts its second word at bit 31: PlayerDied=42, PlayerFainted=43.
+    for(unsigned bit:{42u,43u,9u,14u,13u}){Identify personal;
+        auto normal=scene();assert(personal.sample(normal).active);
+        for(bool next:{false,true}){auto own=normal;if(next)own.ui.next=mod::ui::bit(bit);else own.ui.flags|=mod::ui::bit(bit);
+            assert(!personal.sample(own).active);assert(personal.sample(normal).active);}
+    }
     Identify a,b;auto rt=scene();auto x=a.sample(rt),y=b.sample(rt);
     assert(x.active&&x.source==IdSource::StorySegment&&x.id==y.id&&x.occurrence==y.occurrence);
     assert((x.id&(1ull<<61))!=0);assert(a.sample(rt).id==x.id&&a.sample(rt).occurrence==x.occurrence);
