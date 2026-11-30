@@ -947,6 +947,16 @@ namespace mod_runtime {
                         std::ostringstream o;o<<"ORDER test: request "<<int(what)<<" id "<<std::hex<<id<<std::dec<<(ok?" accepted":" refused")<<"\n";note(o.str().c_str());
                     }catch(const std::exception& e){note((std::string("ORDER test unavailable: ")+e.what()+"\n").c_str());}
                 }
+                else if(auto goal=mod::puppet::parseCargoCommand(text,mod::runStamp(),"goal");goal) {
+                    // Lab, read-only: "goal <mission id>" logs where the game wants that static order delivered; "goal 0"
+                    // logs every main order and every order under way (orders.h, Goal). Nothing of the game is changed.
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("ORDER goal refused: needs puppet_probe (the lab's command files)\n");
+                    else try{
+                        auto call=mod::orders::nativeGoal(*sampler);size_t n=0;
+                        for(auto& g:mod::orders::readGoals(*sampler,sampler->base,*goal,call)){note((mod::orders::goalLine(g)+"\n").c_str());++n;}
+                        std::ostringstream o;o<<"ORDER goal done "<<n<<"\n";note(o.str().c_str());
+                    }catch(const std::exception& e){note((std::string("ORDER goal unavailable: ")+e.what()+"\n").c_str());}
+                }
                 else if(auto kind=mod::puppet::parseCargoCommand(text,mod::runStamp(),"mule");kind&&anchor.pose.available) {
                     // Test: "mule <kind>" puts the standing MULE nearest to the porter down (0 knocked, 1 fainted, 2 asleep, 3 dead).
                     try{
