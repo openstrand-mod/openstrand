@@ -592,6 +592,19 @@ attempt stopped at a 2 m limit in the test for lying cases; the limit is now 5 m
 destinations, a real network, a holder who disconnects, a late joiner, an older save loaded, and the early finish and idle
 player with this design.
 
+**2026-12-01, live hand-in gate (lab verbs only, one real game, order 1, commit fcec67a1).** At the delivery page the reader gave
+the order, the choice and the four included units exactly as the page showed. A held-back confirm (keyboard, mouse, and one
+6 s hold, which gave one verdict) returned to the terminal's menu with the order under way, four cases carried and no row
+delivered; the page opened again each time; with the block off the same confirm completed the order (rows delivered, result
+4, Results screens). No failed check, no crash. Unknown: a partial delivery with the block on, a controller, several orders
+in one batch, a save load while the page is open, other terminals.
+
+**2026-12-01, live group meeting (`story_finish=together`, order 5, two real games).** With one player away nothing appeared at the
+other's terminal, also with `story_last_case=always`; when both were there every game had all six, the friends' carried cases
+staying on their backs, and the waiting and meeting notices appeared (their words not read). **Failed:** a 1.2 km move showed a
+loading screen, which cleared the meeting and the waiting cases went; fixed in fcec67a1, not yet rerun. A player who left:
+the other finished alone after the 120 s lease. Early finish and idle player with destination arrivals passed on order 1 with two games.
+
 **2026-12-01, live choices on order 5 (two real games, one PC).** With commit 006f7899: `story_last_case=always` (the player
 at the terminal got the three missing cases while the other carried them and finished alone; the other's carried copies
 went, all six arrived at that game's own terminal, and it finished carrying nothing); `story_delivered_cargo=keep` (both
