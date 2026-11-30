@@ -124,8 +124,9 @@ waiting; alone or after the meeting it retains its usual destination behavior.
 At the destination the info log says "R of N players are at the destination. Waiting for the others." once per
 count change, then "Everyone is here: hand in now." once when the meeting latches. After that, walking away,
 disconnecting, finishing first or changing the finish rule cannot undo the meeting. Creation still requires this
-porter at the destination and waits for terminal screens or game events to clear. An observed save load clears the
-meeting, and an ended order clears it. The journal retains it across process restarts until such an observation.
+porter at the destination and waits for terminal screens or game events to clear. Loading
+screens (a private room, fast travel, the order's own scenes) and process restarts keep the meeting; only the
+order's end clears it.
 The game's own confirm remains available throughout: a player may finish a Min 1 order early. Only what that player
 handed in arrives for the others; nothing is taken off another porter's back, and cases the finisher still held come
 back through the ordinary recovery. Both Min 1 and all-cases orders use the game's own delivery and story sequence.

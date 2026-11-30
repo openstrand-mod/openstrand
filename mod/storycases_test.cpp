@@ -399,7 +399,7 @@ static void finishTogether(){
         hear(restored,{},6000,"server-9");CHECK(restored.step(v,6000).make.size()==1);
         // Walking away and another player finishing cannot undo the latch. Effects still wait for this porter and gates.
         v.porter=Place{900,900,900};CHECK(restored.step(v,7000).make.empty());v.porter=v.goals[M];CHECK(restored.step(v,8000).make.size()==1);
-        v.loading=true;restored.step(v,9000);v.loading=false;hear(restored,{ready(1,3),hold(0)},10000,"newrestart-1");CHECK(restored.step(v,10000).make.empty());
+        v.loading=true;restored.step(v,9000);v.loading=false;hear(restored,{ready(1,3),hold(0)},10000,"newrestart-1");CHECK(restored.step(v,10000).make.size()==1);   // a loading screen keeps the meeting
         v.orders[0].state=16;restored.step(v,11000);CHECK(json::parse(restored.dump()).get("together").items().empty());
     }
     // A stale or withdrawn participant stops counting; old/duplicate pages cannot resurrect an earlier readiness.

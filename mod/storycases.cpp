@@ -176,8 +176,8 @@ Step Share::step(const View& v,uint64_t now){
     const bool loading=false;
 #endif
     if(loading){
-#ifndef MUTANT_STORY_FINISH_LOAD
-        together_.clear();
+#ifdef MUTANT_STORY_FINISH_LOAD
+        together_.clear();   // a private room, a fast travel and the order's own scenes load too: the meeting stands
 #endif
         goals_.clear();readyTold_.clear();seen_.clear();active_.clear();
 #ifndef MUTANT_STORY_TAKE_LOAD
