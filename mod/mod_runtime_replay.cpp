@@ -385,8 +385,11 @@ namespace mod_runtime {
         else {v.gated=true;v.recordsKnown=false;}   // keep retrying the journal, but no game writes without a cargo table
         if(anchor.pose.available)v.porter=mod::puppet::transform(anchor.pose).position;
         if(!v.gated&&!v.event)try {auto call=mod::orders::nativeGoal(*sampler);
-            for(auto& g:mod::orders::readGoals(*sampler,sampler->base,0,call))if(g.found)v.goals[g.id]={g.at[0],g.at[1],g.at[2]};
-        }catch(const std::exception&){}   // recovery still uses the remembered world/hand-in place
+            for(auto& g:mod::orders::readGoals(*sampler,sampler->base,0,call)){
+                if(g.points>1)v.multipleGoals.insert(g.id);
+                else if(g.found)v.goals[g.id]={g.at[0],g.at[1],g.at[2]};
+            }
+        }catch(const std::exception&){}   // destination arrivals wait for a readable goal
         auto step=storyCases.step(v,now);
         mod::storycases::Ops ops;
         ops.persist=[this](const std::string& text){
@@ -402,14 +405,10 @@ namespace mod_runtime {
         };
         ops.remove=[this](uint32_t n){if(cargoDelete)cargoDelete(n);};
         ops.make=[this](const mod::orderload::Case& c){needOrderCaseCreate();return orderCaseCreate&&orderCaseCreate(c);};
-        ops.deliver=[this](const mod::orders::Unit& u){
-            deliverUnitHere(u,u.packed,u.life[0],u.life[1],false);uint16_t state=0;
-            return sampler->read(u.stateAt,&state,2)&&state==mod::orders::Delivered;
-        };
         ops.log=[this](const std::string& line){note((line+"\n").c_str());};
         ops.info=[this](const std::string& text){orderLines.push_back(mod::debugmenu::wide(text));};
         if(!storyCases.apply(step,ops)){note("STORYCASES recovery file could not be written\n");return;}
-        for(auto& line:step.log){note((line+"\n").c_str());if(line.find("waiting for your last case")!=std::string::npos)orderLines.push_back(u"Hand in the last case yourself to finish this order with its story.");}
+        for(auto& line:step.log)note((line+"\n").c_str());
         if(!step.say.empty())if(auto* courier=groupCourier())courier->send(std::move(step.say));
     }
     void Runtime::tickGroupOrders(uint64_t now){

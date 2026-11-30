@@ -117,10 +117,10 @@ const std::vector<Option> base{
     {"VoiceOutput","voice_output","Playback device","The speakers or headset the other players' voices play on.",W::NextGame,H::Me,S::InDevelopment},
     {"Protocol","","Open invite links here","Makes links that start with openstrand:// open in this launcher, for your Windows user only.",W::Click,H::Me,S::Plain},
     // ---- Group settings (new)
-    {"StoryCases","share_story_cases","Split story cargo","Players on the same story order split its cases. Each still finishes at the terminal. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
+    {"StoryCases","share_story_cases","Split story cargo","Friends' shares wait at your destination. Hand them in yourself to finish the story order. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
     {"StoryTake","story_take_cases","Cases when you take an order","Take a story order a friend carries: get its cases too, or leave theirs out. Not yet tried in a real game. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
-    {"StoryLast","story_last_case","Last case","Whether the last case of a story order waits while another player carries it, or comes back to you at once. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
-    {"StoryDelivered","story_delivered_cargo","Cases others delivered","Whether a case you carry is taken from you when another player has already handed it in, or you keep it. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
+    {"StoryLast","story_last_case","Last case","Wait for friends' hand-ins, or get missing cases when you reach the destination. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
+    {"StoryDelivered","story_delivered_cargo","Cases others delivered","Whether a case a friend handed in leaves your load and waits at the destination, or stays with you. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
     {"CutsceneSkip","cutscene_skip","Skipping cutscenes","Players in a cutscene can vote to skip it. Hold F10 for 3 seconds to skip alone. Tried with two players in one order. The host may have set this.",W::NextGame,H::Group,S::Experimental},
     {"CutsceneVote","cutscene_vote_seconds","Waiting for votes","How many seconds, from 10 to 120, you wait for the others to vote to skip a cutscene before you can skip it alone.",W::NextGame,H::Group,S::InDevelopment},
     {"QuickChatBox","quick_chat","Quick chat wheel","Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server.",W::NextGame,H::Me,S::InDevelopment},

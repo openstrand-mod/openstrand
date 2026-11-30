@@ -518,7 +518,9 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Special rules: Used by structures and ziplines (`z`).
 - `order`, `unit`
   - Payload: `order`: `key=MISSION`, `value=1|2|3` (start/success/give-up), `party` (`1..2^53-1`), `place: [x,y,z]`;
-    `unit`: `key=MISSION|UNIT<<48`, `value=1`, `party`, `data: [packed,life,life]`
+    `unit`: `key=MISSION|UNIT<<48`, `value=1`, `party`, `data: [packed,life,life]`. Story parties
+    (`2^52 + mission`) may append `[item,name,flags,type]` for destination case creation; old three-value reports
+    remain readable. Standard-order payloads retain the three-value limit. Story parties reject lifecycle events.
   - Rule: `cargo` (`403` if off)
   - Expiry / persistence: 1 day (memory)
   - Special rules: One entry per `(kind, key, party)`. Only the party starter may post start (`1`) or give-up (`3`)

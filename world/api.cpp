@@ -94,7 +94,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="story_take_cases")return value=="players"?"Experimental story cargo: each player's own take-order setting applies.":
         value=="keep"?"Experimental story cargo: you keep all cases when taking an order.":"Experimental story cargo: taking an order removes fresh carried duplicates already held by your group; not yet tried in a real game.";
     if(key=="story_last_case")return value=="players"?"Experimental story cargo: each player's own last-case setting applies.":
-        value=="delivered"?"Experimental story cargo: the last case waits while another player carries it; it comes back after delivery.":"Experimental story cargo: the last case always comes back to you at the destination, even while another player carries it.";
+        value=="delivered"?"Experimental story cargo: missing cases wait for a friend's hand-in, then arrive at the destination.":"Experimental story cargo: missing cases arrive when you reach the destination, even while friends carry them.";
     if(key=="story_delivered_cargo")return value=="players"?"Experimental story cargo: each player's own delivered-cargo setting applies.":
         value=="remove"?"Experimental story cargo: carried cases already delivered by another player are removed.":"Experimental story cargo: you keep carried cases already delivered by another player.";
 #ifdef MUTANT_CUTSCENE_TEXT
@@ -449,7 +449,7 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
             if(v.kind()!=json::Value::Array||v.items().size()>most)return false;
             for(auto& x:v.items()){if(!x.isInt()&&x.kind()!=json::Value::Real)return false;const double n=x.real();if(!std::isfinite(n)||std::fabs(n)>bound)return false;out.push_back(n);}
             return true;};
-        if(!numbers("place",place,3,1e7)||(!place.empty()&&place.size()!=3)||!numbers("data",data,kind=="casehold"?6:EventDataMax,1e10))
+        if(!numbers("place",place,3,1e7)||(!place.empty()&&place.size()!=3)||!numbers("data",data,kind=="casehold"?6:kind=="unit"&&storycases::reserved(party)?7:EventDataMax,1e10))
             return refuse(400,"event","place is three numbers; data is bounded by the event kind");
         if(kind=="casehold"){
             if(!d.get("serial").isInt()||d.get("serial").integer()<=0)return refuse(400,"story-case","a positive hold sequence is needed");
@@ -458,8 +458,15 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
                 data[2]<1||data[2]>15||std::floor(data[2])!=data[2]||!(int(data[2])&1)||(int(data[2])&2)||data[3]!=1||
                 data[4]<-1||data[4]>100000||data[5]<-1||data[5]>100000)return refuse(400,"story-case","a story tag, name and place are needed");
         }
-        if(kind=="unit"&&storycases::reserved(party)&&(data.size()!=3||data[0]<0||data[0]>4294967295.0||std::floor(data[0])!=data[0]||std::fabs(data[1])>100000||std::fabs(data[2])>100000))
+        if(kind=="unit"&&storycases::reserved(party)&&((data.size()!=3&&data.size()!=7)||data[0]<0||data[0]>4294967295.0||std::floor(data[0])!=data[0]||std::fabs(data[1])>100000||std::fabs(data[2])>100000))
             return refuse(400,"story-unit","a packed word and two condition values are needed");
+#ifndef MUTANT_STORYCASES_UNIT_DATA
+        if(kind=="unit"&&storycases::reserved(party)&&data.size()==7){
+            auto word=[](double n){return n>=1&&n<=4294967295.0&&std::floor(n)==n;};
+            if(!word(data[3])||!word(data[4])||data[5]<1||data[5]>15||std::floor(data[5])!=data[5]||!(int(data[5])&1)||(int(data[5])&2)||data[6]!=1||data[1]<-1||data[2]<-1)
+                return refuse(400,"story-unit","the appended item, name, flags and type must form a story tag");
+        }
+#endif
     }
     // What a player put into a structure (README, "Materials and repairs on shared structures"): his own entry per
     // structure (the party is his number, not the game's), six material and six repair counts; shared while what he

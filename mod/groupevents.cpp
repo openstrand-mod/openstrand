@@ -1,5 +1,6 @@
 #include "groupevents.h"
 #include "fast_timers.h"
+#include "../world/storycases.h"
 #include "../world/json.h"
 #include <algorithm>
 #include <chrono>
@@ -35,7 +36,7 @@ Answer parse(const std::string& text){
                 auto numbers=[&](const char* k,std::vector<double>& out){for(auto& x:e.get(k).items()){const double n=x.real(std::nan(""));if(!std::isfinite(n))fine=false;else out.push_back(n);}};
                 numbers("place",v.place);numbers("data",v.data);
                 v.stamp=uint64_t(std::max<int64_t>(0,e.get("stamp").integer()));v.own=e.get("own").boolean();
-                if(!fine||(!v.place.empty()&&v.place.size()!=3)||v.data.size()>(v.kind=="casehold"?6u:v.kind=="cutscene"?4u:3u)||(v.kind=="cutscene"&&v.data.size()!=4))continue;}
+                if(!fine||(!v.place.empty()&&v.place.size()!=3)||v.data.size()>(v.kind=="casehold"?6u:v.kind=="cutscene"?4u:v.kind=="unit"&&world::storycases::reserved(v.party)?7u:3u)||(v.kind=="cutscene"&&v.data.size()!=4))continue;}
             a.events.push_back(v);}
         a.read=true;
     }catch(const std::exception&){a=Answer{};}

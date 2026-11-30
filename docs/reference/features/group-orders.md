@@ -43,7 +43,7 @@ the other game; the leader's give-up; and that nothing is told twice.
 
 ## Shared story cases
 
-Experimental. The host's [story rules](../../hosting/server-rules.md#presets-and-settings) may set sharing, the
+The host's [story rules](../../hosting/server-rules.md#presets-and-settings) may set sharing, the
 take-order behaviour, last-case behaviour and delivered-cargo behaviour for the group. Each rule defaults to
 `players`, using the player's setting. `story_cases=on` needs no local sharing setting but still requires `group_orders`; `off`
 stops sharing and recovers absent cases. The mod reads policy every 10 s. An unreadable answer keeps the last good
@@ -57,10 +57,22 @@ A story party is implicit: `2^52 + mission id`, outside standard orders' random 
 or applies a story start, success or failure. The server rejects those requests for story parties. Completing or
 giving up an order here changes only this save's story.
 
-When a unit goes from not delivered to delivered here, the mod sends its packed word and two condition values.
-Other games mark their waiting row delivered, except when it is their last open row. An info-log message tells
-that player to hand in the last case themselves. Each player finishes through the terminal, with the game's own
-delivery and story sequence. Several unit reports received together still leave one row open.
+When a unit goes from not delivered to delivered here, the mod sends its packed word, two condition values and,
+when known, its item, case name, flags and type. Another player's hand-in becomes an **arrived** case here while
+that order is under way and its row is still not delivered. The mod never writes story unit rows. A hand-in of an
+already delivered row is ignored. Every player hands in their own full requirement at the terminal, including
+cases their friends delivered, through the game's own delivery and story sequence.
+
+An arrived case is made only when this porter stands within 60 m of the order's destination and no record of that
+unit exists here: carried, lying in the world or stored. It appears within 1.5 m of the goal, spread by unit number,
+at the goal's height. A destination arrival makes at most one case per look; failed creation is retried. If a made
+case vanishes while its row remains open, it waits 15 s before being made again. An unknown goal waits and logs once.
+An unknown item or case name skips creation and logs once; the friend's tag can supply these even if this game
+never saw the case. Orders with fewer than two cases or several delivery destinations are excluded.
+
+The info log says "N cases of your story order wait at the destination: hand them in yourself." when the waiting count
+changes to a positive number. A porter can finish alone when all open units are carried or lying by the terminal,
+including arrived cases. No friend's hand-in completes an order or advances this game's story by itself.
 
 Carrying a case renews a 120 s hold every 10 s. The first holder wins on the server. A second player already
 carrying the same unit keeps their copy until another player hands it in, unless they chose `story_take_cases=share`
@@ -79,30 +91,33 @@ A just-released unit is kept. The journal stores each removed case at the taker'
 uses that place after release, loss, departure or timeout, with the existing 15 s wait. Once per order the player
 sees "Your group already carries N of these cases." This choice is not yet tried in a real game.
 
-`story_last_case` (default `"delivered"`; requires `share_story_cases`) keeps the last open unit waiting while
-another player holds it. Its case is recreated when another player hands that unit in, or nobody holds it any
-more. The log says "waiting for another player to bring unit U" once for that unit; the holder's identity is
-unknown. `"always"` recreates the last case immediately, even while another player holds it.
+`story_last_case` (default `"delivered"`; requires `share_story_cases`) waits for a friend's hand-in while that
+friend holds the missing case. The hand-in then arrives at the destination. `"always"` makes missing cases at the
+destination as soon as this porter is within 60 m, even while another player carries them. Existing local records
+still prevent duplicates. The log says "waiting for another player to bring unit U" once for the last unit nobody
+has handed in yet; the holder's identity is unknown.
 
-An absent case is also recreated when its hold expires, its holder releases or loses it, or sharing stops.
-After a release, a loss or an expiry the other games wait 15 s, so that a player who carries a duplicate can claim the
-hold first; a last case that another player handed in comes at once.
-A disconnected holder's hold expires within 120 s of its last accepted heartbeat, so each player can finish
-after the holder leaves or times out. Recovery
-uses the last known world position. For the final unit it uses this porter's position when they are within 30 m
-of the goal or a reported hand-in position. A local case on a shelf or vehicle is kept.
+Ordinary absent cases are recreated when their hold expires, their holder releases or loses them, or sharing stops.
+After release, loss or expiry the other games wait 15 s, so a player carrying a duplicate can claim its hold first.
+A disconnected holder's lease expires within 120 s of its last accepted heartbeat. Ordinary recovery uses the last
+known world position, or the holder's put-down position. Arrived cases always wait for the destination. A local
+case on a shelf or vehicle is kept.
 
-`story_delivered_cargo` (default `"remove"`; requires `share_story_cases`) removes this porter's carried copy of a
-unit handed in by another player. It uses the same deletion as a world copy and tells the player once per unit
-in the info log: "Case already delivered by your group". It never removes the last open row's case or acts
-while gated or in a game event. `"keep"` keeps carried copies as before. Hold logs say "held" or "released"
-only when the holder state changes; renewed heartbeats do not repeat them. A normal `casehold` 409 refusal is
-logged once per unit until a hold or release succeeds; other refusal statuses keep their existing logging.
+`story_delivered_cargo` (default `"remove"`; requires `share_story_cases`) removes this porter's carried duplicate
+of an arrived unit, including the final open unit. It uses the same deletion as a world copy and tells the player
+once per unit: "Case already delivered by your group". After removal that unit arrives at the destination as above.
+`"keep"` keeps the carried copy and makes no destination copy while any local record exists. Stored records from
+a partial delivery are kept. A friend's hand-in never removes a world copy; ordinary holder rules still apply to
+units that have not arrived. Hold logs say "held" or "released" only when holder state changes. A normal `casehold`
+409 refusal is logged once per unit until a hold or release succeeds; other refusal statuses keep their logging.
 
 The mod writes remembered tags to `story-cases-<save account>.json` in its data folder before removing world
-copies. Tags remain available after completion or give-up because a later load may use an older save. A quit,
+copies. Journal format 3 adds arrivals and reads formats 1 and 2. Arrivals survive save loads and server restarts, and apply
+again after loading an older save while the order is under way. Completing or giving up the order clears arrivals.
+Tags remain available after completion or give-up because a later load may use an older save. A quit,
 late join or server restart therefore leaves recovery possible. An unwritable recovery file keeps world copies
-in place. Failed case creation is retried. Read-only observations continue while gated or in a game event; game effects wait until both clear.
+in place. Failed case creation is retried. Read-only observations, arrival journalling and carried hold renewals continue while gated or in a game event;
+creation and removal wait until both clear. A load resets the local observation baseline, suppressing false hand-ins.
 
 `mod/storycases_test.cpp` covers the pure planner and journal ordering. `world/storycases_test.cpp` connects two
 and three planners to the real event server with packet loss and reordered pages. It checks that absent open

@@ -571,6 +571,23 @@ skips by itself, and the rerun passed (both left within 14 s). Unknown: more tha
 
 ### Shared story cases
 
+**2026-12-01, reported live fault in the former row-write implementation.** Order 5 (mission 60, six cases,
+terminal **Min 6**) had three rows marked delivered from another player's hand-in and three cases carried.
+The terminal showed **Completion Impossible 3/6**, took a partial delivery and left the order under way with
+all six rows delivered and no carried cases. Order 1's minimum of one case concealed this fault. A separate
+reported terminal check counted two carried cases plus one lying 4.3 m from the porter as **3/6**. The design
+now delivers friends' shares as actual cases at the destination, with no story row writes. The earlier live
+records below describe the former implementation; they do not verify destination arrivals.
+
+**2026-12-01, game-free destination arrivals.** Planner, story configuration, standard group-order and event-reader
+checks passed. The real event-server simulator passed with two and three games, including the Min-all six-case
+fault, distant and gated recipients, stored partial records, journal reload, loss, final-send retry and a receiver
+that sees only the unit event. All 43 planner mutants and 25 matching server/simulator mutants were killed;
+24 story policy/take mutants and five configuration mutants were killed. Launcher option-text and owner-rule
+checks passed with their 19 mutants. The Windows replay translation unit compiled. Journal format 3 reads formats
+1 and 2 and retains arrivals through loads; story unit row writes and delivery cleanup are removed. Unknown:
+destination arrivals and the terminal's full story sequence in real games. No game clients were run.
+
 **2026-11-30, game-free.** `make -C mod storycases-test storycases-config-test` and
 `make -C world storycases-test` passed. The planner tests cover main/sub scope, the final open row, carried copies,
 lease expiry, loss, put-down, recovery at a destination, gated/event looks, reordered reads, server epochs,

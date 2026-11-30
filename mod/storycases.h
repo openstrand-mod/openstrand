@@ -1,6 +1,6 @@
 #pragma once
 // Split the cases of main/sub orders already under way here. Pure planner: the glue persists remembered cases
-// before removing any copy, then reports successful row writes. The final open row is handed in locally.
+// before removing any copy. Friends' hand-ins arrive as cases at the destination; only the game delivers rows.
 #include "groupevents.h"
 #include "orders.h"
 #include "orderload.h"
@@ -29,21 +29,22 @@ struct View {
     std::vector<cargo::Record> records;
     std::optional<Place> porter;
     std::map<uint64_t,Place> goals;
+    std::set<uint64_t> multipleGoals;
 };
 struct Step {
     std::vector<groupevents::Event> say;
-    std::vector<orders::Unit> deliver;
     std::vector<uint32_t> remove;
     std::map<uint64_t,unsigned> taking;
     std::map<uint32_t,uint64_t> redundant;   // carried copies removed because another player delivered their unit
     std::vector<orderload::Case> make;
+    std::set<uint64_t> destination;
+    std::map<uint64_t,unsigned> waiting;
     std::vector<std::string> log;
 };
 struct Ops {
     std::function<bool(const std::string&)> persist;
     std::function<void(uint32_t)> remove;
     std::function<bool(const orderload::Case&)> make;
-    std::function<bool(const orders::Unit&)> deliver;
     std::function<void(const std::string&)> log;
     std::function<void(const std::string&)> info;
 };
@@ -51,10 +52,8 @@ class Share {
 public:
     void hear(const groupevents::Answer&,uint64_t now);
     Step step(const View&,uint64_t now);
-    void delivered(uint64_t mission,uint8_t unit);
     bool apply(const Step&,const Ops&);   // persist first; failed writes/remakes are retried on the next look
-    // A load changes the local baseline, never the recovery ledger. Older saves learn the currently shared rows
-    // again; the final open row is still local. A server epoch change forgets leases, never the recovery ledger.
+    // A load changes the local baseline, never the recovery ledger or arrivals. A server epoch change forgets leases.
     void reset();
     std::string dump() const;
     bool load(const std::string&);   // all-or-nothing, bounded, no I/O
@@ -66,8 +65,9 @@ private:
     std::map<uint64_t,groupevents::Event> heard_,said_;
     std::map<uint64_t,uint64_t> revisions_;
     std::map<uint64_t,uint16_t> seen_;
-    std::set<uint64_t> applied_,carried_,released_,lastTold_,waitingTold_,cargoTold_,active_,made_;
-    std::map<uint64_t,uint64_t> settling_,lost_,logged_;
+    std::set<uint64_t> arrived_,carried_,released_,arrivalTold_,unknownTold_,goalTold_,waitingTold_,cargoTold_,active_,made_;
+    std::map<uint64_t,uint64_t> settling_,lost_,logged_,missing_;
+    std::map<uint64_t,unsigned> waitingCount_;
     std::map<uint64_t,orderload::Case> remembered_;
     std::map<uint64_t,uint16_t> orderStates_;
     std::map<uint64_t,uint64_t> takenAt_;

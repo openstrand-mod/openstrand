@@ -2318,7 +2318,7 @@ void buildControls(){
     for(auto name:{L"Keep all cases",L"Share cases already carried by the group"})SendMessageW(child(StoryTake),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     SendMessageW(child(StoryTake),CB_SETCURSEL,groupChoices.storyTake=="share"?1:0,0);
     label(PageGroup,261,L"Last case:");control(PageGroup,StoryLast,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
-    for(auto name:{L"Wait while another player carries it",L"Give it to me at once"})SendMessageW(child(StoryLast),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    for(auto name:{L"Wait while another player carries it",L"Make missing cases at the destination"})SendMessageW(child(StoryLast),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     label(PageGroup,262,L"Cases others delivered:");control(PageGroup,StoryDelivered,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"Take them from my load",L"Let me keep them"})SendMessageW(child(StoryDelivered),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     SendMessageW(child(StoryLast),CB_SETCURSEL,groupChoices.storyLast=="always"?1:0,0);SendMessageW(child(StoryDelivered),CB_SETCURSEL,groupChoices.storyDelivered=="keep"?1:0,0);

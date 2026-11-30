@@ -4,6 +4,7 @@
 #include "../mod/storycases.h"
 #include <algorithm>
 #include <cstdio>
+#include <cmath>
 #include <memory>
 #include <random>
 using namespace world;
@@ -34,6 +35,10 @@ static void protocol(){
     CHECK(s.say(1,Event{"unit",int64_t(mod::orders::UnitSync::key(77,0)),1,123,{}, {1,2,3}}).status==200);
     CHECK(s.say(0,hold(0)).status==200);CHECK(s.say(1,hold(0)).status==409);CHECK(s.say(1,hold(0,0,2)).status==409);
     Event unit=hold(3);unit.kind="unit";unit.data={1,90,80};CHECK(s.say(0,unit).status==200);
+    unit.data={1,90,80,123,456,1,1};CHECK(s.say(0,unit).status==200);
+    auto tagged=s.read(1);CHECK(std::any_of(tagged.events.begin(),tagged.events.end(),[](auto& e){return e.kind=="unit"&&e.data.size()==7;}));
+    for(unsigned field:{3u,4u,5u,6u}){auto badUnit=unit;badUnit.data[field]=0;CHECK(s.say(0,badUnit).status==400);}
+    auto standard=unit;standard.party=123;standard.key=int64_t(mod::orders::UnitSync::key(77,0));CHECK(s.say(0,standard).status==400);
     auto acknowledged=s.read(0);CHECK(std::any_of(acknowledged.events.begin(),acknowledged.events.end(),[](auto& e){return e.kind=="unit"&&e.own;}));
     auto a=s.read(0);bool own=false;for(auto& e:a.events)if(e.kind=="casehold")own=e.own&&e.stamp>0;CHECK(own);
     auto release=hold(0,0,2);release.place={40,50,60};CHECK(s.say(0,release).status==200);
@@ -59,21 +64,20 @@ struct Game {Share core;View v=initial();std::string saved;bool online=true;};
 struct Up {unsigned from;Event e;};
 struct Down {unsigned to;mod::groupevents::Answer a;};
 struct Scenario {
-    Server server;std::vector<Game> games;uint64_t now=1000;std::vector<std::vector<std::string>> logs,info;
+    Server server;std::vector<Game> games;uint64_t now=1000;bool reading=true;std::vector<std::vector<std::string>> logs,info;
     explicit Scenario(unsigned n):server(n),games(n),logs(n),info(n){}
     void tick(){
         for(unsigned i=0;i<games.size();++i){auto& g=games[i];if(!g.online)continue;auto st=g.core.step(g.v,now);
             logs[i].insert(logs[i].end(),st.log.begin(),st.log.end());mod::storycases::Ops ops;
             ops.info=[&](const std::string& text){info[i].push_back(text);};
             ops.persist=[&](const std::string& text){g.saved=text;return true;};
-            ops.deliver=[&](const mod::orders::Unit& u){g.v.units[u.unit]=u;g.v.units[u.unit].state=mod::orders::Delivered;return true;};
             ops.remove=[&](uint32_t index){g.v.records.erase(std::remove_if(g.v.records.begin(),g.v.records.end(),[&](auto& r){return r.index==index;}),g.v.records.end());};
             ops.make=[&](const mod::orderload::Case& c){CHECK(g.v.units[c.tag.unit].state==mod::orders::NotDelivered);
                 for(auto& r:g.v.records)if(r.unit==c.tag.unit)return false;
                 auto r=initial().records[0];r.unit=c.tag.unit;r.index=c.tag.unit+1;r.slot=mod::orders::UnitSync::key(M,c.tag.unit);r.position=c.position;g.v.records.push_back(r);return true;};
             CHECK(g.core.apply(st,ops));for(auto& e:st.say){auto r=server.say(i,e,Now+int64_t(now/1000));CHECK(r.status==200||r.status==409);}
         }
-        for(unsigned i=0;i<games.size();++i)if(games[i].online)games[i].core.hear(server.read(i,Now+int64_t(now/1000)),now);
+        for(unsigned i=0;i<games.size();++i)if(reading&&games[i].online)games[i].core.hear(server.read(i,Now+int64_t(now/1000)),now);
         now+=1000;
     }
     void handin(unsigned i,unsigned unit){auto& g=games[i];g.v.units[unit].state=mod::orders::Delivered;
@@ -106,56 +110,72 @@ static void duplicateCargo(unsigned players){
         for(int t=0;t<4;++t)s.tick();
         CHECK(s.has(1,0));s.games[1].v.event=false;
         for(int t=0;t<15;++t)s.tick();
-        CHECK(s.has(1,0)==keep);CHECK(s.games[1].v.units[0].state==mod::orders::Delivered);
-        CHECK(s.info[1]==(keep?std::vector<std::string>{}:std::vector<std::string>{"Case already delivered by your group"}));
-        for(unsigned i=2;i<players;++i)CHECK(!s.has(i,0));
+        CHECK(s.has(1,0));CHECK(s.games[1].v.units[0].state==mod::orders::NotDelivered);
+        for(auto& r:s.games[1].v.records)if(r.unit==0)CHECK((mod::cargo::location(r)==mod::cargo::OnPorter)==keep);
+        CHECK(std::count(s.info[1].begin(),s.info[1].end(),"Case already delivered by your group")==(!keep));
+        for(unsigned i=2;i<players;++i){CHECK(s.has(i,0));CHECK(s.games[i].v.units[0].state==mod::orders::NotDelivered);}
     }
 }
-static void splitFinish(bool early){
-    Server server;std::vector<Game> games(3);uint64_t now=1000;bool dropFinal=false;
-    auto tick=[&]{
-        for(unsigned i=0;i<games.size();++i){auto& g=games[i];auto st=g.core.step(g.v,now);mod::storycases::Ops ops;
-            ops.persist=[&](const std::string& s){g.saved=s;return true;};
-            ops.deliver=[&](const mod::orders::Unit& u){g.v.units[u.unit]=u;g.v.units[u.unit].state=mod::orders::Delivered;return true;};
-            ops.remove=[&](uint32_t index){g.v.records.erase(std::remove_if(g.v.records.begin(),g.v.records.end(),[&](auto& r){return r.index==index;}),g.v.records.end());};
-            ops.make=[&](const mod::orderload::Case& c){CHECK(g.v.units[c.tag.unit].state==mod::orders::NotDelivered);
-                for(auto& r:g.v.records)if(r.unit==c.tag.unit)return false;
-                auto r=initial().records[0];r.unit=c.tag.unit;r.index=c.tag.unit+1;r.slot=mod::orders::UnitSync::key(M,c.tag.unit);r.position=c.position;g.v.records.push_back(r);return true;};
-            CHECK(g.core.apply(st,ops));for(auto& e:st.say)if(!(i==1&&dropFinal))CHECK(server.say(i,e,Now+int64_t(now/1000)).status==200);
+// Terminal oracle models the observed Min-all rule: only actual carried/nearby cases count, never shared rows.
+static bool atGoal(const mod::cargo::Record& r,const View& v){
+    if(r.point!=-1||(r.flags&0x80)||r.position==mod::storycases::Place{})return false;
+    double d=0;for(unsigned i=0;i<3;++i)d+=std::pow(r.position[i]-v.goals.at(M)[i],2);return d<=25;
+}
+static unsigned terminalCases(const View& v){
+    std::set<uint8_t> counted;for(auto& r:v.records)if(v.units[r.unit].state==mod::orders::NotDelivered&&
+        (mod::cargo::location(r)==mod::cargo::OnPorter||atGoal(r,v)))counted.insert(r.unit);
+    return unsigned(counted.size());
+}
+static void minAll(unsigned players){
+    for(unsigned mode=0;mode<6;++mode){Scenario s(players);
+        for(auto& g:s.games){g.v.porter=mod::storycases::Place{1000,2000,3000};g.v.goals[M]=*g.v.porter;
+            for(uint8_t u=4;u<6;++u){auto row=g.v.units[0];row.unit=u;g.v.units.push_back(row);auto r=g.v.records[0];r.unit=u;r.index=u+1;g.v.records.push_back(r);}}
+        // First game carries the first half, the other games carry the second half. Hidden world duplicates follow holds.
+        for(unsigned i=0;i<players;++i)for(auto& r:s.games[i].v.records)if((i==0)==(r.unit<3))r.state=1|(mod::cargo::OnPorter<<8);
+        for(unsigned t=0;t<5;++t)s.tick();
+        for(unsigned u=0;u<3;++u)s.handin(0,u);
+        if(mode==0)for(unsigned i=1;i<players;++i)s.games[i].v.porter=mod::storycases::Place{2000,2000,3000};
+        if(mode==1)for(unsigned i=1;i<players;++i)s.games[i].v.gated=true;
+        if(mode==2)for(unsigned i=1;i<players;++i)s.games[i].v.event=true;
+        if(mode==3)for(unsigned i=1;i<players;++i){auto r=initial().records[0];r.point=101;r.position={0,0,0};s.games[i].v.records.push_back(r);}
+        for(unsigned t=0;t<6;++t)s.tick();
+        for(unsigned i=1;i<players;++i){auto& g=s.games[i];for(auto& u:g.v.units)CHECK(u.state==mod::orders::NotDelivered);
+            CHECK(terminalCases(g.v)==(mode<3?3u:mode==3?5u:6u));
+            if(mode==0)g.v.porter=g.v.goals[M];
+            g.v.gated=g.v.event=false;
+            if(mode==3){g.v.records.erase(std::remove_if(g.v.records.begin(),g.v.records.end(),[](auto& r){return r.point==101;}),g.v.records.end());}
+            if(mode==4){Share restored;CHECK(restored.load(g.saved));restored.reset();g.core=std::move(restored);}
         }
-        for(unsigned i=0;i<games.size();++i)games[i].core.hear(server.read(i,Now+int64_t(now/1000)),now);
-        now+=1000;
-    };
-    auto handin=[&](unsigned player,unsigned unit){auto& g=games[player];g.v.units[unit].state=mod::orders::Delivered;
-        g.v.records.erase(std::remove_if(g.v.records.begin(),g.v.records.end(),[&](auto& r){return r.unit==unit;}),g.v.records.end());};
-    // B carries the remaining cases; A and the idle third player remember their copies before hiding them.
-    for(auto& r:games[1].v.records)if(r.unit>=(early?1:2))r.state=1|(mod::cargo::OnPorter<<8);
-    for(int i=0;i<4;++i)tick();
-    handin(0,0);if(!early)handin(0,1);
-    games[0].v.event=true;
-    if(early){games[0].v.orders[0].state=16;games[0].v.orders[0].result=mod::orders::Completed;}
-    for(int i=0;i<4;++i)tick();
-    if(early){
-        for(unsigned i:{1u,2u}){CHECK(games[i].v.orders[0].state==mod::orders::Progress);unsigned open=0;for(auto& u:games[i].v.units)open+=u.state==mod::orders::NotDelivered;CHECK(open==3);}
-        for(unsigned unit:{1u,2u,3u})CHECK(std::any_of(games[1].v.records.begin(),games[1].v.records.end(),[&](auto& r){return r.unit==unit&&mod::cargo::location(r)==mod::cargo::OnPorter;}));
-        handin(1,1);
+        // Mode 5 loses contact with the server: the account journals alone must remember all three arrivals.
+        if(mode==5){for(unsigned i=1;i<players;++i){auto& g=s.games[i];Share restored;CHECK(restored.load(g.saved));g.core=std::move(restored);
+                g.v.records.erase(std::remove_if(g.v.records.begin(),g.v.records.end(),[](auto& r){return r.unit<3;}),g.v.records.end());}
+            s.reading=false;s.games[0].online=false;}
+        if(mode==5){s.tick();for(unsigned i=1;i<players;++i)CHECK(!s.has(i,0));}
+        for(unsigned t=0;t<22;++t)s.tick();
+        for(unsigned i=1;i<players;++i){auto& g=s.games[i];CHECK(terminalCases(g.v)==6);
+            for(unsigned u=0;u<6;++u)s.handin(i,u);
+            g.v.orders[0].state=16;g.v.orders[0].result=mod::orders::Completed;}
+        s.tick();for(unsigned i=1;i<players;++i){CHECK(s.games[i].v.records.empty());CHECK(json::parse(s.games[i].saved).get("arrived").items().empty());}
+        if(mode!=5){for(unsigned t=0;t<5;++t)s.tick();CHECK(terminalCases(s.games[0].v)==3); // its own three rows are already delivered
+            for(unsigned u=3;u<6;++u)s.handin(0,u);}
     }
-    for(auto& g:games){g.v.porter=mod::storycases::Place{-128,-331.8,131.2};g.v.goals[M]=*g.v.porter;}
-    dropFinal=true;handin(1,2);handin(1,3);games[1].v.orders[0].state=16;games[1].v.orders[0].result=mod::orders::Completed;games[1].v.event=true;
-    for(int i=0;i<4;++i)tick();
-    // Its first sends were lost; the game restarts after its world and rows have gone away. Only the journal survives.
-    Share restarted;CHECK(restarted.load(games[1].saved));restarted.reset();games[1].core=std::move(restarted);
-    games[1].v.orders.clear();games[1].v.units.clear();games[1].v.records.clear();dropFinal=false;
-    for(int i=0;i<4;++i)tick();
-    games[0].v.event=false;
-    // Recovered final cargo must be nearby, even though its remembered original place is far from the goal.
-    for(int i=0;i<4;++i)tick();
-    for(unsigned i:early?std::vector<unsigned>{2}:std::vector<unsigned>{0,2}){auto& g=games[i];unsigned open=0;uint8_t last=0;
-        for(auto& u:g.v.units)if(u.state==mod::orders::NotDelivered){++open;last=u.unit;}
-        CHECK(open==1);
-        unsigned copies=0;for(auto& r:g.v.records)if(r.unit==last){++copies;CHECK(r.position==*g.v.porter);}CHECK(copies==1&&g.v.records.size()==1);
-        CHECK(g.v.orders[0].state==mod::orders::Progress);
-    }
+}
+// Lost final sends survive completion and restart in the outgoing journal. Receiving games keep every open row.
+static void finalRetry(){
+    Scenario s(3);for(int t=0;t<3;++t)s.tick();auto& g=s.games[0];s.handin(0,0);g.v.orders[0].state=16;g.v.orders[0].result=mod::orders::Completed;g.v.event=true;
+    auto st=g.core.step(g.v,s.now);CHECK(std::count_if(st.say.begin(),st.say.end(),[](auto& e){return e.kind=="unit";})==1);
+    mod::storycases::Ops ops;ops.persist=[&](const std::string& text){g.saved=text;return true;};CHECK(g.core.apply(st,ops));
+    Share restored;CHECK(restored.load(g.saved));restored.reset();g.core=std::move(restored);g.v.orders.clear();g.v.units.clear();g.v.records.clear();s.now+=10000;
+    for(int t=0;t<5;++t)s.tick();
+    for(unsigned i=1;i<3;++i){CHECK(json::parse(s.games[i].saved).get("arrived").items().size()==1);for(auto& u:s.games[i].v.units)CHECK(u.state==mod::orders::NotDelivered);}
+}
+// A late receiver sees only the unit report: its source item must come from that report, not an earlier hold.
+static void unseenArrival(){
+    Scenario s(2);for(int t=0;t<3;++t)s.tick();s.handin(0,0);auto& first=s.games[0];
+    auto step=first.core.step(first.v,s.now);for(auto& e:step.say)CHECK(s.server.say(0,e,Now+int64_t(s.now/1000)).status==200);
+    auto answer=s.server.read(1,Now+int64_t(s.now/1000));answer.events.erase(std::remove_if(answer.events.begin(),answer.events.end(),[](auto& e){return e.kind!="unit";}),answer.events.end());
+    Share late;late.hear(answer,s.now);auto v=initial();v.records.clear();v.units[1].state=v.units[2].state=v.units[3].state=mod::orders::Delivered;
+    auto arrival=late.step(v,s.now+1000);CHECK(arrival.make.size()==1&&arrival.make[0].tag.unit==0&&arrival.make[0].tag.item==123&&arrival.make[0].name==456);
 }
 // The holder of a duplicated case loses it while another player still carries his own (live, three games): the carrier
 // takes the hold over and no game makes an extra case.
@@ -189,7 +209,6 @@ static void simulate(unsigned players,unsigned seed){
             auto st=g.core.step(g.v,now);mod::storycases::Ops ops;
             ops.persist=[&](const std::string& text){g.saved=text;return true;};
             ops.remove=[&](uint32_t index){g.v.records.erase(std::remove_if(g.v.records.begin(),g.v.records.end(),[&](auto& r){return r.index==index;}),g.v.records.end());};
-            ops.deliver=[&](const mod::orders::Unit& u){for(auto& row:g.v.units)if(row.unit==u.unit){CHECK(row.state==mod::orders::NotDelivered);row=u;row.state=mod::orders::Delivered;}return true;};
             ops.make=[&](const mod::orderload::Case& c){CHECK(g.v.units[c.tag.unit].state==mod::orders::NotDelivered);for(auto& r:g.v.records)if(r.unit==c.tag.unit)return false;
                 auto r=initial().records.at(c.tag.unit);r.position=c.position;g.v.records.push_back(r);return true;};
             CHECK(g.core.apply(st,ops));for(auto& e:st.say){CHECK(e.kind!="order");up.push_back({i,e});}
@@ -300,6 +319,6 @@ static void takeCases(unsigned players){
             for(unsigned other=1;other<players;++other)if(other!=i)for(unsigned u=2*(other-1);u<2*other;++u)CHECK(!s.has(i,u));}
     }
 }
-int main(){for(unsigned n:{2u,3u})takeCases(n);policyAnswer();protocol();gatedHolder();duplicateLost();splitFinish(false);splitFinish(true);for(unsigned n:{2u,3u}){lastHolder(n);duplicateCargo(n);for(unsigned seed:{1u,19u,113u})simulate(n,seed);}
+int main(){unseenArrival();for(unsigned n:{2u,3u})takeCases(n);policyAnswer();protocol();gatedHolder();duplicateLost();finalRetry();for(unsigned n:{2u,3u})minAll(n);for(unsigned n:{2u,3u}){lastHolder(n);duplicateCargo(n);for(unsigned seed:{1u,19u,113u})simulate(n,seed);}
     if(failures)return 1;
     std::puts("storycases server and lossy-link oracles passed");}

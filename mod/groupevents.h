@@ -20,7 +20,8 @@ constexpr uint64_t WaitMinMs=1000,WaitMaxMs=60000,FailWaitMs=10000;
 int64_t levelKey(const std::string& online);
 constexpr size_t SupplyCounts=12;   // kind `supply` (groupsupply.h): six material and six repair counts in `data`, the server's party
 // Kinds `order` and `unit` (grouporders.h) also carry their party, where an order was taken (place, three numbers or
-// none), what a unit's hand-in left in its row (data, at most three numbers) and, as read, how many seconds ago it was said.
+// none), a unit's packed word and conditions (three numbers; story parties may append item, name, flags and type),
+// and, as read, how many seconds ago it was said.
 struct Event { std::string kind; int64_t key=0, value=0, party=0; std::vector<double> place{}, data{}; int64_t age=0; std::string name{};
     uint64_t stamp=0;bool own=false;uint64_t serial=0;   // server revision, acknowledgement, sender's hold sequence
     bool operator==(const Event& o) const {return kind==o.kind&&key==o.key&&value==o.value&&party==o.party&&place==o.place&&data==o.data;} };
