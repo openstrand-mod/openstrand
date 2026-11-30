@@ -182,6 +182,17 @@ static void takeover(){
     auto claim=hold(0);claim.stamp=3;hear(s,{claim},9000);CHECK(s.step(v,30000).make.empty());
     e.stamp=4;hear(s,{e},40000);CHECK(s.step(v,54999).make.empty());CHECK(s.step(v,55000).make.size()==1);   // a new release starts a new wait
 }
+// A carrier in a terminal or cutscene keeps renewing his holds; in a load he does not; nothing is renewed for a delivered unit.
+static void gatedHolder(){
+    for(int kind=0;kind<3;++kind){Share s;auto v=view();v.records[0]=record(0,cargo::OnPorter);s.step(v,1000);hear(s,{});
+        v.gated=kind==0;v.event=kind==1;v.loading=kind==2;
+        auto st=s.step(v,12000);CHECK(says(st,"casehold",1)==(kind<2));
+        if(kind<2){CHECK(says(s.step(v,13000),"casehold",1)==0);CHECK(says(s.step(v,23000),"casehold",1)==1);
+            CHECK(std::all_of(st.say.begin(),st.say.end(),[](const auto& e){return e.kind!="casehold"||e.serial>0;}));}}
+    Share idle;auto v=view();idle.step(v,1000);v.gated=true;CHECK(says(idle.step(v,12000),"casehold",1)==0);
+    Share done;v=view();v.records[0]=record(0,cargo::OnPorter);done.step(v,1000);v.units[0].state=orders::Delivered;v.gated=true;
+    auto st=done.step(v,12000);CHECK(says(st,"casehold",1)==0);
+}
 static void singleCase(){
     Share s;auto v=view(1);v.records[0]=record(0,cargo::OnPorter);CHECK(s.step(v,1000).say.empty());
     v=view(1);hear(s,{hold(0)});auto st=s.step(v,2000);CHECK(st.remove.empty()&&st.make.empty()&&st.say.empty());
@@ -327,4 +338,4 @@ static void taking(){
     // Last open row: the game must retain its carried case, independent of the recovery setting.
     v.units[1].state=v.units[2].state=orders::Delivered;CHECK(failed.step(v,3000).remove.empty());
 }
-int main(){taking();serverRules();scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();singleCase();takeover();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}
+int main(){taking();serverRules();scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();gatedHolder();singleCase();takeover();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}

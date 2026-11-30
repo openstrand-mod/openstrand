@@ -159,6 +159,15 @@ static void splitFinish(bool early){
 }
 // The holder of a duplicated case loses it while another player still carries his own (live, three games): the carrier
 // takes the hold over and no game makes an extra case.
+// The holder stands in a terminal or cutscene for four minutes (a lease is two): nobody recreates what he carries.
+static void gatedHolder(){
+    Scenario s(2);s.games[0].v.records[2].state=1|(mod::cargo::OnPorter<<8);
+    for(int t=0;t<15;++t)s.tick();
+    CHECK(!s.has(1,2));s.games[0].v.gated=true;
+    for(int t=0;t<240;++t){s.tick();CHECK(!s.has(1,2));}
+    s.games[0].v.gated=false;for(int t=0;t<20;++t)s.tick();
+    CHECK(!s.has(1,2)&&s.has(0,2));
+}
 static void duplicateLost(){
     Scenario s(3);
     for(unsigned i=1;i<3;++i)s.games[i].v.records[2].state=1|(mod::cargo::OnPorter<<8);
@@ -291,6 +300,6 @@ static void takeCases(unsigned players){
             for(unsigned other=1;other<players;++other)if(other!=i)for(unsigned u=2*(other-1);u<2*other;++u)CHECK(!s.has(i,u));}
     }
 }
-int main(){for(unsigned n:{2u,3u})takeCases(n);policyAnswer();protocol();duplicateLost();splitFinish(false);splitFinish(true);for(unsigned n:{2u,3u}){lastHolder(n);duplicateCargo(n);for(unsigned seed:{1u,19u,113u})simulate(n,seed);}
+int main(){for(unsigned n:{2u,3u})takeCases(n);policyAnswer();protocol();gatedHolder();duplicateLost();splitFinish(false);splitFinish(true);for(unsigned n:{2u,3u}){lastHolder(n);duplicateCargo(n);for(unsigned seed:{1u,19u,113u})simulate(n,seed);}
     if(failures)return 1;
     std::puts("storycases server and lossy-link oracles passed");}

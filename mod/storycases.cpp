@@ -233,7 +233,15 @@ Step Share::step(const View& v,uint64_t now){
         if(std::none_of(out.say.begin(),out.say.end(),[&](const auto& sent){return sent.key==e.key&&sent.kind=="unit";}))out.say.push_back(e);
     }
 #ifndef MUTANT_STORYCASES_GATE
-    if(v.gated||v.event||loading)return out;   // observing and saying are read-only; all game effects stay below this gate
+    if(v.gated||v.event||loading){   // observing and saying are read-only; all game effects stay below this gate
+        // A player in a terminal or a long cutscene still carries what he carried: his holds are renewed (a lease is 120 s, a cutscene
+        // chain up to five minutes), or the others would recreate the cases. Not while loading: what he carries is then unknown.
+#ifndef MUTANT_STORYCASES_GATE_RENEW
+        if(v.sharing&&heartbeat&&!loading)for(auto k:carried_){auto r=remembered_.find(k);auto u=seen_.find(k);
+            if(r!=remembered_.end()&&u!=seen_.end()&&u->second==orders::NotDelivered)out.say.push_back(event(r->second,1));}
+        for(auto& e:out.say)if(e.kind=="casehold")e.serial=++serial_;
+#endif
+        return out;}
 #endif
     std::map<uint64_t,orders::Unit> rows;std::map<uint64_t,unsigned> open;
     for(auto& u:v.units)if(missions.count(u.mission)){rows[key(u.mission,u.unit)]=u;if(u.state==orders::NotDelivered)++open[u.mission];}
