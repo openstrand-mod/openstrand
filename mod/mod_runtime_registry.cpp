@@ -544,6 +544,13 @@ namespace mod_runtime {
         const auto p=eh::plan(v->life,v->stamina,h);
         if(p.life!=v->life)poke(actor+sr::ActorLife,&p.life,4);
         if(p.stamina!=v->stamina)poke(actor+sr::ActorStamina,&p.stamina,4);
+        // The realized component's own pools (life +0x1ec, the conscious one +0x1f0; research/mule-hits.md): its update writes
+        // them over the actor's (live 2026-12-02: 1500 -> 1200 was 1500 again at once).
+        {uint64_t d=0,vt=0;float pool[2]{};
+         if(sampler->read(actor+0xe90,&d,8)&&d&&sampler->read(d,&vt,8)&&vt==sampler->base+0x3db9d28&&sampler->read(d+0x1ec,pool,8)&&std::isfinite(pool[0])&&std::isfinite(pool[1])){
+            const float life=std::min(pool[0],std::max(pool[0]-h.life,eh::Epsilon)),con=std::min(pool[1],std::max(pool[1]-h.stamina,eh::Epsilon));
+            if(life!=pool[0])poke(d+0x1ec,&life,4);
+            if(con!=pool[1])poke(d+0x1f0,&con,4);}}
         uint8_t cond=v->cond;
         if(p.defeat&&v->cond==mod::enemies::Up){defeatCopy(h.key,actor,p.kind,now);cond=p.kind;++hitStat.downs;}
         ++hitStat.applied;
