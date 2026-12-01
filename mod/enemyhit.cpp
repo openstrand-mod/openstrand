@@ -1,0 +1,385 @@
+#include "enemyhit.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <stdexcept>
+namespace mod::enemyhit {
+namespace {
+constexpr size_t HitBytes=7+2+4+4+1+1+2+1+4,AckBytes=8+7+2,SayBytes=7+1+2+2+1;
+bool conditionOk(uint8_t c){return c<=enemies::Dead||c==enemies::Up;}
+bool amount(float f){
+#ifndef MUTANT_ENEMYHIT_RANGE
+    return std::isfinite(f)&&f>=0&&f<=LifeMax;
+#else
+    return std::isfinite(f);   // the mutant: no range
+#endif
+}
+}
+bool Hit::operator==(const Hit& o) const {
+    return key==o.key&&seq==o.seq&&life==o.life&&stamina==o.stamina&&kind==o.kind&&condition==o.condition&&direction==o.direction&&flags==o.flags&&ageMs==o.ageMs;}
+bool Ack::operator==(const Ack& o) const {return toPlayer==o.toPlayer&&key==o.key&&seq==o.seq;}
+bool Say::operator==(const Say& o) const {return key==o.key&&condition==o.condition&&life==o.life&&stamina==o.stamina&&rev==o.rev;}
+bool Action::operator==(const Action& o) const {return kind==o.kind&&(kind!=Down||down==o.down);}
+bool valid(const Hit& h){
+    if(h.key==0||h.key>KeyMax)return false;
+    if(!amount(h.life)||!amount(h.stamina))return false;
+    if(!conditionOk(h.condition)||h.direction==INT16_MIN||(h.flags&~(FlagTied|FlagHeavy))||h.ageMs>AgeMax)return false;
+    return true;
+}
+bool valid(const Ack& a){return a.key!=0&&a.key<=KeyMax&&a.toPlayer!=0;}
+bool valid(const Say& s){return s.key!=0&&s.key<=KeyMax&&conditionOk(s.condition)&&s.life<=1000&&s.stamina<=1000;}
+double points(const Hit& h){
+    double p=0.5;
+    if(std::isfinite(h.life)&&h.life>0)p+=std::min<double>(h.life,LifeMax)/50;
+    if(h.flags&FlagHeavy)p+=1;
+    if(h.flags&FlagTied)p+=0.5;
+#ifndef MUTANT_ENEMYHIT_POINTS_CLAMP
+    return std::max(0.5,std::min(4.0,p));
+#else
+    return p;
+#endif
+}
+}
+namespace mod::enemyact {
+namespace {
+using namespace mod::enemyhit;
+constexpr size_t SectionHead=3;
+void put(std::vector<uint8_t>& o,uint64_t v,int n){for(int i=0;i<n;++i)o.push_back(uint8_t(v>>(8*i)));}
+void putF(std::vector<uint8_t>& o,float f){uint32_t u;std::memcpy(&u,&f,4);put(o,u,4);}
+void head(std::vector<uint8_t>& o,uint8_t id,size_t len){o.push_back(id);put(o,len,2);}
+struct Reader {
+    const uint8_t* p;size_t n,i=0;
+    bool has(size_t k)const{return n-i>=k;}
+    uint64_t get(int k){uint64_t v=0;for(int j=0;j<k;++j)v|=uint64_t(p[i++])<<(8*j);return v;}
+    float getF(){uint32_t u=uint32_t(get(4));float f;std::memcpy(&f,&u,4);return f;}
+};
+std::vector<uint8_t> hitsSection(const std::vector<Hit>& v){
+    std::vector<uint8_t> b{uint8_t(v.size())};
+    for(const auto& h:v){put(b,h.key,7);put(b,h.seq,2);putF(b,h.life);putF(b,h.stamina);b.push_back(h.kind);b.push_back(h.condition);put(b,uint16_t(h.direction),2);b.push_back(h.flags);put(b,h.ageMs,4);}
+    return b;
+}
+std::vector<uint8_t> acksSection(const std::vector<Ack>& v){
+    std::vector<uint8_t> b{uint8_t(v.size())};
+    for(const auto& a:v){put(b,a.toPlayer,8);put(b,a.key,7);put(b,a.seq,2);}
+    return b;
+}
+std::vector<uint8_t> saysSection(const std::vector<Say>& v,size_t n){
+    std::vector<uint8_t> b{uint8_t(n)};
+    for(size_t i=0;i<n;++i){const Say& s=v[i];put(b,s.key,7);b.push_back(s.condition);put(b,s.life,2);put(b,s.stamina,2);b.push_back(s.rev);}
+    return b;
+}
+bool readHits(Reader r,std::vector<Hit>& out){
+    if(!r.has(1))return false;
+    size_t n=r.get(1);
+    if(n<1||n>HitsMax||r.n-r.i!=n*HitBytes)return false;
+    for(size_t k=0;k<n;++k){
+        Hit h;h.key=r.get(7);h.seq=uint16_t(r.get(2));h.life=r.getF();h.stamina=r.getF();h.kind=uint8_t(r.get(1));h.condition=uint8_t(r.get(1));
+        h.direction=int16_t(uint16_t(r.get(2)));h.flags=uint8_t(r.get(1));h.ageMs=uint32_t(r.get(4));
+        if(!valid(h))return false;
+        out.push_back(h);
+    }
+    return true;
+}
+bool readAcks(Reader r,std::vector<Ack>& out){
+    if(!r.has(1))return false;
+    size_t n=r.get(1);
+    if(n<1||n>AcksMax||r.n-r.i!=n*AckBytes)return false;
+    for(size_t k=0;k<n;++k){Ack a;a.toPlayer=r.get(8);a.key=r.get(7);a.seq=uint16_t(r.get(2));if(!valid(a))return false;out.push_back(a);}
+    return true;
+}
+bool readSays(Reader r,std::vector<Say>& out){
+    if(!r.has(1))return false;
+    size_t n=r.get(1);
+    if(n<1||n>SaysMax||r.n-r.i!=n*SayBytes)return false;
+    for(size_t k=0;k<n;++k){Say s;s.key=r.get(7);s.condition=uint8_t(r.get(1));s.life=uint16_t(r.get(2));s.stamina=uint16_t(r.get(2));s.rev=uint8_t(r.get(1));if(!valid(s))return false;out.push_back(s);}
+    return true;
+}
+}
+std::vector<uint8_t> encodeAct(const Payload& p,size_t budget,size_t* saysSent){
+    if(saysSent)*saysSent=0;
+    budget=std::min(budget,enemyanim::PayloadMax);
+    if(p.hits.size()>HitsMax||p.acks.size()>AcksMax)throw std::invalid_argument("enemyact: too many hits or acks");
+    for(const auto& h:p.hits)if(!valid(h))throw std::invalid_argument("enemyact: invalid hit");
+    for(const auto& a:p.acks)if(!valid(a))throw std::invalid_argument("enemyact: invalid ack");
+    for(const auto& s:p.says)if(!valid(s))throw std::invalid_argument("enemyact: invalid condition");
+    std::vector<uint8_t> out{Magic};
+    auto section=[&](uint8_t id,const std::vector<uint8_t>& b){head(out,id,b.size());out.insert(out.end(),b.begin(),b.end());};
+    if(!p.hits.empty())section(SectionHits,hitsSection(p.hits));
+    if(!p.acks.empty())section(SectionAcks,acksSection(p.acks));
+    if(out.size()>budget)throw std::invalid_argument("enemyact: hits and acks exceed the budget");
+    size_t n=0;
+    if(!p.says.empty()&&budget>=out.size()+SectionHead+1){
+        n=std::min({p.says.size(),SaysMax,(budget-out.size()-SectionHead-1)/SayBytes});
+        if(n)section(SectionConditions,saysSection(p.says,n));
+    }
+    if(saysSent)*saysSent=n;
+    if(!p.anim.empty()){
+#ifndef MUTANT_ENEMYHIT_BUDGET
+        size_t left=budget>out.size()+SectionHead?budget-out.size()-SectionHead:0;
+#else
+        size_t left=budget;   // the mutant: the animation gets the whole budget
+#endif
+        auto a=left?enemyanim::encode(p.anim,left):std::vector<uint8_t>{};
+        if(!a.empty())section(SectionAnim,a);
+    }
+    if(out.size()==1)return {};
+    return out;
+}
+std::optional<Payload> decodeAct(const uint8_t* d,size_t n){
+    if(n==0)return std::nullopt;
+    Payload out;
+    if(d[0]<0x40){
+#ifndef MUTANT_ENEMYHIT_LEGACY
+        auto a=enemyanim::decode(d,n);
+        if(!a)return std::nullopt;
+        out.anim=std::move(*a);
+        return out;
+#else
+        return std::nullopt;   // the mutant: a legacy payload is not understood
+#endif
+    }
+    if(d[0]!=Magic)return std::nullopt;
+    Reader r{d,n,1};
+    bool got[5]={false,false,false,false,false};
+    while(r.i<r.n){
+        if(!r.has(SectionHead))return std::nullopt;
+        uint8_t id=uint8_t(r.get(1));size_t len=size_t(r.get(2));
+        if(!r.has(len))return std::nullopt;
+        Reader body{d+r.i,len,0};r.i+=len;
+        if(id>=1&&id<=4){if(got[id])return std::nullopt;got[id]=true;}
+        bool ok=true;
+        switch(id){
+        case SectionAnim:{auto a=len?enemyanim::decode(body.p,len):std::nullopt;if(a)out.anim=std::move(*a);else ok=false;break;}
+        case SectionHits:ok=readHits(body,out.hits);break;
+        case SectionAcks:ok=readAcks(body,out.acks);break;
+        case SectionConditions:ok=readSays(body,out.says);break;
+        default:
+#ifndef MUTANT_ENEMYHIT_UNKNOWN
+            break;   // a section of a later version: skipped
+#else
+            ok=false;
+#endif
+        }
+        if(!ok)return std::nullopt;
+    }
+    return out;
+}
+}
+namespace mod::enemyhit {
+std::optional<uint16_t> Sender::add(const Hit& in,uint64_t now){
+    if(!valid(in)){++c_.rejected;return std::nullopt;}
+    for(auto it=q_.rbegin();it!=q_.rend();++it){
+        Entry& e=*it;
+#ifndef MUTANT_ENEMYHIT_MERGE_KIND
+        bool sameKind=e.hit.kind==in.kind;
+#else
+        bool sameKind=true;
+#endif
+#ifndef MUTANT_ENEMYHIT_MERGE_SENT
+        bool unsent=!e.sent;
+#else
+        bool unsent=true;
+#endif
+        if(e.hit.key==in.key&&sameKind&&unsent&&now>=e.addedAt&&now-e.addedAt<=MergeMs){
+            e.hit.life=std::min(LifeMax,e.hit.life+in.life);e.hit.stamina=std::min(LifeMax,e.hit.stamina+in.stamina);
+            e.hit.flags|=in.flags;e.hit.condition=in.condition;e.hit.direction=in.direction;
+            ++c_.merged;return e.hit.seq;
+        }
+    }
+    Entry e;e.hit=in;e.hit.seq=next_++;e.addedAt=now;
+    q_.push_back(e);++c_.added;
+    if(q_.size()>PendingMax){q_.pop_front();++c_.dropped;}
+    return e.hit.seq;
+}
+std::vector<Hit> Sender::pending(uint64_t now){
+#ifndef MUTANT_ENEMYHIT_NO_EXPIRE
+    for(size_t i=0;i<q_.size();){
+        if(now>=q_[i].addedAt&&now-q_[i].addedAt>=ExpireMs){q_.erase(q_.begin()+long(i));++c_.expired;}else ++i;
+    }
+#endif
+    std::vector<Hit> out;
+    for(auto& e:q_){
+        if(out.size()>=HitsMax)break;
+#if defined(MUTANT_ENEMYHIT_NO_RESEND)
+        bool due=!e.sent;
+#elif defined(MUTANT_ENEMYHIT_RESEND_EARLY)
+        bool due=true;
+#else
+        bool due=!e.sent||now<e.sentAt||now-e.sentAt>=ResendMs;
+#endif
+        if(!due)continue;
+        e.sent=true;e.sentAt=now;
+        Hit h=e.hit;uint64_t age=(now>=e.addedAt?now-e.addedAt:0)+h.ageMs;h.ageMs=uint32_t(std::min<uint64_t>(age,AgeMax));
+        out.push_back(h);++c_.sent;
+    }
+    return out;
+}
+bool Sender::ack(uint64_t from,uint64_t key,uint16_t seq){
+    (void)from;
+#ifdef MUTANT_ENEMYHIT_NO_ACK
+    (void)key;(void)seq;return false;
+#else
+    for(auto it=q_.begin();it!=q_.end();++it)if(it->hit.key==key&&it->hit.seq==seq){q_.erase(it);++c_.acked;return true;}
+    return false;
+#endif
+}
+bool Sender::inFlight(uint64_t key) const {for(const auto& e:q_)if(e.hit.key==key)return true;return false;}
+bool Receiver::seen(const Peer& p,uint16_t seq) const {
+#ifndef MUTANT_ENEMYHIT_SEQ_ORDER
+    return p.seen.count(seq)!=0;
+#else
+    return !p.order.empty()&&seq<=*std::max_element(p.order.begin(),p.order.end());   // the mutant: plain order, wrong across a wrap
+#endif
+}
+void Receiver::remember(Peer& p,uint16_t seq){
+    if(p.seen.insert(seq).second)p.order.push_back(seq);
+    while(p.order.size()>SeenMax){p.seen.erase(p.order.front());p.order.pop_front();}
+}
+void Receiver::owe(const Ack& a,uint64_t now){
+    for(auto& o:owed_)if(o.ack==a){o.at=now;return;}
+    owed_.push_back({a,now});
+}
+std::vector<Applied> Receiver::take(uint64_t from,const std::vector<Hit>& hits,const std::function<bool(uint64_t)>& isMine,uint64_t now){
+    std::vector<Applied> out;
+#ifndef MUTANT_ENEMYHIT_NO_FORGET
+    for(auto it=peers_.begin();it!=peers_.end();){
+        if(it->first!=from&&now>=it->second.last&&now-it->second.last>=ForgetMs){it=peers_.erase(it);++c_.forgotten;}else ++it;
+    }
+#endif
+    Peer& p=peers_[from];p.last=now;
+    for(const auto& h:hits){
+        ++c_.taken;
+        if(!valid(h))continue;
+#ifndef MUTANT_ENEMYHIT_NO_DEDUPE
+        if(seen(p,h.seq)){
+            ++c_.duplicates;
+#ifndef MUTANT_ENEMYHIT_NO_REACK
+            owe({from,h.key,h.seq},now);
+#endif
+            continue;
+        }
+#endif
+#ifndef MUTANT_ENEMYHIT_ACK_NOT_MINE
+        if(!isMine(h.key)){++c_.notMine;continue;}
+#else
+        if(!isMine(h.key)){++c_.notMine;remember(p,h.seq);owe({from,h.key,h.seq},now);continue;}
+#endif
+#ifndef MUTANT_ENEMYHIT_NO_SETTLE
+        auto g=gained_.find(h.key);
+        if(g!=gained_.end()){
+            if(now<g->second+SettleMs){++c_.settling;continue;}
+            gained_.erase(g);
+        }
+#endif
+        remember(p,h.seq);owe({from,h.key,h.seq},now);
+        out.push_back({from,h});++c_.applied;
+    }
+    return out;
+}
+std::vector<Ack> Receiver::acks(uint64_t now){
+    std::vector<Owed> live;
+    for(const auto& o:owed_)
+#ifndef MUTANT_ENEMYHIT_ACK_ONCE
+        if(now>=o.at&&now-o.at<AckKeepMs)live.push_back(o);
+#else
+        if(!o.sent)live.push_back(o);   // the mutant: an ack is sent once
+#endif
+    std::stable_sort(live.begin(),live.end(),[](const Owed& a,const Owed& b){return a.at>b.at;});
+    owed_=live;
+    std::vector<Ack> out;
+    for(const auto& o:live){if(out.size()>=AcksMax)break;out.push_back(o.ack);}
+#ifdef MUTANT_ENEMYHIT_ACK_ONCE
+    for(auto& o:owed_)o.sent=true;
+#endif
+    return out;
+}
+void Receiver::heard(const std::vector<Ack>& acks,uint64_t now){
+#ifdef MUTANT_ENEMYHIT_NO_HEARD
+    (void)acks;(void)now;
+#else
+    for(const auto& a:acks){if(!valid(a))continue;Peer& p=peers_[a.toPlayer];p.last=now;remember(p,a.seq);}
+#endif
+}
+void Receiver::gained(uint64_t key,uint64_t now){gained_[key]=now;}
+void Speaker::set(uint64_t key,uint8_t condition,uint16_t life,uint16_t stamina){
+    life=std::min<uint16_t>(life,1000);stamina=std::min<uint16_t>(stamina,1000);
+    auto it=m_.find(key);
+    if(it==m_.end()){Entry e;e.say={key,condition,life,stamina,0};m_[key]=e;return;}
+    Say& s=it->second.say;
+    if(s.condition!=condition||s.life!=life||s.stamina!=stamina){s.condition=condition;s.life=life;s.stamina=stamina;++s.rev;it->second.dirty=true;}
+}
+void Speaker::forget(uint64_t key){m_.erase(key);}
+std::vector<Say> Speaker::due(uint64_t now,size_t max){
+    std::vector<Entry*> v;
+    for(auto& kv:m_){
+        Entry& e=kv.second;
+#ifndef MUTANT_ENEMYHIT_SAY_ONLY_CHANGES
+        bool d=e.dirty||now<e.saidAt||now-e.saidAt>=SayEveryMs;
+#else
+        bool d=e.dirty;
+#endif
+        if(d)v.push_back(&e);
+    }
+    std::stable_sort(v.begin(),v.end(),[](const Entry* a,const Entry* b){return a->dirty!=b->dirty?a->dirty:a->saidAt<b->saidAt;});
+    std::vector<Say> out;
+    for(Entry* e:v){if(out.size()>=std::min(max,SaysMax))break;out.push_back(e->say);e->saidAt=now;e->dirty=false;}
+    return out;
+}
+Action wanted(uint8_t local,uint8_t heard){
+    Action a;
+    if(heard==enemies::Up){
+#ifndef MUTANT_ENEMYHIT_UP_DEAD
+        if(local!=enemies::Up&&local!=enemies::Dead)a.kind=Action::Up;
+#else
+        if(local!=enemies::Up)a.kind=Action::Up;
+#endif
+        return a;
+    }
+    if(local==enemies::Dead)return a;
+    if(local==enemies::Up||heard==enemies::Dead){a.kind=Action::Down;a.down=heard;}
+    return a;
+}
+void Conditions::hear(uint64_t from,const std::vector<Say>& says,const std::function<uint64_t(uint64_t)>& authorityOf,uint64_t now){
+    for(const auto& s:says){
+        if(!valid(s))continue;
+#ifndef MUTANT_ENEMYHIT_ANY_AUTHORITY
+        if(authorityOf(s.key)!=from)continue;
+#endif
+        auto it=m_.find(s.key);
+        if(it==m_.end()||it->second.h.from!=from){Entry e;e.h={from,s,now};m_[s.key]=e;continue;}
+        Entry& e=it->second;
+        uint8_t d=uint8_t(s.rev-e.h.say.rev);
+#ifndef MUTANT_ENEMYHIT_REV_PLAIN
+        bool newer=d!=0&&d<128;
+#else
+        bool newer=s.rev>e.h.say.rev;
+#endif
+        if(newer){e.h.say=s;e.h.at=now;}
+        else if(d==0)e.h.at=now;
+    }
+}
+std::optional<Heard> Conditions::latest(uint64_t key,uint64_t now) const {
+    auto it=m_.find(key);
+    if(it==m_.end()||now<it->second.h.at||now-it->second.h.at>HeardMaxAgeMs)return std::nullopt;
+    return it->second.h;
+}
+Action Conditions::decide(uint64_t key,uint8_t local,uint64_t now,bool hitsInFlight){
+    auto it=m_.find(key);
+    if(it==m_.end())return {};
+    Entry& e=it->second;
+    if(now<e.h.at||now-e.h.at>HeardMaxAgeMs){e.differs=false;return {};}
+    Action w=wanted(local,e.h.say.condition);
+#ifndef MUTANT_ENEMYHIT_IN_FLIGHT
+    if(hitsInFlight&&w.kind==Action::Up)w.kind=Action::None;
+#else
+    (void)hitsInFlight;
+#endif
+    if(w.kind==Action::None){e.differs=false;return {};}
+    if(!e.differs||e.differsFor!=e.h.say.condition){e.differs=true;e.differsFor=e.h.say.condition;e.since=now;}
+#ifndef MUTANT_ENEMYHIT_NO_GRACE
+    if(now-e.since<GraceMs)return {};
+#endif
+    return w;
+}
+void Conditions::forget(uint64_t key){m_.erase(key);}
+}
