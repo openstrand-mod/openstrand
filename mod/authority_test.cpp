@@ -8,6 +8,7 @@
 // claimed at once, a handed-over member is kept a moment, and 200 seeded runs with delayed, lossy views, poses and hits
 // end with one authority per member.
 #include "authority.h"
+#include "../core/core.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -247,6 +248,10 @@ void puppet(){
     CHECK(!puppetStep({0,0,0},{0.2,0,0},50,1.5).move);
     CHECK(std::fabs(puppetStep({0,0,0},{0,5,0},50,1.5).yaw)<1e-9);   // walking +y: yaw 0
 }
+void ableFlags(){
+    CHECK(ableOfFlags(0)&&ableOfFlags(ds::Sprint|ds::Crouch|ds::Cargo|ds::Vehicle|ds::Call|ds::Rest|ds::Passenger));
+    CHECK(!ableOfFlags(ds::Down)&&!ableOfFlags(ds::Caught)&&!ableOfFlags(ds::PrivateRoom)&&!ableOfFlags(ds::Sprint|ds::Down));
+}
 void parsing(){
     CHECK(parse("authority run","run")&&!parse("authority run","run")->give&&!parse("authority run","run")->tag);
     auto a=parse("authority tag 3 run","run");CHECK(a&&a->tag==3u&&!a->give);
@@ -254,10 +259,15 @@ void parsing(){
     auto c=parse("authority give tag 3 me run","run");CHECK(c&&c->me);
     auto d=parse("authority give tag 3 auto run","run");CHECK(d&&d->give&&!d->me&&d->player==0);
     CHECK(!parse("authority give 77 run","run"));CHECK(!parse("authority tag 3 run","other"));CHECK(!parse("authority tag x run","run"));
+    auto y=parse("authority able yes run","run");CHECK(y&&y->able&&y->ableSet==1&&!y->give);
+    auto n=parse("authority able no run","run");CHECK(n&&n->able&&n->ableSet==0);
+    auto u=parse("authority able auto run","run");CHECK(u&&u->able&&u->ableSet==-1);
+    CHECK(!parse("authority able maybe run","run"));CHECK(!parse("authority able yes run","other"));CHECK(!parse("authority able run","run"));
+    CHECK(!parse("authority run","run")->able);
 }
 }
 int main(){
-    unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();parsing();
+    unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();ableFlags();parsing();
     if(failures){std::fprintf(stderr,"authority: %d failure(s)\n",failures);return 1;}
     std::puts("authority: dynamic authority over trap members holds (3 games)");
     return 0;

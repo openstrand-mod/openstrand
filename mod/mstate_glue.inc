@@ -77,6 +77,7 @@
          if(mp.node)m.node=int64_t(*mp.node);}
         if(const auto v=patrolVisits.visited(actor))m.visited=*v;   // the game's patrol and the steering, each node once
         uint64_t cfg=0;
+        {uint32_t st=0,fl=0;if(sampler->read(actor+sr::life::MuleState,&st,4)&&sampler->read(actor+sr::life::MuleFlags,&fl,4))m.cond=st==5?"gone":mod::enemyhit::conditionName(mod::enemies::condition(st,fl));}
         if(sampler->read(actor+sr::ActorUnitConfig,&cfg,8)&&cfg){m.life=f32(actor+sr::ActorLife);m.lifeFull=f32(cfg+sr::ConfigMaxLife);
             auto t=walkTold.find(key);const uint64_t from=t!=walkTold.end()&&t->second.config&&uint64_t(t->second.config)==cfg&&t->second.from?t->second.from:cfg;
             m.lifePct=ms::ratioPct(m.lifeFull,f32(from+sr::ConfigMaxLife));}

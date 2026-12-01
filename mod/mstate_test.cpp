@@ -154,7 +154,8 @@ void members(){
      CHECK(wl["auth"]=="-"&&has(wj,"\"auth\":null"));
      Member a=w;a.auth=7;a.authEpoch=2;a.authMine=0;a.puppet=1;a.puppetSteps=30;const auto aj=memberJson(a,t);auto al=words(memberLine(a,t));
      CHECK(al["auth"]=="7"&&al["auth_epoch"]=="2"&&al["auth_mine"]=="0"&&al["puppet"]=="1"&&al["puppet_steps"]=="30"&&has(aj,"\"auth\":7")&&has(aj,"\"puppet\":1")&&has(aj,"\"auth_mine\":0"));
-     CHECK(has(memberJson(m,t),"\"puts\":null"));}
+     CHECK(has(memberJson(m,t),"\"puts\":null"));
+     CHECK(wl["cond"]=="-"&&has(wj,"\"cond\":null"));Member c=w;c.cond="knocked";CHECK(words(memberLine(c,t))["cond"]=="knocked"&&has(memberJson(c,t),"\"cond\":\"knocked\""));}
     m.aware="calm";CHECK(has(memberJson(m,t),"\"ai\":\"asleep\""));m.aware="woken";CHECK(has(memberJson(m,t),"\"ai\":\"awake\""));
     Member u;u.kind="titan";const auto uj=memberJson(u,t);   // nothing read: null, never a value
     CHECK(has(uj,"\"ai\":null")&&has(uj,"\"position\":null")&&has(uj,"\"life\":null")&&has(uj,"\"speed\":null")&&has(uj,"\"aware\":null"));

@@ -57,6 +57,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "voidout.h"
 #include "groupvoidouts.h"
 #include "enemies.h"
+#include "enemyhit.h"
+#include <set>
 #include "enemy_poses.h"
 #include "groundz.h"
 #include "mule_goal.h"
@@ -732,6 +734,33 @@ struct Runtime final:ds::Transport {
     void authorityHeard(const ds::broadcast::SteerNews& n,uint64_t now);
     // Every live Sam (authority::Sam, game axes): this porter and each connected other player at his last known place.
     std::vector<mod::authority::Sam> liveSams();
+    // Who can be fought (authority::Sam::able). This game's own Sam: not while down, caught, dead, in a game event or cutscene,
+    // in a private room or loading (the presence flags he sends, ownLoading from tickSpawnReg, inEvent); `authority able
+    // yes|no|auto` (lab) overrides it. Another player's: his presence flags (no protocol change), and the ACT able section
+    // when he says it (ableHeard, fresh for AbleFreshMs): the lab override and what the flags cannot show (loading).
+    int ableOverride=-1;bool ownLoading=false;uint64_t ableTailUntil=0;static constexpr uint64_t AbleFreshMs=3000;
+    std::map<uint64_t,std::pair<bool,uint64_t>> ableHeard;
+    bool ownAble();
+    std::string authorityScores(uint64_t key,const std::vector<mod::authority::Sam>& sams,uint64_t now);   // ", player P threat T [unable]" per Sam, for the AUTHORITY lines
+    // Hits on the copies, their authority's conditions, and threat (enemyhit.h; sync=authority). A hit by this game's player on
+    // a puppet is sent to the member's authority through ACT (hitSend), which applies it to its awake copy (hitRecv, hitQueue
+    // then applyHit), says the copy's condition back (hitSpeak) and the puppet follows it (hitConds): down by the game's own
+    // defeat; no native get-up is known, so an up is only counted (ups_unsupported). Every game records the threat of every
+    // hit it hears (witness), this game's own at once. The authority's own hits on its awake copy are threat only.
+    // hitActors: each tracked member's copy here, rebuilt by tickEnemyAnim; hitSeen: the last life, stamina and condition polled.
+    mod::enemyhit::Sender hitSend{uint16_t(mod::nowMs())};mod::enemyhit::Receiver hitRecv;mod::enemyhit::Speaker hitSpeak;mod::enemyhit::Conditions hitConds;
+    struct HitActor {uint64_t actor=0;bool puppet=false;};
+    std::map<uint64_t,HitActor> hitActors;std::map<uint64_t,mod::enemyhit::Seen> hitSeen;std::map<uint64_t,bool> hitWasMine;
+    std::map<uint64_t,uint64_t> hitDownAt;std::set<uint64_t> hitUpWarned;std::vector<mod::enemyhit::Applied> hitQueue;std::vector<mod::enemyhit::Ask> labHitQueue;
+    struct HitCounters {uint64_t said=0,heard=0,applied=0,acked=0,dropped=0,witnessed=0,downs=0,upsUnsupported=0,threatSaid=0,lab=0;} hitStat;
+    struct Vitals {float life=0,stamina=0,full=0,fullStamina=0;uint8_t cond=mod::enemies::Up;};
+    std::optional<Vitals> readVitals(uint64_t actor);   // nullopt: not live, removed (state 5) or unreadable
+    void tickEnemyHits(uint64_t now,std::vector<mod::enemyhit::Hit>& out);
+    void localHit(uint64_t key,mod::enemyhit::Hit h,bool mine,const Vitals& v,uint64_t actor,uint64_t now,bool restore);
+    void applyHit(uint64_t from,const mod::enemyhit::Hit&,uint64_t actor,uint64_t now);
+    void defeatCopy(uint64_t key,uint64_t actor,uint8_t kind,uint64_t now);
+    void runLabHit(const mod::enemyhit::Ask&,uint64_t now);
+    void runAble(const mod::authority::Ask&);
     std::vector<ds::broadcast::SteerNews> takeSteerNews(uint64_t now);
     // A group's member i in its trap: its key (the trap's groups by key, each counted by its asked count, so every game
     // numbers them alike).
@@ -942,10 +971,12 @@ struct Runtime final:ds::Transport {
                 if(!e)o<<" untracked";
                 else o<<" player "<<e->player<<" epoch "<<int(e->epoch)<<" mine "<<(e->player==config.playerId?"yes":"no")<<" handovers "<<e->handovers<<" claims "<<e->claims
                     <<" pin "<<(e->pin?std::to_string(e->pin):std::string("-"))<<" heard_ms "<<(mod::nowMs()-e->heardAt);
+                if(e){o<<std::fixed<<std::setprecision(2);for(const auto& [p,th]:e->threats){const double t=trapAuth.threatOf(*mk,p,mod::nowMs());if(t>0.005)o<<" threat_p"<<p<<" "<<t;}
+                    if(const auto* h=hitActors.count(*mk)?&hitActors.at(*mk):nullptr;h)if(const auto v=readVitals(h->actor))o<<" cond "<<mod::enemyhit::conditionName(v->cond)<<" life "<<v->life<<"/"<<v->full;}
                 if(w)o<<" puppet "<<(w->puppet?"yes":"no")<<" asleep "<<(w->slept||w->asleep?"yes":"no")<<" steps "<<w->puppetSteps<<" snaps "<<w->puppetSnaps<<" sleeps "<<w->sleeps<<" wakes "<<w->wakes;
                 else o<<" walker none";
                 o<<(a.give?" (pinned)":"")<<"\n";note(o.str().c_str());++n;}}
-        note(("AUTHORITY "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", poses ignored "+std::to_string(trapAuth.ignored)+"\n").c_str());
+        note(("AUTHORITY "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", poses ignored "+std::to_string(trapAuth.ignored)+", able "+(ownAble()?"yes":"no")+(ableOverride>=0?" (lab override)":"")+"\n").c_str());
     }
     void tickPuppets(uint64_t now){
         namespace au=mod::authority;namespace sp=mod::spawners;

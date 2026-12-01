@@ -416,9 +416,13 @@ namespace mod_runtime {
                 if(auto a=mod::mstate::parseState(text,mod::runStamp()))runMState(*a);
                 if(auto t=mod::mstate::parseReset(text,mod::runStamp()))runMReset(*t);
                 if(auto m=mod::mstate::parseMembers(text,mod::runStamp()))runSpawnMembers(*m);
+                if(auto au=mod::authority::parse(text,mod::runStamp())){
+                    if(au->able)runAble(*au);
 #ifndef MOD_FAKE_NETWORK
-                if(auto au=mod::authority::parse(text,mod::runStamp()))runAuthority(*au);
+                    else runAuthority(*au);
 #endif
+                }
+                if(auto eh=mod::enemyhit::parse(text,mod::runStamp())){labHitQueue.push_back(*eh);note("ENEMYHIT lab hit queued for the next tick\n");}
                 if(mod::mstate::parsePorter(text,mod::runStamp()))runPorterState();
                 if(auto a=mod::tarstructs::parse(text,mod::runStamp()))runStructState(*a);
                 if(auto k=mod::labreads::parseKill(text,mod::runStamp()))runKillGroup(*k);

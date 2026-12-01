@@ -320,11 +320,25 @@ namespace mod_runtime {
                 +": player "+std::to_string(trapAuth.of(k))+" took it (epoch "+std::to_string(trapAuth.find(k)->epoch)+", was "+std::to_string(was)+")\n").c_str());}}
     std::vector<mod::authority::Sam> Runtime::liveSams(){
         std::vector<mod::authority::Sam> v;const auto anchor=anchorNow();
-        if(anchor.entity&&anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;v.push_back({config.playerId,{p[0],p[1],p[2]}});}
+        if(anchor.entity&&anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;v.push_back({config.playerId,{p[0],p[1],p[2]},ownAble()});}
         // Every connected player at the last place heard, fresh or stale: a far player's state may go stale (not sent to
         // players not near), and leaving him out made his game's members look unowned-near (authority.cpp, live 2026-11-27).
-        for(const auto& o:othersShown)if(o.connected){const auto& q=o.render.state.position;if(std::isfinite(q[0])&&(q[0]!=0||q[1]!=0||q[2]!=0))v.push_back({o.id,{q[0],q[2],q[1]}});}   // the core's State: y up
+        const uint64_t now=mod::nowMs();
+        for(const auto& o:othersShown)if(o.connected){const auto& q=o.render.state.position;if(std::isfinite(q[0])&&(q[0]!=0||q[1]!=0||q[2]!=0)){
+            bool able=mod::authority::ableOfFlags(o.render.state.flags);   // down, caught, a private room or a cutscene: on his presence
+            const auto h=ableHeard.find(o.id);if(h!=ableHeard.end()&&now>=h->second.second&&now-h->second.second<=AbleFreshMs)able=h->second.first;   // what he says himself
+            v.push_back({o.id,{q[0],q[2],q[1]},able});}}   // the core's State: y up
         return v;}
+    std::string Runtime::authorityScores(uint64_t key,const std::vector<mod::authority::Sam>& sams,uint64_t now){
+        std::ostringstream o;o<<std::fixed<<std::setprecision(2);
+        for(const auto& s:sams)o<<", player "<<s.player<<" threat "<<trapAuth.threatOf(key,s.player,now)<<(s.able?"":" unable");
+        return o.str();}
+    bool Runtime::ownAble(){
+        if(ableOverride>=0)return ableOverride==1;
+        return mod::authority::ableOfFlags(cache.local.flags)&&!ownLoading&&!inEvent;}
+    void Runtime::runAble(const mod::authority::Ask& a){
+        ableOverride=a.ableSet;ableTailUntil=0;
+        note(("AUTHORITY able "+std::string(a.ableSet<0?"auto":a.ableSet?"yes":"no")+": this game's Sam is "+(ownAble()?"able":"unable")+" to be fought\n").c_str());}
     std::vector<ds::broadcast::SteerNews> Runtime::takeSteerNews(uint64_t now){   // the trap members' poses to trapMirror; the rest back
         std::vector<ds::broadcast::SteerNews> rest;if(!crowd)return rest;
         for(auto& n:crowd->client().takeSteers()){const auto t=mod::trapsteer::trapPart(n,true);if(!t.groups.empty()){authorityHeard(t,now);trapMirror.heard(t,now);}
@@ -377,12 +391,12 @@ namespace mod_runtime {
             if(auth&&!samsRead){sams=liveSams();samsRead=true;}
             for(size_t i=0;i<places.size();++i){const auto mk=trapMemberKey(key,i);if(!mk)continue;
                 if(auth){   // sync=authority: the engaged Sam's game says it (authority.h); puppets are placed by tickPuppets
-                    trapAuth.track(*mk,t->second.owner,now);authKeys.insert(*mk);
+                    trapAuth.track(*mk,t->second.owner,now,ts::trapOf(*mk));authKeys.insert(*mk);
                     std::optional<mod::authority::Vec3> place;
                     if(trapAuth.mine(*mk,config.playerId))place=places[i].second;else if(const auto w=trapMirror.where(*mk,now))place=w->at;
                     const auto why=trapAuth.decide(*mk,place,sams,config.playerId,now);
                     if(why!=mod::authority::Why::None)note(("AUTHORITY group "+std::to_string(key)+" "+g.p.kind+" member "+std::to_string(i)+": this game takes it ("
-                        +mod::authority::name(why)+", epoch "+std::to_string(trapAuth.find(*mk)->epoch)+")\n").c_str());
+                        +mod::authority::name(why)+", epoch "+std::to_string(trapAuth.find(*mk)->epoch)+authorityScores(*mk,sams,now)+")\n").c_str());
                     trapMirror.member(*mk,trapAuth.of(*mk));
                     if(trapAuth.mine(*mk,config.playerId)&&places[i].second){ts::Member m;m.key=mod::authority::withEpoch(*mk,trapAuth.find(*mk)->epoch);m.at=*places[i].second;m.flags=ts::Alive;mine.push_back(m);}
                     continue;}
@@ -436,7 +450,11 @@ namespace mod_runtime {
         if(!sampler||!animatorVtable||!b.actor)return false;
         return ea::stillBound(*sampler,ea::Bound{b.actor,b.entity,b.manager,b.aimBody,b.weapon},mod::multitarget::actorEntity(*sampler,b.actor),animAimBody(b.actor),
             ea::Parts{animatorVtable,sampler->base+0x3dba588});}
-    void Runtime::animDrop(){animMine.clear();animPuppets.clear();animHeard.clear();animShots.clear();mod::animmsg::watch({});}
+    void Runtime::animDrop(){animMine.clear();animPuppets.clear();animHeard.clear();animShots.clear();mod::animmsg::watch({});
+        // The hits, conditions and what was heard of who can be fought belong to the world's copies as well. A new sender starts at a
+        // new seq: a receiver still remembers the old ones for a minute.
+        hitSend=mod::enemyhit::Sender(uint16_t(mod::nowMs()));hitRecv=mod::enemyhit::Receiver();hitSpeak=mod::enemyhit::Speaker();hitConds=mod::enemyhit::Conditions();
+        hitActors.clear();hitSeen.clear();hitWasMine.clear();hitDownAt.clear();hitUpWarned.clear();hitQueue.clear();ableHeard.clear();}
     bool Runtime::readJoints(uint64_t e,std::vector<float>& quats){
         uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
         if(!e||!sampler->read(e+0xb8,&m,8)||!m||!sampler->read(m+0x250,&k,4)||k<0||k>1||!sampler->read(m+0x190+0x70ull*uint64_t(k),&sk,8)||!sk
@@ -471,15 +489,132 @@ namespace mod_runtime {
     bool Runtime::enemyAnimPlaces(uint64_t key,uint64_t now) const{
         if(!animPuppets.count(key))return false;auto h=animHeard.find(key);
         return h!=animHeard.end()&&now<=h->second.at+AnimStaleMs;}
+    // ---- Hits, conditions and threat on the copies (enemyhit.h) ------------------------------------------------------------
+    std::optional<Runtime::Vitals> Runtime::readVitals(uint64_t actor){
+        namespace sp=mod::spawners;namespace sr=mod::spawnreg;
+        if(!sampler||!actor)return std::nullopt;
+        uint8_t live=0;uint32_t state=0,flags=0;Vitals v;uint64_t cfg=0;
+        if(!sampler->read(actor+sp::ActorLive,&live,1)||!live||!sampler->read(actor+sr::life::MuleState,&state,4)||!sampler->read(actor+sr::life::MuleFlags,&flags,4)||state==5)return std::nullopt;   // gone: removed, or the actor was freed
+        if(!sampler->read(actor+sr::ActorLife,&v.life,4)||!sampler->read(actor+sr::ActorStamina,&v.stamina,4))return std::nullopt;
+        if(sampler->read(actor+sr::ActorUnitConfig,&cfg,8)&&cfg){sampler->read(cfg+sr::ConfigMaxLife,&v.full,4);sampler->read(cfg+sr::ConfigMaxStamina,&v.fullStamina,4);}
+        if(!std::isfinite(v.full))v.full=0;
+        if(!std::isfinite(v.fullStamina))v.fullStamina=0;
+        v.cond=mod::enemies::condition(state,flags);
+        return v;}
+    void Runtime::defeatCopy(uint64_t key,uint64_t actor,uint8_t kind,uint64_t now){
+        (void)now;
+        if(!enemyTried){enemyTried=true;try{enemyDefeat=mod::enemies::nativeDefeat(*sampler);}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
+        if(!enemyDefeat){note(("ENEMYHIT condition key "+mod::bosstrap::hexText(key)+" down "+mod::enemyhit::conditionName(kind)+": the game's defeat is unavailable\n").c_str());return;}
+        enemyDefeat(actor,kind);
+        note(("ENEMYHIT condition key "+mod::bosstrap::hexText(key)+" down "+mod::enemyhit::conditionName(kind)+"\n").c_str());}
+    // The authority applies a hit to its awake copy (the plan: lowered, never raised, the game's defeat when it is down or out).
+    void Runtime::applyHit(uint64_t from,const mod::enemyhit::Hit& h,uint64_t actor,uint64_t now){
+        namespace eh=mod::enemyhit;namespace sr=mod::spawnreg;
+        const auto v=readVitals(actor);
+        if(!v){++hitStat.dropped;note(("ENEMYHIT dropped key "+mod::bosstrap::hexText(h.key)+" from "+std::to_string(from)+" seq "+std::to_string(h.seq)+": the copy is gone or unreadable\n").c_str());return;}
+        static const auto poke=mod::mulegoal::nativePoke();
+        const auto p=eh::plan(v->life,v->stamina,h);
+        if(p.life!=v->life)poke(actor+sr::ActorLife,&p.life,4);
+        if(p.stamina!=v->stamina)poke(actor+sr::ActorStamina,&p.stamina,4);
+        uint8_t cond=v->cond;
+        if(p.defeat&&v->cond==mod::enemies::Up){defeatCopy(h.key,actor,p.kind,now);cond=p.kind;++hitStat.downs;}
+        ++hitStat.applied;
+        std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ENEMYHIT applied key "<<mod::bosstrap::hexText(h.key)<<" from "<<from<<" seq "<<h.seq<<" life "<<v->life<<" -> "<<p.life
+            <<" stamina "<<v->stamina<<" -> "<<p.stamina<<" cond "<<eh::conditionName(cond)<<"\n";note(o.str().c_str());
+        // What was done here is not a hit by this game's porter: what was seen moves with it, and the copies hear the condition.
+        auto& seen=hitSeen[h.key];seen={true,p.life,p.stamina,cond};
+        hitSpeak.set(h.key,cond,eh::permille(p.life,v->full),eh::permille(p.stamina,v->fullStamina));}
+    // A hit by this game's player on its copy of a member (detected, or the lab's): the threat is recorded here at once; on
+    // the authority's own copy it is told to the others as threat only; on a puppet it is sent to the authority, and the
+    // puppet gets back what only the authority decides.
+    void Runtime::localHit(uint64_t key,mod::enemyhit::Hit h,bool mine,const Vitals& v,uint64_t actor,uint64_t now,bool restore){
+        namespace eh=mod::enemyhit;namespace sr=mod::spawnreg;
+        h.kind=0;   // the damage kind is not read (unknown)
+        trapAuth.threat(key,config.playerId,eh::points(h),now);
+        if(mine){eh::Hit t=h;t.flags|=eh::FlagThreatOnly;
+            if(hitSend.add(t,now)){++hitStat.threatSaid;
+                std::ostringstream o;o<<"ENEMYHIT threat key "<<mod::bosstrap::hexText(key)<<" life "<<h.life<<" stamina "<<h.stamina<<" (the authority's own copy)\n";note(o.str().c_str());}
+            return;}
+        const auto seq=hitSend.add(h,now);if(!seq)return;
+        ++hitStat.said;
+        {std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ENEMYHIT said key "<<mod::bosstrap::hexText(key)<<" seq "<<*seq<<" life "<<h.life<<" stamina "<<h.stamina<<" cond "<<eh::conditionName(h.condition)<<"\n";note(o.str().c_str());}
+        if(!restore||!actor||!(v.full>0))return;
+        float life=v.life+h.life,stamina=v.stamina+h.stamina;   // before the hit: the puppet must not die of it alone, its authority's word counts
+        if(const auto said=hitConds.latest(key,now)){life=float(said->say.life)/1000.f*v.full;stamina=float(said->say.stamina)/1000.f*v.fullStamina;}
+        life=std::max(life,eh::Epsilon);stamina=std::max(stamina,eh::Epsilon);
+        static const auto poke=mod::mulegoal::nativePoke();
+        poke(actor+sr::ActorLife,&life,4);poke(actor+sr::ActorStamina,&stamina,4);
+        auto& seen=hitSeen[key];seen.life=life;seen.stamina=stamina;}
+    void Runtime::runLabHit(const mod::enemyhit::Ask& a,uint64_t now){
+        namespace eh=mod::enemyhit;
+        const auto t=trapSteerByOwner.find(mod::spawnreg::ownerOfTag(a.tag));
+        if(t==trapSteerByOwner.end()){note(("ENEMYHIT refused: no trap with tag "+std::to_string(a.tag)+" here\n").c_str());return;}
+        const uint64_t mk=mod::trapsteer::memberKey(t->second.team,t->second.trigger,a.member);
+        const auto it=hitActors.find(mk);const auto v=it!=hitActors.end()?readVitals(it->second.actor):std::nullopt;
+        if(!v||!trapAuth.find(mk)){note(("ENEMYHIT refused: member "+std::to_string(a.member)+" of tag "+std::to_string(a.tag)+" has no readable copy here\n").c_str());return;}
+        eh::Hit h;h.key=mk;h.life=a.life;h.stamina=a.stamina;h.kind=a.kind;h.condition=a.condition;++hitStat.lab;
+        const bool mine=trapAuth.mine(mk,config.playerId);
+        if(mine)applyHit(config.playerId,h,it->second.actor,now);   // the blow's damage on its own copy
+        localHit(mk,h,mine,*v,it->second.actor,now,false);}   // then the path of a detected hit; the lab's blow changed nothing on a puppet to give back
+    void Runtime::tickEnemyHits(uint64_t now,std::vector<mod::enemyhit::Hit>& out){
+        namespace eh=mod::enemyhit;const uint64_t self=config.playerId;
+        // A hand-over: a member that became this game's waits for the old authority's acks (Receiver::gained), its condition
+        // is no longer heard; one that left says nothing more.
+        for(const auto& [mk,m]:hitActors){const bool mine=trapAuth.mine(mk,self);const auto it=hitWasMine.find(mk);
+            if(it!=hitWasMine.end()&&!it->second&&mine){hitRecv.gained(mk,now);hitConds.forget(mk);}
+            if(it!=hitWasMine.end()&&it->second&&!mine)hitSpeak.forget(mk);
+            hitWasMine[mk]=mine;}
+        for(auto it=hitWasMine.begin();it!=hitWasMine.end();){
+            if(hitActors.count(it->first)){++it;continue;}
+            const uint64_t k=it->first;hitSpeak.forget(k);hitConds.forget(k);hitSeen.erase(k);hitDownAt.erase(k);hitUpWarned.erase(k);it=hitWasMine.erase(it);}
+        // The hits this game has to send; those on a member that is its own now are fed to its own receiver as if from itself.
+        for(const auto& h:hitSend.pending(now)){
+            if(!(h.flags&eh::FlagThreatOnly)&&trapAuth.mine(h.key,self)){
+                for(auto& a:hitRecv.take(self,{h},[this](uint64_t k){return trapAuth.mine(k,config.playerId);},now))hitQueue.push_back(a);}
+            else out.push_back(h);}
+        for(const auto& a:hitRecv.acks(now))if(a.toPlayer==self&&hitSend.ack(self,a.key,a.seq))++hitStat.acked;
+        // The hits heard for members that are this game's.
+        auto queued=std::move(hitQueue);hitQueue.clear();
+        for(const auto& a:queued){const auto it=hitActors.find(a.hit.key);
+            if(it==hitActors.end()||!trapAuth.mine(a.hit.key,self)){++hitStat.dropped;
+                note(("ENEMYHIT dropped key "+mod::bosstrap::hexText(a.hit.key)+" from "+std::to_string(a.from)+" seq "+std::to_string(a.hit.seq)+": no copy of it here\n").c_str());continue;}
+            applyHit(a.from,a.hit,it->second.actor,now);}
+        auto lab=std::move(labHitQueue);labHitQueue.clear();
+        for(const auto& a:lab)runLabHit(a,now);
+        // Each copy: a hit by this game's player (detected), the authority's condition said, a puppet's followed.
+        for(const auto& [mk,m]:hitActors){
+            const auto v=readVitals(m.actor);if(!v)continue;
+            const bool mine=trapAuth.mine(mk,self);
+            auto& seen=hitSeen[mk];
+            if(const auto h=eh::detect(seen,mk,v->life,v->stamina,v->cond))localHit(mk,*h,mine,*v,m.actor,now,true);
+            if(mine){hitSpeak.set(mk,v->cond,eh::permille(v->life,v->full),eh::permille(v->stamina,v->fullStamina));continue;}
+            const auto act=hitConds.decide(mk,v->cond,now,hitSend.inFlight(mk));
+            if(act.kind==eh::Action::Down){
+                const auto d=hitDownAt.find(mk);   // the defeat is queued in the game: not asked again for a while
+                if(v->cond==mod::enemies::Up&&(d==hitDownAt.end()||now-d->second>=1500)){hitDownAt[mk]=now;defeatCopy(mk,m.actor,act.down,now);hitSeen[mk].condition=act.down;++hitStat.downs;}}
+            else if(act.kind==eh::Action::Up){
+                if(hitUpWarned.insert(mk).second){++hitStat.upsUnsupported;
+                    note(("ENEMYHIT condition key "+mod::bosstrap::hexText(mk)+" up: its authority says it stands, no native get-up is known (ups_unsupported "+std::to_string(hitStat.upsUnsupported)+")\n").c_str());}}
+            else hitUpWarned.erase(mk);}
+    }
     void Runtime::tickEnemyAnim(uint64_t now){
         namespace ea=mod::enemyanim;namespace bc=ds::broadcast;namespace sp=mod::spawners;
         if(!crowd||!sampler||!spawnRegReady){animDrop();animWorld=0;animTickedAt=0;return;}
         auto& client=crowd->client();
         // What was heard: a member's sample is taken from its authority only.
         for(auto& n:client.takeActs()){
-            std::optional<std::vector<ea::Sample>> v;try{v=ea::decode(n.payload.data(),n.payload.size());}catch(const std::exception&){}
-            if(!v){++animRefused;continue;}
-            for(const auto& s:*v){const uint64_t bare=s.key&~mod::authority::EpochMask;
+            std::optional<mod::enemyact::Payload> d;try{d=mod::enemyact::decodeAct(n.payload.data(),n.payload.size());}catch(const std::exception&){}   // the container, or a legacy plain animation payload
+            if(!d){++animRefused;continue;}
+            if(d->able>=0)ableHeard[n.player]={d->able==1,now};
+            if(!d->hits.empty()){
+                hitStat.heard+=d->hits.size();
+                for(const auto& w:hitRecv.witness(n.player,d->hits,now)){   // the threat is every game's, whether or not the member is its own
+                    ++hitStat.witnessed;trapAuth.threat(w.hit.key,n.player,mod::enemyhit::points(w.hit),now);}
+                for(auto& a:hitRecv.take(n.player,d->hits,[this](uint64_t k){return trapAuth.mine(k,config.playerId);},now))hitQueue.push_back(a);}
+            if(!d->acks.empty()){hitRecv.heard(d->acks,now);
+                for(const auto& a:d->acks)if(a.toPlayer==config.playerId&&hitSend.ack(n.player,a.key,a.seq))++hitStat.acked;}
+            if(!d->says.empty())hitConds.hear(n.player,d->says,[this](uint64_t k){return trapAuth.of(k);},now);
+            for(const auto& s:d->anim){const uint64_t bare=s.key&~mod::authority::EpochMask;
                 if(trapAuth.of(bare)!=n.player){++animRefused;continue;}
                 auto& h=animHeard[bare];
                 h.two=h.from==n.player&&h.at&&now-h.at<=AnimStaleMs;if(h.two){h.prev=h.s;h.prevAt=h.at;}
@@ -493,12 +628,13 @@ namespace mod_runtime {
          if(!world){animTickedAt=0;return;}}
         animTickedAt=now;
         // Whose is each member: this game's awake copies are said, the others are puppets.
-        std::set<uint64_t> mineKeys,puppetKeys;
+        std::set<uint64_t> mineKeys,puppetKeys;hitActors.clear();
         for(const auto& [key,g]:spawnReg.groups()){
             if(g.state!=mod::spawnreg::State::Alive||!syncAuthority(g))continue;
             auto ws=walkers.find(key);if(ws==walkers.end())continue;
             for(size_t i=0;i<ws->second.size();++i){const auto& w=ws->second[i];if(!w.actor)continue;
                 const auto mk=trapMemberKey(key,i);if(!mk||!trapAuth.find(*mk))continue;
+                hitActors[*mk]={w.actor,w.puppet};
                 if(trapAuth.mine(*mk,config.playerId)){if(w.slept||w.puppet)continue;
                     auto& m=animMine[*mk];const uint64_t was=m.b.manager;
                     if(!animBind(m.b,w.actor))continue;
@@ -511,8 +647,10 @@ namespace mod_runtime {
             note(mod::animmsg::install(sampler->base,why)?"ENEMYANIM network events: the animation manager's message and state slots wrapped\n":("ENEMYANIM network events unavailable: "+why+"\n").c_str());}
         {std::set<uint64_t> managers;for(const auto& [mk,m]:animMine)if(m.b.manager)managers.insert(m.b.manager);mod::animmsg::watch(managers);}
         for(auto it=animPuppets.begin();it!=animPuppets.end();)if(!puppetKeys.count(it->first))it=animPuppets.erase(it);else ++it;
-        // Said: every awake copy's latest controls, its place and heading.
-        if(!animMine.empty()&&!client.nearby().empty()){
+        // Hits on the copies (applied, detected, conditions followed): the hits to send now.
+        std::vector<mod::enemyhit::Hit> hitsOut;tickEnemyHits(now,hitsOut);
+        // Said: every awake copy's latest controls, its place and heading, and the hits, acks, conditions and able of this game.
+        if(!client.nearby().empty()){
             std::vector<ea::Sample> out;
             for(auto& [mk,m]:animMine){if(!m.gather.ready())continue;
                 std::array<double,3> at{};std::array<float,9> rot{};
@@ -531,7 +669,13 @@ namespace mod_runtime {
                     std::memcpy(v.data()+3,m.shotAim.data(),16);sample.blocks.push_back({BlockShots,std::move(v)});animShotsSaid+=m.shots;m.shots=0;}
                 if(auto ev=mod::animmsg::take(m.b.manager);!ev.empty()){animEventsSaid+=ev.size();sample.blocks.push_back({BlockEvents,mod::animmsg::encode(ev)});}
                 animBlocksSaid+=sample.blocks.size();out.push_back(std::move(sample));}
-            if(!out.empty()){std::vector<uint8_t> payload;try{payload=ea::encode(out);}catch(const std::exception& x){note((std::string("ENEMYANIM not said: ")+x.what()+"\n").c_str());}
+            mod::enemyact::Payload pl;pl.anim=std::move(out);pl.hits=std::move(hitsOut);pl.acks=hitRecv.acks(now);
+            pl.says=hitSpeak.due(now);
+            {const bool flagsAble=mod::authority::ableOfFlags(cache.local.flags),own=ownAble();
+             if(own!=flagsAble)ableTailUntil=now+1500;   // what the flags do not say (a lab override, loading): said, and for a while after it ends
+             if(own!=flagsAble||now<ableTailUntil)pl.able=own?1:0;}
+            if(!pl.anim.empty()||!pl.hits.empty()||!pl.acks.empty()||!pl.says.empty()||pl.able>=0){std::vector<uint8_t> payload;
+                try{payload=mod::enemyact::encodeAct(pl);}catch(const std::exception& x){note((std::string("ENEMYANIM not said: ")+x.what()+"\n").c_str());}
                 if(!payload.empty()&&client.act(payload.data(),payload.size(),now))++animSent;}}
         if(config.puppetProbe&&!cargoCommand.empty()&&now>=animDumpAt&&(!animMine.empty()||!animPuppets.empty())){animDumpAt=now+200;
             std::vector<float> qs;
@@ -568,9 +712,12 @@ namespace mod_runtime {
                 o<<"\n";note(o.str().c_str());};
             for(const auto& [mk,m]:animMine)wpn(mk,m.b,"mine");
             for(const auto& [mk,p]:animPuppets)wpn(mk,p,"puppet");}
-        if((animSent||animHeardN)&&now>=animNoteAt){animNoteAt=now+10000;std::ostringstream o;
+        if((animSent||animHeardN||hitStat.said||hitStat.heard||hitStat.threatSaid)&&now>=animNoteAt){animNoteAt=now+10000;std::ostringstream o;
             o<<"ENEMYANIM mine "<<animMine.size()<<" puppets "<<animPuppets.size()<<" said "<<animSent<<" heard "<<animHeardN<<" refused "<<animRefused
-             <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" revoked "<<animRevoked<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<" events_said "<<animEventsSaid<<" events_replayed "<<animEventsReplayed<<" events_recorded "<<mod::animmsg::recorded()<<"\n";note(o.str().c_str());}
+             <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" revoked "<<animRevoked<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<" events_said "<<animEventsSaid<<" events_replayed "<<animEventsReplayed<<" events_recorded "<<mod::animmsg::recorded()<<"\n";note(o.str().c_str());
+            std::ostringstream h;h<<"ENEMYHIT said "<<hitStat.said<<" heard "<<hitStat.heard<<" applied "<<hitStat.applied<<" acked "<<hitStat.acked<<" dropped "<<hitStat.dropped
+             <<" threat_said "<<hitStat.threatSaid<<" witnessed "<<hitStat.witnessed<<" downs "<<hitStat.downs<<" ups_unsupported "<<hitStat.upsUnsupported<<" lab "<<hitStat.lab
+             <<" pending "<<hitSend.size()<<" settling "<<hitRecv.counters().settling<<" not_mine "<<hitRecv.counters().notMine<<" duplicates "<<hitRecv.counters().duplicates<<"\n";note(h.str().c_str());}
     }
     void Runtime::enemyAnimFrame(){
         namespace ea=mod::enemyanim;
@@ -1381,6 +1528,7 @@ namespace mod_runtime {
 #endif
         mstateTick(now);   // the live matrix's timings and mreset (mstate_glue.inc)
         tarStructsTick(now);   // structures spared in boss traps' tar (tarstructs_glue.inc)
+        ownLoading=!look.loaded||look.gameOver||look.loading;   // this game's Sam cannot be fought (ownAble)
 #ifndef MOD_FAKE_NETWORK
         if(look.loaded&&!look.gameOver&&!look.loading){leashGroups(now);tickPuppets(now);}
         // The hands' evidence (live hd2/hg7: a crowd was kept at H+0x158 and never showed, H+0x140 stayed 0): while a hands

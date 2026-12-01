@@ -132,7 +132,8 @@ void malformed(){
     t=good;t[body+18]=4;CHECK(refused(t));                                  // not a condition
     t=good;t[body+18]=Up_();CHECK(!refused(t));
     t=good;t[body+19]=0;t[body+20]=0x80;CHECK(refused(t));                  // direction -32768
-    t=good;t[body+21]=4;CHECK(refused(t));                                  // unknown flag
+    t=good;t[body+21]=8;CHECK(refused(t));                                  // unknown flag
+    t=good;t[body+21]=FlagThreatOnly;CHECK(!refused(t));
     t=good;for(int i=0;i<7;++i)t[body+i]=0;CHECK(refused(t));               // key 0
     t=good;t[body+6]=0x10;CHECK(refused(t));                                // key above 2^52
     t=good;put16(t,body+22,0);t[body+24]=0xff;t[body+25]=0xff;CHECK(refused(t));   // age beyond a minute
@@ -461,7 +462,79 @@ void simulate(unsigned seed,uint64_t handoverAt){
     for(int i=0;i<N;++i)CHECK(g[i].snd.size()==0);
 }
 }
+void threatOnly(){
+    Hit t=hit(5,2);t.flags=FlagThreatOnly;
+    // merging: a threat-only hit never joins a real one, nor the reverse
+    Sender s;auto a=s.add(hit(5,2,1),1000);auto b=s.add(t,1050);CHECK(a&&b&&*a!=*b&&s.size()==2);
+    auto c=s.add(t,1060);CHECK(c&&*c==*b&&s.size()==2);   // two threat-only hits do
+    // sent ThreatSends times, then gone without an ack
+    Sender u;u.add(t,0);size_t sent=0;for(uint64_t now=0;now<2000;now+=ResendMs)sent+=u.pending(now).size();
+    CHECK(sent==ThreatSends&&u.size()==0);
+    Sender real;real.add(hit(5,2),0);sent=0;for(uint64_t now=0;now<2000;now+=ResendMs)sent+=real.pending(now).size();CHECK(sent>ThreatSends&&real.size()==1);
+    // the receiver never applies or acks it; witness() counts every hit once
+    Receiver r;Hit x=t;x.seq=7;Hit y=hit(5);y.seq=8;
+    CHECK(takeAll(r,3,{x},1000).empty()&&r.acks(1000).empty()&&r.counters().threatOnly==1);
+    CHECK(takeAll(r,3,{x,y},1010).size()==1);
+    auto w=r.witness(3,{x,y},1020);CHECK(w.size()==2&&w[0].hit.flags==FlagThreatOnly&&w[0].from==3);
+    CHECK(r.witness(3,{x,y},1030).empty());                       // resent: not again
+    CHECK(r.witness(4,{x},1030).size()==1);                       // another sender's seq 7 is another hit
+    Hit bad=hit(5);bad.life=-1;CHECK(r.witness(3,{bad},1040).empty());
+    // the other games' witnesses and the authority's receiver stay apart: a witnessed hit is still applied once
+    Receiver q;q.witness(3,{y},1000);CHECK(takeAll(q,3,{y},1000).size()==1);
+}
+void able(){
+    Payload p;p.able=0;auto b=enc(p);auto got=decodeAct(b.data(),b.size());CHECK(got&&got->able==0&&got->hits.empty());
+    p.able=1;b=enc(p);got=decodeAct(b.data(),b.size());CHECK(got&&got->able==1);
+    p=full();p.able=1;b=enc(p);got=decodeAct(b.data(),b.size());CHECK(got&&got->able==1&&got->hits==full().hits&&got->anim.size()==2);
+    Payload none=full();b=enc(none);got=decodeAct(b.data(),b.size());CHECK(got&&got->able==-1);
+    size_t at=sectionAt(enc(p),SectionAble);auto g=enc(p);
+    auto t=g;t[at+3]=2;CHECK(refused(t));                        // not 0 or 1
+    t=g;put16(t,at+1,2);t.insert(t.begin()+long(at+4),0);CHECK(refused(t));   // two bytes
+    t=g;t.insert(t.end(),g.begin()+long(at),g.begin()+long(at+4));CHECK(refused(t)); // twice
+    p.able=2;CHECK(throws([&]{enc(p);}));
+}
+void parsing(){
+    auto a=parse("enemyhit tag 3 member 1 12.5 4 2 run","run");
+    CHECK(a&&a->tag==3&&a->member==1&&a->life==12.5f&&a->stamina==4.f&&a->kind==2&&a->condition==en::Up);
+    auto b=parse("enemyhit tag 3 member 0 0 0 255 knocked run","run");CHECK(b&&b->condition==en::Knocked&&b->kind==255);
+    auto c=parse("enemyhit tag 3 member 0 1 1 0 dead run","run");CHECK(c&&c->condition==en::Dead);
+    CHECK(parse("enemyhit tag 3 member 0 1 1 0 asleep run","run")->condition==en::Asleep&&parse("enemyhit tag 3 member 0 1 1 0 fainted run","run")->condition==en::Fainted);
+    CHECK(!parse("enemyhit tag 3 member 1 12.5 4 2 other","run"));CHECK(!parse("enemyhit tag 3 member 1 12.5 4 2","run"));
+    CHECK(!parse("enemyhit tag 3 member 256 1 1 0 run","run"));CHECK(!parse("enemyhit tag 3 member 1 1 1 256 run","run"));
+    CHECK(!parse("enemyhit tag 3 member 1 -1 1 0 run","run"));CHECK(!parse("enemyhit tag 3 member 1 nan 1 0 run","run"));CHECK(!parse("enemyhit tag 3 member 1 1e9 1 0 run","run"));
+    CHECK(!parse("enemyhit tag 3 member 1 1 1 0 gone run","run"));CHECK(!parse("enemyhit tag 3 member 1 1 1 run","run"));
+    CHECK(!parse("enemyhit tag x member 1 1 1 0 run","run"));
+    CHECK(std::string(conditionName(en::Up))=="up"&&std::string(conditionName(en::Dead))=="dead"&&std::string(conditionName(9))=="?");
+}
+void detecting(){
+    Seen s;CHECK(!detect(s,5,100,50,en::Up));                     // the first poll learns
+    CHECK(!detect(s,5,100,50,en::Up)&&!detect(s,5,100.005f,50,en::Up)&&!detect(s,5,100,50,en::Up));   // a rise, and a drop of 0.005: noise
+    auto h=detect(s,5,90,50,en::Up);CHECK(h&&h->key==5&&std::fabs(h->life-10)<0.01&&h->stamina==0&&h->condition==en::Up&&valid(*h));
+    h=detect(s,5,90,30,en::Up);CHECK(h&&h->life==0&&h->stamina==20);
+    CHECK(!detect(s,5,95,40,en::Up));                              // a rise only moves what was seen
+    h=detect(s,5,94,40,en::Up);CHECK(h&&h->life==1);               // measured from the risen value
+    h=detect(s,5,94,40,en::Knocked);CHECK(h&&h->life==0&&h->condition==en::Knocked);   // down without a drop
+    CHECK(!detect(s,5,94,40,en::Knocked));                          // still down: nothing new
+    CHECK(!detect(s,5,94,40,en::Up));                               // got up: not a hit
+    h=detect(s,5,0,0,en::Dead);CHECK(h&&h->life==94&&h->condition==en::Dead);
+    Seen n;detect(n,1,10,10,en::Up);CHECK(!detect(n,1,std::numeric_limits<float>::quiet_NaN(),10,en::Up)&&!detect(n,1,5,5,77));
+    Seen big;detect(big,1,3e9f,10,en::Up);h=detect(big,1,0,10,en::Up);CHECK(h&&h->life==LifeMax&&valid(*h));
+}
+void planning(){
+    Hit h;h.key=1;h.life=10;h.stamina=0;
+    auto p=plan(100,50,h);CHECK(p.life==90&&p.stamina==50&&!p.defeat);
+    h.life=500;p=plan(100,50,h);CHECK(p.defeat&&p.kind==en::Dead&&p.life==Epsilon);             // life out: dead
+    h.life=0;h.stamina=60;p=plan(100,50,h);CHECK(p.defeat&&p.kind==en::Knocked&&p.stamina==Epsilon&&p.life==100);   // stamina out: knocked
+    h.life=1;h.stamina=1;h.condition=en::Asleep;p=plan(100,50,h);CHECK(p.defeat&&p.kind==en::Asleep&&p.life==99);   // the hit's own down condition
+    h.condition=en::Fainted;p=plan(100,50,h);CHECK(p.kind==en::Fainted);
+    h.condition=en::Up;h.life=0;h.stamina=0;p=plan(100,50,h);CHECK(!p.defeat&&p.life==100&&p.stamina==50);   // a hit of nothing changes nothing
+    h.life=5;p=plan(0.2f,50,h);CHECK(p.life==0.2f);                                           // never raised
+    p=plan(0.2f,50,h);CHECK(p.defeat);                                                         // 0.2 - 5 <= 0
+    h.life=0.1f;p=plan(3,50,h);CHECK(!p.defeat&&p.life>=Epsilon&&p.life<3);
+    CHECK(permille(50,100)==500&&permille(0,100)==0&&permille(200,100)==1000&&permille(5,0)==1000&&permille(-1,100)==0);
+}
 int main(){
+    detecting();planning();threatOnly();able();parsing();
     container();legacy();unknownSections();poses();malformed();fuzz();budget();points_();sender();merging();receiver();handover();conditions();deciding();
     for(unsigned seed=1;seed<=24;++seed)simulate(seed,3000+uint64_t(seed)*173);
     if(failures){std::fprintf(stderr,"enemyhit test: %d failure(s)\n",failures);return 1;}
