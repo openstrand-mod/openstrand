@@ -592,6 +592,18 @@ attempt stopped at a 2 m limit in the test for lying cases; the limit is now 5 m
 destinations, a real network, a holder who disconnects, a late joiner, an older save loaded, and the early finish and idle
 player with this design.
 
+**2026-12-01, live finish styles (one PC).** `story_finish=together`, order 5, rerun with fcec67a1 and 45f5f3a8: passed with two games
+(plain, and with `story_last_case=always`) and with three (one, then two of three there: nothing appears; all three: everything;
+a 1.2 km walk away and back changes nothing; each player finishes their own order). `story_early_finish=ask`, order 1, two games: the early
+confirm was held back with nothing handed in, the other player saw the question (picture), held F10, and the second confirm finished
+the order with its story; the other kept the order and finished it. Nobody answering: nothing was finished, a partial delivery
+passed, and after the other player left the asker finished alone. `all`, two games: held back twice, partials passed and the order completed
+with the friend's arrived cases. `allow`: the early confirm passed and no question line appeared. Early finish and idle player passed with
+three games (order 1). `story_finish=host`, one real game and a hand-written launcher session file (743e573f): after order 1's hand-in, its
+death scene and the private room the mod named an autosave covering order 10; that file, loaded in a fresh game, had order 1 finished and
+order 2 under way. The launchers were not part of that run. Unknown: the launcher to launcher transfer, staging and the offer at the next
+start with a second account; other orders; a controller; a real network; the caption in other menus; `ask` and `all` with three games.
+
 **2026-12-01, live hand-in gate (lab verbs only, one real game, order 1, commit fcec67a1).** At the delivery page the reader gave
 the order, the choice and the four included units exactly as the page showed. A held-back confirm (keyboard, mouse, and one
 6 s hold, which gave one verdict) returned to the terminal's menu with the order under way, four cases carried and no row
