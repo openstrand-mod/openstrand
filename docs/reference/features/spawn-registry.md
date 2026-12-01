@@ -246,6 +246,7 @@ Built in this build:
 | `wave.count` 2..100, `wave.every` 1..3600 | any | The group again every so many seconds (30 when not given), each wave a group of the same trap |
 | `games` `all`\|`trigger`\|`host`\|`player`, `player` NAME, `range` 10..5000 | any | Which games of a convoy make it, one shared boss life, cleared once ([jobs.md](jobs.md#spawn-traps-in-a-convoy-trapsync)) |
 | `owner` `trigger`\|`host` | with `games` `all` | Whose game says where the members are; the other copies follow ([jobs.md](jobs.md#trap-members-in-the-same-place)) |
+| `sync` `owner`\|`authority` | with `games` `all` | `owner`: the owner's game says every member's place; `authority`: the game of the Sam a member engages owns it, the other copies are puppets ([jobs.md](jobs.md#authority-the-engaged-sams-game-owns-a-member)). Absent: `authority` for MULEs, Demens and soldiers, else `owner` |
 
 A trap's state (`Registry::trapState(owner)`): **cleared** once every group of it, its waves and respawns included, is
 gone by being beaten (its members gone, or beaten in a fight: `TrapState::byLife` counts those); a group given back (a

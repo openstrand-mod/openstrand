@@ -311,7 +311,7 @@ namespace mod_runtime {
 #endif
     }
     bool Runtime::syncAuthority(const mod::spawnreg::Group& g){
-        return g.p.options.get("sync")=="authority"&&trapSteerByOwner.count(g.p.owner)&&mod::trapopts::listed(mod::trapopts::Walking,g.p.kind);}
+        return mod::trapopts::syncOf(g.p.options,g.p.kind)=="authority"&&trapSteerByOwner.count(g.p.owner)&&mod::trapopts::listed(mod::trapopts::Walking,g.p.kind);}
     void Runtime::authorityHeard(const ds::broadcast::SteerNews& n,uint64_t now){
         for(const auto& g:n.groups)for(const auto& p:g.poses){const uint64_t k=mod::authority::bare(p.key);
             if(!trapAuth.find(k))continue;

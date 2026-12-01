@@ -72,7 +72,7 @@ inline const Def* table(size_t& n){
         {"games",Type::Enum,"all|trigger|player|host|nearest|rival",0,0,nullptr,"","which players' games make it (all: every member near; trigger: the one who set it off; player: the one named; host: the convoy's starter)",""},
         {"player",Type::Name,"",0,0,nullptr,"","games=player: the player's name",""},
         {"owner",Type::Enum,"trigger|host",0,0,"trigger","","games=all: whose game says where the members are (the others' copies follow: trapsteer.h)",""},
-        {"sync",Type::Enum,"owner|authority",0,0,"owner","","games=all: owner: the owner's game says every member's place; authority: the game of the Sam a member engages owns it, the other copies are puppets (authority.h)",""},
+        {"sync",Type::Enum,"owner|authority",0,0,nullptr,"","games=all: owner: the owner's game says every member's place; authority: the game of the Sam a member engages owns it, the other copies are puppets (authority.h); absent: authority for the walking kinds, else owner",""},
         {"range",Type::Int,"",10,5000,"300","","games=all: a member's game makes it within this distance (m)",""},
         {"style",Type::Enum,"instant|native",0,0,nullptr,"","appears at once, or the game's own way",""},
         {"preload",Type::Enum,"job|trigger|off",0,0,nullptr,"","when its files load",""},
@@ -152,6 +152,16 @@ struct Options {
     bool operator==(const Options& o) const {return set==o.set;}
     bool operator!=(const Options& o) const {return !(*this==o);}
 };
+// The sync option's effective value for an asset. An explicit `sync` wins; without one, a games=all walking kind
+// (soldiers, MULEs, Demens) is `authority`, every other asset is `owner` (the old behaviour). The job format is
+// unchanged: the default is not written into jobs, but an explicit `sync=owner` is kept so it still means owner.
+inline std::string syncOf(const Options& o,const std::string& kind){
+    if(o.has("sync"))return o.get("sync");
+#ifndef MUTANT_TRAPOPT_SYNC_OWNER_DEFAULT
+    if(o.get("games")=="all"&&listed(Walking,kind))return "authority";
+#endif
+    return "owner";
+}
 // Sets NAME to VALUE ("" with it set, else why): unknown names and bad values are refused; a default value takes the
 // option out (the canonical form writes none).
 inline std::string put(Options& o,const std::string& name,const std::string& value){
@@ -227,7 +237,7 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name.rfind("until.",0)==0||name.rfind("respawn.",0)==0||name.rfind("wave.",0)==0)built=true;
         else if(name=="games")built=value!="nearest"&&value!="rival";   // the job glue's (jobrunner.h Glue: which games make it)
         else if(name=="player"||name=="range"||name=="owner")built=true;
-        else if(name=="sync")built=value=="owner"||listed(Walking,kind);   // authority: the walking kinds (mod.cpp leashGroups)
+        else if(name=="sync")built=value=="owner"||listed(Walking,kind);   // authority: the walking kinds; syncOf resolves the absent default
         else if(name=="weapon"||name=="speed")built=listed(Walking,kind);
         else if(name=="steal")built=kind=="mule";   // muleat: the group's private unit resource takes MuleType 2
         else if(name=="beaten")built=listed(Walking,kind);   // spawnreg.h life::: the members' life state, read by the registry

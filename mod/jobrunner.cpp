@@ -244,7 +244,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
         const unsigned own=runner_->stage();
 #endif
         if(jobaction::cleanup(d.action.kind,key)){Trap k{d.action.kind,d.trigger,d.remote?remoteStage():own,key};
-            k.run=d.action.options.get("until.after")=="run";k.all=d.action.options.get("games")=="all";k.owner=d.action.options.get("owner");k.authority=k.all&&d.action.options.get("sync")=="authority";
+            k.run=d.action.options.get("until.after")=="run";k.all=d.action.options.get("games")=="all";k.owner=d.action.options.get("owner");k.authority=k.all&&mod::trapopts::syncOf(d.action.options,d.action.kind==jobs::ActionKind::Spawn?d.action.spawn:std::string())=="authority";
 #ifdef MUTANT_JOB_TRAP_COPY_KEPT
             if(!d.remote)   // the mutant: a convoy member's copy is never cleaned up here
 #endif

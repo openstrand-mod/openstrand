@@ -563,7 +563,16 @@ static void trapOptions(){
      // ones only bosses and enemies.
      Options l;mod::trapopts::put(l,"life","150");Options f;mod::trapopts::put(f,"formation","line");mod::trapopts::put(f,"until.seconds","60");
      CHECK(mod::trapopts::check(l,"titan",mod::spawnkinds::Behaviour::Roam).empty()&&mod::trapopts::check(l,"crate",mod::spawnkinds::Behaviour::Roam).find("only enemy")!=std::string::npos);
-     CHECK(mod::trapopts::check(f,"crate",mod::spawnkinds::Behaviour::Roam).empty());}
+     CHECK(mod::trapopts::check(f,"crate",mod::spawnkinds::Behaviour::Roam).empty());
+     // sync's effective value (trapopts::syncOf): no sync with games=all and a walking kind is authority; a boss or a
+     // non-all game is owner; an explicit sync always wins (and sync=owner is kept, so it still means owner).
+     Options s;CHECK(mod::trapopts::put(s,"games","all").empty());
+     CHECK(!s.has("sync")&&mod::trapopts::syncOf(s,"mule")=="authority"&&mod::trapopts::syncOf(s,"demens")=="authority"&&mod::trapopts::syncOf(s,"soldier")=="authority");
+     CHECK(mod::trapopts::syncOf(s,"titan")=="owner"&&mod::trapopts::syncOf(s,"gazer")=="owner");
+     Options t;CHECK(mod::trapopts::syncOf(t,"mule")=="owner");   // games not all
+     CHECK(mod::trapopts::put(s,"sync","owner").empty()&&s.has("sync")&&s.get("sync")=="owner"&&mod::trapopts::words(s)==" games=all sync=owner");
+     CHECK(mod::trapopts::syncOf(s,"mule")=="owner");
+     CHECK(mod::trapopts::put(s,"sync","authority").empty()&&mod::trapopts::syncOf(s,"mule")=="authority");}
 }
 
 // Spawn traps cleared (format 3): the `cleared` condition names another trigger with a spawn; a `defeat` may name a spawn
@@ -830,18 +839,35 @@ static void coopTraps(){
      tick(w,140,0,&beat,&beat);tick(w,140,0,&beat,&beat);CHECK(has(w.la,"Trap cleared")==1&&has(w.lb,"Trap cleared")==1);   // once
      bool reported=false;for(auto& [e,at]:w.a.takeOwn())reported|=trapSync(e.kind);CHECK(!reported);}
     // sync=authority: beaten in Ann's game, Bob's copies are left (their authorities' conditions put them down, they lie like
-    // a trap beaten here); a give-back still takes them.
-    {Two w;const auto mules=[&](Two& x){std::string why;x.a.selfName("Ann");x.b.selfName("Bob");
-        const auto t=replaceOnce(job("{\"games\":\"all\",\"sync\":\"authority\"}"),"\"kind\":\"titan\"","\"kind\":\"mule\"");
+    // a trap beaten here); a give-back still takes them. The same by default for a walking kind with games=all (syncOf);
+    // an explicit sync=owner keeps the owner's place (the old behaviour).
+    {Two w;const auto mules=[&](Two& x,const std::string& opts){std::string why;x.a.selfName("Ann");x.b.selfName("Bob");
+        const auto t=replaceOnce(job(opts),"\"kind\":\"titan\"","\"kind\":\"mule\"");
         CHECK(x.a.load(t,"coop",f,&why)&&x.b.load(t,"coop",f,&why));};
      auto keyOf=[](const std::vector<std::string>& v){for(auto& l:v)if(l.rfind("spawn mule",0)==0)return l.substr(l.find(" tag ")+5,l.find(' ',l.find(" tag ")+5)-l.find(" tag ")-5);return std::string();};
-     mules(w);start(w);const std::string kb=keyOf(w.pb);CHECK(!kb.empty());
+     mules(w,"{\"games\":\"all\",\"sync\":\"authority\"}");start(w);const std::string kb=keyOf(w.pb);CHECK(!kb.empty());
      Sample::SpawnSeen beat;beat.cleared=true;
      tick(w,140,0,&beat,nullptr);tick(w,140,0);tick(w,140,0);
      CHECK(has(w.lb,"Trap cleared (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==0);
-     Two g;mules(g);start(g);const std::string kg=keyOf(g.pb);
+     Two g;mules(g,"{\"games\":\"all\",\"sync\":\"authority\"}");start(g);const std::string kg=keyOf(g.pb);
      Sample::SpawnSeen gone;gone.gone=true;tick(g,140,0,&gone,nullptr);tick(g,140,0);tick(g,140,0);
      CHECK(has(g.pb,"despawn tag "+kg)==1);}
+    {Two w;const auto mules=[&](Two& x,const std::string& opts){std::string why;x.a.selfName("Ann");x.b.selfName("Bob");
+        const auto t=replaceOnce(job(opts),"\"kind\":\"titan\"","\"kind\":\"mule\"");
+        CHECK(x.a.load(t,"coop",f,&why)&&x.b.load(t,"coop",f,&why));};
+     auto keyOf=[](const std::vector<std::string>& v){for(auto& l:v)if(l.rfind("spawn mule",0)==0)return l.substr(l.find(" tag ")+5,l.find(' ',l.find(" tag ")+5)-l.find(" tag ")-5);return std::string();};
+     mules(w,"{\"games\":\"all\"}");start(w);const std::string kb=keyOf(w.pb);CHECK(!kb.empty());   // no sync: a walking kind is authority
+     Sample::SpawnSeen beat;beat.cleared=true;
+     tick(w,140,0,&beat,nullptr);tick(w,140,0);tick(w,140,0);
+     CHECK(has(w.lb,"Trap cleared (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==0);}
+    {Two w;const auto mules=[&](Two& x,const std::string& opts){std::string why;x.a.selfName("Ann");x.b.selfName("Bob");
+        const auto t=replaceOnce(job(opts),"\"kind\":\"titan\"","\"kind\":\"mule\"");
+        CHECK(x.a.load(t,"coop",f,&why)&&x.b.load(t,"coop",f,&why));};
+     auto keyOf=[](const std::vector<std::string>& v){for(auto& l:v)if(l.rfind("spawn mule",0)==0)return l.substr(l.find(" tag ")+5,l.find(' ',l.find(" tag ")+5)-l.find(" tag ")-5);return std::string();};
+     mules(w,"{\"games\":\"all\",\"sync\":\"owner\"}");start(w);const std::string kb=keyOf(w.pb);CHECK(!kb.empty());   // explicit owner keeps the old behaviour
+     Sample::SpawnSeen beat;beat.cleared=true;
+     tick(w,140,0,&beat,nullptr);tick(w,140,0);tick(w,140,0);
+     CHECK(has(w.lb,"Trap cleared (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==1);}
     {Two w;run(w,"{\"games\":\"all\"}");start(w);const std::string kb=key(w.pb);
      Sample::SpawnSeen gone;gone.gone=true;tick(w,140,0,&gone,nullptr);tick(w,140,0);tick(w,140,0);
      CHECK(has(w.pb,"despawn tag "+kb)==1&&has(w.lb,"Trap cleared")==0);}                    // given back in Ann's game: Bob's too
