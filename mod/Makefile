@@ -1319,7 +1319,7 @@ ENEMYANIM_MUTANTS = ENEMYANIM_ROSE_LOST ENEMYANIM_KIND_FROM_SAMPLE ENEMYANIM_VEC
 build/enemyanim-test: $(ENEMYANIM_SRC) enemyanim.h discovery.h | build
 	$(CXX) $(FLAGS) $(ENEMYANIM_SRC) -o $@
 build/enemyanim-test.exe: $(ENEMYANIM_SRC) enemyanim.h | build
-	$(MINGW) $(WINFLAGS) $(ENEMYANIM_SRC) -o $@
+	$(MINGW) $(WINFLAGS) $(ENEMYANIM_SRC) -o $@ -lbcrypt
 enemyanim-test: build/enemyanim-test
 	./build/enemyanim-test
 	python3 -B mutants.py --sources "$(ENEMYANIM_SRC)" --prefix build/mutant-enemyanim- $(ENEMYANIM_MUTANTS) && echo KILLED $(words $(ENEMYANIM_MUTANTS)) enemy animation mutants
