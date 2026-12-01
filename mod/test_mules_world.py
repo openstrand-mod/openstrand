@@ -71,6 +71,14 @@ def world_mules(library,world):
                     if apart(at(own,k),at(other,k))>1:return False
                 return True
             oracle(run(games,15,together),('a puppet never reached its authority\'s place',[(k,holders[k],at(a,k),at(b,k)) for k in KEYS]))
+            # A MULE whose copy in Bob's world is 215 m away on its own patrol (Ann's is 15 m from her, 45 m from Bob): Bob follows it for the place
+            # Ann says, its copy asleep and put there.
+            for g,spot in [(a,(190,115,0)),(b,(190,330,0)),(d,(190,115,3000))]:g.lib.mod_test_mule(15,*spot,1)
+            def remote():
+                x,y=state(a,15),state(b,15)
+                return x['holder']==1 and y['holder']==1 and y['followed'] and y['asleep'] and not x['asleep'] and apart(at(b,15),at(a,15))<1
+            oracle(run(games,25,remote),('Bob did not follow the MULE 215 m away to Ann\'s place',state(a,15),state(b,15),at(a,15),at(b,15),b.log()[-1500:]))
+            oracle(not state(d,15)['followed'],('Dee follows nothing',state(d,15)))
             # Dee, 3 km away: none of hers is followed, none asleep, nothing said to her.
             oracle(all(not state(d,k)['followed'] and not state(d,k)['asleep'] and not state(d,k)['holder'] for k in KEYS),('Dee follows nothing',[state(d,k) for k in KEYS]))
             # The same MULE is not handled by the positions option: handled in both Ann's and Bob's games.
@@ -80,6 +88,13 @@ def world_mules(library,world):
             def bobs():
                 return all(state(a,k)['holder']==2 and state(b,k)['holder']==2 and state(a,k)['asleep'] and not state(b,k)['asleep'] for k in KEYS)
             oracle(run(games,40,bobs),('the camp did not go to Bob',[(k,state(a,k),state(b,k)) for k in KEYS],b.log()[-1500:]))
+            # Ann walks 330 m off, out of reach of the camp and of Bob: nothing is followed in her game, her slept copies are all woken.
+            wakes=state(a,KEYS[0])['wakes'];a.place((192,-200,0))
+            oracle(run(games,30,lambda:all(not state(a,k)['asleep'] and not state(a,k)['followed'] for k in KEYS+(15,))),('Ann\'s slept copies were not woken when she went far',[(k,state(a,k)) for k in KEYS],a.log()[-1500:]))
+            oracle(state(a,KEYS[0])['wakes']>=wakes+len(KEYS),('Ann\'s copies were not woken by the release',wakes,state(a,KEYS[0])))
+            # She comes back to the edge of the camp: they are slept again (Bob holds every one).
+            a.place((192,40,0))
+            oracle(run(games,30,bobs),('the camp did not go back to Bob\'s authority with Ann asleep',[(k,state(a,k),state(b,k)) for k in KEYS]))
             # Bob's game ends: Ann is alone, every MULE of her world (four slept copies) awake and native, nothing followed.
             wakes=state(a,KEYS[0])['wakes'];slept=sum(state(a,k)['asleep'] for k in KEYS)
             oracle(slept==len(KEYS),('Ann\'s four copies are asleep before Bob leaves',[state(a,k) for k in KEYS]))

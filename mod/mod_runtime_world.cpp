@@ -104,7 +104,10 @@ namespace mod_runtime {
         if(enemyAnimPlaces(key,now))return;   // its authority's animation samples place it, every frame
         const auto m=trapMirror.where(key,now);if(!m)return;
         const auto at=actorAt(actor);if(!at)return;
-        const auto st=au::puppetStep(*at,m->at,w.puppetAt?now-w.puppetAt:au::PuppetEveryMs,w.puppetYaw);w.puppetAt=now;
+        // Seen by this porter (either end in his view): a long move slides; not seen: put there at once. No camera read: the old rule.
+        int seen=-1;
+        if(puppetViewKnown&&puppetView)seen=(mod::groupmules::seen(*puppetView,*at)||mod::groupmules::seen(*puppetView,m->at))?1:0;
+        const auto st=au::puppetStep(*at,m->at,w.puppetAt?now-w.puppetAt:au::PuppetEveryMs,w.puppetYaw,seen);w.puppetAt=now;
         if(!st.move)return;
         mod::enemyposes::Place p;p.position=st.to;p.rotation=mod::enemyposes::upright(st.yaw);   // the mulemove placement (double.h fromState's basis)
         if(puppetTeleport(actor,p)){w.puppetYaw=st.yaw;++w.puppetSteps;
@@ -119,6 +122,19 @@ namespace mod_runtime {
         if(!leashTeleport)return;
 #endif
         gate=now+mod::authority::PuppetEveryMs;
+        puppetViewKnown=false;puppetView.reset();
+        if(worldOnly){   // the camera the HUD draws with, while a world copy may have to move far (the same read as groupmules' hidden snaps)
+            puppetWantCamera=!worldWalkers.empty();
+            mod::hudmarkers::wantCamera(puppetWantCamera||muleWantCamera||groupPingPress.holding());
+            const auto anchor=anchorNow();
+            if(puppetWantCamera&&anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;
+                mod::hudmarkers::Camera cam;bool got=false;
+#ifndef MOD_FAKE_NETWORK
+                got=mod::hudmarkers::camera(cam);
+#else
+                if(fakeCamera){cam=*fakeCamera;got=true;}
+#endif
+                if(got){puppetView=mod::groupmules::view(cam.at,cam.rot,{p[0],p[1],p[2]});puppetViewKnown=puppetView.has_value();}}}
         eachAuthMember(now,false,[&](const AuthMember& a){if(a.world==worldOnly)placePuppet(a.key,a.actor,*a.w,a.tag,now);});}
     // ---- The world's MULEs ---------------------------------------------------------------------------------------------------------
     // The world went (another porter entity): every actor, AI and entity the records name is the old world's; nothing is called.
@@ -182,14 +198,20 @@ namespace mod_runtime {
         if(!samsRead){sams=liveSams();samsRead=true;}
         std::optional<double> otherM;
         for(const auto& s:sams)if(s.player!=config.playerId){const double d=std::hypot(s.at[0]-here[0],s.at[1]-here[1]);if(!otherM||d<*otherM)otherM=d;}
-        const auto picks=wm::select(mules,here,worldFollowed,following,otherM);
+        const auto picks=wm::select(mules,here,worldFollowed,following,otherM,worldHeard.fresh(now),config.playerId);
         std::set<uint64_t> now_;
         for(const auto& pk:picks){const auto& m=mules[pk.index];
             now_.insert(pk.key);
             auto& info=worldInfo[pk.key];auto& w=worldWalkers[pk.key];
             if(w.actor!=m.address){const bool was=w.actor!=0;w=Walker{};w.actor=m.address;if(was)info.ai=0;}
             info.actor=m.address;info.id=m.id;info.uuid=m.uuid;info.enemyKey=mod::enemies::key(m.uuid);info.group=pk.group;info.at=m.position;info.metres=pk.metres;info.seenAt=now;
-            trapAuth.track(pk.key,0,now,pk.group);
+            trapAuth.track(pk.key,0,now,pk.group,au::WorldFirstM);
+            if(pk.remote&&trapAuth.of(pk.key)==0){   // another game's MULE said near this porter: its authority is taken as heard, its place goes to the mirror
+                trapAuth.heard(pk.key,pk.player,pk.epoch,now);trapMirror.member(pk.key,trapAuth.of(pk.key));
+                ds::broadcast::SteerNews n;n.source=pk.player;ds::broadcast::SteerGroup g;ds::broadcast::SteerPose sp;sp.key=pk.key;sp.position=pk.at;sp.flags=ts::Alive;g.poses.push_back(sp);n.groups.push_back(g);
+                trapMirror.heard(n,now);
+                note(("WORLDMULE "+hexKey(pk.key)+" "+uuidText(m.uuid)+": followed for the place player "+std::to_string(pk.player)+" says ("+std::to_string(int(std::hypot(pk.at[0]-m.position[0],pk.at[1]-m.position[1])))+" m from this game's copy)\n").c_str());}
+            worldHeard.forget(pk.key);
             std::optional<au::Vec3> place=m.position;   // this game's own copy, when its authority is silent or nobody's
             if(!trapAuth.mine(pk.key,config.playerId)){if(const auto at=trapMirror.where(pk.key,now))place=at->at;}
             const auto why=trapAuth.decide(pk.key,place,sams,config.playerId,now);

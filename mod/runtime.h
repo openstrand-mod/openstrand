@@ -723,6 +723,7 @@ struct Runtime final:ds::Transport {
     bool animSkipDirty=false;   // animWrites: `enemyanim write off` (lab): puppets placed only, the control
     // Lab (puppet_probe): every 200 ms an ENEMYPOSE line per awake copy and puppet: its key, role and every joint's
     // rotation (the model's current pose record, game_offsets.md "final pose destination"), to compare the games' logs.
+    bool animDumpAll=false;   // `enemyanim dump all|off` (lab): the dumps below for every copy, not the two nearest this porter
     uint64_t animDumpAt=0;std::set<uint64_t> animDescribed;   // entities whose ENEMYBIND line was written
     void enemyDescribe(uint64_t key,uint64_t entity,const char* role);   // ENEMYBIND: joint names and component vtables
     uint64_t lookAtOf(uint64_t entity);   // the entity's LookAtComponent (vtable image+0x3ef96d8), 0 when none
@@ -862,6 +863,8 @@ struct Runtime final:ds::Transport {
     // members and these, to the code that is the same for both (the sleep and wake, the animation bindings, the hits, the
     // engagement, the puppets' placing).
     struct WorldInfo {uint64_t actor=0,enemyKey=0,group=0,seenAt=0,ai=0;uint32_t id=0;std::array<uint8_t,16> uuid{};std::array<double,3> at{};double metres=0;};
+    mod::worldmules::Remote worldHeard;mod::worldmules::Presence nearSams;   // worldHeard: the poses of MULEs not followed yet; nearSams: the players near, with a grace
+    bool puppetViewKnown=false;std::optional<mod::groupmules::View> puppetView;bool puppetWantCamera=false;   // the camera of this tick, for a puppet's slide or snap
     std::map<uint64_t,Walker> worldWalkers;std::map<uint64_t,WorldInfo> worldInfo;
     std::set<uint64_t> worldFollowed,worldHandled;   // worldFollowed: the keys followed at the last look; worldHandled: of those, the MULEs (enemies::key) some game runs
     uint64_t worldPorter=0,worldLookAt=0,worldNoteAt=0,worldPuppetAt=0,enemyWorldIgnored=0;bool worldPaused=false;

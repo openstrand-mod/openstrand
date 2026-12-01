@@ -187,4 +187,38 @@ void alone(){
     h.run(4);CHECK(h.g[0].table.of(k)==2&&h.g[1].table.of(k)==2&&h.g[0].asleep(1)&&!h.g[1].asleep(1));
 }
 }
-int main(){keys();selecting();releasing();camp();alone();if(failures)return 1;std::puts("world MULEs: their keys, the MULEs a game follows, what it wakes when it stops, three games running a camp's MULEs one each");}
+// A player whose state goes stale for seconds still counts at his last place for GraceMs; one who left, or a relay that went, does not.
+void presence(){
+    Presence p;
+    p.look({{2,{50,0,0},true},{3,{10,0,0},true}},true,1000);
+    CHECK(p.present(1000).size()==2);
+    p.look({{2,{0,0,0},false},{3,{10,0,0},true}},true,5000);   // 2: connected 0, shown 0, standing still
+    auto v=p.present(5000);CHECK(v.size()==2&&v[0].id==2&&v[0].at[0]==50);        // still counted, at his last place
+    p.look({{2,{0,0,0},false},{3,{10,0,0},true}},true,1000+GraceMs);CHECK(p.present(1000+GraceMs).size()==2);
+    p.look({{2,{0,0,0},false},{3,{10,0,0},true}},true,1000+GraceMs+1);v=p.present(1000+GraceMs+1);CHECK(v.size()==1&&v[0].id==3);   // 12 s without any sign: gone
+    p.look({{2,{60,0,0},true}},true,20000);CHECK(p.present(20000).size()==1&&p.present(20000)[0].at[0]==60);   // back (3 left the roster: gone at once)
+    p.look({{2,{60,0,0},true}},false,20100);CHECK(p.present(20100).empty());      // the relay is offline: nobody
+    p.look({{4,{1,1,1},false}},true,21000);CHECK(p.present(21000).empty());       // heard of, never confirmed
+}
+// The poses heard of MULEs not followed yet: kept 5 s, 64 at most, and followed when said near this porter whatever their own copy does.
+void remote(){
+    Remote r;const Vec3 at{30,0,0};
+    for(uint64_t n=1;n<=70;++n)r.note(worldKey(uuidOf(n)),2,1,at,1000+n);
+    CHECK(r.size()==HeardMax&&r.fresh(1100).size()==HeardMax);
+    bool had1=false;for(auto& h:r.fresh(1100))had1=had1||h.key==worldKey(uuidOf(1));CHECK(!had1);   // the oldest went
+    CHECK(r.fresh(1070+HeardMs).size()>0&&r.fresh(1070+HeardMs+1).empty());
+    r.clear();r.note(worldKey(uuidOf(5)),2,3,{40,0,0},1000);
+    std::vector<en::Mule> ms{muleAt(5,200,0,0,0),muleAt(6,10,0)};   // 5: its copy here is 200 m away with no body
+    const std::optional<Vec3> porter=Vec3{0,0,0};const std::optional<double> near=100.0;
+    auto p=select(ms,porter,{},true,near,r.fresh(1100),1);
+    CHECK(p.size()==2&&p[0].index==1&&p[1].index==0&&p[1].remote&&p[1].player==2&&p[1].epoch==3&&p[1].at[0]==40&&!p[0].remote);
+    CHECK(select(ms,porter,{},true,near,r.fresh(1100+HeardMs+1),1).size()==1);        // old: not followed
+    CHECK(select(ms,porter,{},true,near,r.fresh(1100),2).size()==1);                  // this game is the authority: its own copy decides
+    r.clear();r.note(worldKey(uuidOf(5)),2,3,{150,0,0},1000);CHECK(select(ms,porter,{},true,near,r.fresh(1100),1).size()==1);   // said 150 m off
+    CHECK(select(ms,porter,{worldKey(uuidOf(5))},true,near,r.fresh(1100),1).size()==1);   // 150 > KeepM 140
+    r.clear();r.note(worldKey(uuidOf(5)),2,3,{135,0,0},1000);CHECK(select(ms,porter,{worldKey(uuidOf(5))},true,near,r.fresh(1100),1).size()==2&&select(ms,porter,{},true,near,r.fresh(1100),1).size()==1);
+    ms[0].rides=true;CHECK(select(ms,porter,{},true,near,r.fresh(1100),1).size()==1);
+    ms[0].rides=false;ms[0].state=4;ms[0].flags=uint32_t(en::Fainted)<<19;r.clear();r.note(worldKey(uuidOf(5)),2,3,{40,0,0},1000);
+    CHECK(select(ms,porter,{},true,near,r.fresh(1100),1).size()==1);                  // down here: left alone
+}
+int main(){presence();remote();keys();selecting();releasing();camp();alone();if(failures)return 1;std::puts("world MULEs: their keys, the MULEs a game follows, what it wakes when it stops, three games running a camp's MULEs one each");}

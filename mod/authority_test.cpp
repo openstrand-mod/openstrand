@@ -273,8 +273,25 @@ static void left(){
     CHECK(!t.justLeft(7,2,5100,2500)&&!t.justLeft(7,3,5100,2500)&&!t.justLeft(8,1,5100,2500)&&!t.justLeft(7,0,5100,2500));
     Table u;u.track(7,1,1000);u.pin(7,3);CHECK(u.decide(7,Vec3{0,0,0},{},3,2000)==Why::Pinned&&u.justLeft(7,1,2500,2500));
 }
+// A world MULE's first claim reaches WorldFirstM (120 m); a trap member's stays EngageM (80 m).
+void worldFirst(){
+    const std::vector<Sam> sams{{1,{100,0,0}},{2,{300,0,0}}};
+    Table w,t;w.track(7,0,1000,0,WorldFirstM);t.track(7,0,1000);
+    CHECK(w.decide(7,Vec3{0,0,0},sams,1,1000)==Why::First&&w.of(7)==1);
+    CHECK(t.decide(7,Vec3{0,0,0},sams,1,1000)==Why::None&&t.of(7)==0);
+    Table far;far.track(7,0,1000,0,WorldFirstM);
+    CHECK(far.decide(7,Vec3{0,0,0},{{1,{WorldFirstM+5,0,0}}},1,1000)==Why::None&&far.of(7)==0);   // beyond: it stays native
+}
+// A move of more than PuppetSlideM slides when the porter could see it, is put there at once when he could not.
+void slide(){
+    const Vec3 a{0,0,0},b{60,0,0};
+    CHECK(!puppetStep(a,b,50,0,1).snapped&&puppetStep(a,b,50,0,1).to[0]<=PuppetMps*0.05+1e-9);   // seen: slides, even 60 m
+    CHECK(puppetStep(a,{20,0,0},50,0,0).snapped&&puppetStep(a,{20,0,0},50,0,0).to[0]==20);            // unseen, 20 m: at once
+    CHECK(!puppetStep(a,{10,0,0},50,0,0).snapped);                                                    // under 15 m: a step, seen or not
+    CHECK(puppetStep(a,b,50,0).snapped&&!puppetStep(a,{20,0,0},50,0).snapped);                       // unknown: the old rule (beyond 40 m)
+}
 int main(){
-    unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();ableFlags();left();parsing();
+    worldFirst();slide();unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();ableFlags();left();parsing();
     if(failures){std::fprintf(stderr,"authority: %d failure(s)\n",failures);return 1;}
     std::puts("authority: dynamic authority over trap members holds (3 games)");
     return 0;

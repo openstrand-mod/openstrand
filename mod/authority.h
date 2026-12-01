@@ -29,6 +29,7 @@
 namespace mod::authority {
 using Vec3=std::array<double,3>;   // the game's axes: x, y flat, z up
 constexpr double HysteresisM=8;    // another Sam takes over once it is this much nearer than the authority's Sam
+constexpr double WorldFirstM=120;  // a world MULE nobody holds is claimed by the nearest able Sam within this (settled before the Sams see it differ)
 constexpr double EngageM=80;       // and within this distance of the member (none within: the authority stays)
 constexpr uint64_t HoldMs=1500;    // and has been for this long
 constexpr uint64_t StaleMs=3000;   // an authority not heard this long: the nearest other live game takes the member
@@ -54,14 +55,15 @@ struct Sam {uint64_t player=0;Vec3 at{};bool able=true;};   // a live player's p
 // changes this game saw; claims: of those, its own; group: the member's trap (0: none, for the spread); changedAt: when
 // this game last saw the authority change (0: never); threats: per player the score and when it was last raised.
 struct Entry {uint64_t player=0,heardAt=0,candidate=0,candidateSince=0,pin=0;uint8_t epoch=0;uint32_t handovers=0,claims=0;
-    uint64_t group=0,changedAt=0,prev=0;std::map<uint64_t,std::pair<double,uint64_t>> threats;};   // prev: the authority before this one (0: none): its last word on a member that fell as it changed hands still counts
+    uint64_t group=0,changedAt=0,prev=0;double reach=0;std::map<uint64_t,std::pair<double,uint64_t>> threats;};   // prev: the authority before this one (0: none): its last word on a member that fell as it changed hands still counts
 enum class Why : uint8_t {None,Nearer,Stale,Pinned,Threat,Unable,First};
 const char* name(Why);
 class Table {
 public:
     // A member this game knows: its first authority is the trap's owner (epoch 0; owner 0: nobody yet, the nearest able
     // Sam within EngageM claims it at once). group: the member's trap, for the spread. True when it is new.
-    bool track(uint64_t key,uint64_t owner,uint64_t now,uint64_t group=0);
+    // reach: how near a Sam must be for the first claim of a member nobody holds (0: EngageM; the world's MULEs: WorldFirstM).
+    bool track(uint64_t key,uint64_t owner,uint64_t now,uint64_t group=0,double reach=0);
     // `player` hit or attacked member `key` (points: about 1 a light hit, more for a heavy one). Every game records it
     // (it is broadcast); a game that missed it only decides a little later.
     void threat(uint64_t key,uint64_t player,double points,uint64_t now);
@@ -97,10 +99,12 @@ private:
 };
 // A puppet's next place: toward the authority's place at most PuppetMps (smooth steps, not jumps), put there at once
 // beyond PuppetSnapM, left alone within PuppetDeadM. yaw: the walk's direction (the previous one when it barely moves).
-constexpr double PuppetMps=12,PuppetSnapM=40,PuppetDeadM=0.3;
+constexpr double PuppetMps=12,PuppetSnapM=40,PuppetDeadM=0.3,PuppetSlideM=15;
 constexpr uint64_t PuppetEveryMs=50;
 struct Step {bool move=false,snapped=false;Vec3 to{};double yaw=0;};
-Step puppetStep(const Vec3& here,const Vec3& goal,uint64_t dtMs,double yaw);
+// seen: whether this game's porter could see either end (1), neither (0) or is unknown (-1: the old rule). A move of more than
+// PuppetSlideM that is seen slides at PuppetMps (never put there); one that is not seen is put there at once.
+Step puppetStep(const Vec3& here,const Vec3& goal,uint64_t dtMs,double yaw,int seen=-1);
 // Whether a player's presence flags (core.h Flag: Down, Caught, PrivateRoom, which a game or cutscene also sets) leave him a Sam
 // that can be fought.
 bool ableOfFlags(uint16_t flags);
