@@ -824,7 +824,7 @@ struct Runtime final:ds::Transport {
         const auto porterAt=mod::puppet::transform(anchor.pose).position;const mg::Vec3 porter{porterAt[0],porterAt[1],porterAt[2]};
         const auto writable=mg::nativeWritable();const auto poke=mg::nativePoke();
         for(auto it=walkers.begin();it!=walkers.end();){auto g=spawnReg.groups().find(it->first);
-            if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive){walkTold.erase(it->first);it=walkers.erase(it);}else ++it;}
+            if(g==spawnReg.groups().end()||(g->second.state!=sr::State::Alive&&!(syncAuthority(g->second)&&bodiesKept(g->second,now)))){walkTold.erase(it->first);it=walkers.erase(it);}else ++it;}
         for(const auto& [key,g]:spawnReg.groups()){
             if(g.state!=sr::State::Alive)continue;
             const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;

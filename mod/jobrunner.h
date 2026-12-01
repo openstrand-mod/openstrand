@@ -200,7 +200,7 @@ private:
     void cleanupTraps(const std::string& why);   // every trap still open: its cleanup line
     // stage: the one it fired in; key: a MULE trap's; visit: a convoy member's boss trap shown here
     struct Trap { jobs::ActionKind kind;unsigned trigger=0,stage=0;uint32_t key=0;bool visit=false,arena=false;uint32_t serial=0;bool run=false;
-                  bool all=false;std::string owner; };   // all: games=all (one trap in every game: trapsteer); owner: its owner option   // arena: a titan or whale trap (its serial); run: until.after=run (kept to the run's end)
+                  bool all=false,authority=false;std::string owner; };   // all: games=all (one trap in every game: trapsteer); owner: its owner option   // arena: a titan or whale trap (its serial); run: until.after=run (kept to the run's end)
     void cleanup(const Trap&,const std::string& what);
     unsigned remoteStage() const;
     std::vector<Trap> traps_;std::deque<std::pair<std::string,Trap>> spawns_;   // traps posted and not cleaned up; spawner lines awaiting their result

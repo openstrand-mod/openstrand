@@ -244,7 +244,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
         const unsigned own=runner_->stage();
 #endif
         if(jobaction::cleanup(d.action.kind,key)){Trap k{d.action.kind,d.trigger,d.remote?remoteStage():own,key};
-            k.run=d.action.options.get("until.after")=="run";k.all=d.action.options.get("games")=="all";k.owner=d.action.options.get("owner");
+            k.run=d.action.options.get("until.after")=="run";k.all=d.action.options.get("games")=="all";k.owner=d.action.options.get("owner");k.authority=k.all&&d.action.options.get("sync")=="authority";
 #ifdef MUTANT_JOB_TRAP_COPY_KEPT
             if(!d.remote)   // the mutant: a convoy member's copy is never cleaned up here
 #endif
@@ -293,6 +293,11 @@ void Glue::trapSync(const jobs::TrapSync& t){
     for(auto it=traps_.begin();it!=traps_.end();){
         if(it->kind!=jobs::ActionKind::Spawn||it->trigger!=t.trigger||!it->key){++it;continue;}
         if(t.despawn){
+#ifndef MUTANT_JOB_BEATEN_VANISHES
+            // sync=authority: the members' conditions come from their authorities (enemyhit.h), so this game's copies fall as
+            // theirs did and lie until their own group gives them back, like a trap beaten here.
+            if(it->authority&&t.cause==jobs::EventKind::TrapCleared){++it;continue;}
+#endif
             const char* why=t.cause==jobs::EventKind::TrapCleared?" (the convoy's: beaten in a member's game)"
                            :t.cause==jobs::EventKind::TrapDespawned?" (the convoy's: despawned in a member's game)"
                            :" (the convoy's: given back by its lifetime in a member's game)";

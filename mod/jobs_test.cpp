@@ -829,6 +829,19 @@ static void coopTraps(){
      CHECK(has(w.la,"Trap cleared.")==1&&has(w.lb,"Trap cleared (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==1);
      tick(w,140,0,&beat,&beat);tick(w,140,0,&beat,&beat);CHECK(has(w.la,"Trap cleared")==1&&has(w.lb,"Trap cleared")==1);   // once
      bool reported=false;for(auto& [e,at]:w.a.takeOwn())reported|=trapSync(e.kind);CHECK(!reported);}
+    // sync=authority: beaten in Ann's game, Bob's copies are left (their authorities' conditions put them down, they lie like
+    // a trap beaten here); a give-back still takes them.
+    {Two w;const auto mules=[&](Two& x){std::string why;x.a.selfName("Ann");x.b.selfName("Bob");
+        const auto t=replaceOnce(job("{\"games\":\"all\",\"sync\":\"authority\"}"),"\"kind\":\"titan\"","\"kind\":\"mule\"");
+        CHECK(x.a.load(t,"coop",f,&why)&&x.b.load(t,"coop",f,&why));};
+     auto keyOf=[](const std::vector<std::string>& v){for(auto& l:v)if(l.rfind("spawn mule",0)==0)return l.substr(l.find(" tag ")+5,l.find(' ',l.find(" tag ")+5)-l.find(" tag ")-5);return std::string();};
+     mules(w);start(w);const std::string kb=keyOf(w.pb);CHECK(!kb.empty());
+     Sample::SpawnSeen beat;beat.cleared=true;
+     tick(w,140,0,&beat,nullptr);tick(w,140,0);tick(w,140,0);
+     CHECK(has(w.lb,"Trap cleared (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==0);
+     Two g;mules(g);start(g);const std::string kg=keyOf(g.pb);
+     Sample::SpawnSeen gone;gone.gone=true;tick(g,140,0,&gone,nullptr);tick(g,140,0);tick(g,140,0);
+     CHECK(has(g.pb,"despawn tag "+kg)==1);}
     {Two w;run(w,"{\"games\":\"all\"}");start(w);const std::string kb=key(w.pb);
      Sample::SpawnSeen gone;gone.gone=true;tick(w,140,0,&gone,nullptr);tick(w,140,0);tick(w,140,0);
      CHECK(has(w.pb,"despawn tag "+kb)==1&&has(w.lb,"Trap cleared")==0);}                    // given back in Ann's game: Bob's too

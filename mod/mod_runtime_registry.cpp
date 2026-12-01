@@ -382,7 +382,8 @@ namespace mod_runtime {
 #endif
         std::vector<ts::Member> mine;std::set<uint64_t> authKeys;std::vector<mod::authority::Sam> sams;bool samsRead=false;
         for(const auto& [key,g]:spawnReg.groups()){
-            if(g.state!=mod::spawnreg::State::Alive)continue;
+            const bool lying=syncAuthority(g)&&bodiesKept(g,now);   // beaten, its bodies still in the world: every game goes on showing them as the authority's lie
+            if(g.state!=mod::spawnreg::State::Alive&&!lying)continue;
             auto t=trapSteerByOwner.find(g.p.owner);if(t==trapSteerByOwner.end())continue;
             const auto places=memberPlaces(key,g,snap);
             const bool owned=t->second.owner==config.playerId;
@@ -394,7 +395,7 @@ namespace mod_runtime {
                     trapAuth.track(*mk,t->second.owner,now,ts::trapOf(*mk));authKeys.insert(*mk);
                     std::optional<mod::authority::Vec3> place;
                     if(trapAuth.mine(*mk,config.playerId))place=places[i].second;else if(const auto w=trapMirror.where(*mk,now))place=w->at;
-                    const auto why=trapAuth.decide(*mk,place,sams,config.playerId,now);
+                    const auto why=lying?mod::authority::Why::None:trapAuth.decide(*mk,place,sams,config.playerId,now);
                     if(why!=mod::authority::Why::None)note(("AUTHORITY group "+std::to_string(key)+" "+g.p.kind+" member "+std::to_string(i)+": this game takes it ("
                         +mod::authority::name(why)+", epoch "+std::to_string(trapAuth.find(*mk)->epoch)+authorityScores(*mk,sams,now)+")\n").c_str());
                     trapMirror.member(*mk,trapAuth.of(*mk));
@@ -703,7 +704,7 @@ namespace mod_runtime {
         // Whose is each member: this game's awake copies are said, the others are puppets.
         std::set<uint64_t> mineKeys,puppetKeys;hitActors.clear();
         for(const auto& [key,g]:spawnReg.groups()){
-            if(g.state!=mod::spawnreg::State::Alive||!syncAuthority(g))continue;
+            if((g.state!=mod::spawnreg::State::Alive&&!bodiesKept(g,now))||!syncAuthority(g))continue;
             auto ws=walkers.find(key);if(ws==walkers.end())continue;
             for(size_t i=0;i<ws->second.size();++i){const auto& w=ws->second[i];if(!w.actor)continue;
                 const auto mk=trapMemberKey(key,i);if(!mk||!trapAuth.find(*mk))continue;
