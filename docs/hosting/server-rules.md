@@ -152,7 +152,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`story_take_cases`**: Story cargo. `players` uses each player's
   own setting; `keep` keeps all carried cases when taking an order; `share` removes fresh duplicates already held
   by another player, with journal recovery at the taker's place.
-- **`story_finish`**: In development. `players` uses each player's own finish style; `each` keeps independent
+- **`story_finish`**: `players` uses each player's own finish style; `each` keeps independent
   finishing; `together` waits for everyone with that order under way at their own destinations, then makes missing
   cases there for each player to hand in. Alone, or after the others leave, each player can finish independently.
   The game's own confirm remains available, including an early Min 1 finish. With `host` cases behave as with `each`;
@@ -173,7 +173,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   lost answer keeps the last good one for up to 60 s, then `players` applies, as with an older server. Turning sharing off restores absent cases through the
   existing recovery journal. Each player still finishes their own story at the terminal
   ([shared story cases](../reference/features/group-orders.md#shared-story-cases)).
-- **`cutscene_skip`**: In development. How the players who are in the same cutscene skip it
+- **`cutscene_skip`**: How the players who are in the same cutscene skip it
   ([cutscene vote](../reference/features/cutscene-vote.md)). `players` uses each player's own setting (default in every
   preset); `each` makes everyone skip for himself, with no vote; `majority` skips for all when more than half of the
   players in the cutscene vote to skip; `all` needs every one of them; `host` lets the host decide (a majority decides
@@ -365,7 +365,7 @@ with `openstrand-server policy --data world.json --set spread=20`.
 
 ## Jobs
 
-[Jobs](../players/jobs.md) are Experimental. A server stores the jobs players publish (in the world file, under
+[Jobs](../players/jobs.md): a server stores the jobs players publish (in the world file, under
 `"jobs"`), referees their runs and keeps the boards. The settings are in [Presets and settings](#presets-and-settings).
 
 **What players need.** A player's game runs jobs in one of three cases:

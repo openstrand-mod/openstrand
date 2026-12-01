@@ -2,7 +2,7 @@
 
 How to make a job in the game with Strandbox, the in-game job editor: opening it, recording a line, placing points,
 areas, traps and triggers, setting rules, the dry run, and saving, copying and publishing. For players and testers.
-Strandbox is Experimental ([STATUS.md](../../STATUS.md#orders-races-and-jobs)). Playing jobs: [Jobs](jobs.md).
+Playing jobs: [Jobs](jobs.md).
 Engineering details: [Strandbox (reference)](../reference/features/strandbox.md).
 
 - [Requirements](#requirements)
@@ -25,7 +25,7 @@ Engineering details: [Strandbox (reference)](../reference/features/strandbox.md)
   - the launcher setting **Publish jobs from Strandbox on group servers (opt-in)** (below), which turns on jobs and
     Strandbox with its own key, **F6**;
   - test mode, which turns on the job runner, Strandbox and the debug menu (**F7**). In group play the server's rules
-    decide whether test mode is on; in solo and two-player games it is **Settings**, **Test mode (alpha)**.
+    decide whether test mode is on; in solo and two-player games it is **Settings**, **Test mode**.
 - **Publishing and opening a server's jobs:** the launcher setting **Publish jobs from Strandbox on group servers
   (opt-in)**, off by default (**Settings**). With it on, the launcher asks the group server for a job token before the
   game starts; the token lets your game publish jobs, open published jobs by id and report runs. The launcher never
@@ -167,7 +167,7 @@ A new trap or trigger fires once, for the first runner who sets it off (change t
   own spacing; for a BT area its radius). A ghost's encounter is its grab: it ends once you are free. Hands must be placed inside a BT area: the game's own hands come once one of
   the area's gazers is hunting (it brings the nearest to the point, waiting up to a minute for one), and outside a BT
   area they are refused. Kinds the mod cannot place yet are listed with "not available" and why. A
-  job with a spawn trap is saved in job format 2. Experimental: spawn traps ran in the game; see [STATUS.md](../../STATUS.md#spawn-registry).
+  job with a spawn trap is saved in job format 2.
 - **Arena (a Boss Battle replay):** the temporary fallback for a boss: the porter goes to the private room, fights the
   replay's boss and comes back. The picker names the replays; one not yet verified as a job is listed with "not
   available" and why. An arena runs only where the game's config allows `job_arena_fallback` and the server's
@@ -187,7 +187,6 @@ A new trap or trigger fires once, for the first runner who sets it off (change t
   `owner` (with all: whose game the others' copies follow, who set it off or
   the host). Every other option is saved with the job and Strandbox says
   "not built yet": such a trap is refused when it fires, with that reason. A job with options is saved in job format 3.
-  Experimental: trap options ran in the game; see [STATUS.md](../../STATUS.md#trap-options).
 
 **Triggers** (page Triggers):
 

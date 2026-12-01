@@ -130,9 +130,9 @@ static std::string routeKey(const Session& s){
 }
 // Strandbox's own key (F6) beside the publishing opt-in: the player opens the editor without test mode or the debug
 // menu (docs/players/strandbox.md).
-[[maybe_unused]] static std::string strandboxKey(){   // unused in the mutants that write no group config
+[[maybe_unused]] static std::string strandboxKey(const Session& s){   // unused in the mutants that write no group config
 #ifndef MUTANT_JOB_STRANDBOX_KEY_UNWRITTEN
-    return ",\"strandbox_key\":"+std::to_string(mod::StrandboxKey);
+    return strandboxKeyConfig(s);   // F6 unless the player chose another key, or none (F7 only)
 #else
     return {};
 #endif
@@ -246,9 +246,9 @@ std::string config(const Session& s) {
 #endif
             +groupFeaturesConfig(s)+groupChoicesConfig(s)+routeKey(s)+jobs::configKeys(s)
 #ifndef MUTANT_JOB_TOKEN_OPTIN
-            +(s.publishJobs&&!s.jobToken.empty()?",\"jobs\":true,\"strandbox\":true"+strandboxKey()+",\"job_token\":\""+s.jobToken+"\"":std::string())
+            +(s.publishJobs&&!s.jobToken.empty()?",\"jobs\":true,\"strandbox\":true"+strandboxKey(s)+",\"job_token\":\""+s.jobToken+"\"":std::string())
 #else
-            +(s.jobToken.empty()?std::string():",\"jobs\":true,\"strandbox\":true"+strandboxKey()+",\"job_token\":\""+s.jobToken+"\"")
+            +(s.jobToken.empty()?std::string():",\"jobs\":true,\"strandbox\":true"+strandboxKey(s)+",\"job_token\":\""+s.jobToken+"\"")
 #endif
 #ifndef MUTANT_GROUP_TEST_OWN
             +(s.serverFreeBuild?",\"free_build\":true":"")

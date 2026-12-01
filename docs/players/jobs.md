@@ -1,7 +1,7 @@
 # Jobs
 
 How to play a job: turning jobs on, loading a job, convoys and races, the countdown, checkpoints, rules, traps and
-results. For players and testers. Jobs are Experimental ([STATUS.md](../../STATUS.md#orders-races-and-jobs)). To make
+results. For players and testers. To make
 a job, see [Strandbox](strandbox.md); the job format and the server's referee are described in
 [Jobs (reference)](../reference/features/jobs.md).
 
@@ -36,7 +36,7 @@ starts the game's own content for story jobs.
 The job runner is off by default. It is on when one of these applies:
 
 - **Queue for next launch:** the Jobs tab loads the selected job on the next group launch, with a run-only job token.
-- **Test mode:** the server's rules turn test mode on (group play), or **Settings**, **Test mode (alpha)** is on (solo
+- **Test mode:** the server's rules turn test mode on (group play), or **Settings**, **Test mode** is on (solo
   and two-player games). Test mode also turns on the debug menu (**F7**) and Strandbox.
 - **Publish jobs from Strandbox on group servers (opt-in):** a launcher setting, off by default. When it is on, the
   launcher asks the group server for a **job token** before the game starts and turns on jobs and Strandbox, with
@@ -163,7 +163,7 @@ place ([Traps in a convoy](#traps-in-a-convoy)).
 |---|---|---|
 | Catcher boss trap (any catcher, octopus or quad) | A BT catcher fight starts at the trap's place | Only inside a BT area loaded in your game |
 | MULE trap (1 to 8 MULEs) | New MULEs come through the game's reinforcement request | Near a MULE patrol path loaded in your game |
-| Titan or whale boss trap (In development) | The boss's arena is loaded around you before you reach the trap, then the titan or the whale comes at the trap's place | Anywhere in the open world, with `job_arena_bosses` (on in test mode) |
+| Titan or whale boss trap | The boss's arena is loaded around you before you reach the trap, then the titan or the whale comes at the trap's place | Anywhere in the open world, with `job_arena_bosses` (on in test mode) |
 
 - A trap that cannot start says why in the info log (`The trap did not start: ... NAME goes on.`) and the run goes on.
   A catcher that is not fighting within 30 s is reported as `The trap's catcher never came.`
@@ -174,10 +174,7 @@ place ([Traps in a convoy](#traps-in-a-convoy)).
   without a win and the run goes on; if it kills you, the run fails. When the trap's stage or the run ends, after a
   Game Over, or when you abandon the job, the mod sends the boss away and gives the arena back. In a convoy only the
   member who set it off has the fight: the others are told, and nobody can join it as a visitor.
-- Titan and whale traps are In development: the arena load and the fight ran live with the lab commands, the job
-  wiring has not run in the game yet.
-- A titan and a whale trap may run at the same time (one of each boss); each boss is beaten by its own fight. This
-  has not run in the game yet.
+- A titan and a whale trap may run at the same time (one of each boss); each boss is beaten by its own fight.
 - BT traps and boss traps with Higgs or Cliff are Planned: the job runner refuses these kinds.
 - The server limits traps by its `job_actions` rule: boss traps need `boss` (presets Friends and Solo), MULE traps
   `enemies` (every preset). A job above the server's limit is refused when published and when a run starts
@@ -221,7 +218,7 @@ run and answers with a verdict, shown in the info log and the caption:
 
 ## Hostile races
 
-Hostile mode is Experimental. Queuing a job in **hostile** mode in the launcher's **Jobs** tab enables `hostile`
+Queuing a job in **hostile** mode in the launcher's **Jobs** tab enables `hostile`
 (off by default) for that group launch. The server must also enable its `hostile` rule, and the job must list that
 mode. Start the job together. For a job loaded by command instead, enable `hostile` in the mod config, only when
 you want contact with rivals, and load the job in hostile mode.

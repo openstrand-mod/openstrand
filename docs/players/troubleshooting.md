@@ -65,4 +65,4 @@ The first start after the rename from Death Stranding Co-op moves `%LOCALAPPDATA
 Overlays, capture tools and antivirus software that inject DLLs into `ds.exe` are recorded in the proxy's audit log
 and held to OpenStrand's file and network limits. They no longer close the game, though an overlay
 may not work fully. The hooks of Medal, OBS and Streamlabs game capture, and RivaTuner (MSI Afterburner) are allowed by name in
-their install folders; they have not been tried in the game yet. If the game misbehaves with one running, test without it and mention it in your bug report.
+their install folders. If the game misbehaves with one running, test without it and mention it in your bug report.

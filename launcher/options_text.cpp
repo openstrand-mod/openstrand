@@ -117,17 +117,17 @@ const std::vector<Option> base{
     {"VoiceOutput","voice_output","Playback device","The speakers or headset the other players' voices play on.",W::NextGame,H::Me,S::InDevelopment},
     {"Protocol","","Open invite links here","Makes links that start with openstrand:// open in this launcher, for your Windows user only.",W::Click,H::Me,S::Plain},
     // ---- Group settings (new)
-    {"StoryCases","share_story_cases","Split story cargo","Friends' shares wait at your destination. Hand them in yourself to finish the story order. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
-    {"StoryTake","story_take_cases","Cases when you take an order","Take a story order a friend carries: get its cases too, or leave theirs out. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
-    {"StoryEarly","story_early_finish","Finish a story order early","Hand in a story order with cases missing: as the game allows, when friends with the order agree (hold F10), or only with every case. The host may have set this for the group.",W::NextGame,H::Group,S::Plain},
-    {"StoryFinish","story_finish","Finish story orders","Finish alone, meet at your destinations, or let the story host hand in and offer their save at your next start. Present saves are kept. The server may decide.",W::NextGame,H::Group,S::Plain},
-    {"StoryLast","story_last_case","Last case","Wait for friends' hand-ins, or get missing cases when you reach the destination. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
-    {"StoryDelivered","story_delivered_cargo","Cases others delivered","Whether a case a friend handed in leaves your load and waits at the destination, or stays with you. The host may have set this for the group.",W::NextGame,H::Group,S::Experimental},
-    {"CutsceneSkip","cutscene_skip","Skipping cutscenes","Players in a cutscene can vote to skip it. Hold F10 for 3 seconds to skip alone. The host may have set this.",W::NextGame,H::Group,S::Experimental},
-    {"CutsceneVote","cutscene_vote_seconds","Waiting for votes","How many seconds, from 10 to 120, you wait for the others to vote to skip a cutscene before you can skip it alone.",W::NextGame,H::Group,S::InDevelopment},
-    {"CutsceneWindow","cutscene_window_seconds","Players in a cutscene together","How many seconds apart, from 10 to 600, players can enter the same cutscene and still count as one group for the vote. Needs a group server.",W::NextGame,H::Group,S::Experimental},
+    {"StoryCases","share_story_cases","Split story cargo","Friends with the same story order under way share out its cases. A friend's hand-in waits at your destination for you to hand in. The choices below need this on. The host may have set this.",W::NextGame,H::Group,S::Experimental},
+    {"StoryTake","story_take_cases","Cases when you take an order","Taking a story order friends already carry cases for: keep all its cases, or leave out the ones a friend carries. Needs Split story cargo. The host may have set this.",W::NextGame,H::Group,S::Experimental},
+    {"StoryDelivered","story_delivered_cargo","Cases others delivered","A friend hands in a case you also carry: it is taken from your load, or you keep it. Needs Split story cargo. The host may have set this.",W::NextGame,H::Group,S::Experimental},
+    {"StoryLast","story_last_case","Last case","The last case while a friend still carries it: wait for their hand-in, or have it made at your destination. Needs Split story cargo. The host may have set this.",W::NextGame,H::Group,S::Experimental},
+    {"StoryFinish","story_finish","Finish story orders","Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (present saves are kept). Needs Split story cargo. The host may have set this.",W::NextGame,H::Group,S::Plain},
+    {"StoryEarly","story_early_finish","Finishing early","Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. Needs Split story cargo. The host may have set this.",W::NextGame,H::Group,S::Plain},
+    {"CutsceneSkip","cutscene_skip","Skipping cutscenes","Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this.",W::NextGame,H::Group,S::Experimental},
+    {"CutsceneVote","cutscene_vote_seconds","Waiting for votes","How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone. Does nothing while everyone skips alone.",W::NextGame,H::Group,S::InDevelopment},
+    {"CutsceneWindow","cutscene_window_seconds","Players in a cutscene together","How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together. Does nothing while everyone skips alone.",W::NextGame,H::Group,S::Experimental},
     {"QuickChatBox","quick_chat","Quick chat wheel","Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server.",W::NextGame,H::Me,S::InDevelopment},
-    {"Spectate","spectate","Watch other players' deliveries","Lets you watch a player near you make a delivery, through their view.",W::NextGame,H::Me,S::Experimental},
+    {"Spectate","spectate","Watch other players' deliveries","Watch a player near you make a delivery through their view, from the player list (hold O). Needs Player list and other players shown.",W::NextGame,H::Me,S::Experimental},
     {"StoryBosses","group_bosses","Story bosses together","Players near each other fight a story boss together, with one health bar for all of them.",W::NextGame,H::Group,S::Experimental},
     {"FightsHost","host_fights","Offer my fights","A fight with catchers in your game is offered to the players near you, who may join as visitors.",W::NextGame,H::Group,S::Experimental},
     {"FightsJoin","join_fights","Join offered fights","Your game joins a fight that a player near you offers, as a visitor.",W::NextGame,H::Group,S::Experimental},
@@ -137,13 +137,13 @@ const std::vector<Option> base{
     // ---- Group settings: the built features that had no control (owner, 2026-12-01: every built option is shown; only
     // an unfinished feature is labelled, and the label says what is missing)
     {"GroupPullFree","group_pull_free","Help a caught player struggle free","Press N next to a player caught by a BT to help him struggle free, or to give blood to one who is down. Needs other players shown.",W::NextGame,H::Group,S::Experimental},
-    {"GroupCarry","group_carry","Carry a player who is down","Press H next to a player who is down or caught to carry him, and again to set him down. Needs other players shown. H also hands over cargo.",W::NextGame,H::Group,S::Experimental},
-    {"GroupLoad","group_load","Load cargo onto a friend's vehicle","Press H next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs cargo hand-over (New group-play features in Settings) and other players shown.",W::NextGame,H::Group,S::Experimental},
+    {"GroupCarry","group_carry","Carry a player who is down","Press H next to a player who is down or caught to carry him, and again to set him down. Needs other players shown. H is also the default key for handing over cargo.",W::NextGame,H::Group,S::Experimental},
+    {"GroupLoad","group_load","Load cargo onto a friend's vehicle","Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs cargo hand-over (New group-play features in Settings) and other players shown.",W::NextGame,H::Group,S::Experimental},
     {"GestureBox","gestures","Gestures","Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only.",W::NextGame,H::Me,S::Experimental},
     {"GroupRoster","group_roster","Player list","Hold O to list the players on the server with distance and state. [ and ] mark one and show where he is; the camera does not follow him. Needs other players shown.",W::NextGame,H::Me,S::Experimental},
     {"GroupScan","group_scan","Share Odradek scans","When you scan, the players near you are told what it found, as a message and marks. Needs other players shown.",W::NextGame,H::Group,S::Unfinished,"the game's own scan reveal is not shown for another player's scan"},
     {"GroupMarkers","group_markers","Share map pins","The pins you put on your map show on the other players' maps with your name, and theirs on yours. The server's map rule must allow it.",W::NextGame,H::Group,S::Experimental},
-    {"OthersDeath","others_death_pose","Death animation of others","Another player who dies is shown collapsing and lying where he fell, instead of standing. Needs other players shown.",W::NextGame,H::Me,S::Experimental},
+    {"OthersDeath","others_death_pose","Death animation of others","Another player who dies is shown collapsing and lying where he fell, instead of standing. Needs other players shown.",W::NextGame,H::Me,S::Unfinished,"the last real game showed nothing when a player died; the fix has not run in a game since"},
     {"RiderPose","rider_pose","Seated riders","A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it. Needs other players shown.",W::NextGame,H::Me,S::Experimental},
     {"VehiclePush","vehicle_push","Solid vehicles","Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs. Needs other players shown.",W::NextGame,H::Me,S::Experimental},
     {"ParkedVehicles","parked_vehicles","Vehicles left for the others","A truck or bike you leave for 3 seconds is offered to the other players. The first to get in takes it. The server's cargo rule must allow it.",W::NextGame,H::Group,S::Experimental},
@@ -155,9 +155,11 @@ const std::vector<Option> base{
     {"GroupReplays","group_replays","Boss Battle replays together","A Boss Battle replay you start also starts in the private room of players who chose this, with one boss life for all. Needs a group server that shares enemies.",W::NextGame,H::Group,S::Experimental},
     {"BossReplays","group_boss_replays","Story boss on demand","Fight a whale or titan Boss Battle replay together as a story boss, without the story save. Needs Story bosses together.",W::NextGame,H::Group,S::Experimental},
     {"FightHandoff","fight_handoff","Fights carry on when a player leaves","When the player who offered a fight leaves, another player in it takes it over. Needs Offer my fights or Join offered fights.",W::NextGame,H::Group,S::Experimental},
-    {"RouteKey","route_record_key","Key to record a route","The key that records a route in the game and starts a challenge at its start. K is the default. F2, J and F9 cannot be used, and a key the mod already uses is warned about.",W::NextGame,H::Me,S::Plain},
+    {"RouteKey","route_record_key","Key to record a route","The key that records a route in the game and starts a challenge at its start. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about.",W::NextGame,H::Me,S::Plain},
     {"BoardKey","job_board_key","Key for the job board","A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox.",W::NextGame,H::Me,S::Plain},
+    {"HandoverKey","handover_key","Key to hand cargo over","The key that hands your cargo to the player next to you, takes what he offers and loads cargo onto a friend's vehicle. H is the default. J, F9 and the route key cannot be used. Needs New group-play features in Settings.",W::NextGame,H::Me,S::Plain},
     {"HostileKey","hostile_key","Key to shove in a hostile race","A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile.",W::NextGame,H::Me,S::Plain},
+    {"StrandboxKey","strandbox_key","Key for Strandbox","A key that opens Strandbox, the job editor, in the game, besides the menu on F7. F6 is the default. Off keeps F7 only. Needs Publish jobs from Strandbox in Settings.",W::NextGame,H::Me,S::Plain},
     // ---- About
     {"Guide","","Quick guide","Opens the short guide to the launcher. F1 does the same.",W::Click,H::Me,S::Plain},
     {"Home","","Project and issue tracker","Opens the OpenStrand page in your browser, where you can report a problem.",W::Click,H::Me,S::Plain},
@@ -204,6 +206,15 @@ const std::vector<Option>& table(){
 #endif
 #ifdef MUTANT_OPTIONS_TRIED_WORDS
             if(!std::strcmp(o.control,"Spectate"))o.what="Lets you watch a player near you make a delivery. Not yet tried in a real game.";
+#endif
+#ifdef MUTANT_OPTIONS_DEATH_PLAIN
+            if(!std::strcmp(o.control,"OthersDeath")){o.status=Status::Plain;o.missing="";}
+#endif
+#ifdef MUTANT_OPTIONS_STORY_NEEDS
+            if(!std::strcmp(o.control,"StoryTake"))o.what="Taking a story order friends already carry cases for: keep all its cases, or leave out the ones a friend carries. The host may have set this.";
+#endif
+#ifdef MUTANT_OPTIONS_HANDOVER_DEFAULT
+            if(!std::strcmp(o.control,"HandoverKey"))o.what="The key that hands your cargo to the player next to you. Needs New group-play features in Settings.";
 #endif
 #ifdef MUTANT_OPTIONS_GROUP_LOAD_NEEDS
             if(!std::strcmp(o.control,"GroupLoad"))o.what="Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.";

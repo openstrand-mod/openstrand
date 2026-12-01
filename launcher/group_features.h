@@ -28,14 +28,15 @@ struct GroupChoices {
          parkedVehicles=false,groupVoidouts=false,groupReplays=false,groupBossReplays=false,groupFootpaths=false,groupWear=false,
          groupZiplines=false,groupBoard=false,groupPullFree=false,groupScan=false,groupRoster=false,groupCarry=false,fightHandoff=false;
     // Key choices (virtual-key codes): route_record_key (K by default, never off here: the group's race start needs it),
-    // job_board_key and hostile_key (0: off, the mod's default).
-    unsigned routeKey=0x4b,jobBoardKey=0,hostileKey=0;
+    // job_board_key and hostile_key (0: off, the mod's default), handover_key (H by default, never off: the mod needs a key)
+    // and strandbox_key (F6 by default; 0: Strandbox only from the F7 menu).
+    unsigned routeKey=0x4b,jobBoardKey=0,hostileKey=0,handoverKey=0x48,strandboxKey=0x75;
     unsigned cutsceneWindow=120;              // cutscene_window_seconds, 10..600: players who enter a cutscene this close together vote together
 };
 // One of the features above: its launcher.ini key (also its key in the mod's configuration) and its field.
 struct Extra {const char* key;bool GroupChoices::*field;};
 const std::vector<Extra>& extras();
-// The keys a player may choose for the three key choices: letters, a few function keys and the editing keys. Never a
+// The keys a player may choose for the five key choices: letters, a few function keys and the editing keys. Never a
 // mouse button, a modifier or Esc, which the mod does not read as a key press.
 struct KeyOption {unsigned vk;const char* name;const char* label;};
 const std::vector<KeyOption>& keyOptions();
@@ -45,8 +46,20 @@ std::string keyName(unsigned vk);                                // the name par
 // choice's own default, which is not a conflict.
 std::string keyUse(unsigned vk,unsigned own);
 // The route key is written only when the mod would accept it beside its other keys: not F2 (the bug mark), J (riding
-// along), F9 (the catch-up key) and, when cargo hand-over is on, H.
-bool routeKeyUsable(unsigned vk,bool handover);
+// along), F9 (the catch-up key) and, when cargo hand-over is on, its key (`handoverKey`; 0: hand-over is off).
+bool routeKeyUsable(unsigned vk,unsigned handoverKey);
+// The hand-over key is written only when the mod would accept it: not J (riding along), F9 (the catch-up key), a key the
+// mod or the game reserves (the mod's own refusal list), the key of test mode's material crates while test mode is on, and
+// not the route key the mod will get (`routeKey`).
+bool handoverKeyUsable(unsigned vk,unsigned routeKey,bool testMode);
+// The keys the mod will get for a group session after those checks: hand-over is judged by its own rules, the route key
+// by the hand-over key, and a hand-over key equal to the route key goes back to H. `handover` is 0 when hand-over is off.
+struct SessionKeys {unsigned route=0x4b,handover=0;};
+SessionKeys sessionKeys(const Session&);
+SessionKeys resolveKeys(const GroupChoices&,bool handoverOn,bool testMode);
+// The note under the key pickers (""): a key the mod will not take (the game then keeps the key's default), two choices on one
+// key, and a key the mod or the game already uses (both would react). Judged as if cargo hand-over were on.
+std::string keyNote(const GroupChoices&);
 inline constexpr unsigned BodyMetresMax=10000,CutsceneVoteMin=10,CutsceneVoteMax=120,CutsceneWindowMin=10,CutsceneWindowMax=600;
 // launcher.ini [launcher]: a value that is missing or not valid is the default.
 GroupChoices groupChoicesFromIni(const std::string& ini);
@@ -58,4 +71,6 @@ std::string routeKeyConfig(const Session&);
 // job_board_key and hostile_key, written only when the config built so far (`soFar`) has what they need: the job board key
 // needs jobs, the hostile key needs hostile mode.
 std::string keyChoicesConfig(const Session&,const std::string& soFar);
+// The chosen Strandbox key as a config key (",\"strandbox_key\":117"; 0 is F7 only); the caller writes it beside strandbox.
+std::string strandboxKeyConfig(const Session&);
 }

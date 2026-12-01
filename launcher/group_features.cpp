@@ -38,7 +38,7 @@ std::string groupFeaturesConfig(const Session& s) {
 #ifndef MUTANT_GROUP_NO_HANDOVER
             json+=",\"group_handover\":true";
 #ifndef MUTANT_GROUP_NO_HANDOVER_KEY
-            json+=",\"handover_key\":72";   // H, the mod's default; distinct from rescue N and passenger J
+            json+=",\"handover_key\":"+std::to_string(sessionKeys(s).handover);   // H unless chosen; distinct from rescue N, passenger J and the route key
 #endif
 #endif
         }
@@ -89,20 +89,69 @@ std::string keyUse(unsigned vk,unsigned own) {
     struct Use {unsigned vk;const char* what;};
     static const Use uses[]={
         {0x70,"the guide"},{0x71,"marking a bug"},{0x72,"the test-mode switches"},{0x75,"Strandbox"},{0x76,"the debug menu and the job board"},
-        {0x77,"a key the game itself uses"},{0x78,"the story catch-up of a two-player lobby"},{0x42,"pings"},{0x4c,"likes"},{0x50,"the server page"},{0x58,"quick chat"},
+        {0x77,"the game's own key bindings"},{0x78,"the story catch-up of a two-player lobby"},{0x42,"pings"},{0x4c,"likes"},{0x50,"the server page"},{0x58,"quick chat"},
         {0x59,"text chat"},{0x4e,"giving blood"},{0x48,"handing over, loading and carrying cargo"},{0x4f,"the player list"},{0x4a,"riding along"},
         {0x4b,"recording a route"},{0x55,"test mode's material crates"}};
     for(auto& u:uses)if(u.vk==vk)return u.what;
     return {};
 }
-bool routeKeyUsable(unsigned vk,bool handover) {
+bool routeKeyUsable(unsigned vk,unsigned handoverKey) {
     if(!vk||vk>0xfe)return false;
 #ifndef MUTANT_CHOICES_ROUTE_KEY_ANY
     if(vk==0x71||vk==0x4a||vk==0x78)return false;
-    return !(handover&&vk==0x48);
+    return !(handoverKey&&vk==handoverKey);
 #else
-    (void)handover;return true;
+    (void)handoverKey;return true;
 #endif
+}
+bool handoverKeyUsable(unsigned vk,unsigned routeKey,bool testMode) {
+    if(!vk||vk>0xfe)return false;
+#ifndef MUTANT_CHOICES_HANDOVER_KEY_ANY
+    if(vk==0x4a||vk==0x78||vk==routeKey||mod::testKeyRefused(vk))return false;   // J riding along, F9 catch-up, the route key, the mod's reserved keys
+    return !(testMode&&vk==mod::TestMaterialsKey);
+#else
+    (void)routeKey;(void)testMode;return true;
+#endif
+}
+SessionKeys resolveKeys(const GroupChoices& c,bool on,bool test) {
+    const GroupChoices dflt;
+    SessionKeys k;
+    // The hand-over key by its own rules first (H when the choice is not one), the route key beside it, then a hand-over key
+    // that is the route key goes back to H (the race start needs the route key).
+    unsigned hand=handoverKeyUsable(c.handoverKey,0,test)?c.handoverKey:dflt.handoverKey;
+    k.route=routeKeyUsable(c.routeKey,on?hand:0)?c.routeKey:dflt.routeKey;
+#ifndef MUTANT_CHOICES_KEYS_CLASH
+    if(on)k.handover=hand==k.route?dflt.handoverKey:hand;
+#else
+    if(on)k.handover=hand;
+#endif
+    return k;
+}
+SessionKeys sessionKeys(const Session& s) {
+    const bool on=s.group!=Group::None&&s.newGroupFeatures&&!s.noticeToken.empty()&&s.othersDrawn>0;   // group_handover, as groupFeaturesConfig writes it
+    return resolveKeys(s.choices,on,s.serverTestMode);
+}
+std::string keyNote(const GroupChoices& c) {
+    const GroupChoices dflt;
+    std::string note;
+    auto resolved=resolveKeys(c,true,false);
+    auto say=[&](const std::string& what,unsigned vk,const std::string& why,const char* kept){note+=what+": "+keyName(vk)+" "+why+"; "+kept+". ";};
+    if(resolved.route!=c.routeKey)say("Route key",c.routeKey,c.routeKey==c.handoverKey?"is also the hand-over key":"cannot be used","the game keeps K");
+    if(resolved.handover!=c.handoverKey)say("Hand-over key",c.handoverKey,c.handoverKey==c.routeKey?"is also the route key":"cannot be used","the game keeps H");
+    struct Pick {const char* what;unsigned vk,own;};
+    const Pick picks[]={{"Route key",resolved.route,dflt.routeKey},{"Hand-over key",resolved.handover,dflt.handoverKey},{"Strandbox key",c.strandboxKey,dflt.strandboxKey},
+                        {"Job board key",c.jobBoardKey,0},{"Shove key",c.hostileKey,0}};
+    for(size_t i=0;i<5;++i){
+        auto& a=picks[i];
+        if(!a.vk)continue;
+        const Pick* twin=nullptr;
+        for(size_t j=0;j<i&&!twin;++j)if(picks[j].vk==a.vk)twin=&picks[j];
+        if(twin){note+=std::string(a.what)+": "+keyName(a.vk)+" is also the "+twin->what+" (both would react). ";continue;}
+        auto use=keyUse(a.vk,a.own);
+        if(!use.empty())note+=std::string(a.what)+": "+keyName(a.vk)+" is also used for "+use+". ";
+    }
+    if(!note.empty()&&note.back()==' ')note.pop_back();
+    return note;
 }
 GroupChoices groupChoicesFromIni(const std::string& ini) {
     GroupChoices c;
@@ -128,6 +177,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     if(!window.empty()&&window.size()<=3&&window.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(window));if(n>=CutsceneWindowMin&&n<=CutsceneWindowMax)c.cutsceneWindow=n;}
     auto key=[&](const char* k,unsigned fallback,bool allowOff){auto v=strand::iniGet(ini,"launcher",k);auto n=parseKey(v,fallback);return n==0&&!allowOff?fallback:n;};
     c.routeKey=key("route_record_key",c.routeKey,false);c.jobBoardKey=key("job_board_key",c.jobBoardKey,true);c.hostileKey=key("hostile_key",c.hostileKey,true);
+    c.handoverKey=key("handover_key",c.handoverKey,false);c.strandboxKey=key("strandbox_key",c.strandboxKey,true);
     return c;
 }
 std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupChoices& c) {
@@ -141,6 +191,7 @@ std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupCho
     pairs.push_back({"story_early_finish",c.storyEarly});
     pairs.push_back({"cutscene_window_seconds",std::to_string(c.cutsceneWindow)});
     pairs.push_back({"route_record_key",keyName(c.routeKey)});pairs.push_back({"job_board_key",keyName(c.jobBoardKey)});pairs.push_back({"hostile_key",keyName(c.hostileKey)});
+    pairs.push_back({"handover_key",keyName(c.handoverKey)});pairs.push_back({"strandbox_key",keyName(c.strandboxKey)});
     return pairs;
 }
 std::string groupChoicesConfig(const Session& s) {
@@ -231,13 +282,15 @@ std::string groupChoicesConfig(const Session& s) {
 }
 std::string routeKeyConfig(const Session& s) {
     const GroupChoices dflt;
-    const auto& c=s.choices;
-    const bool handover=s.group!=Group::None&&s.newGroupFeatures&&!s.noticeToken.empty()&&s.othersDrawn>0;
 #ifdef MUTANT_CHOICES_ROUTE_KEY_DROPPED
     return {};
 #endif
-    if(c.routeKey==dflt.routeKey||!routeKeyUsable(c.routeKey,handover))return {};
-    return ",\"route_record_key\":"+std::to_string(c.routeKey);
+    if(s.group==Group::None){   // a two-player session: no hand-over, the choice itself is judged
+        return s.choices.routeKey==dflt.routeKey||!routeKeyUsable(s.choices.routeKey,0)?std::string():",\"route_record_key\":"+std::to_string(s.choices.routeKey);
+    }
+    auto route=sessionKeys(s).route;
+    if(route==dflt.routeKey)return {};
+    return ",\"route_record_key\":"+std::to_string(route);
 }
 std::string keyChoicesConfig(const Session& s,const std::string& soFar) {
     if(s.group==Group::None)return {};
@@ -255,5 +308,13 @@ std::string keyChoicesConfig(const Session& s,const std::string& soFar) {
     if(c.hostileKey)json+=",\"hostile_key\":"+std::to_string(c.hostileKey);
 #endif
     return json;
+}
+std::string strandboxKeyConfig(const Session& s) {
+#ifndef MUTANT_CHOICES_STRANDBOX_KEY_DROPPED
+    const auto k=s.choices.strandboxKey;
+    return ",\"strandbox_key\":"+std::to_string(k<=0xfe?k:mod::StrandboxKey);
+#else
+    (void)s;return ",\"strandbox_key\":"+std::to_string(mod::StrandboxKey);
+#endif
 }
 }
