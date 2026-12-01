@@ -76,6 +76,16 @@ void wire(){
     // a record far beyond the ranges is clamped into a valid hit
     MuleHit big=fist();big.life=9e9f;big.conscious=9e9f;auto bh=toHit(big,1);CHECK(bh.life==AmountMax&&bh.stamina==AmountMax&&enemyhit::valid(bh));
 }
+void received(){
+    // what a sender puts in a hit comes back whole on the authority: the life amount too (it is not in the native part)
+    const MuleHit sent=fist();const auto hit=toHit(sent,0x77);
+    const MuleHit got=fromHit(hit);
+    CHECK(got.life==sent.life&&got.conscious==sent.conscious&&got.attackId==sent.attackId&&got.joint==sent.joint&&valid(got,0));
+    CHECK(fromNative(hit.native).life==0);   // the native part alone has none
+    MuleHit big=sent;big.life=AmountMax;CHECK(fromHit(toHit(big,1)).life==AmountMax);
+    enemyhit::Hit bad=hit;bad.life=-3;CHECK(!valid(fromHit(bad),0));   // a wire amount out of range does not validate
+    bad.life=float(AmountMax)*2;CHECK(!valid(fromHit(bad),0));
+}
 void attribution(){
     CHECK(attribute(0x1234,0x1234)==Who::Local&&attribute(0x1235,0x1234)==Who::Other&&attribute(NoSource,0x1234)==Who::Unknown);
     CHECK(attribute(0x1234,0xffffffffu)==Who::Unknown&&attribute(0x1234,NoSource)==Who::Unknown);
@@ -122,13 +132,15 @@ void ringing(){
     for(uint32_t i=0;i<10;++i)r.push(cap(i));
     CHECK(r.drain(out)==10&&out.size()==10&&r.dropped()==0);for(uint32_t i=0;i<10;++i)CHECK(out[i].hit.eventId==i&&out[i].entity==0x9000+i);
     CHECK(r.drain(out)==0);
-    // overflow: the newest 64 are kept, the oldest are counted as dropped
+    // overflow: the oldest 64 are kept, what does not fit is counted as dropped
     out.clear();for(uint32_t i=0;i<100;++i)r.push(cap(1000+i));
-    CHECK(r.drain(out)==Ring::Size&&r.dropped()==36&&out.front().hit.eventId==1036&&out.back().hit.eventId==1099);
+    CHECK(r.drain(out)==Ring::Size&&r.dropped()==36&&out.front().hit.eventId==1000&&out.back().hit.eventId==1063&&r.pushed()==10+Ring::Size);
     out.clear();
-    for(uint32_t i=0;i<Ring::Size;++i)r.push(cap(2000+i));
+    for(uint32_t i=0;i<Ring::Size;++i)r.push(cap(2000+i));   // drained: the slots are free again, over several laps
     CHECK(r.drain(out)==Ring::Size&&r.dropped()==36&&out.front().hit.eventId==2000);   // exactly full: nothing lost
-    // several producers and a consumer: every record that arrives is whole, order is kept per producer, and nothing is lost unaccounted
+    for(int lap=0;lap<5;++lap){out.clear();for(uint32_t i=0;i<Ring::Size/2;++i)r.push(cap(3000+i));CHECK(r.drain(out)==Ring::Size/2&&out.back().hit.eventId==3000+Ring::Size/2-1);}
+    // several producers and a consumer: every record that arrives is whole (each slot is owned by one writer at a time), order is
+    // kept per producer, and every push is either taken or counted as dropped
     Ring q;std::atomic<bool> go{false};constexpr uint32_t PerThread=20000;constexpr int Threads=4;std::atomic<int> done{0};
     std::vector<std::thread> ts;
     for(int t=0;t<Threads;++t)ts.emplace_back([&,t]{while(!go.load()){}for(uint32_t i=0;i<PerThread;++i){Captured c=cap(0);c.hit.eventId=uint32_t(t)<<24|i;c.hit.joint=int32_t(i);c.entity=uint64_t(t)<<32|i;c.atMs=i^0x5a5a5a5au;q.push(c);}++done;});
@@ -138,7 +150,27 @@ void ringing(){
     while(done<Threads){std::vector<Captured> b;got+=q.drain(b);for(const auto& c:b){const uint32_t t=c.hit.eventId>>24,i=c.hit.eventId&0xffffff;if(t<unsigned(Threads)){if(any[t]&&i<=last[t])order=false;last[t]=i;any[t]=true;}}seen=b;check();}
     for(auto& t:ts)t.join();
     {std::vector<Captured> b;got+=q.drain(b);seen=b;check();}
-    CHECK(torn==0&&order&&got+q.dropped()==uint64_t(Threads)*PerThread&&q.pushed()==uint64_t(Threads)*PerThread&&got>0);
+    CHECK(torn==0&&order&&got==q.pushed()&&got+q.dropped()==uint64_t(Threads)*PerThread&&got>0);
+    // a slow consumer: the producers fill the queue, nothing is overwritten while it is unread
+    Ring slow;std::vector<std::thread> ps;for(int t=0;t<Threads;++t)ps.emplace_back([&,t]{for(uint32_t i=0;i<1000;++i){Captured c=cap(0);c.hit.eventId=uint32_t(t)<<24|i;c.entity=uint64_t(t)<<32|i;slow.push(c);}});
+    for(auto& t:ps)t.join();
+    std::vector<Captured> all;slow.drain(all);bool whole=all.size()==Ring::Size&&slow.dropped()==4000-Ring::Size;
+    for(const auto& c:all)whole=whole&&c.entity==(uint64_t(c.hit.eventId>>24)<<32|(c.hit.eventId&0xffffff));
+    CHECK(whole);
+}
+// Watch and Allow: one entity's role or deadline is never read with another's, though the slot is reused at full speed.
+size_t slotOf(uint64_t e){return size_t((e>>4)*0x9e3779b97f4a7c15ULL>>54)%Watch::Size;}
+void pairs(){
+    uint64_t e1=0x10000,e2=0x20000;while(slotOf(e2)!=slotOf(e1))e2+=0x10;   // two entities that start at the same slot
+    Watch w;std::atomic<bool> stop{false};std::atomic<int> bad{0};
+    std::thread reader([&]{while(!stop.load()){if(w.role(e1)==Role::Mine||w.role(e2)==Role::Puppet)++bad;}});
+    for(int i=0;i<3000&&!bad;++i){w.set({{e1,Role::Puppet}});w.set({{e2,Role::Mine}});}
+    stop=true;reader.join();CHECK(bad==0);
+    // the deadlines: E1's is always past, E2's always ahead of the time the reader uses, in the same slot
+    Allow a;std::atomic<uint32_t> now{1000000};std::atomic<bool> halt{false};std::atomic<int> wrong{0};
+    std::thread rd([&]{while(!halt.load()){if(a.allowed(0x111000,now.load()))++wrong;}});
+    for(int i=0;i<3000&&!wrong;++i){const uint32_t t=now.load()+1000;now=t;a.grant(0x111000,1,t);a.grant(0x222000,t+500,t);}
+    halt=true;rd.join();CHECK(wrong==0);
 }
 // What the wraps do with the game's calls.
 constexpr uint32_t Porter=0x1234,Now=100000;
@@ -202,7 +234,7 @@ void pins(){
 }
 }
 int main(){
-    layout();validation();classes();wire();attribution();watching();allowing();ringing();gating();pins();
+    layout();validation();classes();wire();received();attribution();watching();allowing();ringing();pairs();gating();pins();
     if(failures){std::fprintf(stderr,"mulehit test: %d failure(s)\n",failures);return 1;}
     std::puts("mulehit: all checks passed");return 0;
 }

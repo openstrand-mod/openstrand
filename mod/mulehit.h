@@ -53,6 +53,8 @@ inline bool replayable(uint16_t attackId){return classify(attackId)==Class::Repl
 // ---- Wire (enemyhit::Native) ---------------------------------------------------------------------------------------------
 enemyhit::Native toNative(const MuleHit&);       // position in cm, unit vectors x 32767 (a zero vector stays zero), the impulse's length apart
 MuleHit fromNative(const enemyhit::Native&);     // source NoSource, event id 0, b80 0
+// The record of a received hit: fromNative plus the life amount, which travels beside the native part (Hit::life, as toHit set it).
+MuleHit fromHit(const enemyhit::Hit&);
 // The hit as the Sender carries it: life and conscious amounts, flags FlagNative; the caller sets key and condition.
 enemyhit::Hit toHit(const MuleHit&,uint64_t key);
 int16_t directionOf(const MuleHit&);             // enemyhit's heading of the blow (radians x 32767 / pi) from the impulse; 0 when it has none
@@ -66,8 +68,9 @@ constexpr double UnknownRangeM=60;
 bool takes(Who,double porterDistanceM);
 // ---- The watch set and the gate (shared with the game's workers; no locks, no allocation) ----------------------------------
 enum class Role : uint8_t { None=0, Puppet=1, Mine=2 };
-// entity -> role. One writer (the game thread), any number of readers. A slot is never emptied (a reader that holds its
-// index stays correct); one without a role is reused for another entity.
+// entity -> role. One writer (the game thread), any number of readers. A slot is one word, the entity (48 bits, a user-mode
+// address) and its role together, so a reader never pairs one entity with another's role. A slot is never emptied (a reader
+// that holds its index stays correct); one without a role is reused for another entity.
 class Watch {
 public:
     static constexpr size_t Size=256;
@@ -76,32 +79,35 @@ public:
     Role role(uint64_t entity) const;
     size_t used() const;   // watched entities
 private:
-    struct Slot {std::atomic<uint64_t> entity{0};std::atomic<uint8_t> role{0};};
-    std::array<Slot,Size> s_{};
+    std::array<std::atomic<uint64_t>,Size> s_{};   // entity | role << 48
 };
-// Entities whose own writes pass the rejection until a time (a puppet that follows its authority's defeat).
+// Entities whose own writes pass the rejection until a time (a puppet that follows its authority's defeat). A slot is a
+// versioned snapshot (entity and deadline written between two counts, read until both counts agree and are even), so a
+// reader never pairs one entity with another's deadline.
 class Allow {
 public:
     static constexpr size_t Size=8;
     void grant(uint64_t entity,uint32_t untilMs,uint32_t nowMs);   // game thread
     bool allowed(uint64_t entity,uint32_t nowMs) const;
 private:
-    struct Slot {std::atomic<uint64_t> entity{0};std::atomic<uint32_t> until{0};};
+    struct Slot {std::atomic<uint32_t> version{0};std::atomic<uint64_t> entity{0};std::atomic<uint32_t> until{0};};
     std::array<Slot,Size> s_{};
 };
 // A record the wraps copied.
 struct Captured {MuleHit hit;uint64_t entity=0;Role role=Role::None;Who who=Who::Unknown;uint32_t atMs=0;};
-// A multi-producer, single-consumer ring of the newest Size copies: a producer takes a slot with one atomic add and overwrites
-// the oldest; the consumer counts what was overwritten before it read it.
+// A bounded multi-producer, single-consumer queue (one sequence number per slot): a producer owns a slot from the moment it
+// takes it until it publishes it, so a payload is never read and written at once. A full queue drops the new copy (counted):
+// the consumer is the game thread and drains every tick.
 class Ring {
 public:
     static constexpr size_t Size=64;
-    void push(const Captured&);                      // any thread
+    Ring(){for(size_t i=0;i<Size;++i)s_[i].seq.store(i,std::memory_order_relaxed);}
+    void push(const Captured&);                      // any thread; a full queue drops it
     size_t drain(std::vector<Captured>& out);        // the one consumer: appends what is ready, oldest first; the count
-    uint64_t pushed() const {return head_.load(std::memory_order_relaxed);}
+    uint64_t pushed() const {return head_.load(std::memory_order_relaxed);}   // accepted
     uint64_t dropped() const {return dropped_.load(std::memory_order_relaxed);}
 private:
-    struct Slot {std::atomic<uint64_t> seq{0};Captured v;};   // seq 2*i+1 while index i is written, 2*i+2 when it is whole
+    struct Slot {std::atomic<uint64_t> seq{0};Captured v;};   // seq == i: free for index i; i+1: written; i+Size: free for the next lap
     std::array<Slot,Size> s_{};
     std::atomic<uint64_t> head_{0};uint64_t tail_=0;std::atomic<uint64_t> dropped_{0};
 };

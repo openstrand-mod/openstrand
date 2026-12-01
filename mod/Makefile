@@ -1391,7 +1391,7 @@ test: enemyhit-test
 # attack classes, wire form, attribution, watch set, ring, gate and pins (the vtable wraps and the replay are Windows-only and
 # live-checked); also built for Windows and run through WSL interop when there is one.
 MULEHIT_SRC = mulehit_test.cpp mulehit.cpp enemyhit.cpp enemyanim.cpp discovery.cpp
-MULEHIT_MUTANTS = MULEHIT_PIN_BYTES MULEHIT_PIN_SLOTS MULEHIT_CLASS_ALL MULEHIT_VALID_AMOUNT MULEHIT_VALID_JOINT MULEHIT_VALID_ID MULEHIT_ATTRIBUTE_RAW MULEHIT_TAKES_UNKNOWN MULEHIT_NO_ALLOW MULEHIT_CAPTURE_REJECTED MULEHIT_NO_REPEAT MULEHIT_ACCEPT MULEHIT_SILENCE_ALL
+MULEHIT_MUTANTS = MULEHIT_PIN_BYTES MULEHIT_PIN_SLOTS MULEHIT_CLASS_ALL MULEHIT_VALID_AMOUNT MULEHIT_VALID_JOINT MULEHIT_VALID_ID MULEHIT_ATTRIBUTE_RAW MULEHIT_TAKES_UNKNOWN MULEHIT_NO_ALLOW MULEHIT_CAPTURE_REJECTED MULEHIT_NO_REPEAT MULEHIT_ACCEPT MULEHIT_SILENCE_ALL MULEHIT_WATCH_SPLIT MULEHIT_ALLOW_SPLIT MULEHIT_RING_OVERWRITE MULEHIT_FROMHIT_NO_LIFE
 build/mulehit-test: $(MULEHIT_SRC) mulehit.h enemyhit.h enemyanim.h enemies.h discovery.h | build
 	$(CXX) $(FLAGS) $(MULEHIT_SRC) -o $@
 build/mulehit-test.exe: $(MULEHIT_SRC) mulehit.h enemyhit.h enemyanim.h enemies.h | build

@@ -682,7 +682,7 @@ namespace mod_runtime {
     bool Runtime::nativeReplay(uint64_t from,const mod::enemyhit::Hit& h,uint64_t actor,const Vitals& v,uint64_t now){
         namespace mh=mod::mulehit;
         if(!mh::installed()||!sampler)return false;
-        const auto m=mh::fromNative(h.native);
+        const auto m=mh::fromHit(h);   // the native part and the life amount beside it (replay validates both)
         if(!mh::replayable(m.attackId))return false;
         const uint64_t entity=mod::multitarget::actorEntity(*sampler,actor);
         const uint64_t body=from!=config.playerId&&otherBodies?otherBodies->entity(from):0;   // the sender's body here, when this game shows one

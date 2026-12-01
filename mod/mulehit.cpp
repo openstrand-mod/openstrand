@@ -3,6 +3,10 @@
 #include <cmath>
 #include <cstring>
 #include <sstream>
+#if defined(MUTANT_MULEHIT_WATCH_SPLIT)||defined(MUTANT_MULEHIT_ALLOW_SPLIT)
+#include <chrono>
+#include <thread>
+#endif
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -75,6 +79,12 @@ MuleHit fromNative(const enemyhit::Native& n){
     MuleHit h;h.attackId=n.attackId;h.joint=n.joint;h.reaction=n.reaction;h.conscious=n.conscious;
     for(int i=0;i<3;++i){h.pos[i]=double(n.posCm[i])/100.0;h.normal[i]=float(n.normal[i])/32767.f;h.impulse[i]=float(n.impulse[i])/32767.f*n.impulseMag;}
     h.attackFlag=n.attackFlag;return h;}
+MuleHit fromHit(const enemyhit::Hit& hit){
+    MuleHit h=fromNative(hit.native);
+#ifndef MUTANT_MULEHIT_FROMHIT_NO_LIFE
+    h.life=hit.life;   // the native part has no life amount: without it a replayed bullet reacts and takes no life
+#endif
+    return h;}
 int16_t directionOf(const MuleHit& h){
     if(!std::isfinite(h.impulse[0])||!std::isfinite(h.impulse[1])||(h.impulse[0]==0&&h.impulse[1]==0))return 0;
     const double a=std::atan2(double(h.impulse[1]),double(h.impulse[0]));   // radians, -pi..pi
@@ -101,58 +111,88 @@ bool takes(Who w,double d){
         case Who::Other:return false;}
     return false;}
 // ---- Watch, Allow, Ring ----------------------------------------------------------------------------------------------------
-namespace {size_t hashOf(uint64_t e){return size_t((e>>4)*0x9e3779b97f4a7c15ULL>>54);}}
+namespace {
+size_t hashOf(uint64_t e){return size_t((e>>4)*0x9e3779b97f4a7c15ULL>>54);}
+constexpr uint64_t EntityMask=(uint64_t(1)<<48)-1;   // a user-mode address; the role sits above it
+constexpr uint64_t packed(uint64_t e,Role r){return e|uint64_t(r)<<48;}
+#if defined(MUTANT_MULEHIT_WATCH_SPLIT)||defined(MUTANT_MULEHIT_ALLOW_SPLIT)
+void gap(){std::this_thread::sleep_for(std::chrono::microseconds(30));}   // the mutants: the two reads of a pair far apart
+#endif
+}
 bool Watch::set(const std::vector<std::pair<uint64_t,Role>>& want){
     auto wanted=[&](uint64_t e)->Role{for(const auto& [k,r]:want)if(k==e)return r;return Role::None;};
-    for(auto& s:s_){const uint64_t e=s.entity.load(std::memory_order_relaxed);
-        if(e&&s.role.load(std::memory_order_relaxed)!=0&&wanted(e)==Role::None)s.role.store(0,std::memory_order_release);}
+    for(auto& s:s_){const uint64_t w=s.load(std::memory_order_relaxed),e=w&EntityMask;
+        if(e&&(w>>48)!=0&&wanted(e)==Role::None)s.store(e,std::memory_order_release);}
     bool all=true;
     for(const auto& [e,r]:want){
         if(!e||r==Role::None)continue;
-        Slot* found=nullptr;Slot* spare=nullptr;
-        for(size_t n=0,i=hashOf(e)%Size;n<Size;++n,i=(i+1)%Size){Slot& s=s_[i];const uint64_t cur=s.entity.load(std::memory_order_relaxed);
-            if(cur==e){found=&s;break;}
-            if(!cur){if(!spare)spare=&s;break;}
-            if(!spare&&s.role.load(std::memory_order_relaxed)==0)spare=&s;}
-        if(found){found->role.store(uint8_t(r),std::memory_order_release);continue;}
+        if(e>EntityMask){all=false;continue;}
+        std::atomic<uint64_t>* found=nullptr;std::atomic<uint64_t>* spare=nullptr;
+        for(size_t n=0,i=hashOf(e)%Size;n<Size;++n,i=(i+1)%Size){auto& s=s_[i];const uint64_t cur=s.load(std::memory_order_relaxed);
+            if((cur&EntityMask)==e){found=&s;break;}
+            if(!(cur&EntityMask)){if(!spare)spare=&s;break;}
+            if(!spare&&(cur>>48)==0)spare=&s;}
+        if(found){found->store(packed(e,r),std::memory_order_release);continue;}
         if(!spare){all=false;continue;}
-        spare->role.store(0,std::memory_order_release);spare->entity.store(e,std::memory_order_release);spare->role.store(uint8_t(r),std::memory_order_release);}
+        spare->store(packed(e,r),std::memory_order_release);}   // one store: a reader sees the old pair or the new one
     return all;}
 Role Watch::role(uint64_t e) const {
-    if(!e)return Role::None;
-    for(size_t n=0,i=hashOf(e)%Size;n<Size;++n,i=(i+1)%Size){const Slot& s=s_[i];const uint64_t cur=s.entity.load(std::memory_order_acquire);
-        if(!cur)return Role::None;
-        if(cur==e){const uint8_t r=s.role.load(std::memory_order_acquire);return r==1?Role::Puppet:r==2?Role::Mine:Role::None;}}
+    if(!e||e>EntityMask)return Role::None;
+    for(size_t n=0,i=hashOf(e)%Size;n<Size;++n,i=(i+1)%Size){const auto& s=s_[i];uint64_t cur=s.load(std::memory_order_acquire);
+        if(!(cur&EntityMask))return Role::None;
+        if((cur&EntityMask)==e){
+#ifdef MUTANT_MULEHIT_WATCH_SPLIT
+            gap();cur=s.load(std::memory_order_acquire);   // the mutant: the role read apart from the entity
+#endif
+            const uint64_t r=cur>>48;return r==1?Role::Puppet:r==2?Role::Mine:Role::None;}}
     return Role::None;}
-size_t Watch::used() const {size_t n=0;for(const auto& s:s_)n+=s.role.load(std::memory_order_relaxed)!=0;return n;}
+size_t Watch::used() const {size_t n=0;for(const auto& s:s_)n+=(s.load(std::memory_order_relaxed)>>48)!=0;return n;}
 void Allow::grant(uint64_t e,uint32_t until,uint32_t now){
     Slot* pick=nullptr;
     for(auto& s:s_){const uint64_t cur=s.entity.load(std::memory_order_relaxed);
         if(cur==e){pick=&s;break;}
         if(!pick&&(!cur||int32_t(s.until.load(std::memory_order_relaxed)-now)<=0))pick=&s;}
     if(!pick)pick=&s_[0];   // all eight in use: the first is taken over (a grant is short)
-    pick->until.store(0,std::memory_order_release);pick->entity.store(e,std::memory_order_release);pick->until.store(until,std::memory_order_release);}
+    const uint32_t v=pick->version.load(std::memory_order_relaxed);
+    pick->version.store(v+1,std::memory_order_relaxed);std::atomic_thread_fence(std::memory_order_release);   // odd: being written
+    pick->entity.store(e,std::memory_order_relaxed);
+#ifdef MUTANT_MULEHIT_ALLOW_SPLIT
+    gap();
+#endif
+    pick->until.store(until,std::memory_order_relaxed);
+    pick->version.store(v+2,std::memory_order_release);}
 bool Allow::allowed(uint64_t e,uint32_t now) const {
     if(!e)return false;
-    for(const auto& s:s_)if(s.entity.load(std::memory_order_acquire)==e&&int32_t(s.until.load(std::memory_order_acquire)-now)>0)return true;
+    for(const auto& s:s_){
+#ifdef MUTANT_MULEHIT_ALLOW_SPLIT
+        if(s.entity.load(std::memory_order_acquire)==e){gap();if(int32_t(s.until.load(std::memory_order_acquire)-now)>0)return true;}   // the mutant: no snapshot
+#else
+        for(int tries=0;tries<8;++tries){
+            const uint32_t v=s.version.load(std::memory_order_acquire);if(v&1)continue;
+            const uint64_t ent=s.entity.load(std::memory_order_relaxed);const uint32_t un=s.until.load(std::memory_order_relaxed);
+            std::atomic_thread_fence(std::memory_order_acquire);
+            if(s.version.load(std::memory_order_relaxed)!=v)continue;
+            if(ent==e&&int32_t(un-now)>0)return true;
+            break;}   // a slot that stays torn for eight reads counts as not allowed
+#endif
+    }
     return false;}
 void Ring::push(const Captured& c){
-    const uint64_t i=head_.fetch_add(1,std::memory_order_acq_rel);Slot& s=s_[i%Size];
-    s.seq.store(2*i+1,std::memory_order_relaxed);std::atomic_thread_fence(std::memory_order_release);
-    s.v=c;
-    s.seq.store(2*i+2,std::memory_order_release);}
+    uint64_t pos=head_.load(std::memory_order_relaxed);
+    for(;;){Slot& s=s_[pos%Size];const uint64_t seq=s.seq.load(std::memory_order_acquire);const int64_t dif=int64_t(seq-pos);
+#ifdef MUTANT_MULEHIT_RING_OVERWRITE
+        const bool free=dif<=0;   // the mutant: a full queue is written over
+#else
+        const bool free=dif==0;
+#endif
+        if(free){if(head_.compare_exchange_weak(pos,pos+1,std::memory_order_relaxed)){s.v=c;s.seq.store(pos+1,std::memory_order_release);return;}}   // the slot is ours until it is published
+        else if(dif<0){dropped_.fetch_add(1,std::memory_order_relaxed);return;}   // a whole lap behind: full
+        else pos=head_.load(std::memory_order_relaxed);}}
 size_t Ring::drain(std::vector<Captured>& out){
-    const uint64_t head=head_.load(std::memory_order_acquire);
-    if(head-tail_>Size){dropped_.fetch_add(head-tail_-Size,std::memory_order_relaxed);tail_=head-Size;}
     size_t n=0;
-    while(tail_<head){
-        Slot& s=s_[tail_%Size];const uint64_t want=2*tail_+2;
-        const uint64_t a=s.seq.load(std::memory_order_acquire);
-        if(a<want)break;                                                 // a producer has the index and has not finished
-        if(a>want){dropped_.fetch_add(1,std::memory_order_relaxed);++tail_;continue;}   // overwritten by a later lap
-        Captured c=s.v;std::atomic_thread_fence(std::memory_order_acquire);
-        if(s.seq.load(std::memory_order_relaxed)!=want){dropped_.fetch_add(1,std::memory_order_relaxed);++tail_;continue;}   // overwritten while copied
-        out.push_back(c);++n;++tail_;}
+    for(;;){Slot& s=s_[tail_%Size];
+        if(s.seq.load(std::memory_order_acquire)!=tail_+1)break;   // empty, or a producer has the slot and has not published it
+        out.push_back(s.v);s.seq.store(tail_+Size,std::memory_order_release);++tail_;++n;}
     return n;}
 // ---- The gate --------------------------------------------------------------------------------------------------------------
 bool Gate::repeated(uint64_t entity,const MuleHit& h){
