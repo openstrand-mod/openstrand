@@ -35,7 +35,11 @@ template<class Read> Joints find(uint64_t message,const Read& read){
 #ifndef MUTANT_POSEHOOK_ANY_BLOCK
     if(!count||count>64||!stride||stride>0x100000||bytes<JointBytes||bytes>JointsMax*JointBytes||bytes>stride)return {};
 #endif
+#ifdef MUTANT_POSEHOOK_FIRST_BLOCK
+    return {blocks,uint32_t(bytes/JointBytes)};
+#else
     return {blocks+uint64_t(count-1)*stride,uint32_t(bytes/JointBytes)};
+#endif
 }
 struct Handler {uint64_t at=0,object=0,fn=0;};   // at: the pair's address; object without its flag bit
 // The entity's handlers of the message type `id` (the u16 its descriptor starts with). Empty: none, or a list that does
@@ -54,7 +58,12 @@ template<class Read> std::vector<Handler> handlers(uint64_t entity,uint16_t id,c
         std::vector<Handler> out;
         for(uint32_t k=0;k<n;++k){Handler h;h.at=list+uint64_t(first+k)*HandlerBytes;uint64_t pair[2]{};
             if(!read(h.at,pair,16))return {};
-            h.object=pair[0]&~uint64_t(1);h.fn=pair[1];
+#ifdef MUTANT_POSEHOOK_KEEP_FLAG
+            h.object=pair[0];
+#else
+            h.object=pair[0]&~uint64_t(1);
+#endif
+            h.fn=pair[1];
             if(h.object&&h.fn)out.push_back(h);}   // an empty object: a handler on its way out
         return out;}
     return {};
@@ -70,6 +79,14 @@ public:
     void off(uint64_t object);                               // no longer given to the callback; its original stays known
     Found find(uint64_t object) const;                       // fn 0: unknown; entity 0: known, not attached
     size_t used() const;
+#ifdef POSEHOOK_TEST
+    // Test-only hooks for the deterministic publish-order check and the raw-slot reader (never in the game build).
+    struct Raw {uint64_t object=0,fn=0,entity=0;};
+    Raw raw(uint64_t object) const;
+    static void clearPublishTrace();
+    static void setPublishTrace(bool on);
+    static std::string publishTraceValue();
+#endif
 private:
     struct Slot {std::atomic<uint64_t> object{0},fn{0},entity{0};};
     std::array<Slot,Size> s_{};

@@ -447,3 +447,27 @@ A soldier: 20.9 placed only, 8.1 with the records (visible joints; mount-point j
 and arms (right hand about 34 degrees), which follow something outside the records. The AI body's aim point
 (`*(AI+0x3690)+0x10`: point +0x410, flag bit 0x10 of +0x488, read by `DSNpcIKAndAimComponent`'s update `0x2bc17e0`) is
 said and written too; it changed the soldier's numbers little.
+
+## The final pose (2026-12-02)
+
+After an entity's animation network has run and before its model is skinned, the engine sends `MsgModifyAnimatedPose`
+(descriptor image+`0x4b047a0`) to the entity. The dispatcher (`0x237c430`) walks the entity's own messaging list and
+calls `function(object, message)` for each handler of the message's type. The list lives at `entity+0x2b0`, under the
+lock `entity+0x288`, and reads [dis]:
+
+- `+0 u32` message types; `+8 ->` 12 bytes each, sorted: `u16` type id, `i32` dispatch depth, `u32` first handler
+  (bits 0..13) | number (bits 14..23) | flags;
+- `+0x10 u32` handlers; `+0x18 ->` 16 bytes each: `object` (bit 0 a flag), `function`.
+
+The message has the pose at `+0x10` and the frame time at `+0x20`. The pose's buffer is at `pose+0x38`; the buffer has
+its blocks at `+0x10`, the count at `+0x1c`, the block stride at `+0x20`, and the bytes of a block's local joints at
+`+0x24`. A joint is 0x30 bytes (quaternion, translation, scale), the local joints come first, and the last block is the
+pose being made [dis].
+
+For an attached entity the mod swaps the function of every pose handler for one wrap (`mod/posehook.h`): the wrap runs
+the original, then gives the pose's last block to the callback, so the callback has the final word whatever the
+handlers' order (it must be idempotent). Nothing of another entity is touched, and detaching puts the originals back
+[dis].
+
+Live 2026-12-02: a MULE in a fight, 54 joints, mean angle to the authority's final pose 7.7 degrees before the wrap
+and 3.0 degrees after a hand-over; a soldier's median 13.4 to 1.8 degrees [live].

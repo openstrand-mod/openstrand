@@ -1312,6 +1312,17 @@ animmsg-test: build/animmsg-test
 	python3 -B mutants.py --sources "$(ANIMMSG_SRC)" --prefix build/mutant-animmsg- $(ANIMMSG_MUTANTS) && echo KILLED $(words $(ANIMMSG_MUTANTS)) animation message mutants
 .PHONY: animmsg-test
 test: animmsg-test
+# The final-pose hook (posehook.h): the pose found in a message, the entity's pose handlers, and the lock-free
+# Originals table. POSEHOOK_TEST turns on the deterministic publish-order trace; it is only for this game-free test.
+POSEHOOK_SRC = posehook_test.cpp posehook.cpp
+POSEHOOK_MUTANTS = POSEHOOK_ANY_BLOCK POSEHOOK_ANY_RANGE POSEHOOK_OBJECT_FIRST POSEHOOK_FIRST_BLOCK POSEHOOK_KEEP_FLAG POSEHOOK_OFF_FORGETS
+build/posehook-test: $(POSEHOOK_SRC) posehook.h | build
+	$(CXX) $(FLAGS) -DPOSEHOOK_TEST $(POSEHOOK_SRC) -o $@
+posehook-test: build/posehook-test
+	./build/posehook-test
+	python3 -B mutants.py --sources "$(POSEHOOK_SRC)" --prefix build/mutant-posehook- $(POSEHOOK_MUTANTS) && echo KILLED $(words $(POSEHOOK_MUTANTS)) pose hook mutants
+.PHONY: posehook-test
+test: posehook-test
 # An enemy's animation controls (enemyanim.h): the owner's samples, the payload and the receiver's write plan; also built
 # for Windows (the compiler the mod uses) and run through WSL interop when there is one.
 ENEMYANIM_SRC = enemyanim_test.cpp enemyanim.cpp discovery.cpp

@@ -1,3 +1,6 @@
+#if defined(MUTANT_POSEHOOK_OBJECT_FIRST)
+#define POSEHOOK_TEST 1
+#endif
 #include "posehook.h"
 #include <cstring>
 #include <map>
@@ -6,20 +9,55 @@
 #include <windows.h>
 #endif
 namespace mod::posehook {
-namespace {size_t hashOf(uint64_t o){return size_t((o>>4)*0x9e3779b97f4a7c15ULL>>54);}}
+namespace {size_t hashOf(uint64_t o){return size_t((o>>4)*0x9e3779b97f4a7c15ULL>>54);}
+#ifdef POSEHOOK_TEST
+std::string& publishTrace(){static std::string s;return s;}
+std::atomic<bool> publishTraceOn{false};
+void markPublish(char c){if(publishTraceOn.load(std::memory_order_relaxed))publishTrace().push_back(c);}
+#endif
+}
 bool Originals::put(uint64_t object,uint64_t entity,uint64_t fn){
     if(!object||!fn)return false;
     for(size_t n=0,i=hashOf(object)%Size;n<Size;++n,i=(i+1)%Size){auto& s=s_[i];const uint64_t o=s.object.load(std::memory_order_acquire);
         if(o!=object&&o)continue;
-        s.fn.store(fn,std::memory_order_release);s.entity.store(entity,std::memory_order_release);
+#ifndef MUTANT_POSEHOOK_OBJECT_FIRST
+        s.fn.store(fn,std::memory_order_release);
+#ifdef POSEHOOK_TEST
+        markPublish('f');
+#endif
+        s.entity.store(entity,std::memory_order_release);
+#ifdef POSEHOOK_TEST
+        markPublish('e');
+#endif
         if(!o)s.object.store(object,std::memory_order_release);   // last: a reader that sees the object sees its function
+#ifdef POSEHOOK_TEST
+        markPublish('o');
+#endif
+#else
+        if(!o)s.object.store(object,std::memory_order_release);   // mutant: object first, before its function
+#ifdef POSEHOOK_TEST
+        markPublish('o');
+#endif
+        s.fn.store(fn,std::memory_order_release);
+#ifdef POSEHOOK_TEST
+        markPublish('f');
+#endif
+        s.entity.store(entity,std::memory_order_release);
+#ifdef POSEHOOK_TEST
+        markPublish('e');
+#endif
+#endif
         return true;}
     return false;
 }
 void Originals::off(uint64_t object){
     for(size_t n=0,i=hashOf(object)%Size;n<Size;++n,i=(i+1)%Size){auto& s=s_[i];const uint64_t o=s.object.load(std::memory_order_acquire);
         if(!o)return;
-        if(o==object){s.entity.store(0,std::memory_order_release);return;}}
+        if(o==object){s.entity.store(0,std::memory_order_release);
+#ifdef MUTANT_POSEHOOK_OFF_FORGETS
+            s.fn.store(0,std::memory_order_release);
+#endif
+            return;}}
 }
 Originals::Found Originals::find(uint64_t object) const {
     if(!object)return {};
@@ -29,6 +67,19 @@ Originals::Found Originals::find(uint64_t object) const {
     return {};
 }
 size_t Originals::used() const {size_t n=0;for(const auto& s:s_)n+=s.object.load(std::memory_order_relaxed)!=0;return n;}
+#ifdef POSEHOOK_TEST
+void Originals::clearPublishTrace(){publishTrace().clear();}
+void Originals::setPublishTrace(bool on){publishTraceOn.store(on,std::memory_order_relaxed);}
+std::string Originals::publishTraceValue(){return publishTrace();}
+Originals::Raw Originals::raw(uint64_t object) const {
+    Raw r;
+    if(!object)return r;
+    for(size_t n=0,i=hashOf(object)%Size;n<Size;++n,i=(i+1)%Size){const auto& s=s_[i];const uint64_t o=s.object.load(std::memory_order_acquire);
+        if(!o)return r;
+        if(o==object){r.object=o;r.fn=s.fn.load(std::memory_order_acquire);r.entity=s.entity.load(std::memory_order_acquire);return r;}}
+    return r;
+}
+#endif
 namespace {
 std::atomic<Callback> callback_{nullptr};
 Originals& originals(){static Originals o;return o;}
