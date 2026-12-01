@@ -634,7 +634,17 @@ world, two from the title, one from the private room; exit code 0, no crash reco
 **2026-11-30, a tester's crash in the two-player link (v0.2.3, host), explained 2026-12-01.** The host's game faulted 20 ms after the mod
 took the resident double for the partner, at the moment the scene that leaves the private room before Order No. 4 ended. The crash
 dump has that double on the faulting worker's stack and on no other thread. The stand-in now waits for 100 ticks of settled play after an
-event, as a body does (fake-world test and mutant). Unknown: whether the fault can be made to happen again, and the fix in the game.
+event, as a body does (fake-world test and mutant). The
+executed address is inside the cargo display handler (0x2747a90) that the mod's own bodies skip; the borrowed double ran it
+unguarded (live 2026-12-01: about 20,000 times in 3 minutes). It is now named to that guard before it wakes until it is given
+back (game-free test and four mutants). Live 2026-12-01, two copies: without either fix three exits from that room (scenes
+watched and skipped, the guest with the tester's load) did not crash; with the first fix five exits were clean, with no double
+taken after the event and the partner's body made 6 to 7 s later; with both, the double drawn as the partner skipped the
+handler (90,117 times on one copy in about 12 minutes), one exit with it and one with a made body were clean. Unknown: the
+exact race, why the tester hit it, and a frame of the room's scenes with the guard on.
+
+**Photo Mode, 2026-12-01.** Opening it removed the other players' bodies (the porter is unreadable in its menu); they stay
+(fake-world test `death_photo_group`). Not run in the game.
 
 **2026-12-01, live hand-in gate (lab verbs only, one real game, order 1, commit fcec67a1).** At the delivery page the reader gave
 the order, the choice and the four included units exactly as the page showed. A held-back confirm (keyboard, mouse, and one

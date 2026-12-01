@@ -35,6 +35,7 @@ Changes since `v0.2.3`. Release notes: [docs/releases/v0.3.0.md](docs/releases/v
   The crash did not happen again in three runs of the old code; the cause is read from the crash record.
 - Carried order cargo, and equipment from a terminal, was drawn on the other player as plain medium cases: it is named by
   its item now, not by the case's own name hash.
+- Group play: the other players' bodies stay when Photo Mode opens (found by a test; not yet tried in the game).
 - The game faulted as it closed: the proxy's hook data was destroyed while other modules still used the hooks
   ([record](docs/VERIFICATION.md#shared-story-cases)).
 - A player first seen through the launcher had the first player's colour and a placeholder name.
