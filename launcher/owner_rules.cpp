@@ -15,7 +15,7 @@ Rule number(const char* key,const char* name,G group,const char* what,long long 
 std::vector<Rule> build() {
     std::vector<Rule> r;
     // ---- Joining and players
-    r.push_back(choice("join","Who may join",G::Joining,"How players come in. Today the group's key is still the only way in; this is recorded for later.",
+    r.push_back(choice("join","Who may join",G::Joining,"How players come in. Unfinished: open joining is only recorded, so the group's key is still the only way in.",
         {{"invite","by invitation: whoever has the group's key"},{"open","open to anyone (recorded only: the key is still needed)"}}));
     r.push_back(number("players","Most players",G::Joining,"How many player accounts this server takes. 1 makes it a personal archive.",1,65536,"players"));
     r.push_back(choice("identity","Player keys",G::Joining,"Whether players are told apart by the key their launcher made. With keys nobody can act in another player's name.",
@@ -50,8 +50,8 @@ std::vector<Rule> build() {
         {{"on","shared: the first who takes it has it, its owner gets a like"},{"off","stays in the player's own world"}}));
     r.push_back(choice("import","Who may import collections",G::Building,"Who may bring in a collection, a shared group of structures.",
         {{"everyone","any player"},{"members","members"},{"owner","only you"},{"nobody","nobody"}}));
-    r.push_back(choice("import_cost","Cost of importing",G::Building,"What importing a collection costs.",
-        {{"free","nothing"},{"materials","the materials an imported structure carried are recorded (nothing is taken yet)"}}));
+    r.push_back(choice("import_cost","Cost of importing",G::Building,"What importing a collection costs. Unfinished: the materials are recorded, but nothing is taken from the player.",
+        {{"free","nothing"},{"materials","the materials an imported structure carried are recorded"}}));
     r.push_back(choice("contracts","Strand contracts",G::Building,"Whether a player's strand contracts come first in what his game is handed.",
         {{"on","their structures, signs, locker cases and lost cargo come first"},{"off","kept and listed, but they change no answer"}}));
     r.push_back(choice("footpaths","Walked paths",G::Building,"Whose walked paths the other players' games are shown.",
@@ -72,7 +72,7 @@ std::vector<Rule> build() {
         {{"players","each player's own last-case setting applies"},{"delivered","waits for a friend's hand-in, then arrives at the destination"},{"always","missing cases arrive when you reach the destination, even while friends carry them"}}));
     r.push_back(choice("story_delivered_cargo","Story cases others delivered",G::Story,"Story cargo: what happens to cases you carry that another player already delivered.",
         {{"players","each player's own delivered-cargo setting applies"},{"remove","carried cases already delivered by another player are removed"},{"keep","you keep carried cases already delivered by another player"}}));
-    r.push_back(choice("cutscene_skip","Skipping cutscenes",G::Story,"Experimental: how the players who are in the same cutscene skip it.",
+    r.push_back(choice("cutscene_skip","Skipping cutscenes",G::Story,"How the players who are in the same cutscene skip it.",
         {{"players","each player's own cutscene setting applies"},{"each","everyone skips for himself: nobody votes"},{"majority","more than half of the players in it must vote to skip; then all skip"},
          {"all","every player in it must vote to skip; then all skip"},{"host","the host decides; more than half decide when the host is not in it"}}));
     r.push_back(choice("story_early_finish","Finish story orders early",G::Story,"Story cargo: handing in a shared story order with cases missing. Partial deliveries are always possible.",
@@ -99,7 +99,7 @@ std::vector<Rule> build() {
         {{"everyone","any player"},{"members","members"},{"owner","only you"},{"nobody","nobody"}}));
     r.push_back(choice("rankings","The game's leaderboards",G::Story,"Whether the game's own leaderboards (races, the firing range, ranking orders) rank a player among this server's players.",
         {{"on","on: each player is ranked among the players here"},{"off","off: the game is told no season is open"}},
-        "A game crashed in a test with this on. Turn it on only to try it."));
+        "The game can crash with this on."));
     r.push_back(choice("enemies","Shared enemies",G::Story,"Whether enemies one player puts down, camps he alarms and timefall where he stands count for the others.",
         {{"on","shared"},{"off","each player's enemies are his own"}}));
     r.push_back(choice("travel","Travel to another player",G::Story,"Who may travel to another player (player keys are required).",
@@ -120,6 +120,9 @@ std::vector<Rule> build() {
         {{"everyone","every player sees everyone's"},{"own","each player sees only his own"}}));
     r.push_back(choice("dashboard","Web dashboard",G::Other,"Who may read the server's web dashboard.",
         {{"owner","only you"},{"players","the players"},{"off","nobody: it is off"}}));
+#ifdef MUTANT_OWNERRULES_TRIED_WORDS
+    for(auto& x:r)if(std::string(x.key)=="cutscene_skip")x.what="Experimental: how the players who are in the same cutscene skip it.";
+#endif
 #ifdef MUTANT_OWNERRULES_CUTSCENE
     for(auto& x:r)if(std::string(x.key)=="cutscene_skip")x.what="Cutscenes";
 #endif

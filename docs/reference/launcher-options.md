@@ -175,31 +175,31 @@ Opened by **Change...** on **Play**.
 
 | Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Split story cargo | `share_story_cases` | Friends' shares wait at your destination. Hand them in yourself to finish the story order. The host may have set this for the group. | next game start | everyone in the group | none |
-| Cases when you take an order | `story_take_cases` | Take a story order a friend carries: get its cases too, or leave theirs out. The host may have set this for the group. | next game start | everyone in the group | none |
-| Finish story orders | `story_finish` | Finish alone, meet at your destinations, or let the story host hand in and offer their save at your next start. Present saves are kept. The server may decide. | next game start | everyone in the group | none |
-| Finish a story order early | `story_early_finish` | Hand in a story order with cases missing: as the game allows, when friends with the order agree (hold F10), or only with every case. The host may have set this for the group. | next game start | everyone in the group | none |
-| Last case | `story_last_case` | Wait for friends' hand-ins, or get missing cases when you reach the destination. The host may have set this for the group. | next game start | everyone in the group | none |
-| Cases others delivered | `story_delivered_cargo` | Whether a case a friend handed in leaves your load and waits at the destination, or stays with you. The host may have set this for the group. | next game start | everyone in the group | none |
-| Skipping cutscenes | `cutscene_skip` | Players in a cutscene can vote to skip it. Hold F10 for 3 seconds to skip alone. The host may have set this. | next game start | everyone in the group | none |
-| Waiting for votes | `cutscene_vote_seconds` | How many seconds, from 10 to 120, you wait for the others to vote to skip a cutscene before you can skip it alone. | next game start | everyone in the group | none |
+| Split story cargo | `share_story_cases` | Friends with the same story order under way share out its cases. A friend's hand-in waits at your destination for you to hand in. The choices below need this on. The host may have set this. | next game start | everyone in the group | none |
+| Cases when you take an order | `story_take_cases` | Taking a story order friends already carry cases for: keep all its cases, or leave out the ones a friend carries. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | none |
+| Cases others delivered | `story_delivered_cargo` | A friend hands in a case you also carry: it is taken from your load, or you keep it. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | none |
+| Last case | `story_last_case` | The last case while a friend still carries it: wait for their hand-in, or have it made at your destination. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | none |
+| Finish story orders | `story_finish` | Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (present saves are kept). Needs Split story cargo. The host may have set this. | next game start | everyone in the group | none |
+| Finishing early | `story_early_finish` | Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | none |
+| Skipping cutscenes | `cutscene_skip` | Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this. | next game start | everyone in the group | none |
+| Waiting for votes | `cutscene_vote_seconds` | How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone. Does nothing while everyone skips alone. | next game start | everyone in the group | none |
+| Players in a cutscene together | `cutscene_window_seconds` | How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together. Does nothing while everyone skips alone. | next game start | everyone in the group | none |
 | Quick chat wheel | `quick_chat` | Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server. | next game start | me | none |
-| Watch other players' deliveries | `spectate` | Lets you watch a player near you make a delivery, through their view. | next game start | me | none |
+| Watch other players' deliveries | `spectate` | Watch a player near you make a delivery through their view, from the player list (hold O). Needs Player list and other players shown. | next game start | me | none |
 | Story bosses together | `group_bosses` | Players near each other fight a story boss together, with one health bar for all of them. | next game start | everyone in the group | none |
 | Offer my fights | `host_fights` | A fight with catchers in your game is offered to the players near you, who may join as visitors. | next game start | everyone in the group | none |
 | Join offered fights | `join_fights` | Your game joins a fight that a player near you offers, as a visitor. | next game start | everyone in the group | none |
 | MULEs in the same place | `group_enemy_positions` | The players near each other see the MULEs of a camp in the same places. Needs the server to share enemies. | next game start | everyone in the group | none |
 | Simple characters beyond | `body_detail_metres` | Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate. | next game start | me | none |
 | Hidden characters beyond | `body_hide_metres` | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | next game start | me | none |
-| Players in a cutscene together | `cutscene_window_seconds` | How many seconds apart, from 10 to 600, players can enter the same cutscene and still count as one group for the vote. Needs a group server. | next game start | everyone in the group | none |
 | Help a caught player struggle free | `group_pull_free` | Press N next to a player caught by a BT to help him struggle free, or to give blood to one who is down. Needs other players shown. | next game start | everyone in the group | none |
-| Carry a player who is down | `group_carry` | Press H next to a player who is down or caught to carry him, and again to set him down. Needs other players shown. H also hands over cargo. | next game start | everyone in the group | none |
-| Load cargo onto a friend's vehicle | `group_load` | Press H next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs cargo hand-over (New group-play features in Settings) and other players shown. | next game start | everyone in the group | none |
+| Carry a player who is down | `group_carry` | Press H next to a player who is down or caught to carry him, and again to set him down. Needs other players shown. H is also the default key for handing over cargo. | next game start | everyone in the group | none |
+| Load cargo onto a friend's vehicle | `group_load` | Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs cargo hand-over (New group-play features in Settings) and other players shown. | next game start | everyone in the group | none |
 | Gestures | `gestures` | Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only. | next game start | me | none |
 | Player list | `group_roster` | Hold O to list the players on the server with distance and state. [ and ] mark one and show where he is; the camera does not follow him. Needs other players shown. | next game start | me | none |
 | Share Odradek scans | `group_scan` | When you scan, the players near you are told what it found, as a message and marks. Needs other players shown. | next game start | everyone in the group | Unfinished: the game's own scan reveal is not shown for another player's scan |
 | Share map pins | `group_markers` | The pins you put on your map show on the other players' maps with your name, and theirs on yours. The server's map rule must allow it. | next game start | everyone in the group | none |
-| Death animation of others | `others_death_pose` | Another player who dies is shown collapsing and lying where he fell, instead of standing. Needs other players shown. | next game start | me | none |
+| Death animation of others | `others_death_pose` | Another player who dies is shown collapsing and lying where he fell, instead of standing. Needs other players shown. | next game start | me | Unfinished: the last real game showed nothing when a player died; the fix has not run in a game since |
 | Seated riders | `rider_pose` | A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it. Needs other players shown. | next game start | me | none |
 | Solid vehicles | `vehicle_push` | Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs. Needs other players shown. | next game start | me | none |
 | Vehicles left for the others | `parked_vehicles` | A truck or bike you leave for 3 seconds is offered to the other players. The first to get in takes it. The server's cargo rule must allow it. | next game start | everyone in the group | none |
@@ -211,9 +211,11 @@ Opened by **Change...** on **Play**.
 | Boss Battle replays together | `group_replays` | A Boss Battle replay you start also starts in the private room of players who chose this, with one boss life for all. Needs a group server that shares enemies. | next game start | everyone in the group | none |
 | Story boss on demand | `group_boss_replays` | Fight a whale or titan Boss Battle replay together as a story boss, without the story save. Needs Story bosses together. | next game start | everyone in the group | none |
 | Fights carry on when a player leaves | `fight_handoff` | When the player who offered a fight leaves, another player in it takes it over. Needs Offer my fights or Join offered fights. | next game start | everyone in the group | none |
-| Key to record a route | `route_record_key` | The key that records a route in the game and starts a challenge at its start. K is the default. F2, J and F9 cannot be used, and a key the mod already uses is warned about. | next game start | me | none |
+| Key to record a route | `route_record_key` | The key that records a route in the game and starts a challenge at its start. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about. | next game start | me | none |
 | Key for the job board | `job_board_key` | A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox. | next game start | me | none |
+| Key to hand cargo over | `handover_key` | The key that hands your cargo to the player next to you, takes what he offers and loads cargo onto a friend's vehicle. H is the default. J, F9 and the route key cannot be used. Needs New group-play features in Settings. | next game start | me | none |
 | Key to shove in a hostile race | `hostile_key` | A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile. | next game start | me | none |
+| Key for Strandbox | `strandbox_key` | A key that opens Strandbox, the job editor, in the game, besides the menu on F7. F6 is the default. Off keeps F7 only. Needs Publish jobs from Strandbox in Settings. | next game start | me | none |
 
 ### About
 
@@ -292,7 +294,7 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `job` | absent | Jobs: Queue for next launch | not tracked | me |
 | `job_mode` | the job's first mode | Jobs: Queue for next launch | not tracked | me |
 | `strandbox` | false; true in test mode when `jobs` ... | Settings: Publish jobs from Strandbox | Experimental 2026-11-23 | me |
-| `strandbox_key` | 117 (F6) with 'strandbox', else 0 | Settings: Publish jobs from Strandbox | In development | me |
+| `strandbox_key` | 117 (F6) with 'strandbox', else 0 | Group settings: Key for Strandbox (with Publish jobs from Strandbox) | In development | me |
 | `lost_cargo_notices` | false | Settings: New group-play features | In development | everyone |
 | `build_received` | false | Settings: Build other players' structures | Supported 2026-11-17 | me |
 | `build_social` | false | Settings: Build other players' structures | In development | me |
@@ -386,7 +388,7 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `others_vehicles` | false | on in group play | Supported 2026-11-20 | me |
 | `others_carts` | false | on in group play | Supported 2026-11-20 | me |
 | `group_cargo` | false | on with the notice token (group_pings: always); the server rules cargo, enemies, together decide | Supported 2026-11-20 | everyone |
-| `handover_key` | 72 (H) | written as H with group_handover | not tracked | me |
+| `handover_key` | 72 (H) | Group settings: Key to hand cargo over (written with group_handover) | not tracked | me |
 | `group_enemies` | false | on with the notice token (group_pings: always); the server rules cargo, enemies, together decide | Supported 2026-11-20 | everyone |
 | `group_roads` | false | on with the notice token (group_pings: always); the server rules cargo, enemies, together decide | Supported 2026-11-20 | everyone |
 | `group_orders` | false | on with the notice token (group_pings: always); the server rules cargo, enemies, together decide | In development | everyone |
@@ -480,7 +482,7 @@ The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your na
 ### Exposed but unclear (now explained, with open points)
 
 - **New group-play features** switches on seven keys at once (signals, shouts, rescue, hand-over, lost-cargo notices, materials, signs). The help line lists them; the setting stays one switch because they were designed together. **Load cargo onto a friend's vehicle** on Group settings needs its hand-over, and says so.
-- **Test mode (alpha)** applies to solo and two-player games only; in group play the server rule decides. The help line says so.
+- **Test mode** applies to solo and two-player games only; in group play the server rule decides. The help line says so.
 - **Two players, direct (legacy)** replaced the **Group server** check box: Host a game runs a group server unless it is ticked, and an earlier `group` setting is read once. **Shared world** runs the game's online layer between two players. The help lines say which is which.
 - **Your colour** is labelled Unfinished: the server hands each player a colour, but the game draws it nowhere yet (names, tags, the map and lists keep their own style; [Player colours](features/player-colours.md)).
 - **Share Odradek scans** is labelled Unfinished: the other players get a message and marks on their screen, not the game's own scan reveal ([Odradek scans in group play](features/odradek-scan.md)).
@@ -492,13 +494,12 @@ The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your na
 Owner decision, 2026-12-01: the launcher is for testers to try everything built, so every built option has a control. Added since the first audit:
 
 - The 19 features that were "not exposed yet", one check box each on Group settings, in four sections (**Helping each other**: `group_pull_free`, `group_carry`, `group_load`, `gestures`; **Seeing each other**: `group_roster`, `group_scan`, `group_markers`, `others_death_pose`, `rider_pose`, `vehicle_push`; **The shared world**: `parked_vehicles`, `group_voidouts`, `group_footpaths`, `group_wear`, `group_ziplines`, `group_board`; **Fights and bosses**: `group_replays`, `group_boss_replays`, `fight_handoff`). All are off by default. The launcher writes a feature only where the mod's configuration accepts it: those that need the group server's notice token, other players shown, hand-over, received structures, story bosses or offered fights are left out of a session that lacks them, never refused. Each explanation names what it needs.
-- The three key choices, **Key to record a route** (`route_record_key`, K by default, never off: the group's race start needs it), **Key for the job board** (`job_board_key`, off by default) and **Key to shove in a hostile race** (`hostile_key`, off by default), as drop-down lists of letters, F4, F5, F6, F8, F11, F12, Insert, Delete, Home and End (no mouse button, modifier or Esc, which the mod does not read as a key press). A key the mod or the game already uses is named in a note under the lists, because both would react. The route key is not written when the mod would refuse it (F2, J, F9 and, with hand-over on, H); the game then keeps K. The job board key is written only with jobs on, and the shove key only with hostile mode on.
+- The five key choices, **Key to record a route** (`route_record_key`, K by default, never off: the group's race start needs it), **Key to hand cargo over** (`handover_key`, H by default, never off), **Key for Strandbox** (`strandbox_key`, F6 by default; off is F7 only), **Key for the job board** (`job_board_key`, off by default) and **Key to shove in a hostile race** (`hostile_key`, off by default), as drop-down lists of letters, F4, F5, F6, F8, F11, F12, Insert, Delete, Home and End (no mouse button, modifier or Esc, which the mod does not read as a key press). A key the mod or the game already uses is named in a note under the lists, because both would react. The route key is not written when the mod would refuse it (F2, J, F9 and, with hand-over on, the hand-over key); the game then keeps K. The hand-over key is written only with hand-over on, and not when the mod would refuse it (J, F9, the route key, the keys the mod reserves such as N, B, L, P, X and Y, and U while test mode is on); the game then keeps H, and a hand-over key equal to the route key goes back to H. The Strandbox key is written with the publishing opt-in (0 for off); a note under the lists names a refused key, two choices on one key, and a key already used. The job board key is written only with jobs on, and the shove key only with hostile mode on.
 - `cutscene_window_seconds`: **Players in a cutscene together** (10 to 600; the first audit missed it).
 - Earlier: `share_story_cases`, `story_take_cases`, `story_finish`, `story_last_case`, `story_delivered_cargo`, `story_early_finish` (**Split story cargo** and five choices; `story_early_finish` is `allow`, `ask` or `all`; `story_finish` is `each`, `together` or `host`; participation, waiting and the host's save in [Shared story cases](features/group-orders.md#shared-story-cases)), `cutscene_skip`, `cutscene_vote_seconds`, `quick_chat`, `spectate`, `group_bosses`, `host_fights`, `join_fights`, `group_enemy_positions`, `body_detail_metres`, `body_hide_metres`.
 
 ### Not exposed, and should be later
 
-- Key choices `handover_key` and `strandbox_key` (the launcher writes H and F6): a picker beside the other three, when someone wants to move them.
 - A per-feature switch for the keys under **New group-play features**.
 
 ### What the launcher leaves out

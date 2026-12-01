@@ -76,7 +76,7 @@ struct Session {
     // `route`, in every kind of session; "" none.
     std::string route;
     // Test mode (../mod/README.md "Test mode": material crates on U, unlimited stamina and blood). testMode: the player's
-    // own Settings choice "Test mode (alpha)", for his solo and two-player games. serverTestMode: in group play the
+    // own Settings choice "Test mode", for his solo and two-player games. serverTestMode: in group play the
     // server's rules decide (the policy setting test_mode, read before the game starts: strand::usePolicy); the
     // player's own choice does not count there.
     bool testMode=false,serverTestMode=false;

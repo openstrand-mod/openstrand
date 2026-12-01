@@ -185,7 +185,7 @@ build/owner-rules-test: $(OWNER_RULES_SRC) owner_rules.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(OWNER_RULES_SRC) -o $@
 owner-rules-test: build/owner-rules-test
 	./build/owner-rules-test $(OWNER_RULES_ARGS)
-	python3 -B ../mod/mutants.py --sources "$(OWNER_RULES_SRC)" --prefix build/mutant-ownerrules- OWNERRULES_MISSING OWNERRULES_CHOICE OWNERRULES_RANGE OWNERRULES_WARNING OWNERRULES_STORY OWNERRULES_CUTSCENE --args "$(OWNER_RULES_ARGS)" && echo KILLED 6 owner rule mutants
+	python3 -B ../mod/mutants.py --sources "$(OWNER_RULES_SRC)" --prefix build/mutant-ownerrules- OWNERRULES_MISSING OWNERRULES_CHOICE OWNERRULES_RANGE OWNERRULES_WARNING OWNERRULES_STORY OWNERRULES_CUTSCENE OWNERRULES_TRIED_WORDS --args "$(OWNER_RULES_ARGS)" && echo KILLED 7 owner rule mutants
 test: owner-rules-test
 .PHONY: owner-rules-test
 
@@ -224,7 +224,7 @@ build/options-text-test: $(OPTIONS_TEST_SRC) options_text.h group_features.h mai
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(OPTIONS_TEST_SRC) -o $@
 options-text-test: build/options-text-test
 	./build/options-text-test main.cpp
-	python3 -B ../mod/mutants.py --sources "$(OPTIONS_TEST_SRC)" --prefix build/mutant-options- OPTIONS_TABLE_SHORT OPTIONS_NO_STATUS OPTIONS_NO_WHO OPTIONS_NO_WHEN OPTIONS_EMPTY_TEXT OPTIONS_JARGON OPTIONS_LONG OPTIONS_MISSING_INI OPTIONS_MISSING_CONTROL OPTIONS_STORY_STATUS OPTIONS_STORY_WHO OPTIONS_STORY_HOST OPTIONS_COLOUR_PLAIN OPTIONS_SCAN_NO_MISSING OPTIONS_TRIED_WORDS OPTIONS_GROUP_LOAD_NEEDS OPTIONS_BUILT_LABELLED --args "main.cpp" && echo KILLED 17 launcher option text mutants
+	python3 -B ../mod/mutants.py --sources "$(OPTIONS_TEST_SRC)" --prefix build/mutant-options- OPTIONS_TABLE_SHORT OPTIONS_NO_STATUS OPTIONS_NO_WHO OPTIONS_NO_WHEN OPTIONS_EMPTY_TEXT OPTIONS_JARGON OPTIONS_LONG OPTIONS_MISSING_INI OPTIONS_MISSING_CONTROL OPTIONS_STORY_STATUS OPTIONS_STORY_WHO OPTIONS_STORY_HOST OPTIONS_COLOUR_PLAIN OPTIONS_SCAN_NO_MISSING OPTIONS_TRIED_WORDS OPTIONS_GROUP_LOAD_NEEDS OPTIONS_BUILT_LABELLED OPTIONS_DEATH_PLAIN OPTIONS_STORY_NEEDS OPTIONS_HANDOVER_DEFAULT --args "main.cpp" && echo KILLED 20 launcher option text mutants
 test: options-text-test
 .PHONY: options-text-test
 

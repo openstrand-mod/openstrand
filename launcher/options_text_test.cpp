@@ -114,12 +114,19 @@ int main(int argc,char** argv){
     {auto o=op::forIni("cutscene_skip");check(o&&std::string(o->what).find("The host may have set this")!=std::string::npos&&o->control==std::string("CutsceneSkip"),"the cutscene rule explains the host rule");}
     for(auto key:{"share_story_cases","story_take_cases","story_last_case","story_delivered_cargo"}){
         auto o=op::forIni(key);
-        check(o&&std::string(o->what).find("The host may have set this for the group.")!=std::string::npos,std::string("story choices explain the host rule: ")+key);
+        check(o&&std::string(o->what).find("The host may have set this.")!=std::string::npos,std::string("story choices explain the host rule: ")+key);
         check(o&&o->who==op::Who::Group,std::string("the story choices say the whole group must agree: ")+key);
         check(o&&o->status!=op::Status::Unfinished,std::string("the story choices are built, so not labelled: ")+key);
     }
-    {auto o=op::forIni("story_early_finish");check(o&&o->status==op::Status::Plain&&o->who==op::Who::Group&&o->control==std::string("StoryEarly")&&std::string(o->what).find("The host may have set this for the group.")!=std::string::npos&&std::string(o->what).find("F10")!=std::string::npos,"the early finish names its key and the host rule, and has no label");}
-    {auto o=op::forIni("story_finish");check(o&&o->status==op::Status::Plain&&o->who==op::Who::Group,"the finish style affects the group");}
+    {auto o=op::forIni("story_early_finish");check(o&&o->status==op::Status::Plain&&o->who==op::Who::Group&&o->control==std::string("StoryEarly")&&std::string(o->what).find("The host may have set this.")!=std::string::npos&&std::string(o->what).find("F10")!=std::string::npos,"the early finish names its key and the host rule, and has no label");}
+    {auto o=op::forIni("story_finish");check(o&&o->status==op::Status::Plain&&o->who==op::Who::Group,"the finish style affects the group");
+     check(o&&std::string(o->what).find("next start")!=std::string::npos&&std::string(o->what).find("save")!=std::string::npos,"the host finish says the host's save is offered at the next start");}
+    // The story choices only act while Split story cargo is on (the mod refuses them otherwise): each one says so, in the order the page shows them.
+    for(auto key:{"story_take_cases","story_delivered_cargo","story_last_case","story_finish","story_early_finish"}){auto o=op::forIni(key);check(o&&std::string(o->what).find("Needs Split story cargo.")!=std::string::npos,std::string("a story choice says it needs Split story cargo: ")+key);}
+    {auto o=op::forIni("share_story_cases");check(o&&std::string(o->what).find("choices below need this on")!=std::string::npos,"Split story cargo says the choices below need it");}
+    for(auto key:{"cutscene_vote_seconds","cutscene_window_seconds"}){auto o=op::forIni(key);check(o&&std::string(o->what).find("Does nothing while everyone skips alone.")!=std::string::npos,std::string("a vote setting says when it does nothing: ")+key);}
+    {std::vector<std::string> order;for(auto& o:op::all())if(std::string(o.ini).rfind("story_",0)==0||std::string(o.ini)=="share_story_cases")order.push_back(o.ini);
+     check(order==std::vector<std::string>({"share_story_cases","story_take_cases","story_delivered_cargo","story_last_case","story_finish","story_early_finish"}),"the story choices are listed in the order the page shows them");}
     for(auto key:{"spectate","host_fights","join_fights","group_bosses","group_enemy_positions"}){
         auto o=op::forIni(key);check(o&&o->status!=op::Status::Unfinished,std::string("a built group option has no label: ")+key);}
     check(op::forIni("body_detail_metres")&&op::forIni("body_hide_metres"),"the far-character distances are explained");
@@ -148,13 +155,16 @@ int main(int argc,char** argv){
         auto br=op::forIni("group_boss_replays");check(br&&std::string(br->what).find("Story bosses together")!=std::string::npos,"the boss on demand needs the story bosses, and says so");
         auto ho=op::forIni("fight_handoff");check(ho&&std::string(ho->what).find("Offer my fights")!=std::string::npos,"the hand-off needs offered fights, and says so");
         auto zip=op::forIni("group_ziplines");check(zip&&std::string(zip->what).find("Build other players")!=std::string::npos,"ziplines need the received structures, and say so");
-        for(auto key:{"route_record_key","job_board_key","hostile_key"}){auto o=op::forIni(key);check(o&&*o->control&&o->who==op::Who::Me&&o->status==op::Status::Plain,std::string("a key choice: ")+key);}
+        for(auto key:{"route_record_key","job_board_key","hostile_key","handover_key","strandbox_key"}){auto o=op::forIni(key);check(o&&*o->control&&o->who==op::Who::Me&&o->status==op::Status::Plain,std::string("a key choice: ")+key);}
         {auto o=op::forIni("job_board_key");check(o&&std::string(o->what).find("Needs jobs")!=std::string::npos,"the job board key says it needs jobs");}
+        {auto o=op::forIni("handover_key");check(o&&std::string(o->what).find("H is the default")!=std::string::npos&&std::string(o->what).find("New group-play features")!=std::string::npos,"the hand-over key names its default and what it needs");}
+        {auto o=op::forIni("strandbox_key");check(o&&std::string(o->what).find("F6 is the default")!=std::string::npos&&std::string(o->what).find("Publish jobs from Strandbox")!=std::string::npos&&std::string(o->what).find("Off keeps F7 only")!=std::string::npos,"the Strandbox key names its default, what it needs and what off does");}
+        {auto o=op::forIni("route_record_key");check(o&&std::string(o->what).find("hand-over key")!=std::string::npos,"the route key says the hand-over key cannot be used");}
         {auto o=op::forIni("hostile_key");check(o&&std::string(o->what).find("hostile")!=std::string::npos,"the shove key says it needs a hostile job");}
         // what is unfinished, from the code and docs/status/features.toml (the Odradek reveal is not made; the colour is not drawn)
         std::set<std::string> unfinished;
         for(auto& o:op::all())if(o.status==op::Status::Unfinished)unfinished.insert(*o.ini?o.ini:o.control);
-        check(unfinished==std::set<std::string>({"your_colour","group_scan"}),"the unfinished options are exactly the ones the code says");
+        check(unfinished==std::set<std::string>({"your_colour","group_scan","others_death_pose"}),"the unfinished options are exactly the ones the code and docs/VERIFICATION.md say (the death animation showed nothing in the last real game)");
         // keys the mod does not read at all are not offered
         for(auto key:{"cutscene_together","share_story_orders"})check(!op::forIni(key),std::string("an option the mod does not act on is not offered: ")+key);
     }

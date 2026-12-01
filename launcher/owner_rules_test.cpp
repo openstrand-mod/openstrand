@@ -2,6 +2,7 @@
 // name and an explanation here, with the same allowed values or range, and nothing is described that the server does not have.
 // Usage: owner-rules-test ../world/world.cpp ../world/world.h ../world/footpaths.h. MUTANT_OWNERRULES_* must fail here.
 #include "owner_rules.h"
+#include <cctype>
 #include <cstdio>
 #include <fstream>
 #include <map>
@@ -85,6 +86,21 @@ int main(int argc,char** argv) {
     CHECK(find("story_start")&&find("story_start")->group==Group::Story&&valueWords("story_start","players").find("own")!=std::string::npos);
     CHECK(valueWords("story_cases","off").find("nobody")!=std::string::npos);
     for(auto g:groups())CHECK(std::string(groupName(g)).size()>3);
+    // The owner's rule (2026-12-01): a built rule is not labelled, tried or not. Only what is unfinished says so, as "Unfinished: what is
+    // missing". No word for how far a rule was tried appears in any text the owner reads.
+    {
+        auto words=[&](std::string where,std::string t){
+            for(auto& ch:t)ch=char(std::tolower(static_cast<unsigned char>(ch)));
+            for(auto w:{"experimental","in development","not yet tried","untested"})if(t.find(w)!=std::string::npos)SAY("no word for how far it was tried (%s) in %s",w,where.c_str());};
+        for(auto& r:all()){
+            words(r.key,std::string(r.name)+" "+r.what+" "+r.warning+" "+r.unit+" "+r.zero);
+            for(auto& c:r.choices)words(std::string(r.key)+"="+c.value,c.means);
+            words(std::string(r.key)+" (details)",details(r.key,"x","","friends",""));
+        }
+        for(auto p:{"friends","solo","public"})words(p,presetSentence(p));
+        for(auto g:groups())words("group",groupName(g));
+        CHECK(std::string(find("join")->what).find("Unfinished: ")!=std::string::npos);   // the one rule whose value is only recorded says so
+    }
     // The words around the values.
     CHECK(valueWords("limit","0")=="0: no limit");
     CHECK(valueWords("limit","200")=="200 objects");
@@ -94,7 +110,7 @@ int main(int argc,char** argv) {
     CHECK(valueShort("limit","200")=="200 objects"&&valueShort("nothing","7")=="7");
     CHECK(allowed("never_heard_of","anything"));                       // a newer server's rule is still editable
     auto d=details("rankings","on","The leaderboards rank you.","friends","off");
-    CHECK(d.find("Warning:")!=std::string::npos&&d.find("crashed")!=std::string::npos);   // the one rule with a known crash
+    CHECK(d.find("Warning:")!=std::string::npos&&d.find("crash")!=std::string::npos);   // the one rule with a known crash
     CHECK(d.find("friends preset has it as off: off")!=std::string::npos);
     CHECK(details("chat","on","","public","off").find("Warning")==std::string::npos);
     auto u=details("never_heard_of","7","","public","9");

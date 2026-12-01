@@ -115,7 +115,7 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
 enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,OthersDeath,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,BossReplays,FightHandoff,
-      RouteKey,BoardKey,HostileKey,CutsceneWindow,HHelping=870,HSeeing,HWorld,HFights,HKeys};
+      RouteKey,BoardKey,HostileKey,CutsceneWindow,HandoverKey,StrandboxKey,HHelping=870,HSeeing,HWorld,HFights,HKeys};
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
       {OthersDeath,"others_death_pose"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},{BossReplays,"group_boss_replays"},{FightHandoff,"fight_handoff"}};
@@ -1792,26 +1792,26 @@ void layoutSettings(int W){
     EnableWindow(child(VoicePtt),voiceSettings.mode==ds::voice::Mode::PushToTalk);
     for(int id:{VoiceVolume,VoiceInput,VoiceOutput})EnableWindow(child(id),voiceOn);
 }
-// The note under the key pickers: a key the mod already uses (both would react), or one the mod does not accept.
-void updateKeyNote(){
-    std::string note;
-    auto add=[&](const char* what,unsigned vk,unsigned own,bool route){
-        std::string n=launcher::keyName(vk);
-        if(route&&!launcher::routeKeyUsable(vk,false)){note+=what+std::string(": ")+(n=="off"?"a key is needed":n+" cannot be used")+"; the game keeps K. ";return;}
-        auto use=launcher::keyUse(vk,own);if(!use.empty())note+=what+std::string(": ")+n+" is also used for "+use+". ";
-    };
-    add("Route key",groupChoices.routeKey,0x4b,true);add("Job board key",groupChoices.jobBoardKey,0,false);add("Shove key",groupChoices.hostileKey,0,false);
-    set(276,wtext(note));
+// The note under the key pickers: a key the mod does not take, two choices on one key, or a key the mod or the game already uses
+// (group_features.h keyNote).
+void updateKeyNote(){set(276,wtext(launcher::keyNote(groupChoices)));}
+// The two lines of the story and cutscene sections that say when a choice does nothing: the story choices without Split story
+// cargo (the mod refuses them), and the vote settings while everyone skips alone.
+void updateStoryNotes(){
+    set(296,groupChoices.storyCases?L"":L"The choices below do nothing until Split story cargo is on.");
+    set(297,groupChoices.cutsceneSkip=="each"?L"Waiting for votes and Players enter within do nothing while everyone skips alone.":L"");
 }
 void layoutGroup(int W){
     int y=0,col=std::min(300,W*36/100),half=(W-16)/2;
     place(HStory,X0,y,W,26);y+=34;
     int h=wrapH(260,W);place(260,X0,y,W,h);y+=h+6;
-    h=optionH(StoryCases,W);place(StoryCases,X0,y,W,h);y+=h+8;
-    y+=settingsRow(278,StoryFinish,y,col,W-col,W);
-    y+=settingsRow(293,StoryEarly,y,col,W-col,W);
+    h=optionH(StoryCases,W);place(StoryCases,X0,y,W,h);y+=h+4;
+    updateStoryNotes();h=wrapH(296,W);place(296,X0,y,W,h);y+=h?h+8:8;
     y+=settingsRow(271,StoryTake,y,col,W-col,W);
-    y+=settingsRow(261,StoryLast,y,col,W-col,W);y+=settingsRow(262,StoryDelivered,y,col,W-col,W)+14;
+    y+=settingsRow(262,StoryDelivered,y,col,W-col,W);
+    y+=settingsRow(261,StoryLast,y,col,W-col,W);
+    y+=settingsRow(278,StoryFinish,y,col,W-col,W);
+    y+=settingsRow(293,StoryEarly,y,col,W-col,W)+14;
     place(HTogether,X0,y,W,26);y+=34;
     h=wrapH(263,W);place(263,X0,y,W,h);y+=h+6;
     int ids[]={QuickChatBox,Spectate,StoryBosses,EnemyPos,FightsHost,FightsJoin};
@@ -1819,6 +1819,7 @@ void layoutGroup(int W){
     y+=14;place(HCutscenes,X0,y,W,26);y+=34;
     h=wrapH(268,W);place(268,X0,y,W,h);y+=h+6;
     y+=settingsRow(269,CutsceneSkip,y,col,W-col,W);y+=settingsRow(270,CutsceneVote,y,col,100,W);y+=settingsRow(277,CutsceneWindow,y,col,100,W);
+    h=wrapH(297,W);place(297,X0,y,W,h);y+=h?h+8:0;
     y+=14;place(HOthers,X0,y,W,26);y+=34;
     h=wrapH(264,W);place(264,X0,y,W,h);y+=h+8;
     y+=settingsRow(265,BodyDetail,y,col,100,W);y+=settingsRow(266,BodyHide,y,col,100,W)+12;
@@ -1830,13 +1831,14 @@ void layoutGroup(int W){
     y+=14;place(HWorld,X0,y,W,26);y+=34;boxes({ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard});
     y+=14;place(HFights,X0,y,W,26);y+=34;boxes({GroupReplays,BossReplays,FightHandoff});
     y+=14;place(HKeys,X0,y,W,26);y+=34;
-    y+=settingsRow(273,RouteKey,y,col,160,W);y+=settingsRow(274,BoardKey,y,col,160,W);y+=settingsRow(275,HostileKey,y,col,160,W);
+    y+=settingsRow(273,RouteKey,y,col,160,W);y+=settingsRow(294,HandoverKey,y,col,160,W);y+=settingsRow(295,StrandboxKey,y,col,160,W);
+    y+=settingsRow(274,BoardKey,y,col,160,W);y+=settingsRow(275,HostileKey,y,col,160,W);
     h=wrapH(267,W);place(267,X0,y,W,h);y+=h+10;
     updateKeyNote();h=wrapH(276,W);place(276,X0,y,W,h);
     bool edit=!net->lobby;for(int id:{StoryCases,StoryTake,StoryFinish,StoryEarly,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,EnemyPos,FightsHost,FightsJoin,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote})EnableWindow(child(id),edit);
     for(auto& e:ExtraControls)EnableWindow(child(e.first),edit);
     EnableWindow(child(CutsceneWindow),edit);
-    for(int id:{RouteKey,BoardKey,HostileKey})EnableWindow(child(id),edit);
+    for(int id:{RouteKey,HandoverKey,StrandboxKey,BoardKey,HostileKey})EnableWindow(child(id),edit);
 }
 void layoutAbout(int W){
     int y=0,half=(W-12)/2,third=(W-24)/3;
@@ -2293,17 +2295,19 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==StoryTake&&event==CBN_SELCHANGE){groupChoices.storyTake=SendMessageW(child(id),CB_GETCURSEL,0,0)==1?"share":"keep";saveSettings();}
             if((id==StoryLast||id==StoryDelivered)&&event==CBN_SELCHANGE){bool second=SendMessageW(child(id),CB_GETCURSEL,0,0)==1;
                 if(id==StoryLast)groupChoices.storyLast=second?"always":"delivered";else groupChoices.storyDelivered=second?"keep":"remove";saveSettings();}
-            if(id==CutsceneSkip&&event==CBN_SELCHANGE){auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);if(i>=0&&i<4){groupChoices.cutsceneSkip=CutsceneRules[i];saveSettings();}}
+            if(id==CutsceneSkip&&event==CBN_SELCHANGE){auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);if(i>=0&&i<4){groupChoices.cutsceneSkip=CutsceneRules[i];saveSettings();render();}}
             if(id==CutsceneVote&&event==EN_CHANGE){auto v=utf8(text(child(id)));   // 10..120 seconds; anything else is not taken
                 if(!v.empty()&&v.size()<=3&&v.find_first_not_of("0123456789")==std::string::npos&&std::stoul(v)>=launcher::CutsceneVoteMin&&std::stoul(v)<=launcher::CutsceneVoteMax){groupChoices.cutsceneVote=unsigned(std::stoul(v));saveSettings();}}
             if(id==CutsceneWindow&&event==EN_CHANGE){auto v=utf8(text(child(id)));   // 10..600 seconds; anything else is not taken
                 if(!v.empty()&&v.size()<=3&&v.find_first_not_of("0123456789")==std::string::npos&&std::stoul(v)>=launcher::CutsceneWindowMin&&std::stoul(v)<=launcher::CutsceneWindowMax){groupChoices.cutsceneWindow=unsigned(std::stoul(v));saveSettings();}}
             if((id==BodyDetail||id==BodyHide)&&event==EN_CHANGE){auto v=utf8(text(child(id)));   // 0..10000 metres; anything else is not taken
                 if(!v.empty()&&v.size()<=5&&v.find_first_not_of("0123456789")==std::string::npos&&std::stoul(v)<=launcher::BodyMetresMax){(id==BodyDetail?groupChoices.bodyDetail:groupChoices.bodyHide)=unsigned(std::stoul(v));saveSettings();}}
-            if((id==RouteKey||id==BoardKey||id==HostileKey)&&event==CBN_SELCHANGE){   // a key: the list of group_features.h keyOptions(), with Off first for the two that may be off
-                auto i=int(SendMessageW(child(id),CB_GETCURSEL,0,0));if(id!=RouteKey)--i;
+            if((id==RouteKey||id==HandoverKey||id==StrandboxKey||id==BoardKey||id==HostileKey)&&event==CBN_SELCHANGE){   // a key: the list of group_features.h keyOptions(), with Off first for the three that may be off
+                const bool never=id==RouteKey||id==HandoverKey;   // the mod needs these two keys
+                auto i=int(SendMessageW(child(id),CB_GETCURSEL,0,0));if(!never)--i;
                 const auto& opts=launcher::keyOptions();unsigned vk=i<0?0:i<int(opts.size())?opts[size_t(i)].vk:0;
-                if(id==RouteKey){if(vk)groupChoices.routeKey=vk;}else (id==BoardKey?groupChoices.jobBoardKey:groupChoices.hostileKey)=vk;
+                if(never){if(vk)(id==RouteKey?groupChoices.routeKey:groupChoices.handoverKey)=vk;}
+                else (id==BoardKey?groupChoices.jobBoardKey:id==StrandboxKey?groupChoices.strandboxKey:groupChoices.hostileKey)=vk;
                 saveSettings();render();}
             if(id==GroupPolicy&&event==CBN_SELCHANGE){auto i=SendMessageW(child(GroupPolicy),CB_GETCURSEL,0,0);if(i>=0&&i<3){groupPolicy=PolicyNames[i];saveSettings();}}
             if(id==VoiceMode&&event==CBN_SELCHANGE){auto i=SendMessageW(child(VoiceMode),CB_GETCURSEL,0,0);
@@ -2363,7 +2367,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==StoryCases||id==QuickChatBox||id==Spectate||id==StoryBosses||id==EnemyPos||id==FightsHost||id==FightsJoin){
                     auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;auto& g=groupChoices;
                     bool* flag=id==StoryCases?&g.storyCases:id==QuickChatBox?&quickChat:id==Spectate?&g.spectate:id==StoryBosses?&g.storyBosses:id==EnemyPos?&g.enemyPositions:id==FightsHost?&g.hostFights:&g.joinFights;
-                    *flag=checked;saveSettings();}
+                    *flag=checked;saveSettings();if(id==StoryCases)render();}
                 for(auto& e:ExtraControls)if(id==e.first){   // the built group features (group_features.h extras())
                     auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;
                     for(auto& x:launcher::extras())if(std::string(x.key)==e.second)groupChoices.*x.field=checked;
@@ -2454,7 +2458,7 @@ void buildControls(){
     SendMessageW(child(BuildReceived),BM_SETCHECK,buildReceived?BST_CHECKED:BST_UNCHECKED,0);
     // Test mode for the player's own solo and two-player games (U drops materials, stamina and blood stay full); a group
     // server's rules decide for its games.
-    control(PageSettings,TestModeBox,L"BUTTON",L"Test mode (alpha)",BS_AUTOCHECKBOX);SendMessageW(child(TestModeBox),BM_SETCHECK,testMode?BST_CHECKED:BST_UNCHECKED,0);
+    control(PageSettings,TestModeBox,L"BUTTON",L"Test mode",BS_AUTOCHECKBOX);SendMessageW(child(TestModeBox),BM_SETCHECK,testMode?BST_CHECKED:BST_UNCHECKED,0);
     label(PageSettings,CoopRules,L"Co-op rules");
     control(PageSettings,NewGroupFeatures,L"BUTTON",L"New group-play features",BS_AUTOCHECKBOX);
     SendMessageW(child(NewGroupFeatures),BM_SETCHECK,newGroupFeatures?BST_CHECKED:BST_UNCHECKED,0);
@@ -2475,24 +2479,25 @@ void buildControls(){
     label(PageSettings,229,L"Microphone:");control(PageSettings,VoiceInput,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     label(PageSettings,231,L"Playback:");control(PageSettings,VoiceOutput,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     control(PageSettings,Protocol,L"BUTTON",L"Open openstrand:// invite links in this launcher");label(PageSettings,222,L"Settings are saved on change. Each game uses two adjacent UDP ports. A group world that exists keeps its own rules.\nCo-op networking is always enforced offline. Proximity voice is opt-in: it works only where the server allows it, and it is not encrypted.");
-    label(PageAbout,230,(L"OpenStrand "+wtext(COOP_VERSION)+L"\nSteam Director's Cut build 13300582\n\nExperimental; not a playable release. Native Windows launcher.\nCo-op mod standard: Play, Saves, Challenges, Settings, About; DS invites and LAN/Tailscale discovery.\n\nInvite/discovery reference code: coop-mod-kit (MIT).\nNot affiliated with Kojima Productions or the game's publishers.\n\nWire version: "+wtext(wireVersion())).c_str());
+    label(PageAbout,230,(L"OpenStrand "+wtext(COOP_VERSION)+L"\nSteam Director's Cut build 13300582\n\nNative Windows launcher.\nCo-op mod standard: Play, Saves, Challenges, Settings, About; DS invites and LAN/Tailscale discovery.\n\nInvite/discovery reference code: coop-mod-kit (MIT).\nNot affiliated with Kojima Productions or the game's publishers.\n\nWire version: "+wtext(wireVersion())).c_str());
     // The Group settings page: choices for group play only (group_features.h), each with its status in the words of the label.
-    label(PageGroup,260,L"The cases of a story order that everyone has under way are shared between the players.");
+    label(PageGroup,260,L"When friends have the same story order under way, they can share out its cases between them. Each of you still hands in your own order at the terminal.");
     control(PageGroup,StoryCases,L"BUTTON",L"Split story cargo (everyone)",BS_AUTOCHECKBOX);
-    label(PageGroup,278,L"Finish story orders:");control(PageGroup,StoryFinish,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
-    for(auto name:{L"Each player independently",L"Together at our destinations",L"The story host hands in (continue at next start)"})SendMessageW(child(StoryFinish),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
-    SendMessageW(child(StoryFinish),CB_SETCURSEL,groupChoices.storyFinish=="host"?2:groupChoices.storyFinish=="together"?1:0,0);
-    label(PageGroup,293,L"Finish a story order early:");control(PageGroup,StoryEarly,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
-    for(auto name:{L"As the game allows",L"Only when the group agrees",L"Only with every case"})SendMessageW(child(StoryEarly),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
-    SendMessageW(child(StoryEarly),CB_SETCURSEL,groupChoices.storyEarly=="all"?2:groupChoices.storyEarly=="ask"?1:0,0);
+    label(PageGroup,296,L"");
     label(PageGroup,271,L"Cases when you take an order:");control(PageGroup,StoryTake,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
-    for(auto name:{L"Keep all cases",L"Share cases already carried by the group"})SendMessageW(child(StoryTake),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    for(auto name:{L"Keep all its cases",L"Leave out cases a friend already carries"})SendMessageW(child(StoryTake),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     SendMessageW(child(StoryTake),CB_SETCURSEL,groupChoices.storyTake=="share"?1:0,0);
-    label(PageGroup,261,L"Last case:");control(PageGroup,StoryLast,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
-    for(auto name:{L"Wait while another player carries it",L"Make missing cases at the destination"})SendMessageW(child(StoryLast),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     label(PageGroup,262,L"Cases others delivered:");control(PageGroup,StoryDelivered,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"Take them from my load",L"Let me keep them"})SendMessageW(child(StoryDelivered),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    label(PageGroup,261,L"Last case:");control(PageGroup,StoryLast,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    for(auto name:{L"Wait while a friend carries it",L"Make it at my destination"})SendMessageW(child(StoryLast),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     SendMessageW(child(StoryLast),CB_SETCURSEL,groupChoices.storyLast=="always"?1:0,0);SendMessageW(child(StoryDelivered),CB_SETCURSEL,groupChoices.storyDelivered=="keep"?1:0,0);
+    label(PageGroup,278,L"Finish story orders:");control(PageGroup,StoryFinish,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    for(auto name:{L"Each player on their own",L"Everyone meets at their destinations",L"The host hands in; their save is offered at next start"})SendMessageW(child(StoryFinish),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    SendMessageW(child(StoryFinish),CB_SETCURSEL,groupChoices.storyFinish=="host"?2:groupChoices.storyFinish=="together"?1:0,0);
+    label(PageGroup,293,L"Finishing early:");control(PageGroup,StoryEarly,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    for(auto name:{L"As the game allows",L"Only when everyone with the order agrees",L"Only with every case"})SendMessageW(child(StoryEarly),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    SendMessageW(child(StoryEarly),CB_SETCURSEL,groupChoices.storyEarly=="all"?2:groupChoices.storyEarly=="ask"?1:0,0);
     label(PageGroup,263,L"These choices apply on group servers only, from the next game start.");
     control(PageGroup,QuickChatBox,L"BUTTON",L"Quick chat wheel: hold X",BS_AUTOCHECKBOX);
     control(PageGroup,Spectate,L"BUTTON",L"Watch other players' deliveries",BS_AUTOCHECKBOX);
@@ -2504,25 +2509,25 @@ void buildControls(){
         SendMessageW(child(kv.first),BM_SETCHECK,kv.second?BST_CHECKED:BST_UNCHECKED,0);
     label(PageGroup,268,L"Players in the same cutscene can vote to skip it. Holding F10 for 3 seconds always skips it for you alone.");
     label(PageGroup,269,L"Skipping a cutscene:");control(PageGroup,CutsceneSkip,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
-    for(auto name:{L"Everyone skips for himself",L"More than half must vote",L"Everyone must vote",L"The host decides"})SendMessageW(child(CutsceneSkip),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    for(auto name:{L"Each skips on their own",L"More than half must vote",L"Everyone must vote",L"The host decides"})SendMessageW(child(CutsceneSkip),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     {int at=0;for(int i=0;i<4;++i)if(groupChoices.cutsceneSkip==CutsceneRules[i])at=i;SendMessageW(child(CutsceneSkip),CB_SETCURSEL,at,0);}
-    label(PageGroup,270,L"Waiting for votes (10 to 120 s)");control(PageGroup,CutsceneVote,L"EDIT",std::to_wstring(groupChoices.cutsceneVote).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(CutsceneVote),EM_SETLIMITTEXT,3,0);
+    label(PageGroup,297,L"");label(PageGroup,270,L"Waiting for votes (10 to 120 s)");control(PageGroup,CutsceneVote,L"EDIT",std::to_wstring(groupChoices.cutsceneVote).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(CutsceneVote),EM_SETLIMITTEXT,3,0);
     label(PageGroup,277,L"Players enter within (10 to 600 s)");control(PageGroup,CutsceneWindow,L"EDIT",std::to_wstring(groupChoices.cutsceneWindow).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(CutsceneWindow),EM_SETLIMITTEXT,3,0);
     label(PageGroup,264,L"Other players' characters far away (saves frame rate; 0 means never)");
     label(PageGroup,265,L"Simplified beyond (m)");control(PageGroup,BodyDetail,L"EDIT",std::to_wstring(groupChoices.bodyDetail).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(BodyDetail),EM_SETLIMITTEXT,5,0);
     label(PageGroup,266,L"Hidden beyond (m)");control(PageGroup,BodyHide,L"EDIT",std::to_wstring(groupChoices.bodyHide).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(BodyHide),EM_SETLIMITTEXT,5,0);
     // The built features that had no control, and the key choices. A caption says "(everyone)" where the whole group must choose
     // the same and "Unfinished" where something is missing (options_text.cpp has what); the help strip has the rest.
-    label(PageGroup,272,L"These features are built: try them and tell us what you find. Where one needs another choice or other players shown, its explanation says so; a choice that cannot work in a session is left out of it.");
+    label(PageGroup,272,L"These features are built. Where one needs another choice or other players shown, its explanation says so; a choice that cannot work in a session is left out of it.");
     heading(PageGroup,HHelping,L"Helping each other");heading(PageGroup,HSeeing,L"Seeing each other");heading(PageGroup,HWorld,L"The shared world");heading(PageGroup,HFights,L"Fights and bosses");heading(PageGroup,HKeys,L"Keys");
     control(PageGroup,GroupPullFree,L"BUTTON",L"Help a caught player struggle free (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GroupCarry,L"BUTTON",L"Carry a player who is down: H (everyone)",BS_AUTOCHECKBOX);
-    control(PageGroup,GroupLoad,L"BUTTON",L"Load cargo onto a friend's vehicle: H (everyone)",BS_AUTOCHECKBOX);
+    control(PageGroup,GroupLoad,L"BUTTON",L"Load cargo onto a friend's vehicle: hand-over key (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GestureBox,L"BUTTON",L"Gestures: number pad 1 to 5",BS_AUTOCHECKBOX);
     control(PageGroup,GroupRoster,L"BUTTON",L"Player list: hold O",BS_AUTOCHECKBOX);
     control(PageGroup,GroupScan,L"BUTTON",L"Share Odradek scans (unfinished; everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GroupMarkers,L"BUTTON",L"Share map pins (everyone)",BS_AUTOCHECKBOX);
-    control(PageGroup,OthersDeath,L"BUTTON",L"Death animation of others",BS_AUTOCHECKBOX);
+    control(PageGroup,OthersDeath,L"BUTTON",L"Death animation of others (unfinished)",BS_AUTOCHECKBOX);
     control(PageGroup,RiderPose,L"BUTTON",L"Seated riders",BS_AUTOCHECKBOX);
     control(PageGroup,VehiclePush,L"BUTTON",L"Solid vehicles",BS_AUTOCHECKBOX);
     control(PageGroup,ParkedVehicles,L"BUTTON",L"Vehicles left for the others (everyone)",BS_AUTOCHECKBOX);
@@ -2535,11 +2540,12 @@ void buildControls(){
     control(PageGroup,BossReplays,L"BUTTON",L"Story boss on demand (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,FightHandoff,L"BUTTON",L"Fights carry on when a player leaves (everyone)",BS_AUTOCHECKBOX);
     for(auto& e:ExtraControls)for(auto& x:launcher::extras())if(std::string(x.key)==e.second)SendMessageW(child(e.first),BM_SETCHECK,groupChoices.*x.field?BST_CHECKED:BST_UNCHECKED,0);
-    label(PageGroup,273,L"Key to record a route:");label(PageGroup,274,L"Key for the job board:");label(PageGroup,275,L"Key to shove in a hostile race:");label(PageGroup,276,L"");
-    control(PageGroup,RouteKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageGroup,BoardKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageGroup,HostileKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
-    for(int id:{RouteKey,BoardKey,HostileKey}){   // the keys of group_features.h keyOptions(); Off first for the two that may be off
-        auto keyVk=id==RouteKey?groupChoices.routeKey:id==BoardKey?groupChoices.jobBoardKey:groupChoices.hostileKey;int sel=0,at=0;
-        if(id!=RouteKey){SendMessageW(child(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Off"));++at;}
+    label(PageGroup,273,L"Key to record a route:");label(PageGroup,294,L"Key to hand cargo over:");label(PageGroup,295,L"Key for Strandbox:");label(PageGroup,274,L"Key for the job board:");label(PageGroup,275,L"Key to shove in a hostile race:");label(PageGroup,276,L"");
+    control(PageGroup,RouteKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageGroup,HandoverKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageGroup,StrandboxKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    control(PageGroup,BoardKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageGroup,HostileKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    for(int id:{RouteKey,HandoverKey,StrandboxKey,BoardKey,HostileKey}){   // the keys of group_features.h keyOptions(); Off first for the three that may be off
+        auto keyVk=id==RouteKey?groupChoices.routeKey:id==HandoverKey?groupChoices.handoverKey:id==StrandboxKey?groupChoices.strandboxKey:id==BoardKey?groupChoices.jobBoardKey:groupChoices.hostileKey;int sel=0,at=0;
+        if(id!=RouteKey&&id!=HandoverKey){SendMessageW(child(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Off"));++at;}
         for(auto& o:launcher::keyOptions()){SendMessageW(child(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(o.label).c_str()));if(o.vk==keyVk)sel=at;++at;}
         SendMessageW(child(id),CB_SETCURSEL,sel,0);}
     label(PageGroup,267,L"A choice marked \"everyone\" only works when every player in the group turns it on. Point at an option, or move to it with the keyboard or the controller, to read what it does.");
@@ -2553,7 +2559,7 @@ void buildControls(){
     heading(PageJobs,HJobs,L"Community jobs");heading(PageJobs,HJobImport,L"Import and queue");
     heading(PageSettings,HGame,L"Game");heading(PageSettings,HGroup,L"Hosting and joining");heading(PageSettings,HVoice,L"Voice");heading(PageSettings,HLinks,L"Invite links");
     heading(PageGroup,HStory,L"Story");heading(PageGroup,HTogether,L"Playing together");heading(PageGroup,HCutscenes,L"Cutscenes");heading(PageGroup,HOthers,L"Other characters");
-    for(int id:{260,263,264,267,272,276})dim(id);
+    for(int id:{260,263,264,267,272,276,296,297})dim(id);
     heading(PageAbout,HAbout,L"About");heading(PageAbout,HUpdates,L"Updates");heading(PageAbout,HHelp,L"Help and support");
     ui::kind(child(CoopRules),ui::Kind::Heading);headingIds.push_back(CoopRules);
     for(int id:std::initializer_list<int>{202,203,210,211,212,213,220,222,224,230,240,242,243,244,251,JInfo,JQueued,JNote,PubNote,UpdateNote})dim(id);

@@ -163,7 +163,7 @@ hosting and joining, including the headless group flow; it is independent of **N
 
 Before writing the game's config, the launcher requests `POST …/coop/job-token` with the identified `player` and
 `publish: true`, signed under `identity=keys`. It keeps the credential in memory and writes `job_token` with
-`jobs: true`, `strandbox: true` and `strandbox_key: 117` (**F6**, Strandbox's own key: the player needs neither test
+`jobs: true`, `strandbox: true` and `strandbox_key: 117` (**F6** unless the player chose another key or none, Group settings; Strandbox's own key: the player needs neither test
 mode nor the debug menu to open it) to `mod.json`. The mod reads the server's job policy; publishing remains subject
 to that policy. A refused, unavailable, malformed or read-only credential stops an opted-in launch with a message.
 Older servers can still be joined with the setting off.
@@ -190,7 +190,7 @@ not built.
 - **`build_received`:** on by default, per player. Off writes `"build_received": false` and omits `build_social`. Not
   written for the two-player shared world.
 - **`new_group_features`:** off by default, per player (`group_features.cpp`). `group_signals`, `group_shout` and
-  `group_rescue` are written whenever it is on; `group_handover`, `handover_key` (`72`), `lost_cargo_notices`,
+  `group_rescue` are written whenever it is on; `group_handover`, `handover_key` (`72`, or the key chosen in Group settings that the mod accepts), `lost_cargo_notices`,
   `group_materials` and `group_signs` also need the notice token. Shared lockers need no mod key.
 - **`quick_chat`:** `quick_chat=1` in `launcher.ini` (off by default), set by **Group settings** → **Quick chat wheel**. Written
   beside `chat`, so only with a notice token; never in solo or two-player configs.
@@ -274,7 +274,7 @@ missing (`Status::Unfinished` and `missing`; a built feature has no label, tried
   when the "everyone must agree" mark is lost; it also fixes which options are unfinished and that a key the mod does not act on is not offered.
 - **Group settings page:** `GroupChoices` (`group_features.h`) holds the choices; `groupChoicesFromIni`, `groupChoicesPairs` and
   `groupChoicesConfig` read, keep and write them; `extras()` lists the 19 built features that have a check box each, `keyOptions()` the keys of
-  the three key pickers, and `routeKeyConfig` and `keyChoicesConfig` write the keys that depend on the rest of the config. [Keys the launcher writes from its Group settings](configuration.md#keys-the-launcher-writes-from-its-group-settings)
+  the five key pickers, `sessionKeys` settles the route and hand-over keys against each other, and `routeKeyConfig`, `keyChoicesConfig` and `strandboxKeyConfig` write the keys that depend on the rest of the config. [Keys the launcher writes from its Group settings](configuration.md#keys-the-launcher-writes-from-its-group-settings)
   lists them. The audit of all options is [launcher-options.md](launcher-options.md).
 
 ## Jobs tab

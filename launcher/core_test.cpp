@@ -137,7 +137,7 @@ int main(int argc,char** argv) {
         check(c.role==(host?"host":"client")&&c.slot==(host?3:4)&&c.peerSlot==(host?4:3),"role and exact ports");
         check(c.peer==s.peer&&c.session==s.secret&&c.required&&!c.selfTick&&c.gameThread&&c.puppetProbe&&c.partner=="own"&&c.partnerGear&&c.partnerMarker&&c.partnerVehicle&&c.notices&&c.shareEnvironment=="rain"&&c.shareEnemies&&c.shareOrders&&c.shareOrderUnits&&c.shareRoads&&c.shareSavedStructures&&!c.autoContinue&&!c.virtualPad,"session and play defaults");}
     {auto solo=s;solo.solo=true;check(!mod::parseConfig(launcher::config(solo)).notices&&mod::parseConfig(launcher::config(s)).notices,"no session notices in a solo session");}
-    {   // Test mode (alpha) in the player's own games, solo and two-player: his Settings choice, off by default.
+    {   // Test mode in the player's own games, solo and two-player: his Settings choice, off by default.
         check(!mod::parseConfig(launcher::config(s)).testMode.on,"no test mode by default");
         auto t=s;t.testMode=true;check(mod::parseConfig(launcher::config(t)).testMode.on,"Settings: test mode in a two-player game");
         auto solo=t;solo.solo=true;auto c=mod::parseConfig(launcher::config(solo)).testMode;check(c.on&&c.materialsKey==0x55,"and in a solo game");
@@ -832,8 +832,8 @@ int main(int argc,char** argv) {
             check(o.vk!=0x1b&&o.vk>6&&!(o.vk>=0x10&&o.vk<=0x12)&&!(o.vk>=0xa0&&o.vk<=0xa5),std::string("no mouse button, modifier or Esc: ")+o.name);}
         check(launcher::keyName(0)=="off"&&launcher::keyName(0x01)=="off","off is 0");
         check(launcher::keyUse(0x48,0).find("hand")!=std::string::npos&&launcher::keyUse(0x4b,0x4b).empty()&&!launcher::keyUse(0x4b,0).empty()&&launcher::keyUse(0x51,0).empty()&&launcher::keyUse(0,0).empty(),"a key the mod uses is named, its own default is not a conflict");
-        for(unsigned vk:{0x71u,0x4au,0x78u})check(!launcher::routeKeyUsable(vk,false),"the mod refuses this route key");
-        check(launcher::routeKeyUsable(0x48,false)&&!launcher::routeKeyUsable(0x48,true)&&launcher::routeKeyUsable(0x77,true)&&!launcher::routeKeyUsable(0,false),"H is refused only with cargo hand-over; off is never written");
+        for(unsigned vk:{0x71u,0x4au,0x78u})check(!launcher::routeKeyUsable(vk,0)&&!launcher::routeKeyUsable(vk,0x48),"the mod refuses this route key");
+        check(launcher::routeKeyUsable(0x48,0)&&!launcher::routeKeyUsable(0x48,0x48)&&launcher::routeKeyUsable(0x77,0x48)&&!launcher::routeKeyUsable(0,0)&&launcher::routeKeyUsable(0x48,0x47)&&!launcher::routeKeyUsable(0x47,0x47),"the hand-over key is refused as the route key only with cargo hand-over; off is never written");
         for(auto group:{Group::None,Group::Host})for(bool features:{false,true}){
             launcher::Session s;s.group=group;if(group!=Group::None){s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";s.newGroupFeatures=features;}
             auto before=cfgOk(s);
@@ -855,6 +855,48 @@ int main(int argc,char** argv) {
             check(parsed.jobs&&parsed.jobBoardKey==0x77&&parsed.hostileKey==0,"with publishing on, the job board key reaches the mod and the shove key waits for hostile mode");
             s.choices.jobBoardKey=0;check(mod::parseConfig(cfgOk(s)).jobBoardKey==0,"off is not written");
         }
+    }
+    {   // The hand-over key and Strandbox's key: two more pickers beside the route, job board and shove keys (group_features.h). Each is
+        // written only where the mod's own parser accepts it, so a choice never fails a start, and the default config is unchanged.
+        using launcher::Group;using launcher::GroupChoices;
+        auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){check(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
+        auto session=[&](bool features){launcher::Session s;s.group=Group::Host;s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";s.newGroupFeatures=features;return s;};
+        auto s=session(true);auto before=cfgOk(s);
+        check(mod::parseConfig(before).groupHandover&&mod::parseConfig(before).handoverKey==0x48&&before.find("\"handover_key\":72")!=std::string::npos,"the default hand-over key is H, as before");
+        s.choices.handoverKey=0x47;check(mod::parseConfig(cfgOk(s)).handoverKey==0x47,"a chosen hand-over key reaches the mod");
+        s.choices.handoverKey=0x48;check(cfgOk(s)==before,"the default choice writes what it always wrote");
+        // keys the mod refuses for hand-over stay H: J riding along, N blood, B ping, P server page, the route key K, and a game key
+        for(unsigned bad:{0x4au,0x4eu,0x42u,0x50u,0x4cu,0x58u,0x59u,0x4bu,0u,0x100u}){s.choices.handoverKey=bad;check(cfgOk(s)==before,"a hand-over key the mod would refuse is not written, H stays");}
+        {   // the route key and the hand-over key never take the same key: the later conflict goes back to its default
+            auto t=session(true);t.choices.routeKey=0x77;t.choices.handoverKey=0x77;auto p=mod::parseConfig(cfgOk(t));
+            check(p.routeRecordKey==0x4b&&p.handoverKey==0x77,"one key chosen for both: the hand-over key keeps it, the route key goes back to K");
+            t.choices.routeKey=0x48;t.choices.handoverKey=0x77;p=mod::parseConfig(cfgOk(t));check(p.routeRecordKey==0x48&&p.handoverKey==0x77,"H is free for the route key once hand-over moved");
+            t.choices.routeKey=0x4b;t.choices.handoverKey=0x4b;p=mod::parseConfig(cfgOk(t));check(p.routeRecordKey==0x4b&&p.handoverKey==0x48,"K for hand-over while K records routes: hand-over stays H");
+            auto off=session(false);off.choices.handoverKey=0x77;auto text=cfgOk(off);check(text.find("handover_key")==std::string::npos&&!mod::parseConfig(text).groupHandover,"no hand-over, no hand-over key");
+        }
+        {auto t=session(true);t.serverTestMode=true;t.choices.handoverKey=0x55;auto p=mod::parseConfig(cfgOk(t));check(p.groupHandover&&p.handoverKey==0x48&&p.testMode.on,"test mode's crate key U is not taken for hand-over");
+         t.serverTestMode=false;p=mod::parseConfig(cfgOk(t));check(p.handoverKey==0x55,"U is fine without test mode");}
+        // Strandbox's key: with publishing only, F6 unless chosen, 0 (F7 only) when off
+        auto pub=session(false);pub.publishJobs=true;pub.jobToken="Tok12345";
+        check(mod::parseConfig(cfgOk(pub)).strandboxKey==mod::StrandboxKey&&cfgOk(pub).find("\"strandbox_key\":117")!=std::string::npos,"the default Strandbox key is F6, as before");
+        pub.choices.strandboxKey=0x77;check(mod::parseConfig(cfgOk(pub)).strandboxKey==0x77,"a chosen Strandbox key reaches the mod");
+        pub.choices.strandboxKey=0;{auto t=cfgOk(pub);auto p=mod::parseConfig(t);check(p.strandbox&&p.strandboxKey==0&&t.find("\"strandbox_key\":0")!=std::string::npos,"off writes 0: Strandbox from F7 only");}
+        pub.choices.strandboxKey=0x100;check(mod::parseConfig(cfgOk(pub)).strandboxKey==mod::StrandboxKey,"a value outside the keys is F6");
+        {auto t=session(false);t.choices.strandboxKey=0x77;auto text=cfgOk(t);check(text.find("strandbox")==std::string::npos,"no publishing, no Strandbox key");}
+        // launcher.ini
+        {GroupChoices set;set.handoverKey=0x47;set.strandboxKey=0;std::string ini;for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
+         auto back=launcher::groupChoicesFromIni(ini);
+         check(back.handoverKey==0x47&&back.strandboxKey==0&&ini.find("handover_key=G")!=std::string::npos&&ini.find("strandbox_key=off")!=std::string::npos,"both keys are kept by name, and Strandbox's off is kept");
+         auto bad=launcher::groupChoicesFromIni("[launcher]\nhandover_key=off\nstrandbox_key=999\n");
+         check(bad.handoverKey==0x48&&bad.strandboxKey==0x75,"hand-over is never off; an unknown Strandbox key is F6");
+         check(launcher::groupChoicesFromIni("[launcher]\n").handoverKey==0x48&&launcher::groupChoicesFromIni("[launcher]\n").strandboxKey==0x75,"missing keys are the defaults");}
+        // the note under the lists
+        {GroupChoices c;check(launcher::keyNote(c).empty(),"the defaults need no note");
+         c.handoverKey=0x4a;check(launcher::keyNote(c).find("Hand-over key: J cannot be used")!=std::string::npos&&launcher::keyNote(c).find("keeps H")!=std::string::npos,"a refused hand-over key is named, with what stays");
+         c=GroupChoices{};c.routeKey=c.handoverKey=0x77;check(launcher::keyNote(c).find("Route key: F8 is also the hand-over key")!=std::string::npos,"one key for both is named");
+         c=GroupChoices{};c.strandboxKey=0x48;check(launcher::keyNote(c).find("Strandbox key: H is also")!=std::string::npos,"Strandbox on H clashes with hand-over");
+         c=GroupChoices{};c.jobBoardKey=c.hostileKey=0x73;check(launcher::keyNote(c).find("Shove key: F4 is also the Job board key")!=std::string::npos,"two choices on one key are named");
+         c=GroupChoices{};c.strandboxKey=0;check(launcher::keyNote(c).empty(),"Strandbox off needs no note");}
     }
     // Setup from the launcher: install_test.cpp (the shared install core).
     std::cout<<"PASS: launcher config, DS invites, discovery, rendezvous, safe release startup, isolated backups and diagnostics\n";
