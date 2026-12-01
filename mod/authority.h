@@ -58,6 +58,10 @@ struct Entry {uint64_t player=0,heardAt=0,candidate=0,candidateSince=0,pin=0;uin
     uint64_t group=0,changedAt=0,prev=0;double reach=0;std::map<uint64_t,std::pair<double,uint64_t>> threats;};   // prev: the authority before this one (0: none): its last word on a member that fell as it changed hands still counts
 enum class Why : uint8_t {None,Nearer,Stale,Pinned,Threat,Unable,First};
 const char* name(Why);
+// A STEER pose claims or refreshes a member's authority only from a player this game knows (on its roster); a hand-over at any
+// range is legitimate, so there is no distance rule. `roster`: the ids of the players this game shows or the relay lists near.
+// self: this game's own id (its own echo is fine).
+bool knownSource(uint64_t source,uint64_t self,const std::set<uint64_t>& roster);
 class Table {
 public:
     // A member this game knows: its first authority is the trap's owner (epoch 0; owner 0: nobody yet, the nearest able

@@ -234,4 +234,11 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     if(a.member||i!=w.size())return std::nullopt;
     return a;
 }
+bool knownSource(uint64_t source,uint64_t self,const std::set<uint64_t>& roster){
+#ifndef MUTANT_AUTHORITY_ANY_SOURCE
+    return source!=0&&(source==self||roster.count(source)!=0);
+#else
+    (void)self;(void)roster;return source!=0;   // the mutant: any sender of a STEER may take a member
+#endif
+}
 }

@@ -290,7 +290,12 @@ void slide(){
     CHECK(!puppetStep(a,{10,0,0},50,0,0).snapped);                                                    // under 15 m: a step, seen or not
     CHECK(puppetStep(a,b,50,0).snapped&&!puppetStep(a,{20,0,0},50,0).snapped);                       // unknown: the old rule (beyond 40 m)
 }
-int main(){
+void sources(){
+    const std::set<uint64_t> roster{2,3};
+    CHECK(knownSource(2,1,roster)&&knownSource(3,1,roster)&&knownSource(1,1,roster));   // the roster, and this game's own echo
+    CHECK(!knownSource(9,1,roster)&&!knownSource(0,1,roster)&&!knownSource(4,1,{}));        // a stranger, nobody
+}
+int main(){sources();
     worldFirst();slide();unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();ableFlags();left();parsing();
     if(failures){std::fprintf(stderr,"authority: %d failure(s)\n",failures);return 1;}
     std::puts("authority: dynamic authority over trap members holds (3 games)");

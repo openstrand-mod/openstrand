@@ -318,8 +318,12 @@ std::vector<Hit> Sender::pending(uint64_t now){
     }
     return out;
 }
-bool Sender::ack(uint64_t from,uint64_t key,uint16_t seq){
-    (void)from;
+bool Sender::ack(uint64_t from,uint64_t key,uint16_t seq,const std::function<bool(uint64_t,uint64_t)>& authority){
+#ifndef MUTANT_ENEMYHIT_ACK_ANY_SOURCE
+    if(!authority||!authority(from,key))return false;
+#else
+    (void)from;(void)authority;
+#endif
 #ifdef MUTANT_ENEMYHIT_NO_ACK
     (void)key;(void)seq;return false;
 #else
@@ -343,17 +347,40 @@ void Receiver::owe(const Ack& a,uint64_t now){
     for(auto& o:owed_)if(o.ack==a){o.at=now;return;}
     owed_.push_back({a,now});
 }
-std::vector<Applied> Receiver::take(uint64_t from,const std::vector<Hit>& hits,const std::function<bool(uint64_t)>& isMine,uint64_t now){
-    std::vector<Applied> out;
+void Receiver::prune(uint64_t now,uint64_t keep){
 #ifndef MUTANT_ENEMYHIT_NO_FORGET
     for(auto it=peers_.begin();it!=peers_.end();){
-        if(it->first!=from&&now>=it->second.last&&now-it->second.last>=ForgetMs){it=peers_.erase(it);++c_.forgotten;}else ++it;
+        if(it->first!=keep&&now>=it->second.last&&now-it->second.last>=ForgetMs){it=peers_.erase(it);++c_.forgotten;}else ++it;
     }
 #endif
-    Peer& p=peers_[from];p.last=now;
+#ifndef MUTANT_ENEMYHIT_PEERS_UNBOUNDED
+    while(peers_.size()>PeersMax){auto old=peers_.end();
+        for(auto it=peers_.begin();it!=peers_.end();++it)if(it->first!=keep&&(old==peers_.end()||it->second.last<old->second.last))old=it;
+        if(old==peers_.end())break;
+        peers_.erase(old);++c_.forgotten;}
+#endif
+}
+void Receiver::observe(uint64_t key,bool mine,uint64_t now){
+    const auto it=wasMine_.find(key);
+    if(it!=wasMine_.end()&&!it->second&&mine)gained(key,now);
+    wasMine_[key]=mine;
+}
+bool Receiver::acknowledged(uint64_t sender,uint64_t key,uint16_t seq) const {
+#ifndef MUTANT_ENEMYHIT_NO_RECHECK
+    return elsewhere_.count({sender,key,seq})!=0;
+#else
+    (void)sender;(void)key;(void)seq;return false;
+#endif
+}
+std::vector<Applied> Receiver::take(uint64_t from,const std::vector<Hit>& hits,const std::function<bool(uint64_t)>& isMine,uint64_t now,const std::function<bool(const Hit&)>& admit){
+    std::vector<Applied> out;
+    Peer& p=peers_[from];p.last=now;prune(now,from);
     for(const auto& h:hits){
         ++c_.taken;
         if(!valid(h))continue;
+#ifndef MUTANT_ENEMYHIT_NO_OBSERVE
+        observe(h.key,isMine(h.key),now);   // a member that just became ours settles before this hit is judged
+#endif
 #ifndef MUTANT_ENEMYHIT_THREAT_APPLIED
         if(h.flags&FlagThreatOnly){++c_.threatOnly;continue;}   // threat only: counted by witness(), never applied or acked
 #endif
@@ -377,6 +404,9 @@ std::vector<Applied> Receiver::take(uint64_t from,const std::vector<Hit>& hits,c
             if(now<g->second+SettleMs){++c_.settling;continue;}
             gained_.erase(g);
         }
+#endif
+#ifndef MUTANT_ENEMYHIT_NO_ADMIT
+        if(admit&&!admit(h))continue;
 #endif
         remember(p,h.seq);owe({from,h.key,h.seq},now);
         out.push_back({from,h});++c_.applied;
@@ -415,11 +445,22 @@ std::vector<Ack> Receiver::acks(uint64_t now){
 #endif
     return out;
 }
-void Receiver::heard(const std::vector<Ack>& acks,uint64_t now){
+void Receiver::heard(uint64_t from,const std::vector<Ack>& acks,const std::function<bool(uint64_t,uint64_t)>& authority,const std::function<bool(uint64_t)>& player,uint64_t now){
 #ifdef MUTANT_ENEMYHIT_NO_HEARD
-    (void)acks;(void)now;
+    (void)from;(void)acks;(void)authority;(void)player;(void)now;
 #else
-    for(const auto& a:acks){if(!valid(a))continue;Peer& p=peers_[a.toPlayer];p.last=now;remember(p,a.seq);}
+    prune(now,from);
+    for(const auto& a:acks){if(!valid(a))continue;
+#ifndef MUTANT_ENEMYHIT_HEARD_ANY_SOURCE
+        if(!authority||!authority(from,a.key))continue;   // only the member's authority says a hit was applied
+#endif
+#ifndef MUTANT_ENEMYHIT_HEARD_ANY_TARGET
+        if(!player||!player(a.toPlayer))continue;
+#endif
+        Peer& p=peers_[a.toPlayer];p.last=now;remember(p,a.seq);
+        const auto t=std::make_tuple(a.toPlayer,a.key,a.seq);
+        if(elsewhere_.insert(t).second){elsewhereOrder_.push_back(t);while(elsewhereOrder_.size()>ElsewhereMax){elsewhere_.erase(elsewhereOrder_.front());elsewhereOrder_.pop_front();}}
+        prune(now,from);}
 #endif
 }
 void Receiver::gained(uint64_t key,uint64_t now){gained_[key]=now;}
@@ -594,4 +635,43 @@ uint16_t permille(float value,float full){
     if(!(full>0)||!std::isfinite(value))return 1000;
     return uint16_t(std::lround(std::max(0.f,std::min(1.f,value/full))*1000));
 }
+}
+namespace mod::enemyhit {
+const char* name(Refused r){
+    switch(r){case Refused::None:return "ok";case Refused::Stranger:return "an unknown player";case Refused::Far:return "too far from the member";case Refused::Unplaced:return "no known place and not near";
+        case Refused::Amount:return "an amount out of range";case Refused::Down:return "a down condition without a blow";case Refused::Rate:return "too many hits a second";}
+    return "?";}
+Refused Admission::screen(const Hit& h,const Origin& o) const {
+#ifndef MUTANT_ENEMYHIT_ADMIT_STRANGER
+    if(!o.known)return Refused::Stranger;
+#endif
+    if(o.placeKnown){
+#ifndef MUTANT_ENEMYHIT_ADMIT_FAR
+        if(!(o.metres<=ReachM))return Refused::Far;
+#endif
+    }else{
+#ifndef MUTANT_ENEMYHIT_ADMIT_UNPLACED
+        if(!o.nearby)return Refused::Unplaced;
+#endif
+    }
+#ifndef MUTANT_ENEMYHIT_ADMIT_AMOUNT
+    if(!std::isfinite(h.life)||!std::isfinite(h.stamina)||h.life>AmountCap||h.stamina>AmountCap)return Refused::Amount;
+#endif
+    return Refused::None;}
+Refused Admission::admit(uint64_t from,const Hit& h,const Origin& o,uint64_t now){
+    Refused r=screen(h,o);
+#ifndef MUTANT_ENEMYHIT_ADMIT_DOWN
+    if(r==Refused::None&&h.condition!=enemies::Up&&!(h.life>0||h.stamina>0||(h.flags&FlagNative)))r=Refused::Down;   // defeat comes with a blow
+#endif
+    if(r==Refused::None){
+        auto& t=times_[from];
+        while(!t.empty()&&(now<t.front()||now-t.front()>=1000))t.pop_front();
+#ifndef MUTANT_ENEMYHIT_ADMIT_RATE
+        if(t.size()>=PerSecondMax)r=Refused::Rate;else
+#endif
+        t.push_back(now);
+        for(auto it=times_.begin();it!=times_.end()&&times_.size()>PeersMax;){if(it->first!=from&&(it->second.empty()||now<it->second.back()||now-it->second.back()>=1000))it=times_.erase(it);else ++it;}}
+    switch(r){case Refused::None:++c_.admitted;break;case Refused::Stranger:++c_.stranger;break;case Refused::Far:++c_.distant;break;case Refused::Unplaced:++c_.unplaced;break;
+        case Refused::Amount:++c_.amount;break;case Refused::Down:++c_.down;break;case Refused::Rate:++c_.rate;break;}
+    return r;}
 }

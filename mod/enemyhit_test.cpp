@@ -208,6 +208,8 @@ void points_(){
     h.life=std::numeric_limits<float>::quiet_NaN();h.flags=0;CHECK(points(h)==0.5);
     h.life=-5;CHECK(points(h)==0.5);
 }
+const auto anyAuth=[](uint64_t,uint64_t){return true;};
+const auto anyPlayer=[](uint64_t){return true;};
 void sender(){
     Sender s(65534);
     auto a=s.add(hit(1,2,1),1000);CHECK(a&&*a==65534);
@@ -219,8 +221,8 @@ void sender(){
     CHECK(s.pending(1600).empty()&&s.pending(1649).empty());
     p=s.pending(1650);CHECK(p.size()==3);   // 150 ms after the send
     CHECK(s.inFlight(2));
-    CHECK(s.ack(9,2,65535)&&!s.ack(9,2,65535)&&!s.inFlight(2)&&s.size()==2);
-    CHECK(!s.ack(9,3,5));   // another seq
+    CHECK(s.ack(9,2,65535,anyAuth)&&!s.ack(9,2,65535,anyAuth)&&!s.inFlight(2)&&s.size()==2);
+    CHECK(!s.ack(9,3,5,anyAuth));   // another seq
     p=s.pending(1800);CHECK(p.size()==2&&p[0].key==1&&p[1].key==3);
     p=s.pending(3999);CHECK(p.size()==2&&s.counters().expired==0);   // 2999 ms old
     p=s.pending(4150);CHECK(p.size()==1&&p[0].key==3&&s.counters().expired==1);   // key 1 is 3150 ms old: gone
@@ -272,7 +274,8 @@ void receiver(){
     Receiver n;
     auto none=n.take(2,{seqd(9,1)},[](uint64_t){return false;},0);
     CHECK(none.empty()&&n.acks(1).empty()&&n.counters().notMine==1);
-    auto later=n.take(2,{seqd(9,1)},[](uint64_t){return true;},150);CHECK(later.size()==1&&n.acks(151).size()==1);
+    auto later=n.take(2,{seqd(9,1)},[](uint64_t){return true;},150);CHECK(later.empty()&&n.counters().settling==1);   // it became ours between the two: it settles first
+    later=n.take(2,{seqd(9,1)},[](uint64_t){return true;},1000);CHECK(later.size()==1&&n.acks(1001).size()==1);   // and still delivers
     // arrival out of order
     Receiver o;size_t total=0;for(uint16_t q:{5,3,4,1,2,5,3,0,4})total+=takeAll(o,2,{seqd(1,q)},10).size();CHECK(total==6);
     // across the wrap and a window of 256
@@ -296,14 +299,14 @@ void receiver(){
 void handover(){
     // hits heard acked elsewhere are never applied here
     Receiver r;
-    r.heard({{2,1,7}},0);
+    r.heard(5,{{2,1,7}},anyAuth,anyPlayer,0);
     CHECK(takeAll(r,2,{seqd(1,7)},10).empty()&&r.acks(10).size()==1);   // acked for the sender: it is applied somewhere
     CHECK(takeAll(r,2,{seqd(1,8)},10).size()==1);
-    r.heard({Ack{0,1,1}},0);   // invalid ack ignored
+    r.heard(5,{Ack{0,1,1}},anyAuth,anyPlayer,0);   // invalid ack ignored
     // a member gained by a hand-over: its hits wait for SettleMs, and the old authority's acks arrive meanwhile
     Receiver g;g.gained(1,1000);
     CHECK(takeAll(g,2,{seqd(1,1),seqd(1,2)},1100).empty()&&g.acks(1100).empty()&&g.counters().settling==2);
-    g.heard({{2,1,1}},1500);
+    g.heard(5,{{2,1,1}},anyAuth,anyPlayer,1500);
     CHECK(takeAll(g,2,{seqd(1,1),seqd(1,2),seqd(5,3)},1600).size()==1);   // seq 1 was acked elsewhere; seq 2 still waits
     auto after=takeAll(g,2,{seqd(1,1),seqd(1,2)},1800);CHECK(after.size()==1&&after[0].hit.seq==2);
     CHECK(takeAll(g,2,{seqd(1,9)},1801).size()==1);   // the settle is over for good
@@ -397,11 +400,74 @@ void deciding(){
 // Three games, 30% loss, duplicates, reordering, 80-300 ms; the authority passes from game 1 to game 2 with hits in flight.
 struct Packet { uint64_t at;int to;uint64_t from;std::vector<uint8_t> bytes; bool operator<(const Packet& o) const {return at>o.at;} };
 struct Truth { int life=100;uint16_t stamina=1000; uint8_t cond=en::Up; };
+// Who may stop a hit's resend, say it was applied, or have a hit applied at all.
+void forged(){
+    const auto authority=[](uint64_t from,uint64_t key){return key==7&&(from==2||from==3);};   // 2 holds member 7, 3 held it a moment ago
+    const auto roster=[](uint64_t id){return id>=1&&id<=9;};
+    // an ack stops the resend only from the member's authority
+    Sender s;s.add(hit(7),0);
+    CHECK(!s.ack(4,7,0,authority)&&s.inFlight(7));            // a third game: ignored
+    CHECK(!s.ack(2,8,0,authority)&&s.inFlight(7));            // authority of another member
+    CHECK(s.ack(3,7,0,authority)&&!s.inFlight(7));            // the one that just left counts
+    // a heard ack marks a hit as applied elsewhere only from the authority, for a roster player
+    Receiver r;
+    r.heard(4,{{1,7,1}},authority,roster,0);
+    CHECK(takeAll(r,1,{seqd(7,1)},10).size()==1);              // forged: not taken for applied
+    r.heard(2,{{1,7,2}},authority,roster,20);
+    CHECK(takeAll(r,1,{seqd(7,2)},30).empty()&&r.acknowledged(1,7,2)&&!r.acknowledged(1,7,3));
+    r.heard(2,{{99,7,5}},authority,roster,40);                // a recipient that is nobody
+    CHECK(takeAll(r,99,{seqd(7,5)},50).size()==1&&!r.acknowledged(99,7,5));
+    // acks to ever new recipients do not grow the table of senders
+    Receiver f;for(uint64_t id=100;id<400;++id)f.heard(2,{{id,7,1}},authority,[](uint64_t){return true;},id);
+    CHECK(f.senders()<=PeersMax);
+    Receiver t;for(uint64_t id=100;id<400;++id)takeAll(t,id,{seqd(1,1)},id);CHECK(t.senders()<=PeersMax);
+    // an ack heard after the hit was queued: the queued copy is not applied
+    Receiver q;auto ap=takeAll(q,1,{seqd(7,9)},0);CHECK(ap.size()==1&&!q.acknowledged(1,7,9));
+    q.heard(2,{{1,7,9}},authority,roster,5);CHECK(q.acknowledged(1,7,9));
+    // a member that became ours settles even when the hit is the first thing the receiver hears of it
+    Receiver h;bool mine=false;auto isMine=[&](uint64_t){return mine;};
+    h.take(1,{seqd(7,1)},isMine,0);   // not ours: nothing
+    mine=true;CHECK(h.take(1,{seqd(7,1)},isMine,100).empty()&&h.counters().settling==1);   // ours, just now: it waits for the old authority's acks
+    CHECK(h.take(1,{seqd(7,1)},isMine,100+SettleMs).size()==1);
+    // observe() alone does the same
+    Receiver o;o.observe(7,false,0);o.observe(7,true,10);CHECK(takeAll(o,1,{seqd(7,1)},20).empty());
+    Receiver n;n.observe(7,true,0);CHECK(takeAll(n,1,{seqd(7,1)},1).size()==1);   // always ours: no settle
+}
+Hit blow(uint64_t key,float life,float stamina){Hit h=hit(key);h.life=life;h.stamina=stamina;return h;}
+void admission(){
+    Admission a;Origin ok;ok.known=true;ok.placeKnown=true;ok.metres=120;
+    Hit h=hit(7,5,1);
+    CHECK(a.admit(2,h,ok,0)==Refused::None);
+    Origin st=ok;st.known=false;CHECK(a.admit(2,h,st,0)==Refused::Stranger);
+    Origin away=ok;away.metres=300.5;CHECK(a.admit(2,h,away,0)==Refused::Far);away.metres=300;CHECK(a.admit(2,h,away,0)==Refused::None);
+    away.metres=std::numeric_limits<double>::quiet_NaN();CHECK(a.admit(2,h,away,0)==Refused::Far);
+    Origin np;np.known=true;CHECK(a.admit(2,h,np,0)==Refused::Unplaced);np.nearby=true;CHECK(a.admit(2,h,np,0)==Refused::None);   // no place: only when on the nearby roster
+    Hit big=blow(7,5001,1);CHECK(a.admit(2,big,ok,0)==Refused::Amount);big=blow(7,5,5001);CHECK(a.admit(2,big,ok,0)==Refused::Amount);
+    big=blow(7,5000,5000);CHECK(a.admit(2,big,ok,0)==Refused::None);
+    Hit dead=blow(7,0,0);dead.condition=en::Dead;CHECK(a.admit(2,dead,ok,0)==Refused::Down);      // a defeat with no blow
+    dead.life=1;CHECK(a.admit(2,dead,ok,0)==Refused::None);dead.life=0;dead.stamina=2;CHECK(a.admit(2,dead,ok,0)==Refused::None);
+    dead.stamina=0;dead.flags=FlagNative;CHECK(a.admit(2,dead,ok,0)==Refused::None);
+    CHECK(a.screen(dead,ok)==Refused::None&&a.screen(dead,st)==Refused::Stranger);
+    // 60 a second per sender, a second's window
+    Admission r;int passed=0;for(int i=0;i<100;++i)passed+=r.admit(2,h,ok,5000+uint64_t(i))==Refused::None;
+    CHECK(passed==60&&r.counters().rate==40);
+    CHECK(r.admit(3,h,ok,5100)==Refused::None);                   // another sender has his own
+    CHECK(r.admit(2,h,ok,6000)==Refused::None);                   // a second after the first of the 60
+    CHECK(a.counters().distant==2&&a.counters().stranger==1&&a.counters().refused()>=6);
+    // through the receiver: a refused hit is not applied, not acked and passes when it is allowed later
+    Receiver rc;Admission g;bool allowed=false;
+    auto gate=[&](const Hit& x){return allowed&&g.admit(2,x,ok,0)==Refused::None;};
+    CHECK(rc.take(2,{seqd(7,1)},[](uint64_t){return true;},0,gate).empty()&&rc.acks(1).empty());
+    allowed=true;CHECK(rc.take(2,{seqd(7,1)},[](uint64_t){return true;},150,gate).size()==1&&rc.acks(151).size()==1);
+    // the receiver never applies a stranger's hit through a gate that refuses strangers
+    Receiver rs;Admission g2;auto gate2=[&](const Hit& x){return g2.admit(2,x,st,0)==Refused::None;};
+    CHECK(rs.take(2,{seqd(7,1),seqd(7,2)},[](uint64_t){return true;},0,gate2).empty()&&g2.counters().stranger==2);
+}
 void simulate(unsigned seed,uint64_t handoverAt){
     std::mt19937_64 rng(seed);
     auto rnd=[&](uint64_t n){return uint64_t(rng()%n);};
     constexpr int N=3;constexpr uint64_t Id[N]={1,2,3};
-    struct Game { Sender snd;Receiver rcv;Speaker spk;Conditions cond;uint64_t believed=1;uint64_t lag=0;bool learned=false; } g[N];
+    struct Game { Sender snd;Receiver rcv;Speaker spk;Conditions cond;uint64_t believed=1;uint64_t lag=0;bool learned=false;std::vector<Applied> queue; } g[N];
     std::vector<uint64_t> keys{101,102,103,104,105};
     std::map<uint64_t,Truth> truth;for(auto k:keys)truth[k]=Truth{};
     std::map<std::pair<uint64_t,uint16_t>,int> applied;   // (sender, seq) -> times
@@ -418,8 +484,7 @@ void simulate(unsigned seed,uint64_t handoverAt){
         for(int i=0;i<N;++i){
             Game& me=g[i];
             if(!me.learned&&now>=handoverAt+me.lag){
-                me.learned=true;me.believed=2;
-                if(Id[i]==2)for(auto k:keys)me.rcv.gained(k,now);
+                me.learned=true;me.believed=2;   // the game's own look at who owns what comes at the end of its tick, after the packets
             }
         }
         while(!net.empty()&&net.top().at<=now){
@@ -428,10 +493,17 @@ void simulate(unsigned seed,uint64_t handoverAt){
             auto mine=[&](uint64_t){return me.believed==Id[i];};
             auto got=decodeAct(p.bytes.data(),p.bytes.size());
             CHECK(got.has_value());if(!got)continue;
-            for(const auto& a:got->acks){if(a.toPlayer==Id[i])me.snd.ack(p.from,a.key,a.seq);}
-            me.rcv.heard(got->acks,now);
-            for(const auto& ap:me.rcv.take(p.from,got->hits,mine,now))apply(p.from,ap.hit);
+            const auto authority=[](uint64_t from,uint64_t){return from==1||from==2;};const auto roster=[](uint64_t id){return id>=1&&id<=3;};
+            for(const auto& a:got->acks){if(a.toPlayer==Id[i])me.snd.ack(p.from,a.key,a.seq,authority);}
+            me.rcv.heard(p.from,got->acks,authority,roster,now);
+            for(const auto& ap:me.rcv.take(p.from,got->hits,mine,now))me.queue.push_back(ap);
             me.cond.hear(p.from,got->says,[&](uint64_t){return me.believed;},now);
+        }
+        for(int i=0;i<N;++i){   // the tick: ownership is looked at, then the queued hits are applied unless an ack for them was heard meanwhile
+            Game& me=g[i];
+            for(auto k:keys)me.rcv.observe(k,me.believed==Id[i],now);
+            for(const auto& ap:me.queue)if(!me.rcv.acknowledged(ap.from,ap.hit.key,ap.hit.seq))apply(ap.from,ap.hit);
+            me.queue.clear();
         }
         for(int i=0;i<N;++i){
             Game& me=g[i];
@@ -447,12 +519,12 @@ void simulate(unsigned seed,uint64_t handoverAt){
             std::vector<Hit> out;
             for(const auto& h:pend){
                 if(mine(h.key)){
-                    for(const auto& ap:me.rcv.take(Id[i],{h},mine,now))apply(Id[i],ap.hit);
+                    for(const auto& ap:me.rcv.take(Id[i],{h},mine,now))me.queue.push_back(ap);
                 }else out.push_back(h);
             }
             auto own=me.rcv.acks(now);
             std::vector<Ack> toOthers;
-            for(const auto& a:own){if(a.toPlayer==Id[i])me.snd.ack(Id[i],a.key,a.seq);else toOthers.push_back(a);}
+            for(const auto& a:own){if(a.toPlayer==Id[i])me.snd.ack(Id[i],a.key,a.seq,[&](uint64_t,uint64_t){return true;});else toOthers.push_back(a);}
             Payload pl;pl.hits=out;pl.acks=toOthers;
             if(me.believed==Id[i]){
                 for(auto k:keys){const Truth& t=truth[k];me.spk.set(k,t.cond,uint16_t(t.life*10),t.stamina);}
@@ -611,7 +683,7 @@ void native(){
 }
 int main(){
     native();detecting();planning();threatOnly();able();parsing();
-    container();legacy();unknownSections();poses();malformed();fuzz();budget();points_();sender();merging();receiver();handover();conditions();engagement();deciding();
+    container();legacy();unknownSections();poses();malformed();fuzz();budget();points_();sender();merging();receiver();handover();forged();admission();conditions();engagement();deciding();
     for(unsigned seed=1;seed<=24;++seed)simulate(seed,3000+uint64_t(seed)*173);
     if(failures){std::fprintf(stderr,"enemyhit test: %d failure(s)\n",failures);return 1;}
     std::puts("enemyhit: all checks passed");return 0;

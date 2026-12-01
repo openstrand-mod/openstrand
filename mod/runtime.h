@@ -786,6 +786,12 @@ struct Runtime final:ds::Transport {
     struct HitActor {uint64_t actor=0;bool puppet=false;};
     std::map<uint64_t,HitActor> hitActors;std::map<uint64_t,mod::enemyhit::Seen> hitSeen;std::map<uint64_t,bool> hitWasMine;
     std::map<uint64_t,uint64_t> hitDownAt;std::set<uint64_t> hitUpWarned;std::vector<mod::enemyhit::Applied> hitQueue;std::vector<mod::enemyhit::Ask> labHitQueue;
+    // Who may hit and ack (enemyhit.h Admission, Receiver::heard): the member's authority (now or just left) is the only game whose acks count;
+    // a hit is applied only from a known player within reach; a STEER claim only from a known player (authority.h knownSource).
+    mod::enemyhit::Admission hitAdmit;uint64_t hitRefusedLogged=0,authRefused=0,hitScreened=0;
+    bool hitFromAuthority(uint64_t from,uint64_t key,uint64_t now);
+    std::set<uint64_t> rosterIds();                       // the players this game shows or the relay lists near (this game's own id not included)
+    void hitOwnership(uint64_t now);                      // who owns what, told to the receiver before any hit of the tick is judged
     struct HitCounters {uint64_t said=0,heard=0,applied=0,acked=0,dropped=0,witnessed=0,downs=0,upsUnsupported=0,ups=0,threatSaid=0,lab=0,replayed=0,replayFailed=0,nativeSaid=0,ignored=0;} hitStat;
     struct Vitals {float life=0,stamina=0,full=0,fullStamina=0;uint8_t cond=mod::enemies::Up;};
     std::optional<Vitals> readVitals(uint64_t actor);   // nullopt: not live, removed (state 5) or unreadable

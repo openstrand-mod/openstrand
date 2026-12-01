@@ -33,6 +33,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 namespace mod::enemyhit {
 constexpr uint64_t KeyMax=enemyanim::KeyMax;
@@ -40,6 +41,7 @@ constexpr size_t HitsMax=16,AcksMax=16,SaysMax=32,PendingMax=64,SeenMax=256;
 constexpr uint64_t ResendMs=150,ExpireMs=3000,MergeMs=100,ForgetMs=60000,AckKeepMs=1000,SayEveryMs=500,GraceMs=400,
     SettleMs=800,HeardMaxAgeMs=3000;
 constexpr float LifeMax=100000;
+constexpr size_t PeersMax=64,ElsewhereMax=512;   // senders the receiver remembers; acks heard from other games it remembers
 constexpr uint32_t AgeMax=60000;
 constexpr uint8_t FlagTied=1,FlagHeavy=2,FlagThreatOnly=4,FlagNative=8;   // tied (a strand), heavy blow, threat only, carries a native record
 constexpr size_t PlainHitBytes=7+2+4+4+1+1+2+1+4,NativeBytes=2+2+4+4+12+6+6+4+8,HitsBytesMax=450;   // 26, 48; the Hits section's most (its count byte included)
@@ -111,8 +113,10 @@ public:
     // The hits for the next payload, oldest first, at most HitsMax and HitsBytesMax bytes (a hit that does not fit waits): those never sent and those last sent ResendMs ago; a
     // hit older than ExpireMs is dropped first. Sets ageMs.
     std::vector<Hit> pending(uint64_t now);
-    // The authority applied (key, seq): stops resending it. True when it was pending.
-    bool ack(uint64_t from,uint64_t key,uint16_t seq);
+    // `from` acked (key, seq): stops resending it. True when it was pending. Only the member's authority counts (authority(from,key):
+    // its current one or one that held it a few seconds ago); an ack from anyone else is ignored (a third game must not stop
+    // another player's hit from being resent).
+    bool ack(uint64_t from,uint64_t key,uint16_t seq,const std::function<bool(uint64_t from,uint64_t key)>& authority);
     // Whether a hit on that member is still unacked (the caller does not let the authority's older word undo its copy).
     // A hit on a member that became ours (a hand-over) is never sent: the caller feeds it to its own Receiver as if from
     // itself (and its acks back to ack()), so the settle rule and heard() make it apply once.
@@ -132,14 +136,24 @@ public:
     // a member that is not ours is neither applied nor acked (the sender keeps resending, so a hand-over in between still
     // delivers). A hit on a member we gained (gained()) less than SettleMs ago waits as well. Forgets a sender silent for
     // ForgetMs.
-    std::vector<Applied> take(uint64_t from,const std::vector<Hit>&,const std::function<bool(uint64_t)>& isMine,uint64_t now);
+    // Each hit's member is also noted for observe() (a member that is ours now and was not before settles at once, whichever
+    // came first, the hit or the tick's own look). admit(hit) is asked for a hit that would be applied: false refuses it (not
+    // remembered and not acked: the sender resends, and a later try may pass).
+    std::vector<Applied> take(uint64_t from,const std::vector<Hit>&,const std::function<bool(uint64_t)>& isMine,uint64_t now,
+                              const std::function<bool(const Hit&)>& admit={});
     // Every game's view of a hit it may not own: each (sender, seq) once, for the threat table (any flag, any member); never
     // acked, never applied. A game that sent the hit does not hear itself.
     std::vector<Applied> witness(uint64_t from,const std::vector<Hit>&,uint64_t now);
     // The acks for the next payload (at most AcksMax, newest first): each is repeated for AckKeepMs.
     std::vector<Ack> acks(uint64_t now);
-    // Acks another game sent: those hits are applied there, so this game never applies them (it may become the authority).
-    void heard(const std::vector<Ack>&,uint64_t now);
+    // Acks `from` sent: those hits are applied there, so this game never applies them (it may become the authority). An ack counts
+    // only when from is the member's authority now or just was (authority(from,key)) and its recipient is a player of the
+    // roster (player(id)); the table of senders stays bounded (PeersMax, the longest silent go first).
+    void heard(uint64_t from,const std::vector<Ack>&,const std::function<bool(uint64_t from,uint64_t key)>& authority,const std::function<bool(uint64_t)>& player,uint64_t now);
+    // Whether an ack for this hit (sender, member, seq) was heard from another game: a hit queued for applying is dropped then.
+    bool acknowledged(uint64_t sender,uint64_t key,uint16_t seq) const;
+    // The member's ownership as the caller sees it now: becoming ours (it was not at the last look) is gained().
+    void observe(uint64_t key,bool mine,uint64_t now);
     // The member became ours by a hand-over: until SettleMs has passed its hits wait for the old authority's acks.
     void gained(uint64_t key,uint64_t now);
     size_t senders() const {return peers_.size();}
@@ -151,7 +165,29 @@ private:
     bool seen(const Peer&,uint16_t) const;
     void remember(Peer&,uint16_t);
     void owe(const Ack&,uint64_t now);
+    void prune(uint64_t now,uint64_t keep);
     std::map<uint64_t,Peer> peers_;std::vector<Owed> owed_;std::map<uint64_t,uint64_t> gained_;ReceiverCounters c_;
+    std::map<uint64_t,bool> wasMine_;
+    std::set<std::tuple<uint64_t,uint64_t,uint16_t>> elsewhere_;std::deque<std::tuple<uint64_t,uint64_t,uint16_t>> elsewhereOrder_;
+};
+// Who may hit what. A hit reaches the authority from any game on the relay; before it is applied the sender must be a known player
+// who could have struck the member (his last known place within ReachM of it; no known place: he must be on the relay's nearby
+// roster), the amounts are within AmountCap, a down condition comes with damage or a native record, and at most PerSecondMax
+// hits of one sender are applied a second. Generous on purpose: a friend is never hindered, a stranger or a forged hit is.
+constexpr double ReachM=300;constexpr float AmountCap=5000;constexpr size_t PerSecondMax=60;
+struct Origin {bool known=false,placeKnown=false,nearby=false;double metres=0;};   // metres: the sender's last known place to the member
+enum class Refused : uint8_t { None, Stranger, Far, Unplaced, Amount, Down, Rate };
+struct AdmitCounters {uint64_t admitted=0,stranger=0,distant=0,unplaced=0,amount=0,down=0,rate=0;uint64_t refused() const {return stranger+distant+unplaced+amount+down+rate;}};
+const char* name(Refused);
+class Admission {
+public:
+    // Who and how much (no rate, no down check): for what only feeds the threat table.
+    Refused screen(const Hit&,const Origin&) const;
+    // Everything; an admitted hit counts against the sender's second. Counts what it refuses.
+    Refused admit(uint64_t from,const Hit&,const Origin&,uint64_t now);
+    const AdmitCounters& counters() const {return c_;}
+private:
+    std::map<uint64_t,std::deque<uint64_t>> times_;AdmitCounters c_;
 };
 // The authority's side of conditions: what to say about each of its members.
 class Speaker {

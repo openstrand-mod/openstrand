@@ -312,7 +312,16 @@ namespace mod_runtime {
     }
     bool Runtime::syncAuthority(const mod::spawnreg::Group& g){
         return mod::trapopts::syncOf(g.p.options,g.p.kind)=="authority"&&trapSteerByOwner.count(g.p.owner)&&mod::trapopts::listed(mod::trapopts::Walking,g.p.kind);}
+    std::set<uint64_t> Runtime::rosterIds(){
+        std::set<uint64_t> r;for(const auto& o:othersShown)r.insert(o.id);
+        if(crowd)for(const auto& [id,name]:crowd->client().nearby())r.insert(id);
+        return r;}
+    bool Runtime::hitFromAuthority(uint64_t from,uint64_t key,uint64_t now){
+        return from!=0&&(trapAuth.of(key)==from||trapAuth.justLeft(key,from,now,5000));}
     void Runtime::authorityHeard(const ds::broadcast::SteerNews& n,uint64_t now){
+        if(!mod::authority::knownSource(n.source,config.playerId,rosterIds())){++authRefused;
+            if(authRefused<=5||authRefused%100==0)note(("AUTHORITY refused a claim from player "+std::to_string(n.source)+": not a player this game knows ("+std::to_string(authRefused)+" so far)\n").c_str());
+            return;}
         for(const auto& g:n.groups)for(const auto& p:g.poses){const uint64_t k=mod::authority::bare(p.key);
             if(!trapAuth.find(k)){   // a world MULE this game does not track (yet): its authority's last word, for worldmules::select
                 if(config.groupEnemyAuthority&&mod::worldmules::isWorld(k))worldHeard.note(k,n.source,mod::authority::epochOf(p.key),p.position,now);
@@ -479,7 +488,7 @@ namespace mod_runtime {
     void Runtime::animDrop(){poseDrop();animMine.clear();animPuppets.clear();animHeard.clear();animShots.clear();mod::animmsg::watch({});
         // The hits, conditions and what was heard of who can be fought belong to the world's copies as well. A new sender starts at a
         // new seq: a receiver still remembers the old ones for a minute.
-        hitSend=mod::enemyhit::Sender(uint16_t(mod::nowMs()));hitRecv=mod::enemyhit::Receiver();hitSpeak=mod::enemyhit::Speaker();hitConds=mod::enemyhit::Conditions();
+        hitSend=mod::enemyhit::Sender(uint16_t(mod::nowMs()));hitRecv=mod::enemyhit::Receiver();hitAdmit=mod::enemyhit::Admission();hitSpeak=mod::enemyhit::Speaker();hitConds=mod::enemyhit::Conditions();
         engage.clear();hitHold.clear();hitActors.clear();hitSeen.clear();hitWasMine.clear();hitDownAt.clear();hitUpWarned.clear();hitQueue.clear();hitNative.clear();ableHeard.clear();
         mod::mulehit::watchSet({});}   // the wraps leave every entity alone until the next bindings
     bool Runtime::readJoints(uint64_t e,std::vector<float>& quats){
@@ -711,15 +720,21 @@ namespace mod_runtime {
          <<" said_native "<<hitStat.nativeSaid<<" ignored "<<hitStat.ignored<<" ring_pushed "<<g.ring.pushed()<<" ring_dropped "<<g.ring.dropped()<<"\n";
         note(o.str().c_str());
         for(const auto& l:muleLast)note(("MULEHIT last "+l+"\n").c_str());}
+    // Who owns what, looked at before any hit of the tick is judged (the ACT payloads are read first): a member that became this game's
+    // settles (Receiver::observe) before a retransmitted hit of it reaches the receiver, its condition is no longer heard; one that left says nothing more.
+    void Runtime::hitOwnership(uint64_t now){
+        const uint64_t self=config.playerId;
+        for(const auto& [mk,m]:hitActors){const bool mine=trapAuth.mine(mk,self);const auto it=hitWasMine.find(mk);
+            hitRecv.observe(mk,mine,now);
+            if(it!=hitWasMine.end()&&!it->second&&mine)hitConds.forget(mk);
+            if(it!=hitWasMine.end()&&it->second&&!mine)hitSpeak.forget(mk);
+            hitWasMine[mk]=mine;}}
     void Runtime::tickEnemyHits(uint64_t now,std::vector<mod::enemyhit::Hit>& out){
         namespace eh=mod::enemyhit;const uint64_t self=config.playerId;
         drainMuleHits(now);
         // A hand-over: a member that became this game's waits for the old authority's acks (Receiver::gained), its condition
         // is no longer heard; one that left says nothing more.
-        for(const auto& [mk,m]:hitActors){const bool mine=trapAuth.mine(mk,self);const auto it=hitWasMine.find(mk);
-            if(it!=hitWasMine.end()&&!it->second&&mine){hitRecv.gained(mk,now);hitConds.forget(mk);}
-            if(it!=hitWasMine.end()&&it->second&&!mine)hitSpeak.forget(mk);
-            hitWasMine[mk]=mine;}
+        hitOwnership(now);
         for(auto it=hitWasMine.begin();it!=hitWasMine.end();){
             if(hitActors.count(it->first)){++it;continue;}
             const uint64_t k=it->first;hitSpeak.forget(k);hitConds.forget(k);hitSeen.erase(k);hitDownAt.erase(k);hitUpWarned.erase(k);hitNative.erase(k);it=hitWasMine.erase(it);}
@@ -728,10 +743,12 @@ namespace mod_runtime {
             if(!(h.flags&eh::FlagThreatOnly)&&trapAuth.mine(h.key,self)){
                 for(auto& a:hitRecv.take(self,{h},[this](uint64_t k){return trapAuth.mine(k,config.playerId);},now))hitQueue.push_back(a);}
             else out.push_back(h);}
-        for(const auto& a:hitRecv.acks(now))if(a.toPlayer==self&&hitSend.ack(self,a.key,a.seq))++hitStat.acked;
+        for(const auto& a:hitRecv.acks(now))if(a.toPlayer==self&&hitSend.ack(self,a.key,a.seq,[](uint64_t,uint64_t){return true;}))++hitStat.acked;   // this game's own receiver acking its own member's hit
         // The hits heard for members that are this game's.
         auto queued=std::move(hitQueue);hitQueue.clear();
         for(const auto& a:queued){
+            if(hitRecv.acknowledged(a.from,a.hit.key,a.hit.seq)){++hitStat.dropped;   // another game applied it (its ack came after this one was queued)
+                note(("ENEMYHIT dropped key "+mod::bosstrap::hexText(a.hit.key)+" from "+std::to_string(a.from)+" seq "+std::to_string(a.hit.seq)+": acked by another game meanwhile\n").c_str());continue;}
             if(mod::trapsteer::isBtKey(a.hit.key)){wbtApplyHit(a);continue;}   // a world gazer: its life lowered, the game's destroy at 0
             const auto it=hitActors.find(a.hit.key);
             if(it==hitActors.end()||!trapAuth.mine(a.hit.key,self)){++hitStat.dropped;
@@ -1047,17 +1064,38 @@ namespace mod_runtime {
         if(!crowd||!sampler||(!spawnRegReady&&!config.groupEnemyAuthority)){animDrop();animWorld=0;animTickedAt=0;return;}
         auto& client=crowd->client();
         // What was heard: a member's sample is taken from its authority only.
+        hitOwnership(now);   // before any hit of the payloads below is judged
+        std::vector<mod::authority::Sam> hitSams;bool hitSamsRead=false;
         for(auto& n:client.takeActs()){
             std::optional<mod::enemyact::Payload> d;try{d=mod::enemyact::decodeAct(n.payload.data(),n.payload.size());}catch(const std::exception&){}   // the container, or a legacy plain animation payload
             if(!d){++animRefused;continue;}
             if(d->able>=0)ableHeard[n.player]={d->able==1,now};
+            const auto fromAuthority=[this,now](uint64_t from,uint64_t key){return hitFromAuthority(from,key,now);};
             if(!d->hits.empty()){
                 hitStat.heard+=d->hits.size();
-                for(const auto& w:hitRecv.witness(n.player,d->hits,now)){   // the threat is every game's, whether or not the member is its own
+                // The sender, the member and the place of each hit (enemyhit.h Admission); a hit of a stranger or one beyond reach is neither applied nor counted as a threat.
+                const auto originOf=[&](uint64_t key){mod::enemyhit::Origin o;
+                    if(crowd)o.nearby=crowd->client().nearby().count(n.player)!=0;
+                    const auto roster=rosterIds();o.known=roster.count(n.player)!=0||o.nearby;
+                    if(!hitSamsRead){hitSams=liveSams();hitSamsRead=true;}
+                    std::array<double,3> from{};bool placed=false;
+                    for(const auto& s:hitSams)if(s.player==n.player&&(s.at[0]!=0||s.at[1]!=0||s.at[2]!=0)&&std::isfinite(s.at[0])){from={s.at[0],s.at[1],s.at[2]};placed=true;o.known=true;}
+                    std::array<double,3> at{};bool where=false;
+                    if(const auto ha=hitActors.find(key);ha!=hitActors.end())where=sampler&&sampler->read(ha->second.actor+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0]);
+                    else if(const auto wi=wbtInfo.find(key);wi!=wbtInfo.end()){at=wi->second.at;where=std::isfinite(at[0]);}
+                    if(placed&&where){o.placeKnown=true;o.metres=std::sqrt(std::pow(at[0]-from[0],2)+std::pow(at[1]-from[1],2)+std::pow(at[2]-from[2],2));}
+                    return o;};
+                std::vector<mod::enemyhit::Hit> screened;
+                for(const auto& h:d->hits){if(hitAdmit.screen(h,originOf(h.key))==mod::enemyhit::Refused::None)screened.push_back(h);else ++hitScreened;}
+                for(const auto& w:hitRecv.witness(n.player,screened,now)){   // the threat is every game's, whether or not the member is its own
                     ++hitStat.witnessed;if(w.hit.life>0||w.hit.stamina>0||w.hit.condition!=mod::enemies::Up)trapAuth.threat(w.hit.key,n.player,mod::enemyhit::points(w.hit),now);}
-                for(auto& a:hitRecv.take(n.player,d->hits,[this](uint64_t k){return trapAuth.mine(k,config.playerId);},now))hitQueue.push_back(a);}
-            if(!d->acks.empty()){hitRecv.heard(d->acks,now);
-                for(const auto& a:d->acks)if(a.toPlayer==config.playerId&&hitSend.ack(n.player,a.key,a.seq))++hitStat.acked;}
+                const auto admit=[&](const mod::enemyhit::Hit& h){const auto r=hitAdmit.admit(n.player,h,originOf(h.key),now);
+                    if(r==mod::enemyhit::Refused::None)return true;
+                    if(++hitRefusedLogged<=10||hitRefusedLogged%100==0)note(("ENEMYHIT refused key "+mod::bosstrap::hexText(h.key)+" from "+std::to_string(n.player)+" seq "+std::to_string(h.seq)+": "+mod::enemyhit::name(r)+" ("+std::to_string(hitRefusedLogged)+" so far)\n").c_str());
+                    return false;};
+                for(auto& a:hitRecv.take(n.player,d->hits,[this](uint64_t k){return trapAuth.mine(k,config.playerId);},now,admit))hitQueue.push_back(a);}
+            if(!d->acks.empty()){hitRecv.heard(n.player,d->acks,fromAuthority,[this,rosterNow=rosterIds()](uint64_t id){return id==config.playerId||rosterNow.count(id)!=0;},now);
+                for(const auto& a:d->acks)if(a.toPlayer==config.playerId&&hitSend.ack(n.player,a.key,a.seq,fromAuthority))++hitStat.acked;}
             if(!d->poses.empty())poseHear(n.player,d->poses,now);
             for(const auto& y:d->says)if(y.condition!=mod::enemies::Up&&trapAuth.mine(y.key,config.playerId)&&trapAuth.justLeft(y.key,n.player,now,LeftMs)){
                 // It fell there as it changed hands: this game's copy falls too (its own word from now on).
@@ -1178,7 +1216,7 @@ namespace mod_runtime {
              <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" revoked "<<animRevoked<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<" events_said "<<animEventsSaid<<" events_replayed "<<animEventsReplayed<<" events_recorded "<<mod::animmsg::recorded()<<" poses_said "<<poseEntriesSaid<<" poses_heard "<<poseHeardN<<" poses_published "<<poseShownN<<" poses_refused "<<poseRefused<<" poses_mismatch "<<poseMismatch<<" pose_puppets "<<poseAttached.size()<<" pose_calls "<<mod::posehook::stats().calls.load()<<" pose_given "<<mod::posehook::stats().given.load()<<" pose_bad "<<mod::posehook::stats().bad.load()<<" pose_lost "<<mod::posehook::stats().lost.load()<<"\n";note(o.str().c_str());
             std::ostringstream h;h<<"ENEMYHIT said "<<hitStat.said<<" heard "<<hitStat.heard<<" applied "<<hitStat.applied<<" acked "<<hitStat.acked<<" dropped "<<hitStat.dropped
              <<" threat_said "<<hitStat.threatSaid<<" witnessed "<<hitStat.witnessed<<" downs "<<hitStat.downs<<" ups "<<hitStat.ups<<" ups_unsupported "<<hitStat.upsUnsupported<<" lab "<<hitStat.lab
-             <<" replayed "<<hitStat.replayed<<" replay_failed "<<hitStat.replayFailed<<" native_said "<<hitStat.nativeSaid<<" pending "<<hitSend.size()<<" settling "<<hitRecv.counters().settling<<" not_mine "<<hitRecv.counters().notMine<<" duplicates "<<hitRecv.counters().duplicates<<"\n";note(h.str().c_str());}
+             <<" replayed "<<hitStat.replayed<<" replay_failed "<<hitStat.replayFailed<<" native_said "<<hitStat.nativeSaid<<" pending "<<hitSend.size()<<" refused "<<hitAdmit.counters().refused()<<" screened "<<hitScreened<<" auth_refused "<<authRefused<<" settling "<<hitRecv.counters().settling<<" not_mine "<<hitRecv.counters().notMine<<" duplicates "<<hitRecv.counters().duplicates<<"\n";note(h.str().c_str());}
     }
     // Where a copy goes: between the last two samples of its authority, one sample interval behind the newest.
     void Runtime::animPlaceAt(const AnimHeard& H,uint64_t now,std::array<double,3>& at,double& heading){
