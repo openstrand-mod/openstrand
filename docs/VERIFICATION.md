@@ -174,8 +174,8 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > After a hand-over in a fight a MULE puppet's 54 moving joints are 3.0 degrees (mean; 2.2 median) from the authority's
 > copy, against 7.7 (5.8) without the poses; a soldier's 1.8 median against 13.4. The rest is the stream's delay (about
 > 125 ms). A MULE, soldier or Demens placed 8 m from one Sam with the other 40 m away is run by the near Sam's game,
-> notices and fights him; the other game's copy is asleep and within 1.1 m, and the far Sam's blood does not change (he
-> is 39 m or more away). The far Sam walks up to 6 m and the first goes 40 m away: the other game has it within 3.6 s and
+> notices and fights him (the animation controls of an alert or attack; both porters had god mode, so damage taken is not
+> measured here); the other game's copy is asleep and within 1.1 m, the far Sam 39 m or more away. The far Sam walks up to 6 m and the first goes 40 m away: the other game has it within 3.6 s and
 > it goes on fighting. A hit by a Sam 30 m away passes it to him in 1.4 to 1.9 s; a knock-out (MULE) or a kill (soldier)
 > he lands on his copy is applied in the authority's game within 2 s, both games show it down and both traps count it
 > beaten; nothing vanishes. Four MULEs and two Sams 20 m apart split 3 and 1 (and 1 and 3), no more than one hand-over in
