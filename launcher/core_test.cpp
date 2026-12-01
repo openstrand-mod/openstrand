@@ -647,6 +647,16 @@ int main(int argc,char** argv) {
         check(launcher::redact("sessions 12 DS-AB 10.1.2.3 300.1.2.3 x\\users\\")=="sessions 12 DS-AB 10.1.x.x 300.1.2.3 x\\users\\","only real secrets, addresses and names change");
         auto big=launcher::diagnostics(d,std::string(400000,'h'));
         check(big.size()<=launcher::DiagnosticsMax&&big.find("(report shortened)")!=npos&&r.size()<launcher::DiagnosticsMax,"report bounded");
+        {   // what the exporter left behind: its own words reach the player, never a guess
+            auto ok=launcher::diagnosticsResult(0,"\xef\xbb\xbfOK C:\\Users\\p\\Desktop\\a.zip\r\nNOTE not saved in X\r\n","");
+            check(ok.ok&&ok.zip=="C:\\Users\\p\\Desktop\\a.zip"&&ok.notes.size()==1&&ok.notes[0]=="not saved in X","a saved zip, with its notes");
+            check(launcher::diagnosticsResult(1,"OK C:\\a.zip","").ok,"a saved zip counts whatever the exit code");
+            auto err=launcher::diagnosticsResult(1,"ERR save the zip: no folder took the zip.\nNOTE at line 3","x");
+            check(!err.ok&&err.reason=="save the zip: no folder took the zip."&&err.notes.size()==2&&err.notes[1]=="output: x","the exporter's reason");
+            auto none=launcher::diagnosticsResult(5,"","\r\nThis script is blocked by policy.\r\nmore\r\n");
+            check(!none.ok&&none.reason.find("code 5")!=npos&&none.reason.find("blocked by policy")!=npos,"a script that never ran: PowerShell's words");
+            check(!launcher::diagnosticsResult(0,"OK ","").ok&&!launcher::diagnosticsResult(0,"","").ok,"no zip is not a success");
+        }
         check(launcher::diagnostics(root/"no-such-folder","h").find("(missing)")!=npos,"a missing data folder still gives a report");
     }
     // Collections (../docs/COLLECTIONS.md): a pasted text and a .dsk file read and checked, the file's name, its round trip.

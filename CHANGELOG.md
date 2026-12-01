@@ -3,6 +3,19 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Unreleased
+
+### Changed
+
+- **Send diagnostics:** the zip goes to Downloads or the co-op data folder when the Desktop takes no file; a failure
+  shows the real reason and the text report to send instead; the launcher's log records it. The zip adds the game's
+  graphics settings, the launcher's version and whether it ran as administrator.
+
+### Fixed
+
+- The proxy refused a DLL the game or a driver asked for with a doubled backslash in its path, as the Intel driver asks
+  for `igxess2.dll` with XeSS on. Whether this was the cause of a tester's crash with XeSS on an Arc B580 is unknown.
+
 ## v0.3.0 (2026-12-01, alpha)
 
 Changes since `v0.2.3`. Release notes: [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md).

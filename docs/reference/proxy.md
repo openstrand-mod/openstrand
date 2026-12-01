@@ -45,6 +45,9 @@ When active, the proxy patches the import address tables (IATs) of every loaded 
     only after it is already loaded (injected antivirus, overlays, capture tools or loader-pulled dependencies) has
     already executed, so it is logged as `MODULE_FOREIGN`, its imports are patched with file and network hooks, and the
     game continues; anything it later tries to load remains subject to the allowlist.
+  - Repeated separators in a requested drive path count as one, as in Windows (`module_request_path`): the Intel driver
+    32.0.101.9175 asks for its `igxess2.dll` this way. `.` and `..` components stay refused. A refused request's
+    `MODULE_REFUSE` record says `why=`: path form not accepted, file not confirmed, or not on the list.
   - Under `allowlist-closed`, a noticed foreign module terminates the process (`MODULE_REFUSE`).
   - **Per-copy extra modules (`extra-modules.txt`):** placed beside `redirect-data` (the data folder). One full plain
     ASCII path to an exact `.dll` file per line, `#` for comments, any number of entries. No folders or wildcards. Each

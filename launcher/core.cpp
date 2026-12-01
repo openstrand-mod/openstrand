@@ -5,6 +5,7 @@
 #include <cctype>
 #include <fstream>
 #include <iterator>
+#include <sstream>
 #include <stdexcept>
 #include <system_error>
 #ifdef _WIN32
@@ -602,6 +603,31 @@ std::string diagnostics(const std::filesystem::path& data,const std::string& hea
     if(out.size()>DiagnosticsMax){const std::string cut="\n(report shortened)\n";out.resize(DiagnosticsMax-cut.size());out+=cut;}
 #endif
     return out;
+}
+DiagnosticsResult diagnosticsResult(unsigned long code,const std::string& result,const std::string& output) {
+    DiagnosticsResult r;std::string text=result;if(text.compare(0,3,"\xef\xbb\xbf")==0)text.erase(0,3);
+    auto lines=[](const std::string& s){std::vector<std::string> out;std::istringstream in(s);std::string l;
+        while(std::getline(in,l)){while(!l.empty()&&(l.back()=='\r'||l.back()==' '))l.pop_back();if(!l.empty())out.push_back(l);}return out;};
+    auto got=lines(text);
+    // The result file decides, not the exit code: a zip that is saved is saved.
+#ifndef MUTANT_DIAG_EXIT_CODE
+    r.ok=!got.empty()&&got[0].rfind("OK ",0)==0&&got[0].size()>3;
+#else
+    r.ok=!code&&!got.empty()&&got[0].rfind("OK ",0)==0;
+#endif
+    if(r.ok)r.zip=got[0].substr(3);
+#ifndef MUTANT_DIAG_REASON
+    else if(!got.empty()&&got[0].rfind("ERR ",0)==0)r.reason=got[0].substr(4);
+#endif
+    else {
+        r.reason="Windows PowerShell ended with code "+std::to_string(code)+" and no result";
+#ifndef MUTANT_DIAG_OUTPUT
+        auto said=lines(output);if(!said.empty())r.reason+=": "+said[0].substr(0,300);
+#endif
+    }
+    for(size_t i=1;i<got.size();++i)if(got[i].rfind("NOTE ",0)==0)r.notes.push_back(got[i].substr(5));
+    if(!r.ok){auto said=lines(output);for(size_t i=0;i<said.size()&&i<20;++i)r.notes.push_back("output: "+said[i].substr(0,300));}
+    return r;
 }
 std::string groupInvite(uint32_t secret,unsigned serverPort,const std::vector<ci_route>& routes) {
     if(!secret||serverPort<MinHostPort||serverPort>65535||routes.empty()||routes.size()>CI_MAX_ROUTES)return {};

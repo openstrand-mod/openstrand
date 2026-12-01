@@ -332,7 +332,9 @@ def windows_fixture(powershell):
         assert ran.returncode == 0, ran.stdout + ran.stderr
         outcome = result.read_text(encoding='utf-8-sig')
         assert outcome.startswith('OK '), outcome
-        source = d.Source(outcome[3:])
+        source = d.Source(outcome.splitlines()[0][3:])
+        logged = [f for f in source.manifest['files'] if f['file'] == 'logs/' + log.name]
+        assert logged[0]['modified_utc'].startswith('1970-01-01T00:03:20'), logged
         assert all(p.startswith('collection: size limit:') for p in source.problems), source.problems
         assert source.manifest['collected_log_bytes'] == len(raw)
         assert 'logs/' + log.name in source.files
@@ -351,13 +353,50 @@ def windows_fixture(powershell):
         raw_size = dump.stat().st_size
         ran = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
         assert ran.returncode == 0, ran.stdout + ran.stderr
-        source = d.Source(result.read_text(encoding='utf-8-sig')[3:])
+        source = d.Source(result.read_text(encoding='utf-8-sig').splitlines()[0][3:])
         assert not source.problems, source.problems
         assert any(name.startswith('legacy/') for name in source.files)
         assert len(source.files['logs/'+dump.name]) == raw_size
         for content in source.files.values():
             for _value, private in fixture_cases.values():
                 assert private.encode() not in content and private.encode('utf-16le') not in content, private
+        # A folder that takes no file: the zip goes to the data folder, and the result says what refused it.
+        def export(out_dir):
+            changed = list(cmd); changed[changed.index('-OutDir')+1] = str(out_dir)
+            ran = subprocess.run(changed, capture_output=True, text=True, timeout=90)
+            return ran, result.read_text(encoding='utf-8-sig').splitlines()
+        leftovers = lambda: set(Path(tempfile.gettempdir()).glob('OpenStrand-diag-*'))
+        before = leftovers()
+        ran, lines = export(root/'missing')
+        assert ran.returncode == 0 and lines[0] == 'OK ' + str(data/'diagnostics'/Path(lines[0][3:]).name), lines
+        assert any('NOTE not saved in' in x and 'missing' in x and '0x' in x for x in lines), lines
+        assert not d.Source(lines[0][3:]).problems
+        # Nowhere to save it: the step and the reason, not a guess, and nothing left behind.
+        import shutil
+        shutil.rmtree(data/'diagnostics'); (data/'diagnostics').write_text('a file where the folder would be')
+        ran, lines = export(root/'missing')
+        assert ran.returncode == 1 and lines[0].startswith('ERR save the zip: no folder took the zip.'), lines
+        assert any(x.startswith('NOTE ') and ' ms' in x for x in lines), lines
+        (data/'diagnostics').unlink()
+        # A config that cannot be read stops the export (its secrets could not be masked) and is named.
+        import ctypes
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.CreateFileW.restype = ctypes.c_void_p
+        kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+        held = kernel.CreateFileW(str(data/'launcher.ini'), 0x80000000, 0, None, 3, 0, None)
+        try: ran, lines = export(root)
+        finally: kernel.CloseHandle(held)
+        assert ran.returncode == 1 and lines[0].startswith('ERR read launcher.ini: '), lines
+        assert leftovers() == before, leftovers() - before
+        # The game's graphics settings are collected.
+        (data/'redirect-data/settings.cfg').write_text('"intel_xess_mode" "1"')
+        ran, lines = export(root)
+        assert 'config/redirect-data/settings.cfg' in d.Source(lines[0][3:]).files, lines
+        # They hold no secret: in use, they are recorded as missing and the export goes on.
+        held = kernel.CreateFileW(str(data/'redirect-data/settings.cfg'), 0x80000000, 0, None, 3, 0, None)
+        try: ran, lines = export(root)
+        finally: kernel.CloseHandle(held)
+        assert ran.returncode == 0 and any(x.startswith('NOTE settings.cfg: ') for x in lines), lines
         print('Windows exporter fixture passed (redaction, manifest, chain, limit, legacy and dumps).')
 
 

@@ -30,12 +30,17 @@ bool parse_module_extra(const std::string& text,std::vector<std::wstring>& out);
 // Evidence means an absolute long path opened without reparse ancestors, whose
 // final DOS path equals its lexical path. Hard links are permitted for DLL reads.
 bool module_allowed(const ModulePolicy&, const std::wstring&, bool evidence);
+// Why a module was refused, for the log: one of a few fixed texts. `request_valid`: the name asked for is a form the
+// policy reads (true for a module that was only noticed).
+const wchar_t* module_refusal_reason(const ModulePolicy&, const std::wstring& path, bool request_valid, bool evidence);
 // `api-ms-win-*` / `ext-ms-win-*` are virtual API-set names the loader maps to a host
 // DLL; they never name a file. The host module is checked after the load.
 bool is_api_set_name(const std::wstring& requested);
 // The path the policy checks for a LoadLibrary request. `\\?\X:\...` names the same local file as `X:\...` (the NVIDIA
 // driver installed in 2026-11 asks for nvwgf2um.dll this way), so it is checked in the plain form. Everything else,
 // including `\\.\X:\`, UNC, GLOBALROOT and volume names, is returned unchanged and fails the policy as before.
+// Repeated separators in a plain drive path are one, as Windows reads them (the Intel driver 32.0.101.9175 asks for
+// `...\\igxess2.dll` beside its igxess.dll; seen refused in a tester's log, 2026-12-01). `.` and `..` stay refused.
 std::wstring module_request_path(const std::wstring& requested);
 // What to do with a LoadLibrary request BEFORE the policy runs, outside log-only mode.
 enum class RequestAction { policy, api_set_forward, not_found };

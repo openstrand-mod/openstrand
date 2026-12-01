@@ -1430,16 +1430,27 @@ fs::path saveDiagnostics(){
     std::error_code ec;fs::path game=gameFolder,exe=game/"ds.exe";std::string build="missing",running="unknown";
     if(fs::is_regular_file(exe,ec)){try{build=fileHash(exe)==mod::discovery::PinnedHash?"supported build 13300582":"another build (unsupported)";}catch(const std::exception&){build="unreadable";}}
     if(!gameFolder.empty()){try{running=gameRunning(game)?"yes":"no";}catch(const std::exception&){}}
-    std::string head="launcher: OpenStrand 0.1.0-dev\ngame folder: "+(gameFolder.empty()?std::string("(not set)"):utf8(gameFolder))+"\nds.exe: "+build
+    std::string head="launcher: OpenStrand " COOP_VERSION "\ngame folder: "+(gameFolder.empty()?std::string("(not set)"):utf8(gameFolder))+"\nds.exe: "+build
         +"\navrt.dll in the game folder: "+(fs::is_regular_file(game/"avrt.dll",ec)?"present":"missing")
         +"\nmod.dll: "+(fs::is_regular_file(options.data/"redirect-data/mod/mod.dll",ec)?"present":"missing")
         +"\ngame running: "+running+"\nfirewall: "+firewallText(firewall)+"\nsaved (UTC seconds): "+std::to_string(std::time(nullptr))+"\n";
     auto file=options.data/("diagnostics-"+std::to_string(std::time(nullptr))+".txt");
     atomicWrite(file,diagnostics(options.data,head));return file;
 }
+bool elevated(){
+    HANDLE token=nullptr;if(!OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&token))return false;
+    TOKEN_ELEVATION e{};DWORD n=0;bool yes=GetTokenInformation(token,TokenElevation,&e,sizeof(e),&n)&&e.TokenIsElevated;
+    CloseHandle(token);return yes;
+}
 // The matching exporter and privacy rules travel inside this executable. No upload.
 fs::path saveDiagnosticsZip(){
     auto report=saveDiagnostics();
+    const auto startedAt=GetTickCount64();
+    auto noted=[&](const std::string& line){diagnostic.Line("diagnostics: "+line);};
+    noted(std::string("export started; elevated ")+(elevated()?"yes":"no"));
+    // Whatever goes wrong, the text report is saved and can be sent instead of the zip.
+    auto failed=[&](const std::string& why){noted("failed after "+std::to_string(GetTickCount64()-startedAt)+" ms: "+why);
+        return std::runtime_error("The diagnostics zip could not be made.\n\n"+why+"\n\nThe text report was saved. Send this file instead:\n"+utf8(report));};
     auto run=options.data/("diagnostics-run-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));
     fs::create_directories(run);
     bool keepRun=false;
@@ -1449,7 +1460,7 @@ fs::path saveDiagnosticsZip(){
             auto resource=FindResourceW(nullptr,MAKEINTRESOURCEW(item.first),RT_RCDATA);
             auto loaded=resource?LoadResource(nullptr,resource):nullptr;
             auto bytes=loaded?LockResource(loaded):nullptr;
-            if(!bytes)throw std::runtime_error("Diagnostics exporter is missing. Reinstall the launcher and try Send diagnostics again.");
+            if(!bytes)throw failed("The exporter is missing from this launcher. Reinstall it.");
             atomicWrite(run/item.second,std::string(static_cast<const char*>(bytes),SizeofResource(nullptr,resource)));
         }
         wchar_t system[MAX_PATH];if(!GetSystemDirectoryW(system,MAX_PATH))throw std::runtime_error("Windows system folder is unavailable.");
@@ -1463,12 +1474,18 @@ fs::path saveDiagnosticsZip(){
             out.append(2*slashes,L'\\');return out+L"\"";
         };
         auto command=quoted(powershell)+L" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "+quoted(run/"diag.ps1")
-            +L" -DataDir "+quoted(options.data)+L" -ReportFile "+quoted(report)+L" -ResultFile "+quoted(run/"result.txt")+L" -NoOpen";
+            +L" -Version "+quoted(wtext(COOP_VERSION))+L" -DataDir "+quoted(options.data)+L" -ReportFile "+quoted(report)+L" -ResultFile "+quoted(run/"result.txt")+L" -NoOpen";
         if(!gameFolder.empty())command+=L" -GameDir "+quoted(gameFolder);
         STARTUPINFOW startup{};startup.cb=sizeof(startup);startup.dwFlags=STARTF_USESHOWWINDOW;startup.wShowWindow=SW_HIDE;
+        // What PowerShell prints is the only reason left when the script itself never runs (a policy, an antivirus).
+        SECURITY_ATTRIBUTES inherit{sizeof(inherit),nullptr,TRUE};
+        HANDLE said=CreateFileW((run/"output.txt").c_str(),GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,&inherit,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+        if(said!=INVALID_HANDLE_VALUE){startup.dwFlags|=STARTF_USESTDHANDLES;startup.hStdOutput=startup.hStdError=said;}
         PROCESS_INFORMATION process{};
-        if(!CreateProcessW(powershell.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&process))
-            throw std::runtime_error("Windows could not start the diagnostics exporter. Check Windows PowerShell, then try Send diagnostics again.");
+        const BOOL began0=CreateProcessW(powershell.c_str(),command.data(),nullptr,nullptr,said!=INVALID_HANDLE_VALUE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&process);
+        const DWORD startError=GetLastError();
+        if(said!=INVALID_HANDLE_VALUE)CloseHandle(said);
+        if(!began0)throw failed("Windows could not start PowerShell (error "+std::to_string(startError)+").");
         CloseHandle(process.hThread);
         // A bounded wait; the exporter never starts or stops a game. Keep About responsive.
         bool done=false;auto began=GetTickCount64();
@@ -1477,13 +1494,16 @@ fs::path saveDiagnosticsZip(){
             if(wait==WAIT_OBJECT_0){done=true;break;}
             MSG msg;while(PeekMessageW(&msg,nullptr,WM_PAINT,WM_PAINT,PM_REMOVE))DispatchMessageW(&msg);
         }
-        if(!done){keepRun=true;CloseHandle(process.hProcess);throw std::runtime_error("Diagnostics is taking longer than expected. The exporter is still working; check the Desktop for the zip.");}
+        if(!done){keepRun=true;CloseHandle(process.hProcess);noted("no result after 120 s; the exporter is left running");throw std::runtime_error("Diagnostics is taking longer than expected. The exporter is still working; check the Desktop for the zip.");}
         DWORD code=1;GetExitCodeProcess(process.hProcess,&code);CloseHandle(process.hProcess);
         std::string result;{std::ifstream f(run/"result.txt",std::ios::binary);result.assign((std::istreambuf_iterator<char>(f)),{});}
         // (closed here: Windows will not delete an open file, and the run folder was left behind in the data folder)
-        if(result.compare(0,3,"\xef\xbb\xbf")==0)result.erase(0,3);
-        if(code||result.rfind("OK ",0)!=0)throw std::runtime_error("Diagnostics export failed. Check that the Desktop is writable, then try Send diagnostics again.");
-        auto zip=fs::path(wtext(result.substr(3)));cleanup();
+        std::string output;{std::ifstream f(run/"output.txt",std::ios::binary);output.assign((std::istreambuf_iterator<char>(f)),{});}
+        auto got=diagnosticsResult(code,result,output);
+        for(auto& note:got.notes)noted(note);
+        if(!got.ok)throw failed(got.reason);
+        noted("saved in "+std::to_string(GetTickCount64()-startedAt)+" ms, exit code "+std::to_string(code)+": "+got.zip);
+        auto zip=fs::path(wtext(got.zip));cleanup();
         ShellExecuteW(window,L"open",L"explorer.exe",(L"/select,\""+zip.wstring()+L"\"").c_str(),nullptr,SW_SHOWNORMAL);
         return zip;
     }catch(...){cleanup();throw;}
