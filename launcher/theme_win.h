@@ -228,6 +228,19 @@ inline Role roleOf(HWND h) {
 }
 inline Kind kindOf(HWND h){auto& s=state();auto it=s.kinds.find(h);return it==s.kinds.end()?Kind::Body:it->second;}
 
+// Paints a window's background and what `draw` puts on it in one step (a memory bitmap): never an empty background in
+// between. `print` is the DC of a WM_PRINTCLIENT, null for WM_PAINT.
+template<class Draw> void paintWindow(HWND h,HDC print,Draw draw) {
+    PAINTSTRUCT ps{};HDC target=print?print:BeginPaint(h,&ps);RECT rc;GetClientRect(h,&rc);if(!print)rc=ps.rcPaint;
+    if(target&&width(rc)>0&&height(rc)>0) {
+        HDC mem=CreateCompatibleDC(target);HBITMAP bmp=CreateCompatibleBitmap(target,width(rc),height(rc));auto old=SelectObject(mem,bmp);
+        SetViewportOrgEx(mem,-rc.left,-rc.top,nullptr);fill(mem,rc,pal().bg);draw(mem);SetViewportOrgEx(mem,0,0,nullptr);
+        BitBlt(target,rc.left,rc.top,width(rc),height(rc),mem,0,0,SRCCOPY);
+        SelectObject(mem,old);DeleteObject(bmp);DeleteDC(mem);
+    }
+    if(!print)EndPaint(h,&ps);
+}
+
 // ---- WM_CTLCOLOR*: static text, edits, lists.
 inline bool isField(const std::wstring& k){return k==L"Edit"||k==L"ListBox"||k==L"ComboBox"||k==L"ComboLBox";}
 inline HBRUSH ctlColor(UINT msg,HDC dc,HWND c) {
@@ -318,12 +331,16 @@ inline LRESULT drawButton(NMCUSTOMDRAW* nm) {
 
 // ---- Owner-draw rows of lists and drop-downs (strings kept: LB_GETTEXT and CB_GETLBTEXT still answer).
 inline void measureItem(MEASUREITEMSTRUCT* m){m->itemHeight=UINT(px(theme::sizes.listRow));}
+inline void paintCombo(HWND h,HDC dc);
 inline void drawItem(DRAWITEMSTRUCT* d) {
     if(d->CtlType!=ODT_LISTBOX&&d->CtlType!=ODT_COMBOBOX)return;
     auto& p=pal();HDC dc=d->hDC;RECT r=d->rcItem;
     if(int(d->itemID)<0){fill(dc,r,p.card);return;}   // an empty list's focus rectangle: nothing
     bool selected=(d->itemState&ODS_SELECTED)!=0&&d->CtlType==ODT_LISTBOX?true:(d->itemState&ODS_SELECTED)!=0;
     bool inEdit=(d->itemState&ODS_COMBOBOXEDIT)!=0;
+    // Windows draws a closed face by itself when its list closes or the focus leaves it, outside WM_PAINT and a few pixels
+    // to the right of ours: the same face instead.
+    if(inEdit&&d->CtlType==ODT_COMBOBOX&&!p.highContrast){paintCombo(d->hwndItem,dc);return;}
     Rgb bg=selected&&!inEdit?p.selection:p.card,ink=selected&&!inEdit?p.selectionInk:p.ink;
     if(!IsWindowEnabled(d->hwndItem))ink=p.disabledInk;
     fill(dc,r,bg);
@@ -373,6 +390,7 @@ inline void paintCombo(HWND h,HDC dc) {
 inline LRESULT CALLBACK comboProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR) {
     switch(m) {
     case WM_ERASEBKGND:return 1;
+    case WM_MOUSEWHEEL:if(!SendMessageW(h,CB_GETDROPPEDSTATE,0,0))return SendMessageW(GetParent(h),m,w,l);break;   // the wheel scrolls the page: it never changes a closed choice
     case WM_PAINT:case WM_PRINTCLIENT:{
         if(pal().highContrast)break;
         PAINTSTRUCT ps;HDC dc=m==WM_PRINTCLIENT?reinterpret_cast<HDC>(w):BeginPaint(h,&ps);paintCombo(h,dc);if(m==WM_PAINT)EndPaint(h,&ps);return 0;}
@@ -425,7 +443,12 @@ inline LRESULT CALLBACK tabProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_P
 // A drop-down at (x,y,w,h) in device pixels where h is the height of the closed face: the item height is adjusted until the
 // window is exactly that tall (borders differ between Windows versions), and the window keeps room for eight rows when it
 // opens.
+inline bool isAt(HWND c,int x,int y,int w,int h) {
+    RECT r;GetWindowRect(c,&r);MapWindowPoints(nullptr,GetParent(c),reinterpret_cast<POINT*>(&r),2);
+    return r.left==x&&r.top==y&&width(r)==w&&height(r)==h;
+}
 inline void placeCombo(HWND combo,int x,int y,int w,int h) {
+    if(isAt(combo,x,y,w,h)&&SendMessageW(combo,CB_GETITEMHEIGHT,0,0)==px(theme::sizes.listRow))return;   // nothing changed: nothing to repaint
     SendMessageW(combo,CB_SETITEMHEIGHT,0,px(theme::sizes.listRow));
     int item=std::max(8,h-2);
     for(int i=0;i<3;++i) {
@@ -474,6 +497,7 @@ inline void paintFrames(HWND parent,HDC dc) {
         auto k=className(c);if(!isField(k))continue;
         RECT r;GetWindowRect(c,&r);MapWindowPoints(nullptr,parent,reinterpret_cast<POINT*>(&r),2);
         InflateRect(&r,fieldInset(),fieldInset());
+        if(!RectVisible(dc,&r))continue;   // outside what is being painted
         bool focused=focus==c||(k==L"ComboBox"&&SendMessageW(c,CB_GETDROPPEDSTATE,0,0));
         bool enabled=IsWindowEnabled(c)!=0;
         Rgb line=focused?p.accent:p.rule;
@@ -522,14 +546,12 @@ inline LRESULT CALLBACK scrollProc(HWND h,UINT m,WPARAM w,LPARAM l) {
     switch(m) {
     case WM_NCCREATE:SetWindowLongPtrW(h,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(new ScrollInfo));break;
     case WM_NCDESTROY:delete si;SetWindowLongPtrW(h,GWLP_USERDATA,0);break;
-    case ScrollSet:si->content=int(w);si->page=LOWORD(l);si->pos=HIWORD(l);InvalidateRect(h,nullptr,TRUE);return 0;
-    case WM_ERASEBKGND:{HDC dc=reinterpret_cast<HDC>(w);RECT rc;GetClientRect(h,&rc);fill(dc,rc,pal().bg);return 1;}
+    case ScrollSet:si->content=int(w);si->page=LOWORD(l);si->pos=HIWORD(l);InvalidateRect(h,nullptr,FALSE);return 0;
+    case WM_ERASEBKGND:return 1;
     case WM_PAINT:case WM_PRINTCLIENT:{
-        PAINTSTRUCT ps;HDC dc=m==WM_PRINTCLIENT?reinterpret_cast<HDC>(w):BeginPaint(h,&ps);
-        RECT rc;GetClientRect(h,&rc);fill(dc,rc,pal().bg);
-        RECT t=thumbRect(h,*si);RECT tr{t.left+px(2),t.top,t.right-px(2),t.bottom};
-        Gfx g(dc);Rgb c=si->dragging||si->hot?pal().dim:pal().rule;g.round(tr,(width(tr))/2,&c,nullptr);
-        if(m==WM_PAINT){EndPaint(h,&ps);}
+        paintWindow(h,m==WM_PRINTCLIENT?reinterpret_cast<HDC>(w):nullptr,[&](HDC dc){
+            RECT t=thumbRect(h,*si);RECT tr{t.left+px(2),t.top,t.right-px(2),t.bottom};
+            Gfx g(dc);Rgb c=si->dragging||si->hot?pal().dim:pal().rule;g.round(tr,(width(tr))/2,&c,nullptr);});
         return 0;}
     case WM_MOUSEMOVE:{
         if(!si->hot){si->hot=true;TRACKMOUSEEVENT tm{sizeof(tm),TME_LEAVE,h,0};TrackMouseEvent(&tm);InvalidateRect(h,nullptr,FALSE);}
@@ -567,9 +589,9 @@ inline void registerClasses(HINSTANCE instance) {
 
 // ---- A window that holds themed controls (the launcher and its pop-ups): background, frames, controls' colours.
 // Returns true when the message was handled (result in `out`).
-inline bool handle(HWND h,UINT msg,WPARAM wp,LPARAM lp,LRESULT& out) {
+inline bool handle(HWND,UINT msg,WPARAM wp,LPARAM lp,LRESULT& out) {
     switch(msg) {
-    case WM_ERASEBKGND:{RECT rc;GetClientRect(h,&rc);fill(reinterpret_cast<HDC>(wp),rc,pal().bg);out=1;return true;}
+    case WM_ERASEBKGND:out=1;return true;   // paintWindow paints the background together with what lies on it
     case WM_CTLCOLORSTATIC:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:case WM_CTLCOLORBTN:
         out=reinterpret_cast<LRESULT>(ctlColor(msg==WM_CTLCOLORBTN?WM_CTLCOLORSTATIC:msg,reinterpret_cast<HDC>(wp),reinterpret_cast<HWND>(lp)));return true;
     case WM_MEASUREITEM:measureItem(reinterpret_cast<MEASUREITEMSTRUCT*>(lp));out=TRUE;return true;

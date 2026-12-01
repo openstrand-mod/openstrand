@@ -143,9 +143,10 @@ void place(int id,int x,int y,int w,int h){
     HWND c=child(id);if(!c)return;
     contentBottom=std::max(contentBottom,y+h);
     auto k=ui::className(c);bool field=ui::isField(k);int inset=field?ui::fieldInset():0;
-    int X=ui::px(x)+inset,Y=ui::px(contentTop+y-scrollY[selectedTab])+inset,W=ui::px(w)-2*inset,H=ui::px(h)-2*inset;
+    int X=ui::px(x)+inset,Y=ui::px(contentTop+y)-ui::px(scrollY[selectedTab])+inset,W=ui::px(w)-2*inset,H=ui::px(h)-2*inset;   // the scroll is rounded on its own: every control moves by the same amount
     if(std::find(headingIds.begin(),headingIds.end(),id)!=headingIds.end())W=std::min(W,ui::textWidth(text(c),ui::state().heading)+ui::px(6));   // as wide as its text: the window paints the hairline after it
     if(k==L"ComboBox"){ui::placeCombo(c,X,Y,W,H);return;}
+    if(ui::isAt(c,X,Y,W,H))return;   // where it already is: nothing to repaint
     SetWindowPos(c,nullptr,X,Y,W,H,SWP_NOZORDER|SWP_NOACTIVATE|(k==L"Edit"?SWP_FRAMECHANGED:0));
 }
 // The option text (options_text.h): each control that is not a label is known by its identifier, a tooltip answers from
@@ -388,7 +389,7 @@ LRESULT CALLBACK popupProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
         if(msg==WM_NOTIFY&&popup&&popup->h==h&&popup->tips&&reinterpret_cast<NMHDR*>(lp)->hwndFrom==popup->tips&&reinterpret_cast<NMHDR*>(lp)->code==TTN_GETDISPINFOW&&popup->help){
             static std::wstring tip;auto d=reinterpret_cast<NMTTDISPINFOW*>(lp);tip=wtext(popup->help(reinterpret_cast<HWND>(d->hdr.idFrom)));d->lpszText=tip.data();return 0;}
         {LRESULT out=0;if(ui::handle(h,msg,wp,lp,out))return out;}
-        if(msg==WM_PAINT){PAINTSTRUCT ps;HDC dc=wp?reinterpret_cast<HDC>(wp):BeginPaint(h,&ps);ui::paintFrames(h,dc);if(!wp)EndPaint(h,&ps);if(ringControl&&GetParent(ringControl)==h)padnav::drawRing(h,ringControl);return 0;}
+        if(msg==WM_PAINT||msg==WM_PRINTCLIENT){ui::paintWindow(h,reinterpret_cast<HDC>(wp),[&](HDC dc){ui::paintFrames(h,dc);});if(ringControl&&GetParent(ringControl)==h)padnav::drawRing(h,ringControl);return 0;}
     }catch(const std::exception& e){MessageBoxW(h,wtext(e.what()).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);}
     return DefWindowProcW(h,msg,wp,lp);
 }
@@ -1696,7 +1697,8 @@ void layoutPlay(int W){
     } else {
         int h=wrapH(203,W);place(203,X0,y,W,h);y+=h+12;
         if((net->hosting)||hostingGroup()){place(Invite,X0,y,W,72);y+=72+12;int half=(W-12)/2;place(Copy,X0,y,half,th::sizes.button);place(Leave,X0+half+12,y,half,th::sizes.button);y+=th::sizes.button+12;}
-        else {bool offered=IsWindowVisible(child(HostSave));if(offered){int oh=optionH(HostSave,W);place(HostSave,X0,y,W,std::max(oh,48));y+=std::max(oh,48)+12;}
+        else {bool offered=(GetWindowLongPtrW(child(HostSave),GWL_STYLE)&WS_VISIBLE)!=0;   // its own state: the window does not paint during a layout
+            if(offered){int oh=optionH(HostSave,W);place(HostSave,X0,y,W,std::max(oh,48));y+=std::max(oh,48)+12;}
               int half=(W-12)/2;place(Ready,X0,y,half,th::sizes.primaryButton);place(Leave,X0+half+12,y,half,th::sizes.primaryButton);y+=th::sizes.primaryButton+12;}
     }
     int footTop=listed?std::max(y+150,viewportH-footH-12):y+8;   // a list takes the room that is left (at least 150 px); without one the action follows the summary
@@ -1855,6 +1857,15 @@ void layoutAbout(int W){
     ui::tone(child(UpdateNote),th::toneOfStatus(utf8(text(child(UpdateNote)))));
     ui::role(child(UpdateInstall),ui::Role::Primary);
 }
+// While a page is laid out nothing is painted (controls are shown, hidden and moved one by one); drawPage shows the result.
+void drawPage();
+struct Quiet {
+    bool on=IsWindowVisible(window)!=0;
+    Quiet(){if(on)SendMessageW(window,WM_SETREDRAW,FALSE,0);}
+    void end(){if(on)SendMessageW(window,WM_SETREDRAW,TRUE,0);on=false;}
+    ~Quiet(){end();}
+    Quiet(const Quiet&)=delete;Quiet& operator=(const Quiet&)=delete;
+};
 // The header, the tab strip, the help strip and the scroll bar, then the page.
 void render(){
     if(!window||!tab)return;
@@ -1862,6 +1873,7 @@ void render(){
     int margin=th::sizes.margin;contentTop=th::sizes.header+margin/2+4;
     viewportH=logicalH-contentTop-th::sizes.help;
     int W=logicalW-2*margin;
+    Quiet quiet;
     SetWindowPos(child(Band),nullptr,0,0,rect.right,ui::px(th::sizes.header),SWP_NOZORDER|SWP_NOACTIVATE);
     int logoW=int(double(th::sizes.header-18)*ui::state().logoW/std::max<UINT>(1,ui::state().logoH));
     int tabX=margin+logoW+36;
@@ -1890,19 +1902,9 @@ void render(){
     SetWindowPos(bar,nullptr,rect.right-ui::px(margin/2+4),ui::px(contentTop),ui::px(th::sizes.scrollbar),ui::px(viewportH),SWP_NOZORDER|SWP_NOACTIVATE);
     ShowWindow(bar,maxScroll>0?SW_SHOW:SW_HIDE);
     SendMessageW(bar,ui::ScrollSet,WPARAM(contentBottom+12),MAKELPARAM(viewportH,scrollY[selectedTab]));
-    RedrawWindow(window,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);
-}
-// Moves the page by `delta` logical pixels (the wheel, the scroll bar) and lays it out again.
-void scrollTo(int pos){pos=std::clamp(pos,0,maxScroll);if(pos==scrollY[selectedTab])return;scrollY[selectedTab]=pos;render();}
-// A control reached by Tab or the pad that is under the header or the help strip: scroll to show it.
-void ensureVisible(HWND c){
-    if(!c||GetParent(c)!=window||!IsWindowVisible(c)||maxScroll<=0)return;
-    auto k=ui::className(c);if(k==L"SysTabControl32"||c==child(ScrollBar))return;
-    RECT r;GetWindowRect(c,&r);MapWindowPoints(nullptr,window,reinterpret_cast<POINT*>(&r),2);
-    int top=ui::lg(r.top)-contentTop+scrollY[selectedTab]-6,bottom=ui::lg(r.bottom)-contentTop+scrollY[selectedTab]+6;
-    int pos=scrollY[selectedTab];
-    if(top<pos)pos=top;else if(bottom>pos+viewportH)pos=bottom-viewportH;
-    scrollTo(pos);
+    quiet.end();
+    if(!IsWindowVisible(window))return;
+    RedrawWindow(window,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);drawPage();
 }
 // What the window itself paints under its controls: a hairline after each heading and above the help strip.
 void paintRules(HDC dc){
@@ -1913,6 +1915,58 @@ void paintRules(HDC dc){
         int tw=ui::textWidth(text(c),ui::state().heading);RECT line{r.left+tw+ui::px(14),(r.top+r.bottom)/2,cl.right-ui::px(th::sizes.margin),(r.top+r.bottom)/2+std::max(1,ui::px(1))};
         if(line.right>line.left)ui::fill(dc,line,p.rule);
     }
+}
+RECT rectOf(HWND c){RECT r{};GetWindowRect(c,&r);MapWindowPoints(nullptr,window,reinterpret_cast<POINT*>(&r),2);return r;}
+// Draws the page's area (under the header, above the help strip) with its controls in memory and shows it in one step.
+void drawPage(){
+    RECT view{0,std::max(rectOf(child(Band)).bottom,rectOf(tab).bottom),rectOf(child(ScrollBar)).left,std::min(rectOf(child(HelpBack)).top,rectOf(child(HelpLine)).top)};
+    int w=view.right-view.left,h=view.bottom-view.top;
+    if(w>0&&h>0){
+        HDC target=GetDCEx(window,nullptr,DCX_CACHE),mem=CreateCompatibleDC(target);HBITMAP bmp=CreateCompatibleBitmap(target,w,h);auto old=SelectObject(mem,bmp);
+        SetViewportOrgEx(mem,-view.left,-view.top,nullptr);
+        ui::fill(mem,view,ui::pal().bg);ui::paintFrames(window,mem);paintRules(mem);
+        for(auto c:controls[selectedTab]){
+            RECT r=rectOf(c),hit;if(!IsWindowVisible(c)||!IntersectRect(&hit,&r,&view))continue;
+            int saved=SaveDC(mem);RECT cl;GetClientRect(c,&cl);POINT o{0,0};MapWindowPoints(c,window,&o,1);
+            if(ui::className(c)==L"Edit")ui::fill(mem,r,ui::pal().card);   // above and below a field's text (editProc)
+            bool list=ui::className(c)==L"ListBox";   // a list's own scroll bar is outside its client area
+            if(list)SetViewportOrgEx(mem,r.left-view.left,r.top-view.top,nullptr);
+            else{SetViewportOrgEx(mem,o.x-view.left,o.y-view.top,nullptr);IntersectClipRect(mem,0,0,cl.right,cl.bottom);}
+            SendMessageW(c,WM_PRINT,reinterpret_cast<WPARAM>(mem),PRF_CLIENT|PRF_ERASEBKGND|(list?PRF_NONCLIENT:0));
+            RestoreDC(mem,saved);
+        }
+        SetViewportOrgEx(mem,0,0,nullptr);BitBlt(target,view.left,view.top,w,h,mem,0,0,SRCCOPY);
+        SelectObject(mem,old);DeleteObject(bmp);DeleteDC(mem);ReleaseDC(window,target);
+        RedrawWindow(window,&view,nullptr,RDW_VALIDATE|RDW_NOERASE|RDW_ALLCHILDREN);
+    }
+}
+// Scrolls the page to `pos` logical pixels (the wheel, the scroll bar, the focus). The controls move without painting, the
+// moved page is drawn in memory and shown in one step: moving and painting each control by itself, or the strip that comes
+// into view after the rest, flickers.
+void scrollTo(int pos){
+    pos=std::clamp(pos,0,maxScroll);int before=scrollY[selectedTab];if(pos==before)return;
+    scrollY[selectedTab]=pos;int dy=ui::px(before)-ui::px(pos);
+    for(auto c:controls[selectedTab])if(ui::className(c)==L"ComboBox"&&SendMessageW(c,CB_GETDROPPEDSTATE,0,0))SendMessageW(c,CB_SHOWDROPDOWN,FALSE,0);   // an open list would stay behind
+    HideCaret(nullptr);   // drawn over the old picture by inverting it
+    if(auto d=BeginDeferWindowPos(int(controls[selectedTab].size()))){
+        for(auto c:controls[selectedTab]){if(!d)break;RECT r=rectOf(c);d=DeferWindowPos(d,c,nullptr,r.left,r.top+dy,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOREDRAW|SWP_NOCOPYBITS);}
+        if(d)EndDeferWindowPos(d);
+    }
+    drawPage();
+    ShowCaret(nullptr);
+    SendMessageW(child(ScrollBar),ui::ScrollSet,WPARAM(contentBottom+12),MAKELPARAM(viewportH,pos));
+    if(ringControl&&GetParent(ringControl)==window)padnav::drawRing(window,ringControl);
+    UpdateWindow(child(ScrollBar));
+}
+// A control reached by Tab or the pad that is under the header or the help strip: scroll to show it.
+void ensureVisible(HWND c){
+    if(!c||GetParent(c)!=window||!IsWindowVisible(c)||maxScroll<=0)return;
+    auto k=ui::className(c);if(k==L"SysTabControl32"||c==child(ScrollBar))return;
+    RECT r;GetWindowRect(c,&r);MapWindowPoints(nullptr,window,reinterpret_cast<POINT*>(&r),2);
+    int top=ui::lg(r.top)-contentTop+scrollY[selectedTab]-6,bottom=ui::lg(r.bottom)-contentTop+scrollY[selectedTab]+6;
+    int pos=scrollY[selectedTab];
+    if(top<pos)pos=top;else if(bottom>pos+viewportH)pos=bottom-viewportH;
+    scrollTo(pos);
 }
 void copyInvite(){
     bool group=hostingGroup();auto code=group?groupCode():net->invite();char msg[1024];ci_message(group?utf8(player).c_str():net->session.name.c_str(),"OpenStrand","openstrand-mod.github.io/openstrand/join",code.c_str(),msg,sizeof(msg));
@@ -2274,7 +2328,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
         if(msg==WM_ACTIVATE&&LOWORD(wp)!=WA_INACTIVE&&!initializing){PostMessageW(h,WM_APP+2,0,0);}
         if(msg==WM_APP+2){offerClipboard();return 0;}
         if(msg==WM_TIMER){if(wp==2)padPoll();else{timer();updateHelp();}return 0;}
-        if(msg==WM_PAINT){PAINTSTRUCT ps;HDC dc=wp?reinterpret_cast<HDC>(wp):BeginPaint(h,&ps);ui::paintFrames(h,dc);paintRules(dc);if(!wp)EndPaint(h,&ps);if(ringControl&&GetParent(ringControl)==h)padnav::drawRing(h,ringControl);return 0;}
+        if(msg==WM_PAINT||msg==WM_PRINTCLIENT){ui::paintWindow(h,reinterpret_cast<HDC>(wp),[&](HDC dc){ui::paintFrames(h,dc);paintRules(dc);});if(ringControl&&GetParent(ringControl)==h)padnav::drawRing(h,ringControl);return 0;}
         if(msg==WM_NOTIFY&&tips&&reinterpret_cast<NMHDR*>(lp)->hwndFrom==tips&&reinterpret_cast<NMHDR*>(lp)->code==TTN_GETDISPINFOW){   // a tooltip asks for its text
             auto d=reinterpret_cast<NMTTDISPINFOW*>(lp);tipText=wtext(helpOf(reinterpret_cast<HWND>(d->hdr.idFrom)));d->lpszText=tipText.data();return 0;}
         if(msg==WM_NOTIFY&&reinterpret_cast<NMHDR*>(lp)->hwndFrom==tab&&reinterpret_cast<NMHDR*>(lp)->code==TCN_SELCHANGE){switchTab(TabCtrl_GetCurSel(tab));scan(true);return 0;}
