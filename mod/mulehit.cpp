@@ -35,7 +35,7 @@ Class classify(uint16_t id){
         ||(id>=0x20&&id<=0x32)                           // shotguns and handguns
         ||(id>=0x38&&id<=0x4e)                           // grenade shells, rubber rifle and shotgun rounds
         ||(id>=0x104&&id<=0x106)                         // cargo in hand, big, thrown
-        ||id==0x10b                                      // tackle
+        ||id==0x10b||id==0x15e                           // tackle, push (no damage: the stagger)
         ||(id>=0x117&&id<=0x11c)                         // fists, gloves
         ||(id>=0x11e&&id<=0x126);                        // kicks, stomp, skeleton and jumping attacks
 #ifdef MUTANT_MULEHIT_CLASS_ALL

@@ -581,15 +581,16 @@ namespace mod_runtime {
     void Runtime::localHit(uint64_t key,mod::enemyhit::Hit h,bool mine,const Vitals& v,uint64_t actor,uint64_t now,bool restore){
         namespace eh=mod::enemyhit;namespace sr=mod::spawnreg;
         h.kind=0;   // the damage kind is not read (unknown)
-        if(h.life<=0&&h.stamina<=0&&h.condition==mod::enemies::Up)return;   // touched, not hurt (a shove, a contact): no threat, nothing to send
-        trapAuth.threat(key,config.playerId,eh::points(h),now);
+        const bool touched=h.life<=0&&h.stamina<=0&&h.condition==mod::enemies::Up;   // a shove, a contact: no threat; its record still makes the authority's copy stagger
+        if(touched&&(mine||!(h.flags&eh::FlagNative)))return;
+        if(!touched)trapAuth.threat(key,config.playerId,eh::points(h),now);
         if(mine){eh::Hit t=h;t.flags=uint8_t((t.flags|eh::FlagThreatOnly)&~eh::FlagNative);   // the threat only: no record
             if(hitSend.add(t,now)){++hitStat.threatSaid;
                 std::ostringstream o;o<<"ENEMYHIT threat key "<<mod::bosstrap::hexText(key)<<" life "<<h.life<<" stamina "<<h.stamina<<" (the authority's own copy)\n";note(o.str().c_str());}
             return;}
         const auto seq=hitSend.add(h,now);if(!seq)return;
         ++hitStat.said;
-        {const auto said=hitConds.latest(key,now);hitHold[key]={now+HitHoldMs,said?said->say.rev:uint8_t(0)};}
+        if(!touched){const auto said=hitConds.latest(key,now);hitHold[key]={now+HitHoldMs,said?said->say.rev:uint8_t(0)};}
         {std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ENEMYHIT said key "<<mod::bosstrap::hexText(key)<<" seq "<<*seq<<" life "<<h.life<<" stamina "<<h.stamina<<" cond "<<eh::conditionName(h.condition)<<"\n";note(o.str().c_str());}
         if(!restore||!actor||!(v.full>0))return;
         float life=v.life+h.life,stamina=v.stamina+h.stamina;   // before the hit: the puppet must not die of it alone, its authority's word counts
@@ -972,7 +973,7 @@ namespace mod_runtime {
             if(!d->hits.empty()){
                 hitStat.heard+=d->hits.size();
                 for(const auto& w:hitRecv.witness(n.player,d->hits,now)){   // the threat is every game's, whether or not the member is its own
-                    ++hitStat.witnessed;trapAuth.threat(w.hit.key,n.player,mod::enemyhit::points(w.hit),now);}
+                    ++hitStat.witnessed;if(w.hit.life>0||w.hit.stamina>0||w.hit.condition!=mod::enemies::Up)trapAuth.threat(w.hit.key,n.player,mod::enemyhit::points(w.hit),now);}
                 for(auto& a:hitRecv.take(n.player,d->hits,[this](uint64_t k){return trapAuth.mine(k,config.playerId);},now))hitQueue.push_back(a);}
             if(!d->acks.empty()){hitRecv.heard(d->acks,now);
                 for(const auto& a:d->acks)if(a.toPlayer==config.playerId&&hitSend.ack(n.player,a.key,a.seq))++hitStat.acked;}
