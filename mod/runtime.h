@@ -915,6 +915,7 @@ struct Runtime final:ds::Transport {
     // component's update is skipped (btprobe.h "Pause"); it is placed every frame from the authority's samples and its joints come with
     // the pose stream. wbtMineEntity / wbtPuppetEntity: member -> entity of the awake copies this game says and of the slept puppets
     // it writes (the pose stream and the animation samples read them).
+    uint64_t wbtEmptySince=0;
     struct WbtInfo {uint64_t unheldSince=0;uint64_t actor=0,entity=0,k=0,ai=0,seenAt=0,chainAt=0;std::array<uint8_t,16> uuid{};std::array<double,3> at{};double metres=0,interest=0;
         float life=0,lifeSeen=0;bool lifeKnown=false,wrapped=false,placeOk=false;uint32_t lifeSaid=0;};
     mod::worldmules::Remote wbtHeard;mod::btworld::Speeds wbtSpeeds;mod::bt_authority::Table wbtAuth{trapAuth};

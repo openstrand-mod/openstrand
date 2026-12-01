@@ -108,7 +108,10 @@ namespace mod_runtime {
             for(const auto& g:mod::bts::readGazers(*sampler,sampler->base)){bw::Look l;l.g=g;
                 std::array<double,3> at{};if(sampler->read(g.address+bp::ActorPlace,at.data(),24))l.at=at;else l.at={NAN,NAN,NAN};
                 l.entity=mod::multitarget::actorEntity(*sampler,g.address)!=0;looks.push_back(l);}}
-        const bool readable=!looks.empty();
+        // An empty list is taken as unread for a moment; with no area active for 3 s the game has unloaded them: what slept is
+        // dropped without a call.
+        if(!looks.empty()||areaActive)wbtEmptySince=0;else if(!wbtEmptySince)wbtEmptySince=now;
+        const bool readable=!looks.empty()||(wbtEmptySince&&now>=wbtEmptySince+3000);
         const bool following=want&&cache.available&&!cache.gated;
         const auto p=mod::puppet::transform(anchor.pose).position;const bw::Vec3 here{p[0],p[1],p[2]};
         if(!samsRead){sams=liveSams();samsRead=true;}
@@ -214,6 +217,11 @@ namespace mod_runtime {
         if(!sampler)return;
         for(auto& [key,w]:wbtWalkers){auto i=wbtInfo.find(key);if(i==wbtInfo.end())continue;auto& info=i->second;
             if(!w.puppet||!w.slept){info.lifeKnown=false;continue;}
+            // Only a blow on a copy that is really here: the game unloading it resets its life and place (live 2026-12-02: 300 -> 100
+            // at 0,0,0 as the porter left the area was said as a hit).
+            uint8_t live=0;std::array<double,3> at{};
+            if(now>info.seenAt+WorldFreshMs||!info.entity||!sampler->read(info.actor+bp::ActorLive,&live,1)||!live||mod::multitarget::actorEntity(*sampler,info.actor)!=info.entity
+               ||!sampler->read(info.actor+bp::ActorPlace,at.data(),24)||!std::isfinite(at[0])||(at[0]==0&&at[1]==0)){info.lifeKnown=false;continue;}
             float life=0;if(!sampler->read(info.actor+bp::ActorLife,&life,4)||!std::isfinite(life)){info.lifeKnown=false;continue;}
             if(info.lifeKnown){const float d=mod::btworld::drop(info.lifeSeen,life);
                 if(d>0){eh::Hit h;h.key=key;h.life=d;h.condition=mod::enemies::Up;
