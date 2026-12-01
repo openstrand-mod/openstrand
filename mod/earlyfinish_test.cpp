@@ -8,6 +8,8 @@ using namespace mod;
 using namespace mod::earlyfinish;
 using handin::Choice;
 using handin::Verdict;
+// A question on screen: another player's, or this player's own.
+static bool asking(const std::string& hud){return hud.find(" wants to finish ")!=std::string::npos||hud.find("Asking your group")==0;}
 static unsigned failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"earlyfinish oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr uint64_t M=10,M2=11;
@@ -91,19 +93,19 @@ static void gate(){
      groupevents::Answer a;a.finishRefused=true;f.hear(a,1000);f.look(view(Rule::Ask,{2}));CHECK(!f.needed(1000));f.look(view(Rule::All,{2}));CHECK(f.needed(1000));}
     CHECK(ruleFrom("allow")==Rule::Allow&&ruleFrom("ask")==Rule::Ask&&ruleFrom("all")==Rule::All&&ruleFrom("x")==Rule::Allow);
     Finish f;f.look(view(Rule::All,{2}));CHECK(f.decide(batch({0,1}),1000)==Verdict::Back);
-    auto st=f.step(1000);CHECK(st.info==std::vector<std::string>{"Every case is needed: 4 still missing. You can make a partial delivery."}&&st.say.empty()&&st.hud.empty());
+    auto st=f.step(1000);CHECK(st.info==std::vector<std::string>{"Every case is needed: 4 still missing. You can make a partial delivery."}&&st.say.empty()&&st.hud==st.info[0]);
 }
 static void agree(unsigned n){
     Net s(n);s.run(2);
     CHECK(s.hand(0,batch({0,1,2}))==Verdict::Back);s.run(3);
     CHECK(s.said(0,"Asking your group to finish early: 3 cases missing.")&&s.nonce(0)>0);
     for(unsigned i=1;i<n;++i)CHECK(s.p[i].hud=="Porter0 wants to finish the order with 3 cases missing. Hold F10 to agree.");
-    CHECK(s.p[0].hud.find("0 of "+std::to_string(n-1)+" agreed, ")==0);
+    CHECK(s.p[0].hud.find("Asking your group to finish early: 0 of "+std::to_string(n-1)+" agreed, ")==0);
     CHECK(s.hand(0,batch({0,1,2}))==Verdict::Back);   // asked again while the question stands: the same question
     auto nonce=s.nonce(0);s.run(1);CHECK(s.nonce(0)==nonce);
-    for(unsigned i=1;i<n;++i){CHECK(!s.said(0,Agreed));s.vote(i);s.run(2);CHECK(s.p[i].hud.empty()&&s.said(i,"You agreed to finish the order early."));
-        if(i+1<n)CHECK(s.p[0].hud.find(std::to_string(i)+" of "+std::to_string(n-1)+" agreed, ")==0);}
-    CHECK(s.said(0,Agreed)&&s.p[0].hud.empty());s.run(2);CHECK(s.nonce(0)==0);   // agreed: the question is over
+    for(unsigned i=1;i<n;++i){CHECK(!s.said(0,Agreed));s.vote(i);s.run(2);CHECK(!asking(s.p[i].hud)&&s.said(i,"You agreed to finish the order early."));
+        if(i+1<n)CHECK(s.p[0].hud.find("Asking your group to finish early: "+std::to_string(i)+" of "+std::to_string(n-1)+" agreed, ")==0);}
+    CHECK(s.said(0,Agreed)&&s.p[0].hud=="Your group agreed: confirm again to finish.");s.run(2);CHECK(s.nonce(0)==0);   // agreed: the question is over, the permission stays on screen
     // A larger gap than the agreed one is another question; the agreed one or less passes, once.
     CHECK(s.hand(0,batch({0,1}))==Verdict::Back);
     s.run(1);CHECK(s.hand(0,batch({0,1,2}))==Verdict::Pass);
@@ -112,7 +114,7 @@ static void agree(unsigned n){
 }
 static void timing(){
     {Net s(2);s.run(1);CHECK(s.hand(0,batch({0}))==Verdict::Back);s.run(59);CHECK(!s.said(0,Late));s.run(3);   // an idle player never agrees
-     CHECK(s.said(0,Late)&&!s.said(0,Agreed));s.run(1);CHECK(s.nonce(0)==0&&s.p[1].hud.empty()&&s.p[0].hud.empty());
+     CHECK(s.said(0,Late)&&!s.said(0,Agreed));s.run(1);CHECK(s.nonce(0)==0&&!asking(s.p[1].hud)&&!asking(s.p[0].hud));
      auto asks=[&]{return std::count(s.p[0].info.begin(),s.p[0].info.end(),"Asking your group to finish early: 5 cases missing.");};
      CHECK(asks()==1&&s.hand(0,batch({0}))==Verdict::Back);s.run(3);CHECK(asks()==2&&s.nonce(0)>0);}
     {Net s(3);s.run(1);s.hand(0,batch({0}));s.run(2);s.vote(1);s.run(60);CHECK(s.said(0,Late)&&!s.said(0,Agreed));}   // one of two is not agreement
@@ -125,14 +127,14 @@ static void timing(){
     // Repeats are few, and a lost first message is made good by one.
     {Net s(2);s.run(1);auto before=s.posts;s.hand(0,batch({0}));s.run(2);s.kept.clear();s.run(12);CHECK(s.nonce(0)>0&&s.p[1].hud.find("Porter0 wants")==0);s.run(30);CHECK(s.posts-before<=14);}
     // A question says its 60 s once: repeats do not make it longer for the others.
-    {Net s(2);s.run(1);s.hand(0,batch({0}));s.run(50);CHECK(!s.p[1].hud.empty());s.p[0].on=false;auto keep=s.p[1].v.orders;
+    {Net s(2);s.run(1);s.hand(0,batch({0}));s.run(50);CHECK(asking(s.p[1].hud));s.p[0].on=false;auto keep=s.p[1].v.orders;
      s.p[1].v.orders[M]={1};for(unsigned i=0;i<14;++i){s.p[1].v.at=s.now;s.p[1].f->look(s.p[1].v);auto e=s.kept.begin()->second;e.stamp=++s.stamp;e.own=false;
          groupevents::Answer a;a.read=true;a.version="server-9";a.events={e};s.p[1].f->hear(a,s.now);s.p[1].f->hold(false,false,s.now);s.p[1].hud=s.p[1].f->step(s.now).hud;s.now+=1000;}
-     CHECK(s.p[1].hud.empty());}
+     CHECK(!asking(s.p[1].hud));}
     // A dead asker's question ends by itself where it was heard.
     {Finish f;f.look(view(Rule::Ask,{2}));groupevents::Event e{"finishask",int64_t(M),9,2,{},{1,2}};e.stamp=1;e.age=30;
-     groupevents::Answer a;a.read=true;a.version="s-1";a.events={e};f.hear(a,1000);CHECK(!f.step(1000).hud.empty());
-     f.look(view(Rule::Ask,{2},30999));CHECK(!f.step(30999).hud.empty());f.look(view(Rule::Ask,{2},31000));CHECK(f.step(31000).hud.empty());}
+     groupevents::Answer a;a.read=true;a.version="s-1";a.events={e};f.hear(a,1000);CHECK(asking(f.step(1000).hud));
+     f.look(view(Rule::Ask,{2},30999));CHECK(asking(f.step(30999).hud));f.look(view(Rule::Ask,{2},31000));CHECK(!asking(f.step(31000).hud));}
 }
 static void voters(){
     // Holding the key, not touching it; a press that began earlier is not an answer to this question.
@@ -141,7 +143,7 @@ static void voters(){
     {Net s(2);s.run(1);s.p[1].key=true;s.run(2);s.hand(0,batch({0}));s.run(8);CHECK(!s.said(1,"You agreed to finish the order early.")&&!s.said(0,Agreed));
      s.p[1].key=false;s.run(1);s.vote(1);s.run(2);CHECK(s.said(0,Agreed));}
     // A cutscene vote has the key and the line.
-    {Net s(2);s.run(1);s.hand(0,batch({0}));s.p[1].blocked=true;s.run(3);CHECK(s.p[1].hud.empty());s.p[1].key=true;s.run(5);CHECK(!s.said(0,Agreed));
+    {Net s(2);s.run(1);s.hand(0,batch({0}));s.p[1].blocked=true;s.run(3);CHECK(!asking(s.p[1].hud));s.p[1].key=true;s.run(5);CHECK(!s.said(0,Agreed));
      s.p[1].blocked=false;s.run(5);CHECK(!s.said(0,Agreed));s.p[1].key=false;s.run(1);s.vote(1);s.run(2);CHECK(s.said(0,Agreed));}
     // A new question needs a new answer.
     {Net s(2);s.run(1);s.hand(0,batch({0}));s.run(50);s.p[1].v.sharing=false;s.run(12);CHECK(s.said(0,Late));s.p[1].v.sharing=true;
@@ -155,21 +157,21 @@ static void voters(){
      CHECK(s.hand(0,batch({0}))==Verdict::Pass);s.run(20);s.p[0].info.clear();CHECK(s.hand(0,batch({0}))==Verdict::Back);s.run(3);CHECK(!s.said(0,Agreed));}
     // Two questions at once: one answer at a time; the second appears when the first is over.
     {Net s(3);s.run(1);s.hand(0,batch({0}));s.run(2);s.hand(1,batch({0,1}));s.run(3);CHECK(s.p[2].hud.find("Porter0 wants")==0&&s.p[1].hud.find("Porter0 wants")==0&&s.p[0].hud.find("Porter1 wants")==0);
-     s.vote(2);s.run(2);CHECK(s.p[2].hud.empty());s.vote(1);s.run(5);CHECK(s.said(0,Agreed)&&!s.said(1,Agreed));
+     s.vote(2);s.run(2);CHECK(!asking(s.p[2].hud));s.vote(1);s.run(5);CHECK(s.said(0,Agreed)&&!s.said(1,Agreed));
      CHECK(s.p[2].hud.find("Porter1 wants")==0);s.vote(2);s.vote(0);s.run(3);CHECK(s.said(1,Agreed));}
     // A vote meant for another player's question.
     {Net s(2);s.run(1);s.hand(0,batch({0}));s.run(2);groupevents::Event e{"finishvote",int64_t(M),s.nonce(0),2,{},{3}};e.stamp=++s.stamp;s.kept[{"finishvote",int64_t(M),2}]=e;s.run(3);CHECK(!s.said(0,Agreed));}
     // A stranger's question (not taking part in this order), and one of an order not under way here, is not shown.
     {Finish f;f.look(view(Rule::Ask,{2}));groupevents::Event e{"finishask",int64_t(M),9,3,{},{1}};e.stamp=1;groupevents::Answer a;a.read=true;a.version="s-1";a.events={e};
-     e.key=int64_t(M2);e.party=2;a.events.push_back(e);f.hear(a,1000);CHECK(f.step(1000).hud.empty());}
+     e.key=int64_t(M2);e.party=2;a.events.push_back(e);f.hear(a,1000);CHECK(!asking(f.step(1000).hud));}
     // One's own answer and question are never somebody else's, whatever the picture says.
     {Finish f;auto v=view(Rule::Ask,{1});f.look(v);CHECK(f.decide(batch({0}),1000)==Verdict::Back);auto st=f.step(1000);CHECK(st.say.size()==1);
      auto mine=st.say[0];mine.party=1;mine.own=true;mine.stamp=1;groupevents::Event vote{"finishvote",int64_t(M),mine.value,1,{},{1}};vote.own=true;vote.stamp=2;
      groupevents::Answer a;a.read=true;a.version="s-1";a.events={mine,vote};f.hear(a,1000);v.at=3000;f.look(v);st=f.step(3000);
-     CHECK(st.info.empty()&&st.hud.find("0 of 1 agreed")==0);}
+     CHECK(st.info.empty()&&st.hud.find("Asking your group to finish early: 0 of 1 agreed")==0);}
     // A player with the own choice `allow` is asked too; under the server's own rule `allow` nobody is.
-    {Net s(2);s.p[1].v.rule=Rule::Allow;s.run(1);s.hand(0,batch({0}));s.run(2);CHECK(!s.p[1].hud.empty());s.vote(1);s.run(2);CHECK(s.said(0,Agreed));}
-    {Net s(2);s.p[1].v.listen=false;s.run(1);s.hand(0,batch({0}));s.run(2);CHECK(s.p[1].hud.empty());}
+    {Net s(2);s.p[1].v.rule=Rule::Allow;s.run(1);s.hand(0,batch({0}));s.run(2);CHECK(asking(s.p[1].hud));s.vote(1);s.run(2);CHECK(s.said(0,Agreed));}
+    {Net s(2);s.p[1].v.listen=false;s.run(1);s.hand(0,batch({0}));s.run(2);CHECK(!asking(s.p[1].hud));}
 }
 static void members(){
     // Who leaves, finishes or whose announcement ends stops counting; who joins counts.
@@ -187,7 +189,7 @@ static void members(){
         if(how==3)v.loading=true;
         if(how==4)v.rule=Rule::Allow;
         if(how==5)v.rule=Rule::All;
-        s.run(2);CHECK(s.nonce(0)==0&&s.p[0].hud.empty()&&!s.said(0,Late));s.run(2);CHECK(s.p[1].hud.empty());}
+        s.run(2);CHECK(s.nonce(0)==0&&!asking(s.p[0].hud)&&!s.said(0,Late));s.run(2);CHECK(!asking(s.p[1].hud));}
     for(int how=0;how<4;++how){Net s(2);s.run(1);s.hand(0,batch({0}));s.run(2);s.vote(1);s.run(3);CHECK(s.said(0,Agreed));
         auto& v=s.p[0].v;
         if(how==0)v.orders.clear();
@@ -214,8 +216,8 @@ static void wire(){
     // Taken back later: an older page cannot give it again; an older question cannot come back.
     {Finish f(100);auto n=start(f,{2,3});auto back=vote(0,9);back.data.clear();f.hear(answer({back}),1500);f.hear(answer({vote(n,5)}),1600);f.hear(answer({vote(n,9)}),1700);f.hear(answer({vote(n,5,3)}),1700);CHECK(!agreed(f,1700,{2,3}));
      f.hear(answer({vote(n,10)}),1800);CHECK(agreed(f,1800,{2,3}));}
-    {Finish f(100);f.look(view(Rule::Ask,{2}));groupevents::Event e{"finishask",int64_t(M),9,2,{},{1}};e.stamp=4;f.hear(answer({e}),1000);CHECK(!f.step(1000).hud.empty());
-     auto off=e;off.value=0;off.data.clear();off.stamp=8;f.hear(answer({off}),1000);CHECK(f.step(1000).hud.empty());f.hear(answer({e}),1000);CHECK(f.step(1000).hud.empty());}
+    {Finish f(100);f.look(view(Rule::Ask,{2}));groupevents::Event e{"finishask",int64_t(M),9,2,{},{1}};e.stamp=4;f.hear(answer({e}),1000);CHECK(asking(f.step(1000).hud));
+     auto off=e;off.value=0;off.data.clear();off.stamp=8;f.hear(answer({off}),1000);CHECK(!asking(f.step(1000).hud));f.hear(answer({e}),1000);CHECK(!asking(f.step(1000).hud));}
     // Malformed events of a lying peer or server.
     for(int bad=0;bad<7;++bad){Finish f(100);auto n=start(f,{2});auto v=vote(n,5);
         groupevents::Event e{"finishask",int64_t(M),9,2,{},{1}};e.stamp=6;

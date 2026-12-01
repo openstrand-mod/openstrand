@@ -323,8 +323,17 @@ Step Finish::step(uint64_t now){
         out.hud=o.name+" wants to finish the order with "+cases(o.cases)+" missing. Hold F10 to agree.";
     }else if(!blocked_&&!asks_.empty()){
         auto& [m,a]=*asks_.begin();
-        if(view_.orders.count(m))out.hud=std::to_string(agreed(m,a))+" of "+std::to_string(view_.orders.at(m).size())+" agreed, "+std::to_string((a.started+AskMs-now+999)/1000)+" s";
+        if(view_.orders.count(m))out.hud="Asking your group to finish early: "+std::to_string(agreed(m,a))+" of "+std::to_string(view_.orders.at(m).size())+" agreed, "+std::to_string((a.started+AskMs-now+999)/1000)+" s";
     }
+    // A terminal shows no notices: what was just said to this player is also the caption, and a given permission stays until it is used.
+#ifndef MUTANT_EARLY_CAPTION
+    for(auto& line:info_)if(line.rfind("Asking",0)!=0){told_=line;toldUntil_=now+ToldMs;}   // the question has its own line while it is open
+    if(out.hud.empty()&&!blocked_){
+        for(auto& [m,t]:tokens_)if(view_.orders.count(m)&&!t.passed)out.hud="Your group agreed: confirm again to finish.";
+        if(out.hud.empty()&&now<toldUntil_)out.hud=told_;
+    }
+    if(now>=toldUntil_)told_.clear();
+#endif
     out.info.swap(info_);out.log.swap(log_);
     if(refused_)out.say.clear();
     return out;

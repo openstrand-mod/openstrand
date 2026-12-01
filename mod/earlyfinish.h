@@ -17,6 +17,7 @@ Rule ruleFrom(const std::string&);   // anything unknown: Allow
 constexpr uint64_t AskMs=world::storycases::AskSeconds*1000,TokenMs=120000,AskGapMs=10000,HoldMs=1000,RepeatMs=5000,QuickMs=2000;
 constexpr uint64_t ViewMs=5000;      // an older picture is no picture: everything passes
 constexpr uint64_t SettleMs=15000;   // after a server restart the others' announcements come back (a 10 s heartbeat)
+constexpr uint64_t ToldMs=8000;      // how long a message stays as the caption
 constexpr uint64_t PassMs=15000;     // one hand-in may put a second confirm after the first (handin_gate.h, state 2)
 constexpr unsigned Farewells=3;      // how often a withdrawal is said
 struct View {
@@ -49,9 +50,10 @@ public:
     void hold(bool down,bool blocked,uint64_t now);
     Step step(uint64_t now);
     bool needed(uint64_t now) const;   // the hand-in gate is to be installed
-    bool idle() const {return asks_.empty()&&tokens_.empty()&&farewells_.empty()&&votes_.empty()&&others_.empty()&&info_.empty()&&log_.empty();}
+    bool idle() const {return asks_.empty()&&tokens_.empty()&&farewells_.empty()&&votes_.empty()&&others_.empty()&&info_.empty()&&log_.empty()&&told_.empty();}
     bool refused() const {return refused_;}
 private:
+    std::string told_;uint64_t toldUntil_=0;
     struct Ask {int64_t nonce=0;std::set<uint8_t> units;uint64_t started=0,said=0;unsigned quick=0;};
     struct Token {std::set<uint8_t> units;uint64_t expires=0,passed=0;};
     struct Farewell {unsigned left=Farewells;uint64_t next=0;};
