@@ -8,6 +8,7 @@
 // claimed at once, a handed-over member is kept a moment, and 200 seeded runs with delayed, lossy views, poses and hits
 // end with one authority per member.
 #include "authority.h"
+#include "../core/core.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -247,6 +248,10 @@ void puppet(){
     CHECK(!puppetStep({0,0,0},{0.2,0,0},50,1.5).move);
     CHECK(std::fabs(puppetStep({0,0,0},{0,5,0},50,1.5).yaw)<1e-9);   // walking +y: yaw 0
 }
+void ableFlags(){
+    CHECK(ableOfFlags(0)&&ableOfFlags(ds::Sprint|ds::Crouch|ds::Cargo|ds::Vehicle|ds::Call|ds::Rest|ds::Passenger));
+    CHECK(!ableOfFlags(ds::Down)&&!ableOfFlags(ds::Caught)&&!ableOfFlags(ds::PrivateRoom)&&!ableOfFlags(ds::Sprint|ds::Down));
+}
 void parsing(){
     CHECK(parse("authority run","run")&&!parse("authority run","run")->give&&!parse("authority run","run")->tag);
     auto a=parse("authority tag 3 run","run");CHECK(a&&a->tag==3u&&!a->give);
@@ -262,7 +267,7 @@ void parsing(){
 }
 }
 int main(){
-    unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();parsing();
+    unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();ableFlags();parsing();
     if(failures){std::fprintf(stderr,"authority: %d failure(s)\n",failures);return 1;}
     std::puts("authority: dynamic authority over trap members holds (3 games)");
     return 0;

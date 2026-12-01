@@ -454,3 +454,45 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     return a;
 }
 }
+namespace mod::enemyhit {
+std::optional<Hit> detect(Seen& s,uint64_t key,float life,float stamina,uint8_t condition){
+    if(!std::isfinite(life)||!std::isfinite(stamina)||!conditionOk(condition))return std::nullopt;
+    if(!s.primed){s={true,life,stamina,condition};return std::nullopt;}
+    const float dl=std::min(LifeMax,std::max(0.f,s.life-life)),ds=std::min(LifeMax,std::max(0.f,s.stamina-stamina));
+#ifndef MUTANT_ENEMYHIT_DETECT_DOWN
+    const bool down=s.condition==enemies::Up&&condition!=enemies::Up;
+#else
+    const bool down=false;   // the mutant: a MULE that went down without losing life is no hit
+#endif
+#ifndef MUTANT_ENEMYHIT_DETECT_NOISE
+    const bool dropped=dl>DropMin||ds>DropMin;
+#else
+    const bool dropped=dl>0||ds>0;
+#endif
+    s.life=life;s.stamina=stamina;s.condition=condition;
+    if(!dropped&&!down)return std::nullopt;
+    Hit h;h.key=key;h.life=dl;h.stamina=ds;h.condition=condition;
+    return h;
+}
+Plan plan(float life,float stamina,const Hit& h){
+    Plan p;p.life=life;p.stamina=stamina;
+    auto lower=[](float cur,float by){
+#ifndef MUTANT_ENEMYHIT_PLAN_RAISE
+        const float floor=std::min(cur,Epsilon);   // never raised, never below Epsilon unless it was
+        return std::max(floor,cur-by);
+#else
+        return std::max(Epsilon,cur-by);
+#endif
+    };
+    const bool lifeOut=h.life>0&&life-h.life<=0,staminaOut=h.stamina>0&&stamina-h.stamina<=0;
+    p.life=lower(life,h.life);p.stamina=lower(stamina,h.stamina);
+    const bool down=h.condition!=enemies::Up;
+    p.defeat=down||lifeOut||staminaOut;
+    p.kind=down?h.condition:lifeOut?enemies::Dead:enemies::Knocked;
+    return p;
+}
+uint16_t permille(float value,float full){
+    if(!(full>0)||!std::isfinite(value))return 1000;
+    return uint16_t(std::lround(std::max(0.f,std::min(1.f,value/full))*1000));
+}
+}

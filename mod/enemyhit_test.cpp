@@ -484,8 +484,35 @@ void parsing(){
     CHECK(!parse("enemyhit tag x member 1 1 1 0 run","run"));
     CHECK(std::string(conditionName(en::Up))=="up"&&std::string(conditionName(en::Dead))=="dead"&&std::string(conditionName(9))=="?");
 }
+void detecting(){
+    Seen s;CHECK(!detect(s,5,100,50,en::Up));                     // the first poll learns
+    CHECK(!detect(s,5,100,50,en::Up)&&!detect(s,5,100.005f,50,en::Up)&&!detect(s,5,100,50,en::Up));   // a rise, and a drop of 0.005: noise
+    auto h=detect(s,5,90,50,en::Up);CHECK(h&&h->key==5&&std::fabs(h->life-10)<0.01&&h->stamina==0&&h->condition==en::Up&&valid(*h));
+    h=detect(s,5,90,30,en::Up);CHECK(h&&h->life==0&&h->stamina==20);
+    CHECK(!detect(s,5,95,40,en::Up));                              // a rise only moves what was seen
+    h=detect(s,5,94,40,en::Up);CHECK(h&&h->life==1);               // measured from the risen value
+    h=detect(s,5,94,40,en::Knocked);CHECK(h&&h->life==0&&h->condition==en::Knocked);   // down without a drop
+    CHECK(!detect(s,5,94,40,en::Knocked));                          // still down: nothing new
+    CHECK(!detect(s,5,94,40,en::Up));                               // got up: not a hit
+    h=detect(s,5,0,0,en::Dead);CHECK(h&&h->life==94&&h->condition==en::Dead);
+    Seen n;detect(n,1,10,10,en::Up);CHECK(!detect(n,1,std::numeric_limits<float>::quiet_NaN(),10,en::Up)&&!detect(n,1,5,5,77));
+    Seen big;detect(big,1,3e9f,10,en::Up);h=detect(big,1,0,10,en::Up);CHECK(h&&h->life==LifeMax&&valid(*h));
+}
+void planning(){
+    Hit h;h.key=1;h.life=10;h.stamina=0;
+    auto p=plan(100,50,h);CHECK(p.life==90&&p.stamina==50&&!p.defeat);
+    h.life=500;p=plan(100,50,h);CHECK(p.defeat&&p.kind==en::Dead&&p.life==Epsilon);             // life out: dead
+    h.life=0;h.stamina=60;p=plan(100,50,h);CHECK(p.defeat&&p.kind==en::Knocked&&p.stamina==Epsilon&&p.life==100);   // stamina out: knocked
+    h.life=1;h.stamina=1;h.condition=en::Asleep;p=plan(100,50,h);CHECK(p.defeat&&p.kind==en::Asleep&&p.life==99);   // the hit's own down condition
+    h.condition=en::Fainted;p=plan(100,50,h);CHECK(p.kind==en::Fainted);
+    h.condition=en::Up;h.life=0;h.stamina=0;p=plan(100,50,h);CHECK(!p.defeat&&p.life==100&&p.stamina==50);   // a hit of nothing changes nothing
+    h.life=5;p=plan(0.2f,50,h);CHECK(p.life==0.2f);                                           // never raised
+    p=plan(0.2f,50,h);CHECK(p.defeat);                                                         // 0.2 - 5 <= 0
+    h.life=0.1f;p=plan(3,50,h);CHECK(!p.defeat&&p.life>=Epsilon&&p.life<3);
+    CHECK(permille(50,100)==500&&permille(0,100)==0&&permille(200,100)==1000&&permille(5,0)==1000&&permille(-1,100)==0);
+}
 int main(){
-    threatOnly();able();parsing();
+    detecting();planning();threatOnly();able();parsing();
     container();legacy();unknownSections();malformed();fuzz();budget();points_();sender();merging();receiver();handover();conditions();deciding();
     for(unsigned seed=1;seed<=24;++seed)simulate(seed,3000+uint64_t(seed)*173);
     if(failures){std::fprintf(stderr,"enemyhit test: %d failure(s)\n",failures);return 1;}

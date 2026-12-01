@@ -27,7 +27,7 @@
 //               ready_ms despawn_ms present beaten expired why
 //   row=member  group member kind state alive x y z dist home_dist porter_dist life life_full life_pct hp_pct aware
 //               ai_alert ai_wanted ai_target move held steer patrol path node visited speed_pct weather_off encounter dive fly
-//               ready_ms despawn_ms walks forced puts
+//               ready_ms despawn_ms walks forced puts auth auth_epoch auth_mine puppet puppet_steps cond
 //   row=end     groups members
 //
 // Meanings: dist the member's distance from its group's asked point; home_dist from its own point on the group's ring
@@ -129,6 +129,8 @@ struct Member {
     // sync=authority (authority.h): the member's authority (a player id), its epoch, whether it is this game's (1/0),
     // whether its copy here is a puppet (AI asleep, placed where the authority says: 1/0) and the puppet's steps.
     std::optional<int64_t> auth,authEpoch,authMine,puppet,puppetSteps;
+    // The member's condition as its actor reads (enemies::condition): up, knocked, fainted, asleep, dead; gone when removed.
+    std::string cond="-";
 };
 std::string memberLine(const Member&,const Timings&);
 std::string endLine(size_t groups,size_t members);

@@ -174,3 +174,18 @@ struct Ask {uint32_t tag=0;unsigned member=0;float life=0,stamina=0;uint8_t kind
 std::optional<Ask> parse(const std::string&,const std::string& stamp);
 const char* conditionName(uint8_t);   // up, knocked, fainted, asleep, dead, "?"
 }
+namespace mod::enemyhit {
+// Detecting a hit on a copy by polling its life, stamina and condition (the game thread reads them each tick). Seen is what
+// the last poll read; a drop beyond DropMin in life or stamina, or a change from up to down, is one hit (the amounts lost, the
+// condition reached); a rise (the game's regeneration, a write back) only moves Seen. The first poll learns.
+constexpr float DropMin=0.01f,Epsilon=0.5f;
+struct Seen {bool primed=false;float life=0,stamina=0;uint8_t condition=enemies::Up;};
+std::optional<Hit> detect(Seen&,uint64_t key,float life,float stamina,uint8_t condition);
+// What the authority does with a hit on its copy now at (life, stamina): the lowered values (never raised, never below
+// Epsilon unless that is where it was), and a defeat when the hit's condition is down or its life or stamina reaches 0:
+// Dead for life, Knocked for stamina, else the hit's own down condition.
+struct Plan {float life=0,stamina=0;bool defeat=false;uint8_t kind=enemies::Knocked;};
+Plan plan(float life,float stamina,const Hit&);
+// The permille of full (0..1000) a life or stamina stands at; full <= 0: 1000.
+uint16_t permille(float value,float full);
+}

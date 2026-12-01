@@ -93,6 +93,9 @@ constexpr double PuppetMps=12,PuppetSnapM=40,PuppetDeadM=0.3;
 constexpr uint64_t PuppetEveryMs=50;
 struct Step {bool move=false,snapped=false;Vec3 to{};double yaw=0;};
 Step puppetStep(const Vec3& here,const Vec3& goal,uint64_t dtMs,double yaw);
+// Whether a player's presence flags (core.h Flag: Down, Caught, PrivateRoom, which a game or cutscene also sets) leave him a Sam
+// that can be fought.
+bool ableOfFlags(uint16_t flags);
 // Lab: `authority [tag K] STAMP` prints each member's authority; `authority give tag K [member M] PLAYER|me|auto STAMP`
 // pins it (auto: unpinned). `authority able yes|no|auto STAMP` overrides whether this game's own Sam can be fought (auto:
 // from what the game knows), for tests; other games hear it too.

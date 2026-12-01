@@ -1,4 +1,5 @@
 #include "authority.h"
+#include "../core/core.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -190,6 +191,13 @@ Step puppetStep(const Vec3& here,const Vec3& goal,uint64_t dtMs,double yaw){
 #endif
     s.to={here[0]+dx*f,here[1]+dy*f,here[2]+dz*f};
     return s;
+}
+bool ableOfFlags(uint16_t flags){
+#ifndef MUTANT_AUTHORITY_FLAGS
+    return !(flags&(ds::Down|ds::Caught|ds::PrivateRoom));
+#else
+    return !(flags&ds::Down);   // the mutant: a caught Sam or one in a cutscene can be fought
+#endif
 }
 std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string x;in>>x;)w.push_back(x);

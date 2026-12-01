@@ -57,6 +57,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "voidout.h"
 #include "groupvoidouts.h"
 #include "enemies.h"
+#include "enemyhit.h"
 #include "enemy_poses.h"
 #include "groundz.h"
 #include "mule_goal.h"
