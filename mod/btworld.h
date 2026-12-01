@@ -32,7 +32,8 @@ constexpr double TrackM=60;        // a gazer this near this porter is followed 
 constexpr double KeepM=80;         // ... and one already followed until it is this far
 constexpr double OtherM=250;       // with no other player this near (his last known place) nothing is followed: every gazer is native ...
 constexpr double OtherKeepM=280;   // ... and while something is followed, until the nearest is this far
-constexpr size_t MembersMax=12;    // at most this many, the nearest first
+constexpr size_t MembersMax=24;    // at most this many, the nearest first, one already followed as if KeptBonusM nearer
+constexpr double KeptBonusM=10;
 constexpr uint32_t LodRealized=2;  // bts::Gazer::lod of a gazer with a body [rec: the live list, 2026-12-02]
 uint64_t gazerKey(const std::array<uint8_t,16>& uuid);   // 0: not an identity (the null UUID)
 // One gazer as the game shows it: its actor's record (bts::readGazers), its place, and whether its actor has an entity.

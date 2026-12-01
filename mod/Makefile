@@ -1551,7 +1551,7 @@ test: worldmules-test
 # The world's gazers under the authority and puppets scheme (btworld.h): keys, which gazers a game follows, a Sam's observation,
 # what a game wakes when it stops, the hits, two games sharing one gazer; on Windows (WSL interop) the same test as an exe.
 BTWORLD_SRC = btworld_test.cpp btworld.cpp bt_authority.cpp bt_identity.cpp worldmules.cpp authority.cpp trapsteer.cpp enemyanim.cpp enemies.cpp discovery.cpp ../core/core.cpp
-BTWORLD_MUTANTS = BTWORLD_ALONE BTWORLD_DEAD BTWORLD_NO_BODY BTWORLD_NO_KEEP BTWORLD_REMOTE_SELF BTWORLD_NO_CAP BTWORLD_TELEPORT BTWORLD_SPEED_STALE BTWORLD_CAUGHT
+BTWORLD_MUTANTS = BTWORLD_CHURN BTWORLD_ALONE BTWORLD_DEAD BTWORLD_NO_BODY BTWORLD_NO_KEEP BTWORLD_REMOTE_SELF BTWORLD_NO_CAP BTWORLD_TELEPORT BTWORLD_SPEED_STALE BTWORLD_CAUGHT
 build/btworld-test: $(BTWORLD_SRC) btworld.h bt_authority.h bt_identity.h worldmules.h trapsteer.h authority.h bts.h enemies.h enemyanim.h ../core/broadcast.h | build
 	$(CXX) $(FLAGS) $(BTWORLD_SRC) -o $@
 btworld-test: build/btworld-test

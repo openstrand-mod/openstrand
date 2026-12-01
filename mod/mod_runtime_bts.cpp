@@ -121,7 +121,10 @@ namespace mod_runtime {
             if(s.player==config.playerId)flags=cache.local.flags;else for(const auto& o:othersShown)if(o.id==s.player){flags=o.render.state.flags;break;}
             obs.push_back(bw::observationOf(s.player,s.at,wbtSpeeds.of(s.player,now),flags,s.able));
             if(s.player==config.playerId)own=obs.back();}
-        const auto picks=bw::select(looks,here,wbtFollowed,following,areaActive,otherM,wbtHeard.fresh(now),config.playerId);
+        auto remote=wbtHeard.fresh(now);   // what others say of gazers not followed here, and of those that are (a copy without a body here is kept by it)
+        for(auto key:wbtFollowed){const auto* e=trapAuth.find(key);if(!e||!e->player||e->player==config.playerId)continue;
+            if(const auto at=trapMirror.where(key,now)){mod::worldmules::Heard h;h.key=key;h.player=e->player;h.epoch=e->epoch;h.at=at->at;remote.push_back(h);}}
+        const auto picks=bw::select(looks,here,wbtFollowed,following,areaActive,otherM,remote,config.playerId);
         std::set<uint64_t> now_;wbtMineEntity.clear();wbtPuppetEntity.clear();
         for(const auto& pk:picks){const auto& l=looks[pk.index];
             now_.insert(pk.key);
@@ -143,13 +146,15 @@ namespace mod_runtime {
             // for UnheldMs, a game that follows it does.
             if(trapAuth.of(pk.key)!=0)info.unheldSince=0;else if(!info.unheldSince)info.unheldSince=now;
             const bool alone=info.unheldSince&&now>=info.unheldSince+2000&&own.player;
-            const auto why=wbtAuth.decide(pk.key,bi::Kind::Gazer,place,alone?std::vector<mod::bt_authority::Observation>{own}:obs,config.playerId,now);
+            // A game without a body for it cannot run it: it never claims one, and one it holds without a body it stops saying (the
+            // others take it as silent).
+            const auto why=!info.entity?au::Why::None:wbtAuth.decide(pk.key,bi::Kind::Gazer,place,alone?std::vector<mod::bt_authority::Observation>{own}:obs,config.playerId,now);
             if(why!=au::Why::None){++wbtStat.claims;
                 note((head+": this game takes it ("+au::name(why)+", epoch "+std::to_string(trapAuth.find(pk.key)->epoch)+", interest "+std::to_string(int(info.interest))+")\n").c_str());}
             trapMirror.member(pk.key,trapAuth.of(pk.key));
             const auto* e=trapAuth.find(pk.key);
             const bool asleep=wbtAi(pk.key,w,info,head,now);
-            if(e&&e->player==config.playerId){
+            if(e&&e->player==config.playerId&&info.entity){
                 ts::Member s;s.key=au::withEpoch(pk.key,e->epoch);s.at=l.at;s.flags=ts::Alive;
                 std::array<float,9> m{};if(sampler->read(l.g.address+bp::ActorBasis,m.data(),36))s.heading=bp::yawOf(m.data())*3.14159265358979323846/180.0;
                 mine.push_back(s);

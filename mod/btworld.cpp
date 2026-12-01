@@ -46,7 +46,14 @@ std::vector<Pick> select(const std::vector<Look>& looks,const std::optional<Vec3
         for(size_t i=0;i<looks.size();++i){if(gazerKey(looks[i].g.uuid)!=h.key)continue;
             if(!live(looks[i]))break;
             Pick p;p.key=h.key;p.index=i;p.metres=dist(h.at);p.remote=true;p.player=h.player;p.epoch=h.epoch;p.at=h.at;out.push_back(p);break;}}
-    std::sort(out.begin(),out.end(),[](const Pick& a,const Pick& b){return a.metres!=b.metres?a.metres<b.metres:a.key<b.key;});
+    auto rank=[&](const Pick& p){
+#ifndef MUTANT_BTWORLD_CHURN
+        return p.metres-(tracked.count(p.key)?KeptBonusM:0);
+#else
+        return p.metres;
+#endif
+    };
+    std::sort(out.begin(),out.end(),[&](const Pick& a,const Pick& b){const double x=rank(a),y=rank(b);return x!=y?x<y:a.key<b.key;});
 #ifndef MUTANT_BTWORLD_NO_CAP
     if(out.size()>MembersMax)out.resize(MembersMax);
 #endif

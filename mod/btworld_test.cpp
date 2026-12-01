@@ -48,9 +48,17 @@ void selecting(){
     CHECK(select(ls,porter,{},true,true,std::nullopt).empty());
     CHECK(select(ls,porter,{},true,true,251.0).empty());
     CHECK(select(ls,porter,{gazerKey(ls[0].g.uuid)},true,true,270.0).size()==2&&select(ls,porter,{gazerKey(ls[0].g.uuid)},true,true,281.0).empty());
-    // At most twelve, the nearest first.
-    std::vector<Look> many;for(uint64_t n=1;n<=20;++n)many.push_back(gazerAt(n,double(n),0));
-    const auto m=select(many,porter,{},true,true,near);CHECK(m.size()==MembersMax&&m[0].index==0&&m[11].index==11);
+    // At most MembersMax, the nearest first.
+    std::vector<Look> many;for(uint64_t n=1;n<=MembersMax+8;++n)many.push_back(gazerAt(n,double(n),0));
+    const auto m=select(many,porter,{},true,true,near);CHECK(m.size()==MembersMax&&m[0].index==0&&m[MembersMax-1].index==MembersMax-1);
+}
+void churn(){   // the cap: one already followed is not pushed out by one a few metres nearer
+    std::vector<Look> ls;
+    for(size_t i=0;i<MembersMax+1;++i){Look l;l.g.address=0x1000+i;l.g.uuid[0]=uint8_t(i+1);l.g.uuid[5]=uint8_t(7*i+3);l.g.life=100;l.g.lod=LodRealized;l.entity=true;l.at={double(i<MembersMax?20+i*0.1:30),0,0};ls.push_back(l);}
+    const uint64_t last=gazerKey(ls.back().g.uuid);
+    const auto has=[&](const std::vector<Pick>& v){for(const auto& p:v)if(p.key==last)return true;return false;};
+    CHECK(!has(select(ls,Vec3{0,0,0},{},true,true,50.0,{},1)));
+    CHECK(has(select(ls,Vec3{0,0,0},{last},true,true,50.0,{},1)));
 }
 void remote(){
     const std::optional<Vec3> porter=Vec3{0,0,0};const std::optional<double> near=100.0;
@@ -125,4 +133,4 @@ void twoGames(){
     CHECK(!b1.grabbed(key));
 }
 }
-int main(){keys();selecting();remote();speeds();releasing();hits();twoGames();if(failures)return 1;std::puts("world gazers: their keys, the gazers a game follows, a Sam's observation, what a game wakes when it stops, the hits, two games sharing one gazer");}
+int main(){keys();selecting();remote();churn();speeds();releasing();hits();twoGames();if(failures)return 1;std::puts("world gazers: their keys, the gazers a game follows, a Sam's observation, what a game wakes when it stops, the hits, two games sharing one gazer");}
