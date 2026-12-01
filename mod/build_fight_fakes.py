@@ -5,7 +5,9 @@ from mutants import MacroBuilds, parallel
 
 root=Path(__file__).resolve().parent
 # Keep the same production sources and flags as fake.so's make recipe.
-sources=[root/name for name in next(line.split(' = ',1)[1].split() for line in (root/'Makefile').read_text().splitlines() if line.startswith('SRC = '))]
+# SRC is set once and appended to (`SRC +=`) further down the Makefile: all of it, in order.
+sources=[root/name for line in (root/'Makefile').read_text().splitlines() if line.startswith(('SRC = ','SRC += '))
+         for name in line.split('=',1)[1].split()]
 with tempfile.TemporaryDirectory(prefix='fight-fakes-') as folder:
     builds=MacroBuilds(folder,[root,root.parent/'core',root.parent/'world'],['-DMOD_FAKE_NETWORK','-fPIC'],link_flags=['-shared'])
     builds.prepare(sources)
