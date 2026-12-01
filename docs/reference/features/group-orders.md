@@ -172,20 +172,47 @@ from that save. Cases behave as with `"each"`, at everyone's own destination, so
 independently. Completed orders cannot recreate cases from remembered tags, arrivals or case holds;
 unfinished orders keep their recovery information.
 
-After observing a story order change to Completed, the host mod waits for 3 s of quiet gameplay: no menu, scene,
-load, setup or private-room transition, with the porter present and no pending save. It requests a native save,
-waits for a changed file stamp and 2 s of stability, and names that exact file and its SHA-256 in a local manifest.
-Completions waiting together share one request. Loading screens only pause it; an order that is no longer completed
-(the host loaded an older save) clears pending work and starts another timeline. The host sees “Saved for your group: they can continue from here.”
+The host mod takes its baseline of completed orders from two looks at the order table that agree, and forgets finished work
+only when the same orders are missing in two looks in a row. After observing a story order change to Completed, it notes
+the order whenever this player publishes the group's story (also while the server rule or the connection is not ready: the
+note waits). The notes are written to a small file with the playthrough id, and the next run restores those that are still
+completed, so quitting before the capture loses nothing. The capture itself waits for 3 s of quiet gameplay: no menu,
+scene, load, setup or private-room transition, with the porter present and no pending save. It requests a native save,
+waits for a file strictly newer than the newest one at the request and 2 s of stability, and names that exact file and its
+SHA-256 in a local manifest. In the settled private room, the normal end of an order, nothing asks the game to save: a
+checkpoint the game wrote there after the completion was seen (a newer file time than the newest one at that moment, the
+order still completed, 2 s stable) is the capture. Completions waiting together share one request. Loading screens only
+pause it; an order that is no longer completed in two looks (the host loaded an older save) clears pending work and starts
+another timeline. Bit 31 "Night" is not in the game's stopping mask, so an ordinary night never blocks a capture; a radio
+call (CallingRadio) does, for its few seconds. The host sees "Saved; sending to your group." when the manifest is written, and
+"Your group can continue from your save." only after the launcher has written a published file for that file's SHA-256 and
+place in the timeline.
 
-The launcher publishes the named file with its completed-order coverage. Ordinary newest-save publication
-continues; saves without coverage never announce a finished order. Guest launchers download, check and re-sign
-covered saves into staging outside the active save slots. Each guest sees one notice per publication.
+The launcher publishes the named file with its completed-order coverage. Launching again forgets nothing by itself: a
+manifest not yet published stays while its file is unchanged, and the group's finished save is forgotten only when it
+belongs to another playthrough, when the host stops sharing the story ("each player's own story"), or when the mod finds a
+covered order no longer completed (the session file lists the covered orders, and the new coverage continues the old
+timeline and sequence). A round publishes the covered file first and always runs the ordinary newest-save round after it: a
+covered upload does not end the sharing phase, and a failing one never blocks ordinary sharing. The launcher decides
+whether it may publish in a background job and tries again with a growing pause. Saves without coverage never announce a
+finished order. Guest launchers download (one fixed `.part` file, other leftovers removed), check and re-sign covered saves
+into staging outside the active save slots, and keep what they staged and the mod announced across runs, so a staged offer
+is neither fetched nor announced again. Each guest sees one notice per publication.
 
-Continuation is offered at the next start of that shared playthrough. The first-time start setting asks before
-taking a later finished save; explicit `story_start` rules still apply. Taking it uses the existing transaction
+Continuation is offered at the next start of that shared playthrough. Every take of the host's save records its generation,
+bytes and place in the timeline, and so does the answer "use my own" to an offered finished save (not Cancel); a finished save
+that is not newer than that, or whose generation the server cannot have made yet, is never offered. The finished save stands in
+only for a plan that would keep the guest's own save under `host_first`: plans that take or ask about the host's save use the
+server's newest save. The first-time start setting asks before taking a later finished save; explicit `story_start` rules still
+apply. When the host's finished save belongs to another story playthrough than the one the guest took before, the question
+says so ("The host now plays another story playthrough. Continue from its save?"). Taking it uses the existing transaction
 and keeps the guest's previous save set in history. Own-story playthroughs and ordinary saves stay separate.
 `story_save=off` disables continuation transfer. Earlier servers and launchers keep their existing behaviour.
+
+When the feature stays idle the mod log has one `STORYFINISH` line and the launcher shows one line for: a guest whose start
+rule keeps their own save or whose save set is not the group's, a host who plays "each player's own story", a launcher that
+cannot confirm it is the server's owner, and a save folder that is missing or ambiguous (two account folders; completions are
+still noted).
 
 Live installation, the hold-to-load key and post-load order verification are not implemented. The native save
 adapter reports pending work but does not reserve a period in which the launcher can replace an active slot

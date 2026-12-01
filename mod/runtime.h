@@ -2065,7 +2065,7 @@ struct Runtime final:ds::Transport {
     void tickHostFinish(uint64_t now);
     std::optional<mod::storyfinish::Session> finishSession;std::unique_ptr<mod::storyfinish::Host> finishHost;
     uint64_t finishAt=0;std::function<void()> finishSave;std::optional<mod::story::Account> finishAccount;
-    int64_t finishOfferSeen=0;
+    int64_t finishOfferSeen=0;std::optional<int64_t> finishAnnounced;uint64_t finishSessionAt=0;std::set<std::string> finishLogged;std::optional<mod::storyfinish::Manifest> finishAwait;
     // A unit of an order marked delivered here as the game's own hand-in leaves its row (the packed word and the cargo's
     // two condition values, then the state; only while the row still says not delivered), and this game's copy of that
     // cargo lying in the world removed (never one on the porter). For the partner's hand-ins (tickOrders) and a party's
