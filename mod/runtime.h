@@ -794,7 +794,7 @@ struct Runtime final:ds::Transport {
     // drainMuleHits turns what they copied into hits (tickEnemyHits); polling (detect) runs only when the wraps are not installed.
     // muleLast: the last five records; hitNative: a member whose record was replayed now and the pools it had then (its condition
     // is not said before the game's own update has run: 100 ms or a change).
-    bool muleTried=false;std::string muleWhy;std::deque<std::string> muleLast;
+    bool muleAsked=false,muleTried=false;std::string muleWhy;std::deque<std::string> muleLast;
     struct NativeAt {uint64_t at=0;float life=0,stamina=0;};
     std::map<uint64_t,NativeAt> hitNative;
     void muleWatch(const std::set<uint64_t>& mineKeys,const std::set<uint64_t>& puppetKeys);

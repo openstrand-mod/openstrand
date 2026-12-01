@@ -625,7 +625,7 @@ namespace mod_runtime {
     void Runtime::muleWatch(const std::set<uint64_t>& mineKeys,const std::set<uint64_t>& puppetKeys){
         namespace mh=mod::mulehit;
         if(!sampler)return;
-        if(!muleTried&&(!mineKeys.empty()||!puppetKeys.empty())){muleTried=true;
+        if(!muleTried&&(!mineKeys.empty()||!puppetKeys.empty()||muleAsked)){muleTried=true;
             mh::install(sampler->base,muleWhy);
             note(mh::installed()?"MULEHIT installed: the damage component's record builder and rejection and the attack modes are wrapped\n"
                 :("MULEHIT unavailable ("+muleWhy+"): hits on the copies are found by polling\n").c_str());}
@@ -685,6 +685,7 @@ namespace mod_runtime {
             hitNative.erase(it);return true;}
         return false;}
     void Runtime::runMuleStats(){
+        muleAsked=true;if(!muleTried)muleWatch({},{});   // the lab asks: installed now
         namespace mh=mod::mulehit;const auto& g=mh::gate();std::ostringstream o;
         o<<"MULEHIT installed "<<(mh::installed()?"yes":"no")<<(mh::installed()||muleWhy.empty()?"":" why: "+muleWhy)<<" watched "<<g.watch.used()
          <<" builds "<<g.stats.builds<<" captured "<<g.stats.captured<<" rejected "<<g.stats.rejected<<" passed "<<g.stats.passed<<" foreign "<<g.stats.foreign
