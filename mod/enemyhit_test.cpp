@@ -76,6 +76,28 @@ void unknownSections(){
     CHECK(got&&got->hits==full().hits&&got->says==full().says);
     std::vector<uint8_t> only{Magic,200,2,0,9,9};auto og=decodeAct(only.data(),only.size());CHECK(og&&og->hits.empty());
 }
+void poses(){
+    Payload p=full();
+    size_t room=poseRoom(p);
+    CHECK(room>0&&room<mod::enemyanim::PayloadMax);
+    p.poses.assign(room,0x5a);
+    auto b=encodeAct(p);
+    CHECK(b.size()<=mod::enemyanim::PayloadMax);
+    auto g=decodeAct(b.data(),b.size());
+    CHECK(g&&g->poses==p.poses&&g->hits==p.hits&&g->says==p.says&&g->anim.size()==2);
+    p.poses.assign(room+1,0x5a);   // too big: left out whole, the rest as without
+    auto b2=encodeAct(p);
+    p.poses.clear();
+    CHECK(b2==encodeAct(p));
+    CHECK(b2.size()<=mod::enemyanim::PayloadMax);
+    // a payload of poses alone; a section of length 0 and a second one are malformed
+    Payload only;only.poses={1,2,3};
+    auto ob=encodeAct(only);CHECK(ob.size()==1+3+3);
+    auto og=decodeAct(ob.data(),ob.size());CHECK(og&&og->poses==only.poses);
+    std::vector<uint8_t> z{Magic,SectionPoses,0,0};CHECK(refused(z));
+    std::vector<uint8_t> two=ob;two.insert(two.end(),ob.begin()+1,ob.end());CHECK(refused(two));
+    CHECK(poseRoom(Payload{})==mod::enemyanim::PayloadMax-1-3);
+}
 void malformed(){
     auto good=enc(full());
     // truncation: only whole sections are a payload
@@ -440,7 +462,7 @@ void simulate(unsigned seed,uint64_t handoverAt){
 }
 }
 int main(){
-    container();legacy();unknownSections();malformed();fuzz();budget();points_();sender();merging();receiver();handover();conditions();deciding();
+    container();legacy();unknownSections();poses();malformed();fuzz();budget();points_();sender();merging();receiver();handover();conditions();deciding();
     for(unsigned seed=1;seed<=24;++seed)simulate(seed,3000+uint64_t(seed)*173);
     if(failures){std::fprintf(stderr,"enemyhit test: %d failure(s)\n",failures);return 1;}
     std::puts("enemyhit: all checks passed");return 0;

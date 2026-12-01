@@ -9,12 +9,13 @@
 //
 // One ACT payload carries all of it (enemyact): the enemy animation samples (enemyanim.h), hits, acks and conditions.
 // Wire, container version 1: [u8 0x41][sections]; a section is [u8 id][u16 length][bytes], ids 1 Anim (an enemyanim
-// payload), 2 Hits, 3 Acks, 4 Conditions; an unknown id is skipped, a known id twice is malformed. A payload whose first
+// payload), 2 Hits, 3 Acks, 4 Conditions, 5 Poses (opaque bytes here: enemypose.h entries); an unknown id is skipped, a known id twice is malformed. A payload whose first
 // byte is below 0x40 is a plain enemyanim payload (enemyanim::Version is 1..15): it decodes as an Anim section alone.
 //   Hits [u8 n 1..16] n x (u56 key | u16 seq | f32 life | f32 stamina | u8 kind | u8 condition | i16 direction | u8 flags |
 //   u32 age ms). Acks [u8 n 1..16] n x (u64 toPlayer | u56 key | u16 seq). Conditions [u8 n 1..32] n x (u56 key |
 //   u8 condition | u16 life permille | u16 stamina permille | u8 rev). Little endian.
-// Hits, acks and conditions are small and encoded first; the animation samples get the rest of the budget.
+// Hits, acks and conditions are small and encoded first; the animation samples get the rest of the budget, and the poses
+// what the animation leaves (poseRoom tells the pose encoder how much).
 //
 // Pure: no game, socket or clock (the caller passes ms).
 #include "enemies.h"
@@ -58,12 +59,15 @@ double points(const Hit&);
 namespace mod::enemyact {
 using mod::enemyhit::Hit;using mod::enemyhit::Ack;using mod::enemyhit::Say;
 constexpr uint8_t Magic=0x41;   // 0x40 | container version 1
-constexpr uint8_t SectionAnim=1,SectionHits=2,SectionAcks=3,SectionConditions=4;
-struct Payload { std::vector<enemyanim::Sample> anim;std::vector<Hit> hits;std::vector<Ack> acks;std::vector<Say> says; };
+constexpr uint8_t SectionAnim=1,SectionHits=2,SectionAcks=3,SectionConditions=4,SectionPoses=5;
+struct Payload { std::vector<enemyanim::Sample> anim;std::vector<Hit> hits;std::vector<Ack> acks;std::vector<Say> says;std::vector<uint8_t> poses; };
 // The payload bytes within budget (at most enemyanim::PayloadMax): hits and acks whole (a list beyond its limit, an
 // invalid entry or a budget they do not fit is std::invalid_argument), then as many conditions as fit, then the animation
-// samples (whole ones, in order) in what is left. Empty when there is nothing to send. *saysSent: how many conditions fit.
+// samples (whole ones, in order) in what is left. Empty when there is nothing to send. poses (opaque, whole or
+// left out) after them. *saysSent: how many conditions fit.
 std::vector<uint8_t> encodeAct(const Payload&,size_t budget=enemyanim::PayloadMax,size_t* saysSent=nullptr);
+// How many bytes of poses fit beside everything else of the payload (its poses ignored) within budget: 0 when none.
+size_t poseRoom(const Payload&,size_t budget=enemyanim::PayloadMax);
 // The payload, or nullopt for anything malformed (truncated, trailing bytes, a section out of range or twice, an invalid
 // entry, an animation section that does not decode, a container version other than 1 at or above 0x40).
 std::optional<Payload> decodeAct(const uint8_t*,size_t);

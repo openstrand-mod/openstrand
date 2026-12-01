@@ -122,8 +122,22 @@ std::vector<uint8_t> encodeAct(const Payload& p,size_t budget,size_t* saysSent){
         auto a=left?enemyanim::encode(p.anim,left):std::vector<uint8_t>{};
         if(!a.empty())section(SectionAnim,a);
     }
+    if(!p.poses.empty()){
+#ifndef MUTANT_ENEMYHIT_POSES_BUDGET
+        if(out.size()+SectionHead+p.poses.size()<=budget&&p.poses.size()<=0xffff)section(SectionPoses,p.poses);
+#else
+        section(SectionPoses,p.poses);   // the mutant: no budget
+#endif
+    }
     if(out.size()==1)return {};
     return out;
+}
+size_t poseRoom(const Payload& p,size_t budget){
+    Payload q=p;q.poses.clear();
+    budget=std::min(budget,enemyanim::PayloadMax);
+    size_t used=0;
+    try{auto b=encodeAct(q,budget);used=b.empty()?1:b.size();}catch(const std::invalid_argument&){return 0;}
+    return budget>used+SectionHead?std::min<size_t>(budget-used-SectionHead,0xffff):0;
 }
 std::optional<Payload> decodeAct(const uint8_t* d,size_t n){
     if(n==0)return std::nullopt;
@@ -140,19 +154,20 @@ std::optional<Payload> decodeAct(const uint8_t* d,size_t n){
     }
     if(d[0]!=Magic)return std::nullopt;
     Reader r{d,n,1};
-    bool got[5]={false,false,false,false,false};
+    bool got[6]={false,false,false,false,false,false};
     while(r.i<r.n){
         if(!r.has(SectionHead))return std::nullopt;
         uint8_t id=uint8_t(r.get(1));size_t len=size_t(r.get(2));
         if(!r.has(len))return std::nullopt;
         Reader body{d+r.i,len,0};r.i+=len;
-        if(id>=1&&id<=4){if(got[id])return std::nullopt;got[id]=true;}
+        if(id>=1&&id<=5){if(got[id])return std::nullopt;got[id]=true;}
         bool ok=true;
         switch(id){
         case SectionAnim:{auto a=len?enemyanim::decode(body.p,len):std::nullopt;if(a)out.anim=std::move(*a);else ok=false;break;}
         case SectionHits:ok=readHits(body,out.hits);break;
         case SectionAcks:ok=readAcks(body,out.acks);break;
         case SectionConditions:ok=readSays(body,out.says);break;
+        case SectionPoses:ok=len>0;if(ok)out.poses.assign(body.p,body.p+len);break;
         default:
 #ifndef MUTANT_ENEMYHIT_UNKNOWN
             break;   // a section of a later version: skipped
