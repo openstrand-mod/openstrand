@@ -4,6 +4,12 @@ Engineering reference for contributors designing shared gazers, hunters (hands) 
 This document separates executable evidence, earlier records and a plan for authority and puppets.
 Status: Planned. Static reading: 2026-12-02. No game was run for this document.
 
+[rec] Since then (2026-12-02): the pure modules for ranked steps 1–3 are In development:
+[bt_identity.h](../mod/bt_identity.h), [bt_authority.h](../mod/bt_authority.h) and
+[bt_snapshot.h](../mod/bt_snapshot.h). They have no runtime binding. Their policy and wire schema are described under
+[Pure module contract](#pure-module-contract); native mappings and behaviour remain unknown until the hypotheses below
+are verified.
+
 - [Scope and evidence](#scope-and-evidence)
 - [Existing implementation](#existing-implementation)
 - [Local-player lookups](#local-player-lookups)
@@ -14,6 +20,7 @@ Status: Planned. Static reading: 2026-12-02. No game was run for this document.
 - [Sleep and placement](#sleep-and-placement)
 - [Plan for authority and replication](#plan-for-authority-and-replication)
 - [Ranked implementation plan](#ranked-implementation-plan)
+- [Pure module contract](#pure-module-contract)
 - [Ten live hypotheses](#ten-live-hypotheses)
 - [Unresolved evidence](#unresolved-evidence)
 
@@ -594,6 +601,57 @@ tests that fail with a named mutant, including loss, duplication, reordering, st
 puppet from choosing the wrong victim; encounter transactions prevent correct visuals from causing duplicate grabs
 or world outcomes. A first integration should remain opt-in and refuse an unverified kind/variant, missing binding,
 territory mismatch or unsafe transfer boundary. No arbitrary raw state copying is a fallback.
+
+## Pure module contract
+
+[inf] `bt_identity` hashes the full 16-byte locator UUID with FNV-1a and retains its low 40 bits under bit 49.
+Bits 40..47 remain available for authority epochs; bits 48, 50 and 51 are clear. A null locator has no authored key.
+A mod-spawned BT instead retains its existing trap member key (bit 51, low 38 bits). The manifest is a complete local
+inventory with a serial 32-bit revision, area UUID, kind, generation, local actor identity and explicit death flag.
+Reordered inventories do not change identity. Older or duplicate revisions do not replace it. Missing entries mean
+absent, including stream-out, never dead. Every actor under a colliding key is excluded, including different UUIDs
+with an equal 40-bit hash and two actors advertising the same UUID. Before binding across games, the caller invokes
+`excludeConflicts` with every peer manifest: matching keys with incompatible full identity, area, kind or generation
+are excluded on reconciliation, including conflicts already excluded by the peer. A missing peer entry changes
+nothing. Local actor identities and death flags may differ across games. The key alone does not establish compatibility.
+
+[inf] `bt_authority` projects BT interest onto `authority::Table`'s distance input. The score is policy, not a claim
+to reproduce the native suspicion accumulator. For a gazer, audible reach is the greatest of breath (12 m, or 6 m
+crouched), movement (20 m per m/s, halved when crouched) and vehicle noise (80 m), capped at 80 m. Speed below
+0.1 m/s is still. Breath hold removes breath, not movement or vehicle noise. Interest is
+`80 - distance` inside audible reach, otherwise zero. A still, breath-holding Sam is ignored.
+Scanning alone adds no noise: the native causal path remains unknown. Hunters and catchers use 80 m reach for an
+able Sam. Audible Sams are ranked by distance, with player id breaking equal scores. The projection
+`distance = 80 - interest` retains the existing 8 point margin, 1.5 s hold, 2.5 s minimum keep and serial epoch claims.
+Hematic hits use the same decaying threat and 0.3 s threat hold as MULEs, including an otherwise silent hitter within
+150 m. All-zero interest with no eligible hit retains the last authority even after silence.
+
+[inf] `caught` observations are scoped to one BT, naming its committed victim, including grab, struggle and drag.
+The first such observation latches a pin; missing telemetry does not release it, and another player's claims cannot
+move it. Only explicit `releaseGrab` ends the pin. The victim game's native transaction must survive authority loss;
+this module does not fabricate a release or a victim outcome. Duplicate player observations and ambiguous simultaneous
+victims are refused. Arrival of a newer claim after release uses the ordinary authority epoch protocol.
+
+[inf] `bt_snapshot` carries presentation only: a versioned fixed 47-byte state plus a two-byte section header.
+Each state includes the epoch in its key, kind, layout version 1, sequence, authority time, position in centimetres,
+heading, visibility/alert/suspicion bytes, three normalized cord/float/bob phases, action token and child flags.
+These are portable presentation fields; their native adapters remain unknown. Visibility and alert are restricted to
+0..3, child flags to cord/hands/child attack, coordinates to 100 km per axis, and phases to finite values in `[0,1)`.
+No raw blocks or pointers are accepted. Action tokens are state; observing one never authorizes a gameplay event.
+
+[inf] Every packet holds complete states, at most 16, so the next successful send repairs a lost one. The encoder
+fits whole states into its byte budget, prioritizing never-sent members, then age weighted by
+`1 / (1 + min(distance, 200) / 20)`; repeated sends are at least 50 ms apart. The receiver verifies current sender
+and epoch, rejects duplicate/older sequence or time, and refuses kind/layout changes within one authority stream.
+It interpolates between two full states, using an estimated clock offset and a delay of 1.2 sample intervals clamped
+to 60..120 ms; it holds the endpoints and expires after 400 ms of silence. Heading and cyclic phases take the short
+path; discrete fields change at the later state's time. The caller must forget streams on generation/world changes.
+
+[inf] ACT section 7, `BtStates`, is opaque to the container. It is encoded whole after conditions and before
+animation, omitted when it cannot fit. `btStateRoom` reports the space before animation; `poseRoom` accounts for
+BT states already included. Existing decoders skip the unknown id. No runtime sends, receives or applies these
+states yet. The focused targets are `make -C mod bt-identity-test`, `bt-authority-test`, `bt-snapshot-test` and
+`enemyhit-test`; each new target includes named mutants and a Windows cross-build unless explicitly skipped.
 
 ## Ten live hypotheses
 

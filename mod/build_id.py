@@ -22,6 +22,7 @@ names += ['patrolpath.h', 'patrolpath.cpp']
 # Enemy animation samples between the games of a trap (ACT payload).
 names += ['enemyanim.h', 'enemyanim.cpp', 'animmsg.h', 'animmsg.cpp']
 names += ['enemyhit.h', 'enemyhit.cpp', 'enemypose.h', 'enemypose.cpp', 'posehook.h', 'posehook.cpp']
+names += ['bt_identity.h', 'bt_identity.cpp', 'bt_authority.h', 'bt_authority.cpp', 'bt_snapshot.h', 'bt_snapshot.cpp']
 # A MULE that notices a Sam: the notice, the sight rule and the keep-alive (the Say's engaged byte rides on the wire).
 names += ['muleengage.h', 'muleengage.cpp']
 # The game's own damage record on the wire (ACT hits section).
