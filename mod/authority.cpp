@@ -198,6 +198,11 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     auto num=[](const std::string& s)->std::optional<uint64_t>{if(s.empty()||s.size()>19)return std::nullopt;uint64_t v=0;
         for(char c:s){if(c<'0'||c>'9')return std::nullopt;v=v*10+uint64_t(c-'0');}return v;};
     Ask a;size_t i=1;
+    if(w.size()==3&&w[1]=="able"){
+#ifndef MUTANT_AUTHORITY_ABLE_PARSE
+        if(w[2]!="yes"&&w[2]!="no"&&w[2]!="auto")return std::nullopt;
+#endif
+        a.able=true;a.ableSet=w[2]=="yes"?1:w[2]=="no"?0:-1;return a;}
     if(i<w.size()&&w[i]=="give"){a.give=true;++i;}
     if(i+1<w.size()&&w[i]=="tag"){auto k=num(w[i+1]);if(!k||*k>0xffffff)return std::nullopt;a.tag=uint32_t(*k);i+=2;}
     if(i+1<w.size()&&w[i]=="member"){auto k=num(w[i+1]);if(!k||*k>255)return std::nullopt;a.member=unsigned(*k);i+=2;}

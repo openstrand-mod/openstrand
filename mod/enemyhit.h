@@ -9,7 +9,8 @@
 //
 // One ACT payload carries all of it (enemyact): the enemy animation samples (enemyanim.h), hits, acks and conditions.
 // Wire, container version 1: [u8 0x41][sections]; a section is [u8 id][u16 length][bytes], ids 1 Anim (an enemyanim
-// payload), 2 Hits, 3 Acks, 4 Conditions; an unknown id is skipped, a known id twice is malformed. A payload whose first
+// payload), 2 Hits, 3 Acks, 4 Conditions, 6 Able ([u8 0|1]: whether the sender's Sam can be fought, for the games that cannot
+// read it from his presence flags); an unknown id is skipped, a known id twice is malformed. A payload whose first
 // byte is below 0x40 is a plain enemyanim payload (enemyanim::Version is 1..15): it decodes as an Anim section alone.
 //   Hits [u8 n 1..16] n x (u56 key | u16 seq | f32 life | f32 stamina | u8 kind | u8 condition | i16 direction | u8 flags |
 //   u32 age ms). Acks [u8 n 1..16] n x (u64 toPlayer | u56 key | u16 seq). Conditions [u8 n 1..32] n x (u56 key |
@@ -26,6 +27,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <string>
 #include <vector>
 namespace mod::enemyhit {
 constexpr uint64_t KeyMax=enemyanim::KeyMax;
@@ -34,7 +36,10 @@ constexpr uint64_t ResendMs=150,ExpireMs=3000,MergeMs=100,ForgetMs=60000,AckKeep
     SettleMs=800,HeardMaxAgeMs=3000;
 constexpr float LifeMax=100000;
 constexpr uint32_t AgeMax=60000;
-constexpr uint8_t FlagTied=1,FlagHeavy=2;   // tied (a strand), heavy blow
+constexpr uint8_t FlagTied=1,FlagHeavy=2,FlagThreatOnly=4;   // tied (a strand), heavy blow, threat only
+// FlagThreatOnly: the member's authority hit its own awake copy; it tells the other games how much threat that was and is
+// never applied to a life (Receiver::take skips it, Receiver::witness counts it), sent ThreatSends times, not until acked.
+constexpr unsigned ThreatSends=3;
 struct Hit {
     uint64_t key=0;          // the member (bare key, 1..KeyMax)
     uint16_t seq=0;          // per sender, wraps; assigned by Sender::add
@@ -58,8 +63,9 @@ double points(const Hit&);
 namespace mod::enemyact {
 using mod::enemyhit::Hit;using mod::enemyhit::Ack;using mod::enemyhit::Say;
 constexpr uint8_t Magic=0x41;   // 0x40 | container version 1
-constexpr uint8_t SectionAnim=1,SectionHits=2,SectionAcks=3,SectionConditions=4;
-struct Payload { std::vector<enemyanim::Sample> anim;std::vector<Hit> hits;std::vector<Ack> acks;std::vector<Say> says; };
+constexpr uint8_t SectionAnim=1,SectionHits=2,SectionAcks=3,SectionConditions=4,SectionAble=6;
+// able: -1 not said, else 0 or 1.
+struct Payload { std::vector<enemyanim::Sample> anim;std::vector<Hit> hits;std::vector<Ack> acks;std::vector<Say> says;int8_t able=-1; };
 // The payload bytes within budget (at most enemyanim::PayloadMax): hits and acks whole (a list beyond its limit, an
 // invalid entry or a budget they do not fit is std::invalid_argument), then as many conditions as fit, then the animation
 // samples (whole ones, in order) in what is left. Empty when there is nothing to send. *saysSent: how many conditions fit.
@@ -90,11 +96,11 @@ public:
     size_t size() const {return q_.size();}
     const SenderCounters& counters() const {return c_;}
 private:
-    struct Entry { Hit hit;uint64_t addedAt=0,sentAt=0;bool sent=false; };
+    struct Entry { Hit hit;uint64_t addedAt=0,sentAt=0;bool sent=false;unsigned sends=0; };
     std::deque<Entry> q_;uint16_t next_;SenderCounters c_;
 };
 struct Applied { uint64_t from=0;Hit hit; };
-struct ReceiverCounters { uint64_t taken=0,applied=0,duplicates=0,notMine=0,settling=0,forgotten=0; };
+struct ReceiverCounters { uint64_t taken=0,applied=0,duplicates=0,notMine=0,settling=0,forgotten=0,threatOnly=0,witnessed=0; };
 // The authority's side: each (sender, seq) is applied once, and acked until the sender stops.
 class Receiver {
 public:
@@ -103,6 +109,9 @@ public:
     // delivers). A hit on a member we gained (gained()) less than SettleMs ago waits as well. Forgets a sender silent for
     // ForgetMs.
     std::vector<Applied> take(uint64_t from,const std::vector<Hit>&,const std::function<bool(uint64_t)>& isMine,uint64_t now);
+    // Every game's view of a hit it may not own: each (sender, seq) once, for the threat table (any flag, any member); never
+    // acked, never applied. A game that sent the hit does not hear itself.
+    std::vector<Applied> witness(uint64_t from,const std::vector<Hit>&,uint64_t now);
     // The acks for the next payload (at most AcksMax, newest first): each is repeated for AckKeepMs.
     std::vector<Ack> acks(uint64_t now);
     // Acks another game sent: those hits are applied there, so this game never applies them (it may become the authority).
@@ -113,6 +122,7 @@ public:
     const ReceiverCounters& counters() const {return c_;}
 private:
     struct Peer { std::deque<uint16_t> order;std::set<uint16_t> seen;uint64_t last=0; };
+    std::map<uint64_t,Peer> witnessed_;
     struct Owed { Ack ack;uint64_t at=0;bool sent=false; };
     bool seen(const Peer&,uint16_t) const;
     void remember(Peer&,uint16_t);
@@ -155,4 +165,12 @@ private:
     struct Entry { Heard h;uint64_t since=0;bool differs=false;uint8_t differsFor=0; };
     std::map<uint64_t,Entry> m_;
 };
+}
+namespace mod::enemyhit {
+// Lab: `enemyhit tag K member M LIFE STAMINA KIND [COND] STAMP`: this game's player hit its copy of member M of trap tag K
+// (LIFE, STAMINA lost; KIND the damage kind 0..255; COND up|knocked|fainted|asleep|dead, default up). It takes the same
+// path as a detected hit.
+struct Ask {uint32_t tag=0;unsigned member=0;float life=0,stamina=0;uint8_t kind=0,condition=enemies::Up;};
+std::optional<Ask> parse(const std::string&,const std::string& stamp);
+const char* conditionName(uint8_t);   // up, knocked, fainted, asleep, dead, "?"
 }

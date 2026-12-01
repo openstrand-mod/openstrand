@@ -254,6 +254,11 @@ void parsing(){
     auto c=parse("authority give tag 3 me run","run");CHECK(c&&c->me);
     auto d=parse("authority give tag 3 auto run","run");CHECK(d&&d->give&&!d->me&&d->player==0);
     CHECK(!parse("authority give 77 run","run"));CHECK(!parse("authority tag 3 run","other"));CHECK(!parse("authority tag x run","run"));
+    auto y=parse("authority able yes run","run");CHECK(y&&y->able&&y->ableSet==1&&!y->give);
+    auto n=parse("authority able no run","run");CHECK(n&&n->able&&n->ableSet==0);
+    auto u=parse("authority able auto run","run");CHECK(u&&u->able&&u->ableSet==-1);
+    CHECK(!parse("authority able maybe run","run"));CHECK(!parse("authority able yes run","other"));CHECK(!parse("authority able run","run"));
+    CHECK(!parse("authority run","run")->able);
 }
 }
 int main(){
