@@ -266,8 +266,15 @@ void parsing(){
     CHECK(!parse("authority run","run")->able);
 }
 }
+// The authority a member just left: its last word on a member that fell as it changed hands still counts, for a moment.
+static void left(){
+    Table t;t.track(7,1,1000);t.heard(7,2,1,5000);
+    CHECK(t.justLeft(7,1,5000,2500)&&t.justLeft(7,1,7499,2500)&&!t.justLeft(7,1,7500,2500));
+    CHECK(!t.justLeft(7,2,5100,2500)&&!t.justLeft(7,3,5100,2500)&&!t.justLeft(8,1,5100,2500)&&!t.justLeft(7,0,5100,2500));
+    Table u;u.track(7,1,1000);u.pin(7,3);CHECK(u.decide(7,Vec3{0,0,0},{},3,2000)==Why::Pinned&&u.justLeft(7,1,2500,2500));
+}
 int main(){
-    unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();ableFlags();parsing();
+    unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();ableFlags();left();parsing();
     if(failures){std::fprintf(stderr,"authority: %d failure(s)\n",failures);return 1;}
     std::puts("authority: dynamic authority over trap members holds (3 games)");
     return 0;

@@ -32,6 +32,7 @@ double Table::threatOf(uint64_t key,uint64_t player,uint64_t now) const {
     auto th=it->second.threats.find(player);return th==it->second.threats.end()?0:decayed(th->second,now);
 }
 void Table::claim(Entry& e,uint64_t self,uint64_t now){
+    if(e.player!=self)e.prev=e.player;
     e.player=self;e.epoch=uint8_t(e.epoch+1);e.heardAt=now;e.changedAt=now;e.candidate=0;++e.handovers;++e.claims;
 }
 void Table::heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now){
@@ -50,7 +51,7 @@ void Table::heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now){
     const bool wins=true;   // the mutant: whoever spoke last
 #endif
     if(!wins){++ignored;return;}
-    if(from!=e.player){++e.handovers;e.changedAt=now;}
+    if(from!=e.player){++e.handovers;e.changedAt=now;e.prev=e.player;}
     e.player=from;e.epoch=epoch;e.heardAt=now;e.candidate=0;
 }
 Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vector<Sam>& sams,uint64_t self,uint64_t now){

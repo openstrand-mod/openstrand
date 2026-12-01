@@ -395,7 +395,7 @@ namespace mod_runtime {
                     trapAuth.track(*mk,t->second.owner,now,ts::trapOf(*mk));authKeys.insert(*mk);
                     std::optional<mod::authority::Vec3> place;
                     if(trapAuth.mine(*mk,config.playerId))place=places[i].second;else if(const auto w=trapMirror.where(*mk,now))place=w->at;
-                    const auto why=lying?mod::authority::Why::None:trapAuth.decide(*mk,place,sams,config.playerId,now);
+                    const auto why=lying||fallenOrStruck(*mk,now)?mod::authority::Why::None:trapAuth.decide(*mk,place,sams,config.playerId,now);
                     if(why!=mod::authority::Why::None)note(("AUTHORITY group "+std::to_string(key)+" "+g.p.kind+" member "+std::to_string(i)+": this game takes it ("
                         +mod::authority::name(why)+", epoch "+std::to_string(trapAuth.find(*mk)->epoch)+authorityScores(*mk,sams,now)+")\n").c_str());
                     trapMirror.member(*mk,trapAuth.of(*mk));
@@ -455,7 +455,7 @@ namespace mod_runtime {
         // The hits, conditions and what was heard of who can be fought belong to the world's copies as well. A new sender starts at a
         // new seq: a receiver still remembers the old ones for a minute.
         hitSend=mod::enemyhit::Sender(uint16_t(mod::nowMs()));hitRecv=mod::enemyhit::Receiver();hitSpeak=mod::enemyhit::Speaker();hitConds=mod::enemyhit::Conditions();
-        engage.clear();hitActors.clear();hitSeen.clear();hitWasMine.clear();hitDownAt.clear();hitUpWarned.clear();hitQueue.clear();hitNative.clear();ableHeard.clear();
+        engage.clear();hitHold.clear();hitActors.clear();hitSeen.clear();hitWasMine.clear();hitDownAt.clear();hitUpWarned.clear();hitQueue.clear();hitNative.clear();ableHeard.clear();
         mod::mulehit::watchSet({});}   // the wraps leave every entity alone until the next bindings
     bool Runtime::readJoints(uint64_t e,std::vector<float>& quats){
         uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
@@ -510,6 +510,30 @@ namespace mod_runtime {
         if(mod::mulehit::installed())if(const uint64_t e=mod::multitarget::actorEntity(*sampler,actor))mod::mulehit::allow(e,600);   // a puppet's own queue must take the authority's defeat
         enemyDefeat(actor,kind);
         note(("ENEMYHIT condition key "+mod::bosstrap::hexText(key)+" down "+mod::enemyhit::conditionName(kind)+"\n").c_str());}
+    bool Runtime::fallenOrStruck(uint64_t key,uint64_t now){
+        const auto* e=trapAuth.find(key);if(!e||e->player==config.playerId||now>e->heardAt+mod::authority::StaleMs)return false;   // its own, or its authority is silent: the usual rule
+#ifndef MUTANT_ENEMYHIT_CLAIM_FALLEN
+        const auto said=hitConds.latest(key,now);
+        if(said&&said->say.condition!=mod::enemies::Up)return true;
+        if(auto it=hitHold.find(key);it!=hitHold.end()){
+            if(now<it->second.first&&(hitSend.inFlight(key)||!said||said->say.rev==it->second.second))return true;
+            if(now>=it->second.first)hitHold.erase(it);}
+        for(const auto& a:hitQueue)if(a.hit.key==key)return true;
+#endif
+        return false;}
+    // A copy that lies while its authority's stands: the damage component's own recovery (0x2afb950; research/mule-hits.md,
+    // "Down, dead and recovery"): down flags cleared, the down animation ended, the conscious pool full. Not for the dead.
+    bool Runtime::recoverCopy(uint64_t actor){
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        static const std::array<uint8_t,13> want{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x81,0x78,0x06,0x00,0x00};
+        std::array<uint8_t,13> x{};uint64_t d=0,vt=0,owner=0;const auto v=readVitals(actor);
+        if(!v||v->cond==mod::enemies::Dead||!sampler->read(sampler->base+0x2afb950,x.data(),x.size())||x!=want)return false;
+        if(!sampler->read(actor+0xe90,&d,8)||!d||!sampler->read(d,&vt,8)||vt!=sampler->base+0x3db9d28||!sampler->read(d+0x48,&owner,8)||owner!=mod::multitarget::actorEntity(*sampler,actor))return false;
+        reinterpret_cast<void(*)(uint64_t)>(sampler->base+0x2afb950)(d);return true;
+#else
+        (void)actor;return false;
+#endif
+    }
     // The authority applies a hit to its awake copy (the plan: lowered, never raised, the game's defeat when it is down or out).
     void Runtime::applyHit(uint64_t from,const mod::enemyhit::Hit& h,uint64_t actor,uint64_t now){
         namespace eh=mod::enemyhit;namespace sr=mod::spawnreg;
@@ -541,6 +565,7 @@ namespace mod_runtime {
             return;}
         const auto seq=hitSend.add(h,now);if(!seq)return;
         ++hitStat.said;
+        {const auto said=hitConds.latest(key,now);hitHold[key]={now+HitHoldMs,said?said->say.rev:uint8_t(0)};}
         {std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ENEMYHIT said key "<<mod::bosstrap::hexText(key)<<" seq "<<*seq<<" life "<<h.life<<" stamina "<<h.stamina<<" cond "<<eh::conditionName(h.condition)<<"\n";note(o.str().c_str());}
         if(!restore||!actor||!(v.full>0))return;
         float life=v.life+h.life,stamina=v.stamina+h.stamina;   // before the hit: the puppet must not die of it alone, its authority's word counts
@@ -678,8 +703,12 @@ namespace mod_runtime {
                 const auto d=hitDownAt.find(mk);   // the defeat is queued in the game: not asked again for a while
                 if(v->cond==mod::enemies::Up&&(d==hitDownAt.end()||now-d->second>=1500)){hitDownAt[mk]=now;defeatCopy(mk,m.actor,act.down,now);hitSeen[mk].condition=act.down;++hitStat.downs;}}
             else if(act.kind==eh::Action::Up){
-                if(hitUpWarned.insert(mk).second){++hitStat.upsUnsupported;
-                    note(("ENEMYHIT condition key "+mod::bosstrap::hexText(mk)+" up: its authority says it stands, no native get-up is known (ups_unsupported "+std::to_string(hitStat.upsUnsupported)+")\n").c_str());}}
+                const auto d=hitDownAt.find(mk);   // asked again after a while, as the defeat is
+                if(d!=hitDownAt.end()&&now-d->second<1500){}
+                else if(recoverCopy(m.actor)){hitDownAt[mk]=now;++hitStat.ups;hitSeen[mk].condition=mod::enemies::Up;
+                    note(("ENEMYHIT condition key "+mod::bosstrap::hexText(mk)+" up: the game's recovery\n").c_str());}
+                else if(hitUpWarned.insert(mk).second){++hitStat.upsUnsupported;
+                    note(("ENEMYHIT condition key "+mod::bosstrap::hexText(mk)+" up: its authority says it stands, the game's recovery is unavailable here (ups_unsupported "+std::to_string(hitStat.upsUnsupported)+")\n").c_str());}}
             else hitUpWarned.erase(mk);}
     }
     // ---- The final pose (enemypose.h): the authority's joints over a puppet's own -------------------------------------
@@ -888,6 +917,10 @@ namespace mod_runtime {
             if(!d->acks.empty()){hitRecv.heard(d->acks,now);
                 for(const auto& a:d->acks)if(a.toPlayer==config.playerId&&hitSend.ack(n.player,a.key,a.seq))++hitStat.acked;}
             if(!d->poses.empty())poseHear(n.player,d->poses,now);
+            for(const auto& y:d->says)if(y.condition!=mod::enemies::Up&&trapAuth.mine(y.key,config.playerId)&&trapAuth.justLeft(y.key,n.player,now,LeftMs)){
+                // It fell there as it changed hands: this game's copy falls too (its own word from now on).
+                if(const auto m=hitActors.find(y.key);m!=hitActors.end())if(const auto v=readVitals(m->second.actor);v&&v->cond==mod::enemies::Up){
+                    const auto dn=hitDownAt.find(y.key);if(dn==hitDownAt.end()||now-dn->second>=1500){hitDownAt[y.key]=now;defeatCopy(y.key,m->second.actor,y.condition,now);++hitStat.downs;}}}
             if(!d->says.empty())hitConds.hear(n.player,d->says,[this](uint64_t k){return trapAuth.of(k);},now);
             for(const auto& s:d->anim){const uint64_t bare=s.key&~mod::authority::EpochMask;
                 if(trapAuth.of(bare)!=n.player){++animRefused;continue;}
@@ -995,7 +1028,7 @@ namespace mod_runtime {
             o<<"ENEMYANIM mine "<<animMine.size()<<" puppets "<<animPuppets.size()<<" said "<<animSent<<" heard "<<animHeardN<<" refused "<<animRefused
              <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" revoked "<<animRevoked<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<" events_said "<<animEventsSaid<<" events_replayed "<<animEventsReplayed<<" events_recorded "<<mod::animmsg::recorded()<<" poses_said "<<poseEntriesSaid<<" poses_heard "<<poseHeardN<<" poses_published "<<poseShownN<<" poses_refused "<<poseRefused<<" poses_mismatch "<<poseMismatch<<" pose_puppets "<<poseAttached.size()<<" pose_calls "<<mod::posehook::stats().calls.load()<<" pose_given "<<mod::posehook::stats().given.load()<<" pose_bad "<<mod::posehook::stats().bad.load()<<" pose_lost "<<mod::posehook::stats().lost.load()<<"\n";note(o.str().c_str());
             std::ostringstream h;h<<"ENEMYHIT said "<<hitStat.said<<" heard "<<hitStat.heard<<" applied "<<hitStat.applied<<" acked "<<hitStat.acked<<" dropped "<<hitStat.dropped
-             <<" threat_said "<<hitStat.threatSaid<<" witnessed "<<hitStat.witnessed<<" downs "<<hitStat.downs<<" ups_unsupported "<<hitStat.upsUnsupported<<" lab "<<hitStat.lab
+             <<" threat_said "<<hitStat.threatSaid<<" witnessed "<<hitStat.witnessed<<" downs "<<hitStat.downs<<" ups "<<hitStat.ups<<" ups_unsupported "<<hitStat.upsUnsupported<<" lab "<<hitStat.lab
              <<" replayed "<<hitStat.replayed<<" replay_failed "<<hitStat.replayFailed<<" native_said "<<hitStat.nativeSaid<<" pending "<<hitSend.size()<<" settling "<<hitRecv.counters().settling<<" not_mine "<<hitRecv.counters().notMine<<" duplicates "<<hitRecv.counters().duplicates<<"\n";note(h.str().c_str());}
     }
     void Runtime::enemyAnimFrame(){

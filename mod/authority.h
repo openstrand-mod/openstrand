@@ -54,7 +54,7 @@ struct Sam {uint64_t player=0;Vec3 at{};bool able=true;};   // a live player's p
 // changes this game saw; claims: of those, its own; group: the member's trap (0: none, for the spread); changedAt: when
 // this game last saw the authority change (0: never); threats: per player the score and when it was last raised.
 struct Entry {uint64_t player=0,heardAt=0,candidate=0,candidateSince=0,pin=0;uint8_t epoch=0;uint32_t handovers=0,claims=0;
-    uint64_t group=0,changedAt=0;std::map<uint64_t,std::pair<double,uint64_t>> threats;};
+    uint64_t group=0,changedAt=0,prev=0;std::map<uint64_t,std::pair<double,uint64_t>> threats;};   // prev: the authority before this one (0: none): its last word on a member that fell as it changed hands still counts
 enum class Why : uint8_t {None,Nearer,Stale,Pinned,Threat,Unable,First};
 const char* name(Why);
 class Table {
@@ -74,6 +74,14 @@ public:
     // this game is the nearest other able live one, a lab pin names it, or nobody held it yet). place: the member's authoritative place
     // (nullopt: not known); sams: every live player's porter, this game's own included.
     Why decide(uint64_t key,const std::optional<Vec3>& place,const std::vector<Sam>& sams,uint64_t self,uint64_t now);
+    // Whether `player` was the authority until less than `ms` ago (a member that fell there as it changed hands).
+    bool justLeft(uint64_t key,uint64_t player,uint64_t now,uint64_t ms) const {auto e=find(key);
+#ifndef MUTANT_AUTHORITY_LEFT_ANY
+        return e&&player&&e->prev==player&&e->player!=player&&e->changedAt&&now<e->changedAt+ms;
+#else
+        (void)now;(void)ms;return e&&player&&e->player!=player;
+#endif
+    }
     // A lab hand-over: the member's authority is `player` (0: back to the nearest Sam). Run it in every game.
     void pin(uint64_t key,uint64_t player);
     const Entry* find(uint64_t key) const {auto it=t_.find(key);return it==t_.end()?nullptr:&it->second;}

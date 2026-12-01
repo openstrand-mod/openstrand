@@ -771,11 +771,18 @@ struct Runtime final:ds::Transport {
     struct HitActor {uint64_t actor=0;bool puppet=false;};
     std::map<uint64_t,HitActor> hitActors;std::map<uint64_t,mod::enemyhit::Seen> hitSeen;std::map<uint64_t,bool> hitWasMine;
     std::map<uint64_t,uint64_t> hitDownAt;std::set<uint64_t> hitUpWarned;std::vector<mod::enemyhit::Applied> hitQueue;std::vector<mod::enemyhit::Ask> labHitQueue;
-    struct HitCounters {uint64_t said=0,heard=0,applied=0,acked=0,dropped=0,witnessed=0,downs=0,upsUnsupported=0,threatSaid=0,lab=0,replayed=0,replayFailed=0,nativeSaid=0,ignored=0;} hitStat;
+    struct HitCounters {uint64_t said=0,heard=0,applied=0,acked=0,dropped=0,witnessed=0,downs=0,upsUnsupported=0,ups=0,threatSaid=0,lab=0,replayed=0,replayFailed=0,nativeSaid=0,ignored=0;} hitStat;
     struct Vitals {float life=0,stamina=0,full=0,fullStamina=0;uint8_t cond=mod::enemies::Up;};
     std::optional<Vitals> readVitals(uint64_t actor);   // nullopt: not live, removed (state 5) or unreadable
     void tickEnemyHits(uint64_t now,std::vector<mod::enemyhit::Hit>& out);
     void localHit(uint64_t key,mod::enemyhit::Hit h,bool mine,const Vitals& v,uint64_t actor,uint64_t now,bool restore);
+    // A member this game's player just hit, or that lies: not claimed by him yet. Live 2026-12-02: the blow that killed a soldier
+    // also raised its threat, so his game took it as it died and its own copy, still up, became the one that counts. After a
+    // hit the member is left with its authority until that game's word on it (Say) came, HitHoldMs at most.
+    static constexpr uint64_t HitHoldMs=1200,LeftMs=2500;
+    std::map<uint64_t,std::pair<uint64_t,uint8_t>> hitHold;   // member -> until when, and the Say's rev heard when the hit was sent
+    bool fallenOrStruck(uint64_t key,uint64_t now);
+    bool recoverCopy(uint64_t actor);
     void applyHit(uint64_t from,const mod::enemyhit::Hit&,uint64_t actor,uint64_t now);
     void defeatCopy(uint64_t key,uint64_t actor,uint8_t kind,uint64_t now);
     void runLabHit(const mod::enemyhit::Ask&,uint64_t now);
