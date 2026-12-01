@@ -6,7 +6,7 @@
 #include <stdexcept>
 namespace mod::enemyhit {
 namespace {
-constexpr size_t HitBytes=7+2+4+4+1+1+2+1+4,AckBytes=8+7+2,SayBytes=7+1+2+2+1;
+constexpr size_t HitBytes=7+2+4+4+1+1+2+1+4,AckBytes=8+7+2,SayBytes=7+1+2+2+1+1;
 bool conditionOk(uint8_t c){return c<=enemies::Dead||c==enemies::Up;}
 bool amount(float f){
 #ifndef MUTANT_ENEMYHIT_RANGE
@@ -19,7 +19,7 @@ bool amount(float f){
 bool Hit::operator==(const Hit& o) const {
     return key==o.key&&seq==o.seq&&life==o.life&&stamina==o.stamina&&kind==o.kind&&condition==o.condition&&direction==o.direction&&flags==o.flags&&ageMs==o.ageMs;}
 bool Ack::operator==(const Ack& o) const {return toPlayer==o.toPlayer&&key==o.key&&seq==o.seq;}
-bool Say::operator==(const Say& o) const {return key==o.key&&condition==o.condition&&life==o.life&&stamina==o.stamina&&rev==o.rev;}
+bool Say::operator==(const Say& o) const {return key==o.key&&condition==o.condition&&life==o.life&&stamina==o.stamina&&rev==o.rev&&engaged==o.engaged;}
 bool Action::operator==(const Action& o) const {return kind==o.kind&&(kind!=Down||down==o.down);}
 bool valid(const Hit& h){
     if(h.key==0||h.key>KeyMax)return false;
@@ -28,7 +28,11 @@ bool valid(const Hit& h){
     return true;
 }
 bool valid(const Ack& a){return a.key!=0&&a.key<=KeyMax&&a.toPlayer!=0;}
-bool valid(const Say& s){return s.key!=0&&s.key<=KeyMax&&conditionOk(s.condition)&&s.life<=1000&&s.stamina<=1000;}
+bool valid(const Say& s){
+#ifndef MUTANT_ENEMYHIT_ENGAGED_RANGE
+    if(s.engaged>EngagedMax)return false;
+#endif
+    return s.key!=0&&s.key<=KeyMax&&conditionOk(s.condition)&&s.life<=1000&&s.stamina<=1000;}
 double points(const Hit& h){
     double p=0.5;
     if(std::isfinite(h.life)&&h.life>0)p+=std::min<double>(h.life,LifeMax)/50;
@@ -66,7 +70,7 @@ std::vector<uint8_t> acksSection(const std::vector<Ack>& v){
 }
 std::vector<uint8_t> saysSection(const std::vector<Say>& v,size_t n){
     std::vector<uint8_t> b{uint8_t(n)};
-    for(size_t i=0;i<n;++i){const Say& s=v[i];put(b,s.key,7);b.push_back(s.condition);put(b,s.life,2);put(b,s.stamina,2);b.push_back(s.rev);}
+    for(size_t i=0;i<n;++i){const Say& s=v[i];put(b,s.key,7);b.push_back(s.condition);put(b,s.life,2);put(b,s.stamina,2);b.push_back(s.rev);b.push_back(s.engaged);}
     return b;
 }
 bool readHits(Reader r,std::vector<Hit>& out){
@@ -92,7 +96,11 @@ bool readSays(Reader r,std::vector<Say>& out){
     if(!r.has(1))return false;
     size_t n=r.get(1);
     if(n<1||n>SaysMax||r.n-r.i!=n*SayBytes)return false;
-    for(size_t k=0;k<n;++k){Say s;s.key=r.get(7);s.condition=uint8_t(r.get(1));s.life=uint16_t(r.get(2));s.stamina=uint16_t(r.get(2));s.rev=uint8_t(r.get(1));if(!valid(s))return false;out.push_back(s);}
+    for(size_t k=0;k<n;++k){Say s;s.key=r.get(7);s.condition=uint8_t(r.get(1));s.life=uint16_t(r.get(2));s.stamina=uint16_t(r.get(2));s.rev=uint8_t(r.get(1));s.engaged=uint8_t(r.get(1));
+#ifdef MUTANT_ENEMYHIT_ENGAGED_LOST
+        s.engaged=0;
+#endif
+        if(!valid(s))return false;out.push_back(s);}
     return true;
 }
 }
@@ -361,6 +369,17 @@ void Speaker::set(uint64_t key,uint8_t condition,uint16_t life,uint16_t stamina)
     if(it==m_.end()){Entry e;e.say={key,condition,life,stamina,0};m_[key]=e;return;}
     Say& s=it->second.say;
     if(s.condition!=condition||s.life!=life||s.stamina!=stamina){s.condition=condition;s.life=life;s.stamina=stamina;++s.rev;it->second.dirty=true;}
+}
+void Speaker::engaged(uint64_t key,uint8_t engaged){
+    engaged=std::min(engaged,EngagedMax);
+    auto it=m_.find(key);
+    if(it==m_.end()){Entry e;e.say={key,enemies::Up,1000,1000,0,engaged};m_[key]=e;return;}
+    Say& s=it->second.say;
+    if(s.engaged!=engaged){s.engaged=engaged;
+#ifndef MUTANT_ENEMYHIT_ENGAGED_REV
+        ++s.rev;
+#endif
+        it->second.dirty=true;}
 }
 void Speaker::forget(uint64_t key){m_.erase(key);}
 std::vector<Say> Speaker::due(uint64_t now,size_t max){

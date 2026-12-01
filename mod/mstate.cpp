@@ -50,7 +50,7 @@ const std::vector<std::string>& keys(const std::string& row){
         {"group",{"row","group","kind","owner","state","count","alive","coming","members","x","y","z","behaviour","spread","move","target","aware","opts",
                   "ready_ms","despawn_ms","present","beaten","expired","why"}},
         {"member",{"row","group","member","kind","state","alive","x","y","z","dist","home_dist","porter_dist","life","life_full","life_pct","hp_pct","aware",
-                   "ai_alert","ai_wanted","ai_target","move","held","steer","patrol","path","node","visited","speed_pct","weather_off","encounter","dive","fly","ready_ms","despawn_ms","walks","forced","puts","auth","auth_epoch","auth_mine","puppet","puppet_steps","cond"}},
+                   "ai_alert","ai_wanted","ai_target","move","held","steer","patrol","path","node","visited","speed_pct","weather_off","encounter","dive","fly","ready_ms","despawn_ms","walks","forced","puts","auth","auth_epoch","auth_mine","puppet","puppet_steps","cond","engaged","noticed","suspicion"}},
         {"end",{"row","groups","members"}}};
     static const std::vector<std::string> none;
     auto it=k.find(row);return it==k.end()?none:it->second;
@@ -172,7 +172,8 @@ std::string memberLine(const Member& m,const Timings& t){
      .put("weather_off",num(m.weatherOff,0)).put("encounter",num(m.encounter)).put("dive",num(m.dive,0)).put("fly",num(m.fly,0))
      .put("ready_ms",ms(t.readyMs(m.group))).put("despawn_ms",ms(t.despawnMs(m.group)))
      .put("walks",whole(m.walks)).put("forced",whole(m.forced)).put("puts",whole(m.puts))
-     .put("auth",whole(m.auth)).put("auth_epoch",whole(m.authEpoch)).put("auth_mine",whole(m.authMine)).put("puppet",whole(m.puppet)).put("puppet_steps",whole(m.puppetSteps)).put("cond",text(m.cond));
+     .put("auth",whole(m.auth)).put("auth_epoch",whole(m.authEpoch)).put("auth_mine",whole(m.authMine)).put("puppet",whole(m.puppet)).put("puppet_steps",whole(m.puppetSteps)).put("cond",text(m.cond))
+     .put("engaged",text(m.engaged)).put("noticed",text(m.noticed)).put("suspicion",num(m.suspicion,2));
     return o.line();
 }
 std::string endLine(size_t groups,size_t members){
@@ -226,6 +227,7 @@ std::string memberJson(const Member& m,const Timings& t){
     put("walks",jint(m.walks));put("forced",jint(m.forced));put("puts",m.puts?jint(m.puts):"0");   // a member not steered reads "never put there"
 #endif
     put("auth",jint(m.auth));put("auth_epoch",jint(m.authEpoch));put("auth_mine",jint(m.authMine));put("puppet",jint(m.puppet));put("puppet_steps",jint(m.puppetSteps));put("cond",jtext(m.cond));
+    put("engaged",jtext(m.engaged));put("noticed",jtext(m.noticed));put("suspicion",jnum(m.suspicion));
     return o+"}";
 }
 std::string membersLine(const std::string& ask,const std::vector<uint32_t>& groups,const std::vector<Member>& members,const Timings& t){

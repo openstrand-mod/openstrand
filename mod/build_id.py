@@ -21,6 +21,8 @@ names += ['labreads.h', 'labreads.cpp', 'labreads_glue.inc']
 names += ['patrolpath.h', 'patrolpath.cpp']
 # Enemy animation samples between the games of a trap (ACT payload).
 names += ['enemyanim.h', 'enemyanim.cpp', 'animmsg.h', 'animmsg.cpp']
+# A MULE that notices a Sam: the notice, the sight rule and the keep-alive (the Say's engaged byte rides on the wire).
+names += ['muleengage.h', 'muleengage.cpp']
 # The resident feature-module loader (docs/design/hot-reload.md). The reloadable module (modfeat.cpp) is not part of
 # the wire identity: it is lab-only, carries nothing on the wire, and is replaced while the game runs.
 names += ['hotload.h', 'hotload.cpp', 'hotload_host.h', 'hotload_host.cpp', 'hotload_name.h', 'modfeat_abi.h']

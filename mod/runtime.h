@@ -58,6 +58,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupvoidouts.h"
 #include "enemies.h"
 #include "enemyhit.h"
+#include "muleengage.h"
 #include <set>
 #include "enemy_poses.h"
 #include "groundz.h"
@@ -761,6 +762,27 @@ struct Runtime final:ds::Transport {
     void defeatCopy(uint64_t key,uint64_t actor,uint8_t kind,uint64_t now);
     void runLabHit(const mod::enemyhit::Ask&,uint64_t now);
     void runAble(const mod::authority::Ask&);
+    // A MULE that notices a Sam (muleengage.h; sync=authority): each awake member of this game is given the notice that makes
+    // its AI fight the local porter when the sight rule says he is seen or heard, when he hits it, and at a hand-over when its
+    // old authority said it was suspicious or fighting (or the claim came by threat); a copy that wakes calm gets the calm
+    // reset first. The member's engagement (native state, or suspicious while noticed and not yet fighting) is said with its
+    // condition (enemyhit Say::engaged). Every EngageEveryMs, after the hits of the tick (tickEnemyAnim).
+    // said, saidAt: what its authority last said while it was a puppet here; wakes: the walker's wake count seen; threat,
+    // threatAt: the porter's threat score against it at the last tick (a rise beyond its decay is a hit by this porter).
+    struct Engage {mod::muleengage::Sight sight;mod::muleengage::Keeper keeper;AnimBind bind;
+        uint64_t actor=0,ai=0,manager=0,saidAt=0,threatAt=0;uint32_t records=0,wakes=0;int idx[3]={-1,-1,-1};   // idx: Combat, CombatID, Posture_Alert
+        bool wasAsleep=false;std::optional<mod::muleengage::State> said;mod::muleengage::State native=mod::muleengage::State::Calm,told=mod::muleengage::State::Calm;
+        double threat=0;uint64_t noticed=0,injected=0;};
+    static constexpr uint64_t EngageEveryMs=200;
+    std::map<uint64_t,Engage> engage;std::optional<mod::muleengage::Api> engageApi;bool engageTried=false,engageOn=true;uint64_t engageAt=0,engageNoteAt=0;
+    std::vector<mod::muleengage::Ask> labEngageQueue;
+    struct EngageCounters {uint64_t noticed=0,lost=0,injected=0,refused=0,wakeNoticed=0,wakeCalm=0,hits=0,skipped=0,lab=0;} engageStat;
+    void tickEngage(uint64_t now);
+    mod::muleengage::State engageRead(Engage&,uint64_t actor);   // the member's native state (fields, animation records by name)
+    void runLabEngage(const mod::muleengage::Ask&,uint64_t now);
+    // The words of the AUTHORITY line and the mstate/spawnmembers rows: engaged calm|suspicious|fighting, noticed yes|no, suspicion.
+    struct EngageView {std::string engaged,noticed;double suspicion=0;};
+    std::optional<EngageView> engageView(uint64_t key) const;
     std::vector<ds::broadcast::SteerNews> takeSteerNews(uint64_t now);
     // A group's member i in its trap: its key (the trap's groups by key, each counted by its asked count, so every game
     // numbers them alike).
@@ -973,6 +995,7 @@ struct Runtime final:ds::Transport {
                     <<" pin "<<(e->pin?std::to_string(e->pin):std::string("-"))<<" heard_ms "<<(mod::nowMs()-e->heardAt);
                 if(e){o<<std::fixed<<std::setprecision(2);for(const auto& [p,th]:e->threats){const double t=trapAuth.threatOf(*mk,p,mod::nowMs());if(t>0.005)o<<" threat_p"<<p<<" "<<t;}
                     if(const auto* h=hitActors.count(*mk)?&hitActors.at(*mk):nullptr;h)if(const auto v=readVitals(h->actor))o<<" cond "<<mod::enemyhit::conditionName(v->cond)<<" life "<<v->life<<"/"<<v->full;}
+                if(const auto v=engageView(*mk))o<<" engaged "<<v->engaged<<" noticed "<<v->noticed<<" suspicion "<<std::fixed<<std::setprecision(2)<<v->suspicion;
                 if(w)o<<" puppet "<<(w->puppet?"yes":"no")<<" asleep "<<(w->slept||w->asleep?"yes":"no")<<" steps "<<w->puppetSteps<<" snaps "<<w->puppetSnaps<<" sleeps "<<w->sleeps<<" wakes "<<w->wakes;
                 else o<<" walker none";
                 o<<(a.give?" (pinned)":"")<<"\n";note(o.str().c_str());++n;}}

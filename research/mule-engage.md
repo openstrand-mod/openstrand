@@ -214,6 +214,24 @@ ever calling it directly (normally `0x2ea05a0` does).
    (`0x4c64910`) is only a cancel. The RTTI dump has no `MsgDSMuleEngage`/`MsgDSMuleAlert`; the full `find
    MsgDSMule` set is only `Attack`, `CancelAttack`, `ContinueAttack`, `RegistCP`.
 
+### Corrections after a second static pass (2026-12-02)
+
+Read from the image and the decompiled `0x2e961a0`, `0x2e9fe20`, `0x2ea05a0`, `0x2e981c0` [dis]; `mod/muleengage.h` builds
+the struct this way.
+
+- The pinned prologues above are wrong in one byte each. `0x2ea05a0` starts `48 89 5c 24 18 56 57 41 56 48 83 ec 60`
+  (`push r14`, not `r12`); `0x2e981c0` starts `4c 89 4c 24 20 55 57 41 54 41 55 41 57 48 83 ec 20` (`mov [rsp+0x20],r9`);
+  `0x2e9fe20` starts `40 53 48 83 ec 50 0f b6 51 78 48 8b d9` (`+0x78`, not `+0x48`).
+- `0x2ea05a0` finds a stored entry of the same kind with the same `+0x68` and `+0x1c` and replaces it only when the new
+  `+0x40` is lower than the stored one (otherwise it returns 0): a notice with `+0x40` = 1.0e9 is dropped as a duplicate.
+  Use 0.0f, as the wrapper does.
+- The wrapper `0x2e961a0` builds: `+0x10` = -1 (u64), `+0x1c` = a7 (-1), `+0x44` = its ratio argument (-1.0f for
+  PlayerVisual), `+0x40` = a6 (0), `+0x64` = 1.0f, `+0x68` = a5 (the target id, 4 bytes), `+0x78` = 1. `+0x38`/`+0x3c`
+  are only the distance to a reference object (and times its factor); `0x2ea05a0` turns them into the ratio 1.0 it hands
+  to the store's create function (`vtable image+0x3e13028` slot `+0x88`, `0x2e8f050`), and 1.0 when `+0x3c` is 0.
+- `0x2e981c0(N, kind, pos*, radius*, targetId, key*)`: a null `pos` skips the distance test, `targetId` `0x1fffff` matches
+  every entry, a null `key` ignores `+0x1c`; it removes through the store's vtable slot `+0x70`.
+
 ## 4. The reverse: stale state after sleep and a calm reset
 
 `MsgSleepAIIndividual` (handler `0x2be3270`) only calls `0x2551cb0(AI)` to sleep and `0x2560d90(AI)` to wake;
