@@ -8,10 +8,10 @@ together](../server-api.md#world-events). Configuration keys:
 
 Configuration: `group_orders` (off by default; the server's rule `cargo`).
 
-The early-finish gate is not a player feature yet. Its native command hook and `puppet.handin` test verbs are off
-by default. They can trace a hand-in batch or replace the next N complete confirms with native Back; partial and
-unknown batches pass. The pure early-completion check uses a validated required-unit set and local delivery rows.
-No vote or server rule uses it. Unknown: whether Back restores a usable page in every input and animation variant.
+The hand-in gate (`handin_gate.h`) can replace a confirm at the delivery page with the game's own Back. It is used by
+`story_early_finish` ([Finishing early](#finishing-early)) and by the `puppet.handin` test verbs, which win while set;
+otherwise nothing is hooked. Partial and unknown batches always pass. Unknown: whether Back restores a usable page in
+every input and animation variant.
 
 Two-player play shares every standard order with the partner (`share_orders`, `share_order_units`). In a group there is
 no partner, so an order is shared by the players who were there when it was taken (`grouporders.h`):
@@ -127,7 +127,8 @@ disconnecting, finishing first or changing the finish rule cannot undo the meeti
 porter at the destination and waits for terminal screens or game events to clear. Loading
 screens (a private room, fast travel, the order's own scenes) and process restarts keep the meeting; only the
 order's end clears it.
-The game's own confirm remains available throughout: a player may finish a Min 1 order early. Only what that player
+The game's own confirm remains available throughout ([unless early finishes are held back](#finishing-early)): a player
+may finish a Min 1 order early. Only what that player
 handed in arrives for the others; nothing is taken off another porter's back, and cases the finisher still held come
 back through the ordinary recovery. Both Min 1 and all-cases orders use the game's own delivery and story sequence.
 
@@ -165,6 +166,45 @@ and three planners to the real event server with packet loss and reordered pages
 copies have a holder or a persisted recovery tag, and that each game can finish alone after recovery. Disconnected
 holds have a bounded recovery interval; these tests do not claim immediate recreation after a crash. Live
 verification of the complete group feature remains open.
+
+### Finishing early
+
+`story_early_finish` (default `"allow"`; requires `share_story_cases`; server rule of the same name) decides whether a
+shared story order may be handed in with cases missing (`earlyfinish.h`). A hand-in is early when a group the player
+chose to complete is a shared story order under way here (two or more cases, one known destination) and at least one
+of its open units is neither on the page nor handed in by a friend nor already stored by this terminal. Partial
+deliveries, other orders and everything unknown (rows, page, destination, participants, no connection) pass.
+
+- `"allow"`: the game decides; nothing is hooked.
+- `"all"`: an early confirm returns to the terminal's menu with nothing handed in, and the player reads "Every case is
+  needed: N still missing. You can make a partial delivery." With no other player taking part it passes.
+- `"ask"`: with no other player taking part it passes. Otherwise the first early confirm returns to the menu and asks
+  the group: "Asking your group to finish early: N cases missing." Every other player with a fresh `caseready` for that
+  order reads "NAME wants to finish the order with N cases missing. Hold F10 to agree." and agrees by holding F10 for
+  1 s. A cutscene vote on the screen has the key and the line first. Not answering is not agreeing. The asking player
+  reads "2 of 3 agreed, 41 s". When everybody who takes part has agreed: "Your group agreed: confirm again to finish."
+  The next early confirm within 120 s passes when it misses no other unit than the ones asked for. The permission is
+  used up by it; a second confirm of the same hand-in (the page may show one) passes for 15 s. After 60 s: "Your group
+  did not agree in time." A new attempt asks again, at most once per 10 s for an order.
+
+Who takes part is counted all the time: a player who leaves, finishes or whose announcement ends stops counting, one
+who joins counts. When the last of the others leaves, the player is told to confirm again and is alone. Taken back: at
+the timeout, a hand-in of the order, its end, a load, sharing or the rule off, a lost connection. A rule change applies
+at once. A player whose own choice is `"allow"` is asked too; with the server's rule `allow` nobody is. One question
+per order is answered at a time: a second player's question appears when the first is over. After a server restart
+nothing is counted for 15 s, until the others have announced themselves again.
+
+The events `finishask` (value a number that is never used twice, data the missing unit numbers, value 0 takes it back)
+and `finishvote` (value that number, data the asking player's party) use the mission id as the key; the server sets the
+sender's party, keeps one entry per order and player and refuses older sequences
+([World events](../server-api.md#world-events)). Both are repeated (after 2 s twice, then every 5 s; a withdrawal three
+times). An older server refuses them: logged once, then `"ask"` behaves as `"allow"` in that session. A player with an
+older mod takes part in the order but cannot answer, so a question waits for them until it times out. Log lines start
+with `EARLYFINISH`.
+
+`mod/earlyfinish_test.cpp` covers the gate's answer, the question, the votes and the permission;
+`world/storycases_test.cpp` runs two and three players over the real event server with loss, duplicates and reordering.
+Not run in a game yet.
 
 ### Finishing through the story host
 

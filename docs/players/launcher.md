@@ -274,6 +274,7 @@ named under the lists.
 |---|---|---|---|
 | **Split story cargo** | Friends' shares wait at your destination. Hand them in yourself to finish the story order. The host may have set this for the group. | everyone | none |
 | **Cases when you take an order** | Take a story order a friend carries: get its cases too, or leave theirs out. The host may have set this for the group. | everyone | none |
+| **Finish a story order early** | Hand in a story order with cases missing: as the game allows, when friends with the order agree (hold F10), or only with every case. The host may have set this for the group. | everyone | none |
 | **Last case** | Wait for friends' hand-ins, or get missing cases when you reach the destination. The host may have set this for the group. | everyone | none |
 | **Cases others delivered** | Whether a case a friend handed in leaves your load and waits at the destination, or stays with you. The host may have set this for the group. | everyone | none |
 | **Skipping cutscenes** | Players in a cutscene can vote to skip it. Hold F10 for 3 seconds to skip alone. The host may have set this. | everyone | none |

@@ -9,16 +9,17 @@ void Policy::read(const std::string& body,uint64_t now){
 #endif
     // A lost or malformed answer keeps the last good one until it is stale (PolicyAgeMs): one dropped reply must not switch sharing off and
     // on again. A readable answer without a rule (an older server) means players.
-    std::string finish="players",take="players",cases="players",last="players",delivered="players";
+    std::string finish="players",take="players",early="players",cases="players",last="players",delivered="players";
     try{
         auto d=json::parse(body);
         if(!d.get("format").isInt()||d.get("format").integer()!=1||!d.get("settings").isArray())throw std::runtime_error("not a policy");
         std::set<std::string> seen;
         for(auto& s:d.get("settings").items()){
             const auto key=s.get("key").string(),value=s.get("value").string();
-            if(key!="story_finish"&&key!="story_take_cases"&&key!="story_cases"&&key!="story_last_case"&&key!="story_delivered_cargo")continue;
+            if(key!="story_early_finish"&&key!="story_finish"&&key!="story_take_cases"&&key!="story_cases"&&key!="story_last_case"&&key!="story_delivered_cargo")continue;
             if(!seen.insert(key).second)throw std::runtime_error("duplicate story rule");
             if(key=="story_finish"&&(value=="players"||value=="each"||value=="together"||value=="host"))finish=value;
+            if(key=="story_early_finish"&&(value=="players"||value=="allow"||value=="ask"||value=="all"))early=value;
             if(key=="story_cases"&&(value=="players"||value=="off"||value=="on"))cases=value;
             if(key=="story_take_cases"&&(value=="players"||value=="keep"||value=="share"))take=value;
             if(key=="story_last_case"&&(value=="players"||value=="delivered"||value=="always"))last=value;
@@ -35,7 +36,7 @@ void Policy::read(const std::string& body,uint64_t now){
 #endif
         return;
     }
-    finish_=finish;take_=take;cases_=cases;last_=last;delivered_=delivered;at_=now;read_=true;
+    finish_=finish;take_=take;early_=early;cases_=cases;last_=last;delivered_=delivered;at_=now;read_=true;
 }
 bool Policy::noticeOrders(const Settings& s){
     if(!s.needsOrders)return false;
@@ -44,13 +45,17 @@ bool Policy::noticeOrders(const Settings& s){
 #endif
     ordersTold_=true;return true;
 }
-Settings Policy::settings(bool own,bool groupOrders,const std::string& last,const std::string& delivered,uint64_t now,const std::string& take,const std::string& finish) const {
+Settings Policy::settings(bool own,bool groupOrders,const std::string& last,const std::string& delivered,uint64_t now,const std::string& take,const std::string& finish,const std::string& early) const {
     bool fresh=read_&&now>=at_&&now-at_<=PolicyAgeMs;
 #ifdef MUTANT_STORY_POLICY_AGE
     fresh=read_;
 #endif
     const auto cases=fresh?cases_:"players",lastCase=fresh?last_:"players",deliveredCargo=fresh?delivered_:"players";
     Settings s;s.finish=fresh&&finish_!="players"?finish_:finish;
+    s.earlyByServer=fresh&&early_!="players";s.earlyFinish=s.earlyByServer?early_:early;
+#ifdef MUTANT_EARLY_POLICY
+    s.earlyFinish=early;
+#endif
     s.hostFinish=fresh&&hostFinish_;s.storySave=fresh&&storySave_;
 #ifdef MUTANT_HOSTFINISH_OLD_SERVER
     s.hostFinish=fresh;
@@ -168,7 +173,12 @@ void Share::hear(const groupevents::Answer& a,uint64_t now){
 }
 Step Share::step(const View& v,uint64_t now){
     Step out;
+    // The server keeps the last sequence of a player for longer than a PC stays on: seeded from the wall clock, not from the time since boot.
+#ifndef MUTANT_STORYCASES_WALL
+    serial_=std::max(serial_,(v.wall?v.wall:now)*1024);
+#else
     serial_=std::max(serial_,now*1024);
+#endif
     if(readyRefused_&&!refusalTold_){refusalTold_=true;out.log.push_back("STORYCASES finish announcements refused; using each for this session");}
 #ifndef MUTANT_STORYCASES_LOADING
     const bool loading=v.loading;
@@ -614,6 +624,18 @@ bool Share::apply(const Step& s,const Ops& ops){
     }
     if(!s.make.empty()&&ops.persist&&!ops.persist(dump()))return false;
     return true;
+}
+std::set<int64_t> Share::others(uint64_t mission,uint64_t now) const {
+    std::set<int64_t> out;
+    for(auto& [k,peer]:ready_)if(k.first==mission&&peer.e.value&&
+#ifndef MUTANT_EARLY_OTHERS_OWN
+        !peer.e.own&&
+#endif
+#ifndef MUTANT_EARLY_OTHERS_LEASE
+        now<peer.expires&&
+#endif
+        true)out.insert(k.second);
+    return out;
 }
 void Share::reset(){ready_.clear();readySaid_.clear();readyTold_.clear();goals_.clear();orderStates_.clear();takenAt_.clear();porterBefore_.clear();takenGated_.clear();porterSeen_=false;takeBefore_.clear();takeNew_.clear();takeTold_.clear();seen_.clear();active_.clear();carried_.clear();released_.clear();settling_.clear();lost_.clear();arrivalTold_.clear();unknownTold_.clear();goalTold_.clear();waitingCount_.clear();missing_.clear();waitingTold_.clear();cargoTold_.clear();logged_.clear();nextSay_=0;}
 std::string Share::dump() const {

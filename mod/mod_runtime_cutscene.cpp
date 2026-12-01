@@ -65,6 +65,7 @@ namespace mod_runtime {
             cutvoteHudAt=now+500;
             if(cutvoteHudUp&&jobHud){jobHud->hide();cutvoteHudUp=false;}
             cutvoteHud=cutvoteStep.hud;
+            if(telopOwner.hide(mod::jobrunner::Telop::Who::Early)&&jobHud)jobHud->hide();   // the early-finish question gives way
             if(!cutvoteHud.empty()&&jobHudReady()){mod::help::Place place;place.y=800;
                 cutvoteHudUp=jobHud->show(u"Cutscene",mod::debugmenu::wide(cutvoteHud),place);}}
         if(cutvoteStep.skip&&cutvoteStep.skipId==scene.id)cutvoteTrigger.ask(scene);

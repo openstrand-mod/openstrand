@@ -29,6 +29,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "cutscene.h"
 #include "cutscene_game.h"
 #include "handin_gate.h"
+#include "earlyfinish.h"
 #include "providers.h"
 #include "timing.h"
 #include "identity.h"
@@ -2309,6 +2310,11 @@ struct Runtime final:ds::Transport {
     void tickUi();
     std::filesystem::path handinCommand;mod::handin::Lab handinLab;bool handinArmed=false;
     void tickHandin();
+    // story_early_finish (earlyfinish.h). The gate asks inside the game's update: earlyLock is held briefly and never with I/O.
+    std::mutex earlyLock;mod::earlyfinish::Finish earlyFinish{uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())};mod::jobrunner::Caption earlyCaption;
+    std::map<uint64_t,bool> earlyGoals;   // an order's destination as last read: one place (true) or several
+    void tickEarlyFinish(uint64_t now);
+    void lookEarlyFinish(const mod::storycases::View&,const mod::storycases::Settings&,uint64_t now);
     // One line per change, so an outside driver can wait for gameplay by reading the log.
     void notePose();
     Cache cache;std::unique_ptr<ds::StateProvider> provider;std::unique_ptr<ds::Core> core;

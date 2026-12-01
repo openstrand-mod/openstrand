@@ -65,8 +65,8 @@ storysave-mutants:
 	python3 -B test_mutants.py storysave_test.cpp
 .PHONY: storysave-test storysave-mutants
 test: storysave-test
-STORYCASES_SRC = storycases_test.cpp ../mod/storycases.cpp ../mod/groupevents.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
-build/storycases-test: $(STORYCASES_SRC) storycases.h world.h ../mod/storycases.h ../mod/groupevents.h | build
+STORYCASES_SRC = storycases_test.cpp ../mod/storycases.cpp ../mod/earlyfinish.cpp ../mod/handin_gate.cpp ../mod/groupevents.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/storycases-test: $(STORYCASES_SRC) storycases.h world.h ../mod/storycases.h ../mod/earlyfinish.h ../mod/handin_gate.h ../mod/groupevents.h | build
 	$(CXX) $(FLAGS) $(STORYCASES_SRC) -o $@
 .PHONY: storycases-test
 storycases-test: build/storycases-test

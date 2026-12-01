@@ -118,6 +118,7 @@ int main(int argc,char** argv){
         check(o&&o->who==op::Who::Group,std::string("the story choices say the whole group must agree: ")+key);
         check(o&&o->status!=op::Status::Unfinished,std::string("the story choices are built, so not labelled: ")+key);
     }
+    {auto o=op::forIni("story_early_finish");check(o&&o->status==op::Status::Plain&&o->who==op::Who::Group&&o->control==std::string("StoryEarly")&&std::string(o->what).find("The host may have set this for the group.")!=std::string::npos&&std::string(o->what).find("F10")!=std::string::npos,"the early finish names its key and the host rule, and has no label");}
     {auto o=op::forIni("story_finish");check(o&&o->status==op::Status::Plain&&o->who==op::Who::Group,"the finish style affects the group");}
     for(auto key:{"spectate","host_fights","join_fights","group_bosses","group_enemy_positions"}){
         auto o=op::forIni(key);check(o&&o->status!=op::Status::Unfinished,std::string("a built group option has no label: ")+key);}

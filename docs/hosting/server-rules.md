@@ -164,7 +164,12 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   waiting; after the meeting, or alone, it applies as usual.
 - **`story_delivered_cargo`**: Story cargo. `players` uses each player's own setting; `remove`
   removes carried cases already delivered by another player; `keep` keeps them.
-  All five story rules default to `players` in every preset. The mod reads changes while playing; one
+- **`story_early_finish`**: Story cargo. `players` uses each player's own setting; `allow` lets everyone hand in a shared
+  story order with cases missing, as the game allows; `ask` needs the agreement of every player who has the order under
+  way (they hold F10 for 1 s; 60 s to answer); `all` needs every case. Partial deliveries stay possible, and a player
+  who is alone in the order is never held back. See [Finishing
+  early](../reference/features/group-orders.md#finishing-early).
+  All six story rules default to `players` in every preset. The mod reads changes while playing; one
   lost answer keeps the last good one for up to 60 s, then `players` applies, as with an older server. Turning sharing off restores absent cases through the
   existing recovery journal. Each player still finishes their own story at the terminal
   ([shared story cases](../reference/features/group-orders.md#shared-story-cases)).

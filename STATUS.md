@@ -41,11 +41,11 @@ whether each one is used. Features not yet verified live and without a server ru
 
 | Part | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [Story mode](#story-mode) | 24 | 9 | 4 | 0 | 37 |
+| [Story mode](#story-mode) | 24 | 9 | 5 | 0 | 38 |
 | [Post-story mode](#post-story-mode) | 0 | 19 | 7 | 8 | 34 |
 | [Both parts](#both-parts) | 19 | 11 | 31 | 3 | 64 |
 | [Foundation](#foundation) | 24 | 18 | 19 | 8 | 69 |
-| All | 67 | 57 | 61 | 19 | 204 |
+| All | 67 | 57 | 62 | 19 | 205 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -169,6 +169,7 @@ Playing through the game's story together, in two variants: **shared**, one play
 | <a id="share-order-load"></a>One shared load per order (`share_order_load`) | shared | Experimental | 2026-11-15 | [record](docs/VERIFICATION.md#one-shared-load-per-order) |
 | <a id="share-rewards"></a>Connection levels rise together (`share_rewards`) | shared | Experimental | 2026-11-16 | [record](docs/VERIFICATION.md#connection-levels-rise-together) |
 | <a id="shared-story-cases"></a>Story cases split between players (`share_story_cases`, `story_finish`) | shared | In development | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
+| <a id="story-early-finish"></a>Finishing a story order early (`story_early_finish`) | shared | In development | — | [reference](docs/reference/features/group-orders.md#finishing-early) |
 | <a id="story-host-continuation"></a>Continue from the story host's finished save (`story_finish`) | shared | In development | — | [reference](docs/reference/features/group-orders.md#finishing-through-the-story-host) |
 
 ## Post-story mode

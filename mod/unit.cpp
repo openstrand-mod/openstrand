@@ -384,17 +384,18 @@ int main() {
       assert(mod::parseConfig(withKeys(token,"\"group_orders\":true,\"share_story_cases\":true")).shareStoryCases);
       assert(refused(withKeys(token,"\"group_orders\":true,\"share_story_cases\":1")));
       {auto cases=withKeys(token,"\"group_orders\":true,\"share_story_cases\":true");
-       auto defaults=mod::parseConfig(cases);assert(defaults.storyFinish=="each"&&defaults.storyTakeCases=="keep"&&defaults.storyLastCase=="delivered"&&defaults.storyDeliveredCargo=="remove");
+       auto defaults=mod::parseConfig(cases);assert(defaults.storyFinish=="each"&&defaults.storyTakeCases=="keep"&&defaults.storyLastCase=="delivered"&&defaults.storyDeliveredCargo=="remove"&&defaults.storyEarlyFinish=="allow");
        assert(mod::parseConfig(withKeys(cases,"\"story_last_case\":\"always\",\"story_delivered_cargo\":\"keep\"")).storyLastCase=="always");
        assert(mod::parseConfig(withKeys(cases,"\"story_last_case\":\"always\",\"story_delivered_cargo\":\"keep\"")).storyDeliveredCargo=="keep");
        for(auto mode:{"each","together","host"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_finish\":\"")+mode+"\"")).storyFinish==mode);
        assert(refused(withKeys(cases,"\"story_finish\":\"unknown\"")));
        for(auto mode:{"keep","share"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_take_cases\":\"")+mode+"\"")).storyTakeCases==mode);
+       for(auto mode:{"allow","ask","all"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_early_finish\":\"")+mode+"\"")).storyEarlyFinish==mode);
        for(auto mode:{"delivered","always"})assert(!refused(withKeys(cases,std::string("\"story_last_case\":\"")+mode+"\"")));
        for(auto mode:{"remove","keep"})assert(!refused(withKeys(cases,std::string("\"story_delivered_cargo\":\"")+mode+"\"")));
-       for(auto key:{"story_finish","story_take_cases","story_last_case","story_delivered_cargo"}){
+       for(auto key:{"story_finish","story_take_cases","story_last_case","story_delivered_cargo","story_early_finish"}){
          for(auto value:{"true","1","\"\"","\"bogus\""})assert(refused(withKeys(cases,std::string("\"")+key+"\":"+value)));
-         assert(refused(withKeys(token,std::string("\"")+key+"\":\""+(std::string(key)=="story_finish"?"each":std::string(key)=="story_last_case"?"delivered":std::string(key)=="story_take_cases"?"keep":"remove")+"\"")));
+         assert(refused(withKeys(token,std::string("\"")+key+"\":\""+(std::string(key)=="story_early_finish"?"allow":std::string(key)=="story_finish"?"each":std::string(key)=="story_last_case"?"delivered":std::string(key)=="story_take_cases"?"keep":"remove")+"\"")));
        }}
       // Shared cutscenes (cutscenevote.h): the player's rule, the waiting limit, the window and the ready phase; group play with the notice token only.
       {auto d=mod::parseConfig(token);assert(d.cutsceneSkip=="each"&&d.cutsceneVoteSeconds==60&&d.cutsceneWindowSeconds==120&&!d.cutsceneTogether);

@@ -75,6 +75,8 @@ std::vector<Rule> build() {
     r.push_back(choice("cutscene_skip","Skipping cutscenes",G::Story,"Experimental: how the players who are in the same cutscene skip it.",
         {{"players","each player's own cutscene setting applies"},{"each","everyone skips for himself: nobody votes"},{"majority","more than half of the players in it must vote to skip; then all skip"},
          {"all","every player in it must vote to skip; then all skip"},{"host","the host decides; more than half decide when the host is not in it"}}));
+    r.push_back(choice("story_early_finish","Finish story orders early",G::Story,"Story cargo: handing in a shared story order with cases missing. Partial deliveries are always possible.",
+        {{"players","each player's own early-finish setting applies"},{"allow","as the game allows"},{"ask","only when everyone who has the order agrees (they hold F10)"},{"all","only with every case"}}));
     r.push_back(choice("together","Deliveries made together",G::Story,"Whether players near each other when they deliver an order credit each other.",
         {{"on","each gets likes from the others near"},{"off","deliveries are each player's own"}}));
     r.push_back(choice("board","Delivery board",G::Story,"Whether each player's active orders are shown to the others so they can team up.",

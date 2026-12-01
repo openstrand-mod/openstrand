@@ -8219,7 +8219,8 @@ success request cannot prevent all hand-in effects.
 
 `early` requires a validated resource-derived required-unit set and the local rows in `orders::readUnits`' format.
 It returns Yes when at least one required row is locally open and absent from the participating set, No when all
-are delivered or included, and Unknown for missing/duplicate/invalid rows or metadata. No rule calls it yet.
+are delivered or included, and Unknown for missing/duplicate/invalid rows or metadata. `earlyfinish.cpp` calls it
+(`story_early_finish`) with the local rows as the required set, friends' hand-ins as delivered and bit 1 as included.
 Unknown: whether substituting Back restores a usable page across all animation/input variants; whether each held
 input produces exactly one native gesture; and correspondence of special unit flags to all delivery modes.
 

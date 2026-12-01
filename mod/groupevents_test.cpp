@@ -19,6 +19,23 @@ int main(){
     {auto a=parse(R"({"format":1,"version":"epoch-1","events":[{"kind":"caseready","key":10,"value":2,"party":123,"stamp":44,"age":12,"own":true}]})");
      CHECK(a.read&&a.events.size()==1&&a.events[0].stamp==44&&a.events[0].own&&a.events[0].age==12);
      Event e{"caseready",10,2};e.serial=5;CHECK(body(e)==R"({"kind":"caseready","key":10,"value":2,"serial":5})");}
+    // Finishing early (earlyfinish.h): the units asked for, an answer naming the asker; anything else left out.
+    {Refusals r;Event e{"finishask",10,7};CHECK(r.log(e,400)&&!r.log(e,400)&&!r.log(e,409));CHECK(!r.log(e,200)&&r.log(e,409));}
+    {auto a=parse(R"({"format":1,"version":"e-1","events":[{"kind":"finishask","key":10,"value":1800000000123,"party":5,"stamp":4,"age":3,"name":"Ann","data":[0,63]},
+        {"kind":"finishvote","key":10,"value":9,"party":6,"stamp":5,"own":true,"data":[4503599627370496]},{"kind":"finishask","key":10,"value":0,"party":7,"stamp":6},
+        {"kind":"finishask","key":10,"value":9,"party":5,"data":[64]},{"kind":"finishask","key":10,"value":9,"party":5,"data":[1,1]},{"kind":"finishask","key":10,"value":9,"party":5},
+        {"kind":"finishask","key":10,"value":9,"data":[1]},{"kind":"finishvote","key":10,"value":9,"party":6,"data":[1,2]},{"kind":"finishvote","key":0,"value":9,"party":6,"data":[1]}]})");
+     CHECK(a.read&&a.events.size()==3);
+     if(a.events.size()==3){CHECK(a.events[0].name=="Ann"&&a.events[0].value==1800000000123LL&&a.events[0].data==(std::vector<double>{0,63})&&a.events[0].age==3);
+         CHECK(a.events[1].own&&a.events[1].data[0]==4503599627370496.0&&a.events[2].value==0);}
+     Event e{"finishvote",10,9,0,{},{4503599627370496.0}};e.serial=3;CHECK(body(e)==R"({"kind":"finishvote","key":10,"value":9,"serial":3,"data":[4503599627370496]})");}
+    for(int status:{400,403}){unsigned posted=0;std::mutex lock;
+     Courier c([](const std::string&){return Result{200,R"({"format":1,"version":"old-1","events":[]})"};},
+         [&](const std::string&){std::lock_guard<std::mutex> g(lock);++posted;return Result{status,{}};},[](const std::string&){});
+     c.send({Event{"finishask",10,2},Event{"finishvote",10,2},Event{"caseready",10,1}});
+     std::this_thread::sleep_for(std::chrono::milliseconds(150));auto reads=c.reads();
+     CHECK(std::any_of(reads.begin(),reads.end(),[](auto& a){return a.finishRefused;})==(status==400));
+     std::lock_guard<std::mutex> g(lock);CHECK(posted==(status==400?2u:3u));}   // the order announcements are not held back with it
     auto a=parse(R"({"format":1,"on":true,"version":"e-4","full":false,"wait_ms":2000,"events":[
         {"kind":"mule","key":4503599627370495,"value":0},{"kind":"camp","key":7,"value":100},{"kind":"tank","key":1,"value":0},{"kind":"gazer","key":"x","value":1}]})");
     CHECK(a.read&&a.on&&!a.full&&a.version=="e-4"&&a.waitMs==2000&&a.events.size()==2);
