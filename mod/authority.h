@@ -10,7 +10,7 @@
 // Who takes a member: only the game whose Sam is the new nearest claims it (the epoch one up) and starts saying it; the
 // others adopt the claim when they hear it. A game that only thinks another Sam is nearer waits for that game's claim,
 // so a member always has exactly the authority every game last heard. A trap option `sync=authority` turns it on (the
-// default `owner`: trapsteer.h's owner says every member).
+// default for a games=all walking kind; `sync=owner` keeps trapsteer.h's owner saying every member).
 //
 // A Sam is not only the nearest: a player expects the Sam that hit a member to be fought (threat: a decaying score per
 // player, spread over every game as the hit is broadcast, the tables may disagree for a moment and still converge, as

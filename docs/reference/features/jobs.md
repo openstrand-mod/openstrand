@@ -689,9 +689,9 @@ Status: Experimental; live record in [VERIFICATION.md](../../VERIFICATION.md#job
 asleep copy that is moved slides in its standing pose, without a walking animation.
 
 Enemy AI chases only its own game's porter (`research/multi-sam-targeting.md`), so with the owner's place alone every
-other game's copy of a member chases its own Sam and fights the steering. With the trap option `sync` `authority`
-(`games` `all`, the walking kinds: soldiers, MULEs, Demens; default `owner`, the section above) each member has its own
-authority, and only that game's copy thinks (`mod/authority.h`):
+other game's copy of a member chases its own Sam and fights the steering. With `games` `all`, a walking kind (soldiers,
+MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's place (the section above). Under
+`sync=authority` each member has its own authority, and only that game's copy thinks (`mod/authority.h`):
 
 - **Who:** the game of the Sam the member engages: the nearest live Sam to the member's authoritative place. Another
   Sam takes over once it is within 80 m of the member, more than 8 m nearer than the authority's Sam, and has been for

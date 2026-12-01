@@ -161,7 +161,7 @@ A trap therefore says which games make it (`games`; a trap cleared or given back
 | | `host`: the game of the convoy's starter; `player` with `player`: the named player's game | Now (live 2026-11-26/27) | S |
 | | `nearest`: the member nearest the place | Missing: refused as not built | S |
 | | `rival`: every other runner's game (race, hostile mode) | Missing: refused as not built | M (the same remote dispatch, gated by the job's hostile actions) |
-| `owner`, `sync` | members stand at the same places in every game: `owner` (`trigger` or `host`) says where they are and the other copies follow; with `sync=authority` the game of the Sam a member engages owns it (walking kinds) | Now (live 2026-11-27; [jobs.md](../reference/features/jobs.md#trap-members-in-the-same-place)); passes the server only under its rule `enemies` | L |
+| `owner`, `sync` | members stand at the same places in every game: `owner` (`trigger` or `host`) says where they are and the other copies follow; with `sync=authority` the game of the Sam a member engages owns it (walking kinds; the default with `games` `all` and a walking kind, `sync=owner` keeps the owner's place) | Now (live 2026-11-27; [jobs.md](../reference/features/jobs.md#trap-members-in-the-same-place)); passes the server only under its rule `enemies` | L |
 | shared life | one boss life for the convoy | Now: `TrapLife`, every copy falls to the lowest life seen (live 2026-11-26/27); the story-boss sharing is separate and reads only replays (C7, `storyboss::readLocal`) | L |
 | Markers | the trap's places as HUD markers in Strandbox | Now (the nearest 16 places) | S |
 
@@ -438,7 +438,7 @@ build that does not know an option refuses the document (an unknown key is refus
 | `wave` | `{"count": 2..100, "every": 1..3600}` | none (`every` 30) |
 | `respawn` | `{"seconds": 1..3600, "times": 1..1000}` | none |
 | `games`, `player`, `range` | `trigger`, `all`, `host`, `player`, `nearest`, `rival` (the last two are not built); the name with `player`; 10..5000 m | `trigger`, none, 300 |
-| `owner`, `sync` | with `games` `all`: `trigger` or `host`; `owner` or `authority` | `trigger`, `owner` |
+| `owner`, `sync` | with `games` `all`: `trigger` or `host`; `owner` or `authority` | `trigger`, none (with `games` `all` and a walking kind: `authority`, else `owner`) |
 | `style`, `preload` | `instant`, `native`; `job`, `trigger`, `off` (neither is built) | the kind's, `job` |
 
 New trigger condition in format 3: `{"cleared": trigger id}` (every group of that trigger's spawn actions gone). The
