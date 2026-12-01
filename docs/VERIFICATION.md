@@ -643,6 +643,10 @@ taken after the event and the partner's body made 6 to 7 s later; with both, the
 handler (90,117 times on one copy in about 12 minutes), one exit with it and one with a made body were clean. Unknown: the
 exact race, why the tester hit it, and a frame of the room's scenes with the guard on.
 
+**Boss-trap jobs, 2026-12-01.** The `bosstraps` property of `test_jobs_world.py` fails now and then, with no fight at the trap or
+none for the first player: 4 of 12 runs of v0.2.3 and 5 of 12 of this version, on one idle machine, with the same two
+messages. Cause not found; not checked in the game.
+
 **Photo Mode, 2026-12-01.** Opening it removed the other players' bodies (the porter is unreadable in its menu); they stay
 (fake-world test `death_photo_group`). Not run in the game.
 
