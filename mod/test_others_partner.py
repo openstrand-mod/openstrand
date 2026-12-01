@@ -294,7 +294,8 @@ def partner_event(library):
             for _ in range(120):a.tick()
             oracle(body()==retired,('churn during event',body(),retired))
             a.lib.mod_test_set_event(0)
-            for _ in range(70):a.tick()
+            for _ in range(70):
+                a.tick();oracle(a.status()['double']['entity']==0,('the stand-in shown before play settled',a.status()['double']))
             oracle(body()==retired,('remade before settle',body(),retired))
             # A one-tick event between scenes restarts the whole play settle, even though there is no body now.
             a.lib.mod_test_set_event(1);a.tick();a.lib.mod_test_set_event(0)
@@ -303,7 +304,8 @@ def partner_event(library):
             for _ in range(120):a.tick()
             oracle(body()==retired,('remade while loading',body(),retired))
             a.place(a.position)
-            for _ in range(99):a.tick()
+            for _ in range(99):
+                a.tick();oracle(a.status()['double']['entity']==0,('the stand-in shown after a brief event',a.status()['double']))
             oracle(body()==retired,('brief event failed to restart settle',body(),retired))
             a.tick();remade=body()
             oracle(remade['entity'] and remade['made']==2 and remade['removed']==1 and remade['boots'],('not remade after 100 ticks',remade))
