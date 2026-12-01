@@ -1000,7 +1000,8 @@ namespace mod_runtime {
                 const auto chain=mg::read(*sampler,sampler->base,w.actor);
                 if(!chain.agree()||!chain.ai||!*chain.ai||!chain.aiVtable||*chain.aiVtable!=sampler->base+mg::AiVtable){++engageStat.skipped;e.ai=0;return;}
                 e.ai=*chain.ai;
-                me::Options o;o.sees=engageOn&&aware!="calm"&&target!="none"&&!am.world;   // a world MULE perceives natively: only hits, hand-overs and the lab noticeo.alert=aware=="alert";e.sight.options(o);
+                me::Options o;o.sees=engageOn&&aware!="calm"&&target!="none"&&!am.world;   // a world MULE perceives natively: only hits, hand-overs and the lab notice
+                o.alert=aware=="alert";e.sight.options(o);
                 auto tell=[&](const char* what){note(("MULEENGAGE "+am.tag+": "+what+"\n").c_str());};
                 const double threat=trapAuth.threatOf(*mk,self,now);
                 // A hand-over (leashGroups woke it): fight on when its old authority fought or the claim came by a hit of this Sam;

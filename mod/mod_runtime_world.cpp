@@ -205,6 +205,11 @@ namespace mod_runtime {
             auto& info=worldInfo[pk.key];auto& w=worldWalkers[pk.key];
             if(w.actor!=m.address){const bool was=w.actor!=0;w=Walker{};w.actor=m.address;if(was)info.ai=0;}
             info.actor=m.address;info.id=m.id;info.uuid=m.uuid;info.enemyKey=mod::enemies::key(m.uuid);info.group=pk.group;info.at=m.position;info.metres=pk.metres;info.seenAt=now;
+#ifdef MOD_FAKE_NETWORK
+            info.body=true;   // the fake world's actors have no memory to read
+#else
+            info.body=wm::canRun(mod::multitarget::actorEntity(*sampler,m.address));
+#endif
             trapAuth.track(pk.key,0,now,pk.group,au::WorldFirstM);
             if(pk.remote&&trapAuth.of(pk.key)==0){   // another game's MULE said near this porter: its authority is taken as heard, its place goes to the mirror
                 trapAuth.heard(pk.key,pk.player,pk.epoch,now);trapMirror.member(pk.key,trapAuth.of(pk.key));
@@ -214,12 +219,12 @@ namespace mod_runtime {
             worldHeard.forget(pk.key);
             std::optional<au::Vec3> place=m.position;   // this game's own copy, when its authority is silent or nobody's
             if(!trapAuth.mine(pk.key,config.playerId)){if(const auto at=trapMirror.where(pk.key,now))place=at->at;}
-            const auto why=trapAuth.decide(pk.key,place,sams,config.playerId,now);
+            const auto why=info.body?trapAuth.decide(pk.key,place,sams,config.playerId,now):au::Why::None;   // no body here: followed, never claimed
             if(why!=au::Why::None){++worldStat.claims;
                 note(("WORLDMULE "+hexKey(pk.key)+" "+uuidText(m.uuid)+": this game takes it ("+au::name(why)+", epoch "+std::to_string(trapAuth.find(pk.key)->epoch)+authorityScores(pk.key,sams,now)+")\n").c_str());}
             trapMirror.member(pk.key,trapAuth.of(pk.key));
             const auto* e=trapAuth.find(pk.key);
-            if(e&&e->player==config.playerId){ts::Member s;s.key=au::withEpoch(pk.key,e->epoch);s.at=m.position;s.flags=ts::Alive;mine.push_back(s);}
+            if(e&&e->player==config.playerId&&info.body){ts::Member s;s.key=au::withEpoch(pk.key,e->epoch);s.at=m.position;s.flags=ts::Alive;mine.push_back(s);}
             authorityAi(pk.key,m.address,w,true,"WORLDMULE "+hexKey(pk.key)+" "+uuidText(m.uuid),now);}
         // What stopped being followed: slept copies woken (when their actor is in this look), the rest dropped.
         std::vector<mod::worldmules::Kept> kept;

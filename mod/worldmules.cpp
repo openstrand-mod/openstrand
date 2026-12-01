@@ -72,6 +72,13 @@ std::vector<Pick> select(const std::vector<enemies::Mule>& mules,const std::opti
 #endif
     return out;
 }
+bool canRun(uint64_t entity){
+#ifndef MUTANT_WORLDMULES_CLAIM_BODILESS
+    return entity!=0;
+#else
+    (void)entity;return true;   // the mutant: a copy without a body is claimed and said as well
+#endif
+}
 Release release(const std::vector<Kept>& kept,const std::set<uint64_t>& tracked,const std::vector<enemies::Mule>& look,bool readable,bool all){
     Release r;
     for(const auto& k:kept){

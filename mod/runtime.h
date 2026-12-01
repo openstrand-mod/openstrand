@@ -874,7 +874,7 @@ struct Runtime final:ds::Transport {
     // through an actor a look has not seen in WorldFreshMs: the world frees them). eachAuthMember gives both sources, the trap's
     // members and these, to the code that is the same for both (the sleep and wake, the animation bindings, the hits, the
     // engagement, the puppets' placing).
-    struct WorldInfo {uint64_t actor=0,enemyKey=0,group=0,seenAt=0,ai=0;uint32_t id=0;std::array<uint8_t,16> uuid{};std::array<double,3> at{};double metres=0;};
+    struct WorldInfo {uint64_t actor=0,enemyKey=0,group=0,seenAt=0,ai=0;uint32_t id=0;std::array<uint8_t,16> uuid{};std::array<double,3> at{};double metres=0;bool body=false;};   // body: this game has a realized body (an entity) for it: only then it claims or says it
     mod::worldmules::Remote worldHeard;mod::worldmules::Presence nearSams;   // worldHeard: the poses of MULEs not followed yet; nearSams: the players near, with a grace
     bool puppetViewKnown=false;std::optional<mod::groupmules::View> puppetView;bool puppetWantCamera=false;   // the camera of this tick, for a puppet's slide or snap
     std::map<uint64_t,Walker> worldWalkers;std::map<uint64_t,WorldInfo> worldInfo;

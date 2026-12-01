@@ -50,6 +50,9 @@ struct Heard {uint64_t key=0,player=0;uint8_t epoch=0;Vec3 at{};uint64_t heardAt
 // the copy is put at that place. A MULE both near here and said near is a plain pick.
 std::vector<Pick> select(const std::vector<enemies::Mule>&,const std::optional<Vec3>& porter,const std::set<uint64_t>& tracked,bool on,const std::optional<double>& otherM,
                          const std::vector<Heard>& remote={},uint64_t self=0);
+// A member may be claimed, run awake and said only by a game that has a realized body for it (the actor's entity): a MULE followed for its
+// authority's place, whose own copy here is unrealized, is tracked but never claimed.
+bool canRun(uint64_t entity);
 // The poses heard of world MULEs this game does not track yet: the last of each key for HeardMs, at most HeardMax (the oldest go).
 constexpr uint64_t HeardMs=5000;constexpr size_t HeardMax=64;
 class Remote {

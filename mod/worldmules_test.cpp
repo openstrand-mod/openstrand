@@ -221,4 +221,6 @@ void remote(){
     ms[0].rides=false;ms[0].state=4;ms[0].flags=uint32_t(en::Fainted)<<19;r.clear();r.note(worldKey(uuidOf(5)),2,3,{40,0,0},1000);
     CHECK(select(ms,porter,{},true,near,r.fresh(1100),1).size()==1);                  // down here: left alone
 }
-int main(){presence();remote();keys();selecting();releasing();camp();alone();if(failures)return 1;std::puts("world MULEs: their keys, the MULEs a game follows, what it wakes when it stops, three games running a camp's MULEs one each");}
+// A copy with no realized body here is followed for its authority's place but never claimed or said.
+void bodies(){CHECK(!mod::worldmules::canRun(0)&&mod::worldmules::canRun(0x1234500));}
+int main(){bodies();presence();remote();keys();selecting();releasing();camp();alone();if(failures)return 1;std::puts("world MULEs: their keys, the MULEs a game follows, what it wakes when it stops, three games running a camp's MULEs one each");}

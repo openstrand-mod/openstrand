@@ -1533,7 +1533,7 @@ test: authority-test
 # The world's camp MULEs under the authority and puppets scheme (worldmules.h): keys, which MULEs a game follows, what it
 # wakes when it stops, three games running a camp's MULEs one each; on Windows (WSL interop) the same test as an exe.
 WORLDMULES_SRC = worldmules_test.cpp worldmules.cpp authority.cpp trapsteer.cpp enemyanim.cpp enemies.cpp discovery.cpp ../core/core.cpp
-WORLDMULES_MUTANTS = WORLDMULES_REMOTE_SELF WORLDMULES_HEARD_FOREVER WORLDMULES_LEFT_STAYS WORLDMULES_NO_GRACE WORLDMULES_NO_OTHER_KEEP WORLDMULES_ALONE WORLDMULES_NO_BODY WORLDMULES_RIDERS WORLDMULES_NO_KEEP WORLDMULES_NO_CAP WORLDMULES_RELEASE_TRACKED WORLDMULES_FORGET_SLEPT WORLDMULES_WAKE_ANY
+WORLDMULES_MUTANTS = WORLDMULES_REMOTE_SELF WORLDMULES_HEARD_FOREVER WORLDMULES_LEFT_STAYS WORLDMULES_NO_GRACE WORLDMULES_NO_OTHER_KEEP WORLDMULES_ALONE WORLDMULES_NO_BODY WORLDMULES_RIDERS WORLDMULES_NO_KEEP WORLDMULES_NO_CAP WORLDMULES_RELEASE_TRACKED WORLDMULES_FORGET_SLEPT WORLDMULES_WAKE_ANY WORLDMULES_CLAIM_BODILESS
 build/worldmules-test: $(WORLDMULES_SRC) worldmules.h trapsteer.h authority.h enemies.h enemyanim.h ../core/broadcast.h | build
 	$(CXX) $(FLAGS) $(WORLDMULES_SRC) -o $@
 worldmules-test: build/worldmules-test

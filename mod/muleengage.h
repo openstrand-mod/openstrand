@@ -74,7 +74,8 @@ struct Stimulus {double rate=0;bool instant=false,heard=false,seen=false;};   //
 Stimulus stimulus(const Input&);
 class Sight {
 public:
-    explicit Sight(Options o={}):o_(o){}
+    Sight():o_(){}   // not explicit: Engage{} lists it
+    explicit Sight(Options o):o_(o){}
     // One step at `now`: Noticed once when the suspicion reaches 1.0 (or at a hit, or the alert option); Lost once when
     // noticed and neither seen nor heard beyond LoseM for LoseAfterMs.
     Event step(const Input&,uint64_t now);
