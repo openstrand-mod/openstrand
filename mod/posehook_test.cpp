@@ -5,10 +5,12 @@
 #define POSEHOOK_TEST 1
 #endif
 #include "posehook.h"
+#include "wrapguard.h"
 #include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <set>
+#include <chrono>
 #include <string>
 #include <thread>
 #include <vector>
@@ -140,6 +142,83 @@ void originalsTests(){
     Originals::setPublishTrace(false);
 #endif
 }
+// Slots are freed only after the handler is back and QuiesceMs have passed; a freed slot is a tombstone a lookup goes past.
+void reapTests(){
+    Originals o;
+    CHECK(o.put(0x1000,0x2000,0x3000));o.retire(0x1000,5000);
+    CHECK(o.find(0x1000).fn==0x3000&&o.find(0x1000).entity==0);               // retired: known, not given to the callback
+    CHECK(o.reap(5000)==0&&o.reap(5000+Originals::QuiesceMs-1)==0&&o.used()==1);   // not before the quiet time (the wrap may still be running)
+    CHECK(o.find(0x1000).fn==0x3000);
+    CHECK(o.reap(5000+Originals::QuiesceMs)==1&&o.used()==0&&o.find(0x1000).fn==0);
+    // attached again before its time: it stays
+    CHECK(o.put(0x1000,0x2000,0x3000));o.retire(0x1000,100);CHECK(o.put(0x1000,0x2100,0x3000));
+    CHECK(o.reap(100+Originals::QuiesceMs)==0&&o.find(0x1000).entity==0x2100);
+    // a clock that wraps
+    Originals w;CHECK(w.put(0x2000,1,2));w.retire(0x2000,0xfffffff0u);CHECK(w.reap(0xfffffff0u+Originals::QuiesceMs-1)==0&&w.reap(0xfffffff0u+Originals::QuiesceMs)==1);
+    // a chain of three that start at one slot: the middle one goes, the others are still found, a new one takes its place
+    uint64_t a=0x10000,b=a+0x10,c=b+0x10,d=c+0x10;
+    // objects whose lookups start at the same slot
+    std::vector<uint64_t> same;for(uint64_t x=0x10000;same.size()<4;x+=0x10)if(Originals::startOf(x)==Originals::startOf(0x10000))same.push_back(x);
+    a=same[0];b=same[1];c=same[2];d=same[3];
+    Originals t;CHECK(t.put(a,1,11)&&t.put(b,2,12)&&t.put(c,3,13));
+    t.retire(b,0);CHECK(t.reap(Originals::QuiesceMs)==1);
+    CHECK(t.find(a).fn==11&&t.find(c).fn==13&&t.find(b).fn==0);              // past the tombstone
+    CHECK(t.put(d,4,14)&&t.find(d).fn==14&&t.find(c).fn==13&&t.used()==3);
+    CHECK(t.put(c,5,15)&&t.find(c).fn==15&&t.used()==3);                     // an object already in the chain is found, not added again
+    t.retire(c,10);t.retire(d,10);t.retire(a,10);CHECK(t.reap(10+Originals::QuiesceMs)==3&&t.used()==0&&t.find(a).fn==0);
+    // 10000 attach/detach cycles of fresh objects in a table of 4096: it never fills
+    Originals fresh;uint32_t now=1000;size_t refused=0;
+    for(uint64_t i=0;i<10000;++i){const uint64_t obj=0x7ff000000000ull+i*0x230;
+        if(!fresh.put(obj,0x100000+i,0x200000+i))++refused;
+        fresh.retire(obj,now);now+=500;fresh.reap(now);
+        if(i%3==0)CHECK(fresh.find(obj).fn!=0||refused);}
+    CHECK(refused==0&&fresh.used()<=Originals::QuiesceMs/500+2);
+    // many at once, all gone, again and again
+    Originals bulk;now=1;
+    for(int round=0;round<4;++round){
+        for(uint64_t i=0;i<3000;++i)CHECK(bulk.put(0x40000000+uint64_t(round)*0x100000+i*0x40,1,2));
+        for(uint64_t i=0;i<3000;++i)bulk.retire(0x40000000+uint64_t(round)*0x100000+i*0x40,now);
+        now+=Originals::QuiesceMs;CHECK(bulk.reap(now)==3000&&bulk.used()==0);}
+}
+// The pending-detach list: asked again until done; an entity not proven to be the wrapped one is only forgotten.
+void retryTests(){
+    Attachment a;a.entity=0x5000;a.actor=0x6000;a.vtable=0x7000;
+    CHECK(alive(a,0x5000,0x7000));
+    CHECK(!alive(a,0x5008,0x7000)&&!alive(a,0,0x7000)&&!alive(a,0x5000,0x7001)&&!alive(a,0x5000,0));   // the actor owns another entity now; freed memory
+    Attachment noActor=a;noActor.actor=0;CHECK(!alive(noActor,0x5000,0x7000));
+    Attachment noVt=a;noVt.vtable=0;CHECK(!alive(noVt,0x5000,0));
+    // busy twice, then restored
+    std::vector<Attachment> left{a};int tries=0,aliveCalls=0,forgotten=0;
+    auto proven=[&](const Attachment&){return true;};
+    auto detach=[&](const Attachment&,bool al){if(al)++aliveCalls;else ++forgotten;return ++tries>=3;};
+    CHECK(retry(left,proven,detach)==0&&left.size()==1);
+    CHECK(retry(left,proven,detach)==0&&left.size()==1);
+    CHECK(retry(left,proven,detach)==1&&left.empty()&&aliveCalls==3&&forgotten==0);
+    CHECK(retry(left,proven,detach)==0);
+    // an entity that is no longer the wrapped one: forgotten, never touched as alive
+    Attachment gone=a;left={gone};aliveCalls=forgotten=0;
+    auto dead=[&](const Attachment& x){return alive(x,0x9999,0x7000);};
+    auto forget=[&](const Attachment&,bool al){if(al)++aliveCalls;else ++forgotten;return true;};
+    CHECK(retry(left,dead,forget)==1&&left.empty()&&aliveCalls==0&&forgotten==1);
+    // two attachments, one busy: only the busy one stays
+    Attachment b2=a;b2.entity=0x5100;left={a,b2};
+    auto onlyA=[&](const Attachment& x,bool){return x.entity==0x5000;};
+    CHECK(retry(left,proven,onlyA)==1&&left.size()==1&&left[0].entity==0x5100);
+}
+// The wrap counter: an unload waits for the wraps that are running.
+void guardTests(){
+    using namespace mod::wrapguard;
+    CHECK(inFlight()==0&&drained(0));
+    {Scope s;CHECK(inFlight()==1&&!drained(5));}
+    CHECK(inFlight()==0&&drained(0));
+    std::atomic<bool> in{false},leave{false};
+    std::thread w([&]{Scope s;in=true;while(!leave.load())std::this_thread::yield();});
+    while(!in.load())std::this_thread::yield();
+    CHECK(!drained(20));                                      // a worker is inside: not drained
+    std::thread rel([&]{std::this_thread::sleep_for(std::chrono::milliseconds(30));leave=true;});
+    CHECK(drained(2000));                                     // it leaves: the wait ends
+    rel.join();w.join();CHECK(inFlight()==0);
+}
 void concurrencyTest(){
     Originals o;constexpr size_t K=64;
     std::atomic<bool> start{false},stop{false};std::atomic<int> bad{0};
@@ -170,7 +249,7 @@ void concurrencyTest(){
 }
 }
 int main(){
-    findTests();handlersTests();originalsTests();concurrencyTest();
+    findTests();handlersTests();originalsTests();reapTests();retryTests();guardTests();concurrencyTest();
     if(failures){std::fprintf(stderr,"posehook test: %d failure(s)\n",failures);return 1;}
     std::puts("posehook: all checks passed");return 0;
 }

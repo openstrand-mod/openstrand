@@ -476,7 +476,7 @@ namespace mod_runtime {
         if(!sampler||!animatorVtable||!b.actor)return false;
         return ea::stillBound(*sampler,ea::Bound{b.actor,b.entity,b.manager,b.aimBody,b.weapon},mod::multitarget::actorEntity(*sampler,b.actor),animAimBody(b.actor),
             ea::Parts{animatorVtable,sampler->base+0x3dba588});}
-    void Runtime::animDrop(){poseDrop(false);animMine.clear();animPuppets.clear();animHeard.clear();animShots.clear();mod::animmsg::watch({});
+    void Runtime::animDrop(){poseDrop();animMine.clear();animPuppets.clear();animHeard.clear();animShots.clear();mod::animmsg::watch({});
         // The hits, conditions and what was heard of who can be fought belong to the world's copies as well. A new sender starts at a
         // new seq: a receiver still remembers the old ones for a minute.
         hitSend=mod::enemyhit::Sender(uint16_t(mod::nowMs()));hitRecv=mod::enemyhit::Receiver();hitSpeak=mod::enemyhit::Speaker();hitConds=mod::enemyhit::Conditions();
@@ -764,8 +764,9 @@ namespace mod_runtime {
     mod::enemypose::Board& poseBoard(){static mod::enemypose::Board b;return b;}
     void poseApply(uint64_t entity,void* joints,uint32_t room){   // the game's animation workers (posehook.h)
         mod::btprobe::applyPose(entity,joints,room);   // the lab's probe (btprobe.h): a table lookup that finds nothing unless a lab command watches this entity
-        thread_local mod::enemypose::Snapshot s;
-        if(poseBoard().lookup(entity,s)!=mod::enemypose::Board::Find::Yes||s.joints>room)return;
+        thread_local mod::enemypose::Snapshot s;thread_local uint32_t have=0;   // one copy per worker, taken again only when the board's slot was published anew
+        if(s.entity!=entity)have=0;
+        if(poseBoard().lookup(entity,s,&have)!=mod::enemypose::Board::Find::Yes||s.joints>room)return;
         mod::enemypose::applyTo(static_cast<uint8_t*>(joints),s.joints,s);}
     }
     const Runtime::PoseShape* Runtime::poseShape(uint64_t e){
@@ -809,31 +810,82 @@ namespace mod_runtime {
             mod::enemypose::Pose p;p.key=mk;p.layout=shape->layout;p.joints=shape->joints;p.hipsJoint=shape->hips;p.t=uint32_t(now);p.q.resize(shape->joints);
             for(size_t j=0;j<p.q.size();++j)std::memcpy(p.q[j].data(),&rec[12*j],16);
             std::memcpy(p.hips.data(),&rec[12*size_t(shape->hips)+4],12);
-            poseEnc.offer(p,now);}
+            poseEnc.offer(p,now);poseEncKeys.insert(mk);}
         size_t n=0;pl.poses=poseEnc.build(mod::enemyact::poseRoom(pl),now,&n);
         if(!pl.poses.empty()){++poseSaid;poseEntriesSaid+=n;}}
-    void Runtime::poseDrop(bool alive){
-        for(const auto& [mk,e]:poseAttached){poseBoard().clear(e);if(sampler)mod::posehook::detach(sampler->base,e,alive);}
-        poseAttached.clear();posePlay.clear();poseShapes.clear();poseHeardLayout.clear();}
+    bool Runtime::restoreHooks(std::string& why){
+        bool ok=true;auto fail=[&](const std::string& w){ok=false;if(why.empty())why=w;};
+        poseDrop();   // each wrapped entity proven first; one that is not the wrapped one is forgotten, not touched
+        for(int i=0;i<200&&!poseLeft.empty();++i){poseRetry(mod::nowMs());if(!poseLeft.empty())std::this_thread::sleep_for(std::chrono::milliseconds(1));}   // a worker holds an entity's lock for the length of a dispatch
+        if(!poseLeft.empty())fail("an entity's pose handlers are still wrapped (a worker holds its lock)");
+        mod::posehook::callback(nullptr);
+        std::string w;
+        if(!mod::mulehit::uninstall(w))fail("hit wraps: "+w);
+        if(sampler){mod::animmsg::watch({});w.clear();if(!mod::animmsg::uninstall(sampler->base,w))fail("animation message wraps: "+w);
+            const auto e=mod::btprobe::uninstallPause(sampler->base);if(!e.empty())fail("knowledge wrap: "+e);}
+        if(!mod::wrapguard::drained(200))fail("a wrapped call is still running in this module");
+        return ok;}
+    bool Runtime::poseProven(const mod::posehook::Attachment& a){
+        if(!sampler||!a.actor||!a.entity)return false;
+        uint64_t vt=0;if(!sampler->read(a.entity,&vt,8))vt=0;
+        return mod::posehook::alive(a,mod::multitarget::actorEntity(*sampler,a.actor),vt);}
+    uint64_t Runtime::poseActorOf(uint64_t key){
+        if(const auto p=animPuppets.find(key);p!=animPuppets.end())return p->second.actor;
+        if(const auto m=animMine.find(key);m!=animMine.end())return m->second.b.actor;
+        if(const auto w=wbtInfo.find(key);w!=wbtInfo.end())return w->second.actor;
+        return 0;}
+    void Runtime::poseLetGo(const mod::posehook::Attachment& a,uint64_t now){
+        poseBoard().clear(a.entity);
+        if(!sampler)return;
+        if(!mod::posehook::detach(sampler->base,a.entity,poseProven(a),uint32_t(now)))poseLeft.push_back(a);}   // its lock was held: tried again
+    void Runtime::poseRetry(uint64_t now){
+        if(!sampler)return;
+        if(!poseLeft.empty())mod::posehook::retry(poseLeft,[this](const mod::posehook::Attachment& a){return poseProven(a);},
+            [this,now](const mod::posehook::Attachment& a,bool al){return mod::posehook::detach(sampler->base,a.entity,al,uint32_t(now));});
+        mod::posehook::tick(uint32_t(now));}   // slots whose handlers are back for long enough are freed
+    void Runtime::poseDrop(){
+        const uint64_t now=mod::nowMs();
+        for(const auto& [mk,a]:poseAttached)poseLetGo(a,now);
+        poseAttached.clear();posePlay.clear();poseShapes.clear();poseHeardLayout.clear();poseEnc=mod::enemypose::Encoder();poseRetry(now);}
+    // What the pose maps hold is the current members' only: a member that is gone (killed, released, another world) leaves no
+    // encoder state to spend the payload on, no heard pose and no layout.
+    void Runtime::poseForget(const std::map<uint64_t,uint64_t>& mines,const std::map<uint64_t,uint64_t>& puppets){
+        for(auto it=poseHeardLayout.begin();it!=poseHeardLayout.end();){if(puppets.count(it->first)||mines.count(it->first))++it;else{posePlay.forget(it->first);it=poseHeardLayout.erase(it);}}
+        std::vector<uint64_t> stale;
+        for(const auto& k:poseEncKeys)if(!mines.count(k))stale.push_back(k);
+        for(uint64_t k:stale){poseEnc.forget(k);poseEncKeys.erase(k);}}
     void Runtime::poseTick(uint64_t now){
-        (void)now;
         const auto puppets=poseEntities(false),mines=poseEntities(true);
         for(auto it=poseAttached.begin();it!=poseAttached.end();){auto p=puppets.find(it->first);
-            if(poseOn&&p!=puppets.end()&&p->second==it->second){++it;continue;}
-            poseBoard().clear(it->second);mod::posehook::detach(sampler->base,it->second,p!=puppets.end()||mines.count(it->first));
-            it=poseAttached.erase(it);}
+            if(poseOn&&p!=puppets.end()&&p->second==it->second.entity){++it;continue;}
+            poseLetGo(it->second,now);it=poseAttached.erase(it);}
+        poseRetry(now);
         for(const auto& [mk,e]:mines)posePlay.forget(mk);   // this game's again: what was heard is over
+        poseForget(mines,puppets);
         if(!poseOn)return;
         if(!poseTold)mod::posehook::callback(&poseApply);
         for(const auto& [mk,entity]:puppets){if(!entity)continue;
             std::string why;const size_t n=mod::posehook::attach(sampler->base,entity,why);   // each tick: handlers come and go
             if(n){if(!poseTold){poseTold=true;note(("ENEMYPOSE stream: "+std::to_string(n)+" pose handler(s) of a puppet wrapped\n").c_str());}
-                poseAttached[mk]=entity;}
+                auto& at=poseAttached[mk];
+                if(at.entity!=entity){at=mod::posehook::Attachment{};at.entity=entity;at.actor=poseActorOf(mk);uint64_t vt=0;if(sampler->read(entity,&vt,8))at.vtable=vt;}}
             else if(why!=poseWhy&&why!="Windows only"){poseWhy=why;note(("ENEMYPOSE stream: a puppet's pose is left to its records: "+why+"\n").c_str());}}}
     void Runtime::poseFrame(uint64_t now){
         if(poseAttached.empty())return;
+        // Written through entities the tick bound: nothing while neither the tick nor the gazers' look has seen them lately.
+        if(!mod::enemyanim::fresh(now,animTickedAt)&&!mod::enemyanim::fresh(now,wbtTickedAt)){for(const auto& [mk,at]:poseAttached)poseBoard().clear(at.entity);return;}
         std::vector<mod::enemypose::Quat> q;mod::enemypose::Vec3f hips{};float weight=0;std::vector<bool> known;uint8_t hipsJoint=0;
-        for(const auto& [mk,e]:poseAttached){
+        // The board holds BoardSlots poses: the nearest puppets first, the ones beyond its room are taken off it before the rest publish.
+        std::vector<std::pair<double,uint64_t>> order;
+        {const auto anchor=anchorNow();
+         for(const auto& [mk,at]:poseAttached){double d=1e18;
+            if(anchor.pose.available)if(const auto h=animHeard.find(mk);h!=animHeard.end())
+                d=std::sqrt(std::pow(h->second.s.at[0]-anchor.pose.position[0],2)+std::pow(h->second.s.at[1]-anchor.pose.position[1],2)+std::pow(h->second.s.at[2]-anchor.pose.position[2],2));
+            order.emplace_back(std::isfinite(d)?d:1e18,mk);}
+         std::sort(order.begin(),order.end());
+         for(size_t i=mod::enemypose::BoardSlots;i<order.size();++i)poseBoard().clear(poseAttached[order[i].second].entity);
+         if(order.size()>mod::enemypose::BoardSlots)order.resize(mod::enemypose::BoardSlots);}
+        for(const auto& [dist,mk]:order){const uint64_t e=poseAttached[mk].entity;(void)dist;
             const auto* shape=poseShape(e);auto l=poseHeardLayout.find(mk);
             if(!shape||l==poseHeardLayout.end()||l->second!=shape->layout||!posePlay.sample(mk,now,q,hips,weight,&known,&hipsJoint)||q.size()!=shape->joints||weight<=0){
                 if(shape&&l!=poseHeardLayout.end()&&l->second!=shape->layout)++poseMismatch;
@@ -858,7 +910,7 @@ namespace mod_runtime {
         if(!btProbeBound){
             try{bp::Native n=bp::native(*sampler);
                 n.poseAttach=[this](uint64_t e,std::string& why){mod::posehook::callback(&poseApply);return mod::posehook::attach(sampler->base,e,why);};
-                n.poseDetach=[this](uint64_t e,bool alive){if(sampler)mod::posehook::detach(sampler->base,e,alive);};
+                n.poseDetach=[this](uint64_t e,bool alive){if(sampler)mod::posehook::detach(sampler->base,e,alive,uint32_t(mod::nowMs()));};
                 n.catcherActor=[this](uint32_t id,uint8_t type){return sampler?mod::bossapi::catcherActor(*sampler,id,type):uint64_t(0);};
                 btProbe.bind(n);btProbeBound=true;}
             catch(const std::exception& e){note((std::string("BTPROBE refused: ")+e.what()+"\n").c_str());return;}}
@@ -874,7 +926,7 @@ namespace mod_runtime {
     // A member this game stops following: its entity is live (the caller checked), so the pose handlers get their originals back.
     void Runtime::poseRelease(uint64_t key){
         auto it=poseAttached.find(key);if(it==poseAttached.end())return;
-        poseBoard().clear(it->second);if(sampler)mod::posehook::detach(sampler->base,it->second,true);poseAttached.erase(it);}
+        poseLetGo(it->second,mod::nowMs());poseAttached.erase(it);}
     // ---- A MULE that notices a Sam (muleengage.h) ----------------------------------------------------------------------------
     mod::muleengage::State Runtime::engageRead(Engage& e,uint64_t actor){
         namespace me=mod::muleengage;namespace sr=mod::spawnreg;
@@ -1136,7 +1188,8 @@ namespace mod_runtime {
     void Runtime::enemyAnimFrame(){
         namespace ea=mod::enemyanim;
         if(sampler&&!wbtPuppetEntity.empty())wbtFrame(mod::nowMs());   // the world gazers' puppets: placed every frame
-        if((animMine.empty()&&animPuppets.empty())||!sampler)return;
+        if(!sampler)return;
+        if(animMine.empty()&&animPuppets.empty()){if(!poseAttached.empty())poseFrame(mod::nowMs());return;}   // only world gazers: their final poses still go out
         const uint64_t now=mod::nowMs();
         // Everything below writes through pointers the tick bound: nothing while the tick has not seen them lately (a
         // world that went), and each binding is read again below before it is used.

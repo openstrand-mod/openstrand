@@ -1,4 +1,5 @@
 #include "mulehit.h"
+#include "wrapguard.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -261,6 +262,7 @@ std::string describe(const Captured& c){
 #ifndef _WIN32
 bool install(uint64_t,std::string& why){why="Windows only";return false;}
 bool installed(){return false;}
+bool uninstall(std::string&){return true;}
 bool watchSet(const std::vector<std::pair<uint64_t,Role>>& v){return gate().watch.set(v);}
 void allow(uint64_t,uint32_t){}
 bool replay(uint64_t,uint64_t,uint64_t,uint64_t,const MuleHit&,int,std::string& why){why="Windows only";return false;}
@@ -278,15 +280,18 @@ bool safe(uint64_t at,void* out,size_t n){SIZE_T got=0;return at>=0x10000&&at<0x
 uint64_t entityOfDamage(uint64_t d){uint64_t e=0;return plain(d+DamageEntity,&e,8)?e:0;}
 uint64_t entityOfMode(uint64_t self,uint64_t at){uint64_t w=0,e=0;if(!plain(self+WeaponOwner,&w,8)||w!=self-at||!plain(w+DamageEntity,&e,8))return 0;return e;}
 uint32_t porter(){return porterId(image_);}
-void wrapBuild(uint64_t d,uint64_t p,uint64_t i,uint8_t* r){origBuild(d,p,i,r);gate().built(entityOfDamage(d),r,porter(),GetTickCount());}
-uint8_t wrapReject(uint64_t d,const uint8_t* r){const uint8_t o=origReject(d,r);return gate().reject(entityOfDamage(d),r,o,porter(),GetTickCount());}
+void wrapBuild(uint64_t d,uint64_t p,uint64_t i,uint8_t* r){const wrapguard::Scope inside;origBuild(d,p,i,r);gate().built(entityOfDamage(d),r,porter(),GetTickCount());}
+uint8_t wrapReject(uint64_t d,const uint8_t* r){const wrapguard::Scope inside;const uint8_t o=origReject(d,r);return gate().reject(entityOfDamage(d),r,o,porter(),GetTickCount());}
 void wrapCloseEvent(uint64_t self,const uint32_t* hash,uint8_t a,uint8_t b){
+    const wrapguard::Scope inside;
     uint32_t h=0;if(plain(reinterpret_cast<uint64_t>(hash),&h,4)&&h==SwingEvent&&gate().silence(entityOfMode(self,CloseModeAt))){gate().stats.swings.fetch_add(1,std::memory_order_relaxed);return;}
     origClose(self,hash,a,b);}
 void wrapCloseUpdate(uint64_t self){
+    const wrapguard::Scope inside;
     if(gate().silence(entityOfMode(self,CloseModeAt))){auto* latch=reinterpret_cast<volatile uint8_t*>(self+ModeLatch);if(*latch){*latch=0;gate().stats.swings.fetch_add(1,std::memory_order_relaxed);}}
     origUpdate(self);}
 void wrapThrowEvent(uint64_t self,const uint32_t* hash,uint8_t a,uint8_t b){
+    const wrapguard::Scope inside;
     uint32_t h=0;if(plain(reinterpret_cast<uint64_t>(hash),&h,4)&&h==SwingEvent&&gate().silence(entityOfMode(self,ThrowModeAt))){gate().stats.swings.fetch_add(1,std::memory_order_relaxed);return;}
     origThrow(self,hash,a,b);}
 bool swap(uint64_t vtable,uint32_t offset,uint64_t fn,std::string& why){
@@ -295,6 +300,22 @@ bool swap(uint64_t vtable,uint32_t offset,uint64_t fn,std::string& why){
     slot->store(fn,std::memory_order_release);VirtualProtect(slot,8,old,&back);return true;}
 }
 bool installed(){return installed_;}
+bool uninstall(std::string& why){
+    if(!installed_)return true;
+    struct Put {uint32_t vtable,offset;uint64_t wrap,fn;};
+    const Put puts[]={{DamageVtable,SlotBuild,reinterpret_cast<uint64_t>(&wrapBuild),FnBuild},{DamageVtable,SlotReject,reinterpret_cast<uint64_t>(&wrapReject),FnReject},
+        {CloseVtable,SlotCloseUpdate,reinterpret_cast<uint64_t>(&wrapCloseUpdate),FnCloseUpdate},{CloseVtable,SlotCloseEvent,reinterpret_cast<uint64_t>(&wrapCloseEvent),FnCloseEvent},
+        {ThrowVtable,SlotThrowEvent,reinterpret_cast<uint64_t>(&wrapThrowEvent),FnThrowEvent}};
+    bool all=true;
+    for(const auto& p:puts){auto* slot=reinterpret_cast<std::atomic<uint64_t>*>(image_+p.vtable+p.offset);
+        const uint64_t now=slot->load(std::memory_order_acquire);
+        if(now==image_+p.fn)continue;                           // already the original
+        if(now!=p.wrap){all=false;why="a slot holds another function than this module's wrap";continue;}   // someone else's: left alone
+        DWORD old=0,back=0;if(!VirtualProtect(slot,8,PAGE_READWRITE,&old)){all=false;why="VirtualProtect refused";continue;}
+        slot->store(image_+p.fn,std::memory_order_release);VirtualProtect(slot,8,old,&back);}
+    gate().watch.set({});
+    if(all)installed_=false;
+    return all;}
 uint32_t porterId(uint64_t base){uint32_t id=0xffffffffu;if(!safe(base+PorterIdGlobal,&id,4))return 0xffffffffu;return id;}
 bool install(uint64_t base,std::string& why){
     if(installed_)return true;

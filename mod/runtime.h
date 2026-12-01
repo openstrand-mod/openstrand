@@ -183,6 +183,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "animmsg.h"
 #include "enemypose.h"
 #include "posehook.h"
+#include "wrapguard.h"
 #include "lpredirect.h"
 #include "perception_hooks.h"
 #include "bosstrap.h"
@@ -741,9 +742,19 @@ struct Runtime final:ds::Transport {
     std::map<uint64_t,PoseShape> poseShapes;   // by skeleton (cleared with the world)
     const PoseShape* poseShape(uint64_t entity);
     mod::enemypose::Encoder poseEnc;mod::enemypose::Player posePlay;std::map<uint64_t,uint32_t> poseHeardLayout;
-    std::map<uint64_t,uint64_t> poseAttached;   // member -> its puppet entity whose handlers are wrapped here
+    std::map<uint64_t,mod::posehook::Attachment> poseAttached;   // member -> its puppet entity (and the actor and class that prove it) whose handlers are wrapped here
+    std::set<uint64_t> poseEncKeys;                               // members the encoder holds a pose of
+    std::vector<mod::posehook::Attachment> poseLeft;             // detaches that did not finish (a worker held the entity's lock): asked again each tick
+    bool poseProven(const mod::posehook::Attachment&);           // the entity is still the one wrapped: its actor owns it and it reads as the same class
+    uint64_t poseActorOf(uint64_t key);                          // the actor a member's puppet entity belongs to (0: unknown)
+    void poseLetGo(const mod::posehook::Attachment&,uint64_t now);
+    void poseRetry(uint64_t now);
+    void poseForget(const std::map<uint64_t,uint64_t>& mines,const std::map<uint64_t,uint64_t>& puppets);   // the pose maps keep only current members
     bool poseOn=true,poseTold=false;uint64_t poseSaid=0,poseEntriesSaid=0,poseHeardN=0,poseShownN=0,poseRefused=0,poseMismatch=0;std::string poseWhy;
-    void poseDrop(bool alive);                  // every wrap undone (alive: the entities are still there)
+    void poseDrop();                            // every wrap undone (each entity is proven to be the wrapped one first; one that is not is only forgotten)
+    // Game thread (reload, shutdown): every wrap and vtable slot of the pose, hit, animation-message and knowledge hooks put back and the workers drained.
+    // False and why when something is left (the module must then stay loaded).
+    bool restoreHooks(std::string& why);
     void poseHear(uint64_t from,const std::vector<uint8_t>&,uint64_t now);
     void poseSay(mod::enemyact::Payload&,uint64_t now);
     void poseTick(uint64_t now);                // wraps on this game's puppets, off the rest

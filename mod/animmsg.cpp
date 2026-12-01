@@ -1,4 +1,5 @@
 #include "animmsg.h"
+#include "wrapguard.h"
 #include <atomic>
 #include <cstring>
 #include <map>
@@ -29,13 +30,30 @@ StateFn origState=nullptr;MsgFn origMsg=nullptr;NodeFn origNode=nullptr;bool ins
 void record(uint64_t m,const Event& e){
     std::lock_guard<std::mutex> g(lock_);if(!watched_.count(m))return;
     auto& v=events_[m];if(v.size()>=EventsMax)v.erase(v.begin());v.push_back(e);++recorded_;}
-void wrapState(uint64_t m,int32_t state){if(state!=-1){Event e;e.kind=Kind::State;e.id=uint32_t(state);record(m,e);}origState(m,state);}
-uint64_t wrapMsg(uint64_t m,uint32_t id,uint8_t queued){Event e;e.kind=Kind::Message;e.id=id;e.queued=queued?1:0;record(m,e);return origMsg(m,id,queued);}
+void wrapState(uint64_t m,int32_t state){const wrapguard::Scope inside;if(state!=-1){Event e;e.kind=Kind::State;e.id=uint32_t(state);record(m,e);}origState(m,state);}
+uint64_t wrapMsg(uint64_t m,uint32_t id,uint8_t queued){const wrapguard::Scope inside;Event e;e.kind=Kind::Message;e.id=id;e.queued=queued?1:0;record(m,e);return origMsg(m,id,queued);}
 uint64_t wrapNode(uint64_t m,uint32_t id,uint32_t node,uint8_t queued){
+    const wrapguard::Scope inside;
     if(id!=0xffffffffu&&uint16_t(node)!=0xffff){Event e;e.kind=Kind::NodeMessage;e.id=id;e.node=uint16_t(node);e.queued=queued?1:0;record(m,e);}
     return origNode(m,id,node,queued);}
 }
 bool installed(){return installed_;}
+bool uninstall(uint64_t base,std::string& why){
+#ifndef _WIN32
+    (void)base;why="Windows only";return false;
+#else
+    if(!installed_)return true;
+    auto* slots=reinterpret_cast<uint64_t*>(base+0x3d09910);
+    const struct {size_t at;uint64_t wrap,fn;} puts[]={{15,reinterpret_cast<uint64_t>(&wrapState),base+0x23999c0},{26,reinterpret_cast<uint64_t>(&wrapMsg),base+0x2399cb0},{27,reinterpret_cast<uint64_t>(&wrapNode),base+0x2399cf0}};
+    for(const auto& p:puts)if(slots[p.at]!=p.wrap&&slots[p.at]!=p.fn){why="a slot of the animation manager's vtable holds another function than this module's wrap";return false;}
+    DWORD old=0;void* page=&slots[15];const size_t span=sizeof(uint64_t)*13;
+    if(!VirtualProtect(page,span,PAGE_READWRITE,&old)){why="VirtualProtect refused";return false;}
+    for(const auto& p:puts)slots[p.at]=p.fn;
+    DWORD back=0;VirtualProtect(page,span,old,&back);
+    installed_=false;{std::lock_guard<std::mutex> g(lock_);watched_.clear();events_.clear();}
+    return true;
+#endif
+}
 bool install(uint64_t base,std::string& why){
 #ifndef _WIN32
     (void)base;why="Windows only";return false;

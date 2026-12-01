@@ -69,16 +69,22 @@ template<class Read> std::vector<Handler> handlers(uint64_t entity,uint16_t id,c
     return {};
 }
 // object -> its original function and its entity. Written by one thread, read by every animation worker without a lock.
-// A slot is never reused for another object while any reader could hold it: an object stays until clear(), and one
-// attached again gets its slot back.
+// A slot is never reused for another object while any reader could hold it: an object stays until its handler is back in the
+// engine's list and QuiesceMs have passed (a worker that read the wrapped handler a moment before is long gone), then its slot
+// becomes a tombstone (a lookup goes past it; a new object may take it) and, when the slot after it is empty, empty again.
+// One attached again before that gets its slot back.
 class Originals {
 public:
-    static constexpr size_t Size=1024;
+    static constexpr size_t Size=4096;
+    static constexpr uint32_t QuiesceMs=2000;
     struct Found {uint64_t fn=0,entity=0;};
     bool put(uint64_t object,uint64_t entity,uint64_t fn);   // false: full
     void off(uint64_t object);                               // no longer given to the callback; its original stays known
+    void retire(uint64_t object,uint32_t nowMs);             // off, and the slot may be freed QuiesceMs from now (the handler is restored, or its entity is gone)
+    size_t reap(uint32_t nowMs);                             // frees the retired slots whose time has come; how many
     Found find(uint64_t object) const;                       // fn 0: unknown; entity 0: known, not attached
     size_t used() const;
+    static size_t startOf(uint64_t object);                  // the slot a lookup starts at
 #ifdef POSEHOOK_TEST
     // Test-only hooks for the deterministic publish-order check and the raw-slot reader (never in the game build).
     struct Raw {uint64_t object=0,fn=0,entity=0;};
@@ -90,7 +96,34 @@ public:
 private:
     struct Slot {std::atomic<uint64_t> object{0},fn{0},entity{0};};
     std::array<Slot,Size> s_{};
+    std::array<uint32_t,Size> retiredAt_{};std::array<bool,Size> retired_{};   // the writer's own
 };
+// What is known of an attached entity, to prove it is still the same object later: the entity, the actor that owns it and
+// the entity's vtable (its first word) when the handlers were wrapped.
+struct Attachment {uint64_t entity=0,actor=0,vtable=0;};
+// The entity may be touched only when the actor still owns exactly this entity and the entity still reads as the same class;
+// anything else (it was freed, another body took its place) is gone: only the table forgets it.
+inline bool alive(const Attachment& a,uint64_t actorEntityNow,uint64_t vtableNow){
+#ifdef MUTANT_POSEHOOK_TRUST_KEY
+    (void)actorEntityNow;(void)vtableNow;return a.entity!=0;   // the mutant: a member key that is still there is taken for the entity
+#else
+    return a.entity&&a.actor&&a.vtable&&actorEntityNow==a.entity&&vtableNow==a.vtable;
+#endif
+}
+// Attachments whose wraps could not be taken out yet (the entity's lock was held by a worker): tried again each tick until
+// they are restored or the entity is no longer the one wrapped. proven(a): see alive(). detach(a,alive): true when it is done
+// (restored, or forgotten when not alive).
+template<class Proven,class Detach> size_t retry(std::vector<Attachment>& left,Proven proven,Detach detach){
+    size_t done=0;
+    for(auto it=left.begin();it!=left.end();){
+        const bool ok=detach(*it,proven(*it));
+#ifdef MUTANT_POSEHOOK_FORGET_BUSY
+        (void)ok;it=left.erase(it);++done;   // the mutant: a detach that failed is forgotten
+#else
+        if(ok){it=left.erase(it);++done;}else ++it;
+#endif
+    }
+    return done;}
 // entity, its pose's joints (0x30 bytes each), how many the block holds. On the game's animation workers.
 using Callback=void(*)(uint64_t entity,void* joints,uint32_t room);
 void callback(Callback);
@@ -99,7 +132,12 @@ Stats& stats();
 // Windows, game thread: swap (or check again: call it each tick, handlers come and go) the entity's pose handlers. The
 // number of its handlers that are wrapped now, 0 when there are none, the list does not read, or its lock is held.
 size_t attach(uint64_t imageBase,uint64_t entity,std::string& why);
-// The originals back (an entity that is gone: pass alive=false, only the table forgets it).
-void detach(uint64_t imageBase,uint64_t entity,bool alive);
+// The originals back (an entity that is gone or not proven to be the wrapped one: pass alive=false, only the table forgets it).
+// True when it is done; false when the entity's lock was held: its wraps stay, no longer given to the callback, and the caller
+// asks again (the table keeps their originals until it is done).
+bool detach(uint64_t imageBase,uint64_t entity,bool alive,uint32_t nowMs);
+// Frees the table's retired slots (each tick).
+void tick(uint32_t nowMs);
+size_t originalsUsed();
 std::vector<uint64_t> attached();
 }

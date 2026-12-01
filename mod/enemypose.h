@@ -33,7 +33,7 @@ using Quat=std::array<float,4>;   // x, y, z, w; unit
 using Vec3f=std::array<float,3>;
 constexpr uint64_t KeyMax=(uint64_t(1)<<52)-1;
 constexpr size_t OffsetWindow=40;
-constexpr size_t JointsMax=256,BoardSlots=32,EntryHead=23;
+constexpr size_t JointsMax=256,BoardSlots=64,EntryHead=23;
 constexpr float HipsMax=16;   // metres
 constexpr float DeltaDeg=0.6f;
 constexpr uint64_t FullMs=400;
@@ -142,12 +142,16 @@ public:
     enum class Find { No, Yes, Busy };
     Board();
     // Writer only. Stores the snapshot under `entity` (nonzero; its slot, or a free one): false when all slots are taken or
-    // the snapshot is not valid for the board (joints 1..JointsMax).
+    // the snapshot is not valid for the board (joints 1..JointsMax). A lookup starts at a slot of the entity's own (a hash) and
+    // goes on to the next until it finds the entity or an unused slot, so a slot once used is never unused again: one whose
+    // entity was cleared keeps it and holds no snapshot (0 joints) until another entity takes it over.
     bool publish(uint64_t entity,const Snapshot&);
     void clear(uint64_t entity);   // writer only
     // Any thread, wait free: Yes with the snapshot, No when the entity has none, Busy when a writer kept the slot for
     // the few retries (the caller keeps what it had).
-    Find lookup(uint64_t entity,Snapshot&) const;
+    // have (optional): the publication `out` already holds a copy of (what an earlier lookup stored there); when the slot is
+    // still at it nothing is copied. Set to the publication of the copy made. 0: none. Reset it when `out` is another entity's.
+    Find lookup(uint64_t entity,Snapshot&,uint32_t* have=nullptr) const;
     bool find(uint64_t entity,Snapshot& out) const {return lookup(entity,out)==Find::Yes;}
 private:
     static constexpr size_t Words=2+1+1+8+3+JointsMax*4;   // entity, meta, weight, mask, hips, quats

@@ -9,7 +9,10 @@
 #include "enemypose.h"
 #include "enemyhit.h"
 #include "enemies.h"
+#include <atomic>
+#include <cstdlib>
 #include <map>
+#include <new>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -20,6 +23,10 @@
 #include <stdexcept>
 #include <thread>
 using namespace mod::enemypose;
+std::atomic<long> heapCalls{0};std::atomic<bool> heapCounting{false};
+void* operator new(std::size_t n){if(heapCounting.load(std::memory_order_relaxed))++heapCalls;if(void* p=std::malloc(n?n:1))return p;throw std::bad_alloc();}
+void operator delete(void* p) noexcept{std::free(p);}
+void operator delete(void* p,std::size_t) noexcept{std::free(p);}
 namespace {
 int failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"enemypose oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
@@ -532,6 +539,39 @@ void board(){
         CHECK(torn.load()==0);CHECK(reads.load()>1000);
     }
 }
+// The board's slots hold the entities of the supported crowd, a lookup walks a chain from the entity's own slot, and a copy
+// that is current is not taken again.
+void boardPlaces(){
+    static_assert(BoardSlots>=64,"the supported puppets fit");
+    Board b;Snapshot s,out;Fill::make(s,1,40);
+    std::map<uint64_t,bool> live;uint64_t rng=12345;auto next=[&]{rng=rng*6364136223846793005ULL+1442695040888963407ULL;return rng>>33;};
+    size_t refused=0;
+    for(int step=0;step<6000;++step){
+        const uint64_t e=0x7ff0000000ull+(next()%200)*0x230;
+        if(next()%3==0){b.clear(e);live[e]=false;}
+        else{Fill::make(s,uint32_t(step),40);if(b.publish(e,s))live[e]=true;else{++refused;}}
+        if(step%97==0)for(const auto& [k,v]:live)CHECK(b.find(k,out)==v&&(!v||out.entity==k));}
+    for(const auto& [k,v]:live)CHECK(b.find(k,out)==v);
+    CHECK(refused>0);   // 200 entities do not fit 64 slots: the writer is told
+    // 64 at once all fit and are found
+    Board c;Fill::make(s,7,40);
+    for(uint64_t k=0;k<BoardSlots;++k)CHECK(c.publish(0x1000+k*0x230,s));
+    for(uint64_t k=0;k<BoardSlots;++k)CHECK(c.find(0x1000+k*0x230,out));
+    CHECK(!c.publish(0x900000,s));
+    c.clear(0x1000+5*0x230);CHECK(c.publish(0x900000,s)&&c.find(0x900000,out)&&!c.find(0x1000+5*0x230,out));
+    for(uint64_t k=0;k<BoardSlots;++k)if(k!=5)CHECK(c.find(0x1000+k*0x230,out));
+}
+void boardCached(){
+    Board b;Snapshot s,out;uint32_t have=0;Fill::make(s,1,77);
+    CHECK(b.publish(5,s));CHECK(b.lookup(5,out,&have)==Board::Find::Yes&&out.weight==1&&have!=0);
+    out.weight=99;                                                    // marks the copy: a second lookup of the same publication leaves it alone
+    CHECK(b.lookup(5,out,&have)==Board::Find::Yes&&out.weight==99);
+    Fill::make(s,2,77);CHECK(b.publish(5,s));
+    CHECK(b.lookup(5,out,&have)==Board::Find::Yes&&out.weight==2&&consistent(out));   // published anew: copied again
+    b.clear(5);CHECK(b.lookup(5,out,&have)==Board::Find::No);
+    Fill::make(s,3,77);CHECK(b.publish(5,s));CHECK(b.lookup(5,out,&have)==Board::Find::Yes&&out.weight==3);
+    uint32_t other=0;Snapshot o2;CHECK(b.lookup(5,o2,&other)==Board::Find::Yes&&o2.weight==3&&other==have);   // another reader has its own copy and count
+}
 
 // ---- applying a snapshot
 std::vector<uint8_t> joints(size_t n,const Quat& q){
@@ -627,9 +667,22 @@ void container(){
     std::vector<uint8_t> old=bytes;
     CHECK(old[1]==SectionHits||old[1]==SectionAnim);
 }
+void applyAllocates(){
+    const size_t N=77;Snapshot s;s.joints=N;s.hipsJoint=2;s.hips={1,2,3};s.weight=0.5f;
+    for(unsigned j=0;j<N;++j)s.set(j,axisAngle(0,0,1,30));
+    auto v=joints(N,axisAngle(0,0,1,5));
+    CHECK(applyTo(v.data(),N,s));   // warm
+    heapCalls=0;heapCounting=true;
+    for(int i=0;i<2000;++i)applyTo(v.data(),N,s);
+    heapCounting=false;
+    CHECK(heapCalls.load()==0);
+    Board b;Snapshot out;uint32_t have=0;b.publish(9,s);b.lookup(9,out,&have);   // a worker's repeated lookup of an unchanged slot: nothing from the heap either
+    heapCalls=0;heapCounting=true;for(int i=0;i<2000;++i)b.lookup(9,out,&have);heapCounting=false;
+    CHECK(heapCalls.load()==0);
+}
 }
 int main(){
-    codec();wire();fuzz();encoder();player();network();board();apply();container();
+    codec();wire();fuzz();encoder();player();network();board();boardPlaces();boardCached();apply();applyAllocates();container();
     if(failures){std::fprintf(stderr,"enemypose test: %d failure(s)\n",failures);return 1;}
     std::puts("enemypose: all checks passed");return 0;
 }

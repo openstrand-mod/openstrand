@@ -28,6 +28,8 @@ std::vector<Event> decode(const std::vector<uint8_t>&);
 // Windows: wrap the three vtable slots once (false and why when the build differs); idempotent.
 bool install(uint64_t imageBase,std::string& why);
 bool installed();
+// Puts the three slots back (game thread; the caller then waits for wrapguard::drained). False and why when a slot holds another function.
+bool uninstall(uint64_t imageBase,std::string& why);
 // The managers whose calls are recorded (the authority copies'); others pass through untouched.
 void watch(const std::set<uint64_t>& managers);
 // The events recorded for a manager since the last take (at most EventsMax, the newest kept).

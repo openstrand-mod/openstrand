@@ -518,6 +518,7 @@ int mod_reload_stop() {
     try {
         r.running=false;if(r.ticker.joinable())r.ticker.join();if(r.worker.joinable())r.worker.join();
         r.releaseReloadWorld();
+        {std::string why;if(!r.restoreHooks(why)){error="reload refused: "+why;try{r.note((error+"\n").c_str());}catch(...){}return 0;}}   // a wrap that cannot be taken out keeps this module loaded
 #ifdef MOD_FAKE_NETWORK
         reloadRemaining=unsigned(r.fakePieces.size()+r.fakeCases.size()+r.fakeOrphaned+
             (r.otherBodies?r.otherBodies->size():0)+(r.crowdBodies?r.crowdBodies->size():0));

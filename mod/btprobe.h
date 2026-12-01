@@ -176,6 +176,7 @@ private:
 SkipSet& knowledgeSkips();
 uint64_t knowledgeSkipped();
 std::string installPause(uint64_t base);   // "" or why (pins first); idempotent
+std::string uninstallPause(uint64_t base); // the slot back to the game's function (game thread; the caller then waits for wrapguard::drained); "" or why
 
 // ---- What the probe calls (the game's own functions on Windows; fakes in the test) ----
 struct Native {

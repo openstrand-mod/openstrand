@@ -160,6 +160,9 @@ Gate& gate();
 // Checks the pins, then swaps the five slots once (false and why on a mismatch); idempotent.
 bool install(uint64_t imageBase,std::string& why);
 bool installed();
+// Puts the five slots back to the game's functions (game thread; the caller then waits for wrapguard::drained). False and why when
+// a slot holds something that is not this module's wrap (it is left as it is): the module must then stay loaded.
+bool uninstall(std::string& why);
 // The entities to watch (game thread, each tick).
 bool watchSet(const std::vector<std::pair<uint64_t,Role>>&);
 // Own writes on a puppet pass the rejection for ms from now.

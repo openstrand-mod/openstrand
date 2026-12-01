@@ -6,6 +6,7 @@
 #include "multitarget.h"
 #include "mstate.h"
 #include "posehook.h"
+#include "wrapguard.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -401,6 +402,7 @@ using KnowledgeFn=void(*)(uint64_t,float,uint64_t);
 KnowledgeFn origKnowledge=nullptr;bool pauseInstalled=false;
 // [dis 0x29a84c0] void f(K, float dt, longlong* p3): returns nothing; skipped whole for the K of a paused gazer.
 void wrapKnowledge(uint64_t k,float dt,uint64_t p3){
+    const wrapguard::Scope inside;
 #ifndef MUTANT_BTPROBE_ALL_SKIP
     if(knowledgeSkips().has(k)){skipped_.fetch_add(1,std::memory_order_relaxed);return;}
 #else
@@ -419,6 +421,16 @@ std::string installPause(uint64_t base){
     slot->store(reinterpret_cast<uint64_t>(&wrapKnowledge),std::memory_order_release);VirtualProtect(slot,8,old,&back);
     pauseInstalled=true;return {};
 }
+std::string uninstallPause(uint64_t base){
+    if(!pauseInstalled)return {};
+    auto* slot=reinterpret_cast<std::atomic<uint64_t>*>(base+KnowledgeVtable+SlotKnowledgeUpdate);
+    const uint64_t now=slot->load(std::memory_order_acquire);
+    if(now!=reinterpret_cast<uint64_t>(&wrapKnowledge)&&now!=base+FnKnowledgeUpdate)return "the knowledge slot holds another function than this module's wrap";
+    if(now!=base+FnKnowledgeUpdate){DWORD old=0,back=0;
+        if(!VirtualProtect(slot,8,PAGE_READWRITE,&old))return "VirtualProtect refused";
+        slot->store(base+FnKnowledgeUpdate,std::memory_order_release);VirtualProtect(slot,8,old,&back);}
+    knowledgeSkips().set({});pauseInstalled=false;return {};
+}
 Native native(discovery::Sampler& sm){
     Native n;const uint64_t B=sm.base;
     n.setEntity=[B](uint64_t e,const bossapi::Transform* t){reinterpret_cast<void(*)(uint64_t,const bossapi::Transform*)>(B+FnEntityPlace)(e,t);};
@@ -434,6 +446,7 @@ Native native(discovery::Sampler& sm){
 }
 #else
 std::string installPause(uint64_t){return "Windows only";}
+std::string uninstallPause(uint64_t){return {};}
 Native native(discovery::Sampler&){throw std::runtime_error("btprobe needs Windows");}
 #endif
 

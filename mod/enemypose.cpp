@@ -408,14 +408,17 @@ float unbits(uint32_t u){float f;std::memcpy(&f,&u,4);return f;}
 constexpr int Retries=4;
 }
 Board::Board(){for(auto& s:slot_)for(auto& w:s.w)w.store(0,std::memory_order_relaxed);}
+namespace {size_t startOf(uint64_t e){return size_t((e>>4)*0x9e3779b97f4a7c15ULL>>52)%BoardSlots;}}
 bool Board::publish(uint64_t entity,const Snapshot& in){
     if(entity==0||in.joints<1||in.joints>JointsMax)return false;
-    Slot* use=nullptr;
-    for(auto& s:slot_){
+    Slot* use=nullptr;Slot* spare=nullptr;
+    for(size_t n=0,i=startOf(entity);n<BoardSlots;++n,i=(i+1)%BoardSlots){Slot& s=slot_[i];
         uint64_t e=uint64_t(s.w[WEntity].load(std::memory_order_relaxed))|(uint64_t(s.w[WEntity+1].load(std::memory_order_relaxed))<<32);
         if(e==entity){use=&s;break;}
-        if(e==0&&!use)use=&s;
+        if(e==0){if(!spare)spare=&s;break;}                                                                 // an unused slot ends the chain
+        if(!spare&&(s.w[WMeta].load(std::memory_order_relaxed)&0xffff)==0)spare=&s;                        // one that holds no snapshot may be taken over
     }
+    if(!use)use=spare;
     if(!use)return false;
     uint32_t sq=use->seq.load(std::memory_order_relaxed);
     use->seq.store(sq+1,std::memory_order_relaxed);
@@ -435,51 +438,65 @@ bool Board::publish(uint64_t entity,const Snapshot& in){
 }
 void Board::clear(uint64_t entity){
     if(entity==0)return;
-    for(auto& s:slot_){
+    for(size_t n=0,i=startOf(entity);n<BoardSlots;++n,i=(i+1)%BoardSlots){Slot& s=slot_[i];
         uint64_t e=uint64_t(s.w[WEntity].load(std::memory_order_relaxed))|(uint64_t(s.w[WEntity+1].load(std::memory_order_relaxed))<<32);
+        if(e==0)return;
         if(e!=entity)continue;
+        if((s.w[WMeta].load(std::memory_order_relaxed)&0xffff)==0)return;   // already empty
         uint32_t sq=s.seq.load(std::memory_order_relaxed);
         s.seq.store(sq+1,std::memory_order_relaxed);
         std::atomic_thread_fence(std::memory_order_release);
-        s.w[WEntity].store(0,std::memory_order_relaxed);s.w[WEntity+1].store(0,std::memory_order_relaxed);
+        s.w[WMeta].store(0,std::memory_order_relaxed);   // the entity stays (a chain through this slot stays whole); no joints: nothing to give
         s.seq.store(sq+2,std::memory_order_release);
+        return;
     }
 }
-Board::Find Board::lookup(uint64_t entity,Snapshot& out) const {
+Board::Find Board::lookup(uint64_t entity,Snapshot& out,uint32_t* have) const {
     if(entity==0)return Find::No;
     bool busy=false;
-    for(const auto& s:slot_){
-        bool settled=false;
+    for(size_t n=0,i=startOf(entity);n<BoardSlots;++n,i=(i+1)%BoardSlots){
+        const Slot& s=slot_[i];
+        bool settled=false,end=false;
         for(int tries=0;tries<Retries&&!settled;++tries){
             uint32_t s1=s.seq.load(std::memory_order_acquire);
 #ifndef MUTANT_ENEMYPOSE_BOARD_ODD
             if(s1&1)continue;
 #endif
-            auto R=[&](size_t i){return s.w[i].load(std::memory_order_relaxed);};
+            auto R=[&](size_t k){return s.w[k].load(std::memory_order_relaxed);};
             uint64_t e=uint64_t(R(WEntity))|(uint64_t(R(WEntity+1))<<32);
             if(e!=entity){
                 std::atomic_thread_fence(std::memory_order_acquire);
-                if(s.seq.load(std::memory_order_relaxed)==s1)settled=true;
+                if(s.seq.load(std::memory_order_relaxed)==s1){settled=true;end=e==0;}
                 continue;
             }
+#ifndef MUTANT_ENEMYPOSE_CACHE_STALE
+            if(have&&*have==s1&&out.entity==entity){   // the copy `out` holds is of this very publication: nothing to copy
+                std::atomic_thread_fence(std::memory_order_acquire);
+                if(s.seq.load(std::memory_order_relaxed)!=s1)continue;
+                return Find::Yes;}
+#else
+            if(have&&*have&&out.entity==entity)return Find::Yes;   // the mutant: a copy of the entity is current whatever was published since
+#endif
             Snapshot t;
             t.entity=entity;
             uint32_t meta=R(WMeta);
             t.joints=uint16_t(meta&0xffff);t.hipsJoint=uint8_t(meta>>16);
             t.weight=unbits(R(WWeight));
-            for(size_t i=0;i<8;++i){uint32_t m=R(WMask+i);for(int b=0;b<4;++b)t.mask[i*4+b]=uint8_t(m>>(8*b));}
-            for(int i=0;i<3;++i)t.hips[i]=unbits(R(WHips+i));
-            size_t n=std::min<size_t>(t.joints,JointsMax);
-            for(size_t j=0;j<n;++j)for(int c=0;c<4;++c)t.q[j][c]=unbits(R(WQuat+j*4+c));
+            for(size_t k=0;k<8;++k){uint32_t m=R(WMask+k);for(int b=0;b<4;++b)t.mask[k*4+b]=uint8_t(m>>(8*b));}
+            for(int k=0;k<3;++k)t.hips[k]=unbits(R(WHips+k));
+            size_t cnt=std::min<size_t>(t.joints,JointsMax);
+            for(size_t j=0;j<cnt;++j)for(int c=0;c<4;++c)t.q[j][c]=unbits(R(WQuat+j*4+c));
             std::atomic_thread_fence(std::memory_order_acquire);
 #ifndef MUTANT_ENEMYPOSE_BOARD_NO_SEQ
             if(s.seq.load(std::memory_order_relaxed)!=s1)continue;
 #endif
-            if(t.joints<1||t.joints>JointsMax)continue;
-            out=t;
+            if(t.joints==0)return Find::No;   // cleared (the slot keeps its entity)
+            if(t.joints>JointsMax)continue;
+            out=t;if(have)*have=s1;
             return Find::Yes;
         }
         if(!settled)busy=true;
+        else if(end)break;   // an unused slot: the entity has none
     }
     return busy?Find::Busy:Find::No;
 }
@@ -494,7 +511,12 @@ bool applyTo(uint8_t* base,size_t count,const Snapshot& s){
     if(!(s.weight>=0&&s.weight<=1)||s.joints<1||s.hipsJoint>=s.joints||!finite3(s.hips,HipsMax))return false;
     auto rec=[&](size_t j)->float*{return reinterpret_cast<float*>(base+j*JointRecord);};
     auto load=[&](size_t j){float f[4];std::memcpy(f,base+j*JointRecord,16);return Quat{f[0],f[1],f[2],f[3]};};
-    std::vector<Quat> next(count);
+    if(count>JointsMax)return false;
+#ifdef MUTANT_ENEMYPOSE_APPLY_HEAP
+    std::vector<Quat> heap(count);Quat* next=heap.data();   // the mutant: an allocation per handler per frame
+#else
+    std::array<Quat,JointsMax> stack;Quat* next=stack.data();   // no heap on the animation workers; only the joints written are read back
+#endif
     for(size_t j=0;j<count;++j){
 #ifndef MUTANT_ENEMYPOSE_APPLY_ROOT
         if(j==0||!s.has(unsigned(j)))continue;

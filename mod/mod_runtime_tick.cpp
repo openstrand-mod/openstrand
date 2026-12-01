@@ -1242,6 +1242,7 @@ namespace mod_runtime {
     }
     Runtime::~Runtime() {
         running=false;if(ticker.joinable())ticker.join();if(worker.joinable())worker.join();
+        {std::string why;try{if(!restoreHooks(why))note(("shutdown: hooks left in place: "+why+"\n").c_str());}catch(...){}}   // the slots the game's workers call into this module go back first
         mod::cutscene::native::shutdown();
         mod::handin::native::shutdown();
         // Debug registers of the write watch cleared on every thread and its handler removed before this module goes.
