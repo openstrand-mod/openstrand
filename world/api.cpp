@@ -96,6 +96,10 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="story_finish")return value=="players"?"Story cargo: each player's own finish style applies.":
         value=="host"?"Story cargo: the story host hands in; friends can choose the host's finished save at their next start. Everyone can still finish independently.":
         value=="together"?"Story cargo: wait for players with the order at their destinations, then hand in together.":"Story cargo: each player finishes independently.";
+    if(key=="play_style"){
+        if(value=="players")return "Play style: each player's own group settings apply.";
+        auto style=value.substr(0,value.find('+'));
+        return std::string("Play style: the host's group settings apply to everyone who joins (")+(style=="together"?"Stay together":style=="own"?"Own pace":style=="everything"?"Try everything":"Story with friends")+(value==style?").":", with the host's own changes).");}
     if(key=="story_early_finish")return value=="players"?"Story cargo: each player's own early-finish setting applies.":
         value=="all"?"Story cargo: a story order is finished only with every case; partial deliveries stay possible.":
         value=="ask"?"Story cargo: finishing a story order with cases missing needs the agreement of everyone who has the order.":"Story cargo: everyone may finish a story order with cases missing, as the game allows.";

@@ -13,8 +13,8 @@ FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -stati
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
 SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
 HEADERS = theme.h theme_win.h padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h launch_win.h firewall_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h vendor/coop_discover.h vendor/coop_discover_win.h
-SRC += storysave.cpp
-HEADERS += storysave.h ../world/storysave_format.h
+SRC += storysave.cpp advice.cpp
+HEADERS += storysave.h advice.h ../world/storysave_format.h
 SRC += playthroughs.cpp playflow.cpp
 HEADERS += playthroughs.h playflow.h
 SRC += finishflow.cpp
@@ -27,7 +27,7 @@ build:
 build/version.rc: FORCE | build
 	python3 -B ../tools/versioninfo.py "$(VERSION)" openstrand.exe "OpenStrand launcher" $@
 PORTMAP_SRC = portmap.cpp
-OPTIONS_SRC = options_text.cpp owner_rules.cpp advice.cpp
+OPTIONS_SRC = options_text.cpp owner_rules.cpp
 VOICE_SRC = voice.cpp voice_client.cpp
 VOICE_HEADERS = voice.h voice_wire.h voice_client.h voice_wasapi_win.h ../vendor/g711/g711.h
 build/openstrand.exe: main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
@@ -229,12 +229,12 @@ test: options-text-test
 .PHONY: options-text-test
 
 # The recommendations (advice.h): play styles, recommended values and the consequence of every value.
-ADVICE_TEST_SRC = advice_test.cpp advice.cpp options_text.cpp $(SRC) ../world/signatures.cpp
+ADVICE_TEST_SRC = advice_test.cpp options_text.cpp $(SRC) ../world/signatures.cpp
 build/advice-test: $(ADVICE_TEST_SRC) advice.h options_text.h group_features.h $(HEADERS) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(ADVICE_TEST_SRC) -o $@
 advice-test: build/advice-test
 	./build/advice-test
-	python3 -B ../mod/mutants.py --sources "$(ADVICE_TEST_SRC)" --prefix build/mutant-advice- ADVICE_UNFINISHED ADVICE_NO_MARK ADVICE_FRESH && echo KILLED 3 launcher advice mutants
+	python3 -B ../mod/mutants.py --sources "$(ADVICE_TEST_SRC)" --prefix build/mutant-advice- ADVICE_UNFINISHED ADVICE_NO_MARK ADVICE_FRESH ADVICE_FOLLOW_ALL ADVICE_FOLLOW_OWN && echo KILLED 5 launcher advice mutants
 test: advice-test
 .PHONY: advice-test
 

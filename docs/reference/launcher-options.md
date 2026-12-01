@@ -28,14 +28,14 @@ The default of every option is the one in [configuration.md](configuration.md) a
 
 | Group | Count |
 |---|---|
-| Launcher controls with an explanation | 153 |
-| `launcher.ini` keys with an explanation | 78 |
+| Launcher controls with an explanation | 154 |
+| `launcher.ini` keys with an explanation | 80 |
 | Mod configuration keys listed | 166 |
 | Keys with a control of their own | 54 |
 | Keys the launcher writes automatically | 44 |
 | Developer, lab and research keys (never exposed) | 29 |
 | Frozen two-player link keys (not exposed) | 39 |
-| Server rules | 48 |
+| Server rules | 49 |
 
 Keys added to the launcher with this audit: 11 controls (the Group settings page: split story cargo and its two choices, the quick chat wheel, watching deliveries, story bosses together, MULEs in the same place, offering and joining fights, and the two distances for far characters). Added afterwards: 23 controls (the 19 built features that had none, the route, job board and shove keys, and the time within which players entering a cutscene vote together).
 
@@ -180,6 +180,8 @@ Opened by **Change...** on **Play**.
 | Own pace |  | Sets the group settings so that you see each other but deliver alone, and nobody waits for anybody. | next game start | me | none |
 | Try everything |  | Turns on every finished group setting, for testers. Back up your saves first. | next game start | everyone | none |
 | Use the recommended settings |  | Puts every group setting back to the recommended style. Your keys and distances stay as they are. | when clicked | me | none |
+| Everyone uses my choices | `style_for_all` | When you host a group server, everyone who joins uses your group settings for that session. Quick chat, gestures, the player list and keys stay theirs. Their saved settings are not changed. | as host | host | none |
+|  | `style_was_set` | Remembers that this launcher set the play style of your server, so that turning it off can take it back. | as host | host | none |
 | Show every setting | `show_all_settings` | Shows each group setting with what your present choice means. Off shows only the style. | now | me | none |
 | New group-play features | `new_group_features` | Turns on signals, shouts, blood rescue, cargo hand-over, lost-cargo notices, structure materials and signs in group play. | next game start | me | none |
 | Split story cargo | `share_story_cases` | Friends with the same story order under way share out its cases. A friend's hand-in waits at your destination for you to hand in. The choices below need this on. The host may have set this. | next game start | everyone in the group | none |

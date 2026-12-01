@@ -13,6 +13,7 @@
 #include <unistd.h>
 #endif
 #include "strand.h"
+#include "advice.h"
 #include "../world/collection.h"
 #include <ctime>
 #include <fstream>
@@ -207,6 +208,12 @@ void usePasses(Session& s,const Passes& p){s.signInTicket=p.ticket;s.relayToken=
 void useNoticeToken(Session& s,const Passes& p){s.noticeToken=p.noticeToken;}
 void useJobToken(Session& s,const Passes& p){s.jobToken=(s.publishJobs||s.playJobs)?p.jobToken:std::string();}
 void usePolicy(Session& s,const Policy& p){
+    // The host's play style (advice.h): a joiner's game uses it for this session; the joiner's saved choices stay. The host's own
+    // game uses the host's choices, whatever an earlier start told the server.
+#ifndef MUTANT_STRAND_PLAY_STYLE
+    if(s.group==Group::Join)
+#endif
+    {auto f=advice::follow(p.value("play_style"),advice::Set{s.choices,s.quickChat,s.newGroupFeatures});s.choices=f.choices;s.quickChat=f.quickChat;s.newGroupFeatures=f.newFeatures;}
     s.jobRulesServer=p.server;s.jobActions=p.value("job_actions");s.jobSaves=p.value("job_saves")=="on";
     s.jobFallback=p.value("job_fallback")=="on";s.jobBoard=p.value("job_board")=="on";s.jobHostile=p.value("hostile")=="on";
 #ifndef MUTANT_STRAND_TEST_MODE

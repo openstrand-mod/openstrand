@@ -94,7 +94,8 @@ int main(int argc,char** argv) {
             st::Choices given;if(argc==9){given.offerBuilds=argv[6];given.offerOld=argv[7];}
             auto j=st::join(t,st::transport(t,2000),ini,given);std::ofstream(argv[5],std::ios::binary|std::ios::trunc)<<j.ini;
             std::cout<<"fetched "<<int(j.fetched)<<"\nstart "<<j.start<<"\nkeyed "<<j.keyed<<"\naccount "<<j.target.account<<"\nmessage "<<j.message<<'\n';
-            if(j.start){if(j.keyed)st::usePasses(s,j.passes);st::useNoticeToken(s,j.passes);print(s);}
+            if(j.start){st::usePolicy(s,j.policy);if(j.keyed)st::usePasses(s,j.passes);st::useNoticeToken(s,j.passes);print(s);auto c=mod::parseConfig(launcher::config(s));
+                std::cout<<"play "<<c.shareStoryCases<<' '<<c.storyFinish<<' '<<c.storyEarlyFinish<<' '<<c.cutsceneSkip<<' '<<c.groupBosses<<' '<<c.quickChat<<'\n';}
             return 0;}
         if(mode=="--keyed-friends"&&argc==7) {   // PORT SECRET ADD|- SHOW|- KEYFILE: the friends window's change as this key, then the list
             launcher::Session me;me.name="Joiner";me.playerId=78;me.group=launcher::Group::Join;me.port=unsigned(std::stoul(argv[2]))-100;me.secret=uint32_t(std::stoul(argv[3]));

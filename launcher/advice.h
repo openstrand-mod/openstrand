@@ -41,6 +41,14 @@ std::string switchEffect(const Set& s,const std::string& key);
 std::string listLabel(const Setting&,const Value&);
 // The settings that are not what Story sets, in words: "Finishing early: As the game allows (recommended: ...)".
 std::vector<std::string> differences(const Set&);
+// ---- The host's choices for everyone who joins (the server's rule play_style). Only the settings the group must agree on travel:
+// what is a matter of each player's own game (quick chat, gestures, the player list, watching, how others look) stays theirs.
+bool shared(const std::string& key);
+constexpr size_t MaxRule=380;              // what the server takes
+std::string rule(const Set&);              // the nearest style, then +key=value for each shared setting that differs
+// `s` with a rule's shared settings. Unknown parts are skipped (a newer launcher's); anything that is not a rule changes nothing.
+Set follow(const std::string& rule,Set s);
+std::string ruleWords(const std::string& rule);   // "Stay together", "Stay together, with the host's own changes", "" for none
 // A launcher that was never started (no player number, no group choice saved) begins with the recommended style. Saved
 // choices are never changed.
 bool fresh(const std::string& ini);

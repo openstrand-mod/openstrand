@@ -444,6 +444,11 @@ static void earlyProtocol(){
     {std::string many="ask\",\"key\":10,\"value\":4,\"serial\":60,\"data\":[0";for(int i=1;i<70;++i)many+=","+std::to_string(i%64);CHECK(raw(many+"]")==400);}
     CHECK(s.w.eventSay(s.tokens[2],"{\"kind\":\"casehold\",\"key\":10,\"value\":1001}",Now).status==400);   // the longer numbers are these kinds' only
     auto p=s.w.policy();p.cargo="off";s.w.setPolicy(p);CHECK(s.say(0,asking(9,9)).status==403&&s.read(1).events.empty());p.cargo="on";
+    for(auto kv:{std::make_pair("players","Play style: each player's own group settings apply."),std::make_pair("story","Play style: the host's group settings apply to everyone who joins (Story with friends)."),
+                 std::make_pair("together+group_bosses=1","Play style: the host's group settings apply to everyone who joins (Stay together, with the host's own changes).")}){
+        setPolicy(p,std::string("play_style=")+kv.first);s.w.setPolicy(p);auto body=s.w.apiPolicy(Now);unsigned n=0;
+        for(auto& x:body.get("settings").items())if(x.get("key").string()=="play_style"){++n;CHECK(x.get("value").string()==kv.first&&x.get("text").string()==kv.second&&x.get("preset").string()=="players");}
+        CHECK(n==1);}
     for(auto value:{"players","allow","ask","all"}){setPolicy(p,std::string("story_early_finish=")+value);s.w.setPolicy(p);auto body=s.w.apiPolicy(Now);
         mod::storycases::Policy rules;rules.read(body.dump(),1000);CHECK(rules.settings(true,true,"delivered","remove",1000,"keep","each","all").earlyFinish==(std::string(value)=="players"?"all":value));
         unsigned n=0;for(auto& x:body.get("settings").items())if(x.get("key").string()=="story_early_finish"){++n;CHECK(x.get("text").string().find("Story cargo: ")==0&&x.get("preset").string()=="players");}

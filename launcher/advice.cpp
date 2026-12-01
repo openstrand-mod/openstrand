@@ -170,6 +170,64 @@ std::vector<std::string> differences(const Set& s) {
     }
     return out;
 }
+namespace {
+const std::pair<const char*,Style> RuleNames[]={{"story",Style::Story},{"together",Style::Together},{"own",Style::Own},{"everything",Style::Everything}};
+// `s` with one setting at `value` (one of its values).
+Set with(Set s,const std::string& key,const std::string& value) {
+    if(key=="quick_chat"){s.quickChat=value=="1";return s;}
+    if(key=="new_group_features"){s.newFeatures=value=="1";return s;}
+    std::string ini;
+    for(auto& kv:groupChoicesPairs(s.choices))ini=strand::iniSet(ini,"launcher",kv.first,kv.first==key?value:kv.second);
+    s.choices=groupChoicesFromIni(ini);return s;
+}
+bool styleNamed(const std::string& name,Style& out) {
+    for(auto& n:RuleNames)if(name==n.first){out=n.second;return true;}
+    return false;
+}
+}
+bool shared(const std::string& key) {
+    for(auto own:{"quick_chat","spectate","gestures","group_roster","others_death_pose","rider_pose","vehicle_push"})if(key==own)return false;
+    return setting(key)!=nullptr;
+}
+std::string rule(const Set& s) {
+    std::string best;
+    for(auto& n:RuleNames){
+        auto base=apply(n.second,s);std::string text=n.first;
+        for(auto& x:settings())if(shared(x.key)&&valueOf(s,x.key)!=valueOf(base,x.key))text+="+"+x.key+"="+valueOf(s,x.key);
+        if(best.empty()||text.size()<best.size())best=text;
+    }
+    return best;
+}
+Set follow(const std::string& text,Set s) {
+    auto at=text.find('+');Style style;
+    if(!styleNamed(text.substr(0,at),style))return s;
+    const auto base=apply(style,s);
+#ifndef MUTANT_ADVICE_FOLLOW_ALL
+    for(auto& x:settings())if(shared(x.key))s=with(s,x.key,valueOf(base,x.key));
+#else
+    s=base;
+#endif
+    while(at!=std::string::npos){
+        auto next=text.find('+',at+1);auto part=text.substr(at+1,next==std::string::npos?std::string::npos:next-at-1);
+        auto eq=part.find('=');
+        if(eq!=std::string::npos){
+            auto key=part.substr(0,eq),value=part.substr(eq+1);auto x=setting(key);
+#ifndef MUTANT_ADVICE_FOLLOW_OWN
+            if(x&&shared(key))
+#else
+            if(x)
+#endif
+                for(auto& v:x->values)if(v.value==value)s=with(s,key,value);
+        }
+        at=next;
+    }
+    return s;
+}
+std::string ruleWords(const std::string& text) {
+    auto at=text.find('+');Style style;
+    if(!styleNamed(text.substr(0,at),style))return {};
+    return std::string(advice::text(style).label)+(at==std::string::npos?"":", with the host's own changes");
+}
 bool fresh(const std::string& ini) {
 #ifndef MUTANT_ADVICE_FRESH
     return strand::iniGet(ini,"launcher","player_id").empty()&&strand::iniGet(ini,"launcher","share_story_cases").empty();

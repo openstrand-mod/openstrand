@@ -179,6 +179,14 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   players in the cutscene vote to skip; `all` needs every one of them; `host` lets the host decide (a majority decides
   when the host is not in it). A player who holds skip for 3 s always skips alone. The mod reads changes while
   playing; one lost answer keeps the last good one for up to 60 s, then `players` applies.
+- **`play_style`**: whose group settings count. `players` (default in every preset) leaves each player their own; `story`,
+  `together`, `own` or `everything` gives everyone who joins with the launcher that style for the session, and
+  `+key=value` parts (as `together+group_bosses=1`) change single settings in it. Only the settings a group must agree on
+  travel: quick chat, gestures, the player list, watching, how others look, keys and distances stay each player's. The
+  joiner's launcher reads it before it starts the game and never saves it. The launcher of a host sets it at each start
+  from **Group settings** unless **When I host, everyone who joins uses my choices** is off. The server keeps and hands
+  out the text (380 characters at most); it does not act on it. The rules `story_*` and `cutscene_skip` above are read by
+  running games and win over it.
 - **`together`**: enables co-op delivery credits and likes for nearby helpers.
 - **`test_mode`**: instructs joining launchers to enable test mode (material crates on **U**, full stamina and blood)
   for every player on the server. The policy text reads: *"Test mode: unlimited materials (U), stamina and blood for

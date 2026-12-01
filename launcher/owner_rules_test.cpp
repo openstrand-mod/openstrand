@@ -52,6 +52,7 @@ int main(int argc,char** argv) {
             if(r->least!=least||r->most!=most)SAY("'%s': the server's range is %lld to %lld, the table's %lld to %lld",key.c_str(),least,most,r->least,r->most);
         }
     }
+    if(world.find("else if(key==\"play_style\"){if(!validPlayStyle(value))")!=std::string::npos)seen.insert("play_style");   // the one rule that is text
     CHECK(seen.size()>=40);
     for(auto& r:all())if(!seen.count(r.key))SAY("'%s' is described but the server has no such rule",r.key);
     // Every rule is explained in words.
@@ -67,6 +68,9 @@ int main(int argc,char** argv) {
             std::set<std::string> values;
             for(auto& c:r.choices){CHECK(c.value[0]&&c.means[0]);CHECK(values.insert(c.value).second);CHECK(allowed(r.key,c.value));CHECK(valueWords(r.key,c.value)!=c.value);}
             CHECK(!allowed(r.key,"zz-not-a-value"));
+        } else if(r.kind==Kind::Text) {
+            CHECK(std::string(r.key)=="play_style"&&valueWords(r.key,"players").find("own")!=std::string::npos&&valueWords(r.key,"together")=="the host's: Stay together");
+            CHECK(details(r.key,"story","","friends","players").find("everything")!=std::string::npos);
         } else {
             CHECK(r.least<=r.most);CHECK(rangeText(r).find(std::to_string(r.most))!=std::string::npos);
             CHECK(allowed(r.key,std::to_string(r.least))&&allowed(r.key,std::to_string(r.most)));

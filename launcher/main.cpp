@@ -48,6 +48,8 @@ int selectedTab=0,choice=0;
 std::string yourColour="auto";
 unsigned othersDrawn=GroupOthers;   // Settings: other players drawn as full bodies
 launcher::GroupChoices groupChoices;   // the Group settings page (group_features.h)
+bool styleForAll=true,styleWasSet=false;   // as host: everyone who joins uses this launcher's group settings; whether this launcher set the server's rule
+std::string styleNote;                    // what came of it, for the status line
 bool showAll=false,showAdvanced=false;   // every setting of the Group settings page / the advanced ones of Settings
 // Playthroughs (playthroughs.h, playflow.h, ../docs/reference/launcher.md "Playthroughs on the Play page"): one save set per
 // story, exactly one active. The store is opened before anything reads or changes a save, and it recovers what a crash left half done.
@@ -117,7 +119,7 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
 enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,OthersDeath,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,BossReplays,FightHandoff,
-      RouteKey,BoardKey,HostileKey,CutsceneWindow,HandoverKey,StrandboxKey,StyleStory,StyleTogether,StyleOwn,StyleAll,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,PortFx,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
+      RouteKey,BoardKey,HostileKey,CutsceneWindow,HandoverKey,StrandboxKey,StyleStory,StyleTogether,StyleOwn,StyleAll,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
       {OthersDeath,"others_death_pose"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},{BossReplays,"group_boss_replays"},{FightHandoff,"fight_handoff"}};
@@ -352,7 +354,7 @@ void writeSettings(){
     std::string name=utf8(player),game=utf8(gameFolder);
     if(name.find_first_of("\r\n")!=std::string::npos||game.find_first_of("\r\n")!=std::string::npos)return;
     std::vector<std::pair<std::string,std::string>> pairs{{"name",name},{"game",game},{"choice",std::to_string(choice)},{"port",std::to_string(port)},{"lan",std::to_string(lan)},{"tailscale",std::to_string(tailscale)},
-        {"your_colour",yourColour},{"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"quick_chat",std::to_string(quickChat)},{"challenge",challenge},{"test_mode",std::to_string(testMode)},{"new_group_features",std::to_string(newGroupFeatures)},{"publish_jobs",std::to_string(publishJobs)},{"port_mapping",std::to_string(portMapping)},{"show_all_settings",std::to_string(showAll)},{"show_advanced",std::to_string(showAdvanced)}};
+        {"your_colour",yourColour},{"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"quick_chat",std::to_string(quickChat)},{"challenge",challenge},{"test_mode",std::to_string(testMode)},{"new_group_features",std::to_string(newGroupFeatures)},{"publish_jobs",std::to_string(publishJobs)},{"port_mapping",std::to_string(portMapping)},{"show_all_settings",std::to_string(showAll)},{"show_advanced",std::to_string(showAdvanced)},{"style_for_all",std::to_string(styleForAll)},{"style_was_set",std::to_string(styleWasSet)}};
     for(auto& kv:pf::hostPairs(hostSet))pairs.push_back(std::move(kv));
     for(auto& kv:pl::settingPairs(directorySetting))pairs.push_back(std::move(kv));
     for(auto& kv:ds::voice::settingsPairs(voiceSettings))pairs.push_back(std::move(kv));
@@ -376,12 +378,30 @@ void identity(){
 }
 // A group server as this launcher talks to it: the account the game signs in as, and this install's key for signing.
 strand::Target targetOf(const Session& s){auto t=strand::target(s,steamAccount());t.keys=&keys;return t;}
+// The host's group settings as the server's rule play_style, which a joining launcher reads before it starts the game. Never
+// in the way of the start: an older server, or a call that fails, is said and each player's own settings apply.
+void shareStyle(const Session& s,const strand::Policy& rules){
+    styleNote.clear();
+    auto now=rules.value("play_style");
+    if(now.empty()){if(styleForAll)styleNote=" The running group server is older: friends choose their own play style.";return;}
+    auto want=styleForAll?launcher::advice::rule(launcher::advice::Set{s.choices,s.quickChat,s.newGroupFeatures}):std::string("players");
+    if(!styleForAll&&!styleWasSet)return;   // a rule the owner set in another way stays
+    bool ok=now==want;std::string why;
+    if(!ok)try{
+        auto t=targetOf(s);auto send=strand::transport(t);strand::Policy fresh;owner::Action a;a.kind="policy";a.sets={"play_style="+want};
+        if(owner::available(s,keys)&&owner::connect(t,send,fresh,why)){auto done=owner::act(t,send,a);ok=done.ok;why=done.message;}
+    }catch(const std::exception& e){why=e.what();}
+    if(ok){if(styleWasSet!=styleForAll){styleWasSet=styleForAll;writeSettings();}if(styleForAll)styleNote=" Everyone who joins plays: "+launcher::advice::ruleWords(want)+".";}
+    else styleNote=" Your play style could not be set for everyone"+(why.empty()?std::string():" ("+why+")")+": friends choose their own.";
+    diagnostic.Line("play style: "+want+(ok?" set":" not set: "+why));
+}
 // The host's own game on the server his launcher just started: on a server that takes keys, its ticket and relay token.
 void hostIdentity(Session& s){
     auto t=targetOf(s);strand::Passes p;bool keyed=false;std::string why;
     strand::Policy rules;
     if(!strand::hostPasses(t,strand::transport(t),options.prepareOnly?1:20,p,keyed,why,&rules)){if(options.prepareOnly&&!s.publishJobs)return;throw std::runtime_error(why);}
     strand::usePolicy(s,rules);   // test mode, when his server's rules say so
+    shareStyle(s,rules);
     if(keyed)strand::usePasses(s,p);
     strand::useJobToken(s,p);
     strand::useNoticeToken(s,p);   // what his game is told about his builds there, when the server gave a token
@@ -1295,6 +1315,7 @@ void startGroup(){
     strandSession=s;haveStrand=true;startVoiceForGroup(strandSession);startPortMapping(s);
     if(!options.prepareOnly)beginSharing();
     net->status=options.prepareOnly?"Configuration prepared; no game started.":hostSet.story==pf::Story::Shared?"Group server started on this PC; Steam launch requested. Friends join with the invite at any time and start from your save the first time.":"Group server started on this PC; Steam launch requested using separate co-op saves. Friends can join with the invite at any time.";
+    if(!options.prepareOnly)net->status+=styleNote;
 }
 void joinSession(Session s){
     saveNote.clear();requireStart();
@@ -1305,6 +1326,7 @@ void joinSession(Session s){
     options.game=gameFolder;launchGame(options,s,false,[&](Session& prepared){prepareFinishContext(prepared,rules,false);});
     jobLaunched(s);
     startVoiceForGroup(strandSession);
+    {auto words=launcher::advice::ruleWords(rules.value("play_style"));if(!words.empty())saveNote+=(saveNote.empty()?"":" ")+std::string("The host's play style applies: ")+words+".";}
     net->status=(options.prepareOnly?"Configuration prepared; no game started.":"Joining the group's server at "+s.server+". Steam launch requested using separate co-op saves.")+(saveNote.empty()?"":" "+saveNote)+(finishNote.empty()?"":" "+finishNote);
 }
 void joinGroup(const ci_invite& invite){joinSession(groupJoin(invite,groupRoute(invite,probeServers(invite)),chosenSession()));}
@@ -1678,7 +1700,7 @@ void layoutPlay(int W){
             if(choice==0)facts+=(facts.empty()?"":"\n")+std::string(firewallText(firewall));
             if(choice==0&&hostsGroup())facts+="\nFriends outside your home need Settings: Open my router's port while hosting.";
             if(choice==0&&hostsGroup()&&hostSet.story==pf::Story::Shared&&!share.line.empty())facts+="\n"+share.line;
-            if(choice==0&&hostsGroup()){auto st=ad::styleOf(adviceSet());facts+=(facts.empty()?"":"\n")+std::string("Play style: ")+(st==ad::Style::Custom?"your own mix":ad::text(st).label)+". Your friends should choose the same (Group settings).";}
+            if(choice==0&&hostsGroup()){auto st=ad::styleOf(adviceSet());facts+=(facts.empty()?"":"\n")+std::string("Play style: ")+(st==ad::Style::Custom?"your own mix":ad::text(st).label)+(styleForAll?", for everyone who joins (Group settings).":". Your friends should choose the same (Group settings).");}
             set(203,text(child(203))+L"\n"+wtext(facts));}
         show(203,true);}
     if(hostingGroup()){std::string code;try{code=groupCode();}catch(const std::exception& e){code=e.what();}set(Invite,wtext(code));}
@@ -1835,6 +1857,7 @@ void layoutGroup(int W){
         int e=effectId(key);set(e,wtext(ad::switchEffect(a,key)));line(e,30,10);};
     // The play style: one choice that sets the rest, and what it means.
     head(HStyle,true);
+    set(StyleNote,styleForAll?L"Choose a style. Everyone who joins you plays it too. When you join a friend, theirs applies for that session.":L"Choose a style. Your friends should choose the same one. It applies from the next game start.");
     line(StyleNote,0,12);
     int gap=10,tw=(W-3*gap)/4;
     for(int i=0;i<4;++i){at(StyleTiles[i].first,X0+i*(tw+gap),y,tw,50);SendMessageW(child(StyleTiles[i].first),BM_SETCHECK,style==StyleTiles[i].second?BST_CHECKED:BST_UNCHECKED,0);}
@@ -1844,7 +1867,7 @@ void layoutGroup(int W){
         auto d=ad::differences(a);
         set(StyleWho,L"Your own mix: not one of the styles above.");
         size_t n=0;for(auto& x:d){if(++n>6){means+="\n\u2022  and "+std::to_string(d.size()-6)+" more";break;}means+=(means.empty()?"":"\n")+std::string("\u2022  ")+x;}
-        set(StyleWatch,L"Friends who chose differently may not share everything with you.");
+        set(StyleWatch,styleForAll?L"Keep in mind: this mix goes to everyone who joins you.":L"Friends who chose differently may not share everything with you.");
     }else{
         auto& t=ad::text(style);set(StyleWho,wtext(t.who));
         for(auto m:t.means)means+=(means.empty()?"":"\n")+std::string("\u2022  ")+m;
@@ -1853,6 +1876,9 @@ void layoutGroup(int W){
     set(StyleMeans,wtext(means));
     line(StyleWho,0,6);line(StyleMeans,0,8);line(StyleWatch,0,12);
     if(style==ad::Style::Custom){at(StyleReset,X0,y,std::min(W,320),th::sizes.button);y+=th::sizes.button+12;}
+    at(StyleForAll,X0,y,W,th::sizes.checkRow);y+=th::sizes.checkRow;
+    set(StyleForAllFx,styleForAll?L"On: friends need no settings of their own, and cannot choose differently in your game. Their saved settings stay.":L"Off: each friend's own settings apply, and options marked \"everyone\" work only between players who both turn them on.");
+    line(StyleForAllFx,30,10);
     at(ShowAllBox,X0,y,W,th::sizes.checkRow);y+=th::sizes.checkRow+8;
     bool edit=!net->lobby;
     if(showAll){
@@ -1876,7 +1902,7 @@ void layoutGroup(int W){
         updateKeyNote();line(276,0,4);
     }
     for(auto& t:StyleTiles)EnableWindow(child(t.first),edit);
-    EnableWindow(child(StyleReset),edit);
+    EnableWindow(child(StyleReset),edit);EnableWindow(child(StyleForAll),edit);
     for(auto& l:StyleLists)EnableWindow(child(l.first),edit);
     for(auto& b:StyleSwitches)EnableWindow(child(b.first),edit);
     for(auto& e:ExtraControls)EnableWindow(child(e.first),edit);
@@ -2467,6 +2493,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                     if(ad::styleOf(a)==ad::Style::Custom&&MessageBoxW(h,(L"This replaces your own mix of settings with \""+wtext(ad::text(t.second).label)+L"\".\n\nContinue?").c_str(),L"Play style",MB_YESNO|MB_ICONQUESTION)!=IDYES){render();break;}
                     takeStyle(t.second);showChoices();saveSettings();render();}
                 if(id==StyleReset){takeStyle(ad::Style::Story);showChoices();saveSettings();render();}
+                if(id==StyleForAll){styleForAll=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 if(id==ShowAllBox){showAll=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 if(id==AdvancedBox){showAdvanced=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 for(auto& e:ExtraControls)if(id==e.first){   // the built group features (group_features.h extras())
@@ -2590,6 +2617,7 @@ void buildControls(){
     control(PageGroup,StyleOwn,L"BUTTON",L"Own pace",BS_AUTORADIOBUTTON);control(PageGroup,StyleAll,L"BUTTON",L"Try everything",BS_AUTORADIOBUTTON);
     label(PageGroup,StyleWho,L"");label(PageGroup,StyleMeans,L"");label(PageGroup,StyleWatch,L"");
     control(PageGroup,StyleReset,L"BUTTON",L"Use the recommended settings",WS_GROUP);
+    control(PageGroup,StyleForAll,L"BUTTON",L"When I host, everyone who joins uses my choices",BS_AUTOCHECKBOX|WS_GROUP);SendMessageW(child(StyleForAll),BM_SETCHECK,styleForAll?BST_CHECKED:BST_UNCHECKED,0);label(PageGroup,StyleForAllFx,L"");
     control(PageGroup,ShowAllBox,L"BUTTON",L"Show every setting",BS_AUTOCHECKBOX|WS_GROUP);SendMessageW(child(ShowAllBox),BM_SETCHECK,showAll?BST_CHECKED:BST_UNCHECKED,0);
     label(PageGroup,260,L"The host's server may set these for everyone. Each of you always hands in your own order at the terminal.");
     control(PageGroup,StoryCases,L"BUTTON",L"Split story cargo (everyone; recommended)",BS_AUTOCHECKBOX);
@@ -2644,7 +2672,7 @@ void buildControls(){
         if(id!=RouteKey&&id!=HandoverKey){SendMessageW(child(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Off"));++at;}
         for(auto& o:launcher::keyOptions()){SendMessageW(child(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(o.label).c_str()));if(o.vk==keyVk)sel=at;++at;}
         SendMessageW(child(id),CB_SETCURSEL,sel,0);}
-    label(PageGroup,267,L"The line under a setting says what your present choice means. \"Everyone\" means it only works between players who both turn it on.");
+    label(PageGroup,267,L"The line under a setting says what your present choice means. \"Everyone\" means it only works between players who both have it on.");
     control(PageAbout,Guide,L"BUTTON",L"Quick guide (F1)");control(PageAbout,Home,L"BUTTON",L"Project and issue tracker");control(PageAbout,Diagnose,L"BUTTON",L"Send diagnostics");control(PageAbout,Remove,L"BUTTON",L"Remove OpenStrand from the game");
     label(PageAbout,UpdateNote,L"");control(PageAbout,UpdateCheck,L"BUTTON",L"Check for updates");control(PageAbout,UpdateInstall,L"BUTTON",L"Download and install");control(PageAbout,UpdateSkip,L"BUTTON",L"Skip this version");
     control(PageAbout,UpdateAuto,L"BUTTON",L"Check for updates once a day",BS_AUTOCHECKBOX);SendMessageW(child(UpdateAuto),BM_SETCHECK,updateSettings.check?BST_CHECKED:BST_UNCHECKED,0);
@@ -2659,7 +2687,7 @@ void buildControls(){
     heading(PageSettings,HGame,L"Game");heading(PageSettings,HGroup,L"Hosting and joining");heading(PageSettings,HVoice,L"Voice");heading(PageSettings,HLinks,L"Invite links");
     heading(PageGroup,HStory,L"Story");heading(PageGroup,HTogether,L"Playing together");heading(PageGroup,HCutscenes,L"Cutscenes");heading(PageGroup,HOthers,L"Other characters");
     for(int id:std::initializer_list<int>{260,263,264,267,276,StyleNote})dim(id);
-    ui::kind(child(StyleWho),ui::Kind::Heading);ui::kind(child(PortFx),ui::Kind::Caption);ui::kind(child(StyleWatch),ui::Kind::Status);ui::tone(child(StyleWatch),th::Tone::Warn);
+    ui::kind(child(StyleWho),ui::Kind::Heading);ui::kind(child(PortFx),ui::Kind::Caption);ui::kind(child(StyleForAllFx),ui::Kind::Caption);ui::kind(child(StyleWatch),ui::Kind::Status);ui::tone(child(StyleWatch),th::Tone::Warn);
     heading(PageAbout,HAbout,L"About");heading(PageAbout,HUpdates,L"Updates");heading(PageAbout,HHelp,L"Help and support");
     ui::kind(child(CoopRules),ui::Kind::Heading);headingIds.push_back(CoopRules);
     for(int id:std::initializer_list<int>{202,203,210,211,212,213,220,222,224,230,240,242,243,244,251,JInfo,JQueued,JNote,PubNote,UpdateNote})dim(id);
@@ -2717,6 +2745,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         voiceSettings=ds::voice::settingsFromIni(readIni());
         updateSettings=update::settingsFromIni(readIni());
         groupChoices=launcher::groupChoicesFromIni(readIni());
+        styleForAll=GetPrivateProfileIntW(L"launcher",L"style_for_all",1,settingsFile.c_str())!=0;styleWasSet=GetPrivateProfileIntW(L"launcher",L"style_was_set",0,settingsFile.c_str())!=0;
         showAll=GetPrivateProfileIntW(L"launcher",L"show_all_settings",0,settingsFile.c_str())!=0;showAdvanced=GetPrivateProfileIntW(L"launcher",L"show_advanced",0,settingsFile.c_str())!=0;
         if(launcher::advice::fresh(readIni()))takeStyle(launcher::advice::Style::Story);   // a launcher that was never started begins with what is recommended
         {auto kept=utf8(read(L"group_policy",L"friends"));for(auto name:PolicyNames)if(kept==name)groupPolicy=name;}

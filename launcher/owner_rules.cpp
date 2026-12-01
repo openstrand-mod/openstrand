@@ -75,6 +75,7 @@ std::vector<Rule> build() {
     r.push_back(choice("cutscene_skip","Skipping cutscenes",G::Story,"How the players who are in the same cutscene skip it.",
         {{"players","each player's own cutscene setting applies"},{"each","everyone skips for himself: nobody votes"},{"majority","more than half of the players in it must vote to skip; then all skip"},
          {"all","every player in it must vote to skip; then all skip"},{"host","the host decides; more than half decide when the host is not in it"}}));
+    r.push_back(Rule{"play_style","Play style for everyone",G::Story,"Whose group settings count: each player's own, or the host's for everyone who joins with the launcher. Your launcher sets it when you host, unless you turn that off in Group settings.",Kind::Text,{},0,0,"","",""});
     r.push_back(choice("story_early_finish","Finish story orders early",G::Story,"Story cargo: handing in a shared story order with cases missing. Partial deliveries are always possible.",
         {{"players","each player's own early-finish setting applies"},{"allow","as the game allows"},{"ask","only when everyone who has the order agrees (they hold F10)"},{"all","only with every case"}}));
     r.push_back(choice("together","Deliveries made together",G::Story,"Whether players near each other when they deliver an order credit each other.",
@@ -171,6 +172,12 @@ std::string valueWords(const std::string& key,const std::string& value) {
         for(auto& c:r->choices)if(value==c.value)return value+": "+c.means;
         return value;
     }
+    if(r->kind==Kind::Text&&key=="play_style"){
+        if(value=="players")return "each player's own";
+        auto style=value.substr(0,value.find('+'));
+        for(auto n:{std::make_pair("story","Story with friends"),std::make_pair("together","Stay together"),std::make_pair("own","Own pace"),std::make_pair("everything","Try everything")})
+            if(style==n.first)return std::string("the host's: ")+n.second+(style==value?"":", with changes");
+        return value;}
     if(r->kind==Kind::Number) {
         if(r->zero[0]&&(value=="0"||(r->least>0&&value==std::to_string(r->least))))return value+": "+r->zero;
         return value+(r->unit[0]?std::string(" ")+r->unit:std::string());
@@ -206,6 +213,7 @@ std::string details(const std::string& key,const std::string& value,const std::s
     }
     s=std::string(r->name)+"  ("+key+")\r\n"+r->what+"\r\n\r\nNow: "+valueWords(key,value);
     if(!sentence.empty())s+="\r\nThe server says: "+sentence;
+    if(r->kind==Kind::Text)s+="\r\n\r\nValues:\r\n  players: each player's own\r\n  story, together, own or everything: that style for everyone who joins";
     if(r->kind==Kind::Choice){s+="\r\n\r\nValues:";for(auto& c:r->choices)s+="\r\n  "+std::string(c.value)+": "+c.means;}
     else if(r->kind==Kind::Number)s+="\r\n\r\nA number from "+rangeText(*r)+(r->zero[0]?"; the smallest means: "+std::string(r->zero):std::string())+".";
     if(!presetValue.empty())s+="\r\n\r\nThe "+preset+" preset has it as "+valueWords(key,presetValue)+(presetValue==value?" (as now).":".");

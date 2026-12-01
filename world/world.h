@@ -162,6 +162,9 @@ struct Policy {
     std::string lockers="on";   // lockers on|off: what one player leaves in a facility's shared locker is there for the others (lockers.h)
     std::string storyFinish="players",storyTakeCases="players",storyCases="players",storyLastCase="players",storyDeliveredCargo="players",storyEarlyFinish="players";   // experimental story cargo; players keep their own settings
     std::string storySave="on",storyStart="players"; // Friends trusts its invitees; public and solo keep story saves off
+    // play_style players|STYLE[+key=value...]: the host's group choices, used by everyone who joins with the launcher (launcher/advice.h);
+    // the server keeps and hands out the text and does nothing else with it
+    std::string playStyle="players";
     std::string cutsceneSkip="players";   // cutscene_skip players|each|majority|all|host: how a cutscene is skipped by the players in it (cutscenevote.h)
     std::string together="on";   // deliveries made together (together.h): off in the solo preset
     std::string contracts="on"; // contracts on|off: a player's strand contracts come first in what his game is handed (contracts.h)
@@ -189,6 +192,8 @@ struct Policy {
     std::string footpaths="everyone";int64_t footpathDays=30;   // footpaths everyone|members|nobody, footpath_days 0..365 (README "Footpaths walked together")
 };
 Policy presetPolicy(const std::string& name);       // friends, solo or public; throws for anything else
+bool validPlayStyle(const std::string&);   // the form only: "players", or story|together|own|everything with +key=value parts, MaxPlayStyle characters
+constexpr size_t MaxPlayStyle=380;         // the launcher takes a setting of at most 400 characters
 void setPolicy(Policy&,const std::string& keyValue); // "KEY=VALUE"; throws with the reason and leaves it as it was
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy&);   // key and value, in a fixed order
 std::string heldText(const std::string& why);       // why an object is held (build, member, limit), in words

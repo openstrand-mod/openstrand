@@ -5,6 +5,7 @@
 #include "options_text.h"
 #include "strand.h"
 #include "../mod/config.h"
+#include <algorithm>
 #include <cstdio>
 #include <set>
 #include <string>
@@ -74,6 +75,31 @@ int main(){
     check(ad::switchEffect(none,"group_roster").find("Off: ")==0&&ad::switchEffect(none,"group_roster").find("\nOn: Hold O")!=std::string::npos,"an off switch says what on would do");
     {ad::Set on;on.choices.groupRoster=true;check(ad::switchEffect(on,"group_roster")==ad::effect(on,"group_roster"),"an on switch says what it does");}
     check(!ad::setting("no_such")&&ad::effect(none,"no_such").empty(),"an unknown key has none");
+    // ---- the host's choices for everyone who joins
+    for(auto& t:ad::styles()){
+        auto host=ad::apply(t.style,none);auto r=ad::rule(host);
+        check(r.find('+')==std::string::npos&&ad::ruleWords(r)==t.label,"a style is its name in the rule: "+r);
+        auto guest=ad::follow(r,none);
+        for(auto& x:ad::settings())check(ad::valueOf(guest,x.key)==ad::valueOf(ad::shared(x.key)?host:none,x.key),"a joiner takes what is shared and keeps what is theirs: "+r+" "+x.key);
+    }
+    {   ad::Set host=ad::apply(S::Together,none);host.choices.storyBosses=true;host.choices.storyFinish="host";host.quickChat=true;
+        auto r=ad::rule(host);check(r=="together+story_finish=host+group_bosses=1","the host's own changes, never quick chat: "+r);
+        check(ad::ruleWords(r)=="Stay together, with the host's own changes","the words of a changed style");
+        ad::Set me;me.choices.gestures=true;me.choices.routeKey=0x77;me.choices.bodyDetail=75;me.choices.cutsceneVote=45;
+        auto g=ad::follow(r,me);check(g.choices.storyFinish=="host"&&g.choices.storyBosses&&g.choices.storyEarly=="all"&&g.choices.gestures&&!g.quickChat,"a joiner follows");
+        check(g.choices.routeKey==0x77&&g.choices.bodyDetail==75&&g.choices.cutsceneVote==45,"keys, distances and seconds stay the joiner's");}
+    for(auto bad:{"","players","Story","nonsense+group_bosses=1","+group_bosses=1"}){ad::Set me;me.choices.storyBosses=true;auto g=ad::follow(bad,me);check(ad::styleOf(g)==ad::styleOf(me)&&g.choices.storyBosses&&ad::ruleWords(bad).empty(),std::string("not a rule: nothing changes: ")+bad);}
+    {auto g=ad::follow("story+test_mode=1+quick_chat=1+group_bosses=yes+future_thing=1+group_bosses",none);check(!g.quickChat&&!g.choices.storyBosses&&ad::styleOf(g)==S::Story,"only known shared settings with known values");}
+    {   // the longest rule: every mix of shared settings fits what the server takes
+        size_t longest=0;unsigned seed=7;
+        for(int i=0;i<4000;++i){
+            ad::Set s;std::string ini;
+            for(auto& x:ad::settings()){seed=seed*1103515245u+12345u;auto v=x.values[(seed>>16)%x.values.size()].value;if(x.key=="quick_chat")s.quickChat=v=="1";else if(x.key=="new_group_features")s.newFeatures=v=="1";else ini=launcher::strand::iniSet(ini,"launcher",x.key,v);}
+            s.choices=launcher::groupChoicesFromIni(ini);auto r=ad::rule(s);longest=std::max(longest,r.size());
+            auto g=ad::follow(r,none);for(auto& x:ad::settings())if(ad::shared(x.key)&&ad::valueOf(g,x.key)!=ad::valueOf(s,x.key)){check(false,"a mix travels whole: "+r+" "+x.key);i=4000;break;}
+        }
+        check(longest<=ad::MaxRule,"the longest rule fits: "+std::to_string(longest));
+        std::printf("advice: longest rule %zu characters\n",longest);}
     // only a launcher that was never started begins with the recommended style
     check(ad::fresh("")&&ad::fresh("[launcher]\ngame=C:\\x\n"),"a new launcher is fresh");
     check(!ad::fresh("[launcher]\nplayer_id=12\n")&&!ad::fresh("[launcher]\nshare_story_cases=0\n"),"a launcher with a player number or saved choices is not");

@@ -259,8 +259,11 @@ two-player lobby, test mode, jobs, the rules of a new world, invite links):
 
 ## Group settings
 
-The **Group settings** page asks one question: how do you want to play together? Choose a style, and have your friends choose
-the same one. It applies in group play from the next game start, and it never touches your keys or distances.
+The **Group settings** page asks one question: how do you want to play together? It applies in group play from the next game
+start, and it never touches your keys or distances. When you host, everyone who joins uses your choices for that session
+(**When I host, everyone who joins uses my choices**, on by default); when you join a friend, theirs apply. Nobody's saved
+settings change, and quick chat, gestures, the player list and keys stay each player's own. With the box off, friends should
+choose the same style.
 
 | Style | For | What it means | Keep in mind |
 |---|---|---|---|
@@ -271,7 +274,7 @@ the same one. It applies in group play from the next game start, and it never to
 
 A new launcher starts on **Story with friends**. A launcher you used before keeps your choices; if they are not one of the
 styles, the page lists what differs from the recommended style, and **Use the recommended settings** takes it. Choosing a style
-over your own mix asks first. The host's server may set the story and cutscene choices for everyone.
+over your own mix asks first. The owner of a server can set the story and cutscene rules for everyone there.
 
 **Show every setting** opens the settings one by one. Values are marked "(recommended)", and the line under each setting says
 what your present choice means, and for a box that is off also what turning it on would do. A choice marked "everyone" works
