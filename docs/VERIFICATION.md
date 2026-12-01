@@ -170,6 +170,25 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > **2026-11-27, live, one copy, pictures.** An asleep MULE moved in 0.3 m steps (the puppet's way) slides in its
 > standing pose: upright, no walking animation, about 3 m between two pictures. Result: position right, the look not.
 
+> **2026-12-02, live, two copies on one PC, one server, `sync=authority`.** The final joint poses are streamed now.
+> After a hand-over in a fight a MULE puppet's 54 moving joints are 3.0 degrees (mean; 2.2 median) from the authority's
+> copy, against 7.7 (5.8) without the poses; a soldier's 1.8 median against 13.4. The rest is the stream's delay (about
+> 125 ms). A MULE, soldier or Demens placed 8 m from one Sam with the other 40 m away is run by the near Sam's game,
+> notices and fights him; the other game's copy is asleep and within 1.1 m, and the far Sam's blood does not change (he
+> is 39 m or more away). The far Sam walks up to 6 m and the first goes 40 m away: the other game has it within 3.6 s and
+> it goes on fighting. A hit by a Sam 30 m away passes it to him in 1.4 to 1.9 s; a knock-out (MULE) or a kill (soldier)
+> he lands on his copy is applied in the authority's game within 2 s, both games show it down and both traps count it
+> beaten; nothing vanishes. Four MULEs and two Sams 20 m apart split 3 and 1 (and 1 and 3), no more than one hand-over in
+> 30 s, no member claimed by both for more than 0.4 s. The engaged Sam made unable passes his members to the other
+> within 2.9 s. The game's own damage record replayed on the authority's copy: a rubber round took 400 and a fist 600 of
+> 1500 conscious points through the game's code; a real push by the second player reached it. A puppet's swings beside
+> the second Sam for 20 s with god mode off did not hurt him. A MULE made after a knocked-out one in the same pool slot
+> stands and fights (before, it lay where the other fell and its trap counted as beaten at once). Result: passed.
+
+> **2026-12-02, live, two copies on one PC, one server, gazers (probe, not a feature yet).** In a BT area with rain both
+> games list the same 74 gazers with the same locator UUIDs and places; AI sleep, placing (0.07 m deviation) and pose
+> writes (0.03 degrees) work on one. Result: passed for the probe.
+
 <a id="launcher-jobs-tab"></a>
 ### Launcher Jobs tab
 
@@ -514,6 +533,16 @@ Built and tested without a game (2026-11-20). **Live:** a cart the host towed (l
 ### MULEs in the same place in group play (`group_enemy_positions`, opt-in, with `group_enemies`; the relay's STEER, types 106 and 107)
 
 Built and tested without a game (2026-11-21); run live 2026-11-22 (two copies at one camp: holds and follows, the walks taken, the two games' MULEs a median 5 m apart); then a MULE on both sides of a cell's edge got one voice and the teleports came nearer (4 m for one that does not walk, 10 m while it walks): live median 4.65 m apart (was 5 to 9.65); then the walk aimed 2 s ahead of the holder's MULE with fewer new destinations, a run asked through the game's move speed request (never kept: the walk task writes its own gait), and a 1.5 m teleport out of the porter's view: live follower median 1.5 to 2.6 m, max 5.6 m; then a 6 m walking teleport (was 10) and a new destination every 1 m or 1 s (was 2 m, 2 s), not yet run live. For each enemy group (the MULEs of one cell of a 128 m grid) the game whose porter is nearest the cell's centre holds it (a 15 m hand-off; two holders settle on the nearer, the lower id on a tie; silent 1.5 s holds nothing) and sends its MULEs' places by locator UUID twice a second through the relay to the players near who are shown it; the other games walk their own copies there with the forced destination of `enemy_position_goal` and teleport from 10 m (4 m for a copy that does not take the walk); a MULE on the two sides of a cell's edge in two games is said by the better holder. About 600 bytes a second for a camp of 12 MULEs from its one holder to each player near. Tested in memory (holders, hand-off, ties, silence, the edge through a camp, standing and trailing copies, aiming ahead, running, out of view, the budget with ten players, 15 mutants; the wire and the relay with 7 more) and with three copies of the real mod in the fake world through the real `coop-world` (mutant build: a holder never gives a group up). Unknown: the live numbers after the edge and snap changes, the walk's speed for an alarmed MULE, riders (left to each game). Not in the launcher's group config.
+
+<a id="mules-that-react-to-every-sam-group_enemy_authority"></a>
+### MULEs that react to every Sam (`group_enemy_authority`, opt-in, with `group_enemies`)
+
+Design: [enemies.md](reference/features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority).
+
+> **2026-12-02, live, two copies on one PC, one server, `group_enemy_authority`.** At a MULE camp with two Sams 30 m
+> apart: every MULE listed in both games has the same player in both; those nearer a Sam are his; the copies are within
+> 1.0 m over 15 s (24 pairs); none is asleep in both; a MULE changed sides in a fight as the other Sam became nearer.
+> With the second Sam 400 m away, 1.1 s later nothing is asleep in either game. Result: passed.
 
 <a id="story-bosses-together"></a>
 ### Story bosses together

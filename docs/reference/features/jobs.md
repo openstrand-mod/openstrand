@@ -686,7 +686,7 @@ started the convoy) and says where each member is; every other game moves its ow
 ### Authority: the engaged Sam's game owns a member
 
 Status: Experimental; live record in [VERIFICATION.md](../../VERIFICATION.md#jobs) and [STATUS.md](../../../STATUS.md). An
-asleep copy that is moved slides in its standing pose, without a walking animation.
+asleep copy that is moved follows the authority's animation records, so it walks and fights in step with the awake copy.
 
 Enemy AI chases only its own game's porter (`research/multi-sam-targeting.md`), so with the owner's place alone every
 other game's copy of a member chases its own Sam and fights the steering. With `games` `all`, a walking kind (soldiers,
@@ -722,10 +722,11 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
   to the players near who are shown it). A puppet's records are written through the game's own setters every frame
   from the latest sample its authority said (samples from anyone else are dropped), its AI body gets the aim point,
   and it is placed between its last two samples' places (one sample interval behind). Measured across two games
-  (2026-11-30): a MULE puppet's moving joints are within 1.9 degrees (median) of the authority's copy, against 20.6
-  placed only. Without fresh samples (an older build, a lost authority) the puppet is put toward the authority's STEER
-  place by the MULE actor's teleport every 50 ms, at most 12 m/s (0.6 m a step), at once beyond 40 m, not within
-  0.3 m, facing its walk.
+  (2026-12-02): after a hand-over in a fight a MULE puppet's 54 moving joints are 3.0 degrees (mean; 2.2 median) from
+  the authority's copy, against 7.7 (5.8) without the final joint poses; a soldier's 1.8 median against 13.4. The rest
+  is the stream's delay (about 125 ms). Without fresh samples (an older build, a lost authority) the puppet is put
+  toward the authority's STEER place by the MULE actor's teleport every 50 ms, at most 12 m/s (0.6 m a step), at once
+  beyond 40 m, not within 0.3 m, facing its walk.
 - **Hits:** a player hits the copy in his own game, which on a puppet is asleep and not the enemy that thinks. Each
   tick the game thread polls every copy's life, stamina and condition (`mod/enemyhit.h`): a drop, or a change from up to
   down, on a puppet is a hit by this game's player. It is queued (`ENEMYHIT said key 0x.. seq N life .. stamina .. cond
@@ -781,8 +782,8 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
 - **Payload:** one ACT payload carries it all (`mod/enemyhit.h`, `enemyact`): magic `0x41`, then sections `[u8 id][u16
   length][bytes]`: 1 animation samples, 2 hits, 3 acks, 4 conditions (each with its engagement byte), 6 able. An unknown id is skipped; a plain
   animation payload of an older build still decodes. A game with no awake copy sends hits, acks and its able too.
-- **Not yet like the authority:** a soldier's gun hand and arms (about 30 degrees off: driven outside the animation
-  records); legs and feet differ by a few degrees where each game's ground differs.
+- **Not yet exactly like the authority:** the remaining pose difference is the stream's delay (about 125 ms); legs and
+  feet differ by a few degrees where each game's ground differs.
 - **Hand-over:** the game that claims a member wakes its copy (the `move.engage` wake call) from where the puppet
   stood; the old authority hears the later epoch and puts its copy to sleep. Life is still shared by the trap's
   `shared_life` (`traplife`).

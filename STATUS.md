@@ -43,9 +43,9 @@ whether each one is used. Features not yet verified live and without a server ru
 |---|---:|---:|---:|---:|---:|
 | [Story mode](#story-mode) | 24 | 12 | 2 | 0 | 38 |
 | [Post-story mode](#post-story-mode) | 0 | 19 | 7 | 8 | 34 |
-| [Both parts](#both-parts) | 19 | 11 | 32 | 3 | 65 |
+| [Both parts](#both-parts) | 19 | 12 | 31 | 3 | 65 |
 | [Foundation](#foundation) | 24 | 18 | 19 | 8 | 69 |
-| All | 67 | 60 | 60 | 19 | 206 |
+| All | 67 | 61 | 59 | 19 | 206 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -206,7 +206,7 @@ A free open-world mode apart from the story: jobs and story jobs started at will
 | <a id="launcher-jobs-tab"></a>Launcher Jobs tab: browse, copy/import, like/unlike and queue for next launch | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#launcher-jobs-tab) |
 | <a id="story-jobs-more"></a>Story missions, premium orders, races and drills as jobs | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 | <a id="convoy-traps"></a>Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors; co-op traps (`games`, shared life, cleared, position sync) | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#jobs) |
-| <a id="sync-authority"></a>Enemies with several Sams (`sync=authority`): each trap member is run by the game whose Sam it engages, the other games show an asleep copy that follows it; hand-over when another Sam is nearer | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#jobs) |
+| <a id="sync-authority"></a>Enemies with several Sams (`sync=authority`, default for `games=all` walking kinds): each trap member is run by the game whose Sam it engages, the other games show an asleep copy that follows its poses; hand-over when another Sam is nearer | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#jobs) |
 | <a id="job-restrictions-more"></a>More job rules: vehicle kind, cargo damage, weight, equipment, structure use, time of day | Planned | — | [reference](docs/reference/features/jobs.md#phase-2-spawners-and-the-catalogue) |
 | <a id="job-cargo"></a>A job's own cargo, tracked and handed in at a terminal or a finish | Planned | — | [reference](docs/reference/features/jobs.md#phase-2-spawners-and-the-catalogue) |
 | <a id="jobs-link"></a>Jobs and job runs over an OpenStrand link | Planned | — | [reference](docs/reference/features/jobs.md#sharing-and-browsing) |
@@ -332,7 +332,7 @@ Playing together in either part: seeing and meeting other players, interacting w
 | <a id="group-enemies"></a>MULEs down and camps alarmed for everyone (`group_enemies`) | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#the-worlds-enemies-in-group-play) |
 | <a id="group-enemies-timefall"></a>Timefall shared where it falls (with `group_enemies`) | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#timefall-shared-in-group-play) |
 | <a id="group-enemy-positions"></a>MULEs in the same place (`group_enemy_positions`) | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#mules-in-the-same-place-in-group-play) |
-| <a id="group-enemy-authority"></a>The world's camp MULEs and Demens react to every Sam: each one is run by the game of the Sam it engages, the other games show an asleep copy that follows it (`group_enemy_authority`) | In development (built, not run in the game) | — | [reference](docs/reference/features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority) |
+| <a id="group-enemy-authority"></a>The world's camp MULEs and Demens react to every Sam: each one is run by the game of the Sam it engages, the other games show an asleep copy that follows it (`group_enemy_authority`) | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority) |
 | <a id="host-fights"></a>Fights with visitors: BT catcher fights joined by others (`host_fights`, `join_fights`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#fights-with-visitors) |
 | <a id="fight-handoff"></a>Several visitors and fight hand-off (`fight_handoff`) | In development | — | [record](docs/VERIFICATION.md#several-visitors-and-linked-fight-hand-off) |
 | <a id="group-voidouts"></a>Voidout craters (`group_voidouts`) | In development | — | [record](docs/VERIFICATION.md#voidout-craters-in-group-play) |
