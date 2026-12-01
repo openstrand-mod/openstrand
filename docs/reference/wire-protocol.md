@@ -693,8 +693,7 @@ once per datagram; group pose counts must sum to `p` (mutant `BCAST_WIRE_STEER`)
 Key spaces in a `STEER`'s `u56` key (no protocol change): a MULE's own key is 52 bits of its locator UUID
 (`group_enemy_positions`); a trap member's key has bit 51 set; a world MULE's key under `group_enemy_authority` has bit 50 set
 and bits 48 and 49 and 51 clear, bits 40 to 47 carry the authority's epoch and the low 40 bits are a hash of the 16 bytes of
-the UUID ([enemies.md](features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority)). A receiver takes a pose
-with a world key as one of the MULEs it follows only when that key is in its own table; any other goes to the MULE holders as before.
+the UUID ([enemies.md](features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority)). A receiver treats a pose of that shape as a world MULE's when `group_enemy_authority` is on.
 
 ### Enemy animation (ACT)
 

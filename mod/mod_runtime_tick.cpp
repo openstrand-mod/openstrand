@@ -440,6 +440,10 @@ namespace mod_runtime {
                  if(config.puppetProbe&&!cargoCommand.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
                     poseOn=text.compare(head.size(),2,"on")==0;
                     note(poseOn?"ENEMYPOSE stream on\n":"ENEMYPOSE stream off: puppets by their records only (the control)\n");}}
+                {const std::string stamp=mod::runStamp();const std::string head="enemyanim dump ";
+                 if(config.puppetProbe&&!cargoCommand.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
+                    animDumpAll=text.compare(head.size(),3,"all")==0;
+                    note(animDumpAll?"ENEMYPOSE dumps for every copy\n":"ENEMYPOSE dumps for the two copies nearest this porter\n");}}
                 {const std::string stamp=mod::runStamp();const std::string head="enemyanim camera ";
                  if(config.puppetProbe&&!cargoCommand.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
                     animCameraCopied=text.compare(head.size(),2,"on")==0;for(auto& [k,p]:animPuppets)p.manager=0;for(auto& [k,m]:animMine)m.b.manager=0;   // rebind: the skip list again

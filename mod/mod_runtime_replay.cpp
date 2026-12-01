@@ -600,7 +600,7 @@ namespace mod_runtime {
         std::vector<mod::enemyposes::Move> steer;
         for(auto at=muleSteered.begin();at!=muleSteered.end();)if(now>at->second+mod::enemyposes::SteerHoldMs)at=muleSteered.erase(at);else ++at;
         // Out of the porter's view a copy is teleported from nearer (groupmules::hidden): the camera the HUD draws with.
-        muleWantCamera=!plan.follow.empty();mod::hudmarkers::wantCamera(muleWantCamera||groupPingPress.holding());
+        muleWantCamera=!plan.follow.empty();mod::hudmarkers::wantCamera(muleWantCamera||puppetWantCamera||groupPingPress.holding());
         std::optional<mod::groupmules::View> muleView;
         {mod::hudmarkers::Camera cam;bool got=false;
 #ifndef MOD_FAKE_NETWORK

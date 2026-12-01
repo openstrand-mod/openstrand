@@ -7,9 +7,9 @@
 namespace mod::authority {
 const char* name(Why w){switch(w){case Why::Nearer:return "nearer";case Why::Stale:return "stale";case Why::Pinned:return "pinned";
     case Why::Threat:return "threat";case Why::Unable:return "unable";case Why::First:return "first";default:return "none";}}
-bool Table::track(uint64_t key,uint64_t owner,uint64_t now,uint64_t group){
+bool Table::track(uint64_t key,uint64_t owner,uint64_t now,uint64_t group,double reach){
     if(t_.count(key))return false;
-    Entry e;e.player=owner;e.heardAt=now;e.group=group;t_[key]=e;return true;
+    Entry e;e.player=owner;e.heardAt=now;e.group=group;e.reach=reach;t_[key]=e;return true;
 }
 namespace {
 // A score at a later time: halved every ThreatHalfMs; a report that arrives from the past (delayed) does not grow it.
@@ -97,11 +97,11 @@ Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vecto
     auto eff=[&](const Sam& s){return dist(s)-ThreatM*threatOfSam(s)+spread(s);};
     auto better=[&](const Sam* a,const Sam& b){if(!a)return true;const double x=eff(*a),y=eff(b);return y<x||(y==x&&b.player<a->player);};
     // Who can be fought and is near enough: within EngageM, or a recent hitter within ThreatReachM.
-    auto candidate=[&](const Sam& s){
+    auto candidate=[&](const Sam& s,double engage=EngageM){
         if(!usable(s))return false;
 #ifndef MUTANT_AUTHORITY_FAR_TAKES
         const double d=dist(s);
-        if(d<=EngageM)return true;
+        if(d<=engage)return true;
 #ifndef MUTANT_AUTHORITY_THREAT_NO_REACH
         return d<=ThreatReachM&&threatOfSam(s)>=ThreatMin;
 #else
@@ -113,7 +113,12 @@ Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vecto
     };
     if(e.player==0){   // nobody holds it yet: the nearest able Sam in range claims at once (two claims settle by id)
         if(!place)return Why::None;
-        const Sam* best=nullptr;for(const auto& s:sams)if(candidate(s)&&better(best,s))best=&s;
+#ifndef MUTANT_AUTHORITY_FIRST_REACH
+        const double first=e.reach>0?e.reach:EngageM;
+#else
+        const double first=EngageM;
+#endif
+        const Sam* best=nullptr;for(const auto& s:sams)if(candidate(s,first)&&better(best,s))best=&s;
         if(!best||best->player!=self)return Why::None;
 #ifdef MUTANT_AUTHORITY_FIRST_HOLD
         if(e.candidate!=self){e.candidate=self;e.candidateSince=now;}
@@ -177,14 +182,21 @@ Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vecto
 }
 void Table::pin(uint64_t key,uint64_t player){auto it=t_.find(key);if(it!=t_.end()){it->second.pin=player;it->second.candidate=0;}}
 void Table::keep(const std::set<uint64_t>& keys){for(auto it=t_.begin();it!=t_.end();)if(keys.count(it->first))++it;else it=t_.erase(it);}
-Step puppetStep(const Vec3& here,const Vec3& goal,uint64_t dtMs,double yaw){
+Step puppetStep(const Vec3& here,const Vec3& goal,uint64_t dtMs,double yaw,int seen){
     Step s;s.yaw=yaw;s.to=here;
     const double dx=goal[0]-here[0],dy=goal[1]-here[1],dz=goal[2]-here[2],d=std::hypot(dx,dy);
     if(d<=PuppetDeadM&&std::fabs(dz)<=1)return s;
     s.move=true;
     if(d>0.05)s.yaw=std::atan2(dx,dy);   // double.h fromState's yaw: forward (sin yaw, cos yaw)
 #ifndef MUTANT_AUTHORITY_PUPPET_JUMP
-    if(d>PuppetSnapM){s.to=goal;s.snapped=true;return s;}
+    // A move this game's porter could see slides; one he cannot see is put there at once; unknown: the old rule (put there beyond PuppetSnapM).
+#ifndef MUTANT_AUTHORITY_SLIDE_SNAPS
+    const bool far=d>PuppetSlideM;
+    if(seen==0&&far){s.to=goal;s.snapped=true;return s;}
+    if(seen==-1&&d>PuppetSnapM){s.to=goal;s.snapped=true;return s;}
+#else
+    if(d>PuppetSnapM){s.to=goal;s.snapped=true;return s;}   // the mutant: always put there beyond 40 m, seen or not
+#endif
     const double room=PuppetMps*double(std::min<uint64_t>(dtMs,500))/1000.0;
     const double f=d>room?room/d:1.0;
 #else

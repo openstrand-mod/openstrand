@@ -19,6 +19,7 @@
 #include "trapsteer.h"
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -36,12 +37,45 @@ constexpr bool isWorld(uint64_t key){return trapsteer::isWorldKey(key);}
 // The group for the spread of members over the Sams (authority::Entry::group): the 128 m cell the MULE stands in (the camp's
 // own UUID is not read here). Never 0.
 uint64_t groupOf(const Vec3& at);
-struct Pick {uint64_t key=0;size_t index=0;double metres=0;uint64_t group=0;};   // index: the MULE's place in the look's list
+struct Pick {uint64_t key=0;size_t index=0;double metres=0;uint64_t group=0;bool remote=false;   // index: the MULE's place in the look's list; remote: followed for its authority's place, its own copy being far
+    uint64_t player=0;uint8_t epoch=0;Vec3 at{};};   // remote: what that authority said (its player, epoch and place)
+// What was heard of a world MULE this game does not follow (yet): its authority's last STEER pose.
+struct Heard {uint64_t key=0,player=0;uint8_t epoch=0;Vec3 at{};uint64_t heardAt=0;};
 // The members to follow now. A MULE counts when it has a body (LOD 2: the actor the game realized), does not ride, is not
 // removed (state 5) and stands within TrackM of the porter (KeepM when its key is in `tracked`); at most MembersMax, the
 // nearest first (the key breaks a tie), deterministic. Nothing at all when `on` is false, when no other player is known within
 // OtherM (OtherKeepM while `tracked` is not empty; otherM: his distance, nullopt: nobody) or the porter is not read.
-std::vector<Pick> select(const std::vector<enemies::Mule>&,const std::optional<Vec3>& porter,const std::set<uint64_t>& tracked,bool on,const std::optional<double>& otherM);
+// `remote`: the MULEs another game runs (an authority other than this game, `self`) whose said place is within TrackM of the porter
+// (KeepM when followed) are followed too, whatever their own copy's place or LOD here (not riding, not removed, standing up):
+// the copy is put at that place. A MULE both near here and said near is a plain pick.
+std::vector<Pick> select(const std::vector<enemies::Mule>&,const std::optional<Vec3>& porter,const std::set<uint64_t>& tracked,bool on,const std::optional<double>& otherM,
+                         const std::vector<Heard>& remote={},uint64_t self=0);
+// The poses heard of world MULEs this game does not track yet: the last of each key for HeardMs, at most HeardMax (the oldest go).
+constexpr uint64_t HeardMs=5000;constexpr size_t HeardMax=64;
+class Remote {
+public:
+    void note(uint64_t key,uint64_t player,uint8_t epoch,const Vec3& at,uint64_t now);
+    std::vector<Heard> fresh(uint64_t now) const;   // within HeardMs
+    void forget(uint64_t key){m_.erase(key);}
+    void clear(){m_.clear();}
+    size_t size() const {return m_.size();}
+private:
+    std::map<uint64_t,Heard> m_;
+};
+// Who is near, with a grace. A player counts while the relay says he is near (his roster entry) or he is connected and fresh;
+// when that stops he still counts, at his last known place, for GraceMs (his state goes stale for seconds while he stands
+// still); he is gone at once when he left the roster (not in `known`) or the relay is offline.
+constexpr uint64_t GraceMs=12000;
+struct Player {uint64_t id=0;Vec3 at{};bool evidence=false;};   // evidence: on the relay's nearby roster now, or connected and fresh
+class Presence {
+public:
+    void look(const std::vector<Player>& known,bool relayUp,uint64_t now);
+    struct Entry {uint64_t id=0;Vec3 at{};uint64_t lastAt=0;};
+    std::vector<Entry> present(uint64_t now) const;
+    void clear(){m_.clear();}
+private:
+    std::map<uint64_t,Entry> m_;
+};
 // What this game kept of one member it follows: its actor as read when it was put to sleep, and whether it did.
 struct Kept {uint64_t key=0,address=0;uint32_t id=0;std::array<uint8_t,16> uuid{};bool slept=false;};
 struct Release {std::vector<uint64_t> wake;     // slept copies to wake (their AI) and stop writing: the actor is in this look's list as the same one

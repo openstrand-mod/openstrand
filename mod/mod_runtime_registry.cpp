@@ -314,7 +314,9 @@ namespace mod_runtime {
         return mod::trapopts::syncOf(g.p.options,g.p.kind)=="authority"&&trapSteerByOwner.count(g.p.owner)&&mod::trapopts::listed(mod::trapopts::Walking,g.p.kind);}
     void Runtime::authorityHeard(const ds::broadcast::SteerNews& n,uint64_t now){
         for(const auto& g:n.groups)for(const auto& p:g.poses){const uint64_t k=mod::authority::bare(p.key);
-            if(!trapAuth.find(k))continue;
+            if(!trapAuth.find(k)){   // a world MULE this game does not track (yet): its authority's last word, for worldmules::select
+                if(config.groupEnemyAuthority&&mod::worldmules::isWorld(k))worldHeard.note(k,n.source,mod::authority::epochOf(p.key),p.position,now);
+                continue;}
             const uint64_t was=trapAuth.of(k);trapAuth.heard(k,n.source,mod::authority::epochOf(p.key),now);trapMirror.member(k,trapAuth.of(k));
             if(trapAuth.of(k)!=was){
                 if(mod::worldmules::isWorld(k))note(("AUTHORITY world MULE "+mod::bosstrap::hexText(k)+": player "+std::to_string(trapAuth.of(k))+" took it (epoch "+std::to_string(trapAuth.find(k)->epoch)+", was "+std::to_string(was)+")\n").c_str());
@@ -326,10 +328,19 @@ namespace mod_runtime {
         // Every connected player at the last place heard, fresh or stale: a far player's state may go stale (not sent to
         // players not near), and leaving him out made his game's members look unowned-near (authority.cpp, live 2026-11-27).
         const uint64_t now=mod::nowMs();
-        for(const auto& o:othersShown)if(o.connected){const auto& q=o.render.state.position;if(std::isfinite(q[0])&&(q[0]!=0||q[1]!=0||q[2]!=0)){
+        // A player's state goes stale for seconds while he stands still (live: `connected 0 ... shown 0`): he counts at his last place
+        // for worldmules::GraceMs after the last sign of him (the relay's nearby roster, or connected and fresh); gone at once when he
+        // left the roster or the relay is offline (worldmules.h Presence).
+        {std::vector<mod::worldmules::Player> known;std::map<uint64_t,bool> ables;
+         for(const auto& o:othersShown){const auto& q=o.render.state.position;
+            mod::worldmules::Player pl;pl.id=o.id;if(std::isfinite(q[0]))pl.at={q[0],q[2],q[1]};   // the core's State: y up
+            pl.evidence=(o.connected&&std::isfinite(q[0])&&(q[0]!=0||q[1]!=0||q[2]!=0))||(crowd&&crowd->client().nearby().count(o.id)!=0);
+            known.push_back(pl);
             bool able=mod::authority::ableOfFlags(o.render.state.flags);   // down, caught, a private room or a cutscene: on his presence
             const auto h=ableHeard.find(o.id);if(h!=ableHeard.end()&&now>=h->second.second&&now-h->second.second<=AbleFreshMs)able=h->second.first;   // what he says himself
-            v.push_back({o.id,{q[0],q[2],q[1]},able});}}   // the core's State: y up
+            ables[o.id]=able;}
+         nearSams.look(known,!crowd||crowd->client().online(),now);
+         for(const auto& e:nearSams.present(now))v.push_back({e.id,e.at,ables.count(e.id)?ables[e.id]:true});}
         return v;}
     std::string Runtime::authorityScores(uint64_t key,const std::vector<mod::authority::Sam>& sams,uint64_t now){
         std::ostringstream o;o<<std::fixed<<std::setprecision(2);
@@ -343,8 +354,8 @@ namespace mod_runtime {
         note(("AUTHORITY able "+std::string(a.ableSet<0?"auto":a.ableSet?"yes":"no")+": this game's Sam is "+(ownAble()?"able":"unable")+" to be fought\n").c_str());}
     std::vector<ds::broadcast::SteerNews> Runtime::takeSteerNews(uint64_t now){   // the trap members' poses to trapMirror; the rest back
         std::vector<ds::broadcast::SteerNews> rest;if(!crowd)return rest;
-        // The world's MULEs this game follows (group_enemy_authority) go with the trap members, never to groupmules.h's holders.
-        const std::function<bool(uint64_t)> world=config.groupEnemyAuthority?std::function<bool(uint64_t)>([this](uint64_t k){return worldTracked(k);}):std::function<bool(uint64_t)>();
+        // The world's MULEs (group_enemy_authority: a key of that shape) go with the trap members, never to groupmules.h's holders.
+        const std::function<bool(uint64_t)> world=config.groupEnemyAuthority?std::function<bool(uint64_t)>([](uint64_t k){return mod::worldmules::isWorld(k);}):std::function<bool(uint64_t)>();
         for(auto& n:crowd->client().takeSteers()){const auto t=mod::trapsteer::trapPart(n,true,world);if(!t.groups.empty()){authorityHeard(t,now);trapMirror.heard(t,now);}
             auto r=mod::trapsteer::trapPart(n,false,world);if(!r.groups.empty())rest.push_back(r);}
         return rest;}
@@ -1049,11 +1060,18 @@ namespace mod_runtime {
                 try{payload=mod::enemyact::encodeAct(pl);}catch(const std::exception& x){note((std::string("ENEMYANIM not said: ")+x.what()+"\n").c_str());}
                 if(!payload.empty()&&client.act(payload.data(),payload.size(),now))++animSent;}}
         if(config.puppetProbe&&!cargoCommand.empty()&&now>=animDumpAt&&(!animMine.empty()||!animPuppets.empty())){animDumpAt=now+200;
+            // With 9 members these lines were 200 KB/s: the two copies nearest this porter, unless `enemyanim dump all`.
+            std::set<uint64_t> dumpKeys;
+            {std::vector<std::pair<double,uint64_t>> byDistance;const auto at0=anchorNow();
+             auto add=[&](uint64_t mk,uint64_t actor){double d=0;if(at0.pose.available)if(const auto a=actorAt(actor)){const auto p0=mod::puppet::transform(at0.pose).position;d=std::hypot((*a)[0]-p0[0],(*a)[1]-p0[1],(*a)[2]-p0[2]);}byDistance.push_back({d,mk});};
+             for(const auto& [mk,m]:animMine)add(mk,m.b.actor);for(const auto& [mk,p]:animPuppets)add(mk,p.actor);
+             std::sort(byDistance.begin(),byDistance.end());
+             for(size_t i=0;i<byDistance.size()&&(animDumpAll||i<2);++i)dumpKeys.insert(byDistance[i].second);}
             std::vector<float> qs;
             auto dump=[&](uint64_t mk,uint64_t e,const char* role){if(!readJoints(e,qs))return;std::ostringstream o;o<<std::fixed<<std::setprecision(3)
                 <<"ENEMYPOSE key 0x"<<std::hex<<mk<<std::dec<<" "<<role<<" t "<<now<<" joints "<<qs.size()/4<<" q";for(float f:qs)o<<" "<<f;o<<"\n";note(o.str().c_str());};
-            for(const auto& [mk,m]:animMine)dump(mk,m.b.entity,"mine");
-            for(const auto& [mk,p]:animPuppets)dump(mk,p.entity,"puppet");
+            for(const auto& [mk,m]:animMine)if(dumpKeys.count(mk))dump(mk,m.b.entity,"mine");
+            for(const auto& [mk,p]:animPuppets)if(dumpKeys.count(mk))dump(mk,p.entity,"puppet");
             // ENEMYREC: each copy's nonzero records (index:kind:value words), to diff the games record by record.
             auto recs=[&](uint64_t mk,const AnimBind& b,const char* role){uint64_t slots=0;uint32_t n=0;
                 if(!b.manager||!sampler->read(b.manager+0x50,&n,4)||n!=b.records||!sampler->read(b.manager+0x58,&slots,8)||!slots)return;
@@ -1063,14 +1081,14 @@ namespace mod_runtime {
                     const unsigned nw=k==3?4:k==2?3:1;bool z=true;for(unsigned j=0;j<nw;++j)if(k==0?(w[0]&0xff)!=0:w[j]!=0)z=false;if(z)continue;
                     o<<" "<<i<<":"<<unsigned(k);for(unsigned j=0;j<nw;++j)o<<":"<<std::hex<<(k==0?(w[0]&0xff):w[j])<<std::dec;}
                 o<<"\n";note(o.str().c_str());};
-            for(const auto& [mk,m]:animMine)recs(mk,m.b,"mine");
-            for(const auto& [mk,p]:animPuppets)recs(mk,p,"puppet");
+            for(const auto& [mk,m]:animMine)if(dumpKeys.count(mk))recs(mk,m.b,"mine");
+            for(const auto& [mk,p]:animPuppets)if(dumpKeys.count(mk))recs(mk,p,"puppet");
             auto look=[&](uint64_t mk,uint64_t e,const char* role){enemyDescribe(mk,e,role);const uint64_t c=lookAtOf(e);if(!c)return;
                 std::array<uint8_t,0x318> bytes{};if(!sampler->read(c,bytes.data(),bytes.size()))return;
                 std::ostringstream o;o<<"ENEMYLOOK key 0x"<<std::hex<<mk<<" "<<role<<" comp "<<c<<" bytes ";
                 for(size_t i=0x50;i<bytes.size();++i)o<<std::setw(2)<<std::setfill('0')<<unsigned(bytes[i]);o<<std::dec<<"\n";note(o.str().c_str());};
-            for(const auto& [mk,m]:animMine)look(mk,m.b.entity,"mine");
-            for(const auto& [mk,p]:animPuppets)look(mk,p.entity,"puppet");
+            for(const auto& [mk,m]:animMine)if(dumpKeys.count(mk))look(mk,m.b.entity,"mine");
+            for(const auto& [mk,p]:animPuppets)if(dumpKeys.count(mk))look(mk,p.entity,"puppet");
             // ENEMYWPN: the weapon's active handler (comp+0x270, as an offset into comp), the weapon state's flags W+0x450, and
             // the IK component's (vtable image+0x3dc97f8) right-arm mode +0x4d0, enables +0x664..+0x66b, +0xd68, quat +0x530.
             auto wpn=[&](uint64_t mk,const AnimBind& b,const char* role){if(!b.weapon)return;
@@ -1081,8 +1099,8 @@ namespace mod_runtime {
                 if(ik){uint32_t mode=0;uint8_t en[8]{};uint32_t d68=0;float qt[4]{};sampler->read(ik+0x4d0,&mode,4);sampler->read(ik+0x664,en,8);sampler->read(ik+0xd68,&d68,4);sampler->read(ik+0x530,qt,16);
                     o<<" ik_mode "<<mode<<" ik_en";for(auto e:en)o<<" "<<unsigned(e);o<<" ik_d68 "<<d68<<std::dec<<std::setprecision(3)<<" ik_q "<<qt[0]<<" "<<qt[1]<<" "<<qt[2]<<" "<<qt[3];}
                 o<<"\n";note(o.str().c_str());};
-            for(const auto& [mk,m]:animMine)wpn(mk,m.b,"mine");
-            for(const auto& [mk,p]:animPuppets)wpn(mk,p,"puppet");}
+            for(const auto& [mk,m]:animMine)if(dumpKeys.count(mk))wpn(mk,m.b,"mine");
+            for(const auto& [mk,p]:animPuppets)if(dumpKeys.count(mk))wpn(mk,p,"puppet");}
         if((animSent||animHeardN||hitStat.said||hitStat.heard||hitStat.threatSaid)&&now>=animNoteAt){animNoteAt=now+10000;std::ostringstream o;
             o<<"ENEMYANIM mine "<<animMine.size()<<" puppets "<<animPuppets.size()<<" said "<<animSent<<" heard "<<animHeardN<<" refused "<<animRefused
              <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" revoked "<<animRevoked<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<" events_said "<<animEventsSaid<<" events_replayed "<<animEventsReplayed<<" events_recorded "<<mod::animmsg::recorded()<<" poses_said "<<poseEntriesSaid<<" poses_heard "<<poseHeardN<<" poses_published "<<poseShownN<<" poses_refused "<<poseRefused<<" poses_mismatch "<<poseMismatch<<" pose_puppets "<<poseAttached.size()<<" pose_calls "<<mod::posehook::stats().calls.load()<<" pose_given "<<mod::posehook::stats().given.load()<<" pose_bad "<<mod::posehook::stats().bad.load()<<" pose_lost "<<mod::posehook::stats().lost.load()<<"\n";note(o.str().c_str());
