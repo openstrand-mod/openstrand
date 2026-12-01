@@ -751,6 +751,11 @@ int main(int argc,char** argv) {
         {launcher::Session take;take.group=launcher::Group::Host;take.noticeToken="token";take.choices.storyCases=true;take.choices.storyTake="share";
          auto fields=launcher::groupChoicesConfig(take);check(fields.find("\"story_take_cases\":\"share\"")!=std::string::npos,"the fresh take choice reaches the mod");
          auto pairs=launcher::groupChoicesPairs(take.choices);check(std::find(pairs.begin(),pairs.end(),std::make_pair(std::string("story_take_cases"),std::string("share")))!=pairs.end(),"the fresh take choice is saved");}
+        for(std::string mode:{"allow","ask","all"}){launcher::Session s2;s2.group=launcher::Group::Host;s2.noticeToken="token";s2.choices.storyCases=true;s2.choices.storyEarly=mode;
+         check(launcher::groupChoicesConfig(s2).find("\"story_early_finish\":\""+mode+"\"")!=std::string::npos,"the early-finish choice reaches the mod");
+         std::string kept;for(auto& kv:launcher::groupChoicesPairs(s2.choices))kept=launcher::strand::iniSet(kept,"launcher",kv.first,kv.second);
+         check(launcher::groupChoicesFromIni(kept).storyEarly==mode,"the early-finish choice is kept");}
+        check(launcher::groupChoicesFromIni("[launcher]\nstory_early_finish=never\n").storyEarly=="allow","an unknown early-finish choice is the default");
         auto taken=launcher::groupChoicesFromIni("[launcher]\nstory_take_cases=share\nstory_finish=host\n");check(taken.storyTake=="share"&&taken.storyFinish=="host","the story choices are read");
         auto defaulted=launcher::groupChoicesFromIni("[launcher]\nstory_finish=unknown\nstory_last_case=sometimes\nstory_delivered_cargo=\nbody_detail_metres=99999\nbody_hide_metres=abc\nspectate=2\n");
         check(defaulted.storyFinish=="each"&&defaulted.storyLast=="delivered"&&defaulted.storyDelivered=="remove"&&defaulted.bodyDetail==30&&defaulted.bodyHide==0&&!defaulted.spectate,"values that are not valid are the defaults");

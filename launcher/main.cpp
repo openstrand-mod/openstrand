@@ -99,7 +99,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,Invite,Copy,Leave,Ready,BackUp,OpenSaves,GamePath,Port,Lan,Tailscale,Privacy,Protocol,Guide,Home,Diagnose,World,HostSave,Import,Remove,LegacyLobby,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,TestModeBox,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,StoryCases=300,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,FightsHost,FightsJoin,EnemyPos,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,HostLegacy,StoryTake,StoryFinish};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,StoryCases=300,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,FightsHost,FightsJoin,EnemyPos,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,HostLegacy,StoryTake,StoryFinish,StoryEarly};
 const char* PolicyNames[]={"friends","solo","public"};
 const char* CutsceneRules[]={"each","majority","all","host"};   // the order of the choices of CutsceneSkip
 HWND child(int id){return GetDlgItem(window,id);}
@@ -1760,6 +1760,7 @@ void layoutGroup(int W){
     int h=wrapH(260,W);place(260,X0,y,W,h);y+=h+6;
     h=optionH(StoryCases,W);place(StoryCases,X0,y,W,h);y+=h+8;
     y+=settingsRow(278,StoryFinish,y,col,W-col,W);
+    y+=settingsRow(293,StoryEarly,y,col,W-col,W);
     y+=settingsRow(271,StoryTake,y,col,W-col,W);
     y+=settingsRow(261,StoryLast,y,col,W-col,W);y+=settingsRow(262,StoryDelivered,y,col,W-col,W)+14;
     place(HTogether,X0,y,W,26);y+=34;
@@ -1783,7 +1784,7 @@ void layoutGroup(int W){
     y+=settingsRow(273,RouteKey,y,col,160,W);y+=settingsRow(274,BoardKey,y,col,160,W);y+=settingsRow(275,HostileKey,y,col,160,W);
     h=wrapH(267,W);place(267,X0,y,W,h);y+=h+10;
     updateKeyNote();h=wrapH(276,W);place(276,X0,y,W,h);
-    bool edit=!net->lobby;for(int id:{StoryCases,StoryTake,StoryFinish,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,EnemyPos,FightsHost,FightsJoin,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote})EnableWindow(child(id),edit);
+    bool edit=!net->lobby;for(int id:{StoryCases,StoryTake,StoryFinish,StoryEarly,StoryLast,StoryDelivered,QuickChatBox,Spectate,StoryBosses,EnemyPos,FightsHost,FightsJoin,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote})EnableWindow(child(id),edit);
     for(auto& e:ExtraControls)EnableWindow(child(e.first),edit);
     EnableWindow(child(CutsceneWindow),edit);
     for(int id:{RouteKey,BoardKey,HostileKey})EnableWindow(child(id),edit);
@@ -2239,6 +2240,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==OthersDrawn&&event==EN_CHANGE){auto v=utf8(text(child(OthersDrawn)));if(!v.empty()&&v.size()<=2&&v.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(v));if(n<=32){othersDrawn=n;saveSettings();}}}
             if(id==Port&&event==EN_CHANGE){auto v=utf8(text(child(Port)));if(!v.empty()&&v.find_first_not_of("0123456789")==std::string::npos&&v.size()>=4&&v.size()<=5){auto p=std::stoul(v);if(p>=launcher::MinHostPort&&p<=launcher::MaxHostPort){port=unsigned(p);saveSettings();}}}
             if(id==StoryFinish&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyFinish=n==2?"host":n==1?"together":"each";saveSettings();}
+            if(id==StoryEarly&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyEarly=n==2?"all":n==1?"ask":"allow";saveSettings();}
             if(id==StoryTake&&event==CBN_SELCHANGE){groupChoices.storyTake=SendMessageW(child(id),CB_GETCURSEL,0,0)==1?"share":"keep";saveSettings();}
             if((id==StoryLast||id==StoryDelivered)&&event==CBN_SELCHANGE){bool second=SendMessageW(child(id),CB_GETCURSEL,0,0)==1;
                 if(id==StoryLast)groupChoices.storyLast=second?"always":"delivered";else groupChoices.storyDelivered=second?"keep":"remove";saveSettings();}
@@ -2431,6 +2433,9 @@ void buildControls(){
     label(PageGroup,278,L"Finish story orders:");control(PageGroup,StoryFinish,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"Each player independently",L"Together at our destinations",L"The story host hands in (continue at next start)"})SendMessageW(child(StoryFinish),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     SendMessageW(child(StoryFinish),CB_SETCURSEL,groupChoices.storyFinish=="host"?2:groupChoices.storyFinish=="together"?1:0,0);
+    label(PageGroup,293,L"Finish a story order early:");control(PageGroup,StoryEarly,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    for(auto name:{L"As the game allows",L"Only when the group agrees",L"Only with every case"})SendMessageW(child(StoryEarly),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    SendMessageW(child(StoryEarly),CB_SETCURSEL,groupChoices.storyEarly=="all"?2:groupChoices.storyEarly=="ask"?1:0,0);
     label(PageGroup,271,L"Cases when you take an order:");control(PageGroup,StoryTake,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"Keep all cases",L"Share cases already carried by the group"})SendMessageW(child(StoryTake),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     SendMessageW(child(StoryTake),CB_SETCURSEL,groupChoices.storyTake=="share"?1:0,0);

@@ -430,4 +430,18 @@ static void finishTogether(){
         CHECK(p.settings(true,true,"delivered","remove",1001+PolicyAgeMs,"keep",own).finish==own);
     }
 }
-int main(){finishTogether();arrivals();taking();serverRules();scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();gatedHolder();singleCase();takeover();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}
+// What finishing early reads here (earlyfinish.h): the rule, and who else takes part in an order.
+static void earlyRule(){
+    for(auto rule:{"players","allow","ask","all"})for(auto own:{"allow","ask","all"}){
+        Policy p;p.read("{\"format\":1,\"settings\":[{\"key\":\"story_early_finish\",\"value\":\""+std::string(rule)+"\"}]}",1000);
+        auto s=p.settings(true,true,"delivered","remove",1000,"keep","each",own);
+        CHECK(s.earlyFinish==(std::string(rule)=="players"?own:rule)&&s.earlyByServer==(std::string(rule)!="players"));
+        s=p.settings(true,true,"delivered","remove",1001+PolicyAgeMs,"keep","each",own);CHECK(s.earlyFinish==own&&!s.earlyByServer);
+        p.read("{\"format\":1,\"settings\":[{\"key\":\"story_early_finish\",\"value\":\"never\"}]}",2000);CHECK(p.settings(true,true,"delivered","remove",2000,"keep","each",own).earlyFinish==own);
+    }
+    Share s;auto v=view();s.step(v,1000);auto mine=ready(1,1,5);mine.own=true;auto other=ready(2,2,6),old=ready(1,3,7),gone=ready(0,4,8);old.age=119;
+    hear(s,{mine,other,old,gone},1000);
+    CHECK(s.others(M,1000)==std::set<int64_t>({6,7})&&s.others(M,2001)==std::set<int64_t>{6}&&s.others(M,121001).empty()&&s.others(11,1000).empty());
+    CHECK(s.underWay().count(M)&&!s.announcementsRefused());
+}
+int main(){earlyRule();finishTogether();arrivals();taking();serverRules();scopeAndUnits();holdsAndRecovery();journal();finalHandin();terminalAndCleanup();lastFromBatch();eventLogs();lastHolder();gatedHolder();singleCase();takeover();deliveredCargo();holdTransitions();if(failures)return 1;std::puts("storycases oracles passed");}

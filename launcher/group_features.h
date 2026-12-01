@@ -18,6 +18,7 @@ struct GroupChoices {
     std::string storyFinish="each";             // story_finish: each | together | host
     std::string storyLast="delivered";        // story_last_case: delivered (wait for the holder) | always
     std::string storyDelivered="remove";      // story_delivered_cargo: remove | keep
+    std::string storyEarly="allow";           // story_early_finish: allow | ask | all
     std::string cutsceneSkip="each";          // cutscene_skip: each | majority | all | host
     unsigned cutsceneVote=60;                 // cutscene_vote_seconds, 10..120
     bool spectate=false,storyBosses=false,hostFights=false,joinFights=false,enemyPositions=false;

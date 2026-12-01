@@ -178,6 +178,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `story_take_cases` | string `keep`, `share` | `keep` | Keep all cases on a fresh take, or share duplicates already held by the group; requires `share_story_cases`; not yet tried in a real game | [doc](features/group-orders.md#shared-story-cases) |
 | `story_last_case` | string `delivered`, `always` | `delivered` | Wait for the last unit's holder; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
 | `story_delivered_cargo` | string `remove`, `keep` | `remove` | Remove carried duplicates handed in by another player; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
+| `story_early_finish` | string `allow`, `ask`, `all` | `allow` | Hand in a shared story order with cases missing: as the game allows, only when the friends who have the order agree, or only with every case; requires `share_story_cases`; the server's rule `story_early_finish` may override it | [doc](features/group-orders.md#finishing-early) |
 | `cutscene_skip` | string `each`, `majority`, `all`, `host` | `each` | How the players in one cutscene skip it; the server's rule `cutscene_skip` may override it | [doc](features/cutscene-vote.md) |
 | `cutscene_vote_seconds` | int 10..120 | 60 | How long a vote waits for the others, and the longest the ready phase waits | [doc](features/cutscene-vote.md) |
 | `cutscene_window_seconds` | int 10..600 | 120 | Players who enter the same cutscene within this many seconds of each other form a group | [doc](features/cutscene-vote.md) |
@@ -353,6 +354,8 @@ Values and combinations:
 - `group_board requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `group_orders requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `share_story_cases requires group_orders`
+- `story_early_finish must be allow, ask or all`
+- `story_early_finish requires share_story_cases`
 - `story_take_cases must be keep or share`
 - `story_take_cases requires share_story_cases`
 - `story_last_case must be delivered or always`
@@ -648,10 +651,11 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 
 | `launcher.ini` key | Mod key | Written when |
 |---|---|---|
-| `share_story_cases` (0) | `share_story_cases`, with `story_take_cases`, `story_finish`, `story_last_case` and `story_delivered_cargo` | on, with the notice token; all four choices are written then, with their values |
+| `share_story_cases` (0) | `share_story_cases`, with `story_take_cases`, `story_finish`, `story_last_case`, `story_delivered_cargo` and `story_early_finish` | on, with the notice token; all five choices are written then, with their values |
 | `story_take_cases` (`keep`) | `story_take_cases` | `keep` or `share` |
 | `story_last_case` (`delivered`) | `story_last_case` | `delivered` or `always` |
 | `story_delivered_cargo` (`remove`) | `story_delivered_cargo` | `remove` or `keep` |
+| `story_early_finish` (`allow`) | `story_early_finish` | `allow`, `ask` or `all` |
 | `cutscene_skip` (`each`) | `cutscene_skip` | `majority`, `all` or `host`, with the notice token |
 | `cutscene_vote_seconds` (60) | `cutscene_vote_seconds` | 10 to 120 and not 60, with the notice token |
 | `cutscene_window_seconds` (120) | `cutscene_window_seconds` | 10 to 600 and not 120, with the notice token |

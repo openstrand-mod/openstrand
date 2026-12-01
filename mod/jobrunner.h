@@ -67,7 +67,7 @@ private:
 // one up (the other may have taken the telop since).
 class Telop {
 public:
-    enum class Who : uint8_t { None, Job, Editor };
+    enum class Who : uint8_t { None, Job, Editor, Early };
     bool show(Who w){bool other=owner_!=Who::None&&owner_!=w;
 #ifdef MUTANT_JOB_TELOP_OWNER
         other=false;

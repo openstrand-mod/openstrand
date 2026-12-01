@@ -111,6 +111,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     if(strand::iniGet(ini,"launcher","story_take_cases")=="share")c.storyTake="share";
     if(strand::iniGet(ini,"launcher","story_finish")=="together")c.storyFinish="together";
     if(strand::iniGet(ini,"launcher","story_finish")=="host")c.storyFinish="host";
+    {auto early=strand::iniGet(ini,"launcher","story_early_finish");if(early=="ask"||early=="all")c.storyEarly=early;}
     auto last=strand::iniGet(ini,"launcher","story_last_case"),delivered=strand::iniGet(ini,"launcher","story_delivered_cargo");
     if(last=="always")c.storyLast=last;
     if(delivered=="keep")c.storyDelivered=delivered;
@@ -137,6 +138,7 @@ std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupCho
             {"group_enemy_positions",b(c.enemyPositions)},
             {"body_detail_metres",std::to_string(c.bodyDetail)},{"body_hide_metres",std::to_string(c.bodyHide)}};
     for(auto& e:extras())pairs.push_back({e.key,b(c.*e.field)});
+    pairs.push_back({"story_early_finish",c.storyEarly});
     pairs.push_back({"cutscene_window_seconds",std::to_string(c.cutsceneWindow)});
     pairs.push_back({"route_record_key",keyName(c.routeKey)});pairs.push_back({"job_board_key",keyName(c.jobBoardKey)});pairs.push_back({"hostile_key",keyName(c.hostileKey)});
     return pairs;
@@ -160,6 +162,9 @@ std::string groupChoicesConfig(const Session& s) {
 #endif
         json+=",\"story_last_case\":\""+std::string(c.storyLast=="always"?"always":"delivered")+"\"";
         json+=",\"story_delivered_cargo\":\""+std::string(c.storyDelivered=="keep"?"keep":"remove")+"\"";
+#ifndef MUTANT_CHOICES_STORY_EARLY
+        json+=",\"story_early_finish\":\""+std::string(c.storyEarly=="ask"||c.storyEarly=="all"?c.storyEarly:"allow")+"\"";
+#endif
 #endif
     }
 #endif

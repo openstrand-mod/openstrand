@@ -165,7 +165,7 @@ struct Config {
     bool groupCarry=false;       // group_carry: H carries a player near who is down or caught; his game holds him at the carrier's back (carryplayer.h)
     bool groupOrders=false;      // group_orders: standard orders taken together by the players at one terminal, through the server (grouporders.h)
     bool shareStoryCases=false;  // share_story_cases: split cases of main/sub orders already under way here (storycases.h)
-    std::string storyFinish="each",storyLastCase="delivered",storyDeliveredCargo="remove",storyTakeCases="keep";
+    std::string storyFinish="each",storyLastCase="delivered",storyDeliveredCargo="remove",storyTakeCases="keep",storyEarlyFinish="allow";
     std::string cutsceneSkip="each";   // cutscene_skip: each | majority | all | host, how the players in one cutscene skip it (cutscenevote.h)
     unsigned cutsceneVoteSeconds=60,cutsceneWindowSeconds=120;   // cutscene_vote_seconds 10..120, cutscene_window_seconds 10..600
     bool cutsceneTogether=false;   // cutscene_together: a cutscene waits for the players near, up to the vote seconds

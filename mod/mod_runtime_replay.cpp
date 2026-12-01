@@ -336,7 +336,8 @@ namespace mod_runtime {
             if(config.groupOrders)note("GROUPORDER on: standard orders are taken together by the players at one terminal, through the server\n");}
         for(auto& a:enemyCourier->reads()){
             if(config.group){cutvote.hear(a,mod::nowMs());cutvoteGroup.hear(a);}
-            if(config.groupOrders){storyCasesOn=a.orders;storyCases.hear(a,mod::nowMs());}
+            if(config.groupOrders){if(a.read)storyCasesOn=a.orders;storyCases.hear(a,mod::nowMs());
+                std::lock_guard<std::mutex> guard(earlyLock);earlyFinish.hear(a,mod::nowMs());}
             if(config.groupVoidouts)voidReads.push_back(a);
             if(config.groupOrders)orderReads.push_back(a);
             if(config.groupReplays)replayReads.push_back(a);
@@ -360,7 +361,7 @@ namespace mod_runtime {
             if(auto at=serverAt())storyPolicyRead=std::async(std::launch::async,[a=*at]{
                 return mod::strand::get(a.address,a.port,a.base+"/coop/policy",std::string(),mod::strand::ConnectMs);});
         }
-        auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,config.storyLastCase,config.storyDeliveredCargo,now,config.storyTakeCases,config.storyFinish);
+        auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,config.storyLastCase,config.storyDeliveredCargo,now,config.storyTakeCases,config.storyFinish,config.storyEarlyFinish);
         if(storyPolicy.noticeOrders(settings)){note("STORYCASES server requested sharing; group_orders is off, story sharing unavailable\n");}
         if(settings.sharing)groupCourier();
         auto anchor=anchorNow();
@@ -386,11 +387,13 @@ namespace mod_runtime {
         if(anchor.pose.available)v.porter=mod::puppet::transform(anchor.pose).position;
         if(!v.gated&&!v.event)try {auto call=mod::orders::nativeGoal(*sampler);
             for(auto& g:mod::orders::readGoals(*sampler,sampler->base,0,call)){
+                if(g.found)earlyGoals[g.id]=g.points==0||g.points==1;   // 0: the order's own goal point; -1: unknown
                 if(g.points>1)v.multipleGoals.insert(g.id);
                 else if(g.found)v.goals[g.id]={g.at[0],g.at[1],g.at[2]};
             }
         }catch(const std::exception&){}   // destination arrivals wait for a readable goal
         auto step=storyCases.step(v,now);
+        lookEarlyFinish(v,settings,now);
         mod::storycases::Ops ops;
         ops.persist=[this](const std::string& text){
             if(text==storyCasesSaved)return true;

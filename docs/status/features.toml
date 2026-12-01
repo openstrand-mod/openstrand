@@ -1836,6 +1836,20 @@ test = "Setup: players on one group server with group_orders and share_story_cas
 needs = "two-pcs"
 
 [[feature]]
+id = "story-early-finish"
+name = "Finishing a story order early"
+pillar = "story"
+variant = ["shared"]
+area = "orders"
+keys = ["story_early_finish"]
+status = "In development"
+record = "docs/reference/features/group-orders.md#finishing-early"
+next = "live-test"
+task = "Verify in the game: the question's line over the terminal, the F10 hold, the notices after Back, the second confirm after the group agreed (and a page that asks twice), a partial delivery under all, cases stored by an earlier partial delivery, and a rule changed on the server while the page is open."
+test = "Setup: three players on one group server with share_story_cases and story_early_finish=ask, the same story order of six cases under way. Do: one player hands in two cases at the destination; the others hold F10; the player confirms again. Then the same with one player who does not answer, and with story_early_finish=all. Expect: the first confirm returns to the terminal's menu with nothing handed in, the others are asked, the second confirm finishes the order; without every answer, and under all, it does not, and a partial delivery still works."
+needs = "two-pcs"
+
+[[feature]]
 id = "story-host-continuation"
 name = "Continue from the story host's finished save"
 pillar = "story"

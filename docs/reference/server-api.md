@@ -525,6 +525,16 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Expiry / persistence: 1 day (memory)
   - Special rules: One entry per `(kind, key, party)`. Only the party starter may post start (`1`) or give-up (`3`)
     (`403` otherwise); any member may post success (`2`) or `unit`. Integer values preserved exactly.
+- `caseready`, `finishask`, `finishvote` ([Shared story cases](features/group-orders.md#shared-story-cases))
+  - Payload: `key` a mission id (`1..2^32-1`), `serial` (positive sequence), no `place`. `caseready`: `value` 0 withdrawn,
+    1 under way, 2 at the destination, no `data`. `finishask`: `value` a question's number (`1..2^53-1`; 0 takes it back,
+    without `data`), `data` 1 to 64 different unit numbers (`0..63`). `finishvote`: `value` that number (0 takes it back,
+    without `data`), `data: [party]` of the asking player. The server ignores a `party` and sets the sender's.
+  - Rule: `cargo` (`403` if off)
+  - Expiry / persistence: 1 day (memory); a reader counts a `caseready` for 120 s and a `finishask` for 60 s
+  - Special rules: One entry per `(kind, key, player)`; an older or equal `serial` is refused (`409`). The caller's own
+    entries are returned too (`own`), with `party`, `age` and `stamp` (the server's order); a `finishask` also with the
+    asking player's `name`. Entries of linked servers are not exchanged.
 - `supply`
   - Payload: `key` (online-ID hash), `value: 0`, `data: [m0..m5, r0..r5]` (integers `0..1000000`)
   - Rule: Paver rule (`offer_builds=yes`, `accept_offers=auto`, `build` allows)

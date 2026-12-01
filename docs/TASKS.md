@@ -23,11 +23,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Part | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [Story mode](#story-mode) | 16 | 0 | 1 | 3 | 1 | 21 |
+| [Story mode](#story-mode) | 17 | 0 | 1 | 3 | 1 | 22 |
 | [Post-story mode](#post-story-mode) | 18 | 0 | 7 | 2 | 1 | 28 |
 | [Both parts](#both-parts) | 47 | 0 | 3 | 1 | 1 | 52 |
 | [Foundation](#foundation) | 34 | 2 | 4 | 3 | 1 | 44 |
-| All | 115 | 2 | 15 | 9 | 4 | 145 |
+| All | 116 | 2 | 15 | 9 | 4 | 146 |
 
 ## Story mode
 
@@ -79,6 +79,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Story cases split between players (`share_story_cases`, `story_finish`)** (id `shared-story-cases`) (shared): In development; needs two PCs. [status](../STATUS.md#shared-story-cases) · [record](VERIFICATION.md#shared-story-cases)
   - Task: Verify the together finish style in the game, including six-of-six and early Min 1, readiness, lease expiry, old-server fallback and rule changes. Try the early finish and idle player with destination arrivals and the choices with three games; then run split main and sub deliveries with cases picked up by three players and on orders other than 1 and 5, then disconnect a holder over a real network, join late and load an older save; check recovery and each player's terminal story sequence.
   - Test: Setup: players on one group server with group_orders and share_story_cases enabled, each with the same main or sub order under way. Do: carry different cases, put one down, hand in a partial load, disconnect a holder, then finish at each terminal. Expect: carried copies stay, missing copies return, story rows stay open until their own terminal takes the carried and nearby cases, including friends' arrivals, and each player finishes with the game's story.
+- **Finishing a story order early (`story_early_finish`)** (id `story-early-finish`) (shared): In development; needs two PCs. [status](../STATUS.md#story-early-finish) · [reference](reference/features/group-orders.md#finishing-early)
+  - Task: Verify in the game: the question's line over the terminal, the F10 hold, the notices after Back, the second confirm after the group agreed (and a page that asks twice), a partial delivery under all, cases stored by an earlier partial delivery, and a rule changed on the server while the page is open.
+  - Test: Setup: three players on one group server with share_story_cases and story_early_finish=ask, the same story order of six cases under way. Do: one player hands in two cases at the destination; the others hold F10; the player confirms again. Then the same with one player who does not answer, and with story_early_finish=all. Expect: the first confirm returns to the terminal's menu with nothing handed in, the others are asked, the second confirm finishes the order; without every answer, and under all, it does not, and a partial delivery still works.
 - **Continue from the story host's finished save (`story_finish`)** (id `story-host-continuation`) (shared): In development; needs two PCs. [status](../STATUS.md#story-host-continuation) · [reference](reference/features/group-orders.md#finishing-through-the-story-host)
   - Task: Verify exact post-completion saves, quiet-state deferral, coalescing, timeline resets, guest staging and next-start adoption; live slot replacement still needs a native save-writer reservation.
   - Test: Setup: two players in one shared playthrough with story_finish=host and story_save=on. Do: the host finishes a story order; the guest keeps playing, then joins again and accepts the finished save. Expect: the named host save contains the completed orders, the guest's previous save set is kept in history, and completed cases do not return.

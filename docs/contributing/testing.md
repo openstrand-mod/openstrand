@@ -330,7 +330,7 @@ Each command is a file in the mod folder. The mod consumes it and accepts it onl
 - `puppet.handin` (hand-in command gate, `handin_gate.h`, off by default; requires `puppet_probe` and verified
   game-thread dispatch): `trace on <stamp>` / `trace off <stamp>` trace page lifetime, consumed commands, batch
   choices and unit indexes/flags, and changes to `H+0x22`. Turning trace on clears pending blocks and passes every
-  command until an explicit block request. `block N <stamp>`
+  command until an explicit block request (the player rule `story_early_finish`, when on, decides then). `block N <stamp>`
   replaces the next N complete batch confirms with native Back (`N=0..1000`, zero clears the counter); partial and
   unknown batches pass without using the counter. `state <stamp>` reads state without installing a hook. Turning
   trace off and setting the counter to zero removes the hook. Logs start with `HANDIN`, are limited to 32 lines/s

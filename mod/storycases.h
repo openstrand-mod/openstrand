@@ -12,14 +12,14 @@ constexpr uint64_t HeartbeatMs=10000,HoldMs=world::storycases::HoldSeconds*1000,
 constexpr uint64_t TakeoverMs=HeartbeatMs+5000;   // a freed case waits this long for another player who carries one to claim it
 // The public policy answer is refreshed without opening the server page. Failed/old answers mean players.
 constexpr uint64_t PolicyReadMs=groupevents::FailWaitMs,PolicyAgeMs=groupevents::WaitMaxMs;
-struct Settings {bool sharing=false,needsOrders=false;std::string finish="each",lastCase="delivered",deliveredCargo="remove",takeCases="keep";bool hostFinish=false,storySave=false;};
+struct Settings {bool sharing=false,needsOrders=false;std::string finish="each",lastCase="delivered",deliveredCargo="remove",takeCases="keep";bool hostFinish=false,storySave=false;std::string earlyFinish="allow";bool earlyByServer=false;};
 class Policy {
 public:
     void read(const std::string& body,uint64_t now);
     bool noticeOrders(const Settings&);   // once per session when the server asks for unavailable group orders
-    Settings settings(bool own,bool groupOrders,const std::string& last,const std::string& delivered,uint64_t now,const std::string& take="keep",const std::string& finish="each") const;
+    Settings settings(bool own,bool groupOrders,const std::string& last,const std::string& delivered,uint64_t now,const std::string& take="keep",const std::string& finish="each",const std::string& early="allow") const;
 private:
-    std::string finish_="players",take_="players",cases_="players",last_="players",delivered_="players";uint64_t at_=0;bool read_=false,ordersTold_=false;
+    std::string finish_="players",take_="players",early_="players",cases_="players",last_="players",delivered_="players";uint64_t at_=0;bool read_=false,ordersTold_=false;
     bool hostFinish_=false,storySave_=false;
 };
 struct View {
@@ -59,6 +59,12 @@ public:
     std::string dump() const;
     bool load(const std::string&);   // all-or-nothing, bounded, no I/O
     bool made(const cargo::Record& r) const {return made_.count(orders::UnitSync::key(r.mission,r.unit))!=0;}
+    // For finishing early (earlyfinish.h): the orders split here now, the cases a friend handed in, and the other players
+    // whose announcement for an order is fresh.
+    const std::set<uint64_t>& underWay() const {return active_;}
+    const std::set<uint64_t>& arrived() const {return arrived_;}
+    bool announcementsRefused() const {return readyRefused_;}
+    std::set<int64_t> others(uint64_t mission,uint64_t now) const;
 private:
     struct Ready {groupevents::Event e;uint64_t expires=0;};
     std::map<std::pair<uint64_t,int64_t>,Ready> ready_;
