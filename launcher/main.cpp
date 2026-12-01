@@ -51,8 +51,9 @@ launcher::GroupChoices groupChoices;   // the Group settings page (group_feature
 // story, exactly one active. The store is opened before anything reads or changes a save, and it recovers what a crash left half done.
 namespace pf=launcher::playflow;namespace pt=launcher::playthroughs;
 namespace ff=launcher::finishflow;
-ff::Session finishContext;std::string finishHostPlaythrough;int64_t finishAdopted=0;
+ff::Session finishContext;std::string finishHostPlaythrough,finishNote;ff::Taken finishTaken;int finishEpoch=0;
 void prepareFinishContext(const Session&,const strand::Policy&,bool publisher);
+bool finishMode(const strand::Policy&,const Session&);
 std::unique_ptr<pt::Store> store;
 pf::HostSettings hostSet;   // what Host a game starts (Settings, Play)
 bool hostsGroup(){return hostSet.mode==pf::Mode::Group;}
@@ -1007,22 +1008,25 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
         if(spoof==pf::Spoof::StartNew)mine.reset();
     }
     bool hasOwn=mine&&store->hasProgress(mine->id);
-    bool finishedOffer=false;
-    if(mine&&finished&&rules.hostFinish&&(rules.value("story_finish")=="host"||(rules.value("story_finish")=="players"&&s.choices.storyFinish=="host"))){
-        int64_t last=0;try{last=std::stoll(store->field(mine->id,"finish_generation"));}catch(const std::exception&){}
-        finishedOffer=ff::offerAtStart(mine->kind,pf::effectiveStart(rule,mine->start),*finished,last,rules.server,store->field(mine->id,"finish_host_playthrough"));
-        if(finishedOffer)look.meta=*finished;
+    auto offer=ff::Offer::None;
+    if(mine&&finished&&rules.hostFinish&&finishMode(rules,s)){
+        auto taken=ff::readTaken([&](const std::string& key){return store->field(mine->id,key);});
+        offer=ff::offerAtStart(mine->kind,pf::effectiveStart(rule,mine->start),*finished,taken,rules.server,store->field(mine->id,"finish_host_playthrough"),look.next);
     }
     auto plan=pf::planJoin(rule,mine?mine->start:pt::Start::HostFirst,hasOwn,hasOwn?store->progress(mine->id):pt::Summary{},mine?mine->hostFingerprint:std::string(),look);
-    if(finishedOffer&&plan.start==pt::Start::HostFirst&&plan.act==pf::Plan::Mine){plan.act=pf::Plan::Ask;plan.serverStory=true;plan.decision.reason="The host finished a story order. Continue from their save, keeping your present save set in history?";}
+    // The finished save stands in only where the plan would keep the player's own save under host_first; every plan that takes or
+    // asks about the host's save keeps the server's newest one (it is never older than what the player took).
+    bool finishedOffer=ff::offerInstead(plan,offer);
+    if(finishedOffer)look.meta=*finished;
     std::string mineName=hasOwn?mine->name:std::string();
     if(!hasOwn&&(plan.act==pf::Plan::Ask||plan.act==pf::Plan::Warn)){   // nothing of the server's own yet: show the save the player would play now
         plan.decision.mine=store->progress(store->active());if(auto a=store->get(store->active()))mineName=a->name;}
     auto answer=pf::Answer::Take;
     if(plan.act==pf::Plan::Ask||plan.act==pf::Plan::Warn){answer=askJoin(plan,mineName);}
     auto joined=pf::enactJoin(*store,plan,answer,pf::JoinTarget{rules.server,rules.name,hash,steamAccount()},spoof,[&](std::string& bytes,std::string& why){return downloadStory(t,look.meta,bytes,why);});
-    if(joined.start&&!look.meta.coverage.isNull()&&(plan.act==pf::Plan::Take||((plan.act==pf::Plan::Ask||plan.act==pf::Plan::Warn)&&answer==pf::Answer::Take))){
-        try{auto covered=world::storyfinish::coverage(look.meta.coverage);store->setField(joined.playthrough,"finish_host_playthrough",covered.playthrough);store->setField(joined.playthrough,"finish_generation",std::to_string(look.meta.generation));}catch(const std::exception&){}
+    if(joined.start&&look.meta.generation>0){
+        // Every take is remembered (covered or not), and so is "use my own" to the offered finished save: it is not offered again.
+        for(auto& field:ff::recordFields(ff::recordAfter(plan,answer,finishedOffer),look.meta))try{store->setField(joined.playthrough,field.first,field.second);}catch(const std::exception&){}
     }
     refreshPlayLine();
     said=(plan.note.empty()?std::string():plan.note+" ")+joined.status;
@@ -1030,43 +1034,103 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
 }
 // ---- What the host shares: his newest save, kept on his server for the group (storysave.h Publisher, playflow.h publishRound) ----
 update::Job shareJob;storysave::Publisher sharePublisher;pf::PublishResult shareGot;
-update::Job finishGuestJob;int64_t finishStaged=0;DWORD finishNext=0;int64_t finishGuestGot=0;bool gameWasUp=false;std::string finishResetSeen;
+update::Job finishGuestJob,finishHostJob;int64_t finishStaged=0,finishGuestGot=0;int finishGuestEpoch=0;DWORD finishNext=0,finishHostNext=0;int finishHostTries=0;bool finishHostPending=false,gameWasUp=false;std::string finishResetSeen;
+struct FinishHostResult {int epoch=0;bool authorised=false,done=false,ready=false;ff::Start plan;std::string why;} finishHostGot;
+// The mode this launcher acts on: the server's rule, or the player's own choice where the server leaves it to the players.
+bool finishMode(const strand::Policy& rules,const Session& s){auto mode=rules.value("story_finish");return mode=="host"||(mode=="players"&&s.choices.storyFinish=="host");}
+// One launcher line for a reason the feature stays idle; the Play page shows it with the status.
+void finishSay(const std::string& text){finishNote=text;lastState.clear();if(net&&!text.empty()&&net->status.find(text)==std::string::npos)net->status+=(net->status.empty()?"":" ")+text;}
+fs::path finishMod(){return options.data/"redirect-data"/"mod";}
+void writeFinishSession(){if(finishContext.instance.empty())return;try{atomicWrite(finishMod()/"story-finish-session.json",world::storyfinish::document(finishContext).dump());}catch(const std::exception&){}}
 void prepareFinishContext(const Session& s,const strand::Policy& rules,bool publisher){
-    for(auto job:{&finishGuestJob,&shareJob}){while(job->busy()&&!job->finished())Sleep(30);if(job->finished())job->collect();}
+    // No waiting on the window's thread: a job of the earlier context that is still running drops its result (the epoch).
+    ++finishEpoch;
     auto p=store?store->get(store->active()):std::nullopt;
-    finishContext={};finishHostPlaythrough.clear();finishAdopted=0;finishStaged=0;finishNext=0;finishResetSeen.clear();
-    if(p&&!rules.server.empty()){
-        finishContext={world::identity::newNonce(),p->id,rules.server,publisher?hostSet.story==pf::Story::Shared:p->kind==pt::Kind::Shared&&p->serverId==rules.server,publisher};
-        if(publisher&&!ff::authorisedPublisher(targetOf(s),strand::transport(targetOf(s))))finishContext.shared=finishContext.publisher=false;
-        finishContext.name=world::storysave::title(s.name);
+    finishContext={};finishHostPlaythrough.clear();finishTaken={};finishStaged=0;finishNext=0;finishResetSeen.clear();finishNote.clear();finishHostPending=false;finishHostTries=0;finishHostNext=0;
+    const auto mod=finishMod();std::error_code ec;
+    // The capture the mod made and the launcher did not send yet, and what the mod already told the player, stay across launches.
+    for(auto name:{"story-finish-offer.json","story-finish-reset.json"})fs::remove(mod/name,ec);
+    if(!p||rules.server.empty()){fs::remove(mod/"story-finish-session.json",ec);return;}
+    finishContext={world::identity::newNonce(),p->id,rules.server,false,false};finishContext.name=world::storysave::title(s.name);
+    if(publisher){
+        // Whether this launcher may publish is decided by a background job (finishHostTick), with retries.
+        finishContext.shared=hostSet.story==pf::Story::Shared;finishHostPending=true;
+        if(!finishContext.shared)finishContext.why="This group is set to each player's own story, so no finished save is shared.";
+        else finishContext.why="Waiting to learn whether this launcher may publish for the group.";
+    }else{
+        auto start=pf::effectiveStart(pf::rulesOf(rules),p->start);
+        const bool group=p->kind==pt::Kind::Shared&&p->serverId==rules.server;
+        finishContext.shared=group&&start!=pt::Start::Mine;
+        if(!group)finishContext.why="This save set is not the group's story, so the host's finished saves are not offered.";
+        else if(start==pt::Start::Mine)finishContext.why="Your start rule keeps your own save at every start, so the host's finished saves are not offered to you.";
+        if(!finishContext.shared&&rules.hostFinish&&finishMode(rules,s))finishSay(finishContext.why);
         finishHostPlaythrough=store->field(p->id,"finish_host_playthrough");
-        try{finishAdopted=std::stoll(store->field(p->id,"finish_generation"));}catch(const std::exception&){}
+        finishTaken=ff::readTaken([&](const std::string& key){return store->field(p->id,key);});
+        // An offer staged by an earlier run is kept, neither fetched nor announced again.
+        if(finishContext.shared)if(auto staged=ff::loadStaged(options.data/"playthroughs"/p->id/"finish-staging",steamAccount())){
+            finishStaged=staged->generation;try{atomicWrite(mod/"story-finish-offer.json",ff::document(*staged,finishContext).dump());}catch(const std::exception&){}}
     }
-    auto mod=options.data/"redirect-data"/"mod";std::error_code ec;
-    for(auto name:{"story-finish-ready.json","story-finish-offer.json","story-finish-reset.json"})fs::remove(mod/name,ec);
-    if(!finishContext.instance.empty()){
-        atomicWrite(mod/"story-finish-session.json",world::storyfinish::document(finishContext).dump());
-        if(finishContext.publisher){auto reset=world::storyfinish::document(finishContext);reset.set("reset",true);atomicWrite(mod/"story-finish-reset.json",reset.dump());}
-    }else fs::remove(mod/"story-finish-session.json",ec);
+    writeFinishSession();
+}
+// The host launch's second half, on a worker: is this player the server's publisher (retried with a growing pause, never given up),
+// and what the launch does with the coverage already there (ff::planStart). The window thread applies the result.
+void finishHostTick(){
+    if(finishHostJob.finished()){
+        finishHostJob.collect();auto r=finishHostGot;
+        if(r.epoch==finishEpoch&&finishHostPending){
+            if(!r.done){
+                ++finishHostTries;finishHostNext=GetTickCount()+std::min<DWORD>(300000,15000u<<std::min(finishHostTries,4));
+                if(!r.authorised&&finishHostTries==1){finishContext.why="This launcher could not confirm it is the server's owner (it tries again).";writeFinishSession();finishSay("Finished-save sharing waits: this launcher could not confirm it is the server's owner. It tries again.");}
+            }else{
+                finishHostPending=false;std::error_code ec;
+                if(r.plan.dropReady)fs::remove(finishMod()/"story-finish-ready.json",ec);
+                finishContext.publisher=finishContext.shared&&r.authorised;
+                finishContext.covered=r.plan.covered?*r.plan.covered:world::storyfinish::Coverage{};
+                finishContext.why=finishContext.shared?std::string():finishContext.why;
+                writeFinishSession();
+                if(!finishContext.why.empty())finishSay(finishContext.why);
+                else if(r.plan.forget)lastState.clear();
+            }
+        }
+    }
+    if(!finishHostPending||finishHostJob.busy()||GetTickCount()<finishHostNext||!haveStrand||strandSession.group!=Group::Host)return;
+    auto c=finishContext;c.publisher=true;auto session=strandSession;const auto epoch=finishEpoch;const auto mod=finishMod();fs::path account;try{account=coopAccount();}catch(const std::exception&){}
+    finishHostJob.start([c,session,epoch,mod,account]{
+        FinishHostResult r;r.epoch=epoch;
+        try{
+            auto t=targetOf(session);auto fetch=strand::transport(t);
+            r.authorised=ff::authorisedPublisher(t,fetch);
+            if(r.authorised){
+                std::string why;storysave::Description d;std::optional<world::storyfinish::Coverage> server,ready;
+                bool looked=storysave::describe(t,fetch,d,why);
+                if(looked&&d.finished)try{server=world::storyfinish::coverage(d.finished->coverage);}catch(const std::exception&){}
+                json::Value covered;if(!account.empty()&&ff::exact(mod,account,c,covered))try{ready=world::storyfinish::coverage(covered);}catch(const std::exception&){}
+                r.plan=ff::planStart(c,server,ready);
+                r.done=looked&&(!r.plan.forget||storysave::forgetFinished(t,fetch,why));
+            }
+        }catch(const std::exception&){}
+        finishHostGot=r;});
 }
 void finishGuestTick(){
-    if(finishGuestJob.finished()){finishGuestJob.collect();if(finishGuestGot>finishStaged)finishStaged=finishGuestGot;finishNext=GetTickCount()+15000;}
+    if(finishGuestJob.finished()){finishGuestJob.collect();if(finishGuestEpoch==finishEpoch&&finishGuestGot>finishStaged)finishStaged=finishGuestGot;finishNext=GetTickCount()+15000;}
     if(finishGuestJob.busy()||GetTickCount()<finishNext||!gameWasUp||!haveStrand||!finishContext.shared||finishContext.publisher)return;
-    auto c=finishContext;auto s=strandSession;auto hostPlaythrough=finishHostPlaythrough;auto last=std::max(finishAdopted,finishStaged);auto account=steamAccount();auto data=options.data;
-    finishGuestJob.start([c,s,hostPlaythrough,last,account,data]{
-        finishGuestGot=0;try{
+    auto c=finishContext;auto s=strandSession;auto hostPlaythrough=finishHostPlaythrough;auto taken=finishTaken;if(finishStaged>taken.generation){taken.generation=finishStaged;taken.hash.clear();}
+    auto account=steamAccount();auto data=options.data;const auto epoch=finishEpoch;
+    finishGuestJob.start([c,s,hostPlaythrough,taken,account,data,epoch]{
+        finishGuestGot=0;finishGuestEpoch=epoch;try{
             auto t=targetOf(s);auto fetch=strand::transport(t);strand::Policy rules;
-            if(strand::fetchPolicy(t,fetch,rules)!=strand::Fetch::Ok||!rules.hostFinish||rules.value("story_save")!="on"||rules.server!=c.server)return;
-            auto mode=rules.value("story_finish");if(mode!="host"&&!(mode=="players"&&s.choices.storyFinish=="host"))return;
+            if(strand::fetchPolicy(t,fetch,rules)!=strand::Fetch::Ok||!rules.hostFinish||rules.value("story_save")!="on"||rules.server!=c.server||!finishMode(rules,s))return;
             std::string why;if(!strand::identify(t,rules,int64_t(std::time(nullptr)),why))return;
-            storysave::Description d;if(!storysave::describe(t,fetch,d,why)||!d.finished||!ff::eligible(c,*d.finished,last,hostPlaythrough))return;
-            const auto m=*d.finished;auto folder=data/"playthroughs"/c.playthrough/"finish-staging";fs::create_directories(folder);
-            auto got=storysave::download(t,fetch,m,folder/(m.hash+".part"),last);if(!got.ok)return;
+            storysave::Description d;if(!storysave::describe(t,fetch,d,why)||!d.finished)return;
+            auto offer=ff::eligible(c,*d.finished,taken,hostPlaythrough,d.nextGeneration);if(offer==ff::Offer::None)return;
+            const auto m=*d.finished;auto folder=data/"playthroughs"/c.playthrough/"finish-staging";
+            auto part=ff::partFile(folder);
+            auto got=storysave::download(t,fetch,m,part,taken.generation);if(!got.ok)return;
             auto name=world::storysave::title(m.coverage.get("host").string());
-            auto staged=ff::stage(c,m,got.bytes,account,folder/"checkpoint.dat",name.empty()?"The host":name);
+            auto staged=ff::stage(c,m,got.bytes,account,folder/"checkpoint.dat",name.empty()?"The host":name);staged.otherStory=offer==ff::Offer::OtherStory;
             atomicWrite(folder/"offer.json",ff::document(staged,c).dump());
             atomicWrite(data/"redirect-data"/"mod"/"story-finish-offer.json",ff::document(staged,c).dump());finishGuestGot=m.generation;
-            std::error_code ec;fs::remove(folder/(m.hash+".part"),ec);
+            std::error_code ec;fs::remove(part,ec);
         }catch(const std::exception&){} });
 }
 struct Share {bool active=false,seenGame=false,exitDone=false,startDone=false;DWORD next=0,since=0;std::string line;bool exiting=false;int rounds=0;pf::Shared last=pf::Shared::Waiting;} share;
@@ -1078,7 +1142,7 @@ void beginSharing(){
     share.active=true;share.line="Shared story: your newest save goes to the server once it is ready.";
 }
 void shareTick(){
-    finishGuestTick();
+    finishGuestTick();finishHostTick();
     if(!share.active||!haveStrand||strandSession.group!=Group::Host)return;
     if(shareJob.finished()){
         shareJob.collect();auto r=std::move(shareGot);share.last=r.what;
@@ -1096,24 +1160,9 @@ void shareTick(){
         try{
             auto mine=ownSave();std::filesystem::path file;
             if(mine)file=coopAccount()/mine->folder/"checkpoint.dat";
-            auto t=targetOf(session);auto fetch=strand::transport(t);const auto mod=options.data/"redirect-data"/"mod";
-            auto reset=mod/"story-finish-reset.json";
-            if(context.shared&&context.publisher){std::ifstream f(reset);std::string text((std::istreambuf_iterator<char>(f)),{});
-                if(!text.empty())try{auto v=json::parseFile(text,2048);auto c=world::storyfinish::session(v);std::string why;
-                    if(text!=finishResetSeen&&v.get("reset").boolean()&&c.instance==context.instance&&c.playthrough==context.playthrough&&c.server==context.server&&storysave::forgetFinished(t,fetch,why))finishResetSeen=text;
-                }catch(const std::exception&){} }
-            json::Value covered;
-            auto exact=ff::exact(mod,coopAccount(),context,covered);
-            if(exact){strand::Policy rules;if(strand::fetchPolicy(t,fetch,rules)!=strand::Fetch::Ok||!rules.hostFinish)exact.reset();}
-            if(exact){
-                storysave::Description d;std::string why;
-                if(storysave::describe(t,fetch,d,why)&&d.finished){
-                    if(d.finished->hash==world::storysave::hash(exact->bytes)&&d.finished->coverage.dump()==covered.dump())exact.reset();
-                    else if(d.finished->coverage.get("timeline").string()!=covered.get("timeline").string())storysave::forgetFinished(t,fetch,why);
-                }
-            }
-            if(exact)r=pf::publishRound(sharePublisher,t,fetch,exact,coopAccount()/exact->folder/"checkpoint.dat",int64_t(std::time(nullptr)),running,exit,offset,covered);
-            else r=pf::publishRound(sharePublisher,t,fetch,mine,file,int64_t(std::time(nullptr)),running,exit,offset);
+            auto t=targetOf(session);auto fetch=strand::transport(t);std::string coveredNote;
+            r=ff::sharingRound(sharePublisher,t,fetch,context,finishMod(),coopAccount(),mine,file,int64_t(std::time(nullptr)),running,exit,offset,finishResetSeen,coveredNote);
+            if(!coveredNote.empty()&&r.what!=pf::Shared::Failed&&r.message.empty())r.message=coveredNote;
         }catch(const std::exception& e){r.what=pf::Shared::Failed;r.message=std::string("Shared story: your save could not be sent (")+e.what()+"). The launcher tries again.";}
         shareGot=std::move(r);});
 }
@@ -1238,7 +1287,7 @@ void joinSession(Session s){
     options.game=gameFolder;launchGame(options,s,false,[&](Session& prepared){prepareFinishContext(prepared,rules,false);});
     jobLaunched(s);
     startVoiceForGroup(strandSession);
-    net->status=(options.prepareOnly?"Configuration prepared; no game started.":"Joining the group's server at "+s.server+". Steam launch requested using separate co-op saves.")+(saveNote.empty()?"":" "+saveNote);
+    net->status=(options.prepareOnly?"Configuration prepared; no game started.":"Joining the group's server at "+s.server+". Steam launch requested using separate co-op saves.")+(saveNote.empty()?"":" "+saveNote)+(finishNote.empty()?"":" "+finishNote);
 }
 void joinGroup(const ci_invite& invite){joinSession(groupJoin(invite,groupRoute(invite,probeServers(invite)),chosenSession()));}
 // ---- Public servers (publiclist.h): the list is read and every server pinged by one background job; the player joins one

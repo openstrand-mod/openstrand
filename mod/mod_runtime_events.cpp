@@ -921,18 +921,44 @@ namespace mod_runtime {
     void Runtime::tickHostFinish(uint64_t now){
         if(!config.group||!sampler||now<finishAt+500)return;
         finishAt=now;
-        if(!finishSession)try{
-            std::ifstream f(storyFolder/"story-finish-session.json");std::string b((std::istreambuf_iterator<char>(f)),{});
-            finishSession=mod::storyfinish::session(json::parseFile(b,2048));
-            if(finishSession->shared&&finishSession->publisher)finishHost=std::make_unique<mod::storyfinish::Host>(*finishSession);
-        }catch(const std::exception&){return;}
+        // One mod-log line per reason, so a feature that stays idle says why without repeating itself.
+        auto once=[&](const std::string& key,const std::string& text){if(finishLogged.insert(key).second)note(("STORYFINISH "+text+"\n").c_str());};
+        auto put=[&](const std::filesystem::path& file,const std::string& text)->bool{
+            auto temp=file;temp+=".tmp";
+            try{{std::ofstream f(temp,std::ios::binary|std::ios::trunc);f.exceptions(std::ios::badbit|std::ios::failbit);f<<text;f.flush();}
+#ifdef _WIN32
+                return MoveFileExW(temp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
+#else
+                std::filesystem::rename(temp,file);return true;
+#endif
+            }catch(const std::exception&){return false;}};
+        auto slurp=[&](const std::filesystem::path& file){std::ifstream f(file,std::ios::binary);return std::string((std::istreambuf_iterator<char>(f)),{});};
+        // The launcher may finish its checks (is this player the server's publisher?) after the game started: until this player
+        // is the publisher the session file is read again.
+        if(!finishSession||(!finishHost&&now>=finishSessionAt+2000)){
+            finishSessionAt=now;
+            try{
+                auto session=mod::storyfinish::session(json::parseFile(slurp(storyFolder/"story-finish-session.json"),4096));
+                if(!finishSession||session.instance!=finishSession->instance||session.publisher!=finishSession->publisher||session.shared!=finishSession->shared)finishSession=session;
+                if(!finishSession->why.empty())once("why:"+finishSession->why,"idle: "+finishSession->why);
+                if(finishSession->shared&&finishSession->publisher&&!finishHost){
+                    std::vector<uint64_t> restored;
+                    try{restored=mod::storyfinish::pendingFrom(*finishSession,json::parseFile(slurp(storyFolder/"story-finish-pending.json"),2048));}catch(const std::exception&){}
+                    finishHost=std::make_unique<mod::storyfinish::Host>(*finishSession,restored);
+                }
+            }catch(const std::exception&){if(!finishSession)return;}
+        }
+        if(!finishSession)return;
         if(!finishHost){
             if(finishSession->shared)try{
-                std::ifstream f(storyFolder/"story-finish-offer.json");std::string b((std::istreambuf_iterator<char>(f)),{});auto v=json::parseFile(b,4096);
-                if(mod::storyfinish::offered(*finishSession,v,finishOfferSeen)){
+                auto v=json::parseFile(slurp(storyFolder/"story-finish-offer.json"),4096);
+                if(!finishAnnounced){try{finishAnnounced=mod::storyfinish::announcedFrom(*finishSession,json::parseFile(slurp(storyFolder/"story-finish-announced.json"),512));}catch(const std::exception&){finishAnnounced=0;}}
+                if(mod::storyfinish::offered(*finishSession,v,std::max(finishOfferSeen,*finishAnnounced))){
                     auto c=world::storyfinish::coverage(v);finishOfferSeen=v.get("generation").integer();auto host=world::storysave::title(v.get("host").string());
-                    auto text=(host.empty()?std::string("The host"):host)+(c.orders.size()==1?" finished a story order.":" finished "+std::to_string(c.orders.size())+" story orders.")+" Their save is offered at your next start. Your own save is kept, and you can finish it yourself.";
+                    auto text=v.get("other_story").boolean()?std::string("The host now plays another story playthrough. Their save is offered at your next start. Your own save is kept."):
+                        (host.empty()?std::string("The host"):host)+(c.orders.size()==1?" finished a story order.":" finished "+std::to_string(c.orders.size())+" story orders.")+" Their save is offered at your next start. Your own save is kept, and you can finish it yourself.";
                     chatLines.emplace_back(mod::debugmenu::wide(text));
+                    finishAnnounced=finishOfferSeen;put(storyFolder/"story-finish-announced.json",mod::storyfinish::announcedDocument(*finishSession,finishOfferSeen).dump());
                 }
             }catch(const std::exception&){}
             return;
@@ -945,19 +971,17 @@ namespace mod_runtime {
         v.saveBusy=!state.readable||state.requests||state.pending;
         const auto u=mod::ui::read(*sampler,sampler->base,v.loaded);
         v.quiet=mod::storyfinish::quiet(state.inGame,cache.gated,inEvent,going.first||going.second,anchor.entity,u);
+        v.room=mod::storyfinish::room(state.inGame,cache.gated,inEvent,going.first||going.second,anchor.entity,u);
         if(v.loaded)v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
-        if(!finishAccount)try{finishAccount=mod::story::account(storyFolder);}catch(const std::exception&){return;}
-        v.newest=mod::story::newest(finishAccount->folder);
+        // A missing or ambiguous account folder only stops the capture of a file: completions are still noted.
+        if(!finishAccount)try{finishAccount=mod::story::account(storyFolder);}catch(const std::exception& e){once(std::string("account:")+e.what(),std::string("cannot find the save folder, completions are kept but nothing is captured: ")+e.what());}
+        v.account=bool(finishAccount);
+        if(finishAccount)v.newest=mod::story::newest(finishAccount->folder);
         auto step=finishHost->tick(v);const auto file=storyFolder/"story-finish-ready.json";
-        if(step.clear){std::error_code ec;std::filesystem::remove(file,ec);
-            try{auto v=mod::storyfinish::document(*finishSession);v.set("reset",true);v.set("timeline_reset",now);auto reset=storyFolder/"story-finish-reset.json",temp=reset;temp+=".tmp";
-                {std::ofstream f(temp,std::ios::binary|std::ios::trunc);f.exceptions(std::ios::badbit|std::ios::failbit);f<<v.dump();f.flush();}
-#ifdef _WIN32
-                MoveFileExW(temp.c_str(),reset.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);
-#else
-                std::filesystem::rename(temp,reset);
-#endif
-            }catch(const std::exception&){} }
+        if(step.pending&&!put(storyFolder/"story-finish-pending.json",mod::storyfinish::pendingDocument(*finishSession,*step.pending).dump()))once("pending","could not write the pending completions");
+        if(step.clear){std::error_code ec;std::filesystem::remove(file,ec);finishAwait.reset();
+            auto reset=mod::storyfinish::document(*finishSession);reset.set("reset",true);reset.set("timeline_reset",now);
+            if(!put(storyFolder/"story-finish-reset.json",reset.dump()))once("reset","could not write the reset request");}
         if(step.save)try{if(!finishSave)finishSave=mod::story::nativeSave(*sampler);finishSave();}
             catch(const std::exception& e){finishHost->failed();note((std::string("STORYFINISH save unavailable: ")+e.what()+"\n").c_str());}
         if(step.ready)try{
@@ -966,14 +990,15 @@ namespace mod_runtime {
             if(!c||!after||!(*after==m.file)||c->bytes.size()!=m.file.size)return;
             m.hash=world::storysave::hash(c->bytes);m.time=int64_t(std::time(nullptr));
             auto manifest=mod::storyfinish::document(m);manifest.set("host",world::storysave::title(finishSession->name));
-            auto temp=file;temp+=".tmp";{std::ofstream f(temp,std::ios::binary|std::ios::trunc);f.exceptions(std::ios::badbit|std::ios::failbit);f<<manifest.dump();f.flush();}
-#ifdef _WIN32
-            if(!MoveFileExW(temp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))return;
-#else
-            std::filesystem::rename(temp,file);
-#endif
-            finishHost->published();chatLines.emplace_back(u"Saved for your group: they can continue from here.");
+            if(!put(file,manifest.dump()))return;
+            finishHost->published();finishAwait=m;
+            // Saved here is not yet sent: the launcher says so by writing the published file (below).
+            chatLines.emplace_back(u"Saved; sending to your group.");
         }catch(const std::exception& e){note((std::string("STORYFINISH waiting for the finished save: ")+e.what()+"\n").c_str());}
+        if(finishAwait)try{
+            if(mod::storyfinish::publishedMatches(json::parseFile(slurp(storyFolder/"story-finish-published.json"),512),finishAwait->covered,finishAwait->hash)){
+                chatLines.emplace_back(u"Your group can continue from your save.");finishAwait.reset();}
+        }catch(const std::exception&){}
     }
     void Runtime::tickStory(uint64_t now) {
         tickHostFinish(now);
