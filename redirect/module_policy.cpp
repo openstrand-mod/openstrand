@@ -148,12 +148,39 @@ std::wstring module_request_path(const std::wstring& requested) {
 #ifdef MUTANT_MODULE_NO_PREFIX
     return requested;   // the old behaviour: a prefixed driver request is refused and the game ends
 #else
+    auto sep=[](wchar_t ch){return ch==L'\\'||ch==L'/';};
+#ifndef MUTANT_MODULE_DOUBLED
+    // Only a drive path: the two leading separators of a UNC or prefixed name mean something.
+    if(requested.size()>=3 && requested[1]==L':' && sep(requested[2])) {
+        std::wstring plain;
+        for(auto ch:requested) if(plain.empty() || !sep(ch) || !sep(plain.back())) plain+=ch;
+        return plain;
+    }
+#endif
+#ifdef MUTANT_MODULE_DOUBLED_ANY
+    {   // separators collapsed in every path: a UNC or prefixed name loses what marks it
+        std::wstring plain;
+        for(auto ch:requested) if(plain.empty() || !sep(ch) || !sep(plain.back())) plain+=ch;
+        return plain;
+    }
+#endif
+    (void)sep;
 #ifndef MUTANT_MODULE_ANY_PREFIX
     if(requested.size()<4 || requested.compare(0,4,L"\\\\?\\")!=0) return requested;
 #endif
     auto split=split_namespace(requested);
     return split.kind==PathKind::drive?split.path:requested;
 #endif
+}
+const wchar_t* module_refusal_reason(const ModulePolicy& c,const std::wstring& path,bool request_valid,bool evidence) {
+    if(c.mode==ModuleMode::strict) return L"strict mode";
+#ifndef MUTANT_MODULE_REASON
+    if(!request_valid || canonical(path).empty()) return L"path form not accepted";
+    if(!evidence) return L"file not confirmed (link, alias or unreadable)";
+#else
+    (void)path;(void)request_valid;(void)evidence;
+#endif
+    return L"not on the list";
 }
 bool is_api_set_name(const std::wstring& r) {
     if(r.find_first_of(L"\\/:")!=std::wstring::npos) return false;

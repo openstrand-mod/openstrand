@@ -14,20 +14,36 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $stage = $null
-$zip = $null
-$complete = $false
+$built = $null
+$step = 'start'
+$began = [DateTime]::UtcNow
 function Finish([string]$message) {
     if ($ResultFile) { [IO.File]::WriteAllText($ResultFile, $message, [Text.Encoding]::UTF8) }
 }
 try {
     if (-not $DataDir) { $DataDir = Join-Path $env:LOCALAPPDATA 'OpenStrand' }
-    if (-not $OutDir) { $OutDir = [Environment]::GetFolderPath('Desktop') }
-    if (-not $OutDir -or -not (Test-Path -LiteralPath $OutDir -PathType Container)) { throw 'Desktop/output folder is unavailable.' }
+    # Where the zip may go, in order: the folder asked for or the Desktop, then Downloads, then the data folder.
+    $outDirs = @()
+    if ($OutDir) { $outDirs += $OutDir }
+    else {
+        $outDirs += [Environment]::GetFolderPath('Desktop')
+        if ($env:USERPROFILE) { $outDirs += (Join-Path $env:USERPROFILE 'Downloads') }
+    }
+    $ownDir = Join-Path $DataDir 'diagnostics'
+    $outDirs += $ownDir
+    $step = 'read the privacy rules'
     $policy = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'diag-rules.json') -Raw | ConvertFrom-Json
-    $stage = Join-Path ([IO.Path]::GetTempPath()) ('OpenStrand-diag-' + [Guid]::NewGuid().ToString('N'))
-    [void](New-Item -ItemType Directory -Path $stage)
+    $step = 'create a working folder'
     $problems = New-Object Collections.ArrayList
+    $name = 'OpenStrand-diag-' + [Guid]::NewGuid().ToString('N')
+    foreach ($root in @([IO.Path]::GetTempPath(), $DataDir)) {
+        try { $try = Join-Path $root $name; [void](New-Item -ItemType Directory -Path $try); $stage = $try; break }
+        catch { [void]$problems.Add('working folder: ' + $_.Exception.GetType().Name) }
+    }
+    if (-not $stage) { throw 'No working folder could be created in the temporary folder or the data folder.' }
+    $step = 'prepare the reader'
     $chains = @{}
+    $modified = @{}
     $tokens = @{}
     $literals = @{ profile = $env:USERPROFILE; user = [Environment]::UserName; machine = [Environment]::MachineName }
     $secrets = New-Object Collections.ArrayList
@@ -134,10 +150,19 @@ public static class DsDiag {
     }
     # Config is an explicit allowlist. Never collect player.key, save data, or the world database.
     $configs = @('launcher.ini', 'mod.json', 'redirect-data\mod\mod.json')
+    # A config that cannot be read stops the export: its secrets could not be masked in the logs. A file that is only
+    # in use for a moment is tried again.
+    function ReadConfig([string]$path) {
+        for ($i = 0; ; $i++) {
+            try { return [DsDiag]::Decode([DsDiag]::Read($path, 1MB)) }
+            catch { if ($i -ge 4) { throw }; Start-Sleep -Milliseconds 300 }
+        }
+    }
     foreach ($rel in $configs) {
         $src = Join-Path $DataDir $rel
         if (Test-Path -LiteralPath $src -PathType Leaf) {
-            $content = [DsDiag]::Decode([DsDiag]::Read($src, 1MB))
+            $step = "read $rel"
+            $content = ReadConfig $src
             foreach ($m in [regex]::Matches($content, '(?im)["'']?(?:session|secret|group_secret|relay_key|strand_token|token|password|api_key|private_key)["'']?\s*[:=]\s*["'']?([^"'',\s}]+)')) {
                 if ($m.Groups[1].Value.Length -ge 4) { [void]$secrets.Add($m.Groups[1].Value) }
             }
@@ -147,12 +172,18 @@ public static class DsDiag {
         $src = Join-Path $DataDir $rel
         if (Test-Path -LiteralPath $src -PathType Leaf) { Section $rel { Stage ('config\' + $rel) ([DsDiag]::Decode([DsDiag]::Read($src, 1MB))) } }
     }
+    # The game's graphics settings (which upscaler is on): no secrets, so one that cannot be read is only recorded.
+    $src = Join-Path $DataDir 'redirect-data\settings.cfg'
+    if (Test-Path -LiteralPath $src -PathType Leaf) { Section 'settings.cfg' { Stage 'config\redirect-data\settings.cfg' (ReadConfig $src) } }
+    $step = 'collect logs'
     # Collect both generations, strictly newest-first by mtime, with no crash bypass of the byte limit.
     $candidates = @()
     foreach ($root in @(@('logs', 'logs'), @('redirect-data', 'legacy\redirect'), @('redirect-data\mod', 'legacy\mod'))) {
         $dir = Join-Path $DataDir $root[0]
         if (-not (Test-Path -LiteralPath $dir -PathType Container)) { continue }
-        foreach ($f in Get-ChildItem -LiteralPath $dir -File) {
+        $listed = @()
+        try { $listed = @(Get-ChildItem -LiteralPath $dir -File) } catch { [void]$problems.Add((Redact ($root[0] + ': ' + $_.Exception.Message))) }
+        foreach ($f in $listed) {
             if ($f.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
             if ($root[0] -eq 'logs') { $allowed = $f.Name -match '^\d{8}-\d{6}_(game|proxy|launcher|world)_p\d+\.(log|crash|dmp|flight-\d+\.txt)$' }
             else { $allowed = $f.Name -match '^(mod-|redirect-|presence-|crash-).+\.(log|jsonl|dmp|crash)$' }
@@ -166,6 +197,7 @@ public static class DsDiag {
         Section $rel {
             $bytes = [DsDiag]::Read($c.File.FullName, $budget)
             $script:budget -= $bytes.Length
+            $modified[$rel] = $c.File.LastWriteTimeUtc.ToString('o')
             $dest = Join-Path $stage $rel
             [void][IO.Directory]::CreateDirectory((Split-Path -Parent $dest))
             if ($c.File.Extension -eq '.dmp') { [IO.File]::WriteAllBytes($dest, (MaskBinary $bytes)) }
@@ -175,6 +207,7 @@ public static class DsDiag {
             }
         }
     }
+    $step = 'write the reports'
     if ($ReportFile -and (Test-Path -LiteralPath $ReportFile -PathType Leaf)) { Stage 'report.txt' ([DsDiag]::Decode([DsDiag]::Read($ReportFile, 256KB))) }
     else { Stage 'report.txt' 'Text report unavailable. Run openstrand.exe --diagnostics, or use About > Send diagnostics.' }
     Stage 'system.txt' 'System queries unavailable (see manifest problems).'
@@ -203,6 +236,12 @@ public static class DsDiag {
                 $ok = $hash -eq '9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b'
                 $lines += "ds.exe: sha256 $hash; supported build 13300582: $ok"
             } else { $lines += 'ds.exe: unknown (not found)' }
+            $lines += "elevated: $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
+            $lines += "powershell: $($PSVersionTable.PSVersion) $($ExecutionContext.SessionState.LanguageMode)"
+            $lines += "desktop folder: $([Environment]::GetFolderPath('Desktop'))"
+            $lines += "temporary folder: $([IO.Path]::GetTempPath())"
+            # 1 and 3 block writes to Desktop and Documents by programs Defender does not know.
+            $lines += Query 'controlled folder access' { 'controlled folder access: ' + (Get-MpPreference -ErrorAction Stop).EnableControlledFolderAccess }
             $lines += '== overlay/capture programs running'
             $watch = @('discord','obs64','RTSS','MSIAfterburner','GameBar','GameBarFTServer','NVIDIA Share','nvsphelper64','RadeonSoftware','overwolf','Medal','steam','steamwebhelper')
             $lines += @(Get-Process | Where-Object { $watch -contains $_.ProcessName } | Select-Object -ExpandProperty ProcessName)
@@ -272,31 +311,56 @@ files that do not fit are omitted and recorded. There is no crash-file budget ex
     $entries = @()
     foreach ($f in Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object FullName) {
         $rel = $f.FullName.Substring($stage.Length + 1)
+        $step = 'list the files'
         $entry = [ordered]@{file=($rel -replace '\\','/'); bytes=$f.Length; sha256=(Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}
         if ($chains.ContainsKey($rel)) {
             $c = $chains[$rel].Split('|')
             $entry['chain'] = [ordered]@{status=$c[0]; lines=[int]$c[1]; problem=$c[2]; clean_exit=($c[3] -eq 'True'); first_utc_ms=$c[4]; last_utc_ms=$c[5]}
         }
+        if ($modified.ContainsKey($rel)) { $entry['modified_utc'] = $modified[$rel] }
         $entries += $entry
     }
     $manifest = [ordered]@{format=1; product='OpenStrand'; mod_version=(Redact $Version); created_utc=[DateTime]::UtcNow.ToString('o'); max_log_bytes=([int64]$MaxLogMB*1MB); collected_log_bytes=([int64]$MaxLogMB*1MB-$budget); problems=@($problems); files=$entries}
     [IO.File]::WriteAllText((Join-Path $stage 'manifest.json'), ($manifest | ConvertTo-Json -Depth 8), $utf8)
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $zip = Join-Path $OutDir ('OpenStrand-diagnostics-' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff') + '.zip')
-    $archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
+    $step = 'build the zip'
+    # Built beside the working folder and copied out, so a folder that refuses it costs nothing: the next one is tried.
+    $zipName = 'OpenStrand-diagnostics-' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff') + '.zip'
+    $built = $stage + '.zip'
+    $archive = [IO.Compression.ZipFile]::Open($built, 'Create')
     try {
         foreach ($f in Get-ChildItem -LiteralPath $stage -Recurse -File) {
             $rel = $f.FullName.Substring($stage.Length + 1) -replace '\\','/'
             [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $f.FullName, $rel, [IO.Compression.CompressionLevel]::Optimal)
         }
     } finally { $archive.Dispose() }
-    $complete = $true
-    Finish "OK $zip"
+    $step = 'save the zip'
+    $zip = $null
+    $refused = @()
+    foreach ($dir in $outDirs) {
+        if (-not $dir) { $refused += 'Desktop: Windows gives no folder for it'; continue }
+        $target = Join-Path $dir $zipName
+        try {
+            if ($dir -eq $ownDir) { [void][IO.Directory]::CreateDirectory($dir) }
+            [IO.File]::Copy($built, $target, $false)
+            $zip = $target
+            break
+        } catch {
+            $e = if ($_.Exception.InnerException) { $_.Exception.InnerException } else { $_.Exception }
+            $refused += ('{0}: {1} 0x{2:x8} {3}' -f $dir, $e.GetType().Name, $e.HResult, $e.Message)
+            Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
+        }
+    }
+    if (-not $zip) { throw ('no folder took the zip. ' + ($refused -join ' | ')) }
+    Finish ((@("OK $zip") + @($refused | ForEach-Object { 'NOTE not saved in ' + $_ }) + @($problems | ForEach-Object { "NOTE $_" })) -join "`n")
     if (-not $NoOpen) { Start-Process explorer.exe -ArgumentList "/select,`"$zip`"" }
 } catch {
-    Finish ('ERR Diagnostics could not be saved: ' + $_.Exception.Message)
+    $e = $_.Exception
+    while ($e.InnerException) { $e = $e.InnerException }
+    $ms = [int]([DateTime]::UtcNow - $began).TotalMilliseconds
+    Finish (@("ERR ${step}: $($e.Message)", ('NOTE {0} 0x{1:x8} at line {2} after {3} ms' -f $e.GetType().FullName, $e.HResult, $_.InvocationInfo.ScriptLineNumber, $ms)) -join "`n")
     exit 1
 } finally {
-    if ($stage -and (Test-Path -LiteralPath $stage)) { Remove-Item -LiteralPath $stage -Recurse -Force }
-    if ($zip -and -not $complete -and (Test-Path -LiteralPath $zip)) { Remove-Item -LiteralPath $zip -Force }
+    # Never fails the export: the zip is already saved, or the reason already written.
+    foreach ($left in @($stage, $built)) { if ($left) { Remove-Item -LiteralPath $left -Recurse -Force -ErrorAction SilentlyContinue } }
 }

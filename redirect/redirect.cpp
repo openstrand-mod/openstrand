@@ -628,9 +628,9 @@ bool module_evidence(const std::wstring& path) {
     if(final.compare(0,4,L"\\\\?\\")==0) final.erase(0,4);
     return redirect::canonical(final)==p;
 }
-void module_audit(const std::wstring& p,const wchar_t* phase,bool allowed) {
+void module_audit(const std::wstring& p,const wchar_t* phase,bool allowed,const wchar_t* why=nullptr) {
     note(allowed?L"MODULE_ALLOW":L"MODULE_REFUSE",p,
-         std::wstring(phase)+L" via="+load_origin+L" tid="+std::to_wstring(GetCurrentThreadId()));
+         std::wstring(phase)+(allowed||!why?std::wstring():std::wstring(L" why=")+why)+L" via="+load_origin+L" tid="+std::to_wstring(GetCurrentThreadId()));
 }
 // Under loader lock: copy only into a bounded, process-lifetime queue. No
 // allocation, filesystem, logging, patching or calls into another DLL here.
@@ -757,7 +757,7 @@ HMODULE checked_module(LPCWSTR name,HANDLE file,DWORD flags,const wchar_t* origi
     if(api_set) module_audit(requested,L"request: API-set virtual name; the host module is checked after the load",true);
     else {
         bool ok=redirect::module_event(modules,path,evidence,existing!=nullptr||feature_module(path),redirect::ModulePhase::request,
-            [&](bool allowed){module_audit(path,L"request",allowed);},[]{});
+            [&](bool allowed){module_audit(path,L"request",allowed,redirect::module_refusal_reason(modules,path,request_valid,evidence));},[]{});
         if(!ok) {
             // Refused before any of its code could run: answered as a load that failed, and the game goes on.
             if(redirect::refusal(modules.mode,redirect::ModulePhase::request)!=redirect::Refusal::fail_load) fatal("redirect: dynamic module refused; see MODULE_REFUSE record\n");
@@ -779,7 +779,7 @@ HMODULE checked_module(LPCWSTR name,HANDLE file,DWORD flags,const wchar_t* origi
         DWORD n=GetModuleFileNameW(m,resolved,32768);
         path=n && n<32768?resolved:L"<unknown>";
         bool loaded=redirect::module_event(modules,path,module_evidence(path),existing!=nullptr||feature_module(path),redirect::ModulePhase::loaded,
-            [&](bool allowed){module_audit(path,L"loaded-after-init",allowed);},[]{if(!load_depth) patch_all();});
+            [&](bool allowed){module_audit(path,L"loaded-after-init",allowed,redirect::module_refusal_reason(modules,path,true,module_evidence(path)));},[]{if(!load_depth) patch_all();});
         if(!loaded && redirect::refusal(modules.mode,redirect::ModulePhase::loaded)==redirect::Refusal::end_process) fatal("redirect: loaded module refused; see MODULE_REFUSE record\n");
     } else if(!m) note(L"MODULE_LOAD_FAILED",path,L"error="+std::to_wstring(error)+L" via="+origin+L" tid="+std::to_wstring(GetCurrentThreadId()));
     load_origin=previous;SetLastError(error);return m;

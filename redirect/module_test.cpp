@@ -40,6 +40,32 @@ int main(int argc,char** argv) {
         }
         check(module_request_path(L"c:\\windows\\system32\\x.dll")==L"c:\\windows\\system32\\x.dll");
     }
+    // Repeated separators in a drive path (a tester's log, 2026-12-01: the Intel driver's igxess2.dll).
+    {
+        const std::wstring driver=L"C:\\Windows\\System32\\DriverStore\\FileRepository\\iigd_dch_d.inf_amd64_c97642900856f9fd\\";
+        check(!module_allowed(c,driver+L"\\igxess2.dll",true));   // the raw form: why it was refused
+        check(module_request_path(driver+L"\\igxess2.dll")==driver+L"igxess2.dll");
+        check(module_allowed(c,module_request_path(driver+L"\\igxess2.dll"),true));
+        check(module_allowed(c,module_request_path(L"C:\\\\Windows//System32\\/\\x.dll"),true));
+        check(!module_allowed(c,module_request_path(driver+L"\\igxess2.dll"),false));   // the file still has to be confirmed
+        for(auto p:{L"C:\\Windows\\System32\\\\..\\x.dll",L"C:\\Windows\\System32\\.\\\\x.dll",L"C:\\\\Windows\\Temp\\\\x.dll",
+                    L"C:\\lab\\S0~1\\\\x.dll",L"C:\\Windows\\System32\\\\x.dll:stream"}) check(!module_allowed(c,module_request_path(p),true));
+        for(auto p:{L"\\\\server\\share\\\\x.dll",L"\\\\.\\c:\\windows\\system32\\\\x.dll",L"c:x\\\\y.dll",L"x\\\\y.dll",L"\\\\c:\\windows\\system32\\x.dll"}) {
+            check(module_request_path(p)==p);check(!module_allowed(c,module_request_path(p),true));
+        }
+        // After \\?\ Windows takes the path literally, so a doubled separator there names no file.
+        check(!module_allowed(c,module_request_path(L"\\\\?\\C:\\Windows\\System32\\\\x.dll"),true));
+    }
+    // The reason in the log.
+    {
+        auto why=[&](const std::wstring& p,bool valid,bool evidence){return std::wstring(module_refusal_reason(c,p,valid,evidence));};
+        check(why(L"c:\\windows\\system32\\\\x.dll",true,true)==L"path form not accepted");
+        check(why(L"c:\\windows\\system32\\x.dll",false,false)==L"path form not accepted");
+        check(why(L"c:\\windows\\system32\\x.dll",true,false)==L"file not confirmed (link, alias or unreadable)");
+        check(why(L"c:\\other\\x.dll",true,true)==L"not on the list");
+        auto strict=c;strict.mode=ModuleMode::strict;
+        check(std::wstring(module_refusal_reason(strict,L"c:\\x.dll",true,true))==L"strict mode");
+    }
     // Defender platform module: exactly <ProgramData>\Microsoft\Windows Defender\Platform\<version>\MpOav.dll.
     check(module_allowed(c,L"C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.26100.4-0\\MpOav.dll",true));
     for(auto p:{L"c:\\programdata\\evil\\mpoav.dll",L"c:\\programdata\\x.dll",

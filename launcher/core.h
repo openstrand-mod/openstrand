@@ -162,6 +162,10 @@ const char* firewallText(Firewall);   // one sentence for the player
 inline constexpr size_t DiagnosticsMax=256*1024;
 std::string redact(const std::string& text);
 std::string diagnostics(const std::filesystem::path& data,const std::string& header);
+// What the exporter (dist/diag.ps1) left behind. Its result file: "OK <zip>" or "ERR <step>: <reason>" on the first line,
+// then "NOTE ..." lines. `output` is what PowerShell itself printed, all there is when the script never ran.
+struct DiagnosticsResult {bool ok=false;std::string zip,reason;std::vector<std::string> notes;};
+DiagnosticsResult diagnosticsResult(unsigned long code,const std::string& result,const std::string& output);
 // Tiny launcher-only two-player rendezvous; CPQ2/CPS2 remains the standard discovery wire.
 enum class Kind : uint8_t { join=1, accepted, ready, start, started, leave };
 struct Packet { Kind kind=Kind::join;uint32_t secret=0,nonce=0;unsigned port=49000;bool ready=false;

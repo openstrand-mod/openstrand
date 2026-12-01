@@ -311,7 +311,10 @@ and best times, and submission of finished runs. Selected challenges persist as 
 - **Diagnostics zip (`--diagnostics-zip` / About → Send diagnostics):** runs embedded Windows PowerShell exporter
   (`dist/diag.ps1`, `dist/diag-rules.json`; see [installer.md](installer.md#diagnostics-exporter)) hidden, collecting
   both log layouts (capped at 60 MiB of input by default), masked settings, text report,
-  hardware/OS/WER/Defender/overlay info, network checks, hashed mod-file listing and `manifest.json` onto the Desktop.
+  hardware/OS/WER/Defender/overlay info, network checks, hashed mod-file listing and `manifest.json` onto the Desktop;
+  when that takes no file, into Downloads, then `diagnostics` in the co-op data folder. A failure shows the exporter's
+  own step and reason and names the text report to send instead. The launcher's session log records the result, the
+  time taken, the folders that refused the zip and whether the launcher ran as administrator.
   Nothing is uploaded. Developers inspect zips with [`tools/diag_report.py`](release.md#diagnostics-reader).
 - **Text diagnostics (`--diagnostics`, headless):** writes `diagnostics-<time>.txt` (capped at 256 KiB) in the co-op
   data folder with launcher version, game folder/build status, installed files, mod config, data folder listing, and
