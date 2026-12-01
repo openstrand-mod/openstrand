@@ -63,7 +63,19 @@ authority::Why Table::decide(uint64_t key,bt_identity::Kind kind,const authority
         projected.push_back({s.player,{score>0?80-score:d,0,0},able});
     }
 #ifndef MUTANT_BT_AUTH_IDLE
-    if(!any){table_.pin(key,0);return authority::Why::None;}
+    if(!any){
+        // Nobody disturbs it: it keeps its holder; one that has none (or whose holder went silent) is the nearest able Sam's,
+        // so every game shows it at one place while it drifts (live 2026-12-02: unheld gazers were 3 m apart after 8 s).
+        table_.pin(key,0);
+        const auto* e=table_.find(key);
+        if(e->player&&(e->player==self||now<=e->heardAt+authority::StaleMs))return authority::Why::None;
+# ifndef MUTANT_BT_AUTH_UNHELD
+        for(auto& p:projected){const auto& o=unique.at(p.player);p.able=o.able&&!o.caught;}
+        return table_.decide(key,authority::Vec3{},projected,self,now);
+# else
+        return authority::Why::None;
+# endif
+    }
 #endif
     return table_.decide(key,authority::Vec3{},projected,self,now);
 }

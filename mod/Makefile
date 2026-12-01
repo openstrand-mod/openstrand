@@ -1450,7 +1450,7 @@ else
 	@./build/bt-identity-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "bt-identity-test (Windows): no Windows interop, built only"; exit 0; fi; ./build/bt-identity-test.exe
 endif
 BT_AUTHORITY_SRC = bt_authority_test.cpp bt_authority.cpp bt_identity.cpp authority.cpp
-BT_AUTHORITY_MUTANTS = BT_AUTH_SIGHT BT_AUTH_IDLE BT_AUTH_GRAB BT_AUTH_GRAB_HEARD BT_AUTH_UNABLE BT_AUTH_VOLUME AUTHORITY_EPOCH_IGNORED AUTHORITY_TIE_HIGHEST AUTHORITY_NEVER_STALE AUTHORITY_NO_HYSTERESIS AUTHORITY_NO_HOLD AUTHORITY_NO_MINKEEP AUTHORITY_THREAT_NONE AUTHORITY_THREAT_SLOW_HOLD
+BT_AUTHORITY_MUTANTS = BT_AUTH_UNHELD BT_AUTH_SIGHT BT_AUTH_IDLE BT_AUTH_GRAB BT_AUTH_GRAB_HEARD BT_AUTH_UNABLE BT_AUTH_VOLUME AUTHORITY_EPOCH_IGNORED AUTHORITY_TIE_HIGHEST AUTHORITY_NEVER_STALE AUTHORITY_NO_HYSTERESIS AUTHORITY_NO_HOLD AUTHORITY_NO_MINKEEP AUTHORITY_THREAT_NONE AUTHORITY_THREAT_SLOW_HOLD
 build/bt-authority-test: $(BT_AUTHORITY_SRC) bt_authority.h bt_identity.h authority.h | build
 	$(CXX) $(FLAGS) $(BT_AUTHORITY_SRC) -o $@
 build/bt-authority-test.exe: $(BT_AUTHORITY_SRC) bt_authority.h bt_identity.h authority.h | build

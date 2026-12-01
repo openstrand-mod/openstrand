@@ -77,8 +77,8 @@ void speeds(){
     s.forget(1);CHECK(s.of(1,2700)==0);
     CHECK(observationOf(2,{1,2,3},5,0,true).player==2);
     const auto o=observationOf(2,{1,2,3},500,ds::Crouch|ds::Vehicle|ds::Caught,false);
-    CHECK(o.crouched&&o.inVehicle&&o.caught&&!o.able&&o.speed==SpeedMax&&!o.breathHeld&&!o.odradekScanning);
-    CHECK(!observationOf(2,{0,0,0},0,ds::Sprint,true).caught);
+    CHECK(o.crouched&&o.inVehicle&&!o.caught&&!o.able&&o.speed==SpeedMax&&!o.breathHeld&&!o.odradekScanning);
+    CHECK(observationOf(2,{0,0,0},0,ds::Sprint,true).able&&!observationOf(2,{0,0,0},0,ds::Caught,true).able&&!observationOf(2,{0,0,0},0,ds::Caught,true).caught);
     // The observation feeds bt_authority: a Sam running 30 m away is heard (20 m per m/s capped at 80), one standing 30 m away is not.
     CHECK(ba::interest(mod::bt_identity::Kind::Gazer,{0,0,0},observationOf(1,{30,0,0},4,0,true))>0);
     CHECK(ba::interest(mod::bt_identity::Kind::Gazer,{0,0,0},observationOf(1,{30,0,0},0,0,true))==0);
@@ -119,12 +119,10 @@ void twoGames(){
     CHECK(t2.of(key)==1);
     // Nobody audible: the authority stays (all silent: retain).
     CHECK(b1.decide(key,mod::bt_identity::Kind::Gazer,at,sams(70,0,0,70,0,0),1,3000)==au::Why::None&&t1.of(key)==1);
-    // A Sam being caught by this gazer pins it to him until the grab ends (no mid-grab hand-over).
+    // A caught Sam is not stalked, and no gazer is pinned to him: the other Sam's game takes it when he is the one it hears.
     auto cs=sams(20,1.5,0,10,2,ds::Caught);
     b1.decide(key,mod::bt_identity::Kind::Gazer,at,cs,1,4000);
-    CHECK(b1.grabbed(key));
-    b1.decide(key,mod::bt_identity::Kind::Gazer,at,sams(20,1.5,0,70,0,0),1,6000);CHECK(b1.grabbed(key));
-    b1.releaseGrab(key);CHECK(!b1.grabbed(key));
+    CHECK(!b1.grabbed(key));
 }
 }
 int main(){keys();selecting();remote();speeds();releasing();hits();twoGames();if(failures)return 1;std::puts("world gazers: their keys, the gazers a game follows, a Sam's observation, what a game wakes when it stops, the hits, two games sharing one gazer");}

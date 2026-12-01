@@ -39,7 +39,11 @@ int main(){
     a.place={19,0,0};b.place={5,0,0};hold.decide(Key,Kind::Gazer,Place,{a,b},20,1700);
     hold.decide(Key,Kind::Gazer,Place,{a,b},20,3200);CHECK(hold.of(Key)==10);
     hold.decide(Key,Kind::Gazer,Place,{a,b},20,4100);CHECK(hold.of(Key)==20);
-    a.speed=b.speed=0;a.breathHeld=b.breathHeld=true;settle(hold,Kind::Gazer,{a,b},10,10000,false);CHECK(hold.of(Key)==20);
+    a.speed=b.speed=0;a.breathHeld=b.breathHeld=true;settle(hold,Kind::Gazer,{a,b},10,10000,true);CHECK(hold.of(Key)==20);   // nobody disturbs it: kept while its holder speaks
+    settle(hold,Kind::Gazer,{a,b},10,20000,false);CHECK(hold.of(Key)==10);   // its holder went silent: the nearest other able Sam's
+    Table none;none.track(Key,0,0);none.decide(Key,Kind::Gazer,Place,{a,b},10,100);CHECK(none.of(Key)==0);   // the nearer Sam's game claims an unheld one
+    none.decide(Key,Kind::Gazer,Place,{a,b},20,100);CHECK(none.of(Key)==20);
+    {auto down=b;down.able=false;Table un;un.track(Key,0,0);un.decide(Key,Kind::Gazer,Place,{a,down},20,100);CHECK(un.of(Key)==0);un.decide(Key,Kind::Gazer,Place,{a,down},10,100);CHECK(un.of(Key)==10);}
     // One committed victim pins even an unable/caught Sam through telemetry loss and a newer foreign claim.
     Table grab;grab.track(Key,10,0);a=sam(10,30);a.caught=true;a.able=false;b=sam(20,1);
     settle(grab,Kind::Hunter,{a,b},20,100);CHECK(grab.of(Key)==10);

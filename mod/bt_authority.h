@@ -6,7 +6,7 @@
 // Interest = 80-distance, positive only inside audible reach; the nearest audible Sam wins.
 // Hunters/catchers use 80 m reach for any able Sam. Table sees distance = 80-interest; its 8 point margin,
 // 1500 ms hold, 2500 ms minimum keep, 3000 ms stale and decaying hit threat stay unchanged (authority.h).
-// All silent: retain authority, even when stale. Explicit grab pins survive missing telemetry until releaseGrab.
+// All silent: its holder is kept while it speaks; an unheld or silent one is the nearest able Sam's. Explicit grab pins survive missing telemetry until releaseGrab.
 #include "authority.h"
 #include "bt_identity.h"
 namespace mod::bt_authority {
