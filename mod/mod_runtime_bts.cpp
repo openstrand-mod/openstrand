@@ -77,8 +77,9 @@ namespace mod_runtime {
             info.chainAt=now;const auto c=chainOf(*sampler,info.actor,info.entity);
             if(c.ok){info.ai=c.ai;info.k=c.k;
                 if(w.slept&&c.state==mod::mulegoal::AiRunning){w.slept=false;info.wrapped=false;}   // its AI came back awake by itself (the body was made again): asleep again
-                if(!w.slept&&c.k&&wbtApi()){wbtNative->sleep(c.ai);w.slept=true;info.wrapped=true;++w.sleeps;++wbtStat.sleeps;wbtSuppress();
-                    note((head+" is player "+std::to_string(e->player)+"'s (epoch "+std::to_string(e->epoch)+"): asleep, a puppet (detection skipped)\n").c_str());}}}
+                if(!w.slept&&wbtApi()){wbtNative->sleep(c.ai);w.slept=true;info.wrapped=c.k!=0;   // live 2026-12-02: a gazer's entity lists no knowledge component: its asleep AI alone then
+                    ++w.sleeps;++wbtStat.sleeps;wbtSuppress();
+                    note((head+" is player "+std::to_string(e->player)+"'s (epoch "+std::to_string(e->epoch)+"): asleep, a puppet"+(c.k?" (detection skipped)":"")+"\n").c_str());}}}
         info.placeOk=w.slept&&wbtNative&&bp::placeCheck(*sampler,sampler->base,info.actor).empty();
         return w.slept;}
     void Runtime::tickWorldBts(uint64_t now,std::vector<mod::trapsteer::Member>& mine,std::set<uint64_t>& authKeys,std::vector<mod::authority::Sam>& sams,bool& samsRead){
@@ -138,7 +139,11 @@ namespace mod_runtime {
             au::Vec3 place=l.at;   // this game's own copy, when it runs it (or nobody does)
             if(!trapAuth.mine(pk.key,config.playerId)){if(const auto at=trapMirror.where(pk.key,now))place=at->at;}
             if(own.player)info.interest=mod::bt_authority::interest(bi::Kind::Gazer,place,own);
-            const auto why=wbtAuth.decide(pk.key,bi::Kind::Gazer,place,obs,config.playerId,now);
+            // The nearer Sam's game may not have it (its body is only near him, or beyond its twelve): nobody having claimed it
+            // for UnheldMs, a game that follows it does.
+            if(trapAuth.of(pk.key)!=0)info.unheldSince=0;else if(!info.unheldSince)info.unheldSince=now;
+            const bool alone=info.unheldSince&&now>=info.unheldSince+2000&&own.player;
+            const auto why=wbtAuth.decide(pk.key,bi::Kind::Gazer,place,alone?std::vector<mod::bt_authority::Observation>{own}:obs,config.playerId,now);
             if(why!=au::Why::None){++wbtStat.claims;
                 note((head+": this game takes it ("+au::name(why)+", epoch "+std::to_string(trapAuth.find(pk.key)->epoch)+", interest "+std::to_string(int(info.interest))+")\n").c_str());}
             trapMirror.member(pk.key,trapAuth.of(pk.key));
