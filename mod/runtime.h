@@ -61,6 +61,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "enemyhit.h"
 #include "muleengage.h"
 #include "mulehit.h"
+#include "worldmules.h"
 #include <set>
 #include "enemy_poses.h"
 #include "groundz.h"
@@ -854,6 +855,40 @@ struct Runtime final:ds::Transport {
         bool puppet=false,slept=false;uint64_t puppetAt=0;double puppetYaw=0;uint32_t puppetSteps=0,puppetSnaps=0,sleeps=0,wakes=0;};
     std::deque<std::array<uint8_t,mod::spawnreg::UnitConfigSize>> lifeConfigs;   // life (%): the groups' unit config copies (kept: an actor may point at one)
     std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
+    // The world's own camp MULEs and Demens under the authority scheme (worldmules.h; config group_enemy_authority). Each MULE
+    // within reach of this porter is a member of the same table as a trap's (trapAuth, a key with bit 50: worldmules::worldKey);
+    // its walker lives in worldWalkers, what this game read of its actor in worldInfo. seenAt: the look that saw it (nothing is read
+    // through an actor a look has not seen in WorldFreshMs: the world frees them). eachAuthMember gives both sources, the trap's
+    // members and these, to the code that is the same for both (the sleep and wake, the animation bindings, the hits, the
+    // engagement, the puppets' placing).
+    struct WorldInfo {uint64_t actor=0,enemyKey=0,group=0,seenAt=0,ai=0;uint32_t id=0;std::array<uint8_t,16> uuid{};std::array<double,3> at{};double metres=0;};
+    std::map<uint64_t,Walker> worldWalkers;std::map<uint64_t,WorldInfo> worldInfo;
+    std::set<uint64_t> worldFollowed,worldHandled;   // worldFollowed: the keys followed at the last look; worldHandled: of those, the MULEs (enemies::key) some game runs
+    uint64_t worldPorter=0,worldLookAt=0,worldNoteAt=0,worldPuppetAt=0,enemyWorldIgnored=0;bool worldPaused=false;
+    static constexpr uint64_t WorldFreshMs=600,WorldLookMs=200;
+    struct WorldStat {uint64_t looks=0,claims=0,sleeps=0,wakes=0,forgotten=0,dropped=0;} worldStat;
+    struct AuthMember {uint64_t key=0,actor=0;Walker* w=nullptr;bool world=false;uint32_t groupKey=0;size_t index=0;const mod::spawnreg::Group* g=nullptr;std::string tag;};   // tag: "group K kind member I" or "world 0xKEY", for the log lines
+    // Every member with an authority: the registry's trap members (sync=authority; `bodies`: also those whose bodies are kept
+    // after the trap was beaten) and the world's followed MULEs; only those the table knows and whose actor was seen lately.
+    void eachAuthMember(uint64_t now,bool bodies,const std::function<void(const AuthMember&)>&);
+    struct AiOps {bool reach=false;uint64_t ai=0;std::optional<uint8_t> state;};
+    AiOps aiOps(uint64_t actor);                    // the member's AI as the game has it now (reach: the sleep and wake calls apply)
+    void aiSleep(const AiOps&,uint64_t actor);void aiWake(const AiOps&,uint64_t actor);
+    std::optional<std::array<double,3>> actorAt(uint64_t actor);   // its place when the actor is live
+    bool puppetTeleport(uint64_t actor,const mod::enemyposes::Place&);
+    // By this game's rule a member is its own (awake, its AI), nobody's (a world MULE no Sam is near: native here as in every game)
+    // or another game's (asleep, a puppet). True: a puppet, which tickPuppets places.
+    bool authorityAi(uint64_t key,uint64_t actor,Walker& w,bool world,const std::string& head,uint64_t now);   // head: the log lines' start
+    void placePuppet(uint64_t key,uint64_t actor,Walker& w,const std::string& tag,uint64_t now);
+    void poseRelease(uint64_t key);                 // the pose wraps of a member this game stops following, undone (its entity is live)
+    void tickPuppets(uint64_t now,bool worldOnly=false);   // the registry's trap members, or (worldOnly) the world's MULEs alone: every tick, whatever the registry is doing
+    void ensureLeashApis();                         // the teleport and the AI calls the walking kinds and the puppets use, once (not before the registry is set up)
+    void tickWorldMules(uint64_t now,std::vector<mod::trapsteer::Member>& mine,std::set<uint64_t>& authKeys,std::vector<mod::authority::Sam>& sams,bool& samsRead);
+    void worldForget(const char* why);              // the world went: nothing is read or called, everything forgotten
+    void worldWake(const std::vector<uint64_t>& keys,const char* why,uint64_t now);
+    void worldRestore(uint64_t now);                // every slept copy woken (the mod's feature module is reloaded)
+    void runWorldMules();
+    bool worldTracked(uint64_t key) const {return mod::worldmules::isWorld(key)&&trapAuth.find(mod::authority::bare(key))!=nullptr;}
     struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0,life=0,speed=0;uint64_t since=0;const uint8_t* config=nullptr;uint64_t from=0;};std::map<uint32_t,WalkTold> walkTold;
     std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;std::optional<mod::mulegoal::AwareApi> awareApi;bool leashTried=false;
     std::map<uint32_t,unsigned> leashMoves,leashPulls,walkNudges;
@@ -862,9 +897,7 @@ struct Runtime final:ds::Transport {
     void leashGroups(uint64_t now){
         namespace sr=mod::spawnreg;namespace sp=mod::spawners;namespace mg=mod::mulegoal;
         if(!sampler||now<leashAt)return;leashAt=now+sr::SteerEveryMs;
-        if(!leashTried){leashTried=true;
-            try{leashTeleport=mod::enemyposes::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG walking kinds: no teleport: ")+e.what()+"\n").c_str());}
-            try{awareApi=mg::nativeAware(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG walking kinds: no AI calls: ")+e.what()+"\n").c_str());}}
+        ensureLeashApis();
         const auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
         const auto porterAt=mod::puppet::transform(anchor.pose).position;const mg::Vec3 porter{porterAt[0],porterAt[1],porterAt[2]};
         const auto writable=mg::nativeWritable();const auto poke=mg::nativePoke();
@@ -916,15 +949,7 @@ struct Runtime final:ds::Transport {
                                 const float f=float(speedPct)/100.f;poke(comp+sr::MoveScale,&f,4);
                                 w.speed=true;++told.speed;say("speed "+std::to_string(speedPct)+" %: "+std::to_string(told.speed)+" of "+std::to_string(actors.size())+" member(s)");}}}
                 if(authority){const auto mk=trapMemberKey(key,i);
-                    if(mk&&trapAuth.find(*mk)){const auto* e=trapAuth.find(*mk);const bool mine=e->player==config.playerId;
-                        const auto chain=mg::read(*sampler,sampler->base,a);const bool reach=awareApi&&chain.agree()&&chain.ai&&*chain.ai;
-                        if(mine){w.puppet=false;
-                            if(w.slept&&reach){awareApi->wake(*chain.ai);w.slept=false;++w.wakes;
-                                say("authority: member "+std::to_string(i)+" is this game's (epoch "+std::to_string(e->epoch)+"): woken, its own AI");}}
-                        else{if(!w.puppet){w.puppet=true;w.puppetAt=0;}
-                            if(!w.slept&&reach){awareApi->sleep(*chain.ai);w.slept=true;++w.sleeps;
-                                say("authority: member "+std::to_string(i)+" is player "+std::to_string(e->player)+"'s (epoch "+std::to_string(e->epoch)+"): asleep, a puppet");}
-                            continue;}}}   // a puppet: tickPuppets places it
+                    if(mk&&trapAuth.find(*mk)&&authorityAi(*mk,a,w,false,"SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": authority: member "+std::to_string(i),now))continue;}   // a puppet: tickPuppets places it
                 if(!hold&&!route&&!follow&&aware=="normal")continue;
                 const auto chain=mg::read(*sampler,sampler->base,a);
                 // Awareness, once per member (the chain's component and AI the classes read).
@@ -1040,23 +1065,6 @@ struct Runtime final:ds::Transport {
                 else o<<" walker none";
                 o<<(a.give?" (pinned)":"")<<"\n";note(o.str().c_str());++n;}}
         note(("AUTHORITY "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", poses ignored "+std::to_string(trapAuth.ignored)+", able "+(ownAble()?"yes":"no")+(ableOverride>=0?" (lab override)":"")+"\n").c_str());
-    }
-    void tickPuppets(uint64_t now){
-        namespace au=mod::authority;namespace sp=mod::spawners;
-        if(!sampler||!leashTeleport||now<puppetTickAt)return;puppetTickAt=now+au::PuppetEveryMs;
-        for(auto& [key,ws]:walkers){auto g=spawnReg.groups().find(key);
-            if(g==spawnReg.groups().end()||g->second.state!=mod::spawnreg::State::Alive||!syncAuthority(g->second))continue;
-            for(size_t i=0;i<ws.size();++i){auto& w=ws[i];if(!w.puppet||!w.actor)continue;
-                const auto mk=trapMemberKey(key,i);if(!mk||trapAuth.mine(*mk,config.playerId))continue;   // leashGroups wakes it
-                if(enemyAnimPlaces(*mk,now))continue;   // its authority's animation samples place it, every frame
-                const auto m=trapMirror.where(*mk,now);if(!m)continue;
-                au::Vec3 at{};uint8_t live=0;
-                if(!sampler->read(w.actor+sp::ActorLive,&live,1)||!live||!sampler->read(w.actor+sp::ActorPosition,at.data(),24)||!std::isfinite(at[0]))continue;
-                const auto st=au::puppetStep(at,m->at,w.puppetAt?now-w.puppetAt:au::PuppetEveryMs,w.puppetYaw);w.puppetAt=now;
-                if(!st.move)continue;
-                mod::enemyposes::Place p;p.position=st.to;p.rotation=mod::enemyposes::upright(st.yaw);   // the mulemove placement (double.h fromState's basis)
-                if(leashTeleport(w.actor,p)){w.puppetYaw=st.yaw;++w.puppetSteps;
-                    if(st.snapped&&++w.puppetSnaps%20==1)note(("AUTHORITY group "+std::to_string(key)+" "+g->second.p.kind+" member "+std::to_string(i)+": puppet "+std::to_string(int(std::hypot(m->at[0]-at[0],m->at[1]-at[1])))+" m off, put there ("+std::to_string(w.puppetSnaps)+" so far)\n").c_str());}}}
     }
 #endif
     // Multi-Sam targeting, lab tooling (multitarget.h): `targetinfo [N]` reads the porter (body 0), the N nearest other-

@@ -18,6 +18,7 @@
 #include "authority.h"
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -28,6 +29,10 @@ using Vec3=std::array<double,3>;   // the game's axes: x, y flat, z up
 constexpr uint64_t KeyBit=uint64_t(1)<<51;
 constexpr uint64_t memberKey(uint32_t team,unsigned trigger,unsigned member){return KeyBit|uint64_t(team&0xffffff)<<14|uint64_t(trigger&63)<<8|uint64_t(member&255);}
 constexpr bool isTrapKey(uint64_t k){return (k&KeyBit)!=0&&k<=bc::SteerKeyMax;}
+// A world MULE's key (worldmules.h): bit 50 set, bit 51 clear (not a trap's), bits 48 and 49 clear, bits 40..47 free for the
+// epoch (authority::withEpoch), the low 40 bits a hash of its locator UUID.
+constexpr uint64_t WorldBit=uint64_t(1)<<50;
+constexpr bool isWorldKey(uint64_t k){return (k&WorldBit)!=0&&(k>>48)==4&&k<=bc::SteerKeyMax;}
 constexpr uint32_t keyTeam(uint64_t k){return uint32_t((k>>14)&0xffffff);}
 constexpr unsigned keyTrigger(uint64_t k){return unsigned((k>>8)&63);}
 constexpr unsigned keyMember(uint64_t k){return unsigned(k&255);}
@@ -71,6 +76,8 @@ private:
     struct Seen { Member last,before;uint64_t at=0,beforeAt=0;bool two=false; };
     std::map<uint64_t,uint64_t> owners_,members_;std::map<uint64_t,Seen> seen_;
 };
-// Only the trap members of a STEERED (the rest: the MULEs of group_enemy_positions), and the rest without them.
-bc::SteerNews trapPart(const bc::SteerNews&,bool trap);
+// Only the trap members of a STEERED (the rest: the MULEs of group_enemy_positions), and the rest without them. `world`
+// (given: group_enemy_authority) says which keys of the world's MULEs this game tracks (isWorldKey and a member of its
+// table): those go with the trap members, and never to the rest (groupmules.h's holders), whose keys are a MULE's own 52 bits.
+bc::SteerNews trapPart(const bc::SteerNews&,bool trap,const std::function<bool(uint64_t)>& world={});
 }

@@ -135,3 +135,64 @@ MULEs do when they arrive, a MULE that runs at this porter in this game is put b
 fights hand to hand (each game's own), whether the run request holds against the walk task's own, and whether a copy
 that walks to a far destination keeps its walk (the model the numbers come from assumes a new destination costs half
 a second of standing).
+
+## MULEs that react to every Sam (group_enemy_authority)
+
+Configuration: `group_enemy_authority` (off by default; needs `group_enemies`, `relay_mode` `broadcast` and `others`; not in the
+launcher). Status: In development, built and tested game-free and in the fake world, not run in the game
+([STATUS.md](../../../STATUS.md#group-enemy-authority)).
+
+Every game has the same camp MULEs and Homo Demens with the same locator UUID, and each game's copy chases its own game's
+porter only (`research/multi-sam-targeting.md`). The trap members made by the spawner already have an authority and puppets
+([Authority: the engaged Sam's game owns a member](jobs.md#authority-the-engaged-sams-game-owns-a-member)); this option uses the
+same machinery for the world's own MULEs, per member and not per camp, so the MULEs of one camp split over the Sams that fight
+them (`mod/worldmules.h`, the engineering reference is `research/world-mule-authority.md`).
+
+- **Which MULEs a game follows.** Every 200 ms, each MULE of the game's actor list that has a body (LOD 2), does not ride (a
+  truck has no authority), is not removed and stands within 110 m of this porter (140 m once followed), the nearest 24 at most.
+  Nothing is followed while no other player is known within 250 m (280 m once something is followed): alone, every MULE is native and awake, in every game. A MULE
+  without a body is left alone (its AI is not there to sleep and it has no joints to read).
+- **Its key.** Bit 50 set, bit 51 clear, the low 40 bits a hash of the 16 bytes of its UUID, bits 40 to 47 the epoch. The key
+  travels through the same STEER and ACT as a trap member's ([wire-protocol.md](../wire-protocol.md#mules-in-the-same-place)); a pose
+  with such a key goes to the table when this game follows that MULE and never to `group_enemy_positions`' holders.
+- **Its authority.** The same table and rules as a trap member's: the game of the nearest able Sam within 80 m (a hit counts for
+  10 m a point, a Sam that cannot be fought is never chosen, 8 m of hysteresis, 1.5 s hold, the epoch settles two claims, a
+  silent authority is replaced after 3 s). A MULE nobody is within 80 m of has no authority: it stays native and awake in every
+  game and nothing of it is shared. The MULEs of one 128 m cell spread over the Sams (3 m per member a Sam already holds, at most 9 m).
+  The first claim is at once by the nearest able Sam (`Why::First`); a game whose authority is silent judges by its own copy's place.
+- **The authority's copy** is awake and native: it perceives its own porter by the game's own rules, the camp keeps its own
+  phases and alarms, so no sight rule is added (`muleengage.h` runs for it with its sight rule off: a hit by this Sam, and the
+  hand-over wake of a member that was suspicious or fighting, still give it the notice; a member that was calm keeps what its camp
+  made of it, no reset).
+- **Every other game's copy** has its AI asleep (`MsgSleepAIIndividual`) and shows the authority's copy exactly as a trap member's
+  puppet does: the animation records and joint poses through ACT, placed between the samples' places, or put toward the STEER place
+  by the MULE actor's teleport without samples. Hits on it are forwarded natively to the authority, which applies them to its
+  awake copy; its condition is said back and followed (`enemyhit.h`, `mulehit.h`). A hand-over wakes the new authority's copy and
+  puts the old one to sleep. A sleeping copy's AI that comes back awake (its body was made again, the camp woke it) is put to sleep again.
+- **When a game stops following a MULE** (out of reach, no body, it rides, the option off, the other players gone, a load) a copy it
+  put to sleep is woken (`worldmules::release`): only when its actor is in the look just read (address, id and UUID all match) and its AI
+  is still asleep; the pose handlers it wrapped are put back. A copy that is not in the list any more is forgotten without a
+  call (the world freed it). While the game is loading, over, in a private room or has no porter, nothing is read or written and what
+  was slept stays recorded: it is woken once the same world is back, forgotten when it is another (another porter entity).
+  If the list cannot be read, a slept copy is kept to try again.
+- **With `group_enemies`.** A down heard for a MULE that some game runs this way (it has an authority) is ignored: the authority's
+  condition decides, and the copy that follows it is put down by the game's own defeat with `enemySync` told, so it is not echoed as a
+  new down. A MULE nobody runs, or that this game does not follow, is put down by UUID as before. The camp alarm events stay as
+  they are. With `group_enemy_positions` also on, the MULEs some game runs by authority are not walked to the holder's places.
+- **Saves.** Nothing save-backed is written: a puppet is asleep and placed with the MULE actor's teleport, as the positions option does.
+  What the game's MULE manager saves of a MULE is unknown to change; `research/world-mule-authority.md` section 4 lists the question.
+- **Lab.** `worldmules STAMP` prints a `WORLDMULE key K uuid U actor A player P epoch E mine yes|no puppet yes|no asleep yes|no cond C
+  engaged E porter_m M heard_ms N` line per MULE and a summary; the log has `WORLDMULE` lines for each claim, sleep and wake and a
+  summary every 10 s (`followed N mine N puppets N claims sleeps wakes forgotten looks`), `AUTHORITY world MULE` for each hand-over.
+  The `ENEMYANIM` and `ENEMYHIT` lines count them with the trap members.
+- **Tests.** `worldmules_test.cpp` (keys, which MULEs, the release, three games running a camp's MULEs one each, a hand-over by a hit,
+  a lone game, the option off, a MULE that leaves; mutants ALONE, NO_BODY, RIDERS, NO_KEEP, NO_OTHER_KEEP, NO_CAP, RELEASE_TRACKED, FORGET_SLEPT,
+  WAKE_ANY; on Linux and as a Windows exe), `trapsteer_test.cpp` (the world keys through the owner, the mirror and the split; mutant
+  WORLD_LEAK), `test_mules_world.py` (three copies of the real mod in the fake world through the real `openstrand-server`: each MULE of a
+  camp has one authority, awake there and asleep in the other game and put at its authority's place, a far player follows nothing, a
+  hand-over, a game that ends wakes every MULE; mutant build `fake-worldmules-forget.so`), config mutant CONFIG_GROUP_ENEMY_AUTHORITY.
+- **Not done, unknown.** Trucks and their riders (left native in every game). A MULE's stolen cargo and its postbox delivery (per game).
+  The corpses (each game puts the MULE down and keeps its own corpse). Whether sleeping a camp's members leaves the camp's own
+  bookkeeping alone is static evidence only. Whether a realized copy keeps the camp phase the authority has (the actor's phase is
+  not copied). What the MULE manager saves of a teleported copy. Everything in the game: no run yet.
+

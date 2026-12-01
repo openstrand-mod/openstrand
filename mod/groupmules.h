@@ -148,9 +148,13 @@ public:
     bool teleport(uint64_t key,const std::array<double,3>& to);
     void walk(uint64_t now);                             // every MULE with a destination a step towards it
     std::optional<std::array<double,3>> at(uint64_t key) const;
+    // Its AI asleep (the authority scheme, worldmules.h: MsgSleepAIIndividual) or awake; a sleeping MULE does not walk.
+    bool sleep(uint64_t key,bool asleep);
+    bool asleep(uint64_t key) const;
+    uint64_t sleeps=0,wakes=0;   // calls that changed it
     uint64_t steers=0,teleports=0,runs=0;double walkMps=WalkMps;uint64_t restartMs=0;   // its walk's pace; a new destination stands it this long
 private:
-    struct One { std::array<double,3> at{}; bool standing=true,waits=false,run=false; std::optional<std::array<double,3>> to; uint64_t pause=0,until=0,start=0; };
+    struct One { std::array<double,3> at{}; bool standing=true,waits=false,run=false,asleep=false; std::optional<std::array<double,3>> to; uint64_t pause=0,until=0,start=0; };
     std::map<uint64_t,One> mules_;uint64_t walked_=0;
 };
 }

@@ -5,6 +5,8 @@ Engineering reference for extending the authority/puppet enemy model from mod-sp
 questions the implementation has to survive: LOD/streaming, camp group logic and sleeping members, native perception
 and alarm spread, saved state, cargo theft, trucks, Demens deaths, and a concrete design.
 
+Status (2026-12-02): built as `group_enemy_authority` ([enemies.md](../docs/reference/features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority)), per member rather than per camp as section 8 proposes (the MULEs of one camp split over the Sams), not yet run in the game; the ranked hypotheses below are still open.
+
 Scope: static reverse engineering of the pinned build 13300582, plus code reading of the mod. Addresses are RVAs.
 Tags: **[dis]** read from disassembly, **[rec]** already recorded in `mod/game_offsets.md` or `research/*.md`,
 **[inf]** inferred; `unknown` where the answer could not be established. Nothing here was run live.
