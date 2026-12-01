@@ -738,7 +738,8 @@ namespace mod_runtime {
         // Test toggle: hide the body (kept, not handed back) while the partner's vehicle is drawn.
         if(goal&&rideHideRider&&partnerMode()&&cache.remote.state.vehicle&&ride&&ride->entity()&&ride->kind()==cache.remote.state.vehicle)goal=nullptr;
         // Own body: made (once per world) and driven by its own backend; the resident double is released, never
-        // dropped while borrowed. Until the body exists, or if the game refuses to make one, the resident double is used.
+        // dropped while borrowed. Until the body exists, or if the game refuses to make one, the resident double is used,
+        // but not before play has settled after an event, as for a body (below).
         bool useOwn=(twinMode==TwinMode::Own||(twinMode==TwinMode::Echo&&echoOwn))&&own&&ownTwin&&!own->exhausted();
         auto anchor=anchorNow();
         stages.enter("body make",mod::nowUs());
@@ -798,8 +799,16 @@ namespace mod_runtime {
             twin->mirror(nullptr,false);ownTwin->mirror(mirrorSample,mirrorFresh);
             twin->tick(true,nullptr);ownTwin->tick(true,goal,speed,actions,hold);
         }
-        else{twin->mirror(mirrorSample,mirrorFresh);if(ownTwin)ownTwin->mirror(nullptr,false);
-            twin->tick(true,goal,speed,actions,hold);if(ownTwin)ownTwin->tick(true,nullptr);}
+        else{
+            // The resident double is the game's own for the event, and the game is still putting it back when the event's
+            // flag drops: shown at that moment, its next update crashed a host's game 20 ms after the scene that leaves the
+            // private room before order 4 (2026-11-30). It stays with the game until play has settled.
+            bool settled=mayMake;
+#ifdef MOD_MUTANT_PARTNER_EVENT_STANDIN
+            settled=true;
+#endif
+            twin->mirror(mirrorSample,mirrorFresh);if(ownTwin)ownTwin->mirror(nullptr,false);
+            twin->tick(true,settled?goal:nullptr,speed,actions,hold&&settled);if(ownTwin)ownTwin->tick(true,nullptr);}
         stages.enter("crowd",mod::nowUs());
         if(crowdBodies)crowdBodies->event(event||cache.gated);
         tickCrowd(anchor,goal,mirrorSample,mirrorFresh,goal?speed:0,goal?actions:0,now);

@@ -238,7 +238,7 @@ build/fake-group-sends.so: $(SRC) $(HEADERS) | build
 build/fake-others-undressed.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_OTHERS_UNDRESSED -fPIC -shared $(SRC) -o $@
 # The partner's event lifetime (copies and driver off before removal, then settled play before a remake).
-PARTNER_EVENT_FAKES = $(addprefix build/fake-partner-event-,$(addsuffix .so,body settle gear release))
+PARTNER_EVENT_FAKES = $(addprefix build/fake-partner-event-,$(addsuffix .so,body settle gear release standin))
 build/fake-partner-event-%.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_PARTNER_EVENT_$(shell echo $* | tr a-z A-Z) -fPIC -shared $(SRC) -o $@
 .PHONY: partner-event-test

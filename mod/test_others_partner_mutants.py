@@ -9,7 +9,7 @@ import sys
 import mutants
 ROOT=Path(__file__).resolve().parent
 CASES=[('fake-others-to-partner.so','together'),('fake-others-no-relay.so','no_relay'),('fake-others-undressed.so','dressed')]
-CASES += [('fake-partner-event-'+name+'.so','partner_event') for name in ('body','settle','gear','release')]
+CASES += [('fake-partner-event-'+name+'.so','partner_event') for name in ('body','settle','gear','release','standin')]
 if sys.argv[1:]:
     assert all(prop in {p for _,p in CASES} for prop in sys.argv[1:]),'unknown property'
     CASES=[case for case in CASES if case[1] in sys.argv[1:]]
