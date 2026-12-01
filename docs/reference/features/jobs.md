@@ -704,6 +704,11 @@ authority, and only that game's copy thinks (`mod/authority.h`):
   chosen and hands its members to the best able Sam in range after the hold; a member just handed over is kept 2.5 s
   against a mere 'nearer'; the members of one trap share out between Sams (3 m per member of the trap a Sam already
   holds, at most 9 m); a member nobody holds yet goes at once to the nearest able Sam within 80 m.
+  Who can be fought: this game's own Sam is not while down, dead, caught, in a game event or cutscene, in a private room
+  or loading; another player's is read from the presence flags he already sends (down, caught, private room, which a
+  cutscene also sets). A Sam says it in the ACT container too (section 6, one byte) when his game knows better than his
+  flags (loading, the lab override) and for 1.5 s after it stops differing; a game hears it for 3 s. Each hand-over
+  line logs the threat of every Sam (`player P threat T [unable]`).
 - **Agreement:** every game computes the same rule, but only the game whose Sam wins claims the member: the epoch one
   up, carried in bits 40 to 47 of its STEER poses' keys. A game takes a member's poses from its authority only; a later
   epoch, or the same epoch from a lower player id, is the authority from then on. An authority not heard for 3 s is
@@ -721,6 +726,26 @@ authority, and only that game's copy thinks (`mod/authority.h`):
   placed only. Without fresh samples (an older build, a lost authority) the puppet is put toward the authority's STEER
   place by the MULE actor's teleport every 50 ms, at most 12 m/s (0.6 m a step), at once beyond 40 m, not within
   0.3 m, facing its walk.
+- **Hits:** a player hits the copy in his own game, which on a puppet is asleep and not the enemy that thinks. Each
+  tick the game thread polls every copy's life, stamina and condition (`mod/enemyhit.h`): a drop, or a change from up to
+  down, on a puppet is a hit by this game's player. It is queued (`ENEMYHIT said key 0x.. seq N life .. stamina .. cond
+  ..`), sent to the authority in the ACT container and resent every 150 ms until acked (3 s at most), and the puppet gets
+  back its authority's life and stamina at once (it must not die of the blow alone). The authority applies each (sender,
+  seq) once to its awake copy: life and stamina lowered, never raised, not below 0.5 unless it was lower; the game's
+  own defeat when the hit's condition is down or the hit takes the life (dead) or the stamina (knocked) to 0
+  (`ENEMYHIT applied key 0x.. from P seq N life A -> B ... cond C`). A hit on a member that became this game's by a
+  hand-over is fed to this game's own receiver and applied after 0.8 s (the old authority's acks may still arrive).
+  Every game records the threat of every hit it hears for the sender (and its own at once), whether or not the member is
+  its own. The authority's own hits on its awake copy are told to the others as threat-only hits (flag 4, sent 3 times,
+  never applied to a life).
+- **Conditions:** the authority says each of its members' condition (up, knocked, fainted, asleep, dead) and life in
+  permille twice a second and when it changes. A puppet follows after the difference has lasted 0.4 s: the game's own
+  defeat with the kind (`ENEMYHIT condition key 0x.. down KIND`), which also counts it for the trap's `beaten` in
+  both games. No native get-up is known, so a puppet down while its authority says up stays down and is counted
+  (`ups_unsupported`); a member removed or gone is skipped. The member rows of `mstate` and `spawnmembers` carry `cond`.
+- **Payload:** one ACT payload carries it all (`mod/enemyhit.h`, `enemyact`): magic `0x41`, then sections `[u8 id][u16
+  length][bytes]`: 1 animation samples, 2 hits, 3 acks, 4 conditions, 6 able. An unknown id is skipped; a plain
+  animation payload of an older build still decodes. A game with no awake copy sends hits, acks and its able too.
 - **Not yet like the authority:** a soldier's gun hand and arms (about 30 degrees off: driven outside the animation
   records); legs and feet differ by a few degrees where each game's ground differs.
 - **Hand-over:** the game that claims a member wakes its copy (the `move.engage` wake call) from where the puppet
@@ -728,12 +753,18 @@ authority, and only that game's copy thinks (`mod/authority.h`):
   `shared_life` (`traplife`).
 - **Lab:** `authority [tag K]` prints a line per member: `AUTHORITY tag:K group G KIND member M key 0x.. player P epoch
   E mine yes|no handovers N claims N pin P|- heard_ms N puppet yes|no asleep yes|no steps N snaps N sleeps N wakes N`,
-  then `AUTHORITY N member(s), this game player P, poses ignored N`. `authority give tag K [member M] PLAYER|me|auto`
-  pins the authority (run it in every game; `auto` unpins). `mstate` and `spawnmembers`
-  rows carry `auth`, `auth_epoch`, `auth_mine`, `puppet`, `puppet_steps`.
+  `threat_pP T` per Sam with a score, `cond` and `life` of the copy, then `AUTHORITY N member(s), this game player P,
+  poses ignored N, able yes|no`. `authority give tag K [member M] PLAYER|me|auto` pins the authority (run it in every
+  game; `auto` unpins). `authority able yes|no|auto` overrides whether this game's Sam can be fought (the other games
+  hear it). `enemyhit tag K member M LIFE STAMINA KIND [up|knocked|fainted|asleep|dead] STAMP` simulates this game's
+  player hitting its copy of the member (next tick): on a puppet it is sent like a detected hit, on the authority's copy
+  it is applied and told as threat. The ENEMYANIM line every 10 s is followed by `ENEMYHIT said N heard N applied N
+  acked N dropped N threat_said N witnessed N downs N ups_unsupported N ...`. `mstate` and `spawnmembers`
+  rows carry `auth`, `auth_epoch`, `auth_mine`, `puppet`, `puppet_steps`, `cond`.
 - **Tests:** `make -C mod authority-test` (three games: hand-over after the hold, every game agrees, hysteresis, a
-  moment nearer, two claims at once, a silent authority, nobody near, the lab pin, the epoch in the key, puppet steps;
-  eight mutants); `trapsteer-test` (a member's poses from its own authority; mutant `TRAPSTEER_MEMBER_IGNORED`).
+  moment nearer, two claims at once, a silent authority, nobody near, the lab pin, the epoch in the key, puppet steps,
+  threat, able, the lab verbs; 22 mutants); `enemyhit-test` (the container and its able section, resend, once-only
+  application, threat-only hits, hit detection, the plan for a hit, conditions, the lab verb; 34 mutants); `trapsteer-test` (a member's poses from its own authority; mutant `TRAPSTEER_MEMBER_IGNORED`).
 
 ### Titan and whale traps
 

@@ -703,7 +703,8 @@ Like `106..107` they sit above the contiguous range (`typeKnown`).
 
 - `ACT` body after the 8-byte header: `u64` player id; `u32` sequence; `u16 n` payload bytes (`1..ActMax` = 1100);
   `reserved[2]` (zero); `n` payload bytes. The payload is the mod's own and opaque: neither the server nor the client
-  parses it. A datagram is at most `ActHeader + ActMax` = 1124 bytes.
+  parses it. (The mod's payload is a container of animation samples, hits, acks, conditions and an able byte, or a plain animation
+  payload: [jobs.md](features/jobs.md#authority-the-engaged-sams-game-owns-a-member).) A datagram is at most `ActHeader + ActMax` = 1124 bytes.
 - `ACTED`: the same layout with the server's record of the sender as `source` in place of the player id.
 - A player id of `0`, `n` of `0` or above `ActMax`, a nonzero reserved byte, or an `n` that does not match the datagram
   rejects the whole datagram (mutant `BCAST_WIRE_ACT`).
