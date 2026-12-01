@@ -203,7 +203,7 @@ private:
                   bool all=false,authority=false;std::string owner;bool clearedElsewhere=false;uint64_t clearedAt=0; };   // clearedElsewhere: beaten in a member's game, its copies here given FallMs to fall by their conditions   // all: games=all (one trap in every game: trapsteer); owner: its owner option   // arena: a titan or whale trap (its serial); run: until.after=run (kept to the run's end)
     // A sync=authority trap beaten elsewhere: what has not fallen here FallMs later (its authority's copies left the world
     // without a word on them) is given back, before a silent authority's members would be taken over and woken (3 s).
-    static constexpr uint64_t FallMs=2500;
+    static constexpr uint64_t FallMs=1400;
     void fallTick(const jobs::Sample&,uint64_t now);
     void cleanup(const Trap&,const std::string& what);
     unsigned remoteStage() const;

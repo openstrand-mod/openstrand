@@ -849,7 +849,7 @@ static void coopTraps(){
      Sample::SpawnSeen beat;beat.cleared=true;
      tick(w,140,0,&beat,nullptr);tick(w,140,0);tick(w,140,0);
      CHECK(has(w.lb,"Trap cleared (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==0);
-     for(int i=0;i<30;++i)tick(w,140,0);CHECK(has(w.pb,"despawn tag "+kb)==1);                  // nothing fell here in 2.5 s: given back
+     for(int i=0;i<30;++i)tick(w,140,0);CHECK(has(w.pb,"despawn tag "+kb)==1);                  // nothing fell here in FallMs: given back
      {Two fell;mules(fell,"{\"games\":\"all\"}");start(fell);const std::string kf=keyOf(fell.pb);Sample::SpawnSeen b2;b2.cleared=true;
       tick(fell,140,0,&b2,nullptr);tick(fell,140,0);for(int i=0;i<60;++i)tick(fell,140,0,&b2,&b2);CHECK(has(fell.pb,"despawn tag "+kf)==0);}   // they fell: they lie
      Two g;mules(g,"{\"games\":\"all\",\"sync\":\"authority\"}");start(g);const std::string kg=keyOf(g.pb);
