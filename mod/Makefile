@@ -574,7 +574,7 @@ robustness-test: build/double-test build/voidout-test
 build/passenger-test: passenger_test.cpp passenger.cpp passenger.h discovery.cpp | build
 	$(CXX) $(FLAGS) passenger_test.cpp passenger.cpp discovery.cpp -o $@
 
-build/place-test: carry_place_test.cpp carry_place.cpp carry_place.h structures.cpp discovery.cpp | build
+build/place-test: carry_place_test.cpp carry_place.cpp carry_place.h carry_visual.h structures.cpp discovery.cpp | build
 	$(CXX) $(FLAGS) carry_place_test.cpp carry_place.cpp structures.cpp discovery.cpp -o $@
 
 build/roads-test: roads_test.cpp roads.cpp roads.h discovery.cpp | build
@@ -871,6 +871,7 @@ game-thread-test: build/commands-test build/groupmules-test build/quickchat-test
 	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- UI_ROOM_EXIT && echo KILLED 1 ui mutant
 	./build/cargo-test
 	./build/carry-visual-test
+	python3 -B mutants.py --sources "carry_visual_test.cpp carry_visual.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-carry- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 carry item mutants
 	./build/structures-test
 	./build/sync-fuzz
 	./build/world-fuzz
@@ -896,6 +897,7 @@ game-thread-test: build/commands-test build/groupmules-test build/quickchat-test
 	./build/voidout-test
 	./build/passenger-test
 	./build/place-test
+	python3 -B mutants.py --sources "carry_place_test.cpp carry_place.cpp structures.cpp discovery.cpp" --prefix build/mutant-place- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 placed item mutants
 	./build/roads-test
 	./build/own-strand-test
 	./build/received-test

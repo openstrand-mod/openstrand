@@ -7,8 +7,8 @@
 //   slot: +1 slot type (EDSBaggage2SlotType: 1 BackPack, 2/3 left/right arm, 4/5 waist, 6/7 left/right hand ...),
 //         +18 stack count (i32), +20 stack pointer array
 //   stack: +10 record count (i32), +18 pointer array to DSBaggage2 records (bottom first is assumed, unconfirmed)
-//   record: one of the manager's inline records (manager+20+index*240); +c8 item hash, +20 kind, +90 the carrier
-//   that holds it (checked here: a record that names another carrier is skipped).
+//   record: one of the manager's inline records (manager+20+index*240); +28 its list item, +c8 a name hash of its own,
+//   +20 kind, +90 the carrier that holds it (checked here: a record that names another carrier is skipped).
 // The game walks the same chain itself (DSPlayerSystem DoesHaveBaggage 26e8610 -> 2c532f0 -> 2c53340 -> 2c53640).
 //
 // Show side: only a summary travels (item, slot, stack column and level, count; at most MaxEntries entries) as
@@ -27,7 +27,24 @@ namespace mod::carry {
 constexpr uint64_t PorterCarrier=0x54d0, CarrierObject=0x50, Slots=0x10, SlotArray=0x18, SlotType=0x1,
                    Stacks=0x18, StackArray=0x20, Items=0x10, ItemArray=0x18,
                    RecordBase=0x20, RecordStride=0x240, RecordHash=0xc8, RecordKind=0x20, RecordHolder=0x90,   // see SlotCarrier
-                   RecordItem=0x28, ItemId=0x34;   // the record's list item and its id: used when the record's own id is 0
+                   RecordItem=0x28, ItemId=0x34;   // the record's list item and its id (the item's NameCode)
+// What a record is drawn as: its list item's id. Its own id (+c8) is that id only for a case made by item hash (0 on some):
+// an order's cargo, and what a terminal hands out, has the case's own name hash there (game_offsets.md "Order cargo: how
+// a cargo record becomes an order's"; live: four ladders, four values, one item). No definition has that hash, so the
+// copy of such a case was drawn as the plain medium case, whatever its size and kind. `own` only when the list item
+// cannot be read.
+inline uint32_t itemName(const discovery::Sampler& s,uint64_t record,uint32_t own){
+    uint64_t item=0;uint32_t id=0;
+#ifdef MUTANT_CARRY_ITEM_OWN
+    if(own)return own;                  // the record's own id first
+#endif
+#ifndef MUTANT_CARRY_ITEM
+    if(s.read(record+RecordItem,&item,8)&&item&&s.read(item+ItemId,&id,4)&&id)return id;
+#else
+    (void)s;(void)record;(void)item;(void)id;
+#endif
+    return own;
+}
 constexpr uint64_t ComponentVtable=0x3dd9750;   // image offset of DSBaggage2CarrierComponent's vtable
 // The game scans 0x1e98 records (0x2c55180); live 2026-11-09 the porter's stack used records up to index 557.
 constexpr unsigned RecordCount=0x1e98;

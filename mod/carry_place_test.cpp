@@ -1,7 +1,9 @@
 #include "carry_place.h"
+#include "carry_visual.h"
 #include "structures.h"
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 using namespace mod::carryplace;
 static int failures=0;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"place oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
@@ -56,6 +58,33 @@ int main(){
       Receiver back,cart(CartWireType);CHECK(!back.feed(ev[0])&&!back.feed(ev[1]));
       CHECK(!cart.feed(ev[0]));auto got=cart.feed(ev[1]);CHECK(got&&got->size()==2&&(*got)[1].item==8&&gap((*got)[1].rel,list[1].rel)<0.002);
       Sender s(CartWireType);s.observe(list,true,0);auto out=s.observe(list,true,300);CHECK(out.size()==2&&out[0].type==CartWireType); }
+    // The read: the item a case is drawn as is its list item's (an order's case has a name hash of its own), its variant
+    // and slot, and its place relative to the backpack; a case the game does not draw is left out.
+    { using namespace mod::carry;
+      constexpr uint64_t Base=0x10000000,Image=0x140000000;std::vector<unsigned char> mem(0x200000);uint64_t next=0x1000;
+      auto put=[&](uint64_t a,auto v){std::memcpy(mem.data()+(a-Base),&v,sizeof v);};
+      auto alloc=[&](size_t n){uint64_t a=Base+next;next+=(n+15)&~size_t(15);return a;};
+      mod::discovery::Sampler sampler([&](uint64_t a,void* p,size_t n){if(a<Base||a-Base>mem.size()||n>mem.size()-(a-Base))return false;std::memcpy(p,mem.data()+(a-Base),n);return true;},Image);
+      uint64_t entity=alloc(0x5500),component=alloc(0xb0),carrier=alloc(0xb0),manager=Base+0x100000,slots=alloc(16),slot[2]={alloc(0x80),alloc(0x80)};
+      put(entity+PorterCarrier,component);put(component,Image+ComponentVtable);put(component+CarrierObject,carrier);
+      put(carrier+Slots,int32_t(2));put(carrier+SlotArray,slots);
+      uint64_t ladder=alloc(0x40),small=alloc(0x40);put(ladder+ItemId,uint32_t(1458972140));put(small+ItemId,uint32_t(860423252));
+      auto pack=at(1052.3,411.2,144.9,2.9,0.15,-0.05);
+      auto record=[&](unsigned i,uint64_t holder,uint32_t own,uint64_t item,uint32_t flags,const Transform& w){
+          uint64_t r=manager+RecordBase+RecordStride*i;put(r+RecordHolder,holder);put(r+RecordHash,own);put(r+RecordItem,item);put(r+RecordFlags,flags);
+          put(r+0x148,uint64_t(0x1234));for(size_t k=0;k<3;++k)put(r+RecordWorld+8*k,w.position[k]);for(size_t k=0;k<9;++k)put(r+RecordWorld+24+4*k,w.rotation[k]);return r;};
+      Transform back=at(1052.5,411.4,145.0,-1.3,1.2,0.4),arm=at(1052.0,411.1,145.2,0.4);
+      std::vector<std::vector<uint64_t>> held={{record(3,slot[0],2050774602u,ladder,0x321,back),record(4,slot[0],854578786u,0,0,arm)},{record(5,slot[1],0u,small,0,arm)}};
+      put(manager+RecordBase+RecordStride*6+0x148,uint64_t(0));held[0].push_back(manager+RecordBase+RecordStride*6);put(held[0][2]+RecordHolder,slot[0]);   // not drawn
+      for(unsigned k=0;k<2;++k){
+          put(slots+8*k,slot[k]);put(slot[k]+SlotType,uint8_t(k?4:1));put(slot[k]+SlotCarrier,carrier);
+          uint64_t stacks=alloc(16),stack=alloc(0x40),list=alloc(32);put(slot[k]+Stacks,int32_t(1));put(slot[k]+StackArray,stacks);put(stacks,stack);
+          put(stack+Items,int32_t(held[k].size()));put(stack+ItemArray,list);for(size_t i=0;i<held[k].size();++i)put(list+8*i,held[k][i]);}
+      auto got=readPlaced(sampler,entity,Image+ComponentVtable,manager,pack);CHECK(got&&got->size()==3);
+      if(got&&got->size()==3){
+          CHECK((*got)[0].item==1458972140&&(*got)[0].variant&&(*got)[0].slot==1&&gap(compose(pack,(*got)[0].rel),back)<1e-5);
+          CHECK((*got)[1].item==854578786&&!(*got)[1].variant);                                                  // no list item: its own id
+          CHECK((*got)[2].item==860423252&&(*got)[2].slot==4&&gap(compose(pack,(*got)[2].rel),arm)<1e-5);} }
     if(failures){std::fprintf(stderr,"place oracle: %d failures\n",failures);return 1;}
     std::puts("carry placement ok");return 0;
 }

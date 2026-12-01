@@ -72,6 +72,15 @@ int main(){
         {Game h;h.carry({{1,{{{3,0},{4,0}}}}});uint64_t item=h.alloc(0x40);h.put<uint32_t>(item+ItemId,0x17053e1a);
          h.put<uint64_t>(h.manager+RecordBase+RecordStride*3+RecordItem,item);
          auto u=h.read();CHECK(u&&u->size()==2&&(*u)[0].hash==0x17053e1a&&(*u)[1].hash==0);}
+        // The list item names every record that has one: an order's cases and a terminal's ladders have name hashes of
+        // their own (live: four ladders of one item), and the copy of a name hash would be a plain medium case.
+        {Game h;h.carry({{1,{{{3,1768727998},{4,2050774602}}}},{2,{{{5,139973961}}}},{5,{{{6,787886753}}}}});
+         uint64_t ladder=h.alloc(0x40),box=h.alloc(0x40),unnamed=h.alloc(0x40);h.put<uint32_t>(ladder+ItemId,1458972140);h.put<uint32_t>(box+ItemId,860423252);
+         auto names=[&](unsigned index,uint64_t item){h.put<uint64_t>(h.manager+RecordBase+RecordStride*index+RecordItem,item);};
+         names(3,ladder);names(4,ladder);names(5,box);names(6,0xfedcba9876543210ULL);
+         auto u=h.read();CHECK(u&&u->size()==3);
+         if(u&&u->size()==3){CHECK((*u)[0]==(Entry{1458972140,1,0,0,2}));CHECK((*u)[1]==(Entry{860423252,2,0,0,1}));CHECK((*u)[2].hash==787886753);}   // unreadable: its own id
+         names(6,unnamed);u=h.read();CHECK(u&&u->size()==3&&(*u)[2].hash==787886753);}
         // The live layout: records beyond index 511 count; a slot that names another carrier does not.
         {Game h;h.carry({{1,{{{557,700}}}}});auto u=h.read();CHECK(u&&u->size()==1&&(*u)[0].hash==700);
          uint64_t slots=0;std::memcpy(&slots,h.mem.data()+(h.carrier+SlotArray-h.base),8);uint64_t slot=0;std::memcpy(&slot,h.mem.data()+(slots-h.base),8);
