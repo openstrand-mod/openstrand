@@ -257,7 +257,10 @@ namespace mod_runtime {
             spectatingNow.store(spectator->active(),std::memory_order_relaxed);
         }
 #endif
-        otherBodies->drive(othersPlan.wants,anchor,now,event||cache.gated);
+        // Photo Mode sets the game's event flag too, and the menu makes the porter unreadable (gated), but it keeps the
+        // bodies (frozen, as above): they leave for an event or a load only when it is not the pause of Photo Mode (the
+        // freeze would otherwise take them away at once).
+        otherBodies->drive(othersPlan.wants,anchor,now,(event||cache.gated)&&!photoGuard.paused());
         perfBodies(anchor,now);
         if(!photoGuard.paused()){
             tickOtherVehicles(anchor,event,now);
