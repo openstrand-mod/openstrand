@@ -6,7 +6,7 @@
 #include <stdexcept>
 namespace mod::enemyhit {
 namespace {
-constexpr size_t HitBytes=7+2+4+4+1+1+2+1+4,AckBytes=8+7+2,SayBytes=7+1+2+2+1;
+constexpr size_t AckBytes=8+7+2,SayBytes=7+1+2+2+1;
 bool conditionOk(uint8_t c){return c<=enemies::Dead||c==enemies::Up;}
 bool amount(float f){
 #ifndef MUTANT_ENEMYHIT_RANGE
@@ -16,15 +16,26 @@ bool amount(float f){
 #endif
 }
 }
+bool Native::operator==(const Native& o) const {
+    return attackId==o.attackId&&joint==o.joint&&reaction==o.reaction&&conscious==o.conscious&&posCm[0]==o.posCm[0]&&posCm[1]==o.posCm[1]&&posCm[2]==o.posCm[2]
+        &&normal[0]==o.normal[0]&&normal[1]==o.normal[1]&&normal[2]==o.normal[2]&&impulse[0]==o.impulse[0]&&impulse[1]==o.impulse[1]&&impulse[2]==o.impulse[2]
+        &&impulseMag==o.impulseMag&&attackFlag==o.attackFlag;}
 bool Hit::operator==(const Hit& o) const {
-    return key==o.key&&seq==o.seq&&life==o.life&&stamina==o.stamina&&kind==o.kind&&condition==o.condition&&direction==o.direction&&flags==o.flags&&ageMs==o.ageMs;}
+    return key==o.key&&seq==o.seq&&life==o.life&&stamina==o.stamina&&kind==o.kind&&condition==o.condition&&direction==o.direction&&flags==o.flags&&ageMs==o.ageMs
+        &&((flags&FlagNative)==0||native==o.native);}
+size_t wireBytes(const Hit& h){return PlainHitBytes+((h.flags&FlagNative)?NativeBytes:0);}
 bool Ack::operator==(const Ack& o) const {return toPlayer==o.toPlayer&&key==o.key&&seq==o.seq;}
 bool Say::operator==(const Say& o) const {return key==o.key&&condition==o.condition&&life==o.life&&stamina==o.stamina&&rev==o.rev;}
 bool Action::operator==(const Action& o) const {return kind==o.kind&&(kind!=Down||down==o.down);}
 bool valid(const Hit& h){
     if(h.key==0||h.key>KeyMax)return false;
     if(!amount(h.life)||!amount(h.stamina))return false;
-    if(!conditionOk(h.condition)||h.direction==INT16_MIN||(h.flags&~(FlagTied|FlagHeavy|FlagThreatOnly))||h.ageMs>AgeMax)return false;
+    if(!conditionOk(h.condition)||h.direction==INT16_MIN||(h.flags&~(FlagTied|FlagHeavy|FlagThreatOnly|FlagNative))||h.ageMs>AgeMax)return false;
+#ifndef MUTANT_ENEMYHIT_NATIVE_VALID
+    if(h.flags&FlagNative){const Native& n=h.native;
+        if(!std::isfinite(n.reaction)||std::fabs(n.reaction)>LifeMax||!amount(n.conscious)||!std::isfinite(n.impulseMag)||n.impulseMag<0||n.impulseMag>LifeMax)return false;
+        if(n.joint<-1||n.joint>JointMax||n.normal[0]==INT16_MIN||n.normal[1]==INT16_MIN||n.normal[2]==INT16_MIN||n.impulse[0]==INT16_MIN||n.impulse[1]==INT16_MIN||n.impulse[2]==INT16_MIN)return false;}
+#endif
     return true;
 }
 bool valid(const Ack& a){return a.key!=0&&a.key<=KeyMax&&a.toPlayer!=0;}
@@ -56,7 +67,16 @@ struct Reader {
 };
 std::vector<uint8_t> hitsSection(const std::vector<Hit>& v){
     std::vector<uint8_t> b{uint8_t(v.size())};
-    for(const auto& h:v){put(b,h.key,7);put(b,h.seq,2);putF(b,h.life);putF(b,h.stamina);b.push_back(h.kind);b.push_back(h.condition);put(b,uint16_t(h.direction),2);b.push_back(h.flags);put(b,h.ageMs,4);}
+    for(const auto& h:v){put(b,h.key,7);put(b,h.seq,2);putF(b,h.life);putF(b,h.stamina);b.push_back(h.kind);b.push_back(h.condition);put(b,uint16_t(h.direction),2);b.push_back(h.flags);put(b,h.ageMs,4);
+        if((h.flags&FlagNative)
+#ifdef MUTANT_ENEMYHIT_NATIVE_ALWAYS
+        ||true   // the mutant: a plain hit carries the native part too
+#endif
+        ){const Native& n=h.native;put(b,n.attackId,2);put(b,uint16_t(n.joint),2);putF(b,n.reaction);putF(b,n.conscious);
+            for(int i=0;i<3;++i){put(b,uint32_t(n.posCm[i]),4);}
+            for(int i=0;i<3;++i){put(b,uint16_t(n.normal[i]),2);}
+            for(int i=0;i<3;++i){put(b,uint16_t(n.impulse[i]),2);}
+            putF(b,n.impulseMag);put(b,n.attackFlag,8);}}
     return b;
 }
 std::vector<uint8_t> acksSection(const std::vector<Ack>& v){
@@ -72,14 +92,21 @@ std::vector<uint8_t> saysSection(const std::vector<Say>& v,size_t n){
 bool readHits(Reader r,std::vector<Hit>& out){
     if(!r.has(1))return false;
     size_t n=r.get(1);
-    if(n<1||n>HitsMax||r.n-r.i!=n*HitBytes)return false;
+    if(n<1||n>HitsMax)return false;
     for(size_t k=0;k<n;++k){
+        if(!r.has(PlainHitBytes))return false;
         Hit h;h.key=r.get(7);h.seq=uint16_t(r.get(2));h.life=r.getF();h.stamina=r.getF();h.kind=uint8_t(r.get(1));h.condition=uint8_t(r.get(1));
         h.direction=int16_t(uint16_t(r.get(2)));h.flags=uint8_t(r.get(1));h.ageMs=uint32_t(r.get(4));
+        if(h.flags&FlagNative){if(!r.has(NativeBytes))return false;Native& m=h.native;
+            m.attackId=uint16_t(r.get(2));m.joint=int16_t(uint16_t(r.get(2)));m.reaction=r.getF();m.conscious=r.getF();
+            for(int i=0;i<3;++i){m.posCm[i]=int32_t(uint32_t(r.get(4)));}
+            for(int i=0;i<3;++i){m.normal[i]=int16_t(uint16_t(r.get(2)));}
+            for(int i=0;i<3;++i){m.impulse[i]=int16_t(uint16_t(r.get(2)));}
+            m.impulseMag=r.getF();m.attackFlag=r.get(8);}
         if(!valid(h))return false;
         out.push_back(h);
     }
-    return true;
+    return r.i==r.n;
 }
 bool readAcks(Reader r,std::vector<Ack>& out){
     if(!r.has(1))return false;
@@ -105,7 +132,12 @@ std::vector<uint8_t> encodeAct(const Payload& p,size_t budget,size_t* saysSent){
     for(const auto& s:p.says)if(!valid(s))throw std::invalid_argument("enemyact: invalid condition");
     std::vector<uint8_t> out{Magic};
     auto section=[&](uint8_t id,const std::vector<uint8_t>& b){head(out,id,b.size());out.insert(out.end(),b.begin(),b.end());};
-    if(!p.hits.empty())section(SectionHits,hitsSection(p.hits));
+    if(!p.hits.empty()){
+        auto b=hitsSection(p.hits);
+#ifndef MUTANT_ENEMYHIT_HITS_BYTES
+        if(b.size()>HitsBytesMax)throw std::invalid_argument("enemyact: too many bytes of hits");
+#endif
+        section(SectionHits,b);}
     if(!p.acks.empty())section(SectionAcks,acksSection(p.acks));
     if(p.able<-1||p.able>1)throw std::invalid_argument("enemyact: invalid able");
     if(p.able>=0)section(SectionAble,std::vector<uint8_t>{uint8_t(p.able)});
@@ -211,7 +243,12 @@ std::optional<uint16_t> Sender::add(const Hit& in,uint64_t now){
 #else
         bool sameThreat=true;
 #endif
-        if(e.hit.key==in.key&&sameKind&&sameThreat&&unsent&&now>=e.addedAt&&now-e.addedAt<=MergeMs){
+#ifndef MUTANT_ENEMYHIT_MERGE_NATIVE
+        bool plain=!((e.hit.flags|in.flags)&FlagNative);   // a native record is one blow: never added to another
+#else
+        bool plain=true;
+#endif
+        if(e.hit.key==in.key&&sameKind&&sameThreat&&unsent&&plain&&now>=e.addedAt&&now-e.addedAt<=MergeMs){
             e.hit.life=std::min(LifeMax,e.hit.life+in.life);e.hit.stamina=std::min(LifeMax,e.hit.stamina+in.stamina);
             e.hit.flags|=in.flags;e.hit.condition=in.condition;e.hit.direction=in.direction;
             ++c_.merged;return e.hit.seq;
@@ -233,7 +270,7 @@ std::vector<Hit> Sender::pending(uint64_t now){
         if((q_[i].hit.flags&FlagThreatOnly)&&q_[i].sends>=ThreatSends){q_.erase(q_.begin()+long(i));++c_.acked;}else ++i;
     }
 #endif
-    std::vector<Hit> out;
+    std::vector<Hit> out;size_t bytes=1;
     for(auto& e:q_){
         if(out.size()>=HitsMax)break;
 #if defined(MUTANT_ENEMYHIT_NO_RESEND)
@@ -244,6 +281,10 @@ std::vector<Hit> Sender::pending(uint64_t now){
         bool due=!e.sent||now<e.sentAt||now-e.sentAt>=ResendMs;
 #endif
         if(!due)continue;
+#ifndef MUTANT_ENEMYHIT_PENDING_BYTES
+        if(bytes+wireBytes(e.hit)>HitsBytesMax)break;   // the rest waits for the next payload (oldest first)
+#endif
+        bytes+=wireBytes(e.hit);
         e.sent=true;e.sentAt=now;++e.sends;
         Hit h=e.hit;uint64_t age=(now>=e.addedAt?now-e.addedAt:0)+h.ageMs;h.ageMs=uint32_t(std::min<uint64_t>(age,AgeMax));
         out.push_back(h);++c_.sent;
@@ -451,9 +492,14 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
     auto amountOf=[](const std::string& s)->std::optional<float>{
         if(s.empty()||s.size()>12)return std::nullopt;char* end=nullptr;const double v=std::strtod(s.c_str(),&end);
         if(*end||!std::isfinite(v)||v<0||v>LifeMax)return std::nullopt;return float(v);};
+    Ask a;
+    if(w.size()>=10&&w[w.size()-2]=="attack"){   // `attack HEX`: the blow carries the game's own record of that attack id
+        const std::string& x=w.back();if(x.empty()||x.size()>5)return std::nullopt;uint32_t v=0;
+        for(char ch:x){int d=ch>='0'&&ch<='9'?ch-'0':ch>='a'&&ch<='f'?ch-'a'+10:ch>='A'&&ch<='F'?ch-'A'+10:-1;if(d<0)return std::nullopt;v=v*16+uint32_t(d);}
+        if(v==0||v>0xffff)return std::nullopt;
+        a.attack=int32_t(v);w.pop_back();w.pop_back();}
     if(w.size()!=8&&w.size()!=9)return std::nullopt;
     if(w[1]!="tag"||w[3]!="member")return std::nullopt;
-    Ask a;
     #ifndef MUTANT_ENEMYHIT_PARSE_RANGE
     auto tag=num(w[2],0xffffff),member=num(w[4],255),kind=num(w[7],255);
 #else

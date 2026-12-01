@@ -738,6 +738,23 @@ authority, and only that game's copy thinks (`mod/authority.h`):
   Every game records the threat of every hit it hears for the sender (and its own at once), whether or not the member is
   its own. The authority's own hits on its awake copy are told to the others as threat-only hits (flag 4, sent 3 times,
   never applied to a life).
+  Native hits (`mod/mulehit.h`, `research/mule-hits.md`; In development, 2026-12-02, not yet verified in a running
+  game) replace the polling when the game's build matches the pinned bytes and vtable slots of the MULE damage
+  component (`MULEHIT installed` in the log; otherwise `MULEHIT unavailable (why)` and the polling above stays). The
+  mod wraps the component's record builder and its rejection predicate. On a puppet the wrap rejects every incoming
+  blow, so the puppet's own life never changes, and copies the game's own 0x90-byte damage record (attack id, life and
+  conscious damage, joint, impact point, normal, impulse) when the porter of this game dealt it (its actor id; a record
+  without a source counts when the porter is within 60 m) and the game would have accepted it. The copy rides the hit
+  (flag 8, 48 more bytes: a hit is 26 bytes, a native one 74, and the hits section is cut at 450 bytes, so at most 16
+  plain or 6 native hits go in one payload; the rest waits for the next). The authority appends the record, rebuilt
+  fresh with the sender's body as its damager when this game shows one, to its awake copy's queue, so the game's own
+  update does the damage, the reaction and the down state (`ENEMYHIT replayed key 0x.. from P seq N attack 0x..`);
+  the copy's condition is said after that update ran (100 ms or a change). Ordinary blows are replayed (rifles, shotguns,
+  grenades, fists, gloves, kicks, tackle, cargo); vehicle, bola and strand attacks only send the amounts and the
+  condition and take the path of the pools. A hit the authority cannot replay (the pins differ, the copy does not
+  read as expected) takes the path of the pools too (`replay_failed`). On this game's own awake copies the wrap only
+  records the threat. A puppet's own attack modes (close combat, throw) are cut at the source so its copied animation
+  cannot hurt this game's porter; its gun's bullets are not (open). `mulehit stats` in the lab prints the counters.
 - **Conditions:** the authority says each of its members' condition (up, knocked, fainted, asleep, dead) and life in
   permille twice a second and when it changes. A puppet follows after the difference has lasted 0.4 s: the game's own
   defeat with the kind (`ENEMYHIT condition key 0x.. down KIND`), which also counts it for the trap's `beaten` in

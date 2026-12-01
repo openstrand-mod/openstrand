@@ -454,7 +454,8 @@ namespace mod_runtime {
         // The hits, conditions and what was heard of who can be fought belong to the world's copies as well. A new sender starts at a
         // new seq: a receiver still remembers the old ones for a minute.
         hitSend=mod::enemyhit::Sender(uint16_t(mod::nowMs()));hitRecv=mod::enemyhit::Receiver();hitSpeak=mod::enemyhit::Speaker();hitConds=mod::enemyhit::Conditions();
-        hitActors.clear();hitSeen.clear();hitWasMine.clear();hitDownAt.clear();hitUpWarned.clear();hitQueue.clear();ableHeard.clear();}
+        hitActors.clear();hitSeen.clear();hitWasMine.clear();hitDownAt.clear();hitUpWarned.clear();hitQueue.clear();hitNative.clear();ableHeard.clear();
+        mod::mulehit::watchSet({});}   // the wraps leave every entity alone until the next bindings
     bool Runtime::readJoints(uint64_t e,std::vector<float>& quats){
         uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
         if(!e||!sampler->read(e+0xb8,&m,8)||!m||!sampler->read(m+0x250,&k,4)||k<0||k>1||!sampler->read(m+0x190+0x70ull*uint64_t(k),&sk,8)||!sk
@@ -505,6 +506,7 @@ namespace mod_runtime {
         (void)now;
         if(!enemyTried){enemyTried=true;try{enemyDefeat=mod::enemies::nativeDefeat(*sampler);}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
         if(!enemyDefeat){note(("ENEMYHIT condition key "+mod::bosstrap::hexText(key)+" down "+mod::enemyhit::conditionName(kind)+": the game's defeat is unavailable\n").c_str());return;}
+        if(mod::mulehit::installed())if(const uint64_t e=mod::multitarget::actorEntity(*sampler,actor))mod::mulehit::allow(e,600);   // a puppet's own queue must take the authority's defeat
         enemyDefeat(actor,kind);
         note(("ENEMYHIT condition key "+mod::bosstrap::hexText(key)+" down "+mod::enemyhit::conditionName(kind)+"\n").c_str());}
     // The authority applies a hit to its awake copy (the plan: lowered, never raised, the game's defeat when it is down or out).
@@ -512,6 +514,7 @@ namespace mod_runtime {
         namespace eh=mod::enemyhit;namespace sr=mod::spawnreg;
         const auto v=readVitals(actor);
         if(!v){++hitStat.dropped;note(("ENEMYHIT dropped key "+mod::bosstrap::hexText(h.key)+" from "+std::to_string(from)+" seq "+std::to_string(h.seq)+": the copy is gone or unreadable\n").c_str());return;}
+        if((h.flags&eh::FlagNative)&&nativeReplay(from,h,actor,*v,now))return;   // the game's own record: its update does the damage
         static const auto poke=mod::mulegoal::nativePoke();
         const auto p=eh::plan(v->life,v->stamina,h);
         if(p.life!=v->life)poke(actor+sr::ActorLife,&p.life,4);
@@ -531,7 +534,7 @@ namespace mod_runtime {
         namespace eh=mod::enemyhit;namespace sr=mod::spawnreg;
         h.kind=0;   // the damage kind is not read (unknown)
         trapAuth.threat(key,config.playerId,eh::points(h),now);
-        if(mine){eh::Hit t=h;t.flags|=eh::FlagThreatOnly;
+        if(mine){eh::Hit t=h;t.flags=uint8_t((t.flags|eh::FlagThreatOnly)&~eh::FlagNative);   // the threat only: no record
             if(hitSend.add(t,now)){++hitStat.threatSaid;
                 std::ostringstream o;o<<"ENEMYHIT threat key "<<mod::bosstrap::hexText(key)<<" life "<<h.life<<" stamina "<<h.stamina<<" (the authority's own copy)\n";note(o.str().c_str());}
             return;}
@@ -553,11 +556,92 @@ namespace mod_runtime {
         const auto it=hitActors.find(mk);const auto v=it!=hitActors.end()?readVitals(it->second.actor):std::nullopt;
         if(!v||!trapAuth.find(mk)){note(("ENEMYHIT refused: member "+std::to_string(a.member)+" of tag "+std::to_string(a.tag)+" has no readable copy here\n").c_str());return;}
         eh::Hit h;h.key=mk;h.life=a.life;h.stamina=a.stamina;h.kind=a.kind;h.condition=a.condition;++hitStat.lab;
+        if(a.attack>=0){   // `attack HEX`: the game's own record of that attack, at the member, its impulse from this game's porter toward it
+            namespace mh=mod::mulehit;mh::MuleHit m;m.attackId=uint16_t(a.attack);m.life=a.life;m.conscious=a.stamina;m.joint=-1;
+            std::array<double,3> at{};double dir[3]{0,1,0};
+            if(sampler->read(it->second.actor+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0])){
+                for(int i=0;i<3;++i)m.pos[i]=at[i];
+                if(const auto anchor=anchorNow();anchor.pose.available){double len=0;for(int i=0;i<3;++i){dir[i]=at[i]-anchor.pose.position[i];len+=dir[i]*dir[i];}
+                    len=std::sqrt(len);if(len>1e-6)for(double& c:dir)c/=len;else{dir[0]=0;dir[1]=1;dir[2]=0;}}}
+            m.normal[2]=1;for(int i=0;i<3;++i)m.impulse[i]=float(dir[i]*3);
+            auto nh=mh::toHit(m,mk);nh.condition=a.condition;nh.kind=a.kind;h=nh;}
         const bool mine=trapAuth.mine(mk,config.playerId);
         if(mine)applyHit(config.playerId,h,it->second.actor,now);   // the blow's damage on its own copy
         localHit(mk,h,mine,*v,it->second.actor,now,false);}   // then the path of a detected hit; the lab's blow changed nothing on a puppet to give back
+    // ---- Native hits (mulehit.h) ------------------------------------------------------------------------------------------------
+    // Which entity is whose, for the wraps on the game's workers: this game's awake copies (record the threat only) and the puppets
+    // (reject, copy the porter's blows, silence their swings). The first time there are members the wraps are installed (the pins
+    // are checked first; without them the polling of life and stamina stays).
+    void Runtime::muleWatch(const std::set<uint64_t>& mineKeys,const std::set<uint64_t>& puppetKeys){
+        namespace mh=mod::mulehit;
+        if(!sampler)return;
+        if(!muleTried&&(!mineKeys.empty()||!puppetKeys.empty())){muleTried=true;
+            mh::install(sampler->base,muleWhy);
+            note(mh::installed()?"MULEHIT installed: the damage component's record builder and rejection and the attack modes are wrapped\n"
+                :("MULEHIT unavailable ("+muleWhy+"): hits on the copies are found by polling\n").c_str());}
+        if(!mh::installed())return;
+        std::vector<std::pair<uint64_t,mh::Role>> set;
+        for(const auto& [mk,m]:animMine)if(mineKeys.count(mk)&&m.b.entity)set.emplace_back(m.b.entity,mh::Role::Mine);
+        for(const auto& [mk,p]:animPuppets)if(puppetKeys.count(mk)&&p.entity)set.emplace_back(p.entity,mh::Role::Puppet);
+        if(!mh::watchSet(set))note("MULEHIT the watch table is full: some copies are not watched\n");}
+    // What the wraps copied since the last tick, as hits: the local porter's blows on a puppet go to its authority with the record;
+    // on this game's awake copy they are threat only. A blow without a source counts when the porter stands within 60 m.
+    void Runtime::drainMuleHits(uint64_t now){
+        namespace mh=mod::mulehit;namespace eh=mod::enemyhit;
+        if(!mh::installed()||!sampler)return;
+        std::vector<mh::Captured> got;mh::gate().ring.drain(got);
+        if(got.empty())return;
+        std::map<uint64_t,uint64_t> keyOf;
+        for(const auto& [mk,m]:animMine)if(m.b.entity)keyOf[m.b.entity]=mk;
+        for(const auto& [mk,p]:animPuppets)if(p.entity)keyOf[p.entity]=mk;
+        const auto anchor=anchorNow();
+        for(const auto& c:got){
+            const auto it=keyOf.find(c.entity);const auto ha=it!=keyOf.end()?hitActors.find(it->second):hitActors.end();
+            if(ha==hitActors.end()){++hitStat.ignored;continue;}
+            double metres=-1;
+            if(c.who==mh::Who::Unknown&&anchor.pose.available){std::array<double,3> at{};
+                if(sampler->read(ha->second.actor+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0]))
+                    metres=std::sqrt(std::pow(at[0]-anchor.pose.position[0],2)+std::pow(at[1]-anchor.pose.position[1],2)+std::pow(at[2]-anchor.pose.position[2],2));}
+            if(!mh::takes(c.who,metres)){++hitStat.ignored;continue;}
+            muleLast.push_back(mh::describe(c)+" member 0x"+mod::bosstrap::hexText(it->second));if(muleLast.size()>5)muleLast.pop_front();
+            eh::Hit h=mh::toHit(c.hit,it->second);
+            if(!mh::replayable(c.hit.attackId))h.flags=uint8_t(h.flags&~eh::FlagNative);   // vehicle, bola, strand: the amounts and the condition only
+            if(!eh::valid(h)){++hitStat.ignored;continue;}
+            if(h.flags&eh::FlagNative)++hitStat.nativeSaid;
+            localHit(it->second,h,c.role==mh::Role::Mine,Vitals{},ha->second.actor,now,false);}}
+    // The authority appends the record to its awake copy's queue; the game's own update then does the damage, the reaction and the
+    // down state. False: the path of the pools (the attack is state only, or the copy or the record does not read as expected).
+    bool Runtime::nativeReplay(uint64_t from,const mod::enemyhit::Hit& h,uint64_t actor,const Vitals& v,uint64_t now){
+        namespace mh=mod::mulehit;
+        if(!mh::installed()||!sampler)return false;
+        const auto m=mh::fromNative(h.native);
+        if(!mh::replayable(m.attackId))return false;
+        const uint64_t entity=mod::multitarget::actorEntity(*sampler,actor);
+        const uint64_t body=from!=config.playerId&&otherBodies?otherBodies->entity(from):0;   // the sender's body here, when this game shows one
+        std::vector<float> quats;int joints=0;if(entity&&readJoints(entity,quats))joints=int(quats.size()/4);
+        std::string why;
+        if(!entity||!mh::replay(sampler->base,actor,entity,body,m,joints,why)){++hitStat.replayFailed;
+            note(("ENEMYHIT replay key "+mod::bosstrap::hexText(h.key)+" seq "+std::to_string(h.seq)+" refused ("+(entity?why:std::string("no entity"))+"): the pools instead\n").c_str());return false;}
+        ++hitStat.replayed;++hitStat.applied;hitNative[h.key]={now,v.life,v.stamina};
+        std::ostringstream o;o<<"ENEMYHIT replayed key "<<mod::bosstrap::hexText(h.key)<<" from "<<from<<" seq "<<h.seq<<" attack 0x"<<std::hex<<m.attackId<<std::dec<<" joint "<<m.joint
+            <<" life "<<v.life<<" stamina "<<v.stamina<<(body?" body":" no body")<<"\n";note(o.str().c_str());
+        return true;}
+    // The copy's condition is said after the game's update has run on a replayed record: 100 ms, or a change of its pools or state.
+    bool Runtime::nativeSettled(uint64_t key,const Vitals& v,uint64_t now){
+        const auto it=hitNative.find(key);if(it==hitNative.end())return true;
+        if(now-it->second.at>=100||v.life!=it->second.life||v.stamina!=it->second.stamina||v.cond!=mod::enemies::Up){hitNative.erase(it);return true;}
+        return false;}
+    void Runtime::runMuleStats(){
+        namespace mh=mod::mulehit;const auto& g=mh::gate();std::ostringstream o;
+        o<<"MULEHIT installed "<<(mh::installed()?"yes":"no")<<(mh::installed()||muleWhy.empty()?"":" why: "+muleWhy)<<" watched "<<g.watch.used()
+         <<" builds "<<g.stats.builds<<" captured "<<g.stats.captured<<" rejected "<<g.stats.rejected<<" passed "<<g.stats.passed<<" foreign "<<g.stats.foreign
+         <<" duplicates "<<g.stats.duplicates<<" mine "<<g.stats.mine<<" swings_cut "<<g.stats.swings<<" replayed "<<g.stats.replayed<<" replay_failed "<<hitStat.replayFailed
+         <<" said_native "<<hitStat.nativeSaid<<" ignored "<<hitStat.ignored<<" ring_pushed "<<g.ring.pushed()<<" ring_dropped "<<g.ring.dropped()<<"\n";
+        note(o.str().c_str());
+        for(const auto& l:muleLast)note(("MULEHIT last "+l+"\n").c_str());}
     void Runtime::tickEnemyHits(uint64_t now,std::vector<mod::enemyhit::Hit>& out){
         namespace eh=mod::enemyhit;const uint64_t self=config.playerId;
+        drainMuleHits(now);
         // A hand-over: a member that became this game's waits for the old authority's acks (Receiver::gained), its condition
         // is no longer heard; one that left says nothing more.
         for(const auto& [mk,m]:hitActors){const bool mine=trapAuth.mine(mk,self);const auto it=hitWasMine.find(mk);
@@ -566,7 +650,7 @@ namespace mod_runtime {
             hitWasMine[mk]=mine;}
         for(auto it=hitWasMine.begin();it!=hitWasMine.end();){
             if(hitActors.count(it->first)){++it;continue;}
-            const uint64_t k=it->first;hitSpeak.forget(k);hitConds.forget(k);hitSeen.erase(k);hitDownAt.erase(k);hitUpWarned.erase(k);it=hitWasMine.erase(it);}
+            const uint64_t k=it->first;hitSpeak.forget(k);hitConds.forget(k);hitSeen.erase(k);hitDownAt.erase(k);hitUpWarned.erase(k);hitNative.erase(k);it=hitWasMine.erase(it);}
         // The hits this game has to send; those on a member that is its own now are fed to its own receiver as if from itself.
         for(const auto& h:hitSend.pending(now)){
             if(!(h.flags&eh::FlagThreatOnly)&&trapAuth.mine(h.key,self)){
@@ -586,8 +670,8 @@ namespace mod_runtime {
             const auto v=readVitals(m.actor);if(!v)continue;
             const bool mine=trapAuth.mine(mk,self);
             auto& seen=hitSeen[mk];
-            if(const auto h=eh::detect(seen,mk,v->life,v->stamina,v->cond))localHit(mk,*h,mine,*v,m.actor,now,true);
-            if(mine){hitSpeak.set(mk,v->cond,eh::permille(v->life,v->full),eh::permille(v->stamina,v->fullStamina));continue;}
+            if(!mod::mulehit::installed())if(const auto h=eh::detect(seen,mk,v->life,v->stamina,v->cond))localHit(mk,*h,mine,*v,m.actor,now,true);   // the fallback: no wraps
+            if(mine){if(!nativeSettled(mk,*v,now))continue;hitSpeak.set(mk,v->cond,eh::permille(v->life,v->full),eh::permille(v->stamina,v->fullStamina));continue;}
             const auto act=hitConds.decide(mk,v->cond,now,hitSend.inFlight(mk));
             if(act.kind==eh::Action::Down){
                 const auto d=hitDownAt.find(mk);   // the defeat is queued in the game: not asked again for a while
@@ -647,6 +731,7 @@ namespace mod_runtime {
             note(mod::animmsg::install(sampler->base,why)?"ENEMYANIM network events: the animation manager's message and state slots wrapped\n":("ENEMYANIM network events unavailable: "+why+"\n").c_str());}
         {std::set<uint64_t> managers;for(const auto& [mk,m]:animMine)if(m.b.manager)managers.insert(m.b.manager);mod::animmsg::watch(managers);}
         for(auto it=animPuppets.begin();it!=animPuppets.end();)if(!puppetKeys.count(it->first))it=animPuppets.erase(it);else ++it;
+        muleWatch(mineKeys,puppetKeys);
         // Hits on the copies (applied, detected, conditions followed): the hits to send now.
         std::vector<mod::enemyhit::Hit> hitsOut;tickEnemyHits(now,hitsOut);
         // Said: every awake copy's latest controls, its place and heading, and the hits, acks, conditions and able of this game.
@@ -717,7 +802,7 @@ namespace mod_runtime {
              <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" revoked "<<animRevoked<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<" events_said "<<animEventsSaid<<" events_replayed "<<animEventsReplayed<<" events_recorded "<<mod::animmsg::recorded()<<"\n";note(o.str().c_str());
             std::ostringstream h;h<<"ENEMYHIT said "<<hitStat.said<<" heard "<<hitStat.heard<<" applied "<<hitStat.applied<<" acked "<<hitStat.acked<<" dropped "<<hitStat.dropped
              <<" threat_said "<<hitStat.threatSaid<<" witnessed "<<hitStat.witnessed<<" downs "<<hitStat.downs<<" ups_unsupported "<<hitStat.upsUnsupported<<" lab "<<hitStat.lab
-             <<" pending "<<hitSend.size()<<" settling "<<hitRecv.counters().settling<<" not_mine "<<hitRecv.counters().notMine<<" duplicates "<<hitRecv.counters().duplicates<<"\n";note(h.str().c_str());}
+             <<" replayed "<<hitStat.replayed<<" replay_failed "<<hitStat.replayFailed<<" native_said "<<hitStat.nativeSaid<<" pending "<<hitSend.size()<<" settling "<<hitRecv.counters().settling<<" not_mine "<<hitRecv.counters().notMine<<" duplicates "<<hitRecv.counters().duplicates<<"\n";note(h.str().c_str());}
     }
     void Runtime::enemyAnimFrame(){
         namespace ea=mod::enemyanim;

@@ -13,7 +13,11 @@
 // read it from his presence flags); an unknown id is skipped, a known id twice is malformed. A payload whose first
 // byte is below 0x40 is a plain enemyanim payload (enemyanim::Version is 1..15): it decodes as an Anim section alone.
 //   Hits [u8 n 1..16] n x (u56 key | u16 seq | f32 life | f32 stamina | u8 kind | u8 condition | i16 direction | u8 flags |
-//   u32 age ms). Acks [u8 n 1..16] n x (u64 toPlayer | u56 key | u16 seq). Conditions [u8 n 1..32] n x (u56 key |
+//   u32 age ms [| native, 48 bytes, when flags has FlagNative]). A native hit also carries the game's own damage record
+//   (mulehit.h) in wire form: u16 attack id | i16 joint | f32 reaction | f32 conscious | 3 x i32 position in cm | 3 x i16 normal
+//   | 3 x i16 impulse direction | f32 impulse magnitude | u64 attack flag; the authority replays it natively. A hit is 26 bytes,
+//   a native one 74; the section is at most HitsBytesMax (450) bytes, so a payload carries at most 16 plain or 6 native hits
+//   (Sender::pending cuts the list, the rest waits for the next payload). Acks [u8 n 1..16] n x (u64 toPlayer | u56 key | u16 seq). Conditions [u8 n 1..32] n x (u56 key |
 //   u8 condition | u16 life permille | u16 stamina permille | u8 rev). Little endian.
 // Hits, acks and conditions are small and encoded first; the animation samples get the rest of the budget, and the poses
 // what the animation leaves (poseRoom tells the pose encoder how much).
@@ -37,10 +41,18 @@ constexpr uint64_t ResendMs=150,ExpireMs=3000,MergeMs=100,ForgetMs=60000,AckKeep
     SettleMs=800,HeardMaxAgeMs=3000;
 constexpr float LifeMax=100000;
 constexpr uint32_t AgeMax=60000;
-constexpr uint8_t FlagTied=1,FlagHeavy=2,FlagThreatOnly=4;   // tied (a strand), heavy blow, threat only
+constexpr uint8_t FlagTied=1,FlagHeavy=2,FlagThreatOnly=4,FlagNative=8;   // tied (a strand), heavy blow, threat only, carries a native record
+constexpr size_t PlainHitBytes=7+2+4+4+1+1+2+1+4,NativeBytes=2+2+4+4+12+6+6+4+8,HitsBytesMax=450;   // 26, 48; the Hits section's most (its count byte included)
+constexpr int JointMax=511;
 // FlagThreatOnly: the member's authority hit its own awake copy; it tells the other games how much threat that was and is
 // never applied to a life (Receiver::take skips it, Receiver::witness counts it), sent ThreatSends times, not until acked.
 constexpr unsigned ThreatSends=3;
+// The game's damage record in wire form (mulehit.h converts): position in cm, normal and impulse direction as unit
+// vectors x 32767, the impulse's length apart.
+struct Native {
+    uint16_t attackId=0;int16_t joint=-1;float reaction=0,conscious=0;int32_t posCm[3]{};int16_t normal[3]{},impulse[3]{};float impulseMag=0;uint64_t attackFlag=0;
+    bool operator==(const Native&) const;
+};
 struct Hit {
     uint64_t key=0;          // the member (bare key, 1..KeyMax)
     uint16_t seq=0;          // per sender, wraps; assigned by Sender::add
@@ -50,12 +62,14 @@ struct Hit {
     int16_t direction=0;     // heading of the blow, radians x 32767 / pi (not -32768)
     uint8_t flags=0;         // FlagTied, FlagHeavy
     uint32_t ageMs=0;        // how long ago it landed (set by Sender::pending)
+    Native native;           // meaningful when flags has FlagNative
     bool operator==(const Hit&) const;
 };
 struct Ack { uint64_t toPlayer=0,key=0;uint16_t seq=0; bool operator==(const Ack&) const; };
 // A member's condition as its authority says it: life and stamina in permille of the full amount, rev a counter (wraps).
 struct Say { uint64_t key=0;uint8_t condition=enemies::Up;uint16_t life=1000,stamina=1000;uint8_t rev=0; bool operator==(const Say&) const; };
 bool valid(const Hit&);   // the ranges above and the wire carries; seq is free
+size_t wireBytes(const Hit&);   // PlainHitBytes, plus NativeBytes with FlagNative
 bool valid(const Ack&);
 bool valid(const Say&);
 // What a hit is worth to the authority's threat table, 0.5..4: the life it took, more when heavy or tied.
@@ -86,9 +100,9 @@ public:
     explicit Sender(uint16_t firstSeq=0):next_(firstSeq){}
     // Queues a hit (its seq is assigned): the seq, or nullopt for an invalid hit. A hit on the same member with the same
     // kind within MergeMs of an earlier one that was not sent yet is added to it (life, stamina, flags; the later
-    // condition and direction win) and has that one's seq. At most PendingMax are kept; the oldest is dropped.
+    // condition and direction win) and has that one's seq; a native hit is never merged. At most PendingMax are kept; the oldest is dropped.
     std::optional<uint16_t> add(const Hit&,uint64_t now);
-    // The hits for the next payload, oldest first, at most HitsMax: those never sent and those last sent ResendMs ago; a
+    // The hits for the next payload, oldest first, at most HitsMax and HitsBytesMax bytes (a hit that does not fit waits): those never sent and those last sent ResendMs ago; a
     // hit older than ExpireMs is dropped first. Sets ageMs.
     std::vector<Hit> pending(uint64_t now);
     // The authority applied (key, seq): stops resending it. True when it was pending.
@@ -173,8 +187,9 @@ private:
 namespace mod::enemyhit {
 // Lab: `enemyhit tag K member M LIFE STAMINA KIND [COND] STAMP`: this game's player hit its copy of member M of trap tag K
 // (LIFE, STAMINA lost; KIND the damage kind 0..255; COND up|knocked|fainted|asleep|dead, default up). It takes the same
-// path as a detected hit.
-struct Ask {uint32_t tag=0;unsigned member=0;float life=0,stamina=0;uint8_t kind=0,condition=enemies::Up;};
+// path as a detected hit. A trailing `attack HEX` (an attack id 1..ffff, for example 117 for a fist) makes it a native hit: the game's
+// own record of that attack (joint -1, the impulse toward the member).
+struct Ask {uint32_t tag=0;unsigned member=0;float life=0,stamina=0;uint8_t kind=0,condition=enemies::Up;int32_t attack=-1;};
 std::optional<Ask> parse(const std::string&,const std::string& stamp);
 const char* conditionName(uint8_t);   // up, knocked, fainted, asleep, dead, "?"
 }
