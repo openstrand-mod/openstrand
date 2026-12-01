@@ -1510,11 +1510,13 @@ test: arenaload-test
 MULEAT_SRC = muleat_test.cpp muleat.cpp spawners.cpp bodypool.cpp multiboss.cpp discovery.cpp ../core/core.cpp
 build/muleat-test: $(MULEAT_SRC) muleat.h spawners.h | build
 	$(CXX) $(FLAGS) $(MULEAT_SRC) -o $@
-muleat-test: build/muleat-test
+muleat-test: build/muleat-test muleat-kept-mutants
 	./build/muleat-test
+muleat-kept-mutants: build/muleat-test
+	python3 -B mutants.py --sources "$(MULEAT_SRC)" --prefix build/mutant-muleat- MULEAT_KEPT MULEAT_KEPT_PIN MULEAT_KEPT_OWNER
 muleat-mutants: build/muleat-test
 	python3 -B mutants.py --sources "$(MULEAT_SRC)" --prefix build/mutant-muleat- MULEAT_STEAL MULEAT_GROUND MULEAT_LAB MULEAT_GATE MULEAT_INPUT MULEAT_CLASS MULEAT_PIN MULEAT_STREAM MULEAT_READY MULEAT_POINTERS MULEAT_CAPACITY MULEAT_OWNED MULEAT_RELEASE MULEAT_DROP MULEAT_WORLD MULEAT_LEDGER MULEAT_ORIGINAL MULEAT_PARK MULEAT_SLOTS MULEAT_FIT_CLAMP MULEAT_ACTORPOOL MULEAT_FRIENDLY_CLONE
-.PHONY: muleat-test muleat-mutants
+.PHONY: muleat-test muleat-mutants muleat-kept-mutants
 test: muleat-test muleat-mutants
 
 # Ordinary BTs in the open world (btareas.h): inventory, rain over a BT area, single BTs (null-locator setups), the gazer R+0x24 raise, world-change cleanup.

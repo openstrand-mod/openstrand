@@ -28,6 +28,10 @@ struct Setup {uint32_t name=0,pad=0;Vec3 at{};std::array<float,9> rotation{{1,0,
 static_assert(sizeof(Setup)==0x70&&offsetof(Setup,locator)==0x48);
 struct Pin {uint64_t rva;std::array<uint8_t,16> bytes;};
 const std::vector<Pin>& pins();
+// Optional retained-state reset; separate pins so an unknown build keeps the previous spawn/release behaviour.
+const std::vector<Pin>& keptPins();
+constexpr uint64_t KeptMap=0x7b8,KeptRecords=0x7d0,KeptCount=0x7c8,KeptStride=0x98;
+constexpr uint64_t DeadTimerSlot=0x7bfd958;
 // The weapon system's slot pool (live big1 crash, 2026-11-24): DSWeaponSystem (*(image+0x7beb0f8)) holds 0x120 weapon
 // slots of 0x530 bytes at +0x70; 0x2919f50 hands out the first whose id byte (+0x12) is 0x5d and returns null when none
 // is free, and the MULE weapon component takes two at body creation (0x2bb43b9, vt[+0x58] = 2) and uses them untested
@@ -81,11 +85,15 @@ struct Api {
     std::function<uint32_t(uint64_t,const Setup&)> insert;
     std::function<uint64_t(uint32_t)> find;
     std::function<bool(uint32_t)> release;
+    std::function<void(uint64_t,uint32_t)> eraseKept; // native 12-byte map erase (map, bucket index)
+    std::function<void(uint64_t,uint64_t)> releaseKeptTimer; // native timer removal (system, handle field)
     std::function<void(uint64_t,const void*,size_t)> poke;
     // The ground under a place (groundz.h; the hint: the height asked): each MULE is set on the ground under its own
     // point of the ring; empty or no hit: the asked height.
     std::function<std::optional<double>(double x,double y,double hint)> ground;
 };
+// Only the generated name and matching saved GameActorID may be removed. Unknown layout/code: log and leave it.
+bool forgetKept(const discovery::Sampler&,uint32_t name,uint32_t id,const Api&,const Log&);
 struct Stream {uint64_t ref=0,bodyRef=0;};
 struct Owned {uint32_t id=0;uint64_t actor=0,locator=0;Uuid locatorKey{};};
 // cap: the private resource's MaxEntityCount (R+0x24) as muleat last set it (bodies allowed at once).

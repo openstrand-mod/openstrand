@@ -198,10 +198,10 @@ void original(const discovery::Sampler& s,const Owned& o){
     (void)s;(void)o;
 #endif
 }
-void releaseActor(const discovery::Sampler& s,const Api& api,const Batch& b,const Owned& o){
+void releaseActor(const discovery::Sampler& s,const Api& api,const Batch& b,const Owned& o,const Log& log){
     identity(s,b.resource,Resource,b.uuid);require(unitOf(s,b.resource)==b.unit,"owned unit changed");original(s,o);
     if(!api.find(o.id)&&is(s,o.actor,Actor)&&read<uint32_t>(s,o.actor+8)==o.id&&read<uint64_t>(s,o.actor+sp::ActorUnit)==b.unit
-       &&read<uint8_t>(s,o.actor+sp::ActorLive)==0){locatorActor(s,api,o,false);api.destroy(o.locator);return;}
+       &&read<uint8_t>(s,o.actor+sp::ActorLive)==0){forgetKept(s,sp::mapHash(o.id)^0x6d756c65u,o.id,api,log);locatorActor(s,api,o,false);api.destroy(o.locator);return;}
 #ifndef MUTANT_MULEAT_OWNED
     require(api.find(o.id)==o.actor&&is(s,o.actor,Actor)&&read<uint32_t>(s,o.actor+8)==o.id
         &&read<uint64_t>(s,o.actor+sp::ActorUnit)==b.unit&&read<uint64_t>(s,o.actor+0x18)==o.locator,"owned actor identity changed");
@@ -210,6 +210,7 @@ void releaseActor(const discovery::Sampler& s,const Api& api,const Batch& b,cons
 #ifndef MUTANT_MULEAT_RELEASE
     require(!api.find(o.id)&&read<uint8_t>(s,o.actor+sp::ActorLive)==0,"native actor release not confirmed");
 #endif
+    forgetKept(s,sp::mapHash(o.id)^0x6d756c65u,o.id,api,log);
     locatorActor(s,api,o,false);api.destroy(o.locator);
 }
 void finish(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
@@ -273,6 +274,7 @@ void finish(const discovery::Sampler& s,const Gate& g,const Api& api,State& stat
 #ifndef MUTANT_MULEAT_LEDGER
         made.actors.push_back(o); // receipt BEFORE the call, including a native insertion that throws
 #endif
+        forgetKept(s,setup.name,o.id,api,log);
         const auto id=api.insert(made.unit,setup);
         require(id==o.id&&api.find(id)==expected&&read<uint8_t>(s,expected+sp::ActorLive)==1,"new ID lookup/pool mismatch; receipt retained for release");
 #ifndef MUTANT_MULEAT_POINTERS
@@ -313,6 +315,59 @@ const std::vector<Pin>& pins(){static const std::vector<Pin> p={
     {arenaload::StreamRequestFn,{0x40,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,0x9f,0x1e,0x18}},
     {arenaload::StreamReleaseFn,{0x40,0x56,0x41,0x54,0x48,0x81,0xec,0x88,0x00,0x00,0x00,0x80,0xb9,0x99,0x00,0x00}},
     {arenaload::StreamUnlinkFn,{0x40,0x56,0x57,0x48,0x83,0xec,0x28,0x80,0xb9,0x99,0x00,0x00,0x00,0x00,0x48,0x8b}}};return p;}
+const std::vector<Pin>& keptPins(){static const std::vector<Pin> p={
+    {0x1d90a10,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48}},
+    {0x2f377d0,{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x83,0x3a,0xff,0x48,0x8b,0xda}},
+    {0x2aaec91,{0x48,0x81,0xc1,0xb0,0x07,0x00,0x00,0x4c,0x8d,0x87,0xe8,0x0f,0x00,0x00,0x48,0x8d}},
+    {0x2afaa94,{0x48,0x63,0x08,0x48,0x69,0xd1,0x98,0x00,0x00,0x00,0x41,0x89,0x0e,0x48,0x8b,0xc1}},
+    {0x2afaa9e,{0x41,0x89,0x0e,0x48,0x8b,0xc1,0x48,0x03,0x57,0x20,0x48,0x8b,0xcd,0xe8,0x20,0x57}},
+    // Native retirement: erase this key, then mark this 0x98-byte record free (0x2af1910).
+    {0x2af1c0b,{0xe8,0x00,0xee,0x29,0xff,0xc6,0x83,0x94,0x00,0x00,0x00,0x01,0x48,0x8d,0x4d,0xbf}}
+    };return p;}
+bool forgetKept(const discovery::Sampler& s,uint32_t nameKey,uint32_t id,const Api& api,const Log& log){
+#ifdef MUTANT_MULEAT_KEPT
+    (void)s;(void)nameKey;(void)id;(void)api;(void)log;return true;
+#else
+    try{
+        require(nameKey==(sp::mapHash(id)^0x6d756c65u),"not an owned generated name");
+#ifndef MUTANT_MULEAT_KEPT_PIN
+        for(const auto& p:keptPins())require(read<std::array<uint8_t,16>>(s,s.base+p.rva)==p.bytes,"retained-state code differs at "+hex(p.rva));
+#endif
+        const auto m=read<uint64_t>(s,s.base+MuleManagerSlot);require(m!=0,"no MULE manager");
+        const auto map=m+KeptMap,data=read<uint64_t>(s,map);
+        const auto used=read<int32_t>(s,map+8),capacity=read<int32_t>(s,map+12),count=read<int32_t>(s,m+KeptCount);
+        require(capacity>=0&&capacity<=1<<20&&used>=0&&used<=capacity&&count>=0&&count<=1<<20
+            &&(!capacity||(data&&(capacity&(capacity-1))==0))&&(!used||used<capacity),"invalid retained-state map");
+        int32_t bucket=-1,slot=-1,found=0;
+        for(int32_t i=0;i<capacity;++i){const auto e=data+uint64_t(i)*12;
+            if(!read<uint32_t>(s,e))continue;
+            ++found;
+            if(read<uint32_t>(s,e+4)==nameKey){require(bucket<0,"duplicate retained-state key");bucket=i;slot=read<int32_t>(s,e+8);}}
+        require(found==used,"retained-state map count differs");
+        if(bucket<0)return true;
+        const auto records=read<uint64_t>(s,m+KeptRecords);require(records&&slot>=0&&slot<count,"retained-state index invalid");
+        const auto record=records+uint64_t(slot)*KeptStride;
+#ifndef MUTANT_MULEAT_KEPT_OWNER
+        require(read<uint32_t>(s,record+0x8c)==id&&!read<uint8_t>(s,record+0x94),"retained-state owner differs");
+#endif
+        require(bool(api.eraseKept)&&bool(api.poke),"retained-state erase unavailable");
+        const auto timer=read<int32_t>(s,record+0x50);
+        if(timer!=-1){
+            const auto system=read<uint64_t>(s,s.base+DeadTimerSlot);require(system!=0,"no death timer system");
+            const auto n=read<int32_t>(s,system+8);const auto entries=read<uint64_t>(s,system+0x10);
+            require(n>=0&&n<=1<<20&&timer>=0&&timer<n&&entries
+                &&read<uint32_t>(s,entries+uint64_t(timer)*16+4)==nameKey&&bool(api.releaseKeptTimer),"death timer owner differs");
+            api.releaseKeptTimer(system,record+0x50);
+            const int32_t none=-1;api.poke(record+0x50,&none,4);
+        }
+        api.eraseKept(map,uint32_t(bucket));
+        require(read<int32_t>(s,map+8)==used-1,"retained-state erase unconfirmed");
+        const uint8_t free=1;api.poke(record+0x94,&free,1);
+        require(read<uint8_t>(s,record+0x94)==1,"retained-state retirement unconfirmed");
+        return true;
+    }catch(const std::exception& e){log(std::string("MULEAT retained-state reset refused: ")+e.what()+"; continuing native actor lifecycle\n");return false;}
+#endif
+}
 void slotRound(const discovery::Sampler& s){slotState.active=true;slotState.free=freeWeaponSlots(s);
     slotState.budget=overflowOn?Unbounded:slotState.free<0?0:std::max<int64_t>(0,(slotState.free-int64_t(SlotReserve))/int64_t(SlotsPerBody));}
 void setOverflow(bool on){overflowOn=on;}
@@ -415,7 +470,7 @@ void tick(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,
 }
 bool release(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
     world(state,g,log);try{gate(g,false);pin(s);state.pending=false;
-        for(auto& b:state.batches)while(!b.actors.empty()){releaseActor(s,api,b,b.actors.back());b.actors.pop_back();}
+        for(auto& b:state.batches)while(!b.actors.empty()){releaseActor(s,api,b,b.actors.back(),log);b.actors.pop_back();}
         log("MULEAT release: owned actors gone; no reinforcement/camp/route entries were created\n");return true;
     }catch(const std::exception& e){log(std::string("MULEAT release refused: ")+e.what()+"\n");return false;}
 }
@@ -470,6 +525,11 @@ Api native(discovery::Sampler& s){
 #else
     pin(s);const uint64_t B=s.base;const auto wa=sp::nativeWarriors(s);const auto ma=sp::nativeMules(s);auto streamApi=arenaload::native(B);Api a;
     a.list=wa.list;a.unlist=wa.unlist;a.destroy=wa.release;a.find=ma.findActor;a.release=ma.release;a.poke=ma.poke;
+    bool keptKnown=true;for(const auto& p:keptPins()){std::array<uint8_t,16> bytes{};keptKnown&=s.readStrict(B+p.rva,bytes.data(),bytes.size())&&bytes==p.bytes;}
+    if(keptKnown){
+        a.eraseKept=[B](uint64_t map,uint32_t bucket){reinterpret_cast<void(*)(uint64_t,uint32_t)>(B+0x1d90a10)(map,bucket);};
+        a.releaseKeptTimer=[B](uint64_t system,uint64_t field){reinterpret_cast<void(*)(uint64_t,uint64_t)>(B+0x2f377d0)(system,field);};
+    }
     auto create=[B,wa](uint64_t type){auto p=reinterpret_cast<uint64_t(*)(uint64_t)>(B+Factory)(B+type);if(p)wa.addRef(p);return p;};
     static uint64_t serial=0;
     auto uuid=[](){Uuid id{{0x6f,0x70,0x65,0x6e,0x73,0x74,0x72,0x61}};const auto n=++serial;std::memcpy(id.data()+8,&n,8);return id;};

@@ -13334,7 +13334,8 @@ The unit insertion virtual `+0x28` is `0x2dcff20`: find a free actor, mark it li
 rotation `+0x20`, locator `+0x48`, config `+0x58`, variation `+0x60`, lifetime float `+0x68`. Direct insertion
 avoids the reinforcement request's loaded-patrol-path UUID lookup and its create-at-node-0 step. It creates no
 reinforcement ID/lifetime arrays, camp map or route map entries. The setup's `+0x0` holds a hash the game makes with `0x190d040`; muleat
-writes a distinct value per actor there instead (**inferred** harmless: what reads it is not established).
+writes `mapHash(GameActorID) ^ 0x6d756c65` there instead. This is also the retained-state key, so reusing an actor
+ID reuses that key; see [Retained state across pool reuse](#retained-state-across-pool-reuse). [rec][dis]
 
 ### Locator, AI and equipment
 
@@ -13397,6 +13398,76 @@ differs, `+0x88` as well (`0x2b9132e..0x2b91347`); the removal `0x2b972e0` erase
 there (`0x2b97443..0x2b97498`: a missing key gives the index `count`). The mod's two locators both had `+0x88` zero:
 one set entry for two actors, so the second removal erased at the end. muleat now writes the locator's own UUID to
 `+0x88` as well, refuses a locator whose `+0x88` differs from `+0x8`, and refuses a release whose locator lost it.
+
+### Retained state across pool reuse
+
+Static analysis of build 13300582 on 2026-12-02 for contributors fixing transient actors. Tags: `[dis]` denotes
+executable inspection, `[rec]` an existing code/research record, and `[inf]` an inference. The reset is **In
+development**; its real-game result is unknown. [rec]
+
+**The lookup key is a name, not the locator UUID or the actor's pool index.** `GameActor::vfunc_23` (`0x22f7ba0`)
+copies `Setup+0` to `actor+0x0c`. The MULE initializer calls `0x2afaa50(manager+0x7b0, actor+0x0c,
+actor+0xfe8, actor+0x1080)` to recover a snapshot. The manager is `*(image+0x7bf09d8)`. The lookup maps a 32-bit
+name to an index in its retained array. [dis]
+
+| Location | Meaning |
+|---|---|
+| `manager+0x7b8` | Name-to-index map: data pointer `+0`, used `+8`, capacity `+0x0c`; 12-byte buckets contain occupancy/hash, name, index. [dis] |
+| `manager+0x7c8`, `+0x7d0` | Retained record count and data pointer; stride `0x98`. [dis] |
+| `actor+0x1088`, `+0x1080` | Retention enabled and retained record index. [dis] |
+| `actor+0xfe8` | Actor's working snapshot. [dis] |
+| `record+0`, `+0x18` | Position and rotation. [dis] |
+| `record+0x44`, `+0x48` | Life state and flags; restore uses mask `0x17e1000`. [dis] |
+| `record+0x50`, `+0x8c`, `+0x94` | Death-timer handle, saved GameActorID, free-record byte. [dis] |
+
+The initializer's `0x2aaec75..0x2aaed8b` enables retention for ordinary/friendly MULEs and Demens unless the
+private unit resource's reflected `IsShootingRange` byte (`+0x89`) is set. It excludes effective kinds 3 and 4
+(Cliff's particle/battle soldiers). A found entry is applied by `0x2aa1260`: it restores life, flags, transform,
+life/knockout pools and timers. A miss captures current state with `0x2ae4eb0` and registers it with `0x2af1df0`.
+`0x2add790` updates that snapshot during ticking. Release `0x2aa6990` sets `actor+0x105d`, copies the snapshot to
+the retained entry through `0x2b262b0`, then resets the actor's own life block with `0x2acda80(actor+0xea0,0)`.
+It does not erase the name-to-index entry. [dis]
+
+Muleat's locator already has a unique ObjectUUID and matching OriginalUUID: bytes `6f70656e73747261` (`openstra`)
+followed by a process-local incrementing 64-bit serial in native byte order. The camp/fact references remain
+constructor defaults. Changing those UUIDs cannot change the retained-state key, because muleat derives
+`Setup.name` from the reusable GameActorID. Reusing the ID therefore explains restoration of both the down state
+and the old body's position for a camp-less locator. [rec][inf]
+
+The defeat entry `0x2aa8000` and damage selector `0x2b26320` change actor life through `0x2acedb0` and change
+down flags at `actor+0xea4`; the snapshot copies those values later. The name-keyed snapshot, rather than an
+identified per-ID defeat bitmap or locator-UUID world-state entry, supplies the restored transform and life
+in this init path. Other per-ID bookkeeping is not cleared by this change. `humanload` soldiers share the
+class but effective kinds 3/4 skip this particular retained store; reuse of their body/component state is a
+separate question and remains unknown. [dis][inf]
+
+`muleat::forgetKept` removes only the generated name whose retained record's saved GameActorID matches the
+owned slot. It runs before insertion (including records left by earlier code) and after confirmed release,
+including an already-released owned slot. It checks map bounds/counts, record index/owner/free byte, and the
+death timer's name when present. It uses native map erase `0x1d90a10`, then sets `record+0x94=1`, matching native
+retirement at `0x2af1bf1..0x2af1c17`. A present death timer is removed through `0x2f377d0`, then its handle is
+set to `-1`, as native retirement does. The map's neighbours and other units are retained. Native adapters bind
+only when the reset's code bytes match; the portable path rechecks those bytes before mutation. Unknown code,
+ownership or layout logs a refusal and leaves the ordinary actor lifecycle available. [rec][dis]
+
+**Save isolation remains open.** Save writer `0x2b2ba90` serializes every occupied name-map entry into a
+`0x80`-byte disk record, including its name, transform, life, flags and timer information; it does not filter
+mod-created locator UUIDs. Reader `0x2b12040` handles versions 0..9 and reconstructs the map/retained array.
+The reset removes a released actor's entry from future serialization, but a mod actor can still be serialized
+while alive or down before release. It cannot remove records from a save already written. This change does
+not establish that mod-made actors leave no player-save state. [dis][rec]
+
+`IsShootingRange` would suppress retention and the dead-body timer registration in `0x2acedb0`, but it also
+changes damage/knowledge behavior (`0x2aff430`, `0x2b08040`, `0x2b0fbd0`, among others). It is not enabled here.
+The recovery helper `0x2afb950` rejects dead actors and bit 24 at `actor+0xea4`; it restores selected knockout
+pools and animation controls, not a fresh actor's complete initial state. It is not resurrection. Fresh
+insertion after retained-key removal uses the normal initializer instead. [dis][rec]
+
+Game-free coverage in `muleat_test.cpp` models name-keyed restoration across a knockout/death, release, pool
+drop and same-ID insertion at a different position. It checks neighbour preservation, changed-code and
+owner/layout refusals, and matching/mismatching death timers. Mutants disable the reset, code pins and owner
+guard. Unknown: live same-ID reuse after the reset, navigation/combat after reuse, and complete save isolation.
+[rec]
 
 ### Friendly MULEs and the drop
 

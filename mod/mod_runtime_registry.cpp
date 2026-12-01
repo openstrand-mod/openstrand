@@ -499,6 +499,12 @@ namespace mod_runtime {
         if(!sampler->read(actor+sp::ActorLive,&live,1)||!live||!sampler->read(actor+sr::life::MuleState,&state,4)||!sampler->read(actor+sr::life::MuleFlags,&flags,4)||state==5)return std::nullopt;   // gone: removed, or the actor was freed
         if(!sampler->read(actor+sr::ActorLife,&v.life,4)||!sampler->read(actor+sr::ActorStamina,&v.stamina,4))return std::nullopt;
         if(sampler->read(actor+sr::ActorUnitConfig,&cfg,8)&&cfg){sampler->read(cfg+sr::ConfigMaxLife,&v.full,4);sampler->read(cfg+sr::ConfigMaxStamina,&v.fullStamina,4);}
+        // A realized copy's pools are its damage component's (life +0x1ec of +0x1dc, conscious +0x1f0 of +0x1e0); the actor's are
+        // those of a copy without a body.
+        {uint64_t d=0,vt=0;float lim[2]{},now2[2]{};
+         if(sampler->read(actor+0xe90,&d,8)&&d&&sampler->read(d,&vt,8)&&vt==sampler->base+0x3db9d28&&sampler->read(d+0x1dc,lim,8)&&sampler->read(d+0x1ec,now2,8)
+            &&std::isfinite(lim[0])&&std::isfinite(lim[1])&&lim[0]>0&&lim[1]>0&&std::isfinite(now2[0])&&std::isfinite(now2[1])){
+            v.life=now2[0];v.full=lim[0];v.stamina=now2[1];v.fullStamina=lim[1];}}
         if(!std::isfinite(v.full))v.full=0;
         if(!std::isfinite(v.fullStamina))v.fullStamina=0;
         v.cond=mod::enemies::condition(state,flags);
@@ -565,6 +571,7 @@ namespace mod_runtime {
     void Runtime::localHit(uint64_t key,mod::enemyhit::Hit h,bool mine,const Vitals& v,uint64_t actor,uint64_t now,bool restore){
         namespace eh=mod::enemyhit;namespace sr=mod::spawnreg;
         h.kind=0;   // the damage kind is not read (unknown)
+        if(h.life<=0&&h.stamina<=0&&h.condition==mod::enemies::Up)return;   // touched, not hurt (a shove, a contact): no threat, nothing to send
         trapAuth.threat(key,config.playerId,eh::points(h),now);
         if(mine){eh::Hit t=h;t.flags=uint8_t((t.flags|eh::FlagThreatOnly)&~eh::FlagNative);   // the threat only: no record
             if(hitSend.add(t,now)){++hitStat.threatSaid;

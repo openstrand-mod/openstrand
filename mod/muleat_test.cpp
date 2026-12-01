@@ -28,6 +28,16 @@ struct Fake {
         const int32_t delta=int32_t(type-fn-7);std::memcpy(code+3,&delta,4);write(B+fn,code,8);put(p+0x18,uint32_t(1));
     }
     uint64_t weaponSystem=0;uint64_t mulePool=0;
+    uint64_t muleManager=0,keptData=0,keptRecords=0;uint32_t keptNext=0,erases=0,timerReleases=0;
+    static uint32_t savedName(uint32_t id){return sp::mapHash(id)^0x6d756c65u;}
+    uint64_t kept(uint32_t name){for(uint32_t i=0;i<64;++i){if(get<uint32_t>(keptData+12*i)&&get<uint32_t>(keptData+12*i+4)==name)
+        return keptRecords+KeptStride*get<uint32_t>(keptData+12*i+8);}return 0;}
+    uint64_t remember(uint32_t id,const Vec3& at,uint32_t life,uint32_t flags){
+        auto r=kept(savedName(id));if(!r){uint32_t bucket=0;while(get<uint32_t>(keptData+12*bucket))++bucket;CHECK(bucket<64);
+            r=keptRecords+KeptStride*keptNext;put(keptData+12*bucket,uint32_t(0x80000000|bucket));put(keptData+12*bucket+4,savedName(id));
+            put(keptData+12*bucket+8,keptNext++);put(muleManager+KeptCount,int32_t(keptNext));put(muleManager+KeptMap+8,get<int32_t>(muleManager+KeptMap+8)+1);}
+        put(r,at);put(r+0x44,life);put(r+0x48,flags);put(r+0x50,int32_t(-1));put(r+0x8c,id);return r;
+    }
     void used(uint32_t n){for(uint32_t i=0;i<4;++i){uint64_t w=0;for(uint32_t b=0;b<64;++b)if(i*64+b<n)w|=uint64_t(1)<<b;put(mulePool+8*i,w);}}
     void slots(uint32_t free){for(uint32_t i=0;i<WeaponSlotCount;++i)put(weaponSystem+WeaponSlots+uint64_t(i)*WeaponSlotStride+WeaponSlotId,uint8_t(i<free?WeaponSlotFree:0x3b));}
     uint32_t cap(size_t b){return get<uint32_t>(state.batches[b].resource+0x24);}
@@ -40,11 +50,13 @@ struct Fake {
         for(auto p:{M,UA,R,C,D})pages[p>>12]={};
         put(B+sp::ActorManagerSlot,M);list();
         for(const auto& p:pins())write(B+p.rva,p.bytes.data(),16);
+        for(const auto& p:keptPins())write(B+p.rva,p.bytes.data(),16);
         object(R,sp::MuleResourceType);put(R+8,key(Kind::Mule));put(R+0x58,uint32_t(0));put(R+0x20,uint32_t(1));
         object(C,0x5511000);put(R+0x60,C);put(R+0x68,C);put(R+0x70,C);put(R+0x80,uint64_t(0));put(C+0x20,uint32_t(1));auto ids=alloc();put(C+0x28,ids);put(ids,uint8_t(0));
         auto h=alloc(),e=alloc();put(R+0x38,h);put(h,e);put(h+8,(uint64_t(0x80)<<52)|uint64_t(0x1d0000));put(e+0x20,D);put(e+0x10,Uuid{{0x88}});object(D,0x4af0ee0);put(D+8,Uuid{{0x88}});put(D+0x38,C);
         {const auto mm=alloc(),bits=alloc();put(B+MuleManagerSlot,mm);mulePool=bits;put(mm+ActorPool,int32_t(4));put(mm+ActorPool+0x10,bits);put(mm+ActorPool+0x18,int32_t(256));
-         put(mm+SmallPool,int32_t(3));put(mm+SmallPool+0x10,bits+0x100);put(mm+SmallPool+0x18,int32_t(160));}
+         put(mm+SmallPool,int32_t(3));put(mm+SmallPool+0x10,bits+0x100);put(mm+SmallPool+0x18,int32_t(160));
+         muleManager=mm;keptData=alloc();keptRecords=alloc(0x10000);put(mm+KeptMap,keptData);put(mm+KeptMap+12,int32_t(64));put(mm+KeptRecords,keptRecords);}
         auto ws=alloc(0x5f000),table=alloc(),par=alloc();weaponSystem=ws;slots(WeaponSlotCount);
         const uint8_t scan[32]={0x33,0xf6,0x48,0x8d,0x7d,0x70,0x8b,0xc6,0x80,0x7f,0x12,0x5d,0x74,0x14,0x48,0xff,0xc0,0x48,0x81,0xc7,0x30,0x05,0x00,0x00,0x48,0x3d,0x20,0x01,0x00,0x00,0x7c,0xe8};
         write(B+SlotAllocator+0x28,scan,32);put(B+sp::WeaponSystemSlot,ws);put(ws+sp::WeaponTableCount,int32_t(1));put(ws+sp::WeaponTableData,table);put(table,par);
@@ -65,9 +77,16 @@ struct Fake {
             for(uint32_t i=0;i<n;++i){auto p=get<uint64_t>(arr+8*i);if(get<uint8_t>(p+sp::ActorLive))continue;auto r=get<uint64_t>(u+sp::UnitResource);
                 put(p+sp::ActorLive,uint8_t(1));put(p+0x18,setup.locator);put(p+sp::ActorConfig,badPointers?uint64_t(0):setup.config);put(p+sp::ActorUnitConfig,C);put(p+sp::ActorStream,r+0x38);put(p+sp::ActorPending,C);
                 put(p+sp::ActorWeaponIds,int32_t(1));put(p+sp::ActorWeaponIds+8,p+0x1200);put(p+0x1200,uint8_t(0));put(p+0x28,setup.at);
-                auto id=get<uint32_t>(p+8);live[id]=p;if(throws)throw std::runtime_error("native threw after insertion");return id;}return sp::NoActor;};
+                auto id=get<uint32_t>(p+8);auto record=kept(setup.name);
+                if(!record)record=remember(id,setup.at,1,0); // native name-keyed store; a UUID change does not change this key
+                put(p+0x28,get<Vec3>(record));put(p+0xea0,get<uint32_t>(record+0x44));put(p+0xea4,get<uint32_t>(record+0x48));
+                live[id]=p;if(throws)throw std::runtime_error("native threw after insertion");return id;}return sp::NoActor;};
         a.find=[this](uint32_t id){auto it=live.find(id);return it==live.end()?0:it->second;};
-        a.release=[this](uint32_t id){++releases;if(noRelease)return true;auto it=live.find(id);if(it==live.end())return false;put(it->second+sp::ActorLive,uint8_t(0));live.erase(it);return true;};
+        a.release=[this](uint32_t id){++releases;if(noRelease)return true;auto it=live.find(id);if(it==live.end())return false;
+            remember(id,get<Vec3>(it->second+0x28),get<uint32_t>(it->second+0xea0),get<uint32_t>(it->second+0xea4));
+            put(it->second+sp::ActorLive,uint8_t(0));live.erase(it);return true;};
+        a.eraseKept=[this](uint64_t map,uint32_t bucket){CHECK(map==muleManager+KeptMap);++erases;put(keptData+bucket*12,uint32_t(0));put(map+8,get<int32_t>(map+8)-1);};
+        a.releaseKeptTimer=[this](uint64_t system,uint64_t field){++timerReleases;const auto slot=get<int32_t>(field);put(get<uint64_t>(system+0x10)+uint64_t(slot)*16+4,uint32_t(-1));};
         a.destroy=[this](uint64_t){++destroys;};a.poke=[this](uint64_t p,const void* from,size_t n){write(p,from,n);};a.ground=groundFn;return a;
     }
     std::function<std::optional<double>(double,double,double)> groundFn;
@@ -78,6 +97,37 @@ struct Fake {
     bool drop(){auto s=sampler();return mod::muleat::drop(s,g,api(),state,log());}
 };
 int main(){try{
+    // A defeated occupant is released, its unit is dropped, and the next pool gets the same GameActorID.
+    // Both knockout and death previously restored the first occupant's position/flags through Setup.name.
+    for(const auto life:{4u,3u}){Fake f;f.complete();auto old=f.state.batches[0].actors[0];const Vec3 corpse{1221.5,294.7,30};
+        f.put(old.actor+0x28,corpse);f.put(old.actor+0xea0,life);f.put(old.actor+0xea4,uint32_t(0x4e0000));
+        const auto record=f.kept(Fake::savedName(old.id));CHECK(record);
+        CHECK(f.release()&&!f.kept(Fake::savedName(old.id))&&f.get<uint8_t>(record+0x94)==1);
+        CHECK(f.drop());f.req.at={1200,295,30};f.complete();auto fresh=f.state.batches[0].actors[0];
+        CHECK(fresh.id==old.id&&fresh.locator!=old.locator&&f.get<uint32_t>(fresh.actor+0xea0)==1);
+        CHECK(f.get<uint32_t>(fresh.actor+0xea4)==0&&f.get<Vec3>(fresh.actor+0x28)==f.req.at);}
+    // Retained entries made before this code was loaded are removed before init too; neighbours stay byte-identical.
+    {Fake f;auto old=f.remember(8192,{1221.5,294.7,30},3,0x4e0000);auto neighbour=f.remember(8193,{5,6,7},4,0x100000);
+        const auto before=f.get<std::array<uint8_t,KeptStride>>(neighbour);f.complete();
+        auto fresh=f.state.batches[0].actors[0];CHECK(fresh.id==8192&&f.get<uint32_t>(fresh.actor+0xea0)==1&&f.get<Vec3>(fresh.actor+0x28)==f.req.at);
+        CHECK((f.get<uint8_t>(old+0x94)==1&&f.get<std::array<uint8_t,KeptStride>>(neighbour)==before));}
+    // Changed code, a recycled slot's different owner, and malformed tables keep the previous behaviour without writes.
+    for(int which=0;which<3;++which){Fake f;auto old=f.remember(8192,{1221.5,294.7,30},4,0x4e0000);
+        if(which==0)f.put(Fake::B+keptPins()[0].rva,uint8_t(0));
+        if(which==1)f.put(old+0x8c,uint32_t(8193));
+        if(which==2)f.put(f.muleManager+KeptMap+8,int32_t(65));
+        const auto before=f.get<std::array<uint8_t,KeptStride>>(old);auto s=f.sampler();
+        CHECK(!forgetKept(s,Fake::savedName(8192),8192,f.api(),f.log()));CHECK((f.erases==0&&f.get<std::array<uint8_t,KeptStride>>(old)==before));
+        CHECK(f.logged.find("retained-state reset refused")!=std::string::npos);}
+    {Fake f;const Vec3 corpse{1221.5,294.7,30};f.remember(8192,corpse,4,0x4e0000);
+        f.put(Fake::B+keptPins()[0].rva,uint8_t(0));f.complete();CHECK(f.inserts==1&&f.state.failure.empty());
+        const auto fresh=f.state.batches[0].actors[0];CHECK(f.get<uint32_t>(fresh.actor+0xea0)==4&&f.get<Vec3>(fresh.actor+0x28)==corpse);
+        CHECK(f.release()&&f.erases==0);}
+    // A dead entry's own timer is removed with it; a timer belonging to another name is never touched.
+    for(bool mismatch:{false,true}){Fake f;auto old=f.remember(8192,{1,2,3},3,0);auto sys=f.alloc(),entries=f.alloc();
+        f.put(Fake::B+DeadTimerSlot,sys);f.put(sys+8,int32_t(1));f.put(sys+0x10,entries);f.put(entries+4,Fake::savedName(mismatch?8193:8192));f.put(old+0x50,int32_t(0));
+        auto s=f.sampler();CHECK(forgetKept(s,Fake::savedName(8192),8192,f.api(),f.log())==!mismatch);
+        CHECK(f.timerReleases==unsigned(!mismatch)&&f.erases==unsigned(!mismatch));if(!mismatch)CHECK(f.get<int32_t>(old+0x50)==-1&&f.get<uint32_t>(entries+4)==UINT32_MAX);}
     CHECK(parse("muleat demens 37 1 2 3 weapon=0x50 s","s")->request.count==37);
     for(auto bad:{"muleat mule 0 1 2 3 s","muleat mule -1 1 2 3 s","muleat mule 8193 1 2 3 s","muleat mule 1 nan 2 3 s","muleat mule 1 1 2 3 weapon=256 s","muleat mule 1 1 2 3 old","muleat soldier 1 1 2 3 s"})CHECK(!parse(bad,"s"));
     {Fake f;f.req.count=17;f.complete();CHECK(f.state.completed==17&&f.state.failure.empty());CHECK(f.inserts==17&&f.state.batches.size()==1&&f.state.batches[0].actors.size()==17);CHECK(f.logged.find("no patrol/camp supplied")!=std::string::npos);
