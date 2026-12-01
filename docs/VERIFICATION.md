@@ -602,7 +602,9 @@ with the friend's arrived cases. `allow`: the early confirm passed and no questi
 three games (order 1). `story_finish=host`, one real game and a hand-written launcher session file (743e573f): after order 1's hand-in, its
 death scene and the private room the mod named an autosave covering order 10; that file, loaded in a fresh game, had order 1 finished and
 order 2 under way. The launchers were not part of that run. Unknown: the launcher to launcher transfer, staging and the offer at the next
-start with a second account; other orders; a controller; a real network; the caption in other menus; `ask` and `all` with three games.
+start with a second account; other orders; a controller; a real network; the caption in other menus. Rerun the same
+day on 4c47b781: `ask` and `all` passed with two and with three games (order 1); the asker's line shows as a caption in the terminal,
+dimmed by the menu (picture), and everyone finished.
 
 **2026-12-01, live hand-in gate (lab verbs only, one real game, order 1, commit fcec67a1).** At the delivery page the reader gave
 the order, the choice and the four included units exactly as the page showed. A held-back confirm (keyboard, mouse, and one
