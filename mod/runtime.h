@@ -2423,7 +2423,8 @@ struct Runtime final:ds::Transport {
     mod::groupmules::Authority muleAuthority;mod::enemyposes::Sampler muleSampler;mod::enemyposes::Corrector muleCorrector;
     std::map<uint64_t,uint64_t> muleSteered;std::map<std::string,uint64_t> muleRefusals;
     std::function<bool(uint64_t,const mod::enemyposes::Place&)> muleMove;bool muleMoveTried=false,muleNoted=false;
-    uint64_t muleAt=0,muleSentAt=0,mulePorter=0,muleLogAt=0,muleSent=0,muleWrites=0,muleRefused=0,muleSnaps=0,muleSnapRefused=0;size_t muleFollowing=0;
+    std::vector<ds::broadcast::SteerGroup> muleSay;   // what tickGroupEnemyPositions wants said (muleSayAt)
+    uint64_t muleAt=0,muleSentAt=0,muleSayAt=0,trapSayingAt=0,mulePorter=0,muleLogAt=0,muleSent=0,muleWrites=0,muleRefused=0,muleSnaps=0,muleSnapRefused=0;size_t muleFollowing=0;
     std::vector<double> muleErrors;   // since the last summary: each look, how far each followed MULE with a body is from the holder's
     mod::groupmules::Aims muleAims;uint64_t muleKept=0;
     bool muleWantCamera=false;uint64_t muleRuns=0,muleRanSeen=0,muleHiddenSnaps=0,muleViewLooks=0,muleLooks=0;std::map<uint64_t,uint64_t> muleRunAt;

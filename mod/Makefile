@@ -1301,7 +1301,7 @@ test: bossapi-test
 
 # Trap members in the same place (trapsteer.h): three games of a convoy without a game; the owner's members followed.
 TRAPSTEER_SRC = trapsteer_test.cpp trapsteer.cpp ../core/core.cpp
-TRAPSTEER_MUTANTS = TRAPSTEER_NO_TURNS TRAPSTEER_ANY_SOURCE TRAPSTEER_STALE_MOVES TRAPSTEER_NEVER_SNAP TRAPSTEER_MEMBER_IGNORED TRAPSTEER_WORLD_LEAK
+TRAPSTEER_MUTANTS = TRAPSTEER_NO_TURNS TRAPSTEER_ANY_SOURCE TRAPSTEER_STALE_MOVES TRAPSTEER_NEVER_SNAP TRAPSTEER_MEMBER_IGNORED TRAPSTEER_WORLD_LEAK TRAPSTEER_WITH_CELLS TRAPSTEER_WITH_POSES TRAPSTEER_WITH_ORDER
 build/trapsteer-test: $(TRAPSTEER_SRC) trapsteer.h authority.h ../core/broadcast.h ../core/broadcast_client.h | build
 	$(CXX) $(FLAGS) $(TRAPSTEER_SRC) -o $@
 trapsteer-test: build/trapsteer-test

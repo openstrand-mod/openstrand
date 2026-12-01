@@ -452,9 +452,12 @@ namespace mod_runtime {
         tickWorldBts(now,mine,authKeys,sams,samsRead);
         trapAuth.keep(authKeys);
         auto& client=crowd->client();
+        if(!mine.empty()&&!client.nearby().empty())trapSayingAt=now;
         if(!mine.empty()&&!client.nearby().empty()&&now>=muleSentAt+ds::broadcast::SteerEveryMs&&now>=trapSteerSentAt+ds::broadcast::SteerEveryMs){
-            const auto groups=trapOwner.say(mine,now);
-            if(!groups.empty()&&client.steer(groups,now)){trapSteerSentAt=now;if(++trapSteerSent%50==1)note(("TRAPSTEER says "+std::to_string(mine.size())+" member(s) of its trap(s) ("+std::to_string(trapSteerSent)+" STEERs so far)\n").c_str());}}
+            const bool positions=config.groupEnemyPositions&&!muleSay.empty()&&now<muleSayAt+1000;   // said with these, in what room is left
+            auto groups=trapOwner.say(mine,now,positions?ds::broadcast::SteerPosesMax-ts::PositionsRoom:ds::broadcast::SteerPosesMax);
+            if(positions)groups=ts::with(std::move(groups),muleSay);
+            if(!groups.empty()&&client.steer(groups,now)){trapSteerSentAt=now;if(positions){muleSentAt=now;++muleSent;}if(++trapSteerSent%50==1)note(("TRAPSTEER says "+std::to_string(mine.size())+" member(s) of its trap(s) ("+std::to_string(trapSteerSent)+" STEERs so far)\n").c_str());}}
     }
     // ---- Enemy animation (enemyanim.h): the authority's copies' controls to the puppets --------------------------------
     bool Runtime::animBind(AnimBind& b,uint64_t actor){

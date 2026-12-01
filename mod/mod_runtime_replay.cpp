@@ -594,7 +594,10 @@ namespace mod_runtime {
         for(auto& c:plan.taken)note(("MULEPOS holds group "+cell(c)+" (its porter is the nearest)\n").c_str());
         for(auto& c:plan.lost)note(("MULEPOS gives group "+cell(c)+" up to a nearer porter\n").c_str());
         for(auto& c:plan.released)note(("MULEPOS lets group "+cell(c)+" go (no MULE of it near)\n").c_str());
-        if(!plan.say.empty()&&!client.nearby().empty()&&now>=muleSentAt+mod::activeTimers().groupMulesSendMs&&client.steer(plan.say,now)){muleSentAt=now;++muleSent;}   // nobody near: said to nobody
+        // While this game says trap or world members (tickTrapSteer), one STEER carries both: two senders would take each other's turns.
+        muleSay=plan.say;muleSayAt=now;
+        const bool shared=trapSayingAt&&now<trapSayingAt+1000;
+        if(!shared&&!plan.say.empty()&&!client.nearby().empty()&&now>=muleSentAt+mod::activeTimers().groupMulesSendMs&&client.steer(plan.say,now)){muleSentAt=now;++muleSent;}   // nobody near: said to nobody
         if(plan.following.size()!=muleFollowing){muleFollowing=plan.following.size();
             std::ostringstream o;o<<"MULEPOS follows "<<muleFollowing<<" group(s) held by others:";for(auto& [c,id]:plan.following)o<<" "<<cell(c)<<" by "<<id;o<<"\n";note(o.str().c_str());}
         std::vector<mod::enemyposes::Move> steer;

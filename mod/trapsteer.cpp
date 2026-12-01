@@ -1,6 +1,7 @@
 #include "trapsteer.h"
 #include <algorithm>
 #include <cmath>
+#include <set>
 namespace mod::trapsteer {
 std::vector<bc::SteerGroup> Owner::say(const std::vector<Member>& members,uint64_t now,size_t room){
     std::vector<const Member*> order;
@@ -65,6 +66,30 @@ Move Mirror::plan(uint64_t key,const Vec3& here,uint64_t now,double walkM,double
 #endif
     if(mv.error>walkM)mv.what=Do::Walk;
     return mv;
+}
+std::vector<bc::SteerGroup> with(std::vector<bc::SteerGroup> members,const std::vector<bc::SteerGroup>& more){
+    size_t n=0;std::set<uint64_t> said;for(const auto& g:members)for(const auto& p:g.poses){++n;said.insert(p.key);}
+    for(const auto& m:more){
+        auto it=std::find_if(members.begin(),members.end(),[&](const bc::SteerGroup& g){return g.x==m.x&&g.y==m.y;});
+        bc::SteerGroup g=m;g.poses.clear();
+        if(it!=members.end())g.poses=it->poses;
+#ifndef MUTANT_TRAPSTEER_WITH_CELLS
+        else if(members.size()>=bc::SteerGroupsMax)continue;
+#endif
+        size_t added=0;
+        for(const auto& p:m.poses){
+#ifndef MUTANT_TRAPSTEER_WITH_POSES
+            if(n>=bc::SteerPosesMax)break;
+#endif
+            if(!said.insert(p.key).second)continue;
+            g.poses.push_back(p);++n;++added;}
+        if(!added)continue;
+        std::sort(g.poses.begin(),g.poses.end(),[](const bc::SteerPose& a,const bc::SteerPose& b){return a.key<b.key;});
+        if(it!=members.end())*it=g;else members.push_back(g);}   // a shared cell: the holder's distance
+#ifndef MUTANT_TRAPSTEER_WITH_ORDER
+    std::sort(members.begin(),members.end(),[](const bc::SteerGroup& a,const bc::SteerGroup& b){return std::make_pair(a.x,a.y)<std::make_pair(b.x,b.y);});
+#endif
+    return members;
 }
 bc::SteerNews trapPart(const bc::SteerNews& n,bool trap,const std::function<bool(uint64_t)>& world){
     bc::SteerNews o;o.source=n.source;o.name=n.name;o.sequence=n.sequence;

@@ -543,6 +543,13 @@ Design: [enemies.md](reference/features/enemies.md#mules-that-react-to-every-sam
 > apart: every MULE listed in both games has the same player in both; those nearer a Sam are his; the copies are within
 > 1.0 m over 15 s (24 pairs); none is asleep in both; a MULE changed sides in a fight as the other Sam became nearer.
 > With the second Sam 400 m away, 1.1 s later nothing is asleep in either game. Result: passed.
+>
+> **2026-12-02, later, the same camp, five runs** (two with only `group_enemy_authority`, three with `group_enemy_positions` too, the
+> recommended play style; a sixth, before the shared STEER below, is the fault it fixes). Copies' distance over 15 s: median 0.2 to 0.3 m,
+> 95th percentile 0.9 to 1.1 m, largest of a followed copy 2.25 m (a running MULE, 0.45 s old word; the stage's limit is 2 m, so one
+> run misses it). A MULE that just came into reach of the second game, about 100 m off, shows its own place there for a read before it
+> is followed. With both options the two senders took each other's STEER turns (no word for 2.4 s, copies 6 m apart): one STEER now
+> carries both, and the oldest word is 0.5 s.
 
 <a id="story-bosses-together"></a>
 ### Story bosses together
