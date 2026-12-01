@@ -76,6 +76,14 @@ class ApiTests(unittest.TestCase):
                     cap=required*2
                 self.fail('status kept growing beyond retry budget')
             ctx=Context(c.sizeof(Context),1,lib.mod_test_thread_id(),1,lib.mod_test_frame_caller(),1,0)
+            SETTLE=100   # ticks of settled play before the resident double is driven (others.h QuietTicks, double.h RemakeSettleTicks)
+            def settle():
+                # Tick until the double is driven; until then it stays parked (handed back to the game), never driven early.
+                n=0
+                while status()['double']['stage']!='driving':
+                    self.assertEqual(status()['double']['stage'],'parked',n);self.assertLess(n,2*SETTLE,'never driven')
+                    self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1);n+=1
+                return n
             try:
                 self.assertEqual(lib.mod_tick(.05),1);self.assertEqual(status()['self_tick']['ticks'],0)
                 for field,value in [('version',2),('thread_id',ctx.thread_id+1),('depth',2),('caller_rva',ctx.caller_rva+1),('network_enforced',0),('reserved',1)]:
@@ -112,13 +120,17 @@ class ApiTests(unittest.TestCase):
                 stamp=lib.mod_test_run_stamp().decode()
                 twin.write_text('echo '+stamp+'\n');self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
                 self.assertFalse(twin.exists());self.assertEqual(status()['double']['stage'],'parked')
-                time.sleep(1.02);self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
-                self.assertEqual(status()['double']['stage'],'driving');self.assertEqual(status()['double']['mode'],'echo')
+                # The resident double is driven only once play has settled (as a body is made only then): the ticks since
+                # the game thread was validated count, so it is parked for a while and then driven.
+                time.sleep(1.02);waited=settle()
+                self.assertGreater(waited,SETTLE//2,'driven before play had settled');self.assertLessEqual(waited,SETTLE)
+                self.assertEqual(status()['double']['mode'],'echo')
                 # A local game event hands the double back; it comes back when the event ends.
                 lib.mod_test_set_event(1);self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
                 self.assertEqual(status()['double']['stage'],'parked');self.assertTrue(status()['event'])
-                lib.mod_test_set_event(0);time.sleep(.06);self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
-                self.assertEqual(status()['double']['stage'],'driving');self.assertFalse(status()['event'])
+                # After the event it comes back only once play has settled: exactly the settle ticks, not at the event's end.
+                lib.mod_test_set_event(0);time.sleep(.06);waited=settle()
+                self.assertEqual(waited,SETTLE,'the double must wait for settled play after an event');self.assertFalse(status()['event'])
                 twin.write_text('off '+stamp+'\n');self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
                 self.assertEqual(status()['double']['stage'],'parked')
                 log=next(root.glob('mod-*.log')).read_text()

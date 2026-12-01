@@ -158,8 +158,12 @@ def together(library):
             oracle(w.run(10,lambda:a.status()['others']['bodies']==2 and labels(a.status())==['Bob','Cee','Dee']),('C never came back',a.status()['others'],a.status()['label_names']))
             s=a.status();partner_fine(s,'after C came back');oracle(s['others']['refused']==0 and s['others']['unknown']==0,s['others'])
             log=a.log();oracle('OTHERS player 3 left' in log and log.count('OTHERS player 3 is near')==2,'the log of who came and went')
-            # The partner's body was made once and never again; each other player's once per stay.
-            oracle(log.count('made and parked')==4 and log.count('OTHERS BODY')>=0,('bodies made',log.count('made and parked')))
+            # The partner's body was made at the start and again once play had settled after the game event (it leaves for
+            # an event); the others' bodies likewise leave for the event: C and D at the start, D again after the event
+            # (C left before it), and C when it came back: four.
+            made=[l for l in log.splitlines() if 'made and parked' in l]
+            partner_made=[l for l in made if 'OTHERS BODY' not in l];others_made=[l for l in made if 'OTHERS BODY' in l]
+            oracle(len(partner_made)==2 and len(others_made)==4,('bodies made',len(partner_made),len(others_made)))
             return a,b,cc,d,w,s
         except BaseException:
             for g in games:g.close()

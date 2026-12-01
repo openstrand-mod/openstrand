@@ -73,7 +73,7 @@ const char* kindText(Kind k){return k==Kind::Movie?"movie":k==Kind::Realtime?"re
 
 // ---- the game's facts
 Vote::Mine* Vote::current(){auto f=mine_.find(currentKey_);return currentKey_&&f!=mine_.end()?&f->second:nullptr;}
-const Vote::Mine* Vote::current() const {auto f=mine_.find(currentKey_);return currentKey_&&f!=mine_.end()?&f->second.key?&f->second:nullptr:nullptr;}
+const Vote::Mine* Vote::current() const {auto f=mine_.find(currentKey_);return currentKey_&&f!=mine_.end()?&f->second:nullptr;}
 bool Vote::in(uint64_t id) const {auto* c=current();return c&&c->key==keyOf(id);}
 void Vote::leaveNow(Mine& m,int64_t now){
     m.state=local_.decided&&!local_.joined?LeftDecided:Left;++m.seq;m.finishedAt=now;m.dirty=true;
