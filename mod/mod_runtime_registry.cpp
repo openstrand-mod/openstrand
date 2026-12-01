@@ -455,7 +455,7 @@ namespace mod_runtime {
         // The hits, conditions and what was heard of who can be fought belong to the world's copies as well. A new sender starts at a
         // new seq: a receiver still remembers the old ones for a minute.
         hitSend=mod::enemyhit::Sender(uint16_t(mod::nowMs()));hitRecv=mod::enemyhit::Receiver();hitSpeak=mod::enemyhit::Speaker();hitConds=mod::enemyhit::Conditions();
-        hitActors.clear();hitSeen.clear();hitWasMine.clear();hitDownAt.clear();hitUpWarned.clear();hitQueue.clear();ableHeard.clear();}
+        engage.clear();hitActors.clear();hitSeen.clear();hitWasMine.clear();hitDownAt.clear();hitUpWarned.clear();hitQueue.clear();ableHeard.clear();}
     bool Runtime::readJoints(uint64_t e,std::vector<float>& quats){
         uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
         if(!e||!sampler->read(e+0xb8,&m,8)||!m||!sampler->read(m+0x250,&k,4)||k<0||k>1||!sampler->read(m+0x190+0x70ull*uint64_t(k),&sk,8)||!sk
@@ -670,6 +670,123 @@ namespace mod_runtime {
             static mod::enemypose::Snapshot s;s.entity=e;s.joints=shape->joints;s.hipsJoint=hipsJoint;s.weight=weight;s.hips=hips;s.mask={};
             for(size_t j=1;j<q.size();++j)if(known[j])s.set(unsigned(j),q[j]);
             if(poseBoard().publish(e,s))++poseShownN;}}
+    // ---- A MULE that notices a Sam (muleengage.h) ----------------------------------------------------------------------------
+    mod::muleengage::State Runtime::engageRead(Engage& e,uint64_t actor){
+        namespace me=mod::muleengage;namespace sr=mod::spawnreg;
+        me::Fields f;int32_t phase=0;uint32_t life=0;
+        if(sampler->read(actor+me::ActorPhase,&phase,4))f.phase=phase;
+        if(sampler->read(actor+sr::life::MuleState,&life,4))f.life=int32_t(life);
+        if(animBind(e.bind,actor)&&e.bind.manager){
+            auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
+            uint64_t slots=0;
+            if(q(e.bind.manager+0x58,slots)&&slots){
+                if(e.manager!=e.bind.manager||e.records!=e.bind.records){   // the indices of the three records, by name, once per manager
+                    e.manager=e.bind.manager;e.records=e.bind.records;e.idx[0]=e.idx[1]=e.idx[2]=-1;
+                    for(uint32_t i=0;i<e.records;++i){uint64_t nm=0;char t[24]{};if(!q(slots+48ull*i,nm)||!sampler->read(nm,t,sizeof t-1))continue;
+                        const std::string s=t;if(s=="Combat")e.idx[0]=int(i);else if(s=="CombatID")e.idx[1]=int(i);else if(s=="Posture_Alert")e.idx[2]=int(i);}}
+                auto value=[&](int i)->std::optional<float>{if(i<0)return std::nullopt;uint8_t k=0;uint32_t w=0;
+                    if(!sampler->read(slots+48ull*uint64_t(i)+0xd,&k,1)||!sampler->read(slots+48ull*uint64_t(i)+0x20,&w,4))return std::nullopt;
+                    if(k==0)return float(w&0xff?1:0);float x=0;std::memcpy(&x,&w,4);return x;};
+                f.combat=value(e.idx[0]);f.combatId=value(e.idx[1]);f.postureAlert=value(e.idx[2]);}}
+        return me::stateOf(f);}
+    std::optional<Runtime::EngageView> Runtime::engageView(uint64_t key) const{
+        const auto it=engage.find(key);if(it==engage.end())return std::nullopt;
+        const auto& e=it->second;EngageView v;
+        const bool live=e.ai!=0&&trapAuth.mine(key,config.playerId);
+        v.engaged=mod::muleengage::name(live?e.told:e.said.value_or(mod::muleengage::State::Calm));
+        v.noticed=live&&e.sight.noticed()?"yes":"no";v.suspicion=live?e.sight.suspicion():0;
+        return v;}
+    void Runtime::runLabEngage(const mod::muleengage::Ask& a,uint64_t now){
+        namespace me=mod::muleengage;
+        if(a.verb==me::Ask::Off||a.verb==me::Ask::On){engageOn=a.verb==me::Ask::On;++engageStat.lab;note(engageOn?"MULEENGAGE sight rule on\n":"MULEENGAGE sight rule off: hits, hand-overs and the lab verbs only\n");return;}
+        const auto t=trapSteerByOwner.find(mod::spawnreg::ownerOfTag(a.tag));
+        if(t==trapSteerByOwner.end()){note(("MULEENGAGE refused: no trap with tag "+std::to_string(a.tag)+" here\n").c_str());return;}
+        const uint64_t mk=mod::trapsteer::memberKey(t->second.team,t->second.trigger,a.member);
+        const auto it=engage.find(mk);
+        if(it==engage.end()||!it->second.ai||!trapAuth.mine(mk,config.playerId)||!engageApi){
+            note(("MULEENGAGE refused: member "+std::to_string(a.member)+" of tag "+std::to_string(a.tag)+" is not awake and this game's"+(engageApi?"":" (the AI calls are unavailable)")+"\n").c_str());return;}
+        auto& e=it->second;++engageStat.lab;
+        if(a.verb==me::Ask::Calm){const auto why=engageApi->calm(e.ai,e.actor);e.sight.calm();e.keeper.reset();++engageStat.wakeCalm;
+            note(("MULEENGAGE lab calm member "+std::to_string(a.member)+" of tag "+std::to_string(a.tag)+(why.empty()?": calm reset":": refused: "+why)+"\n").c_str());return;}
+        const auto anchor=anchorNow();
+        if(!anchor.entity||!anchor.pose.available){note("MULEENGAGE refused: the porter's place is not read\n");return;}
+        const auto p=mod::puppet::transform(anchor.pose).position;
+        const auto why=engageApi->inject(e.ai,{p[0],p[1],p[2]});
+        if(why.empty()){e.sight.notice(now);e.keeper.kick(now);++engageStat.injected;}else ++engageStat.refused;
+        note(("MULEENGAGE lab notice member "+std::to_string(a.member)+" of tag "+std::to_string(a.tag)+(why.empty()?": injected":": refused: "+why)+"\n").c_str());}
+    void Runtime::tickEngage(uint64_t now){
+        namespace me=mod::muleengage;namespace sp=mod::spawners;namespace mg=mod::mulegoal;
+        if(!sampler||!spawnRegReady||now<engageAt)return;engageAt=now+EngageEveryMs;
+        if(!engageTried){engageTried=true;try{engageApi=me::native(*sampler);}catch(const std::exception& x){note((std::string("MULEENGAGE unavailable: ")+x.what()+"\n").c_str());}}
+        auto lab=std::move(labEngageQueue);labEngageQueue.clear();
+        for(const auto& a:lab)runLabEngage(a,now);
+        const auto anchor=anchorNow();const bool porterOk=anchor.entity&&anchor.pose.available;
+        me::Vec3 porter{};if(porterOk){const auto p=mod::puppet::transform(anchor.pose).position;porter={p[0],p[1],p[2]};}
+        me::PorterState ps;
+        {const auto& l=cache.local;const double speed=std::hypot(l.velocity[0],l.velocity[2]);
+         ps.crouching=(l.flags&ds::Crouch)!=0;ps.inVehicle=(l.flags&ds::Vehicle)!=0;ps.moving=speed>0.3;ps.fast=(l.flags&ds::Sprint)!=0||speed>3.5;ps.down=!ownAble();}
+        const uint64_t self=config.playerId;std::set<uint64_t> seen;
+        const auto ground=groundFn();
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=mod::spawnreg::State::Alive||!syncAuthority(g))continue;
+            auto ws=walkers.find(key);if(ws==walkers.end())continue;
+            const std::string aware=g.p.options.get("aware"),target=g.p.options.get("target");
+            for(size_t i=0;i<ws->second.size();++i){auto& w=ws->second[i];if(!w.actor)continue;
+                const auto mk=trapMemberKey(key,i);if(!mk||!trapAuth.find(*mk))continue;
+                seen.insert(*mk);
+                auto& e=engage[*mk];
+                if(e.actor!=w.actor){e=Engage{};e.actor=w.actor;e.wakes=w.wakes;}
+                if(!trapAuth.mine(*mk,self)||w.puppet){   // another game's: remember what its authority says of it
+                    if(const auto h=hitConds.latest(*mk,now)){e.said=me::fromByte(h->say.engaged);e.saidAt=now;}
+                    e.sight.calm();e.keeper.reset();e.native=e.told=me::State::Calm;e.ai=0;continue;}
+                if(w.slept)continue;   // leashGroups wakes it
+                if(w.asleep){e.wasAsleep=true;continue;}   // aware=calm until woken, target=none always
+                const auto v=readVitals(w.actor);
+                if(!v||v->cond!=mod::enemies::Up){e.sight.calm();e.keeper.reset();e.native=e.told=me::State::Calm;hitSpeak.engaged(*mk,uint8_t(me::State::Calm));continue;}   // down: nothing to engage
+                const auto chain=mg::read(*sampler,sampler->base,w.actor);
+                if(!chain.agree()||!chain.ai||!*chain.ai||!chain.aiVtable||*chain.aiVtable!=sampler->base+mg::AiVtable){++engageStat.skipped;e.ai=0;continue;}
+                e.ai=*chain.ai;
+                me::Options o;o.sees=engageOn&&aware!="calm"&&target!="none";o.alert=aware=="alert";e.sight.options(o);
+                auto tell=[&](const char* what){note(("MULEENGAGE group "+std::to_string(key)+" "+g.p.kind+" member "+std::to_string(i)+": "+what+"\n").c_str());};
+                const double threat=trapAuth.threatOf(*mk,self,now);
+                // A hand-over (leashGroups woke it): fight on when its old authority fought or the claim came by a hit of this Sam;
+                // else a calm start (what survived the sleep is removed).
+                if(w.wakes!=e.wakes){e.wakes=w.wakes;
+                    const bool byThreat=threat>=mod::authority::ThreatMin;
+                    const auto said=e.said&&now>=e.saidAt&&now-e.saidAt<=10000?e.said:std::nullopt;
+                    if(me::atWake(said,byThreat)==me::AtWake::Noticed){e.sight.notice(now);e.keeper.kick(now);++engageStat.wakeNoticed;++e.noticed;
+                        tell((std::string("woken, noticed at once (")+(byThreat?"a hit by this Sam":said?me::name(*said):"")+(byThreat&&said?std::string(", it was ")+me::name(*said):std::string())+")").c_str());}
+                    else{if(engageApi){const auto why=engageApi->calm(e.ai,w.actor);if(!why.empty())tell(("calm reset refused: "+why).c_str());}
+                        e.sight.calm();e.keeper.reset();++engageStat.wakeCalm;tell("woken calm (its old authority said calm or nothing): the notice store cleared");}
+                    e.said.reset();e.threat=threat;e.threatAt=now;e.wasAsleep=false;}
+                // A hit by this porter: his threat against it rose beyond what the old score had decayed to.
+                const double expected=e.threat*std::pow(0.5,double(now>=e.threatAt?now-e.threatAt:0)/double(mod::authority::ThreatHalfMs));
+                const bool hit=threat>expected+0.05;e.threat=threat;e.threatAt=now;if(hit)++engageStat.hits;
+                // An aware=calm member woken by a hit or the porter inside move.engage has noticed him.
+                if(e.wasAsleep){e.wasAsleep=false;if(e.sight.notice(now)==me::Event::Noticed){++e.noticed;++engageStat.noticed;tell("woken by a hit or the porter: noticed");}}
+                me::Event ev=me::Event::None;
+                if(porterOk){
+                    me::Input in;std::array<double,3> at{};std::array<float,9> rot{};
+                    if(sampler->read(w.actor+sp::ActorPosition,at.data(),24)&&sampler->read(w.actor+sp::ActorPosition+0x18,rot.data(),36)&&std::isfinite(at[0])){
+                        in.member={at[0],at[1],at[2]};in.porter=porter;in.heading=mod::enemyposes::heading(rot);in.porterState=ps;in.hit=hit;
+                        if(o.sees&&me::stimulus(in).seen){const auto blocked=me::terrainBlocks(ground,in.member,in.porter);if(blocked)in.lineOfSight=!*blocked;}   // terrain only; unknown: clear
+                        ev=e.sight.step(in,now);}}
+                if(ev==me::Event::Noticed){++e.noticed;++engageStat.noticed;
+                    std::ostringstream x;x<<std::fixed<<std::setprecision(2)<<"noticed him ("<<(hit?"a hit":o.alert?"aware=alert":"seen or heard")<<", suspicion "<<e.sight.suspicion()<<")";tell(x.str().c_str());}
+                else if(ev==me::Event::Lost){++engageStat.lost;tell("lost him (not seen or heard beyond 60 m for 20 s)");}
+                e.native=engageRead(e,w.actor);
+                if(engageApi&&e.keeper.due(e.sight.noticed(),e.native,now)){
+                    const auto why=engageApi->inject(e.ai,porter);
+                    if(why.empty()){++e.injected;++engageStat.injected;}
+                    else if(engageStat.refused++%50==0)tell(("notice refused: "+why).c_str());}
+                e.told=e.native!=me::State::Calm?e.native:e.sight.noticed()?me::State::Suspicious:me::State::Calm;
+                hitSpeak.engaged(*mk,uint8_t(e.told));}}
+        for(auto it=engage.begin();it!=engage.end();)if(!seen.count(it->first))it=engage.erase(it);else ++it;
+        if((engageStat.noticed||engageStat.injected||engageStat.wakeNoticed||engageStat.wakeCalm||engageStat.lab)&&now>=engageNoteAt){engageNoteAt=now+10000;
+            note(("MULEENGAGE members "+std::to_string(engage.size())+" noticed "+std::to_string(engageStat.noticed)+" lost "+std::to_string(engageStat.lost)+" injected "+std::to_string(engageStat.injected)
+                +" refused "+std::to_string(engageStat.refused)+" hits "+std::to_string(engageStat.hits)+" wake_noticed "+std::to_string(engageStat.wakeNoticed)+" wake_calm "+std::to_string(engageStat.wakeCalm)
+                +" skipped "+std::to_string(engageStat.skipped)+" sight "+(engageOn?"on":"off")+"\n").c_str());}
+    }
     void Runtime::tickEnemyAnim(uint64_t now){
         namespace ea=mod::enemyanim;namespace bc=ds::broadcast;namespace sp=mod::spawners;
         if(!crowd||!sampler||!spawnRegReady){animDrop();animWorld=0;animTickedAt=0;return;}
@@ -724,6 +841,7 @@ namespace mod_runtime {
         poseTick(now);
         // Hits on the copies (applied, detected, conditions followed): the hits to send now.
         std::vector<mod::enemyhit::Hit> hitsOut;tickEnemyHits(now,hitsOut);
+        tickEngage(now);
         // Said: every awake copy's latest controls, its place and heading, and the hits, acks, conditions and able of this game.
         if(!client.nearby().empty()){
             std::vector<ea::Sample> out;

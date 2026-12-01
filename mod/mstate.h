@@ -131,6 +131,9 @@ struct Member {
     std::optional<int64_t> auth,authEpoch,authMine,puppet,puppetSteps;
     // The member's condition as its actor reads (enemies::condition): up, knocked, fainted, asleep, dead; gone when removed.
     std::string cond="-";
+    // The member's mind (muleengage.h; sync=authority): engaged calm|suspicious|fighting, whether it has noticed this game's Sam
+    // (yes|no) and how far its suspicion has risen (0..1).
+    std::string engaged="-",noticed="-";std::optional<double> suspicion;
 };
 std::string memberLine(const Member&,const Timings&);
 std::string endLine(size_t groups,size_t members);

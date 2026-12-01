@@ -743,8 +743,26 @@ authority, and only that game's copy thinks (`mod/authority.h`):
   defeat with the kind (`ENEMYHIT condition key 0x.. down KIND`), which also counts it for the trap's `beaten` in
   both games. No native get-up is known, so a puppet down while its authority says up stays down and is counted
   (`ups_unsupported`); a member removed or gone is skipped. The member rows of `mstate` and `spawnmembers` carry `cond`.
+- **Noticing:** a MULE made by the spawner has no camp and its visual sensor list is empty, so its own game's porter can
+  stand in front of it unnoticed, and a copy woken by a hand-over has the same blindness. The mod gives an awake member
+  the game's own knowledge of the Sam (`mod/muleengage.h`, `research/mule-engage.md`): two notices, PlayerVisual and
+  InCombat, written into the AI's notice store with the game's `AddNotice` (the prologues pinned, the store's class
+  checked). The sight rule (every 0.2 s, this game's Sam): in front (within 60 degrees) he is noticed at once within 4 m,
+  in about 1 s at 15 m and more slowly out to 35 m (terrain between, sampled with the ground query, hides him); crouching
+  halves those distances; behind or hidden he is heard within 6 m walking or running, 2 m crouching, 1 m standing still,
+  12 m in a vehicle; a Sam that is down is neither. Suspicion fades over 4 s, a noticed member is lost after 20 s without
+  seeing or hearing him beyond 60 m. A hit by this game's Sam (his threat against the member rising), `aware` `alert`, or
+  the wake of an `aware` `calm` member is noticing at once; `aware` `calm` and `target` `none` are never noticed by sight.
+  While noticed the notice is written again every second (every 3 s while the member fights, so it does not forget him).
+  The authority says each member's engagement (calm, suspicious, fighting: its phase and `Combat`, `CombatID` and
+  `Posture_Alert` records) in the conditions section, one byte; at a hand-over the new authority wakes a member whose old
+  authority said suspicious or fighting (or whose claim came by threat) already noticing him, written at the wake and
+  again 0.2 s later, and a member that was calm is first reset (combat notices removed, phase, timer and target cleared).
+  Experimental (2026-12-02): the notice struct, the pinned calls and the reset are static readings of the image, not yet measured live.
+  Lab: `muleengage notice|calm tag K member M STAMP`, `muleengage off|on STAMP` (the sight rule; hits, hand-overs and the
+  notice verb stay); the `authority` lines, `mstate` and `spawnmembers` rows carry `engaged`, `noticed`, `suspicion`.
 - **Payload:** one ACT payload carries it all (`mod/enemyhit.h`, `enemyact`): magic `0x41`, then sections `[u8 id][u16
-  length][bytes]`: 1 animation samples, 2 hits, 3 acks, 4 conditions, 6 able. An unknown id is skipped; a plain
+  length][bytes]`: 1 animation samples, 2 hits, 3 acks, 4 conditions (each with its engagement byte), 6 able. An unknown id is skipped; a plain
   animation payload of an older build still decodes. A game with no awake copy sends hits, acks and its able too.
 - **Not yet like the authority:** a soldier's gun hand and arms (about 30 degrees off: driven outside the animation
   records); legs and feet differ by a few degrees where each game's ground differs.
@@ -760,11 +778,11 @@ authority, and only that game's copy thinks (`mod/authority.h`):
   player hitting its copy of the member (next tick): on a puppet it is sent like a detected hit, on the authority's copy
   it is applied and told as threat. The ENEMYANIM line every 10 s is followed by `ENEMYHIT said N heard N applied N
   acked N dropped N threat_said N witnessed N downs N ups_unsupported N ...`. `mstate` and `spawnmembers`
-  rows carry `auth`, `auth_epoch`, `auth_mine`, `puppet`, `puppet_steps`, `cond`.
+  rows carry `auth`, `auth_epoch`, `auth_mine`, `puppet`, `puppet_steps`, `cond`, `engaged`, `noticed`, `suspicion`.
 - **Tests:** `make -C mod authority-test` (three games: hand-over after the hold, every game agrees, hysteresis, a
   moment nearer, two claims at once, a silent authority, nobody near, the lab pin, the epoch in the key, puppet steps,
   threat, able, the lab verbs; 22 mutants); `enemyhit-test` (the container and its able section, resend, once-only
-  application, threat-only hits, hit detection, the plan for a hit, conditions, the lab verb; 34 mutants); `trapsteer-test` (a member's poses from its own authority; mutant `TRAPSTEER_MEMBER_IGNORED`).
+  application, threat-only hits, hit detection, the plan for a hit, conditions, the lab verb; 34 mutants); `muleengage-test` (the state from the fields, the notice byte by byte, the sight rule, terrain, the keep-alive, the pinned calls on fake memory, the lab verbs; 24 mutants); `trapsteer-test` (a member's poses from its own authority; mutant `TRAPSTEER_MEMBER_IGNORED`).
 
 ### Titan and whale traps
 

@@ -14,7 +14,7 @@
 // byte is below 0x40 is a plain enemyanim payload (enemyanim::Version is 1..15): it decodes as an Anim section alone.
 //   Hits [u8 n 1..16] n x (u56 key | u16 seq | f32 life | f32 stamina | u8 kind | u8 condition | i16 direction | u8 flags |
 //   u32 age ms). Acks [u8 n 1..16] n x (u64 toPlayer | u56 key | u16 seq). Conditions [u8 n 1..32] n x (u56 key |
-//   u8 condition | u16 life permille | u16 stamina permille | u8 rev). Little endian.
+//   u8 condition | u16 life permille | u16 stamina permille | u8 rev | u8 engaged). Little endian.
 // Hits, acks and conditions are small and encoded first; the animation samples get the rest of the budget, and the poses
 // what the animation leaves (poseRoom tells the pose encoder how much).
 //
@@ -53,8 +53,11 @@ struct Hit {
     bool operator==(const Hit&) const;
 };
 struct Ack { uint64_t toPlayer=0,key=0;uint16_t seq=0; bool operator==(const Ack&) const; };
-// A member's condition as its authority says it: life and stamina in permille of the full amount, rev a counter (wraps).
-struct Say { uint64_t key=0;uint8_t condition=enemies::Up;uint16_t life=1000,stamina=1000;uint8_t rev=0; bool operator==(const Say&) const; };
+// A member's condition as its authority says it: life and stamina in permille of the full amount, rev a counter (wraps),
+// engaged what its mind is doing (muleengage.h State: 0 calm, 1 suspicious, 2 fighting), so that the game that takes the
+// member over at a hand-over knows whether to go on fighting its Sam.
+struct Say { uint64_t key=0;uint8_t condition=enemies::Up;uint16_t life=1000,stamina=1000;uint8_t rev=0,engaged=0; bool operator==(const Say&) const; };
+constexpr uint8_t EngagedMax=2;
 bool valid(const Hit&);   // the ranges above and the wire carries; seq is free
 bool valid(const Ack&);
 bool valid(const Say&);
@@ -138,6 +141,8 @@ class Speaker {
 public:
     // The member's condition now; rev advances when it differs from the last set. life, stamina: permille (clamped).
     void set(uint64_t key,uint8_t condition,uint16_t life,uint16_t stamina);
+    // The member's engagement (0..EngagedMax, larger is kept at EngagedMax); rev advances when it differs from the last set.
+    void engaged(uint64_t key,uint8_t engaged);
     void forget(uint64_t key);
     // The conditions to send: those changed since last said and those last said SayEveryMs ago (changed first, then the
     // oldest said), at most max; marks them said.

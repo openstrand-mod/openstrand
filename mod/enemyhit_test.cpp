@@ -32,7 +32,7 @@ Payload full(){
     Payload p;p.anim={sample(7,3),sample(8)};
     p.hits={hit(11,2.5f),hit(12,7,3,en::Knocked)};p.hits[0].seq=65535;p.hits[1].seq=3;p.hits[1].ageMs=120;p.hits[1].direction=-1234;
     p.acks={{9,11,65535},{4,12,3}};
-    p.says={{11,en::Up,1000,500,3},{12,en::Fainted,0,1000,255}};
+    p.says={{11,en::Up,1000,500,3,2},{12,en::Fainted,0,1000,255,1}};
     return p;
 }
 std::vector<uint8_t> enc(const Payload& p){return encodeAct(p);}
@@ -146,6 +146,8 @@ void malformed(){
     t=good;t[ss+4+7]=9;CHECK(refused(t));
     t=good;put16(t,ss+4+8,1001);CHECK(refused(t));
     t=good;put16(t,ss+4+10,1001);CHECK(refused(t));
+    t=good;t[ss+4+13]=3;CHECK(refused(t));                                  // engaged beyond 2
+    t=good;t[ss+4+13]=0;CHECK(!refused(t));
     // animation section
     size_t ans=sectionAt(good,SectionAnim);
     t=good;t[ans+3]=0;CHECK(refused(t));
@@ -341,6 +343,28 @@ void conditions(){
     // invalid says are dropped
     Conditions iv;Say bad=say(9,1);iv.hear(5,{bad},authority,0);CHECK(!iv.latest(1,0));
 }
+// The member's engagement rides in its Say: set apart from the condition, a change advances rev (so it is heard), the wire
+// carries it, and a game hears it only from the authority.
+void engagement(){
+    Speaker sp;sp.set(1,en::Up,1000,1000);auto d=sp.due(0);CHECK(d.size()==1&&d[0].engaged==0&&d[0].rev==0);
+    sp.engaged(1,2);d=sp.due(1);CHECK(d.size()==1&&d[0].engaged==2&&d[0].rev==1&&d[0].condition==en::Up);   // dirty at once
+    sp.engaged(1,2);CHECK(sp.due(2).empty());                                                               // unchanged: no rev, not dirty
+    sp.set(1,en::Knocked,500,1000);d=sp.due(3);CHECK(d.size()==1&&d[0].engaged==2&&d[0].rev==2&&d[0].life==500);   // set keeps it
+    sp.engaged(1,9);CHECK(sp.due(4).empty());                                                               // clamped to 2: the same
+    sp.engaged(1,1);d=sp.due(5);CHECK(d.size()==1&&d[0].engaged==1&&d[0].rev==3);
+    sp.engaged(7,2);d=sp.due(6);CHECK(d.size()==1&&d[0].key==7&&d[0].engaged==2&&d[0].condition==en::Up&&d[0].life==1000);   // an entry made by engaged
+    // Said, carried, heard.
+    Payload p;p.says={d[0]};auto b=enc(p);auto g=decodeAct(b.data(),b.size());CHECK(g&&g->says.size()==1&&g->says[0].engaged==2&&g->says[0]==p.says[0]);
+    auto authority=[](uint64_t){return uint64_t(5);};Conditions c;
+    Say s;s.key=1;s.rev=4;s.engaged=2;c.hear(5,{s},authority,10);CHECK(c.latest(1,10)->say.engaged==2);
+    s.rev=5;s.engaged=0;c.hear(5,{s},authority,20);CHECK(c.latest(1,20)->say.engaged==0);
+    s.rev=4;s.engaged=2;c.hear(5,{s},authority,30);CHECK(c.latest(1,30)->say.engaged==0);                   // a late packet cannot bring it back
+    s.rev=9;s.engaged=2;c.hear(6,{s},authority,40);CHECK(c.latest(1,40)->say.engaged==0);                   // not the authority
+    CHECK(!valid(Say{1,en::Up,1000,1000,0,3})&&valid(Say{1,en::Up,1000,1000,0,2}));
+    // A packet of the old size (no engaged byte) is malformed, not read as calm.
+    std::vector<uint8_t> old=enc(p);size_t at=sectionAt(old,SectionConditions);const size_t len=old[at+1]|(size_t(old[at+2])<<8);
+    old.erase(old.begin()+long(at+3+len-1));put16(old,at+1,unsigned(len-1));CHECK(refused(old));
+}
 void deciding(){
     CHECK(wanted(en::Up,en::Up).kind==Action::None);
     CHECK(wanted(en::Up,en::Fainted)==Action{Action::Down,en::Fainted});
@@ -535,7 +559,7 @@ void planning(){
 }
 int main(){
     detecting();planning();threatOnly();able();parsing();
-    container();legacy();unknownSections();poses();malformed();fuzz();budget();points_();sender();merging();receiver();handover();conditions();deciding();
+    container();legacy();unknownSections();poses();malformed();fuzz();budget();points_();sender();merging();receiver();handover();conditions();engagement();deciding();
     for(unsigned seed=1;seed<=24;++seed)simulate(seed,3000+uint64_t(seed)*173);
     if(failures){std::fprintf(stderr,"enemyhit test: %d failure(s)\n",failures);return 1;}
     std::puts("enemyhit: all checks passed");return 0;
