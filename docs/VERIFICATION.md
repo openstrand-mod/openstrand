@@ -627,6 +627,9 @@ Found: the game faulted as it closed in 4 of 5 exits (window close), both player
 and the invite listed the host's WSL adapter first. Unknown: play with a style in effect, the Setup window, internet routes, exits from the
 game's own menu.
 
+The closing fault was fixed and checked on one of the PCs with the installed v0.2.4-test.7: 5 of 5 exits by window close were clean (two from the
+world, two from the title, one from the private room; exit code 0, no crash record, no Windows error event).
+
 **2026-12-01, live hand-in gate (lab verbs only, one real game, order 1, commit fcec67a1).** At the delivery page the reader gave
 the order, the choice and the four included units exactly as the page showed. A held-back confirm (keyboard, mouse, and one
 6 s hold, which gave one verdict) returned to the terminal's menu with the order under way, four cases carried and no row
