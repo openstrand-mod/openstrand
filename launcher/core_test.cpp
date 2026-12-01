@@ -689,7 +689,8 @@ int main(int argc,char** argv) {
             launcher::Session one;one.group=group;one.server="100.70.1.2";one.playerId=77;
             one.newGroupFeatures=enabled;one.noticeToken=token?"Ab12cd34":"";one.othersDrawn=bodies;
             if(keyed){one.signInTicket="abc123";one.relayToken="tok9";}
-            auto text=launcher::config(one);auto parsed=mod::parseConfig(text);
+            auto text=launcher::config(one);mod::Config parsed;
+            try{parsed=mod::parseConfig(text);}catch(const std::exception& e){check(false,e.what());}   // a config the mod refuses
             for(const auto& feature:features){
                 const bool expected=enabled&&(!feature.token||token);
                 check(parsed.*(feature.field)==expected,feature.key);
