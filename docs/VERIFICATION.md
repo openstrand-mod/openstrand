@@ -569,6 +569,7 @@ switched the vote off for that scene. The mod's work in the pause menu ran in sc
 found that the player whose vote decides did not leave when the mod closed his pause page first; since then the deciding press
 skips by itself, and the rerun passed (both left within 14 s). Unknown: more than two players, `host` and `each` in a real game, a controller, a real network, a late joiner, other orders, credits and episode ends.
 
+<a id="shared-story-cases"></a>
 ### Shared story cases
 
 **2026-12-01, reported live fault in the former row-write implementation.** Order 5 (mission 60, six cases,
@@ -629,6 +630,11 @@ game's own menu.
 
 The closing fault was fixed and checked on one of the PCs with the installed v0.2.4-test.7: 5 of 5 exits by window close were clean (two from the
 world, two from the title, one from the private room; exit code 0, no crash record, no Windows error event).
+
+**2026-11-30, a tester's crash in the two-player link (v0.2.3, host), explained 2026-12-01.** The host's game faulted 20 ms after the mod
+took the resident double for the partner, at the moment the scene that leaves the private room before Order No. 4 ended. The crash
+dump has that double on the faulting worker's stack and on no other thread. The stand-in now waits for 100 ticks of settled play after an
+event, as a body does (fake-world test and mutant). Unknown: whether the fault can be made to happen again, and the fix in the game.
 
 **2026-12-01, live hand-in gate (lab verbs only, one real game, order 1, commit fcec67a1).** At the delivery page the reader gave
 the order, the choice and the four included units exactly as the page showed. A held-back confirm (keyboard, mouse, and one

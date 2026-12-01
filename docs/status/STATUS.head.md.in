@@ -6,8 +6,8 @@ game, and a link to the record of that check. For players, server hosts and cont
 
 - Target: DEATH STRANDING DIRECTOR'S CUT on PC, Steam app 1850570, build 13300582. `ds.exe` SHA-256
   `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`. Other builds are refused.
-- Latest release: [`v0.2.3`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.2.3) (alpha,
-  2026-11-30).
+- Latest release: [`v0.3.0`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.3.0) (alpha,
+  2026-12-01).
 - Evidence for every row: [docs/VERIFICATION.md](docs/VERIFICATION.md). Plans: [docs/ROADMAP.md](docs/ROADMAP.md).
   Terms: [docs/GLOSSARY.md](docs/GLOSSARY.md).
 

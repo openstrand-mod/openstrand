@@ -3,6 +3,42 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## v0.3.0 (2026-12-01, alpha)
+
+Changes since `v0.2.3`. Release notes: [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md).
+
+### Added
+
+- **Shared story:** the host's newest story save is kept on the group server (rules `story_save`, `story_start`); a
+  friend starts from it the first time and continues their own; history and undo. **Playthroughs** keep each story's
+  saves apart ([record](docs/VERIFICATION.md#shared-story-cases)).
+- **Split story cargo** (rules `story_cases`, `story_take_cases`, `story_delivered_cargo`, `story_last_case`,
+  `story_finish`, `story_early_finish`): the cases of a main or sub order shared between players; each player finishes
+  their own order ([record](docs/VERIFICATION.md#shared-story-cases)).
+- **Cutscenes together** with a vote to skip (rule `cutscene_skip`)
+  ([record](docs/VERIFICATION.md#cutscenes-together)).
+- **Launcher:** play styles with recommendations and consequences; the host's style for everyone who joins (rule
+  `play_style`); every built feature has a control and an explanation; a new look with per-monitor scaling; a clearer
+  **Server owner** window; pickers for five keys.
+- A server without a name takes its host's (`--default-name`).
+- Three test saves in Episode 2: before Order No. 4, Order No. 5 taken, and Order No. 5 completed.
+
+### Changed
+
+- **Host a game** runs a group server for everyone; the two-player lobby is the legacy choice. A launcher that was never
+  started hosts the **Shared story** with **Story with friends**; one that was used keeps its choices.
+
+### Fixed
+
+- Two-player link: the partner's stand-in body was shown at the moment an event ended, and the host's game crashed (a tester's
+  report, Order No. 4; game-free test, not yet run in the game).
+- The game faulted as it closed: the proxy's hook data was destroyed while other modules still used the hooks
+  ([record](docs/VERIFICATION.md#shared-story-cases)).
+- A player first seen through the launcher had the first player's colour and a placeholder name.
+- Invites leave out adapters that only the host's PC reaches.
+- Launcher: scrolling no longer flickers; the wheel never changes a closed drop-down; a network scan no longer replaces
+  the reason a join failed; the play time shown belongs to the save beside it.
+
 ## v0.2.3 (2026-11-30, alpha)
 
 Changes since `v0.2.2`. Release notes: [docs/releases/v0.2.3.md](docs/releases/v0.2.3.md).
