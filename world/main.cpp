@@ -249,7 +249,7 @@ std::string policyText(const world::Policy& p,bool table){
     std::string out=table?"server policy, preset "+p.preset+"\n":"policy "+p.preset+":";
     for(size_t i=0;i<items.size();++i){
         std::string differs=items[i].second==preset[i].second?"":" (preset: "+preset[i].second+")";
-        if(table)out+="  "+items[i].first+std::string(15-items[i].first.size(),' ')+items[i].second+differs+"\n";
+        if(table)out+="  "+items[i].first+std::string(items[i].first.size()<15?15-items[i].first.size():1,' ')+items[i].second+differs+"\n";
         else out+=std::string(i?",":"")+" "+items[i].first+" "+items[i].second+differs;}
     if(table)out+="join is recorded only; offer_old is acted on by a player's mod (offer_strand); offer_builds and offer_old are what a player who chose nothing has (openstrand-server players)\n";
     return out;
