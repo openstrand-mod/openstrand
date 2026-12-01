@@ -176,6 +176,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "authority.h"
 #include "enemyanim.h"
 #include "animmsg.h"
+#include "enemypose.h"
+#include "posehook.h"
 #include "lpredirect.h"
 #include "perception_hooks.h"
 #include "bosstrap.h"
@@ -725,6 +727,21 @@ struct Runtime final:ds::Transport {
     uint64_t animWorld=0,animTickedAt=0,animRevoked=0;   // the porter the bindings were made in; when the tick last saw them; bindings found stale
     uint64_t animAimBody(uint64_t actor);        // the actor's AI body's aim block owner (body+0x10), 0 for none
     bool animStillBound(const AnimBind& b);      // its parts read again: the actor's entity, manager, weapon and AI body are the bound ones
+    // The final pose (enemypose.h, posehook.h): the authority's awake copies' joints (the model's pose record after the
+    // animation, the IK and the rest of the game's own changes) are streamed in what the ACT payload leaves, and a puppet's
+    // pose handlers write them over what its own network made, on the game's animation workers (poseBoard). Off
+    // (`enemyanim pose off`, or an unpinned build): the animation records alone, as before.
+    struct PoseShape {uint32_t layout=0;uint16_t joints=0;uint8_t hips=0;std::vector<uint8_t> importance;};
+    std::map<uint64_t,PoseShape> poseShapes;   // by skeleton (cleared with the world)
+    const PoseShape* poseShape(uint64_t entity);
+    mod::enemypose::Encoder poseEnc;mod::enemypose::Player posePlay;std::map<uint64_t,uint32_t> poseHeardLayout;
+    std::map<uint64_t,uint64_t> poseAttached;   // member -> its puppet entity whose handlers are wrapped here
+    bool poseOn=true,poseTold=false;uint64_t poseSaid=0,poseEntriesSaid=0,poseHeardN=0,poseShownN=0,poseRefused=0,poseMismatch=0;std::string poseWhy;
+    void poseDrop(bool alive);                  // every wrap undone (alive: the entities are still there)
+    void poseHear(uint64_t from,const std::vector<uint8_t>&,uint64_t now);
+    void poseSay(mod::enemyact::Payload&,uint64_t now);
+    void poseTick(uint64_t now);                // wraps on this game's puppets, off the rest
+    void poseFrame(uint64_t now);               // the pose to show now, published for the workers
     void animDrop();                             // every binding and what was heard through it
     bool animBind(AnimBind& b,uint64_t actor);   // its entity, animation manager and layout; false while it has none
     void tickEnemyAnim(uint64_t now);            // game thread, each tick: who is whose, what was heard, ACT

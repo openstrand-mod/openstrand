@@ -450,7 +450,7 @@ namespace mod_runtime {
         if(!sampler||!animatorVtable||!b.actor)return false;
         return ea::stillBound(*sampler,ea::Bound{b.actor,b.entity,b.manager,b.aimBody,b.weapon},mod::multitarget::actorEntity(*sampler,b.actor),animAimBody(b.actor),
             ea::Parts{animatorVtable,sampler->base+0x3dba588});}
-    void Runtime::animDrop(){animMine.clear();animPuppets.clear();animHeard.clear();animShots.clear();mod::animmsg::watch({});
+    void Runtime::animDrop(){poseDrop(false);animMine.clear();animPuppets.clear();animHeard.clear();animShots.clear();mod::animmsg::watch({});
         // The hits, conditions and what was heard of who can be fought belong to the world's copies as well. A new sender starts at a
         // new seq: a receiver still remembers the old ones for a minute.
         hitSend=mod::enemyhit::Sender(uint16_t(mod::nowMs()));hitRecv=mod::enemyhit::Receiver();hitSpeak=mod::enemyhit::Speaker();hitConds=mod::enemyhit::Conditions();
@@ -597,6 +597,78 @@ namespace mod_runtime {
                     note(("ENEMYHIT condition key "+mod::bosstrap::hexText(mk)+" up: its authority says it stands, no native get-up is known (ups_unsupported "+std::to_string(hitStat.upsUnsupported)+")\n").c_str());}}
             else hitUpWarned.erase(mk);}
     }
+    // ---- The final pose (enemypose.h): the authority's joints over a puppet's own -------------------------------------
+    namespace {
+    mod::enemypose::Board& poseBoard(){static mod::enemypose::Board b;return b;}
+    void poseApply(uint64_t entity,void* joints,uint32_t room){   // the game's animation workers (posehook.h)
+        thread_local mod::enemypose::Snapshot s;
+        if(poseBoard().lookup(entity,s)!=mod::enemypose::Board::Find::Yes||s.joints>room)return;
+        mod::enemypose::applyTo(static_cast<uint8_t*>(joints),s.joints,s);}
+    }
+    const Runtime::PoseShape* Runtime::poseShape(uint64_t e){
+        auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
+        uint64_t m=0,sk=0,joints=0;int32_t k=0,n=0;
+        if(!e||!q(e+0xb8,m)||!m||!sampler->read(m+0x250,&k,4)||k<0||k>1||!q(m+0x190+0x70ull*uint64_t(k),sk)||!sk)return nullptr;
+        if(auto it=poseShapes.find(sk);it!=poseShapes.end())return it->second.joints?&it->second:nullptr;
+        auto& shape=poseShapes[sk];
+        if(!sampler->read(sk+0x20,&n,4)||n<2||n>int32_t(mod::enemypose::JointsMax)||!q(sk+0x28,joints)||!joints)return nullptr;
+        std::vector<std::string> names(static_cast<size_t>(n));shape.importance.assign(size_t(n),0);shape.importance[0]=2;   // the root is each game's own
+        for(int32_t j=0;j<n;++j){uint64_t at=0;char t[64]{};if(q(joints+0x10ull*uint64_t(j),at)&&sampler->read(at,t,sizeof t-1))names[size_t(j)]=t;
+            const auto& x=names[size_t(j)];
+            if(x.rfind("MTP_",0)==0)shape.importance[size_t(j)]=2;           // a mount point: no mesh
+            else if(x.find("_H_")!=std::string::npos)shape.importance[size_t(j)]=1;   // a finger: when there is room
+            if(x.find("Hips")!=std::string::npos&&!shape.hips)shape.hips=uint8_t(j);}
+        if(!shape.hips)shape.hips=1;
+        shape.layout=mod::enemyanim::layoutHash(names);shape.joints=uint16_t(n);
+        poseEnc.setImportance(shape.layout,shape.importance);
+        return &shape;}
+    void Runtime::poseHear(uint64_t from,const std::vector<uint8_t>& bytes,uint64_t now){
+        auto v=mod::enemypose::decodeEntries(bytes.data(),bytes.size());
+        if(!v){++poseRefused;return;}
+        std::vector<mod::enemypose::Entry> mine;
+        for(auto& e:*v){if(trapAuth.of(e.key)!=from){++poseRefused;continue;}poseHeardLayout[e.key]=e.layout;mine.push_back(std::move(e));}
+        poseHeardN+=mine.size();if(!mine.empty())posePlay.hear(from,mine,now);}
+    void Runtime::poseSay(mod::enemyact::Payload& pl,uint64_t now){
+        if(!poseOn||animMine.empty())return;
+        std::vector<float> rec;
+        for(const auto& [mk,m]:animMine){const auto* shape=poseShape(m.b.entity);if(!shape)continue;
+            uint64_t md=0,b=0;int32_t k=0;
+            if(!sampler->read(m.b.entity+0xb8,&md,8)||!sampler->read(md+0x250,&k,4)||k<0||k>1||!sampler->read(md+0x1a0+0x70ull*uint64_t(k),&b,8)||!b)continue;
+            rec.resize(size_t(shape->joints)*12);if(!sampler->read(b,rec.data(),rec.size()*4))continue;
+            mod::enemypose::Pose p;p.key=mk;p.layout=shape->layout;p.joints=shape->joints;p.hipsJoint=shape->hips;p.t=uint32_t(now);p.q.resize(shape->joints);
+            for(size_t j=0;j<p.q.size();++j)std::memcpy(p.q[j].data(),&rec[12*j],16);
+            std::memcpy(p.hips.data(),&rec[12*size_t(shape->hips)+4],12);
+            poseEnc.offer(p,now);}
+        size_t n=0;pl.poses=poseEnc.build(mod::enemyact::poseRoom(pl),now,&n);
+        if(!pl.poses.empty()){++poseSaid;poseEntriesSaid+=n;}}
+    void Runtime::poseDrop(bool alive){
+        for(const auto& [mk,e]:poseAttached){poseBoard().clear(e);if(sampler)mod::posehook::detach(sampler->base,e,alive);}
+        poseAttached.clear();posePlay.clear();poseShapes.clear();poseHeardLayout.clear();}
+    void Runtime::poseTick(uint64_t now){
+        (void)now;
+        for(auto it=poseAttached.begin();it!=poseAttached.end();){auto p=animPuppets.find(it->first);
+            if(poseOn&&p!=animPuppets.end()&&p->second.entity==it->second){++it;continue;}
+            poseBoard().clear(it->second);mod::posehook::detach(sampler->base,it->second,p!=animPuppets.end()||animMine.count(it->first));
+            it=poseAttached.erase(it);}
+        for(const auto& [mk,m]:animMine)posePlay.forget(mk);   // this game's again: what was heard is over
+        if(!poseOn)return;
+        if(!poseTold)mod::posehook::callback(&poseApply);
+        for(const auto& [mk,p]:animPuppets){if(!p.entity)continue;
+            std::string why;const size_t n=mod::posehook::attach(sampler->base,p.entity,why);   // each tick: handlers come and go
+            if(n){if(!poseTold){poseTold=true;note(("ENEMYPOSE stream: "+std::to_string(n)+" pose handler(s) of a puppet wrapped\n").c_str());}
+                poseAttached[mk]=p.entity;}
+            else if(why!=poseWhy&&why!="Windows only"){poseWhy=why;note(("ENEMYPOSE stream: a puppet's pose is left to its records: "+why+"\n").c_str());}}}
+    void Runtime::poseFrame(uint64_t now){
+        if(poseAttached.empty())return;
+        std::vector<mod::enemypose::Quat> q;mod::enemypose::Vec3f hips{};float weight=0;std::vector<bool> known;uint8_t hipsJoint=0;
+        for(const auto& [mk,e]:poseAttached){
+            const auto* shape=poseShape(e);auto l=poseHeardLayout.find(mk);
+            if(!shape||l==poseHeardLayout.end()||l->second!=shape->layout||!posePlay.sample(mk,now,q,hips,weight,&known,&hipsJoint)||q.size()!=shape->joints||weight<=0){
+                if(shape&&l!=poseHeardLayout.end()&&l->second!=shape->layout)++poseMismatch;
+                poseBoard().clear(e);continue;}
+            static mod::enemypose::Snapshot s;s.entity=e;s.joints=shape->joints;s.hipsJoint=hipsJoint;s.weight=weight;s.hips=hips;s.mask={};
+            for(size_t j=1;j<q.size();++j)if(known[j])s.set(unsigned(j),q[j]);
+            if(poseBoard().publish(e,s))++poseShownN;}}
     void Runtime::tickEnemyAnim(uint64_t now){
         namespace ea=mod::enemyanim;namespace bc=ds::broadcast;namespace sp=mod::spawners;
         if(!crowd||!sampler||!spawnRegReady){animDrop();animWorld=0;animTickedAt=0;return;}
@@ -613,6 +685,7 @@ namespace mod_runtime {
                 for(auto& a:hitRecv.take(n.player,d->hits,[this](uint64_t k){return trapAuth.mine(k,config.playerId);},now))hitQueue.push_back(a);}
             if(!d->acks.empty()){hitRecv.heard(d->acks,now);
                 for(const auto& a:d->acks)if(a.toPlayer==config.playerId&&hitSend.ack(n.player,a.key,a.seq))++hitStat.acked;}
+            if(!d->poses.empty())poseHear(n.player,d->poses,now);
             if(!d->says.empty())hitConds.hear(n.player,d->says,[this](uint64_t k){return trapAuth.of(k);},now);
             for(const auto& s:d->anim){const uint64_t bare=s.key&~mod::authority::EpochMask;
                 if(trapAuth.of(bare)!=n.player){++animRefused;continue;}
@@ -647,6 +720,7 @@ namespace mod_runtime {
             note(mod::animmsg::install(sampler->base,why)?"ENEMYANIM network events: the animation manager's message and state slots wrapped\n":("ENEMYANIM network events unavailable: "+why+"\n").c_str());}
         {std::set<uint64_t> managers;for(const auto& [mk,m]:animMine)if(m.b.manager)managers.insert(m.b.manager);mod::animmsg::watch(managers);}
         for(auto it=animPuppets.begin();it!=animPuppets.end();)if(!puppetKeys.count(it->first))it=animPuppets.erase(it);else ++it;
+        poseTick(now);
         // Hits on the copies (applied, detected, conditions followed): the hits to send now.
         std::vector<mod::enemyhit::Hit> hitsOut;tickEnemyHits(now,hitsOut);
         // Said: every awake copy's latest controls, its place and heading, and the hits, acks, conditions and able of this game.
@@ -674,7 +748,8 @@ namespace mod_runtime {
             {const bool flagsAble=mod::authority::ableOfFlags(cache.local.flags),own=ownAble();
              if(own!=flagsAble)ableTailUntil=now+1500;   // what the flags do not say (a lab override, loading): said, and for a while after it ends
              if(own!=flagsAble||now<ableTailUntil)pl.able=own?1:0;}
-            if(!pl.anim.empty()||!pl.hits.empty()||!pl.acks.empty()||!pl.says.empty()||pl.able>=0){std::vector<uint8_t> payload;
+            poseSay(pl,now);
+            if(!pl.anim.empty()||!pl.hits.empty()||!pl.acks.empty()||!pl.says.empty()||pl.able>=0||!pl.poses.empty()){std::vector<uint8_t> payload;
                 try{payload=mod::enemyact::encodeAct(pl);}catch(const std::exception& x){note((std::string("ENEMYANIM not said: ")+x.what()+"\n").c_str());}
                 if(!payload.empty()&&client.act(payload.data(),payload.size(),now))++animSent;}}
         if(config.puppetProbe&&!cargoCommand.empty()&&now>=animDumpAt&&(!animMine.empty()||!animPuppets.empty())){animDumpAt=now+200;
@@ -714,7 +789,7 @@ namespace mod_runtime {
             for(const auto& [mk,p]:animPuppets)wpn(mk,p,"puppet");}
         if((animSent||animHeardN||hitStat.said||hitStat.heard||hitStat.threatSaid)&&now>=animNoteAt){animNoteAt=now+10000;std::ostringstream o;
             o<<"ENEMYANIM mine "<<animMine.size()<<" puppets "<<animPuppets.size()<<" said "<<animSent<<" heard "<<animHeardN<<" refused "<<animRefused
-             <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" revoked "<<animRevoked<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<" events_said "<<animEventsSaid<<" events_replayed "<<animEventsReplayed<<" events_recorded "<<mod::animmsg::recorded()<<"\n";note(o.str().c_str());
+             <<" writes "<<animOps<<" places "<<animPlaces<<" layout_mismatch "<<animMismatch<<" stale "<<animStale<<" revoked "<<animRevoked<<" blocks_said "<<animBlocksSaid<<" blocks_written "<<animBlocksWritten<<" shots_said "<<animShotsSaid<<" shots_fired "<<animShotsFired<<" shots_refused "<<animShotsRefused<<" events_said "<<animEventsSaid<<" events_replayed "<<animEventsReplayed<<" events_recorded "<<mod::animmsg::recorded()<<" poses_said "<<poseEntriesSaid<<" poses_heard "<<poseHeardN<<" poses_published "<<poseShownN<<" poses_refused "<<poseRefused<<" poses_mismatch "<<poseMismatch<<" pose_puppets "<<poseAttached.size()<<" pose_calls "<<mod::posehook::stats().calls.load()<<" pose_given "<<mod::posehook::stats().given.load()<<" pose_bad "<<mod::posehook::stats().bad.load()<<" pose_lost "<<mod::posehook::stats().lost.load()<<"\n";note(o.str().c_str());
             std::ostringstream h;h<<"ENEMYHIT said "<<hitStat.said<<" heard "<<hitStat.heard<<" applied "<<hitStat.applied<<" acked "<<hitStat.acked<<" dropped "<<hitStat.dropped
              <<" threat_said "<<hitStat.threatSaid<<" witnessed "<<hitStat.witnessed<<" downs "<<hitStat.downs<<" ups_unsupported "<<hitStat.upsUnsupported<<" lab "<<hitStat.lab
              <<" pending "<<hitSend.size()<<" settling "<<hitRecv.counters().settling<<" not_mine "<<hitRecv.counters().notMine<<" duplicates "<<hitRecv.counters().duplicates<<"\n";note(h.str().c_str());}
@@ -739,6 +814,7 @@ namespace mod_runtime {
         for(auto& [mk,m]:animMine)if(const uint64_t W=weaponState(m.b.weapon)){int32_t n=0;
             if(sampler->read(W+0x45c,&n,4)&&n>0&&n<64){m.shots+=uint32_t(n);uint32_t f=0;
                 m.shotAimed=sampler->read(W+0x450,&f,4)&&(f&0x40)&&sampler->read(W+0x390,m.shotAim.data(),16);}}
+        poseFrame(now);
         if(animPuppets.empty())return;
         // The setters AnimationManager_ExportedSet{Bool,Float,Vec3,Vec4}AnimationVariable (0x23971e0, 0x2397220, 0x2397260,
         // 0x23972c0): each starts `test rcx,rcx; je ..; movsxd rax,edx; lea rdx,[rax+rax*2]; shl rdx,4` (the je's offset aside).

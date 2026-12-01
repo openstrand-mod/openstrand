@@ -431,6 +431,10 @@ namespace mod_runtime {
                  if(config.puppetProbe&&!cargoCommand.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
                     animWrites=text.compare(head.size(),2,"on")==0;
                     note(animWrites?"ENEMYANIM writes on: puppets get their authority's controls\n":"ENEMYANIM writes off: puppets are placed only (the control)\n");}}
+                {const std::string stamp=mod::runStamp();const std::string head="enemyanim pose ";
+                 if(config.puppetProbe&&!cargoCommand.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
+                    poseOn=text.compare(head.size(),2,"on")==0;
+                    note(poseOn?"ENEMYPOSE stream on\n":"ENEMYPOSE stream off: puppets by their records only (the control)\n");}}
                 {const std::string stamp=mod::runStamp();const std::string head="enemyanim camera ";
                  if(config.puppetProbe&&!cargoCommand.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
                     animCameraCopied=text.compare(head.size(),2,"on")==0;for(auto& [k,p]:animPuppets)p.manager=0;for(auto& [k,m]:animMine)m.b.manager=0;   // rebind: the skip list again
