@@ -7,6 +7,7 @@
 #include "../world/signatures.h"   // the server's check of a signed call, standing in for the server
 #include <chrono>
 #include <fstream>
+#include <exception>
 #include <iostream>
 #include <cstdlib>
 #include <cctype>
@@ -17,6 +18,8 @@ static void check(bool b,const char* what) {if(!b){std::cerr<<"launcher oracle: 
 static void check(bool b,const std::string& what) {check(b,what.c_str());}
 template<class F> static void rejects(F f) {bool rejected=false;try{f();}catch(...){rejected=true;}check(rejected,"invalid input accepted");}
 int main(int argc,char** argv) {
+    // An exception no check expects (a config the mod refuses) is a failed check, not a crash.
+    std::set_terminate([]{try{if(auto e=std::current_exception())std::rethrow_exception(e);}catch(const std::exception& e){std::cerr<<"launcher oracle: "<<e.what()<<'\n';std::_Exit(1);}catch(...){}std::abort();});
     if((argc==5||argc==6)&&std::string(argv[1])=="--group") {   // for test_group.py: what the launcher gives the group's server and the games
         launcher::Session h;h.name="Host";h.port=unsigned(std::stoul(argv[2]));h.secret=uint32_t(std::stoul(argv[3]));h.group=launcher::Group::Host;h.playerId=77;if(argc==6)h.policy=argv[5];
         for(auto& a:launcher::worldArguments(h,argv[4]))std::cout<<"arg "<<a<<'\n';
@@ -689,8 +692,7 @@ int main(int argc,char** argv) {
             launcher::Session one;one.group=group;one.server="100.70.1.2";one.playerId=77;
             one.newGroupFeatures=enabled;one.noticeToken=token?"Ab12cd34":"";one.othersDrawn=bodies;
             if(keyed){one.signInTicket="abc123";one.relayToken="tok9";}
-            auto text=launcher::config(one);mod::Config parsed;
-            try{parsed=mod::parseConfig(text);}catch(const std::exception& e){check(false,e.what());}   // a config the mod refuses
+            auto text=launcher::config(one);auto parsed=mod::parseConfig(text);
             for(const auto& feature:features){
                 const bool expected=enabled&&(!feature.token||token);
                 check(parsed.*(feature.field)==expected,feature.key);
