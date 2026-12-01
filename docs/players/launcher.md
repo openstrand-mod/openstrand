@@ -141,7 +141,7 @@ Structures brought in across an OpenStrand link from another server are not list
 
 ## Hosting a group server
 
-1. In **Settings**, choose **Rules of a new group world**: **Friends** (everything shared), **Solo archive** (one
+1. In **Settings**, **Show advanced settings**, choose **Rules of a new group world**: **Friends** (everything shared), **Solo archive** (one
    player) or **Public** (members' builds only, owner review, 200-object limit per player, withdrawn objects stay as
    remnants, player keys). **Host a game** runs a group server unless **Two players, direct (legacy)** is ticked.
 2. In **Play**, choose **Host a game** and answer one question:
