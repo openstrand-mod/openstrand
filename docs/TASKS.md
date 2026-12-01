@@ -25,9 +25,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [Story mode](#story-mode) | 17 | 0 | 1 | 3 | 1 | 22 |
 | [Post-story mode](#post-story-mode) | 19 | 0 | 6 | 2 | 1 | 28 |
-| [Both parts](#both-parts) | 48 | 0 | 3 | 1 | 1 | 53 |
+| [Both parts](#both-parts) | 49 | 0 | 3 | 1 | 1 | 54 |
 | [Foundation](#foundation) | 34 | 2 | 4 | 3 | 1 | 44 |
-| All | 118 | 2 | 14 | 9 | 4 | 147 |
+| All | 119 | 2 | 14 | 9 | 4 | 148 |
 
 ## Story mode
 
@@ -333,6 +333,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **The world's camp MULEs and Demens react to every Sam: each one is run by the game of the Sam it engages, the other games show an asleep copy that follows it (`group_enemy_authority`)** (id `group-enemy-authority`): Experimental; needs two PCs. [status](../STATUS.md#group-enemy-authority) · [record](VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority)
   - Task: Check the camp alarm, a MULE's stolen cargo and its postbox delivery, corpses (each game its own), trucks and riders, what the MULE manager saves of a moved copy, and a second PC (the hand-over, sleep and follow, hits and conditions, and the wake on leave are live; all remaining unknown).
   - Test: Developer test: a hand-written `mod.json` with `group_enemies` and `group_enemy_authority` on in both games (the launcher does not write this key). Do: two players walk up to one MULE camp from two sides, then one leaves the game. Expect: each MULE chases the Sam nearer to it in its own game and shows the same in the other game, hits count in both, and the MULEs wake in the remaining game.
+- **The world's gazers notice every Sam: each one is run by the game of the Sam it notices, the other games show an asleep copy that follows it (`group_enemy_authority`)** (id `group-enemy-authority-gazers`): In development (built, not run in the game); needs two PCs. [status](../STATUS.md#group-enemy-authority-gazers) · [reference](reference/features/enemies.md#gazers-that-notice-every-sam-group_enemy_authority)
+  - Task: Run two games in one BT area (rain) with the option on and check that each gazer reacts to the Sam it can hear, that the copy in the other game sleeps, follows in place and pose and does not hunt or grab this game's Sam (the actor update's detection phase is unknown), the hand-over, a hit on a puppet, and that nothing stays asleep or wrapped when a game leaves.
+  - Test: Developer test: a hand-written `mod.json` with `group_enemies` and `group_enemy_authority` on in both games (the launcher does not write this key). Do: two players stand in one BT area, one walks toward a gazer while the other stays crouched and far, then the walker leaves. Expect: the gazer notices the walker in his game and floats the same way in the other game, the other game's copy does not attack its Sam, and it wakes when the walker leaves.
 - **Fights with visitors: BT catcher fights joined by others (`host_fights`, `join_fights`)** (id `host-fights`): Experimental; needs two PCs. [status](../STATUS.md#host-fights) · [record](VERIFICATION.md#fights-with-visitors)
   - Task: Run a catcher fight with more than one visitor (three games), and check what a visit leaves in the visitor's saved game (both not run live).
   - Test: Developer test: a hand-written `mod.json` with `host_fights` and `join_fights` on in three games on one group server. Do: one player is caught at a BT area and fights the catcher; the other two join as visitors and hit it; then each saves and loads. Expect: every hit reaches all three games once, the cleared fight ends every copy, and nothing of the fight is left in a visitor's loaded save.

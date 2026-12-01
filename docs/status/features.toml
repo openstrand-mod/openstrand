@@ -1782,6 +1782,20 @@ test = "Developer test: a hand-written `mod.json` with `group_enemies` and `grou
 needs = "two-pcs"
 
 [[feature]]
+id = "group-enemy-authority-gazers"
+name = "The world's gazers notice every Sam: each one is run by the game of the Sam it notices, the other games show an asleep copy that follows it"
+pillar = "both"
+area = "enemies"
+keys = ["group_enemy_authority"]
+status = "In development"
+status_note = "built, not run in the game"
+record = "docs/reference/features/enemies.md#gazers-that-notice-every-sam-group_enemy_authority"
+next = "live-test"
+task = "Run two games in one BT area (rain) with the option on and check that each gazer reacts to the Sam it can hear, that the copy in the other game sleeps, follows in place and pose and does not hunt or grab this game's Sam (the actor update's detection phase is unknown), the hand-over, a hit on a puppet, and that nothing stays asleep or wrapped when a game leaves."
+test = "Developer test: a hand-written `mod.json` with `group_enemies` and `group_enemy_authority` on in both games (the launcher does not write this key). Do: two players stand in one BT area, one walks toward a gazer while the other stays crouched and far, then the walker leaves. Expect: the gazer notices the walker in his game and floats the same way in the other game, the other game's copy does not attack its Sam, and it wakes when the walker leaves."
+needs = "two-pcs"
+
+[[feature]]
 id = "host-fights"
 name = "Fights with visitors: BT catcher fights joined by others"
 pillar = "both"

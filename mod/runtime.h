@@ -62,6 +62,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "muleengage.h"
 #include "mulehit.h"
 #include "worldmules.h"
+#include "btworld.h"
 #include <set>
 #include "enemy_poses.h"
 #include "groundz.h"
@@ -891,6 +892,34 @@ struct Runtime final:ds::Transport {
     void worldWake(const std::vector<uint64_t>& keys,const char* why,uint64_t now);
     void worldRestore(uint64_t now);                // every slept copy woken (the mod's feature module is reloaded)
     void runWorldMules();
+    // The world's own gazers under the same scheme (btworld.h, mod_runtime_bts.cpp; config group_enemy_authority). A gazer near this
+    // porter is a member of trapAuth with a key of bit 49 (bt_identity::memberKey); wbtAuth is the BT interest rule over that same
+    // table. Its walker lives in wbtWalkers, what this game read of its actor in wbtInfo. A puppet's AI is asleep and its knowledge
+    // component's update is skipped (btprobe.h "Pause"); it is placed every frame from the authority's samples and its joints come with
+    // the pose stream. wbtMineEntity / wbtPuppetEntity: member -> entity of the awake copies this game says and of the slept puppets
+    // it writes (the pose stream and the animation samples read them).
+    struct WbtInfo {uint64_t actor=0,entity=0,k=0,ai=0,seenAt=0,chainAt=0;std::array<uint8_t,16> uuid{};std::array<double,3> at{};double metres=0,interest=0;
+        float life=0,lifeSeen=0;bool lifeKnown=false,wrapped=false,placeOk=false;uint32_t lifeSaid=0;};
+    mod::worldmules::Remote wbtHeard;mod::btworld::Speeds wbtSpeeds;mod::bt_authority::Table wbtAuth{trapAuth};
+    std::map<uint64_t,Walker> wbtWalkers;std::map<uint64_t,WbtInfo> wbtInfo;std::set<uint64_t> wbtFollowed;
+    std::map<uint64_t,uint64_t> wbtMineEntity,wbtPuppetEntity;
+    std::optional<mod::btprobe::Native> wbtNative;bool wbtNativeTried=false,wbtPaused=false;
+    uint64_t wbtPorter=0,wbtNoteAt=0,wbtTickedAt=0;
+    struct WbtStat {uint64_t looks=0,claims=0,sleeps=0,wakes=0,forgotten=0,placed=0,hitsSaid=0,hitsApplied=0,refused=0;} wbtStat;
+    void tickWorldBts(uint64_t now,std::vector<mod::trapsteer::Member>& mine,std::set<uint64_t>& authKeys,std::vector<mod::authority::Sam>& sams,bool& samsRead);
+    void wbtForget(const char* why);                // the world went: nothing is read or called, everything forgotten
+    void wbtWake(const std::vector<uint64_t>& keys,const char* why);   // slept copies woken (when their AI still reads as asleep), their suppression lifted, their records dropped
+    void wbtRestore();                              // every slept copy woken (the mod's feature module is reloaded)
+    void wbtSuppress();                             // the knowledge skip set: the slept puppets' knowledge components
+    bool wbtAi(uint64_t key,Walker& w,WbtInfo& info,const std::string& head,uint64_t now);   // a member's AI by this game's rule; true: a slept puppet
+    void wbtFrame(uint64_t now);                    // game thread, each frame: the slept puppets placed
+    void wbtSay(std::vector<mod::enemyanim::Sample>& out);   // this game's awake gazers' places and headings
+    void wbtHits(uint64_t now);                     // life lost on a puppet, said to its authority
+    void wbtApplyHit(const mod::enemyhit::Applied& a);       // a hit heard for a gazer this game runs
+    bool wbtApi();                                  // the native calls (once), false when unavailable
+    std::map<uint64_t,uint64_t> poseEntities(bool mine) const;   // member -> entity: the MULEs' and gazers' awake copies (mine) or puppets
+    static void animPlaceAt(const AnimHeard&,uint64_t now,std::array<double,3>& at,double& heading);   // the place between the last two samples
+    void runWorldBts();
     bool worldTracked(uint64_t key) const {return mod::worldmules::isWorld(key)&&trapAuth.find(mod::authority::bare(key))!=nullptr;}
     struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0,life=0,speed=0;uint64_t since=0;const uint8_t* config=nullptr;uint64_t from=0;};std::map<uint32_t,WalkTold> walkTold;
     std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;std::optional<mod::mulegoal::AwareApi> awareApi;bool leashTried=false;

@@ -425,6 +425,7 @@ namespace mod_runtime {
 #endif
                 }
                 if(mod::labreads::parseWord(text,mod::runStamp(),"worldmules"))runWorldMules();
+                if(mod::labreads::parseWord(text,mod::runStamp(),"worldbts"))runWorldBts();
                 if(auto eh=mod::enemyhit::parse(text,mod::runStamp())){labHitQueue.push_back(*eh);note("ENEMYHIT lab hit queued for the next tick\n");}
                 if(auto me=mod::muleengage::parse(text,mod::runStamp())){labEngageQueue.push_back(*me);note("MULEENGAGE lab line queued for the next tick\n");}
                 if(!mod::runStamp().empty()&&text.rfind("mulehit stats ",0)==0&&text.find(mod::runStamp())!=std::string::npos)runMuleStats();
@@ -1223,6 +1224,7 @@ namespace mod_runtime {
         if(markers)markers->clear();
         if(stacks)stacks->clear();
         if(gears)gears->clear(); // child entities must leave before their parents
+        wbtRestore();
         worldRestore(mod::nowMs());   // the copies this game put to sleep are woken before the code that knows them goes
         animDrop();animWorld=0;animTickedAt=0;   // the enemies' bindings are the old world's
         if(ride)ride->tick(mod::nowMs(),false,0,nullptr);

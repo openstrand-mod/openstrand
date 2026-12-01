@@ -99,4 +99,18 @@ void worldKeys(){
     CHECK(out.groups.size()==1&&out.groups[0].poses.size()==2&&out.groups[0].poses[0].key==u&&out.groups[0].poses[1].key==77);
     CHECK(trapPart(n2,true).groups.empty()&&trapPart(n2,false).groups[0].poses.size()==3);   // no world option: the old split
 }
-int main(){three();turns();keys();authorityMember();worldKeys();if(failures)return 1;std::puts("trap members in the same place: three games follow the owner's members, nobody else's");}
+// The world's BTs (btworld.h): bit 49 keys are said, heard from their authority only and go with the tracked members.
+void btKeys(){
+    const uint64_t k=BtBit|0x123456789aULL;
+    CHECK(isBtKey(k)&&isBtKey(mod::authority::withEpoch(k,9))&&!isBtKey(WorldBit|0x55)&&!isBtKey(memberKey(1,1,1))&&!isBtKey(77)&&!isWorldKey(k)&&!isTrapKey(k));
+    Owner o;Member m;m.key=mod::authority::withEpoch(k,3);m.at={1,2,3};
+    const auto g=o.say({m},1000);CHECK(g.size()==1&&g[0].poses.size()==1&&mod::authority::bare(g[0].poses[0].key)==k);
+    Mirror mi;mi.member(k,2);
+    bc::SteerNews s;s.source=3;bc::SteerGroup gr;bc::SteerPose p;p.key=mod::authority::withEpoch(k,1);p.position={10,0,0};gr.poses={p};s.groups={gr};
+    mi.heard(s,1000);CHECK(!mi.where(k,1000)&&mi.dropped==1);   // not its authority
+    s.source=2;mi.heard(s,1000);CHECK(mi.where(k,1000)&&mi.where(k,1000)->at[0]==10);
+    auto tracked=[&](uint64_t x){return mod::authority::bare(x)==k;};
+    CHECK(trapPart(s,true,tracked).groups.size()==1&&trapPart(s,false,tracked).groups.empty());
+    CHECK(trapPart(s,true).groups.empty()&&trapPart(s,false).groups.size()==1);
+}
+int main(){three();turns();keys();authorityMember();worldKeys();btKeys();if(failures)return 1;std::puts("trap members in the same place: three games follow the owner's members, nobody else's");}
