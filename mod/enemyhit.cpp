@@ -156,6 +156,13 @@ std::vector<uint8_t> encodeAct(const Payload& p,size_t budget,size_t* saysSent){
         if(n)section(SectionConditions,saysSection(p.says,n));
     }
     if(saysSent)*saysSent=n;
+    if(!p.btStates.empty()){
+#ifndef MUTANT_BT_ACT_BUDGET
+        if(out.size()+SectionHead+p.btStates.size()<=budget&&p.btStates.size()<=0xffff)section(SectionBtStates,p.btStates);
+#else
+        section(SectionBtStates,p.btStates);
+#endif
+    }
     if(!p.anim.empty()){
 #ifndef MUTANT_ENEMYHIT_BUDGET
         size_t left=budget>out.size()+SectionHead?budget-out.size()-SectionHead:0;
@@ -182,6 +189,13 @@ size_t poseRoom(const Payload& p,size_t budget){
     try{auto b=encodeAct(q,budget);used=b.empty()?1:b.size();}catch(const std::invalid_argument&){return 0;}
     return budget>used+SectionHead?std::min<size_t>(budget-used-SectionHead,0xffff):0;
 }
+size_t btStateRoom(const Payload& p,size_t budget){
+    Payload q=p;q.btStates.clear();q.anim.clear();q.poses.clear();
+    budget=std::min(budget,enemyanim::PayloadMax);
+    try{auto b=encodeAct(q,budget);const size_t used=b.empty()?1:b.size();
+        return budget>used+SectionHead?budget-used-SectionHead:0;
+    }catch(const std::invalid_argument&){return 0;}
+}
 std::optional<Payload> decodeAct(const uint8_t* d,size_t n){
     if(n==0)return std::nullopt;
     Payload out;
@@ -197,13 +211,17 @@ std::optional<Payload> decodeAct(const uint8_t* d,size_t n){
     }
     if(d[0]!=Magic)return std::nullopt;
     Reader r{d,n,1};
-    bool got[7]={false,false,false,false,false,false,false};
+    bool got[8]={};
     while(r.i<r.n){
         if(!r.has(SectionHead))return std::nullopt;
         uint8_t id=uint8_t(r.get(1));size_t len=size_t(r.get(2));
         if(!r.has(len))return std::nullopt;
         Reader body{d+r.i,len,0};r.i+=len;
-        if((id>=1&&id<=SectionPoses)||id==SectionAble){if(got[id])return std::nullopt;got[id]=true;}
+        if(id>=1&&id<=SectionBtStates){
+#ifndef MUTANT_BT_ACT_DUPLICATE
+            if(got[id])return std::nullopt;
+#endif
+            got[id]=true;}
         bool ok=true;
         switch(id){
         case SectionAnim:{auto a=len?enemyanim::decode(body.p,len):std::nullopt;if(a)out.anim=std::move(*a);else ok=false;break;}
@@ -211,6 +229,7 @@ std::optional<Payload> decodeAct(const uint8_t* d,size_t n){
         case SectionAcks:ok=readAcks(body,out.acks);break;
         case SectionConditions:ok=readSays(body,out.says);break;
         case SectionPoses:ok=len>0;if(ok)out.poses.assign(body.p,body.p+len);break;
+        case SectionBtStates:ok=len>0;if(ok)out.btStates.assign(body.p,body.p+len);break;
         case SectionAble:
 #ifndef MUTANT_ENEMYHIT_ABLE_RANGE
             ok=len==1&&body.p[0]<=1;

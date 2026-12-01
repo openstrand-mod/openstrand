@@ -10,7 +10,7 @@
 // One ACT payload carries all of it (enemyact): the enemy animation samples (enemyanim.h), hits, acks and conditions.
 // Wire, container version 1: [u8 0x41][sections]; a section is [u8 id][u16 length][bytes], ids 1 Anim (an enemyanim
 // payload), 2 Hits, 3 Acks, 4 Conditions, 5 Poses (opaque bytes here: enemypose.h entries), 6 Able ([u8 0|1]: whether the sender's Sam can be fought, for the games that cannot
-// read it from his presence flags); an unknown id is skipped, a known id twice is malformed. A payload whose first
+// read it from his presence flags), 7 BtStates (opaque bytes: bt_snapshot.h); an unknown id is skipped, a known id twice is malformed. A payload whose first
 // byte is below 0x40 is a plain enemyanim payload (enemyanim::Version is 1..15): it decodes as an Anim section alone.
 //   Hits [u8 n 1..16] n x (u56 key | u16 seq | f32 life | f32 stamina | u8 kind | u8 condition | i16 direction | u8 flags |
 //   u32 age ms [| native, 48 bytes, when flags has FlagNative]). A native hit also carries the game's own damage record
@@ -19,7 +19,7 @@
 //   a native one 74; the section is at most HitsBytesMax (450) bytes, so a payload carries at most 16 plain or 6 native hits
 //   (Sender::pending cuts the list, the rest waits for the next payload). Acks [u8 n 1..16] n x (u64 toPlayer | u56 key | u16 seq). Conditions [u8 n 1..32] n x (u56 key |
 //   u8 condition | u16 life permille | u16 stamina permille | u8 rev | u8 engaged). Little endian.
-// Hits, acks and conditions are small and encoded first; the animation samples get the rest of the budget, and the poses
+// Hits, acks, conditions and whole BT states are encoded first; the animation samples get the rest of the budget, and the poses
 // what the animation leaves (poseRoom tells the pose encoder how much).
 //
 // Pure: no game, socket or clock (the caller passes ms).
@@ -81,16 +81,19 @@ double points(const Hit&);
 namespace mod::enemyact {
 using mod::enemyhit::Hit;using mod::enemyhit::Ack;using mod::enemyhit::Say;
 constexpr uint8_t Magic=0x41;   // 0x40 | container version 1
-constexpr uint8_t SectionAnim=1,SectionHits=2,SectionAcks=3,SectionConditions=4,SectionPoses=5,SectionAble=6;
+constexpr uint8_t SectionAnim=1,SectionHits=2,SectionAcks=3,SectionConditions=4,SectionPoses=5,SectionAble=6,SectionBtStates=7;
 // able: -1 not said, else 0 or 1.
-struct Payload { std::vector<enemyanim::Sample> anim;std::vector<Hit> hits;std::vector<Ack> acks;std::vector<Say> says;std::vector<uint8_t> poses;int8_t able=-1; };
+struct Payload { std::vector<enemyanim::Sample> anim;std::vector<Hit> hits;std::vector<Ack> acks;std::vector<Say> says;std::vector<uint8_t> poses;int8_t able=-1;std::vector<uint8_t> btStates; };
 // The payload bytes within budget (at most enemyanim::PayloadMax): hits and acks whole (a list beyond its limit, an
 // invalid entry or a budget they do not fit is std::invalid_argument), then as many conditions as fit, then the animation
-// samples (whole ones, in order) in what is left. Empty when there is nothing to send. poses (opaque, whole or
+// samples (whole ones, in order) in what is left. btStates (opaque, whole or left out) after conditions, before anim.
+// Empty when there is nothing to send. poses (opaque, whole or
 // left out) after them. *saysSent: how many conditions fit.
 std::vector<uint8_t> encodeAct(const Payload&,size_t budget=enemyanim::PayloadMax,size_t* saysSent=nullptr);
 // How many bytes of poses fit beside everything else of the payload (its poses ignored) within budget: 0 when none.
 size_t poseRoom(const Payload&,size_t budget=enemyanim::PayloadMax);
+// How many bytes of BT states fit after hits/acks/able/conditions, before anim/poses (its btStates ignored).
+size_t btStateRoom(const Payload&,size_t budget=enemyanim::PayloadMax);
 // The payload, or nullopt for anything malformed (truncated, trailing bytes, a section out of range or twice, an invalid
 // entry, an animation section that does not decode, a container version other than 1 at or above 0x40).
 std::optional<Payload> decodeAct(const uint8_t*,size_t);

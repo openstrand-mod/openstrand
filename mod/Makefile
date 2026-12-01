@@ -17,6 +17,8 @@ SRC = bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp tra
 HEADERS = bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h reload.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h rewards.h signals.h ui.h orderload.h carts.h wheels.h controls.h link.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h outfit.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
 SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h
+SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp
+HEADERS += bt_identity.h bt_authority.h bt_snapshot.h
 SRC += storyfinish.cpp
 HEADERS += storyfinish.h ../world/storyfinish_format.h
 HOSTFINISH_SRC = storyfinish_test.cpp storyfinish.cpp story.cpp ../launcher/saves.cpp orders.cpp discovery.cpp ../core/core.cpp
@@ -1430,6 +1432,55 @@ enemypose-tsan: build/enemypose-test-tsan
 	setarch $$(uname -m) -R ./build/enemypose-test-tsan || ./build/enemypose-test-tsan
 .PHONY: enemypose-test enemypose-tsan
 test: enemypose-test
+
+# Pure BT identity, perception arbitration and ACT section 7. No runtime binding.
+BT_IDENTITY_SRC = bt_identity_test.cpp bt_identity.cpp
+BT_IDENTITY_MUTANTS = BT_ID_TRUNCATE BT_ID_REVISION BT_ID_COLLISION BT_ID_ABSENT_DEAD BT_ID_KEY BT_ID_VALID BT_ID_PEER
+build/bt-identity-test: $(BT_IDENTITY_SRC) bt_identity.h | build
+	$(CXX) $(FLAGS) $(BT_IDENTITY_SRC) -o $@
+build/bt-identity-test.exe: $(BT_IDENTITY_SRC) bt_identity.h | build
+	$(MINGW) $(WINFLAGS) $(BT_IDENTITY_SRC) -o $@
+bt-identity-test: build/bt-identity-test
+	./build/bt-identity-test
+	python3 -B mutants.py --sources "$(BT_IDENTITY_SRC)" --prefix build/mutant-bt-identity- $(BT_IDENTITY_MUTANTS) && echo KILLED $(words $(BT_IDENTITY_MUTANTS)) BT identity mutants
+ifeq ($(SKIP_WINDOWS_TESTS),1)
+	@echo "bt-identity-test (Windows): skipped (SKIP_WINDOWS_TESTS=1)"
+else
+	$(MAKE) build/bt-identity-test.exe
+	@./build/bt-identity-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "bt-identity-test (Windows): no Windows interop, built only"; exit 0; fi; ./build/bt-identity-test.exe
+endif
+BT_AUTHORITY_SRC = bt_authority_test.cpp bt_authority.cpp bt_identity.cpp authority.cpp
+BT_AUTHORITY_MUTANTS = BT_AUTH_SIGHT BT_AUTH_IDLE BT_AUTH_GRAB BT_AUTH_GRAB_HEARD BT_AUTH_UNABLE BT_AUTH_VOLUME AUTHORITY_EPOCH_IGNORED AUTHORITY_TIE_HIGHEST AUTHORITY_NEVER_STALE AUTHORITY_NO_HYSTERESIS AUTHORITY_NO_HOLD AUTHORITY_NO_MINKEEP AUTHORITY_THREAT_NONE AUTHORITY_THREAT_SLOW_HOLD
+build/bt-authority-test: $(BT_AUTHORITY_SRC) bt_authority.h bt_identity.h authority.h | build
+	$(CXX) $(FLAGS) $(BT_AUTHORITY_SRC) -o $@
+build/bt-authority-test.exe: $(BT_AUTHORITY_SRC) bt_authority.h bt_identity.h authority.h | build
+	$(MINGW) $(WINFLAGS) $(BT_AUTHORITY_SRC) -o $@
+bt-authority-test: build/bt-authority-test
+	./build/bt-authority-test
+	python3 -B mutants.py --sources "$(BT_AUTHORITY_SRC)" --prefix build/mutant-bt-authority- $(BT_AUTHORITY_MUTANTS) && echo KILLED $(words $(BT_AUTHORITY_MUTANTS)) BT authority mutants
+ifeq ($(SKIP_WINDOWS_TESTS),1)
+	@echo "bt-authority-test (Windows): skipped (SKIP_WINDOWS_TESTS=1)"
+else
+	$(MAKE) build/bt-authority-test.exe
+	@./build/bt-authority-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "bt-authority-test (Windows): no Windows interop, built only"; exit 0; fi; ./build/bt-authority-test.exe
+endif
+BT_SNAPSHOT_SRC = bt_snapshot_test.cpp bt_snapshot.cpp bt_identity.cpp authority.cpp enemyhit.cpp enemyanim.cpp discovery.cpp
+BT_SNAPSHOT_MUTANTS = BT_SNAP_VALID BT_SNAP_DUP_KEYS BT_SNAP_AUTHORITY BT_SNAP_ORDER BT_SNAP_DELAY BT_SNAP_BUDGET BT_SNAP_PRIORITY BT_SNAP_LOSS BT_SNAP_KIND BT_SNAP_STALE BT_SNAP_HEADING BT_ACT_BUDGET BT_ACT_DUPLICATE
+build/bt-snapshot-test: $(BT_SNAPSHOT_SRC) bt_snapshot.h bt_identity.h authority.h enemyhit.h enemyanim.h discovery.h | build
+	$(CXX) $(FLAGS) $(BT_SNAPSHOT_SRC) -o $@
+build/bt-snapshot-test.exe: $(BT_SNAPSHOT_SRC) bt_snapshot.h bt_identity.h authority.h enemyhit.h enemyanim.h discovery.h | build
+	$(MINGW) $(WINFLAGS) $(BT_SNAPSHOT_SRC) -o $@ -lbcrypt
+bt-snapshot-test: build/bt-snapshot-test
+	./build/bt-snapshot-test
+	python3 -B mutants.py --sources "$(BT_SNAPSHOT_SRC)" --prefix build/mutant-bt-snapshot- $(BT_SNAPSHOT_MUTANTS) && echo KILLED $(words $(BT_SNAPSHOT_MUTANTS)) BT snapshot mutants
+ifeq ($(SKIP_WINDOWS_TESTS),1)
+	@echo "bt-snapshot-test (Windows): skipped (SKIP_WINDOWS_TESTS=1)"
+else
+	$(MAKE) build/bt-snapshot-test.exe
+	@./build/bt-snapshot-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "bt-snapshot-test (Windows): no Windows interop, built only"; exit 0; fi; ./build/bt-snapshot-test.exe
+endif
+.PHONY: bt-identity-test bt-authority-test bt-snapshot-test
+test: bt-identity-test bt-authority-test bt-snapshot-test
 # Per-AI local-player redirect (lpredirect.h): the table, frames, selector, stand-in fill and parser here; the real
 # stubs and thunks on fake game functions on Windows (WSL interop; skipped without it), one mutant per protection.
 LPREDIRECT_SRC = lpredirect_test.cpp lpredirect.cpp
