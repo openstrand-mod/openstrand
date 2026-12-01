@@ -1,0 +1,158 @@
+#pragma once
+// Hits on an enemy's copy, sent to the enemy's authority (docs/reference/features/jobs.md "Authority: the engaged Sam's
+// game owns a member"). A member is awake in one game (its authority) and asleep in every other. A player who hits the
+// asleep copy in his game is not hitting the enemy that thinks: the hit goes to the authority's game, which applies it to
+// the real enemy. The relay's ACT channel carries it: one opaque payload (at most PayloadMax bytes) per player every
+// 50 ms, broadcast to the players nearby, which may be lost, duplicated and reordered. So a hit is resent until the
+// authority acks it, applied once per (sender, seq), and the authority says each of its members' condition (up, or down
+// with the kind, and its life) back to the copies.
+//
+// One ACT payload carries all of it (enemyact): the enemy animation samples (enemyanim.h), hits, acks and conditions.
+// Wire, container version 1: [u8 0x41][sections]; a section is [u8 id][u16 length][bytes], ids 1 Anim (an enemyanim
+// payload), 2 Hits, 3 Acks, 4 Conditions; an unknown id is skipped, a known id twice is malformed. A payload whose first
+// byte is below 0x40 is a plain enemyanim payload (enemyanim::Version is 1..15): it decodes as an Anim section alone.
+//   Hits [u8 n 1..16] n x (u56 key | u16 seq | f32 life | f32 stamina | u8 kind | u8 condition | i16 direction | u8 flags |
+//   u32 age ms). Acks [u8 n 1..16] n x (u64 toPlayer | u56 key | u16 seq). Conditions [u8 n 1..32] n x (u56 key |
+//   u8 condition | u16 life permille | u16 stamina permille | u8 rev). Little endian.
+// Hits, acks and conditions are small and encoded first; the animation samples get the rest of the budget.
+//
+// Pure: no game, socket or clock (the caller passes ms).
+#include "enemies.h"
+#include "enemyanim.h"
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <map>
+#include <optional>
+#include <set>
+#include <vector>
+namespace mod::enemyhit {
+constexpr uint64_t KeyMax=enemyanim::KeyMax;
+constexpr size_t HitsMax=16,AcksMax=16,SaysMax=32,PendingMax=64,SeenMax=256;
+constexpr uint64_t ResendMs=150,ExpireMs=3000,MergeMs=100,ForgetMs=60000,AckKeepMs=1000,SayEveryMs=500,GraceMs=400,
+    SettleMs=800,HeardMaxAgeMs=3000;
+constexpr float LifeMax=100000;
+constexpr uint32_t AgeMax=60000;
+constexpr uint8_t FlagTied=1,FlagHeavy=2;   // tied (a strand), heavy blow
+struct Hit {
+    uint64_t key=0;          // the member (bare key, 1..KeyMax)
+    uint16_t seq=0;          // per sender, wraps; assigned by Sender::add
+    float life=0,stamina=0;  // points lost in the sender's game, 0..LifeMax
+    uint8_t kind=0;          // the damage type, opaque here
+    uint8_t condition=enemies::Up;   // what the sender's copy reached natively: Knocked, Fainted, Asleep, Dead or Up
+    int16_t direction=0;     // heading of the blow, radians x 32767 / pi (not -32768)
+    uint8_t flags=0;         // FlagTied, FlagHeavy
+    uint32_t ageMs=0;        // how long ago it landed (set by Sender::pending)
+    bool operator==(const Hit&) const;
+};
+struct Ack { uint64_t toPlayer=0,key=0;uint16_t seq=0; bool operator==(const Ack&) const; };
+// A member's condition as its authority says it: life and stamina in permille of the full amount, rev a counter (wraps).
+struct Say { uint64_t key=0;uint8_t condition=enemies::Up;uint16_t life=1000,stamina=1000;uint8_t rev=0; bool operator==(const Say&) const; };
+bool valid(const Hit&);   // the ranges above and the wire carries; seq is free
+bool valid(const Ack&);
+bool valid(const Say&);
+// What a hit is worth to the authority's threat table, 0.5..4: the life it took, more when heavy or tied.
+double points(const Hit&);
+}
+namespace mod::enemyact {
+using mod::enemyhit::Hit;using mod::enemyhit::Ack;using mod::enemyhit::Say;
+constexpr uint8_t Magic=0x41;   // 0x40 | container version 1
+constexpr uint8_t SectionAnim=1,SectionHits=2,SectionAcks=3,SectionConditions=4;
+struct Payload { std::vector<enemyanim::Sample> anim;std::vector<Hit> hits;std::vector<Ack> acks;std::vector<Say> says; };
+// The payload bytes within budget (at most enemyanim::PayloadMax): hits and acks whole (a list beyond its limit, an
+// invalid entry or a budget they do not fit is std::invalid_argument), then as many conditions as fit, then the animation
+// samples (whole ones, in order) in what is left. Empty when there is nothing to send. *saysSent: how many conditions fit.
+std::vector<uint8_t> encodeAct(const Payload&,size_t budget=enemyanim::PayloadMax,size_t* saysSent=nullptr);
+// The payload, or nullopt for anything malformed (truncated, trailing bytes, a section out of range or twice, an invalid
+// entry, an animation section that does not decode, a container version other than 1 at or above 0x40).
+std::optional<Payload> decodeAct(const uint8_t*,size_t);
+}
+namespace mod::enemyhit {
+struct SenderCounters { uint64_t added=0,merged=0,rejected=0,sent=0,acked=0,expired=0,dropped=0; };
+// The game that hit the copy: keeps each hit until the authority acks it.
+class Sender {
+public:
+    explicit Sender(uint16_t firstSeq=0):next_(firstSeq){}
+    // Queues a hit (its seq is assigned): the seq, or nullopt for an invalid hit. A hit on the same member with the same
+    // kind within MergeMs of an earlier one that was not sent yet is added to it (life, stamina, flags; the later
+    // condition and direction win) and has that one's seq. At most PendingMax are kept; the oldest is dropped.
+    std::optional<uint16_t> add(const Hit&,uint64_t now);
+    // The hits for the next payload, oldest first, at most HitsMax: those never sent and those last sent ResendMs ago; a
+    // hit older than ExpireMs is dropped first. Sets ageMs.
+    std::vector<Hit> pending(uint64_t now);
+    // The authority applied (key, seq): stops resending it. True when it was pending.
+    bool ack(uint64_t from,uint64_t key,uint16_t seq);
+    // Whether a hit on that member is still unacked (the caller does not let the authority's older word undo its copy).
+    // A hit on a member that became ours (a hand-over) is never sent: the caller feeds it to its own Receiver as if from
+    // itself (and its acks back to ack()), so the settle rule and heard() make it apply once.
+    bool inFlight(uint64_t key) const;
+    size_t size() const {return q_.size();}
+    const SenderCounters& counters() const {return c_;}
+private:
+    struct Entry { Hit hit;uint64_t addedAt=0,sentAt=0;bool sent=false; };
+    std::deque<Entry> q_;uint16_t next_;SenderCounters c_;
+};
+struct Applied { uint64_t from=0;Hit hit; };
+struct ReceiverCounters { uint64_t taken=0,applied=0,duplicates=0,notMine=0,settling=0,forgotten=0; };
+// The authority's side: each (sender, seq) is applied once, and acked until the sender stops.
+class Receiver {
+public:
+    // The hits to apply now, in order. A hit seen before (by take, or by heard) is not applied and is acked again. A hit on
+    // a member that is not ours is neither applied nor acked (the sender keeps resending, so a hand-over in between still
+    // delivers). A hit on a member we gained (gained()) less than SettleMs ago waits as well. Forgets a sender silent for
+    // ForgetMs.
+    std::vector<Applied> take(uint64_t from,const std::vector<Hit>&,const std::function<bool(uint64_t)>& isMine,uint64_t now);
+    // The acks for the next payload (at most AcksMax, newest first): each is repeated for AckKeepMs.
+    std::vector<Ack> acks(uint64_t now);
+    // Acks another game sent: those hits are applied there, so this game never applies them (it may become the authority).
+    void heard(const std::vector<Ack>&,uint64_t now);
+    // The member became ours by a hand-over: until SettleMs has passed its hits wait for the old authority's acks.
+    void gained(uint64_t key,uint64_t now);
+    size_t senders() const {return peers_.size();}
+    const ReceiverCounters& counters() const {return c_;}
+private:
+    struct Peer { std::deque<uint16_t> order;std::set<uint16_t> seen;uint64_t last=0; };
+    struct Owed { Ack ack;uint64_t at=0;bool sent=false; };
+    bool seen(const Peer&,uint16_t) const;
+    void remember(Peer&,uint16_t);
+    void owe(const Ack&,uint64_t now);
+    std::map<uint64_t,Peer> peers_;std::vector<Owed> owed_;std::map<uint64_t,uint64_t> gained_;ReceiverCounters c_;
+};
+// The authority's side of conditions: what to say about each of its members.
+class Speaker {
+public:
+    // The member's condition now; rev advances when it differs from the last set. life, stamina: permille (clamped).
+    void set(uint64_t key,uint8_t condition,uint16_t life,uint16_t stamina);
+    void forget(uint64_t key);
+    // The conditions to send: those changed since last said and those last said SayEveryMs ago (changed first, then the
+    // oldest said), at most max; marks them said.
+    std::vector<Say> due(uint64_t now,size_t max=SaysMax);
+private:
+    struct Entry { Say say;uint64_t saidAt=0;bool dirty=true; };
+    std::map<uint64_t,Entry> m_;
+};
+// What a puppet does about a heard condition.
+struct Action { enum Kind : uint8_t { None, Down, Up } kind=None;uint8_t down=enemies::Knocked; bool operator==(const Action&) const; };
+// What the puppet should do now (no grace): Down(kind) when it is up (or not dead and the authority says dead) and the
+// authority says down; Up when it is down, not dead, and the authority says up; never Up for a Dead, and no change of kind
+// between knocked, fainted and asleep.
+Action wanted(uint8_t local,uint8_t heard);
+struct Heard { uint64_t from=0;Say say;uint64_t at=0; };
+// The receiving side: the latest condition of each member from its current authority.
+class Conditions {
+public:
+    // from said these. A condition is kept only when from is the member's authority now (authorityOf(key)); from another
+    // authority than the kept one it replaces it; from the same, only when rev is newer (serial arithmetic) or equal (it
+    // refreshes the time).
+    void hear(uint64_t from,const std::vector<Say>&,const std::function<uint64_t(uint64_t)>& authorityOf,uint64_t now);
+    std::optional<Heard> latest(uint64_t key,uint64_t now) const;   // not older than HeardMaxAgeMs
+    // wanted() once the difference has lasted GraceMs (the puppet's own animation finishes); never Up while a hit of ours
+    // on the member is in flight (hitsInFlight).
+    Action decide(uint64_t key,uint8_t local,uint64_t now,bool hitsInFlight=false);
+    void forget(uint64_t key);
+private:
+    struct Entry { Heard h;uint64_t since=0;bool differs=false;uint8_t differsFor=0; };
+    std::map<uint64_t,Entry> m_;
+};
+}
