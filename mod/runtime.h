@@ -59,6 +59,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "enemies.h"
 #include "enemyhit.h"
 #include "muleengage.h"
+#include "mulehit.h"
 #include <set>
 #include "enemy_poses.h"
 #include "groundz.h"
@@ -770,7 +771,7 @@ struct Runtime final:ds::Transport {
     struct HitActor {uint64_t actor=0;bool puppet=false;};
     std::map<uint64_t,HitActor> hitActors;std::map<uint64_t,mod::enemyhit::Seen> hitSeen;std::map<uint64_t,bool> hitWasMine;
     std::map<uint64_t,uint64_t> hitDownAt;std::set<uint64_t> hitUpWarned;std::vector<mod::enemyhit::Applied> hitQueue;std::vector<mod::enemyhit::Ask> labHitQueue;
-    struct HitCounters {uint64_t said=0,heard=0,applied=0,acked=0,dropped=0,witnessed=0,downs=0,upsUnsupported=0,threatSaid=0,lab=0;} hitStat;
+    struct HitCounters {uint64_t said=0,heard=0,applied=0,acked=0,dropped=0,witnessed=0,downs=0,upsUnsupported=0,threatSaid=0,lab=0,replayed=0,replayFailed=0,nativeSaid=0,ignored=0;} hitStat;
     struct Vitals {float life=0,stamina=0,full=0,fullStamina=0;uint8_t cond=mod::enemies::Up;};
     std::optional<Vitals> readVitals(uint64_t actor);   // nullopt: not live, removed (state 5) or unreadable
     void tickEnemyHits(uint64_t now,std::vector<mod::enemyhit::Hit>& out);
@@ -778,6 +779,20 @@ struct Runtime final:ds::Transport {
     void applyHit(uint64_t from,const mod::enemyhit::Hit&,uint64_t actor,uint64_t now);
     void defeatCopy(uint64_t key,uint64_t actor,uint8_t kind,uint64_t now);
     void runLabHit(const mod::enemyhit::Ask&,uint64_t now);
+    // Native hits (mulehit.h, research/mule-hits.md): the game's own damage record captured on the puppets' copies (and, for the
+    // threat, on this game's awake copies) through the damage component's vtable wraps, sent as hits with the record, and replayed
+    // on the authority's awake copy. muleWatch tells the wraps which entities are whose (tickEnemyAnim, after the bindings);
+    // drainMuleHits turns what they copied into hits (tickEnemyHits); polling (detect) runs only when the wraps are not installed.
+    // muleLast: the last five records; hitNative: a member whose record was replayed now and the pools it had then (its condition
+    // is not said before the game's own update has run: 100 ms or a change).
+    bool muleTried=false;std::string muleWhy;std::deque<std::string> muleLast;
+    struct NativeAt {uint64_t at=0;float life=0,stamina=0;};
+    std::map<uint64_t,NativeAt> hitNative;
+    void muleWatch(const std::set<uint64_t>& mineKeys,const std::set<uint64_t>& puppetKeys);
+    void drainMuleHits(uint64_t now);
+    bool nativeReplay(uint64_t from,const mod::enemyhit::Hit&,uint64_t actor,const Vitals&,uint64_t now);
+    bool nativeSettled(uint64_t key,const Vitals&,uint64_t now);
+    void runMuleStats();
     void runAble(const mod::authority::Ask&);
     // A MULE that notices a Sam (muleengage.h; sync=authority): each awake member of this game is given the notice that makes
     // its AI fight the local porter when the sight rule says he is seen or heard, when he hits it, and at a hand-over when its

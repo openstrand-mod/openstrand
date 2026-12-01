@@ -424,6 +424,7 @@ namespace mod_runtime {
                 }
                 if(auto eh=mod::enemyhit::parse(text,mod::runStamp())){labHitQueue.push_back(*eh);note("ENEMYHIT lab hit queued for the next tick\n");}
                 if(auto me=mod::muleengage::parse(text,mod::runStamp())){labEngageQueue.push_back(*me);note("MULEENGAGE lab line queued for the next tick\n");}
+                if(!mod::runStamp().empty()&&text.rfind("mulehit stats ",0)==0&&text.find(mod::runStamp())!=std::string::npos)runMuleStats();
                 if(mod::mstate::parsePorter(text,mod::runStamp()))runPorterState();
                 if(auto a=mod::tarstructs::parse(text,mod::runStamp()))runStructState(*a);
                 if(auto k=mod::labreads::parseKill(text,mod::runStamp()))runKillGroup(*k);

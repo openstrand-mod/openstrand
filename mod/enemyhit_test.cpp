@@ -557,8 +557,60 @@ void planning(){
     h.life=0.1f;p=plan(3,50,h);CHECK(!p.defeat&&p.life>=Epsilon&&p.life<3);
     CHECK(permille(50,100)==500&&permille(0,100)==0&&permille(200,100)==1000&&permille(5,0)==1000&&permille(-1,100)==0);
 }
+Hit nativeHit(uint64_t key,uint16_t attack=0x117){
+    Hit h=hit(key,3,0);h.flags=FlagNative;Native& n=h.native;n.attackId=attack;n.joint=-1;n.reaction=1.5f;n.conscious=4.25f;
+    n.posCm[0]=-123456;n.posCm[1]=7;n.posCm[2]=2147483647;n.normal[0]=32767;n.normal[1]=-32767;n.normal[2]=0;n.impulse[0]=-1;n.impulse[1]=2;n.impulse[2]=3;
+    n.impulseMag=8.5f;n.attackFlag=0x8000000000000001ull;return h;}
+// Hits that carry the game's own record: wire form, byte budget, no merging, validation, and old hits unchanged.
+void native(){
+    static_assert(PlainHitBytes==26&&NativeBytes==48,"the wire sizes");
+    static_assert(1+HitsMax*PlainHitBytes<=HitsBytesMax&&1+6*(PlainHitBytes+NativeBytes)<=HitsBytesMax&&1+7*(PlainHitBytes+NativeBytes)>HitsBytesMax,"16 plain or 6 native hits fit");
+    Payload p;p.hits={nativeHit(11),hit(12,2),nativeHit(13,0x104)};p.hits[0].seq=9;p.hits[2].seq=65535;p.hits[2].native.joint=511;
+    auto b=enc(p);auto g=decodeAct(b.data(),b.size());CHECK(g&&g->hits==p.hits);
+    if(g)CHECK(g->hits[0].native.attackFlag==0x8000000000000001ull&&g->hits[0].native.posCm[2]==2147483647&&g->hits[0].native.impulse[0]==-1&&g->hits[1].flags==FlagHeavy);
+    CHECK(b.size()==1+3+1+2*(PlainHitBytes+NativeBytes)+PlainHitBytes);
+    // a plain hit's bytes are the old ones (no native part, whatever its Native holds)
+    Payload q;Hit plain=hit(5,1);plain.native.attackId=77;q.hits={plain};auto qb=enc(q);CHECK(qb.size()==1+3+1+PlainHitBytes);
+    auto qg=decodeAct(qb.data(),qb.size());CHECK(qg&&qg->hits.size()==1&&qg->hits[0].native.attackId==0&&qg->hits[0]==plain);
+    // truncated or padded native part
+    auto t=b;t.pop_back();CHECK(refused(t));t=b;t.push_back(0);CHECK(refused(t));
+    // the section as sent never goes beyond HitsBytesMax: 20 native hits come out 6 at a time, oldest first, all of them in the end
+    Sender s;for(int i=0;i<20;++i)s.add(nativeHit(100+uint64_t(i)),uint64_t(i));
+    auto first=s.pending(1000);CHECK(first.size()==6&&first[0].key==100&&first[5].key==105);
+    Payload r;r.hits=first;CHECK(!throws([&]{enc(r);}));
+    size_t total=first.size();for(int k=0;k<5&&total<20;++k){auto more=s.pending(1000+uint64_t(k));total+=more.size();Payload m;m.hits=more;CHECK(!throws([&]{enc(m);}));}
+    CHECK(total==20);
+    // mixed: 16 plain hits still go together; one native hit among them cuts the list by the bytes
+    Sender mix;for(int i=0;i<16;++i)mix.add(i==3?nativeHit(200+uint64_t(i)):hit(200+uint64_t(i),1,uint8_t(i)),uint64_t(i)*5);
+    auto all=mix.pending(200);size_t bytes=1;for(const auto& h:all)bytes+=wireBytes(h);CHECK(all.size()==15&&bytes==1+14*PlainHitBytes+PlainHitBytes+NativeBytes&&bytes<=HitsBytesMax);   // 465 bytes for all 16: two wait
+    {Sender big;for(int i=0;i<9;++i)big.add(i%2?hit(300+uint64_t(i),1,uint8_t(i)):nativeHit(300+uint64_t(i)),uint64_t(i)*5);
+     auto some=big.pending(200);size_t by=1;for(const auto& h:some)by+=wireBytes(h);CHECK(by<=HitsBytesMax&&!some.empty()&&some.size()<9&&some[0].key==300);}
+    Payload over;for(int i=0;i<7;++i)over.hits.push_back(nativeHit(1+uint64_t(i)));CHECK(throws([&]{enc(over);}));   // the caller's list beyond the byte limit
+    // never merged: two native hits within MergeMs stay two; a plain after a native stays its own
+    Sender m;auto a=m.add(nativeHit(5),1000);auto c=m.add(nativeHit(5),1010);auto d=m.add(hit(5,1,0),1020);auto e=m.add(hit(5,1,0),1030);
+    CHECK(a&&c&&d&&e&&*a!=*c&&*c!=*d&&*d==*e&&m.size()==3&&m.counters().merged==1);
+    // validation
+    Hit v=nativeHit(1);CHECK(valid(v));
+    v=nativeHit(1);v.native.reaction=std::numeric_limits<float>::quiet_NaN();CHECK(!valid(v));
+    v=nativeHit(1);v.native.conscious=-1;CHECK(!valid(v));v=nativeHit(1);v.native.conscious=LifeMax*2;CHECK(!valid(v));
+    v=nativeHit(1);v.native.impulseMag=-1;CHECK(!valid(v));v=nativeHit(1);v.native.impulseMag=std::numeric_limits<float>::infinity();CHECK(!valid(v));
+    v=nativeHit(1);v.native.joint=512;CHECK(!valid(v));v=nativeHit(1);v.native.joint=-2;CHECK(!valid(v));
+    v=nativeHit(1);v.native.normal[1]=INT16_MIN;CHECK(!valid(v));v=nativeHit(1);v.native.impulse[2]=INT16_MIN;CHECK(!valid(v));
+    v=nativeHit(1);v.flags=16;CHECK(!valid(v));
+    v=nativeHit(1);v.native.reaction=-3;CHECK(valid(v));   // a reaction may be negative
+    // a malformed native part is refused whole
+    {Payload w;w.hits={nativeHit(1)};auto wb=enc(w);size_t at=sectionAt(wb,SectionHits)+3+1+PlainHitBytes+4;
+     auto x=wb;x[at]=0xff;x[at+1]=0xff;x[at+2]=0xff;x[at+3]=0x7f;CHECK(refused(x));   // reaction NaN? (0x7fffffff)
+     x=wb;x[at+4]=0;x[at+5]=0;x[at+6]=0;x[at+7]=0xc0;CHECK(refused(x));}   // conscious: negative
+    // the lab line
+    auto la=parse("enemyhit tag 3 member 1 12.5 4 2 attack 117 run","run");CHECK(la&&la->attack==0x117&&la->condition==en::Up&&la->life==12.5f);
+    la=parse("enemyhit tag 3 member 1 0 0 0 knocked attack 11A run","run");CHECK(la&&la->attack==0x11a&&la->condition==en::Knocked);
+    CHECK(parse("enemyhit tag 3 member 1 1 1 0 run","run")->attack==-1);
+    CHECK(!parse("enemyhit tag 3 member 1 1 1 0 attack 0 run","run")&&!parse("enemyhit tag 3 member 1 1 1 0 attack 10000 run","run")&&!parse("enemyhit tag 3 member 1 1 1 0 attack zz run","run"));
+    CHECK(!parse("enemyhit tag 3 member 1 1 1 0 attack run","run")&&!parse("enemyhit tag 3 member 1 1 1 0 attack 117","run"));
+}
 int main(){
-    detecting();planning();threatOnly();able();parsing();
+    native();detecting();planning();threatOnly();able();parsing();
     container();legacy();unknownSections();poses();malformed();fuzz();budget();points_();sender();merging();receiver();handover();conditions();engagement();deciding();
     for(unsigned seed=1;seed<=24;++seed)simulate(seed,3000+uint64_t(seed)*173);
     if(failures){std::fprintf(stderr,"enemyhit test: %d failure(s)\n",failures);return 1;}
