@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-KEYS = ['jobs.cpp', '../mod/jobs.cpp', '../mod/route.cpp', '../world/identity.cpp', '../world/collection.cpp', '../vendor/monocypher/monocypher.c', '../vendor/monocypher/monocypher-ed25519.c']
+KEYS = ['advice.cpp', 'jobs.cpp', '../mod/jobs.cpp', '../mod/route.cpp', '../world/identity.cpp', '../world/collection.cpp', '../vendor/monocypher/monocypher.c', '../vendor/monocypher/monocypher-ed25519.c']
 
 sys.path.insert(0, str(ROOT.parent/'mod'))
 import mutants  # the shared side-by-side runner
@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
         if result.returncode != 1 or 'launcher oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name}: {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
-    for name in mutants.parallel(one, ['COLOURS_LAUNCHER', 'CONFIG_ROLE', 'CONFIG_PLAY', 'WORLD_GUEST_ADDRESS', 'WORLD_ONE_ACCOUNT', 'WORLD_BIND', 'WORLD_SOLO', 'WORLD_GUEST_DECIDES', 'LOBBY_WORLD_BIT', 'LOBBY_SECRET', 'GROUP_PEER', 'GROUP_PEERS', 'GROUP_NO_RELAY', 'GROUP_KEY', 'GROUP_ID', 'GROUP_ROUTE', 'GROUP_INVITE_KIND', 'OPENSTRAND_SCHEME', 'GROUP_SAME_PC', 'DIAG_GROUP_KEY',
+    for name in mutants.parallel(one, ['GROUP_NO_NAME', 'STRAND_PLAY_STYLE', 'COLOURS_LAUNCHER', 'CONFIG_ROLE', 'CONFIG_PLAY', 'WORLD_GUEST_ADDRESS', 'WORLD_ONE_ACCOUNT', 'WORLD_BIND', 'WORLD_SOLO', 'WORLD_GUEST_DECIDES', 'LOBBY_WORLD_BIT', 'LOBBY_SECRET', 'GROUP_PEER', 'GROUP_PEERS', 'GROUP_NO_RELAY', 'GROUP_KEY', 'GROUP_ID', 'GROUP_ROUTE', 'GROUP_INVITE_KIND', 'OPENSTRAND_SCHEME', 'GROUP_SAME_PC', 'DIAG_GROUP_KEY',
                                       'GROUP_POLICY', 'STRAND_ACCOUNT', 'STRAND_PARSE', 'STRAND_WRONG_KEY', 'STRAND_OLD_SERVER', 'STRAND_SEND_FAIL', 'STRAND_FRIENDS_READ', 'STRAND_DEFAULTS', 'STRAND_PER_SERVER', 'STRAND_SETTINGS_KEEP', 'BACKUP_LINKS', 'OUTPUT_LINKS',
                                       'MISSING_CONFIG_CLOSES', 'TICKET_TARGET', 'TICKET_EXPIRY', 'TICKET_NETWORK', 'TICKET_LATIN1',
                                       'KEYS_KEEP', 'STRAND_SERVER_WORLD', 'GROUP_NO_SERVER_WORLD', 'STRAND_SIGN', 'STRAND_NO_PASSES', 'GROUP_TICKET', 'GROUP_RELAY_TOKEN', 'DIAG_TICKET', 'GROUP_NOTICE_TOKEN', 'GROUP_NO_MAP', 'GROUP_NO_PINGS','GROUP_NO_HANDOVER','GROUP_NO_HANDOVER_KEY','GROUP_NO_LOST_CARGO_NOTICES','GROUP_NO_MATERIALS','GROUP_NO_SIGNS','GROUP_NO_RESCUE','GROUP_NO_SIGNALS','GROUP_NO_SHOUT','GROUP_FEATURES_ALWAYS', 'GROUP_NO_ORDERS', 'GROUP_NO_COLOURS', 'GROUP_NO_TOGETHER', 'GROUP_NO_CARGO', 'GROUP_NO_ENEMIES', 'GROUP_NO_ROADS', 'GROUP_NO_VEHICLES', 'GROUP_PAIRS', 'GROUP_NO_GEAR', 'GROUP_NO_HELP', 'GROUP_NO_CHAT', 'GROUP_QUICK_CHAT_ALWAYS', 'GROUP_NO_QUICK_CHAT', 'GROUP_NO_TRAVEL', 'GROUP_NO_STATS', 'GROUP_BUILD_RECEIVED', 'GROUP_BUILD_SETTING', 'GROUP_NO_BUILD_SOCIAL', 'GROUP_OFFER_STRAND', 'GROUP_TEST_OWN', 'STRAND_TEST_MODE', 'STRAND_NOTICE_FATAL', 'DIAG_NOTICE_TOKEN', 'STRAND_FREE_BUILD', 'STRAND_VOICE', 

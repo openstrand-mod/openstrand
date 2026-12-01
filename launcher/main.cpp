@@ -1307,6 +1307,7 @@ void playthroughsView(){
         refresh(keep);});
     afterSavesChanged();
 }
+const char* startedWords(){return options.direct?"the test copy was started directly":"Steam launch requested";}   // a lab copy (--dev-direct) never goes through Steam
 void startGroup(){
     requireStart();
     Session s=chosenSession();s.group=Group::Host;s.secret=groupKey();s.ownerKey=world::identity::hex(keys.pub);options.game=gameFolder;
@@ -1314,7 +1315,7 @@ void startGroup(){
     jobLaunched(s);
     strandSession=s;haveStrand=true;startVoiceForGroup(strandSession);startPortMapping(s);
     if(!options.prepareOnly)beginSharing();
-    net->status=options.prepareOnly?"Configuration prepared; no game started.":hostSet.story==pf::Story::Shared?"Group server started on this PC; Steam launch requested. Friends join with the invite at any time and start from your save the first time.":"Group server started on this PC; Steam launch requested using separate co-op saves. Friends can join with the invite at any time.";
+    net->status=options.prepareOnly?std::string("Configuration prepared; no game started."):hostSet.story==pf::Story::Shared?"Group server started on this PC; "+std::string(startedWords())+". Friends join with the invite at any time and start from your save the first time.":"Group server started on this PC; "+std::string(startedWords())+" using separate co-op saves. Friends can join with the invite at any time.";
     if(!options.prepareOnly)net->status+=styleNote;
 }
 void joinSession(Session s){
@@ -1327,7 +1328,7 @@ void joinSession(Session s){
     jobLaunched(s);
     startVoiceForGroup(strandSession);
     {auto words=launcher::advice::ruleWords(rules.value("play_style"));if(!words.empty())saveNote+=(saveNote.empty()?"":" ")+std::string("The host's play style applies: ")+words+".";}
-    net->status=(options.prepareOnly?"Configuration prepared; no game started.":"Joining the group's server at "+s.server+". Steam launch requested using separate co-op saves.")+(saveNote.empty()?"":" "+saveNote)+(finishNote.empty()?"":" "+finishNote);
+    net->status=(options.prepareOnly?std::string("Configuration prepared; no game started."):std::string("Joining the group's server at ")+s.server+"; "+startedWords()+" using separate co-op saves.")+(saveNote.empty()?"":" "+saveNote)+(finishNote.empty()?"":" "+finishNote);
 }
 void joinGroup(const ci_invite& invite){joinSession(groupJoin(invite,groupRoute(invite,probeServers(invite)),chosenSession()));}
 // ---- Public servers (publiclist.h): the list is read and every server pinged by one background job; the player joins one

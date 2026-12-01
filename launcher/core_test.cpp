@@ -192,10 +192,12 @@ int main(int argc,char** argv) {
         check(hc.onlineServer=="http://127.0.0.1:49103/w305419896/auth/ds","the host's game signs in on loopback, as its own account");
         check(hc.partner=="off"&&!hc.shareOrders&&!hc.shareEnemies&&!hc.shareRoads&&!hc.shareSavedStructures&&hc.shareEnvironment=="off"&&!hc.notices,"nothing of the two-player session in group play");
         auto a=launcher::worldArguments(h,"D");
-        check(a==std::vector<std::string>{"--port","49103","--bind","0.0.0.0","--prefix","w305419896","--data","D","--idle-exit","21600","--policy","friends","--relay-port","49103","--relay-key","w305419896"},"group server command line: shared world, rules and relay");
+        check(a==std::vector<std::string>{"--port","49103","--bind","0.0.0.0","--prefix","w305419896","--data","D","--idle-exit","21600","--policy","friends","--relay-port","49103","--relay-key","w305419896","--default-name",h.name},"group server command line: shared world, rules and relay");
         {auto pub=h;pub.policy="public";auto b=launcher::worldArguments(pub,"D");check(b[10]=="--policy"&&b[11]=="public","the host's choice of rules for a new world");
          auto other=h;other.policy="club";rejects([&]{launcher::worldArguments(other,"D");});}
-        check(a.back()==hc.relayKey&&hc.onlineServer.find("/"+a[5]+"/")!=std::string::npos,"one key for the server and the games");
+        check(launcher::worldName("Anna")=="Anna"&&launcher::worldName("A very long name indeed")=="A very long"&&launcher::worldName("  Bo ")=="Bo"&&launcher::worldName("").empty()&&launcher::worldName("a\nb").empty()&&launcher::worldName("\xff").empty()
+              &&launcher::worldName("\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84").size()==16,"a player's name as a server's name");
+        check(a[a.size()-3]==hc.relayKey&&hc.onlineServer.find("/"+a[5]+"/")!=std::string::npos,"one key for the server and the games");
         check(launcher::networkPeers(h)=="127.0.0.1"&&launcher::networkPeers(s)=="100.90.1.2","the proxy lists the server in group play, the partner otherwise");
         std::vector<ci_route> routes{{CI_LAN,{192,168,1,20}},{CI_VPN,{100,70,1,2}}};
         auto code=launcher::groupInvite(h.secret,launcher::worldPort(h),routes);
@@ -308,6 +310,14 @@ int main(int argc,char** argv) {
             st::usePolicy(g,voiceOn);check(g.serverVoice&&voiceOn.text().find("30 m")!=std::string::npos,"voice on: launcher knows and join screen says so");
             auto voiceOff=st::parsePolicy(doc.substr(0,doc.size()-2)+R"(,{"key":"voice","value":"off","preset":"off","text":"Proximity voice chat is off on this server."}]})");
             st::usePolicy(g,voiceOff);check(!g.serverVoice,"voice off: not");}
+        {   // the host's play style: a joiner's game follows it, the host's own game never does, and nothing is said about it twice
+            st::Policy style;style.settings.push_back({"play_style","together+group_bosses=1","players","Play style: the host's."});
+            launcher::Session guest;guest.group=launcher::Group::Join;guest.quickChat=true;st::usePolicy(guest,style);
+            check(guest.choices.storyCases&&guest.choices.storyFinish=="together"&&guest.choices.storyEarly=="all"&&guest.choices.storyBosses&&guest.quickChat,"a joiner plays the host's style and keeps quick chat");
+            launcher::Session host;host.group=launcher::Group::Host;st::usePolicy(host,style);
+            check(!host.choices.storyCases&&host.choices.storyFinish=="each"&&!host.choices.storyBosses,"the host's own game uses the host's choices");
+            st::Policy none;none.settings.push_back({"play_style","players","players","Play style: each player's own."});launcher::Session own;own.group=launcher::Group::Join;own.choices.storyBosses=true;st::usePolicy(own,none);
+            check(own.choices.storyBosses&&!own.choices.storyCases,"each player's own: nothing changes");}
         auto edit=[&](const std::string& from,const std::string& to){auto x=doc;auto at=x.find(from);check(at!=std::string::npos,"fixture");return x.replace(at,from.size(),to);};
         for(auto wrong:{edit("\"format\":1","\"format\":2"),edit("a1b2c3d4e5f6a7b8","a1b2]\\nx=y"),edit("a1b2c3d4e5f6a7b8","ab"),edit("\"preset\":\"public\"","\"preset\":\"club\""),
                         edit("\"key\":\"offer_builds\"","\"key\":\"offer_new\""),edit("Open to anyone.","Open\\u0007"),edit("\"value\":\"ask\"","\"value\":\"maybe\""),

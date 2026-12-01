@@ -162,7 +162,11 @@ static void rules_and_plans() {
     pf::Looked failed;failed.why="timed out";plan=pf::planJoin(open,pt::Start::HostAlways,false,none_,"",failed);
     CHECK(plan.act==pf::Plan::Mine&&!plan.serverStory&&plan.note.find("timed out")!=std::string::npos&&plan.note.find("own save")!=std::string::npos);
     // already taken once: mine, in the server's playthrough
-    plan=pf::planJoin(open,pt::Start::HostFirst,true,mine,"aa-1",host);CHECK(plan.act==pf::Plan::Mine&&plan.serverStory);
+    plan=pf::planJoin(open,pt::Start::HostFirst,true,mine,"aa-1",host);CHECK(plan.act==pf::Plan::Mine&&plan.serverStory&&plan.note.empty());
+    // the same, and the host is further ahead by now: mine, and the player is told
+    {pt::Summary behind;behind.known=true;behind.playSeconds=9*3600;plan=pf::planJoin(open,pt::Start::HostFirst,true,behind,"aa-1",host);
+     CHECK(plan.act==pf::Plan::Mine&&plan.note.find("further ahead than you")!=std::string::npos&&plan.note.find("10:00:00")!=std::string::npos&&plan.note.find("Playthroughs")!=std::string::npos&&!banned(plan.note));
+     CHECK(pf::planJoin(open,pt::Start::Mine,true,behind,"aa-1",host).note.empty());}
     // mine is further ahead: the player is shown both
     plan=pf::planJoin(open,pt::Start::HostFirst,true,mine,"",host);CHECK(plan.act==pf::Plan::Warn&&plan.serverStory);
     auto text=pf::askText(plan,"Server 3fa9c2");CHECK(text.find("Server 3fa9c2")!=std::string::npos&&text.find("20:00:00")!=std::string::npos&&text.find("10:00:00")!=std::string::npos&&text.find("Undo last host save")!=std::string::npos&&!banned(text));

@@ -93,6 +93,19 @@ std::string worldAddress(const Session& s){
 #endif
     return "http://"+at+":"+std::to_string(worldPort(s))+"/"+worldPrefix(s)+who+"/auth/ds";
 }
+std::string worldName(const std::string& player){
+    std::string out;size_t n=0;
+    for(size_t i=0;i<player.size();++n){
+        unsigned char c=static_cast<unsigned char>(player[i]);size_t len=c<0x80?1:c>=0xc2&&c<0xe0?2:c>=0xe0&&c<0xf0?3:c>=0xf0&&c<0xf5?4:0;
+        if(!len||i+len>player.size()||c<32||c==127)return {};
+        for(size_t k=1;k<len;++k)if((static_cast<unsigned char>(player[i+k])>>6)!=2)return {};
+        if(n>=12||out.size()+len>16)break;
+        out+=player.substr(i,len);i+=len;
+    }
+    while(!out.empty()&&out.front()==' ')out.erase(0,1);
+    while(!out.empty()&&out.back()==' ')out.pop_back();
+    return out;
+}
 std::vector<std::string> worldArguments(const Session& s,const std::string& dataFile){
     if(s.group==Group::Host){
         // The group's server: the shared world and the relay on one port number (TCP and UDP), one key for both, on
@@ -105,6 +118,10 @@ std::vector<std::string> worldArguments(const Session& s,const std::string& data
 #endif
 #ifndef MUTANT_GROUP_NO_RELAY
         for(auto more:{std::string("--relay-port"),std::to_string(worldPort(s)),std::string("--relay-key"),worldPrefix(s)})a.push_back(more);
+#endif
+        // A server without a name is named after its host, so that a friend's playthrough of it is not called by its id.
+#ifndef MUTANT_GROUP_NO_NAME
+        if(auto name=worldName(s.name);!name.empty())for(auto more:{std::string("--default-name"),name})a.push_back(more);
 #endif
         // The host's key is the owner's: his signed calls are the owner's actions on the running server.
         if(!s.ownerKey.empty())for(auto more:{std::string("--owner"),s.ownerKey})a.push_back(more);

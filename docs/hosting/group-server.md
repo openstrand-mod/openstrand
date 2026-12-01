@@ -108,6 +108,7 @@ openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix S
 | `--trace FILE` | none | Write every HTTP call and body, for debugging; see below. |
 | `--owner KEY` | none | Owner's Ed25519 public key (64 hex digits); see below. |
 | `--name TEXT` | none | Display name shown on linked servers (`Name · Home`); see below. |
+| `--default-name TEXT` | none | The name of a world that has none (the launcher gives its host's name); an invalid one is ignored. |
 | `--max-log-mb N` | `200` | Startup pruning budget for session logs (5–2000 MB). |
 | `--test-fast-timers` | off | Test only; refused in `COOP_RELEASE` builds; see below. |
 

@@ -128,6 +128,7 @@ inline constexpr unsigned MinHostPort=1024,MaxHostPort=65435,ServerPortOffset=10
 unsigned relayPort(const Session&);   // the relay's UDP port: the server's own port, unless the public list says another
 std::string worldPrefix(const Session&);
 std::string worldAddress(const Session&);
+std::string worldName(const std::string& playerName);   // the player's name as the display name of a server without one: at most 12 characters and 16 bytes of UTF-8, "" when it cannot be one
 std::vector<std::string> worldArguments(const Session&,const std::string& dataFile);
 // The session's shared-world choice is the host's: a guest takes it from the host's lobby packets, whatever its own
 // setting says.

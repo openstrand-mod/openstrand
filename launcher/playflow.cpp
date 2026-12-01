@@ -193,6 +193,10 @@ Plan planJoin(const Rules& r,pt::Start own,bool hasOwn,const pt::Summary& mine,c
 #else
     p.serverStory=offer.present;
 #endif
+#ifndef MUTANT_PLAYFLOW_AHEAD
+    if(p.act==Plan::Mine&&p.start==pt::Start::HostFirst&&hasOwn&&offer.present&&p.decision.ahead==pt::Ahead::HostAhead)
+        p.note="The host is further ahead than you (play time "+playTime(shownSeconds(offer.host))+"). You keep your own save; to take the host's, change When you join its server in Playthroughs.";
+#endif
     if(p.act==Plan::Take&&p.decision.report)p.note="The host's save replaces your own, which was further ahead. Your own save is kept in the history.";
     return p;
 }

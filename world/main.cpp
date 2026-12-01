@@ -496,7 +496,7 @@ int main(int argc,char** argv){
     bool fastTimers=world::defaultFastTimers(),timeoutGiven=false,intervalGiven=false,flushGiven=false;
     std::vector<world::LinkConfig> links;std::vector<bool> linkEveryGiven;
     struct Presence {std::string on,relay,signals,fights;long budget=250000,players=64;};std::vector<Presence> presence;   // per link: --link-presence and its options
-    std::string policyPreset,owner,name;bool naming=false;std::vector<std::string> policySets;
+    std::string policyPreset,owner,name,defaultName;bool naming=false;std::vector<std::string> policySets;
     std::string directoryUrl,directoryKey,directoryAddress,directoryRegion,directoryVersion,regionGroup;long regionLinks=8,regionEvery=30;
     world::GateConfig gateConfig;bool limits=true;
     auto link=[&](const std::string& option)->world::LinkConfig&{if(links.empty()){std::cerr<<option<<" comes after --link NAME\n";std::exit(2);}return links.back();};
@@ -555,8 +555,9 @@ int main(int argc,char** argv){
         else if(a=="--request-seconds")requestSeconds=int(std::min(std::max(std::atol(next().c_str()),1L),300L));
         else if(a=="--limit-loopback")gateConfig.loopback=true;else if(a=="--no-ip-limits")limits=false;
         else if(a=="--owner"){owner=world::identity::AccountPrefix+next();if(!world::identity::accountIsKey(owner)){std::cerr<<"--owner: the owner's public key, 64 hex digits\n";return 2;}}
+        else if(a=="--default-name"){defaultName=next();if(!world::serverNameText(defaultName))defaultName.clear();}
         else if(a=="--name"){name=next();naming=true;if(!world::serverNameText(name)){std::cerr<<"--name: 1 to "<<world::MaxHomeChars<<" characters (at most "<<world::MaxHomeBytes<<" bytes of UTF-8), no control characters, no space at either end\n";return 2;}}
-        else{std::cerr<<"usage: openstrand-server --port N [--bind ADDRESS] [--data FILE] [--prefix SECRET] [--log FILE] [--trace FILE] [--idle-exit SECONDS] [--owner KEY] [--name TEXT]\n"
+        else{std::cerr<<"usage: openstrand-server --port N [--bind ADDRESS] [--data FILE] [--prefix SECRET] [--log FILE] [--trace FILE] [--idle-exit SECONDS] [--owner KEY] [--name TEXT] [--default-name TEXT]\n"
                         "                  [--policy friends|solo|public] [--policy-set KEY=VALUE]...\n"
                         "                  [--directory-url http://IPv4:PORT --directory-key FILE --directory-address IPv4 --directory-region TEXT --directory-version VERSION\n"
                         "                   [--region-group SECRET [--region-links N] [--region-every SECONDS]]]\n"
@@ -619,6 +620,7 @@ int main(int argc,char** argv){
     if(!owner.empty()&&owner!=w.owner()){w.setOwner(owner);save(w);}
     // This world's display name, saved with it (README, "Builder names").
     if(naming&&name!=w.name()){w.setName(name);save(w);}
+    else if(!naming&&!defaultName.empty()&&w.name().empty()){w.setName(defaultName);save(w);}   // the launcher's: never over a name the owner gave
     directory::Endpoint directoryEndpoint;json::Value directoryListing=json::Value::object();
     const bool directoryOptions=!directoryUrl.empty()||!directoryKey.empty()||!directoryAddress.empty()||!directoryRegion.empty()||!directoryVersion.empty();
     if(directoryOptions){

@@ -31,6 +31,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-group-') as d:
     # the way a friends server signs in, by the names and Steam ids the launcher writes for it.
     p=subprocess.Popen([world,*args,'--policy-set','identity=none'],stdout=subprocess.PIPE,text=True)
     try:
+        named=p.stdout.readline();check(named.startswith('server name Host'),'a server without a name is named after its host: '+named)
         first,second=p.stdout.readline(),p.stdout.readline()
         check('listening on 0.0.0.0:%d'%port in first and 'relay on 0.0.0.0:%d'%port in second,'server and relay listen on the port the launcher names: '+first+second)
         p.stdout.readline();check(p.stdout.readline().startswith('policy public:'),'a new world has the rules the host chose')

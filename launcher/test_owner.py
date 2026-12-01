@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-owner-') as d:
     args=[l for l in run('--keyed-host',str(49000+slot),secret,os.path.join(d,'world.json'),hostKey)['arg']]
     p=subprocess.Popen([world,*args],stdout=subprocess.PIPE,text=True)
     try:
-        lines=[p.stdout.readline() for _ in range(5)]
+        lines=[p.stdout.readline() for _ in range(6)]
         check(any('owner key '+one(host,'pub')[:16] in l for l in lines),'the server knows its owner: %r'%lines)
         c=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
         def call(method,path,body=None,headers={}):

@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-identity-') as d:
     check(args[args.index('--owner')+1]==one(host,'pub') and args[args.index('--policy')+1]=='public','the host\'s server: public rules, the host\'s key as the owner\'s')
     p=subprocess.Popen([world,*args],stdout=subprocess.PIPE,text=True)
     try:
-        lines=[p.stdout.readline() for _ in range(5)]
+        lines=[p.stdout.readline() for _ in range(6)]
         check(any('identity keys' in l for l in lines) and any('owner key '+one(host,'pub')[:16] in l for l in lines),'the server takes keys and knows its owner: %r'%lines)
         # The host's game and a joiner's (on this PC: never a name in the address).
         h=run('--keyed-host-config',str(49000+slot),secret,os.path.join(d,'world.json'),hostKey)
