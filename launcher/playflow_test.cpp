@@ -45,10 +45,14 @@ static bool banned(const std::string& s){   // the words STYLE.md keeps out of p
 // ---- the host settings and their migration ----
 static void settings() {
     using pf::Mode;using pf::Story;
-    auto h=pf::hostSettings("");CHECK(h.mode==Mode::Group&&h.story==Story::Own);                        // a fresh install: the group server
+    auto h=pf::hostSettings("");CHECK(h.mode==Mode::Group&&h.story==Story::Shared);                        // a fresh install: the group server
     CHECK(pf::hostSettings("[launcher]\nname=Anna\nchoice=0\n").mode==Mode::Group);                    // no key at all
     CHECK(pf::hostSettings("[launcher]\ngroup=0\n").mode==Mode::Group);                                 // every earlier launcher wrote group=0: it says nothing about a choice
     CHECK(pf::hostSettings("[launcher]\ngroup=1\n").mode==Mode::Group);
+    // the shared story is the default of a launcher that was never started; one that was used keeps each our own
+    CHECK(pf::hostSettings("[launcher]\nplayer_id=12\ngroup=1\n").story==Story::Own&&pf::hostSettings("[launcher]\nplayer_id=12\nhost_story=shared\n").story==Story::Shared&&pf::hostSettings("[launcher]\nhost_story=own\n").story==Story::Own);
+    // the play time shown is the newest save's own, not the most of all the saves
+    {launcher::playthroughs::Summary s;s.known=true;s.title="Order In Progress - 02:55:57";s.place="A place";s.playSeconds=11177;auto t=pf::saveLines(s,0);CHECK(t.find("3:06")==std::string::npos&&t.find("2:55")!=std::string::npos);}
     CHECK(pf::hostSettings("[launcher]\ngroup=0\nlegacy_lobby=0\n").mode==Mode::Group);
     CHECK(pf::hostSettings("[launcher]\ngroup=1\nlegacy_lobby=1\n").mode==Mode::Legacy);                 // the legacy radio is the only way to the lobby
     CHECK(pf::hostSettings("[launcher]\nlegacy_lobby=maybe\ngroup=0\n").mode==Mode::Group);

@@ -145,7 +145,7 @@ Structures brought in across an OpenStrand link from another server are not list
    player) or **Public** (members' builds only, owner review, 200-object limit per player, withdrawn objects stay as
    remnants, player keys). **Host a game** runs a group server unless **Two players, direct (legacy)** is ticked.
 2. In **Play**, choose **Host a game** and answer one question:
-   - **Shared story:** everyone plays the same story. Your newest save is kept on the server, and a friend who joins
+   - **Shared story** (the default in a new launcher): everyone plays the same story. Your newest save is kept on the server, and a friend who joins
      starts from it the first time and then continues their own.
    - **Each our own story:** everyone plays their own story with their own saves.
 

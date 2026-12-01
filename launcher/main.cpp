@@ -2074,7 +2074,7 @@ void primary(){
             requestedSecret=(kind==CR_INVITE||kind==CR_LINK)?r.invite.secret:0;
             joinAfterScan=true;joinScanStarted=false;joinQuery=paste;
             if(!net->scanning){net->scan(false,false,port,paste);joinScanStarted=true;}
-            net->status="Checking the invite routes...";
+            net->status=net->CheckingRoutes;
         }else {requestedSecret=0;beginJoin();}
     }
     render();

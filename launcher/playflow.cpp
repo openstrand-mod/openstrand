@@ -1,4 +1,5 @@
 #include "playflow.h"
+#include "advice.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -14,8 +15,11 @@ void civil(int64_t z,int& y,int& m,int& d){
     auto doy=doe-(365*yoe+yoe/4-yoe/100);auto mp=(5*doy+2)/153;
     d=int(doy-(153*mp+2)/5+1);m=int(mp<10?mp+3:mp-9);y=int(yy+(m<=2));
 }
+// The play time of the newest save, as its title says it. `playSeconds` is the most of all the saves there (who is further ahead)
+// and would not match the title and place shown beside it.
+int64_t shownSeconds(const pt::Summary& s){auto t=pt::playSecondsOfTitle(s.title);return t>=0?t:s.playSeconds;}
 std::string placeAndTime(const pt::Summary& s){
-    std::string out=s.place;auto t=playTime(s.playSeconds);
+    std::string out=s.place;auto t=playTime(shownSeconds(s));
     if(!t.empty())out+=(out.empty()?"":", ")+t;
     return out;
 }
@@ -33,6 +37,9 @@ HostSettings hostSettings(const std::string& ini) {
     if(strand::iniGet(ini,"launcher","legacy_lobby").empty())h.mode=Mode::Legacy;
 #endif
     if(auto st=storyFrom(strand::iniGet(ini,"launcher","host_story")))h.story=*st;
+#ifndef MUTANT_PLAYFLOW_SHARED
+    else if(strand::iniGet(ini,"launcher","host_story").empty()&&advice::fresh(ini))h.story=Story::Shared;   // a launcher that was never started; one that was used keeps what it did
+#endif
     return h;
 }
 std::string hostNotice(const std::string& ini) {
@@ -113,7 +120,7 @@ std::string saveLines(const pt::Summary& s,int64_t offset) {
     if(!s.title.empty())out+=s.title+"\n";
     if(!s.place.empty())out+=s.place+"\n";
     std::string when;
-    if(s.playSeconds>=0)when="Play time "+playTime(s.playSeconds);
+    if(shownSeconds(s)>=0)when="Play time "+playTime(shownSeconds(s));
     if(s.savedAt>0)when+=(when.empty()?"Saved ":", saved ")+dateText(s.savedAt,offset);
     if(!when.empty())out+=when+"\n";
     if(!out.empty())out.pop_back();

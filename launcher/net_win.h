@@ -82,7 +82,9 @@ public:
     bool hosting=false,lobby=false,joined=false,ready=false,peerReady=false,launch=false,inviteOnly=false,scanning=false;
     Session session;
     uint32_t nonce=0;
-    std::string status="Choose Host, Join or Play solo.";
+    static constexpr const char* NothingYet="Choose Host, Join or Play solo.";
+    static constexpr const char* CheckingRoutes="Checking the invite routes...";
+    std::string status=NothingYet,scanText;
     cd_list hosts{};
     cd_recents recents{};
     std::string joinedName;
@@ -159,7 +161,10 @@ public:
     }
     bool collectScan() {
         if(!scanning||!scanDone)return false;
-        WaitForSingleObject(scanner,INFINITE);CloseHandle(scanner);scanner=nullptr;hosts=scanned.hosts;status=scanned.status;scanning=false;return true;
+        WaitForSingleObject(scanner,INFINITE);CloseHandle(scanner);scanner=nullptr;hosts=scanned.hosts;scanning=false;
+        // What the scan says never takes the place of something else the player has to read (why a join did not happen).
+        if(status.empty()||status==NothingYet||status==CheckingRoutes||status==scanText)status=scanned.status;
+        scanText=scanned.status;return true;
     }
     void joinHost(const cd_row& row,Session s,uint32_t secret) {
         if(row.mismatch||row.players>=row.limit||row.state!=CD_IN_LOBBY)throw std::runtime_error("This host cannot be joined. Choose an open lobby with the same version.");

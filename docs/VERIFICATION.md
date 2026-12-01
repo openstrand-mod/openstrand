@@ -606,6 +606,16 @@ start with a second account; other orders; a controller; a real network; the cap
 day on 4c47b781: `ask` and `all` passed with two and with three games (order 1); the asker's line shows as a caption in the terminal,
 dimmed by the menu (picture), and everyone finished.
 
+**2026-12-01, the launcher's shared story and play style, two PCs with two Steam accounts (86fca065).** Both launcher windows, the host's
+game started by its launcher (a test copy), the server on loopback and reached through a private tunnel. The host's newest save reached
+the group server; the joiner's launcher showed the style line on the rules screen, took the save for the other account and kept the 17
+earlier saves in their own playthrough, unchanged. That save loaded in the joiner's game: all 722 mission rows equal the host's own load
+of it (order 5 finished, order 6 available). A second join kept the joiner's own save. With `story_start=host_first` a newer host save
+replaced nothing; with `host_always` it was taken, the old saves went to the history and Undo put both back unchanged. `play_style`
+reached the server and the joiner's game configuration (`together`, `all`, `all`), the joiner's saved choices stayed, and turning it off
+took it back. Unknown: the Steam start and the installed build, LAN, VPN or internet routes, the host's save after real play, both players
+in the world with a style, and which save the game's Continue picks when there are several.
+
 **2026-12-01, live hand-in gate (lab verbs only, one real game, order 1, commit fcec67a1).** At the delivery page the reader gave
 the order, the choice and the four included units exactly as the page showed. A held-back confirm (keyboard, mouse, and one
 6 s hold, which gave one verdict) returned to the terminal's menu with the order under way, four cases carried and no row
