@@ -5138,6 +5138,14 @@ return nullptr;
 
 **Inferred — synchronization:** perform lookup and selection within the existing game-thread callback while the relevant resource set is alive. Recheck the global/table header after guarded copying and abandon an inconsistent result. This reduces races but does not establish an atomic snapshot or arbitrary-thread safety; the engine’s precise permitted phase remains **unknown**.
 
+**Established live (2026-12-01):** a carried record's own identifier (`+0xc8`) is **not** a lookup key for an order's
+cargo or for what a terminal hands out: it is the case's own name hash (creation record `+0x64`, "Order cargo"). Four
+ladders on one porter had `+0xc8` 1768727998, 2050774602, 139973961 and 787886753, none in the table, and one list item
+(`+0x28`) whose NameCode (`+0x34`) 1458972140 is; a story order's S case the same (453453501, NameCode 860423252). Looked
+up by `+0xc8` each was drawn as the plain medium case. The sender names a case by its list item's NameCode (`+0xc8` only
+when the list item cannot be read); every mesh then had the owner's model, appearance, place and rotation (read from both
+processes; S, ladder and climbing anchor on the back, shoulders and hips; M and equipment on the Episode 3 save).
+
 ### Select the carried model and its variant
 
 **Established:** carried realization `0x2c488c0` obtains its variant from **record `+0x204`, bit 5**, calls **`0x2c5acc0(manager,item,variant)`**, then passes the returned wrapper’s **`+0x30` loaded object** to the mesh factory:

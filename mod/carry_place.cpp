@@ -76,7 +76,7 @@ bool collect(const discovery::Sampler& s,uint64_t carrier,const std::vector<uint
                 std::memcpy(&holder,at(RecordHolder),8);std::memcpy(&p.item,at(RecordHash),4);std::memcpy(&flags,at(RecordFlags),4);std::memcpy(&mesh,at(0x148),8);
                 const uint8_t* raw=block;
                 if(!((holder==slot&&slotCarrier==carrier)||holder==carrier)||!mesh)continue;   // not this carrier's, or not drawn
-                if(!p.item){uint64_t item=0;uint32_t id=0;if(load(s,r+RecordItem,item)&&item&&load(s,item+ItemId,id))p.item=id;}
+                p.item=itemName(s,r,p.item);
                 Transform w;std::memcpy(w.position.data(),raw,24);std::memcpy(w.rotation.data(),raw+24,36);
                 bool sane=true;for(auto c:w.position)sane=sane&&std::isfinite(c);for(auto c:w.rotation)sane=sane&&std::isfinite(c)&&std::fabs(c)<=1.01f;
                 if(!sane)continue;

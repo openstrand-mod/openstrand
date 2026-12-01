@@ -41,6 +41,9 @@ struct DoubleApi {
     // Optional, for a body the mod made: its own parts (OwnParts, below). false: hidden and asleep, called on every
     // tick the body is parked or hidden; true: put back when the body is shown.
     std::function<void(uint64_t,bool)> parts;
+    // Optional, for the resident double: the entity that is awake for us (0: none any more). Said before it wakes, so its
+    // first update is already covered, and taken back a tick after it sleeps, or at once when the game has it (repguard.h).
+    std::function<void(uint64_t)> guard;
 };
 // A made body's own child entities (the Odradek arm with its pieces, the harmonica). Hiding the body leaves them shown
 // and awake where it was made (live 2026-11-18: they float there until the body is first driven), so they are hidden
@@ -339,5 +342,6 @@ private:
     void forget(const char* why);
     void checkLocal(const Anchor& before);
     void note(const char* event,uint64_t flags,const Pose& readback);
+    void guardOff();
 };
 }

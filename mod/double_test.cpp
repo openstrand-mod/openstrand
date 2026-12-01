@@ -627,7 +627,29 @@ void resumeGraceTest(){
     // DeadCollapseBit passes through ReplayedActions.
     {Scene s3;auto d3=s3.make();d3.enable();d3.tick(true,&t,0,DeadPoseBit|DeadCollapseBit);CHECK(s3.actions==(DeadPoseBit|DeadCollapseBit));}
 }
+// The resident double is named to the cargo display guard before it wakes and until it is given back.
+void guards(){
+    auto t=at(5);
+    auto run=[&](Scene& s,std::vector<std::string>& said){
+        auto api=s.api();api.guard=[&](uint64_t e){if(e){CHECK(e==s.twin&&(s.flags&FlagSleeping));said.push_back("on");s.calls.push_back("guard");}
+            else if(!said.empty()&&said.back()=="on")said.push_back("off");};
+        Double d(std::move(api),[&s](const std::string& row){s.events.push_back(row);});d.enable();return d;};
+    using Said=std::vector<std::string>;
+    {Scene s;Said said;auto d=run(s,said);
+     d.tick(true,&t);CHECK((s.calls==Calls{"guard","place","show","wake"})&&(said==Said{"on"}));        // before it wakes
+     s.frame();d.tick(true,&t);CHECK((said==Said{"on"}));                                               // while driven
+     d.tick(true,nullptr,0,0,true);CHECK(d.stage()==Double::Stage::Hidden&&(said==Said{"on"}));         // still borrowed
+     d.tick(true,nullptr);CHECK(d.stage()==Double::Stage::Parked&&(said==Said{"on"}));                  // its last update may still run
+     d.tick(true,nullptr);CHECK((said==Said{"on","off"}));
+     d.tick(true,&t);CHECK((said==Said{"on","off","on"}));}
+    {Scene s;Said said;auto d=run(s,said);d.tick(true,&t);s.flags|=FlagSleeping;d.tick(true,&t);       // the game took it for a scene
+     CHECK(d.stage()==Double::Stage::Yielded&&(said==Said{"on","off"}));}
+    {Scene s;Said said;auto d=run(s,said);d.tick(true,&t);s.anchor.entity=0x2000;d.tick(true,&t);      // a new world: not its address any more
+     CHECK((said==Said{"on","off"}));}
+    {Scene s;Said said;auto d=run(s,said);d.tick(true,&t);s.found=0;d.tick(true,&t);CHECK((said==Said{"on","off"}));}
+}
 int main(){
+    guards();
     triggerLiveness();
     lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();bootsOnBody();bodyReport();resumeGraceTest();
     try{transient();}catch(const std::exception& e){std::fprintf(stderr,"double oracle: transient threw %s\n",e.what());++failures;}

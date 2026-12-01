@@ -324,6 +324,7 @@ namespace mod_runtime {
                 {auto origFind=twinApi.find;twinApi.find=[this,origFind](uint64_t player){return ownedBody?ownedBody:origFind(player);};
                  parkSleep=twinApi.sleep;parkVisible=twinApi.visible;}
 #endif
+                if(config.bodyRepGuard)twinApi.guard=[](uint64_t e){mod::repguard::borrowed(e);};   // it must not show this porter's cargo while borrowed
                 twin=std::make_unique<mod::puppet::Double>(std::move(twinApi),[this](const std::string& row){note(row.c_str());});
                 twin->walk(true);   // borrow the porter's animation network so the partner walks (game_offsets.md)
                 // Join at host, join_move native: the game's player teleport, once per session (join.h). Code checked here.

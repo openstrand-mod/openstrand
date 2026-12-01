@@ -140,7 +140,12 @@ void Double::restoreNetwork(){
 #endif
     hidEffects_=false;
 }
-void Double::forget(const char* why){note(why,0,{});original_=0;hidEffects_=false;mirrored_=false;double_=player_=0;stage_=Stage::Parked;}
+void Double::guardOff(){
+#ifndef MUTANT_DOUBLE_GUARD_STAYS
+    if(api_.guard)api_.guard(0);
+#endif
+}
+void Double::forget(const char* why){guardOff();note(why,0,{});original_=0;hidEffects_=false;mirrored_=false;double_=player_=0;stage_=Stage::Parked;}
 // The partner's own controls go in after animate (they win); leaving the mirror, its controls are cleared before animate
 // so a pose animate starts in the same tick (death, the drag) is not undone.
 void Double::animateAll(){
@@ -172,7 +177,13 @@ void Double::acquire(const Anchor& source,const Transform& target){
 #endif
     // Record the floor effects' parked state before showing the double (showing it propagates to them a frame later).
     if(api_.effects){api_.effects(d,false);hidEffects_=true;}
+#if !defined(MUTANT_DOUBLE_GUARD)&&!defined(MUTANT_DOUBLE_GUARD_LATE)
+    if(api_.guard)api_.guard(d);
+#endif
     api_.place(d,target);api_.visible(d,true);api_.sleep(d,false);
+#ifdef MUTANT_DOUBLE_GUARD_LATE
+    if(api_.guard)api_.guard(d);
+#endif
 #ifndef MUTANT_DOUBLE_PARTS_ACQUIRE
     if(api_.parts)api_.parts(d,true);
 #endif
@@ -308,7 +319,7 @@ void Double::tick(bool permitted,const Transform* target,double speed,uint32_t f
         if(!source.entity)return;
 #endif
         switch(stage_){
-        case Stage::Parked:if(target)acquire(source,*target);else hideParked(source);break;
+        case Stage::Parked:guardOff();if(target)acquire(source,*target);else hideParked(source);break;
         case Stage::Driving:
 #ifndef MUTANT_DOUBLE_RELEASE
             if(!target){
@@ -333,7 +344,10 @@ void Double::tick(bool permitted,const Transform* target,double speed,uint32_t f
             break;
         default:break;
         }
-    } catch(...) {stage_=Stage::Failed;note("failed",0,{});throw;}
+#ifndef MUTANT_DOUBLE_GUARD_YIELD
+        if(stage_==Stage::Yielded||stage_==Stage::Failed)guardOff();   // the game's again: its scenes show his cargo on it
+#endif
+    } catch(...) {stage_=Stage::Failed;guardOff();note("failed",0,{});throw;}
 }
 void OwnParts::hide(uint64_t body){
 #ifndef MUTANT_OWNBODY_PARTS_BODY

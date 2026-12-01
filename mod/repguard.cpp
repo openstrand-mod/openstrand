@@ -8,11 +8,11 @@
 #endif
 namespace mod::repguard {
 namespace {
-std::array<std::atomic<uint64_t>,MaxBodies> watched{};std::atomic<bool> on{false};std::atomic<uint64_t> skips{0};
+std::array<std::atomic<uint64_t>,MaxBodies> watched{};std::atomic<uint64_t> lent{0};std::atomic<bool> on{false};std::atomic<uint64_t> skips{0};
 #ifdef _WIN32
 constexpr uint64_t Jump=0x2759710,Handler=0x2747a90,Stub=0x275900f;
 using HandlerFn=void(*)(uint64_t,uint64_t,uint64_t,uint64_t);HandlerFn handler=nullptr;
-bool isBody(uint64_t e){if(!e)return false;for(auto& b:watched)if(b.load(std::memory_order_relaxed)==e)return true;return false;}
+bool isBody(uint64_t e){if(!e)return false;if(lent.load(std::memory_order_acquire)==e)return true;for(auto& b:watched)if(b.load(std::memory_order_relaxed)==e)return true;return false;}
 // The rep's MsgEntityRepUpdate handler (rcx: the rep; [rep+0x28]: its EntityRep; [EntityRep+0x80]: the entity).
 void guarded(uint64_t rep,uint64_t msg,uint64_t r8,uint64_t r9){
     uint64_t entityRep=0,entity=0;
@@ -28,6 +28,7 @@ void writeCode(uint64_t at,const void* bytes,size_t n){
 #endif
 }
 void bodies(const std::vector<uint64_t>& e){for(size_t i=0;i<MaxBodies;++i)watched[i].store(i<e.size()?e[i]:0,std::memory_order_relaxed);}
+void borrowed(uint64_t e){lent.store(e,std::memory_order_release);}
 bool installed(){return on.load();}
 uint64_t skipped(){return skips.load(std::memory_order_relaxed);}
 #ifdef _WIN32
