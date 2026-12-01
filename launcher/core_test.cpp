@@ -126,11 +126,13 @@ int main(int argc,char** argv) {
         auto t=launcher::strand::target(h,0);t.keys=&keys;
         std::cout<<ow::run(t,launcher::strand::transport(t,2000),a).dump()<<'\n';return 0;
     }
-    {launcher::Session s;s.colour="purple";s.playerId=77;auto t=launcher::strand::target(s,123);t.account="ann";
+    {launcher::Session s;s.colour="purple";s.name="Ann";s.playerId=77;auto t=launcher::strand::target(s,123);t.account="ann";
      check(t.colour=="purple"&&t.relayId==77,"chosen colour follows the player's session");
      std::string token,why;bool sent=false;
-     launcher::strand::Transport transport=[&](const std::string&,const std::string&,const auto&,const std::string& body,launcher::strand::Http& out){auto d=json::parse(body);sent=d.get("colour").string()=="purple"&&d.get("relay_id").string()=="77";out.status=200;out.body="{\"token\":\"pass123\"}";return true;};
-     check(launcher::strand::takeNoticeToken(t,transport,token,why)&&sent,"Your colour sent during sign-in preparation");}
+     launcher::strand::Transport transport=[&](const std::string&,const std::string&,const auto&,const std::string& body,launcher::strand::Http& out){auto d=json::parse(body);sent=d.get("colour").string()=="purple"&&d.get("relay_id").string()=="77"&&d.get("name").string()=="Ann";out.status=200;out.body="{\"token\":\"pass123\"}";return true;};
+     check(launcher::strand::takeNoticeToken(t,transport,token,why)&&sent,"Your colour sent during sign-in preparation");
+     unsigned calls=0;launcher::strand::Transport old=[&](const std::string&,const std::string&,const auto&,const std::string& body,launcher::strand::Http& out){++calls;bool named=json::parse(body).has("name");out.status=named?400:200;out.body=named?"{}":"{\"format\":1,\"token\":\"Ab12cd34Ab12cd34\"}";return true;};
+     check(launcher::strand::takeNoticeToken(t,old,token,why)&&calls==2&&!token.empty(),"a server that does not know the name still gives a token");}
     check(argc==2,"temporary test root required");fs::path root=argv[1];fs::create_directories(root);
     launcher::Session s;s.peer="100.90.1.2";s.name="Porter";s.port=49003;s.secret=0x12345678;
     for(bool host:{false,true}) {s.host=host;launcher::writeConfig(root,s);
@@ -350,7 +352,7 @@ int main(int argc,char** argv) {
          check(j.fetched==st::Fetch::Ok&&j.start&&j.choices.offerBuilds=="ask"&&j.raw==doc&&j.message.find("waits for your answer")!=std::string::npos,"the rules read, the server's defaults chosen, the game may start");
          check(f.sent.size()==3&&f.sent[1]=="POST /w305419896/coop/choices {\"player\":\"76561197960266962\",\"offer_builds\":\"ask\",\"offer_old\":\"no\"}","the choices sent for this account");
          // What the game is told: a notice token for the same account, into the game's config with strand_notices.
-         check(f.sent[2]=="POST /w305419896/coop/notice-token {\"player\":\"76561197960266962\",\"colour\":\"auto\",\"relay_id\":\"77\"}"&&j.passes.noticeToken=="n0t1ce5","a notice token for this account");
+         check(f.sent[2]=="POST /w305419896/coop/notice-token {\"player\":\"76561197960266962\",\"colour\":\"auto\",\"relay_id\":\"77\",\"name\":\"Fragile\"}"&&j.passes.noticeToken=="n0t1ce5","a notice token for this account");
          {launcher::Session g=launcher::groupJoin(v,0,me);st::useNoticeToken(g,j.passes);auto gc=mod::parseConfig(launcher::config(g));
           check(gc.strandNotices&&gc.strandToken=="n0t1ce5"&&!gc.notices,"the game's config reads its builds' states with it");check(gc.playerHud,"far players as HUD markers");check(gc.playerMap,"and shows the others on the map, through the server");check(gc.chat,"and has text chat, through the same token");check(gc.groupCargo,"and shares cargo set down, through the same token");check(gc.groupEnemies,"and the world's enemies");check(gc.groupRoads,"and roads paved together");check(gc.othersVehicles,"and shows the others' vehicles");check(gc.groupOrders,"and takes orders together");check(gc.groupTogether,"and credits deliveries made together");check(gc.groupPings,"and pings and likes");check(gc.playerStats,"and the server's player statistics");check(gc.travel,"and travel to another player, which the server's rule decides");check(gc.playerColours,"and each player's colour from the server");
           check(gc.offerStrand,"and offers the save's older strand while the server says yes to it");

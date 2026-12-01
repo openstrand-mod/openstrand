@@ -4,6 +4,7 @@
 #include "saves.h"
 #include "../mod/identity.h"
 #include <atomic>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -23,6 +24,7 @@ inline std::vector<ci_route> localRoutes() {
     bool vpn=false;for(int i=0;i<n;++i)vpn|=cd_tailscale_ip(ad[i].a.ip)!=0;
     for(int pass=0;pass<2;++pass)for(int i=0;i<n&&out.size()<(pass==0&&vpn?3u:4u);++i) {
         auto ip=ad[i].a.ip;
+        if(!std::strncmp(ad[i].name,"vEthernet (WSL",14)||!std::strncmp(ad[i].name,"vEthernet (Default Switch",25))continue;   // only this PC reaches these: another PC may have the same addresses
         if(!mod::peerAddress(ipText(ip))||((ip>>24)==127)||bool(cd_tailscale_ip(ip))!=(pass==1))continue;
         bool duplicate=false;for(auto& r:out)duplicate|=cd_ip(r.ip)==ip;
         if(duplicate)continue;

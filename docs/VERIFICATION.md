@@ -616,6 +616,17 @@ reached the server and the joiner's game configuration (`together`, `all`, `all`
 took it back. Unknown: the Steam start and the installed build, LAN, VPN or internet routes, the host's save after real play, both players
 in the world with a style, and which save the game's Continue picks when there are several.
 
+**2026-12-01, the installed player build on two PCs (v0.2.4-test.6, dd92919c).** Installed and removed with the setup verbs on both PCs,
+started through Steam from the launchers, joined over Tailscale by invite (an invite of Tailscale routes only; the launcher's own invite
+went over the LAN). The joiner's launcher showed the style line and took the host's save, and its playthrough had the host's name.
+`auto_continue` was added to both configurations by the test; with two saves the game's Continue loaded the newer one. All 722 mission
+rows were equal. In a second run from an Episode 3 save both porters stood in the world: each game drew the other's body and name tag,
+round trip 2 to 39 ms, no fault line while in the world. The host's save was sent again while playing and after the exit, a second join
+kept the joiner's save, and the note that the host is further ahead appeared. Data folders and ordinary saves were as before afterwards.
+Found: the game faulted as it closed in 4 of 5 exits (window close), both players had the same colour, the joiner's account kept a placeholder name,
+and the invite listed the host's WSL adapter first. Unknown: play with a style in effect, the Setup window, internet routes, exits from the
+game's own menu.
+
 **2026-12-01, live hand-in gate (lab verbs only, one real game, order 1, commit fcec67a1).** At the delivery page the reader gave
 the order, the choice and the four included units exactly as the page showed. A held-back confirm (keyboard, mouse, and one
 6 s hold, which gave one verdict) returned to the terminal's menu with the order under way, four cases carried and no row

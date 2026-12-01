@@ -39,9 +39,13 @@
 #include <intrin.h>
 
 namespace {
-redirect::Policy policy;
+// What the hooks read is never destroyed. Other modules still call through the hooks while the process ends, after this
+// module's own destructors have run: ws2_32's exit cleanup looks up functions with GetProcAddress, and walking the destroyed
+// list of hooks crashed the game as it closed. (The process takes the memory back.)
+template<class T> T& forever(){return *new T;}
+redirect::Policy& policy=forever<redirect::Policy>();
 HMODULE own;
-redirect::ModulePolicy modules;
+redirect::ModulePolicy& modules=forever<redirect::ModulePolicy>();
 thread_local unsigned load_depth=0;
 thread_local bool draining=false;
 thread_local const wchar_t* load_origin=L"native/transitive (delay/static unknown)";
@@ -55,7 +59,7 @@ const diag::Host game_log_host{&player_game_log,
     [](void* p,uint32_t mark,uint64_t now,const char* from){return static_cast<diag::Session*>(p)->Bugmark(mark,now,from?from:"");},
     [](void* p){static_cast<diag::Session*>(p)->MarkCrashed();},
     [](void* p,bool nonblocking){static_cast<diag::Session*>(p)->Close(nonblocking);}};
-redirect::Throttle throttle;
+redirect::Throttle& throttle=forever<redirect::Throttle>();
 SRWLOCK log_lock=SRWLOCK_INIT;
 auto real_gpa=::GetProcAddress;
 auto real_cf=::CreateFileW;
@@ -274,7 +278,7 @@ DWORD WINAPI hook_GetEnvironmentVariableW(LPCWSTR key,LPWSTR out,DWORD n) {
 // Opt-in diagnostic observer. Only the main executable's two ordinary imports
 // are patched; GetProcAddress and late/system modules keep their original APIs.
 // This proxy remains loaded for process lifetime. There is no unhook/unload API.
-redirect::trace::Observer thread_trace;
+redirect::trace::Observer& thread_trace=forever<redirect::trace::Observer>();
 bool trace_enabled=false;
 unsigned trace_imports=0;
 using PeekMessageFn=BOOL(WINAPI*)(LPMSG,HWND,UINT,UINT,UINT);
@@ -283,10 +287,10 @@ PeekMessageFn real_peek=nullptr;
 GetMessageFn real_get=nullptr;
 using GameTick=int(*)(const mod_game_thread_context*);
 std::atomic<GameTick> game_tick{nullptr},game_frame{nullptr};
-redirect::reload::Calls mod_calls;
+redirect::reload::Calls& mod_calls=forever<redirect::reload::Calls>();
 bool hot_reload_enabled=false;
-std::string hot_process;
-std::set<std::wstring> hot_images; // exact staged paths only; protected by drain_lock
+std::string& hot_process=forever<std::string>();
+std::set<std::wstring>& hot_images=forever<std::set<std::wstring>>(); // exact staged paths only; protected by drain_lock
 // The lab proxy only: this process's staged copies of the reloadable feature module (feature_module.h). The mod loads
 // them with `reload`; under every module policy they are as trusted as mod.dll itself.
 bool feature_module(const std::wstring& path) {
@@ -325,7 +329,7 @@ void dispatch_game_thread(const redirect::trace::Call& call,BOOL result) {
     if(status<0) {game_tick.store(nullptr,std::memory_order_release);fatal("redirect: game-thread mod tick failed; inspect mod log\n");}
 }
 // Background frame cap (frame_cap.h): once per game frame, the main executable's empty PeekMessage on the game thread.
-redirect::frame_cap::Cap background_cap;
+redirect::frame_cap::Cap& background_cap=forever<redirect::frame_cap::Cap>();
 LARGE_INTEGER cap_frequency{};
 void cap_game_frame(const redirect::trace::Call& call,BOOL result) {
     if(!background_cap.fps() || result || call.depth!=1 || call.tid!=game_thread_owner)return;
@@ -349,8 +353,8 @@ using GetCursorPosFn=BOOL(WINAPI*)(LPPOINT);
 GetCursorPosFn real_cursor=nullptr;
 std::atomic<int32_t> kbm_mouse_x{0},kbm_mouse_y{0};
 std::atomic<uint32_t> kbm_point{0};   // Feed::pointer(): the point step's pointer (lingering a few frames after it), or 0
-redirect::kbm::Feed kbm_feed;
-redirect::kbm::Event kbm_current;
+redirect::kbm::Feed& kbm_feed=forever<redirect::kbm::Feed>();
+redirect::kbm::Event& kbm_current=forever<redirect::kbm::Event>();
 HWND kbm_window=nullptr;
 std::atomic<bool> kbm_holding{false};
 BOOL CALLBACK kbm_find_window(HWND h,LPARAM out) {
@@ -495,7 +499,7 @@ void replace_import(ULONG_PTR* slot,FARPROC hook) {
     }
 }
 struct Entry {const char* name; FARPROC hook; FARPROC original; HMODULE skip=nullptr;};
-std::vector<Entry> entries;
+std::vector<Entry>& entries=forever<std::vector<Entry>>();
 size_t patch(HMODULE module) {
     if(module==own) return 0;
     auto b=(BYTE*)module;
@@ -566,7 +570,7 @@ using PadFn=int(*)(mod_pad_state*);
 std::atomic<XInputGetStateFn> real_xinput{nullptr};
 std::atomic<PadFn> pad_source{nullptr};
 std::atomic<bool> pad_noted{false};
-redirect::pad::Overlay pad_overlay;
+redirect::pad::Overlay& pad_overlay=forever<redirect::pad::Overlay>();
 SRWLOCK pad_lock=SRWLOCK_INIT;
 int kbm_sample(redirect::kbm::Input& in) {
     redirect::reload::Lease lease(mod_calls);if(!lease)return 0;
@@ -886,8 +890,8 @@ REFUSE_W(CreateHardLinkW) REFUSE_A(CreateHardLinkA) REFUSE_W(CreateSymbolicLinkW
 // Named kernel objects (objects.h): every distinct name is logged once as OBJECT; names listed for this slot get a
 // per-slot suffix so a second instance does not find the first one's single-instance guard. The log is written
 // before the real call, so the API's own last-error (ERROR_ALREADY_EXISTS) is what the caller sees.
-redirect::ObjectPolicy objects;
-std::set<std::wstring> seen_objects;
+redirect::ObjectPolicy& objects=forever<redirect::ObjectPolicy>();
+std::set<std::wstring>& seen_objects=forever<std::set<std::wstring>>();
 SRWLOCK seen_lock=SRWLOCK_INIT;
 std::wstring object_for(const wchar_t* api,LPCWSTR name) {
     std::wstring n(name),used=redirect::object_name(objects,n);
@@ -941,7 +945,7 @@ BOOL WINAPI hook_SetFileInformationByHandle(HANDLE h,int info_class,void*,DWORD)
 // Outbound network (network_policy.h): loopback and listed co-op peers only, so a modded instance never reaches the
 // publisher's online service. Every verdict is audited (deduplicated: first occurrence in full, then counts) with the
 // calling module; a refused call fails the way an offline PC fails (access denied, host not found, cannot connect).
-redirect::NetPolicy net;
+redirect::NetPolicy& net=forever<redirect::NetPolicy>();
 static_assert(AF_INET==redirect::kAfInet && AF_INET6==redirect::kAfInet6,"address family constants");
 std::wstring caller_module(void* address) {
     HMODULE m=nullptr;
@@ -1322,9 +1326,10 @@ struct HotModule {
     GameTick tick=nullptr,frame=nullptr;PadFn pad=nullptr;
 };
 HotModule hot_current,hot_candidate;
-redirect::reload::Machine hot_machine;
-std::string hot_config_bytes,hot_config_utf8;
-std::wstring hot_config_path;
+redirect::reload::Machine& hot_machine=forever<redirect::reload::Machine>();
+std::string& hot_config_bytes=forever<std::string>();
+std::string& hot_config_utf8=forever<std::string>();
+std::wstring& hot_config_path=forever<std::wstring>();
 uint64_t hot_generation=0,hot_poll_at=0;
 bool read_hot_file(const std::wstring& path,std::string& out,size_t cap) {
     if(!safe_tree(path,true))return false;

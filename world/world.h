@@ -242,7 +242,7 @@ public:
     // when new, as by choices; any identity: the API's own rules say who may ask), and the read it allows: the states of
     // his own objects built here and nothing else. `since` is the `version` of his last answer: the objects whose state
     // changed after it, or every one of his objects (`full`) when it is not a version of this process.
-    json::Value apiNoticeToken(const std::string& account,int64_t now,const std::string& colour="",uint64_t relayId=0,const AccountSource& source={});
+    json::Value apiNoticeToken(const std::string& account,int64_t now,const std::string& colour="",uint64_t relayId=0,const AccountSource& source={},const std::string& name="");
     // Separate write credential: never accepted by the gateway, notice reads or owner calls.
     json::Value apiJobToken(const std::string& account,bool publish,int64_t now,const AccountSource& source={});
     // A job token's account; for a job being published also a dashboard token's (dashboardAccount): the job editor of the dashboard.

@@ -41,6 +41,13 @@ int main(){
     auto chat=json::parse(w.chatRead(token,"1",100).body);CHECK(chat.get("lines").items().size()==1&&chat.get("lines").items()[0].get("colour").integer()==0);
     CHECK(json::parse(w.playerColours(token,106).body).get("players").items().empty());
     CHECK(w.playerColours(token,106+NoticeTokenIdleSeconds+1).status==403);
+    // A player first seen through the launcher's choices or friends gets the next colour, as at a sign-in, and the launcher's name.
+    {World w2([&]{return "pass"+std::to_string(++serial);});w2.signIn("host","Host","g");w2.apiChoices("guest","yes","no");w2.apiNoticeToken("guest",100,"auto",7,{},"Laptop");
+     int64_t host=-1,guest=-1;std::string name;auto seen=w2.snapshot();for(auto& p:seen.get("players").items()){if(p.get("key").string()=="host")host=p.get("colour").integer();if(p.get("key").string()=="guest"){guest=p.get("colour").integer();name=p.get("name").string();}}
+     CHECK(host==0&&guest==1&&name=="Laptop");
+     w2.apiNoticeToken("guest",100,"auto",7,{},"bad\nname");w2.apiNoticeToken("guest",100,"auto",7);
+     seen=w2.snapshot();for(auto& p:seen.get("players").items())if(p.get("key").string()=="guest")name=p.get("name").string();
+     CHECK(name=="Laptop");}
     // One relay id, one entry: a second account claiming an id takes it (the mod refuses a roster that repeats an id).
     {World one([&]{return "pass"+std::to_string(++serial);});auto t=one.apiNoticeToken("old-install",100,"blue",5).get("token").string();
      one.apiNoticeToken("new-install",100,"teal",5);Spot spot;spot.at=100;one.noteSpot(5,spot);

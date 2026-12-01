@@ -225,7 +225,7 @@ void World::apiChoices(const std::string& key,const std::string& offerBuilds,con
         if(players_.size()>=room){note("choices refused: world is full ("+std::to_string(room)+" players)");bad("this world has all its players");}
 #endif
         admitAccount(source);
-        Player p;p.key=key;p.id=playerId(key);p.name="Porter";found=players_.emplace(key,p).first;note("new player "+p.id+" (choices from the launcher)");}
+        Player p;p.colour=colours::assigned(players_.size());p.key=key;p.id=playerId(key);p.name="Porter";found=players_.emplace(key,p).first;note("new player "+p.id+" (choices from the launcher)");}
     Player& p=found->second;
     if(!offerBuilds.empty())p.offerBuilds=offerBuilds=="default"?"":offerBuilds;
     if(!offerOld.empty())p.offerOld=offerOld=="default"?"":offerOld;
@@ -288,7 +288,7 @@ void World::apiSetFriends(const std::string& key,const std::vector<std::string>&
         size_t room=std::min(MaxAccounts,size_t(policy_.players));
         if(players_.size()>=room){note("friends refused: world is full ("+std::to_string(room)+" players)");bad("this world has all its players");}
         admitAccount(source);
-        Player p;p.key=key;p.id=playerId(key);p.name="Porter";found=players_.emplace(key,p).first;note("new player "+p.id+" (friends from the launcher)");}
+        Player p;p.colour=colours::assigned(players_.size());p.key=key;p.id=playerId(key);p.name="Porter";found=players_.emplace(key,p).first;note("new player "+p.id+" (friends from the launcher)");}
     Player& p=found->second;p.friends=std::move(next);
     if(!show.empty())p.showOthers=show=="default"?"":show;
     dirty_=true;++changes_;note("friends of "+p.id+": "+std::to_string(p.friends.size())+", show_others "+(p.showOthers.empty()?"(his game's)":p.showOthers));
@@ -1146,7 +1146,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
     try{if(text.size()>MaxApiBody)bad("too long");in=json::parse(text);if(!in.isObject())bad("not an object");}
     catch(const std::exception&){return answer(400,"the body is a JSON object");}
     const std::vector<std::string> fields=call=="choices"?std::vector<std::string>{"player","offer_builds","offer_old"}:
-                                          call=="offer"?std::vector<std::string>{"player","object","all","answer"}:call=="ticket"?std::vector<std::string>{"player","name"}:call=="notice-token"?std::vector<std::string>{"player","colour","relay_id"}:pass?std::vector<std::string>{"player"}:std::vector<std::string>{"player","object","all"};
+                                          call=="offer"?std::vector<std::string>{"player","object","all","answer"}:call=="ticket"?std::vector<std::string>{"player","name"}:call=="notice-token"?std::vector<std::string>{"player","colour","relay_id","name"}:pass?std::vector<std::string>{"player"}:std::vector<std::string>{"player","object","all"};
     for(auto& m:in.members()){
 #ifdef MUTANT_API_CHOICES_MEMBER
         if(m.first=="member")continue;
@@ -1173,7 +1173,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
                 for(char c:id){if(c<'0'||c>'9'||relay>(UINT64_MAX-uint64_t(c-'0'))/10)return answer(400,"bad relay id");relay=relay*10+uint64_t(c-'0');}
                 if(!relay)return answer(400,"bad relay id");
             }
-            return ok(w.apiNoticeToken(key,now,in.get("colour").string(),relay,source));
+            return ok(w.apiNoticeToken(key,now,in.get("colour").string(),relay,source,in.get("name").string()));
         }
         if(call=="choices"){
             w.apiChoices(key,in.get("offer_builds").string(),in.get("offer_old").string(),source);

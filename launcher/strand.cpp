@@ -244,7 +244,13 @@ bool takeNoticeToken(const Target& t,const Transport& send,std::string& token,st
 #ifndef MUTANT_COLOURS_LAUNCHER
     body.set("colour",t.colour);if(!t.sign&&t.relayId)body.set("relay_id",std::to_string(t.relayId));
 #endif
-    Http h;if(!call(t,send,"POST",base(t)+"/coop/notice-token",body.dump(),h)){why="the server did not answer.";return false;}
+    // With the player's name, which a server without player keys has from nowhere else; an earlier server refuses the field.
+    json::Value named=body;if(!t.name.empty())named.set("name",t.name);
+    Http h;bool said=call(t,send,"POST",base(t)+"/coop/notice-token",named.dump(),h);
+#ifndef MUTANT_STRAND_NAME_OLD
+    if(said&&h.status==400&&!t.name.empty()){h=Http{};said=call(t,send,"POST",base(t)+"/coop/notice-token",body.dump(),h);}
+#endif
+    if(!said){why="the server did not answer.";return false;}
     if(h.status!=200){why=message(h)+".";return false;}
     try{auto v=json::parseFile(h.body,MaxAnswer);if(!passText(v.get("token").string()))throw std::runtime_error("bad token");token=v.get("token").string();}
     catch(const std::exception&){why="its answer cannot be read.";return false;}

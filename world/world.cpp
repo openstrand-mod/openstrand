@@ -291,11 +291,20 @@ json::Value World::apiRelayToken(const std::string& account,uint64_t relayId,int
     Value out=Value::object();out.set("format",1);out.set("token",pass(relayTokens_,account,relayId,now));out.set("relay_id",int64_t(relayId));out.set("expires",now+RelayTokenUnusedSeconds);
     note("relay token for "+playerId(account));return out;
 }
-json::Value World::apiNoticeToken(const std::string& account,int64_t now,const std::string& colour,uint64_t relayId,const AccountSource& source){
+// The launcher's name for its player (printable, short): what the others see, instead of a placeholder or Steam name.
+static bool playerNameText(const std::string& name){
+    if(name.empty()||name.size()>MaxNameBytes)return false;
+    for(unsigned char c:name)if(c<32||c>=127)return false;
+    return true;
+}
+json::Value World::apiNoticeToken(const std::string& account,int64_t now,const std::string& colour,uint64_t relayId,const AccountSource& source,const std::string& name){
     std::lock_guard<std::mutex> g(lock_);
     if(account.empty()||account.size()>MaxKeyBytes)bad("a notice token is for a player's account");
     colours::preference(colour);   // validate before allocating an account or changing it
     Player& p=playerFor(account,"notice token",source);
+#ifndef MUTANT_NOTICE_NAME
+    if(playerNameText(name)&&p.name!=name){p.name=name;dirty_=true;++changes_;}   // also where there are no keys, and so no ticket with the name
+#endif
     unsigned chosen=colours::selected(p.colour,colour);
     if(p.colour!=chosen||(relayId&&p.relayId!=relayId)){p.colour=chosen;if(relayId)p.relayId=relayId;dirty_=true;}
 #ifndef MUTANT_COLOURS_UNIQUE
