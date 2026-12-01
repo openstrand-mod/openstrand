@@ -30,8 +30,11 @@ Changes since `v0.2.3`. Release notes: [docs/releases/v0.3.0.md](docs/releases/v
 
 ### Fixed
 
-- Two-player link: the partner's stand-in body was shown at the moment an event ended, and the host's game crashed (a tester's
-  report, Order No. 4; game-free test, not yet run in the game).
+- Two-player link: the partner's stand-in body was shown at the moment an event ended and ran this porter's cargo display,
+  and the host's game crashed (a tester's report, Order No. 4). It now waits for settled play and never runs that display.
+  The crash did not happen again in three runs of the old code; the cause is read from the crash record.
+- Carried order cargo, and equipment from a terminal, was drawn on the other player as plain medium cases: it is named by
+  its item now, not by the case's own name hash.
 - The game faulted as it closed: the proxy's hook data was destroyed while other modules still used the hooks
   ([record](docs/VERIFICATION.md#shared-story-cases)).
 - A player first seen through the launcher had the first player's colour and a placeholder name.
