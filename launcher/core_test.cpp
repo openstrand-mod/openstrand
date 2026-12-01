@@ -729,12 +729,15 @@ int main(int argc,char** argv) {
     {   // The Group settings page (group_features.h): defaults change nothing, each choice reaches the mod's real parser, a
         // choice that needs the notice token is left out without it, and the ini keeps what the player chose.
         launcher::GroupChoices none;
-        check(none.storyFinish=="each"&&!none.storyCases&&none.storyLast=="delivered"&&none.storyDelivered=="remove"&&!none.spectate&&!none.storyBosses&&!none.hostFights&&!none.joinFights&&!none.enemyPositions
+        check(none.storyFinish=="each"&&!none.storyCases&&none.storyLast=="delivered"&&none.storyDelivered=="remove"&&!none.spectate&&!none.storyBosses&&!none.hostFights&&!none.joinFights&&!none.enemyPositions&&none.enemyAuthority
               &&none.bodyDetail==30&&none.bodyHide==0&&none.cutsceneSkip=="each"&&none.cutsceneVote==60&&true,"the Group settings start off, at the mod's defaults");
         auto base=[&](launcher::Group group,bool token){launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";return s;};
         for(auto group:{launcher::Group::Host,launcher::Group::Join})for(bool token:{false,true}){
             auto s=base(group,token);auto before=launcher::config(s);
-            s.choices=none;check(launcher::config(s)==before&&launcher::groupChoicesConfig(s).empty(),"default group choices add nothing to the config");
+            s.choices=none;check(launcher::config(s)==before&&launcher::groupChoicesConfig(s)==(token?",\"group_enemy_authority\":true":""),"default group choices add only the MULEs that react to every Sam, with the token");
+            check(mod::parseConfig(before).groupEnemyAuthority==token&&!mod::parseConfig(before).groupGazerAuthority,"on by default where the mod takes it, the gazers' key never");
+            s.choices.enemyAuthority=false;check(!mod::parseConfig(launcher::config(s)).groupEnemyAuthority&&launcher::groupChoicesConfig(s).empty(),"off when the player turned it off");s.choices=none;
+            {auto alone=s;alone.othersDrawn=0;check(launcher::groupChoicesConfig(alone).find("group_enemy_authority")==std::string::npos,"not written with no other players drawn");}
             s.choices.storyCases=true;
             auto text=launcher::config(s);auto parsed=mod::parseConfig(text);
             check(parsed.shareStoryCases==token&&parsed.groupOrders==token,"split story cargo needs the notice token (it is written with the orders)");
@@ -781,6 +784,7 @@ int main(int argc,char** argv) {
          check(launcher::groupChoicesConfig(s2).find("\"story_early_finish\":\""+mode+"\"")!=std::string::npos,"the early-finish choice reaches the mod");
          std::string kept;for(auto& kv:launcher::groupChoicesPairs(s2.choices))kept=launcher::strand::iniSet(kept,"launcher",kv.first,kv.second);
          check(launcher::groupChoicesFromIni(kept).storyEarly==mode,"the early-finish choice is kept");}
+        check(launcher::groupChoicesFromIni("").enemyAuthority&&launcher::groupChoicesFromIni("[launcher]\ngroup_enemy_authority=1\n").enemyAuthority&&!launcher::groupChoicesFromIni("[launcher]\ngroup_enemy_authority=0\n").enemyAuthority,"MULEs that react to every Sam: on unless the settings say 0");
         check(launcher::groupChoicesFromIni("[launcher]\nstory_early_finish=never\n").storyEarly=="allow","an unknown early-finish choice is the default");
         auto taken=launcher::groupChoicesFromIni("[launcher]\nstory_take_cases=share\nstory_finish=host\n");check(taken.storyTake=="share"&&taken.storyFinish=="host","the story choices are read");
         auto defaulted=launcher::groupChoicesFromIni("[launcher]\nstory_finish=unknown\nstory_last_case=sometimes\nstory_delivered_cargo=\nbody_detail_metres=99999\nbody_hide_metres=abc\nspectate=2\n");

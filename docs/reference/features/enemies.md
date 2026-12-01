@@ -138,8 +138,8 @@ a second of standing).
 
 ## MULEs that react to every Sam (group_enemy_authority)
 
-Configuration: `group_enemy_authority` (off by default; needs `group_enemies`, `relay_mode` `broadcast` and `others`; not in the
-launcher). Status: In development, built and tested game-free and in the fake world, not run in the game
+Configuration: `group_enemy_authority` (needs `group_enemies`, `relay_mode` `broadcast` and `others`). The mod's own default is off; the
+launcher writes it in group play unless **MULEs react to every Sam** is switched off. Status: Experimental, run live with two copies on one PC
 ([STATUS.md](../../../STATUS.md#group-enemy-authority)).
 
 Every game has the same camp MULEs and Homo Demens with the same locator UUID, and each game's copy chases its own game's
@@ -197,10 +197,10 @@ them (`mod/worldmules.h`, the engineering reference is `research/world-mule-auth
   bookkeeping alone is static evidence only. Whether a realized copy keeps the camp phase the authority has (the actor's phase is
   not copied). What the MULE manager saves of a teleported copy. Everything in the game: no run yet.
 
-## Gazers that notice every Sam (group_enemy_authority)
+## Gazers that notice every Sam (group_gazer_authority)
 
-Configuration: the same `group_enemy_authority` key as the MULEs (off by default; needs `group_enemies`, `relay_mode` `broadcast`
-and `others`; not in the launcher). Status: In development, built and tested game-free, not run in the game
+Configuration: `group_gazer_authority` (off by default; needs `group_enemy_authority`; not in the launcher). Status: In development,
+following and sleeping run live with two copies on one PC, a hunt or grab with two Sams not run
 ([STATUS.md](../../../STATUS.md#group-enemy-authority-gazers)).
 
 Every game has the same gazers (the floating BTs) with the same locator UUID, and each game's copy notices its own game's porter

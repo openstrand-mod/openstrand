@@ -381,7 +381,11 @@ int main() {
        assert(refused(withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemy_authority\":true")));              // no group_enemies
        assert(refused(withKeys(relayed,"\"group_enemies\":true,\"group_enemy_authority\":true")));                      // pairs
        assert(refused(withKeys(token,"\"group_enemies\":true,\"group_enemy_authority\":true")));                        // no relay
-       assert(refused(withKeys(enemies,"\"group_enemy_authority\":1"))&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_authority\":false")).groupEnemyAuthority);}
+       assert(refused(withKeys(enemies,"\"group_enemy_authority\":1"))&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_authority\":false")).groupEnemyAuthority);
+       // The gazers have their own key, off with the MULEs' on, and refused without it.
+       auto camps=withKeys(enemies,"\"group_enemy_authority\":true");
+       assert(!mod::parseConfig(camps).groupGazerAuthority&&mod::parseConfig(withKeys(camps,"\"group_gazer_authority\":true")).groupGazerAuthority);
+       assert(refused(withKeys(enemies,"\"group_gazer_authority\":true"))&&refused(withKeys(camps,"\"group_gazer_authority\":1")));}
       // Orders taken together (grouporders.h): group play with the notice token only, never beside a partner.
       assert(!mod::parseConfig(token).groupBoard&&mod::parseConfig(withKeys(token,"\"group_board\":true")).groupBoard);
       assert(refused(withKeys(online,"\"group_board\":true"))&&refused(withKeys(game,"\"group_board\":true")));

@@ -42,6 +42,7 @@ Set apply(Style style,Set s) {
     c.storyCases=d.storyCases;c.storyTake=d.storyTake;c.storyFinish=d.storyFinish;c.storyLast=d.storyLast;c.storyDelivered=d.storyDelivered;c.storyEarly=d.storyEarly;
     c.cutsceneSkip=d.cutsceneSkip;
     c.spectate=c.storyBosses=c.hostFights=c.joinFights=c.enemyPositions=false;
+    c.enemyAuthority=d.enemyAuthority;   // on in every style
     for(auto& e:extras())c.*e.field=false;
     s.quickChat=s.newFeatures=false;
     if(style==Style::Own)return s;
@@ -96,6 +97,9 @@ const std::vector<Setting>& settings() {
             {"group_enemy_positions","MULEs in the same place","1",{
                 {"1","On","A camp looks the same to players near each other, so you can plan together."},
                 {"0","Off","Each of you has your own MULEs: a friend may be chased by someone you cannot see."}}},
+            {"group_enemy_authority","MULEs react to every Sam","1",{
+                {"1","On","A camp's MULEs and Homo Demens share themselves out over the players near them, and your hits count for everyone."},
+                {"0","Off","Each of you fights your own camp: your MULEs never go for a friend."}}},
         };
         struct T {const char* key;const char* label;const char* on;const char* off;};
         static const T toggles[]={

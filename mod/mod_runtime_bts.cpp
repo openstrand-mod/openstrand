@@ -84,7 +84,7 @@ namespace mod_runtime {
         return w.slept;}
     void Runtime::tickWorldBts(uint64_t now,std::vector<mod::trapsteer::Member>& mine,std::set<uint64_t>& authKeys,std::vector<mod::authority::Sam>& sams,bool& samsRead){
         namespace bw=mod::btworld;namespace au=mod::authority;namespace ts=mod::trapsteer;namespace bi=mod::bt_identity;
-        const bool want=config.groupEnemyAuthority&&crowd&&sampler;
+        const bool want=config.groupGazerAuthority&&crowd&&sampler;
         if(!want&&wbtWalkers.empty()&&wbtInfo.empty()&&wbtFollowed.empty())return;
         authKeys.insert(wbtFollowed.begin(),wbtFollowed.end());   // what stays tracked while this look reads nothing
         if(!sampler)return;
@@ -257,7 +257,7 @@ namespace mod_runtime {
         note(("WORLDBT "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", followed "+std::to_string(wbtFollowed.size())+", claims "+std::to_string(wbtStat.claims)
             +" sleeps "+std::to_string(wbtStat.sleeps)+" wakes "+std::to_string(wbtStat.wakes)+" forgotten "+std::to_string(wbtStat.forgotten)+" placed "+std::to_string(wbtStat.placed)
             +" hits_said "+std::to_string(wbtStat.hitsSaid)+" hits_applied "+std::to_string(wbtStat.hitsApplied)+", knowledge skipped "+std::to_string(bp::knowledgeSkipped())
-            +(wbtPaused?" (paused: loading)":"")+(config.groupEnemyAuthority?"":" (option off)")+" (now "+std::to_string(now)+")\n").c_str());}
+            +(wbtPaused?" (paused: loading)":"")+(config.groupGazerAuthority?"":" (option off)")+" (now "+std::to_string(now)+")\n").c_str());}
 #ifndef _WIN32
 #pragma GCC visibility pop
 #endif

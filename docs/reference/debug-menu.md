@@ -203,7 +203,7 @@ crates, **F9** story catch-up (`story_key`). **F7** opens/closes the debug menu.
 
 Features constructed at mod startup cannot be toggled live (listed in the menu as `(not yet)`):
 
-- **Group play:** `group_cargo`, `group_enemies`, `group_enemy_positions`, `group_voidouts`, `group_replays`,
+- **Group play:** `group_cargo`, `group_enemies`, `group_enemy_positions`, `group_enemy_authority`, `group_gazer_authority`, `group_voidouts`, `group_replays`,
   `group_bosses`, `group_boss_replays`, `group_pings`, `group_signals`, `group_shout`, `group_handover`, `group_load`,
   `group_pull_free`, `group_rescue`, `group_carry`, `group_footpaths`, `group_ziplines`, `group_scan`, `group_together`,
   `group_roster`, `group_board`, `group_orders`, `group_roads`, `group_wear`, `group_materials`, `group_signs`,

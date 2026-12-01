@@ -22,6 +22,7 @@ struct GroupChoices {
     std::string cutsceneSkip="each";          // cutscene_skip: each | majority | all | host
     unsigned cutsceneVote=60;                 // cutscene_vote_seconds, 10..120
     bool spectate=false,storyBosses=false,hostFights=false,joinFights=false,enemyPositions=false;
+    bool enemyAuthority=true;                 // group_enemy_authority: on unless the player turned it off
     unsigned bodyDetail=30,bodyHide=0;        // body_detail_metres, body_hide_metres (0: never); the mod's defaults
     // The built group-play features that had no control (extras() below lists each with its launcher.ini key), all off.
     bool groupMarkers=false,riderPose=false,vehiclePush=false,othersDeathPose=false,gestures=false,groupLoad=false,

@@ -159,6 +159,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `parked_vehicles` | bool | false | Vehicles left for the others, real and drivable there | [doc](features/vehicles.md#vehicles-left-for-the-others) |
 | `group_enemies` | bool | false | MULEs down and camps alarmed shared through the server | [doc](features/enemies.md#the-worlds-enemies-in-group-play) |
 | `group_enemy_positions` | bool | false | MULEs in the same place: one game per enemy group says where | [doc](features/enemies.md#mules-in-the-same-place-in-group-play) |
+| `group_gazer_authority` | bool | false | The world's gazers notice every Sam: each is run by the game of the Sam it notices | [doc](features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority) |
 | `group_enemy_authority` | bool | false | The world's camp MULEs and Demens react to every Sam: each member is run by the game of the Sam it engages | [doc](features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority) |
 | `group_voidouts` | bool | false | Voidout craters through the server | [doc](features/voidouts.md) |
 | `group_replays` | bool | false | Boss Battle replays started together, one boss life | [doc](features/story-bosses.md#boss-battle-replays-together) |
@@ -387,6 +388,7 @@ Values and combinations:
 - `travel requires group play, game_thread, game provider and online_server`
 - `group_enemy_positions requires group_enemies, relay_mode broadcast and others (group play)`
 - `group_enemy_authority requires group_enemies, relay_mode broadcast and others (group play)`
+- `group_gazer_authority requires group_enemy_authority`
 - `spectate requires others, relay, game_thread and puppet_probe, and no peer (group play)`
 - `group_pings requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)`
 - `group_signals requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)`
@@ -664,6 +666,7 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 | `quick_chat` (0) | `quick_chat` | on, with `chat` |
 | `spectate` (0), `group_bosses` (0) | the same names | on, with other players drawn |
 | `group_enemy_positions` (0) | the same name | on, with other players drawn and the notice token |
+| `group_enemy_authority` (1) | the same name | on, with other players drawn and the notice token |
 | `host_fights` (0), `join_fights` (0) | the same names | on |
 | `body_detail_metres` (30), `body_hide_metres` (0) | the same names | a value other than the default, 0..10000 |
 | `group_markers`, `parked_vehicles`, `group_voidouts`, `group_footpaths`, `group_wear`, `group_board`, `group_replays` (0) | the same names | on, with the notice token |

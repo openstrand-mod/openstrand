@@ -199,6 +199,7 @@ Opened by **Change...** on **Play**.
 | Offer my fights | `host_fights` | A fight with catchers in your game is offered to the players near you, who may join as visitors. | next game start | everyone in the group | none |
 | Join offered fights | `join_fights` | Your game joins a fight that a player near you offers, as a visitor. | next game start | everyone in the group | none |
 | MULEs in the same place | `group_enemy_positions` | The players near each other see the MULEs of a camp in the same places. Needs the server to share enemies. | next game start | everyone in the group | none |
+| MULEs react to every Sam | `group_enemy_authority` | The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone. Needs the server to share enemies and other players shown. | next game start | everyone in the group | none |
 | Simple characters beyond | `body_detail_metres` | Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate. | next game start | me | none |
 | Hidden characters beyond | `body_hide_metres` | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | next game start | me | none |
 | Help a caught player struggle free | `group_pull_free` | Press N next to a player caught by a BT to help him struggle free, or to give blood to one who is down. Needs other players shown. | next game start | everyone in the group | none |
@@ -315,6 +316,7 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `spectate` | false | Group settings: Watch other players' deliveries | Experimental 2026-11-22 | me |
 | `group_handover` | false | Group settings: New group-play features | Experimental 2026-11-21 | everyone |
 | `group_enemy_positions` | false | Group settings: MULEs in the same place | Experimental 2026-11-22 | everyone |
+| `group_enemy_authority` | false (launcher: on) | Group settings: MULEs react to every Sam | Experimental 2026-12-02 | everyone |
 | `group_bosses` | false | Group settings: Story bosses together | Experimental 2026-11-23 | everyone |
 | `group_materials` | false | Group settings: New group-play features | In development | everyone |
 | `group_signs` | false | Group settings: New group-play features | In development | everyone |
