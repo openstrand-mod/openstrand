@@ -5,7 +5,7 @@ namespace mod::bts {
 uint64_t key(const std::array<uint8_t,16>& uuid){
     uint64_t v=0;std::memcpy(&v,uuid.data(),8);return v&((uint64_t(1)<<52)-1);
 }
-std::vector<Gazer> readGazers(const discovery::Sampler& s,uint64_t base){
+std::vector<Gazer> readGazers(const discovery::Sampler& s,uint64_t base,bool dynamicToo){
     std::vector<Gazer> out;uint64_t manager=0,units=0;int32_t count=0;
     if(!s.read(base+0x7bbb8c0,&manager,8)||!manager||!s.read(manager+0x440,&count,4)||!s.read(manager+0x448,&units,8)||!units||count<=0||count>256)return out;
     // The locators' UUIDs are remembered for a while (they do not change in a world; forgotten every 120 looks).
@@ -22,7 +22,7 @@ std::vector<Gazer> readGazers(const discovery::Sampler& s,uint64_t base){
             uint64_t locator=0;Gazer g;
             if(!actors[j]||!s.readOnce(actors[j],block,sizeof block)||!block[0x20])continue;
             std::memcpy(&g.life,block+0x180,4);std::memcpy(&g.flags,block+0x1b4,4);std::memcpy(&g.lod,block+0x24,4);std::memcpy(&locator,block+0x18,8);
-            if(!locator)continue;
+            if(!locator){if(dynamicToo){g.address=actors[j];out.push_back(g);}continue;}
             auto known=uuids.find(locator);
             if(known==uuids.end()){std::array<uint8_t,16> u{};if(!s.read(locator+8,u.data(),16))continue;known=uuids.emplace(locator,u).first;}
             g.uuid=known->second;g.address=actors[j];out.push_back(g);

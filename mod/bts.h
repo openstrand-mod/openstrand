@@ -22,7 +22,8 @@ struct Gazer { uint64_t address=0; std::array<uint8_t,16> uuid{}; float life=0; 
 inline bool dynamic(uint32_t flags){return flags&(1u<<20);}
 uint64_t key(const std::array<uint8_t,16>& uuid);
 // Every live gazer actor with a locator (actor manager image+0x7bbb8c0; life +0x180, flags +0x1b4).
-std::vector<Gazer> readGazers(const discovery::Sampler&,uint64_t base);
+// dynamicToo: those without a locator too (made by the mod or for the moment; uuid all zero).
+std::vector<Gazer> readGazers(const discovery::Sampler&,uint64_t base,bool dynamicToo=false);
 class GazerSync {
 public:
     // Gazers seen alive at the last look and destroyed now (the first look learns).

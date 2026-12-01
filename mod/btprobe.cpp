@@ -31,7 +31,7 @@ const char* kindName(Kind k){return k==Kind::Gazer?"gazer":k==Kind::Catcher?"cat
 // ---- enumerate ----
 std::vector<Ref> enumerate(const discovery::Sampler& s,uint64_t base,const CatcherActor& catcherActor){
     std::vector<Ref> out;
-    for(const auto& g:bts::readGazers(s,base)){Ref r;r.kind=Kind::Gazer;r.actor=g.address;r.entity=entityOf(s,g.address);r.uuid=g.uuid;r.hasUuid=true;out.push_back(r);}
+    for(const auto& g:bts::readGazers(s,base,true)){Ref r;r.kind=Kind::Gazer;r.actor=g.address;r.entity=entityOf(s,g.address);r.uuid=g.uuid;r.hasUuid=g.uuid!=std::array<uint8_t,16>{};out.push_back(r);}
     uint64_t C=0,records=0;int32_t n=0;
     if(s.read(base+CatcherManagerSlot,&C,8)&&C&&s.read(C+0x88,&n,4)&&s.read(C+0x90,&records,8)&&records&&n>0&&n<=64)
         for(int32_t i=0;i<n;++i){uint8_t rec[0x110];if(!s.read(records+0x110*uint64_t(i),rec,sizeof rec)||rec[0xf0])continue;
