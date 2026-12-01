@@ -40,7 +40,7 @@ uint64_t wrapNode(uint64_t m,uint32_t id,uint32_t node,uint8_t queued){
 bool installed(){return installed_;}
 bool uninstall(uint64_t base,std::string& why){
 #ifndef _WIN32
-    (void)base;why="Windows only";return false;
+    (void)base;(void)why;return true;   // nothing is ever installed here
 #else
     if(!installed_)return true;
     auto* slots=reinterpret_cast<uint64_t*>(base+0x3d09910);
