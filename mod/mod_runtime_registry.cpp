@@ -669,7 +669,10 @@ namespace mod_runtime {
     // The copy's condition is said after the game's update has run on a replayed record: 100 ms, or a change of its pools or state.
     bool Runtime::nativeSettled(uint64_t key,const Vitals& v,uint64_t now){
         const auto it=hitNative.find(key);if(it==hitNative.end())return true;
-        if(now-it->second.at>=100||v.life!=it->second.life||v.stamina!=it->second.stamina||v.cond!=mod::enemies::Up){hitNative.erase(it);return true;}
+        if(now-it->second.at>=400||v.life!=it->second.life||v.stamina!=it->second.stamina||v.cond!=mod::enemies::Up){
+            std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ENEMYHIT settled key "<<mod::bosstrap::hexText(key)<<" after "<<(now-it->second.at)<<" ms life "<<it->second.life<<" -> "<<v.life<<" of "<<v.full
+                <<" stamina "<<it->second.stamina<<" -> "<<v.stamina<<" of "<<v.fullStamina<<" cond "<<mod::enemyhit::conditionName(v.cond)<<"\n";note(o.str().c_str());
+            hitNative.erase(it);return true;}
         return false;}
     void Runtime::runMuleStats(){
         namespace mh=mod::mulehit;const auto& g=mh::gate();std::ostringstream o;
