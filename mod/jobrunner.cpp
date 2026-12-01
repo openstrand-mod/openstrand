@@ -296,7 +296,7 @@ void Glue::trapSync(const jobs::TrapSync& t){
 #ifndef MUTANT_JOB_BEATEN_VANISHES
             // sync=authority: the members' conditions come from their authorities (enemyhit.h), so this game's copies fall as
             // theirs did and lie until their own group gives them back, like a trap beaten here.
-            if(it->authority&&t.cause==jobs::EventKind::TrapCleared){++it;continue;}
+            if(it->authority&&t.cause==jobs::EventKind::TrapCleared){it->clearedElsewhere=true;++it;continue;}
 #endif
             const char* why=t.cause==jobs::EventKind::TrapCleared?" (the convoy's: beaten in a member's game)"
                            :t.cause==jobs::EventKind::TrapDespawned?" (the convoy's: despawned in a member's game)"
@@ -368,11 +368,23 @@ void Glue::arenaFight(uint32_t serial,bool running,const std::string& why){
     refused_.push_back("boss_trap "+boss+": "+why);if(refused_.size()>PostsKept)refused_.erase(refused_.begin());
     jobs::Out o;runner_->trapRefused(trigger,why,o,boss);for(auto& n:o.notes)log_.push_back("JOB "+n.text+"\n");
 }
+void Glue::fallTick(const jobs::Sample& s,uint64_t now){
+    for(auto it=traps_.begin();it!=traps_.end();){
+        if(!it->clearedElsewhere){++it;continue;}
+        if(!it->clearedAt)it->clearedAt=now;
+        const auto seen=s.spawns.find(it->trigger);
+        if(seen!=s.spawns.end()&&(seen->second.cleared||seen->second.gone||seen->second.despawned)){it->clearedElsewhere=false;it->clearedAt=0;++it;continue;}   // they fell (they lie and are given back as any beaten trap's)
+#ifndef MUTANT_JOB_BEATEN_STANDS
+        if(now>=it->clearedAt+FallMs){cleanup(*it," (the convoy's: beaten in a member's game, its members there gone)");it=traps_.erase(it);continue;}
+#endif
+        ++it;}
+}
 void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(!runner_)return;
     last_=s;hostileOk_=f.hostile;down_=f.down;
     arenaOk_=f.arenaBosses&&f.spawner&&f.cargoCommands&&jobaction::tierOf(jobs::ActionKind::BossTrap)<=f.limit;
     for(auto& o:pending_){handle(o,f,now,s.at);}pending_.clear();
+    fallTick(s,now);
     if(auto line=countdown_.tick(now,runner_->job().name))say(*line);
     if(askedAt_&&now>askedAt_+3000){askedAt_=0;say("No answer: this server cannot start jobs together.",true);}
     jobs::Out o;runner_->feed(s,o);handle(o,f,now,s.at);
