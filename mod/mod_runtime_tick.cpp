@@ -347,7 +347,7 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif
-                tickAiTargetWatch(now);tickLpRedirect(now);tickPerception(now);tickAnimCopy(now,gameContext);tickWriteWatch(now);tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);tickBtAreas(now,gameContext);}
+                tickAiTargetWatch(now);tickLpRedirect(now);tickPerception(now);tickAnimCopy(now,gameContext);tickWriteWatch(now);tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);tickBtAreas(now,gameContext);tickBtProbe(gameContext);}
 #ifndef COOP_RELEASE
             stage="feature module";stages.enter("feature module",mod::nowUs());
             if(gameContext&&featHost)featHost->tick(mod::nowMs());
@@ -464,6 +464,11 @@ namespace mod_runtime {
                  if(config.puppetProbe&&!cargoCommand.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
                     std::istringstream in(text.substr(head.size()));std::string nm,k;float v=0;
                     if(in>>nm>>k>>v&&(k=="b"||k=="f"))runAnimSet(nm,k[0],v,gameContext);else note("ANIMSET usage: animset NAME b|f VALUE\n");}}
+                {const std::string stamp=mod::runStamp();const std::string head="btprobe ";   // lab: the BT probe (btprobe.h)
+                 if(!stamp.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("BTPROBE refused: needs puppet_probe (the lab's command files)\n");
+                    else if(const auto c=mod::btprobe::parse(text,stamp))runBtProbe(*c,gameContext);
+                    else note("BTPROBE usage: list | watch ID SECONDS | sleep ID | wake ID | pause ID on [actor]|off | place ID X Y Z [YAW] | hold ID | pose ID on [bend J]|off | copy SRC DST | off (each then the stamp)\n");}}
                 {const std::string stamp=mod::runStamp();const std::string head="animcopy ";
                  if(config.puppetProbe&&!cargoCommand.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos)runAnimCopy(text.substr(head.size()),gameContext);}
                 if(mod::labreads::parseWord(text,mod::runStamp(),"animvars")){

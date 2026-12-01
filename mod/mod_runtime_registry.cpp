@@ -732,6 +732,7 @@ namespace mod_runtime {
     namespace {
     mod::enemypose::Board& poseBoard(){static mod::enemypose::Board b;return b;}
     void poseApply(uint64_t entity,void* joints,uint32_t room){   // the game's animation workers (posehook.h)
+        mod::btprobe::applyPose(entity,joints,room);   // the lab's probe (btprobe.h): a table lookup that finds nothing unless a lab command watches this entity
         thread_local mod::enemypose::Snapshot s;
         if(poseBoard().lookup(entity,s)!=mod::enemypose::Board::Find::Yes||s.joints>room)return;
         mod::enemypose::applyTo(static_cast<uint8_t*>(joints),s.joints,s);}
@@ -800,6 +801,36 @@ namespace mod_runtime {
             static mod::enemypose::Snapshot s;s.entity=e;s.joints=shape->joints;s.hipsJoint=hipsJoint;s.weight=weight;s.hips=hips;s.mask={};
             for(size_t j=1;j<q.size();++j)if(known[j])s.set(unsigned(j),q[j]);
             if(poseBoard().publish(e,s))++poseShownN;}}
+    // ---- The BT probe (btprobe.h; lab) -----------------------------------------------------------------------------------------
+    void Runtime::tickBtProbe(bool gameContext){
+        if(!gameContext||!sampler||!config.puppetProbe)return;
+        if(!btProbe.active()&&!btProbeBound){btProbeWorld=0;return;}
+        const auto a=anchorNow();btProbeInWorld=inWorldNow();btProbeWorld=a.pose.available?a.entity:0;btProbePorterKnown=a.pose.available;
+        if(a.pose.available)btProbePorter={a.pose.position[0],a.pose.position[1],a.pose.position[2]};}
+    void Runtime::runBtProbe(const mod::btprobe::Command& c,bool gameContext){
+        namespace bp=mod::btprobe;
+        bp::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();
+#ifdef COOP_RELEASE
+        g.release=true;
+#endif
+        if(const char* why=bp::refusal(g);*why){note((std::string("BTPROBE refused: ")+why+"\n").c_str());return;}
+        if(!gameContext||!sampler){note("BTPROBE refused: not on the game thread\n");return;}
+        if(!btProbeBound){
+            try{bp::Native n=bp::native(*sampler);
+                n.poseAttach=[this](uint64_t e,std::string& why){mod::posehook::callback(&poseApply);return mod::posehook::attach(sampler->base,e,why);};
+                n.poseDetach=[this](uint64_t e,bool alive){if(sampler)mod::posehook::detach(sampler->base,e,alive);};
+                n.catcherActor=[this](uint32_t id,uint8_t type){return sampler?mod::bossapi::catcherActor(*sampler,id,type):uint64_t(0);};
+                btProbe.bind(n);btProbeBound=true;}
+            catch(const std::exception& e){note((std::string("BTPROBE refused: ")+e.what()+"\n").c_str());return;}}
+        const auto a=anchorNow();btProbeInWorld=inWorldNow();btProbeWorld=a.pose.available?a.entity:0;btProbePorterKnown=a.pose.available;
+        if(a.pose.available)btProbePorter={a.pose.position[0],a.pose.position[1],a.pose.position[2]};
+        bp::Frame f;f.s=sampler.get();f.base=sampler->base;f.world=btProbeWorld;f.nowMs=mod::nowMs();f.porter=btProbePorter;f.porterKnown=btProbePorterKnown;f.inWorld=btProbeInWorld;
+        for(const auto& line:btProbe.run(c,g,f))note((line+"\n").c_str());}
+    // Every game frame on the game thread (mod_game_thread_frame): holds, the copy, the watch and the status lines.
+    void Runtime::btProbeFrame(){
+        if(!btProbeBound||!sampler||!btProbe.active())return;
+        mod::btprobe::Frame f;f.s=sampler.get();f.base=sampler->base;f.world=btProbeWorld;f.nowMs=mod::nowMs();f.porter=btProbePorter;f.porterKnown=btProbePorterKnown;f.inWorld=btProbeInWorld;
+        for(const auto& line:btProbe.frame(f))note((line+"\n").c_str());}
     // ---- A MULE that notices a Sam (muleengage.h) ----------------------------------------------------------------------------
     mod::muleengage::State Runtime::engageRead(Engage& e,uint64_t actor){
         namespace me=mod::muleengage;namespace sr=mod::spawnreg;
