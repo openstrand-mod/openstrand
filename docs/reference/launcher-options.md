@@ -22,14 +22,14 @@ An audit of every option of OpenStrand: the keys of `mod.json`, the server rules
 
 The launcher shows every option that is built (owner decision, 2026-12-01: it is for testers to try everything built). A feature that is built but not, or only partly, tried in a real game has no label; its verification is in [STATUS.md](../../STATUS.md). Only an unfinished feature is labelled, with what is missing. A key the mod does not act on is not offered (see [What the launcher leaves out](#what-the-launcher-leaves-out)).
 
-The default of every option is the one in [configuration.md](configuration.md) and the launcher; the Group settings page changes none. The launcher writes a key only in the sessions it applies to: group keys only in group play, two-player keys only in a lobby.
+The default of every option is the one in [configuration.md](configuration.md) and the launcher. A launcher that was never started (no `player_id`, no `share_story_cases` in `launcher.ini`) begins with the recommended play style instead (`launcher/advice.*`); saved choices are never changed. The launcher writes a key only in the sessions it applies to: group keys only in group play, two-player keys only in a lobby.
 
 ## Summary
 
 | Group | Count |
 |---|---|
-| Launcher controls with an explanation | 142 |
-| `launcher.ini` keys with an explanation | 72 |
+| Launcher controls with an explanation | 153 |
+| `launcher.ini` keys with an explanation | 78 |
 | Mod configuration keys listed | 166 |
 | Keys with a control of their own | 54 |
 | Keys the launcher writes automatically | 44 |
@@ -160,7 +160,7 @@ Opened by **Change...** on **Play**.
 | Two players, direct (legacy) | `legacy_lobby` | Host a game opens the older two-player lobby over a direct connection instead of running a group server. Leave it off to host a group server, which is the way to play now. | only as host | host | none |
 | Build other players' structures | `build_received` | Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them. One may overlap something in your world. | next game start | me | none |
 | Test mode | `test_mode` | For testing: unlimited materials, stamina and blood in your solo and two-player games. The game does not play as it should. A server's rules decide for its games. | next game start | me | none |
-| New group-play features | `new_group_features` | Turns on signals, shouts, blood rescue, cargo hand-over, lost-cargo notices, structure materials and signs in group play. | next game start | me | none |
+| Show advanced settings | `show_advanced` | Shows the settings few players need: ports, the two-player lobby, test mode, jobs and the rules of a new world. | now | me | none |
 | Publish jobs from Strandbox | `publish_jobs` | Lets your game publish jobs to the group server and report runs. The start fails if the server refuses. | next game start | me | none |
 | Open my router's port | `port_mapping` | While you host, asks your router to forward the port so friends outside your home can join. The router is asked to close it again when you stop. | only as host | host | none |
 | Rules of a new group world | `group_policy` | Which rules a new group world starts with: friends share everything, a solo archive keeps one player, public asks for members and review. A world that exists keeps its rules. | only as host | host | none |
@@ -175,6 +175,13 @@ Opened by **Change...** on **Play**.
 
 | Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
+| Story with friends |  | Recommended. Sets the group settings for friends who play the story together: one set of an order's cases is enough, finishing early needs agreement, cutscenes are voted on. | next game start | everyone | none |
+| Stay together |  | Sets the group settings for a group that does everything side by side: every case is needed and everyone votes. One player who is away holds up the others. | next game start | everyone | none |
+| Own pace |  | Sets the group settings so that you see each other but deliver alone, and nobody waits for anybody. | next game start | me | none |
+| Try everything |  | Turns on every finished group setting, for testers. Back up your saves first. | next game start | everyone | none |
+| Use the recommended settings |  | Puts every group setting back to the recommended style. Your keys and distances stay as they are. | when clicked | me | none |
+| Show every setting | `show_all_settings` | Shows each group setting with what your present choice means. Off shows only the style. | now | me | none |
+| New group-play features | `new_group_features` | Turns on signals, shouts, blood rescue, cargo hand-over, lost-cargo notices, structure materials and signs in group play. | next game start | me | none |
 | Split story cargo | `share_story_cases` | Friends with the same story order under way share out its cases. A friend's hand-in waits at your destination for you to hand in. The choices below need this on. The host may have set this. | next game start | everyone in the group | none |
 | Cases when you take an order | `story_take_cases` | Taking a story order friends already carry cases for: keep all its cases, or leave out the ones a friend carries. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | none |
 | Cases others delivered | `story_delivered_cargo` | A friend hands in a case you also carry: it is taken from your load, or you keep it. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | none |
@@ -194,7 +201,7 @@ Opened by **Change...** on **Play**.
 | Hidden characters beyond | `body_hide_metres` | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | next game start | me | none |
 | Help a caught player struggle free | `group_pull_free` | Press N next to a player caught by a BT to help him struggle free, or to give blood to one who is down. Needs other players shown. | next game start | everyone in the group | none |
 | Carry a player who is down | `group_carry` | Press H next to a player who is down or caught to carry him, and again to set him down. Needs other players shown. H is also the default key for handing over cargo. | next game start | everyone in the group | none |
-| Load cargo onto a friend's vehicle | `group_load` | Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs cargo hand-over (New group-play features in Settings) and other players shown. | next game start | everyone in the group | none |
+| Load cargo onto a friend's vehicle | `group_load` | Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs cargo hand-over (New group-play features) and other players shown. | next game start | everyone in the group | none |
 | Gestures | `gestures` | Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only. | next game start | me | none |
 | Player list | `group_roster` | Hold O to list the players on the server with distance and state. [ and ] mark one and show where he is; the camera does not follow him. Needs other players shown. | next game start | me | none |
 | Share Odradek scans | `group_scan` | When you scan, the players near you are told what it found, as a message and marks. Needs other players shown. | next game start | everyone in the group | Unfinished: the game's own scan reveal is not shown for another player's scan |
@@ -213,7 +220,7 @@ Opened by **Change...** on **Play**.
 | Fights carry on when a player leaves | `fight_handoff` | When the player who offered a fight leaves, another player in it takes it over. Needs Offer my fights or Join offered fights. | next game start | everyone in the group | none |
 | Key to record a route | `route_record_key` | The key that records a route in the game and starts a challenge at its start. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about. | next game start | me | none |
 | Key for the job board | `job_board_key` | A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox. | next game start | me | none |
-| Key to hand cargo over | `handover_key` | The key that hands your cargo to the player next to you, takes what he offers and loads cargo onto a friend's vehicle. H is the default. J, F9 and the route key cannot be used. Needs New group-play features in Settings. | next game start | me | none |
+| Key to hand cargo over | `handover_key` | The key that hands your cargo to the player next to you, takes what he offers and loads cargo onto a friend's vehicle. H is the default. J, F9 and the route key cannot be used. Needs New group-play features. | next game start | me | none |
 | Key to shove in a hostile race | `hostile_key` | A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile. | next game start | me | none |
 | Key for Strandbox | `strandbox_key` | A key that opens Strandbox, the job editor, in the game, besides the menu on F7. F6 is the default. Off keeps F7 only. Needs Publish jobs from Strandbox in Settings. | next game start | me | none |
 
@@ -295,7 +302,7 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `job_mode` | the job's first mode | Jobs: Queue for next launch | not tracked | me |
 | `strandbox` | false; true in test mode when `jobs` ... | Settings: Publish jobs from Strandbox | Experimental 2026-11-23 | me |
 | `strandbox_key` | 117 (F6) with 'strandbox', else 0 | Group settings: Key for Strandbox (with Publish jobs from Strandbox) | In development | me |
-| `lost_cargo_notices` | false | Settings: New group-play features | In development | everyone |
+| `lost_cargo_notices` | false | Group settings: New group-play features | In development | everyone |
 | `build_received` | false | Settings: Build other players' structures | Supported 2026-11-17 | me |
 | `build_social` | false | Settings: Build other players' structures | In development | me |
 | `quick_chat` | false | Group settings: Quick chat wheel | In development | me |
@@ -304,11 +311,11 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `body_detail_metres` | 30 | Group settings: Simplified / Hidden beyond (m) | not tracked | me |
 | `body_hide_metres` | 0 | Group settings: Simplified / Hidden beyond (m) | not tracked | me |
 | `spectate` | false | Group settings: Watch other players' deliveries | Experimental 2026-11-22 | me |
-| `group_handover` | false | Settings: New group-play features | Experimental 2026-11-21 | everyone |
+| `group_handover` | false | Group settings: New group-play features | Experimental 2026-11-21 | everyone |
 | `group_enemy_positions` | false | Group settings: MULEs in the same place | Experimental 2026-11-22 | everyone |
 | `group_bosses` | false | Group settings: Story bosses together | Experimental 2026-11-23 | everyone |
-| `group_materials` | false | Settings: New group-play features | In development | everyone |
-| `group_signs` | false | Settings: New group-play features | In development | everyone |
+| `group_materials` | false | Group settings: New group-play features | In development | everyone |
+| `group_signs` | false | Group settings: New group-play features | In development | everyone |
 | `share_story_cases` | false | Group settings: Split story cargo and its five choices | Experimental | everyone |
 | `story_take_cases` | 'keep' | Group settings: Cases when you take an order | not tracked | everyone |
 | `story_finish` | 'each' | Group settings: Finish story orders | In development | everyone |
@@ -317,9 +324,9 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `story_delivered_cargo` | 'remove' | Group settings: Split story cargo and its four choices | not tracked | everyone |
 | `cutscene_skip` | 'each' | Group settings: Skipping cutscenes | Experimental | everyone |
 | `cutscene_vote_seconds` | 60 | Group settings: Waiting for votes | In development | everyone |
-| `group_signals` | false | Settings: New group-play features | In development | everyone |
-| `group_shout` | false | Settings: New group-play features | In development | everyone |
-| `group_rescue` | false | Settings: New group-play features | In development | everyone |
+| `group_signals` | false | Group settings: New group-play features | In development | everyone |
+| `group_shout` | false | Group settings: New group-play features | In development | everyone |
+| `group_rescue` | false | Group settings: New group-play features | In development | everyone |
 | `host_fights` | false | Group settings: Offer my fights | Experimental 2026-11-23 | everyone |
 | `join_fights` | false | Group settings: Join fights others offer | Experimental 2026-11-23 | everyone |
 | `route_record_key` | 75 (K) | Group settings: Key to record a route | not tracked | me |

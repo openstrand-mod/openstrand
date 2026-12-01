@@ -60,7 +60,7 @@ std::string hostDescription(Mode m,Story s) {
     if(m==Mode::Legacy)
         return "The older way for two players, over a direct connection with no server. It works as before. Open a lobby, copy its invite, then start when your friend is ready.";
     if(s==Story::Shared)
-        return "Everyone plays the same story. This PC runs the server and keeps your newest save on it: a friend who joins starts from your save the first time, then continues their own.";
+        return "Recommended for playing the story with friends. Everyone plays the same story. This PC runs the server and keeps your newest save on it: a friend who joins starts from your save the first time, then continues their own.";
     return "Everyone plays their own story with their own saves. This PC runs the server, and players who are near each other see each other.";
 }
 std::string primaryLabel(Mode m,Story s) {

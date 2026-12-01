@@ -233,7 +233,8 @@ See [Jobs](jobs.md#launcher-jobs-tab) for the queue and server policy rules.
 
 ## Settings
 
-Settings save immediately when changed:
+Settings save immediately when changed. Tick **Show advanced settings** for the ones few players need (ports, colour, the
+two-player lobby, test mode, jobs, the rules of a new world, invite links):
 
 - **Two players, direct (legacy):** off by default. When on, **Host a game** opens the older two-player lobby instead of
   running a group server (`legacy_lobby`).
@@ -244,9 +245,6 @@ Settings save immediately when changed:
   may overlap something in your world or stand where the game keeps other players' structures out; the server only
   keeps the objects of one kind in one answer 20 m apart. With it on, those structures also show their builder's name
   and likes. Turn it off to keep the game's own rules.
-- **New group-play features:** off by default (`new_group_features`). Enables in-game
-  signals, shouts, blood rescue (**N**), cargo handover (**H**), lost-cargo notices, structure materials and signs for
-  your own game in group play.
 - **Test mode:** off by default (`test_mode`). Applies to your solo and two-player games only; in group play,
   the server's rules decide whether test mode is on.
 - **Publish jobs from Strandbox on group servers (opt-in):** off by default (`publish_jobs`). Takes a job token from
@@ -261,15 +259,26 @@ Settings save immediately when changed:
 
 ## Group settings
 
-The **Group settings** page holds choices that apply to group servers only, from the next game start. A choice marked
-"everyone" works only when every player of the group turns it on. Every feature that is built has a check box here, so you can
-try it; a choice tells you what it needs (other players shown, the group server, another choice) and one that cannot work in
-a session is left out of it without an error. The label says **Unfinished** and what is missing for the few features that are
-not complete; a feature that is built has no label, tried in a real game or not. The page has sections for the story, playing
-together, cutscenes, other characters, helping each other, seeing each other, the shared world, fights and bosses, and five
-key choices (route recording, handing cargo over, Strandbox, the job board and shoving in a hostile race). A key that the game or OpenStrand already uses is
-named under the lists. The story choices act only while **Split story cargo** is on, and the page says so; the two vote settings
-of the cutscenes do nothing while everyone skips alone.
+The **Group settings** page asks one question: how do you want to play together? Choose a style, and have your friends choose
+the same one. It applies in group play from the next game start, and it never touches your keys or distances.
+
+| Style | For | What it means | Keep in mind |
+|---|---|---|---|
+| **Story with friends** (recommended) | 2 to 4 friends at about the same place in the story | One set of an order's cases is enough, and each of you finishes your own order. Finishing early needs agreement (hold **F10**). More than half vote to skip a cutscene. Players near each other meet the same MULEs | You may wait for the friend with the last case, for up to about two minutes after they leave |
+| **Stay together** | A group that always plays at the same time | Missing cases appear when everyone with the order is at the destination, an order needs every case, and everyone votes to skip | One player who is away or idle holds up the others |
+| **Own pace** | Friends who want company, not shared deliveries | You see each other and each other's structures, deliver alone, and nobody waits | Your stories drift apart |
+| **Try everything** | Testers | Every finished option is on | More keys and more that can go wrong: back up your saves first |
+
+A new launcher starts on **Story with friends**. A launcher you used before keeps your choices; if they are not one of the
+styles, the page lists what differs from the recommended style, and **Use the recommended settings** takes it. Choosing a style
+over your own mix asks first. The host's server may set the story and cutscene choices for everyone.
+
+**Show every setting** opens the settings one by one. Values are marked "(recommended)", and the line under each setting says
+what your present choice means, and for a box that is off also what turning it on would do. A choice marked "everyone" works
+between players who both turn it on. Settings that cannot act are hidden (the story choices while **Split story cargo** is off,
+the vote times while everyone skips alone), and one that cannot work in a session is left out of it without an error. The
+label says **Unfinished** and what is missing for the few features that are not complete. A key that the game or OpenStrand
+already uses is named under the key lists.
 
 | Choice | What it does | Who | Label |
 |---|---|---|---|
@@ -282,6 +291,7 @@ of the cutscenes do nothing while everyone skips alone.
 | **Skipping cutscenes** | Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this. | everyone | none |
 | **Waiting for votes** | How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone. Does nothing while everyone skips alone. | everyone | none |
 | **Players in a cutscene together** | How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together. Does nothing while everyone skips alone. | everyone | none |
+| **New group-play features** | Turns on signals, shouts, blood rescue (N), cargo hand-over (H), lost-cargo notices, structure materials and signs in group play. | you | none |
 | **Quick chat wheel** | Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server. | you | none |
 | **Watch other players' deliveries** | Watch a player near you make a delivery through their view, from the player list (hold O). Needs Player list and other players shown. | you | none |
 | **Story bosses together** | Players near each other fight a story boss together, with one health bar for all of them. | everyone | none |
@@ -292,7 +302,7 @@ of the cutscenes do nothing while everyone skips alone.
 | **Hidden characters beyond** | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | you | none |
 | **Help a caught player struggle free** | Press N next to a player caught by a BT to help him struggle free, or to give blood to one who is down. Needs other players shown. | everyone | none |
 | **Carry a player who is down** | Press H next to a player who is down or caught to carry him, and again to set him down. Needs other players shown. H is also the default key for handing over cargo. | everyone | none |
-| **Load cargo onto a friend's vehicle** | Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs cargo hand-over (New group-play features in Settings) and other players shown. | everyone | none |
+| **Load cargo onto a friend's vehicle** | Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs cargo hand-over (New group-play features) and other players shown. | everyone | none |
 | **Gestures** | Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only. | you | none |
 | **Player list** | Hold O to list the players on the server with distance and state. [ and ] mark one and show where he is; the camera does not follow him. Needs other players shown. | you | none |
 | **Share Odradek scans** | When you scan, the players near you are told what it found, as a message and marks. Needs other players shown. | everyone | Unfinished: the game's own scan reveal is not shown for another player's scan |
@@ -311,11 +321,11 @@ of the cutscenes do nothing while everyone skips alone.
 | **Fights carry on when a player leaves** | When the player who offered a fight leaves, another player in it takes it over. Needs Offer my fights or Join offered fights. | everyone | none |
 | **Key to record a route** | The key that records a route in the game and starts a challenge at its start. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about. | you | none |
 | **Key for the job board** | A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox. | you | none |
-| **Key to hand cargo over** | The key that hands your cargo to the player next to you, takes what he offers and loads cargo onto a friend's vehicle. H is the default. J, F9 and the route key cannot be used. Needs New group-play features in Settings. | you | none |
+| **Key to hand cargo over** | The key that hands your cargo to the player next to you, takes what he offers and loads cargo onto a friend's vehicle. H is the default. J, F9 and the route key cannot be used. Needs New group-play features. | you | none |
 | **Key to shove in a hostile race** | A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile. | you | none |
 | **Key for Strandbox** | A key that opens Strandbox, the job editor, in the game, besides the menu on F7. F6 is the default. Off keeps F7 only. Needs Publish jobs from Strandbox in Settings. | you | none |
 
-Everything is off, or at the game's own value, until you change it. A choice that needs something the server does not give (a
+A choice that needs something the server does not give (a
 notice token, other players drawn) is left out of the game's config without an error.
 
 ## What an option does

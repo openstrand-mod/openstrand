@@ -233,9 +233,11 @@ inline Kind kindOf(HWND h){auto& s=state();auto it=s.kinds.find(h);return it==s.
 template<class Draw> void paintWindow(HWND h,HDC print,Draw draw) {
     PAINTSTRUCT ps{};HDC target=print?print:BeginPaint(h,&ps);RECT rc;GetClientRect(h,&rc);if(!print)rc=ps.rcPaint;
     if(target&&width(rc)>0&&height(rc)>0) {
-        HDC mem=CreateCompatibleDC(target);HBITMAP bmp=CreateCompatibleBitmap(target,width(rc),height(rc));auto old=SelectObject(mem,bmp);
-        SetViewportOrgEx(mem,-rc.left,-rc.top,nullptr);fill(mem,rc,pal().bg);draw(mem);SetViewportOrgEx(mem,0,0,nullptr);
-        BitBlt(target,rc.left,rc.top,width(rc),height(rc),mem,0,0,SRCCOPY);
+        // From the window's own corner, not the area's: GDI+ clips to the bitmap without the DC's origin, which lost the frames
+        // of fields low in the window.
+        HDC mem=CreateCompatibleDC(target);HBITMAP bmp=CreateCompatibleBitmap(target,rc.right,rc.bottom);auto old=SelectObject(mem,bmp);
+        IntersectClipRect(mem,rc.left,rc.top,rc.right,rc.bottom);fill(mem,rc,pal().bg);draw(mem);
+        BitBlt(target,rc.left,rc.top,width(rc),height(rc),mem,rc.left,rc.top,SRCCOPY);
         SelectObject(mem,old);DeleteObject(bmp);DeleteDC(mem);
     }
     if(!print)EndPaint(h,&ps);

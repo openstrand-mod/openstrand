@@ -107,6 +107,7 @@ const std::vector<Option> base{
     {"BuildReceived","build_received","Build other players' structures","Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them. One may overlap something in your world.",W::NextGame,H::Me,S::Plain},
     {"TestModeBox","test_mode","Test mode","For testing: unlimited materials, stamina and blood in your solo and two-player games. The game does not play as it should. A server's rules decide for its games.",W::NextGame,H::Me,S::Experimental},
     {"NewGroupFeatures","new_group_features","New group-play features","Turns on signals, shouts, blood rescue, cargo hand-over, lost-cargo notices, structure materials and signs in group play.",W::NextGame,H::Me,S::InDevelopment},
+    {"AdvancedBox","show_advanced","Show advanced settings","Shows the settings few players need: ports, the two-player lobby, test mode, jobs and the rules of a new world.",W::Now,H::Me,S::Plain},
     {"PublishJobs","publish_jobs","Publish jobs from Strandbox","Lets your game publish jobs to the group server and report runs. The start fails if the server refuses.",W::NextGame,H::Me,S::Experimental},
     {"PortMapBox","port_mapping","Open my router's port","While you host, asks your router to forward the port so friends outside your home can join. The router is asked to close it again when you stop.",W::AsHost,H::Host,S::InDevelopment},
     {"GroupPolicy","group_policy","Rules of a new group world","Which rules a new group world starts with: friends share everything, a solo archive keeps one player, public asks for members and review. A world that exists keeps its rules.",W::AsHost,H::Host,S::Plain},
@@ -117,6 +118,12 @@ const std::vector<Option> base{
     {"VoiceOutput","voice_output","Playback device","The speakers or headset the other players' voices play on.",W::NextGame,H::Me,S::InDevelopment},
     {"Protocol","","Open invite links here","Makes links that start with openstrand:// open in this launcher, for your Windows user only.",W::Click,H::Me,S::Plain},
     // ---- Group settings (new)
+    {"StyleStory","","Story with friends","Recommended. Sets the group settings for friends who play the story together: one set of an order's cases is enough, finishing early needs agreement, cutscenes are voted on.",W::NextGame,H::Group,S::Plain},
+    {"StyleTogether","","Stay together","Sets the group settings for a group that does everything side by side: every case is needed and everyone votes. One player who is away holds up the others.",W::NextGame,H::Group,S::Plain},
+    {"StyleOwn","","Own pace","Sets the group settings so that you see each other but deliver alone, and nobody waits for anybody.",W::NextGame,H::Me,S::Plain},
+    {"StyleAll","","Try everything","Turns on every finished group setting, for testers. Back up your saves first.",W::NextGame,H::Group,S::Plain},
+    {"StyleReset","","Use the recommended settings","Puts every group setting back to the recommended style. Your keys and distances stay as they are.",W::Click,H::Me,S::Plain},
+    {"ShowAllBox","show_all_settings","Show every setting","Shows each group setting with what your present choice means. Off shows only the style.",W::Now,H::Me,S::Plain},
     {"StoryCases","share_story_cases","Split story cargo","Friends with the same story order under way share out its cases. A friend's hand-in waits at your destination for you to hand in. The choices below need this on. The host may have set this.",W::NextGame,H::Group,S::Experimental},
     {"StoryTake","story_take_cases","Cases when you take an order","Taking a story order friends already carry cases for: keep all its cases, or leave out the ones a friend carries. Needs Split story cargo. The host may have set this.",W::NextGame,H::Group,S::Experimental},
     {"StoryDelivered","story_delivered_cargo","Cases others delivered","A friend hands in a case you also carry: it is taken from your load, or you keep it. Needs Split story cargo. The host may have set this.",W::NextGame,H::Group,S::Experimental},
@@ -138,7 +145,7 @@ const std::vector<Option> base{
     // an unfinished feature is labelled, and the label says what is missing)
     {"GroupPullFree","group_pull_free","Help a caught player struggle free","Press N next to a player caught by a BT to help him struggle free, or to give blood to one who is down. Needs other players shown.",W::NextGame,H::Group,S::Experimental},
     {"GroupCarry","group_carry","Carry a player who is down","Press H next to a player who is down or caught to carry him, and again to set him down. Needs other players shown. H is also the default key for handing over cargo.",W::NextGame,H::Group,S::Experimental},
-    {"GroupLoad","group_load","Load cargo onto a friend's vehicle","Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs cargo hand-over (New group-play features in Settings) and other players shown.",W::NextGame,H::Group,S::Experimental},
+    {"GroupLoad","group_load","Load cargo onto a friend's vehicle","Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs cargo hand-over (New group-play features) and other players shown.",W::NextGame,H::Group,S::Experimental},
     {"GestureBox","gestures","Gestures","Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only.",W::NextGame,H::Me,S::Experimental},
     {"GroupRoster","group_roster","Player list","Hold O to list the players on the server with distance and state. [ and ] mark one and show where he is; the camera does not follow him. Needs other players shown.",W::NextGame,H::Me,S::Experimental},
     {"GroupScan","group_scan","Share Odradek scans","When you scan, the players near you are told what it found, as a message and marks. Needs other players shown.",W::NextGame,H::Group,S::Unfinished,"the game's own scan reveal is not shown for another player's scan"},
@@ -157,7 +164,7 @@ const std::vector<Option> base{
     {"FightHandoff","fight_handoff","Fights carry on when a player leaves","When the player who offered a fight leaves, another player in it takes it over. Needs Offer my fights or Join offered fights.",W::NextGame,H::Group,S::Experimental},
     {"RouteKey","route_record_key","Key to record a route","The key that records a route in the game and starts a challenge at its start. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about.",W::NextGame,H::Me,S::Plain},
     {"BoardKey","job_board_key","Key for the job board","A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox.",W::NextGame,H::Me,S::Plain},
-    {"HandoverKey","handover_key","Key to hand cargo over","The key that hands your cargo to the player next to you, takes what he offers and loads cargo onto a friend's vehicle. H is the default. J, F9 and the route key cannot be used. Needs New group-play features in Settings.",W::NextGame,H::Me,S::Plain},
+    {"HandoverKey","handover_key","Key to hand cargo over","The key that hands your cargo to the player next to you, takes what he offers and loads cargo onto a friend's vehicle. H is the default. J, F9 and the route key cannot be used. Needs New group-play features.",W::NextGame,H::Me,S::Plain},
     {"HostileKey","hostile_key","Key to shove in a hostile race","A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile.",W::NextGame,H::Me,S::Plain},
     {"StrandboxKey","strandbox_key","Key for Strandbox","A key that opens Strandbox, the job editor, in the game, besides the menu on F7. F6 is the default. Off keeps F7 only. Needs Publish jobs from Strandbox in Settings.",W::NextGame,H::Me,S::Plain},
     // ---- About
@@ -214,7 +221,7 @@ const std::vector<Option>& table(){
             if(!std::strcmp(o.control,"StoryTake"))o.what="Taking a story order friends already carry cases for: keep all its cases, or leave out the ones a friend carries. The host may have set this.";
 #endif
 #ifdef MUTANT_OPTIONS_HANDOVER_DEFAULT
-            if(!std::strcmp(o.control,"HandoverKey"))o.what="The key that hands your cargo to the player next to you. Needs New group-play features in Settings.";
+            if(!std::strcmp(o.control,"HandoverKey"))o.what="The key that hands your cargo to the player next to you. Needs New group-play features.";
 #endif
 #ifdef MUTANT_OPTIONS_GROUP_LOAD_NEEDS
             if(!std::strcmp(o.control,"GroupLoad"))o.what="Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.";

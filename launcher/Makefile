@@ -27,7 +27,7 @@ build:
 build/version.rc: FORCE | build
 	python3 -B ../tools/versioninfo.py "$(VERSION)" openstrand.exe "OpenStrand launcher" $@
 PORTMAP_SRC = portmap.cpp
-OPTIONS_SRC = options_text.cpp owner_rules.cpp
+OPTIONS_SRC = options_text.cpp owner_rules.cpp advice.cpp
 VOICE_SRC = voice.cpp voice_client.cpp
 VOICE_HEADERS = voice.h voice_wire.h voice_client.h voice_wasapi_win.h ../vendor/g711/g711.h
 build/openstrand.exe: main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
@@ -227,6 +227,16 @@ options-text-test: build/options-text-test
 	python3 -B ../mod/mutants.py --sources "$(OPTIONS_TEST_SRC)" --prefix build/mutant-options- OPTIONS_TABLE_SHORT OPTIONS_NO_STATUS OPTIONS_NO_WHO OPTIONS_NO_WHEN OPTIONS_EMPTY_TEXT OPTIONS_JARGON OPTIONS_LONG OPTIONS_MISSING_INI OPTIONS_MISSING_CONTROL OPTIONS_STORY_STATUS OPTIONS_STORY_WHO OPTIONS_STORY_HOST OPTIONS_COLOUR_PLAIN OPTIONS_SCAN_NO_MISSING OPTIONS_TRIED_WORDS OPTIONS_GROUP_LOAD_NEEDS OPTIONS_BUILT_LABELLED OPTIONS_DEATH_PLAIN OPTIONS_STORY_NEEDS OPTIONS_HANDOVER_DEFAULT --args "main.cpp" && echo KILLED 20 launcher option text mutants
 test: options-text-test
 .PHONY: options-text-test
+
+# The recommendations (advice.h): play styles, recommended values and the consequence of every value.
+ADVICE_TEST_SRC = advice_test.cpp advice.cpp options_text.cpp $(SRC) ../world/signatures.cpp
+build/advice-test: $(ADVICE_TEST_SRC) advice.h options_text.h group_features.h $(HEADERS) | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(ADVICE_TEST_SRC) -o $@
+advice-test: build/advice-test
+	./build/advice-test
+	python3 -B ../mod/mutants.py --sources "$(ADVICE_TEST_SRC)" --prefix build/mutant-advice- ADVICE_UNFINISHED ADVICE_NO_MARK ADVICE_FRESH && echo KILLED 3 launcher advice mutants
+test: advice-test
+.PHONY: advice-test
 
 # Playthroughs (playthroughs.h, ../docs/reference/launcher.md "Playthroughs"): the save sets of each story, switched
 # under a journal, in a temporary tree with a file system that fails at every operation. Links only the save code.

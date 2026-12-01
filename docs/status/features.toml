@@ -1231,7 +1231,7 @@ verified = "2026-11-21"
 record = "docs/VERIFICATION.md#cargo-handed-to-another-player"
 next = "live-test"
 task = "Hand over gear (a weapon, a PCC, a ladder or a climbing anchor) and hand a case to a player whose load is full; both are built and unrun, and what the game does with a full load is unknown."
-test = "Setup: both players turn on **Settings**, **New group-play features**, and join one group server whose rules have `cargo` on. Do: A holds a case within 4 m of B and presses **H**; B presses **H** to take it. Repeat with a ladder, and with B carrying a full load. Expect: the case leaves A and B gets exactly one (on his back or at his feet); the ladder arrives as a new one; with a full load, report what happens."
+test = "Setup: both players turn on **Group settings** (**Show every setting**), **New group-play features**, and join one group server whose rules have `cargo` on. Do: A holds a case within 4 m of B and presses **H**; B presses **H** to take it. Repeat with a ladder, and with B carrying a full load. Expect: the case leaves A and B gets exactly one (on his back or at his feet); the ladder arrives as a new one; with a full load, report what happens."
 needs = "two-pcs"
 
 [[feature]]
@@ -1298,7 +1298,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#down-caught-calls-shouts-and-vitals-of-the"
 next = "live-test"
 task = "Run the signals in the real game: the info-log lines for down, caught, free and calls, blood and stamina on the name tag, the shout from the caller's body and the HUD marker on a downed player are unrun."
-test = "Setup: both players turn on **Settings**, **New group-play features**, and join one group server. Do: within 80 m of B, A is knocked down, then caught by BTs, gets free, and calls out. Expect: B's info log names A for each (down, back on his feet, caught, got free, calling out), A's blood and stamina show after his name, the call is heard from A's body, and a HUD marker sits on A while he is down or caught."
+test = "Setup: both players turn on **Group settings** (**Show every setting**), **New group-play features**, and join one group server. Do: within 80 m of B, A is knocked down, then caught by BTs, gets free, and calls out. Expect: B's info log names A for each (down, back on his feet, caught, got free, calling out), A's blood and stamina show after his name, the call is heard from A's body, and a HUD marker sits on A while he is down or caught."
 needs = "two-pcs"
 
 [[feature]]
@@ -1363,7 +1363,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#blood-for-a-downed-or-caught-player"
 next = "live-test"
 task = "Give blood to a downed or caught player in the real game; whether blood given to a porter who is down changes anything for him is unknown."
-test = "Setup: both players turn on **Settings**, **New group-play features**, and join one group server. Do: B is down or caught by BTs; A, with at least half his blood, stands within 3 m and presses **N**. Expect: B's blood rises by a quarter of A's maximum and A's falls by the same; both info logs name the other; a second **N** within 10 s gives nothing."
+test = "Setup: both players turn on **Group settings** (**Show every setting**), **New group-play features**, and join one group server. Do: B is down or caught by BTs; A, with at least half his blood, stands within 3 m and presses **N**. Expect: B's blood rises by a quarter of A's maximum and A's falls by the same; both info logs name the other; a second **N** within 10 s gives nothing."
 needs = "two-pcs"
 
 [[feature]]
@@ -1558,7 +1558,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#signs-at-once"
 next = "live-test"
 task = "Check that another player's sign is drawn with its comment and likes, can be liked, is kept after a save, and that a sign made from the game's menu is uploaded (all unknown)."
-test = "Setup: both players turn on **Settings**, **New group-play features**, then join one group server. Do: player A puts up a sign with a comment; player B goes there and likes it. Expect: the sign stands in B's game with A's comment; A gets the like."
+test = "Setup: both players turn on **Group settings** (**Show every setting**), **New group-play features**, then join one group server. Do: player A puts up a sign with a comment; player B goes there and likes it. Expect: the sign stands in B's game with A's comment; A gets the like."
 needs = "two-pcs"
 
 [[feature]]
@@ -2376,7 +2376,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#finding-the-group-play-features"
 next = "live-test"
 task = "Hold F1 in group play with and without the new group-play features and check that the H and N lines appear only when those keys are on (not run live)."
-test = "Setup: launcher **Settings**, **New group-play features** on; join a group server (**Play**, **Join a friend**, **Join group**). Do: hold **F1** in the game; then turn the setting off, join again and hold **F1**. Expect: with it on, the page explains **H** (hand over held cargo) and **N** (give blood); with it off, neither line is shown."
+test = "Setup: launcher **Group settings** (**Show every setting**), **New group-play features** on; join a group server (**Play**, **Join a friend**, **Join group**). Do: hold **F1** in the game; then turn the setting off, join again and hold **F1**. Expect: with it on, the page explains **H** (hand over held cargo) and **N** (give blood); with it off, neither line is shown."
 needs = "game"
 
 [[feature]]
@@ -2388,7 +2388,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#launcher-opt-in-for-new-group-play-features"
 next = "live-test"
 task = "Turn the launcher setting on and off and check in two games on one server that signals, shouts, rescue, handover, lost-cargo notices, materials and signs are on only with it (game-free tests only)."
-test = "Setup: two players on one group server, both with launcher **Settings**, **New group-play features** on. Do: join with **Play**, **Join a friend**, **Join group**; try **H** (hand cargo over) and **N** (give blood to a downed player) near each other; then turn the setting off, join again and try them. Expect: the keys work with the setting on and do nothing with it off."
+test = "Setup: two players on one group server, both with launcher **Group settings** (**Show every setting**), **New group-play features** on. Do: join with **Play**, **Join a friend**, **Join group**; try **H** (hand cargo over) and **N** (give blood to a downed player) near each other; then turn the setting off, join again and try them. Expect: the keys work with the setting on and do nothing with it off."
 needs = "two-pcs"
 
 [[feature]]
