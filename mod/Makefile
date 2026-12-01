@@ -439,6 +439,8 @@ build/double-test: double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp 
 	$(CXX) $(FLAGS) double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp -o $@
 double-test: build/double-test
 	./build/double-test
+	python3 -B mutants.py --sources "double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp" --prefix build/mutant-double-guard- DOUBLE_GUARD DOUBLE_GUARD_LATE DOUBLE_GUARD_STAYS DOUBLE_GUARD_YIELD && echo KILLED 4 stand-in guard mutants
+	python3 -B mutants.py --sources "double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp" --prefix build/mutant-double-guard- DOUBLE_GUARD DOUBLE_GUARD_LATE DOUBLE_GUARD_STAYS DOUBLE_GUARD_YIELD && echo KILLED 4 stand-in guard mutants
 .PHONY: double-test
 build/structures-fuzz: structures_fuzz.cpp structures.cpp structures.h discovery.cpp | build
 	$(CXX) $(FLAGS) structures_fuzz.cpp structures.cpp discovery.cpp -o $@
