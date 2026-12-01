@@ -33,6 +33,10 @@ constexpr bool isTrapKey(uint64_t k){return (k&KeyBit)!=0&&k<=bc::SteerKeyMax;}
 // epoch (authority::withEpoch), the low 40 bits a hash of its locator UUID.
 constexpr uint64_t WorldBit=uint64_t(1)<<50;
 constexpr bool isWorldKey(uint64_t k){return (k&WorldBit)!=0&&(k>>48)==4&&k<=bc::SteerKeyMax;}
+// A world BT's key (btworld.h, bt_identity.h): bit 49 set, bits 48, 50 and 51 clear, bits 40..47 free for the epoch, the low 40
+// bits a hash of its locator UUID. It travels in the same STEER and is said by the same Owner as the MULEs' and the traps'.
+constexpr uint64_t BtBit=uint64_t(1)<<49;
+constexpr bool isBtKey(uint64_t k){return (k&BtBit)!=0&&(k>>48)==2&&k<=bc::SteerKeyMax;}
 constexpr uint32_t keyTeam(uint64_t k){return uint32_t((k>>14)&0xffffff);}
 constexpr unsigned keyTrigger(uint64_t k){return unsigned((k>>8)&63);}
 constexpr unsigned keyMember(uint64_t k){return unsigned(k&255);}
@@ -77,7 +81,7 @@ private:
     std::map<uint64_t,uint64_t> owners_,members_;std::map<uint64_t,Seen> seen_;
 };
 // Only the trap members of a STEERED (the rest: the MULEs of group_enemy_positions), and the rest without them. `world`
-// (given: group_enemy_authority) says which keys of the world's MULEs this game tracks (isWorldKey and a member of its
+// (given: group_enemy_authority) says which keys of the world's MULEs and BTs this game tracks (isWorldKey or isBtKey and a member of its
 // table): those go with the trap members, and never to the rest (groupmules.h's holders), whose keys are a MULE's own 52 bits.
 bc::SteerNews trapPart(const bc::SteerNews&,bool trap,const std::function<bool(uint64_t)>& world={});
 }

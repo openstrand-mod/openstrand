@@ -4,7 +4,7 @@
 namespace mod::trapsteer {
 std::vector<bc::SteerGroup> Owner::say(const std::vector<Member>& members,uint64_t now,size_t room){
     std::vector<const Member*> order;
-    for(const auto& m:members)if(isTrapKey(m.key)||isWorldKey(m.key))order.push_back(&m);
+    for(const auto& m:members)if(isTrapKey(m.key)||isWorldKey(m.key)||isBtKey(m.key))order.push_back(&m);
     // The oldest said first (never said: first of all), then by key: every member gets its turn.
     auto last=[&](const Member* m){auto it=said_.find(m->key);return it==said_.end()?uint64_t(0):it->second;};
 #ifndef MUTANT_TRAPSTEER_NO_TURNS
@@ -29,7 +29,7 @@ std::vector<bc::SteerGroup> Owner::say(const std::vector<Member>& members,uint64
 }
 void Mirror::heard(const bc::SteerNews& n,uint64_t now){
     for(const auto& g:n.groups)for(const auto& p:g.poses){
-        if(!isTrapKey(p.key)&&!isWorldKey(p.key))continue;
+        if(!isTrapKey(p.key)&&!isWorldKey(p.key)&&!isBtKey(p.key))continue;
         const uint64_t key=authority::bare(p.key);
         auto o=owners_.find(trapOf(key));std::optional<uint64_t> from;if(o!=owners_.end())from=o->second;
 #ifndef MUTANT_TRAPSTEER_MEMBER_IGNORED
@@ -71,7 +71,7 @@ bc::SteerNews trapPart(const bc::SteerNews& n,bool trap,const std::function<bool
     for(const auto& g:n.groups){bc::SteerGroup k=g;k.poses.clear();
         for(const auto& p:g.poses)
 #ifndef MUTANT_TRAPSTEER_WORLD_LEAK
-            if((isTrapKey(p.key)||(world&&isWorldKey(p.key)&&world(p.key)))==trap)
+            if((isTrapKey(p.key)||(world&&(isWorldKey(p.key)||isBtKey(p.key))&&world(p.key)))==trap)
 #else
             if(isTrapKey(p.key)==trap)   // the mutant: a tracked world MULE's pose goes to the MULEs' holders
 #endif

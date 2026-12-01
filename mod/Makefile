@@ -17,8 +17,8 @@ SRC = bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp tra
 HEADERS = bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h reload.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h rewards.h signals.h ui.h orderload.h carts.h wheels.h controls.h link.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h outfit.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
 SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h
-SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp
-HEADERS += bt_identity.h bt_authority.h bt_snapshot.h
+SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_bts.cpp
+HEADERS += bt_identity.h bt_authority.h bt_snapshot.h btworld.h
 SRC += storyfinish.cpp
 HEADERS += storyfinish.h ../world/storyfinish_format.h
 HOSTFINISH_SRC = storyfinish_test.cpp storyfinish.cpp story.cpp ../launcher/saves.cpp orders.cpp discovery.cpp ../core/core.cpp
@@ -1548,6 +1548,24 @@ else
 endif
 .PHONY: worldmules-test
 test: worldmules-test
+# The world's gazers under the authority and puppets scheme (btworld.h): keys, which gazers a game follows, a Sam's observation,
+# what a game wakes when it stops, the hits, two games sharing one gazer; on Windows (WSL interop) the same test as an exe.
+BTWORLD_SRC = btworld_test.cpp btworld.cpp bt_authority.cpp bt_identity.cpp worldmules.cpp authority.cpp trapsteer.cpp enemyanim.cpp enemies.cpp discovery.cpp ../core/core.cpp
+BTWORLD_MUTANTS = BTWORLD_ALONE BTWORLD_DEAD BTWORLD_NO_BODY BTWORLD_NO_KEEP BTWORLD_REMOTE_SELF BTWORLD_NO_CAP BTWORLD_TELEPORT BTWORLD_SPEED_STALE BTWORLD_CAUGHT
+build/btworld-test: $(BTWORLD_SRC) btworld.h bt_authority.h bt_identity.h worldmules.h trapsteer.h authority.h bts.h enemies.h enemyanim.h ../core/broadcast.h | build
+	$(CXX) $(FLAGS) $(BTWORLD_SRC) -o $@
+btworld-test: build/btworld-test
+	./build/btworld-test
+	python3 -B mutants.py --sources "$(BTWORLD_SRC)" --prefix build/mutant-btworld- $(BTWORLD_MUTANTS) && echo KILLED $(words $(BTWORLD_MUTANTS)) world gazer mutants
+ifeq ($(SKIP_WINDOWS_TESTS),1)
+	@echo "btworld windows test: skipped (SKIP_WINDOWS_TESTS=1)"
+else
+	$(MINGW) $(WINFLAGS) $(BTWORLD_SRC) -o build/btworld-test.exe -lws2_32 -lbcrypt
+	@./build/btworld-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "btworld windows test: no Windows interop, skipped"; exit 0; fi; \
+	 ./build/btworld-test.exe || exit 1
+endif
+.PHONY: btworld-test
+test: btworld-test
 # The spawn registry (spawnreg.h, spawnkinds.h): every boss and enemy placed at will through one front door, against
 # fake spawners; its kinds table against the spawners' own tables; one mutant per protection.
 # The ground under a point (groundz.h): the physics query's pick, the lab line.

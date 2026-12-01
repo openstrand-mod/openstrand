@@ -197,3 +197,59 @@ them (`mod/worldmules.h`, the engineering reference is `research/world-mule-auth
   bookkeeping alone is static evidence only. Whether a realized copy keeps the camp phase the authority has (the actor's phase is
   not copied). What the MULE manager saves of a teleported copy. Everything in the game: no run yet.
 
+## Gazers that notice every Sam (group_enemy_authority)
+
+Configuration: the same `group_enemy_authority` key as the MULEs (off by default; needs `group_enemies`, `relay_mode` `broadcast`
+and `others`; not in the launcher). Status: In development, built and tested game-free, not run in the game
+([STATUS.md](../../../STATUS.md#group-enemy-authority-gazers)).
+
+Every game has the same gazers (the floating BTs) with the same locator UUID, and each game's copy notices its own game's porter
+only. With the option on, each gazer near this porter is a member of the same authority table as the MULEs: the game of the Sam it
+notices runs it awake and native, every other game's copy has its AI asleep and is placed and posed from the authority's
+(`mod/btworld.h`, glue in `mod/mod_runtime_bts.cpp`, research in `research/bt-multi-sam.md`).
+
+- **Which gazers a game follows.** Every 200 ms, while a BT area is active here (the gazer manager's active-area count), each gazer that
+  is alive, realized (LOD 2 with an entity) and within 60 m of this porter (80 m once followed), the nearest 12 at most. Nothing is
+  followed while no other player is known within 250 m (280 m once followed; the same presence rule and 12 s grace as the MULEs). A
+  gazer another game runs whose said place is within 60 m of this porter (80 m) is followed too, whatever its own copy's place or LOD
+  here (it must be alive). A gazer without a locator (made for the moment by the game) is never followed.
+- **Its key.** Bit 49 set (`bt_identity::memberKey`), the low 40 bits a hash of the locator UUID, bits 40 to 47 the epoch. It travels
+  in the same STEER and ACT as the MULEs' keys and goes to the table, never to `group_enemy_positions`' holders.
+- **Its authority.** The same table (hysteresis, hold, epoch, stale) with the interest `bt_authority.h` computes: a Sam is audible to a
+  gazer within 12 m (6 m crouched, none with the breath held), 20 m per m/s of speed (half when crouched), 80 m in a vehicle; the nearest
+  audible Sam wins; when none is audible the authority stays. A Sam that is down or caught is never chosen; a Sam a gazer holds keeps it
+  (no hand-over in a grab) until the grab ends. The numbers are policy, not game constants.
+- **What a game knows of each Sam.** Speed (from his positions, 0 after a jump of 40 m, at most 30 m/s), crouching, riding in a vehicle,
+  caught and able (his presence flags and `able`). **Unknown:** holding the breath and scanning with the Odradek: no validated reader
+  exists in this build, both are read as false, so a Sam is never taken to be hiding by them (a crouched, still Sam is heard within 6 m).
+- **The authority's copy** is awake and native. It says its place and heading as an animation sample without records (a gazer has no
+  animation manager the mod copies) and its joints through the pose stream.
+- **Every other game's copy** has its AI asleep (`MsgSleepAIIndividual` on its DSAIIndividual, only when the chain validates:
+  `btprobe.h`), is placed every frame, entity then actor, between the last two samples, and its joints are written from the pose
+  stream (`poseShape` of its own skeleton, wrapped pose handlers). A gazer that cannot be put to sleep with its detection suppressed
+  is left native.
+- **What the puppet cannot do, and what it still can.** Its AI is asleep (no hunting, no grab action) and the update of its knowledge
+  component (`0x29a84c0`, the detection rate, last-known facts, noise and breath notices) is skipped for it by a wrap of that vtable
+  slot, byte-pinned, per component, undone on release. The actor bit `+0x88` bit 1 (skips the whole actor update) is NOT used: whatever
+  else reads that bit is unknown, and it would also stop the life poll. Still possible: the actor update `0x2995210` still runs its
+  own detection phase and distance to this game's Sam (the feedback phase byte `+0x1a8`, the timer, the id `+0x1b0`), and the entity's
+  other components (damage, floating, cord, background music) run; whether that phase byte alone can start the detection sound or HUD
+  is unknown. The skip set holds 16 components (btprobe's lab pause shares it); the wrap stays installed after release with an empty set,
+  so every knowledge component runs the original.
+- **Hits.** A puppet's life lost between two polls (actor `+0x180`, only this porter's blows can lower it: its own AI is asleep) goes to the
+  authority as a hit without a native record and counts as threat; the authority lowers its awake copy's life by that amount and at zero
+  uses the game's own destroy (`bts::nativeDestroy`). The existing `group_enemies` gazer-dead events still spread a destroyed gazer by its
+  UUID to every game, so a gazer killed on the authority is destroyed in the others. The puppet keeps the life it lost.
+- **Hand-over and release.** As the MULEs': the new authority's copy is woken with its place kept, the old one put to sleep; a copy this
+  game stops following is woken only when its actor is in the look just read and its AI still reads asleep (address, UUID), its knowledge
+  skip is lifted and its pose wraps are put back; a copy that is not in the list any more, or a world change, drops the records without
+  a call; with no readable list a slept copy is kept to try again.
+- **Lab.** `worldbts STAMP` prints one `WORLDBT key K uuid U actor A player P epoch E mine yes|no puppet yes|no asleep yes|no wrapped
+  yes|no life L interest_self I porter_m M at X Y Z` line per followed gazer and a summary; the log has `WORLDBT` lines for each claim,
+  sleep, wake and hit and a summary every 10 s, `AUTHORITY world gazer` for each hand-over.
+- **Tests.** `btworld_test.cpp` (keys, which gazers, the remote picks, speeds and observations, the release, the hits, two games on one
+  gazer through the shared table; mutants ALONE, DEAD, NO_BODY, NO_KEEP, REMOTE_SELF, NO_CAP, TELEPORT, SPEED_STALE, CAUGHT), the
+  bit-49 keys in `trapsteer_test.cpp`. The fake world has no gazers: there is no fake-world test.
+- **Not done, unknown.** The catchers and the hunters' hands (not followed). Pitch and roll of a puppet (placed upright by heading).
+  Whether the actor update's detection phase of a puppet has a visible or audible effect. Breath and scan as noise. Everything in the game:
+  no run yet.

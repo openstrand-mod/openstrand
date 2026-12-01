@@ -1,0 +1,246 @@
+#include "runtime.h"
+
+// The world's own gazers under the authority and puppets scheme (btworld.h; docs/reference/features/enemies.md "MULEs that react to every
+// Sam"): the members' selection and authority each look, the AI's sleep and wake, the suppression of a puppet's detection, the puppets'
+// placing every frame, the awake copies' places said, and the life a hit took on a puppet. The table, the STEER, the ACT samples, the
+// pose stream and the hits are the MULEs' (mod_runtime_world.cpp, mod_runtime_registry.cpp); this file only adds the gazer's own parts.
+namespace mod_runtime {
+#ifndef _WIN32
+#pragma GCC visibility push(hidden)
+#endif
+    namespace {
+    namespace bp=mod::btprobe;
+    std::string hexKey(uint64_t k){std::ostringstream o;o<<"0x"<<std::hex<<k;return o.str();}
+    std::string uuidText(const std::array<uint8_t,16>& u){std::ostringstream o;o<<std::hex<<std::setfill('0');for(uint8_t b:u)o<<std::setw(2)<<unsigned(b);return o.str();}
+    // A gazer's chain as btprobe.h validates it: the actor is live and a gazer actor, still owns its entity, the entity's DSAIIndividualComponent
+    // has two agreeing AI pointers and its AI is a DSAIIndividual with a state byte; k: its knowledge component when that reads as the class.
+    struct Chain {bool ok=false;uint64_t ai=0,k=0;uint8_t state=0;};
+    Chain chainOf(const mod::discovery::Sampler& s,uint64_t actor,uint64_t entity){
+        Chain c;uint8_t live=0;uint64_t vt=0;
+        if(!actor||!entity||!s.read(actor+bp::ActorLive,&live,1)||!live||!s.read(actor,&vt,8)||vt!=s.base+bp::GazerActorVtable||mod::multitarget::actorEntity(s,actor)!=entity)return c;
+        bp::Ref r;r.kind=bp::Kind::Gazer;r.actor=actor;r.entity=entity;
+        const bp::Bt b=bp::read(s,s.base,r,{},false);
+        if(!b.ai.why.empty()||!b.ai.ai||!b.ai.sleep||!b.ai.classOk||!b.ai.agree)return c;
+        c.ok=true;c.ai=*b.ai.ai;c.state=*b.ai.sleep;if(b.k&&b.kValid)c.k=*b.k;
+        return c;}
+    }
+    bool Runtime::wbtApi(){
+        if(wbtNativeTried)return wbtNative.has_value();
+        wbtNativeTried=true;
+        try{wbtNative=bp::native(*sampler);}catch(const std::exception& e){note((std::string("WORLDBT unavailable: ")+e.what()+"\n").c_str());return false;}
+        if(!wbtNative->unavailable.empty()||!wbtNative->sleep||!wbtNative->wake||!wbtNative->setEntity||!wbtNative->setActor||!wbtNative->pauseInstall||!wbtNative->pauseSet){
+            note(("WORLDBT unavailable: "+(wbtNative->unavailable.empty()?std::string("a native call is missing"):wbtNative->unavailable)+"\n").c_str());wbtNative.reset();return false;}
+        // The suppression levers are pinned by bytes (btprobe.h "Pause"): without them no gazer is put to sleep, every one stays native.
+        if(const auto why=wbtNative->pauseInstall();!why.empty()){note(("WORLDBT unavailable: the knowledge wrap is refused ("+why+"): gazers stay native\n").c_str());wbtNative.reset();return false;}
+        return true;}
+    // The knowledge components whose update is skipped: those of the slept puppets, nothing else.
+    void Runtime::wbtSuppress(){
+        if(!wbtNative||!wbtNative->pauseSet)return;
+        std::vector<uint64_t> ks;
+        for(const auto& [key,w]:wbtWalkers){const auto i=wbtInfo.find(key);if(w.puppet&&w.slept&&i!=wbtInfo.end()&&i->second.k&&i->second.wrapped)ks.push_back(i->second.k);}
+        wbtNative->pauseSet(ks);}
+    // The world went: every actor, AI and entity the records name is the old world's; nothing is called.
+    void Runtime::wbtForget(const char* why){
+        if(!wbtWalkers.empty()||!wbtInfo.empty()||!wbtFollowed.empty())note(("WORLDBT the world changed ("+std::string(why)+"): "+std::to_string(wbtWalkers.size())+" member(s) forgotten, nothing woken\n").c_str());
+        wbtStat.forgotten+=wbtWalkers.size();
+        wbtWalkers.clear();wbtInfo.clear();wbtFollowed.clear();wbtMineEntity.clear();wbtPuppetEntity.clear();wbtSpeeds.clear();
+        if(wbtNative&&wbtNative->pauseSet)wbtNative->pauseSet({});}
+    void Runtime::wbtWake(const std::vector<uint64_t>& keys,const char* why){
+        for(auto key:keys){auto w=wbtWalkers.find(key);auto i=wbtInfo.find(key);
+            if(w==wbtWalkers.end()||i==wbtInfo.end()){wbtWalkers.erase(key);wbtInfo.erase(key);continue;}
+            if(w->second.slept&&wbtNative&&sampler){
+                const auto c=chainOf(*sampler,i->second.actor,i->second.entity);float life=1;sampler->read(i->second.actor+mod::btprobe::ActorLife,&life,4);
+                if(c.ok&&life>0&&c.state!=mod::mulegoal::AiRunning){wbtNative->wake(c.ai);++w->second.wakes;++wbtStat.wakes;
+                    note(("WORLDBT "+hexKey(key)+" "+uuidText(i->second.uuid)+" is not followed any more ("+why+"): woken\n").c_str());}
+                else note(("WORLDBT "+hexKey(key)+" "+uuidText(i->second.uuid)+" is not followed any more ("+why+"): its AI is not asleep any more or it is destroyed, nothing to wake\n").c_str());}
+            poseRelease(key);
+            wbtWalkers.erase(w);wbtInfo.erase(i);wbtMineEntity.erase(key);wbtPuppetEntity.erase(key);}
+        wbtSuppress();}
+    void Runtime::wbtRestore(){
+        if(wbtWalkers.empty()||!sampler)return;
+        std::vector<uint64_t> keys;for(const auto& [k,w]:wbtWalkers)keys.push_back(k);
+        wbtWake(keys,"the feature module is reloaded");}
+    // A member's AI by this game's rule: this game's (or nobody's) awake and native, another game's asleep with its detection suppressed.
+    // True: a slept puppet (placed every frame from the authority's samples).
+    bool Runtime::wbtAi(uint64_t key,Walker& w,WbtInfo& info,const std::string& head,uint64_t now){
+        const auto* e=trapAuth.find(key);if(!e||!sampler)return false;
+        const bool mine=e->player==config.playerId,nobody=e->player==0;
+        if(mine||nobody){w.puppet=false;info.lifeKnown=false;
+            if(w.slept){
+                const auto c=chainOf(*sampler,info.actor,info.entity);
+                if(wbtNative&&c.ok&&c.state!=mod::mulegoal::AiRunning){wbtNative->wake(c.ai);++w.wakes;++wbtStat.wakes;
+                    note((head+(nobody?" is nobody's: woken, native\n":" is this game's (epoch "+std::to_string(e->epoch)+"): woken, its own AI\n")).c_str());}
+                w.slept=false;info.wrapped=false;wbtSuppress();}
+            return false;}
+        if(!w.puppet){w.puppet=true;w.puppetAt=0;}
+        if(!w.slept||now>=info.chainAt+1000){
+            info.chainAt=now;const auto c=chainOf(*sampler,info.actor,info.entity);
+            if(c.ok){info.ai=c.ai;info.k=c.k;
+                if(w.slept&&c.state==mod::mulegoal::AiRunning){w.slept=false;info.wrapped=false;}   // its AI came back awake by itself (the body was made again): asleep again
+                if(!w.slept&&c.k&&wbtApi()){wbtNative->sleep(c.ai);w.slept=true;info.wrapped=true;++w.sleeps;++wbtStat.sleeps;wbtSuppress();
+                    note((head+" is player "+std::to_string(e->player)+"'s (epoch "+std::to_string(e->epoch)+"): asleep, a puppet (detection skipped)\n").c_str());}}}
+        info.placeOk=w.slept&&wbtNative&&bp::placeCheck(*sampler,sampler->base,info.actor).empty();
+        return w.slept;}
+    void Runtime::tickWorldBts(uint64_t now,std::vector<mod::trapsteer::Member>& mine,std::set<uint64_t>& authKeys,std::vector<mod::authority::Sam>& sams,bool& samsRead){
+        namespace bw=mod::btworld;namespace au=mod::authority;namespace ts=mod::trapsteer;namespace bi=mod::bt_identity;
+        const bool want=config.groupEnemyAuthority&&crowd&&sampler;
+        if(!want&&wbtWalkers.empty()&&wbtInfo.empty()&&wbtFollowed.empty())return;
+        authKeys.insert(wbtFollowed.begin(),wbtFollowed.end());   // what stays tracked while this look reads nothing
+        if(!sampler)return;
+        const auto anchor=anchorNow();const uint64_t world=anchor.pose.available?anchor.entity:0;
+        bool going=false;
+#ifndef MOD_FAKE_NETWORK
+        {const auto g=worldGoing();going=g.first||g.second;}
+        going=going||(cache.local.flags&ds::PrivateRoom)!=0;
+#endif
+        // No porter, loading, Game Over or a private room: nothing is read or written (the world frees its actors). What was put to
+        // sleep stays recorded: woken once the same world is back and its actors are in the list, forgotten when it is another.
+        if(!world||going){wbtPaused=true;return;}
+        if(wbtPorter&&world!=wbtPorter)wbtForget("another porter");
+        wbtPorter=world;wbtPaused=false;
+        ++wbtStat.looks;
+        // A BT area is active here (the rain): the gazer manager's active-area count [rec: btareas.h GazerActiveAreas].
+        bool areaActive=false;
+        {uint64_t g=0;int32_t n=0;areaActive=sampler->read(sampler->base+mod::btareas::GazerManagerSlot,&g,8)&&g&&sampler->read(g+mod::btareas::GazerActiveAreas,&n,4)&&n>0&&n<=64;}
+        std::vector<bw::Look> looks;
+        if(areaActive||!wbtWalkers.empty()||!wbtHeard.fresh(now).empty()){
+            for(const auto& g:mod::bts::readGazers(*sampler,sampler->base)){bw::Look l;l.g=g;
+                std::array<double,3> at{};if(sampler->read(g.address+bp::ActorPlace,at.data(),24))l.at=at;else l.at={NAN,NAN,NAN};
+                l.entity=mod::multitarget::actorEntity(*sampler,g.address)!=0;looks.push_back(l);}}
+        const bool readable=!looks.empty();
+        const bool following=want&&cache.available&&!cache.gated;
+        const auto p=mod::puppet::transform(anchor.pose).position;const bw::Vec3 here{p[0],p[1],p[2]};
+        if(!samsRead){sams=liveSams();samsRead=true;}
+        std::optional<double> otherM;
+        for(const auto& s:sams)if(s.player!=config.playerId){const double d=std::hypot(s.at[0]-here[0],s.at[1]-here[1]);if(!otherM||d<*otherM)otherM=d;}
+        for(const auto& s:sams)wbtSpeeds.note(s.player,s.at,now);
+        // What each Sam does, as far as this game knows (btworld.h): speed from his places, crouch, vehicle and caught from his presence flags.
+        std::vector<mod::bt_authority::Observation> obs;mod::bt_authority::Observation own;
+        for(const auto& s:sams){uint16_t flags=0;
+            if(s.player==config.playerId)flags=cache.local.flags;else for(const auto& o:othersShown)if(o.id==s.player){flags=o.render.state.flags;break;}
+            obs.push_back(bw::observationOf(s.player,s.at,wbtSpeeds.of(s.player,now),flags,s.able));
+            if(s.player==config.playerId)own=obs.back();}
+        const auto picks=bw::select(looks,here,wbtFollowed,following,areaActive,otherM,wbtHeard.fresh(now),config.playerId);
+        std::set<uint64_t> now_;wbtMineEntity.clear();wbtPuppetEntity.clear();
+        for(const auto& pk:picks){const auto& l=looks[pk.index];
+            now_.insert(pk.key);
+            auto& info=wbtInfo[pk.key];auto& w=wbtWalkers[pk.key];
+            if(w.actor!=l.g.address){const bool was=w.actor!=0;w=Walker{};w.actor=l.g.address;if(was)info=WbtInfo{};}
+            info.actor=l.g.address;info.entity=mod::multitarget::actorEntity(*sampler,l.g.address);info.uuid=l.g.uuid;info.at=l.at;info.metres=pk.metres;info.seenAt=now;info.life=l.g.life;
+            const std::string head="WORLDBT "+hexKey(pk.key)+" "+uuidText(l.g.uuid);
+            wbtAuth.track(pk.key,0,now);
+            if(pk.remote&&trapAuth.of(pk.key)==0){   // another game's gazer said near this porter: its authority is taken as heard, its place goes to the mirror
+                wbtAuth.heard(pk.key,pk.player,pk.epoch,now);trapMirror.member(pk.key,trapAuth.of(pk.key));
+                ds::broadcast::SteerNews n;n.source=pk.player;ds::broadcast::SteerGroup g;ds::broadcast::SteerPose sp;sp.key=pk.key;sp.position=pk.at;sp.flags=ts::Alive;g.poses.push_back(sp);n.groups.push_back(g);
+                trapMirror.heard(n,now);
+                note((head+": followed for the place player "+std::to_string(pk.player)+" says ("+std::to_string(int(std::hypot(pk.at[0]-l.at[0],pk.at[1]-l.at[1])))+" m from this game's copy)\n").c_str());}
+            wbtHeard.forget(pk.key);
+            au::Vec3 place=l.at;   // this game's own copy, when it runs it (or nobody does)
+            if(!trapAuth.mine(pk.key,config.playerId)){if(const auto at=trapMirror.where(pk.key,now))place=at->at;}
+            if(own.player)info.interest=mod::bt_authority::interest(bi::Kind::Gazer,place,own);
+            const auto why=wbtAuth.decide(pk.key,bi::Kind::Gazer,place,obs,config.playerId,now);
+            if(why!=au::Why::None){++wbtStat.claims;
+                note((head+": this game takes it ("+au::name(why)+", epoch "+std::to_string(trapAuth.find(pk.key)->epoch)+", interest "+std::to_string(int(info.interest))+")\n").c_str());}
+            trapMirror.member(pk.key,trapAuth.of(pk.key));
+            const auto* e=trapAuth.find(pk.key);
+            const bool asleep=wbtAi(pk.key,w,info,head,now);
+            if(e&&e->player==config.playerId){
+                ts::Member s;s.key=au::withEpoch(pk.key,e->epoch);s.at=l.at;s.flags=ts::Alive;
+                std::array<float,9> m{};if(sampler->read(l.g.address+bp::ActorBasis,m.data(),36))s.heading=bp::yawOf(m.data())*3.14159265358979323846/180.0;
+                mine.push_back(s);
+                if(!w.slept&&info.entity)wbtMineEntity[pk.key]=info.entity;}
+            else if(asleep&&info.placeOk&&info.entity)wbtPuppetEntity[pk.key]=info.entity;}
+        // What stopped being followed: slept copies woken (when their actor is in this look), the rest dropped.
+        std::vector<mod::worldmules::Kept> kept;
+        for(const auto& [key,w]:wbtWalkers){const auto i=wbtInfo.find(key);if(i==wbtInfo.end())continue;
+            mod::worldmules::Kept k;k.key=key;k.address=w.actor;k.id=0;k.uuid=i->second.uuid;k.slept=w.slept;kept.push_back(k);}
+        const auto rel=bw::release(kept,now_,looks,readable,!following);
+        if(!rel.wake.empty())wbtWake(rel.wake,following?"out of reach, no BT area, or no other player near":"the option is off or this game is not in play");
+        for(auto key:rel.forget){auto w=wbtWalkers.find(key);
+            if(w!=wbtWalkers.end()&&w->second.slept)note(("WORLDBT "+hexKey(key)+": a slept copy is not in the list any more: dropped without a call\n").c_str());
+            ++wbtStat.forgotten;wbtWalkers.erase(key);wbtInfo.erase(key);wbtMineEntity.erase(key);wbtPuppetEntity.erase(key);}
+        wbtSuppress();
+        wbtFollowed=now_;authKeys.insert(now_.begin(),now_.end());wbtTickedAt=now;
+        if(now>=wbtNoteAt&&(!now_.empty()||wbtStat.sleeps||wbtStat.wakes)){wbtNoteAt=now+10000;
+            size_t mineN=0,puppetN=0;for(auto key:now_){const auto* e=trapAuth.find(key);if(e&&e->player==config.playerId)++mineN;else if(e&&e->player)++puppetN;}
+            note(("WORLDBT followed "+std::to_string(now_.size())+" mine "+std::to_string(mineN)+" puppets "+std::to_string(puppetN)+" claims "+std::to_string(wbtStat.claims)+" sleeps "+std::to_string(wbtStat.sleeps)
+                +" wakes "+std::to_string(wbtStat.wakes)+" forgotten "+std::to_string(wbtStat.forgotten)+" placed "+std::to_string(wbtStat.placed)+" hits_said "+std::to_string(wbtStat.hitsSaid)
+                +" hits_applied "+std::to_string(wbtStat.hitsApplied)+" looks "+std::to_string(wbtStat.looks)+"\n").c_str());}
+    }
+    // Each game frame: every slept puppet, entity then actor (the actor update copies the entity's place into the actor), at the place
+    // between the last two samples its authority said (the pose stream carries the joints). Nothing unless the last look is recent and
+    // the actor still reads as the gazer that owns the entity.
+    void Runtime::wbtFrame(uint64_t now){
+        if(!wbtNative||!sampler||!mod::enemyanim::fresh(now,wbtTickedAt))return;
+        for(const auto& [key,entity]:wbtPuppetEntity){
+            const auto i=wbtInfo.find(key);if(i==wbtInfo.end()||!i->second.placeOk||i->second.entity!=entity)continue;
+            const uint64_t actor=i->second.actor;uint8_t live=0;uint64_t vt=0;
+            if(!sampler->read(actor+bp::ActorLive,&live,1)||!live||!sampler->read(actor,&vt,8)||vt!=sampler->base+bp::GazerActorVtable||mod::multitarget::actorEntity(*sampler,actor)!=entity)continue;
+            std::array<double,3> at{};double heading=0;
+            const auto h=animHeard.find(key);
+            if(h!=animHeard.end()&&now<=h->second.at+AnimStaleMs)animPlaceAt(h->second,now,at,heading);
+            else if(const auto m=trapMirror.where(key,now)){at=m->at;if(const auto old=animHeard.find(key);old!=animHeard.end())heading=old->second.s.heading;}   // no sample lately: where the STEER says
+            else continue;
+            if(!std::isfinite(at[0])||!std::isfinite(at[1])||!std::isfinite(at[2])||std::fabs(at[0])>bp::PlaceMaxM||std::fabs(at[1])>bp::PlaceMaxM||std::fabs(at[2])>bp::PlaceMaxM)continue;
+            mod::bossapi::Transform t{};for(int c=0;c<3;++c)t.position[c]=at[size_t(c)];
+            const auto b=bp::basisOf(heading*180.0/3.14159265358979323846);for(int c=0;c<9;++c)t.basis[c]=b[size_t(c)];
+            wbtNative->setEntity(entity,&t);wbtNative->setActor(actor,&t);++wbtStat.placed;}}
+    // This game's awake gazers, said as animation samples without records (a gazer has no animation controls to copy): place and heading.
+    void Runtime::wbtSay(std::vector<mod::enemyanim::Sample>& out){
+        const uint64_t now=mod::nowMs();
+        for(const auto& [key,entity]:wbtMineEntity){
+            const auto i=wbtInfo.find(key);const auto* e=trapAuth.find(key);
+            if(i==wbtInfo.end()||!e||e->player!=config.playerId||now>i->second.seenAt+WorldFreshMs)continue;
+            std::array<double,3> at{};std::array<float,9> m{};
+            if(!sampler->read(i->second.actor+bp::ActorPlace,at.data(),24)||!sampler->read(i->second.actor+bp::ActorBasis,m.data(),36))continue;
+            if(!std::isfinite(at[0])||!std::isfinite(at[1])||!std::isfinite(at[2])||std::fabs(at[0])>mod::enemyanim::PositionMax||std::fabs(at[1])>mod::enemyanim::PositionMax||std::fabs(at[2])>mod::enemyanim::PositionMax)continue;
+            mod::enemyanim::Sample s;s.key=mod::authority::withEpoch(key,e->epoch);s.at=at;s.heading=std::remainder(bp::yawOf(m.data())*3.14159265358979323846/180.0,2*3.14159265358979323846);
+            s.layout=0;s.records=0;   // [inf] a sample with no records carries the place and the heading alone
+            out.push_back(std::move(s));}}
+    // The life a slept puppet lost since the last poll (only this game's porter's blows can lower it: its own AI is asleep) goes to its
+    // authority as a hit (no native record), which lowers the awake gazer's life; the threat is recorded here at once.
+    void Runtime::wbtHits(uint64_t now){
+        namespace eh=mod::enemyhit;
+        if(!sampler)return;
+        for(auto& [key,w]:wbtWalkers){auto i=wbtInfo.find(key);if(i==wbtInfo.end())continue;auto& info=i->second;
+            if(!w.puppet||!w.slept){info.lifeKnown=false;continue;}
+            float life=0;if(!sampler->read(info.actor+bp::ActorLife,&life,4)||!std::isfinite(life)){info.lifeKnown=false;continue;}
+            if(info.lifeKnown){const float d=mod::btworld::drop(info.lifeSeen,life);
+                if(d>0){eh::Hit h;h.key=key;h.life=d;h.condition=mod::enemies::Up;
+                    if(hitSend.add(h,now)){++wbtStat.hitsSaid;trapAuth.threat(key,config.playerId,eh::points(h),now);
+                        note(("WORLDBT "+hexKey(key)+" hit said: life "+std::to_string(int(info.lifeSeen))+" -> "+std::to_string(int(life))+"\n").c_str());}}}
+            info.lifeSeen=life;info.lifeKnown=true;}}
+    // The authority's gazer takes a heard hit: its life lowered by what the puppet lost; at zero the game's own destroy (the BT events then tell the others).
+    void Runtime::wbtApplyHit(const mod::enemyhit::Applied& a){
+        const auto i=wbtInfo.find(a.hit.key);
+        if(!sampler||i==wbtInfo.end()||!trapAuth.mine(a.hit.key,config.playerId)||mod::nowMs()>i->second.seenAt+WorldFreshMs||i->second.actor==0){++hitStat.dropped;
+            note(("WORLDBT hit for "+hexKey(a.hit.key)+" from "+std::to_string(a.from)+" dropped: no awake copy of it here\n").c_str());return;}
+        const uint64_t actor=i->second.actor;float life=0;
+        if(!sampler->read(actor+bp::ActorLife,&life,4)||!std::isfinite(life)||life<=0){++hitStat.dropped;return;}
+        const float now=mod::btworld::lowered(life,a.hit.life);
+        if(now<=0){
+            if(!btTried){btTried=true;try{btDestroy=mod::bts::nativeDestroy(*sampler);btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());}}
+            if(btDestroy)btDestroy(actor);}
+        else{static const auto poke=mod::mulegoal::nativePoke();poke(actor+bp::ActorLife,&now,4);}
+        ++wbtStat.hitsApplied;++hitStat.applied;
+        note(("WORLDBT "+hexKey(a.hit.key)+" hit from "+std::to_string(a.from)+": life "+std::to_string(int(life))+" -> "+std::to_string(int(now))+(now<=0?" (destroyed)":"")+"\n").c_str());}
+    void Runtime::runWorldBts(){
+        const uint64_t now=mod::nowMs();size_t n=0;
+        for(const auto& [key,i]:wbtInfo){
+            const auto* e=trapAuth.find(key);const auto w=wbtWalkers.find(key);
+            const bool puppet=w!=wbtWalkers.end()&&w->second.puppet,asleep=w!=wbtWalkers.end()&&w->second.slept;
+            std::ostringstream o;o<<"WORLDBT key "<<hexKey(key)<<" uuid "<<uuidText(i.uuid)<<" actor "<<hexKey(i.actor)
+               <<" player "<<(e&&e->player?std::to_string(e->player):std::string("-"))<<" epoch "<<(e?std::to_string(int(e->epoch)):std::string("-"))
+               <<" mine "<<(e&&e->player==config.playerId?"yes":"no")<<" puppet "<<(puppet?"yes":"no")<<" asleep "<<(asleep?"yes":"no")<<" wrapped "<<(i.wrapped?"yes":"no");
+            float life=0;if(sampler&&sampler->read(i.actor+bp::ActorLife,&life,4)&&std::isfinite(life))o<<" life "<<int(life);else o<<" life -";
+            o<<" interest_self "<<int(i.interest)<<" porter_m "<<int(i.metres);
+            {std::array<double,3> at{};if(sampler&&sampler->read(i.actor+bp::ActorPlace,at.data(),24)&&std::isfinite(at[0]))o<<std::fixed<<std::setprecision(2)<<" at "<<at[0]<<" "<<at[1]<<" "<<at[2];}
+            o<<"\n";note(o.str().c_str());++n;}
+        note(("WORLDBT "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", followed "+std::to_string(wbtFollowed.size())+", claims "+std::to_string(wbtStat.claims)
+            +" sleeps "+std::to_string(wbtStat.sleeps)+" wakes "+std::to_string(wbtStat.wakes)+" forgotten "+std::to_string(wbtStat.forgotten)+" placed "+std::to_string(wbtStat.placed)
+            +" hits_said "+std::to_string(wbtStat.hitsSaid)+" hits_applied "+std::to_string(wbtStat.hitsApplied)+", knowledge skipped "+std::to_string(bp::knowledgeSkipped())
+            +(wbtPaused?" (paused: loading)":"")+(config.groupEnemyAuthority?"":" (option off)")+" (now "+std::to_string(now)+")\n").c_str());}
+#ifndef _WIN32
+#pragma GCC visibility pop
+#endif
+} // namespace mod_runtime
