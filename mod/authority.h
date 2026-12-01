@@ -12,6 +12,12 @@
 // so a member always has exactly the authority every game last heard. A trap option `sync=authority` turns it on (the
 // default `owner`: trapsteer.h's owner says every member).
 //
+// A Sam is not only the nearest: a player expects the Sam that hit a member to be fought (threat: a decaying score per
+// player, spread over every game as the hit is broadcast, the tables may disagree for a moment and still converge, as
+// only the claimed epoch counts), a Sam that is down or in a cutscene cannot be fought (able), the members of one trap
+// share out between the Sams near them (group, crowding), and a member just handed over is kept a little (MinKeepMs)
+// so two Sams of equal distance do not pass it back and forth.
+//
 // Pure: no game, socket or clock.
 #include <array>
 #include <cstdint>
@@ -33,22 +39,39 @@ constexpr uint8_t epochOf(uint64_t key){return uint8_t((key&EpochMask)>>EpochShi
 constexpr uint64_t bare(uint64_t key){return key&~EpochMask;}
 // a comes after b (serial arithmetic on 8 bits: a difference of 1..127 is later).
 constexpr bool later(uint8_t a,uint8_t b){return a!=b&&uint8_t(a-b)<128;}
-struct Sam {uint64_t player=0;Vec3 at{};};   // a live player's porter (this game's own included)
+// Threat: each point is worth ThreatM metres of distance, at most ThreatCap points count, a score halves every
+// ThreatHalfMs (computed from the timestamps, no per-tick state), a Sam with at least ThreatMin points is a candidate
+// out to ThreatReachM, and a hit that makes another Sam the best takes the member after ThreatHoldMs, not HoldMs.
+constexpr double ThreatM=10,ThreatCap=4,ThreatMin=0.25,ThreatReachM=150;
+constexpr uint64_t ThreatHalfMs=6000,ThreatHoldMs=300;
+// A member just handed over stays at least this long against a mere 'nearer' (not against threat, unable, stale, pin).
+constexpr uint64_t MinKeepMs=2500;
+// Spread: each other member of the same group a Sam already holds counts SpreadM metres against it, at most SpreadCapM.
+constexpr double SpreadM=3,SpreadCapM=9;
+struct Sam {uint64_t player=0;Vec3 at{};bool able=true;};   // a live player's porter (this game's own included); able: can be fought (not down, dead, caught, in a cutscene or menu room)
 // One member: its authority and epoch; heardAt: the authority's last pose (this game's own claim counts as heard);
 // candidate: the Sam nearer by HysteresisM since candidateSince; pin: a lab hand-over (0: none); handovers: authority
-// changes this game saw; claims: of those, its own.
-struct Entry {uint64_t player=0,heardAt=0,candidate=0,candidateSince=0,pin=0;uint8_t epoch=0;uint32_t handovers=0,claims=0;};
-enum class Why : uint8_t {None,Nearer,Stale,Pinned};
+// changes this game saw; claims: of those, its own; group: the member's trap (0: none, for the spread); changedAt: when
+// this game last saw the authority change (0: never); threats: per player the score and when it was last raised.
+struct Entry {uint64_t player=0,heardAt=0,candidate=0,candidateSince=0,pin=0;uint8_t epoch=0;uint32_t handovers=0,claims=0;
+    uint64_t group=0,changedAt=0;std::map<uint64_t,std::pair<double,uint64_t>> threats;};
+enum class Why : uint8_t {None,Nearer,Stale,Pinned,Threat,Unable,First};
 const char* name(Why);
 class Table {
 public:
-    // A member this game knows: its first authority is the trap's owner (epoch 0). True when it is new.
-    bool track(uint64_t key,uint64_t owner,uint64_t now);
+    // A member this game knows: its first authority is the trap's owner (epoch 0; owner 0: nobody yet, the nearest able
+    // Sam within EngageM claims it at once). group: the member's trap, for the spread. True when it is new.
+    bool track(uint64_t key,uint64_t owner,uint64_t now,uint64_t group=0);
+    // `player` hit or attacked member `key` (points: about 1 a light hit, more for a heavy one). Every game records it
+    // (it is broadcast); a game that missed it only decides a little later.
+    void threat(uint64_t key,uint64_t player,double points,uint64_t now);
+    // The score of `player` against `key` at `now` (halved every ThreatHalfMs).
+    double threatOf(uint64_t key,uint64_t player,uint64_t now) const;
     // A pose of member `key` (bare) from player `from` with `epoch`: a later epoch, or the same from a lower id, is
     // the authority from now on; the authority's own pose refreshes it; the rest is ignored (counted).
     void heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now);
     // This game's turn: claim the member when its Sam is the one the member engages (or the authority went silent and
-    // this game is the nearest other live one, or a lab pin names it). place: the member's authoritative place
+    // this game is the nearest other able live one, a lab pin names it, or nobody held it yet). place: the member's authoritative place
     // (nullopt: not known); sams: every live player's porter, this game's own included.
     Why decide(uint64_t key,const std::optional<Vec3>& place,const std::vector<Sam>& sams,uint64_t self,uint64_t now);
     // A lab hand-over: the member's authority is `player` (0: back to the nearest Sam). Run it in every game.

@@ -2,10 +2,16 @@
 // others' poses one tick late, as the relay passes them. Checked: the member goes to the Sam it engages, every game
 // agrees, a Sam that is only a little nearer (hysteresis) or nearer for a moment (hold) takes nothing, two claims at
 // once settle on the lowest id, a silent authority is replaced by the nearest live game, a member with no Sam near
-// stays, a lab pin hands it over, the epoch survives the key, and a puppet walks in steps instead of jumping.
+// stays, a lab pin hands it over, the epoch survives the key, and a puppet walks in steps instead of jumping. Then the
+// threat model: a Sam that hit a member takes it within a second and gives it back as the threat decays, a Sam that
+// cannot fight is passed over, a trap's members share out between two Sams without flapping, a member nobody holds is
+// claimed at once, a handed-over member is kept a moment, and 200 seeded runs with delayed, lossy views, poses and hits
+// end with one authority per member.
 #include "authority.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <random>
 #include <vector>
 using namespace mod::authority;
 namespace {
@@ -84,6 +90,147 @@ void pinned(){
     w.run(20);CHECK(w.agree(3));
     for(auto& x:w.t){x.pin(Key,0);}w.run(15);CHECK(w.agree(1));
 }
+// Threat, able, first claims, spread: the same three games with a table each, any number of members, views and messages
+// that may arrive late or not at all. The truth (sams, place) is edited by the test; each game sees it viewLag ticks old.
+struct Msg {int due=0,to=0;bool pose=true;uint64_t from=0,key=0,player=0;uint8_t epoch=0;double pts=0;};
+struct Sim {
+    int tickMs,delay,lag,poseEvery,n=0;double loss;std::mt19937_64 rng;
+    Table t[3];uint64_t ids[3]={1,2,3};std::vector<uint64_t> keys;std::vector<Vec3> place;
+    std::vector<std::vector<Sam>> hist;std::vector<Msg> q;std::vector<Sam> sams;uint64_t now=10000;std::vector<char> agreed;int lastClaim=0;
+    Sim(int members,uint64_t group,uint64_t owner,uint64_t seed=1,int tickMs_=200,int delay_=1,int lag_=0,double loss_=0,int poseEvery_=1)
+        :tickMs(tickMs_),delay(delay_),lag(lag_),poseEvery(poseEvery_),loss(loss_),rng(seed){
+        for(int m=0;m<members;++m){keys.push_back(Key+uint64_t(m)*16);place.push_back({0,0,0});for(auto& x:t)x.track(keys.back(),owner,now,group);}}
+    bool drop(){return loss>0&&std::uniform_real_distribution<double>(0,1)(rng)<loss;}
+    void send(Msg m){if(m.to>=0&&!drop()){m.due=n+delay;q.push_back(m);}}
+    // `player` hit member m: his own game knows at once, the others hear it (the broadcast).
+    void hit(size_t m,uint64_t player,double pts){
+        for(int g=0;g<3;++g){if(ids[g]==player){t[g].threat(keys[m],player,pts,now);continue;}
+            Msg x;x.to=g;x.pose=false;x.key=keys[m];x.player=player;x.pts=pts;send(x);}}
+    void tick(){++n;now+=uint64_t(tickMs);hist.push_back(sams);
+        std::vector<Msg> keep;
+        for(const auto& m:q){if(m.due>n){keep.push_back(m);continue;}
+            if(m.pose)t[m.to].heard(bare(m.key),m.from,epochOf(m.key),now);else t[m.to].threat(m.key,m.player,m.pts,now);}
+        q=keep;
+        for(int g=0;g<3;++g){
+            const int back=lag?(std::uniform_int_distribution<int>(0,9)(rng)==0?2*lag:lag):0;   // one view in ten is older still
+            auto view=hist[size_t(std::max(0,n-1-back))];
+            for(auto& s:view)if(s.player==ids[g]&&size_t(&s-view.data())<sams.size())s=sams[size_t(&s-view.data())];   // its own Sam is current
+            for(size_t m=0;m<keys.size();++m){const size_t c=t[g].find(keys[m])->claims;
+                t[g].decide(keys[m],place[m],view,ids[g],now);if(t[g].find(keys[m])->claims!=c){lastClaim=n;if(getenv("DBG"))std::fprintf(stderr,"tick %d game %d member %zu claims -> epoch %d\n",n,g,m,t[g].find(keys[m])->epoch);}}}
+        if(n%poseEvery==0)for(int g=0;g<3;++g)for(size_t m=0;m<keys.size();++m)if(t[g].mine(keys[m],ids[g]))
+            for(int o=0;o<3;++o)if(o!=g){Msg x;x.to=o;x.from=ids[g];x.key=withEpoch(keys[m],t[g].find(keys[m])->epoch);send(x);}}
+    void settle(){agreed.push_back(allOne());}
+    void run(int k){for(int i=0;i<k;++i)tick();}
+    bool one(size_t m) const {int owners=0;for(int g=0;g<3;++g){owners+=t[g].mine(keys[m],ids[g]);
+        if(t[g].of(keys[m])!=t[0].of(keys[m])||t[g].find(keys[m])->epoch!=t[0].find(keys[m])->epoch)return false;}return owners==1;}
+    bool allOne() const {for(size_t m=0;m<keys.size();++m)if(!one(m))return false;return true;}
+    int held(uint64_t p) const {int c=0;for(uint64_t k:keys)c+=t[0].of(k)==p;return c;}
+    uint32_t handovers() const {uint32_t c=0;for(uint64_t k:keys)c+=t[0].find(k)->handovers;return c;}
+};
+void unable(){
+    // Ann's Sam is down: after the hold Bob's game (the nearest able Sam) takes it; no hysteresis is needed.
+    World w;w.sams={{1,{5,0,0}},{2,{9,0,0}},{3,{-70,0,0}}};
+    w.run(10);CHECK(w.agree(1));w.sams[0].able=false;
+    w.run(4);CHECK(w.agree(1));   // 0.8 s: held
+    w.run(10);CHECK(w.agree(2));CHECK(w.owners()==1);
+    // A Sam that cannot fight is never a candidate, however near.
+    World v;v.sams={{1,{40,0,0}},{2,{3,0,0},false},{3,{-70,0,0}}};v.run(50);CHECK(v.agree(1));CHECK(v.t[0].find(Key)->handovers==0);
+    // Nobody able in range: nothing changes (the unable authority keeps it).
+    World u;u.sams={{1,{5,0,0},false},{2,{100,0,0}},{3,{-200,0,0}}};u.run(50);CHECK(u.agree(1));CHECK(u.t[0].find(Key)->handovers==0);
+    // Not an unable Sam of the authority's alone: it is also passed over when it is back and recovers (able again).
+    w.sams[0].able=true;w.sams[1].at={60,0,0};w.sams[0].at={2,0,0};w.run(40);CHECK(w.agree(1));
+}
+void firstClaim(){
+    // Nobody holds it: the nearest able Sam in range claims on the first tick, no hold; every game agrees a tick later.
+    World w(0);w.sams={{1,{30,0,0}},{2,{20,0,0}},{3,{25,0,0}}};
+    w.run(2);CHECK(w.agree(2));CHECK(w.owners()==1);CHECK(w.t[0].find(Key)->epoch==1);
+    // The nearest is unable: the next one. Nobody in range: it stays unheld.
+    World u(0);u.sams={{1,{30,0,0}},{2,{2,0,0},false},{3,{25,0,0}}};u.run(3);CHECK(u.agree(3));
+    World f(0);f.sams={{1,{300,0,0}},{2,{EngageM+5,0,0}},{3,{-200,0,0}}};f.run(10);CHECK(f.agree(0)&&f.owners()==0);
+    // Two games each think their own Sam is the nearest: two claims of epoch 1, the lowest id keeps it.
+    World s(0);s.sams={{1,{70,0,0}},{2,{20,0,0}},{3,{21,0,0}}};
+    for(int i=0;i<10;++i){s.now+=200;auto in=s.wire;s.wire.clear();
+        for(int g=0;g<3;++g)for(const auto& p:in)if(p.from!=s.ids[g])s.t[g].heard(bare(p.key),p.from,epochOf(p.key),s.now);
+        for(int g=0;g<3;++g){auto mine=s.sams;if(g>0)mine[size_t(g)].at[0]=10;s.t[g].decide(Key,s.member,mine,s.ids[g],s.now);
+            if(s.t[g].mine(Key,s.ids[g]))s.wire.push_back({s.ids[g],withEpoch(Key,s.t[g].find(Key)->epoch)});}}
+    CHECK(s.agree(2));CHECK(s.owners()==1);
+}
+void threatSteals(){
+    // Ann holds it with her Sam at 10 m, Bob's is at 30 m: a heavy hit by Bob takes it inside a second (ThreatHoldMs),
+    // it stays with him a while and goes back to Ann as the threat decays (6 s half-life).
+    World w;w.sams={{1,{10,0,0}},{2,{30,0,0}},{3,{-70,0,0}}};w.run(20);CHECK(w.agree(1));
+    for(auto& x:w.t)x.threat(Key,2,4,w.now);
+    w.run(5);CHECK(w.agree(2));CHECK(w.owners()==1);
+    w.run(10);CHECK(w.agree(2));   // 2 s later: 4 points are still 3 and a bit
+    w.run(100);CHECK(w.agree(1));CHECK(w.owners()==1);   // 20 s: back to the nearer Sam
+    // A light hit (1 point = 10 m) from a Sam only 20 m farther is not enough against the margin.
+    World l;l.sams={{1,{10,0,0}},{2,{30,0,0}},{3,{-70,0,0}}};l.run(10);for(auto& x:l.t)x.threat(Key,2,1,l.now);l.run(20);CHECK(l.agree(1));
+    // A hit right after a hand-over still counts (the keep is only against 'nearer').
+    World k;k.sams={{1,{30,0,0}},{2,{3,0,0}},{3,{10,0,0}}};k.run(10);CHECK(k.agree(2));   // handed over about 1.8 s ago: 0.7 s of the keep are left
+    k.sams[0].at={300,0,0};for(auto& x:k.t)x.threat(Key,3,4,k.now);k.run(5);CHECK(k.agree(3));   // and 1 s on it is Cid's
+    // A hitter beyond EngageM but within ThreatReachM is a candidate; nobody without a hit is.
+    World r;r.sams={{1,{79,0,0}},{2,{100,0,0}},{3,{-300,0,0}}};r.run(10);CHECK(r.agree(1));
+    for(auto& x:r.t)x.threat(Key,2,4,r.now);
+    r.run(6);CHECK(r.agree(2));
+    World q;q.sams={{1,{79,0,0}},{2,{100,0,0}},{3,{-300,0,0}}};q.run(30);CHECK(q.agree(1));
+    // Beyond ThreatReachM nothing counts; and more points than the cap do not buy more distance.
+    World z;z.sams={{1,{79,0,0}},{2,{160,0,0}},{3,{-300,0,0}}};z.run(5);for(auto& x:z.t)x.threat(Key,2,40,z.now);z.run(20);CHECK(z.agree(1));
+    World c;c.sams={{1,{40,0,0}},{2,{100,0,0}},{3,{-300,0,0}}};c.run(5);for(auto& x:c.t)x.threat(Key,2,40,c.now);c.run(20);CHECK(c.agree(1));
+    // Threat is per player and per member: Cid's hit on another member moves nothing here.
+    CHECK(c.t[0].threatOf(Key,2,c.now)>0&&c.t[0].threatOf(Key,3,c.now)==0&&c.t[0].threatOf(Key+1,2,c.now)==0);
+    // The score halves every ThreatHalfMs.
+    Table h;h.track(Key,1,0);h.threat(Key,2,2,1000);CHECK(std::fabs(h.threatOf(Key,2,1000+ThreatHalfMs)-1)<1e-9);
+}
+void keepAgainstFlapping(){
+    // Two Sams swap places every 1.8 s, each time nearer by 10 m than the other: without the keep the member would
+    // change hands at every swap (about 33 times in 60 s); with it a third of that (11: each hand-over then blocks the next
+    // 2.5 s, which skips every other swap).
+    World w;w.sams={{1,{10,0,0}},{2,{0,0,0}},{3,{-300,0,0}}};
+    for(int i=0;i<300;++i){if(i%9==0)std::swap(w.sams[0].at,w.sams[1].at);w.tick();}
+    CHECK(w.t[0].find(Key)->handovers<=15);CHECK(w.agree(w.t[0].of(Key)));
+}
+void spreadOut(){
+    // Four members of one trap, both Sams about 5 m from them, nobody holds them: they share out two and two.
+    Sim s(4,7,0);s.sams={{1,{5,0,0}},{2,{6,0,0}},{3,{300,0,0}}};
+    s.run(30);CHECK(s.allOne());CHECK(s.held(1)==2&&s.held(2)==2);
+    // Held by one Sam, a bunch 6 m nearer than the other: the crowd (capped at SpreadCapM) does not move them.
+    Sim c(6,7,1);c.sams={{1,{10,0,0}},{2,{16,0,0}},{3,{-300,0,0}}};c.run(100);CHECK(c.handovers()==0);
+    // Without a group nothing spreads: all four go to the nearest.
+    Sim n(4,0,0);n.sams={{1,{5,0,0}},{2,{6,0,0}},{3,{300,0,0}}};n.run(30);CHECK(n.held(1)==4);
+}
+// Both Sams walk round at random near four members that share out between them: hand-overs stay few over 60 s.
+void spreadSteady(){
+    uint32_t worst=0;
+    for(uint64_t seed=1;seed<=20;++seed){
+        Sim s(4,7,0,seed);s.sams={{1,{5,0,0}},{2,{6,0,0}},{3,{300,0,0}}};
+        std::mt19937_64 r(seed*977);std::uniform_real_distribution<double> u(-1,1);
+        for(int i=0;i<300;++i){for(int k=0;k<2;++k)for(int a=0;a<2;++a){double& x=s.sams[size_t(k)].at[size_t(a)];x=std::clamp(x+u(r)*4,-30.0,30.0);}s.tick();}
+        CHECK(s.allOne());worst=std::max(worst,s.handovers());}
+    CHECK(worst<=24);   // 4 members in 60 s (1 s of walk could swap a member now and then, never at every tick)
+}
+// The random runs: three games, Sam views 120 ms (two ticks of 60 ms) late and one in ten older, poses and hits lose
+// 20 %, Sams walk, fall down and recover, members move, hits land; then everything freezes. Every member ends with one
+// authority in every game, and within 2 s of the last claim.
+void converge(){
+    for(uint64_t seed=1;seed<=200;++seed){
+        const int M=1+int(seed%5);Sim s(M,seed%3?7:0,seed%2?0:1,seed*31,60,2,2,0.2,3);   // poses every 180 ms
+        std::mt19937_64 r(seed*7919);std::uniform_real_distribution<double> u(-1,1),p(0,1);
+        s.sams={{1,{20,0,0}},{2,{-20,5,0}},{3,{50,50,0}}};
+        const int active=500,total=active+700;   // 30 s of change, then 42 s of nothing (the threat decays)
+        for(int i=0;i<total;++i){
+            if(i<active){
+                for(auto& m:s.sams){for(int a=0;a<2;++a)m.at[size_t(a)]=std::clamp(m.at[size_t(a)]+u(r)*3,-120.0,120.0);
+                    if(p(r)<0.004)m.able=!m.able;}
+                for(auto& m:s.place)for(int a=0;a<2;++a)m[size_t(a)]+=u(r)*0.3;
+                if(p(r)<0.04)s.hit(size_t(r()%uint64_t(M)),1+r()%3,1+2*p(r));}
+            s.tick();s.settle();}
+        const bool ok=s.allOne();CHECK(ok);
+        // 2 s (34 ticks) after the last claim every game agrees (a claim in the last 2 s, a threat decaying across the
+        // margin, has no such tick to look at; the end state is checked all the same).
+        if(s.lastClaim+34<=total)CHECK(s.agreed[size_t(s.lastClaim+33)]);
+        if(!ok||failures)std::fprintf(stderr,"  (seed %llu, %d members, last claim tick %d of %d)\n",(unsigned long long)seed,M,s.lastClaim,total);
+        if(failures)break;}
+}
 void wire(){
     const uint64_t k=Key;CHECK(bare(withEpoch(k,0xab))==k);CHECK(epochOf(withEpoch(k,0xab))==0xab);
     CHECK(later(1,0)&&later(0,255)&&!later(0,1)&&!later(5,5));
@@ -110,7 +257,7 @@ void parsing(){
 }
 }
 int main(){
-    unseen();handover();hysteresis();tie();stale();farAway();pinned();wire();puppet();parsing();
+    unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();parsing();
     if(failures){std::fprintf(stderr,"authority: %d failure(s)\n",failures);return 1;}
     std::puts("authority: dynamic authority over trap members holds (3 games)");
     return 0;

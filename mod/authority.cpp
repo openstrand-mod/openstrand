@@ -4,13 +4,34 @@
 #include <limits>
 #include <sstream>
 namespace mod::authority {
-const char* name(Why w){switch(w){case Why::Nearer:return "nearer";case Why::Stale:return "stale";case Why::Pinned:return "pinned";default:return "none";}}
-bool Table::track(uint64_t key,uint64_t owner,uint64_t now){
+const char* name(Why w){switch(w){case Why::Nearer:return "nearer";case Why::Stale:return "stale";case Why::Pinned:return "pinned";
+    case Why::Threat:return "threat";case Why::Unable:return "unable";case Why::First:return "first";default:return "none";}}
+bool Table::track(uint64_t key,uint64_t owner,uint64_t now,uint64_t group){
     if(t_.count(key))return false;
-    Entry e;e.player=owner;e.heardAt=now;t_[key]=e;return true;
+    Entry e;e.player=owner;e.heardAt=now;e.group=group;t_[key]=e;return true;
+}
+namespace {
+// A score at a later time: halved every ThreatHalfMs; a report that arrives from the past (delayed) does not grow it.
+double decayed(const std::pair<double,uint64_t>& th,uint64_t now){
+#ifndef MUTANT_AUTHORITY_THREAT_NO_DECAY
+    return now<=th.second?th.first:th.first*std::pow(0.5,double(now-th.second)/double(ThreatHalfMs));
+#else
+    (void)now;return th.first;
+#endif
+}
+}
+void Table::threat(uint64_t key,uint64_t player,double points,uint64_t now){
+    auto it=t_.find(key);if(it==t_.end()||!player||!(points>0))return;
+    auto& th=it->second.threats[player];
+    // Kept up to twice the cap: a long fight stays threatening a while after it stops, and nothing grows without end.
+    th.first=std::min(2*ThreatCap,decayed(th,now)+points);th.second=std::max(th.second,now);
+}
+double Table::threatOf(uint64_t key,uint64_t player,uint64_t now) const {
+    auto it=t_.find(key);if(it==t_.end())return 0;
+    auto th=it->second.threats.find(player);return th==it->second.threats.end()?0:decayed(th->second,now);
 }
 void Table::claim(Entry& e,uint64_t self,uint64_t now){
-    e.player=self;e.epoch=uint8_t(e.epoch+1);e.heardAt=now;e.candidate=0;++e.handovers;++e.claims;
+    e.player=self;e.epoch=uint8_t(e.epoch+1);e.heardAt=now;e.changedAt=now;e.candidate=0;++e.handovers;++e.claims;
 }
 void Table::heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now){
     auto it=t_.find(key);if(it==t_.end()){++ignored;return;}
@@ -28,7 +49,7 @@ void Table::heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now){
     const bool wins=true;   // the mutant: whoever spoke last
 #endif
     if(!wins){++ignored;return;}
-    if(from!=e.player)++e.handovers;
+    if(from!=e.player){++e.handovers;e.changedAt=now;}
     e.player=from;e.epoch=epoch;e.heardAt=now;e.candidate=0;
 }
 Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vector<Sam>& sams,uint64_t self,uint64_t now){
@@ -37,17 +58,77 @@ Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vecto
     if(e.player==self)e.heardAt=now;   // this game never finds itself silent
     if(e.pin){if(e.pin==self&&e.player!=self){claim(e,self,now);return Why::Pinned;}return Why::None;}
     auto dist=[&](const Sam& s){return place?std::hypot(s.at[0]-(*place)[0],s.at[1]-(*place)[1]):0.0;};
-    auto better=[&](const Sam* a,const Sam& b){if(!a)return true;const double x=dist(*a),y=dist(b);return y<x||(y==x&&b.player<a->player);};
+    auto usable=[&](const Sam& s){
+#ifndef MUTANT_AUTHORITY_UNABLE_CANDIDATE
+        return s.able;
+#else
+        (void)s;return true;   // the mutant: a Sam that cannot fight is a candidate
+#endif
+    };
+    auto threatOfSam=[&](const Sam& s){
+#ifndef MUTANT_AUTHORITY_THREAT_NONE
+        return std::min(threatOf(key,s.player,now),
+#ifndef MUTANT_AUTHORITY_THREAT_NO_CAP
+            ThreatCap
+#else
+            1e9
+#endif
+            );
+#else
+        (void)s;return 0.0;
+#endif
+    };
+    // How many other members of this member's trap the Sam already holds: each makes it look farther (they share out).
+    auto spread=[&](const Sam& s){
+#ifndef MUTANT_AUTHORITY_NO_SPREAD
+        if(!e.group)return 0.0;
+        int n=0;for(const auto& kv:t_)if(kv.first!=key&&kv.second.group==e.group&&kv.second.player==s.player)++n;
+#ifndef MUTANT_AUTHORITY_SPREAD_UNCAPPED
+        return std::min(SpreadCapM,SpreadM*n);
+#else
+        return SpreadM*n;
+#endif
+#else
+        (void)s;return 0.0;
+#endif
+    };
+    auto eff=[&](const Sam& s){return dist(s)-ThreatM*threatOfSam(s)+spread(s);};
+    auto better=[&](const Sam* a,const Sam& b){if(!a)return true;const double x=eff(*a),y=eff(b);return y<x||(y==x&&b.player<a->player);};
+    // Who can be fought and is near enough: within EngageM, or a recent hitter within ThreatReachM.
+    auto candidate=[&](const Sam& s){
+        if(!usable(s))return false;
+#ifndef MUTANT_AUTHORITY_FAR_TAKES
+        const double d=dist(s);
+        if(d<=EngageM)return true;
+#ifndef MUTANT_AUTHORITY_THREAT_NO_REACH
+        return d<=ThreatReachM&&threatOfSam(s)>=ThreatMin;
+#else
+        return false;
+#endif
+#else
+        return true;
+#endif
+    };
+    if(e.player==0){   // nobody holds it yet: the nearest able Sam in range claims at once (two claims settle by id)
+        if(!place)return Why::None;
+        const Sam* best=nullptr;for(const auto& s:sams)if(candidate(s)&&better(best,s))best=&s;
+        if(!best||best->player!=self)return Why::None;
+#ifdef MUTANT_AUTHORITY_FIRST_HOLD
+        if(e.candidate!=self){e.candidate=self;e.candidateSince=now;}
+        if(now<e.candidateSince+HoldMs)return Why::None;
+#endif
+        claim(e,self,now);return Why::First;}
 #ifndef MUTANT_AUTHORITY_NEVER_STALE
     if(e.player!=self&&now>e.heardAt+StaleMs){   // the authority went silent: the nearest other live game takes it
-        const Sam* best=nullptr;for(const auto& s:sams)if(s.player!=e.player&&better(best,s))best=&s;
+        const Sam* best=nullptr;for(const auto& s:sams)if(s.player!=e.player&&usable(s)&&better(best,s))best=&s;
+        if(!best)for(const auto& s:sams)if(s.player!=e.player&&better(best,s))best=&s;   // nobody able: the nearest still
         e.candidate=0;
         if(best&&best->player==self){claim(e,self,now);return Why::Stale;}
         return Why::None;}
 #endif
     if(!place)return Why::None;
-    double current=std::numeric_limits<double>::infinity();bool seen=false;
-    for(const auto& s:sams)if(s.player==e.player){current=dist(s);seen=true;}
+    double current=std::numeric_limits<double>::infinity();bool seen=false,curAble=true;const Sam* cur=nullptr;
+    for(const auto& s:sams)if(s.player==e.player){current=eff(s);seen=true;cur=&s;curAble=usable(s);}
 #ifndef MUTANT_AUTHORITY_UNSEEN_TAKES
     // The authority still speaks but its Sam is not among ours (not shown here: far, or not yet): nobody knows it is
     // farther, so no claim; a silent one is replaced above. Live 2026-11-27: each game took a soldier from the other
@@ -55,23 +136,42 @@ Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vecto
     if(!seen&&e.player!=self){e.candidate=0;return Why::None;}
 #endif
     const Sam* best=nullptr;
-    for(const auto& s:sams){
-#ifndef MUTANT_AUTHORITY_FAR_TAKES
-        if(dist(s)>EngageM)continue;
-#endif
-        if(better(best,s))best=&s;}
+    for(const auto& s:sams)if(candidate(s)&&better(best,s))best=&s;
 #ifndef MUTANT_AUTHORITY_NO_HYSTERESIS
-    const double margin=HysteresisM;
+    double margin=HysteresisM;
 #else
-    const double margin=0;
+    double margin=0;
 #endif
-    if(!best||best->player==e.player||!(dist(*best)+margin<current)){e.candidate=0;return Why::None;}
+    // The authority's Sam cannot be fought: any able Sam in range takes over, no margin (nothing in range: no change).
+    bool unable=false;
+#ifndef MUTANT_AUTHORITY_UNABLE_STAYS
+    if(seen&&!curAble&&best&&best->player!=e.player){unable=true;margin=0;}
+#endif
+    if(!best||best->player==e.player||(!unable&&!(eff(*best)+margin<current))){e.candidate=0;return Why::None;}
+    // A hit made it the best (its threat outweighs the authority's Sam's and plain distance would not move it): short hold.
+    bool hit=false;
+#ifndef MUTANT_AUTHORITY_THREAT_NONE
+    hit=!unable&&threatOfSam(*best)>(cur?threatOfSam(*cur):0.0)&&!(dist(*best)+margin<(cur?dist(*cur):1e18));
+#endif
     if(e.candidate!=best->player){e.candidate=best->player;e.candidateSince=now;}
 #ifndef MUTANT_AUTHORITY_NO_HOLD
-    if(now<e.candidateSince+HoldMs)return Why::None;
+#ifndef MUTANT_AUTHORITY_THREAT_SLOW_HOLD
+    const uint64_t hold=hit?ThreatHoldMs:HoldMs;
+#else
+    const uint64_t hold=HoldMs;
+#endif
+    if(now<e.candidateSince+hold)return Why::None;
+#endif
+    // Just handed over: a mere 'nearer' waits (a hit, an unable Sam, silence and a pin do not).
+#ifndef MUTANT_AUTHORITY_NO_MINKEEP
+#ifndef MUTANT_AUTHORITY_MINKEEP_ALL
+    if(!hit&&!unable&&e.changedAt&&now<e.changedAt+MinKeepMs)return Why::None;
+#else
+    if(e.changedAt&&now<e.changedAt+MinKeepMs)return Why::None;   // the mutant: it also holds back a hit and an unable Sam
+#endif
 #endif
     if(best->player!=self)return Why::None;   // that Sam's game claims it
-    claim(e,self,now);return Why::Nearer;
+    claim(e,self,now);return unable?Why::Unable:hit?Why::Threat:Why::Nearer;
 }
 void Table::pin(uint64_t key,uint64_t player){auto it=t_.find(key);if(it!=t_.end()){it->second.pin=player;it->second.candidate=0;}}
 void Table::keep(const std::set<uint64_t>& keys){for(auto it=t_.begin();it!=t_.end();)if(keys.count(it->first))++it;else it=t_.erase(it);}

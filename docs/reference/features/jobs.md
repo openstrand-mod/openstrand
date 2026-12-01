@@ -698,6 +698,12 @@ authority, and only that game's copy thinks (`mod/authority.h`):
   1.5 s; with no Sam within 80 m the member stays. Ties go to the lowest player id. A member starts with its trap's
   owner. A game does not claim a member while its authority still speaks and the authority's Sam is not among the Sams
   this game knows (nobody can say it is farther); every connected player counts at his last known place.
+  Also counted, as a player would expect: a Sam that hit the member counts 10 m nearer per point of threat (4 points
+  at most; a score that halves every 6 s, broadcast to every game), is a candidate out to 150 m, and takes the member
+  after 0.3 s instead of 1.5 s; a Sam that cannot be fought (down, dead, caught, in a cutscene or menu) is never
+  chosen and hands its members to the best able Sam in range after the hold; a member just handed over is kept 2.5 s
+  against a mere 'nearer'; the members of one trap share out between Sams (3 m per member of the trap a Sam already
+  holds, at most 9 m); a member nobody holds yet goes at once to the nearest able Sam within 80 m.
 - **Agreement:** every game computes the same rule, but only the game whose Sam wins claims the member: the epoch one
   up, carried in bits 40 to 47 of its STEER poses' keys. A game takes a member's poses from its authority only; a later
   epoch, or the same epoch from a lower player id, is the authority from then on. An authority not heard for 3 s is
