@@ -106,7 +106,10 @@ namespace mod_runtime {
         const auto at=actorAt(actor);if(!at)return;
         // Seen by this porter (either end in his view): a long move slides; not seen: put there at once. No camera read: the old rule.
         int seen=-1;
-        if(puppetViewKnown&&puppetView)seen=(mod::groupmules::seen(*puppetView,*at)||mod::groupmules::seen(*puppetView,m->at))?1:0;
+        if(puppetViewKnown&&puppetView){   // beyond SeenMaxM a jump is not noticed, a slide of 12 m/s is (live: 25 m at 110 m, first met)
+            constexpr double SeenMaxM=60;
+            auto near=[&](const auto& x){return std::hypot(x[0]-puppetView->at[0],x[1]-puppetView->at[1])<=SeenMaxM&&mod::groupmules::seen(*puppetView,x);};
+            seen=(near(*at)||near(m->at))?1:0;}
         const auto st=au::puppetStep(*at,m->at,w.puppetAt?now-w.puppetAt:au::PuppetEveryMs,w.puppetYaw,seen);w.puppetAt=now;
         if(!st.move)return;
         mod::enemyposes::Place p;p.position=st.to;p.rotation=mod::enemyposes::upright(st.yaw);   // the mulemove placement (double.h fromState's basis)
