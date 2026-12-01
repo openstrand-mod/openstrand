@@ -229,10 +229,12 @@ bool Herd::teleport(uint64_t key,const std::array<double,3>& to){auto it=mules_.
 void Herd::walk(uint64_t now){
     double dt=walked_&&now>walked_?double(now-walked_)/1000.:0;walked_=now;
     for(auto& [key,m]:mules_){
-        if(!m.to||!m.standing||now<m.start)continue;
+        if(!m.to||!m.standing||m.asleep||now<m.start)continue;
         double d=std::hypot((*m.to)[0]-m.at[0],(*m.to)[1]-m.at[1],(*m.to)[2]-m.at[2]),step=(m.run?RunMps:walkMps)*dt;
         if(d<=step||(m.pause&&d<=ArriveM)){if(d<=step)m.at=*m.to;m.to.reset();if(m.pause)m.until=now+m.pause;continue;}
         for(int i=0;i<3;++i)m.at[size_t(i)]+=((*m.to)[size_t(i)]-m.at[size_t(i)])*step/d;}
 }
+bool Herd::sleep(uint64_t key,bool a){auto it=mules_.find(key);if(it==mules_.end()||it->second.asleep==a)return false;it->second.asleep=a;if(a){it->second.to.reset();++sleeps;}else ++wakes;return true;}
+bool Herd::asleep(uint64_t key) const {auto it=mules_.find(key);return it!=mules_.end()&&it->second.asleep;}
 std::optional<std::array<double,3>> Herd::at(uint64_t key) const {auto it=mules_.find(key);if(it==mules_.end())return std::nullopt;return it->second.at;}
 }

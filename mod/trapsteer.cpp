@@ -4,7 +4,7 @@
 namespace mod::trapsteer {
 std::vector<bc::SteerGroup> Owner::say(const std::vector<Member>& members,uint64_t now,size_t room){
     std::vector<const Member*> order;
-    for(const auto& m:members)if(isTrapKey(m.key))order.push_back(&m);
+    for(const auto& m:members)if(isTrapKey(m.key)||isWorldKey(m.key))order.push_back(&m);
     // The oldest said first (never said: first of all), then by key: every member gets its turn.
     auto last=[&](const Member* m){auto it=said_.find(m->key);return it==said_.end()?uint64_t(0):it->second;};
 #ifndef MUTANT_TRAPSTEER_NO_TURNS
@@ -29,7 +29,7 @@ std::vector<bc::SteerGroup> Owner::say(const std::vector<Member>& members,uint64
 }
 void Mirror::heard(const bc::SteerNews& n,uint64_t now){
     for(const auto& g:n.groups)for(const auto& p:g.poses){
-        if(!isTrapKey(p.key))continue;
+        if(!isTrapKey(p.key)&&!isWorldKey(p.key))continue;
         const uint64_t key=authority::bare(p.key);
         auto o=owners_.find(trapOf(key));std::optional<uint64_t> from;if(o!=owners_.end())from=o->second;
 #ifndef MUTANT_TRAPSTEER_MEMBER_IGNORED
@@ -66,10 +66,16 @@ Move Mirror::plan(uint64_t key,const Vec3& here,uint64_t now,double walkM,double
     if(mv.error>walkM)mv.what=Do::Walk;
     return mv;
 }
-bc::SteerNews trapPart(const bc::SteerNews& n,bool trap){
+bc::SteerNews trapPart(const bc::SteerNews& n,bool trap,const std::function<bool(uint64_t)>& world){
     bc::SteerNews o;o.source=n.source;o.name=n.name;o.sequence=n.sequence;
     for(const auto& g:n.groups){bc::SteerGroup k=g;k.poses.clear();
-        for(const auto& p:g.poses)if(isTrapKey(p.key)==trap)k.poses.push_back(p);
+        for(const auto& p:g.poses)
+#ifndef MUTANT_TRAPSTEER_WORLD_LEAK
+            if((isTrapKey(p.key)||(world&&isWorldKey(p.key)&&world(p.key)))==trap)
+#else
+            if(isTrapKey(p.key)==trap)   // the mutant: a tracked world MULE's pose goes to the MULEs' holders
+#endif
+                k.poses.push_back(p);
         if(!k.poses.empty())o.groups.push_back(k);}
     return o;
 }

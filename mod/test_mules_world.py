@@ -1,0 +1,110 @@
+"""The world's camp MULEs under the authority and puppets scheme (group_enemy_authority, worldmules.h; the relay's STEER, types
+106 and 107), in the fake world through the real server: three copies of the real mod (fake.so, each with its own copy of four
+camp MULEs in the fake world's herd) and the real openstrand-server. Ann and Bob stand 60 m apart at one camp, Dee is 3 km up.
+Each MULE of the camp is run by one of the two (awake in his game, asleep in the other's, where it is put at its authority's
+place); Dee's are native and never followed. Then Ann walks off and Bob stands at the camp: every MULE is his. Then Bob's game
+ends: Ann is alone and every MULE of her world is awake and native again.
+
+  python3 test_mules_world.py WORLD                     the test, then its mutant build (a slept copy never woken)
+  python3 test_mules_world.py WORLD LIBRARY PROPERTY    one property (world) against another build
+"""
+import ctypes as c
+import math
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+from test_others_broadcast import Game, KEY, free_port, others, run
+
+ROOT=Path(__file__).resolve().parent
+KEYS=(11,12,13,14)
+def oracle(ok,what):
+    if not ok:raise AssertionError('mules-world oracle: '+str(what))
+def at(g,key):
+    out=(c.c_double*3)();oracle(g.lib.mod_test_mule_at(key,out)==1,('no such MULE',g.name,key));return tuple(out)
+def state(g,key):
+    out=(c.c_uint64*8)();oracle(g.lib.mod_test_world(key,out)==1,('no such MULE',g.name,key))
+    return dict(followed=out[0],holder=out[1],epoch=out[2],asleep=out[3],handled=out[4],steps=out[5],sleeps=out[6],wakes=out[7])
+def apart(a,b):return math.dist(a,b)
+
+def world_mules(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
+        env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world'))
+        server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            extra=dict(group_enemies=True,group_enemy_authority=True,strand_notices=True,strand_token='abcDEF123',online_server='http://127.0.0.1:%d/w46/auth/ds'%port)
+            # The game's axes (x, y flat, z up). The camp stands at y = 130 (30 m from Ann and from Bob).
+            for name,place,player in [('Ann',(192,100,0),1),('Bob',(192,160,0),2),('Dee',(192,100,3000),4)]:
+                os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
+                games.append(Game(folder,library,name,place,player,0,relay,extra))
+            a,b,d=games
+            for g in games:
+                g.lib.mod_test_mule.argtypes=[c.c_uint64,c.c_double,c.c_double,c.c_double,c.c_int]
+                g.lib.mod_test_mule_at.argtypes=[c.c_uint64,c.POINTER(c.c_double)];g.lib.mod_test_mule_at.restype=c.c_int
+                g.lib.mod_test_world.argtypes=[c.c_uint64,c.POINTER(c.c_uint64)];g.lib.mod_test_world.restype=c.c_int
+            # Each game's own copies of the camp (its own simulation put them a few metres apart); Dee's are her own, 3 km up.
+            for g,shift,z in [(a,0,0),(b,4,0),(d,2,3000)]:
+                for i,k in enumerate(KEYS):g.lib.mod_test_mule(k,186+6*i+shift,130+shift,z,1)
+            oracle(run(games,15,lambda:others(a.status())['bodies']==1 and others(b.status())['bodies']==1),('Ann and Bob never saw each other',[others(g.status()) for g in games]))
+            # Every MULE of the camp has one authority, the same in both games, awake there and asleep in the other game.
+            def settled():
+                for k in KEYS:
+                    x,y=state(a,k),state(b,k)
+                    if not(x['followed'] and y['followed'] and x['holder'] in (1,2) and x['holder']==y['holder'] and x['epoch']==y['epoch']):return False
+                    own,other=(a,b) if x['holder']==1 else (b,a)
+                    if state(own,k)['asleep'] or not state(other,k)['asleep']:return False
+                return True
+            oracle(run(games,25,settled),('the camp\'s MULEs never found their authorities',[(k,state(a,k),state(b,k)) for k in KEYS],a.log()[-1500:]))
+            holders={k:state(a,k)['holder'] for k in KEYS}
+            oracle(1 in holders.values() and 2 in holders.values(),('the camp\'s MULEs did not split between the two Sams',holders))
+            # The puppets are put at their authority's places (4 m off in Bob's world at the start).
+            def together():
+                for k in KEYS:
+                    own=a if holders[k]==1 else b;other=b if own is a else a
+                    if apart(at(own,k),at(other,k))>1:return False
+                return True
+            oracle(run(games,15,together),('a puppet never reached its authority\'s place',[(k,holders[k],at(a,k),at(b,k)) for k in KEYS]))
+            # Dee, 3 km away: none of hers is followed, none asleep, nothing said to her.
+            oracle(all(not state(d,k)['followed'] and not state(d,k)['asleep'] and not state(d,k)['holder'] for k in KEYS),('Dee follows nothing',[state(d,k) for k in KEYS]))
+            # The same MULE is not handled by the positions option: handled in both Ann's and Bob's games.
+            oracle(all(state(a,k)['handled'] and state(b,k)['handled'] for k in KEYS),('the MULEs run by the scheme are left to it',[state(a,k) for k in KEYS]))
+            # Ann walks 90 m off, still within her reach; Bob stands at the camp: every MULE is Bob's, awake in his game, asleep in Ann's.
+            a.place((192,40,0));b.place((192,128,0))
+            def bobs():
+                return all(state(a,k)['holder']==2 and state(b,k)['holder']==2 and state(a,k)['asleep'] and not state(b,k)['asleep'] for k in KEYS)
+            oracle(run(games,40,bobs),('the camp did not go to Bob',[(k,state(a,k),state(b,k)) for k in KEYS],b.log()[-1500:]))
+            # Bob's game ends: Ann is alone, every MULE of her world (four slept copies) awake and native, nothing followed.
+            wakes=state(a,KEYS[0])['wakes'];slept=sum(state(a,k)['asleep'] for k in KEYS)
+            oracle(slept==len(KEYS),('Ann\'s four copies are asleep before Bob leaves',[state(a,k) for k in KEYS]))
+            b.close();games.remove(b)
+            def alone():
+                return all(not state(a,k)['asleep'] and not state(a,k)['followed'] for k in KEYS)
+            oracle(run(games,40,alone),('Ann still has a MULE asleep or followed after Bob left',[(k,state(a,k)) for k in KEYS],a.log()[-1500:]))
+            oracle(state(a,KEYS[0])['wakes']>=wakes+len(KEYS),('Ann\'s MULEs were not woken',wakes,state(a,KEYS[0])))
+        finally:
+            for g in games:g.close()
+            server.terminate()
+            try:server.wait(timeout=10)
+            except subprocess.TimeoutExpired:server.kill();server.wait()
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
+PROPERTIES=dict(world=world_mules)
+if __name__=='__main__':
+    world=str(Path(sys.argv[1]).resolve())
+    if len(sys.argv)==4:
+        PROPERTIES[sys.argv[3]](Path(sys.argv[2]).resolve(),world)
+    else:
+        for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world)
+        # The mutant: a game that stops following a MULE forgets it slept (never woken).
+        r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-worldmules-forget.so'),'world'],capture_output=True,text=True,timeout=400)
+        assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-worldmules-forget.so',r.returncode,r.stderr[-800:])
+        print('KILLED fake-worldmules-forget.so')
+        print('The world\'s camp MULEs in the fake world through openstrand-server: each MULE has one authority, awake there and asleep elsewhere, put at its authority\'s place; a far player follows nothing; a hand-over; a game that ends wakes every MULE')

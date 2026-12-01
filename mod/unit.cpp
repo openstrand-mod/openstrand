@@ -375,7 +375,13 @@ int main() {
        assert(refused(withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemy_positions\":true")));              // no group_enemies
        assert(refused(withKeys(relayed,"\"group_enemies\":true,\"group_enemy_positions\":true")));                      // pairs
        assert(refused(withKeys(token,"\"group_enemies\":true,\"group_enemy_positions\":true")));                        // no relay
-       assert(refused(withKeys(enemies,"\"group_enemy_positions\":1"))&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_positions\":false")).groupEnemyPositions);}
+       assert(refused(withKeys(enemies,"\"group_enemy_positions\":1"))&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_positions\":false")).groupEnemyPositions);
+       // The world's MULEs run by the game of the Sam each engages (worldmules.h): the same needs, off by default.
+       assert(!mod::parseConfig(enemies).groupEnemyAuthority&&mod::parseConfig(withKeys(enemies,"\"group_enemy_authority\":true")).groupEnemyAuthority);
+       assert(refused(withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemy_authority\":true")));              // no group_enemies
+       assert(refused(withKeys(relayed,"\"group_enemies\":true,\"group_enemy_authority\":true")));                      // pairs
+       assert(refused(withKeys(token,"\"group_enemies\":true,\"group_enemy_authority\":true")));                        // no relay
+       assert(refused(withKeys(enemies,"\"group_enemy_authority\":1"))&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_authority\":false")).groupEnemyAuthority);}
       // Orders taken together (grouporders.h): group play with the notice token only, never beside a partner.
       assert(!mod::parseConfig(token).groupBoard&&mod::parseConfig(withKeys(token,"\"group_board\":true")).groupBoard);
       assert(refused(withKeys(online,"\"group_board\":true"))&&refused(withKeys(game,"\"group_board\":true")));

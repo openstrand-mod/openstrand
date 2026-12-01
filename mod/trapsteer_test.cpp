@@ -78,4 +78,25 @@ void authorityMember(){
     CHECK(m.where(k1,1000)&&m.where(k1,1000)->at[0]==20&&m.where(k1,1000)->key==k1);
     CHECK(m.where(k0,1000)&&m.where(k0,1000)->at[0]==30);CHECK(m.dropped==2);
 }
-int main(){three();turns();keys();authorityMember();if(failures)return 1;std::puts("trap members in the same place: three games follow the owner's members, nobody else's");}
+// The world's MULEs (worldmules.h): their keys travel in the same STEER, are said by the same Owner and followed from their
+// authority only; a tracked one goes with the trap members, an untracked or unknown one stays with the MULEs' own keys.
+void worldKeys(){
+    const uint64_t k=WorldBit|0x123456789aULL,u=WorldBit|0x55;
+    CHECK(isWorldKey(k)&&!isTrapKey(k)&&isWorldKey(mod::authority::withEpoch(k,200))&&!isWorldKey(memberKey(1,1,1))&&!isWorldKey(77)&&!isWorldKey(k|(uint64_t(1)<<49)));
+    Owner o;Member m;m.key=mod::authority::withEpoch(k,2);m.at={1,2,3};Member t;t.key=memberKey(1,1,1);t.at={4,5,6};
+    uint64_t n=0;for(auto& g:o.say({m,t},1000))for(auto& p:g.poses){++n;CHECK(bc::detail::steerPoseValid(p));}
+    CHECK(n==2);
+    Mirror mi;mi.member(k,2);
+    auto news=[](uint64_t from,uint64_t key,double x){bc::SteerNews s;s.source=from;bc::SteerGroup g;bc::SteerPose p;p.key=key;p.position={x,0,0};g.poses={p};s.groups={g};return s;};
+    mi.heard(news(3,mod::authority::withEpoch(k,1),10),1000);mi.heard(news(2,mod::authority::withEpoch(k,1),20),1000);
+    CHECK(mi.where(k,1000)&&mi.where(k,1000)->at[0]==20&&mi.dropped==1);
+    // Nobody holds it (player 0): nobody's poses are taken.
+    mi.member(u,0);mi.heard(news(2,u,5),1000);CHECK(!mi.where(u,1000));
+    bc::SteerNews n2;n2.source=4;bc::SteerGroup g;bc::SteerPose a,b,c;a.key=k;b.key=u;c.key=77;g.poses={a,b,c};n2.groups={g};
+    auto tracked=[&](uint64_t x){return x==k;};
+    const auto in=trapPart(n2,true,tracked),out=trapPart(n2,false,tracked);
+    CHECK(in.groups.size()==1&&in.groups[0].poses.size()==1&&in.groups[0].poses[0].key==k);
+    CHECK(out.groups.size()==1&&out.groups[0].poses.size()==2&&out.groups[0].poses[0].key==u&&out.groups[0].poses[1].key==77);
+    CHECK(trapPart(n2,true).groups.empty()&&trapPart(n2,false).groups[0].poses.size()==3);   // no world option: the old split
+}
+int main(){three();turns();keys();authorityMember();worldKeys();if(failures)return 1;std::puts("trap members in the same place: three games follow the owner's members, nobody else's");}

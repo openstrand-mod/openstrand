@@ -21,6 +21,8 @@ names += ['labreads.h', 'labreads.cpp', 'labreads_glue.inc']
 names += ['patrolpath.h', 'patrolpath.cpp']
 # Enemy animation samples between the games of a trap (ACT payload).
 names += ['enemyanim.h', 'enemyanim.cpp', 'animmsg.h', 'animmsg.cpp']
+# The world's MULEs under the authority scheme: their keys ride in the same STEER and ACT payloads.
+names += ['worldmules.h', 'worldmules.cpp']
 names += ['enemyhit.h', 'enemyhit.cpp', 'enemypose.h', 'enemypose.cpp', 'posehook.h', 'posehook.cpp']
 # A MULE that notices a Sam: the notice, the sight rule and the keep-alive (the Say's engaged byte rides on the wire).
 names += ['muleengage.h', 'muleengage.cpp']
@@ -32,7 +34,7 @@ names += ['hotload.h', 'hotload.cpp', 'hotload_host.h', 'hotload_host.cpp', 'hot
 names += ['spawnfront.h', 'spawnfront.cpp', 'spawnwire.h', 'spawnwire.cpp', 'trapwants.h', 'trapwants.cpp']
 names += ['bossfront.h', 'bossfront.cpp', 'bossplace.h', 'bossplace.cpp']
 # The private runtime declaration and out-of-class feature definitions.
-names += ['runtime.h', 'mod_runtime_spawn.cpp', 'mod_runtime_registry.cpp', 'mod_runtime_presence.cpp', 'mod_runtime_social.cpp', 'mod_runtime_interface.cpp', 'mod_runtime_events.cpp', 'mod_runtime_replay.cpp', 'mod_runtime_network.cpp', 'mod_runtime_tick.cpp', 'tarstructs_glue.inc']
+names += ['runtime.h', 'mod_runtime_spawn.cpp', 'mod_runtime_registry.cpp', 'mod_runtime_world.cpp', 'mod_runtime_presence.cpp', 'mod_runtime_social.cpp', 'mod_runtime_interface.cpp', 'mod_runtime_events.cpp', 'mod_runtime_replay.cpp', 'mod_runtime_network.cpp', 'mod_runtime_tick.cpp', 'tarstructs_glue.inc']
 names += ['cargo_snapshot.h', 'cargo_snapshot.cpp']
 names += ['cutscene.h', 'cutscene.cpp']
 names += ['cutscene_game.h', 'cutscene_game.cpp', 'cutscene_native.cpp', 'mod_runtime_cutscene.cpp']

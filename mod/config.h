@@ -139,6 +139,7 @@ struct Config {
     bool othersDeathPose=false;  // others_death_pose: collapse -> lying -> disappear/respawn lifecycle for downed players in group play (death_pose.h)
     bool groupEnemies=false;
     bool groupEnemyPositions=false; // group_enemy_positions: MULEs in the same place, one game per enemy group says where (groupmules.h)
+    bool groupEnemyAuthority=false; // group_enemy_authority: the world's camp MULEs and Demens react to every Sam, each member run by the game of the Sam it engages (worldmules.h)
     bool groupVoidouts=false;    // group_voidouts: opt-in craters through the server, independently of group_enemies
     bool groupReplays=false;     // group_replays: Boss Battle replays started together and one boss life (groupreplay.h); with group_enemies
     bool groupPings=false;       // group_pings: B pings where this porter stands, L likes the nearest other player (grouppings.h)

@@ -1767,6 +1767,20 @@ test = "Developer test: a hand-written `mod.json` with `group_enemies` and `grou
 needs = "two-pcs"
 
 [[feature]]
+id = "group-enemy-authority"
+name = "The world's camp MULEs and Demens react to every Sam: each one is run by the game of the Sam it engages, the other games show an asleep copy that follows it"
+pillar = "both"
+area = "enemies"
+keys = ["group_enemy_authority"]
+status = "In development"
+status_note = "built, not run in the game"
+record = "docs/reference/features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority"
+next = "live-test"
+task = "Run two games at one MULE camp with the option on and check that each MULE reacts to the Sam nearest it, that the copy in the other game sleeps and follows (animation, hits, conditions), the hand-over, and that nothing stays asleep when a game leaves, with the camp alarm, cargo theft and corpses watched (all unknown)."
+test = "Developer test: a hand-written `mod.json` with `group_enemies` and `group_enemy_authority` on in both games (the launcher does not write this key). Do: two players walk up to one MULE camp from two sides, then one leaves the game. Expect: each MULE chases the Sam nearer to it in its own game and shows the same in the other game, hits count in both, and the MULEs wake in the remaining game."
+needs = "two-pcs"
+
+[[feature]]
 id = "host-fights"
 name = "Fights with visitors: BT catcher fights joined by others"
 pillar = "both"

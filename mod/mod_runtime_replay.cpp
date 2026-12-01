@@ -542,6 +542,9 @@ namespace mod_runtime {
             if(e.kind=="camp"){if(auto* c=campSync.wanted(camps,uint64_t(e.key))){campSync.applied(uint64_t(e.key));campAlert(c->uuid);++enemyApplied;note("ENEMY another player's camp alarm: this game's camp is put on alert\n");}continue;}
             if(e.kind!="mule")continue;
             mod::enemies::Down d{uint64_t(e.key),uint8_t(e.value)};
+            // A MULE some game runs by the authority scheme (group_enemy_authority): the authority decides whether it is down, and
+            // its word reaches this game's copy as a condition (applied above, not echoed): a down by UUID is not taken twice.
+            if(worldHandled.count(d.key)){++enemyWorldIgnored;continue;}
             if(auto* m=enemySync.wanted(mules,d)){
                 enemySync.applied(d.key);enemyDefeat(m->address,d.kind);++enemyApplied;
                 if(d.kind!=mod::enemies::Fainted&&d.kind!=mod::enemies::Dead)enemyRetry[d.key]=now;
@@ -583,6 +586,8 @@ namespace mod_runtime {
 #else
         auto mules=mod::enemies::readMules(*sampler,sampler->base);
 #endif
+        // The MULEs a game runs by the authority scheme (group_enemy_authority, worldmules.h) are not walked here.
+        if(!worldHandled.empty())mules.erase(std::remove_if(mules.begin(),mules.end(),[this](const mod::enemies::Mule& m){return worldHandled.count(mod::enemies::key(m.uuid))!=0;}),mules.end());
         auto sample=muleSampler.select(mules,here,std::nullopt,now);
         auto plan=muleAuthority.step(config.playerId,sample,here,now);
         auto cell=[](const mod::groupmules::Cell& c){return std::to_string(c.first)+","+std::to_string(c.second);};

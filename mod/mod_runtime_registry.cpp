@@ -316,8 +316,10 @@ namespace mod_runtime {
         for(const auto& g:n.groups)for(const auto& p:g.poses){const uint64_t k=mod::authority::bare(p.key);
             if(!trapAuth.find(k))continue;
             const uint64_t was=trapAuth.of(k);trapAuth.heard(k,n.source,mod::authority::epochOf(p.key),now);trapMirror.member(k,trapAuth.of(k));
-            if(trapAuth.of(k)!=was)note(("AUTHORITY member "+std::to_string(mod::trapsteer::keyMember(k))+" of trap tag "+std::to_string(mod::trapsteer::keyTrigger(k))
-                +": player "+std::to_string(trapAuth.of(k))+" took it (epoch "+std::to_string(trapAuth.find(k)->epoch)+", was "+std::to_string(was)+")\n").c_str());}}
+            if(trapAuth.of(k)!=was){
+                if(mod::worldmules::isWorld(k))note(("AUTHORITY world MULE "+mod::bosstrap::hexText(k)+": player "+std::to_string(trapAuth.of(k))+" took it (epoch "+std::to_string(trapAuth.find(k)->epoch)+", was "+std::to_string(was)+")\n").c_str());
+                else note(("AUTHORITY member "+std::to_string(mod::trapsteer::keyMember(k))+" of trap tag "+std::to_string(mod::trapsteer::keyTrigger(k))
+                +": player "+std::to_string(trapAuth.of(k))+" took it (epoch "+std::to_string(trapAuth.find(k)->epoch)+", was "+std::to_string(was)+")\n").c_str());}}}
     std::vector<mod::authority::Sam> Runtime::liveSams(){
         std::vector<mod::authority::Sam> v;const auto anchor=anchorNow();
         if(anchor.entity&&anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;v.push_back({config.playerId,{p[0],p[1],p[2]},ownAble()});}
@@ -341,8 +343,10 @@ namespace mod_runtime {
         note(("AUTHORITY able "+std::string(a.ableSet<0?"auto":a.ableSet?"yes":"no")+": this game's Sam is "+(ownAble()?"able":"unable")+" to be fought\n").c_str());}
     std::vector<ds::broadcast::SteerNews> Runtime::takeSteerNews(uint64_t now){   // the trap members' poses to trapMirror; the rest back
         std::vector<ds::broadcast::SteerNews> rest;if(!crowd)return rest;
-        for(auto& n:crowd->client().takeSteers()){const auto t=mod::trapsteer::trapPart(n,true);if(!t.groups.empty()){authorityHeard(t,now);trapMirror.heard(t,now);}
-            auto r=mod::trapsteer::trapPart(n,false);if(!r.groups.empty())rest.push_back(r);}
+        // The world's MULEs this game follows (group_enemy_authority) go with the trap members, never to groupmules.h's holders.
+        const std::function<bool(uint64_t)> world=config.groupEnemyAuthority?std::function<bool(uint64_t)>([this](uint64_t k){return worldTracked(k);}):std::function<bool(uint64_t)>();
+        for(auto& n:crowd->client().takeSteers()){const auto t=mod::trapsteer::trapPart(n,true,world);if(!t.groups.empty()){authorityHeard(t,now);trapMirror.heard(t,now);}
+            auto r=mod::trapsteer::trapPart(n,false,world);if(!r.groups.empty())rest.push_back(r);}
         return rest;}
     std::optional<uint64_t> Runtime::trapMemberKey(uint32_t groupKey,size_t i){
         const auto& gs=spawnReg.groups();auto g=gs.find(groupKey);if(g==gs.end())return std::nullopt;
@@ -370,11 +374,14 @@ namespace mod_runtime {
         return v;}
     void Runtime::tickTrapSteer(uint64_t now){
         namespace ts=mod::trapsteer;
-        if(!jobGlue||!crowd||!sampler||!spawnRegReady){if(!trapSteerByOwner.empty()){trapSteerByOwner.clear();trapMirror.forget();trapOwner.forget();trapAuth.forget();}return;}
+        // The registry's traps (jobs) and the world's MULEs (group_enemy_authority) share the table, the mirror and the STEER.
+        const bool traps=jobGlue&&crowd&&sampler&&spawnRegReady;
+        const bool world=crowd&&sampler&&(config.groupEnemyAuthority||!worldWalkers.empty()||!worldFollowed.empty());
+        if(!traps&&!world){if(!trapSteerByOwner.empty()){trapSteerByOwner.clear();trapMirror.forget();trapOwner.forget();trapAuth.forget();}return;}
         if(now<trapSteerAt)return;trapSteerAt=now+200;
         trapSteerByOwner.clear();
-        for(const auto& t:jobGlue->steerTraps()){trapSteerByOwner[mod::spawnreg::ownerOfTag(t.key)]=t;trapMirror.owner(ts::trapOf(ts::memberKey(t.team,t.trigger,0)),t.owner);}
-        if(trapSteerByOwner.empty())return;
+        if(traps)for(const auto& t:jobGlue->steerTraps()){trapSteerByOwner[mod::spawnreg::ownerOfTag(t.key)]=t;trapMirror.owner(ts::trapOf(ts::memberKey(t.team,t.trigger,0)),t.owner);}
+        if(trapSteerByOwner.empty()&&!world)return;
         if(!config.groupEnemyPositions)takeSteerNews(now);   // otherwise tickGroupEnemyPositions takes them
         std::optional<mod::bossstate::Snapshot> snap;
 #ifndef MOD_FAKE_NETWORK
@@ -416,6 +423,7 @@ namespace mod_runtime {
                 (void)k;
 #endif
             }}
+        tickWorldMules(now,mine,authKeys,sams,samsRead);
         trapAuth.keep(authKeys);
         auto& client=crowd->client();
         if(!mine.empty()&&!client.nearby().empty()&&now>=muleSentAt+ds::broadcast::SteerEveryMs&&now>=trapSteerSentAt+ds::broadcast::SteerEveryMs){
@@ -515,6 +523,8 @@ namespace mod_runtime {
         if(!enemyDefeat){note(("ENEMYHIT condition key "+mod::bosstrap::hexText(key)+" down "+mod::enemyhit::conditionName(kind)+": the game's defeat is unavailable\n").c_str());return;}
         if(mod::mulehit::installed())if(const uint64_t e=mod::multitarget::actorEntity(*sampler,actor))mod::mulehit::allow(e,600);   // a puppet's own queue must take the authority's defeat
         enemyDefeat(actor,kind);
+        // A world MULE: this is the authority's word, not a fall to tell the others of (group_enemies' down events would echo it).
+        if(mod::worldmules::isWorld(key)){const auto i=worldInfo.find(key);if(i!=worldInfo.end())enemySync.applied(i->second.enemyKey);}
         note(("ENEMYHIT condition key "+mod::bosstrap::hexText(key)+" down "+mod::enemyhit::conditionName(kind)+"\n").c_str());}
     bool Runtime::fallenOrStruck(uint64_t key,uint64_t now){
         const auto* e=trapAuth.find(key);if(!e||e->player==config.playerId||now>e->heardAt+mod::authority::StaleMs)return false;   // its own, or its authority is silent: the usual rule
@@ -797,6 +807,10 @@ namespace mod_runtime {
             static mod::enemypose::Snapshot s;s.entity=e;s.joints=shape->joints;s.hipsJoint=hipsJoint;s.weight=weight;s.hips=hips;s.mask={};
             for(size_t j=1;j<q.size();++j)if(known[j])s.set(unsigned(j),q[j]);
             if(poseBoard().publish(e,s))++poseShownN;}}
+    // A member this game stops following: its entity is live (the caller checked), so the pose handlers get their originals back.
+    void Runtime::poseRelease(uint64_t key){
+        auto it=poseAttached.find(key);if(it==poseAttached.end())return;
+        poseBoard().clear(it->second);if(sampler)mod::posehook::detach(sampler->base,it->second,true);poseAttached.erase(it);}
     // ---- A MULE that notices a Sam (muleengage.h) ----------------------------------------------------------------------------
     mod::muleengage::State Runtime::engageRead(Engage& e,uint64_t actor){
         namespace me=mod::muleengage;namespace sr=mod::spawnreg;
@@ -843,7 +857,7 @@ namespace mod_runtime {
         note(("MULEENGAGE lab notice member "+std::to_string(a.member)+" of tag "+std::to_string(a.tag)+(why.empty()?": injected":": refused: "+why)+"\n").c_str());}
     void Runtime::tickEngage(uint64_t now){
         namespace me=mod::muleengage;namespace sp=mod::spawners;namespace mg=mod::mulegoal;
-        if(!sampler||!spawnRegReady||now<engageAt)return;engageAt=now+EngageEveryMs;
+        if(!sampler||(!spawnRegReady&&!config.groupEnemyAuthority)||now<engageAt)return;engageAt=now+EngageEveryMs;
         if(!engageTried){engageTried=true;try{engageApi=me::native(*sampler);}catch(const std::exception& x){note((std::string("MULEENGAGE unavailable: ")+x.what()+"\n").c_str());}}
         auto lab=std::move(labEngageQueue);labEngageQueue.clear();
         for(const auto& a:lab)runLabEngage(a,now);
@@ -854,27 +868,24 @@ namespace mod_runtime {
          ps.crouching=(l.flags&ds::Crouch)!=0;ps.inVehicle=(l.flags&ds::Vehicle)!=0;ps.moving=speed>0.3;ps.fast=(l.flags&ds::Sprint)!=0||speed>3.5;ps.down=!ownAble();}
         const uint64_t self=config.playerId;std::set<uint64_t> seen;
         const auto ground=groundFn();
-        for(const auto& [key,g]:spawnReg.groups()){
-            if(g.state!=mod::spawnreg::State::Alive||!syncAuthority(g))continue;
-            auto ws=walkers.find(key);if(ws==walkers.end())continue;
-            const std::string aware=g.p.options.get("aware"),target=g.p.options.get("target");
-            for(size_t i=0;i<ws->second.size();++i){auto& w=ws->second[i];if(!w.actor)continue;
-                const auto mk=trapMemberKey(key,i);if(!mk||!trapAuth.find(*mk))continue;
+        eachAuthMember(now,false,[&](const AuthMember& am){
+                auto& w=*am.w;const std::optional<uint64_t> mk=am.key;
+                const std::string aware=am.g?am.g->p.options.get("aware"):std::string("normal"),target=am.g?am.g->p.options.get("target"):std::string();
                 seen.insert(*mk);
                 auto& e=engage[*mk];
                 if(e.actor!=w.actor){e=Engage{};e.actor=w.actor;e.wakes=w.wakes;}
                 if(!trapAuth.mine(*mk,self)||w.puppet){   // another game's: remember what its authority says of it
                     if(const auto h=hitConds.latest(*mk,now)){e.said=me::fromByte(h->say.engaged);e.saidAt=now;}
-                    e.sight.calm();e.keeper.reset();e.native=e.told=me::State::Calm;e.ai=0;continue;}
-                if(w.slept)continue;   // leashGroups wakes it
-                if(w.asleep){e.wasAsleep=true;continue;}   // aware=calm until woken, target=none always
+                    e.sight.calm();e.keeper.reset();e.native=e.told=me::State::Calm;e.ai=0;return;}
+                if(w.slept)return;   // leashGroups wakes it
+                if(w.asleep){e.wasAsleep=true;return;}   // aware=calm until woken, target=none always
                 const auto v=readVitals(w.actor);
-                if(!v||v->cond!=mod::enemies::Up){e.sight.calm();e.keeper.reset();e.native=e.told=me::State::Calm;hitSpeak.engaged(*mk,uint8_t(me::State::Calm));continue;}   // down: nothing to engage
+                if(!v||v->cond!=mod::enemies::Up){e.sight.calm();e.keeper.reset();e.native=e.told=me::State::Calm;hitSpeak.engaged(*mk,uint8_t(me::State::Calm));return;}   // down: nothing to engage
                 const auto chain=mg::read(*sampler,sampler->base,w.actor);
-                if(!chain.agree()||!chain.ai||!*chain.ai||!chain.aiVtable||*chain.aiVtable!=sampler->base+mg::AiVtable){++engageStat.skipped;e.ai=0;continue;}
+                if(!chain.agree()||!chain.ai||!*chain.ai||!chain.aiVtable||*chain.aiVtable!=sampler->base+mg::AiVtable){++engageStat.skipped;e.ai=0;return;}
                 e.ai=*chain.ai;
-                me::Options o;o.sees=engageOn&&aware!="calm"&&target!="none";o.alert=aware=="alert";e.sight.options(o);
-                auto tell=[&](const char* what){note(("MULEENGAGE group "+std::to_string(key)+" "+g.p.kind+" member "+std::to_string(i)+": "+what+"\n").c_str());};
+                me::Options o;o.sees=engageOn&&aware!="calm"&&target!="none"&&!am.world;   // a world MULE perceives natively: only hits, hand-overs and the lab noticeo.alert=aware=="alert";e.sight.options(o);
+                auto tell=[&](const char* what){note(("MULEENGAGE "+am.tag+": "+what+"\n").c_str());};
                 const double threat=trapAuth.threatOf(*mk,self,now);
                 // A hand-over (leashGroups woke it): fight on when its old authority fought or the claim came by a hit of this Sam;
                 // else a calm start (what survived the sleep is removed).
@@ -883,8 +894,8 @@ namespace mod_runtime {
                     const auto said=e.said&&now>=e.saidAt&&now-e.saidAt<=10000?e.said:std::nullopt;
                     if(me::atWake(said,byThreat)==me::AtWake::Noticed){e.sight.notice(now);e.keeper.kick(now);++engageStat.wakeNoticed;++e.noticed;
                         tell((std::string("woken, noticed at once (")+(byThreat?"a hit by this Sam":said?me::name(*said):"")+(byThreat&&said?std::string(", it was ")+me::name(*said):std::string())+")").c_str());}
-                    else{if(engageApi){const auto why=engageApi->calm(e.ai,w.actor);if(!why.empty())tell(("calm reset refused: "+why).c_str());}
-                        e.sight.calm();e.keeper.reset();++engageStat.wakeCalm;tell("woken calm (its old authority said calm or nothing): the notice store cleared");}
+                    else{if(engageApi&&!am.world){const auto why=engageApi->calm(e.ai,w.actor);if(!why.empty())tell(("calm reset refused: "+why).c_str());}   // a world MULE keeps what its camp made of it
+                        e.sight.calm();e.keeper.reset();++engageStat.wakeCalm;tell(am.world?"woken calm (its old authority said calm or nothing): its camp's own state kept":"woken calm (its old authority said calm or nothing): the notice store cleared");}
                     e.said.reset();e.threat=threat;e.threatAt=now;e.wasAsleep=false;}
                 // A hit by this porter: his threat against it rose beyond what the old score had decayed to.
                 const double expected=e.threat*std::pow(0.5,double(now>=e.threatAt?now-e.threatAt:0)/double(mod::authority::ThreatHalfMs));
@@ -907,7 +918,7 @@ namespace mod_runtime {
                     if(why.empty()){++e.injected;++engageStat.injected;}
                     else if(engageStat.refused++%50==0)tell(("notice refused: "+why).c_str());}
                 e.told=e.native!=me::State::Calm?e.native:e.sight.noticed()?me::State::Suspicious:me::State::Calm;
-                hitSpeak.engaged(*mk,uint8_t(e.told));}}
+                hitSpeak.engaged(*mk,uint8_t(e.told));});
         for(auto it=engage.begin();it!=engage.end();)if(!seen.count(it->first))it=engage.erase(it);else ++it;
         if((engageStat.noticed||engageStat.injected||engageStat.wakeNoticed||engageStat.wakeCalm||engageStat.lab)&&now>=engageNoteAt){engageNoteAt=now+10000;
             note(("MULEENGAGE members "+std::to_string(engage.size())+" noticed "+std::to_string(engageStat.noticed)+" lost "+std::to_string(engageStat.lost)+" injected "+std::to_string(engageStat.injected)
@@ -916,7 +927,7 @@ namespace mod_runtime {
     }
     void Runtime::tickEnemyAnim(uint64_t now){
         namespace ea=mod::enemyanim;namespace bc=ds::broadcast;namespace sp=mod::spawners;
-        if(!crowd||!sampler||!spawnRegReady){animDrop();animWorld=0;animTickedAt=0;return;}
+        if(!crowd||!sampler||(!spawnRegReady&&!config.groupEnemyAuthority)){animDrop();animWorld=0;animTickedAt=0;return;}
         auto& client=crowd->client();
         // What was heard: a member's sample is taken from its authority only.
         for(auto& n:client.takeActs()){
@@ -951,18 +962,16 @@ namespace mod_runtime {
         animTickedAt=now;
         // Whose is each member: this game's awake copies are said, the others are puppets.
         std::set<uint64_t> mineKeys,puppetKeys;hitActors.clear();
-        for(const auto& [key,g]:spawnReg.groups()){
-            if((g.state!=mod::spawnreg::State::Alive&&!bodiesKept(g,now))||!syncAuthority(g))continue;
-            auto ws=walkers.find(key);if(ws==walkers.end())continue;
-            for(size_t i=0;i<ws->second.size();++i){const auto& w=ws->second[i];if(!w.actor)continue;
-                const auto mk=trapMemberKey(key,i);if(!mk||!trapAuth.find(*mk))continue;
-                hitActors[*mk]={w.actor,w.puppet};
-                if(trapAuth.mine(*mk,config.playerId)){if(w.slept||w.puppet)continue;
-                    auto& m=animMine[*mk];const uint64_t was=m.b.manager;
-                    if(!animBind(m.b,w.actor))continue;
-                    if(m.b.manager!=was)m.gather.reset();
-                    mineKeys.insert(*mk);}
-                else if(w.puppet){if(animBind(animPuppets[*mk],w.actor))puppetKeys.insert(*mk);}}}
+        eachAuthMember(now,true,[&](const AuthMember& a){const auto& w=*a.w;
+            const uint64_t holder=trapAuth.of(a.key);
+            if(a.world&&!holder)return;   // a world MULE no Sam is near: native in every game, nothing of it is shared
+            hitActors[a.key]={w.actor,w.puppet};
+            if(trapAuth.mine(a.key,config.playerId)){if(w.slept||w.puppet)return;
+                auto& m=animMine[a.key];const uint64_t was=m.b.manager;
+                if(!animBind(m.b,w.actor))return;
+                if(m.b.manager!=was)m.gather.reset();
+                mineKeys.insert(a.key);}
+            else if(w.puppet){if(animBind(animPuppets[a.key],w.actor))puppetKeys.insert(a.key);}});
         for(auto it=animMine.begin();it!=animMine.end();)if(!mineKeys.count(it->first))it=animMine.erase(it);else ++it;
         // The network events (messages, forced states) of this game's awake copies are recorded by the vtable wraps.
         if(!animMsgTried&&!animMine.empty()){animMsgTried=true;std::string why;

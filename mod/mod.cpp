@@ -380,6 +380,13 @@ MOD_API void mod_test_mule(uint64_t key,double x,double y,double z,int standing)
 MOD_API int mod_test_mule_at(uint64_t key,double* out){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     auto at=r.fakeHerd.at(key);if(!at)return 0;for(int i=0;i<3;++i)out[i]=(*at)[size_t(i)];return 1;}
 MOD_API uint64_t mod_test_mule_moves(int teleports){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);return teleports?r.fakeHerd.teleports:r.fakeHerd.steers;}
+// The fake world's world-MULE authority (worldmules.h, group_enemy_authority) for the herd's MULE `key`: out = followed, holder (a
+// player id, 0 nobody), epoch, asleep, handled, puppet steps, herd sleeps, herd wakes. 0 when the herd has no such MULE.
+MOD_API int mod_test_world(uint64_t key,uint64_t* out){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    if(!r.fakeHerd.at(key))return 0;for(int i=0;i<8;++i)out[i]=0;
+    for(const auto& [k,i]:r.worldInfo)if(i.enemyKey==key){const auto* e=r.trapAuth.find(k);const auto w=r.worldWalkers.find(k);
+        out[0]=r.worldFollowed.count(k)?1:0;out[1]=e?e->player:0;out[2]=e?e->epoch:0;out[4]=r.worldHandled.count(key)?1:0;out[5]=w!=r.worldWalkers.end()?w->second.puppetSteps:0;}
+    out[3]=r.fakeHerd.asleep(key)?1:0;out[6]=r.fakeHerd.sleeps;out[7]=r.fakeHerd.wakes;return 1;}
 MOD_API void mod_test_bts_start(unsigned catchers) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBts.start(catchers);}
 MOD_API void mod_test_bts_hit(unsigned ordinal,float percent) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBts.hit(ordinal,percent);}
 MOD_API void mod_test_bts_end(int cleared) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBts.end(cleared!=0);}
