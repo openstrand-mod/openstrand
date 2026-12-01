@@ -450,7 +450,7 @@ int mod_game_thread_frame(const mod_game_thread_context* context) {
     try{r.sampleCutscene(mod::cutscene::Callback::Frame);
         if(r.config.group||r.config.cutsceneSkip!="each"||r.cutvoteLab||r.cutvoteScene.active){
             std::unique_lock<std::timed_mutex> guard(r.mutex,std::try_to_lock);if(guard)r.tickCutvote(mod::nowMs());}
-        r.movePassenger();r.moveCarried();r.applySpectateFrame();r.enemyAnimFrame();r.animCopyFrame();return r.sampleControls()?1:0;}catch(...){return 0;}
+        r.movePassenger();r.moveCarried();r.applySpectateFrame();r.enemyAnimFrame();r.animCopyFrame();r.btProbeFrame();return r.sampleControls()?1:0;}catch(...){return 0;}
 }
 int mod_game_thread_tick(const mod_game_thread_context* context) {
     // A hook must never wait for bootstrap or shutdown to release lifecycle.

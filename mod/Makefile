@@ -37,6 +37,8 @@ SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
 HEADERS += handin_gate.h
 SRC += earlyfinish.cpp
 HEADERS += earlyfinish.h
+SRC += btprobe.cpp
+HEADERS += btprobe.h
 EARLY_SRC = earlyfinish_test.cpp earlyfinish.cpp handin_gate.cpp
 EARLY_MUTANTS = EARLY_CAPTION EARLY_SUBSET EARLY_STORED EARLY_ARRIVED EARLY_UNKNOWN EARLY_STALE EARLY_REFUSED EARLY_NEEDED EARLY_WITHDRAW EARLY_SPAM EARLY_NONCE EARLY_PARTIAL EARLY_SCOPE EARLY_ALONE EARLY_TOKEN_EXPIRES EARLY_CONSUME EARLY_EPOCH EARLY_OWN EARLY_MALFORMED EARLY_REORDER_ASK EARLY_LONGER EARLY_REORDER_VOTE EARLY_ASK_LEASE EARLY_STRANGER EARLY_ONE_ANSWER EARLY_HOLD_EDGE EARLY_HOLD EARLY_VOTE_TARGET EARLY_VOTE_NONCE EARLY_RULE_CHANGE EARLY_ENDED EARLY_TOKEN_ENDED EARLY_TIMEOUT EARLY_SETTLE EARLY_IDLE EARLY_AGREE EARLY_REPEAT
 build/earlyfinish-test: $(EARLY_SRC) earlyfinish.h handin_gate.h groupevents.h orders.h ../world/storycases.h | build
@@ -1653,3 +1655,15 @@ storysave-test:
 	$(MAKE) -C ../world storysave-test
 	$(MAKE) -C ../launcher storysave-test storysave-socket-test
 .PHONY: storysave-test
+
+# The BT lab probe (btprobe.h; lab only): the near list, the AI sleep chain, the pause pins, placement and its undo, the hold,
+# the pose table and the copy on fake memory, one mutant per protection.
+BTPROBE_SRC = btprobe_test.cpp btprobe.cpp spawnreg.cpp bts.cpp enemyanim.cpp multitarget.cpp mule_goal.cpp mstate.cpp posehook.cpp discovery.cpp ../core/core.cpp
+BTPROBE_MUTANTS = BTPROBE_GATE BTPROBE_NEAR BTPROBE_AI_CLASS BTPROBE_AGREE BTPROBE_OWNER BTPROBE_PINS BTPROBE_UNDO BTPROBE_RANGE BTPROBE_STALE BTPROBE_BEND BTPROBE_COPY_COUNT BTPROBE_COPY_JOINTS
+build/btprobe-test: $(BTPROBE_SRC) btprobe.h bossapi.h bts.h multitarget.h mule_goal.h mstate.h posehook.h enemyanim.h moverclamp.h discovery.h | build
+	$(CXX) $(FLAGS) $(BTPROBE_SRC) -o $@
+.PHONY: btprobe-test
+btprobe-test: build/btprobe-test
+	./build/btprobe-test
+	python3 -B mutants.py --sources "$(BTPROBE_SRC)" --prefix build/mutant-btprobe- $(BTPROBE_MUTANTS) && echo KILLED $(words $(BTPROBE_MUTANTS)) btprobe mutants
+test: btprobe-test

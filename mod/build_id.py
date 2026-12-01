@@ -37,6 +37,7 @@ names += ['cargo_snapshot.h', 'cargo_snapshot.cpp']
 names += ['cutscene.h', 'cutscene.cpp']
 names += ['cutscene_game.h', 'cutscene_game.cpp', 'cutscene_native.cpp', 'mod_runtime_cutscene.cpp']
 names += ['earlyfinish.h', 'earlyfinish.cpp']
+names += ['btprobe.h', 'btprobe.cpp']
 names += ['handin_gate.h', 'handin_gate.cpp', 'handin_native.cpp', 'mod_runtime_handin.cpp']
 for name in names:
     b = (root/name).read_bytes()

@@ -51,6 +51,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "online.h"
 #include "vitals.h"
 #include "bts.h"
+#include "btprobe.h"
 #include "roads.h"
 #include "carry_place.h"
 #include "passenger.h"
@@ -1090,6 +1091,11 @@ struct Runtime final:ds::Transport {
     void runAnimCopy(const std::string& args,bool gameContext);
     void tickAnimCopy(uint64_t now,bool gameContext);
     void animCopyFrame();
+    // `btprobe ...` (btprobe.h; lab, game thread): the BT probe's lines, its per-frame work and the porter it reads from the tick.
+    mod::btprobe::Probe btProbe;bool btProbeBound=false;uint64_t btProbeWorld=0;mod::btprobe::Vec3 btProbePorter{};bool btProbePorterKnown=false,btProbeInWorld=false;
+    void runBtProbe(const mod::btprobe::Command&,bool gameContext);
+    void tickBtProbe(bool gameContext);
+    void btProbeFrame();
     // `perceive off|on` (lab, game thread): the nearest live walking group's members stop (off) or start again (on)
     // perceiving players and cargo with their visual sensor. Each MULE's sensor list (AI +0x3ad8 * +0x40: int count, int
     // capacity, items; each item's first dword an id the filter 0x2521960 looks for: 1 player, 4 cargo) has its 1 and 4
