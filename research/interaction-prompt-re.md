@@ -866,3 +866,101 @@ ones for player-to-player actions:
 No label reads "Hand Over" or "Give". With function `0xf3` the key glyph is a pictogram (an `A`-like icon), not a
 keyboard key, while the game's own rows show `F` and `C`: this binding has no keyboard key in the current input source.
 Next: the row's own text (UTF-16, for "Hand Over Cargo" and the player's name) and an `H` keycap glyph.
+
+## Row text and keycap renderer
+
+Static follow-up for contributors, 2026-12-02, build 13300582. The executable SHA-256 matches the HUD study.
+No game client ran for this follow-up. The supplied fourth live result establishes the original row display;
+custom text, H and multiline layout still need the checks below.
+
+### Text elements and update order
+
+`0x30304b0` stores the current action source at renderer logic `L+0x80`, then creates eight items from the native
+item template. Let `I=L+0x228*i`, where `0<=i<8`; offsets below are relative to I, not the source row.
+
+| Offset | Contents | Evidence |
+|---|---|---|
+| `+0xc8` | Item root element | Init `0x30304b0`, used by setup `0x3049850` |
+| `+0xd0`, `+0xd8` | Normal/caution `HUDText*` | Init finds resource children `+0xe0/+0xe8`; setup sets both |
+| `+0x100`, `+0x190` | First/second input helper, size `0x90` | Setup passes each to `0x30cace0` |
+| `+0x108`, `+0x198` | First/second helper's `HUDImage*` (`helper+8`) | `0x30cae00` calls texture setter on it |
+| `+0x238`, `+0x23c` | Cached source token and action | Setup copies source `+0/+4`; `0x30354a0` compares them |
+| `+0x258` | Cached native label `WString` handle | Setup resolves localization and copies the result here |
+| `+0x268` | Renderer item active byte | `0x3052e40` compares against source `+0x28` |
+
+Renderer update `0x304ae20` calls `0x3052e40`, then `0x3052890`. The first walks the source indices in order,
+compares active state and `0x30354a0`'s token/action/descriptors, and calls `0x3049850` when setup is needed.
+Setup resolves nonzero source label `+8` through the localized resource table (resource `+0x20+8*label`), or source
+`+0x38` when label is zero; `0x1debd70` returns its native string. It saves that string at `I+0x258` and calls
+`0x3646c40` on both text elements. **High:** text is set during setup, not unconditionally every frame. The helper
+updates later in `0x3052e40` do refresh glyph textures every frame (`0x30d2880` -> `0x30cae00`).
+
+`0x191ca20(&handle, zeroTerminatedUTF16)` constructs a one-qword native `WString`. The allocation has refcount
+`+0`, cached hash `+4`, code-unit length `+8`, UTF-16 data `+0x10`. `0x3646c40(HUDText*, &handle)` compares
+against the element's `WString` at `+0x150`, assigns a reference if different, and updates layout. Its comparison
+helper `0x191cc90` takes two arguments; the second is still in RDX although decompilation omits it at the call.
+Release each temporary with `0x191cad0(&handle)` after the setter, as native name update `0x308fc40` does for its
+own temporary string. Never put the UTF-16 buffer itself in a resource-pointer or WString field.
+
+The implementation wraps action logic vtable slot 11 (`0x3e438a8+0x58`, original `0x304ae20`), calls the original,
+and then sets only the item whose source token and cached token both equal `0x4f535201`. It uses fresh element
+pointers on that renderer callback, requires current source `L+0x80==*(U+0x58)`, normal source/renderer mode and
+exact `HUDText`/`HUDImage` vtables. Thus allocation, setting and release run on the native HUD callback's thread;
+the actual OS thread number remains a live observation. There is no localized-lookup substitution or shared-resource
+edit. Clearing text uses `I+0x258`, which the custom setters leave untouched. When the source index becomes a native
+row, native setup replaces its text before the callback, and the token checks prevent a mod write.
+
+### Raw keyboard glyph
+
+The row descriptor's byte is the input-device source. `0x30cace0` saves it at helper `+0x3a`, the logical function
+at `+0x3c` and style at `+0x40`. `0x30cae00` passes source/function to `0x328d8f0`, which resolves the function's
+binding before `0x328eb00`. `0x328f9f0` may force keyboard source zero for certain native conditions. **High:**
+this path does not interpret a row descriptor as a raw keyboard key; the raw binding tag is a different structure.
+
+`0x328eb00(manager, binding, hold)` tests a u32 tag at binding `+0`. Tag 1 takes the raw keyboard table
+(manager pointer `+0x10`, hash capacity `+0x1c`), hashes the byte at binding `+0xc` and compares it as `EKeyCode`.
+Tag 2 uses a different integer-key table, tag 3 uses controller-family tables, tag 4 uses virtual-key-layout tables.
+The tag is not a row-source value. Native `0x329a5b0` obtains this manager from `U+0x3c8`.
+
+The implementation supplies binding `{1,0,0,0x6b}`, hold 0, to that checked lookup; Windows VK `0x48` is translated
+explicitly to native H `0x6b`. The returned runtime icon entry's normal `UITexture*` is at `+0x18`, the same read
+`0x328d8f0` makes for hold 0. It passes the texture to `0x363b5f0(HUDImage*, texture)` on the first owned glyph
+after native update. The setter delegates to `0x3646da0`, which assigns the streaming reference and texture bounds;
+this preserves the template's native style. No function binding or player setting changes. No texture pointer is
+retained across callbacks. A missing manager, invalid bounded table, missing normal texture or wrong element type
+refuses the override and reports why. The original bound glyph remains in that case. Native glyph refresh restores
+it when the override stops. Unknown: whether the loaded keyboard table contains H in every gameplay state.
+
+All six called/hooked targets (`0x304ae20`, `0x191ca20`, `0x191cad0`, `0x3646c40`, `0x328eb00`, `0x363b5f0`)
+and the original vtable slot are pinned before installation, in addition to the producer and row-helper pins.
+`prompt row elements` queues a read on this boundary and prints both text and glyph pointers for every row,
+the source/cached tokens, current UTF-16 hex and thread id. It does not call text/image setters on native rows.
+
+## Row text and keycap live plan
+
+This plan is not executed evidence. Append the normal command stamp to each payload. The implementation is in
+[promptlab.h](../mod/promptlab.h); command syntax is in [debug-menu.md](../docs/reference/debug-menu.md#interaction-prompt-prompt).
+
+1. Beside an existing terminal/crate row, `prompt row elements` first, then `prompt row 9 0xf3` and
+   `prompt row elements`. Expect a renderer callback, matching source/cached mod tokens at one index, two HUDText
+   elements, and a first HUDImage. Record the callback thread; do not infer it from the producer's thread.
+2. `prompt row text 00480061006e00640020004f00760065007200200043006100720067006f` requests “Hand Over Cargo”.
+   `prompt row elements` must read that exact hex on both owned text elements. Compare every native row's text and
+   glyph pointers/text with step 1. A screenshot establishes visible layout; a memory read establishes the string.
+3. `prompt row key 0x48`. Require no appearance refusal; inspect the first image's streaming texture against the
+   lookup result for binding `{1,0,0,0x6b}`. A screenshot must show H in the same style as the game's F/C keycaps.
+   Do not press the advertised key: this verb adds no action dispatch. Unknown keys, including native code `0x6b`
+   supplied in the VK position, must refuse. Missing H must report unavailable, with the original glyph preserved.
+4. Append `000a0041006c00650078` to the action text for LF + “Alex”, then test a non-ASCII name and a valid
+   surrogate pair. Read exact text units. Check whether the native template displays a second line or clips it;
+   a separate details subtree remains unimplemented if the action template cannot show it.
+5. Change text while the row remains active, leave it through several native updates and switch input devices.
+   The override must survive glyph refresh. H remains a keyboard-only presentation; no controller binding is implied.
+6. `prompt row text` restores the label string while retaining H. `prompt row off` removes only the mod's source
+   row. Move to a native prompt that reuses the index; require its native text/glyph, then repeat with body gating,
+   a full source, special mode, loading and a recreated source. Unload restores both checked hook sites.
+
+Game-free tests exercise ownership, changed sources, inactive/reused items, string bounds, invalid UTF-16, key
+translation, missing glyphs, restoration, callback inspection and each target pin. Mutants must fail. Live acceptance
+is the visible native-style action text and H alongside untouched game rows, followed by clean removal; game-free
+passes alone do not establish that acceptance.

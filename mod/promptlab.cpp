@@ -108,6 +108,26 @@ std::string validateRow(uint32_t label,uint32_t function){
     if(function>MaxFunction)return "function "+hex(function)+" is not an EDSFunction (0..0x14a)";
 #endif
     return {};}
+std::optional<RowText> rowText(const std::string& h){
+    RowText t{};
+    if(h.size()%4||h.size()>4*MaxRowText||h.find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos)return std::nullopt;
+    for(size_t i=0;i<h.size()/4;++i)t[i]=uint16_t(std::stoul(h.substr(4*i,4),nullptr,16));
+#ifndef MUTANT_PROMPTLAB_TEXT_UTF16
+    for(size_t i=0;i<h.size()/4;++i){
+        const uint16_t u=t[i];
+        if(!u||(u<0x20&&u!=0xa)||u==0x7f)return std::nullopt;
+        if(u>=0xd800&&u<=0xdbff){if(++i>=h.size()/4||t[i]<0xdc00||t[i]>0xdfff)return std::nullopt;}
+        else if(u>=0xdc00&&u<=0xdfff)return std::nullopt;
+    }
+#endif
+    return t;}
+std::optional<uint32_t> rowKey(uint32_t vk){
+#ifndef MUTANT_PROMPTLAB_KEY_DOMAIN
+    if(vk==0x48)return 0x6b;
+#else
+    if(vk==0x48)return vk;
+#endif
+    return std::nullopt;}
 std::string validate(const Command& c){
     if(c.verb==Verb::Row)return c.row==RowMode::Show?validateRow(c.label,c.function):std::string();
     if(c.verb!=Verb::Reg)return {};
@@ -122,7 +142,7 @@ std::string validate(const Command& c){
 #endif
     return {};}
 
-const char* usage(){return "prompt reg ID SLOT LABEL ARG5 FLAG [X Y Z | body N] [angle DEG] | at ID X Y Z | body N | clear ID | all | dump | follow ID N | off | gates | project ID | row LABEL FUNCTION [body N RANGE] | row off | row dump (each then the stamp)";}
+const char* usage(){return "prompt reg ID SLOT LABEL ARG5 FLAG [X Y Z | body N] [angle DEG] | at ID X Y Z | body N | clear ID | all | dump | follow ID N | off | gates | project ID | row LABEL FUNCTION [body N RANGE] | row off | row dump | row text [UTF16HEX] | row key VK | row elements (each then the stamp)";}
 std::optional<Command> parse(const std::string& line,const std::string& stamp){
     auto w=split(line);
     if(stamp.empty()||w.size()<3||w[0]!="prompt"||w.back()!=stamp)return std::nullopt;
@@ -133,6 +153,11 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         c.verb=Verb::Row;
         if(w.size()==3&&w[2]=="off"){c.row=RowMode::Off;return c;}
         if(w.size()==3&&w[2]=="dump"){c.row=RowMode::Dump;return c;}
+        if(w.size()==3&&w[2]=="elements"){c.row=RowMode::Elements;return c;}
+        if((w.size()==3||w.size()==4)&&w[2]=="text"){
+            auto t=rowText(w.size()==4?w[3]:"");if(!t)return std::nullopt;c.row=RowMode::Text;c.text=*t;return c;}
+        if(w.size()==4&&w[2]=="key"){
+            auto vk=number(w[3]);if(!vk||!rowKey(*vk))return std::nullopt;c.row=RowMode::Key;c.vk=*vk;return c;}
         if(w.size()!=4&&w.size()!=7)return std::nullopt;
         const auto label=number(w[2]),function=number(w[3]);if(!label||!function)return std::nullopt;
         c.label=*label;c.function=*function;
@@ -595,6 +620,124 @@ std::string checkRowSite(const discovery::Sampler& s,uint64_t base){
     if(!bytesAre(s,RowRemove,RowRemoveBytes,sizeof RowRemoveBytes))return "the row remover's bytes differ from build 13300582";
     return {};}
 
+const std::array<RowPin,6> RenderPins={{
+    {RowUpdate,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0xc5}},
+    {StringCtor,{0x40,0x53,0x48,0x83,0xec,0x20,0x45,0x33,0xc0,0x48,0x8b,0xd9,0x4c,0x89,0x01,0x66}},
+    {StringRelease,{0x48,0x8b,0x09,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f,0xc1,0x01,0x83,0xf8,0x01,0x0f}},
+    {TextSet,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
+    {KeyLookup,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
+    {ImageSet,{0x48,0x85,0xd2,0x75,0x0b,0x48,0x8b,0x41,0x28,0x48,0x8b,0x90,0xb8,0x00,0x00,0x00}}
+}};
+std::string checkRowRenderer(const discovery::Sampler& s,uint64_t base){
+#ifndef MUTANT_PROMPTLAB_RENDER_PIN
+    for(const auto& p:RenderPins){std::array<uint8_t,16> b{};
+        if(!s.read(base+p.rva,b.data(),b.size())||b!=p.bytes)return "renderer target "+hex(p.rva)+" differs from build 13300582";}
+    const auto slot=rd<uint64_t>(s,base+RowUpdateSlot);
+    if(!slot||*slot!=base+RowUpdate)return "the action renderer update slot differs from build 13300582";
+#else
+    (void)s;(void)base;
+#endif
+    return {};}
+namespace {
+bool elementType(const discovery::Sampler& s,uint64_t e,uint64_t base,uint64_t vt){
+    const auto v=rd<uint64_t>(s,e);
+#ifndef MUTANT_PROMPTLAB_RENDER_TYPE
+    return pointerLike(e)&&v&&*v==base+vt;
+#else
+    (void)base;(void)vt;return pointerLike(e)&&v;
+#endif
+}
+bool uiString(const discovery::Sampler& s,uint64_t at){
+    const auto h=ptrAt(s,at);const auto n=h?rd<int32_t>(s,*h+8):std::nullopt;
+#ifndef MUTANT_PROMPTLAB_RENDER_STRING
+    return n&&*n>=0&&*n<=4096;
+#else
+    return n.has_value();
+#endif
+}
+std::string textHex(const discovery::Sampler& s,uint64_t e){
+    const auto h=ptrAt(s,e+TextString);const auto n=h?rd<int32_t>(s,*h+8):std::nullopt;
+    if(!n||*n<0||*n>4096)return "unknown";
+    std::string out;
+    for(int i=0;i<std::min(*n,int(MaxRowText));++i){const auto u=rd<uint16_t>(s,*h+0x10+2*uint64_t(i));if(!u)return "unknown";
+        char b[5];std::snprintf(b,sizeof b,"%04x",*u);out+=b;}
+    return out+(*n>int(MaxRowText)?" (truncated)":"");}
+bool renderSource(const discovery::Sampler& s,uint64_t base,uint64_t logic,uint64_t& A){
+    if(!elementType(s,logic,base,RowLogicVtable))return false;
+    const auto U=ptrAt(s,base+HudGlobal);const auto current=U?ptrAt(s,*U+HudActionSource):std::nullopt;
+    const auto source=ptrAt(s,logic+RenderSource);
+    if(!current||!source)return false;
+#ifndef MUTANT_PROMPTLAB_RENDER_SOURCE
+    if(*current!=*source)return false;
+#endif
+    const auto special=rd<int32_t>(s,*source+ActSpecialMode);const auto mode=rd<int32_t>(s,logic+0xc0);
+    if(!special||!mode)return false;
+#ifndef MUTANT_PROMPTLAB_RENDER_MODE
+    if(*special||*mode)return false;
+#endif
+    A=*source;return true;}
+}
+std::string renderRow(const discovery::Sampler& s,uint64_t base,uint64_t logic,const RowRequest& rq,const RowPicture& pic,const RowRenderNative& n){
+    uint64_t A=0;
+    if(!pic.play||!pic.world||!renderSource(s,base,logic,A))return "renderer/source not ready";
+    for(int i=0;i<RowCount;++i){
+        const uint64_t item=logic+RenderStride*uint64_t(i),r=A+RowsAt+RowStride*uint64_t(i);
+        const auto token=rd<uint32_t>(s,r+RowToken),cached=rd<uint32_t>(s,item+RenderToken);
+        const auto active=rd<uint8_t>(s,item+RenderActive);
+#ifndef MUTANT_PROMPTLAB_RENDER_OWN
+        if(!token||!cached||*token!=ModToken||*cached!=ModToken||!active||!*active)continue;
+#else
+        if(!token||!cached||!active||!*active)continue;
+#endif
+        // The source and the renderer must both still identify this row as ours. No retained element pointers.
+        const auto text=ptrAt(s,item+RenderText),caution=ptrAt(s,item+RenderCaution);
+        if(!text||!caution||!elementType(s,*text,base,TextVtable)||!elementType(s,*caution,base,TextVtable)||
+           !uiString(s,*text+TextString)||!uiString(s,*caution+TextString)||!uiString(s,item+RenderString))return "text elements not ready";
+        for(uint64_t e:{*text,*caution}){
+            if(rq.on&&rq.text[0]){
+#ifndef MUTANT_PROMPTLAB_RENDER_TEXT
+                n.text(e,rq.text);
+#endif
+            }else{
+#ifndef MUTANT_PROMPTLAB_RENDER_RESTORE
+                n.nativeText(e,item+RenderString); // label's string, including after `text` with no payload / off
+#endif
+            }
+        }
+        if(rq.on&&rq.vk){
+            const auto key=rowKey(rq.vk);if(!key)return "unknown Windows VK";
+            const auto U=ptrAt(s,base+HudGlobal);const auto manager=U?ptrAt(s,*U+0x3c8):std::nullopt;
+            const auto table=manager?ptrAt(s,*manager+0x10):std::nullopt;
+            const auto cap=manager?rd<uint32_t>(s,*manager+0x1c):std::nullopt;
+#ifndef MUTANT_PROMPTLAB_RENDER_TABLE
+            if(!table||!cap||!*cap||*cap>4096||(*cap&(*cap-1)))return "raw-key icon table not ready";
+#else
+            (void)table;(void)cap;
+#endif
+            const auto glyph=ptrAt(s,item+RenderGlyph);
+            if(!glyph||!elementType(s,*glyph,base,ImageVtable))return "glyph element not ready";
+            const uint64_t texture=n.key(*manager,*key);
+#ifndef MUTANT_PROMPTLAB_RENDER_LOADED
+            if(!pointerLike(texture))return "H normal keycap is not loaded";
+#endif
+            n.image(*glyph,texture);
+        }
+    }
+    return {};}
+std::vector<std::string> rowElements(const discovery::Sampler& s,uint64_t base,uint64_t logic){
+    uint64_t A=0;if(!renderSource(s,base,logic,A))return {"PROMPT row elements refused: renderer/source not ready"};
+    std::vector<std::string> out={"PROMPT row elements logic="+hex(logic)+" A="+hex(A)+" (after native update)"};
+    for(int i=0;i<RowCount;++i){
+        const uint64_t item=logic+RenderStride*uint64_t(i),r=A+RowsAt+RowStride*uint64_t(i);
+        const auto token=rd<uint32_t>(s,r+RowToken),cached=rd<uint32_t>(s,item+RenderToken);
+        std::string line="PROMPT row elements row "+std::to_string(i)+" token="+hx(token)+" cached="+hx(cached);
+        for(const auto off:{RenderText,RenderCaution,RenderGlyph,RenderGlyph+0x90}){
+            const auto e=ptrAt(s,item+off);line+=" +"+hex(off)+"="+(e?hex(*e):"unknown");
+            if(off==RenderText||off==RenderCaution)line+=" text="+(e&&elementType(s,*e,base,TextVtable)?textHex(s,*e):"unknown");}
+        out.push_back(line);
+    }
+    return out;}
+
 std::vector<std::string> rowDumpLines(const discovery::Sampler& s,uint64_t base){
     std::vector<std::string> out;
     const auto U=ptrAt(s,base+HudGlobal);const auto A=U?ptrAt(s,*U+HudActionSource):std::nullopt;
@@ -626,8 +769,20 @@ std::vector<std::string> RowLab::run(const Command& c,const Frame& f){
         if(!f.s)return refuse("no game memory reader");
         return rowDumpLines(*f.s,f.base);}
     if(c.row==RowMode::Off){
-        RowRequest q=board_.request();q.on=false;q.gen=++gen_;board_.publish(q);
+        RowRequest q=board_.request();q.on=false;q.text={};q.vk=0;q.gen=++gen_;board_.publish(q);
         return {installed_?"PROMPT row off ok: no row is added from the next frame (a row still holding the mod's token is removed)":"PROMPT row off ok: nothing was shown"};}
+    if(c.row==RowMode::Text||c.row==RowMode::Key){
+        RowRequest q=board_.request();if(!q.on)return refuse("turn a row on first");
+        if(c.row==RowMode::Key){if(!rowKey(c.vk))return refuse("unknown Windows VK (only H / 0x48 is supported)");q.vk=c.vk;}
+        else q.text=c.text;
+        q.gen=++gen_;board_.publish(q);
+        return {c.row==RowMode::Text?"PROMPT row text queued (empty restores the label's text)":"PROMPT row key queued: Windows VK 0x48 -> EKeyCode 0x6b (H; keyboard only)"};}
+    if(c.row==RowMode::Elements){
+        if(!bound_||!h_.install||!f.s)return refuse("the renderer hook is not bound");
+        if(!f.inWorld||!f.world)return refuse("not in game");
+        if(!installed_){if(const std::string why=h_.install(board_);!why.empty())return refuse("hook not installed: "+why);installed_=true;}
+        board_.publish(rowPicture(f));board_.inspect();
+        return {"PROMPT row elements queued: waiting for the native renderer callback"};}
     if(const std::string why=validateRow(c.label,c.function);!why.empty())return refuse(why);
     if(!bound_||!h_.install)return refuse(h_.unavailable.empty()?"the row hook is not bound":h_.unavailable);
     if(!f.s)return refuse("no game memory reader");
@@ -643,7 +798,7 @@ std::vector<std::string> RowLab::run(const Command& c,const Frame& f){
 std::vector<std::string> RowLab::frame(const Frame& f){
     std::vector<std::string> out;if(!installed_)return out;
     board_.publish(rowPicture(f));
-    RowEvent e;
+    out=board_.reports();RowEvent e;
     while(board_.pop(e)){
         const std::string tail=" (label "+hex(e.label)+", function "+hex(e.function)+")";
         if(e.kind==RowEvent::Showing)out.push_back("PROMPT row showing: row "+std::to_string(e.row)+tail);
@@ -670,7 +825,23 @@ std::atomic<RowBoard*> hookBoard{nullptr};
 const discovery::Sampler* hookSampler=nullptr;uint64_t hookBase=0;
 RowShow hookShow;RowNative hookNative;bool hookInstalled=false;
 using Producer=void(*)(void*);Producer hookProducer=nullptr;
-// What the game's HUD thread runs in place of the producer call: the producer, then the row. No lock, no allocation of its own.
+using Renderer=void(*)(uint64_t,uint64_t);Renderer hookRenderer=nullptr;
+RowRenderNative hookRenderNative;std::string renderRefusal;
+void renderFunction(uint64_t logic,uint64_t context){
+    hookRenderer(logic,context);
+    RowBoard* b=hookBoard.load(std::memory_order_acquire);if(!b)return;
+    try{
+        const auto rq=b->request();const auto pic=b->picture();
+        const std::string why=renderRow(*hookSampler,hookBase,logic,rq,pic,hookRenderNative);
+        std::vector<std::string> lines;
+        if(rq.on&&why!=renderRefusal)lines.push_back(why.empty()?"PROMPT row appearance applied":"PROMPT row appearance refused: "+why);
+        renderRefusal=why;
+        if(b->inspecting()){
+            auto dump=rowElements(*hookSampler,hookBase,logic);lines.insert(lines.end(),dump.begin(),dump.end());
+            lines.push_back("PROMPT row elements thread="+std::to_string(GetCurrentThreadId()));}
+        if(!lines.empty())b->report(std::move(lines));
+    }catch(...){}}
+// What the game's producer callback runs: the producer, then the row.
 void rowFunction(void* P){
     hookProducer(P);
     RowBoard* b=hookBoard.load(std::memory_order_acquire);if(!b)return;
@@ -682,12 +853,14 @@ void rowFunction(void* P){
 void writeCode(uint64_t at,const void* bytes,size_t n){
     DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("HUD code cannot be written");
     if(n==4){uint32_t v=0;std::memcpy(&v,bytes,4);*reinterpret_cast<volatile uint32_t*>(at)=v;}   // one store (inside one cache line)
+    else if(n==8){uint64_t v=0;std::memcpy(&v,bytes,8);*reinterpret_cast<volatile uint64_t*>(at)=v;}
     else std::memcpy(reinterpret_cast<void*>(at),bytes,n);
     VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
 }
 void rowShutdown(){
     if(!hookInstalled)return;
     hookBoard.store(nullptr,std::memory_order_release);
+    const uint64_t original=hookBase+RowUpdate;writeCode(hookBase+RowUpdateSlot,&original,8);
     const int32_t rel=int32_t(int64_t(RowProducer)-int64_t(RowSite+5));
     writeCode(hookBase+RowSite+1,&rel,4);                                   // the original call first,
     const uint8_t pad[12]={0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc};writeCode(hookBase+RowStub,pad,12);   // then the padding
@@ -697,7 +870,20 @@ RowHook rowHook(const discovery::Sampler& s){
     h.install=[&s,B](RowBoard& board)->std::string{
         if(hookInstalled)return {};
         if(const std::string why=checkRowSite(s,B);!why.empty())return why;
+        if(const std::string why=checkRowRenderer(s,B);!why.empty())return why;
         hookSampler=&s;hookBase=B;hookProducer=reinterpret_cast<Producer>(B+RowProducer);
+        hookRenderer=reinterpret_cast<Renderer>(B+RowUpdate);
+        hookRenderNative.text=[B](uint64_t e,const RowText& text){
+            uint64_t handle=0;
+            reinterpret_cast<void(*)(uint64_t*,const uint16_t*)>(B+StringCtor)(&handle,text.data());
+            reinterpret_cast<void(*)(uint64_t,const uint64_t*)>(B+TextSet)(e,&handle);
+            reinterpret_cast<void(*)(uint64_t*)>(B+StringRelease)(&handle);};
+        hookRenderNative.nativeText=[B](uint64_t e,uint64_t str){reinterpret_cast<void(*)(uint64_t,uint64_t)>(B+TextSet)(e,str);};
+        hookRenderNative.key=[&s,B](uint64_t manager,uint32_t key){
+            const uint32_t descriptor[4]={1,0,0,key}; // binding domain 1 = raw EKeyCode, not the row's device source
+            const uint64_t entry=reinterpret_cast<uint64_t(*)(uint64_t,const uint32_t*,uint8_t)>(B+KeyLookup)(manager,descriptor,0);
+            return pointerLike(entry)?ptrAt(s,entry+0x18).value_or(0):0;};
+        hookRenderNative.image=[B](uint64_t e,uint64_t texture){reinterpret_cast<void(*)(uint64_t,uint64_t)>(B+ImageSet)(e,texture);};
         hookNative.add=[B](uint64_t A,int i,const Header& hd){reinterpret_cast<void(*)(void*,int,const void*)>(B+RowAdd)(reinterpret_cast<void*>(A),i,hd.data());};
         hookNative.available=[B](uint64_t A,int i,uint8_t v){reinterpret_cast<void(*)(void*,int,uint8_t)>(B+RowAvail)(reinterpret_cast<void*>(A),i,v);};
         hookNative.executed=[B](uint64_t A,int i,uint8_t v){reinterpret_cast<void(*)(void*,int,uint8_t)>(B+RowExec)(reinterpret_cast<void*>(A),i,v);};
@@ -706,10 +892,14 @@ RowHook rowHook(const discovery::Sampler& s){
         hookNative.remove=[B](uint64_t A,int i){reinterpret_cast<void(*)(void*,int)>(B+RowRemove)(reinterpret_cast<void*>(A),i);};
         hookBoard.store(&board,std::memory_order_release);
         try{
+            const uint64_t renderer=reinterpret_cast<uint64_t>(&renderFunction);writeCode(B+RowUpdateSlot,&renderer,8);
             uint8_t stub[12]={0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};void* target=reinterpret_cast<void*>(rowFunction);std::memcpy(stub+2,&target,8);
             writeCode(B+RowStub,stub,12);
             const int32_t rel=int32_t(int64_t(RowStub)-int64_t(RowSite+5));writeCode(B+RowSite+1,&rel,4);
-        }catch(const std::exception& e){hookBoard.store(nullptr,std::memory_order_release);return e.what();}
+        }catch(const std::exception& e){
+            hookBoard.store(nullptr,std::memory_order_release);
+            const uint64_t original=B+RowUpdate;writeCode(B+RowUpdateSlot,&original,8);
+            return e.what();}
         hookInstalled=true;return {};};
     h.uninstall=[]{rowShutdown();};
     return h;}

@@ -644,13 +644,34 @@ starting with `PROMPT`; every line ends with the stamp. The mod keeps at most 16
 | `prompt row LABEL FUNCTION [body N RANGE]` | The direct HUD row (research "R3", "R4"): the mod adds its own row to the game's action HUD instead of registering a record, so no selection gate applies. The producer call at `0x27da09b` (`call 0x27d1460`, pad operator in `rcx`) is sent through the mod's own function after a check of the call's original bytes and target (and of the stub padding at `0x27da044`, the producer's first bytes and the six row helpers `0x30495b0`, `0x3046810/30/50/70`, `0x302fe70`); any difference refuses the verb and logs why. The original call runs first, then the mod writes a header built as `0x302b940` does (token `0x4f535201`, internal action found for LABEL in the pad operator's table at `+0x173f4`, label, first input descriptor {source byte, FUNCTION, style 0}), calls the adder `0x30495b0(A, i, header)` for the first inactive row `0 <= i < 8` (the row holding the token is reused), then sets availability 1, executed 0, feedback 0 and progress 0. `A=*(U+0x58)`, `U=*(image+0x7c00128)`. It is added again every frame because the producer clears the rows it does not use. LABEL is the localized label as in `reg` (0 to `0xe8` except `0xbc`); FUNCTION is an EDSFunction, 0 to `0x14a` (`0xf3` Action, `0x105` ChangeStance). The input source is read as the producer does, `*(*(P+0x1158)+0x3d10)+5`. Refused, logged once per change as `PROMPT row refused: ...` (or `stopped` when it was showing): the game not in play (no world, or `*(*(P+0x1158)+0x5369)==0`), the HUD's special mode (`A+0x220 != 0`), all eight rows in use, a null input device, input source 7, a label missing from the table. With `body N RANGE` the row shows only while the porter is within RANGE metres (planar, 0 to 1000) of drawn body N and faces it within 45 degrees (the heading as `gates` computes it, from the porter entity's `+0xec/+0xf0`); the mod's own selector. Presentation only: no cargo call, no mission notification, no key handling. Lab only; the hook is installed by the first accepted `row` command and the call goes back to the game's own when the module unloads. `PROMPT row on ...` answers the command; `PROMPT row showing: row I` and `PROMPT row stopped: WHY` come from the HUD's frames, once per change. |
 | `prompt row off` | Stops adding rows. The row is removed (`0x302fe70`) only while its slot still holds the mod's token and is active: a native row that reused the index is never erased. |
 | `prompt row dump` | Logs `A`, the source mode `A+0x220` and the eight rows: active byte (`+0x28`), token (`+0`, the mod's marked), internal action (`+4`), label (`+8`), both descriptors (source byte, function, style) and `+0x28`/`+0x29`. Read only; works without the hook. |
+| `prompt row text [UTF16HEX]` | Overrides the active mod row's normal and caution text after the native renderer update. Four hex digits per UTF-16 code unit, at most 256 units; validates surrogate pairs and rejects embedded NUL and controls except LF (`000a`). No payload restores the label's own text. A new `row LABEL FUNCTION` resets the override. Requires an active mod row. |
+| `prompt row key VK` | Overrides the active mod row's first glyph with the loaded H normal keycap. VK is decimal 72 or `0x48`, translated to native `EKeyCode` `0x6b`; other keys are refused. Keyboard only; does not add a binding or handle input. Missing loaded glyphs produce `PROMPT row appearance refused`. A new `row LABEL FUNCTION` resets it. |
+| `prompt row elements` | Queues an inspection on the next native action renderer callback, after its update: logic/source pointers, each source/cached token, both text pointers and current UTF-16 hex (bounded to 256 units), both glyph pointers and callback thread id. Unreadable values are `unknown`. It installs the checked callback if needed, without adding a row or changing native elements. |
 
 The records are dropped when the world changes or the game leaves play: unregistered when the game is still there and still lists
-them, forgotten otherwise (`PROMPT dropped N record(s): ...`). Game-free coverage: `make -C mod promptlab-test` (the parser, the
-block's bytes, the slot, label and special-id refusals, the cone written to `+0x50`, the selector's angle, the arbitration gate, the
-`gates` lines on a fake player system, `project`, and for `row` the header bytes, the parser, the label and function validation, the row choice, the selection geometry, every refusal, off and token-checked removal, the call-site and helper checks, the board and the verb, with thirty-one mutants in all). Live: the plan in the research record ("Round 2", "R4"); the
-live runs so far are the two "Live results" sections there. The first parameter order of this verb (`ID LABEL ARG4 ARG5 FLAG`) put
-the pad slot where the label belongs; the numbers are now `ID SLOT LABEL ARG5 FLAG`.
+them, forgotten otherwise (`PROMPT dropped N record(s): ...`). Game-free coverage: `make -C mod promptlab-test` covers registration, row production, renderer ownership,
+UTF-16 validation, VK translation, text restoration, loaded-glyph refusal, element inspection and target byte checks,
+with mutants. The renderer callback wraps vtable slot 11 (`0x3e43900`, original `0x304ae20`), runs the original first,
+and touches an item only while its source and cached tokens both match the mod's. It checks the current source,
+normal mode, element types and string handles afresh; no element pointer is retained between frames. Both hooks
+are restored when the module unloads. `row off` clears overrides and removes only the owned source row; native setup
+fills a reused item with its native text, and native glyph refresh runs every frame.
+
+For an action and a proposed second line, append the command stamp to each payload:
+
+```text
+prompt row 9 0xf3
+prompt row text 00480061006e00640020004f00760065007200200043006100720067006f000a0041006c00650078
+prompt row key 0x48
+prompt row elements
+prompt row text
+prompt row off
+```
+
+The text is “Hand Over Cargo”, LF, “Alex”. Unknown: whether the native template wraps/displays this second line;
+this is one action text element, not a separate player-details subtree. Custom text and H presentation are
+In development (2026-12-02), with no live check. The next checks are in the
+[renderer live plan](../../research/interaction-prompt-re.md#row-text-and-keycap-live-plan).
 
 ## Not yet implemented
 

@@ -38,6 +38,12 @@
 //                                    notification, no key handling.
 //   prompt row off                   stops adding; removes the row only while its token is still in it.
 //   prompt row dump                  logs the eight rows (active byte, token, action, label, the two descriptors, +0x28/+0x29) and A+0x220.
+//   prompt row text [UTF16HEX]        sets at most 256 UTF-16 code units (four hex digits each, valid surrogate pairs, LF allowed).
+//                                    No payload restores the native label. Runs after renderer update, on both owned text elements.
+//   prompt row key VK                H only: Windows VK 0x48 -> raw native EKeyCode 0x6b; uses the loaded normal keycap texture.
+//   prompt row elements              queues a read of all eight renderer items' text/glyph pointers and UTF-16 text on its callback.
+// The renderer hook wraps vtable slot 11 (0x3e43900 -> 0x304ae20), checked along with all called string/glyph targets.
+// Both source and cached renderer tokens must be the mod's. Off clears overrides; native setup restores any reused item.
 // Every verb answers with one `PROMPT ...` line saying what it did or why it refused (`gates` with one line per group; `row` also logs from the HUD's frames: `PROMPT row showing`, `stopped`, `refused`).
 //
 // The input block (0x40 bytes, as the research reads 0x26e9ae0): three f64 at +0x00 (the place), 0x18..0x37 zero, the angle
@@ -54,6 +60,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -91,7 +98,11 @@ constexpr double HeightLimitM=4.0;
 constexpr double DefaultAngleDeg=45,ChestM=1.2,MoveEpsM=0.05,PlaceMaxM=1.0e6;
 
 enum class Verb:uint8_t {Reg,At,Clear,Dump,Follow,Gates,Project,Row};
-enum class RowMode:uint8_t {Show,Off,Dump};
+enum class RowMode:uint8_t {Show,Off,Dump,Text,Key,Elements};
+constexpr size_t MaxRowText=256;
+using RowText=std::array<uint16_t,MaxRowText+1>;
+std::optional<RowText> rowText(const std::string& hex);
+std::optional<uint32_t> rowKey(uint32_t vk);
 struct Command {
     Verb verb=Verb::Dump;
     uint32_t id=0,slot=0,label=0,arg5=0;bool flag=false;
@@ -101,6 +112,7 @@ struct Command {
     double angleDeg=DefaultAngleDeg;
     RowMode row=RowMode::Show;            // `row`: LABEL FUNCTION [body N RANGE] | off | dump (label in `label`, body in `body`)
     uint32_t function=0;double range=0;
+    RowText text{};uint32_t vk=0;
 };
 // nullopt: not this verb or malformed (the caller prints the usage line).
 std::optional<Command> parse(const std::string& line,const std::string& stamp);
@@ -204,27 +216,48 @@ std::string validateRow(uint32_t label,uint32_t function);
 // The row to write: the one already holding the mod's token (still active), else the first inactive one; -1: all eight are in use.
 int pickRow(const uint8_t active[RowCount],const uint32_t token[RowCount]);
 // What the hook asks for (published by the game thread) and sees of the world (refreshed every tick).
-struct RowRequest {bool on=false,gated=false;uint32_t label=0,function=0,body=0,gen=0;double range=0;};
+struct RowRequest {bool on=false,gated=false;uint32_t label=0,function=0,body=0,gen=0;double range=0;RowText text{};uint32_t vk=0;};
 struct RowPicture {bool play=false,porterOk=false;uint64_t world=0;Vec3 pos{};float fwd[2]{};uint32_t bodies=0;Vec3 at[MaxRowBodies]{};};
 struct RowSelection {bool ok=false;const char* why="";double dist=0,angleDeg=0;};
 // The mod's own selector: body N within range (planar) of the porter and inside the 45 degree cone of the porter's heading.
 RowSelection rowSelect(const RowRequest&,const RowPicture&);
 struct RowEvent {enum Kind:uint8_t {Showing,Stopped,Refused} kind=Showing;const char* why="";int row=-1;uint32_t label=0,function=0;};
-// The state between the game's HUD thread and the game thread: single-writer pictures (the hook only reads them) and a ring of
-// events the hook writes and the game thread drains. No locks.
+// Requests/pictures and renderer diagnostics cross callbacks under a mutex. The producer's event ring has one writer.
 class RowBoard {
 public:
     static constexpr unsigned Slots=4,Ring=32;
-    void publish(const RowRequest& r){const unsigned n=(rc_.load(std::memory_order_relaxed)+1)%Slots;req_[n]=r;rc_.store(n,std::memory_order_release);}
-    void publish(const RowPicture& p){const unsigned n=(pc_.load(std::memory_order_relaxed)+1)%Slots;pic_[n]=p;pc_.store(n,std::memory_order_release);}
-    RowRequest request() const {return req_[rc_.load(std::memory_order_acquire)];}
-    RowPicture picture() const {return pic_[pc_.load(std::memory_order_acquire)];}
+    void publish(const RowRequest& r){std::lock_guard<std::mutex> l(mutex_);req_=r;}
+    void publish(const RowPicture& p){std::lock_guard<std::mutex> l(mutex_);pic_=p;}
+    RowRequest request() const {std::lock_guard<std::mutex> l(mutex_);return req_;}
+    RowPicture picture() const {std::lock_guard<std::mutex> l(mutex_);return pic_;}
+    void inspect(){inspect_.store(true,std::memory_order_release);}
+    bool inspecting(){return inspect_.exchange(false,std::memory_order_acq_rel);}
+    void report(std::vector<std::string> lines){std::lock_guard<std::mutex> l(mutex_);lines_=std::move(lines);}
+    std::vector<std::string> reports(){std::lock_guard<std::mutex> l(mutex_);auto v=std::move(lines_);lines_.clear();return v;}
     void push(const RowEvent& e){const unsigned h=head_.load(std::memory_order_relaxed);if(h-tail_.load(std::memory_order_acquire)>=Ring)return;ring_[h%Ring]=e;head_.store(h+1,std::memory_order_release);}
     bool pop(RowEvent& e){const unsigned t=tail_.load(std::memory_order_relaxed);if(t==head_.load(std::memory_order_acquire))return false;e=ring_[t%Ring];tail_.store(t+1,std::memory_order_release);return true;}
 private:
-    RowRequest req_[Slots];RowPicture pic_[Slots];RowEvent ring_[Ring];
-    std::atomic<unsigned> rc_{0},pc_{0},head_{0},tail_{0};
+    mutable std::mutex mutex_;RowRequest req_;RowPicture pic_;RowEvent ring_[Ring];std::vector<std::string> lines_;
+    std::atomic<bool> inspect_{false};std::atomic<unsigned> head_{0},tail_{0};
 };
+// Renderer item offsets are relative to logic+0x228*i (not the source record).
+constexpr uint64_t RowLogicVtable=0x3e438a8,RowUpdate=0x304ae20,RowUpdateSlot=RowLogicVtable+0x58;
+constexpr uint64_t RenderStride=0x228,RenderSource=0x80,RenderText=0xd0,RenderCaution=0xd8,RenderGlyph=0x108;
+constexpr uint64_t RenderToken=0x238,RenderString=0x258,RenderActive=0x268,TextString=0x150;
+constexpr uint64_t TextVtable=0x3f1bc10,ImageVtable=0x3f1bcf0;
+constexpr uint64_t StringCtor=0x191ca20,StringRelease=0x191cad0,TextSet=0x3646c40,KeyLookup=0x328eb00,ImageSet=0x363b5f0;
+struct RowPin {uint64_t rva;std::array<uint8_t,16> bytes;};
+extern const std::array<RowPin,6> RenderPins;
+std::string checkRowRenderer(const discovery::Sampler&,uint64_t base);
+struct RowRenderNative {
+    std::function<void(uint64_t,const RowText&)> text;
+    std::function<void(uint64_t,uint64_t)> nativeText; // element, address of native WString handle
+    std::function<uint64_t(uint64_t,uint32_t)> key;    // icon manager, EKeyCode -> normal UITexture (zero if absent)
+    std::function<void(uint64_t,uint64_t)> image;
+};
+// Called only after the original renderer update, using fresh pointers; never retains game object pointers.
+std::string renderRow(const discovery::Sampler&,uint64_t base,uint64_t logic,const RowRequest&,const RowPicture&,const RowRenderNative&);
+std::vector<std::string> rowElements(const discovery::Sampler&,uint64_t base,uint64_t logic);
 // The game's row helpers, injected so the tests run game-free.
 struct RowNative {
     std::function<void(uint64_t A,int i,const Header&)> add;

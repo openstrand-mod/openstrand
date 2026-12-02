@@ -555,6 +555,86 @@ int main(){
         RowPicture p=rowPicture(f);CHECK(p.play&&p.porterOk&&p.pos[0]==1.5&&p.pos[1]==-2&&p.pos[2]==3&&p.fwd[0]==0&&p.fwd[1]==1&&p.bodies==MaxRowBodies&&p.at[15][0]==15);
         r.w.put<float>(Porter+EntFwd,std::nanf(""));p=rowPicture(f);CHECK(!p.porterOk);
         f.inWorld=false;p=rowPicture(f);CHECK(!p.play);f.inWorld=true;f.porter=0;p=rowPicture(f);CHECK(!p.porterOk&&p.play);}
+    {   // Bounded UTF-16 code units, including a second line and supplementary characters.
+        CHECK(rowText("")&&rowText("00480069000a5c71d83dde00"));
+        CHECK(!rowText("0")&&!rowText("zzzz")&&!rowText("0000")&&!rowText("0001"));
+        CHECK(!rowText("d800")&&!rowText("dc00")&&!rowText("d8000041")&&!rowText("d800d800"));
+        std::string limit;for(size_t i=0;i<MaxRowText;++i)limit+="0041";
+        CHECK(rowText(limit)&&!rowText(limit+"0041"));
+        CHECK(rowKey(0x48)==0x6b&&!rowKey(0x6b)&&!rowKey(0)&&!rowKey(0x41));
+        auto c=parse("prompt row text 00480069000a5c71 S1","S1");CHECK(c&&c->row==RowMode::Text&&c->text[2]==10&&c->text[3]==0x5c71);
+        c=parse("prompt row text S1","S1");CHECK(c&&c->row==RowMode::Text&&!c->text[0]);
+        CHECK(!parse("prompt row text d800 S1","S1")&&!parse("prompt row key 0x6b S1","S1"));
+        c=parse("prompt row key 72 S1","S1");CHECK(c&&c->row==RowMode::Key&&c->vk==0x48);
+        c=parse("prompt row elements S1","S1");CHECK(c&&c->row==RowMode::Elements);
+    }
+    {   // Every called target and the exact renderer vtable slot must match before installation.
+        World w;auto s=w.sampler();
+        auto pins=[&]{for(const auto& pin:RenderPins)w.bytes(pin.rva,pin.bytes.data(),pin.bytes.size());w.put<uint64_t>(Image+RowUpdateSlot,Image+RowUpdate);};
+        pins();CHECK(checkRowRenderer(s,Image).empty());
+        for(const auto& pin:RenderPins){w.put<uint8_t>(Image+pin.rva,0);CHECK(!checkRowRenderer(s,Image).empty());pins();}
+        w.put<uint64_t>(Image+RowUpdateSlot,Image+RowUpdate+1);CHECK(!checkRowRenderer(s,Image).empty());
+        w.pages.clear();CHECK(!checkRowRenderer(s,Image).empty());
+    }
+    {   // Post-renderer overrides on two owned text elements and one glyph; native and reused rows never touched.
+        constexpr uint64_t L=0x40000000,T=0x41000000,C=0x42000000,G=0x43000000,H=0x44000000,M=0x45000000,Texture=0x46000000;
+        World w;auto s=w.sampler();RowRequest q;q.on=true;q.text=*rowText("00480069000a5c71");q.vk=0x48;
+        RowPicture pic;pic.play=true;pic.world=7;RowRenderNative n;int custom=0,restored=0,images=0,lookups=0;uint64_t loaded=Texture;
+        auto setup=[&]{
+            w.put<uint64_t>(Image+HudGlobal,HudU);w.put<uint64_t>(HudU+HudActionSource,HudA);w.put<int32_t>(HudA+ActSpecialMode,0);
+            w.put<int32_t>(HudA+0x1000+ActSpecialMode,0); // readable older source, not the current HUD's source
+            w.put<uint64_t>(L,Image+RowLogicVtable);w.put<uint64_t>(L+RenderSource,HudA);w.put<int32_t>(L+0xc0,0);
+            for(int i=0;i<RowCount;++i){w.put<uint32_t>(HudA+RowsAt+RowStride*i,100+i);w.put<uint32_t>(L+RenderStride*i+RenderToken,100+i);w.put<uint8_t>(L+RenderStride*i+RenderActive,1);}
+            w.put<uint32_t>(HudA+RowsAt+RowStride*3,ModToken);w.put<uint32_t>(L+RenderStride*3+RenderToken,ModToken);
+            const uint64_t item=L+RenderStride*3;
+            w.put<uint64_t>(item+RenderText,T);w.put<uint64_t>(item+RenderCaution,C);w.put<uint64_t>(item+RenderGlyph,G);
+            w.put<uint64_t>(T,Image+TextVtable);w.put<uint64_t>(C,Image+TextVtable);w.put<uint64_t>(G,Image+ImageVtable);
+            w.put<uint64_t>(T+TextString,H);w.put<uint64_t>(C+TextString,H);w.put<uint64_t>(item+RenderString,H);
+            w.put<int32_t>(H+8,2);w.put<uint16_t>(H+0x10,0x4f);w.put<uint16_t>(H+0x12,0x4b);
+            w.put<uint64_t>(HudU+0x3c8,M);w.put<uint64_t>(M+0x10,M+0x100);w.put<uint32_t>(M+0x1c,16);
+        };
+        n.text=[&](uint64_t e,const RowText& t){CHECK((e==T||e==C)&&t[0]==0x48&&t[2]==10);++custom;};
+        n.nativeText=[&](uint64_t e,uint64_t at){CHECK((e==T||e==C)&&at==L+RenderStride*3+RenderString);++restored;};
+        n.key=[&](uint64_t m,uint32_t key){CHECK(m==M&&key==0x6b);++lookups;return loaded;};
+        n.image=[&](uint64_t e,uint64_t tex){CHECK(e==G&&tex==Texture);++images;};
+        auto draw=[&]{return renderRow(s,Image,L,q,pic,n);};
+        setup();CHECK(draw().empty()&&custom==2&&images==1&&lookups==1);
+        CHECK(draw().empty()&&custom==4&&images==2); // native glyph refresh runs each frame, so reapply each frame
+        q.text={};CHECK(draw().empty()&&restored==2);q.on=false;CHECK(draw().empty()&&restored==4&&images==3);
+        q.on=true;q.text=*rowText("00480069000a5c71");
+        const uint64_t r=HudA+RowsAt+RowStride*3,item=L+RenderStride*3;
+        w.put<uint32_t>(r,123);int before=custom;CHECK(draw().empty()&&custom==before);setup();
+        w.put<uint32_t>(item+RenderToken,123);before=custom;CHECK(draw().empty()&&custom==before);setup();
+        w.put<uint8_t>(item+RenderActive,0);before=custom;CHECK(draw().empty()&&custom==before);setup();
+        w.put<uint64_t>(L+RenderSource,HudA+0x1000);before=custom;CHECK(!draw().empty()&&custom==before);setup();
+        w.put<int32_t>(HudA+ActSpecialMode,1);CHECK(!draw().empty());setup();
+        w.put<int32_t>(L+0xc0,1);CHECK(!draw().empty());setup();
+        w.put<uint64_t>(L,Image+RowLogicVtable+8);CHECK(!draw().empty());setup();
+        w.put<uint64_t>(T,Image+ImageVtable);CHECK(!draw().empty());setup();
+        w.put<int32_t>(H+8,4097);CHECK(!draw().empty());setup();
+        w.put<int32_t>(H+8,-1);CHECK(!draw().empty());setup();
+        w.put<uint64_t>(item+RenderText,0);CHECK(!draw().empty());setup();
+        w.put<uint64_t>(G,Image+TextVtable);CHECK(!draw().empty());setup();
+        for(uint32_t cap:{0u,3u,8192u}){w.put<uint32_t>(M+0x1c,cap);CHECK(!draw().empty());setup();}
+        w.put<uint64_t>(M+0x10,0);CHECK(!draw().empty());setup();
+        loaded=0;before=images;CHECK(!draw().empty()&&images==before);loaded=Texture;
+        pic.play=false;before=custom;CHECK(!draw().empty()&&custom==before);pic.play=true;
+        auto out=rowElements(s,Image,L);CHECK(out.size()==9&&has(out,"row 3 token=0x4f535201")&&has(out,"text=004f004b"));
+        w.put<int32_t>(H+8,5000);out=rowElements(s,Image,L);CHECK(has(out,"text=unknown"));setup();
+        w.put<uint64_t>(L+RenderSource,0);CHECK(has(rowElements(s,Image,L),"refused"));
+    }
+    {   // Command updates retain row selection; off clears custom settings; elements queues a callback-owned read.
+        RowLab lab;RowRig r;Frame f;f.s=&r.s;f.base=Image;f.world=7;f.inWorld=true;
+        int installs=0;RowHook h;h.install=[&](RowBoard&){++installs;return std::string();};lab.bind(h);
+        auto say=[&](const std::string& line){auto c=parse(line+" S1","S1");CHECK(c);return lab.run(*c,f);};
+        CHECK(has(say("prompt row text 0048"),"turn a row on first"));
+        CHECK(has(say("prompt row elements"),"queued")&&installs==1&&lab.board().inspecting()&&!lab.board().inspecting()&&!lab.board().request().on);
+        say("prompt row 9 0xf3 body 0 4");say("prompt row text 00480069");say("prompt row key 0x48");auto q=lab.board().request();
+        CHECK(q.on&&q.gated&&q.label==9&&q.function==0xf3&&q.text[1]==0x69&&q.vk==0x48&&installs==1);
+        say("prompt row text");CHECK(!lab.board().request().text[0]&&lab.board().request().vk==0x48);
+        lab.board().report({"PROMPT row elements example"});CHECK(has(lab.frame(f),"example")&&lab.frame(f).empty());
+        say("prompt row off");q=lab.board().request();CHECK(!q.on&&!q.vk&&!q.text[0]);
+    }
     if(failures){std::fprintf(stderr,"promptlab: %d failure(s)\n",failures);return 1;}
     std::puts("promptlab tests ok");return 0;
 }
