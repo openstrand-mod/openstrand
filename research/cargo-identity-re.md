@@ -478,7 +478,10 @@ record in process memory.
 
 | H7b move | **Confirmed: the game's call, not a write.** Writing `+0x38` (x + 3 m) on a ground crate: `rec` showed the new place at once and the old one 3 s later (the entity owns the transform and writes it back). `2cb2e00(record, transform, 1)` with the same place and the record's own rotation (lab command `move`): the new place held for 20 s, no fault. The mod's Move action uses that call. |
 
-Not run yet: voidout, H7a/H7c (vehicles, carts, terminal shelves). The game's own autosave on returning
+| H4c load | **Not settled.** Twice (one crate with bit 31, one without, both made by `CreateBaggage` in a freshly reset copy) a return to the title screen and Continue restored a save from before both crates existed, so the load could not tell. The H9 run earlier did bring created crates back; what decides whether the title return saves was not found. The mod sets the bit only within 15 m, and a copy freed by a load is made again from the ledger. |
+| Two games | **Passed** (`caseledger` smoke, 2026-12-02, three runs on the merged build): one crate, one copy in the other game, vetoed while the first porter holds the lease, taken after he walks off, his copy deleted, the server says porter (the taker), amount written, no duplicates, no faults. |
+
+Not run yet: voidout, H7a/H7c (vehicles, carts, terminal shelves), story units live. The game's own autosave on returning
 to the title screen made the load restore the newer state; a check that needs an older state must load that save by
 name.
 
