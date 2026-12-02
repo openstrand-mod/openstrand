@@ -964,3 +964,14 @@ Game-free tests exercise ownership, changed sources, inactive/reused items, stri
 translation, missing glyphs, restoration, callback inspection and each target pin. Mutants must fail. Live acceptance
 is the visible native-style action text and H alongside untouched game rows, followed by clean removal; game-free
 passes alone do not establish that acceptance.
+
+## Live results, fifth run: the row's own text and the H keycap (2026-12-03)
+
+`prompt row 9 0xf3; prompt row text <"Hand Over Cargo\nTo Alex">; prompt row key 0x48; prompt row elements`:
+- **The text works**: the mod row reads "Hand Over Cargo" in the game's own font, colour and place, above the native
+  `F Activate Terminal`; `prompt row elements` reads it back from both text elements of row 1 (token and cached token the
+  mod's). Native rows keep their text.
+- **The second line overlaps the next row**: the widget does not grow for an LF; "To Alex" is drawn over the row under it.
+  A second line needs its own row (a second mod row), or a details element of its own.
+- **H keycap refused**: "H normal keycap is not loaded". The loaded key-help resource holds keycaps for the bound keys
+  only (F and C are drawn here). The glyph stays the function's pictogram.
