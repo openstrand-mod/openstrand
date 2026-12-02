@@ -27,3 +27,4 @@ in [STATUS.md](../STATUS.md), the evidence in [VERIFICATION.md](../docs/VERIFICA
 | [pvp.md](pvp.md) | Mechanics, validation and safety of hostile mode and races | 2026-11-23 | Research record, built since |
 | [jobs-content.md](jobs-content.md) | Which game content can become jobs, and how each starts | 2026-11-23 | Research record, built since |
 | [interaction-prompt-re.md](interaction-prompt-re.md) | How the game's own interaction prompt is selected and drawn, and how a mod shows one over another player's body | 2026-12-02 | Planned |
+| [interaction-prompt-hud-re.md](interaction-prompt-hud-re.md) | A second study of the same prompt: the HUD widgets, a positioned prompt, custom text, the key glyph and the player details card | 2026-12-02 | Planned |
