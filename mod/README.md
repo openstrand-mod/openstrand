@@ -79,7 +79,17 @@ checks a material amount of 25 through creation on the ground and addition to a 
 `caseHandOver` (`mod_runtime_cases.cpp`): the core's `give` goes to the nearest player (his relay id as `to_relay`; the server
 resolves the account) and the Desk is not used for that case; `caseLoseWatch` tells the core (`Core::lost`) that a carried case
 was freed while the porter was down, otherwise a vanished carried case is `gone`. The feed says the caller's account (`me`), so a
-porter who has only been given cases knows it.
+porter who has only been given cases knows it. Also `build/fake-cases-no-arrive.so`
+(`MOD_MUTANT_CASES_WIRE_NO_ARRIVE`); its properties include `story_take`, `story_down` and `story_deliver`.
+
+Story units: the units of an order under way are one case each for the group, named `u<mission>.<unit>` and matched by
+mission and unit, never by hash. The runtime hands the core the missions with an open row (per mission the units delivered
+here and the destination, from `storycases`); an unknown unit on the back is made for the porter, a unit held by another,
+on the ground elsewhere or delivered loses this game's copy, a ground unit with no local copy is created (carrying its
+tag), a row that turns delivered here delivers the case, and a unit the group delivered gets an *arrived copy* at this
+game's destination (`Action::Arrive`: within 60 m of it and while the row is open, never reported to the ledger). With
+`case_ledger` on, `storycases`' own casehold, hand-in and journal transport does not run for those units (its finish
+policies stay). Core mutants: `CASELEDGER_UNIT_BY_HASH`, `CASELEDGER_UNIT_DELIVERED_KEPT`, `CASELEDGER_ARRIVED_REPORTED`.
 
 ## Build and test
 

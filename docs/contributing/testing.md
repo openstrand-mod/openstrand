@@ -933,7 +933,11 @@ the game. Test files are in `world/` unless a folder is named.
   `HIGHWAY_LIKES`, `HIGHWAY_WITHDRAW`, `HIGHWAY_REMOVE`, `HIGHWAY_SAVE_LOST`.
 - **Lost cargo** (`lostcargo_test.cpp`): 28 mutants (including 2 for mission-kind split with shared lockers).
 - **Case ledger** (`cases_test.cpp`, `make -C world cases-test`): movements, refusals, leases, absence, hello,
-  feed pagination, persistence and caps, with eight `CASES_*` mutants.
+  feed pagination, persistence and caps, story units (idempotent make by id, delivered is final, no prune), with thirteen
+  `CASES_*` mutants. The mod core (`caseledger_test.cpp`, `make -C mod caseledger-test`) has 11 mutants, including
+  `CASELEDGER_UNIT_BY_HASH`, `CASELEDGER_UNIT_DELIVERED_KEPT` and `CASELEDGER_ARRIVED_REPORTED`; the fake world
+  (`mod/test_cases_group.py`) has seven properties (the story ones: `story_take`, `story_down`, `story_deliver`) and three
+  mutant builds.
 - **Shared lockers** (`lockers_test.cpp`): 11 mutants: `LOCKERS_OWN`, `LOCKERS_TAKEN`, `LOCKERS_PLACE`,
   `LOCKERS_PER_PLACE`, `LOCKERS_SECOND_TAKE`, `LOCKERS_LIKE_TWICE`, `LOCKERS_LIKE_SELF`, `LOCKERS_DELETE_ANY`,
   `LOCKERS_FOREVER`, `LOCKERS_RULE`, `LOCKERS_SAVE_LOST`.

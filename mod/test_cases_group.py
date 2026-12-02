@@ -18,11 +18,16 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
            give the server is asked for from 40 m is refused (403) and leaves the case with Ann
   lose     a carried case the game used up is gone in the ledger; one the game freed while its porter was down is lost, and
            the other game shows neither
+  story_take     Ann takes an order (three units) first and holds all three in the ledger; Bob takes the same order: his three fresh
+           copies are removed, nothing is duplicated, the ledger still has three cases, all Ann's
+  story_down     Ann sets a unit down: Bob's game shows it with the order's tag (mission, unit); Bob picks it up, Ann's copy goes
+  story_deliver  Ann hands a unit in (her row turns delivered): the ledger says delivered by Ann; Bob's fresh copy is removed; the arrived
+           copy appears in Bob's game only when he is at his destination, once, and is not a case of the ledger
 
   python3 test_cases_group.py WORLD                     the properties, then the mutant builds (CASES_WIRE_NO_DELETE,
                                                         CASES_WIRE_NO_VETO, CASES_WIRE_NO_LIFE, CASES_WIRE_NO_AMOUNT,
                                                         CASES_WIRE_NO_GIVE, CASES_WIRE_NO_LOSE,
-                                                        CASES_WIRE_NO_MOVE)
+                                                        CASES_WIRE_NO_MOVE, CASES_WIRE_NO_ARRIVE)
   python3 test_cases_group.py WORLD LIBRARY PROPERTY    one property against another build
 """
 import ctypes as c
@@ -41,6 +46,8 @@ from test_handover_group import Server as HandServer, press
 
 ROOT=Path(__file__).resolve().parent
 CRATE,CRATE2,CRATE3=0x1111,0x2222,0x3333
+ORDER=1000                       # a story order under way in both games (the static mission id)
+UNIT=[0x401,0x402,0x403]         # the item of each of its units, one each so a record can be told by it
 AREA=200   # every porter in the same map, as live (MAP area 200); the server's proximity needs the relay's area to match
 def oracle(ok,what):
     if not ok:raise AssertionError('cases-group oracle: '+str(what))
@@ -48,6 +55,9 @@ def ledger(s):return s['group_cases']
 def command(g,text):oracle(g.lib.mod_test_cases(text.encode())==1,('fake cargo command',g.name,text))
 def have(g,hash,carried=None):
     return [r for r in ledger(g.status())['records'] if r['hash']==hash and (carried is None or r['carried']==carried)]
+def units(server,token):
+    """The order's units in the ledger, by unit number."""
+    return {x['unit']:x for x in cases(server,token) if x['id'].startswith('u%d.'%ORDER)}
 def cases(server,token,area=AREA):
     """The ledger as the server shows it to this account (a full read)."""
     status,body=server.call('GET','/coop/cases?since=0&area=%d&x=10&z=20&r=3000'%area,headers={'X-Coop-Token':token})
@@ -322,14 +332,97 @@ def lose(library,world):
         finally:w.close()
         oracle('CASES gone ' in text['Ann'] and 'CASES lose ' in text['Ann'] and 'made lost cargo' in text['Ann'],('the log lines',text['Ann'][-1500:]))
 
-PROPERTIES=dict(shared=shared,race=race,veto=veto,reload=reload,life=life,amount=amount,move=move,give=give,lose=lose)
-MUTANTS={'fake-cases-no-delete.so':('shared','race'),   # the ones that need a Delete action carried out
+def story_take(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            for g in w.games:command(g,'order %d open'%ORDER)
+            # Ann takes the order: the terminal puts all three units on her back, and she makes each.
+            for i,h in enumerate(UNIT):command(a,'add %d carried %d %d'%(h,ORDER,i))
+            oracle(run(w.games,30,lambda:len(units(w.server,w.tokens['Ann']))==3),('the three units never reached the ledger',ledger(a.status()),cases(w.server,w.tokens['Ann'])))
+            run(w.games,3)
+            mine=ledger(a.status())['account'];ours=units(w.server,w.tokens['Ann'])
+            oracle(all(x['where']=='porter' and x['holder']==mine and x['mission']==ORDER and x['hash']==UNIT[i] and x['flags']==1 and x['type']==1 for i,x in sorted(ours.items())) and sorted(ours)==[0,1,2],('three units, Ann\'s, with the order\'s tag',ours))
+            oracle(all(len(have(a,h,True))==1 and have(a,h,True)[0]['case']=='u%d.%d'%(ORDER,i) for i,h in enumerate(UNIT)),('Ann\'s records are the units, by mission and unit',ledger(a.status())['records']))
+            # Bob takes it too: his three copies are removed, whatever the order they came in.
+            for i,h in enumerate(UNIT):command(b,'add %d carried %d %d'%(h,ORDER,i))
+            oracle(run(w.games,30,lambda:not any(have(b,h) for h in UNIT) and ledger(b.status())['deleted']>=3),('Bob kept a copy',ledger(b.status())['records'],ledger(b.status())))
+            run(w.games,5)
+            after=units(w.server,w.tokens['Bob'])
+            oracle(sorted(after)==[0,1,2] and all(x['where']=='porter' and x['holder']==mine for x in after.values()),('the ledger changed hands or grew',after))
+            oracle(all(len(have(a,h))==1 and len(have(a,h,True))==1 for h in UNIT) and not any(have(b,h) for h in UNIT) and ledger(b.status())['created']==0 and ledger(b.status())['added']==0,('duplicated',ledger(a.status())['records'],ledger(b.status())['records']))
+            text=w.chains()
+        finally:w.close()
+        oracle('CASES make u%d.0'%ORDER in text['Ann'] and 'CASES delete record' in text['Bob'] and 'notice' in text['Bob'],('the log lines',text['Ann'][-1500:],text['Bob'][-1500:]))
+
+def story_down(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            for g in w.games:command(g,'order %d open'%ORDER)
+            command(a,'add %d carried %d 1'%(UNIT[1],ORDER))
+            oracle(run(w.games,30,lambda:1 in units(w.server,w.tokens['Ann'])),('the unit never reached the ledger',ledger(a.status())))
+            run(w.games,3)
+            command(a,'drop %d'%UNIT[1])
+            oracle(run(w.games,30,lambda:len(have(b,UNIT[1],False))==1 and have(b,UNIT[1])[0]['case']),('the unit never appeared in Bob\'s game',[ledger(g.status()) for g in w.games]))
+            run(w.games,3)
+            copy=have(b,UNIT[1])[0]
+            oracle(copy['mission']==ORDER and copy['unit']==1 and copy['case']=='u%d.1'%ORDER and len(have(b,UNIT[1]))==1 and len(have(a,UNIT[1]))==1,('Bob\'s copy lacks the order\'s tag, or there are two',have(a,UNIT[1]),have(b,UNIT[1])))
+            ours=units(w.server,w.tokens['Bob']);oracle(ours[1]['where']=='ground' and len(ours)==1,('one unit lying in the ledger',ours))
+            # Ann walks off (her lease is released), Bob picks it up: it is Bob's, and Ann's copy goes.
+            a.place((17,20,30));run(w.games,4)
+            command(b,'pick %d'%UNIT[1])
+            oracle(run(w.games,30,lambda:not have(a,UNIT[1]) and have(b,UNIT[1],True)),('Ann\'s copy stayed or Bob\'s was lost',ledger(a.status())['records'],ledger(b.status())['records']))
+            run(w.games,3)
+            ours=units(w.server,w.tokens['Bob'])
+            oracle(len(ours)==1 and ours[1]['where']=='porter' and ours[1]['holder']==ledger(b.status())['account'] and len(have(b,UNIT[1],True))==1,('the ledger: porter Bob',ours))
+            oracle(ledger(a.status())['deleted']>=1,('Ann\'s game deleted her copy',ledger(a.status())))
+            text=w.chains()
+        finally:w.close()
+        oracle('CASES create u%d.1'%ORDER in text['Bob'] and '(unit of its order)' in text['Bob'] and 'CASES take u%d.1'%ORDER in text['Bob'],('Bob\'s log',text['Bob'][-1500:]))
+
+def story_deliver(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            for g in w.games:command(g,'order %d open'%ORDER)
+            command(b,'order %d dest 400 300 20'%ORDER)   # Bob's destination: far from where he stands (game axes)
+            command(a,'add %d carried %d 2'%(UNIT[2],ORDER))
+            oracle(run(w.games,30,lambda:2 in units(w.server,w.tokens['Ann'])),('the unit never reached the ledger',ledger(a.status())))
+            run(w.games,3)
+            # Ann hands it in: her row turns delivered (the game keeps her record at the terminal).
+            command(a,'order %d deliver 2'%ORDER)
+            oracle(run(w.games,30,lambda:units(w.server,w.tokens['Ann'])[2]['where']=='delivered'),('the ledger never said delivered',units(w.server,w.tokens['Ann']),ledger(a.status())))
+            done=units(w.server,w.tokens['Ann'])[2]
+            oracle(done['by']==ledger(a.status())['account'] and done['delivered']>0 and done['holder']=='',('delivered by Ann, and when',done))
+            # Bob takes the order after that: his fresh copy goes; he is far from his destination, so no arrived copy.
+            command(b,'add %d carried %d 2'%(UNIT[2],ORDER))
+            oracle(run(w.games,30,lambda:not have(b,UNIT[2]) and ledger(b.status())['deleted']>=1),('Bob kept the delivered unit',ledger(b.status())['records'],ledger(b.status())))
+            run(w.games,8)
+            oracle(not have(b,UNIT[2]) and ledger(b.status())['arrived']==0 and ledger(a.status())['arrived']==0 and len(have(a,UNIT[2]))==1,('an arrived copy before the destination, or Ann\'s record handled',ledger(a.status()),ledger(b.status())))
+            # He walks to his destination (wire axes): the arrived copy is made there, once, and is no case of the ledger.
+            b.place((400,300,20))
+            oracle(run(w.games,30,lambda:len(have(b,UNIT[2],False))==1),('no arrived copy at the destination',ledger(b.status())))
+            run(w.games,8)
+            copy=have(b,UNIT[2])[0]
+            oracle(len(have(b,UNIT[2]))==1 and copy['case']=='' and copy['mission']==ORDER and copy['unit']==2 and abs(copy['at'][0]-400)<3 and abs(copy['at'][1]-300)<3 and ledger(b.status())['arrived']==1,('the arrived copy',have(b,UNIT[2]),ledger(b.status())))
+            after=units(w.server,w.tokens['Bob']);oracle(len(after)==1 and after[2]['where']=='delivered' and after[2]['by']==done['by'] and ledger(a.status())['arrived']==0,('the ledger changed',after))
+            text=w.chains()
+        finally:w.close()
+        oracle('CASES deliver u%d.2'%ORDER in text['Ann'] and 'CASES arrive u%d.2'%ORDER in text['Bob'] and 'CASES make' not in text['Bob'],('the log lines',text['Ann'][-1500:],text['Bob'][-1500:]))
+
+PROPERTIES=dict(shared=shared,race=race,veto=veto,reload=reload,life=life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
+MUTANTS={'fake-cases-no-delete.so':('shared','race','story_take'),   # the ones that need a Delete action carried out
          'fake-cases-no-veto.so':('veto',),
          'fake-cases-no-life.so':('life',),
          'fake-cases-no-amount.so':('amount',),
          'fake-cases-no-give.so':('give',),     # H on a ledger case sends no give
          'fake-cases-no-lose.so':('lose',),
-         'fake-cases-no-move.so':('move',)}     # the ledger's place is never applied to a copy     # the ledger is not told the game made the case lost cargo
+         'fake-cases-no-move.so':('move',),
+         'fake-cases-no-arrive.so':('story_deliver',)}               # the arrived copy never made     # the ledger's place is never applied to a copy     # the ledger is not told the game made the case lost cargo
 def kill(args):
     world,mutant,prop=args
     r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),prop],capture_output=True,text=True,timeout=300)
@@ -342,4 +435,4 @@ if __name__=='__main__':
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world);print('ok',name,flush=True)
         for result in parallel(kill,[(world,mutant,prop) for mutant,props in MUTANTS.items() for prop in props]):print(result,flush=True)
-        print('Case ledger in group play (fake world through openstrand-server): shared, race, veto, reload, condition, material amount, the ledger\'s place (move), hand-over (give) and lost cargo')
+        print('Case ledger in group play (fake world through openstrand-server): shared, race, veto, reload, condition, material amount, the ledger\'s place (move), hand-over (give), lost cargo and story units (take, down, deliver)')

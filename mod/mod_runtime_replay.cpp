@@ -393,6 +393,19 @@ namespace mod_runtime {
             }
         }catch(const std::exception&){}   // destination arrivals wait for a readable goal
         auto step=storyCases.step(v,now);
+        // With the case ledger on, the ledger keeps the units of these orders (caseledger.h; docs/design/case-ledger.md, "Story units in
+        // the ledger"): the holds, hand-ins and recovery journal are not carried out, no copy is removed or made here. The finish policies
+        // above stay. The ledger is given what this look read: the orders under way, their delivered rows, where they are handed in.
+        caseMissions.clear();
+        if(config.caseLedger){
+            if(v.sharing)for(auto m:storyCases.underWay()){
+                mod::caseledger::Mission x;
+                for(auto& u:v.units)if(u.mission==m&&u.state==mod::orders::Delivered)x.delivered.insert(u.unit);
+                auto goal=v.goals.find(m);if(goal!=v.goals.end()){x.hasDestination=true;x.destination=goal->second;}
+                caseMissions[m]=x;}
+            step.remove.clear();step.make.clear();step.taking.clear();step.redundant.clear();step.destination.clear();step.waiting.clear();
+            step.say.erase(std::remove_if(step.say.begin(),step.say.end(),[](const mod::groupevents::Event& e){return e.kind=="unit"||e.kind=="casehold";}),step.say.end());
+        }
         lookEarlyFinish(v,settings,now);
         mod::storycases::Ops ops;
         ops.persist=[this](const std::string& text){

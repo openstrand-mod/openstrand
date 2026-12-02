@@ -636,6 +636,10 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   (default 0), and optional `amount` (default 0 = the item's default). Amount must be finite and within `0..1000000`.
   The server sets `owner` and a porter's `holder` to the caller's player account id.
   Repeating the same caller and `ref` returns that case's current state; after pruning it returns `404`.
+  A story unit is made with a client-given `id` of the form `u<mission>.<unit>` (mission 1..4294967295 in decimal, unit
+  0..63) instead of `ref`; `mission` must match the id, and `flags` (0..255) and `type` (0..255) are carried with it. The
+  make is idempotent by id: the first caller's game makes the case, every later make of that id (any caller) returns the
+  existing case with `"existing":true` and changes nothing. A case made by `ref` also answers `"existing":true` when repeated.
   The server retains the reference and counter so retries cannot recreate a retired case.
 - `reserve` accepts ground, vehicle or cart cases within 10 m in the same area. A free case or the caller's existing
   lease receives a 10 s lease. Another player's unexpired lease refuses both reservation and take.
@@ -644,7 +648,8 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   - `put`: `where` (`ground`, `vehicle`, `cart`) and a place; vehicle/cart also needs `carrier`.
   - `give`: `to` (the recipient's player account id) or `to_relay` (his relay id, 16 hex digits, as the games see each other; the server resolves the account, `404` when none), `dest` (`porter`, `vehicle`, `cart`), and `carrier` for a
     vehicle/cart. The recipient becomes the owner. Reach is 10 m, or 15 m for a vehicle, in the same area.
-  - `deliver`: moves to `delivered`.
+  - `deliver`: moves to `delivered`. For a story unit it also records `by` (the deliverer) and `delivered` (server
+    time), and the case is final: every later operation on it answers `409 {"code":"delivered"}` with the case.
   - `lose`: moves to `lost` at the supplied place, with optional `mission`.
   - `gone`: moves to `gone`. A ground case instead needs a caller within 10 m in the same area, and destruction
     reports from two distinct accounts or one from its owner. The first non-owner report returns the ground case.
@@ -660,7 +665,7 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   The response is `{"format":1,"cases":[CASE,...]}`.
 - `POST {"op":"hello","held":[{"id":ID,"hash":H,"life":[a,b]},...]}` returns
   `{"format":1,"answers":[{"i":N,"do":"keep|remove|adopt","case":CASE},...]}` (at most 200).
-  `tag` may replace `id`; both are optional. An item without either is matched to a case of the same `hash` that the
+  `tag` may replace `id` (a story unit is named by `u<mission>.<unit>`); both are optional. An item without either is matched to a case of the same `hash` that the
   caller carries, or that his absence put on the ground and nobody has leased, each case to one item. `keep` names
   that case; a case his absence put on the ground goes back to `porter` caller. `remove` corrects a named case that is
   elsewhere, or a pruned id; `adopt` means a case the ledger does not know. Unknown and pruned answers omit `case`.
@@ -673,11 +678,11 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   Poll after `wait_ms`: 500 during the caller's lease or for 10 s after a give involving the caller, otherwise 3000.
 
 Each case has `id` (`c` plus a base-36 counter, never reused), `hash`, `item`, `life:[a,b]`, `amount`, `owner`, `where`,
-`holder`, `carrier`, `x`, `y`, `z`, `yaw`, `area`, `mission`, `dropped`, `lease`, `until`, `made`, `changed`, and `stamp`.
+`holder`, `carrier`, `x`, `y`, `z`, `yaw`, `area`, `mission`, `unit` (-1 unless a story unit), `flags`, `type`, `by`, `delivered` (0 unless a delivered story unit), `dropped`, `lease`, `until`, `made`, `changed`, and `stamp`.
 `holder` and `carrier` are empty when not applicable. Times are server seconds. States are `ground`, `porter`,
 `vehicle`, `cart`, `locker`, `delivered`, `lost`, and `gone`; locker movement is reserved for a later phase.
 Caps are 200 live cases introduced by one account and 20000 live cases per world. Gifts do not reset the introducing
-account's cap. `gone` and `delivered` records remain for 600 s, then are pruned.
+account's cap. `gone` and `delivered` records remain for 600 s, then are pruned; delivered story units are kept (at most 20000, the oldest dropped first) so a unit is never made again.
 
 `case_absent_seconds` defaults to 600 s (0 keeps carried cases forever). On timeout, a porter's cases become ground
 at his last recorded place, with ownership preserved and `dropped` set; anyone may take them. Hello before expiry

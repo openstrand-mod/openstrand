@@ -6,6 +6,7 @@
 // what the core asks for and removes what it deletes.
 #include "caseledger.h"
 #include "../world/json.h"
+#include <cmath>
 #include <cstdio>
 #include <map>
 using namespace mod::caseledger;
@@ -26,6 +27,7 @@ static std::string feedOf(const std::vector<std::string>& cases,const std::strin
     return s+R"(],"removed":[)"+removed+"]}";
 }
 static std::string okOf(const std::string& c){return R"({"format":1,"case":)"+c+"}";}
+static std::string existingOf(const std::string& c){return R"({"format":1,"existing":true,"case":)"+c+"}";}   // a make that found its case already there
 static std::string movedOf(const std::string& c){return R"({"format":1,"code":"moved","case":)"+c+"}";}
 static std::string noAnswers(){return R"({"format":1,"answers":[]})";}
 
@@ -34,22 +36,25 @@ struct Game {
     Core core; std::string me; std::vector<Record> rs; uint64_t now=10000, nextSlot=0x1000; uint32_t nextIndex=1; Menu menu=Menu::Closed;
     std::array<double,3> porter{0,0,0}; int64_t area=226; bool refuseAdd=false, applyActions=true;
     std::map<uint32_t,bool> vetoed; std::vector<std::string> notices; std::vector<Action> actions;
+    std::map<uint64_t,Mission> missions;   // the orders with a row under way in this game
     explicit Game(std::string who,Config c=Config{}):core(c),me(std::move(who)){}
     uint64_t add(uint32_t hash,uint8_t kind,uint8_t loc,double x,double y,double z){
         Record r;r.slot=nextSlot++;r.index=nextIndex++;r.hash=hash;r.state=uint32_t(loc)<<8|kind;r.position={x,y,z};r.life[0]=1;r.life[1]=0.5f;
         rs.push_back(r);return r.slot;}
+    void story(uint64_t slot,const Action& a){if(a.unit<0)return;Record* r=rec(slot);r->mission=a.mission;r->unit=uint8_t(a.unit);r->item=a.item;r->type=a.type;r->flags=1u<<20;}
     Record* rec(uint64_t slot){for(auto& r:rs)if(r.slot==slot)return &r;return nullptr;}
     Record* hashed(uint32_t hash,int loc=-1){for(auto& r:rs)if(r.hash==hash&&(loc<0||mod::cargo::location(r)==loc))return &r;return nullptr;}
     size_t count(uint32_t hash){size_t n=0;for(auto& r:rs)if(r.hash==hash)++n;return n;}
     void set(uint64_t slot,uint8_t loc,double x,double y,double z){Record* r=rec(slot);r->state=(r->state&0xff)|uint32_t(loc)<<8;r->position={x,y,z};}
     Output tick(uint64_t dt=100){
-        now+=dt;Tick t;t.records=rs;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;
+        now+=dt;Tick t;t.records=rs;t.missions=missions;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;
         Output o=core.tick(t);
         for(auto& n:o.notices)notices.push_back(n);
         for(auto& a:o.actions){
             actions.push_back(a);if(!applyActions)continue;
             switch(a.kind){
-            case Action::Create:add(a.hash,7,1,a.at[0],a.at[1],a.at[2]);break;
+            case Action::Create:{auto slot=add(a.hash,a.unit>=0?5:7,1,a.at[0],a.at[1],a.at[2]);story(slot,a);break;}
+            case Action::Arrive:{auto slot=add(a.hash,5,1,a.at[0],a.at[1],a.at[2]);story(slot,a);break;}
             case Action::AddToPorter:if(!refuseAdd)add(a.hash,7,2,100,100,20);break;
             case Action::Delete:for(size_t i=0;i<rs.size();++i)if(rs[i].index==a.index){rs.erase(rs.begin()+long(i));break;}break;
             case Action::Move:for(auto& r:rs)if(r.index==a.index)r.position=a.at;break;
@@ -96,6 +101,7 @@ static void answers(){
     auto r=parseReply(200,okOf(cj("c1","porter","me",0,0,0)));CHECK(r.ok&&r.hasCase&&r.c.id=="c1"&&r.c.holder=="me");
     r=parseReply(409,movedOf(cj("c1","porter","bob",0,0,0)));CHECK(!r.ok&&r.hasCase&&r.code=="moved"&&r.c.holder=="bob");
     CHECK(!parseReply(403,"{}").hasCase&&!parseReply(200,"{").ok);
+    CHECK(!r.existing&&parseReply(200,existingOf(cj("c1","porter","me",0,0,0))).existing);
     auto h=parseHello(200,R"({"format":1,"answers":[{"i":0,"do":"keep","case":)"+cj("c1","porter","me",0,0,0)+R"(},{"i":1,"do":"remove"},{"i":2,"do":"bogus"},{"i":-1,"do":"keep"}]})");
     CHECK(h.ok&&h.answers.size()==2&&h.answers[0].action=="keep"&&h.answers[0].hasCase&&h.answers[1].action=="remove"&&!h.answers[1].hasCase);
     CHECK(!parseHello(500,"{}").ok);
@@ -555,10 +561,182 @@ static void amounts(){
     auto groundRecord=groundCase.hashed(Crate,1);CHECK(groundRecord);groundRecord->amount=50;
     CHECK(!find(groundCase.collect(6000),Op::Life)); // only the holder reports amount
 }
+
+
+// ---- story units: one case u<mission>.<unit> for the whole group ---------------------------------------------------------
+constexpr uint64_t M=100;
+static std::string uid(int unit){return "u"+std::to_string(M)+"."+std::to_string(unit);}
+// A unit of the order as the ledger shows it.
+static std::string uj(int unit,const std::string& where,const std::string& holder,double x,double y,double z,const std::string& by="",
+                      int64_t delivered=0,int64_t changed=1,uint32_t hash=Crate){
+    auto t=cj(uid(unit),where,holder,x,y,z,hash,"",changed);t.pop_back();
+    return t+R"(,"mission":)"+std::to_string(M)+R"(,"unit":)"+std::to_string(unit)+R"(,"flags":1,"type":1,"item":5,"by":")"+by+R"(","delivered":)"+std::to_string(delivered)+"}";
+}
+// A unit's record in the game: the order's id and unit tag (record +b0, +dc), its item, case type and story flag.
+static uint64_t unitRec(Game& g,int unit,uint8_t loc,double x,double y,double z,uint32_t hash=Crate){
+    uint64_t s=g.add(hash,5,loc,x,y,z);Record* r=g.rec(s);r->mission=M;r->unit=uint8_t(unit);r->item=5;r->type=1;r->flags=1u<<20;return s;}
+static size_t countOf(const Output& o,Op op){size_t n=0;for(auto& q:o.requests)if(q.op==op)++n;return n;}
+static size_t countOf(const Output& o,Action::Kind k){size_t n=0;for(auto& a:o.actions)if(a.kind==k)++n;return n;}
+static Request* unitMake(Output& o,int unit){for(auto& q:o.requests)if(q.op==Op::Make&&q.id==uid(unit))return &q;return nullptr;}
+static size_t units(Game& g){size_t n=0;for(auto& r:g.rs)if(r.mission==M)++n;return n;}
+
+static void storyBodies(){
+    auto f=parseFeed(feedOf({uj(2,"delivered","",1,2,3,"ann",77)}));
+    CHECK(f.read&&f.cases.size()==1&&f.cases[0].unit==2&&f.cases[0].mission==M&&f.cases[0].by=="ann"&&f.cases[0].delivered==77&&f.cases[0].flags==1&&f.cases[0].type==1&&f.cases[0].item==5);
+    CHECK(parseFeed(feedOf({cj("c1","ground","",1,2,3)})).cases[0].unit==-1);
+    CHECK(parseFeed(feedOf({R"({"id":"u1.2","hash":5,"where":"ground","x":0,"y":0,"z":0,"unit":64})"})).cases.empty());
+    Request q;q.op=Op::Make;q.id=uid(3);q.unit=3;q.mission=M;q.hash=Crate;q.item=5;q.type=1;q.flags=1;q.life[0]=1;q.life[1]=0.5f;q.where="porter";q.at={1,2,3};q.area=226;
+    auto d=json::parse(body(q));
+    CHECK(d.get("op").string()=="make"&&d.get("id").string()=="u100.3"&&d.get("mission").integer()==100&&d.get("unit").integer()==3&&d.get("flags").integer()==1&&
+          d.get("type").integer()==1&&d.get("item").integer()==5&&d.get("hash").integer()==Crate&&d.get("where").string()=="porter"&&!d.has("ref")&&d.get("x").real()==1);
+}
+static void storyTake(){
+    // Ann takes the order first: every unit lands on her back, none is in the ledger, she makes each (the same item for all).
+    Game a("ann");a.missions[M];boot(a);
+    uint64_t s[3];for(int i=0;i<3;++i)s[i]=unitRec(a,i,2,100,100,20);
+    auto o=a.tick();
+    CHECK(countOf(o,Op::Make)==3&&o.requests.size()==3&&o.actions.empty());
+    for(int i=0;i<3;++i){Request* q=unitMake(o,i);CHECK(q&&q->unit==i&&q->mission==M&&q->where=="porter"&&q->flags==1&&q->type==1&&q->item==5&&q->hash==Crate);
+        if(q)a.core.reply(q->tag,200,okOf(uj(i,"porter","ann",0,0,0)),a.now);}
+    auto reqs=a.collect(4000);
+    CHECK(reqs.empty()&&a.actions.empty()&&units(a)==3);
+    for(int i=0;i<3;++i)CHECK(a.core.caseOf(s[i])==uid(i)&&!a.core.mirror(s[i]));
+    // Bob takes it second, with the ledger already read: his three fresh copies are removed (two carried by Ann, one lying elsewhere);
+    // the lying unit is shown where it lies, with the order's tag. Nothing is made for the ledger; he is told once.
+    Game b("bob");b.missions[M];boot(b);
+    b.core.feed(200,feedOf({uj(0,"porter","ann",0,0,0),uj(1,"porter","ann",0,0,0),uj(2,"ground","",9,0,0)}),b.now);
+    uint64_t t[3];for(int i=0;i<3;++i)t[i]=unitRec(b,i,2,100,100,20);
+    o=b.tick();
+    CHECK(countOf(o,Action::Delete)==3&&countOf(o,Op::Make)==0&&units(b)==1&&b.notices==std::vector<std::string>{"ann already has it"});
+    const Action* c=act(o.actions,Action::Create);
+    CHECK(c&&c->unit==2&&c->mission==M&&c->at[0]==9&&c->hash==Crate&&c->item==5&&c->type==1&&c->flags==1&&c->id==uid(2));
+    reqs=b.collect(4000);CHECK(reqs.empty()&&units(b)==1&&b.hashed(Crate,1)&&b.core.caseOf(b.hashed(Crate,1)->slot)==uid(2)&&b.core.mirror(b.hashed(Crate,1)->slot));
+    (void)t;
+    // The copies come first, the ledger is read later: the make is answered with the case that exists, and the copy goes.
+    Game c2("bob");c2.missions[M];boot(c2);
+    for(int i=0;i<2;++i)unitRec(c2,i,2,100,100,20);
+    o=c2.tick();CHECK(countOf(o,Op::Make)==2);
+    c2.core.reply(unitMake(o,0)->tag,200,existingOf(uj(0,"porter","ann",0,0,0)),c2.now);
+    c2.core.reply(unitMake(o,1)->tag,200,existingOf(uj(1,"delivered","",5,0,0,"ann",50)),c2.now);
+    o=c2.tick();CHECK(countOf(o,Action::Delete)==2&&units(c2)==0&&c2.notices==std::vector<std::string>{"ann already has it"});
+    // Delivered units: fresh copies go too (a delivered unit becomes his arrived copy at the destination instead).
+    Game d("bob");d.missions[M];boot(d);d.core.feed(200,feedOf({uj(0,"delivered","",5,0,0,"ann",50),uj(1,"delivered","",5,0,0,"ann",50)}),d.now);
+    unitRec(d,0,2,100,100,20);unitRec(d,1,2,100,100,20);o=d.tick();CHECK(countOf(o,Action::Delete)==2&&countOf(o,Op::Make)==0&&units(d)==0&&d.notices.empty());
+    // A game that does not have the order under way makes nothing of its units and removes none.
+    Game e("cee");boot(e);e.core.feed(200,feedOf({uj(0,"ground","",9,0,0)}),e.now);
+    unitRec(e,1,2,100,100,20);o=e.tick();CHECK(o.requests.empty()&&o.actions.empty());CHECK(e.collect(4000).empty()&&e.actions.empty()&&units(e)==1);
+}
+static void storyMapping(){
+    // Units are matched by (mission, unit), never by item: three units of one item, one record, two cases the ledger gives to this porter.
+    Game g("me");g.missions[M];boot(g);
+    g.core.feed(200,feedOf({uj(1,"porter","me",0,0,0),uj(2,"porter","me",0,0,0)}),g.now);
+    uint64_t s=unitRec(g,2,2,100,100,20);
+    auto o=g.tick();
+    CHECK(g.core.caseOf(s)==uid(2)&&countOf(o,Op::Make)==0&&countOf(o,Action::Delete)==0);
+    // The other has no record: shown at his feet with the order's tag, and set down there in the ledger.
+    const Action* c=act(o.actions,Action::Create);const Request* p=find(o,Op::Put);
+    CHECK(c&&c->id==uid(1)&&c->atFeet&&c->unit==1&&c->mission==M&&c->flags==1&&c->type==1&&p&&p->id==uid(1)&&p->where=="ground"&&p->fromWhere=="porter");
+    CHECK(!act(o.actions,Action::AddToPorter));
+}
+static void storyDown(){
+    // Ann sets a unit down: it is set down in the ledger; in Bob's game it appears with the order's tag; Bob picks it up.
+    Game a("ann");a.missions[M];boot(a);uint64_t s=unitRec(a,1,2,100,100,20);
+    auto o=a.tick();a.core.reply(unitMake(o,1)->tag,200,okOf(uj(1,"porter","ann",0,0,0)),a.now);a.tick();
+    a.set(s,1,100,100,20);CHECK(a.collect(3000).empty());   // still at its carry-frame place
+    a.set(s,1,8,0,0);auto reqs=a.collect(1500);const Request* p=find(reqs,Op::Put);
+    CHECK(p&&p->id==uid(1)&&p->where=="ground"&&p->at[0]==8&&p->fromWhere=="porter"&&p->fromHolder=="ann"&&reqs.size()==1);
+    a.core.reply(p->tag,200,okOf(uj(1,"ground","",8,0,0)),a.now);CHECK(a.collect(3000).empty()&&a.core.caseOf(s)==uid(1));
+    Game b("bob");b.missions[M];boot(b);
+    b.core.feed(200,feedOf({uj(1,"ground","",8,0,0)}),b.now);
+    o=b.tick();const Action* c=act(o.actions,Action::Create);
+    CHECK(c&&c->id==uid(1)&&c->unit==1&&c->mission==M&&c->type==1&&c->flags==1&&c->item==5&&c->hash==Crate&&c->at[0]==8&&!c->atFeet);
+    reqs=b.collect(3000);CHECK(reqs.empty()&&units(b)==1);
+    Record* r=b.hashed(Crate,1);CHECK(r&&r->mission==M&&r->unit==1&&b.core.caseOf(r->slot)==uid(1)&&b.core.mirror(r->slot));
+    uint64_t bs=r->slot;b.set(bs,2,100,100,20);o=b.tick();const Request* t=find(o,Op::Take);
+    CHECK(t&&t->id==uid(1)&&t->fromWhere=="ground");
+    b.core.reply(t->tag,200,okOf(uj(1,"porter","bob",8,0,0)),b.now);CHECK(b.collect(3000).empty()&&b.hashed(Crate,2)&&b.core.caseOf(bs)==uid(1));
+    // Ann's copy follows the ledger: it is Bob's now.
+    a.core.feed(200,feedOf({uj(1,"porter","bob",8,0,0,"",0,5)}),a.now);o=a.tick();CHECK(countOf(o,Action::Delete)==1&&units(a)==0);
+    // A game without the order has none of it.
+    Game c3("cee");c3.core.feed(200,feedOf({uj(1,"ground","",8,0,0)}),c3.now);boot(c3);CHECK(c3.collect(3000).empty()&&c3.actions.empty()&&c3.rs.size()==4);
+}
+static void storyDeliver(){
+    // Ann hands a unit in at her terminal: her row turns delivered, the ledger is told (from porter Ann), her own record is left to the game.
+    Game a("ann");a.missions[M];boot(a);uint64_t s=unitRec(a,1,2,100,100,20);
+    auto o=a.tick();a.core.reply(unitMake(o,1)->tag,200,okOf(uj(1,"porter","ann",0,0,0)),a.now);a.tick();
+    a.missions[M].delivered.insert(1);o=a.tick();const Request* d=find(o,Op::Deliver);
+    CHECK(d&&d->id==uid(1)&&d->fromWhere=="porter"&&d->fromHolder=="ann"&&o.requests.size()==1&&countOf(o,Action::Delete)==0&&a.core.caseOf(s).empty());
+    a.core.reply(d->tag,200,okOf(uj(1,"delivered","",0,0,0,"ann",9)),a.now);
+    CHECK(a.collect(5000).empty()&&units(a)==1&&a.actions.empty());                // told once; her record stays, no copy made, none removed
+    a.rs.pop_back();CHECK(a.collect(8000).empty());                                // and when the game removes it: nothing more
+    // The record may leave first (the hand-in), the row turn delivered a moment later: delivered, not shown again, not gone.
+    Game f("ann");f.missions[M];boot(f);unitRec(f,2,2,100,100,20);o=f.tick();f.core.reply(unitMake(o,2)->tag,200,okOf(uj(2,"porter","ann",0,0,0)),f.now);f.tick();
+    f.rs.pop_back();CHECK(f.collect(2000).empty());f.missions[M].delivered.insert(2);o=f.tick();CHECK(find(o,Op::Deliver)&&!find(o,Op::Gone)&&!find(o,Op::Lose));
+    f.core.reply(find(o,Op::Deliver)->tag,200,okOf(uj(2,"delivered","",0,0,0,"ann",9)),f.now);CHECK(f.collect(9000).empty()&&f.actions.empty());
+    // A staged hand-in: set down at the terminal (the ledger has it on the ground), then the row turns delivered: taken back and delivered.
+    Game g("ann");g.missions[M];boot(g);uint64_t gs=unitRec(g,3,2,100,100,20);o=g.tick();g.core.reply(unitMake(o,3)->tag,200,okOf(uj(3,"porter","ann",0,0,0)),g.now);g.tick();
+    g.set(gs,1,100,100,20);g.run(500);g.set(gs,1,2,0,0);auto reqs=g.collect(1500);const Request* put=find(reqs,Op::Put);CHECK(put);
+    g.core.reply(put->tag,200,okOf(uj(3,"ground","",2,0,0)),g.now);g.run(500);
+    g.missions[M].delivered.insert(3);o=g.tick();const Request* take=find(o,Op::Take);CHECK(take&&take->id==uid(3)&&take->fromWhere=="ground"&&!find(o,Op::Put));
+    g.core.reply(take->tag,200,okOf(uj(3,"porter","ann",2,0,0,"",0,5)),g.now);o=g.tick();CHECK(find(o,Op::Deliver)&&!find(o,Op::Put)&&!find(o,Op::Take)&&countOf(o,Action::Delete)==0);
+
+    // Bob's game: his copy of the unit lies where it was set down; Ann delivers; his copy goes. The destination is far: no arrived copy yet.
+    Game b("bob");b.missions[M].hasDestination=true;b.missions[M].destination={200,0,0};boot(b);
+    b.core.feed(200,feedOf({uj(1,"ground","",3,0,0)}),b.now);b.run(300);
+    Record* r=b.hashed(Crate,1);CHECK(r&&b.core.caseOf(r->slot)==uid(1));
+    b.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9,5)}),b.now);o=b.tick();
+    CHECK(countOf(o,Action::Delete)==1&&units(b)==0&&countOf(o,Action::Arrive)==0);
+    CHECK(b.collect(5000).empty()&&b.actions.size()==2);                          // (the create and the delete); nothing is reported
+    // He walks to within 60 m of the destination: the arrived copy is made there, once, and is never reported to the ledger.
+    b.porter={150,0,0};o=b.tick();const Action* ar=act(o.actions,Action::Arrive);
+    CHECK(ar&&ar->id==uid(1)&&ar->unit==1&&ar->mission==M&&ar->type==1&&ar->flags==1&&ar->item==5&&ar->hash==Crate&&std::fabs(ar->at[0]-200)<2&&std::fabs(ar->at[2])<2&&std::fabs(ar->at[1])<1e-9);
+    reqs=b.collect(30000);CHECK(reqs.empty()&&countOf(o,Action::Delete)==0&&units(b)==1&&b.actions.size()==3);
+    Record* arrived=b.hashed(Crate,1);CHECK(arrived&&b.core.caseOf(arrived->slot).empty());
+    // He picks it up to hand it in: still his paperwork; the ledger is told nothing, the copy is not removed.
+    b.set(arrived->slot,2,100,100,20);CHECK(b.collect(10000).empty()&&b.hashed(Crate,2));
+    // The row turns delivered here (the hand-in): the game takes the record; nothing is made again or said.
+    b.missions[M].delivered.insert(1);b.rs.erase(b.rs.begin()+long(b.rs.size()-1));CHECK(b.collect(15000).empty()&&units(b)==0&&b.actions.size()==3);
+    // A porter who already handed it in here gets no arrived copy; one whose destination is unknown, or whose order is not under way, neither.
+    Game x("bob");x.missions[M].hasDestination=true;x.missions[M].destination={20,0,0};x.missions[M].delivered.insert(1);boot(x);
+    x.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9)}),x.now);CHECK(x.collect(3000).empty()&&x.actions.empty());
+    Game y("bob");y.missions[M];boot(y);y.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9)}),y.now);CHECK(y.collect(3000).empty()&&y.actions.empty());
+    Game z("bob");boot(z);z.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9)}),z.now);CHECK(z.collect(3000).empty()&&z.actions.empty());
+    // The arrived copy is made again when the game lost it before the hand-in (and only after the pause), not while it still lies there.
+    Game w("bob");w.missions[M].hasDestination=true;w.missions[M].destination={20,0,0};boot(w);w.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9)}),w.now);
+    w.tick();CHECK(w.actions.size()==1&&w.actions[0].kind==Action::Arrive);
+    w.run(2000);w.rs.erase(w.rs.begin()+long(w.rs.size()-1));w.run(5000);CHECK(w.actions.size()==1);w.run(6000);CHECK(w.actions.size()==2&&w.actions[1].kind==Action::Arrive);
+}
+static void storyHello(){
+    Game g("me");g.missions[M];g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,0,2,0,0,0);
+    uint64_t s0=unitRec(g,0,2,100,100,20),s1=unitRec(g,1,2,100,100,20);unitRec(g,2,1,5,0,0);
+    auto o=g.tick();const Request* h=find(o,Op::Hello);
+    CHECK(h&&o.requests.size()==1&&h->held.size()==2&&h->held[0].tag==uid(0)&&h->held[1].tag==uid(1)&&h->held[0].hash==Crate);
+    auto d=json::parse(body(*h));CHECK(d.get("held").items()[0].get("tag").string()=="u100.0"&&d.get("held").items()[1].get("tag").string()=="u100.1");
+    g.core.reply(h->tag,200,R"({"format":1,"answers":[{"i":0,"do":"keep","case":)"+uj(0,"porter","me",0,0,0)+R"(},{"i":1,"do":"remove","case":)"+uj(1,"porter","bob",0,0,0)+"}]}",g.now);
+    o=g.tick();CHECK(countOf(o,Action::Delete)==1&&g.notices==std::vector<std::string>{"bob already has it"}&&g.core.caseOf(s0)==uid(0)&&g.core.caseOf(s1).empty());
+    // A load: every slot is new; the carried unit is named again, by its tag, and kept.
+    for(auto& r:g.rs)r.slot=g.nextSlot++;o=g.tick();h=find(o,Op::Hello);
+    CHECK(h&&h->held.size()==1&&h->held[0].tag==uid(0));
+    g.core.reply(h->tag,200,R"({"format":1,"answers":[{"i":0,"do":"keep","case":)"+uj(0,"porter","me",0,0,0)+"}]}",g.now);
+    g.tick();Record* r=g.hashed(Crate,2);CHECK(r&&r->unit==0&&g.core.caseOf(r->slot)==uid(0));
+    // Delivered units are not named: handed in here.
+    Game e("me");e.missions[M].delivered.insert(0);e.add(1,0,1,0,0,0);unitRec(e,0,2,100,100,20);o=e.tick();CHECK(find(o,Op::Hello)&&find(o,Op::Hello)->held.empty());
+}
+static void storyVanish(){
+    // A unit that leaves his back without its row delivered is not `gone` (the group's unit lives on): shown again at his feet after a pause.
+    Game g("me");g.missions[M];boot(g);unitRec(g,1,2,100,100,20);auto o=g.tick();g.core.reply(unitMake(o,1)->tag,200,okOf(uj(1,"porter","me",0,0,0)),g.now);g.tick();
+    g.rs.pop_back();g.porter={4,5,6};auto reqs=g.collect(5000);CHECK(reqs.empty()&&g.actions.empty());
+    reqs=g.collect(2000);const Request* p=find(reqs,Op::Put);const Action* c=act(g.actions,Action::Create);
+    CHECK(p&&p->id==uid(1)&&p->where=="ground"&&c&&c->atFeet&&c->unit==1&&c->mission==M&&c->flags==1&&!act(g.actions,Action::AddToPorter));
+    // A unit lying in the world that the game removes: not `gone` either; shown again.
+    Game h("me");h.missions[M];boot(h);h.core.feed(200,feedOf({uj(1,"ground","",5,0,0)}),h.now);h.run(500);h.rs.pop_back();
+    reqs=h.collect(500);CHECK(!find(reqs,Op::Gone));h.run(12000);CHECK(units(h)==1);
+}
 int main(){
     answers();bodies();amounts();initialAmounts();lifeAuthority();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();
+    storyBodies();storyTake();storyMapping();storyDown();storyDeliver();storyHello();storyVanish();
     if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}
     std::puts("caseledger oracles passed");return 0;
 }
