@@ -19,7 +19,7 @@ struct Place { double x=0,y=0,z=0,yaw=0;int64_t area=0,seen=0;bool known=false; 
 using Lookup=std::function<Place(const std::string&,const std::string&,const std::string&)>;
 struct Case {
     std::string id,creator,ref,owner,where,holder,carrier,lease;
-    uint32_t hash=0,item=0;std::array<double,2> life{};Place at;
+    uint32_t hash=0,item=0;std::array<double,2> life{};double amount=0;Place at;
     int64_t mission=0,until=0,made=0,changed=0,lastLife=-1;uint64_t stamp=0;
     std::set<std::string> destroyed;
     bool dropped=false;   // set on the ground by its holder's absence: his again when he says hello before anyone takes it
@@ -33,7 +33,7 @@ public:
     static bool ended(const Case& c){return c.where=="gone"||c.where=="delivered";}
     static json::Value entry(const Case& c){
         auto v=json::Value::object();v.set("id",c.id);v.set("hash",c.hash);v.set("item",c.item);
-        auto life=json::Value::array();for(auto n:c.life)life.push(n);v.set("life",life);
+        auto life=json::Value::array();for(auto n:c.life)life.push(n);v.set("life",life);v.set("amount",c.amount);
         v.set("owner",c.owner);v.set("where",c.where);v.set("holder",c.holder);v.set("carrier",c.carrier);
         v.set("x",c.at.x);v.set("y",c.at.y);v.set("z",c.at.z);v.set("yaw",c.at.yaw);v.set("area",c.at.area);
         v.set("mission",c.mission);v.set("dropped",c.dropped);v.set("lease",c.lease);v.set("until",c.until);v.set("made",c.made);v.set("changed",c.changed);v.set("stamp",c.stamp);return v;
@@ -144,6 +144,9 @@ public:
     json::Value save() const {
         auto v=json::Value::object(),list=json::Value::array(),refs=json::Value::array(),seen=json::Value::object();v.set("counter",counter_);v.set("version",version_);
         for(auto& kv:cases_){const Case& c=kv.second;auto e=entry(c);e.erase("lease");e.erase("until");e.set("creator",c.creator);e.set("ref",json::parse(c.ref));e.set("last_life",c.lastLife);e.set("dropped",c.dropped);
+#ifdef MUTANT_CASES_AMOUNT_NOT_SAVED
+            e.erase("amount");
+#endif
             auto reports=json::Value::array();for(auto& a:c.destroyed)reports.push(a);e.set("destroyed",reports);list.push(e);}
         for(auto& kv:refs_){auto e=json::Value::object();e.set("caller",kv.first.first);e.set("ref",json::parse(kv.first.second));e.set("case",kv.second);refs.push(e);}
         for(auto& kv:seen_)seen.set(kv.first,kv.second);
@@ -160,6 +163,7 @@ public:
         for(auto& e:v.get("records").items()){
             Case c;c.id=e.get("id").string();c.creator=e.get("creator").string();c.ref=e.get("ref").dump();c.owner=e.get("owner").string();c.where=e.get("where").string();c.holder=e.get("holder").string();c.carrier=e.get("carrier").string();
             if(!hashes(e,c)||!condition(e.get("life"),c.life)||!place(e,c.at)||!validWhere(c.where)||c.id.empty()||c.id[0]!='c'||c.creator.empty()||c.owner.empty()||!refOk(e.get("ref"))||!e.get("mission").isInt()||e.get("mission").integer()<0)bad();
+            if(e.has("amount")){if(!quantity(e.get("amount")))bad();c.amount=e.get("amount").real();}
             uint64_t n=0;for(size_t i=1;i<c.id.size();++i){char ch=c.id[i];int digit=ch>='0'&&ch<='9'?ch-'0':ch>='a'&&ch<='z'?ch-'a'+10:-1;if(digit<0||n>(uint64_t(INT64_MAX)-unsigned(digit))/36)bad();n=n*36+unsigned(digit);}if(!n||n>s.counter_)bad();
             const bool held=c.where=="porter"||c.where=="vehicle"||c.where=="cart";
             if(held==c.holder.empty()||((c.where=="vehicle"||c.where=="cart"||c.where=="locker")&&c.carrier.empty())||((c.where!="vehicle"&&c.where!="cart"&&c.where!="locker")&&!c.carrier.empty()))bad();
@@ -181,6 +185,7 @@ private:
     [[noreturn]] static void bad(){throw std::runtime_error("world file: bad cases");}
     static bool validWhere(const std::string& w){return w=="ground"||w=="porter"||w=="vehicle"||w=="cart"||w=="locker"||w=="delivered"||w=="lost"||w=="gone";}
     static bool numeric(const json::Value& v){return (v.isInt()||v.kind()==json::Value::Real)&&std::isfinite(v.real())&&std::fabs(v.real())<=1e7;}
+    static bool quantity(const json::Value& v){return numeric(v)&&v.real()>=0&&v.real()<=1e6;}
     static bool place(const json::Value& d,Place& p){
         if(!numeric(d.get("x"))||!numeric(d.get("y"))||!numeric(d.get("z"))||!d.get("area").isInt()||d.get("area").integer()<0||d.get("area").integer()>65535||(d.has("yaw")&&!numeric(d.get("yaw"))))return false;
         p.x=d.get("x").real();p.y=d.get("y").real();p.z=d.get("z").real();p.yaw=d.get("yaw").real();p.area=d.get("area").integer();p.known=true;return true;}
@@ -200,6 +205,7 @@ private:
 #endif
         Case c;c.creator=c.owner=me;c.ref=d.get("ref").dump();c.where=d.get("where").string();
         if(me.empty()||!hashes(d,c)||!condition(d.get("life"),c.life)||!place(d,c.at)||(c.where!="ground"&&c.where!="porter")||(d.has("mission")&&(!d.get("mission").isInt()||d.get("mission").integer()<0)))return error(400,"case");
+        if(d.has("amount")){if(!quantity(d.get("amount")))return error(400,"amount");c.amount=d.get("amount").real();}
         c.mission=d.get("mission").integer();size_t mine=0,live=0;for(auto& kv:cases_)if(!ended(kv.second)){++live;mine+=kv.second.creator==me;}
         if(mine>=PerPlayer||live>=MaxCases||counter_==uint64_t(INT64_MAX))return error(429,"caps");
         uint64_t n=++counter_;std::string id;do{id="0123456789abcdefghijklmnopqrstuvwxyz"[n%36]+id;n/=36;}while(n);c.id="c"+id;
@@ -208,9 +214,10 @@ private:
     Answer life(const std::string& me,const json::Value& d,int64_t now){
         if(!d.get("cases").isArray()||d.get("cases").items().size()>PerPlayer)return error(400,"life");
         // Validate the whole batch before making any change.
-        for(auto& e:d.get("cases").items()){auto c=find(e.get("id").string());std::array<double,2> a{};if(!c)return error(404,"missing");if(c->where!="porter"||c->holder!=me)return error(403,"not-yours",c);if(!condition(e.get("life"),a))return error(400,"life");}
+        for(auto& e:d.get("cases").items()){auto c=find(e.get("id").string());std::array<double,2> a{};if(!c)return error(404,"missing");if(c->where!="porter"||c->holder!=me)return error(403,"not-yours",c);if(!condition(e.get("life"),a))return error(400,"life");if(e.has("amount")&&!quantity(e.get("amount")))return error(400,"amount");}
         auto list=json::Value::array();for(auto& e:d.get("cases").items()){Case& c=cases_.at(e.get("id").string());std::array<double,2> a{};condition(e.get("life"),a);
-            if((c.lastLife<0||now-c.lastLife>=LifeSeconds)&&a!=c.life){c.life=a;c.lastLife=now;touch(c,now);}list.push(entry(c));}
+            const double amount=e.has("amount")?e.get("amount").real():c.amount;
+            if((c.lastLife<0||now-c.lastLife>=LifeSeconds)&&(a!=c.life||amount!=c.amount)){c.life=a;c.amount=amount;c.lastLife=now;touch(c,now);}list.push(entry(c));}
         Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("cases",list);return a;
     }
     Answer hello(const std::string& me,const json::Value& d,int64_t now){

@@ -55,7 +55,7 @@ case id, reserves a case when the porter is within 4 m, reports a pick-up at onc
 case still carried; the 0.5 m walk only when the menu state is unknown), removes the loser's copy on a 409 and says who has
 the case, never reports back what it made itself, and sends `hello` after the start and after a load with nothing else
 reported until the answer is applied. It is not wired into the game yet. `make -C mod caseledger-test` runs its tests and
-five mutants.
+seven mutants.
 
 ## Build and test
 

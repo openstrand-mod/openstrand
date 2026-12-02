@@ -45,7 +45,7 @@ std::vector<Record> readRecords(const discovery::Sampler& s,uint64_t manager,uin
             if(!item)continue;
             auto b=chunk.data()+Stride*k;std::memset(b,0,Stride);
             bool ok=true;
-            for(auto range:{std::pair<unsigned,unsigned>{0x18,0x18},{0x38,0x18},{0xa0,0x40},{0x104,1},{0x204,8}})
+            for(auto range:{std::pair<unsigned,unsigned>{0x18,0x18},{0x38,0x18},{0xa0,0x40},{0x100,5},{0x204,8}})
                 if(!readRecordField(s,manager,i,range.first,b+range.first,range.second))ok=false;
             if(!ok){unreadable->push_back(i);continue;}
         }
@@ -59,6 +59,7 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
         std::memcpy(&r.point,block+0xa0,4);
 #endif
         std::memcpy(r.position.data(),block+0x38,24);std::memcpy(&r.holder,block+0x1c,4);r.index=i;std::memcpy(&r.mission,block+0xb0,8);r.unit=block[0xdc];r.def=item;
+        std::memcpy(&r.amount,block+0x100,4);
         if(r.mission||unreadable){r.type=block[0x104];std::memcpy(&r.flags,block+0x204,4);std::memcpy(&r.flags2,block+0x208,4);std::memcpy(r.life,block+0x30,8);
             if((unreadable&&item>UINT64_MAX-0x38)||!s.read(item+0x34,&r.item,4))r.item=0;}
         out.push_back(r);

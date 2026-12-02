@@ -13,13 +13,19 @@ int main(){
         // the quick-scan mark reaches past the highest record in use.
         const uint64_t base=0x10000000,vt=0x77,manager=base+0x100;std::vector<unsigned char> mem(0x100+0x20+0x240*size_t(MaxRecords)+0x1000);
         auto put=[&](uint64_t a,uint64_t v){std::memcpy(mem.data()+(a-base),&v,8);};
-        mod::discovery::Sampler sm{[&](uint64_t a,void* o,size_t n){if(a<base||a-base+n>mem.size())return false;std::memcpy(o,mem.data()+(a-base),n);return true;},base};
+        bool failChunks=false;
+        mod::discovery::Sampler sm{[&](uint64_t a,void* o,size_t n){if((failChunks&&n>0x240)||a<base||a-base+n>mem.size())return false;std::memcpy(o,mem.data()+(a-base),n);return true;},base};
         put(manager,vt);for(unsigned i:{10u,600u,7000u}){uint64_t r=manager+0x20+0x240ull*i;put(r+0x28,0x1234);put(r+0xc8,1000+i);}
         put(manager+0x20+0x240ull*10+0xa0,101);
+        float amount=137.5f;std::memcpy(mem.data()+(manager-base)+0x20+0x240ull*10+0x100,&amount,4);
         auto quick=readRecords(sm,manager,vt);CHECK(quick.size()==1&&quick[0].index==10);CHECK(quick[0].point==101);
+        CHECK(quick[0].amount==137.5f);
         auto full=readRecords(sm,manager,vt,MaxRecords);CHECK(full.size()==3&&full[1].index==600&&full[2].index==7000&&full[2].hash==8000);
         CHECK(scanLimit(full)==7065&&scanLimit(quick)==FirstRecords&&scanLimit({})==FirstRecords);
         CHECK(readRecords(sm,manager,0x78,MaxRecords).empty());   // wrong manager vtable: nothing
+        failChunks=true;std::vector<unsigned> unreadable;
+        auto recovered=readRecords(sm,manager,vt,FirstRecords,&unreadable);
+        CHECK(recovered.size()==1&&recovered[0].amount==137.5f&&unreadable.empty()); // research recovery reads it too
     }
     std::array<double,3> porter{0,0,100},moved{2,0,100};
     // Existing cargo is learnt, never announced.

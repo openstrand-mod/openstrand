@@ -15,10 +15,10 @@ static unsigned failures=0;
 
 constexpr uint32_t Crate=77, Other=88;
 static std::string cj(const std::string& id,const std::string& where,const std::string& holder,double x,double y,double z,
-                      uint32_t hash=Crate,const std::string& lease="",int64_t changed=1,int64_t until=0){
+                      uint32_t hash=Crate,const std::string& lease="",int64_t changed=1,int64_t until=0,float amount=0){
     return R"({"id":")"+id+R"(","hash":)"+std::to_string(int64_t(hash))+R"(,"where":")"+where+R"(","holder":")"+holder+R"(","x":)"+std::to_string(x)+
            R"(,"y":)"+std::to_string(y)+R"(,"z":)"+std::to_string(z)+R"(,"area":226,"lease":")"+lease+R"(","until":)"+std::to_string(until)+
-           R"(,"changed":)"+std::to_string(changed)+R"(,"life":[1,0.5]})";
+           R"(,"changed":)"+std::to_string(changed)+R"(,"amount":)"+std::to_string(amount)+R"(,"life":[1,0.5]})";
 }
 static std::string feedOf(const std::vector<std::string>& cases,const std::string& removed="",bool full=false){
     std::string s=R"({"format":1,"version":"v1","full":)"+std::string(full?"true":"false")+R"(,"on":true,"wait_ms":3000,"cases":[)";
@@ -49,8 +49,8 @@ struct Game {
         for(auto& a:o.actions){
             actions.push_back(a);if(!applyActions)continue;
             switch(a.kind){
-            case Action::Create:add(a.hash,7,1,a.at[0],a.at[1],a.at[2]);break;
-            case Action::AddToPorter:if(!refuseAdd)add(a.hash,7,2,100,100,20);break;
+            case Action::Create:{auto slot=add(a.hash,7,1,a.at[0],a.at[1],a.at[2]);rec(slot)->amount=a.amount;break;}
+            case Action::AddToPorter:if(!refuseAdd){auto slot=add(a.hash,7,2,100,100,20);rec(slot)->amount=a.amount;}break;
             case Action::Delete:for(size_t i=0;i<rs.size();++i)if(rs[i].index==a.index){rs.erase(rs.begin()+long(i));break;}break;
             case Action::Move:for(auto& r:rs)if(r.index==a.index)r.position=a.at;break;
             case Action::Veto:vetoed[a.index]=a.on;break;
@@ -82,13 +82,13 @@ static uint64_t ground(Game& g,const std::string& id,double x,uint32_t hash=Crat
 
 static void answers(){
     auto f=parseFeed(R"({"format":1,"version":"ab-3","full":true,"on":true,"more":true,"wait_ms":100,"cases":[
-        {"id":"cA","hash":-1,"item":5,"where":"ground","x":1.5,"y":-2,"z":3,"yaw":0.5,"area":226,"life":[1,0.25],"lease":"bob","until":99,"changed":4,"mission":12},
+        {"id":"cA","hash":-1,"item":5,"where":"ground","x":1.5,"y":-2,"z":3,"yaw":0.5,"area":226,"life":[1,0.25],"amount":125.5,"lease":"bob","until":99,"changed":4,"mission":12},
         {"id":"","where":"ground","x":1,"y":2,"z":3},{"id":"cB","where":"","x":1,"y":2,"z":3},{"id":"cC","where":"porter","holder":"amy","x":0,"y":0,"z":0}],
         "removed":["cZ",4,""]})");
     CHECK(f.read&&f.full&&f.more&&f.on&&f.version=="ab-3"&&f.waitMs==500&&f.cases.size()==2&&f.removed==std::vector<std::string>{"cZ"});
     if(f.cases.size()==2){auto& c=f.cases[0];
         CHECK(c.id=="cA"&&c.hash==0xffffffffu&&c.item==5&&c.where=="ground"&&c.at[0]==1.5&&c.at[1]==-2&&c.yaw==0.5&&c.area==226&&c.life[1]==0.25f&&
-              c.lease=="bob"&&c.until==99&&c.changed==4&&c.mission==12&&f.cases[1].holder=="amy");}
+              c.lease=="bob"&&c.until==99&&c.changed==4&&c.mission==12&&c.amount==125.5f&&f.cases[1].holder=="amy"&&f.cases[1].amount==0);}
     CHECK(!parseFeed("{").read&&!parseFeed(R"({"format":2,"version":"x"})").read&&!parseFeed(R"({"format":1,"version":"x","on":false})").on);
     auto r=parseReply(200,okOf(cj("c1","porter","me",0,0,0)));CHECK(r.ok&&r.hasCase&&r.c.id=="c1"&&r.c.holder=="me");
     r=parseReply(409,movedOf(cj("c1","porter","bob",0,0,0)));CHECK(!r.ok&&r.hasCase&&r.code=="moved"&&r.c.holder=="bob");
@@ -105,7 +105,8 @@ static void bodies(){
     q.op=Op::Deliver;q.fromWhere="porter";q.fromHolder="me";CHECK(body(q)==R"({"op":"deliver","id":"c1","from":{"where":"porter","holder":"me"}})");
     q.op=Op::Gone;CHECK(field(body(q),"op")=="gone");
     q=Request{};q.op=Op::Make;q.ref=9;q.hash=Crate;q.life[0]=1;q.life[1]=0.5f;q.where="ground";q.at={1,2,3};q.yaw=0.5;q.area=226;
-    CHECK(body(q)==R"({"op":"make","ref":9,"hash":77,"life":[1,0.5],"where":"ground","x":1,"y":2,"z":3,"area":226,"yaw":0.5})");
+    CHECK(body(q)==R"({"op":"make","ref":9,"hash":77,"life":[1,0.5],"amount":0,"where":"ground","x":1,"y":2,"z":3,"area":226,"yaw":0.5})");
+    q.amount=125.5f;CHECK(json::parse(body(q)).get("amount").real()==125.5);
     q.mission=5;q.item=6;CHECK(field(body(q),"mission")=="5"&&field(body(q),"item")=="6");
     q=Request{};q.op=Op::Put;q.id="c1";q.fromWhere="porter";q.fromHolder="me";q.where="vehicle";q.carrier="y3";q.at={1,2,3};q.area=226;
     auto d=json::parse(body(q));CHECK(d.get("op").string()=="put"&&d.get("where").string()=="vehicle"&&d.get("carrier").string()=="y3"&&d.get("x").real()==1);
@@ -115,7 +116,7 @@ static void bodies(){
     d=json::parse(body(q));CHECK(d.get("to").string()=="bob"&&d.get("dest").string()=="porter");
     q.dest="vehicle";CHECK(field(body(q),"dest")=="vehicle");
     q=Request{};q.op=Op::Life;LifeOf l;l.id="c1";l.life[0]=0.5f;l.life[1]=0.25f;q.lives.push_back(l);
-    CHECK(body(q)==R"({"op":"life","cases":[{"id":"c1","life":[0.5,0.25]}]})");
+    CHECK(body(q)==R"({"op":"life","cases":[{"id":"c1","life":[0.5,0.25],"amount":0}]})");
     q=Request{};q.op=Op::Hello;Held h;h.hash=Crate;h.life[0]=1;h.life[1]=0;q.held.push_back(h);
     CHECK(body(q)==R"({"op":"hello","held":[{"hash":77,"life":[1,0]}]})");
 }
@@ -444,8 +445,42 @@ static void giving(){
     g.core.reply(q->tag,200,okOf(cj("c1","porter","bob",0,0,0,Crate,"",3)),g.now);
     auto o=g.tick();CHECK(has(o,Action::Delete)&&g.count(Crate)==0);   // now bob's: this copy goes
 }
+static void amounts(){
+    auto show=[](const char* where,const char* holder,float amount){return cj("c1",where,holder,5,0,0,Crate,"",1,0,amount);};
+    auto r=parseReply(200,okOf(show("ground","",125.5f)));CHECK(r.ok&&r.c.amount==125.5f);
+    auto h=parseHello(200,R"({"format":1,"answers":[{"i":0,"do":"keep","case":)"+show("porter","me",125.5f)+"}]}");
+    CHECK(h.ok&&h.answers.size()==1&&h.answers[0].c.amount==125.5f);
+    for(const auto* amount:{"-1","1000001","null","true","\"5\"","[]","1e309"}){
+        auto v=json::parse(show("ground","",0));v.erase("amount"); // reject malformed quantities in replies and feeds
+        std::string c=v.dump();c.insert(c.size()-1,std::string(",\"amount\":")+amount);
+        CHECK(!parseReply(200,okOf(c)).hasCase&&parseFeed(feedOf({c})).cases.empty());}
+    // A new case sends the record's current amount, including a later change while settling.
+    Game made("me");boot(made);auto slot=made.add(Crate,7,1,5,0,0);made.rec(slot)->amount=150;
+    CHECK(made.collect(500).empty());made.rec(slot)->amount=125.5f;
+    auto reqs=made.collect(1500);auto q=find(reqs,Op::Make);
+    CHECK(q&&q->amount==125.5f&&json::parse(body(*q)).get("amount").real()==125.5);
+    // Both creation paths, including a failed add falling back to ground, carry the ledger amount.
+    Game groundCase("me");boot(groundCase);groundCase.core.feed(200,feedOf({show("ground","",125.5f)}),groundCase.now);
+    auto out=groundCase.tick();auto a=act(out.actions,Action::Create);CHECK(a&&a->amount==125.5f);
+    Game carried("me");boot(carried);carried.core.feed(200,feedOf({show("porter","me",125.5f)}),carried.now);
+    out=carried.tick();a=act(out.actions,Action::AddToPorter);CHECK(a&&a->amount==125.5f);carried.tick();
+    CHECK(carried.collect(6000).empty());
+    Game full("me");boot(full);full.refuseAdd=true;full.core.feed(200,feedOf({show("porter","me",125.5f)}),full.now);full.tick();
+    full.core.addFailed("c1",full.now);out=full.tick();a=act(out.actions,Action::Create);CHECK(a&&a->atFeet&&a->amount==125.5f);
+    // Partly used materials: unchanged life, new amount; condition and amount share the five-second limit.
+    auto record=carried.hashed(Crate,2);CHECK(record);record->amount=100.25f;
+    reqs=carried.collect(200);q=find(reqs,Op::Life);
+    CHECK(q&&q->lives.size()==1&&q->lives[0].amount==100.25f&&q->lives[0].life[0]==1&&
+          json::parse(body(*q)).get("cases").items()[0].get("amount").real()==100.25);
+    record->amount=75;record->life[0]=0.8f;CHECK(carried.collect(3000).empty());
+    reqs=carried.collect(2500);q=find(reqs,Op::Life);CHECK(q&&q->lives[0].amount==75&&q->lives[0].life[0]==0.8f);
+    CHECK(carried.collect(5500).empty()); // unchanged amount is not reported again
+    record->amount=0;reqs=carried.collect(200);q=find(reqs,Op::Life);CHECK(q&&q->lives[0].amount==0);
+    auto groundRecord=groundCase.hashed(Crate,1);CHECK(groundRecord);groundRecord->amount=50;
+    CHECK(!find(groundCase.collect(6000),Op::Life)); // only the holder reports amount
+}
 int main(){
-    answers();bodies();
+    answers();bodies();amounts();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();
     if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}

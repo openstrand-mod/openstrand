@@ -56,6 +56,7 @@ Two consequences:
 | `id` | `c` + base-36 counter, never reused in a world |
 | `hash`, `item` | The item hash (record `+c8`) and the item's own hash (`+34` of its list item; differs for order cargo) |
 | `life` | The two condition values (record `+30`, `+34`), as last reported by its holder |
+| `amount` | Saved amount (record `+100`, float); finite, `0..1000000`; 0 means the item's default |
 | `owner` | The account the case belongs to: whoever brought it into the ledger, or the account it was given to |
 | `where` | `ground`, `porter`, `vehicle`, `cart`, `locker`, `delivered`, `lost`, `gone` |
 | `holder` | For `porter`: the account carrying it. For `vehicle`/`cart`: the carrier's owner. Else empty. |
@@ -86,7 +87,7 @@ converges.
 | `deliver` | `porter` me | `delivered` | the holder; credits per [What becomes of](#what-becomes-of-todays-features) |
 | `lose` | `porter` me | `lost` at a place | the holder's game (death, voidout, the game's own lost cargo) |
 | `gone` | `porter` me, `ground` | `gone` | the holder; for `ground`, the game that saw it destroyed near its porter (timefall, a river), reported by two games or by the case's owner |
-| `life` | `porter` me | same, new `life` | the holder (batched, at most every 5 s a case) |
+| `life` | `porter` me | same, new `life` and optional `amount` | the holder (batched, at most every 5 s a case) |
 
 `give` has no offer state. The giver's game sends `give` only after the taker's game said it wants the case (a relay
 signal, as the H prompt does today). The taker's game then has the case in the ledger and must make it; if it cannot
@@ -116,7 +117,7 @@ view. Game-free core: `mod/caseledger.h`; the game calls stay in the existing `n
 
 | Ledger says | This game shows | The mod does |
 |---|---|---|
-| `ground` here | nothing | `CreateBaggage(hash, place)`, then life if it can be written (H3) |
+| `ground` here | nothing | `CreateBaggage(hash, place)`, then amount at `+100` (H8) and life if it can be written (H3) |
 | `ground` here | a record elsewhere | moves it when the difference is over 1 m and nobody holds it |
 | `porter` me | nothing | `CreateAndAddBaggageToPlayer`, else `CreateBaggage` at his feet and `take` again |
 | `porter`/`vehicle` other | a world or carried record | deletes it (the other's cargo is drawn by `carry_visual`, not by records) |
@@ -162,8 +163,11 @@ Requires `X-Coop-Token` and the rule `cargo`, like `/coop/cargo`. JSON as the ot
 - `POST` `{"op":OP,"id":ID,"from":{"where":W,"holder":A},...}`. Answers `200` `{"format":1,"case":CASE}` with the
   case after the operation, or `409` `{"format":1,"code":"moved","case":CASE}`, `403` (`cargo` off, too far, not
   yours), `404` (no such case), `429` (caps). `make` takes `ref` (caller's number, idempotent) and the fields of the
-  case; `give` takes `to` (account) and `dest` (`porter`, `vehicle`, `cart`); `put` takes `where`, the place and, for
-  a vehicle, `carrier`. `life` takes a list (`{"op":"life","cases":[{"id","life":[a,b]}]}`).
+  case, including optional `amount` (default 0 = the item's default); `give` takes `to` (account) and `dest`
+  (`porter`, `vehicle`, `cart`); `put` takes `where`, the place and, for a vehicle, `carrier`.
+  `life` takes a list (`{"op":"life","cases":[{"id":"c1","life":[a,b],"amount":N}]}`). Amount is optional;
+  omission keeps the stored amount. Condition and amount share the five-second limit, including amount changes
+  when materials are partly used. Older saved cases without `amount` load as 0.
 - `POST` `{"op":"hello","held":[{"id"|"tag","hash","life"}]}` -> `{"format":1,"answers":[{"i":N,"do":"keep"|"remove"|"adopt","case":CASE}]}`.
 - `GET` `.../coop/cases?since=V&area=N&x=X&z=Z&r=R` -> `{"format":1,"on","version","full","more","wait_ms","cases":[...],"removed":[...]}`:
   the cases changed since `V` within `R` metres (default 1500, at most 3000) of the point in that area, plus every case

@@ -22,7 +22,7 @@ namespace mod::caseledger {
 // ---- the ledger's answers ------------------------------------------------------------------------------------------
 struct Case {
     std::string id, where, holder, carrier, owner, lease;   // where: ground, porter, vehicle, cart, locker, delivered, lost, gone
-    uint32_t hash=0, item=0; float life[2]{};
+    uint32_t hash=0, item=0; float life[2]{}, amount=0;
     std::array<double,3> at{}; double yaw=0; int64_t area=0; uint64_t mission=0;
     int64_t until=0, changed=0;
 };
@@ -41,13 +41,13 @@ HelloReply parseHello(int status,const std::string& body);
 // ---- the requests ---------------------------------------------------------------------------------------------------
 enum class Op { Hello, Make, Reserve, Release, Take, Put, Give, Deliver, Lose, Gone, Life };
 struct Held { uint32_t hash=0; float life[2]{}; std::string tag; };
-struct LifeOf { std::string id; float life[2]{}; };
+struct LifeOf { std::string id; float life[2]{}, amount=0; };
 // One message to the server. `tag` is the core's number for it: the answer comes back with it (Core::reply).
 struct Request {
     uint64_t tag=0; Op op=Op::Take; std::string id;
     std::string fromWhere, fromHolder;                  // what the caller believes the case's state is (the `from` check)
     uint64_t ref=0;                                     // make: the caller's number, idempotent
-    uint32_t hash=0, item=0; float life[2]{}; uint64_t mission=0;
+    uint32_t hash=0, item=0; float life[2]{}, amount=0; uint64_t mission=0;
     std::string where;                                  // make, put: the state it goes to (ground, porter, vehicle, cart)
     std::array<double,3> at{}; double yaw=0; int64_t area=0; std::string carrier;
     std::string to, dest;                               // give
@@ -66,7 +66,8 @@ struct Action {
                 SetLife,       // write the case's condition into the record `index` (only when Config.setLife)
                 Veto } kind=Create;   // `on`: make the record `index` not take-able (true) or take-able again (false)
     std::string id; uint32_t hash=0, item=0; std::array<double,3> at{}; double yaw=0; int64_t area=0;
-    uint32_t index=0; uint64_t slot=0; float life[2]{}; bool on=false, atFeet=false;
+    uint32_t index=0; uint64_t slot=0; float life[2]{}, amount=0; bool on=false, atFeet=false;
+    // Create/AddToPorter: write amount to record +100 after creation; 0 keeps the item's default.
 };
 struct Output { std::vector<Request> requests; std::vector<Action> actions; std::vector<std::string> notices; };
 
@@ -119,7 +120,7 @@ public:
 private:
     struct Local {
         uint32_t index=0, hash=0, item=0; uint8_t where=0, kind=0; std::array<double,3> position{}, carriedAt{}, stagedPorter{};
-        uint64_t mission=0; float life[2]{};
+        uint64_t mission=0; float life[2]{}, amount=0;
         std::string id;                                  // the case it is ("" when none)
         bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false, lost=false;
         double stagedPath=0; uint64_t stillSince=0, heldAt=0, downAt=0, deadAt=0, retryAt=0, makeRef=0;

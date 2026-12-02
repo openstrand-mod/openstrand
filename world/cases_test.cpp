@@ -2,6 +2,7 @@
 #include "front.h"
 #include "api.h"
 #include <cstdio>
+#include <limits>
 using namespace world;
 using json::Value;
 static unsigned failures=0;
@@ -142,6 +143,49 @@ static void feedAndSave(){
     move=l.step(vehicle,"take");CHECK(l.say("ann",move).status==200);move=l.step(vehicle,"put");move.set("where","cart");move.set("carrier","cart1");move.set("x",0);move.set("y",0);move.set("z",0);move.set("area",1);CHECK(l.say("ann",move).status==200);
     CHECK(!has(l.feed("ann",0,2,9000,9000,1).get("cases"),vehicle));
 }
+static void amounts(){
+    Lab l;l.places.clear();
+    auto d=makeBody(1,"porter");d.set("amount",125.5);
+    auto made=l.say("ann",d);const auto id=made.body.get("case").get("id").string();
+    CHECK(made.status==200&&l.s.find(id)->amount==125.5&&made.body.get("case").get("amount").real()==125.5);
+    d.set("amount",1);CHECK(l.say("ann",d).body.get("case").get("amount").real()==125.5); // idempotent
+    auto other=l.make("ann",2,"porter"),ground=l.make("ann",3);
+    CHECK(l.s.find(other)->amount==0&&cases::Store::entry(*l.s.find(other)).get("amount").real(-1)==0);
+    d=makeBody(4);d.set("amount",1000000);CHECK(l.say("ann",d).status==200&&l.s.find("c4")->amount==1e6);
+    d=makeBody(5);d.set("amount",0);CHECK(l.say("ann",d).status==200&&l.s.find("c5")->amount==0);
+    auto report=[&](double amount,double condition=12.5){auto v=parse(R"({"op":"life","cases":[]})");auto e=Value::object();e.set("id",id);
+        auto life=Value::array();life.push(condition);life.push(77);e.set("life",life);e.set("amount",amount);auto list=Value::array();list.push(e);v.set("cases",list);return v;};
+    auto update=report(100.25);
+    CHECK(l.say("bob",update).status==403&&l.s.find(id)->amount==125.5);
+    auto answer=l.say("ann",update);CHECK(answer.status==200&&l.s.find(id)->amount==100.25&&answer.body.get("cases").items()[0].get("amount").real()==100.25);
+    auto version=l.s.version();l.now+=4;
+    CHECK(l.say("ann",report(75,9)).status==200&&l.s.version()==version&&l.s.find(id)->amount==100.25&&l.s.find(id)->life[0]==12.5);
+    ++l.now;CHECK(l.say("ann",report(75,9)).status==200&&l.s.find(id)->amount==75&&l.s.find(id)->life[0]==9);
+    CHECK(l.feed("ann",version).get("cases").items()[0].get("amount").real()==75);
+    l.now+=5;update=report(0,9);CHECK(l.say("ann",update).status==200&&l.s.find(id)->amount==0);
+    l.now+=5;update=report(25.5,8);
+    CHECK(l.say("ann",update).status==200);l.now+=5;
+    // A condition-only report preserves the amount.
+    auto e=update.get("cases").items()[0];e.erase("amount");e.set("life",parse("[7,77]"));auto list=Value::array();list.push(e);update.set("cases",list);
+    CHECK(l.say("ann",update).status==200&&l.s.find(id)->amount==25.5&&l.s.find(id)->life[0]==7);
+    // Invalid amounts never create a case, change a batch partially, or replace a loaded store.
+    std::vector<Value> invalid{parse("-0.5"),parse("1000000.1"),parse("null"),parse("true"),parse("\"12\""),parse("[]"),
+        Value(std::numeric_limits<double>::infinity()),Value(std::numeric_limits<double>::quiet_NaN())};
+    for(const auto& bad:invalid){
+        d=makeBody(6);d.set("amount",bad);auto before=l.s.save().dump();CHECK(l.say("ann",d).status==400&&l.s.save().dump()==before);
+        update=report(2);e=update.get("cases").items()[0];e.set("id",other);e.set("amount",bad);list=update.get("cases");list.push(e);update.set("cases",list);
+        l.now+=5;before=l.s.save().dump();CHECK(l.say("ann",update).status==400&&l.s.save().dump()==before);
+        auto file=l.s.save();auto records=Value::array();for(auto record:file.get("records").items()){record.set("amount",bad);records.push(record);}file.set("records",records);
+        bool threw=false;try{l.s.load(file);}catch(const std::exception&){threw=true;}CHECK(threw&&l.s.save().dump()==before);
+    }
+    update=report(10);e=update.get("cases").items()[0];e.set("id",ground);list=Value::array();list.push(e);update.set("cases",list);
+    CHECK(l.say("ann",update).status==403&&l.s.find(ground)->amount==0);
+    cases::Store back;auto saved=json::parse(l.s.save().dump());
+    CHECK(saved.get("records").items()[0].get("amount").real(-1)==25.5);
+    back.load(saved);CHECK(back.find(id)->amount==25.5&&back.find("c4")->amount==1e6);
+    auto records=Value::array();for(auto record:saved.get("records").items()){record.erase("amount");records.push(record);}saved.set("records",records);
+    back.load(saved);CHECK(back.find(id)->amount==0&&back.find("c4")->amount==0); // older files
+}
 static std::string base36(size_t n){std::string s;do{s="0123456789abcdefghijklmnopqrstuvwxyz"[n%36]+s;n/=36;}while(n);return "c"+s;}
 static void caps(){
     Lab l;l.absent=0;for(int i=0;i<200;++i)l.make("ann",i);CHECK(l.say("ann",makeBody(200)).status==429);CHECK(l.say("ann",makeBody(0)).status==200);
@@ -177,4 +221,4 @@ static void http(){
     auto k=keyed.casesSay(keyToken,makeBody().dump(),1000);CHECK(k.status==200);take.set("id",json::parse(k.body).get("case").get("id").string());
     keyed.noteTravel(identity::relayId(keys.pub),1,{0,0,0},0,1000,1000);CHECK(keyed.casesSay(keyToken,take.dump(),1000).status==200);
 }
-int main(){moves();refusals();leases();release();absence();feedAndSave();caps();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){moves();refusals();leases();release();absence();feedAndSave();amounts();caps();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

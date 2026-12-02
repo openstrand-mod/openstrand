@@ -632,8 +632,9 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   A stale `from` returns `409 {"format":1,"code":"moved","case":CASE}` with the real case. Other refusals are
   `400` malformed input, `403` wrong holder, lease or proximity, `404` unknown or pruned case, and `429` caps.
 - `make` takes `ref` (a nonnegative integer or a string of at most 64 bytes), `hash`, `item`, `life:[a,b]`,
-  `where` (`ground` or `porter`), `x`, `y`, `z`, `area`, optional `yaw` (default 0), and optional `mission`
-  (default 0). The server sets `owner` and a porter's `holder` to the caller's player account id.
+  `where` (`ground` or `porter`), `x`, `y`, `z`, `area`, optional `yaw` (default 0), optional `mission`
+  (default 0), and optional `amount` (default 0 = the item's default). Amount must be finite and within `0..1000000`.
+  The server sets `owner` and a porter's `holder` to the caller's player account id.
   Repeating the same caller and `ref` returns that case's current state; after pruning it returns `404`.
   The server retains the reference and counter so retries cannot recreate a retired case.
 - `reserve` accepts ground, vehicle or cart cases within 10 m in the same area. A free case or the caller's existing
@@ -652,9 +653,11 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   supplied through `World::noteTravel`. A missing place refuses proximity operations.
 - `release` drops the caller's own lease on the case (`200` with the case, also when he holds none); another
   player's lease is never touched. It takes no `from`.
-- `POST {"op":"life","cases":[{"id":ID,"life":[a,b]},...]}` validates the entire batch before changing it.
-  Only `porter` caller cases qualify, at most 200 per batch. Each case changes condition at most once per 5 s;
-  faster reports return its existing condition. The response is `{"format":1,"cases":[CASE,...]}`.
+- `POST {"op":"life","cases":[{"id":ID,"life":[a,b],"amount":N},...]}` validates the entire batch before changing it.
+  Only `porter` caller cases qualify, at most 200 per batch. Optional `amount` has the same bounds as `make`;
+  omission preserves its current value. Condition and amount change together at most once per 5 s per case;
+  an amount change alone also uses that limit. Faster reports return the existing values.
+  The response is `{"format":1,"cases":[CASE,...]}`.
 - `POST {"op":"hello","held":[{"id":ID,"hash":H,"life":[a,b]},...]}` returns
   `{"format":1,"answers":[{"i":N,"do":"keep|remove|adopt","case":CASE},...]}` (at most 200).
   `tag` may replace `id`; both are optional. An item without either is matched to a case of the same `hash` that the
@@ -669,7 +672,7 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   `more` is true. A delta also removes cases that changed outside the reader's area/radius and pruned ids.
   Poll after `wait_ms`: 500 during the caller's lease or for 10 s after a give involving the caller, otherwise 3000.
 
-Each case has `id` (`c` plus a base-36 counter, never reused), `hash`, `item`, `life:[a,b]`, `owner`, `where`,
+Each case has `id` (`c` plus a base-36 counter, never reused), `hash`, `item`, `life:[a,b]`, `amount`, `owner`, `where`,
 `holder`, `carrier`, `x`, `y`, `z`, `yaw`, `area`, `mission`, `dropped`, `lease`, `until`, `made`, `changed`, and `stamp`.
 `holder` and `carrier` are empty when not applicable. Times are server seconds. States are `ground`, `porter`,
 `vehicle`, `cart`, `locker`, `delivered`, `lost`, and `gone`; locker movement is reserved for a later phase.
@@ -679,7 +682,8 @@ account's cap. `gone` and `delivered` records remain for 600 s, then are pruned.
 `case_absent_seconds` defaults to 600 s (0 keeps carried cases forever). On timeout, a porter's cases become ground
 at his last recorded place, with ownership preserved and `dropped` set; anyone may take them. Hello before expiry
 keeps them; hello after expiry keeps those nobody took (they go back to his porter) and removes the others. Stored under `cases` in `world.json`, including idempotency references and feed removals.
-Leases are cleared on restart. Older world files without `cases` load an empty ledger.
+Leases are cleared on restart. Older world files without `cases` load an empty ledger; saved cases without `amount`
+load with amount 0 (the item's default).
 
 ### Chat, map, pins, travel, board, colours and statistics
 

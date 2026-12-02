@@ -17,6 +17,10 @@ bool readCase(const json::Value& v,Case& c){
     c.holder=v.get("holder").string();c.carrier=v.get("carrier").string();c.owner=v.get("owner").string();c.lease=v.get("lease").string();
     c.hash=uint32_t(uint64_t(v.get("hash").integer()));c.item=uint32_t(uint64_t(v.get("item").integer()));
     auto& life=v.get("life").items();if(life.size()>=2){c.life[0]=float(life[0].real());c.life[1]=float(life[1].real());}
+    if(v.has("amount")){
+        const auto& amount=v.get("amount");double n=amount.real();
+        if((!amount.isInt()&&amount.kind()!=json::Value::Real)||!std::isfinite(n)||n<0||n>1e6)return false;
+        c.amount=float(n);}
     c.at={v.get("x").real(),v.get("y").real(),v.get("z").real()};if(!finite(c.at))return false;
     c.yaw=v.get("yaw").real();c.area=v.get("area").integer();c.mission=uint64_t(v.get("mission").integer());
     c.until=v.get("until").integer();c.changed=v.get("changed").integer();
@@ -77,7 +81,7 @@ std::string body(const Request& q){
         v.set("held",held);return v.dump();}
     if(q.op==Op::Life){
         json::Value cs=json::Value::array();
-        for(auto& l:q.lives){json::Value o=json::Value::object();o.set("id",l.id);o.set("life",lifeArray(l.life));cs.push(o);}
+        for(auto& l:q.lives){json::Value o=json::Value::object();o.set("id",l.id);o.set("life",lifeArray(l.life));o.set("amount",double(l.amount));cs.push(o);}
         v.set("cases",cs);return v.dump();}
     if(!q.id.empty())v.set("id",q.id);
     if(!q.fromWhere.empty()){json::Value f=json::Value::object();f.set("where",q.fromWhere);f.set("holder",q.fromHolder);v.set("from",f);}
@@ -85,6 +89,9 @@ std::string body(const Request& q){
     switch(q.op){
     case Op::Make:
         v.set("ref",q.ref);v.set("hash",int64_t(q.hash));if(q.item)v.set("item",int64_t(q.item));v.set("life",lifeArray(q.life));
+#ifndef MUTANT_CASELEDGER_AMOUNT_DROPPED
+        v.set("amount",double(q.amount));
+#endif
         v.set("where",q.where);place();v.set("yaw",q.yaw);if(q.mission)v.set("mission",q.mission);break;
     case Op::Put:
         v.set("where",q.where);place();v.set("yaw",q.yaw);if(!q.carrier.empty())v.set("carrier",q.carrier);break;
@@ -229,6 +236,7 @@ void Core::addFailed(const std::string& id,uint64_t now){
     now_=now;auto e=cases_.find(id);if(e==cases_.end())return;
     Entry& en=e->second;
     Action a;a.kind=Action::Create;a.atFeet=true;a.id=id;a.hash=en.c.hash;a.item=en.c.item;a.at=porter_;a.area=area_;a.life[0]=en.c.life[0];a.life[1]=en.c.life[1];
+    a.amount=en.c.amount;
     out_.actions.push_back(a);
     expects_.push_back({id,en.c.hash,false,porter_,now});en.createdAt=now;
     Request q=base(Op::Put,en);q.where="ground";q.at=porter_;q.area=area_;
@@ -308,6 +316,7 @@ void Core::convergeLocal(uint64_t slot,Local& l){
         if(!(settled&&ours&&letGo&&!carryFrame))return;
         if(!l.makeRef)l.makeRef=nextRef_++;
         Request q;q.op=Op::Make;q.ref=l.makeRef;q.hash=l.hash;q.item=l.item;q.life[0]=l.life[0];q.life[1]=l.life[1];q.where="ground";
+        q.amount=l.amount;
         q.at=l.position;q.area=area_;
         Pending p;p.slot=slot;send(q,p);l.announced=true;return;}
     auto e=cases_.find(l.id);
@@ -386,11 +395,13 @@ void Core::convergeCases(){
             creates.push_back({d,id});}
         else if(c.where=="porter"&&c.holder==me_){
             Action a;a.kind=Action::AddToPorter;a.id=id;a.hash=c.hash;a.item=c.item;a.life[0]=c.life[0];a.life[1]=c.life[1];
+            a.amount=c.amount;
             out_.actions.push_back(a);expects_.push_back({id,c.hash,true,{},now_});en.createdAt=now_;}}
     std::sort(creates.begin(),creates.end());
     for(size_t i=0;i<creates.size()&&i<cfg_.makesPerTick;++i){
         Entry& en=cases_[creates[i].second];const Case& c=en.c;
         Action a;a.kind=Action::Create;a.id=c.id;a.hash=c.hash;a.item=c.item;a.at=c.at;a.yaw=c.yaw;a.area=c.area;a.life[0]=c.life[0];a.life[1]=c.life[1];
+        a.amount=c.amount;
         out_.actions.push_back(a);expects_.push_back({c.id,c.hash,false,c.at,now_});en.createdAt=now_;}
 }
 
@@ -400,10 +411,10 @@ void Core::lifeBatch(){
         if(l.dead||l.id.empty()||l.where!=OnPorter)continue;
         auto e=cases_.find(l.id);if(e==cases_.end())continue;Entry& en=e->second;
         if(en.c.where!="porter"||en.c.holder!=me_)continue;
-        if(std::fabs(l.life[0]-en.c.life[0])<=cfg_.lifeDelta&&std::fabs(l.life[1]-en.c.life[1])<=cfg_.lifeDelta)continue;
+        if(std::fabs(l.life[0]-en.c.life[0])<=cfg_.lifeDelta&&std::fabs(l.life[1]-en.c.life[1])<=cfg_.lifeDelta&&l.amount==en.c.amount)continue;
         if(en.lifeAt&&now_-en.lifeAt<cfg_.lifeEveryMs)continue;
-        LifeOf lo;lo.id=en.c.id;lo.life[0]=l.life[0];lo.life[1]=l.life[1];q.lives.push_back(lo);
-        en.lifeAt=now_;en.c.life[0]=l.life[0];en.c.life[1]=l.life[1];}
+        LifeOf lo;lo.id=en.c.id;lo.life[0]=l.life[0];lo.life[1]=l.life[1];lo.amount=l.amount;q.lives.push_back(lo);
+        en.lifeAt=now_;en.c.life[0]=l.life[0];en.c.life[1]=l.life[1];en.c.amount=l.amount;}
     if(!q.lives.empty())send(q,Pending{});
 }
 
@@ -435,13 +446,13 @@ Output Core::tick(const Tick& in){
         if(it!=locals_.end()&&it->second.hash!=r.hash){vanished(it->first,it->second);locals_.erase(it);it=locals_.end();}
         if(it==locals_.end()){
             Local l;l.index=r.index;l.hash=r.hash;l.where=loc;l.kind=cargo::kind(r);l.position=r.position;l.mission=r.mission;l.item=r.item;
-            l.life[0]=r.life[0];l.life[1]=r.life[1];l.fresh=!start;l.stillSince=now_;
+            l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;l.fresh=!start;l.stillSince=now_;
             if(loc==OnPorter){l.heldAt=now_;l.carriedAt=r.position;l.stagedPorter=porter_;}
             auto& ref=locals_.emplace(r.slot,l).first->second;
             claimExpect(r.slot,ref,r);
             continue;}
         Local& l=it->second;uint8_t was=l.where;
-        l.index=r.index;l.where=loc;l.kind=cargo::kind(r);l.mission=r.mission;l.item=r.item;l.life[0]=r.life[0];l.life[1]=r.life[1];
+        l.index=r.index;l.where=loc;l.kind=cargo::kind(r);l.mission=r.mission;l.item=r.item;l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;
         if(dist(l.position,r.position)>cfg_.still){l.position=r.position;l.stillSince=now_;}
         if(loc==OnPorter){
             l.heldAt=now_;
