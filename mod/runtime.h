@@ -117,6 +117,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "ziplines_fixture.h"
 #endif
 #include "groupcargo.h"
+#include "casecourier.h"
 #include "handover.h"
 #include "parked.h"
 #include "vehicleload.h"
@@ -1712,6 +1713,29 @@ struct Runtime final:ds::Transport {
     mod::cargo::Sync groupSync;std::unique_ptr<mod::groupcargo::Plan> groupPlan;std::unique_ptr<mod::groupcargo::Courier> courier;
     uint64_t groupReadAt=0,groupFullAt=0,groupMade=0,groupRemoved=0,groupPlaced=0,groupTook=0;unsigned groupLimit=mod::cargo::FirstRecords;
     void tickGroupCargo(uint64_t now);
+    // --- The case ledger (caseledger.h, casecourier.h; docs/design/case-ledger.md): with case_ledger, in place of group_cargo's
+    // set-down sharing. Every 250 ms the records are read and handed to the core with the porter's place (wire axes: the core
+    // and the server share them, the records' game axes are swapped on the way in and out); its requests go to `…/coop/cases`
+    // through the courier, its actions are done with the game's cargo calls (or the fake world's). The tickGroupCargo of the same
+    // porter does not run.
+    std::unique_ptr<mod::caseledger::Core> caseCore;std::unique_ptr<mod::caseledger::Courier> caseCourier;
+    uint64_t caseReadAt=0,caseFullAt=0;unsigned caseLimit=mod::cargo::FirstRecords;bool caseUnavailableNoted=false,caseFeedNoted=false;
+    std::string caseAccount;   // this porter's account on the server, learned from an answer (a make's owner, a hello's kept case)
+    struct CaseSent {mod::caseledger::Op op=mod::caseledger::Op::Take;std::string id;};
+    std::map<uint64_t,CaseSent> caseSent;                              // request tag -> what it was, for the log
+    struct CaseGive {std::string id;uint32_t hash=0;uint64_t at=0;};
+    std::vector<CaseGive> caseGives;                                   // AddToPorter done, the record not seen yet (8 s, then addFailed)
+    std::map<std::string,uint64_t> caseLogAt;                          // log throttle by line kind
+    struct CaseCounts {uint64_t sent=0,fed=0,created=0,added=0,deleted=0,unapplied=0,notices=0,failed=0;} caseCount;
+    std::function<std::vector<mod::cargo::Record>(bool)> caseRecords;
+    std::function<void(uint32_t,const std::array<double,3>&)> caseMake;     // CreateBaggage(hash, game axes)
+    std::function<void(uint32_t)> caseAdd,caseRemove;                       // CreateAndAddBaggageToPlayer(hash); DeleteBaggage(index)
+    void tickCaseLedger(uint64_t now);
+    bool caseLog(const std::string& kind,uint64_t now,uint64_t everyMs);
+#ifdef MOD_FAKE_NETWORK
+    std::vector<mod::cargo::Record> fakeLedger;uint32_t fakeLedgerNext=3000;uint64_t fakeLedgerSlot=0x5000;   // the fake porter's load and the world's cargo near him
+    int fakeLedgerCommand(const std::string& text);                       // mod_test_cases
+#endif
     // --- Cargo handed to another player in group play (handover.h): with group_handover. The key (H) takes an offer
     // shown here, else takes back this porter's open offer, else offers the cargo he holds to the nearest other player
     // shown within 4 m. The server decides each step (`…/coop/handover`); the game's own calls take the item out of the

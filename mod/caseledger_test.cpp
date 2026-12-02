@@ -89,6 +89,7 @@ static void answers(){
     if(f.cases.size()==2){auto& c=f.cases[0];
         CHECK(c.id=="cA"&&c.hash==0xffffffffu&&c.item==5&&c.where=="ground"&&c.at[0]==1.5&&c.at[1]==-2&&c.yaw==0.5&&c.area==226&&c.life[1]==0.25f&&
               c.lease=="bob"&&c.until==99&&c.changed==4&&c.mission==12&&c.amount==125.5f&&f.cases[1].holder=="amy"&&f.cases[1].amount==0);}
+    {auto n=parseFeed(R"({"format":1,"version":42,"full":false,"on":true,"more":false,"wait_ms":500,"cases":[],"removed":[]})");CHECK(n.read&&n.version=="42"&&n.waitMs==500);}   // the server's version is a number
     CHECK(!parseFeed("{").read&&!parseFeed(R"({"format":2,"version":"x"})").read&&!parseFeed(R"({"format":1,"version":"x","on":false})").on);
     auto r=parseReply(200,okOf(cj("c1","porter","me",0,0,0)));CHECK(r.ok&&r.hasCase&&r.c.id=="c1"&&r.c.holder=="me");
     r=parseReply(409,movedOf(cj("c1","porter","bob",0,0,0)));CHECK(!r.ok&&r.hasCase&&r.code=="moved"&&r.c.holder=="bob");
@@ -105,7 +106,7 @@ static void bodies(){
     q.op=Op::Deliver;q.fromWhere="porter";q.fromHolder="me";CHECK(body(q)==R"({"op":"deliver","id":"c1","from":{"where":"porter","holder":"me"}})");
     q.op=Op::Gone;CHECK(field(body(q),"op")=="gone");
     q=Request{};q.op=Op::Make;q.ref=9;q.hash=Crate;q.life[0]=1;q.life[1]=0.5f;q.where="ground";q.at={1,2,3};q.yaw=0.5;q.area=226;
-    CHECK(body(q)==R"({"op":"make","ref":9,"hash":77,"life":[1,0.5],"amount":0,"where":"ground","x":1,"y":2,"z":3,"area":226,"yaw":0.5})");
+    CHECK(body(q)==R"({"op":"make","ref":9,"hash":77,"item":0,"life":[1,0.5],"amount":0,"where":"ground","x":1,"y":2,"z":3,"area":226,"yaw":0.5})");
     q.amount=125.5f;CHECK(json::parse(body(q)).get("amount").real()==125.5);
     q.mission=5;q.item=6;CHECK(field(body(q),"mission")=="5"&&field(body(q),"item")=="6");
     q=Request{};q.op=Op::Put;q.id="c1";q.fromWhere="porter";q.fromHolder="me";q.where="vehicle";q.carrier="y3";q.at={1,2,3};q.area=226;

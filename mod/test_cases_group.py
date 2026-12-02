@@ -1,0 +1,173 @@
+"""The case ledger (case_ledger), in the fake world through the real server: two copies of the real mod (fake.so, each with a
+log folder of its own) on the real openstrand-server's relay and its `/coop/cases`, with the notice tokens this test takes.
+Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mod_test_cases). Properties:
+
+  shared   a crate Ann sets down appears in Bob's game, once; Bob picks it up and Ann's copy goes (the ledger says porter Bob,
+           the records of both games, the server's feed); nothing is made twice
+  race     both pick up the same crate at once: exactly one keeps it (the ledger's holder), the other's copy is removed
+  reload   Ann carries four cases of the ledger, her game loads (every slot handle changes): the answer to hello keeps each,
+           none is made twice or reported gone, the ledger still has four cases of hers, Bob's game shows none of them
+
+  python3 test_cases_group.py WORLD                     the properties, then the mutant build (CASES_WIRE_NO_DELETE)
+  python3 test_cases_group.py WORLD LIBRARY PROPERTY    one property against another build
+"""
+import ctypes as c
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+
+from test_others_broadcast import Game, free_port, oracle as broadcast_oracle, others, run
+from test_bugmark_group import logs, verify_chain
+import test_strand_notices as strand
+from test_handover_group import Server as HandServer
+
+ROOT=Path(__file__).resolve().parent
+CRATE,CRATE2=0x1111,0x2222
+AREA=200   # every porter in the same map, as live (MAP area 200); the server's proximity needs the relay's area to match
+def oracle(ok,what):
+    if not ok:raise AssertionError('cases-group oracle: '+str(what))
+def ledger(s):return s['group_cases']
+def command(g,text):oracle(g.lib.mod_test_cases(text.encode())==1,('fake cargo command',g.name,text))
+def have(g,hash,carried=None):
+    return [r for r in ledger(g.status())['records'] if r['hash']==hash and (carried is None or r['carried']==carried)]
+def cases(server,token,area=AREA):
+    """The ledger as the server shows it to this account (a full read)."""
+    status,body=server.call('GET','/coop/cases?since=0&area=%d&x=10&z=20&r=3000'%area,headers={'X-Coop-Token':token})
+    oracle(status==200,('the ledger read',status,body));return body['cases']
+
+class World:
+    """Two games and the server, kept for one property."""
+    def __init__(self,library,world,folder,extra=None):
+        root=Path(folder);self.root=root;port,relay=free_port(),free_port(socket.SOCK_DGRAM)
+        self.before=os.environ.get('XDG_STATE_HOME');self.states={};self.games=[];self.tokens={};self.server=None
+        os.environ['XDG_STATE_HOME']=str(root/'state-world')
+        (root/'server').mkdir();self.server=HandServer(world,root/'server',port,relay)
+        for name,at,player in [('Ann',(10,20,30),1),('Bob',(12,20,30),2)]:
+            self.server.sign_in(name)
+            status,given=self.server.call('POST','/coop/notice-token',{'player':name,'relay_id':str(player)})   # the relay id: where the server finds his place
+            oracle(status==200,given);token=given['token'];self.tokens[name]=token
+            self.states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(self.states[name])
+            conf={'virtual_pad':True,'case_ledger':True,'strand_notices':True,'strand_token':token,
+                  'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,strand.PREFIX,name.lower())}
+            conf.update(extra or {})
+            self.games.append(Game(folder,library,name,at,player,0,relay,conf))
+        self.a,self.b=self.games
+        for g in self.games:
+            g.lib.mod_test_cases.argtypes=[c.c_char_p];g.lib.mod_test_cases.restype=c.c_int
+            g.lib.mod_test_set_area.argtypes=[c.c_uint];g.lib.mod_test_set_area(AREA)
+    def start(self):
+        broadcast_oracle(run(self.games,15,lambda:all(others(g.status())['bodies']==1 for g in self.games)),('the games never saw each other',[others(g.status()) for g in self.games]))
+        oracle(run(self.games,15,lambda:all(ledger(g.status())['on'] and ledger(g.status())['fed']>=1 for g in self.games)),('the ledger never read',[ledger(g.status()) for g in self.games]))
+        run(self.games,3)   # the relay's place of each reaches the server
+    def close(self):
+        if sys.exc_info()[0] and os.environ.get('CASES_DEBUG'):   # a failing run: what the games said
+            for g in self.games:print('----',g.name,'\n'+''.join(l for l in g.log().splitlines(True) if 'CASES' in l),file=sys.stderr)
+        for g in self.games:g.close()
+        if self.server:self.server.stop()
+        if self.before is None:os.environ.pop('XDG_STATE_HOME',None)
+        else:os.environ['XDG_STATE_HOME']=self.before
+    def chains(self):
+        text={}
+        for name,state in self.states.items():
+            files=logs(state,'game');oracle(len(files)==1,('one game log',name,files))
+            text[name]=files[0].read_text(encoding='utf-8');verify_chain(files[0])
+        return text
+    def set_down(self,g,hash,other):
+        """`g` carries a new crate and sets it down at his feet; it is on the ledger and in `other`'s game."""
+        command(g,'add %d carried'%hash)
+        oracle(run(self.games,10,lambda:ledger(g.status())['sent']>=1),('hello never sent',ledger(g.status())))
+        run(self.games,2)
+        command(g,'drop %d'%hash)
+        oracle(run(self.games,20,lambda:any(r['case'] for r in have(g,hash,False)) and have(other,hash,False) and all(r['case'] for r in have(other,hash,False))),
+               ('the crate never reached the other game',[ledger(x.status()) for x in self.games]))
+
+def shared(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            command(a,'add %d carried'%CRATE)
+            run(w.games,3)
+            command(a,'drop %d'%CRATE)
+            oracle(run(w.games,20,lambda:len(have(b,CRATE))==1 and have(b,CRATE)[0]['case']),('the crate never appeared in Bob\'s game',[ledger(g.status()) for g in w.games]))
+            run(w.games,3)   # anything more that would be made
+            oracle(len(have(a,CRATE))==1 and len(have(b,CRATE))==1,('one crate in each game, not two',ledger(a.status())['records'],ledger(b.status())['records']))
+            oracle(ledger(b.status())['created']==1 and ledger(a.status())['created']==0,('Bob made it once, Ann made nothing',ledger(a.status()),ledger(b.status())))
+            oracle(have(a,CRATE)[0]['case']==have(b,CRATE)[0]['case'],('the same case in both games',have(a,CRATE),have(b,CRATE)))
+            ours=cases(w.server,w.tokens['Ann']);oracle(len(ours)==1 and ours[0]['where']=='ground' and ours[0]['hash']==CRATE,('one case on the ground in the ledger',ours))
+            # Ann walks 7 m away (her lease on it is released), then Bob picks it up: the ledger says porter Bob, and Ann's copy goes.
+            a.place((17,20,30));run(w.games,4)
+            command(b,'pick %d'%CRATE)
+            oracle(run(w.games,30,lambda:not have(a,CRATE) and have(b,CRATE,True)),('Ann\'s copy stayed or Bob\'s was lost',ledger(a.status()),ledger(b.status())))
+            run(w.games,3)
+            oracle(len(have(b,CRATE,True))==1 and not have(a,CRATE) and ledger(b.status())['added']==0,('Bob carries it, Ann has none',ledger(a.status())['records'],ledger(b.status())))
+            ours=cases(w.server,w.tokens['Bob']);oracle(len(ours)==1 and ours[0]['where']=='porter' and ours[0]['holder']==ledger(b.status())['account'],('the ledger: porter Bob',ours,ledger(b.status())['account']))
+            oracle(ledger(a.status())['deleted']>=1,('Ann\'s game deleted her copy',ledger(a.status())))
+            text=w.chains()
+        finally:w.close()
+        oracle('CASES on:' in text['Ann'] and 'CASES hello answered' in text['Ann'] and 'CASES make ' in text['Ann'] and 'CASES create ' in text['Bob'] and 'CASES take ' in text['Bob'] and 'CASES delete record' in text['Ann'],('the log lines',text['Ann'][-1500:],text['Bob'][-1500:]))
+
+def race(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            w.set_down(a,CRATE2,b)
+            a.place((17,20,30));run(w.games,4)   # Ann 7 m from the crate (still within reach), Bob 2 m
+            # Both press at once (before either game ticks again).
+            command(a,'pick %d'%CRATE2);command(b,'pick %d'%CRATE2)
+            oracle(run(w.games,30,lambda:sum(len(have(g,CRATE2,True)) for g in w.games)>=1 and sum(len(have(g,CRATE2)) for g in w.games)==1),
+                   ('never down to one copy',[ledger(g.status())['records'] for g in w.games]))
+            run(w.games,5)
+            copies=[(g.name,have(g,CRATE2)) for g in w.games]
+            oracle(sum(len(x) for _,x in copies)==1 and sum(len(have(g,CRATE2,True)) for g in w.games)==1,('exactly one keeps it',copies))
+            winner=[g for g in w.games if have(g,CRATE2,True)][0];loser=[g for g in w.games if g is not winner][0]
+            ours=cases(w.server,w.tokens[winner.name]);oracle(len(ours)==1 and ours[0]['where']=='porter' and ours[0]['holder']==ledger(winner.status())['account'],('the ledger agrees with the one who kept it',ours,winner.name))
+            oracle(ledger(loser.status())['deleted']>=1 and not have(loser,CRATE2),('the loser\'s copy was removed',ledger(loser.status())))
+            text=w.chains()
+        finally:w.close()
+        oracle('CASES delete record' in text[loser.name],('the loser\'s log',text[loser.name][-1500:]))
+
+HASHES=[0x301,0x302,0x303,0x304]
+def reload(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            for h in HASHES:w.set_down(a,h,b)
+            run(w.games,2)
+            for h in HASHES:command(a,'pick %d'%h)
+            oracle(run(w.games,30,lambda:all(have(a,h,True) for h in HASHES) and not any(have(b,h) for h in HASHES)),('Ann never carries the four',ledger(a.status())['records'],ledger(b.status())['records']))
+            run(w.games,3)
+            before=ledger(a.status());ours=cases(w.server,w.tokens['Ann'])
+            oracle(len(ours)==4 and all(x['where']=='porter' and x['holder']==before['account'] for x in ours),('the ledger: four porter Ann',ours))
+            ids={x['id'] for x in ours}
+            # The game loads: every record has a new slot handle.
+            command(a,'reload')
+            oracle(run(w.games,20,lambda:ledger(a.status())['sent']>before['sent'] and ledger(a.status())['mapped']==4),('hello never kept the four',ledger(a.status())))
+            run(w.games,5)
+            after=ledger(a.status());ours=cases(w.server,w.tokens['Ann'])
+            oracle(all(len(have(a,h,True))==1 for h in HASHES) and after['added']==0 and after['created']==before['created'],('no duplicate, nothing made or added',ledger(a.status())['records'],after))
+            oracle(len(ours)==4 and {x['id'] for x in ours}==ids and all(x['where']=='porter' and x['holder']==before['account'] for x in ours),('the ledger still has the same four of Ann\'s',ours))
+            oracle(not any(have(b,h) for h in HASHES) and ledger(b.status())['created']==ledger(b.status())['created'],('Bob shows none',ledger(b.status())['records']))
+            text=w.chains()
+        finally:w.close()
+        oracle(text['Ann'].count('CASES hello answered')>=2 and 'CASES gone' not in text['Ann'],('two hellos, nothing gone',text['Ann'][-2000:]))
+
+PROPERTIES=dict(shared=shared,race=race,reload=reload)
+KILLED_BY_MUTANT=('shared','race')   # the ones that need a Delete action carried out
+if __name__=='__main__':
+    world=str(Path(sys.argv[1]).resolve())
+    if len(sys.argv)==4:
+        PROPERTIES[sys.argv[3]](Path(sys.argv[2]).resolve(),world)
+    else:
+        for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world);print('ok',name,flush=True)
+        # The mutant: the game never deletes a record the core asked to delete.
+        for prop in KILLED_BY_MUTANT:
+            r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-cases-no-delete.so'),prop],capture_output=True,text=True,timeout=300)
+            assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-cases-no-delete.so',prop,r.returncode,r.stderr[-800:])
+            print('KILLED fake-cases-no-delete.so',prop)
+        print('Case ledger in group play (fake world through openstrand-server): a crate set down appears once in the other game, a pick-up removes the other copy, two pick-ups leave one, a load keeps the carried cases without duplicates')

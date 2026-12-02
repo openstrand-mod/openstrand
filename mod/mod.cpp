@@ -277,6 +277,12 @@ MOD_API int mod_test_hand_set(const char* spec) {
             load.push_back(x);}}
     auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeHand=load;r.fakeHandSlots=slots;return 1;
 }
+// The fake porter's cargo for the case ledger (case_ledger): "add HASH ground X Y Z" (game axes), "add HASH carried", "pick HASH",
+// "drop HASH", "reload" (new slot handles, as after a load), "clear". 1 when it was done.
+MOD_API int mod_test_cases(const char* command) {
+    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!command)return 0;
+    auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);return r.fakeLedgerCommand(command);
+}
 // The camera the fake HUD projects with, for a held ping key: its place (game axes) and rotation (3 x 3, rows); a null
 // place: none.
 MOD_API int mod_test_set_camera(const double* at,const float* rows) {
@@ -687,6 +693,16 @@ unsigned mod_status(char* out,unsigned cap) {
 #ifdef MOD_FAKE_NETWORK
          o<<",\"load\":[";bool first=true;for(auto& x:r.fakeHand)if(mod::cargo::location(x)==mod::cargo::OnPorter){o<<(first?"":",")<<x.hash;first=false;}
          o<<"],\"ground\":[";first=true;for(auto& x:r.fakeHand)if(mod::cargo::location(x)==mod::cargo::InWorld){o<<(first?"":",")<<x.hash;first=false;}
+         o<<"]";
+#endif
+         o<<"}";}
+        {o<<",\"group_cases\":{\"on\":"<<(r.caseCore?"true":"false")<<",\"account\":\""<<r.caseAccount<<"\",\"mapped\":"<<(r.caseCore?r.caseCore->mapped():0)
+          <<",\"sent\":"<<r.caseCount.sent<<",\"fed\":"<<r.caseCount.fed<<",\"created\":"<<r.caseCount.created<<",\"added\":"<<r.caseCount.added
+          <<",\"deleted\":"<<r.caseCount.deleted<<",\"unapplied\":"<<r.caseCount.unapplied<<",\"notices\":"<<r.caseCount.notices<<",\"failed\":"<<r.caseCount.failed;
+#ifdef MOD_FAKE_NETWORK
+         o<<",\"records\":[";bool first=true;
+         for(auto& x:r.fakeLedger){o<<(first?"":",")<<"{\"hash\":"<<x.hash<<",\"index\":"<<x.index<<",\"slot\":"<<x.slot<<",\"carried\":"<<(mod::cargo::location(x)==mod::cargo::OnPorter?"true":"false")
+                                   <<",\"at\":["<<x.position[0]<<","<<x.position[1]<<","<<x.position[2]<<"],\"case\":\""<<(r.caseCore?r.caseCore->caseOf(x.slot):std::string())<<"\"}";first=false;}
          o<<"]";
 #endif
          o<<"}";}
