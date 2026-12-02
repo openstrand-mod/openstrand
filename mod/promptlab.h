@@ -345,6 +345,7 @@ RowPicture rowPicture(const Frame&);
 struct RowHook {std::function<std::string(RowBoard&)> install;std::function<void()> uninstall;std::string unavailable;};
 RowHook rowHook(const discovery::Sampler&);   // throws off Windows
 std::vector<std::string> rowShutdown();         // restores hooks/opacity and returns cleanup reports for the caller's log
+constexpr double RowRemindS=60;
 class RowLab {
 public:
     void bind(RowHook h){h_=std::move(h);bound_=true;}
@@ -354,7 +355,12 @@ public:
     std::vector<std::string> frame(const Frame&);
     bool active() const {return installed_;}
     RowBoard& board(){return board_;}
+    // Seconds on a steady clock; a test sets its own.
+    std::function<double()> clock;
 private:
     RowHook h_;bool bound_=false,installed_=false;uint32_t gen_=0;RowBoard board_;
+    // A row that stays refused or stopped is named again every RowRemindS, so a long log still says why it is not drawn.
+    std::string still_;double stillSince_=0,stillLast_=0;
+    double now() const;
 };
 }

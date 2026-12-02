@@ -1,4 +1,5 @@
 #include "promptlab.h"
+#include <chrono>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -1058,7 +1059,7 @@ std::vector<std::string> RowLab::run(const Command& c,const Frame& f){
         if(!f.s)return refuse("no game memory reader");
         return rowDumpLines(*f.s,f.base);}
     if(c.row==RowMode::Off){
-        RowRequest q;q.gen=++gen_;board_.publish(q);
+        RowRequest q;q.gen=++gen_;board_.publish(q);still_.clear();
         return {installed_?"PROMPT row off ok: both mod rows stop next frame (only matching tokens are removed)":"PROMPT row off ok: nothing was shown"};}
     if(c.row==RowMode::Text||c.row==RowMode::Key||c.row==RowMode::Glyph){
         RowRequest q=board_.request();if(!q.on)return refuse("turn a row on first");
@@ -1099,15 +1100,23 @@ std::vector<std::string> RowLab::run(const Command& c,const Frame& f){
     board_.publish(rowPicture(f));board_.publish(q);
     return {"PROMPT row on label="+hex(c.label)+" function="+hex(c.function)+(q.gated?" body "+std::to_string(q.body)+" range "+num(q.range)+" m, facing within "+num(RowConeDeg)+"deg":std::string(" always"))+
         " (the row shows after the game's next action update; `PROMPT row showing` or `refused` follows)"};}
+double RowLab::now() const {
+    if(clock)return clock();
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();}
 std::vector<std::string> RowLab::frame(const Frame& f){
     std::vector<std::string> out;if(!installed_)return out;
     board_.publish(rowPicture(f));
-    out=board_.reports();RowEvent e;
+    out=board_.reports();RowEvent e;const double t=now();
     while(board_.pop(e)){
         const std::string tail=" (label "+hex(e.label)+", function "+hex(e.function)+")";
-        if(e.kind==RowEvent::Showing)out.push_back("PROMPT row showing: row "+std::to_string(e.row)+tail);
-        else if(e.kind==RowEvent::Stopped)out.push_back(std::string("PROMPT row stopped: ")+e.why+tail);
-        else out.push_back(std::string("PROMPT row refused: ")+e.why+tail);}
+        if(e.kind==RowEvent::Showing){out.push_back("PROMPT row showing: row "+std::to_string(e.row)+tail);still_.clear();}
+        else{
+            out.push_back(std::string(e.kind==RowEvent::Stopped?"PROMPT row stopped: ":"PROMPT row refused: ")+e.why+tail);
+            if(board_.request().on){still_=e.why;stillSince_=stillLast_=t;}else still_.clear();}}
+#ifndef MUTANT_PROMPTLAB_ROW_REMIND
+    if(!still_.empty()&&board_.request().on&&t-stillLast_>=RowRemindS){
+        out.push_back("PROMPT row still not drawn after "+std::to_string(int(t-stillSince_))+" s: "+still_);stillLast_=t;}
+#endif
     return out;}
 
 #ifdef _WIN32

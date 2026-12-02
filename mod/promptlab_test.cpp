@@ -696,6 +696,24 @@ int main(){
         CHECK(!q.glyphOff&&!q.detail.glyphOff&&has(say("prompt row glyph 0 off"),"turn a row on first"));
         say("prompt row 9 0xf3");CHECK(has(say("prompt row glyph 1 off"),"add the details"));
     }
+    {   // A row that stays refused is named again once a minute, until it shows or is turned off.
+        RowLab lab;RowRig r;RowHook h;h.install=[](RowBoard&){return std::string();};lab.bind(h);
+        double t=1000;lab.clock=[&]{return t;};
+        Frame f;f.s=&r.s;f.base=Image;f.world=7;f.inWorld=true;
+        auto say=[&](const std::string& line){auto c=parse(line+" S1","S1");CHECK(c);return c?lab.run(*c,f):std::vector<std::string>{};};
+        say("prompt row 9 0xf3");
+        RowEvent e;e.kind=RowEvent::Refused;e.why="two free HUD rows are needed";lab.board().push(e);
+        auto out=lab.frame(f);CHECK(has(out,"refused: two free")&&!has(out,"still"));
+        t+=30;CHECK(!has(lab.frame(f),"still"));
+        t+=31;out=lab.frame(f);CHECK(has(out,"still not drawn after 61 s: two free HUD rows are needed"));
+        t+=30;CHECK(!has(lab.frame(f),"still"));
+        t+=30;CHECK(has(lab.frame(f),"after 121 s"));
+        e.kind=RowEvent::Showing;e.row=2;lab.board().push(e);lab.frame(f);
+        t+=600;CHECK(!has(lab.frame(f),"still"));
+        e.kind=RowEvent::Stopped;e.why="the game is not in play";lab.board().push(e);lab.frame(f);
+        t+=60;CHECK(has(lab.frame(f),"after 60 s: the game is not in play"));
+        say("prompt row off");t+=600;CHECK(!has(lab.frame(f),"still"));
+    }
     {   // Native image opacity: restore before refresh, mask after refresh, and never move text or replace a texture.
         constexpr uint64_t L=0x50000000,G=0x51000000,Resource=0x52000000;
         World w;auto s=w.sampler();RowGlyphs glyphs;RowRequest q;q.on=true;q.details=true;q.detail.glyphOff=true;
