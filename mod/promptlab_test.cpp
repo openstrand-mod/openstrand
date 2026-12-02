@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <limits>
 #include <vector>
 using namespace mod::promptlab;
 static int failures=0;
@@ -568,6 +569,9 @@ int main(){
         CHECK(!parse("prompt row text d800 S1","S1")&&!parse("prompt row key 0x6b S1","S1"));
         c=parse("prompt row key 72 S1","S1");CHECK(c&&c->row==RowMode::Key&&c->vk==0x48);
         c=parse("prompt row elements S1","S1");CHECK(c&&c->row==RowMode::Elements);
+        c=parse("prompt row glyph 1 off S1","S1");CHECK(c&&c->row==RowMode::Glyph&&c->rowIndex==1&&c->glyphOff);
+        c=parse("prompt row glyph 0 on S1","S1");CHECK(c&&c->rowIndex==0&&!c->glyphOff);
+        for(const char* bad:{"prompt row glyph S1","prompt row glyph 2 off S1","prompt row glyph -1 on S1","prompt row glyph 0 yes S1","prompt row glyph 1 off extra S1","prompt row glyph 0 on S2"})CHECK(!parse(bad,"S1"));
     }
     {   // Every called target and the exact renderer vtable slot must match before installation.
         World w;auto s=w.sampler();
@@ -626,6 +630,8 @@ int main(){
         loaded=0;w.put<uint32_t>(r,123);before=images;CHECK(draw().empty()&&extra==1&&images==before);setup();
         w.put<uint64_t>(G,Image+TextVtable);CHECK(!draw().empty()&&extra==1);setup();
         n.extraKey={};loaded=Texture;
+        q.glyphOff=true;before=images;const int lookupsBefore=lookups;
+        CHECK(draw().empty()&&images==before&&lookups==lookupsBefore);q.glyphOff=false;
         pic.play=false;before=custom;CHECK(!draw().empty()&&custom==before);pic.play=true;
         auto out=rowElements(s,Image,L);CHECK(out.size()==9&&has(out,"row 3 token=0x4f535201")&&has(out,"text=004f004b"));
         w.put<int32_t>(H+8,5000);out=rowElements(s,Image,L);CHECK(has(out,"text=unknown"));setup();
@@ -677,13 +683,93 @@ int main(){
         CHECK(has(say("prompt row text 1 0042"),"add the details"));
         CHECK(has(say("prompt row add 0xbc 0xf3"),"refused")&&!lab.board().request().details);
         say("prompt row add 0x12 0x105");say("prompt row text 1 0054006f00200041006c00650078");
-        auto q=lab.board().request();CHECK(q.details&&q.gated&&q.range==4&&q.vk==0x48&&q.text[0]==0x41);
+        auto q=lab.board().request();CHECK(q.details&&q.gated&&q.range==4&&q.vk==0x48&&q.text[0]==0x41&&q.detail.glyphOff&&!q.glyphOff);
         CHECK(q.detail.label==0x12&&q.detail.function==0x105&&q.detail.text[0]==0x54);
         CHECK(has(say("prompt row add 9 0xf3"),"two mod rows"));
+        say("prompt row glyph 1 on");CHECK(!lab.board().request().detail.glyphOff&&lab.board().request().vk==0x48);
+        say("prompt row glyph 0 off");CHECK(lab.board().request().glyphOff&&!lab.board().request().detail.glyphOff);
+        say("prompt row glyph 1 off");CHECK(lab.board().request().glyphOff&&lab.board().request().detail.glyphOff);
         CHECK(!parse("prompt row text 2 0041 S1","S1")&&!parse("prompt row text -1 0041 S1","S1"));
         CHECK(!parse("prompt row add 9 0xf3 body 0 4 S1","S1"));
         say("prompt row text 1");CHECK(!lab.board().request().detail.text[0]&&lab.board().request().text[0]==0x41);
         say("prompt row off");q=lab.board().request();CHECK(!q.on&&!q.details&&!q.vk&&!q.text[0]&&!q.detail.text[0]);
+        CHECK(!q.glyphOff&&!q.detail.glyphOff&&has(say("prompt row glyph 0 off"),"turn a row on first"));
+        say("prompt row 9 0xf3");CHECK(has(say("prompt row glyph 1 off"),"add the details"));
+    }
+    {   // Native image opacity: restore before refresh, mask after refresh, and never move text or replace a texture.
+        constexpr uint64_t L=0x50000000,G=0x51000000,Resource=0x52000000;
+        World w;auto s=w.sampler();RowGlyphs glyphs;RowRequest q;q.on=true;q.details=true;q.detail.glyphOff=true;
+        RowPicture pic;pic.play=true;pic.world=7;RowRenderNative n;int hides=0,restores=0;bool writable=true,restoreOk=true;
+        auto image=[&](int row,int second){return G+0x1000*uint64_t(2*row+second);};
+        auto source=[&](int row){return HudA+RowsAt+RowStride*uint64_t(row);};
+        auto item=[&](int row){return L+RenderStride*uint64_t(row);};
+        auto fade=[&](uint64_t e){return Fade{w.get<float>(e+FadeAt),w.get<float>(e+FadeAt+4)};};
+        auto setup=[&]{
+            w.put<uint64_t>(Image+HudGlobal,HudU);w.put<uint64_t>(HudU+HudActionSource,HudA);w.put<int32_t>(HudA+ActSpecialMode,0);
+            w.put<uint64_t>(L,Image+RowLogicVtable);w.put<uint64_t>(L+RenderSource,HudA);w.put<int32_t>(L+0xc0,0);
+            for(int i=0;i<RowCount;++i){
+                const uint32_t token=i==0?ModToken:i==1?DetailsToken:100+i;
+                w.put<uint32_t>(source(i),token);w.put<uint8_t>(source(i)+RowActive,1);
+                w.put<uint32_t>(item(i)+RenderToken,token);w.put<uint8_t>(item(i)+RenderActive,1);
+                for(int j=0;j<2;++j){const uint64_t e=image(i,j);
+                    w.put<uint64_t>(item(i)+RenderGlyph+0x90*j,e);w.put<uint64_t>(e,Image+ImageVtable);
+                    w.put<uint64_t>(e+8,123+2*i+j);w.put<uint64_t>(e+16,456);w.put<uint64_t>(e+0x28,Resource);
+                    w.put<float>(e+FadeAt,j?0.25f:0.75f);w.put<float>(e+FadeAt+4,j?0.0f:-0.125f);
+                    w.put<uint64_t>(e+0x158,0x77777777); // texture/reference must never be changed by a mask
+                }
+            }
+        };
+        n.hideGlyph=[&](uint64_t e){++hides;if(!writable)return false;w.put<float>(e+FadeAt,0);w.put<float>(e+FadeAt+4,0);return true;};
+        n.restoreFade=[&](uint64_t e,const Fade& f){++restores;if(!restoreOk)return false;w.put<float>(e+FadeAt,f[0]);w.put<float>(e+FadeAt+4,f[1]);return true;};
+        auto post=[&]{glyphs.step(s,Image,L,q,pic,n);};
+        setup();const Fade original=fade(image(1,0)),other=fade(image(1,1));
+        post();CHECK(hides==2&&fade(image(1,0))==Fade{}&&fade(image(1,1))==Fade{});
+        CHECK(fade(image(0,0))==original&&fade(image(2,0))==original&&w.get<uint64_t>(image(1,0)+0x158)==0x77777777);
+        CHECK(has(glyphs.reports(),"glyph 1 off applied"));
+        for(int k=0;k<3;++k){
+            glyphs.restore(s,Image,n);CHECK(fade(image(1,0))==original&&fade(image(1,1))==other);
+            // Native refresh may change texture each frame; mask still wins without touching it.
+            w.put<uint64_t>(image(1,0)+0x158,0x77777778+k);post();CHECK(fade(image(1,0))==Fade{}&&glyphs.reports().empty());
+        }
+        glyphs.restore(s,Image,n);q.detail.glyphOff=false;post();CHECK(fade(image(1,0))==original&&has(glyphs.reports(),"on applied"));
+        // Both logical rows can be hidden independently. Off/unload use the same unconditional restore operation.
+        q.glyphOff=q.detail.glyphOff=true;post();CHECK(fade(image(0,0))==Fade{}&&fade(image(1,0))==Fade{});
+        glyphs.restore(s,Image,n);CHECK(fade(image(0,0))==original&&fade(image(1,1))==other);
+        q.on=false;post();CHECK(fade(image(0,0))==original);glyphs.restore(s,Image,n);
+        q.on=true;q.glyphOff=false;glyphs.reports();
+        // Each refusal leaves both images untouched, logs once, and recovers with fresh reads.
+        auto refused=[&]{const int before=hides;post();CHECK(hides==before&&has(glyphs.reports(),"refused"));post();CHECK(glyphs.reports().empty());setup();post();CHECK(hides==before+2);glyphs.restore(s,Image,n);glyphs.reports();};
+        w.put<uint32_t>(source(1),123);refused();
+        w.put<uint32_t>(item(1)+RenderToken,123);refused();
+        w.put<uint8_t>(source(1)+RowActive,0);refused();
+        w.put<uint8_t>(item(1)+RenderActive,0);refused();
+        w.put<uint64_t>(image(1,1),Image+TextVtable);refused();
+        w.put<uint64_t>(image(1,1)+0x28,0);refused();
+        w.put<float>(image(1,1)+FadeAt,std::numeric_limits<float>::quiet_NaN());refused();
+        w.put<float>(image(1,1)+FadeAt+4,std::numeric_limits<float>::infinity());refused();
+        w.put<uint64_t>(item(2)+RenderGlyph,image(1,0));refused(); // a shared native/template image
+        w.put<int32_t>(HudA+ActSpecialMode,1);refused();
+        w.put<int32_t>(L+0xc0,1);refused();
+        w.put<uint64_t>(L+RenderSource,HudA+0x10000);refused();
+        pic.play=false;{const int before=hides;post();CHECK(hides==before);pic.play=true;glyphs.reports();}
+        // Partial failure rolls back the first image, and restoration retries refuse further masks.
+        int attempts=0;n.hideGlyph=[&](uint64_t e){++hides;if(++attempts==2)return false;w.put<float>(e+FadeAt,0);w.put<float>(e+FadeAt+4,0);return true;};
+        post();CHECK(fade(image(1,0))==original&&fade(image(1,1))==other&&has(glyphs.reports(),"setter refused"));
+        n.hideGlyph=[&](uint64_t e){++hides;w.put<float>(e+FadeAt,0);w.put<float>(e+FadeAt+4,0);return true;};
+        post();restoreOk=false;glyphs.restore(s,Image,n);const int before=hides;post();CHECK(hides==before&&has(glyphs.reports(),"restore is pending"));
+        restoreOk=true;glyphs.restore(s,Image,n);CHECK(fade(image(1,0))==original);
+        // Cleanup accepts native reuse but checks attachment/type/resource/UUID and preserves new native writes.
+        for(int kind=0;kind<5;++kind){setup();post();const int count=restores;
+            if(kind==0)w.put<uint64_t>(item(1)+RenderGlyph,image(2,0));
+            if(kind==1)w.put<uint64_t>(image(1,0),Image+TextVtable);
+            if(kind==2)w.put<uint64_t>(image(1,0)+0x28,Resource+8);
+            if(kind==3)w.put<uint64_t>(image(1,0)+8,999);
+            if(kind==4){w.put<float>(image(1,0)+FadeAt,0.5f);w.put<float>(image(1,0)+FadeAt+4,0.25f);}
+            glyphs.restore(s,Image,n);CHECK(restores==count+1); // only the untouched sibling is restored
+        }
+        setup();post();w.put<uint32_t>(source(1),123);w.put<uint32_t>(item(1)+RenderToken,123);
+        glyphs.restore(s,Image,n);CHECK(fade(image(1,0))==original&&fade(image(1,1))==other); // before native reuse update
+        glyphs.restore(s,Image,n);CHECK(fade(image(1,0))==original); // idempotent unload
     }
     {   // Correct keyboard table, bounded inventory, normal textures only; report once after a valid read.
         World w;auto s=w.sampler();constexpr uint64_t M=0x45000000,Table=0x46000000,E=0x47000000,Texture=0x48000000;

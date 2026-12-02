@@ -104,7 +104,7 @@ constexpr double HeightLimitM=4.0;
 constexpr double DefaultAngleDeg=45,ChestM=1.2,MoveEpsM=0.05,PlaceMaxM=1.0e6;
 
 enum class Verb:uint8_t {Reg,At,Clear,Dump,Follow,Gates,Project,Row};
-enum class RowMode:uint8_t {Show,Add,Off,Dump,Text,Key,Elements,Keycaps};
+enum class RowMode:uint8_t {Show,Add,Off,Dump,Text,Key,Glyph,Elements,Keycaps};
 constexpr size_t MaxRowText=256;
 using RowText=std::array<uint16_t,MaxRowText+1>;
 std::optional<RowText> rowText(const std::string& hex);
@@ -118,7 +118,7 @@ struct Command {
     double angleDeg=DefaultAngleDeg;
     RowMode row=RowMode::Show;            // `row`: LABEL FUNCTION [body N RANGE] | off | dump (label in `label`, body in `body`)
     uint32_t function=0;double range=0;
-    RowText text{};uint32_t vk=0,rowIndex=0;
+    RowText text{};uint32_t vk=0,rowIndex=0;bool glyphOff=false;
 };
 // nullopt: not this verb or malformed (the caller prints the usage line).
 std::optional<Command> parse(const std::string& line,const std::string& stamp);
@@ -223,7 +223,7 @@ std::string validateRow(uint32_t label,uint32_t function);
 // The row to write: the one already holding the mod's token (still active), else the first inactive one; -1: all eight are in use.
 int pickRow(const uint8_t active[RowCount],const uint32_t token[RowCount]);
 // What the hook asks for (published by the game thread) and sees of the world (refreshed every tick).
-struct RowContent {uint32_t label=0,function=0;RowText text{};uint32_t vk=0;};
+struct RowContent {uint32_t label=0,function=0;RowText text{};uint32_t vk=0;bool glyphOff=false;};
 struct RowRequest : RowContent {bool on=false,gated=false;uint32_t body=0,gen=0;double range=0;bool details=false;RowContent detail;};
 struct RowPicture {bool play=false,porterOk=false;uint64_t world=0;Vec3 pos{};float fwd[2]{};uint32_t bodies=0;Vec3 at[MaxRowBodies]{};};
 struct RowSelection {bool ok=false;const char* why="";double dist=0,angleDeg=0;};
@@ -256,10 +256,13 @@ constexpr uint64_t RenderStride=0x228,RenderSource=0x80,RenderText=0xd0,RenderCa
 constexpr uint64_t RenderToken=0x238,RenderString=0x258,RenderActive=0x268,TextString=0x150;
 constexpr uint64_t TextVtable=0x3f1bc10,ImageVtable=0x3f1bcf0;
 constexpr uint64_t StringCtor=0x191ca20,StringRelease=0x191cad0,TextSet=0x3646c40,KeyLookup=0x328eb00,ImageSet=0x363b5f0;
+// HUDElement fade opacity / rate; HUDImage draw multiplies its alpha by FadeAt. Neither changes text layout.
+constexpr uint64_t FadeAt=0xa8,FadeSet=0x3701b80;
+using Fade=std::array<float,2>;
 struct RowPin {uint64_t rva;std::array<uint8_t,16> bytes;};
 constexpr uint64_t KeyEntryCtor=0x3288ed0,KeyEntryUpdate=0x3297040,KeyPairRelease=0x3289c40;
 constexpr uint64_t KeyHelpVtable=0x3e9d108,KeyCodeVtable=0x3e9c410,InputIconVtable=0x3e9c2c8;
-extern const std::array<RowPin,9> RenderPins;
+extern const std::array<RowPin,10> RenderPins;
 std::string checkRowRenderer(const discovery::Sampler&,uint64_t base);
 struct RowRenderNative {
     std::function<void(uint64_t,const RowText&)> text;
@@ -267,6 +270,20 @@ struct RowRenderNative {
     std::function<uint64_t(uint64_t,const std::array<uint32_t,4>&)> key; // manager, binding -> normal UITexture
     std::function<void(uint64_t,uint64_t)> image;
     std::function<uint64_t()> extraKey; // only after the checked native H lookup misses, on an owned glyph
+    std::function<bool(uint64_t)> hideGlyph; // checked 0x3701b80(image,0,0.0f), committed writable image
+    std::function<bool(uint64_t,const Fade&)> restoreFade; // exact saved opacity/rate, committed writable image
+};
+// Restore BEFORE the original renderer, hide AFTER it. Snapshots are bounded to two images per logical row.
+// Cleanup re-reads the item's image pointer, exact types, resource and UUID; it never writes through a stale pointer.
+class RowGlyphs {
+public:
+    void restore(const discovery::Sampler&,uint64_t base,const RowRenderNative&);
+    void step(const discovery::Sampler&,uint64_t base,uint64_t logic,const RowRequest&,const RowPicture&,const RowRenderNative&);
+    std::vector<std::string> reports(){auto out=std::move(lines_);lines_.clear();return out;}
+private:
+    struct Saved {uint64_t logic=0,image=0,resource=0,offset=0;std::array<uint8_t,16> uuid{};Fade fade{};};
+    std::vector<Saved> saved_;std::array<std::string,2> last_{};std::vector<std::string> lines_;
+    void report(unsigned row,const std::string&);
 };
 // A separate 0x30-byte runtime entry, never inserted into a native hash table. Only its two streaming pairs are native-owned.
 using KeyEntry=std::array<uint64_t,6>;
@@ -327,7 +344,7 @@ RowPicture rowPicture(const Frame&);
 // The hook's installation, injected (Windows: the call site rewritten to the mod's function).
 struct RowHook {std::function<std::string(RowBoard&)> install;std::function<void()> uninstall;std::string unavailable;};
 RowHook rowHook(const discovery::Sampler&);   // throws off Windows
-void rowShutdown();                            // restores the call site if the hook is installed
+std::vector<std::string> rowShutdown();         // restores hooks/opacity and returns cleanup reports for the caller's log
 class RowLab {
 public:
     void bind(RowHook h){h_=std::move(h);bound_=true;}

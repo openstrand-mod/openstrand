@@ -1252,3 +1252,79 @@ Result picture, 2560x1440, cropped:
  [H]  Hand Over Cargo
  (F)  Activate Terminal     <- the game's own row
 ```
+
+## Per-row glyph visibility
+
+Engineering follow-up for contributors, 2026-12-03, build 13300582; **In development**. Static research and game-free
+implementation only. The executable SHA-256 was checked again:
+`9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`, matching the HUD study. No game client ran.
+The seventh live result above supplies the H/style/caution observations; this follow-up does not repeat them.
+
+### Native opacity path
+
+Preference 1 has a usable image-local opacity path. No transparent texture is needed or selected.
+Let `I=L+0x228*i`, as in the renderer study. Both `*(I+0x108)` and `*(I+0x198)` must be `HUDImage*`, exact vtable
+`0x3f1bcf0`. Their own opacity can be zero without hiding their parent or changing any text position.
+
+| Boundary | Static evidence | Confidence |
+|---|---|---|
+| Descriptor sentinel | `0x30cace0` returns immediately for source 7 or function `0xffffffff`; `0x30cae00` also skips its texture refresh. Neither clears the previous texture or hides that image. Reset `0x30ccff0` resets helper timers/state, without clearing the image or descriptor. A sentinel alone can retain a reused item's glyph. | High |
+| Descriptor style | `0x30cace0` handles style 1 as hold presentation and style 2 through an animator; no no-glyph style is established. `0x3049850` also uses descriptor 2 presence to choose root layout. Changing descriptors is unnecessary for an image-only mask. | High for the observed branches |
+| Visibility setter | `0x37028c0(element, visible, duration)` changes local visibility `+0x70`, propagates parent visibility `+0x71` into children, and calls the fade helper. Its tree-wide side effects are unnecessary here. | High |
+| Fade helper | `0x3701b80(element, visible, float duration)` writes opacity `f32 +0xa8` and fade rate `f32 +0xac`. For duration 0, visible false writes both zero; visible true writes opacity 1 and rate 0. Windows x64 arguments are RCX, DL, XMM2. | High |
+| Image draw | `HUDImage::vfunc_12`, `0x363b610`, multiplies color alpha (`+0x8c`) by `+0xa0` and fade opacity `+0xa8` in the ordinary, tiled and secondary-texture draw paths before submitting geometry. A zero fade opacity suppresses the complete texture, including its keycap frame. | High |
+| Scale is separate | `0x3702340` writes `+0xa4` and invalidates geometry; its callers include `DSUIHUDElementScaleAnimation`. It is not the opacity setter. The glyph mask never calls it or changes geometry. | High |
+| Refresh ordering | `0x304ae20` calls `0x3052e40`, which runs both helpers through `0x30d2880` -> `0x30cae00`, and then `0x3052890`. Setup and animators can change presentation; the mod applies zero opacity after the complete original update, alongside its text/H overrides. | High for call order |
+
+The implementation calls the pinned fade helper with `(image,0,0.0f)` on both checked images. It leaves the
+source descriptors, image texture references, parent visibility, text elements and layout fields untouched.
+The heading therefore retains the native text column; it does not collapse the glyph column or insert a replacement.
+Visible acceptance still needs the screenshot below.
+
+### Restoration and ownership
+
+`prompt row glyph N off|on` names logical row 0 (action) or 1 (details). `prompt row add` defaults details to off;
+new action requests reset both overrides. Each mask requires a current ordinary source, both matching source/cached
+tokens, source and renderer active bytes, exact image types, readable finite opacity/rate, and image pointers exclusive
+to that renderer row. It refuses a missing sibling, shared image or unreadable sibling inventory before hiding either.
+The helper's first 16 bytes join all existing renderer/stream/producer pins before hook installation.
+
+Before hiding, the mod saves each image's exact opacity and fade rate, item attachment, resource pointer and UUID.
+Before the next original renderer update it restores only still-attached images with matching logic/image types,
+resource and UUID, and only if both opacity/rate remain the zero pair the mod wrote. A native writer's changed values
+are preserved. Replaced or destroyed images are discarded without a write. A writable-memory refusal retains the
+snapshot for retry and refuses another mask until restoration succeeds. A partial hide rolls back its earlier writes.
+At most four snapshots exist, for the two images of each of two logical rows; no native table entry is changed.
+
+This restore-before-update / hide-after-update sequence prevents zero opacity from leaking into native reuse,
+source/mode changes or native animations. It also avoids guessing that `on` should force opacity 1: native fades and
+an already hidden second glyph recover their original values. `on`, `prompt row off`, leaving play and unload stop
+reapplying the mask. Unload restores remaining attached images while serialized against the renderer callback and
+returns its cleanup reports to the runtime log. Native texture refresh supplies the function glyph again; a requested
+H override still applies to action row 0 when that row's glyph is on. H streaming and all earlier pins remain intact.
+
+`PROMPT row glyph N off applied`, `on applied` and changed refusals report transitions once. `prompt row elements`
+now includes both images' `+0xa8` values. Game-free tests cover independent row toggles, repeated refresh, both images,
+exact fade restoration, native reuse, type/resource/UUID replacement, shared-image refusal, partial failure and retry;
+mutants exercise each new protection. They cannot establish the final visible result or game-thread teardown timing.
+
+### Glyph visibility live plan
+
+Plan only; no game clients ran for this follow-up. Append the normal command stamp; no advertised key press is needed.
+
+1. Beside a native terminal/crate prompt, create action row 0 with “Hand Over Cargo”, request H with
+   `prompt row key 0x48`, add details row 1 and set “Alex · 3 cases”. Details hide their glyph by default.
+   Read matching source/cached tokens and exact text with `prompt row elements`; require zero opacity on both
+   details images. The screenshot must show the heading above the action, with **nothing** in its glyph column
+   (no F, keycap frame, triangle or placeholder), and both text starts aligned in the native text column.
+   The action row must still show the game's H keycap. Native F/C prompts must keep their glyphs and text.
+2. `prompt row glyph 1 on`: require one applied report and the details function's native F glyph, with unchanged
+   text alignment and the action's H. `prompt row glyph 1 off`: require no heading glyph again. Leave it through
+   many refreshes and switch input devices; the heading must stay empty and action H must stay a keyboard keycap.
+3. Toggle row 0 off/on independently, then repeat on/off with body selection, range/facing loss, loading, special
+   mode, source recreation and native occupancy that moves both row indices. Inspect both glyph opacities and native
+   rows after each reuse. A refusal must preserve the native image; do not substitute a guessed texture or pointer.
+4. `prompt row off` and unload while hidden: require restored-opacity cleanup reports, both source tokens removed
+   by the normal producer/removal path, and native rows reusing both indices with their normal glyphs. Verify original
+   producer-call/vtable bytes after unload, then reload and repeat. Complete the earlier H stream release/rebind checks
+   separately; this game-free work supplies no new evidence for them.

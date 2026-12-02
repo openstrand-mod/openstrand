@@ -142,7 +142,7 @@ std::string validate(const Command& c){
 #endif
     return {};}
 
-const char* usage(){return "prompt reg ID SLOT LABEL ARG5 FLAG [X Y Z | body N] [angle DEG] | at ID X Y Z | body N | clear ID | all | dump | follow ID N | off | gates | project ID | row LABEL FUNCTION [body N RANGE] | row add LABEL FUNCTION | row off | row dump | row text [N] [UTF16HEX] | row key VK | row elements | row keycaps (each then the stamp)";}
+const char* usage(){return "prompt reg ID SLOT LABEL ARG5 FLAG [X Y Z | body N] [angle DEG] | at ID X Y Z | body N | clear ID | all | dump | follow ID N | off | gates | project ID | row LABEL FUNCTION [body N RANGE] | row add LABEL FUNCTION | row off | row dump | row text [N] [UTF16HEX] | row key VK | row glyph N off|on | row elements | row keycaps (each then the stamp)";}
 std::optional<Command> parse(const std::string& line,const std::string& stamp){
     auto w=split(line);
     if(stamp.empty()||w.size()<3||w[0]!="prompt"||w.back()!=stamp)return std::nullopt;
@@ -155,6 +155,9 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         if(w.size()==3&&w[2]=="dump"){c.row=RowMode::Dump;return c;}
         if(w.size()==3&&w[2]=="elements"){c.row=RowMode::Elements;return c;}
         if(w.size()==3&&w[2]=="keycaps"){c.row=RowMode::Keycaps;return c;}
+        if(w.size()==5&&w[2]=="glyph"){
+            const auto index=number(w[3]);if(!index||*index>1||(w[4]!="off"&&w[4]!="on"))return std::nullopt;
+            c.row=RowMode::Glyph;c.rowIndex=*index;c.glyphOff=w[4]=="off";return c;}
         if(w.size()>=3&&w.size()<=5&&w[2]=="text"){
             size_t payload=3;
             if(w.size()==5||(w.size()==4&&(w[3]=="0"||w[3]=="1"))){
@@ -666,7 +669,7 @@ std::string checkRowSite(const discovery::Sampler& s,uint64_t base){
     if(!bytesAre(s,RowRemove,RowRemoveBytes,sizeof RowRemoveBytes))return "the row remover's bytes differ from build 13300582";
     return {};}
 
-const std::array<RowPin,9> RenderPins={{
+const std::array<RowPin,10> RenderPins={{
     {RowUpdate,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0xc5}},
     {StringCtor,{0x40,0x53,0x48,0x83,0xec,0x20,0x45,0x33,0xc0,0x48,0x8b,0xd9,0x4c,0x89,0x01,0x66}},
     {StringRelease,{0x48,0x8b,0x09,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f,0xc1,0x01,0x83,0xf8,0x01,0x0f}},
@@ -675,7 +678,8 @@ const std::array<RowPin,9> RenderPins={{
     {ImageSet,{0x48,0x85,0xd2,0x75,0x0b,0x48,0x8b,0x41,0x28,0x48,0x8b,0x90,0xb8,0x00,0x00,0x00}},
     {KeyEntryCtor,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41}},
     {KeyEntryUpdate,{0x48,0x85,0xd2,0x0f,0x84,0x7c,0x00,0x00,0x00,0x55,0x48,0x83,0xec,0x20,0x48,0x89}},
-    {KeyPairRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0xc7,0x41,0x08,0x00,0x00,0x00}}
+    {KeyPairRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0xc7,0x41,0x08,0x00,0x00,0x00}},
+    {FadeSet,{0xc5,0xe0,0x57,0xdb,0xc5,0xf8,0x2f,0xd3,0x76,0x3a,0xc5,0xfa,0x10,0x89,0xa8,0x00}}
 }};
 std::string checkRowRenderer(const discovery::Sampler& s,uint64_t base){
 #ifndef MUTANT_PROMPTLAB_RENDER_PIN
@@ -889,7 +893,7 @@ std::string renderRow(const discovery::Sampler& s,uint64_t base,uint64_t logic,c
 #endif
             }
         }
-        if(on&&appearance.vk){
+        if(on&&!appearance.glyphOff&&appearance.vk){
             const auto applyKey=[&]()->std::string{
             const auto key=rowKey(appearance.vk);if(!key)return "unknown Windows VK";
             const auto U=ptrAt(s,base+HudGlobal);const auto manager=U?ptrAt(s,*U+0x3c8):std::nullopt;
@@ -910,6 +914,104 @@ std::string renderRow(const discovery::Sampler& s,uint64_t base,uint64_t logic,c
         }
     }
     return refusal;}
+void RowGlyphs::report(unsigned row,const std::string& status){
+    if(last_[row]==status)return;
+    last_[row]=status;lines_.push_back("PROMPT row glyph "+std::to_string(row)+" "+status);
+}
+void RowGlyphs::restore(const discovery::Sampler& s,uint64_t base,const RowRenderNative& n){
+    // The item may now be native, inactive or in another source/mode. Undo our opacity before native setup/animation.
+    // A destroyed/replaced image must never be dereferenced for a write, even during unload.
+    std::vector<Saved> pending;
+    for(const auto& old:saved_){
+        const auto image=ptrAt(s,old.logic+old.offset);
+        std::array<uint8_t,16> uuid{};
+#ifndef MUTANT_PROMPTLAB_GLYPH_IDENTITY
+        if(!elementType(s,old.logic,base,RowLogicVtable)||!image||*image!=old.image||
+           !elementType(s,*image,base,ImageVtable)||rd<uint64_t>(s,*image+0x28)!=old.resource||
+           !s.read(*image+8,uuid.data(),uuid.size())||uuid!=old.uuid)continue;
+#else
+        (void)image;(void)uuid;(void)base;
+#endif
+        Fade current{};
+        if(!s.read(old.image+FadeAt,current.data(),sizeof current))continue;
+#ifndef MUTANT_PROMPTLAB_GLYPH_CHANGED
+        if(current!=Fade{})continue; // a native writer already replaced our zero opacity/rate
+#endif
+#ifndef MUTANT_PROMPTLAB_GLYPH_RESTORE
+        if(!n.restoreFade||!n.restoreFade(old.image,old.fade))pending.push_back(old);
+#else
+        (void)n;
+#endif
+    }
+    saved_=std::move(pending);
+}
+void RowGlyphs::step(const discovery::Sampler& s,uint64_t base,uint64_t logic,const RowRequest& rq,const RowPicture& pic,const RowRenderNative& n){
+    uint64_t A=0;
+    const bool pending=!saved_.empty();
+    for(unsigned row=0;row<2;++row){
+        const bool requested=rq.on&&(row==0||rq.details);
+        const bool off=requested&&(row==0?rq.glyphOff:rq.detail.glyphOff);
+        if(!off){if(requested||!last_[row].empty())report(row,pending?"on refused: previous opacity restore is pending":"on applied: native opacity restored");continue;}
+        auto refuse=[&](const char* why){report(row,std::string("off refused: ")+why);};
+        if(pending){refuse("previous opacity restore is pending");continue;}
+        if(!pic.play||!pic.world||!renderSource(s,base,logic,A)){refuse("renderer/source not ready");continue;}
+        bool found=false;
+        for(int i=0;i<RowCount;++i){
+            const uint64_t item=logic+RenderStride*uint64_t(i),r=A+RowsAt+RowStride*uint64_t(i);
+            const uint32_t want=row?DetailsToken:ModToken;
+            const auto token=rd<uint32_t>(s,r+RowToken),cached=rd<uint32_t>(s,item+RenderToken);
+            const auto active=rd<uint8_t>(s,item+RenderActive),sourceActive=rd<uint8_t>(s,r+RowActive);
+#ifndef MUTANT_PROMPTLAB_GLYPH_OWN
+            if(!token||*token!=want||!cached||*cached!=want||!active||!*active||!sourceActive||!*sourceActive)continue;
+#else
+            (void)token;(void)cached;(void)active;(void)sourceActive;(void)want;
+#endif
+            found=true;
+            std::vector<Saved> pair;
+            for(uint64_t off:{RenderGlyph,RenderGlyph+0x90}){
+                Saved old;old.logic=logic;old.offset=RenderStride*uint64_t(i)+off;
+                const auto image=ptrAt(s,item+off);
+                if(!image||!elementType(s,*image,base,ImageVtable))break;
+                old.image=*image;
+                const auto resource=ptrAt(s,*image+0x28);
+                if(!resource||!s.read(*image+8,old.uuid.data(),old.uuid.size())||!s.read(*image+FadeAt,old.fade.data(),sizeof old.fade))break;
+                old.resource=*resource;
+#ifndef MUTANT_PROMPTLAB_GLYPH_FINITE
+                if(!std::isfinite(old.fade[0])||old.fade[0]<0||old.fade[0]>1||!std::isfinite(old.fade[1]))break;
+#endif
+                // Image elements must belong exclusively to this row; do not hide a shared template/native image.
+                bool shared=false;
+                for(int j=0;j<RowCount;++j)for(uint64_t d:{RenderGlyph,RenderGlyph+0x90}){
+                    if(j==i&&d==off)continue;
+                    const auto other=rd<uint64_t>(s,logic+RenderStride*uint64_t(j)+d);
+                    if(!other||*other==*image)shared=true;
+                }
+#ifndef MUTANT_PROMPTLAB_GLYPH_SHARED
+                if(shared)break;
+#else
+                (void)shared;
+#endif
+                pair.push_back(old);
+            }
+            if(pair.size()!=2||!n.hideGlyph||!n.restoreFade){refuse("two exclusive HUDImage elements with readable opacity are required");break;}
+            bool applied=true;
+            for(const auto& old:pair){
+                // Save before the call, so a partial failure is still reversible.
+                saved_.push_back(old);
+#ifndef MUTANT_PROMPTLAB_GLYPH_HIDE
+                if(!n.hideGlyph(old.image)){applied=false;break;}
+#endif
+#ifdef MUTANT_PROMPTLAB_GLYPH_SECOND
+                break;
+#endif
+            }
+            if(!applied){restore(s,base,n);refuse("opacity setter refused writable memory");}
+            else report(row,"off applied: both HUDImage glyphs have zero opacity");
+            break;
+        }
+        if(!found)refuse("matching active source/cached mod row not ready");
+    }
+}
 std::vector<std::string> rowElements(const discovery::Sampler& s,uint64_t base,uint64_t logic){
     uint64_t A=0;if(!renderSource(s,base,logic,A))return {"PROMPT row elements refused: renderer/source not ready"};
     std::vector<std::string> out={"PROMPT row elements logic="+hex(logic)+" A="+hex(A)+" (after native update)"};
@@ -919,7 +1021,8 @@ std::vector<std::string> rowElements(const discovery::Sampler& s,uint64_t base,u
         std::string line="PROMPT row elements row "+std::to_string(i)+" token="+hx(token)+" cached="+hx(cached);
         for(const auto off:{RenderText,RenderCaution,RenderGlyph,RenderGlyph+0x90}){
             const auto e=ptrAt(s,item+off);line+=" +"+hex(off)+"="+(e?hex(*e):"unknown");
-            if(off==RenderText||off==RenderCaution)line+=" text="+(e&&elementType(s,*e,base,TextVtable)?textHex(s,*e):"unknown");}
+            if(off==RenderText||off==RenderCaution)line+=" text="+(e&&elementType(s,*e,base,TextVtable)?textHex(s,*e):"unknown");
+            else {const auto fade=e&&elementType(s,*e,base,ImageVtable)?rd<float>(s,*e+FadeAt):std::nullopt;line+=" opacity="+(fade?num(*fade):"unknown");}}
         out.push_back(line);
     }
     return out;}
@@ -957,13 +1060,16 @@ std::vector<std::string> RowLab::run(const Command& c,const Frame& f){
     if(c.row==RowMode::Off){
         RowRequest q;q.gen=++gen_;board_.publish(q);
         return {installed_?"PROMPT row off ok: both mod rows stop next frame (only matching tokens are removed)":"PROMPT row off ok: nothing was shown"};}
-    if(c.row==RowMode::Text||c.row==RowMode::Key){
+    if(c.row==RowMode::Text||c.row==RowMode::Key||c.row==RowMode::Glyph){
         RowRequest q=board_.request();if(!q.on)return refuse("turn a row on first");
-        if(c.row==RowMode::Text&&c.rowIndex==1&&!q.details)return refuse("add the details row first");
-        if(c.row==RowMode::Key){if(!rowKey(c.vk))return refuse("unknown Windows VK (only H / 0x48 is supported)");q.vk=c.vk;}
+        if(c.rowIndex>1)return refuse("row index must be 0 or 1");
+        if(c.row!=RowMode::Key&&c.rowIndex==1&&!q.details)return refuse("add the details row first");
+        if(c.row==RowMode::Glyph)(c.rowIndex==1?q.detail.glyphOff:q.glyphOff)=c.glyphOff;
+        else if(c.row==RowMode::Key){if(!rowKey(c.vk))return refuse("unknown Windows VK (only H / 0x48 is supported)");q.vk=c.vk;}
         else if(c.rowIndex==1)q.detail.text=c.text;
         else q.text=c.text;
         q.gen=++gen_;board_.publish(q);
+        if(c.row==RowMode::Glyph)return {"PROMPT row glyph "+std::to_string(c.rowIndex)+(c.glyphOff?" off queued":" on queued: native glyph refresh resumes")};
         return {c.row==RowMode::Text?"PROMPT row text queued (empty restores the label's text)":"PROMPT row key queued: Windows VK 0x48 -> EKeyCode 0x6b (H; keyboard only)"};}
     if(c.row==RowMode::Elements||c.row==RowMode::Keycaps){
         if(!bound_||!h_.install||!f.s)return refuse("the renderer hook is not bound");
@@ -976,7 +1082,11 @@ std::vector<std::string> RowLab::run(const Command& c,const Frame& f){
     if(c.row==RowMode::Add){
         RowRequest q=board_.request();if(!q.on)return refuse("turn an action row on first");
         if(q.details)return refuse("two mod rows already requested");
-        q.details=true;q.detail.label=c.label;q.detail.function=c.function;q.gen=++gen_;board_.publish(q);
+        q.details=true;q.detail.label=c.label;q.detail.function=c.function;
+#ifndef MUTANT_PROMPTLAB_GLYPH_DEFAULT
+        q.detail.glyphOff=true;
+#endif
+        q.gen=++gen_;board_.publish(q);
         return {"PROMPT row add queued: details row 1 follows action row 0, with the same body/range guards"};}
     if(!bound_||!h_.install)return refuse(h_.unavailable.empty()?"the row hook is not bound":h_.unavailable);
     if(!f.s)return refuse("no game memory reader");
@@ -1022,9 +1132,11 @@ using Producer=void(*)(void*);Producer hookProducer=nullptr;
 using Renderer=void(*)(uint64_t,uint64_t);Renderer hookRenderer=nullptr;
 RowRenderNative hookRenderNative;std::string renderRefusal;KeycapReport hookKeycaps;
 ExtraKeycap hookExtraKey;KeycapNative hookKeyNative;std::mutex hookRenderMutex;
+RowGlyphs hookGlyphs;
 void renderFunction(uint64_t logic,uint64_t context){
-    hookRenderer(logic,context);
     std::lock_guard<std::mutex> lock(hookRenderMutex);
+    hookGlyphs.restore(*hookSampler,hookBase,hookRenderNative);
+    hookRenderer(logic,context);
     RowBoard* b=hookBoard.load(std::memory_order_acquire);if(!b)return;
     try{
         const auto rq=b->request();const auto pic=b->picture();
@@ -1033,9 +1145,11 @@ void renderFunction(uint64_t logic,uint64_t context){
         bool extraApplied=false;
         hookRenderNative.extraKey=[&]{const auto texture=hookExtraKey.step(*hookSampler,hookBase,pic.world,hookKeyNative);extraApplied=pointerLike(texture);return texture;};
         const std::string why=renderRow(*hookSampler,hookBase,logic,rq,pic,hookRenderNative);
+        hookGlyphs.step(*hookSampler,hookBase,logic,rq,pic,hookRenderNative);
         hookRenderNative.extraKey={};
         if(extraApplied&&why.empty())hookExtraKey.applied();
         std::vector<std::string> lines=hookExtraKey.reports();
+        auto glyphLines=hookGlyphs.reports();lines.insert(lines.end(),glyphLines.begin(),glyphLines.end());
         const bool keycaps=b->keycapping();if(keycaps)hookKeycaps.again();
         if((rq.on||keycaps)&&pic.play&&pic.world){auto report=hookKeycaps.step(*hookSampler,hookBase);
             if(keycaps&&report.empty())report.push_back("PROMPT row keycaps refused: keyboard table not ready");
@@ -1063,16 +1177,21 @@ void writeCode(uint64_t at,const void* bytes,size_t n){
     else std::memcpy(reinterpret_cast<void*>(at),bytes,n);
     VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
 }
-void rowShutdown(){
-    if(!hookInstalled)return;
+std::vector<std::string> rowShutdown(){
+    if(!hookInstalled)return {};
     hookBoard.store(nullptr,std::memory_order_release);
     const uint64_t original=hookBase+RowUpdate;writeCode(hookBase+RowUpdateSlot,&original,8);
     const int32_t rel=int32_t(int64_t(RowProducer)-int64_t(RowSite+5));
     writeCode(hookBase+RowSite+1,&rel,4);                                   // the original call first,
     const uint8_t pad[12]={0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc};writeCode(hookBase+RowStub,pad,12);   // then the padding
     hookInstalled=false;
-    {std::lock_guard<std::mutex> lock(hookRenderMutex);hookExtraKey.reset(hookKeyNative);}
-    Sleep(20);}   // a thread inside the hook leaves it before the module goes
+    std::vector<std::string> lines;
+    {std::lock_guard<std::mutex> lock(hookRenderMutex);
+        hookGlyphs.restore(*hookSampler,hookBase,hookRenderNative);
+        hookGlyphs.step(*hookSampler,hookBase,0,RowRequest{},RowPicture{},hookRenderNative);
+        lines=hookGlyphs.reports();hookExtraKey.reset(hookKeyNative);
+        auto keyLines=hookExtraKey.reports();lines.insert(lines.end(),keyLines.begin(),keyLines.end());}
+    Sleep(20);return lines;}   // a thread inside the hook leaves it before the module goes
 RowHook rowHook(const discovery::Sampler& s){
     RowHook h;const uint64_t B=s.base;
     h.install=[&s,B](RowBoard& board)->std::string{
@@ -1081,6 +1200,7 @@ RowHook rowHook(const discovery::Sampler& s){
         if(const std::string why=checkRowRenderer(s,B);!why.empty())return why;
         hookSampler=&s;hookBase=B;hookProducer=reinterpret_cast<Producer>(B+RowProducer);
         hookKeycaps=KeycapReport{};
+        hookGlyphs=RowGlyphs{};
         renderRefusal="not applied";
         hookKeyNative.construct=[B](KeyEntry& entry,const std::array<uint32_t,4>& binding){
             reinterpret_cast<void(*)(void*,const void*)>(B+KeyEntryCtor)(entry.data(),binding.data());};
@@ -1097,6 +1217,17 @@ RowHook rowHook(const discovery::Sampler& s){
             const uint64_t entry=reinterpret_cast<uint64_t(*)(uint64_t,const uint32_t*,uint8_t)>(B+KeyLookup)(manager,descriptor.data(),0);
             return pointerLike(entry)?ptrAt(s,entry+0x18).value_or(0):0;};
         hookRenderNative.image=[B](uint64_t e,uint64_t texture){reinterpret_cast<void(*)(uint64_t,uint64_t)>(B+ImageSet)(e,texture);};
+        const auto fadeWritable=[](uint64_t e){
+            MEMORY_BASIC_INFORMATION m{};const uint64_t at=e+FadeAt;
+            return pointerLike(e)&&!(at&3)&&VirtualQuery(reinterpret_cast<void*>(at),&m,sizeof m)&&m.State==MEM_COMMIT&&
+                !(m.Protect&(PAGE_GUARD|PAGE_NOACCESS))&&(m.Protect&(PAGE_READWRITE|PAGE_EXECUTE_READWRITE))&&
+                at+sizeof(Fade)<=reinterpret_cast<uint64_t>(m.BaseAddress)+m.RegionSize;};
+        hookRenderNative.hideGlyph=[B,fadeWritable](uint64_t e){
+            if(!fadeWritable(e))return false;
+            reinterpret_cast<void(*)(uint64_t,uint8_t,float)>(B+FadeSet)(e,0,0.0f);return true;};
+        hookRenderNative.restoreFade=[fadeWritable](uint64_t e,const Fade& fade){
+            if(!fadeWritable(e))return false;
+            std::memcpy(reinterpret_cast<void*>(e+FadeAt),fade.data(),sizeof fade);return true;};
         hookNative.add=[B](uint64_t A,int i,const Header& hd){reinterpret_cast<void(*)(void*,int,const void*)>(B+RowAdd)(reinterpret_cast<void*>(A),i,hd.data());};
         hookNative.available=[B](uint64_t A,int i,uint8_t v){reinterpret_cast<void(*)(void*,int,uint8_t)>(B+RowAvail)(reinterpret_cast<void*>(A),i,v);};
         hookNative.executed=[B](uint64_t A,int i,uint8_t v){reinterpret_cast<void(*)(void*,int,uint8_t)>(B+RowExec)(reinterpret_cast<void*>(A),i,v);};
@@ -1119,6 +1250,6 @@ RowHook rowHook(const discovery::Sampler& s){
 #else
 Native native(const discovery::Sampler&){throw std::runtime_error("promptlab needs Windows");}
 RowHook rowHook(const discovery::Sampler&){throw std::runtime_error("the HUD row needs Windows");}
-void rowShutdown(){}
+std::vector<std::string> rowShutdown(){return {};}
 #endif
 }
