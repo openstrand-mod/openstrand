@@ -279,6 +279,8 @@ namespace mod_runtime {
         if(!sampler||config.provider!="game")return;
         if(!areaTried){areaTried=true;try{areaOf=mod::mapicons::nativeArea(*sampler);}catch(const std::exception& e){note((std::string("MAP area unknown: ")+e.what()+"\n").c_str());}}
         if(!areaOf)return;const uint32_t a=areaOf();if(a&&a!=gameArea){gameArea=a;note(("MAP area "+std::to_string(a)+"\n").c_str());}
+        // Episode 1 reads 0 for the whole game: say so once (in the world, nothing known yet) so the missing "MAP area N" line is explained.
+        else if(!a&&!gameArea&&!areaZeroNoted&&inWorldNow()){areaZeroNoted=true;note("MAP area unknown: the game reports area 0 here (episode 1 does; logged once, a later MAP area N line says when it becomes known)\n");}
 #else
         if(fakeArea&&fakeArea!=gameArea){gameArea=fakeArea;note(("MAP area "+std::to_string(fakeArea)+"\n").c_str());}   // mod_test_set_area
 #endif
@@ -1470,7 +1472,7 @@ namespace mod_runtime {
     }
     void Runtime::tickEnemies(uint64_t now) {
         if(!core||!sampler||!config.shareEnemies){enemyIn.clear();return;}
-        if(!enemyTried){try{campAlert=mod::enemies::nativeAlert(*sampler);}catch(const std::exception&){}}
+        if(!enemyTried){try{campAlert=mod::enemies::nativeAlert(*sampler);}catch(const std::exception& e){note((std::string("ENEMY camp alert call unavailable: ")+e.what()+"\n").c_str());}}
         if(!enemyTried){enemyTried=true;try{enemyDefeat=mod::enemies::nativeDefeat(*sampler);}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
         if(!enemyDefeat||(enemyIn.empty()&&now-enemyReadAt<500))return;
         enemyReadAt=now;

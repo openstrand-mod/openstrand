@@ -33,6 +33,8 @@ taken, the loser of two pick-ups has his copy removed and is told who has it; a 
 keeps what he carries without a second copy. Design: [docs/design/case-ledger.md](../../design/case-ledger.md); server:
 [server-api.md](../server-api.md#case-ledger-coopcases). Code: `caseledger.*` (the core), `casecourier.*` (the thread),
 `mod_runtime_cases.cpp` (the game side). The log says `CASES on`, `CASES hello sent/answered`, `CASES <op> <id> -> status N`,
-`CASES create/add/delete ...`. Not done yet (logged as `CASES <action> not applied (unverified)`): moving a record, writing a
+`CASES create/add/delete ...`. The core's decisions are in the log too: `CASES hello applied: N carried items asked, keep K, remove R, adopt A`,
+`CASES unit <id> delivered because its order <m> completed here ...`, `CASES unit <id> arrived copy not made: <reason>` (once per unit and
+reason) and `CASES <id> life written N times in S s` when one action keeps coming back for the same case ([logs.md](../logs.md)). Not done yet (logged as `CASES <action> not applied (unverified)`): moving a record, writing a
 case's condition, making a record not take-able while another porter holds the lease. The cargo menu's state is not read yet,
 so a pick-up is reported after a short walk. Test: `test_cases_group.py`.

@@ -149,7 +149,7 @@ namespace mod_runtime {
             const auto look=held?spawnLook():mod::spawners::KeepClear::Look{};
             // A ghostkeep copy is freed at a world change: the far api for that (only while one is held).
             std::optional<mod::spawners::FarApi> farApi;
-            for(const auto& k:farState.kept)if(k.copy&&!farApi)try{farApi=mod::spawners::nativeFar(*sampler);}catch(const std::exception&){}
+            for(const auto& k:farState.kept)if(k.copy&&!farApi)try{farApi=mod::spawners::nativeFar(*sampler);}catch(const std::exception& e){noteLimited("spawn-far",60000,std::string("SPAWN far-world call unavailable (a kept copy is not freed at a world change): ")+e.what());}
             mod::spawners::farWorld(*sampler,sampler->base,farState,look.loaded,look.porter,look.manager,[this](const std::string& row){note(row.c_str());},farApi?&*farApi:nullptr);}
         if(mod::spawners::holding(farState)){   // path=hold: each held titan's move helper on its own route (after farWorld saw the world)
             if(!holdApi&&!holdUnavailable){
@@ -321,7 +321,7 @@ namespace mod_runtime {
         try{std::vector<mod::bosstrap::SeenRecord> records;
             for(const auto& f:mod::multiboss::read(*sampler).fights)records.push_back({f.id,f.type,f.active,f.entity});
             return mod::bosstrap::entityToTake(records,id);}
-        catch(const std::exception&){return 0;}
+        catch(const std::exception& e){noteLimited("multiboss-take",30000,std::string("BOSS fight list unreadable (no entity to take): ")+e.what());return 0;}
 #endif
     }
     void Runtime::spawnRefused(const std::string& why){spawnOk=false;spawnWhy=why;}

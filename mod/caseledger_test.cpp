@@ -35,7 +35,7 @@ static std::string noAnswers(){return R"({"format":1,"answers":[]})";}
 struct Game {
     Core core; std::string me; std::vector<Record> rs; uint64_t now=10000, nextSlot=0x1000; uint32_t nextIndex=1; Menu menu=Menu::Closed;
     std::array<double,3> porter{0,0,0}; int64_t area=226; bool refuseAdd=false, applyActions=true;
-    std::map<uint32_t,bool> vetoed; std::vector<std::string> notices; std::vector<Action> actions;
+    std::map<uint32_t,bool> vetoed; std::vector<std::string> notices, logs; std::vector<Action> actions;
     std::map<uint64_t,Mission> missions;   // the orders with a row under way in this game
     std::set<uint64_t> completed;
     explicit Game(std::string who,Config c=Config{}):core(c),me(std::move(who)){}
@@ -52,6 +52,7 @@ struct Game {
         now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;
         Output o=core.tick(t);
         for(auto& n:o.notices)notices.push_back(n);
+        for(auto& n:o.log)logs.push_back(n);
         for(auto& a:o.actions){
             actions.push_back(a);if(!applyActions)continue;
             switch(a.kind){
@@ -813,11 +814,36 @@ static void storagePlaces(){
         Game g("me");boot(g);auto slot=ground(g,"c1",1);g.set(slot,2,0,0,0);g.rec(slot)->carrier=carrier;
         auto out=g.tick();CHECK(bool(find(out,Op::Take))==(carrier==1));}
 }
+// The core's log lines (Output::log): what it decided and why it did not act. Nothing here changes what it does.
+static size_t logCount(const Game& g,const std::string& part){size_t n=0;for(auto& l:g.logs)if(l.find(part)!=std::string::npos)++n;return n;}
+static void diagnostics(){
+    // A hello answer is summarised by counts, not one line per item.
+    Game g("me");g.missions[M];g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,0,2,0,0,0);
+    unitRec(g,0,2,100,100,20);unitRec(g,1,2,100,100,20);
+    auto o=g.tick();const Request* h=find(o,Op::Hello);CHECK(h);
+    g.core.reply(h->tag,200,R"({"format":1,"answers":[{"i":0,"do":"keep","case":)"+uj(0,"porter","me",0,0,0)+R"(},{"i":1,"do":"remove","case":)"+uj(1,"porter","bob",0,0,0)+"}]}",g.now);
+    g.tick();CHECK(logCount(g,"hello applied: 2 carried items asked, keep 1, remove 1, adopt 0")==1);
+    // A carried unit delivered because its order completed says so, with the unit.
+    Game c("ann");c.missions[M];boot(c);unitRec(c,0,2,100,100,20);o=c.tick();c.core.reply(unitMake(o,0)->tag,200,okOf(uj(0,"porter","ann",0,0,0)),c.now);c.tick();
+    c.rs.pop_back();c.missions.erase(M);c.completed.insert(M);c.tick();
+    CHECK(logCount(c,"unit "+uid(0)+" delivered because its order")==1);
+    // An arrived copy that is not made says why, once per unit and reason: far away, then (after one is made and lost) the cooldown.
+    Game b("bob");b.missions[M].hasDestination=true;b.missions[M].destination={200,0,0};boot(b);
+    b.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9)}),b.now);b.run(30000);
+    CHECK(logCount(b,"arrived copy not made: the porter is 200 m from the destination")==1);
+    Game y("bob");y.missions[M];boot(y);y.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9)}),y.now);y.run(30000);
+    CHECK(logCount(y,"arrived copy not made: this game has no destination")==1);
+    Game w("bob");w.missions[M].hasDestination=true;w.missions[M].destination={20,0,0};boot(w);w.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9)}),w.now);
+    w.tick();w.run(2000);w.rs.erase(w.rs.begin()+long(w.rs.size()-1));w.run(12000);
+    CHECK(logCount(w,"arrived copy not made: one was made")==1);
+    // Not under way here: nothing to explain.
+    Game z("bob");boot(z);z.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9)}),z.now);z.run(3000);CHECK(logCount(z,"arrived copy")==0);
+}
 int main(){storagePlaces();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();
-    storyBodies();storyTake();storyMapping();storyDown();storyDeliver();storyHello();storyVanish();
+    storyBodies();storyTake();storyMapping();storyDown();storyDeliver();storyHello();storyVanish();diagnostics();
     if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}
     std::puts("caseledger oracles passed");return 0;
 }

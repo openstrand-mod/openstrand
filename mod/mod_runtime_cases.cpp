@@ -18,6 +18,24 @@ namespace mod_runtime {
     }
     bool Runtime::caseLog(const std::string& kind,uint64_t now,uint64_t everyMs){
         auto& at=caseLogAt[kind];if(at&&now-at<everyMs)return false;at=now;return true;}
+    // An action on the same case that keeps coming back (live 2026-12-02: a case's condition was rewritten every 5 s) is the sign of two sides
+    // disagreeing. Counted per case and kind over 60 s windows: said when it reaches 5, and the window's total when it ends with more.
+    void Runtime::caseRepeated(const char* what,const std::string& id,uint64_t now){
+        constexpr uint64_t WindowMs=60000;constexpr unsigned Threshold=5;
+        auto& r=caseRepeats[std::string(what)+" "+id];
+        if(!r.start||now-r.start>=WindowMs){
+            if(r.count>Threshold)note(("CASES "+id+" "+what+" "+std::to_string(r.count)+" times in "+std::to_string((now-r.start)/1000)+" s\n").c_str());
+            r=CaseRepeat{now,0,false};
+            if(caseRepeats.size()>512)for(auto it=caseRepeats.begin();it!=caseRepeats.end();)if(it->second.count<Threshold&&now-it->second.start>=WindowMs)it=caseRepeats.erase(it);else ++it;}
+        if(++r.count==Threshold&&!r.told){r.told=true;
+            note(("CASES "+id+" "+what+" "+std::to_string(r.count)+" times in "+std::to_string((now-r.start)/1000)+" s (repeating: the game and the ledger keep disagreeing about this case)\n").c_str());}
+    }
+    void Runtime::noteLimited(const std::string& key,uint64_t everyMs,const std::string& text){
+        {std::lock_guard<std::mutex> guard(noteLimitedLock);const uint64_t now=mod::nowMs();auto& at=noteLimitedAt[key];if(at&&now-at<everyMs)return;at=now;}
+        note((text+"\n").c_str());}
+    void Runtime::tickServerFailures(uint64_t now){
+        if(now<serverFailuresAt+5000)return;serverFailuresAt=now;
+        for(auto& line:mod::strand::takeFailures(60000))note((line+"\n").c_str());}
     void Runtime::tickCaseLedger(uint64_t now){
         using namespace mod::caseledger;
         if(!config.caseLedger||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;
@@ -194,27 +212,27 @@ namespace mod_runtime {
 #ifndef MOD_MUTANT_CASES_WIRE_NO_DELETE
                 caseRemove(a.index);
 #endif
-                ++caseCount.deleted;
+                ++caseCount.deleted;caseRepeated("deleted",a.id.empty()?"record "+std::to_string(a.index):a.id,now);
                 if(caseLog("delete"+std::to_string(a.slot),now,5000)){o<<"CASES delete record "<<a.index<<" item "<<a.hash<<"\n";note(o.str().c_str());}
                 break;
             case Action::Move:{
 #ifndef MOD_MUTANT_CASES_WIRE_NO_MOVE
                 const auto at=swapAxes(a.at);
-                if(caseMove(a.index,a.slot,at)){++caseCount.moves;
+                if(caseMove(a.index,a.slot,at)){++caseCount.moves;caseRepeated("moved",a.id.empty()?"record "+std::to_string(a.index):a.id,now);
                     if(caseLog("move"+std::to_string(a.slot),now,5000)){o<<"CASES move "<<a.id<<" record "<<a.index<<" to "<<at[0]<<","<<at[1]<<","<<at[2]<<"\n";note(o.str().c_str());}}
                 else if(caseLog("movemiss",now,5000))note("CASES move not applied: the record changed or no place call\n");
 #endif
                 break;}
             case Action::Veto:
 #ifndef MOD_MUTANT_CASES_WIRE_NO_VETO
-                if(caseVeto(a.index,a.slot,a.on)){++caseCount.vetoes;
+                if(caseVeto(a.index,a.slot,a.on)){++caseCount.vetoes;caseRepeated("veto set",a.id.empty()?"record "+std::to_string(a.index):a.id,now);
                     if(caseLog("veto"+std::to_string(a.slot),now,5000)){o<<"CASES veto record "<<a.index<<(a.on?" on":" off")<<"\n";note(o.str().c_str());}}
                 else if(caseLog("vetomiss",now,5000))note("CASES veto not applied: the record changed\n");
 #endif
                 break;
             case Action::SetLife:
 #ifndef MOD_MUTANT_CASES_WIRE_NO_LIFE
-                if(caseWrite(a.index,a.slot,0x30,a.life)){++caseCount.setlife;
+                if(caseWrite(a.index,a.slot,0x30,a.life)){++caseCount.setlife;caseRepeated("life written",a.id.empty()?"record "+std::to_string(a.index):a.id,now);
                     if(caseLog("setlife"+std::to_string(a.slot),now,5000)){o<<"CASES setlife "<<a.id<<" record "<<a.index<<" life "<<a.life[0]<<","<<a.life[1]<<"\n";note(o.str().c_str());}}
                 else if(caseLog("lifemiss",now,5000))note("CASES setlife not applied: the record changed or condition is invalid\n");
 #endif
@@ -230,6 +248,7 @@ namespace mod_runtime {
                 ++caseCount.unapplied;
                 if(caseLog(std::string("unapplied")+kindName(a.kind),now,5000))note((std::string("CASES ")+kindName(a.kind)+" not applied (unverified)\n").c_str());
                 break;}}
+        for(auto& l:out.log)note(("CASES "+l+"\n").c_str());
         for(auto& n:out.notices){
             ++caseCount.notices;note(("CASES notice: "+n+"\n").c_str());
             handoverLines.push_back(std::u16string(n.begin(),n.end()));}

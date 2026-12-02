@@ -76,7 +76,10 @@ When active, the proxy patches the import address tables (IATs) of every loaded 
 - **Audit log:** writes `redirect-<pid>-<process start>.log` (UTF-16LE, `KIND<TAB>from<TAB>to`) with repeated records
   deduplicated and counted (`audit_throttle.h`).
 - **Mod bootstrap:** starts `redirect-data\mod\mod.dll` (configured by `redirect-data\mod\mod.json`) after the OS
-  loader returns, never inside `DllMain`.
+  loader returns, never inside `DllMain`. A refused config or any other exception of the bootstrap writes
+  `MOD_CONFIG_REFUSED<TAB><path of mod.json><TAB><the exact reason>` to the audit log before the process ends (for
+  example `partner requires peer (a partner)`); the final `redirect: invalid mod config or mod bootstrap exception` line
+  follows it. The reason is the parser's own text (`mod/config.cpp`); more lines for diagnosis: [logs.md](logs.md).
 
 ## Player proxy startup (`avrt.dll`)
 

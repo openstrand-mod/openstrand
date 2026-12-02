@@ -1251,7 +1251,7 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
             try{passengerApi=mod::passenger::nativeApi(*sampler);note("PASSENGER ready: the passenger key gets on and off another player's truck or bike\n");}catch(const std::exception& e){note((std::string("PASSENGER unavailable: ")+e.what()+"\n").c_str());}
 #ifdef _WIN32
-            try{rideTeleport=mod::join::nativeTeleport(*sampler);}catch(const std::exception&){}
+            try{rideTeleport=mod::join::nativeTeleport(*sampler);}catch(const std::exception& e){noteLimited("ride-teleport",60000,std::string("RIDE teleport call unavailable: ")+e.what());}
 #endif
 #else
             passengerApi=fakePassengerApi();rideTeleport=[](uint64_t,const mod::puppet::Transform&){};   // the fake world's (movePorter)

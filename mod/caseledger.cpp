@@ -326,6 +326,8 @@ void Core::sendHello(const std::vector<cargo::Record>& rs){
 }
 void Core::applyHello(const Pending& p,const HelloReply& h){
     helloPending_=false;std::set<std::string> named;   // one notice per holder, not one per case
+    {unsigned keep=0,remove=0,adopt=0;for(auto& a:h.answers){if(a.action=="keep")++keep;else if(a.action=="remove")++remove;else if(a.action=="adopt")++adopt;}
+     out_.log.push_back("hello applied: "+std::to_string(p.held.size())+" carried items asked, keep "+std::to_string(keep)+", remove "+std::to_string(remove)+", adopt "+std::to_string(adopt)+(h.ok?"":" (the server did not accept the hello: nothing applied)"));}
     for(auto& a:h.answers){
         if(size_t(a.index)>=p.held.size())continue;
         uint64_t slot=p.held[size_t(a.index)];
@@ -592,7 +594,8 @@ void Core::storyUnits(){
             // The order was completed here: the last hand-in ends it before its row is read delivered. A unit the ledger still has
             // on this porter went in with it (live: the order left the orders under way in the same look as its last record).
 #ifndef MUTANT_CASELEDGER_COMPLETED_UNDELIVERED
-            if(completed_.count(c.mission)&&c.where=="porter"&&c.holder==me_&&now_>=en.retryAt){Request q=base(Op::Deliver,en);en.opTag=send(q,Pending{});}
+            if(completed_.count(c.mission)&&c.where=="porter"&&c.holder==me_&&now_>=en.retryAt){Request q=base(Op::Deliver,en);en.opTag=send(q,Pending{});
+                out_.log.push_back("unit "+id+" delivered because its order "+std::to_string(c.mission)+" completed here while the case was still on this porter");}
 #endif
             continue;}
         if(m->second.delivered.count(uint8_t(c.unit))){
@@ -601,9 +604,15 @@ void Core::storyUnits(){
             else if(c.where=="ground"&&porterKnown_&&dist(c.at,porter_)<=cfg_.takeStagedRange){   // staged by the terminal like a put-down
                 Request q=base(Op::Take,en);en.opTag=send(q,Pending{});}
             continue;}
-        if(c.where!="delivered"||!m->second.hasDestination||!porterKnown_||dist(porter_,m->second.destination)>cfg_.arriveRange)continue;
+        // Why the arrived copy of a delivered unit is not made, said once per unit and reason (it is expected while the order is under way here).
+        auto skip=[&](const char* kind,const std::string& why){if(c.where=="delivered"&&logTold_.insert(id+kind).second)out_.log.push_back("unit "+id+" arrived copy not made: "+why);};
+        if(c.where!="delivered")continue;
+        if(!m->second.hasDestination){skip("dest","this game has no destination for order "+std::to_string(c.mission)+" yet");continue;}
+        if(!porterKnown_){skip("porter","the porter's place is not known");continue;}
+        if(dist(porter_,m->second.destination)>cfg_.arriveRange){skip("far","the porter is "+std::to_string(int(dist(porter_,m->second.destination)))+" m from the destination (made within "+std::to_string(int(cfg_.arriveRange))+" m)");continue;}
         bool has=false;for(auto& [slot,l]:locals_)if(!l.dead&&l.arrived&&l.mission==c.mission&&l.unit==c.unit)has=true;
-        if(has||(en.arriveAt&&now_-en.arriveAt<cfg_.createCooldownMs))continue;
+        if(has)continue;   // this game already shows its copy: nothing to explain
+        if(en.arriveAt&&now_-en.arriveAt<cfg_.createCooldownMs){skip("cool","one was made "+std::to_string(now_-en.arriveAt)+" ms ago (cooldown "+std::to_string(cfg_.createCooldownMs)+" ms)");continue;}
         Action a;a.kind=Action::Arrive;a.id=c.id;a.hash=c.hash;a.item=c.item;a.area=area_;a.life[0]=c.life[0];a.life[1]=c.life[1];a.amount=c.amount;
         a.mission=c.mission;a.unit=c.unit;a.type=c.type;a.flags=c.flags;
         // The cases lie around the goal, each unit in its own place (as storycases spreads them).
@@ -651,8 +660,9 @@ Output Core::tick(const Tick& in){
         bool bigBefore=prevSlots_.size()>=4;
         load=rs.size()>=4&&fresh*2>rs.size()&&((bigBefore&&gone*2>prevSlots_.size())||(!bigBefore&&fresh==rs.size()));}
     if(load){
+        out_.log.push_back("a load was detected ("+std::to_string(rs.size())+" records, most with new handles): mappings dropped, hello follows");
         locals_.clear();for(auto& [id,e]:cases_){e.slot=0;e.opTag=0;e.reserveTag=0;e.reserved=false;e.createdAt=0;e.movedAt=0;}
-        expects_.clear();pending_.clear();out_.actions.clear();told_.clear();}
+        expects_.clear();pending_.clear();out_.actions.clear();told_.clear();logTold_.clear();}
     bool start=!primed_||load;
     if(start){helloPending_=true;helloSent_=false;helloAt_=0;}
     // The records: new ones (a mirror made for the ledger is recognised), changed ones, and the ones that vanished.
@@ -694,7 +704,7 @@ Output Core::tick(const Tick& in){
         convergeCases();
         storyUnits();
         lifeBatch();}
-    Output o;o.requests.swap(out_.requests);o.actions.swap(out_.actions);o.notices.swap(out_.notices);
+    Output o;o.requests.swap(out_.requests);o.actions.swap(out_.actions);o.notices.swap(out_.notices);o.log.swap(out_.log);
     return o;
 }
 }

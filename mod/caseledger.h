@@ -77,7 +77,8 @@ struct Action {
     uint64_t mission=0; int unit=-1; uint8_t type=0, flags=0;
     // Create/AddToPorter: write amount to record +100 after creation; 0 keeps the item's default.
 };
-struct Output { std::vector<Request> requests; std::vector<Action> actions; std::vector<std::string> notices; };
+// notices are shown to the player; log is for the mod log only (what the core decided and why it did not act: nothing in it changes behaviour).
+struct Output { std::vector<Request> requests; std::vector<Action> actions; std::vector<std::string> notices; std::vector<std::string> log; };
 
 enum class Menu { Unknown, Closed, Open };
 
@@ -156,7 +157,7 @@ private:
     Output out_; uint64_t now_=0; std::string me_; std::array<double,3> porter_{}; bool porterKnown_=false; int64_t area_=0;
     Menu menu_=Menu::Unknown; bool primed_=false, helloPending_=false, helloSent_=false, on_=true; uint64_t helloAt_=0;
     std::vector<uint64_t> prevSlots_;
-    std::map<uint64_t,Mission> missions_; std::set<uint64_t> told_, completed_;
+    std::map<uint64_t,Mission> missions_; std::set<uint64_t> told_, completed_; std::set<std::string> logTold_;   // logTold_: a log line said once (a reason for a skipped arrival)
     // helpers
     uint64_t send(Request,Pending);
     void applyCase(const Case&);

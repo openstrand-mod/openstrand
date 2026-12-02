@@ -354,6 +354,7 @@ namespace mod_runtime {
         storyCasesAt=now;
         if(storyPolicyRead.valid()&&storyPolicyRead.wait_for(std::chrono::seconds(0))==std::future_status::ready){
             auto r=storyPolicyRead.get();storyPolicy.read(r.status==200?r.body:std::string(),now);
+            if(r.status!=200)noteLimited("storycases-policy",60000,"STORYCASES server policy read failed: status "+std::to_string(r.status)+(r.status?": "+r.body.substr(0,120):std::string(" (no answer)"))+"; the last known policy applies");
             cutvotePolicy.read(r.status==200?r.body:std::string(),now);
         }
         if(!storyPolicyRead.valid()&&now>=storyPolicyNext){
@@ -365,7 +366,9 @@ namespace mod_runtime {
         if(storyPolicy.noticeOrders(settings)){note("STORYCASES server requested sharing; group_orders is off, story sharing unavailable\n");}
         if(settings.sharing)groupCourier();
         auto anchor=anchorNow();
-        if(anchor.entity&&anchor.entity!=storyCasesPorter){storyCases.reset();storyCasesPorter=anchor.entity;}
+        if(anchor.entity&&anchor.entity!=storyCasesPorter){
+            if(!storyCases.underWay().empty()){std::ostringstream o;o<<"STORYCASES orders no longer under way: a load (the porter changed); orders";for(auto m:storyCases.underWay())o<<" "<<m;o<<"\n";note(o.str().c_str());}
+            storyCases.reset();storyCasesPorter=anchor.entity;}
         if(!storyCasesRead){
             // The same redirected save-account discovery used by story resync. The ledger is outside the saves,
             // in the mod's data folder, so loading an older checkpoint cannot forget a removed case.
@@ -374,7 +377,7 @@ namespace mod_runtime {
                 std::ifstream f(storyCasesFile);std::stringstream b;b<<f.rdbuf();
                 if(f&& !storyCases.load(b.str())){note("STORYCASES recovery file unreadable; world copies kept\n");return;}
                 storyCasesSaved=storyCases.dump();storyCasesRead=true;
-            }catch(const std::exception&){return;}   // account discovery is retried after a save tree appears
+            }catch(const std::exception& e){noteLimited("storycases-account",60000,std::string("STORYCASES save account not found yet (tried again later): ")+e.what());return;}   // account discovery is retried after a save tree appears
         }
         mod::storycases::View v;v.wall=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count());v.connected=config.group&&crowd&&crowd->client().online();v.sharing=settings.sharing&&storyCasesOn&&!config.strandToken.empty();
         v.finish=settings.finish;v.takeCases=settings.takeCases;v.lastCase=settings.lastCase;v.deliveredCargo=settings.deliveredCargo;
@@ -391,9 +394,19 @@ namespace mod_runtime {
                 if(g.points>1)v.multipleGoals.insert(g.id);
                 else if(g.found)v.goals[g.id]={g.at[0],g.at[1],g.at[2]};
             }
-        }catch(const std::exception&){}   // destination arrivals wait for a readable goal
+        }catch(const std::exception& e){noteLimited("storycases-goals",60000,std::string("STORYCASES order goal points unreadable (destination arrivals wait): ")+e.what());}   // destination arrivals wait for a readable goal
         const std::set<uint64_t> underWayBefore=storyCases.underWay();
         auto step=storyCases.step(v,now);
+        // Say why an order left the orders under way (once, at the look it happened): the first thing a lost case or a stuck hand-in needs.
+        for(auto m:underWayBefore)if(!storyCases.underWay().count(m)){
+            std::ostringstream o;o<<"STORYCASES order "<<m<<" no longer under way: ";
+            const mod::orders::Order* found=nullptr;for(auto& x:v.orders)if(x.id==m)found=&x;
+            if(v.loading)o<<"a load (the order list is not trusted while the game loads)";
+            else if(!found)o<<"it is gone from the order list";
+            else if(found->result==mod::orders::Completed)o<<"completed";
+            else if(found->state!=mod::orders::Progress)o<<"given up or failed (state "<<found->state<<" result "<<unsigned(found->result)<<")";
+            else o<<"no longer shared (fewer than two cases, several goal points, or sharing off)";
+            o<<"\n";note(o.str().c_str());}
         // With the case ledger on, the ledger keeps the units of these orders (caseledger.h; docs/design/case-ledger.md, "Story units in
         // the ledger"): the holds, hand-ins and recovery journal are not carried out, no copy is removed or made here. The finish policies
         // above stay. The ledger is given what this look read: the orders under way, their delivered rows, where they are handed in.
@@ -539,7 +552,7 @@ namespace mod_runtime {
     }
     void Runtime::tickGroupEnemies(uint64_t now){
         if(!config.groupEnemies||config.strandToken.empty()||!sampler)return;
-        if(!enemyTried){try{campAlert=mod::enemies::nativeAlert(*sampler);}catch(const std::exception&){}}
+        if(!enemyTried){try{campAlert=mod::enemies::nativeAlert(*sampler);}catch(const std::exception& e){note((std::string("ENEMY camp alert call unavailable: ")+e.what()+"\n").c_str());}}
         if(!enemyTried){enemyTried=true;try{enemyDefeat=mod::enemies::nativeDefeat(*sampler);}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
         if(!enemyDefeat)return;
         if(!groupCourier())return;
