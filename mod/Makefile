@@ -523,12 +523,12 @@ build/groupcargo-test: groupcargo_test.cpp groupcargo.cpp groupcargo.h cargo.h .
 	$(CXX) $(FLAGS) -pthread groupcargo_test.cpp groupcargo.cpp -o $@
 # The case ledger's mod core (caseledger.h; docs/design/case-ledger.md, phase 2): five mutants.
 CASELEDGER_SRC = caseledger_test.cpp caseledger.cpp
-CASELEDGER_MUTANTS = CASELEDGER_WALK_RULE CASELEDGER_LOSER_KEEPS CASELEDGER_ECHO CASELEDGER_HELLO_IGNORED CASELEDGER_NO_RESERVE
+CASELEDGER_MUTANTS = CASELEDGER_WALK_RULE CASELEDGER_LOSER_KEEPS CASELEDGER_ECHO CASELEDGER_HELLO_IGNORED CASELEDGER_NO_RESERVE CASELEDGER_VANISH_LOST
 build/caseledger-test: $(CASELEDGER_SRC) caseledger.h cargo.h ../world/json.h | build
 	$(CXX) $(FLAGS) $(CASELEDGER_SRC) -o $@
 caseledger-test: build/caseledger-test
 	./build/caseledger-test
-	python3 -B mutants.py --sources "$(CASELEDGER_SRC)" --prefix build/mutant-caseledger- $(CASELEDGER_MUTANTS) && echo KILLED 5 case ledger mutants
+	python3 -B mutants.py --sources "$(CASELEDGER_SRC)" --prefix build/mutant-caseledger- $(CASELEDGER_MUTANTS) && echo KILLED 6 case ledger mutants
 .PHONY: caseledger-test
 build/livebuild-test: livebuild_test.cpp livebuild.cpp livebuild.h structures.h ../world/json.h | build
 	$(CXX) $(FLAGS) livebuild_test.cpp livebuild.cpp -o $@

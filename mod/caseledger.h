@@ -102,9 +102,11 @@ public:
     void feed(int status,const std::string& body,uint64_t now);
     // AddToPorter could not be done (full load): the case is made on the ground at the porter's feet and put there.
     void addFailed(const std::string& caseId,uint64_t now);
-    // The wrapper saw the record `slot` consumed by a delivery (call before the tick that sees it vanish): reported as
-    // `deliver` instead of `lose`.
+    // A carried record that vanishes is reported as `gone` (used up: materials spent on a build, a case broken). The
+    // wrapper says first (before the tick that sees it vanish) when the game delivered it (`deliver`) or made it its own
+    // lost cargo (`lose`: death, voidout; research H6), so the others are shown lost cargo only when the game made some.
     void delivered(uint64_t slot);
+    void lost(uint64_t slot);
     // The giver's game, after the taker's game asked for the case: the `give` request for the case this record is.
     std::optional<Request> give(uint64_t slot,const std::string& to,const std::string& dest,uint64_t now);
     // What the core knows.
@@ -119,7 +121,7 @@ private:
         uint32_t index=0, hash=0, item=0; uint8_t where=0, kind=0; std::array<double,3> position{}, carriedAt{}, stagedPorter{};
         uint64_t mission=0; float life[2]{};
         std::string id;                                  // the case it is ("" when none)
-        bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false;
+        bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false, lost=false;
         double stagedPath=0; uint64_t stillSince=0, heldAt=0, downAt=0, deadAt=0, retryAt=0, makeRef=0;
         uint32_t vetoIndex=0;
     };

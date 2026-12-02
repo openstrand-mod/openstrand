@@ -231,9 +231,12 @@ static void vanishing(){
     Game f("me");boot(f);ground(f,"c1",5);f.porter={200,0,0};f.rs.pop_back();
     CHECK(f.collect(500).empty());   // nothing told
     f.porter={0,0,0};f.run(11000);CHECK(f.count(Crate)==1&&f.core.mapped()==1);   // shown again
-    // A carried case that vanishes: `lose` at his place; `deliver` when the game's wrapper saw the delivery.
+    // A carried case that vanishes: `gone` (used up), never lost cargo for the others; `lose` at his place when the
+    // wrapper saw the game make it lost cargo; `deliver` when it saw the delivery.
+    Game u("me");boot(u);u.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),u.now);u.tick();u.tick();u.rs.pop_back();
+    o=u.tick();CHECK(find(o,Op::Gone)&&!find(o,Op::Lose));
     Game h("me");boot(h);h.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),h.now);h.tick();h.tick();
-    uint64_t hs=h.hashed(Crate,2)->slot;h.porter={7,8,9};h.rs.pop_back();
+    uint64_t hs=h.hashed(Crate,2)->slot;h.core.lost(hs);h.porter={7,8,9};h.rs.pop_back();
     o=h.tick();r=find(o,Op::Lose);CHECK(r&&r->id=="c1"&&r->fromWhere=="porter"&&r->fromHolder=="me"&&r->at[0]==7&&r->at[2]==9);
     Game d("me");boot(d);d.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),d.now);d.tick();d.tick();
     d.core.delivered(d.hashed(Crate,2)->slot);d.rs.pop_back();(void)hs;

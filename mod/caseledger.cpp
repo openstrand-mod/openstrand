@@ -106,6 +106,7 @@ std::optional<Case> Core::find(const std::string& id) const {auto e=cases_.find(
 bool Core::mirror(uint64_t slot) const {auto l=locals_.find(slot);return l!=locals_.end()&&l->second.mirror;}
 size_t Core::mapped() const {size_t n=0;for(auto& l:locals_)if(!l.second.id.empty()&&!l.second.dead)++n;return n;}
 void Core::delivered(uint64_t slot){auto l=locals_.find(slot);if(l!=locals_.end())l->second.delivered=true;}
+void Core::lost(uint64_t slot){auto l=locals_.find(slot);if(l!=locals_.end())l->second.lost=true;}
 
 void Core::applyCase(const Case& c){
     auto& e=cases_[c.id];
@@ -191,7 +192,12 @@ void Core::vanished(uint64_t slot,Local& l){
         if(porterKnown_&&dist(l.position,porter_)<=cfg_.vanishRange){
             Request q=base(Op::Gone,en);en.opTag=send(q,Pending{});}
     }else if(en.c.where=="porter"&&en.c.holder==me_){
-        Request q=base(l.delivered?Op::Deliver:Op::Lose,en);q.at=porter_;q.area=area_;q.mission=en.c.mission;
+#ifdef MUTANT_CASELEDGER_VANISH_LOST
+        Request q=base(l.delivered?Op::Deliver:Op::Lose,en);q.at=porter_;
+#else
+        Request q=base(l.delivered?Op::Deliver:l.lost?Op::Lose:Op::Gone,en);q.at=porter_;
+#endif
+        q.area=area_;q.mission=en.c.mission;
         en.opTag=send(q,Pending{});}
 }
 
