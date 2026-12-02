@@ -440,3 +440,17 @@ this research record.
   the component is removed cleanly with the body, is a live question.
 - The exact ownership of the two HUD logics (action-icon vs located) for the terminal prompt is not proved; both draw
   the same family of prompt and both were read here.
+
+## Live results (2026-12-02, first run)
+
+One game, the lab verb `prompt` (debug-menu.md, "Interaction prompt"), at the Capital Knot distribution centre floor.
+
+| Check | Result |
+|---|---|
+| The player-action object | Reached (porter `+0x5460` -> `+0x54a0` -> `+0x828`). With nothing selected it reads record `0`, label `3`, selection counter `0xffffffff`. |
+| Register / list | `0x26e6fb0` adds the record: the list at `DSPlayerSystem+0x206a0` reads count 1 with the mod's id, place, 45 degree cone and label. Unregister and register again (the verb's move) works. |
+| The game's own cargo prompt | A crate 2 m ahead shows the game's `E Carry on Back` prompt (the style wanted). That prompt is **not** a record of this list: the list held only the mod's record while it showed. |
+| An ordinary record (id 1, label 9 `Transfer`, arg4 0, arg5 0, flag 0) | 1.75 m ahead at chest height, with and without the crate nearby: **not selected** (record `0`, label `3`), nothing drawn. |
+| The special id `0x265fb434` (label 9, flag 1) | **Selected, then the game faulted**: access violation reading `0x84` at `ds.exe+0x2c69110`, stack `0x2ce0f2f` <- `0x27f3f02` (inside the selector `0x27f3430`) <- `0x27eb98f` <- `0x2993d77`. The selector passes this id on to the cargo (`DSBaggage2`) code, which needs a real case: the special id is the cargo path, not a general one. Never register it without a case. |
+
+Reading: the selector reaches records, and the special id skips the test that dropped id 1 (line of sight, `0x26ec300`, per the static reading) and goes to cargo code. Open: why an ordinary record is dropped (the line-of-sight call's meaning and arguments, the label/arg4 values the game's scripts use) and where `Carry on Back` comes from.
