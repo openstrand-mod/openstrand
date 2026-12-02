@@ -105,10 +105,13 @@ namespace mod_runtime {
                 const bool chatty=what.op==Op::Reserve||what.op==Op::Release||what.op==Op::Life;
                 if(a.status!=200||!chatty||caseLog(line+what.id,now,10000))
                     note(("CASES "+line+" "+(what.id.empty()&&r.hasCase?r.c.id:what.id)+" -> status "+std::to_string(a.status)+(r.code.empty()?"":" ("+r.code+")")+(a.status==200?std::string():": "+a.body.substr(0,160))+"\n").c_str());}
+            if(what.op==Op::Give){auto g=caseGiveTo.find(a.tag);
+                if(g!=caseGiveTo.end()){if(a.status==200){const std::string t="You handed your cargo to "+g->second+".";handoverLines.push_back(std::u16string(t.begin(),t.end()));}caseGiveTo.erase(g);}}
             caseCore->reply(a.tag,a.status,a.body,now);}
         for(auto& f:caseCourier->feeds()){
             ++caseCount.fed;
             if(!caseFeedNoted&&f.feed.read){caseFeedNoted=true;note(("CASES the server lists "+std::to_string(f.feed.cases.size())+" cases near this porter"+(f.feed.on?"":" (cargo is off there)")+"\n").c_str());}
+            if(f.feed.read&&!f.feed.me.empty())caseAccount=f.feed.me;   // a porter who has only been given cases knows his account from the read
             caseCore->feed(f.feed,now);}
         // Nothing is done to the game while it is not in play.
         if(!cache.available||cache.gated||inEvent)return;
@@ -136,6 +139,7 @@ namespace mod_runtime {
             if(seen){it=caseGives.erase(it);continue;}
             if(now-it->at>=AddWaitMs){++caseCount.failed;note(("CASES no record of "+it->id+" appeared after 8 s: set down at his feet\n").c_str());caseCore->addFailed(it->id,now);it=caseGives.erase(it);continue;}
             ++it;}
+        caseLoseWatch(in.records,now);
         auto out=caseCore->tick(in);
         for(auto& q:out.requests){
             caseSent[q.tag]={q.op,q.id};
@@ -187,6 +191,38 @@ namespace mod_runtime {
             ++caseCount.notices;note(("CASES notice: "+n+"\n").c_str());
             handoverLines.push_back(std::u16string(n.begin(),n.end()));}
     }
+    bool Runtime::caseHandOver(const mod::handover::Choice& choice,const std::optional<mod::handover::Near>& target,uint64_t now){
+        using namespace mod::caseledger;
+        if(!config.caseLedger||!caseCore||!caseCourier||choice.refused||choice.gear||!choice.hash)return false;
+        uint64_t slot=0;for(auto& r:handSeen)if(r.index==choice.index&&r.hash==choice.hash){slot=r.slot;break;}
+        if(!slot||caseCore->caseOf(slot).empty())return false;   // not a case of the ledger: the old hand-over
+        auto say=[&](const std::string& t){handoverLines.push_back(std::u16string(t.begin(),t.end()));};
+        if(!target){say("Nobody is near enough to hand cargo to.");return true;}
+#ifndef MOD_MUTANT_CASES_WIRE_NO_GIVE
+        auto q=caseCore->give(slot,"","porter",now);
+        if(!q){say("This cargo is being moved: try again in a moment.");return true;}
+        q->toRelay=mod::handover::hex(target->id);
+        caseSent[q->tag]={q->op,q->id};caseGiveTo[q->tag]=target->name.empty()?std::string("the other porter"):target->name;
+        note(("CASES give "+q->id+" to "+q->toRelay+"\n").c_str());
+        std::vector<Request> one;one.push_back(*q);caseCourier->send(std::move(one));
+#else
+        (void)target;
+#endif
+        return true;
+    }
+    void Runtime::caseLoseWatch(const std::vector<mod::cargo::Record>& rs,uint64_t now){
+        constexpr uint64_t DownWindowMs=30000;
+        if(vitalsSeen.known&&vitalsSeen.dead)caseDeadAt=now;
+        std::set<uint64_t> here;for(auto& r:rs)here.insert(r.slot);
+        const bool down=caseDeadAt&&now-caseDeadAt<=DownWindowMs;
+        for(auto slot:caseCarried)if(!here.count(slot)&&down){
+#ifndef MOD_MUTANT_CASES_WIRE_NO_LOSE
+            caseCore->lost(slot);
+#endif
+            if(caseLog("lost"+std::to_string(slot),now,5000))note("CASES a carried case was made lost cargo by the game\n");}
+        caseCarried.clear();
+        for(auto& r:rs)if(mod::cargo::location(r)==mod::cargo::OnPorter&&!caseCore->caseOf(r.slot).empty())caseCarried.insert(r.slot);
+    }
 #ifdef MOD_FAKE_NETWORK
     // The fake world's cargo (mod_test_cases): "add HASH ground X Y Z" (game axes), "add HASH carried", "pick HASH" (the
     // nearest one on the ground goes onto the porter), "drop HASH" (a carried one onto the ground at his feet), "reload"
@@ -216,6 +252,10 @@ namespace mod_runtime {
             for(auto& r:fakeLedger)if(r.hash==hash){
                 if(verb=="life"){r.life[0]=a;r.life[1]=b;}else r.amount=a;
                 return 1;}
+            return 0;}
+        if(verb=="vanish"){   // the game freed a carried record (used up, or made lost cargo: the porter's state tells which)
+            uint32_t hash=0;in>>hash;
+            for(auto it=fakeLedger.begin();it!=fakeLedger.end();++it)if(it->hash==hash&&mod::cargo::location(*it)==mod::cargo::OnPorter){fakeLedger.erase(it);return 1;}
             return 0;}
         if(verb=="reload"){for(auto& r:fakeLedger)r.slot=fakeLedgerSlot+=0x10;return 1;}
         if(verb=="clear"){fakeLedger.clear();return 1;}

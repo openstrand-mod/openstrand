@@ -12,9 +12,15 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
            none is made twice or reported gone, the ledger still has four cases of hers, Bob's game shows none of them
   life     Ann's carried case loses condition; after she sets it down, Bob's copy has the ledger's condition
   amount   a material case Ann sets down appears with amount 25 in Bob's game; a new carried record gets its amount too
+  give     (group_handover too) Ann carries a ledger case; H hands it to Bob 2 m away: Bob carries it, Ann's copy goes, the
+           ledger says porter Bob, the old hand-over was not used. With Bob 40 m away H hands nothing over (Ann keeps it), and a
+           give the server is asked for from 40 m is refused (403) and leaves the case with Ann
+  lose     a carried case the game used up is gone in the ledger; one the game freed while its porter was down is lost, and
+           the other game shows neither
 
   python3 test_cases_group.py WORLD                     the properties, then the mutant builds (CASES_WIRE_NO_DELETE,
-                                                        CASES_WIRE_NO_VETO, CASES_WIRE_NO_LIFE, CASES_WIRE_NO_AMOUNT)
+                                                        CASES_WIRE_NO_VETO, CASES_WIRE_NO_LIFE, CASES_WIRE_NO_AMOUNT,
+                                                        CASES_WIRE_NO_GIVE, CASES_WIRE_NO_LOSE)
   python3 test_cases_group.py WORLD LIBRARY PROPERTY    one property against another build
 """
 import ctypes as c
@@ -29,7 +35,7 @@ from test_others_broadcast import Game, free_port, oracle as broadcast_oracle, o
 from test_bugmark_group import logs, verify_chain
 import test_strand_notices as strand
 from mutants import parallel
-from test_handover_group import Server as HandServer
+from test_handover_group import Server as HandServer, press
 
 ROOT=Path(__file__).resolve().parent
 CRATE,CRATE2,CRATE3=0x1111,0x2222,0x3333
@@ -235,11 +241,74 @@ def amount(library,world):
         finally:w.close()
         oracle('CASES setamount ' in text['Bob'] and 'CASES setamount ' in text['Ann'],('amount log lines',text))
 
-PROPERTIES=dict(shared=shared,race=race,veto=veto,reload=reload,life=life,amount=amount)
+def carry(w,g,other,hash):
+    """`g` sets a new case down and picks it up again: the ledger says porter `g`, and `other` has no copy."""
+    w.set_down(g,hash,other);run(w.games,2)
+    command(g,'pick %d'%hash)
+    oracle(run(w.games,30,lambda:have(g,hash,True) and not have(other,hash) and any(x['where']=='porter' and x['hash']==hash for x in cases(w.server,w.tokens[g.name]))),
+           ('the case never became his',hash,[ledger(x.status())['records'] for x in w.games],cases(w.server,w.tokens[g.name])))
+def entry(w,g,hash):
+    found=[x for x in cases(w.server,w.tokens[g.name]) if x['hash']==hash];oracle(len(found)==1,('one case of that item',hash,found));return found[0]
+
+def give(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder,extra={'group_handover':True})
+        try:
+            w.start();a,b=w.a,w.b
+            oracle(run(w.games,10,lambda:all(s.status()['group_handover']['on'] for s in w.games)),('hand-over on',[g.status()['group_handover'] for g in w.games]))
+            carry(w,a,b,CRATE);carry(w,a,b,CRATE2)
+            # H: Bob is 2 m away. One of them goes to him.
+            press(a,'key H 250\nwait 250\n')
+            oracle(run(w.games,30,lambda:sum(len(have(g,x,True)) for g in (b,) for x in (CRATE,CRATE2))==1 and sum(len(have(a,x)) for x in (CRATE,CRATE2))==1),
+                   ('the case never went to Bob',[ledger(g.status())['records'] for g in w.games],cases(w.server,w.tokens['Ann'])))
+            run(w.games,4)   # anything more that would happen
+            given=[x for x in (CRATE,CRATE2) if have(b,x,True)][0];kept=CRATE2 if given==CRATE else CRATE
+            oracle(len(have(b,given,True))==1 and not have(a,given) and len(have(a,kept,True))==1 and not have(b,kept),('Bob carries the one, Ann the other',[ledger(g.status())['records'] for g in w.games]))
+            oracle(entry(w,a,given)['where']=='porter' and entry(w,a,given)['holder']==ledger(b.status())['account'] and entry(w,a,kept)['holder']==ledger(a.status())['account'],('the ledger: porter Bob and porter Ann',cases(w.server,w.tokens['Ann'])))
+            oracle(ledger(b.status())['added']==1 and ledger(a.status())['deleted']>=1 and ledger(a.status())['created']==0,('Bob made it in his load, Ann deleted hers',ledger(a.status()),ledger(b.status())))
+            hand_a=a.status()['group_handover'];oracle(hand_a['offered']==0 and hand_a['handed']==0 and b.status()['group_handover']['received']==0,('the old hand-over was not used',hand_a))
+            oracle('You handed your cargo to Bob.' in a.status()['notices_shown'],('Ann was told',a.status()['notices_shown']))
+            # Bob 40 m away: H hands nothing over, and the server refuses a give from there.
+            b.place((50,20,30));run(w.games,6)
+            press(a,'key H 250\nwait 250\n')
+            oracle(run(w.games,15,lambda:'Nobody is near enough to hand cargo to.' in a.status()['notices_shown']),('Ann never told nobody is near',a.status()['notices_shown']))
+            account=ledger(a.status())['account'];mine=entry(w,a,kept)
+            status,body=w.server.call('POST','/coop/cases',{'op':'give','id':mine['id'],'from':{'where':'porter','holder':account},'dest':'porter','to_relay':'%016x'%2},headers={'X-Coop-Token':w.tokens['Ann']})
+            oracle(status==403 and body.get('code')=='far',('a give from 40 m must be refused',status,body))
+            run(w.games,4)
+            oracle(len(have(a,kept,True))==1 and not have(b,kept) and entry(w,a,kept)['holder']==account,('Ann keeps it',[ledger(g.status())['records'] for g in w.games],entry(w,a,kept)))
+            text=w.chains()
+        finally:w.close()
+        oracle('CASES give ' in text['Ann'] and 'CASES give '+mine['id']+' -> status 403' not in text['Ann'] and 'CASES add ' in text['Bob'],('the log lines',text['Ann'][-1500:],text['Bob'][-1500:]))
+
+def lose(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            carry(w,a,b,CRATE);carry(w,a,b,CRATE2)
+            # Used up (a build's materials): gone.
+            command(a,'vanish %d'%CRATE)
+            oracle(run(w.games,20,lambda:entry(w,a,CRATE)['where']=='gone'),('the used case is not gone',cases(w.server,w.tokens['Ann'])))
+            # Her porter goes down and the game frees the case (made it lost cargo): lost, where she was.
+            a.lib.mod_test_set_vitals(1,0);run(w.games,3)
+            command(a,'vanish %d'%CRATE2)
+            oracle(run(w.games,20,lambda:entry(w,a,CRATE2)['where']=='lost'),('the lost case is not lost',cases(w.server,w.tokens['Ann'])))
+            run(w.games,4)
+            oracle(not have(a,CRATE) and not have(a,CRATE2) and not have(b,CRATE) and not have(b,CRATE2),('no game shows either',[ledger(g.status())['records'] for g in w.games]))
+            oracle(ledger(a.status())['created']==0 and ledger(b.status())['created']==ledger(b.status())['created'] and ledger(b.status())['added']==0,('nothing was made again',ledger(a.status()),ledger(b.status())))
+            lost=entry(w,a,CRATE2);oracle((abs(lost['x']-a.core()[0])<1 and abs(lost['y']-a.core()[1])<1 and abs(lost['z']-a.core()[2])<1),('lost where she stood',lost,a.core()))
+            text=w.chains()
+        finally:w.close()
+        oracle('CASES gone ' in text['Ann'] and 'CASES lose ' in text['Ann'] and 'made lost cargo' in text['Ann'],('the log lines',text['Ann'][-1500:]))
+
+PROPERTIES=dict(shared=shared,race=race,veto=veto,reload=reload,life=life,amount=amount,give=give,lose=lose)
 MUTANTS={'fake-cases-no-delete.so':('shared','race'),   # the ones that need a Delete action carried out
          'fake-cases-no-veto.so':('veto',),
          'fake-cases-no-life.so':('life',),
-         'fake-cases-no-amount.so':('amount',)}
+         'fake-cases-no-amount.so':('amount',),
+         'fake-cases-no-give.so':('give',),     # H on a ledger case sends no give
+         'fake-cases-no-lose.so':('lose',)}     # the ledger is not told the game made the case lost cargo
 def kill(args):
     world,mutant,prop=args
     r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),prop],capture_output=True,text=True,timeout=300)
@@ -252,4 +321,4 @@ if __name__=='__main__':
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world);print('ok',name,flush=True)
         for result in parallel(kill,[(world,mutant,prop) for mutant,props in MUTANTS.items() for prop in props]):print(result,flush=True)
-        print('Case ledger in group play (fake world through openstrand-server): shared, race, veto, reload, condition and material amount')
+        print('Case ledger in group play (fake world through openstrand-server): shared, race, veto, reload, condition, material amount, hand-over (give) and lost cargo')

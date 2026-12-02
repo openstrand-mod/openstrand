@@ -18,6 +18,14 @@ mod, and the first to take it has it; lost cargo is what the game itself counts 
 a terminal for its owner's likes. A crate shared both ways would be in the others' worlds twice: the server never hands
 as lost cargo a mission whose cases are its owner's crates already set down there (same item, within 3 m).
 
+**With `case_ledger` on** the ledger follows what the game does to a case its porter carries (`mod_runtime_cases.cpp`
+`caseLoseWatch`): a carried ledger case whose record is freed within 30 s of the porter going down (the vitals' dead state) is
+reported as `lose` at his place (the game made it lost cargo; the ledger says `lost`, the other games remove their copy and the
+game's own lost-cargo missions show it to whoever finds it); any other carried case that vanishes near him (materials spent on
+a build, a case broken) is `gone`, never lost cargo. A case the game drops to the ground on death is the ordinary set-down
+(`put`). Voidouts are not detected as lost yet (no game signal found: research H6). Tests: `test_cases_group.py` `lose` (a used
+case is gone, a freed one while down is lost, neither is shown in the other game), mutant build `fake-cases-no-lose.so`.
+
 With `lost_cargo_notices` the owner is told in the game's info log when another player delivered his lost cargo:
 "Sam delivered your lost cargo: 2 cases, 10 likes." (one line per porter per read; "Sam delivered 3 of your lost cargo:
 ..." for several). The mod reads `GET [/PREFIX]/coop/lost` with the notice token (`strand_token`) every 10 s on a thread

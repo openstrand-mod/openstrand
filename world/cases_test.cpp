@@ -221,4 +221,23 @@ static void http(){
     auto k=keyed.casesSay(keyToken,makeBody().dump(),1000);CHECK(k.status==200);take.set("id",json::parse(k.body).get("case").get("id").string());
     keyed.noteTravel(identity::relayId(keys.pub),1,{0,0,0},0,1000,1000);CHECK(keyed.casesSay(keyToken,take.dump(),1000).status==200);
 }
-int main(){moves();refusals();leases();release();absence();feedAndSave();amounts();caps();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+// A give names the receiver by his relay id when the giver's game knows no account (the games see each other by relay id).
+static void giveByRelay(){
+    unsigned n=0;World w([&]{return "token"+std::to_string(++n);});Front front(w,"secret");auto policy=presetPolicy("friends");w.setPolicy(policy);
+    auto request=[&](const std::string& token,const std::string& body,int64_t now=1000){Request r;r.method="POST";r.target="/secret/coop/cases";r.body=body;r.headers["x-coop-token"]=token;return front.handle(r,now);};
+    auto ta=w.apiNoticeToken("ann",1000,"",1).get("token").string(),tb=w.apiNoticeToken("bob",1000,"",2).get("token").string();
+    w.noteTravel(1,1,{0,0,0},0,1000,1000);w.noteTravel(2,1,{2,0,0},0,1000,1000);
+    auto made=request(ta,makeBody().dump());CHECK(made.status==200);auto id=json::parse(made.body).get("case").get("id").string();
+    auto take=parse("{\"op\":\"take\",\"from\":{\"where\":\"ground\",\"holder\":\"\"}}");take.set("id",id);CHECK(request(ta,take.dump()).status==200);
+    auto mine=json::parse(request(ta,take.dump()).body).get("case").get("holder").string();   // his account, from the 409's case
+    auto give=parse("{\"op\":\"give\",\"dest\":\"porter\",\"to_relay\":\"0000000000000002\"}");give.set("id",id);
+    auto from=Value::object();from.set("where","porter");from.set("holder",mine);give.set("from",from);
+    auto unknown=give;unknown.set("to_relay","00000000000000ff");CHECK(request(ta,unknown.dump()).status==404);
+    auto notHex=give;notHex.set("to_relay","bob");CHECK(request(ta,notHex.dump()).status==404);
+    w.noteTravel(2,1,{30,0,0},0,1001,1001);CHECK(request(ta,give.dump(),1001).status==403);   // 30 m: refused, still his
+    w.noteTravel(2,1,{2,0,0},0,1002,1002);
+    auto done=request(ta,give.dump(),1002);CHECK(done.status==200);
+    auto c=json::parse(done.body).get("case");CHECK(c.get("where").string()=="porter"&&c.get("holder").string()!=mine&&c.get("holder").string()==c.get("owner").string());
+    CHECK(request(tb,give.dump(),1003).status==409);   // not his to give twice from the old holder
+}
+int main(){giveByRelay();moves();refusals();leases();release();absence();feedAndSave();amounts();caps();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

@@ -988,7 +988,7 @@ namespace mod_runtime {
             handGive=[this](uint32_t hash){cargoGive(hash);};
             handDrop=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
 #else
-            handRecords=[this](bool){return fakeHand;};
+            handRecords=[this](bool){return config.caseLedger?fakeLedger:fakeHand;};   // with the ledger the fake porter's load is the ledger's
             // The fake porter's carrier: what mod_test_hand_set put in a slot, in its order (the last on top), else nothing
             // readable (the records alone, as before).
             handCarried=[this]()->std::optional<std::vector<mod::carry::Item>>{
@@ -1054,12 +1054,15 @@ namespace mod_runtime {
                 note(("HANDOVER gear chosen: item "+std::to_string(choice.hash)+" record "+std::to_string(choice.index)+" case type "+std::to_string(c)+"\n").c_str());}
             // The key's target: an offer shown or his own hand-over first; else his load offer, or a vehicle he stands next
             // to (cargo only: gear goes to a player); else the nearest player (the hand-over).
+            // With the case ledger a ledger case is handed over by the ledger's `give` (caseHandOver), never by the Desk.
+            if(config.caseLedger&&caseHandOver(choice,mod::handover::nearest(here,nearby),now)){}
+            else{
             std::optional<mod::vehicleload::Target> aimed;
             const bool loadable=loadDesk&&!handDesk->keyBusy()&&!choice.gear;
             if(loadable)aimed=mod::vehicleload::aim(here,loadTargets());
             if(loadable&&(aimed||loadDesk->offerOpen()))
                 handleLoad(loadDesk->press(choice,aimed,here,int64_t(gameArea),now));
-            else handle(handDesk->press(choice,mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}
+            else handle(handDesk->press(choice,mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}}
         if(now-handReadAt<250)return;
         handReadAt=now;const bool full=!handFullAt||now-handFullAt>=mod::activeTimers().cargoFullScanMs;if(full)handFullAt=now;
         handSeen=handRecords(full);

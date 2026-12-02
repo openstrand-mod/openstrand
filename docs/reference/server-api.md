@@ -642,7 +642,7 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
 - `take` moves ground, or the caller's vehicle/cart load, to `porter` caller, within 10 m in the same area.
   It clears the lease. Only the holder moves a carried case with the following operations:
   - `put`: `where` (`ground`, `vehicle`, `cart`) and a place; vehicle/cart also needs `carrier`.
-  - `give`: `to` (the recipient's player account id), `dest` (`porter`, `vehicle`, `cart`), and `carrier` for a
+  - `give`: `to` (the recipient's player account id) or `to_relay` (his relay id, 16 hex digits, as the games see each other; the server resolves the account, `404` when none), `dest` (`porter`, `vehicle`, `cart`), and `carrier` for a
     vehicle/cart. The recipient becomes the owner. Reach is 10 m, or 15 m for a vehicle, in the same area.
   - `deliver`: moves to `delivered`.
   - `lose`: moves to `lost` at the supplied place, with optional `mission`.

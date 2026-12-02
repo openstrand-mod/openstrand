@@ -1379,6 +1379,16 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
     if(!me)return noticeTokenRefused();
     if(policy_.cargo!="on")return refuse(403,"cargo-off","cargo is not shared on this server");
     Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"cases","not JSON");}
+    // A give names its receiver by account, which a game does not know of another player: `to_relay` (his relay id, 16 hex
+    // digits, as the games see each other) is resolved here the way the relay's places are (noteTravel). Never by name.
+    if(d.isObject()&&d.get("op").string()=="give"&&d.has("to_relay")){
+        uint64_t relayId=0;std::string account;
+        if(d.get("to_relay").isString()&&handover::unhex(d.get("to_relay").string(),relayId)&&relayId)
+            for(const auto& kv:players_){const Player& player=kv.second;
+                const uint64_t id=policy_.identity=="keys"?relayIdOf(player.key):player.relayId;
+                if(id&&id==relayId&&!player.banned){account=player.id;break;}}
+        if(account.empty())return refuse(404,"cases","no player with that relay id");
+        d.set("to",account);}
     auto before=cases_.version();auto a=cases_.say(me->id,d,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
     if(cases_.version()!=before){dirty_=true;++changes_;}
     return Reply{a.status,a.body.dump()};
