@@ -861,7 +861,7 @@ ones for player-to-player actions:
 | `0x09` | Open Cargo Menu (not "Transfer") | `0x7d` | Hug |
 | `0x0a` | Deliver Materials | `0x9b` | Retrieve Cargo |
 | `0x0f` / `0x10` | Carry in Right / Left Hand | `0xd3` | Carry Porter |
-| `0x2c` | Transfer from Hand to Back | `0xd4` / `0xd5` / `0xd6` | Offload Corpse / Mama / Chiral Artist |
+| `0x36` | Transfer from Hand to Back | `0xd4` / `0xd5` / `0xd6` | Offload Corpse / Mama / Chiral Artist |
 
 No label reads "Hand Over" or "Give". With function `0xf3` the key glyph is a pictogram (an `A`-like icon), not a
 keyboard key, while the game's own rows show `F` and `C`: this binding has no keyboard key in the current input source.
