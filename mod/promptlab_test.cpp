@@ -59,6 +59,60 @@ struct Rig {
         const auto c=parse(line+" S1","S1");if(!c){return {"PARSE FAILED: "+line};}
         return lab.run(*c,f);}
 };
+// ---- the direct HUD row's fake game ----
+constexpr uint64_t HudU=0x36000000ULL,HudA=0x37000000ULL,PadOp=0x38000000ULL,InBlock=0x39000000ULL,Device=0x3a000000ULL;
+// The label table at P+0x173f4 (research round 2): label of each internal action.
+const uint32_t LabelTable[PadTableLen]={
+    0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0a,0x0b,0x0c,0x0d,0x0e,0x0f, 0x10,0x11,0x1b,0x00,0x00,0x12,0x13,0x14,0x15,0x16,0x17,0x18,0x19,0x1a,0x1c,0x1d,
+    0x1e,0x1f,0x20,0x21,0x22,0x23,0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0xb7,0x2b,0x2c, 0x2d,0x2e,0x2f,0x8e,0x30,0x31,0x32,0x33,0x34,0x35,0x36,0x37,0x60,0x38,0x39,0x3a,
+    0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x41,0x42,0x43,0x44,0x45,0x46,0x47,0x48,0x49,0x4a, 0x4b,0x4c,0x4d,0x4e,0x4f,0x50,0x51,0x52,0x53,0x54,0x55,0x56,0x57,0x58,0x59,0x5a,
+    0x5b,0x6c,0x6d,0x5c,0x5d,0x5e,0x5f,0x61,0x62,0x63,0x64,0x65,0x66,0x67,0x68,0x69, 0x6a,0x6b,0x6f,0x70,0x71,0x72,0x73,0x6e,0x74,0x75,0x76,0x77,0x78,0x79,0x7a,0x7b,
+    0x7c,0x7d,0x7e,0x7f,0x80,0x81,0x82,0x83,0x84,0x85,0x86,0x87,0x88,0x89,0x8a,0xa0, 0xa1,0xa2,0x32,0xa3,0x8b,0x8c,0x8d,0x8f,0x90,0x91,0x92,0x93,0x94,0x95,0x96,0x97,
+    0x98,0x99,0x9a,0x9b,0x9c,0x9d,0x9e,0x9f,0xa4,0xa5,0xa6,0xa7,0xa8,0xa9,0xaa,0xab, 0xac,0xad,0xae,0xaf,0xb0,0xb1,0xb2,0xb3,0xb4,0xb5,0xb6,0xb8,0xb9,0xba,0xbb,0xbd,
+    0xbe,0xbf,0xc0,0xc1,0xc2,0xc3,0xc4,0xc5,0xc6,0xc7,0xc8,0xc9,0xca,0xcb,0xcc,0xcd, 0xce,0xcf,0xd0,0xd1,0xd2,0xd3,0xd4,0xd5,0xd6,0xd7,0xd8,0xd9,0xda,0xdb,0xdc,0xdd,
+    0xde,0xdf,0xe0,0xe1,0xe2,0xe3,0xe4,0xe5,0xe6,0xe7,0xe8};
+struct RowRig {
+    World w;RowBoard board;RowShow show;RowNative nat;int adds=0,removes=0,badIndex=0;uint32_t gen=1;
+    mod::discovery::Sampler s=w.sampler();
+    uint64_t row(int i){return HudA+RowsAt+RowStride*uint64_t(i);}
+    void clearRow(int i){
+        for(uint64_t k=0;k<RowStride;++k)w.put<uint8_t>(row(i)+k,0);
+        for(uint64_t d:{RowDesc1,RowDesc2}){w.put<uint8_t>(row(i)+d,SourceNone);w.put<uint32_t>(row(i)+d+4,FunctionNone);}}
+    // A native row the producer drew: token, action, label and the active byte.
+    void native(int i,uint32_t token,uint32_t action=1,uint32_t label=2){clearRow(i);w.put<uint32_t>(row(i)+RowToken,token);w.put<uint32_t>(row(i)+RowAction,action);w.put<uint32_t>(row(i)+RowLabelAt,label);w.put<uint8_t>(row(i)+RowActive,1);}
+    // The producer: it draws `n` native rows (tokens 100+i) and clears every other row.
+    void producer(int n){for(int i=0;i<RowCount;++i){if(i<n)native(i,100u+uint32_t(i));else clearRow(i);}}
+    void game(){
+        w.bytes(RowSite-7,RowSiteBytes,sizeof RowSiteBytes);
+        {const uint8_t pad[12]={0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc};w.bytes(RowStub,pad,12);}
+        w.bytes(RowProducer,RowProducerBytes,sizeof RowProducerBytes);w.bytes(RowAdd,RowAddBytes,sizeof RowAddBytes);
+        w.bytes(RowAvail,RowAvailBytes,sizeof RowAvailBytes);w.bytes(RowExec,RowExecBytes,sizeof RowExecBytes);w.bytes(RowFeedback,RowFeedbackBytes,sizeof RowFeedbackBytes);
+        w.bytes(RowProgress,RowProgressBytes,sizeof RowProgressBytes);w.bytes(RowRemove,RowRemoveBytes,sizeof RowRemoveBytes);
+        w.put<uint64_t>(Image+HudGlobal,HudU);w.put<uint64_t>(HudU+HudActionSource,HudA);w.put<int32_t>(HudA+ActSpecialMode,0);
+        for(int i=0;i<RowCount;++i)clearRow(i);
+        w.put<uint64_t>(PadOp+PadInput,InBlock);w.put<uint8_t>(InBlock+PlayByte,1);w.put<uint64_t>(InBlock+InputDevice,Device);w.put<uint8_t>(Device+InputSourceAt,3);
+        for(size_t k=0;k<PadTableLen;++k)w.put<uint32_t>(PadOp+PadTable+4*k,LabelTable[k]);
+        // The game's helpers as the bytes pinned in the header do them (the adder refuses special mode and an index outside 0..7).
+        nat.add=[this](uint64_t A,int i,const Header& h){++adds;if(i<0||i>=RowCount){++badIndex;return;}if(w.get<int32_t>(A+ActSpecialMode)!=0)return;
+            for(size_t k=0;k<HeaderSize;++k){w.put<uint8_t>(row(i)+k,h[k]);}
+            w.put<uint8_t>(row(i)+RowActive,1);};
+        nat.available=[this](uint64_t,int i,uint8_t v){if(i>=0&&i<RowCount)w.put<uint8_t>(row(i)+RowAvailable,v);};
+        nat.executed=[this](uint64_t,int i,uint8_t v){if(i>=0&&i<RowCount)w.put<uint8_t>(row(i)+RowExecuted,v);};
+        nat.feedback=[this](uint64_t,int i,uint8_t v){if(i>=0&&i<RowCount)w.put<uint8_t>(row(i)+RowFeedbackAt,v);};
+        nat.progress=[this](uint64_t,int i,float v){if(i>=0&&i<RowCount)w.put<float>(row(i)+RowProgressAt,v);};
+        nat.remove=[this](uint64_t,int i){++removes;if(i>=0&&i<RowCount)clearRow(i);};}
+    RowRig(){game();}
+    RowRequest request(bool gated=false){RowRequest q;q.on=true;q.label=9;q.function=0xf3;q.gen=gen;q.gated=gated;q.body=0;q.range=5;return q;}
+    RowPicture picture(){RowPicture p;p.play=true;p.world=7;p.porterOk=true;p.pos={0,0,0};p.fwd[0]=1;p.fwd[1]=0;p.bodies=1;p.at[0]={3,0,0};return p;}
+    // One frame: the producer's rows (unless it is told not to), then the mod's step; the events it raised.
+    std::vector<RowEvent> step(const RowRequest& q,const RowPicture& p,int native=0,bool producerRuns=true){
+        if(producerRuns)producer(native);
+        show.step(s,Image,PadOp,q,p,nat,board);std::vector<RowEvent> ev;RowEvent e;while(board.pop(e))ev.push_back(e);return ev;}
+    uint32_t tokenAt(int i){return w.get<uint32_t>(row(i)+RowToken);}
+    uint8_t activeAt(int i){return w.get<uint8_t>(row(i)+RowActive);}
+    int mine(){int n=0;for(int i=0;i<RowCount;++i)if(activeAt(i)&&tokenAt(i)==ModToken)++n;return n;}
+};
+bool evHas(const std::vector<RowEvent>& v,RowEvent::Kind k,const char* part){for(auto& e:v)if(e.kind==k&&std::string(e.why).find(part)!=std::string::npos)return true;return false;}
 bool has(const std::vector<std::string>& v,const char* part){for(auto& l:v)if(l.find(part)!=std::string::npos)return true;return false;}
 uint32_t bitsOf(float f){uint32_t b=0;std::memcpy(&b,&f,4);return b;}
 }
@@ -350,6 +404,157 @@ int main(){
      CHECK(!parse("prompt project S1","S1")&&!parse("prompt project 0 S1","S1")&&!parse("prompt project 1 2 S1","S1")&&parse("prompt project 1 S1","S1")&&parse("prompt gates S1","S1")&&!parse("prompt gates 1 S1","S1"));
      Rig n;n.lab.bind([&]{Native k;k.registerInfo=[&](const Block* b,uint32_t id,uint32_t sl,uint32_t l,uint32_t a5,bool fl){n.w.add(b,id,sl,l,a5,fl);};k.unregisterInfo=[](uint32_t){};return k;}());
      n.say("prompt reg 1 3 9 0 1 1 2 3",n.frame());out=n.say("prompt project 1",n.frame());CHECK(has(out,"refused")&&has(out,"not bound"));}
+
+    // ---- the direct HUD row ----
+    {   // the parser
+        const auto c=parse("prompt row 9 0xf3 S1","S1");CHECK(c&&c->verb==Verb::Row&&c->row==RowMode::Show&&c->label==9&&c->function==0xf3&&!c->body&&c->range==0);
+        const auto g=parse("prompt row 0x12 0x105 body 2 3.5 S1","S1");CHECK(g&&g->label==0x12&&g->function==0x105&&g->body==std::optional<uint32_t>(2)&&g->range==3.5);
+        const auto o=parse("prompt row off S1","S1");CHECK(o&&o->verb==Verb::Row&&o->row==RowMode::Off);
+        const auto d=parse("prompt row dump S1","S1");CHECK(d&&d->verb==Verb::Row&&d->row==RowMode::Dump);
+        CHECK(!parse("prompt row S1","S1")&&!parse("prompt row 9 S1","S1")&&!parse("prompt row off 1 S1","S1")&&!parse("prompt row 9 0xf3 body 1 S1","S1")&&!parse("prompt row 9 0xf3 3 4 5 S1","S1"));
+        CHECK(!parse("prompt row 9 0xf3 body 1 0 S1","S1")&&!parse("prompt row 9 0xf3 body 1 -2 S1","S1")&&!parse("prompt row 9 0xf3 body 1 1001 S1","S1")&&parse("prompt row 9 0xf3 body 1 1000 S1","S1"));
+        CHECK(!parse("prompt row 9 0xf3 near 1 5 S1","S1")&&!parse("prompt row x 0xf3 S1","S1")&&!parse("prompt row 9 -1 S1","S1")&&!parse("prompt row 9 0xf3","S1"));}
+    {   // validation: the label table's accepted set and the function enum
+        CHECK(validateRow(9,0xf3).empty()&&validateRow(0,0).empty()&&validateRow(MaxLabel,MaxFunction).empty());
+        CHECK(!validateRow(SkipLabel,0xf3).empty()&&!validateRow(MaxLabel+1,0xf3).empty()&&!validateRow(0xffffffffu,0xf3).empty());
+        CHECK(!validateRow(9,MaxFunction+1).empty()&&!validateRow(9,FunctionNone).empty());}
+    {   // the header: 0x302b940's initial state, then the token, action, label and the first descriptor
+        const Header h=makeHeader(ModToken,9,9,3,0xf3);uint32_t u=0;
+        std::memcpy(&u,h.data(),4);CHECK(u==ModToken);std::memcpy(&u,h.data()+4,4);CHECK(u==9);std::memcpy(&u,h.data()+8,4);CHECK(u==9);
+        CHECK(h[0xc]==3);std::memcpy(&u,h.data()+0x10,4);CHECK(u==0xf3);std::memcpy(&u,h.data()+0x14,4);CHECK(u==0);
+        CHECK(h[0x18]==7);std::memcpy(&u,h.data()+0x1c,4);CHECK(u==0xffffffffu);std::memcpy(&u,h.data()+0x20,4);CHECK(u==0);
+        CHECK(h.size()==0x24&&ModToken!=0);}
+    {   // choosing the row
+        uint8_t a[RowCount]{};uint32_t t[RowCount]{};
+        CHECK(pickRow(a,t)==0);a[0]=a[1]=1;t[0]=t[1]=100;CHECK(pickRow(a,t)==2);
+        a[3]=1;t[3]=ModToken;CHECK(pickRow(a,t)==3);                       // the mod's own row is reused
+        a[3]=0;CHECK(pickRow(a,t)==2);                                     // an inactive row with the mod's token is not one
+        for(int i=0;i<RowCount;++i){a[i]=1;t[i]=100;}CHECK(pickRow(a,t)==-1);}
+    {   // the mod's selector: planar range and the 45 degree cone of the porter's heading (facing +x: heading -90 degrees)
+        RowRig r;RowRequest q=r.request(true);RowPicture p=r.picture();
+        CHECK(rowSelect(q,p).ok&&rowSelect(q,p).dist==3&&rowSelect(q,p).angleDeg<1e-3);
+        p.at[0]={3,1,0};CHECK(rowSelect(q,p).ok&&std::fabs(rowSelect(q,p).angleDeg-18.43)<0.05);
+        p.at[0]={3,0,50};CHECK(rowSelect(q,p).ok);                         // height is not part of the range (planar)
+        p.at[0]={30,0,0};{const auto x=rowSelect(q,p);CHECK(!x.ok&&std::string(x.why).find("range")!=std::string::npos);}
+        p.at[0]={0,3,0};{const auto x=rowSelect(q,p);CHECK(!x.ok&&std::string(x.why).find("facing")!=std::string::npos);}   // 90 degrees off
+        p.at[0]={-3,0,0};CHECK(!rowSelect(q,p).ok);                        // behind
+        p.at[0]={3,3.2,0};CHECK(!rowSelect(q,p).ok);                       // just outside the cone (46 degrees)
+        p.at[0]={3,2.8,0};CHECK(rowSelect(q,p).ok);                        // just inside (43 degrees)
+        p.at[0]={5,0,0};CHECK(rowSelect(q,p).ok);p.at[0]={5.01,0,0};CHECK(!rowSelect(q,p).ok);   // the range's edge
+        p.at[0]={0,0,0};CHECK(rowSelect(q,p).ok);                          // on the porter: no direction to miss
+        p=r.picture();q.body=1;CHECK(!rowSelect(q,p).ok);                  // body 1 is not drawn
+        p=r.picture();p.porterOk=false;CHECK(!rowSelect(q,p).ok&&!rowSelect(r.request(true),p).ok);
+        q=r.request(false);p.porterOk=false;CHECK(rowSelect(q,p).ok);}     // no body asked: always
+    {   // showing: after the producer, into the first inactive row, logged once; every frame again
+        RowRig r;auto ev=r.step(r.request(),r.picture(),2);
+        CHECK(ev.size()==1&&ev[0].kind==RowEvent::Showing&&ev[0].row==2&&r.adds==1&&r.mine()==1&&r.tokenAt(2)==ModToken&&r.tokenAt(0)==100&&r.tokenAt(1)==101);
+        CHECK(r.w.get<uint32_t>(r.row(2)+RowAction)==9&&r.w.get<uint32_t>(r.row(2)+RowLabelAt)==9);                          // internal action 9, label 9 (Transfer)
+        CHECK(r.w.get<uint8_t>(r.row(2)+RowDesc1)==3&&r.w.get<uint32_t>(r.row(2)+RowDesc1+4)==0xf3&&r.w.get<uint32_t>(r.row(2)+RowDesc1+8)==0);   // the input source read as the producer does
+        CHECK(r.w.get<uint8_t>(r.row(2)+RowDesc2)==7&&r.w.get<uint32_t>(r.row(2)+RowDesc2+4)==0xffffffffu);
+        CHECK(r.w.get<uint8_t>(r.row(2)+RowAvailable)==1&&r.w.get<uint8_t>(r.row(2)+RowExecuted)==0&&r.w.get<uint8_t>(r.row(2)+RowFeedbackAt)==0&&r.w.get<float>(r.row(2)+RowProgressAt)==0.0f);
+        for(int k=0;k<5;++k){ev=r.step(r.request(),r.picture(),2);CHECK(ev.empty()&&r.mine()==1&&r.show.row()==2);}           // the producer cleared it; it is back, silently
+        CHECK(r.adds==6&&r.badIndex==0&&r.show.showing());
+        // the producer's row count changes: the mod's row moves to the next free one, still one row
+        ev=r.step(r.request(),r.picture(),4);CHECK(ev.empty()&&r.mine()==1&&r.tokenAt(4)==ModToken&&r.show.row()==4);
+        ev=r.step(r.request(),r.picture(),0);CHECK(ev.empty()&&r.mine()==1&&r.tokenAt(0)==ModToken);
+        // a producer that leaves the row alone: the mod's row is reused, not duplicated
+        RowRig q;q.step(q.request(),q.picture(),1);for(int k=0;k<3;++k)q.step(q.request(),q.picture(),0,false);CHECK(q.mine()==1&&q.show.row()==1);}
+    {   // the producer's rows are never touched and the label is looked up in the table
+        RowRig r;r.step(r.request(),r.picture(),3);CHECK(r.tokenAt(0)==100&&r.tokenAt(1)==101&&r.tokenAt(2)==102&&r.tokenAt(3)==ModToken);
+        RowRequest q=r.request();q.label=0x12;auto ev=r.step(q,r.picture(),3);   // Carry: internal action 0x15
+        CHECK(r.w.get<uint32_t>(r.row(3)+RowAction)==0x15&&r.w.get<uint32_t>(r.row(3)+RowLabelAt)==0x12&&ev.empty());
+        q.label=0x32;q.gen=2;r.step(q,r.picture(),3);CHECK(r.w.get<uint32_t>(r.row(3)+RowAction)==0x36);   // Catch (0x32) is at 0x36 and 0x92: the first
+        q.label=0xbc;q.gen=3;ev=r.step(q,r.picture(),3);CHECK(evHas(ev,RowEvent::Stopped,"label table")&&r.mine()==0);}
+    {   // the refusals, each logged once, none calling the adder
+        {RowRig r;r.w.put<int32_t>(HudA+ActSpecialMode,1);auto ev=r.step(r.request(),r.picture(),1);
+         CHECK(ev.size()==1&&evHas(ev,RowEvent::Refused,"special mode")&&r.adds==0&&r.mine()==0);
+         ev=r.step(r.request(),r.picture(),1);CHECK(ev.empty()&&r.adds==0);                   // not again
+         r.w.put<int32_t>(HudA+ActSpecialMode,0);ev=r.step(r.request(),r.picture(),1);CHECK(ev.size()==1&&ev[0].kind==RowEvent::Showing&&r.mine()==1);   // and it recovers
+         r.w.put<int32_t>(HudA+ActSpecialMode,2);ev=r.step(r.request(),r.picture(),1);CHECK(evHas(ev,RowEvent::Stopped,"special mode")&&ev.size()==1);}
+        {RowRig r;auto ev=r.step(r.request(),r.picture(),RowCount);CHECK(evHas(ev,RowEvent::Refused,"all eight")&&r.adds==0&&r.badIndex==0&&r.mine()==0);
+         ev=r.step(r.request(),r.picture(),RowCount-1);CHECK(ev.size()==1&&ev[0].kind==RowEvent::Showing&&ev[0].row==7&&r.badIndex==0);}   // the last free row
+        {RowRig r;r.w.put<uint64_t>(InBlock+InputDevice,0);auto ev=r.step(r.request(),r.picture(),1);CHECK(evHas(ev,RowEvent::Refused,"input device is null")&&r.adds==0);}
+        {RowRig r;r.w.put<uint8_t>(Device+InputSourceAt,SourceNone);auto ev=r.step(r.request(),r.picture(),1);CHECK(evHas(ev,RowEvent::Refused,"input source is 7")&&r.adds==0);}
+        {RowRig r;RowPicture p=r.picture();p.play=false;auto ev=r.step(r.request(),p,1);CHECK(evHas(ev,RowEvent::Refused,"not in play")&&r.adds==0);
+         p=r.picture();p.world=0;ev=r.step(r.request(),p,1);CHECK(r.adds==0&&r.mine()==0);}
+        {RowRig r;r.w.put<uint8_t>(InBlock+PlayByte,0);auto ev=r.step(r.request(),r.picture(),1);CHECK(evHas(ev,RowEvent::Refused,"not drawing")&&r.adds==0);}
+        {RowRig r;r.w.put<uint64_t>(Image+HudGlobal,0);auto ev=r.step(r.request(),r.picture(),1);CHECK(evHas(ev,RowEvent::Refused,"not reachable")&&r.adds==0);}
+        {RowRig r;r.w.put<uint64_t>(HudU+HudActionSource,0);auto ev=r.step(r.request(),r.picture(),1);CHECK(evHas(ev,RowEvent::Refused,"not reachable")&&r.adds==0);}
+        {RowRig r;RowShow x;auto ev=r.step(RowRequest{},r.picture(),1);CHECK(ev.empty()&&r.adds==0);}   // not asked: silent
+        {RowRig r;r.nat.add=[&](uint64_t,int,const Header&){++r.adds;};auto ev=r.step(r.request(),r.picture(),1);CHECK(evHas(ev,RowEvent::Refused,"did not take")&&!r.show.showing());}}   // the adder refused
+    {   // off: stops, and removes only a row that still holds the mod's token
+        RowRig r;r.step(r.request(),r.picture(),2,true);RowRequest off=r.request();off.on=false;
+        auto ev=r.step(off,r.picture(),0,false);CHECK(ev.size()==1&&evHas(ev,RowEvent::Stopped,"asked off")&&r.removes==1&&r.mine()==0&&!r.show.showing());
+        ev=r.step(off,r.picture(),0,false);CHECK(ev.empty()&&r.removes==1);
+        RowRig q;q.step(q.request(),q.picture(),2);q.native(2,77);                       // the producer reused the index for a row of its own
+        off=q.request();off.on=false;ev=q.step(off,q.picture(),0,false);CHECK(evHas(ev,RowEvent::Stopped,"asked off")&&q.removes==0&&q.tokenAt(2)==77&&q.activeAt(2)==1);
+        RowRig z;z.step(z.request(),z.picture(),2);                                      // a row already cleared by the producer: nothing to remove
+        off=z.request();off.on=false;ev=z.step(off,z.picture(),2);CHECK(evHas(ev,RowEvent::Stopped,"asked off")&&z.removes==0&&z.tokenAt(2)==0);}
+    {   // the stop that is not off: leaving play removes the row the mod still holds and logs once
+        RowRig r;r.step(r.request(),r.picture(),1);RowPicture p=r.picture();p.play=false;
+        auto ev=r.step(r.request(),p,0,false);CHECK(ev.size()==1&&evHas(ev,RowEvent::Stopped,"not in play")&&r.removes==1&&r.mine()==0);
+        ev=r.step(r.request(),p,0);CHECK(ev.empty());ev=r.step(r.request(),r.picture(),0);CHECK(ev.size()==1&&ev[0].kind==RowEvent::Showing);}
+    {   // the selector gates the row: shown only in range and facing, one log per change
+        RowRig r;RowRequest q=r.request(true);RowPicture p=r.picture();
+        auto ev=r.step(q,p,1);CHECK(ev.size()==1&&ev[0].kind==RowEvent::Showing&&r.mine()==1);
+        p.fwd[0]=0;p.fwd[1]=1;ev=r.step(q,p,1);CHECK(ev.size()==1&&evHas(ev,RowEvent::Stopped,"facing")&&r.mine()==0);
+        ev=r.step(q,p,1);CHECK(ev.empty());                                              // still not facing: silent
+        p=r.picture();p.at[0]={30,0,0};ev=r.step(q,p,1);CHECK(ev.size()==1&&evHas(ev,RowEvent::Refused,"range")&&r.mine()==0);
+        p=r.picture();ev=r.step(q,p,1);CHECK(ev.size()==1&&ev[0].kind==RowEvent::Showing&&r.mine()==1);
+        p.bodies=0;ev=r.step(q,p,1);CHECK(ev.size()==1&&evHas(ev,RowEvent::Stopped,"not drawn")&&r.mine()==0);}
+    {   // the call site and the helpers
+        RowRig r;CHECK(checkRowSite(r.s,Image).empty());
+        {RowRig x;x.w.put<uint8_t>(Image+RowSite,0xe9);CHECK(!checkRowSite(x.s,Image).empty());}                    // not a call
+        {RowRig x;x.w.put<uint8_t>(Image+RowSite+1,0xc1);CHECK(!checkRowSite(x.s,Image).empty());}                  // another target
+        {RowRig x;x.w.put<uint8_t>(Image+RowSite-7,0x49);CHECK(!checkRowSite(x.s,Image).empty());}                  // another register load
+        {RowRig x;x.w.put<uint8_t>(Image+RowStub+5,0x90);CHECK(!checkRowSite(x.s,Image).empty());}                  // padding in use
+        {RowRig x;x.w.put<uint8_t>(Image+RowProducer,0x41);CHECK(!checkRowSite(x.s,Image).empty());}
+        {RowRig x;x.w.put<uint8_t>(Image+RowAdd+7,0x88);CHECK(!checkRowSite(x.s,Image).empty());}
+        {RowRig x;x.w.put<uint8_t>(Image+RowExec+16,0x49);CHECK(!checkRowSite(x.s,Image).empty());}                 // a setter for another field
+        {RowRig x;x.w.put<uint8_t>(Image+RowProgress+4,0x24);CHECK(!checkRowSite(x.s,Image).empty());}
+        {RowRig x;x.w.put<uint8_t>(Image+RowRemove+4,0x50);CHECK(!checkRowSite(x.s,Image).empty());}
+        {RowRig x;x.w.pages.erase((Image+RowSite-7)&~0xfffULL);CHECK(!checkRowSite(x.s,Image).empty());}
+        int32_t rel=0;std::memcpy(&rel,RowSiteBytes+8,4);CHECK(uint64_t(int64_t(RowSite+5)+rel)==RowProducer&&int64_t(RowStub)-int64_t(RowSite+5)>-0x80000000LL);}
+    {   // the ring and the boards
+        RowBoard b;RowEvent e;CHECK(!b.pop(e));
+        for(int i=0;i<40;++i){RowEvent x;x.row=i;b.push(x);}
+        int n=0;while(b.pop(e)){CHECK(e.row==n);++n;}CHECK(n==int(RowBoard::Ring));    // full: the rest is dropped, none torn
+        RowRequest q;q.on=true;q.label=9;b.publish(q);CHECK(b.request().on&&b.request().label==9);
+        RowPicture p;p.bodies=3;b.publish(p);CHECK(b.picture().bodies==3);}
+    {   // the lab verb: install once, refusals, off, the tick's picture and events
+        int installs=0;std::string fail;RowLab lab;RowRig r;
+        RowHook h;h.install=[&](RowBoard&){++installs;return fail;};h.uninstall=[]{};lab.bind(h);
+        Frame f;f.s=&r.s;f.base=Image;f.world=7;f.porter=Porter;f.inWorld=true;f.bodies={{3,0,0}};
+        for(int k=0;k<3;++k){r.w.put<double>(Porter+EntPos+8*k,0);}
+        r.w.put<float>(Porter+EntFwd,1);r.w.put<float>(Porter+EntFwd+4,0);r.w.put<float>(Porter+EntFwd+8,0);
+        auto say=[&](const std::string& line,const Frame& fr){const auto c=parse(line+" S1","S1");return c?lab.run(*c,fr):std::vector<std::string>{"PARSE FAILED"};};
+        auto out=say("prompt row 0xbc 0xf3",f);CHECK(has(out,"refused")&&has(out,"label")&&installs==0&&!lab.active());
+        out=say("prompt row 9 0x200",f);CHECK(has(out,"refused")&&has(out,"function")&&installs==0);
+        Frame away=f;away.inWorld=false;out=say("prompt row 9 0xf3",away);CHECK(has(out,"refused")&&has(out,"not in game")&&installs==0&&!lab.active());
+        fail="the producer's call site differs";out=say("prompt row 9 0xf3",f);CHECK(has(out,"refused")&&has(out,"hook not installed")&&has(out,"call site differs")&&!lab.active());
+        fail="";out=say("prompt row 9 0xf3 body 0 4",f);CHECK(out.size()==1&&has(out,"PROMPT row on label=0x9 function=0xf3 body 0 range 4.000 m")&&installs==2&&lab.active());
+        out=say("prompt row 9 0xf3",f);CHECK(has(out,"row on")&&installs==2);                                  // installed once
+        auto rq=lab.board().request();CHECK(rq.on&&rq.label==9&&rq.function==0xf3&&!rq.gated);
+        out=say("prompt row 0x12 0x105 body 0 4",f);rq=lab.board().request();CHECK(rq.gated&&rq.body==0&&rq.range==4&&rq.label==0x12&&rq.function==0x105);
+        const auto pic=lab.board().picture();CHECK(pic.play&&pic.porterOk&&pic.world==7&&pic.bodies==1&&pic.at[0][0]==3&&pic.fwd[0]==1);
+        // the hook's side: the producer ran, the row is added, the tick reports it once
+        r.show.step(r.s,Image,PadOp,lab.board().request(),lab.board().picture(),r.nat,lab.board());
+        out=lab.frame(f);CHECK(out.size()==1&&has(out,"PROMPT row showing: row 0")&&has(out,"label 0x12"));CHECK(lab.frame(f).empty());
+        out=say("prompt row dump",f);CHECK(out.size()==1+RowCount&&has(out,"special(+0x220)=0")&&has(out,"row 0 active=1 token=0x4f535201 (mine) action=21 label=18 desc1 source=3 function=0x105 style=0 desc2 source=7 function=0xffffffff style=0 +28=1 +29=1")&&has(out,"row 1 active=0 token=0x0"));
+        r.w.put<int32_t>(HudA+ActSpecialMode,1);out=say("prompt row dump",f);CHECK(has(out,"special mode"));r.w.put<int32_t>(HudA+ActSpecialMode,0);
+        out=say("prompt row off",f);rq=lab.board().request();CHECK(has(out,"row off ok")&&!rq.on);
+        r.show.step(r.s,Image,PadOp,lab.board().request(),lab.board().picture(),r.nat,lab.board());
+        out=lab.frame(f);CHECK(out.size()==1&&has(out,"PROMPT row stopped: asked off")&&r.removes==1);
+        RowLab fresh;out=[&]{const auto c=parse("prompt row off S1","S1");return fresh.run(*c,f);}();CHECK(has(out,"nothing was shown"));
+        out=[&]{const auto c=parse("prompt row 9 0xf3 S1","S1");return fresh.run(*c,f);}();CHECK(has(out,"refused")&&has(out,"not bound"));
+        Frame none;out=[&]{const auto c=parse("prompt row dump S1","S1");return lab.run(*c,none);}();CHECK(has(out,"refused"));}
+    {   // the tick's picture
+        RowRig r;Frame f;f.s=&r.s;f.base=Image;f.world=7;f.porter=Porter;f.inWorld=true;
+        for(int k=0;k<20;++k)f.bodies.push_back({double(k),0,0});
+        r.w.put<double>(Porter+EntPos,1.5);r.w.put<double>(Porter+EntPos+8,-2);r.w.put<double>(Porter+EntPos+16,3);r.w.put<float>(Porter+EntFwd,0);r.w.put<float>(Porter+EntFwd+4,1);r.w.put<float>(Porter+EntFwd+8,0);
+        RowPicture p=rowPicture(f);CHECK(p.play&&p.porterOk&&p.pos[0]==1.5&&p.pos[1]==-2&&p.pos[2]==3&&p.fwd[0]==0&&p.fwd[1]==1&&p.bodies==MaxRowBodies&&p.at[15][0]==15);
+        r.w.put<float>(Porter+EntFwd,std::nanf(""));p=rowPicture(f);CHECK(!p.porterOk);
+        f.inWorld=false;p=rowPicture(f);CHECK(!p.play);f.inWorld=true;f.porter=0;p=rowPicture(f);CHECK(!p.porterOk&&p.play);}
     if(failures){std::fprintf(stderr,"promptlab: %d failure(s)\n",failures);return 1;}
     std::puts("promptlab tests ok");return 0;
 }

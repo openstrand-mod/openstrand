@@ -958,6 +958,12 @@ namespace mod_runtime {
 #endif
         if(const char* why=pl::refusal(g);*why){note((std::string("PROMPT refused: ")+why+"\n").c_str());return;}
         if(!gameContext||!sampler){note("PROMPT refused: not on the game thread\n");return;}
+        if(c.verb==pl::Verb::Row){
+            if(!promptRow.bound()){
+                try{promptRow.bind(pl::rowHook(*sampler));}
+                catch(const std::exception& e){note((std::string("PROMPT refused: ")+e.what()+"\n").c_str());return;}}
+            bool ok=false;const auto f=promptFrame(ok);if(!ok){note("PROMPT refused: no game memory reader\n");return;}
+            for(const auto& line:promptRow.run(c,f))note((line+"\n").c_str());return;}
         if(!promptLab.bound()){
             try{promptLab.bind(pl::native(*sampler));}
             catch(const std::exception& e){note((std::string("PROMPT refused: ")+e.what()+"\n").c_str());return;}}
@@ -965,9 +971,10 @@ namespace mod_runtime {
         for(const auto& line:promptLab.run(c,f))note((line+"\n").c_str());}
     // Every tick on the game thread: the follows, and a changed world drops the records.
     void Runtime::tickPromptLab(bool gameContext){
-        if(!gameContext||!sampler||!config.puppetProbe||!promptLab.active())return;
+        if(!gameContext||!sampler||!config.puppetProbe||(!promptLab.active()&&!promptRow.active()))return;
         bool ok=false;const auto f=promptFrame(ok);if(!ok)return;
-        for(const auto& line:promptLab.frame(f))note((line+"\n").c_str());}
+        if(promptLab.active())for(const auto& line:promptLab.frame(f))note((line+"\n").c_str());
+        if(promptRow.active())for(const auto& line:promptRow.frame(f))note((line+"\n").c_str());}
     // A member this game stops following: its entity is live (the caller checked), so the pose handlers get their originals back.
     void Runtime::poseRelease(uint64_t key){
         auto it=poseAttached.find(key);if(it==poseAttached.end())return;

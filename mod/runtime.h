@@ -1158,6 +1158,7 @@ struct Runtime final:ds::Transport {
     // `prompt ...` (promptlab.h; lab, game thread): records in the game's own action-icon list, so the game's prompt shows over a
     // drawn other player's body; its per-tick follow and the drop on a world change.
     mod::promptlab::Lab promptLab;
+    mod::promptlab::RowLab promptRow;   // `prompt row ...`: the direct HUD row, added through the call at 0x27da09b
     mod::promptlab::Frame promptFrame(bool& ok);
     void runPromptLab(const mod::promptlab::Command&,bool gameContext);
     void tickPromptLab(bool gameContext);

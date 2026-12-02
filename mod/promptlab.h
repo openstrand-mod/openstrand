@@ -25,7 +25,20 @@
 //                                    difference and the pad-action arbitration. Unreadable values are printed `unknown`.
 //   prompt project ID                the game's camera projection gate (0x26ec300) on record ID's point raised by 1 m; logs the bool
 //                                    and the maximum magnitude. Refused unless the function's first bytes read as build 13300582.
-// Every verb answers with one `PROMPT ...` line saying what it did or why it refused (`gates` with one line per group).
+//   prompt row LABEL FUNCTION [body N RANGE]   the direct HUD row (research "R3"/"R4"): the mod adds its own row to the game's action HUD
+//                                    (eight rows at A+0x20+0x40*i, A=*(U+0x58), U=*(image+0x7c00128)) right after the game's producer
+//                                    0x27d1460 has built the frame's rows, through the call at 0x27da09b (the original call bytes are checked
+//                                    and the call goes through the mod's own function). LABEL is the localized label (as `reg`), FUNCTION the
+//                                    EDSFunction whose bound key the row shows (0..0x14a; 0xf3 is Action). Every frame the row is added again
+//                                    (the producer clears the rows it does not use), into an inactive row, with a stable token; it shows no
+//                                    world position. With `body N RANGE` it shows only while the porter is within RANGE metres (planar) of
+//                                    body N and faces it within 45 degrees (as `gates` computes the heading). The row is refused (logged
+//                                    once per change) in the HUD's special mode (A+0x220), with all eight rows in use, with a null input device
+//                                    or input source 7, and when the game is not in play. Presentation only: no cargo call, no mission
+//                                    notification, no key handling.
+//   prompt row off                   stops adding; removes the row only while its token is still in it.
+//   prompt row dump                  logs the eight rows (active byte, token, action, label, the two descriptors, +0x28/+0x29) and A+0x220.
+// Every verb answers with one `PROMPT ...` line saying what it did or why it refused (`gates` with one line per group; `row` also logs from the HUD's frames: `PROMPT row showing`, `stopped`, `refused`).
 //
 // The input block (0x40 bytes, as the research reads 0x26e9ae0): three f64 at +0x00 (the place), 0x18..0x37 zero, the angle
 // at +0x38 as the f32 bits the game copies into the record's +0x40 (radians; the selector never reads it, so the mod always
@@ -36,6 +49,7 @@
 // Pure: parse, the block, the Lab state machine on injected calls and a sampler. Windows only: native().
 #include "discovery.h"
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -76,7 +90,8 @@ constexpr uint64_t PadEntries=0x3720,PadEntrySize=0x60,PadTable=0x173f4;constexp
 constexpr double HeightLimitM=4.0;
 constexpr double DefaultAngleDeg=45,ChestM=1.2,MoveEpsM=0.05,PlaceMaxM=1.0e6;
 
-enum class Verb:uint8_t {Reg,At,Clear,Dump,Follow,Gates,Project};
+enum class Verb:uint8_t {Reg,At,Clear,Dump,Follow,Gates,Project,Row};
+enum class RowMode:uint8_t {Show,Off,Dump};
 struct Command {
     Verb verb=Verb::Dump;
     uint32_t id=0,slot=0,label=0,arg5=0;bool flag=false;
@@ -84,6 +99,8 @@ struct Command {
     std::optional<Vec3> place;            // game axes
     std::optional<uint32_t> body;         // 0-based index of the drawn other players (reg/at/follow)
     double angleDeg=DefaultAngleDeg;
+    RowMode row=RowMode::Show;            // `row`: LABEL FUNCTION [body N RANGE] | off | dump (label in `label`, body in `body`)
+    uint32_t function=0;double range=0;
 };
 // nullopt: not this verb or malformed (the caller prints the usage line).
 std::optional<Command> parse(const std::string& line,const std::string& stamp);
@@ -153,4 +170,97 @@ std::vector<std::string> gatesLines(const discovery::Sampler&,uint64_t base,uint
 std::string checkProject(const discovery::Sampler&,uint64_t base);
 // The player-action object of a porter entity, vtables checked; why holds what stopped it.
 std::optional<uint64_t> actionObject(const discovery::Sampler&,uint64_t base,uint64_t porter,std::string& why);
+
+// ---- the direct HUD row (research "R3", "R4") ----
+// The call at RowSite (inside 0x27da050) is `call 0x27d1460` with the pad operator P in rcx; the mod's function calls it, then adds
+// its row. RowStub is twelve 0xcc padding bytes before 0x27da050 that hold `mov rax,hook; jmp rax`.
+constexpr uint64_t RowSite=0x27da09b,RowProducer=0x27d1460,RowStub=0x27da044;
+// 0x27da094..0x27da09f: mov rcx,[rbx+0x420]; call rel32 (target 0x27d1460).
+constexpr uint8_t RowSiteBytes[12]={0x48,0x8b,0x8b,0x20,0x04,0x00,0x00,0xe8,0xc0,0x73,0xff,0xff};
+constexpr uint8_t RowProducerBytes[8]={0x40,0x55,0x53,0x56,0x48,0x8d,0xac,0x24};
+// The game's row helpers, pinned by their first bytes: 0x30495b0 add(A,i,header24), 0x3046810/30/50 availability/executed/feedback
+// (A,i,u8), 0x3046870 progress (A,i,f32), 0x302fe70 remove (A,i).
+constexpr uint64_t RowAdd=0x30495b0,RowAvail=0x3046810,RowExec=0x3046830,RowFeedback=0x3046850,RowProgress=0x3046870,RowRemove=0x302fe70;
+constexpr uint8_t RowAddBytes[16]={0x40,0x57,0x48,0x83,0xec,0x20,0x83,0xb9,0x20,0x02,0x00,0x00,0x00,0x49,0x8b,0xf8};
+constexpr uint8_t RowAvailBytes[18]={0x83,0xfa,0x08,0x7d,0x0c,0x48,0x63,0xc2,0x48,0xc1,0xe0,0x06,0x44,0x88,0x44,0x08,0x49,0xc3};
+constexpr uint8_t RowExecBytes[18]={0x83,0xfa,0x08,0x7d,0x0c,0x48,0x63,0xc2,0x48,0xc1,0xe0,0x06,0x44,0x88,0x44,0x08,0x4a,0xc3};
+constexpr uint8_t RowFeedbackBytes[18]={0x83,0xfa,0x08,0x7d,0x0c,0x48,0x63,0xc2,0x48,0xc1,0xe0,0x06,0x44,0x88,0x44,0x08,0x4b,0xc3};
+constexpr uint8_t RowProgressBytes[15]={0x83,0xfa,0x08,0x7d,0x23,0xc5,0xf8,0x57,0xc0,0xc5,0xf8,0x2f,0xc2,0x77,0x0c};
+constexpr uint8_t RowRemoveBytes[16]={0x83,0xfa,0x08,0x7d,0x57,0x45,0x33,0xc9,0x48,0x63,0xd2,0x48,0xc1,0xe2,0x06,0x48};
+// U = *(image+HudGlobal), A = *(U+HudActionSource): eight rows from A+0x20, stride 0x40; A+0x220 is the source mode (non-zero: special).
+constexpr uint64_t HudGlobal=0x7c00128,HudActionSource=0x58,RowsAt=0x20,RowStride=0x40,ActSpecialMode=0x220;constexpr int RowCount=8;
+// Offsets inside a row: the 0x24-byte header (token, action, label, two 0xc descriptors {source u8, function u32 at +4, style u32 at +8}) then the state.
+constexpr uint64_t RowToken=0x00,RowAction=0x04,RowLabelAt=0x08,RowDesc1=0x0c,RowDesc2=0x18,RowProgressAt=0x24,RowActive=0x28,RowAvailable=0x29,RowExecuted=0x2a,RowFeedbackAt=0x2b;
+// The pad operator P: the producer draws only while *(*(P+0x1158)+0x5369)!=0, and reads the input source from *(*(P+0x1158)+0x3d10)+5 (a null device gives 7).
+constexpr uint64_t PadInput=0x1158,InputDevice=0x3d10,PlayByte=0x5369,InputSourceAt=5;
+constexpr uint8_t SourceNone=7;constexpr uint32_t FunctionNone=0xffffffffu,MaxFunction=0x14a,ModToken=0x4f535201u;
+constexpr size_t HeaderSize=0x24,MaxRowBodies=16;constexpr double MaxRangeM=1000,RowConeDeg=45;
+using Header=std::array<uint8_t,HeaderSize>;
+// The header as 0x302b940 initialises it (both descriptors source 7, function -1, style 0), then token, action, label and the first
+// descriptor {source, function, style 0}.
+Header makeHeader(uint32_t token,uint32_t action,uint32_t label,uint8_t source,uint32_t function);
+// "" or why a row's label (the 0x27a2030 table's accepted set) or function (the EDSFunction range) is refused.
+std::string validateRow(uint32_t label,uint32_t function);
+// The row to write: the one already holding the mod's token (still active), else the first inactive one; -1: all eight are in use.
+int pickRow(const uint8_t active[RowCount],const uint32_t token[RowCount]);
+// What the hook asks for (published by the game thread) and sees of the world (refreshed every tick).
+struct RowRequest {bool on=false,gated=false;uint32_t label=0,function=0,body=0,gen=0;double range=0;};
+struct RowPicture {bool play=false,porterOk=false;uint64_t world=0;Vec3 pos{};float fwd[2]{};uint32_t bodies=0;Vec3 at[MaxRowBodies]{};};
+struct RowSelection {bool ok=false;const char* why="";double dist=0,angleDeg=0;};
+// The mod's own selector: body N within range (planar) of the porter and inside the 45 degree cone of the porter's heading.
+RowSelection rowSelect(const RowRequest&,const RowPicture&);
+struct RowEvent {enum Kind:uint8_t {Showing,Stopped,Refused} kind=Showing;const char* why="";int row=-1;uint32_t label=0,function=0;};
+// The state between the game's HUD thread and the game thread: single-writer pictures (the hook only reads them) and a ring of
+// events the hook writes and the game thread drains. No locks.
+class RowBoard {
+public:
+    static constexpr unsigned Slots=4,Ring=32;
+    void publish(const RowRequest& r){const unsigned n=(rc_.load(std::memory_order_relaxed)+1)%Slots;req_[n]=r;rc_.store(n,std::memory_order_release);}
+    void publish(const RowPicture& p){const unsigned n=(pc_.load(std::memory_order_relaxed)+1)%Slots;pic_[n]=p;pc_.store(n,std::memory_order_release);}
+    RowRequest request() const {return req_[rc_.load(std::memory_order_acquire)];}
+    RowPicture picture() const {return pic_[pc_.load(std::memory_order_acquire)];}
+    void push(const RowEvent& e){const unsigned h=head_.load(std::memory_order_relaxed);if(h-tail_.load(std::memory_order_acquire)>=Ring)return;ring_[h%Ring]=e;head_.store(h+1,std::memory_order_release);}
+    bool pop(RowEvent& e){const unsigned t=tail_.load(std::memory_order_relaxed);if(t==head_.load(std::memory_order_acquire))return false;e=ring_[t%Ring];tail_.store(t+1,std::memory_order_release);return true;}
+private:
+    RowRequest req_[Slots];RowPicture pic_[Slots];RowEvent ring_[Ring];
+    std::atomic<unsigned> rc_{0},pc_{0},head_{0},tail_{0};
+};
+// The game's row helpers, injected so the tests run game-free.
+struct RowNative {
+    std::function<void(uint64_t A,int i,const Header&)> add;
+    std::function<void(uint64_t A,int i,uint8_t v)> available,executed,feedback;
+    std::function<void(uint64_t A,int i,float v)> progress;
+    std::function<void(uint64_t A,int i)> remove;
+};
+// The hook's state, touched only by the thread that runs the producer: once per producer call (after it) with the pad operator P.
+class RowShow {
+public:
+    void step(const discovery::Sampler&,uint64_t base,uint64_t P,const RowRequest&,const RowPicture&,const RowNative&,RowBoard& out);
+    bool showing() const {return showing_;}
+    int row() const {return index_;}
+private:
+    bool showing_=false;int index_=-1;const char* refused_=nullptr;uint32_t actionFor_=0xffffffffu,actionGen_=0,action_=0;uint64_t actionP_=0;bool actionOk_=false;
+};
+// The pinned bytes of the call site, the stub padding (free or already the mod's), the producer and the six helpers; "" or why not.
+std::string checkRowSite(const discovery::Sampler&,uint64_t base);
+// What `row dump` prints.
+std::vector<std::string> rowDumpLines(const discovery::Sampler&,uint64_t base);
+// The tick's picture: the porter's place and heading (E+0xc8, E+0xec) and the drawn bodies' feet.
+RowPicture rowPicture(const Frame&);
+// The hook's installation, injected (Windows: the call site rewritten to the mod's function).
+struct RowHook {std::function<std::string(RowBoard&)> install;std::function<void()> uninstall;std::string unavailable;};
+RowHook rowHook(const discovery::Sampler&);   // throws off Windows
+void rowShutdown();                            // restores the call site if the hook is installed
+class RowLab {
+public:
+    void bind(RowHook h){h_=std::move(h);bound_=true;}
+    bool bound() const {return bound_;}
+    std::vector<std::string> run(const Command&,const Frame&);
+    // Each tick on the game thread: the picture for the hook, and the hook's events as log lines.
+    std::vector<std::string> frame(const Frame&);
+    bool active() const {return installed_;}
+    RowBoard& board(){return board_;}
+private:
+    RowHook h_;bool bound_=false,installed_=false;uint32_t gen_=0;RowBoard board_;
+};
 }

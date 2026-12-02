@@ -816,3 +816,29 @@ The verb now follows round 2 (debug-menu.md, "Interaction prompt"). `prompt reg 
 | 10 arbitration, slot 3 | `D(3)+0`=0x24, `+5`=0: accepted | pass |
 
 The projection never writes its output: its prerequisite (the local actor from `0x23c5060(*(image+0x7bc7568), image+0x4b1acb8)` and that actor's camera at `+0xd0`) is missing in this state, so no ordinary registration can be selected here. Whether the game's own registrations are only made where that actor exists (scripted scenes) is open. The route taken next is the direct HUD row (round 2, R3): the mod selects the body itself and adds the row after the game's producer.
+
+## The direct row verb, live plan (2026-12-02)
+
+`prompt row LABEL FUNCTION [body N RANGE]`, `prompt row off` and `prompt row dump` implement the direct-row route of R4
+(debug-menu.md, "Interaction prompt"). Game-free coverage exists (`make -C mod promptlab-test`); none of it has run in a
+game. The hook sits on the call at `0x27da09b` (bytes `48 8b 8b 20 04 00 00 e8 c0 73 ff ff` from `0x27da094`, checked
+against the executable), through twelve `0xcc` padding bytes at `0x27da044`; the verb refuses and logs when any of those
+bytes, the producer's first bytes or the six row helpers differ.
+
+Order of ideas for the first run, each one command and one log read, no key pressed:
+
+1. `prompt row dump` with the HUD idle and again beside a crate showing `Carry on Back`: the native row's token, action
+   (`0x39`), label (`0x35`), descriptor source/function (`0xf1` Pickup) and `+0x28/+0x29` are the shape to compare with.
+2. `prompt row 9 0xf3`: expect `PROMPT row on ...`, then `PROMPT row showing: row I` once and the `Transfer` row with the
+   Action key on screen; `prompt row dump` shows the mod's row (marked `mine`, source byte = the producer's, descriptor 2 at
+   source 7, function `0xffffffff`). If the log says `refused`, the reason names the gate (special mode, source 7, null device,
+   not in play, eight rows in use); do not change the verb to get past it, read the value.
+3. Beside a native prompt (the crate): the native row stays, the mod's row takes the next inactive index; leaving the crate
+   removes only the native one. The producer count changes frame to frame, so the mod's index may move.
+4. `prompt row 9 0xf3 body 0 4`: the row appears only inside 4 m and within 45 degrees of facing; turning away logs
+   `stopped: the porter is not facing the body` once, turning back logs `showing` once.
+5. `prompt row off`: `stopped: asked off`, no row left, native rows untouched.
+
+Open (unchanged by this implementation): which thread runs the producer call, and whether the renderer reads the rows
+after the producer on the same update; if the row flickers or never draws although `dump` shows it, the producer/renderer
+order is the first thing to trace (step 1 of the HUD study's live plan).

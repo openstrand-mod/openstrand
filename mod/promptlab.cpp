@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <atomic>
 #include <cstring>
 #include <sstream>
 #include <stdexcept>
@@ -99,7 +100,16 @@ Arbitration arbitrate(const std::vector<PadEntry>& d,uint32_t slot,uint32_t mapp
     r.why="the first entry holding action "+std::to_string(mapped)+" is "+std::to_string(r.first)+(r.accept?", active (accepted)":", inactive (rejected)");
     return r;}
 
+std::string validateRow(uint32_t label,uint32_t function){
+#ifndef MUTANT_PROMPTLAB_ROW_LABEL
+    if(label>MaxLabel||label==SkipLabel)return "label "+hex(label)+" is not in the game's label table (0..0xe8 except 0xbc)";
+#endif
+#ifndef MUTANT_PROMPTLAB_ROW_FUNCTION
+    if(function>MaxFunction)return "function "+hex(function)+" is not an EDSFunction (0..0x14a)";
+#endif
+    return {};}
 std::string validate(const Command& c){
+    if(c.verb==Verb::Row)return c.row==RowMode::Show?validateRow(c.label,c.function):std::string();
     if(c.verb!=Verb::Reg)return {};
 #ifndef MUTANT_PROMPTLAB_SPECIAL
     if(c.id==SpecialId)return "id 0x265fb434 is the game's own cargo registration: the selector hands it to cargo code that faults without a cargo object (never registered)";
@@ -112,13 +122,30 @@ std::string validate(const Command& c){
 #endif
     return {};}
 
-const char* usage(){return "prompt reg ID SLOT LABEL ARG5 FLAG [X Y Z | body N] [angle DEG] | at ID X Y Z | body N | clear ID | all | dump | follow ID N | off | gates | project ID (each then the stamp)";}
+const char* usage(){return "prompt reg ID SLOT LABEL ARG5 FLAG [X Y Z | body N] [angle DEG] | at ID X Y Z | body N | clear ID | all | dump | follow ID N | off | gates | project ID | row LABEL FUNCTION [body N RANGE] | row off | row dump (each then the stamp)";}
 std::optional<Command> parse(const std::string& line,const std::string& stamp){
     auto w=split(line);
     if(stamp.empty()||w.size()<3||w[0]!="prompt"||w.back()!=stamp)return std::nullopt;
     w.pop_back();Command c;const std::string& v=w[1];
     if(v=="dump"){if(w.size()!=2)return std::nullopt;c.verb=Verb::Dump;return c;}
     if(v=="gates"){if(w.size()!=2)return std::nullopt;c.verb=Verb::Gates;return c;}
+    if(v=="row"){
+        c.verb=Verb::Row;
+        if(w.size()==3&&w[2]=="off"){c.row=RowMode::Off;return c;}
+        if(w.size()==3&&w[2]=="dump"){c.row=RowMode::Dump;return c;}
+        if(w.size()!=4&&w.size()!=7)return std::nullopt;
+        const auto label=number(w[2]),function=number(w[3]);if(!label||!function)return std::nullopt;
+        c.label=*label;c.function=*function;
+        if(w.size()==7){
+            if(w[4]!="body")return std::nullopt;
+            const auto n=number(w[5]);const auto r=real(w[6]);
+#ifndef MUTANT_PROMPTLAB_ROW_RANGE
+            if(!n||*n>MaxList||!r||*r<=0||*r>MaxRangeM)return std::nullopt;
+#else
+            if(!n||*n>MaxList||!r)return std::nullopt;
+#endif
+            c.body=*n;c.range=*r;}
+        return c;}
     if(v=="project"){if(w.size()!=3)return std::nullopt;c.verb=Verb::Project;const auto id=idOf(w[2]);if(!id)return std::nullopt;c.id=*id;return c;}
     if(v=="clear"){
         if(w.size()!=3)return std::nullopt;
@@ -346,8 +373,9 @@ std::vector<std::string> Lab::drop(const Frame& f,const char* why){
 
 std::vector<std::string> Lab::run(const Command& c,const Frame& f){
     auto refuse=[&](const std::string& verb,const std::string& why){return std::vector<std::string>{"PROMPT "+verb+" refused: "+why};};
-    const char* names[]={"reg","at","clear","dump","follow","gates","project"};const std::string verb=names[size_t(c.verb)];
+    const char* names[]={"reg","at","clear","dump","follow","gates","project","row"};const std::string verb=names[size_t(c.verb)];
     if(const std::string why=validate(c);!why.empty())return refuse(verb,why);
+    if(c.verb==Verb::Row)return refuse(verb,"the row verb is run by the row lab, not the registration lab");
     if(c.verb==Verb::Gates){   // read only: no function pins, no bound calls
         if(!f.s)return refuse(verb,"no game memory reader");
         if(!f.inWorld||!f.world)return refuse(verb,"not in game");
@@ -362,7 +390,7 @@ std::vector<std::string> Lab::run(const Command& c,const Frame& f){
         return bodyAt(c.body.value_or(0),out);};
     if(world_&&f.world!=world_)return drop(f,"the world changed");
     switch(c.verb){
-    case Verb::Gates:return {};
+    case Verb::Gates:case Verb::Row:return {};
     case Verb::Project:{
         if(!n_.project)return refuse(verb,"the projection call is not bound");
         if(const std::string why=checkProject(*f.s,f.base);!why.empty())return refuse(verb,"function check failed: "+why);
@@ -436,6 +464,193 @@ std::vector<std::string> Lab::frame(const Frame& f){
     if(recs_.empty())world_=0;
     return out;}
 
+// ---- the direct HUD row ----
+Header makeHeader(uint32_t token,uint32_t action,uint32_t label,uint8_t source,uint32_t function){
+    Header h{};
+    // 0x302b940: token and action zero, label zero, both descriptors {source 7, function -1, style 0}.
+    for(size_t d:{size_t(RowDesc1),size_t(RowDesc2)}){h[d]=SourceNone;const uint32_t none=FunctionNone;std::memcpy(h.data()+d+4,&none,4);}
+    std::memcpy(h.data()+RowToken,&token,4);std::memcpy(h.data()+RowAction,&action,4);std::memcpy(h.data()+RowLabelAt,&label,4);
+    h[RowDesc1]=source;std::memcpy(h.data()+RowDesc1+4,&function,4);
+    return h;}
+int pickRow(const uint8_t active[RowCount],const uint32_t token[RowCount]){
+#ifndef MUTANT_PROMPTLAB_ROW_OWN
+    for(int i=0;i<RowCount;++i)if(active[i]&&token[i]==ModToken)return i;
+#endif
+    for(int i=0;i<RowCount;++i)if(!active[i])return i;
+#ifndef MUTANT_PROMPTLAB_ROW_FULL
+    return -1;
+#else
+    return RowCount;
+#endif
+}
+RowSelection rowSelect(const RowRequest& rq,const RowPicture& pic){
+    RowSelection r;
+    if(!rq.gated){r.ok=true;return r;}
+    if(!pic.porterOk){r.why="the porter's place is not readable";return r;}
+    if(rq.body>=pic.bodies||rq.body>=MaxRowBodies){r.why="the chosen body is not drawn";return r;}
+    const Vec3& b=pic.at[rq.body];
+    const double dx=b[0]-pic.pos[0],dy=b[1]-pic.pos[1];
+#ifndef MUTANT_PROMPTLAB_ROW_PLANAR
+    r.dist=std::sqrt(dx*dx+dy*dy);
+#else
+    const double dz=b[2]-pic.pos[2];r.dist=std::sqrt(dx*dx+dy*dy+dz*dz);
+#endif
+#ifndef MUTANT_PROMPTLAB_ROW_RANGE_TEST
+    if(r.dist>rq.range){r.why="the porter is outside the range of the body";return r;}
+#endif
+    const float ang=r.dist<1e-6?0.0f:selectorAngle(pic.pos[0],pic.pos[1],pic.fwd[0],pic.fwd[1],b[0],b[1]);
+    r.angleDeg=double(ang)*180.0/Pi;
+#ifndef MUTANT_PROMPTLAB_ROW_FACING
+    if(ang>float(RowConeDeg*Pi/180.0)){r.why="the porter is not facing the body";return r;}
+#endif
+    r.ok=true;return r;}
+
+void RowShow::step(const discovery::Sampler& s,uint64_t base,uint64_t P,const RowRequest& rq,const RowPicture& pic,const RowNative& n,RowBoard& out){
+    uint64_t A=0;
+    {const auto U=ptrAt(s,base+HudGlobal);const auto a=U?ptrAt(s,*U+HudActionSource):std::nullopt;if(a)A=*a;}
+    auto emit=[&](RowEvent::Kind k,const char* why,int row){RowEvent e;e.kind=k;e.why=why;e.row=row;e.label=rq.label;e.function=rq.function;out.push(e);};
+    // Hides the row (removing it only while its token is still in it) and says why, once per change.
+    auto hide=[&](const char* why){
+        if(showing_){
+            if(A&&index_>=0&&index_<RowCount){
+                const auto tok=rd<uint32_t>(s,A+RowsAt+RowStride*uint64_t(index_)+RowToken);const auto act=rd<uint8_t>(s,A+RowsAt+RowStride*uint64_t(index_)+RowActive);
+#ifndef MUTANT_PROMPTLAB_ROW_TOKEN
+                if(tok&&act&&*tok==ModToken&&*act)n.remove(A,index_);
+#else
+                if(act&&*act)n.remove(A,index_);
+#endif
+            }
+            emit(RowEvent::Stopped,why,index_);showing_=false;index_=-1;refused_=why;return;}
+        if(rq.on&&(!refused_||std::strcmp(refused_,why)))emit(RowEvent::Refused,why,-1);
+        refused_=why;};
+    if(!rq.on){if(showing_)hide("asked off");refused_=nullptr;return;}
+    if(!pic.play||!pic.world)return hide("the game is not in play");
+    if(!P)return hide("no pad operator");
+    const auto D=ptrAt(s,P+PadInput);if(!D)return hide("the pad operator's input block is not readable");
+    const auto played=rd<uint8_t>(s,*D+PlayByte);
+    if(!played||!*played)return hide("the producer is not drawing rows (not in play)");
+    if(!A)return hide("the HUD action source is not reachable");
+    const auto special=rd<int32_t>(s,A+ActSpecialMode);
+    if(!special)return hide("the HUD source mode is not readable");
+#ifndef MUTANT_PROMPTLAB_ROW_SPECIAL
+    if(*special!=0)return hide("the HUD is in special mode (A+0x220 is not 0)");
+#endif
+    // The input source as the producer reads it: *(*(P+0x1158)+0x3d10)+5, a null device meaning "none" (7).
+    const auto dev=rd<uint64_t>(s,*D+InputDevice);
+#ifndef MUTANT_PROMPTLAB_ROW_DEVICE
+    if(!dev||!*dev)return hide("the input device is null");
+#endif
+    const auto src=dev&&*dev?rd<uint8_t>(s,*dev+InputSourceAt):std::optional<uint8_t>(SourceNone);
+    if(!src)return hide("the input device is not readable");
+#ifndef MUTANT_PROMPTLAB_ROW_SOURCE
+    if(*src==SourceNone)return hide("the input source is 7 (none)");
+#endif
+    // The internal action of the label: the first index of the label in the pad operator's table (0x27a2030's own scan).
+    if(!actionOk_||actionP_!=P||actionGen_!=rq.gen||actionFor_!=rq.label){
+        actionOk_=false;actionP_=P;actionGen_=rq.gen;actionFor_=rq.label;
+        for(size_t k=0;k<PadTableLen;++k){const auto v=rd<uint32_t>(s,P+PadTable+4*k);if(!v)break;if(*v==rq.label){action_=uint32_t(k);actionOk_=true;break;}}}
+    if(!actionOk_)return hide("the label is not in the game's label table");
+    if(rq.gated){const RowSelection sel=rowSelect(rq,pic);if(!sel.ok)return hide(sel.why);}
+    uint8_t active[RowCount]{};uint32_t token[RowCount]{};
+    for(int i=0;i<RowCount;++i){
+        const uint64_t r=A+RowsAt+RowStride*uint64_t(i);
+        const auto a=rd<uint8_t>(s,r+RowActive);const auto t=rd<uint32_t>(s,r+RowToken);
+        if(!a||!t)return hide("a HUD row is not readable");
+        active[i]=*a;token[i]=*t;}
+    const int i=pickRow(active,token);
+    if(i<0||i>=RowCount)return hide("all eight HUD rows are in use");
+    const Header h=makeHeader(ModToken,action_,rq.label,*src,rq.function);
+    n.add(A,i,h);n.available(A,i,1);n.executed(A,i,0);n.feedback(A,i,0);n.progress(A,i,0.0f);
+    const uint64_t r=A+RowsAt+RowStride*uint64_t(i);
+    const auto a=rd<uint8_t>(s,r+RowActive);const auto t=rd<uint32_t>(s,r+RowToken);
+    if(!a||!t||!*a||*t!=ModToken)return hide("the game's adder did not take the row");
+    if(!showing_)emit(RowEvent::Showing,"",i);
+    showing_=true;index_=i;refused_=nullptr;}
+
+namespace {
+bool bytesAre(const discovery::Sampler& s,uint64_t rva,const uint8_t* want,size_t n,uint8_t* got=nullptr){
+    uint8_t buf[32]{};if(n>sizeof buf||!s.read(s.base+rva,buf,n))return false;
+    if(got)std::memcpy(got,buf,n);
+    return !std::memcmp(buf,want,n);}
+}
+std::string checkRowSite(const discovery::Sampler& s,uint64_t base){
+    (void)base;
+    uint8_t got[12]{};
+    if(!s.read(s.base+RowSite-7,got,12))return "the producer's call site is not readable";
+#ifndef MUTANT_PROMPTLAB_ROW_SITE
+    if(std::memcmp(got,RowSiteBytes,12)){
+        // Already the mod's own call (the stub's displacement): fine for a second install, not for any other change.
+        return "the producer's call site differs from build 13300582 (not the original call)";}
+    int32_t rel=0;std::memcpy(&rel,got+8,4);
+    if(uint64_t(int64_t(RowSite+5)+rel)!=RowProducer)return "the producer's call does not target 0x27d1460";
+#endif
+    uint8_t pad[12]{};
+    if(!s.read(s.base+RowStub,pad,12))return "the stub padding is not readable";
+    for(uint8_t b:pad)if(b!=0xcc)return "the stub padding is in use";
+    if(!bytesAre(s,RowProducer,RowProducerBytes,sizeof RowProducerBytes))return "the producer's first bytes differ from build 13300582";
+    if(!bytesAre(s,RowAdd,RowAddBytes,sizeof RowAddBytes))return "the row adder's bytes differ from build 13300582";
+    if(!bytesAre(s,RowAvail,RowAvailBytes,sizeof RowAvailBytes)||!bytesAre(s,RowExec,RowExecBytes,sizeof RowExecBytes)||!bytesAre(s,RowFeedback,RowFeedbackBytes,sizeof RowFeedbackBytes))
+        return "a row state setter's bytes differ from build 13300582";
+    if(!bytesAre(s,RowProgress,RowProgressBytes,sizeof RowProgressBytes))return "the row progress setter's bytes differ from build 13300582";
+    if(!bytesAre(s,RowRemove,RowRemoveBytes,sizeof RowRemoveBytes))return "the row remover's bytes differ from build 13300582";
+    return {};}
+
+std::vector<std::string> rowDumpLines(const discovery::Sampler& s,uint64_t base){
+    std::vector<std::string> out;
+    const auto U=ptrAt(s,base+HudGlobal);const auto A=U?ptrAt(s,*U+HudActionSource):std::nullopt;
+    if(!A){out.push_back("PROMPT row dump refused: the HUD action source is not reachable");return out;}
+    const auto special=rd<int32_t>(s,*A+ActSpecialMode);
+    out.push_back("PROMPT row dump A="+hex(*A)+" special(+0x220)="+(special?std::to_string(*special):std::string("unknown"))+(special&&*special?" (special mode: the row is refused)":""));
+    for(int i=0;i<RowCount;++i){
+        const uint64_t r=*A+RowsAt+RowStride*uint64_t(i);
+        const auto act=rd<uint8_t>(s,r+RowActive);const auto av=rd<uint8_t>(s,r+RowAvailable);const auto tok=rd<uint32_t>(s,r+RowToken);const auto action=rd<uint32_t>(s,r+RowAction);const auto label=rd<uint32_t>(s,r+RowLabelAt);
+        std::string line="PROMPT row dump row "+std::to_string(i)+" active="+(act?std::to_string(*act):std::string("unknown"))+" token="+hx(tok)+(tok&&*tok==ModToken?" (mine)":"")+" action="+un(action)+" label="+un(label);
+        for(const uint64_t d:{uint64_t(RowDesc1),uint64_t(RowDesc2)}){
+            const auto src=rd<uint8_t>(s,r+d);const auto fn=rd<uint32_t>(s,r+d+4);const auto st=rd<uint32_t>(s,r+d+8);
+            line+=std::string(d==RowDesc1?" desc1":" desc2")+" source="+(src?std::to_string(*src):std::string("unknown"))+" function="+hx(fn)+" style="+un(st);}
+        line+=" +28="+(act?std::to_string(*act):std::string("unknown"))+" +29="+(av?std::to_string(*av):std::string("unknown"));
+        out.push_back(line);}
+    return out;}
+
+RowPicture rowPicture(const Frame& f){
+    RowPicture p;p.play=f.inWorld&&f.world;p.world=f.world;
+    if(f.s&&f.porter){double e[3]{};float fw[3]{};
+        if(f.s->read(f.porter+EntPos,e,sizeof e)&&f.s->read(f.porter+EntFwd,fw,sizeof fw)&&std::isfinite(e[0])&&std::isfinite(e[1])&&std::isfinite(e[2])&&std::isfinite(fw[0])&&std::isfinite(fw[1])){
+            p.porterOk=true;p.pos={e[0],e[1],e[2]};p.fwd[0]=fw[0];p.fwd[1]=fw[1];}}
+    for(const auto& b:f.bodies){if(p.bodies>=MaxRowBodies)break;p.at[p.bodies++]=b;}
+    return p;}
+
+std::vector<std::string> RowLab::run(const Command& c,const Frame& f){
+    auto refuse=[&](const std::string& why){return std::vector<std::string>{"PROMPT row refused: "+why};};
+    if(c.row==RowMode::Dump){
+        if(!f.s)return refuse("no game memory reader");
+        return rowDumpLines(*f.s,f.base);}
+    if(c.row==RowMode::Off){
+        RowRequest q=board_.request();q.on=false;q.gen=++gen_;board_.publish(q);
+        return {installed_?"PROMPT row off ok: no row is added from the next frame (a row still holding the mod's token is removed)":"PROMPT row off ok: nothing was shown"};}
+    if(const std::string why=validateRow(c.label,c.function);!why.empty())return refuse(why);
+    if(!bound_||!h_.install)return refuse(h_.unavailable.empty()?"the row hook is not bound":h_.unavailable);
+    if(!f.s)return refuse("no game memory reader");
+    if(!f.inWorld||!f.world)return refuse("not in game");
+    if(c.body&&!c.range)return refuse("a body needs a range");
+    if(!installed_){
+        if(const std::string why=h_.install(board_);!why.empty())return refuse("hook not installed: "+why);
+        installed_=true;}
+    RowRequest q;q.on=true;q.label=c.label;q.function=c.function;q.gated=c.body.has_value();q.body=c.body.value_or(0);q.range=c.range;q.gen=++gen_;
+    board_.publish(rowPicture(f));board_.publish(q);
+    return {"PROMPT row on label="+hex(c.label)+" function="+hex(c.function)+(q.gated?" body "+std::to_string(q.body)+" range "+num(q.range)+" m, facing within "+num(RowConeDeg)+"deg":std::string(" always"))+
+        " (the row shows after the game's next action update; `PROMPT row showing` or `refused` follows)"};}
+std::vector<std::string> RowLab::frame(const Frame& f){
+    std::vector<std::string> out;if(!installed_)return out;
+    board_.publish(rowPicture(f));
+    RowEvent e;
+    while(board_.pop(e)){
+        const std::string tail=" (label "+hex(e.label)+", function "+hex(e.function)+")";
+        if(e.kind==RowEvent::Showing)out.push_back("PROMPT row showing: row "+std::to_string(e.row)+tail);
+        else if(e.kind==RowEvent::Stopped)out.push_back(std::string("PROMPT row stopped: ")+e.why+tail);
+        else out.push_back(std::string("PROMPT row refused: ")+e.why+tail);}
+    return out;}
+
 #ifdef _WIN32
 Native native(const discovery::Sampler& s){
     Native n;const uint64_t B=s.base;
@@ -450,7 +665,57 @@ Native native(const discovery::Sampler& s){
         const double p[3]={pt[0],pt[1],pt[2]};
         return reinterpret_cast<bool(*)(const double*,float,float*)>(B+ProjectRva)(p,limit,max);};
     return n;}
+namespace {
+std::atomic<RowBoard*> hookBoard{nullptr};
+const discovery::Sampler* hookSampler=nullptr;uint64_t hookBase=0;
+RowShow hookShow;RowNative hookNative;bool hookInstalled=false;
+using Producer=void(*)(void*);Producer hookProducer=nullptr;
+// What the game's HUD thread runs in place of the producer call: the producer, then the row. No lock, no allocation of its own.
+void rowFunction(void* P){
+    hookProducer(P);
+    RowBoard* b=hookBoard.load(std::memory_order_acquire);if(!b)return;
+    try{
+        const RowRequest rq=b->request();
+        if(!rq.on&&!hookShow.showing())return;
+        hookShow.step(*hookSampler,hookBase,reinterpret_cast<uint64_t>(P),rq,b->picture(),hookNative,*b);
+    }catch(...){}}
+void writeCode(uint64_t at,const void* bytes,size_t n){
+    DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("HUD code cannot be written");
+    if(n==4){uint32_t v=0;std::memcpy(&v,bytes,4);*reinterpret_cast<volatile uint32_t*>(at)=v;}   // one store (inside one cache line)
+    else std::memcpy(reinterpret_cast<void*>(at),bytes,n);
+    VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
+}
+void rowShutdown(){
+    if(!hookInstalled)return;
+    hookBoard.store(nullptr,std::memory_order_release);
+    const int32_t rel=int32_t(int64_t(RowProducer)-int64_t(RowSite+5));
+    writeCode(hookBase+RowSite+1,&rel,4);                                   // the original call first,
+    const uint8_t pad[12]={0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc};writeCode(hookBase+RowStub,pad,12);   // then the padding
+    hookInstalled=false;Sleep(20);}   // a thread inside the hook leaves it before the module goes
+RowHook rowHook(const discovery::Sampler& s){
+    RowHook h;const uint64_t B=s.base;
+    h.install=[&s,B](RowBoard& board)->std::string{
+        if(hookInstalled)return {};
+        if(const std::string why=checkRowSite(s,B);!why.empty())return why;
+        hookSampler=&s;hookBase=B;hookProducer=reinterpret_cast<Producer>(B+RowProducer);
+        hookNative.add=[B](uint64_t A,int i,const Header& hd){reinterpret_cast<void(*)(void*,int,const void*)>(B+RowAdd)(reinterpret_cast<void*>(A),i,hd.data());};
+        hookNative.available=[B](uint64_t A,int i,uint8_t v){reinterpret_cast<void(*)(void*,int,uint8_t)>(B+RowAvail)(reinterpret_cast<void*>(A),i,v);};
+        hookNative.executed=[B](uint64_t A,int i,uint8_t v){reinterpret_cast<void(*)(void*,int,uint8_t)>(B+RowExec)(reinterpret_cast<void*>(A),i,v);};
+        hookNative.feedback=[B](uint64_t A,int i,uint8_t v){reinterpret_cast<void(*)(void*,int,uint8_t)>(B+RowFeedback)(reinterpret_cast<void*>(A),i,v);};
+        hookNative.progress=[B](uint64_t A,int i,float v){reinterpret_cast<void(*)(void*,int,float)>(B+RowProgress)(reinterpret_cast<void*>(A),i,v);};
+        hookNative.remove=[B](uint64_t A,int i){reinterpret_cast<void(*)(void*,int)>(B+RowRemove)(reinterpret_cast<void*>(A),i);};
+        hookBoard.store(&board,std::memory_order_release);
+        try{
+            uint8_t stub[12]={0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};void* target=reinterpret_cast<void*>(rowFunction);std::memcpy(stub+2,&target,8);
+            writeCode(B+RowStub,stub,12);
+            const int32_t rel=int32_t(int64_t(RowStub)-int64_t(RowSite+5));writeCode(B+RowSite+1,&rel,4);
+        }catch(const std::exception& e){hookBoard.store(nullptr,std::memory_order_release);return e.what();}
+        hookInstalled=true;return {};};
+    h.uninstall=[]{rowShutdown();};
+    return h;}
 #else
 Native native(const discovery::Sampler&){throw std::runtime_error("promptlab needs Windows");}
+RowHook rowHook(const discovery::Sampler&){throw std::runtime_error("the HUD row needs Windows");}
+void rowShutdown(){}
 #endif
 }
