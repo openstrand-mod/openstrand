@@ -280,6 +280,9 @@ build/fake-handover-group.so: $(SRC) $(HEADERS) | build
 # The case ledger's Delete actions dropped: the loser's and the giver's copies stay (test_cases_group.py must fail on it).
 build/fake-cases-no-delete.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_DELETE -fPIC -shared $(SRC) -o $@
+# The case ledger's Veto actions dropped: another porter's leased case can be picked up (test_cases_group.py must fail on it).
+build/fake-cases-no-veto.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_VETO -fPIC -shared $(SRC) -o $@
 # Blood given in group play costs the helper nothing (test_rescue_group.py must fail on it).
 build/fake-rescue-group.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_RESCUE_GROUP -fPIC -shared $(SRC) -o $@
@@ -396,7 +399,7 @@ build/unit: unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp $(HEADERS) 
 	$(CXX) $(FLAGS) unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
 host: identity build/mod.so build/mod-no-build.so build/mod-no-interpolation.so build/mod_probe build/unit
 # What the recipe below and the tool and fake-world tests at the end of this file need.
-TEST_INPUTS = board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-others-to-partner.so build/fake-others-no-relay.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-relay-mode.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-cases-no-delete.so build/fake-vehicleload-group.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so build/fake-worldmules-forget.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/openstrand-server
+TEST_INPUTS = board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-others-to-partner.so build/fake-others-no-relay.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-relay-mode.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-cases-no-delete.so build/fake-cases-no-veto.so build/fake-vehicleload-group.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so build/fake-worldmules-forget.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/openstrand-server
 TEST_INPUTS += $(PARTNER_EVENT_FAKES)
 .PHONY: unit-test
 unit-test: $(TEST_INPUTS)
@@ -527,12 +530,12 @@ build/groupcargo-test: groupcargo_test.cpp groupcargo.cpp groupcargo.h cargo.h .
 	$(CXX) $(FLAGS) -pthread groupcargo_test.cpp groupcargo.cpp -o $@
 # The case ledger's mod core (caseledger.h; docs/design/case-ledger.md, phase 2): seven mutants.
 CASELEDGER_SRC = caseledger_test.cpp caseledger.cpp
-CASELEDGER_MUTANTS = CASELEDGER_WALK_RULE CASELEDGER_LOSER_KEEPS CASELEDGER_ECHO CASELEDGER_HELLO_IGNORED CASELEDGER_NO_RESERVE CASELEDGER_VANISH_LOST CASELEDGER_AMOUNT_DROPPED
+CASELEDGER_MUTANTS = CASELEDGER_WALK_RULE CASELEDGER_LOSER_KEEPS CASELEDGER_ECHO CASELEDGER_HELLO_IGNORED CASELEDGER_NO_RESERVE CASELEDGER_VANISH_LOST CASELEDGER_AMOUNT_DROPPED CASELEDGER_VETO_ANYWHERE
 build/caseledger-test: $(CASELEDGER_SRC) caseledger.h cargo.h ../world/json.h | build
 	$(CXX) $(FLAGS) $(CASELEDGER_SRC) -o $@
 caseledger-test: build/caseledger-test
 	./build/caseledger-test
-	python3 -B mutants.py --sources "$(CASELEDGER_SRC)" --prefix build/mutant-caseledger- $(CASELEDGER_MUTANTS) && echo KILLED 7 case ledger mutants
+	python3 -B mutants.py --sources "$(CASELEDGER_SRC)" --prefix build/mutant-caseledger- $(CASELEDGER_MUTANTS) && echo KILLED 8 case ledger mutants
 .PHONY: caseledger-test
 # Lab commands that read and write one cargo record (recprobe.h; puppet.cargo rec / field): one mutant.
 build/recprobe-test: recprobe_test.cpp recprobe.cpp recprobe.h | build

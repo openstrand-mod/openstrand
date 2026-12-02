@@ -33,6 +33,21 @@ namespace mod_runtime {
             caseMake=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
             caseAdd=[this](uint32_t hash){cargoGive(hash);};
             caseRemove=[this](uint32_t index){cargoDelete(index);};
+            caseVeto=[this](uint32_t index,uint64_t slot,bool on){
+                // The game's candidate scans (E, grab, the cargo menu) skip a record with +204 bit 31 (research H4b, live
+                // 2026-12-02). Written in place on the game thread, only to the record that still has this handle.
+                if(index>=mod::cargo::MaxRecords)return false;
+                uint64_t manager=0,vtable=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable)return false;
+                uint64_t handle=0,item=0;
+                if(!mod::cargo::readRecordField(*sampler,manager,index,0x18,&handle,8)||!mod::cargo::readRecordField(*sampler,manager,index,0x28,&item,8)||handle!=slot||!item)return false;
+#ifdef _WIN32
+                auto* flags=reinterpret_cast<uint32_t*>(manager+0x20+uint64_t(0x240)*index+0x204);
+                *flags=on?(*flags|0x80000000u):(*flags&0x7fffffffu);
+                return true;
+#else
+                return false;
+#endif
+            };
 #else
             caseRecords=[this](bool){return fakeLedger;};
             caseMake=[this](uint32_t hash,const std::array<double,3>& p){
@@ -40,6 +55,7 @@ namespace mod_runtime {
             caseAdd=[this](uint32_t hash){
                 mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=swapAxes(cache.local.position);r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;fakeLedger.push_back(r);};
             caseRemove=[this](uint32_t index){for(auto it=fakeLedger.begin();it!=fakeLedger.end();++it)if(it->index==index){fakeLedger.erase(it);break;}};
+            caseVeto=[this](uint32_t index,uint64_t slot,bool on){for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot){r.flags=on?(r.flags|0x80000000u):(r.flags&0x7fffffffu);return true;}return false;};
 #endif
             auto at=serverAt();if(!at)return;
             const std::string target=at->base+"/coop/cases",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
@@ -123,6 +139,13 @@ namespace mod_runtime {
                 ++caseCount.deleted;
                 if(caseLog("delete"+std::to_string(a.slot),now,5000)){o<<"CASES delete record "<<a.index<<" item "<<a.hash<<"\n";note(o.str().c_str());}
                 break;
+            case Action::Veto:
+#ifndef MOD_MUTANT_CASES_WIRE_NO_VETO
+                if(caseVeto(a.index,a.slot,a.on)){++caseCount.vetoes;
+                    if(caseLog("veto"+std::to_string(a.slot),now,5000)){o<<"CASES veto record "<<a.index<<(a.on?" on":" off")<<"\n";note(o.str().c_str());}}
+                else if(caseLog("vetomiss",now,5000))note("CASES veto not applied: the record changed\n");
+#endif
+                break;
             default:
                 ++caseCount.unapplied;
                 if(caseLog(std::string("unapplied")+kindName(a.kind),now,5000))note((std::string("CASES ")+kindName(a.kind)+" not applied (unverified)\n").c_str());
@@ -150,7 +173,7 @@ namespace mod_runtime {
             mod::cargo::Record* best=nullptr;double bd=1e18;
             for(auto& r:fakeLedger){
                 if(r.hash!=hash)continue;
-                const bool want=verb=="pick"?mod::cargo::location(r)==mod::cargo::InWorld:mod::cargo::location(r)==mod::cargo::OnPorter;if(!want)continue;
+                const bool want=verb=="pick"?mod::cargo::location(r)==mod::cargo::InWorld&&!(r.flags&0x80000000u):mod::cargo::location(r)==mod::cargo::OnPorter;if(!want)continue;
                 const double d=std::hypot(r.position[0]-here[0],r.position[1]-here[1],r.position[2]-here[2]);if(d<bd){bd=d;best=&r;}}
             if(!best)return 0;
             best->state=uint32_t(verb=="pick"?mod::cargo::OnPorter:mod::cargo::InWorld)<<8|mod::cargo::SharedKind;best->position=here;return 1;}

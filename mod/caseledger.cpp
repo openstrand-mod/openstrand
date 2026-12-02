@@ -347,8 +347,14 @@ void Core::convergeLocal(uint64_t slot,Local& l){
                 Request q=base(Op::Take,en);en.opTag=send(q,Pending{});}
             return;}
         if(l.where!=InWorld)return;
-        // Veto: another porter holds the lease, so this copy cannot be taken.
+        // Veto: another porter holds the lease, so this copy cannot be taken. Only near him: the game's area and load
+        // passes may free a far record that carries the veto bit (it is also the game's removal mark).
+        double d=porterKnown_?dist(l.position,porter_):1e9;
+#ifndef MUTANT_CASELEDGER_VETO_ANYWHERE
+        bool want=leaseOther(en)&&d<=cfg_.vetoRange;
+#else
         bool want=leaseOther(en);
+#endif
         if(want!=l.vetoed||(want&&l.vetoIndex!=l.index)){
             Action a;a.kind=Action::Veto;a.index=l.index;a.slot=slot;a.on=want;out_.actions.push_back(a);l.vetoed=want;l.vetoIndex=l.index;}
         // Moved: the ledger's place wins when nobody holds it.
@@ -357,7 +363,6 @@ void Core::convergeLocal(uint64_t slot,Local& l){
         if(cfg_.setLife&&(std::fabs(l.life[0]-c.life[0])>cfg_.lifeDelta||std::fabs(l.life[1]-c.life[1])>cfg_.lifeDelta)&&(!en.lifeAt||now_-en.lifeAt>=cfg_.lifeEveryMs)){
             Action a;a.kind=Action::SetLife;a.index=l.index;a.slot=slot;a.id=c.id;a.life[0]=c.life[0];a.life[1]=c.life[1];out_.actions.push_back(a);en.lifeAt=now_;}
         // Reserve on approach, renewed while he stays, released when he leaves.
-        double d=porterKnown_?dist(l.position,porter_):1e9;
         bool sameArea=!c.area||c.area==area_;
         if(d<=cfg_.reserveRange&&sameArea){
 #ifndef MUTANT_CASELEDGER_NO_RESERVE

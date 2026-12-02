@@ -473,6 +473,9 @@ record in process memory.
 | E pick-up | Standing 0.9 m from the crate, facing it, after C twice: the first E took it. The record's position then follows the porter in world coordinates. |
 | `give` | `CreateAndAddBaggageToPlayer` made nothing on the porter in this save (as in the handover smoke, gi8). |
 
-Not run yet: H4 (veto), H6 (death and voidout), H7 (vehicles, carts, terminals). The game's own autosave on returning
+| H4 veto | **Confirmed: `+0x204` bit 31.** With the bit set on a ground crate, E (twice, 0.9 m away, facing it) left it at location 1, and the cargo menu (I) did not stage it while the control crate next to it was staged (location 2, carrier 12). With the bit cleared, the first E took it. No fault. Area change and load with the bit set were not tried (H4b: the game may free such a record, so the mod sets it only within 15 m). |
+| H6 death | A carried crate, porter placed 80 m up: on the fatal landing the record went to location 1 at the landing place (carrier 0, `+0x84` 0x1fffff, slot cleared) with contents 900 -> 820. Handle and index unchanged. After the Seam revive (hold LMB) it read location 6 (state `0x607`) at the same place, and a few minutes later it was back on the porter (location 2, carrier 1) with no input. Location 6 looks like the game's own return-to-porter state. Voidout not tried. |
+
+Not run yet: voidout, H7 (vehicles, carts, terminals). The game's own autosave on returning
 to the title screen made the load restore the newer state; a check that needs an older state must load that save by
 name.

@@ -77,7 +77,8 @@ struct Config {
     bool setLife=false;                 // H3: the game can write a case's condition
     // Metres and milliseconds.
     double reserveRange=4, releaseRange=5, moveRange=1, matchRange=0.5, createRange=400, vanishRange=15, nearRange=15,
-           dropRange=40, awayRange=3, stagedMove=0.5, still=0.05, lifeDelta=0.01;
+           dropRange=40, awayRange=3, stagedMove=0.5, still=0.05, lifeDelta=0.01,
+           vetoRange=15;   // the game's veto bit is also its removal mark: kept only near the porter (research H4b)
     uint64_t reserveRenewMs=4000, leaseTrustMs=11000, moveEveryMs=5000, createCooldownMs=10000, expectForMs=10000,
              settleMs=1000, carryWaitMs=5000, heldMemoryMs=30000, lifeEveryMs=5000, retryMs=3000, deadResendMs=3000;
     unsigned makesPerTick=8;

@@ -274,10 +274,13 @@ static void reserving(){
     g.porter={-5,0,0};reqs=g.collect(300);CHECK(find(reqs,Op::Release)&&find(reqs,Op::Release)->id=="c1");
     CHECK(g.collect(2000).empty());
     // Another porter's lease: no reserve, and this copy is vetoed until the lease is gone.
-    Game h("me");boot(h);uint64_t hs=ground(h,"c1",8);h.porter={5,0,0};
+    Game h("me");boot(h);uint64_t hs=ground(h,"c1",8);h.porter={40,0,0};
     h.core.feed(200,feedOf({cj("c1","ground","",8,0,0,Crate,"bob",2,50)}),h.now);
+    uint32_t index=h.rec(hs)->index;
+    o=h.tick();CHECK(!h.vetoed.count(index)||!h.vetoed[index]);   // 32 m away: not vetoed (the bit is the game's removal mark)
+    h.porter={5,0,0};
     o=h.tick();CHECK(!find(o,Op::Reserve));
-    uint32_t index=h.rec(hs)->index;CHECK(h.vetoed.count(index)&&h.vetoed[index]);
+    CHECK(h.vetoed.count(index)&&h.vetoed[index]);
     reqs=h.collect(5000);CHECK(!find(reqs,Op::Reserve)&&h.vetoed[index]);
     // The lease lapses (no refresh for 11 s): the veto is lifted and he may reserve.
     reqs=h.collect(7000);CHECK(!h.vetoed[index]&&find(reqs,Op::Reserve));

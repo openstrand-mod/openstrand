@@ -4,11 +4,15 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
 
   shared   a crate Ann sets down appears in Bob's game, once; Bob picks it up and Ann's copy goes (the ledger says porter Bob,
            the records of both games, the server's feed); nothing is made twice
-  race     both pick up the same crate at once: exactly one keeps it (the ledger's holder), the other's copy is removed
+  race     both pick up the same crate at once (neither near enough to reserve it): exactly one keeps it (the ledger's
+           holder), the other's copy is removed
+  veto     Ann stands at a crate she set down (her lease): Bob's copy cannot be picked up; Ann walks off (released) and
+           Bob picks it up
   reload   Ann carries four cases of the ledger, her game loads (every slot handle changes): the answer to hello keeps each,
            none is made twice or reported gone, the ledger still has four cases of hers, Bob's game shows none of them
 
-  python3 test_cases_group.py WORLD                     the properties, then the mutant build (CASES_WIRE_NO_DELETE)
+  python3 test_cases_group.py WORLD                     the properties, then the mutant builds (CASES_WIRE_NO_DELETE,
+                                                        CASES_WIRE_NO_VETO)
   python3 test_cases_group.py WORLD LIBRARY PROPERTY    one property against another build
 """
 import ctypes as c
@@ -25,7 +29,7 @@ import test_strand_notices as strand
 from test_handover_group import Server as HandServer
 
 ROOT=Path(__file__).resolve().parent
-CRATE,CRATE2=0x1111,0x2222
+CRATE,CRATE2,CRATE3=0x1111,0x2222,0x3333
 AREA=200   # every porter in the same map, as live (MAP area 200); the server's proximity needs the relay's area to match
 def oracle(ok,what):
     if not ok:raise AssertionError('cases-group oracle: '+str(what))
@@ -116,7 +120,7 @@ def race(library,world):
         try:
             w.start();a,b=w.a,w.b
             w.set_down(a,CRATE2,b)
-            a.place((17,20,30));run(w.games,4)   # Ann 7 m from the crate (still within reach), Bob 2 m
+            a.place((17,20,30));b.place((3,20,30));run(w.games,6)   # both 7 m from the crate: neither reserves it (no veto)
             # Both press at once (before either game ticks again).
             command(a,'pick %d'%CRATE2);command(b,'pick %d'%CRATE2)
             oracle(run(w.games,30,lambda:sum(len(have(g,CRATE2,True)) for g in w.games)>=1 and sum(len(have(g,CRATE2)) for g in w.games)==1),
@@ -130,6 +134,25 @@ def race(library,world):
             text=w.chains()
         finally:w.close()
         oracle('CASES delete record' in text[loser.name],('the loser\'s log',text[loser.name][-1500:]))
+
+def veto(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            b.place((19,20,30))   # 9 m from Ann's feet: too far to reserve, near enough to be vetoed
+            w.set_down(a,CRATE3,b)
+            oracle(run(w.games,15,lambda:any(x['lease']==ledger(a.status())['account'] for x in cases(w.server,w.tokens['Ann']))),('Ann never held the lease',cases(w.server,w.tokens['Ann'])))
+            oracle(run(w.games,15,lambda:ledger(b.status())['vetoes']>=1),('Bob\'s copy was never vetoed',ledger(b.status())))
+            oracle(w.b.lib.mod_test_cases(b'pick %d'%CRATE3)==0,('Bob picked up the crate Ann holds the lease on',ledger(b.status())['records']))
+            # Ann walks off: her lease is released, Bob's veto lifted, and he picks it up.
+            a.place((40,20,30))
+            oracle(run(w.games,20,lambda:w.b.lib.mod_test_cases(b'pick %d'%CRATE3)==1),('the veto stayed after Ann left',ledger(b.status()),cases(w.server,w.tokens['Bob'])))
+            oracle(run(w.games,30,lambda:any(x['where']=='porter' and x['holder']==ledger(b.status())['account'] for x in cases(w.server,w.tokens['Bob'])) and not have(a,CRATE3)),
+                   ('the ledger never said porter Bob',cases(w.server,w.tokens['Bob']),ledger(a.status())['records']))
+            text=w.chains()
+        finally:w.close()
+        oracle('CASES veto record' in text['Bob'],('Bob\'s log',text['Bob'][-1500:]))
 
 HASHES=[0x301,0x302,0x303,0x304]
 def reload(library,world):
@@ -157,17 +180,19 @@ def reload(library,world):
         finally:w.close()
         oracle(text['Ann'].count('CASES hello answered')>=2 and 'CASES gone' not in text['Ann'],('two hellos, nothing gone',text['Ann'][-2000:]))
 
-PROPERTIES=dict(shared=shared,race=race,reload=reload)
-KILLED_BY_MUTANT=('shared','race')   # the ones that need a Delete action carried out
+PROPERTIES=dict(shared=shared,race=race,veto=veto,reload=reload)
+MUTANTS={'fake-cases-no-delete.so':('shared','race'),   # the ones that need a Delete action carried out
+         'fake-cases-no-veto.so':('veto',)}
 if __name__=='__main__':
     world=str(Path(sys.argv[1]).resolve())
     if len(sys.argv)==4:
         PROPERTIES[sys.argv[3]](Path(sys.argv[2]).resolve(),world)
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world);print('ok',name,flush=True)
-        # The mutant: the game never deletes a record the core asked to delete.
-        for prop in KILLED_BY_MUTANT:
-            r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-cases-no-delete.so'),prop],capture_output=True,text=True,timeout=300)
-            assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-cases-no-delete.so',prop,r.returncode,r.stderr[-800:])
-            print('KILLED fake-cases-no-delete.so',prop)
-        print('Case ledger in group play (fake world through openstrand-server): a crate set down appears once in the other game, a pick-up removes the other copy, two pick-ups leave one, a load keeps the carried cases without duplicates')
+        # The mutants: the game never deletes a record the core asked to delete; never vetoes one.
+        for mutant,props in MUTANTS.items():
+            for prop in props:
+                r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),prop],capture_output=True,text=True,timeout=300)
+                assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED '+mutant,prop,r.returncode,r.stderr[-800:])
+                print('KILLED',mutant,prop)
+        print('Case ledger in group play (fake world through openstrand-server): a crate set down appears once in the other game, a pick-up removes the other copy, two pick-ups leave one, another porter\'s lease vetoes the pick-up, a load keeps the carried cases without duplicates')

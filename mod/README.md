@@ -54,16 +54,17 @@ the ground, add to the porter, delete a record, move, set life, veto a pick-up).
 case id, reserves a case when the porter is within 4 m, reports a pick-up at once (or when the cargo menu closes with the
 case still carried; the 0.5 m walk only when the menu state is unknown), removes the loser's copy on a 409 and says who has
 the case, never reports back what it made itself, and sends `hello` after the start and after a load with nothing else
-reported until the answer is applied. `make -C mod caseledger-test` runs its tests and its mutants (eight).
+reported until the answer is applied. `make -C mod caseledger-test` runs its tests and its mutants.
 
 It is wired into the runtime behind `case_ledger` (off by default; on, `group_cargo`'s Plan does not run for that porter):
 `casecourier.*` is the one thread that posts the core's requests in order and reads `/coop/cases` at the feed's pace
 (answers handed back as tag, status and body); `mod_runtime_cases.cpp` (`tickCaseLedger`) reads the records every 250 ms,
 swaps the axes (the core and the server use the wire's, the game's records z up), carries out the actions with the existing
-cargo calls (create, add to the porter, delete), and logs `CASES ...` lines. Move, SetLife and Veto are logged as `not applied
-(unverified)` until live research confirms the game side. The porter's account is learned from the server's answers (a make's
+cargo calls (create, add to the porter, delete), and logs `CASES ...` lines. Veto sets the record's `+0x204` bit 31 (only the record
+that still has the case's handle); Move and SetLife are logged as `not applied (unverified)`. The porter's account is learned from the server's answers (a make's
 owner, a take's holder, a reserve's lease, a hello's kept case). `test_cases_group.py` (`make -C mod pytest-cases_group`) runs
-two fake games on a real server; its mutant is `build/fake-cases-no-delete.so` (`MOD_MUTANT_CASES_WIRE_NO_DELETE`).
+two fake games on a real server; its mutants are `build/fake-cases-no-delete.so` (`MOD_MUTANT_CASES_WIRE_NO_DELETE`) and
+`build/fake-cases-no-veto.so` (`MOD_MUTANT_CASES_WIRE_NO_VETO`).
 
 ## Build and test
 

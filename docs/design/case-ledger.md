@@ -2,8 +2,9 @@
 
 Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: the server ledger (phase 1,
 `world/cases.h`, `/coop/cases`) and the mod core (phase 2, `mod/caseledger.*`) are built and tested without a game;
-the mod core is wired into the runtime behind `case_ledger` (off by default; fake-world test `mod/test_cases_group.py`, no live run yet). Static research for the game side: [research/cargo-identity-re.md](../../research/cargo-identity-re.md) (in
-progress). What exists today: [STATUS.md](../../STATUS.md#group-cargo), `mod/cargo.h`, `mod/groupcargo.h`,
+the mod core is wired into the runtime behind `case_ledger` (off by default; fake-world test `mod/test_cases_group.py`, no
+two-game live run yet). Game side: [research/cargo-identity-re.md](../../research/cargo-identity-re.md), with live
+results for H1-H6, H8 and H9 (H7 open). What exists today: [STATUS.md](../../STATUS.md#group-cargo), `mod/cargo.h`, `mod/groupcargo.h`,
 `mod/handover.h`, `mod/vehicleload.h`, `world/handover.h`.
 
 - [The problem](#the-problem)
@@ -102,9 +103,11 @@ left is between two porters taking the same case from the ground or from a vehic
 1. **Reserve on approach.** When the porter comes within 4 m of a shared case on the ground, his mod sends `reserve`.
    The first reserver gets a 10 s lease, renewed while he stays within 4 m. The others' mods see the lease in the
    feed.
-2. **Veto.** While another porter holds the lease, the mod makes this game's copy not take-able (research H4: the
-   cargo entity's interaction component, or a per-record flag). If no veto is found, the copy stays take-able and step
-   3 decides.
+2. **Veto.** While another porter holds the lease and this porter is within 15 m, the mod sets bit 31 of the record's
+   `+0x204`: the game's candidate scans (E, grab, the cargo menu) skip it (research H4b, confirmed live for E and the
+   menu). The bit is also the game's own "scheduled for removal" mark, which its area and load passes may act on, so
+   it is set only near the porter and cleared when the lease ends or he walks off. A case vetoed when the game saves
+   may be freed on the next load; the ledger then makes it again.
 3. **Take, then the ledger decides.** The mod reports a pick-up at once (the record's location turns 2), not after the
    0.5 m walk; the cargo menu's staged items (location 2 while the menu is open) are reported when the menu closes
    with the case still carried. The loser of a take gets `409`, and his mod removes his copy from his back (H5) and
@@ -211,7 +214,8 @@ the server](#a-case-on-the-server).
 
 ## Questions for the game
 
-Static research in progress (`research/cargo-identity-re.md`), each with one live check:
+Research in `research/cargo-identity-re.md`, each with one live check (H1-H6, H8, H9 checked live on 2026-12-02; H7
+open):
 H1 a saved field to tag a case with; H2 whether a record's index is stable; H3 writing a case's condition; H4 vetoing
 one case's pick-up; H5 `DeleteBaggage` on a carried case; H6 death, voidout and lost cargo; H7 reading the holder of
 any case (back, hands, truck bed, cart, terminal, private room); H8 the amount of a material case; H9 whether a case
