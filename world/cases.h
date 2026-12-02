@@ -63,14 +63,19 @@ public:
                 removed_.push_back({c.id,++version_});it=cases_.erase(it);
                 if(removed_.size()>GoneMax){floor_=removed_.front().second;removed_.pop_front();}continue;}
             if(!c.lease.empty()&&now>=c.until){c.lease.clear();c.until=0;touch(c,now);}
-            if(c.where=="porter"||c.where=="vehicle"||c.where=="cart"){
-                Place p=lookup?lookup(c.holder,c.where,c.carrier):Place{};
+            if(c.where=="porter"||storage(c.where)){
+                Place p=lookup&&(c.where=="porter"||(c.where=="vehicle"&&!localCarrier(c.carrier)))?lookup(c.holder,c.where,c.carrier):Place{};
                 if(p.known){
                     if(c.where=="porter"&&p.seen>seen_[c.holder]){seen_[c.holder]=p.seen;++version_;}
                     if(c.at.x!=p.x||c.at.y!=p.y||c.at.z!=p.z||c.at.area!=p.area||c.at.yaw!=p.yaw){c.at=p;touch(c,now);}}
                 const int64_t last=std::max(c.made,seen_[c.holder]);
 #ifndef MUTANT_CASES_ABSENCE_NEVER
-                if(c.where=="porter"&&absent>0&&now-last>=absent){c.where="ground";c.holder.clear();c.carrier.clear();c.dropped=true;clearLease(c);touch(c,now);}
+#ifdef MUTANT_CASES_ABSENCE_DROPS_VEHICLE
+                if((c.where=="porter"||c.where=="vehicle")&&absent>0&&now-last>=absent)
+#else
+                if(c.where=="porter"&&absent>0&&now-last>=absent)
+#endif
+                {c.where="ground";c.holder.clear();c.carrier.clear();c.dropped=true;clearLease(c);touch(c,now);}
 #else
                 (void)last;(void)absent;
 #endif
@@ -106,8 +111,12 @@ public:
             c.lease=me;c.until=now+LeaseSeconds;touch(c,now);return done(c);
         }
         if(op=="take"){
-            if(c.where!="ground"&&!((c.where=="vehicle"||c.where=="cart")&&c.holder==me))return error(403,"not-yours",&c);
-            if(!near(here,c.at,10))return error(403,"far",&c);
+#ifndef MUTANT_CASES_SHELF_TAKE_OTHER
+            if(c.where!="ground"&&!(storage(c.where)&&c.holder==me))return error(403,"not-yours",&c);
+#else
+            if(c.where!="ground"&&c.where!="shelf"&&!(storage(c.where)&&c.holder==me))return error(403,"not-yours",&c);
+#endif
+            if(!((c.where=="vehicle"||c.where=="cart")&&localCarrier(c.carrier))&&!near(here,c.at,10))return error(403,"far",&c);
 #ifndef MUTANT_CASES_TAKE_IGNORES_LEASE
             if(!c.lease.empty()&&c.lease!=me)return error(403,"leased",&c);
 #endif
@@ -116,23 +125,23 @@ public:
         if(op=="gone"&&c.where=="ground"){
             if(!near(here,c.at,10))return error(403,"far",&c);
             c.destroyed.insert(me);if(me!=c.owner&&c.destroyed.size()<2){touch(c,now);return done(c);}
-        }else if(!held)return error(403,"not-yours",&c);
+        }else if(!held&&!(op=="put"&&storage(c.where)&&c.holder==me))return error(403,"not-yours",&c);
         if(op=="put"||op=="lose"){
             Place p;if(!place(d,p))return error(400,"place");
             if(op=="lose"&&d.has("mission")&&(!d.get("mission").isInt()||d.get("mission").integer()<0))return error(400,"mission");
             const auto dest=op=="lose"?std::string("lost"):d.get("where").string();
-            if(dest!="ground"&&dest!="vehicle"&&dest!="cart"&&!(op=="lose"&&dest=="lost"))return error(400,"destination");
+            if(dest!="ground"&&!storage(dest)&&!(op=="lose"&&dest=="lost"))return error(400,"destination");
             const auto carrier=d.get("carrier").string();
-            if((dest=="vehicle"||dest=="cart")&&carrier.empty())return error(400,"carrier");
-            if(dest=="vehicle"||dest=="cart"){
-                auto target=lookup?lookup(me,dest,carrier):Place{};
+            if(storage(dest)&&!carrierOk(carrier))return error(400,"carrier");
+            if(storage(dest)){
+                auto target=dest=="shelf"||localCarrier(carrier)?p:lookup?lookup(me,dest,carrier):Place{};
                 if(!near(here,target,dest=="vehicle"?15:10))return error(403,"far",&c);
                 p=target;}
-            c.where=dest;c.holder=dest=="vehicle"||dest=="cart"?me:std::string();c.carrier=c.holder.empty()?std::string():carrier;c.at=p;
+            c.where=dest;c.holder=storage(dest)?me:std::string();c.carrier=c.holder.empty()?std::string():carrier;c.at=p;
             if(op=="lose"&&d.has("mission")&&c.unit<0)c.mission=d.get("mission").integer();
         }else if(op=="give"){
             const auto to=d.get("to").string(),dest=d.get("dest").string(),carrier=d.get("carrier").string();
-            if(to.empty()||to==me||(dest!="porter"&&dest!="vehicle"&&dest!="cart")||((dest=="vehicle"||dest=="cart")&&carrier.empty()))return error(400,"destination");
+            if(to.empty()||to==me||(dest!="porter"&&dest!="vehicle"&&dest!="cart")||((dest=="vehicle"||dest=="cart")&&!carrierOk(carrier)))return error(400,"destination");
             Place target=lookup?lookup(to,dest,carrier):Place{};
 #ifndef MUTANT_CASES_GIVE_ANY_DISTANCE
             if(!near(here,target,dest=="vehicle"?15:10))return error(403,"far",&c);
@@ -154,7 +163,7 @@ public:
         std::sort(candidates.begin(),candidates.end(),[](auto a,auto b){return a->stamp<b->stamp;});
         auto list=json::Value::array(),removed=json::Value::array();bool more=false;uint64_t cursor=version_;
         for(const auto* cp:candidates){const Case& c=*cp;
-            bool visible=(c.at.area==area&&(c.at.x-x)*(c.at.x-x)+(c.at.z-z)*(c.at.z-z)<=radius*radius)||((c.where=="porter"||c.where=="vehicle")&&c.holder==me);
+            bool visible=(c.at.area==area&&(c.at.x-x)*(c.at.x-x)+(c.at.z-z)*(c.at.z-z)<=radius*radius)||((c.where=="porter"||storage(c.where))&&c.holder==me);
 #ifdef MUTANT_CASES_FEED_LEAKS_FAR
             visible=true;
 #endif
@@ -193,8 +202,8 @@ public:
             if(c.id[0]=='u'){int64_t m=0;int u=0;if(!storyId(c.id,m,u)||e.get("mission").integer()!=m||c.unit!=u)bad();}
             else{if(c.unit!=-1)bad();
                 uint64_t n=0;for(size_t i=1;i<c.id.size();++i){char ch=c.id[i];int digit=ch>='0'&&ch<='9'?ch-'0':ch>='a'&&ch<='z'?ch-'a'+10:-1;if(digit<0||n>(uint64_t(INT64_MAX)-unsigned(digit))/36)bad();n=n*36+unsigned(digit);}if(!n||n>s.counter_)bad();}
-            const bool held=c.where=="porter"||c.where=="vehicle"||c.where=="cart";
-            if(held==c.holder.empty()||((c.where=="vehicle"||c.where=="cart"||c.where=="locker")&&c.carrier.empty())||((c.where!="vehicle"&&c.where!="cart"&&c.where!="locker")&&!c.carrier.empty()))bad();
+            const bool held=c.where=="porter"||storage(c.where);
+            if(held==c.holder.empty()||((storage(c.where)||c.where=="locker")&&!carrierOk(c.carrier))||((!storage(c.where)&&c.where!="locker")&&!c.carrier.empty()))bad();
             c.mission=e.get("mission").integer();c.dropped=e.get("dropped").boolean();c.made=e.get("made").integer(-1);c.changed=e.get("changed").integer(-1);c.lastLife=e.get("last_life").integer(-1);c.stamp=uint64_t(e.get("stamp").integer());
             if(c.made<0||c.changed<c.made||!c.stamp||c.stamp>s.version_||!stamps.insert(c.stamp).second||!s.cases_.emplace(c.id,c).second)bad();
             for(auto& a:e.get("destroyed").items()){if(!a.isString()||a.string().empty())bad();s.cases_.at(c.id).destroyed.insert(a.string());}
@@ -212,7 +221,12 @@ private:
     std::deque<std::pair<std::string,uint64_t>> removed_;
     uint64_t counter_=0,version_=0,floor_=0;size_t unitsDone_=0;
     [[noreturn]] static void bad(){throw std::runtime_error("world file: bad cases");}
-    static bool validWhere(const std::string& w){return w=="ground"||w=="porter"||w=="vehicle"||w=="cart"||w=="locker"||w=="delivered"||w=="lost"||w=="gone";}
+    static bool storage(const std::string& w){return w=="vehicle"||w=="cart"||w=="shelf";}
+    static bool carrierOk(const std::string& c){return !c.empty()&&c.size()<=64&&std::all_of(c.begin(),c.end(),[](unsigned char ch){return ch>=32&&ch<127;});}
+    static bool localCarrier(const std::string& c){
+        if(c.empty()||c.size()>7)return false;
+        uint32_t n=0;for(char ch:c){if(ch<'0'||ch>'9')return false;n=n*10+unsigned(ch-'0');}return n<0x1fffff;}
+    static bool validWhere(const std::string& w){return w=="ground"||w=="porter"||w=="vehicle"||w=="cart"||w=="shelf"||w=="locker"||w=="delivered"||w=="lost"||w=="gone";}
     static bool numeric(const json::Value& v){return (v.isInt()||v.kind()==json::Value::Real)&&std::isfinite(v.real())&&std::fabs(v.real())<=1e7;}
     static bool quantity(const json::Value& v){return numeric(v)&&v.real()>=0&&v.real()<=1e6;}
     static bool place(const json::Value& d,Place& p){
@@ -282,11 +296,13 @@ private:
     Answer hello(const std::string& me,const json::Value& d,int64_t now){
         if(!d.get("held").isArray()||d.get("held").items().size()>PerPlayer)return error(400,"held");
         const auto& held=d.get("held").items();
-        for(auto& e:held){std::array<double,2> values{};if(!e.isObject()||!e.get("hash").isInt()||e.get("hash").integer()<=0||e.get("hash").integer()>0xffffffffll||!condition(e.get("life"),values))return error(400,"held");}
+        for(auto& e:held){std::array<double,2> values{};if(!e.isObject()||!e.get("hash").isInt()||e.get("hash").integer()<=0||e.get("hash").integer()>0xffffffffll||!condition(e.get("life"),values))return error(400,"held");
+            if(e.has("where")&&(e.get("where").string()!="porter"&&!storage(e.get("where").string())))return error(400,"held");
+            if(storage(e.get("where").string())&&!carrierOk(e.get("carrier").string()))return error(400,"carrier");}
         // What each item is: by its id (or tag) first; an item without one is the caller's carried case of the same
         // item not claimed by another item (a load changes the game's handles, so the mod often cannot name it).
         std::vector<std::string> action(held.size(),"adopt"),which(held.size());std::set<std::string> claimed;
-        auto mine=[&](const Case& c,uint32_t hash){return c.hash==hash&&((c.where=="porter"&&c.holder==me)
+        auto mine=[&](const Case& c,uint32_t hash){return c.hash==hash&&(((c.where=="porter"||storage(c.where))&&c.holder==me)
             ||(c.where=="ground"&&c.dropped&&c.owner==me&&(c.lease.empty()||c.lease==me)));};
         for(size_t i=0;i<held.size();++i){auto& e=held[i];
             const auto id=e.has("id")?e.get("id").string():e.get("tag").string();if(id.empty())continue;
@@ -301,13 +317,13 @@ private:
 #ifndef MUTANT_CASES_HELLO_NO_ITEM_MATCH
         for(size_t i=0;i<held.size();++i){auto& e=held[i];if(e.has("id")||e.has("tag"))continue;
             const uint32_t hash=uint32_t(e.get("hash").integer());
-            const Case* best=nullptr;for(auto& kv:cases_)if(!claimed.count(kv.first)&&mine(kv.second,hash)&&(!best||(kv.second.where=="porter")>(best->where=="porter")))best=&kv.second;
+            const Case* best=nullptr;for(auto& kv:cases_)if(!claimed.count(kv.first)&&mine(kv.second,hash)&&(!storage(e.get("where").string())? !storage(kv.second.where) : (kv.second.where==e.get("where").string()&&kv.second.carrier==e.get("carrier").string()))&&(!best||(kv.second.where=="porter")>(best->where=="porter")))best=&kv.second;
             if(best){which[i]=best->id;action[i]="keep";claimed.insert(best->id);}}
 #endif
         auto answers=json::Value::array();
         for(size_t i=0;i<held.size();++i){
-            if(action[i]=="keep"){Case& c=cases_.at(which[i]);   // back on his porter: he still carries it
-                if(c.where!="porter"){c.where="porter";c.holder=me;c.carrier.clear();c.dropped=false;clearLease(c);touch(c,now);}}
+            if(action[i]=="keep"){Case& c=cases_.at(which[i]);   // storage stays put; only an absence drop goes back onto his porter
+                if(c.where=="ground"){c.where="porter";c.holder=me;c.carrier.clear();c.dropped=false;clearLease(c);touch(c,now);}}
             auto answer=json::Value::object();answer.set("i",uint64_t(i));answer.set("do",action[i]);
             if(!which[i].empty())if(const Case* c=find(which[i]))answer.set("case",entry(*c));
             answers.push(answer);}

@@ -414,8 +414,41 @@ def story_deliver(library,world):
         finally:w.close()
         oracle('CASES deliver u%d.2'%ORDER in text['Ann'] and 'CASES arrive u%d.2'%ORDER in text['Bob'] and 'CASES make' not in text['Bob'],('the log lines',text['Ann'][-1500:],text['Bob'][-1500:]))
 
-PROPERTIES=dict(shared=shared,race=race,veto=veto,reload=reload,life=life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
-MUTANTS={'fake-cases-no-delete.so':('shared','race','story_take'),   # the ones that need a Delete action carried out
+def storage(library,world,where):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            carry(w,a,b,CRATE)
+            for h in (0x9001,0x9002,0x9003):command(a,'add %d carried'%h)
+            run(w.games,2)
+            before=ledger(a.status()).copy()
+            command(a,('vehicle' if where=='vehicle' else 'shelf')+' %d'%CRATE)
+            oracle(run(w.games,25,lambda:entry(w,a,CRATE)['where']==where),
+                   ('case never reported in storage',where,entry(w,a,CRATE),ledger(a.status())))
+            mine=ledger(a.status())['account'];stored=entry(w,a,CRATE)
+            oracle(stored['holder']==mine and stored['carrier']==('131083' if where=='vehicle' else 'locker'),('storage holder and carrier',stored))
+            oracle(not have(b,CRATE) and have(a,CRATE)[0]['carrier']==(3 if where=='vehicle' else 14),('only Ann has the stored record',ledger(a.status()),ledger(b.status())))
+            # Four records change handles together: the stored ledger case and three private cases. Hello must keep storage.
+            sent=ledger(a.status())['sent'];command(a,'reload')
+            oracle(run(w.games,20,lambda:ledger(a.status())['sent']>sent and ledger(a.status())['mapped']==1),('hello did not map storage',ledger(a.status())))
+            run(w.games,5)
+            after=entry(w,a,CRATE)
+            oracle(after['id']==stored['id'] and after['where']==where and after['holder']==mine and after['carrier']==stored['carrier'],('hello moved storage',stored,after))
+            oracle(len(have(a,CRATE))==1 and not have(b,CRATE) and ledger(a.status())['created']==before['created'] and ledger(a.status())['added']==before['added'],('storage made a copy',ledger(a.status()),ledger(b.status())))
+            command(a,'back %d'%CRATE)
+            oracle(run(w.games,25,lambda:entry(w,a,CRATE)['where']=='porter' and have(a,CRATE,True)),('storage never came back onto the porter',entry(w,a,CRATE),ledger(a.status())))
+            oracle(entry(w,a,CRATE)['holder']==mine and not have(b,CRATE),('holder after take from storage',entry(w,a,CRATE),ledger(b.status())))
+            text=w.chains()
+        finally:w.close()
+        oracle(text['Ann'].count('CASES hello answered')>=2,('hello did not run after storage load',text['Ann'][-2000:]))
+
+def vehicle(library,world):storage(library,world,'vehicle')
+def shelf(library,world):storage(library,world,'shelf')
+
+PROPERTIES=dict(vehicle=vehicle,shelf=shelf,shared=shared,race=race,veto=veto,reload=reload,life=life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
+MUTANTS={'fake-cases-truck-porter.so':('vehicle',),
+         'fake-cases-no-delete.so':('shared','race','story_take'),   # the ones that need a Delete action carried out
          'fake-cases-no-veto.so':('veto',),
          'fake-cases-no-life.so':('life',),
          'fake-cases-no-amount.so':('amount',),

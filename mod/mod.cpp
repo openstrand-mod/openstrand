@@ -702,7 +702,7 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"setlife\":"<<r.caseCount.setlife<<",\"setamount\":"<<r.caseCount.setamount<<",\"arrived\":"<<r.caseCount.arrived;
 #ifdef MOD_FAKE_NETWORK
          o<<",\"records\":[";bool first=true;
-         for(auto& x:r.fakeLedger){o<<(first?"":",")<<"{\"hash\":"<<x.hash<<",\"index\":"<<x.index<<",\"slot\":"<<x.slot<<",\"mission\":"<<x.mission<<",\"unit\":"<<unsigned(x.unit)<<",\"carried\":"<<(mod::cargo::location(x)==mod::cargo::OnPorter?"true":"false")
+         for(auto& x:r.fakeLedger){o<<(first?"":",")<<"{\"hash\":"<<x.hash<<",\"index\":"<<x.index<<",\"slot\":"<<x.slot<<",\"mission\":"<<x.mission<<",\"unit\":"<<unsigned(x.unit)<<",\"carried\":"<<(mod::cargo::location(x)==mod::cargo::OnPorter&&x.carrier==mod::cargo::CarrierPlayer?"true":"false")<<",\"carrier\":"<<unsigned(x.carrier)<<",\"carrier_id\":"<<x.carrierId
                                    <<",\"at\":["<<x.position[0]<<","<<x.position[1]<<","<<x.position[2]<<"],\"life\":["<<x.life[0]<<","<<x.life[1]<<"],\"amount\":"<<x.amount
                                    <<",\"case\":\""<<(r.caseCore?r.caseCore->caseOf(x.slot):std::string())<<"\"}";first=false;}
          o<<"]";

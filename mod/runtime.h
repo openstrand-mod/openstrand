@@ -1739,6 +1739,7 @@ struct Runtime final:ds::Transport {
     // The orders of this game's story under way that the ledger keeps (tickStoryCases, from the rows it reads): their delivered units and
     // destination, game axes. Empty unless Shared story is on with the ledger.
     std::map<uint64_t,mod::caseledger::Mission> caseMissions;
+    std::set<uint64_t> caseCompleted;   // orders seen to complete in this game while the ledger had them (caseledger.h, Tick::completed)
     std::string caseMissionsNoted;   // the log line for the last set of orders given to the core
     void tickCaseLedger(uint64_t now);
     // Hand-over, loss and use through the ledger (docs/design/case-ledger.md "What becomes of today's features"): H on a ledger case

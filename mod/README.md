@@ -57,6 +57,15 @@ case still carried; the 0.5 m walk only when the menu state is unknown), removes
 the case, never reports back what it made itself, and sends `hello` after the start and after a load with nothing else
 reported until the answer is applied. `make -C mod caseledger-test` runs its tests and its mutants.
 
+The core distinguishes the porter (Player carrier 1, hands included), vehicle (Truck 3 or Bike 4), cart (2), and
+shelf (TerminalShelf 14 or location 9). Private-room storage (17) is a shelf with carrier `private-room`.
+A move into storage sends `put` with the holder's account and a carrier name; a move back sends `take`.
+Vehicle/cart carrier names are record `+0x84` as decimal text, stable within the same game across loads.
+The facility id is unknown from the record alone, so terminal shelves use `locker`. Hello lists stored records too
+and preserves their place. Other holders' storage has no local copy, and the core never creates storage records.
+The fake-world commands `vehicle HASH [TYPE ID]`, `shelf HASH` and `back HASH` exercise these paths;
+`test_cases_group.py` covers vehicle and shelf moves, reload and a truck-as-porter mutant. Live storage behavior is unknown.
+
 It is wired into the runtime behind `case_ledger` (off by default; on, `group_cargo`'s Plan does not run for that porter):
 `casecourier.*` is the one thread that posts the core's requests in order and reads `/coop/cases` at the feed's pace
 (answers handed back as tag, status and body); `mod_runtime_cases.cpp` (`tickCaseLedger`) reads the records every 250 ms,

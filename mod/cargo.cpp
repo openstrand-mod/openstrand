@@ -61,6 +61,7 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
         std::memcpy(r.position.data(),block+0x38,24);std::memcpy(&r.holder,block+0x1c,4);r.index=i;std::memcpy(&r.mission,block+0xb0,8);r.unit=block[0xdc];r.def=item;
         std::memcpy(&r.amount,block+0x100,4);
         r.carrier=block[0x80];
+        std::memcpy(&r.carrierId,block+0x84,4);
         if(r.mission||kind(r)==SharedKind||unreadable)std::memcpy(r.life,block+0x30,8);
         if(r.mission||unreadable){r.type=block[0x104];std::memcpy(&r.flags,block+0x204,4);std::memcpy(&r.flags2,block+0x208,4);
             if((unreadable&&item>UINT64_MAX-0x38)||!s.read(item+0x34,&r.item,4))r.item=0;}

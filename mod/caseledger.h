@@ -22,7 +22,7 @@ namespace mod::caseledger {
 
 // ---- the ledger's answers ------------------------------------------------------------------------------------------
 struct Case {
-    std::string id, where, holder, holderName, carrier, owner, lease;   // holderName: the server's name for the holder (shown to players)   // where: ground, porter, vehicle, cart, locker, delivered, lost, gone
+    std::string id, where, holder, holderName, carrier, owner, lease;   // where: ground, porter, vehicle, cart, shelf, delivered, lost, gone; holderName: the server's name for the holder (shown to players)
     uint32_t hash=0, item=0; float life[2]{}, amount=0;
     std::array<double,3> at{}; double yaw=0; int64_t area=0; uint64_t mission=0;
     int64_t until=0, changed=0, delivered=0;
@@ -42,7 +42,7 @@ HelloReply parseHello(int status,const std::string& body);
 
 // ---- the requests ---------------------------------------------------------------------------------------------------
 enum class Op { Hello, Make, Reserve, Release, Take, Put, Give, Deliver, Lose, Gone, Life };
-struct Held { uint32_t hash=0; float life[2]{}; std::string tag; };
+struct Held { uint32_t hash=0; float life[2]{}; std::string tag, where="porter", carrier; };
 struct LifeOf { std::string id; float life[2]{}, amount=0; };
 // One message to the server. `tag` is the core's number for it: the answer comes back with it (Core::reply).
 struct Request {
@@ -51,7 +51,7 @@ struct Request {
     uint64_t ref=0;                                     // make: the caller's number, idempotent
     int unit=-1; uint8_t flags=0, type=0;               // make of a story unit (id u<mission>.<unit>, idempotent by id: no ref)
     uint32_t hash=0, item=0; float life[2]{}, amount=0; uint64_t mission=0;
-    std::string where;                                  // make, put: the state it goes to (ground, porter, vehicle, cart)
+    std::string where;                                  // make, put: the state it goes to (ground, porter, vehicle, cart, shelf)
     std::array<double,3> at{}; double yaw=0; int64_t area=0; std::string carrier;
     std::string to, dest;                               // give
     std::string toRelay;                                // give: the receiver as the games know him (relay id, 16 hex digits) when his account is not known; the server resolves it
@@ -100,6 +100,7 @@ struct Mission { std::set<uint8_t> delivered; bool hasDestination=false; std::ar
 struct Tick {
     std::vector<cargo::Record> records;
     std::map<uint64_t,Mission> missions;   // a game without the order neither makes nor removes copies of its units
+    std::set<uint64_t> completed;          // orders this game completed: a unit still on this porter was handed in with it
     std::array<double,3> porter{}; bool porterKnown=true; int64_t area=0;
     Menu menu=Menu::Unknown;            // the cargo menu: open, closed, or not known (then the 0.5 m walk rule)
     std::string account;                // me
@@ -135,7 +136,7 @@ public:
 private:
     struct Local {
         uint32_t index=0, hash=0, item=0; uint8_t where=0, kind=0; std::array<double,3> position{}, carriedAt{}, stagedPorter{};
-        uint64_t mission=0; float life[2]{}, amount=0; uint8_t carrier=0;
+        uint64_t mission=0; float life[2]{}, amount=0; uint8_t carrier=0; std::string storage;
         int unit=-1; bool story=false, arrived=false; uint8_t type=0, flags=0;   // story: a unit of an order under way in this game
         std::string id;                                  // the case it is ("" when none)
         bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false, lost=false;
@@ -154,7 +155,7 @@ private:
     Output out_; uint64_t now_=0; std::string me_; std::array<double,3> porter_{}; bool porterKnown_=false; int64_t area_=0;
     Menu menu_=Menu::Unknown; bool primed_=false, helloPending_=false, helloSent_=false, on_=true; uint64_t helloAt_=0;
     std::vector<uint64_t> prevSlots_;
-    std::map<uint64_t,Mission> missions_; std::set<uint64_t> told_;
+    std::map<uint64_t,Mission> missions_; std::set<uint64_t> told_, completed_;
     // helpers
     uint64_t send(Request,Pending);
     void applyCase(const Case&);

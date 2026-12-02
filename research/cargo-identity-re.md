@@ -481,7 +481,9 @@ record in process memory.
 | H4c load | **Not settled.** Twice (one crate with bit 31, one without, both made by `CreateBaggage` in a freshly reset copy) a return to the title screen and Continue restored a save from before both crates existed, so the load could not tell. The H9 run earlier did bring created crates back; what decides whether the title return saves was not found. The mod sets the bit only within 15 m, and a copy freed by a load is made again from the ledger. |
 | Two games | **Passed** (`caseledger` smoke, 2026-12-02, three runs on the merged build): one crate, one copy in the other game, vetoed while the first porter holds the lease, taken after he walks off, his copy deleted, the server says porter (the taker), amount written, no duplicates, no faults. |
 
-Not run yet: voidout, H7a/H7c (vehicles, carts, terminal shelves), story units live. The game's own autosave on returning
+| Story units | **Mostly passed** (`storyledger` smoke, order 10 in Episode 1, two games). One holder of the four units, the other game's copies removed; one set down, taken by the other porter; three handed in by the first, arrived copies at the second's terminal. The last hand-in completed the order in the second game before its row read delivered, so the ledger was never told (fixed: an order seen completed delivers the units still on that porter). Episode 1 logs no map area: the ledger area is 0 there. The set-down unit was unit 3, not 0. |
+
+Not run yet: voidout, H7a/H7c (vehicles, carts, terminal shelves). The game's own autosave on returning
 to the title screen made the load restore the newer state; a check that needs an older state must load that save by
 name.
 

@@ -81,7 +81,7 @@ namespace mod_runtime {
             caseMake=[this](uint32_t hash,const std::array<double,3>& p){
                 mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=p;r.state=uint32_t(mod::cargo::InWorld)<<8|mod::cargo::SharedKind;fakeLedger.push_back(r);};
             caseAdd=[this](uint32_t hash){
-                mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=swapAxes(cache.local.position);r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;fakeLedger.push_back(r);};
+                mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=swapAxes(cache.local.position);r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;r.carrier=mod::cargo::CarrierPlayer;r.carrierId=0;fakeLedger.push_back(r);};
             caseRemove=[this](uint32_t index){for(auto it=fakeLedger.begin();it!=fakeLedger.end();++it)if(it->index==index){fakeLedger.erase(it);break;}};
             caseMove=[this](uint32_t index,uint64_t slot,const std::array<double,3>& at){for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot&&mod::cargo::location(r)==mod::cargo::InWorld){r.position=at;return true;}return false;};
             caseMakeUnit=[this](const mod::caseledger::Action& a,const std::array<double,3>& at){
@@ -147,7 +147,7 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
         in.missions=fakeMissions;
 #else
-        in.missions=caseMissions;
+        in.missions=caseMissions;in.completed=caseCompleted;
 #endif
         for(auto& [m,x]:in.missions)x.destination=swapAxes(x.destination);
         {std::string line;for(auto& [m,x]:in.missions){line+=" "+std::to_string(m)+"("+std::to_string(x.delivered.size())+" delivered"+(x.hasDestination?", destination known":"")+")";}
@@ -276,6 +276,7 @@ namespace mod_runtime {
         // A record with a mission and unit is a unit of an order (the game's story cargo: kind 5, the order's tag in its fields).
         auto fresh=[&](uint32_t hash,uint8_t where,const std::array<double,3>& at,uint64_t mission=0,int unit=-1){
             mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=at;r.state=uint32_t(where)<<8|(unit>=0?5:mod::cargo::SharedKind);
+            if(where==mod::cargo::OnPorter){r.carrier=mod::cargo::CarrierPlayer;r.carrierId=0;}
             if(unit>=0){r.mission=mission;r.unit=uint8_t(unit);r.item=5;r.type=1;r.flags=1u<<20;}
             fakeLedger.push_back(r);};
         if(verb=="add"){
@@ -295,6 +296,16 @@ namespace mod_runtime {
         // "remove HASH": the game takes the record (a hand-in at its terminal).
         if(verb=="remove"){uint32_t hash=0;in>>hash;size_t before=fakeLedger.size();
             fakeLedger.erase(std::remove_if(fakeLedger.begin(),fakeLedger.end(),[&](const mod::cargo::Record& r){return r.hash==hash;}),fakeLedger.end());return fakeLedger.size()<before?1:0;}
+        // "vehicle HASH [TYPE ID]", "shelf HASH", "back HASH": the game's own storage moves.
+        if(verb=="vehicle"||verb=="shelf"||verb=="back"){
+            uint32_t hash=0,id=131083;unsigned type=3;in>>hash;
+            if(verb=="vehicle"){if(in>>type){if(!(in>>id)||!(type==2||type==3||type==4)||id>=0x1fffff)return 0;}}
+            for(auto& r:fakeLedger)if(r.hash==hash){
+                if(verb!="back"&&(mod::cargo::location(r)!=mod::cargo::OnPorter||r.carrier!=mod::cargo::CarrierPlayer))return 0;
+                r.state=(r.state&0xff)|(uint32_t(mod::cargo::OnPorter)<<8);r.position=here;
+                r.carrier=verb=="shelf"?14:verb=="back"?mod::cargo::CarrierPlayer:uint8_t(type);
+                r.carrierId=verb=="shelf"?0x36001:verb=="back"?0:id;return 1;}
+            return 0;}
         if(verb=="pick"||verb=="drop"){
             uint32_t hash=0;in>>hash;
             mod::cargo::Record* best=nullptr;double bd=1e18;
@@ -303,7 +314,7 @@ namespace mod_runtime {
                 const bool want=verb=="pick"?mod::cargo::location(r)==mod::cargo::InWorld&&!(r.flags&0x80000000u):mod::cargo::location(r)==mod::cargo::OnPorter;if(!want)continue;
                 const double d=std::hypot(r.position[0]-here[0],r.position[1]-here[1],r.position[2]-here[2]);if(d<bd){bd=d;best=&r;}}
             if(!best)return 0;
-            best->state=uint32_t(verb=="pick"?mod::cargo::OnPorter:mod::cargo::InWorld)<<8|(best->state&0xff);best->position=here;return 1;}
+            best->state=uint32_t(verb=="pick"?mod::cargo::OnPorter:mod::cargo::InWorld)<<8|(best->state&0xff);best->position=here;best->carrier=verb=="pick"?mod::cargo::CarrierPlayer:0;best->carrierId=verb=="pick"?0:0x1fffff;return 1;}
         if(verb=="life"||verb=="amount"){
             uint32_t hash=0;float a=0,b=0;in>>hash>>a;if(verb=="life")in>>b;
             if(in.fail()||!std::isfinite(a)||!std::isfinite(b))return 0;

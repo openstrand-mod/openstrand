@@ -37,17 +37,19 @@ struct Game {
     std::array<double,3> porter{0,0,0}; int64_t area=226; bool refuseAdd=false, applyActions=true;
     std::map<uint32_t,bool> vetoed; std::vector<std::string> notices; std::vector<Action> actions;
     std::map<uint64_t,Mission> missions;   // the orders with a row under way in this game
+    std::set<uint64_t> completed;
     explicit Game(std::string who,Config c=Config{}):core(c),me(std::move(who)){}
     uint64_t add(uint32_t hash,uint8_t kind,uint8_t loc,double x,double y,double z){
         Record r;r.slot=nextSlot++;r.index=nextIndex++;r.hash=hash;r.state=uint32_t(loc)<<8|kind;r.position={x,y,z};r.life[0]=1;r.life[1]=0.5f;
+        if(loc==2){r.carrier=mod::cargo::CarrierPlayer;r.carrierId=0;}
         rs.push_back(r);return r.slot;}
     void story(uint64_t slot,const Action& a){if(a.unit<0)return;Record* r=rec(slot);r->mission=a.mission;r->unit=uint8_t(a.unit);r->item=a.item;r->type=a.type;r->flags=1u<<20;}
     Record* rec(uint64_t slot){for(auto& r:rs)if(r.slot==slot)return &r;return nullptr;}
     Record* hashed(uint32_t hash,int loc=-1){for(auto& r:rs)if(r.hash==hash&&(loc<0||mod::cargo::location(r)==loc))return &r;return nullptr;}
     size_t count(uint32_t hash){size_t n=0;for(auto& r:rs)if(r.hash==hash)++n;return n;}
-    void set(uint64_t slot,uint8_t loc,double x,double y,double z){Record* r=rec(slot);r->state=(r->state&0xff)|uint32_t(loc)<<8;r->position={x,y,z};}
+    void set(uint64_t slot,uint8_t loc,double x,double y,double z){Record* r=rec(slot);r->state=(r->state&0xff)|uint32_t(loc)<<8;r->position={x,y,z};r->carrier=loc==2?mod::cargo::CarrierPlayer:0;r->carrierId=loc==2?0:0x1fffff;}
     Output tick(uint64_t dt=100){
-        now+=dt;Tick t;t.records=rs;t.missions=missions;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;
+        now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;
         Output o=core.tick(t);
         for(auto& n:o.notices)notices.push_back(n);
         for(auto& a:o.actions){
@@ -182,7 +184,7 @@ static void rowPorterNothing(){
 static void rowOthers(){
     struct Row{const char* where;const char* holder;bool carried;};
     // A case the ledger gives to someone else, delivered, gone or lost: this game's copy goes, in the world or carried.
-    for(Row row:{Row{"porter","bob",false},Row{"porter","bob",true},Row{"delivered","",false},Row{"gone","",false},Row{"lost","",true},Row{"vehicle","bob",false},Row{"cart","bob",false}}){
+    for(Row row:{Row{"porter","bob",false},Row{"porter","bob",true},Row{"delivered","",false},Row{"gone","",false},Row{"lost","",true},Row{"vehicle","bob",false},Row{"cart","bob",false},Row{"shelf","bob",false},Row{"shelf","bob",true}}){
         Game g("me");boot(g);uint64_t s;
         if(row.carried){g.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),g.now);g.tick();g.tick();s=g.hashed(Crate,2)?g.hashed(Crate,2)->slot:0;}
         else s=ground(g,"c1",5);
@@ -212,7 +214,7 @@ static void rowSetDown(){
     g.core.reply(m->tag,200,okOf(cj("c9","ground","me",3,0,0)),g.now);
     CHECK(g.core.caseOf(s)=="c9"&&!g.core.mirror(s)&&!find(g.collect(3000),Op::Make));
     // Picked up again: the ledger is told by `take`.
-    g.set(s,2,100,100,20);auto o=g.tick();const Request* t=find(o,Op::Take);
+    g.set(s,2,100,100,20);g.rec(s)->carrier=0;auto o=g.tick();const Request* t=find(o,Op::Take);
     CHECK(t&&t->id=="c9"&&t->fromWhere=="ground");
     // A refused make is never retried; a transient failure is, with the same ref.
     Game h("me");h.add(Crate,7,2,100,100,20);boot(h,false);uint64_t hs=h.rs[0].slot;h.set(hs,1,3,0,0);
@@ -298,7 +300,7 @@ static void reserving(){
 static void pickup(){
     // Menu known closed: reported in the very tick the record turns location 2, without a step.
     Game g("me");boot(g);uint64_t s=ground(g,"c1",3);g.collect(300);
-    g.set(s,2,100,100,20);auto o=g.tick();const Request* t=find(o,Op::Take);
+    g.set(s,2,100,100,20);g.rec(s)->carrier=0;auto o=g.tick();const Request* t=find(o,Op::Take);
     CHECK(t&&t->id=="c1"&&t->fromWhere=="ground"&&t->fromHolder.empty()&&field(body(*t),"op")=="take");
     g.core.reply(t->tag,200,okOf(cj("c1","porter","me",3,0,0,Crate,"",2)),g.now);
     CHECK(g.collect(2000).empty()&&g.hashed(Crate,2)&&g.core.caseOf(s)=="c1");
@@ -313,11 +315,11 @@ static void pickup(){
     k.menu=Menu::Closed;CHECK(k.collect(3000).empty());
     // Unknown menu: the 0.5 m walk is the fallback.
     Game u("me");boot(u);uint64_t us=ground(u,"c1",3);u.collect(300);
-    u.menu=Menu::Unknown;u.set(us,2,100,100,20);CHECK(!find(u.tick(),Op::Take));
+    u.menu=Menu::Unknown;u.set(us,2,100,100,20);u.rec(us)->carrier=0;CHECK(!find(u.tick(),Op::Take));
     u.porter[0]+=0.3;CHECK(!find(u.tick(),Op::Take));
     u.porter[0]+=0.3;CHECK(find(u.tick(),Op::Take));
     // Unknown and standing still: never reported (what the menu staged and gave back).
-    Game w("me");boot(w);uint64_t ws=ground(w,"c1",3);w.collect(300);w.menu=Menu::Unknown;w.set(ws,2,100,100,20);CHECK(w.collect(5000).empty());
+    Game w("me");boot(w);uint64_t ws=ground(w,"c1",3);w.collect(300);w.menu=Menu::Unknown;w.set(ws,2,100,100,20);w.rec(ws)->carrier=0;CHECK(w.collect(5000).empty());
     // Unknown menu, the carrier known: on the Player (E, a grab) reported at once; staged by the menu (Ground) not, even
     // after a walk, until the menu puts it on the Player.
     Game e("me");boot(e);uint64_t es=ground(e,"c1",3);e.collect(300);e.menu=Menu::Unknown;
@@ -329,7 +331,7 @@ static void pickup(){
 }
 static void loser(){
     Game g("me");boot(g);uint64_t s=ground(g,"c1",3);g.collect(300);
-    g.set(s,2,100,100,20);auto o=g.tick();const Request* t=find(o,Op::Take);CHECK(t);
+    g.set(s,2,100,100,20);g.rec(s)->carrier=0;auto o=g.tick();const Request* t=find(o,Op::Take);CHECK(t);
     uint32_t index=g.rec(s)->index;
     g.core.reply(t->tag,409,movedOf(cj("c1","porter","bob",3,0,0,Crate,"",5)),g.now);
     o=g.tick();const Action* d=act(o.actions,Action::Delete);
@@ -683,6 +685,13 @@ static void storyDeliver(){
     g.core.reply(put->tag,200,okOf(uj(3,"ground","",2,0,0)),g.now);g.run(500);
     g.missions[M].delivered.insert(3);o=g.tick();const Request* take=find(o,Op::Take);CHECK(take&&take->id==uid(3)&&take->fromWhere=="ground"&&!find(o,Op::Put));
     g.core.reply(take->tag,200,okOf(uj(3,"porter","ann",2,0,0,"",0,5)),g.now);o=g.tick();CHECK(find(o,Op::Deliver)&&!find(o,Op::Put)&&!find(o,Op::Take)&&countOf(o,Action::Delete)==0);
+    // The last hand-in completes the order: it leaves the orders under way before its row reads delivered (live, sl2). Completed: delivered.
+    Game h("ann");h.missions[M];boot(h);unitRec(h,0,2,100,100,20);o=h.tick();h.core.reply(unitMake(o,0)->tag,200,okOf(uj(0,"porter","ann",0,0,0)),h.now);h.tick();
+    h.rs.pop_back();h.missions.erase(M);h.completed.insert(M);o=h.tick();const Request* hd=find(o,Op::Deliver);CHECK(hd&&hd->id==uid(0)&&!find(o,Op::Gone)&&!find(o,Op::Lose));
+    h.core.reply(hd->tag,200,okOf(uj(0,"delivered","",0,0,0,"ann",9)),h.now);CHECK(h.collect(9000).empty());
+    // Left without completing (abandoned, failed): nothing is said about its units.
+    Game k("ann");k.missions[M];boot(k);unitRec(k,0,2,100,100,20);o=k.tick();k.core.reply(unitMake(o,0)->tag,200,okOf(uj(0,"porter","ann",0,0,0)),k.now);k.tick();
+    k.rs.pop_back();k.missions.erase(M);CHECK(k.collect(9000).empty());
 
     // Bob's game: his copy of the unit lies where it was set down; Ann delivers; his copy goes. The destination is far: no arrived copy yet.
     Game b("bob");b.missions[M].hasDestination=true;b.missions[M].destination={200,0,0};boot(b);
@@ -736,7 +745,43 @@ static void storyVanish(){
     Game h("me");h.missions[M];boot(h);h.core.feed(200,feedOf({uj(1,"ground","",5,0,0)}),h.now);h.run(500);h.rs.pop_back();
     reqs=h.collect(500);CHECK(!find(reqs,Op::Gone));h.run(12000);CHECK(units(h)==1);
 }
-int main(){
+// H7a recorded field values: back/hands (Player), truck 131083, bike/cart actor ids, terminal
+// private/shared slots (both TerminalShelf), private room 0x38000, and location-9 terminal storage.
+static void storagePlaces(){
+    struct Row {uint8_t loc,type;uint32_t id;const char* where;const char* carrier;};
+    for(auto row:{Row{2,3,131083,"vehicle","131083"},Row{2,4,131084,"vehicle","131084"},
+                  Row{2,2,73729,"cart","73729"},Row{2,14,0x36001,"shelf","locker"},
+                  Row{2,14,0x36002,"shelf","locker"},Row{2,17,0x38000,"shelf","private-room"},Row{9,0,0x1fffff,"shelf","locker"}}){
+        Game g("me");boot(g);auto slot=ground(g,"c1",1);g.set(slot,2,100,100,20);
+        auto out=g.tick();auto take=find(out,Op::Take);CHECK(take);if(!take)continue;
+        g.core.reply(take->tag,200,okOf(cj("c1","porter","me",0,0,0,Crate,"",2)),g.now);
+        g.rec(slot)->state=(g.rec(slot)->state&0xff)|(uint32_t(row.loc)<<8);
+        g.rec(slot)->carrier=row.type;g.rec(slot)->carrierId=row.id;
+        out=g.tick();auto put=find(out,Op::Put);
+        CHECK(put&&put->where==row.where&&put->carrier==row.carrier&&put->fromWhere=="porter"&&put->fromHolder=="me");
+        CHECK(!has(out,Action::Create)&&!has(out,Action::AddToPorter)&&!has(out,Action::Delete));
+        if(!put)continue;
+        auto c=json::parse(cj("c1",row.where,"me",0,0,0,Crate,"",3));c.set("carrier",row.carrier);
+        g.core.reply(put->tag,200,okOf(c.dump()),g.now);
+        out=g.tick();CHECK(out.requests.empty()&&out.actions.empty());
+        // A load changes handles. Hello lists storage and keeps its place; no add or create is needed.
+        for(auto& r:g.rs)r.slot+=0x10000;
+        out=g.tick();auto hello=find(out,Op::Hello);CHECK(hello&&hello->held.size()==1);
+        if(hello){CHECK(hello->held[0].where==row.where&&hello->held[0].carrier==row.carrier);
+            auto wire=json::parse(body(*hello)).get("held").items();CHECK(wire.size()==1&&wire[0].get("where").string()==row.where&&wire[0].get("carrier").string()==row.carrier);
+            g.core.reply(hello->tag,200,std::string("{\"format\":1,\"answers\":[{\"i\":0,\"do\":\"keep\",\"case\":")+c.dump()+"}]}",g.now);}
+        out=g.tick();CHECK(out.actions.empty()&&out.requests.empty()&&g.core.mapped()==1);
+        slot+=0x10000;g.set(slot,2,100,100,20);out=g.tick();take=find(out,Op::Take);
+        CHECK(take&&take->fromWhere==row.where&&take->fromHolder=="me");
+        // Another holder's storage has no copy, even for shelves; absence of a record never makes one.
+        Game other("bob");boot(other);other.core.feed(200,feedOf({c.dump()}),other.now);out=other.tick();CHECK(out.actions.empty());
+    }
+    // Both hands use the Player carrier just as the back does. Unsupported carriers are never a take.
+    for(uint8_t carrier:{uint8_t(1),uint8_t(8),uint8_t(16),uint8_t(18)}){
+        Game g("me");boot(g);auto slot=ground(g,"c1",1);g.set(slot,2,0,0,0);g.rec(slot)->carrier=carrier;
+        auto out=g.tick();CHECK(bool(find(out,Op::Take))==(carrier==1));}
+}
+int main(){storagePlaces();
     answers();bodies();amounts();initialAmounts();lifeAuthority();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();

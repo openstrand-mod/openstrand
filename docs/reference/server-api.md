@@ -643,9 +643,12 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   The server retains the reference and counter so retries cannot recreate a retired case.
 - `reserve` accepts ground, vehicle or cart cases within 10 m in the same area. A free case or the caller's existing
   lease receives a 10 s lease. Another player's unexpired lease refuses both reservation and take.
-- `take` moves ground, or the caller's vehicle/cart load, to `porter` caller, within 10 m in the same area.
+- `take` moves ground, or the caller's vehicle/cart/shelf load, to `porter` caller. Ground, shelf and server-named
+  vehicle cases require 10 m in the same area; owner-local vehicle/cart cases use the holder and `from` checks
+  because their saved place may predate driving.
   It clears the lease. Only the holder moves a carried case with the following operations:
-  - `put`: `where` (`ground`, `vehicle`, `cart`) and a place; vehicle/cart also needs `carrier`.
+  - `put`: `where` (`ground`, `vehicle`, `cart`, `shelf`) and a place; storage also needs `carrier`. The source
+    may also be the caller's vehicle/cart/shelf; another holder's storage is refused.
   - `give`: `to` (the recipient's player account id) or `to_relay` (his relay id, 16 hex digits, as the games see each other; the server resolves the account, `404` when none), `dest` (`porter`, `vehicle`, `cart`), and `carrier` for a
     vehicle/cart. The recipient becomes the owner. Reach is 10 m, or 15 m for a vehicle, in the same area.
   - `deliver`: moves to `delivered`. For a story unit it also records `by` (the deliverer) and `delivered` (server
@@ -653,9 +656,11 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   - `lose`: moves to `lost` at the supplied place, with optional `mission`.
   - `gone`: moves to `gone`. A ground case instead needs a caller within 10 m in the same area, and destruction
     reports from two distinct accounts or one from its owner. The first non-owner report returns the ground case.
-- Carrier ids are strings: a server vehicle id (`y...`) or an owner-local cart id. Vehicle destinations must name
-  that account's parked vehicle; carts use their owner's place. Proximity uses the relay's last recorded place,
-  supplied through `World::noteTravel`. A missing place refuses proximity operations.
+- Carrier ids contain 1..64 printable ASCII characters. Own vehicle/cart puts accept a saved owner-local carrier id
+  (`+0x84`, decimal, below `0x1fffff`); their supplied place must be within 15 m (vehicle) or 10 m (cart) of the caller.
+  Other vehicle ids must name that account's parked vehicle; named carts use their owner's place. Shelf puts use a
+  facility name, `locker` when unknown, or `private-room`, with the supplied place within 10 m. Proximity uses the
+  relay's last recorded place through `World::noteTravel`. A missing place refuses proximity operations.
 - `release` drops the caller's own lease on the case (`200` with the case, also when he holds none); another
   player's lease is never touched. It takes no `from`.
 - `POST {"op":"life","cases":[{"id":ID,"life":[a,b],"amount":N},...]}` validates the entire batch before changing it.
@@ -669,10 +674,12 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   caller carries, or that his absence put on the ground and nobody has leased, each case to one item. `keep` names
   that case; a case his absence put on the ground goes back to `porter` caller. `remove` corrects a named case that is
   elsewhere, or a pruned id; `adopt` means a case the ledger does not know. Unknown and pruned answers omit `case`.
+  Optional `where` (default `porter`) and `carrier` describe vehicle/cart/shelf records too. Untagged storage
+  matches the same place and carrier. A kept stored case retains its place and carrier.
   Adoption leaves the case private; it does not create a ledger entry. Hello refreshes the caller's presence.
 - `GET .../coop/cases?since=V&area=N&x=X&z=Z&r=R` returns `format:1`, `on:true`, numeric `version`, `full`,
   `more`, `wait_ms`, `cases`, and `removed`. Radius defaults to 1500 m and is capped at 3000 m. Selection uses area
-  and horizontal distance, plus every `porter` or `vehicle` case held by the caller anywhere. Omit `since` or use
+  and horizontal distance, plus every `porter`, `vehicle`, `cart` or `shelf` case held by the caller anywhere. Omit `since` or use
   `0` for a full read. Each page contains at most 256 cases, in change order; continue with its `version` while
   `more` is true. A delta also removes cases that changed outside the reader's area/radius and pruned ids.
   Poll after `wait_ms`: 500 during the caller's lease or for 10 s after a give involving the caller, otherwise 3000.
@@ -680,13 +687,13 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
 Each case has `id` (`c` plus a base-36 counter, never reused), `hash`, `item`, `life:[a,b]`, `amount`, `owner`, `where`,
 `holder`, `carrier`, `x`, `y`, `z`, `yaw`, `area`, `mission`, `unit` (-1 unless a story unit), `flags`, `type`, `by`, `delivered` (0 unless a delivered story unit), `dropped`, `lease`, `until`, `made`, `changed`, and `stamp`.
 `holder` and `carrier` are empty when not applicable. Times are server seconds. States are `ground`, `porter`,
-`vehicle`, `cart`, `locker`, `delivered`, `lost`, and `gone`; locker movement is reserved for a later phase.
+`vehicle`, `cart`, `shelf`, `delivered`, `lost`, and `gone`. Storage retains both holder and carrier.
 Caps are 200 live cases introduced by one account and 20000 live cases per world. Gifts do not reset the introducing
 account's cap. `gone` and `delivered` records remain for 600 s, then are pruned; delivered story units are kept (at most 20000, the oldest dropped first) so a unit is never made again.
 
 `case_absent_seconds` defaults to 600 s (0 keeps carried cases forever). On timeout, a porter's cases become ground
 at his last recorded place, with ownership preserved and `dropped` set; anyone may take them. Hello before expiry
-keeps them; hello after expiry keeps those nobody took (they go back to his porter) and removes the others. Stored under `cases` in `world.json`, including idempotency references and feed removals.
+keeps them; vehicle/cart/shelf cases stay in storage throughout absence. Hello after expiry keeps those nobody took (they go back to his porter) and removes the others. Stored under `cases` in `world.json`, including idempotency references and feed removals.
 Leases are cleared on restart. Older world files without `cases` load an empty ledger; saved cases without `amount`
 load with amount 0 (the item's default).
 

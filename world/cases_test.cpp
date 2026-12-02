@@ -141,7 +141,7 @@ static void feedAndSave(){
     auto vehicle=l.make("ann",71,"porter");move=l.step(vehicle,"put");move.set("where","vehicle");move.set("carrier","y1");move.set("x",0);move.set("y",0);move.set("z",0);move.set("area",1);CHECK(l.say("ann",move).status==200);
     CHECK(has(l.feed("ann",0,2,9000,9000,1).get("cases"),vehicle));
     move=l.step(vehicle,"take");CHECK(l.say("ann",move).status==200);move=l.step(vehicle,"put");move.set("where","cart");move.set("carrier","cart1");move.set("x",0);move.set("y",0);move.set("z",0);move.set("area",1);CHECK(l.say("ann",move).status==200);
-    CHECK(!has(l.feed("ann",0,2,9000,9000,1).get("cases"),vehicle));
+    CHECK(has(l.feed("ann",0,2,9000,9000,1).get("cases"),vehicle));
 }
 static void amounts(){
     Lab l;l.places.clear();
@@ -315,4 +315,37 @@ static void giveByRelay(){
     CHECK(c.get("holder_name").string()=="Bob");   // a game shows people by name, never an account id
     CHECK(request(tb,give.dump(),1003).status==409);   // not his to give twice from the old holder
 }
-int main(){giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();caps();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+static void storagePlaces(){
+    for(auto where:{"vehicle","cart","shelf"}){
+        Lab l;const auto id=l.make("ann",1,"porter");auto put=l.step(id,"put");
+        put.set("where",where);put.set("carrier",std::string(where)=="shelf"?"locker":"131083");
+        put.set("x",0);put.set("y",0);put.set("z",0);put.set("area",1);
+        auto bad=put;bad.set("carrier",std::string(65,'a'));CHECK(l.say("ann",bad).status==400);
+        CHECK(l.say("ann",put).status==200);
+        const auto carrier=l.s.find(id)->carrier;
+        // A private carried item with the same hash must not steal the stored case's hello match.
+        auto carried=l.make("ann",2,"porter");
+        auto hello=parse("{\"op\":\"hello\",\"held\":[{\"hash\":123,\"life\":[1,2]}]}");
+        auto held=hello.get("held").items()[0];held.set("where",where);held.set("carrier",carrier);
+        auto items=Value::array();items.push(held);hello.set("held",items);
+        auto first=l.say("ann",hello);CHECK(first.status==200&&first.body.get("answers").items()[0].get("case").get("id").string()==id);
+
+        CHECK(l.move("bob",id,"take").status==403&&l.move("bob",id,"put").status==403);
+        CHECK(l.say("ann",put).status==409);   // stale porter source
+        l.now+=601;l.places["ann"].x=9000;l.feed();
+        CHECK(l.s.find(id)->where==where&&l.s.find(id)->holder=="ann"&&l.s.find(id)->carrier==carrier&&!l.s.find(id)->dropped&&l.s.find(id)->at.x==0);
+        CHECK(has(l.feed("ann",0,2,9000,9000,1).get("cases"),id));
+        cases::Store saved;saved.load(l.s.save());CHECK(saved.find(id)->where==where&&saved.find(id)->holder=="ann"&&saved.find(id)->carrier==carrier);
+        auto answer=l.say("ann",hello);CHECK(answer.status==200&&answer.body.get("answers").items()[0].get("do").string()=="keep");
+        CHECK(l.s.find(id)->where==where&&l.s.find(id)->carrier==carrier&&answer.body.get("answers").items()[0].get("case").get("id").string()==id);
+        CHECK(l.s.find(carried)->where=="ground");   // the carried case alone was dropped by absence
+        if(std::string(where)=="shelf")l.places["ann"].x=0;
+        CHECK(l.move("ann",id,"take").status==200&&l.s.find(id)->where=="porter"&&l.s.find(id)->carrier.empty());
+        // A put may also move directly from owned storage, with the same source checks.
+        l.places["ann"].x=0;
+        put=l.step(id,"put");put.set("where",where);put.set("carrier",carrier);put.set("x",0);put.set("y",0);put.set("z",0);put.set("area",1);
+        CHECK(l.say("ann",put).status==200);put=l.step(id,"put");put.set("where","ground");put.set("x",1);put.set("y",0);put.set("z",0);put.set("area",1);
+        CHECK(l.say("ann",put).status==200&&l.s.find(id)->where=="ground");
+    }
+}
+int main(){storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();caps();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

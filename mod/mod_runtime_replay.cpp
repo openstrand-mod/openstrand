@@ -392,12 +392,16 @@ namespace mod_runtime {
                 else if(g.found)v.goals[g.id]={g.at[0],g.at[1],g.at[2]};
             }
         }catch(const std::exception&){}   // destination arrivals wait for a readable goal
+        const std::set<uint64_t> underWayBefore=storyCases.underWay();
         auto step=storyCases.step(v,now);
         // With the case ledger on, the ledger keeps the units of these orders (caseledger.h; docs/design/case-ledger.md, "Story units in
         // the ledger"): the holds, hand-ins and recovery journal are not carried out, no copy is removed or made here. The finish policies
         // above stay. The ledger is given what this look read: the orders under way, their delivered rows, where they are handed in.
         caseMissions.clear();
         if(config.caseLedger){
+            // An order that leaves the orders under way completed: its last hand-in ends it before the row is read delivered.
+            if(v.sharing)for(auto m:underWayBefore)if(!storyCases.underWay().count(m))
+                for(auto& o:v.orders)if(o.id==m&&o.result==mod::orders::Completed)caseCompleted.insert(m);
             if(v.sharing)for(auto m:storyCases.underWay()){
                 mod::caseledger::Mission x;
                 for(auto& u:v.units)if(u.mission==m&&u.state==mod::orders::Delivered)x.delivered.insert(u.unit);
