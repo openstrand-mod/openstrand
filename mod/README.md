@@ -66,8 +66,8 @@ that still has the case's handle). SetLife writes the case and contents conditio
 default in the core. The holder's game supplies condition through the batched `life` operation; the ledger's condition
 is applied to ground copies, never repeatedly restored onto the holder's carried record. When a created or added record
 is matched to its case, SetAmount writes a positive initial amount at `+0x100` once; 0 keeps the item's default.
-These writes check the manager's vtable, record handle and in-use pointer on the game thread. Move remains logged as
-`not applied (unverified)`. Status JSON `group_cases.setlife` and `setamount` count successful writes.
+These writes check the manager's vtable, record handle and in-use pointer on the game thread. Move places a lying copy where the ledger says
+with the game's own call (2cb2e00, research H7b), keeping its rotation. Status JSON `group_cases.setlife` and `setamount` count successful writes.
 The porter's account is learned from the server's answers (a make's
 owner, a take's holder, a reserve's lease, a hello's kept case). `test_cases_group.py` (`make -C mod pytest-cases_group`) runs
 two fake games on a real server; its mutants are `build/fake-cases-no-delete.so` (`MOD_MUTANT_CASES_WIRE_NO_DELETE`) and
