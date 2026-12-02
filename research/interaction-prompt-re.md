@@ -454,3 +454,337 @@ One game, the lab verb `prompt` (debug-menu.md, "Interaction prompt"), at the Ca
 | The special id `0x265fb434` (label 9, flag 1) | **Selected, then the game faulted**: access violation reading `0x84` at `ds.exe+0x2c69110`, stack `0x2ce0f2f` <- `0x27f3f02` (inside the selector `0x27f3430`) <- `0x27eb98f` <- `0x2993d77`. The selector passes this id on to the cargo (`DSBaggage2`) code, which needs a real case: the special id is the cargo path, not a general one. Never register it without a case. |
 
 Reading: the selector reaches records, and the special id skips the test that dropped id 1 (line of sight, `0x26ec300`, per the static reading) and goes to cargo code. Open: why an ordinary record is dropped (the line-of-sight call's meaning and arguments, the label/arg4 values the game's scripts use) and where `Carry on Back` comes from.
+
+## Round 2
+
+Static follow-up for contributors, 2026-12-02, build 13300582, using the same executable and method as above and
+[the HUD study](interaction-prompt-hud-re.md). The executable's SHA-256 was checked again and matches that study.
+No game client ran in this round. The preceding live results are supplied evidence, not checks repeated here.
+Instruction addresses below are RVAs; proposed calls and visual results still need a live check.
+
+**Corrections to the earlier reading:** `0x26ec300` is a camera projection gate, with no collision trace.
+`record+0x48` is a pad-action **slot**, not `EDSUIActionLocalizedId`. Arg4, at `record+0x4c`, supplies the localized
+label, translated to an internal action number first. The selector reads its facing limit at `record+0x50`, not
+the copied input angle at `+0x40`. Thus the first trial supplied slot 9 (Sprint), label None, and a disabled action;
+it did not request a Transfer prompt. These corrections supersede the corresponding claims above and the current
+lab verb's parameter descriptions; this round changes only this research record.
+
+### R1: registration-list selection
+
+Notation: `S` is the player-action object (vtable `0x3d82080`), `P=*(S+0x60)` is the pad operator,
+`C=*(S+0x28)` is the controller, `E=*(S+0x30)` is the porter entity, `B=*(S+0x50)`, and `R` is one
+0x70-byte registration record. `D(k)=P+0x3720+0x60*k` is a derived pad-action presentation entry.
+Use finite positions and valid slot numbers: these native routines do not validate a mod's inputs.
+
+The full order in `0x27f3430` is:
+
+1. `0x27f3469`: require `u32[C+0x54b8]==1`. Otherwise reset the selection, including `S+0xbc8=0`,
+   `S+0xbd0=3`, `S+0xbf0=0xffffffff`, and return. This is a controller-state test, not a record flag.
+2. `0x27f34ec..0x27f351a`: require `u32[C+0x54bc]` to be 0 or 3, **or** both `*(B+0x428)!=0` and
+   `(u32[*(B+0x428)+0x5b8]&0x400000)!=0`. Otherwise call reset `0x2797150(S+0xbc8)` and return.
+3. Before scanning the list, `0x27f3569..0x27f3a2c` maintains the game's own special cargo registration and its
+   cached objects (`S+0xc28/+0xc30`), as described in R2. This is not an eligibility test on every ordinary record.
+4. `0x27f3a33`: an empty list resets and returns. `0x27f3ab7..0x27f3acc`: if `f32[S+0xc24]>0`, subtract
+   frame delta and return without rescanning. Completion sets this cooldown to 4 s (`0x27f4295`).
+5. `0x27f3af9..0x27f3b1d`: compute the porter's planar heading with `0x25e48d0` from
+   `f32[E+0xec], f32[E+0xf0], f32[E+0xf4]`. This is the entity's facing, not the camera forward vector.
+6. For each `R`, in list order, `0x27f3bb0..0x27f3bd3`: reject if
+   `abs(f64[R+0x18]-f64[E+0xd8])>4.0`. This is a **height** limit. There is no 4 m radial-distance cutoff.
+7. `0x27f3bd9..0x27f3c8e`: let `dx=R.x-E.x`, `dy=R.y-E.y`; convert to floats, calculate
+   `atan2(-dx,dy)` with vector helper `0x1946b20`, subtract the heading, `fmod` by `2*pi`, wrap to
+   `[-pi,pi]`, and take the magnitude. Reject if greater than `f32[R+0x50]`. The decisive instruction is
+   `0x27f3c88: vcomiss xmm0,DWORD PTR [r14+0x40]`, where **`r14=R+0x10`**. Registration writes
+   `R+0x50=0x3f490fdb` (45°). The lab's `angle DEG` changes `R+0x40`, which this test does not read.
+8. `0x27f3c90`: id `0x265fb434` skips the following two tests, proceeding to step 10. Every other id has the
+   same ordinary path; there is no second special registration id in this function.
+9. `0x27f3c9d..0x27f3cf7`: if `V=*(B+0x428)` is non-null and `u32[V+0x37c]!=0`, require an entry in
+   `DSPlayerSystem+0x202b0` count / `+0x202b8` pointer array whose `u8[entry+0xf0]==0x1c`. If none exists,
+   reject. Then `0x27f3f2c..0x27f3f6d` calls
+   `0x26ec300({R.x,R.y,R.z+1.0},0.8f,nullptr)` and rejects on `AL==0`. The float is `0x3f4ccccd`,
+   **not** 0.5. Both the context gate and this projection gate are bypassed by the special id.
+10. `0x27f3f73..0x27f3fca`: let `k=i32[R+0x48]`. If `u8[D(k)+5]==0` or `i32[D(k)]==0x24`, accept
+    this arbitration gate. Otherwise map `i32[R+0x4c]` with `0x27a2030`, scan all 0x4a `D` entries from the
+    beginning, and require the **first** entry whose `i32[D]==mapped` to have `u8[D+5]!=0`. No match or an
+    inactive first match rejects. Internal action `0x24` maps to localized `Dummy=0x22`, not SearchBaggage.
+11. `0x27f3fd0..0x27f4033`: compute squared 3D distance using float-converted differences in all three axes.
+    Retain `R` only if strictly smaller than the best so far (initial `FLT_MAX`); equal distances keep the earlier
+    record. End of scan: no winner calls `0x2797150`; a winner is published and submitted as described in R2.
+
+Neither arg5 (`+0x58`) nor flag (`+0x55`) participates in these per-record rejection tests. The copied transform
+block `+0x20..+0x40` is not read by this scan. Slot (`+0x48`) and arg4 (`+0x4c`) participate in step 10;
+neither is checked for a safe range before indexing.
+
+#### The supposed line of sight
+
+`0x26ec300` looks up the local actor through `0x23c5060(*(image+0x7bc7568),image+0x4b1acb8)`, requires
+its `+0xd0`, takes the camera at `*(actor+0xd0)+0x20`, and calls camera vslot `+0x98` to obtain its view data.
+It passes those data and the world point to `0x26ebbe0` (`0x26ec374`). That helper builds camera/frustum matrices
+with `0x1e06150`, projects the world point, divides by homogeneous W, and returns projected components at output
+`+0`, `+4`, `+8`. It also rejects a negative camera-plane expression and components `+0/+4` outside `[-1,1]`.
+`0x26ec393..0x26ec3b3` further requires the magnitudes of those first two components to be at most 0.8.
+If the optional third argument is non-null, it receives their maximum magnitude (`0x26ec3ba`).
+
+**True means the raised point passes this camera/frustum and central-projection test; false means it does not, or
+the actor/camera prerequisites were unavailable.** There is no physics query, collider mask, ignored entity or
+wall test in either helper. It traces against **nothing**. A clear path between the porter and the point says
+nothing about this test. Moving the camera can change selection without changing porter facing. A record already
+at chest height is tested another 1 m higher; the verb's `body N` adds 1.2 m, making the projected test point
+2.2 m above that body's feet.
+
+The ordinary-versus-special result isolates the extra **context/projection block**, provided the controller,
+arbitration entries and position were the same between trials. The projection is the leading explanation for the
+chest-height failure; the supplied readings do not contain its return, projection coordinates or the context
+fields. **Unknown: the exact branch that rejected that particular frame.** It would be incorrect to identify a
+wall trace, or claim that the projection call returned false, from the supplied final selection fields alone.
+Flag 0 is not a selection rejection, although it matters for the eventual row.
+
+For a point 1.75 m directly ahead: normalize `(E.forward.x,E.forward.y)` and use
+`(E.x+1.75*fx,E.y+1.75*fy,E.z)` as the first lower-point trial. Its height difference and planar angle are zero,
+and squared distance is 3.0625. Use an ordinary unique id, slot 3, arg4 9, arg5 0, flag 1. This passes the geometric
+height/facing tests and requests Transfer on the Action binding; it passes the **whole** selector only when steps
+1–4, 9 and 10 also pass. No registration arguments guarantee selection at chest height for an arbitrary camera.
+The decisive next observation is the projection of `(R.x,R.y,R.z+1)`, alongside those gates.
+
+### R2: selected records, action slots and labels
+
+`0x27f3f02` is the **return address** of the call at `0x27f3efd`, not a separate function. The whole block belongs
+to `0x27f3430`. On a changed winner, `0x27f3d67..0x27f3dc4` resets the old request, allocates a generation
+from `P+0x173f0` (wrap after `0x0fffffff` to 1), and fills:
+
+| Source | Destination | Meaning |
+|---|---|---|
+| Record pointer | `S+0xbc8` | Selected registration |
+| `R+0x48` | `S+0xbd0` | Pad-action slot, valid indices `0..0x49` |
+| `map(R+0x4c)` | `S+0xbd4` | Internal action number, later mapped back to the localized label |
+| `R+0x54` | `S+0xbdc` | Hold flag; the registration export initializes it to 0 |
+| `R+0x55` | `S+0xbe2` | Availability/presentation byte |
+| New generation | `S+0xbf0` | Request identity, not a distance or persistent record id |
+
+The common submission at `0x27f419a` is `0x27e2150(P,S+0xbd0,0)`. It arbitrates by priority against
+`P+0x1220+0x80*slot` and copies the action request through `0x27e7460`; it is not a label setter on a widget.
+The pad update `0x282d620` derives `D(slot)` from that state. The general HUD producer `0x27d1460` then turns
+the derived entry into a row. Internal action zero makes the derived entry absent (`0x282d620` tests its source
+`+4`); therefore **arg4 0 gives no ordinary action row even if the registration is selected**.
+
+The slot-to-logical-input table is `0x3d7f760`, pairs of u32 `{slot,EDSFunction}`, installed into global
+`0x7bea688` by `0x278bec0`/`0x282d620`. Examples: slot 0 → `0x105 ChangeStance`, 1 → `0x106 Jump`,
+2 → `0xf2 Access`, 3 → `0xf3 Action`, 9 → `0x107 Sprint`, `0xa` → `0xf1 Pickup`, `0xd/0xe` →
+right/left pickup functions `0xea/0xe9`. In particular, 9 in the lab's LABEL position chooses Sprint's slot;
+it does not select the label Transfer. Values `0x4a` and above are not valid slots, regardless of whether they
+name a valid localized label.
+
+#### Arg4's complete translation table
+
+`0x27a2030(P,label)` scans **235 u32s** at `P+0x173f4`, returning the first matching index; no match returns 0.
+The constructor `0x2783a60`, initialization beginning at `0x278400d`, supplies this table. It maps internal action
+number → `EDSUIActionLocalizedId`, not an arbitrary key id or script hash. These are all entries in hexadecimal;
+each line's left number is its first index, followed by values at consecutive indices:
+
+```text
+00: 00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f
+10: 10 11 1b 00 00 12 13 14 15 16 17 18 19 1a 1c 1d
+20: 1e 1f 20 21 22 23 24 25 26 27 28 29 2a b7 2b 2c
+30: 2d 2e 2f 8e 30 31 32 33 34 35 36 37 60 38 39 3a
+40: 3b 3c 3d 3e 3f 40 41 42 43 44 45 46 47 48 49 4a
+50: 4b 4c 4d 4e 4f 50 51 52 53 54 55 56 57 58 59 5a
+60: 5b 6c 6d 5c 5d 5e 5f 61 62 63 64 65 66 67 68 69
+70: 6a 6b 6f 70 71 72 73 6e 74 75 76 77 78 79 7a 7b
+80: 7c 7d 7e 7f 80 81 82 83 84 85 86 87 88 89 8a a0
+90: a1 a2 32 a3 8b 8c 8d 8f 90 91 92 93 94 95 96 97
+a0: 98 99 9a 9b 9c 9d 9e 9f a4 a5 a6 a7 a8 a9 aa ab
+b0: ac ad ae af b0 b1 b2 b3 b4 b5 b6 b8 b9 ba bb bd
+c0: be bf c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 ca cb cc cd
+d0: ce cf d0 d1 d2 d3 d4 d5 d6 d7 d8 d9 da db dc dd
+e0: de df e0 e1 e2 e3 e4 e5 e6 e7 e8
+```
+
+The accepted numeric label set is `0..0xe8` except `0xbc`; unknown values fall back to internal zero. Not all
+accepted numbers have reflected enum names or established loaded text. Zero occurs at indices `00/13/14` and
+maps back to index 0; label `0x32 Catch` occurs at `36/92` and maps to `36`. Useful values:
+
+| Arg4 label | Internal action | Reflected label name |
+|---|---|---|
+| `9` | `9` | Transfer |
+| `0x12` | `0x15` | Carry |
+| `0x23` | `0x25` | UsrLocation |
+| `0x28` | `0x2a` | SendLike |
+| `0x35` | `0x39` | PickUpToBackPack |
+| `0x36` | `0x3a` | PickUpToBackPackFromHand |
+| `0xd1/0xd2/0xd3` | `0xd3/0xd4/0xd5` | PickMama / PickArtist / PickPorter |
+
+The instruction at `0x27d1d43` reads `P+0x173f4+4*internalAction` for the HUD header's localized id; glyph
+selection separately reads `0x7bea688+8*slot+4` (`0x27d1c5f` onward). This proves the two domains are independent.
+`0x283b850` can substitute internal `49..4d/55/94` with `cb..cf/d0/d1` for the later BB/Lou presentation;
+Transfer (internal 9) is unaffected.
+
+#### Flag, notify and the cargo-only branch
+
+Flag becomes request `+0x12`, then derived entry `+0xa`, then HUD row `+0x29` via
+`0x3046810(A,row,flag)` in `0x27d1460`. It controls the row's availability presentation; it does not bypass
+projection or install a callback. Use 1 for the enabled display trial. Registration's `+0x54=0` supplies the
+ordinary tap presentation; its copied angle/transform does not make a hold prompt.
+
+For any id other than `0x265fb434`, selected requests go straight from `0x27f3dcd` to common submission
+`0x27f418f`. When generation `S+0xbf0` completes (`0x27adc50` at `0x27f4201`), the ordinary branch at
+`0x27f4279` calls **`0x284a7d0(R.arg5,0,0,0,0)`**, resets the selection and sets the 4 s cooldown. That helper
+constructs `MsgMissionPlayerNotify` and dispatches it through `0x33bacf0`, using arg5 as the message's first field
+and routing argument. It is a mission notification id, not a pointer to a mod callback. It is suppressed while
+the cargo manager's `+0x45d360` or `+0x45d370` is nonzero. Zero is not explicitly suppressed by the helper;
+do not claim arg5 0 guarantees no mission handler. A display-only first trial should not press the advertised key.
+
+The special id instead enters `0x27f3dd3..0x27f418a` regardless of slot, arg4 or flag. The call at
+`0x27f3efd` is exactly:
+
+```text
+0x2ce0f00(*(S+0xc30), 0x1359e3eb, 1, 1, &temporaryActionCandidate)
+```
+
+`0x2ce0f00` checks cargo usability/rejection reasons. Its `0x2ce0f2a` call to `0x2c69110` reads the cargo object's
+`+0x84`, then its resource `+0x90` and thresholds. Supplying a special registration without the native cached
+object leaves the first argument zero: the first read is address `0x84`, exactly the supplied fault. The live
+stack's `0x2ce0f2f` and `0x27f3f02` are return addresses after these calls. Flag 1 did not cause this dereference.
+
+The native prepass uses `0x2c5b840(*(image+0x7bf4968),E+0xc8)` to find a nearest cargo object, discards it
+outside 3.5 m, resolves its record with `0x2cab160`, applies cargo/session/usability gates, and maintains
+`S+0xc28/+0xc30`. It builds its own special record through `0x26b25a0`; this native record uses slot 0,
+arg4 `0xad EnterPrivateRoom`, `+0x54=1`, a `2*pi` angle at `+0x50`, and notify id `0x0560439c`.
+It is not the general ground-crate pickup prompt. Registering the magic id through the export does not recreate
+that state or those extra fields.
+
+The selected special branch sets request timing `S+0xbe4=2.0f`, derives reason hashes in `S+0xc3c/+0xc38`
+from cargo usability and other game states, and calls the cargo tool helpers `0x2d66770/0x2d307b0`. It can override
+availability and send `0x284a7d0(arg5,1,reason,cargoId,0)` while input function `0x105` is active. Completion
+sends `0x284a7d0(arg5,0,reason,cargoId,0)`, calls `0x2e80de0`, and for cargo kind 1 updates the corresponding
+case through `0x2c57cf0/0x2c6ea60`. Ordinary records do none of that. The only other slot-specific branches here
+are `S+0xbd0==3` → input check `0xf2`, and slot 0 → `0x105`, setting `S+0xc48`; these do not select label text.
+
+Consequently the non-cargo candidate is **ordinary id + slot 3 + arg4 9 + arg5 0 + flag 1**. It requests
+Transfer with the bound `EDSFunction.Action` glyph. Actual outdoor display, arbitration and mission notification
+effects remain live questions. Merely changing id 1 to the special id is not a valid display experiment.
+
+### R3: the ground crate's Carry on Back row
+
+There are two distinct cargo scans. The special-registration prepass above uses `0x2c5b840`; the ordinary
+pickup producer uses the cargo records below and needs no entry in `DSPlayerSystem+0x206a0`.
+
+| Stage | RVA / data | Decisive operation |
+|---|---|---|
+| Gather nearby cargo records | `0x2823210` → `0x2cabbd0` | Fills pad operator `P+0xed0` count / `+0xed8` array |
+| Order the initial results | `0x2cabbd0`, insertion around `0x2cac3c5..0x2cac449` | Compares squared distance of record position `+0x38/+0x40/+0x48`; inserts before farther entries |
+| Choose a pickup candidate | `0x28be3d0`, slot `0xa` → `0x28c1690` → `0x28b4180` | Tests the cargo list, reach/carry capacity and eligibility; stores selected record at pickup object `+0x220` |
+| Reorder for this pickup | `0x28b4180` → `0x2ce3640` | Sorts temporary record pointers by distance to the pickup reference point, using caller mode; returns first eligible record |
+| Choose the action | `0x28c1690` | Assigns internal `0x39`; specialized body kinds can replace it with `0xd3/0xd4/0xd5` |
+| Derive pad presentation | `0x282d620` | Converts submitted per-slot action state into `D(slot)` |
+| Write the HUD row | `0x27d1460`, call `0x27d1d51` → `0x30495b0` | Writes the 0x24-byte header into one of eight source rows |
+| Resolve and render | `0x3049850`, glyph helper `0x30cace0` | Uses localized id and logical-function descriptors, not a cargo entity |
+
+`0x2cabbd0` scans the cargo manager's world-record collections, including `+0x44d620/+0x44d630` and
+`+0x46d360/+0x46d368`; it applies geometry and, where requested, real physics queries through `0x1c20ce0`.
+The caller builds its search position/range from the porter and player parameters. `0x2823210` also fills a
+**different** list at `P+0xee8/+0xef0` with `0x2ca7fe0`: construction/interaction objects. Do not confuse that
+list with cargo records at `+0xed0/+0xed8` or script registrations at `+0x206a0/+0x206a8`.
+
+`0x28b4180` sorts through `0x2ce3640` when given a nonnegative reach, then walks in order and returns at the
+first passing record. Its success store is `0x28b46fb: pickupObject+0x220=record`. Capacity checks include
+`0x2cd21d0/0x2cd2330`, followed by `0x28b0a60`. Thus “nearest” means nearest **eligible in the selected source
+list**, with source priority: ground records, an optional nearby carrier, then vehicle/container lists. It is not a
+universal nearest-world-point API. `0x28c1690` also has held-input/multiple-case paths through `0x28bb820`.
+
+The ordinary internal `0x39` maps to **localized `0x35 PickUpToBackPack`**, the Carry on Back label; internal
+`0x3a` maps to `0x36 PickUpToBackPackFromHand`. For the ground pickup slot `0xa`, the glyph function is
+`0xf1 kDSFunctionAction_Pickup`. That is why a crate can show E Carry on Back while the registration list
+contains only the mod's record. The literal English resource contents and key E are supplied live observations;
+the enum, mapping and producer path are static evidence.
+
+A mod point cannot be appended to either cargo array as a position: those entries are cargo pointers whose
+virtual methods, inventory, resource and ownership fields are read. The **presentation boundary** can accept a
+mod-created row without any cargo object. Use `0x30495b0` after the native producer, not a cargo record forgery.
+For label 9 it draws the stock Transfer label, with a chosen existing bound action; no separate reflected
+Hand over label was found in `EDSUIActionLocalizedId`.
+
+The marker hook at `0x3096571` calls sort `0x30934b0` on the marker list; it does not produce action rows.
+It could supply a HUD-thread callback, but ordering against action production/rendering is **unknown**, and a row
+written there can be overwritten before rendering. A narrower insertion is the existing call to `0x27d1460`
+at **`0x27da09b`**, returning at `0x27da0a0`: wrap the original call, then append the row. Alternatively insert
+at action renderer update `0x304ae20` after proving which callback owns the source. Check original bytes and trace
+producer/renderer ordering before implementation; this static work does not establish thread identity.
+
+The ordinary source `A=*(U+0x58)`, `U=*(image+0x7c00128)`, has eight rows at `A+0x20+0x40*i`; it has no
+world coordinate. This achieves the crate's **screen action-row style** for a body selected by the mod. A widget
+positioned over that body's head still requires the located subtree described in the HUD study. These are
+different acceptance checks.
+
+### R4: revised live plan
+
+First isolate selection from display. Do not retry `0x265fb434`. Clear existing test records; stop `follow` so
+unregister/reallocation does not invalidate a pointer being watched. Resolve the porter position/facing afresh.
+With `X,Y` 1.75 m directly ahead and `Z` the porter's **feet** height, submit the existing verb payloads below;
+append the normal command stamp when sending them:
+
+```text
+prompt reg 1 3 9 0 1 X Y Z
+prompt dump
+prompt clear 1
+prompt reg 1 3 0x12 0 1 X Y Z
+prompt dump
+prompt clear 1
+prompt reg 1 3 0x23 0 1 X Y Z
+prompt dump
+prompt clear 1
+```
+
+These request Transfer, Carry and UsrLocation on the Action slot. Do not use `9 0 0` as the slot/arg4/arg5 tuple.
+Do not expect `angle 180` to relax the selector: that optional argument writes the wrong field for this scan.
+For an Access-binding comparison, use `prompt reg 1 2 9 0 1 X Y Z` after clearing id 1. Registration silently
+ignores an already-present id, so clear before changing fields. The same tests at chest height are comparisons,
+not the starting assumption.
+
+Watch or log, without patching gates:
+
+1. `C+0x54b8/+0x54bc`, `*(B+0x428)` and its `+0x37c/+0x5b8`, the context list's `+0xf0` values, cooldown
+   `S+0xc24`, `R+0x50`, planar angle, and `D(slot)+0/+5` plus the first mapped-action match.
+2. The `0x26ec300` call at `0x27f3f66`: point `(R.x,R.y,R.z+1)`, XMM1 bits `0x3f4ccccd`, R8 zero;
+   its output/return at `0x27f3f6b`. Capture `0x26ebbe0`'s output floats if the return is zero. This distinguishes
+   missing camera, frustum rejection and the 0.8 cutoff. Change camera aim while holding porter facing fixed.
+3. After selection expect `S+0xbc8==R`, **`S+0xbd0==3`**, `S+0xbd4==9` for Transfer, `S+0xbe2==1`, and
+   `S+0xbf0!=-1`. Label 3 alone is not proof of no selection: it is also this valid Action-slot request.
+4. Inspect the submitted action at `P+0x1220+3*0x80`, derived `D(3)`, then A's rows. Expect row `+8==9`,
+   first descriptor function `0xf3`, row `+0x28=1` and `+0x29=1`. A screenshot proves the actual text/glyph.
+   A selection without a row means submission/arbitration or producer gating, not projection failure.
+
+If this still rejects, do one diagnostic capture of these gates instead of another parameter guess. Do not assert
+an occlusion policy from this selector: it has no collision LOS test.
+
+For the direct-row route, the minimal proposed new lab verb is:
+
+```text
+prompt row LABEL FUNCTION
+prompt row off
+```
+
+For the first display proof use `prompt row 9 0xf3`; optionally bind the existing `body N` selection later.
+This verb is **not implemented** by this research task. It stores a requested label/function and inserts each
+frame at the verified post-producer boundary. It must refuse special mode `i32[A+0x220]!=0`, a full list, an
+invalid label/function, an unavailable input source, or an unverified world/HUD generation. Do not clear native
+rows or submit a pad-action request for this display-only route.
+
+Build a 0x24-byte header with `0x302b940`, then set `+0` to a stable nonzero mod token, `+4` to internal action 9,
+`+8` to localized label 9; first descriptor at `+0xc` uses the current native input-source byte, function `+0x10`
+`0xf3` and style `+0x14=0`. Leave the second descriptor at its initialized source 7 / function `0xffffffff` /
+style 0. Read the first source byte as the producer does, from `*(*(P+0x1158)+0x3d10)+5`, and refuse if that
+device pointer is null or the source is sentinel 7; do not substitute a Windows keycode or an unrelated device enum.
+Choose an inactive row with `0<=i<8`, call `0x30495b0(A,i,header)`, then set availability with
+`0x3046810(A,i,1)`, execution with `0x3046830(A,i,0)`, feedback with `0x3046850(A,i,0)` and progress with
+`0x3046870(A,i,0.0f)`. The adder's signed `i<8` check does not reject negative indices.
+
+On off/remove, stop insertion and remove only a row whose token still matches, using `0x302fe70`; never erase
+a native row that has reused its index. Keep mod activation in the existing hand-over code, and recheck selected
+body/range/facing at activation. The native HUD row is presentation only and adds no cargo call, mission notify or
+game action. Its binding and the mod's actual activation must agree before this becomes a player feature.
+Verify insertion survives one producer update, native cargo/terminal rows remain intact, and off restores the
+original presentation. Then test the separate located-widget route if world anchoring is required.
+
+Unresolved: the exact rejection in the supplied ordinary-record frame; loaded label resources for unnamed table
+values; whether this label/input combination is visible outdoors; producer/renderer thread ordering; and the
+smallest native located subtree usable outdoors. The static result establishes the corrected parameters and
+insertion contracts, not a successful live prompt.
