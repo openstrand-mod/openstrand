@@ -121,7 +121,7 @@ public:
 private:
     struct Local {
         uint32_t index=0, hash=0, item=0; uint8_t where=0, kind=0; std::array<double,3> position{}, carriedAt{}, stagedPorter{};
-        uint64_t mission=0; float life[2]{}, amount=0;
+        uint64_t mission=0; float life[2]{}, amount=0; uint8_t carrier=0;
         std::string id;                                  // the case it is ("" when none)
         bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false, lost=false;
         double stagedPath=0; uint64_t stillSince=0, heldAt=0, downAt=0, deadAt=0, retryAt=0, makeRef=0;

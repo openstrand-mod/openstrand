@@ -85,7 +85,7 @@ namespace mod_runtime {
                     else if(what.op==Op::Reserve&&!r.c.lease.empty())caseAccount=r.c.lease;}
                 const bool chatty=what.op==Op::Reserve||what.op==Op::Release||what.op==Op::Life;
                 if(a.status!=200||!chatty||caseLog(line+what.id,now,10000))
-                    note(("CASES "+line+" "+what.id+" -> status "+std::to_string(a.status)+(r.code.empty()?"":" ("+r.code+")")+(a.status==200?std::string():": "+a.body.substr(0,160))+"\n").c_str());}
+                    note(("CASES "+line+" "+(what.id.empty()&&r.hasCase?r.c.id:what.id)+" -> status "+std::to_string(a.status)+(r.code.empty()?"":" ("+r.code+")")+(a.status==200?std::string():": "+a.body.substr(0,160))+"\n").c_str());}
             caseCore->reply(a.tag,a.status,a.body,now);}
         for(auto& f:caseCourier->feeds()){
             ++caseCount.fed;

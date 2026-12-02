@@ -530,12 +530,12 @@ build/groupcargo-test: groupcargo_test.cpp groupcargo.cpp groupcargo.h cargo.h .
 	$(CXX) $(FLAGS) -pthread groupcargo_test.cpp groupcargo.cpp -o $@
 # The case ledger's mod core (caseledger.h; docs/design/case-ledger.md, phase 2): seven mutants.
 CASELEDGER_SRC = caseledger_test.cpp caseledger.cpp
-CASELEDGER_MUTANTS = CASELEDGER_WALK_RULE CASELEDGER_LOSER_KEEPS CASELEDGER_ECHO CASELEDGER_HELLO_IGNORED CASELEDGER_NO_RESERVE CASELEDGER_VANISH_LOST CASELEDGER_AMOUNT_DROPPED CASELEDGER_VETO_ANYWHERE
+CASELEDGER_MUTANTS = CASELEDGER_WALK_RULE CASELEDGER_LOSER_KEEPS CASELEDGER_ECHO CASELEDGER_HELLO_IGNORED CASELEDGER_NO_RESERVE CASELEDGER_VANISH_LOST CASELEDGER_AMOUNT_DROPPED CASELEDGER_VETO_ANYWHERE CASELEDGER_STAGED_TAKEN
 build/caseledger-test: $(CASELEDGER_SRC) caseledger.h cargo.h ../world/json.h | build
 	$(CXX) $(FLAGS) $(CASELEDGER_SRC) -o $@
 caseledger-test: build/caseledger-test
 	./build/caseledger-test
-	python3 -B mutants.py --sources "$(CASELEDGER_SRC)" --prefix build/mutant-caseledger- $(CASELEDGER_MUTANTS) && echo KILLED 8 case ledger mutants
+	python3 -B mutants.py --sources "$(CASELEDGER_SRC)" --prefix build/mutant-caseledger- $(CASELEDGER_MUTANTS) && echo KILLED 9 case ledger mutants
 .PHONY: caseledger-test
 # Lab commands that read and write one cargo record (recprobe.h; puppet.cargo rec / field): one mutant.
 build/recprobe-test: recprobe_test.cpp recprobe.cpp recprobe.h | build

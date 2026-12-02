@@ -330,8 +330,16 @@ void Core::convergeLocal(uint64_t slot,Local& l){
     if(c.where=="ground"){
         if(l.where==OnPorter){
             // Picked up: report at once, except while the cargo menu stages items (it puts back what the porter leaves;
-            // reported when it closes with the case still carried). Without the menu state: after a short walk.
+            // reported when it closes with the case still carried). Without the menu state the record's carrier tells:
+            // the menu stages on a Ground carrier (12), a real pick-up is on the Player (1) (live 2026-12-02); with
+            // neither known, after a short walk.
             bool walked=l.stagedPath>cfg_.stagedMove;
+#ifndef MUTANT_CASELEDGER_STAGED_TAKEN
+            if(l.carrier==cargo::CarrierGround)walked=false;
+            else if(l.carrier==cargo::CarrierPlayer)walked=true;
+#else
+            if(l.carrier)walked=true;
+#endif
             bool report;
             switch(menu_){
                 case Menu::Closed:
@@ -459,7 +467,7 @@ Output Core::tick(const Tick& in){
             claimExpect(r.slot,ref,r);
             continue;}
         Local& l=it->second;uint8_t was=l.where;
-        l.index=r.index;l.where=loc;l.kind=cargo::kind(r);l.mission=r.mission;l.item=r.item;l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;
+        l.index=r.index;l.where=loc;l.carrier=r.carrier;l.kind=cargo::kind(r);l.mission=r.mission;l.item=r.item;l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;
         if(dist(l.position,r.position)>cfg_.still){l.position=r.position;l.stillSince=now_;}
         if(loc==OnPorter){
             l.heldAt=now_;

@@ -28,7 +28,9 @@ namespace mod::cargo {
 constexpr uint8_t NoCase=0xff;
 struct Record { uint64_t slot=0; uint32_t state=0, hash=0; std::array<double,3> position{}; uint32_t holder=0, index=0; uint64_t mission=0; uint8_t unit=0;
                 uint32_t item=0; uint8_t type=0; uint32_t flags=0, flags2=0; float life[2]{}; uint64_t def=0; uint8_t caseType=NoCase;
-                int32_t point=-1; float amount=0; };   // +a0: terminal storage/claim point, -1 when unclaimed
+                int32_t point=-1; float amount=0; uint8_t carrier=0; };   // +a0: terminal storage/claim point, -1 when unclaimed
+// carrier: +80, EDSBaggage2CarrierType (1 Player, 2 Cart, 3 Truck, 4 Bike, 12 Ground: what the cargo menu stages, 0 unknown)
+constexpr uint8_t CarrierPlayer=1,CarrierGround=12;
 //   // game axes, z up;
 // holder = +1c (candidate); index = position in the manager's array (what DeleteBaggage takes)
 constexpr uint8_t InWorld=1,OnPorter=2;

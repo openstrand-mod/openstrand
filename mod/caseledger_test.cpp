@@ -310,6 +310,14 @@ static void pickup(){
     u.porter[0]+=0.3;CHECK(find(u.tick(),Op::Take));
     // Unknown and standing still: never reported (what the menu staged and gave back).
     Game w("me");boot(w);uint64_t ws=ground(w,"c1",3);w.collect(300);w.menu=Menu::Unknown;w.set(ws,2,100,100,20);CHECK(w.collect(5000).empty());
+    // Unknown menu, the carrier known: on the Player (E, a grab) reported at once; staged by the menu (Ground) not, even
+    // after a walk, until the menu puts it on the Player.
+    Game e("me");boot(e);uint64_t es=ground(e,"c1",3);e.collect(300);e.menu=Menu::Unknown;
+    e.set(es,2,100,100,20);e.rec(es)->carrier=mod::cargo::CarrierPlayer;CHECK(find(e.tick(),Op::Take));
+    Game m("me");boot(m);uint64_t ms=ground(m,"c1",3);m.collect(300);m.menu=Menu::Unknown;
+    m.set(ms,2,100,100,20);m.rec(ms)->carrier=mod::cargo::CarrierGround;
+    for(int i=0;i<5;++i){m.porter[0]+=0.3;CHECK(!find(m.tick(),Op::Take));}
+    m.rec(ms)->carrier=mod::cargo::CarrierPlayer;CHECK(find(m.tick(),Op::Take));
 }
 static void loser(){
     Game g("me");boot(g);uint64_t s=ground(g,"c1",3);g.collect(300);
