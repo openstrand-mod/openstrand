@@ -26,6 +26,7 @@ measurements and open checks live in [Server verification](../verification/serve
   - [Notice token and mod endpoints](#notice-token-and-mod-endpoints)
   - [World events](#world-events)
   - [Cargo, vehicles, hand-overs and deliveries](#cargo-vehicles-hand-overs-and-deliveries)
+  - [Case ledger (`/coop/cases`)](#case-ledger-coopcases)
   - [Chat, map, pins, travel, board, colours and statistics](#chat-map-pins-travel-board-colours-and-statistics)
   - [Route challenges, collections and live web dashboard](#route-challenges-collections-and-live-web-dashboard)
   - [Jobs (`/coop/job*`)](#jobs-coopjob)
@@ -620,6 +621,65 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
     delivery or within 30 m of the porter within 3 s during the last 60 s. Each helper is credited once per `(porter,
     order)` with `clamp(cases, 1, 10) + (premium ? 1 : 0)` likes (`getLikeHistory` type `together`). Credits persist
     7 days in `world.json` (`together`).
+
+### Case ledger (`/coop/cases`)
+
+`X-Coop-Token` identifies the caller. Both methods return `403` when `cargo=off`. The ledger is independent of
+`/coop/cargo` and `/coop/handover`; those endpoints retain their existing behaviour.
+
+- `POST {"op":OP,"id":ID,"from":{"where":W,"holder":A},...}` returns
+  `{"format":1,"case":CASE}`. Every movement except `make` needs `from`, including an empty `holder` for ground.
+  A stale `from` returns `409 {"format":1,"code":"moved","case":CASE}` with the real case. Other refusals are
+  `400` malformed input, `403` wrong holder, lease or proximity, `404` unknown or pruned case, and `429` caps.
+- `make` takes `ref` (a nonnegative integer or a string of at most 64 bytes), `hash`, `item`, `life:[a,b]`,
+  `where` (`ground` or `porter`), `x`, `y`, `z`, `area`, optional `yaw` (default 0), and optional `mission`
+  (default 0). The server sets `owner` and a porter's `holder` to the caller's player account id.
+  Repeating the same caller and `ref` returns that case's current state; after pruning it returns `404`.
+  The server retains the reference and counter so retries cannot recreate a retired case.
+- `reserve` accepts ground, vehicle or cart cases within 10 m in the same area. A free case or the caller's existing
+  lease receives a 10 s lease. Another player's unexpired lease refuses both reservation and take.
+- `take` moves ground, or the caller's vehicle/cart load, to `porter` caller, within 10 m in the same area.
+  It clears the lease. Only the holder moves a carried case with the following operations:
+  - `put`: `where` (`ground`, `vehicle`, `cart`) and a place; vehicle/cart also needs `carrier`.
+  - `give`: `to` (the recipient's player account id), `dest` (`porter`, `vehicle`, `cart`), and `carrier` for a
+    vehicle/cart. The recipient becomes the owner. Reach is 10 m, or 15 m for a vehicle, in the same area.
+  - `deliver`: moves to `delivered`.
+  - `lose`: moves to `lost` at the supplied place, with optional `mission`.
+  - `gone`: moves to `gone`. A ground case instead needs a caller within 10 m in the same area, and destruction
+    reports from two distinct accounts or one from its owner. The first non-owner report returns the ground case.
+- Carrier ids are strings: a server vehicle id (`y...`) or an owner-local cart id. Vehicle destinations must name
+  that account's parked vehicle; carts use their owner's place. Proximity uses the relay's last recorded place,
+  supplied through `World::noteTravel`. A missing place refuses proximity operations.
+- `release` drops the caller's own lease on the case (`200` with the case, also when he holds none); another
+  player's lease is never touched. It takes no `from`.
+- `POST {"op":"life","cases":[{"id":ID,"life":[a,b]},...]}` validates the entire batch before changing it.
+  Only `porter` caller cases qualify, at most 200 per batch. Each case changes condition at most once per 5 s;
+  faster reports return its existing condition. The response is `{"format":1,"cases":[CASE,...]}`.
+- `POST {"op":"hello","held":[{"id":ID,"hash":H,"life":[a,b]},...]}` returns
+  `{"format":1,"answers":[{"i":N,"do":"keep|remove|adopt","case":CASE},...]}` (at most 200).
+  `tag` may replace `id`; both are optional. An item without either is matched to a case of the same `hash` that the
+  caller carries, or that his absence put on the ground and nobody has leased, each case to one item. `keep` names
+  that case; a case his absence put on the ground goes back to `porter` caller. `remove` corrects a named case that is
+  elsewhere, or a pruned id; `adopt` means a case the ledger does not know. Unknown and pruned answers omit `case`.
+  Adoption leaves the case private; it does not create a ledger entry. Hello refreshes the caller's presence.
+- `GET .../coop/cases?since=V&area=N&x=X&z=Z&r=R` returns `format:1`, `on:true`, numeric `version`, `full`,
+  `more`, `wait_ms`, `cases`, and `removed`. Radius defaults to 1500 m and is capped at 3000 m. Selection uses area
+  and horizontal distance, plus every `porter` or `vehicle` case held by the caller anywhere. Omit `since` or use
+  `0` for a full read. Each page contains at most 256 cases, in change order; continue with its `version` while
+  `more` is true. A delta also removes cases that changed outside the reader's area/radius and pruned ids.
+  Poll after `wait_ms`: 500 during the caller's lease or for 10 s after a give involving the caller, otherwise 3000.
+
+Each case has `id` (`c` plus a base-36 counter, never reused), `hash`, `item`, `life:[a,b]`, `owner`, `where`,
+`holder`, `carrier`, `x`, `y`, `z`, `yaw`, `area`, `mission`, `dropped`, `lease`, `until`, `made`, `changed`, and `stamp`.
+`holder` and `carrier` are empty when not applicable. Times are server seconds. States are `ground`, `porter`,
+`vehicle`, `cart`, `locker`, `delivered`, `lost`, and `gone`; locker movement is reserved for a later phase.
+Caps are 200 live cases introduced by one account and 20000 live cases per world. Gifts do not reset the introducing
+account's cap. `gone` and `delivered` records remain for 600 s, then are pruned.
+
+`case_absent_seconds` defaults to 600 s (0 keeps carried cases forever). On timeout, a porter's cases become ground
+at his last recorded place, with ownership preserved and `dropped` set; anyone may take them. Hello before expiry
+keeps them; hello after expiry keeps those nobody took (they go back to his porter) and removes the others. Stored under `cases` in `world.json`, including idempotency references and feed removals.
+Leases are cleared on restart. Older world files without `cases` load an empty ledger.
 
 ### Chat, map, pins, travel, board, colours and statistics
 

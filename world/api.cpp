@@ -71,6 +71,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
                                 value=="nobody"?"No route challenges are published here.":"Any player may publish a route challenge for the others to run.";
     if(key=="enemies")return value=="on"?"Enemies one player puts down here, and camps he alarms, are down and alarmed for the others too; timefall where one player stands falls there for the others.":"Each player's enemies are his own.";
     if(key=="cargo")return value=="on"?"Cargo one player sets down here, and the vehicles he leaves, lie there for the others until someone takes them.":"Cargo and vehicles stay in the world of whoever left them.";
+    if(key=="case_absent_seconds")return value=="0"?"Ledger cases stay carried while their porter is absent.":"Ledger cases return to ground after their porter is absent for "+value+" seconds.";
     if(key=="lockers")return value=="on"?"What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.":
                              "What you leave in a shared locker stays in your own world.";
     if(key=="contracts")return value=="on"?"Players you have a strand contract with (made in the game): their structures, signs, locker cases and lost cargo come first in what your game is handed.":
@@ -1365,8 +1366,46 @@ World::Player* World::statsPlayer(uint64_t relayId){
     auto player=players_.find(account->second);if(player==players_.end()||player->second.banned)return nullptr;
     return &player->second;
 }
-void World::noteTravel(uint64_t relayId,uint32_t area,const std::array<double,3>& position,uint16_t flags,uint64_t ms){
-    std::lock_guard<std::mutex> g(lock_);auto* p=statsPlayer(relayId);if(!p)return;
+cases::Place World::casePlace(const std::string& holder,const std::string& where,const std::string& carrier,int64_t now) const {
+    const Player* p=playerById(holder);if(!p||p->banned)return {};
+    if(where=="vehicle"){
+        auto v=parked_.find(carrier);if(v==parked_.end()||v->second.owner!=holder)return {};
+        const auto& c=v->second;return cases::Place{c.x,c.y,c.z,0,c.area,now,true};}
+    auto pos=casePlaces_.find(holder);if(pos==casePlaces_.end())return {};
+    return pos->second;
+}
+Reply World::casesSay(const std::string& token,const std::string& body,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
+    if(!me)return noticeTokenRefused();
+    if(policy_.cargo!="on")return refuse(403,"cargo-off","cargo is not shared on this server");
+    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"cases","not JSON");}
+    auto before=cases_.version();auto a=cases_.say(me->id,d,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
+    if(cases_.version()!=before){dirty_=true;++changes_;}
+    return Reply{a.status,a.body.dump()};
+}
+Reply World::casesRead(const std::string& token,const std::string& since,const std::string& area,const std::string& x,const std::string& z,const std::string& radius,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
+    if(!me)return noticeTokenRefused();
+    if(policy_.cargo!="on")return refuse(403,"cargo-off","cargo is not shared on this server");
+    uint64_t version=0;int64_t a=0;double px=0,pz=0,r=1500;
+    auto wholeNumber=[](const std::string& s,int64_t& n){n=0;if(s.empty())return false;for(char c:s){if(c<'0'||c>'9'||n>(INT64_MAX-(c-'0'))/10)return false;n=n*10+c-'0';}return true;};
+    auto real=[](const std::string& s,double& n){if(s.empty())return false;char* end=nullptr;n=std::strtod(s.c_str(),&end);return end==s.c_str()+s.size()&&std::isfinite(n)&&std::fabs(n)<=1e7;};
+    if(!wholeNumber(area,a)||a<0||a>65535||!real(x,px)||!real(z,pz)||(!radius.empty()&&(!real(radius,r)||r<0)))return refuse(400,"cases","area, x, z and a nonnegative radius are needed");
+    if(!since.empty()){
+        int64_t v=0;if(!wholeNumber(since,v)||v<0)return refuse(400,"cases","since is a version number");version=uint64_t(v);}
+    const auto before=cases_.version();auto out=cases_.read(me->id,version,a,px,pz,r,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
+    if(cases_.version()!=before){dirty_=true;++changes_;}return ok(out);
+}
+void World::noteTravel(uint64_t relayId,uint32_t area,const std::array<double,3>& position,uint16_t flags,uint64_t ms,int64_t seconds){
+    std::lock_guard<std::mutex> g(lock_);
+    if(seconds>0){
+        for(const auto& kv:players_){const Player& player=kv.second;
+            const uint64_t id=policy_.identity=="keys"?relayIdOf(player.key):player.relayId;
+            if(id&&id==relayId&&!player.banned){casePlaces_[player.id]=cases::Place{position[0],position[1],position[2],0,int64_t(area),seconds,true};break;}}
+        const auto before=cases_.version();cases_.maintain(seconds,policy_.caseAbsentSeconds,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,seconds);});
+        if(cases_.version()!=before)dirty_=true;
+    }
+    auto* p=statsPlayer(relayId);if(!p)return;
     const auto before=p->stats.values;stats::travel(p->stats,p->travel,stats::Place{position,ms,area,flags,true});
     if(before!=p->stats.values)dirty_=true;
 }

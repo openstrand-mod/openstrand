@@ -1,7 +1,8 @@
 # One real object per case: the case ledger
 
-Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: design; the mod core (phase 2,
-`mod/caseledger.*`) is built and tested without a game, not wired into it. Static research for the game side: [research/cargo-identity-re.md](../../research/cargo-identity-re.md) (in
+Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: the server ledger (phase 1,
+`world/cases.h`, `/coop/cases`) and the mod core (phase 2, `mod/caseledger.*`) are built and tested without a game;
+neither is wired into the game yet. Static research for the game side: [research/cargo-identity-re.md](../../research/cargo-identity-re.md) (in
 progress). What exists today: [STATUS.md](../../STATUS.md#group-cargo), `mod/cargo.h`, `mod/groupcargo.h`,
 `mod/handover.h`, `mod/vehicleload.h`, `world/handover.h`.
 
@@ -77,6 +78,7 @@ converges.
 |---|---|---|---|
 | `make` | (new) | `ground`, `porter` | anyone; idempotent on the caller's `ref` |
 | `reserve` | `ground`, `vehicle`, `cart` | same, `lease` = me for 10 s | anyone near it (10 m, same area) |
+| `release` | any | same, my lease dropped | the lease holder (sent when he walks 5 m away); no `from` |
 | `take` | `ground` (free or leased to me), `vehicle`/`cart` of mine | `porter` me | the reserver, else anyone if free |
 | `put` | `porter` me | `ground`, `vehicle`/`cart` of mine | the holder |
 | `give` | `porter` me | `porter` other, `vehicle`/`cart` of other | the holder; the other within 10 m (15 m for a vehicle), same area |
@@ -135,9 +137,12 @@ Mapping a record to its case:
   `adopt` (a case the ledger does not know: it is his own). The mod applies the answer before reporting anything else.
 - **A porter who left.** His cases stay `porter` him for `case_absent_seconds` (rule, default 600; 0 = forever). After
   that each one becomes `ground` at his last known place (the relay's record of his game, `World::noteTravel`), owned by
-  him, and anyone may take it. If he comes back first, `hello` keeps them; if someone took one, `hello` removes it.
+  him and marked `dropped`, and anyone may take it. When he comes back, `hello` keeps (and gives back) every one nobody
+  took, and removes the others from his game. `hello` items need no id: the server matches an item to a case of the
+  same item that he carries.
 - **Death and voidout.** The game drops or loses the porter's cases. The mod reports each case it saw leave his back as
-  `put` (it lies in the world here) or `lose` (the game made it lost cargo, H6). The others see it where it fell.
+  `put` (it lies in the world here) or `lose` (the game made it lost cargo, H6). The others see it where it fell. A
+  carried case that simply vanishes (materials used on a build, a case broken) is `gone`, never lost cargo.
 - **The server restarts.** The ledger is in `world.json`; leases are not saved.
 
 ## Which cases the ledger keeps

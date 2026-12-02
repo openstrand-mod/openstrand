@@ -1014,6 +1014,7 @@ json::Value World::snapshot() const {
             from.set("name",o.second.originName);from.set("likes",o.second.originLikes);if(!o.second.home.empty())from.set("home",o.second.home);v.set("origin",from);}
         objects.push(v);}
     out.set("objects",objects);
+    out.set("cases",cases_.save());
 #ifndef MUTANT_HANDOVER_SAVE_LOST
     if(handovers_.size())out.set("handovers",handovers_.save());   // cargo handed over; a world without any is written as before
 #endif
@@ -1177,6 +1178,7 @@ void World::restore(const json::Value& v){
         if(!k.get("key").isInt()||!k.get("at").isInt()||e.at<0||!playerById(e.by)||!voidouts::valid(key,1,e.place,e.data)
             ||!events_.emplace(std::make_tuple("voidout",key,0),e).second)throw std::runtime_error("world file: bad voidout");}
     handovers_.load(v.get("handovers"));
+    cases_.load(v.get("cases"));casePlaces_.clear();
     lockers_.load(v.get("lockers"),[&](const std::string& p){return playerById(p)!=nullptr;});
     contracts_.load(v.get("contracts"),[&](const std::string& p){return playerById(p)!=nullptr;});   // a world file from before has none
     rankings_.load(v.get("rankings"),[&](const std::string& p){return playerById(p)!=nullptr;});
@@ -1699,6 +1701,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="voice")pick(p.voice,{"on","off"});
     else if(key=="chat")pick(p.chat,{"on","off"});
     else if(key=="cargo")pick(p.cargo,{"on","off"});
+    else if(key=="case_absent_seconds")number(p.caseAbsentSeconds,0,INT64_MAX);
     else if(key=="enemies")pick(p.enemies,{"on","off"});
     else if(key=="lockers")pick(p.lockers,{"on","off"});
     else if(key=="story_cases")pick(p.storyCases,{"players","off","on"});
@@ -1740,7 +1743,7 @@ std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
             {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)},{"board",p.board},{"contracts",p.contracts},{"rankings",p.rankings},
              {"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_fallback",p.jobFallback},{"job_board",p.jobBoard},{"hostile",p.hostile},{"friendly_fire",p.friendlyFire},
              {"player_rate",std::to_string(p.playerRate)},{"player_burst",std::to_string(p.playerBurst)},{"new_accounts",std::to_string(p.newAccounts)},{"account_window",std::to_string(p.accountWindow)},
-             {"story_save",p.storySave},{"story_start",p.storyStart},{"story_take_cases",p.storyTakeCases},{"story_cases",p.storyCases},{"story_finish",p.storyFinish},{"story_last_case",p.storyLastCase},{"story_delivered_cargo",p.storyDeliveredCargo},{"cutscene_skip",p.cutsceneSkip},{"story_early_finish",p.storyEarlyFinish},{"play_style",p.playStyle}};
+             {"story_save",p.storySave},{"story_start",p.storyStart},{"story_take_cases",p.storyTakeCases},{"story_cases",p.storyCases},{"story_finish",p.storyFinish},{"story_last_case",p.storyLastCase},{"story_delivered_cargo",p.storyDeliveredCargo},{"cutscene_skip",p.cutsceneSkip},{"story_early_finish",p.storyEarlyFinish},{"play_style",p.playStyle},{"case_absent_seconds",std::to_string(p.caseAbsentSeconds)}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {

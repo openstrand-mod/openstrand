@@ -932,6 +932,8 @@ the game. Test files are in `world/` unless a folder is named.
   `HIGHWAY_RANGE`, `HIGHWAY_WHOLE`, `HIGHWAY_KEYS`, `HIGHWAY_CHOICE`, `HIGHWAY_REVIEW`, `HIGHWAY_BUILD`,
   `HIGHWAY_LIKES`, `HIGHWAY_WITHDRAW`, `HIGHWAY_REMOVE`, `HIGHWAY_SAVE_LOST`.
 - **Lost cargo** (`lostcargo_test.cpp`): 28 mutants (including 2 for mission-kind split with shared lockers).
+- **Case ledger** (`cases_test.cpp`, `make -C world cases-test`): movements, refusals, leases, absence, hello,
+  feed pagination, persistence and caps, with eight `CASES_*` mutants.
 - **Shared lockers** (`lockers_test.cpp`): 11 mutants: `LOCKERS_OWN`, `LOCKERS_TAKEN`, `LOCKERS_PLACE`,
   `LOCKERS_PER_PLACE`, `LOCKERS_SECOND_TAKE`, `LOCKERS_LIKE_TWICE`, `LOCKERS_LIKE_SELF`, `LOCKERS_DELETE_ANY`,
   `LOCKERS_FOREVER`, `LOCKERS_RULE`, `LOCKERS_SAVE_LOST`.
