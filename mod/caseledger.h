@@ -64,6 +64,7 @@ struct Action {
                 Delete,        // DeleteBaggage(index)
                 Move,          // put the record `index` at `at`
                 SetLife,       // write the case's condition into the record `index` (only when Config.setLife)
+                SetAmount,     // initialise +100 once a Create/AddToPorter record has been matched
                 Veto } kind=Create;   // `on`: make the record `index` not take-able (true) or take-able again (false)
     std::string id; uint32_t hash=0, item=0; std::array<double,3> at{}; double yaw=0; int64_t area=0;
     uint32_t index=0; uint64_t slot=0; float life[2]{}, amount=0; bool on=false, atFeet=false;
@@ -74,7 +75,7 @@ struct Output { std::vector<Request> requests; std::vector<Action> actions; std:
 enum class Menu { Unknown, Closed, Open };
 
 struct Config {
-    bool setLife=false;                 // H3: the game can write a case's condition
+    bool setLife=true;                  // H3: condition can be written in place; the holder's game remains its source
     // Metres and milliseconds.
     double reserveRange=4, releaseRange=5, moveRange=1, matchRange=0.5, createRange=400, vanishRange=15, nearRange=15,
            dropRange=40, awayRange=3, stagedMove=0.5, still=0.05, lifeDelta=0.01,
@@ -131,7 +132,7 @@ private:
         Case c; uint64_t slot=0, leaseSeen=0, opTag=0, reserveTag=0, createdAt=0, movedAt=0, retryAt=0, lifeAt=0, reservedAt=0;
         bool reserved=false;
     };
-    struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; };
+    struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; };
     struct Pending { Op op=Op::Take; std::string id; uint64_t slot=0; std::vector<uint64_t> held; };
     Config cfg_;
     std::map<uint64_t,Local> locals_; std::map<std::string,Entry> cases_; std::vector<Expect> expects_;

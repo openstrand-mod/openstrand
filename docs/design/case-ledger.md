@@ -1,9 +1,11 @@
 # One real object per case: the case ledger
 
-Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: the server ledger (phase 1,
-`world/cases.h`, `/coop/cases`) and the mod core (phase 2, `mod/caseledger.*`) are built and tested without a game;
-the mod core is wired into the runtime behind `case_ledger` (off by default; fake-world test `mod/test_cases_group.py`, no
-two-game live run yet). Game side: [research/cargo-identity-re.md](../../research/cargo-identity-re.md), with live
+Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: In development
+(2026-12-02). The server ledger (phase 1, `world/cases.h`, `/coop/cases`) and the mod core (phase 2, `mod/caseledger.*`)
+are built and tested without a game. The mod core is wired into the runtime behind `case_ledger` (off by default;
+fake-world test `mod/test_cases_group.py`). Condition writes and initial amount writes are implemented, with core
+and fake-world test coverage; the complete ledger path still needs a two-game live check.
+Game side: [research/cargo-identity-re.md](../../research/cargo-identity-re.md), with live
 results for H1-H6, H8 and H9 (H7 open). What exists today: [STATUS.md](../../STATUS.md#group-cargo), `mod/cargo.h`, `mod/groupcargo.h`,
 `mod/handover.h`, `mod/vehicleload.h`, `world/handover.h`.
 
@@ -121,12 +123,18 @@ view. Game-free core: `mod/caseledger.h`; the game calls stay in the existing `n
 
 | Ledger says | This game shows | The mod does |
 |---|---|---|
-| `ground` here | nothing | `CreateBaggage(hash, place)`, then amount at `+100` (H8) and life if it can be written (H3) |
+| `ground` here | nothing | `CreateBaggage(hash, place)`, then positive amount at `+100` once its record is matched, and life at `+30/+34` |
 | `ground` here | a record elsewhere | moves it when the difference is over 1 m and nobody holds it |
 | `porter` me | nothing | `CreateAndAddBaggageToPlayer`, else `CreateBaggage` at his feet and `take` again |
 | `porter`/`vehicle` other | a world or carried record | deletes it (the other's cargo is drawn by `carry_visual`, not by records) |
 | `delivered`, `gone`, `lost` | a record | deletes it; for `lost` the game's own lost-cargo mission shows it to the others |
 | (no case) | a new shared-kind record by this porter | `make` (set down: `ground`; picked up from the game: none, it is his own until he sets it down) |
+
+The holder's game supplies condition and amount through one batched `life` request, at most once per five seconds
+per case. SetLife is enabled by default and applies the ledger's condition to ground records at `+30/+34`; it never
+restores the ledger's old condition onto a carried record. Positive amounts are initialised at `+100` once a record
+made by Create or AddToPorter matches the core's expectation. A zero initial amount preserves the item's default.
+Both runtime writes check the manager vtable, the record's full handle and its non-null `+28` in-use pointer.
 
 Mapping a record to its case:
 - **In a run:** the record's 64-bit slot handle (`+18`, unique among records in use, given by the game's allocator).

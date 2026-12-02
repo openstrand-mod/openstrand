@@ -49,11 +49,13 @@ struct Game {
         for(auto& a:o.actions){
             actions.push_back(a);if(!applyActions)continue;
             switch(a.kind){
-            case Action::Create:{auto slot=add(a.hash,7,1,a.at[0],a.at[1],a.at[2]);rec(slot)->amount=a.amount;break;}
-            case Action::AddToPorter:if(!refuseAdd){auto slot=add(a.hash,7,2,100,100,20);rec(slot)->amount=a.amount;}break;
+            case Action::Create:add(a.hash,7,1,a.at[0],a.at[1],a.at[2]);break;
+            case Action::AddToPorter:if(!refuseAdd)add(a.hash,7,2,100,100,20);break;
             case Action::Delete:for(size_t i=0;i<rs.size();++i)if(rs[i].index==a.index){rs.erase(rs.begin()+long(i));break;}break;
             case Action::Move:for(auto& r:rs)if(r.index==a.index)r.position=a.at;break;
             case Action::Veto:vetoed[a.index]=a.on;break;
+            case Action::SetLife:for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot){r.life[0]=a.life[0];r.life[1]=a.life[1];}break;
+            case Action::SetAmount:for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot)r.amount=a.amount;break;
             default:break;}}
         return o;}
     void run(unsigned ms,unsigned step=100){for(unsigned t=0;t<ms;t+=step)tick(step);}
@@ -448,6 +450,49 @@ static void life(){
     r->life[0]=0.6f;CHECK(g.collect(3000).empty());                 // at most every 5 s
     reqs=g.collect(2500);l=find(reqs,Op::Life);CHECK(l&&l->lives[0].life[0]==0.6f);
 }
+static void lifeAuthority(){
+    CHECK(Config{}.setLife);
+    Game a("ann");boot(a);
+    a.core.feed(200,feedOf({cj("c1","porter","ann",0,0,0),cj("c2","porter","ann",0,0,0,Other)}),a.now);
+    a.tick();a.tick();
+    auto s=a.hashed(Crate,2)->slot,t=a.hashed(Other,2)->slot;
+    a.rec(s)->life[0]=0.75f;a.rec(s)->life[1]=0.25f;a.rec(t)->life[0]=0.5f;
+    auto out=a.tick();auto q=find(out,Op::Life);
+    CHECK(q&&q->lives.size()==2&&!has(out,Action::SetLife)); // one batch; the holder's game is the source
+    CHECK(a.rec(s)->life[0]==0.75f&&a.rec(s)->life[1]==0.25f&&a.rec(t)->life[0]==0.5f);
+    a.rec(s)->life[0]=0.625f;CHECK(!find(a.collect(3000),Op::Life));
+    auto reqs=a.collect(2200);q=find(reqs,Op::Life);CHECK(q&&q->lives.size()==1&&q->lives[0].life[0]==0.625f);
+    CHECK(!act(a.actions,Action::SetLife));
+
+    Game b("bob");boot(b);auto bs=ground(b,"c1",8);
+    auto c=json::parse(cj("c1","ground","",8,0,0,Crate,"",2));auto life=json::Value::array();life.push(0.625);life.push(0.25);c.set("life",life);
+    b.core.feed(200,feedOf({c.dump()}),b.now);out=b.tick();auto action=act(out.actions,Action::SetLife);
+    CHECK(action&&action->slot==bs&&action->index==b.rec(bs)->index&&action->life[0]==0.625f&&action->life[1]==0.25f);
+    CHECK(b.rec(bs)->life[0]==0.625f&&b.rec(bs)->life[1]==0.25f&&!find(out,Op::Life));
+    CHECK(!has(b.tick(),Action::SetLife));
+    b.rec(bs)->life[0]=0.25f;out=b.tick(3000);CHECK(!has(out,Action::SetLife));
+    out=b.tick(2100);CHECK(has(out,Action::SetLife)&&b.rec(bs)->life[0]==0.625f);
+    Config off;off.setLife=false;Game disabled("bob",off);boot(disabled);auto ds=ground(disabled,"c1",8);
+    disabled.rec(ds)->life[0]=0.25f;CHECK(!has(disabled.tick(),Action::SetLife));
+}
+static void initialAmounts(){
+    for(bool carried:{false,true}){
+        Game g("me");boot(g);
+        g.core.feed(200,feedOf({cj("c1",carried?"porter":"ground",carried?"me":"",8,0,0,Crate,"",1,0,25)}),g.now);
+        auto out=g.tick();CHECK(!has(out,Action::SetAmount)); // wait for a record, never guess its slot
+        auto r=g.hashed(Crate);CHECK(r&&r->amount==0);auto slot=r->slot;
+        out=g.tick();auto a=act(out.actions,Action::SetAmount);
+        CHECK(a&&a->id=="c1"&&a->slot==slot&&a->index==g.rec(slot)->index&&a->amount==25);
+        CHECK(g.rec(slot)->amount==25&&!find(out,Op::Life)); // default was not reported back before the write
+        g.rec(slot)->amount=12;out=g.tick();CHECK(!has(out,Action::SetAmount)&&g.rec(slot)->amount==12);
+        if(carried){auto q=find(out,Op::Life);CHECK(q&&q->lives[0].amount==12);}
+    }
+    Game zero("me");boot(zero);ground(zero,"c1",8);CHECK(!act(zero.actions,Action::SetAmount));
+    Game full("me");boot(full);full.refuseAdd=true;
+    full.core.feed(200,feedOf({cj("c1","porter","me",8,0,0,Crate,"",1,0,25)}),full.now);full.tick();
+    full.core.addFailed("c1",full.now);full.tick();auto out=full.tick();auto a=act(out.actions,Action::SetAmount);
+    CHECK(a&&a->amount==25&&full.hashed(Crate,1)->amount==25);
+}
 static void giving(){
     Game g("me");boot(g);g.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),g.now);g.tick();g.tick();
     uint64_t s=g.hashed(Crate,2)->slot;
@@ -492,7 +537,7 @@ static void amounts(){
     CHECK(!find(groundCase.collect(6000),Op::Life)); // only the holder reports amount
 }
 int main(){
-    answers();bodies();amounts();
+    answers();bodies();amounts();initialAmounts();lifeAuthority();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();
     if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}

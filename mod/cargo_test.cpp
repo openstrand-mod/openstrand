@@ -18,8 +18,11 @@ int main(){
         put(manager,vt);for(unsigned i:{10u,600u,7000u}){uint64_t r=manager+0x20+0x240ull*i;put(r+0x28,0x1234);put(r+0xc8,1000+i);}
         put(manager+0x20+0x240ull*10+0xa0,101);
         float amount=137.5f;std::memcpy(mem.data()+(manager-base)+0x20+0x240ull*10+0x100,&amount,4);
+        const uint64_t shared=manager+0x20+0x240ull*10;put(shared+0x20,uint32_t(InWorld)<<8|SharedKind);
+        const float life[2]={0.75f,0.375f};std::memcpy(mem.data()+(shared-base)+0x30,life,8);
         auto quick=readRecords(sm,manager,vt);CHECK(quick.size()==1&&quick[0].index==10);CHECK(quick[0].point==101);
         CHECK(quick[0].amount==137.5f);
+        CHECK(kind(quick[0])==SharedKind&&quick[0].mission==0&&quick[0].life[0]==0.75f&&quick[0].life[1]==0.375f);
         auto full=readRecords(sm,manager,vt,MaxRecords);CHECK(full.size()==3&&full[1].index==600&&full[2].index==7000&&full[2].hash==8000);
         CHECK(scanLimit(full)==7065&&scanLimit(quick)==FirstRecords&&scanLimit({})==FirstRecords);
         CHECK(readRecords(sm,manager,0x78,MaxRecords).empty());   // wrong manager vtable: nothing

@@ -170,8 +170,14 @@ bool Core::claimExpect(uint64_t slot,Local& l,const cargo::Record& r){
         if(loc!=InWorld)continue;
         double d=dist(x.at,r.position);if(d<=cfg_.moveRange&&d<bd){bd=d;best=int(i);}}
     if(best<0)return false;
-    std::string id=expects_[size_t(best)].id;expects_.erase(expects_.begin()+best);
-    map(slot,l,id,true);return true;
+    const auto expected=expects_[size_t(best)];expects_.erase(expects_.begin()+best);
+    map(slot,l,expected.id,true);
+    if(expected.amount>0){
+        Action a;a.kind=Action::SetAmount;a.id=expected.id;a.index=l.index;a.slot=slot;a.amount=expected.amount;
+        out_.actions.push_back(a);
+        // The newly added record's default must not be reported as material consumption in this tick's life batch.
+        l.amount=expected.amount;}
+    return true;
 #endif
 }
 
@@ -240,7 +246,7 @@ void Core::addFailed(const std::string& id,uint64_t now){
     Action a;a.kind=Action::Create;a.atFeet=true;a.id=id;a.hash=en.c.hash;a.item=en.c.item;a.at=porter_;a.area=area_;a.life[0]=en.c.life[0];a.life[1]=en.c.life[1];
     a.amount=en.c.amount;
     out_.actions.push_back(a);
-    expects_.push_back({id,en.c.hash,false,porter_,now});en.createdAt=now;
+    expects_.push_back({id,en.c.hash,false,porter_,now,en.c.amount});en.createdAt=now;
     Request q=base(Op::Put,en);q.where="ground";q.at=porter_;q.area=area_;
     en.opTag=send(q,Pending{});
 }
@@ -327,6 +333,11 @@ void Core::convergeLocal(uint64_t slot,Local& l){
     if(en.opTag)return;
     const Case& c=en.c;
     bool mine=c.where=="porter"&&c.holder==me_;
+#ifdef MUTANT_CASELEDGER_LIFE_HOLDER
+    // Wrong: restoring the ledger's old condition while carried fights damage applied by the holder's game.
+    if(cfg_.setLife&&mine&&l.where==OnPorter){
+        Action a;a.kind=Action::SetLife;a.index=l.index;a.slot=slot;a.id=c.id;a.life[0]=c.life[0];a.life[1]=c.life[1];out_.actions.push_back(a);}
+#endif
     if(c.where=="ground"){
         if(l.where==OnPorter){
             // Picked up: report at once, except while the cargo menu stages items (it puts back what the porter leaves;
@@ -411,13 +422,13 @@ void Core::convergeCases(){
         else if(c.where=="porter"&&c.holder==me_){
             Action a;a.kind=Action::AddToPorter;a.id=id;a.hash=c.hash;a.item=c.item;a.life[0]=c.life[0];a.life[1]=c.life[1];
             a.amount=c.amount;
-            out_.actions.push_back(a);expects_.push_back({id,c.hash,true,{},now_});en.createdAt=now_;}}
+            out_.actions.push_back(a);expects_.push_back({id,c.hash,true,{},now_,c.amount});en.createdAt=now_;}}
     std::sort(creates.begin(),creates.end());
     for(size_t i=0;i<creates.size()&&i<cfg_.makesPerTick;++i){
         Entry& en=cases_[creates[i].second];const Case& c=en.c;
         Action a;a.kind=Action::Create;a.id=c.id;a.hash=c.hash;a.item=c.item;a.at=c.at;a.yaw=c.yaw;a.area=c.area;a.life[0]=c.life[0];a.life[1]=c.life[1];
         a.amount=c.amount;
-        out_.actions.push_back(a);expects_.push_back({c.id,c.hash,false,c.at,now_});en.createdAt=now_;}
+        out_.actions.push_back(a);expects_.push_back({c.id,c.hash,false,c.at,now_,c.amount});en.createdAt=now_;}
 }
 
 void Core::lifeBatch(){

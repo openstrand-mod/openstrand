@@ -12,7 +12,7 @@ namespace mod_runtime {
         std::array<double,3> swapAxes(const std::array<double,3>& a){return {a[0],a[2],a[1]};}
         const char* kindName(mod::caseledger::Action::Kind k){
             using K=mod::caseledger::Action;
-            switch(k){case K::Create:return "create";case K::AddToPorter:return "add";case K::Delete:return "delete";case K::Move:return "move";case K::SetLife:return "setlife";case K::Veto:return "veto";}
+            switch(k){case K::Create:return "create";case K::AddToPorter:return "add";case K::Delete:return "delete";case K::Move:return "move";case K::SetLife:return "setlife";case K::SetAmount:return "setamount";case K::Veto:return "veto";}
             return "?";}
         constexpr uint64_t AddWaitMs=8000;
     }
@@ -33,6 +33,20 @@ namespace mod_runtime {
             caseMake=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
             caseAdd=[this](uint32_t hash){cargoGive(hash);};
             caseRemove=[this](uint32_t index){cargoDelete(index);};
+            caseWrite=[this](uint32_t index,uint64_t slot,unsigned offset,const float* values){
+                if(index>=mod::cargo::MaxRecords||(offset!=0x30&&offset!=0x100)||!std::isfinite(values[0])||
+                   (offset==0x30&&!std::isfinite(values[1]))||(offset==0x100&&(values[0]<=0||values[0]>1e6f)))return false;
+                uint64_t manager=0,vtable=0;
+                if(!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable)return false;
+                uint64_t handle=0,item=0;
+                if(!mod::cargo::readRecordField(*sampler,manager,index,0x18,&handle,8)||!mod::cargo::readRecordField(*sampler,manager,index,0x28,&item,8)||handle!=slot||!item)return false;
+#ifdef _WIN32
+                std::memcpy(reinterpret_cast<void*>(manager+0x20+uint64_t(0x240)*index+offset),values,offset==0x30?8:4);
+                return true;
+#else
+                return false;
+#endif
+            };
             caseVeto=[this](uint32_t index,uint64_t slot,bool on){
                 // The game's candidate scans (E, grab, the cargo menu) skip a record with +204 bit 31 (research H4b, live
                 // 2026-12-02). Written in place on the game thread, only to the record that still has this handle.
@@ -56,6 +70,11 @@ namespace mod_runtime {
                 mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=swapAxes(cache.local.position);r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;fakeLedger.push_back(r);};
             caseRemove=[this](uint32_t index){for(auto it=fakeLedger.begin();it!=fakeLedger.end();++it)if(it->index==index){fakeLedger.erase(it);break;}};
             caseVeto=[this](uint32_t index,uint64_t slot,bool on){for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot){r.flags=on?(r.flags|0x80000000u):(r.flags&0x7fffffffu);return true;}return false;};
+            caseWrite=[this](uint32_t index,uint64_t slot,unsigned offset,const float* values){
+                for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot){
+                    if(offset==0x30){r.life[0]=values[0];r.life[1]=values[1];return true;}
+                    if(offset==0x100){r.amount=values[0];return true;}}
+                return false;};
 #endif
             auto at=serverAt();if(!at)return;
             const std::string target=at->base+"/coop/cases",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
@@ -146,6 +165,20 @@ namespace mod_runtime {
                 else if(caseLog("vetomiss",now,5000))note("CASES veto not applied: the record changed\n");
 #endif
                 break;
+            case Action::SetLife:
+#ifndef MOD_MUTANT_CASES_WIRE_NO_LIFE
+                if(caseWrite(a.index,a.slot,0x30,a.life)){++caseCount.setlife;
+                    if(caseLog("setlife"+std::to_string(a.slot),now,5000)){o<<"CASES setlife "<<a.id<<" record "<<a.index<<" life "<<a.life[0]<<","<<a.life[1]<<"\n";note(o.str().c_str());}}
+                else if(caseLog("lifemiss",now,5000))note("CASES setlife not applied: the record changed or condition is invalid\n");
+#endif
+                break;
+            case Action::SetAmount:
+#ifndef MOD_MUTANT_CASES_WIRE_NO_AMOUNT
+                if(caseWrite(a.index,a.slot,0x100,&a.amount)){++caseCount.setamount;
+                    o<<"CASES setamount "<<a.id<<" record "<<a.index<<" amount "<<a.amount<<"\n";note(o.str().c_str());}
+                else if(caseLog("amountmiss",now,5000))note("CASES setamount not applied: the record changed or amount is invalid\n");
+#endif
+                break;
             default:
                 ++caseCount.unapplied;
                 if(caseLog(std::string("unapplied")+kindName(a.kind),now,5000))note((std::string("CASES ")+kindName(a.kind)+" not applied (unverified)\n").c_str());
@@ -177,6 +210,13 @@ namespace mod_runtime {
                 const double d=std::hypot(r.position[0]-here[0],r.position[1]-here[1],r.position[2]-here[2]);if(d<bd){bd=d;best=&r;}}
             if(!best)return 0;
             best->state=uint32_t(verb=="pick"?mod::cargo::OnPorter:mod::cargo::InWorld)<<8|mod::cargo::SharedKind;best->position=here;return 1;}
+        if(verb=="life"||verb=="amount"){
+            uint32_t hash=0;float a=0,b=0;in>>hash>>a;if(verb=="life")in>>b;
+            if(in.fail()||!std::isfinite(a)||!std::isfinite(b))return 0;
+            for(auto& r:fakeLedger)if(r.hash==hash){
+                if(verb=="life"){r.life[0]=a;r.life[1]=b;}else r.amount=a;
+                return 1;}
+            return 0;}
         if(verb=="reload"){for(auto& r:fakeLedger)r.slot=fakeLedgerSlot+=0x10;return 1;}
         if(verb=="clear"){fakeLedger.clear();return 1;}
         return 0;

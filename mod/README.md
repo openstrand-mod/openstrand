@@ -50,7 +50,8 @@ tools. For contributors. The repository contains no game files. What the mod doe
 the game-free core that replaces `groupcargo`'s `Plan` for ledger play. Each tick it takes the cargo records, the porter's
 place and area, whether the cargo menu is open, the account and the server's answers, and returns the requests to send
 (make, reserve, release, take, put, give, deliver, lose, gone, life, hello) and the game actions to carry out (create on
-the ground, add to the porter, delete a record, move, set life, veto a pick-up). It keeps the map of record slot handle to
+the ground, add to the porter, delete a record, move, set life, initialise amount, veto a pick-up). It keeps the map of
+record slot handle to
 case id, reserves a case when the porter is within 4 m, reports a pick-up at once (or when the cargo menu closes with the
 case still carried; the 0.5 m walk only when the menu state is unknown), removes the loser's copy on a 409 and says who has
 the case, never reports back what it made itself, and sends `hello` after the start and after a load with nothing else
@@ -61,10 +62,19 @@ It is wired into the runtime behind `case_ledger` (off by default; on, `group_ca
 (answers handed back as tag, status and body); `mod_runtime_cases.cpp` (`tickCaseLedger`) reads the records every 250 ms,
 swaps the axes (the core and the server use the wire's, the game's records z up), carries out the actions with the existing
 cargo calls (create, add to the porter, delete), and logs `CASES ...` lines. Veto sets the record's `+0x204` bit 31 (only the record
-that still has the case's handle); Move and SetLife are logged as `not applied (unverified)`. The porter's account is learned from the server's answers (a make's
+that still has the case's handle). SetLife writes the case and contents condition at `+0x30/+0x34`; it is enabled by
+default in the core. The holder's game supplies condition through the batched `life` operation; the ledger's condition
+is applied to ground copies, never repeatedly restored onto the holder's carried record. When a created or added record
+is matched to its case, SetAmount writes a positive initial amount at `+0x100` once; 0 keeps the item's default.
+These writes check the manager's vtable, record handle and in-use pointer on the game thread. Move remains logged as
+`not applied (unverified)`. Status JSON `group_cases.setlife` and `setamount` count successful writes.
+The porter's account is learned from the server's answers (a make's
 owner, a take's holder, a reserve's lease, a hello's kept case). `test_cases_group.py` (`make -C mod pytest-cases_group`) runs
 two fake games on a real server; its mutants are `build/fake-cases-no-delete.so` (`MOD_MUTANT_CASES_WIRE_NO_DELETE`) and
-`build/fake-cases-no-veto.so` (`MOD_MUTANT_CASES_WIRE_NO_VETO`).
+`build/fake-cases-no-veto.so` (`MOD_MUTANT_CASES_WIRE_NO_VETO`), plus `build/fake-cases-no-life.so`
+(`MOD_MUTANT_CASES_WIRE_NO_LIFE`) and `build/fake-cases-no-amount.so` (`MOD_MUTANT_CASES_WIRE_NO_AMOUNT`).
+The condition property damages Ann's carried case and checks Bob's copy after she sets it down; the amount property
+checks a material amount of 25 through creation on the ground and addition to a porter's load.
 
 ## Build and test
 
