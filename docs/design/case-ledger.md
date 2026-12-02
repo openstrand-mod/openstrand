@@ -3,6 +3,7 @@
 Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: In development
 (2026-12-02). The server ledger, mod core and runtime are built, including vehicle, cart, shelf and private-room
 classification. Storage moves and reconciliation have game-free checks; live storage behavior is unknown.
+Live: shared cases and story units across two games (2026-12-02, research table); storage and voidout not yet.
 Live evidence for the shared-case path is in [Verification](../VERIFICATION.md).
 Game side: [research/cargo-identity-re.md](../../research/cargo-identity-re.md), with live
 results for H1-H6, H8 and H9 (H7 open). What exists today: [STATUS.md](../../STATUS.md#group-cargo), `mod/cargo.h`, `mod/groupcargo.h`,
