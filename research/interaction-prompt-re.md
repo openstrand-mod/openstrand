@@ -1088,3 +1088,16 @@ prompt row off
 Game-free tests cover these ownership/capacity transitions, independent indexed text, partial-adder rollback,
 keyboard tag/table selection, missing textures and the one-time inventory, with mutants. They do not establish
 the loaded H asset or visual layout in the game.
+
+## Live results, sixth run: two rows and the keyboard keycaps (2026-12-03)
+
+`prompt row 9 0xf3; prompt row add 9 0xf3; prompt row text 0 "Hand Over Cargo"; prompt row text 1 "Alex · 3 cases"; prompt row key 0x48`
+(Capital Knot distribution centre, keyboard):
+- **Two rows draw**, in the game's style, over the native `F Activate Terminal`: the widget stacks upward, so the details
+  row (logical 1) is above the action row ("Alex · 3 cases" / "Hand Over Cargo" / "Activate Terminal"). Reads as a
+  heading over its action.
+- **Loaded keyboard keycaps** (tag 2, logged once): EKeyCode 0x1 0x5 0x11 0x13-0x17 0x33 0x35 0x37 0x55 0x5b-0x5f and
+  the letters A C D E F G I K Q R S T V W Y Z. **H (0x6b) is not loaded**, nor B J L M N O P U X: the game loads the
+  keycaps of keys its own bindings use. `prompt row key 0x48` stays refused; both rows keep the function's pictogram.
+- So an H keycap needs either the texture requested and owned by the mod (open: its ownership and teardown), or a
+  hand-over key among the loaded letters.
