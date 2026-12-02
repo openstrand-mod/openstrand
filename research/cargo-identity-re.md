@@ -483,7 +483,9 @@ record in process memory.
 
 | Story units | **Passed** (`storyledger` smoke, order 10 in Episode 1, two games, runs sl2-sl5). One holder of the four units, the other game's copies removed; one set down (the game picks unit 3), taken by the other porter; three handed in by the first, arrived copies at the second's terminal; the second hands in the last and completes the order, the first gets its arrived copy and completes too; no refusals. The first runs found that the last hand-in completes the order before its row reads delivered (fixed: an order seen completed delivers the units still on that porter). Episode 1 logs no map area: the ledger area is 0 there; completing order 10 loads area 100. |
 
-Not run yet: voidout, H7a/H7c (vehicles, carts, terminal shelves). The game's own autosave on returning
+| Voidout | **Passed** (`capture --cargo`, real BT capture in group play, 2026-12-02). The carried crate (ledger porter s0) dropped at the catch place (about 30 m from where it was picked up) as location 1, carrier 0, `+0x84` 0x1fffff, condition 900 -> 761, the same handle and index. Unlike a death (H6) it was **not** given back: still on the ground 180 s after the respawn. The ledger said `ground` at that place with that condition; the other game deleted its old copy and made one there; one case, one copy per game, no duplicates. Found: a case on the ground wears in timefall in each game but only its holder may report condition, so each game kept restoring the ledger's value (fixed by the ground-wear rule: on the ground condition only goes down). |
+
+Not run yet: H7a/H7c (vehicles, carts, terminal shelves). The game's own autosave on returning
 to the title screen made the load restore the newer state; a check that needs an older state must load that save by
 name.
 
