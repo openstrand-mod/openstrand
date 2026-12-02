@@ -171,6 +171,121 @@ component list is resource data); the live check below settles it.
 Confidence: high for the 1-to-2 function and the capacity gate; low for any record-level veto (none found);
 unknown for the exact interaction component of a cargo entity.
 
+## H4b: Vetoing one case's pick-up (static)
+
+**Verdict: H4's component veto does not apply to cargo.** A `DSBaggage2Entity` has **no `UseLocationComponent` and no
+`PickUpComponent`**. The game selects nearby cases with record-level cargo scans, not with a component on the case.
+The cheapest switch that removes one record from those scans is **bit 31 (`0x80000000`) of `DSBaggage2+0x204`**, the
+manager's own "scheduled for removal" bit, which every candidate scan tests with a signed compare. It is not a lease
+bit: the same bit drives delayed deletion, so a live check must prove the case is not freed.
+
+### V1: components, and where the pick-up starts
+
+Prior live read (build 13300582, 2026-11-03; three sampled `DSBaggage2Entity`, identical sets; count at `entity+0x90`,
+array at `entity+0x98`, the layout `kit/comps.py` reads):
+
+| # | Component | Type RVA |
+|---|---|---|
+| 1 | `DSInteractionComponent` | `0x4bab6b0` |
+| 2 | `DSAntiGravityComponent` | `0x4c46490` |
+| 3 | `StencilBufferComponent` | `0x4b3ac20` |
+| 4 | `SoundComponent` | `0x4afdac0` |
+| 5 | `ArtPartsData` | `0x4adfe00` |
+| 6 | `ExternalAnimationComponent` | `0x4b39570` |
+| 7 | `SkinnedModel` | `0x4b132c0` |
+| 8 | `PhysicsMover` | `0x4b19710` |
+
+None of these is `UseLocationComponent` (`0x4afe350`, vtable `0x3d041c0`) or `PickUpComponentBase` /
+`PickUpComponent` (`0x4ed3850` / `0x4ede670`). `DSInteractionComponent` is environment interaction: its resource
+`DSInteractionComponentResource` (`0x4bab5f0`) has `Targets: EnvironmentInteractionTargets +0x20`, and it has no
+`MsgGetUsability`, `MsgGetUseLocations` or `MsgUse` handler (its RTTI handler list is empty; vtable `0x3d5f238`
+slots 8/9 are `stub_ret`). The class H4 saw the prompt on has those handlers (`MsgGetUsability` `0x2353110`,
+`MsgGetUseLocations` `0x2353370`, `MsgUse` `0x2359b40`), but it is not on a cargo entity. The component list is
+resource data, so this was settled by the live component dump, not by reading the exe.
+
+The pick-up is record-level:
+
+| Step | Function | What it does |
+|---|---|---|
+| Candidate scan (position/radius/filter) | `2ca8850` | appends records from manager list `+0x44d630` (count `+0x44d620`), list `+0x44de80` (count `+0x44de70`) and an aux list `+0x45d348` (count `+0x45d340`), by location, `+0x204`/`+0x208` bits and a filter mask |
+| Candidate scan (collision trigger) | `2c55280` | appends records whose contact-trigger set contains the trigger entity (`param_3+0x30`) |
+| Gatherer used by UI/gameplay | `283c9b0` | calls `2ca8850` at `0x283cb9a` and `2c55280` at `0x283cbea`, returns a list of records near a position/trigger |
+| Script exports of the same scans | `2cd15d0 -> 2cd7ae0` (`GetBaggagesInRange`), `2cd15c0 -> 2cd7970` (`GetBaggagesInCollisionTrigger`), `2cd15e0 -> 2cd7c80` (`GetBaggagesInTerminalArea`) | the script/node-graph route to the candidate list |
+| Move to carried | `2c7dbd0(carrier, slot type, record, ...)` -> `2c2b530` | sets `+0x80`/`+0x84`/`+0x90` and `+0x21 = 2` |
+| Player-side landing | `DSPlayerAKukanInventoryComponent::OnMsgEntityUpdate` impl `272a070` (handler `0x27596f0`) | runs the fit test `2cd21d0` (lock wrapper around `2cd22c0`) per slot, then calls `2c7dbd0` at `0x272a4e8` |
+
+`283c9b0`'s callers are the UI/menu state machine `3157e00` (calls at `0x31587af`, `0x3158b8c`), `31412f0`, the UI
+helper `329c8b0` and `33d0b20`, and the gameplay update `284b3d0`. The E-key press itself could not be pinned to a
+code function: the prompt is registered through script/symbol exports (`DSPlayerSystem_sExportedRegisterActionIconInfo`
+`0x26e6fb0`) and the cargo exports are exposed to node graphs, so the input dispatch is likely scripted. What is
+provable is that the candidate test is the record scan above, not a component on the case.
+
+### V2: candidate switches
+
+| Candidate | What to write / call | Read on the candidate path (decisive) | Reverted by the game? | Side effects |
+|---|---|---|---|---|
+| **Record `+0x204` bit 31** | `*(u32*)(rec+0x204) |= 0x80000000` (manager `image+0x7bf4968`, record `manager+0x20+index*0x240`) | `2ca8850` at `0x2ca89e8`, `0x2ca8b38`, `0x2ca8c8d`: `mov r8d,[rec+0x204]; test r8d,r8d; js skip`; `2c55280` at `0x2c5537b`, `0x2c5548c`, `0x2c555b7`: `cmp [rec+0x204],0; jl skip` | Not by any per-frame pass. The game uses it itself: `2c2f5d0`/`2c5f6a0` set it and enqueue a delayed delete (`manager+0x46dc70` -> `2c888c0` -> `2ca00d0`); area/stream `2c96390` (inside `2cb7f10`) frees a non-mission tombstone via `2ca4710` at `0x2c97274`, and only clears it for mission cargo (`+0xb0 != 0`) at `0x2c97181`. Saved: writer `2ca7140` packs it as save flag `0x10000`, reader `2c993f0` restores it with `(packed & 0xffff0000) << 0xf`. | `2c5f6a0` early-returns on a record already negative, so a later legitimate removal can be skipped; the area/stream pass may free the case on area change/load. Does **not** block a direct `2c7dbd0` add by index. |
+| **Record `+0x21 = 9`** | write `rec+0x21 = 9` | both scans accept locations 1..8 and >10 only (`0x2ca89db..`, `0x2c55376..`); 9 and 10 are skipped | area/stream also skips 9 (`(loc-1)<8 or 10<loc`), so it does not free it there | location 9 is undocumented; the cargo entity update only treats 2 as carried, so the record is in limbo; saved; cleanup/UI behaviour unknown. |
+| **Entity sleep** | `Entity_ExportedSetSleeping` `0x2361e20` (entity `+0x88` bit 8, calls vfunc `+0xa0`/`+0xa8`) | the scans above never read entity state; they iterate records | no | stops entity update/physics; does not remove the record from the scans, so it is not a veto for this path (and may violate "physical"). |
+| **Entity invisible** | `Entity_ExportedSetVisible` `0x2361e90 -> 0x235f640` (entity `+0x88` bit 1) | same: record scans ignore it | no | hides the case, which violates "stays visible". |
+| **Component remove / used flag `+0xb0`** | `Entity_ExportedRemove` `0x23618c0` on a use-location component; or write `+0xb0 = 1` | `MsgUse` `0x2359b40` sets `+0xb0 = 1`; `MsgGetUsability` `0x2353110` reads it only when resource `+0x21` (`DisableAfterUse`) is set | - | **not applicable:** the cargo entity has no such component, so there is nothing to remove or set. |
+| **Record `+0x208` bit 2 (`0x4`)** | `|= 4` | `2ca8850` tests it only under filter bit `param_5>>9` (`0x2ca8cxx`); add-to-carrier `2c2b530` clears it (`+0x208 &= 0xffffeff9`) | bits are reset/rewritten by the add path | not a general veto; part of the carry state packing. |
+| **Record `+0x204` bit 6 (`0x40`)** | `|= 0x40` | mandatory clear only in `2ca8850`'s second list (`0x2ca8b4b shr eax,0x6`); only an optional filter in the first list | no | not a general veto: a record that is also in the first list still passes the scan. |
+| **Entity remove** | `Entity_ExportedRemove 0x23618c0` | - | - | destroys the case; violates "stays visible and physical". |
+
+Decisive evidence for bit 31:
+
+- The three-scan skip is unconditional: `2ca8850` skips a record with the sign bit set in each of its three loops,
+  and `2c55280` does the same in its three trigger/aux loops, before any filter-mask test.
+- The bit is the game's own "scheduled for removal" marker: `2c2f5d0`/`2c5f6a0` set it and append a 0x20-byte entry
+  to `manager+0x46dc70`; `2c888c0` drains that queue and calls `2ca00d0` (delete) after the entry's timer.
+- The same bit is serialized (writer `2ca7140`, reader `2c993f0`), so it survives save/load, but the load/area pass
+  treats a set bit with mission id 0 as removable (`0x2c97274` -> `2ca4710`). A lease veto therefore has to be
+  re-applied after a load or an area change if the case must survive.
+- `2c2b530` (the add) and the fit test do not read bit 31, so bit 31 removes the case from the *candidate list* but
+  does not stop a direct add by index.
+
+### V3: the cargo menu's take path
+
+The menu data source (`DSUIDeviceBaggageMenuDataSource`, vtable `0x3e742b8`) does not scan the world itself: its
+`vfunc_5` (`0x3136d50`) refreshes lists and its optimize path `2d1a780 -> 2d1bde0` rearranges the player's carrier
+with `2ca1a70` / `2c7db10` / `2c7dbd0`. The menu's "within reach" list is built by the UI helper `313b1a0`, which
+calls the same gatherer `283c9b0` (record scan); `3157e00` calls it at `0x31587af` and `0x3158b8c`, `31412f0` also
+calls it. The menu's take therefore uses the same record-level candidate test; a record the scan skips is not
+offered. The live 2026-11-07 observation that opening the menu makes a ground case read like carried cargo
+(`0x207`) is consistent with the menu staging candidates in the carrier. The exact "take" handler is scripted (the
+menu calls exports by symbol), so the menu half of the live check matters.
+
+### V4: one live check per candidate, in order
+
+1. **Record `+0x204` bit 31 (most likely).** Find a ground case by index (`rec+0x21 == 1`), record `rec+0x18`. OR
+   `0x80000000` into `rec+0x204` on the game thread. Try **E**, a right/left **grab** (hold the mouse button) and the
+   **cargo menu** (I): the case must not be offered by any of the three while another case still is, `rec+0x21` must
+   stay 1 and the entity must still be drawn and collidable. Then clear the bit (`&= 0x7fffffff`) and repeat: all
+   three must work again. Finally autosave, change area and reload, and re-read `rec+0x21` and the case's entity; if
+   the record was freed (location 0) the bit is not a safe veto and this candidate is rejected.
+2. **Record `+0x21 = 9`.** Write 9, repeat the same three inputs. The case must not be offered, the entity must stay
+   visible, and `rec+0x204` bit 31 must stay clear. Then write 1 back. If cleanup, save/load or the entity update
+   frees/hides it, reject.
+3. **Entity sleep.** Call `Entity_ExportedSetSleeping(entity, 1, 0)` (`0x2361e20`) and repeat the three inputs. If the
+   case is still offered, the candidate test is record-level as this section says and sleep is not a veto; also read
+   whether it still renders and collides.
+4. **Entity invisible.** Call `Entity_ExportedSetVisible(entity, 0)` (`0x2361e90`), repeat. If the case is not
+   offered, visibility gates the scripted prompt; but a hidden case violates the requirement, so this is only a
+   diagnostic.
+5. **Record `+0x208` bit 2.** OR `0x4`, repeat E/grab/menu. Expected: still offered (only a filter bit), which
+   disproves it.
+6. **Record `+0x204` bit 6.** OR `0x40`, repeat. Expected: still offered from the first list, which disproves it.
+
+Before any of these, one read-only check: dump the target entity's components (count `entity+0x90`, array
+`entity+0x98`) and confirm no `UseLocationComponent`/`PickUpComponent`; that settles the component veto without
+input.
+
+Confidence: high that a cargo entity has no use-location or pick-up component and that the candidate scans are
+record-level and skip `+0x204` bit 31; medium that the E/menu path uses these scans (the input dispatch is
+scripted); medium-low that bit 31 is safe as a veto until the free-on-area-change check passes; low for every
+entity-side candidate.
+
 ## H5: DeleteBaggage on a carried record
 
 **Verdict: confirmed. The queue path takes the record off the carrier's slot and stack before scheduling deletion.
