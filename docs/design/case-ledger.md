@@ -1,0 +1,209 @@
+# One real object per case: the case ledger
+
+Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: design, nothing
+built. Static research for the game side: [research/cargo-identity-re.md](../../research/cargo-identity-re.md) (in
+progress). What exists today: [STATUS.md](../../STATUS.md#group-cargo), `mod/cargo.h`, `mod/groupcargo.h`,
+`mod/handover.h`, `mod/vehicleload.h`, `world/handover.h`.
+
+- [The problem](#the-problem)
+- [The rule](#the-rule)
+- [A case on the server](#a-case-on-the-server)
+- [Where a case is, and who may move it](#where-a-case-is-and-who-may-move-it)
+- [Holding is a lock](#holding-is-a-lock)
+- [Each game converges to the ledger](#each-game-converges-to-the-ledger)
+- [Absence, death, voidout and reload](#absence-death-voidout-and-reload)
+- [Which cases the ledger keeps](#which-cases-the-ledger-keeps)
+- [The API (`/coop/cases`)](#the-api-coopcases)
+- [What becomes of today's features](#what-becomes-of-todays-features)
+- [Scale](#scale)
+- [Build order and tests](#build-order-and-tests)
+- [Questions for the game](#questions-for-the-game)
+
+## The problem
+
+Every game keeps its own copy of a shared case, and the mod patches the copies so they agree. Each feature has its own
+store and its own rules: crates set down (`/coop/cargo`, first take wins), hand-overs (`/coop/handover`, a six-state
+offer), vehicle loads (a hand-over with a destination), lockers and lost cargo (the game's missions). Ways a case is
+duplicated or lost today:
+
+| Path | What goes wrong |
+|---|---|
+| Two porters pick up the same crate | The game lets both. The pick-up is reported only after a 0.5 m walk, the server's first take wins, and the second porter keeps his copy. |
+| A hand-over that fails half way | The giver's case is deleted, the taker's game cannot add it (full load), and it is made at his feet only if the 8 s wait is reached while he is still in the game. |
+| A porter leaves the game carrying a shared case | Nobody else can have it, and nobody is told. |
+| Reload | A case made by `CreateBaggage` has no id (`+84` = `0x1fffff`); after a load the mod no longer knows which local record was which shared case. |
+| Condition | A case made again in another game starts undamaged. |
+| Split deliveries | The other porter's carried copy of a handed-in unit: unknown (TASKS.md). |
+
+## The rule
+
+**The server's ledger is the only truth about a shared case. Each game shows the ledger, and asks the ledger before it
+changes anything.** No game decides on its own that a case moved between players.
+
+Two consequences:
+- Every movement between players is one ledger operation that names the case, the old holder and the new one. The
+  ledger refuses an operation whose old holder is wrong. That makes duplication impossible on the server, whatever the
+  games do.
+- A game that is wrong (it shows a case on its porter's back that the ledger gives to someone else) is corrected by its
+  own mod: the case is removed and the player is told why. Correcting a game is the convergence loop
+  ([Each game converges](#each-game-converges-to-the-ledger)), not special code per feature.
+
+## A case on the server
+
+| Field | Meaning |
+|---|---|
+| `id` | `c` + base-36 counter, never reused in a world |
+| `hash`, `item` | The item hash (record `+c8`) and the item's own hash (`+34` of its list item; differs for order cargo) |
+| `life` | The two condition values (record `+30`, `+34`), as last reported by its holder |
+| `owner` | The account the case belongs to: whoever brought it into the ledger, or the account it was given to |
+| `where` | `ground`, `porter`, `vehicle`, `cart`, `locker`, `delivered`, `lost`, `gone` |
+| `holder` | For `porter`: the account carrying it. For `vehicle`/`cart`: the carrier's owner. Else empty. |
+| `carrier` | For `vehicle`/`cart`: the server's vehicle id (`y...`) or the cart's owner-local id. For `locker`: the facility. |
+| `x y z yaw area` | Its place for `ground` and `lost`; the holder's last known place otherwise |
+| `mission` | The order it belongs to in its owner's game (0 = none); see [Which cases](#which-cases-the-ledger-keeps) |
+| `lease`, `until` | A reservation: the account that may take it next, and until when (server seconds) |
+| `made`, `changed`, `stamp` | Times and the version stamp for the read feed |
+
+Policy: the server's rule `cargo` (as today). Caps: 200 live cases a player brings in (as crates today), 20000 a world;
+`gone` and `delivered` cases are kept 10 minutes for the feed, then pruned. Saved in `world.json` (`cases`).
+
+## Where a case is, and who may move it
+
+One operation per movement. `me` is the calling account. Every operation carries `from`: the state the caller believes
+the case is in (`where` and `holder`). A wrong `from` is refused with `409` and the case's real state, so the caller
+converges.
+
+| Operation | From | To | Who may call |
+|---|---|---|---|
+| `make` | (new) | `ground`, `porter` | anyone; idempotent on the caller's `ref` |
+| `reserve` | `ground`, `vehicle`, `cart` | same, `lease` = me for 10 s | anyone near it (10 m, same area) |
+| `take` | `ground` (free or leased to me), `vehicle`/`cart` of mine | `porter` me | the reserver, else anyone if free |
+| `put` | `porter` me | `ground`, `vehicle`/`cart` of mine | the holder |
+| `give` | `porter` me | `porter` other, `vehicle`/`cart` of other | the holder; the other within 10 m (15 m for a vehicle), same area |
+| `store` | `porter` me | `locker` | the holder (phase 4) |
+| `deliver` | `porter` me | `delivered` | the holder; credits per [What becomes of](#what-becomes-of-todays-features) |
+| `lose` | `porter` me | `lost` at a place | the holder's game (death, voidout, the game's own lost cargo) |
+| `gone` | `porter` me, `ground` | `gone` | the holder; for `ground`, the game that saw it destroyed near its porter (timefall, a river), reported by two games or by the case's owner |
+| `life` | `porter` me | same, new `life` | the holder (batched, at most every 5 s a case) |
+
+`give` has no offer state. The giver's game sends `give` only after the taker's game said it wants the case (a relay
+signal, as the H prompt does today). The taker's game then has the case in the ledger and must make it; if it cannot
+(full load) it sends `put` to `ground` at its porter's feet. The case is always somewhere in the ledger, and no state
+waits for a second message to stop a case being lost.
+
+## Holding is a lock
+
+A case on a porter's back is his alone: only his `put`, `give`, `store`, `deliver`, `lose` or `gone` moves it. The race
+left is between two porters taking the same case from the ground or from a vehicle bed.
+
+1. **Reserve on approach.** When the porter comes within 4 m of a shared case on the ground, his mod sends `reserve`.
+   The first reserver gets a 10 s lease, renewed while he stays within 4 m. The others' mods see the lease in the
+   feed.
+2. **Veto.** While another porter holds the lease, the mod makes this game's copy not take-able (research H4: the
+   cargo entity's interaction component, or a per-record flag). If no veto is found, the copy stays take-able and step
+   3 decides.
+3. **Take, then the ledger decides.** The mod reports a pick-up at once (the record's location turns 2), not after the
+   0.5 m walk; the cargo menu's staged items (location 2 while the menu is open) are reported when the menu closes
+   with the case still carried. The loser of a take gets `409`, and his mod removes his copy from his back (H5) and
+   tells him who has it. With a veto this happens only when two porters press the button in the same 100 ms.
+
+## Each game converges to the ledger
+
+The mod keeps a map of local records to case ids, and a loop that compares the game with the ledger for every case in
+view. Game-free core: `mod/caseledger.h`; the game calls stay in the existing `nativeCargo*` wrappers (`double.cpp`).
+
+| Ledger says | This game shows | The mod does |
+|---|---|---|
+| `ground` here | nothing | `CreateBaggage(hash, place)`, then life if it can be written (H3) |
+| `ground` here | a record elsewhere | moves it when the difference is over 1 m and nobody holds it |
+| `porter` me | nothing | `CreateAndAddBaggageToPlayer`, else `CreateBaggage` at his feet and `take` again |
+| `porter`/`vehicle` other | a world or carried record | deletes it (the other's cargo is drawn by `carry_visual`, not by records) |
+| `delivered`, `gone`, `lost` | a record | deletes it; for `lost` the game's own lost-cargo mission shows it to the others |
+| (no case) | a new shared-kind record by this porter | `make` (set down: `ground`; picked up from the game: none, it is his own until he sets it down) |
+
+Mapping a record to its case:
+- **In a run:** the record's 64-bit slot handle (`+18`, unique among records in use, given by the game's allocator).
+- **Across a save and a load:** a tag in the record if research finds a field that is saved and that the game does not
+  use for cases it made itself (H1: `+84`/`+f8` read `0x1fffff` on created cases). Without one, the mod matches by item,
+  holder and place (the same `ground` case within 0.5 m; the same item on the porter's back), and `hello` settles what
+  it cannot match.
+
+## Absence, death, voidout and reload
+
+- **`hello` on joining and after every load.** The mod sends what its porter carries (item, condition, its tag if any)
+  and the server answers per case: `keep` (the ledger agrees), `remove` (the ledger gave it to someone else meanwhile),
+  `adopt` (a case the ledger does not know: it is his own). The mod applies the answer before reporting anything else.
+- **A porter who left.** His cases stay `porter` him for `case_absent_seconds` (rule, default 600; 0 = forever). After
+  that each one becomes `ground` at his last known place (the relay's record of his game, `World::noteTravel`), owned by
+  him, and anyone may take it. If he comes back first, `hello` keeps them; if someone took one, `hello` removes it.
+- **Death and voidout.** The game drops or loses the porter's cases. The mod reports each case it saw leave his back as
+  `put` (it lies in the world here) or `lose` (the game made it lost cargo, H6). The others see it where it fell.
+- **The server restarts.** The ledger is in `world.json`; leases are not saved.
+
+## Which cases the ledger keeps
+
+- **Shared kind** (record kind 7, no mission): every case a porter sets down while the rule `cargo` is on. Picked up
+  again, it stays in the ledger as `porter` him.
+- **A shared order's cases** (`share_order_units`, story cases in Shared story): the ledger keeps them with `mission`
+  set, so the split-delivery question is answered by the rule (`deliver` moves the case, the other games remove their
+  copies). The order itself stays in the owner's save; handing one in at a terminal of another player's game is the
+  [native orders](../../STATUS.md#native-orders) research.
+- **Not kept:** equipped gear (kind 0), story cargo outside Shared story (kind 5), the porter's private-room storage.
+
+## The API (`/coop/cases`)
+
+Requires `X-Coop-Token` and the rule `cargo`, like `/coop/cargo`. JSON as the other `/coop` endpoints.
+
+- `POST` `{"op":OP,"id":ID,"from":{"where":W,"holder":A},...}`. Answers `200` `{"format":1,"case":CASE}` with the
+  case after the operation, or `409` `{"format":1,"code":"moved","case":CASE}`, `403` (`cargo` off, too far, not
+  yours), `404` (no such case), `429` (caps). `make` takes `ref` (caller's number, idempotent) and the fields of the
+  case; `give` takes `to` (account) and `dest` (`porter`, `vehicle`, `cart`); `put` takes `where`, the place and, for
+  a vehicle, `carrier`. `life` takes a list (`{"op":"life","cases":[{"id","life":[a,b]}]}`).
+- `POST` `{"op":"hello","held":[{"id"|"tag","hash","life"}]}` -> `{"format":1,"answers":[{"i":N,"do":"keep"|"remove"|"adopt","case":CASE}]}`.
+- `GET` `.../coop/cases?since=V&area=N&x=X&z=Z&r=R` -> `{"format":1,"on","version","full","more","wait_ms","cases":[...],"removed":[...]}`:
+  the cases changed since `V` within `R` metres (default 1500, at most 3000) of the point in that area, plus every case
+  `porter` or `vehicle` of the caller wherever it is. Long-poll as `/coop/cargo` does (`wait_ms` 500 while a lease or
+  give involves the caller, else 3000).
+- `/coop/cargo` and `/coop/handover` keep answering older mods as views onto the ledger until the next minor release
+  after the switch.
+
+## What becomes of today's features
+
+| Feature | Becomes |
+|---|---|
+| Cargo set down (`group_cargo`) | `make` to `ground`; others' pick-ups `reserve` + `take` |
+| Handing over (`group_handover`, H) | the relay offer stays as the request; the move is `give` to `porter` |
+| Loading another player's vehicle (`group_load`) | `give` to `vehicle`/`cart` |
+| Vehicles left for the others (`parked_vehicles`) | the vehicle's load as `vehicle` cases of the vehicle (today: an empty vehicle) |
+| Shared lockers | phase 4: `store` and `take` from `locker`; the game's mission calls remain the transport |
+| Lost cargo | `lose` names the game's mission, so the ledger and the lost-cargo store agree |
+| Delivery credit | `deliver` records who held the case for each stretch (`porter` intervals), the input for credit by contribution |
+
+## Scale
+
+The feed is by area and radius, so a 100-player server sends each game the cases near its porter, plus its own. A
+case changes holder a few times in its life; `life` is the only frequent write and is batched. Caps as in [A case on
+the server](#a-case-on-the-server).
+
+## Build order and tests
+
+1. **Server ledger** (`world/cases.h`, game-free): the case, the operations with `from` checks, leases, absence,
+   `hello`, the feed, `world.json`. Tests: every row of the movement table, every refusal, idempotent `make`, lease
+   expiry and renewal, absence timeout, `hello` answers, feed by area and radius, save and load. Mutants: a `take` that
+   ignores the lease; `from` not checked; a `give` that does not check distance; absence that never ends; `hello`
+   that keeps a case someone else holds; a feed that leaks far cases.
+2. **Mod core** (`mod/caseledger.h`, game-free): the record map, the convergence table, reserve on approach, instant
+   pick-up report with the staged-menu rule, the `409` correction, `hello`. Tests with recorded record snapshots.
+   Mutants: the 0.5 m walk kept; a loser keeps his copy; a mirror announced back; `hello` answer ignored.
+3. **Fake world and socket tests**: two and three fake games on one real server; the duplication paths of [The
+   problem](#the-problem) each as a test.
+4. **Live**: two copies, the warm loop. Checks in [the research document](../../research/cargo-identity-re.md).
+5. **Switch the features** of the table above, one at a time, each behind its existing key.
+
+## Questions for the game
+
+Static research in progress (`research/cargo-identity-re.md`), each with one live check:
+H1 a saved field to tag a case with; H2 whether a record's index is stable; H3 writing a case's condition; H4 vetoing
+one case's pick-up; H5 `DeleteBaggage` on a carried case; H6 death, voidout and lost cargo; H7 reading the holder of
+any case (back, hands, truck bed, cart, terminal, private room); H8 the amount of a material case; H9 whether a case
+made by `CreateBaggage` is saved.
