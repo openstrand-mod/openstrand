@@ -385,6 +385,13 @@ Assert from memory, not the picture alone: `player+0xbc8 == record`, `player+0xb
 `Transfer`, 0x12 `Carry`, 0x28 `SendLike`, 0x23 `UsrLocation`. A screenshot confirms the glyph and text; the memory
 read proves the selector.
 
+Live plan, lab verb: the verb exists as `prompt` in the `puppet.cargo` command family (`mod/promptlab.h`, documented in
+[debug-menu.md](../docs/reference/debug-menu.md)), with the arguments of the sketch above plus `body N` (the N-th drawn other
+player's chest), `at` (unregister and register again), `follow`, `clear all` and a `dump` that also reads the selected record from
+the player-action object (porter, `+0x5460` controller, `+0x54a0` player state, `+0x828`, vtable `0x3d82080`). First run:
+`prompt reg 1 9 0 0 0 body 0 STAMP` with one other player's body drawn, the porter within 4 m facing it, then `prompt dump STAMP`
+facing, then turned away, then `prompt clear all STAMP`. Decisive: the memory assertions above; nothing has run live yet.
+
 ### Step 3 — the component route
 
 Add a second verb, or extend the first:

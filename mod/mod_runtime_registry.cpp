@@ -943,6 +943,31 @@ namespace mod_runtime {
         if(!btProbeBound||!sampler||!btProbe.active())return;
         mod::btprobe::Frame f;f.s=sampler.get();f.base=sampler->base;f.world=btProbeWorld;f.nowMs=mod::nowMs();f.porter=btProbePorter;f.porterKnown=btProbePorterKnown;f.inWorld=btProbeInWorld;
         for(const auto& line:btProbe.frame(f))note((line+"\n").c_str());}
+    // ---- The interaction-prompt lab (promptlab.h) -------------------------------------------------------------------------------
+    // The frame as the verb sees it: the porter entity as the world's identity, the drawn other players' feet in game axes.
+    mod::promptlab::Frame Runtime::promptFrame(bool& ok){
+        mod::promptlab::Frame f;ok=false;if(!sampler)return f;
+        const auto a=anchorNow();f.s=sampler.get();f.base=sampler->base;f.inWorld=inWorldNow()&&a.pose.available;f.world=a.pose.available?a.entity:0;f.porter=a.entity;
+        for(const auto& o:othersShown)if(o.visible)f.bodies.push_back({o.render.state.position[0],o.render.state.position[2],o.render.state.position[1]});   // the core's State axes -> game axes (z up)
+        ok=true;return f;}
+    void Runtime::runPromptLab(const mod::promptlab::Command& c,bool gameContext){
+        namespace pl=mod::promptlab;
+        pl::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();
+#ifdef COOP_RELEASE
+        g.release=true;
+#endif
+        if(const char* why=pl::refusal(g);*why){note((std::string("PROMPT refused: ")+why+"\n").c_str());return;}
+        if(!gameContext||!sampler){note("PROMPT refused: not on the game thread\n");return;}
+        if(!promptLab.bound()){
+            try{promptLab.bind(pl::native(*sampler));}
+            catch(const std::exception& e){note((std::string("PROMPT refused: ")+e.what()+"\n").c_str());return;}}
+        bool ok=false;const auto f=promptFrame(ok);if(!ok){note("PROMPT refused: no game memory reader\n");return;}
+        for(const auto& line:promptLab.run(c,f))note((line+"\n").c_str());}
+    // Every tick on the game thread: the follows, and a changed world drops the records.
+    void Runtime::tickPromptLab(bool gameContext){
+        if(!gameContext||!sampler||!config.puppetProbe||!promptLab.active())return;
+        bool ok=false;const auto f=promptFrame(ok);if(!ok)return;
+        for(const auto& line:promptLab.frame(f))note((line+"\n").c_str());}
     // A member this game stops following: its entity is live (the caller checked), so the pose handlers get their originals back.
     void Runtime::poseRelease(uint64_t key){
         auto it=poseAttached.find(key);if(it==poseAttached.end())return;

@@ -622,6 +622,29 @@ ADDR: `0xADDRESS`, `image+0xRVA`, `porter`, `group G|last member M [actor|entity
 `gazer N` / `hunter N` (the Nth nearest resting or hunting gazer actor), `hit S REG` (a register at slot S's first
 hit in this run; refused before that hit). STEPS: `+0xN`, `-0xN`, `*` (read the pointer there).
 
+## Interaction prompt (prompt)
+
+Lab commands of `puppet.cargo` (`mod/promptlab.h`; route (b) of [research/interaction-prompt-re.md](../../research/interaction-prompt-re.md)):
+records in the game's own action-icon list (`DSPlayerSystem+0x206a0`), which the game's player-action update selects when the
+porter is near and facing one, so the game's own prompt (label, icon, bound key) shows over a body the mod made. Registers
+with `DSPlayerSystem_sExportedRegisterActionIconInfo` (`0x26e6fb0`) and removes with `...UnregisterActionIconInfo`
+(`0x26e75a0`), both after a byte check of the two thunks. Refused without `puppet_probe` and command files, in a release build,
+outside the game, when the byte check fails and for bad numbers. Not in the menu. Every command answers with one line
+starting with `PROMPT`; every line ends with the stamp. The mod keeps at most 16 records and never removes one it did not make.
+
+| Command | What it does |
+|---|---|
+| `prompt reg ID LABEL ARG4 ARG5 FLAG [X Y Z \| body N] [angle DEG]` | Registers record ID (1 to 4294967295). LABEL is the action label id (9 `Transfer`, `0x12` `Carry`, `0x28` `SendLike`, `0x23` `UsrLocation`); ARG4 and ARG5 are unsigned 32-bit numbers whose meaning is unknown; FLAG is 0 or 1. The place is game axes (z up); `body N` is the N-th drawn other player (from 0, in the order of the player list) at chest height (1.2 m above his feet); without a place the record goes to body 0. DEG (1 to 180, default 45) is the cone the porter must face it within. The input block is 0x40 bytes: three f64 place at `+0x00`, zero `+0x18..+0x37`, the angle as an f32 in radians at `+0x38`; the mod keeps it until the record is cleared. The line reads the list back and refuses when the game did not take the id. |
+| `prompt at ID X Y Z \| body N` | Moves a record of the mod's: the game has no move export, so it is unregistered and registered again with the same label, arguments and cone. |
+| `prompt clear ID` / `prompt clear all` | Unregisters one record or all of the mod's own. |
+| `prompt dump` | Logs the game's list (count, then up to 32 records: id, place, cone, label, `+0x4c`, `+0x55`, `+0x58`; the mod's are marked) and, when the player-action object is reached (porter, `+0x5460` controller, `+0x54a0` player state, `+0x828`, each by its vtable), the selected record pointer (`+0xbc8`, with its list index), the label (`+0xbd0`), `+0xbd4` and the selection counter (`+0xbf0`). When the object cannot be reached the line says why and the list is all. |
+| `prompt follow ID N` / `prompt follow off` | Each tick moves record ID to body N's chest when it moved 5 cm, so the prompt follows a walking body. A body that is not drawn leaves the record where it is (logged once). |
+
+The records are dropped when the world changes or the game leaves play: unregistered when the game is still there and still lists
+them, forgotten otherwise (`PROMPT dropped N record(s): ...`). Game-free coverage: `make -C mod promptlab-test` (the parser, the
+block's bytes, a fake player system and nine mutants). Live: the plan in the research record ("Live plan"); no live run has
+happened yet.
+
 ## Not yet implemented
 
 Entries listed in the menu as `(not yet)`, refused on selection (`later(...)` in `mod/debugmenu.cpp`), and what each
