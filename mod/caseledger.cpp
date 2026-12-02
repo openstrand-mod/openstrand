@@ -509,7 +509,18 @@ void Core::convergeLocal(uint64_t slot,Local& l){
         // Moved: the ledger's place wins when nobody holds it.
         if(dist(l.position,c.at)>cfg_.moveRange&&now_-l.stillSince>=cfg_.settleMs&&(!en.movedAt||now_-en.movedAt>=cfg_.moveEveryMs)){
             Action a;a.kind=Action::Move;a.index=l.index;a.slot=slot;a.id=c.id;a.at=c.at;a.yaw=c.yaw;out_.actions.push_back(a);en.movedAt=now_;}
-        if(cfg_.setLife&&(std::fabs(l.life[0]-c.life[0])>cfg_.lifeDelta||std::fabs(l.life[1]-c.life[1])>cfg_.lifeDelta)&&(!en.lifeAt||now_-en.lifeAt>=cfg_.lifeEveryMs)){
+        // On the ground condition only goes down: a lower local value is reported (lifeBatch), a higher one is lowered to
+        // the ledger's; it is never written upward (nobody may report a rise, so the old value would be restored forever).
+        // A copy the game made for the ledger starts at the game's default: its first write may go either way, once.
+        const bool equal=std::fabs(l.life[0]-c.life[0])<=cfg_.lifeDelta&&std::fabs(l.life[1]-c.life[1])<=cfg_.lifeDelta;
+#ifndef MUTANT_CASELEDGER_GROUND_LIFE_UP
+        const bool lifeDiffers=!equal&&(!l.lifeSynced||l.life[0]>c.life[0]+cfg_.lifeDelta||std::fabs(l.life[0]-c.life[0])<=cfg_.lifeDelta);
+#else
+        const bool lifeDiffers=!equal;
+#endif
+        if(equal)l.lifeSynced=true;
+        if(cfg_.setLife&&lifeDiffers&&(!en.lifeAt||now_-en.lifeAt>=cfg_.lifeEveryMs)){
+            l.lifeSynced=true;
             Action a;a.kind=Action::SetLife;a.index=l.index;a.slot=slot;a.id=c.id;a.life[0]=c.life[0];a.life[1]=c.life[1];out_.actions.push_back(a);en.lifeAt=now_;}
         // Reserve on approach, renewed while he stays, released when he leaves.
         bool sameArea=!c.area||c.area==area_;
@@ -604,8 +615,17 @@ void Core::storyUnits(){
 void Core::lifeBatch(){
     Request q;q.op=Op::Life;
     for(auto& [slot,l]:locals_){
-        if(l.dead||l.id.empty()||l.where!=OnPorter)continue;
+        if(l.dead||l.id.empty())continue;
         auto e=cases_.find(l.id);if(e==cases_.end())continue;Entry& en=e->second;
+        if(l.where==InWorld&&en.c.where=="ground"){
+            // A case on the ground that is worn down here: anyone near it may report the lower condition (the first value
+            // only; the maximum is the ledger's). Same range and area as the reserve on approach.
+            if(!cfg_.setLife||!porterKnown_||dist(l.position,porter_)>cfg_.reserveRange||(en.c.area&&en.c.area!=area_))continue;
+            if(!l.lifeSynced||!(l.life[0]<en.c.life[0]-cfg_.lifeDelta))continue;
+            if(en.lifeAt&&now_-en.lifeAt<cfg_.lifeEveryMs)continue;
+            LifeOf lo;lo.id=en.c.id;lo.life[0]=l.life[0];lo.life[1]=en.c.life[1];lo.amount=en.c.amount;q.lives.push_back(lo);
+            en.lifeAt=now_;en.c.life[0]=l.life[0];continue;}
+        if(l.where!=OnPorter)continue;
         if(en.c.where!="porter"||en.c.holder!=me_)continue;
         if(std::fabs(l.life[0]-en.c.life[0])<=cfg_.lifeDelta&&std::fabs(l.life[1]-en.c.life[1])<=cfg_.lifeDelta&&l.amount==en.c.amount)continue;
         if(en.lifeAt&&now_-en.lifeAt<cfg_.lifeEveryMs)continue;
@@ -645,7 +665,7 @@ Output Core::tick(const Tick& in){
             l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;l.fresh=!start;l.stillSince=now_;
             l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
             if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
-            if(loc==OnPorter){l.heldAt=now_;l.carriedAt=r.position;l.stagedPorter=porter_;}
+            if(loc==OnPorter){l.lifeSynced=true;l.heldAt=now_;l.carriedAt=r.position;l.stagedPorter=porter_;}
             auto& ref=locals_.emplace(r.slot,l).first->second;
             claimExpect(r.slot,ref,r);
             continue;}
@@ -655,7 +675,7 @@ Output Core::tick(const Tick& in){
         if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
         if(dist(l.position,r.position)>cfg_.still){l.position=r.position;l.stillSince=now_;}
         if(loc==OnPorter){
-            l.heldAt=now_;
+            l.heldAt=now_;l.lifeSynced=true;
             if(was!=OnPorter){l.carriedAt=r.position;l.stagedPath=0;l.stagedPorter=porter_;l.putDown=false;if(l.id.empty())l.announced=false;}
             else if(porterKnown_){l.stagedPath+=dist(porter_,l.stagedPorter);l.stagedPorter=porter_;}}
         else if(was==OnPorter&&loc==InWorld){l.downAt=now_;l.putDown=true;l.stagedPath=0;}

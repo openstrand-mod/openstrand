@@ -11,6 +11,8 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
   reload   Ann carries four cases of the ledger, her game loads (every slot handle changes): the answer to hello keeps each,
            none is made twice or reported gone, the ledger still has four cases of hers, Bob's game shows none of them
   life     Ann's carried case loses condition; after she sets it down, Bob's copy has the ledger's condition
+  ground_life  a case on the ground only wears: Ann (at it) loses condition on her copy, the ledger and Bob's copy follow it down;
+           a rise in Bob's game is lowered back to the ledger's value (written once) and never reported up
   amount   a material case Ann sets down appears with amount 25 in Bob's game; a new carried record gets its amount too
   move     Bob's copy of a crate lying on the ground is pushed 3 m in his game: the ledger's place wins, his copy is put back
   give     (group_handover too) Ann carries a ledger case; H hands it to Bob 2 m away: Bob carries it, Ann's copy goes, the
@@ -223,6 +225,28 @@ def life(library,world):
             oracle(run(w.games,25,lambda:have(b,CRATE,False) and have(b,CRATE,False)[0]['life']==[0.75,0.5]),
                    ('Bob\'s copy never got the ledger condition',ledger(b.status())))
             oracle(cases(w.server,w.tokens['Ann'])[0]['life']==[0.75,0.5],('the ledger lost condition',cases(w.server,w.tokens['Ann'])))
+            text=w.chains()
+        finally:w.close()
+        oracle('CASES life ' in text['Ann'] and 'CASES setlife ' in text['Bob'],('condition log lines',text))
+
+def ground_life(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            w.set_down(a,CRATE,b)
+            command(a,'life %d 0.5 1'%CRATE)
+            oracle(run(w.games,25,lambda:cases(w.server,w.tokens['Ann'])[0]['life']==[0.5,1] and have(b,CRATE,False) and have(b,CRATE,False)[0]['life']==[0.5,1]),
+                   ('the wear on the ground never reached the ledger and Bob\'s copy',cases(w.server,w.tokens['Ann']),ledger(b.status())))
+            run(w.games,12)
+            oracle(have(a,CRATE,False)[0]['life']==[0.5,1],('the ledger raised Ann\'s worn copy',have(a,CRATE),ledger(a.status())))
+            written=ledger(b.status())['setlife']
+            command(b,'life %d 0.9 1'%CRATE)
+            oracle(run(w.games,25,lambda:have(b,CRATE,False)[0]['life']==[0.5,1]),('Bob\'s higher copy was not lowered',have(b,CRATE),ledger(b.status())))
+            run(w.games,12)
+            now=ledger(b.status())['setlife']
+            oracle(now==written+1,('the lowering was not written exactly once',written,now))
+            oracle(cases(w.server,w.tokens['Ann'])[0]['life']==[0.5,1],('a rise reached the ledger',cases(w.server,w.tokens['Ann'])))
             text=w.chains()
         finally:w.close()
         oracle('CASES life ' in text['Ann'] and 'CASES setlife ' in text['Bob'],('condition log lines',text))
@@ -446,11 +470,12 @@ def storage(library,world,where):
 def vehicle(library,world):storage(library,world,'vehicle')
 def shelf(library,world):storage(library,world,'shelf')
 
-PROPERTIES=dict(vehicle=vehicle,shelf=shelf,shared=shared,race=race,veto=veto,reload=reload,life=life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
+PROPERTIES=dict(vehicle=vehicle,shelf=shelf,shared=shared,race=race,veto=veto,reload=reload,life=life,ground_life=ground_life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
 MUTANTS={'fake-cases-truck-porter.so':('vehicle',),
          'fake-cases-no-delete.so':('shared','race','story_take'),   # the ones that need a Delete action carried out
          'fake-cases-no-veto.so':('veto',),
          'fake-cases-no-life.so':('life',),
+         'fake-cases-ground-life-up.so':('ground_life',),   # the core raises a worn ground copy back to the ledger's condition
          'fake-cases-no-amount.so':('amount',),
          'fake-cases-no-give.so':('give',),     # H on a ledger case sends no give
          'fake-cases-no-lose.so':('lose',),

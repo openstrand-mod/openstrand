@@ -482,10 +482,42 @@ static void lifeAuthority(){
     CHECK(action&&action->slot==bs&&action->index==b.rec(bs)->index&&action->life[0]==0.625f&&action->life[1]==0.25f);
     CHECK(b.rec(bs)->life[0]==0.625f&&b.rec(bs)->life[1]==0.25f&&!find(out,Op::Life));
     CHECK(!has(b.tick(),Action::SetLife));
-    b.rec(bs)->life[0]=0.25f;out=b.tick(3000);CHECK(!has(out,Action::SetLife));
-    out=b.tick(2100);CHECK(has(out,Action::SetLife)&&b.rec(bs)->life[0]==0.625f);
+    // Far from the porter a lower local value is neither written upward nor reported.
+    b.rec(bs)->life[0]=0.25f;auto reqs2=b.collect(8000);
+    CHECK(!find(reqs2,Op::Life)&&b.rec(bs)->life[0]==0.25f);
     Config off;off.setLife=false;Game disabled("bob",off);boot(disabled);auto ds=ground(disabled,"c1",8);
     disabled.rec(ds)->life[0]=0.25f;CHECK(!has(disabled.tick(),Action::SetLife));
+}
+// On the ground condition only goes down: the worn game reports once, the other lowers to it, nothing is written upward.
+static void groundWear(){
+    Game a("ann"),b("bob");boot(a);boot(b);
+    auto sa=ground(a,"c1",1),sb=ground(b,"c1",1);   // porter at 0,0,0: within reserveRange; the ledger has [1,0.5]
+    a.actions.clear();b.actions.clear();
+    a.rec(sa)->life[0]=0.75f;
+    auto reqs=a.collect(300);const Request* l=find(reqs,Op::Life);
+    CHECK(l&&l->lives.size()==1&&l->lives[0].id=="c1"&&l->lives[0].life[0]==0.75f&&l->lives[0].life[1]==0.5f);
+    CHECK(!act(a.actions,Action::SetLife));
+    a.rec(sa)->life[0]=0.5f;reqs=a.collect(2000);CHECK(!find(reqs,Op::Life));   // at most every lifeEveryMs
+    reqs=a.collect(4000);l=find(reqs,Op::Life);CHECK(l&&l->lives[0].life[0]==0.5f);
+    reqs=a.collect(12000);CHECK(!find(reqs,Op::Life)&&!act(a.actions,Action::SetLife));   // equal: reported once
+    // The other game follows the ledger down, once.
+    auto c=json::parse(cj("c1","ground","",1,0,0));auto life=json::Value::array();life.push(0.5);life.push(0.5);c.set("life",life);c.set("changed",json::Value(int64_t(5)));
+    b.core.feed(200,feedOf({c.dump()}),b.now);b.run(300);
+    CHECK(b.rec(sb)->life[0]==0.5f);
+    size_t n=0;for(auto& x:b.actions)if(x.kind==Action::SetLife)++n;
+    CHECK(n==1&&!find(b.collect(12000),Op::Life));
+    n=0;for(auto& x:b.actions)if(x.kind==Action::SetLife)++n;CHECK(n==1);
+    // A copy that is lower than the ledger is reported, never raised.
+    b.actions.clear();b.rec(sb)->life[0]=0.25f;reqs=b.collect(6000);l=find(reqs,Op::Life);
+    CHECK(l&&l->lives[0].life[0]==0.25f&&!act(b.actions,Action::SetLife)&&b.rec(sb)->life[0]==0.25f);
+    // A copy made for the ledger starts at the game's default: written once (here upward), never reported as wear.
+    {Game m("mia");boot(m);m.core.feed(200,feedOf({cj("c1","ground","",1,0,0)}),m.now);m.tick();
+     Record* made=m.hashed(Crate,1);CHECK(made);if(made){made->life[0]=0.25f;made->life[1]=0.5f;}
+     auto rq=m.collect(300);n=0;for(auto& x:m.actions)if(x.kind==Action::SetLife)++n;
+     CHECK(n==1&&!find(rq,Op::Life)&&m.hashed(Crate,1)->life[0]==1.0f);
+     m.actions.clear();m.hashed(Crate,1)->life[0]=0.5f;rq=m.collect(6000);CHECK(find(rq,Op::Life)&&!act(m.actions,Action::SetLife));}
+    // Out of reach of the case nothing is reported.
+    Game d("dan");boot(d);auto sd=ground(d,"c1",30);d.rec(sd)->life[0]=0.1f;CHECK(!find(d.collect(8000),Op::Life));
 }
 static void initialAmounts(){
     for(bool carried:{false,true}){
@@ -782,7 +814,7 @@ static void storagePlaces(){
         auto out=g.tick();CHECK(bool(find(out,Op::Take))==(carrier==1));}
 }
 int main(){storagePlaces();
-    answers();bodies();amounts();initialAmounts();lifeAuthority();
+    answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();
     storyBodies();storyTake();storyMapping();storyDown();storyDeliver();storyHello();storyVanish();

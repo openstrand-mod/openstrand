@@ -1722,7 +1722,7 @@ struct Runtime final:ds::Transport {
     std::unique_ptr<mod::caseledger::Core> caseCore;std::unique_ptr<mod::caseledger::Courier> caseCourier;
     uint64_t caseReadAt=0,caseFullAt=0;unsigned caseLimit=mod::cargo::FirstRecords;bool caseUnavailableNoted=false,caseFeedNoted=false;
     std::string caseAccount;   // this porter's account on the server, learned from an answer (a make's owner, a hello's kept case)
-    struct CaseSent {mod::caseledger::Op op=mod::caseledger::Op::Take;std::string id;};
+    struct CaseSent {mod::caseledger::Op op=mod::caseledger::Op::Take;std::string id;size_t count=0;};   // a life batch: its first id and how many
     std::map<uint64_t,CaseSent> caseSent;                              // request tag -> what it was, for the log
     struct CaseGive {std::string id;uint32_t hash=0;uint64_t at=0;};
     std::vector<CaseGive> caseGives;                                   // AddToPorter done, the record not seen yet (8 s, then addFailed)

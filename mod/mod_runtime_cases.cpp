@@ -122,7 +122,7 @@ namespace mod_runtime {
                     else if(what.op==Op::Reserve&&!r.c.lease.empty())caseAccount=r.c.lease;}
                 const bool chatty=what.op==Op::Reserve||what.op==Op::Release||what.op==Op::Life;
                 if(a.status!=200||!chatty||caseLog(line+what.id,now,10000))
-                    note(("CASES "+line+" "+(what.id.empty()&&r.hasCase?r.c.id:what.id)+" -> status "+std::to_string(a.status)+(r.code.empty()?"":" ("+r.code+")")+(a.status==200?std::string():": "+a.body.substr(0,160))+"\n").c_str());}
+                    note(("CASES "+line+" "+(what.id.empty()&&r.hasCase?r.c.id:what.id)+(what.op==Op::Life?" ("+std::to_string(what.count)+" cases)":std::string())+" -> status "+std::to_string(a.status)+(r.code.empty()?"":" ("+r.code+")")+(a.status==200?std::string():": "+a.body.substr(0,160))+"\n").c_str());}
             if(what.op==Op::Give){auto g=caseGiveTo.find(a.tag);
                 if(g!=caseGiveTo.end()){if(a.status==200){const std::string t="You handed your cargo to "+g->second+".";handoverLines.push_back(std::u16string(t.begin(),t.end()));}caseGiveTo.erase(g);}}
             caseCore->reply(a.tag,a.status,a.body,now);}
@@ -168,7 +168,7 @@ namespace mod_runtime {
         caseLoseWatch(in.records,now);
         auto out=caseCore->tick(in);
         for(auto& q:out.requests){
-            caseSent[q.tag]={q.op,q.id};
+            caseSent[q.tag]={q.op,q.op==Op::Life&&!q.lives.empty()?q.lives[0].id:q.id,q.op==Op::Life?q.lives.size():0};
             if(q.op==Op::Hello)note(("CASES hello sent: "+std::to_string(q.held.size())+" carried items\n").c_str());}
         caseCourier->send(std::move(out.requests));
         for(auto& a:out.actions){
@@ -245,7 +245,7 @@ namespace mod_runtime {
         auto q=caseCore->give(slot,"","porter",now);
         if(!q){say("This cargo is being moved: try again in a moment.");return true;}
         q->toRelay=mod::handover::hex(target->id);
-        caseSent[q->tag]={q->op,q->id};caseGiveTo[q->tag]=target->name.empty()?std::string("the other porter"):target->name;
+        caseSent[q->tag]={q->op,q->id,0};caseGiveTo[q->tag]=target->name.empty()?std::string("the other porter"):target->name;
         note(("CASES give "+q->id+" to "+q->toRelay+"\n").c_str());
         std::vector<Request> one;one.push_back(*q);caseCourier->send(std::move(one));
 #else

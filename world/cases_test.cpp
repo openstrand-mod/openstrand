@@ -3,6 +3,7 @@
 #include "api.h"
 #include <cstdio>
 #include <limits>
+#include <tuple>
 using namespace world;
 using json::Value;
 static unsigned failures=0;
@@ -179,7 +180,7 @@ static void amounts(){
         bool threw=false;try{l.s.load(file);}catch(const std::exception&){threw=true;}CHECK(threw&&l.s.save().dump()==before);
     }
     update=report(10);e=update.get("cases").items()[0];e.set("id",ground);list=Value::array();list.push(e);update.set("cases",list);
-    CHECK(l.say("ann",update).status==403&&l.s.find(ground)->amount==0);
+    CHECK(l.say("ann",update).status==200&&l.s.find(ground)->amount==0);   // a ground case: the amount is the ledger's, not a reporter's
     cases::Store back;auto saved=json::parse(l.s.save().dump());
     CHECK(saved.get("records").items()[0].get("amount").real(-1)==25.5);
     back.load(saved);CHECK(back.find(id)->amount==25.5&&back.find("c4")->amount==1e6);
@@ -348,4 +349,26 @@ static void storagePlaces(){
         CHECK(l.say("ann",put).status==200&&l.s.find(id)->where=="ground");
     }
 }
-int main(){storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();caps();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+// Condition on the ground only goes down, and anyone signed in may report the wear; a rise is skipped, not an error.
+static void groundLife(){
+    Lab l;const auto g=l.make("ann",1,"ground"),p=l.make("ann",2,"porter");   // both [12.5,77]
+    auto batch=[&](std::vector<std::tuple<std::string,double,double>> es){auto v=parse(R"({"op":"life","cases":[]})");auto list=Value::array();
+        for(auto& [id,a,b]:es){auto e=Value::object();e.set("id",id);auto life=Value::array();life.push(a);life.push(b);e.set("life",life);list.push(e);}v.set("cases",list);return v;};
+    auto a=l.say("bob",batch({{g,10,77}}));
+    CHECK(a.status==200&&l.s.find(g)->life[0]==10&&l.s.find(g)->life[1]==77&&a.body.get("cases").items()[0].get("life").items()[0].real()==10);
+    l.now+=6;a=l.say("cee",batch({{g,11,77}}));CHECK(a.status==200&&l.s.find(g)->life[0]==10);   // a rise is skipped
+    CHECK(a.body.get("cases").items()[0].get("life").items()[0].real()==10);
+    a=l.say("cee",batch({{g,5,50}}));CHECK(a.status==200&&l.s.find(g)->life[0]==10&&l.s.find(g)->life[1]==77);   // the maximum is not theirs to change
+    a=l.say("cee",batch({{g,10,77}}));CHECK(a.status==200&&l.s.find(g)->life[0]==10);                              // equal: nothing
+    a=l.say("cee",batch({{g,8,77}}));CHECK(a.status==200&&l.s.find(g)->life[0]==8);
+    l.now+=1;a=l.say("bob",batch({{g,7,77}}));CHECK(a.status==200&&l.s.find(g)->life[0]==8);   // rate limit: LifeSeconds
+    // A skipped ground entry does not fail the holder's entries in the same batch.
+    l.now+=6;a=l.say("ann",batch({{g,9,77},{p,4,77}}));
+    CHECK(a.status==200&&l.s.find(g)->life[0]==8&&l.s.find(p)->life[0]==4&&a.body.get("cases").items().size()==2);
+    // Another player's porter case still fails the whole batch, changing nothing.
+    l.now+=6;a=l.say("bob",batch({{g,7,77},{p,1,77}}));CHECK(a.status==403&&l.s.find(g)->life[0]==8&&l.s.find(p)->life[0]==4);
+    // Not for a case that is not on the ground or carried by the sender.
+    auto d=l.step(g,"take");CHECK(l.say("ann",d).status==200);l.now+=6;
+    CHECK(l.say("bob",batch({{g,1,77}})).status==403&&l.s.find(g)->life[0]==8);
+}
+int main(){storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

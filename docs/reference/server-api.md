@@ -664,7 +664,11 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
 - `release` drops the caller's own lease on the case (`200` with the case, also when he holds none); another
   player's lease is never touched. It takes no `from`.
 - `POST {"op":"life","cases":[{"id":ID,"life":[a,b],"amount":N},...]}` validates the entire batch before changing it.
-  Only `porter` caller cases qualify, at most 200 per batch. Optional `amount` has the same bounds as `make`;
+  Cases qualify when they are the caller's `porter` cases or are on the `ground` (any signed-in caller), at most 200
+  per batch; any other case fails the batch with `403`, a missing one with `404`. A `ground` entry is applied only
+  when its first `life` value is lower than the stored one and the second is equal: anything else for a ground case
+  (a higher or equal value, a changed maximum) is skipped without an error, so it does not fail the porter entries,
+  and its `amount` is ignored (the answer lists the stored case). Optional `amount` has the same bounds as `make`;
   omission preserves its current value. Condition and amount change together at most once per 5 s per case;
   an amount change alone also uses that limit. Faster reports return the existing values.
   The response is `{"format":1,"cases":[CASE,...]}`.

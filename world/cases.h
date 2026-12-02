@@ -284,12 +284,20 @@ private:
         uint64_t n=++counter_;std::string id;do{id="0123456789abcdefghijklmnopqrstuvwxyz"[n%36]+id;n/=36;}while(n);c.id="c"+id;
         if(c.where=="porter"){c.holder=me;seen_[me]=now;}c.made=now;touch(c,now);cases_.emplace(c.id,c);refs_[key]=c.id;return done(c);
     }
+    // Condition. The holder reports his porter cases (condition and amount). A case on the ground may be worn down by any
+    // signed-in player near it: its first value may only go down and the maximum stays; an entry that is not lower is
+    // skipped (the answer carries the stored case), so it never fails the holder's entries. A porter case that is not
+    // the sender's, a missing case or a malformed entry fails the whole batch before anything changes.
     Answer life(const std::string& me,const json::Value& d,int64_t now){
         if(!d.get("cases").isArray()||d.get("cases").items().size()>PerPlayer)return error(400,"life");
         // Validate the whole batch before making any change.
-        for(auto& e:d.get("cases").items()){auto c=find(e.get("id").string());std::array<double,2> a{};if(!c)return error(404,"missing");if(c->where!="porter"||c->holder!=me)return error(403,"not-yours",c);if(!condition(e.get("life"),a))return error(400,"life");if(e.has("amount")&&!quantity(e.get("amount")))return error(400,"amount");}
+        for(auto& e:d.get("cases").items()){auto c=find(e.get("id").string());std::array<double,2> a{};if(!c)return error(404,"missing");if(!(c->where=="ground"||(c->where=="porter"&&c->holder==me)))return error(403,"not-yours",c);if(!condition(e.get("life"),a))return error(400,"life");if(e.has("amount")&&!quantity(e.get("amount")))return error(400,"amount");}
         auto list=json::Value::array();for(auto& e:d.get("cases").items()){Case& c=cases_.at(e.get("id").string());std::array<double,2> a{};condition(e.get("life"),a);
-            const double amount=e.has("amount")?e.get("amount").real():c.amount;
+            const bool ground=c.where=="ground";
+#ifndef MUTANT_CASES_GROUND_LIFE_RAISED
+            if(ground&&!(a[0]<c.life[0]&&a[1]==c.life[1])){list.push(entry(c));continue;}
+#endif
+            const double amount=ground||!e.has("amount")?c.amount:e.get("amount").real();
             if((c.lastLife<0||now-c.lastLife>=LifeSeconds)&&(a!=c.life||amount!=c.amount)){c.life=a;c.amount=amount;c.lastLife=now;touch(c,now);}list.push(entry(c));}
         Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("cases",list);return a;
     }
