@@ -479,3 +479,258 @@ record in process memory.
 Not run yet: voidout, H7 (vehicles, carts, terminals). The game's own autosave on returning
 to the title screen made the load restore the newer state; a check that needs an older state must load that save by
 name.
+
+## H7a: What a holder reads, and how to name it (static)
+
+**Verdict: confirmed. Location `+0x21`, carrier type `+0x80`, carrier id `+0x84` and holder slot `+0x90` are the
+whole holder chain, and the slot's type byte `slot+1` (`EDSBaggage2SlotType`) says which holder kind it is.** The
+carrier object is the manager's carrier (`manager+0x46d288`, count `+0x46d280`); its `+0x38` is the id the record
+copies into `+0x84`, and `2c52040` finds it by that id. Vehicle carriers get a slot 0 (`Default`) in code; the
+facility belt/shelf carrier and the manager's internal carriers have different fixed slot sets (below).
+
+Decisive evidence for the write side (all in the add `2c2b530`, called through `2c7dbd0 -> 2c7e9b0 -> 2c7e280`):
+
+| Instruction | Effect |
+|---|---|
+| `2c2b63c` `mov BYTE PTR [rsi+0x80], r13b` | `+0x80` = `slot+0` (carrier type) |
+| `2c2b643` `mov DWORD PTR [rsi+0x84], edi` | `+0x84` = `slot->carrier->+0x38` (carrier id) |
+| `2c2b649` `mov QWORD PTR [rsi+0x90], r15` | `+0x90` = the slot |
+| `2c2b680` `mov BYTE PTR [rsi+0x21], 2` | location 2, unless it was 0 or 10 |
+
+A ground record has `+0x80 = 0`, `+0x84 = 0x1fffff`, `+0x90 = 0` (reset `2ca4710` at `2ca47f3`, and ctor
+`2c200e0`); the transition off a slot writes location 1 (`2ca0590` at `2ca07bb`; area drop `2c96d30` at
+`2c97216`/`2c97253`).
+
+What each holder reads (slot type from `slot+1`; the id column is `+0x84`):
+
+| Holder | `+0x21` | `+0x80` carrier type | `+0x84` carrier id | `+0x90` slot (type) | How the carrier/slot exists |
+|---|---:|---:|---|---|---|
+| Ground | 1 | 0 | `0x1fffff` | 0 | no carrier; reset `2ca4710` |
+| On the back | 2 | 1 Player | 0 | slot type 1 `BackPack` | porter carrier `269ce40` creates type 1 and slots 1..18 |
+| In the left / right hand | 2 | 1 Player | 0 | 6 `LeftHand` / 7 `RightHand` | same porter carrier; held cases keep world coordinates |
+| Truck bed | 2 | 3 Truck | carrier `+0x38` (a GameActor id; live 131083) | 0 `Default` | truck carrier `2f6d730` creates slots 0 and 69 (`PassengerSeat`) |
+| Bike | 2 | 4 Bike | carrier `+0x38` | 0 `Default` | bike carrier `2f6ccc0` creates slot 0 |
+| Cart (floating carrier) | 2 | 2 Cart | carrier `+0x38` (GameActor unit 9) | 0 `Default` | cart carrier `264fb20` (`DSCartGameActor::vfunc_23`) creates slot 0 |
+| Terminal shelf, private locker | 2 | 14 TerminalShelf | facility carrier `+0x38` | 19 `Private` | facility carrier `2c612e0` creates slot 19 (or 74) |
+| Terminal shelf, shared locker | 2 | 14 TerminalShelf | facility carrier `+0x38` | 20 `Public` (74 `_#0` when construction type `+0x34` = 0x27) | same carrier; mission path picks 20/74 at `0x334c4ea..0x334c501` |
+| Terminal delivery-point shelves | 2 | 14 TerminalShelf | delivery-point carrier `+0x38` (constant 0x36001 here) | 27..36, 70, 71, 77 | `2cefd10` creates these slots |
+| Private room storage | 2 | 17 PrivateRoomStorage | `0x38000` | 0 `Default` | manager-internal carrier `2c4b920` (`+0x38 = 0x38000`) |
+| Delivered storage | 2 | 16 MissionDeliveredStorage | `0x34000` | 0 `Default` | `2c4b920` |
+| Area-change storage | 2 | 18 AreaChangeStorage | `0x3a000` | 0 `Default` | `2c4b920` |
+| Warehouse / trash carrier | 2 | 15 Warehouse | `0x26000` | 0 `Default` | `2c4b920` |
+| MULE / post box | 2 | 8 Mule / 9 MulePost | carrier `+0x38` | carrier's slot | the postbox mission path `2c692c0` maps a type-9 carrier id to the construction id |
+
+Slot types are the RTTI enum `EDSBaggage2SlotType` (descriptor `0x4c31a08`): 0 `Default`, 1 `BackPack`, 2/3 arms,
+4/5 waist, 6/7 hands, 19 `Private`, 20 `Public`, 21 `PublicReceived`, 22 `Supply`, 27..36 the
+`TerminalShelfMission`..`TerminalShelfReward` family, 69 `PassengerSeat`, 70/71 and 77 the public/ranking shelves.
+
+### Naming the holder so it means the same in every game
+
+| Holder | Name to use | Why |
+|---|---|---|
+| Ground / porter | none / the account | the porter carrier is type 1 with id 0: it is local to this game |
+| Vehicle or cart | the server's parked-vehicle id (`y...`) | `+0x84` is only a local `GameActor` id (carrier `+0x38`), allocated per game; the record saves it, so the *same game* re-finds the carrier by it after a load (`2c52040`), but another game has a different id. OpenStrand's parked-vehicle feature already maps a local vehicle to a `y...` id |
+| Terminal shelf | the facility's construction id (`sid`/`qid`) | `2c57350` finds a construction by the id at `construction+0x30`; `2c5e250` returns its carrier (`+0xc8`); `2c52010` returns the slot. The mission path `0x334c4a0..0x334c501` uses exactly this: mission `sid` -> construction -> carrier -> slot 20/74. The same facility has the same construction id in every game, while the carrier's `+0x38` is a local id. `construction+0x370` is the place qpid |
+| MULE post box | the construction id | for carrier type 9, `2c692c0` (`2c69620`-`2c696ff`) reads `constructionManager + 0x80 + (carrierId & 0x1fff)*0x710` and takes `+0x30`, the construction id |
+| Private room / delivered / area-change storage | the constant ids `0x38000` / `0x34000` / `0x3a000` | `2c4b920` creates these manager-internal carriers with literal ids, the same in every save |
+
+Confidence: high for the field chain, the add instructions, the player slot layout (`269ce40`, type 1 slots 1..18),
+the vehicle slot 0 (`2f6d730`, `2f6ccc0`, `264fb20`) and the four constant internal-carrier ids (`2c4b920`); high
+for the terminal slot 20/74 choice at `0x334c4ea..0x334c501`; medium for which facility gets slot 19 vs 74 (the
+facility setup chooses by a mode byte, `2c612e0`), so read `slot+1` at runtime rather than assume; medium for the
+MULE-post construction mapping (read from `2c692c0`, never run).
+
+### Location values 0..10
+
+| Value | Meaning | Writer (RVA) | Notes |
+|---:|---|---|---|
+| 0 | free / reusable slot | `2ca4710` (`2ca47f3`) | handle cleared, `+0x80` 0, `+0x84` `0x1fffff` |
+| 1 | in the world / on the ground | `2ca0590` (`2ca07bb`), `2c96d30` (`2c97216`, `2c97253`), spawn fill `2c843a0` (`2c848bc`) | the ordinary placed case |
+| 2 | on a carrier | `2c2b530` (`2c2b680`) | back, hands, vehicle, shelf; the add writes it |
+| 3, 4, 7 | unknown | no literal writer; copied from an area/temp-list entry by `2cb1ef0` from `2cf7b40` | the candidate scans accept 1..8, so the game would still offer such a record; never seen live |
+| 5 | area/stream temporary list (unrealized) | `2d10f70` (`2d11006`), also `+0x204 \|= 0x40` | the area-change state machine (`2d15c40`) moves records through it |
+| 6 | returning to the porter | `2cf7b40` (`2cf7bca`) and `2d16d90` (`2d16fc0`), both call `2cb1ef0(record, 6)` | `2d16d90` sets it on a ground record within 3.24 m of the place, then the game adds it to the porter; this is the live post-revive 6 |
+| 8 | detached from a removed carrier, pending placement | `2c98000` (`2c98177`, `2c98319`) | taken off the slot first (`2c50150`) |
+| 9 | set aside for a delivery point / post box | `2c692c0` (`2c69798`) | removed from its slot, appended to `manager+0x45d380`; the candidate scans and the area pass skip 9 |
+| 10 | deleting | `2c93f10` (`2c9416a`) | on the delayed-delete list `manager+0x46d200`; later `2ca4710` sets 0 |
+
+The candidate scans accept `(loc-1) <= 7` or `loc >= 11`, i.e. 1..8 and >10, and skip 0, 9, 10
+(`2ca8850` at `2ca89d8..2ca89e2`; `2c55280` has the same test). The area move pass `2c96390` uses the same gate
+(`2c96507..2c96510`), while the load pass `2c96d30` branches on locations 1, 2, 9/10 and 0 separately. Location 6
+is therefore still offerable, which matches the case lying at the porter's feet after the revive.
+
+### Live check (H7a)
+
+Put one case in each holder with the game's own controls (E for the back, a held mouse button for a hand; drive a
+truck/bike, deploy a cart; use the private locker, the share box and the private room; or use the existing
+handover/vehicleload commands), then for each case run `rec INDEX`:
+
+- `rec` already prints `loc`, `carrier=+0x80`, `holder84=+0x84`, `slot90=+0x90` and `at` (the `+0x38` position).
+- Read `slot+1` (one u8) and `carrier+0x38` (one u32) with the kit's memory reader, using the `slot90` address `rec`
+  prints. Expected: back/hand loc 2, carrier 1, holder84 0, slot type 1/6/7; truck bed loc 2, carrier 3, slot type
+  0, holder84 = carrier `+0x38`; bike 4 / 0; cart 2 / 0; private locker 14 / 19; shared locker 14 / 20 (74 when the
+  construction type is 0x27); private room 17 / holder84 0x38000 / slot 0; ground loc 1 / carrier 0 / holder84
+  0x1fffff / slot 0.
+- Then save, return to the title and Continue, and `rec` the same indices: `+0x84` must read back the same value
+  (H1), which proves the vehicle/shelf holder survives a load in this game even though the id is local.
+
+## H7b: Moving a ground case to a place and yaw (static)
+
+**Verdict: writing `+0x38` alone is not enough. The record's `+0x38` is a cached `WorldTransform`, but the drawn
+case is a `DSBaggage2Entity` whose own `Entity.Orientation` at `entity+0xc8` is authoritative; its mover puts it
+back. The game's own place call is `2cb2e00(record, WorldTransform*, 1)`: it writes the record transform and sends
+`MsgDSBaggage2SetWorldTransform` (vtable `0x3dd96b8`) to the entity, whose handler applies it. It is the call the
+drop/temporary-list path uses, and live it moved a cart and the cart stayed.**
+
+The transform is `WorldTransform` (RTTI, size 0x40): position 3 x f64 at `+0x0`, orientation `RotMatrix` 9 x f32 at
+`+0x18`. The record embeds it at `+0x38`: position `+0x38`/`+0x40`/`+0x48`, rotation `+0x50..+0x70`. There is no
+scalar yaw field; yaw is encoded in the 9-float matrix. (The game's vehicle code reads the same matrix as rows
+right, forward, up, `mod/vehicleload.h`; the exact row/column convention for a case is medium confidence and a live
+check settles it.)
+
+| Step | RVA | What it does |
+|---|---|---|
+| record write + entity message | `2cb2e00` | if `record+0x208` bit 0x100 is clear: takes the record lock at `+0x210`, writes `[rdi+0x38]`/`[rdi+0x48]`/`[rdi+0x50]` (`2cb2e61`, `2cb2e73`), calls `2cc9400` (cached float position at `+0x1f0`) |
+| send | `2cb2e00` | `2c55090(manager, record)` finds the entity; `2c35c990(entity, &msg, flag)` at `2cb2f3f` sends `MsgDSBaggage2SetWorldTransform` |
+| entity applies it | `2c73ce0` | handler: `1422dff80(entity, msg+0x10)` at `2c73d38` writes the entity world transform |
+| game's place routine | `2cdd460` | takes a transform, finds/snaps a free spot (`2cdbd40`, `141c20ce0`) and ends in `2cb2e00(record, transform, 1)` at `2cdd521`, `2cddf89` and `2cddfb6`; used by the exported `PlaceTemporaryListBaggagesAroundPlayer` `2cd8f90` / `...AroundPosition` `2cd9070` and by the add/spawn paths |
+| direct entity set | `2361ea0` | `Entity_ExportedSetWorldTransform`: live, a cart's mover put it back; do not use it for cargo |
+
+To place at an exact point and yaw, build the 0x40-byte `WorldTransform` and call `2cb2e00(record, &transform, 1)`
+on the game thread. For a game-style drop (ground snap, non-overlapping spot) call `2cdd460` with the same
+transform; its `param_9 = 1` asks it to place. Both take the record lock themselves, but they send entity messages
+and touch mover/physics state, so they must run on the game thread; a `+0x38` write alone leaves the entity (and
+the collision body) where it was, and the next entity update can write the record transform back.
+
+Confidence: high that `+0x38` alone does not move the entity (the message is the only path that sets
+`entity+0xc8`; live 2026-11-14 for a cart: direct `Entity_ExportedSetWorldTransform` did not last, `2cb2e00` did);
+high for the call chain `2cb2e00 -> 2c55090 -> 2c35c990 -> 2c73ce0 -> 22dff80`; medium for `2cdd460`'s exact
+argument roles and for the yaw matrix convention.
+
+### Live check (H7b)
+
+1. Stand by a ground case, `rec INDEX`: note `loc=1` and `at=`.
+2. Write a point 5 m away into the record only, three `u64` bit patterns (the field command has no f64 type):
+   `field INDEX 0x38 u64 0x<f64 bits of X>`, `field INDEX 0x40 u64 0x<f64 bits of Y>`,
+   `field INDEX 0x48 u64 0x<f64 bits of Z>` (for example X = 1700.0 is `0x409a900000000000`).
+3. `rec INDEX` shows the new `at=`. Watch the crate: if it stays where it was, the entity did not follow the
+   record. Wait one update and `rec` again: if `at=` snaps back to the crate, the entity owns the transform.
+4. On the mod's game-thread command call `2cb2e00(record, &transform, 1)` with the same `WorldTransform` (and, for
+   the drop variant, `2cdd460(record, &transform, 0,0,0,0,0,0,1)`). `rec` shows the new `at=` and the crate moves
+   and stays. Then write the orientation as nine `f32` fields `+0x50, +0x54, ... +0x70` (`field INDEX 0x50 f32 ...`)
+   with a 90-degree matrix and repeat; the case's yaw must follow. Try the two common conventions (row-major and
+   its transpose) and record which one gave the expected facing; that fixes the matrix convention.
+
+## H7c: Putting a ledger case on a vehicle bed or a shelf (static)
+
+**Verdict: confirmed. The direct add is `2c7dbd0(carrier, slotType, record, ...)`. It needs the game's registered
+`DSBaggage2Carrier` object (not the entity) and a slot type that exists on it; the vehicle bed is slot 0 `Default`
+on every vehicle carrier, and a shelf is one of the facility's shelf slots (19/20 or the terminal family). The
+game's own external route is a kind-1 queue request with the record index, the carrier id and the slot type.
+Either way run the game's fit test `2cd22c0(record, slot)` first and call on the game thread.**
+
+| Object / argument | Value | Evidence |
+|---|---|---|
+| carrier | the manager's carrier object (`+0x46d288` array, count `+0x46d280`); find by id `2c52040` or take the vehicle's `DSBaggage2CarrierComponent+0x50` (`+0x90` count / `+0x98` array on the entity, vtable `0x3dd9750`) | `2c52040` compares `carrier+0x38`; `2c7dbd0` iterates the carrier's slots |
+| truck bed slot | 0 `Default` | `2f6d730` creates slot 0 (and 69); live 2026-11-22 |
+| bike slot | 0 `Default` | `2f6ccc0` (`2cd4c80(4)`, `2c4b340(carrier,0,...)`) |
+| cart slot | 0 `Default` | `264fb20` (`DSCartGameActor::vfunc_23`, type 2, slot 0) |
+| terminal private locker | 19 `Private` | facility carrier `2c612e0` creates 19 (or 74) |
+| terminal shared locker | 20 `Public`, or 74 for construction type `+0x34` = 0x27 | `0x334c4ea..0x334c501` |
+| terminal delivery shelves | 27..36, 70, 71, 77 | `2cefd10` creates them on a type-14 carrier |
+| record | must be in use; `2c2b530` sets `+0x21 = 2` and `+0x80`/`+0x84`/`+0x90` from the slot | `2c2b530` |
+| old holder | the direct add does **not** take the record out of its old slot's stack (its only `2ca0490` is the warehouse special case at `2c7e3f4`); the queue kind-1 path does that first (`2c50150`) | `2c7e280`; `game_offsets.md`, "Loading another player's vehicle" |
+| fit test | `2cd22c0(record, slot)` under the manager lock `0x7bf49e8` (enter `0x1a03f20`, leave `0x1943a30`) | H4b / `mod/vehicleload.h` |
+| external route | kind-1 request: `+8` record index, `+0xc` carrier id, `+0x10` slot type; append with `2c2a9c0(manager+0x46d9f0, &request)` | `game_offsets.md`, "Loading another player's vehicle" |
+
+The direct call does **not** check location or `+0x204` bit 31 (H4b), so it can move a vetoed or ground record;
+the fit test is the only refusal besides a missing carrier/slot. Because it does not detach an old slot, use it for
+a record with `+0x80 == 0` (ground) or run the queue kind-1 route for a record already held. Finding the carrier by
+id through the manager list is also what the queue path does, so a carrier that is not registered there cannot be
+used by the queue route (the direct pointer route still works). A vehicle's carrier is registered by its component
+(`2c9ee30` from `264fb20`); the facility carrier is construction `+0xc8` (`2c5e250`).
+
+Confidence: high for the direct call, the slot type 0 on all vehicle carriers, and the vehicle/shelf lookup
+chains; high for the kind-1 request (already in `mod/vehicleload.h` and read from the same queue); medium for the
+shared-locker slot (19 vs 20 vs 74) on a given facility, which the game reads from the carrier at runtime.
+
+### Live check (H7c)
+
+1. Park a truck with a case already on the bed; `rec` that case: `loc=2`, `carrier=3`, `holder84=<vehicle carrier
+   id>`, `slot90=<slot>`, and `slot+1` = 0. `rec` a ground case beside it: `loc=1`, `carrier=0`,
+   `holder84=0x1fffff`, `slot90=0`.
+2. Load the ground case with the owner's game: either the mod's kind-1 request (record index, carrier id,
+   slot type 0) or `2c7dbd0(carrier, 0, record, 1, 1)` after `2cd22c0` says it fits.
+3. `rec` the loaded case: `loc` 1 -> 2, `carrier` 0 -> 3, `holder84` -> the truck's carrier id, `slot90` -> the
+   bed slot. The bed shows the case and the truck's own UI counts it. A `field`-only copy (`field INDEX 0x80 u8 3`,
+   `0x84 u32 <id>`, `0x90 u64 <slot>`, `0x21 u8 2`) changes the record fields but not the slot stack or the entity,
+   so it is a diagnostic only.
+4. Repeat on a facility shelf: find the facility construction by `sid` (`2c57350`), its carrier (`2c5e250`) and the
+   slot (`2c52010`); `rec` then shows `carrier=14` and the shelf slot (19/20). Choosing a slot the carrier does not
+   have is the expected failure: the game does nothing to the record.
+
+## H4c: Which bit-31 records the load and area passes free (static)
+
+**Verdict: at load, every in-use record with `+0x204` bit 31 set and mission id `+0xb0 == 0` is freed. A record
+with the bit set and a mission id has the bit cleared instead and survives. That is the only bit-31 free: the
+area/stream move pass `2c96390` never frees on bit 31, and the area reset `2c43c00` empties the load list without
+re-filling it, so a ground case near the porter is not freed while the game runs and an ordinary area change does
+not free it. The free is reached through the cargo save loader's list `manager+0x45d360`, so it happens in the
+frames after a save is loaded (and, if a transition re-reads the cargo section, after that load).**
+
+The decisive instructions in the load/area pass `2c96d30` (called from `2cb7f10` while `manager+0x45d360` is not
+empty, `2cb8373..2cb8393`, up to 0x100 times):
+
+| Instruction | Test |
+|---|---|
+| `2c97162` `mov ecx,[r14+0x204]`; `2c97173 test ecx,ecx`; `2c97175 jns 2c9718c` | bit 31 clear -> go to the location handling |
+| `2c97177` `cmp QWORD PTR [r14+0xb0],0`; `2c9717f je 2c9718c` | mission id 0 -> skip the clear |
+| `2c97181` `btr eax,0x1f` / `2c97185 mov [r14+0x204],eax` | mission id non-zero -> clear bit 31 and keep the record |
+| `2c9718c` `test eax,eax`; `2c9718e js 2c97274` | still negative (bit 31 set, mission 0) -> free |
+| `2c97274` `call 2c4d9e0` / `2c9728a call 2ca4710` | remove from the list and free the slot (location 0) |
+
+The path is guarded by `local_f648 == 0` (`2c9716b` `test bl,bl`; `2c9716d` `jne 2c97263`), i.e. the record is not
+in the story-cargo keep branch (state byte `+0x20 == 5`); ordinary shared cargo (state 7) takes the bit-31 path.
+
+Where the record list comes from, and why this is a load-time pass:
+
+| Fact | Evidence |
+|---|---|
+| The list `+0x45d360` is filled only by the cargo save-section loader `2c9b1d0`: every loaded in-use record (`record+0x21 != 0`) is appended | `2c9b3e7` `cmp BYTE PTR [record+0x21],0`; `2c9b438` `lea rcx,[rdi+0x45d360]`; `2c9b442 call 1904030` |
+| The loader is the cargo section of the master load `2e11820` | `2e11820 -> 2c9bc70 -> 2c9b1d0` (save section pair `0x2c9b1d0`/`0x2cce980`, `game_offsets.md`, "Save sections") |
+| The area reset empties the list without re-adding records | `2c43ecb` `lea rcx,[rdi+0x45d360]`; `2c43ed4 call 19041c0`; reached `2c43c00 <- 2ca4a30 <- 2ce0da0 <- 2e098a0` |
+| The per-frame driver invokes the pass only while the list is non-empty | `2cb8373 cmp DWORD PTR [rsi+0x45d360],r13d`; `2cb837f call 2c96d30` |
+| The area/stream move pass `2c96390` processes a different list (`+0x46dcd0`, filled by `2ca4fa0` from carrier/entity state) and never tests bit 31 of `+0x204`; it only moves records (`2ca0490`, `2cb2e00`, `2c7dbd0`) | `2c96390`; its only `+0x204` reads are `== 0` byte tests at `state` branches, no sign test; no `2ca4710` callee |
+| The bit is serialized: writer packs it as save flag bit 16, reader restores it | writer `2ca771a` `bts edx,0x10` with `2ca771e test r9d,r9d; cmovns` (only when `+0x204` is negative); reader `2c99a68 and eax,0xffff0000`; `2c99a74 shl eax,0xf` |
+
+Consequences for the ledger:
+
+- A vetoed case (`+0x204` bit 31 set, mission 0) that is in the save when the save loads is freed, wherever it is
+  and whether or not it is near the porter. The entity is not re-created; the ledger must make the case again.
+- A mission case (`+0xb0 != 0`) with the bit set loses the bit at load and survives; the veto is silently gone.
+- While the game runs, nothing scans for bit 31: the per-frame pass only walks the load list, which is empty after
+  the post-load drain. A `+0x38`/`+0x21` write or a normal autosave does not free it, and an ordinary area change
+  clears the list (`2c43c00`) rather than re-checking the world.
+- Other frees in `2c96d30` (not the bit-31 path) are location 9 or 10 (the `loc-9 > 1` test falls through to
+  `2c97274`; locations other than 9/10 go to `2c97421` and are kept), a carried record whose carrier id has unit
+  `0x1f` (`0x3e000`, `2c97225`), and story cargo kept unrealized past the 20 s timer (`2c97122..2c97137`).
+
+Confidence: high for the bit-31 free rule, the loader-only list and the clear; high that `2c96390` does not free
+on bit 31; medium that a "whole-world" area transition never re-reads the cargo section (the ordinary streaming
+area change does not; if a region change is internally a save load, the load path applies). The loader records
+were read from code, not run; the live check below settles both halves.
+
+### Live check (H4c)
+
+1. Use a shared ordinary case on the ground (`rec INDEX`: `loc=1`, `mission=0`, `flags` low). Set the veto bit:
+   `field INDEX 0x204 u32 <old|0x80000000>`; `rec` shows `flags=0x80000000,...`. Clear it later with
+   `field INDEX 0x204 u32 <old&0x7fffffff>`.
+2. **Running / area change:** stand by it for a few minutes (a minute is enough to cross several update frames),
+   then travel far enough to force an area change, and `rec INDEX`: `loc` must stay 1 and `flags` must keep bit 31
+   set. The crate must still be drawn and collidable. This is the half that decides the veto is safe between loads.
+3. **Load:** let the game save (autosave or return to the title, which autosaves), then Continue/load. `rec` the
+   same index and, if the index was reused, the same handle: a freed record reads `loc=0`, `handle=0`, `carrier=0`,
+   `holder84=0x1fffff`, and the crate is gone (the ledger makes it again). A mission case with the same bit instead
+   reads `loc` unchanged, bit 31 clear, and survives.
+4. If a transition of the kind under test is a save load, repeat step 2 across that transition; expect the step-3
+   result then (this distinguishes the ordinary streaming area change from a full reload).
