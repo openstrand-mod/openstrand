@@ -788,3 +788,10 @@ Unresolved: the exact rejection in the supplied ordinary-record frame; loaded la
 values; whether this label/input combination is visible outdoors; producer/renderer thread ordering; and the
 smallest native located subtree usable outdoors. The static result establishes the corrected parameters and
 insertion contracts, not a successful live prompt.
+
+## Live results, second run (2026-12-02)
+
+Same place, the record as round 2 proposes: `prompt reg 1 3 9 0 1` 1.75 m ahead at the porter's feet height, facing it.
+The list holds it (slot 3, label 9, flag 1); the player-action object still reads record 0, slot 3, label 0, counter
+`0xffffffff`: **not selected**. A tutorial tip (Fast Travel) was on screen, which may hold the controller gate
+(`C+0x54b8`/`+0x54bc`). Next: read the gates (round 2, R4 "Watch or log") instead of another argument guess.
