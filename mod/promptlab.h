@@ -36,11 +36,14 @@
 //                                    once per change) in the HUD's special mode (A+0x220), with all eight rows in use, with a null input device
 //                                    or input source 7, and when the game is not in play. Presentation only: no cargo call, no mission
 //                                    notification, no key handling.
-//   prompt row off                   stops adding; removes the row only while its token is still in it.
+//   prompt row add LABEL FUNCTION    adds details row 1 after action row 0; shares its body/range/facing guards. Two rows maximum.
+//   prompt row off                   stops adding; removes both rows only while their distinct tokens are still in them.
 //   prompt row dump                  logs the eight rows (active byte, token, action, label, the two descriptors, +0x28/+0x29) and A+0x220.
-//   prompt row text [UTF16HEX]        sets at most 256 UTF-16 code units (four hex digits each, valid surrogate pairs, LF allowed).
-//                                    No payload restores the native label. Runs after renderer update, on both owned text elements.
-//   prompt row key VK                H only: Windows VK 0x48 -> raw native EKeyCode 0x6b; uses the loaded normal keycap texture.
+//   prompt row text [N] [UTF16HEX]    sets at most 256 UTF-16 code units (four hex digits each, valid surrogate pairs, LF allowed).
+//                                    N is the logical mod row (0 action, 1 details; default 0). No payload restores its native label.
+//                                    LF does not grow row spacing: use row 1 for details. Sets both owned text elements after update.
+//   prompt row key VK                H only, action row: Windows VK 0x48 -> EKeyCode 0x6b; binding tag 2 (tag 1 is mouse).
+//                                    Uses an already loaded normal keycap, refuses if absent; logs the keyboard inventory once.
 //   prompt row elements              queues a read of all eight renderer items' text/glyph pointers and UTF-16 text on its callback.
 // The renderer hook wraps vtable slot 11 (0x3e43900 -> 0x304ae20), checked along with all called string/glyph targets.
 // Both source and cached renderer tokens must be the mod's. Off clears overrides; native setup restores any reused item.
@@ -98,7 +101,7 @@ constexpr double HeightLimitM=4.0;
 constexpr double DefaultAngleDeg=45,ChestM=1.2,MoveEpsM=0.05,PlaceMaxM=1.0e6;
 
 enum class Verb:uint8_t {Reg,At,Clear,Dump,Follow,Gates,Project,Row};
-enum class RowMode:uint8_t {Show,Off,Dump,Text,Key,Elements};
+enum class RowMode:uint8_t {Show,Add,Off,Dump,Text,Key,Elements};
 constexpr size_t MaxRowText=256;
 using RowText=std::array<uint16_t,MaxRowText+1>;
 std::optional<RowText> rowText(const std::string& hex);
@@ -112,7 +115,7 @@ struct Command {
     double angleDeg=DefaultAngleDeg;
     RowMode row=RowMode::Show;            // `row`: LABEL FUNCTION [body N RANGE] | off | dump (label in `label`, body in `body`)
     uint32_t function=0;double range=0;
-    RowText text{};uint32_t vk=0;
+    RowText text{};uint32_t vk=0,rowIndex=0;
 };
 // nullopt: not this verb or malformed (the caller prints the usage line).
 std::optional<Command> parse(const std::string& line,const std::string& stamp);
@@ -206,6 +209,7 @@ constexpr uint64_t RowToken=0x00,RowAction=0x04,RowLabelAt=0x08,RowDesc1=0x0c,Ro
 // The pad operator P: the producer draws only while *(*(P+0x1158)+0x5369)!=0, and reads the input source from *(*(P+0x1158)+0x3d10)+5 (a null device gives 7).
 constexpr uint64_t PadInput=0x1158,InputDevice=0x3d10,PlayByte=0x5369,InputSourceAt=5;
 constexpr uint8_t SourceNone=7;constexpr uint32_t FunctionNone=0xffffffffu,MaxFunction=0x14a,ModToken=0x4f535201u;
+constexpr uint32_t DetailsToken=0x4f535202u;
 constexpr size_t HeaderSize=0x24,MaxRowBodies=16;constexpr double MaxRangeM=1000,RowConeDeg=45;
 using Header=std::array<uint8_t,HeaderSize>;
 // The header as 0x302b940 initialises it (both descriptors source 7, function -1, style 0), then token, action, label and the first
@@ -216,7 +220,8 @@ std::string validateRow(uint32_t label,uint32_t function);
 // The row to write: the one already holding the mod's token (still active), else the first inactive one; -1: all eight are in use.
 int pickRow(const uint8_t active[RowCount],const uint32_t token[RowCount]);
 // What the hook asks for (published by the game thread) and sees of the world (refreshed every tick).
-struct RowRequest {bool on=false,gated=false;uint32_t label=0,function=0,body=0,gen=0;double range=0;RowText text{};uint32_t vk=0;};
+struct RowContent {uint32_t label=0,function=0;RowText text{};uint32_t vk=0;};
+struct RowRequest : RowContent {bool on=false,gated=false;uint32_t body=0,gen=0;double range=0;bool details=false;RowContent detail;};
 struct RowPicture {bool play=false,porterOk=false;uint64_t world=0;Vec3 pos{};float fwd[2]{};uint32_t bodies=0;Vec3 at[MaxRowBodies]{};};
 struct RowSelection {bool ok=false;const char* why="";double dist=0,angleDeg=0;};
 // The mod's own selector: body N within range (planar) of the porter and inside the 45 degree cone of the porter's heading.
@@ -232,7 +237,7 @@ public:
     RowPicture picture() const {std::lock_guard<std::mutex> l(mutex_);return pic_;}
     void inspect(){inspect_.store(true,std::memory_order_release);}
     bool inspecting(){return inspect_.exchange(false,std::memory_order_acq_rel);}
-    void report(std::vector<std::string> lines){std::lock_guard<std::mutex> l(mutex_);lines_=std::move(lines);}
+    void report(std::vector<std::string> lines){std::lock_guard<std::mutex> l(mutex_);for(auto& line:lines)if(lines_.size()<128)lines_.push_back(std::move(line));}
     std::vector<std::string> reports(){std::lock_guard<std::mutex> l(mutex_);auto v=std::move(lines_);lines_.clear();return v;}
     void push(const RowEvent& e){const unsigned h=head_.load(std::memory_order_relaxed);if(h-tail_.load(std::memory_order_acquire)>=Ring)return;ring_[h%Ring]=e;head_.store(h+1,std::memory_order_release);}
     bool pop(RowEvent& e){const unsigned t=tail_.load(std::memory_order_relaxed);if(t==head_.load(std::memory_order_acquire))return false;e=ring_[t%Ring];tail_.store(t+1,std::memory_order_release);return true;}
@@ -252,8 +257,16 @@ std::string checkRowRenderer(const discovery::Sampler&,uint64_t base);
 struct RowRenderNative {
     std::function<void(uint64_t,const RowText&)> text;
     std::function<void(uint64_t,uint64_t)> nativeText; // element, address of native WString handle
-    std::function<uint64_t(uint64_t,uint32_t)> key;    // icon manager, EKeyCode -> normal UITexture (zero if absent)
+    std::function<uint64_t(uint64_t,const std::array<uint32_t,4>&)> key; // manager, binding -> normal UITexture
     std::function<void(uint64_t,uint64_t)> image;
+};
+std::array<uint32_t,4> keyboardBinding(uint32_t key);
+// Once a valid keyboard table can be read, report its loaded normal keycaps once per hook installation.
+class KeycapReport {
+public:
+    std::vector<std::string> step(const discovery::Sampler&,uint64_t base);
+private:
+    bool logged_=false;
 };
 // Called only after the original renderer update, using fresh pointers; never retains game object pointers.
 std::string renderRow(const discovery::Sampler&,uint64_t base,uint64_t logic,const RowRequest&,const RowPicture&,const RowRenderNative&);

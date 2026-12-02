@@ -642,10 +642,11 @@ starting with `PROMPT`; every line ends with the stamp. The mod keeps at most 16
 | `prompt gates` | Read only (no function call, no write). Logs one `PROMPT gates ...` line per group, every value read with a checked read and printed `unknown` when its pointer or memory cannot be read: `object` (the player-action object `S` and its selection), `controller` (`C=*(S+0x28)`: `+0x54b8`, which must be 1, and `+0x54bc`, which must be 0 or 3 unless the context bit is set), `context` (`B=*(S+0x50)`, `*(B+0x428)` with its `+0x37c` and `+0x5b8`, and the `0x400000` bit), `contextlist` (the player system's count at `+0x202b0` and the first 16 entries' `+0xf0` bytes at `+0x202b8`; an entry `0x1c` is needed only when `+0x37c` is not 0), `cooldown` (`S+0xc24`), `porter` (`E=*(S+0x30)`: position `+0xc8`, forward `+0xec`, and the heading `atan2(-fx,fy)` the selector derives), and for each record of the mod's own `rec` (its `+0x50` limit, the planar angle the selector computes in single precision as `atan2(-dx,dy)` less the heading, `fmod` 2 pi, wrapped to plus or minus pi, the height difference against the 4 m limit, the distance) and `arb` (`P=*(S+0x60)`: `D(slot)=P+0x3720+0x60*slot` bytes `+0` and `+5`, the mapped label from the 235-entry table at `P+0x173f4`, the first `D` entry holding it and its `+5`, and whether step 10 passes). The heading formula is the reading of `0x25e48d0` (`atan2` of the negated x and y of the forward vector); the projection test (step 9) is not computed here, use `prompt project`. |
 | `prompt project ID` | Calls the game's camera projection gate `0x26ec300` on the place of record ID (any record in the game's list) raised by 1 m, with limit 0.8, and logs the returned bool and the maximum magnitude written through the third argument. Refused unless the function's first 28 bytes read as build 13300582, outside the game, and for an id the list does not hold. Game thread only; the call reads the camera and writes nothing but the one output float. |
 | `prompt row LABEL FUNCTION [body N RANGE]` | The direct HUD row (research "R3", "R4"): the mod adds its own row to the game's action HUD instead of registering a record, so no selection gate applies. The producer call at `0x27da09b` (`call 0x27d1460`, pad operator in `rcx`) is sent through the mod's own function after a check of the call's original bytes and target (and of the stub padding at `0x27da044`, the producer's first bytes and the six row helpers `0x30495b0`, `0x3046810/30/50/70`, `0x302fe70`); any difference refuses the verb and logs why. The original call runs first, then the mod writes a header built as `0x302b940` does (token `0x4f535201`, internal action found for LABEL in the pad operator's table at `+0x173f4`, label, first input descriptor {source byte, FUNCTION, style 0}), calls the adder `0x30495b0(A, i, header)` for the first inactive row `0 <= i < 8` (the row holding the token is reused), then sets availability 1, executed 0, feedback 0 and progress 0. `A=*(U+0x58)`, `U=*(image+0x7c00128)`. It is added again every frame because the producer clears the rows it does not use. LABEL is the localized label as in `reg` (0 to `0xe8` except `0xbc`); FUNCTION is an EDSFunction, 0 to `0x14a` (`0xf3` Action, `0x105` ChangeStance). The input source is read as the producer does, `*(*(P+0x1158)+0x3d10)+5`. Refused, logged once per change as `PROMPT row refused: ...` (or `stopped` when it was showing): the game not in play (no world, or `*(*(P+0x1158)+0x5369)==0`), the HUD's special mode (`A+0x220 != 0`), all eight rows in use, a null input device, input source 7, a label missing from the table. With `body N RANGE` the row shows only while the porter is within RANGE metres (planar, 0 to 1000) of drawn body N and faces it within 45 degrees (the heading as `gates` computes it, from the porter entity's `+0xec/+0xf0`); the mod's own selector. Presentation only: no cargo call, no mission notification, no key handling. Lab only; the hook is installed by the first accepted `row` command and the call goes back to the game's own when the module unloads. `PROMPT row on ...` answers the command; `PROMPT row showing: row I` and `PROMPT row stopped: WHY` come from the HUD's frames, once per change. |
-| `prompt row off` | Stops adding rows. The row is removed (`0x302fe70`) only while its slot still holds the mod's token and is active: a native row that reused the index is never erased. |
+| `prompt row add LABEL FUNCTION` | Adds details row 1 after action row 0, using token `0x4f535202` (action: `0x4f535201`). Maximum two mod rows. The pair needs two inactive or mod-owned source indices, in ascending order; it refuses the whole pair when only one slot is available. Shares the action row's play/input/body/range/facing guards. Each row has its own label, internal action, function and text. A new action command resets both. |
+| `prompt row off` | Stops adding both rows. Removes (`0x302fe70`) only active rows still holding either mod token; native rows that reused their indices are never erased. |
 | `prompt row dump` | Logs `A`, the source mode `A+0x220` and the eight rows: active byte (`+0x28`), token (`+0`, the mod's marked), internal action (`+4`), label (`+8`), both descriptors (source byte, function, style) and `+0x28`/`+0x29`. Read only; works without the hook. |
-| `prompt row text [UTF16HEX]` | Overrides the active mod row's normal and caution text after the native renderer update. Four hex digits per UTF-16 code unit, at most 256 units; validates surrogate pairs and rejects embedded NUL and controls except LF (`000a`). No payload restores the label's own text. A new `row LABEL FUNCTION` resets the override. Requires an active mod row. |
-| `prompt row key VK` | Overrides the active mod row's first glyph with the loaded H normal keycap. VK is decimal 72 or `0x48`, translated to native `EKeyCode` `0x6b`; other keys are refused. Keyboard only; does not add a binding or handle input. Missing loaded glyphs produce `PROMPT row appearance refused`. A new `row LABEL FUNCTION` resets it. |
+| `prompt row text [N] [UTF16HEX]` | Sets the normal and caution text for logical mod row N (0 action, 1 details; default 0), after native renderer update. Four hex digits per UTF-16 code unit, at most 256 units; validates surrogate pairs and rejects embedded NUL and controls except LF (`000a`). LF does not increase spacing: use row 1 for details. No payload restores only that row's native label. Requires the requested row to be on. |
+| `prompt row key VK` | Overrides action row 0's first glyph with an already loaded H normal keycap. VK is decimal 72 or `0x48`, translated to native `EKeyCode` `0x6b`; other keys are refused. Uses raw binding `{2,0,0,0x6b}` and the keyboard table at manager `+0x20/+0x2c` (tag 1 is mouse). Logs loaded normal keyboard keycaps once per hook installation. Keyboard only; does not add a binding or handle input. Missing loaded glyphs produce `PROMPT row appearance refused`. A new `row LABEL FUNCTION` resets it. |
 | `prompt row elements` | Queues an inspection on the next native action renderer callback, after its update: logic/source pointers, each source/cached token, both text pointers and current UTF-16 hex (bounded to 256 units), both glyph pointers and callback thread id. Unreadable values are `unknown`. It installs the checked callback if needed, without adding a row or changing native elements. |
 
 The records are dropped when the world changes or the game leaves play: unregistered when the game is still there and still lists
@@ -654,24 +655,27 @@ UTF-16 validation, VK translation, text restoration, loaded-glyph refusal, eleme
 with mutants. The renderer callback wraps vtable slot 11 (`0x3e43900`, original `0x304ae20`), runs the original first,
 and touches an item only while its source and cached tokens both match the mod's. It checks the current source,
 normal mode, element types and string handles afresh; no element pointer is retained between frames. Both hooks
-are restored when the module unloads. `row off` clears overrides and removes only the owned source row; native setup
+are restored when the module unloads. `row off` clears overrides and removes both owned source rows; native setup
 fills a reused item with its native text, and native glyph refresh runs every frame.
 
-For an action and a proposed second line, append the command stamp to each payload:
+For an action and details row, append the command stamp to each payload:
 
 ```text
 prompt row 9 0xf3
-prompt row text 00480061006e00640020004f00760065007200200043006100720067006f000a0041006c00650078
+prompt row text 0 00480061006e00640020004f00760065007200200043006100720067006f
+prompt row add 9 0xf3
+prompt row text 1 0054006f00200041006c006500780020002d00200032002000630061007300650073
 prompt row key 0x48
+prompt row dump
 prompt row elements
-prompt row text
+prompt row text 1
 prompt row off
 ```
 
-The text is “Hand Over Cargo”, LF, “Alex”. Unknown: whether the native template wraps/displays this second line;
-this is one action text element, not a separate player-details subtree. Custom text and H presentation are
-In development (2026-12-02), with no live check. The next checks are in the
-[renderer live plan](../../research/interaction-prompt-re.md#row-text-and-keycap-live-plan).
+The texts are “Hand Over Cargo” and “To Alex - 2 cases”, in separate native item instances. H uses the loaded
+keyboard texture when available and retains the native bound glyph on refusal. Source order is action then details;
+visual order/spacing and the corrected H lookup need the
+[two-row and keyboard live checks](../../research/interaction-prompt-re.md#two-row-and-keyboard-live-plan).
 
 ## Not yet implemented
 

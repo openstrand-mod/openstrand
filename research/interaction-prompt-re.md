@@ -975,3 +975,116 @@ passes alone do not establish that acceptance.
   A second line needs its own row (a second mod row), or a details element of its own.
 - **H keycap refused**: "H normal keycap is not loaded". The loaded key-help resource holds keycaps for the bound keys
   only (F and C are drawn here). The glyph stays the function's pictogram.
+
+## Keyboard lookup and two-row presentation
+
+Static follow-up for contributors, build 13300582. This section corrects the raw-key lookup described above;
+the fifth live result remains the observation of the earlier implementation. No game client runs for this work.
+Implementation: [promptlab.h](../mod/promptlab.h), commands:
+[debug-menu.md](../docs/reference/debug-menu.md#interaction-prompt-prompt).
+
+### Keyboard binding and keycap ownership
+
+**High confidence: the previous override queries the wrong table.** `0x328eb00` tag **1** is `EMouseButton`,
+using manager `+0x10/+0x1c` and a byte key. Tag **2** is `EKeyCode`, using manager `+0x20/+0x2c` and a u32 key.
+The dispatch jumps to `0x328edfe` for tag 1 and `0x328ed1e` for tag 2. RTTI and the resource updater establish
+the types independently: `0x3294c60` matches the first table against `DSUIKeyHelpIconResource.MouseButtonIcons`
+(`+0x20/+0x28` count/array, byte `MouseButton +0x20`), and the second against `KeyCodeIcons`
+(`+0x30/+0x38` count/array, u32 `KeyCode +0x20`). The keyboard match is at `0x3294df1..0x3294e19`.
+The earlier missing-H message proves that the mouse lookup supplied no texture; it does **not** establish whether
+the keyboard table contained H in that frame. The native F/C rows use their own correct binding descriptors.
+
+The bound-function path is:
+
+| Boundary | Contract | Evidence |
+|---|---|---|
+| Pad slot to logical function | Slot/function pairs at `0x3d7f760`, e.g. slot 3 → `0xf3 Action` | Producer `0x27d1460`, described in R2/R3 |
+| Row to glyph helper | Device source, logical function, style; not a raw key | `0x30cace0` stores helper `+0x3a/+0x3c/+0x40`; `0x30cae00` calls `0x328d8f0` |
+| Current device/binding | `0x328f9f0` selects source; `0x2dd4170` obtains input system; `0x2dc77d0` selects its source block | Source zero is keyboard; blocks begin at input `+0x358` pointee `+0x10`, stride `0xe3c8` |
+| Logical function to raw binding | Enabled bit at block `+8+4*(function/32)`; 16-byte descriptor at `+0x34+0x10*function` | `0x328d8f0` reads the current binding, so player remapping applies |
+| Binding to icon entry | Tag 2, key in descriptor `+0xc`; integer-key hash table | `0x328eb00`, hash slots stride `0x18`, hash `+0`, key `+8`, runtime entry pointer `+0x10` |
+| Resource to texture | `DSUIKeyCodeIconResource+0x28` → `DSUIInputIconResource`, normal/hold refs `+0x20/+0x28` | `0x3294c60` requests both via `0x328f470(...,9)`; runtime normal texture is entry `+0x18`, hold `+0x28` |
+| Texture to row image | `0x363b5f0` on the owned `HUDImage*`, after native update | Keeps the template's image style and reference assignment |
+
+`0x3292080` constructs runtime icon entries by scanning enabled functions `0..0x14a` for each of seven input
+sources, then dispatching on each binding's tag. Thus the runtime tables contain **binding-derived entries**;
+they are not a census of every entry in the resource's `KeyCodeIcons`. The updater requests streaming only for
+those runtime entries. A tag-2 H entry need not exist if H is unbound in every scanned source.
+
+The smallest safe implementation is the existing checked lookup with binding **`{2,0,0,0x6b}`**, hold zero.
+`prompt row key 0x48` now uses that descriptor and bounds the keyboard table rather than the mouse table. It
+retains the missing-texture refusal and the original bound glyph if lookup returns no normal texture. It logs
+one bounded inventory of loaded normal keyboard textures per hook installation, naming native key codes and
+letters. The inventory retries unreadable/not-ready tables; it retains no texture or resource pointers.
+
+**Unbound H:** the resource can describe an H texture without a runtime H entry. Creating an extra native entry
+would require two owned streaming handles, hash-table insertion and teardown synchronized with `0x3292080`'s
+rebuild; that lifecycle is not established for a mod. `0x328f470` expects an initialized streaming handle and a
+resource reference, not an arbitrary texture UUID. No generic keycap-frame-plus-letter contract was found in this
+path: the resource supplies separate normal/hold textures. Neither alternative is implemented.
+
+**Fallback binding ids:** no default H function id is established by the executable tables inspected here.
+`0x2dc9240` obtains the input configuration resource through global `0x7c309a8`, walks its `+0x30/+0x38`
+mapping array, and calls `0x2dc5bc0` to copy a source's mappings and remapping flags. Those resource values are not
+the slot/function pairs at `0x3d7f760`. Guessing a function id from Windows VK H would repeat the domain error.
+The corrected raw-key lookup is the chosen option; any binding-based fallback still needs the actual default
+mapping resource and its rebindability flags. No player binding is changed.
+
+### Action and details rows
+
+`prompt row LABEL FUNCTION` starts action row **0**; `prompt row add LABEL FUNCTION` adds details row **1**.
+There are at most two mod rows. Their source tokens are `0x4f535201` and `0x4f535202`; indexed text is
+`prompt row text N UTF16HEX`. The old unindexed text command still names action row 0; an omitted payload restores
+that row's native label. A new action command resets both rows and overrides. `prompt row off` removes both.
+
+The pair uses the first two eligible source indices in ascending order: action first, details second. Only inactive
+rows or rows holding either mod token are eligible. Both slots must be available before either is added; seven
+native rows refuse the pair, leaving all native rows untouched. Each row has its own mapped internal action,
+localized label and function. Both share the action row's play, input-source, special-mode, body, range and facing
+guards. Changed producer occupancy can move the pair; leftover owned rows are cleared by token. The renderer
+requires each source token to equal that item's cached token before setting that row's own text. A missing action
+keycap does not prevent the details text from updating. The key override applies only to action row 0.
+
+**Height:** `0x3049850` sets both native text elements, but neither its text setter calls nor the per-frame loop
+`0x3052e40` adjusts neighbouring row spacing for line count. `0x30304b0` creates eight items from the template.
+The supplied fifth result establishes that LF text overlaps another row. A safe grow-height contract is unknown;
+this implementation uses two native item instances. Source order is deterministic; actual visual top-to-bottom
+order and spacing remain live checks. A dedicated name/likes card belongs to the independent marker-detail subtree
+(`DSUIMarkerHUDLogic`, HUD study P3), whose smallest outdoor-safe clone is still unknown.
+
+### Two-row and keyboard live plan
+
+Plan only. Append the normal command stamp to each payload; do not press the advertised key during this
+presentation check.
+
+```text
+prompt row 9 0xf3
+prompt row text 0 00480061006e00640020004f00760065007200200043006100720067006f
+prompt row add 9 0xf3
+prompt row text 1 0054006f00200041006c006500780020002d00200032002000630061007300650073
+prompt row key 0x48
+prompt row dump
+prompt row elements
+prompt row off
+```
+
+1. Beside native F/C prompts, record the one-time keyboard inventory. Compare tag-2 H (`0x6b`), F (`0x69`)
+   and C (`0x66`) runtime entries and their normal textures; never infer keyboard contents from tag 1. Require H
+   in the screenshot only when a normal H texture is available; otherwise require the explicit refusal and the
+   original function glyph. If H is absent, preserve that result and inspect resource/default bindings before
+   proposing streaming or a fallback function.
+2. Read both distinct source/cached tokens and exact UTF-16 text from the two renderer items. Require the action
+   before its details, no overlap, and unchanged native rows. A screenshot establishes visual order/spacing; the
+   source indices alone do not. Repeat with a non-ASCII name and a surrogate pair, and change only details text.
+3. Turn the native binding's input device/remapping and verify native glyph refresh still works. Raw H stays a
+   keyboard-only presentation; no activation or controller binding is implied. Clear row 1 text, then row 0 text,
+   and verify that each restores its own cached label independently.
+4. Recreate the action with `body N RANGE`, add details again, and test near/far, facing/away, body disappearance,
+   loading, special mode and a recreated action source. Both rows must hide/reappear together. With seven native
+   rows, neither mod row may appear; with six, both may appear in the two free slots.
+5. Off must remove both tokens. Let native rows reuse both indices and inspect their text/glyphs. Repeat the
+   one-row/two-row transition without restarting; unload must restore both checked hook sites.
+
+Game-free tests cover these ownership/capacity transitions, independent indexed text, partial-adder rollback,
+keyboard tag/table selection, missing textures and the one-time inventory, with mutants. They do not establish
+the loaded H asset or visual layout in the game.

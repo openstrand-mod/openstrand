@@ -517,6 +517,7 @@ int main(){
         int32_t rel=0;std::memcpy(&rel,RowSiteBytes+8,4);CHECK(uint64_t(int64_t(RowSite+5)+rel)==RowProducer&&int64_t(RowStub)-int64_t(RowSite+5)>-0x80000000LL);}
     {   // the ring and the boards
         RowBoard b;RowEvent e;CHECK(!b.pop(e));
+        b.report({"first"});b.report({"second"});auto reports=b.reports();CHECK(reports.size()==2&&reports[0]=="first"&&reports[1]=="second");
         for(int i=0;i<40;++i){RowEvent x;x.row=i;b.push(x);}
         int n=0;while(b.pop(e)){CHECK(e.row==n);++n;}CHECK(n==int(RowBoard::Ring));    // full: the rest is dropped, none torn
         RowRequest q;q.on=true;q.label=9;b.publish(q);CHECK(b.request().on&&b.request().label==9);
@@ -591,11 +592,11 @@ int main(){
             w.put<uint64_t>(T,Image+TextVtable);w.put<uint64_t>(C,Image+TextVtable);w.put<uint64_t>(G,Image+ImageVtable);
             w.put<uint64_t>(T+TextString,H);w.put<uint64_t>(C+TextString,H);w.put<uint64_t>(item+RenderString,H);
             w.put<int32_t>(H+8,2);w.put<uint16_t>(H+0x10,0x4f);w.put<uint16_t>(H+0x12,0x4b);
-            w.put<uint64_t>(HudU+0x3c8,M);w.put<uint64_t>(M+0x10,M+0x100);w.put<uint32_t>(M+0x1c,16);
+            w.put<uint64_t>(HudU+0x3c8,M);w.put<uint64_t>(M+0x20,M+0x100);w.put<uint32_t>(M+0x2c,16);
         };
         n.text=[&](uint64_t e,const RowText& t){CHECK((e==T||e==C)&&t[0]==0x48&&t[2]==10);++custom;};
         n.nativeText=[&](uint64_t e,uint64_t at){CHECK((e==T||e==C)&&at==L+RenderStride*3+RenderString);++restored;};
-        n.key=[&](uint64_t m,uint32_t key){CHECK(m==M&&key==0x6b);++lookups;return loaded;};
+        n.key=[&](uint64_t m,const std::array<uint32_t,4>& binding){CHECK(m==M&&binding==keyboardBinding(0x6b)&&binding[0]==2);++lookups;return loaded;};
         n.image=[&](uint64_t e,uint64_t tex){CHECK(e==G&&tex==Texture);++images;};
         auto draw=[&]{return renderRow(s,Image,L,q,pic,n);};
         setup();CHECK(draw().empty()&&custom==2&&images==1&&lookups==1);
@@ -615,8 +616,8 @@ int main(){
         w.put<int32_t>(H+8,-1);CHECK(!draw().empty());setup();
         w.put<uint64_t>(item+RenderText,0);CHECK(!draw().empty());setup();
         w.put<uint64_t>(G,Image+TextVtable);CHECK(!draw().empty());setup();
-        for(uint32_t cap:{0u,3u,8192u}){w.put<uint32_t>(M+0x1c,cap);CHECK(!draw().empty());setup();}
-        w.put<uint64_t>(M+0x10,0);CHECK(!draw().empty());setup();
+        for(uint32_t cap:{0u,3u,8192u}){w.put<uint32_t>(M+0x2c,cap);CHECK(!draw().empty());setup();}
+        w.put<uint64_t>(M+0x20,0);CHECK(!draw().empty());setup();
         loaded=0;before=images;CHECK(!draw().empty()&&images==before);loaded=Texture;
         pic.play=false;before=custom;CHECK(!draw().empty()&&custom==before);pic.play=true;
         auto out=rowElements(s,Image,L);CHECK(out.size()==9&&has(out,"row 3 token=0x4f535201")&&has(out,"text=004f004b"));
@@ -634,6 +635,80 @@ int main(){
         say("prompt row text");CHECK(!lab.board().request().text[0]&&lab.board().request().vk==0x48);
         lab.board().report({"PROMPT row elements example"});CHECK(has(lab.frame(f),"example")&&lab.frame(f).empty());
         say("prompt row off");q=lab.board().request();CHECK(!q.on&&!q.vk&&!q.text[0]);
+    }
+    {   // Two rows reserve capacity together, stay ordered across holes, and preserve native rows.
+        RowRig r;auto q=r.request(true);q.details=true;q.detail.label=0x12;q.detail.function=0x105;
+        r.step(q,r.picture(),6);CHECK(r.tokenAt(6)==ModToken&&r.tokenAt(7)==DetailsToken);
+        CHECK(r.w.get<uint32_t>(r.row(7)+RowAction)==0x15&&r.w.get<uint32_t>(r.row(7)+RowDesc1+4)==0x105);
+        for(int k=0;k<3;++k){r.step(q,r.picture(),0,false);CHECK(r.tokenAt(6)==ModToken&&r.tokenAt(7)==DetailsToken);}
+        // The producer can leave holes: choose two eligible indices in source order, regardless of old ownership.
+        r.native(6,106);r.clearRow(1);r.step(q,r.picture(),0,false);
+        CHECK(r.tokenAt(1)==ModToken&&r.tokenAt(7)==DetailsToken&&r.tokenAt(6)==106);
+        auto ev=r.step(q,r.picture(),7);CHECK(evHas(ev,RowEvent::Stopped,"two free")&&!r.show.showing());
+        CHECK(r.tokenAt(6)==106&&r.activeAt(7)==0); // one available slot never produces a partial pair
+        r.step(q,r.picture(),5);CHECK(r.tokenAt(5)==ModToken&&r.tokenAt(6)==DetailsToken);
+        auto p=r.picture();p.fwd[0]=0;p.fwd[1]=1;r.step(q,p,0,false);
+        CHECK(!r.activeAt(5)&&!r.activeAt(6)&&r.activeAt(4));
+        r.step(q,r.picture(),5);q.on=false;r.step(q,r.picture(),0,false);
+        CHECK(!r.activeAt(5)&&!r.activeAt(6)&&r.activeAt(4));
+        q.on=true;r.step(q,r.picture(),5);r.native(6,888);q.on=false;r.step(q,r.picture(),0,false);
+        CHECK(!r.activeAt(5)&&r.tokenAt(6)==888&&r.activeAt(6));
+        q.on=true;r.step(q,r.picture(),4);q.details=false;r.step(q,r.picture(),0,false);
+        CHECK(r.tokenAt(4)==ModToken&&!r.activeAt(5)); // replacement by a single action clears details
+        q.details=true;r.nat.add=[&](uint64_t,int i,const Header& h){if(i==5)return;
+            for(size_t k=0;k<h.size();++k){r.w.put<uint8_t>(r.row(i)+k,h[k]);}r.w.put<uint8_t>(r.row(i)+RowActive,1);};
+        r.step(q,r.picture(),4);CHECK(!r.activeAt(4)&&!r.activeAt(5)); // rollback if second adder refuses
+    }
+    {   // The indexed text command uses logical mod-row indices, keeps action settings, and caps rows at two.
+        RowLab lab;RowRig r;RowHook h;h.install=[](RowBoard&){return std::string();};lab.bind(h);
+        Frame f;f.s=&r.s;f.base=Image;f.world=7;f.inWorld=true;
+        auto say=[&](const std::string& line){auto c=parse(line+" S1","S1");CHECK(c);return c?lab.run(*c,f):std::vector<std::string>{};};
+        CHECK(has(say("prompt row add 9 0xf3"),"action row on first"));
+        say("prompt row 9 0xf3 body 0 4");say("prompt row text 0 0041");say("prompt row key 0x48");
+        CHECK(has(say("prompt row text 1 0042"),"add the details"));
+        CHECK(has(say("prompt row add 0xbc 0xf3"),"refused")&&!lab.board().request().details);
+        say("prompt row add 0x12 0x105");say("prompt row text 1 0054006f00200041006c00650078");
+        auto q=lab.board().request();CHECK(q.details&&q.gated&&q.range==4&&q.vk==0x48&&q.text[0]==0x41);
+        CHECK(q.detail.label==0x12&&q.detail.function==0x105&&q.detail.text[0]==0x54);
+        CHECK(has(say("prompt row add 9 0xf3"),"two mod rows"));
+        CHECK(!parse("prompt row text 2 0041 S1","S1")&&!parse("prompt row text -1 0041 S1","S1"));
+        CHECK(!parse("prompt row add 9 0xf3 body 0 4 S1","S1"));
+        say("prompt row text 1");CHECK(!lab.board().request().detail.text[0]&&lab.board().request().text[0]==0x41);
+        say("prompt row off");q=lab.board().request();CHECK(!q.on&&!q.details&&!q.vk&&!q.text[0]&&!q.detail.text[0]);
+    }
+    {   // Correct keyboard table, bounded inventory, normal textures only; report once after a valid read.
+        World w;auto s=w.sampler();constexpr uint64_t M=0x45000000,Table=0x46000000,E=0x47000000,Texture=0x48000000;
+        KeycapReport report;CHECK(report.step(s,Image).empty());
+        w.put<uint64_t>(Image+HudGlobal,HudU);w.put<uint64_t>(HudU+0x3c8,M);
+        w.put<uint64_t>(M+0x20,Table);w.put<uint32_t>(M+0x2c,3);CHECK(report.step(s,Image).empty());
+        w.put<uint32_t>(M+0x2c,4);
+        for(int i=0;i<4;++i)w.put<uint32_t>(Table+0x18*i,0);
+        for(int i=0;i<3;++i){w.put<uint32_t>(Table+0x18*i,0x80000000+i);w.put<uint32_t>(Table+0x18*i+8,0x69+i);
+            w.put<uint64_t>(Table+0x18*i+0x10,E+0x100*i);w.put<uint64_t>(E+0x100*i+0x18,i==1?0:Texture);}
+        auto out=report.step(s,Image);CHECK(has(out,"0x69(F)")&&has(out,"0x6b(H)")&&!has(out,"0x6a(G)"));
+        CHECK(report.step(s,Image).empty());
+        CHECK((keyboardBinding(0x6b)==std::array<uint32_t,4>{2,0,0,0x6b}));
+    }
+    {   // Each renderer token owns its own text; a missing action keycap still allows details to update.
+        RowRig r;constexpr uint64_t L=0x50000000,T=0x51000000,H=0x52000000,M=0x53000000;
+        r.w.put<uint64_t>(L,Image+RowLogicVtable);r.w.put<uint64_t>(L+RenderSource,HudA);r.w.put<int32_t>(L+0xc0,0);
+        r.w.put<uint64_t>(HudU+0x3c8,M);r.w.put<uint64_t>(M+0x20,M+0x100);r.w.put<uint32_t>(M+0x2c,4);
+        RowRequest q=r.request();q.details=true;q.text=*rowText("0041");q.detail.text=*rowText("0042");q.vk=0x48;
+        r.step(q,r.picture(),2);
+        for(int i=0;i<RowCount;++i){const uint64_t item=L+RenderStride*i;
+            r.w.put<uint32_t>(item+RenderToken,r.tokenAt(i));r.w.put<uint8_t>(item+RenderActive,r.activeAt(i));
+            for(uint64_t off:{RenderText,RenderCaution,RenderGlyph}){
+                const uint64_t e=T+0x1000*i+off;r.w.put<uint64_t>(item+off,e);
+                r.w.put<uint64_t>(e,Image+(off==RenderGlyph?ImageVtable:TextVtable));r.w.put<uint64_t>(e+TextString,H);}
+            r.w.put<uint64_t>(item+RenderString,H);}
+        r.w.put<int32_t>(H+8,1);
+        int action=0,detail=0,images=0;RowRenderNative n;
+        n.text=[&](uint64_t e,const RowText& t){const int i=int((e-T)/0x1000);CHECK(i==2||i==3);CHECK(t[0]==(i==2?0x41:0x42));if(i==2)++action;else ++detail;};
+        n.nativeText=[](uint64_t,uint64_t){};n.key=[](uint64_t,const std::array<uint32_t,4>&){return uint64_t(0);};n.image=[&](uint64_t,uint64_t){++images;};
+        CHECK(renderRow(r.s,Image,L,q,r.picture(),n).find("not loaded")!=std::string::npos);
+        CHECK(action==2&&detail==2&&images==0);
+        r.w.put<uint32_t>(L+RenderStride*3+RenderToken,ModToken);action=detail=0;
+        renderRow(r.s,Image,L,q,r.picture(),n);CHECK(action==2&&detail==0); // distinct token must match cached token
     }
     if(failures){std::fprintf(stderr,"promptlab: %d failure(s)\n",failures);return 1;}
     std::puts("promptlab tests ok");return 0;

@@ -5,6 +5,11 @@ Engineering reference for OpenStrand contributors, a second independent static s
 deeper into the HUD widgets, custom text and the details card: the native prompt systems and possible ways to put their widgets
 over another player's body. Build 13300582, static research dated 2026-12-02. Implementation status: **Planned**.
 
+Since then: [the keyboard lookup and two-row study](interaction-prompt-re.md#keyboard-lookup-and-two-row-presentation)
+corrects the raw lookup to binding tag 2 (`EKeyCode`; tag 1 is mouse), traces binding-derived texture loading, and
+implements separate action/details rows. Its [live plan](interaction-prompt-re.md#two-row-and-keyboard-live-plan)
+checks both rows and the corrected H lookup. This study's positioned/detail subtree proposals remain plans.
+
 **Verdict:** the native action HUD has a usable insertion boundary, but inserting an ordinary row alone does not
 anchor it over a body. The cheapest complete candidate is a mod-owned instance of the game's positioned prompt
 subtree, using the game's text, glyph and animation helpers, with selection and hand-over handled by the mod.

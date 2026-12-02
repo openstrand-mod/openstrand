@@ -129,7 +129,7 @@ std::optional<uint32_t> rowKey(uint32_t vk){
 #endif
     return std::nullopt;}
 std::string validate(const Command& c){
-    if(c.verb==Verb::Row)return c.row==RowMode::Show?validateRow(c.label,c.function):std::string();
+    if(c.verb==Verb::Row)return c.row==RowMode::Show||c.row==RowMode::Add?validateRow(c.label,c.function):std::string();
     if(c.verb!=Verb::Reg)return {};
 #ifndef MUTANT_PROMPTLAB_SPECIAL
     if(c.id==SpecialId)return "id 0x265fb434 is the game's own cargo registration: the selector hands it to cargo code that faults without a cargo object (never registered)";
@@ -142,7 +142,7 @@ std::string validate(const Command& c){
 #endif
     return {};}
 
-const char* usage(){return "prompt reg ID SLOT LABEL ARG5 FLAG [X Y Z | body N] [angle DEG] | at ID X Y Z | body N | clear ID | all | dump | follow ID N | off | gates | project ID | row LABEL FUNCTION [body N RANGE] | row off | row dump | row text [UTF16HEX] | row key VK | row elements (each then the stamp)";}
+const char* usage(){return "prompt reg ID SLOT LABEL ARG5 FLAG [X Y Z | body N] [angle DEG] | at ID X Y Z | body N | clear ID | all | dump | follow ID N | off | gates | project ID | row LABEL FUNCTION [body N RANGE] | row add LABEL FUNCTION | row off | row dump | row text [N] [UTF16HEX] | row key VK | row elements (each then the stamp)";}
 std::optional<Command> parse(const std::string& line,const std::string& stamp){
     auto w=split(line);
     if(stamp.empty()||w.size()<3||w[0]!="prompt"||w.back()!=stamp)return std::nullopt;
@@ -154,10 +154,16 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         if(w.size()==3&&w[2]=="off"){c.row=RowMode::Off;return c;}
         if(w.size()==3&&w[2]=="dump"){c.row=RowMode::Dump;return c;}
         if(w.size()==3&&w[2]=="elements"){c.row=RowMode::Elements;return c;}
-        if((w.size()==3||w.size()==4)&&w[2]=="text"){
-            auto t=rowText(w.size()==4?w[3]:"");if(!t)return std::nullopt;c.row=RowMode::Text;c.text=*t;return c;}
+        if(w.size()>=3&&w.size()<=5&&w[2]=="text"){
+            size_t payload=3;
+            if(w.size()==5||(w.size()==4&&(w[3]=="0"||w[3]=="1"))){
+                auto index=number(w[3]);if(!index||*index>1)return std::nullopt;c.rowIndex=*index;payload=4;}
+            auto t=rowText(w.size()>payload?w[payload]:"");if(!t)return std::nullopt;c.row=RowMode::Text;c.text=*t;return c;}
         if(w.size()==4&&w[2]=="key"){
             auto vk=number(w[3]);if(!vk||!rowKey(*vk))return std::nullopt;c.row=RowMode::Key;c.vk=*vk;return c;}
+        if(w.size()==5&&w[2]=="add"){
+            auto label=number(w[3]),function=number(w[4]);if(!label||!function)return std::nullopt;
+            c.row=RowMode::Add;c.label=*label;c.function=*function;return c;}
         if(w.size()!=4&&w.size()!=7)return std::nullopt;
         const auto label=number(w[2]),function=number(w[3]);if(!label||!function)return std::nullopt;
         c.label=*label;c.function=*function;
@@ -534,17 +540,27 @@ void RowShow::step(const discovery::Sampler& s,uint64_t base,uint64_t P,const Ro
     uint64_t A=0;
     {const auto U=ptrAt(s,base+HudGlobal);const auto a=U?ptrAt(s,*U+HudActionSource):std::nullopt;if(a)A=*a;}
     auto emit=[&](RowEvent::Kind k,const char* why,int row){RowEvent e;e.kind=k;e.why=why;e.row=row;e.label=rq.label;e.function=rq.function;out.push(e);};
+    auto removeOwned=[&](int keep0=-1,int keep1=-1){
+        if(!A)return;
+        for(int i=0;i<RowCount;++i){if(i==keep0||i==keep1)continue;
+            const uint64_t r=A+RowsAt+RowStride*uint64_t(i);
+            const auto tok=rd<uint32_t>(s,r+RowToken);const auto act=rd<uint8_t>(s,r+RowActive);
+            if(tok&&act&&*act&&(*tok==ModToken||*tok==DetailsToken)){
+#ifndef MUTANT_PROMPTLAB_ROWS_OFF
+                n.remove(A,i);
+#else
+                if(*tok==ModToken)n.remove(A,i);
+#endif
+            }
+        }
+    };
     // Hides the row (removing it only while its token is still in it) and says why, once per change.
     auto hide=[&](const char* why){
         if(showing_){
-            if(A&&index_>=0&&index_<RowCount){
-                const auto tok=rd<uint32_t>(s,A+RowsAt+RowStride*uint64_t(index_)+RowToken);const auto act=rd<uint8_t>(s,A+RowsAt+RowStride*uint64_t(index_)+RowActive);
-#ifndef MUTANT_PROMPTLAB_ROW_TOKEN
-                if(tok&&act&&*tok==ModToken&&*act)n.remove(A,index_);
-#else
-                if(act&&*act)n.remove(A,index_);
+            removeOwned();
+#ifdef MUTANT_PROMPTLAB_ROW_TOKEN
+            if(A&&index_>=0&&index_<RowCount)n.remove(A,index_);
 #endif
-            }
             emit(RowEvent::Stopped,why,index_);showing_=false;index_=-1;refused_=why;return;}
         if(rq.on&&(!refused_||std::strcmp(refused_,why)))emit(RowEvent::Refused,why,-1);
         refused_=why;};
@@ -575,6 +591,9 @@ void RowShow::step(const discovery::Sampler& s,uint64_t base,uint64_t P,const Ro
         actionOk_=false;actionP_=P;actionGen_=rq.gen;actionFor_=rq.label;
         for(size_t k=0;k<PadTableLen;++k){const auto v=rd<uint32_t>(s,P+PadTable+4*k);if(!v)break;if(*v==rq.label){action_=uint32_t(k);actionOk_=true;break;}}}
     if(!actionOk_)return hide("the label is not in the game's label table");
+    uint32_t detailAction=0;bool detailOk=!rq.details;
+    if(rq.details)for(size_t k=0;k<PadTableLen;++k){const auto v=rd<uint32_t>(s,P+PadTable+4*k);if(!v)break;if(*v==rq.detail.label){detailAction=uint32_t(k);detailOk=true;break;}}
+    if(!detailOk)return hide("the details label is not in the game's label table");
     if(rq.gated){const RowSelection sel=rowSelect(rq,pic);if(!sel.ok)return hide(sel.why);}
     uint8_t active[RowCount]{};uint32_t token[RowCount]{};
     for(int i=0;i<RowCount;++i){
@@ -582,13 +601,39 @@ void RowShow::step(const discovery::Sampler& s,uint64_t base,uint64_t P,const Ro
         const auto a=rd<uint8_t>(s,r+RowActive);const auto t=rd<uint32_t>(s,r+RowToken);
         if(!a||!t)return hide("a HUD row is not readable");
         active[i]=*a;token[i]=*t;}
-    const int i=pickRow(active,token);
+    int i=pickRow(active,token),j=-1;
+    if(rq.details){
+        i=-1;
+        for(int k=0;k<RowCount;++k)if(!active[k]||token[k]==ModToken||token[k]==DetailsToken){
+            if(i<0)i=k;else{j=k;break;}}
+#ifndef MUTANT_PROMPTLAB_ROWS_CAPACITY
+        if(j<0)return hide("two free HUD rows are needed");
+#else
+        if(j<0)j=i;
+#endif
+#ifdef MUTANT_PROMPTLAB_ROWS_ORDER
+        std::swap(i,j);
+#endif
+    }
     if(i<0||i>=RowCount)return hide("all eight HUD rows are in use");
+    removeOwned(i,j);
     const Header h=makeHeader(ModToken,action_,rq.label,*src,rq.function);
     n.add(A,i,h);n.available(A,i,1);n.executed(A,i,0);n.feedback(A,i,0);n.progress(A,i,0.0f);
     const uint64_t r=A+RowsAt+RowStride*uint64_t(i);
     const auto a=rd<uint8_t>(s,r+RowActive);const auto t=rd<uint32_t>(s,r+RowToken);
     if(!a||!t||!*a||*t!=ModToken)return hide("the game's adder did not take the row");
+    if(rq.details){
+#ifndef MUTANT_PROMPTLAB_ROWS_DISTINCT
+        const uint32_t detailToken=DetailsToken;
+#else
+        const uint32_t detailToken=ModToken;
+#endif
+        const Header dh=makeHeader(detailToken,detailAction,rq.detail.label,*src,rq.detail.function);
+        n.add(A,j,dh);n.available(A,j,1);n.executed(A,j,0);n.feedback(A,j,0);n.progress(A,j,0.0f);
+        const auto da=rd<uint8_t>(s,A+RowsAt+RowStride*uint64_t(j)+RowActive);
+        const auto dt=rd<uint32_t>(s,A+RowsAt+RowStride*uint64_t(j)+RowToken);
+        if(!da||!dt||!*da||*dt!=DetailsToken){removeOwned();return hide("the game's adder did not take the details row");}
+    }
     if(!showing_)emit(RowEvent::Showing,"",i);
     showing_=true;index_=i;refused_=nullptr;}
 
@@ -676,27 +721,72 @@ bool renderSource(const discovery::Sampler& s,uint64_t base,uint64_t logic,uint6
     if(*special||*mode)return false;
 #endif
     A=*source;return true;}
+bool keyboardTable(const discovery::Sampler& s,uint64_t manager,uint64_t& table,uint32_t& cap){
+    const auto t=ptrAt(s,manager+0x20);const auto c=rd<uint32_t>(s,manager+0x2c);
+#ifndef MUTANT_PROMPTLAB_RENDER_TABLE
+    if(!t||!c||!*c||*c>4096||(*c&(*c-1)))return false;
+#endif
+    table=t.value_or(0);cap=c.value_or(0);return true;
+}
+}
+std::array<uint32_t,4> keyboardBinding(uint32_t key){
+#ifndef MUTANT_PROMPTLAB_KEY_TAG
+    return {2,0,0,key}; // EKeyCode: tag 1 is EMouseButton, despite both using integer constants.
+#else
+    return {1,0,0,key};
+#endif
+}
+std::vector<std::string> KeycapReport::step(const discovery::Sampler& s,uint64_t base){
+    if(logged_)return {};
+    const auto U=ptrAt(s,base+HudGlobal);const auto manager=U?ptrAt(s,*U+0x3c8):std::nullopt;
+    uint64_t table=0;uint32_t cap=0;if(!manager||!keyboardTable(s,*manager,table,cap))return {};
+    std::vector<uint32_t> keys;
+    for(uint32_t i=0;i<cap;++i){
+        const uint64_t slot=table+0x18*uint64_t(i);const auto hash=rd<uint32_t>(s,slot);
+        if(!hash)return {};
+        if(!*hash)continue;
+        const auto key=rd<uint32_t>(s,slot+8);const auto entry=ptrAt(s,slot+0x10);
+        if(!key||!entry)return {};
+        const auto texture=rd<uint64_t>(s,*entry+0x18);if(!texture)return {};
+        if(pointerLike(*texture))keys.push_back(*key);
+    }
+    std::sort(keys.begin(),keys.end());keys.erase(std::unique(keys.begin(),keys.end()),keys.end());
+    std::string line="PROMPT row keyboard keycaps loaded (EKeyCode):";
+    for(uint32_t key:keys){line+=" "+hex(key);if(key>=0x64&&key<=0x7d)line+="("+std::string(1,char('A'+key-0x64))+")";}
+    if(keys.empty())line+=" none";
+#ifndef MUTANT_PROMPTLAB_KEY_REPORT_ONCE
+    logged_=true;
+#endif
+    return {line};
 }
 std::string renderRow(const discovery::Sampler& s,uint64_t base,uint64_t logic,const RowRequest& rq,const RowPicture& pic,const RowRenderNative& n){
     uint64_t A=0;
+    std::string refusal;
     if(!pic.play||!pic.world||!renderSource(s,base,logic,A))return "renderer/source not ready";
     for(int i=0;i<RowCount;++i){
         const uint64_t item=logic+RenderStride*uint64_t(i),r=A+RowsAt+RowStride*uint64_t(i);
         const auto token=rd<uint32_t>(s,r+RowToken),cached=rd<uint32_t>(s,item+RenderToken);
         const auto active=rd<uint8_t>(s,item+RenderActive);
 #ifndef MUTANT_PROMPTLAB_RENDER_OWN
-        if(!token||!cached||*token!=ModToken||*cached!=ModToken||!active||!*active)continue;
+        if(!token||!cached||(*token!=ModToken&&*token!=DetailsToken)||*cached!=*token||!active||!*active)continue;
 #else
         if(!token||!cached||!active||!*active)continue;
 #endif
+        const bool details=*token==DetailsToken;
+#ifdef MUTANT_PROMPTLAB_ROWS_TEXT
+        const RowContent& appearance=static_cast<const RowContent&>(rq);
+#else
+        const RowContent& appearance=details?rq.detail:static_cast<const RowContent&>(rq);
+#endif
+        const bool on=rq.on&&(!details||rq.details);
         // The source and the renderer must both still identify this row as ours. No retained element pointers.
         const auto text=ptrAt(s,item+RenderText),caution=ptrAt(s,item+RenderCaution);
         if(!text||!caution||!elementType(s,*text,base,TextVtable)||!elementType(s,*caution,base,TextVtable)||
            !uiString(s,*text+TextString)||!uiString(s,*caution+TextString)||!uiString(s,item+RenderString))return "text elements not ready";
         for(uint64_t e:{*text,*caution}){
-            if(rq.on&&rq.text[0]){
+            if(on&&appearance.text[0]){
 #ifndef MUTANT_PROMPTLAB_RENDER_TEXT
-                n.text(e,rq.text);
+                n.text(e,appearance.text);
 #endif
             }else{
 #ifndef MUTANT_PROMPTLAB_RENDER_RESTORE
@@ -704,26 +794,24 @@ std::string renderRow(const discovery::Sampler& s,uint64_t base,uint64_t logic,c
 #endif
             }
         }
-        if(rq.on&&rq.vk){
-            const auto key=rowKey(rq.vk);if(!key)return "unknown Windows VK";
+        if(on&&appearance.vk){
+            const auto applyKey=[&]()->std::string{
+            const auto key=rowKey(appearance.vk);if(!key)return "unknown Windows VK";
             const auto U=ptrAt(s,base+HudGlobal);const auto manager=U?ptrAt(s,*U+0x3c8):std::nullopt;
-            const auto table=manager?ptrAt(s,*manager+0x10):std::nullopt;
-            const auto cap=manager?rd<uint32_t>(s,*manager+0x1c):std::nullopt;
-#ifndef MUTANT_PROMPTLAB_RENDER_TABLE
-            if(!table||!cap||!*cap||*cap>4096||(*cap&(*cap-1)))return "raw-key icon table not ready";
-#else
-            (void)table;(void)cap;
-#endif
+            uint64_t table=0;uint32_t cap=0;
+            if(!manager||!keyboardTable(s,*manager,table,cap))return "keyboard icon table not ready";
             const auto glyph=ptrAt(s,item+RenderGlyph);
             if(!glyph||!elementType(s,*glyph,base,ImageVtable))return "glyph element not ready";
-            const uint64_t texture=n.key(*manager,*key);
+            const uint64_t texture=n.key(*manager,keyboardBinding(*key));
 #ifndef MUTANT_PROMPTLAB_RENDER_LOADED
             if(!pointerLike(texture))return "H normal keycap is not loaded";
 #endif
             n.image(*glyph,texture);
+            return {};};
+            const std::string why=applyKey();if(!why.empty())refusal=why;
         }
     }
-    return {};}
+    return refusal;}
 std::vector<std::string> rowElements(const discovery::Sampler& s,uint64_t base,uint64_t logic){
     uint64_t A=0;if(!renderSource(s,base,logic,A))return {"PROMPT row elements refused: renderer/source not ready"};
     std::vector<std::string> out={"PROMPT row elements logic="+hex(logic)+" A="+hex(A)+" (after native update)"};
@@ -747,7 +835,7 @@ std::vector<std::string> rowDumpLines(const discovery::Sampler& s,uint64_t base)
     for(int i=0;i<RowCount;++i){
         const uint64_t r=*A+RowsAt+RowStride*uint64_t(i);
         const auto act=rd<uint8_t>(s,r+RowActive);const auto av=rd<uint8_t>(s,r+RowAvailable);const auto tok=rd<uint32_t>(s,r+RowToken);const auto action=rd<uint32_t>(s,r+RowAction);const auto label=rd<uint32_t>(s,r+RowLabelAt);
-        std::string line="PROMPT row dump row "+std::to_string(i)+" active="+(act?std::to_string(*act):std::string("unknown"))+" token="+hx(tok)+(tok&&*tok==ModToken?" (mine)":"")+" action="+un(action)+" label="+un(label);
+        std::string line="PROMPT row dump row "+std::to_string(i)+" active="+(act?std::to_string(*act):std::string("unknown"))+" token="+hx(tok)+(tok&&*tok==ModToken?" (mine)":tok&&*tok==DetailsToken?" (mine details)":"")+" action="+un(action)+" label="+un(label);
         for(const uint64_t d:{uint64_t(RowDesc1),uint64_t(RowDesc2)}){
             const auto src=rd<uint8_t>(s,r+d);const auto fn=rd<uint32_t>(s,r+d+4);const auto st=rd<uint32_t>(s,r+d+8);
             line+=std::string(d==RowDesc1?" desc1":" desc2")+" source="+(src?std::to_string(*src):std::string("unknown"))+" function="+hx(fn)+" style="+un(st);}
@@ -769,11 +857,13 @@ std::vector<std::string> RowLab::run(const Command& c,const Frame& f){
         if(!f.s)return refuse("no game memory reader");
         return rowDumpLines(*f.s,f.base);}
     if(c.row==RowMode::Off){
-        RowRequest q=board_.request();q.on=false;q.text={};q.vk=0;q.gen=++gen_;board_.publish(q);
-        return {installed_?"PROMPT row off ok: no row is added from the next frame (a row still holding the mod's token is removed)":"PROMPT row off ok: nothing was shown"};}
+        RowRequest q;q.gen=++gen_;board_.publish(q);
+        return {installed_?"PROMPT row off ok: both mod rows stop next frame (only matching tokens are removed)":"PROMPT row off ok: nothing was shown"};}
     if(c.row==RowMode::Text||c.row==RowMode::Key){
         RowRequest q=board_.request();if(!q.on)return refuse("turn a row on first");
+        if(c.row==RowMode::Text&&c.rowIndex==1&&!q.details)return refuse("add the details row first");
         if(c.row==RowMode::Key){if(!rowKey(c.vk))return refuse("unknown Windows VK (only H / 0x48 is supported)");q.vk=c.vk;}
+        else if(c.rowIndex==1)q.detail.text=c.text;
         else q.text=c.text;
         q.gen=++gen_;board_.publish(q);
         return {c.row==RowMode::Text?"PROMPT row text queued (empty restores the label's text)":"PROMPT row key queued: Windows VK 0x48 -> EKeyCode 0x6b (H; keyboard only)"};}
@@ -784,6 +874,11 @@ std::vector<std::string> RowLab::run(const Command& c,const Frame& f){
         board_.publish(rowPicture(f));board_.inspect();
         return {"PROMPT row elements queued: waiting for the native renderer callback"};}
     if(const std::string why=validateRow(c.label,c.function);!why.empty())return refuse(why);
+    if(c.row==RowMode::Add){
+        RowRequest q=board_.request();if(!q.on)return refuse("turn an action row on first");
+        if(q.details)return refuse("two mod rows already requested");
+        q.details=true;q.detail.label=c.label;q.detail.function=c.function;q.gen=++gen_;board_.publish(q);
+        return {"PROMPT row add queued: details row 1 follows action row 0, with the same body/range guards"};}
     if(!bound_||!h_.install)return refuse(h_.unavailable.empty()?"the row hook is not bound":h_.unavailable);
     if(!f.s)return refuse("no game memory reader");
     if(!f.inWorld||!f.world)return refuse("not in game");
@@ -826,7 +921,7 @@ const discovery::Sampler* hookSampler=nullptr;uint64_t hookBase=0;
 RowShow hookShow;RowNative hookNative;bool hookInstalled=false;
 using Producer=void(*)(void*);Producer hookProducer=nullptr;
 using Renderer=void(*)(uint64_t,uint64_t);Renderer hookRenderer=nullptr;
-RowRenderNative hookRenderNative;std::string renderRefusal;
+RowRenderNative hookRenderNative;std::string renderRefusal;KeycapReport hookKeycaps;
 void renderFunction(uint64_t logic,uint64_t context){
     hookRenderer(logic,context);
     RowBoard* b=hookBoard.load(std::memory_order_acquire);if(!b)return;
@@ -834,6 +929,7 @@ void renderFunction(uint64_t logic,uint64_t context){
         const auto rq=b->request();const auto pic=b->picture();
         const std::string why=renderRow(*hookSampler,hookBase,logic,rq,pic,hookRenderNative);
         std::vector<std::string> lines;
+        if(rq.on&&pic.play&&pic.world)lines=hookKeycaps.step(*hookSampler,hookBase);
         if(rq.on&&why!=renderRefusal)lines.push_back(why.empty()?"PROMPT row appearance applied":"PROMPT row appearance refused: "+why);
         renderRefusal=why;
         if(b->inspecting()){
@@ -872,6 +968,7 @@ RowHook rowHook(const discovery::Sampler& s){
         if(const std::string why=checkRowSite(s,B);!why.empty())return why;
         if(const std::string why=checkRowRenderer(s,B);!why.empty())return why;
         hookSampler=&s;hookBase=B;hookProducer=reinterpret_cast<Producer>(B+RowProducer);
+        hookKeycaps=KeycapReport{};
         hookRenderer=reinterpret_cast<Renderer>(B+RowUpdate);
         hookRenderNative.text=[B](uint64_t e,const RowText& text){
             uint64_t handle=0;
@@ -879,9 +976,8 @@ RowHook rowHook(const discovery::Sampler& s){
             reinterpret_cast<void(*)(uint64_t,const uint64_t*)>(B+TextSet)(e,&handle);
             reinterpret_cast<void(*)(uint64_t*)>(B+StringRelease)(&handle);};
         hookRenderNative.nativeText=[B](uint64_t e,uint64_t str){reinterpret_cast<void(*)(uint64_t,uint64_t)>(B+TextSet)(e,str);};
-        hookRenderNative.key=[&s,B](uint64_t manager,uint32_t key){
-            const uint32_t descriptor[4]={1,0,0,key}; // binding domain 1 = raw EKeyCode, not the row's device source
-            const uint64_t entry=reinterpret_cast<uint64_t(*)(uint64_t,const uint32_t*,uint8_t)>(B+KeyLookup)(manager,descriptor,0);
+        hookRenderNative.key=[&s,B](uint64_t manager,const std::array<uint32_t,4>& descriptor){
+            const uint64_t entry=reinterpret_cast<uint64_t(*)(uint64_t,const uint32_t*,uint8_t)>(B+KeyLookup)(manager,descriptor.data(),0);
             return pointerLike(entry)?ptrAt(s,entry+0x18).value_or(0):0;};
         hookRenderNative.image=[B](uint64_t e,uint64_t texture){reinterpret_cast<void(*)(uint64_t,uint64_t)>(B+ImageSet)(e,texture);};
         hookNative.add=[B](uint64_t A,int i,const Header& hd){reinterpret_cast<void(*)(void*,int,const void*)>(B+RowAdd)(reinterpret_cast<void*>(A),i,hd.data());};
