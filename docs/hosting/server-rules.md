@@ -80,7 +80,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `map` | `on`, `off` | `on` | `off` | `off` |
 | `world` | `save`, `server` | `save` | `save` | `server` |
 | `cargo` | `on`, `off` | `on` | `off` | `on` |
-| `case_absent_seconds` | seconds, 0 = forever | `600` | `600` | `600` |
+| `case_absent_seconds` | seconds, 0 to 2592000 (30 days), 0 = forever | `600` | `600` | `600` |
 | `enemies` | `on`, `off` | `on` | `off` | `on` |
 | `lockers` | `on`, `off` | `on` | `off` | `on` |
 | `free_build` | `off`, `on` | `off` | `off` | `off` |

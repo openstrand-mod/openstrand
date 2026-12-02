@@ -1701,7 +1701,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="voice")pick(p.voice,{"on","off"});
     else if(key=="chat")pick(p.chat,{"on","off"});
     else if(key=="cargo")pick(p.cargo,{"on","off"});
-    else if(key=="case_absent_seconds")number(p.caseAbsentSeconds,0,INT64_MAX);
+    else if(key=="case_absent_seconds")number(p.caseAbsentSeconds,0,2592000);
     else if(key=="enemies")pick(p.enemies,{"on","off"});
     else if(key=="lockers")pick(p.lockers,{"on","off"});
     else if(key=="story_cases")pick(p.storyCases,{"players","off","on"});
