@@ -16,6 +16,9 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
     Command c;uint64_t n=0;
     if(!number(w[1],n)||n>=MaxIndex)return std::nullopt;c.index=unsigned(n);
     if(w[0]=="rec"&&w.size()==3)return c;
+    if(w[0]=="move"&&w.size()==6){
+        for(int k=0;k<3;++k){try{size_t used=0;double d=std::stod(w[2+k],&used);if(used!=w[2+k].size()||!std::isfinite(d)||std::fabs(d)>1e6)return std::nullopt;c.at[k]=d;}catch(...){return std::nullopt;}}
+        c.move=true;return c;}
     if(w[0]!="field"||w.size()!=6)return std::nullopt;
     c.write=true;
 #ifndef MUTANT_RECPROBE_BOUNDS

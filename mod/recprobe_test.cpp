@@ -17,6 +17,8 @@ int main(){
     CHECK(!parse("field 3 0x21 u8 256 t1",s)&&!parse("field 3 0x30 u32 0x100000000 t1",s));
     CHECK(parse("field 3 0x23c u32 1 t1",s)&&parse("field 3 0x238 u64 1 t1",s));
     CHECK(!parse("field 3 0x21 i8 1 t1",s)&&!parse("field 3 0x21 u8 x t1",s)&&!parse("field 3 0x30 f32 nan t1",s)&&!parse("field 3 0x30 f32 1e12 t1",s));
+    auto mv=parse("move 7 1054.5 412.75 143.6 t1",s);CHECK(mv&&mv->move&&!mv->write&&mv->index==7&&mv->at[0]==1054.5&&mv->at[2]==143.6);
+    CHECK(!parse("move 7 1 2 t1",s)&&!parse("move 7 1 2 nan t1",s)&&!parse("move 7 1 2 3e7 t1",s)&&!parse("move 7832 1 2 3 t1",s));
     uint8_t rec[RecordSize]{};uint64_t handle=0xabc;std::memcpy(rec+0x18,&handle,8);rec[0x20]=7;rec[0x21]=2;float amount=40,life=900;
     std::memcpy(rec+0x100,&amount,4);std::memcpy(rec+0x30,&life,4);
     auto d=dump(rec,5,40);

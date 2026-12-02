@@ -476,7 +476,9 @@ record in process memory.
 | H4 veto | **Confirmed: `+0x204` bit 31.** With the bit set on a ground crate, E (twice, 0.9 m away, facing it) left it at location 1, and the cargo menu (I) did not stage it while the control crate next to it was staged (location 2, carrier 12). With the bit cleared, the first E took it. No fault. Area change and load with the bit set were not tried (H4b: the game may free such a record, so the mod sets it only within 15 m). |
 | H6 death | A carried crate, porter placed 80 m up: on the fatal landing the record went to location 1 at the landing place (carrier 0, `+0x84` 0x1fffff, slot cleared) with contents 900 -> 820. Handle and index unchanged. After the Seam revive (hold LMB) it read location 6 (state `0x607`) at the same place, and a few minutes later it was back on the porter (location 2, carrier 1) with no input. Location 6 looks like the game's own return-to-porter state. Voidout not tried. |
 
-Not run yet: voidout, H7 (vehicles, carts, terminals). The game's own autosave on returning
+| H7b move | **Confirmed: the game's call, not a write.** Writing `+0x38` (x + 3 m) on a ground crate: `rec` showed the new place at once and the old one 3 s later (the entity owns the transform and writes it back). `2cb2e00(record, transform, 1)` with the same place and the record's own rotation (lab command `move`): the new place held for 20 s, no fault. The mod's Move action uses that call. |
+
+Not run yet: voidout, H7a/H7c (vehicles, carts, terminal shelves). The game's own autosave on returning
 to the title screen made the load restore the newer state; a check that needs an older state must load that save by
 name.
 

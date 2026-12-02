@@ -1424,6 +1424,7 @@ struct Runtime final:ds::Transport {
     std::filesystem::path environmentCommand;std::unique_ptr<mod::environment::Reader> environmentReader;
     std::unique_ptr<mod::environment::Sync> environmentSync;uint64_t environmentReadAt=0,environmentApplyAt=0;bool environmentSend=false;std::string environmentLastRow;
     std::unique_ptr<mod::weather::Share> weatherShare;std::optional<float> hostRain;uint64_t hostRainAt=0;   // guest: shared rain
+    std::function<void(uint64_t,const mod::puppet::Transform&)> cargoPlace;   // record address, new place (research H7b)
     std::function<void(uint32_t)> cargoGive,cargoDelete;std::function<void(uint8_t,const mod::puppet::Transform&,bool)> construct;std::function<uint32_t(uint8_t,const mod::puppet::Transform&,const std::vector<uint16_t>&)> constructRequest;std::function<bool(uint64_t,unsigned,bool)> partToggle;
     std::function<void(const std::array<float,4>&,const std::array<float,4>&,const mod::puppet::Transform&,bool,bool,bool)> unconstruct;
     std::function<void()> continueLastSave;mod::AutoContinue autoContinue;bool autoNoted=false,continueAgain=false;
@@ -1726,11 +1727,12 @@ struct Runtime final:ds::Transport {
     struct CaseGive {std::string id;uint32_t hash=0;uint64_t at=0;};
     std::vector<CaseGive> caseGives;                                   // AddToPorter done, the record not seen yet (8 s, then addFailed)
     std::map<std::string,uint64_t> caseLogAt;                          // log throttle by line kind
-    struct CaseCounts {uint64_t sent=0,fed=0,created=0,added=0,deleted=0,unapplied=0,notices=0,failed=0,vetoes=0,setlife=0,setamount=0;} caseCount;
+    struct CaseCounts {uint64_t sent=0,fed=0,created=0,added=0,deleted=0,unapplied=0,notices=0,failed=0,vetoes=0,moves=0,setlife=0,setamount=0;} caseCount;
     std::function<std::vector<mod::cargo::Record>(bool)> caseRecords;
     std::function<void(uint32_t,const std::array<double,3>&)> caseMake;     // CreateBaggage(hash, game axes)
     std::function<void(uint32_t)> caseAdd,caseRemove;                       // CreateAndAddBaggageToPlayer(hash); DeleteBaggage(index)
-    std::function<bool(uint32_t,uint64_t,bool)> caseVeto;                   // record index, its slot handle, on: +204 bit 31 (false: not that record)
+    std::function<bool(uint32_t,uint64_t,bool)> caseVeto;
+    std::function<bool(uint32_t,uint64_t,const std::array<double,3>&)> caseMove;   // record index, its slot handle, the place (game axes): lying cases only                   // record index, its slot handle, on: +204 bit 31 (false: not that record)
     std::function<bool(uint32_t,uint64_t,unsigned,const float*)> caseWrite; // guarded record writes: +30/+34 condition, +100 amount
     void tickCaseLedger(uint64_t now);
     // Hand-over, loss and use through the ledger (docs/design/case-ledger.md "What becomes of today's features"): H on a ledger case

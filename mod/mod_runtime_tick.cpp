@@ -401,7 +401,12 @@ namespace mod_runtime {
                     else if(!readRec())note("CARGO rec: unreadable\n");
                     else{
                         std::memcpy(&item,rec+0x28,8);
-                        if(rp->write&&!item)note("CARGO field: record not in use, nothing written\n");
+                        if(rp->move){
+                            // The game's own placing call keeps the record and its entity together (a written +38 snaps back).
+                            if(!item||rec[0x21]!=1||!cargoPlace)note("CARGO move: not a case lying in the world, or no place call\n");
+                            else{mod::puppet::Transform t;for(int k=0;k<3;++k)t.position[k]=rp->at[k];std::memcpy(t.rotation.data(),rec+0x50,36);
+                                cargoPlace(manager+0x20+uint64_t(mod::recprobe::RecordSize)*rp->index,t);note("CARGO move done\n");readRec();}}
+                        else if(rp->write&&!item)note("CARGO field: record not in use, nothing written\n");
                         else if(rp->write){
 #ifdef _WIN32
                             auto* field=reinterpret_cast<uint8_t*>(manager+0x20+uint64_t(mod::recprobe::RecordSize)*rp->index+rp->offset);

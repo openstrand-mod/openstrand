@@ -47,6 +47,15 @@ namespace mod_runtime {
                 return false;
 #endif
             };
+            caseMove=[this](uint32_t index,uint64_t slot,const std::array<double,3>& at){
+                // The game's placing call (2cb2e00, research H7b): place and entity together; the case keeps its rotation.
+                if(!cargoPlace||index>=mod::cargo::MaxRecords)return false;
+                uint64_t manager=0,vtable=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable)return false;
+                uint8_t head[0x78]{};if(!mod::cargo::readRecordField(*sampler,manager,index,0,head,sizeof head))return false;
+                uint64_t handle=0,item=0;std::memcpy(&handle,head+0x18,8);std::memcpy(&item,head+0x28,8);
+                if(handle!=slot||!item||head[0x21]!=mod::cargo::InWorld)return false;
+                mod::puppet::Transform t;t.position=at;std::memcpy(t.rotation.data(),head+0x50,36);
+                cargoPlace(manager+0x20+0x240ull*index,t);return true;};
             caseVeto=[this](uint32_t index,uint64_t slot,bool on){
                 // The game's candidate scans (E, grab, the cargo menu) skip a record with +204 bit 31 (research H4b, live
                 // 2026-12-02). Written in place on the game thread, only to the record that still has this handle.
@@ -69,6 +78,7 @@ namespace mod_runtime {
             caseAdd=[this](uint32_t hash){
                 mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=swapAxes(cache.local.position);r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;fakeLedger.push_back(r);};
             caseRemove=[this](uint32_t index){for(auto it=fakeLedger.begin();it!=fakeLedger.end();++it)if(it->index==index){fakeLedger.erase(it);break;}};
+            caseMove=[this](uint32_t index,uint64_t slot,const std::array<double,3>& at){for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot&&mod::cargo::location(r)==mod::cargo::InWorld){r.position=at;return true;}return false;};
             caseVeto=[this](uint32_t index,uint64_t slot,bool on){for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot){r.flags=on?(r.flags|0x80000000u):(r.flags&0x7fffffffu);return true;}return false;};
             caseWrite=[this](uint32_t index,uint64_t slot,unsigned offset,const float* values){
                 for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot){
@@ -162,6 +172,14 @@ namespace mod_runtime {
                 ++caseCount.deleted;
                 if(caseLog("delete"+std::to_string(a.slot),now,5000)){o<<"CASES delete record "<<a.index<<" item "<<a.hash<<"\n";note(o.str().c_str());}
                 break;
+            case Action::Move:{
+#ifndef MOD_MUTANT_CASES_WIRE_NO_MOVE
+                const auto at=swapAxes(a.at);
+                if(caseMove(a.index,a.slot,at)){++caseCount.moves;
+                    if(caseLog("move"+std::to_string(a.slot),now,5000)){o<<"CASES move "<<a.id<<" record "<<a.index<<" to "<<at[0]<<","<<at[1]<<","<<at[2]<<"\n";note(o.str().c_str());}}
+                else if(caseLog("movemiss",now,5000))note("CASES move not applied: the record changed or no place call\n");
+#endif
+                break;}
             case Action::Veto:
 #ifndef MOD_MUTANT_CASES_WIRE_NO_VETO
                 if(caseVeto(a.index,a.slot,a.on)){++caseCount.vetoes;
@@ -252,6 +270,10 @@ namespace mod_runtime {
             for(auto& r:fakeLedger)if(r.hash==hash){
                 if(verb=="life"){r.life[0]=a;r.life[1]=b;}else r.amount=a;
                 return 1;}
+            return 0;}
+        if(verb=="nudge"){   // the case lying here was pushed (game axes): "nudge HASH DX DY DZ"
+            uint32_t hash=0;std::array<double,3> d{};in>>hash>>d[0]>>d[1]>>d[2];if(in.fail())return 0;
+            for(auto& r:fakeLedger)if(r.hash==hash&&mod::cargo::location(r)==mod::cargo::InWorld){for(int k=0;k<3;++k)r.position[k]+=d[k];return 1;}
             return 0;}
         if(verb=="vanish"){   // the game freed a carried record (used up, or made lost cargo: the porter's state tells which)
             uint32_t hash=0;in>>hash;
