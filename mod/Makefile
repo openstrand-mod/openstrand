@@ -1763,7 +1763,7 @@ storysave-test:
 # The interaction-prompt lab verb (promptlab.h; lab only): the parser, the 0x40-byte input block, the pins, register/move/clear/
 # dump/follow against a fake player system, the refusals and the world change; one mutant per protection.
 PROMPTLAB_SRC = promptlab_test.cpp promptlab.cpp discovery.cpp ../core/core.cpp
-PROMPTLAB_MUTANTS = PROMPTLAB_GATE PROMPTLAB_PINS PROMPTLAB_BLOCK_ANGLE PROMPTLAB_ANGLE PROMPTLAB_RANGE PROMPTLAB_MAX PROMPTLAB_FOREIGN PROMPTLAB_WORLD PROMPTLAB_GAME
+PROMPTLAB_MUTANTS = PROMPTLAB_GATE PROMPTLAB_PINS PROMPTLAB_BLOCK_ANGLE PROMPTLAB_ANGLE PROMPTLAB_RANGE PROMPTLAB_MAX PROMPTLAB_FOREIGN PROMPTLAB_WORLD PROMPTLAB_GAME PROMPTLAB_SPECIAL PROMPTLAB_SLOT PROMPTLAB_LABEL PROMPTLAB_LIMIT PROMPTLAB_HEADING PROMPTLAB_WRAP PROMPTLAB_ARB PROMPTLAB_PROJECT_PIN PROMPTLAB_UNKNOWN
 build/promptlab-test: $(PROMPTLAB_SRC) promptlab.h discovery.h | build
 	$(CXX) $(FLAGS) $(PROMPTLAB_SRC) -o $@
 .PHONY: promptlab-test

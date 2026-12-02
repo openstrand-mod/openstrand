@@ -795,3 +795,7 @@ Same place, the record as round 2 proposes: `prompt reg 1 3 9 0 1` 1.75 m ahead 
 The list holds it (slot 3, label 9, flag 1); the player-action object still reads record 0, slot 3, label 0, counter
 `0xffffffff`: **not selected**. A tutorial tip (Fast Travel) was on screen, which may hold the controller gate
 (`C+0x54b8`/`+0x54bc`). Next: read the gates (round 2, R4 "Watch or log") instead of another argument guess.
+
+## The lab verb after round 2
+
+The verb now follows round 2 (debug-menu.md, "Interaction prompt"). `prompt reg ID SLOT LABEL ARG5 FLAG ...` takes the pad-action slot (`record+0x48`, 0 to `0x49`) and the localized label (`record+0x4c`, 0 to `0xe8` except `0xbc`) and refuses anything else, and the special id `0x265fb434`. `angle DEG` is written into the game's own record at `+0x50` (the selector's limit), after the registration and after every move, into the record found by its id in the list. `prompt gates` logs the selector's inputs read-only: controller `+0x54b8/+0x54bc`, the context and its list, the cooldown, and for each record of the mod's own its limit, the planar angle (heading `atan2(-fx,fy)` from `E+0xec/+0xf0`, read from `0x25e48d0`, not yet confirmed live), the height difference and the pad arbitration (step 10). `prompt project ID` calls `0x26ec300` on the record raised by 1 m after a check of the function's first bytes (`bool f(const double point[3], float limit, float* max)`; the third argument is optional and written as an f32). None of this has run live.
