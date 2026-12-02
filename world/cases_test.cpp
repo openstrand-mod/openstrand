@@ -198,6 +198,79 @@ static void caps(){
     auto page=full.read("new",0,1,0,0,1500,1000);CHECK(page.get("more").boolean()&&page.get("cases").items().size()==cases::PageMax);
     std::set<std::string> all;unsigned pages=0;uint64_t cursor=0;do{page=full.read("new",cursor,1,0,0,1500,1000);for(auto& c:page.get("cases").items())CHECK(all.insert(c.get("id").string()).second);cursor=uint64_t(page.get("version").integer());++pages;}while(page.get("more").boolean()&&pages<100);CHECK(all.size()==cases::MaxCases);
 }
+static Value unitBody(const std::string& id,int64_t mission,int unit,const std::string& where="porter",double x=0){
+    auto v=parse("{\"op\":\"make\",\"hash\":123,\"item\":456,\"life\":[1,0.5],\"y\":0,\"z\":0,\"area\":1,\"flags\":3,\"type\":1}");
+    v.set("id",id);v.set("mission",mission);v.set("unit",unit);v.set("where",where);v.set("x",x);return v;
+}
+// Story units: one case u<mission>.<unit> for the whole group, made idempotently by id, final once delivered.
+static void units(){
+    Lab l;
+    auto a=l.say("ann",unitBody("u100.3",100,3));
+    CHECK(a.status==200&&a.body.get("case").get("id").string()=="u100.3");
+    auto c=l.s.find("u100.3");
+    CHECK(c&&c->mission==100&&c->unit==3&&c->hash==123&&c->item==456&&c->flags==3&&c->type==1&&c->where=="porter"&&c->holder=="ann"&&c->owner=="ann");
+    auto e=a.body.get("case");CHECK(e.get("unit").integer()==3&&e.get("mission").integer()==100&&e.get("flags").integer()==3&&e.get("type").integer()==1&&e.get("delivered").integer()==0&&e.get("by").string().empty());
+    // A second make of the same id answers the existing case: never a second one, and the second maker does not take it.
+    auto again=l.say("bob",unitBody("u100.3",100,3));
+    CHECK(again.status==200&&again.body.get("case").get("holder").string()=="ann"&&l.s.size()==1);
+    auto other=unitBody("u100.3",100,3,"ground");other.set("hash",999);
+    again=l.say("cee",other);CHECK(again.status==200&&again.body.get("case").get("hash").integer()==123&&l.s.size()==1&&l.s.find("u100.3")->where=="porter");
+    // The id is checked: its form, and that the mission and unit the record carries are the id's.
+    for(auto bad:{"u0.1","u1.64","u01.1","u1.01","x1.1","u1.","u.1","u1","u4294967296.1","u1.2.3","u-1.1","u1.a","c1"}){
+        auto d=unitBody(bad,1,1);CHECK(l.say("ann",d).status==400);}
+    CHECK(l.say("ann",unitBody("u5.1",6,1)).status==400&&l.say("ann",unitBody("u5.1",5,2)).status==400);
+    auto noMission=unitBody("u5.1",5,1);noMission.erase("mission");CHECK(l.say("ann",noMission).status==400);
+    auto noUnit=unitBody("u5.2",5,2);noUnit.erase("unit");CHECK(l.say("ann",noUnit).status==200&&l.s.find("u5.2")->unit==2);   // the unit is the id's
+    auto bigFlags=unitBody("u5.3",5,3);bigFlags.set("flags",256);CHECK(l.say("ann",bigFlags).status==400);
+    auto onVehicle=unitBody("u5.3",5,3,"vehicle");CHECK(l.say("ann",onVehicle).status==400&&!l.s.find("u5.3"));
+    CHECK(l.s.find("u4294967295.63")==nullptr);CHECK(l.say("ann",unitBody("u4294967295.63",4294967295ll,63,"ground")).status==200);
+    // Shared cases keep their ids and their refs; a make with some other id is no shared make.
+    CHECK(l.make("ann",1)=="c1");auto stray=makeBody(2);stray.set("id","c7");CHECK(l.say("ann",stray).status==400);
+    // Set down, taken by another, set down again: the ordinary moves.
+    auto put=l.step("u100.3","put");put.set("where","ground");put.set("x",0);put.set("y",0);put.set("z",0);put.set("area",1);
+    CHECK(l.say("ann",put).status==200&&l.s.find("u100.3")->where=="ground");
+    CHECK(l.move("bob","u100.3","take").status==200&&l.s.find("u100.3")->holder=="bob");
+    auto lose=l.step("u100.3","lose");lose.set("x",0);lose.set("y",0);lose.set("z",0);lose.set("area",1);lose.set("mission",7);
+    CHECK(l.say("bob",lose).status==200&&l.s.find("u100.3")->mission==100&&l.s.find("u100.3")->where=="lost");   // the unit's mission is the id's
+    // Delivery: from porter X, by X and when; final.
+    CHECK(l.make("ann",3)=="c2");   // (a shared case is unaffected by all of this)
+    l.say("ann",unitBody("u100.4",100,4));l.now+=7;
+    auto del=l.move("ann","u100.4","deliver");
+    CHECK(del.status==200&&del.body.get("case").get("where").string()=="delivered"&&del.body.get("case").get("by").string()=="ann"&&del.body.get("case").get("delivered").integer()==l.now&&del.body.get("case").get("holder").string().empty());
+    CHECK(l.move("bob","u100.4","deliver").status==409);
+    for(auto op:{"reserve","take","put","give","deliver","lose","gone"}){
+        auto d=l.step("u100.4",op);d.set("to","bob");d.set("dest","porter");d.set("where","ground");d.set("x",0);d.set("y",0);d.set("z",0);d.set("area",1);
+        auto r=l.say("ann",d);CHECK(r.status==409&&r.body.get("code").string()=="delivered"&&l.s.find("u100.4")->where=="delivered"&&l.s.find("u100.4")->by=="ann");
+        r=l.say("bob",d);CHECK(r.status==409&&l.s.find("u100.4")->where=="delivered");}
+    // Making it again (another game that still has the order) answers delivered: it is not made new, and it is not pruned.
+    CHECK(l.say("bob",unitBody("u100.4",100,4)).body.get("case").get("where").string()=="delivered");
+    l.now+=cases::EndedSeconds*10;auto feed=l.feed("bob");
+    CHECK(l.s.find("u100.4")&&has(feed.get("cases"),"u100.4"));
+    for(auto& x:feed.get("cases").items())if(x.get("id").string()=="u100.4")CHECK(x.get("mission").integer()==100&&x.get("unit").integer()==4&&x.get("by").string()=="ann"&&x.get("delivered").integer()==1007);
+    CHECK(l.say("cee",unitBody("u100.4",100,4,"ground")).body.get("case").get("where").string()=="delivered"&&l.s.find("u100.4")->by=="ann");
+    // Saved and loaded: the tag, who delivered, when; a unit id that disagrees with its record is refused.
+    cases::Store back;back.load(json::parse(l.s.save().dump()));
+    CHECK(back.save().dump()==l.s.save().dump()&&back.find("u100.4")->by=="ann"&&back.find("u100.4")->unit==4&&back.find("u100.4")->flags==3&&back.find("u100.4")->type==1);
+    CHECK(back.say("bob",l.step("u100.4","take"),l.now).status==409);
+    for(auto change:{0,1,2}){
+        auto file=l.s.save();auto records=Value::array();
+        for(auto r:file.get("records").items()){if(r.get("id").string()=="u100.4"){if(change==0)r.set("unit",5);else if(change==1)r.set("mission",101);else r.set("flags",300);}records.push(r);}
+        file.set("records",records);bool threw=false;try{back.load(file);}catch(const std::exception&){threw=true;}CHECK(threw);}
+    {auto file=l.s.save();auto records=Value::array();for(auto r:file.get("records").items()){if(r.get("id").string()=="c1")r.set("unit",2);records.push(r);}file.set("records",records);bool threw=false;try{back.load(file);}catch(const std::exception&){threw=true;}CHECK(threw);}
+    // An older world file (no unit, flags, type, by or delivered) loads.
+    {auto file=json::parse(l.s.save().dump());auto records=Value::array();for(auto r:file.get("records").items()){if(r.get("id").string()[0]=='c'){for(auto k:{"unit","flags","type","by","delivered"})r.erase(k);records.push(r);}}
+     file.set("records",records);cases::Store old;old.load(file);CHECK(old.find("c1")&&old.find("c1")->unit==-1&&old.find("u100.4")==nullptr);}
+    // hello names a carried unit by its id: kept for the holder, removed when delivered or held by another, unknown it is adopted.
+    Lab h;h.say("ann",unitBody("u9.1",9,1));h.say("ann",unitBody("u9.2",9,2));h.say("bob",unitBody("u9.3",9,3));h.move("ann","u9.2","deliver");
+    auto d=parse("{\"op\":\"hello\",\"held\":[{\"tag\":\"u9.1\",\"hash\":123,\"life\":[1,2]},{\"tag\":\"u9.2\",\"hash\":123,\"life\":[1,2]},{\"tag\":\"u9.3\",\"hash\":123,\"life\":[1,2]},{\"tag\":\"u9.4\",\"hash\":123,\"life\":[1,2]}]}");
+    auto answers=h.say("ann",d).body.get("answers").items();
+    CHECK(answers.size()==4&&answers[0].get("do").string()=="keep"&&answers[1].get("do").string()=="remove"&&answers[2].get("do").string()=="remove"&&answers[3].get("do").string()=="adopt");
+    // The caps count units like any case; a delivered one frees its place.
+    Lab k;for(int i=0;i<200;++i)CHECK(k.say("ann",unitBody("u77."+std::to_string(i%64)+"",77,i%64)).status==200||i>=64);
+    Lab m;for(int mission=1;mission<=200;++mission)CHECK(m.say("ann",unitBody("u"+std::to_string(mission)+".0",mission,0)).status==200);
+    CHECK(m.say("ann",unitBody("u201.0",201,0)).status==429&&m.say("ann",unitBody("u1.0",1,0)).status==200);   // an old one still answers
+    CHECK(m.move("ann","u1.0","deliver").status==200&&m.say("ann",unitBody("u201.0",201,0)).status==200);
+}
 static void http(){
     unsigned n=0;World w([&]{return "token"+std::to_string(++n);});Front front(w,"secret");auto policy=presetPolicy("friends");w.setPolicy(policy);
     auto request=[&](const std::string& method,const std::string& path,const std::string& token,const std::string& body="",int64_t now=1000){Request r;r.method=method;r.target="/secret/coop/"+path;r.body=body;if(!token.empty())r.headers["x-coop-token"]=token;return front.handle(r,now);};
@@ -221,4 +294,4 @@ static void http(){
     auto k=keyed.casesSay(keyToken,makeBody().dump(),1000);CHECK(k.status==200);take.set("id",json::parse(k.body).get("case").get("id").string());
     keyed.noteTravel(identity::relayId(keys.pub),1,{0,0,0},0,1000,1000);CHECK(keyed.casesSay(keyToken,take.dump(),1000).status==200);
 }
-int main(){moves();refusals();leases();release();absence();feedAndSave();amounts();caps();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){moves();units();refusals();leases();release();absence();feedAndSave();amounts();caps();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 namespace mod::caseledger {
@@ -24,7 +25,8 @@ struct Case {
     std::string id, where, holder, carrier, owner, lease;   // where: ground, porter, vehicle, cart, locker, delivered, lost, gone
     uint32_t hash=0, item=0; float life[2]{}, amount=0;
     std::array<double,3> at{}; double yaw=0; int64_t area=0; uint64_t mission=0;
-    int64_t until=0, changed=0;
+    int64_t until=0, changed=0, delivered=0;
+    int unit=-1; uint8_t flags=0, type=0; std::string by;   // a story unit (id u<mission>.<unit>): its tag, who delivered it and when
 };
 // The read feed (GET /coop/cases): the cases changed since the last version, and the ids that left it.
 struct Feed { bool read=false, on=true, full=false, more=false; std::string version; uint64_t waitMs=3000;
@@ -47,6 +49,7 @@ struct Request {
     uint64_t tag=0; Op op=Op::Take; std::string id;
     std::string fromWhere, fromHolder;                  // what the caller believes the case's state is (the `from` check)
     uint64_t ref=0;                                     // make: the caller's number, idempotent
+    int unit=-1; uint8_t flags=0, type=0;               // make of a story unit (id u<mission>.<unit>, idempotent by id: no ref)
     uint32_t hash=0, item=0; float life[2]{}, amount=0; uint64_t mission=0;
     std::string where;                                  // make, put: the state it goes to (ground, porter, vehicle, cart)
     std::array<double,3> at{}; double yaw=0; int64_t area=0; std::string carrier;
@@ -64,9 +67,12 @@ struct Action {
                 Delete,        // DeleteBaggage(index)
                 Move,          // put the record `index` at `at`
                 SetLife,       // write the case's condition into the record `index` (only when Config.setLife)
-                Veto } kind=Create;   // `on`: make the record `index` not take-able (true) or take-able again (false)
+                Veto,          // `on`: make the record `index` not take-able (true) or take-able again (false)
+                Arrive } kind=Create;   // story unit: make this game's arrived copy at the destination `at` (never reported to the ledger)   // `on`: make the record `index` not take-able (true) or take-able again (false)
     std::string id; uint32_t hash=0, item=0; std::array<double,3> at{}; double yaw=0; int64_t area=0;
     uint32_t index=0; uint64_t slot=0; float life[2]{}, amount=0; bool on=false, atFeet=false;
+    // Create/Arrive of a story unit (unit >= 0): the order's own tag, for the maker that fills the creation record.
+    uint64_t mission=0; int unit=-1; uint8_t type=0, flags=0;
     // Create/AddToPorter: write amount to record +100 after creation; 0 keeps the item's default.
 };
 struct Output { std::vector<Request> requests; std::vector<Action> actions; std::vector<std::string> notices; };
@@ -78,14 +84,20 @@ struct Config {
     // Metres and milliseconds.
     double reserveRange=4, releaseRange=5, moveRange=1, matchRange=0.5, createRange=400, vanishRange=15, nearRange=15,
            dropRange=40, awayRange=3, stagedMove=0.5, still=0.05, lifeDelta=0.01,
+           arriveRange=60, arriveNear=4,      // story units: the arrived copy is made within 60 m of the destination, and counted within 4 m
+           takeStagedRange=8,                  // a staged hand-in lying this close is taken back so it can be delivered
            vetoRange=15;   // the game's veto bit is also its removal mark: kept only near the porter (research H4b)
-    uint64_t reserveRenewMs=4000, leaseTrustMs=11000, moveEveryMs=5000, createCooldownMs=10000, expectForMs=10000,
+    uint64_t reserveRenewMs=4000, leaseTrustMs=11000, moveEveryMs=5000, createCooldownMs=10000, expectForMs=10000, unitVanishMs=6000,
              settleMs=1000, carryWaitMs=5000, heldMemoryMs=30000, lifeEveryMs=5000, retryMs=3000, deadResendMs=3000;
     unsigned makesPerTick=8;
 };
 
+// An order of this game's own story that has a row under way here (the runtime reads it from the mission system): the units
+// whose rows are delivered here, and where the order is handed in (game axes as the records, none when unknown).
+struct Mission { std::set<uint8_t> delivered; bool hasDestination=false; std::array<double,3> destination{}; };
 struct Tick {
     std::vector<cargo::Record> records;
+    std::map<uint64_t,Mission> missions;   // a game without the order neither makes nor removes copies of its units
     std::array<double,3> porter{}; bool porterKnown=true; int64_t area=0;
     Menu menu=Menu::Unknown;            // the cargo menu: open, closed, or not known (then the 0.5 m walk rule)
     std::string account;                // me
@@ -122,13 +134,14 @@ private:
     struct Local {
         uint32_t index=0, hash=0, item=0; uint8_t where=0, kind=0; std::array<double,3> position{}, carriedAt{}, stagedPorter{};
         uint64_t mission=0; float life[2]{}, amount=0;
+        int unit=-1; bool story=false, arrived=false; uint8_t type=0, flags=0;   // story: a unit of an order under way in this game
         std::string id;                                  // the case it is ("" when none)
         bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false, lost=false;
         double stagedPath=0; uint64_t stillSince=0, heldAt=0, downAt=0, deadAt=0, retryAt=0, makeRef=0;
         uint32_t vetoIndex=0;
     };
     struct Entry {
-        Case c; uint64_t slot=0, leaseSeen=0, opTag=0, reserveTag=0, createdAt=0, movedAt=0, retryAt=0, lifeAt=0, reservedAt=0;
+        Case c; uint64_t slot=0, leaseSeen=0, opTag=0, reserveTag=0, createdAt=0, movedAt=0, retryAt=0, lifeAt=0, reservedAt=0, vanishedAt=0, arriveAt=0;
         bool reserved=false;
     };
     struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; };
@@ -139,6 +152,7 @@ private:
     Output out_; uint64_t now_=0; std::string me_; std::array<double,3> porter_{}; bool porterKnown_=false; int64_t area_=0;
     Menu menu_=Menu::Unknown; bool primed_=false, helloPending_=false, helloSent_=false, on_=true; uint64_t helloAt_=0;
     std::vector<uint64_t> prevSlots_;
+    std::map<uint64_t,Mission> missions_; std::set<uint64_t> told_;
     // helpers
     uint64_t send(Request,Pending);
     void applyCase(const Case&);
@@ -151,6 +165,11 @@ private:
     void applyHello(const Pending&,const HelloReply&);
     bool claimExpect(uint64_t slot,Local&,const cargo::Record&);
     void matchLedger(uint64_t slot,Local&);
+    void matchUnit(uint64_t slot,Local&);
+    void storyUnits();
+    bool rowDelivered(uint64_t mission,int unit) const;
+    bool rowDelivered(const Local& l) const {return l.story&&rowDelivered(l.mission,l.unit);}
+    static std::string unitId(uint64_t mission,int unit);
     void convergeLocal(uint64_t slot,Local&);
     void convergeCases();
     void lifeBatch();
