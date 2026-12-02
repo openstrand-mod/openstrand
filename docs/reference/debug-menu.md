@@ -646,12 +646,13 @@ starting with `PROMPT`; every line ends with the stamp. The mod keeps at most 16
 | `prompt row off` | Stops adding both rows. Removes (`0x302fe70`) only active rows still holding either mod token; native rows that reused their indices are never erased. |
 | `prompt row dump` | Logs `A`, the source mode `A+0x220` and the eight rows: active byte (`+0x28`), token (`+0`, the mod's marked), internal action (`+4`), label (`+8`), both descriptors (source byte, function, style) and `+0x28`/`+0x29`. Read only; works without the hook. |
 | `prompt row text [N] [UTF16HEX]` | Sets the normal and caution text for logical mod row N (0 action, 1 details; default 0), after native renderer update. Four hex digits per UTF-16 code unit, at most 256 units; validates surrogate pairs and rejects embedded NUL and controls except LF (`000a`). LF does not increase spacing: use row 1 for details. No payload restores only that row's native label. Requires the requested row to be on. |
-| `prompt row key VK` | Overrides action row 0's first glyph with an already loaded H normal keycap. VK is decimal 72 or `0x48`, translated to native `EKeyCode` `0x6b`; other keys are refused. Uses raw binding `{2,0,0,0x6b}` and the keyboard table at manager `+0x20/+0x2c` (tag 1 is mouse). Logs loaded normal keyboard keycaps once per hook installation. Keyboard only; does not add a binding or handle input. Missing loaded glyphs produce `PROMPT row appearance refused`. A new `row LABEL FUNCTION` resets it. |
+| `prompt row key VK` | Overrides action row 0's first glyph with the game's H normal keycap. VK is decimal 72 or `0x48`, translated to native `EKeyCode` `0x6b`; other keys are refused. Tries raw binding `{2,0,0,0x6b}` first. If unavailable, constructs one separate runtime entry and streams the H object's normal/hold references with the game's helpers. Never changes bindings or native table entries. Reports `PROMPT row H keycap requested`, `loaded`, `applied`, or a refusal. Keeps the original glyph while streaming or refused. Releases both owned streams on off, leaving play, HUD/resource replacement or module unload. Keyboard only; adds no input handling. A new `row LABEL FUNCTION` resets it. |
+| `prompt row keycaps` | Logs the loaded normal keyboard keycaps again on the next native renderer callback, using tag 2's table at manager `+0x20/+0x2c` (tag 1 is mouse). Works without adding a row. An independently streamed H is deliberately absent from this native-table inventory. |
 | `prompt row elements` | Queues an inspection on the next native action renderer callback, after its update: logic/source pointers, each source/cached token, both text pointers and current UTF-16 hex (bounded to 256 units), both glyph pointers and callback thread id. Unreadable values are `unknown`. It installs the checked callback if needed, without adding a row or changing native elements. |
 
 The records are dropped when the world changes or the game leaves play: unregistered when the game is still there and still lists
 them, forgotten otherwise (`PROMPT dropped N record(s): ...`). Game-free coverage: `make -C mod promptlab-test` covers registration, row production, renderer ownership,
-UTF-16 validation, VK translation, text restoration, loaded-glyph refusal, element inspection and target byte checks,
+UTF-16 validation, VK translation, text restoration, H streaming/refusals/release, element inspection and target byte checks,
 with mutants. The renderer callback wraps vtable slot 11 (`0x3e43900`, original `0x304ae20`), runs the original first,
 and touches an item only while its source and cached tokens both match the mod's. It checks the current source,
 normal mode, element types and string handles afresh; no element pointer is retained between frames. Both hooks
@@ -666,16 +667,17 @@ prompt row text 0 00480061006e00640020004f00760065007200200043006100720067006f
 prompt row add 9 0xf3
 prompt row text 1 0054006f00200041006c006500780020002d00200032002000630061007300650073
 prompt row key 0x48
+prompt row keycaps
 prompt row dump
 prompt row elements
 prompt row text 1
 prompt row off
 ```
 
-The texts are “Hand Over Cargo” and “To Alex - 2 cases”, in separate native item instances. H uses the loaded
-keyboard texture when available and retains the native bound glyph on refusal. Source order is action then details;
-visual order/spacing and the corrected H lookup need the
-[two-row and keyboard live checks](../../research/interaction-prompt-re.md#two-row-and-keyboard-live-plan).
+The texts are “Hand Over Cargo” and “To Alex - 2 cases”, in separate native item instances. H uses the game's
+keyboard texture, streamed independently when needed, and retains the native bound glyph on refusal. Source order
+is action then details; the widget stacks upward, with details above the action. The new H stream needs the
+[H keycap live checks](../../research/interaction-prompt-re.md#h-keycap-streaming-live-plan).
 
 ## Not yet implemented
 

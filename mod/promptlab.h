@@ -43,10 +43,13 @@
 //                                    N is the logical mod row (0 action, 1 details; default 0). No payload restores its native label.
 //                                    LF does not grow row spacing: use row 1 for details. Sets both owned text elements after update.
 //   prompt row key VK                H only, action row: Windows VK 0x48 -> EKeyCode 0x6b; binding tag 2 (tag 1 is mouse).
-//                                    Uses an already loaded normal keycap, refuses if absent; logs the keyboard inventory once.
+//                                    Uses the loaded normal keycap or one separately streamed from its native object reference.
 //   prompt row elements              queues a read of all eight renderer items' text/glyph pointers and UTF-16 text on its callback.
+//   prompt row keycaps               logs the loaded native keyboard table again on the renderer callback (no new row).
 // The renderer hook wraps vtable slot 11 (0x3e43900 -> 0x304ae20), checked along with all called string/glyph targets.
 // Both source and cached renderer tokens must be the mod's. Off clears overrides; native setup restores any reused item.
+// Missing H uses a separate native-constructed runtime entry and the resource's object refs, never native-table insertion.
+// The native pair destructor cancels/unregisters/releases its two streams on off/world/resource change and DLL unload.
 // Every verb answers with one `PROMPT ...` line saying what it did or why it refused (`gates` with one line per group; `row` also logs from the HUD's frames: `PROMPT row showing`, `stopped`, `refused`).
 //
 // The input block (0x40 bytes, as the research reads 0x26e9ae0): three f64 at +0x00 (the place), 0x18..0x37 zero, the angle
@@ -101,7 +104,7 @@ constexpr double HeightLimitM=4.0;
 constexpr double DefaultAngleDeg=45,ChestM=1.2,MoveEpsM=0.05,PlaceMaxM=1.0e6;
 
 enum class Verb:uint8_t {Reg,At,Clear,Dump,Follow,Gates,Project,Row};
-enum class RowMode:uint8_t {Show,Add,Off,Dump,Text,Key,Elements};
+enum class RowMode:uint8_t {Show,Add,Off,Dump,Text,Key,Elements,Keycaps};
 constexpr size_t MaxRowText=256;
 using RowText=std::array<uint16_t,MaxRowText+1>;
 std::optional<RowText> rowText(const std::string& hex);
@@ -237,13 +240,15 @@ public:
     RowPicture picture() const {std::lock_guard<std::mutex> l(mutex_);return pic_;}
     void inspect(){inspect_.store(true,std::memory_order_release);}
     bool inspecting(){return inspect_.exchange(false,std::memory_order_acq_rel);}
+    void keycaps(){keycaps_.store(true,std::memory_order_release);}
+    bool keycapping(){return keycaps_.exchange(false,std::memory_order_acq_rel);}
     void report(std::vector<std::string> lines){std::lock_guard<std::mutex> l(mutex_);for(auto& line:lines)if(lines_.size()<128)lines_.push_back(std::move(line));}
     std::vector<std::string> reports(){std::lock_guard<std::mutex> l(mutex_);auto v=std::move(lines_);lines_.clear();return v;}
     void push(const RowEvent& e){const unsigned h=head_.load(std::memory_order_relaxed);if(h-tail_.load(std::memory_order_acquire)>=Ring)return;ring_[h%Ring]=e;head_.store(h+1,std::memory_order_release);}
     bool pop(RowEvent& e){const unsigned t=tail_.load(std::memory_order_relaxed);if(t==head_.load(std::memory_order_acquire))return false;e=ring_[t%Ring];tail_.store(t+1,std::memory_order_release);return true;}
 private:
     mutable std::mutex mutex_;RowRequest req_;RowPicture pic_;RowEvent ring_[Ring];std::vector<std::string> lines_;
-    std::atomic<bool> inspect_{false};std::atomic<unsigned> head_{0},tail_{0};
+    std::atomic<bool> inspect_{false},keycaps_{false};std::atomic<unsigned> head_{0},tail_{0};
 };
 // Renderer item offsets are relative to logic+0x228*i (not the source record).
 constexpr uint64_t RowLogicVtable=0x3e438a8,RowUpdate=0x304ae20,RowUpdateSlot=RowLogicVtable+0x58;
@@ -252,18 +257,44 @@ constexpr uint64_t RenderToken=0x238,RenderString=0x258,RenderActive=0x268,TextS
 constexpr uint64_t TextVtable=0x3f1bc10,ImageVtable=0x3f1bcf0;
 constexpr uint64_t StringCtor=0x191ca20,StringRelease=0x191cad0,TextSet=0x3646c40,KeyLookup=0x328eb00,ImageSet=0x363b5f0;
 struct RowPin {uint64_t rva;std::array<uint8_t,16> bytes;};
-extern const std::array<RowPin,6> RenderPins;
+constexpr uint64_t KeyEntryCtor=0x3288ed0,KeyEntryUpdate=0x3297040,KeyPairRelease=0x3289c40;
+constexpr uint64_t KeyHelpVtable=0x3e9d108,KeyCodeVtable=0x3e9c410,InputIconVtable=0x3e9c2c8;
+extern const std::array<RowPin,9> RenderPins;
 std::string checkRowRenderer(const discovery::Sampler&,uint64_t base);
 struct RowRenderNative {
     std::function<void(uint64_t,const RowText&)> text;
     std::function<void(uint64_t,uint64_t)> nativeText; // element, address of native WString handle
     std::function<uint64_t(uint64_t,const std::array<uint32_t,4>&)> key; // manager, binding -> normal UITexture
     std::function<void(uint64_t,uint64_t)> image;
+    std::function<uint64_t()> extraKey; // only after the checked native H lookup misses, on an owned glyph
+};
+// A separate 0x30-byte runtime entry, never inserted into a native hash table. Only its two streaming pairs are native-owned.
+using KeyEntry=std::array<uint64_t,6>;
+struct KeycapNative {
+    std::function<void(KeyEntry&,const std::array<uint32_t,4>&)> construct;
+    std::function<void(KeyEntry&,uint64_t)> update; // DSUIInputIconResource
+    std::function<void(uint64_t*)> release;        // one pair, reverse construction order
+};
+class ExtraKeycap {
+public:
+    ExtraKeycap()=default;
+    ExtraKeycap(const ExtraKeycap&)=delete;
+    ExtraKeycap& operator=(const ExtraKeycap&)=delete;
+    uint64_t step(const discovery::Sampler&,uint64_t base,uint64_t world,const KeycapNative&);
+    void sync(const discovery::Sampler&,uint64_t base,uint64_t world,const KeycapNative&);
+    void applied(){if(!applied_){report("applied: owned H texture on action row glyph");applied_=true;}}
+    void reset(const KeycapNative&); // callback serialized; also before DLL unload
+    std::vector<std::string> reports(){auto out=std::move(lines_);lines_.clear();return out;}
+private:
+    void report(const std::string&);
+    KeyEntry entry_{};bool constructed_=false,attempted_=false,loaded_=false,applied_=false;
+    std::array<uint64_t,4> epoch_{};std::string last_;std::vector<std::string> lines_;
 };
 std::array<uint32_t,4> keyboardBinding(uint32_t key);
 // Once a valid keyboard table can be read, report its loaded normal keycaps once per hook installation.
 class KeycapReport {
 public:
+    void again(){logged_=false;}
     std::vector<std::string> step(const discovery::Sampler&,uint64_t base);
 private:
     bool logged_=false;

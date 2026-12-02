@@ -1101,3 +1101,134 @@ the loaded H asset or visual layout in the game.
   keycaps of keys its own bindings use. `prompt row key 0x48` stays refused; both rows keep the function's pictogram.
 - So an H keycap needs either the texture requested and owned by the mod (open: its ownership and teardown), or a
   hand-over key among the loaded letters.
+
+## Unbound H keycap streaming
+
+Engineering follow-up for contributors, 2026-12-03, build 13300582; **In development**. Static reading and game-free
+implementation only. The executable hash was checked again and matches the hash in the HUD study. No game client
+ran. This section supersedes the earlier statement that a missing binding-derived H entry must remain refused.
+
+### Loading, rebinding and ownership
+
+| Boundary | Static evidence | Confidence |
+|---|---|---|
+| Start-up | `0x30119a0` creates U, initializes key-help tables via `0x328fca0` -> `0x3293170`, then calls `0x300aed0` | High |
+| Rebuild notification | `0x300aed0` walks U's three service arrays, including count/data `+0x370/+0x378`, calling slot 2; `0x2ffba40` adds the key-help manager to this array | High |
+| Key-help rebuild | Manager vtable `0x3e9edf0`, slot 2 -> `0x3290eb0`: clears ready byte `+0xf8`, then tail-calls `0x3292080` | High |
+| Binding/config changes | `0x2dcb990` and `0x2dcf1d0` rebuild the seven mapping sources (`0x2dc9240`, `0x2dce240`, `0x2dc4150`) and notify U through `0x300aed0` | High |
+| Device selection | `0x3009120` calls `0x3294c60`, then determines the keyboard/controller family through `0x32939c0`/`0x328e6e0`; all seven sources were scanned when building entries | High |
+| Texture pump | U `+0x3c0` is `TextureLoader`; `0x3009120` calls `0x3295c20`, which locks its handle list and calls `0x32959b0` for each handle | High |
+
+The config-application callers establish that a newly bound key enters the next table rebuild. The exact options
+menu event that commits a changed key was not traced to its UI widget; its timing remains a live check. Input
+source changes select among bindings; they do not require adding a mod binding. A display/resolution change also
+reaches the rebuild notifier through `0x30102d0`.
+
+`0x3292080` clears the existing manager tables first, then scans enabled functions in all seven sources. Its tag-2
+branch constructs a 0x30-byte runtime entry with `0x3288ed0` and inserts it into the keyboard hash table. There is
+no isolated, demonstrated “add key to this manager” call: insertion is inline, with duplicate detection and table
+resizing. Calling the complete rebuild cannot add an unbound key. Editing a binding to reach it changes player
+settings; inserting a mod entry would couple mod ownership to the game's rebuild/free loop. Those versions of
+preference 1 are rejected.
+
+The reusable constructor **is** isolated. It copies the 16-byte binding, initializes two 16-byte pairs at runtime
+entry `+0x10/+0x20`, and allocates a 0x48-byte handle for each. Each handle has its own reference indirection and
+registers in `TextureLoader`'s list at `+0x10/+0x18` (count/data), protected by its SRW lock at `+0x20`.
+Normal pair: handle `+0x10`, cached `UITexture* +0x18`. Hold pair: handle `+0x20`, texture `+0x28`.
+The mod supplies stable, separate storage for this entry; it never inserts it into a native table.
+
+### Resource references and streaming
+
+`0x30004b0` obtains the key-help resource through `0x3006410`: the already resolved menu resource is `*(U+0x388)`,
+whose `+0x328` is reflected `DSUIMenuResource.KeyHelpIconResource`. The mod reads this existing chain; it does not
+invoke the getter's lazy menu-resource acquisition. Exact vtables are:
+
+- `DSUIKeyHelpIconResource`: `0x3e9d108`, keyboard count/data `+0x30/+0x38`.
+- `DSUIKeyCodeIconResource`: `0x3e9c410`, `EKeyCode +0x20`, input-icon pointer `+0x28`.
+- `DSUIInputIconResource`: `0x3e9c2c8`, normal/hold object references `+0x20/+0x28`.
+
+The resource list and the streamed keyboard hash table are distinct. `0x3294c60` searches the resource list for
+each bound keyboard key and streams the matching references; it does not enumerate every resource into the hash
+table. **Unknown:** whether the packed resource list contains H in the tested installation, or the complete
+keyboard, and the concrete archive path/UUID of that H texture. Neither a missing runtime H nor reflected types
+establishes that asset's presence. The implementation checks for exactly one H resource at runtime and refuses if
+it is missing. It copies no packed data and guesses no path or UUID.
+
+Preference 2 uses that object reference with the game's own streaming machinery. `0x3297040(entry,inputIcon)` is
+the isolated two-texture updater: for each nonempty reference it calls `0x328f470(handle,&reference,9)` and saves
+the result. Its operations match the keyboard updater's inline loop. `0x328f470` compares the reference UUID with
+handle `+0x18/+0x20`, assigns through `0x1ddb460` when changed, and marks flags `+0x40` with bits 1/2 (`0x6`).
+Repeated polls against the same reference do not construct entries or re-register handles.
+
+The global pump `0x32959b0` performs the stream request, retains the reference/texture and clears loading bit
+`0x4` when ready. `0x328fad0` returns a placeholder while dirty bit `0x2` is set or the stream is unresolved.
+Therefore the mod requires both bits `0x6` clear **and** a nonzero normal texture before applying it. A nonzero
+pointer alone is insufficient. The image setter `0x363b5f0` -> `0x3646da0` assigns the image's own streaming
+reference through the game's resource service, preserving the template's keycap style and bounds.
+
+Native teardown `0x328c0f0` destroys each table entry's pairs in reverse order via `0x3289c40`, then frees the
+entry. Pair destructor `0x3289c40` zeroes its cached texture and invokes `0x328c7a0`/`0x32888f0`: cancels/releases
+the request, removes its handle from the locked TextureLoader list, releases the reference and texture, destroys
+helper state, and frees the handle. The mod calls this destructor on its own hold pair, then its own normal pair.
+It never calls the native entry free function, because its entry storage belongs to the mod. `TextureLoader`'s
+own destructor `0x328b6a0` frees its list storage; it does not assume ownership of all registered handle objects.
+This is why the mod explicitly destroys its pairs on unload instead of leaving them for the game.
+
+### Implementation boundaries
+
+`prompt row key 0x48` first tries the existing checked tag-2 lookup. Only a missing normal H on a matching owned
+row's checked HUDImage invokes the extra-resource path. The mod bounds the resource list to 512 entries, checks
+all three resource types, rejects duplicate H entries, validates both texture-reference indirections/UUID reads,
+and requires a nonempty normal reference. A missing hold reference is valid. No resource, binding or native table
+entry is written or freed. Preference 3, frame-plus-font composition, is unnecessary with this object-reference
+route and is not implemented.
+
+The native constructor runs once per owned-entry lifetime. Subsequent callbacks poll the same entry. Lifecycle
+identity comprises world, U, TextureLoader and key-help resource; replacement releases the two owned streams
+before another request. Off, leaving play, or resetting the row clears ownership on the next renderer callback.
+Module unload serializes against the mod's renderer work and destroys remaining pairs after restoring the hooks.
+The game's original producer/setup/glyph refresh restores native rows and image references. No element pointer
+is saved across callbacks. The existing byte pins remain, with 16-byte pins added for constructor `0x3288ed0`,
+updater `0x3297040` and pair destructor `0x3289c40` before hook installation.
+
+Logs identify `requested` with resource/handle addresses, `loaded` with the normal texture address, `applied`,
+and each changed refusal. `released` identifies both owned handles on callback cleanup. `prompt row keycaps`
+requests another bounded native-table inventory at the renderer boundary; an independently streamed H does not
+appear in that table. A rebind that makes native H available can satisfy the original lookup; an existing extra
+entry stays owned until off or a lifecycle change, then releases normally.
+
+### H keycap streaming live plan
+
+Plan only; no game clients ran for this follow-up. Append the normal command stamp. Keep H as the hand-over key;
+these verbs remain presentation-only and do not need a key press.
+
+1. Beside native F/C prompts, run `prompt row keycaps`, then create the two rows and their text as in the preceding
+   plan. Run `prompt row key 0x48`. Require exactly one `H keycap requested` with two handle addresses, followed
+   by `loaded` and `applied`. If refused, preserve the exact reason. If H is absent from the resource list, stop:
+   the asset-presence question is unresolved, and this path cannot establish an H glyph.
+2. Read the normal handle's flags `+0x40`: both `0x6` bits must be clear. Compare the logged loaded texture with
+   the action image's resolved streaming reference at `HUDImage+0x158` (use the game's reference resolver when
+   inspecting it). Read both source/cached mod tokens. The screenshot must show the genuine H keycap beside
+   “Hand Over Cargo”, in the same frame/font style and size as native F/C, with the separate details row above
+   it. Native rows/text/glyphs must remain unchanged. A placeholder or the function's pictogram fails acceptance.
+3. Repeat `prompt row keycaps`. H should remain absent if it is still unbound: this proves no native-table
+   insertion. Read TextureLoader's count/data at `+0x10/+0x18` and require each logged owned handle exactly once.
+   Leave the row through many updates; require no additional request/handle pair and no increasing list count.
+4. `prompt row off`, let the next renderer callback run, and require `released` for the two handles. Verify both
+   addresses are absent from the loader list, count returns to its controlled baseline, and a native row reusing
+   each source index has native text/glyphs. Repeat on/off cycles and unload/reload, including unloading while a
+   stream is pending. After unload verify the original producer call/vtable slot and neither owned handle in the
+   loader list; re-enable after reload and require one new pair. Do not infer a leak merely from cached asset RAM.
+5. With a row active, use scripted in-game options input to bind an otherwise unused native action to H, apply,
+   and return. Require the rebuild chain above, a native H in `prompt row keycaps`, and unaffected mod H display.
+   Rebind that action away, apply, and return: native H may disappear, but the mod's separate stream must still
+   work. Off must remove its two handles independently of the rebuilt native entries. Restore the original
+   binding. Repeat a keyboard/controller switch; it must not construct additional pairs in an unchanged lifetime.
+6. Repeat leaving play/loading, a recreated HUD/resource, wrong mode, full native row capacity, body loss and
+   reused source indices. The mod must not apply a texture to another row or retain old elements; after a world
+   change any new request belongs to the new lifecycle and uses fresh resource reads.
+
+Game-free oracles cover the resource chain, type/count/reference refusals, pending-placeholder rejection,
+one-entry polling, lookup preference, ownership, reverse/idempotent release, world/service replacement and an
+on-demand inventory. Each new protection has a mutant in the existing parallel promptlab runner. These checks
+cannot establish H asset presence, visible style, actual options-menu timing or native streaming leak freedom.

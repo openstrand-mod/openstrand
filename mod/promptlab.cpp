@@ -142,7 +142,7 @@ std::string validate(const Command& c){
 #endif
     return {};}
 
-const char* usage(){return "prompt reg ID SLOT LABEL ARG5 FLAG [X Y Z | body N] [angle DEG] | at ID X Y Z | body N | clear ID | all | dump | follow ID N | off | gates | project ID | row LABEL FUNCTION [body N RANGE] | row add LABEL FUNCTION | row off | row dump | row text [N] [UTF16HEX] | row key VK | row elements (each then the stamp)";}
+const char* usage(){return "prompt reg ID SLOT LABEL ARG5 FLAG [X Y Z | body N] [angle DEG] | at ID X Y Z | body N | clear ID | all | dump | follow ID N | off | gates | project ID | row LABEL FUNCTION [body N RANGE] | row add LABEL FUNCTION | row off | row dump | row text [N] [UTF16HEX] | row key VK | row elements | row keycaps (each then the stamp)";}
 std::optional<Command> parse(const std::string& line,const std::string& stamp){
     auto w=split(line);
     if(stamp.empty()||w.size()<3||w[0]!="prompt"||w.back()!=stamp)return std::nullopt;
@@ -154,6 +154,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         if(w.size()==3&&w[2]=="off"){c.row=RowMode::Off;return c;}
         if(w.size()==3&&w[2]=="dump"){c.row=RowMode::Dump;return c;}
         if(w.size()==3&&w[2]=="elements"){c.row=RowMode::Elements;return c;}
+        if(w.size()==3&&w[2]=="keycaps"){c.row=RowMode::Keycaps;return c;}
         if(w.size()>=3&&w.size()<=5&&w[2]=="text"){
             size_t payload=3;
             if(w.size()==5||(w.size()==4&&(w[3]=="0"||w[3]=="1"))){
@@ -665,13 +666,16 @@ std::string checkRowSite(const discovery::Sampler& s,uint64_t base){
     if(!bytesAre(s,RowRemove,RowRemoveBytes,sizeof RowRemoveBytes))return "the row remover's bytes differ from build 13300582";
     return {};}
 
-const std::array<RowPin,6> RenderPins={{
+const std::array<RowPin,9> RenderPins={{
     {RowUpdate,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0xc5}},
     {StringCtor,{0x40,0x53,0x48,0x83,0xec,0x20,0x45,0x33,0xc0,0x48,0x8b,0xd9,0x4c,0x89,0x01,0x66}},
     {StringRelease,{0x48,0x8b,0x09,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f,0xc1,0x01,0x83,0xf8,0x01,0x0f}},
     {TextSet,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
     {KeyLookup,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
-    {ImageSet,{0x48,0x85,0xd2,0x75,0x0b,0x48,0x8b,0x41,0x28,0x48,0x8b,0x90,0xb8,0x00,0x00,0x00}}
+    {ImageSet,{0x48,0x85,0xd2,0x75,0x0b,0x48,0x8b,0x41,0x28,0x48,0x8b,0x90,0xb8,0x00,0x00,0x00}},
+    {KeyEntryCtor,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41}},
+    {KeyEntryUpdate,{0x48,0x85,0xd2,0x0f,0x84,0x7c,0x00,0x00,0x00,0x55,0x48,0x83,0xec,0x20,0x48,0x89}},
+    {KeyPairRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0xc7,0x41,0x08,0x00,0x00,0x00}}
 }};
 std::string checkRowRenderer(const discovery::Sampler& s,uint64_t base){
 #ifndef MUTANT_PROMPTLAB_RENDER_PIN
@@ -736,6 +740,93 @@ std::array<uint32_t,4> keyboardBinding(uint32_t key){
     return {1,0,0,key};
 #endif
 }
+void ExtraKeycap::report(const std::string& status){
+    if(status==last_)return;
+    last_=status;lines_.push_back("PROMPT row H keycap "+status);
+}
+void ExtraKeycap::reset(const KeycapNative& n){
+    if(constructed_){
+        const auto normal=entry_[2],hold=entry_[4];
+#ifndef MUTANT_PROMPTLAB_KEY_RELEASE
+        n.release(entry_.data()+4);n.release(entry_.data()+2);
+#endif
+        report("released: normal-handle="+hex(normal)+" hold-handle="+hex(hold));
+    }
+    entry_={};constructed_=attempted_=loaded_=applied_=false;epoch_={};last_.clear();
+}
+void ExtraKeycap::sync(const discovery::Sampler& s,uint64_t base,uint64_t world,const KeycapNative& n){
+    const auto U=ptrAt(s,base+HudGlobal);
+    const auto service=U?ptrAt(s,*U+0x3c0):std::nullopt;
+    const auto collection=U?ptrAt(s,*U+0x388):std::nullopt;
+    const auto help=collection?ptrAt(s,*collection+0x328):std::nullopt;
+    const std::array<uint64_t,4> epoch={world,U.value_or(0),service.value_or(0),help.value_or(0)};
+#ifndef MUTANT_PROMPTLAB_KEY_EPOCH
+    if(epoch!=epoch_)reset(n);
+#endif
+    epoch_=epoch;
+}
+uint64_t ExtraKeycap::step(const discovery::Sampler& s,uint64_t base,uint64_t world,const KeycapNative& n){
+    sync(s,base,world,n);
+    const uint64_t help=epoch_[3];
+    auto refuse=[&](const char* why){report(std::string("refused: ")+why);return uint64_t(0);};
+    if(!world||!epoch_[1]||!epoch_[2]||!help)return refuse("HUD streaming/resource not ready");
+    if(!n.construct||!n.update||!n.release)return refuse("native streaming helpers unavailable");
+    if(!elementType(s,help,base,KeyHelpVtable))return refuse("key-help resource type differs");
+    const auto count=rd<uint32_t>(s,help+0x30);const auto array=ptrAt(s,help+0x38);
+#ifndef MUTANT_PROMPTLAB_KEY_RESOURCE_BOUND
+    if(!count||!*count||*count>512||!array)return refuse("keyboard resource list not ready or out of bounds");
+#endif
+    uint64_t icon=0;
+    for(uint32_t i=0;i<count.value_or(0);++i){
+        const auto resource=ptrAt(s,array.value_or(0)+8*uint64_t(i));
+        if(!resource||!elementType(s,*resource,base,KeyCodeVtable))return refuse("keyboard resource entry type differs");
+        const auto key=rd<uint32_t>(s,*resource+0x20);
+        if(!key)return refuse("keyboard resource key unreadable");
+#ifndef MUTANT_PROMPTLAB_KEY_MATCH
+        if(*key!=0x6b)continue;
+#endif
+#ifndef MUTANT_PROMPTLAB_KEY_DUPLICATE
+        if(icon)return refuse("duplicate H resource");
+#endif
+        const auto input=ptrAt(s,*resource+0x28);
+        if(!input||!elementType(s,*input,base,InputIconVtable))return refuse("H input-icon resource type differs");
+        icon=*input;
+    }
+    if(!icon)return refuse("H absent from keyboard resource list");
+    // 0x1de1350 dereferences the cptr's indirection, then tests its object's UUID at +0x10/+0x18.
+    // Validate both references before the updater can call it; a missing hold UUID is allowed.
+#ifndef MUTANT_PROMPTLAB_KEY_REFERENCE
+    for(uint64_t offset:{uint64_t(0x20),uint64_t(0x28)}){
+        const auto ref=ptrAt(s,icon+offset);const auto object=ref?rd<uint64_t>(s,*ref):std::nullopt;
+        if(!object)return refuse("H texture reference unreadable");
+        if(!*object){if(offset==0x20)return refuse("H normal texture reference empty");continue;}
+        if(!pointerLike(*object))return refuse("H texture reference invalid");
+        const auto lo=rd<uint64_t>(s,*object+0x10),hi=rd<uint64_t>(s,*object+0x18);
+        if(!lo||!hi)return refuse("H texture UUID unreadable");
+        if(offset==0x20&&!*lo&&!*hi)return refuse("H normal texture UUID empty");
+    }
+#endif
+#ifndef MUTANT_PROMPTLAB_KEY_ONCE
+    if(!attempted_){
+#else
+    {
+#endif
+        attempted_=true;constructed_=true; // partial construction is still destructible (null pairs are accepted)
+        n.construct(entry_,keyboardBinding(0x6b));
+        report("requested: EKeyCode 0x6b resource="+hex(icon)+" normal-handle="+hex(entry_[2])+" hold-handle="+hex(entry_[4]));
+    }
+#ifndef MUTANT_PROMPTLAB_KEY_ALLOC
+    if(!pointerLike(entry_[2])||!pointerLike(entry_[4]))return refuse("stream handle allocation failed");
+#endif
+    n.update(entry_,icon); // same object refs each frame: polls, does not allocate a new entry
+    const auto flags=rd<uint8_t>(s,entry_[2]+0x40);
+#ifndef MUTANT_PROMPTLAB_KEY_PENDING
+    if(!flags||(*flags&6))return 0; // dirty/loading; the updater can return the game's placeholder texture
+#endif
+    if(!pointerLike(entry_[3]))return 0;
+    if(!loaded_){report("loaded: normal texture="+hex(entry_[3]));loaded_=true;}
+    return entry_[3];
+}
 std::vector<std::string> KeycapReport::step(const discovery::Sampler& s,uint64_t base){
     if(logged_)return {};
     const auto U=ptrAt(s,base+HudGlobal);const auto manager=U?ptrAt(s,*U+0x3c8):std::nullopt;
@@ -748,6 +839,10 @@ std::vector<std::string> KeycapReport::step(const discovery::Sampler& s,uint64_t
         const auto key=rd<uint32_t>(s,slot+8);const auto entry=ptrAt(s,slot+0x10);
         if(!key||!entry)return {};
         const auto texture=rd<uint64_t>(s,*entry+0x18);if(!texture)return {};
+#ifndef MUTANT_PROMPTLAB_KEY_REPORT_READY
+        const auto handle=ptrAt(s,*entry+0x10);const auto flags=handle?rd<uint8_t>(s,*handle+0x40):std::nullopt;
+        if(!flags||(*flags&6))continue;
+#endif
         if(pointerLike(*texture))keys.push_back(*key);
     }
     std::sort(keys.begin(),keys.end());keys.erase(std::unique(keys.begin(),keys.end()),keys.end());
@@ -802,7 +897,10 @@ std::string renderRow(const discovery::Sampler& s,uint64_t base,uint64_t logic,c
             if(!manager||!keyboardTable(s,*manager,table,cap))return "keyboard icon table not ready";
             const auto glyph=ptrAt(s,item+RenderGlyph);
             if(!glyph||!elementType(s,*glyph,base,ImageVtable))return "glyph element not ready";
-            const uint64_t texture=n.key(*manager,keyboardBinding(*key));
+            uint64_t texture=n.key(*manager,keyboardBinding(*key));
+#ifndef MUTANT_PROMPTLAB_KEY_EXTRA
+            if(!pointerLike(texture)&&n.extraKey)texture=n.extraKey();
+#endif
 #ifndef MUTANT_PROMPTLAB_RENDER_LOADED
             if(!pointerLike(texture))return "H normal keycap is not loaded";
 #endif
@@ -867,12 +965,13 @@ std::vector<std::string> RowLab::run(const Command& c,const Frame& f){
         else q.text=c.text;
         q.gen=++gen_;board_.publish(q);
         return {c.row==RowMode::Text?"PROMPT row text queued (empty restores the label's text)":"PROMPT row key queued: Windows VK 0x48 -> EKeyCode 0x6b (H; keyboard only)"};}
-    if(c.row==RowMode::Elements){
+    if(c.row==RowMode::Elements||c.row==RowMode::Keycaps){
         if(!bound_||!h_.install||!f.s)return refuse("the renderer hook is not bound");
         if(!f.inWorld||!f.world)return refuse("not in game");
         if(!installed_){if(const std::string why=h_.install(board_);!why.empty())return refuse("hook not installed: "+why);installed_=true;}
-        board_.publish(rowPicture(f));board_.inspect();
-        return {"PROMPT row elements queued: waiting for the native renderer callback"};}
+        board_.publish(rowPicture(f));
+        if(c.row==RowMode::Keycaps)board_.keycaps();else board_.inspect();
+        return {c.row==RowMode::Keycaps?"PROMPT row keycaps queued: waiting for the native renderer callback":"PROMPT row elements queued: waiting for the native renderer callback"};}
     if(const std::string why=validateRow(c.label,c.function);!why.empty())return refuse(why);
     if(c.row==RowMode::Add){
         RowRequest q=board_.request();if(!q.on)return refuse("turn an action row on first");
@@ -922,14 +1021,25 @@ RowShow hookShow;RowNative hookNative;bool hookInstalled=false;
 using Producer=void(*)(void*);Producer hookProducer=nullptr;
 using Renderer=void(*)(uint64_t,uint64_t);Renderer hookRenderer=nullptr;
 RowRenderNative hookRenderNative;std::string renderRefusal;KeycapReport hookKeycaps;
+ExtraKeycap hookExtraKey;KeycapNative hookKeyNative;std::mutex hookRenderMutex;
 void renderFunction(uint64_t logic,uint64_t context){
     hookRenderer(logic,context);
+    std::lock_guard<std::mutex> lock(hookRenderMutex);
     RowBoard* b=hookBoard.load(std::memory_order_acquire);if(!b)return;
     try{
         const auto rq=b->request();const auto pic=b->picture();
+        if(!rq.on||!rq.vk||!pic.play||!pic.world)hookExtraKey.reset(hookKeyNative);
+        else hookExtraKey.sync(*hookSampler,hookBase,pic.world,hookKeyNative);
+        bool extraApplied=false;
+        hookRenderNative.extraKey=[&]{const auto texture=hookExtraKey.step(*hookSampler,hookBase,pic.world,hookKeyNative);extraApplied=pointerLike(texture);return texture;};
         const std::string why=renderRow(*hookSampler,hookBase,logic,rq,pic,hookRenderNative);
-        std::vector<std::string> lines;
-        if(rq.on&&pic.play&&pic.world)lines=hookKeycaps.step(*hookSampler,hookBase);
+        hookRenderNative.extraKey={};
+        if(extraApplied&&why.empty())hookExtraKey.applied();
+        std::vector<std::string> lines=hookExtraKey.reports();
+        const bool keycaps=b->keycapping();if(keycaps)hookKeycaps.again();
+        if((rq.on||keycaps)&&pic.play&&pic.world){auto report=hookKeycaps.step(*hookSampler,hookBase);
+            if(keycaps&&report.empty())report.push_back("PROMPT row keycaps refused: keyboard table not ready");
+            lines.insert(lines.end(),report.begin(),report.end());}
         if(rq.on&&why!=renderRefusal)lines.push_back(why.empty()?"PROMPT row appearance applied":"PROMPT row appearance refused: "+why);
         renderRefusal=why;
         if(b->inspecting()){
@@ -960,7 +1070,9 @@ void rowShutdown(){
     const int32_t rel=int32_t(int64_t(RowProducer)-int64_t(RowSite+5));
     writeCode(hookBase+RowSite+1,&rel,4);                                   // the original call first,
     const uint8_t pad[12]={0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc};writeCode(hookBase+RowStub,pad,12);   // then the padding
-    hookInstalled=false;Sleep(20);}   // a thread inside the hook leaves it before the module goes
+    hookInstalled=false;
+    {std::lock_guard<std::mutex> lock(hookRenderMutex);hookExtraKey.reset(hookKeyNative);}
+    Sleep(20);}   // a thread inside the hook leaves it before the module goes
 RowHook rowHook(const discovery::Sampler& s){
     RowHook h;const uint64_t B=s.base;
     h.install=[&s,B](RowBoard& board)->std::string{
@@ -969,6 +1081,11 @@ RowHook rowHook(const discovery::Sampler& s){
         if(const std::string why=checkRowRenderer(s,B);!why.empty())return why;
         hookSampler=&s;hookBase=B;hookProducer=reinterpret_cast<Producer>(B+RowProducer);
         hookKeycaps=KeycapReport{};
+        renderRefusal="not applied";
+        hookKeyNative.construct=[B](KeyEntry& entry,const std::array<uint32_t,4>& binding){
+            reinterpret_cast<void(*)(void*,const void*)>(B+KeyEntryCtor)(entry.data(),binding.data());};
+        hookKeyNative.update=[B](KeyEntry& entry,uint64_t icon){reinterpret_cast<void(*)(void*,uint64_t)>(B+KeyEntryUpdate)(entry.data(),icon);};
+        hookKeyNative.release=[B](uint64_t* pair){reinterpret_cast<void(*)(uint64_t*)>(B+KeyPairRelease)(pair);};
         hookRenderer=reinterpret_cast<Renderer>(B+RowUpdate);
         hookRenderNative.text=[B](uint64_t e,const RowText& text){
             uint64_t handle=0;

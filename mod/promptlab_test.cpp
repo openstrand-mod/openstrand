@@ -619,6 +619,13 @@ int main(){
         for(uint32_t cap:{0u,3u,8192u}){w.put<uint32_t>(M+0x2c,cap);CHECK(!draw().empty());setup();}
         w.put<uint64_t>(M+0x20,0);CHECK(!draw().empty());setup();
         loaded=0;before=images;CHECK(!draw().empty()&&images==before);loaded=Texture;
+        // Missing native H uses the owned-resource route only for a validated, matching mod glyph.
+        int extra=0;n.extraKey=[&]{++extra;return Texture;};
+        loaded=0;CHECK(draw().empty()&&extra==1&&images==before+1);
+        loaded=Texture;CHECK(draw().empty()&&extra==1); // a native H wins, with no extra request
+        loaded=0;w.put<uint32_t>(r,123);before=images;CHECK(draw().empty()&&extra==1&&images==before);setup();
+        w.put<uint64_t>(G,Image+TextVtable);CHECK(!draw().empty()&&extra==1);setup();
+        n.extraKey={};loaded=Texture;
         pic.play=false;before=custom;CHECK(!draw().empty()&&custom==before);pic.play=true;
         auto out=rowElements(s,Image,L);CHECK(out.size()==9&&has(out,"row 3 token=0x4f535201")&&has(out,"text=004f004b"));
         w.put<int32_t>(H+8,5000);out=rowElements(s,Image,L);CHECK(has(out,"text=unknown"));setup();
@@ -630,6 +637,8 @@ int main(){
         auto say=[&](const std::string& line){auto c=parse(line+" S1","S1");CHECK(c);return lab.run(*c,f);};
         CHECK(has(say("prompt row text 0048"),"turn a row on first"));
         CHECK(has(say("prompt row elements"),"queued")&&installs==1&&lab.board().inspecting()&&!lab.board().inspecting()&&!lab.board().request().on);
+        CHECK(has(say("prompt row keycaps"),"queued")&&installs==1&&lab.board().keycapping()&&!lab.board().keycapping());
+        CHECK(!parse("prompt row keycaps extra S1","S1")&&!parse("prompt row keycaps S2","S1"));
         say("prompt row 9 0xf3 body 0 4");say("prompt row text 00480069");say("prompt row key 0x48");auto q=lab.board().request();
         CHECK(q.on&&q.gated&&q.label==9&&q.function==0xf3&&q.text[1]==0x69&&q.vk==0x48&&installs==1);
         say("prompt row text");CHECK(!lab.board().request().text[0]&&lab.board().request().vk==0x48);
@@ -684,10 +693,70 @@ int main(){
         w.put<uint32_t>(M+0x2c,4);
         for(int i=0;i<4;++i)w.put<uint32_t>(Table+0x18*i,0);
         for(int i=0;i<3;++i){w.put<uint32_t>(Table+0x18*i,0x80000000+i);w.put<uint32_t>(Table+0x18*i+8,0x69+i);
-            w.put<uint64_t>(Table+0x18*i+0x10,E+0x100*i);w.put<uint64_t>(E+0x100*i+0x18,i==1?0:Texture);}
+            w.put<uint64_t>(Table+0x18*i+0x10,E+0x100*i);w.put<uint64_t>(E+0x100*i+0x18,i==1?0:Texture);
+            w.put<uint64_t>(E+0x100*i+0x10,M+0x1000+0x100*i);w.put<uint8_t>(M+0x1040+0x100*i,0);}
         auto out=report.step(s,Image);CHECK(has(out,"0x69(F)")&&has(out,"0x6b(H)")&&!has(out,"0x6a(G)"));
         CHECK(report.step(s,Image).empty());
+        report.again();CHECK(has(report.step(s,Image),"0x6b(H)"));CHECK(report.step(s,Image).empty());
+        w.put<uint8_t>(M+0x1040,4);report.again();out=report.step(s,Image);
+        CHECK(!has(out,"0x69(F)")&&has(out,"0x6b(H)")); // do not inventory the placeholder during a rebind
         CHECK((keyboardBinding(0x6b)==std::array<uint32_t,4>{2,0,0,0x6b}));
+    }
+    {   // A separately owned runtime entry streams H from object refs, without inserting into a native table.
+        constexpr uint64_t Collection=0x61000000,Help=0x62000000,List=0x63000000,Key=0x64000000,Icon=0x65000000;
+        constexpr uint64_t Ref=0x66000000,Obj=0x67000000,Normal=0x68000000,Hold=0x69000000,Texture=0x6a000000,Service=0x6b000000;
+        World w;auto s=w.sampler();ExtraKeycap extra;KeycapNative n;int constructs=0,updates=0,releases=0;bool pending=true,partial=false;
+        std::vector<uint64_t> released;
+        n.construct=[&](KeyEntry& entry,const std::array<uint32_t,4>& binding){
+            CHECK((binding==std::array<uint32_t,4>{2,0,0,0x6b}));++constructs;
+            std::memcpy(entry.data(),binding.data(),16);entry[2]=Normal;entry[4]=partial?0:Hold;};
+        n.update=[&](KeyEntry& entry,uint64_t icon){++updates;CHECK(icon==Icon);entry[3]=Texture;
+            w.put<uint8_t>(Normal+0x40,pending?6:0);};
+        n.release=[&](uint64_t* pair){++releases;released.push_back(pair[0]);pair[0]=pair[1]=0;};
+        auto setup=[&]{
+            w.put<uint64_t>(Image+HudGlobal,HudU);w.put<uint64_t>(HudU+0x3c0,Service);w.put<uint64_t>(HudU+0x388,Collection);
+            w.put<uint64_t>(Collection+0x328,Help);w.put<uint64_t>(Help,Image+KeyHelpVtable);
+            w.put<uint32_t>(Help+0x30,1);w.put<uint64_t>(Help+0x38,List);w.put<uint64_t>(List,Key);
+            w.put<uint64_t>(Key,Image+KeyCodeVtable);w.put<uint32_t>(Key+0x20,0x6b);w.put<uint64_t>(Key+0x28,Icon);
+            w.put<uint64_t>(Icon,Image+InputIconVtable);w.put<uint64_t>(Icon+0x20,Ref);w.put<uint64_t>(Icon+0x28,Ref+8);
+            w.put<uint64_t>(Ref,Obj);w.put<uint64_t>(Ref+8,0);w.put<uint64_t>(Obj+0x10,123);w.put<uint64_t>(Obj+0x18,0);
+        };
+        CHECK(extra.step(s,Image,7,n)==0&&constructs==0);
+        setup();w.put<uint32_t>(Key+0x20,0x69);CHECK(extra.step(s,Image,7,n)==0&&constructs==0);
+        CHECK(has(extra.reports(),"H absent"));CHECK(extra.step(s,Image,7,n)==0&&extra.reports().empty());setup();
+        w.put<uint64_t>(Key,Image+InputIconVtable);CHECK(!extra.step(s,Image,7,n)&&!constructs);setup();
+        w.put<uint64_t>(Help,Image+InputIconVtable);CHECK(!extra.step(s,Image,7,n)&&!constructs);setup();
+        w.put<uint64_t>(Icon,Image+KeyCodeVtable);CHECK(!extra.step(s,Image,7,n)&&!constructs);setup();
+        w.put<uint64_t>(Icon+0x28,0);CHECK(!extra.step(s,Image,7,n)&&!constructs);setup();
+        w.put<uint64_t>(Obj+0x10,0);CHECK(!extra.step(s,Image,7,n)&&!constructs);setup();
+        w.put<uint64_t>(Ref,0);CHECK(!extra.step(s,Image,7,n)&&!constructs);setup();
+        w.put<uint32_t>(Help+0x30,2);w.put<uint64_t>(List+8,Key);CHECK(!extra.step(s,Image,7,n)&&!constructs);setup();
+        // A readable oversized resource array still must not construct anything.
+        w.put<uint32_t>(Help+0x30,513);
+        for(int i=0;i<512;++i)w.put<uint64_t>(List+8*i,Key+0x100);
+        w.put<uint64_t>(Key+0x100,Image+KeyCodeVtable);w.put<uint32_t>(Key+0x120,0x69);w.put<uint64_t>(List+8*512,Key);
+        CHECK(!extra.step(s,Image,7,n)&&constructs==0);setup();
+        extra.reports();CHECK(!extra.step(s,Image,7,n)&&constructs==1&&updates==1); // placeholder is never applied
+        CHECK(has(extra.reports(),"requested"));
+        CHECK(!extra.step(s,Image,7,n)&&constructs==1&&extra.reports().empty());
+        pending=false;CHECK(extra.step(s,Image,7,n)==Texture&&constructs==1);
+        CHECK(has(extra.reports(),"loaded"));extra.applied();CHECK(has(extra.reports(),"applied"));extra.applied();CHECK(extra.reports().empty());
+        CHECK(extra.step(s,Image,7,n)==Texture&&constructs==1&&extra.reports().empty());
+        // Native rebind/table rebuilding is independent: no hash-table pointer was supplied or written.
+        CHECK(w.get<uint64_t>(List)==Key&&w.get<uint32_t>(Key+0x20)==0x6b);
+        extra.sync(s,Image,8,n);CHECK(releases==2&&released[0]==Hold&&released[1]==Normal);
+        CHECK(extra.step(s,Image,8,n)==Texture&&constructs==2);
+        w.put<uint64_t>(HudU+0x3c0,Service+0x100);extra.sync(s,Image,8,n);CHECK(releases==4);
+        CHECK(extra.step(s,Image,8,n)==Texture&&constructs==3);
+        extra.reset(n);CHECK(releases==6);extra.reset(n);CHECK(releases==6); // off/unload idempotent
+        partial=true;CHECK(!extra.step(s,Image,8,n)&&constructs==4);CHECK(!extra.step(s,Image,8,n)&&constructs==4);
+        extra.reset(n);CHECK(releases==8&&released[6]==0&&released[7]==Normal);
+        partial=false;CHECK(extra.step(s,Image,8,n)==Texture&&constructs==5);
+        w.put<uint64_t>(Help+0x100,Image+KeyHelpVtable);w.put<uint32_t>(Help+0x130,1);w.put<uint64_t>(Help+0x138,List);
+        w.put<uint64_t>(Collection+0x328,Help+0x100);extra.sync(s,Image,8,n);CHECK(releases==10);
+        CHECK(extra.step(s,Image,8,n)==Texture&&constructs==6);
+        CHECK(!extra.step(s,Image,0,n)&&constructs==6&&releases==12);
+        extra.reset(n);CHECK(releases==12);
     }
     {   // Each renderer token owns its own text; a missing action keycap still allows details to update.
         RowRig r;constexpr uint64_t L=0x50000000,T=0x51000000,H=0x52000000,M=0x53000000;
