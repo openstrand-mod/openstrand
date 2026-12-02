@@ -1,7 +1,7 @@
 # One real object per case: the case ledger
 
-Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: design, nothing
-built. Static research for the game side: [research/cargo-identity-re.md](../../research/cargo-identity-re.md) (in
+Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: design; the mod core (phase 2,
+`mod/caseledger.*`) is built and tested without a game, not wired into it. Static research for the game side: [research/cargo-identity-re.md](../../research/cargo-identity-re.md) (in
 progress). What exists today: [STATUS.md](../../STATUS.md#group-cargo), `mod/cargo.h`, `mod/groupcargo.h`,
 `mod/handover.h`, `mod/vehicleload.h`, `world/handover.h`.
 

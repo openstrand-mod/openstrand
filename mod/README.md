@@ -19,7 +19,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `config.h`, `config.cpp` | The `mod.json` parser and its rules |
 | `providers.*`, `pose.*`, `discovery*`, `signature.h`, `game_thread.*`, `timing.h` | Reading the game: signatures, the local pose, the game-thread hook, timing |
 | `double.*`, `puppet.*`, `body.*`, `others.*`, `crowd.*`, `gear.*`, `outfit.*`, `nametag.*`, `controls.*`, `bodylod.*`, `death_pose.*` | The bodies of the partner and of other players |
-| `cargo*`, `carry_*`, `structures.*`, `received.*`, `livebuild.*`, `roads.*`, `roadshare.*`, `enemies.*`, `bts.*`, `group*.*`, `storyboss.*`, `fights.*` | The shared world: cargo, structures, roads, enemies, bosses and the group-play features |
+| `cargo*`, `caseledger.*`, `carry_*`, `structures.*`, `received.*`, `livebuild.*`, `roads.*`, `roadshare.*`, `enemies.*`, `bts.*`, `group*.*`, `storyboss.*`, `fights.*` | The shared world: cargo, structures, roads, enemies, bosses and the group-play features |
 | `vehicle.*`, `ride.*`, `passenger.*`, `carts.*`, `othervehicles.*`, `parked.*`, `vehiclebody.*`, `vehicleload.*` | Vehicles and floating carriers |
 | `ui.*`, `dialog.*`, `help.*`, `serverinfo.*`, `chat.*`, `quickchat.*`, `notice.*`, `hudmarkers.*`, `mapicons.*`, `marker.*`, `debugmenu.*`, `roster.*`, `spectate.*`, `photo_mode.*` | What the player sees and presses: pages, chat, notices, markers, the debug menu, watching |
 | `online.*`, `strand_notices.*`, `offer_strand.*`, `own_strand.*`, `serverworld.*`, `lostcargo.*` | The game's sign-in to the players' own server and what is built on it |
@@ -43,6 +43,19 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `*_test.cpp`, `unit.cpp`, `test_*.py`, `mutants.py`, `build_fight_fakes.py` | Game-free tests and their mutants |
 | `find_signatures.py`, `generate_discovery_signatures.py`, `find_*.py`, `read_actor_resources.py`, `analyse_*.py`, `probe_*.py` | Research and analysis tools |
 | `game_offsets.md` | The game research record: addresses, layouts and evidence for build 13300582 |
+
+### Case ledger core
+
+`caseledger.*` is the mod's side of the case ledger (design: [docs/design/case-ledger.md](../docs/design/case-ledger.md), phase 2):
+the game-free core that replaces `groupcargo`'s `Plan` for ledger play. Each tick it takes the cargo records, the porter's
+place and area, whether the cargo menu is open, the account and the server's answers, and returns the requests to send
+(make, reserve, release, take, put, give, deliver, lose, gone, life, hello) and the game actions to carry out (create on
+the ground, add to the porter, delete a record, move, set life, veto a pick-up). It keeps the map of record slot handle to
+case id, reserves a case when the porter is within 4 m, reports a pick-up at once (or when the cargo menu closes with the
+case still carried; the 0.5 m walk only when the menu state is unknown), removes the loser's copy on a 409 and says who has
+the case, never reports back what it made itself, and sends `hello` after the start and after a load with nothing else
+reported until the answer is applied. It is not wired into the game yet. `make -C mod caseledger-test` runs its tests and
+five mutants.
 
 ## Build and test
 

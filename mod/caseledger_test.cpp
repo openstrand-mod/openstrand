@@ -1,0 +1,450 @@
+// The case ledger's mod core (caseledger.h), without a game: the answers and request bodies, every row of the
+// convergence table, reserve on approach and the veto, the instant pick-up report and the staged-menu rule, the 409
+// correction (a loser's copy removed, who has it said), two porters racing for one case against a small ledger, load
+// detection and hello (nothing else reported until its answer is applied), absence of what was made for the ledger
+// (a mirror is never reported back), set-downs, vanished cases, and life. A tiny game stands in for the records: it makes
+// what the core asks for and removes what it deletes.
+#include "caseledger.h"
+#include "../world/json.h"
+#include <cstdio>
+#include <map>
+using namespace mod::caseledger;
+using mod::cargo::Record;
+static unsigned failures=0;
+#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"caseledger oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+
+constexpr uint32_t Crate=77, Other=88;
+static std::string cj(const std::string& id,const std::string& where,const std::string& holder,double x,double y,double z,
+                      uint32_t hash=Crate,const std::string& lease="",int64_t changed=1,int64_t until=0){
+    return R"({"id":")"+id+R"(","hash":)"+std::to_string(int64_t(hash))+R"(,"where":")"+where+R"(","holder":")"+holder+R"(","x":)"+std::to_string(x)+
+           R"(,"y":)"+std::to_string(y)+R"(,"z":)"+std::to_string(z)+R"(,"area":226,"lease":")"+lease+R"(","until":)"+std::to_string(until)+
+           R"(,"changed":)"+std::to_string(changed)+R"(,"life":[1,0.5]})";
+}
+static std::string feedOf(const std::vector<std::string>& cases,const std::string& removed="",bool full=false){
+    std::string s=R"({"format":1,"version":"v1","full":)"+std::string(full?"true":"false")+R"(,"on":true,"wait_ms":3000,"cases":[)";
+    for(size_t i=0;i<cases.size();++i)s+=(i?",":"")+cases[i];
+    return s+R"(],"removed":[)"+removed+"]}";
+}
+static std::string okOf(const std::string& c){return R"({"format":1,"case":)"+c+"}";}
+static std::string movedOf(const std::string& c){return R"({"format":1,"code":"moved","case":)"+c+"}";}
+static std::string noAnswers(){return R"({"format":1,"answers":[]})";}
+
+// The game, as far as the core can tell: records, a porter, a clock, and what the core's actions do to them.
+struct Game {
+    Core core; std::string me; std::vector<Record> rs; uint64_t now=10000, nextSlot=0x1000; uint32_t nextIndex=1; Menu menu=Menu::Closed;
+    std::array<double,3> porter{0,0,0}; int64_t area=226; bool refuseAdd=false, applyActions=true;
+    std::map<uint32_t,bool> vetoed; std::vector<std::string> notices; std::vector<Action> actions;
+    explicit Game(std::string who,Config c=Config{}):core(c),me(std::move(who)){}
+    uint64_t add(uint32_t hash,uint8_t kind,uint8_t loc,double x,double y,double z){
+        Record r;r.slot=nextSlot++;r.index=nextIndex++;r.hash=hash;r.state=uint32_t(loc)<<8|kind;r.position={x,y,z};r.life[0]=1;r.life[1]=0.5f;
+        rs.push_back(r);return r.slot;}
+    Record* rec(uint64_t slot){for(auto& r:rs)if(r.slot==slot)return &r;return nullptr;}
+    Record* hashed(uint32_t hash,int loc=-1){for(auto& r:rs)if(r.hash==hash&&(loc<0||mod::cargo::location(r)==loc))return &r;return nullptr;}
+    size_t count(uint32_t hash){size_t n=0;for(auto& r:rs)if(r.hash==hash)++n;return n;}
+    void set(uint64_t slot,uint8_t loc,double x,double y,double z){Record* r=rec(slot);r->state=(r->state&0xff)|uint32_t(loc)<<8;r->position={x,y,z};}
+    Output tick(uint64_t dt=100){
+        now+=dt;Tick t;t.records=rs;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;
+        Output o=core.tick(t);
+        for(auto& n:o.notices)notices.push_back(n);
+        for(auto& a:o.actions){
+            actions.push_back(a);if(!applyActions)continue;
+            switch(a.kind){
+            case Action::Create:add(a.hash,7,1,a.at[0],a.at[1],a.at[2]);break;
+            case Action::AddToPorter:if(!refuseAdd)add(a.hash,7,2,100,100,20);break;
+            case Action::Delete:for(size_t i=0;i<rs.size();++i)if(rs[i].index==a.index){rs.erase(rs.begin()+long(i));break;}break;
+            case Action::Move:for(auto& r:rs)if(r.index==a.index)r.position=a.at;break;
+            case Action::Veto:vetoed[a.index]=a.on;break;
+            default:break;}}
+        return o;}
+    void run(unsigned ms,unsigned step=100){for(unsigned t=0;t<ms;t+=step)tick(step);}
+    // Ticks until the clock has moved ms, collecting every request.
+    std::vector<Request> collect(unsigned ms,unsigned step=100){std::vector<Request> all;for(unsigned t=0;t<ms;t+=step){auto o=tick(step);for(auto& q:o.requests)all.push_back(q);}return all;}
+};
+static const Request* find(const Output& o,Op op){for(auto& q:o.requests)if(q.op==op)return &q;return nullptr;}
+static const Request* find(const std::vector<Request>& v,Op op){for(auto& q:v)if(q.op==op)return &q;return nullptr;}
+static bool has(const Output& o,Action::Kind k){for(auto& a:o.actions)if(a.kind==k)return true;return false;}
+static const Action* act(const std::vector<Action>& v,Action::Kind k){for(auto& a:v)if(a.kind==k)return &a;return nullptr;}
+// A game that has said hello (answered with nothing to settle), with gear records around.
+static void boot(Game& g,bool gear=true){
+    if(gear){g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,0,1,0,0,0);g.add(4,0,1,0,0,0);}
+    auto o=g.tick();const Request* h=find(o,Op::Hello);
+    CHECK(h&&g.core.helloPending());
+    if(h)g.core.reply(h->tag,200,noAnswers(),g.now);
+    g.tick();CHECK(!g.core.helloPending());
+}
+// The game holds a mirror of the case `id` (ground at x,0,0), made by the core's own action.
+static uint64_t ground(Game& g,const std::string& id,double x,uint32_t hash=Crate){
+    g.core.feed(200,feedOf({cj(id,"ground","",x,0,0,hash)}),g.now);
+    g.tick();   // Create
+    g.tick();   // the record appears: claimed as the mirror
+    Record* r=g.hashed(hash,1);CHECK(r);return r?r->slot:0;
+}
+
+static void answers(){
+    auto f=parseFeed(R"({"format":1,"version":"ab-3","full":true,"on":true,"more":true,"wait_ms":100,"cases":[
+        {"id":"cA","hash":-1,"item":5,"where":"ground","x":1.5,"y":-2,"z":3,"yaw":0.5,"area":226,"life":[1,0.25],"lease":"bob","until":99,"changed":4,"mission":12},
+        {"id":"","where":"ground","x":1,"y":2,"z":3},{"id":"cB","where":"","x":1,"y":2,"z":3},{"id":"cC","where":"porter","holder":"amy","x":0,"y":0,"z":0}],
+        "removed":["cZ",4,""]})");
+    CHECK(f.read&&f.full&&f.more&&f.on&&f.version=="ab-3"&&f.waitMs==500&&f.cases.size()==2&&f.removed==std::vector<std::string>{"cZ"});
+    if(f.cases.size()==2){auto& c=f.cases[0];
+        CHECK(c.id=="cA"&&c.hash==0xffffffffu&&c.item==5&&c.where=="ground"&&c.at[0]==1.5&&c.at[1]==-2&&c.yaw==0.5&&c.area==226&&c.life[1]==0.25f&&
+              c.lease=="bob"&&c.until==99&&c.changed==4&&c.mission==12&&f.cases[1].holder=="amy");}
+    CHECK(!parseFeed("{").read&&!parseFeed(R"({"format":2,"version":"x"})").read&&!parseFeed(R"({"format":1,"version":"x","on":false})").on);
+    auto r=parseReply(200,okOf(cj("c1","porter","me",0,0,0)));CHECK(r.ok&&r.hasCase&&r.c.id=="c1"&&r.c.holder=="me");
+    r=parseReply(409,movedOf(cj("c1","porter","bob",0,0,0)));CHECK(!r.ok&&r.hasCase&&r.code=="moved"&&r.c.holder=="bob");
+    CHECK(!parseReply(403,"{}").hasCase&&!parseReply(200,"{").ok);
+    auto h=parseHello(200,R"({"format":1,"answers":[{"i":0,"do":"keep","case":)"+cj("c1","porter","me",0,0,0)+R"(},{"i":1,"do":"remove"},{"i":2,"do":"bogus"},{"i":-1,"do":"keep"}]})");
+    CHECK(h.ok&&h.answers.size()==2&&h.answers[0].action=="keep"&&h.answers[0].hasCase&&h.answers[1].action=="remove"&&!h.answers[1].hasCase);
+    CHECK(!parseHello(500,"{}").ok);
+}
+static std::string field(const std::string& b,const std::string& k){auto v=json::parse(b).get(k);return v.isString()?v.string():std::to_string(v.integer());}
+static void bodies(){
+    Request q;q.op=Op::Take;q.id="c1";q.fromWhere="ground";q.fromHolder="";
+    CHECK(body(q)==R"({"op":"take","id":"c1","from":{"where":"ground","holder":""}})");
+    q.op=Op::Reserve;CHECK(field(body(q),"op")=="reserve");q.op=Op::Release;CHECK(field(body(q),"op")=="release");
+    q.op=Op::Deliver;q.fromWhere="porter";q.fromHolder="me";CHECK(body(q)==R"({"op":"deliver","id":"c1","from":{"where":"porter","holder":"me"}})");
+    q.op=Op::Gone;CHECK(field(body(q),"op")=="gone");
+    q=Request{};q.op=Op::Make;q.ref=9;q.hash=Crate;q.life[0]=1;q.life[1]=0.5f;q.where="ground";q.at={1,2,3};q.yaw=0.5;q.area=226;
+    CHECK(body(q)==R"({"op":"make","ref":9,"hash":77,"life":[1,0.5],"where":"ground","x":1,"y":2,"z":3,"area":226,"yaw":0.5})");
+    q.mission=5;q.item=6;CHECK(field(body(q),"mission")=="5"&&field(body(q),"item")=="6");
+    q=Request{};q.op=Op::Put;q.id="c1";q.fromWhere="porter";q.fromHolder="me";q.where="vehicle";q.carrier="y3";q.at={1,2,3};q.area=226;
+    auto d=json::parse(body(q));CHECK(d.get("op").string()=="put"&&d.get("where").string()=="vehicle"&&d.get("carrier").string()=="y3"&&d.get("x").real()==1);
+    q=Request{};q.op=Op::Lose;q.id="c1";q.fromWhere="porter";q.fromHolder="me";q.at={4,5,6};q.area=7;
+    d=json::parse(body(q));CHECK(d.get("op").string()=="lose"&&d.get("z").real()==6&&d.get("area").integer()==7);
+    q=Request{};q.op=Op::Give;q.id="c1";q.fromWhere="porter";q.fromHolder="me";q.to="bob";
+    d=json::parse(body(q));CHECK(d.get("to").string()=="bob"&&d.get("dest").string()=="porter");
+    q.dest="vehicle";CHECK(field(body(q),"dest")=="vehicle");
+    q=Request{};q.op=Op::Life;LifeOf l;l.id="c1";l.life[0]=0.5f;l.life[1]=0.25f;q.lives.push_back(l);
+    CHECK(body(q)==R"({"op":"life","cases":[{"id":"c1","life":[0.5,0.25]}]})");
+    q=Request{};q.op=Op::Hello;Held h;h.hash=Crate;h.life[0]=1;h.life[1]=0;q.held.push_back(h);
+    CHECK(body(q)==R"({"op":"hello","held":[{"hash":77,"life":[1,0]}]})");
+}
+
+// ---- the convergence table, row by row -----------------------------------------------------------------------------
+static void rowGroundNothing(){
+    Game g("me");boot(g);
+    g.core.feed(200,feedOf({cj("c1","ground","",5,0,0)}),g.now);
+    auto o=g.tick();const Action* a=act(o.actions,Action::Create)?&o.actions[0]:nullptr;
+    CHECK(a&&a->kind==Action::Create&&a->hash==Crate&&a->at[0]==5&&a->id=="c1"&&a->life[1]==0.5f&&o.requests.empty());
+    // The record that appears is the one made for the ledger: mapped as a mirror, never reported back.
+    auto reqs=g.collect(3000);
+    CHECK(reqs.empty()&&g.count(Crate)==1);
+    Record* r=g.hashed(Crate);CHECK(r&&g.core.caseOf(r->slot)=="c1"&&g.core.mirror(r->slot)&&g.core.mapped()==1);
+    CHECK(g.actions.size()==1);   // made once
+    // A case in another area, or beyond the make range, is not made.
+    Game h("me");boot(h);
+    h.core.feed(200,feedOf({cj("far","ground","",5000,0,0),cj("area","ground","",5,0,0)}),h.now);
+    h.area=999;h.tick();CHECK(h.actions.empty());
+    // Ten cases at once: at most makesPerTick, nearest first.
+    Game m("me");boot(m);std::vector<std::string> cs;for(int i=0;i<10;++i)cs.push_back(cj("k"+std::to_string(i),"ground","",double(50+i),0,0,Crate+i));
+    m.core.feed(200,feedOf(cs),m.now);o=m.tick();CHECK(o.actions.size()==8&&o.actions[0].id=="k0"&&o.actions[7].id=="k7");
+    m.tick();m.tick();o=m.tick();CHECK(m.count(Crate)==1&&m.core.mapped()==10&&!m.core.helloPending());   // ten made records are not a load
+}
+static void rowGroundElsewhere(){
+    Game g("me");boot(g);uint64_t s=ground(g,"c1",5);
+    g.run(1500);
+    g.core.feed(200,feedOf({cj("c1","ground","",20,0,0,Crate,"",2)}),g.now);
+    auto o=g.tick();const Action* m=act(o.actions,Action::Move);
+    CHECK(m&&m->at[0]==20&&m->index==g.rec(s)->index);
+    o=g.tick();CHECK(!has(o,Action::Move));   // once; the record is where the ledger says now
+    // Less than a metre off: left alone.
+    Game h("me");boot(h);ground(h,"c1",5);h.run(1500);
+    h.core.feed(200,feedOf({cj("c1","ground","",5.6,0,0,Crate,"",2)}),h.now);CHECK(!has(h.tick(),Action::Move));
+}
+static void rowPorterNothing(){
+    Game g("me");boot(g);
+    g.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),g.now);
+    auto o=g.tick();CHECK(has(o,Action::AddToPorter)&&o.actions[0].hash==Crate&&o.actions[0].id=="c1"&&o.requests.empty());
+    auto reqs=g.collect(2000);
+    Record* r=g.hashed(Crate,2);CHECK(r&&reqs.empty()&&g.core.caseOf(r->slot)=="c1"&&g.core.mirror(r->slot)&&g.count(Crate)==1);
+    CHECK(g.actions.size()==1);
+    // The game cannot add it (full load): made at his feet, put there in the ledger.
+    Game h("me");boot(h);h.refuseAdd=true;h.porter={4,5,6};
+    h.core.feed(200,feedOf({cj("c2","porter","me",0,0,0)}),h.now);h.tick();
+    h.core.addFailed("c2",h.now);o=h.tick();
+    const Request* p=find(o,Op::Put);const Action* c=act(o.actions,Action::Create);
+    CHECK(p&&p->id=="c2"&&p->where=="ground"&&p->at[0]==4&&p->fromWhere=="porter"&&p->fromHolder=="me");
+    CHECK(c&&c->atFeet&&c->at[0]==4&&c->at[2]==6&&c->hash==Crate);
+    h.core.reply(p->tag,200,okOf(cj("c2","ground","",4,5,6,Crate,"",2)),h.now);
+    auto reqs2=h.collect(3000);CHECK(!find(reqs2,Op::Make)&&h.count(Crate)==1);
+    Record* mine=h.hashed(Crate,1);CHECK(mine&&h.core.caseOf(mine->slot)=="c2");
+}
+static void rowOthers(){
+    struct Row{const char* where;const char* holder;bool carried;};
+    // A case the ledger gives to someone else, delivered, gone or lost: this game's copy goes, in the world or carried.
+    for(Row row:{Row{"porter","bob",false},Row{"porter","bob",true},Row{"delivered","",false},Row{"gone","",false},Row{"lost","",true},Row{"vehicle","bob",false},Row{"cart","bob",false}}){
+        Game g("me");boot(g);uint64_t s;
+        if(row.carried){g.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),g.now);g.tick();g.tick();s=g.hashed(Crate,2)?g.hashed(Crate,2)->slot:0;}
+        else s=ground(g,"c1",5);
+        CHECK(s&&g.core.caseOf(s)=="c1");
+        uint32_t index=g.rec(s)->index;
+        g.core.feed(200,feedOf({cj("c1",row.where,row.holder,5,0,0,Crate,"",2)}),g.now);
+        auto o=g.tick();const Action* d=act(o.actions,Action::Delete);
+        if(!(d&&d->index==index&&g.count(Crate)==0)){std::fprintf(stderr,"row %s carried=%d\n",row.where,row.carried);}
+        CHECK(d&&d->index==index&&g.count(Crate)==0&&g.core.caseOf(s).empty());
+        CHECK(g.collect(2000).empty());}
+    // My own vehicle and a locker are not this loop's business: the record stays.
+    Game g("me");boot(g);uint64_t s=ground(g,"c1",5);
+    g.core.feed(200,feedOf({cj("c1","vehicle","me",5,0,0,Crate,"",2)}),g.now);g.tick();CHECK(g.count(Crate)==1&&g.core.caseOf(s)=="c1");
+    g.core.feed(200,feedOf({cj("c1","locker","",5,0,0,Crate,"",3)}),g.now);g.tick();CHECK(g.count(Crate)==1);
+}
+static void rowSetDown(){
+    // A shared-kind record set down by this porter: carried, then lying; `make` on the ground once it has settled.
+    Game g("me");g.add(Crate,7,2,100,100,20);g.porter={0,0,0};boot(g,false);
+    uint64_t s=g.rs[0].slot;
+    g.set(s,1,100,100,20);g.run(2000);   // put down, still at its carry-frame place
+    CHECK(g.collect(4000).empty());
+    g.set(s,1,3,0,0);                    // the game wrote the real place
+    auto reqs=g.collect(600);CHECK(reqs.empty());
+    reqs=g.collect(1000);const Request* m=find(reqs,Op::Make);
+    CHECK(m&&reqs.size()==1&&m->where=="ground"&&m->hash==Crate&&m->at[0]==3&&m->ref&&m->area==226&&m->life[1]==0.5f);
+    CHECK(g.collect(3000).empty());      // told once
+    g.core.reply(m->tag,200,okOf(cj("c9","ground","me",3,0,0)),g.now);
+    CHECK(g.core.caseOf(s)=="c9"&&!g.core.mirror(s)&&!find(g.collect(3000),Op::Make));
+    // Picked up again: the ledger is told by `take`.
+    g.set(s,2,100,100,20);auto o=g.tick();const Request* t=find(o,Op::Take);
+    CHECK(t&&t->id=="c9"&&t->fromWhere=="ground");
+    // A refused make is never retried; a transient failure is, with the same ref.
+    Game h("me");h.add(Crate,7,2,100,100,20);boot(h,false);uint64_t hs=h.rs[0].slot;h.set(hs,1,3,0,0);
+    reqs=h.collect(1500);m=find(reqs,Op::Make);CHECK(m);
+    uint64_t ref=m->ref;h.core.reply(m->tag,0,"",h.now);
+    CHECK(h.collect(2000).empty());reqs=h.collect(2000);m=find(reqs,Op::Make);CHECK(m&&m->ref==ref);
+    h.core.reply(m->tag,429,"{}",h.now);CHECK(h.collect(8000).empty());
+    // Not shared: gear (kind 0), a story case (kind 5), a case of an order.
+    Game k("me");k.add(5,0,2,100,100,20);k.add(6,5,2,100,100,20);k.add(7,7,2,100,100,20);k.rs[2].mission=44;boot(k,false);
+    for(auto& r:k.rs)k.set(r.slot,1,2,0,0);
+    CHECK(k.collect(5000).empty());
+    // A record that appears near him (set down from the cargo menu): fresh and near; one that appears far away is not his.
+    Game n("me");boot(n);n.add(Crate,7,1,5,0,0);n.add(Other,7,1,60,0,0);
+    reqs=n.collect(2000);CHECK(reqs.size()==1&&reqs[0].op==Op::Make&&reqs[0].hash==Crate);
+    // The cargo menu open: nothing is made until it closes.
+    Game o2("me");boot(o2);o2.add(Crate,7,1,5,0,0);o2.menu=Menu::Open;CHECK(o2.collect(3000).empty());
+    o2.menu=Menu::Closed;CHECK(find(o2.collect(300),Op::Make));
+    // What was there when the game was first looked at is not his set-down.
+    Game p("me");p.add(Crate,7,1,5,0,0);boot(p);CHECK(p.collect(4000).empty());
+}
+static void vanishing(){
+    // A ground case whose record vanishes near the porter: `gone`. Far away it is only unloaded: made again later.
+    Game g("me");boot(g);uint64_t s=ground(g,"c1",5);
+    g.rs.erase(g.rs.begin()+long(g.rs.size()-1));(void)s;
+    auto o=g.tick();const Request* r=find(o,Op::Gone);CHECK(r&&r->id=="c1"&&r->fromWhere=="ground");
+    Game f("me");boot(f);ground(f,"c1",5);f.porter={200,0,0};f.rs.pop_back();
+    CHECK(f.collect(500).empty());   // nothing told
+    f.porter={0,0,0};f.run(11000);CHECK(f.count(Crate)==1&&f.core.mapped()==1);   // shown again
+    // A carried case that vanishes: `lose` at his place; `deliver` when the game's wrapper saw the delivery.
+    Game h("me");boot(h);h.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),h.now);h.tick();h.tick();
+    uint64_t hs=h.hashed(Crate,2)->slot;h.porter={7,8,9};h.rs.pop_back();
+    o=h.tick();r=find(o,Op::Lose);CHECK(r&&r->id=="c1"&&r->fromWhere=="porter"&&r->fromHolder=="me"&&r->at[0]==7&&r->at[2]==9);
+    Game d("me");boot(d);d.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),d.now);d.tick();d.tick();
+    d.core.delivered(d.hashed(Crate,2)->slot);d.rs.pop_back();(void)hs;
+    o=d.tick();CHECK(find(o,Op::Deliver)&&!find(o,Op::Lose));
+    // One he put down meanwhile: `put` and the record stays.
+}
+static void carriedPutDown(){
+    Game g("me");boot(g);g.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),g.now);g.tick();g.tick();
+    uint64_t s=g.hashed(Crate,2)->slot;
+    g.set(s,1,100,100,20);CHECK(g.collect(6000).empty());   // carry frame
+    g.set(s,1,2,3,0);auto reqs=g.collect(1500);const Request* p=find(reqs,Op::Put);
+    CHECK(p&&p->id=="c1"&&p->where=="ground"&&p->at[0]==2&&p->at[1]==3&&p->fromWhere=="porter"&&p->fromHolder=="me");
+    g.core.reply(p->tag,200,okOf(cj("c1","ground","",2,3,0,Crate,"",2)),g.now);
+    CHECK(!find(g.collect(2000),Op::Put)&&g.core.caseOf(s)=="c1");
+    // With the menu open the put-down waits for it to close.
+    Game h("me");boot(h);h.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),h.now);h.tick();h.tick();
+    uint64_t hs=h.hashed(Crate,2)->slot;h.menu=Menu::Open;h.set(hs,1,2,3,0);CHECK(h.collect(3000).empty());
+    h.menu=Menu::Closed;CHECK(find(h.collect(300),Op::Put));
+}
+
+// ---- reserve, veto, pick-up -------------------------------------------------------------------------------------------
+static void reserving(){
+    Game g("me");boot(g);g.porter={0,0,0};uint64_t s=ground(g,"c1",8);(void)s;
+    CHECK(g.collect(3000).empty());          // 8 m: not near
+    g.porter={5,0,0};                        // 3 m
+    auto o=g.tick();const Request* r=find(o,Op::Reserve);
+    CHECK(r&&r->id=="c1"&&r->fromWhere=="ground"&&r->fromHolder.empty());
+    g.core.reply(r->tag,200,okOf(cj("c1","ground","",8,0,0,Crate,"me",2,50)),g.now);
+    CHECK(g.collect(3500).empty());          // leased: renewed after 4 s, not before
+    auto reqs=g.collect(1000);CHECK(find(reqs,Op::Reserve));
+    // Leaving releases (not at the first step beyond 4 m: 5 m is the limit).
+    g.porter={3.5,0,0};reqs=g.collect(300);CHECK(!find(reqs,Op::Release));
+    g.porter={-5,0,0};reqs=g.collect(300);CHECK(find(reqs,Op::Release)&&find(reqs,Op::Release)->id=="c1");
+    CHECK(g.collect(2000).empty());
+    // Another porter's lease: no reserve, and this copy is vetoed until the lease is gone.
+    Game h("me");boot(h);uint64_t hs=ground(h,"c1",8);h.porter={5,0,0};
+    h.core.feed(200,feedOf({cj("c1","ground","",8,0,0,Crate,"bob",2,50)}),h.now);
+    o=h.tick();CHECK(!find(o,Op::Reserve));
+    uint32_t index=h.rec(hs)->index;CHECK(h.vetoed.count(index)&&h.vetoed[index]);
+    reqs=h.collect(5000);CHECK(!find(reqs,Op::Reserve)&&h.vetoed[index]);
+    // The lease lapses (no refresh for 11 s): the veto is lifted and he may reserve.
+    reqs=h.collect(7000);CHECK(!h.vetoed[index]&&find(reqs,Op::Reserve));
+    // The case in another area is not reserved.
+    Game a("me");boot(a);ground(a,"c1",8);a.porter={5,0,0};a.area=5;CHECK(a.collect(1000).empty());
+}
+static void pickup(){
+    // Menu known closed: reported in the very tick the record turns location 2, without a step.
+    Game g("me");boot(g);uint64_t s=ground(g,"c1",3);g.collect(300);
+    g.set(s,2,100,100,20);auto o=g.tick();const Request* t=find(o,Op::Take);
+    CHECK(t&&t->id=="c1"&&t->fromWhere=="ground"&&t->fromHolder.empty()&&field(body(*t),"op")=="take");
+    g.core.reply(t->tag,200,okOf(cj("c1","porter","me",3,0,0,Crate,"",2)),g.now);
+    CHECK(g.collect(2000).empty()&&g.hashed(Crate,2)&&g.core.caseOf(s)=="c1");
+    // The menu stages items (location 2) and puts back what is left: nothing while open, even when he walks.
+    Game h("me");boot(h);uint64_t hs=ground(h,"c1",3);h.collect(300);
+    h.menu=Menu::Open;h.set(hs,2,100,100,20);
+    for(int i=0;i<10;++i){h.porter[0]+=0.3;CHECK(!find(h.tick(),Op::Take));}
+    h.menu=Menu::Closed;o=h.tick();CHECK(find(o,Op::Take));   // closed with the case still carried
+    // Put back before the menu closed: never reported.
+    Game k("me");boot(k);uint64_t ks=ground(k,"c1",3);k.collect(300);
+    k.menu=Menu::Open;k.set(ks,2,100,100,20);k.run(500);k.set(ks,1,3,0,0);k.run(300);
+    k.menu=Menu::Closed;CHECK(k.collect(3000).empty());
+    // Unknown menu: the 0.5 m walk is the fallback.
+    Game u("me");boot(u);uint64_t us=ground(u,"c1",3);u.collect(300);
+    u.menu=Menu::Unknown;u.set(us,2,100,100,20);CHECK(!find(u.tick(),Op::Take));
+    u.porter[0]+=0.3;CHECK(!find(u.tick(),Op::Take));
+    u.porter[0]+=0.3;CHECK(find(u.tick(),Op::Take));
+    // Unknown and standing still: never reported (what the menu staged and gave back).
+    Game w("me");boot(w);uint64_t ws=ground(w,"c1",3);w.collect(300);w.menu=Menu::Unknown;w.set(ws,2,100,100,20);CHECK(w.collect(5000).empty());
+}
+static void loser(){
+    Game g("me");boot(g);uint64_t s=ground(g,"c1",3);g.collect(300);
+    g.set(s,2,100,100,20);auto o=g.tick();const Request* t=find(o,Op::Take);CHECK(t);
+    uint32_t index=g.rec(s)->index;
+    g.core.reply(t->tag,409,movedOf(cj("c1","porter","bob",3,0,0,Crate,"",5)),g.now);
+    o=g.tick();const Action* d=act(o.actions,Action::Delete);
+    CHECK(d&&d->index==index&&g.count(Crate)==0&&g.notices==std::vector<std::string>{"bob already has it"});
+    CHECK(g.core.caseOf(s).empty()&&g.collect(3000).empty()&&g.count(Crate)==0);   // not made again: it is bob's
+    // The real state is `ground` again (he put it back): the copy goes and the case is shown again where it lies.
+    Game h("me");boot(h);uint64_t hs=ground(h,"c1",3);h.collect(300);
+    h.set(hs,2,100,100,20);o=h.tick();t=find(o,Op::Take);CHECK(t);
+    h.core.reply(t->tag,409,movedOf(cj("c1","ground","",9,0,0,Crate,"",5)),h.now);
+    h.tick();CHECK(h.notices.empty());h.run(200);CHECK(h.count(Crate)==1&&h.hashed(Crate,1)&&h.hashed(Crate,1)->position[0]==9);
+    // No such case any more (404): the copy goes and the case is forgotten.
+    Game n("me");boot(n);uint64_t ns=ground(n,"c1",3);n.collect(300);
+    n.set(ns,2,100,100,20);o=n.tick();t=find(o,Op::Take);CHECK(t);n.core.reply(t->tag,404,"{}",n.now);
+    n.tick();CHECK(n.count(Crate)==0&&!n.core.find("c1"));
+}
+
+// A small ledger, for two porters racing for one case.
+struct Ledger {
+    struct C{std::string where="ground",holder,lease;double x=0;int64_t changed=1;};
+    std::map<std::string,C> cases;
+    std::string show(const std::string& id){auto& c=cases[id];return cj(id,c.where,c.holder,c.x,0,0,Crate,c.lease,c.changed);}
+    // answers a request from `who`: {status, body}
+    std::pair<int,std::string> post(const Request& q,const std::string& who){
+        auto it=cases.find(q.id);if(it==cases.end())return {404,"{}"};C& c=it->second;
+        if(q.op==Op::Take){
+            if(c.where!=q.fromWhere||c.holder!=q.fromHolder||(!c.lease.empty()&&c.lease!=who))return {409,movedOf(show(q.id))};
+            c.where="porter";c.holder=who;c.lease.clear();++c.changed;return {200,okOf(show(q.id))};}
+        if(q.op==Op::Reserve){
+            if(c.where!="ground"||(!c.lease.empty()&&c.lease!=who))return {409,movedOf(show(q.id))};
+            c.lease=who;++c.changed;return {200,okOf(show(q.id))};}
+        return {200,okOf(show(q.id))};}
+};
+static void race(){
+    Ledger L;L.cases["c1"].x=2;
+    Game a("alice"),b("bob");boot(a);boot(b);
+    for(Game* g:{&a,&b})g->core.feed(200,feedOf({L.show("c1")}),g->now);
+    a.tick();b.tick();a.tick();b.tick();
+    Record* ra=a.hashed(Crate,1);Record* rb=b.hashed(Crate,1);CHECK(ra&&rb);
+    uint64_t sa=ra->slot,sb=rb->slot;
+    // Both press the button in the same 100 ms: both games let them (no reserve answers reached either game).
+    a.set(sa,2,100,100,20);b.set(sb,2,100,100,20);
+    auto oa=a.tick();auto ob=b.tick();const Request* ta=find(oa,Op::Take);const Request* tb=find(ob,Op::Take);
+    CHECK(ta&&tb);
+    auto ans=L.post(*ta,"alice");a.core.reply(ta->tag,ans.first,ans.second,a.now);CHECK(ans.first==200);
+    ans=L.post(*tb,"bob");b.core.reply(tb->tag,ans.first,ans.second,b.now);CHECK(ans.first==409);
+    a.tick();b.tick();
+    CHECK(a.hashed(Crate,2)&&a.core.caseOf(sa)=="c1");           // the winner keeps his
+    CHECK(b.count(Crate)==0&&b.core.caseOf(sb).empty());          // the loser's copy is removed
+    CHECK(b.notices==std::vector<std::string>{"alice already has it"}&&a.notices.empty());
+    // The feed that follows changes nothing: no copy is made again for the loser, nothing is sent by either.
+    for(Game* g:{&a,&b})g->core.feed(200,feedOf({L.show("c1")}),g->now);
+    CHECK(a.collect(3000).empty()&&b.collect(3000).empty()&&b.count(Crate)==0&&a.count(Crate)==1);
+    // With the lease known first, the loser's copy is vetoed before he can press: only one take is ever sent.
+    Ledger M;M.cases["c1"].x=2;Game c("alice"),d("bob");boot(c);boot(d);c.porter={1,0,0};d.porter={1,0,0};
+    for(Game* g:{&c,&d})g->core.feed(200,feedOf({M.show("c1")}),g->now);
+    c.tick();d.tick();
+    auto oc=c.tick();auto od=d.tick();const Request* rc=find(oc,Op::Reserve);const Request* rd=find(od,Op::Reserve);CHECK(rc&&rd);
+    ans=M.post(*rc,"alice");c.core.reply(rc->tag,ans.first,ans.second,c.now);
+    ans=M.post(*rd,"bob");d.core.reply(rd->tag,ans.first,ans.second,d.now);CHECK(ans.first==409);
+    d.tick();Record* vd=d.hashed(Crate,1);CHECK(vd&&d.vetoed[vd->index]);
+    CHECK(!c.vetoed.count(c.hashed(Crate,1)->index)||!c.vetoed[c.hashed(Crate,1)->index]);
+}
+
+// ---- load and hello -----------------------------------------------------------------------------------------------------
+static void startAndLoad(){
+    // After the start: hello with what the porter carries, and nothing else until it is answered.
+    Game g("me");g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,0,2,0,0,0);g.add(Crate,7,2,100,100,20);g.add(Other,7,2,100,100,20);
+    g.core.feed(200,feedOf({cj("c5","ground","",30,0,0,9)}),g.now);
+    auto o=g.tick();const Request* h=find(o,Op::Hello);
+    CHECK(h&&o.requests.size()==1&&o.actions.empty()&&h->held.size()==2&&h->held[0].hash==Crate&&h->held[1].hash==Other&&h->held[0].life[1]==0.5f);
+    CHECK(field(body(*h),"op")=="hello"&&json::parse(body(*h)).get("held").items().size()==2);
+    g.add(Crate,7,1,5,0,0);   // would be a set-down
+    CHECK(g.collect(3000).empty()&&g.actions.empty()&&g.core.helloPending());   // no resend either
+    // The answer: keep one, the ledger gave the other away.
+    std::string ans=R"({"format":1,"answers":[{"i":0,"do":"keep","case":)"+cj("cK","porter","me",0,0,0)+R"(},{"i":1,"do":"remove","case":)"+cj("cB","porter","bob",0,0,0,Other)+"}]}";
+    uint32_t bIndex=g.hashed(Other)->index;uint64_t kSlot=g.hashed(Crate,2)->slot;
+    g.core.reply(h->tag,200,ans,g.now);CHECK(!g.core.helloPending());
+    o=g.tick();const Action* d=act(o.actions,Action::Delete);
+    CHECK(d&&d->index==bIndex&&g.count(Other)==0&&g.notices==std::vector<std::string>{"bob already has it"});
+    CHECK(g.core.caseOf(kSlot)=="cK"&&!g.core.mirror(kSlot));
+    CHECK(act(g.actions,Action::Create)&&act(g.actions,Action::Create)->id=="c5");   // the feed's case is made once it is answered
+    // adopt: a case the ledger did not know is his own, now with an id.
+    Game a("me");a.add(1,0,1,0,0,0);a.add(Crate,7,2,100,100,20);
+    o=a.tick();h=find(o,Op::Hello);a.core.reply(h->tag,200,R"({"format":1,"answers":[{"i":0,"do":"adopt","case":)"+cj("cN","porter","me",0,0,0)+"}]}",a.now);
+    a.tick();CHECK(a.core.caseOf(a.hashed(Crate)->slot)=="cN"&&a.collect(2000).empty());
+    // The set-down while the hello was unanswered is reported once it is.
+    Game s("me");s.add(1,0,1,0,0,0);o=s.tick();h=find(o,Op::Hello);s.add(Crate,7,1,5,0,0);CHECK(s.collect(3000).empty());
+    s.core.reply(h->tag,200,noAnswers(),s.now);CHECK(find(s.collect(500),Op::Make));
+    // A failed hello is sent again after a pause; a refusal ends the wait.
+    Game f("me");f.add(1,0,1,0,0,0);o=f.tick();h=find(o,Op::Hello);f.core.reply(h->tag,0,"",f.now);
+    CHECK(f.collect(2000).empty());auto reqs=f.collect(1500);CHECK(find(reqs,Op::Hello)&&f.core.helloPending());
+    Game r("me");r.add(1,0,1,0,0,0);o=r.tick();h=find(o,Op::Hello);r.core.reply(h->tag,403,"{}",r.now);CHECK(!r.core.helloPending());
+}
+static void loading(){
+    Game g("me");for(int i=0;i<8;++i)g.add(10+i,0,1,0,0,0);boot(g,false);
+    uint64_t mirror=ground(g,"c1",5);g.core.feed(200,feedOf({cj("c2","porter","me",0,0,0,Other)}),g.now);g.tick();g.tick();
+    uint64_t carried=g.hashed(Other,2)->slot;CHECK(g.core.caseOf(mirror)=="c1"&&g.core.caseOf(carried)=="c2");
+    // A load: the same records, every slot handle different.
+    for(auto& r:g.rs)r.slot=g.nextSlot++;
+    auto o=g.tick();const Request* h=find(o,Op::Hello);
+    CHECK(h&&o.requests.size()==1&&o.actions.empty()&&g.core.mapped()==0&&g.core.helloPending());
+    CHECK(h->held.size()==1&&h->held[0].hash==Other);
+    // Nothing else until it is answered; the answer keeps the carried case and the mirror on the ground is matched by place.
+    g.core.feed(200,feedOf({cj("c3","ground","",60,0,0,5)}),g.now);CHECK(g.collect(2000).empty());
+    g.core.reply(h->tag,200,R"({"format":1,"answers":[{"i":0,"do":"keep","case":)"+cj("c2","porter","me",0,0,0,Other)+"}]}",g.now);
+    g.tick();g.tick();
+    CHECK(g.core.caseOf(g.hashed(Other,2)->slot)=="c2"&&g.core.caseOf(g.hashed(Crate,1)->slot)=="c1"&&g.count(Crate)==1&&g.count(Other)==1);   // the case on the ground not made again
+    CHECK(act(g.actions,Action::Create)&&g.core.find("c3"));
+    // A few slots changing, or many records made at once, is not a load.
+    Game k("me");for(int i=0;i<8;++i)k.add(10+i,0,1,0,0,0);boot(k,false);
+    k.rs[0].slot=k.nextSlot++;k.rs[1].slot=k.nextSlot++;CHECK(!find(k.tick(),Op::Hello)&&!k.core.helloPending());
+    for(int i=0;i<6;++i){k.add(100+i,0,1,3,0,0);}
+    CHECK(!find(k.tick(),Op::Hello)&&!k.core.helloPending());
+    // A load from almost nothing (a menu) to a world.
+    Game m("me");m.add(1,0,1,0,0,0);boot(m,false);m.rs.clear();m.tick();
+    for(int i=0;i<6;++i){m.add(20+i,0,1,0,0,0);}
+    CHECK(find(m.tick(),Op::Hello));
+}
+static void life(){
+    Game g("me");boot(g);g.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),g.now);g.tick();g.tick();
+    Record* r=g.hashed(Crate,2);CHECK(r&&g.collect(6000).empty());   // as the ledger has it: nothing
+    r->life[0]=0.8f;auto reqs=g.collect(200);const Request* l=find(reqs,Op::Life);
+    CHECK(l&&l->lives.size()==1&&l->lives[0].id=="c1"&&l->lives[0].life[0]==0.8f);
+    r->life[0]=0.6f;CHECK(g.collect(3000).empty());                 // at most every 5 s
+    reqs=g.collect(2500);l=find(reqs,Op::Life);CHECK(l&&l->lives[0].life[0]==0.6f);
+}
+static void giving(){
+    Game g("me");boot(g);g.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),g.now);g.tick();g.tick();
+    uint64_t s=g.hashed(Crate,2)->slot;
+    auto q=g.core.give(s,"bob","porter",g.now);
+    CHECK(q&&q->op==Op::Give&&q->id=="c1"&&q->to=="bob"&&q->fromWhere=="porter"&&q->fromHolder=="me");
+    CHECK(!g.core.give(s,"bob","porter",g.now));   // one move at a time
+    g.core.reply(q->tag,200,okOf(cj("c1","porter","bob",0,0,0,Crate,"",3)),g.now);
+    auto o=g.tick();CHECK(has(o,Action::Delete)&&g.count(Crate)==0);   // now bob's: this copy goes
+}
+int main(){
+    answers();bodies();
+    rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
+    reserving();pickup();loser();race();startAndLoad();loading();life();giving();
+    if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}
+    std::puts("caseledger oracles passed");return 0;
+}
