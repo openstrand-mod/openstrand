@@ -799,3 +799,20 @@ The list holds it (slot 3, label 9, flag 1); the player-action object still read
 ## The lab verb after round 2
 
 The verb now follows round 2 (debug-menu.md, "Interaction prompt"). `prompt reg ID SLOT LABEL ARG5 FLAG ...` takes the pad-action slot (`record+0x48`, 0 to `0x49`) and the localized label (`record+0x4c`, 0 to `0xe8` except `0xbc`) and refuses anything else, and the special id `0x265fb434`. `angle DEG` is written into the game's own record at `+0x50` (the selector's limit), after the registration and after every move, into the record found by its id in the list. `prompt gates` logs the selector's inputs read-only: controller `+0x54b8/+0x54bc`, the context and its list, the cooldown, and for each record of the mod's own its limit, the planar angle (heading `atan2(-fx,fy)` from `E+0xec/+0xf0`, read from `0x25e48d0`, not yet confirmed live), the height difference and the pad arbitration (step 10). `prompt project ID` calls `0x26ec300` on the record raised by 1 m after a check of the function's first bytes (`bool f(const double point[3], float limit, float* max)`; the third argument is optional and written as an f32). None of this has run live.
+
+## Live results, third run: the gates (2026-12-02)
+
+`prompt gates` with the record `reg 1 3 9 0 1` 1.65 m ahead at the feet (no tutorial on screen):
+
+| Step (round 2, R1) | Read | Result |
+|---|---|---|
+| 1 controller `+0x54b8` | 1 | pass |
+| 2 `+0x54bc` / context | 0; context `+0x37c` 0, `+0x5b8` bit 0x400000 clear | pass |
+| 4 cooldown `+0xc24` | 0 | pass |
+| 6 height | 0.054 m | pass |
+| 7 angle (heading -90 deg, facing +x) | 0 deg against 45 | pass |
+| 9 context list | `+0x37c` is 0: not needed | pass |
+| 9 projection `0x26ec300(point + 1 m, 0.8, &max)` | **false, max untouched (-1)** at 1.65 m, 6.3 m and 10.3 m ahead, with the lab's ride hold on and off | **fail** |
+| 10 arbitration, slot 3 | `D(3)+0`=0x24, `+5`=0: accepted | pass |
+
+The projection never writes its output: its prerequisite (the local actor from `0x23c5060(*(image+0x7bc7568), image+0x4b1acb8)` and that actor's camera at `+0xd0`) is missing in this state, so no ordinary registration can be selected here. Whether the game's own registrations are only made where that actor exists (scripted scenes) is open. The route taken next is the direct HUD row (round 2, R3): the mod selects the body itself and adds the row after the game's producer.
