@@ -28,8 +28,10 @@ Feed parseFeed(const std::string& text){
     Feed f;
     try{
         auto d=json::parse(text);
-        if(d.get("format").integer()!=1||!d.get("version").isString())return f;
-        f.version=d.get("version").string();f.full=d.get("full").boolean();f.on=d.get("on").boolean(true);f.more=d.get("more").boolean();
+        // The server's version is a number (world/cases.h); a text version is taken as it is.
+        const auto& v=d.get("version");
+        if(d.get("format").integer()!=1||!(v.isString()||v.isInt()))return f;
+        f.version=v.isString()?v.string():std::to_string(v.integer());f.full=d.get("full").boolean();f.on=d.get("on").boolean(true);f.more=d.get("more").boolean();
         f.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(3000),500,60000));
         for(auto& v:d.get("cases").items()){Case c;if(readCase(v,c))f.cases.push_back(std::move(c));}
         for(auto& v:d.get("removed").items())if(v.isString()&&!v.string().empty()&&v.string().size()<=64)f.removed.push_back(v.string());
@@ -83,8 +85,8 @@ std::string body(const Request& q){
     if(!q.fromWhere.empty()){json::Value f=json::Value::object();f.set("where",q.fromWhere);f.set("holder",q.fromHolder);v.set("from",f);}
     auto place=[&]{v.set("x",q.at[0]);v.set("y",q.at[1]);v.set("z",q.at[2]);v.set("area",q.area);};
     switch(q.op){
-    case Op::Make:
-        v.set("ref",q.ref);v.set("hash",int64_t(q.hash));if(q.item)v.set("item",int64_t(q.item));v.set("life",lifeArray(q.life));
+    case Op::Make:   // the server wants both hash and item, item 0 when none
+        v.set("ref",q.ref);v.set("hash",int64_t(q.hash));v.set("item",int64_t(q.item));v.set("life",lifeArray(q.life));
         v.set("where",q.where);place();v.set("yaw",q.yaw);if(q.mission)v.set("mission",q.mission);break;
     case Op::Put:
         v.set("where",q.where);place();v.set("yaw",q.yaw);if(!q.carrier.empty())v.set("carrier",q.carrier);break;

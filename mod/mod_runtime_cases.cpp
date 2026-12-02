@@ -1,0 +1,165 @@
+// The case ledger on the game thread (caseledger.h, casecourier.h; docs/design/case-ledger.md). The core compares the
+// game's cargo records with the server's ledger; this file feeds it the records and the answers, sends its requests through
+// the courier, and does its actions with the game's cargo calls. Axes: the core and the server use the wire's (x, y up, z);
+// the records and the game's calls use the game's (z up): swapped on the way in and out.
+#include "runtime.h"
+
+namespace mod_runtime {
+#ifndef _WIN32
+#pragma GCC visibility push(hidden)
+#endif
+    namespace {
+        std::array<double,3> swapAxes(const std::array<double,3>& a){return {a[0],a[2],a[1]};}
+        const char* kindName(mod::caseledger::Action::Kind k){
+            using K=mod::caseledger::Action;
+            switch(k){case K::Create:return "create";case K::AddToPorter:return "add";case K::Delete:return "delete";case K::Move:return "move";case K::SetLife:return "setlife";case K::Veto:return "veto";}
+            return "?";}
+        constexpr uint64_t AddWaitMs=8000;
+    }
+    bool Runtime::caseLog(const std::string& kind,uint64_t now,uint64_t everyMs){
+        auto& at=caseLogAt[kind];if(at&&now-at<everyMs)return false;at=now;return true;}
+    void Runtime::tickCaseLedger(uint64_t now){
+        using namespace mod::caseledger;
+        if(!config.caseLedger||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;
+        if(!caseCourier){
+#ifndef MOD_FAKE_NETWORK
+            if(!cargoCreate||!cargoGive||!cargoDelete||!cargoManagerSlot){
+                if(!caseUnavailableNoted){caseUnavailableNoted=true;note("CASES unavailable: the game's cargo calls were not found\n");}
+                return;}
+            caseRecords=[this](bool full){
+                uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::vector<mod::cargo::Record>{};
+                auto r=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,full?mod::cargo::MaxRecords:caseLimit);if(full&&!r.empty())caseLimit=mod::cargo::scanLimit(r);
+                return r;};
+            caseMake=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
+            caseAdd=[this](uint32_t hash){cargoGive(hash);};
+            caseRemove=[this](uint32_t index){cargoDelete(index);};
+#else
+            caseRecords=[this](bool){return fakeLedger;};
+            caseMake=[this](uint32_t hash,const std::array<double,3>& p){
+                mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=p;r.state=uint32_t(mod::cargo::InWorld)<<8|mod::cargo::SharedKind;fakeLedger.push_back(r);};
+            caseAdd=[this](uint32_t hash){
+                mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=swapAxes(cache.local.position);r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;fakeLedger.push_back(r);};
+            caseRemove=[this](uint32_t index){for(auto it=fakeLedger.begin();it!=fakeLedger.end();++it)if(it->index==index){fakeLedger.erase(it);break;}};
+#endif
+            auto at=serverAt();if(!at)return;
+            const std::string target=at->base+"/coop/cases",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            caseCore=std::make_unique<Core>();
+            caseCourier=std::make_unique<Courier>(
+                [=](const std::string& query){auto r=mod::strand::get(address,port,target+query,token,mod::strand::ConnectMs);return Result{r.status,r.body};},
+                [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return Result{r.status,r.body};},
+                [this](const std::string& s){note(s.c_str());});
+            note("CASES on: cargo is shared through the server's case ledger (group_cargo's sharing is off for this porter)\n");
+        }
+        // The answers and feeds that came in since the last tick, whatever the game is doing.
+        for(auto& a:caseCourier->answers()){
+            auto sent=caseSent.find(a.tag);CaseSent what;if(sent!=caseSent.end()){what=sent->second;caseSent.erase(sent);}
+            ++caseCount.sent;
+            const std::string line=std::string(opName(what.op));
+            if(what.op==Op::Hello){
+                auto h=parseHello(a.status,a.body);
+                for(auto& x:h.answers)if(x.hasCase&&x.c.where=="porter"&&!x.c.holder.empty())caseAccount=x.c.holder;
+                note(("CASES hello answered: status "+std::to_string(a.status)+", "+std::to_string(h.answers.size())+" answers\n").c_str());}
+            else{
+                auto r=parseReply(a.status,a.body);
+                // This porter's account on the server is not told to the mod: it is what the server says of him in an answer
+                // that succeeded (the owner of a case he made, the holder after his take, the lease after his reserve).
+                if(r.ok){
+                    if(what.op==Op::Make&&!r.c.owner.empty())caseAccount=r.c.owner;
+                    else if(what.op==Op::Take&&!r.c.holder.empty())caseAccount=r.c.holder;
+                    else if(what.op==Op::Reserve&&!r.c.lease.empty())caseAccount=r.c.lease;}
+                const bool chatty=what.op==Op::Reserve||what.op==Op::Release||what.op==Op::Life;
+                if(a.status!=200||!chatty||caseLog(line+what.id,now,10000))
+                    note(("CASES "+line+" "+what.id+" -> status "+std::to_string(a.status)+(r.code.empty()?"":" ("+r.code+")")+(a.status==200?std::string():": "+a.body.substr(0,160))+"\n").c_str());}
+            caseCore->reply(a.tag,a.status,a.body,now);}
+        for(auto& f:caseCourier->feeds()){
+            ++caseCount.fed;
+            if(!caseFeedNoted&&f.feed.read){caseFeedNoted=true;note(("CASES the server lists "+std::to_string(f.feed.cases.size())+" cases near this porter"+(f.feed.on?"":" (cargo is off there)")+"\n").c_str());}
+            caseCore->feed(f.feed,now);}
+        // Nothing is done to the game while it is not in play.
+        if(!cache.available||cache.gated||inEvent)return;
+        if(now-caseReadAt<250)return;
+        caseReadAt=now;
+        const bool full=!caseFullAt||now-caseFullAt>=mod::activeTimers().cargoFullScanMs;if(full)caseFullAt=now;
+#ifndef MOD_FAKE_NETWORK
+        {auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;}
+#endif
+        Tick in;in.records=caseRecords(full);
+#ifndef MOD_FAKE_NETWORK
+        if(in.records.empty())return;
+#endif
+        for(auto& r:in.records)r.position=swapAxes(r.position);
+        in.porter=cache.local.position;in.porterKnown=true;in.area=int64_t(gameArea);in.account=caseAccount;in.now=now;
+#ifdef MOD_FAKE_NETWORK
+        in.menu=Menu::Closed;   // the fake porter has no cargo menu: a pick-up is reported at once
+#else
+        in.menu=Menu::Unknown;  // the runtime does not read the cargo menu yet: the core's 0.5 m walk rule
+#endif
+        caseCourier->place(in.area,in.porter[0],in.porter[2]);
+        // An item given to the porter that no record shows after 8 s: put on the ground at his feet instead.
+        for(auto it=caseGives.begin();it!=caseGives.end();){
+            bool seen=false;for(auto& r:in.records)if(caseCore->caseOf(r.slot)==it->id)seen=true;
+            if(seen){it=caseGives.erase(it);continue;}
+            if(now-it->at>=AddWaitMs){++caseCount.failed;note(("CASES no record of "+it->id+" appeared after 8 s: set down at his feet\n").c_str());caseCore->addFailed(it->id,now);it=caseGives.erase(it);continue;}
+            ++it;}
+        auto out=caseCore->tick(in);
+        for(auto& q:out.requests){
+            caseSent[q.tag]={q.op,q.id};
+            if(q.op==Op::Hello)note(("CASES hello sent: "+std::to_string(q.held.size())+" carried items\n").c_str());}
+        caseCourier->send(std::move(out.requests));
+        for(auto& a:out.actions){
+            std::ostringstream o;
+            switch(a.kind){
+            case Action::Create:{
+                const auto at=a.atFeet?swapAxes(in.porter):swapAxes(a.at);
+                caseMake(a.hash,at);++caseCount.created;
+                o<<"CASES create "<<a.id<<" item "<<a.hash<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<(a.atFeet?" (his feet)":"")<<"\n";note(o.str().c_str());break;}
+            case Action::AddToPorter:
+                caseAdd(a.hash);++caseCount.added;caseGives.push_back({a.id,a.hash,now});
+                o<<"CASES add "<<a.id<<" item "<<a.hash<<" to his load\n";note(o.str().c_str());break;
+            case Action::Delete:
+#ifndef MOD_MUTANT_CASES_WIRE_NO_DELETE
+                caseRemove(a.index);
+#endif
+                ++caseCount.deleted;
+                if(caseLog("delete"+std::to_string(a.slot),now,5000)){o<<"CASES delete record "<<a.index<<" item "<<a.hash<<"\n";note(o.str().c_str());}
+                break;
+            default:
+                ++caseCount.unapplied;
+                if(caseLog(std::string("unapplied")+kindName(a.kind),now,5000))note((std::string("CASES ")+kindName(a.kind)+" not applied (unverified)\n").c_str());
+                break;}}
+        for(auto& n:out.notices){
+            ++caseCount.notices;note(("CASES notice: "+n+"\n").c_str());
+            handoverLines.push_back(std::u16string(n.begin(),n.end()));}
+    }
+#ifdef MOD_FAKE_NETWORK
+    // The fake world's cargo (mod_test_cases): "add HASH ground X Y Z" (game axes), "add HASH carried", "pick HASH" (the
+    // nearest one on the ground goes onto the porter), "drop HASH" (a carried one onto the ground at his feet), "reload"
+    // (every record gets a new slot handle: a load), "clear".
+    int Runtime::fakeLedgerCommand(const std::string& text){
+        std::istringstream in(text);std::string verb;in>>verb;
+        const auto here=swapAxes(cache.local.position);
+        auto fresh=[&](uint32_t hash,uint8_t where,const std::array<double,3>& at){
+            mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=at;r.state=uint32_t(where)<<8|mod::cargo::SharedKind;fakeLedger.push_back(r);};
+        if(verb=="add"){
+            uint32_t hash=0;std::string where;in>>hash>>where;if(!hash)return 0;
+            if(where=="carried"){fresh(hash,mod::cargo::OnPorter,here);return 1;}
+            std::array<double,3> at{};in>>at[0]>>at[1]>>at[2];if(where!="ground"||in.fail())return 0;
+            fresh(hash,mod::cargo::InWorld,at);return 1;}
+        if(verb=="pick"||verb=="drop"){
+            uint32_t hash=0;in>>hash;
+            mod::cargo::Record* best=nullptr;double bd=1e18;
+            for(auto& r:fakeLedger){
+                if(r.hash!=hash)continue;
+                const bool want=verb=="pick"?mod::cargo::location(r)==mod::cargo::InWorld:mod::cargo::location(r)==mod::cargo::OnPorter;if(!want)continue;
+                const double d=std::hypot(r.position[0]-here[0],r.position[1]-here[1],r.position[2]-here[2]);if(d<bd){bd=d;best=&r;}}
+            if(!best)return 0;
+            best->state=uint32_t(verb=="pick"?mod::cargo::OnPorter:mod::cargo::InWorld)<<8|mod::cargo::SharedKind;best->position=here;return 1;}
+        if(verb=="reload"){for(auto& r:fakeLedger)r.slot=fakeLedgerSlot+=0x10;return 1;}
+        if(verb=="clear"){fakeLedger.clear();return 1;}
+        return 0;
+    }
+#endif
+#ifndef _WIN32
+#pragma GCC visibility pop
+#endif
+} // namespace mod_runtime

@@ -126,6 +126,7 @@ struct Config {
     // within seconds (`…/coop/signs`), with their kind, comment and likes, and go when taken down (groupsigns.h).
     bool groupSigns=false;
     bool groupCargo=false;
+    bool caseLedger=false;       // case_ledger: cargo set down and picked up through the server's case ledger (caseledger.h); replaces group_cargo's sharing
     bool parkedVehicles=false;   // parked_vehicles: vehicles left for the others through the server, real and drivable there (parked.h)
     bool othersVehicles=false;
     // rider_pose: a porter riding along (J) gets the game's own riding pose (Is_Vehicle and Vehicle_Type on his own

@@ -861,6 +861,7 @@ namespace mod_runtime {
             else note("ZIPLINES ignored command for another process\n");}
     }
     void Runtime::tickGroupCargo(uint64_t now) {
+        if(config.caseLedger)return;   // the case ledger shares this porter's cargo (tickCaseLedger), not this Plan
         if(!config.groupCargo||config.strandToken.empty()||config.onlineServer.empty()||!sampler||!cargoCreate||!cargoManagerSlot)return;   // the token is enough (tickLiveBuild)
         if(!courier){
             auto at=serverAt();if(!at)return;

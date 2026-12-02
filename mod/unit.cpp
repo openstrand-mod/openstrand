@@ -351,6 +351,8 @@ int main() {
       assert(refused(withKeys(token,"\"group_signs\":1"))&&!mod::parseConfig(withKeys(token,"\"group_signs\":false")).groupSigns);
       assert(!mod::parseConfig(token).groupCargo&&mod::parseConfig(withKeys(token,"\"group_cargo\":true")).groupCargo);
       assert(refused(withKeys(online,"\"group_cargo\":true"))&&refused(withKeys(game,"\"group_cargo\":true")));
+      assert(!mod::parseConfig(token).caseLedger&&mod::parseConfig(withKeys(token,"\"case_ledger\":true")).caseLedger);
+      assert(refused(withKeys(online,"\"case_ledger\":true"))&&refused(withKeys(game,"\"case_ledger\":true"))&&refused(withKeys(token,"\"case_ledger\":1")));
       assert(!mod::parseConfig(token).groupVoidouts&&mod::parseConfig(withKeys(token,"\"group_voidouts\":true")).groupVoidouts);
       assert(!mod::parseConfig(withKeys(token,"\"group_voidouts\":false")).groupVoidouts);
       assert(refused(withKeys(online,"\"group_voidouts\":true"))&&refused(withKeys(game,"\"group_voidouts\":true")));
