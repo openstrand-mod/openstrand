@@ -15,6 +15,7 @@ results for H1-H6, H8 and H9 (H7 open). What exists today: [STATUS.md](../../STA
 - [Each game converges to the ledger](#each-game-converges-to-the-ledger)
 - [Absence, death, voidout and reload](#absence-death-voidout-and-reload)
 - [Which cases the ledger keeps](#which-cases-the-ledger-keeps)
+- [Story units in the ledger](#story-units-in-the-ledger)
 - [The API (`/coop/cases`)](#the-api-coopcases)
 - [What becomes of today's features](#what-becomes-of-todays-features)
 - [Scale](#scale)
@@ -158,6 +159,49 @@ Mapping a record to its case:
   copies). The order itself stays in the owner's save; handing one in at a terminal of another player's game is the
   [native orders](../../STATUS.md#native-orders) research.
 - **Not kept:** equipped gear (kind 0), story cargo outside Shared story (kind 5), the porter's private-room storage.
+
+## Story units in the ledger
+
+In Shared story every porter has the same order under way in his own save, so each game has its own record of every
+unit. The ledger makes each unit **one** case for the whole group, so story cargo follows the same rule as every other
+case: one place, one holder, the others' copies follow.
+
+**Identity.** A unit is the case `u<mission>.<unit>` (the static mission id, decimal; the unit number 0-63). Its
+record in any game is found by `+0xb0` (mission) and the unit tag, never by guessing: no `ref`, no hash match. The
+first game that reports the unit makes it (`make` with that `id`, idempotent; the server checks the form and that
+the mission id is the one the record carries). It carries the record's item, case name, flags and type, so any game
+can make the unit again with the order's own tag (`orderload::Case`).
+
+**Places.** As for any case: `porter X`, `ground` (place, area), `vehicle`, `shelf` (once H7 is confirmed), and
+`delivered` (by whom, when). `delivered` is final for the group: no game shows that unit as cargo in the world
+again. Each other game, whose story still needs its own hand-in, gets an **arrived** copy at its own destination (the
+existing rule: made within 60 m of the goal, only while the row is open). An arrived copy is that game's paperwork, not
+a ledger object: it is never reported, and it is removed when that game hands it in.
+
+**Taking the order.** The terminal puts every unit on the taker's back. For each unit:
+- not in the ledger: he reports it (`make` porter him). The first taker holds all units;
+- in the ledger with another holder, on the ground or delivered: his fresh copy is removed (the unit stays where it is;
+  a delivered unit becomes his arrived copy at the destination);
+- `story_take_cases=keep` (the old behaviour, each keeps his own copies) is not perfect and is not kept with the
+  ledger on: the ledger always applies the one-object rule.
+
+**Carrying, setting down, handing over, vehicles.** Exactly as for a shared case: take, put, give, lease and veto,
+the convergence table. A set-down unit appears in every game that has the order under way, with the order's tag, so
+anyone may carry it and hand it in.
+
+**Delivering.** When a unit's row turns delivered here, the mod sends `deliver` (from porter me). Every other game
+removes its copy (carried, lying or stored) and applies the arrived rule. The finish rules (`story_finish` each,
+together, host; `story_last_case`; early finish) stay as policy on top and read the ledger instead of holds.
+
+**A game without the order.** A unit is shown only in games that have its order under way: the feed carries the
+mission, and a game whose order row is not under way neither makes nor removes copies of it.
+
+**Reload and older saves.** `hello` names carried units by `(mission, unit)`, exact. Whatever an older save brings
+back, the ledger wins: a unit held by another or lying elsewhere is removed here; a delivered one becomes arrived.
+
+**What it replaces.** With `case_ledger` on, `storycases` stops using its event-server holds (`casehold`), hand-ins
+and recovery journal for these units: the ledger keeps holder, place, tag and delivery. Its policies and the
+together/host finish stay. With `case_ledger` off nothing changes.
 
 ## The API (`/coop/cases`)
 
