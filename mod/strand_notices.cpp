@@ -18,6 +18,8 @@
 #include "../world/json.h"
 #include <algorithm>
 #include <cctype>
+#include <mutex>
+#include <map>
 #include <chrono>
 #include <cstdio>
 namespace mod::strand {
@@ -144,7 +146,7 @@ namespace {using Sock=int;const Sock NoSock=-1;void closeSock(Sock s){close(s);}
 void blocking(Sock s,bool yes){int f=fcntl(s,F_GETFL,0);fcntl(s,F_SETFL,yes?(f&~O_NONBLOCK):(f|O_NONBLOCK));}bool connecting(){return errno==EINPROGRESS;}
 void timeouts(Sock s,unsigned ms){timeval t{long(ms/1000),long(ms%1000)*1000};setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,&t,sizeof t);setsockopt(s,SOL_SOCKET,SO_SNDTIMEO,&t,sizeof t);}}
 #endif
-static Fetched exchange(const char* method,uint32_t address,uint16_t port,const std::string& target,const std::string& token,const std::string& body,unsigned ms,const char* header="X-Coop-Token"){
+static Fetched exchangeRaw(const char* method,uint32_t address,uint16_t port,const std::string& target,const std::string& token,const std::string& body,unsigned ms,const char* header="X-Coop-Token"){
     Fetched out;
     Sock s=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);if(s==NoSock)return out;
     sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(port);a.sin_addr.s_addr=htonl(address);
@@ -184,6 +186,32 @@ static Fetched exchange(const char* method,uint32_t address,uint16_t port,const 
         if(name=="content-length"){if(have||value.empty()||value.size()>9||value.find_first_not_of("0123456789")!=std::string::npos)return out;length=std::stoul(value);have=true;}}
     if(!have||length>MaxAnswerBytes||in.size()-end-4!=length)return out;
     out.status=status;out.body=in.substr(end+4);return out;
+}
+namespace {
+struct Failure {unsigned count=0;std::string body;uint64_t saidAt=0;};
+std::mutex failureLock;std::map<std::string,Failure> failures;
+uint64_t steadyMs(){return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count())+1;}
+}
+std::vector<std::string> takeFailures(uint64_t everyMs){
+    std::vector<std::string> lines;const uint64_t now=steadyMs();
+    std::lock_guard<std::mutex> guard(failureLock);
+    for(auto& [key,f]:failures){
+        if(!f.count||(f.saidAt&&now-f.saidAt<everyMs))continue;
+        lines.push_back("SERVER "+key+" ("+std::to_string(f.count)+(f.count==1?" time":" times")+")"+(f.body.empty()?std::string():": "+f.body));
+        f.count=0;f.saidAt=now;}
+    return lines;
+}
+void clearFailures(){std::lock_guard<std::mutex> guard(failureLock);failures.clear();}
+static Fetched exchange(const char* method,uint32_t address,uint16_t port,const std::string& target,const std::string& token,const std::string& body,unsigned ms,const char* header="X-Coop-Token"){
+    Fetched out=exchangeRaw(method,address,port,target,token,body,ms,header);
+    if(out.status<200||out.status>=300){
+        const std::string path=target.substr(0,target.find('?'));
+        const std::string key=std::string(method)+" "+path+" -> "+(out.status?"status "+std::to_string(out.status):std::string("no answer"));
+        std::string text=out.body.substr(0,120);for(auto& c:text)if(c=='\r'||c=='\n')c=' ';
+        std::lock_guard<std::mutex> guard(failureLock);
+        if(failures.size()>=128&&!failures.count(key))return out;   // a bounded table: a flood of different paths says nothing new
+        auto& f=failures[key];++f.count;f.body=text;}
+    return out;
 }
 Fetched get(uint32_t address,uint16_t port,const std::string& target,const std::string& token,unsigned ms){return exchange("GET",address,port,target,token,std::string(),ms);}
 Fetched post(uint32_t address,uint16_t port,const std::string& target,const std::string& token,const std::string& body,unsigned ms){return exchange("POST",address,port,target,token,body,ms);}

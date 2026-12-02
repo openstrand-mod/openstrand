@@ -142,6 +142,18 @@ static void http(){
     th=serve("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n{}",nullptr);got=get(0x7f000001,port,"/","t",2000);th.join();CHECK(got.status==0);       // cut short
     th=serve("HTTP/1.1 200 OK\r\n\r\n{}",nullptr);got=get(0x7f000001,port,"/","t",2000);th.join();CHECK(got.status==0);                           // no length
     th=serve("HTTP/1.1 403 Forbidden\r\nContent-Length: 2\r\n\r\n{}",nullptr);got=get(0x7f000001,port,"/","t",2000);th.join();CHECK(got.status==403);
+    {   // every answer that is not 2xx is counted and said once per kind (with the path, no query), never twice within the interval
+        clearFailures();
+        th=serve("HTTP/1.1 403 Forbidden\r\nContent-Length: 10\r\n\r\n{\"e\":\"no\"}",nullptr);got=get(0x7f000001,port,"/w1/coop/cases?since=7","tok",2000);th.join();
+        th=serve("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n{}",nullptr);got=get(0x7f000001,port,"/w1/coop/cases","t",2000);th.join();   // cut short: no answer
+        auto lines=takeFailures(60000);std::sort(lines.begin(),lines.end());
+        CHECK(lines.size()==2&&lines[0].find("SERVER GET /w1/coop/cases -> no answer (1 time)")==0&&lines[1].find("SERVER GET /w1/coop/cases -> status 403 (1 time): ")==0);
+        CHECK(lines.size()==2&&lines[1].find("tok")==std::string::npos&&lines[1].find("since")==std::string::npos);
+        th=serve("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n{}",nullptr);got=get(0x7f000001,port,"/w1/coop/cases","t",2000);th.join();
+        CHECK(takeFailures(60000).empty());   // inside the interval: silent
+        CHECK(takeFailures(0).size()==1);     // the count kept, said when the interval allows
+        th=serve("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}",nullptr);got=get(0x7f000001,port,"/ok","t",2000);th.join();CHECK(got.status==200&&takeFailures(0).empty());
+    }
     close(listener);
     CHECK(get(0x7f000001,port,"/","t",500).status==0);   // nobody there
 }
