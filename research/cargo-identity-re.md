@@ -340,3 +340,24 @@ Each check names the read or call and the result that proves or disproves the hy
 10. **H9, created case persists.** Make a case with `CreateBaggage`, note `+0x18` and the position, autosave, quit and
     load. Find the record by `+0x18`. If it exists at the saved position and its entity is drawn, created cases are
     saved and realized; if the record exists but no entity appears, the record is saved but not realized.
+
+## Live results (2026-12-02)
+
+One copy, `ep3-28h` baseline, open ground by Lake Knot, with the lab commands `rec` and `field` (`mod/recprobe.h`),
+`create` (`CreateBaggage`), `delete` (`DeleteBaggage`) and the game's own E pick-up. Each value was read from the
+record in process memory.
+
+| Check | Result |
+|---|---|
+| H1 `+0x18` across a load | **Confirmed.** Three created Resins crates had handles `…112`, `…113`, `…114` at indices 219, 220, 221. After a return to the title screen (cargo manager gone) and Continue, the surviving records read the same handles at the same indices. A new crate got a new handle (`…115`) even in a reused index. The upper 32 bits read `0xfffffe00` on every ordinary case: the old "holder `+1c`" was this half of the handle. |
+| H2 index | **Confirmed.** `+0xd4` is the record's own index. After `delete 220` the next `CreateBaggage` took index 220; with 219-221 freed later, the next one took 200 (the lowest free index). |
+| H3 condition | Writes to `+0x30` (case, 900 -> 123) and `+0x34` (contents, 900 -> 0) stay. A crate with contents 0 was **not** destroyed within 6 s (static reading predicted the entity update destroys it); not checked longer. |
+| H5 delete carried | **Confirmed.** A crate picked up with E (location 2, carrier type 1 Player, `+0x84` 0, `+0x90` the slot) deleted by index: the record cleared, the crate left the backpack in the picture, the porter walked on, no fault. Slot and weight totals were not read. |
+| H8 amount | **Confirmed.** A created Resins crate reads `+0x100` = 40 (the item's Amount). A written 10, then 5, stays, and 5 came back after the save and load. |
+| H9 created case saved | **Confirmed.** The created crates came back after the load with their handles, places and written amount. |
+| E pick-up | Standing 0.9 m from the crate, facing it, after C twice: the first E took it. The record's position then follows the porter in world coordinates. |
+| `give` | `CreateAndAddBaggageToPlayer` made nothing on the porter in this save (as in the handover smoke, gi8). |
+
+Not run yet: H4 (veto), H6 (death and voidout), H7 (vehicles, carts, terminals). The game's own autosave on returning
+to the title screen made the load restore the newer state; a check that needs an older state must load that save by
+name.
