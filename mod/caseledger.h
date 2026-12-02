@@ -33,7 +33,7 @@ struct Feed { bool read=false, on=true, full=false, more=false; std::string vers
               std::vector<Case> cases; std::vector<std::string> removed; };
 Feed parseFeed(const std::string& body);
 // The answer to one POST: 200 with the case after the operation, 409 {"code":"moved"} with the case as it is.
-struct Reply { int status=0; bool ok=false; std::string code; bool hasCase=false; Case c; };
+struct Reply { int status=0; bool ok=false; std::string code; bool hasCase=false; Case c; bool existing=false; };   // existing: a make that found its case already there
 Reply parseReply(int status,const std::string& body);
 // The answer to hello: per held item (its index in the request) keep, remove or adopt.
 struct HelloAnswer { int index=-1; std::string action; bool hasCase=false; Case c; };

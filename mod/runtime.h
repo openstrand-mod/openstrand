@@ -1726,15 +1726,22 @@ struct Runtime final:ds::Transport {
     struct CaseGive {std::string id;uint32_t hash=0;uint64_t at=0;};
     std::vector<CaseGive> caseGives;                                   // AddToPorter done, the record not seen yet (8 s, then addFailed)
     std::map<std::string,uint64_t> caseLogAt;                          // log throttle by line kind
-    struct CaseCounts {uint64_t sent=0,fed=0,created=0,added=0,deleted=0,unapplied=0,notices=0,failed=0,vetoes=0;} caseCount;
+    struct CaseCounts {uint64_t sent=0,fed=0,created=0,added=0,deleted=0,unapplied=0,notices=0,failed=0,vetoes=0,arrived=0;} caseCount;
     std::function<std::vector<mod::cargo::Record>(bool)> caseRecords;
     std::function<void(uint32_t,const std::array<double,3>&)> caseMake;     // CreateBaggage(hash, game axes)
     std::function<void(uint32_t)> caseAdd,caseRemove;                       // CreateAndAddBaggageToPlayer(hash); DeleteBaggage(index)
     std::function<bool(uint32_t,uint64_t,bool)> caseVeto;                   // record index, its slot handle, on: +204 bit 31 (false: not that record)
+    // A unit of an order (Create with a tag, Arrive): made with the order's own creator (orderload.h, the one storycases uses), game axes.
+    std::function<bool(const mod::caseledger::Action&,const std::array<double,3>&)> caseMakeUnit;
+    // The orders of this game's story under way that the ledger keeps (tickStoryCases, from the rows it reads): their delivered units and
+    // destination, game axes. Empty unless Shared story is on with the ledger.
+    std::map<uint64_t,mod::caseledger::Mission> caseMissions;
+    std::string caseMissionsNoted;   // the log line for the last set of orders given to the core
     void tickCaseLedger(uint64_t now);
     bool caseLog(const std::string& kind,uint64_t now,uint64_t everyMs);
 #ifdef MOD_FAKE_NETWORK
     std::vector<mod::cargo::Record> fakeLedger;uint32_t fakeLedgerNext=3000;uint64_t fakeLedgerSlot=0x5000;   // the fake porter's load and the world's cargo near him
+    std::map<uint64_t,mod::caseledger::Mission> fakeMissions;                                                 // the fake game's orders under way (game axes)
     int fakeLedgerCommand(const std::string& text);                       // mod_test_cases
 #endif
     // --- Cargo handed to another player in group play (handover.h): with group_handover. The key (H) takes an offer

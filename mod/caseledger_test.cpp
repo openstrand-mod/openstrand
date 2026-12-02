@@ -27,6 +27,7 @@ static std::string feedOf(const std::vector<std::string>& cases,const std::strin
     return s+R"(],"removed":[)"+removed+"]}";
 }
 static std::string okOf(const std::string& c){return R"({"format":1,"case":)"+c+"}";}
+static std::string existingOf(const std::string& c){return R"({"format":1,"existing":true,"case":)"+c+"}";}   // a make that found its case already there
 static std::string movedOf(const std::string& c){return R"({"format":1,"code":"moved","case":)"+c+"}";}
 static std::string noAnswers(){return R"({"format":1,"answers":[]})";}
 
@@ -98,6 +99,7 @@ static void answers(){
     auto r=parseReply(200,okOf(cj("c1","porter","me",0,0,0)));CHECK(r.ok&&r.hasCase&&r.c.id=="c1"&&r.c.holder=="me");
     r=parseReply(409,movedOf(cj("c1","porter","bob",0,0,0)));CHECK(!r.ok&&r.hasCase&&r.code=="moved"&&r.c.holder=="bob");
     CHECK(!parseReply(403,"{}").hasCase&&!parseReply(200,"{").ok);
+    CHECK(!r.existing&&parseReply(200,existingOf(cj("c1","porter","me",0,0,0))).existing);
     auto h=parseHello(200,R"({"format":1,"answers":[{"i":0,"do":"keep","case":)"+cj("c1","porter","me",0,0,0)+R"(},{"i":1,"do":"remove"},{"i":2,"do":"bogus"},{"i":-1,"do":"keep"}]})");
     CHECK(h.ok&&h.answers.size()==2&&h.answers[0].action=="keep"&&h.answers[0].hasCase&&h.answers[1].action=="remove"&&!h.answers[1].hasCase);
     CHECK(!parseHello(500,"{}").ok);
@@ -542,8 +544,8 @@ static void storyTake(){
     Game c2("bob");c2.missions[M];boot(c2);
     for(int i=0;i<2;++i)unitRec(c2,i,2,100,100,20);
     o=c2.tick();CHECK(countOf(o,Op::Make)==2);
-    c2.core.reply(unitMake(o,0)->tag,200,okOf(uj(0,"porter","ann",0,0,0)),c2.now);
-    c2.core.reply(unitMake(o,1)->tag,200,okOf(uj(1,"delivered","",5,0,0,"ann",50)),c2.now);
+    c2.core.reply(unitMake(o,0)->tag,200,existingOf(uj(0,"porter","ann",0,0,0)),c2.now);
+    c2.core.reply(unitMake(o,1)->tag,200,existingOf(uj(1,"delivered","",5,0,0,"ann",50)),c2.now);
     o=c2.tick();CHECK(countOf(o,Action::Delete)==2&&units(c2)==0&&c2.notices==std::vector<std::string>{"ann already has it"});
     // Delivered units: fresh copies go too (a delivered unit becomes his arrived copy at the destination instead).
     Game d("bob");d.missions[M];boot(d);d.core.feed(200,feedOf({uj(0,"delivered","",5,0,0,"ann",50),uj(1,"delivered","",5,0,0,"ann",50)}),d.now);

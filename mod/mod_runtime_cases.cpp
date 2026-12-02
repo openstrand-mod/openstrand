@@ -12,7 +12,7 @@ namespace mod_runtime {
         std::array<double,3> swapAxes(const std::array<double,3>& a){return {a[0],a[2],a[1]};}
         const char* kindName(mod::caseledger::Action::Kind k){
             using K=mod::caseledger::Action;
-            switch(k){case K::Create:return "create";case K::AddToPorter:return "add";case K::Delete:return "delete";case K::Move:return "move";case K::SetLife:return "setlife";case K::Veto:return "veto";}
+            switch(k){case K::Create:return "create";case K::AddToPorter:return "add";case K::Delete:return "delete";case K::Move:return "move";case K::SetLife:return "setlife";case K::Veto:return "veto";case K::Arrive:return "arrive";}
             return "?";}
         constexpr uint64_t AddWaitMs=8000;
     }
@@ -33,6 +33,11 @@ namespace mod_runtime {
             caseMake=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
             caseAdd=[this](uint32_t hash){cargoGive(hash);};
             caseRemove=[this](uint32_t index){cargoDelete(index);};
+            caseMakeUnit=[this](const mod::caseledger::Action& a,const std::array<double,3>& at){
+                needOrderCaseCreate();if(!orderCaseCreate)return false;
+                mod::orderload::Case c;c.tag.mission=a.mission;c.tag.unit=uint8_t(a.unit);c.tag.type=a.type;c.tag.flags=a.flags;c.tag.item=a.item;
+                c.tag.life[0]=a.life[0];c.tag.life[1]=a.life[1];c.name=a.hash;c.id=mod::orderload::handle(a.mission,uint8_t(a.unit));
+                c.position=at;c.rotation={1,0,0,0,1,0,0,0,1};return orderCaseCreate(c);};
             caseVeto=[this](uint32_t index,uint64_t slot,bool on){
                 // The game's candidate scans (E, grab, the cargo menu) skip a record with +204 bit 31 (research H4b, live
                 // 2026-12-02). Written in place on the game thread, only to the record that still has this handle.
@@ -55,6 +60,9 @@ namespace mod_runtime {
             caseAdd=[this](uint32_t hash){
                 mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=swapAxes(cache.local.position);r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;fakeLedger.push_back(r);};
             caseRemove=[this](uint32_t index){for(auto it=fakeLedger.begin();it!=fakeLedger.end();++it)if(it->index==index){fakeLedger.erase(it);break;}};
+            caseMakeUnit=[this](const mod::caseledger::Action& a,const std::array<double,3>& at){
+                mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=a.hash;r.position=at;r.state=uint32_t(mod::cargo::InWorld)<<8|5;
+                r.mission=a.mission;r.unit=uint8_t(a.unit);r.item=a.item;r.type=a.type;r.flags=1u<<20;fakeLedger.push_back(r);return true;};
             caseVeto=[this](uint32_t index,uint64_t slot,bool on){for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot){r.flags=on?(r.flags|0x80000000u):(r.flags&0x7fffffffu);return true;}return false;};
 #endif
             auto at=serverAt();if(!at)return;
@@ -80,7 +88,7 @@ namespace mod_runtime {
                 // This porter's account on the server is not told to the mod: it is what the server says of him in an answer
                 // that succeeded (the owner of a case he made, the holder after his take, the lease after his reserve).
                 if(r.ok){
-                    if(what.op==Op::Make&&!r.c.owner.empty())caseAccount=r.c.owner;
+                    if(what.op==Op::Make&&!r.c.owner.empty()&&!(r.existing&&r.c.unit>=0))caseAccount=r.c.owner;   // not the owner of a unit another game made
                     else if(what.op==Op::Take&&!r.c.holder.empty())caseAccount=r.c.holder;
                     else if(what.op==Op::Reserve&&!r.c.lease.empty())caseAccount=r.c.lease;}
                 const bool chatty=what.op==Op::Reserve||what.op==Op::Release||what.op==Op::Life;
@@ -104,6 +112,14 @@ namespace mod_runtime {
         if(in.records.empty())return;
 #endif
         for(auto& r:in.records)r.position=swapAxes(r.position);
+#ifdef MOD_FAKE_NETWORK
+        in.missions=fakeMissions;
+#else
+        in.missions=caseMissions;
+#endif
+        for(auto& [m,x]:in.missions)x.destination=swapAxes(x.destination);
+        {std::string line;for(auto& [m,x]:in.missions){line+=" "+std::to_string(m)+"("+std::to_string(x.delivered.size())+" delivered"+(x.hasDestination?", destination known":"")+")";}
+         if(line!=caseMissionsNoted){caseMissionsNoted=line;note(("CASES orders under way:"+(line.empty()?std::string(" none"):line)+"\n").c_str());}}
         in.porter=cache.local.position;in.porterKnown=true;in.area=int64_t(gameArea);in.account=caseAccount;in.now=now;
 #ifdef MOD_FAKE_NETWORK
         in.menu=Menu::Closed;   // the fake porter has no cargo menu: a pick-up is reported at once
@@ -127,8 +143,17 @@ namespace mod_runtime {
             switch(a.kind){
             case Action::Create:{
                 const auto at=a.atFeet?swapAxes(in.porter):swapAxes(a.at);
-                caseMake(a.hash,at);++caseCount.created;
-                o<<"CASES create "<<a.id<<" item "<<a.hash<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<(a.atFeet?" (his feet)":"")<<"\n";note(o.str().c_str());break;}
+                if(a.unit>=0){if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;note(("CASES create "+a.id+" refused by the game's order cargo creator\n").c_str());break;}}
+                else caseMake(a.hash,at);
+                ++caseCount.created;
+                o<<"CASES create "<<a.id<<" item "<<a.hash<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<(a.atFeet?" (his feet)":"")<<(a.unit>=0?" (unit of its order)":"")<<"\n";note(o.str().c_str());break;}
+            case Action::Arrive:{
+                const auto at=swapAxes(a.at);
+#ifndef MOD_MUTANT_CASES_WIRE_NO_ARRIVE
+                if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;note(("CASES arrive "+a.id+" refused by the game's order cargo creator\n").c_str());break;}
+#endif
+                ++caseCount.arrived;
+                o<<"CASES arrive "<<a.id<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<": the group delivered it, this game's copy waits at the destination\n";note(o.str().c_str());break;}
             case Action::AddToPorter:
                 caseAdd(a.hash);++caseCount.added;caseGives.push_back({a.id,a.hash,now});
                 o<<"CASES add "<<a.id<<" item "<<a.hash<<" to his load\n";note(o.str().c_str());break;
@@ -161,13 +186,28 @@ namespace mod_runtime {
     int Runtime::fakeLedgerCommand(const std::string& text){
         std::istringstream in(text);std::string verb;in>>verb;
         const auto here=swapAxes(cache.local.position);
-        auto fresh=[&](uint32_t hash,uint8_t where,const std::array<double,3>& at){
-            mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=at;r.state=uint32_t(where)<<8|mod::cargo::SharedKind;fakeLedger.push_back(r);};
+        // A record with a mission and unit is a unit of an order (the game's story cargo: kind 5, the order's tag in its fields).
+        auto fresh=[&](uint32_t hash,uint8_t where,const std::array<double,3>& at,uint64_t mission=0,int unit=-1){
+            mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=at;r.state=uint32_t(where)<<8|(unit>=0?5:mod::cargo::SharedKind);
+            if(unit>=0){r.mission=mission;r.unit=uint8_t(unit);r.item=5;r.type=1;r.flags=1u<<20;}
+            fakeLedger.push_back(r);};
         if(verb=="add"){
             uint32_t hash=0;std::string where;in>>hash>>where;if(!hash)return 0;
-            if(where=="carried"){fresh(hash,mod::cargo::OnPorter,here);return 1;}
-            std::array<double,3> at{};in>>at[0]>>at[1]>>at[2];if(where!="ground"||in.fail())return 0;
-            fresh(hash,mod::cargo::InWorld,at);return 1;}
+            std::array<double,3> at=here;if(where!="carried"){in>>at[0]>>at[1]>>at[2];if(where!="ground"||in.fail())return 0;}
+            uint64_t mission=0;int unit=-1;if(in>>mission>>unit){if(!mission||unit<0||unit>63)return 0;}else{mission=0;unit=-1;}
+            fresh(hash,where=="carried"?mod::cargo::OnPorter:mod::cargo::InWorld,at,mission,unit);return 1;}
+        // "order M open|close|deliver U|dest X Y Z": the fake game's order M under way (a row open), a row of it handed in, its destination.
+        if(verb=="order"){
+            uint64_t m=0;std::string what;in>>m>>what;if(!m)return 0;
+            if(what=="open"){fakeMissions[m];return 1;}
+            if(what=="close")return fakeMissions.erase(m)?1:0;
+            if(!fakeMissions.count(m))return 0;
+            if(what=="deliver"){int u=-1;in>>u;if(u<0||u>63)return 0;fakeMissions[m].delivered.insert(uint8_t(u));return 1;}
+            if(what=="dest"){std::array<double,3> at{};in>>at[0]>>at[1]>>at[2];if(in.fail())return 0;fakeMissions[m].hasDestination=true;fakeMissions[m].destination=at;return 1;}
+            return 0;}
+        // "remove HASH": the game takes the record (a hand-in at its terminal).
+        if(verb=="remove"){uint32_t hash=0;in>>hash;size_t before=fakeLedger.size();
+            fakeLedger.erase(std::remove_if(fakeLedger.begin(),fakeLedger.end(),[&](const mod::cargo::Record& r){return r.hash==hash;}),fakeLedger.end());return fakeLedger.size()<before?1:0;}
         if(verb=="pick"||verb=="drop"){
             uint32_t hash=0;in>>hash;
             mod::cargo::Record* best=nullptr;double bd=1e18;
@@ -176,7 +216,7 @@ namespace mod_runtime {
                 const bool want=verb=="pick"?mod::cargo::location(r)==mod::cargo::InWorld&&!(r.flags&0x80000000u):mod::cargo::location(r)==mod::cargo::OnPorter;if(!want)continue;
                 const double d=std::hypot(r.position[0]-here[0],r.position[1]-here[1],r.position[2]-here[2]);if(d<bd){bd=d;best=&r;}}
             if(!best)return 0;
-            best->state=uint32_t(verb=="pick"?mod::cargo::OnPorter:mod::cargo::InWorld)<<8|mod::cargo::SharedKind;best->position=here;return 1;}
+            best->state=uint32_t(verb=="pick"?mod::cargo::OnPorter:mod::cargo::InWorld)<<8|(best->state&0xff);best->position=here;return 1;}
         if(verb=="reload"){for(auto& r:fakeLedger)r.slot=fakeLedgerSlot+=0x10;return 1;}
         if(verb=="clear"){fakeLedger.clear();return 1;}
         return 0;

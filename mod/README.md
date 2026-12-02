@@ -64,7 +64,17 @@ cargo calls (create, add to the porter, delete), and logs `CASES ...` lines. Vet
 that still has the case's handle); Move and SetLife are logged as `not applied (unverified)`. The porter's account is learned from the server's answers (a make's
 owner, a take's holder, a reserve's lease, a hello's kept case). `test_cases_group.py` (`make -C mod pytest-cases_group`) runs
 two fake games on a real server; its mutants are `build/fake-cases-no-delete.so` (`MOD_MUTANT_CASES_WIRE_NO_DELETE`) and
-`build/fake-cases-no-veto.so` (`MOD_MUTANT_CASES_WIRE_NO_VETO`).
+`build/fake-cases-no-veto.so` (`MOD_MUTANT_CASES_WIRE_NO_VETO`) and `build/fake-cases-no-arrive.so`
+(`MOD_MUTANT_CASES_WIRE_NO_ARRIVE`); its properties include `story_take`, `story_down` and `story_deliver`.
+
+Story units: the units of an order under way are one case each for the group, named `u<mission>.<unit>` and matched by
+mission and unit, never by hash. The runtime hands the core the missions with an open row (per mission the units delivered
+here and the destination, from `storycases`); an unknown unit on the back is made for the porter, a unit held by another,
+on the ground elsewhere or delivered loses this game's copy, a ground unit with no local copy is created (carrying its
+tag), a row that turns delivered here delivers the case, and a unit the group delivered gets an *arrived copy* at this
+game's destination (`Action::Arrive`: within 60 m of it and while the row is open, never reported to the ledger). With
+`case_ledger` on, `storycases`' own casehold, hand-in and journal transport does not run for those units (its finish
+policies stay). Core mutants: `CASELEDGER_UNIT_BY_HASH`, `CASELEDGER_UNIT_DELIVERED_KEPT`, `CASELEDGER_ARRIVED_REPORTED`.
 
 ## Build and test
 

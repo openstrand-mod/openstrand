@@ -2,7 +2,7 @@
 
 Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: the server ledger (phase 1,
 `world/cases.h`, `/coop/cases`) and the mod core (phase 2, `mod/caseledger.*`) are built and tested without a game;
-the mod core is wired into the runtime behind `case_ledger` (off by default; fake-world test `mod/test_cases_group.py`, no
+the mod core is wired into the runtime behind `case_ledger` (off by default; story units are built too: server, core, runtime and fake world, not yet the early-finish `arrived` feed or a live run; fake-world test `mod/test_cases_group.py`, no
 two-game live run yet). Game side: [research/cargo-identity-re.md](../../research/cargo-identity-re.md), with live
 results for H1-H6, H8 and H9 (H7 open). What exists today: [STATUS.md](../../STATUS.md#group-cargo), `mod/cargo.h`, `mod/groupcargo.h`,
 `mod/handover.h`, `mod/vehicleload.h`, `world/handover.h`.

@@ -225,7 +225,8 @@ private:
     void touch(Case& c,int64_t now){c.changed=now;c.stamp=++version_;}
     static void clearLease(Case& c){c.lease.clear();c.until=0;}
     static Answer error(int status,const char* code,const Case* c=nullptr){Answer a;a.status=status;a.body=json::Value::object();a.body.set("format",1);a.body.set("code",code);if(c)a.body.set("case",entry(*c));return a;}
-    static Answer done(const Case& c){Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("case",entry(c));return a;}
+    // existing: a make that answered a case already there (idempotent by ref or by a unit's id), so the caller knows it is not his own new case.
+    static Answer done(const Case& c,bool existing=false){Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("case",entry(c));if(existing)a.body.set("existing",true);return a;}
     // A story unit's id: u<mission>.<unit>, the mission's static id in decimal (1..2^32-1) and the unit 0..63, no leading zeros.
     static bool storyId(const std::string& id,int64_t& mission,int& unit){
         if(id.size()<4||id.size()>16||id[0]!='u')return false;
@@ -243,7 +244,7 @@ private:
         if(!d.get("mission").isInt()||d.get("mission").integer()!=mission||(d.has("unit")&&(!d.get("unit").isInt()||d.get("unit").integer()!=unit)))return error(400,"mission");
 #endif
 #ifndef MUTANT_CASES_UNIT_MAKE_NOT_IDEMPOTENT
-        if(auto old=find(id))return done(*old);   // the first game to report a unit makes it; everyone else is told what it is
+        if(auto old=find(id))return done(*old,true);   // the first game to report a unit makes it; everyone else is told what it is
 #endif
         Case c;c.id=id;c.creator=c.owner=me;c.ref=json::Value(id).dump();c.where=d.get("where").string();c.mission=mission;c.unit=unit;
         if(!hashes(d,c)||!condition(d.get("life"),c.life)||!place(d,c.at)||(c.where!="ground"&&c.where!="porter"))return error(400,"case");
@@ -259,7 +260,7 @@ private:
         if(!refOk(d.get("ref")))return error(400,"ref");
         const auto key=std::make_pair(me,d.get("ref").dump());
 #ifndef MUTANT_CASES_MAKE_NOT_IDEMPOTENT
-        auto old=refs_.find(key);if(old!=refs_.end()){auto c=find(old->second);if(c)return done(*c);return error(404,"pruned");}
+        auto old=refs_.find(key);if(old!=refs_.end()){auto c=find(old->second);if(c)return done(*c,true);return error(404,"pruned");}
 #endif
         Case c;c.creator=c.owner=me;c.ref=d.get("ref").dump();c.where=d.get("where").string();
         if(me.empty()||!hashes(d,c)||!condition(d.get("life"),c.life)||!place(d,c.at)||(c.where!="ground"&&c.where!="porter")||(d.has("mission")&&(!d.get("mission").isInt()||d.get("mission").integer()<0)))return error(400,"case");

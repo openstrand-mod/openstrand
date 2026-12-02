@@ -212,7 +212,7 @@ static void units(){
     auto e=a.body.get("case");CHECK(e.get("unit").integer()==3&&e.get("mission").integer()==100&&e.get("flags").integer()==3&&e.get("type").integer()==1&&e.get("delivered").integer()==0&&e.get("by").string().empty());
     // A second make of the same id answers the existing case: never a second one, and the second maker does not take it.
     auto again=l.say("bob",unitBody("u100.3",100,3));
-    CHECK(again.status==200&&again.body.get("case").get("holder").string()=="ann"&&l.s.size()==1);
+    CHECK(again.status==200&&again.body.get("case").get("holder").string()=="ann"&&l.s.size()==1&&again.body.get("existing").boolean()&&!a.body.has("existing"));
     auto other=unitBody("u100.3",100,3,"ground");other.set("hash",999);
     again=l.say("cee",other);CHECK(again.status==200&&again.body.get("case").get("hash").integer()==123&&l.s.size()==1&&l.s.find("u100.3")->where=="porter");
     // The id is checked: its form, and that the mission and unit the record carries are the id's.
@@ -265,6 +265,7 @@ static void units(){
     auto d=parse("{\"op\":\"hello\",\"held\":[{\"tag\":\"u9.1\",\"hash\":123,\"life\":[1,2]},{\"tag\":\"u9.2\",\"hash\":123,\"life\":[1,2]},{\"tag\":\"u9.3\",\"hash\":123,\"life\":[1,2]},{\"tag\":\"u9.4\",\"hash\":123,\"life\":[1,2]}]}");
     auto answers=h.say("ann",d).body.get("answers").items();
     CHECK(answers.size()==4&&answers[0].get("do").string()=="keep"&&answers[1].get("do").string()=="remove"&&answers[2].get("do").string()=="remove"&&answers[3].get("do").string()=="adopt");
+    {Lab r;auto first=r.say("ann",makeBody(40));auto second=r.say("ann",makeBody(40));CHECK(!first.body.has("existing")&&second.body.get("existing").boolean());}   // a repeated ref says so too
     // The caps count units like any case; a delivered one frees its place.
     Lab k;for(int i=0;i<200;++i)CHECK(k.say("ann",unitBody("u77."+std::to_string(i%64)+"",77,i%64)).status==200||i>=64);
     Lab m;for(int mission=1;mission<=200;++mission)CHECK(m.say("ann",unitBody("u"+std::to_string(mission)+".0",mission,0)).status==200);

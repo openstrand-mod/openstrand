@@ -54,7 +54,7 @@ Reply parseReply(int status,const std::string& text){
         auto d=json::parse(text);
         if(d.get("format").integer()!=1)return r;
         r.code=d.get("code").string();
-        r.hasCase=readCase(d.get("case"),r.c);
+        r.hasCase=readCase(d.get("case"),r.c);r.existing=d.get("existing").boolean();
         r.ok=status==200&&r.hasCase;
     }catch(const std::exception&){r=Reply{};r.status=status;}
     return r;
@@ -340,7 +340,7 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
         if(status==200&&r.hasCase){auto l=locals_.find(pd.slot);if(l!=locals_.end()&&!l->second.dead&&l->second.id.empty()){
             map(pd.slot,l->second,r.c.id,false);
             // A unit another game had already made: it is that game's (or delivered, or lying elsewhere); this copy goes.
-            if(r.c.unit>=0&&!(r.c.where=="porter"&&r.c.holder==me_)&&!rowDelivered(l->second)){
+            if(r.c.unit>=0&&r.existing&&!(r.c.where=="porter"&&r.c.holder==me_)&&!rowDelivered(l->second)){
                 if(!r.c.holder.empty()&&told_.insert(l->second.mission).second)out_.notices.push_back(r.c.holder+" already has it");
                 deleteLocal(l->first,l->second);}}}
         return;}   // refused: the record stays his own, never retried
