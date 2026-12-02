@@ -17,7 +17,7 @@ static unsigned failures=0;
 constexpr uint32_t Crate=77, Other=88;
 static std::string cj(const std::string& id,const std::string& where,const std::string& holder,double x,double y,double z,
                       uint32_t hash=Crate,const std::string& lease="",int64_t changed=1,int64_t until=0,float amount=0){
-    return R"({"id":")"+id+R"(","hash":)"+std::to_string(int64_t(hash))+R"(,"where":")"+where+R"(","holder":")"+holder+R"(","x":)"+std::to_string(x)+
+    return R"({"id":")"+id+R"(","hash":)"+std::to_string(int64_t(hash))+R"(,"where":")"+where+R"(","holder":")"+holder+(holder.empty()?std::string():R"(","holder_name":")"+holder)+R"(","x":)"+std::to_string(x)+
            R"(,"y":)"+std::to_string(y)+R"(,"z":)"+std::to_string(z)+R"(,"area":226,"lease":")"+lease+R"(","until":)"+std::to_string(until)+
            R"(,"changed":)"+std::to_string(changed)+R"(,"amount":)"+std::to_string(amount)+R"(,"life":[1,0.5]})";
 }
@@ -335,6 +335,10 @@ static void loser(){
     o=g.tick();const Action* d=act(o.actions,Action::Delete);
     CHECK(d&&d->index==index&&g.count(Crate)==0&&g.notices==std::vector<std::string>{"bob already has it"});
     CHECK(g.core.caseOf(s).empty()&&g.collect(3000).empty()&&g.count(Crate)==0);   // not made again: it is bob's
+    // The server gave no name: the porter is never shown an account id.
+    Game anon("me");boot(anon);uint64_t as=ground(anon,"c1",3);anon.collect(300);anon.set(as,2,100,100,20);o=anon.tick();t=find(o,Op::Take);CHECK(t);
+    anon.core.reply(t->tag,409,R"({"format":1,"code":"moved","case":{"id":"c1","hash":)"+std::to_string(int64_t(Crate))+R"(,"where":"porter","holder":"zygo_1a2b","x":3,"y":0,"z":0,"area":226,"changed":5,"life":[1,0.5]}})",anon.now);
+    anon.tick();CHECK(anon.notices==std::vector<std::string>{"Another player already has it"});
     // The real state is `ground` again (he put it back): the copy goes and the case is shown again where it lies.
     Game h("me");boot(h);uint64_t hs=ground(h,"c1",3);h.collect(300);
     h.set(hs,2,100,100,20);o=h.tick();t=find(o,Op::Take);CHECK(t);

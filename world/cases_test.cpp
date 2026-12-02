@@ -299,7 +299,7 @@ static void http(){
 static void giveByRelay(){
     unsigned n=0;World w([&]{return "token"+std::to_string(++n);});Front front(w,"secret");auto policy=presetPolicy("friends");w.setPolicy(policy);
     auto request=[&](const std::string& token,const std::string& body,int64_t now=1000){Request r;r.method="POST";r.target="/secret/coop/cases";r.body=body;r.headers["x-coop-token"]=token;return front.handle(r,now);};
-    auto ta=w.apiNoticeToken("ann",1000,"",1).get("token").string(),tb=w.apiNoticeToken("bob",1000,"",2).get("token").string();
+    auto ta=w.apiNoticeToken("ann",1000,"",1,{},"Ann").get("token").string(),tb=w.apiNoticeToken("bob",1000,"",2,{},"Bob").get("token").string();
     w.noteTravel(1,1,{0,0,0},0,1000,1000);w.noteTravel(2,1,{2,0,0},0,1000,1000);
     auto made=request(ta,makeBody().dump());CHECK(made.status==200);auto id=json::parse(made.body).get("case").get("id").string();
     auto take=parse("{\"op\":\"take\",\"from\":{\"where\":\"ground\",\"holder\":\"\"}}");take.set("id",id);CHECK(request(ta,take.dump()).status==200);
@@ -312,6 +312,7 @@ static void giveByRelay(){
     w.noteTravel(2,1,{2,0,0},0,1002,1002);
     auto done=request(ta,give.dump(),1002);CHECK(done.status==200);
     auto c=json::parse(done.body).get("case");CHECK(c.get("where").string()=="porter"&&c.get("holder").string()!=mine&&c.get("holder").string()==c.get("owner").string());
+    CHECK(c.get("holder_name").string()=="Bob");   // a game shows people by name, never an account id
     CHECK(request(tb,give.dump(),1003).status==409);   // not his to give twice from the old holder
 }
 int main(){giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();caps();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

@@ -15,7 +15,7 @@ bool readCase(const json::Value& v,Case& c){
     if(!v.isObject())return false;
     c.id=v.get("id").string();c.where=v.get("where").string();
     if(c.id.empty()||c.id.size()>64||c.where.empty())return false;
-    c.holder=v.get("holder").string();c.carrier=v.get("carrier").string();c.owner=v.get("owner").string();c.lease=v.get("lease").string();
+    c.holder=v.get("holder").string();c.holderName=v.get("holder_name").string();c.carrier=v.get("carrier").string();c.owner=v.get("owner").string();c.lease=v.get("lease").string();
     c.hash=uint32_t(uint64_t(v.get("hash").integer()));c.item=uint32_t(uint64_t(v.get("item").integer()));
     auto& life=v.get("life").items();if(life.size()>=2){c.life[0]=float(life[0].real());c.life[1]=float(life[1].real());}
     if(v.has("amount")){
@@ -111,6 +111,8 @@ std::string body(const Request& q){
 }
 
 // ---- Core ----------------------------------------------------------------------------------------------------------
+// What a porter is told when the group already has a case: the holder's name as the server gives it, never his account id.
+static std::string who(const Case& c){return (c.holderName.empty()?std::string("Another player"):c.holderName)+" already has it";}
 bool Core::leaseOther(const Entry& e) const {return !e.c.lease.empty()&&e.c.lease!=me_&&now_-e.leaseSeen<cfg_.leaseTrustMs;}
 Request Core::base(Op op,const Entry& e) const {Request q;q.op=op;q.id=e.c.id;q.fromWhere=e.c.where;q.fromHolder=e.c.holder;return q;}
 uint64_t Core::send(Request q,Pending p){
@@ -246,7 +248,7 @@ void Core::matchUnit(uint64_t slot,Local& l){
     if(mine||((c.where=="vehicle"||c.where=="cart")&&c.holder==me_)||c.where=="locker"){map(slot,l,id,false);return;}
     if(c.where=="ground"&&l.where==InWorld&&dist(l.position,c.at)<=cfg_.moveRange){map(slot,l,id,false);return;}
     // Held by another, lying elsewhere, lost or gone: the unit stays where the ledger has it and this copy goes.
-    if(!c.holder.empty()&&told_.insert(l.mission).second)out_.notices.push_back(c.holder+" already has it");
+    if(!c.holder.empty()&&told_.insert(l.mission).second)out_.notices.push_back(who(c));
     deleteLocal(slot,l);
 #endif
 }
@@ -288,7 +290,7 @@ void Core::sendHello(const std::vector<cargo::Record>& rs){
     send(q,p);helloSent_=true;helloAt_=now_;
 }
 void Core::applyHello(const Pending& p,const HelloReply& h){
-    helloPending_=false;
+    helloPending_=false;std::set<std::string> named;   // one notice per holder, not one per case
     for(auto& a:h.answers){
         if(size_t(a.index)>=p.held.size())continue;
         uint64_t slot=p.held[size_t(a.index)];
@@ -297,7 +299,7 @@ void Core::applyHello(const Pending& p,const HelloReply& h){
         if(a.action=="remove"){
 #ifndef MUTANT_CASELEDGER_HELLO_IGNORED
             deleteLocal(slot,l->second);
-            if(a.hasCase&&!a.c.holder.empty())out_.notices.push_back(a.c.holder+" already has it");
+            if(a.hasCase&&!a.c.holder.empty()&&named.insert(a.c.holder).second)out_.notices.push_back(who(a.c));
 #endif
         }else if(a.hasCase)map(slot,l->second,a.c.id,false);   // keep: the ledger agrees; adopt: his own, now in the ledger
     }
@@ -355,7 +357,7 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
             map(pd.slot,l->second,r.c.id,false);
             // A unit another game had already made: it is that game's (or delivered, or lying elsewhere); this copy goes.
             if(r.c.unit>=0&&r.existing&&!(r.c.where=="porter"&&r.c.holder==me_)&&!rowDelivered(l->second)){
-                if(!r.c.holder.empty()&&told_.insert(l->second.mission).second)out_.notices.push_back(r.c.holder+" already has it");
+                if(!r.c.holder.empty()&&told_.insert(l->second.mission).second)out_.notices.push_back(who(r.c));
                 deleteLocal(l->first,l->second);}}}
         return;}   // refused: the record stays his own, never retried
     if(pd.op==Op::Give&&status!=200)giveRefused(status,text);   // the case stays with the giver; he is told once
@@ -376,7 +378,7 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
                     unmap(l->second);
 #endif
                 }}
-            if(!en->c.holder.empty())out_.notices.push_back(en->c.holder+" already has it");}
+            if(!en->c.holder.empty())out_.notices.push_back(who(en->c));}
         return;}
     if(status==404){
         if(!en)return;

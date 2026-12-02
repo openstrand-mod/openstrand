@@ -1,3 +1,4 @@
+#include <functional>
 #include "api.h"
 #include "voidouts.h"
 #include "idtag.h"
@@ -1374,6 +1375,13 @@ cases::Place World::casePlace(const std::string& holder,const std::string& where
     auto pos=casePlaces_.find(holder);if(pos==casePlaces_.end())return {};
     return pos->second;
 }
+// A case names its holder by account; a game shows people by name: every case in an answer gets `holder_name` too.
+static void nameHolders(Value& v,const std::function<std::string(const std::string&)>& nameOf){
+    if(v.isArray()){Value out=Value::array();for(auto x:v.items()){nameHolders(x,nameOf);out.push(std::move(x));}v=std::move(out);return;}
+    if(!v.isObject())return;
+    if(!v.get("holder").string().empty()){auto n=nameOf(v.get("holder").string());if(!n.empty())v.set("holder_name",n);}
+    for(const char* k:{"case","cases","answers"})if(v.has(k)){Value c=v.get(k);nameHolders(c,nameOf);v.set(k,std::move(c));}
+}
 Reply World::casesSay(const std::string& token,const std::string& body,int64_t now){
     std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
     if(!me)return noticeTokenRefused();
@@ -1391,6 +1399,9 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
         d.set("to",account);}
     auto before=cases_.version();auto a=cases_.say(me->id,d,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
     if(cases_.version()!=before){dirty_=true;++changes_;}
+#ifndef MUTANT_CASES_NO_HOLDER_NAME
+    nameHolders(a.body,[&](const std::string& id){for(const auto& kv:players_)if(kv.second.id==id)return kv.second.name;return std::string();});
+#endif
     return Reply{a.status,a.body.dump()};
 }
 Reply World::casesRead(const std::string& token,const std::string& since,const std::string& area,const std::string& x,const std::string& z,const std::string& radius,int64_t now){
@@ -1404,7 +1415,9 @@ Reply World::casesRead(const std::string& token,const std::string& since,const s
     if(!since.empty()){
         int64_t v=0;if(!wholeNumber(since,v)||v<0)return refuse(400,"cases","since is a version number");version=uint64_t(v);}
     const auto before=cases_.version();auto out=cases_.read(me->id,version,a,px,pz,r,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
-    if(cases_.version()!=before){dirty_=true;++changes_;}return ok(out);
+    if(cases_.version()!=before){dirty_=true;++changes_;}
+    nameHolders(out,[&](const std::string& id){for(const auto& kv:players_)if(kv.second.id==id)return kv.second.name;return std::string();});
+    return ok(out);
 }
 void World::noteTravel(uint64_t relayId,uint32_t area,const std::array<double,3>& position,uint16_t flags,uint64_t ms,int64_t seconds){
     std::lock_guard<std::mutex> g(lock_);

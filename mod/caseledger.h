@@ -22,7 +22,7 @@ namespace mod::caseledger {
 
 // ---- the ledger's answers ------------------------------------------------------------------------------------------
 struct Case {
-    std::string id, where, holder, carrier, owner, lease;   // where: ground, porter, vehicle, cart, locker, delivered, lost, gone
+    std::string id, where, holder, holderName, carrier, owner, lease;   // holderName: the server's name for the holder (shown to players)   // where: ground, porter, vehicle, cart, locker, delivered, lost, gone
     uint32_t hash=0, item=0; float life[2]{}, amount=0;
     std::array<double,3> at{}; double yaw=0; int64_t area=0; uint64_t mission=0;
     int64_t until=0, changed=0, delivered=0;
