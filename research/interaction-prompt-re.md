@@ -152,7 +152,7 @@ start at `data + 0x20 + slot*0x40`; the offsets below are relative to one entry:
 | `+0x1c` | Icon index (`-1` = none) |
 | `+0x24` | Hold progress / timer |
 | `+0x28` | Active |
-| `+0x29` | Available/enabled |
+| `+0x29` | Caution: 1 draws the row as unavailable (red triangle over the keycap), 0 normal (live, seventh run) |
 | `+0x2b` | Hold |
 | `+0x38` | A pointer the text path reads |
 
@@ -1232,3 +1232,23 @@ Game-free oracles cover the resource chain, type/count/reference refusals, pendi
 one-entry polling, lookup preference, ownership, reverse/idempotent release, world/service replacement and an
 on-demand inventory. Each new protection has a mutant in the existing parallel promptlab runner. These checks
 cannot establish H asset presence, visible style, actual options-menu timing or native streaming leak freedom.
+
+## Live results, seventh run: the H keycap draws (2026-12-03)
+
+- **H streamed and drawn**: `prompt row key 0x48` logged `H keycap requested` (resource and two owned handles), `loaded`
+  (normal texture) and `applied`. The packed key-help resource does hold H. The action row's glyph is the game's own
+  keycap style with H, matching the native F beside it.
+- **Row `+0x29` is a caution flag, not "available"**: with `0x3046810(A,i,1)` (every earlier run) the game draws a red
+  warning triangle over the keycap and dims the row: what the label sweep took for a pictogram. The game's own
+  `Activate Terminal` row has `+0x29=0`. The mod now writes 0: both rows draw bright, without the triangle.
+- The details row shows the keycap of its descriptor's function (`0xf3` is F on keyboard). A heading row needs no
+  keycap: next, the details row without a glyph.
+- Not yet run from the streaming live plan: off/release, reload and options-menu rebind leak checks.
+
+Result picture, 2560x1440, cropped:
+
+```
+ [F]  Alex  ·  3 cases
+ [H]  Hand Over Cargo
+ (F)  Activate Terminal     <- the game's own row
+```

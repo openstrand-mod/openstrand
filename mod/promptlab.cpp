@@ -619,7 +619,7 @@ void RowShow::step(const discovery::Sampler& s,uint64_t base,uint64_t P,const Ro
     if(i<0||i>=RowCount)return hide("all eight HUD rows are in use");
     removeOwned(i,j);
     const Header h=makeHeader(ModToken,action_,rq.label,*src,rq.function);
-    n.add(A,i,h);n.available(A,i,1);n.executed(A,i,0);n.feedback(A,i,0);n.progress(A,i,0.0f);
+    n.add(A,i,h);n.available(A,i,0);n.executed(A,i,0);n.feedback(A,i,0);n.progress(A,i,0.0f);
     const uint64_t r=A+RowsAt+RowStride*uint64_t(i);
     const auto a=rd<uint8_t>(s,r+RowActive);const auto t=rd<uint32_t>(s,r+RowToken);
     if(!a||!t||!*a||*t!=ModToken)return hide("the game's adder did not take the row");
@@ -630,7 +630,7 @@ void RowShow::step(const discovery::Sampler& s,uint64_t base,uint64_t P,const Ro
         const uint32_t detailToken=ModToken;
 #endif
         const Header dh=makeHeader(detailToken,detailAction,rq.detail.label,*src,rq.detail.function);
-        n.add(A,j,dh);n.available(A,j,1);n.executed(A,j,0);n.feedback(A,j,0);n.progress(A,j,0.0f);
+        n.add(A,j,dh);n.available(A,j,0);n.executed(A,j,0);n.feedback(A,j,0);n.progress(A,j,0.0f);
         const auto da=rd<uint8_t>(s,A+RowsAt+RowStride*uint64_t(j)+RowActive);
         const auto dt=rd<uint32_t>(s,A+RowsAt+RowStride*uint64_t(j)+RowToken);
         if(!da||!dt||!*da||*dt!=DetailsToken){removeOwned();return hide("the game's adder did not take the details row");}

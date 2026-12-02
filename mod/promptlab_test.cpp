@@ -451,7 +451,7 @@ int main(){
         CHECK(r.w.get<uint32_t>(r.row(2)+RowAction)==9&&r.w.get<uint32_t>(r.row(2)+RowLabelAt)==9);                          // internal action 9, label 9 (Transfer)
         CHECK(r.w.get<uint8_t>(r.row(2)+RowDesc1)==3&&r.w.get<uint32_t>(r.row(2)+RowDesc1+4)==0xf3&&r.w.get<uint32_t>(r.row(2)+RowDesc1+8)==0);   // the input source read as the producer does
         CHECK(r.w.get<uint8_t>(r.row(2)+RowDesc2)==7&&r.w.get<uint32_t>(r.row(2)+RowDesc2+4)==0xffffffffu);
-        CHECK(r.w.get<uint8_t>(r.row(2)+RowAvailable)==1&&r.w.get<uint8_t>(r.row(2)+RowExecuted)==0&&r.w.get<uint8_t>(r.row(2)+RowFeedbackAt)==0&&r.w.get<float>(r.row(2)+RowProgressAt)==0.0f);
+        CHECK(r.w.get<uint8_t>(r.row(2)+RowAvailable)==0&&r.w.get<uint8_t>(r.row(2)+RowExecuted)==0&&r.w.get<uint8_t>(r.row(2)+RowFeedbackAt)==0&&r.w.get<float>(r.row(2)+RowProgressAt)==0.0f);
         for(int k=0;k<5;++k){ev=r.step(r.request(),r.picture(),2);CHECK(ev.empty()&&r.mine()==1&&r.show.row()==2);}           // the producer cleared it; it is back, silently
         CHECK(r.adds==6&&r.badIndex==0&&r.show.showing());
         // the producer's row count changes: the mod's row moves to the next free one, still one row
@@ -541,7 +541,7 @@ int main(){
         // the hook's side: the producer ran, the row is added, the tick reports it once
         r.show.step(r.s,Image,PadOp,lab.board().request(),lab.board().picture(),r.nat,lab.board());
         out=lab.frame(f);CHECK(out.size()==1&&has(out,"PROMPT row showing: row 0")&&has(out,"label 0x12"));CHECK(lab.frame(f).empty());
-        out=say("prompt row dump",f);CHECK(out.size()==1+RowCount&&has(out,"special(+0x220)=0")&&has(out,"row 0 active=1 token=0x4f535201 (mine) action=21 label=18 desc1 source=3 function=0x105 style=0 desc2 source=7 function=0xffffffff style=0 +28=1 +29=1")&&has(out,"row 1 active=0 token=0x0"));
+        out=say("prompt row dump",f);CHECK(out.size()==1+RowCount&&has(out,"special(+0x220)=0")&&has(out,"row 0 active=1 token=0x4f535201 (mine) action=21 label=18 desc1 source=3 function=0x105 style=0 desc2 source=7 function=0xffffffff style=0 +28=1 +29=0")&&has(out,"row 1 active=0 token=0x0"));
         r.w.put<int32_t>(HudA+ActSpecialMode,1);out=say("prompt row dump",f);CHECK(has(out,"special mode"));r.w.put<int32_t>(HudA+ActSpecialMode,0);
         out=say("prompt row off",f);rq=lab.board().request();CHECK(has(out,"row off ok")&&!rq.on);
         r.show.step(r.s,Image,PadOp,lab.board().request(),lab.board().picture(),r.nat,lab.board());
