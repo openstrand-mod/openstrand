@@ -139,7 +139,7 @@ public:
             if(visible)list.push(entry(c));else if(!full)removed.push(c.id);
         }
         if(!full)for(auto& r:removed_)if(r.second>after&&r.second<=cursor)removed.push(r.first);
-        auto out=json::Value::object();out.set("format",1);out.set("on",true);out.set("version",cursor);out.set("full",full);out.set("more",more);out.set("wait_ms",live?500:3000);out.set("cases",list);out.set("removed",removed);return out;
+        auto out=json::Value::object();out.set("format",1);out.set("on",true);out.set("me",me);out.set("version",cursor);out.set("full",full);out.set("more",more);out.set("wait_ms",live?500:3000);out.set("cases",list);out.set("removed",removed);return out;
     }
     json::Value save() const {
         auto v=json::Value::object(),list=json::Value::array(),refs=json::Value::array(),seen=json::Value::object();v.set("counter",counter_);v.set("version",version_);

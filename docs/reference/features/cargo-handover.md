@@ -44,6 +44,19 @@ server's notice token (`handover.h`; the server's side [Cargo handed over](../se
   restart), mutants `HANDOVER_EQUIPMENT_ANY`, `_EQUIPMENT_HAND`, `_GEAR_OTHER`, `_GEAR_ADOPTED`; `test_handover_group.py`
   `equipment` (a ladder handed over through the real `openstrand-server`, an item kept; the fake load spec `HASHgCASE@SLOT`).
 
+**With `case_ledger` on**, H on a case of the [case ledger](../../design/case-ledger.md) (ordinary cargo, kind 7, no order) is not
+an offer: the porter's game sends the ledger's `give` for that case at once, to the nearest other player within 4 m (named by
+his relay id, `to_relay`; the server resolves the account and checks that he is within 10 m of the giver, same area). "You
+handed your cargo to Bob." is the giver's line; Bob's game finds the case in the ledger as his and makes it in his load (as for
+any case the ledger gives him), the giver's copy goes. There is no offer, no second key and no waiting: a refused give (too far,
+the case moved meanwhile, not his) leaves the case on the giver's back and tells him once ("Could not hand the cargo over: he is
+too far away."). Nobody within 4 m: "Nobody is near enough to hand cargo to." A case that is not in the ledger (his own gear,
+cargo the ledger does not keep, a case not reported yet) keeps the offer flow above. Loading a ledger case onto a vehicle
+(`group_load`) is not done through the ledger yet: H next to a vehicle with a ledger case in hand hands it to a player or
+says nobody is near. Tests: `test_cases_group.py` `give` (the case goes to Bob 2 m away, Ann's copy goes, the ledger says
+porter Bob, the old hand-over is not used; 40 m away nothing is handed and the server's 403 leaves the case with Ann),
+`caseledger_test.cpp` `givingRefused`, `world/cases_test.cpp` `giveByRelay`; mutant build `fake-cases-no-give.so`.
+
 The taker gets the case set down at his feet, an ordinary crate he picks up (E): the game's give, tried first, made the
 item somewhere off the porter in a late save (live, 2026-11-21), so it is not used; a case given back to the giver is set
 down the same way. Exactly once, whoever drops out: the item is out of the giver's load before it is made at the taker's feet, and the server

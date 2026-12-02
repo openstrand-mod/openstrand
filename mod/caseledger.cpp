@@ -35,7 +35,7 @@ Feed parseFeed(const std::string& text){
         // The server's version is a number (world/cases.h); a text version is taken as it is.
         const auto& v=d.get("version");
         if(d.get("format").integer()!=1||!(v.isString()||v.isInt()))return f;
-        f.version=v.isString()?v.string():std::to_string(v.integer());f.full=d.get("full").boolean();f.on=d.get("on").boolean(true);f.more=d.get("more").boolean();
+        f.version=v.isString()?v.string():std::to_string(v.integer());f.full=d.get("full").boolean();f.on=d.get("on").boolean(true);f.more=d.get("more").boolean();f.me=d.get("me").string();
         f.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(3000),500,60000));
         for(auto& v:d.get("cases").items()){Case c;if(readCase(v,c))f.cases.push_back(std::move(c));}
         for(auto& v:d.get("removed").items())if(v.isString()&&!v.string().empty()&&v.string().size()<=64)f.removed.push_back(v.string());
@@ -98,7 +98,7 @@ std::string body(const Request& q){
     case Op::Put:
         v.set("where",q.where);place();v.set("yaw",q.yaw);if(!q.carrier.empty())v.set("carrier",q.carrier);break;
     case Op::Lose:place();if(q.mission)v.set("mission",q.mission);break;
-    case Op::Give:v.set("to",q.to);v.set("dest",q.dest.empty()?std::string("porter"):q.dest);break;
+    case Op::Give:if(!q.to.empty())v.set("to",q.to);if(!q.toRelay.empty())v.set("to_relay",q.toRelay);v.set("dest",q.dest.empty()?std::string("porter"):q.dest);break;
     default:break;}
     return v.dump();
 }
@@ -254,6 +254,14 @@ std::optional<Request> Core::give(uint64_t slot,const std::string& to,const std:
     return r;
 }
 
+// A give the server refused (409: the case is not where this game believed; 403: the receiver is too far, or the case is not
+// the giver's; 404: no such case). The case stays on the giver's back; he is told once per refusal.
+void Core::giveRefused(int status,const std::string& text){
+    std::string code;try{code=json::parse(text).get("code").string();}catch(const std::exception&){}
+    std::string why=status==403&&code=="far"?"he is too far away":status==409?"it is no longer yours to give":status==404?"the server does not know it":"the server refused";
+    out_.notices.push_back("Could not hand the cargo over: "+why);
+}
+
 void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
     now_=now;
     auto p=pending_.find(tag);if(p==pending_.end())return;
@@ -275,6 +283,7 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
     if(pd.op==Op::Make){
         if(status==200&&r.hasCase){auto l=locals_.find(pd.slot);if(l!=locals_.end()&&!l->second.dead&&l->second.id.empty())map(pd.slot,l->second,r.c.id,false);}
         return;}   // refused: the record stays his own, never retried
+    if(pd.op==Op::Give&&status!=200)giveRefused(status,text);   // the case stays with the giver; he is told once
     if(status==200){
         if(en&&pd.op==Op::Reserve)en->reserved=en->c.lease==me_;
         return;}

@@ -64,7 +64,12 @@ cargo calls (create, add to the porter, delete), and logs `CASES ...` lines. Vet
 that still has the case's handle); Move and SetLife are logged as `not applied (unverified)`. The porter's account is learned from the server's answers (a make's
 owner, a take's holder, a reserve's lease, a hello's kept case). `test_cases_group.py` (`make -C mod pytest-cases_group`) runs
 two fake games on a real server; its mutants are `build/fake-cases-no-delete.so` (`MOD_MUTANT_CASES_WIRE_NO_DELETE`) and
-`build/fake-cases-no-veto.so` (`MOD_MUTANT_CASES_WIRE_NO_VETO`).
+`build/fake-cases-no-veto.so` (`MOD_MUTANT_CASES_WIRE_NO_VETO`), `build/fake-cases-no-give.so` (`MOD_MUTANT_CASES_WIRE_NO_GIVE`) and
+`build/fake-cases-no-lose.so` (`MOD_MUTANT_CASES_WIRE_NO_LOSE`). With `group_handover` too, H on a ledger case calls
+`caseHandOver` (`mod_runtime_cases.cpp`): the core's `give` goes to the nearest player (his relay id as `to_relay`; the server
+resolves the account) and the Desk is not used for that case; `caseLoseWatch` tells the core (`Core::lost`) that a carried case
+was freed while the porter was down, otherwise a vanished carried case is `gone`. The feed says the caller's account (`me`), so a
+porter who has only been given cases knows it.
 
 ## Build and test
 

@@ -210,13 +210,14 @@ Requires `X-Coop-Token` and the rule `cargo`, like `/coop/cargo`. JSON as the ot
 - `POST` `{"op":OP,"id":ID,"from":{"where":W,"holder":A},...}`. Answers `200` `{"format":1,"case":CASE}` with the
   case after the operation, or `409` `{"format":1,"code":"moved","case":CASE}`, `403` (`cargo` off, too far, not
   yours), `404` (no such case), `429` (caps). `make` takes `ref` (caller's number, idempotent) and the fields of the
-  case, including optional `amount` (default 0 = the item's default); `give` takes `to` (account) and `dest`
+  case, including optional `amount` (default 0 = the item's default); `give` takes `to` (account) or `to_relay` (the receiver's relay id,
+  16 hex digits; resolved by the server, `404` for none) and `dest`
   (`porter`, `vehicle`, `cart`); `put` takes `where`, the place and, for a vehicle, `carrier`.
   `life` takes a list (`{"op":"life","cases":[{"id":"c1","life":[a,b],"amount":N}]}`). Amount is optional;
   omission keeps the stored amount. Condition and amount share the five-second limit, including amount changes
   when materials are partly used. Older saved cases without `amount` load as 0.
 - `POST` `{"op":"hello","held":[{"id"|"tag","hash","life"}]}` -> `{"format":1,"answers":[{"i":N,"do":"keep"|"remove"|"adopt","case":CASE}]}`.
-- `GET` `.../coop/cases?since=V&area=N&x=X&z=Z&r=R` -> `{"format":1,"on","version","full","more","wait_ms","cases":[...],"removed":[...]}`:
+- `GET` `.../coop/cases?since=V&area=N&x=X&z=Z&r=R` -> `{"format":1,"on","me","version","full","more","wait_ms","cases":[...],"removed":[...]}`:
   the cases changed since `V` within `R` metres (default 1500, at most 3000) of the point in that area, plus every case
   `porter` or `vehicle` of the caller wherever it is. Long-poll as `/coop/cargo` does (`wait_ms` 500 while a lease or
   give involves the caller, else 3000).
@@ -228,11 +229,11 @@ Requires `X-Coop-Token` and the rule `cargo`, like `/coop/cargo`. JSON as the ot
 | Feature | Becomes |
 |---|---|
 | Cargo set down (`group_cargo`) | `make` to `ground`; others' pick-ups `reserve` + `take` |
-| Handing over (`group_handover`, H) | the relay offer stays as the request; the move is `give` to `porter` |
-| Loading another player's vehicle (`group_load`) | `give` to `vehicle`/`cart` |
+| Handing over (`group_handover`, H) | **Built** (fake world, behind `case_ledger`): H on a ledger case is `give` to `porter` of the nearest player within 4 m (`to_relay`: the server resolves the account); no offer; a refused give leaves it with the giver. Cases outside the ledger keep the offer flow |
+| Loading another player's vehicle (`group_load`) | `give` to `vehicle`/`cart` (not built: with `case_ledger` a ledger case is handed to a player, never loaded) |
 | Vehicles left for the others (`parked_vehicles`) | the vehicle's load as `vehicle` cases of the vehicle (today: an empty vehicle) |
 | Shared lockers | phase 4: `store` and `take` from `locker`; the game's mission calls remain the transport |
-| Lost cargo | `lose` names the game's mission, so the ledger and the lost-cargo store agree |
+| Lost cargo | **Built** (fake world): a carried case the game frees within 30 s of its porter going down is `lose`; any other vanished carried case is `gone`. Naming the game's mission is not done (no game signal found) |
 | Delivery credit | `deliver` records who held the case for each stretch (`porter` intervals), the input for credit by contribution |
 
 ## Scale

@@ -1732,6 +1732,14 @@ struct Runtime final:ds::Transport {
     std::function<void(uint32_t)> caseAdd,caseRemove;                       // CreateAndAddBaggageToPlayer(hash); DeleteBaggage(index)
     std::function<bool(uint32_t,uint64_t,bool)> caseVeto;                   // record index, its slot handle, on: +204 bit 31 (false: not that record)
     void tickCaseLedger(uint64_t now);
+    // Hand-over, loss and use through the ledger (docs/design/case-ledger.md "What becomes of today's features"): H on a ledger case
+    // is the ledger's `give` to the nearest player (caseHandOver, called by tickGroupHandover; other cases keep the Desk); a
+    // carried ledger case whose record is freed within 30 s of the porter going down was made lost cargo by the game (`lose`),
+    // any other one was used up (`gone`, the core's own default).
+    bool caseHandOver(const mod::handover::Choice&,const std::optional<mod::handover::Near>& target,uint64_t now);
+    void caseLoseWatch(const std::vector<mod::cargo::Record>&,uint64_t now);
+    std::map<uint64_t,std::string> caseGiveTo;                         // give request tag -> the receiver's name, for the line when it is done
+    std::set<uint64_t> caseCarried;uint64_t caseDeadAt=0;              // the slots of the ledger cases on his back at the last read; when he last was down
     bool caseLog(const std::string& kind,uint64_t now,uint64_t everyMs);
 #ifdef MOD_FAKE_NETWORK
     std::vector<mod::cargo::Record> fakeLedger;uint32_t fakeLedgerNext=3000;uint64_t fakeLedgerSlot=0x5000;   // the fake porter's load and the world's cargo near him

@@ -27,7 +27,7 @@ struct Case {
     int64_t until=0, changed=0;
 };
 // The read feed (GET /coop/cases): the cases changed since the last version, and the ids that left it.
-struct Feed { bool read=false, on=true, full=false, more=false; std::string version; uint64_t waitMs=3000;
+struct Feed { bool read=false, on=true, full=false, more=false; std::string version, me; uint64_t waitMs=3000;   // me: the caller's own account (the server says it in every read)
               std::vector<Case> cases; std::vector<std::string> removed; };
 Feed parseFeed(const std::string& body);
 // The answer to one POST: 200 with the case after the operation, 409 {"code":"moved"} with the case as it is.
@@ -51,6 +51,7 @@ struct Request {
     std::string where;                                  // make, put: the state it goes to (ground, porter, vehicle, cart)
     std::array<double,3> at{}; double yaw=0; int64_t area=0; std::string carrier;
     std::string to, dest;                               // give
+    std::string toRelay;                                // give: the receiver as the games know him (relay id, 16 hex digits) when his account is not known; the server resolves it
     std::vector<LifeOf> lives; std::vector<Held> held;  // life batch; hello
 };
 std::string body(const Request&);                       // the JSON the server takes
@@ -149,6 +150,7 @@ private:
     void loaded(const std::vector<cargo::Record>&);
     void sendHello(const std::vector<cargo::Record>&);
     void applyHello(const Pending&,const HelloReply&);
+    void giveRefused(int status,const std::string& text);
     bool claimExpect(uint64_t slot,Local&,const cargo::Record&);
     void matchLedger(uint64_t slot,Local&);
     void convergeLocal(uint64_t slot,Local&);

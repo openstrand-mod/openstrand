@@ -449,6 +449,25 @@ static void giving(){
     g.core.reply(q->tag,200,okOf(cj("c1","porter","bob",0,0,0,Crate,"",3)),g.now);
     auto o=g.tick();CHECK(has(o,Action::Delete)&&g.count(Crate)==0);   // now bob's: this copy goes
 }
+// A give by the receiver's relay id, and a refused give: the case stays on the giver's back and he is told once.
+static void givingRefused(){
+    {auto f=parseFeed(R"({"format":1,"on":true,"me":"acct-1","version":3,"full":true,"more":false,"wait_ms":3000,"cases":[],"removed":[]})");CHECK(f.read&&f.me=="acct-1");}
+    Game g("me");boot(g);g.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),g.now);g.tick();g.tick();
+    uint64_t s=g.hashed(Crate,2)->slot;
+    auto q=g.core.give(s,"","porter",g.now);CHECK(q);
+    q->toRelay="00000000000000b2";
+    auto j=json::parse(body(*q));CHECK(j.get("op").string()=="give"&&j.get("to_relay").string()=="00000000000000b2"&&!j.has("to")&&j.get("dest").string()=="porter");
+    g.core.reply(q->tag,403,R"({"format":1,"code":"far","case":)"+cj("c1","porter","me",0,0,0)+"}",g.now);
+    auto o=g.tick();
+    CHECK(g.notices.size()==1&&g.notices[0].find("too far")!=std::string::npos);   // told once
+    CHECK(!has(o,Action::Delete)&&g.count(Crate)==1);                              // still on his back
+    g.tick();g.tick();CHECK(g.notices.size()==1&&g.count(Crate)==1);
+    // 409: it moved meanwhile (the ledger gave it to somebody else): told, and this copy goes with the ledger's answer.
+    Game m("me");boot(m);m.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),m.now);m.tick();m.tick();
+    auto r=m.core.give(m.hashed(Crate,2)->slot,"","porter",m.now);CHECK(r);
+    m.core.reply(r->tag,409,R"({"format":1,"code":"moved","case":)"+cj("c1","porter","cy",0,0,0)+"}",m.now);
+    m.tick();CHECK(m.notices.size()==1&&m.count(Crate)==0);
+}
 static void amounts(){
     auto show=[](const char* where,const char* holder,float amount){return cj("c1",where,holder,5,0,0,Crate,"",1,0,amount);};
     auto r=parseReply(200,okOf(show("ground","",125.5f)));CHECK(r.ok&&r.c.amount==125.5f);
@@ -486,7 +505,7 @@ static void amounts(){
 int main(){
     answers();bodies();amounts();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
-    reserving();pickup();loser();race();startAndLoad();loading();life();giving();
+    reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();
     if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}
     std::puts("caseledger oracles passed");return 0;
 }
