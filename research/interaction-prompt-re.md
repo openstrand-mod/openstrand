@@ -842,3 +842,27 @@ Order of ideas for the first run, each one command and one log read, no key pres
 Open (unchanged by this implementation): which thread runs the producer call, and whether the renderer reads the rows
 after the producer on the same update; if the row flickers or never draws although `dump` shows it, the producer/renderer
 order is the first thing to trace (step 1 of the HUD study's live plan).
+
+## Live results, fourth run: the direct HUD row (2026-12-02)
+
+`prompt row LABEL 0xf3` (Capital Knot distribution centre floor): the mod's row is added after the game's producer every
+frame and **is drawn in the game's own action widget**, under or beside the game's rows (with `F Activate Terminal`,
+later with the rest-mode rows `Massage Shoulders / Sleep / Stand Up` and `C Wake Up`). `prompt row dump` reads it as row 1
+with the mod's token, internal action and label as asked, function `0xf3`, `+0x28=1`, `+0x29=1`. Switching the label
+with `prompt row off` and `prompt row L 0xf3` works every time.
+
+Every accepted label was drawn and read (232 pictures). Each one's text is the game's loaded English text; selected
+ones for player-to-player actions:
+
+| Label | Text | Label | Text |
+|---|---|---|---|
+| `0x01` | Carry on Back | `0x28` | Like |
+| `0x08` | Activate Terminal | `0x29` | Pick Up |
+| `0x09` | Open Cargo Menu (not "Transfer") | `0x7d` | Hug |
+| `0x0a` | Deliver Materials | `0x9b` | Retrieve Cargo |
+| `0x0f` / `0x10` | Carry in Right / Left Hand | `0xd3` | Carry Porter |
+| `0x2c` | Transfer from Hand to Back | `0xd4` / `0xd5` / `0xd6` | Offload Corpse / Mama / Chiral Artist |
+
+No label reads "Hand Over" or "Give". With function `0xf3` the key glyph is a pictogram (an `A`-like icon), not a
+keyboard key, while the game's own rows show `F` and `C`: this binding has no keyboard key in the current input source.
+Next: the row's own text (UTF-16, for "Hand Over Cargo" and the player's name) and an `H` keycap glyph.
