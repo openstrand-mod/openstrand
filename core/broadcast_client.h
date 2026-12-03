@@ -227,7 +227,7 @@ private:
     void marked(const Mark&);
     std::deque<uint64_t> markTimes_;std::vector<MarkNews> marks_;
     void signalled(const Signal&);
-    std::deque<uint64_t> signalTimes_,jobTimes_;std::vector<SignalNews> signals_;std::vector<ScanNews> scans_;
+    std::deque<uint64_t> signalTimes_,jobTimes_,pokeTimes_;std::vector<SignalNews> signals_;std::vector<ScanNews> scans_;
     bool sendSignal(const Signal&,uint64_t now);
     void steered(const Steer&,size_t bytes);
     bool steerSent_=false;uint64_t steerAt_=0;uint32_t steerSequence_=0;std::vector<SteerNews> steers_;

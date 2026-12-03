@@ -254,6 +254,18 @@ back, the ledger wins: a unit held by another or lying elsewhere is removed here
 and recovery journal for these units: the ledger keeps holder, place, tag and delivery. Its policies and the
 together/host finish stay. With `case_ledger` off nothing changes.
 
+## The poke
+
+A game learns of another porter's lease or take on its next feed read, up to `wait_ms` (3 s) away. So that a reservation made
+the moment a porter presses E is heard within about one network round trip, a game whose request the server answered `200`
+(reserve, release, take, put, give, deliver, lose, gone or make) also sends one relay signal, kind `80` (`CasesChanged`), at
+most one in 250 ms. It carries nothing but its sender (target `0`, the sender's place; no case id: the receiver reads the
+feed anyway). The relay passes it to the shown players within 50 m of the sender, under its own limit of 4 a second and 120 a
+minute, and never across a link. A game that hears it reads the feed at once (`Courier::readNow`, at least 100 ms between
+such reads, never waiting on the game thread). The poke is only a hint: a lost datagram, an older server that refuses the
+kind, or a game outside the 50 m changes nothing but the pace, which falls back to the normal feed pace. See
+[server-api.md](../reference/server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist).
+
 ## The API (`/coop/cases`)
 
 Requires `X-Coop-Token` and the rule `cargo`, like `/coop/cargo`. JSON as the other `/coop` endpoints.

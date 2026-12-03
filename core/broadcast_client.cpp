@@ -432,6 +432,13 @@ bool Client::sendSignal(const Signal& k,uint64_t now){
         if((!jobTimes_.empty()&&now<jobTimes_.back()+JobEveryMs)||jobTimes_.size()>=JobsPerMinute){++counters_.signalsHeld;return false;}
 #endif
         jobTimes_.push_back(now);sendDatagram(encodeSignal(k));++counters_.signals;return true;}
+    if(k.kind==SignalKind::CasesChanged){   // cases changed: its own rate (CasePokesPerSecond, CasePokesPerMinute), apart from pings and likes
+        while(!pokeTimes_.empty()&&pokeTimes_.front()+SignalMinuteMs<=now)pokeTimes_.pop_front();
+        size_t lastSecond=0;for(auto t:pokeTimes_)if(t+CasePokeSecondMs>now)++lastSecond;
+#ifndef MUTANT_BCAST_CLIENT_POKE_RATE
+        if(lastSecond>=CasePokesPerSecond||pokeTimes_.size()>=CasePokesPerMinute){++counters_.signalsHeld;return false;}
+#endif
+        pokeTimes_.push_back(now);sendDatagram(encodeSignal(k));++counters_.signals;return true;}
     while(!signalTimes_.empty()&&signalTimes_.front()+SignalMinuteMs<=now)signalTimes_.pop_front();
 #ifndef MUTANT_BCAST_CLIENT_SIGNAL_RATE
     if(!signalTimes_.empty()&&now<signalTimes_.back()+SignalEveryMs){++counters_.signalsHeld;return false;}

@@ -217,6 +217,7 @@ struct RelayStats {
     uint64_t races=0;    // starts together taken (RaceStart; each counted in `signals` too and answered as RaceGo SIGNALLED)
     uint64_t jobSignals=0;   // job signals taken (JobJoin, JobEvent, JobLeave; counted in `signals` too)
     uint64_t hostileHits=0,hostileAcks=0,hostileRefused=0;   // hostile mode: shoves passed on, answers passed on, either refused
+    uint64_t casePokes=0,casePokesRefused=0,casePokesSent=0; // cases changed (kind 80; counted in `signals`, `signalsRefused`, `signalsSent` too): taken, refused (rate, no place), sent
 };
 class Relay {
 public:
@@ -292,6 +293,7 @@ private:
         uint32_t jobTeam=0,jobDigest=0;uint64_t jobGroup=0;
         uint8_t jobMode=0;                // that convoy's mode as his JobJoin said it (3: a hostile race; 0: unknown)
         std::deque<uint64_t> hostile;     // when his hostile mode signals were taken (the last minute; their own rate)
+        std::deque<uint64_t> pokes;       // when his cases-changed signals were taken (the last minute; their own rate)
     };
     // How much of a source a receiver at some distance is sent (squared metres).
     struct Reach {double full2=0,animation2=0;uint32_t intervalMs=0;};
@@ -364,6 +366,7 @@ private:
     void mark(Player&,const ds::broadcast::Mark&,uint64_t now);
     void signal(Player&,const ds::broadcast::Signal&,uint64_t now);
     void hostile(Player&,const ds::broadcast::Signal&,uint64_t now);
+    void casePoke(Player&,const ds::broadcast::Signal&,uint64_t now);
     void steer(Player&,const ds::broadcast::Steer&,size_t bytes,uint64_t now);
     void act(Player&,const ds::broadcast::Act&,size_t bytes,uint64_t now);
     void fetch(Player&,uint64_t source,uint64_t now);
