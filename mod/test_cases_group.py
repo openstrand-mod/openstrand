@@ -25,6 +25,7 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
   story_take     Ann takes an order (three units) first and holds all three in the ledger; Bob takes the same order: his three fresh
            copies are removed, nothing is duplicated, the ledger still has three cases, all Ann's
   story_down     Ann sets a unit down: Bob's game shows it with the order's tag (mission, unit); Bob picks it up, Ann's copy goes
+  default_on     no case_ledger key: the ledger runs in group play; group_cargo is ignored with a log line; "case_ledger":false is the kill switch
   story_deliver  Ann hands a unit in (her row turns delivered): the ledger says delivered by Ann; Bob's fresh copy is removed; the arrived
            copy appears in Bob's game only when he is at his destination, once, and is not a case of the ledger
 
@@ -80,7 +81,7 @@ class World:
             status,given=self.server.call('POST','/coop/notice-token',{'player':name,'relay_id':str(player)})   # the relay id: where the server finds his place
             oracle(status==200,given);token=given['token'];self.tokens[name]=token
             self.states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(self.states[name])
-            conf={'virtual_pad':True,'case_ledger':True,'strand_notices':True,'strand_token':token,
+            conf={'virtual_pad':True,'strand_notices':True,'strand_token':token,
                   'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,strand.PREFIX,name.lower())}
             conf.update(extra or {})
             self.games.append(Game(folder,library,name,at,player,0,relay,conf))
@@ -115,6 +116,28 @@ class World:
         command(g,'drop %d'%hash)
         oracle(run(self.games,20,lambda:any(r['case'] for r in have(g,hash,False)) and have(other,hash,False) and all(r['case'] for r in have(other,hash,False))),
                ('the crate never reached the other game',[ledger(x.status()) for x in self.games]))
+
+def default_on(library,world):
+    """No case_ledger key: group play has the ledger. group_cargo (an older launcher writes it) is accepted and does nothing; a game
+    that says "case_ledger":false has no ledger and shares no crate (the kill switch)."""
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder,extra={'group_cargo':True})
+        try:
+            w.start();a,b=w.a,w.b
+            command(a,'add %d carried'%CRATE);run(w.games,3);command(a,'drop %d'%CRATE)
+            oracle(run(w.games,20,lambda:len(have(b,CRATE))==1 and have(b,CRATE)[0]['case']),('the crate never reached Bob with the ledger on by default',[ledger(g.status()) for g in w.games]))
+            text=w.chains()
+        finally:w.close()
+        oracle('CASES on:' in text['Ann'] and 'CASES group_cargo is ignored' in text['Ann'],('the log lines',text['Ann'][-1500:]))
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder,extra={'case_ledger':False})
+        try:
+            broadcast_oracle(run(w.games,15,lambda:all(others(g.status())['bodies']==1 for g in w.games)),('the games never saw each other',[others(g.status()) for g in w.games]))
+            a,b=w.a,w.b
+            command(a,'add %d carried'%CRATE);run(w.games,3);command(a,'drop %d'%CRATE);run(w.games,8)
+            oracle(not any(ledger(g.status())['on'] for g in w.games) and not have(b,CRATE),('the kill switch left the ledger on',[ledger(g.status()) for g in w.games]))
+            oracle(not cases(w.server,w.tokens['Ann']),('a case reached the ledger with it off',cases(w.server,w.tokens['Ann'])))
+        finally:w.close()
 
 def shared(library,world):
     with tempfile.TemporaryDirectory() as folder:
@@ -501,7 +524,7 @@ def storage(library,world,where):
 def vehicle(library,world):storage(library,world,'vehicle')
 def shelf(library,world):storage(library,world,'shelf')
 
-PROPERTIES=dict(vehicle=vehicle,shelf=shelf,shared=shared,poke=poke,race=race,near=near,reload=reload,life=life,ground_life=ground_life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
+PROPERTIES=dict(default_on=default_on,vehicle=vehicle,shelf=shelf,shared=shared,poke=poke,race=race,near=near,reload=reload,life=life,ground_life=ground_life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
 MUTANTS={'fake-cases-truck-porter.so':('vehicle',),
          'fake-cases-no-delete.so':('shared','race','story_take'),   # the ones that need a Delete action carried out
          'fake-cases-reserve-near.so':('near',),

@@ -40,9 +40,6 @@ struct Timers {
     uint64_t groupEventsWaitMinMs=1000;
     uint64_t groupEventsWaitMaxMs=60000;
     uint64_t groupEventsFailWaitMs=10000;
-    uint64_t groupCargoWaitMinMs=1000;
-    uint64_t groupCargoWaitMaxMs=60000;
-    uint64_t groupCargoFailWaitMs=10000;
     uint64_t groupSignsWaitMinMs=1000;
     uint64_t groupSignsWaitMaxMs=60000;
     uint64_t groupSignsFailWaitMs=10000;
@@ -198,9 +195,6 @@ inline const Timers& fastTimers(){
         /*groupEventsWaitMinMs*/ 200,
         /*groupEventsWaitMaxMs*/ 2000,
         /*groupEventsFailWaitMs*/ 1000,
-        /*groupCargoWaitMinMs*/ 200,
-        /*groupCargoWaitMaxMs*/ 2000,
-        /*groupCargoFailWaitMs*/ 1000,
         /*groupSignsWaitMinMs*/ 200,
         /*groupSignsWaitMaxMs*/ 2000,
         /*groupSignsFailWaitMs*/ 1000,

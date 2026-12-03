@@ -861,49 +861,6 @@ namespace mod_runtime {
             if(words.find("links")==0&&words.find(mod::runStamp())!=std::string::npos)for(auto& row:mod::ziplines::dump(all))note(row.c_str());
             else note("ZIPLINES ignored command for another process\n");}
     }
-    void Runtime::tickGroupCargo(uint64_t now) {
-        if(config.caseLedger)return;   // the case ledger shares this porter's cargo (tickCaseLedger), not this Plan
-        if(!config.groupCargo||config.strandToken.empty()||config.onlineServer.empty()||!sampler||!cargoCreate||!cargoManagerSlot)return;   // the token is enough (tickLiveBuild)
-        if(!courier){
-            auto at=serverAt();if(!at)return;
-            const std::string target=at->base+"/coop/cargo",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
-            const uint64_t base=(nonce()>>32)<<20;groupSync.setIdBase(base);groupPlan=std::make_unique<mod::groupcargo::Plan>(base+(uint64_t(1)<<19));
-            courier=std::make_unique<mod::groupcargo::Courier>(
-                [=](const std::string& since){auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);return mod::groupcargo::Result{r.status,r.body};},
-                [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::groupcargo::Result{r.status,r.body};},
-                [this](const std::string& s){note(s.c_str());});
-            note("CARGOSRV on: cargo set down here is shared through the server\n");
-        }
-        for(auto& a:courier->answered()){
-            courier->send(groupPlan->answered(a.local,a.id));
-            note(("CARGOSRV set-down "+std::to_string(a.local)+(a.id.empty()?" refused by the server: it stays in this world only":" is "+a.id+" on the server")+"\n").c_str());}
-        for(auto& r:courier->reads())groupPlan->take(r);
-        if(now-groupReadAt<250)return;
-        groupReadAt=now;uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return;
-        auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
-        bool full=!groupFullAt||now-groupFullAt>=mod::activeTimers().cargoFullScanMs;
-        auto records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,full?mod::cargo::MaxRecords:groupLimit);if(records.empty())return;
-        if(full){groupFullAt=now;groupLimit=mod::cargo::scanLimit(records);}
-        if(!cache.gated&&!inEvent){
-            auto step=groupPlan->step(anchor.pose.position,true);
-            for(auto& p:step.make){
-                mod::puppet::Transform t;t.position=p.position;t.rotation={1,0,0,0,1,0,0,0,1};
-                groupSync.expect(p,now);cargoCreate(p.hash,t);++groupMade;
-                std::ostringstream o;o<<"CARGOSRV made another player's item "<<p.hash<<" at "<<p.position[0]<<","<<p.position[1]<<","<<p.position[2]<<"\n";note(o.str().c_str());}
-            for(auto id:step.gone){
-                auto index=groupSync.partnerTook(id);
-                if(index&&cargoDelete){cargoDelete(*index);++groupRemoved;note(("CARGOSRV another player took it: removed record "+std::to_string(*index)+"\n").c_str());}}
-        }
-        for(auto& p:groupSync.observe(records,anchor.pose.position,now)){
-            if(p.mission)continue;   // an order's case stays this porter's
-            courier->send(groupPlan->placed(p,gameArea));++groupPlaced;
-            std::ostringstream o;o<<"CARGOSRV set down item "<<p.hash<<" at "<<p.position[0]<<","<<p.position[1]<<","<<p.position[2]<<" -> server\n";note(o.str().c_str());}
-        for(auto index:groupSync.takeDoomed())if(cargoDelete){cargoDelete(index);++groupRemoved;}
-        groupSync.takeKept();
-        for(auto& tk:groupSync.takeTaken()){
-            auto says=groupPlan->taken(tk);if(says.empty())continue;
-            courier->send(std::move(says));++groupTook;note(("CARGOSRV took a shared item "+std::to_string(tk.hash)+" -> server\n").c_str());}
-    }
     std::vector<mod::vehicleload::Target> Runtime::loadTargets(){
         std::vector<mod::vehicleload::Target> out;std::set<uint64_t> riding;
         for(auto& s:othersShown){
@@ -1074,10 +1031,11 @@ namespace mod_runtime {
                 note(("HANDOVER gear chosen: item "+std::to_string(choice.hash)+" record "+std::to_string(choice.index)+" case type "+std::to_string(c)+"\n").c_str());}
             // The key's target: an offer shown or his own hand-over first; else his load offer, or a vehicle he stands next
             // to (cargo only: gear goes to a player); else the nearest player (the hand-over).
-            // With the case ledger a ledger case is handed over by the ledger's `give` (caseHandOver), never by the Desk.
-            if(config.caseLedger&&caseHandOver(choice,mod::handover::nearest(here,nearby),now)){}
-            else if(loadOwns)
+            // With the case ledger a ledger case is handed to a player by the ledger's `give` (caseHandOver), never by the Desk; a
+            // vehicle aimed at (group_load, which the ledger does not take over) or a load offer open still has the key first.
+            if(loadOwns)
                 handleLoad(loadDesk->press(choice,aimed,here,int64_t(gameArea),now));
+            else if(config.caseLedger&&caseHandOver(choice,mod::handover::nearest(here,nearby),now)){}
             else handle(handDesk->press(choice,mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}
         if(promptRow.active()){stopHandPrompt("prompt lab",now);return;}
         if(!handPromptBound){

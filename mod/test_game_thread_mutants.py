@@ -36,7 +36,6 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('rescue',['STATE','RANGE','ANSWER_ANY','DEDUPE','SELF_STATE','STACK','CAP','FLOOR'],['rescue_test.cpp','rescue.cpp','vitals.cpp','nametag.cpp','discovery.cpp','../core/core.cpp']),
           ('grouppings',['IDS','LIFE','DEDUPE','RANGE','NEAREST','GATE'],['grouppings_test.cpp','grouppings.cpp','hudmarkers.cpp','likes.cpp','nametag.cpp','mapicons.cpp','serverinfo.cpp','playerstats.cpp','dialog.cpp','discovery.cpp','../core/core.cpp']),
           ('othervehicles',['UNCAPPED','NO_REUSE','KEEP_GONE','ANY_DISTANCE','PARKED_GHOST','FIRST_ONLY','NO_PUSH','SHALLOWEST','HIDE_DRIVEN'],['othervehicles_test.cpp','othervehicles.cpp','passenger.cpp','ride.cpp','providers.cpp','pose.cpp','discovery.cpp','../core/core.cpp']),
-          ('groupcargo',['LOSE_EARLY_TAKE','KEEP_TAKEN','FAR'],['groupcargo_test.cpp','groupcargo.cpp']),
           ('parked',['AT_ONCE','NO_BACK','TAKE_LOST','KEEP_REMOVED','FAR','AREA','UNCAPPED','RETRY_FOREVER','HIDE_EARLY','OWN','REMOVE_USED','ARRIVAL_OLD','ARRIVAL_BODY','ARRIVAL_FAR'],['parked_test.cpp','parked.cpp']),
           ('grouporders',['ECHO','FAR','STALE','NOT_MINE','MEMBER_FAIL','UNIT_ANY','REJOIN','OLD_START','STATE'],['grouporders_test.cpp','grouporders.cpp','groupevents.cpp']),
           ('social',['PARSE'],['livebuild_test.cpp','livebuild.cpp']),

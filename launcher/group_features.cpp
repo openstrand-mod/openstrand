@@ -203,6 +203,8 @@ std::string groupChoicesConfig(const Session& s) {
     // is left out. Other players drawn (`others`) is 0 when the player chose to draw none.
     bool token=!s.noticeToken.empty(),others=s.othersDrawn>0;
 #ifndef MUTANT_CHOICES_STORY_CASES
+    // The mod follows the orders taken together by default (with the case ledger on), so an unchecked box is written as false.
+    if(!c.storyCases&&token)json+=",\"share_story_cases\":false";
     if(c.storyCases&&token) {
         json+=",\"share_story_cases\":true";
 #ifndef MUTANT_CHOICES_STORY_OPTIONS

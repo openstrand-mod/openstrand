@@ -11,6 +11,8 @@ answers (nobody near). Cee is never part of it. Every log's chain holds.
   python3 test_vehicleload_group.py WORLD                     the test, then its mutant build
   python3 test_vehicleload_group.py WORLD LIBRARY PROPERTY    one property (load) against another build
 """
+# These test the older hand-over/load flow (an offer, the Desk): `case_ledger` is off, because with the ledger on (the default) H on a case is the
+# ledger's give and the fake porter's load is the ledger's (test_cases_group.py `give`).
 import ctypes as c
 import os
 from pathlib import Path
@@ -42,7 +44,7 @@ def vehicleload(library,world):
             for name,at,player in [('Ann',(11.5,20,30),1),('Bob',(14,20,30),2),('Cee',(11.5,16,30),3),('Dee',(10,20,3000),4)]:
                 server.sign_in(name);token=server.notice_token(name)
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
-                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_handover':True,'group_load':True,'others_vehicles':True,
+                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'case_ledger':False,'group_handover':True,'group_load':True,'others_vehicles':True,
                                                                          'strand_notices':True,'strand_token':token,
                                                                          'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,strand.PREFIX,name.lower())}))
             a,b,cc,d=games

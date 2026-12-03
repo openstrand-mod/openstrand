@@ -146,7 +146,8 @@ namespace mod_runtime {
                 [=](const std::string& query){auto r=mod::strand::get(address,port,target+query,token,mod::strand::ConnectMs);return Result{r.status,r.body};},
                 [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return Result{r.status,r.body};},
                 [this](const std::string& s){note(s.c_str());});
-            note("CASES on: cargo is shared through the server's case ledger (group_cargo's sharing is off for this porter)\n");
+            note("CASES on: cargo is shared through the server's case ledger\n");
+            if(config.groupCargo)note("CASES group_cargo is ignored: the case ledger replaced it\n");
         }
         // The answers and feeds that came in since the last tick, whatever the game is doing.
         for(auto& a:caseCourier->answers()){

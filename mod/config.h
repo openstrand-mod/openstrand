@@ -125,8 +125,8 @@ struct Config {
     // group_signs: with online_server and strand_token, the signs other players put up on that server stand here
     // within seconds (`…/coop/signs`), with their kind, comment and likes, and go when taken down (groupsigns.h).
     bool groupSigns=false;
-    bool groupCargo=false;
-    bool caseLedger=false;       // case_ledger: cargo set down and picked up through the server's case ledger (caseledger.h); replaces group_cargo's sharing
+    bool groupCargo=false;       // group_cargo: accepted for older launchers, does nothing (the case ledger replaced it)
+    bool caseLedger=false;       // case_ledger: cargo and story cargo through the server's case ledger (caseledger.h); on by default in group play, false is the kill switch
     bool parkedVehicles=false;   // parked_vehicles: vehicles left for the others through the server, real and drivable there (parked.h)
     bool othersVehicles=false;
     // rider_pose: a porter riding along (J) gets the game's own riding pose (Is_Vehicle and Vehicle_Type on his own
@@ -172,7 +172,7 @@ struct Config {
     std::string cutsceneSkip="each";   // cutscene_skip: each | majority | all | host, how the players in one cutscene skip it (cutscenevote.h)
     unsigned cutsceneVoteSeconds=60,cutsceneWindowSeconds=120;   // cutscene_vote_seconds 10..120, cutscene_window_seconds 10..600
     bool cutsceneTogether=false;   // cutscene_together: a cutscene waits for the players near, up to the vote seconds
-    bool groupRoads=false;       // group_roads: the others' paver materials the server names given into this game's pavers (roadshare.h)     // group_enemies: MULEs down and camps alarmed shared through the server (groupevents.h)      // others_carts: the floating carriers other players tow, sent and shown (carts.h)   // others_vehicles: other players' trucks and bikes shown, and ridden along (othervehicles.h)   // group_cargo: cargo set down shared through the server (groupcargo.h)
+    bool groupRoads=false;       // group_roads: the others' paver materials the server names given into this game's pavers (roadshare.h)     // group_enemies: MULEs down and camps alarmed shared through the server (groupevents.h)      // others_carts: the floating carriers other players tow, sent and shown (carts.h)   // others_vehicles: other players' trucks and bikes shown, and ridden along (othervehicles.h)
     bool groupWear=false;        // group_wear: the durability of shared structures kept in step through the server (groupwear.h)
     bool groupMaterials=false;   // group_materials: materials and repairs put into structures shared through the server (groupsupply.h)
     // With online_server and strand_token: the structures this player's save already holds are offered to that server,

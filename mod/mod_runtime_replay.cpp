@@ -363,6 +363,8 @@ namespace mod_runtime {
                 return mod::strand::get(a.address,a.port,a.base+"/coop/policy",std::string(),mod::strand::ConnectMs);});
         }
         auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,config.storyLastCase,config.storyDeliveredCargo,now,config.storyTakeCases,config.storyFinish,config.storyEarlyFinish);
+        if(config.caseLedger&&settings.sharing&&(settings.takeCases!="keep"||settings.lastCase!="delivered"||settings.deliveredCargo!="remove"))
+            noteLimited("storycases-retired",3600000,"STORYCASES story_take_cases, story_last_case and story_delivered_cargo have no effect with the case ledger: it keeps each case as one object");
         if(storyPolicy.noticeOrders(settings)){note("STORYCASES server requested sharing; group_orders is off, story sharing unavailable\n");}
         if(settings.sharing)groupCourier();
         auto anchor=anchorNow();

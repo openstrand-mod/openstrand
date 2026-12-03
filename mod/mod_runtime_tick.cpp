@@ -322,7 +322,7 @@ namespace mod_runtime {
             stage="online";stages.enter("online",mod::nowUs());
             if(gameContext)tickOnline(now);
             stage="received";stages.enter("received",mod::nowUs());
-            if(gameContext){tickReceived();tickLiveBuild(now);tickGroupSigns(now);tickGroupCargo(now);tickCaseLedger(now);tickParked(now);}
+            if(gameContext){tickReceived();tickLiveBuild(now);tickGroupSigns(now);tickCaseLedger(now);tickParked(now);}
             stage="ziplines";stages.enter("ziplines",mod::nowUs());
             if(gameContext)tickGroupZiplines(now);
             stage="offer";stages.enter("offer",mod::nowUs());
@@ -1171,7 +1171,7 @@ namespace mod_runtime {
                 else if(auto snapshot=mod::cargosnapshot::parse(text,mod::runStamp());snapshot){
                     uint64_t manager=0;if(cargoManagerSlot)sampler->read(cargoManagerSlot,&manager,8);
                     mod::cargosnapshot::Context c;if(anchor.pose.available)c.porter=anchor.pose.position;
-                    c.made=[this](const mod::cargo::Record& r){return storyCases.made(r)||cargoSync.mirrored(r)||groupSync.mirrored(r);};
+                    c.made=[this](const mod::cargo::Record& r){return storyCases.made(r)||cargoSync.mirrored(r);};
                     // Only name a porter index when the existing selection and carried-record readers agree.
                     if(anchor.entity&&sampler->signatures.size()==6){auto slot=sampler->signatures[0].targets.find("player_manager_global");
                         uint64_t pm=0,entity=0;
@@ -1295,7 +1295,7 @@ namespace mod_runtime {
         voiceJob.wait();pulseJob.wait();onlineJob.wait();noticeJob.wait();dialogJob.wait();chatHudJob.wait();
         spectateCamJob.wait();spectateStackJob.wait();spectateHudJob.wait();travelNativeJob.wait();helpJob.wait();
         pinsApiJob.wait();tagJob.wait();markerJob.wait();
-        discovery.reset();serverWorldLink.reset();liveReader.reset();courier.reset();handCourier.reset();
+        discovery.reset();serverWorldLink.reset();liveReader.reset();handCourier.reset();
         mapLink.reset();rosterMapLink.reset();deliveryBoard.reset();enemyCourier.reset();deliveryCourier.reset();
         if(core && socket!=INVALID_SOCKET) {try{core->disconnect(mod::nowMs());}catch(...){}}
         if(others){try{others->clear(mod::nowMs());}catch(...){}}

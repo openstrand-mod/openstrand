@@ -117,7 +117,6 @@ constexpr int INVALID_SOCKET=-1;
 #ifdef MOD_FAKE_NETWORK
 #include "ziplines_fixture.h"
 #endif
-#include "groupcargo.h"
 #include "casecourier.h"
 #include "handover.h"
 #include "handprompt.h"
@@ -1717,17 +1716,10 @@ struct Runtime final:ds::Transport {
     mod::ziplines::Sandbox fakeZips;
 #endif
     void tickGroupZiplines(uint64_t now);
-    // --- Cargo shared in group play (groupcargo.h): with group_cargo, while signed in to the server. The same detection
-    // as two-player cargo, on a Sync of its own; set-downs and pick-ups go to `…/coop/cargo`, and the others' crates near
-    // the porter are made here (CreateBaggage) and removed when taken (DeleteBaggage).
-    mod::cargo::Sync groupSync;std::unique_ptr<mod::groupcargo::Plan> groupPlan;std::unique_ptr<mod::groupcargo::Courier> courier;
-    uint64_t groupReadAt=0,groupFullAt=0,groupMade=0,groupRemoved=0,groupPlaced=0,groupTook=0;unsigned groupLimit=mod::cargo::FirstRecords;
-    void tickGroupCargo(uint64_t now);
-    // --- The case ledger (caseledger.h, casecourier.h; docs/design/case-ledger.md): with case_ledger, in place of group_cargo's
-    // set-down sharing. Every 250 ms the records are read and handed to the core with the porter's place (wire axes: the core
+    // --- The case ledger (caseledger.h, casecourier.h; docs/design/case-ledger.md): with case_ledger (on by default in group play), the one
+    // way cargo and story cargo are shared in group play (the old group_cargo crates are gone). Every 250 ms the records are read and handed to the core with the porter's place (wire axes: the core
     // and the server share them, the records' game axes are swapped on the way in and out); its requests go to `…/coop/cases`
-    // through the courier, its actions are done with the game's cargo calls (or the fake world's). The tickGroupCargo of the same
-    // porter does not run.
+    // through the courier, its actions are done with the game's cargo calls (or the fake world's).
     std::unique_ptr<mod::caseledger::Core> caseCore;std::unique_ptr<mod::caseledger::Courier> caseCourier;
     uint64_t caseReadAt=0,caseFullAt=0;unsigned caseLimit=mod::cargo::FirstRecords;bool caseUnavailableNoted=false,caseFeedNoted=false;
     std::string caseAccount;   // this porter's account on the server, learned from an answer (a make's owner, a hello's kept case)

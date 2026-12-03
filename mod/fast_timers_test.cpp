@@ -9,7 +9,6 @@
 #include "enemy_poses.h"
 #include "fast_timers.h"
 #include "fights.h"
-#include "groupcargo.h"
 #include "groupevents.h"
 #include "groupfootpaths.h"
 #include "groupmarkers.h"
@@ -94,9 +93,6 @@ int main(){
     checkFaster(f.groupEventsWaitMinMs,n.groupEventsWaitMinMs);
     checkFaster(f.groupEventsWaitMaxMs,n.groupEventsWaitMaxMs);
     checkFaster(f.groupEventsFailWaitMs,n.groupEventsFailWaitMs);
-    checkFaster(f.groupCargoWaitMinMs,n.groupCargoWaitMinMs);
-    checkFaster(f.groupCargoWaitMaxMs,n.groupCargoWaitMaxMs);
-    checkFaster(f.groupCargoFailWaitMs,n.groupCargoFailWaitMs);
     checkFaster(f.groupSignsWaitMinMs,n.groupSignsWaitMinMs);
     checkFaster(f.groupSignsWaitMaxMs,n.groupSignsWaitMaxMs);
     checkFaster(f.groupSignsFailWaitMs,n.groupSignsFailWaitMs);
@@ -226,7 +222,6 @@ int main(){
         // Poller wait_ms clamps.
         assert(mod::groupfootpaths::parse(R"({"format":1,"version":"e-1","count":0,"wait_ms":10})").waitMs==t.groupFootpathsWaitMinMs);
         assert(mod::groupevents::parse(R"({"format":1,"version":"e-1","wait_ms":10,"events":[]})").waitMs==t.groupEventsWaitMinMs);
-        assert(mod::groupcargo::parse(R"({"format":1,"version":"e-1","wait_ms":10,"crates":[],"removed":[]})").waitMs==t.groupCargoWaitMinMs);
         assert(mod::groupsigns::parse(R"({"format":1,"version":"e-1","wait_ms":10,"signs":[],"removed":[]})").waitMs==t.groupSignsWaitMinMs);
         assert(mod::livebuild::parse(R"({"format":1,"version":"e-1","wait_ms":10,"objects":[],"removed":[]})").waitMs==t.liveBuildWaitMinMs);
         assert(mod::parked::parse(R"({"format":1,"version":"e-1","wait_ms":10,"vehicles":[],"removed":[]})").waitMs==t.parkedWaitMinMs);

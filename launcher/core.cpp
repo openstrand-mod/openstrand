@@ -230,8 +230,8 @@ std::string config(const Session& s) {
 #if !defined(MUTANT_GROUP_NO_TOGETHER)&&!defined(MUTANT_GROUP_PAIRS)
                 +",\"group_together\":true"   // deliveries made with players near credited; the server's rule `together` decides
 #endif
-#ifndef MUTANT_GROUP_NO_CARGO
-                +",\"group_cargo\":true"   // cargo set down shared through the server; its rule `cargo` decides
+#ifndef MUTANT_GROUP_NO_CASE_LEDGER
+                +",\"case_ledger\":true"   // cargo and story cargo shared through the server's case ledger; its rule `cargo` decides
 #endif
 #ifndef MUTANT_GROUP_NO_SERVER_WORLD
                 +(s.serverWorld.empty()?std::string():",\"server_world\":\""+s.serverWorld+"\"")

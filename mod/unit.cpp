@@ -346,15 +346,19 @@ int main() {
       assert(!mod::parseConfig(withKeys(online,"\"build_received\":false")).buildReceived);
       assert(refused(withKeys(game,"\"build_received\":true")));                                       // no online server
       assert(!mod::parseConfig(withKeys(game,"\"build_received\":false")).buildReceived);
-      // Cargo through the server (groupcargo.h): group play with the notice token only.
+      // Cargo through the server: the case ledger (caseledger.h), on by default in group play; group_cargo is accepted and ignored.
       auto token=withKeys(online,"\"strand_notices\":true,\"strand_token\":\"abcDEF123\"");
       // Signs at once (groupsigns.h): with the server, its notice token and the game thread; off by default.
       assert(!mod::parseConfig(token).groupSigns&&mod::parseConfig(withKeys(token,"\"group_signs\":true")).groupSigns);
       assert(refused(withKeys(online,"\"group_signs\":true"))&&refused(withKeys(game,"\"group_signs\":true")));
       assert(refused(withKeys(token,"\"group_signs\":1"))&&!mod::parseConfig(withKeys(token,"\"group_signs\":false")).groupSigns);
-      assert(!mod::parseConfig(token).groupCargo&&mod::parseConfig(withKeys(token,"\"group_cargo\":true")).groupCargo);
-      assert(refused(withKeys(online,"\"group_cargo\":true"))&&refused(withKeys(game,"\"group_cargo\":true")));
-      assert(!mod::parseConfig(token).caseLedger&&mod::parseConfig(withKeys(token,"\"case_ledger\":true")).caseLedger);
+      // group_cargo (the old crate sharing) is accepted and does nothing: the case ledger replaced it.
+      assert(!mod::parseConfig(token).groupCargo&&mod::parseConfig(withKeys(token,"\"group_cargo\":true")).groupCargo&&!refused(withKeys(online,"\"group_cargo\":true"))&&!refused(withKeys(game,"\"group_cargo\":true")));
+      assert(refused(withKeys(token,"\"group_cargo\":1"))&&!mod::parseConfig(withKeys(online,"\"group_cargo\":true")).caseLedger);
+      // The case ledger (caseledger.h): on by default in group play, false switches it off, an explicit true needs group play, none runs without it.
+      assert(mod::parseConfig(token).caseLedger&&mod::parseConfig(withKeys(token,"\"case_ledger\":true")).caseLedger&&!mod::parseConfig(withKeys(token,"\"case_ledger\":false")).caseLedger);
+      assert(mod::parseConfig(withKeys(token,"\"group_cargo\":true")).caseLedger&&!mod::parseConfig(withKeys(token,"\"group_cargo\":true,\"case_ledger\":false")).caseLedger);
+      assert(!mod::parseConfig(online).caseLedger&&!mod::parseConfig(game).caseLedger&&!mod::parseConfig(withKeys(online,"\"case_ledger\":false")).caseLedger);
       assert(refused(withKeys(online,"\"case_ledger\":true"))&&refused(withKeys(game,"\"case_ledger\":true"))&&refused(withKeys(token,"\"case_ledger\":1")));
       assert(!mod::parseConfig(token).groupVoidouts&&mod::parseConfig(withKeys(token,"\"group_voidouts\":true")).groupVoidouts);
       assert(!mod::parseConfig(withKeys(token,"\"group_voidouts\":false")).groupVoidouts);
@@ -398,6 +402,10 @@ int main() {
       assert(!mod::parseConfig(token).shareStoryCases&&refused(withKeys(token,"\"share_story_cases\":true")));
       assert(mod::parseConfig(withKeys(token,"\"group_orders\":true,\"share_story_cases\":true")).shareStoryCases);
       assert(refused(withKeys(token,"\"group_orders\":true,\"share_story_cases\":1")));
+      // Split story cargo follows the orders and the case ledger by default; "share_story_cases":false opts out; the ledger's kill switch leaves it opt-in.
+      assert(mod::parseConfig(withKeys(token,"\"group_orders\":true")).shareStoryCases&&!mod::parseConfig(withKeys(token,"\"group_orders\":true,\"share_story_cases\":false")).shareStoryCases);
+      assert(!mod::parseConfig(withKeys(token,"\"group_orders\":true,\"case_ledger\":false")).shareStoryCases&&mod::parseConfig(withKeys(token,"\"group_orders\":true,\"case_ledger\":false,\"share_story_cases\":true")).shareStoryCases);
+      assert(refused(withKeys(token,"\"group_orders\":true,\"share_story_cases\":false,\"story_finish\":\"host\"")));
       {auto cases=withKeys(token,"\"group_orders\":true,\"share_story_cases\":true");
        auto defaults=mod::parseConfig(cases);assert(defaults.storyFinish=="each"&&defaults.storyTakeCases=="keep"&&defaults.storyLastCase=="delivered"&&defaults.storyDeliveredCargo=="remove"&&defaults.storyEarlyFinish=="allow");
        assert(mod::parseConfig(withKeys(cases,"\"story_last_case\":\"always\",\"story_delivered_cargo\":\"keep\"")).storyLastCase=="always");

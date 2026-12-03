@@ -13,7 +13,7 @@ std::string groupFeaturesConfig(const Session&);
 // each is off, or at the mod's own default, until the player changes it. A choice that needs a part of group play the
 // session does not have (other players drawn, the server's notice token) is left out of the config, never refused.
 struct GroupChoices {
-    bool storyCases=false;                    // share_story_cases: split the cases of a story order already under way
+    bool storyCases=false;                    // share_story_cases: split the cases of a story order already under way (the advice turns it on; unchecked is written as false, the mod defaults to on)
     std::string storyTake="keep";              // story_take_cases: keep | share
     std::string storyFinish="each";             // story_finish: each | together | host
     std::string storyLast="delivered";        // story_last_case: delivered (wait for the holder) | always
