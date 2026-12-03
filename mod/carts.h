@@ -1,6 +1,6 @@
 #pragma once
 // Floating carriers (config `partner_cart`, opt-in): the carts a porter tows are drawn behind the partner body in the
-// partner's game, as real carts made by the game's own creator and moved there every tick.
+// partner's game, as real Floating Carriers the game deploys from records made there, moved there every tick.
 //
 // Read side (live 2026-11-14, game_offsets.md "Floating carriers"): the cargo manager *(image+0x7bf4968) lists every
 // carrier (+0x46d280 count, +0x46d288 array). A cart's carrier has type 2 (u32 at +0), an id whose bits 13..20 are
@@ -8,9 +8,15 @@
 // +0x20 - 0x20 (DSHoveringCartEntity, vtable image+0x3d5fed0), whose world transform is at +0xc8 (3 f64) and +0xe0
 // (9 f32, rows).
 //
-// Show side: 0x2669710(&id, request) makes a cart through the GameActor manager (actor type 9); a teleport message
-// (vtable image+0x3dd96b8, sent with 0x235c990, as the game's own cart placement 0x2cb2e00 does) moves it; and
-// 0x22fbd10(GameActor manager, &id) removes it, as the cargo manager does when a cart's record goes away.
+// Show side: a cart is a Floating Carrier (Lv. 1) cargo record (hash 0x7c9c0525) made with the game's CreateBaggage
+// (0x2cd6b20) where the cart goes; the game deploys it as a cart a few frames later itself (live 2026-12-03 wulw5a),
+// as it does a carrier set down in the field: its manager makes the actor (0x2669710 with the record at request +0x48)
+// and adds the cart to its carrier table (+0x46d360 count, +0x46d368 array of 0x30-byte entries: actor id at +0,
+// record at +0x18), which the cargo menu, Carry on Back and the detach read (0x2c565e0). A cart made by 0x2669710
+// alone has no entry there: the game's own menu read 0 for it and crashed (access violation read 0x90 at 0x2ca1a70,
+// read 0x38 at 0x2cff5ba, live 2026-12-03 wulw4d/wulw4e and a single copy without the ledger). A teleport message
+// (vtable image+0x3dd96b8, sent with 0x235c990, as the game's own cart placement 0x2cb2e00 does) moves the cart; the
+// record is deleted (DeleteBaggage, by its index) to remove it, and the game takes the cart away with it.
 #include "discovery.h"
 #include "../core/core.h"
 #include <array>
@@ -24,6 +30,12 @@ constexpr uint64_t Manager=0x7bf4968, CarrierCount=0x46d280, CarrierArray=0x46d2
 constexpr uint64_t CarrierId=0x38, CarrierFlags=0x88, CarrierEntity=0x20, EntityVtable=0x3d5fed0, Position=0xc8, Rotation=0xe0;
 constexpr uint32_t CarrierCart=2, CartUnit=9, Attached=1;
 constexpr unsigned MaxCarriers=4096;
+// The cargo manager's carrier table and its records (cargo.cpp: records inline at +0x20, 0x240 bytes each).
+constexpr uint64_t CarrierTableCount=0x46d360, CarrierTable=0x46d368, CarrierEntry=0x30, CarrierEntryRecord=0x18;
+constexpr uint64_t Records=0x20, RecordStride=0x240, RecordPosition=0x38, RecordHash=0xc8;
+constexpr unsigned MaxRecords=0x1e98;
+constexpr uint32_t FloatingCarrier=0x7c9c0525;   // Floating Carrier (Lv. 1); 0x1d551e51 is Lv. 2 (0x2c85678)
+constexpr double ClaimMetres=4;                  // a new cart this near the place asked for is the one asked for
 inline bool cartId(uint32_t id){return ((id>>13)&0xff)==CartUnit;}
 struct Cart { uint32_t id=0; uint64_t carrier=0,entity=0; bool attached=false; std::array<double,3> position{}; std::array<float,9> rotation{}; };
 // Every cart of this world with a sane transform.
@@ -34,6 +46,14 @@ std::vector<ds::CartPose> towed(const std::vector<Cart>&,const std::array<double
 struct Place { std::array<double,3> position{}; std::array<float,9> rotation{}; };
 // Where one of the partner's carts goes: his body plus the offset.
 Place place(const ds::CartPose&,const std::array<double,3>& body);
+// One cart of the carrier table: its actor id, its record (index, -1 when the record pointer is not one of the
+// manager's records) and where that record is.
+struct Entry { uint32_t id=0; int32_t index=-1; uint32_t hash=0; std::array<double,3> position{}; };
+std::vector<Entry> table(const discovery::Sampler&,uint64_t manager);
+// The cart the game made for a record asked for at `at`: a carrier-table cart of a Floating Carrier record, not in
+// `before` (the carts there when it was asked) nor `claimed` (made for another ask), within ClaimMetres of `at`,
+// nearest first. 0: none yet.
+uint32_t claim(const std::vector<Entry>&,const std::set<uint32_t>& before,const std::set<uint32_t>& claimed,const std::array<double,3>& at);
 // The world a Display's actor ids belong to: the porter, the actor manager and whether a world is loaded (not a load
 // or a Game Over). step(): true while a load or a Game Over is up (or the porter/actor manager changed), so every
 // display forgets its ids (in the next world a reused id names another cart), never removes them there.
@@ -42,9 +62,10 @@ struct World { uint64_t porter=0,manager=0;bool loaded=false;bool step(uint64_t 
 // frames after it is asked), move the rest, remove the extra ones. clear(): remove every one. forget(): the ids were
 // another world's: drop them without removing anything there.
 struct Api {
-    std::function<uint32_t(const Place&)> make;            // the new cart's actor id, 0 when refused
-    std::function<bool(uint32_t,const Place&)> move;       // false while the cart does not exist (yet)
-    std::function<void(uint32_t)> remove;
+    std::function<uint32_t(const Place&)> make;            // a ticket for the new cart, 0 when refused
+    std::function<uint32_t(uint32_t)> cart;                // the game's cart id for a ticket (0 while not made); unset: the ticket is the id
+    std::function<bool(uint32_t,const Place&)> move;       // by ticket; false while the cart does not exist (yet)
+    std::function<void(uint32_t)> remove;                  // by ticket, or by the cart id of one this Api made (nothing else)
 };
 class Display {
 public:
@@ -55,14 +76,16 @@ public:
     std::set<uint32_t> ids() const;
     // Where the cart was last put (its entity's own pose lags the teleports by metres while it is moved: live): none
     // until a move of it has been taken.
-    std::optional<Place> placed(uint32_t id) const {for(auto& c:carts_)if(c.id==id&&c.moved)return c.at;return std::nullopt;}
-    uint32_t idAt(size_t i) const {return i<carts_.size()&&carts_[i].seen?carts_[i].id:0;}   // the one shown for the partner's cart i
+    std::optional<Place> placed(uint32_t id) const {for(auto& c:carts_)if(c.cart&&c.cart==id&&c.moved)return c.at;return std::nullopt;}
+    uint32_t idAt(size_t i) const {return i<carts_.size()&&carts_[i].seen?carts_[i].cart:0;}   // the one shown for the partner's cart i
     size_t count() const {return carts_.size();}
 private:
-    struct Shown { uint32_t id=0; uint64_t asked=0; bool seen=false,moved=false; Place at; };
+    struct Shown { uint32_t ticket=0,cart=0; uint64_t asked=0; bool seen=false,moved=false; Place at; };   // cart: the game's id, once seen
     std::vector<Shown> carts_;
 };
 #ifdef _WIN32
-Api nativeApi(discovery::Sampler&);   // throws when the game's functions differ from the pinned image
+// create(hash, place): the game's CreateBaggage there; erase(index): its DeleteBaggage. Throws when the game's
+// functions differ from the pinned image.
+Api nativeApi(discovery::Sampler&,std::function<void(uint32_t,const Place&)> create,std::function<void(uint32_t)> erase);
 #endif
 }

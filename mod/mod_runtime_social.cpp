@@ -1248,7 +1248,7 @@ namespace mod_runtime {
     void Runtime::tickOtherCarts(bool event,uint64_t now){
         if(!config.othersCarts||!sampler)return;
 #ifdef _WIN32
-        if(!cartTried){cartTried=true;try{cartApi=mod::carts::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("CART unavailable: ")+e.what()+"\n").c_str());}}
+        if(!cartTried){cartTried=true;try{if(!cargoCreate||!cargoDelete)throw std::runtime_error("cargo create/delete unavailable");cartApi=mod::carts::nativeApi(*sampler,[this](uint32_t hash,const mod::carts::Place& p){mod::puppet::Transform t;t.position=p.position;t.rotation=p.rotation;cargoCreate(hash,t);},[this](uint32_t index){cargoDelete(index);});}catch(const std::exception& e){note((std::string("CART unavailable: ")+e.what()+"\n").c_str());}}
 #endif
         if(!cartApi)return;
         // A copy this porter attached is the other player's, not his: it goes (made again at its owner).

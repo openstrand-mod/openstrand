@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
+#include <memory>
 #include <stdexcept>
 #ifdef _WIN32
 #include <windows.h>
@@ -55,6 +57,35 @@ Place place(const ds::CartPose& p,const std::array<double,3>& body){
     Place out;for(int k=0;k<3;++k)out.position[size_t(k)]=body[size_t(k)]+double(p.offset[size_t(k)])/1000.0;
     out.rotation=carryplace::unpackRotation(p.rotation&((uint64_t(1)<<48)-1));return out;
 }
+std::vector<Entry> table(const discovery::Sampler& s,uint64_t manager){
+    std::vector<Entry> out;int32_t count=0;uint64_t list=0;
+    if(!manager||!s.read(manager+CarrierTableCount,&count,4)||!s.read(manager+CarrierTable,&list,8)||!list||count<=0||count>int32_t(MaxCarriers))return out;
+    std::vector<uint8_t> raw(size_t(count)*CarrierEntry);
+    if(!s.read(list,raw.data(),raw.size()))return out;
+    const uint64_t first=manager+Records,end=first+RecordStride*MaxRecords;
+    for(int32_t i=0;i<count;++i){
+        Entry e;uint64_t record=0;std::memcpy(&e.id,&raw[size_t(i)*CarrierEntry],4);std::memcpy(&record,&raw[size_t(i)*CarrierEntry+CarrierEntryRecord],8);
+        if(!cartId(e.id))continue;
+#ifndef MUTANT_CARTS_ANY_RECORD
+        if(record>=first&&record<end&&(record-first)%RecordStride==0)
+#endif
+        {e.index=int32_t((record-first)/RecordStride);s.read(record+RecordHash,&e.hash,4);s.read(record+RecordPosition,e.position.data(),24);}
+        out.push_back(e);
+    }
+    return out;
+}
+uint32_t claim(const std::vector<Entry>& entries,const std::set<uint32_t>& before,const std::set<uint32_t>& claimed,const std::array<double,3>& at){
+    uint32_t best=0;double bestD=ClaimMetres;
+    for(auto& e:entries){
+        if(e.index<0||e.hash!=FloatingCarrier||before.count(e.id)||claimed.count(e.id))continue;
+        double d=std::hypot(e.position[0]-at[0],e.position[1]-at[1],e.position[2]-at[2]);
+#ifndef MUTANT_CARTS_CLAIM_ANYWHERE
+        if(!(d<=bestD))continue;
+#endif
+        best=e.id;bestD=d;
+    }
+    return best;
+}
 bool World::step(uint64_t p,uint64_t m,bool now){
     bool changed=false;
 #ifndef MUTANT_CARTS_WORLD_KEEPS
@@ -64,52 +95,81 @@ bool World::step(uint64_t p,uint64_t m,bool now){
 }
 void Display::show(const std::vector<Place>& wanted,Api& api,uint64_t now){
     // The extra ones go first, from the back.
-    while(carts_.size()>wanted.size()){api.remove(carts_.back().id);carts_.pop_back();}
+    while(carts_.size()>wanted.size()){api.remove(carts_.back().ticket);carts_.pop_back();}
     bool pending=false;
     for(size_t i=0;i<carts_.size();){
-#ifndef MUTANT_CARTS_PLACE_KEPT_OLD
-        if(api.move(carts_[i].id,wanted[i])){carts_[i].seen=true;carts_[i].moved=true;carts_[i].at=wanted[i];++i;continue;}
+        auto& c=carts_[i];
+        if(api.move(c.ticket,wanted[i])){
+#ifndef MUTANT_CARTS_TICKET_IS_ID
+            if(!c.cart)c.cart=api.cart?api.cart(c.ticket):c.ticket;
 #else
-        if(api.move(carts_[i].id,wanted[i])){if(!carts_[i].moved)carts_[i].at=wanted[i];carts_[i].seen=true;carts_[i].moved=true;++i;continue;}
+            c.cart=c.ticket;
 #endif
-        if(!carts_[i].seen&&now-carts_[i].asked<MakeWaitMs){pending=true;++i;continue;}
-        api.remove(carts_[i].id);carts_.erase(carts_.begin()+std::ptrdiff_t(i));   // gone, or never came: made again below
+#ifndef MUTANT_CARTS_PLACE_KEPT_OLD
+            c.seen=true;c.moved=true;c.at=wanted[i];++i;continue;
+#else
+            if(!c.moved)c.at=wanted[i];c.seen=true;c.moved=true;++i;continue;
+#endif
+        }
+        if(!c.seen&&now-c.asked<MakeWaitMs){pending=true;++i;continue;}
+        api.remove(c.ticket);carts_.erase(carts_.begin()+std::ptrdiff_t(i));   // gone, or never came: made again below
     }
 #ifndef MUTANT_CARTS_MANY
     if(pending)return;
 #endif
-    if(carts_.size()<wanted.size())if(auto id=api.make(wanted[carts_.size()]))carts_.push_back({id,now,false});
+    if(carts_.size()<wanted.size())if(auto t=api.make(wanted[carts_.size()])){Shown c;c.ticket=t;c.asked=now;carts_.push_back(c);}
 }
-void Display::clear(Api& api){for(auto& c:carts_)api.remove(c.id);carts_.clear();}
+void Display::clear(Api& api){for(auto& c:carts_)api.remove(c.ticket);carts_.clear();}
 void Display::forget(){
 #ifndef MUTANT_CARTS_FORGET_KEEPS
     carts_.clear();
 #endif
 }
-std::set<uint32_t> Display::ids() const {std::set<uint32_t> s;for(auto& c:carts_)s.insert(c.id);return s;}
+std::set<uint32_t> Display::ids() const {std::set<uint32_t> s;for(auto& c:carts_)if(c.cart)s.insert(c.cart);return s;}
 #ifdef _WIN32
 namespace {
 bool same(const discovery::Sampler& s,uint64_t at,std::initializer_list<uint8_t> want){
     std::vector<uint8_t> got(want.size());return s.read(at,got.data(),got.size())&&std::equal(got.begin(),got.end(),want.begin());}
 }
-Api nativeApi(discovery::Sampler& s){
-    const uint64_t create=s.base+0x2669710,send=s.base+0x235c990,removeActor=s.base+0x22fbd10;
-    if(!same(s,create,{0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x48})||!same(s,removeActor,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c}))
-        throw std::runtime_error("cart functions differ from the pinned image");
-    uint64_t teleport=s.base+0x3dd96b8,defaultId=0;
-    if(!s.read(s.base+0x4af1150,&defaultId,4))throw std::runtime_error("cart default id unreadable");
-    auto* sp=&s;
+Api nativeApi(discovery::Sampler& s,std::function<void(uint32_t,const Place&)> create,std::function<void(uint32_t)> erase){
+    const uint64_t send=s.base+0x235c990;
+    if(!create||!erase)throw std::runtime_error("cargo create/delete unavailable");
+    if(!same(s,send,{0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83}))throw std::runtime_error("cart teleport function differs from the pinned image");
+    const uint64_t teleport=s.base+0x3dd96b8,managerSlot=s.base+Manager;
+    // Tickets: one per cart asked for. A ticket removed before its cart came stays as `dropped` and its record is
+    // deleted when the cart comes (or forgotten after 15 s), so no cart is left behind in the world.
+    struct Ticket { uint32_t cart=0; int32_t index=-1; std::array<double,3> at{}; std::set<uint32_t> before; uint64_t asked=0; };
+    struct State { std::map<uint32_t,Ticket> live,dropped; uint32_t next=0; };
+    auto st=std::make_shared<State>();auto* sp=&s;
+    auto manager=[sp,managerSlot]{uint64_t m=0;sp->read(managerSlot,&m,8);return m;};
+    auto claimed=[st]{std::set<uint32_t> c;for(auto* m:{&st->live,&st->dropped})for(auto& t:*m)if(t.second.cart)c.insert(t.second.cart);return c;};
+    // A cart's record is deleted only while the carrier table still names that record for it (a cart the game already
+    // took away leaves its index to another record).
+    auto eraseCart=[sp,manager,erase](const Ticket& t){
+        if(!t.cart||t.index<0)return;
+        for(auto& e:table(*sp,manager()))if(e.id==t.cart&&e.index==t.index){erase(uint32_t(t.index));return;}};
+    auto resolve=[sp,manager,st,claimed](Ticket& t){
+        if(t.cart)return;auto all=table(*sp,manager());auto taken=claimed();
+        if(auto id=claim(all,t.before,taken,t.at))for(auto& e:all)if(e.id==id){t.cart=id;t.index=e.index;return;}};
+    auto sweep=[st,resolve,eraseCart]{
+        const uint64_t now=GetTickCount64();
+        for(auto it=st->dropped.begin();it!=st->dropped.end();){
+            resolve(it->second);
+            if(it->second.cart){eraseCart(it->second);it=st->dropped.erase(it);}
+            else if(now-it->second.asked>15000)it=st->dropped.erase(it);else ++it;}};
     Api api;
-    api.make=[create,defaultId](const Place& p)->uint32_t{
-        // Request: +0 position, +0x18 rotation, +0x40 variant (0xffff: default), +0x48 cargo record (none), +0x50 id
-        // (the image's default), +0x54/+0x55 bytes, +0x58 level-2 flag.
-        alignas(16) uint8_t request[0x70]{};std::memcpy(request,p.position.data(),24);std::memcpy(request+0x18,p.rotation.data(),36);
-        uint16_t variant=0xffff;std::memcpy(request+0x40,&variant,2);uint32_t id32=uint32_t(defaultId);std::memcpy(request+0x50,&id32,4);
-        uint32_t out=0;reinterpret_cast<uint32_t*(*)(uint32_t*,const uint8_t*)>(create)(&out,request);
-        return cartId(out)?out:0;};
-    api.move=[sp,send,teleport](uint32_t id,const Place& p)->bool{
+    api.make=[sp,manager,st,create,sweep](const Place& p)->uint32_t{
+        sweep();
+        Ticket t;t.at=p.position;t.asked=GetTickCount64();for(auto& e:table(*sp,manager()))t.before.insert(e.id);
+        create(FloatingCarrier,p);
+        uint32_t ticket=0x80000000u|(++st->next&0x1fffu);   // never a cart id (unit bits 0)
+        st->live[ticket]=t;return ticket;};
+    api.cart=[st,resolve](uint32_t ticket)->uint32_t{auto it=st->live.find(ticket);if(it==st->live.end())return 0;resolve(it->second);return it->second.cart;};
+    api.move=[sp,st,resolve,send,teleport](uint32_t ticket,const Place& p)->bool{
+        auto it=st->live.find(ticket);if(it==st->live.end())return false;
+        resolve(it->second);if(!it->second.cart)return false;
         for(auto& c:read(*sp,sp->base)){
-            if(c.id!=id)continue;
+            if(c.id!=it->second.cart)continue;
             // MEM_COMMIT check of the entity: a cart being torn down keeps its carrier for a moment.
             MEMORY_BASIC_INFORMATION mbi{};if(!VirtualQuery(reinterpret_cast<void*>(c.entity),&mbi,sizeof mbi)||mbi.State!=MEM_COMMIT)return false;
             alignas(16) uint8_t msg[0x60]{};std::memcpy(msg,&teleport,8);
@@ -117,9 +177,13 @@ Api nativeApi(discovery::Sampler& s){
             reinterpret_cast<void(*)(uint64_t,uint8_t*,uint32_t)>(send)(c.entity,msg,0);
             return true;}
         return false;};
-    api.remove=[sp,removeActor](uint32_t id){
-        uint64_t actors=0;if(!sp->read(sp->base+0x7bbb8c0,&actors,8)||!actors)return;
-        uint32_t key=id;reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(removeActor)(actors,&key);};
+    api.remove=[st,eraseCart,sweep](uint32_t key){
+        auto it=st->live.find(key);
+        if(it==st->live.end())for(auto j=st->live.begin();j!=st->live.end();++j)if(j->second.cart&&j->second.cart==key){it=j;break;}
+        if(it!=st->live.end()){
+            if(it->second.cart)eraseCart(it->second);else st->dropped[it->first]=it->second;
+            st->live.erase(it);}
+        sweep();};
     return api;
 }
 #endif

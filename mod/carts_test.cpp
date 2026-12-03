@@ -62,7 +62,34 @@ int main(){
         Api a;a.make=[&](const Place&){++made;return next++;};a.move=[&](uint32_t id,const Place&){return live.count(id)>0;};a.remove=[&](uint32_t){++removed;};
         Place one;d.show({one},a,0);live[700]=1;d.show({one},a,10);CHECK(d.ids()==std::set<uint32_t>{700});
         d.forget();CHECK(d.count()==0&&d.ids().empty()&&removed==0);   // forgotten, not removed
-        d.show({one},a,20);CHECK(made==2&&d.count()==1&&d.ids()==std::set<uint32_t>{701});}
+        d.show({one},a,20);CHECK(made==2&&d.count()==1&&d.ids().empty());   // asked for: named once it is there
+        live[701]=1;d.show({one},a,30);CHECK(d.ids()==std::set<uint32_t>{701});}
+    {   // The carrier table: carts of Floating Carrier records the game made; the one asked for is the new one nearest
+        // the place, within ClaimMetres, not there before and not another ask's.
+        const uint64_t tab=heap+0x200000;q(manager+CarrierTable,tab);d(manager+CarrierTableCount,5);
+        auto rec=[&](unsigned i){return manager+Records+RecordStride*i;};
+        auto entry=[&](int k,uint32_t id,uint64_t record){d(tab+CarrierEntry*uint64_t(k),id);q(tab+CarrierEntry*uint64_t(k)+CarrierEntryRecord,record);};
+        auto record=[&](unsigned i,uint32_t hash,std::array<double,3> at){d(rec(i)+RecordHash,hash);put(rec(i)+RecordPosition,at.data(),24);};
+        record(3,FloatingCarrier,{10,0,0});record(4,FloatingCarrier,{11,0,0});record(5,0x1234,{10,0,0});record(6,FloatingCarrier,{30,0,0});
+        entry(0,(9u<<13)|11,rec(3));entry(1,(9u<<13)|12,rec(4));entry(2,(9u<<13)|13,rec(5));entry(3,(9u<<13)|14,rec(6));
+        entry(4,(9u<<13)|15,rec(4)+8);   // not a record's start
+        auto e=table(s,manager);
+        CHECK(e.size()==5&&e[0].index==3&&e[1].index==4&&e[0].hash==FloatingCarrier&&e[4].index==-1&&std::fabs(e[0].position[0]-10)<1e-9);
+        CHECK(claim(e,{},{},{10,0,0})==((9u<<13)|11));                     // nearest
+        CHECK(claim(e,{(9u<<13)|11},{},{10,0,0})==((9u<<13)|12));          // there before
+        CHECK(claim(e,{},{(9u<<13)|11,(9u<<13)|12},{10,0,0})==0);          // both claimed; 13 is no carrier; 14 too far
+        CHECK(claim(e,{},{},{30,0,0})==((9u<<13)|14));
+        CHECK(claim(e,{},{},{50,0,0})==0);
+        q(manager+CarrierTable,0);d(manager+CarrierTableCount,0);CHECK(table(s,manager).empty());}
+    {   // Tickets: what make answers is not the cart's id; the Display names carts by the game's id once they exist.
+        Display d;std::map<uint32_t,uint32_t> made;Api a;
+        a.make=[&](const Place&){return 0x80000001u;};a.cart=[&](uint32_t t){return made.count(t)?made[t]:0u;};
+        a.move=[&](uint32_t t,const Place&){return made.count(t)>0;};std::vector<uint32_t> gone;a.remove=[&](uint32_t t){gone.push_back(t);};
+        Place one;one.position={1,2,3};
+        d.show({one},a,0);CHECK(d.count()==1&&d.ids().empty()&&!d.idAt(0));
+        made[0x80000001u]=(9u<<13)|7;d.show({one},a,10);
+        CHECK(d.ids()==std::set<uint32_t>{(9u<<13)|7}&&d.idAt(0)==((9u<<13)|7)&&d.placed((9u<<13)|7)&&!d.placed(0x80000001u));
+        d.clear(a);CHECK(gone==std::vector<uint32_t>{0x80000001u});}   // removed by its ticket
     {   // The world a display's ids belong to: a load (every tick of it, and the first tick of the world after), or
         // another porter/actor manager.
         World w;

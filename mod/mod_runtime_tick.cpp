@@ -873,19 +873,13 @@ namespace mod_runtime {
 #endif
                 }
                 else if(auto cart=mod::puppet::parseCargoCommand(text,mod::runStamp(),"cart");cart&&anchor.pose.available) {
-                    // Research: the game's floating-carrier creation (0x2669710(&id, request)): a 0x70-byte request that it
-                    // hands to the GameActor manager as actor type 9. Request: +0 position (3 f64), +0x18 rotation
-                    // (9 f32), +0x40 variant word (0xffff: default), +0x48 the carrier's cargo record (none here), +0x50
-                    // id (the image's default at 0x4af1150), +0x54/+0x55 bytes, +0x58 level-2 flag. "cart N": N m east.
-                    uint8_t got[8]{};static const uint8_t want[8]={0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x48};
-                    if(sampler->read(sampler->base+0x2669710,got,8)&&!std::memcmp(got,want,8)){
-                        alignas(16) uint8_t request[0x70]{};auto t=mod::puppet::transform(anchor.pose);t.position[0]+=double(*cart);
-                        std::memcpy(request,t.position.data(),24);std::memcpy(request+0x18,t.rotation.data(),36);
-                        uint16_t variant=0xffff;std::memcpy(request+0x40,&variant,2);
-                        uint32_t id=0;sampler->read(sampler->base+0x4af1150,&id,4);std::memcpy(request+0x50,&id,4);
-                        uint32_t out=0;reinterpret_cast<uint32_t*(*)(uint32_t*,const uint8_t*)>(sampler->base+0x2669710)(&out,request);
-                        std::ostringstream o;o<<"CART test: requested at "<<t.position[0]<<","<<t.position[1]<<","<<t.position[2]<<" id "<<out<<"\n";note(o.str().c_str());
-                    }else note("CART test: creation function differs\n");
+                    // "cart N": a Floating Carrier (Lv. 1) N m east, made as the game makes one: its cargo record set down
+                    // there (CreateBaggage), which the game deploys as a cart (carts.h). A cart made by the actor creator
+                    // alone had no carrier-table entry and its cargo menu crashed the game.
+                    if(!cargoCreate)note("CART test: cargo create unavailable\n");
+                    else{auto t=mod::puppet::transform(anchor.pose);t.position[0]+=double(*cart);t.position[2]+=.5;t.rotation={1,0,0,0,1,0,0,0,1};
+                        cargoCreate(mod::carts::FloatingCarrier,t);
+                        std::ostringstream o;o<<"CART test: carrier record set down at "<<t.position[0]<<","<<t.position[1]<<","<<t.position[2]<<"\n";note(o.str().c_str());}
                 }
                 else if(auto reason=mod::puppet::parseCargoCommand(text,mod::runStamp(),"catcherend");reason) {
                     // Research: the game's end-of-fight message to every active catcher (0x2a6cf20(manager, -1, &reason,
