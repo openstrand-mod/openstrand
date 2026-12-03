@@ -55,18 +55,54 @@ std::vector<Entry> table(const discovery::Sampler&,uint64_t manager);
 // `before` (the carts there when it was asked) nor `claimed` (made for another ask), within ClaimMetres of `at`,
 // nearest first. 0: none yet.
 uint32_t claim(const std::vector<Entry>&,const std::set<uint32_t>& before,const std::set<uint32_t>& claimed,const std::array<double,3>& at);
-// While the local game shows a menu (the cargo menu, a terminal...) or the pause, the carts drawn here stay exactly as
-// they are, neither made, moved nor removed: an open cargo menu keeps the records of the carts near the porter, and
-// one removed meanwhile crashed the game (live 2026-12-03 wulw7a: the other player's body hidden behind the menu, his
-// cart's record deleted, access violation read 0x3b at 0x2cdf80f). Plain gameplay deletes them safely (a crate on one
-// drops to the ground).
+// While the local game shows a menu (the cargo menu, a terminal...), the pause, or is still closing one (Subspace,
+// StaySubspace), and for Hold::SettleMs after, the carts drawn here stay exactly as they are, neither made, moved nor
+// removed: an open cargo menu keeps the records of the carts near the porter, and one removed meanwhile crashed the
+// game (live 2026-12-03 wulw7a: the other player's body hidden behind the menu, his cart's record deleted, access
+// violation read 0x3b at 0x2cdf80f; wulw7c: deleted while the menu closed, Subspace+StaySubspace, heap write fault).
+// Plain gameplay deletes them safely (a crate on one drops to the ground).
+constexpr uint64_t Subspace=ui::bit(8), StaySubspace=ui::bit(50);
 inline bool frozen(uint64_t flags){
 #ifndef MUTANT_CARTS_MENU_MOVES
-    return (flags&(ui::MenuMask|ui::PausedMask))!=0;
+    uint64_t mask=ui::MenuMask|ui::PausedMask;
 #else
-    return (flags&ui::PausedMask)!=0;
+    uint64_t mask=ui::PausedMask;
 #endif
+#ifndef MUTANT_CARTS_CLOSE_MOVES
+    mask|=Subspace|StaySubspace;
+#endif
+    return (flags&mask)!=0;
 }
+class Hold {
+public:
+    static constexpr uint64_t SettleMs=3000;
+    // true: leave the carts alone this tick (flags unknown count as frozen).
+    bool held(bool known,uint64_t flags,uint64_t now){
+        if(!known||frozen(flags)){last_=now;any_=true;return true;}
+#ifndef MUTANT_CARTS_NO_SETTLE
+        return any_&&now-last_<SettleMs;
+#else
+        return false;
+#endif
+    }
+private:
+    uint64_t last_=0;bool any_=false;
+};
+// A player whose body is not drawn here for a moment (hidden behind a menu, a cutscene, culled) keeps his carts as they
+// are; only after AbsentMs undrawn do they go. A drawn player who tows none has his removed at once.
+struct Absence {
+    static constexpr uint64_t AbsentMs=30000;
+    uint64_t since=0;bool away=false;
+    bool keep(bool drawn,uint64_t now){
+#ifndef MUTANT_CARTS_ABSENT_GOES
+        if(drawn){away=false;return false;}
+        if(!away){away=true;since=now;}
+        return now-since<AbsentMs;
+#else
+        (void)now;return false&&drawn;
+#endif
+    }
+};
 // The world a Display's actor ids belong to: the porter, the actor manager and whether a world is loaded (not a load
 // or a Game Over). step(): true while a load or a Game Over is up (or the porter/actor manager changed), so every
 // display forgets its ids (in the next world a reused id names another cart), never removes them there.

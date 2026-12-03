@@ -91,7 +91,12 @@ int main(){
         CHECK(d.ids()==std::set<uint32_t>{(9u<<13)|7}&&d.idAt(0)==((9u<<13)|7)&&d.placed((9u<<13)|7)&&!d.placed(0x80000001u));
         d.clear(a);CHECK(gone==std::vector<uint32_t>{0x80000001u});}   // removed by its ticket
     {   // Frozen while a menu (the cargo menu is BaggageSelect, bit 4; a terminal bit 0) or the pause is up.
-        using namespace mod::ui;CHECK(frozen(bit(4))&&frozen(bit(0))&&frozen(bit(2))&&!frozen(0)&&!frozen(bit(22)));}
+        using namespace mod::ui;CHECK(frozen(bit(4))&&frozen(bit(0))&&frozen(bit(2))&&!frozen(0)&&!frozen(bit(22)));
+        CHECK(frozen(bit(8))&&frozen(bit(50)));   // a menu still closing: Subspace, StaySubspace
+        Hold h;CHECK(!h.held(true,0,100));CHECK(h.held(false,0,200));CHECK(h.held(true,bit(4),1000));
+        CHECK(h.held(true,0,1000+Hold::SettleMs-1)&&!h.held(true,0,1000+Hold::SettleMs));
+        Absence a;CHECK(!a.keep(true,0)&&a.keep(false,10)&&a.keep(false,10+Absence::AbsentMs-1)&&!a.keep(false,10+Absence::AbsentMs));
+        CHECK(!a.keep(true,50000)&&a.keep(false,50001));}   // drawn again: a new absence
     {   // The world a display's ids belong to: a load (every tick of it, and the first tick of the world after), or
         // another porter/actor manager.
         World w;

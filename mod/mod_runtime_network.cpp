@@ -787,9 +787,11 @@ namespace mod_runtime {
             if(!cartTried){cartTried=true;try{if(!cargoCreate||!cargoDelete)throw std::runtime_error("cargo create/delete unavailable");cartApi=mod::carts::nativeApi(*sampler,[this](uint32_t hash,const mod::carts::Place& p){mod::puppet::Transform t;t.position=p.position;t.rotation=p.rotation;cargoCreate(hash,t);},[this](uint32_t index){cargoDelete(index);});}catch(const std::exception& e){note((std::string("CART unavailable: ")+e.what()+"\n").c_str());}}
 #endif
             // Not while a menu or the pause is up (carts.h frozen): the carts drawn here stay as they are.
-            const bool cartsHeld=cartApi&&[&]{const auto u=mod::ui::read(*sampler,sampler->base,cache.available);return !u.flagsKnown||mod::carts::frozen(u.flags|u.next);}();
-            if(cartApi&&!cartsHeld){std::vector<mod::carts::Place> places;
-                if(goal&&controlsShown&&partnerMode()&&cache.remote.visible)
+            const bool cartsHeld=cartApi&&[&]{const auto u=mod::ui::read(*sampler,sampler->base,cache.available);return cartsHold.held(u.flagsKnown,u.flags|u.next,now);}();
+            const bool partnerDrawn=goal&&controlsShown&&partnerMode()&&cache.remote.visible;
+            // The partner hidden for a moment (carts.h Absence): his carts stay as they are.
+            if(cartApi&&!cartsHeld&&!(partnerCartAbsent.keep(partnerDrawn,now)&&cartDisplay.count())){std::vector<mod::carts::Place> places;
+                if(partnerDrawn)
                     for(size_t i=0;i<controlsShown->animation.cartCount;++i)places.push_back(mod::carts::place(controlsShown->animation.carts[i],goal->position));
                 // A copy this porter attached is the partner's, not his: it goes, and a new one is made at the partner.
                 if(cartDisplay.count()){auto shown=cartDisplay.ids();
