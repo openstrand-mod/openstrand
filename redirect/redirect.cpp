@@ -14,6 +14,7 @@
 #include <knownfolders.h>
 #include <tlhelp32.h>
 #include <string>
+#include <exception>
 #include <vector>
 #include <cstring>
 #include "redirect.h"
@@ -1519,7 +1520,16 @@ BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
         }
         if(c.gameThread){game_frame.store(reinterpret_cast<GameTick>(real_gpa(mod_handle,"mod_game_thread_frame")),std::memory_order_release);game_tick.store(callback,std::memory_order_release);note(L"GAME_THREAD_ARMED",L"empty Peek; main thread, reviewed stack, depth 1; 20 Hz",dll);}
         mod_calls.open();mod_result=1;note(L"MOD_STARTED",c.gameThread?L"guarded game-thread dispatch":L"network only; no game-thread hook",dll);return TRUE;
-    } catch(...) {fatal("redirect: invalid mod config or mod bootstrap exception\n");}
+    } catch(const std::exception& e) {
+        // The parser's exact reason and the file it read must reach the log before the process ends (the fatal line below
+        // stays as the kit and the tests know it). what() is ASCII config text; widen it byte by byte.
+        const char* why=e.what();std::wstring reason;for(;why&&*why;++why)reason+=(wchar_t)(unsigned char)*why;
+        note(L"MOD_CONFIG_REFUSED",config,reason);
+        fatal("redirect: invalid mod config or mod bootstrap exception\n");
+    } catch(...) {
+        note(L"MOD_CONFIG_REFUSED",config,L"non-standard exception");
+        fatal("redirect: invalid mod config or mod bootstrap exception\n");
+    }
 }
 }
 int start_instance_mod() {

@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "cargo_snapshot.h"
+#include "recprobe.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -321,7 +322,7 @@ namespace mod_runtime {
             stage="online";stages.enter("online",mod::nowUs());
             if(gameContext)tickOnline(now);
             stage="received";stages.enter("received",mod::nowUs());
-            if(gameContext){tickReceived();tickLiveBuild(now);tickGroupSigns(now);tickGroupCargo(now);tickParked(now);}
+            if(gameContext){tickReceived();tickLiveBuild(now);tickGroupSigns(now);tickGroupCargo(now);tickCaseLedger(now);tickParked(now);}
             stage="ziplines";stages.enter("ziplines",mod::nowUs());
             if(gameContext)tickGroupZiplines(now);
             stage="offer";stages.enter("offer",mod::nowUs());
@@ -334,7 +335,7 @@ namespace mod_runtime {
             if(gameContext){tickServerInfo(now);tickTravel(now);}
             stage="map";stages.enter("map",mod::nowUs());
             if(gameContext){tickArea();tickPlayerMap(now);tickGroupMarkers(now);tickGroupRoster(now);tickHudMarkers(now);tickServerWorld(now);tickTow(now);tickReplayWatch(now);}
-            tickPlayerColours();
+            tickPlayerColours();tickServerFailures(now);
             stage="chat";stages.enter("chat",mod::nowUs());
             if(gameContext){tickChat(now);tickQuickChat(now);}
             stage="spectate";stages.enter("spectate",mod::nowUs());
@@ -390,6 +391,38 @@ namespace mod_runtime {
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"replaylog")){
                     replayLog=*v!=0;replayWatch=replayWatch||replayLog;
                     if(replayLog&&!mod::replayhooks::installed()){try{mod::replayhooks::install(*sampler);note("REPLAYLOG hooks on\n");}catch(const std::exception& e){note((std::string("REPLAYLOG unavailable: ")+e.what()+"\n").c_str());}}}
+                if(auto rp=mod::recprobe::parse(text,mod::runStamp())){
+                    // Lab: one cargo record read, or one field written and read back (recprobe.h; the case ledger's live
+                    // checks, research/cargo-identity-re.md). Only a record in use (+28 set) of the manager this build knows.
+                    uint64_t manager=0,vtable=0,item=0;uint8_t rec[mod::recprobe::RecordSize]{};
+                    auto readRec=[&]{return mod::cargo::readRecordField(*sampler,manager,rp->index,0,rec,sizeof rec);};
+                    if(!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable)
+                        note("CARGO rec: no cargo manager\n");
+                    else if(!readRec())note("CARGO rec: unreadable\n");
+                    else{
+                        std::memcpy(&item,rec+0x28,8);
+                        if(rp->move){
+                            // The game's own placing call keeps the record and its entity together (a written +38 snaps back).
+                            if(!item||rec[0x21]!=1||!cargoPlace)note("CARGO move: not a case lying in the world, or no place call\n");
+                            else{mod::puppet::Transform t;for(int k=0;k<3;++k)t.position[k]=rp->at[k];std::memcpy(t.rotation.data(),rec+0x50,36);
+                                cargoPlace(manager+0x20+uint64_t(mod::recprobe::RecordSize)*rp->index,t);note("CARGO move done\n");readRec();}}
+                        else if(rp->write&&!item)note("CARGO field: record not in use, nothing written\n");
+                        else if(rp->write){
+#ifdef _WIN32
+                            auto* field=reinterpret_cast<uint8_t*>(manager+0x20+uint64_t(mod::recprobe::RecordSize)*rp->index+rp->offset);
+                            switch(rp->type){
+                                case mod::recprobe::Type::U8:{uint8_t v=uint8_t(rp->value);std::memcpy(field,&v,1);break;}
+                                case mod::recprobe::Type::U32:{uint32_t v=uint32_t(rp->value);std::memcpy(field,&v,4);break;}
+                                case mod::recprobe::Type::U64:{std::memcpy(field,&rp->value,8);break;}
+                                case mod::recprobe::Type::F32:{std::memcpy(field,&rp->real,4);break;}}
+                            std::ostringstream o;o<<"CARGO field "<<rp->index<<" +0x"<<std::hex<<rp->offset<<std::dec<<" written\n";note(o.str().c_str());
+#else
+                            note("CARGO field: writes need the game\n");
+#endif
+                            readRec();}
+                        uint32_t amount=0;int64_t itemAmount=item&&sampler->read(item+0x48,&amount,4)?int64_t(amount):-1;
+                        note(mod::recprobe::dump(rec,rp->index,itemAmount).c_str());}
+                }
                 if(auto exit=mod::roomexit::parse(text,mod::runStamp()))requestRoomExit(gameContext,*exit);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"privateroom")){replayWatch=true;
                     // Live bd4 and bd7: the exit (game-flow event 0x303767f9 sent directly) was followed by a fault in an
@@ -1165,7 +1198,7 @@ namespace mod_runtime {
                     for(auto& r:records){
                         double d=anchor.pose.available?std::hypot(r.position[0]-anchor.pose.position[0],r.position[1]-anchor.pose.position[1]):0;
                         if(*list&&(!anchor.pose.available||d>*list))continue;
-                        o<<" | slot="<<r.slot<<" h=0x"<<r.holder<<" s=0x"<<r.state<<" item=0x"<<r.hash<<std::dec<<" at="<<std::setprecision(7)
+                        o<<" | i="<<std::dec<<r.index<<std::hex<<" slot="<<r.slot<<" h=0x"<<r.holder<<" s=0x"<<r.state<<" item=0x"<<r.hash<<std::dec<<" at="<<std::setprecision(7)
                          <<r.position[0]<<","<<r.position[1]<<","<<r.position[2]<<std::hex;
                     }
                     note((o.str()+"\n").c_str());

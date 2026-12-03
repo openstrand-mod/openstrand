@@ -286,7 +286,7 @@ namespace mod_runtime {
         auto it=spawnMade.fights.find(key);if(!sampler||it==spawnMade.fights.end())return std::nullopt;
         try{const auto snap=mod::bossstate::read(*sampler,anchorNow().entity);
             for(const auto& a:snap.actors)if((a.id&mod::bossstate::NoActor)==(it->second.fight.id&mod::spawners::NoActor)&&a.life&&a.life->full>0)return a.life->current/a.life->full*100.f;}
-        catch(const std::exception&){}
+        catch(const std::exception& e){noteLimited("bossstate-life",30000,std::string("BOSSSTATE life read failed: ")+e.what());}
         return std::nullopt;
 #endif
     }
@@ -410,7 +410,7 @@ namespace mod_runtime {
         if(!config.groupEnemyPositions)takeSteerNews(now);   // otherwise tickGroupEnemyPositions takes them
         std::optional<mod::bossstate::Snapshot> snap;
 #ifndef MOD_FAKE_NETWORK
-        try{snap=mod::bossstate::read(*sampler,anchorNow().entity);}catch(const std::exception&){}
+        try{snap=mod::bossstate::read(*sampler,anchorNow().entity);}catch(const std::exception& e){noteLimited("bossstate-read",30000,std::string("BOSSSTATE read failed (the actors are not seen this tick): ")+e.what());}
 #endif
         std::vector<ts::Member> mine;std::set<uint64_t> authKeys;std::vector<mod::authority::Sam> sams;bool samsRead=false;
         for(const auto& [key,g]:spawnReg.groups()){
@@ -1382,7 +1382,7 @@ namespace mod_runtime {
         tickSpawnReg(mod::nowMs());}
     void Runtime::paceSoldiers(const std::function<void(const std::string&)>& log){
         namespace hl=mod::humanload;
-        try{if(!muleAtApi){muleAtApi=mod::muleat::native(*sampler);muleAtApi->ground=groundFn();}}catch(const std::exception&){return;}
+        try{if(!muleAtApi){muleAtApi=mod::muleat::native(*sampler);muleAtApi->ground=groundFn();}}catch(const std::exception& e){noteLimited("muleat-native",60000,std::string("MULEAT soldier pacing unavailable: ")+e.what());return;}
         for(const auto& load:humanLoads){
             if(!load.active||!load.complete||!load.resource||hl::family(load.kind)!=hl::Family::Soldier)continue;
             std::vector<uint64_t> actors;for(const auto& o:warriorMade.owned)if(o.resource==load.resource)actors.push_back(o.actor);
@@ -1931,7 +1931,7 @@ namespace mod_runtime {
             if(g==gs.end()||g->second.state!=sr::State::Alive){why="group "+std::to_string(key)+" is not a live registry group";return std::nullopt;}
             std::optional<mod::bossstate::Snapshot> snap;
 #ifndef MOD_FAKE_NETWORK
-            try{snap=mod::bossstate::read(*sampler,anchorNow().entity);}catch(const std::exception&){}
+            try{snap=mod::bossstate::read(*sampler,anchorNow().entity);}catch(const std::exception& e){noteLimited("bossstate-read",30000,std::string("BOSSSTATE read failed (the actors are not seen this tick): ")+e.what());}
 #endif
             const auto places=memberPlaces(key,g->second,snap);
             if(w.member>=places.size()||!places[w.member].first){why="group "+std::to_string(key)+" "+g->second.p.kind+" has no member "+std::to_string(w.member)+" with an actor ("+std::to_string(places.size())+" listed)";return std::nullopt;}
@@ -2158,7 +2158,7 @@ namespace mod_runtime {
         if(sampler){const auto a=anchorNow();
             if(a.entity&&a.pose.available)l.porter=mod::puppet::transform(a.pose).position;
             if(a.entity)sampler->read(a.entity+mod::multitarget::EntityAiObject,&l.porterObject,8);
-            try{l.snap=mod::bossstate::read(*sampler,a.entity);}catch(const std::exception&){}}
+            try{l.snap=mod::bossstate::read(*sampler,a.entity);}catch(const std::exception& e){noteLimited("bossstate-read",30000,std::string("BOSSSTATE read failed (the actors are not seen this tick): ")+e.what());}}
 #endif
         return l;}
     bool Runtime::mstateAllowed(const char* what){
@@ -2378,7 +2378,7 @@ namespace mod_runtime {
         if(spawnMade.fight){bool driver=false;for(size_t i=0;i<arenaTraps.size();++i)driver=driver||(arenaTraps[i].fightMine()&&!arenaKey[i]);
             made.push_back({spawnMade.fight->id&sp::NoActor,driver});}
         std::vector<bt::SeenRecord> records;
-        try{for(const auto& f:mod::multiboss::read(*sampler).fights)records.push_back({f.id,f.type,f.active,f.entity});}catch(const std::exception&){return;}
+        try{for(const auto& f:mod::multiboss::read(*sampler).fights)records.push_back({f.id,f.type,f.active,f.entity});}catch(const std::exception& e){noteLimited("multiboss-read",30000,std::string("BOSS fight list unreadable: ")+e.what());return;}
         const auto ids=bt::labTitansToEnd(made,records);
         if(ids.empty())return;
         labOver.tried(now);

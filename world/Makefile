@@ -55,7 +55,8 @@ MONO := ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed2551
 KEYS := identity.cpp identity.h signatures.cpp signatures.h $(MONO) ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h
 build/identity-test: identity_test.cpp $(KEYS) | build
 	$(CXX) $(FLAGS) identity_test.cpp identity.cpp signatures.cpp $(MONO) -o $@
-API := travel.cpp link_events.cpp link_events.h dashboard.cpp dashboard.h dashboard_editor.h api.cpp api.h voidouts.h pins.h handover.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
+API := cases.h travel.cpp link_events.cpp link_events.h dashboard.cpp dashboard.h dashboard_editor.h api.cpp api.h voidouts.h pins.h handover.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test: cases.h
 STORYSAVE_SRC = storysave_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
 build/storysave-test: $(STORYSAVE_SRC) storysave.h storysave_format.h front.h world.h | build
 	$(CXX) $(FLAGS) $(STORYSAVE_SRC) -o $@
@@ -114,6 +115,13 @@ build/notices-test: notices_test.cpp front.cpp front.h $(API) $(LINK) world.cpp 
 # Cargo handed from one player to another (README "Cargo handed over"): the server decides each step.
 build/handover-test: handover_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) handover_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+CASES_SRC := cases_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/cases-test: $(CASES_SRC) cases.h front.h $(API) $(LINK) world.h json.h | build
+	$(CXX) $(FLAGS) $(CASES_SRC) -o $@
+cases-test: build/cases-test
+	./build/cases-test
+	python3 -B test_mutants.py cases_test.cpp
+.PHONY: cases-test
 # Footpaths walked together (README "Footpaths walked together"): the game's roads stored, chosen, faded and served.
 build/footpaths-test: footpaths_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) footpaths_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
@@ -237,6 +245,7 @@ $(eval $(call wtest,serverworld-test,build/serverworld-test,./build/serverworld-
 $(eval $(call wtest,notices-test,build/notices-test,./build/notices-test))
 $(eval $(call wtest,built-test,build/built-test,./build/built-test))
 $(eval $(call wtest,handover-test,build/handover-test,./build/handover-test))
+$(eval $(call wtest,cases-test,build/cases-test,$(MAKE) cases-test))
 $(eval $(call wtest,signs-test,build/signs-test,./build/signs-test))
 $(eval $(call wtest,structure-social-test,build/structure-social-test,./build/structure-social-test))
 $(eval $(call wtest,vehicles-test,build/vehicles-test,./build/vehicles-test))

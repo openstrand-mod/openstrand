@@ -80,6 +80,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `map` | `on`, `off` | `on` | `off` | `off` |
 | `world` | `save`, `server` | `save` | `save` | `server` |
 | `cargo` | `on`, `off` | `on` | `off` | `on` |
+| `case_absent_seconds` | seconds, 0 to 2592000 (30 days), 0 = forever | `600` | `600` | `600` |
 | `enemies` | `on`, `off` | `on` | `off` | `on` |
 | `lockers` | `on`, `off` | `on` | `off` | `on` |
 | `free_build` | `off`, `on` | `off` | `off` | `off` |
@@ -143,6 +144,9 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`cargo`**: shares cargo set down (`group_cargo`), vehicles left for others (`parked_vehicles`), orders taken
   together (`group_orders`), hand-overs and vehicle loads (`group_handover`, `group_load`), lost cargo and wasted
   cargo.
+- **`case_absent_seconds`** (default `600`): seconds without a porter's relay presence or ledger hello before his
+  ledger cases return to ground at his last known place. `0` keeps them carried forever. Applies to
+  [`/coop/cases`](../reference/server-api.md#case-ledger-coopcases).
 - **`enemies`**: shares MULE downs, camp alarms, BT gazers, rain, boss replays, voidout craters and MULE positions.
 - **`lockers`**: shares facility and postbox shared-locker deposits through the game's mission calls.
 - **`free_build`**: instructs joining launchers to disable the game's structure-placement restrictions.

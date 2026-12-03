@@ -13,13 +13,22 @@ int main(){
         // the quick-scan mark reaches past the highest record in use.
         const uint64_t base=0x10000000,vt=0x77,manager=base+0x100;std::vector<unsigned char> mem(0x100+0x20+0x240*size_t(MaxRecords)+0x1000);
         auto put=[&](uint64_t a,uint64_t v){std::memcpy(mem.data()+(a-base),&v,8);};
-        mod::discovery::Sampler sm{[&](uint64_t a,void* o,size_t n){if(a<base||a-base+n>mem.size())return false;std::memcpy(o,mem.data()+(a-base),n);return true;},base};
+        bool failChunks=false;
+        mod::discovery::Sampler sm{[&](uint64_t a,void* o,size_t n){if((failChunks&&n>0x240)||a<base||a-base+n>mem.size())return false;std::memcpy(o,mem.data()+(a-base),n);return true;},base};
         put(manager,vt);for(unsigned i:{10u,600u,7000u}){uint64_t r=manager+0x20+0x240ull*i;put(r+0x28,0x1234);put(r+0xc8,1000+i);}
         put(manager+0x20+0x240ull*10+0xa0,101);
+        float amount=137.5f;std::memcpy(mem.data()+(manager-base)+0x20+0x240ull*10+0x100,&amount,4);
+        const uint64_t shared=manager+0x20+0x240ull*10;put(shared+0x20,uint32_t(InWorld)<<8|SharedKind);
+        const float life[2]={0.75f,0.375f};std::memcpy(mem.data()+(shared-base)+0x30,life,8);
         auto quick=readRecords(sm,manager,vt);CHECK(quick.size()==1&&quick[0].index==10);CHECK(quick[0].point==101);
+        CHECK(quick[0].amount==137.5f);
+        CHECK(kind(quick[0])==SharedKind&&quick[0].mission==0&&quick[0].life[0]==0.75f&&quick[0].life[1]==0.375f);
         auto full=readRecords(sm,manager,vt,MaxRecords);CHECK(full.size()==3&&full[1].index==600&&full[2].index==7000&&full[2].hash==8000);
         CHECK(scanLimit(full)==7065&&scanLimit(quick)==FirstRecords&&scanLimit({})==FirstRecords);
         CHECK(readRecords(sm,manager,0x78,MaxRecords).empty());   // wrong manager vtable: nothing
+        failChunks=true;std::vector<unsigned> unreadable;
+        auto recovered=readRecords(sm,manager,vt,FirstRecords,&unreadable);
+        CHECK(recovered.size()==1&&recovered[0].amount==137.5f&&unreadable.empty()); // research recovery reads it too
     }
     std::array<double,3> porter{0,0,100},moved{2,0,100};
     // Existing cargo is learnt, never announced.
@@ -191,13 +200,14 @@ int main(){
         auto put=[&](uint64_t a,uint64_t v,size_t n=8){std::memcpy(mem.data()+(a-base),&v,n);};
         mod::discovery::Sampler sm{[&](uint64_t a,void* o,size_t n){if(a<base||a-base+n>mem.size())return false;std::memcpy(o,mem.data()+(a-base),n);return true;},base};
         put(manager,vt);put(items+0x34,0xabc,4);
+        put(manager+0x20+0x240*3+0x80,3,1);put(manager+0x20+0x240*3+0x84,131083,4);
         auto lay=[&](unsigned i,uint8_t unit,uint8_t where,double x){uint64_t r=manager+0x20+0x240ull*i;put(r+0x18,0x372d7ull|uint64_t(unit)<<48);put(r+0x28,items);
             put(r+0x20,uint32_t(where)<<8|1,4);put(r+0xc8,77,4);put(r+0xb0,0x372d7);put(r+0xdc,unit,1);put(r+0x104,2,1);put(r+0x204,0x280000,4);put(r+0x208,0x1002,4);
             float life[2]={900,450};std::memcpy(mem.data()+(r+0x30-base),life,8);double pos[3]={x,0,100};std::memcpy(mem.data()+(r+0x38-base),pos,24);};
         lay(3,0,OnPorter,0.2);lay(4,1,OnPorter,0.4);
         Sync s;s.shareMissions({0x372d7});s.observe(readRecords(sm,manager,vt),porter,0);s.observe(readRecords(sm,manager,vt),porter,500);
         lay(3,0,InWorld,0.8);lay(4,1,InWorld,1.6);
-        auto rs=readRecords(sm,manager,vt);CHECK(rs.size()==2&&rs[1].slot==(0x372d7ull|1ull<<48)&&rs[1].item==0xabc&&rs[1].type==2&&rs[1].flags==0x280000&&rs[1].flags2==0x1002&&rs[1].life[1]==450);
+        auto rs=readRecords(sm,manager,vt);CHECK(rs.size()==2&&rs[0].carrier==3&&rs[0].carrierId==131083&&rs[1].slot==(0x372d7ull|1ull<<48)&&rs[1].item==0xabc&&rs[1].type==2&&rs[1].flags==0x280000&&rs[1].flags2==0x1002&&rs[1].life[1]==450);
         CHECK(s.observe(rs,porter,600).empty());
         auto a=s.observe(rs,porter,1700);
         CHECK(a.size()==2&&a[0].unit==0&&a[1].unit==1&&a[0].mission==0x372d7&&a[1].item==0xabc&&a[1].hash==77&&a[1].type==2&&a[1].flags==0x280000&&a[1].life[0]==900&&a[0].id!=a[1].id);

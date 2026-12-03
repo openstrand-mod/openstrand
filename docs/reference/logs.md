@@ -1,0 +1,66 @@
+# Mod log lines for diagnosis
+
+Reference for contributors and testers who read a run's logs to find out what went wrong. It lists the lines the mod and the
+proxy write for failures and for decisions that would otherwise be silent. Where the logs are and how they are chained:
+[Player diagnostics and logs](proxy.md#player-diagnostics-and-logs). The audit log (`redirect-data\redirect-<pid>-<start>.log`)
+holds the proxy's records; the mod log holds the lines below that start with a feature word.
+
+- [Start-up](#start-up)
+- [Map area](#map-area)
+- [Story orders](#story-orders)
+- [Case ledger](#case-ledger)
+- [Server requests](#server-requests)
+- [Failures that repeat](#failures-that-repeat)
+
+## Start-up
+
+| Line | Meaning |
+|---|---|
+| `MOD_CONFIG_REFUSED<TAB>path<TAB>reason` (audit log) | The mod config at `path` was refused, or the bootstrap threw; `reason` is the exception's text. The game stops with `redirect: invalid mod config or mod bootstrap exception`. |
+| `MOD_INIT_FAILED`, `MOD_FAILED` (audit log) | The mod library did not load or start; with `required` the game stops. |
+
+## Map area
+
+| Line | Meaning |
+|---|---|
+| `MAP area N` | The game's map area became N (once per change). |
+| `MAP area unknown: the game reports area 0 here ...` | Once, when the porter is in the world and the area reads 0 (Episode 1 always does). |
+
+## Story orders
+
+| Line | Meaning |
+|---|---|
+| `STORYCASES order M no longer under way: <why>` | The order left the orders the mod shares: `completed`, `given up or failed (state S result R)`, `a load`, `it is gone from the order list`, or `no longer shared` (fewer than two cases, several goal points, or sharing off). |
+| `STORYCASES orders no longer under way: a load (the porter changed); orders ...` | The porter's entity changed (a load): the orders under way are dropped from the mod's view. |
+| `STORYCASES save account not found yet ...`, `STORYCASES order goal points unreadable ...`, `STORYCASES server policy read failed: status S ...` | Why story case sharing is waiting. At most one line a minute for each. |
+
+## Case ledger
+
+Lines start with `CASES`. The core's own decisions are logged once, not per tick.
+
+| Line | Meaning |
+|---|---|
+| `hello applied: N carried items asked, keep K, remove R, adopt A` | The server's answer to the hello, as counts. A hello the server did not accept says so. |
+| `a load was detected (N records ...): mappings dropped, hello follows` | The game loaded; the core asks the ledger again. |
+| `unit <id> delivered because its order M completed here ...` | A carried unit was delivered because its order completed in this game. |
+| `unit <id> arrived copy not made: <reason>` | Once per unit and reason (no destination known, the porter is N m away from the destination, cooldown). Not said when the order is not under way here. |
+| `<id> <action> N times in S s` | `life written`, `moved`, `veto set` or `deleted` for the same case five times in 60 s (said at the fifth, and the window's total if it ran on). Two sides disagree about the case. |
+
+## Server requests
+
+| Line | Meaning |
+|---|---|
+| `SERVER <METHOD> <path> -> status S (N times): <body>` or `-> no answer (N times)` | Every answer from the strand server that was not 2xx, whoever sent it. The path has no query and no token. At most one line a minute for each method, path and status. |
+
+## Failures that repeat
+
+A failure that is caught and tried again on the next tick writes one line a minute at most:
+
+| Line | Meaning |
+|---|---|
+| `BOSSSTATE read failed ...`, `BOSSSTATE life read failed ...` | The boss actor table could not be read. |
+| `BOSS fight list unreadable ...` | The fight list could not be read. |
+| `MULEAT soldier pacing unavailable ...`, `SPAWN far-world call unavailable ...`, `RIDE teleport call unavailable ...`, `ENEMY camp alert call unavailable ...` | A native call was not found; the feature runs without it. |
+
+Not logged on purpose: a story-finish file that does not exist yet, the game thread's "busy, asked again next tick" return, and
+calls that run once and already say why they failed.

@@ -1,0 +1,710 @@
+// The case ledger's mod-side core (caseledger.h), without a game. See docs/design/case-ledger.md.
+#include "caseledger.h"
+#include "orderload.h"
+#include "../world/json.h"
+#include <algorithm>
+#include <cmath>
+#include <set>
+#include <stdexcept>
+namespace mod::caseledger {
+using cargo::InWorld; using cargo::OnPorter;
+namespace {
+double dist(const std::array<double,3>& a,const std::array<double,3>& b){return std::hypot(std::hypot(a[0]-b[0],a[1]-b[1]),a[2]-b[2]);}
+bool finite(const std::array<double,3>& a){return std::isfinite(a[0])&&std::isfinite(a[1])&&std::isfinite(a[2]);}
+// H7a: location 2 means on a carrier, including hands, beds and storage. Unknown/menu carriers retain
+// the staged-pickup path; unsupported known carriers never become a porter case.
+constexpr uint8_t OnVehicle=20,OnCart=21,OnShelf=22,InRoom=23;
+bool stored(uint8_t where){return where>=OnVehicle&&where<=InRoom;}
+bool stored(const std::string& where){return where=="vehicle"||where=="cart"||where=="shelf";}
+uint8_t placeOf(const cargo::Record& r){
+    const auto loc=cargo::location(r);
+#ifndef MUTANT_CASELEDGER_LOCKER_UNREPORTED
+    if(loc==9)return OnShelf;   // set aside for a delivery point / post box (H7a)
+#endif
+    if(loc!=OnPorter)return loc;
+    switch(r.carrier){
+#ifndef MUTANT_CASELEDGER_TRUCK_PORTER
+        case 3:case 4:return OnVehicle;
+#else
+        case 3:case 4:return OnPorter;
+#endif
+        case 2:return OnCart;
+#ifndef MUTANT_CASELEDGER_LOCKER_UNREPORTED
+        case 14:return OnShelf;case 17:return InRoom;
+#endif
+        case 0:case cargo::CarrierPlayer:case cargo::CarrierGround:return OnPorter;
+        default:return 0;}
+}
+const char* placeName(uint8_t where){
+    switch(where){case OnPorter:return "porter";case OnVehicle:return "vehicle";case OnCart:return "cart";
+        case OnShelf:case InRoom:return "shelf";default:return "";}
+}
+std::string storageOf(const cargo::Record& r){
+    const auto where=placeOf(r);
+    if(where==OnVehicle||where==OnCart)return std::to_string(r.carrierId);
+    if(where==InRoom)return "private-room";
+    if(where==OnShelf)return "locker";   // facility construction id is not established by the record alone
+    return {};
+}
+bool readCase(const json::Value& v,Case& c){
+    if(!v.isObject())return false;
+    c.id=v.get("id").string();c.where=v.get("where").string();
+    if(c.id.empty()||c.id.size()>64||c.where.empty())return false;
+    c.holder=v.get("holder").string();c.holderName=v.get("holder_name").string();c.carrier=v.get("carrier").string();c.owner=v.get("owner").string();c.lease=v.get("lease").string();
+    c.hash=uint32_t(uint64_t(v.get("hash").integer()));c.item=uint32_t(uint64_t(v.get("item").integer()));
+    auto& life=v.get("life").items();if(life.size()>=2){c.life[0]=float(life[0].real());c.life[1]=float(life[1].real());}
+    if(v.has("amount")){
+        const auto& amount=v.get("amount");double n=amount.real();
+        if((!amount.isInt()&&amount.kind()!=json::Value::Real)||!std::isfinite(n)||n<0||n>1e6)return false;
+        c.amount=float(n);}
+    c.at={v.get("x").real(),v.get("y").real(),v.get("z").real()};if(!finite(c.at))return false;
+    c.yaw=v.get("yaw").real();c.area=v.get("area").integer();c.mission=uint64_t(v.get("mission").integer());
+    c.until=v.get("until").integer();c.changed=v.get("changed").integer();
+    c.unit=int(v.get("unit").integer(-1));c.flags=uint8_t(v.get("flags").integer());c.type=uint8_t(v.get("type").integer());
+    c.by=v.get("by").string();c.delivered=v.get("delivered").integer();
+    if(c.unit<-1||c.unit>63)return false;
+    return true;
+}
+json::Value lifeArray(const float* l){json::Value a=json::Value::array();a.push(double(l[0]));a.push(double(l[1]));return a;}
+}
+Feed parseFeed(const std::string& text){
+    Feed f;
+    try{
+        auto d=json::parse(text);
+        // The server's version is a number (world/cases.h); a text version is taken as it is.
+        const auto& v=d.get("version");
+        if(d.get("format").integer()!=1||!(v.isString()||v.isInt()))return f;
+        f.version=v.isString()?v.string():std::to_string(v.integer());f.full=d.get("full").boolean();f.on=d.get("on").boolean(true);f.more=d.get("more").boolean();f.me=d.get("me").string();
+        f.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(3000),500,60000));
+        for(auto& v:d.get("cases").items()){Case c;if(readCase(v,c))f.cases.push_back(std::move(c));}
+        for(auto& v:d.get("removed").items())if(v.isString()&&!v.string().empty()&&v.string().size()<=64)f.removed.push_back(v.string());
+        f.read=true;
+    }catch(const std::exception&){f=Feed{};}
+    return f;
+}
+Reply parseReply(int status,const std::string& text){
+    Reply r;r.status=status;
+    if(status!=200&&status!=409)return r;
+    try{
+        auto d=json::parse(text);
+        if(d.get("format").integer()!=1)return r;
+        r.code=d.get("code").string();
+        r.hasCase=readCase(d.get("case"),r.c);r.existing=d.get("existing").boolean();
+        r.ok=status==200&&r.hasCase;
+    }catch(const std::exception&){r=Reply{};r.status=status;}
+    return r;
+}
+HelloReply parseHello(int status,const std::string& text){
+    HelloReply h;
+    if(status!=200)return h;
+    try{
+        auto d=json::parse(text);
+        if(d.get("format").integer()!=1)return h;
+        for(auto& v:d.get("answers").items()){
+            HelloAnswer a;a.index=int(v.get("i").integer(-1));a.action=v.get("do").string();a.hasCase=readCase(v.get("case"),a.c);
+            if(a.index>=0&&(a.action=="keep"||a.action=="remove"||a.action=="adopt"))h.answers.push_back(std::move(a));}
+        h.ok=true;
+    }catch(const std::exception&){h=HelloReply{};}
+    return h;
+}
+const char* opName(Op o){
+    switch(o){case Op::Hello:return "hello";case Op::Make:return "make";case Op::Reserve:return "reserve";case Op::Release:return "release";
+              case Op::Take:return "take";case Op::Put:return "put";case Op::Give:return "give";case Op::Deliver:return "deliver";
+              case Op::Lose:return "lose";case Op::Gone:return "gone";case Op::Life:return "life";}
+    return "";
+}
+std::string body(const Request& q){
+    json::Value v=json::Value::object();
+    v.set("op",opName(q.op));
+    if(q.op==Op::Hello){
+        json::Value held=json::Value::array();
+        for(auto& h:q.held){json::Value o=json::Value::object();if(!h.tag.empty())o.set("tag",h.tag);o.set("hash",int64_t(h.hash));o.set("life",lifeArray(h.life));if(h.where!="porter")o.set("where",h.where);if(!h.carrier.empty())o.set("carrier",h.carrier);held.push(o);}
+        v.set("held",held);return v.dump();}
+    if(q.op==Op::Life){
+        json::Value cs=json::Value::array();
+        for(auto& l:q.lives){json::Value o=json::Value::object();o.set("id",l.id);o.set("life",lifeArray(l.life));o.set("amount",double(l.amount));cs.push(o);}
+        v.set("cases",cs);return v.dump();}
+    if(!q.id.empty())v.set("id",q.id);
+    if(!q.fromWhere.empty()){json::Value f=json::Value::object();f.set("where",q.fromWhere);f.set("holder",q.fromHolder);v.set("from",f);}
+    auto place=[&]{v.set("x",q.at[0]);v.set("y",q.at[1]);v.set("z",q.at[2]);v.set("area",q.area);};
+    switch(q.op){
+    case Op::Make:   // the server wants both hash and item, item 0 when none
+        if(q.unit<0)v.set("ref",q.ref);   // a story unit is made by its id (idempotent), not by a number of the caller
+        v.set("hash",int64_t(q.hash));v.set("item",int64_t(q.item));v.set("life",lifeArray(q.life));
+#ifndef MUTANT_CASELEDGER_AMOUNT_DROPPED
+        v.set("amount",double(q.amount));
+#endif
+        v.set("where",q.where);place();v.set("yaw",q.yaw);if(q.mission)v.set("mission",q.mission);
+        if(q.unit>=0){v.set("unit",int64_t(q.unit));v.set("flags",int64_t(q.flags));v.set("type",int64_t(q.type));}
+        break;
+    case Op::Put:
+        v.set("where",q.where);place();v.set("yaw",q.yaw);if(!q.carrier.empty())v.set("carrier",q.carrier);break;
+    case Op::Lose:place();if(q.mission)v.set("mission",q.mission);break;
+    case Op::Give:if(!q.to.empty())v.set("to",q.to);if(!q.toRelay.empty())v.set("to_relay",q.toRelay);v.set("dest",q.dest.empty()?std::string("porter"):q.dest);break;
+    default:break;}
+    return v.dump();
+}
+
+// ---- Core ----------------------------------------------------------------------------------------------------------
+// What a porter is told when the group already has a case: the holder's name as the server gives it, never his account id.
+static std::string who(const Case& c){return (c.holderName.empty()?std::string("Another player"):c.holderName)+" already has it";}
+bool Core::leaseOther(const Entry& e) const {return !e.c.lease.empty()&&e.c.lease!=me_&&now_-e.leaseSeen<cfg_.leaseTrustMs;}
+Request Core::base(Op op,const Entry& e) const {Request q;q.op=op;q.id=e.c.id;q.fromWhere=e.c.where;q.fromHolder=e.c.holder;return q;}
+uint64_t Core::send(Request q,Pending p){
+    q.tag=nextTag_++;p.op=q.op;if(p.id.empty())p.id=q.id;
+    pending_[q.tag]=std::move(p);out_.requests.push_back(std::move(q));return out_.requests.back().tag;
+}
+std::string Core::caseOf(uint64_t slot) const {auto l=locals_.find(slot);return l==locals_.end()||l->second.dead?std::string():l->second.id;}
+std::optional<Case> Core::find(const std::string& id) const {auto e=cases_.find(id);if(e==cases_.end())return std::nullopt;return e->second.c;}
+bool Core::mirror(uint64_t slot) const {auto l=locals_.find(slot);return l!=locals_.end()&&l->second.mirror;}
+size_t Core::mapped() const {size_t n=0;for(auto& l:locals_)if(!l.second.id.empty()&&!l.second.dead)++n;return n;}
+void Core::delivered(uint64_t slot){auto l=locals_.find(slot);if(l!=locals_.end())l->second.delivered=true;}
+void Core::lost(uint64_t slot){auto l=locals_.find(slot);if(l!=locals_.end())l->second.lost=true;}
+std::string Core::unitId(uint64_t mission,int unit){return "u"+std::to_string(mission)+"."+std::to_string(unit);}
+bool Core::rowDelivered(uint64_t mission,int unit) const {auto m=missions_.find(mission);return m!=missions_.end()&&unit>=0&&m->second.delivered.count(uint8_t(unit))!=0;}
+
+void Core::applyCase(const Case& c){
+    auto& e=cases_[c.id];
+    if(e.c.id.empty())e.leaseSeen=now_;
+    else{
+        if(c.changed&&e.c.changed&&c.changed<e.c.changed)return;   // an older answer than what is known
+        if(c.lease!=e.c.lease||c.until!=e.c.until)e.leaseSeen=now_;}
+    e.c=c;
+}
+void Core::unmap(Local& l){
+    if(l.id.empty())return;
+    auto e=cases_.find(l.id);if(e!=cases_.end())e->second.slot=0;
+    l.id.clear();l.mirror=false;
+}
+void Core::map(uint64_t slot,Local& l,const std::string& id,bool mirror){
+    for(auto& [s,o]:locals_)if(s!=slot&&o.id==id){o.id.clear();o.mirror=false;}   // one record per case
+    if(!l.id.empty()&&l.id!=id){auto old=cases_.find(l.id);if(old!=cases_.end()&&old->second.slot==slot)old->second.slot=0;}
+    l.id=id;l.mirror=mirror;l.announced=true;
+    cases_[id].slot=slot;
+}
+void Core::deleteLocal(uint64_t slot,Local& l){
+    unmap(l);l.dead=true;l.deadAt=now_;l.vetoed=false;
+    Action a;a.kind=Action::Delete;a.index=l.index;a.slot=slot;a.hash=l.hash;out_.actions.push_back(a);
+}
+
+void Core::feed(int status,const std::string& text,uint64_t now){if(status==200)feed(parseFeed(text),now);}
+void Core::feed(const Feed& f,uint64_t now){
+    now_=now;if(!f.read)return;
+    on_=f.on;if(!f.on)return;
+    auto drop=[&](const std::string& id){
+        auto e=cases_.find(id);if(e==cases_.end()||e->second.opTag)return;
+        if((e->second.c.where=="porter"||stored(e->second.c.where))&&e->second.c.holder==me_)return;   // what he carries never leaves the feed
+        if(e->second.slot){auto l=locals_.find(e->second.slot);if(l!=locals_.end()&&!l->second.dead)deleteLocal(l->first,l->second);}
+        cases_.erase(e);};
+    for(auto& c:f.cases)applyCase(c);
+    for(auto& id:f.removed)drop(id);
+    if(f.full){
+        std::set<std::string> listed;for(auto& c:f.cases)listed.insert(c.id);
+        std::vector<std::string> gone;for(auto& [id,e]:cases_)if(!listed.count(id))gone.push_back(id);
+        for(auto& id:gone)drop(id);}
+}
+
+bool Core::claimExpect(uint64_t slot,Local& l,const cargo::Record& r){
+#ifdef MUTANT_CASELEDGER_ECHO
+    (void)slot;(void)l;(void)r;return false;   // the record made for the ledger is not recognised: it is reported back as new
+#else
+    int best=-1;double bd=1e18;
+    for(size_t i=0;i<expects_.size();++i){
+        auto& x=expects_[i];if(x.hash!=r.hash||now_-x.issued>cfg_.expectForMs)continue;
+        uint8_t loc=placeOf(r);
+        if(x.carried){if(loc!=OnPorter)continue;if(bd>1e17){best=int(i);bd=0;}continue;}
+        if(loc!=InWorld)continue;
+        double d=dist(x.at,r.position);if(d<=cfg_.moveRange&&d<bd){bd=d;best=int(i);}}
+    if(best<0)return false;
+    const auto expected=expects_[size_t(best)];expects_.erase(expects_.begin()+best);
+    map(slot,l,expected.id,true);
+    if(expected.amount>0){
+        Action a;a.kind=Action::SetAmount;a.id=expected.id;a.index=l.index;a.slot=slot;a.amount=expected.amount;
+        out_.actions.push_back(a);
+        // The newly added record's default must not be reported as material consumption in this tick's life batch.
+        l.amount=expected.amount;}
+    return true;
+#endif
+}
+
+void Core::matchLedger(uint64_t slot,Local& l){
+    // A record the core did not make, that is the case the ledger names: the same item where the ledger has it
+    // (after a restart or a load), or the same item on the porter's back for a case the ledger gives him.
+    // A unit of an order is never matched by its item: its units share items, and each is the case of its own (mission, unit).
+#ifndef MUTANT_CASELEDGER_UNIT_BY_HASH
+    if(l.story)return;
+#endif
+    std::string best;double bd=1e18;
+    for(auto& [id,e]:cases_){
+#ifndef MUTANT_CASELEDGER_UNIT_BY_HASH
+        if(e.c.unit>=0)continue;
+#endif
+        if(e.slot||e.opTag||e.c.hash!=l.hash)continue;
+        bool held=e.c.holder==me_&&e.c.where==placeName(l.where)&&(!stored(l.where)||e.c.carrier==l.storage);
+        bool lying=l.where==InWorld&&e.c.where=="ground"&&(e.c.area==area_||!e.c.area);
+        if(held){if(bd>1e17){best=id;bd=0;}continue;}
+        if(!lying)continue;
+        double d=dist(l.position,e.c.at);if(d<=cfg_.matchRange&&d<bd){bd=d;best=id;}}
+    if(!best.empty())map(slot,l,best,false);
+}
+
+void Core::matchUnit(uint64_t slot,Local& l){
+#ifdef MUTANT_CASELEDGER_UNIT_BY_HASH
+    (void)slot;(void)l;
+#else
+    if(!l.story||l.dead||!l.id.empty()||l.arrived||rowDelivered(l))return;
+    const std::string id=unitId(l.mission,l.unit);
+    auto e=cases_.find(id);
+    if(e==cases_.end()){
+        // The ledger does not know this unit: the first game to report it makes it (idempotent by its id: when another game
+        // was first the answer is its case, and this copy goes). Only a unit on his back; one lying in the world is the game's.
+        if(l.where!=OnPorter||l.announced||now_<l.retryAt)return;
+        Request q;q.op=Op::Make;q.id=id;q.unit=l.unit;q.mission=l.mission;q.hash=l.hash;q.item=l.item;q.type=l.type;q.flags=l.flags;
+        q.life[0]=l.life[0];q.life[1]=l.life[1];q.amount=l.amount;q.where="porter";q.at=porter_;q.area=area_;
+        Pending p;p.slot=slot;send(q,p);l.announced=true;return;}
+    Entry& en=e->second;const Case& c=en.c;
+    auto m=missions_.find(l.mission);
+    if(c.where=="delivered"){
+        // The copy at this game's destination, made by Arrive (or still there after a load), is this game's own paperwork: it
+        // stays, is never reported, and goes when its row is handed in here. Any other copy goes.
+        if(l.where==InWorld&&m!=missions_.end()&&m->second.hasDestination&&dist(l.position,m->second.destination)<=cfg_.arriveNear){
+            l.arrived=true;
+#ifdef MUTANT_CASELEDGER_ARRIVED_REPORTED
+            Request q;q.op=Op::Make;q.id=id;q.unit=l.unit;q.mission=l.mission;q.hash=l.hash;q.item=l.item;q.type=l.type;q.flags=l.flags;
+            q.life[0]=l.life[0];q.life[1]=l.life[1];q.where="ground";q.at=l.position;q.area=area_;
+            Pending p;p.slot=slot;send(q,p);
+#endif
+            return;}
+#ifndef MUTANT_CASELEDGER_UNIT_DELIVERED_KEPT
+        deleteLocal(slot,l);
+#endif
+        return;}
+    const bool mine=c.where=="porter"&&c.holder==me_;
+    if(mine||(stored(c.where)&&c.holder==me_)){map(slot,l,id,false);return;}
+    if(c.where=="ground"&&l.where==InWorld&&dist(l.position,c.at)<=cfg_.moveRange){map(slot,l,id,false);return;}
+    // Held by another, lying elsewhere, lost or gone: the unit stays where the ledger has it and this copy goes.
+    if(!c.holder.empty()&&told_.insert(l.mission).second)out_.notices.push_back(who(c));
+    deleteLocal(slot,l);
+#endif
+}
+
+void Core::vanished(uint64_t slot,Local& l){
+    (void)slot;
+    if(l.dead||l.id.empty())return;
+    auto e=cases_.find(l.id);if(e==cases_.end())return;
+    Entry& en=e->second;en.slot=0;
+    if(en.opTag||helloPending_||!on_)return;
+    // A unit of an order that leaves this game's records is never `gone` for the group: its row says what became of it (a hand-in
+    // delivers it, storyUnits), else it is shown again (at his feet when it was on his back, after unitVanishMs).
+    if(en.c.unit>=0){en.vanishedAt=now_;return;}
+    if(en.c.where=="ground"){
+        // Gone near the porter (used, destroyed, carried off by the river): the server decides who may say so. Far
+        // away it is only unloaded, and the case is shown again when he comes back.
+        if(porterKnown_&&dist(l.position,porter_)<=cfg_.vanishRange){
+            Request q=base(Op::Gone,en);en.opTag=send(q,Pending{});}
+    }else if(en.c.where=="porter"&&en.c.holder==me_){
+#ifdef MUTANT_CASELEDGER_VANISH_LOST
+        Request q=base(l.delivered?Op::Deliver:Op::Lose,en);q.at=porter_;
+#else
+        Request q=base(l.delivered?Op::Deliver:l.lost?Op::Lose:Op::Gone,en);q.at=porter_;
+#endif
+        q.area=area_;q.mission=en.c.mission;
+        en.opTag=send(q,Pending{});}
+}
+
+void Core::sendHello(const std::vector<cargo::Record>& rs){
+    Request q;q.op=Op::Hello;Pending p;
+    for(auto& r:rs){
+        auto l=locals_.find(r.slot);
+        // A unit of an order under way here is named by (mission, unit), exact.
+        if((placeOf(r)==OnPorter||stored(placeOf(r)))&&l!=locals_.end()&&!l->second.dead&&l->second.story&&!l->second.arrived&&!rowDelivered(l->second)){
+            Held h;h.where=placeName(placeOf(r));h.carrier=storageOf(r);h.tag=unitId(l->second.mission,l->second.unit);h.hash=r.hash;h.life[0]=r.life[0];h.life[1]=r.life[1];q.held.push_back(h);p.held.push_back(r.slot);continue;}
+        if((placeOf(r)!=OnPorter&&!stored(placeOf(r)))||cargo::kind(r)!=cargo::SharedKind||r.mission)continue;
+        if(l==locals_.end()||l->second.dead)continue;
+        Held h;h.where=placeName(placeOf(r));h.carrier=storageOf(r);h.tag=l->second.id;h.hash=r.hash;h.life[0]=r.life[0];h.life[1]=r.life[1];q.held.push_back(h);p.held.push_back(r.slot);}
+    send(q,p);helloSent_=true;helloAt_=now_;
+}
+void Core::applyHello(const Pending& p,const HelloReply& h){
+    helloPending_=false;std::set<std::string> named;   // one notice per holder, not one per case
+    {unsigned keep=0,remove=0,adopt=0;for(auto& a:h.answers){if(a.action=="keep")++keep;else if(a.action=="remove")++remove;else if(a.action=="adopt")++adopt;}
+     out_.log.push_back("hello applied: "+std::to_string(p.held.size())+" carried items asked, keep "+std::to_string(keep)+", remove "+std::to_string(remove)+", adopt "+std::to_string(adopt)+(h.ok?"":" (the server did not accept the hello: nothing applied)"));}
+    for(auto& a:h.answers){
+        if(size_t(a.index)>=p.held.size())continue;
+        uint64_t slot=p.held[size_t(a.index)];
+        auto l=locals_.find(slot);if(l==locals_.end()||l->second.dead)continue;
+        if(a.hasCase)applyCase(a.c);
+        if(a.action=="remove"){
+#ifndef MUTANT_CASELEDGER_HELLO_IGNORED
+            deleteLocal(slot,l->second);
+            if(a.hasCase&&!a.c.holder.empty()&&named.insert(a.c.holder).second)out_.notices.push_back(who(a.c));
+#endif
+        }else if(a.hasCase)map(slot,l->second,a.c.id,false);   // keep: the ledger agrees; adopt: his own, now in the ledger
+    }
+}
+
+void Core::addFailed(const std::string& id,uint64_t now){
+    now_=now;auto e=cases_.find(id);if(e==cases_.end())return;
+    Entry& en=e->second;
+    Action a;a.kind=Action::Create;a.atFeet=true;a.id=id;a.hash=en.c.hash;a.item=en.c.item;a.at=porter_;a.area=area_;a.life[0]=en.c.life[0];a.life[1]=en.c.life[1];
+    a.amount=en.c.amount;
+    if(en.c.unit>=0){a.mission=en.c.mission;a.unit=en.c.unit;a.type=en.c.type;a.flags=en.c.flags;}
+    out_.actions.push_back(a);
+    expects_.push_back({id,en.c.hash,false,porter_,now,en.c.amount});en.createdAt=now;
+    Request q=base(Op::Put,en);q.where="ground";q.at=porter_;q.area=area_;
+    en.opTag=send(q,Pending{});
+}
+std::optional<Request> Core::give(uint64_t slot,const std::string& to,const std::string& dest,uint64_t now){
+    now_=now;auto l=locals_.find(slot);if(l==locals_.end()||l->second.id.empty())return std::nullopt;
+    auto e=cases_.find(l->second.id);if(e==cases_.end()||e->second.opTag)return std::nullopt;
+    Entry& en=e->second;if(en.c.where!="porter"||en.c.holder!=me_)return std::nullopt;
+    Request q=base(Op::Give,en);q.to=to;q.dest=dest;
+    size_t n=out_.requests.size();   // registered like any request, but the caller sends this one
+    en.opTag=send(q,Pending{});Request r=out_.requests.back();out_.requests.resize(n);
+    return r;
+}
+
+// A give the server refused (409: the case is not where this game believed; 403: the receiver is too far, or the case is not
+// the giver's; 404: no such case). The case stays on the giver's back; he is told once per refusal.
+void Core::giveRefused(int status,const std::string& text){
+    std::string code;try{code=json::parse(text).get("code").string();}catch(const std::exception&){}
+    std::string why=status==403&&code=="far"?"he is too far away":status==409?"it is no longer yours to give":status==404?"the server does not know it":"the server refused";
+    out_.notices.push_back("Could not hand the cargo over: "+why);
+}
+
+void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
+    now_=now;
+    auto p=pending_.find(tag);if(p==pending_.end())return;
+    Pending pd=std::move(p->second);pending_.erase(p);
+    auto find=[&]()->Entry*{if(pd.id.empty())return nullptr;auto e=cases_.find(pd.id);return e==cases_.end()?nullptr:&e->second;};
+    if(Entry* en=find()){if(en->opTag==tag)en->opTag=0;if(en->reserveTag==tag)en->reserveTag=0;}
+    bool transient=status==0||status>=500;
+    if(pd.op==Op::Hello){
+        if(transient){helloSent_=false;helloAt_=now;return;}
+        applyHello(pd,parseHello(status,text));return;   // a refusal (cargo off) ends the wait with nothing applied
+    }
+    if(transient){
+        if(pd.op==Op::Make){auto l=locals_.find(pd.slot);if(l!=locals_.end()){l->second.announced=false;l->second.retryAt=now+cfg_.retryMs;}}
+        else if(Entry* en=find())en->retryAt=now+cfg_.retryMs;
+        return;}
+    Reply r=parseReply(status,text);
+    if(r.hasCase)applyCase(r.c);
+    Entry* en=find();
+    if(pd.op==Op::Make){
+        if(status==200&&r.hasCase){auto l=locals_.find(pd.slot);if(l!=locals_.end()&&!l->second.dead&&l->second.id.empty()){
+            map(pd.slot,l->second,r.c.id,false);
+            // A unit another game had already made: it is that game's (or delivered, or lying elsewhere); this copy goes.
+            if(r.c.unit>=0&&r.existing&&!(r.c.where=="porter"&&r.c.holder==me_)&&!rowDelivered(l->second)){
+                if(!r.c.holder.empty()&&told_.insert(l->second.mission).second)out_.notices.push_back(who(r.c));
+                deleteLocal(l->first,l->second);}}}
+        return;}   // refused: the record stays his own, never retried
+    if(pd.op==Op::Give&&status!=200)giveRefused(status,text);   // the case stays with the giver; he is told once
+    if(status==200){
+        if(en&&pd.op==Op::Reserve)en->reserved=en->c.lease==me_;
+        return;}
+    if(status==409){
+        if(!en)return;
+        if(pd.op==Op::Reserve)en->reserved=false;
+        if(pd.op==Op::Take){
+            // The loser: the case is somebody else's. His copy leaves his back (or the ground) and he is told.
+            if(en->slot){auto l=locals_.find(en->slot);
+                if(l!=locals_.end()&&!l->second.dead){
+#ifndef MUTANT_CASELEDGER_LOSER_KEEPS
+                    deleteLocal(l->first,l->second);
+                    en->createdAt=0;   // if it lies somewhere now, it is shown there at once
+#else
+                    unmap(l->second);
+#endif
+                }}
+            if(!en->c.holder.empty())out_.notices.push_back(who(en->c));}
+        return;}
+    if(status==404){
+        if(!en)return;
+        if(en->slot){auto l=locals_.find(en->slot);
+            if(l!=locals_.end()&&!l->second.dead){if(en->c.where=="porter"&&en->c.holder==me_)unmap(l->second);else deleteLocal(l->first,l->second);}}
+        cases_.erase(pd.id);return;}
+    if(en)en->retryAt=now+5*cfg_.retryMs;   // 403 (too far, not yours, cargo off), 429 (caps): not at once again
+}
+
+void Core::convergeLocal(uint64_t slot,Local& l){
+    if(l.dead){
+        if(now_-l.deadAt>=cfg_.deadResendMs){Action a;a.kind=Action::Delete;a.index=l.index;a.slot=slot;a.hash=l.hash;out_.actions.push_back(a);l.deadAt=now_;}
+        return;}
+    // A unit whose row is delivered here was handed in here: its record is the game's own, left alone.
+    if(l.story&&rowDelivered(l)){unmap(l);return;}
+    if(l.id.empty()){
+        if(l.story)return;   // a unit of an order: matchUnit makes it; an arrived copy is never reported
+        // Not a case of the ledger: a shared-kind record set down by this porter becomes `make` on the ground. What he
+        // picked up from the game is his own until he sets it down.
+        if(l.kind!=cargo::SharedKind||l.mission||l.where!=InWorld||l.announced||menu_==Menu::Open||now_<l.retryAt)return;
+        bool settled=now_-l.stillSince>=cfg_.settleMs;
+        double dp=porterKnown_?dist(l.position,porter_):1e9;
+        bool carryFrame=l.downAt&&dist(l.position,l.carriedAt)<=cfg_.still&&(now_-l.downAt<cfg_.carryWaitMs||dp>cfg_.dropRange);
+        bool ours=(l.fresh&&dp<=cfg_.nearRange)||(l.heldAt&&now_-l.heldAt<=cfg_.heldMemoryMs&&dp<=cfg_.dropRange);
+        bool letGo=l.putDown||dp>=cfg_.awayRange||l.fresh;
+        if(!(settled&&ours&&letGo&&!carryFrame))return;
+        if(!l.makeRef)l.makeRef=nextRef_++;
+        Request q;q.op=Op::Make;q.ref=l.makeRef;q.hash=l.hash;q.item=l.item;q.life[0]=l.life[0];q.life[1]=l.life[1];q.where="ground";
+        q.amount=l.amount;
+        q.at=l.position;q.area=area_;
+        Pending p;p.slot=slot;send(q,p);l.announced=true;return;}
+    auto e=cases_.find(l.id);
+    if(e==cases_.end()){l.id.clear();l.mirror=false;return;}
+    Entry& en=e->second;en.slot=slot;
+    if(en.opTag)return;
+    const Case& c=en.c;
+    if(c.unit>=0&&!missions_.count(c.mission))return;   // this game's order is no longer under way: nothing is done with its units
+    bool mine=c.where=="porter"&&c.holder==me_;
+    // Storage belongs to its holder. Taking it back is a take; a move into storage is a put, never a Create.
+    if(stored(c.where)&&c.holder!=me_){deleteLocal(slot,l);return;}
+    if((mine||(stored(c.where)&&c.holder==me_))&&menu_!=Menu::Open&&now_>=en.retryAt){
+        if(stored(l.where)&&(c.where!=placeName(l.where)||c.carrier!=l.storage)){
+            Request q=base(Op::Put,en);q.where=placeName(l.where);q.carrier=l.storage;q.at=porter_;q.area=area_;
+            en.opTag=send(q,Pending{});return;}
+        if(stored(c.where)&&l.where==OnPorter&&l.carrier==cargo::CarrierPlayer){
+            Request q=base(Op::Take,en);en.opTag=send(q,Pending{});return;}
+    }
+#ifdef MUTANT_CASELEDGER_LIFE_HOLDER
+    // Wrong: restoring the ledger's old condition while carried fights damage applied by the holder's game.
+    if(cfg_.setLife&&mine&&l.where==OnPorter){
+        Action a;a.kind=Action::SetLife;a.index=l.index;a.slot=slot;a.id=c.id;a.life[0]=c.life[0];a.life[1]=c.life[1];out_.actions.push_back(a);}
+#endif
+    if(c.where=="ground"){
+        if(stored(l.where)&&menu_!=Menu::Open&&now_>=en.retryAt){
+            Request q=base(Op::Take,en);en.opTag=send(q,Pending{});return;}
+        if(l.where==OnPorter){
+            // Picked up: report at once, except while the cargo menu stages items (it puts back what the porter leaves;
+            // reported when it closes with the case still carried). Without the menu state the record's carrier tells:
+            // the menu stages on a Ground carrier (12), a real pick-up is on the Player (1) (live 2026-12-02); with
+            // neither known, after a short walk.
+            bool walked=l.stagedPath>cfg_.stagedMove;
+#ifndef MUTANT_CASELEDGER_STAGED_TAKEN
+            if(l.carrier==cargo::CarrierGround)walked=false;
+            else if(l.carrier==cargo::CarrierPlayer)walked=true;
+#else
+            if(l.carrier)walked=true;
+#endif
+            bool report;
+            switch(menu_){
+                case Menu::Closed:
+#ifdef MUTANT_CASELEDGER_WALK_RULE
+                    report=walked;
+#else
+                    report=true;
+#endif
+                    break;
+                case Menu::Open:report=false;break;
+                default:report=walked;}
+            if(report&&now_>=en.retryAt){
+                Request q=base(Op::Take,en);en.opTag=send(q,Pending{});}
+            return;}
+        if(l.where!=InWorld)return;
+        // Veto: another porter holds the lease, so this copy cannot be taken. Only near him: the game's area and load
+        // passes may free a far record that carries the veto bit (it is also the game's removal mark).
+        double d=porterKnown_?dist(l.position,porter_):1e9;
+#ifndef MUTANT_CASELEDGER_VETO_ANYWHERE
+        bool want=leaseOther(en)&&d<=cfg_.vetoRange;
+#else
+        bool want=leaseOther(en);
+#endif
+        if(want!=l.vetoed||(want&&l.vetoIndex!=l.index)){
+            Action a;a.kind=Action::Veto;a.index=l.index;a.slot=slot;a.on=want;out_.actions.push_back(a);l.vetoed=want;l.vetoIndex=l.index;}
+        // Moved: the ledger's place wins when nobody holds it.
+        if(dist(l.position,c.at)>cfg_.moveRange&&now_-l.stillSince>=cfg_.settleMs&&(!en.movedAt||now_-en.movedAt>=cfg_.moveEveryMs)){
+            Action a;a.kind=Action::Move;a.index=l.index;a.slot=slot;a.id=c.id;a.at=c.at;a.yaw=c.yaw;out_.actions.push_back(a);en.movedAt=now_;}
+        // On the ground condition only goes down: a lower local value is reported (lifeBatch), a higher one is lowered to
+        // the ledger's; it is never written upward (nobody may report a rise, so the old value would be restored forever).
+        // A copy the game made for the ledger starts at the game's default: its first write may go either way, once.
+        const bool equal=std::fabs(l.life[0]-c.life[0])<=cfg_.lifeDelta&&std::fabs(l.life[1]-c.life[1])<=cfg_.lifeDelta;
+#ifndef MUTANT_CASELEDGER_GROUND_LIFE_UP
+        const bool lifeDiffers=!equal&&(!l.lifeSynced||l.life[0]>c.life[0]+cfg_.lifeDelta||std::fabs(l.life[0]-c.life[0])<=cfg_.lifeDelta);
+#else
+        const bool lifeDiffers=!equal;
+#endif
+        if(equal)l.lifeSynced=true;
+        if(cfg_.setLife&&lifeDiffers&&(!en.lifeAt||now_-en.lifeAt>=cfg_.lifeEveryMs)){
+            l.lifeSynced=true;
+            Action a;a.kind=Action::SetLife;a.index=l.index;a.slot=slot;a.id=c.id;a.life[0]=c.life[0];a.life[1]=c.life[1];out_.actions.push_back(a);en.lifeAt=now_;}
+        // Reserve on approach, renewed while he stays, released when he leaves.
+        bool sameArea=!c.area||c.area==area_;
+        if(d<=cfg_.reserveRange&&sameArea){
+#ifndef MUTANT_CASELEDGER_NO_RESERVE
+            if(!want&&!en.reserveTag&&now_>=en.retryAt&&(!en.reserved||now_-en.reservedAt>=cfg_.reserveRenewMs)){
+                Request q=base(Op::Reserve,en);en.reserveTag=send(q,Pending{});en.reserved=true;en.reservedAt=now_;}
+#endif
+        }else if(en.reserved&&d>cfg_.releaseRange){
+            Request q=base(Op::Release,en);send(q,Pending{});en.reserved=false;}
+        return;}
+    if(mine||(stored(c.where)&&c.holder==me_)){
+        if(l.where!=InWorld||menu_==Menu::Open)return;
+        // Set down (or dropped by the game): the case lies here. Not while the record still keeps its carry-frame place.
+        bool settled=now_-l.stillSince>=cfg_.settleMs;
+        double dp=porterKnown_?dist(l.position,porter_):1e9;
+        bool carryFrame=l.downAt&&dist(l.position,l.carriedAt)<=cfg_.still&&(now_-l.downAt<cfg_.carryWaitMs||dp>cfg_.dropRange);
+        if(!settled||carryFrame||now_<en.retryAt)return;
+        Request q=base(Op::Put,en);q.where="ground";q.at=l.position;q.area=area_;
+        en.opTag=send(q,Pending{});return;}
+    // The ledger gave it to someone else, or it is delivered, gone or lost: this game's copy goes.
+#ifdef MUTANT_CASELEDGER_UNIT_DELIVERED_KEPT
+    if(c.unit>=0&&c.where=="delivered")return;
+#endif
+    if(c.where=="porter"||c.where=="delivered"||c.where=="gone"||c.where=="lost")deleteLocal(slot,l);
+}
+
+void Core::convergeCases(){
+    std::vector<std::pair<double,std::string>> creates;
+    for(auto& [id,en]:cases_){
+        if(en.opTag)continue;
+        bool has=false;if(en.slot){auto l=locals_.find(en.slot);has=l!=locals_.end()&&l->second.id==id&&!l->second.dead;}
+        if(has)continue;
+        bool expecting=false;for(auto& x:expects_)if(x.id==id&&now_-x.issued<=cfg_.expectForMs)expecting=true;
+        if(expecting||(en.createdAt&&now_-en.createdAt<cfg_.createCooldownMs))continue;
+        const Case& c=en.c;
+        // A unit is shown only in a game that has its order under way, and not once its row is handed in here.
+        if(c.unit>=0&&(!missions_.count(c.mission)||rowDelivered(c.mission,c.unit)))continue;
+        if(c.where=="ground"){
+            if(!porterKnown_||(c.area&&c.area!=area_))continue;
+            double d=dist(c.at,porter_);if(d>cfg_.createRange)continue;
+            creates.push_back({d,id});}
+        else if(c.where=="porter"&&c.holder==me_&&c.unit>=0){
+            // The game's own add cannot carry the order's tag: made at his feet with it and set down there, after the pause that
+            // lets a hand-in finish (a unit that left his back with its row delivered is delivered instead, storyUnits).
+            if(en.vanishedAt&&now_-en.vanishedAt<cfg_.unitVanishMs)continue;
+            addFailed(id,now_);}
+        else if(c.where=="porter"&&c.holder==me_){
+            Action a;a.kind=Action::AddToPorter;a.id=id;a.hash=c.hash;a.item=c.item;a.life[0]=c.life[0];a.life[1]=c.life[1];
+            a.amount=c.amount;
+            out_.actions.push_back(a);expects_.push_back({id,c.hash,true,{},now_,c.amount});en.createdAt=now_;}}
+    std::sort(creates.begin(),creates.end());
+    for(size_t i=0;i<creates.size()&&i<cfg_.makesPerTick;++i){
+        Entry& en=cases_[creates[i].second];const Case& c=en.c;
+        Action a;a.kind=Action::Create;a.id=c.id;a.hash=c.hash;a.item=c.item;a.at=c.at;a.yaw=c.yaw;a.area=c.area;a.life[0]=c.life[0];a.life[1]=c.life[1];
+        a.amount=c.amount;
+        if(c.unit>=0){a.mission=c.mission;a.unit=c.unit;a.type=c.type;a.flags=c.flags;}
+        out_.actions.push_back(a);expects_.push_back({c.id,c.hash,false,c.at,now_,c.amount});en.createdAt=now_;}
+}
+
+// The rules for a unit of an order that need this game's rows: a row handed in here delivers the unit, a unit the group delivered
+// is shown at this game's destination as its arrived copy (never reported to the ledger).
+void Core::storyUnits(){
+    for(auto& [id,en]:cases_){
+        const Case& c=en.c;
+        if(c.unit<0||en.opTag)continue;
+        auto m=missions_.find(c.mission);
+        if(m==missions_.end()){
+            // The order was completed here: the last hand-in ends it before its row is read delivered. A unit the ledger still has
+            // on this porter went in with it (live: the order left the orders under way in the same look as its last record).
+#ifndef MUTANT_CASELEDGER_COMPLETED_UNDELIVERED
+            if(completed_.count(c.mission)&&c.where=="porter"&&c.holder==me_&&now_>=en.retryAt){Request q=base(Op::Deliver,en);en.opTag=send(q,Pending{});
+                out_.log.push_back("unit "+id+" delivered because its order "+std::to_string(c.mission)+" completed here while the case was still on this porter");}
+#endif
+            continue;}
+        if(m->second.delivered.count(uint8_t(c.unit))){
+            if(now_<en.retryAt)continue;
+            if(c.where=="porter"&&c.holder==me_){Request q=base(Op::Deliver,en);en.opTag=send(q,Pending{});}
+            else if(c.where=="ground"&&porterKnown_&&dist(c.at,porter_)<=cfg_.takeStagedRange){   // staged by the terminal like a put-down
+                Request q=base(Op::Take,en);en.opTag=send(q,Pending{});}
+            continue;}
+        // Why the arrived copy of a delivered unit is not made, said once per unit and reason (it is expected while the order is under way here).
+        auto skip=[&](const char* kind,const std::string& why){if(c.where=="delivered"&&logTold_.insert(id+kind).second)out_.log.push_back("unit "+id+" arrived copy not made: "+why);};
+        if(c.where!="delivered")continue;
+        if(!m->second.hasDestination){skip("dest","this game has no destination for order "+std::to_string(c.mission)+" yet");continue;}
+        if(!porterKnown_){skip("porter","the porter's place is not known");continue;}
+        if(dist(porter_,m->second.destination)>cfg_.arriveRange){skip("far","the porter is "+std::to_string(int(dist(porter_,m->second.destination)))+" m from the destination (made within "+std::to_string(int(cfg_.arriveRange))+" m)");continue;}
+        bool has=false;for(auto& [slot,l]:locals_)if(!l.dead&&l.arrived&&l.mission==c.mission&&l.unit==c.unit)has=true;
+        if(has)continue;   // this game already shows its copy: nothing to explain
+        if(en.arriveAt&&now_-en.arriveAt<cfg_.createCooldownMs){skip("cool","one was made "+std::to_string(now_-en.arriveAt)+" ms ago (cooldown "+std::to_string(cfg_.createCooldownMs)+" ms)");continue;}
+        Action a;a.kind=Action::Arrive;a.id=c.id;a.hash=c.hash;a.item=c.item;a.area=area_;a.life[0]=c.life[0];a.life[1]=c.life[1];a.amount=c.amount;
+        a.mission=c.mission;a.unit=c.unit;a.type=c.type;a.flags=c.flags;
+        // The cases lie around the goal, each unit in its own place (as storycases spreads them).
+        const double angle=c.unit*2.399963229728653,radius=0.5+double(c.unit%3)*0.45;
+        a.at=m->second.destination;a.at[0]+=std::cos(angle)*radius;a.at[2]+=std::sin(angle)*radius;
+        out_.actions.push_back(a);en.arriveAt=now_;}
+}
+
+void Core::lifeBatch(){
+    Request q;q.op=Op::Life;
+    for(auto& [slot,l]:locals_){
+        if(l.dead||l.id.empty())continue;
+        auto e=cases_.find(l.id);if(e==cases_.end())continue;Entry& en=e->second;
+        if(l.where==InWorld&&en.c.where=="ground"){
+            // A case on the ground that is worn down here: anyone near it may report the lower condition (the first value
+            // only; the maximum is the ledger's). Same range and area as the reserve on approach.
+            if(!cfg_.setLife||!porterKnown_||dist(l.position,porter_)>cfg_.reserveRange||(en.c.area&&en.c.area!=area_))continue;
+            if(!l.lifeSynced||!(l.life[0]<en.c.life[0]-cfg_.lifeDelta))continue;
+            if(en.lifeAt&&now_-en.lifeAt<cfg_.lifeEveryMs)continue;
+            LifeOf lo;lo.id=en.c.id;lo.life[0]=l.life[0];lo.life[1]=en.c.life[1];lo.amount=en.c.amount;q.lives.push_back(lo);
+            en.lifeAt=now_;en.c.life[0]=l.life[0];continue;}
+        if(l.where!=OnPorter)continue;
+        if(en.c.where!="porter"||en.c.holder!=me_)continue;
+        if(std::fabs(l.life[0]-en.c.life[0])<=cfg_.lifeDelta&&std::fabs(l.life[1]-en.c.life[1])<=cfg_.lifeDelta&&l.amount==en.c.amount)continue;
+        if(en.lifeAt&&now_-en.lifeAt<cfg_.lifeEveryMs)continue;
+        LifeOf lo;lo.id=en.c.id;lo.life[0]=l.life[0];lo.life[1]=l.life[1];lo.amount=l.amount;q.lives.push_back(lo);
+        en.lifeAt=now_;en.c.life[0]=l.life[0];en.c.life[1]=l.life[1];en.c.amount=l.amount;}
+    if(!q.lives.empty())send(q,Pending{});
+}
+
+Output Core::tick(const Tick& in){
+    now_=in.now;me_=in.account;area_=in.area;menu_=in.menu;porter_=in.porter;porterKnown_=in.porterKnown;missions_=in.missions;completed_=in.completed;
+    const auto& rs=in.records;
+    expects_.erase(std::remove_if(expects_.begin(),expects_.end(),[&](const Expect& x){return now_-x.issued>cfg_.expectForMs;}),expects_.end());
+    std::vector<uint64_t> cur;for(auto& r:rs)cur.push_back(r.slot);std::sort(cur.begin(),cur.end());
+    // A load changes most records' slot handles at once: what was mapped is gone, and the ledger is asked again.
+    bool load=false;
+    if(primed_){
+        size_t fresh=0,gone=0;
+        for(auto& r:rs){
+            auto l=locals_.find(r.slot);if(l!=locals_.end()&&l->second.hash==r.hash)continue;
+            bool expected=false;for(auto& x:expects_)if(x.hash==r.hash)expected=true;
+            if(!expected)++fresh;}
+        for(auto s:prevSlots_)if(!std::binary_search(cur.begin(),cur.end(),s))++gone;
+        bool bigBefore=prevSlots_.size()>=4;
+        load=rs.size()>=4&&fresh*2>rs.size()&&((bigBefore&&gone*2>prevSlots_.size())||(!bigBefore&&fresh==rs.size()));}
+    if(load){
+        out_.log.push_back("a load was detected ("+std::to_string(rs.size())+" records, most with new handles): mappings dropped, hello follows");
+        locals_.clear();for(auto& [id,e]:cases_){e.slot=0;e.opTag=0;e.reserveTag=0;e.reserved=false;e.createdAt=0;e.movedAt=0;}
+        expects_.clear();pending_.clear();out_.actions.clear();told_.clear();logTold_.clear();}
+    bool start=!primed_||load;
+    if(start){helloPending_=true;helloSent_=false;helloAt_=0;}
+    // The records: new ones (a mirror made for the ledger is recognised), changed ones, and the ones that vanished.
+    for(auto& r:rs){
+        uint8_t loc=placeOf(r);
+        auto it=locals_.find(r.slot);
+        if(it!=locals_.end()&&it->second.hash!=r.hash){vanished(it->first,it->second);locals_.erase(it);it=locals_.end();}
+        if(it==locals_.end()){
+            Local l;l.index=r.index;l.hash=r.hash;l.where=loc;l.carrier=r.carrier;l.storage=storageOf(r);l.kind=cargo::kind(r);l.position=r.position;l.mission=r.mission;l.item=r.item;
+            l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;l.fresh=!start;l.stillSince=now_;
+            l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
+            if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
+            if(loc==OnPorter){l.lifeSynced=true;l.heldAt=now_;l.carriedAt=r.position;l.stagedPorter=porter_;}
+            auto& ref=locals_.emplace(r.slot,l).first->second;
+            claimExpect(r.slot,ref,r);
+            continue;}
+        Local& l=it->second;uint8_t was=l.where;
+        l.index=r.index;l.where=loc;l.carrier=r.carrier;l.storage=storageOf(r);l.kind=cargo::kind(r);l.mission=r.mission;l.item=r.item;l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;
+        l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
+        if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
+        if(dist(l.position,r.position)>cfg_.still){l.position=r.position;l.stillSince=now_;}
+        if(loc==OnPorter){
+            l.heldAt=now_;l.lifeSynced=true;
+            if(was!=OnPorter){l.carriedAt=r.position;l.stagedPath=0;l.stagedPorter=porter_;l.putDown=false;if(l.id.empty())l.announced=false;}
+            else if(porterKnown_){l.stagedPath+=dist(porter_,l.stagedPorter);l.stagedPorter=porter_;}}
+        else if(was==OnPorter&&loc==InWorld){l.downAt=now_;l.putDown=true;l.stagedPath=0;}
+    }
+    for(auto it=locals_.begin();it!=locals_.end();){
+        if(std::binary_search(cur.begin(),cur.end(),it->first)){++it;continue;}
+        vanished(it->first,it->second);it=locals_.erase(it);}
+    prevSlots_=cur;primed_=true;
+    if(helloPending_){
+        if(!helloSent_&&(!helloAt_||now_-helloAt_>=cfg_.retryMs))sendHello(rs);
+        // nothing else until the answer is applied
+    }else if(on_){
+        for(auto& [slot,l]:locals_)if(!l.dead&&l.id.empty())matchUnit(slot,l);
+        for(auto& [slot,l]:locals_)if(!l.dead&&l.id.empty())matchLedger(slot,l);
+        for(auto& [slot,l]:locals_)convergeLocal(slot,l);
+        convergeCases();
+        storyUnits();
+        lifeBatch();}
+    Output o;o.requests.swap(out_.requests);o.actions.swap(out_.actions);o.notices.swap(out_.notices);o.log.swap(out_.log);
+    return o;
+}
+}

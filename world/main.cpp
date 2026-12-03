@@ -674,7 +674,7 @@ int main(int argc,char** argv){
         relayConfig.viewer=[&w,nearGiven](uint64_t id){return world::relayViewer(w,id,nearGiven);};
         // Where each player's game is, for collections made "near me" and imported "here" (../docs/COLLECTIONS.md).
         relayConfig.liked=[&w](uint64_t from,uint64_t to,uint32_t serial){w.noteLike(from,to,serial);};
-        relayConfig.travelled=[&w](uint64_t id,uint32_t area,const std::array<double,3>& at,uint16_t flags,uint64_t ms){w.noteTravel(id,area,at,flags,ms);};
+        relayConfig.travelled=[&w](uint64_t id,uint32_t area,const std::array<double,3>& at,uint16_t flags,uint64_t ms){w.noteTravel(id,area,at,flags,ms,nowSeconds());};
         relayConfig.spotted=[&w](uint64_t id,uint32_t area,const std::array<double,3>& at,bool haveYaw,double yaw,const std::string& name){auto s=world::relaySpot(at,haveYaw,yaw,nowSeconds());s.name=name;s.area=area;w.noteSpot(id,s);if(w.policy().identity=="keys")jobs.spot(id,at,int64_t(diag::UtcMs()));};
         relayConfig.online=[&w](std::vector<std::string> names){directoryPlayers=int(names.size());w.setOnline(std::move(names));};   // who is on, for the policy
         if(!regionGroup.empty())relayConfig.regionLinks=[]{std::lock_guard<std::mutex> g(regionLock);return std::exchange(regionPending,{});};

@@ -3,8 +3,8 @@
 // Read side (read-only): the game's DSBaggage2Manager keeps 511 inline DSBaggage2 records (manager+20, stride 0x240):
 // +18 slot, +20 state bits, +28 item definition (non-null when the record is in use), +38 world position (3 x f64,
 // game axes), +c8 item hash. Write side: DSBaggage2Manager_sExportedCreateBaggage(item hash, transform) on the game
-// thread (game_offsets.md, "Cargo"). Record +21 (state bits 8..15) is where the cargo is: 1 in the world, 2 carried by
-// the porter (live 2026-11-07). DeleteBaggage takes the record's index in the manager's array.
+// thread (game_offsets.md, "Cargo"). Record +21 (state bits 8..15) is where the cargo is: 1 in the world, 2 on a carrier
+// (porter, vehicle, cart or storage; research H7a). DeleteBaggage takes the record's index in the manager's array.
 //
 // Shared cargo has one id (Placement::id, the wire `ref`) in both worlds, chosen by whoever placed it. When either
 // porter picks a shared item up (world -> porter) or it vanishes near him, he sends "taken" and the partner deletes
@@ -24,10 +24,13 @@ namespace mod::cargo {
 // only: item = the item's own hash (item +34; +c8 then holds the order's name for the case), type = +104 (1 main or
 // sub order, 2 standard), flags = +204, flags2 = +208, life = +30, +34 (the case's two condition values).
 // def: +28, the item's DSGameBaggageListItem; caseType: its TypeOfCase (+0x3b), read only where it is needed (NoCase: not read).
+// amount: +100, the saved per-record amount (f32), initially the list item's Amount (+48) for CreateBaggage.
 constexpr uint8_t NoCase=0xff;
 struct Record { uint64_t slot=0; uint32_t state=0, hash=0; std::array<double,3> position{}; uint32_t holder=0, index=0; uint64_t mission=0; uint8_t unit=0;
                 uint32_t item=0; uint8_t type=0; uint32_t flags=0, flags2=0; float life[2]{}; uint64_t def=0; uint8_t caseType=NoCase;
-                int32_t point=-1; };   // +a0: terminal storage/claim point, -1 when unclaimed
+                int32_t point=-1; float amount=0; uint8_t carrier=0; uint32_t carrierId=0x1fffff; };   // +84: owner-local carrier id; +a0: terminal storage/claim point
+// carrier: +80, EDSBaggage2CarrierType (1 Player, 2 Cart, 3 Truck, 4 Bike, 12 Ground: what the cargo menu stages, 0 unknown)
+constexpr uint8_t CarrierPlayer=1,CarrierGround=12;
 //   // game axes, z up;
 // holder = +1c (candidate); index = position in the manager's array (what DeleteBaggage takes)
 constexpr uint8_t InWorld=1,OnPorter=2;

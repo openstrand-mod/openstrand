@@ -1,0 +1,185 @@
+#pragma once
+// The mod's side of the case ledger (docs/design/case-ledger.md, phase 2): the game-free convergence core.
+// The server's ledger is the only truth about a shared case; this core compares the game's cargo records with the
+// ledger every tick and says what to ask the server (Request) and what to do in the game (Action). It makes no game
+// call and no network call: the game thread feeds it the records and the server's answers, and carries out its output.
+//
+// What it does: parses the ledger's answers and builds the bodies of every operation (make, reserve, release, take,
+// put, give, deliver, lose, gone, life, hello); keeps the map local record (slot handle +18) <-> case id; reserves a
+// case when the porter comes within 4 m; reports a pick-up at once (not after a walk) except while the cargo menu stages
+// items; takes the loser's copy away on a 409 and says who has the case; shows the ledger's cases in this game (the
+// convergence table); never reports back what it made itself; and sends `hello` after the start and after a load, with
+// nothing else reported until the answer is applied.
+#include "cargo.h"
+#include <array>
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+namespace mod::caseledger {
+
+// ---- the ledger's answers ------------------------------------------------------------------------------------------
+struct Case {
+    std::string id, where, holder, holderName, carrier, owner, lease;   // where: ground, porter, vehicle, cart, shelf, delivered, lost, gone; holderName: the server's name for the holder (shown to players)
+    uint32_t hash=0, item=0; float life[2]{}, amount=0;
+    std::array<double,3> at{}; double yaw=0; int64_t area=0; uint64_t mission=0;
+    int64_t until=0, changed=0, delivered=0;
+    int unit=-1; uint8_t flags=0, type=0; std::string by;   // a story unit (id u<mission>.<unit>): its tag, who delivered it and when
+};
+// The read feed (GET /coop/cases): the cases changed since the last version, and the ids that left it.
+struct Feed { bool read=false, on=true, full=false, more=false; std::string version, me; uint64_t waitMs=3000;   // me: the caller's own account (the server says it in every read)
+              std::vector<Case> cases; std::vector<std::string> removed; };
+Feed parseFeed(const std::string& body);
+// The answer to one POST: 200 with the case after the operation, 409 {"code":"moved"} with the case as it is.
+struct Reply { int status=0; bool ok=false; std::string code; bool hasCase=false; Case c; bool existing=false; };   // existing: a make that found its case already there
+Reply parseReply(int status,const std::string& body);
+// The answer to hello: per held item (its index in the request) keep, remove or adopt.
+struct HelloAnswer { int index=-1; std::string action; bool hasCase=false; Case c; };
+struct HelloReply { bool ok=false; std::vector<HelloAnswer> answers; };
+HelloReply parseHello(int status,const std::string& body);
+
+// ---- the requests ---------------------------------------------------------------------------------------------------
+enum class Op { Hello, Make, Reserve, Release, Take, Put, Give, Deliver, Lose, Gone, Life };
+struct Held { uint32_t hash=0; float life[2]{}; std::string tag, where="porter", carrier; };
+struct LifeOf { std::string id; float life[2]{}, amount=0; };
+// One message to the server. `tag` is the core's number for it: the answer comes back with it (Core::reply).
+struct Request {
+    uint64_t tag=0; Op op=Op::Take; std::string id;
+    std::string fromWhere, fromHolder;                  // what the caller believes the case's state is (the `from` check)
+    uint64_t ref=0;                                     // make: the caller's number, idempotent
+    int unit=-1; uint8_t flags=0, type=0;               // make of a story unit (id u<mission>.<unit>, idempotent by id: no ref)
+    uint32_t hash=0, item=0; float life[2]{}, amount=0; uint64_t mission=0;
+    std::string where;                                  // make, put: the state it goes to (ground, porter, vehicle, cart, shelf)
+    std::array<double,3> at{}; double yaw=0; int64_t area=0; std::string carrier;
+    std::string to, dest;                               // give
+    std::string toRelay;                                // give: the receiver as the games know him (relay id, 16 hex digits) when his account is not known; the server resolves it
+    std::vector<LifeOf> lives; std::vector<Held> held;  // life batch; hello
+};
+std::string body(const Request&);                       // the JSON the server takes
+const char* opName(Op);
+
+// ---- the game side --------------------------------------------------------------------------------------------------
+// Done by the game thread's wrappers (double.cpp's nativeCargo*): the core never touches the game.
+struct Action {
+    enum Kind { Create,        // CreateBaggage(hash, place) on the ground (atFeet: at the porter's feet instead of the place)
+                AddToPorter,   // CreateAndAddBaggageToPlayer(hash); on failure call Core::addFailed(id)
+                Delete,        // DeleteBaggage(index)
+                Move,          // put the record `index` at `at`
+                SetLife,       // write the case's condition into the record `index` (only when Config.setLife)
+                SetAmount,     // initialise +100 once a Create/AddToPorter record has been matched
+                Veto,          // `on`: make the record `index` not take-able (true) or take-able again (false)
+                Arrive } kind=Create;   // story unit: make this game's arrived copy at the destination `at` (never reported to the ledger)
+    std::string id; uint32_t hash=0, item=0; std::array<double,3> at{}; double yaw=0; int64_t area=0;
+    uint32_t index=0; uint64_t slot=0; float life[2]{}, amount=0; bool on=false, atFeet=false;
+    // Create/Arrive of a story unit (unit >= 0): the order's own tag, for the maker that fills the creation record.
+    uint64_t mission=0; int unit=-1; uint8_t type=0, flags=0;
+    // Create/AddToPorter: write amount to record +100 after creation; 0 keeps the item's default.
+};
+// notices are shown to the player; log is for the mod log only (what the core decided and why it did not act: nothing in it changes behaviour).
+struct Output { std::vector<Request> requests; std::vector<Action> actions; std::vector<std::string> notices; std::vector<std::string> log; };
+
+enum class Menu { Unknown, Closed, Open };
+
+struct Config {
+    bool setLife=true;                  // H3: condition can be written in place; the holder's game remains its source
+    // Metres and milliseconds.
+    double reserveRange=4, releaseRange=5, moveRange=1, matchRange=0.5, createRange=400, vanishRange=15, nearRange=15,
+           dropRange=40, awayRange=3, stagedMove=0.5, still=0.05, lifeDelta=0.01,
+           arriveRange=60, arriveNear=4,      // story units: the arrived copy is made within 60 m of the destination, and counted within 4 m
+           takeStagedRange=8,                  // a staged hand-in lying this close is taken back so it can be delivered
+           vetoRange=15;   // the game's veto bit is also its removal mark: kept only near the porter (research H4b)
+    uint64_t reserveRenewMs=4000, leaseTrustMs=11000, moveEveryMs=5000, createCooldownMs=10000, expectForMs=10000, unitVanishMs=6000,
+             settleMs=1000, carryWaitMs=5000, heldMemoryMs=30000, lifeEveryMs=5000, retryMs=3000, deadResendMs=3000;
+    unsigned makesPerTick=8;
+};
+
+// An order of this game's own story that has a row under way here (the runtime reads it from the mission system): the units
+// whose rows are delivered here, and where the order is handed in (game axes as the records, none when unknown).
+struct Mission { std::set<uint8_t> delivered; bool hasDestination=false; std::array<double,3> destination{}; };
+struct Tick {
+    std::vector<cargo::Record> records;
+    std::map<uint64_t,Mission> missions;   // a game without the order neither makes nor removes copies of its units
+    std::set<uint64_t> completed;          // orders this game completed: a unit still on this porter was handed in with it
+    std::array<double,3> porter{}; bool porterKnown=true; int64_t area=0;
+    Menu menu=Menu::Unknown;            // the cargo menu: open, closed, or not known (then the 0.5 m walk rule)
+    std::string account;                // me
+    uint64_t now=0;                     // ms
+};
+
+class Core {
+public:
+    explicit Core(Config c=Config{}):cfg_(c){}
+    // One call per game tick; returns everything that is due, including what the answers and feeds since the last tick
+    // asked for.
+    Output tick(const Tick&);
+    // The server answered request `tag` (status 0: no answer).
+    void reply(uint64_t tag,int status,const std::string& body,uint64_t now);
+    void feed(const Feed&,uint64_t now);
+    void feed(int status,const std::string& body,uint64_t now);
+    // AddToPorter could not be done (full load): the case is made on the ground at the porter's feet and put there.
+    void addFailed(const std::string& caseId,uint64_t now);
+    // A carried record that vanishes is reported as `gone` (used up: materials spent on a build, a case broken). The
+    // wrapper says first (before the tick that sees it vanish) when the game delivered it (`deliver`) or made it its own
+    // lost cargo (`lose`: death, voidout; research H6), so the others are shown lost cargo only when the game made some.
+    void delivered(uint64_t slot);
+    void lost(uint64_t slot);
+    // The giver's game, after the taker's game asked for the case: the `give` request for the case this record is.
+    std::optional<Request> give(uint64_t slot,const std::string& to,const std::string& dest,uint64_t now);
+    // What the core knows.
+    std::string caseOf(uint64_t slot) const;                  // "" when the record is not a case
+    std::optional<Case> find(const std::string& id) const;
+    bool helloPending() const {return helloPending_;}
+    bool mirror(uint64_t slot) const;
+    size_t mapped() const;
+    const Config& config() const {return cfg_;}
+private:
+    struct Local {
+        uint32_t index=0, hash=0, item=0; uint8_t where=0, kind=0; std::array<double,3> position{}, carriedAt{}, stagedPorter{};
+        uint64_t mission=0; float life[2]{}, amount=0; uint8_t carrier=0; std::string storage;
+        int unit=-1; bool story=false, arrived=false; uint8_t type=0, flags=0;   // story: a unit of an order under way in this game
+        std::string id;                                  // the case it is ("" when none)
+        bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false, lost=false;
+        bool lifeSynced=false;                           // this copy's condition was the ledger's once (or it was carried): a lower value is wear, not a stale default
+        double stagedPath=0; uint64_t stillSince=0, heldAt=0, downAt=0, deadAt=0, retryAt=0, makeRef=0;
+        uint32_t vetoIndex=0;
+    };
+    struct Entry {
+        Case c; uint64_t slot=0, leaseSeen=0, opTag=0, reserveTag=0, createdAt=0, movedAt=0, retryAt=0, lifeAt=0, reservedAt=0, vanishedAt=0, arriveAt=0;
+        bool reserved=false;
+    };
+    struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; };
+    struct Pending { Op op=Op::Take; std::string id; uint64_t slot=0; std::vector<uint64_t> held; };
+    Config cfg_;
+    std::map<uint64_t,Local> locals_; std::map<std::string,Entry> cases_; std::vector<Expect> expects_;
+    std::map<uint64_t,Pending> pending_; uint64_t nextTag_=1, nextRef_=1;
+    Output out_; uint64_t now_=0; std::string me_; std::array<double,3> porter_{}; bool porterKnown_=false; int64_t area_=0;
+    Menu menu_=Menu::Unknown; bool primed_=false, helloPending_=false, helloSent_=false, on_=true; uint64_t helloAt_=0;
+    std::vector<uint64_t> prevSlots_;
+    std::map<uint64_t,Mission> missions_; std::set<uint64_t> told_, completed_; std::set<std::string> logTold_;   // logTold_: a log line said once (a reason for a skipped arrival)
+    // helpers
+    uint64_t send(Request,Pending);
+    void applyCase(const Case&);
+    void unmap(Local&);
+    void vanished(uint64_t slot,Local&);
+    void deleteLocal(uint64_t slot,Local&);
+    void map(uint64_t slot,Local&,const std::string& id,bool mirror);
+    void loaded(const std::vector<cargo::Record>&);
+    void sendHello(const std::vector<cargo::Record>&);
+    void applyHello(const Pending&,const HelloReply&);
+    void giveRefused(int status,const std::string& text);
+    bool claimExpect(uint64_t slot,Local&,const cargo::Record&);
+    void matchLedger(uint64_t slot,Local&);
+    void matchUnit(uint64_t slot,Local&);
+    void storyUnits();
+    bool rowDelivered(uint64_t mission,int unit) const;
+    bool rowDelivered(const Local& l) const {return l.story&&rowDelivered(l.mission,l.unit);}
+    static std::string unitId(uint64_t mission,int unit);
+    void convergeLocal(uint64_t slot,Local&);
+    void convergeCases();
+    void lifeBatch();
+    bool leaseOther(const Entry&) const;
+    Request base(Op,const Entry&) const;
+};
+}

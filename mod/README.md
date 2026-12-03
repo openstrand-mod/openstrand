@@ -19,7 +19,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `config.h`, `config.cpp` | The `mod.json` parser and its rules |
 | `providers.*`, `pose.*`, `discovery*`, `signature.h`, `game_thread.*`, `timing.h` | Reading the game: signatures, the local pose, the game-thread hook, timing |
 | `double.*`, `puppet.*`, `body.*`, `others.*`, `crowd.*`, `gear.*`, `outfit.*`, `nametag.*`, `controls.*`, `bodylod.*`, `death_pose.*` | The bodies of the partner and of other players |
-| `cargo*`, `carry_*`, `structures.*`, `received.*`, `livebuild.*`, `roads.*`, `roadshare.*`, `enemies.*`, `bts.*`, `group*.*`, `storyboss.*`, `fights.*` | The shared world: cargo, structures, roads, enemies, bosses and the group-play features |
+| `cargo*`, `caseledger.*`, `carry_*`, `structures.*`, `received.*`, `livebuild.*`, `roads.*`, `roadshare.*`, `enemies.*`, `bts.*`, `group*.*`, `storyboss.*`, `fights.*` | The shared world: cargo, structures, roads, enemies, bosses and the group-play features |
 | `vehicle.*`, `ride.*`, `passenger.*`, `carts.*`, `othervehicles.*`, `parked.*`, `vehiclebody.*`, `vehicleload.*` | Vehicles and floating carriers |
 | `ui.*`, `dialog.*`, `help.*`, `serverinfo.*`, `chat.*`, `quickchat.*`, `notice.*`, `hudmarkers.*`, `mapicons.*`, `marker.*`, `debugmenu.*`, `roster.*`, `spectate.*`, `photo_mode.*` | What the player sees and presses: pages, chat, notices, markers, the debug menu, watching |
 | `hudrow.*`, `handprompt.*`, `promptlab.*` | Native action-HUD rows and their checked hooks, the next H hand-over action, and the lab verbs using the same presentation module |
@@ -44,6 +44,62 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `*_test.cpp`, `unit.cpp`, `test_*.py`, `mutants.py`, `build_fight_fakes.py` | Game-free tests and their mutants |
 | `find_signatures.py`, `generate_discovery_signatures.py`, `find_*.py`, `read_actor_resources.py`, `analyse_*.py`, `probe_*.py` | Research and analysis tools |
 | `game_offsets.md` | The game research record: addresses, layouts and evidence for build 13300582 |
+
+### Case ledger core
+
+`caseledger.*` is the mod's side of the case ledger (design: [docs/design/case-ledger.md](../docs/design/case-ledger.md), phase 2):
+the game-free core that replaces `groupcargo`'s `Plan` for ledger play. Each tick it takes the cargo records, the porter's
+place and area, whether the cargo menu is open, the account and the server's answers, and returns the requests to send
+(make, reserve, release, take, put, give, deliver, lose, gone, life, hello) and the game actions to carry out (create on
+the ground, add to the porter, delete a record, move, set life, initialise amount, veto a pick-up). It keeps the map of
+record slot handle to
+case id, reserves a case when the porter is within 4 m, reports a pick-up at once (or when the cargo menu closes with the
+case still carried; the 0.5 m walk only when the menu state is unknown), removes the loser's copy on a 409 and says who has
+the case, never reports back what it made itself, and sends `hello` after the start and after a load with nothing else
+reported until the answer is applied. `make -C mod caseledger-test` runs its tests and its mutants.
+
+The core distinguishes the porter (Player carrier 1, hands included), vehicle (Truck 3 or Bike 4), cart (2), and
+shelf (TerminalShelf 14 or location 9). Private-room storage (17) is a shelf with carrier `private-room`.
+A move into storage sends `put` with the holder's account and a carrier name; a move back sends `take`.
+Vehicle/cart carrier names are record `+0x84` as decimal text, stable within the same game across loads.
+The facility id is unknown from the record alone, so terminal shelves use `locker`. Hello lists stored records too
+and preserves their place. Other holders' storage has no local copy, and the core never creates storage records.
+The fake-world commands `vehicle HASH [TYPE ID]`, `shelf HASH` and `back HASH` exercise these paths;
+`test_cases_group.py` covers vehicle and shelf moves, reload and a truck-as-porter mutant. Live storage behavior is unknown.
+
+It is wired into the runtime behind `case_ledger` (off by default; on, `group_cargo`'s Plan does not run for that porter):
+`casecourier.*` is the one thread that posts the core's requests in order and reads `/coop/cases` at the feed's pace
+(answers handed back as tag, status and body); `mod_runtime_cases.cpp` (`tickCaseLedger`) reads the records every 250 ms,
+swaps the axes (the core and the server use the wire's, the game's records z up), carries out the actions with the existing
+cargo calls (create, add to the porter, delete), and logs `CASES ...` lines. Veto sets the record's `+0x204` bit 31 (only the record
+that still has the case's handle). SetLife writes the case and contents condition at `+0x30/+0x34`; it is enabled by
+default in the core. The holder's game supplies condition through the batched `life` operation; the ledger's condition
+is applied to ground copies, never repeatedly restored onto the holder's carried record. When a created or added record
+is matched to its case, SetAmount writes a positive initial amount at `+0x100` once; 0 keeps the item's default.
+These writes check the manager's vtable, record handle and in-use pointer on the game thread. Move places a lying copy where the ledger says
+with the game's own call (2cb2e00, research H7b), keeping its rotation. Status JSON `group_cases.setlife` and `setamount` count successful writes.
+The porter's account is learned from the server's answers (a make's
+owner, a take's holder, a reserve's lease, a hello's kept case). `test_cases_group.py` (`make -C mod pytest-cases_group`) runs
+two fake games on a real server; its mutants are `build/fake-cases-no-delete.so` (`MOD_MUTANT_CASES_WIRE_NO_DELETE`) and
+`build/fake-cases-no-veto.so` (`MOD_MUTANT_CASES_WIRE_NO_VETO`), plus `build/fake-cases-no-life.so`
+(`MOD_MUTANT_CASES_WIRE_NO_LIFE`) and `build/fake-cases-no-amount.so` (`MOD_MUTANT_CASES_WIRE_NO_AMOUNT`).
+The condition property damages Ann's carried case and checks Bob's copy after she sets it down; the amount property
+checks a material amount of 25 through creation on the ground and addition to a porter's load. Also `build/fake-cases-no-give.so` (`MOD_MUTANT_CASES_WIRE_NO_GIVE`) and
+`build/fake-cases-no-lose.so` (`MOD_MUTANT_CASES_WIRE_NO_LOSE`). With `group_handover` too, H on a ledger case calls
+`caseHandOver` (`mod_runtime_cases.cpp`): the core's `give` goes to the nearest player (his relay id as `to_relay`; the server
+resolves the account) and the Desk is not used for that case; `caseLoseWatch` tells the core (`Core::lost`) that a carried case
+was freed while the porter was down, otherwise a vanished carried case is `gone`. The feed says the caller's account (`me`), so a
+porter who has only been given cases knows it. Also `build/fake-cases-no-arrive.so`
+(`MOD_MUTANT_CASES_WIRE_NO_ARRIVE`); its properties include `story_take`, `story_down` and `story_deliver`.
+
+Story units: the units of an order under way are one case each for the group, named `u<mission>.<unit>` and matched by
+mission and unit, never by hash. The runtime hands the core the missions with an open row (per mission the units delivered
+here and the destination, from `storycases`); an unknown unit on the back is made for the porter, a unit held by another,
+on the ground elsewhere or delivered loses this game's copy, a ground unit with no local copy is created (carrying its
+tag), a row that turns delivered here delivers the case, and a unit the group delivered gets an *arrived copy* at this
+game's destination (`Action::Arrive`: within 60 m of it and while the row is open, never reported to the ledger). With
+`case_ledger` on, `storycases`' own casehold, hand-in and journal transport does not run for those units (its finish
+policies stay). Core mutants: `CASELEDGER_UNIT_BY_HASH`, `CASELEDGER_UNIT_DELIVERED_KEPT`, `CASELEDGER_ARRIVED_REPORTED`.
 
 ## Build and test
 

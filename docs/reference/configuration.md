@@ -153,6 +153,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | Key | Type | Default | What it does | Doc |
 |---|---|---|---|---|
 | `group_cargo` | bool | false | Cargo set down shared through the server | [doc](features/group-cargo.md) |
+| `case_ledger` | bool | false | Cargo set down and picked up through the server's case ledger (one real object per case); replaces `group_cargo`'s set-down sharing while on; with `group_handover` H on a ledger case is the ledger's `give` (no offer); a carried case freed by the game while its porter is down is `lose`, a used one `gone`; needs the server's rule `cargo` | [doc](features/group-cargo.md#the-case-ledger-case_ledger) |
 | `group_handover` | bool | false | H hands held cargo to the nearest other player, the server deciding each step | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
 | `handover_prompt` | bool | `group_handover` | The next H hand-over action in the native action HUD, keyboard/mouse only | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
 | `handover_key` | integer 1..254 | 72 (H) | The hand-over key | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
@@ -353,6 +354,7 @@ Values and combinations:
 - `group_signs requires online_server, strand_token and game_thread`
 - `group_ziplines requires build_received, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `group_cargo requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
+- `case_ledger requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `parked_vehicles requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `group_board requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `group_orders requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`

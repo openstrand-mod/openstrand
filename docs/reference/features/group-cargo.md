@@ -23,3 +23,18 @@ player's item …`, `CARGOSRV another player took it: removed record …`. Not c
 within the 3 s between reads (each keeps one), cargo of a world that is the server's going into the save (no way to
 leave it out is known yet), a crate's heading. `groupcargo.h`; tests `groupcargo_test.cpp`, mutants `LOSE_EARLY_TAKE`,
 `KEEP_TAKEN`, `FAR`; config mutant `CONFIG_GROUP_CARGO`; launcher mutant `GROUP_NO_CARGO`.
+
+## The case ledger (`case_ledger`)
+
+With `case_ledger` (off by default; the same requirements as `group_cargo`; the server's rule `cargo` on) a porter's cargo is
+shared through the server's case ledger instead of the `group_cargo` Plan, which does not run for him. One real object per case:
+a crate he sets down is a case on the ground for the others, whose games make it; one picked up is reserved (within 4 m) and
+taken, the loser of two pick-ups has his copy removed and is told who has it; a load of his game is answered by `hello`, which
+keeps what he carries without a second copy. Design: [docs/design/case-ledger.md](../../design/case-ledger.md); server:
+[server-api.md](../server-api.md#case-ledger-coopcases). Code: `caseledger.*` (the core), `casecourier.*` (the thread),
+`mod_runtime_cases.cpp` (the game side). The log says `CASES on`, `CASES hello sent/answered`, `CASES <op> <id> -> status N`,
+`CASES create/add/delete ...`. The core's decisions are in the log too: `CASES hello applied: N carried items asked, keep K, remove R, adopt A`,
+`CASES unit <id> delivered because its order <m> completed here ...`, `CASES unit <id> arrived copy not made: <reason>` (once per unit and
+reason) and `CASES <id> life written N times in S s` when one action keeps coming back for the same case ([logs.md](../logs.md)). Not done yet (logged as `CASES <action> not applied (unverified)`): moving a record, writing a
+case's condition, making a record not take-able while another porter holds the lease. The cargo menu's state is not read yet,
+so a pick-up is reported after a short walk. Test: `test_cases_group.py`.

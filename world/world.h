@@ -6,6 +6,7 @@
 #include "fast_timers.h"
 #include "limits.h"
 #include "handover.h"
+#include "cases.h"
 #include "footpaths.h"
 #include "identity.h"
 #include "stats.h"
@@ -154,6 +155,7 @@ struct ImportResult { size_t added=0,updated=0,unchanged=0,removed=0,filtered=0,
 //   contracts on|off: a player's strand contracts (contracts.h) put those builders' objects, locker cases and lost cargo
 //   first in what his game is handed; off: they are kept and listed but change no answer
 struct Policy {
+    int64_t caseAbsentSeconds=600; // carried cases return to ground after this absence; 0 keeps them forever
     int64_t playerRate=20,playerBurst=200,newAccounts=10,accountWindow=86400;
     std::string jobs="everyone",jobActions="boss",jobSaves="off",jobBoard="on",jobFallback="off";
     std::string preset="friends",join="invite",build="everyone",acceptOffers="auto",withdrawal="go",offerBuilds="yes",offerOld="no",order="newest",identity="none",challenges="everyone";
@@ -270,7 +272,7 @@ public:
     bool fastTimers() const {return fastTimers_;}
     const Timers& timers() const {return world::timers(fastTimers_);}
     void noteLike(uint64_t from,uint64_t to,uint32_t serial);
-    void noteTravel(uint64_t relayId,uint32_t area,const std::array<double,3>& position,uint16_t flags,uint64_t ms);
+    void noteTravel(uint64_t relayId,uint32_t area,const std::array<double,3>& position,uint16_t flags,uint64_t ms,int64_t seconds=0);
     Reply notices(const std::string& token,const std::string& since,int64_t now);
     // Text chat (README, "Text chat"): a game's notice token names the player. chatRead: `on`, `next` (what to ask for next
     // time) and the lines from `since` on, at most ChatBatch; without `since`, none (a game joining sees no history).
@@ -303,6 +305,8 @@ public:
     // and reads, as built does, the crates of others and the ids of those taken since a version.
     Reply cargoSay(const std::string& token,const std::string& body,int64_t now);
     Reply cargoRead(const std::string& token,const std::string& since,int64_t now);
+    Reply casesSay(const std::string& token,const std::string& body,int64_t now);
+    Reply casesRead(const std::string& token,const std::string& since,const std::string& area,const std::string& x,const std::string& z,const std::string& radius,int64_t now);
     // Cargo handed from one player to another (policy `cargo`; handover.h, README "Cargo handed over"): a game says one
     // step of a hand-over ({"op":"offer|accept|withdraw|released|cannot|received",...}) and reads its own and those it
     // may take. `relay`: the relay id the game says it has (under identity keys the server's own record of it counts).
@@ -499,6 +503,9 @@ private:
     void crateGone(const std::string& id){cargoGone_.emplace_back(id,++stamps_);if(cargoGone_.size()>CargoGoneMax){cargoFloor_=cargoGone_.front().second;cargoGone_.pop_front();}}
     void cargoPrune(int64_t now);
     handover::Store handovers_;   // cargo handed over (handoverSay); saved with the world
+    cases::Store cases_;
+    std::map<std::string,cases::Place> casePlaces_;
+    cases::Place casePlace(const std::string& holder,const std::string& where,const std::string& carrier,int64_t now) const;
     handover::Who handoverWho(const std::string& token,const Player& p,const std::string& relay) const;
     // Vehicles left for the others: kind (1 bike, 2 truck), variant and paint as the game words them, the place (game axes)
     // and rotation (row-major), and the relay id the owner's mod gave (pid).

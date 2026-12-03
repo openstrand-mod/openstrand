@@ -803,6 +803,23 @@ std::function<void(uint32_t)> nativeCargoDelete(discovery::Sampler& s){
     return [erase](uint32_t id){erase(id);};
 #endif
 }
+std::function<void(uint64_t,const Transform&)> nativeCargoPlace(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("native cargo API requires Windows");
+#else
+    // mov r11,rsp; push rbp; push rdi; push r14; sub rsp,0x80; mov rax,[rip+cookie] (research/cargo-identity-re.md H7b)
+    const std::vector<uint8_t> sig={0x4c,0x8b,0xdc,0x55,0x57,0x41,0x56,0x48,0x81,0xec,0x80,0,0,0,0x48,0x8b,0x05,0x1b,0xe2,0x2a,0x02};
+    unsigned count=0;
+    for(auto section:s.sections)if(section.executable){
+        std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"cargo code unreadable");
+        for(auto at=code.begin();(at=std::search(at,code.end(),sig.begin(),sig.end()))!=code.end();++at){
+            ++count;require(section.address+size_t(at-code.begin())==s.base+0x2cb2e00,"cargo place signature moved/duplicated");}
+    }
+    require(count==1,"cargo place signature missing/ambiguous");
+    using PlaceFn=void(*)(uint64_t,const Transform*,char);auto place=reinterpret_cast<PlaceFn>(s.base+0x2cb2e00);
+    return [place](uint64_t record,const Transform& t){place(record,&t,1);};
+#endif
+}
 std::function<void(uint8_t,const Transform&,bool)> nativeConstruct(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native construction API requires Windows");

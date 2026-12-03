@@ -118,6 +118,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "ziplines_fixture.h"
 #endif
 #include "groupcargo.h"
+#include "casecourier.h"
 #include "handover.h"
 #include "handprompt.h"
 #include "parked.h"
@@ -1432,6 +1433,7 @@ struct Runtime final:ds::Transport {
     std::filesystem::path environmentCommand;std::unique_ptr<mod::environment::Reader> environmentReader;
     std::unique_ptr<mod::environment::Sync> environmentSync;uint64_t environmentReadAt=0,environmentApplyAt=0;bool environmentSend=false;std::string environmentLastRow;
     std::unique_ptr<mod::weather::Share> weatherShare;std::optional<float> hostRain;uint64_t hostRainAt=0;   // guest: shared rain
+    std::function<void(uint64_t,const mod::puppet::Transform&)> cargoPlace;   // record address, new place (research H7b)
     std::function<void(uint32_t)> cargoGive,cargoDelete;std::function<void(uint8_t,const mod::puppet::Transform&,bool)> construct;std::function<uint32_t(uint8_t,const mod::puppet::Transform&,const std::vector<uint16_t>&)> constructRequest;std::function<bool(uint64_t,unsigned,bool)> partToggle;
     std::function<void(const std::array<float,4>&,const std::array<float,4>&,const mod::puppet::Transform&,bool,bool,bool)> unconstruct;
     std::function<void()> continueLastSave;mod::AutoContinue autoContinue;bool autoNoted=false,continueAgain=false;
@@ -1721,6 +1723,56 @@ struct Runtime final:ds::Transport {
     mod::cargo::Sync groupSync;std::unique_ptr<mod::groupcargo::Plan> groupPlan;std::unique_ptr<mod::groupcargo::Courier> courier;
     uint64_t groupReadAt=0,groupFullAt=0,groupMade=0,groupRemoved=0,groupPlaced=0,groupTook=0;unsigned groupLimit=mod::cargo::FirstRecords;
     void tickGroupCargo(uint64_t now);
+    // --- The case ledger (caseledger.h, casecourier.h; docs/design/case-ledger.md): with case_ledger, in place of group_cargo's
+    // set-down sharing. Every 250 ms the records are read and handed to the core with the porter's place (wire axes: the core
+    // and the server share them, the records' game axes are swapped on the way in and out); its requests go to `…/coop/cases`
+    // through the courier, its actions are done with the game's cargo calls (or the fake world's). The tickGroupCargo of the same
+    // porter does not run.
+    std::unique_ptr<mod::caseledger::Core> caseCore;std::unique_ptr<mod::caseledger::Courier> caseCourier;
+    uint64_t caseReadAt=0,caseFullAt=0;unsigned caseLimit=mod::cargo::FirstRecords;bool caseUnavailableNoted=false,caseFeedNoted=false;
+    std::string caseAccount;   // this porter's account on the server, learned from an answer (a make's owner, a hello's kept case)
+    struct CaseSent {mod::caseledger::Op op=mod::caseledger::Op::Take;std::string id;size_t count=0;};   // a life batch: its first id and how many
+    std::map<uint64_t,CaseSent> caseSent;                              // request tag -> what it was, for the log
+    struct CaseGive {std::string id;uint32_t hash=0;uint64_t at=0;};
+    std::vector<CaseGive> caseGives;                                   // AddToPorter done, the record not seen yet (8 s, then addFailed)
+    std::map<std::string,uint64_t> caseLogAt;                          // log throttle by line kind
+    struct CaseRepeat {uint64_t start=0;unsigned count=0;bool told=false;};
+    std::map<std::string,CaseRepeat> caseRepeats;                      // actions repeating for one case (log only)
+    void caseRepeated(const char* what,const std::string& id,uint64_t now);   // counts an action; says when it repeats for the same case
+    struct CaseCounts {uint64_t sent=0,fed=0,created=0,added=0,deleted=0,unapplied=0,notices=0,failed=0,vetoes=0,moves=0,setlife=0,setamount=0,arrived=0;} caseCount;
+    std::function<std::vector<mod::cargo::Record>(bool)> caseRecords;
+    std::function<void(uint32_t,const std::array<double,3>&)> caseMake;     // CreateBaggage(hash, game axes)
+    std::function<void(uint32_t)> caseAdd,caseRemove;                       // CreateAndAddBaggageToPlayer(hash); DeleteBaggage(index)
+    std::function<bool(uint32_t,uint64_t,bool)> caseVeto;
+    std::function<bool(uint32_t,uint64_t,const std::array<double,3>&)> caseMove;   // record index, its slot handle, the place (game axes): lying cases only
+    std::function<bool(uint32_t,uint64_t,unsigned,const float*)> caseWrite; // guarded record writes: +30/+34 condition, +100 amount
+    // A unit of an order (Create with a tag, Arrive): made with the order's own creator (orderload.h, the one storycases uses), game axes.
+    std::function<bool(const mod::caseledger::Action&,const std::array<double,3>&)> caseMakeUnit;
+    // The orders of this game's story under way that the ledger keeps (tickStoryCases, from the rows it reads): their delivered units and
+    // destination, game axes. Empty unless Shared story is on with the ledger.
+    std::map<uint64_t,mod::caseledger::Mission> caseMissions;
+    std::set<uint64_t> caseCompleted;   // orders seen to complete in this game while the ledger had them (caseledger.h, Tick::completed)
+    std::string caseMissionsNoted;   // the log line for the last set of orders given to the core
+    void tickCaseLedger(uint64_t now);
+    // Hand-over, loss and use through the ledger (docs/design/case-ledger.md "What becomes of today's features"): H on a ledger case
+    // is the ledger's `give` to the nearest player (caseHandOver, called by tickGroupHandover; other cases keep the Desk); a
+    // carried ledger case whose record is freed within 30 s of the porter going down was made lost cargo by the game (`lose`),
+    // any other one was used up (`gone`, the core's own default).
+    bool caseHandOver(const mod::handover::Choice&,const std::optional<mod::handover::Near>& target,uint64_t now);
+    void caseLoseWatch(const std::vector<mod::cargo::Record>&,uint64_t now);
+    std::map<uint64_t,std::string> caseGiveTo;                         // give request tag -> the receiver's name, for the line when it is done
+    std::set<uint64_t> caseCarried;uint64_t caseDeadAt=0;              // the slots of the ledger cases on his back at the last read; when he last was down
+    bool caseLog(const std::string& kind,uint64_t now,uint64_t everyMs);
+    // One log line per key at most every everyMs (safe from any thread): a failure that is swallowed and tried again every tick still leaves a trace.
+    void noteLimited(const std::string& key,uint64_t everyMs,const std::string& text);
+    void tickServerFailures(uint64_t now);   // the strand server's answers that were not 2xx, one line per kind a minute (strand_notices.h takeFailures)
+    uint64_t serverFailuresAt=0;
+    std::mutex noteLimitedLock;std::map<std::string,uint64_t> noteLimitedAt;
+#ifdef MOD_FAKE_NETWORK
+    std::vector<mod::cargo::Record> fakeLedger;uint32_t fakeLedgerNext=3000;uint64_t fakeLedgerSlot=0x5000;   // the fake porter's load and the world's cargo near him
+    std::map<uint64_t,mod::caseledger::Mission> fakeMissions;                                                 // the fake game's orders under way (game axes)
+    int fakeLedgerCommand(const std::string& text);                       // mod_test_cases
+#endif
     // --- Cargo handed to another player in group play (handover.h): with group_handover. The key (H) takes an offer
     // shown here, else takes back this porter's open offer, else offers the cargo he holds to the nearest other player
     // shown within 4 m. The server decides each step (`…/coop/handover`); the game's own calls take the item out of the
@@ -1963,7 +2015,7 @@ struct Runtime final:ds::Transport {
     mod::marker::KeyEdge chatEdge;std::vector<mod::colours::Text> chatLines;std::filesystem::path chatCommand;std::vector<mod::chat::Press> chatScripted;bool chatOpenCommand=false;
     // P: the server page (serverinfo.h, tickServerInfo).
     struct MapWhere {std::atomic<float> x{0},y{0};std::atomic<uint32_t> area{0};std::atomic<bool> known{false};};std::shared_ptr<MapWhere> mapWhere=std::make_shared<MapWhere>();
-    std::unique_ptr<mod::mapicons::Link> mapLink;const mod::mapicons::Board* mapBoard=nullptr;bool mapHooked=false,areaTried=false;uint32_t gameArea=0;uint64_t mapNotedUpdates=0,mapNotedAt=0;std::function<uint32_t()> areaOf;std::filesystem::path mapCommand;
+    std::unique_ptr<mod::mapicons::Link> mapLink;const mod::mapicons::Board* mapBoard=nullptr;bool mapHooked=false,areaTried=false,areaZeroNoted=false;uint32_t gameArea=0;uint64_t mapNotedUpdates=0,mapNotedAt=0;std::function<uint32_t()> areaOf;std::filesystem::path mapCommand;
     mod::travel::Answer travelAnswer;mod::travel::Decision travelDecision;std::unique_ptr<mod::travel::Menu> travelMenu;
     std::future<mod::strand::Fetched> travelRead;std::string travelWanted,travelPending;bool travelOpen=false;uint64_t travelNextPoll=0,travelLastAnswer=0,travelEntity=0;
     std::unique_ptr<mod::join::Mover> travelMover;

@@ -106,6 +106,7 @@ std::vector<Rule> build() {
     r.push_back(choice("travel","Travel to another player",G::Story,"Who may travel to another player (player keys are required).",
         {{"everyone","everyone"},{"friends","friends"},{"nobody","nobody"}}));
     r.push_back(number("travel_cases","Cases carried in travel",G::Story,"The most cases a player may carry when he travels.",0,1000,"cases"));
+    r.push_back(number("case_absent_seconds","Carried cases of an absent player",G::Story,"How long the cases a player carries stay his after he leaves. After that they lie where he was, for the others to pick up.",0,2592000,"seconds","they stay his"));
     r.push_back(number("travel_cooldown","Time between travels",G::Story,"How long a player waits between travel requests.",10,3600,"seconds"));
     r.push_back(choice("test_mode","Test mode",G::Story,"Starts every player's game in test mode: unlimited materials, stamina and blood. For testing: the game does not play as it should.",
         {{"off","the game plays as usual"},{"on","test mode for everyone here"}},"The game does not play as it should in test mode."));

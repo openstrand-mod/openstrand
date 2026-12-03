@@ -44,6 +44,19 @@ server's notice token (`handover.h`; the server's side [Cargo handed over](../se
   restart), mutants `HANDOVER_EQUIPMENT_ANY`, `_EQUIPMENT_HAND`, `_GEAR_OTHER`, `_GEAR_ADOPTED`; `test_handover_group.py`
   `equipment` (a ladder handed over through the real `openstrand-server`, an item kept; the fake load spec `HASHgCASE@SLOT`).
 
+**With `case_ledger` on**, H on a case of the [case ledger](../../design/case-ledger.md) (ordinary cargo, kind 7, no order) is not
+an offer: the porter's game sends the ledger's `give` for that case at once, to the nearest other player within 4 m (named by
+his relay id, `to_relay`; the server resolves the account and checks that he is within 10 m of the giver, same area). "You
+handed your cargo to Bob." is the giver's line; Bob's game finds the case in the ledger as his and makes it in his load (as for
+any case the ledger gives him), the giver's copy goes. There is no offer, no second key and no waiting: a refused give (too far,
+the case moved meanwhile, not his) leaves the case on the giver's back and tells him once ("Could not hand the cargo over: he is
+too far away."). Nobody within 4 m: "Nobody is near enough to hand cargo to." A case that is not in the ledger (his own gear,
+cargo the ledger does not keep, a case not reported yet) keeps the offer flow above. Loading a ledger case onto a vehicle
+(`group_load`) is not done through the ledger yet: H next to a vehicle with a ledger case in hand hands it to a player or
+says nobody is near. Tests: `test_cases_group.py` `give` (the case goes to Bob 2 m away, Ann's copy goes, the ledger says
+porter Bob, the old hand-over is not used; 40 m away nothing is handed and the server's 403 leaves the case with Ann),
+`caseledger_test.cpp` `givingRefused`, `world/cases_test.cpp` `giveByRelay`; mutant build `fake-cases-no-give.so`.
+
 With keyboard/mouse and the default H key, the native action HUD shows the next hand-over action:
 
 | State | Heading | Action with H keycap |
@@ -55,7 +68,8 @@ With keyboard/mouse and the default H key, the native action HUD shows the next 
 The heading has no glyph. An incoming offer has the same priority as the key itself (named-to-him first, then the
 newest); an open outgoing offer precedes a new gift. An offer still being sent has no rows because H cannot take it
 back yet. No other state shows rows. H assigned to carrying a player or loading a vehicle also hides the pair.
-The decision uses `Desk::selection`, also called afresh by `press`; the rows never reserve an action or a recipient.
+The decision uses `Desk::selection`, also called afresh by `press`; the rows never reserve an action or a recipient. With `case_ledger` on, a ledger case shows the same giver rows: H then hands it over at once through the ledger's `give`
+(no offer follows, so no Take Back or Take Cargo rows for it).
 The received cargo summary can be truncated, so a summary at its entry limit supplies no case count.
 
 `hudrow.h/.cpp` owns the producer and renderer hooks, token-checked row removal, text, H streaming and heading

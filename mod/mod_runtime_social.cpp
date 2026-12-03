@@ -861,6 +861,7 @@ namespace mod_runtime {
             else note("ZIPLINES ignored command for another process\n");}
     }
     void Runtime::tickGroupCargo(uint64_t now) {
+        if(config.caseLedger)return;   // the case ledger shares this porter's cargo (tickCaseLedger), not this Plan
         if(!config.groupCargo||config.strandToken.empty()||config.onlineServer.empty()||!sampler||!cargoCreate||!cargoManagerSlot)return;   // the token is enough (tickLiveBuild)
         if(!courier){
             auto at=serverAt();if(!at)return;
@@ -990,7 +991,7 @@ namespace mod_runtime {
             handGive=[this](uint32_t hash){cargoGive(hash);};
             handDrop=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
 #else
-            handRecords=[this](bool){return fakeHand;};
+            handRecords=[this](bool){return config.caseLedger?fakeLedger:fakeHand;};   // with the ledger the fake porter's load is the ledger's
             // The fake porter's carrier: what mod_test_hand_set put in a slot, in its order (the last on top), else nothing
             // readable (the records alone, as before).
             handCarried=[this]()->std::optional<std::vector<mod::carry::Item>>{
@@ -1072,7 +1073,9 @@ namespace mod_runtime {
                 note(("HANDOVER gear chosen: item "+std::to_string(choice.hash)+" record "+std::to_string(choice.index)+" case type "+std::to_string(c)+"\n").c_str());}
             // The key's target: an offer shown or his own hand-over first; else his load offer, or a vehicle he stands next
             // to (cargo only: gear goes to a player); else the nearest player (the hand-over).
-            if(loadOwns)
+            // With the case ledger a ledger case is handed over by the ledger's `give` (caseHandOver), never by the Desk.
+            if(config.caseLedger&&caseHandOver(choice,mod::handover::nearest(here,nearby),now)){}
+            else if(loadOwns)
                 handleLoad(loadDesk->press(choice,aimed,here,int64_t(gameArea),now));
             else handle(handDesk->press(choice,mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}
         if(promptRow.active()){stopHandPrompt("prompt lab",now);return;}
@@ -1272,7 +1275,7 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
             try{passengerApi=mod::passenger::nativeApi(*sampler);note("PASSENGER ready: the passenger key gets on and off another player's truck or bike\n");}catch(const std::exception& e){note((std::string("PASSENGER unavailable: ")+e.what()+"\n").c_str());}
 #ifdef _WIN32
-            try{rideTeleport=mod::join::nativeTeleport(*sampler);}catch(const std::exception&){}
+            try{rideTeleport=mod::join::nativeTeleport(*sampler);}catch(const std::exception& e){noteLimited("ride-teleport",60000,std::string("RIDE teleport call unavailable: ")+e.what());}
 #endif
 #else
             passengerApi=fakePassengerApi();rideTeleport=[](uint64_t,const mod::puppet::Transform&){};   // the fake world's (movePorter)
