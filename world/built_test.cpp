@@ -303,8 +303,20 @@ static void wear(){
     for(size_t i=1;i<WearPerPlayer;++i)if(say(tc,1000+int64_t(i),1,0)!=200){CHECK(false);break;}
     CHECK(say(tc,999999,1,0)==429&&say(tc,7,280,0)==200);
 }
+// A climbing anchor's rope line (ri: pitch, heading, length) reaches the other players' reads as the builder's game sent
+// it: their mod builds the rope from it (mod/livebuild.h Rope; without it a rope of no length crashed a tester's game).
+static void rope(){
+    Server s;
+    auto ann=s.signIn("ann","Ann");s.signIn("bob","Bob");auto tb=s.token("bob");
+    auto r=s.w.call(ann,"createObject","{\"t\":\"r\",\"st\":\"0\",\"q\":226,\"px\":1,\"py\":2,\"pz\":3,\"exp\":5,\"ri\":{\"p\":-6000000,\"h\":9000000,\"l\":2450000}}",s.now);
+    CHECK(r.status==200);
+    auto d=s.doc(tb);CHECK(d.get("objects").items().size()==1);
+    for(auto& o:d.get("objects").items()){
+        CHECK(o.get("t").string()=="r"&&o.get("ri").isObject());
+        CHECK(o.get("ri").get("p").integer()==-6000000&&o.get("ri").get("h").integer()==9000000&&o.get("ri").get("l").integer()==2450000);}
+}
 int main(){
-    reads();held();cargo();events();orders();supply();wear();
+    rope();reads();held();cargo();events();orders();supply();wear();
     if(failures){std::fprintf(stderr,"%u built oracle failures\n",failures);return 1;}
     std::puts("built oracles passed");return 0;
 }

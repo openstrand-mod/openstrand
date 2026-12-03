@@ -608,7 +608,11 @@ json::Value World::objectResponse(const Object& o) const {
 #endif
         comments.push(c);}
     r.set("cm",comments);
+#ifndef MUTANT_BUILT_NO_RI
     for(const char* k:{"ri","si","bi","pi","vi","ei","ci"})if(p.get(k).isObject())r.set(k,p.get(k));
+#else
+    for(const char* k:{"si","bi","pi","vi","ei","ci"})if(p.get(k).isObject())r.set(k,p.get(k));
+#endif
     r.set("tags",p.has("tags")?p.get("tags"):Value::array());
     return r;
 }
