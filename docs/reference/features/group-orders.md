@@ -54,8 +54,10 @@ take-order behaviour, finish style, last-case behaviour and delivered-cargo beha
 stops sharing and recovers absent cases. The mod reads policy every 10 s. An unreadable answer keeps the last good
 one until it is 60 s old; after that, before any good answer, and for a rule the server does not know, `players` applies.
 
-`share_story_cases` (off by default; requires `group_orders`) splits the cases of a shared main or sub order among
-players on one server. Every player must already have that same mission under way in their own save. Different
+`share_story_cases` (on by default with `case_ledger` and `group_orders`, otherwise off; `false` opts out) splits the cases of a shared
+main or sub order among players on one server. With the case ledger on (the default in group play) the ledger keeps each case as one
+object: `story_take_cases`, `story_last_case` and `story_delivered_cargo` are accepted and ignored, the launcher no longer offers them, and the
+sections below on those three describe only the older behaviour that `"case_ledger":false` brings back. Every player must already have that same mission under way in their own save. Different
 story points stay separate. This is group play; the two-player link is unchanged.
 
 A story party is implicit: `2^52 + mission id`, outside standard orders' random party range. The mod never sends

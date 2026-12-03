@@ -157,13 +157,9 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     GroupChoices c;
     auto flag=[&](const char* key){return strand::iniGet(ini,"launcher",key)=="1";};
     c.storyCases=flag("share_story_cases");
-    if(strand::iniGet(ini,"launcher","story_take_cases")=="share")c.storyTake="share";
     if(strand::iniGet(ini,"launcher","story_finish")=="together")c.storyFinish="together";
     if(strand::iniGet(ini,"launcher","story_finish")=="host")c.storyFinish="host";
     {auto early=strand::iniGet(ini,"launcher","story_early_finish");if(early=="ask"||early=="all")c.storyEarly=early;}
-    auto last=strand::iniGet(ini,"launcher","story_last_case"),delivered=strand::iniGet(ini,"launcher","story_delivered_cargo");
-    if(last=="always")c.storyLast=last;
-    if(delivered=="keep")c.storyDelivered=delivered;
     auto skip=strand::iniGet(ini,"launcher","cutscene_skip");
     if(skip=="majority"||skip=="all"||skip=="host")c.cutsceneSkip=skip;
     auto vote=strand::iniGet(ini,"launcher","cutscene_vote_seconds");
@@ -183,7 +179,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
 }
 std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupChoices& c) {
     auto b=[](bool v){return std::string(v?"1":"0");};
-    std::vector<std::pair<std::string,std::string>> pairs{{"share_story_cases",b(c.storyCases)},{"story_take_cases",c.storyTake},{"story_finish",c.storyFinish},{"story_last_case",c.storyLast},{"story_delivered_cargo",c.storyDelivered},
+    std::vector<std::pair<std::string,std::string>> pairs{{"share_story_cases",b(c.storyCases)},{"story_finish",c.storyFinish},
             {"cutscene_skip",c.cutsceneSkip},{"cutscene_vote_seconds",std::to_string(c.cutsceneVote)},
             {"spectate",b(c.spectate)},{"group_bosses",b(c.storyBosses)},{"host_fights",b(c.hostFights)},{"join_fights",b(c.joinFights)},
             {"group_enemy_positions",b(c.enemyPositions)},{"group_enemy_authority",b(c.enemyAuthority)},
@@ -208,14 +204,9 @@ std::string groupChoicesConfig(const Session& s) {
     if(c.storyCases&&token) {
         json+=",\"share_story_cases\":true";
 #ifndef MUTANT_CHOICES_STORY_OPTIONS
-#ifndef MUTANT_CHOICES_STORY_TAKE
-        json+=",\"story_take_cases\":\""+std::string(c.storyTake=="share"?"share":"keep")+"\"";
-#endif
 #ifndef MUTANT_CHOICES_STORY_FINISH
         json+=",\"story_finish\":\""+std::string(c.storyFinish=="host"?"host":c.storyFinish=="together"?"together":"each")+"\"";
 #endif
-        json+=",\"story_last_case\":\""+std::string(c.storyLast=="always"?"always":"delivered")+"\"";
-        json+=",\"story_delivered_cargo\":\""+std::string(c.storyDelivered=="keep"?"keep":"remove")+"\"";
 #ifndef MUTANT_CHOICES_STORY_EARLY
         json+=",\"story_early_finish\":\""+std::string(c.storyEarly=="ask"||c.storyEarly=="all"?c.storyEarly:"allow")+"\"";
 #endif

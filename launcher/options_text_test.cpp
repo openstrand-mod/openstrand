@@ -112,7 +112,7 @@ int main(int argc,char** argv){
     {auto o=op::forIni("cutscene_skip");check(o&&std::string(o->what).find("F10")!=std::string::npos&&std::string(o->what).find("3 seconds")!=std::string::npos,"the skip help names the real key");}
     check(!op::forControl("CutsceneTogether")&&!op::forIni("cutscene_together"),"the unwired cutscene wait is not offered");
     {auto o=op::forIni("cutscene_skip");check(o&&std::string(o->what).find("The host may have set this")!=std::string::npos&&o->control==std::string("CutsceneSkip"),"the cutscene rule explains the host rule");}
-    for(auto key:{"share_story_cases","story_take_cases","story_last_case","story_delivered_cargo"}){
+    for(auto key:{"share_story_cases"}){
         auto o=op::forIni(key);
         check(o&&std::string(o->what).find("The host may have set this.")!=std::string::npos,std::string("story choices explain the host rule: ")+key);
         check(o&&o->who==op::Who::Group,std::string("the story choices say the whole group must agree: ")+key);
@@ -122,11 +122,11 @@ int main(int argc,char** argv){
     {auto o=op::forIni("story_finish");check(o&&o->status==op::Status::Plain&&o->who==op::Who::Group,"the finish style affects the group");
      check(o&&std::string(o->what).find("next start")!=std::string::npos&&std::string(o->what).find("save")!=std::string::npos,"the host finish says the host's save is offered at the next start");}
     // The story choices only act while Split story cargo is on (the mod refuses them otherwise): each one says so, in the order the page shows them.
-    for(auto key:{"story_take_cases","story_delivered_cargo","story_last_case","story_finish","story_early_finish"}){auto o=op::forIni(key);check(o&&std::string(o->what).find("Needs Split story cargo.")!=std::string::npos,std::string("a story choice says it needs Split story cargo: ")+key);}
+    for(auto key:{"story_finish","story_early_finish"}){auto o=op::forIni(key);check(o&&std::string(o->what).find("Needs Split story cargo.")!=std::string::npos,std::string("a story choice says it needs Split story cargo: ")+key);}
     {auto o=op::forIni("share_story_cases");check(o&&std::string(o->what).find("choices below need this on")!=std::string::npos,"Split story cargo says the choices below need it");}
     for(auto key:{"cutscene_vote_seconds","cutscene_window_seconds"}){auto o=op::forIni(key);check(o&&std::string(o->what).find("Does nothing while everyone skips alone.")!=std::string::npos,std::string("a vote setting says when it does nothing: ")+key);}
     {std::vector<std::string> order;for(auto& o:op::all())if(std::string(o.ini).rfind("story_",0)==0||std::string(o.ini)=="share_story_cases")order.push_back(o.ini);
-     check(order==std::vector<std::string>({"share_story_cases","story_take_cases","story_delivered_cargo","story_last_case","story_finish","story_early_finish"}),"the story choices are listed in the order the page shows them");}
+     check(order==std::vector<std::string>({"share_story_cases","story_finish","story_early_finish"}),"the story choices are listed in the order the page shows them");}
     for(auto key:{"spectate","host_fights","join_fights","group_bosses","group_enemy_positions","group_enemy_authority"}){
         auto o=op::forIni(key);check(o&&o->status!=op::Status::Unfinished,std::string("a built group option has no label: ")+key);}
     check(op::forIni("body_detail_metres")&&op::forIni("body_hide_metres"),"the far-character distances are explained");

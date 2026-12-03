@@ -68,7 +68,7 @@ def main():
     mutants = {
         'a label takes an enumerator id': ('label(0,252,', 'label(0,200,'),
         'the group page falls back into the labels': ('StoryCases=300', 'StoryCases'),
-        'two labels share a literal id': ('label(PageGroup,261,', 'label(PageGroup,262,'),
+        'two labels share a literal id': ('label(PageGroup,278,', 'label(PageGroup,293,'),
     }
     for name, (old, new) in mutants.items():
         if old not in source:

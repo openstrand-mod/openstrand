@@ -153,7 +153,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`story_cases`**: Story cargo. `players` uses each player's own sharing setting; `off` stops
   story-case sharing for everyone; `on` makes every player with `group_orders` enabled share without a local
   `share_story_cases` setting. Players share by default (`share_story_cases` follows `group_orders` and the case ledger). A mod without `group_orders` cannot start sharing and logs that once.
-- **`story_take_cases`**: Story cargo; read only for mods without the case ledger (the ledger always keeps one object per case; the value stays valid in `world.json`). `players` uses each player's
+- **`story_take_cases`**: Story cargo; read only for mods without the case ledger (the ledger always keeps one object per case; the value stays valid in `world.json`). The launcher's owner screen no longer offers this rule, `story_last_case` or `story_delivered_cargo`. `players` uses each player's
   own setting; `keep` keeps all carried cases when taking an order; `share` removes fresh duplicates already held
   by another player, with journal recovery at the taker's place.
 - **`story_finish`**: `players` uses each player's own finish style; `each` keeps independent

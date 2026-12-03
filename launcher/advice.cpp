@@ -39,7 +39,7 @@ Set apply(Style style,Set s) {
     if(style==Style::Custom)return s;
     const GroupChoices d;
     auto& c=s.choices;
-    c.storyCases=d.storyCases;c.storyTake=d.storyTake;c.storyFinish=d.storyFinish;c.storyLast=d.storyLast;c.storyDelivered=d.storyDelivered;c.storyEarly=d.storyEarly;
+    c.storyCases=d.storyCases;c.storyFinish=d.storyFinish;c.storyEarly=d.storyEarly;
     c.cutsceneSkip=d.cutsceneSkip;
     c.spectate=c.storyBosses=c.hostFights=c.joinFights=c.enemyPositions=false;
     c.enemyAuthority=d.enemyAuthority;   // on in every style
@@ -72,15 +72,6 @@ const std::vector<Setting>& settings() {
             {"share_story_cases","Split story cargo","1",{
                 {"1","On","One set of cases is enough: a case a friend hands in waits at your destination, and you hand it in yourself. Works with friends who have the same order under way."},
                 {"0","Off","Nothing is shared: each of you carries and delivers every case."}}},
-            {"story_take_cases","Cases when you take an order","keep",{
-                {"keep","Keep all its cases","You start with every case, so nobody is stuck when a friend stops or leaves. Your load is heavier."},
-                {"share","Leave out cases a friend already carries","Your load is lighter, but the first to take the order has every case and must put some down for you. If they leave, their cases come back after a few minutes."}}},
-            {"story_delivered_cargo","Cases others delivered","remove",{
-                {"remove","Take them from my load","Your load gets lighter as friends deliver. The case waits at your destination instead."},
-                {"keep","Let me keep them","You carry your copy to the end, although a friend already delivered it."}}},
-            {"story_last_case","Last case","delivered",{
-                {"delivered","Wait while a friend carries it","Their delivery counts: you finish after they hand it in, or about two minutes after they leave."},
-                {"always","Make it at my destination","You never wait, but a friend still on the way carried their case for nothing."}}},
             {"story_finish","Finish story orders","each",{
                 {"each","Each player on their own","Nobody waits for the others to finish. Your stories drift apart if someone delivers much later."},
                 {"together","Everyone meets at their destinations","Missing cases appear when everyone with the order is within 60 m of their destination. One player who is away holds up the rest."},

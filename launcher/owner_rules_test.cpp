@@ -36,6 +36,9 @@ int main(int argc,char** argv) {
     for(auto it=std::sregex_iterator(world.begin(),world.end(),rule);it!=std::sregex_iterator();++it) {
         std::string key=(*it)[1],kind=(*it)[2],args=(*it)[3];
         seen.insert(key);
+        // Retired with the case ledger: the server still reads and saves them (old world.json files, mods without the ledger) but the
+        // owner is not offered them.
+        if(key=="story_take_cases"||key=="story_last_case"||key=="story_delivered_cargo"){CHECK(!find(key));continue;}
         auto r=find(key);
         if(!r){SAY("the server's rule '%s' has no name and explanation",key.c_str());continue;}
         if(kind=="pick") {
@@ -78,7 +81,7 @@ int main(int argc,char** argv) {
         }
         CHECK(details(r.key,"x","","friends","").find(r.name)!=std::string::npos);
     }
-    for(auto key:{"story_early_finish","story_cases","story_take_cases","story_finish","story_last_case","story_delivered_cargo"}){
+    for(auto key:{"story_early_finish","story_cases","story_finish"}){
         auto r=find(key);CHECK(r&&r->group==Group::Story&&std::string(r->what).find("Story cargo: ")==0&&std::string(r->what).size()>40);
         CHECK(valueWords(key,"players").find("own")!=std::string::npos);
     }
