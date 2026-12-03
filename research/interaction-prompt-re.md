@@ -1328,3 +1328,28 @@ Plan only; no game clients ran for this follow-up. Append the normal command sta
    by the normal producer/removal path, and native rows reusing both indices with their normal glyphs. Verify original
    producer-call/vtable bytes after unload, then reload and repeat. Complete the earlier H stream release/rebind checks
    separately; this game-free work supplies no new evidence for them.
+
+## Live results, eighth run: the heading row without a glyph (2026-12-03)
+
+- **Glyph hidden**: `prompt row add` now hides the details row's two HUDImage glyphs through their own fade opacity
+  (`0x3701b80(image, 0, 0.0f)`). The log says `glyph 1 off refused: matching active source/cached mod row not ready`
+  for the first frame after the add (the renderer has not cached the new row yet), then `glyph 1 off applied`.
+  The screenshot shows the heading text with no keycap and nothing in its place, aligned with the other rows' text;
+  the action row keeps H and the game's own row keeps its F:
+
+```
+      Alex  ·  3 cases
+ [H]  Hand Over Cargo
+ (F)  Activate Terminal     <- the game's own row
+```
+
+- **Off leaves nothing behind**: `prompt row off` logged `H keycap released` (both owned handles), `glyph 1 on applied:
+  native opacity restored` and `stopped: asked off`. `prompt row elements` afterwards: every row's first image back at
+  opacity 1.000 (the second image is 0.000 on every row, natively). `prompt row keycaps`: the game's own keyboard table
+  is unchanged and still has no H.
+- **Again after off**: the rows came back on the same game, and H was requested, loaded and applied again with new handles.
+- **Reload**: `dskit`'s hot reload swaps only the separate feature module; promptlab lives in the main module, so a
+  feature reload leaves the rows showing and is not an unload test. The game's ending terminates the process, so the
+  module's unload cleanup (`rowShutdown`) does not run there and nothing needs releasing; a mid-process unload of the
+  main module is not a supported path today.
+- Not yet run: the options-menu rebind check.
