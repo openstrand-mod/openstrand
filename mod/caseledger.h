@@ -145,6 +145,9 @@ public:
     // What the core knows.
     std::string caseOf(uint64_t slot) const;                  // "" when the record is not a case
     std::optional<Case> find(const std::string& id) const;
+    // The story units (mission, unit) the ledger says another porter delivered: what the old unit hand-ins told `storycases` (arrived) for the
+    // early finish (earlyfinish.h), which counts such a unit as not missing.
+    std::set<std::pair<uint64_t,int>> deliveredByOthers() const;
     bool helloPending() const {return helloPending_;}
     bool mirror(uint64_t slot) const;
     size_t mapped() const;

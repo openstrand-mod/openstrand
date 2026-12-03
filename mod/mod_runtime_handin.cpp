@@ -33,6 +33,8 @@ void Runtime::lookEarlyFinish(const mod::storycases::View& v,const mod::storycas
         auto goal=earlyGoals.find(m);if(goal!=earlyGoals.end()&&goal->second)e.orders[m]=storyCases.others(m,now);}
     for(auto& u:v.units)if(e.orders.count(u.mission))e.units.push_back(u);
     for(auto k:storyCases.arrived())if(e.orders.count(world::storycases::mission(k)))e.arrived.insert(k);
+    // With the case ledger the others' hand-ins are not told as unit events: the ledger says which units another porter delivered.
+    if(config.caseLedger&&caseCore)for(auto& [m,u]:caseCore->deliveredByOthers())if(e.orders.count(m))e.arrived.insert(mod::orders::UnitSync::key(m,uint8_t(u)));
     std::lock_guard<std::mutex> guard(earlyLock);earlyFinish.look(std::move(e));
 }
 void Runtime::tickEarlyFinish(uint64_t now){

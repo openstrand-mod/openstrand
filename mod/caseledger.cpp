@@ -158,6 +158,14 @@ uint64_t Core::send(Request q,Pending p){
 }
 std::string Core::caseOf(uint64_t slot) const {auto l=locals_.find(slot);return l==locals_.end()||l->second.dead?std::string():l->second.id;}
 std::optional<Case> Core::find(const std::string& id) const {auto e=cases_.find(id);if(e==cases_.end())return std::nullopt;return e->second.c;}
+std::set<std::pair<uint64_t,int>> Core::deliveredByOthers() const {
+    std::set<std::pair<uint64_t,int>> out;
+    for(auto& [id,e]:cases_)if(e.c.where=="delivered"&&e.c.unit>=0&&e.c.mission
+#ifndef MUTANT_CASELEDGER_DELIVERED_OWN
+        &&!e.c.by.empty()&&e.c.by!=me_
+#endif
+        )out.insert({e.c.mission,e.c.unit});
+    return out;}
 bool Core::mirror(uint64_t slot) const {auto l=locals_.find(slot);return l!=locals_.end()&&l->second.mirror;}
 size_t Core::mapped() const {size_t n=0;for(auto& l:locals_)if(!l.second.id.empty()&&!l.second.dead)++n;return n;}
 void Core::delivered(uint64_t slot){auto l=locals_.find(slot);if(l!=locals_.end())l->second.delivered=true;}

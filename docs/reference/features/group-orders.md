@@ -171,6 +171,8 @@ verification of the complete group feature remains open.
 
 ### Finishing early
 
+With the case ledger on, the others' hand-ins are not told as unit events, so the units another porter delivered are read from the ledger (`Core::deliveredByOthers`) and counted as not missing, as the told hand-ins were.
+
 `story_early_finish` (default `"allow"`; requires `share_story_cases`; server rule of the same name) decides whether a
 shared story order may be handed in with cases missing (`earlyfinish.h`). A hand-in is early when a group the player
 chose to complete is a shared story order under way here (two or more cases, one known destination) and at least one

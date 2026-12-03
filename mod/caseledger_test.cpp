@@ -749,6 +749,8 @@ static void storyDeliver(){
     b.core.feed(200,feedOf({uj(1,"ground","",3,0,0)}),b.now);b.run(300);
     Record* r=b.hashed(Crate,1);CHECK(r&&b.core.caseOf(r->slot)==uid(1));
     b.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9,5)}),b.now);o=b.tick();
+    CHECK(b.core.deliveredByOthers()==std::set<std::pair<uint64_t,int>>({{M,1}}));   // the early finish counts it as not missing
+    CHECK(a.core.deliveredByOthers().empty());                                      // Ann's own hand-in is not another porter's
     CHECK(countOf(o,Action::Delete)==1&&units(b)==0&&countOf(o,Action::Arrive)==0);
     CHECK(b.collect(5000).empty()&&b.actions.size()==2);                          // (the create and the delete); nothing is reported
     // He walks to within 60 m of the destination: the arrived copy is made there, once, and is never reported to the ledger.
