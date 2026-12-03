@@ -693,8 +693,9 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<",\"group_handover\":{\"on\":"<<(r.handDesk?"true":"false")<<",\"offered\":"<<k.offered<<",\"handed\":"<<k.handed<<",\"kept\":"<<k.kept<<",\"received\":"<<k.received
           <<",\"restored\":"<<k.restored<<",\"refused\":"<<k.refused<<",\"dropped\":"<<k.dropped<<",\"under_way\":\""<<(r.handDesk?r.handDesk->describe():std::string())<<"\"";
 #ifdef MOD_FAKE_NETWORK
-         o<<",\"load\":[";bool first=true;for(auto& x:r.fakeHand)if(mod::cargo::location(x)==mod::cargo::OnPorter){o<<(first?"":",")<<x.hash;first=false;}
-         o<<"],\"ground\":[";first=true;for(auto& x:r.fakeHand)if(mod::cargo::location(x)==mod::cargo::InWorld){o<<(first?"":",")<<x.hash;first=false;}
+         auto both=r.fakeHand;both.insert(both.end(),r.fakeLedger.begin(),r.fakeLedger.end());
+         o<<",\"load\":[";bool first=true;for(auto& x:both)if(mod::cargo::location(x)==mod::cargo::OnPorter){o<<(first?"":",")<<x.hash;first=false;}
+         o<<"],\"ground\":[";first=true;for(auto& x:both)if(mod::cargo::location(x)==mod::cargo::InWorld){o<<(first?"":",")<<x.hash;first=false;}
          o<<"]";
 #endif
          o<<"}";}
@@ -717,7 +718,8 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"refused\":"<<k.refused<<",\"accepted\":"<<k.accepted<<",\"received\":"<<k.received<<",\"loaded\":"<<k.loaded<<",\"beside\":"<<k.beside
           <<",\"under_way\":\""<<(r.loadDesk?r.loadDesk->describe():std::string())<<"\"";
 #ifdef MOD_FAKE_NETWORK
-         o<<",\"onto\":[";bool first=true;for(auto& x:r.fakeHand){auto f=r.fakeOnto.find(x.index);if(f!=r.fakeOnto.end()){o<<(first?"":",")<<"["<<x.hash<<","<<f->second<<"]";first=false;}}
+         auto both=r.fakeHand;both.insert(both.end(),r.fakeLedger.begin(),r.fakeLedger.end());
+         o<<",\"onto\":[";bool first=true;for(auto& x:both){auto f=r.fakeOnto.find(x.index);if(f!=r.fakeOnto.end()){o<<(first?"":",")<<"["<<x.hash<<","<<f->second<<"]";first=false;}}
          o<<"]";
 #endif
          o<<"}";}

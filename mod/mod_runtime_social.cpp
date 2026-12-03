@@ -921,7 +921,9 @@ namespace mod_runtime {
             auto f=fakeOnto.find(index);if(f==fakeOnto.end())return std::nullopt;return f->second;};
         loadAct=[this](const mod::vehicleload::Act& a){
             if(fakeFull.count(a.carrier))return;
-            for(auto& c:fakeCarriers)if(c.id==a.carrier&&c.slot==a.slot)for(auto& r:fakeHand)if(r.index==a.index){fakeOnto[a.index]=a.carrier;r.state=8u<<8|mod::cargo::SharedKind;}};
+            for(auto& c:fakeCarriers)if(c.id==a.carrier&&c.slot==a.slot){
+                for(auto& r:fakeHand)if(r.index==a.index){fakeOnto[a.index]=a.carrier;r.state=8u<<8|mod::cargo::SharedKind;}
+                for(auto& r:fakeLedger)if(r.index==a.index){fakeOnto[a.index]=a.carrier;r.state=8u<<8|mod::cargo::SharedKind;}}};
 #endif
         loadDesk=std::make_unique<mod::vehicleload::Desk>(config.playerId,mod::handover::hex(nonce()).substr(6)+"v");
         note(("LOAD on: "+keyName(config.handoverKey)+" next to another player's vehicle or floating carrier loads the cargo held onto it\n").c_str());
@@ -949,7 +951,7 @@ namespace mod_runtime {
             handGive=[this](uint32_t hash){cargoGive(hash);};
             handDrop=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
 #else
-            handRecords=[this](bool){return config.caseLedger?fakeLedger:fakeHand;};   // with the ledger the fake porter's load is the ledger's
+            handRecords=[this](bool){auto all=fakeHand;all.insert(all.end(),fakeLedger.begin(),fakeLedger.end());return all;};   // the fake porter's load: what mod_test_hand_set put there (gear, orders: not the ledger's) and the ledger's cases (mod_test_cases)
             // The fake porter's carrier: what mod_test_hand_set put in a slot, in its order (the last on top), else nothing
             // readable (the records alone, as before).
             handCarried=[this]()->std::optional<std::vector<mod::carry::Item>>{
@@ -958,7 +960,8 @@ namespace mod_runtime {
                 for(auto& x:fakeHand){if(mod::cargo::location(x)!=mod::cargo::OnPorter)continue;auto s=fakeHandSlots.find(x.index);
                     mod::carry::Item i;i.hash=x.hash;i.index=x.index;i.slot=s==fakeHandSlots.end()?1:s->second;i.level=level++;v.push_back(i);}
                 return v;};
-            handRemove=[this](uint32_t index){for(auto it=fakeHand.begin();it!=fakeHand.end();++it)if(it->index==index){fakeHand.erase(it);break;}};
+            handRemove=[this](uint32_t index){for(auto it=fakeHand.begin();it!=fakeHand.end();++it)if(it->index==index){fakeHand.erase(it);return;}
+                for(auto it=fakeLedger.begin();it!=fakeLedger.end();++it)if(it->index==index){fakeLedger.erase(it);return;}};
             handGive=[this](uint32_t hash){mod::cargo::Record r;r.index=fakeHandNext++;r.hash=hash;r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;fakeHand.push_back(r);};
             handDrop=[this](uint32_t hash,const std::array<double,3>& p){mod::cargo::Record r;r.index=fakeHandNext++;r.hash=hash;r.position=p;r.state=uint32_t(mod::cargo::InWorld)<<8|mod::cargo::SharedKind;fakeHand.push_back(r);};
 #endif
@@ -1033,9 +1036,15 @@ namespace mod_runtime {
             // to (cargo only: gear goes to a player); else the nearest player (the hand-over).
             // With the case ledger a ledger case is handed to a player by the ledger's `give` (caseHandOver), never by the Desk; a
             // vehicle aimed at (group_load, which the ledger does not take over) or a load offer open still has the key first.
+#ifdef MOD_MUTANT_VEHICLELOAD_PRECEDENCE
+            if(config.caseLedger&&caseHandOver(choice,mod::handover::nearest(here,nearby),now)){}   // the mutant: the ledger's give first, a vehicle aimed at is not loaded
+            else
+#endif
             if(loadOwns)
                 handleLoad(loadDesk->press(choice,aimed,here,int64_t(gameArea),now));
+#ifndef MOD_MUTANT_VEHICLELOAD_PRECEDENCE
             else if(config.caseLedger&&caseHandOver(choice,mod::handover::nearest(here,nearby),now)){}
+#endif
             else handle(handDesk->press(choice,mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}
         if(promptRow.active()){stopHandPrompt("prompt lab",now);return;}
         if(!handPromptBound){

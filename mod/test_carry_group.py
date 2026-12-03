@@ -14,8 +14,6 @@ down: her H carries him and offers nothing; set down and up again, her next H of
   python3 test_carry_group.py WORLD                     the test, then its mutant builds
   python3 test_carry_group.py WORLD LIBRARY PROPERTY    one property (carry) against another build
 """
-# These test the older hand-over/load flow (an offer, the Desk): `case_ledger` is off, because with the ledger on (the default) H on a case is the
-# ledger's give and the fake porter's load is the ledger's (test_cases_group.py `give`).
 import ctypes as c
 import os
 from pathlib import Path
@@ -27,7 +25,7 @@ import tempfile
 from test_others_broadcast import Game, KEY, free_port, oracle as broadcast_oracle, others, run
 from test_bugmark_group import logs, verify_chain
 import test_strand_notices as strand
-from test_handover_group import Server as HandServer, RESINS
+from test_handover_group import Server as HandServer, RESINS, LADDER
 
 ROOT=Path(__file__).resolve().parent
 def oracle(ok,what):
@@ -110,13 +108,13 @@ def route(library,world):
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(11,20,30),2)]:
                 server.sign_in(name);token=server.notice_token(name)
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
-                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'case_ledger':False,'group_carry':True,'group_handover':True,'strand_notices':True,'strand_token':token,
+                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_carry':True,'group_handover':True,'strand_notices':True,'strand_token':token,
                                                                          'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,strand.PREFIX,name.lower())}))
             a,b=games
             for g in games:
                 g.lib.mod_test_set_vitals.argtypes=[c.c_int,c.c_int]
                 g.lib.mod_test_hand_set.argtypes=[c.c_char_p];g.lib.mod_test_hand_set.restype=c.c_int
-            oracle(a.lib.mod_test_hand_set(b'%d'%RESINS)==1,'the fake load')
+            oracle(a.lib.mod_test_hand_set(b'%dg12@1'%LADDER)==1,'the fake load')   # gear: the older offer flow with the ledger on
             broadcast_oracle(run(games,15,lambda:all(others(g.status())['bodies']==1 for g in games)),('the games never saw each other',[others(g.status()) for g in games]))
             oracle(run(games,10,lambda:all(g.status()['group_handover']['on'] and carry(g.status())['on'] for g in games)),('both on',[g.status()['group_handover'] for g in games]))
             b.lib.mod_test_set_vitals(1,0);run(games,2)   # Bob is down; his presence says so
