@@ -18,6 +18,7 @@
 // (vtable image+0x3dd96b8, sent with 0x235c990, as the game's own cart placement 0x2cb2e00 does) moves the cart; the
 // record is deleted (DeleteBaggage, by its index) to remove it, and the game takes the cart away with it.
 #include "discovery.h"
+#include "ui.h"
 #include "../core/core.h"
 #include <array>
 #include <cstdint>
@@ -54,6 +55,18 @@ std::vector<Entry> table(const discovery::Sampler&,uint64_t manager);
 // `before` (the carts there when it was asked) nor `claimed` (made for another ask), within ClaimMetres of `at`,
 // nearest first. 0: none yet.
 uint32_t claim(const std::vector<Entry>&,const std::set<uint32_t>& before,const std::set<uint32_t>& claimed,const std::array<double,3>& at);
+// While the local game shows a menu (the cargo menu, a terminal...) or the pause, the carts drawn here stay exactly as
+// they are, neither made, moved nor removed: an open cargo menu keeps the records of the carts near the porter, and
+// one removed meanwhile crashed the game (live 2026-12-03 wulw7a: the other player's body hidden behind the menu, his
+// cart's record deleted, access violation read 0x3b at 0x2cdf80f). Plain gameplay deletes them safely (a crate on one
+// drops to the ground).
+inline bool frozen(uint64_t flags){
+#ifndef MUTANT_CARTS_MENU_MOVES
+    return (flags&(ui::MenuMask|ui::PausedMask))!=0;
+#else
+    return (flags&ui::PausedMask)!=0;
+#endif
+}
 // The world a Display's actor ids belong to: the porter, the actor manager and whether a world is loaded (not a load
 // or a Game Over). step(): true while a load or a Game Over is up (or the porter/actor manager changed), so every
 // display forgets its ids (in the next world a reused id names another cart), never removes them there.

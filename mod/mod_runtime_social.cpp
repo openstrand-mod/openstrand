@@ -1251,6 +1251,7 @@ namespace mod_runtime {
         if(!cartTried){cartTried=true;try{if(!cargoCreate||!cargoDelete)throw std::runtime_error("cargo create/delete unavailable");cartApi=mod::carts::nativeApi(*sampler,[this](uint32_t hash,const mod::carts::Place& p){mod::puppet::Transform t;t.position=p.position;t.rotation=p.rotation;cargoCreate(hash,t);},[this](uint32_t index){cargoDelete(index);});}catch(const std::exception& e){note((std::string("CART unavailable: ")+e.what()+"\n").c_str());}}
 #endif
         if(!cartApi)return;
+        {const auto u=mod::ui::read(*sampler,sampler->base,cache.available);if(!u.flagsKnown||mod::carts::frozen(u.flags|u.next))return;}   // carts.h frozen
         // A copy this porter attached is the other player's, not his: it goes (made again at its owner).
         {auto shown=otherCartIds();if(!shown.empty())for(auto& c:mod::carts::read(*sampler,sampler->base))if(c.attached&&shown.count(c.id)){cartApi->remove(c.id);note("CART this porter took another player's cart: removed, made again at him\n");}}
         std::set<uint64_t> here;size_t withAnimation=0,cartsSent=0;

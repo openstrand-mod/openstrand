@@ -90,6 +90,8 @@ int main(){
         made[0x80000001u]=(9u<<13)|7;d.show({one},a,10);
         CHECK(d.ids()==std::set<uint32_t>{(9u<<13)|7}&&d.idAt(0)==((9u<<13)|7)&&d.placed((9u<<13)|7)&&!d.placed(0x80000001u));
         d.clear(a);CHECK(gone==std::vector<uint32_t>{0x80000001u});}   // removed by its ticket
+    {   // Frozen while a menu (the cargo menu is BaggageSelect, bit 4; a terminal bit 0) or the pause is up.
+        using namespace mod::ui;CHECK(frozen(bit(4))&&frozen(bit(0))&&frozen(bit(2))&&!frozen(0)&&!frozen(bit(22)));}
     {   // The world a display's ids belong to: a load (every tick of it, and the first tick of the world after), or
         // another porter/actor manager.
         World w;
