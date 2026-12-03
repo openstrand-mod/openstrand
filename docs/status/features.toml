@@ -1237,6 +1237,20 @@ test = "Setup: both players turn on **Group settings** (**Show every setting**),
 needs = "two-pcs"
 
 [[feature]]
+id = "group-handover-prompt"
+name = "The next H hand-over action in the game's HUD"
+pillar = "both"
+area = "together"
+keys = ["handover_prompt"]
+rules = ["cargo"]
+status = "In development"
+record = "docs/VERIFICATION.md#hand-over-action-hud"
+next = "live-test"
+task = "Verify the integrated giver, withdrawal and taker HUD rows in two games, including keyboard/controller switching and off cleanup. The decision and shared native presentation are tested without the game."
+test = "Developer test: enable group_handover and handover_prompt in both copies, with keyboard/mouse and the default H. A holds an ordinary case within 4 m of B: screenshot A's heading and H Hand Over Cargo. A presses H: screenshot A's Offered to B / Take Back and B's From A / Take Cargo. B presses H: both pairs disappear and exactly one case moves from A to B. Read cargo records and server state; verify native prompts and off cleanup."
+needs = "two-pcs"
+
+[[feature]]
 id = "group-load"
 name = "Loading cargo onto another player's vehicle, H"
 pillar = "both"

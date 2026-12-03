@@ -1353,3 +1353,26 @@ Plan only; no game clients ran for this follow-up. Append the normal command sta
   module's unload cleanup (`rowShutdown`) does not run there and nothing needs releasing; a mid-process unload of the
   main module is not a supported path today.
 - Not yet run: the options-menu rebind check.
+
+## Product hand-over prompt live plan
+
+Plan for contributors, 2026-12-03; no game client ran for the product integration. `hudrow` is the shared native
+presentation module; `handprompt` publishes `Desk::selection` as the next H action. Use two copies with the same
+build, `group_handover` and `handover_prompt` on, keyboard/mouse and ordinary cargo outside an order.
+
+1. A holds a case and walks within 4 m of B. A's screenshot must show B's name as the heading (no glyph) over the
+   native H keycap and **Hand Over Cargo**, alongside unchanged native prompts. Read both mod tokens, exact text
+   and heading glyph opacity at the renderer items; `mod_status.handover_prompt.showing` must be true.
+2. A presses H through `pad.script`. Once the offer is open, A's screenshot must show **Offered to B / Take Back**;
+   B's must show **From A / Take Cargo** with H. Compare the chosen offer with the Desk/server state. No withdrawal
+   prompt should appear while the offer is still being sent.
+3. B presses H through `pad.script`. Both pairs disappear as that offer is accepted and completed. Read A's load,
+   B's cargo records and the server's hand-over: the case leaves A once and appears for B once (at B's feet on the
+   current cargo path). Record screenshots, but assert cargo movement from records rather than screenshots alone.
+4. Repeat A's offer with A taking it back. Test beyond 4 m, no eligible cargo, controller input, H routed to carrying
+   a player or loading a vehicle, a disabled prompt, loading/world replacement and a full native row list. Require
+   no misleading pair, no changed native text/glyph, and a changed-reason log plus the 60 s reminder on refusal.
+   Off must release the owned H streams, restore heading opacity and restore the hook sites.
+
+The options-menu rebind check from the earlier streaming plan remains separate. Game-free checks cannot establish
+the integrated prompt's screenshots, visual timing or actual cargo movement.

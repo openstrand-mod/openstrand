@@ -49,7 +49,8 @@ bool equipment(uint8_t caseType);
 // case type read for his Private ones, else they stay).
 Choice choose(const std::optional<std::vector<carry::Item>>& carried,const std::vector<cargo::Record>& records);
 // --- Whom.
-struct Near { uint64_t id=0; std::array<double,3> at{}; bool shown=false; std::string name; };   // game axes (z up)
+struct Near { uint64_t id=0; std::array<double,3> at{}; bool shown=false; std::string name;
+              std::optional<unsigned> cases=std::nullopt; };   // game axes (z up); cases only when a complete count is known
 std::optional<Near> nearest(const std::array<double,3>& here,const std::vector<Near>&,double range=ReachMetres);
 // --- The messages and answers.
 enum class Op:uint8_t{Offer,Accept,Withdraw,Released,Cannot,Received};
@@ -68,11 +69,15 @@ struct Act { enum Kind:uint8_t{Remove,Give,Drop} kind=Remove; uint32_t hash=0,in
 // Remove: DeleteBaggage(index) of the offered record. Give: CreateAndAddBaggageToPlayer(hash). Drop: CreateBaggage(hash)
 // at the porter's feet, once, when a Give made nothing (the porter picks it up).
 struct Step { std::vector<Say> say; std::vector<Act> act; std::vector<std::u16string> lines; std::vector<std::string> log; };
+// The next key action, without changing the Desk. press() reselects from its current inputs.
+enum class KeyAction:uint8_t {Offer,Accept,Withdraw,Waiting,NoCargo,NoTarget};
+struct Selection {KeyAction action=KeyAction::NoCargo;std::string key,name;};
 class Desk {
 public:
     Desk(uint64_t me,std::string refBase):me_(me),refBase_(std::move(refBase)){}
     // The key: take an offer shown here, else withdraw this porter's open offer, else offer `choice` to `target`.
     Step press(const Choice& choice,const std::optional<Near>& target,const std::array<double,3>& here,int64_t area,uint64_t now);
+    Selection selection(const Choice&,const std::optional<Near>& target) const;
     void answered(const Reply&,uint64_t now);
     void read(const Answer&,uint64_t now);
     // Each game-thread step: the records (to follow the offered item and the one given), where the porter is.

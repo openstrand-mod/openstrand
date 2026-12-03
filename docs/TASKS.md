@@ -25,9 +25,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [Story mode](#story-mode) | 17 | 0 | 1 | 3 | 1 | 22 |
 | [Post-story mode](#post-story-mode) | 19 | 0 | 6 | 2 | 1 | 28 |
-| [Both parts](#both-parts) | 49 | 0 | 3 | 1 | 1 | 54 |
+| [Both parts](#both-parts) | 50 | 0 | 3 | 1 | 1 | 55 |
 | [Foundation](#foundation) | 34 | 2 | 4 | 3 | 1 | 44 |
-| All | 119 | 2 | 14 | 9 | 4 | 148 |
+| All | 120 | 2 | 14 | 9 | 4 | 149 |
 
 ## Story mode
 
@@ -234,6 +234,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Handing cargo to another player, H (`group_handover`; rule `cargo`)** (id `group-handover`): Experimental; needs two PCs. [status](../STATUS.md#group-handover) · [record](VERIFICATION.md#cargo-handed-to-another-player)
   - Task: Hand over gear (a weapon, a PCC, a ladder or a climbing anchor) and hand a case to a player whose load is full; both are built and unrun, and what the game does with a full load is unknown.
   - Test: Setup: both players turn on **Group settings** (**Show every setting**), **New group-play features**, and join one group server whose rules have `cargo` on. Do: A holds a case within 4 m of B and presses **H**; B presses **H** to take it. Repeat with a ladder, and with B carrying a full load. Expect: the case leaves A and B gets exactly one (on his back or at his feet); the ladder arrives as a new one; with a full load, report what happens.
+- **The next H hand-over action in the game's HUD (`handover_prompt`; rule `cargo`)** (id `group-handover-prompt`): In development; needs two PCs. [status](../STATUS.md#group-handover-prompt) · [record](VERIFICATION.md#hand-over-action-hud)
+  - Task: Verify the integrated giver, withdrawal and taker HUD rows in two games, including keyboard/controller switching and off cleanup. The decision and shared native presentation are tested without the game.
+  - Test: Developer test: enable group_handover and handover_prompt in both copies, with keyboard/mouse and the default H. A holds an ordinary case within 4 m of B: screenshot A's heading and H Hand Over Cargo. A presses H: screenshot A's Offered to B / Take Back and B's From A / Take Cargo. B presses H: both pairs disappear and exactly one case moves from A to B. Read cargo records and server state; verify native prompts and off cleanup.
 - **Loading cargo onto another player's vehicle, H (`group_load`; rule `cargo`)** (id `group-load`): In development; needs two PCs. [status](../STATUS.md#group-load) · [record](VERIFICATION.md#cargo-loaded-onto-another-players-vehicle)
   - Task: Load a case onto the bed of another player's truck with the carrier fix and check it reads back on that carrier and travels with the truck; the game's load request has never run, and the slot types of trucks and bikes are unknown.
   - Test: Setup: both games with `group_handover` and `group_load` on in a hand-written `mod.json` (not in the launcher). Do: B parks his truck; A holds a case within 1.5 m of it and presses **H**; B then drives 100 m. Expect: the case leaves A, lies on the truck's bed in B's game and goes with the truck; if it is left beside the truck instead, report it.

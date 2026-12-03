@@ -56,6 +56,7 @@ OpenStrand is a fan project and is not affiliated with or endorsed by the game's
 - [Help test](#help-test)
 - [Contribute](#contribute)
 - [Keys in the game](#keys-in-the-game)
+- [Handing cargo over in group play](#handing-cargo-over-in-group-play)
 - [Install, update and uninstall](#install-update-and-uninstall)
 - [Test saves](#test-saves)
 - [Known issues](#known-issues)
@@ -167,6 +168,17 @@ Hold **F1** in the game for the keys enabled in your session.
 Features still in development add keys when the launcher setting **New group-play features** is on: hold X (quick
 chat), N (give blood to a downed player), hold O (player list), NumPad 1-5 (gestures). The game's own controls cover
 signs, lockers, materials and repairs.
+
+## Handing cargo over in group play
+
+With **New group-play features** enabled, **H** offers eligible carried cargo to the nearest player within 4 m.
+That player's **H** takes it; the giver's **H** takes an open offer back.
+
+On keyboard/mouse, the action HUD shows the player's name above **H Hand Over Cargo**, **Offered to NAME** above
+**H Take Back**, or **From NAME** above **H Take Cargo**. It shows no hand-over rows when H has no hand-over action
+or belongs to carrying a player or loading a vehicle. The info-log notices remain on every input device.
+`handover_prompt` is on by default with `group_handover`; it can be turned off separately. The HUD prompt requires
+the default H binding. [Cargo rules and limits](docs/reference/features/cargo-handover.md#handing-cargo-over-in-group-play).
 
 ## Install, update and uninstall
 

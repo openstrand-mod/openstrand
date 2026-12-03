@@ -182,7 +182,10 @@ int main() {
      // server with the notice token; H unless handover_key says another key, never another co-op key.
      {auto served=withKeys(relayed,"\"online_server\":\"http://10.1.2.3:49100/w77/auth/ds\",\"strand_notices\":true,\"strand_token\":\"abcDEF123\"");
       assert(!mod::parseConfig(served).groupHandover);
-      auto h=mod::parseConfig(withKeys(served,"\"group_handover\":true"));assert(h.groupHandover&&h.handoverKey==0x48);
+      auto h=mod::parseConfig(withKeys(served,"\"group_handover\":true"));assert(h.groupHandover&&h.handoverKey==0x48&&h.handoverPrompt);
+      assert(!mod::parseConfig(served).handoverPrompt);
+      assert(!mod::parseConfig(withKeys(served,"\"group_handover\":true,\"handover_prompt\":false")).handoverPrompt);
+      assert(refused(withKeys(served,"\"handover_prompt\":1")));
       assert(mod::parseConfig(withKeys(served,"\"group_handover\":true,\"handover_key\":71")).handoverKey==71);
       assert(refused(withKeys(served,"\"group_handover\":true,\"handover_key\":78")));   // N: blood for a downed player
       assert(refused(withKeys(relayed,"\"group_handover\":true")));                                                   // no server

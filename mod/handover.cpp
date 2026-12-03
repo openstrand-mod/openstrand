@@ -126,23 +126,42 @@ bool Desk::busy() const {
     for(auto& o:out_)if(o.second.phase!=Phase::Done)return true;
     for(auto& i:in_)if(i.second.phase!=Phase::Shown&&i.second.phase!=Phase::Stuck&&i.second.phase!=Phase::Done)return true;
     return false;}
-Step Desk::press(const Choice& choice,const std::optional<Near>& target,const std::array<double,3>& here,int64_t area,uint64_t now){
-    here_=here;area_=area;
-    // An offer shown here: take it (one named to this porter first, then the newest).
-    In* pick=nullptr;
-    for(auto& k:in_){In& i=k.second;
+Selection Desk::selection(const Choice& choice,const std::optional<Near>& target) const {
+    // One named to this porter first, then the newest; ties retain map order, just as press did.
+    const In* pick=nullptr;
+    for(const auto& k:in_){const In& i=k.second;
         if(i.phase!=Phase::Shown||!i.told)continue;
         if(!pick||(i.to==me_)>(pick->to==me_)||((i.to==me_)==(pick->to==me_)&&i.since>pick->since))pick=&i;}
-    if(pick){
-        Say s;s.op=Op::Accept;s.id=pick->id;s.me=me_;s.at=here;s.area=area;send(s);
-        pick->phase=Phase::Accepting;pick->sentAt=now;note("HANDOVER accept "+pick->id+" from "+pick->from);
+#ifndef MUTANT_HANDPROMPT_PRIORITY
+    if(pick)return {KeyAction::Accept,pick->id,pick->from};
+#endif
+    for(const auto& k:out_){const Out& o=k.second;
+#ifndef MUTANT_HANDPROMPT_WAIT
+        if(o.phase==Phase::Asking)return {KeyAction::Waiting,k.first,o.taker};
+#else
+        if(o.phase==Phase::Asking)return {KeyAction::Withdraw,k.first,o.taker};
+#endif
+        if(o.phase==Phase::Open)return {KeyAction::Withdraw,k.first,o.taker};}
+#ifdef MUTANT_HANDPROMPT_PRIORITY
+    if(pick)return {KeyAction::Accept,pick->id,pick->from};
+#endif
+    if(choice.refused)return {KeyAction::NoCargo,{},{}};
+    if(!target)return {KeyAction::NoTarget,{},{}};
+    return {KeyAction::Offer,{},target->name};
+}
+Step Desk::press(const Choice& choice,const std::optional<Near>& target,const std::array<double,3>& here,int64_t area,uint64_t now){
+    here_=here;area_=area;
+    const auto next=selection(choice,target);
+    if(next.action==KeyAction::Accept){
+        In& pick=in_.at(next.key);
+        Say s;s.op=Op::Accept;s.id=pick.id;s.me=me_;s.at=here;s.area=area;send(s);
+        pick.phase=Phase::Accepting;pick.sentAt=now;note("HANDOVER accept "+pick.id+" from "+pick.from);
         return take();}
-    // His own open offer: take it back.
-    for(auto& k:out_){Out& o=k.second;
-        if(o.phase==Phase::Asking){line(u"Your offer is on its way.");return take();}
-        if(o.phase==Phase::Open){
-            Say s;s.op=Op::Withdraw;s.id=o.id;send(s);o.phase=Phase::Withdrawing;o.sentAt=now;note("HANDOVER withdraw "+o.id);
-            return take();}}
+    if(next.action==KeyAction::Waiting){line(u"Your offer is on its way.");return take();}
+    if(next.action==KeyAction::Withdraw){
+        Out& o=out_.at(next.key);
+        Say s;s.op=Op::Withdraw;s.id=o.id;send(s);o.phase=Phase::Withdrawing;o.sentAt=now;note("HANDOVER withdraw "+o.id);
+        return take();}
     if(choice.refused){std::string t=choice.refused;line(std::u16string(t.begin(),t.end()));note(std::string("HANDOVER nothing offered: ")+choice.refused);}
     else if(!target){line(u"Nobody is near enough to hand cargo to.");note("HANDOVER nothing offered: nobody within reach");}
     else{

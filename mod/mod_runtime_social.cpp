@@ -967,8 +967,11 @@ namespace mod_runtime {
         loadDesk=std::make_unique<mod::vehicleload::Desk>(config.playerId,mod::handover::hex(nonce()).substr(6)+"v");
         note(("LOAD on: "+keyName(config.handoverKey)+" next to another player's vehicle or floating carrier loads the cargo held onto it\n").c_str());
     }
+    void Runtime::stopHandPrompt(const char* why,uint64_t now){
+        for(const auto& line:handPrompt.stop(why,now))note((line+"\n").c_str());
+    }
     void Runtime::tickGroupHandover(uint64_t now){
-        if(!config.groupHandover||!crowd||!sampler)return;
+        if(!config.groupHandover||!crowd||!sampler){stopHandPrompt("hand-over off",now);return;}
         if(!handDesk){
             auto at=serverAt();if(!at)return;
 #ifndef MOD_FAKE_NETWORK
@@ -1014,7 +1017,7 @@ namespace mod_runtime {
         for(auto& a:handCourier->reads()){handDesk->read(a,now);if(loadDesk)loadDesk->read(a,now);}
         handCourier->quick(handDesk->busy()||(loadDesk&&loadDesk->busy()));
         // Nothing is done to the game while it is not in play: the answers and reads wait in the Desk.
-        if(!cache.available||cache.gated||inEvent)return;
+        if(!cache.available||cache.gated||inEvent){stopHandPrompt("not in play",now);return;}
         auto game=[](const std::array<double,3>& a){return std::array<double,3>{a[0],a[2],a[1]};};   // the core's State axes -> game axes
         const auto here=game(cache.local.position);
         auto handle=[&](mod::handover::Step st){
@@ -1037,33 +1040,55 @@ namespace mod_runtime {
                 else if(a.kind==mod::vehicleload::Act::Load)loadAct(a);
                 else handDrop(a.hash,a.at);}   // Drop (back at the giver's feet), Make (beside the owner's vehicle)
             handCourier->send(std::move(st.say));};
+        // Refresh the Desk first, then use one set of inputs for the display and any press this tick.
+        if(now-handReadAt>=250){
+            handReadAt=now;const bool full=!handFullAt||now-handFullAt>=mod::activeTimers().cargoFullScanMs;if(full)handFullAt=now;
+            handSeen=handRecords(full);
+            handle(handDesk->step(handSeen,here,int64_t(gameArea),now));
+            if(loadDesk)handleLoad(loadDesk->step(handSeen,here,int64_t(gameArea),loadFind,loadedOn,now));
+        }
+        std::vector<mod::handover::Near> nearby;
+        for(auto& o:othersShown){
+            mod::handover::Near n{o.id,game(o.render.state.position),o.visible,o.name};
+            // A full wire summary can be truncated at MaxEntries; never present that sum as a total.
+            n.cases=mod::handprompt::caseCount(o.carried);
+            nearby.push_back(std::move(n));
+        }
+        auto records=handSeen;
+#ifndef MOD_FAKE_NETWORK
+        for(auto& r:records)if(mod::cargo::location(r)==mod::cargo::OnPorter&&mod::cargo::kind(r)==mod::cargo::PrivateKind&&r.def){
+            uint8_t c=0;if(sampler->read(r.def+mod::cargo::CaseTypeInItem,&c,1))r.caseType=c;}
+#endif
+        const auto choice=mod::handover::choose(handCarried(),records);
+        // Share the exact vehicle priority with the key; carried gear always goes to a player.
+        std::optional<mod::vehicleload::Target> aimed;
+        const bool loadable=loadDesk&&!handDesk->keyBusy()&&!choice.gear;
+        if(loadable)aimed=mod::vehicleload::aim(here,loadTargets());
+        const bool loadOwns=loadable&&(aimed||loadDesk->offerOpen());
         const bool handPressed=handKeyShared()?handKeyNow==mod::carryplayer::KeyOwner::Handover   // routeHandKey: H shared with carrying
                                               :handEdge.pressed(keyFree(config.handoverKey)&&modKey(config.handoverKey),now);
         if(handPressed){
-            std::vector<mod::handover::Near> nearby;
-            for(auto& o:othersShown)nearby.push_back({o.id,game(o.render.state.position),o.visible,o.name});
-            // His own gear: its case type from the item's list entry (cargo.h), read now for the records on him.
-            auto records=handSeen;
-#ifndef MOD_FAKE_NETWORK
-            for(auto& r:records)if(mod::cargo::location(r)==mod::cargo::OnPorter&&mod::cargo::kind(r)==mod::cargo::PrivateKind&&r.def){
-                uint8_t c=0;if(sampler->read(r.def+mod::cargo::CaseTypeInItem,&c,1))r.caseType=c;}
-#endif
-            auto choice=mod::handover::choose(handCarried(),records);
             if(choice.gear){uint8_t c=mod::cargo::NoCase;for(auto& r:records)if(r.index==choice.index)c=r.caseType;
                 note(("HANDOVER gear chosen: item "+std::to_string(choice.hash)+" record "+std::to_string(choice.index)+" case type "+std::to_string(c)+"\n").c_str());}
             // The key's target: an offer shown or his own hand-over first; else his load offer, or a vehicle he stands next
             // to (cargo only: gear goes to a player); else the nearest player (the hand-over).
-            std::optional<mod::vehicleload::Target> aimed;
-            const bool loadable=loadDesk&&!handDesk->keyBusy()&&!choice.gear;
-            if(loadable)aimed=mod::vehicleload::aim(here,loadTargets());
-            if(loadable&&(aimed||loadDesk->offerOpen()))
+            if(loadOwns)
                 handleLoad(loadDesk->press(choice,aimed,here,int64_t(gameArea),now));
             else handle(handDesk->press(choice,mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}
-        if(now-handReadAt<250)return;
-        handReadAt=now;const bool full=!handFullAt||now-handFullAt>=mod::activeTimers().cargoFullScanMs;if(full)handFullAt=now;
-        handSeen=handRecords(full);
-        handle(handDesk->step(handSeen,here,int64_t(gameArea),now));
-        if(loadDesk)handleLoad(loadDesk->step(handSeen,here,int64_t(gameArea),loadFind,loadedOn,now));
+        if(promptRow.active()){stopHandPrompt("prompt lab",now);return;}
+        if(!handPromptBound){
+            mod::hudrow::RowHook h;
+            try{h=mod::hudrow::rowHook(*sampler);}catch(const std::exception& e){h.unavailable=e.what();}
+            handPrompt.bind(std::move(h));handPromptBound=true;
+        }
+        const auto anchor=anchorNow();mod::hudrow::RowPicture picture;
+        picture.play=inWorldNow()&&anchor.pose.available;picture.world=anchor.pose.available?anchor.entity:0;
+        const bool carryOwns=handKeyShared()&&mod::carryplayer::keyOwner(true,true,carryLink.role(),carryTargetNow().has_value())!=mod::carryplayer::KeyOwner::Handover;
+        const bool promptLoadOwns=handPressed&&loadDesk?
+            !handDesk->keyBusy()&&!choice.gear&&(loadDesk->offerOpen()||mod::vehicleload::aim(here,loadTargets()).has_value()):loadOwns;
+        const bool keyOwned=keyFree(config.handoverKey)&&config.handoverKey==mod::handover::Key&&!carryOwns&&!promptLoadOwns;
+        const auto d=mod::handprompt::decide(*handDesk,choice,nearby,here,mod::hudrow::inputSource(*sampler,sampler->base,anchor.entity),keyOwned);
+        for(const auto& line:handPrompt.tick(config.handoverPrompt,d,picture,now))note((line+"\n").c_str());
     }
     void Runtime::tickParked(uint64_t now){
         if(!config.parkedVehicles||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;

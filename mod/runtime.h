@@ -119,6 +119,7 @@ constexpr int INVALID_SOCKET=-1;
 #endif
 #include "groupcargo.h"
 #include "handover.h"
+#include "handprompt.h"
 #include "parked.h"
 #include "vehicleload.h"
 #include "othervehicles.h"
@@ -1728,6 +1729,8 @@ struct Runtime final:ds::Transport {
     std::unique_ptr<mod::handover::Desk> handDesk;std::unique_ptr<mod::handover::Courier> handCourier;mod::marker::KeyEdge handEdge;
     std::vector<std::u16string> handoverLines;uint64_t handReadAt=0,handFullAt=0;unsigned handLimit=mod::cargo::FirstRecords;bool handNoted=false;
     std::vector<mod::cargo::Record> handSeen;
+    mod::handprompt::Prompt handPrompt;bool handPromptBound=false;
+    void stopHandPrompt(const char* why,uint64_t now);
     std::function<std::vector<mod::cargo::Record>(bool)> handRecords;std::function<std::optional<std::vector<mod::carry::Item>>()> handCarried;
     std::function<void(uint32_t)> handRemove,handGive;std::function<void(uint32_t,const std::array<double,3>&)> handDrop;
 #ifdef MOD_FAKE_NETWORK

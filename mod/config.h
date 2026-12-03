@@ -149,7 +149,7 @@ struct Config {
     bool groupSignals=false,groupShout=false;
     // group_handover: H hands the cargo this porter holds to the nearest other player, and takes what one offers him,
     // the server deciding each step (handover.h); handover_key: that key (a virtual-key code, H by default).
-    bool groupHandover=false;unsigned handoverKey=0x48;
+    bool groupHandover=false,handoverPrompt=false;unsigned handoverKey=0x48;
     // group_load: that key next to another player's truck, bike or floating carrier loads the cargo onto it, in its owner's
     // game (vehicleload.h); with group_handover and others_vehicles or others_carts.
     bool groupLoad=false;

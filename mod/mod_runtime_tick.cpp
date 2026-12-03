@@ -1247,7 +1247,8 @@ namespace mod_runtime {
     }
     Runtime::~Runtime() {
         running=false;if(ticker.joinable())ticker.join();if(worker.joinable())worker.join();
-        try{for(const auto& line:mod::promptlab::rowShutdown())note((line+"\n").c_str());}catch(...){}   // restore HUD hooks and glyph opacity before unload
+        stopHandPrompt("shutdown",mod::nowMs());
+        try{for(const auto& line:mod::hudrow::rowShutdown())note((line+"\n").c_str());}catch(...){}   // restore HUD hooks and glyph opacity before unload
         {std::string why;try{if(!restoreHooks(why))note(("shutdown: hooks left in place: "+why+"\n").c_str());}catch(...){}}   // the slots the game's workers call into this module go back first
         mod::cutscene::native::shutdown();
         mod::handin::native::shutdown();

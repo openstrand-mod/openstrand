@@ -959,11 +959,17 @@ namespace mod_runtime {
         if(const char* why=pl::refusal(g);*why){note((std::string("PROMPT refused: ")+why+"\n").c_str());return;}
         if(!gameContext||!sampler){note("PROMPT refused: not on the game thread\n");return;}
         if(c.verb==pl::Verb::Row){
+            stopHandPrompt("prompt lab",mod::nowMs()); // the lab owns the shared hook until its rows are off
             if(!promptRow.bound()){
                 try{promptRow.bind(pl::rowHook(*sampler));}
                 catch(const std::exception& e){note((std::string("PROMPT refused: ")+e.what()+"\n").c_str());return;}}
             bool ok=false;const auto f=promptFrame(ok);if(!ok){note("PROMPT refused: no game memory reader\n");return;}
-            for(const auto& line:promptRow.run(c,f))note((line+"\n").c_str());return;}
+            for(const auto& line:promptRow.run(c,f))note((line+"\n").c_str());
+            if(c.row==pl::RowMode::Off){
+                for(const auto& line:mod::hudrow::rowShutdown())note((line+"\n").c_str());
+                promptRow.release();
+            }
+            return;}
         if(!promptLab.bound()){
             try{promptLab.bind(pl::native(*sampler));}
             catch(const std::exception& e){note((std::string("PROMPT refused: ")+e.what()+"\n").c_str());return;}}

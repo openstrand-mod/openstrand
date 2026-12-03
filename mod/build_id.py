@@ -42,6 +42,7 @@ names += ['cutscene_game.h', 'cutscene_game.cpp', 'cutscene_native.cpp', 'mod_ru
 names += ['earlyfinish.h', 'earlyfinish.cpp']
 names += ['btprobe.h', 'btprobe.cpp']
 names += ['promptlab.h', 'promptlab.cpp']
+names += ['hudrow.h', 'hudrow.cpp', 'handprompt.h', 'handprompt.cpp', 'handover.h', 'handover.cpp']
 names += ['handin_gate.h', 'handin_gate.cpp', 'handin_native.cpp', 'mod_runtime_handin.cpp']
 for name in names:
     b = (root/name).read_bytes()

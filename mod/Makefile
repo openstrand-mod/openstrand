@@ -41,8 +41,8 @@ SRC += earlyfinish.cpp
 HEADERS += earlyfinish.h
 SRC += btprobe.cpp
 HEADERS += btprobe.h
-SRC += promptlab.cpp
-HEADERS += promptlab.h
+SRC += promptlab.cpp hudrow.cpp handprompt.cpp
+HEADERS += promptlab.h hudrow.h handprompt.h
 EARLY_SRC = earlyfinish_test.cpp earlyfinish.cpp handin_gate.cpp
 EARLY_MUTANTS = EARLY_CAPTION EARLY_SUBSET EARLY_STORED EARLY_ARRIVED EARLY_UNKNOWN EARLY_STALE EARLY_REFUSED EARLY_NEEDED EARLY_WITHDRAW EARLY_SPAM EARLY_NONCE EARLY_PARTIAL EARLY_SCOPE EARLY_ALONE EARLY_TOKEN_EXPIRES EARLY_CONSUME EARLY_EPOCH EARLY_OWN EARLY_MALFORMED EARLY_REORDER_ASK EARLY_LONGER EARLY_REORDER_VOTE EARLY_ASK_LEASE EARLY_STRANGER EARLY_ONE_ANSWER EARLY_HOLD_EDGE EARLY_HOLD EARLY_VOTE_TARGET EARLY_VOTE_NONCE EARLY_RULE_CHANGE EARLY_ENDED EARLY_TOKEN_ENDED EARLY_TIMEOUT EARLY_SETTLE EARLY_IDLE EARLY_AGREE EARLY_REPEAT
 build/earlyfinish-test: $(EARLY_SRC) earlyfinish.h handin_gate.h groupevents.h orders.h ../world/storycases.h | build
@@ -1762,7 +1762,7 @@ storysave-test:
 
 # The interaction-prompt lab verb (promptlab.h; lab only): the parser, the 0x40-byte input block, the pins, register/move/clear/
 # dump/follow against a fake player system, the refusals and the world change; one mutant per protection.
-PROMPTLAB_SRC = promptlab_test.cpp promptlab.cpp discovery.cpp ../core/core.cpp
+PROMPTLAB_SRC = promptlab_test.cpp promptlab.cpp hudrow.cpp discovery.cpp ../core/core.cpp
 PROMPTLAB_MUTANTS = PROMPTLAB_GATE PROMPTLAB_PINS PROMPTLAB_BLOCK_ANGLE PROMPTLAB_ANGLE PROMPTLAB_RANGE PROMPTLAB_MAX PROMPTLAB_FOREIGN PROMPTLAB_WORLD PROMPTLAB_GAME PROMPTLAB_SPECIAL PROMPTLAB_SLOT PROMPTLAB_LABEL PROMPTLAB_LIMIT PROMPTLAB_HEADING PROMPTLAB_WRAP PROMPTLAB_ARB PROMPTLAB_PROJECT_PIN PROMPTLAB_UNKNOWN PROMPTLAB_ROW_RANGE PROMPTLAB_ROW_LABEL PROMPTLAB_ROW_FUNCTION PROMPTLAB_ROW_OWN PROMPTLAB_ROW_FULL PROMPTLAB_ROW_PLANAR PROMPTLAB_ROW_RANGE_TEST PROMPTLAB_ROW_FACING PROMPTLAB_ROW_TOKEN PROMPTLAB_ROW_SPECIAL PROMPTLAB_ROW_DEVICE PROMPTLAB_ROW_SOURCE PROMPTLAB_ROW_SITE
 PROMPTLAB_MUTANTS += PROMPTLAB_TEXT_UTF16 PROMPTLAB_KEY_DOMAIN PROMPTLAB_RENDER_PIN PROMPTLAB_RENDER_OWN PROMPTLAB_RENDER_SOURCE PROMPTLAB_RENDER_MODE PROMPTLAB_RENDER_TYPE PROMPTLAB_RENDER_STRING PROMPTLAB_RENDER_TEXT PROMPTLAB_RENDER_RESTORE PROMPTLAB_RENDER_TABLE PROMPTLAB_RENDER_LOADED
 PROMPTLAB_MUTANTS += PROMPTLAB_KEY_TAG PROMPTLAB_KEY_REPORT_ONCE PROMPTLAB_ROWS_CAPACITY PROMPTLAB_ROWS_ORDER PROMPTLAB_ROWS_DISTINCT PROMPTLAB_ROWS_OFF PROMPTLAB_ROWS_TEXT
@@ -1771,13 +1771,29 @@ PROMPTLAB_MUTANTS += PROMPTLAB_KEY_MATCH PROMPTLAB_KEY_REFERENCE PROMPTLAB_KEY_O
 PROMPTLAB_MUTANTS += PROMPTLAB_KEY_DUPLICATE PROMPTLAB_KEY_ALLOC
 PROMPTLAB_MUTANTS += PROMPTLAB_KEY_REPORT_READY
 PROMPTLAB_MUTANTS += PROMPTLAB_GLYPH_DEFAULT PROMPTLAB_GLYPH_OWN PROMPTLAB_GLYPH_IDENTITY PROMPTLAB_GLYPH_CHANGED PROMPTLAB_GLYPH_FINITE PROMPTLAB_GLYPH_SHARED PROMPTLAB_GLYPH_HIDE PROMPTLAB_GLYPH_SECOND PROMPTLAB_GLYPH_RESTORE PROMPTLAB_ROW_REMIND
-build/promptlab-test: $(PROMPTLAB_SRC) promptlab.h discovery.h | build
+build/promptlab-test: $(PROMPTLAB_SRC) promptlab.h hudrow.h discovery.h | build
 	$(CXX) $(FLAGS) $(PROMPTLAB_SRC) -o $@
 .PHONY: promptlab-test
 promptlab-test: build/promptlab-test
 	./build/promptlab-test
 	python3 -B mutants.py --sources "$(PROMPTLAB_SRC)" --prefix build/mutant-promptlab- $(PROMPTLAB_MUTANTS) && echo KILLED $(words $(PROMPTLAB_MUTANTS)) promptlab mutants
 test: promptlab-test
+
+HANDPROMPT_SRC = handprompt_test.cpp handprompt.cpp hudrow.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp config.cpp
+HANDPROMPT_MUTANTS = HANDPROMPT_INPUT HANDPROMPT_OWNER HANDPROMPT_HEADING HANDPROMPT_STOP HANDPROMPT_WORLD HANDPROMPT_REMIND HANDPROMPT_SOURCE HANDPROMPT_PAIR HANDPROMPT_ATOMIC HANDPROMPT_PRIORITY HANDPROMPT_WAIT HANDPROMPT_CONFIG
+HANDPROMPT_MUTANTS += HANDPROMPT_COUNT
+HANDPROMPT_MUTANTS += HANDPROMPT_COUNT_BOUND HANDPROMPT_INPUT_TYPE
+HANDPROMPT_MUTANTS += HANDPROMPT_ROLLBACK
+build/handprompt-test: $(HANDPROMPT_SRC) handprompt.h hudrow.h handover.h config.h cargo.h carry_visual.h nametag.h discovery.h ../world/json.h | build
+	$(CXX) $(FLAGS) $(HANDPROMPT_SRC) -o $@
+.PHONY: handprompt-test handover-test
+handprompt-test: build/handprompt-test
+	./build/handprompt-test
+	python3 -B mutants.py --sources "$(HANDPROMPT_SRC)" --prefix build/mutant-handprompt- $(HANDPROMPT_MUTANTS) && echo KILLED $(words $(HANDPROMPT_MUTANTS)) handprompt mutants
+handover-test: build/handover-test
+	./build/handover-test
+	python3 -B mutants.py --sources "$(HANDOVER_SRC)" --prefix build/mutant-handover- $(HANDOVER_MUTANTS)
+test: handprompt-test
 
 # The BT lab probe (btprobe.h; lab only): the near list, the AI sleep chain, the pause pins, placement and its undo, the hold,
 # the pose table and the copy on fake memory, one mutant per protection.

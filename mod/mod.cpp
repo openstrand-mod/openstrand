@@ -681,6 +681,8 @@ unsigned mod_status(char* out,unsigned cap) {
          <<",\"watched\":"<<r.groupWatch.watched()<<",\"voices\":"<<r.groupVoices<<",\"gauges\":["<<unsigned(r.groupGauges.first)<<","<<unsigned(r.groupGauges.second)<<"],\"voiced\":[";
         for(size_t i=0;i<r.groupVoiced.size();++i)o<<(i?",":"")<<r.groupVoiced[i];
         o<<"]}";
+        o<<",\"handover_prompt\":{\"on\":"<<(r.config.groupHandover&&r.config.handoverPrompt?"true":"false")
+         <<",\"showing\":"<<(r.handPrompt.showing()?"true":"false")<<",\"last_refusal\":"<<json::Value(r.handPrompt.lastRefusal()).dump()<<"}";
         {mod::handover::Desk::Counts k;if(r.handDesk)k=r.handDesk->counts();
          o<<",\"group_handover\":{\"on\":"<<(r.handDesk?"true":"false")<<",\"offered\":"<<k.offered<<",\"handed\":"<<k.handed<<",\"kept\":"<<k.kept<<",\"received\":"<<k.received
           <<",\"restored\":"<<k.restored<<",\"refused\":"<<k.refused<<",\"dropped\":"<<k.dropped<<",\"under_way\":\""<<(r.handDesk?r.handDesk->describe():std::string())<<"\"";

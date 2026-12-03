@@ -154,6 +154,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 |---|---|---|---|---|
 | `group_cargo` | bool | false | Cargo set down shared through the server | [doc](features/group-cargo.md) |
 | `group_handover` | bool | false | H hands held cargo to the nearest other player, the server deciding each step | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
+| `handover_prompt` | bool | `group_handover` | The next H hand-over action in the native action HUD, keyboard/mouse only | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
 | `handover_key` | integer 1..254 | 72 (H) | The hand-over key | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
 | `group_load` | bool | false | The hand-over key next to another player's vehicle loads the cargo onto it | [doc](features/cargo-handover.md#loading-cargo-onto-another-players-vehicle) |
 | `parked_vehicles` | bool | false | Vehicles left for the others, real and drivable there | [doc](features/vehicles.md#vehicles-left-for-the-others) |
@@ -579,6 +580,12 @@ config names the server instead:
   in its owner's game ([Loading cargo onto another player's
   vehicle](features/cargo-handover.md#loading-cargo-onto-another-players-vehicle)); requires `group_handover` and
   `others_vehicles` or `others_carts`. Off by default; the launcher writes it when it is chosen on Group settings
+- `handover_prompt`: on by default with `group_handover`. Shows the next H action and the other player's name in two
+  native HUD rows, only with keyboard/mouse and `handover_key` 72 (H). Controller input, another owner of H, an offer
+  still being sent or no hand-over action hides both rows. Turning it off leaves hand-over and info-log notices active.
+  A pin mismatch or HUD refusal hides the prompt and logs its reason, with a reminder every 60 s while it persists.
+  `mod_status.handover_prompt` reports `on` (both config switches), `showing` (the renderer applied the pair), and
+  `last_refusal` (the most recent HUD refusal; empty after successful display).
 - `group_rescue`: N gives a downed or caught player within 3 m a quarter of this porter's maximum blood, through the
   broadcast relay ([Blood for a downed or caught player](features/rescue.md#blood-for-a-downed-or-caught-player));
   requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not

@@ -43,9 +43,9 @@ whether each one is used. Features not yet verified live and without a server ru
 |---|---:|---:|---:|---:|---:|
 | [Story mode](#story-mode) | 24 | 12 | 2 | 0 | 38 |
 | [Post-story mode](#post-story-mode) | 0 | 19 | 7 | 8 | 34 |
-| [Both parts](#both-parts) | 19 | 12 | 32 | 3 | 66 |
+| [Both parts](#both-parts) | 19 | 12 | 33 | 3 | 67 |
 | [Foundation](#foundation) | 24 | 18 | 19 | 8 | 69 |
-| All | 67 | 61 | 60 | 19 | 207 |
+| All | 67 | 61 | 61 | 19 | 208 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -279,6 +279,7 @@ Playing together in either part: seeing and meeting other players, interacting w
 | <a id="chat"></a>Text chat, Y (`chat`; rule `chat`) | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#text-chat) |
 | <a id="group-pings"></a>Pings and likes, B and L (`group_pings`) | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#pings-and-likes-in-group-play) |
 | <a id="group-handover"></a>Handing cargo to another player, H (`group_handover`; rule `cargo`) | Experimental | 2026-11-21 | [record](docs/VERIFICATION.md#cargo-handed-to-another-player) |
+| <a id="group-handover-prompt"></a>The next H hand-over action in the game's HUD (`handover_prompt`; rule `cargo`) | In development | — | [record](docs/VERIFICATION.md#hand-over-action-hud) |
 | <a id="group-load"></a>Loading cargo onto another player's vehicle, H (`group_load`; rule `cargo`) | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#cargo-loaded-onto-another-players-vehicle) |
 | <a id="tow-cart"></a>Towing a floating carrier behind a vehicle, J | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#towing-a-floating-carrier-behind-a-vehicle) |
 | <a id="quick-chat"></a>Quick chat wheel, hold X (`quick_chat`) | In development | — | [record](docs/VERIFICATION.md#quick-chat-in-group-play) |

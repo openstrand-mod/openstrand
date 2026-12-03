@@ -499,6 +499,17 @@ Built and tested without a game; not run live (2026-11-20). Static (`mod/game_of
 
 **Live once (2026-11-21, two games on one server):** offered, shown, accepted, out of the host's load, handed, received, server done; the receiver's case is now set down at his feet (the game's give had made it off his porter). Built and tested without a game (2026-11-20; [Handing cargo over in group play](reference/features/cargo-handover.md#handing-cargo-over-in-group-play), [Cargo handed over](reference/server-api.md#cargo-vehicles-hand-overs-and-deliveries)): H offers the case a porter holds to the nearest other player within 4 m, his H takes it; the server decides each step (first accept wins, timeouts, every step idempotent, kept in the world file), the item leaves the giver's load (DeleteBaggage) before it is made in the taker's (CreateAndAddBaggageToPlayer, else CreateBaggage at his feet), so a drop-out never leaves two. An order's case stays with its porter. Tested: two-to-three stand-in games against the server's own decisions (both keys at once, either game gone, a late release, a restart), four fake-world games through the real `coop-world`, 18 mutants. Unknown until a live run: where CreateAndAddBaggageToPlayer puts the case and what it does with a full load, DeleteBaggage on a carried record. **Gear** (2026-11-21, built and tested without a game, not run live): a weapon, a PCC, a ladder or a climbing anchor of the porter's own (record category Private, the item's case type; `mod/game_offsets.md`, "Handing equipment over") goes the same way from the back, an arm, the waist or a carrier, only the record offered; other gear, gear in a hand and gear after a giver's restart are refused or kept; the taker gets a new one with the game's initial wear and ammunition (fake world through `coop-world`, 4 mutants). Not in the launcher yet
 
+### Hand-over action HUD
+
+**2026-12-03, game-free.** The production decision and native-row lifecycle pass `make -C mod handprompt-test`
+with 16 mutants; the shared row implementation passes `promptlab-test` with 71 mutants. `handover-test` passes
+with its 10 mutants after factoring `Desk::selection` out of `press`. Selection covers eligible cargo, reach,
+directed/newest offer priority, withdrawal, an offer still being sent, keyboard/controller input and another owner
+of H. Fake memory checks the H/two-row request, glyph mask, complete-pair refusal and token-preserving cleanup;
+injected hooks check off, world change, shutdown and a cleanup refusal; failed patch writes restore both hook sites
+and the stub. No game clients ran. Integrated screenshots, live timing and
+cargo movement remain unknown; [two-copy plan](../research/interaction-prompt-re.md#product-hand-over-prompt-live-plan).
+
 <a id="cargo-loaded-onto-another-players-vehicle"></a>
 ### Cargo loaded onto another player's vehicle (`group_load`; with `group_handover`; `…/coop/handover` with `dest`)
 

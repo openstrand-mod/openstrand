@@ -11,7 +11,7 @@ over](../server-api.md#cargo-vehicles-hand-overs-and-deliveries). Configuration 
 
 ## Handing cargo over in group play
 
-Configuration: `group_handover` (off by default).
+Configuration: `group_handover` (off by default), `handover_prompt` (on by default with `group_handover`).
 
 Two porters standing together pass cargo by hand: the item leaves one porter's load and enters the other's, with the
 game's own calls, exactly once. With `"group_handover": true` in a group config over the broadcast relay, with the
@@ -44,6 +44,26 @@ server's notice token (`handover.h`; the server's side [Cargo handed over](../se
   restart), mutants `HANDOVER_EQUIPMENT_ANY`, `_EQUIPMENT_HAND`, `_GEAR_OTHER`, `_GEAR_ADOPTED`; `test_handover_group.py`
   `equipment` (a ladder handed over through the real `openstrand-server`, an item kept; the fake load spec `HASHgCASE@SLOT`).
 
+With keyboard/mouse and the default H key, the native action HUD shows the next hand-over action:
+
+| State | Heading | Action with H keycap |
+|---|---|---|
+| Eligible carried cargo and a player within 4 m | NAME, with ` · N cases` only when the complete count is known | Hand Over Cargo |
+| His own open offer | Offered to NAME | Take Back |
+| An offer shown to him | From NAME | Take Cargo |
+
+The heading has no glyph. An incoming offer has the same priority as the key itself (named-to-him first, then the
+newest); an open outgoing offer precedes a new gift. An offer still being sent has no rows because H cannot take it
+back yet. No other state shows rows. H assigned to carrying a player or loading a vehicle also hides the pair.
+The decision uses `Desk::selection`, also called afresh by `press`; the rows never reserve an action or a recipient.
+The received cargo summary can be truncated, so a summary at its entry limit supplies no case count.
+
+`hudrow.h/.cpp` owns the producer and renderer hooks, token-checked row removal, text, H streaming and heading
+opacity. `promptlab` uses the same module. Every called target and both hook sites must pass their byte pins before
+installation. Any refusal removes both rows while preserving native rows; hand-over continues through its existing
+key and info log. World changes, disabling the feature and shutdown release H, restore attached glyph opacity and
+restore the original hook sites. A different `handover_key` or controller input has no H rows.
+
 The taker gets the case set down at his feet, an ordinary crate he picks up (E): the game's give, tried first, made the
 item somewhere off the porter in a late save (live, 2026-11-21), so it is not used; a case given back to the giver is set
 down the same way. Exactly once, whoever drops out: the item is out of the giver's load before it is made at the taker's feet, and the server
@@ -64,7 +84,7 @@ holds each hand-over (in the world file) until both have said their part.
 What is not covered: a game that crashes after making or removing the item but before its save, the save then being
 older or newer than the server (a game that saved the removal and lost the release counts as handed; one that saved the
 item made and crashed before `received` makes it again at its start); the case's condition and look (the taker's is a new
-case of the same item); handing a vehicle's or cart's load; a prompt other than the info log line.
+case of the same item); handing a vehicle's or cart's load.
 
 Log lines: `HANDOVER on: ...`, `HANDOVER offer REF item HASH (record N) to RELAYID (NAME)`, `HANDOVER offer REF is ID`,
 `HANDOVER offer ID from NAME shown`, `HANDOVER accept ID from NAME`, `HANDOVER ID: removing record N (item HASH)`,
@@ -72,6 +92,10 @@ Log lines: `HANDOVER on: ...`, `HANDOVER offer REF item HASH (record N) to RELAY
 item is here, received`, `HANDOVER received ID`, `HANDOVER ID went void`, `HANDOVER nothing offered: ...`, `HANDOVER found
 STATE ID from before`. The status has `group_handover` (`on`, `offered`, `handed`, `kept`, `received`, `restored`,
 `refused`, `dropped`, `under_way`; in the fake world also `load` and `ground`, the fake porter's cases).
+`mod_status` also has `handover_prompt`: `on`, `showing`, `last_refusal`. Prompt logs are changes only:
+`HANDPROMPT shows giver NAME`, `taker NAME`, `withdraw NAME`, or `none: WHY`. A continuing refusal gets a 60 s
+reminder. `make -C mod handprompt-test` checks decisions, config defaults, the two-row request and lifecycle, with
+mutants; `promptlab-test` checks the shared native presentation against fake memory.
 
 Tests: `handover_test.cpp`: which item and whom, the messages, and whole hand-overs of two or three stand-in games
 against the server's own `world/handover.h` (once; both keys at once in either order; the giver gone; the release too
