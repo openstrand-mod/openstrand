@@ -60,6 +60,12 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
 #endif
         std::memcpy(r.position.data(),block+0x38,24);std::memcpy(&r.holder,block+0x1c,4);r.index=i;std::memcpy(&r.mission,block+0xb0,8);r.unit=block[0xdc];r.def=item;
         std::memcpy(&r.amount,block+0x100,4);
+        // A shared crate the game made from an online mission (claimed from a Share Locker; handle 0x40000000..., flags bit 26) has
+        // no hash at +0xc8: its item's own hash (+0x34, what addMissions sends as `nm`) is the same value (live wulw9b: Resins
+        // 0x782598d). Without it the ledger could never make a case of it (the server refuses hash 0).
+#ifndef MUTANT_CARGO_NO_ITEM_HASH
+        if(!r.hash&&kind(r)==SharedKind){uint32_t own=0;if(item<=UINT64_MAX-0x38&&s.read(item+0x34,&own,4))r.hash=own;}
+#endif
         r.carrier=block[0x80];
         std::memcpy(&r.carrierId,block+0x84,4);
         if(r.mission||kind(r)==SharedKind||unreadable)std::memcpy(r.life,block+0x30,8);

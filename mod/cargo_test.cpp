@@ -26,6 +26,14 @@ int main(){
         auto full=readRecords(sm,manager,vt,MaxRecords);CHECK(full.size()==3&&full[1].index==600&&full[2].index==7000&&full[2].hash==8000);
         CHECK(scanLimit(full)==7065&&scanLimit(quick)==FirstRecords&&scanLimit({})==FirstRecords);
         CHECK(readRecords(sm,manager,0x78,MaxRecords).empty());   // wrong manager vtable: nothing
+        {   // A shared crate with no hash of its own (made from an online mission) takes its item's (+0x34); other kinds keep 0.
+            const uint64_t online=manager+0x20+0x240ull*11,gear=manager+0x20+0x240ull*12,def=manager+0x20+0x240ull*MaxRecords;
+            put(online+0x28,def);put(online+0x20,uint32_t(OnPorter)<<8|SharedKind);put(gear+0x28,def);put(gear+0x20,uint32_t(OnPorter)<<8|1);
+            const uint32_t own=0x782598d;std::memcpy(mem.data()+(def-base)+0x34,&own,4);
+            auto r=readRecords(sm,manager,vt);CHECK(r.size()==3&&r[1].index==11&&r[1].hash==own&&r[2].index==12&&r[2].hash==0);
+            CHECK(r[0].hash==1010);   // a hash of its own is kept
+            put(online+0x28,0);put(online+0x20,0);put(gear+0x28,0);put(gear+0x20,0);
+        }
         failChunks=true;std::vector<unsigned> unreadable;
         auto recovered=readRecords(sm,manager,vt,FirstRecords,&unreadable);
         CHECK(recovered.size()==1&&recovered[0].amount==137.5f&&unreadable.empty()); // research recovery reads it too
