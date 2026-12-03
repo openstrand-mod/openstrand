@@ -87,6 +87,11 @@
 //                cargo: its item hash in the first four bytes, the rest zero)
 // SIGNALLED passes the tail on unchanged. The server passes a scan as it passes a ping (the players near who are shown the
 // sender, its place near where it has him, the same rate). An older server refuses kind 69 as out of range.
+// Cases changed (docs/design/case-ledger.md, "The poke"; kind 80): a SIGNAL of kind CasesChanged (target 0, serial not 0,
+// place: the sender's) says "a case changed here, read the ledger now". It carries nothing else (the datagram is the ping's
+// 44 bytes); the server passes it to the shown players within CasePokeReachMetres of where it has the sender, stamped with
+// that place, under its own rate (CasePokesPerSecond, CasePokesPerMinute), never across a link. An older server refuses it
+// as out of range; a lost datagram costs only the ledger feed's own pace.
 // Carrying another player (mod/README.md "Carrying another player"; kinds 73..76 are reserved for it): CarryAsk (73)
 // names the player to carry and goes to him only while he is near, shown the sender and within CarryReachMetres of him;
 // CarryAccept (74, his game's answer), CarryEnd (75, either side; the serial's high byte says why) and CarryHold (76, the
@@ -186,6 +191,9 @@ constexpr double RaceReachMetres=100;
 constexpr uint64_t RaceCountdownMs=5000,RaceEveryMs=10000;   // a start together: the countdown each game counts; one start a player
 constexpr double HostileReachMetres=6;  // the mod's shove reaches 3 m; the rest is movement between two presence updates
 constexpr uint64_t HostileEveryMs=1000;constexpr size_t HostilePerMinute=30;
+// "Cases changed here, read the ledger now" (CasesChanged, kind 80): to the shown players within CasePokeReachMetres of the
+// sender, under its own rate (not the pings'): CasePokesPerSecond in any second and CasePokesPerMinute in a minute.
+constexpr double CasePokeReachMetres=50;constexpr uint64_t CasePokeSecondMs=1000;constexpr size_t CasePokesPerSecond=4,CasePokesPerMinute=120;
 constexpr uint16_t FightRadiusMax=1000;
 constexpr size_t SteerHeader=24,SteerGroupBytes=12,SteerPoseBytes=22,SteerGroupsMax=4,SteerPosesMax=12;
 constexpr uint64_t SteerEveryMs=400;
@@ -205,11 +213,12 @@ enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, S
                             Steer=106, Steered=107, Transfer=115, Act=116, Acted=117 };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);   // the contiguous types; typeKnown has every type
 inline bool typeKnown(uint8_t t){return (t>=1&&t<=TypeLast)||t==uint8_t(Type::Steer)||t==uint8_t(Type::Steered)||t==uint8_t(Type::Transfer)||t==uint8_t(Type::Act)||t==uint8_t(Type::Acted);}
-enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76, RaceStart=111, RaceGo=112, JobJoin=113, JobEvent=114, JobLeave=115, HostileHit=116, HostileAck=117, HostileBattery=118, PullFree=125, PullHelped=126, PullOrBlood=127 };
+enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76, CasesChanged=80, RaceStart=111, RaceGo=112, JobJoin=113, JobEvent=114, JobLeave=115, HostileHit=116, HostileAck=117, HostileBattery=118, PullFree=125, PullHelped=126, PullOrBlood=127 };
 constexpr uint8_t SignalKindLast=uint8_t(SignalKind::QuickChat);   // the contiguous kinds; signalKindKnown has every kind
 constexpr uint64_t QuickChatMax=8;
 inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven)||k==uint8_t(SignalKind::Scan)
                                               ||(k>=uint8_t(SignalKind::CarryAsk)&&k<=uint8_t(SignalKind::CarryHold))
+                                              ||k==uint8_t(SignalKind::CasesChanged)
                                               ||k==uint8_t(SignalKind::RaceStart)||k==uint8_t(SignalKind::RaceGo)
                                               ||(k>=uint8_t(SignalKind::JobJoin)&&k<=uint8_t(SignalKind::HostileBattery))
                                               ||(k>=uint8_t(SignalKind::PullFree)&&k<=uint8_t(SignalKind::PullOrBlood));}
@@ -235,7 +244,7 @@ inline bool hostileKind(SignalKind k){return k==SignalKind::HostileHit||k==Signa
 inline uint32_t hostileSerial(uint32_t team,uint8_t seq){return (team&JobTeamMask)<<8|seq;}
 inline uint32_t hostileTeam(uint32_t serial){return serial>>8;}
 inline uint8_t hostileSeq(uint32_t serial){return uint8_t(serial&0xff);}
-inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping&&k!=SignalKind::Scan&&k!=SignalKind::QuickChat&&k!=SignalKind::RaceStart&&k!=SignalKind::RaceGo&&!jobKind(k);}
+inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping&&k!=SignalKind::Scan&&k!=SignalKind::QuickChat&&k!=SignalKind::CasesChanged&&k!=SignalKind::RaceStart&&k!=SignalKind::RaceGo&&!jobKind(k);}
 enum class ScanMarkKind : uint8_t { Bt=1, Cargo=2 };
 constexpr uint8_t ScanMarkKindLast=uint8_t(ScanMarkKind::Cargo);
 enum class FightOp : uint8_t { Open=1, Close=2 };
@@ -436,6 +445,7 @@ inline bool signalValid(const Signal& s){
     if(s.range||!s.marks.empty())return false;
     if(s.kind==SignalKind::Ping)return s.target==0;
     if(s.kind==SignalKind::QuickChat)return s.target>=1&&s.target<=QuickChatMax;
+    if(s.kind==SignalKind::CasesChanged)return s.target==0;   // names nobody and carries nothing: the receiver reads the ledger
     if(s.kind==SignalKind::RaceStart||s.kind==SignalKind::RaceGo)return s.target==0;   // a start together names nobody
 #ifndef MUTANT_BCAST_WIRE_JOB
     if(jobKind(s.kind))return jobSignalValid(s.kind,s.target);

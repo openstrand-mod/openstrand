@@ -647,12 +647,13 @@ Supported `SIGNAL` kinds (unlisted numbers are refused by `signalKindKnown`):
 | `74` | `CarryAccept` | Carrier player id (nonzero, not self) | `LikeReachMetres` (50 m) |
 | `75` | `CarryEnd` (either side; see below) | Other player id (nonzero, not self) | `LikeReachMetres` (50 m) |
 | `76` | `CarryHold` (carrier heartbeat) | Carried player id (nonzero, not self) | `LikeReachMetres` (50 m) |
+| `80` | Cases changed (case ledger poke; no payload; [case-ledger.md](../design/case-ledger.md#the-poke)) | `0` | `CasePokeReachMetres` (50 m), own rate 4 a second, 120 a minute |
 
 In `BloodGiven` the serial's high byte is the share of blood given in percent and its low 24 bits are the offer's
 serial. In `CarryEnd` the serial's high byte is the reason and its low 24 bits are the carry's serial.
 
 Rate limit: at most one signal per `SignalEveryMs` (500 ms) and `SignalsPerMinute` (20) per minute across all signal
-kinds, enforced on both client (`signalsHeld`) and server. `takeSignals()` returns `SignalNews` (`source`, `name`,
+kinds (kind `80` has its own rate), enforced on both client (`signalsHeld`) and server. `takeSignals()` returns `SignalNews` (`source`, `name`,
 `kind`, `serial`, `place`, capped at `SignalNewsMax` = 64) from rostered sources only, keeping targeted kinds only when
 `target` is the local player; invalid deliveries increment `signalRefused`. Older servers reject types `19..20` or
 newer kinds as out of range.

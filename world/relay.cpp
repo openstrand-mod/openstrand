@@ -759,6 +759,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
         return;}
     }
     if(bc::hostileKind(k.kind))return hostile(s,k,now);
+    if(k.kind==bc::SignalKind::CasesChanged)return casePoke(s,k,now);
     while(!s.signals.empty()&&s.signals.front()+bc::SignalMinuteMs<=now)s.signals.pop_front();
 #ifndef MUTANT_RELAY_SIGNAL_RATE
     if((!s.signals.empty()&&now<s.signals.back()+timers_.relaySignalEveryMs)||s.signals.size()>=bc::SignalsPerMinute)return refuse();
@@ -853,6 +854,31 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     if(config_.liked&&k.kind==bc::SignalKind::Like)config_.liked(s.id,k.target,k.serial);   // only an accepted like counts in the server's statistics (blood given is not a like)
 #endif
     out.place=here;Buffer b=bc::encodeSignalled(out);send_(it->second.address,b.data(),b.size());++stats_.signalsSent;
+}
+
+// ---- Cases changed (core/broadcast.h; docs/design/case-ledger.md, "The poke") --------------------------------------------
+// "Cases changed here, read the ledger now" to the players shown the sender within CasePokeReachMetres of where the server
+// has him. Its own rate (CasePokesPerSecond in any second, CasePokesPerMinute in a minute), not the pings'. Never across a link.
+void Relay::casePoke(Player& s,const bc::Signal& k,uint64_t now){
+    auto refuse=[&]{++stats_.casePokesRefused;++stats_.signalsRefused;};
+    while(!s.pokes.empty()&&s.pokes.front()+bc::SignalMinuteMs<=now)s.pokes.pop_front();
+#ifndef MUTANT_RELAY_POKE_RATE
+    size_t lastSecond=0;for(auto t:s.pokes)if(t+bc::CasePokeSecondMs>now)++lastSecond;
+    if(lastSecond>=bc::CasePokesPerSecond||s.pokes.size()>=bc::CasePokesPerMinute)return refuse();
+#endif
+    const auto here=where(s);
+    s.pokes.push_back(now);++stats_.signals;++stats_.casePokes;
+    bc::Signal out=k;out.player=s.id;out.place=here;Buffer b=bc::encodeSignalled(out);
+    for(auto id:s.nearby){
+        auto it=players_.find(id);if(it==players_.end())continue;
+        Player& r=it->second;if(r.mode!=bc::Version||r.link)continue;
+#ifndef MUTANT_RELAY_POKE_HIDDEN
+        if(!r.shown.count(s.id))continue;
+#endif
+#ifndef MUTANT_RELAY_POKE_REACH
+        {const auto th=where(r);double d=0;for(int i=0;i<3;++i)d+=(th[i]-here[i])*(th[i]-here[i]);if(std::sqrt(d)>bc::CasePokeReachMetres)continue;}
+#endif
+        send_(r.address,b.data(),b.size());++stats_.signalsSent;++stats_.casePokesSent;}
 }
 
 // ---- Hostile mode (core/broadcast.h; ../docs/reference/features/jobs.md, "Hostile mode") ------------------------------

@@ -523,6 +523,50 @@ static void signalsRelay(){
     {auto n=e.client->takeSignals();CHECK(n.size()==1&&n[0].kind==bc::SignalKind::QuickChat&&n[0].target==5);}
 }
 
+// Cases changed (CasesChanged, kind 80; docs/design/case-ledger.md "The poke"): to the players near who are shown the sender
+// and within 50 m of where the server has her, stamped with that place; its own rate, 4 in any second and 120 a minute,
+// apart from the pings' (a ping beside a burst of pokes is taken, and pokes do not use the pings' budget).
+static void casePokeRelay(){
+    Sim s;
+    auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& c=s.add(3,"Cy",{20,0,0},buildOf(1),ds::GameBuild,bc::Show::Nobody);
+    auto& d=s.add(4,"Di",{1000,0,0});auto& e=s.add(5,"Ed",{0,0,80});auto& f=s.add(6,"Fay",{0,0,45});
+    s.run(1000);CHECK(b.sees(1)&&e.sees(1)&&f.sees(1)&&s.relay->shows(2,1)&&s.relay->shows(5,1)&&s.relay->shows(6,1)&&!s.relay->shows(3,1)&&!s.relay->areNear(4,1));
+    s.clear();for(auto* p:{&a,&b,&c,&d,&e,&f})p->client->takeSignals();
+    auto got=[&](Sim::Peer& p){return p.count(bc::Type::Signalled);};
+    // Bob (10 m) and Fay (45 m) are told, with Ann as source and the server's place of her; not Cy (not shown her), Di (far),
+    // Ed (80 m) or Ann herself.
+    CHECK(a.client->signal(bc::SignalKind::CasesChanged,1,0,{900,0,0},a.clock(s.now)));s.step(10);
+    CHECK(got(b)==1&&got(f)==1&&got(a)==0&&got(c)==0&&got(d)==0&&got(e)==0);
+    {auto n=b.client->takeSignals();CHECK(n.size()==1&&n[0].source==1&&n[0].name=="Ann"&&n[0].kind==bc::SignalKind::CasesChanged&&n[0].serial==1&&n[0].target==0&&n[0].place[0]==0&&n[0].place[2]==0);}
+    CHECK(s.relay->stats().casePokes==1&&s.relay->stats().casePokesSent==2&&s.relay->stats().casePokesRefused==0&&s.relay->stats().signalsSent==2);
+    // A like's target field makes it invalid on the wire: a poke naming somebody is dropped by the sender's client.
+    CHECK(!a.client->signal(bc::SignalKind::CasesChanged,2,2,{0,0,0},a.clock(s.now)));
+    // The rate, at the server: 4 in any second (the raw sender is not held by its client), then a fifth within the second is refused.
+    for(unsigned i=2;i<=4;++i){s.step(100);s.raw(a.address,signalRaw(1,bc::SignalKind::CasesChanged,i,0,{0,0,0}));}
+    CHECK(s.relay->stats().casePokes==4&&got(b)==4);
+    s.step(100);s.raw(a.address,signalRaw(1,bc::SignalKind::CasesChanged,5,0,{0,0,0}));
+    CHECK(s.relay->stats().casePokes==4&&s.relay->stats().casePokesRefused==1&&s.relay->stats().signalsRefused==1&&got(b)==4);
+    // The pings' budget is untouched (a ping right after the burst is taken) and a poke is taken again once the second ends.
+    CHECK(a.client->signal(bc::SignalKind::Ping,6,0,{0,0,0},a.clock(s.now)));s.step(10);CHECK(got(b)==5);
+    s.step(700);s.raw(a.address,signalRaw(1,bc::SignalKind::CasesChanged,7,0,{0,0,0}));
+    CHECK(s.relay->stats().casePokes==5&&got(b)==6);
+    // 120 a minute: three a second for 40 s would be 120 more; only the minute's budget is left, then refused until it frees.
+    const uint64_t start=s.now;unsigned taken=0;
+    while(s.now<start+50000){s.step(300);const auto before=s.relay->stats().casePokes;s.raw(a.address,signalRaw(1,bc::SignalKind::CasesChanged,100+taken,0,{0,0,0}));if(s.relay->stats().casePokes>before)++taken;}
+    CHECK(s.relay->stats().casePokes==bc::CasePokesPerMinute);
+    CHECK(s.relay->stats().casePokesRefused>1);
+    // Ann's ping budget is unspent by all of it (the pings' own limit is 20 a minute).
+    s.step(500);CHECK(a.client->signal(bc::SignalKind::Ping,9,0,{0,0,0},a.clock(s.now)));s.step(10);
+    CHECK(s.relay->stats().signals==s.relay->stats().casePokes+2);
+    // After a minute from the first, pokes are taken again.
+    while(s.now<start+70000)s.step(1000);
+    const auto before=s.relay->stats().casePokes;s.raw(a.address,signalRaw(1,bc::SignalKind::CasesChanged,900,0,{0,0,0}));
+    CHECK(s.relay->stats().casePokes==before+1);
+    // The sender's client keeps the same rate: a fifth in a second is held at the sender and sends nothing.
+    Sim t;auto& x=t.add(1,"Xan",{0,0,0});t.add(2,"Yul",{5,0,0});t.run(1000);
+    unsigned sent=0;for(unsigned i=0;i<6;++i){if(x.client->signal(bc::SignalKind::CasesChanged,10+i,0,{0,0,0},x.clock(t.now)))++sent;t.step(100);}
+    CHECK(sent==bc::CasePokesPerSecond);
+}
 // Blood for a downed or caught player: BloodGive to the one player it names only within RescueReachMetres of him (a like
 // would reach 50 m), its answer BloodGiven back under the like's rule.
 static void rescueRelay(){
@@ -819,7 +863,7 @@ static void nearConvoy(){
 }
 
 int main(){
-    marks();signalsRelay();rescueRelay();scansRelay();carryRelay();raceRelay();jobRelay();hostileRelay();spots();steers();acts();actsNoPlace();steerBudget();
+    marks();signalsRelay();casePokeRelay();rescueRelay();scansRelay();carryRelay();raceRelay();jobRelay();hostileRelay();spots();steers();acts();actsNoPlace();steerBudget();
     interest();teleport();shownState();senders();orderAndStamp();modesAndBuilds();batching();crowd();
     nearCap();nearConvoy();nearHysteresis();showChoice();hundred();
     if(failures)return 1;

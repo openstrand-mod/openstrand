@@ -559,6 +559,9 @@ static void signalsTest(){
         {auto b=encodeSignal(g);Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.signal.kind==SignalKind::QuickChat&&m.signal.target==5);
          auto v=b;v[24]=0;CHECK(parseBuffer(v)==WireError::Range);                            // quick chat phrase 0
          v=b;v[24]=9;CHECK(parseBuffer(v)==WireError::Range);}                                // quick chat phrase > 8
+        g.kind=SignalKind::CasesChanged;g.target=0;   // cases changed: kind 80, names nobody, carries nothing
+        {auto b=encodeSignal(g);Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.signal.kind==SignalKind::CasesChanged&&m.signal.target==0&&b[16]==80);
+         auto v=b;v[24]=3;CHECK(parseBuffer(v)==WireError::Range);}
         g.kind=SignalKind::Like;g.target=0x99;
         {auto b=encodeSignal(g);Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.signal.kind==SignalKind::Like&&m.signal.target==0x99);
          auto v=b;for(size_t i=24;i<32;++i)v[i]=0;CHECK(parseBuffer(v)==WireError::Range);       // a like names somebody

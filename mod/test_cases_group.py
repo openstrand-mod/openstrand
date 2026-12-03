@@ -20,6 +20,8 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
            give the server is asked for from 40 m is refused (403) and leaves the case with Ann
   lose     a carried case the game used up is gone in the ledger; one the game freed while its porter was down is lost, and
            the other game shows neither
+  poke     a 200 answer to Ann's make, then to her take: her game sends the CasesChanged signal over the relay, Bob's game hears
+           it and his courier reads the feed at once (counted apart from its own paced reads); she hears no poke of her own
   story_take     Ann takes an order (three units) first and holds all three in the ledger; Bob takes the same order: his three fresh
            copies are removed, nothing is duplicated, the ledger still has three cases, all Ann's
   story_down     Ann sets a unit down: Bob's game shows it with the order's tag (mission, unit); Bob picks it up, Ann's copy goes
@@ -29,7 +31,8 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
   python3 test_cases_group.py WORLD                     the properties, then the mutant builds (CASES_WIRE_NO_DELETE,
                                                         CASES_WIRE_NO_VETO, CASES_WIRE_NO_LIFE, CASES_WIRE_NO_AMOUNT,
                                                         CASES_WIRE_NO_GIVE, CASES_WIRE_NO_LOSE,
-                                                        CASES_WIRE_NO_MOVE, CASES_WIRE_NO_ARRIVE)
+                                                        CASES_WIRE_NO_MOVE, CASES_WIRE_NO_ARRIVE, CASES_POKE_IGNORED,
+                                                        CASES_POKE_NOT_SENT)
   python3 test_cases_group.py WORLD LIBRARY PROPERTY    one property against another build
 """
 import ctypes as c
@@ -178,6 +181,32 @@ def veto(library,world):
             text=w.chains()
         finally:w.close()
         oracle('CASES veto record' in text['Bob'],('Bob\'s log',text['Bob'][-1500:]))
+
+def poke(library,world):
+    """The poke: when the server answers 200 to one of Ann's requests (her make, then her take) her game sends CasesChanged
+    over the relay; Bob's game hears it and his courier reads the feed at once (a read it counts as begun by the poke), not at
+    the feed's 3 s pace. Two events: the make, then the take."""
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            def poked(what,act):
+                heard=ledger(b.status())['pokes_heard'];reads=ledger(b.status())['poked_reads'];sent=ledger(a.status())['pokes_sent']
+                act()
+                oracle(run(w.games,15,lambda:ledger(b.status())['pokes_heard']>heard),(what+': Bob heard no poke',ledger(a.status()),ledger(b.status())))
+                oracle(ledger(a.status())['pokes_sent']>sent,(what+': Ann sent no poke',ledger(a.status())))
+                oracle(run(w.games,.6,lambda:ledger(b.status())['poked_reads']>reads),(what+': Bob\'s courier did not read at once',ledger(b.status())))
+            command(a,'add %d carried'%CRATE)
+            oracle(run(w.games,10,lambda:ledger(a.status())['sent']>=1),('hello never sent',ledger(a.status())))
+            run(w.games,2)
+            poked('make',lambda:command(a,'drop %d'%CRATE))
+            oracle(run(w.games,3,lambda:have(b,CRATE) and have(b,CRATE)[0]['case']),('the crate never reached Bob',ledger(b.status())))
+            run(w.games,3)
+            poked('take',lambda:command(a,'pick %d'%CRATE))
+            oracle(ledger(a.status())['pokes_heard']==0,('Ann heard her own poke',ledger(a.status())))
+            text=w.chains()
+        finally:w.close()
+        oracle('CASES poke sent' in text['Ann'],('Ann\'s log',text['Ann'][-1500:]))
 
 HASHES=[0x301,0x302,0x303,0x304]
 def reload(library,world):
@@ -470,7 +499,7 @@ def storage(library,world,where):
 def vehicle(library,world):storage(library,world,'vehicle')
 def shelf(library,world):storage(library,world,'shelf')
 
-PROPERTIES=dict(vehicle=vehicle,shelf=shelf,shared=shared,race=race,veto=veto,reload=reload,life=life,ground_life=ground_life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
+PROPERTIES=dict(vehicle=vehicle,shelf=shelf,shared=shared,poke=poke,race=race,veto=veto,reload=reload,life=life,ground_life=ground_life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
 MUTANTS={'fake-cases-truck-porter.so':('vehicle',),
          'fake-cases-no-delete.so':('shared','race','story_take'),   # the ones that need a Delete action carried out
          'fake-cases-no-veto.so':('veto',),
@@ -480,6 +509,8 @@ MUTANTS={'fake-cases-truck-porter.so':('vehicle',),
          'fake-cases-no-give.so':('give',),     # H on a ledger case sends no give
          'fake-cases-no-lose.so':('lose',),
          'fake-cases-no-move.so':('move',),
+         'fake-cases-poke-ignored.so':('poke',),     # a heard poke does not make the courier read
+         'fake-cases-poke-not-sent.so':('poke',),    # a 200 answer sends no poke
          'fake-cases-no-arrive.so':('story_deliver',)}               # the arrived copy never made     # the ledger's place is never applied to a copy     # the ledger is not told the game made the case lost cargo
 def kill(args):
     world,mutant,prop=args
@@ -493,4 +524,4 @@ if __name__=='__main__':
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world);print('ok',name,flush=True)
         for result in parallel(kill,[(world,mutant,prop) for mutant,props in MUTANTS.items() for prop in props]):print(result,flush=True)
-        print('Case ledger in group play (fake world through openstrand-server): shared, race, veto, reload, condition, material amount, the ledger\'s place (move), hand-over (give), lost cargo and story units (take, down, deliver)')
+        print('Case ledger in group play (fake world through openstrand-server): shared, poke, race, veto, reload, condition, material amount, the ledger\'s place (move), hand-over (give), lost cargo and story units (take, down, deliver)')

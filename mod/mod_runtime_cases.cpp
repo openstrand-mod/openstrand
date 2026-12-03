@@ -38,6 +38,28 @@ namespace mod_runtime {
     void Runtime::tickServerFailures(uint64_t now){
         if(now<serverFailuresAt+5000)return;serverFailuresAt=now;
         for(auto& line:mod::strand::takeFailures(60000))note((line+"\n").c_str());}
+    // The poke. A 200 answer to a request that changes a case (every op but the hello and the condition batch) marks one
+    // pending; tickCasePoke sends it, at most one in CasePokeEveryMs. A refused or failed request changed nothing.
+    void Runtime::casePokeWanted(mod::caseledger::Op op){
+        using mod::caseledger::Op;
+        switch(op){case Op::Reserve:case Op::Release:case Op::Take:case Op::Put:case Op::Give:case Op::Deliver:case Op::Lose:case Op::Gone:case Op::Make:casePokePending=true;break;default:break;}
+    }
+    void Runtime::tickCasePoke(uint64_t now){
+        if(!caseCourier)return;
+        // From another player: the ledger changed near him; read the feed now. The signal carries nothing else.
+        for(auto& n:takeGroupSignals(SignalQueue::Cases)){
+            (void)n;++casePokesGot;
+#ifndef MOD_MUTANT_CASES_POKE_IGNORED
+            caseCourier->readNow();
+#endif
+        }
+        if(!casePokePending||!crowd||(casePokeAt&&now-casePokeAt<CasePokeEveryMs))return;
+        if(!cache.available)return;
+        if(crowd->client().signal(ds::broadcast::SignalKind::CasesChanged,++casePokeSerial,0,cache.local.position,now)){
+            casePokePending=false;casePokeAt=now;++casePokesSent;
+            if(caseLog("poke",now,10000))note(("CASES poke sent ("+std::to_string(casePokesSent)+" so far, "+std::to_string(casePokesGot)+" heard)\n").c_str());}
+        else if(!crowd->client().online())casePokePending=false;   // alone on the server: nobody to tell
+    }
     void Runtime::tickCaseLedger(uint64_t now){
         using namespace mod::caseledger;
         if(!config.caseLedger||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;
@@ -130,6 +152,9 @@ namespace mod_runtime {
             auto sent=caseSent.find(a.tag);CaseSent what;if(sent!=caseSent.end()){what=sent->second;caseSent.erase(sent);}
             ++caseCount.sent;
             const std::string line=std::string(opName(what.op));
+#ifndef MOD_MUTANT_CASES_POKE_NOT_SENT
+            if(a.status==200)casePokeWanted(what.op);
+#endif
             if(what.op==Op::Hello){
                 auto h=parseHello(a.status,a.body);
                 for(auto& x:h.answers)if(x.hasCase&&x.c.where=="porter"&&!x.c.holder.empty())caseAccount=x.c.holder;
@@ -153,6 +178,7 @@ namespace mod_runtime {
             if(!caseFeedNoted&&f.feed.read){caseFeedNoted=true;note(("CASES the server lists "+std::to_string(f.feed.cases.size())+" cases near this porter"+(f.feed.on?"":" (cargo is off there)")+"\n").c_str());}
             if(f.feed.read&&!f.feed.me.empty())caseAccount=f.feed.me;   // a porter who has only been given cases knows his account from the read
             caseCore->feed(f.feed,now);}
+        tickCasePoke(now);
         // Nothing is done to the game while it is not in play.
         if(!cache.available||cache.gated||inEvent)return;
 #ifndef MOD_FAKE_NETWORK

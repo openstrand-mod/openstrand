@@ -1566,8 +1566,8 @@ struct Runtime final:ds::Transport {
     // or caught player for tickGroupRescue, a carry's messages for tickGroupCarry, quick chat for tickQuickChat, a start
     // together of a route challenge (RaceGo) for tickRoute. Each tick takes its own kinds; a kind whose setting is off is
     // dropped. Each list is kept to the client's own bound, since a reader may return early and leave its list unread.
-    enum class SignalQueue{Pings,Rescue,Carry,QuickChat,Route,Jobs};
-    std::vector<ds::broadcast::SignalNews> pingSignalsIn,rescueSignalsIn,carrySignalsIn,quickChatSignalsIn,routeSignalsIn,jobSignalsIn;
+    enum class SignalQueue{Pings,Rescue,Carry,QuickChat,Route,Jobs,Cases};
+    std::vector<ds::broadcast::SignalNews> pingSignalsIn,rescueSignalsIn,carrySignalsIn,quickChatSignalsIn,routeSignalsIn,jobSignalsIn,caseSignalsIn;
     std::vector<ds::broadcast::SignalNews> takeGroupSignals(SignalQueue which);
     // --- Blood for a downed or caught player in group play (rescue.h): opt-in group_rescue, over the relay's broadcast
     // mode (SIGNAL kinds BloodGive and BloodGiven). N next to a player whose presence says down or caught offers him a
@@ -1736,6 +1736,14 @@ struct Runtime final:ds::Transport {
     struct CaseGive {std::string id;uint32_t hash=0;uint64_t at=0;};
     std::vector<CaseGive> caseGives;                                   // AddToPorter done, the record not seen yet (8 s, then addFailed)
     std::map<std::string,uint64_t> caseLogAt;                          // log throttle by line kind
+    // The poke (docs/design/case-ledger.md "The poke"): after the server answers 200 to one of this porter's reserve, release,
+    // take, put, give, deliver, lose, gone or make, one CasesChanged signal goes over the relay to the players near (at most
+    // one in CasePokeEveryMs: requests answered in between are one poke); on one from another player the courier reads the
+    // feed at once (Courier::readNow).
+    static constexpr uint64_t CasePokeEveryMs=250;
+    bool casePokePending=false;uint64_t casePokeAt=0;uint32_t casePokeSerial=0;uint64_t casePokesSent=0,casePokesGot=0;
+    void casePokeWanted(mod::caseledger::Op op);   // an answer to this request came back 200
+    void tickCasePoke(uint64_t now);               // sends the pending poke; reads the feed for the ones that came in
     struct CaseRepeat {uint64_t start=0;unsigned count=0;bool told=false;};
     std::map<std::string,CaseRepeat> caseRepeats;                      // actions repeating for one case (log only)
     void caseRepeated(const char* what,const std::string& id,uint64_t now);   // counts an action; says when it repeats for the same case

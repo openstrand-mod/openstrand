@@ -21,11 +21,19 @@ void Courier::place(int64_t area,double x,double z){
     const bool first=!placed_;placed_=true;area_=area;x_=x;z_=z;
     if(first)wake_.notify_all();
 }
+void Courier::readNow(){
+    {std::lock_guard<std::mutex> g(lock_);poked_=true;}
+    wake_.notify_all();
+#ifdef MUTANT_CASECOURIER_READNOW_BLOCKS
+    const uint64_t before=read_.load(std::memory_order_relaxed);   // the mutant: waits for the read it asked for
+    for(int i=0;i<2000&&read_.load(std::memory_order_relaxed)==before;++i)std::this_thread::sleep_for(std::chrono::milliseconds(1));
+#endif
+}
 std::vector<Answered> Courier::answers(){std::lock_guard<std::mutex> g(lock_);std::vector<Answered> out;out.swap(answered_);return out;}
 std::vector<FeedRead> Courier::feeds(){std::lock_guard<std::mutex> g(lock_);std::vector<FeedRead> out;out.swap(feeds_);return out;}
 void Courier::run(){
     unsigned failures=0;std::string since;int64_t readArea=-1;
-    auto next=std::chrono::steady_clock::now();
+    auto next=std::chrono::steady_clock::now(),lastRead=next-std::chrono::milliseconds(ReadNowGapMs);
     std::unique_lock<std::mutex> g(lock_);
     while(!stop_){
         // Requests first, in order; each answer goes back with the core's tag.
@@ -36,8 +44,15 @@ void Courier::run(){
             g.lock();
             answered_.push_back({q.tag,r.status,std::move(r.body)});}
         if(stop_)break;
-        if(placed_&&std::chrono::steady_clock::now()>=next){
-            const int64_t area=area_;const double x=x_,z=z_;
+        const auto gapEnd=lastRead+std::chrono::milliseconds(ReadNowGapMs);
+#ifndef MUTANT_CASECOURIER_READNOW_NOOP
+        const bool pokedNow=poked_&&std::chrono::steady_clock::now()>=gapEnd;
+#else
+        const bool pokedNow=false;
+#endif
+        if(placed_&&(pokedNow||std::chrono::steady_clock::now()>=next)){
+            if(pokedNow)pokedReads_.fetch_add(1,std::memory_order_relaxed);
+            poked_=false;const int64_t area=area_;const double x=x_,z=z_;
             g.unlock();
             if(area!=readArea){since.clear();readArea=area;}   // another area: read it whole
             std::ostringstream query;query.precision(9);
@@ -51,9 +66,12 @@ void Courier::run(){
             if(f.read&&f.more)failures=0;
             g.lock();
             if(f.read){if(feeds_.size()>=16){feeds_.clear();since.clear();}else{since=f.version;feeds_.push_back({r.status,std::move(f)});}}
-            next=std::chrono::steady_clock::now()+std::chrono::milliseconds(wait);}
+            lastRead=std::chrono::steady_clock::now();next=lastRead+std::chrono::milliseconds(wait);}
         if(!placed_)wake_.wait(g,[&]{return stop_||!out_.empty()||placed_;});
-        else wake_.wait_until(g,next,[&]{return stop_||!out_.empty();});
+        else while(!stop_&&out_.empty()){   // until a request, a poke past its gap, or the next read is due
+            const auto now=std::chrono::steady_clock::now(),end=lastRead+std::chrono::milliseconds(ReadNowGapMs);
+            if(now>=next||(poked_&&now>=end))break;
+            wake_.wait_until(g,poked_?std::min(next,end):next);}
     }
 }
 }

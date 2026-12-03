@@ -1065,6 +1065,13 @@ Shared per-player rate limit (unless noted): **1 signal per 500 ms and 20 per mi
 - Like: Targeted to one nearby shown player within `50 m`; stamped with server's sender position.
 - Quick chat (`kind 3`, `target 1..8`): Fans out like a ping, stamped with server's sender position; shares signal rate
   limit.
+- Cases changed (`kind 80 CasesChanged`; [case-ledger.md](../design/case-ledger.md#the-poke)): "read the case ledger now".
+  Target `0`, no payload (the 44-byte datagram). Fans out to nearby broadcast players shown the sender within `50 m`
+  (`CasePokeReachMetres`) of the server's sender position, stamped with that position; never across links. Own rate
+  limit, not the shared one: **4 per second and 120 per minute** per player (`CasePokesPerSecond`,
+  `CasePokesPerMinute`); refused ones count in `casePokesRefused` and `signalsRefused`. `RelayStats`: `casePokes`,
+  `casePokesRefused`, `casePokesSent` (also counted in `signals`, `signalsSent`). Mutants: `RELAY_POKE_RATE`,
+  `RELAY_POKE_HIDDEN`, `RELAY_POKE_REACH`, `BCAST_CLIENT_POKE_RATE` (`world/broadcast_test.cpp`, `make -C world casepoke-test`).
 - Rescue blood (`61 BloodGive`, `62 BloodGiven`): Targeted like a like; offer requires `<= 8 m`, answer `<= 50 m`.
 - Carrying player (`73..76`): Targeted like a like; ask requires `<= 8 m`, answer/end/hold `<= 50 m`.
 - Odradek scan (`kind 69`, `69..72` reserved): Payload up to 32 marks (1072 B) forwarded unchanged under ping rules (`<=

@@ -418,6 +418,12 @@ hostile-test: build/jobs-test build/broadcast-test
 	python3 -B ../mod/mutants.py --sources "broadcast_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp" --prefix build/mutant-hostile-relay- RELAY_HOSTILE_POLICY RELAY_HOSTILE_RATE RELAY_HOSTILE_CONVOY RELAY_HOSTILE_REACH RELAY_HOSTILE_FRIENDS RELAY_HOSTILE_ACTION
 .PHONY: hostile-test
 
+# Cases changed (kind 80, the case ledger's poke): the relay's fan-out and rate, with their mutants.
+casepoke-test: build/broadcast-test
+	./build/broadcast-test
+	python3 -B ../mod/mutants.py --sources "broadcast_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp" --prefix build/mutant-casepoke- RELAY_POKE_RATE RELAY_POKE_HIDDEN RELAY_POKE_REACH BCAST_CLIENT_POKE_RATE && echo KILLED 4 case poke mutants
+.PHONY: casepoke-test
+
 # The web job editor of the dashboard (dashboard_editor.h, ../docs/reference/features/jobs.md "The web job editor"): the browser token
 # publishes a job (and does nothing else in the job API); the editor's JavaScript port of the job code is held to the answers of
 # the C++ code itself (job_vectors.cpp writes them for the cases of job_vectors.py), with its own mutants.

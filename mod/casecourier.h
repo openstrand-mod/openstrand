@@ -16,6 +16,7 @@
 namespace mod::caseledger {
 constexpr uint64_t FailWaitMs=10000,WaitMaxMs=60000;
 constexpr double FeedRadius=1500;
+constexpr uint64_t ReadNowGapMs=100;   // the least time between two reads that readNow() asked for
 struct Result { int status=0; std::string body; };
 struct Answered { uint64_t tag=0; int status=0; std::string body; };
 struct FeedRead { int status=0; Feed feed; };
@@ -30,16 +31,21 @@ public:
     void send(std::vector<Request>);
     // Where the porter is: the feed is read around it, in its area (wire axes). Nothing is read until this is set.
     void place(int64_t area,double x,double z);
-    // Read at once (a lease or a give involves this porter: the feed said wait_ms 500 already; this is for a start).
+    // Read the feed at once, skipping the current wait (another game said over the relay that cases changed near it: the
+    // CasesChanged signal, docs/design/case-ledger.md "The poke"). It only wakes the thread and returns: it never waits for
+    // the read, and never blocks the game thread. Reads are at least ReadNowGapMs apart, so a flood of pokes is one read
+    // in a gap, and a poke while a read is running makes one more read after it. Nothing is read before place().
+    void readNow();
     std::vector<Answered> answers();
     std::vector<FeedRead> feeds();
     uint64_t sent() const {return sent_.load(std::memory_order_relaxed);}
     uint64_t read() const {return read_.load(std::memory_order_relaxed);}
+    uint64_t pokedReads() const {return pokedReads_.load(std::memory_order_relaxed);}   // reads that began because of readNow()
 private:
     void run();
     Get get_;Post post_;std::function<void(const std::string&)> log_;
     std::deque<Request> out_;std::vector<Answered> answered_;std::vector<FeedRead> feeds_;
-    bool placed_=false;int64_t area_=0;double x_=0,z_=0;
-    std::atomic<uint64_t> sent_{0},read_{0};std::mutex lock_;std::condition_variable wake_;bool stop_=false;std::thread thread_;
+    bool placed_=false,poked_=false;int64_t area_=0;double x_=0,z_=0;
+    std::atomic<uint64_t> sent_{0},read_{0},pokedReads_{0};std::mutex lock_;std::condition_variable wake_;bool stop_=false;std::thread thread_;
 };
 }

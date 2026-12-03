@@ -158,10 +158,11 @@ namespace mod_runtime {
             if(n.kind==K::BloodGive||n.kind==K::BloodGiven||n.kind==K::PullFree||n.kind==K::PullHelped||n.kind==K::PullOrBlood){if(config.groupRescue||config.groupPullFree)keep(rescueSignalsIn);}
             else if(mod::carryplayer::isCarryKind(uint8_t(n.kind))){if(config.groupCarry)keep(carrySignalsIn);}
             else if(n.kind==K::QuickChat){if(config.quickChat)keep(quickChatSignalsIn);}
+            else if(n.kind==K::CasesChanged){if(config.caseLedger)keep(caseSignalsIn);}   // the case ledger's poke (tickCasePoke)
             else if(n.kind==K::RaceGo){if(config.jobs&&jobSignalsIn.size()<ds::broadcast::SignalNewsMax)jobSignalsIn.push_back(n);if(config.routeTogether)keep(routeSignalsIn);}   // a start together: a challenge's or a job's (by its serial)
             else if(ds::broadcast::jobKind(n.kind)||ds::broadcast::hostileKind(n.kind)){if(config.jobs)keep(jobSignalsIn);}   // hostile mode's shoves go to the job's glue
             else if((n.kind==K::Ping||n.kind==K::Like)&&config.groupPings)keep(pingSignalsIn);}
-        auto& in=which==SignalQueue::Rescue?rescueSignalsIn:which==SignalQueue::Carry?carrySignalsIn:which==SignalQueue::QuickChat?quickChatSignalsIn:which==SignalQueue::Route?routeSignalsIn:which==SignalQueue::Jobs?jobSignalsIn:pingSignalsIn;
+        auto& in=which==SignalQueue::Rescue?rescueSignalsIn:which==SignalQueue::Carry?carrySignalsIn:which==SignalQueue::QuickChat?quickChatSignalsIn:which==SignalQueue::Route?routeSignalsIn:which==SignalQueue::Jobs?jobSignalsIn:which==SignalQueue::Cases?caseSignalsIn:pingSignalsIn;
         auto out=std::move(in);in.clear();return out;}
     bool Runtime::rescueReady(){
 #ifndef MOD_FAKE_NETWORK
