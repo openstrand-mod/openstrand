@@ -1841,7 +1841,7 @@ struct Runtime final:ds::Transport {
     std::function<bool(uint64_t,const mod::puppet::Transform&)> vehiclePlacer();
     // The floating carriers other players tow (carts.h): one display per player, from his samples, at his body.
     std::map<uint64_t,mod::carts::Display> otherCarts;size_t groupCartsNoted=0,otherCartsNoted=0;uint64_t otherCartsSummaryAt=0;
-    std::map<uint64_t,mod::carts::Absence> otherCartsAbsent;mod::carts::Hold cartsHold;int64_t caseTargetNoted=-3;uint64_t caseTargetAt=0;mod::carts::Absence partnerCartAbsent;
+    std::map<uint64_t,mod::carts::Absence> otherCartsAbsent;mod::carts::Hold cartsHold;int64_t caseTargetNoted=-3;uint64_t caseTargetAt=0;bool casePressKnown=false;int32_t casePressIndex=-1;uint64_t casePressAt=0;mod::carts::Absence partnerCartAbsent;
     // Towing: the passenger key while this porter drives a truck or bike hooks his nearest floating carrier within
     // TowReach of the vehicle to it, with the game's one link routine (0x265a260(cart, puller, false), as Attach Carrier
     // calls it; live 2026-11-20: linked to the truck it reads mode 2 and the truck's id as puller, and follows it as

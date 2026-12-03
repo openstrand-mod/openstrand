@@ -155,6 +155,21 @@ namespace mod_runtime {
             caseCore->feed(f.feed,now);}
         // Nothing is done to the game while it is not in play.
         if(!cache.available||cache.gated||inEvent)return;
+#ifndef MOD_FAKE_NETWORK
+        {   // Every frame: the record a pick-up he started works on (E pressed; the handler's +0x228, pickuptarget.h). A press
+            // is latched for 1.5 s and runs the ledger at once (no 250 ms wait), so the others are told in the same frame.
+            uint64_t manager=0;std::string why;std::optional<mod::pickuptarget::Target> t;
+            if(sampler&&sampler->read(cargoManagerSlot,&manager,8)&&manager)t=mod::pickuptarget::read(*sampler,sampler->base,anchorNow().entity,manager,why);
+            else why="the cargo manager is not readable";
+            casePressKnown=t.has_value();
+            if(t&&t->committed>=0&&(t->committed!=casePressIndex||now-casePressAt>1500)){casePressIndex=t->committed;casePressAt=now;caseReadAt=0;}
+            if(t&&t->committed>=0&&t->committed==casePressIndex)casePressAt=std::max(casePressAt,now);
+            const int64_t shown=t?int64_t(t->candidate)*100000+t->committed:-2;
+            if(shown!=caseTargetNoted){caseTargetNoted=shown;
+                if(t)note(("CASES pickup target "+std::to_string(t->candidate)+" committed "+std::to_string(t->committed)+" at "+std::to_string(now)+"\n").c_str());
+                else if(caseTargetAt++==0)note(("CASES pickup target unknown: "+why+"\n").c_str());}
+        }
+#endif
         if(now-caseReadAt<250)return;
         caseReadAt=now;
         const bool full=!caseFullAt||now-caseFullAt>=mod::activeTimers().cargoFullScanMs;if(full)caseFullAt=now;
@@ -176,17 +191,8 @@ namespace mod_runtime {
          if(line!=caseMissionsNoted){caseMissionsNoted=line;note(("CASES orders under way:"+(line.empty()?std::string(" none"):line)+"\n").c_str());}}
         in.porter=cache.local.position;in.porterKnown=true;in.area=int64_t(gameArea);in.account=caseAccount;in.now=now;in.world=anchorNow().entity;
 #ifndef MOD_FAKE_NETWORK
-        {   // The record a pick-up he started works on (E pressed): only that one is reserved (caseledger Tick::committing).
-            // Unreadable: every case within reach, the old rule.
-            uint64_t manager=0;std::string why;std::optional<mod::pickuptarget::Target> t;
-            if(sampler&&sampler->read(cargoManagerSlot,&manager,8)&&manager)t=mod::pickuptarget::read(*sampler,sampler->base,in.world,manager,why);
-            else why="the cargo manager is not readable";
-            if(t)in.committing=t->committed;
-            const int64_t shown=t?int64_t(t->candidate)*100000+t->committed:-2;
-            if(shown!=caseTargetNoted){caseTargetNoted=shown;
-                note((t?"CASES pickup target "+std::to_string(t->candidate)+" committed "+std::to_string(t->committed)+" at "+std::to_string(now)+"\n"
-                       :caseTargetAt++==0?"CASES pickup target unknown: "+why+"\n":std::string()).c_str());}
-        }
+        // The press seen this frame or within PressLatchMs (sampled every frame above): only that record is reserved.
+        if(casePressKnown){in.committing=(casePressIndex>=0&&now-casePressAt<=1500)?casePressIndex:-1;}
 #endif
 #ifdef MOD_FAKE_NETWORK
         in.menu=Menu::Closed;   // the fake porter has no cargo menu: a pick-up is reported at once
