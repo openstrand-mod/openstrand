@@ -41,7 +41,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('grouporders',['ECHO','FAR','STALE','NOT_MINE','MEMBER_FAIL','UNIT_ANY','REJOIN','OLD_START','STATE'],['grouporders_test.cpp','grouporders.cpp','groupevents.cpp']),
           ('social',['PARSE'],['livebuild_test.cpp','livebuild.cpp']),
           ('social',['CODE','PACE','OWN','ID','BIND','LIKES','STALE','REPEAT','HALF'],['structure_social_test.cpp','structure_social.cpp','discovery.cpp']),
-          ('livebuild',['BRIDGE','ROTATION','FULL_KEEPS','REMOVED_KEPT','REMOVE_OWN','FAR','RETRY_AT_ONCE','ROPE_ZERO','ROPE_AXES','ROPE_UNREAD'],['livebuild_test.cpp','livebuild.cpp']),
+          ('livebuild',['BRIDGE','ROTATION','FULL_KEEPS','REMOVED_KEPT','REMOVE_OWN','FAR','RETRY_AT_ONCE','ROPE_ZERO','ROPE_AXES','ROPE_UNREAD','REMOVING_STANDS'],['livebuild_test.cpp','livebuild.cpp']),
           ('groupsigns',['PHRASES','EXP','FULL_KEEPS','REMOVED_KEPT','REMOVE_OWN','LIKES_STALE','FAR','RETRY_AT_ONCE','CAP'],['groupsigns_test.cpp','groupsigns.cpp','livebuild.cpp']),
           ('ziplevel',['KIND','VALUE','OWNER','DOWNGRADE','RETRY','CAP','LIMIT','DEFER'],['zipline_levels_test.cpp','zipline_levels.cpp','ziplines.cpp','groupevents.cpp','own_strand.cpp','structures.cpp','discovery.cpp']),
           ('ziplines',['STANDING','CLASS','COUNT','WORLD','RANGE','HASTY','CAP','LEVEL_ANY','LEVEL_TWICE','POSITION','LEVEL_VALUE'],['ziplines_test.cpp','ziplines.cpp','own_strand.cpp','structures.cpp','discovery.cpp']),

@@ -115,6 +115,19 @@ static void plan(){
     CHECK(q.step({seen("y"),seen("y",1)},here,true,3000).twice==1);
     // An answer that was not read changes nothing.
     Answer none;q.take(none);CHECK(q.since()=="e-2");
+    // Taken down by the game each time (state 3: an anchor with nothing under it here): asked again only after the
+    // wait, given up after three asks, not built every step.
+    Plan r;r.take(full({piece("r",1)}));
+    auto removing=[](const std::string& id){Seen v=seen(id);v.state=Removing;return v;};
+    CHECK(ids(r.step({},here,true,0).build)==std::vector<std::string>{"r"});
+    unsigned built=1;
+    for(uint64_t t=500;t<60000;t+=500){auto st=r.step({removing("r")},here,true,t);built+=unsigned(st.build.size());}
+    CHECK(built==TriesPerPiece);
+    // One copy standing beside one being taken down: it stands.
+    Plan u;u.take(full({piece("u",1)}));u.step({},here,true,0);
+    CHECK(u.step({removing("u"),seen("u")},here,true,20000).build.empty());
+    // The game's own record being taken down (never asked by the plan): left to the game, not made over it.
+    Plan g;g.take(full({piece("g",1)}));CHECK(g.step({removing("g")},here,true,0).build.empty());
 }
 int main(){
     kinds();rotation();answers();plan();social();rope();

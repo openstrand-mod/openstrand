@@ -6542,6 +6542,22 @@ in `double.cpp`) did that until 2026-12-04, and a tester's game crashed when a p
 (access violation reading `0xffffffffffffffe0` at `ds.exe+0x19e6052` on a worker thread: an empty stack at `+0x28` count
 / `+0x30` data, about 25 s after `LIVEBUILD built ... type 29`). The mod now reads `ri` and writes the line.
 
+Live (2026-12-04, two lab copies, kit `rope_line.py`): the line reaches the construction object, its unit direction at
+object `+0x540` (the float at `+0x53c` is not the length), exactly as asked; an old build leaves it empty.
+
+**What takes an anchor down (live, write watches).** Every frame the manager's update (`0x2cba8e0`) runs each object's
+update through `0x2c98620`; the rope class's (`DSFieldRopeConstructionPoint` vfunc 3, `0x2d23d70`), while the rope
+object's `+0x568 & 0x28` is set, casts a ray with the physics query `0x1c20ce0` from the object's place (`+0x40`, three
+doubles) 1 m straight down (the constant `(0, 0, 1)` at `0x3b8f420`), ignoring the rope's own entity; no hit, or no rope
+entity at `+0x538`, sets `+0xaa |= 0x40` (`0x2d23f6e`). `0x2c98620` then queues the object's id (manager `+0x56a288`) and
+`0x2c94350` sets it Removing (`+0x36` = 3, through `0x2c6acf0`). Bit `0x20` of `+0x568` is set once by
+`DSRopeEntity::OnMsgEntityUpdate` (`0x2d50180`) when `0x1ddd0f0` reports the area within 10 m of the rope loaded (2)
+and the entity's `+0x390` bit 0 is set; the check clears `0x28` after it runs. So an anchor whose point is under the
+ground or more than 1 m above anything is taken down once its area has loaded. Seen live: anchors 1 to 5 m under flat
+ground and one 26 m above the ground (where the tester's anchor had stood on something the lab save lacks) were taken
+down every time; the same anchors 3 cm above the ground (`groundz`) stood in both games. The live build counts a
+Removing record as not standing (`livebuild.h` `Removing`), so such an anchor is asked for at most three times.
+
 ### Why a served rain shelter is taken down and a served bridge is not drawn
 
 **Evidence:** Static (2026-11-17).

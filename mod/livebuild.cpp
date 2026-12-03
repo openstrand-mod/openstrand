@@ -133,6 +133,13 @@ Step Plan::step(const std::vector<Seen>& records,const std::array<double,3>& por
     Step s;std::map<std::string,std::vector<const Seen*>> held;
     for(auto& r:records)if(!r.online.empty())held[r.online].push_back(&r);
     for(auto& h:held)if(h.second.size()>1)++s.twice;
+    std::set<std::string> standing;   // held by at least one record the game is not taking down
+    for(auto& r:records)
+#ifndef MUTANT_LIVEBUILD_REMOVING_STANDS
+        if(!r.online.empty()&&r.state!=Removing)standing.insert(r.online);
+#else
+        if(!r.online.empty())standing.insert(r.online);
+#endif
     // Taken down: only the Net copies of what was removed (never the player's own, never the game's).
     for(auto it=drop_.begin();it!=drop_.end();){
         auto h=held.find(*it);
@@ -147,7 +154,8 @@ Step Plan::step(const std::vector<Seen>& records,const std::array<double,3>& por
     // Built: what is wanted and not held, nearest first, within reach of the porter.
     std::vector<std::pair<double,const Piece*>> order;
     for(auto& w:wanted_){
-        if(held.count(w.first)){tries_.erase(w.first);askedAt_.erase(w.first);continue;}   // it stands (ours, or the game's own)
+        if(standing.count(w.first)){tries_.erase(w.first);askedAt_.erase(w.first);continue;}   // it stands (ours, or the game's own)
+        if(held.count(w.first)&&!askedAt_.count(w.first))continue;   // the game's own being taken down: not ours to make
         double d=0;
         if(porterKnown){double dx=w.second.at.position[0]-porter[0],dy=w.second.at.position[1]-porter[1];d=std::sqrt(dx*dx+dy*dy);
 #ifndef MUTANT_LIVEBUILD_FAR

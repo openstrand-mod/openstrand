@@ -48,8 +48,15 @@ uint8_t netType(char letter,const std::string& st);
 std::array<float,9> rotationOf(double rxDegrees,double ryDegrees,double rzDegrees);
 Answer parse(const std::string& body);
 uint64_t delayAfter(const Answer&,unsigned& failures);
-// A construction record the game holds, as the plan needs it.
+// A construction record the game holds, as the plan needs it. state: the object's +0x36 (record +0x1e): 0 not built,
+// 1 out of range, 2 in range, 3 being taken down, 4 being made.
 struct Seen { std::string online; uint8_t owner=0,state=0; std::array<double,3> position{}; };
+// The game takes a structure down (state 3) when it cannot stand where it was asked for: a climbing anchor with nothing
+// under its point (DSFieldRopeConstructionPoint's update 0x2d23d70 casts 1 m down; game_offsets.md "A climbing rope's
+// line"), as when the builder's anchor stood on something this player's world lacks. Such a record is not standing: the
+// plan asks again after the retry wait and gives the piece up after TriesPerPiece asks, instead of building it again
+// every few seconds.
+constexpr uint8_t Removing=3;
 struct Step { std::vector<Piece> build; std::vector<Seen> remove; std::vector<std::string> givenUp; unsigned twice=0; };
 class Plan {
 public:
