@@ -160,7 +160,12 @@ void RowShow::step(const discovery::Sampler& s,uint64_t base,uint64_t P,const Ro
     if(*src==SourceNone)return hide("the input source is 7 (none)");
 #endif
 #ifndef MUTANT_HANDPROMPT_SOURCE
-    if(rq.keyboardOnly&&*src!=0)return hide("input source is not keyboard/mouse");
+    if(rq.keyboardOnly&&*src!=0){
+        // Literals only: refused_ keeps the pointer to tell a new reason from the same one.
+        static const char* const Not[]={"","input source is 1, not keyboard/mouse (0)","input source is 2, not keyboard/mouse (0)",
+            "input source is 3, not keyboard/mouse (0)","input source is 4, not keyboard/mouse (0)","input source is 5, not keyboard/mouse (0)",
+            "input source is 6, not keyboard/mouse (0)"};
+        return hide(*src<7?Not[*src]:"input source is above 7, not keyboard/mouse (0)");}
 #endif
     // The internal action of the label: the first index of the label in the pad operator's table (0x27a2030's own scan).
     if(!actionOk_||actionP_!=P||actionGen_!=rq.gen||actionFor_!=rq.label){

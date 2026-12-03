@@ -21,7 +21,7 @@ Decision decide(const handover::Desk& desk,const handover::Choice& choice,const 
                 const std::array<double,3>& here,uint8_t source,bool keyOwned){
     Decision d;
 #ifndef MUTANT_HANDPROMPT_INPUT
-    if(source!=0){d.why="input source is not keyboard/mouse";return d;}
+    if(source!=0){d.why="input source is "+std::to_string(source)+(source==7?" (none)":" (a controller)")+", not keyboard/mouse (0)";return d;}
 #else
     (void)source;
 #endif
