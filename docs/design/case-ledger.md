@@ -112,7 +112,10 @@ left is between two porters taking the same case from the ground or from a vehic
 
 1. **Reserve at reach.** When the porter comes within 2 m of a shared case on the ground (pickup reach; the game picks
    up from about 1 m), his mod sends `reserve`. The first reserver gets a 10 s lease, renewed while he stays within
-   reach and released beyond 3 m. The others' mods see the lease in the feed. (It was 4 m until 2026-12-03: a porter
+   reach and released beyond 3 m. Only the record his pick-up would take now is reserved (the game's own choice,
+   read from the porter's pick-up handler: [research](../../research/cargo-identity-re.md#pick-up-target)); a lease
+   on a case he has turned away from for a second is released. When that choice cannot be read, every case within
+   reach is reserved. The others' mods see the lease in the feed. (It was 4 m until 2026-12-03: a porter
    merely standing beside a crate kept it from another who walked up to take it.)
 2. **Veto.** While another porter holds the lease and this porter is within 15 m, the mod sets bit 31 of the record's
    `+0x204`: the game's candidate scans (E, grab, the cargo menu) skip it (research H4b, confirmed live for E and the

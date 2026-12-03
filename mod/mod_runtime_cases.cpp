@@ -3,6 +3,7 @@
 // the courier, and does its actions with the game's cargo calls. Axes: the core and the server use the wire's (x, y up, z);
 // the records and the game's calls use the game's (z up): swapped on the way in and out.
 #include "runtime.h"
+#include "pickuptarget.h"
 #include <chrono>
 
 namespace mod_runtime {
@@ -174,6 +175,17 @@ namespace mod_runtime {
         {std::string line;for(auto& [m,x]:in.missions){line+=" "+std::to_string(m)+"("+std::to_string(x.delivered.size())+" delivered"+(x.hasDestination?", destination known":"")+")";}
          if(line!=caseMissionsNoted){caseMissionsNoted=line;note(("CASES orders under way:"+(line.empty()?std::string(" none"):line)+"\n").c_str());}}
         in.porter=cache.local.position;in.porterKnown=true;in.area=int64_t(gameArea);in.account=caseAccount;in.now=now;in.world=anchorNow().entity;
+#ifndef MOD_FAKE_NETWORK
+        {   // The record his pick-up would take: only that one is reserved (caseledger Tick::target). Unreadable: every case in reach.
+            uint64_t manager=0;std::string why;
+            if(sampler&&sampler->read(cargoManagerSlot,&manager,8)&&manager)in.target=mod::pickuptarget::read(*sampler,sampler->base,in.world,manager,why);
+            else why="the cargo manager is not readable";
+            const int64_t shown=in.target?int64_t(*in.target):-2;
+            if(shown!=caseTargetNoted&&now-caseTargetAt>=1000){caseTargetNoted=shown;caseTargetAt=now;
+                note((in.target?"CASES pickup target "+(*in.target<0?std::string("none"):"record "+std::to_string(*in.target))+"\n"
+                               :"CASES pickup target unknown: "+why+"\n").c_str());}
+        }
+#endif
 #ifdef MOD_FAKE_NETWORK
         in.menu=Menu::Closed;   // the fake porter has no cargo menu: a pick-up is reported at once
 #else

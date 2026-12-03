@@ -745,3 +745,26 @@ were read from code, not run; the live check below settles both halves.
    reads `loc` unchanged, bit 31 clear, and survives.
 4. If a transition of the kind under test is a save load, repeat step 2 across that transition; expect the step-3
    result then (this distinguishes the ordinary streaming area change from a full reload).
+
+## Pick-up target
+
+**Evidence:** Static (2026-12-03), build 13300582, read instruction by instruction; the path is used live by
+`mod/pickuptarget.h` (the case ledger reserves only this record).
+
+- **Where (high).** The porter's pick-up handler H (vtable `0x3d81e58`, 0x410 bytes, made by `0x27849a0`, which zeroes
+  `+0x220`/`+0x228`) is kept in the player state at `+0x8d8` (`0x2798dc0: mov [rsi+0x8d8],rax` in `0x2798690`, from
+  `DSPlayerState` ctor `0x2785280`, which also stores the player-action object at `+0x828`). Path from the porter
+  entity E: `C = *(E+0x5460)`, `P = *(C+0x54a0)`, `H = *(P+0x8d8)`, candidate `*(H+0x220)`.
+- **What (high).** `0x28b4180(H, list, reach, facing, mode, ...)` walks a candidate list sorted by distance
+  (`0x2ce3640`), skips records with `+0x204 & 0x300`, gates on squared distance (`0x28b440e`), on a forward cone when
+  its facing flag is set (`0x28b4500..`), and on capacity and fit (`0x2cd21d0`, `0x2cd2330`, `0x28b0a60`); the first
+  record that passes is stored at `0x28b46fb: mov [r14+0x220], rsi`, a pointer to the manager record. It is called for
+  pad slot `0xa` (ground pick-up) from `0x28c1690`, which slot 30 (`0x28be3d0`) of H's vtable runs.
+- **Commit (high).** `0x28c3386..`: `+0x220` is zeroed, the search runs again in mode 3, and on success `+0x228 =
+  +0x220` (the record the action in progress works on) with request bits `+0x400/+0x401`.
+- **Not cleared (high).** A failed search leaves `+0x220` as it was, so it may name a record no longer in reach (or
+  since freed): a reader checks the pointer is a record of the manager and the record is within reach.
+- **Not the HUD (medium-high).** The general action producer `0x27d1460` copies a 0x24-byte header per row with no
+  record reference; `0x284b3d0` (carrier maintenance) chooses nothing.
+- **Not established.** The E press itself (gated on `H+0x2b0`, timers `+0x2c0`/`+0x14c` and input masks of
+  `0x2793780`), and which candidate list is searched first on a given tick.

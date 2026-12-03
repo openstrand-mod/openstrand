@@ -528,12 +528,19 @@ void Core::convergeLocal(uint64_t slot,Local& l){
             Action a;a.kind=Action::SetLife;a.index=l.index;a.slot=slot;a.id=c.id;a.life[0]=c.life[0];a.life[1]=c.life[1];out_.actions.push_back(a);en.lifeAt=now_;}
         // Reserve on approach, renewed while he stays, released when he leaves.
         bool sameArea=!c.area||c.area==area_;
-        if(d<=cfg_.reserveRange&&sameArea){
+        // Only the case his pick-up would take (when the game says which): another within reach is left to the others.
+#ifndef MUTANT_CASELEDGER_TARGET_IGNORED
+        const bool targeted=!target_||*target_==int32_t(l.index);
+#else
+        const bool targeted=true;
+#endif
+        if(targeted)en.offTargetSince=0;else if(!en.offTargetSince)en.offTargetSince=now_;
+        if(d<=cfg_.reserveRange&&sameArea&&targeted){
 #ifndef MUTANT_CASELEDGER_NO_RESERVE
             if(!want&&!en.reserveTag&&now_>=en.retryAt&&(!en.reserved||now_-en.reservedAt>=cfg_.reserveRenewMs)){
                 Request q=base(Op::Reserve,en);en.reserveTag=send(q,Pending{});en.reserved=true;en.reservedAt=now_;}
 #endif
-        }else if(en.reserved&&d>cfg_.releaseRange){
+        }else if(en.reserved&&(d>cfg_.releaseRange||(!targeted&&now_-en.offTargetSince>=cfg_.offTargetMs))){
             Request q=base(Op::Release,en);send(q,Pending{});en.reserved=false;}
         return;}
     if(mine||(stored(c.where)&&c.holder==me_)){
@@ -646,7 +653,7 @@ void Core::lifeBatch(){
 }
 
 Output Core::tick(const Tick& in){
-    now_=in.now;me_=in.account;area_=in.area;menu_=in.menu;porter_=in.porter;porterKnown_=in.porterKnown;missions_=in.missions;completed_=in.completed;
+    now_=in.now;me_=in.account;area_=in.area;menu_=in.menu;porter_=in.porter;porterKnown_=in.porterKnown;target_=in.target;missions_=in.missions;completed_=in.completed;
     const auto& rs=in.records;
     expects_.erase(std::remove_if(expects_.begin(),expects_.end(),[&](const Expect& x){return now_-x.issued>cfg_.expectForMs;}),expects_.end());
     std::vector<uint64_t> cur;for(auto& r:rs)cur.push_back(r.slot);std::sort(cur.begin(),cur.end());
