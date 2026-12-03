@@ -34,7 +34,7 @@ static std::string noAnswers(){return R"({"format":1,"answers":[]})";}
 // The game, as far as the core can tell: records, a porter, a clock, and what the core's actions do to them.
 struct Game {
     Core core; std::string me; std::vector<Record> rs; uint64_t now=10000, nextSlot=0x1000; uint32_t nextIndex=1; Menu menu=Menu::Closed;
-    std::array<double,3> porter{0,0,0}; int64_t area=226; bool refuseAdd=false, applyActions=true;
+    std::array<double,3> porter{0,0,0}; int64_t area=226; uint64_t world=0x5000; bool refuseAdd=false, applyActions=true;
     std::map<uint32_t,bool> vetoed; std::vector<std::string> notices, logs; std::vector<Action> actions;
     std::map<uint64_t,Mission> missions;   // the orders with a row under way in this game
     std::set<uint64_t> completed;
@@ -49,7 +49,7 @@ struct Game {
     size_t count(uint32_t hash){size_t n=0;for(auto& r:rs)if(r.hash==hash)++n;return n;}
     void set(uint64_t slot,uint8_t loc,double x,double y,double z){Record* r=rec(slot);r->state=(r->state&0xff)|uint32_t(loc)<<8;r->position={x,y,z};r->carrier=loc==2?mod::cargo::CarrierPlayer:0;r->carrierId=loc==2?0:0x1fffff;}
     Output tick(uint64_t dt=100){
-        now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;
+        now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;t.world=world;
         Output o=core.tick(t);
         for(auto& n:o.notices)notices.push_back(n);
         for(auto& n:o.log)logs.push_back(n);
@@ -450,6 +450,12 @@ static void loading(){
     k.rs[0].slot=k.nextSlot++;k.rs[1].slot=k.nextSlot++;CHECK(!find(k.tick(),Op::Hello)&&!k.core.helloPending());
     for(int i=0;i<6;++i){k.add(100+i,0,1,3,0,0);}
     CHECK(!find(k.tick(),Op::Hello)&&!k.core.helloPending());
+    // Continue from the title: the same save, every handle the same, only the porter entity new (live 2026-12-03).
+    Game w("me");for(int i=0;i<8;++i)w.add(10+i,0,1,0,0,0);boot(w,false);w.tick();
+    CHECK(!find(w.tick(),Op::Hello));w.world=0x6000;
+    {auto o2=w.tick();CHECK(find(o2,Op::Hello)&&w.core.helloPending());}
+    // An unknown porter (0) is not another world.
+    Game u("me");for(int i=0;i<8;++i)u.add(10+i,0,1,0,0,0);boot(u,false);u.world=0;CHECK(!find(u.tick(),Op::Hello)&&!u.core.helloPending());
     // A load from almost nothing (a menu) to a world.
     Game m("me");m.add(1,0,1,0,0,0);boot(m,false);m.rs.clear();m.tick();
     for(int i=0;i<6;++i){m.add(20+i,0,1,0,0,0);}
@@ -779,12 +785,12 @@ static void storyVanish(){
     reqs=h.collect(500);CHECK(!find(reqs,Op::Gone));h.run(12000);CHECK(units(h)==1);
 }
 // H7a recorded field values: back/hands (Player), truck 131083, bike/cart actor ids, terminal
-// private/shared slots (both TerminalShelf), private room 0x38000, and location-9 terminal storage.
+// private/shared slots (both TerminalShelf), an online terminal's private locker (Terminal 7, live), private room 0x38000, and location-9 terminal storage.
 static void storagePlaces(){
     struct Row {uint8_t loc,type;uint32_t id;const char* where;const char* carrier;};
     for(auto row:{Row{2,3,131083,"vehicle","131083"},Row{2,4,131084,"vehicle","131084"},
                   Row{2,2,73729,"cart","73729"},Row{2,14,0x36001,"shelf","locker"},
-                  Row{2,14,0x36002,"shelf","locker"},Row{2,17,0x38000,"shelf","private-room"},Row{9,0,0x1fffff,"shelf","locker"}}){
+                  Row{2,14,0x36002,"shelf","locker"},Row{2,7,0x8bc8,"shelf","locker"},Row{2,17,0x38000,"shelf","private-room"},Row{9,0,0x1fffff,"shelf","locker"}}){
         Game g("me");boot(g);auto slot=ground(g,"c1",1);g.set(slot,2,100,100,20);
         auto out=g.tick();auto take=find(out,Op::Take);CHECK(take);if(!take)continue;
         g.core.reply(take->tag,200,okOf(cj("c1","porter","me",0,0,0,Crate,"",2)),g.now);

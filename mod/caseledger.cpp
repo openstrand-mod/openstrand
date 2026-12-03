@@ -30,7 +30,9 @@ uint8_t placeOf(const cargo::Record& r){
 #endif
         case 2:return OnCart;
 #ifndef MUTANT_CASELEDGER_LOCKER_UNREPORTED
-        case 14:return OnShelf;case 17:return InRoom;
+        // 14 TerminalShelf; 7 Terminal, the facility's own carrier: a private locker at an online terminal (live
+        // 2026-12-03, Lake Knot, carrier 7 with id 0x8bc8 after Place in Private Locker).
+        case 7:case 14:return OnShelf;case 17:return InRoom;
 #endif
         case 0:case cargo::CarrierPlayer:case cargo::CarrierGround:return OnPorter;
         default:return 0;}
@@ -658,9 +660,16 @@ Output Core::tick(const Tick& in){
             if(!expected)++fresh;}
         for(auto s:prevSlots_)if(!std::binary_search(cur.begin(),cur.end(),s))++gone;
         bool bigBefore=prevSlots_.size()>=4;
-        load=rs.size()>=4&&fresh*2>rs.size()&&((bigBefore&&gone*2>prevSlots_.size())||(!bigBefore&&fresh==rs.size()));}
+        load=rs.size()>=4&&fresh*2>rs.size()&&((bigBefore&&gone*2>prevSlots_.size())||(!bigBefore&&fresh==rs.size()));
+#ifndef MUTANT_CASELEDGER_WORLD_LOAD_MISSED
+        // Continue from the title screen loads the same save in the same order: every handle comes back the same (live
+        // 2026-12-03), so only the new porter entity tells it was a load.
+        if(in.world&&world_&&in.world!=world_)load=true;
+#endif
+    }
+    if(in.world)world_=in.world;
     if(load){
-        out_.log.push_back("a load was detected ("+std::to_string(rs.size())+" records, most with new handles): mappings dropped, hello follows");
+        out_.log.push_back("a load was detected ("+std::to_string(rs.size())+" records, another world or most with new handles): mappings dropped, hello follows");
         locals_.clear();for(auto& [id,e]:cases_){e.slot=0;e.opTag=0;e.reserveTag=0;e.reserved=false;e.createdAt=0;e.movedAt=0;}
         expects_.clear();pending_.clear();out_.actions.clear();told_.clear();logTold_.clear();}
     bool start=!primed_||load;

@@ -359,6 +359,7 @@ Holder mapping:
 | Porter back / hands / pouches | carrier type 1; slot type 1 `BackPack`, 2/3 arms, 4/5 waist, 6/7 hands |
 | Truck / bike / cart | carrier type 3 / 4 / 2; truck bed uses slot type 0 `Default` (live 2026-11-22) |
 | Terminal shelf | carrier type 14; slot types 27..36 and 70/71/77 |
+| Terminal (private locker, live) | carrier type 7 |
 | Private room storage | carrier type 17 |
 | Mule / post / warehouse | carrier types 8 / 6 / 15 |
 | Delivered storage | carrier type 16 |
@@ -521,6 +522,7 @@ What each holder reads (slot type from `slot+1`; the id column is `+0x84`):
 | Bike | 2 | 4 Bike | carrier `+0x38` | 0 `Default` | bike carrier `2f6ccc0` creates slot 0 |
 | Cart (floating carrier) | 2 | 2 Cart | carrier `+0x38` (GameActor unit 9) | 0 `Default` | cart carrier `264fb20` (`DSCartGameActor::vfunc_23`) creates slot 0 |
 | Terminal shelf, private locker | 2 | 14 TerminalShelf | facility carrier `+0x38` | 19 `Private` | facility carrier `2c612e0` creates slot 19 (or 74) |
+| Private locker at an online terminal (live 2026-12-03, Lake Knot, Place in Private Locker) | 2 | 7 Terminal | `0x8bc8` here | not read | the facility's `Terminal` carrier, not `TerminalShelf`: the case ledger maps 7 and 14 to the locker |
 | Terminal shelf, shared locker | 2 | 14 TerminalShelf | facility carrier `+0x38` | 20 `Public` (74 `_#0` when construction type `+0x34` = 0x27) | same carrier; mission path picks 20/74 at `0x334c4ea..0x334c501` |
 | Terminal delivery-point shelves | 2 | 14 TerminalShelf | delivery-point carrier `+0x38` (constant 0x36001 here) | 27..36, 70, 71, 77 | `2cefd10` creates these slots |
 | Private room storage | 2 | 17 PrivateRoomStorage | `0x38000` | 0 `Default` | manager-internal carrier `2c4b920` (`+0x38 = 0x38000`) |
