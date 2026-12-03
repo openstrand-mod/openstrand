@@ -38,6 +38,14 @@ constexpr uint64_t HudGlobal=0x7c00128,HudActionSource=0x58,RowsAt=0x20,RowStrid
 constexpr uint64_t RowToken=0x00,RowAction=0x04,RowLabelAt=0x08,RowDesc1=0x0c,RowDesc2=0x18,RowProgressAt=0x24,RowActive=0x28,RowAvailable=0x29,RowExecuted=0x2a,RowFeedbackAt=0x2b;
 // The pad operator P: the producer draws only while *(*(P+0x1158)+0x5369)!=0, and reads the input source from *(*(P+0x1158)+0x3d10)+5 (a null device gives 7).
 constexpr uint64_t PadInput=0x1158,InputDevice=0x3d10,PlayByte=0x5369,InputSourceAt=5;
+// The source byte is EDSInputDeviceType: 0 None, 1 Keyboard_QWERTY, 2 Keyboard_AZERTY, 3..7 gamepads (live 2026-12-03:
+// a keyboard porter whose HUD shows the F and 1-4 keycaps reads 1).
+constexpr uint8_t SourceQwerty=1,SourceAzerty=2;
+#ifndef MUTANT_HANDPROMPT_QWERTY
+inline bool keyboardSource(uint8_t s){return s==SourceQwerty||s==SourceAzerty;}
+#else
+inline bool keyboardSource(uint8_t s){return s==0;}   // the first reading: 0 taken for keyboard/mouse
+#endif
 constexpr uint8_t SourceNone=7;constexpr uint32_t FunctionNone=0xffffffffu,MaxFunction=0x14a,ModToken=0x4f535201u;
 constexpr uint32_t DetailsToken=0x4f535202u;
 constexpr size_t HeaderSize=0x24,MaxRowBodies=16;constexpr double MaxRangeM=1000,RowConeDeg=45;

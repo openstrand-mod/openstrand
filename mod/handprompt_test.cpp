@@ -41,7 +41,7 @@ struct Hud {
     Hud(){
         mem.put(B+HudGlobal,U);mem.put(U+HudActionSource,A);mem.put(A+ActSpecialMode,int32_t(0));
         mem.put(L,B+RowLogicVtable);mem.put(L+RenderSource,A);mem.put(L+0xc0,int32_t(0));
-        mem.put(P+PadInput,D);mem.put(D+PlayByte,uint8_t(1));mem.put(D+InputDevice,Device);mem.put(Device+InputSourceAt,uint8_t(0));
+        mem.put(P+PadInput,D);mem.put(D+PlayByte,uint8_t(1));mem.put(D+InputDevice,Device);mem.put(Device+InputSourceAt,uint8_t(1));
         for(unsigned k=0;k<235;++k)mem.put(P+0x173f4+4*k,k);
         mem.put(U+0x3c8,M);mem.put(M+0x20,M+0x100);mem.put(M+0x2c,uint32_t(16));
         mem.put(H+8,int32_t(2));
@@ -76,19 +76,19 @@ struct Hud {
 }
 int main(){
     // Exact text, distance in game axes, eligible cargo, fresh nearest selection and keyboard-only H.
-    Desk desk(1,"a");auto d=decide(desk,good(),near,here,0);
+    Desk desk(1,"a");auto d=decide(desk,good(),near,here,1);
     CHECK(d.kind==Kind::Giver&&d.heading==u"Alex"&&d.action==u"Hand Over Cargo");
-    CHECK(decide(desk,empty(),near,here,0).kind==Kind::None);
-    CHECK(decide(desk,good(),{},here,0).kind==Kind::None);
-    for(uint8_t src:{1,2,3,4,5,6,7})CHECK(decide(desk,good(),near,here,src).kind==Kind::None);
-    CHECK(decide(desk,good(),near,here,0,false).kind==Kind::None);
-    CHECK(decide(desk,good(),{{2,{0,0,4},true,"Z"}},here,0).heading==u"Z");
-    CHECK(decide(desk,good(),{{2,{0,0,4.01},true,"Z"}},here,0).kind==Kind::None);
-    CHECK(decide(desk,good(),{{2,{0,0,1},false,"Z"}},here,0).kind==Kind::None);
-    CHECK(decide(desk,good(),{{2,{std::numeric_limits<double>::quiet_NaN(),0,0},true,"Z"}},here,0).kind==Kind::None);
-    CHECK(decide(desk,good(),{{2,{1,0,0},true,"Zo\xc3\xab"}},here,0).heading==u"Zoë");
-    CHECK(decide(desk,good(),{{2,{1,0,0},true,"Alex",3}},here,0).heading==u"Alex · 3 cases");
-    CHECK(decide(desk,good(),{{2,{1,0,0},true,"Alex",0}},here,0).heading==u"Alex · 0 cases");
+    CHECK(decide(desk,empty(),near,here,1).kind==Kind::None);
+    CHECK(decide(desk,good(),{},here,1).kind==Kind::None);
+    for(uint8_t src:{0,3,4,5,6,7})CHECK(decide(desk,good(),near,here,src).kind==Kind::None);
+    CHECK(decide(desk,good(),near,here,1,false).kind==Kind::None);
+    CHECK(decide(desk,good(),{{2,{0,0,4},true,"Z"}},here,1).heading==u"Z");
+    CHECK(decide(desk,good(),{{2,{0,0,4.01},true,"Z"}},here,1).kind==Kind::None);
+    CHECK(decide(desk,good(),{{2,{0,0,1},false,"Z"}},here,1).kind==Kind::None);
+    CHECK(decide(desk,good(),{{2,{std::numeric_limits<double>::quiet_NaN(),0,0},true,"Z"}},here,1).kind==Kind::None);
+    CHECK(decide(desk,good(),{{2,{1,0,0},true,"Zo\xc3\xab"}},here,1).heading==u"Zoë");
+    CHECK(decide(desk,good(),{{2,{1,0,0},true,"Alex",3}},here,1).heading==u"Alex · 3 cases");
+    CHECK(decide(desk,good(),{{2,{1,0,0},true,"Alex",0}},here,1).heading==u"Alex · 0 cases");
     CHECK(!caseCount(std::nullopt));CHECK(caseCount(carry::Summary{})==0);
     carry::Summary cases(2);cases[0].count=3;cases[1].count=2;CHECK(caseCount(cases)==5);
     cases.resize(carry::MaxEntries);CHECK(!caseCount(cases));
@@ -97,26 +97,28 @@ int main(){
     CHECK(!request(Decision{},18).on);
     auto offered=desk.press(good(),nearest(here,near),here,1,100);
     CHECK(offered.say.size()==1&&offered.say[0].op==Op::Offer&&offered.say[0].to==2);
-    CHECK(decide(desk,good(),near,here,0).kind==Kind::None); // Asking does not withdraw yet.
+    CHECK(decide(desk,good(),near,here,1).kind==Kind::None); // Asking does not withdraw yet.
     desk.answered(reply(offered.say[0],200,"{\"id\":\"o1\",\"state\":\"open\"}"),101);
-    d=decide(desk,empty(),{},here,0);CHECK(d.kind==Kind::Withdraw&&d.heading==u"Offered to Alex"&&d.action==u"Take Back");
+    d=decide(desk,empty(),{},here,1);CHECK(d.kind==Kind::Withdraw&&d.heading==u"Offered to Alex"&&d.action==u"Take Back");
     // A told offer wins over an own open offer; named-to-me wins over a newer general offer.
     const auto directed=offer("in1","Blair",1),general=offer("in2","Casey",0);
     readOffers(desk,{directed},200);readOffers(desk,{directed,general},300);
-    d=decide(desk,empty(),{},here,0);CHECK(d.kind==Kind::Taker&&d.heading==u"From Blair"&&d.action==u"Take Cargo");
+    d=decide(desk,empty(),{},here,1);CHECK(d.kind==Kind::Taker&&d.heading==u"From Blair"&&d.action==u"Take Cargo");
     CHECK(decide(desk,empty(),{},here,3).kind==Kind::None);
+    // EDSInputDeviceType: 1 QWERTY and 2 AZERTY are keyboards; 0 (none) is not.
+    CHECK(decide(desk,empty(),{},here,2).kind==Kind::Taker&&decide(desk,empty(),{},here,0).kind==Kind::None);
     auto accepted=desk.press(empty(),std::nullopt,here,1,301);CHECK(accepted.say.size()==1&&accepted.say[0].op==Op::Accept&&accepted.say[0].id=="in1");
     // The next general offer is selected, then his own withdrawal, using the same press selection.
-    CHECK(decide(desk,empty(),{},here,0).heading==u"From Casey");
+    CHECK(decide(desk,empty(),{},here,1).heading==u"From Casey");
     desk.press(empty(),std::nullopt,here,1,302);
     auto withdrawn=desk.press(empty(),std::nullopt,here,1,303);CHECK(withdrawn.say.size()==1&&withdrawn.say[0].op==Op::Withdraw&&withdrawn.say[0].id=="o1");
     Desk newest(1,"b");readOffers(newest,{offer("a","Older",0)},10);readOffers(newest,{offer("a","Older",0),offer("b","Newer",0)},11);
-    CHECK(decide(newest,good(),near,here,0).heading==u"From Newer");
+    CHECK(decide(newest,good(),near,here,1).heading==u"From Newer");
     CHECK(newest.press(good(),nearest(here,near),here,1,12).say.front().id=="b");
     Desk untold(1,"u");Answer ans;ans.read=true;ans.forme={offer("a","Not told",1)};untold.read(ans,100);
-    CHECK(decide(untold,empty(),{},here,0).kind==Kind::None);
+    CHECK(decide(untold,empty(),{},here,1).kind==Kind::None);
     // Refreshed input can select another player when H is actually pressed.
-    Desk fresh(1,"f");CHECK(decide(fresh,good(),near,here,0).name=="Alex");
+    Desk fresh(1,"f");CHECK(decide(fresh,good(),near,here,1).name=="Alex");
     CHECK(fresh.press(good(),nearest({4,0,0},near),{4,0,0},1,100).say.front().to==3);
     // Native producer suppresses controller requests independently of the tick's decision.
     {Hud h;h.produce(q);CHECK(h.active(0)&&h.active(1)&&h.active(2));
@@ -133,12 +135,12 @@ int main(){
     {Memory m;auto s=m.sampler();constexpr uint64_t porter=0x60000000,ctl=0x61000000,st=0x62000000,act=0x63000000;
      CHECK(inputSource(s,B,porter)==SourceNone);
      m.put(porter+0x5460,ctl);m.put(ctl,B+0x3d6f488);m.put(ctl+0x54a0,st);m.put(st,B+0x3d82348);
-     m.put(st+0x828,act);m.put(act,B+0x3d82080);m.put(act+0x60,P);m.put(P+PadInput,D);m.put(D+InputDevice,Device);m.put(Device+InputSourceAt,uint8_t(0));
-     CHECK(inputSource(s,B,porter)==0);m.put(Device+InputSourceAt,uint8_t(3));CHECK(inputSource(s,B,porter)==3);
+     m.put(st+0x828,act);m.put(act,B+0x3d82080);m.put(act+0x60,P);m.put(P+PadInput,D);m.put(D+InputDevice,Device);m.put(Device+InputSourceAt,uint8_t(1));
+     CHECK(inputSource(s,B,porter)==1);m.put(Device+InputSourceAt,uint8_t(3));CHECK(inputSource(s,B,porter)==3);
      m.put(st,B+0x3d82349);CHECK(inputSource(s,B,porter)==SourceNone);}
     // Controller lifecycle uses injected installation/teardown; logs only changes and minute reminders.
     {Prompt p;unsigned installs=0,stops=0;RowHook hook;hook.install=[&](RowBoard&){++installs;return std::string();};hook.uninstall=[&]{++stops;};p.bind(hook);
-     Desk clean(1,"x");auto wanted=decide(clean,good(),near,here,0);RowPicture pic;pic.play=true;pic.world=1;
+     Desk clean(1,"x");auto wanted=decide(clean,good(),near,here,1);RowPicture pic;pic.play=true;pic.world=1;
      CHECK(has(p.tick(true,wanted,pic,100),"none: waiting"));auto rq=p.board().request();CHECK(rq.on&&rq.details);
      RowEvent stale;stale.kind=RowEvent::Refused;stale.why="older producer refusal";p.board().push(stale);
      p.board().appearance({rq.gen,true,{}});CHECK(has(p.tick(true,wanted,pic,101),"shows giver Alex")&&p.showing());
@@ -153,12 +155,12 @@ int main(){
      pic.play=true;p.tick(true,wanted,pic,120109);p.tick(true,Decision{},pic,120110);CHECK(stops==4);
      p.tick(true,wanted,pic,120111);p.stop("shutdown",120112);CHECK(stops==5&&!p.showing());}
     {Prompt p;RowHook h;h.install=[](RowBoard&){return "pin mismatch";};p.bind(h);RowPicture pic;pic.play=true;pic.world=1;
-     Desk clean(1,"x");auto wanted=decide(clean,good(),near,here,0);
+     Desk clean(1,"x");auto wanted=decide(clean,good(),near,here,1);
      CHECK(has(p.tick(true,wanted,pic,1),"none: pin mismatch")&&!p.showing()&&!p.board().request().on);
      CHECK(p.tick(true,wanted,pic,2).empty());CHECK(has(p.tick(true,wanted,pic,60001),"still not drawn: pin mismatch"));}
     {Prompt p;unsigned stops=0;RowHook h;h.install=[](RowBoard&){return std::string();};
      h.uninstall=[&]{if(++stops==1)throw std::runtime_error("write denied");};p.bind(h);
-     RowPicture pic;pic.play=true;pic.world=1;Desk clean(1,"c");auto wanted=decide(clean,good(),near,here,0);
+     RowPicture pic;pic.play=true;pic.world=1;Desk clean(1,"c");auto wanted=decide(clean,good(),near,here,1);
      p.tick(true,wanted,pic,1);CHECK(has(p.stop("off",2),"HUD cleanup refused: write denied")&&!p.showing()&&!p.board().request().on);
      CHECK(has(p.tick(true,wanted,pic,3),"cleanup completed")&&stops==2);
      p.tick(true,wanted,pic,4);CHECK(p.board().request().on);p.stop("off",5);CHECK(stops==3);}

@@ -8,7 +8,7 @@ enum class Kind:uint8_t {None,Giver,Taker,Withdraw};
 struct Decision {
     Kind kind=Kind::None;std::string name,why;std::u16string heading,action;
 };
-// source 0 is keyboard/mouse; unknown (7) and controllers have no H prompt.
+// source 1 or 2 is a keyboard (hudrow::keyboardSource); none, unknown (7) and controllers have no H prompt.
 Decision decide(const handover::Desk&,const handover::Choice&,const std::vector<handover::Near>&,
                 const std::array<double,3>& here,uint8_t source,bool keyOwned=true);
 std::optional<unsigned> caseCount(const std::optional<carry::Summary>&);
