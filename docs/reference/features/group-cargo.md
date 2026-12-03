@@ -28,8 +28,8 @@ leave it out is known yet), a crate's heading. `groupcargo.h`; tests `groupcargo
 
 With `case_ledger` (off by default; the same requirements as `group_cargo`; the server's rule `cargo` on) a porter's cargo is
 shared through the server's case ledger instead of the `group_cargo` Plan, which does not run for him. One real object per case:
-a crate he sets down is a case on the ground for the others, whose games make it; one picked up is reserved (within 2 m, pickup reach) and
-taken, the loser of two pick-ups has his copy removed and is told who has it; a load of his game is answered by `hello`, which
+a crate he sets down is a case on the ground for the others, whose games make it; one picked up is taken in
+the ledger the moment it reaches his back (standing beside a crate reserves nothing), the loser of two pick-ups has his copy removed and is told who has it; a load of his game is answered by `hello`, which
 keeps what he carries without a second copy. Design: [docs/design/case-ledger.md](../../design/case-ledger.md); server:
 [server-api.md](../server-api.md#case-ledger-coopcases). Code: `caseledger.*` (the core), `casecourier.*` (the thread),
 `mod_runtime_cases.cpp` (the game side). The log says `CASES on`, `CASES hello sent/answered`, `CASES <op> <id> -> status N`,

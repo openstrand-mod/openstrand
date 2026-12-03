@@ -110,22 +110,26 @@ Location 2 with Ground (12) stays on the cargo-menu staging path. Other known ca
 A case on a porter's back is his alone: only his `put`, `give`, `deliver`, `lose` or `gone` moves it. The race
 left is between two porters taking the same case from the ground or from a vehicle bed.
 
-1. **Reserve at reach.** When the porter comes within 2 m of a shared case on the ground (pickup reach; the game picks
-   up from about 1 m), his mod sends `reserve`. The first reserver gets a 10 s lease, renewed while he stays within
-   reach and released beyond 3 m. Only the record his pick-up would take now is reserved (the game's own choice,
-   read from the porter's pick-up handler: [research](../../research/cargo-identity-re.md#pick-up-target)); a lease
-   on a case he has turned away from for a second is released. When that choice cannot be read, every case within
-   reach is reserved. The others' mods see the lease in the feed. (It was 4 m until 2026-12-03: a porter
-   merely standing beside a crate kept it from another who walked up to take it.)
-2. **Veto.** While another porter holds the lease and this porter is within 15 m, the mod sets bit 31 of the record's
-   `+0x204`: the game's candidate scans (E, grab, the cargo menu) skip it (research H4b, confirmed live for E and the
-   menu). The bit is also the game's own "scheduled for removal" mark, which its area and load passes may act on, so
-   it is set only near the porter and cleared when the lease ends or he walks off. A case vetoed when the game saves
-   may be freed on the next load; the ledger then makes it again.
+1. **No reservation on approach.** A porter standing beside a case keeps nothing: walking up to a crate, or standing
+   at one he set down, never blocks another who walks up to take it. (Until 2026-12-03 a porter within 4 m, then
+   2 m, reserved it; live, a Sam merely standing beside a crate kept it from another. The game's E gives no earlier
+   sign of a pick-up than the crate reaching his back: the pick-up handler's committed record at `+0x228` was never
+   seen set for an E pick-up, see [research](../../research/cargo-identity-re.md#pick-up-target).) The mod still
+   watches the record his E would take (the handler's `+0x220`) every frame, and the moment that record reaches his
+   back the ledger runs in that frame instead of on its 250 ms pace. `reserve` and the lease remain in the API for
+   clients that want them (`Config::reserveNear` brings the old rule back).
+2. **Veto.** While another porter holds a lease on a case (a client that reserves; the shipped mod does not by
+   default) and this porter is within 15 m, the mod sets bit 31 of the record's `+0x204`: the game's candidate
+   scans (E, grab, the cargo menu) skip it (research H4b, confirmed live for E and the menu). A `reserve` the server
+   refuses vetoes his copy at the next tick. The bit is also the game's own "scheduled for removal" mark, which its
+   area and load passes may act on, so it is set only near the porter and cleared when the lease ends or he walks
+   off. A case vetoed when the game saves may be freed on the next load; the ledger then makes it again.
 3. **Take, then the ledger decides.** The mod reports a pick-up at once (the record's location turns 2), not after the
    0.5 m walk; the cargo menu's staged items (location 2 while the menu is open) are reported when the menu closes
    with the case still carried. The loser of a take gets `409`, and his mod removes his copy from his back (H5) and
-   tells him who has it. With a veto this happens only when two porters press the button in the same 100 ms.
+   tells him who has it. The take is sent in the frame the crate reaches the back, and the winner's mod pokes the others
+   over the relay (below), so the loser's copy is usually gone within one network round trip; two porters who press
+   the button in the same moment are decided by the server, one keeps it.
 
 ## Each game converges to the ledger
 
@@ -256,8 +260,8 @@ together/host finish stay. With `case_ledger` off nothing changes.
 
 ## The poke
 
-A game learns of another porter's lease or take on its next feed read, up to `wait_ms` (3 s) away. So that a reservation made
-the moment a porter presses E is heard within about one network round trip, a game whose request the server answered `200`
+A game learns of another porter's lease or take on its next feed read, up to `wait_ms` (3 s) away. So that a take made
+the moment a crate reaches a porter's back is heard within about one network round trip, a game whose request the server answered `200`
 (reserve, release, take, put, give, deliver, lose, gone or make) also sends one relay signal, kind `80` (`CasesChanged`), at
 most one in 250 ms. It carries nothing but its sender (target `0`, the sender's place; no case id: the receiver reads the
 feed anyway). The relay passes it to the shown players within 50 m of the sender, under its own limit of 4 a second and 120 a

@@ -13,7 +13,7 @@ int32_t indexOf(uint64_t rec,uint64_t manager){
 }
 std::optional<Target> read(const discovery::Sampler& s,uint64_t base,uint64_t porter,uint64_t manager,std::string& why){
     if(!porter||!manager){why="no porter entity or cargo manager";return std::nullopt;}
-    uint64_t C=0,P=0,H=0,vt=0,rec[2]{};
+    uint64_t C=0,P=0,H=0,vt=0,rec=0;
     if(!s.read(porter+PorterController,&C,8)||!pointerLike(C)){why="the porter's controller is not readable";return std::nullopt;}
     if(!s.read(C,&vt,8)||vt!=base+ControllerVtable){why="the controller's vtable is not the player controller's";return std::nullopt;}
     if(!s.read(C+ControllerState,&P,8)||!pointerLike(P)){why="the player state is not readable";return std::nullopt;}
@@ -22,13 +22,8 @@ std::optional<Target> read(const discovery::Sampler& s,uint64_t base,uint64_t po
 #ifndef MUTANT_PICKUPTARGET_ANY_HANDLER
     if(!s.read(H,&vt,8)||vt!=base+HandlerVtable){why="the pick-up handler's vtable is not 0x3d81e58";return std::nullopt;}
 #endif
-    if(!s.read(H+HandlerCandidate,rec,16)){why="the pick-up candidate is not readable";return std::nullopt;}
-    Target t;t.candidate=indexOf(rec[0],manager);
-#ifndef MUTANT_PICKUPTARGET_COMMITTED_IS_CANDIDATE
-    t.committed=indexOf(rec[1],manager);
-#else
-    t.committed=t.candidate;
-#endif
+    if(!s.read(H+HandlerCandidate,&rec,8)){why="the pick-up candidate is not readable";return std::nullopt;}
+    Target t;t.candidate=indexOf(rec,manager);
     return t;
 }
 }

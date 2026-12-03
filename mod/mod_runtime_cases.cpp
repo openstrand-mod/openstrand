@@ -49,6 +49,7 @@ namespace mod_runtime {
         // From another player: the ledger changed near him; read the feed now. The signal carries nothing else.
         for(auto& n:takeGroupSignals(SignalQueue::Cases)){
             (void)n;++casePokesGot;
+            if(caseLog("pokeheard",now,10000))note(("CASES poke heard ("+std::to_string(casePokesGot)+" so far): the feed is read now\n").c_str());
 #ifndef MOD_MUTANT_CASES_POKE_IGNORED
             caseCourier->readNow();
 #endif
@@ -177,23 +178,23 @@ namespace mod_runtime {
             ++caseCount.fed;
             if(!caseFeedNoted&&f.feed.read){caseFeedNoted=true;note(("CASES the server lists "+std::to_string(f.feed.cases.size())+" cases near this porter"+(f.feed.on?"":" (cargo is off there)")+"\n").c_str());}
             if(f.feed.read&&!f.feed.me.empty())caseAccount=f.feed.me;   // a porter who has only been given cases knows his account from the read
-            caseCore->feed(f.feed,now);}
+            caseCore->feed(f.feed,now);caseReadAt=0;}
         tickCasePoke(now);
         // Nothing is done to the game while it is not in play.
         if(!cache.available||cache.gated||inEvent)return;
 #ifndef MOD_FAKE_NETWORK
-        {   // Every frame: the record a pick-up he started works on (E pressed; the handler's +0x228, pickuptarget.h). A press
-            // is latched for 1.5 s and runs the ledger at once (no 250 ms wait), so the others are told in the same frame.
+        {   // Every frame: the record his E would take (pickuptarget.h) and where it lies. The moment it reaches his back the ledger
+            // runs at once (no 250 ms wait), so the take (the claim) leaves in that frame and the poke tells the others.
             uint64_t manager=0;std::string why;std::optional<mod::pickuptarget::Target> t;
             if(sampler&&sampler->read(cargoManagerSlot,&manager,8)&&manager)t=mod::pickuptarget::read(*sampler,sampler->base,anchorNow().entity,manager,why);
             else why="the cargo manager is not readable";
-            casePressKnown=t.has_value();
-            if(t&&t->committed>=0&&(t->committed!=casePressIndex||now-casePressAt>1500)){casePressIndex=t->committed;casePressAt=now;caseReadAt=0;}
-            if(t&&t->committed>=0&&t->committed==casePressIndex)casePressAt=std::max(casePressAt,now);
-            const int64_t shown=t?int64_t(t->candidate)*100000+t->committed:-2;
-            if(shown!=caseTargetNoted){caseTargetNoted=shown;
-                if(t)note(("CASES pickup target "+std::to_string(t->candidate)+" committed "+std::to_string(t->committed)+" at "+std::to_string(now)+"\n").c_str());
-                else if(caseTargetAt++==0)note(("CASES pickup target unknown: "+why+"\n").c_str());}
+            uint8_t where=0;
+            if(caseWatchIndex>=0&&manager&&sampler->read(manager+mod::pickuptarget::Records+mod::pickuptarget::RecordStride*uint64_t(caseWatchIndex)+0x21,&where,1)){
+                if(caseWatchWhere==mod::cargo::InWorld&&where==mod::cargo::OnPorter){caseReadAt=0;
+                    if(caseLog("pickedup",now,5000))note(("CASES picked up record "+std::to_string(caseWatchIndex)+": the ledger runs at once\n").c_str());}
+                caseWatchWhere=where;}
+            if(t&&t->candidate>=0&&t->candidate!=caseWatchIndex){caseWatchIndex=t->candidate;caseWatchWhere=0;}
+            if(!t&&caseTargetAt++==0)note(("CASES pickup target unknown: "+why+"\n").c_str());
         }
 #endif
         if(now-caseReadAt<250)return;
@@ -217,8 +218,6 @@ namespace mod_runtime {
          if(line!=caseMissionsNoted){caseMissionsNoted=line;note(("CASES orders under way:"+(line.empty()?std::string(" none"):line)+"\n").c_str());}}
         in.porter=cache.local.position;in.porterKnown=true;in.area=int64_t(gameArea);in.account=caseAccount;in.now=now;in.world=anchorNow().entity;
 #ifndef MOD_FAKE_NETWORK
-        // The press seen this frame or within PressLatchMs (sampled every frame above): only that record is reserved.
-        if(casePressKnown){in.committing=(casePressIndex>=0&&now-casePressAt<=1500)?casePressIndex:-1;}
 #endif
 #ifdef MOD_FAKE_NETWORK
         in.menu=Menu::Closed;   // the fake porter has no cargo menu: a pick-up is reported at once

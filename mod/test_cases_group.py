@@ -6,8 +6,8 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
            the records of both games, the server's feed); nothing is made twice
   race     both pick up the same crate at once (neither near enough to reserve it): exactly one keeps it (the ledger's
            holder), the other's copy is removed
-  veto     Ann stands at a crate she set down (her lease): Bob's copy cannot be picked up; Ann walks off (released) and
-           Bob picks it up
+  near     Ann stands at a crate she set down and Bob walks up beside her: nobody reserves it by standing there (no lease, no
+           veto), Bob picks it up at once, Ann's copy goes and the ledger says porter Bob
   reload   Ann carries four cases of the ledger, her game loads (every slot handle changes): the answer to hello keeps each,
            none is made twice or reported gone, the ledger still has four cases of hers, Bob's game shows none of them
   life     Ann's carried case loses condition; after she sets it down, Bob's copy has the ledger's condition
@@ -29,7 +29,7 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
            copy appears in Bob's game only when he is at his destination, once, and is not a case of the ledger
 
   python3 test_cases_group.py WORLD                     the properties, then the mutant builds (CASES_WIRE_NO_DELETE,
-                                                        CASES_WIRE_NO_VETO, CASES_WIRE_NO_LIFE, CASES_WIRE_NO_AMOUNT,
+                                                        CASELEDGER_RESERVE_NEAR, CASES_WIRE_NO_LIFE, CASES_WIRE_NO_AMOUNT,
                                                         CASES_WIRE_NO_GIVE, CASES_WIRE_NO_LOSE,
                                                         CASES_WIRE_NO_MOVE, CASES_WIRE_NO_ARRIVE, CASES_POKE_IGNORED,
                                                         CASES_POKE_NOT_SENT)
@@ -163,24 +163,26 @@ def race(library,world):
         finally:w.close()
         oracle('CASES delete record' in text[loser.name],('the loser\'s log',text[loser.name][-1500:]))
 
-def veto(library,world):
+def near(library,world):
+    """Standing at a crate keeps nothing: Ann sets one down and stays at it, Bob walks up beside her and picks it up at once
+    (no lease was taken, so his copy was never vetoed); Ann's copy goes and the ledger says porter Bob."""
     with tempfile.TemporaryDirectory() as folder:
         w=World(library,world,folder)
         try:
             w.start();a,b=w.a,w.b
-            b.place((19,20,30))   # 9 m from Ann's feet: too far to reserve, near enough to be vetoed
+            b.place((19,20,30))
             w.set_down(a,CRATE3,b)
-            oracle(run(w.games,15,lambda:any(x['lease']==ledger(a.status())['account'] for x in cases(w.server,w.tokens['Ann']))),('Ann never held the lease',cases(w.server,w.tokens['Ann'])))
-            oracle(run(w.games,15,lambda:ledger(b.status())['vetoes']>=1),('Bob\'s copy was never vetoed',ledger(b.status())))
-            oracle(w.b.lib.mod_test_cases(b'pick %d'%CRATE3)==0,('Bob picked up the crate Ann holds the lease on',ledger(b.status())['records']))
-            # Ann walks off: her lease is released, Bob's veto lifted, and he picks it up.
-            a.place((40,20,30))
-            oracle(run(w.games,20,lambda:w.b.lib.mod_test_cases(b'pick %d'%CRATE3)==1),('the veto stayed after Ann left',ledger(b.status()),cases(w.server,w.tokens['Bob'])))
+            run(w.games,6)
+            oracle(not any(x['lease'] for x in cases(w.server,w.tokens['Ann'])),('a lease was taken by standing at the crate',cases(w.server,w.tokens['Ann'])))
+            b.place((11,20,30))   # beside Ann, at the crate
+            run(w.games,3)
+            oracle(ledger(b.status())['vetoes']==0,('Bob\'s copy was vetoed',ledger(b.status())))
+            oracle(run(w.games,5,lambda:w.b.lib.mod_test_cases(b'pick %d'%CRATE3)==1),('Bob could not pick up the crate Ann stands at',ledger(b.status()),cases(w.server,w.tokens['Bob'])))
             oracle(run(w.games,30,lambda:any(x['where']=='porter' and x['holder']==ledger(b.status())['account'] for x in cases(w.server,w.tokens['Bob'])) and not have(a,CRATE3)),
                    ('the ledger never said porter Bob',cases(w.server,w.tokens['Bob']),ledger(a.status())['records']))
             text=w.chains()
         finally:w.close()
-        oracle('CASES veto record' in text['Bob'],('Bob\'s log',text['Bob'][-1500:]))
+        oracle('CASES veto record' not in text['Bob'],('Bob\'s log',text['Bob'][-1500:]))
 
 def poke(library,world):
     """The poke: when the server answers 200 to one of Ann's requests (her make, then her take) her game sends CasesChanged
@@ -499,10 +501,10 @@ def storage(library,world,where):
 def vehicle(library,world):storage(library,world,'vehicle')
 def shelf(library,world):storage(library,world,'shelf')
 
-PROPERTIES=dict(vehicle=vehicle,shelf=shelf,shared=shared,poke=poke,race=race,veto=veto,reload=reload,life=life,ground_life=ground_life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
+PROPERTIES=dict(vehicle=vehicle,shelf=shelf,shared=shared,poke=poke,race=race,near=near,reload=reload,life=life,ground_life=ground_life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
 MUTANTS={'fake-cases-truck-porter.so':('vehicle',),
          'fake-cases-no-delete.so':('shared','race','story_take'),   # the ones that need a Delete action carried out
-         'fake-cases-no-veto.so':('veto',),
+         'fake-cases-reserve-near.so':('near',),
          'fake-cases-no-life.so':('life',),
          'fake-cases-ground-life-up.so':('ground_life',),   # the core raises a worn ground copy back to the ledger's condition
          'fake-cases-no-amount.so':('amount',),
@@ -524,4 +526,4 @@ if __name__=='__main__':
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world);print('ok',name,flush=True)
         for result in parallel(kill,[(world,mutant,prop) for mutant,props in MUTANTS.items() for prop in props]):print(result,flush=True)
-        print('Case ledger in group play (fake world through openstrand-server): shared, poke, race, veto, reload, condition, material amount, the ledger\'s place (move), hand-over (give), lost cargo and story units (take, down, deliver)')
+        print('Case ledger in group play (fake world through openstrand-server): shared, poke, race, near, reload, condition, material amount, the ledger\'s place (move), hand-over (give), lost cargo and story units (take, down, deliver)')

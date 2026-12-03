@@ -768,3 +768,7 @@ were read from code, not run; the live check below settles both halves.
   record reference; `0x284b3d0` (carrier maintenance) chooses nothing.
 - **Not established.** The E press itself (gated on `H+0x2b0`, timers `+0x2c0`/`+0x14c` and input masks of
   `0x2793780`), and which candidate list is searched first on a given tick.
+- **Live (2026-12-03).** `+0x220` reads as expected: the record within about 1.7 m, whichever way the porter faces,
+  and `-1` (null or not a record) away from cargo. `+0x228` was never seen set for an E pick-up from the ground,
+  sampled every frame from the press until the crate was on the back: either it is set and cleared within a frame,
+  or that path does not go through the commit above. The mod therefore does not use it.

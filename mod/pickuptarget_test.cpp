@@ -13,14 +13,12 @@ int main(){
     q(E+PorterController,C);q(C,base+ControllerVtable);q(C+ControllerState,P);q(P,base+StateVtable);q(P+StateHandler,H);q(H,base+HandlerVtable);
     std::string why;
     q(H+HandlerCandidate,manager+Records+RecordStride*37);
-    auto t=read(s,base,E,manager,why);CHECK(t&&t->candidate==37&&t->committed==-1);                              // the chosen record's index
+    auto t=read(s,base,E,manager,why);CHECK(t&&t->candidate==37);                              // the chosen record's index
     q(H+HandlerCandidate,0);t=read(s,base,E,manager,why);CHECK(t&&t->candidate==-1);           // none chosen yet
     q(H+HandlerCandidate,manager+Records+RecordStride*37+8);t=read(s,base,E,manager,why);CHECK(t&&t->candidate==-1);   // inside a record
     q(H+HandlerCandidate,manager+Records+RecordStride*uint64_t(MaxRecords));t=read(s,base,E,manager,why);CHECK(t&&t->candidate==-1);   // past the table
     q(H+HandlerCandidate,manager);t=read(s,base,E,manager,why);CHECK(t&&t->candidate==-1);      // before the records
     q(H+HandlerCandidate,manager+Records);t=read(s,base,E,manager,why);CHECK(t&&t->candidate==0);
-    q(H+HandlerCommitted,manager+Records+RecordStride*12);t=read(s,base,E,manager,why);CHECK(t&&t->candidate==0&&t->committed==12);   // a pick-up under way
-    q(H+HandlerCommitted,0);
     q(H,base+0x1234);t=read(s,base,E,manager,why);CHECK(!t&&why.find("handler")!=std::string::npos);   // another object: unknown
     q(H,base+HandlerVtable);q(P,base+0x99);t=read(s,base,E,manager,why);CHECK(!t);
     q(P,base+StateVtable);CHECK(!read(s,base,0,manager,why)&&!read(s,base,E,0,why));
