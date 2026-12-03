@@ -13,7 +13,7 @@ loses (left lying, swept away, dropped when he died) is sent as missions, other 
 pot and delivered with the game's own mission calls, and `openstrand-server` answers them ([Lost cargo](../server-api.md#lost-cargo);
 the game's side: `game_offsets.md`, "Lost cargo (missions)"). No mod code takes part in that: it needs no key here.
 
-**Not the same as cargo set down** (`group_cargo`, above): that is every crate a porter sets down, at once, through the
+**Not the same as cargo set down** (the case ledger, `case_ledger`): that is every crate a porter sets down, at once, through the
 mod, and the first to take it has it; lost cargo is what the game itself counts as lost, made by the game, delivered to
 a terminal for its owner's likes. A crate shared both ways would be in the others' worlds twice: the server never hands
 as lost cargo a mission whose cases are its owner's crates already set down there (same item, within 3 m).

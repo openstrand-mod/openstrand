@@ -1,12 +1,12 @@
 # One real object per case: the case ledger
 
 Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: In development
-(2026-12-02). The server ledger, mod core and runtime are built, including vehicle, cart, shelf and private-room
+(2026-12-02); on by default in group play from v0.3.5 (2026-12-04), as the one cargo and story-cargo path. The server ledger, mod core and runtime are built, including vehicle, cart, shelf and private-room
 classification. Storage moves and reconciliation have game-free checks; live storage behavior is unknown.
 Live: shared cases and story units across two games (2026-12-02, research table); storage and voidout not yet.
 Live evidence for the shared-case path is in [Verification](../VERIFICATION.md).
 Game side: [research/cargo-identity-re.md](../../research/cargo-identity-re.md), with live
-results for H1-H6, H8 and H9 (H7 open). What exists today: [STATUS.md](../../STATUS.md#group-cargo), `mod/cargo.h`, `mod/groupcargo.h`,
+results for H1-H6, H8 and H9 (H7 open). What exists today: [STATUS.md](../../STATUS.md#group-cargo), `mod/cargo.h`,
 `mod/handover.h`, `mod/vehicleload.h`, `world/handover.h`.
 
 - [The problem](#the-problem)
@@ -235,7 +235,7 @@ a ledger object: it is never reported, and it is removed when that game hands it
 - in the ledger with another holder, on the ground or delivered: his fresh copy is removed (the unit stays where it is;
   a delivered unit becomes his arrived copy at the destination);
 - `story_take_cases=keep` (the old behaviour, each keeps his own copies) is not perfect and is not kept with the
-  ledger on: the ledger always applies the one-object rule.
+  ledger on: the ledger always applies the one-object rule; the key is accepted and ignored.
 
 **Carrying, setting down, handing over, vehicles.** Exactly as for a shared case: take, put, give, lease and veto,
 the convergence table. A set-down unit appears in every game that has the order under way, with the order's tag, so
@@ -256,7 +256,8 @@ back, the ledger wins: a unit held by another or lying elsewhere is removed here
 
 **What it replaces.** With `case_ledger` on, `storycases` stops using its event-server holds (`casehold`), hand-ins
 and recovery journal for these units: the ledger keeps holder, place, tag and delivery. Its policies and the
-together/host finish stay. With `case_ledger` off nothing changes.
+together/host finish stay. With `"case_ledger":false` (the kill switch) nothing changes, which is why that code is kept.
+`share_story_cases` stays the gate that says which orders are shared; it follows `group_orders` and the ledger by default.
 
 ## The poke
 
@@ -295,12 +296,13 @@ Requires `X-Coop-Token` and the rule `cargo`, like `/coop/cargo`. JSON as the ot
 
 | Feature | Becomes |
 |---|---|
-| Cargo set down (`group_cargo`) | `make` to `ground`; others' pick-ups `reserve` + `take` |
+| Cargo set down (`group_cargo`) | **Replaced** (v0.3.5): `make` to `ground`; others' pick-ups `reserve` + `take`. The mod's `groupcargo.*` and its timers are removed; the key is accepted and ignored; the server's `/coop/cargo` is deprecated and answers older mods for one more release |
 | Handing over (`group_handover`, H) | **Built** (fake world, behind `case_ledger`): H on a ledger case is `give` to `porter` of the nearest player within 4 m (`to_relay`: the server resolves the account); no offer; a refused give leaves it with the giver. Cases outside the ledger keep the offer flow |
-| Loading another player's vehicle (`group_load`) | `give` to `vehicle`/`cart` (not built: with `case_ledger` a ledger case is handed to a player, never loaded) |
+| Loading another player's vehicle (`group_load`) | `give` to `vehicle`/`cart` (not built: `group_load` stays as it was; with a vehicle aimed at, H goes to the load desk before the ledger's `give`, so the ledger sees the case leave as `gone` and the other game's copy as a new `make`) |
 | Vehicles left for the others (`parked_vehicles`) | the vehicle's load as `vehicle` cases of the vehicle (today: an empty vehicle) |
 | Shared lockers | `put` to and `take` from `shelf` of its holder; the game's mission calls remain the transport |
 | Lost cargo | **Built** (fake world): a carried case the game frees within 30 s of its porter going down is `lose`; any other vanished carried case is `gone`. Naming the game's mission is not done (no game signal found) |
+| Story cargo (`share_story_cases`, `story_take_cases`, `story_last_case`, `story_delivered_cargo`) | Story units are ledger cases. `share_story_cases` is on by default with `group_orders` (it is the gate that tells the ledger which orders are shared); `story_take_cases`, `story_last_case` and `story_delivered_cargo` have no effect with the ledger on (the mod logs it); `story_finish` and `story_early_finish` stay. The transport code in `storycases` stays for `"case_ledger":false` |
 | Delivery credit | `deliver` records who held the case for each stretch (`porter` intervals), the input for credit by contribution |
 
 ## Scale

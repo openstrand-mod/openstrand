@@ -43,9 +43,9 @@ whether each one is used. Features not yet verified live and without a server ru
 |---|---:|---:|---:|---:|---:|
 | [Story mode](#story-mode) | 24 | 12 | 2 | 0 | 38 |
 | [Post-story mode](#post-story-mode) | 0 | 19 | 7 | 8 | 34 |
-| [Both parts](#both-parts) | 19 | 12 | 33 | 3 | 67 |
+| [Both parts](#both-parts) | 18 | 13 | 33 | 3 | 67 |
 | [Foundation](#foundation) | 24 | 18 | 19 | 8 | 69 |
-| All | 67 | 61 | 61 | 19 | 208 |
+| All | 66 | 62 | 61 | 19 | 208 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -305,7 +305,7 @@ Playing together in either part: seeing and meeting other players, interacting w
 | <a id="offer-strand"></a>Offering the structures already in a save (`offer_strand`) | Supported | 2026-11-17 | [record](docs/VERIFICATION.md#offering-the-existing-strand-to-our-server) |
 | <a id="strand-notices"></a>In-game notices about your own builds (`strand_notices`) | Supported | 2026-11-17 | [record](docs/VERIFICATION.md#what-the-game-is-told-about-a-players-builds) |
 | <a id="group-roads"></a>Roads paved together (`group_roads`) | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#roads-paved-together-in-group-play) |
-| <a id="group-cargo"></a>Cargo set down for the others (`group_cargo`; rule `cargo`) | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
+| <a id="group-cargo"></a>Cargo set down for the others, through the case ledger (`case_ledger`; rule `cargo`) | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
 | <a id="structure-levels"></a>Structure levels shared (world events `level`) | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#structure-levels-in-group-play) |
 | <a id="free-build"></a>Free build (rule `free_build`) | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#free-build) |
 | <a id="collections"></a>Collections: structures shared as a `DSK1-` string | Experimental | 2026-11-18 | [record](docs/VERIFICATION.md#collections-structures-shared-as-a-text-string) |

@@ -25,9 +25,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [Story mode](#story-mode) | 17 | 0 | 1 | 3 | 1 | 22 |
 | [Post-story mode](#post-story-mode) | 19 | 0 | 6 | 2 | 1 | 28 |
-| [Both parts](#both-parts) | 50 | 0 | 3 | 1 | 1 | 55 |
+| [Both parts](#both-parts) | 51 | 0 | 3 | 1 | 0 | 55 |
 | [Foundation](#foundation) | 34 | 2 | 4 | 3 | 1 | 44 |
-| All | 120 | 2 | 14 | 9 | 4 | 149 |
+| All | 121 | 2 | 14 | 9 | 3 | 149 |
 
 ## Story mode
 
@@ -282,6 +282,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Roads paved together (`group_roads`)** (id `group-roads`): Supported; needs two PCs. [status](../STATUS.md#group-roads) · [record](VERIFICATION.md#roads-paved-together-in-group-play)
   - Task: Pave a road with two real players (the live check used one game and a stand-in's materials on the server).
   - Test: Setup: two players on one group server, a save where auto-pavers are unlocked. Do: player A puts materials into an auto-paver; player B goes to the same paver and adds the rest. Expect: B's paver shows A's materials, and the road is built in both games.
+- **Cargo set down for the others, through the case ledger (`case_ledger`; rule `cargo`)** (id `group-cargo`): Experimental; needs no game. [status](../STATUS.md#group-cargo) · [record](VERIFICATION.md#cargo-set-down-for-the-others)
+  - Task: Run the case ledger with two real players for a whole delivery, with story cargo, now that it is on by default.
+  - Test: Setup: two players on one group server, the launcher's group play with its defaults (no setting to change). Do: player A sets a crate down and walks away; player B walks to it and picks it up; then both take the same story order, A hands one case in. Expect: B sees the crate once, A's copy goes when B takes it, and B's duplicate story cases are gone.
 - **Structure levels shared (world events `level`)** (id `structure-levels`): Experimental; needs two PCs. [status](../STATUS.md#structure-levels) · [record](VERIFICATION.md#structure-levels-in-group-play)
   - Task: Upgrade another player's structure with two real players (the live check used a stand-in's generator).
   - Test: Setup: two players on one group server. Do: player A builds a generator or a postbox; player B puts enough materials into it to raise it to level 2. Expect: A's copy reaches level 2 shortly after.
@@ -373,12 +376,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 - **Collections of cargo and equipment loadouts** (id `collections-loadouts`): Planned; needs no game. [status](../STATUS.md#collections-loadouts) · [roadmap](ROADMAP.md#later)
   - Task: Design what a cargo or equipment loadout collection holds and how a game applies it.
-
-<a id="both-polish"></a>
-### Polish
-
-- **Cargo set down for the others (`group_cargo`; rule `cargo`)** (id `group-cargo`): Supported; needs no game. [status](../STATUS.md#group-cargo) · [record](VERIFICATION.md#cargo-set-down-for-the-others)
-  - Task: Decide what happens when two players take one crate within the same 3 s (today each keeps one), and keep a crate's heading.
 
 ## Foundation
 

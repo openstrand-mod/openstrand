@@ -1499,16 +1499,17 @@ needs = "two-pcs"
 
 [[feature]]
 id = "group-cargo"
-name = "Cargo set down for the others"
+name = "Cargo set down for the others, through the case ledger"
 pillar = "both"
 area = "world"
-keys = ["group_cargo"]
+keys = ["case_ledger"]
 rules = ["cargo"]
-status = "Supported"
-verified = "2026-11-20"
+status = "Experimental"
+verified = "2026-12-02"
 record = "docs/VERIFICATION.md#cargo-set-down-for-the-others"
-next = "polish"
-task = "Decide what happens when two players take one crate within the same 3 s (today each keeps one), and keep a crate's heading."
+next = "live-test"
+task = "Run the case ledger with two real players for a whole delivery, with story cargo, now that it is on by default."
+test = "Setup: two players on one group server, the launcher's group play with its defaults (no setting to change). Do: player A sets a crate down and walks away; player B walks to it and picks it up; then both take the same story order, A hands one case in. Expect: B sees the crate once, A's copy goes when B takes it, and B's duplicate story cases are gone."
 needs = "none"
 
 [[feature]]

@@ -152,8 +152,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 
 | Key | Type | Default | What it does | Doc |
 |---|---|---|---|---|
-| `group_cargo` | bool | false | Cargo set down shared through the server | [doc](features/group-cargo.md) |
-| `case_ledger` | bool | false | Cargo set down and picked up through the server's case ledger (one real object per case); replaces `group_cargo`'s set-down sharing while on; with `group_handover` H on a ledger case is the ledger's `give` (no offer); a carried case freed by the game while its porter is down is `lose`, a used one `gone`; needs the server's rule `cargo` | [doc](features/group-cargo.md#the-case-ledger-case_ledger) |
+| `group_cargo` | bool | false | Accepted for older launchers and ignored: the case ledger replaced it (logs `CASES group_cargo is ignored`) | [doc](features/group-cargo.md) |
+| `case_ledger` | bool | true in group play | Cargo and story cargo set down, picked up and delivered through the server's case ledger (one real object per case); on whenever `online_server`, `strand_token`, `game_thread` and `puppet_probe` are set and there is no `peer`, `false` switches it off, `true` without those is refused; with `group_handover` H on a ledger case is the ledger's `give` (no offer); a carried case freed by the game while its porter is down is `lose`, a used one `gone`; needs the server's rule `cargo` | [doc](features/group-cargo.md#the-case-ledger-case_ledger) |
 | `group_handover` | bool | false | H hands held cargo to the nearest other player, the server deciding each step | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
 | `handover_prompt` | bool | `group_handover` | The next H hand-over action in the native action HUD, keyboard/mouse only | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
 | `handover_key` | integer 1..254 | 72 (H) | The hand-over key | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
@@ -178,10 +178,10 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_ziplines` | bool | false | Zipline links checked and repaired, own zipline levels said | [doc](features/ziplines.md) |
 | `group_board` | bool | false | Read-only delivery summaries on the server and player pages | [doc](features/delivery-board.md) |
 | `group_orders` | bool | false | Standard orders taken together at one terminal | [doc](features/group-orders.md) |
-| `share_story_cases` | bool | false | Split cases of main/sub orders already under way here; requires `group_orders` | [doc](features/group-orders.md#shared-story-cases) |
-| `story_take_cases` | string `keep`, `share` | `keep` | Keep all cases on a fresh take, or share duplicates already held by the group; requires `share_story_cases`; not yet tried in a real game | [doc](features/group-orders.md#shared-story-cases) |
-| `story_last_case` | string `delivered`, `always` | `delivered` | Wait for the last unit's holder; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
-| `story_delivered_cargo` | string `remove`, `keep` | `remove` | Remove carried duplicates handed in by another player; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
+| `share_story_cases` | bool | true with `case_ledger` and `group_orders`, else false | Split cases of main/sub orders already under way here (the ledger's story units); `false` opts out; `true` requires `group_orders` | [doc](features/group-orders.md#shared-story-cases) |
+| `story_take_cases` | string `keep`, `share` | `keep` | No effect with `case_ledger` on (the ledger always applies one object per case; logs `STORYCASES … have no effect`); with it off: keep all cases on a fresh take, or share duplicates already held by the group; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
+| `story_last_case` | string `delivered`, `always` | `delivered` | No effect with `case_ledger` on; with it off: wait for the last unit's holder; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
+| `story_delivered_cargo` | string `remove`, `keep` | `remove` | No effect with `case_ledger` on; with it off: remove carried duplicates handed in by another player; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
 | `story_early_finish` | string `allow`, `ask`, `all` | `allow` | Hand in a shared story order with cases missing: as the game allows, only when the friends who have the order agree, or only with every case; requires `share_story_cases`; the server's rule `story_early_finish` may override it | [doc](features/group-orders.md#finishing-early) |
 | `cutscene_skip` | string `each`, `majority`, `all`, `host` | `each` | How the players in one cutscene skip it; the server's rule `cutscene_skip` may override it | [doc](features/cutscene-vote.md) |
 | `cutscene_vote_seconds` | int 10..120 | 60 | How long a vote waits for the others, and the longest the ready phase waits | [doc](features/cutscene-vote.md) |
@@ -664,7 +664,7 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 
 | `launcher.ini` key | Mod key | Written when |
 |---|---|---|
-| `share_story_cases` (0) | `share_story_cases`, with `story_take_cases`, `story_finish`, `story_last_case`, `story_delivered_cargo` and `story_early_finish` | on, with the notice token; all five choices are written then, with their values |
+| `share_story_cases` (0) | `share_story_cases`, with `story_take_cases`, `story_finish`, `story_last_case`, `story_delivered_cargo` and `story_early_finish` | with the notice token: `true` and all five choices with their values when on, `false` alone when off (the mod's default is on) |
 | `story_take_cases` (`keep`) | `story_take_cases` | `keep` or `share` |
 | `story_last_case` (`delivered`) | `story_last_case` | `delivered` or `always` |
 | `story_delivered_cargo` (`remove`) | `story_delivered_cargo` | `remove` or `keep` |

@@ -141,7 +141,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`world`**: `server` (the `public` preset) hides structures from the player's own save while playing on this server
   (without altering the save) so everyone sees only the server's structures; `save` adds the server's structures to
   those in the save.
-- **`cargo`**: shares cargo set down (`group_cargo`), vehicles left for others (`parked_vehicles`), orders taken
+- **`cargo`**: shares cargo set down (the case ledger, `case_ledger`; `/coop/cargo` is deprecated and answers older mods for one more release), vehicles left for others (`parked_vehicles`), orders taken
   together (`group_orders`), hand-overs and vehicle loads (`group_handover`, `group_load`), lost cargo and wasted
   cargo.
 - **`case_absent_seconds`** (default `600`): seconds without a porter's relay presence or ledger hello before his
@@ -152,8 +152,8 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`free_build`**: instructs joining launchers to disable the game's structure-placement restrictions.
 - **`story_cases`**: Story cargo. `players` uses each player's own sharing setting; `off` stops
   story-case sharing for everyone; `on` makes every player with `group_orders` enabled share without a local
-  `share_story_cases` setting. A mod without `group_orders` cannot start sharing and logs that once.
-- **`story_take_cases`**: Story cargo. `players` uses each player's
+  `share_story_cases` setting. Players share by default (`share_story_cases` follows `group_orders` and the case ledger). A mod without `group_orders` cannot start sharing and logs that once.
+- **`story_take_cases`**: Story cargo; read only for mods without the case ledger (the ledger always keeps one object per case; the value stays valid in `world.json`). `players` uses each player's
   own setting; `keep` keeps all carried cases when taking an order; `share` removes fresh duplicates already held
   by another player, with journal recovery at the taker's place.
 - **`story_finish`**: `players` uses each player's own finish style; `each` keeps independent
@@ -162,11 +162,11 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   The game's own confirm remains available, including an early Min 1 finish. With `host` cases behave as with `each`;
   after the host finishes, friends are offered the covered save at their next start. Taking it keeps their present saves in history;
   independent finishing stays available. See [Host continuation](../reference/features/group-orders.md#finishing-through-the-story-host).
-- **`story_last_case`**: Story cargo. `players` uses each player's own setting; `delivered` waits
+- **`story_last_case`**: Story cargo; read only for mods without the case ledger. `players` uses each player's own setting; `delivered` waits
   while another player carries the last case and recreates it after delivery; `always` recreates it at the
   destination even while another player carries it. With `story_finish=together`, it waits while the group is
   waiting; after the meeting, or alone, it applies as usual.
-- **`story_delivered_cargo`**: Story cargo. `players` uses each player's own setting; `remove`
+- **`story_delivered_cargo`**: Story cargo; read only for mods without the case ledger. `players` uses each player's own setting; `remove`
   removes carried cases already delivered by another player; `keep` keeps them.
 - **`story_early_finish`**: Story cargo. `players` uses each player's own setting; `allow` lets everyone hand in a shared
   story order with cases missing, as the game allows; `ask` needs the agreement of every player who has the order under

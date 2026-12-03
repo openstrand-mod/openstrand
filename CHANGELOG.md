@@ -7,6 +7,17 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### Changed
 
+- **Cargo and story cargo go through the case ledger in group play, with no setting to turn on.** The server's case ledger
+  (one real object per case; [design](docs/design/case-ledger.md)) is now the one way cargo set down, picked up, handed over
+  and story cargo are shared. It replaces the earlier crate sharing (`group_cargo`): older launchers still write that key,
+  and the mod ignores it and says so in its log. `"case_ledger":false` in the game's config switches the ledger off (then
+  no cargo is shared). Split story cargo (`share_story_cases`) follows the orders taken together by default; the launcher's
+  box still opts out. With the ledger on, `story_take_cases`, `story_last_case` and `story_delivered_cargo` have no
+  effect (the ledger keeps one object per case); `story_finish` and `story_early_finish` still apply. Vehicle loads
+  (`group_load`), parked vehicles, lockers and lost-cargo notices are as before.
+- **Server:** `/coop/cargo` is deprecated: it keeps answering older mods for one more release and is then removed. The
+  rules `story_take_cases`, `story_last_case` and `story_delivered_cargo` stay valid in `world.json` but only older
+  mods read them.
 - **Send diagnostics:** the zip goes to Downloads or the co-op data folder when the Desktop takes no file; a failure
   shows the real reason and the text report to send instead; the launcher's log records it. The zip adds the game's
   graphics settings, the launcher's version and whether it ran as administrator.

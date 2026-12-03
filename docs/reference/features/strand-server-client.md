@@ -43,7 +43,7 @@ mission calls, which a signed-in game makes by itself: `addMissions` when cargo 
 arrives at a place (not when it walks about inside one) and every ten minutes, `setMissionProgress` when it is taken (`game_offsets.md`, "Shared lockers
 through the server"). `openstrand-server` answers them ([Shared lockers](../server-api.md#shared-lockers); its rule `lockers`), and the
 game itself puts a handed mission into that facility's shared locker. The mod adds no key and no code for it: group play
-already signs the game in (`online_server`). Cargo in a locker is in a carrier, not in the world, so `group_cargo` never
+already signs the game in (`online_server`). Cargo in a locker is in a carrier, not in the world, so the case ledger never
 shares it as cargo set down. If a live run shows that the game does not do one of these steps by itself, the mod would
 have to fill the locker from the server's list with the game's own routine; that is not built.
 

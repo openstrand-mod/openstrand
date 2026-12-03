@@ -573,7 +573,7 @@ type).
 
 All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` for deliveries):
 
-- **Cargo set down (`.../coop/cargo`):**
+- **Cargo set down (`.../coop/cargo`), deprecated since v0.3.5:** the mod's group play uses the case ledger (`.../coop/cases`) instead; this endpoint keeps answering older mods for one more release and is then removed.
   - `POST` `{"op":"place","hash":N,"x":...,"y":...,"z":...,"yaw":...,"area":N}` -> `format: 1`, `id` (`k`-prefixed).
     `403` when `cargo=off`, `429` past 200 crates/player.
   - `POST` `{"op":"take","id":ID}` -> `format: 1`; `409` if already taken or gone (**first wins**).
@@ -625,7 +625,7 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
 ### Case ledger (`/coop/cases`)
 
 `X-Coop-Token` identifies the caller. Both methods return `403` when `cargo=off`. The ledger is independent of
-`/coop/cargo` and `/coop/handover`; those endpoints retain their existing behaviour.
+`/coop/cargo` (deprecated) and `/coop/handover`; those endpoints retain their existing behaviour for older mods (`/coop/handover` is still the offer flow for gear and orders).
 
 - `POST {"op":OP,"id":ID,"from":{"where":W,"holder":A},...}` returns
   `{"format":1,"case":CASE}`. Every movement except `make` needs `from`, including an empty `holder` for ground.

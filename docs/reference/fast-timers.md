@@ -106,9 +106,6 @@ Central definitions live in [`world/fast_timers.h`](../../world/fast_timers.h) (
 | `mod.groupEventsWaitMinMs` | 1000 ms | 200 ms | `mod/groupevents.cpp:16` |
 | `mod.groupEventsWaitMaxMs` | 60000 ms | 2000 ms | `mod/groupevents.cpp:16` |
 | `mod.groupEventsFailWaitMs` | 10000 ms | 1000 ms | `mod/groupevents.cpp:53` |
-| `mod.groupCargoWaitMinMs` | 1000 ms | 200 ms | `mod/groupcargo.cpp:16` |
-| `mod.groupCargoWaitMaxMs` | 60000 ms | 2000 ms | `mod/groupcargo.cpp:16` |
-| `mod.groupCargoFailWaitMs` | 10000 ms | 1000 ms | `mod/groupcargo.cpp:30` |
 | `mod.groupSignsWaitMinMs` | 1000 ms | 200 ms | `mod/groupsigns.cpp:39` |
 | `mod.groupSignsWaitMaxMs` | 60000 ms | 2000 ms | `mod/groupsigns.cpp:39` |
 | `mod.groupSignsFailWaitMs` | 10000 ms | 1000 ms | `mod/groupsigns.cpp:69` |

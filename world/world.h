@@ -77,7 +77,7 @@ constexpr int64_t MapFreshSeconds=5,MapWaitMinMs=2000,MapWaitMaxMs=30000;constex
 // remembered (an older version reads everything again), and how many objects one full read lists.
 constexpr int64_t BuiltWaitMs=3000;constexpr size_t BuiltGoneMax=4096,BuiltFullMax=2000;
 constexpr int64_t SignsWaitMs=3000;constexpr size_t SignsFullMax=1000;   // signs (signs): how often, how many one full read lists
-// Cargo set down for the others (cargoRead, cargoSay): how often to read, how many a world and one player keep, how long.
+// Cargo set down for the others (cargoRead, cargoSay; deprecated since v0.3.5, replaced by the case ledger in cases.h, kept one more release for older mods): how often to read, how many a world and one player keep, how long.
 constexpr int64_t EventWaitMs=2000,EventKeepSeconds=3600,LevelKeepSeconds=30*24*3600,RainKeepSeconds=60,ReplayKeepSeconds=300;constexpr size_t EventsMax=20000;   // world events (eventSay, eventRead)
 // Orders taken together (README, "Orders taken together"): kinds `order` and `unit` are kept per party (a run of one
 // order that its leader started), a day; a party is a number 1..MaxParty; `place` and `data` hold at most 3 numbers.

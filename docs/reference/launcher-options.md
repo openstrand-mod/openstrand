@@ -185,9 +185,9 @@ Opened by **Change...** on **Play**.
 | Show every setting | `show_all_settings` | Shows each group setting with what your present choice means. Off shows only the style. | now | me | none |
 | New group-play features | `new_group_features` | Turns on signals, shouts, blood rescue, cargo hand-over, lost-cargo notices, structure materials and signs in group play. | next game start | me | none |
 | Split story cargo | `share_story_cases` | Friends with the same story order under way share out its cases. A friend's hand-in waits at your destination for you to hand in. The choices below need this on. The host may have set this. | next game start | everyone in the group | none |
-| Cases when you take an order | `story_take_cases` | Taking a story order friends already carry cases for: keep all its cases, or leave out the ones a friend carries. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | none |
-| Cases others delivered | `story_delivered_cargo` | A friend hands in a case you also carry: it is taken from your load, or you keep it. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | none |
-| Last case | `story_last_case` | The last case while a friend still carries it: wait for their hand-in, or have it made at your destination. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | none |
+| Cases when you take an order | `story_take_cases` | Taking a story order friends already carry cases for: keep all its cases, or leave out the ones a friend carries. Needs Split story cargo. Has no effect while the case ledger is on. The host may have set this. | next game start | everyone in the group | none |
+| Cases others delivered | `story_delivered_cargo` | A friend hands in a case you also carry: it is taken from your load, or you keep it. Needs Split story cargo. Has no effect while the case ledger is on. The host may have set this. | next game start | everyone in the group | none |
+| Last case | `story_last_case` | The last case while a friend still carries it: wait for their hand-in, or have it made at your destination. Needs Split story cargo. Has no effect while the case ledger is on. The host may have set this. | next game start | everyone in the group | none |
 | Finish story orders | `story_finish` | Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (present saves are kept). Needs Split story cargo. The host may have set this. | next game start | everyone in the group | none |
 | Finishing early | `story_early_finish` | Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | none |
 | Skipping cutscenes | `cutscene_skip` | Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this. | next game start | everyone in the group | none |
@@ -320,7 +320,7 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `group_bosses` | false | Group settings: Story bosses together | Experimental 2026-11-23 | everyone |
 | `group_materials` | false | Group settings: New group-play features | In development | everyone |
 | `group_signs` | false | Group settings: New group-play features | In development | everyone |
-| `share_story_cases` | false | Group settings: Split story cargo and its five choices | Experimental | everyone |
+| `share_story_cases` | false (the mod: on with the ledger and orders) | Group settings: Split story cargo and its five choices; unchecked is written as false | Experimental | everyone |
 | `story_take_cases` | 'keep' | Group settings: Cases when you take an order | not tracked | everyone |
 | `story_finish` | 'each' | Group settings: Finish story orders | In development | everyone |
 | `story_early_finish` | 'allow' | Group settings: Finish a story order early | In development | everyone |
@@ -398,7 +398,7 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `others_carry` | 0 | on in group play | Supported 2026-11-18 | me |
 | `others_vehicles` | false | on in group play | Supported 2026-11-20 | me |
 | `others_carts` | false | on in group play | Supported 2026-11-20 | me |
-| `group_cargo` | false | on with the notice token (group_pings: always); the server rules cargo, enemies, together decide | Supported 2026-11-20 | everyone |
+| `case_ledger` | false (on in group play) | on with the notice token; the server rules cargo, enemies, together decide; replaced `group_cargo` (still accepted, ignored) | In development 2026-12-02 | everyone |
 | `handover_key` | 72 (H) | Group settings: Key to hand cargo over (written with group_handover) | not tracked | me |
 | `group_enemies` | false | on with the notice token (group_pings: always); the server rules cargo, enemies, together decide | Supported 2026-11-20 | everyone |
 | `group_roads` | false | on with the notice token (group_pings: always); the server rules cargo, enemies, together decide | Supported 2026-11-20 | everyone |
