@@ -85,7 +85,9 @@ enum class Menu { Unknown, Closed, Open };
 struct Config {
     bool setLife=true;                  // H3: condition can be written in place; the holder's game remains its source
     // Metres and milliseconds.
-    double reserveRange=4, releaseRange=5, moveRange=1, matchRange=0.5, createRange=400, vanishRange=15, nearRange=15,
+    // Reserve at pickup reach (2 m; the game picks up from ~1 m): a Sam merely standing near a crate must not keep it from
+    // another who walks up to take it (live wulw9d: s1 beside an offloaded crate held it against s0's E).
+    double reserveRange=2, releaseRange=3, lifeRange=4, moveRange=1, matchRange=0.5, createRange=400, vanishRange=15, nearRange=15,
            dropRange=40, awayRange=3, stagedMove=0.5, still=0.05, lifeDelta=0.01,
            arriveRange=60, arriveNear=4,      // story units: the arrived copy is made within 60 m of the destination, and counted within 4 m
            takeStagedRange=8,                  // a staged hand-in lying this close is taken back so it can be delivered

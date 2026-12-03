@@ -274,14 +274,15 @@ static void carriedPutDown(){
 static void reserving(){
     Game g("me");boot(g);g.porter={0,0,0};uint64_t s=ground(g,"c1",8);(void)s;
     CHECK(g.collect(3000).empty());          // 8 m: not near
-    g.porter={5,0,0};                        // 3 m
+    g.porter={5,0,0};CHECK(g.collect(1000).empty());   // 3 m: near, but not within reach (a Sam beside it keeps nothing)
+    g.porter={6.5,0,0};                      // 1.5 m: within reach
     auto o=g.tick();const Request* r=find(o,Op::Reserve);
     CHECK(r&&r->id=="c1"&&r->fromWhere=="ground"&&r->fromHolder.empty());
     g.core.reply(r->tag,200,okOf(cj("c1","ground","",8,0,0,Crate,"me",2,50)),g.now);
     CHECK(g.collect(3500).empty());          // leased: renewed after 4 s, not before
     auto reqs=g.collect(1000);CHECK(find(reqs,Op::Reserve));
-    // Leaving releases (not at the first step beyond 4 m: 5 m is the limit).
-    g.porter={3.5,0,0};reqs=g.collect(300);CHECK(!find(reqs,Op::Release));
+    // Leaving releases (not at the first step beyond 2 m: 3 m is the limit).
+    g.porter={5.5,0,0};reqs=g.collect(300);CHECK(!find(reqs,Op::Release));
     g.porter={-5,0,0};reqs=g.collect(300);CHECK(find(reqs,Op::Release)&&find(reqs,Op::Release)->id=="c1");
     CHECK(g.collect(2000).empty());
     // Another porter's lease: no reserve, and this copy is vetoed until the lease is gone.
@@ -289,14 +290,14 @@ static void reserving(){
     h.core.feed(200,feedOf({cj("c1","ground","",8,0,0,Crate,"bob",2,50)}),h.now);
     uint32_t index=h.rec(hs)->index;
     o=h.tick();CHECK(!h.vetoed.count(index)||!h.vetoed[index]);   // 32 m away: not vetoed (the bit is the game's removal mark)
-    h.porter={5,0,0};
+    h.porter={6.5,0,0};
     o=h.tick();CHECK(!find(o,Op::Reserve));
     CHECK(h.vetoed.count(index)&&h.vetoed[index]);
     reqs=h.collect(5000);CHECK(!find(reqs,Op::Reserve)&&h.vetoed[index]);
     // The lease lapses (no refresh for 11 s): the veto is lifted and he may reserve.
     reqs=h.collect(7000);CHECK(!h.vetoed[index]&&find(reqs,Op::Reserve));
     // The case in another area is not reserved.
-    Game a("me");boot(a);ground(a,"c1",8);a.porter={5,0,0};a.area=5;CHECK(a.collect(1000).empty());
+    Game a("me");boot(a);ground(a,"c1",8);a.porter={6.5,0,0};a.area=5;CHECK(a.collect(1000).empty());
 }
 static void pickup(){
     // Menu known closed: reported in the very tick the record turns location 2, without a step.
@@ -498,7 +499,7 @@ static void lifeAuthority(){
 // On the ground condition only goes down: the worn game reports once, the other lowers to it, nothing is written upward.
 static void groundWear(){
     Game a("ann"),b("bob");boot(a);boot(b);
-    auto sa=ground(a,"c1",1),sb=ground(b,"c1",1);   // porter at 0,0,0: within reserveRange; the ledger has [1,0.5]
+    auto sa=ground(a,"c1",1),sb=ground(b,"c1",1);   // porter at 0,0,0: within lifeRange; the ledger has [1,0.5]
     a.actions.clear();b.actions.clear();
     a.rec(sa)->life[0]=0.75f;
     auto reqs=a.collect(300);const Request* l=find(reqs,Op::Life);

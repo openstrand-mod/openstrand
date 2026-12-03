@@ -631,7 +631,7 @@ void Core::lifeBatch(){
         if(l.where==InWorld&&en.c.where=="ground"){
             // A case on the ground that is worn down here: anyone near it may report the lower condition (the first value
             // only; the maximum is the ledger's). Same range and area as the reserve on approach.
-            if(!cfg_.setLife||!porterKnown_||dist(l.position,porter_)>cfg_.reserveRange||(en.c.area&&en.c.area!=area_))continue;
+            if(!cfg_.setLife||!porterKnown_||dist(l.position,porter_)>cfg_.lifeRange||(en.c.area&&en.c.area!=area_))continue;
             if(!l.lifeSynced||!(l.life[0]<en.c.life[0]-cfg_.lifeDelta))continue;
             if(en.lifeAt&&now_-en.lifeAt<cfg_.lifeEveryMs)continue;
             LifeOf lo;lo.id=en.c.id;lo.life[0]=l.life[0];lo.life[1]=en.c.life[1];lo.amount=en.c.amount;q.lives.push_back(lo);

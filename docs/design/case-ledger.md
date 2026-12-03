@@ -110,9 +110,10 @@ Location 2 with Ground (12) stays on the cargo-menu staging path. Other known ca
 A case on a porter's back is his alone: only his `put`, `give`, `deliver`, `lose` or `gone` moves it. The race
 left is between two porters taking the same case from the ground or from a vehicle bed.
 
-1. **Reserve on approach.** When the porter comes within 4 m of a shared case on the ground, his mod sends `reserve`.
-   The first reserver gets a 10 s lease, renewed while he stays within 4 m. The others' mods see the lease in the
-   feed.
+1. **Reserve at reach.** When the porter comes within 2 m of a shared case on the ground (pickup reach; the game picks
+   up from about 1 m), his mod sends `reserve`. The first reserver gets a 10 s lease, renewed while he stays within
+   reach and released beyond 3 m. The others' mods see the lease in the feed. (It was 4 m until 2026-12-03: a porter
+   merely standing beside a crate kept it from another who walked up to take it.)
 2. **Veto.** While another porter holds the lease and this porter is within 15 m, the mod sets bit 31 of the record's
    `+0x204`: the game's candidate scans (E, grab, the cargo menu) skip it (research H4b, confirmed live for E and the
    menu). The bit is also the game's own "scheduled for removal" mark, which its area and load passes may act on, so
