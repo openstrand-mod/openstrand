@@ -3,6 +3,7 @@
 // the courier, and does its actions with the game's cargo calls. Axes: the core and the server use the wire's (x, y up, z);
 // the records and the game's calls use the game's (z up): swapped on the way in and out.
 #include "runtime.h"
+#include <chrono>
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -114,7 +115,9 @@ namespace mod_runtime {
 #endif
             auto at=serverAt();if(!at)return;
             const std::string target=at->base+"/coop/cases",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
-            caseCore=std::make_unique<Core>();
+            // Make refs of this run: milliseconds since 1970 times 1000 (a run makes far fewer than 1000 cases a millisecond).
+            Config cc;cc.refBase=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())*1000;
+            caseCore=std::make_unique<Core>(cc);
             caseCourier=std::make_unique<Courier>(
                 [=](const std::string& query){auto r=mod::strand::get(address,port,target+query,token,mod::strand::ConnectMs);return Result{r.status,r.body};},
                 [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return Result{r.status,r.body};},

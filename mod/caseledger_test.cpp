@@ -845,7 +845,14 @@ static void diagnostics(){
     // Not under way here: nothing to explain.
     Game z("bob");boot(z);z.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9)}),z.now);z.run(3000);CHECK(logCount(z,"arrived copy")==0);
 }
-int main(){storagePlaces();
+// Make refs: each game process starts at its own base, so a new run's first crate never reuses a ref the server holds.
+static void makeRefs(){
+    for(uint64_t base:{uint64_t(1),uint64_t(1796277000000000)}){
+        Config c;c.refBase=base;Game g("me",c);g.add(Crate,7,2,100,100,20);g.porter={0,0,0};boot(g,false);
+        uint64_t s=g.rs[0].slot;g.set(s,1,100,100,20);g.run(2000);g.collect(4000);g.set(s,1,3,0,0);g.collect(600);
+        auto reqs=g.collect(1000);const Request* m=find(reqs,Op::Make);CHECK(m&&m->ref==base);}
+}
+int main(){storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();

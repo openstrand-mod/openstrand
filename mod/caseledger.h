@@ -93,6 +93,9 @@ struct Config {
     uint64_t reserveRenewMs=4000, leaseTrustMs=11000, moveEveryMs=5000, createCooldownMs=10000, expectForMs=10000, unitVanishMs=6000,
              settleMs=1000, carryWaitMs=5000, heldMemoryMs=30000, lifeEveryMs=5000, retryMs=3000, deadResendMs=3000;
     unsigned makesPerTick=8;
+    // The first make ref of this game process. The server keeps (player, ref) for good, so every run needs its own range:
+    // a run that started again at 1 had its first new crate answered with that player's old case (live 2026-12-03).
+    uint64_t refBase=1;
 };
 
 // An order of this game's own story that has a row under way here (the runtime reads it from the mission system): the units
@@ -111,7 +114,11 @@ struct Tick {
 
 class Core {
 public:
+#ifndef MUTANT_CASELEDGER_REF_PER_PROCESS
+    explicit Core(Config c=Config{}):cfg_(c),nextRef_(c.refBase?c.refBase:1){}
+#else
     explicit Core(Config c=Config{}):cfg_(c){}
+#endif
     // One call per game tick; returns everything that is due, including what the answers and feeds since the last tick
     // asked for.
     Output tick(const Tick&);
