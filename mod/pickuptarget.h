@@ -10,10 +10,15 @@
 #include <optional>
 #include <string>
 namespace mod::pickuptarget {
-constexpr uint64_t PorterController=0x5460,ControllerState=0x54a0,StateHandler=0x8d8,HandlerCandidate=0x220;
+constexpr uint64_t PorterController=0x5460,ControllerState=0x54a0,StateHandler=0x8d8,HandlerCandidate=0x220,HandlerCommitted=0x228;
 constexpr uint64_t ControllerVtable=0x3d6f488,StateVtable=0x3d82348,HandlerVtable=0x3d81e58;
 constexpr uint64_t Records=0x20,RecordStride=0x240;constexpr unsigned MaxRecords=0x1e98;
-// The chosen record's index, -1 when the handler holds none (null, or a pointer that is not a record of this manager);
+// +0x228 is the record a pick-up the porter has started (E pressed) works on: the commit step (0x28c3386..) copies the
+// candidate there when the action begins, before the record reaches his back; 0x28be3d0 clears it.
+// Each is a record index, -1 when the handler holds none (null, or a pointer that is not a record of this manager).
+struct Target { int32_t candidate=-1, committed=-1; };
 // nullopt when the chain cannot be read (why says where).
-std::optional<int32_t> read(const discovery::Sampler&,uint64_t base,uint64_t porter,uint64_t manager,std::string& why);
+std::optional<Target> read(const discovery::Sampler&,uint64_t base,uint64_t porter,uint64_t manager,std::string& why);
+// A record pointer as an index of this manager's table, -1 when it is none.
+int32_t indexOf(uint64_t record,uint64_t manager);
 }

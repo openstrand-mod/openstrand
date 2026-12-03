@@ -87,7 +87,7 @@ struct Config {
     // Metres and milliseconds.
     // Reserve at pickup reach (2 m; the game picks up from ~1 m): a Sam merely standing near a crate must not keep it from
     // another who walks up to take it (live wulw9d: s1 beside an offloaded crate held it against s0's E).
-    double reserveRange=2, releaseRange=3, lifeRange=4, moveRange=1, matchRange=0.5, createRange=400, vanishRange=15, nearRange=15,
+    double reserveRange=2, releaseRange=3, pressRange=4, lifeRange=4, moveRange=1, matchRange=0.5, createRange=400, vanishRange=15, nearRange=15,
            dropRange=40, awayRange=3, stagedMove=0.5, still=0.05, lifeDelta=0.01,
            arriveRange=60, arriveNear=4,      // story units: the arrived copy is made within 60 m of the destination, and counted within 4 m
            takeStagedRange=8,                  // a staged hand-in lying this close is taken back so it can be delivered
@@ -111,9 +111,10 @@ struct Tick {
     Menu menu=Menu::Unknown;            // the cargo menu: open, closed, or not known (then the 0.5 m walk rule)
     std::string account;                // me
     uint64_t world=0;                   // the porter entity: a new one is another world (a load, a Game Over); 0 not known
-    // The record the porter's pick-up would take now (pickuptarget.h): only that one is reserved, so a Sam beside a crate he
-    // is not about to take keeps nothing. -1 none; unset when not readable (then every case within reach is reserved).
-    std::optional<int32_t> target;
+    // The record a pick-up the porter has started works on (E pressed; pickuptarget.h, the handler's +0x228): only that one
+    // is reserved, while the action lasts, so standing beside a crate keeps nothing and the others hear of the press at
+    // once. -1 none; unset when not readable (then every case within reserveRange is reserved, the old rule).
+    std::optional<int32_t> committing;
     uint64_t now=0;                     // ms
 };
 
@@ -167,7 +168,7 @@ private:
     Config cfg_;
     std::map<uint64_t,Local> locals_; std::map<std::string,Entry> cases_; std::vector<Expect> expects_;
     std::map<uint64_t,Pending> pending_; uint64_t nextTag_=1, nextRef_=1;
-    Output out_; uint64_t now_=0; std::string me_; std::array<double,3> porter_{}; bool porterKnown_=false; int64_t area_=0; std::optional<int32_t> target_;
+    Output out_; uint64_t now_=0; std::string me_; std::array<double,3> porter_{}; bool porterKnown_=false; int64_t area_=0; std::optional<int32_t> committing_;
     Menu menu_=Menu::Unknown; bool primed_=false, helloPending_=false, helloSent_=false, on_=true; uint64_t helloAt_=0;
     std::vector<uint64_t> prevSlots_; uint64_t world_=0;
     std::map<uint64_t,Mission> missions_; std::set<uint64_t> told_, completed_; std::set<std::string> logTold_;   // logTold_: a log line said once (a reason for a skipped arrival)

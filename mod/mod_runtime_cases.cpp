@@ -176,14 +176,16 @@ namespace mod_runtime {
          if(line!=caseMissionsNoted){caseMissionsNoted=line;note(("CASES orders under way:"+(line.empty()?std::string(" none"):line)+"\n").c_str());}}
         in.porter=cache.local.position;in.porterKnown=true;in.area=int64_t(gameArea);in.account=caseAccount;in.now=now;in.world=anchorNow().entity;
 #ifndef MOD_FAKE_NETWORK
-        {   // The record his pick-up would take: only that one is reserved (caseledger Tick::target). Unreadable: every case in reach.
-            uint64_t manager=0;std::string why;
-            if(sampler&&sampler->read(cargoManagerSlot,&manager,8)&&manager)in.target=mod::pickuptarget::read(*sampler,sampler->base,in.world,manager,why);
+        {   // The record a pick-up he started works on (E pressed): only that one is reserved (caseledger Tick::committing).
+            // Unreadable: every case within reach, the old rule.
+            uint64_t manager=0;std::string why;std::optional<mod::pickuptarget::Target> t;
+            if(sampler&&sampler->read(cargoManagerSlot,&manager,8)&&manager)t=mod::pickuptarget::read(*sampler,sampler->base,in.world,manager,why);
             else why="the cargo manager is not readable";
-            const int64_t shown=in.target?int64_t(*in.target):-2;
-            if(shown!=caseTargetNoted&&now-caseTargetAt>=1000){caseTargetNoted=shown;caseTargetAt=now;
-                note((in.target?"CASES pickup target "+(*in.target<0?std::string("none"):"record "+std::to_string(*in.target))+"\n"
-                               :"CASES pickup target unknown: "+why+"\n").c_str());}
+            if(t)in.committing=t->committed;
+            const int64_t shown=t?int64_t(t->candidate)*100000+t->committed:-2;
+            if(shown!=caseTargetNoted){caseTargetNoted=shown;
+                note((t?"CASES pickup target "+std::to_string(t->candidate)+" committed "+std::to_string(t->committed)+" at "+std::to_string(now)+"\n"
+                       :caseTargetAt++==0?"CASES pickup target unknown: "+why+"\n":std::string()).c_str());}
         }
 #endif
 #ifdef MOD_FAKE_NETWORK

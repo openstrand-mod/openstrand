@@ -967,7 +967,7 @@ game-thread-test: build/pickuptarget-test build/commands-test build/groupmules-t
 	./build/carts-test
 	for m in CARTS_VTABLE CARTS_ANY CARTS_ECHO CARTS_MANY CARTS_PLACE_KEPT_OLD CARTS_FORGET_KEEPS CARTS_WORLD_KEEPS CARTS_ANY_RECORD CARTS_CLAIM_ANYWHERE CARTS_TICKET_IS_ID CARTS_MENU_MOVES CARTS_CLOSE_MOVES CARTS_NO_SETTLE CARTS_ABSENT_GOES; do $(CXX) $(FLAGS) -DMUTANT_$$m carts_test.cpp carts.cpp carry_place.cpp discovery.cpp -o build/carts-mutant && if ./build/carts-mutant >/dev/null 2>&1; then echo SURVIVED $$m; exit 1; else echo KILLED MUTANT_$$m; fi; done
 	./build/pickuptarget-test
-	for m in PICKUPTARGET_ANY_HANDLER PICKUPTARGET_UNALIGNED; do $(CXX) $(FLAGS) -DMUTANT_$$m pickuptarget_test.cpp pickuptarget.cpp discovery.cpp -o build/mutant-pickuptarget && if ./build/mutant-pickuptarget >/dev/null 2>&1; then echo "SURVIVED $$m"; exit 1; else echo "KILLED $$m"; fi; done
+	for m in PICKUPTARGET_ANY_HANDLER PICKUPTARGET_UNALIGNED PICKUPTARGET_COMMITTED_IS_CANDIDATE; do $(CXX) $(FLAGS) -DMUTANT_$$m pickuptarget_test.cpp pickuptarget.cpp discovery.cpp -o build/mutant-pickuptarget && if ./build/mutant-pickuptarget >/dev/null 2>&1; then echo "SURVIVED $$m"; exit 1; else echo "KILLED $$m"; fi; done
 	./build/enemies-test
 	./build/enemy-poses-test
 	./build/groupmules-test

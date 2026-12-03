@@ -528,19 +528,23 @@ void Core::convergeLocal(uint64_t slot,Local& l){
             Action a;a.kind=Action::SetLife;a.index=l.index;a.slot=slot;a.id=c.id;a.life[0]=c.life[0];a.life[1]=c.life[1];out_.actions.push_back(a);en.lifeAt=now_;}
         // Reserve on approach, renewed while he stays, released when he leaves.
         bool sameArea=!c.area||c.area==area_;
-        // Only the case his pick-up would take (when the game says which): another within reach is left to the others.
+        // Reserved when he presses E on it (his pick-up works on this record): the others' copies are vetoed while the action
+        // lasts and the server's take decides any press in the same moment. Standing beside it keeps nothing. When the game
+        // does not say, every case within reach is reserved (the old rule).
 #ifndef MUTANT_CASELEDGER_TARGET_IGNORED
-        const bool targeted=!target_||*target_==int32_t(l.index);
+        const bool known=committing_.has_value();
+        const bool pressed=known&&*committing_==int32_t(l.index);
 #else
-        const bool targeted=true;
+        const bool known=false,pressed=false;
 #endif
-        if(targeted)en.offTargetSince=0;else if(!en.offTargetSince)en.offTargetSince=now_;
-        if(d<=cfg_.reserveRange&&sameArea&&targeted){
+        const bool wanted=known?pressed&&d<=cfg_.pressRange:d<=cfg_.reserveRange;
+        if(wanted)en.offTargetSince=0;else if(!en.offTargetSince)en.offTargetSince=now_;
+        if(wanted&&sameArea){
 #ifndef MUTANT_CASELEDGER_NO_RESERVE
             if(!want&&!en.reserveTag&&now_>=en.retryAt&&(!en.reserved||now_-en.reservedAt>=cfg_.reserveRenewMs)){
                 Request q=base(Op::Reserve,en);en.reserveTag=send(q,Pending{});en.reserved=true;en.reservedAt=now_;}
 #endif
-        }else if(en.reserved&&(d>cfg_.releaseRange||(!targeted&&now_-en.offTargetSince>=cfg_.offTargetMs))){
+        }else if(en.reserved&&((!known&&d>cfg_.releaseRange)||(known&&now_-en.offTargetSince>=cfg_.offTargetMs))){
             Request q=base(Op::Release,en);send(q,Pending{});en.reserved=false;}
         return;}
     if(mine||(stored(c.where)&&c.holder==me_)){
@@ -653,7 +657,7 @@ void Core::lifeBatch(){
 }
 
 Output Core::tick(const Tick& in){
-    now_=in.now;me_=in.account;area_=in.area;menu_=in.menu;porter_=in.porter;porterKnown_=in.porterKnown;target_=in.target;missions_=in.missions;completed_=in.completed;
+    now_=in.now;me_=in.account;area_=in.area;menu_=in.menu;porter_=in.porter;porterKnown_=in.porterKnown;committing_=in.committing;missions_=in.missions;completed_=in.completed;
     const auto& rs=in.records;
     expects_.erase(std::remove_if(expects_.begin(),expects_.end(),[&](const Expect& x){return now_-x.issued>cfg_.expectForMs;}),expects_.end());
     std::vector<uint64_t> cur;for(auto& r:rs)cur.push_back(r.slot);std::sort(cur.begin(),cur.end());

@@ -35,7 +35,7 @@ static std::string noAnswers(){return R"({"format":1,"answers":[]})";}
 // The game, as far as the core can tell: records, a porter, a clock, and what the core's actions do to them.
 struct Game {
     Core core; std::string me; std::vector<Record> rs; uint64_t now=10000, nextSlot=0x1000; uint32_t nextIndex=1; Menu menu=Menu::Closed;
-    std::array<double,3> porter{0,0,0}; int64_t area=226; uint64_t world=0x5000; std::optional<int32_t> target; bool refuseAdd=false, applyActions=true;
+    std::array<double,3> porter{0,0,0}; int64_t area=226; uint64_t world=0x5000; std::optional<int32_t> committing; bool refuseAdd=false, applyActions=true;
     std::map<uint32_t,bool> vetoed; std::vector<std::string> notices, logs; std::vector<Action> actions;
     std::map<uint64_t,Mission> missions;   // the orders with a row under way in this game
     std::set<uint64_t> completed;
@@ -50,7 +50,7 @@ struct Game {
     size_t count(uint32_t hash){size_t n=0;for(auto& r:rs)if(r.hash==hash)++n;return n;}
     void set(uint64_t slot,uint8_t loc,double x,double y,double z){Record* r=rec(slot);r->state=(r->state&0xff)|uint32_t(loc)<<8;r->position={x,y,z};r->carrier=loc==2?mod::cargo::CarrierPlayer:0;r->carrierId=loc==2?0:0x1fffff;}
     Output tick(uint64_t dt=100){
-        now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;t.world=world;t.target=target;
+        now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;t.world=world;t.committing=committing;
         Output o=core.tick(t);
         for(auto& n:o.notices)notices.push_back(n);
         for(auto& n:o.log)logs.push_back(n);
@@ -299,16 +299,27 @@ static void reserving(){
     reqs=h.collect(7000);CHECK(!h.vetoed[index]&&find(reqs,Op::Reserve));
     // The case in another area is not reserved.
     Game a("me");boot(a);ground(a,"c1",8);a.porter={6.5,0,0};a.area=5;CHECK(a.collect(1000).empty());
-    // When the game says which record his pick-up would take, only that one is reserved: a Sam beside a crate he is not
-    // about to take keeps nothing (live wulw9d), and a lease on one he turned away from goes after a second.
-    {Game t("me");boot(t);uint64_t one=ground(t,"c1",8);t.porter={6.5,0,0};const int32_t idx=int32_t(t.rec(one)->index);
-     t.target=-1;CHECK(t.collect(1000).empty());                       // within reach, but his pick-up has nothing
-     t.target=idx+1;CHECK(t.collect(1000).empty());                    // his pick-up would take another record
-     t.target=idx;auto o=t.tick();const Request* r=find(o,Op::Reserve);CHECK(r&&r->id=="c1");
+    // When the game says which record his started pick-up works on, that one is reserved, at the press and while it lasts:
+    // a Sam standing beside a crate keeps nothing (live wulw9d), and a lease whose pick-up ended without it goes after a second.
+    {Game t("me");boot(t);uint64_t one=ground(t,"c1",8);t.porter={7,0,0};const int32_t idx=int32_t(t.rec(one)->index);
+     t.committing=-1;CHECK(t.collect(2000).empty());                     // 1 m away, no press: nothing
+     t.committing=idx+1;CHECK(t.collect(1000).empty());                  // his pick-up works on another record
+     t.committing=idx;auto o=t.tick();const Request* r=find(o,Op::Reserve);CHECK(r&&r->id=="c1");   // E pressed: at once
      t.core.reply(r->tag,200,okOf(cj("c1","ground","",8,0,0,Crate,"me",2,50)),t.now);
-     t.target=idx+1;auto rq=t.collect(500);CHECK(!find(rq,Op::Release));   // a moment off it: kept
-     rq=t.collect(800);CHECK(find(rq,Op::Release));                    // a second off it: released
-     t.target.reset();rq=t.collect(300);CHECK(find(rq,Op::Reserve));}  // not readable: every case within reach, as before
+     auto rq=t.collect(3500);CHECK(!find(rq,Op::Reserve)&&!find(rq,Op::Release));
+     rq=t.collect(1000);r=find(rq,Op::Reserve);CHECK(r);                 // renewed while the action lasts
+     if(r)t.core.reply(r->tag,200,okOf(cj("c1","ground","",8,0,0,Crate,"me",2,50)),t.now);
+     t.committing=-1;rq=t.collect(500);CHECK(!find(rq,Op::Release));    // a moment after: kept
+     rq=t.collect(800);CHECK(find(rq,Op::Release));                      // the action ended without it: released
+     t.porter={5,0,0};t.committing=idx;o=t.tick();CHECK(find(o,Op::Reserve));   // a press counts up to 4 m (his reach in the game)
+    }
+    // Two presses in the same moment: the one the server refuses has his copy vetoed at the next tick (the game's pick-up
+    // skips a vetoed record), and the server's take decides whatever got through.
+    {Game v("me");boot(v);uint64_t one=ground(v,"c1",8);v.porter={7,0,0};const uint32_t idx=v.rec(one)->index;
+     v.committing=int32_t(idx);auto o=v.tick();const Request* r=find(o,Op::Reserve);CHECK(r);
+     if(r)v.core.reply(r->tag,409,okOf(cj("c1","ground","",8,0,0,Crate,"bob",2,50)),v.now);
+     v.tick();CHECK(v.vetoed.count(idx)&&v.vetoed[idx]);}
+    {Game u("me");boot(u);ground(u,"c1",8);u.porter={6.5,0,0};CHECK(find(u.collect(300),Op::Reserve));}   // not readable: within reach, as before  // not readable: every case within reach, as before
 }
 static void pickup(){
     // Menu known closed: reported in the very tick the record turns location 2, without a step.
