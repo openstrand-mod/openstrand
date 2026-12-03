@@ -170,7 +170,7 @@ namespace mod_runtime {
         for(auto& [m,x]:in.missions)x.destination=swapAxes(x.destination);
         {std::string line;for(auto& [m,x]:in.missions){line+=" "+std::to_string(m)+"("+std::to_string(x.delivered.size())+" delivered"+(x.hasDestination?", destination known":"")+")";}
          if(line!=caseMissionsNoted){caseMissionsNoted=line;note(("CASES orders under way:"+(line.empty()?std::string(" none"):line)+"\n").c_str());}}
-        in.porter=cache.local.position;in.porterKnown=true;in.area=int64_t(gameArea);in.account=caseAccount;in.now=now;
+        in.porter=cache.local.position;in.porterKnown=true;in.area=int64_t(gameArea);in.account=caseAccount;in.now=now;in.world=anchorNow().entity;
 #ifdef MOD_FAKE_NETWORK
         in.menu=Menu::Closed;   // the fake porter has no cargo menu: a pick-up is reported at once
 #else
