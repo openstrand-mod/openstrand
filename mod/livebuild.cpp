@@ -32,6 +32,23 @@ std::array<float,9> rotationOf(double rxDegrees,double ryDegrees,double rzDegree
     return {float(cz),float(sz),0,float(-sz),float(cz),0,0,0,1};
 #endif
 }
+Rope ropeOf(int64_t pitch,int64_t heading,int64_t length,int64_t exp){
+    Rope r;
+    const float k=0.017453292f;
+    const float angles=std::pow(10.0f,float(std::clamp<int64_t>(exp,0,18))),lengths=std::pow(10.0f,float(exp<=0?2:std::min<int64_t>(exp,18)));
+    const float l=float(length)/lengths;
+#ifndef MUTANT_LIVEBUILD_ROPE_ZERO
+    if(!(l>0)||!std::isfinite(l))return r;
+#endif
+    const float p=(float(pitch)/angles)*k,h=(float(heading)/angles)*k;
+    r.length=l;
+#ifndef MUTANT_LIVEBUILD_ROPE_AXES
+    r.direction={-(std::sin(h)*std::cos(p)),std::cos(h)*std::cos(p),std::sin(p)};
+#else
+    r.direction={std::cos(h)*std::cos(p),std::sin(h)*std::cos(p),std::sin(p)};
+#endif
+    return r;
+}
 namespace {
 bool number(const json::Value& v,double& out){if(v.isInt()){out=double(v.integer());return true;}return false;}
 }
@@ -59,6 +76,11 @@ Answer parse(const std::string& body){
             int64_t e=o.get("exp").integer();if(e<=0)e=2;if(e>18)e=18;const double scale=std::pow(10.0,double(e));
             for(int i=0;i<3;++i)p.at.position[i]=pos[i]/scale;
             p.at.rotation=rotationOf(rot[0]/1e5,rot[1]/1e5,rot[2]/1e5);
+#ifndef MUTANT_LIVEBUILD_ROPE_UNREAD
+            if(isRope(p.type)){const auto& ri=o.get("ri");
+                if(ri.isObject()&&ri.get("p").isInt()&&ri.get("h").isInt()&&ri.get("l").isInt())
+                    p.rope=ropeOf(ri.get("p").integer(),ri.get("h").integer(),ri.get("l").integer(),o.get("exp").integer());}
+#endif
             a.pieces.push_back(p);}
         for(auto& v:d.get("removed").items())if(v.isString()&&!v.string().empty()&&v.string().size()<=64)a.removed.push_back(v.string());
         a.read=true;

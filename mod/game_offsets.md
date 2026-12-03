@@ -6523,6 +6523,25 @@ sign-in answer; then serve the player one of his own objects with `c` set to tha
 makes a Player variant (owner 1, creator 1) and puts the element in the second list. (3) After a like for his ladder:
 which bytes of its object change.
 
+### A climbing rope's line
+
+**Evidence:** Static (2026-12-04), plus one tester crash; the fix is not yet confirmed live.
+
+The request builder for received structures (`0x2c5f850`, case 5 of its kind switch: type 28 or 29) reads the answer's
+`RopeInfo` (`OTGCObjectResponse +0xc8`, an `OTGCRopeInfo`: `+0x20` Pitch, `+0x24` Heading, `+0x28` Len, the JSON
+`ri` `{p, h, l}`) and writes the rope's line into the 0x6c8-byte construction request (base `rbp-0x70` there):
+
+- `+0x578` float: the length, `Len / 10^exp` (an `exp` of 0 or less counts as 2);
+- `+0x57c`, `+0x580`, `+0x584` floats: the unit direction `(-sin h cos p, cos h cos p, sin p)`, with `p` and `h` the
+  pitch and heading in degrees, `/ 10^max(exp, 0)`, times 0.017453292.
+
+With no `RopeInfo` it writes 30 and `(1, 0, 0)` instead (`0x2c5fcb0`). `0x2ca7970` (called from `0x2ccec10`) copies the
+request's `+0x578..` block into the structure's type-specific data. A request made with the constructor `0x277fde0`
+and nothing else leaves all four at zero: a rope of no length. The mod's live build (`livebuild.h`, `queueConstruct`
+in `double.cpp`) did that until 2026-12-04, and a tester's game crashed when a porter climbed down a received anchor
+(access violation reading `0xffffffffffffffe0` at `ds.exe+0x19e6052` on a worker thread: an empty stack at `+0x28` count
+/ `+0x30` data, about 25 s after `LIVEBUILD built ... type 29`). The mod now reads `ri` and writes the line.
+
 ### Why a served rain shelter is taken down and a served bridge is not drawn
 
 **Evidence:** Static (2026-11-17).

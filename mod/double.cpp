@@ -852,7 +852,7 @@ void checkConstructRequest(discovery::Sampler& s){
 // One request on the manager's queue, as the game's own build menu makes it. `online`: the online id the record takes
 // (request +0x68, an engine string: the queue's copy 0x28abf70 adds a reference and the destructor 0x28aca00 drops ours),
 // with +0x63e set as the received structures' answers set it (the area check counted as done; received.h).
-uint32_t queueConstruct(uint64_t base,discovery::Sampler* sp,uint8_t type,const Transform& t,const std::vector<uint16_t>& flags,const char* online){
+uint32_t queueConstruct(uint64_t base,discovery::Sampler* sp,uint8_t type,const Transform& t,const std::vector<uint16_t>& flags,const char* online,const std::array<float,4>* rope){
     uint64_t manager=0;if(!sp->read(base+0x7bf4960,&manager,8)||!manager)return 0;
     alignas(32) static uint8_t request[0x6c8+0x40];std::memset(request,0,sizeof request);
     reinterpret_cast<void(*)(void*)>(base+0x277fde0)(request);
@@ -865,6 +865,9 @@ uint32_t queueConstruct(uint64_t base,discovery::Sampler* sp,uint8_t type,const 
     // load (ladders and ropes ignore it). It is set here only when asked for (flags).
     for(auto f:flags)if(f>=0x600&&f<0x680)request[f]=1;
     if(online&&*online){reinterpret_cast<void(*)(void*,const char*)>(base+0x190aa00)(request+0x68,online);request[0x63e]=1;}
+    // A climbing rope's line (livebuild.h Rope): length at +0x578, unit direction at +0x57c, as the game's builder for
+    // received structures (0x2c5f880) sets them; left at zero the rope has no length.
+    if(rope)std::memcpy(request+0x578,rope->data(),16);
     auto* lock=reinterpret_cast<CRITICAL_SECTION*>(manager+0x56a5b8);EnterCriticalSection(lock);
     reinterpret_cast<void(*)(void*,void*)>(base+0x2c2acf0)(reinterpret_cast<void*>(manager+0x56a278),request);
     LeaveCriticalSection(lock);
@@ -878,15 +881,15 @@ std::function<uint32_t(uint8_t,const Transform&,const std::vector<uint16_t>&)> n
     (void)s;throw std::runtime_error("native construction API requires Windows");
 #else
     checkConstructRequest(s);const uint64_t base=s.base;auto* sp=&s;
-    return [base,sp](uint8_t type,const Transform& t,const std::vector<uint16_t>& flags)->uint32_t{return queueConstruct(base,sp,type,t,flags,nullptr);};
+    return [base,sp](uint8_t type,const Transform& t,const std::vector<uint16_t>& flags)->uint32_t{return queueConstruct(base,sp,type,t,flags,nullptr,nullptr);};
 #endif
 }
-std::function<uint32_t(uint8_t,const Transform&,const std::string&)> nativeConstructServed(discovery::Sampler& s){
+std::function<uint32_t(uint8_t,const Transform&,const std::string&,const std::array<float,4>*)> nativeConstructServed(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native construction API requires Windows");
 #else
     checkConstructRequest(s);const uint64_t base=s.base;auto* sp=&s;
-    return [base,sp](uint8_t type,const Transform& t,const std::string& online)->uint32_t{return queueConstruct(base,sp,type,t,{},online.c_str());};
+    return [base,sp](uint8_t type,const Transform& t,const std::string& online,const std::array<float,4>* rope)->uint32_t{return queueConstruct(base,sp,type,t,{},online.c_str(),rope);};
 #endif
 }
 std::function<void(const std::array<float,4>&,const std::array<float,4>&,const Transform&,bool,bool,bool)> nativeRemoveConstructions(discovery::Sampler& s){
