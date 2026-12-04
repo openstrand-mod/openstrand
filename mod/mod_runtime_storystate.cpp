@@ -21,7 +21,8 @@ void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storyc
     in.hostSaving=finishHost&&finishHost->saving();
     // This game's story orders under way, from its own order table.
     for(auto& o:v.orders){
-        if(!mod::orders::story(o)||o.state!=mod::orders::Progress||o.result)continue;
+        // Result 2 is "under way" (orders.h; live sa1: order 10 read state 4 result 2), so only a completed one is left out.
+        if(!mod::orders::story(o)||o.state!=mod::orders::Progress||o.result==mod::orders::Completed)continue;
         ss::Local l;l.mission=o.id;l.kind=o.detail;
         const auto text=v.texts.find(o.id);if(text!=v.texts.end()){l.number=text->second.number;l.category=text->second.category;l.name=text->second.name;}
         for(auto& u:v.units)if(u.mission==o.id){++l.units;if(u.state==mod::orders::Delivered)l.delivered.insert(u.unit);}
