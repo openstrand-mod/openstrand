@@ -22,7 +22,11 @@ namespace mod_runtime {
                 const auto anchor=anchorNow();std::optional<std::array<double,3>> porter;if(anchor.pose.available)porter=anchor.pose.position;
                 wl::census(*sampler,manager,cargoManagerVtable,c,porter,log);break;}
             case wl::Command::Verb::Mule:{const auto a=anchorNow();std::optional<std::array<double,3>> porter;if(a.pose.available)porter=a.pose.position;
-                const auto ms=mod::mulecargo::read(*sampler,mod::enemies::readMules(*sampler,sampler->base));
+                const auto raw=mod::enemies::readMules(*sampler,sampler->base);const auto ms=mod::mulecargo::read(*sampler,raw);
+                // Why a MULE is left out: its locator UUID, the carrier id at +0xe58 and the name at +0xc, for the nearest few.
+                {unsigned shown=0;for(auto& m:raw){if(shown>=8)break;uint32_t id=0,name=0;const bool okId=sampler->read(m.address+0xe58,&id,4),okName=sampler->read(m.address+0xc,&name,4);
+                    std::ostringstream o;o<<"WCARGO row=muleraw n="<<raw.size()<<" kept="<<ms.size()<<" uuid="<<(mod::mulecargo::uuid(m.uuid).empty()?"none":mod::mulecargo::uuid(m.uuid))<<std::hex<<" actor=0x"<<m.address<<" e58="<<(okId?"0x":"?")<<id<<" name="<<(okName?"0x":"?")<<name<<std::dec<<" at="<<m.position[0]<<","<<m.position[1]<<","<<m.position[2]<<"\n";note(o.str().c_str());++shown;}
+                 if(raw.empty())note("WCARGO row=muleraw n=0 (the MULE unit list is empty)\n");}
                 wl::mules(*sampler,manager,cargoManagerVtable,c,porter,ms,log);break;}
             case wl::Command::Verb::Gen:wl::generators(*sampler,manager,cargoManagerVtable,c,log);break;
             case wl::Command::Verb::Counter:wl::counter(*sampler,log);break;

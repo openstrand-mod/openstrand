@@ -9,7 +9,11 @@ std::string uuid(const std::array<uint8_t,16>& u){
 std::vector<Mule> read(const discovery::Sampler& s,const std::vector<enemies::Mule>& actors){
     std::vector<Mule> out;
     for(auto& a:actors){Mule m;m.actor=a;
-        if(!uuid(a.uuid).empty()&&s.read(a.address+0xe58,&m.carrier,4)&&m.carrier<0x1fffff&&s.read(a.address+0xc,&m.name,4)){
+        // The name hash at +0xc is the one a MULE's cargo record carries at +0xfc (live wc6, ep3-28h). +0xe58 is not the
+        // carrier id on the actor the enemy list gives (it read pointer-like values live), so it is kept only when it is
+        // plausible, and the name decides when it is not.
+        if(!uuid(a.uuid).empty()&&s.read(a.address+0xc,&m.name,4)&&m.name){
+            if(!s.read(a.address+0xe58,&m.carrier,4)||m.carrier>=0x1fffff)m.carrier=0;
 #ifdef MUTANT_MULECARGO_LOCAL_ID
             m.carrier=a.id;
 #endif
@@ -22,7 +26,13 @@ void Tracker::annotate(std::vector<cargo::Record>& rs,const std::vector<Mule>& m
     std::set<uint64_t> present;
     for(auto& r:rs){present.insert(r.slot);const Mule* match=nullptr;unsigned count=0;
         for(auto& m:mules){bool yes=false;
-            if(cargo::location(r)==2&&r.carrier==8)yes=r.carrierId==m.carrier;
+            if(cargo::location(r)==2&&r.carrier==8){
+#ifdef MUTANT_MULECARGO_CARRIED_NAME
+                yes=r.carrierId==m.carrier;
+#else
+                yes=m.carrier?r.carrierId==m.carrier:(r.originName&&r.originName==m.name);
+#endif
+            }
             #ifndef MUTANT_MULECARGO_ORIGIN_IGNORED
             else if((r.type==4||r.type==5)&&r.originName)yes=r.originName==m.name;
 #endif
