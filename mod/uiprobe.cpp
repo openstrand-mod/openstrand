@@ -471,7 +471,7 @@ std::vector<std::string> hudTree(const discovery::Sampler& s,uint64_t base,uint6
     out.push_back("UIPROBE hud tree end nodes="+std::to_string(nodes)+" repeats="+std::to_string(repeats)+" truncated="+(truncated?"1":"0"));
     return out;}
 namespace {std::atomic<bool> boxedText{true};}
-uint64_t textResourceWithStyle(const discovery::Sampler& s,uint64_t base,uint64_t H,const std::string& style){
+uint64_t textResourceWithStyle(const discovery::Sampler& s,uint64_t base,uint64_t H,const std::string& style,std::vector<std::string>* names){
     std::vector<uint64_t> seen;
     for(int L=0;L<Layers;++L){
         const uint64_t a=H+CanvasRoots+LayerStride*uint64_t(L);const auto n=rd<int32_t>(s,a);const auto data=ptrAt(s,a+8);
@@ -487,7 +487,9 @@ uint64_t textResourceWithStyle(const discovery::Sampler& s,uint64_t base,uint64_
                 if(vt&&*vt==base+HudTextVtable){
                     const auto res=ptrAt(s,el+ElResource);
                     if(res&&*res){const auto sp=ptrAt(s,*res+TrStyle);char b[24]{};
-                        if(sp&&*sp&&s.read(*sp,b,sizeof b-1)&&style==b)return *res;}}
+                        if(sp&&*sp&&s.read(*sp,b,sizeof b-1)){
+                            if(names&&std::find(names->begin(),names->end(),std::string(b))==names->end()&&names->size()<24)names->push_back(b);
+                            if(style==b)return *res;}}}
                 const auto k=rd<int32_t>(s,el+ElChildCount);const auto kids=ptrAt(s,el+ElChildren);
                 if(!k||*k<=0||*k>4096||!kids||depth+1>MaxHudDepth)continue;
                 for(int32_t i=*k-1;i>=0;--i){const auto c=ptrAt(s,*kids+8ull*uint64_t(i));if(c)stack.push_back({*c,depth+1});}}}}

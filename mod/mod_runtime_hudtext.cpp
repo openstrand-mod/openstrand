@@ -17,6 +17,8 @@ constexpr float StripX=128,StripY=232,BoardX=128,BoardY=212;
 // The text size and the line height (canvas pixels): the game's own HUD text is 11-16 (the order tracker's lines about 13); a line
 // of lines joined with <br> is about 1.7 times the size (measured live at 14: 16 of 720 screen pixels = 24 of 1080). Tune FontSize here.
 constexpr int FontSize=14;constexpr float LineHeight=24;
+// Held over the pause menu the panel moves below the menu's entries (the menu list ends near y 560 of the 1080 canvas).
+constexpr float BoardPausedY=580;
 constexpr mod::hudtext::Place StripPlace{mod::hudtext::Anchor::TopLeft,StripX,StripY,1300,LineHeight,FontSize,0,1,3};
 constexpr mod::hudtext::Place BoardPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,LineHeight,FontSize,1,8,3};
 }
@@ -39,8 +41,12 @@ mod::hudtext::Backend Runtime::storyBackend(){
         uint64_t res=0,stock=0,vt=0;
         if(!sp->read(logic+up::LogicResource,&res,8)||!res||!sp->read(res+up::InfoLogTextElement,&stock,8)||!stock||!sp->read(stock,&vt,8)||vt!=sp->base+up::TextResVtable)return 0;
         // The look of the order tracker's text (style "dropshadow"): borrowed from it when the canvas has one, else the info log's.
-        const uint64_t look=up::textResourceWithStyle(*sp,sp->base,H,"dropshadow");
-        if(!storyLookNoted){storyLookNoted=true;note(("STORYPANEL text look: "+std::string(look?"dropshadow (the tracker's)":"the info log's (no dropshadow text found)")+"\n").c_str());}
+        std::vector<std::string> names;
+        const uint64_t look=up::textResourceWithStyle(*sp,sp->base,H,"dropshadow",&names);
+        storyLookFound=look!=0;
+        if(storyLookNotes<4){++storyLookNotes;
+            std::string l;for(auto& n2:names)l+=(l.empty()?"":",")+n2;
+            note(("STORYPANEL text look: "+std::string(look?"dropshadow (the tracker's)":"the info log's (no dropshadow text found; styles in the canvas: "+l+")")+"\n").c_str());}
         if(look){uint64_t lvt=0;if(sp->read(look,&lvt,8)&&lvt==sp->base+up::TextResVtable)stock=look;}
         const uint64_t el=n->makeText(H,stock,mod::hudtext::textWrites(it));if(!el)return 0;
         n->addRoot(H,it.layer,el);
@@ -104,6 +110,9 @@ void Runtime::tickStoryPanel(uint64_t now){
         storyStrip->apply(1);storyBoard->apply(1);
 #endif
         return;}
+    // The pause menu draws over what was added to the draw list before it opened, and covers the top-left: the panel is added again, lower.
+    if(f.paused!=storyFacts.paused)storyBoard->replace(f.paused?BoardPausedY:BoardY);
+    else if(f.held&&!storyFacts.held&&!storyLookFound.load())storyBoard->replace(f.paused?BoardPausedY:BoardY);   // the tracker's look was not there yet: try again
     if(f.held!=storyFacts.held||f.paused!=storyFacts.paused)
         note(("STORYPANEL facts held="+std::to_string(f.held)+" paused="+std::to_string(f.paused)+" in_world="+std::to_string(f.inWorld)+" cutscene="+std::to_string(f.cutscene)
               +" loading="+std::to_string(f.loading)+" taps="+std::to_string(storyTaps.load())+"\n").c_str());

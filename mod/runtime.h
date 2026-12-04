@@ -1607,7 +1607,7 @@ struct Runtime final:ds::Transport {
     // only touched inside the HUD update (uiprobe::hudTapOn calls storyTap there). Fake builds apply from the tick and record.
     std::unique_ptr<mod::hudtext::Panel> storyStrip,storyBoard;
     bool storyPanelTried=false,storyPanelUp=false;std::string storyPanelWhy;uint64_t storyPanelAt=0;
-    mod::storypanel::Facts storyFacts;bool storyStripWanted=false,storyBoardWanted=false;uint64_t storyPanelSets=0;bool storyLookNoted=false;
+    mod::storypanel::Facts storyFacts;bool storyStripWanted=false,storyBoardWanted=false;uint64_t storyPanelSets=0;int storyLookNotes=0;std::atomic<bool> storyLookFound{false};
     std::atomic<uint64_t> storyLogic{0},storyCanvas{0},storyTaps{0};
     std::shared_ptr<mod::uiprobe::Native> storyNative;
     void tickStoryPanel(uint64_t now);

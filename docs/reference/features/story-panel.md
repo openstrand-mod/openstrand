@@ -59,9 +59,9 @@ block b at y + b*3*LineHeight. The strip is one block.
 order tracker's), the line height 24 canvas pixels (lines joined with `<br>` are about 1.7 times the size, measured live), both constants at the top of
 `mod_runtime_hudtext.cpp`. The text borrows the typeface and style of the order tracker's text (style `dropshadow`, found in the canvas; the info log's text is
 `normal`, and its background element has the same style, so it is no plate); the log says which look it got
-(`STORYPANEL text look`). There is no plate element.
+(`STORYPANEL text look`, with the styles the canvas has when no `dropshadow` text is found; the panel is made again at each F4 press until one is found). There is no plate element.
 
-**Over the pause menu.** The panel is on the HUD's second draw layer (drawn after the menus) and the HUD update runs in the pause menu. The game's stopping-event test is true there too, which the mod's cutscene fact took for a cutscene; `storypanel::cutsceneFact` now excludes a plain pause (`photomode::pausedOnly`: no cutscene, loading, knot space, private room or death), so the held panel shows over the pause menu and the strip is hidden. A log line `STORYPANEL facts ...` is written when the key or the pause changes.
+**Over the pause menu.** The panel is on the HUD's second draw layer (drawn after the menus) and the HUD update runs in the pause menu. The game's stopping-event test is true there too, which the mod's cutscene fact took for a cutscene; `storypanel::cutsceneFact` now excludes a plain pause (`photomode::pausedOnly`: no cutscene, loading, knot space, private room or death), so the held panel shows over the pause menu and the strip is hidden. The first live run with it showed the panel dimmed and under the menu's entries, so when the pause starts or ends the panel is taken out of the draw list and added again (`Panel::replace`: a new add while the menu is open is what the probe's PostMenu step did), and held over the pause menu it sits lower (y 580) so it does not cover the menu's list. A log line `STORYPANEL facts ...` is written when the key or the pause changes.
 
 The game thread decides the rows (`mod_runtime_hudtext.cpp`, at most five times a second, at once when a fact changes) and
 hands them over; the elements are only touched inside the HUD update, through the probe's hook on the info log's pre-update

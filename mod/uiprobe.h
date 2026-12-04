@@ -261,7 +261,7 @@ bool rootListed(const discovery::Sampler&,uint64_t H,int layer,uint64_t el);
 uint64_t textOf(const discovery::Sampler&,uint64_t root);
 // The resource (a HUDTextResource) of the first HUDText in the canvas, hidden or not, whose style name is `style` ("dropshadow" is
 // the order tracker's); 0: none. Its typeface and style are what a text of ours borrows to look like that one.
-uint64_t textResourceWithStyle(const discovery::Sampler&,uint64_t base,uint64_t H,const std::string& style);
+uint64_t textResourceWithStyle(const discovery::Sampler&,uint64_t base,uint64_t H,const std::string& style,std::vector<std::string>* styleNames=nullptr);   // styleNames: every distinct style met
 void setBoxedText(bool on);   // lab: false makes the bare parentless text again, to compare
 
 // The writes that make a constructed HUDTextResource the probe's text box (after the constructor, before the factory):
