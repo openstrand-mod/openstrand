@@ -19,6 +19,8 @@ constexpr float StripX=128,StripY=232,BoardX=128,BoardY=212;
 constexpr int FontSize=14;constexpr float LineHeight=24;
 // Held over the pause menu the panel moves below the menu's entries (the menu list ends near y 560 of the 1080 canvas).
 constexpr float BoardPausedY=580;
+// false: the panel and the strip are not shown while the pause menu is open (the panel drew dimmed and sliced under its backdrop).
+constexpr bool PanelOverMenu=true;
 constexpr mod::hudtext::Place StripPlace{mod::hudtext::Anchor::TopLeft,StripX,StripY,1300,LineHeight,FontSize,0,1,3};
 constexpr mod::hudtext::Place BoardPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,LineHeight,FontSize,1,8,3};
 }
@@ -49,7 +51,9 @@ mod::hudtext::Backend Runtime::storyBackend(){
             note(("STORYPANEL text look: "+std::string(look?"dropshadow (the tracker's)":"the info log's (no dropshadow text found; styles in the canvas: "+l+")")+"\n").c_str());}
         if(look){uint64_t lvt=0;if(sp->read(look,&lvt,8)&&lvt==sp->base+up::TextResVtable)stock=look;}
         const uint64_t el=n->makeText(H,stock,mod::hudtext::textWrites(it));if(!el)return 0;
-        n->addRoot(H,it.layer,el);
+        // As the probe's PostMenu step drew bright over the pause menu: made and listed on layer 0, shown, then moved to the layer it is for.
+        n->addRoot(H,0,el);
+        if(it.layer!=0){n->showElement(el,false,0.f);n->showElement(el,true,0.f);n->removeRoot(H,0,el);n->addRoot(H,it.layer,el);}
         // A draw root's fade is constructed 0 and only a visibility change sets it: hide, then show (uiprobe.h).
         n->showElement(el,false,0.f);n->showElement(el,true,0.f);return el;};
     b.setText=[n,sp](uint64_t el,const std::u16string& t){
@@ -70,7 +74,7 @@ void Runtime::storyTap(uint64_t logic){
     // The pause menu is seen here, in the HUD update (the mod's tick does not run while it is open): when it opens or closes the panel
     // is added to the draw list again, lower while paused, inside this very update.
     {const bool paused=mod::photomode::pausedOnly(mod::ui::read(*sampler,sampler->base,true));
-     if(paused!=storyTapPaused.exchange(paused)&&storyBoard){
+     if(paused!=storyTapPaused.exchange(paused)&&storyBoard&&PanelOverMenu){
          storyBoard->replace(paused?BoardPausedY:BoardY);
          note(("STORYPANEL pause seen in the HUD update: paused="+std::to_string(paused)+" taps="+std::to_string(storyTaps.load())+"\n").c_str());}}
     if(storyStrip)storyStrip->apply(H);
@@ -107,7 +111,7 @@ void Runtime::tickStoryPanel(uint64_t now){
     f.loading=!f.inWorld;
     f.paused=pauseOnlyNow;f.photoMode=photoModeNow&&!pauseOnlyNow;
     f.dead=vitalsSeen.dead||vitalsSeen.caught;
-    f.held=f.inWorld&&modKey(config.storyPanelKey);
+    f.held=f.inWorld&&modKey(config.storyPanelKey)&&(PanelOverMenu||!pauseOnlyNow);
     const bool same=f.inWorld==storyFacts.inWorld&&f.cutscene==storyFacts.cutscene&&f.loading==storyFacts.loading&&f.paused==storyFacts.paused
                     &&f.photoMode==storyFacts.photoMode&&f.dead==storyFacts.dead&&f.held==storyFacts.held;
     const bool anything=mod::storypanel::stripShown(f)||mod::storypanel::panelShown(f)||storyStripWanted||storyBoardWanted;
