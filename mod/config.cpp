@@ -462,10 +462,14 @@ Config parseConfig(const std::string& s) {
         if(c.relayKey.empty()||c.relayKey.size()>32||c.relayKey.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")!=std::string::npos)
             throw std::runtime_error("relay requires relay_key (letters, digits, - and _, at most 32)");
 #endif
-        if(values.count("relay_mode"))c.relayMode=text("relay_mode");
+        // Every player publishes one update and the server copies it to those near: the only mode. "pairs" (one presence-core
+        // session per pair of players) was removed in 0.3.5; an old config that says "broadcast" still loads.
+        if(values.count("relay_mode")){
+            auto mode=text("relay_mode");
 #ifndef MUTANT_CONFIG_RELAY_MODE
-        if(c.relayMode!="pairs"&&c.relayMode!="broadcast")throw std::runtime_error("relay_mode must be pairs or broadcast");
+            if(mode!="broadcast")throw std::runtime_error(mode=="pairs"?"relay_mode pairs was removed in 0.3.5: use broadcast (or leave relay_mode out)":"relay_mode must be broadcast");
 #endif
+        }
         // Who this player sees of the players near (the broadcast HELLO carries it; the server's record of his choice,
         // set through the launcher, comes first): everyone (the default), friends, nobody.
         if(values.count("show_others")){
@@ -473,7 +477,7 @@ Config parseConfig(const std::string& s) {
 #ifndef MUTANT_CONFIG_SHOW_OTHERS
             if(c.showOthers!="everyone"&&c.showOthers!="friends"&&c.showOthers!="nobody")throw std::runtime_error("show_others must be everyone, friends or nobody");
 #endif
-            if(c.relayMode!="broadcast")throw std::runtime_error("show_others requires relay_mode broadcast");}
+            }
     } else if(values.count("relay_key")||values.count("player_id")||values.count("relay_mode")||values.count("show_others"))throw std::runtime_error("relay_key, relay_mode, show_others and player_id require relay");
     // Fights with visitors (fights.h): over the broadcast relay's fight channel, in the game thread, with the game's
     // own BT reads and catcher calls. Off by default.
@@ -485,20 +489,20 @@ Config parseConfig(const std::string& s) {
 // Pings and likes between players (grouppings.h): through the broadcast relay, on the game thread (a like is given
     // the game's way, the pings drawn on the HUD), only in group play with others shown.
 #ifndef MUTANT_CONFIG_TRAVEL
-    if(c.travel&&(!c.serverInfo||!c.puppetProbe||c.relayMode!="broadcast"||c.relay.empty()||!c.group||!c.gameThread||c.provider!="game"||c.onlineServer.empty()||!serverApiBase(c.onlineServer)))throw std::runtime_error("travel requires group play, game_thread, game provider and online_server");
+    if(c.travel&&(!c.serverInfo||!c.puppetProbe||c.relay.empty()||!c.group||!c.gameThread||c.provider!="game"||c.onlineServer.empty()||!serverApiBase(c.onlineServer)))throw std::runtime_error("travel requires group play, game_thread, game provider and online_server");
 #endif
     // MULEs in the same place in group play (groupmules.h): the world's enemies shared, and the relay's broadcast mode
     // with the others drawn (the positions go through the relay to the players near).
     c.groupEnemyPositions=boolean("group_enemy_positions",false);
 #ifndef MUTANT_CONFIG_GROUP_ENEMY_POSITIONS
-    if(c.groupEnemyPositions&&(!c.groupEnemies||c.relayMode!="broadcast"||c.relay.empty()||c.others==0))
-        throw std::runtime_error("group_enemy_positions requires group_enemies, relay_mode broadcast and others (group play)");
+    if(c.groupEnemyPositions&&(!c.groupEnemies||c.relay.empty()||c.others==0))
+        throw std::runtime_error("group_enemy_positions requires group_enemies and others (group play)");
 #endif
     // The world's MULEs under the authority and puppets scheme (worldmules.h): the same needs as the positions.
     c.groupEnemyAuthority=boolean("group_enemy_authority",false);
 #ifndef MUTANT_CONFIG_GROUP_ENEMY_AUTHORITY
-    if(c.groupEnemyAuthority&&(!c.groupEnemies||c.relayMode!="broadcast"||c.relay.empty()||c.others==0))
-        throw std::runtime_error("group_enemy_authority requires group_enemies, relay_mode broadcast and others (group play)");
+    if(c.groupEnemyAuthority&&(!c.groupEnemies||c.relay.empty()||c.others==0))
+        throw std::runtime_error("group_enemy_authority requires group_enemies and others (group play)");
 #endif
     // The world's gazers under the same scheme (btworld.h): its own key, off by default (a hunt or grab with two Sams has not been run).
     c.groupGazerAuthority=boolean("group_gazer_authority",false);
@@ -513,15 +517,15 @@ Config parseConfig(const std::string& s) {
 #endif
     c.groupPings=boolean("group_pings",false);
 #ifndef MUTANT_CONFIG_GROUP_PINGS
-    if(c.groupPings&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
-        throw std::runtime_error("group_pings requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)");
+    if(c.groupPings&&(c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
+        throw std::runtime_error("group_pings requires others, game_thread and puppet_probe, and no peer (group play)");
 #endif
     // Signals of the players near (groupsignals.h): read from the presence the broadcast relay already carries, told in
     // the game's info log, shown on the name tags, a voice line from a body with group_shout; only in group play.
     c.groupSignals=boolean("group_signals",false);c.groupShout=boolean("group_shout",false);
 #ifndef MUTANT_CONFIG_GROUP_SIGNALS
-    if(c.groupSignals&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
-        throw std::runtime_error("group_signals requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)");
+    if(c.groupSignals&&(c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
+        throw std::runtime_error("group_signals requires others, game_thread and puppet_probe, and no peer (group play)");
     if(c.groupShout&&!c.groupSignals)throw std::runtime_error("group_shout requires group_signals");
 #endif
     // Cargo handed to another player (handover.h): the others shown over the broadcast relay say whom, the server
@@ -533,8 +537,8 @@ Config parseConfig(const std::string& s) {
     c.handoverPrompt=false;
 #endif
 #ifndef MUTANT_CONFIG_GROUP_HANDOVER
-    if(c.groupHandover&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||c.onlineServer.empty()||c.strandToken.empty()||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
-        throw std::runtime_error("group_handover requires relay_mode broadcast, others, online_server, strand_token, game_thread and puppet_probe, and no peer (group play)");
+    if(c.groupHandover&&(c.relay.empty()||c.others==0||c.onlineServer.empty()||c.strandToken.empty()||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
+        throw std::runtime_error("group_handover requires others, online_server, strand_token, game_thread and puppet_probe, and no peer (group play)");
 #endif
     if(values.count("handover_key")){
         auto k=number("handover_key");
@@ -558,15 +562,15 @@ Config parseConfig(const std::string& s) {
     // RaceGo from it starts the countdown; only in group play (the relay's broadcast mode, others shown, no peer), with K.
     c.routeTogether=boolean("route_together",false);
 #ifndef MUTANT_CONFIG_ROUTE_TOGETHER
-    if(c.routeTogether&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||!c.peer.empty()||!c.routeRecordKey))
-        throw std::runtime_error("route_together requires relay_mode broadcast, others, no peer (group play) and route_record_key");
+    if(c.routeTogether&&(c.relay.empty()||c.others==0||!c.peer.empty()||!c.routeRecordKey))
+        throw std::runtime_error("route_together requires others, no peer (group play) and route_record_key");
 #endif
     // Blood for a downed or caught player (rescue.h): through the broadcast relay to one named player, his blood set with
     // the game's own setter on the game thread; only in group play with others shown.
     c.groupPullFree=boolean("group_pull_free",false);
 #ifndef MUTANT_CONFIG_GROUP_PULL_FREE
-    if(c.groupPullFree&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
-        throw std::runtime_error("group_pull_free requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)");
+    if(c.groupPullFree&&(c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
+        throw std::runtime_error("group_pull_free requires others, game_thread and puppet_probe, and no peer (group play)");
 #endif
     // Lab invulnerability (godmode.h): the porter's no-damage flags and the game's god mode in every settled world.
     c.labGodmode=boolean("lab_godmode",false);
@@ -579,8 +583,8 @@ Config parseConfig(const std::string& s) {
 #endif
     c.groupRescue=boolean("group_rescue",false);
 #ifndef MUTANT_CONFIG_GROUP_RESCUE
-    if(c.groupRescue&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
-        throw std::runtime_error("group_rescue requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)");
+    if(c.groupRescue&&(c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
+        throw std::runtime_error("group_rescue requires others, game_thread and puppet_probe, and no peer (group play)");
 #endif
     // Gestures (gestures.h): NumPad 1-5 ask the game for one of its in-game gestures on this porter (a player message, on
     // the game thread); the mirrored animation controls carry it to the partner and the other players. Off by default.
@@ -592,38 +596,38 @@ Config parseConfig(const std::string& s) {
     // Odradek scans shared with the players near (groupscan.h): a signal of the broadcast relay; only in group play.
     c.groupScan=boolean("group_scan",false);
 #ifndef MUTANT_CONFIG_GROUP_SCAN
-    if(c.groupScan&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
-        throw std::runtime_error("group_scan requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)");
+    if(c.groupScan&&(c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
+        throw std::runtime_error("group_scan requires others, game_thread and puppet_probe, and no peer (group play)");
 #endif
     // Deliveries made together (together.h): the players near from the broadcast relay, said to the server with the
     // notice token, the credits read back and told in the info log; only in group play.
     c.groupTogether=boolean("group_together",false);
 #ifndef MUTANT_CONFIG_GROUP_TOGETHER
-    if(c.groupTogether&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||c.onlineServer.empty()||c.strandToken.empty()||!c.peer.empty()))
-        throw std::runtime_error("group_together requires relay_mode broadcast, others, game_thread, puppet_probe, online_server and strand_token, and no peer (group play)");
+    if(c.groupTogether&&(c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||c.onlineServer.empty()||c.strandToken.empty()||!c.peer.empty()))
+        throw std::runtime_error("group_together requires others, game_thread, puppet_probe, online_server and strand_token, and no peer (group play)");
 #endif
     // The player list and watching a player (roster.h): hold O; the relay's players near and the server's map list.
     c.groupRoster=boolean("group_roster",false);
 #ifndef MUTANT_CONFIG_GROUP_ROSTER
-    if(c.groupRoster&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
-        throw std::runtime_error("group_roster requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)");
+    if(c.groupRoster&&(c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
+        throw std::runtime_error("group_roster requires others, game_thread and puppet_probe, and no peer (group play)");
 #endif
     // Carrying another player (carryplayer.h): H on a player near who is down or caught carries him; through the
     // broadcast relay's signals; only in group play.
     c.groupCarry=boolean("group_carry",false);
 #ifndef MUTANT_CONFIG_GROUP_CARRY
-    if(c.groupCarry&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
-        throw std::runtime_error("group_carry requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)");
+    if(c.groupCarry&&(c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
+        throw std::runtime_error("group_carry requires others, game_thread and puppet_probe, and no peer (group play)");
 #endif
 #ifndef MUTANT_CONFIG_FIGHTS
-    if((c.hostFights||c.joinFights)&&(c.relayMode!="broadcast"||c.relay.empty()||c.provider!="game"||!c.gameThread))
-        throw std::runtime_error("host_fights and join_fights require relay_mode broadcast, the game provider and game_thread");
+    if((c.hostFights||c.joinFights)&&(c.relay.empty()||c.provider!="game"||!c.gameThread))
+        throw std::runtime_error("host_fights and join_fights require the game provider and game_thread");
 #endif
     // Story bosses together (storyboss.h): over the broadcast relay's fight channel (kinds 110..114), group play only.
     c.groupBosses=boolean("group_bosses",false);
 #ifndef MUTANT_CONFIG_GROUP_BOSSES
-    if(c.groupBosses&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
-        throw std::runtime_error("group_bosses requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)");
+    if(c.groupBosses&&(c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
+        throw std::runtime_error("group_bosses requires others, game_thread and puppet_probe, and no peer (group play)");
 #endif
     c.groupBossReplays=boolean("group_boss_replays",false);
 #ifndef MUTANT_CONFIG_GROUP_BOSS_REPLAYS
@@ -774,7 +778,7 @@ Config parseConfig(const std::string& s) {
     if(!c.jobs&&c.jobBoardKey)throw std::runtime_error("job_board_key requires jobs");
     c.playerColours=boolean("player_colours",false);
 #ifndef MUTANT_CONFIG_PLAYER_COLOURS
-    if(c.playerColours&&(!c.gameThread||c.onlineServer.empty()||c.strandToken.empty()||c.relayMode!="broadcast"||c.relay.empty()||!c.peer.empty()))
+    if(c.playerColours&&(!c.gameThread||c.onlineServer.empty()||c.strandToken.empty()||c.relay.empty()||!c.peer.empty()))
         throw std::runtime_error("player_colours requires group broadcast, game_thread, online_server and strand_token");
 #endif
     c.testFastTimers=boolean("test_fast_timers",false);

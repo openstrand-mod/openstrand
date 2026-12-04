@@ -341,19 +341,7 @@ MOD_API void mod_test_deliver(const unsigned char* bytes) {
     uint64_t delay=fate.delayMs;
     r.pending.push_back({mod::nowUs(),mod::nowMs()+delay,std::vector<uint8_t>(b.begin(),b.end()),b.size()});
 }
-// The relay's side of the seam for other players (others.h), under the runtime lock as the network thread calls it:
-// who is near, one datagram from a player, and what the sessions sent (returns its size, 0 when there is nothing).
-MOD_API void mod_test_others_roster(uint64_t id,int enter) {
-    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;
-    auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
-    if(enter)r.othersEntered(id,mod::nowMs());else r.othersLeft(id,mod::nowMs());
-}
-MOD_API void mod_test_others_deliver(uint64_t from,const unsigned char* bytes,unsigned size) {
-    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;
-    auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
-    r.othersReceived(from,bytes,size,mod::nowMs());
-}
-// Broadcast mode (crowd.h): the test is the relay socket. One datagram from the relay for the client, and the client's
+// The test is the relay socket (crowd.h). One datagram from the relay for the client, and the client's
 // next datagram for the relay (returns its size, 0 when there is nothing).
 MOD_API void mod_test_relay_deliver(const unsigned char* bytes,unsigned size) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;
@@ -408,16 +396,6 @@ MOD_API void mod_test_boss_end(int defeated) {std::lock_guard<std::mutex> lock(l
 MOD_API void mod_test_boss_pos(double x,double y,double z) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBoss.setBossPos({x,y,z});}
 MOD_API void mod_test_boss_dead(int dead) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBoss.dead=dead!=0;}
 MOD_API void mod_test_boss_replay(int replay) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBoss.isReplay=replay!=0;}
-MOD_API unsigned mod_test_others_drain(uint64_t* to,unsigned char* bytes,unsigned capacity) {
-    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;
-    auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
-    while(!r.othersOutgoing.empty()){
-        auto d=std::move(r.othersOutgoing.front());r.othersOutgoing.pop_front();
-        if(d.bytes.empty()||d.bytes.size()>capacity)continue;
-        *to=d.to;memcpy(bytes,d.bytes.data(),d.bytes.size());return unsigned(d.bytes.size());
-    }
-    return 0;
-}
 #endif
 int mod_pad(mod_pad_state* s) {
     if(!s||s->size!=sizeof(mod_pad_state))return -1;
@@ -554,7 +532,7 @@ unsigned mod_status(char* out,unsigned cap) {
         o<<",\"pad\":{\"enabled\":"<<(r.config.virtualPad?"true":"false")<<",\"running\":"<<(r.padRunning?"true":"false")<<",\"calls\":"<<padShared.calls.load()<<",\"active_calls\":"<<padShared.active.load()<<"}";
         o<<",\"event\":"<<(r.inEvent?"true":"false")<<",\"cargo\":{\"sent\":"<<r.cargoSent<<",\"created\":"<<r.cargoMade<<",\"taken\":"<<r.cargoTaken<<",\"removed\":"<<r.cargoRemoved<<",\"shared\":"<<r.cargoSync.shared()<<",\"mirrored\":"<<r.cargoSync.mirrored()<<",\"structures_sent\":"<<r.structSent<<",\"structures_created\":"<<r.structMade<<",\"pending\":"<<(r.core?r.core->cargoPending():0)<<"}";
         {mod::others::Counters k;if(r.others)k=r.others->counters();
-         o<<",\"others\":{\"on\":"<<(r.others?"true":"false")<<",\"mode\":\""<<(r.crowd?"broadcast":"pairs")<<"\",\"near\":"<<(r.others?r.others->size():0)<<",\"connected\":"<<(r.others?r.others->connected():0)
+         o<<",\"others\":{\"on\":"<<(r.others?"true":"false")<<",\"mode\":\""<<"broadcast"<<"\",\"near\":"<<(r.others?r.others->size():0)<<",\"connected\":"<<(r.others?r.others->connected():0)
           <<",\"bodies\":"<<(r.otherBodies?r.otherBodies->made():0)<<",\"shown\":"<<(r.otherBodies?r.otherBodies->driving():0)<<",\"removes\":"<<(r.otherBodies?r.otherBodies->removes():0)
           <<",\"sent\":"<<k.sent<<",\"received\":"<<k.received<<",\"accepted\":"<<k.accepted<<",\"refused\":"<<k.refused<<",\"unknown\":"<<k.unknown<<",\"malformed\":"<<k.malformed<<"}";
          o<<",\"death_pose\":{\"on\":"<<(r.config.othersDeathPose?"true":"false")<<",\"collapses\":"<<r.deathPose.collapses()<<",\"respawns\":"<<r.deathPose.respawns()<<",\"stages\":{";

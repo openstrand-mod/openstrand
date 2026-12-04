@@ -4,17 +4,9 @@ namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
-    void Runtime::othersStart(uint64_t self,mod::others::Link link){
-        if(!config.others||!self)return;
-        mod::others::Settings s;s.self=self;s.session=config.session;s.cap=config.others;s.build=mod::WireBuild;s.nickname=config.nickname;
-        s.gear=config.othersGear;s.carry=config.othersCarry!=0;   // what is only shown; everything else of theirs is dropped
-        auto made=std::make_unique<mod::others::Others>(s,std::move(link),[]{return nonce();},[this](const std::string& row){note(row.c_str());});
-        pairs=made.get();others=std::move(made);
-        note(("OTHERS ready: up to "+std::to_string(config.others)+" other players"+(otherBodies?"\n":" (no bodies in this build)\n")).c_str());
-    }
     void Runtime::crowdStart(uint64_t self,ds::broadcast::Client::Send send){
         if(!config.others||!self)return;
-        mod::others::Settings s;s.self=self;s.session=config.session;s.cap=config.others;s.build=mod::WireBuild;s.nickname=config.nickname;
+        mod::others::Settings s;s.self=self;s.cap=config.others;s.build=mod::WireBuild;s.nickname=config.nickname;
         s.gear=config.othersGear;s.carry=config.othersCarry!=0;
         ds::broadcast::ClientConfig c;c.soloPresence=config.playerStats;c.token=config.relayKey;c.nickname=ds::relay::nicknameText(config.nickname)?config.nickname:std::string();
         c.helloMs=mod::activeTimers().relayHelloMs;c.silentMs=mod::activeTimers().relaySilentMs;
@@ -23,35 +15,14 @@ namespace mod_runtime {
         crowd=made.get();others=std::move(made);
         note(("OTHERS ready (broadcast): up to "+std::to_string(config.others)+" other players"+(otherBodies?"\n":" (no bodies in this build)\n")).c_str());
     }
-    void Runtime::othersStop(){if(!others)return;others->clear(mod::nowMs());pairs=nullptr;crowd=nullptr;others.reset();fights.reset();storyBoss.reset();note("OTHERS stopped\n");}
-    void Runtime::othersEntered(uint64_t id,uint64_t now){if(pairs)pairs->entered(id,now);}
-    void Runtime::othersLeft(uint64_t id,uint64_t now){if(pairs)pairs->left(id,now);}
-    void Runtime::othersReceived(uint64_t from,const uint8_t* data,size_t size,uint64_t now){
-        if(pairs){auto e=pairs->received(from,data,size,now);if(e!=ds::Error::None)othersLastError=e;}
-#ifdef MOD_MUTANT_OTHERS_TO_PARTNER
-        if(size==ds::WireSize&&pending.size()<256)pending.push_back({mod::nowUs(),now,std::vector<uint8_t>(data,data+size),size});   // mutant: one route for everybody
-#endif
-    }
-    bool Runtime::broadcastMode() const {
-#ifndef MOD_MUTANT_RELAY_MODE
-        return config.relayMode=="broadcast";
-#else
-        return false;
-#endif
-    }
+    void Runtime::othersStop(){if(!others)return;others->clear(mod::nowMs());crowd=nullptr;others.reset();fights.reset();storyBoss.reset();note("OTHERS stopped\n");}
     bool Runtime::relayWanted() const {
-#ifndef MOD_MUTANT_OTHERS_NO_RELAY
         return !config.relay.empty()&&config.others;
-#else
-        return config.others!=0;
-#endif
     }
     void Runtime::relayStart(){
         if(!relayWanted())return;
 #ifdef MOD_FAKE_NETWORK
-        if(broadcastMode()){crowdStart(config.playerId?config.playerId:1,[this](const uint8_t* d,size_t n){++relayOut;if(relayOutgoing.size()<4096)relayOutgoing.emplace_back(d,d+n);});return;}
-        mod::others::Link link;link.send=[this](uint64_t to2,const uint8_t* d,size_t n){++relayOut;if(othersOutgoing.size()<4096)othersOutgoing.push_back({to2,std::vector<uint8_t>(d,d+n)});};
-        othersStart(config.playerId?config.playerId:1,std::move(link));
+        crowdStart(config.playerId?config.playerId:1,[this](const uint8_t* d,size_t n){++relayOut;if(relayOutgoing.size()<4096)relayOutgoing.emplace_back(d,d+n);});
 #else
         relaySocket=::socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);if(relaySocket==INVALID_SOCKET)throw std::runtime_error("relay UDP socket failed");
         sockaddr_in to{};to.sin_family=AF_INET;to.sin_port=htons(config.relayPort);to.sin_addr.s_addr=htonl(config.relayAddress);
@@ -62,15 +33,8 @@ namespace mod_runtime {
 #else
         if(fcntl(relaySocket,F_SETFL,O_NONBLOCK)<0)throw std::runtime_error("nonblocking relay UDP failed");
 #endif
-        if(broadcastMode()){
-            crowdStart(config.playerId,[this](const uint8_t* d,size_t n){++relayOut;::send(relaySocket,reinterpret_cast<const char*>(d),int(n),0);});
-            note(("RELAY "+config.relay+" as player "+std::to_string(config.playerId)+" (broadcast)\n").c_str());return;}
-        ds::relay::ClientConfig rc;rc.id=config.playerId;rc.token=config.relayKey;rc.nickname=ds::relay::nicknameText(config.nickname)?config.nickname:std::string();
-        rc.helloMs=mod::activeTimers().relayHelloMs;rc.silentMs=mod::activeTimers().relaySilentMs;
-        relayClient=std::make_unique<ds::relay::Client>(rc,[this](const uint8_t* d,size_t n){::send(relaySocket,reinterpret_cast<const char*>(d),int(n),0);});
-        mod::others::Link link;link.send=[this](uint64_t to2,const uint8_t* d,size_t n){if(relayClient&&relayClient->sendTo(to2,d,n))++relayOut;};
-        othersStart(config.playerId,std::move(link));
-        note(("RELAY "+config.relay+" as player "+std::to_string(config.playerId)+"\n").c_str());
+        crowdStart(config.playerId,[this](const uint8_t* d,size_t n){++relayOut;::send(relaySocket,reinterpret_cast<const char*>(d),int(n),0);});
+        note(("RELAY "+config.relay+" as player "+std::to_string(config.playerId)+" (broadcast)\n").c_str());
 #endif
     }
     void Runtime::crowdPoll(uint64_t now){
@@ -91,34 +55,10 @@ namespace mod_runtime {
             if(client.welcome().otherBuild)o<<" near with another build "<<client.welcome().otherBuild;
             o<<"\n";note(o.str().c_str());}
     }
-    void Runtime::relayPoll(uint64_t now){
-        if(crowd){crowdPoll(now);return;}
-#ifndef MOD_FAKE_NETWORK
-        if(!relayClient)return;
-        // Where this porter is: the relay decides from it who is near. No place while there is no pose (loading, cutscene).
-        if(cache.available&&!cache.gated)relayClient->setPosition({{cache.local.position[0],cache.local.position[1],cache.local.position[2]}},gameArea);
-        else relayClient->clearPosition();
-        relayClient->tick(now);
-        for(unsigned budget=0;budget<256;++budget){
-            char raw[2048];int n=recv(relaySocket,raw,sizeof(raw),0);if(n<=0)break;
-            uint64_t from=0;const uint8_t* payload=nullptr;size_t size=0;
-            if(relayClient->receive(reinterpret_cast<const uint8_t*>(raw),size_t(n),now,from,payload,size)){++relayIn;othersReceived(from,payload,size,now);}
-        }
-        for(auto& e:relayClient->takeEvents()){if(e.enter)othersEntered(e.id,now);else othersLeft(e.id,now);}
-        if(relayClient->online()!=relayOnline){relayOnline=relayClient->online();
-            note(relayOnline?"RELAY online\n":relayClient->refusal()!=ds::relay::Refusal::None?"RELAY refused this player\n":"RELAY offline: everybody near has left\n");}
-        if(now-relayNotedAt>=mod::activeTimers().relayStatusLogMs){relayNotedAt=now;std::ostringstream o;o<<"RELAY "<<(relayOnline?"online":"offline")<<" near "<<relayClient->nearby().size()<<" in "<<relayIn<<" out "<<relayOut;
-            if(others){auto& k=others->counters();o<<" accepted "<<k.accepted<<" refused "<<k.refused<<" unknown "<<k.unknown<<" malformed "<<k.malformed<<" other build "<<k.foreignBuild<<" other kind "<<k.kind
-                <<" last refusal \""<<ds::reason(othersLastError)<<"\"";}
-            o<<"\n";note(o.str().c_str());}
-#else
-        (void)now;
-#endif
-    }
+    void Runtime::relayPoll(uint64_t now){if(crowd)crowdPoll(now);}
     void Runtime::relayStop(){
         if(crowd){try{crowd->bye();}catch(...){}}
 #ifndef MOD_FAKE_NETWORK
-        if(relayClient){try{relayClient->bye();}catch(...){}relayClient.reset();}
         if(relaySocket!=INVALID_SOCKET){closesocket(relaySocket);relaySocket=INVALID_SOCKET;}
 #endif
     }

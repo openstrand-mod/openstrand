@@ -152,10 +152,10 @@ build/collection-test: collection_test.cpp collection.cpp collection.h | build
 build/collections-test: collections_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) collections_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/keys-test: keys_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h $(RELAY) | build
-	$(CXX) $(FLAGS) keys_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp relay.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) keys_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp $(MONO) -o $@
 RELAY := relay.cpp relay.h fast_timers.h voice.h ../launcher/voice_wire.h presence.h ../core/relay.h ../core/broadcast.h
-build/relay-test: relay_test.cpp $(RELAY) | build
-	$(CXX) $(FLAGS) relay_test.cpp relay.cpp -o $@
+build/relay-test: relay_test.cpp $(RELAY) ../core/broadcast_client.cpp ../core/broadcast_client.h ../core/core.cpp ../core/core.h ../core/build_id.h | build
+	$(CXX) $(FLAGS) relay_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
 # The broadcast mode against the real player's side (core/broadcast_client.*), which needs the presence core.
 PLAYER := ../core/broadcast_client.cpp ../core/broadcast_client.h ../core/core.cpp ../core/core.h ../core/build_id.h
 build/broadcast-test: broadcast_test.cpp $(RELAY) $(PLAYER) | build

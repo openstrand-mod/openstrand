@@ -27,7 +27,7 @@ never opens a game-memory handle, never sends microphone samples through the mod
 `DSR1` presence relay.
 
 - **Eligibility:** the relay supplies each fresh local broadcast player's ID, roster epoch, build identity, area and
-  latest known position. Linked-server players, pairs-mode players, players without a position and players whose latest
+  latest known position. Linked-server players, players without a position and players whose latest
   `HELLO` is older than 1,500 ms are ineligible. A game restart, timeout, kick or ban invalidates the voice attachment.
   Audio frames never update player positions or extend game liveness.
 - **Server policy:** `voice` defaults to `off` in every preset (`friends`, `solo`, `public`). The server owner must set

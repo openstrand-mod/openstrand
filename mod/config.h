@@ -36,10 +36,6 @@ struct Config {
     // double) or "own" (a Sam the mod makes; the double until it exists). Requires puppet_probe and an explicit role.
     std::string partner="off";
     std::string relay,relayKey;uint32_t relayAddress=0;uint16_t relayPort=0;uint64_t playerId=0;   // the relay for other players (core/relay.h); empty = none
-    // How other players travel through the relay: "pairs" (a presence-core session per player, the relay passing each
-    // pair's datagrams on: others.h) or "broadcast" (one client, the server copying each update to everybody near:
-    // core/broadcast.h, crowd.h). The server speaks both and never puts players of different modes near each other.
-    std::string relayMode="pairs";
     // Broadcast: who this player sees of the players near, "everyone" (at most the server's cap), "friends" (his friend
     // list on the server) or "nobody". Sent in every HELLO; the server's record of his choice comes first.
     std::string showOthers="everyone";

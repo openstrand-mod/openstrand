@@ -146,14 +146,12 @@ int main() {
      assert(mod::parseConfig(coloured).playerColours);
      assert(refused(withKeys(relayed,"\"player_colours\":true")));
      assert(!mod::parseConfig(relayed).groupPings&&mod::parseConfig(withKeys(relayed,"\"group_pings\":true")).groupPings);
-     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_pings\":true")));   // pairs
      assert(refused(withKeys(o,"\"group_pings\":true"))&&refused(withKeys(relayed,"\"group_pings\":1")));                          // no relay; not a bool
      assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_pings\":true")));   // no others
      // Signals of the players near (groupsignals.h): off by default; the same group play; the voice only with them.
      {auto on=mod::parseConfig(withKeys(relayed,"\"group_signals\":true"));assert(on.groupSignals&&!on.groupShout&&!mod::parseConfig(relayed).groupSignals);
       assert(mod::parseConfig(withKeys(relayed,"\"group_signals\":true,\"group_shout\":true")).groupShout);
       assert(refused(withKeys(relayed,"\"group_shout\":true"))&&refused(withKeys(relayed,"\"group_signals\":1")));
-      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_signals\":true")));   // pairs
       assert(refused(withKeys(o,"\"group_signals\":true")));}                                                                   // no relay
      // Cargo handed over (handover.h): off by default; group play over the broadcast relay with others shown, and the
      // server with the notice token; H unless handover_key says another key, never another co-op key.
@@ -178,17 +176,14 @@ int main() {
       assert(refused(withKeys(served,"\"group_handover\":true,\"others_vehicles\":true,\"group_load\":1")));}
      // Blood for a downed or caught player (rescue.h): the same conditions as pings.
      assert(!mod::parseConfig(relayed).groupRescue&&mod::parseConfig(withKeys(relayed,"\"group_rescue\":true")).groupRescue);
-     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_rescue\":true")));   // pairs
      assert(refused(withKeys(o,"\"group_rescue\":true"))&&refused(withKeys(relayed,"\"group_rescue\":1")));                          // no relay; not a bool
      assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_rescue\":true")));   // no others
      assert(!mod::parseConfig(relayed).groupPullFree&&mod::parseConfig(withKeys(relayed,"\"group_pull_free\":true")).groupPullFree);
      assert(refused(withKeys(relayed,"\"group_pull_free\":1")));
      assert(refused(withKeys(o,"\"group_pull_free\":true")));
-     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_pull_free\":true")));
      // Odradek scans for the players near (groupscan.h): off by default; the same group play.
      {assert(mod::parseConfig(withKeys(relayed,"\"group_scan\":true")).groupScan&&!mod::parseConfig(relayed).groupScan);
       assert(refused(withKeys(relayed,"\"group_scan\":1")));
-      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_scan\":true")));   // pairs
       assert(refused(withKeys(o,"\"group_scan\":true")));}                                                                    // no relay
      // Deliveries made together (together.h): off by default; the same group play, with the server and its notice token.
      {auto served=withKeys(relayed,"\"online_server\":\"http://10.1.2.3:49100/w1/auth/ds\",\"strand_token\":\"t0ken\",\"strand_notices\":true");
@@ -200,17 +195,14 @@ int main() {
      {assert(!mod::parseConfig(relayed).groupRoster&&mod::parseConfig(withKeys(relayed,"\"group_roster\":true")).groupRoster);
       assert(refused(withKeys(relayed,"\"group_roster\":1")));
       assert(mod::parseConfig(withKeys(relayed,"\"group_roster\":true,\"online_server\":\"http://10.1.2.3:49100/w1/auth/ds\",\"strand_token\":\"t0ken\"")).groupRoster);   // its far players: the server's map list with the token
-      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_roster\":true")));   // pairs
       assert(refused(withKeys(o,"\"group_roster\":true")));}                                                                   // no relay
      // Carrying another player (carryplayer.h): off by default; the same group play.
      {assert(!mod::parseConfig(relayed).groupCarry&&mod::parseConfig(withKeys(relayed,"\"group_carry\":true")).groupCarry);
       assert(refused(withKeys(relayed,"\"group_carry\":1")));
-      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_carry\":true")));   // pairs
       assert(refused(withKeys(o,"\"group_carry\":true")));}                                                                     // no relay
      // Story bosses together (storyboss.h): opt-in, group play over broadcast relay with others, game_thread and puppet_probe.
      assert(!mod::parseConfig(relayed).groupBosses&&mod::parseConfig(withKeys(relayed,"\"group_bosses\":true")).groupBosses);
      assert(!mod::parseConfig(withKeys(relayed,"\"group_bosses\":false")).groupBosses);
-     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_bosses\":true")));   // pairs
      assert(refused(withKeys(o,"\"group_bosses\":true"))&&refused(withKeys(relayed,"\"group_bosses\":1")));                   // no relay; not a bool
      assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_bosses\":true")));   // no others
      // Boss Battle replays shared as story bosses (group_boss_replays): off by default, only with group_bosses.
@@ -219,7 +211,6 @@ int main() {
      assert(refused(withKeys(relayed,"\"group_boss_replays\":true"))&&refused(withKeys(relayed,"\"group_bosses\":true,\"group_boss_replays\":1")));
      // A route challenge started together (docs/ROUTES.md "Starting together"): off by default; group play with K.
      assert(!mod::parseConfig(relayed).routeTogether&&mod::parseConfig(withKeys(relayed,"\"route_together\":true")).routeTogether);
-     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"route_together\":true")));   // pairs
      assert(refused(withKeys(o,"\"route_together\":true"))&&refused(withKeys(relayed,"\"route_together\":1")));                         // no relay; not a bool
      assert(refused(withKeys(relayed,"\"route_together\":true,\"route_record_key\":0")));                                             // no K
      assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"route_together\":true")));}   // no others
@@ -238,16 +229,14 @@ int main() {
      assert(refused(r("\"relay\":\"127.0.0.1:8090\",\"player_id\":77")));                            // no key
      assert(refused(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"a b\",\"player_id\":77")));
      assert(refused(r("\"relay_key\":\"k\"")));
-     // How other players travel: pairs by default, or broadcast; nothing else, and only with a relay.
-     assert(c.relayMode=="pairs"&&mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"pairs\"")).relayMode=="pairs");
-     assert(mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\"")).relayMode=="broadcast");
-     for(auto bad:{"\"fanout\"","\"Broadcast\"","\"\"","true","2"})assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":")+bad).c_str())));
+     // How other players travel: broadcast, the only mode; an old config that says so loads, "pairs" (removed in 0.3.5) and anything else is refused, and only with a relay.
+     assert(mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\"")).others>0);
+     for(auto bad:{"\"pairs\"","\"fanout\"","\"Broadcast\"","\"\"","true","2"})assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":")+bad).c_str())));
      assert(refused(r("\"relay_mode\":\"broadcast\"")));                                         // no relay
      // Who he sees: everyone by default, friends or nobody, only in broadcast and only with a relay.
      assert(c.showOthers=="everyone");
      for(auto show:{"everyone","friends","nobody"})assert(mod::parseConfig(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"show_others\":\"")+show+"\"").c_str())).showOthers==show);
      for(auto bad:{"\"all\"","\"Friends\"","\"\"","1"})assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"show_others\":")+bad).c_str())));
-     assert(refused(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"show_others\":\"friends\"")));   // pairs
      assert(refused(r("\"show_others\":\"nobody\"")));                                         // no relay
      // Fights with visitors: off by default; only in broadcast, with a relay, the game provider and the game thread.
      assert(!c.hostFights&&!c.joinFights&&!c.fightHandoff);
@@ -257,7 +246,6 @@ int main() {
       auto f=mod::parseConfig(b);assert(f.hostFights&&f.joinFights);
       assert(!mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"join_fights\":true")).hostFights);}
      for(auto key:{"host_fights","join_fights"}){
-         assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"")+key+"\":true").c_str())));   // pairs
          assert(refused(r((std::string("\"")+key+"\":true").c_str())));                                                                        // no relay
          assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"")+key+"\":1").c_str())));}
      assert(refused(withKeys(probe,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":77")));   // others off
@@ -359,13 +347,11 @@ int main() {
        auto enemies=withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemies\":true");
        assert(!mod::parseConfig(enemies).groupEnemyPositions&&mod::parseConfig(withKeys(enemies,"\"group_enemy_positions\":true")).groupEnemyPositions);
        assert(refused(withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemy_positions\":true")));              // no group_enemies
-       assert(refused(withKeys(relayed,"\"group_enemies\":true,\"group_enemy_positions\":true")));                      // pairs
        assert(refused(withKeys(token,"\"group_enemies\":true,\"group_enemy_positions\":true")));                        // no relay
        assert(refused(withKeys(enemies,"\"group_enemy_positions\":1"))&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_positions\":false")).groupEnemyPositions);
        // The world's MULEs run by the game of the Sam each engages (worldmules.h): the same needs, off by default.
        assert(!mod::parseConfig(enemies).groupEnemyAuthority&&mod::parseConfig(withKeys(enemies,"\"group_enemy_authority\":true")).groupEnemyAuthority);
        assert(refused(withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemy_authority\":true")));              // no group_enemies
-       assert(refused(withKeys(relayed,"\"group_enemies\":true,\"group_enemy_authority\":true")));                      // pairs
        assert(refused(withKeys(token,"\"group_enemies\":true,\"group_enemy_authority\":true")));                        // no relay
        assert(refused(withKeys(enemies,"\"group_enemy_authority\":1"))&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_authority\":false")).groupEnemyAuthority);
        // The gazers have their own key, off with the MULEs' on, and refused without it.

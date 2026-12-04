@@ -1315,9 +1315,9 @@ struct Runtime final:ds::Transport {
     std::unique_ptr<mod::others::Bodies> crowdBodies,otherBodies;size_t crowdWanted=0;
     uint64_t crowdNotedAt=0,crowdWorstUs=0,crowdSumUs=0,crowdTicks=0,crowdTickAt=0,crowdGapWorstMs=0;
     // Other players (others.h), presence only: a body each, besides the one partner. Config `others` is the most there
-    // may be (0 = off). By the relay's pairs mode (`pairs`: a core session each) or its broadcast mode (`crowd`, crowd.h:
-    // one client for everybody); `others` is whichever of the two runs, and everything past the transport uses it.
-    std::unique_ptr<mod::others::Players> others;mod::others::Others* pairs=nullptr;mod::crowd::Crowd* crowd=nullptr;mod::others::Plan othersPlan;uint64_t othersNotedAt=0;std::array<size_t,4> othersNoted{{~size_t(0),0,0,0}};
+    // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that
+    // Crowd, and everything past the transport uses it.
+    std::unique_ptr<mod::others::Players> others;mod::crowd::Crowd* crowd=nullptr;mod::others::Plan othersPlan;uint64_t othersNotedAt=0;std::array<size_t,4> othersNoted{{~size_t(0),0,0,0}};
     mod::deathpose::Tracker deathPose;mod::photomode::Guard photoGuard;bool photoModeNow=false;
 #ifdef MOD_FAKE_NETWORK
     std::atomic<bool> fakePhotoMode{false};std::map<uint64_t,uint32_t> fakeOtherActions;
@@ -1326,44 +1326,29 @@ struct Runtime final:ds::Transport {
     std::vector<mod::others::Shown> othersShown;   // the other players as of this tick's tickOthers (their labels use it)
     mod::controls::Gather othersGather;std::atomic<bool> othersControls{false};   // this porter's controls for them (under controlsLock)
     // ---- SEAM: the transport for other players. ---------------------------------------------------------------------
-    // Pairs mode: whatever carries the datagrams between players calls these five, always under `mutex`: the relay
-    // (relayStart, relayPoll below, from the network thread's loop()), and in the fake world the test (mod_test_others_*).
-    // Broadcast mode has one client (crowdStart): relayPoll hands it the relay's datagrams, and in the fake world the test
-    // carries them (mod_test_relay_*).
-    //   othersStart(self, link)            this player's id on the link is known; link.send(to, data, size) sends one datagram
-    //   othersEntered(id, now), othersLeft(id, now)  who is near
-    //   othersReceived(from, data, size, now)        one datagram from that player, as it was sent
-    //   othersStop()                       the link is gone: everybody leaves
-    void othersStart(uint64_t self,mod::others::Link link);
-    // Broadcast mode: send(data, size) is one datagram to the relay.
+    // One client for everybody (crowdStart): relayPoll hands it the relay's datagrams, and in the fake world the test
+    // carries them (mod_test_relay_*). send(data, size) is one datagram to the relay.
     void crowdStart(uint64_t self,ds::broadcast::Client::Send send);
     void othersStop();
     // `now` is the network loop's time for this pass, the one its tick is given. A later reading here put a session's
     // last receive after the tick's time, and the core's timeout (then an unsigned difference) fired at once (live
     // 2026-11-16: sessions dropped and reconnected all the time). The core no longer does that (CORE.md, "times out
     // of order"); one clock per pass stays the rule, so that lateness and delay are measured on one reading.
-    void othersEntered(uint64_t id,uint64_t now);
-    void othersLeft(uint64_t id,uint64_t now);
-    ds::Error othersLastError=ds::Error::None;
-    void othersReceived(uint64_t from,const uint8_t* data,size_t size,uint64_t now);
-    // The relay (core/relay.h; config relay, relay_key, player_id): a second UDP socket connected to the players' own
-    // server, which says who is near and carries the datagrams of those pairs. Polled by the network thread under `mutex`.
+    // The relay (core/broadcast.h; config relay, relay_key, player_id): a second UDP socket connected to the players' own
+    // server, which says who is near and copies the updates to them. Polled by the network thread under `mutex`.
 #ifndef MOD_FAKE_NETWORK
     SOCKET relaySocket=INVALID_SOCKET;
 #endif
-    std::unique_ptr<ds::relay::Client> relayClient;bool relayOnline=false;uint64_t relayIn=0,relayOut=0,relayNotedAt=0;
+    bool relayOnline=false;uint64_t relayIn=0,relayOut=0,relayNotedAt=0;
 #ifdef MOD_FAKE_NETWORK
-    // The fake world has no relay socket. Pairs mode: the test is the relay; it reads what the sessions send from here
-    // and hands the roster and the datagrams over through the seam (mod_test_others_*). Broadcast mode: the test is the
-    // socket; it takes the client's datagrams for the relay from relayOutgoing and hands over the relay's
-    // (mod_test_relay_*).
-    struct OthersOut {uint64_t to;std::vector<uint8_t> bytes;};std::deque<OthersOut> othersOutgoing;std::deque<std::vector<uint8_t>> relayOutgoing;
+    // The fake world has no relay socket: the test is the socket; it takes the client's datagrams for the relay from
+    // relayOutgoing and hands over the relay's (mod_test_relay_*).
+    std::deque<std::vector<uint8_t>> relayOutgoing;
 #endif
-    bool broadcastMode() const;
-    // Other players need a relay: `others` alone starts no session and sends nothing.
+    // Other players need a relay: `others` alone starts no client and sends nothing.
     bool relayWanted() const;
     void relayStart();
-    // Broadcast mode: the relay's datagrams for the client (the client itself ticks in crowd->tick, after this), and the
+    // The relay's datagrams for the client (the client itself ticks in crowd->tick, after this), and the
     // notes. Where this porter is goes to the server from Crowd::local.
     void crowdPoll(uint64_t now);
     void relayPoll(uint64_t now);

@@ -1,18 +1,15 @@
 #pragma once
 // Others: more remote players than the one partner, presence only. Each other player has a 64-bit id (given by
-// whatever carries the datagrams), a presence-core session of its own (core/core.h: handshake, clock, interpolation,
-// animation samples) and a body of its own (an OwnBody driven by a Double, double.h). Nothing of the two-player layer
+// the server, crowd.h) and a body of its own (an OwnBody driven by a Double, double.h). Nothing of the two-player layer
 // that changes the world exists for them: no cargo put down or picked up, structures, enemies, orders, story, vehicles.
 // What is only shown can be: the gear a player wears and the cases a player carries (Settings::gear, Settings::carry),
 // from the same reliable events the partner path uses, kept per player and drawn on that player's body.
 //
-// Three parts, all game-free:
+// Parts, all game-free:
 //   Body, Bodies   one more Sam and a keyed set of them (also what the lab command `crowd N` uses);
-//   Others         the sessions: who is here, what each one's core says, what to send them (the relay's pairs mode;
-//                  Players is what the mod asks of it, and of Crowd, crowd.h, the broadcast mode);
-//   wearers, carriers   who wears what and whose cases are drawn, for gear::Mirrors and stack::Stacks;
-//   MemoryHub      a link in memory that joins several Others, for tests.
-// Nothing here opens a socket. The datagrams travel through a Link the caller supplies (CORE.md, "Several peers").
+//   Players        what the mod asks of the other players; Crowd (crowd.h) is the one that answers;
+//   wearers, carriers   who wears what and whose cases are drawn, for gear::Mirrors and stack::Stacks.
+// Nothing here opens a socket.
 #include "../core/core.h"
 #include "double.h"
 #include "nametag.h"
@@ -89,17 +86,12 @@ private:
     size_t made_=0,driving_=0,givenUp_=0;
 };
 
-// ---- Sessions -------------------------------------------------------------------------------------------------------
-// The seam to the transport. send: one datagram for player `to` (called from tick, animation, entered and left; never
-// kept). The transport calls Others::entered / left / received. Every call into Others must come from one thread at a
-// time (the mod makes them under its runtime lock).
-struct Link {std::function<void(uint64_t to,const uint8_t* data,size_t size)> send;};
+// ---- The players ----------------------------------------------------------------------------------------------------
 // This porter, once per game-thread tick. jumped: this sample is a jump (the provider's teleport flag on the tick it
-// rose); each session keeps it until a presence packet carrying it has gone to that player.
+// rose); it is kept until a presence update carrying it has gone out.
 struct Local {ds::State state;bool available=false,gated=true,jumped=false;uint64_t sampledAt=0;uint32_t area=0;};   // area: the map he is in (0: not known)
 struct Settings {
     uint64_t self=0;                     // this player's id on the link; nonzero
-    uint64_t session=0;                  // the group's shared number (config `session`); nonzero
     size_t cap=0;                        // the most other players at once; 0 = off
     std::array<uint8_t,16> build{};      // the adapter's wire identity (identity.h), bytes 16..31 of every datagram
     std::string nickname;
@@ -109,10 +101,6 @@ struct Settings {
     bool carry=false;                    // types 6 and 16: what a player carries and where each case sits
                                          // (carry_visual.h, carry_place.h). Also: this porter's are sent
 };
-// The core session two players share: the same on both sides, different for every pair, never zero.
-uint64_t pairSession(uint64_t session,uint64_t a,uint64_t b);
-// The lower id is the core's host of the pair (the core wants opposite roles; no role means more than that here).
-inline ds::Role pairRole(uint64_t self,uint64_t other){return self<other?ds::Role::Host:ds::Role::Client;}
 // One other player for this game-thread tick. visible: connected, fresh enough and not in a private room or cutscene
 // (the core's rule) and this game is not gated; otherwise the body is hidden.
 struct Shown {
@@ -177,9 +165,8 @@ struct Counters {
     uint64_t events=0;         // reliable events others do not take: acknowledged and dropped
     uint64_t gear=0,carried=0; // complete sets taken: what a player wears; what a player carries or where it sits
 };
-// What the mod asks of the other players, whichever way their datagrams travel: Others (below: the relay's pairs mode,
-// one presence-core session per player) or Crowd (crowd.h: the relay's broadcast mode, one client for everybody). The
-// bodies, labels, gear and cases (Bodies, plan, labels, wearers, carriers) take the Shown either one gives.
+// What the mod asks of the other players: Crowd (crowd.h), one broadcast client for everybody. The bodies, labels,
+// gear and cases (Bodies, plan, labels, wearers, carriers) take the Shown it gives.
 class Players {
 public:
     virtual ~Players()=default;
@@ -201,63 +188,5 @@ public:
     virtual size_t connected() const=0;     // of those, the ones heard from now
     virtual const Counters& counters() const=0;
     virtual const Settings& settings() const=0;
-};
-class Others final:public Players {
-public:
-    Others(Settings,Link,std::function<uint64_t()> nonce,std::function<void(const std::string&)> log);
-    ~Others() override;
-    Others(const Others&)=delete;Others& operator=(const Others&)=delete;
-    // From the link. entered: false when refused (off, zero, this player's own id, already here, or full; a player
-    // refused because it was full is taken when somebody leaves).
-    bool entered(uint64_t id,uint64_t nowMs);
-    void left(uint64_t id,uint64_t nowMs);
-    ds::Error received(uint64_t from,const uint8_t* data,size_t size,uint64_t nowMs);   // None = taken by that player's core
-    // From the mod. local: before tick and frame of the same game-thread tick. tick: handshakes, pings, presence and
-    // names for every session. animation: this porter's controls (rose = the pulses since the previous call) to every
-    // connected session at the core's rate; true when any was sent. frame: every player as shown now, by id.
-    void local(const Local&) override;
-    void tick(uint64_t nowMs) override;
-    bool animation(const ds::Animation&,uint64_t nowMs) override;
-    // What this porter wears and carries, whenever the mod has read it again (nothing: the read failed). Each session
-    // sends it by the partner path's own rules (gear.h WornSender, carry_visual.h Sender, carry_place.h Sender: once
-    // it has held still, on every new connection, not too often), as the same events. Without Settings::gear /
-    // Settings::carry nothing is sent. `placed` is given on the passes that measured the places (nothing: not this
-    // pass). Returns the events queued.
-    size_t wears(const std::optional<gear::WornSet>&,uint64_t nowMs) override;
-    size_t carries(const std::optional<carry::Summary>&,const std::optional<std::vector<carryplace::Placed>>&,uint64_t nowMs) override;
-    std::optional<std::array<double,3>> here() const override {if(!local_.available)return std::nullopt;return local_.state.position;}   // this porter (wire axes)
-    std::vector<Shown> frame(uint64_t nowMs) override;
-    void clear(uint64_t nowMs) override; // everybody leaves (the link went away)
-    size_t size() const override {return sessions_.size();}
-    size_t connected() const override;
-    bool here(uint64_t id) const {return sessions_.count(id)!=0;}
-    const Counters& counters() const override {return counters_;}
-    const Settings& settings() const override {return settings_;}
-private:
-    struct Session;
-    Settings settings_;Link link_;std::function<uint64_t()> nonce_;std::function<void(const std::string&)> log_;
-    Local local_;Counters counters_;std::map<uint64_t,std::unique_ptr<Session>> sessions_;std::deque<uint64_t> waiting_;
-    void out(uint64_t to,std::vector<uint8_t> datagram);
-};
-
-// ---- A link in memory -----------------------------------------------------------------------------------------------
-// Joins several Others as a relay would: everybody who has joined is "near" everybody else. Datagrams are queued and
-// handed over by deliver(), each after delayMs; drop decides per datagram whether it is lost. Every player may have a
-// clock of its own: `clock` is added to the hub's time for every call into that player.
-class MemoryHub {
-public:
-    uint32_t delayMs=0;
-    std::function<bool(uint64_t from,uint64_t to,const std::vector<uint8_t>&)> drop;
-    Link link(uint64_t self);                               // the Link for the player with this id
-    void join(uint64_t id,Others& player,uint64_t nowMs,uint64_t clock=0);   // ENTER both ways with everybody already here
-    void leave(uint64_t id,uint64_t nowMs);                 // LEAVE both ways
-    void deliver(uint64_t nowMs);
-    size_t queued() const {return queue_.size();}
-    struct Datagram {uint64_t from=0,to=0,due=0;std::vector<uint8_t> bytes;};
-    std::vector<Datagram> sentLog;                          // every datagram handed to the hub while record is set
-    bool record=false;
-private:
-    struct Player {Others* others=nullptr;uint64_t clock=0;};
-    std::map<uint64_t,Player> players_;std::deque<Datagram> queue_;uint64_t now_=0;
 };
 }

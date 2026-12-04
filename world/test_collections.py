@@ -18,8 +18,8 @@ def oracle(ok,what):
 import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
 def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
 def hello(player,key,sequence,position):
-    # Version 1 HELLO: the position in centimetres in the relay's axes (x, up, y).
-    return struct.pack('<4sHBBQ32sIIIIB3xiii32s',b'DSR1',1,1,0,player,key,sequence,0,0,0,1,*[int(round(x*100)) for x in position],b'bob')
+    # Broadcast HELLO (version 2): the position in centimetres in the relay's axes (x, up, y), then game, build, t0.
+    return struct.pack('<4sHBBQ32sIIIIB3xiii32s',b'DSR1',2,1,0,player,key,sequence,0,0,0,1,*[int(round(x*100)) for x in position],b'bob')+struct.pack('<I16sQ',13300582,bytes(16),0)
 class Server:
     def __init__(self,exe,folder,name):
         self.port,self.relay=free_port(),free_port(socket.SOCK_DGRAM)

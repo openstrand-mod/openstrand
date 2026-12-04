@@ -3,7 +3,7 @@ here byte by byte (the layout in core/broadcast.h): 16 in a group, 8 on a ring 8
 publishing its presence and an animation sample 20 times a second. Every FRAME fits the budget, every entry is from a
 player near, players within the full distance get every update with its animation, players beyond it one in the
 interval and no animation, entries share datagrams, a STATE reaches everyone near and nobody else, an update naming
-another player goes nowhere, a pairs player in the group is near nobody, and a server that pins the build refuses
+another player goes nowhere, a version 1 player (the retired pairs mode) is not answered, and a server that pins the build refuses
 another one. Prints what each player received a second. Then 100 stand-ins (coop-swarm --mode broadcast) walking in one
 place, on a server that shows each player at most 16 of the players near him and on one without a cap: what one
 receives a second, and that with the cap he is sent the updates of 16 players and no more."""
@@ -85,12 +85,12 @@ p=subprocess.Popen([exe,'--port',str(port),'--relay-port',str(relay),'--prefix',
                     '--broadcast-animation',str(ANIMATION),'--broadcast-budget',str(BUDGET),'--broadcast-flush',str(FLUSH)],stdout=subprocess.PIPE,text=True)
 try:
     lines=[p.stdout.readline() for _ in range(3)]
-    assert 'speaks pairs and broadcast (every update within 30 m, beyond it one in 200 ms, animation within 50 m, frames of 600 bytes within 25 ms, at most the policy\'s near_cap players near shown to each (32 now), fights with at most 9 visitors)' in lines[2],lines
+    assert 'speaks broadcast (every update within 30 m, beyond it one in 200 ms, animation within 50 m, frames of 600 bytes within 25 ms, at most the policy\'s near_cap players near shown to each (32 now), fights with at most 9 visitors)' in lines[2],lines
     group=[Player(1000+i,(10*math.cos(i*math.pi/8),0,10*math.sin(i*math.pi/8)),relay) for i in range(16)]
     ring=[Player(2000+i,(80*math.cos(i*math.pi/4),0,80*math.sin(i*math.pi/4)),relay) for i in range(8)]
     apart=[Player(3000,(5000,0,0),relay),Player(3001,(5005,0,0),relay)]
     players=group+ring+apart;bySocket={pl.sock.fileno():pl for pl in players}
-    # A pairs player (version 1) in the middle of the group: the server answers it, and it is near nobody.
+    # A player of version 1 (the retired pairs mode): the server answers nothing.
     pairs=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);pairs.settimeout(.5);pairs.connect(('127.0.0.1',relay))
     start=ms();nextPublish=start;stateSent=spoofSent=False
     while ms()-start<5000:
@@ -109,8 +109,8 @@ try:
         ready,_,_=select.select([pl.sock for pl in players],[],[],max(0,min(nextPublish,min(pl.nextHello for pl in players))-ms())/1000)
         now=ms()
         for r in ready:bySocket[r.fileno()].receive(now)
-    pairs.send(hello(9,1,0,0,(0,0,0),0,version=1));w=pairs.recv(2000);assert len(w)==32 and w[4]==1 and struct.unpack_from('<H',w,30)[0]==0,w
-    try:pairs.recv(2000);assert False,'a ROSTER to the pairs player'
+    pairs.send(hello(9,1,0,0,(0,0,0),0,version=1))
+    try:pairs.recv(2000);assert False,'an answer to the version 1 player'
     except socket.timeout:pass
     # Everyone online; the group sees the group and the ring; the two far players see only each other.
     ids=lambda team:{pl.id for pl in team}

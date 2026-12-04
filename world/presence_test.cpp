@@ -31,12 +31,12 @@ struct Net {
                    uint64_t clock(uint64_t now) const {return uint64_t(int64_t(now)+skew);}};
     struct Peer {
         uint64_t id=0;Server* server=nullptr;RelayAddress address;int64_t skew=0;bool silent=false;uint32_t area=0;
-        std::unique_ptr<bc::Client> client;std::unique_ptr<ds::relay::Client> pairs;bc::BuildId build{};uint32_t game=ds::GameBuild;std::string nickname;
+        std::unique_ptr<bc::Client> client;bc::BuildId build{};uint32_t game=ds::GameBuild;std::string nickname;
         std::function<ds::State(double)> pose;bool jump=false,animate=false;unsigned pulses=0;
         std::vector<std::pair<uint64_t,unsigned>> pulsesSent;std::map<uint64_t,std::set<unsigned>> pulsesGot;
         std::vector<Buffer> got;
         uint64_t clock(uint64_t now) const {return uint64_t(int64_t(now)+skew);}
-        bool sees(uint64_t other) const {return client?client->nearby().count(other)!=0:pairs->nearby().count(other)!=0;}
+        bool sees(uint64_t other) const {return client->nearby().count(other)!=0;}
         std::string nickOf(uint64_t other) const {auto it=client->nearby().find(other);return it==client->nearby().end()?"":it->second;}
         size_t entries(uint64_t source,uint8_t parts=0) const {
             size_t n=0;
@@ -70,11 +70,6 @@ struct Net {
         bc::ClientConfig c;c.id=p.id;c.token="group";c.nickname=p.nickname;c.build=p.build;c.game=p.game;
         auto* raw=&p;p.client=std::make_unique<bc::Client>(c,[this,raw](const uint8_t* d,size_t n){queue.push_back({raw->address,raw->server->address,Buffer(d,d+n)});});
         p.client->setState(bc::StateKind::Name,presence::nameBlob(p.nickname));}   // the name, as the mod posts it (mod/crowd.h)
-    Peer& addPairs(Server& s,uint64_t id,std::array<double,3> at){
-        auto p=std::make_unique<Peer>();auto* raw=p.get();p->id=id;p->server=&s;p->address={0x0b000000u+uint32_t(peers.size())+1,uint16_t(40000+peers.size())};
-        ds::relay::ClientConfig c;c.id=id;c.token="group";c.nickname="Pat";
-        p->pairs=std::make_unique<ds::relay::Client>(c,[this,raw](const uint8_t* d,size_t n){queue.push_back({raw->address,raw->server->address,Buffer(d,d+n)});});
-        p->pairs->setPosition(at);peerAt[p->address]=raw;peers.push_back(std::move(p));return *raw;}
     void deliver(Datagram d){
         if(auto s=serverAt.find(d.to);s!=serverAt.end()){
             if(serverAt.count(d.from)){if(drop&&drop(d)){++lost;return;}between.push_back(d);}
@@ -82,8 +77,7 @@ struct Net {
             return;}
         auto p=peerAt.find(d.to);if(p==peerAt.end())return;
         auto& peer=*p->second;if(peer.silent)return;peer.got.push_back(d.bytes);
-        if(peer.client){peer.client->receive(d.bytes.data(),d.bytes.size(),peer.clock(now));peer.client->takeEvents();}
-        else{uint64_t from=0;const uint8_t* payload=nullptr;size_t size=0;peer.pairs->receive(d.bytes.data(),d.bytes.size(),peer.clock(now),from,payload,size);peer.pairs->takeEvents();}}
+        peer.client->receive(d.bytes.data(),d.bytes.size(),peer.clock(now));peer.client->takeEvents();}
     void pump(){while(!queue.empty()){auto d=std::move(queue.front());queue.pop_front();deliver(std::move(d));}}
     void raw(const RelayAddress& from,Server& to,const Buffer& b){to.relay->receive(from,b.data(),b.size(),to.clock(now));pump();}
     void step(uint64_t ms=10){
@@ -91,7 +85,6 @@ struct Net {
         for(auto& p:peers){
             if(p->silent)continue;
             uint64_t t=p->clock(now);
-            if(!p->client){p->pairs->tick(t);continue;}
             auto s=p->pose(double(now)/1000.);p->client->setPosition(s.position,p->area);p->client->setLocal(s,true,false,t,p->jump);p->jump=false;
             if(p->animate){
                 ds::Animation a;a.held[0]=1;a.floats[0]=float(now%1000)/1000.f;unsigned k=p->pulses%256;a.rose[k/8]=uint8_t(1u<<(k%8));
@@ -275,18 +268,19 @@ static void loops(){
 }
 
 // Ids, state and builds: a player here takes his id back; a linked player's state never lands on a player here; his
-// build keeps him apart; a pairs player is not sent; state changes and a game that starts again cross the link, and a
+// build keeps him apart; a player of version 1 (the retired pairs mode) is nobody; state changes and a game that starts again cross the link, and a
 // lost SHARE is asked for again.
 static void identities(){
     Net net;auto& north=net.server("north",0);auto& south=net.server("south",-6000);net.link(north,south,"key-of-north-and-south");net.startAll();
     auto& bea=net.add(north,7,"Bea",{0,0,0});bea.pose=circle({0,0,0});
     auto& carl=net.add(south,9,"Carl",{10,0,0});auto& dup=net.add(south,7,"Dup",{-3000,0,0});auto& eli=net.add(south,10,"Eli",{-3000,0,5});
-    net.add(north,11,"Hal",{5,0,5},buildOf(2));net.addPairs(north,12,{0,0,8});
+    net.add(north,11,"Hal",{5,0,5},buildOf(2));
+    {ds::relay::Hello h;h.id=12;h.token="group";h.nickname="Pat";h.havePosition=true;h.position={0,0,8};net.raw({0x0c000001u,41000},north,ds::relay::encode(h));}
     net.run(3000);
     uint64_t there=south.relay->remoteId(0,7);CHECK(there&&carl.sees(there)&&carl.client->nearby().size()==1);
     // Hal's build is not Carl's: not near, though he is sent (the north does not know who is of which build there).
     uint64_t halThere=south.relay->remoteId(0,11);CHECK(halThere&&!carl.sees(halThere)&&!south.relay->areNear(9,halThere));
-    CHECK(!north.relay->exports(0,12)&&north.relay->exported(0)==2);
+    CHECK(!north.relay->known(12)&&north.relay->exported(0)==2);
     // Bea's gear: every change reaches Carl, and never Dup, who has her id in the south.
     for(uint8_t i=1;i<=5;++i){CHECK(bea.client->setState(bc::StateKind::Gear,{1,2,i}));net.run(200);
         auto* g=carl.client->state(there,bc::StateKind::Gear);CHECK(g&&*g==std::vector<uint8_t>({1,2,i}));}
