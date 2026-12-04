@@ -142,6 +142,13 @@ std::string shortName(const std::string& name){
         const unsigned char c=static_cast<unsigned char>(name[i]);i+=c<0x80?1:c<0xe0?2:c<0xf0?3:4;++chars;}
     return name;}
 
+bool cutsceneFact(bool gameStoppingEvent,bool pausedOnly){
+#ifndef MUTANT_STORYPANEL_CUTSCENE
+    return gameStoppingEvent&&!pausedOnly;
+#else
+    (void)pausedOnly;return gameStoppingEvent;
+#endif
+}
 bool stripShown(const Facts& f){
 #ifndef MUTANT_STORYPANEL_STRIP_HELD
     return f.inWorld&&!f.cutscene&&!f.loading&&!f.photoMode&&!f.dead&&!f.paused&&!f.held;

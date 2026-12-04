@@ -174,7 +174,7 @@ constexpr uint64_t CloneRva=0x36fb8b0,RemoveChildRva=0x3700750,PositionRva=0x370
 constexpr uint64_t ResName=0x20;
 constexpr uint64_t VtHudElement=0x3f317a0,VtHudImage=0x3f1bcf0,VtHudLayer=0x3f1bba8,VtHudShader=0x3f31808;   // HudTextVtable above
 // The hook: the info-log logic's pre-update slot (DSUIHUDLogicBase handler 0x303dad0 calls vtbl+0x48 every update).
-constexpr uint64_t InfoLogVtable=0x3e50228,PreUpdateSlot=0x48,PreUpdateOriginal=0x18e9b10,LogicResource=0x08,LogicCanvas=0x18,InfoLogTextElement=0xc0,InfoLogPlateElement=0xc8;
+constexpr uint64_t InfoLogVtable=0x3e50228,PreUpdateSlot=0x48,PreUpdateOriginal=0x18e9b10,LogicResource=0x08,LogicCanvas=0x18,InfoLogTextElement=0xc0;
 // The mod's text resource (HUDTextResource, 0x100) and the calls that make it an element on screen.
 constexpr uint64_t TextResVtable=0x3f1a740,TextResCtorRva=0x3638ca0,StringCopyRva=0x190adf0,FactoryRva=0x364f400,AddRootRva=0x36fc1b0,RemoveRootRva=0x3700820,ShowElementRva=0x37028c0;
 constexpr size_t TextResSize=0x100;
@@ -259,11 +259,9 @@ bool rootListed(const discovery::Sampler&,uint64_t H,int layer,uint64_t el);
 // parent, so makeText wraps its text in a layer of our own (a HUDLayerResource with the text as its one child): the layer
 // is the draw root, the text is placed inside it. textOf gives the text of a root made that way (the root itself when it has no child).
 uint64_t textOf(const discovery::Sampler&,uint64_t root);
-// The game draws a dark plate behind its text with a second text element in the plate's style (the info log's background
-// element). With a plate stock set (a HUDTextResource; 0: none) the next boxed text gets one: the layer holds [plate, text];
-// plateOf gives the plate of such a root (0: none). The plate's text is the text without its colour tags.
-void setPlateStock(uint64_t textResource);
-uint64_t plateOf(const discovery::Sampler&,uint64_t root);
+// The resource (a HUDTextResource) of the first HUDText in the canvas, hidden or not, whose style name is `style` ("dropshadow" is
+// the order tracker's); 0: none. Its typeface and style are what a text of ours borrows to look like that one.
+uint64_t textResourceWithStyle(const discovery::Sampler&,uint64_t base,uint64_t H,const std::string& style);
 void setBoxedText(bool on);   // lab: false makes the bare parentless text again, to compare
 
 // The writes that make a constructed HUDTextResource the probe's text box (after the constructor, before the factory):

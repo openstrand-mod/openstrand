@@ -101,7 +101,6 @@ int main(){
      for(auto& [e,on]:r.listed){CHECK(!on);}p.apply(7);CHECK(r.made==2);}                    // nothing wanted after clear: nothing made
     // More rows than the panel has are dropped.
     {Rig r;Panel p(Place{},2,r.backend());p.want({u("a"),u("b"),u("c")});p.apply(7);CHECK(r.made==2);}
-    CHECK(withoutColour(u"a <color name=yellow>b&lt;</color> <ds-ficon name=x>c")==u"a b&lt; <ds-ficon name=x>c");
     // Block mode, before positions are proven: ONE element, whole rows joined with <br>, as many as fit the drawn limit.
     {Rig r;Place p;p.x=10;p.y=20;p.blocks=4;p.linesPerBlock=3;Backend b=r.backend();Panel pn(p,12,b);
      std::vector<std::u16string> rows;for(int i=0;i<12;++i)rows.push_back(u("line ")+std::u16string(1,char16_t('A'+i))+std::u16string(30,u'x'));

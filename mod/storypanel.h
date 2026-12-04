@@ -29,6 +29,9 @@ struct Facts {
     bool paused=false;     // the pause menu is open (the panel still draws, over it; the strip is not shown)
 };
 // Which of the two is shown now.
+// The cutscene fact from the game's stopping-event test: that test is also true in the plain pause menu (photo_mode.h pausedOnly:
+// nothing else going on), which is no cutscene, so the group panel may be held over the pause menu.
+bool cutsceneFact(bool gameStoppingEvent,bool pausedOnly);
 bool stripShown(const Facts&);
 bool panelShown(const Facts&);
 

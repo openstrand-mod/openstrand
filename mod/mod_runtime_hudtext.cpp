@@ -38,21 +38,16 @@ mod::hudtext::Backend Runtime::storyBackend(){
         // The info log's text resource: its typeface and style are borrowed (the probe's way), and it must be one.
         uint64_t res=0,stock=0,vt=0;
         if(!sp->read(logic+up::LogicResource,&res,8)||!res||!sp->read(res+up::InfoLogTextElement,&stock,8)||!stock||!sp->read(stock,&vt,8)||vt!=sp->base+up::TextResVtable)return 0;
-        // The plate: the info log's background text element, if it is a HUDTextResource (else no plate).
-        uint64_t plate=0,pvt=0;
-        if(!sp->read(res+up::InfoLogPlateElement,&plate,8)||!plate||!sp->read(plate,&pvt,8)||pvt!=sp->base+up::TextResVtable)plate=0;
-        up::setPlateStock(plate);
-        if(!storyPlateNoted){storyPlateNoted=true;
-            // Which styles the text and its plate borrow (the String's characters, read as the game keeps them).
-            auto styleOf=[&](uint64_t rs){uint64_t p=0;char b[33]{};if(rs&&sp->read(rs+up::TrStyle,&p,8)&&p)sp->read(p,b,32);for(auto& c:b)if(c&&(c<0x20||c>0x7e))c='?';return std::string(b);};
-            note(("STORYPANEL plate "+std::string(plate?"found":"none")+" text_style=\""+styleOf(stock)+"\" plate_style=\""+styleOf(plate)+"\"\n").c_str());}
+        // The look of the order tracker's text (style "dropshadow"): borrowed from it when the canvas has one, else the info log's.
+        const uint64_t look=up::textResourceWithStyle(*sp,sp->base,H,"dropshadow");
+        if(!storyLookNoted){storyLookNoted=true;note(("STORYPANEL text look: "+std::string(look?"dropshadow (the tracker's)":"the info log's (no dropshadow text found)")+"\n").c_str());}
+        if(look){uint64_t lvt=0;if(sp->read(look,&lvt,8)&&lvt==sp->base+up::TextResVtable)stock=look;}
         const uint64_t el=n->makeText(H,stock,mod::hudtext::textWrites(it));if(!el)return 0;
         n->addRoot(H,it.layer,el);
         // A draw root's fade is constructed 0 and only a visibility change sets it: hide, then show (uiprobe.h).
         n->showElement(el,false,0.f);n->showElement(el,true,0.f);return el;};
     b.setText=[n,sp](uint64_t el,const std::u16string& t){
-        n->setText(mod::uiprobe::textOf(*sp,el),t);
-        if(const uint64_t plate=mod::uiprobe::plateOf(*sp,el))n->setText(plate,mod::hudtext::withoutColour(t));};
+        n->setText(mod::uiprobe::textOf(*sp,el),t);};
     b.show=[n](uint64_t el,bool on){n->showElement(el,on,0.f);};
     b.alive=[this,sp](uint64_t el,int layer){return mod::uiprobe::rootListed(*sp,storyCanvas.load(),layer,el);};
     b.placed=[sp](uint64_t el){
@@ -96,7 +91,7 @@ void Runtime::tickStoryPanel(uint64_t now){
     // The facts, every tick (a cutscene or a load hides at once); the rows at most 5 times a second unless a fact changed.
     mod::storypanel::Facts f;
     f.inWorld=cache.available&&!cache.gated;
-    f.cutscene=gameEvent?gameEvent():inEvent;
+    f.cutscene=mod::storypanel::cutsceneFact(gameEvent?gameEvent():inEvent,pauseOnlyNow);
     f.loading=!f.inWorld;
     f.paused=pauseOnlyNow;f.photoMode=photoModeNow&&!pauseOnlyNow;
     f.dead=vitalsSeen.dead||vitalsSeen.caught;

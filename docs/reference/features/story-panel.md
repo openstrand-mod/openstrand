@@ -55,12 +55,13 @@ before the game cut the text). Until the first block is seen placed (its layout 
 one block: as many whole rows as fit, the rest left out. Once it is placed, the panel uses up to eight blocks of three rows,
 block b at y + b*3*LineHeight. The strip is one block.
 
-**Size, spacing and plate.** The text is 14 (the game's HUD text is 11 to 16; the first live run at 26 was about twice the
+**Size, spacing and look.** The text is 14 (the game's HUD text is 11 to 16; the first live run at 26 was about twice the
 order tracker's), the line height 24 canvas pixels (lines joined with `<br>` are about 1.7 times the size, measured live), both constants at the top of
-`mod_runtime_hudtext.cpp`. Behind the text the layer holds a second text element in the style of the info log's background
-text (the game's own dark plate), given the same text without its colour tags; without such a resource there is no plate. The first live run with the plate showed no dark plate; the log line `STORYPANEL plate found text_style=".." plate_style=".."` names the two styles, to find the style that draws it.
+`mod_runtime_hudtext.cpp`. The text borrows the typeface and style of the order tracker's text (style `dropshadow`, found in the canvas; the info log's text is
+`normal`, and its background element has the same style, so it is no plate); the log says which look it got
+(`STORYPANEL text look`). There is no plate element.
 
-**Over the pause menu.** The panel is on the HUD's second draw layer and is not hidden by the pause facts, but the first live run showed nothing with the pause menu open. The log notes `STORYPANEL facts held= paused= in_world= cutscene= loading= taps=` whenever the key or the pause changes, and `mod_status story_panel.facts` has them: `held=0` means the key is not read there, `in_world=0` or `cutscene=1` that the mod treats the pause menu as a gate, and `taps` not growing that the HUD update does not run. Until that is settled the panel is documented as shown in play only.
+**Over the pause menu.** The panel is on the HUD's second draw layer (drawn after the menus) and the HUD update runs in the pause menu. The game's stopping-event test is true there too, which the mod's cutscene fact took for a cutscene; `storypanel::cutsceneFact` now excludes a plain pause (`photomode::pausedOnly`: no cutscene, loading, knot space, private room or death), so the held panel shows over the pause menu and the strip is hidden. A log line `STORYPANEL facts ...` is written when the key or the pause changes.
 
 The game thread decides the rows (`mod_runtime_hudtext.cpp`, at most five times a second, at once when a fact changes) and
 hands them over; the elements are only touched inside the HUD update, through the probe's hook on the info log's pre-update

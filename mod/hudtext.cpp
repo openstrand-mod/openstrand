@@ -35,12 +35,6 @@ std::vector<uiprobe::Write> textWrites(const Item& it){
 #endif
     return w;}
 
-std::u16string withoutColour(const std::u16string& t){
-    std::u16string out;
-    for(size_t i=0;i<t.size();){
-        if(t.compare(i,7,u"<color ")==0||t.compare(i,8,u"</color>")==0){const size_t e=t.find(u'>',i);if(e!=std::u16string::npos){i=e+1;continue;}}
-        out+=t[i++];}
-    return out;}
 std::u16string escape(const std::u16string& in){
     std::u16string out;out.reserve(in.size());
     for(size_t i=0;i<in.size();++i){
