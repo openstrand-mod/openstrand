@@ -67,6 +67,12 @@ void Runtime::storyTap(uint64_t logic){
 #ifndef MOD_FAKE_NETWORK
     uint64_t H=0;if(!sampler||!sampler->read(logic+mod::uiprobe::LogicCanvas,&H,8)||!H)return;
     storyLogic.store(logic);storyCanvas.store(H);++storyTaps;
+    // The pause menu is seen here, in the HUD update (the mod's tick does not run while it is open): when it opens or closes the panel
+    // is added to the draw list again, lower while paused, inside this very update.
+    {const bool paused=mod::photomode::pausedOnly(mod::ui::read(*sampler,sampler->base,true));
+     if(paused!=storyTapPaused.exchange(paused)&&storyBoard){
+         storyBoard->replace(paused?BoardPausedY:BoardY);
+         note(("STORYPANEL pause seen in the HUD update: paused="+std::to_string(paused)+" taps="+std::to_string(storyTaps.load())+"\n").c_str());}}
     if(storyStrip)storyStrip->apply(H);
     if(storyBoard)storyBoard->apply(H);
 #else
@@ -110,8 +116,6 @@ void Runtime::tickStoryPanel(uint64_t now){
         storyStrip->apply(1);storyBoard->apply(1);
 #endif
         return;}
-    // The pause menu draws over what was added to the draw list before it opened, and covers the top-left: the panel is added again, lower.
-    if(f.paused!=storyFacts.paused)storyBoard->replace(f.paused?BoardPausedY:BoardY);
     if(f.held!=storyFacts.held||f.paused!=storyFacts.paused)
         note(("STORYPANEL facts held="+std::to_string(f.held)+" paused="+std::to_string(f.paused)+" in_world="+std::to_string(f.inWorld)+" cutscene="+std::to_string(f.cutscene)
               +" loading="+std::to_string(f.loading)+" taps="+std::to_string(storyTaps.load())+"\n").c_str());
