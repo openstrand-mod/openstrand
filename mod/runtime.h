@@ -1703,7 +1703,7 @@ struct Runtime final:ds::Transport {
     // and the server share them, the records' game axes are swapped on the way in and out); its requests go to `…/coop/cases`
     // through the courier, its actions are done with the game's cargo calls (or the fake world's).
     std::unique_ptr<mod::caseledger::Core> caseCore;std::unique_ptr<mod::caseledger::Courier> caseCourier;
-    uint64_t caseReadAt=0,caseFullAt=0;unsigned caseLimit=mod::cargo::FirstRecords;bool caseUnavailableNoted=false,caseFeedNoted=false;
+    uint64_t caseLoads=0;bool caseLoadingNow=false;uint64_t caseReadAt=0,caseFullAt=0;unsigned caseLimit=mod::cargo::FirstRecords;bool caseUnavailableNoted=false,caseFeedNoted=false;
     std::string caseAccount;   // this porter's account on the server, learned from an answer (a make's owner, a hello's kept case)
     struct CaseSent {mod::caseledger::Op op=mod::caseledger::Op::Take;std::string id;size_t count=0;};   // a life batch: its first id and how many
     std::map<uint64_t,CaseSent> caseSent;                              // request tag -> what it was, for the log

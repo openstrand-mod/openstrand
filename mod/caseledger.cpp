@@ -680,7 +680,13 @@ Output Core::tick(const Tick& in){
         // 2026-12-03), so only the new porter entity tells it was a load.
         if(in.world&&world_&&in.world!=world_)load=true;
 #endif
+#ifndef MUTANT_CASELEDGER_LOAD_SCREEN_MISSED
+        // Loading the same save twice in a row (a reload after a death) gives the same handles and the same porter entity:
+        // only the game's own loading screen tells (live 2026-12-05).
+        if(in.loads!=loads_)load=true;
+#endif
     }
+    loads_=in.loads;
     if(in.world)world_=in.world;
     if(load){
         out_.log.push_back("a load was detected ("+std::to_string(rs.size())+" records, another world or most with new handles): mappings dropped, hello follows");
