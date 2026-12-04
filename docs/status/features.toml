@@ -1251,7 +1251,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#down-caught-calls-shouts-and-vitals-of-the"
 next = "live-test"
 task = "Run the signals in the real game: the info-log lines for down, caught, free and calls, blood and stamina on the name tag, the shout from the caller's body and the HUD marker on a downed player are unrun."
-test = "Setup: both players choose the play style **Everything new (for testers)** and join one group server. Do: within 80 m of B, A is knocked down, then caught by BTs, gets free, and calls out. Expect: B's info log names A for each (down, back on his feet, caught, got free, calling out), A's blood and stamina show after his name, the call is heard from A's body, and a HUD marker sits on A while he is down or caught."
+test = "Setup: both players keep the default settings (play style **Story with friends**) and join one group server. Do: within 80 m of B, A is knocked down, then caught by BTs, gets free, and calls out. Expect: B's info log names A for each (down, back on his feet, caught, got free, calling out), A's blood and stamina show after his name, the call is heard from A's body, and a HUD marker sits on A while he is down or caught."
 needs = "two-pcs"
 
 [[feature]]
@@ -1318,7 +1318,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#blood-for-a-downed-or-caught-player"
 next = "live-test"
 task = "Give blood to a downed or caught player in the real game; whether blood given to a porter who is down changes anything for him is unknown."
-test = "Setup: both players choose the play style **Everything new (for testers)** and join one group server. Do: B is down or caught by BTs; A, with at least half his blood, stands within 3 m and presses **N**. Expect: B's blood rises by a quarter of A's maximum and A's falls by the same; both info logs name the other; a second **N** within 10 s gives nothing."
+test = "Setup: both players keep the default settings (play style **Story with friends**) and join one group server. Do: B is down or caught by BTs; A, with at least half his blood, stands within 3 m and presses **N**. Expect: B's blood rises by a quarter of A's maximum and A's falls by the same; both info logs name the other; a second **N** within 10 s gives nothing."
 needs = "two-pcs"
 
 [[feature]]
@@ -1530,7 +1530,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#signs-at-once"
 next = "live-test"
 task = "Check that another player's sign is drawn with its comment and likes, can be liked, is kept after a save, and that a sign made from the game's menu is uploaded (all unknown)."
-test = "Setup: both players choose the play style **Everything new (for testers)**, then join one group server. Do: player A puts up a sign with a comment; player B goes there and likes it. Expect: the sign stands in B's game with A's comment; A gets the like."
+test = "Setup: both players keep the default settings (play style **Story with friends**), then join one group server. Do: player A puts up a sign with a comment; player B goes there and likes it. Expect: the sign stands in B's game with A's comment; A gets the like."
 needs = "two-pcs"
 
 [[feature]]
@@ -1543,7 +1543,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#lost-cargo-through-the-server"
 next = "live-test"
 task = "Check whether the game sends lost cargo to the server, makes another player's lost cargo from it, and tells the owner when it is delivered (not run with a game)."
-test = "Setup: both players choose the play style **Everything new (for testers)** and join one group server. Do: player A leaves cargo behind in the world (which actions make the game report it as lost is unknown: try leaving cargo and moving far away, and dying); player B looks for it nearby and delivers it. Expect: A's info log says who delivered his lost cargo and that he got 10 likes."
+test = "Setup: both players keep the default settings (play style **Story with friends**) and join one group server. Do: player A leaves cargo behind in the world (which actions make the game report it as lost is unknown: try leaving cargo and moving far away, and dying); player B looks for it nearby and delivers it. Expect: A's info log says who delivered his lost cargo and that he got 10 likes."
 needs = "two-pcs"
 
 [[feature]]
@@ -1597,7 +1597,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#materials-and-repairs-on-shared-structures"
 next = "live-test"
 task = "Put materials and repairs into another player's structure through its menu in two real games and check the other game counts them once (not run live)."
-test = "Setup: both players choose the play style **Everything new (for testers)** and join one group server. Do: player A builds a structure; player B puts materials short of a level into it, then repairs it. Expect: A's copy shows the same material totals and durability, counted once, and A's info log says B supplied it."
+test = "Setup: both players keep the default settings (play style **Story with friends**) and join one group server. Do: player A builds a structure; player B puts materials short of a level into it, then repairs it. Expect: A's copy shows the same material totals and durability, counted once, and A's info log says B supplied it."
 needs = "two-pcs"
 
 [[feature]]
@@ -1841,7 +1841,7 @@ verified = "partly 2026-12-01"
 record = "docs/VERIFICATION.md#shared-story-cases"
 next = "live-test"
 task = "Play split orders after No. 5 and orders with several destinations over a real network, with a late joiner, a holder who disconnects and an older save loaded. Orders 1 and 5 passed with two and three games (2026-12-01), before the ledger carried the story cases; the ledger path has not run a story order live."
-test = "Setup: players on one group server, the launcher's group play with Split story cargo on (the default), each with the same main or sub order under way. Do: carry different cases, put one down, hand in a partial load, disconnect a holder, then finish at each terminal. Expect: each case is in one porter's hands at a time and whoever takes it has it; a delivered unit stays delivered for everyone; each player finishes with the game's story."
+test = "Setup: players on one group server, the launcher's group play (story cargo is always split), each with the same main or sub order under way. Do: carry different cases, put one down, hand in a partial load, disconnect a holder, then finish at each terminal. Expect: each case is in one porter's hands at a time and whoever takes it has it; a delivered unit stays delivered for everyone; each player finishes with the game's story."
 needs = "two-pcs"
 
 [[feature]]
@@ -1857,7 +1857,7 @@ verified = "partly 2026-12-01"
 record = "docs/VERIFICATION.md#shared-story-cases"
 next = "live-test"
 task = "Verify the early finish with the ledger: the units others delivered are read from the ledger. Passed with the earlier transport (2026-12-01); the ledger path has not run live. Also with a controller, in other menus and on orders other than No. 1."
-test = "Setup: three players on one group server with Split story cargo and **Finishing early** set to ask, the same story order of six cases under way. Do: one player hands in two cases at the destination; the others hold F10; the player confirms again. Then the same with one player who does not answer, and with all. Expect: the first confirm returns to the terminal's menu with nothing handed in, the others are asked, the second confirm finishes the order; without every answer, and under all, it does not, and a partial delivery still works."
+test = "Setup: three players on one group server with **Finishing early** set to ask, the same story order of six cases under way. Do: one player hands in two cases at the destination; the others hold F10; the player confirms again. Then the same with one player who does not answer, and with all. Expect: the first confirm returns to the terminal's menu with nothing handed in, the others are asked, the second confirm finishes the order; without every answer, and under all, it does not, and a partial delivery still works."
 needs = "two-pcs"
 
 [[feature]]
@@ -2005,7 +2005,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#many-players-using-the-group-features-at-once"
 next = "live-test"
 task = "Play with three or more real games on one server using hand-overs, signs, pings and lockers at once (more than two real games have never run on one server)."
-test = "Setup: three or more players join one group server, with the play style **Everything new (for testers)**. Do: for 15 minutes, hand cargo over, put up and like signs, ping and use a shared locker, near each other. Expect: no item ends up with two owners, no one is disconnected; press **F2** at any problem."
+test = "Setup: three or more players join one group server, with the default settings (play style **Story with friends**). Do: for 15 minutes, hand cargo over, put up and like signs, ping and use a shared locker, near each other. Expect: no item ends up with two owners, no one is disconnected; press **F2** at any problem."
 needs = "two-pcs"
 
 [[feature]]
@@ -2409,7 +2409,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#finding-the-group-play-features"
 next = "live-test"
 task = "Hold F1 in group play with and without the new group-play features and check that the H and N lines appear only when those keys are on (not run live)."
-test = "Setup: the play style **Everything new (for testers)**; join a group server (**Play**, **Join a friend**, **Join group**). Do: hold **F1** in the game. Expect: the page explains **H** (hand over held cargo) and **N** (give blood)."
+test = "Setup: the default settings (play style **Story with friends**); join a group server (**Play**, **Join a friend**, **Join group**). Do: hold **F1** in the game. Expect: the page explains **H** (hand over held cargo) and **N** (give blood)."
 needs = "game"
 
 [[feature]]

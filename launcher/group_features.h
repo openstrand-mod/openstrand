@@ -10,23 +10,21 @@ struct Session;
 std::string groupFeaturesConfig(const Session&);
 
 // The player's choices on the Group settings page (docs/reference/launcher-options.md). They apply to group play only;
-// each is off, or at the mod's own default, until the player changes it. A choice that needs a part of group play the
+// each is on, or at the mod's own default, until the player changes it; only the modes in development and the unfinished are off. A choice that needs a part of group play the
 // session does not have (other players drawn, the server's notice token) is left out of the config, never refused.
 struct GroupChoices {
-    bool storyCases=true;                     // share_story_cases: the case ledger for story orders under way. On unless the player turned it off: only an explicit 0 is written as false (the mod defaults to on)
     std::string storyFinish="each";             // story_finish: each | together | host
     std::string storyEarly="allow";           // story_early_finish: allow | ask | all
     std::string cutsceneSkip="each";          // cutscene_skip: each | majority | all | host
     unsigned cutsceneVote=60;                 // cutscene_vote_seconds, 10..120
-    bool spectate=false,storyBosses=false,hostFights=false,joinFights=false,enemyPositions=false;
+    bool spectate=true,storyBosses=true,hostFights=false,joinFights=false,enemyPositions=false;
     bool enemyAuthority=true;                 // group_enemy_authority: on unless the player turned it off
     unsigned bodyDetail=30,bodyHide=0;        // body_detail_metres, body_hide_metres (0: never); the mod's defaults
-    // The group-play features with a box of their own (extras() below lists each with its launcher.ini key and its default). They
-    // were once behind one umbrella key (new_group_features); groupChoicesFromIni carries an umbrella that was on over.
-    bool groupMarkers=false,riderPose=false,vehiclePush=false,gestures=false,groupLoad=true,
-         parkedVehicles=false,groupVoidouts=false,groupReplays=false,groupBossReplays=false,groupFootpaths=false,groupWear=false,
-         groupZiplines=false,groupBoard=false,groupPullFree=false,groupScan=false,groupRoster=false,groupCarry=false,fightHandoff=false,
-         groupSignals=false,groupShout=false,groupRescue=false,lostCargoNotices=false,groupMaterials=true,groupSigns=true;
+    // The group-play features with a box of their own (extras() below lists each with its launcher.ini key and its default).
+    bool groupMarkers=true,riderPose=true,vehiclePush=true,gestures=true,groupLoad=true,
+         parkedVehicles=true,groupVoidouts=true,groupReplays=false,groupBossReplays=false,groupFootpaths=true,groupWear=true,
+         groupZiplines=true,groupBoard=true,groupPullFree=true,groupScan=false,groupRoster=true,groupCarry=true,fightHandoff=false,
+         groupSignals=true,groupShout=true,groupRescue=true,lostCargoNotices=true,groupMaterials=true,groupSigns=true;
     // Key choices (virtual-key codes): route_record_key (K by default, never off here: the group's race start needs it),
     // job_board_key and hostile_key (0: off, the mod's default), handover_key (H by default, never off: the mod needs a key)
     // and strandbox_key (F6 by default; 0: Strandbox only from the F7 menu).
@@ -62,9 +60,8 @@ SessionKeys resolveKeys(const GroupChoices&,bool handoverOn,bool testMode);
 // key, and a key the mod or the game already uses (both would react). Judged as if cargo hand-over were on.
 std::string keyNote(const GroupChoices&);
 inline constexpr unsigned BodyMetresMax=10000,CutsceneVoteMin=10,CutsceneVoteMax=120,CutsceneWindowMin=10,CutsceneWindowMax=600;
-// launcher.ini [launcher]: a value that is missing or not valid is the default. The old umbrella key new_group_features is read
-// once: when it was 1, the signals, shouts, rescue and lost-cargo notices (and materials and signs) start ticked unless their own key
-// is there. It is never written again.
+// launcher.ini [launcher]: a value that is missing or not valid is the default. The old umbrella key new_group_features is ignored
+// (the features it held are on by default) and never written again.
 GroupChoices groupChoicesFromIni(const std::string& ini);
 std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupChoices&);
 // The config keys of the choices for a group session ("" outside group play).

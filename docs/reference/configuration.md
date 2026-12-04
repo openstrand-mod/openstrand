@@ -638,7 +638,7 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 
 | `launcher.ini` key | Mod key | Written when |
 |---|---|---|
-| `share_story_cases` (0) | `share_story_cases`, with `story_finish` and `story_early_finish` | with the notice token: `true` and both choices with their values when on, `false` alone when off (the mod's default is on). The launcher does not write `story_take_cases`, `story_last_case` or `story_delivered_cargo`; the mod accepts and ignores them |
+| `share_story_cases` (0) | `share_story_cases`, with `story_finish` and `story_early_finish` | with the notice token: `true` and both choices with their values, always (Split story cargo has no switch in the launcher; the mod's key stays for a hand-written config). The launcher does not write `story_take_cases`, `story_last_case` or `story_delivered_cargo`; the mod accepts and ignores them |
 | `story_early_finish` (`allow`) | `story_early_finish` | `allow`, `ask` or `all` |
 | `cutscene_skip` (`each`) | `cutscene_skip` | `majority`, `all` or `host`, with the notice token |
 | `cutscene_vote_seconds` (60) | `cutscene_vote_seconds` | 10 to 120 and not 60, with the notice token |

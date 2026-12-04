@@ -269,27 +269,26 @@ choose the same style.
 
 | Style | For | What it means | Keep in mind |
 |---|---|---|---|
-| **Story with friends** (recommended) | 2 to 4 friends at about the same place in the story | Friends with the same story order share its cases through the server: each case is in one porter's hands at a time, whoever takes it has it, and the others' copies go. Each of you finishes your own order. You can hand cargo to a friend next to you (**H**) and load it onto their vehicle. Finishing early needs agreement (hold **F10**). More than half vote to skip a cutscene. Players near each other meet the same MULEs | A case a friend carries stays theirs: finish early only with their agreement, or wait; if they leave, their cases go back to the ground where they were after about ten minutes (the server owner can change this). |
+| **Story with friends** (recommended) | 2 to 4 friends at about the same place in the story, every new co-op feature on | Friends with the same story order share its cases through the server: each case is in one porter's hands at a time, whoever takes it has it, and the others' copies go. Each of you finishes your own order. You can hand cargo to a friend next to you (**H**) and load it onto their vehicle. Finishing early needs agreement (hold **F10**). More than half vote to skip a cutscene. Players near each other meet the same MULEs | A case a friend carries stays theirs: finish early only with their agreement, or wait; if they leave, their cases go back to the ground where they were after about ten minutes (the server owner can change this). |
 | **Stay together** | A group that always plays at the same time | Missing cases appear when everyone with the order is at the destination, an order needs every case, and everyone votes to skip. Hand-over and loading as in Story with friends | One player who is away or idle holds up the others |
-| **Own pace** | Friends who want company, not shared deliveries | You see each other and each other's structures, deliver alone, and nobody waits | Your stories drift apart |
-| **Everything new (for testers)** | Testers | Story with friends, plus the story co-op options that still need testing (signals, shouts, blood rescue, lost-cargo notices, story bosses, gestures, quick chat and more). Options in development and unfinished ones stay off | More keys and more that can go wrong: back up your saves first |
+| **Own pace** | Friends who each play their own story side by side | You see each other and each other's structures, and nobody waits; a shared order still shares its cases. The new co-op features are off (switch on any you want under **Show every setting**) | Your stories drift apart |
 
-A new launcher starts on **Story with friends**. A launcher you used before keeps your choices; if they are not one of the
+Every new co-op feature (the ones labelled New) is on by default, and so is **Story with friends**. The first time this
+version starts, a launcher you used before turns on the new features its settings file had off, and says which in a message
+(not on **Own pace**, which stays as it is); after that your choices are kept. If they are not one of the
 styles, the page lists what differs from the recommended style, and **Use the recommended settings** takes it. Choosing a style
 over your own mix asks first. The owner of a server can set the story and cutscene rules for everyone there.
 
 **Show every setting** opens the settings one by one. Values are marked "(recommended)", and the line under each setting says
 what your present choice means, and for a box that is off also what turning it on would do. A choice marked "everyone" works
-between players who both turn it on. Settings that cannot act are hidden (the story choices while **Split story cargo** is off,
-the vote times while everyone skips alone), and one that cannot work in a session is left out of it without an error. The
+between players who both turn it on. Settings that cannot act are hidden (the vote times while everyone skips alone), and one that cannot work in a session is left out of it without an error. The
 tag of each option is described under Settings above. A key that the game or OpenStrand
 already uses is named under the key lists.
 
 | Choice | What it does | Who | Label |
 |---|---|---|---|
-| **Split story cargo** | Friends with the same story order share its cases through the server. Each case is in one porter's hands at a time: whoever takes it has it, and the others' copies go. The choices below need this on. The host may have set this. | everyone | New — please test |
-| **Finish story orders** | Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (this part is not ready yet). Needs Split story cargo. The host may have set this. | everyone | New — please test |
-| **Finishing early** | Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. Needs Split story cargo. The host may have set this. | everyone | New — please test |
+| **Finish story orders** | Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (this part is not ready yet). The host may have set this. | everyone | New — please test |
+| **Finishing early** | Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. The host may have set this. | everyone | New — please test |
 | **Skipping cutscenes** | Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this. | everyone | New — please test |
 | **Waiting for votes** | How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone. Does nothing while everyone skips alone. | everyone | New — please test |
 | **Players in a cutscene together** | How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together. Does nothing while everyone skips alone. | everyone | New — please test |

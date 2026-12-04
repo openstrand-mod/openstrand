@@ -12,6 +12,15 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### Changed
 
+- **Every new co-op feature is on by default:** the features labelled **New — please test** (story bosses together,
+  carrying and freeing a player, signals, shouts, rescue, loading cargo, ziplines, craters, vehicles, map pins, gestures,
+  quick chat, the player list and the rest) are on in group play unless you turn one off; where a server's rule forbids
+  one, the server decides. **Story with friends** is exactly that, **Everything new (for testers)** is gone, and **Own
+  pace** is the lighter style without the new features. The first start of this version turns on the new features an
+  older `launcher.ini` had off (once, recorded as `defaults_version`) and tells you which; after that your choices are
+  kept, except for a player on **Own pace**, which stays a way to play with the lighter set. **Split story cargo** has no
+  switch any more: with the case ledger the cases are shared in every style (`share_story_cases` stays a mod key for a
+  hand-written config). Story bosses together also turns on the human bosses (Higgs and Cliff). Modes in development stay off.
 - **The status page and the task list are grouped by how far a feature is:** **New — please test** (story co-op, this
   release's testing focus, most important first), **Working**, **In development — not ready for testing** (Strandbox, jobs,
   challenges and routes, hostile mode, convoys, boss replays, public servers, voice) and **Legacy (kept, not developed)**

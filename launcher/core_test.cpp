@@ -1,5 +1,6 @@
 #include "core.h"
 #include "group_features.h"
+#include "advice.h"
 #include "strand.h"
 #include "owner.h"
 #include "../world/collection.h"
@@ -180,7 +181,6 @@ int main(int argc,char** argv) {
         check(hc.group&&hc.peer.empty()&&hc.role=="none"&&hc.server=="127.0.0.1"&&hc.slot==3,"a group player has no partner");
         {auto few=h;few.othersDrawn=4;auto many=h;many.othersDrawn=40;check(mod::parseConfig(launcher::config(few)).others==4&&mod::parseConfig(launcher::config(many)).others==32,"the player's choice of bodies, at most 32");}
         check(hc.others==launcher::GroupOthers&&hc.relay=="127.0.0.1:49103"&&hc.relayKey=="w305419896"&&hc.playerId==h.playerId&&hc.partnerTag&&hc.session==h.secret&&hc.gameThread&&hc.puppetProbe&&hc.required,"group host config");
-        check(hc.relayMode=="broadcast","group play uses the relay's broadcast mode");
         check(hc.othersGear&&hc.othersCarry==launcher::GroupCarried,"a group game shows what other players wear and carry");
         check(hc.helpPage&&hc.serverInfo,"a group game has the hold-F1 page and the server page");
         // Other players' structures built when they arrive: the player's setting, on unless he turned it off.
@@ -226,7 +226,7 @@ int main(int argc,char** argv) {
         auto j=launcher::groupJoin(r.invite,1,me);auto jc=mod::parseConfig(launcher::config(j));
         check(jc.group&&jc.server=="100.70.1.2"&&jc.relay=="100.70.1.2:49103"&&jc.relayKey==hc.relayKey&&jc.session==hc.session&&jc.playerId==77&&jc.slot==3&&jc.nickname=="Fragile"&&jc.others==launcher::GroupOthers,"a joiner's config names the server from the invite");
         check(jc.onlineServer=="http://100.70.1.2:49103/w305419896/auth/ds","a joiner on another PC signs in as its own account");
-        check(jc.buildReceived&&jc.relayMode=="broadcast","a joiner builds other players' structures too");
+        check(jc.buildReceived,"a joiner builds other players' structures too");
         {auto off=me;off.buildReceived=false;check(!mod::parseConfig(launcher::config(launcher::groupJoin(r.invite,1,off))).buildReceived,"a joiner's own setting");}
         check(launcher::networkPeers(j)=="100.70.1.2","a joiner's proxy lists the server and nothing else");
         check(launcher::worldArguments(j,"D").empty(),"only the host runs the group's server");
@@ -318,8 +318,8 @@ int main(int argc,char** argv) {
         {   // the host's play style: a joiner's game follows it, the host's own game never does, and nothing is said about it twice
             st::Policy style;style.settings.push_back({"play_style","together+group_bosses=1","players","Play style: the host's."});
             launcher::Session guest;guest.group=launcher::Group::Join;guest.quickChat=true;st::usePolicy(guest,style);
-            check(guest.choices.storyCases&&guest.choices.storyFinish=="together"&&guest.choices.storyEarly=="all"&&guest.choices.storyBosses&&guest.quickChat,"a joiner plays the host's style and keeps quick chat");
-            launcher::Session host;host.group=launcher::Group::Host;st::usePolicy(host,style);
+            check(guest.choices.storyFinish=="together"&&guest.choices.storyEarly=="all"&&guest.choices.storyBosses&&guest.quickChat,"a joiner plays the host's style and keeps quick chat");
+            launcher::Session host;host.group=launcher::Group::Host;host.choices.storyBosses=false;st::usePolicy(host,style);
             check(host.choices.storyFinish=="each"&&host.choices.storyEarly=="allow"&&!host.choices.storyBosses,"the host's own game uses the host's choices");
             st::Policy none;none.settings.push_back({"play_style","players","players","Play style: each player's own."});launcher::Session own;own.group=launcher::Group::Join;own.choices.storyBosses=true;st::usePolicy(own,none);
             check(own.choices.storyBosses&&own.choices.storyEarly=="allow","each player's own: nothing changes");}
@@ -696,17 +696,17 @@ int main(int argc,char** argv) {
             {"group_rescue",&mod::Config::groupRescue,false,true,&GroupChoices_::groupRescue},
             {"group_signals",&mod::Config::groupSignals,false,true,&GroupChoices_::groupSignals},
             {"group_shout",&mod::Config::groupShout,false,true,&GroupChoices_::groupShout}};
-        check(!launcher::GroupChoices{}.groupSignals&&!launcher::GroupChoices{}.groupShout&&!launcher::GroupChoices{}.groupRescue&&!launcher::GroupChoices{}.lostCargoNotices&&launcher::GroupChoices{}.groupMaterials&&launcher::GroupChoices{}.groupSigns&&launcher::GroupChoices{}.groupLoad,"materials, signs and loading are on by default; signals, shouts, rescue and lost-cargo notices are off");
+        check(launcher::GroupChoices{}.groupSignals&&launcher::GroupChoices{}.groupShout&&launcher::GroupChoices{}.groupRescue&&launcher::GroupChoices{}.lostCargoNotices&&launcher::GroupChoices{}.groupMaterials&&launcher::GroupChoices{}.groupSigns&&launcher::GroupChoices{}.groupLoad,"materials, signs, loading, signals, shouts, rescue and lost-cargo notices are on by default");
         for(auto group:{launcher::Group::Host,launcher::Group::Join})
         for(bool all:{false,true})for(bool token:{false,true})for(bool keyed:{false,true})
         for(unsigned bodies:{1u,15u,32u,40u}){
             launcher::Session one;one.group=group;one.server="100.70.1.2";one.playerId=77;
             one.noticeToken=token?"Ab12cd34":"";one.othersDrawn=bodies;
-            if(all)for(const auto& feature:features)one.choices.*(feature.choice)=true;
+            for(const auto& feature:features)one.choices.*(feature.choice)=all;
             if(keyed){one.signInTicket="abc123";one.relayToken="tok9";}
             auto text=launcher::config(one);auto parsed=mod::parseConfig(text);
             for(const auto& feature:features){
-                const bool expected=(all||std::string(feature.key)=="group_materials"||std::string(feature.key)=="group_signs")&&(!feature.token||token);
+                const bool expected=all&&(!feature.token||token);
                 check(parsed.*(feature.field)==expected,feature.key);
                 check((text.find(std::string("\"")+feature.key+"\":")!=std::string::npos)==expected,feature.key);
             }
@@ -715,7 +715,7 @@ int main(int argc,char** argv) {
             const bool handover=token;
             check((text.find("\"handover_key\":72")!=std::string::npos)==handover,"handover_key explicitly written only with handover");
             if(handover)check(parsed.handoverKey==0x48&&parsed.handoverKey!=parsed.passengerKey
-                              &&parsed.handoverKey!=parsed.storyKey&&parsed.handoverKey!=parsed.routeRecordKey,"handover_key is H and distinct from other keys");
+                              &&parsed.handoverKey!=parsed.routeRecordKey,"handover_key is H and distinct from other keys");
             check(parsed.strandToken==(token?"Ab12cd34":""),"the group features reuse the available notice token");
         }
         for(bool solo:{false,true})for(bool world:{false,true}){
@@ -731,20 +731,18 @@ int main(int argc,char** argv) {
     }
     {   // The Group settings page (group_features.h): defaults change nothing, each choice reaches the mod's real parser, a
         // choice that needs the notice token is left out without it, and the ini keeps what the player chose.
-        launcher::GroupChoices none;none.storyCases=none.groupLoad=none.groupMaterials=none.groupSigns=false;   // every choice off
-        check(launcher::GroupChoices{}.storyCases,"split story cargo is on until the player turns it off");
-        check(none.storyFinish=="each"&&!none.storyCases&&!none.spectate&&!none.storyBosses&&!none.hostFights&&!none.joinFights&&!none.enemyPositions&&none.enemyAuthority
+        launcher::GroupChoices none;none.spectate=none.storyBosses=false;for(auto& e:launcher::extras())none.*e.field=false;   // every choice off
+        check(none.storyFinish=="each"&&!none.spectate&&!none.storyBosses&&!none.hostFights&&!none.joinFights&&!none.enemyPositions&&none.enemyAuthority
               &&none.bodyDetail==30&&none.bodyHide==0&&none.cutsceneSkip=="each"&&none.cutsceneVote==60&&true,"the Group settings start off, at the mod's defaults");
         auto base=[&](launcher::Group group,bool token){launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";return s;};
         for(auto group:{launcher::Group::Host,launcher::Group::Join})for(bool token:{false,true}){
             auto s=base(group,token);s.choices=none;auto before=launcher::config(s);
-            {auto d=base(group,token);   // the player who changed nothing: the ledger stays on, nothing is written as false
-             check(launcher::groupChoicesConfig(d).find("\"share_story_cases\":false")==std::string::npos&&mod::parseConfig(launcher::config(d)).shareStoryCases==token,"the defaults leave split story cargo on");}
-            check(launcher::config(s)==before&&launcher::groupChoicesConfig(s)==(token?",\"share_story_cases\":false,\"group_enemy_authority\":true":""),"default group choices add only the MULEs that react to every Sam, with the token");
-            check(mod::parseConfig(before).groupEnemyAuthority==token&&!mod::parseConfig(before).groupGazerAuthority,"on by default where the mod takes it, the gazers' key never");check(!mod::parseConfig(before).shareStoryCases&&mod::parseConfig(before).groupOrders==token&&mod::parseConfig(before).caseLedger==token,"the unchecked box opts out of split story cargo although the mod defaults to it; the case ledger is on with the token");
+            {auto d=base(group,token);   // split story cargo is always on in group play: nothing is ever written as false
+             check(launcher::groupChoicesConfig(d).find("\"share_story_cases\":false")==std::string::npos&&mod::parseConfig(launcher::config(d)).shareStoryCases==token,"split story cargo is on with the token, whatever the choices");}
+            check(launcher::config(s)==before&&launcher::groupChoicesConfig(s)==(token?",\"share_story_cases\":true,\"story_finish\":\"each\",\"story_early_finish\":\"allow\",\"group_enemy_authority\":true":""),"with every choice off the config has the story cargo and the MULEs that react to every Sam, with the token");
+            check(mod::parseConfig(before).groupEnemyAuthority==token&&!mod::parseConfig(before).groupGazerAuthority,"on by default where the mod takes it, the gazers' key never");check(mod::parseConfig(before).shareStoryCases==token&&mod::parseConfig(before).groupOrders==token&&mod::parseConfig(before).caseLedger==token,"split story cargo is written with the token; the case ledger is on with the token");
             s.choices.enemyAuthority=false;check(!mod::parseConfig(launcher::config(s)).groupEnemyAuthority&&launcher::groupChoicesConfig(s).find("group_enemy_authority")==std::string::npos,"off when the player turned it off");s.choices=none;
             {auto alone=s;alone.othersDrawn=0;check(launcher::groupChoicesConfig(alone).find("group_enemy_authority")==std::string::npos,"not written with no other players drawn");}
-            s.choices.storyCases=true;
             auto text=launcher::config(s);auto parsed=mod::parseConfig(text);
             check(parsed.shareStoryCases==token&&parsed.groupOrders==token,"split story cargo needs the notice token (it is written with the orders)");
             check((text.find("\"share_story_cases\":true")!=std::string::npos)==token,"split story cargo written only with the token");
@@ -754,11 +752,12 @@ int main(int argc,char** argv) {
             parsed=mod::parseConfig(launcher::config(s));
             check(!token||parsed.storyFinish=="together","the story choices reach the mod");
             s.choices=none;s.choices.storyFinish="together";
-            check(launcher::config(s)==before,"story options alone, with split cargo off, are not written (the mod refuses them)");
+            check(mod::parseConfig(launcher::config(s)).storyFinish==(token?"together":"each"),"the story choices follow split story cargo, which is always on");
             s.choices=none;s.choices.spectate=s.choices.storyBosses=s.choices.hostFights=s.choices.joinFights=s.choices.enemyPositions=true;
             {bool refused=false;try{parsed=mod::parseConfig(launcher::config(s));}catch(const std::exception&){refused=true;}
              check(!refused,"a choice never makes a config the mod refuses (MULEs in the same place without the token)");}
             check(parsed.spectate&&parsed.groupBosses&&parsed.hostFights&&parsed.joinFights,"the experimental group choices reach the mod");
+            check(parsed.groupBossHiggs&&parsed.groupBossCliff,"story bosses together covers the human bosses");
             check(parsed.groupEnemyPositions==token,"MULEs in the same place need the server's shared enemies (the notice token)");
             s.choices=none;s.choices.bodyDetail=60;s.choices.bodyHide=400;
             parsed=mod::parseConfig(launcher::config(s));
@@ -775,15 +774,15 @@ int main(int argc,char** argv) {
             s.choices.cutsceneSkip="players";s.choices.cutsceneVote=9;check(launcher::config(s)==before,"a rule or a limit the mod would refuse is not written");
             s.choices.cutsceneVote=121;check(launcher::config(s)==before,"a limit above 120 s is not written");
         }
-        {launcher::Session solo;solo.choices.storyCases=solo.choices.spectate=solo.choices.hostFights=true;solo.choices.bodyDetail=90;
+        {launcher::Session solo;solo.choices.spectate=solo.choices.hostFights=true;solo.choices.bodyDetail=90;
          launcher::Session two=solo;two.sharedWorld=true;
          launcher::Session plain,plain2;plain2.sharedWorld=true;
          check(launcher::config(solo)==launcher::config(plain)&&launcher::config(two)==launcher::config(plain2),"group choices leave solo and two-player config unchanged");}
-        launcher::GroupChoices set;set.storyCases=set.spectate=set.storyBosses=set.hostFights=set.joinFights=set.enemyPositions=true;set.storyFinish="together";set.bodyDetail=75;set.bodyHide=900;set.cutsceneSkip="host";set.cutsceneVote=45;
+        launcher::GroupChoices set;set.spectate=set.storyBosses=set.hostFights=set.joinFights=set.enemyPositions=true;set.storyFinish="together";set.bodyDetail=75;set.bodyHide=900;set.cutsceneSkip="host";set.cutsceneVote=45;
         std::string ini;for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
         auto back=launcher::groupChoicesFromIni(ini);
-        check(back.storyFinish=="together"&&back.storyCases&&back.spectate&&back.storyBosses&&back.hostFights&&back.joinFights&&back.enemyPositions&&back.bodyDetail==75&&back.bodyHide==900&&back.cutsceneSkip=="host"&&back.cutsceneVote==45,"the choices are kept in the settings and read back");
-        for(std::string mode:{"allow","ask","all"}){launcher::Session s2;s2.group=launcher::Group::Host;s2.noticeToken="token";s2.choices.storyCases=true;s2.choices.storyEarly=mode;
+        check(back.storyFinish=="together"&&back.spectate&&back.storyBosses&&back.hostFights&&back.joinFights&&back.enemyPositions&&back.bodyDetail==75&&back.bodyHide==900&&back.cutsceneSkip=="host"&&back.cutsceneVote==45,"the choices are kept in the settings and read back");
+        for(std::string mode:{"allow","ask","all"}){launcher::Session s2;s2.group=launcher::Group::Host;s2.noticeToken="token";s2.choices.storyEarly=mode;
          check(launcher::groupChoicesConfig(s2).find("\"story_early_finish\":\""+mode+"\"")!=std::string::npos,"the early-finish choice reaches the mod");
          std::string kept;for(auto& kv:launcher::groupChoicesPairs(s2.choices))kept=launcher::strand::iniSet(kept,"launcher",kv.first,kv.second);
          check(launcher::groupChoicesFromIni(kept).storyEarly==mode,"the early-finish choice is kept");}
@@ -791,24 +790,41 @@ int main(int argc,char** argv) {
         check(launcher::groupChoicesFromIni("[launcher]\nstory_early_finish=never\n").storyEarly=="allow","an unknown early-finish choice is the default");
         auto taken=launcher::groupChoicesFromIni("[launcher]\nstory_take_cases=share\nstory_finish=host\n");check(taken.storyFinish=="host","the story choices are read (a retired key in an old launcher.ini is ignored)");
         auto defaulted=launcher::groupChoicesFromIni("[launcher]\nstory_finish=unknown\nstory_last_case=sometimes\nstory_delivered_cargo=\nbody_detail_metres=99999\nbody_hide_metres=abc\nspectate=2\n");
-        check(defaulted.storyFinish=="each"&&defaulted.bodyDetail==30&&defaulted.bodyHide==0&&!defaulted.spectate,"values that are not valid are the defaults");
+        check(defaulted.storyFinish=="each"&&defaulted.bodyDetail==30&&defaulted.bodyHide==0&&defaulted.spectate,"values that are not valid are the defaults");
         {auto bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_skip=players\ncutscene_vote_seconds=9\ncutscene_together=1\n");
          check(bad.cutsceneSkip=="each"&&bad.cutsceneVote==60,"cutscene values that are not valid are the defaults");
          bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_vote_seconds=121\n");check(bad.cutsceneVote==60,"a limit above 120 s is the default");
          bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_vote_seconds=120\n");check(bad.cutsceneVote==120,"120 s is taken");}
-        check(launcher::groupChoicesFromIni("").bodyDetail==30&&launcher::groupChoicesFromIni("").storyCases,"no settings at all: the defaults");
-        {   // an ini from an older install (a player number, never a group choice saved) must not turn split story cargo off; only an explicit 0 does
-            auto older=launcher::groupChoicesFromIni("[launcher]\nplayer_id=12\n");
-            check(older.storyCases,"an older ini without the key keeps split story cargo on");
-            launcher::Session s;s.group=launcher::Group::Host;s.noticeToken="Ab12cd34";s.choices=older;
-            check(launcher::groupChoicesConfig(s).find("\"share_story_cases\":false")==std::string::npos,"and does not write it as false");
+        check(launcher::groupChoicesFromIni("").bodyDetail==30&&launcher::groupChoicesFromIni("").spectate,"no settings at all: the defaults");
+        {   // an ini from an older install (a player number, no group choice saved): the old story cargo key is ignored
+            launcher::Session s;s.group=launcher::Group::Host;s.noticeToken="Ab12cd34";
             s.choices=launcher::groupChoicesFromIni("[launcher]\nplayer_id=12\nshare_story_cases=0\n");
-            check(!s.choices.storyCases&&launcher::groupChoicesConfig(s).find("\"share_story_cases\":false")!=std::string::npos,"a player who turned it off still writes false");
+            check(launcher::groupChoicesConfig(s).find("\"share_story_cases\":true")!=std::string::npos&&launcher::groupChoicesConfig(s).find("\"share_story_cases\":false")==std::string::npos,"an old share_story_cases=0 is ignored: split story cargo is always on");
             // the umbrella that held signals, shouts, rescue and lost-cargo notices is read once
             auto old=launcher::groupChoicesFromIni("[launcher]\nnew_group_features=1\n");
             check(old.groupSignals&&old.groupShout&&old.groupRescue&&old.lostCargoNotices&&old.groupMaterials&&old.groupSigns,"an umbrella that was on starts the boxes ticked");
             old=launcher::groupChoicesFromIni("[launcher]\nnew_group_features=1\ngroup_shout=0\n");check(old.groupSignals&&!old.groupShout,"their own key wins over the umbrella");
-            old=launcher::groupChoicesFromIni("[launcher]\nnew_group_features=0\n");check(!old.groupSignals&&!old.groupRescue&&!old.lostCargoNotices,"an umbrella that was off starts them unticked");
+            old=launcher::groupChoicesFromIni("[launcher]\nnew_group_features=0\n");check(old.groupSignals&&old.groupRescue&&old.lostCargoNotices,"an umbrella that was off no longer matters: the features are on by default");
+            // the one-time upgrade to the defaults (owner, 2026-12-04)
+            {std::string older="[launcher]\nplayer_id=12\nstory_finish=host\nspectate=0\ngroup_bosses=0\nquick_chat=0\ngroup_signals=0\ngroup_carry=1\ngroup_scan=0\ngroup_replays=0\nhost_fights=0\ncutscene_skip=all\n";
+             auto up=launcher::advice::upgradeDefaults(older);
+             std::set<std::string> on(up.turnedOn.begin(),up.turnedOn.end());
+             check(on.count("spectate")&&on.count("group_bosses")&&on.count("quick_chat")&&on.count("group_signals"),"an old ini with explicit 0s: the new features are turned on and named");
+             check(!on.count("group_carry")&&!on.count("group_scan")&&!on.count("group_replays")&&!on.count("host_fights")&&!on.count("group_shout"),"only what changed is named, and what is in development or unfinished is left");
+             auto c=launcher::groupChoicesFromIni(up.ini);
+             check(c.spectate&&c.storyBosses&&c.groupSignals&&!c.groupScan&&!c.groupReplays&&c.storyFinish=="host"&&c.cutsceneSkip=="all","the file now has them on; the choices between ways stay as they were");
+             check(launcher::strand::iniGet(up.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion&&launcher::strand::iniGet(up.ini,"launcher","quick_chat")=="1","the upgrade is recorded and quick chat is on");
+             {auto ownIni=std::string("[launcher]\nplayer_id=12\nstory_finish=each\nspectate=0\ngroup_bosses=0\nquick_chat=0\ngroup_signals=0\ngroup_load=0\ngroup_enemy_positions=0\n");
+              for(auto& e:launcher::extras()){std::string k=e.key;if(k!="group_materials"&&k!="group_signs")ownIni=launcher::strand::iniSet(ownIni,"launcher",k,"0");}
+              auto kept=launcher::advice::upgradeDefaults(ownIni);
+              check(kept.turnedOn.empty()&&!launcher::groupChoicesFromIni(kept.ini).groupSignals&&launcher::strand::iniGet(kept.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion,"a player on Own pace keeps the features off, and the upgrade is recorded");}
+             auto again=launcher::advice::upgradeDefaults(up.ini);check(again.turnedOn.empty()&&again.ini==up.ini,"a second start changes nothing");
+             auto turnedOff=launcher::strand::iniSet(up.ini,"launcher","group_signals","0");auto third=launcher::advice::upgradeDefaults(turnedOff);
+             check(third.turnedOn.empty()&&third.ini==turnedOff&&!launcher::groupChoicesFromIni(third.ini).groupSignals,"after the upgrade a choice to turn one off is kept");
+             auto fresh=launcher::advice::upgradeDefaults("");check(fresh.turnedOn.empty()&&launcher::strand::iniGet(fresh.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion,"a new ini lists nothing and is marked");
+             auto fresh3=launcher::advice::upgradeDefaults("[launcher]\ngroup_signals=0\n");check(fresh3.turnedOn.empty(),"a settings file that was never started lists nothing");
+             auto fresh2=launcher::advice::upgradeDefaults("[launcher]\ngame=C:\\x\n");check(fresh2.turnedOn.empty(),"an ini that never saved a choice lists nothing");
+             check(launcher::groupChoicesFromIni("").spectate&&launcher::groupChoicesFromIni("").groupZiplines,"absent keys are the new defaults");}
             std::string written;for(auto& kv:launcher::groupChoicesPairs(old))written+=kv.first+";";
             check(written.find("new_group_features")==std::string::npos&&written.find("others_death_pose")==std::string::npos,"the umbrella and the death pose are never written again");}
     }
@@ -835,6 +851,7 @@ int main(int argc,char** argv) {
             auto it=fields.find(key);check(it!=fields.end(),"known feature: "+key);return it!=fields.end()&&it->second;};
         for(auto group:{Group::Host,Group::Join})for(bool token:{false,true})for(bool build:{true,false})for(int fights=0;fights<3;++fights)for(auto& e:launcher::extras()){
             launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";s.buildReceived=build;
+            {for(auto& x:launcher::extras())s.choices.*x.field=false;s.choices.spectate=false;}   // one feature at a time
             s.choices.*e.field=true;s.choices.hostFights=fights==1;s.choices.joinFights=fights==2;s.choices.storyBosses=std::string(e.key)=="group_boss_replays";
             std::string text;bool refused=false;mod::Config parsed;
             try{text=launcher::config(s);parsed=mod::parseConfig(text);}catch(const std::exception&){refused=true;}

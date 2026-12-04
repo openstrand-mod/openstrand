@@ -30,14 +30,14 @@ unsigned metres(const std::string& v,unsigned fallback){
 }
 const std::vector<Extra>& extras() {
     static const std::vector<Extra> v={
-        {"group_pull_free",&GroupChoices::groupPullFree,false},{"group_carry",&GroupChoices::groupCarry,false},{"group_load",&GroupChoices::groupLoad,true},{"gestures",&GroupChoices::gestures,false},
-        {"group_roster",&GroupChoices::groupRoster,false},{"group_scan",&GroupChoices::groupScan,false},{"group_markers",&GroupChoices::groupMarkers,false},
-        {"rider_pose",&GroupChoices::riderPose,false},{"vehicle_push",&GroupChoices::vehiclePush,false},
-        {"parked_vehicles",&GroupChoices::parkedVehicles,false},{"group_voidouts",&GroupChoices::groupVoidouts,false},{"group_footpaths",&GroupChoices::groupFootpaths,false},
-        {"group_wear",&GroupChoices::groupWear,false},{"group_ziplines",&GroupChoices::groupZiplines,false},{"group_board",&GroupChoices::groupBoard,false},
+        {"group_pull_free",&GroupChoices::groupPullFree,true},{"group_carry",&GroupChoices::groupCarry,true},{"group_load",&GroupChoices::groupLoad,true},{"gestures",&GroupChoices::gestures,true},
+        {"group_roster",&GroupChoices::groupRoster,true},{"group_scan",&GroupChoices::groupScan,false},{"group_markers",&GroupChoices::groupMarkers,true},
+        {"rider_pose",&GroupChoices::riderPose,true},{"vehicle_push",&GroupChoices::vehiclePush,true},
+        {"parked_vehicles",&GroupChoices::parkedVehicles,true},{"group_voidouts",&GroupChoices::groupVoidouts,true},{"group_footpaths",&GroupChoices::groupFootpaths,true},
+        {"group_wear",&GroupChoices::groupWear,true},{"group_ziplines",&GroupChoices::groupZiplines,true},{"group_board",&GroupChoices::groupBoard,true},
         {"group_replays",&GroupChoices::groupReplays,false},{"group_boss_replays",&GroupChoices::groupBossReplays,false},{"fight_handoff",&GroupChoices::fightHandoff,false},
-        {"group_signals",&GroupChoices::groupSignals,false},{"group_shout",&GroupChoices::groupShout,false},{"group_rescue",&GroupChoices::groupRescue,false},
-        {"lost_cargo_notices",&GroupChoices::lostCargoNotices,false},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true}};
+        {"group_signals",&GroupChoices::groupSignals,true},{"group_shout",&GroupChoices::groupShout,true},{"group_rescue",&GroupChoices::groupRescue,true},
+        {"lost_cargo_notices",&GroupChoices::lostCargoNotices,true},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true}};
     return v;
 }
 const std::vector<KeyOption>& keyOptions() {
@@ -133,11 +133,6 @@ std::string keyNote(const GroupChoices& c) {
 GroupChoices groupChoicesFromIni(const std::string& ini) {
     GroupChoices c;
     auto flag=[&](const char* key){return strand::iniGet(ini,"launcher",key)=="1";};
-#ifndef MUTANT_CHOICES_STORY_ABSENT_OFF
-    c.storyCases=strand::iniGet(ini,"launcher","share_story_cases")!="0";   // absent is on: the mod's own default (the ledger); only an explicit 0 is a choice
-#else
-    c.storyCases=flag("share_story_cases");
-#endif
     if(strand::iniGet(ini,"launcher","story_finish")=="together")c.storyFinish="together";
     if(strand::iniGet(ini,"launcher","story_finish")=="host")c.storyFinish="host";
     {auto early=strand::iniGet(ini,"launcher","story_early_finish");if(early=="ask"||early=="all")c.storyEarly=early;}
@@ -145,22 +140,15 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     if(skip=="majority"||skip=="all"||skip=="host")c.cutsceneSkip=skip;
     auto vote=strand::iniGet(ini,"launcher","cutscene_vote_seconds");
     if(!vote.empty()&&vote.size()<=3&&vote.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(vote));if(n>=CutsceneVoteMin&&n<=CutsceneVoteMax)c.cutsceneVote=n;}
-    c.spectate=flag("spectate");c.storyBosses=flag("group_bosses");c.hostFights=flag("host_fights");c.joinFights=flag("join_fights");
+    c.spectate=strand::iniGet(ini,"launcher","spectate")!="0";c.storyBosses=strand::iniGet(ini,"launcher","group_bosses")!="0";   // on unless turned off
+    c.hostFights=flag("host_fights");c.joinFights=flag("join_fights");
     c.enemyPositions=flag("group_enemy_positions");
     c.enemyAuthority=strand::iniGet(ini,"launcher","group_enemy_authority")!="0";   // on by default: absent is on
     c.bodyDetail=metres(strand::iniGet(ini,"launcher","body_detail_metres"),c.bodyDetail);
     c.bodyHide=metres(strand::iniGet(ini,"launcher","body_hide_metres"),c.bodyHide);
-    {   // the extras: their own key, else (the umbrella that held some of them) what it was, else their default
-        const bool umbrella=flag("new_group_features");
-        for(auto& e:extras()){
-            auto v=strand::iniGet(ini,"launcher",e.key);
-            const bool underUmbrella=std::string(e.key)=="group_signals"||std::string(e.key)=="group_shout"||std::string(e.key)=="group_rescue"||std::string(e.key)=="lost_cargo_notices";
-#ifndef MUTANT_CHOICES_UMBRELLA_DROPPED
-            c.*e.field=v.empty()?(underUmbrella&&umbrella?true:e.on):v=="1";
-#else
-            (void)underUmbrella;(void)umbrella;c.*e.field=v.empty()?e.on:v=="1";
-#endif
-        }
+    for(auto& e:extras()){   // the extras: their own key, else their default (the old umbrella new_group_features no longer matters: they are on)
+        auto v=strand::iniGet(ini,"launcher",e.key);
+        c.*e.field=v.empty()?e.on:v=="1";
     }
     auto window=strand::iniGet(ini,"launcher","cutscene_window_seconds");
     if(!window.empty()&&window.size()<=3&&window.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(window));if(n>=CutsceneWindowMin&&n<=CutsceneWindowMax)c.cutsceneWindow=n;}
@@ -171,7 +159,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
 }
 std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupChoices& c) {
     auto b=[](bool v){return std::string(v?"1":"0");};
-    std::vector<std::pair<std::string,std::string>> pairs{{"share_story_cases",b(c.storyCases)},{"story_finish",c.storyFinish},
+    std::vector<std::pair<std::string,std::string>> pairs{{"story_finish",c.storyFinish},
             {"cutscene_skip",c.cutsceneSkip},{"cutscene_vote_seconds",std::to_string(c.cutsceneVote)},
             {"spectate",b(c.spectate)},{"group_bosses",b(c.storyBosses)},{"host_fights",b(c.hostFights)},{"join_fights",b(c.joinFights)},
             {"group_enemy_positions",b(c.enemyPositions)},{"group_enemy_authority",b(c.enemyAuthority)},
@@ -190,10 +178,10 @@ std::string groupChoicesConfig(const Session& s) {
     // group_orders (and group_enemies) are written with the server's notice token: without it a choice that needs them
     // is left out. Other players drawn (`others`) is 0 when the player chose to draw none.
     bool token=!s.noticeToken.empty(),others=s.othersDrawn>0;
+    // Split story cargo is always on in group play (the case ledger shares the cases whatever the style): written with the server's
+    // notice token, which the ledger needs. The story choices follow it. The mod's own key stays for a hand-written config.
 #ifndef MUTANT_CHOICES_STORY_CASES
-    // The mod follows the orders taken together by default (with the case ledger on): only a player who turned the box off writes false.
-    if(!c.storyCases&&token)json+=",\"share_story_cases\":false";
-    if(c.storyCases&&token) {
+    if(token) {
         json+=",\"share_story_cases\":true";
 #ifndef MUTANT_CHOICES_STORY_OPTIONS
 #ifndef MUTANT_CHOICES_STORY_FINISH
@@ -223,12 +211,17 @@ std::string groupChoicesConfig(const Session& s) {
 #endif
 #ifndef MUTANT_CHOICES_NEEDS
     if(c.spectate&&others)json+=",\"spectate\":true";
-    if(c.storyBosses&&others)json+=",\"group_bosses\":true";
+    // Story bosses together covers the human bosses too (Higgs, Cliff), which the mod reads with two keys of their own
+    if(c.storyBosses&&others){json+=",\"group_bosses\":true";
+#ifndef MUTANT_CHOICES_HUMAN_BOSSES
+        json+=",\"group_boss_higgs\":true,\"group_boss_cliff\":true";
+#endif
+    }
     if(c.enemyPositions&&others&&token)json+=",\"group_enemy_positions\":true";
     if(c.enemyAuthority&&others&&token)json+=",\"group_enemy_authority\":true";
 #else
     if(c.spectate)json+=",\"spectate\":true";
-    if(c.storyBosses)json+=",\"group_bosses\":true";
+    if(c.storyBosses)json+=",\"group_bosses\":true,\"group_boss_higgs\":true,\"group_boss_cliff\":true";
     if(c.enemyPositions)json+=",\"group_enemy_positions\":true";
     if(c.enemyAuthority)json+=",\"group_enemy_authority\":true";
 #endif

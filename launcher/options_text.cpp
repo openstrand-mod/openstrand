@@ -101,6 +101,7 @@ const std::vector<Option> base{
     {"Privacy","privacy","Invite only","When you host a two-player lobby, nobody can join from the list of games found. Friends need your invite code.",W::AsHost,H::Host,S::Legacy},
     {"World","world","Shared world","In a two-player lobby, uses the game's own online layer through your own server, so you see each other's ladders and cairns.",W::AsHost,H::Host,S::Legacy},
     {"","group_secret","Group key","A secret number that makes your group's invite the same every time. Do not change it, or your friends need a new invite.",W::AsHost,H::Host,S::Plain},
+    {"","defaults_version","Defaults upgraded","Remembers that this launcher turned the new co-op features on once, so it does not do it again. Do not change it.",W::NextGame,H::Me,S::Plain},
     {"","player_id","Player number","A random number the launcher made once so servers can tell players apart. It says nothing about you. Do not change it.",W::NextGame,H::Me,S::Plain},
     {"BuildReceived","build_received","Build other players' structures","Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them. One may overlap something in your world.",W::NextGame,H::Me,S::Plain},
     {"AdvancedBox","show_advanced","Show advanced settings","Shows the settings few players need: ports, the legacy two-player lobby, test mode, jobs and the rules of a new world.",W::Now,H::Me,S::Plain},
@@ -114,17 +115,15 @@ const std::vector<Option> base{
     {"VoiceOutput","voice_output","Playback device","The speakers or headset the other players' voices play on.",W::NextGame,H::Me,S::InDevelopment},
     {"Protocol","","Open invite links here","Makes links that start with openstrand:// open in this launcher, for your Windows user only.",W::Click,H::Me,S::Plain},
     // ---- Group settings (new)
-    {"StyleStory","","Story with friends","Recommended. Friends who play the story together: cases of a shared order are one set, cargo can be handed over and loaded, finishing early needs agreement, cutscenes are voted on.",W::NextGame,H::Group,S::Plain},
+    {"StyleStory","","Story with friends","Recommended. Friends who play the story together, with every new co-op feature on: cases of a shared order are one set, cargo is handed over and loaded, finishing early needs agreement, cutscenes are voted on.",W::NextGame,H::Group,S::Plain},
     {"StyleTogether","","Stay together","For a group that does everything side by side: every case is needed and everyone votes. One player who is away holds up the others.",W::NextGame,H::Group,S::New},
-    {"StyleOwn","","Own pace","Sets the group settings so that you see each other but deliver alone, and nobody waits for anybody.",W::NextGame,H::Me,S::Plain},
-    {"StyleAll","","Everything new (for testers)","Turns on the story co-op options that still need testing, as well as Story with friends. Options that are not ready stay off. Back up your saves first.",W::NextGame,H::Group,S::New},
+    {"StyleOwn","","Own pace","Sets the group settings so that you see each other and play your own stories side by side, nobody waits for anybody and the new co-op features are off.",W::NextGame,H::Me,S::Plain},
     {"StyleReset","","Use the recommended settings","Puts every group setting back to the recommended style. Your keys and distances stay as they are.",W::Click,H::Me,S::Plain},
     {"StyleForAll","style_for_all","Everyone uses my choices","When you host a group server, everyone who joins uses your group settings for that session. Quick chat, gestures, the player list and keys stay theirs. Their saved settings are not changed.",W::AsHost,H::Host,S::Plain},
     {"","style_was_set","Style set on the server","Remembers that this launcher set the play style of your server, so that turning it off can take it back.",W::AsHost,H::Host,S::Plain},
     {"ShowAllBox","show_all_settings","Show every setting","Shows each group setting with what your present choice means. Off shows only the style.",W::Now,H::Me,S::Plain},
-    {"StoryCases","share_story_cases","Split story cargo","Friends with the same story order share its cases through the server. Each case is in one porter's hands at a time: whoever takes it has it, and the others' copies go. The choices below need this on. The host may have set this.",W::NextGame,H::Group,S::New},
-    {"StoryFinish","story_finish","Finish story orders","Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (this part is not ready yet). Needs Split story cargo. The host may have set this.",W::NextGame,H::Group,S::New},
-    {"StoryEarly","story_early_finish","Finishing early","Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. Needs Split story cargo. The host may have set this.",W::NextGame,H::Group,S::New},
+    {"StoryFinish","story_finish","Finish story orders","Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (this part is not ready yet). The host may have set this.",W::NextGame,H::Group,S::New},
+    {"StoryEarly","story_early_finish","Finishing early","Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. The host may have set this.",W::NextGame,H::Group,S::New},
     {"CutsceneSkip","cutscene_skip","Skipping cutscenes","Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this.",W::NextGame,H::Group,S::New},
     {"CutsceneVote","cutscene_vote_seconds","Waiting for votes","How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone. Does nothing while everyone skips alone.",W::NextGame,H::Group,S::New},
     {"CutsceneWindow","cutscene_window_seconds","Players in a cutscene together","How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together. Does nothing while everyone skips alone.",W::NextGame,H::Group,S::New},
@@ -204,7 +203,7 @@ const std::vector<Option>& table(){
             if(!std::strcmp(o.ini,"port_mapping"))o.ini="port_mapped";
 #endif
 #ifdef MUTANT_OPTIONS_MISSING_CONTROL
-            if(!std::strcmp(o.control,"StoryCases"))o.control="StoryCasesBox";
+            if(!std::strcmp(o.control,"StoryFinish"))o.control="StoryFinishBox";
 #endif
 #ifdef MUTANT_OPTIONS_NEW_PLAIN
             if(!std::strcmp(o.control,"GroupRescue"))o.status=Status::Plain;
@@ -225,7 +224,7 @@ const std::vector<Option>& table(){
             if(!std::strcmp(o.control,"GroupSigns"))o.what="Signs other players put up stand in your game within seconds. Needs a group server that shares structures. Not yet tried.";
 #endif
 #ifdef MUTANT_OPTIONS_STORY_NEEDS
-            if(!std::strcmp(o.control,"StoryFinish"))o.what="Finish alone, meet at your destinations first, or let the story host hand in. The host may have set this.";
+            if(!std::strcmp(o.control,"StoryFinish"))o.what="Finish alone, meet at your destinations first, or let the story host hand in.";
 #endif
 #ifdef MUTANT_OPTIONS_HANDOVER_DEFAULT
             if(!std::strcmp(o.control,"HandoverKey"))o.what="The key that hands your cargo to the player next to you. Needs New group-play features.";
@@ -237,13 +236,13 @@ const std::vector<Option>& table(){
             if(!std::strcmp(o.control,"GroupCarry")){o.status=Status::Unfinished;o.missing="a part that is not named here";}
 #endif
 #ifdef MUTANT_OPTIONS_STORY_HOST
-            if(!std::strcmp(o.control,"StoryCases"))o.what="Players share story cargo.";
+            if(!std::strcmp(o.control,"StoryEarly"))o.what="Handing in a story order with cases missing.";
 #endif
 #ifdef MUTANT_OPTIONS_STORY_STATUS
-            if(!std::strcmp(o.control,"StoryCases")){o.status=Status::Unfinished;o.missing="the story finish is not wired in the mod yet";}
+            if(!std::strcmp(o.control,"StoryEarly")){o.status=Status::Unfinished;o.missing="the story finish is not wired in the mod yet";}
 #endif
 #ifdef MUTANT_OPTIONS_STORY_WHO
-            if(!std::strcmp(o.control,"StoryCases"))o.who=Who::Me;
+            if(!std::strcmp(o.control,"StoryEarly"))o.who=Who::Me;
 #endif
         }
         return v;
