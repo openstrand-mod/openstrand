@@ -178,6 +178,7 @@ constexpr uint64_t InfoLogVtable=0x3e50228,PreUpdateSlot=0x48,PreUpdateOriginal=
 // The mod's text resource (HUDTextResource, 0x100) and the calls that make it an element on screen.
 constexpr uint64_t TextResVtable=0x3f1a740,TextResCtorRva=0x3638ca0,StringCopyRva=0x190adf0,FactoryRva=0x364f400,AddRootRva=0x36fc1b0,RemoveRootRva=0x3700820,ShowElementRva=0x37028c0;
 constexpr size_t TextResSize=0x100;
+constexpr uint64_t LayerResCtorRva=0x3636780,LrChildren=0x68;constexpr size_t LayerResSize=0xc0;constexpr float CanvasWidth=1920.f,CanvasHeight=1080.f;
 constexpr uint64_t TrRefs=0x18,TrSnap=0x28,TrPosition=0x40,TrSize=0x50,TrColor=0x80,TrTypeface=0xc0,TrStyle=0xc8,TrFontSize=0xd0,TrMode=0xe8,TrAlign=0xf8;
 constexpr size_t MaxHudNodes=5000,DefaultHudNodes=1500,MaxHudDepth=32,MaxHudElements=64;
 constexpr double HookIdleSeconds=1,DumpFallbackSeconds=2;
@@ -190,7 +191,7 @@ std::string checkPins(const discovery::Sampler&,uint64_t base);
 
 // ---- The verb ----
 enum class Verb:uint8_t {State,Caption,Info,Timer,Guide,Tracker,Ds,Subtitle,Input,Hud,Pause,Dialog,PauseMenu,Lock,Bridge};
-enum class Mode:uint8_t {Show,Off,Dump,Read,Watch,Set,Find,All,Count,Fields,Tune,Clone};
+enum class Mode:uint8_t {Show,Off,Dump,Read,Watch,Set,Find,All,Count,Fields,Tune,Clone,Boxed};
 // One `hud set` item: KEY and its 1..4 numbers.
 struct Tweak {std::string key;std::array<float,4> v{};int n=0;};
 struct Command {
@@ -254,6 +255,15 @@ BitChange diffBits(const std::array<uint32_t,InputWords>& a,const std::array<uin
 std::vector<std::string> hudTree(const discovery::Sampler&,uint64_t base,uint64_t H,size_t max,const char* from);
 // Is el in H's draw-root list of layer?
 bool rootListed(const discovery::Sampler&,uint64_t H,int layer,uint64_t el);
+// A top-level element's layout (0x37036d0) writes an identity transform and ignores position and anchor when it has no
+// parent, so makeText wraps its text in a layer of our own (a HUDLayerResource with the text as its one child): the layer
+// is the draw root, the text is placed inside it. textOf gives the text of a root made that way (the root itself when it has no child).
+uint64_t textOf(const discovery::Sampler&,uint64_t root);
+// The resource (a HUDTextResource) of the first HUDText in the canvas, hidden or not, whose style name is `style` ("dropshadow" is
+// the order tracker's); 0: none. Its typeface and style are what a text of ours borrows to look like that one.
+uint64_t textResourceWithStyle(const discovery::Sampler&,uint64_t base,uint64_t H,const std::string& style,std::vector<std::string>* styleNames=nullptr);   // styleNames: every distinct style met
+void setBoxedText(bool on);   // lab: false makes the bare parentless text again, to compare
+
 // The writes that make a constructed HUDTextResource the probe's text box (after the constructor, before the factory):
 // the reference count, centre-top anchor, position, size, white, the font size, word wrap, centred.
 struct Write {uint64_t offset;std::vector<uint8_t> bytes;};
@@ -420,4 +430,10 @@ private:
 };
 // Puts the HUD update hook's slot and the dialogue's slots back (module unload); true when one was in.
 bool shutdown();
+// The production tap on the same HUD update (hudtext's glue, mod_runtime_hudtext.cpp): fn(ctx, logic) runs inside every HUD update
+// (the info log's pre-update, logic is its DSUIInfoLogHUDLogic: +0x18 the canvas, +0x08 its resource). The slot is put in once, by
+// this call or by the probe, whichever is first; hudTapOff stops the calls (the slot stays until shutdown()). "" or why not.
+using HudTap=void(*)(void* ctx,uint64_t logic);
+std::string hudTapOn(const discovery::Sampler&,HudTap fn,void* ctx);
+void hudTapOff();
 }

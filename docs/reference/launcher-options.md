@@ -216,6 +216,7 @@ Opened by **Change...** on **Play**.
 | Lost cargo notices | `lost_cargo_notices` | You are told when another player delivers cargo you lost. Needs the server's notice key, which a current server gives. | next game start | everyone in the group | New — please test |
 | Materials and repairs together | `group_materials` | The materials and repairs of a shared structure follow the structure, whoever pays. Needs a group server that shares structures. | next game start | everyone in the group | New — please test |
 | Signs at once | `group_signs` | Signs other players put up stand in your game within seconds. Needs a group server that shares structures. | next game start | everyone in the group | New — please test |
+| Story orders on screen | `story_panel` | A strip under the order tracker says what a shared story order waits for. Hold F4 for the group panel: every case and who has it, the players, the rules, open questions. Group play only. | next game start | me | New — please test |
 | Boss Battle replays together | `group_replays` | A Boss Battle replay you start also starts in the private room of players who chose this, with one boss life for all. Needs a group server that shares enemies. | next game start | everyone in the group | In development — not ready for testing |
 | Story boss on demand | `group_boss_replays` | Fight a whale or titan Boss Battle replay together as a story boss, without the story save. Needs Story bosses together. | next game start | everyone in the group | In development — not ready for testing |
 | Fights carry on when a player leaves | `fight_handoff` | When the player who offered a fight leaves, another player in it takes it over. Needs Offer my fights or Join offered fights. | next game start | everyone in the group | In development — not ready for testing |
@@ -319,6 +320,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `group_bosses` | false | Group settings: Story bosses together | Experimental 2026-11-23 | everyone |
 | `group_materials` | on (launcher) | Group settings: its own box under New — please test | In development | everyone |
 | `group_signs` | on (launcher) | Group settings: its own box under New — please test | In development | everyone |
+| `story_panel` | on (launcher) | Group settings: its own box under New — please test | In development | me |
 | `share_story_cases` | true with the notice token (the mod: on with the ledger and orders) | Always written in group play; the launcher has no switch for it (2026-12-04) | Experimental | everyone |
 | `story_finish` | 'each' | Group settings: Finish story orders | In development | everyone |
 | `story_early_finish` | 'allow' | Group settings: Finish a story order early | In development | everyone |

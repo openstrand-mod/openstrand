@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 19 | 32 | 0 | 51 |
+| [New — please test](#new--please-test) | 0 | 19 | 33 | 0 | 52 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 28 | 19 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 22 | 3 | 0 | 0 | 25 |
-| All | 64 | 59 | 60 | 19 | 202 |
+| All | 64 | 59 | 61 | 19 | 203 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -65,8 +65,9 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 
 | Feature | Part | Status | Verified live | Record |
 |---|---|---|---|---|
+| <a id="story-panel"></a>Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`) | <a id="story-mode"></a><a id="story-together"></a>Story (shared) | In development | — | [record](docs/VERIFICATION.md#the-group-story-display-story_panel) |
 | <a id="group-cargo"></a>Cargo through the case ledger: set down, picked up, handed over, story cargo (`case_ledger`; rule `cargo`) | <a id="both-parts"></a><a id="both-world"></a>Both | Experimental | 2026-12-03 | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
-| <a id="shared-story-cases"></a>Story cargo through the case ledger (`share_story_cases`, `story_finish`) | <a id="story-mode"></a><a id="story-orders"></a>Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
+| <a id="shared-story-cases"></a>Story cargo through the case ledger (`share_story_cases`, `story_finish`) | <a id="story-orders"></a>Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 | <a id="story-early-finish"></a>Finishing a story order early (`story_early_finish`) | Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 | <a id="story-decision-dialogs"></a>Early-finish questions as dialogs of the game's own (`story_dialogs`) | Story (shared) | Experimental | Yes (undated) | [reference](docs/reference/features/group-orders.md#dialogs-story_dialogs) |
 | <a id="group-handover"></a>Handing cargo to another player, H (`group_handover`; rule `cargo`) | <a id="both-together"></a>Both | Experimental | 2026-11-21 | [record](docs/VERIFICATION.md#cargo-handed-to-another-player) |
@@ -278,7 +279,7 @@ The two-player direct lobby and what only it uses. Kept working; no new work.
 | <a id="partner-cart"></a>The partner's floating carriers (`partner_cart`) | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partners-floating-carriers) |
 | <a id="partner-down-caught"></a>The partner down, caught or calling out | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partner-is-down-or-caught-by-bts) |
 | <a id="partner-shout-scan-vitals"></a>Shout, scan and vitals (`partner_shout`, `partner_scan`, `partner_vitals`) | Story (shared) | Experimental | Partly, 2026-11-15 | [record](docs/VERIFICATION.md#shout-scan-and-vitals-for-the-partner) |
-| <a id="partner-likes"></a>Likes for the partner, L (`partner_likes`) | <a id="story-together"></a>Story (shared) | Experimental | 2026-11-09 | [record](docs/VERIFICATION.md#likes-for-the-partner) |
+| <a id="partner-likes"></a>Likes for the partner, L (`partner_likes`) | Story (shared) | Experimental | 2026-11-09 | [record](docs/VERIFICATION.md#likes-for-the-partner) |
 | <a id="partner-marker"></a>The partner on the map, and pings (`partner_marker`) | Story (shared) | Supported | 2026-11-08 | [record](docs/VERIFICATION.md#the-partner-on-the-map-and-pings) |
 | <a id="shared-structures"></a>Shared structures: built, dismantled, upgraded, saved ones on joining (`share_saved_structures`) | <a id="story-world"></a>Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#structure-upgrades-are-shared-in-both-directions) |
 | <a id="share-roads"></a>Roads: paver deliveries and built roads (`share_roads`) | Story (shared) | Supported | 2026-11-13 | [record](docs/VERIFICATION.md#roads-paver-deliveries-and-built-roads-are) |

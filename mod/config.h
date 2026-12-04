@@ -150,6 +150,8 @@ struct Config {
     bool groupScan=false;        // group_scan: this porter's Odradek scans sent to the players near, theirs told and shown (groupscan.h)
     bool groupTogether=false;    // group_together: deliveries made with players near credited through the server (together.h)
     bool groupRoster=false;      // group_roster: hold O for the player list, [ and ] watch a player (roster.h)
+    bool storyPanel=false;       // story_panel: the order strip and the group panel (held key) drawn with the game's HUD text (storypanel.h)
+    unsigned storyPanelKey=0x73; // story_panel_key: the held key of the group panel (F4 by default)
     bool groupBoard=false;       // group_board: read-only delivery summaries on the server/player page (board.h)
     bool groupCarry=false;       // group_carry: H carries a player near who is down or caught; his game holds him at the carrier's back (carryplayer.h)
     bool groupOrders=false;      // group_orders: standard orders taken together by the players at one terminal, through the server (grouporders.h)

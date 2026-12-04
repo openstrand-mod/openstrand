@@ -7,11 +7,17 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### Added
 
+- **Story orders on screen (`story_panel`, on in group play; New - please test):** a short strip under the game's order
+  tracker says what a shared story order waits for (cases by holder, who is missing, a question with its countdown),
+  and holding **F4** shows the group panel: every case and who has it, the players on the order, the rules, open
+  questions with who answered and the time left, and what you can do, with your own confirm button where the terminal
+  applies. Drawn with the game's own text, also over the pause menu. `story_panel_key` changes the key.
+  ([doc](docs/reference/features/story-panel.md))
 - **Group story state (for display builders and server hosts):** one document of what the group's story co-op is doing
   now (who is on which order and who is ready, what is waiting and on whom, open early-finish questions and cutscene
   votes with their countdowns, and what you can do next), in the mod's status and at the server's
   `GET .../coop/story-state` for whoever may read the dashboard. `tools/story_state.py` records a server's documents
-  and replays them for building a display without a game. Nothing in the game shows it yet.
+  and replays them for building a display without a game. The order strip and group panel above show it in the game.
   ([design](docs/design/group-story-state.md))
 
 - **Early finish asks in dialogs of the game's own (`story_dialogs`, on by default in group play):** when a friend asks to

@@ -290,6 +290,8 @@ static void testHudParse(){
     CHECK(!parse("uiprobe hud set clone S1","S1")&&!parse("uiprobe hud set fade=1e9 S1","S1"));
     const auto cl=parse("uiprobe hud clone infolog Hi there S1","S1");CHECK(cl&&cl->mode==Mode::Clone&&cl->parent==1&&!cl->all&&cl->text==u"Hi there");
     CHECK(parse("uiprobe hud clone off S1","S1")->all&&!parse("uiprobe hud clone left S1","S1"));
+    {const auto on=parse("uiprobe hud boxed on S1","S1"),off=parse("uiprobe hud boxed off S1","S1");
+     CHECK(on&&on->mode==Mode::Boxed&&on->all&&off&&off->mode==Mode::Boxed&&!off->all&&!parse("uiprobe hud boxed maybe S1","S1"));}
 }
 static void testHudTree(){
     Rig r;const uint64_t H=0x36000000ULL,A=0x36100000ULL,B=0x36101000ULL,C=0x36102000ULL,Res=0x36103000ULL;

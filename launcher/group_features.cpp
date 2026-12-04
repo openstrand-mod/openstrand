@@ -37,7 +37,7 @@ const std::vector<Extra>& extras() {
         {"group_wear",&GroupChoices::groupWear,true},{"group_ziplines",&GroupChoices::groupZiplines,true},{"group_board",&GroupChoices::groupBoard,true},
         {"group_replays",&GroupChoices::groupReplays,false},{"group_boss_replays",&GroupChoices::groupBossReplays,false},{"fight_handoff",&GroupChoices::fightHandoff,false},
         {"group_signals",&GroupChoices::groupSignals,true},{"group_shout",&GroupChoices::groupShout,true},{"group_rescue",&GroupChoices::groupRescue,true},
-        {"lost_cargo_notices",&GroupChoices::lostCargoNotices,true},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true}};
+        {"lost_cargo_notices",&GroupChoices::lostCargoNotices,true},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true},{"story_panel",&GroupChoices::storyPanel,true}};
     return v;
 }
 const std::vector<KeyOption>& keyOptions() {

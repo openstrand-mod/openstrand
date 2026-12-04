@@ -4,7 +4,7 @@ Design for one document that says what a group's story co-op is doing now: who i
 waiting and on whom, which questions are open and until when, and what a player can do next. Engineering reference, for
 contributors and anyone building a display (an in-game panel, the dashboard, an overlay). Status: In development
 (2026-12-04): the builder, the mod's snapshot, the server's `GET .../coop/story-state` and the replay tools are built
-with game-free and fake-world checks; no display reads it yet and it was never checked in the game.
+with game-free and fake-world checks; the order strip and group panel ([story-panel](../reference/features/story-panel.md)) read it; neither was checked in the game.
 
 - [Why one document](#why-one-document)
 - [Where it is built](#where-it-is-built)

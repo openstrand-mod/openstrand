@@ -134,7 +134,7 @@ int main(int argc,char** argv){
     for(auto key:{"story_finish","story_early_finish"}){auto o=op::forIni(key);check(o&&std::string(o->what).find("Split story cargo")==std::string::npos,std::string("a story choice does not ask for a switch that is gone: ")+key);}
     for(auto key:{"cutscene_vote_seconds","cutscene_window_seconds"}){auto o=op::forIni(key);check(o&&std::string(o->what).find("Does nothing while everyone skips alone.")!=std::string::npos,std::string("a vote setting says when it does nothing: ")+key);}
     {std::vector<std::string> order;for(auto& o:op::all())if(std::string(o.ini).rfind("story_",0)==0)order.push_back(o.ini);
-     check(order==std::vector<std::string>({"story_finish","story_early_finish","story_dialogs"}),"the story choices are listed in the order the page shows them");}
+     check(order==std::vector<std::string>({"story_finish","story_early_finish","story_dialogs","story_panel"}),"the story choices are listed in the order the page shows them");}
     for(auto key:{"spectate","host_fights","join_fights","group_bosses","group_enemy_positions","group_enemy_authority"}){
         auto o=op::forIni(key);check(o&&o->status!=op::Status::Unfinished,std::string("a built group option has no label: ")+key);}
     check(op::forIni("body_detail_metres")&&op::forIni("body_hide_metres"),"the far-character distances are explained");
@@ -146,7 +146,7 @@ int main(int argc,char** argv){
     for(auto c:{"Rows","Leave","Ready","HostSave","HostLegacy","Lan","Tailscale","Privacy","World"}){auto o=op::forControl(c);check(o&&o->status==op::Status::Legacy,std::string("the two-player lobby set is legacy: ")+c);}
     for(auto c:{"HostShared","HostOwn","PlayChange","PtList","PtStart","PtNew","PtUse","PtUndo","BuildReceived","OthersDrawn"}){auto o=op::forControl(c);check(o&&o->status==op::Status::Plain,std::string("a finished option has no tag: ")+c);}
     // owner, 2026-12-04: the testing focus is story co-op; every other new mode is in development
-    for(auto c:{"StoryFinish","StoryEarly","CutsceneSkip","CutsceneVote","StoryBosses","EnemyPos","EnemyAuth","GroupLoad","HandoverKey","GroupRoster","RiderPose","GroupSignals","GroupRescue","GroupMaterials","GroupSigns","LostCargoNotices"}){auto o=op::forControl(c);check(o&&o->status==op::Status::New,std::string("a story co-op feature to test: ")+c);}
+    for(auto c:{"StoryFinish","StoryEarly","CutsceneSkip","CutsceneVote","StoryBosses","EnemyPos","EnemyAuth","GroupLoad","HandoverKey","GroupRoster","RiderPose","GroupSignals","GroupRescue","GroupMaterials","GroupSigns","LostCargoNotices","StoryPanel"}){auto o=op::forControl(c);check(o&&o->status==op::Status::New,std::string("a story co-op feature to test: ")+c);}
     for(auto c:{"ChRecorded","ChRun","JList","JMode","PublishJobs","StrandboxKey","HostileKey","BoardKey","GroupReplays","BossReplays","FightsHost","FightsJoin","FightHandoff","PubChoice","Strand","Owner"}){auto o=op::forControl(c);check(o&&o->status==op::Status::InDevelopment,std::string("a mode that is not ready: ")+c);}
     check(!op::forIni("group"),"the earlier group server key is not an option any more (playflow migrates it)");
     {auto o=op::forControl("HostLegacy");check(o&&std::string(o->label).find("(legacy)")!=std::string::npos,"the legacy choice on Play is labelled legacy");}
@@ -165,7 +165,7 @@ int main(int argc,char** argv){
             // a feature that needs another choice, the server or other players shown says so in its own text
             if(o)check(std::string(o->what).find("Needs")!=std::string::npos||std::string(o->what).find("must allow")!=std::string::npos||std::string(o->what).find("Group play only")!=std::string::npos,std::string("it says what it needs: ")+e.key);
         }
-        check(listed.size()==24,"twenty-four group features have a box");
+        check(listed.size()==25,"twenty-five group features have a box");
         auto load=op::forIni("group_load");check(load&&std::string(load->what).find("keeps the cases")!=std::string::npos,"load needs the server that keeps the cases, and says so");
         auto br=op::forIni("group_boss_replays");check(br&&std::string(br->what).find("Story bosses together")!=std::string::npos,"the boss on demand needs the story bosses, and says so");
         auto ho=op::forIni("fight_handoff");check(ho&&std::string(ho->what).find("Offer my fights")!=std::string::npos,"the hand-off needs offered fights, and says so");

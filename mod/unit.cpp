@@ -196,6 +196,17 @@ int main() {
       assert(refused(withKeys(relayed,"\"group_roster\":1")));
       assert(mod::parseConfig(withKeys(relayed,"\"group_roster\":true,\"online_server\":\"http://10.1.2.3:49100/w1/auth/ds\",\"strand_token\":\"t0ken\"")).groupRoster);   // its far players: the server's map list with the token
       assert(refused(withKeys(o,"\"group_roster\":true")));}                                                                   // no relay
+     // The group story display (storypanel.h): off by default; group play; F4 held unless another key is chosen, never one this game or co-op uses.
+     {assert(!mod::parseConfig(relayed).storyPanel&&mod::parseConfig(withKeys(relayed,"\"story_panel\":true")).storyPanel);
+      assert(mod::parseConfig(withKeys(relayed,"\"story_panel\":true")).storyPanelKey==0x73);
+      assert(mod::parseConfig(withKeys(relayed,"\"story_panel\":true,\"story_panel_key\":120")).storyPanelKey==120);
+      assert(refused(withKeys(relayed,"\"story_panel\":1")));                                                       // not a bool
+      assert(refused(withKeys(o,"\"story_panel\":true")));                                                          // no relay
+      assert(refused(withKeys(relayed,"\"story_panel_key\":120")));                                                 // a key without the display
+      for(int key:{0,255,121,122,72,74,75,66,112})                                                                  // F10 and F11 (agree, skip), H, J, K, B, F1
+          assert(refused(withKeys(relayed,"\"story_panel\":true,\"story_panel_key\":"+std::to_string(key))));
+      assert(mod::parseConfig(withKeys(relayed,"\"story_panel\":true,\"story_panel_key\":79")).storyPanelKey==79);   // O is free without the player list
+      assert(refused(withKeys(relayed,"\"story_panel\":true,\"group_roster\":true,\"story_panel_key\":79")));}    // and the player list's with it
      // Carrying another player (carryplayer.h): off by default; the same group play.
      {assert(!mod::parseConfig(relayed).groupCarry&&mod::parseConfig(withKeys(relayed,"\"group_carry\":true")).groupCarry);
       assert(refused(withKeys(relayed,"\"group_carry\":1")));

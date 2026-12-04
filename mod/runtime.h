@@ -109,6 +109,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupscan.h"
 #include "together.h"
 #include "roster.h"
+#include "hudtext.h"
+#include "storypanel.h"
 #include "carryplayer.h"
 #include "reptrace.h"
 #include "repguard.h"
@@ -1601,6 +1603,20 @@ struct Runtime final:ds::Transport {
     std::optional<uint32_t> fakeScanPulse;std::vector<mod::groupscan::Found> fakeScanFound;uint16_t fakeScanRange=0;   // mod_test_scan
 #endif
     void tickGroupScan(uint64_t now);
+    // --- The group story display (storypanel.h, hudtext.h): config story_panel. The order strip (layer 0, under the game's order
+    // tracker) while a shared order has something pending, and the group panel (layer 1, over the pause menu) while story_panel_key is
+    // held, both the game's own HUD text built from the group story state (storyStateDocument). The game thread decides the rows
+    // (tickStoryPanel, 5 times a second at most, at once when the facts change) and hands them over (Panel::want); the elements are
+    // only touched inside the HUD update (uiprobe::hudTapOn calls storyTap there). Fake builds apply from the tick and record.
+    std::unique_ptr<mod::hudtext::Panel> storyStrip,storyBoard;
+    bool storyPanelTried=false,storyPanelUp=false;std::string storyPanelWhy;uint64_t storyPanelAt=0;
+    mod::storypanel::Facts storyFacts;bool storyStripWanted=false,storyBoardWanted=false;uint64_t storyPanelSets=0;int storyLookNotes=0;std::atomic<bool> storyLookFound{false};
+    std::atomic<uint64_t> storyLogic{0},storyCanvas{0},storyTaps{0};
+    std::shared_ptr<mod::uiprobe::Native> storyNative;
+    void tickStoryPanel(uint64_t now);
+    void shutdownStoryPanel();
+    void storyTap(uint64_t logic);
+    mod::hudtext::Backend storyBackend();
     // --- The player list and watching a player in group play (roster.h): opt-in group_roster. Hold O: the players on this
     // server on the game's common telop (F1's caption, help.h), the near ones from the relay (othersShown), the far ones from
     // the server's map list (a separate read, independent of player_map). While it is held, ] and [ pick a player to watch: his row and his

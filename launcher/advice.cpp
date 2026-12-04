@@ -45,7 +45,7 @@ Set apply(Style style,Set s) {
     if(style==Style::Own){
         // company only: the features that were not on before the new ones stay off, loading too
         c.spectate=c.storyBosses=c.enemyPositions=false;s.quickChat=false;
-        for(auto& e:extras()){const std::string k=e.key;c.*e.field=k=="group_materials"||k=="group_signs";}
+        for(auto& e:extras()){const std::string k=e.key;c.*e.field=k=="group_materials"||k=="group_signs"||k=="story_panel";}
         return s;
     }
     // every new feature on; the in-development modes and the unfinished stay off (extras() has them off)
@@ -105,6 +105,7 @@ const std::vector<Setting>& settings() {
             {"lost_cargo_notices","Lost cargo notices","You are told when a friend delivers cargo you lost.","You are not told."},
             {"group_materials","Materials and repairs together","Materials and repairs of a structure follow the structure, whoever pays.","Materials and repairs stay in each game."},
             {"group_signs","Signs at once","Signs your friends put up stand in your world within seconds.","Signs reach you only the slow way."},
+            {"story_panel","Story orders on screen","A short strip under the order tracker says what a shared story order waits for, and holding F4 shows the whole group panel with the game's own text.","You see story orders only in the game's own tracker and in short messages."},
             {"group_pull_free","Help a caught player struggle free","Press N next to a caught friend to help them.","A caught player has to struggle free alone."},
             {"group_carry","Carry a player who is down","Press H next to a friend who is down or caught. H also hands over cargo: while a friend near you is down or caught, or you carry one, H carries; otherwise it hands over.","A player who is down waits for the game to bring them back."},
             {"group_load","Load cargo onto a friend's vehicle","Your hand-over key puts the cargo you hold onto a friend's vehicle. A case that does not fit is left beside it.","Only the owner loads a vehicle."},
