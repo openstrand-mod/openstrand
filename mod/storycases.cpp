@@ -206,5 +206,10 @@ std::set<int64_t> Share::others(uint64_t mission,uint64_t now) const {
         true)out.insert(k.second);
     return out;
 }
+std::vector<Share::Heard> Share::heard(uint64_t now) const {
+    std::vector<Heard> out;
+    for(auto& [k,peer]:ready_)if(now<peer.expires)out.push_back({k.first,k.second,int(peer.e.value),peer.expires>HoldMs?peer.expires-HoldMs:0,peer.e.own,peer.e.name});
+    return out;
+}
 void Share::reset(){ready_.clear();readySaid_.clear();readyTold_.clear();goals_.clear();active_.clear();nextSay_=0;}
 }

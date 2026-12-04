@@ -159,7 +159,7 @@ namespace mod_runtime {
              const auto why=mod::mulepool::install(*sampler,want,wrote);
              note(why.empty()?("MULEPOOL actor pool "+std::to_string(wrote)+(wrote!=256?" (patched at start-up; the game's registry bounds it to "+std::to_string(mod::mulepool::Max)+")":" (the game's)")+"\n").c_str()
                              :("MULEPOOL actor pool left at 256: "+why+"\n").c_str());}
-            vehicleCommand=path.parent_path()/"puppet.vehicle";storyFolder=path.parent_path();storyCommand=path.parent_path()/"puppet.story";
+            vehicleCommand=path.parent_path()/"puppet.vehicle";storyFolder=path.parent_path();storyCommand=path.parent_path()/"puppet.story";storyViewCommand=path.parent_path()/"puppet.storyview";
             vehicleMonitor=std::make_unique<mod::vehicle::Monitor>(*sampler);
             environmentCommand=path.parent_path()/"puppet.environment";
             environmentReader=std::make_unique<mod::environment::Reader>(*sampler);

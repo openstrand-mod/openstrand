@@ -40,6 +40,8 @@ SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
 HEADERS += handin_gate.h
 SRC += earlyfinish.cpp
 HEADERS += earlyfinish.h
+SRC += mod_runtime_storystate.cpp
+HEADERS += ../world/storystate.h
 SRC += btprobe.cpp
 HEADERS += btprobe.h
 SRC += promptlab.cpp hudrow.cpp handprompt.cpp
@@ -277,6 +279,12 @@ build/fake-vehicleload-precedence.so: $(SRC) $(HEADERS) | build
 # H in group play never takes the item out of the giver's load (test_handover_group.py must fail on it).
 build/fake-handover-group.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_HANDOVER_GROUP -fPIC -shared $(SRC) -o $@
+# The group story state is published once and never again; this game's own announcement counted twice (test_story_state_group.py must fail on each).
+STORYSTATE_FAKES = build/fake-storystate-frozen.so build/fake-storystate-own-twice.so
+build/fake-storystate-frozen.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_FROZEN -fPIC -shared $(SRC) -o $@
+build/fake-storystate-own-twice.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_OWN_TWICE -fPIC -shared $(SRC) -o $@
 # The case ledger's Delete actions dropped: the loser's and the giver's copies stay (test_cases_group.py must fail on it).
 build/fake-cases-no-delete.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_DELETE -fPIC -shared $(SRC) -o $@
@@ -430,6 +438,7 @@ host: identity build/mod.so build/mod-no-build.so build/mod-no-interpolation.so 
 # What the recipe below and the tool and fake-world tests at the end of this file need.
 TEST_INPUTS = build/fake-cases-truck-porter.so board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-cases-no-delete.so build/fake-cases-reserve-near.so build/fake-cases-no-move.so build/fake-cases-no-life.so build/fake-cases-no-amount.so build/fake-vehicleload-group.so build/fake-vehicleload-precedence.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-pause-flag.so build/fake-pause-cutscene.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so build/fake-worldmules-forget.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/openstrand-server build/fake-cases-no-give.so build/fake-cases-no-lose.so build/fake-cases-no-arrive.so build/fake-cases-ground-life-up.so build/fake-cases-poke-ignored.so build/fake-cases-poke-not-sent.so
 TEST_INPUTS += $(PARTNER_EVENT_FAKES)
+TEST_INPUTS += $(STORYSTATE_FAKES)
 .PHONY: unit-test
 unit-test: $(TEST_INPUTS)
 	./build/unit
@@ -1777,6 +1786,7 @@ $(eval $(call world_test,pings_group,test_pings_group.py ../world/build/openstra
 $(eval $(call world_test,signals_group,test_signals_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,handover_group,test_handover_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,cases_group,test_cases_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,story_state_group,test_story_state_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,vehicleload_group,test_vehicleload_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,signs_group,test_signs_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,rescue_group,test_rescue_group.py ../world/build/openstrand-server))

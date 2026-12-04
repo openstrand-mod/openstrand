@@ -148,6 +148,7 @@ public:
     // The story units (mission, unit) the ledger says another porter delivered, for the
     // early finish (earlyfinish.h), which counts such a unit as not missing.
     std::set<std::pair<uint64_t,int>> deliveredByOthers() const;
+    std::vector<Case> units() const {std::vector<Case> out;for(auto& [id,e]:cases_)if(e.c.unit>=0&&e.c.mission)out.push_back(e.c);return out;}   // the story units known here
     bool helloPending() const {return helloPending_;}
     bool mirror(uint64_t slot) const;
     size_t mapped() const;

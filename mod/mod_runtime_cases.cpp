@@ -355,10 +355,12 @@ namespace mod_runtime {
         if(verb=="order"){
             uint64_t m=0;std::string what;in>>m>>what;if(!m)return 0;
             if(what=="open"){fakeMissions[m];return 1;}
-            if(what=="close")return fakeMissions.erase(m)?1:0;
+            if(what=="close"){fakeStoryUnits.erase(m);return fakeMissions.erase(m)?1:0;}
             if(!fakeMissions.count(m))return 0;
             if(what=="deliver"){int u=-1;in>>u;if(u<0||u>63)return 0;fakeMissions[m].delivered.insert(uint8_t(u));return 1;}
             if(what=="dest"){std::array<double,3> at{};in>>at[0]>>at[1]>>at[2];if(in.fail())return 0;fakeMissions[m].hasDestination=true;fakeMissions[m].destination=at;return 1;}
+            // "order M story N": the story look reads it too, a main order of N units (story co-op: storycases.h, ../world/storystate.h).
+            if(what=="story"){int n=0;in>>n;if(n<1||n>64)return 0;fakeStoryUnits[m]=n;return 1;}
             return 0;}
         // "remove HASH": the game takes the record (a hand-in at its terminal).
         if(verb=="remove"){uint32_t hash=0;in>>hash;size_t before=fakeLedger.size();

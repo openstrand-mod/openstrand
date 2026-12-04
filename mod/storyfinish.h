@@ -47,6 +47,7 @@ public:
     // Called only after reading the exact candidate and atomically publishing the manifest.
     void published();
     void failed(){saving_=false;candidate_.reset();quietSince_.reset();}
+    bool saving() const {return saving_;}   // a checkpoint is being captured for the group (the story state's host_save)
 private:
     Step look(const View&);
     void complete(uint64_t id,const View&);

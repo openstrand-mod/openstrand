@@ -172,7 +172,7 @@ void Finish::hear(const groupevents::Answer& a,uint64_t now){
             if(o.stamp&&o.stamp>=e.stamp)continue;
 #endif
             const bool same=o.nonce==e.value;
-            o.stamp=e.stamp;o.nonce=e.value;o.cases=e.data.size();
+            o.stamp=e.stamp;o.nonce=e.value;o.cases=e.data.size();o.units.assign(e.data.begin(),e.data.end());
             o.name=e.name.empty()?"A player":e.name.substr(0,64);
             // A repeat never makes a question longer.
 #ifndef MUTANT_EARLY_LONGER
@@ -250,6 +250,16 @@ unsigned Finish::agreed(uint64_t mission,const Ask& a) const {
             true)++n;
     }
     return n;
+}
+Finish::Picture Finish::picture(uint64_t now) const {
+    Picture p;p.self=self_;
+    for(auto& [m,a]:asks_)if(now<a.started+AskMs){Picture::Asked x;x.mission=m;x.party=self_;x.nonce=a.nonce;x.units.assign(a.units.begin(),a.units.end());x.started=a.started;x.own=true;p.asks.push_back(x);}
+    for(auto& [who,o]:others_)if(o.nonce&&now<o.expires){Picture::Asked x;x.mission=who.first;x.party=who.second;x.nonce=o.nonce;x.started=o.expires>AskMs?o.expires-AskMs:0;x.name=o.name;
+        x.units=o.units;p.asks.push_back(x);}
+    for(auto& [who,v]:answers_)p.answers.push_back({who.first,who.second,v.nonce,v.to});
+    for(auto& [who,v]:votes_)p.answers.push_back({who.first,self_,v.nonce,who.second});
+    for(auto& [m,t]:tokens_)if(now<t.expires&&!t.passed)p.permits.push_back({m,t.expires});
+    return p;
 }
 Step Finish::step(uint64_t now){
     Step out;

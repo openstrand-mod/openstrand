@@ -128,6 +128,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupwear.h"
 #include "grouporders.h"
 #include "storycases.h"
+#include "../world/storystate.h"
 #include "roadshare.h"
 #include "groupfootpaths.h"
 #include "freebuild.h"
@@ -1753,6 +1754,7 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
     std::vector<mod::cargo::Record> fakeLedger;uint32_t fakeLedgerNext=3000;uint64_t fakeLedgerSlot=0x5000;   // the fake porter's load and the world's cargo near him
     std::map<uint64_t,mod::caseledger::Mission> fakeMissions;                                                 // the fake game's orders under way (game axes)
+    std::map<uint64_t,int> fakeStoryUnits;                                                                    // of those, the story orders its story look reads: their unit count
     int fakeLedgerCommand(const std::string& text);                       // mod_test_cases
 #endif
     // --- Cargo handed to another player in group play (handover.h): with group_handover. The key (H) takes an offer
@@ -2415,6 +2417,15 @@ struct Runtime final:ds::Transport {
     mod::storycases::Share storyCases;uint64_t storyCasesAt=0,storyCasesPorter=0;bool storyCasesOn=true;
     mod::storycases::Policy storyPolicy;std::future<mod::strand::Fetched> storyPolicyRead;uint64_t storyPolicyNext=0;
     void tickStoryCases(uint64_t now);
+    // The group story state (../world/storystate.h, docs/design/group-story-state.md): built at the end of each story look
+    // (1 Hz, game thread) and published whole under storyViewLock; any thread takes the last one (storyStateDocument), and
+    // its ages and countdowns are those of the read. A replay (puppet.storyview "replay FILE") is shown instead until "live".
+    struct StorySnapshot {world::storystate::State state;uint64_t revision=0;};
+    std::mutex storyViewLock;std::shared_ptr<const StorySnapshot> storyView;std::string storyViewKey;uint64_t storyViewRevision=0;
+    std::vector<world::storystate::Frame> storyReplay;uint64_t storyReplayStart=0;std::filesystem::path storyViewCommand;
+    void publishStoryState(const mod::storycases::View&,const mod::storycases::Settings&,uint64_t now);
+    json::Value storyStateDocument();
+    void tickStoryView();   // the lab verbs of puppet.storyview: print, replay FILE, live
     // Persistent group craters, independently opt-in; reads survive loading/private-room gates.
     mod::groupvoidouts::Group groupVoids;std::vector<std::u16string> voidLines;
     std::function<uint32_t()> groupVoidArea;uint64_t groupVoidAt=0;bool groupVoidTried=false;

@@ -1030,6 +1030,7 @@ namespace mod_runtime {
         if(f=="puppet.gear")return has(gearCommand)&&gears?"":"needs puppet_probe and the gear copies";
         if(f=="puppet.marker")return has(markerCommand)?"":lab;
         if(f=="puppet.story")return config.puppetProbe&&has(storyCommand)?"":lab;
+        if(f=="puppet.storyview")return config.puppetProbe&&has(storyViewCommand)?"":lab;
         if(f=="puppet.ui")return has(uiCommand)?"":lab;
         if(f=="puppet.handin")return has(handinCommand)&&config.gameThread&&dispatchVerified?"":lab;
         if(f=="puppet.vehicle")return vehicleMonitor&&has(vehicleCommand)?"":"no vehicle reader here";

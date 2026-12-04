@@ -678,6 +678,7 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<"]";
 #endif
          o<<"}";}
+        o<<",\"story_state\":"<<r.storyStateDocument().dump();   // the group story state (../world/storystate.h), read now
         {o<<",\"group_cases\":{\"on\":"<<(r.caseCore?"true":"false")<<",\"account\":\""<<r.caseAccount<<"\",\"mapped\":"<<(r.caseCore?r.caseCore->mapped():0)
           <<",\"sent\":"<<r.caseCount.sent<<",\"fed\":"<<r.caseCount.fed<<",\"created\":"<<r.caseCount.created<<",\"added\":"<<r.caseCount.added
           <<",\"deleted\":"<<r.caseCount.deleted<<",\"unapplied\":"<<r.caseCount.unapplied<<",\"notices\":"<<r.caseCount.notices<<",\"failed\":"<<r.caseCount.failed<<",\"vetoes\":"<<r.caseCount.vetoes<<",\"moves\":"<<r.caseCount.moves

@@ -52,13 +52,21 @@ public:
     bool needed(uint64_t now) const;   // the hand-in gate is to be installed
     bool idle() const {return asks_.empty()&&tokens_.empty()&&farewells_.empty()&&votes_.empty()&&others_.empty()&&info_.empty()&&log_.empty()&&told_.empty();}
     bool refused() const {return refused_;}
+    // For the group story state (../world/storystate.h): this game's open questions, its permissions, the others' open
+    // questions and every answer heard (to: the asker's party; voter 0: this player, `self` when the server said it).
+    struct Picture {
+        struct Asked {uint64_t mission=0;int64_t party=0,nonce=0;std::vector<int> units;uint64_t started=0;std::string name;bool own=false;};
+        struct Answer {uint64_t mission=0;int64_t voter=0,nonce=0,to=0;};
+        int64_t self=0;std::vector<Asked> asks;std::vector<Answer> answers;std::vector<std::pair<uint64_t,uint64_t>> permits;   // mission, expires
+    };
+    Picture picture(uint64_t now) const;
 private:
     std::string told_;uint64_t toldUntil_=0;
     struct Ask {int64_t nonce=0;std::set<uint8_t> units;uint64_t started=0,said=0;unsigned quick=0;};
     struct Token {std::set<uint8_t> units;uint64_t expires=0,passed=0;};
     struct Farewell {unsigned left=Farewells;uint64_t next=0;};
     struct Vote {int64_t nonce=0;uint64_t said=0;unsigned quick=0;};
-    struct Other {uint64_t stamp=0;int64_t nonce=0;size_t cases=0;std::string name;uint64_t expires=0;};   // a friend's question
+    struct Other {uint64_t stamp=0;int64_t nonce=0;size_t cases=0;std::string name;uint64_t expires=0;std::vector<int> units;};   // a friend's question
     struct Answer {uint64_t stamp=0;int64_t nonce=0,to=0;};                                                // a friend's vote
     using Who=std::pair<uint64_t,int64_t>;   // mission, player
     bool usable(uint64_t now) const;

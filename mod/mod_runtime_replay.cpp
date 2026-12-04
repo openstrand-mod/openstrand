@@ -373,10 +373,21 @@ namespace mod_runtime {
         v.finish=settings.finish;
         const bool gated=!cache.available||cache.gated||!anchor.entity;
         v.loading=worldGoing().second;
+#ifdef MOD_FAKE_NETWORK
+        // The fake game's story orders (mod_test_cases "story M units N", "order M deliver U", "order M dest X Y Z"): game axes.
+        (void)gated;v.porter=cache.local.position;   // the porter and the destinations in one frame (only their distance counts)
+        for(auto& [m,n]:fakeStoryUnits)if(auto x=fakeMissions.find(m);x!=fakeMissions.end()){
+            v.orders.push_back({m,mod::orders::Progress,0,0});
+            for(int u=0;u<n;++u)v.units.push_back({m,uint8_t(u),uint16_t(x->second.delivered.count(uint8_t(u))?mod::orders::Delivered:mod::orders::NotDelivered)});
+            if(x->second.hasDestination){auto& d=x->second.destination;v.goals[m]={d[0],d[2],d[1]};earlyGoals[m]=true;}}
+        if(false)
+#else
         v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
         v.units=mod::orders::readUnits(*sampler,sampler->base);
         if(anchor.pose.available)v.porter=mod::puppet::transform(anchor.pose).position;
-        if(!gated&&!inEvent)try {auto call=mod::orders::nativeGoal(*sampler);
+        if(!gated&&!inEvent)
+#endif
+        try {auto call=mod::orders::nativeGoal(*sampler);
             for(auto& g:mod::orders::readGoals(*sampler,sampler->base,0,call)){
                 if(g.found)earlyGoals[g.id]=g.points==0||g.points==1;   // 0: the order's own goal point; -1: unknown
                 if(g.points>1)v.multipleGoals.insert(g.id);
@@ -409,11 +420,13 @@ namespace mod_runtime {
                 caseMissions[m]=x;}
         }
         lookEarlyFinish(v,settings,now);
+        publishStoryState(v,settings,now);
         for(auto& line:step.info)orderLines.push_back(mod::debugmenu::wide(line));
         for(auto& line:step.log)note((line+"\n").c_str());
         if(!step.say.empty())if(auto* courier=groupCourier())courier->send(std::move(step.say));
     }
     void Runtime::tickGroupOrders(uint64_t now){
+        tickStoryView();
         tickStoryCases(now);
         if(!config.groupOrders||config.strandToken.empty()||!sampler)return;
         if(!orderTried){orderTried=true;try{orderRequest=mod::orders::nativeRequest(*sampler);}catch(const std::exception& e){note((std::string("ORDER unavailable: ")+e.what()+"\n").c_str());}}
