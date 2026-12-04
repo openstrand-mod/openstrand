@@ -158,11 +158,11 @@ std::map<int,std::string> controlNames;
 HWND tips=nullptr;
 std::wstring tipText;
 // A check box or radio button says in its own label how far its feature is: "New - please test", "Legacy" or "In development"
-// (options_text.h). The style tiles are too narrow for it: their help line and the style text say it.
+// (options_text.h). The style and mode tiles are too narrow for it: their help line and the style text say it.
 std::wstring withBadge(const char* name,const wchar_t* klass,const wchar_t* text,DWORD style){
     std::wstring shown=text?text:L"";
     auto kind=style&BS_TYPEMASK;
-    if(wcscmp(klass,L"BUTTON")||(kind!=BS_AUTOCHECKBOX&&kind!=BS_AUTORADIOBUTTON)||!strncmp(name,"Style",5))return shown;
+    if(wcscmp(klass,L"BUTTON")||(kind!=BS_AUTOCHECKBOX&&kind!=BS_AUTORADIOBUTTON)||!strncmp(name,"Style",5)||!strcmp(name,"Host")||!strcmp(name,"Join")||!strcmp(name,"Solo")||!strcmp(name,"PubChoice"))return shown;   // the mode tiles too
     auto o=launcher::optiontext::forControl(name);
     if(!o)return shown;
     auto badge=launcher::optiontext::badge(*o);

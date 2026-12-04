@@ -10,7 +10,7 @@ const std::vector<StyleText>& styles() {
           "Finishing an order with cases missing needs a friend to agree (hold F10).",
           "A cutscene is skipped when more than half of you vote for it.",
           "Players near each other meet the same MULEs in the same places."},
-         "You may wait for a friend who carries the last case, and for up to about two minutes after they leave."},
+         "A case a friend carries stays theirs: finish early only with their agreement, or wait. If they leave, their cases go back to the ground where they were after about ten minutes (the server owner can change this)."},
         {Style::Together,"Stay together","For a group that always plays at the same time and wants to do everything side by side.",
          {"Missing cases appear once everyone with the order is at the destination.",
           "Cargo is handed over and loaded as in Story with friends.",
