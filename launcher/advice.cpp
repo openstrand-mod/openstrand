@@ -4,28 +4,25 @@
 namespace launcher::advice {
 const std::vector<StyleText>& styles() {
     static const std::vector<StyleText> v{
-        {Style::Story,"Story with friends","Recommended. For 2 to 4 friends at about the same place in the story.",
+        {Style::Story,"Story with friends","Recommended. For 2 to 4 friends at about the same place in the story, with every new co-op feature on.",
          {"Friends with the same story order share its cases through the server: each case is in one porter's hands at a time. Whoever takes it has it, and the others' copies go. Each of you still hands in and finishes your own order, so everyone's story moves on.",
           "You can hand cargo to a friend next to you (H) and load it onto their vehicle.",
           "Finishing an order with cases missing needs a friend to agree (hold F10).",
           "A cutscene is skipped when more than half of you vote for it.",
-          "Players near each other meet the same MULEs in the same places."},
-         "A case a friend carries stays theirs: finish early only with their agreement, or wait. If they leave, their cases go back to the ground where they were after about ten minutes (the server owner can change this)."},
+          "Players near each other meet the same MULEs in the same places and fight story bosses together.",
+          "Signals, shouts, blood and rescue, lost-cargo notices, craters, vehicles, ziplines, map pins, gestures, quick chat and the player list are on. Options that are in development or unfinished stay off."},
+         "More keys to know. A case a friend carries stays theirs: finish early only with their agreement, or wait. If they leave, their cases go back to the ground where they were after about ten minutes (the server owner can change this)."},
         {Style::Together,"Stay together","For a group that always plays at the same time and wants to do everything side by side.",
          {"Missing cases appear once everyone with the order is at the destination.",
-          "Cargo is handed over and loaded as in Story with friends.",
+          "Everything else is on as in Story with friends.",
           "An order is finished only with every case.",
           "A cutscene is skipped only when everyone votes for it."},
          "One player who is away or idle holds up the others. Choose another style when someone has to leave for a while."},
-        {Style::Own,"Own pace","For friends who want company, not shared deliveries.",
+        {Style::Own,"Own pace","For friends who each play their own story side by side and want company, without the newer co-op features.",
          {"You see each other and each other's structures, and deliver alone.",
+          "The new features (signals, rescue, story bosses, vehicles and the rest) are off; you can switch any of them on.",
           "Nobody waits for anybody, and everyone skips cutscenes on their own."},
-         "Your stories drift apart quickly, and then you can no longer share orders."},
-        {Style::Everything,"Everything new (for testers)","For testers. Turns on the story co-op options that still need testing, as well as Story with friends.",
-         {"Story cargo, hand-over and loading as in Story with friends.",
-          "Signals, shouts, blood rescue, lost-cargo notices, shared story bosses, craters, vehicles, ziplines, map pins, gestures, quick chat and more.",
-          "Options marked Unfinished or In development stay off."},
-         "More keys to know and more that can go wrong. Back up your saves first (Saves page), and choose it only when the whole group does."},
+         "Your stories drift apart quickly, and then you no longer have the same orders. A shared order still shares its cases."},
     };
     return v;
 }
@@ -36,31 +33,32 @@ const StyleText& text(Style s) {
 namespace {
 // The options that show a known fault or a missing part (options_text.cpp "Unfinished") are never turned on by a style.
 bool unfinished(const std::string& key){return key=="group_scan";}
-// The modes that are in development and not ready for testing (options_text.cpp): "Everything new" leaves them off.
-bool notReady(const std::string& key){return key=="group_replays"||key=="group_boss_replays"||key=="fight_handoff";}
 std::string flag(bool b){return b?"1":"0";}
 }
 Set apply(Style style,Set s) {
     if(style==Style::Custom)return s;
     const GroupChoices d;
     auto& c=s.choices;
-    c.storyCases=false;c.storyFinish=d.storyFinish;c.storyEarly=d.storyEarly;
-    c.cutsceneSkip=d.cutsceneSkip;
-    c.spectate=c.storyBosses=c.hostFights=c.joinFights=c.enemyPositions=false;
+    c.storyFinish=d.storyFinish;c.storyEarly=d.storyEarly;c.cutsceneSkip=d.cutsceneSkip;
+    c.hostFights=c.joinFights=false;
     c.enemyAuthority=d.enemyAuthority;   // on in every style
-    for(auto& e:extras())c.*e.field=e.on;   // materials, signs and loading are on in a style, off in none but the next line
-    s.quickChat=false;
-    if(style==Style::Own){c.groupLoad=false;return s;}
-    c.storyCases=true;c.storyEarly="ask";c.cutsceneSkip="majority";c.enemyPositions=true;
-    if(style==Style::Together){c.storyFinish="together";c.storyEarly="all";c.cutsceneSkip="all";}
-    if(style==Style::Everything){
-        c.spectate=c.storyBosses=true;s.quickChat=true;
+    if(style==Style::Own){
+        // company only: the features that were not on before the new ones stay off, loading too
+        c.spectate=c.storyBosses=c.enemyPositions=false;s.quickChat=false;
+        for(auto& e:extras()){const std::string k=e.key;c.*e.field=k=="group_materials"||k=="group_signs";}
+        return s;
+    }
+    // every new feature on; the in-development modes and the unfinished stay off (extras() has them off)
+    c.storyEarly="ask";c.cutsceneSkip="majority";c.enemyPositions=true;
+    c.spectate=c.storyBosses=true;s.quickChat=true;
+    for(auto& e:extras()){
 #ifndef MUTANT_ADVICE_UNFINISHED
-        for(auto& e:extras())c.*e.field=!unfinished(e.key)&&!notReady(e.key);
+        c.*e.field=e.on&&!unfinished(e.key);
 #else
-        for(auto& e:extras())c.*e.field=!notReady(e.key);
+        c.*e.field=e.on||unfinished(e.key);
 #endif
     }
+    if(style==Style::Together){c.storyFinish="together";c.storyEarly="all";c.cutsceneSkip="all";}
     return s;
 }
 Style styleOf(const Set& s) {
@@ -74,9 +72,6 @@ Style styleOf(const Set& s) {
 const std::vector<Setting>& settings() {
     static const std::vector<Setting> v=[]{
         std::vector<Setting> o{
-            {"share_story_cases","Split story cargo","1",{
-                {"1","On","Friends with the same story order share its cases through the server. Each case is in one porter's hands at a time: whoever takes it has it, and the others' copies go. You each still hand in your own order."},
-                {"0","Off","Nothing is shared: each of you carries and delivers every case."}}},
             {"story_finish","Finish story orders","each",{
                 {"each","Each player on their own","Nobody waits for the others to finish. Your stories drift apart if someone delivers much later."},
                 {"together","Everyone meets at their destinations","Missing cases appear when everyone with the order is within 60 m of their destination. One player who is away holds up the rest."},
@@ -129,8 +124,9 @@ const std::vector<Setting>& settings() {
             {"group_boss_replays","Story boss on demand","Fight a whale or titan replay together without the story save.","Those bosses are met in the story only."},
             {"fight_handoff","Fights carry on when a player leaves","Another player takes the fight over.","The fight ends for everyone when its player leaves."},
         };
-        // group_load, group_materials and group_signs are on in the recommended style, so recommended is "1" for them
-        for(auto& t:toggles){const std::string k=t.key;const bool on=k=="group_load"||k=="group_materials"||k=="group_signs";
+        // what the recommended style turns on is recommended ("1"); the modes in development and the unfinished are the player's taste
+        const Set story=apply(Style::Story,Set{});
+        for(auto& t:toggles){const bool on=valueOf(story,t.key)=="1";
             o.push_back({t.key,t.label,on?"1":"",{{"1","On",t.on},{"0","Off",t.off}}});}
         return o;
     }();
@@ -176,7 +172,7 @@ std::vector<std::string> differences(const Set& s) {
     return out;
 }
 namespace {
-const std::pair<const char*,Style> RuleNames[]={{"story",Style::Story},{"together",Style::Together},{"own",Style::Own},{"everything",Style::Everything}};
+const std::pair<const char*,Style> RuleNames[]={{"story",Style::Story},{"together",Style::Together},{"own",Style::Own},{"everything",Style::Story}};
 // `s` with one setting at `value` (one of its values).
 Set with(Set s,const std::string& key,const std::string& value) {
     if(key=="quick_chat"){s.quickChat=value=="1";return s;}
@@ -196,6 +192,7 @@ bool shared(const std::string& key) {
 std::string rule(const Set& s) {
     std::string best;
     for(auto& n:RuleNames){
+        if(std::string(n.first)=="everything")continue;   // a server's older name for the recommended style
         auto base=apply(n.second,s);std::string text=n.first;
         for(auto& x:settings())if(shared(x.key)&&valueOf(s,x.key)!=valueOf(base,x.key))text+="+"+x.key+"="+valueOf(s,x.key);
         if(best.empty()||text.size()<best.size())best=text;
@@ -232,9 +229,45 @@ std::string ruleWords(const std::string& text) {
     if(!styleNamed(text.substr(0,at),style))return {};
     return std::string(advice::text(style).label)+(at==std::string::npos?"":", with the host's own changes");
 }
+namespace {
+// Settings the one-time upgrade leaves as the player has them: none by themselves. A player whose chosen style is Own pace is
+// skipped as a whole (their features follow the style).
+[[maybe_unused]] bool exemptFromUpgrade(const std::string& key){(void)key;return false;}
+}
+Upgrade upgradeDefaults(const std::string& ini) {
+    Upgrade u;u.ini=ini;
+#ifndef MUTANT_UPGRADE_NEVER
+    if(strand::iniGet(ini,"launcher",DefaultsKey)==DefaultsVersion)return u;
+    u.ini=strand::iniSet(u.ini,"launcher",DefaultsKey,DefaultsVersion);
+#ifndef MUTANT_UPGRADE_FRESH_LISTS
+    if(fresh(ini))return u;   // nothing was ever saved: the defaults apply, there is nothing to change or tell
+#endif
+#ifndef MUTANT_UPGRADE_OWN
+    if(styleOf(Set{groupChoicesFromIni(ini),strand::iniGet(ini,"launcher","quick_chat")!="0"})==Style::Own)return u;   // Own pace is a way to play, not a leftover
+#endif
+    std::vector<std::string> keys{"spectate","group_bosses","quick_chat"};
+    for(auto& e:extras())if(e.on)keys.push_back(e.key);
+    for(auto& k:keys){
+        if(exemptFromUpgrade(k)||strand::iniGet(ini,"launcher",k)!="0")continue;
+#ifndef MUTANT_UPGRADE_NO_WRITE
+        u.ini=strand::iniSet(u.ini,"launcher",k,"1");
+#endif
+        u.turnedOn.push_back(k);
+    }
+#else
+    (void)ini;
+#endif
+    return u;
+}
+std::string upgradeNotice(const std::vector<std::string>& keys) {
+    if(keys.empty())return {};
+    std::string names;
+    for(auto& k:keys){auto x=setting(k);names+=(names.empty()?"":", ")+(x?x->label:k);}
+    return "This version turned on: "+names+".\n\nThe new co-op features are on by default now. You can switch any of them off again on the Group settings page; it will stay as you set it.";
+}
 bool fresh(const std::string& ini) {
 #ifndef MUTANT_ADVICE_FRESH
-    return strand::iniGet(ini,"launcher","player_id").empty()&&strand::iniGet(ini,"launcher","share_story_cases").empty();
+    return strand::iniGet(ini,"launcher","player_id").empty()&&strand::iniGet(ini,"launcher","story_finish").empty();
 #else
     (void)ini;return true;
 #endif

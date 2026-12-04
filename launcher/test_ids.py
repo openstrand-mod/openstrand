@@ -67,7 +67,7 @@ def main():
         print('ids: clash:\n  ' + '\n  '.join(bad)); return 1
     mutants = {
         'a label takes an enumerator id': ('label(0,252,', 'label(0,101,'),
-        'the group page falls back into the labels': ('StoryCases=300', 'StoryCases'),
+        'the group page falls back into the labels': ('QuickChatBox=300', 'QuickChatBox'),
         'two labels share a literal id': ('label(PageGroup,278,', 'label(PageGroup,293,'),
     }
     for name, (old, new) in mutants.items():

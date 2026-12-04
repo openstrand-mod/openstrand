@@ -12,7 +12,7 @@
 namespace launcher::advice {
 // Everything a play style sets. Keys and the distances of far characters are the player's own and never touched.
 struct Set {GroupChoices choices;bool quickChat=false;};
-enum class Style {Story,Together,Own,Everything,Custom};
+enum class Style {Story,Together,Own,Custom};
 struct StyleText {
     Style style;
     const char* label;                 // the tile
@@ -20,7 +20,7 @@ struct StyleText {
     std::vector<const char*> means;    // what happens, one sentence each
     const char* watch;                 // what it costs, one or two sentences
 };
-const std::vector<StyleText>& styles();        // the four to choose from, the recommended one first
+const std::vector<StyleText>& styles();        // the three to choose from, the recommended one first
 const StyleText& text(Style);                  // not Custom
 // `s` with what the style sets. Custom changes nothing.
 Set apply(Style,Set s);
@@ -49,6 +49,17 @@ std::string rule(const Set&);              // the nearest style, then +key=value
 // `s` with a rule's shared settings. Unknown parts are skipped (a newer launcher's); anything that is not a rule changes nothing.
 Set follow(const std::string& rule,Set s);
 std::string ruleWords(const std::string& rule);   // "Stay together", "Stay together, with the host's own changes", "" for none
+// The one-time upgrade to the defaults of this version (owner, 2026-12-04): every new feature a launcher.ini has turned off is
+// turned on, once, and recorded (defaults_version). Later starts keep the player's choices. A launcher.ini that was never saved
+// has nothing to change, and one whose style is Own pace is left alone. `turnedOn` lists the launcher.ini keys that changed
+// from 0 to 1.
+inline constexpr const char* DefaultsKey="defaults_version";
+inline constexpr const char* DefaultsVersion="1";
+struct Upgrade {std::string ini;std::vector<std::string> turnedOn;};
+Upgrade upgradeDefaults(const std::string& ini);
+// What the one-time upgrade tells the player (group_features.h upgradeDefaults): the settings it turned on, by their names in the
+// launcher. "" for none.
+std::string upgradeNotice(const std::vector<std::string>& keys);
 // A launcher that was never started (no player number, no group choice saved) begins with the recommended style. Saved
 // choices are never changed.
 bool fresh(const std::string& ini);
