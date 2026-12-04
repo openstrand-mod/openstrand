@@ -93,8 +93,6 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
 #endif
     if(key=="story_cases")return value=="players"?"Story cargo: each player's own sharing setting applies.":
         value=="off"?"Story cargo: nobody shares story cases.":"Story cargo: every player with group orders enabled shares story cases, without a local sharing setting.";
-    if(key=="story_take_cases")return value=="players"?"Story cargo: each player's own take-order setting applies.":
-        value=="keep"?"Story cargo: you keep all cases when taking an order.":"Story cargo: taking an order removes fresh carried duplicates already held by your group.";
     if(key=="story_finish")return value=="players"?"Story cargo: each player's own finish style applies.":
         value=="host"?"Story cargo: the story host hands in; friends can choose the host's finished save at their next start. Everyone can still finish independently.":
         value=="together"?"Story cargo: wait for players with the order at their destinations, then hand in together.":"Story cargo: each player finishes independently.";
@@ -105,10 +103,6 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="story_early_finish")return value=="players"?"Story cargo: each player's own early-finish setting applies.":
         value=="all"?"Story cargo: a story order is finished only with every case; partial deliveries stay possible.":
         value=="ask"?"Story cargo: finishing a story order with cases missing needs the agreement of everyone who has the order.":"Story cargo: everyone may finish a story order with cases missing, as the game allows.";
-    if(key=="story_last_case")return value=="players"?"Story cargo: each player's own last-case setting applies.":
-        value=="delivered"?"Story cargo: missing cases wait for a friend's hand-in, then arrive at the destination.":"Story cargo: missing cases arrive when you reach the destination, even while friends carry them.";
-    if(key=="story_delivered_cargo")return value=="players"?"Story cargo: each player's own delivered-cargo setting applies.":
-        value=="remove"?"Story cargo: carried cases already delivered by another player are removed.":"Story cargo: you keep carried cases already delivered by another player.";
 #ifdef MUTANT_CUTSCENE_TEXT
     if(key=="cutscene_skip")return key+" "+value;
 #endif
@@ -398,9 +392,9 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(!me)return noticeTokenRefused();
     Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
-    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","casehold","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
+    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
         d.get("value").integer()>(storycases::finishKind(kind)?storycases::NonceMax:1000))
-        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, casehold, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear or cutscene, an integer key, a value 0..1000");
+        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear or cutscene, an integer key, a value 0..1000");
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
@@ -431,9 +425,8 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
 #endif
 
 #ifndef MUTANT_STORYCASES_LIFECYCLE
-        if(kind=="order"&&storycases::reserved(party))return refuse(400,"story-party","story parties only share case units and holds");
+        if((kind=="order"||kind=="unit")&&storycases::reserved(party))return refuse(400,"story-party","a party of an order is a number below 2^52 (the larger ones are reserved)");
 #endif
-        if(kind!="caseready"&&!finishing&&(storycases::reserved(party)||kind=="casehold")&&!storycases::valid(party,key))return refuse(400,"story-party","case party must name the unit's mission");
         if((kind!="caseready"&&!finishing&&!d.get("party").isInt())||party<1||party>MaxParty||(kind=="order"&&(value<1||value>3))||(kind=="unit"&&value!=1))
             return refuse(400,"event","an order needs a party 1..2^53-1 and a value 1 (start), 2 (success) or 3 (fail); a unit the value 1");
         auto numbers=[&](const char* k,std::vector<double>& out,size_t most,double bound){
@@ -441,27 +434,11 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
             if(v.kind()!=json::Value::Array||v.items().size()>most)return false;
             for(auto& x:v.items()){if(!x.isInt()&&x.kind()!=json::Value::Real)return false;const double n=x.real();if(!std::isfinite(n)||std::fabs(n)>bound)return false;out.push_back(n);}
             return true;};
-        if(!numbers("place",place,3,1e7)||(!place.empty()&&place.size()!=3)||!numbers("data",data,kind=="casehold"?6:kind=="finishask"?storycases::AskUnitsMax:kind=="unit"&&storycases::reserved(party)?7:EventDataMax,finishing?double(storycases::NonceMax):1e10))
+        if(!numbers("place",place,3,1e7)||(!place.empty()&&place.size()!=3)||!numbers("data",data,kind=="finishask"?storycases::AskUnitsMax:EventDataMax,finishing?double(storycases::NonceMax):1e10))
             return refuse(400,"event","place is three numbers; data is bounded by the event kind");
 #ifndef MUTANT_EARLY_SERVER_DATA
         if(finishing&&(!storycases::finishValid(kind,key,value,place,data)||!d.get("serial").isInt()||d.get("serial").integer()<1))
             return refuse(400,"story-early","a mission, a whole number 0 or above, the unit numbers or the asking player, and a positive sequence are needed");
-#endif
-        if(kind=="casehold"){
-            if(!d.get("serial").isInt()||d.get("serial").integer()<=0)return refuse(400,"story-case","a positive hold sequence is needed");
-            auto word=[](double n){return n>=1&&n<=4294967295.0&&std::floor(n)==n;};
-            if((value!=0&&value!=1)||place.size()!=3||data.size()!=6||!word(data[0])||!word(data[1])||
-                data[2]<1||data[2]>15||std::floor(data[2])!=data[2]||!(int(data[2])&1)||(int(data[2])&2)||data[3]!=1||
-                data[4]<-1||data[4]>100000||data[5]<-1||data[5]>100000)return refuse(400,"story-case","a story tag, name and place are needed");
-        }
-        if(kind=="unit"&&storycases::reserved(party)&&((data.size()!=3&&data.size()!=7)||data[0]<0||data[0]>4294967295.0||std::floor(data[0])!=data[0]||std::fabs(data[1])>100000||std::fabs(data[2])>100000))
-            return refuse(400,"story-unit","a packed word and two condition values are needed");
-#ifndef MUTANT_STORYCASES_UNIT_DATA
-        if(kind=="unit"&&storycases::reserved(party)&&data.size()==7){
-            auto word=[](double n){return n>=1&&n<=4294967295.0&&std::floor(n)==n;};
-            if(!word(data[3])||!word(data[4])||data[5]<1||data[5]>15||std::floor(data[5])!=data[5]||!(int(data[5])&1)||(int(data[5])&2)||data[6]!=1||data[1]<-1||data[2]<-1)
-                return refuse(400,"story-unit","the appended item, name, flags and type must form a story tag");
-        }
 #endif
     }
     // What a player put into a structure (README, "Materials and repairs on shared structures"): his own entry per
@@ -547,18 +524,6 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         if(last>=serial)return refuse(409,"finish-sequence","an older early-finish announcement was ignored");
 #endif
         last=serial;
-    }
-    if(kind=="casehold"){
-#ifndef MUTANT_STORYCASES_SEQUENCE
-        auto& serials=events_[at].serials;const uint64_t serial=uint64_t(d.get("serial").integer());
-        if(serials[me->id]>=serial)return refuse(409,"case-sequence","an older case hold or release was ignored");
-        serials[me->id]=serial;found=events_.find(at);
-#endif
-#ifndef MUTANT_STORYCASES_FIRST
-        if(found!=events_.end()&&found->second.by!=me->id&&found->second.value==1&&now-found->second.at<storycases::HoldSeconds)
-            return refuse(409,"case-held","another porter holds this unit");
-        if(value==0&&found!=events_.end()&&!found->second.by.empty()&&found->second.by!=me->id)return refuse(409,"case-owner","only its holder releases a unit");
-#endif
     }
     if(kind=="supply"){
         size_t mine=0;for(auto& e:events_)if(std::get<0>(e.first)=="supply"&&e.second.by==me->id)++mine;
@@ -755,11 +720,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         if(kind=="supply"){const Player* by=playerById(e.second.by);if(!by||!contributes(*by))continue;}   // whatever stops him now stops what he put in before
 #endif
 #ifndef MUTANT_EVENTS_OWN
-        if(e.second.by==myId&&kind!="casehold"&&kind!="caseready"&&!storycases::finishKind(kind)
-#ifndef MUTANT_STORYCASES_SERVER_ACK
-            &&!(kind=="unit"&&storycases::reserved(std::get<2>(e.first)))
-#endif
-        )continue;
+        if(e.second.by==myId&&kind!="caseready"&&!storycases::finishKind(kind))continue;
 #endif
 #ifndef MUTANT_EVENTS_FOREVER
         if(now-e.second.at>eventKeep(kind))continue;
@@ -768,7 +729,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         if(list.items().size()>=BuiltFullMax){more=true;break;}
         cursor=e.second.stamp;
         Value v=Value::object();v.set("kind",kind);v.set("key",std::get<1>(e.first));v.set("value",e.second.value);
-        if(kind=="casehold"||kind=="caseready"||storycases::finishKind(kind)||(kind=="unit"&&storycases::reserved(std::get<2>(e.first)))){
+        if(kind=="caseready"||storycases::finishKind(kind)){
             v.set("stamp",int64_t(e.second.stamp));v.set("own",e.second.by==myId);}
         if(orderKind(kind)||kind=="voidout"){
             if(kind=="finishask")if(auto* player=playerById(e.second.by))v.set("name",player->name);   // the server says whose question it is

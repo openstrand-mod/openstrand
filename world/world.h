@@ -80,7 +80,7 @@ constexpr int64_t SignsWaitMs=3000;constexpr size_t SignsFullMax=1000;   // sign
 constexpr int64_t EventWaitMs=2000,EventKeepSeconds=3600,LevelKeepSeconds=30*24*3600,RainKeepSeconds=60,ReplayKeepSeconds=300;constexpr size_t EventsMax=20000;   // world events (eventSay, eventRead)
 // Orders taken together (README, "Orders taken together"): kinds `order` and `unit` are kept per party (a run of one
 // order that its leader started), a day; a party is a number 1..MaxParty; `place` and `data` hold at most 3 numbers.
-// Story case holds use the mission-derived party (storycases.h) and six tag/name/condition values in data.
+// Parties above 2^52 are reserved (storycases.h): the story announcements use a player's own number as the party.
 constexpr int64_t OrderKeepSeconds=24*3600,MaxParty=(int64_t(1)<<53)-1;constexpr size_t EventDataMax=3;
 // Materials and repairs on shared structures (README, "Materials and repairs on shared structures"): kind `supply`, one
 // entry per structure (key) and player (party: supplyParty of his id), data six material and six repair counts.
@@ -160,7 +160,7 @@ struct Policy {
     std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on",stats="everyone";
     std::string rankings="off";  // rankings on|off: the game's leaderboards (races, the firing range, ranking orders) among this server's players (rankings.h)
     std::string lockers="on";   // lockers on|off: what one player leaves in a facility's shared locker is there for the others (lockers.h)
-    std::string storyFinish="players",storyTakeCases="players",storyCases="players",storyLastCase="players",storyDeliveredCargo="players",storyEarlyFinish="players";   // experimental story cargo; players keep their own settings
+    std::string storyFinish="players",storyCases="players",storyEarlyFinish="players";   // experimental story cargo; players keep their own settings
     std::string storySave="on",storyStart="players"; // Friends trusts its invitees; public and solo keep story saves off
     // play_style players|STYLE[+key=value...]: the host's group choices, used by everyone who joins with the launcher (launcher/advice.h);
     // the server keeps and hands out the text and does nothing else with it
@@ -509,7 +509,7 @@ private:
     std::map<std::string,LinkedEvents> linkedEvents_; // isolated by configured link, never re-exported or saved
     void appendLinkedEvents(json::Value& list,const std::string& player,uint64_t after,bool full,int64_t now) const;
     bool linkedParty(const EventKey&,int64_t now) const;
-    static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit"||kind=="casehold"||kind=="caseready"||kind=="finishask"||kind=="finishvote";}
+    static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit"||kind=="caseready"||kind=="finishask"||kind=="finishvote";}
     std::map<std::string,std::deque<int64_t>> cutsceneSays_;   // per player: when he said a cutscene state (a flood limit)
     // A boss replay started and a replay boss's life last five minutes (a replay is joined from the private room soon
     // after it starts; a fight's life is said again while it runs).
