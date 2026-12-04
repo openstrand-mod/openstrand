@@ -25,7 +25,7 @@ Engineering details: [Strandbox (reference)](../reference/features/strandbox.md)
   - the launcher setting **Publish jobs from Strandbox on group servers (opt-in)** (below), which turns on jobs and
     Strandbox with its own key, **F6**;
   - test mode, which turns on the job runner, Strandbox and the debug menu (**F7**). In group play the server's rules
-    decide whether test mode is on; in solo and two-player games it is **Settings**, **Test mode**.
+    decide whether test mode is on; the launcher has no switch for it.
 - **Publishing and opening a server's jobs:** the launcher setting **Publish jobs from Strandbox on group servers
   (opt-in)**, off by default (**Settings**). With it on, the launcher asks the group server for a job token before the
   game starts; the token lets your game publish jobs, open published jobs by id and report runs. The launcher never

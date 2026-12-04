@@ -143,7 +143,7 @@ Structures brought in across an OpenStrand link from another server are not list
 
 1. In **Settings**, **Show advanced settings**, choose **Rules of a new group world**: **Friends** (everything shared), **Solo archive** (one
    player) or **Public** (members' builds only, owner review, 200-object limit per player, withdrawn objects stay as
-   remnants, player keys). **Host a game** runs a group server unless **Two players, direct (legacy)** is ticked.
+   remnants, player keys). **Host a game** runs a group server unless you choose **Two players, direct connection (legacy)**.
 2. In **Play**, choose **Host a game** and answer one question:
    - **Shared story** (the default in a new launcher): everyone plays the same story. Your newest save is kept on the server, and a friend who joins
      starts from it the first time and then continues their own.
@@ -176,7 +176,7 @@ server's owner key):
 
 Two-player lobbies connect two PCs directly (legacy mode) and share your IP address with the other player; use a group
 server when playing with people you do not know. To use one, choose **Two players, direct connection (legacy)** under
-**Host a game**, or tick **Two players, direct (legacy)** in **Settings**. **Host a game** runs a group server for
+**Host a game**, in the area titled **Legacy: two-player lobby**. **Host a game** runs a group server for
 everyone otherwise, also on a launcher that opened the lobby before; **Play** says so once.
 
 - **Host a game** → **Open lobby:** copy the `DS-...` invite, wait for your partner to join and click **Ready**, then
@@ -233,11 +233,17 @@ See [Jobs](jobs.md#launcher-jobs-tab) for the queue and server policy rules.
 
 ## Settings
 
-Settings save immediately when changed. Tick **Show advanced settings** for the ones few players need (ports, colour, the
-two-player lobby, test mode, jobs, the rules of a new world, invite links):
+Settings save immediately when changed. Tick **Show advanced settings** for the ones few players need (ports, the
+legacy two-player lobby, jobs, the rules of a new world, invite links).
 
-- **Two players, direct (legacy):** off by default. When on, **Host a game** opens the older two-player lobby instead of
-  running a group server (`legacy_lobby`).
+Every option carries a tag, in its caption and in its help line: **New — please test** (a story co-op feature that is built and not yet tried live
+with players), **Legacy** (the two-player lobby: kept working, not developed), **In development — not ready for testing**
+(Strandbox, jobs, challenges, public servers, voice, fights and similar), **Unfinished** (a part is missing; the tag says what),
+and no tag for a finished feature.
+
+- **Legacy: two-player lobby:** **Find games on my network**, **Find friends on Tailscale**, **Invite only** and **Shared world**
+  only matter for the older two-player lobby, which **Host a game** opens when you pick **Two players, direct connection
+  (legacy)** on **Play** (`legacy_lobby`). Group play on a server is the way to play.
 - **Rules of a new group world:** the preset for a new world a group server starts.
 - **Build other players' structures when they arrive (group servers):** on by default (`build_received`). Bridges and
   rain shelters the server hands your game are built at once; otherwise the game holds another player's bridge back
@@ -245,13 +251,9 @@ two-player lobby, test mode, jobs, the rules of a new world, invite links):
   may overlap something in your world or stand where the game keeps other players' structures out; the server only
   keeps the objects of one kind in one answer 20 m apart. With it on, those structures also show their builder's name
   and likes. Turn it off to keep the game's own rules.
-- **Test mode:** off by default (`test_mode`). Applies to your solo and two-player games only; in group play,
-  the server's rules decide whether test mode is on.
 - **Publish jobs from Strandbox on group servers (opt-in):** off by default (`publish_jobs`). Takes a job token from
   the group server before the game starts, so your game can publish jobs, open them by id and report runs
   ([Strandbox](strandbox.md#requirements)). A server that refuses or does not support it stops the start.
-- **Your colour (unfinished):** choose a palette colour or leave on Automatic for group servers (`your_colour`; join again after
-  changing). Unfinished: the game does not draw the colour on your character, name tag or the map yet.
 - **Shared world:** off by default; starts an OpenStrand server for a legacy two-player lobby.
 - **Voice chat:** see [voice.md](voice.md).
 - **Register invite links (`openstrand://`):** registers the protocol handler for the current Windows user
@@ -267,10 +269,10 @@ choose the same style.
 
 | Style | For | What it means | Keep in mind |
 |---|---|---|---|
-| **Story with friends** (recommended) | 2 to 4 friends at about the same place in the story | One set of an order's cases is enough, and each of you finishes your own order. Finishing early needs agreement (hold **F10**). More than half vote to skip a cutscene. Players near each other meet the same MULEs | You may wait for the friend with the last case, for up to about two minutes after they leave |
-| **Stay together** | A group that always plays at the same time | Missing cases appear when everyone with the order is at the destination, an order needs every case, and everyone votes to skip | One player who is away or idle holds up the others |
+| **Story with friends** (recommended) | 2 to 4 friends at about the same place in the story | Friends with the same story order share its cases through the server: each case is in one porter's hands at a time, whoever takes it has it, and the others' copies go. Each of you finishes your own order. You can hand cargo to a friend next to you (**H**) and load it onto their vehicle. Finishing early needs agreement (hold **F10**). More than half vote to skip a cutscene. Players near each other meet the same MULEs | You may wait for the friend with the last case, for up to about two minutes after they leave |
+| **Stay together** | A group that always plays at the same time | Missing cases appear when everyone with the order is at the destination, an order needs every case, and everyone votes to skip. Hand-over and loading as in Story with friends | One player who is away or idle holds up the others |
 | **Own pace** | Friends who want company, not shared deliveries | You see each other and each other's structures, deliver alone, and nobody waits | Your stories drift apart |
-| **Try everything** | Testers | Every finished option is on | More keys and more that can go wrong: back up your saves first |
+| **Everything new (for testers)** | Testers | Story with friends, plus the story co-op options that still need testing (signals, shouts, blood rescue, lost-cargo notices, story bosses, gestures, quick chat and more). Options in development and unfinished ones stay off | More keys and more that can go wrong: back up your saves first |
 
 A new launcher starts on **Story with friends**. A launcher you used before keeps your choices; if they are not one of the
 styles, the page lists what differs from the recommended style, and **Use the recommended settings** takes it. Choosing a style
@@ -280,53 +282,54 @@ over your own mix asks first. The owner of a server can set the story and cutsce
 what your present choice means, and for a box that is off also what turning it on would do. A choice marked "everyone" works
 between players who both turn it on. Settings that cannot act are hidden (the story choices while **Split story cargo** is off,
 the vote times while everyone skips alone), and one that cannot work in a session is left out of it without an error. The
-label says **Unfinished** and what is missing for the few features that are not complete. A key that the game or OpenStrand
+tag of each option is described under Settings above. A key that the game or OpenStrand
 already uses is named under the key lists.
 
 | Choice | What it does | Who | Label |
 |---|---|---|---|
-| **Split story cargo** | Friends with the same story order under way share out its cases. A friend's hand-in waits at your destination for you to hand in. The choices below need this on. The host may have set this. | everyone | none |
-| **Cases when you take an order** | Taking a story order friends already carry cases for: keep all its cases, or leave out the ones a friend carries. Needs Split story cargo. The host may have set this. | everyone | none |
-| **Cases others delivered** | A friend hands in a case you also carry: it is taken from your load, or you keep it. Needs Split story cargo. The host may have set this. | everyone | none |
-| **Last case** | The last case while a friend still carries it: wait for their hand-in, or have it made at your destination. Needs Split story cargo. The host may have set this. | everyone | none |
-| **Finish story orders** | Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (present saves are kept). Needs Split story cargo. The host may have set this. | everyone | none |
-| **Finishing early** | Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. Needs Split story cargo. The host may have set this. | everyone | none |
-| **Skipping cutscenes** | Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this. | everyone | none |
-| **Waiting for votes** | How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone. Does nothing while everyone skips alone. | everyone | none |
-| **Players in a cutscene together** | How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together. Does nothing while everyone skips alone. | everyone | none |
-| **New group-play features** | Turns on signals, shouts, blood rescue (N), cargo hand-over (H), lost-cargo notices, structure materials and signs in group play. | you | none |
-| **Quick chat wheel** | Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server. | you | none |
-| **Watch other players' deliveries** | Watch a player near you make a delivery through their view, from the player list (hold O). Needs Player list and other players shown. | you | none |
-| **Story bosses together** | Players near each other fight a story boss together, with one health bar for all of them. | everyone | none |
-| **Offer my fights** | A fight with catchers in your game is offered to the players near you, who may join as visitors. | everyone | none |
-| **Join offered fights** | Your game joins a fight that a player near you offers, as a visitor. | everyone | none |
-| **MULEs in the same place** | The players near each other see the MULEs of a camp in the same places. Needs the server to share enemies. | everyone | none |
+| **Split story cargo** | Friends with the same story order share its cases through the server. Each case is in one porter's hands at a time: whoever takes it has it, and the others' copies go. The choices below need this on. The host may have set this. | everyone | New — please test |
+| **Finish story orders** | Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (this part is not ready yet). Needs Split story cargo. The host may have set this. | everyone | New — please test |
+| **Finishing early** | Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. Needs Split story cargo. The host may have set this. | everyone | New — please test |
+| **Skipping cutscenes** | Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this. | everyone | New — please test |
+| **Waiting for votes** | How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone. Does nothing while everyone skips alone. | everyone | New — please test |
+| **Players in a cutscene together** | How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together. Does nothing while everyone skips alone. | everyone | New — please test |
+| **Quick chat wheel** | Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server. | you | New — please test |
+| **Watch other players' deliveries** | Watch a player near you make a delivery through their view, from the player list (hold O). Needs Player list and other players shown. | you | New — please test |
+| **Story bosses together** | Players near each other fight a story boss together, with one health bar for all of them. | everyone | New — please test |
+| **Offer my fights** | A fight with catchers in your game is offered to the players near you, who may join as visitors. | everyone | In development — not ready for testing |
+| **Join offered fights** | Your game joins a fight that a player near you offers, as a visitor. | everyone | In development — not ready for testing |
+| **MULEs in the same place** | The players near each other see the MULEs of a camp in the same places. Needs the server to share enemies. | everyone | In development — not ready for testing |
 | **Simple characters beyond** | Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate. | you | none |
 | **Hidden characters beyond** | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | you | none |
-| **Help a caught player struggle free** | Press N next to a player caught by a BT to help him struggle free, or to give blood to one who is down. Needs other players shown. | everyone | none |
-| **Carry a player who is down** | Press H next to a player who is down or caught to carry him, and again to set him down. Needs other players shown. H is also the default key for handing over cargo. | everyone | none |
-| **Load cargo onto a friend's vehicle** | Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs cargo hand-over (New group-play features) and other players shown. | everyone | none |
-| **Gestures** | Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only. | you | none |
-| **Player list** | Hold O to list the players on the server with distance and state. [ and ] mark one and show where he is; the camera does not follow him. Needs other players shown. | you | none |
+| **Help a caught player struggle free** | Press N next to a player caught by a BT to help him struggle free. Needs other players shown. | everyone | New — please test |
+| **Carry a player who is down** | Press H next to a player who is down or caught to carry him, and again to set him down. Needs other players shown. H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise. | everyone | New — please test |
+| **Load cargo onto a friend's vehicle** | Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs other players shown and a server that keeps the cases. | everyone | New — please test |
+| **Gestures** | Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only. | you | New — please test |
+| **Player list** | Hold O to list the players on the server with distance and state. [ and ] mark one and show where he is; the camera does not follow him. Needs other players shown. | you | New — please test |
 | **Share Odradek scans** | When you scan, the players near you are told what it found, as a message and marks. Needs other players shown. | everyone | Unfinished: the game's own scan reveal is not shown for another player's scan |
-| **Share map pins** | The pins you put on your map show on the other players' maps with your name, and theirs on yours. The server's map rule must allow it. | everyone | none |
-| **Death animation of others** | Another player who dies is shown collapsing and lying where he fell, instead of standing. Needs other players shown. | you | Unfinished: the last real game showed nothing when a player died; the fix has not run in a game since |
-| **Seated riders** | A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it. Needs other players shown. | you | none |
-| **Solid vehicles** | Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs. Needs other players shown. | you | none |
-| **Vehicles left for the others** | A truck or bike you leave for 3 seconds is offered to the other players. The first to get in takes it. The server's cargo rule must allow it. | everyone | none |
-| **Share voidout craters** | A crater left by a voidout appears in the other players' games at the same place. Needs a group server that shares enemies. | everyone | none |
-| **Footpaths walked together** | Paths other players walked are asked for and handed to your game, the most walked first. The server's footpath rule must allow it. | everyone | none |
-| **Timefall wear in step** | A shared structure wears the same in every game: yours follows the builder's. Needs a group server that shares structures. | everyone | none |
-| **Ziplines across players** | The ziplines other players built join your network: broken links are repaired and levels are shared. Needs Build other players' structures in Settings. | everyone | none |
-| **Shared delivery board** | Press P, then Next page, to see the other players' active orders with destination and cargo. The server's board rule must allow it. | everyone | none |
-| **Boss Battle replays together** | A Boss Battle replay you start also starts in the private room of players who chose this, with one boss life for all. Needs a group server that shares enemies. | everyone | none |
-| **Story boss on demand** | Fight a whale or titan Boss Battle replay together as a story boss, without the story save. Needs Story bosses together. | everyone | none |
-| **Fights carry on when a player leaves** | When the player who offered a fight leaves, another player in it takes it over. Needs Offer my fights or Join offered fights. | everyone | none |
+| **Share map pins** | The pins you put on your map show on the other players' maps with your name, and theirs on yours. The server's map rule must allow it. | everyone | New — please test |
+| **Seated riders** | A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it. Needs other players shown. | you | New — please test |
+| **Solid vehicles** | Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs. Needs other players shown. | you | New — please test |
+| **Vehicles left for the others** | A truck or bike you leave for 3 seconds is offered to the other players. The first to get in takes it. The server's cargo rule must allow it. | everyone | New — please test |
+| **Share voidout craters** | A crater left by a voidout appears in the other players' games at the same place. Needs a group server that shares enemies. | everyone | New — please test |
+| **Footpaths walked together** | Paths other players walked are asked for and handed to your game, the most walked first. The server's footpath rule must allow it. | everyone | New — please test |
+| **Timefall wear in step** | A shared structure wears the same in every game: yours follows the builder's. Needs a group server that shares structures. | everyone | New — please test |
+| **Ziplines across players** | The ziplines other players built join your network: broken links are repaired and levels are shared. Needs Build other players' structures in Settings. | everyone | New — please test |
+| **Shared delivery board** | Press P, then Next page, to see the other players' active orders with destination and cargo. The server's board rule must allow it. | everyone | New — please test |
+| **Signals of players near** | Players near you who are down, caught or calling are told to you by name, with their blood and stamina. Needs other players shown. | everyone | New — please test |
+| **Shouts** | A call from a player within 80 m is voiced on his body. Needs Signals of players near. | everyone | New — please test |
+| **Blood for a player who is down** | Press N next to a player who is down or caught to give him blood. Needs other players shown. | everyone | New — please test |
+| **Lost cargo notices** | You are told when another player delivers cargo you lost. Needs the server's notice key, which a current server gives. | everyone | New — please test |
+| **Materials and repairs together** | The materials and repairs of a shared structure follow the structure, whoever pays. Needs a group server that shares structures. | everyone | New — please test |
+| **Signs at once** | Signs other players put up stand in your game within seconds. Needs a group server that shares structures. | everyone | New — please test |
+| **Boss Battle replays together** | A Boss Battle replay you start also starts in the private room of players who chose this, with one boss life for all. Needs a group server that shares enemies. | everyone | In development — not ready for testing |
+| **Story boss on demand** | Fight a whale or titan Boss Battle replay together as a story boss, without the story save. Needs Story bosses together. | everyone | In development — not ready for testing |
+| **Fights carry on when a player leaves** | When the player who offered a fight leaves, another player in it takes it over. Needs Offer my fights or Join offered fights. | everyone | In development — not ready for testing |
 | **Key to record a route** | The key that records a route in the game and starts a challenge at its start. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about. | you | none |
-| **Key for the job board** | A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox. | you | none |
-| **Key to hand cargo over** | The key that hands your cargo to the player next to you, takes what he offers and loads cargo onto a friend's vehicle. H is the default. J, F9 and the route key cannot be used. Needs New group-play features. | you | none |
-| **Key to shove in a hostile race** | A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile. | you | none |
-| **Key for Strandbox** | A key that opens Strandbox, the job editor, in the game, besides the menu on F7. F6 is the default. Off keeps F7 only. Needs Publish jobs from Strandbox in Settings. | you | none |
+| **Key for the job board** | A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox. | you | In development — not ready for testing |
+| **Key to hand cargo over** | The key that hands your cargo to the player next to you, takes what he offers and loads cargo onto a friend's vehicle. H is the default; it also carries a player who is down or caught, otherwise it hands over. J, F9 and the route key cannot be used. | you | New — please test |
+| **Key to shove in a hostile race** | A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile. | you | In development — not ready for testing |
+| **Key for Strandbox** | A key that opens Strandbox, the job editor, in the game, besides the menu on F7. F6 is the default. Off keeps F7 only. Needs Publish jobs from Strandbox in Settings. | you | In development — not ready for testing |
 
 A choice that needs something the server does not give (a
 notice token, other players drawn) is left out of the game's config without an error.

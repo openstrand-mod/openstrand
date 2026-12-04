@@ -679,7 +679,7 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 | `group_ziplines` (0) | the same name | on, with the notice token and `build_received` |
 | `rider_pose`, `vehicle_push`, `others_death_pose`, `group_pull_free`, `group_scan`, `group_roster`, `group_carry` (0) | the same names | on, with other players drawn |
 | `gestures` (0) | the same name | on |
-| `group_load` (0) | the same name | on, with cargo hand-over (`new_group_features`, the notice token and other players drawn) |
+| `group_load` (0) | the same name | on, with cargo hand-over (the notice token and other players drawn) |
 | `group_boss_replays` (0) | the same name | on, with `group_bosses` written |
 | `fight_handoff` (0) | the same name | on, with `host_fights` or `join_fights` |
 | `route_record_key` (K) | the same name | a key other than K that the mod accepts (not F2, J, F9, or the hand-over key with hand-over), in every kind of session |

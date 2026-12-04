@@ -36,8 +36,8 @@ starts the game's own content for story jobs.
 The job runner is off by default. It is on when one of these applies:
 
 - **Queue for next launch:** the Jobs tab loads the selected job on the next group launch, with a run-only job token.
-- **Test mode:** the server's rules turn test mode on (group play), or **Settings**, **Test mode** is on (solo
-  and two-player games). Test mode also turns on the debug menu (**F7**) and Strandbox.
+- **Test mode:** the server's rules turn test mode on (group play). Test mode also turns on the debug menu (**F7**) and
+  Strandbox.
 - **Publish jobs from Strandbox on group servers (opt-in):** a launcher setting, off by default. When it is on, the
   launcher asks the group server for a **job token** before the game starts and turns on jobs and Strandbox, with
   Strandbox's own key (**F6**). If the server refuses or does not support jobs, the launcher stops the start with a

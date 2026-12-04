@@ -62,7 +62,7 @@ Two-player lobbies are legacy; new development targets group play on an OpenStra
     `notices` (false in solo play), `share_environment: "rain"` (rain only, never time of day), `share_enemies`,
     `share_orders`, `share_order_units`, `share_roads`, `share_saved_structures`, and `discovery_sha256` (the pinned
     executable's SHA-256). With the shared world (not in solo play): `online_server`. With a chosen challenge: `route`.
-    With the player's `test_mode` setting: `test_mode: {}`. Not written: `passenger_key` (the mod's default, **J**),
+    The launcher has no test mode setting (removed 2026-12-04): it never writes `test_mode` for a lobby, and an old `test_mode` line in `launcher.ini` is ignored. Not written: `passenger_key` (the mod's default, **J**),
     `partner_likes` (**L**), `auto_continue` and `virtual_pad` (all off).
 - **Host save handoff (`saves.h`, `saves.cpp`):**
   - Pull protocol over the lobby socket: `DSS1` query, offer (size, CRC-32, title), `get(index)`, 1 KiB chunks. Every
@@ -149,17 +149,18 @@ Every group start writes `mod.json` without `peer`:
 | `group_roads`, `group_enemies`, `group_orders`, `group_together`, `case_ledger` | With a notice token |
 | `server_world` | With a notice token, when the server names a world |
 | `build_received`, `build_social` | Per the player's `build_received` setting |
-| `group_signals`, `group_shout`, `group_rescue`, `group_handover`, `handover_key`, `lost_cargo_notices`, `group_materials`, `group_signs` | Per the player's `new_group_features` setting |
+| `group_handover`, `handover_key` | With a notice token and other players drawn; no setting |
+| `group_signals`, `group_shout`, `group_rescue`, `lost_cargo_notices`, `group_materials`, `group_signs`, `group_load` and the other boxes of Group settings | Per the player's own box (materials, signs and loading on by default; the rest off); signals, rescue and shouts need other players drawn, shouts also signals; the rest need the notice token |
 | `quick_chat` | Per the player's `quick_chat` setting, with a notice token |
 | `jobs`, `strandbox`, `job_token` | With **Publish jobs from Strandbox on group servers (opt-in)** and a job token |
 | `route` | When a challenge is chosen on the Challenges tab |
-| `free_build`, `test_mode` | Per the server's rules |
+| `free_build`, `test_mode` | Per the server's rules (`test_mode` never from the launcher's own settings) |
 
 ### Job publishing opt-in
 
 **Settings** → **Publish jobs from Strandbox on group servers (opt-in)** is off by default
 (`launcher.ini`, `[launcher] publish_jobs=0`). `--publish-jobs` enables it for one launch. It applies to group
-hosting and joining, including the headless group flow; it is independent of **New group-play features**.
+hosting and joining, including the headless group flow; it is independent of the Group settings.
 
 Before writing the game's config, the launcher requests `POST …/coop/job-token` with the identified `player` and
 `publish: true`, signed under `identity=keys`. It keeps the credential in memory and writes `job_token` with
@@ -189,16 +190,13 @@ not built.
   the game still launches.
 - **`build_received`:** on by default, per player. Off writes `"build_received": false` and omits `build_social`. Not
   written for the two-player shared world.
-- **`new_group_features`:** off by default, per player (`group_features.cpp`). `group_signals`, `group_shout` and
-  `group_rescue` are written whenever it is on; `group_handover`, `handover_key` (`72`, or the key chosen in Group settings that the mod accepts), `lost_cargo_notices`,
-  `group_materials` and `group_signs` also need the notice token. Shared lockers need no mod key.
+- **Hand-over and the former umbrella (`group_features.cpp`):** `new_group_features` was dissolved on 2026-12-04. `group_handover` and `handover_key` (`72`, or the key chosen in Group settings that the mod accepts) are written in every group session with a notice token and other players drawn; the case ledger's give runs in that path. `group_load` is on by default. `group_materials` and `group_signs` are on by default; `group_signals`, `group_shout`, `group_rescue` and `lost_cargo_notices` are off by default and have a box each under **New — please test** on Group settings. The mod refuses shouts without signals, so a shout box alone writes nothing. A `new_group_features=1` in an older `launcher.ini` is read once (those four boxes start ticked unless their own key is there) and never written again. **H** is both the hand-over key and the carry key: with `group_carry` and `group_handover` on and the same key, the mod gives each press to carrying while a carry goes on or a player near is down or caught, and to the hand-over otherwise. Shared lockers need no mod key.
+- **`share_story_cases`:** on until the player turns it off. A `launcher.ini` without the key (an older install) keeps the mod's own default, the case ledger; only an explicit `share_story_cases=0` writes `"share_story_cases":false`.
 - **`quick_chat`:** `quick_chat=1` in `launcher.ini` (off by default), set by **Group settings** → **Quick chat wheel**. Written
   beside `chat`, so only with a notice token; never in solo or two-player configs.
-- **`test_mode`:** in group play, written as `"test_mode":{}` solely from the server policy (`strand::usePolicy`); the
-  local Settings checkbox is ignored. In solo and two-player play, controlled per player by `test_mode` in
-  `launcher.ini` (off by default).
+- **`test_mode`:** in group play, written as `"test_mode":{}` solely from the server policy (`strand::usePolicy`). The launcher has no checkbox (removed 2026-12-04) and writes it for no solo or two-player game.
 
-### Choices, My strand, Who I see, Collections and Your colour
+### Choices, My strand, Who I see and Collections
 
 - **Remembered choices (`[server-ID]` in `launcher.ini`):** keyed by server world ID so address changes keep choices.
   Join defaults prefer the server's stored choice for the player, then the launcher's remembered choice, then the
@@ -218,9 +216,7 @@ not built.
   - **Import a collection...** validates the `DSK1-` string locally before sending, supports **Here** or **Original
     place**, and reports accepted counts, states and skipped items. Under `identity=none`, the launcher passes its
     `player_id` for **Here** and **Collect near me**; under keys, the server uses the key's relay ID.
-- **Your colour (`your_colour` in `launcher.ini`):** automatic by default (server assigns on first join and preserves
-  across restarts for the same player key); choosing a palette name sends it in the notice-token request. Native tint
-  rendering in the game is not yet implemented ([player-colours.md](features/player-colours.md)).
+- **Colour:** the launcher sends the automatic colour in the notice-token request and the server assigns one per player. The choice and its `your_colour` key were removed on 2026-12-04, because the game draws no colour ([player-colours.md](features/player-colours.md)); an old `your_colour` line is ignored.
 
 ### Server owner window and headless CLI (`owner.h`, `owner.cpp`)
 

@@ -15,6 +15,24 @@ verification status is in [STATUS.md](STATUS.md).
   box still opts out. With the ledger on, `story_take_cases`, `story_last_case` and `story_delivered_cargo` have no
   effect (the ledger keeps one object per case); `story_finish` and `story_early_finish` still apply. Vehicle loads
   (`group_load`), parked vehicles, lockers and lost-cargo notices are as before.
+- **Launcher: every option says how far it is.** Each control carries a tag in its caption and its help line: **New — please
+  test** (story co-op features built and not yet tried live), **Legacy** (the two-player lobby), **In development — not ready
+  for testing** (Strandbox, jobs, challenges, public servers, voice, fights, MULE options), **Unfinished** (with what is
+  missing), and none for a finished feature. The shared-story controls are finished (released in 0.3.0).
+- **Launcher: the two-player lobby is grouped as legacy.** On Play, **Two players, direct connection (legacy)** sits under
+  **Legacy: two-player lobby**, and the list of found games is named for it. In Settings, **Find games on my network**,
+  **Find friends on Tailscale**, **Invite only** and **Shared world** sit under **Legacy: two-player lobby**. The duplicate
+  Settings box for the lobby is gone (the `legacy_lobby` key is read as before).
+- **Launcher: cargo hand-over and loading onto a vehicle are on in group play** (Story with friends and Stay together include
+  them), because the case ledger's give runs in the hand-over path. The setting **New group-play features** is gone: materials
+  and signs are on by default, and signals, shouts, blood rescue and lost-cargo notices have a box each under **New — please
+  test** on Group settings, off by default. An old `new_group_features=1` carries over once. **H** carries a player who is down
+  or caught, and hands over cargo otherwise.
+- **Launcher: Split story cargo** is described for the case ledger: friends with the same story order share its cases through
+  the server, each case is in one porter's hands at a time, and whoever takes it has it.
+- **Launcher: the play style Try everything is Everything new (for testers)**: it turns on the story co-op options that still
+  need testing and leaves the modes in development and the unfinished options off.
+
 - **Server:** `/coop/cargo` is deprecated: it keeps answering older mods for one more release and is then removed. The
   rules `story_take_cases`, `story_last_case` and `story_delivered_cargo` stay valid in `world.json` but only older
   mods read them.
@@ -22,8 +40,16 @@ verification status is in [STATUS.md](STATUS.md).
   shows the real reason and the text report to send instead; the launcher's log records it. The zip adds the game's
   graphics settings, the launcher's version and whether it ran as administrator.
 
+### Removed
+
+- **Launcher:** the **Test mode** box (the server owner's rule decides test mode in group play; the launcher never turns it
+  on for a solo or two-player game), **Your colour** and **Death animation of others** (the game draws neither), and the
+  duplicate **Two players, direct (legacy)** box in Settings. Their old lines in `launcher.ini` are ignored.
+
 ### Fixed
 
+- **Launcher:** a `launcher.ini` from an older install (a player number, no saved group choice) no longer turns split story
+  cargo off. Only an explicit off is written; the case ledger stays on.
 - The proxy refused a DLL the game or a driver asked for with a doubled backslash in its path, as the Intel driver asks
   for `igxess2.dll` with XeSS on. Whether this was the cause of a tester's crash with XeSS on an Arc B580 is unknown.
 

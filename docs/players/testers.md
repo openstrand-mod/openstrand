@@ -143,7 +143,7 @@ Where the rules allow it, the game's map shows the other players on the same par
 ## Test mode
 
 Test mode lets you try features without gathering materials or resting. A group server's rules show whether it is on,
-and the game confirms it once in its message feed. In your own games: launcher **Settings**, **Test mode**.
+and the game confirms it once in its message feed. The launcher has no switch for it: on a server, the owner turns it on.
 
 - **U** puts a set of material crates on the ground two metres behind you: one crate each of chiral crystals,
   metals, ceramics, chemicals, special alloys and resins. Pick them up as any cargo. One set every 5 seconds; at most

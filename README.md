@@ -165,13 +165,13 @@ Hold **F1** in the game for the keys enabled in your session.
 | F10 (hold) | Agree to a question of your group (1 s), or skip a cutscene for yourself alone (3 s) |
 | F2 | Mark a problem in the logs for a bug report |
 
-Features still in development add keys when the launcher setting **New group-play features** is on: hold X (quick
+Features still being tested add keys when their box on **Group settings** is ticked: hold X (quick
 chat), N (give blood to a downed player), hold O (player list), NumPad 1-5 (gestures). The game's own controls cover
 signs, lockers, materials and repairs.
 
 ## Handing cargo over in group play
 
-With **New group-play features** enabled, **H** offers eligible carried cargo to the nearest player within 4 m.
+In group play, **H** offers eligible carried cargo to the nearest player within 4 m.
 That player's **H** takes it; the giver's **H** takes an open offer back.
 
 On keyboard/mouse, the action HUD shows the player's name above **H Hand Over Cargo**, **Offered to NAME** above
