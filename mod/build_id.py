@@ -43,6 +43,7 @@ names += ['earlyfinish.h', 'earlyfinish.cpp']
 names += ['../world/storystate.h', 'mod_runtime_storystate.cpp']
 names += ['btprobe.h', 'btprobe.cpp']
 names += ['promptlab.h', 'promptlab.cpp']
+names += ['uiprobe.h', 'uiprobe.cpp']
 names += ['hudrow.h', 'hudrow.cpp', 'handprompt.h', 'handprompt.cpp', 'handover.h', 'handover.cpp']
 names += ['handin_gate.h', 'handin_gate.cpp', 'handin_native.cpp', 'mod_runtime_handin.cpp']
 for name in names:

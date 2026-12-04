@@ -53,6 +53,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "bts.h"
 #include "btprobe.h"
 #include "promptlab.h"
+#include "uiprobe.h"
 #include "roads.h"
 #include "carry_place.h"
 #include "passenger.h"
@@ -1162,6 +1163,12 @@ struct Runtime final:ds::Transport {
     mod::promptlab::Frame promptFrame(bool& ok);
     void runPromptLab(const mod::promptlab::Command&,bool gameContext);
     void tickPromptLab(bool gameContext);
+    // `uiprobe ...` (uiprobe.h; lab, game thread): native UI channels the mod does not use yet (telop markup, info-log colour,
+    // timer rows, operation guide, order tracker, DataSource tree, prototype subtitle, the function bitset).
+    mod::uiprobe::Lab uiProbe;
+    mod::uiprobe::Frame uiProbeFrame();
+    void runUiProbe(const mod::uiprobe::Command&,bool gameContext);
+    void tickUiProbe(bool gameContext);
     // `perceive off|on` (lab, game thread): the nearest live walking group's members stop (off) or start again (on)
     // perceiving players and cargo with their visual sensor. Each MULE's sensor list (AI +0x3ad8 * +0x40: int count, int
     // capacity, items; each item's first dword an id the filter 0x2521960 looks for: 1 player, 4 cargo) has its 1 and 4
