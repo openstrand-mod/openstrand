@@ -27,7 +27,7 @@ results for H1-H6, H8 and H9 (H7 open). What exists today: [STATUS.md](../../STA
 ## The problem
 
 Every game keeps its own copy of a shared case, and the mod patches the copies so they agree. Each feature has its own
-store and its own rules: crates set down (`/coop/cargo`, first take wins), hand-overs (`/coop/handover`, a six-state
+store and its own rules: crates set down (the earlier `/coop/cargo`, first take wins; removed in v0.3.5), hand-overs (`/coop/handover`, a six-state
 offer), vehicle loads (a hand-over with a destination), lockers and lost cargo (the game's missions). Ways a case is
 duplicated or lost today:
 
@@ -234,8 +234,7 @@ a ledger object: it is never reported, and it is removed when that game hands it
 - not in the ledger: he reports it (`make` porter him). The first taker holds all units;
 - in the ledger with another holder, on the ground or delivered: his fresh copy is removed (the unit stays where it is;
   a delivered unit becomes his arrived copy at the destination);
-- `story_take_cases=keep` (the old behaviour, each keeps his own copies) is not perfect and is not kept with the
-  ledger on: the ledger always applies the one-object rule; the key is accepted and ignored.
+- the earlier choice `story_take_cases=keep` (each keeps his own copies) is gone: the ledger always applies the one-object rule.
 
 **Carrying, setting down, handing over, vehicles.** Exactly as for a shared case: take, put, give, lease and veto,
 the convergence table. A set-down unit appears in every game that has the order under way, with the order's tag, so
@@ -246,7 +245,7 @@ removes its copy (carried, lying or stored) and applies the arrived rule. The la
 order leaves the orders under way before its row is read delivered: a unit the ledger still has on this porter when his
 game shows the order completed is delivered too. An order that leaves without completing (abandoned, failed) says
 nothing about its units. The finish rules (`story_finish` each,
-together, host; `story_last_case`; early finish) stay as policy on top and read the ledger instead of holds.
+together, host; early finish) are policy on top and read the ledger.
 
 **A game without the order.** A unit is shown only in games that have its order under way: the feed carries the
 mission, and a game whose order row is not under way neither makes nor removes copies of it.
@@ -254,10 +253,12 @@ mission, and a game whose order row is not under way neither makes nor removes c
 **Reload and older saves.** `hello` names carried units by `(mission, unit)`, exact. Whatever an older save brings
 back, the ledger wins: a unit held by another or lying elsewhere is removed here; a delivered one becomes arrived.
 
-**What it replaces.** With `case_ledger` on, `storycases` stops using its event-server holds (`casehold`), hand-ins
-and recovery journal for these units: the ledger keeps holder, place, tag and delivery. Its policies and the
-together/host finish stay. With `"case_ledger":false` (the kill switch) nothing changes, which is why that code is kept.
-`share_story_cases` stays the gate that says which orders are shared; it follows `group_orders` and the ledger by default.
+**What it replaced.** Until v0.3.5 `storycases` kept these units with event-server holds (`casehold`), hand-ins as unit
+events and a recovery journal; that transport and the choices `story_take_cases`, `story_last_case` and
+`story_delivered_cargo` were removed. The ledger keeps holder, place, tag and delivery. `storycases` stays as the tracker of
+the orders under way and the home of the finish policies (together, host, early finish). With `"case_ledger":false` (the kill
+switch) no story case is shared: each game keeps its own. `share_story_cases` is the gate that says which orders are shared; it
+follows `group_orders` and the ledger by default.
 
 ## The poke
 
@@ -273,7 +274,7 @@ kind, or a game outside the 50 m changes nothing but the pace, which falls back 
 
 ## The API (`/coop/cases`)
 
-Requires `X-Coop-Token` and the rule `cargo`, like `/coop/cargo`. JSON as the other `/coop` endpoints.
+Requires `X-Coop-Token` and the rule `cargo`. JSON as the other `/coop` endpoints.
 
 - `POST` `{"op":OP,"id":ID,"from":{"where":W,"holder":A},...}`. Answers `200` `{"format":1,"case":CASE}` with the
   case after the operation, or `409` `{"format":1,"code":"moved","case":CASE}`, `403` (`cargo` off, too far, not
@@ -287,22 +288,21 @@ Requires `X-Coop-Token` and the rule `cargo`, like `/coop/cargo`. JSON as the ot
 - `POST` `{"op":"hello","held":[{"id"|"tag","hash","life"}]}` -> `{"format":1,"answers":[{"i":N,"do":"keep"|"remove"|"adopt","case":CASE}]}`.
 - `GET` `.../coop/cases?since=V&area=N&x=X&z=Z&r=R` -> `{"format":1,"on","me","version","full","more","wait_ms","cases":[...],"removed":[...]}`:
   the cases changed since `V` within `R` metres (default 1500, at most 3000) of the point in that area, plus every case
-  `porter`, `vehicle`, `cart` or `shelf` of the caller wherever it is. Long-poll as `/coop/cargo` does (`wait_ms` 500 while a lease or
+  `porter`, `vehicle`, `cart` or `shelf` of the caller wherever it is. Long-poll (`wait_ms` 500 while a lease or
   give involves the caller, else 3000).
-- `/coop/cargo` and `/coop/handover` keep answering older mods as views onto the ledger until the next minor release
-  after the switch.
+- `/coop/cargo` was removed in v0.3.5 (404). `/coop/handover` answers as before.
 
 ## What becomes of today's features
 
 | Feature | Becomes |
 |---|---|
-| Cargo set down (`group_cargo`) | **Replaced** (v0.3.5): `make` to `ground`; others' pick-ups `reserve` + `take`. The mod's `groupcargo.*` and its timers are removed; the key is accepted and ignored; the server's `/coop/cargo` is deprecated and answers older mods for one more release |
+| Cargo set down (`group_cargo`) | **Replaced** (v0.3.5): `make` to `ground`; others' pick-ups `reserve` + `take`. The mod's `groupcargo.*` and its timers and the server's `/coop/cargo` are removed; the key is accepted and ignored |
 | Handing over (`group_handover`, H) | **Built** (fake world, behind `case_ledger`): H on a ledger case is `give` to `porter` of the nearest player within 4 m (`to_relay`: the server resolves the account); no offer; a refused give leaves it with the giver. Cases outside the ledger keep the offer flow |
 | Loading another player's vehicle (`group_load`) | `give` to `vehicle`/`cart` (not built: `group_load` stays as it was; with a vehicle aimed at, H goes to the load desk before the ledger's `give`, so the ledger sees the case leave as `gone` and the other game's copy as a new `make`) |
 | Vehicles left for the others (`parked_vehicles`) | the vehicle's load as `vehicle` cases of the vehicle (today: an empty vehicle) |
 | Shared lockers | `put` to and `take` from `shelf` of its holder; the game's mission calls remain the transport |
 | Lost cargo | **Built** (fake world): a carried case the game frees within 30 s of its porter going down is `lose`; any other vanished carried case is `gone`. Naming the game's mission is not done (no game signal found) |
-| Story cargo (`share_story_cases`, `story_take_cases`, `story_last_case`, `story_delivered_cargo`) | Story units are ledger cases. `share_story_cases` is on by default with `group_orders` (it is the gate that tells the ledger which orders are shared); `story_take_cases`, `story_last_case` and `story_delivered_cargo` have no effect with the ledger on (the mod logs it); `story_finish` and `story_early_finish` stay. The transport code in `storycases` stays for `"case_ledger":false` |
+| Story cargo (`share_story_cases`) | Story units are ledger cases. `share_story_cases` is on by default with `group_orders` (it is the gate that tells the ledger which orders are shared); `story_finish` and `story_early_finish` stay. `story_take_cases`, `story_last_case`, `story_delivered_cargo` and the transport they chose between were removed (v0.3.5; the mod accepts the keys and ignores them); with `"case_ledger":false` no story case is shared |
 | Delivery credit | `deliver` records who held the case for each stretch (`porter` intervals), the input for credit by contribution |
 
 ## Scale

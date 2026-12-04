@@ -152,8 +152,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 
 | Key | Type | Default | What it does | Doc |
 |---|---|---|---|---|
-| `group_cargo` | bool | false | Accepted for older launchers and ignored: the case ledger replaced it (logs `CASES group_cargo is ignored`) | [doc](features/group-cargo.md) |
-| `case_ledger` | bool | true in group play | Cargo and story cargo set down, picked up and delivered through the server's case ledger (one real object per case); on whenever `online_server`, `strand_token`, `game_thread` and `puppet_probe` are set and there is no `peer`, `false` switches it off, `true` without those is refused; with `group_handover` H on a ledger case is the ledger's `give` (no offer); a carried case freed by the game while its porter is down is `lose`, a used one `gone`; needs the server's rule `cargo` | [doc](features/group-cargo.md#the-case-ledger-case_ledger) |
+| `group_cargo` | bool | false | Retired in 0.3.5 (the crate sharing); accepted and ignored so that an older config loads | [doc](features/group-cargo.md) |
+| `case_ledger` | bool | true in group play | Cargo and story cargo set down, picked up and delivered through the server's case ledger (one real object per case); on whenever `online_server`, `strand_token`, `game_thread` and `puppet_probe` are set and there is no `peer`; `false` switches it off (cargo and story cargo are then not shared, each game keeps its own), `true` without those is refused; with `group_handover` H on a ledger case is the ledger's `give` (no offer); a carried case freed by the game while its porter is down is `lose`, a used one `gone`; needs the server's rule `cargo` | [doc](features/group-cargo.md#the-case-ledger-case_ledger) |
 | `group_handover` | bool | false | H hands held cargo to the nearest other player, the server deciding each step | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
 | `handover_prompt` | bool | `group_handover` | The next H hand-over action in the native action HUD, keyboard/mouse only | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
 | `handover_key` | integer 1..254 | 72 (H) | The hand-over key | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
@@ -179,9 +179,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_board` | bool | false | Read-only delivery summaries on the server and player pages | [doc](features/delivery-board.md) |
 | `group_orders` | bool | false | Standard orders taken together at one terminal | [doc](features/group-orders.md) |
 | `share_story_cases` | bool | true with `case_ledger` and `group_orders`, else false | Split cases of main/sub orders already under way here (the ledger's story units); `false` opts out; `true` requires `group_orders` | [doc](features/group-orders.md#shared-story-cases) |
-| `story_take_cases` | string `keep`, `share` | `keep` | No effect with `case_ledger` on (the ledger always applies one object per case; logs `STORYCASES … have no effect`); with it off: keep all cases on a fresh take, or share duplicates already held by the group; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
-| `story_last_case` | string `delivered`, `always` | `delivered` | No effect with `case_ledger` on; with it off: wait for the last unit's holder; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
-| `story_delivered_cargo` | string `remove`, `keep` | `remove` | No effect with `case_ledger` on; with it off: remove carried duplicates handed in by another player; requires `share_story_cases` | [doc](features/group-orders.md#shared-story-cases) |
+| `story_take_cases`, `story_last_case`, `story_delivered_cargo` | string | none | Retired in 0.3.5 (the story cargo choices of the old transport); accepted with any text and ignored, with or without `share_story_cases`. The ledger keeps each case as one object | [doc](features/group-orders.md#shared-story-cases) |
 | `story_early_finish` | string `allow`, `ask`, `all` | `allow` | Hand in a shared story order with cases missing: as the game allows, only when the friends who have the order agree, or only with every case; requires `share_story_cases`; the server's rule `story_early_finish` may override it | [doc](features/group-orders.md#finishing-early) |
 | `cutscene_skip` | string `each`, `majority`, `all`, `host` | `each` | How the players in one cutscene skip it; the server's rule `cutscene_skip` may override it | [doc](features/cutscene-vote.md) |
 | `cutscene_vote_seconds` | int 10..120 | 60 | How long a vote waits for the others, and the longest the ready phase waits | [doc](features/cutscene-vote.md) |
@@ -353,7 +351,6 @@ Values and combinations:
 - `group_wear requires online_server, strand_token and game_thread, and no peer (group play)`
 - `group_signs requires online_server, strand_token and game_thread`
 - `group_ziplines requires build_received, strand_token, game_thread and puppet_probe, and no peer (group play)`
-- `group_cargo requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `case_ledger requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `parked_vehicles requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `group_board requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
@@ -361,12 +358,6 @@ Values and combinations:
 - `share_story_cases requires group_orders`
 - `story_early_finish must be allow, ask or all`
 - `story_early_finish requires share_story_cases`
-- `story_take_cases must be keep or share`
-- `story_take_cases requires share_story_cases`
-- `story_last_case must be delivered or always`
-- `story_delivered_cargo must be remove or keep`
-- `story_last_case requires share_story_cases`
-- `story_delivered_cargo requires share_story_cases`
 - `cutscene_skip must be each, majority, all or host`
 - `cutscene_vote_seconds must be 10 to 120`
 - `cutscene_window_seconds must be 10 to 600`
@@ -664,7 +655,7 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 
 | `launcher.ini` key | Mod key | Written when |
 |---|---|---|
-| `share_story_cases` (0) | `share_story_cases`, with `story_finish` and `story_early_finish` | with the notice token: `true` and both choices with their values when on, `false` alone when off (the mod's default is on). The launcher no longer writes or shows `story_take_cases`, `story_last_case` and `story_delivered_cargo`; the mod still accepts them and ignores them |
+| `share_story_cases` (0) | `share_story_cases`, with `story_finish` and `story_early_finish` | with the notice token: `true` and both choices with their values when on, `false` alone when off (the mod's default is on). The launcher does not write `story_take_cases`, `story_last_case` or `story_delivered_cargo`; the mod accepts and ignores them |
 | `story_early_finish` (`allow`) | `story_early_finish` | `allow`, `ask` or `all` |
 | `cutscene_skip` (`each`) | `cutscene_skip` | `majority`, `all` or `host`, with the notice token |
 | `cutscene_vote_seconds` (60) | `cutscene_vote_seconds` | 10 to 120 and not 60, with the notice token |

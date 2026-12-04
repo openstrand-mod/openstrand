@@ -12,14 +12,14 @@ Two-player cargo goes over the partner link; in group play it goes through the s
 down for the others](../server-api.md#cargo-vehicles-hand-overs-and-deliveries)). The ledger is the one way cargo and story
 cargo are shared in group play. The launcher's group play turns it on with the notice token, and the mod turns it on by
 itself whenever it has `online_server`, `strand_token`, `game_thread` and `puppet_probe` and no `peer`; a config without
-those simply runs without the ledger. `"case_ledger":false` switches it off (no cargo is then shared in group play); an
-explicit `"case_ledger":true` without the requirements is refused.
+those simply runs without the ledger. `"case_ledger":false` switches it off: cargo and story cargo are then not shared in
+group play and each game keeps its own. An explicit `"case_ledger":true` without the requirements is refused.
 
-`group_cargo` (the earlier crate sharing through `…/coop/cargo`, with `groupcargo.*`) was replaced by the ledger in
-v0.3.5. Older launchers still write the key: the mod accepts it, does nothing with it and logs `CASES group_cargo is
-ignored: the case ledger replaced it`. The server's `…/coop/cargo` endpoint is deprecated: it still answers older mods for
-one more release and is then removed. Not covered by the ledger and kept as they were: vehicle loads (`group_load`), parked
-vehicles, lockers and lost-cargo notices.
+The earlier crate sharing (`group_cargo`, through `…/coop/cargo`) and the story cargo choices `story_take_cases`,
+`story_last_case` and `story_delivered_cargo`, with the transport they chose between, were removed in v0.3.5. The mod
+still accepts those four keys in an older config and ignores them. The server has no `…/coop/cargo` endpoint any more. Not
+covered by the ledger and kept as they were: vehicle loads (`group_load`), parked vehicles, lockers and lost-cargo
+notices.
 
 ## The case ledger (`case_ledger`)
 
@@ -39,8 +39,6 @@ so a pick-up is reported after a short walk. Test: `test_cases_group.py`.
 Story cargo is in the ledger too: every unit of an order under way in several games is one case (`u<mission>.<unit>`). The
 runtime gives the core the orders `storycases` finds shared, so story units need `share_story_cases`, which is on by default
 whenever the ledger and `group_orders` are on (`"share_story_cases":false` opts out; the server's story policy `cases` still
-overrides). With the ledger on, `story_take_cases`, `story_last_case` and `story_delivered_cargo` have no effect (the ledger
-always applies the one-object rule; the mod logs `STORYCASES … have no effect with the case ledger`); `story_finish` and
-`story_early_finish` still apply. Config mutants `CONFIG_CASE_LEDGER_OFF`, `CONFIG_CASE_LEDGER_KILL`,
+overrides). `story_finish` and `story_early_finish` apply on top. Config mutants `CONFIG_CASE_LEDGER_OFF`, `CONFIG_CASE_LEDGER_KILL`,
 `CONFIG_CASE_LEDGER_ANYWHERE`, `CONFIG_CASE_LEDGER_REFUSE`, `CONFIG_STORY_CASES_DEFAULT`; launcher mutant `GROUP_NO_CASE_LEDGER`;
-the property `default_on` of `test_cases_group.py` runs the default path, the ignored `group_cargo` and the kill switch.
+the property `default_on` of `test_cases_group.py` runs the default path, the ignored retired `group_cargo` key and the kill switch.
