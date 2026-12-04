@@ -1,6 +1,7 @@
 // The case ledger's mod-side core (caseledger.h), without a game. See docs/design/case-ledger.md.
 #include "caseledger.h"
 #include "orderload.h"
+#include "worldpost.h"
 #include "../world/json.h"
 #include <algorithm>
 #include <cmath>
@@ -52,7 +53,13 @@ std::string storageOf(const cargo::Record& r){
     const auto where=placeOf(r);
     if(where==OnVehicle||where==OnCart)return std::to_string(r.carrierId);
     if(where==InRoom)return "private-room";
-    if(where==OnShelf)return "locker";   // facility construction id is not established by the record alone
+    if(where==OnShelf){
+#ifndef MUTANT_CASELEDGER_POST_LOCKER
+        // A MULE post is held by its construction id and slot kind, never by the local carrier id (worldpost.h). Other
+        // shelves keep `locker`: the record alone does not establish a terminal facility's construction id.
+        const std::string post=worldpost::carrier(r);if(!post.empty())return post;
+#endif
+        return "locker";}
     return {};
 }
 bool readCase(const json::Value& v,Case& c){

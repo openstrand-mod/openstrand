@@ -1,5 +1,7 @@
 #include "worldlab.h"
 #include "recprobe.h"
+#include "worldgen.h"
+#include "worldpost.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -79,6 +81,11 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
         if(w.size()==3)return c;
         double r=0;if(w.size()==5&&w[2]=="near"&&number(w[3],0,1e7,r)){c.radius=r;return c;}
         return std::nullopt;}
+    if(w[1]=="posts"){
+        c.verb=Command::Verb::Posts;
+        if(w.size()==3)return c;
+        double r=0;if(w.size()==5&&w[2]=="near"&&number(w[3],0,1e7,r)){c.radius=r;return c;}
+        return std::nullopt;}
     if(w[1]=="gen"){
         c.verb=Command::Verb::Gen;
         if(w.size()==3)return c;
@@ -113,6 +120,49 @@ void mules(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Co
                 <<" handle=0x"<<r.slot<<" hash=0x"<<r.hash<<" fc=0x"<<r.originName<<std::dec<<" nearby="<<(!carried);log(l.str()+"\n");}}
     log("WCARGO row=end mules="+std::to_string(shown)+"\n");
 }
+
+// ---- posts ----
+void posts(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Command& c,
+           const std::optional<std::array<double,3>>& porter,const Log& log){
+    if(c.radius&&!porter){log("WCARGO refused: porter unknown\n");return;}
+    if(!managerOk(s,manager,vtable)){log("WCARGO row=end posts unavailable: cargo manager unreadable or different\n");return;}
+    auto rs=cargo::readRecords(s,manager,vtable,cargo::MaxRecords);
+    {std::string genWhy;auto origins=mod::worldgen::read(s,&genWhy);if(!origins.empty())mod::worldgen::annotate(rs,origins);}
+    std::string why;const size_t named=mod::worldpost::annotate(s,rs,&why);
+    auto family=[](const cargo::Record& r){
+        if(r.mission)return 'u';
+        if(!rp::guidNull(r.origin.data()))return 'w';
+        if(r.generator)return 'g';
+        if(r.type==4||r.type==5||r.type==16)return 'm';
+        return '-';};
+    size_t shown=0,count=0;bool truncated=false;
+    for(auto& r:rs){
+        if(r.carrier!=mod::worldpost::CarrierMulePost)continue;
+        ++count;
+        std::optional<double> d;
+        if(c.radius&&porter){
+            double sum=0;for(int k=0;k<3;++k){const double v=r.position[k]-(*porter)[k];sum+=v*v;}
+            d=std::sqrt(sum);
+#ifndef MUTANT_WORLDLAB_POST_RADIUS
+            if(!std::isfinite(*d)||*d>*c.radius)continue;
+#endif
+        }
+        if(shown>=MaxRows){truncated=true;continue;}
+        ++shown;
+        auto o=stream();
+        o<<"WCARGO row=post i="<<r.index<<" construction=";if(r.postConstruction)o<<r.postConstruction;else o<<"?";
+        o<<" slot=";if(r.postSlot)o<<unsigned(r.postSlot);else o<<"?";
+        o<<std::hex<<" cid=0x"<<r.carrierId<<" handle=0x"<<r.slot<<" hash=0x"<<r.hash<<std::dec
+         <<" family="<<family(r)<<" cat="<<unsigned(r.type)<<" loc="<<unsigned(cargo::location(r))
+         <<" guid="<<rp::guidText(r.origin.data())<<std::fixed<<std::setprecision(3)
+         <<" at="<<r.position[0]<<","<<r.position[1]<<","<<r.position[2];
+        if(d)o<<std::setprecision(1)<<" d="<<*d;
+        o<<"\n";log(o.str());}
+    auto o=stream();
+    o<<"WCARGO row=end posts="<<count<<" shown="<<shown<<" named="<<named<<" truncated="<<(truncated?1:0);
+    if(!why.empty())o<<" construction_manager=unreadable";else o<<" construction_manager=read";
+    if(c.radius)o<<" radius="<<*c.radius<<" centre="<<std::fixed<<std::setprecision(1)<<(*porter)[0]<<","<<(*porter)[1]<<","<<(*porter)[2];
+    o<<"\n";log(o.str());}
 
 // ---- census ----
 namespace {

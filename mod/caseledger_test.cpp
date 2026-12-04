@@ -6,6 +6,7 @@
 // what the core asks for and removes what it deletes.
 #include <optional>
 #include "caseledger.h"
+#include "worldpost.h"
 #include "../world/cases.h"
 #include "../world/json.h"
 #include <cmath>
@@ -952,6 +953,13 @@ static void worldCargo(){
     uint64_t here=genRec(g2,GenHash,1,40,0,0);o=g2.tick();CHECK(g2.rec(here)&&g2.core.caseOf(here)==GenId&&countOf(o,Action::Delete)==0&&countOf(o,Action::Create)==0);
     // Taken from the ground by Bob, who is not the holder: after Ann put it down the take is the ordinary one (a take, not a make).
     g2.set(here,2,100,100,20);reqs=g2.collect(1000);const Request* tk=find(reqs,Op::Take);CHECK(tk&&tk->id==GenId&&makes(reqs)==0);
+    // A world item sitting in a MULE post is untouched until a porter takes it: not claimed while it lies there, and
+    // claimed like any take once it reaches his back.
+    Game pt("ann");boot(pt);uint64_t ps=genRec(pt,GenHash,2,40,0,0);
+    pt.rec(ps)->carrier=mod::worldpost::CarrierMulePost;pt.rec(ps)->carrierId=0x123;
+    pt.rec(ps)->postConstruction=4242;pt.rec(ps)->postSlot=mod::worldpost::SlotPrivate;
+    o=pt.tick();CHECK(countOf(o,Op::Make)==0&&pt.core.caseOf(ps).empty());
+    pt.set(ps,2,100,100,20);reqs=pt.collect(1000);const Request* pm=find(reqs,Op::Make);CHECK(pm&&pm->id==GenId);
     // Delivered, used up, lost: every game's copy of that round stays out.
     for(const char* where:{"delivered","gone","lost"}){
         Game d("bob");boot(d);d.core.feed(200,feedOf({cj(GenId,where,"",0,0,0,GenHash)}),d.now);
@@ -1043,7 +1051,27 @@ static void muleCargo(){
     // The kill switch never claims MULE loot.
     Config off;off.worldCargo=false;Game solo("solo",off);boot(solo);auto z=spawn(solo,99);solo.set(z,2,0,0,0);CHECK(!find(solo.tick(),Op::Make));
 }
-int main(){mapCargo();muleCargo();storagePlaces();makeRefs();
+// A stolen case that lands in a MULE post is a shelf case held by the post: its carrier is the construction id and slot
+// kind (worldpost.h), never the local carrier id. Without a known construction the existing storage text stays.
+static void postCarrier(){
+    const std::string uuid="0123456789abcdef0123456789abcdef";
+    auto stolen=[&](Game& g){
+        // A porter's case the MULE stole: type 0, so it is matched by its item (a MULE roll would get an `m` id).
+        auto h=g.add(Crate,0,2,1,0,0);auto r=g.rec(h);r->type=0;r->mule=uuid;r->muleAuthority=true;r->carrier=8;
+        g.core.feed(200,feedOf({cj("cstolen","mule",uuid,1,0,0,Crate)}),g.now);g.tick();
+        return r;};
+    Game g("ann");boot(g);auto r=stolen(g);
+    r->carrier=9;r->carrierId=0x123;r->postConstruction=4242;r->postSlot=mod::worldpost::SlotPublic;
+    auto o=g.tick();const Request* put=find(o,Op::Put);
+    CHECK(put&&put->where=="shelf"&&put->carrier=="post-4242-20");
+    CHECK(put&&put->carrier!="locker"&&put->carrier!=std::to_string(r->carrierId));
+    // A terminal shelf (no construction known) says `locker`, as before.
+    Game k("ann");boot(k);auto r2=stolen(k);
+    r2->carrier=9;r2->carrierId=mod::worldpost::CarrierIdNone;
+    auto o2=k.tick();const Request* p2=find(o2,Op::Put);
+    CHECK(p2&&p2->where=="shelf"&&p2->carrier=="locker");
+}
+int main(){mapCargo();muleCargo();postCarrier();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();

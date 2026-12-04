@@ -24,6 +24,8 @@ namespace mod_runtime {
             case wl::Command::Verb::Mule:{const auto a=anchorNow();std::optional<std::array<double,3>> porter;if(a.pose.available)porter=a.pose.position;
                 const auto ms=mod::mulecargo::read(*sampler,mod::enemies::readMules(*sampler,sampler->base));
                 wl::mules(*sampler,manager,cargoManagerVtable,c,porter,ms,log);break;}
+            case wl::Command::Verb::Posts:{const auto a=anchorNow();std::optional<std::array<double,3>> porter;if(a.pose.available)porter=a.pose.position;
+                wl::posts(*sampler,manager,cargoManagerVtable,c,porter,log);break;}
             case wl::Command::Verb::Gen:wl::generators(*sampler,manager,cargoManagerVtable,c,log);break;
             case wl::Command::Verb::Counter:wl::counter(*sampler,log);break;
             case wl::Command::Verb::Tag:
