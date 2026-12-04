@@ -150,12 +150,15 @@ struct Config {
     bool groupScan=false;        // group_scan: this porter's Odradek scans sent to the players near, theirs told and shown (groupscan.h)
     bool groupTogether=false;    // group_together: deliveries made with players near credited through the server (together.h)
     bool groupRoster=false;      // group_roster: hold O for the player list, [ and ] watch a player (roster.h)
+    bool storyPanel=false;       // story_panel: the order strip and the group panel (held key) drawn with the game's HUD text (storypanel.h)
+    unsigned storyPanelKey=0x73; // story_panel_key: the held key of the group panel (F4 by default)
     bool groupBoard=false;       // group_board: read-only delivery summaries on the server/player page (board.h)
     bool groupCarry=false;       // group_carry: H carries a player near who is down or caught; his game holds him at the carrier's back (carryplayer.h)
     bool groupOrders=false;      // group_orders: standard orders taken together by the players at one terminal, through the server (grouporders.h)
     bool shareWorldCargo=false;  // share_world_cargo: the lost cargo the game generates in the open world is one case for the group (caseledger.h `g` cases, worldgen.h); on with case_ledger, "share_world_cargo":false keeps each game's own
     bool shareStoryCases=false;  // share_story_cases: the orders under way here are shared through the group (storycases.h) and their cases through the case ledger
     std::string storyFinish="each",storyEarlyFinish="allow";
+    bool storyDialogs=false;     // story_dialogs: the early-finish questions as dialogs of the game's own (storydialog.h); on with share_story_cases unless "story_dialogs":false
     std::string cutsceneSkip="each";   // cutscene_skip: each | majority | all | host, how the players in one cutscene skip it (cutscenevote.h)
     unsigned cutsceneVoteSeconds=60,cutsceneWindowSeconds=120;   // cutscene_vote_seconds 10..120, cutscene_window_seconds 10..600
     bool cutsceneTogether=false;   // cutscene_together: a cutscene waits for the players near, up to the vote seconds

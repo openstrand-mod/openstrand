@@ -186,6 +186,60 @@ int main(){
         n.tick(t+=100,true,false,"");CHECK(h.shown.size()==1&&h.shown[0]==u"Ann pinged a place here."&&h.icons[0]==PlainIcon&&h.log.back()=="NOTICE shown: ping\n");
         n.tick(t+=Notifier::ChatGapMs,true,false,"");CHECK(h.shown.size()==2&&h.shown[1]==u"Bob pinged a place 40 m away.");
     }
+    {   // More than four distinct story decisions survive ordinary traffic and a long cutscene/loading screen.
+        Hud h;auto n=h.make();n.partnerless();uint64_t t=1000;
+        std::vector<std::u16string> expected;
+        for(int i=0;i<20;++i){
+            auto line=u"Story decision "+std::u16string(1,char16_t(u'A'+i));expected.push_back(line);
+            n.story(line,t);n.chat(u"ordinary chat",t);n.scan(t,true);n.tick(t+=100,false,false,"");
+        }
+        CHECK(n.pending()==20+Notifier::MaxPending&&h.shown.empty());
+        n.tick(t+=10*Notifier::GiveUpMs,false,false,"");CHECK(h.shown.empty()&&n.pending()==24);
+        for(int i=0;i<20;++i)n.tick(t+=Notifier::GapMs,true,false,"");
+        CHECK(h.shown==expected&&n.pending()==Notifier::MaxPending);
+        n.tick(t+=Notifier::ChatGapMs,true,false,"");CHECK(h.shown.size()==21&&h.shown.back()==u"ordinary chat");
+    }
+    {   // Consecutive identical waiting stories merge, including across ordinary traffic; A/B/A stays three entries.
+        Hud h;auto n=h.make();n.partnerless();uint64_t t=1000;
+        n.story(u"Everyone is here: hand in now.",t);n.chat(u"chat",t);
+        for(int i=0;i<999;++i)n.story(u"Everyone is here: hand in now.",t);
+        CHECK(n.pending()==2);
+        n.story(u"Other decision",t);n.story(u"Everyone is here: hand in now.",t);
+        CHECK(n.pending()==4);
+        n.tick(t,true,false,"");
+        CHECK(h.shown.size()==1&&h.shown[0]==u"Everyone is here: hand in now. (x1000)"&&h.icons[0]==PlainIcon);
+        CHECK(h.log.back()=="NOTICE shown: story\n");
+        n.tick(t+=Notifier::GapMs-1,true,false,"");CHECK(h.shown.size()==1);
+        n.tick(++t,true,false,"");CHECK(h.shown.size()==2&&h.shown.back()==u"Other decision");
+        n.tick(t+=Notifier::GapMs,true,false,"");CHECK(h.shown.size()==3&&h.shown.back()==u"Everyone is here: hand in now.");
+    }
+    {   // HUD refusal never expires a story, and ordinary lines cannot pass it while it waits to retry.
+        Hud h;h.there=false;auto n=h.make();n.partnerless();uint64_t t=1000;
+        n.chat(u"chat",t);n.story(u"Agreed: finish early.",t);n.story(u"Return the case.",t);
+        n.tick(t,true,false,"");n.tick(t+=10*Notifier::GiveUpMs,true,false,"");
+        CHECK(n.pending()==3&&h.log.empty());h.there=true;
+        n.tick(++t,true,false,"");CHECK(h.shown.empty());   // still inside RetryMs
+        n.tick(t+=Notifier::RetryMs,true,false,"");
+        CHECK(h.shown.size()==1&&h.shown[0]==u"Agreed: finish early.");
+        n.tick(t+=Notifier::GapMs,true,false,"");CHECK(h.shown.size()==2&&h.shown[1]==u"Return the case.");
+        n.tick(t+=Notifier::ChatGapMs,true,false,"");CHECK(h.shown.size()==3&&h.shown[2]==u"chat");
+    }
+    {   // A pending join that is held for the partner's loading/name does not block story decisions.
+        Hud h;auto n=h.make();uint64_t t=1000;n.tick(t,true,true,"",true);
+        n.story(u"Group decision",t);n.tick(++t,true,true,"",true);
+        CHECK(h.shown.size()==1&&h.shown[0]==u"Group decision"&&n.pending()==1);
+    }
+    {   // Long decisions and a repeat suffix crossing the native 160-unit limit still reach the HUD in full.
+        Hud h;auto api=h.api();auto show=api.show;
+        api.show=[show](const std::u16string& line,uint8_t icon){return line.size()<=160&&show(line,icon);};
+        Notifier n(api,[&](const std::string& row){h.log.push_back(row);});n.partnerless();uint64_t t=1000;
+        const std::u16string line=std::u16string(159,u'A')+u"\U0001f44d"+std::u16string(40,u'B');
+        n.story(line,t);n.story(line,t);n.story(u"Next",t);
+        n.tick(t,true,false,"");CHECK(h.shown.size()==1&&h.shown[0]==std::u16string(159,u'A')&&n.pending()==2);
+        n.tick(t+=Notifier::GapMs,true,false,"");
+        CHECK(h.shown.size()==2&&h.shown[0]+h.shown[1]==line+u" (x2)"&&n.pending()==1);
+        n.tick(t+=Notifier::GapMs,true,false,"");CHECK(h.shown.size()==3&&h.shown.back()==u"Next"&&n.pending()==0);
+    }
     if(!failures)std::puts("notice checks passed");
     return failures?1:0;
 }

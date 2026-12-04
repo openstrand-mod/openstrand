@@ -229,7 +229,7 @@ namespace mod_runtime {
                 if(a.status!=200||!chatty||caseLog(line+what.id,now,10000))
                     note(("CASES "+line+" "+(what.id.empty()&&r.hasCase?r.c.id:what.id)+(what.op==Op::Life?" ("+std::to_string(what.count)+" cases)":std::string())+" -> status "+std::to_string(a.status)+(r.code.empty()?"":" ("+r.code+")")+(a.status==200?std::string():": "+a.body.substr(0,160))+"\n").c_str());}
             if(what.op==Op::Give){auto g=caseGiveTo.find(a.tag);
-                if(g!=caseGiveTo.end()){if(a.status==200){const std::string t="You handed your cargo to "+g->second+".";handoverLines.push_back(std::u16string(t.begin(),t.end()));}caseGiveTo.erase(g);}}
+                if(g!=caseGiveTo.end()){if(a.status==200){const std::string t="You handed your cargo to "+g->second+".";storyLines.push_back(std::u16string(t.begin(),t.end()));}caseGiveTo.erase(g);}}
             caseCore->reply(a.tag,a.status,a.body,now);
             auto reply=parseReply(a.status,a.body);if(reply.hasCase&&!reply.c.id.empty()&&(reply.c.id[0]=='w'||reply.c.id[0]=='g')&&worldCargoSet.insert(reply.c.id).second){mod::worldcargo::set(config.shareWorldCargo&&worldCargoOn,worldCargoSet);worldCargoSave();}}
         for(auto& f:caseCourier->feeds()){
@@ -387,14 +387,14 @@ namespace mod_runtime {
         for(auto& l:out.log)note(("CASES "+l+"\n").c_str());
         for(auto& n:out.notices){
             ++caseCount.notices;note(("CASES notice: "+n+"\n").c_str());
-            handoverLines.push_back(std::u16string(n.begin(),n.end()));}
+            storyLines.push_back(std::u16string(n.begin(),n.end()));}
     }
     bool Runtime::caseHandOver(const mod::handover::Choice& choice,const std::optional<mod::handover::Near>& target,uint64_t now){
         using namespace mod::caseledger;
         if(!config.caseLedger||!caseCore||!caseCourier||choice.refused||choice.gear||!choice.hash)return false;
         uint64_t slot=0;for(auto& r:handSeen)if(r.index==choice.index&&r.hash==choice.hash){slot=r.slot;break;}
         if(!slot||caseCore->caseOf(slot).empty())return false;   // not a case of the ledger: the old hand-over
-        auto say=[&](const std::string& t){handoverLines.push_back(std::u16string(t.begin(),t.end()));};
+        auto say=[&](const std::string& t){storyLines.push_back(std::u16string(t.begin(),t.end()));};
         if(!target){say("Nobody is near enough to hand cargo to.");return true;}
 #ifndef MOD_MUTANT_CASES_WIRE_NO_GIVE
         auto q=caseCore->give(slot,"","porter",now);
@@ -452,10 +452,25 @@ namespace mod_runtime {
         if(verb=="order"){
             uint64_t m=0;std::string what;in>>m>>what;if(!m)return 0;
             if(what=="open"){fakeMissions[m];return 1;}
-            if(what=="close")return fakeMissions.erase(m)?1:0;
+            if(what=="close"){fakeStoryUnits.erase(m);return fakeMissions.erase(m)?1:0;}
             if(!fakeMissions.count(m))return 0;
             if(what=="deliver"){int u=-1;in>>u;if(u<0||u>63)return 0;fakeMissions[m].delivered.insert(uint8_t(u));return 1;}
             if(what=="dest"){std::array<double,3> at{};in>>at[0]>>at[1]>>at[2];if(in.fail())return 0;fakeMissions[m].hasDestination=true;fakeMissions[m].destination=at;return 1;}
+            // "order M story N [no NUMBER cat CATEGORY name TEXT]": the story look reads it too, a main order of N units
+            // (story co-op: storycases.h, ../world/storystate.h). The optional words are the order text the real reader
+            // would report (ordernames.h), so the fake world exercises the wire to the server's document.
+            if(what=="story"){
+                int n=0;in>>n;if(n<1||n>64)return 0;fakeStoryUnits[m]=n;
+                mod::storycases::OrderText text;std::string word;
+                while(in>>word){
+                    if(word=="no"){long long v=0;in>>v;if(in.fail()||v<0||v>1000000000)return 0;text.number=uint32_t(v);}
+                    else if(word=="cat"){std::string c;in>>c;
+                        if(c=="main")text.category=0;else if(c=="sub")text.category=1;else if(c=="standard_delivery")text.category=2;
+                        else if(c=="standard_collection")text.category=3;else if(c=="race")text.category=8;else if(c=="firing_range")text.category=9;
+                        else return 0;}
+                    else if(word=="name"){if(!(in>>text.name))return 0;if(text.name.size()>128)return 0;}
+                    else return 0;}
+                fakeStoryTexts[m]=std::move(text);return 1;}
             return 0;}
         // "remove HASH": the game takes the record (a hand-in at its terminal).
         if(verb=="deliver"){

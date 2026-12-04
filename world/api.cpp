@@ -403,7 +403,7 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
-    int64_t party=0;std::vector<double> place,data;
+    int64_t party=0;std::vector<double> place,data;std::string orderName,orderCategory;int64_t orderNumber=0;   // caseready's order text (mod/ordernames.h)
     if(orderKind(kind)){
 #ifndef MUTANT_EVENTS_ORDERS_RULE
         if(policy_.cargo!="on")return refuse(403,"orders-off","orders are each player's own on this server");
@@ -415,6 +415,20 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
                 (d.get("place").kind()!=Value::Null&&(!d.get("place").isArray()||!d.get("place").items().empty()))||
                 (d.get("data").kind()!=Value::Null&&(!d.get("data").isArray()||!d.get("data").items().empty())))return refuse(400,"story-ready","a mission, state 0..2 and positive sequence are needed");
 #endif
+            // The order's displayed number, category and name as the announcing mod read them (optional; the server
+            // keeps what the mod reports and never reads a game itself).
+            const Value& nv=d.get("number");
+            if(nv.kind()!=Value::Null){if(!nv.isInt()||nv.integer()<0||nv.integer()>1000000000)return refuse(400,"story-ready","the order number is 0..1000000000");orderNumber=nv.integer();}
+            const Value& cv=d.get("category");
+            if(cv.kind()!=Value::Null){
+                if(!cv.isString()||!oneOf(cv.string(),{"main","sub","standard_delivery","standard_collection","race","firing_range","unknown"}))
+                    return refuse(400,"story-ready","the order category is main, sub, standard_delivery, standard_collection, race or firing_range");
+                orderCategory=cv.string();}
+            const Value& nm=d.get("name");
+            if(nm.kind()!=Value::Null){
+                if(!nm.isString()||nm.string().size()>128)return refuse(400,"story-ready","the order name is at most 128 bytes");
+                for(unsigned char c:nm.string())if(c<0x20||c==0x7f)return refuse(400,"story-ready","the order name holds a control character");
+                orderName=nm.string();}
 #ifndef MUTANT_STORY_FINISH_PLAYER
             party=supplyParty(me->id);
 #else
@@ -581,6 +595,10 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
 #endif
     players_.at(me->key).stats.event(kind,key,party,value);dirty_=true;
     auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;
+    if(kind=="caseready"){
+        if(orderNumber)e.number=orderNumber;
+        if(!orderCategory.empty())e.category=orderCategory;
+        if(!orderName.empty())e.name=orderName;}
     if(kind=="order"&&value==1&&e.leader.empty())e.leader=me->id;
     if(orderKind(kind)||kind=="voidout"){e.place=place;e.data=data;}
     if(kind=="voidout"){dirty_=true;++changes_;}
@@ -736,6 +754,12 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         Value v=Value::object();v.set("kind",kind);v.set("key",std::get<1>(e.first));v.set("value",e.second.value);
         if(kind=="caseready"||storycases::finishKind(kind)){
             v.set("stamp",int64_t(e.second.stamp));v.set("own",e.second.by==myId);}
+        if(kind=="caseready"){
+            if(e.second.number)v.set("number",e.second.number);
+            if(!e.second.category.empty())v.set("category",e.second.category);
+            if(!e.second.name.empty())v.set("name",e.second.name);
+            if(auto* player=playerById(e.second.by))v.set("by_name",player->name);   // whose readiness: the server's name for him (the name above is the order's)
+        }
         if(orderKind(kind)||kind=="voidout"){
             if(kind=="finishask")if(auto* player=playerById(e.second.by))v.set("name",player->name);   // the server says whose question it is
             if(kind=="voidout"){if(auto* player=playerById(e.second.by))v.set("name",player->name);}

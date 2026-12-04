@@ -19,12 +19,13 @@ struct GroupChoices {
     unsigned cutsceneVote=60;                 // cutscene_vote_seconds, 10..120
     bool spectate=true,storyBosses=true,hostFights=false,joinFights=false,enemyPositions=true;
     bool enemyAuthority=true;                 // group_enemy_authority: on unless the player turned it off
+    bool storyDialogs=true;                   // story_dialogs: questions to the group as dialogs of the game's own; on unless the player turned it off (launcher.ini only)
     unsigned bodyDetail=30,bodyHide=0;        // body_detail_metres, body_hide_metres (0: never); the mod's defaults
     // The group-play features with a box of their own (extras() below lists each with its launcher.ini key and its default).
     bool groupMarkers=true,riderPose=true,vehiclePush=true,gestures=true,groupLoad=true,
          parkedVehicles=true,groupVoidouts=true,groupReplays=false,groupBossReplays=false,groupFootpaths=true,groupWear=true,
          groupZiplines=true,groupBoard=true,groupPullFree=true,groupScan=false,groupRoster=true,groupCarry=true,fightHandoff=false,
-         groupSignals=true,groupShout=true,groupRescue=true,lostCargoNotices=true,groupMaterials=true,groupSigns=true;
+         groupSignals=true,groupShout=true,groupRescue=true,lostCargoNotices=true,groupMaterials=true,groupSigns=true,storyPanel=true;
     // Key choices (virtual-key codes): route_record_key (K by default, never off here: the group's race start needs it),
     // job_board_key and hostile_key (0: off, the mod's default), handover_key (H by default, never off: the mod needs a key)
     // and strandbox_key (F6 by default; 0: Strandbox only from the F7 menu).

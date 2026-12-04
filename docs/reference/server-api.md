@@ -531,7 +531,8 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Payload: `key` a mission id (`1..2^32-1`), `serial` (positive sequence), no `place`. `caseready`: `value` 0 withdrawn,
     1 under way, 2 at the destination, no `data`. `finishask`: `value` a question's number (`1..2^53-1`; 0 takes it back,
     without `data`), `data` 1 to 64 different unit numbers (`0..63`). `finishvote`: `value` that number (0 takes it back,
-    without `data`), `data: [party]` of the asking player. The server ignores a `party` and sets the sender's.
+    without `data`), `data: [party]` of the asking player, or `[party, 1]` for a decline (a no; any other second number is
+    refused). The server ignores a `party` and sets the sender's.
   - Rule: `cargo` (`403` if off)
   - Expiry / persistence: 1 day (memory); a reader counts a `caseready` for 120 s and a `finishask` for 60 s
   - Special rules: One entry per `(kind, key, player)`; an older or equal `serial` is refused (`409`). The caller's own
@@ -781,6 +782,12 @@ All require `X-Coop-Token`:
   - Data: online relay players + 5 s fresh coordinates (respecting `map` and `show_others`), up to 2000 structures
     (owners also see held/kept; levels from `level` events), up to 200 recent events, up to 200 chat lines (`chat=on`),
     TCP connections and 250 ms relay health snapshot.
+- **Group story state (`GET .../coop/story-state`, `world/storystate.h`, `world/dashboard.cpp`, rule `dashboard`):**
+  the story orders, who is under way or ready, open early-finish questions and cutscene votes with their deadlines, the
+  story units of the case ledger, typed blockers and the reader's options, as one document (format 1;
+  [design](../design/group-story-state.md)). The dashboard's credentials and rule decide who reads it (`403`
+  otherwise). Players are named by party, never by account. `?since=VERSION` (the `version` of the last answer) answers
+  only `{"format","version","revision","changed":false,"wait_ms"}` while the group's state is unchanged.
 
 ### Jobs (`/coop/job*`)
 

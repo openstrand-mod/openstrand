@@ -30,6 +30,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "cutscene_game.h"
 #include "handin_gate.h"
 #include "earlyfinish.h"
+#include "storydialog.h"
+#include "storydialog_native.h"
 #include "providers.h"
 #include "timing.h"
 #include "identity.h"
@@ -54,6 +56,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "btprobe.h"
 #include "worldlab.h"
 #include "promptlab.h"
+#include "uiprobe.h"
 #include "roads.h"
 #include "carry_place.h"
 #include "passenger.h"
@@ -72,6 +75,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "multitarget.h"
 #include "writewatch.h"
 #include "orders.h"
+#include "ordernames.h"
 #include "orderload.h"
 #include "story.h"
 #include "guard_win.h"
@@ -106,6 +110,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupscan.h"
 #include "together.h"
 #include "roster.h"
+#include "hudtext.h"
+#include "storypanel.h"
 #include "carryplayer.h"
 #include "reptrace.h"
 #include "repguard.h"
@@ -129,6 +135,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupwear.h"
 #include "grouporders.h"
 #include "storycases.h"
+#include "../world/storystate.h"
 #include "roadshare.h"
 #include "groupfootpaths.h"
 #include "freebuild.h"
@@ -1167,6 +1174,12 @@ struct Runtime final:ds::Transport {
     mod::promptlab::Frame promptFrame(bool& ok);
     void runPromptLab(const mod::promptlab::Command&,bool gameContext);
     void tickPromptLab(bool gameContext);
+    // `uiprobe ...` (uiprobe.h; lab, game thread): native UI channels the mod does not use yet (telop markup, info-log colour,
+    // timer rows, operation guide, order tracker, DataSource tree, prototype subtitle, the function bitset).
+    mod::uiprobe::Lab uiProbe;
+    mod::uiprobe::Frame uiProbeFrame();
+    void runUiProbe(const mod::uiprobe::Command&,bool gameContext);
+    void tickUiProbe(bool gameContext);
     // `perceive off|on` (lab, game thread): the nearest live walking group's members stop (off) or start again (on)
     // perceiving players and cargo with their visual sensor. Each MULE's sensor list (AI +0x3ad8 * +0x40: int count, int
     // capacity, items; each item's first dword an id the filter 0x2521960 looks for: 1 player, 4 cargo) has its 1 and 4
@@ -1596,6 +1609,20 @@ struct Runtime final:ds::Transport {
     std::optional<uint32_t> fakeScanPulse;std::vector<mod::groupscan::Found> fakeScanFound;uint16_t fakeScanRange=0;   // mod_test_scan
 #endif
     void tickGroupScan(uint64_t now);
+    // --- The group story display (storypanel.h, hudtext.h): config story_panel. The order strip (layer 0, under the game's order
+    // tracker) while a shared order has something pending, and the group panel (layer 1, over the pause menu) while story_panel_key is
+    // held, both the game's own HUD text built from the group story state (storyStateDocument). The game thread decides the rows
+    // (tickStoryPanel, 5 times a second at most, at once when the facts change) and hands them over (Panel::want); the elements are
+    // only touched inside the HUD update (uiprobe::hudTapOn calls storyTap there). Fake builds apply from the tick and record.
+    std::unique_ptr<mod::hudtext::Panel> storyStrip,storyBoard;
+    bool storyPanelTried=false,storyPanelUp=false;std::string storyPanelWhy;uint64_t storyPanelAt=0;
+    mod::storypanel::Facts storyFacts;bool storyStripWanted=false,storyBoardWanted=false;uint64_t storyPanelSets=0;int storyLookNotes=0;std::atomic<bool> storyLookFound{false};
+    std::atomic<uint64_t> storyLogic{0},storyCanvas{0},storyTaps{0};
+    std::shared_ptr<mod::uiprobe::Native> storyNative;
+    void tickStoryPanel(uint64_t now);
+    void shutdownStoryPanel();
+    void storyTap(uint64_t logic);
+    mod::hudtext::Backend storyBackend();
     // --- The player list and watching a player in group play (roster.h): opt-in group_roster. Hold O: the players on this
     // server on the game's common telop (F1's caption, help.h), the near ones from the relay (othersShown), the far ones from
     // the server's map list (a separate read, independent of player_map). While it is held, ] and [ pick a player to watch: his row and his
@@ -1767,6 +1794,8 @@ struct Runtime final:ds::Transport {
     std::map<std::string,mod::cargo::Record> fakeLocators;
     std::vector<mod::cargo::Record> fakeLedger;uint32_t fakeLedgerNext=3000;uint64_t fakeLedgerSlot=0x5000;   // the fake porter's load and the world's cargo near him
     std::map<uint64_t,mod::caseledger::Mission> fakeMissions;                                                 // the fake game's orders under way (game axes)
+    std::map<uint64_t,int> fakeStoryUnits;                                                                    // of those, the story orders its story look reads: their unit count
+    std::map<uint64_t,mod::storycases::OrderText> fakeStoryTexts;                                             // of those, the order text the fake report carries ("order M story N no X cat C name S")
     int fakeLedgerCommand(const std::string& text);                       // mod_test_cases
 #endif
     // --- Cargo handed to another player in group play (handover.h): with group_handover. The key (H) takes an offer
@@ -2295,7 +2324,7 @@ struct Runtime final:ds::Transport {
     // (FightInfo::kind 110..114). Nearest player owns boss health, participants send cumulative damage events, owner
     // mirrors health back with rate and threshold; unsupported boss types are refused safely and logged.
     std::unique_ptr<mod::storyboss::StoryBoss> storyBoss;uint64_t storyBossReadAt=0;bool storyBossTold=false,storyBossUnitsDumped=false;
-    std::vector<std::u16string> storyBossLines;
+    std::vector<std::u16string> storyLines;   // story and group decisions, held until the notice API is ready
 #ifdef MOD_FAKE_NETWORK
     mod::storyboss::Sandbox fakeBoss;
 #endif
@@ -2427,8 +2456,18 @@ struct Runtime final:ds::Transport {
     std::vector<std::u16string> orderLines;
     void tickGroupOrders(uint64_t now);
     mod::storycases::Share storyCases;uint64_t storyCasesAt=0,storyCasesPorter=0;bool storyCasesOn=true;
+    mod::ordernames::Reader orderNames;   // number, category and name of this game's story orders (mod/ordernames.h)
     mod::storycases::Policy storyPolicy;std::future<mod::strand::Fetched> storyPolicyRead;uint64_t storyPolicyNext=0;
     void tickStoryCases(uint64_t now);
+    // The group story state (../world/storystate.h, docs/design/group-story-state.md): built at the end of each story look
+    // (1 Hz, game thread) and published whole under storyViewLock; any thread takes the last one (storyStateDocument), and
+    // its ages and countdowns are those of the read. A replay (puppet.storyview "replay FILE") is shown instead until "live".
+    struct StorySnapshot {world::storystate::State state;uint64_t revision=0;};
+    std::mutex storyViewLock;std::shared_ptr<const StorySnapshot> storyView;std::string storyViewKey;uint64_t storyViewRevision=0;
+    std::vector<world::storystate::Frame> storyReplay;uint64_t storyReplayStart=0;std::filesystem::path storyViewCommand;
+    void publishStoryState(const mod::storycases::View&,const mod::storycases::Settings&,uint64_t now);
+    json::Value storyStateDocument();
+    void tickStoryView();   // the lab verbs of puppet.storyview: print, replay FILE, live
     // Persistent group craters, independently opt-in; reads survive loading/private-room gates.
     mod::groupvoidouts::Group groupVoids;std::vector<std::u16string> voidLines;
     std::function<uint32_t()> groupVoidArea;uint64_t groupVoidAt=0;bool groupVoidTried=false;
@@ -2491,6 +2530,10 @@ struct Runtime final:ds::Transport {
     std::mutex earlyLock;mod::earlyfinish::Finish earlyFinish{uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())};mod::jobrunner::Caption earlyCaption;
     std::map<uint64_t,bool> earlyGoals;   // an order's destination as last read: one place (true) or several
     void tickEarlyFinish(uint64_t now);
+    // story_dialogs (storydialog.h): the decision dialogs, from the game's own common dialogue; game thread only.
+    mod::storydialog::Dialogs storyDialogs;std::unique_ptr<mod::storydialog::Port> storyDialogPort;bool storyDialogsRefused=false;uint64_t storyDialogsRetry=0;
+    void driveStoryDialogs(const std::vector<mod::storydialog::Want>&,uint64_t now);
+    void shutdownStoryDialogs();
     void lookEarlyFinish(const mod::storycases::View&,const mod::storycases::Settings&,uint64_t now);
     // One line per change, so an outside driver can wait for gameplay by reading the log.
     void notePose();

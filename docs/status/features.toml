@@ -1294,6 +1294,21 @@ test = "Setup: both games with `group_roster` on in a hand-written `mod.json` (n
 needs = "two-pcs"
 
 [[feature]]
+id = "story-panel"
+name = "Story orders on screen: the order strip and the group panel, hold F4"
+pillar = "story"
+variant = ["shared"]
+area = "together"
+keys = ["story_panel"]
+status = "In development"
+record = "docs/VERIFICATION.md#the-group-story-display-story_panel"
+next = "live-test"
+task = "Run the strip and the panel in the real game and check they read at 1080p and 1440p, do not overlap the order tracker, hide in cutscenes and loading, and draw over the pause menu (all unknown)."
+test = "Setup: two players on one shared story order with the default settings (play style **Story with friends**), one holding a case. Do: look top-left under the order tracker; hold **F4**; open the pause menu while holding **F4**; start a cutscene. Expect: a strip of up to three lines saying who has which case and what the order waits for; the whole panel while **F4** is held, also over the pause menu, with your confirm button shown at the terminal options; nothing drawn in the cutscene."
+needs = "two-pcs"
+priority = 1
+
+[[feature]]
 id = "group-carry"
 name = "Carrying a downed player, H"
 pillar = "both"
@@ -1914,6 +1929,22 @@ record = "docs/VERIFICATION.md#shared-story-cases"
 next = "live-test"
 task = "Verify the early finish with the ledger: the units others delivered are read from the ledger. Passed with the earlier transport (2026-12-01); the ledger path has not run live. Also with a controller, in other menus and on orders other than No. 1."
 test = "Setup: three players on one group server with **Finishing early** set to ask, the same story order of six cases under way. Do: one player hands in two cases at the destination; the others hold F10; the player confirms again. Then the same with one player who does not answer, and with all. Expect: the first confirm returns to the terminal's menu with nothing handed in, the others are asked, the second confirm finishes the order; without every answer, and under all, it does not, and a partial delivery still works."
+needs = "two-pcs"
+
+[[feature]]
+id = "story-decision-dialogs"
+name = "Early-finish questions as dialogs of the game's own"
+pillar = "story"
+variant = ["shared"]
+area = "orders"
+priority = 3
+keys = ["story_dialogs"]
+status = "Experimental"
+verified = "undated"
+record = "docs/reference/features/group-orders.md#dialogs-story_dialogs"
+next = "live-test"
+task = "Verify the dialogs live: the common dialogue opens unpaused with our title, a non-default button (LEFT then ENTER) reaches the mod, the title's countdown is rewritten, and the asker's wait opens once the terminal's menu has closed. Decline and withdraw are proven in the fake world only."
+test = "Setup: two or three players on one group server at the same story order's terminal with **Finishing early** set to ask. Do: one player confirms a hand-in with cases missing; the others press LEFT then ENTER on Decline; repeat and press LEFT twice then ENTER on Agree; repeat, leave the terminal's menu and choose Withdraw on the asker's dialog (or hold F10 in the menu). Expect: the friends' dialogs show the name, the cases and the seconds; the asker sees Waiting for your friends; a decline ends the question for everybody; Withdraw closes the friends' dialogs; Later closes one and a short F10 tap opens it again."
 needs = "two-pcs"
 
 [[feature]]

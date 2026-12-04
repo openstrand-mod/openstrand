@@ -18,10 +18,14 @@ public:
     void read(const std::string& body,uint64_t now);
     bool noticeOrders(const Settings&);   // once per session when the server asks for unavailable group orders
     Settings settings(bool own,bool groupOrders,uint64_t now,const std::string& finish="each",const std::string& early="allow") const;
+    uint64_t readAt() const {return read_?at_:0;}   // when the last good answer was read (0: none)
 private:
     std::string finish_="players",early_="players",cases_="players";uint64_t at_=0;bool read_=false,ordersTold_=false;
     bool hostFinish_=false,storySave_=false;
 };
+// An order's displayed number, category and localized name (mod/ordernames.h): the story document and the readiness
+// announcements report it, so a server's document has the same text without reading a game.
+struct OrderText {uint32_t number=0;int category=-1;std::string name;};
 struct View {
     uint64_t wall=0;   // milliseconds since 1970 (0: the tests' own clock)
     bool connected=true,sharing=true,loading=false;
@@ -31,6 +35,7 @@ struct View {
     std::optional<Place> porter;
     std::map<uint64_t,Place> goals;
     std::set<uint64_t> multipleGoals;
+    std::map<uint64_t,OrderText> texts;   // by mission id (the order reader; empty until it finds one)
 };
 struct Step {
     std::vector<groupevents::Event> say;
@@ -46,6 +51,12 @@ public:
     const std::set<uint64_t>& underWay() const {return active_;}
     bool announcementsRefused() const {return readyRefused_;}
     std::set<int64_t> others(uint64_t mission,uint64_t now) const;
+    // For the group story state (../world/storystate.h): the announcements heard and not expired (said: when the sender said it,
+    // on this clock), what this game says per order (1 under way, 2 at the destination), and the orders whose meeting latched.
+    struct Heard {uint64_t mission=0;int64_t party=0;int value=0;uint64_t said=0;bool own=false;std::string orderName,playerName;};   // orderName: the order's name the sender read, never a player's
+    std::vector<Heard> heard(uint64_t now) const;
+    const std::map<uint64_t,int>& saying() const {return readySaid_;}
+    bool latched(uint64_t mission) const {return together_.count(mission)>0;}
 private:
     struct Ready {groupevents::Event e;uint64_t expires=0;};
     std::map<std::pair<uint64_t,int64_t>,Ready> ready_;

@@ -36,6 +36,7 @@ std::u16string text(Kind kind,const std::string& partnerName){
     case Kind::Test:return {};     // its line comes finished (Notifier::test)
     case Kind::Chat:return {};     // its line comes finished (Notifier::chat)
     case Kind::Ping:return {};     // its line comes finished (Notifier::ping)
+    case Kind::Story:return {};    // its line comes finished (Notifier::story)
     }
     return {};
 }
@@ -45,11 +46,21 @@ uint8_t icon(Kind kind){
 #endif
     (void)kind;return PlainIcon;
 }
-void Notifier::add(Kind kind,const std::string& name,uint64_t now){
+Notifier::Entry& Notifier::add(Kind kind,const std::string& name,uint64_t now,Priority priority){
+    auto& queue=priority==Priority::Story?story_:pending_;
 #ifndef MUTANT_NOTICE_BOUND
-    while(pending_.size()>=MaxPending)pending_.pop_front();
+    if(priority==Priority::Ordinary)while(queue.size()>=MaxPending)queue.pop_front();
 #endif
-    Entry e;e.kind=kind;e.name=name;e.since=now;e.nextTry=now;e.named=kind!=Kind::Joined||!name.empty();pending_.push_back(std::move(e));
+#ifdef MUTANT_NOTICE_STORY_BOUND
+    while(queue.size()>=MaxPending)queue.pop_front();
+#endif
+    Entry e;e.kind=kind;e.name=name;e.since=now;e.nextTry=now;e.named=kind!=Kind::Joined||!name.empty();queue.push_back(std::move(e));return queue.back();
+}
+void Notifier::story(const std::u16string& line,uint64_t now){
+#ifndef MUTANT_NOTICE_STORY_MERGE
+    if(!story_.empty()&&story_.back().line==line){++story_.back().repeats;return;}
+#endif
+    add(Kind::Story,{},now,Priority::Story).line=line;
 }
 void Notifier::status(uint64_t now,bool connected,bool down,bool caught){
     if(!connected){down_=caught_=false;return;}
@@ -151,8 +162,14 @@ void Notifier::tick(uint64_t now,bool inWorld,bool connected,const std::string& 
 #else
     if(expected&&!everConnected_&&inWorld&&now-worldSince_>=AloneMs&&pending_.empty()){aloneTold_=true;add(Kind::Alone,{},now);}
 #endif
-    if(pending_.empty())return;
-    auto& e=pending_.front();
+    if(pending_.empty()&&story_.empty())return;
+    auto& queue=
+#ifndef MUTANT_NOTICE_STORY_PRIORITY
+        !story_.empty()?story_:pending_;
+#else
+        !pending_.empty()?pending_:story_;
+#endif
+    auto& e=queue.front();
 #ifndef MUTANT_NOTICE_JOIN_HOLD
     // A partner whose game is still loading is announced when he is in the world (or after JoinHoldMs).
     if(e.kind==Kind::Joined&&joining_&&connected&&partnerAway&&now-e.since<JoinHoldMs){e.held=true;return;}
@@ -167,14 +184,28 @@ void Notifier::tick(uint64_t now,bool inWorld,bool connected,const std::string& 
         else e.named=true;
     }
 #ifndef MUTANT_NOTICE_WORLD
+#ifndef MUTANT_NOTICE_STORY_WORLD
     if(!inWorld)return;
+#else
+    if(!inWorld&&e.kind!=Kind::Story)return;
+#endif
 #endif
     if(now<e.nextTry)return;
 #ifndef MUTANT_NOTICE_GAP
     // A route challenge's lines take the chat's gap too: a start together counts down one line a second.
     if(shown_&&now-lastShown_<((e.kind==Kind::Chat||e.kind==Kind::Ping||e.kind==Kind::Route)?ChatGapMs:mod::activeTimers().noticeGapMs))return;
 #endif
-    const auto line=(e.kind==Kind::Strand||e.kind==Kind::Route||e.kind==Kind::Test||e.kind==Kind::Chat||e.kind==Kind::Ping)?e.line:text(e.kind,e.name);
+    auto line=(e.kind==Kind::Strand||e.kind==Kind::Route||e.kind==Kind::Test||e.kind==Kind::Chat||e.kind==Kind::Ping||e.kind==Kind::Story)?e.line:text(e.kind,e.name);
+    if(e.repeats>1){const auto count=std::to_string(e.repeats);line+=u" (x"+std::u16string(count.begin(),count.end())+u")";}
+    // The native HUD accepts at most 160 UTF-16 units. Keep long story text (including the repeat suffix) as
+    // successive parts of the same entry, otherwise a long decision could block the queue forever.
+    const size_t fullSize=line.size();
+#ifndef MUTANT_NOTICE_STORY_LONG
+    if(e.kind==Kind::Story){
+        line=line.substr(e.offset,160);
+        if(e.offset+line.size()<fullSize&&!line.empty()&&line.back()>=0xd800&&line.back()<=0xdbff)line.pop_back();
+    }
+#endif
 #ifndef MUTANT_COLOURS_NOTICE
     const bool shown=e.rgb&&api_.showColoured?api_.showColoured({line,e.rgb,e.units},icon(e.kind)):api_.show&&api_.show(line,icon(e.kind));
 #else
@@ -182,11 +213,16 @@ void Notifier::tick(uint64_t now,bool inWorld,bool connected,const std::string& 
 #endif
     if(shown){
         ++shown_;lastShown_=now;if(e.kind==Kind::Joined)joining_=false;
-        static const char* const names[]={"joined","left","alone","away","back","liked","down","up","caught","free","call","slow","steady","episode","scan","strand","route","test mode","chat","ping"};static_assert(sizeof(names)/sizeof(names[0])==size_t(Kind::Ping)+1,"a name for every notice");
+        static const char* const names[]={"joined","left","alone","away","back","liked","down","up","caught","free","call","slow","steady","episode","scan","strand","route","test mode","chat","ping","story"};static_assert(sizeof(names)/sizeof(names[0])==size_t(Kind::Story)+1,"a name for every notice");
         log_(std::string("NOTICE shown: ")+names[unsigned(e.kind)]+"\n");
-        pending_.pop_front();return;
+        if(e.kind==Kind::Story&&e.offset+line.size()<fullSize){e.offset+=line.size();return;}
+        queue.pop_front();return;
     }
-    if(now-e.since>=GiveUpMs){if(e.kind==Kind::Joined)joining_=false;log_("NOTICE dropped: the game's info log did not take it\n");pending_.pop_front();return;}
+    if(now-e.since>=GiveUpMs
+#ifndef MUTANT_NOTICE_STORY_EXPIRE
+        &&e.kind!=Kind::Story
+#endif
+    ){if(e.kind==Kind::Joined)joining_=false;log_("NOTICE dropped: the game's info log did not take it\n");queue.pop_front();return;}
     e.nextTry=now+mod::activeTimers().noticeRetryMs;
 }
 Api nativeApi(discovery::Sampler& s){

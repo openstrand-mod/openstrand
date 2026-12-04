@@ -321,6 +321,10 @@ public:
     Reply eventSay(const std::string& token,const std::string& body,int64_t now);
     Reply dashboardRead(const std::string& token,const std::string& signer,int64_t now,const json::Value& health);
     Reply dashboardToken(const std::string& signer,int64_t now);
+    // The group story state (storystate.h, ../docs/design/group-story-state.md) for whoever may read the dashboard (the same
+    // credentials and the same rule `dashboard`): the story announcements, early-finish questions and answers, cutscene votes
+    // and story units of this server, from the caller's side. `since`: the version of his last answer; unchanged, no document.
+    Reply storyStateRead(const std::string& token,const std::string& signer,int64_t now,const std::string& since);
     Reply eventRead(const std::string& token,const std::string& since,int64_t now);
     // Footpaths walked together (README "Footpaths walked together"): with the notice token, how many walks of other
     // players he may be handed came after `since` (a version this read gave), and their areas; every one on a first read.
@@ -505,7 +509,7 @@ private:
     void parkedGoneId(const std::string& id){parkedGone_.emplace_back(id,++stamps_);if(parkedGone_.size()>VehicleGoneMax){parkedFloor_=parkedGone_.front().second;parkedGone_.pop_front();}}
     void parkedPrune(int64_t now);
     // leader: for an order's party, who said its start (only he may say its start or its end in failure again).
-    struct Event { std::string by,leader;int64_t value=0,at=0;uint64_t stamp=0;std::vector<double> place,data;std::map<std::string,uint64_t> serials; };
+    struct Event { std::string by,leader,name,category;int64_t value=0,at=0,number=0;uint64_t stamp=0;std::vector<double> place,data;std::map<std::string,uint64_t> serials; };
     std::map<std::tuple<std::string,int64_t,int64_t>,Event> events_;   // (kind, key, party: 0 but for orders)
     struct LinkedEvents {std::string server;int64_t heard=0,lease=15;Filter objectImport,objectExport;std::map<EventKey,LinkEvent> entries;};
     std::map<std::string,LinkedEvents> linkedEvents_; // isolated by configured link, never re-exported or saved
@@ -513,6 +517,7 @@ private:
     bool linkedParty(const EventKey&,int64_t now) const;
     static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit"||kind=="caseready"||kind=="finishask"||kind=="finishvote";}
     std::map<std::string,std::deque<int64_t>> cutsceneSays_;   // per player: when he said a cutscene state (a flood limit)
+    std::string storyKey_;uint64_t storyRevision_=0;           // the group story state last served, and its revision (memory only)
     // A boss replay started and a replay boss's life last five minutes (a replay is joined from the private room soon
     // after it starts; a fight's life is said again while it runs).
     static int64_t eventKeep(const std::string& kind){

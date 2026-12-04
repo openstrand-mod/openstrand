@@ -49,6 +49,13 @@ int main(){
      CHECK(parse(R"({"format":1,"version":"v","events":[]})").orders);
      CHECK(body(Event{"unit",5,1,77,{},{4294967295.0,0.5,1}})==R"({"kind":"unit","key":5,"value":1,"party":77,"data":[4294967295,0.5,1]})");
      CHECK(body(Event{"order",9,1,77,{1.5,-2,3},{}})==R"({"kind":"order","key":9,"value":1,"party":77,"place":[1.5,-2,3]})");}
+    // The order text on a readiness announcement (ordernames.h): the number, category and name are said and read back.
+    {Event e{"caseready",1000,1};e.number=414;e.category="main";e.name="Smart Drug Delivery";
+     CHECK(body(e)==R"({"kind":"caseready","key":1000,"value":1,"number":414,"category":"main","name":"Smart Drug Delivery"})");
+     auto t=parse(R"({"format":1,"version":"v","events":[{"kind":"caseready","key":1000,"value":1,"party":77,"number":414,"category":"main","name":"Smart Drug Delivery"}]})");
+     CHECK(t.events.size()==1&&t.events[0].number==414&&t.events[0].category=="main"&&t.events[0].name=="Smart Drug Delivery");
+     auto bad=parse(R"({"format":1,"version":"v","events":[{"kind":"caseready","key":1,"value":1,"party":7,"number":-1},{"kind":"caseready","key":2,"value":1,"party":7,"category":"wrong"},{"kind":"caseready","key":3,"value":1,"party":7,"name":"a\nb"}]})");
+     CHECK(bad.events.empty());}
     {auto s=parse(R"({"format":1,"version":"v","events":[{"kind":"supply","key":9,"value":0,"party":4,"data":[1,2,3,4,5,6,7,8,9,10,11,12]},{"kind":"supply","key":9,"value":0,"party":5,"data":[1]},{"kind":"supply","key":9,"value":0,"data":[1,2,3,4,5,6,7,8,9,10,11,12]}]})");
      CHECK(s.events.size()==1&&s.events[0].party==4&&s.events[0].data.size()==12&&s.events[0].data[11]==12);   // a short one and one without its player: left out
      Event e;e.kind="supply";e.key=9;e.data.assign(12,0);e.data[0]=150;CHECK(body(e)==R"({"kind":"supply","key":9,"value":0,"data":[150,0,0,0,0,0,0,0,0,0,0,0]})");}

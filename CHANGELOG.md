@@ -25,6 +25,30 @@ verification status is in [STATUS.md](STATUS.md).
   ledger. Untouched it is in every game; the first porter to pick it up has it, and every other game's copy of it goes
   and stays gone; set down, it is cargo the others can take. On with the ledger in group play, no setting;
   `"share_world_cargo":false` in the game's config keeps each game's own. The server rules `cargo` and `world_cargo` must be on.
+- **Story orders on screen (`story_panel`, on in group play; New - please test):** a short strip under the game's order
+  tracker says what a shared story order waits for (cases by holder, who is missing, a question with its countdown),
+  and holding **F4** shows the group panel: every case and who has it, the players on the order, the rules, open
+  questions with who answered and the time left, and what you can do, with your own confirm button where the terminal
+  applies. Drawn with the game's own text, also over the pause menu. `story_panel_key` changes the key.
+  ([doc](docs/reference/features/story-panel.md))
+- **Group story state (for display builders and server hosts):** one document of what the group's story co-op is doing
+  now (who is on which order and who is ready, what is waiting and on whom, open early-finish questions and cutscene
+  votes with their countdowns, and what you can do next), in the mod's status and at the server's
+  `GET .../coop/story-state` for whoever may read the dashboard. `tools/story_state.py` records a server's documents
+  and replays them for building a display without a game. The order strip and group panel above show it in the game.
+  ([design](docs/design/group-story-state.md))
+
+- **Early finish asks in dialogs of the game's own (`story_dialogs`, on by default in group play):** when a friend asks to
+  finish a story order early, a dialog says who, how many cases are not delivered and the seconds left, with Agree,
+  Decline and Later (a tap of F10 brings it back; holding F10 still agrees). The one who asked sees "Waiting for your
+  friends: 1 of 2 agreed" with Withdraw and Keep waiting instead of an unexplained return to the terminal's menu.
+  **Decline** is new: one friend's no ends the question at once, and withdrawing closes the friends' dialogs. Needs a
+  server of this version for the no; an older server or mod does not see declines.
+
+### Changed
+
+- Story and group-decision messages wait through cutscenes and loading, appear before ordinary notices, and stay
+  queued until shown. Consecutive identical messages share one line with a repeat count.
 
 ### Fixed
 

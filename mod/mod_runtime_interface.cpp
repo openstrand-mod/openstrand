@@ -707,7 +707,7 @@ namespace mod_runtime {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void Runtime::tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!jobTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!jobTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate&&storyLines.empty()&&(!notices||!notices->pending()))return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -721,7 +721,7 @@ namespace mod_runtime {
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"OpenStrand: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!jobTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!jobTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate&&storyLines.empty()&&(!notices||!notices->pending()))return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -730,7 +730,7 @@ namespace mod_runtime {
         {for(auto& line:routeLines)notices->route(line,now);routeLines.clear();}   // the route challenge's lines (tickRoute)
         {for(auto& line:jobLines)notices->route(line,now);jobLines.clear();}   // the job's lines (tickJobs)
         {for(auto& line:replayLines)notices->route(line,now);replayLines.clear();}   // boss replays together (replayStep), finished lines
-        {for(auto& line:storyBossLines)notices->route(line,now);storyBossLines.clear();}   // story bosses together (tickStoryBoss)
+        {for(auto& line:storyLines)notices->story(line,now);storyLines.clear();}   // story cases, decisions, bosses and save offers
         for(auto& line:testLines)notices->test(line,now);   // test mode's lines (tickTestMode), finished like the strand's
         testLines.clear();
         for(auto& line:chatLines)notices->chat(line.text,now,config.playerColours?line.rgb:0,line.nameUnits);   // what the players said (tickChat)
@@ -762,14 +762,15 @@ namespace mod_runtime {
         else if(strandPoller){for(auto& line:strandPoller->lines())notices->strand(line,now);}
 #endif
         if(lostReader){for(auto& row:lostReader->logs())note(row.c_str());for(auto& line:lostReader->lines())notices->strand(line,now);}   // lost cargo delivered (lostStart)
-        if(!config.notices){notices->tick(now,poseAvailable&&!inEvent,false,{});return;}
+        const bool noticeWorld=poseAvailable&&!inEvent&&!worldGoing().second;
+        if(!config.notices){notices->tick(now,noticeWorld,false,{});return;}
         bool connected=core&&core->connected();
         // Away: he reports an event or private room, or no pose of his has arrived (his game is at the title screen or
         // loading: without this a join was told at once, then "away" and "back" while he loaded).
         notices->call(now,connected,connected&&(cache.remote.state.flags&ds::Call));
         notices->link(now,connected,connected?core->presentationDelayMs():0);
         notices->status(now,connected,connected&&(cache.remote.state.flags&ds::Down),connected&&(cache.remote.state.flags&ds::Caught));
-        notices->tick(now,poseAvailable&&!inEvent,connected,partnerName,connected&&((cache.remote.state.flags&ds::PrivateRoom)||!cache.remote.visible));
+        notices->tick(now,noticeWorld,connected,partnerName,connected&&((cache.remote.state.flags&ds::PrivateRoom)||!cache.remote.visible));
         notices->progress(now,connected,connected&&core->progressStatus()==ds::ProgressStatus::Mismatch);
     }
     std::string Runtime::keyName(unsigned vk){
@@ -1030,6 +1031,7 @@ namespace mod_runtime {
         if(f=="puppet.gear")return has(gearCommand)&&gears?"":"needs puppet_probe and the gear copies";
         if(f=="puppet.marker")return has(markerCommand)?"":lab;
         if(f=="puppet.story")return config.puppetProbe&&has(storyCommand)?"":lab;
+        if(f=="puppet.storyview")return config.puppetProbe&&has(storyViewCommand)?"":lab;
         if(f=="puppet.ui")return has(uiCommand)?"":lab;
         if(f=="puppet.handin")return has(handinCommand)&&config.gameThread&&dispatchVerified?"":lab;
         if(f=="puppet.vehicle")return vehicleMonitor&&has(vehicleCommand)?"":"no vehicle reader here";

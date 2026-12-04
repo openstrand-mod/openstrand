@@ -693,6 +693,7 @@ int main(int argc,char** argv) {
             {"lost_cargo_notices",&mod::Config::lostCargoNotices,true,false,&GroupChoices_::lostCargoNotices},
             {"group_materials",&mod::Config::groupMaterials,true,false,&GroupChoices_::groupMaterials},
             {"group_signs",&mod::Config::groupSigns,true,false,&GroupChoices_::groupSigns},
+            {"story_panel",&mod::Config::storyPanel,false,false,&GroupChoices_::storyPanel},
             {"group_rescue",&mod::Config::groupRescue,false,true,&GroupChoices_::groupRescue},
             {"group_signals",&mod::Config::groupSignals,false,true,&GroupChoices_::groupSignals},
             {"group_shout",&mod::Config::groupShout,false,true,&GroupChoices_::groupShout}};
@@ -739,7 +740,7 @@ int main(int argc,char** argv) {
             auto s=base(group,token);s.choices=none;auto before=launcher::config(s);
             {auto d=base(group,token);   // split story cargo is always on in group play: nothing is ever written as false
              check(launcher::groupChoicesConfig(d).find("\"share_story_cases\":false")==std::string::npos&&mod::parseConfig(launcher::config(d)).shareStoryCases==token,"split story cargo is on with the token, whatever the choices");}
-            check(launcher::config(s)==before&&launcher::groupChoicesConfig(s)==(token?",\"share_story_cases\":true,\"story_finish\":\"each\",\"story_early_finish\":\"allow\",\"group_enemy_authority\":true":""),"with every choice off the config has the story cargo and the MULEs that react to every Sam, with the token");
+            check(launcher::config(s)==before&&launcher::groupChoicesConfig(s)==(token?",\"share_story_cases\":true,\"story_dialogs\":true,\"story_finish\":\"each\",\"story_early_finish\":\"allow\",\"group_enemy_authority\":true":""),"with every choice off the config has the story cargo and the MULEs that react to every Sam, with the token");
             check(mod::parseConfig(before).groupEnemyAuthority==token&&!mod::parseConfig(before).groupGazerAuthority,"on by default where the mod takes it, the gazers' key never");check(mod::parseConfig(before).shareStoryCases==token&&mod::parseConfig(before).groupOrders==token&&mod::parseConfig(before).caseLedger==token,"split story cargo is written with the token; the case ledger is on with the token");
             s.choices.enemyAuthority=false;check(!mod::parseConfig(launcher::config(s)).groupEnemyAuthority&&launcher::groupChoicesConfig(s).find("group_enemy_authority")==std::string::npos,"off when the player turned it off");s.choices=none;
             {auto alone=s;alone.othersDrawn=0;check(launcher::groupChoicesConfig(alone).find("group_enemy_authority")==std::string::npos,"not written with no other players drawn");}
@@ -786,6 +787,13 @@ int main(int argc,char** argv) {
          check(launcher::groupChoicesConfig(s2).find("\"story_early_finish\":\""+mode+"\"")!=std::string::npos,"the early-finish choice reaches the mod");
          std::string kept;for(auto& kv:launcher::groupChoicesPairs(s2.choices))kept=launcher::strand::iniSet(kept,"launcher",kv.first,kv.second);
          check(launcher::groupChoicesFromIni(kept).storyEarly==mode,"the early-finish choice is kept");}
+        {launcher::Session d;d.group=launcher::Group::Join;d.server="100.70.1.2";d.playerId=77;d.noticeToken="Ab12cd34";   // the dialogs: on unless turned off, kept in the settings, never without the token
+         check(launcher::groupChoicesConfig(d).find("\"story_dialogs\":true")!=std::string::npos&&mod::parseConfig(launcher::config(d)).storyDialogs,"the dialogs for the questions are on by default in group play");
+         d.choices=launcher::groupChoicesFromIni("[launcher]\nstory_dialogs=0\n");
+         check(!d.choices.storyDialogs&&launcher::groupChoicesConfig(d).find("\"story_dialogs\":false")!=std::string::npos&&!mod::parseConfig(launcher::config(d)).storyDialogs,"story_dialogs=0 turns them off");
+         std::string kept;for(auto& kv:launcher::groupChoicesPairs(d.choices))kept=launcher::strand::iniSet(kept,"launcher",kv.first,kv.second);
+         check(!launcher::groupChoicesFromIni(kept).storyDialogs&&launcher::groupChoicesFromIni("").storyDialogs,"the dialogs choice is kept, and absent is on");
+         d.noticeToken.clear();check(launcher::groupChoicesConfig(d).find("story_dialogs")==std::string::npos,"not written without the notice token");}
         check(launcher::groupChoicesFromIni("").enemyAuthority&&launcher::groupChoicesFromIni("[launcher]\ngroup_enemy_authority=1\n").enemyAuthority&&!launcher::groupChoicesFromIni("[launcher]\ngroup_enemy_authority=0\n").enemyAuthority,"MULEs that react to every Sam: on unless the settings say 0");
         check(launcher::groupChoicesFromIni("").enemyPositions&&launcher::groupChoicesFromIni("[launcher]\nplayer_id=3\n").enemyPositions&&!launcher::groupChoicesFromIni("[launcher]\ngroup_enemy_positions=0\n").enemyPositions,"MULEs in the same place is on unless the player turned it off: absent is on");
         check(launcher::groupChoicesFromIni("[launcher]\nstory_early_finish=never\n").storyEarly=="allow","an unknown early-finish choice is the default");
@@ -816,7 +824,7 @@ int main(int argc,char** argv) {
              check(c.spectate&&c.storyBosses&&c.groupSignals&&!c.groupScan&&!c.groupReplays&&c.storyFinish=="host"&&c.cutsceneSkip=="all","the file now has them on; the choices between ways stay as they were");
              check(launcher::strand::iniGet(up.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion&&launcher::strand::iniGet(up.ini,"launcher","quick_chat")=="1","the upgrade is recorded and quick chat is on");
              {auto ownIni=std::string("[launcher]\nplayer_id=12\nstory_finish=each\nspectate=0\ngroup_bosses=0\nquick_chat=0\ngroup_signals=0\ngroup_load=0\ngroup_enemy_positions=0\n");
-              for(auto& e:launcher::extras()){std::string k=e.key;if(k!="group_materials"&&k!="group_signs")ownIni=launcher::strand::iniSet(ownIni,"launcher",k,"0");}
+              for(auto& e:launcher::extras()){std::string k=e.key;if(k!="group_materials"&&k!="group_signs"&&k!="story_panel")ownIni=launcher::strand::iniSet(ownIni,"launcher",k,"0");}
               auto kept=launcher::advice::upgradeDefaults(ownIni);
               check(kept.turnedOn.empty()&&!launcher::groupChoicesFromIni(kept.ini).groupSignals&&launcher::strand::iniGet(kept.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion,"a player on Own pace keeps the features off, and the upgrade is recorded");}
              auto again=launcher::advice::upgradeDefaults(up.ini);check(again.turnedOn.empty()&&again.ini==up.ini,"a second start changes nothing");
@@ -833,7 +841,7 @@ int main(int argc,char** argv) {
         // written only where the mod's own parser accepts it, so a session never fails to start because of a choice.
         using launcher::Group;using launcher::GroupChoices;
         auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){check(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
-        check(launcher::extras().size()==24,"twenty-four features have a box");
+        check(launcher::extras().size()==25,"twenty-five features have a box");
         {std::set<std::string> seen;for(auto& e:launcher::extras())check(seen.insert(e.key).second&&(GroupChoices{}.*e.field)==e.on,std::string("one entry each, at its default: ")+e.key);}
         // what each feature needs, written out here independently of the code under test
         auto expected=[&](const std::string& key,bool token,bool handover,bool buildReceived,const GroupChoices& c){
@@ -845,7 +853,7 @@ int main(int argc,char** argv) {
             if(key=="fight_handoff")return c.hostFights||c.joinFights;
             return true;};   // the others need only other players shown (set), gestures nothing
         auto mod_has=[&](const mod::Config& m,const std::string& key){
-            const std::map<std::string,bool> fields={{"group_markers",m.groupMarkers},{"rider_pose",m.riderPose},{"vehicle_push",m.vehiclePush},{"group_signals",m.groupSignals},{"group_shout",m.groupShout},{"group_rescue",m.groupRescue},{"lost_cargo_notices",m.lostCargoNotices},{"group_materials",m.groupMaterials},{"group_signs",m.groupSigns},{"gestures",m.gestures},
+            const std::map<std::string,bool> fields={{"group_markers",m.groupMarkers},{"rider_pose",m.riderPose},{"vehicle_push",m.vehiclePush},{"group_signals",m.groupSignals},{"group_shout",m.groupShout},{"group_rescue",m.groupRescue},{"lost_cargo_notices",m.lostCargoNotices},{"group_materials",m.groupMaterials},{"group_signs",m.groupSigns},{"story_panel",m.storyPanel},{"gestures",m.gestures},
                 {"group_load",m.groupLoad},{"parked_vehicles",m.parkedVehicles},{"group_voidouts",m.groupVoidouts},{"group_replays",m.groupReplays},{"group_boss_replays",m.groupBossReplays},
                 {"group_footpaths",m.groupFootpaths},{"group_wear",m.groupWear},{"group_ziplines",m.groupZiplines},{"group_board",m.groupBoard},{"group_pull_free",m.groupPullFree},{"group_scan",m.groupScan},
                 {"group_roster",m.groupRoster},{"group_carry",m.groupCarry},{"fight_handoff",m.fightHandoff}};

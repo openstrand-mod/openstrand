@@ -13,8 +13,8 @@ ifeq ($(COOP_RELEASE),1)
 FLAGS += -DCOOP_RELEASE
 endif
 WINFLAGS = $(FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
-SRC = bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp bossfront.cpp bossplace.cpp trapsteer.cpp authority.cpp worldmules.cpp enemyanim.cpp muleengage.cpp enemyhit.cpp posehook.cpp mulehit.cpp enemypose.cpp animmsg.cpp groundz.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp groupmules.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp storycases.cpp cutscenevote.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp recprobe.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp jobeditor.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp spawners.cpp patrolpath.cpp enemy_poses.cpp signals.cpp ui.cpp orderload.cpp carts.cpp wheels.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp outfit.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp multitarget.cpp writewatch.cpp mstate.cpp tarstructs.cpp labreads.cpp mod_runtime_spawn.cpp mod_runtime_registry.cpp mod_runtime_world.cpp mod_runtime_presence.cpp mod_runtime_social.cpp mod_runtime_interface.cpp mod_runtime_events.cpp mod_runtime_replay.cpp mod_runtime_network.cpp mod_runtime_tick.cpp lpredirect.cpp perception.cpp perception_hooks.cpp caseledger.cpp casecourier.cpp mod_runtime_cases.cpp pickuptarget.cpp
-HEADERS = wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h reload.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h wheels.h controls.h link.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h outfit.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
+SRC = bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp bossfront.cpp bossplace.cpp trapsteer.cpp authority.cpp worldmules.cpp enemyanim.cpp muleengage.cpp enemyhit.cpp posehook.cpp mulehit.cpp enemypose.cpp animmsg.cpp groundz.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp groupmules.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp storycases.cpp cutscenevote.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp recprobe.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp jobeditor.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp spawners.cpp patrolpath.cpp enemy_poses.cpp signals.cpp ui.cpp orderload.cpp carts.cpp wheels.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp ordernames.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp outfit.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp multitarget.cpp writewatch.cpp mstate.cpp tarstructs.cpp labreads.cpp mod_runtime_spawn.cpp mod_runtime_registry.cpp mod_runtime_world.cpp mod_runtime_presence.cpp mod_runtime_social.cpp mod_runtime_interface.cpp mod_runtime_events.cpp mod_runtime_replay.cpp mod_runtime_network.cpp mod_runtime_tick.cpp lpredirect.cpp perception.cpp perception_hooks.cpp caseledger.cpp casecourier.cpp mod_runtime_cases.cpp pickuptarget.cpp
+HEADERS = wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h reload.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h wheels.h controls.h link.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h outfit.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
 SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h
 HEADERS += caseledger.h casecourier.h
@@ -40,6 +40,8 @@ SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
 HEADERS += handin_gate.h
 SRC += earlyfinish.cpp
 HEADERS += earlyfinish.h
+SRC += mod_runtime_storystate.cpp
+HEADERS += ../world/storystate.h
 SRC += btprobe.cpp
 HEADERS += btprobe.h
 SRC += worldlab.cpp mod_runtime_worldlab.cpp
@@ -63,8 +65,14 @@ mulecargo-test: build/mulecargo-test
 test: mulecargo-test
 SRC += promptlab.cpp hudrow.cpp handprompt.cpp
 HEADERS += promptlab.h hudrow.h handprompt.h
+SRC += uiprobe.cpp
+HEADERS += uiprobe.h
+SRC += storydialog.cpp storydialog_native.cpp
+HEADERS += storydialog.h
+SRC += hudtext.cpp storypanel.cpp mod_runtime_hudtext.cpp
+HEADERS += hudtext.h storypanel.h
 EARLY_SRC = earlyfinish_test.cpp earlyfinish.cpp handin_gate.cpp
-EARLY_MUTANTS = EARLY_CAPTION EARLY_SUBSET EARLY_STORED EARLY_ARRIVED EARLY_UNKNOWN EARLY_STALE EARLY_REFUSED EARLY_NEEDED EARLY_WITHDRAW EARLY_SPAM EARLY_NONCE EARLY_PARTIAL EARLY_SCOPE EARLY_ALONE EARLY_TOKEN_EXPIRES EARLY_CONSUME EARLY_EPOCH EARLY_OWN EARLY_MALFORMED EARLY_REORDER_ASK EARLY_LONGER EARLY_REORDER_VOTE EARLY_ASK_LEASE EARLY_STRANGER EARLY_ONE_ANSWER EARLY_HOLD_EDGE EARLY_HOLD EARLY_VOTE_TARGET EARLY_VOTE_NONCE EARLY_RULE_CHANGE EARLY_ENDED EARLY_TOKEN_ENDED EARLY_TIMEOUT EARLY_SETTLE EARLY_IDLE EARLY_AGREE EARLY_REPEAT
+EARLY_MUTANTS = EARLY_CAPTION EARLY_SUBSET EARLY_STORED EARLY_ARRIVED EARLY_UNKNOWN EARLY_STALE EARLY_REFUSED EARLY_NEEDED EARLY_WITHDRAW EARLY_SPAM EARLY_NONCE EARLY_PARTIAL EARLY_SCOPE EARLY_ALONE EARLY_TOKEN_EXPIRES EARLY_CONSUME EARLY_EPOCH EARLY_OWN EARLY_MALFORMED EARLY_REORDER_ASK EARLY_LONGER EARLY_REORDER_VOTE EARLY_ASK_LEASE EARLY_STRANGER EARLY_ONE_ANSWER EARLY_HOLD_EDGE EARLY_HOLD EARLY_VOTE_TARGET EARLY_VOTE_NONCE EARLY_RULE_CHANGE EARLY_ENDED EARLY_TOKEN_ENDED EARLY_TIMEOUT EARLY_SETTLE EARLY_IDLE EARLY_AGREE EARLY_REPEAT EARLY_DECLINE_PARSE EARLY_TAP EARLY_DECLINE_ENDS EARLY_DECLINE_ROW EARLY_WITHDRAW_KEY EARLY_LATER EARLY_WITHDRAW_ROW EARLY_DIALOG_BLOCKED EARLY_ANSWER_STALE
 build/earlyfinish-test: $(EARLY_SRC) earlyfinish.h handin_gate.h groupevents.h orders.h ../world/storycases.h | build
 	$(CXX) $(FLAGS) $(EARLY_SRC) -o $@
 .PHONY: earlyfinish-test earlyfinish-windows-test
@@ -296,6 +304,27 @@ build/fake-vehicleload-precedence.so: $(SRC) $(HEADERS) | build
 # H in group play never takes the item out of the giver's load (test_handover_group.py must fail on it).
 build/fake-handover-group.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_HANDOVER_GROUP -fPIC -shared $(SRC) -o $@
+# The group story state is published once and never again; this game's own announcement counted twice (test_story_state_group.py must fail on each).
+STORYSTATE_FAKES = build/fake-storystate-frozen.so build/fake-storystate-own-twice.so build/fake-storystate-order-as-player.so build/fake-storystate-no-by-name.so
+build/fake-storystate-frozen.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_FROZEN -fPIC -shared $(SRC) -o $@
+build/fake-storystate-own-twice.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_OWN_TWICE -fPIC -shared $(SRC) -o $@
+build/fake-storystate-order-as-player.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_ORDER_AS_PLAYER -fPIC -shared $(SRC) -o $@
+build/fake-storystate-no-by-name.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_NO_BY_NAME -fPIC -shared $(SRC) -o $@
+# The group story display (test_storypanel_group.py must fail on each): text set at every HUD update, hidden rows never hidden, the
+# panel shown in a cutscene, the strip shown under the held panel.
+STORYPANEL_FAKES = $(addprefix build/fake-storypanel-,diff.so hide.so facts.so strip-held.so)
+build/fake-storypanel-diff.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_HUDTEXT_DIFF -fPIC -shared $(SRC) -o $@
+build/fake-storypanel-hide.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_HUDTEXT_HIDE -fPIC -shared $(SRC) -o $@
+build/fake-storypanel-facts.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYPANEL_FACTS -fPIC -shared $(SRC) -o $@
+build/fake-storypanel-strip-held.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYPANEL_STRIP_HELD -fPIC -shared $(SRC) -o $@
 # The case ledger's Delete actions dropped: the loser's and the giver's copies stay (test_cases_group.py must fail on it).
 build/fake-cases-no-delete.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_DELETE -fPIC -shared $(SRC) -o $@
@@ -457,6 +486,8 @@ host: identity build/mod.so build/mod-no-build.so build/mod-no-interpolation.so 
 # What the recipe below and the tool and fake-world tests at the end of this file need.
 TEST_INPUTS = build/fake-cases-truck-porter.so build/fake-cases-world-off.so build/fake-cases-world-untouched-sent.so board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-cases-no-delete.so build/fake-cases-reserve-near.so build/fake-cases-no-move.so build/fake-cases-no-life.so build/fake-cases-no-amount.so build/fake-vehicleload-group.so build/fake-vehicleload-precedence.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so build/fake-worldmules-forget.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/openstrand-server build/fake-cases-no-give.so build/fake-cases-no-lose.so build/fake-cases-no-arrive.so build/fake-cases-ground-life-up.so build/fake-cases-poke-ignored.so build/fake-cases-poke-not-sent.so build/fake-pause-flag.so build/fake-pause-cutscene.so
 TEST_INPUTS += $(PARTNER_EVENT_FAKES)
+TEST_INPUTS += $(STORYSTATE_FAKES)
+TEST_INPUTS += $(STORYPANEL_FAKES)
 .PHONY: unit-test
 unit-test: $(TEST_INPUTS)
 	./build/unit
@@ -468,7 +499,7 @@ unit-test: $(TEST_INPUTS)
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_OTHERS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-others && if ./build/unit-config-others >/dev/null 2>&1; then echo SURVIVED CONFIG_OTHERS; exit 1; else echo KILLED MUTANT_CONFIG_OTHERS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_ADDRESS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-address && if ./build/unit-config-relay-address >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_ADDRESS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_ADDRESS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_NEEDS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-needs && if ./build/unit-config-relay-needs >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_NEEDS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_NEEDS; fi
-	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_WORLD_CARGO_OFF CONFIG_WORLD_CARGO_ANYWHERE CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_GROUP CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_CASE_LEDGER_OFF CONFIG_CASE_LEDGER_KILL CONFIG_CASE_LEDGER_ANYWHERE CONFIG_CASE_LEDGER_REFUSE CONFIG_STORY_CASES_DEFAULT CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_POSITIONS CONFIG_GROUP_ENEMY_AUTHORITY CONFIG_GROUP_GAZER_AUTHORITY CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS) CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON CONFIG_LAB_GODMODE CONFIG_UDP_PORT && echo KILLED MUTANT_CONFIG_GROUP_ZIPLINES the config mutants
+	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_WORLD_CARGO_OFF CONFIG_WORLD_CARGO_ANYWHERE CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_GROUP CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_CASE_LEDGER_OFF CONFIG_CASE_LEDGER_KILL CONFIG_CASE_LEDGER_ANYWHERE CONFIG_CASE_LEDGER_REFUSE CONFIG_STORY_CASES_DEFAULT CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_POSITIONS CONFIG_GROUP_ENEMY_AUTHORITY CONFIG_GROUP_GAZER_AUTHORITY CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS) CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON CONFIG_LAB_GODMODE CONFIG_UDP_PORT && echo KILLED MUTANT_CONFIG_GROUP_ZIPLINES the config mutants CONFIG_STORY_PANEL CONFIG_STORY_PANEL_KEY
 test: unit-test
 .PHONY: all identity host test FORCE
 
@@ -708,6 +739,11 @@ build/debugmenu-test: $(DEBUGMENU_SRC) debugmenu.h commands.h config.h dialog.h 
 	$(CXX) $(FLAGS) $(DEBUGMENU_SRC) -o $@
 build/notice-test: notice_test.cpp notice.cpp notice.h nametag.cpp nametag.h discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) notice_test.cpp notice.cpp nametag.cpp discovery.cpp ../core/core.cpp -o $@
+NOTICE_MUTANTS = NOTICE_BOUND NOTICE_GROUP_ALONE NOTICE_LEFT NOTICE_ALONE_ONCE NOTICE_NAME_WAIT NOTICE_WORLD NOTICE_GAP NOTICE_AWAY_SETTLE NOTICE_BACK_PAIRED NOTICE_LIKE_ICON NOTICE_JOIN_HOLD NOTICE_DOWN_ONCE NOTICE_FREE_DOWN NOTICE_CALL_GAP NOTICE_LINK_HOLD NOTICE_LINK_ONCE NOTICE_EPISODE_ONCE NOTICE_SCAN_GAP NOTICE_STORY_BOUND NOTICE_STORY_MERGE NOTICE_STORY_PRIORITY NOTICE_STORY_WORLD NOTICE_STORY_EXPIRE NOTICE_STORY_LONG
+notice-test: build/notice-test
+	./build/notice-test
+	python3 -B mutants.py --sources "notice_test.cpp notice.cpp nametag.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-notice- $(NOTICE_MUTANTS)
+.PHONY: notice-test
 build/strand-notices-test: strand_notices_test.cpp strand_notices.cpp strand_notices.h ../world/json.h nametag.cpp nametag.h discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) strand_notices_test.cpp strand_notices.cpp nametag.cpp discovery.cpp ../core/core.cpp -o $@
 build/link-test: link_test.cpp link.h | build
@@ -886,6 +922,17 @@ others-test: build/others-test
 ORDERS_SRC = orders_test.cpp orders.cpp discovery.cpp
 build/orders-test: orders_test.cpp orders.cpp orders.h discovery.cpp | build
 	$(CXX) $(FLAGS) orders_test.cpp orders.cpp discovery.cpp -o $@
+# The order names reader (ordernames.h): the number/category/state/result fields, the LocalizedTextResource scan and both
+# encodings, the first member, the per-(mission, generation) cache and fail-closed reads; one mutant per protection.
+ORDERNAMES_SRC = ordernames_test.cpp ordernames.cpp discovery.cpp
+ORDERNAMES_MUTANTS = ORDERNAMES_VTABLE ORDERNAMES_FIRST ORDERNAMES_BOUND ORDERNAMES_UTF16 ORDERNAMES_CACHE ORDERNAMES_FAIL_OPEN ORDERNAMES_NUMBER ORDERNAMES_SCAN
+build/ordernames-test: $(ORDERNAMES_SRC) ordernames.h discovery.h | build
+	$(CXX) $(FLAGS) $(ORDERNAMES_SRC) -o $@
+.PHONY: ordernames-test
+ordernames-test: build/ordernames-test
+	./build/ordernames-test
+	python3 -B mutants.py --sources "$(ORDERNAMES_SRC)" --prefix build/mutant-ordernames- $(ORDERNAMES_MUTANTS) && echo KILLED $(words $(ORDERNAMES_MUTANTS)) order names mutants
+test: ordernames-test
 build/guard-test: guard_test.cpp guard_win.h | build
 	$(CXX) $(FLAGS) guard_test.cpp -o $@
 TESTMODE_SRC = testmode_test.cpp testmode.cpp vitals.cpp discovery.cpp ../core/core.cpp
@@ -951,8 +998,8 @@ cutscene-config-test: build/unit
 test: cutscene-config-test
 build/storycases-test: storycases_test.cpp storycases.cpp storycases.h ../world/storycases.h groupevents.cpp groupevents.h orders.h orderload.h ../world/json.h | build
 	$(CXX) $(FLAGS) storycases_test.cpp storycases.cpp groupevents.cpp -o $@
-STORYCASES_CONFIG_MUTANTS = CONFIG_STORY_FINISH CONFIG_STORY_HOST CONFIG_STORY_EARLY CONFIG_STORY_CASE_OPTIONS
-STORY_FINISH_MUTANTS = STORY_FINISH_END STORY_FINISH_COUNTS STORY_FINISH_LOAD STORY_FINISH_ANNOUNCE STORY_FINISH_WITHDRAW STORY_FINISH_OWN STORY_FINISH_ALONE STORY_FINISH_POLICY STORY_FINISH_REORDER STORY_FINISH_LEASE STORY_FINISH_LATCH HOSTFINISH_CASES HOSTFINISH_OLD_SERVER HOSTFINISH_SAVE_OFF EARLY_POLICY EARLY_OTHERS_OWN EARLY_OTHERS_LEASE
+STORYCASES_CONFIG_MUTANTS = CONFIG_STORY_FINISH CONFIG_STORY_HOST CONFIG_STORY_EARLY CONFIG_STORY_CASE_OPTIONS CONFIG_STORY_DIALOGS
+STORY_FINISH_MUTANTS = STORY_FINISH_END STORY_FINISH_COUNTS STORY_FINISH_LOAD STORY_FINISH_ANNOUNCE STORY_FINISH_WITHDRAW STORY_FINISH_OWN STORY_FINISH_ALONE STORY_FINISH_POLICY STORY_FINISH_REORDER STORY_FINISH_LEASE STORY_FINISH_LATCH STORY_FINISH_META HOSTFINISH_CASES HOSTFINISH_OLD_SERVER HOSTFINISH_SAVE_OFF EARLY_POLICY EARLY_OTHERS_OWN EARLY_OTHERS_LEASE
 STORY_POLICY_MUTANTS = STORY_POLICY_STICKY STORY_POLICY_FALLBACK STORY_POLICY_FLAP STORY_POLICY_AGE STORY_POLICY_ORDERS STORY_POLICY_OWN STORY_POLICY_LOG
 .PHONY: storycases-test storycases-config-test
 storycases-test: build/storycases-test
@@ -1864,6 +1911,8 @@ $(eval $(call world_test,pings_group,test_pings_group.py ../world/build/openstra
 $(eval $(call world_test,signals_group,test_signals_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,handover_group,test_handover_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,cases_group,test_cases_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,story_state_group,test_story_state_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,storypanel_group,test_storypanel_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,vehicleload_group,test_vehicleload_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,signs_group,test_signs_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,rescue_group,test_rescue_group.py ../world/build/openstrand-server))
@@ -1922,6 +1971,51 @@ promptlab-test: build/promptlab-test
 	./build/promptlab-test
 	python3 -B mutants.py --sources "$(PROMPTLAB_SRC)" --prefix build/mutant-promptlab- $(PROMPTLAB_MUTANTS) && echo KILLED $(words $(PROMPTLAB_MUTANTS)) promptlab mutants
 test: promptlab-test
+
+# The native-UI lab verb (uiprobe.h; lab only): the parser, the text conversion, the pins, the operation-guide resource image,
+# the readers, the timer's life against a fake TimerHUD, the tracker set's element check, the bit diff and the scan.
+UIPROBE_SRC = uiprobe_test.cpp uiprobe.cpp discovery.cpp ../core/core.cpp
+UIPROBE_MUTANTS = UIPROBE_GATE UIPROBE_PINS UIPROBE_TEXT UIPROBE_REFCOUNT UIPROBE_TEXTLEN UIPROBE_LISTED UIPROBE_WORLD UIPROBE_TRACKER_VTABLE UIPROBE_DS_CHECK UIPROBE_NODES UIPROBE_DIFF UIPROBE_SCAN_ALIGN UIPROBE_CANVAS UIPROBE_STOCK UIPROBE_HUDCYCLE UIPROBE_HUDREMOVE UIPROBE_BRIDGE_RESTORE UIPROBE_DIALOG_RESTORE UIPROBE_LOCK_END UIPROBE_FADE UIPROBE_FIELDDIFF UIPROBE_FADERATE UIPROBE_CLONE_REMOVE UIPROBE_CONTROL UIPROBE_TIMER_HOLD
+build/uiprobe-test: $(UIPROBE_SRC) uiprobe.h discovery.h | build
+	$(CXX) $(FLAGS) $(UIPROBE_SRC) -o $@
+.PHONY: uiprobe-test
+uiprobe-test: build/uiprobe-test
+	./build/uiprobe-test
+	python3 -B mutants.py --sources "$(UIPROBE_SRC)" --prefix build/mutant-uiprobe- $(UIPROBE_MUTANTS) && echo KILLED $(words $(UIPROBE_MUTANTS)) uiprobe mutants
+test: uiprobe-test
+# The decision dialogs (storydialog.h): the open/queue/answer/close core with a fake port.
+STORYDIALOG_SRC = storydialog_test.cpp storydialog.cpp
+STORYDIALOG_MUTANTS = STORYDIALOG_ENV STORYDIALOG_MENU STORYDIALOG_RESTORE STORYDIALOG_ROW STORYDIALOG_INTERRUPT STORYDIALOG_LATER STORYDIALOG_STALE STORYDIALOG_TIMEOUT STORYDIALOG_RETITLE STORYDIALOG_PRIORITY
+build/storydialog-test: $(STORYDIALOG_SRC) storydialog.h | build
+	$(CXX) $(FLAGS) $(STORYDIALOG_SRC) -o $@
+.PHONY: storydialog-test storydialog-windows-test
+storydialog-test: build/storydialog-test
+	./build/storydialog-test
+	python3 -B mutants.py --sources "$(STORYDIALOG_SRC)" --prefix build/mutant-storydialog- $(STORYDIALOG_MUTANTS) && echo KILLED $(words $(STORYDIALOG_MUTANTS)) storydialog mutants
+storydialog-windows-test: | build
+	$(MINGW) $(WINFLAGS) -c storydialog_native.cpp -o build/storydialog_native.win.o
+test: storydialog-test
+
+# The group story display (hudtext.h, storypanel.h): the HUD text layer against a recording backend (layout, escaping, diffing,
+# rebuild on a new canvas) and the rows of the order strip and the group panel from the golden group story states.
+HUDTEXT_SRC = hudtext_test.cpp hudtext.cpp
+HUDTEXT_MUTANTS = HUDTEXT_PLACED HUDTEXT_ROWPOS HUDTEXT_ESCAPE HUDTEXT_CUT HUDTEXT_REBUILD HUDTEXT_GONE HUDTEXT_HIDE HUDTEXT_CAP HUDTEXT_DIFF HUDTEXT_ORDER HUDTEXT_ALIGN
+build/hudtext-test: $(HUDTEXT_SRC) hudtext.h uiprobe.h discovery.h | build
+	$(CXX) $(FLAGS) $(HUDTEXT_SRC) -o $@
+.PHONY: hudtext-test
+hudtext-test: build/hudtext-test
+	./build/hudtext-test
+	python3 -B mutants.py --sources "$(HUDTEXT_SRC)" --prefix build/mutant-hudtext- $(HUDTEXT_MUTANTS) && echo KILLED $(words $(HUDTEXT_MUTANTS)) hudtext mutants
+test: hudtext-test
+STORYPANEL_SRC = storypanel_test.cpp storypanel.cpp hudtext.cpp
+STORYPANEL_MUTANTS = STORYPANEL_TITLE STORYPANEL_FACTS STORYPANEL_COUNTDOWN STORYPANEL_YOU STORYPANEL_ORDER STORYPANEL_OPTIONS STORYPANEL_STRIP_HELD STORYPANEL_PAUSE STORYPANEL_QUESTION STORYPANEL_PERMIT HUDTEXT_ESCAPE
+build/storypanel-test: $(STORYPANEL_SRC) storypanel.h hudtext.h uiprobe.h ../world/json.h ../world/testdata/storystate/shared_order_each.json | build
+	$(CXX) $(FLAGS) $(STORYPANEL_SRC) -o $@
+.PHONY: storypanel-test
+storypanel-test: build/storypanel-test
+	./build/storypanel-test
+	python3 -B mutants.py --sources "$(STORYPANEL_SRC)" --prefix build/mutant-storypanel- $(STORYPANEL_MUTANTS) && echo KILLED $(words $(STORYPANEL_MUTANTS)) storypanel mutants
+test: storypanel-test
 
 HANDPROMPT_SRC = handprompt_test.cpp handprompt.cpp hudrow.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp config.cpp
 HANDPROMPT_MUTANTS = HANDPROMPT_INPUT HANDPROMPT_OWNER HANDPROMPT_HEADING HANDPROMPT_STOP HANDPROMPT_WORLD HANDPROMPT_REMIND HANDPROMPT_SOURCE HANDPROMPT_PAIR HANDPROMPT_ATOMIC HANDPROMPT_PRIORITY HANDPROMPT_WAIT HANDPROMPT_CONFIG

@@ -321,6 +321,8 @@ std::vector<Category> catalogue(const Facts& f){
         cmd("world.state","Story: log the save state","puppet.story","state",{},words("0")),
         cmd("world.watch","Story: log the save state for N seconds","puppet.story","watch",{num("seconds",5,600,30,5)}),
         cmd("world.load","Story: load save type/slot (100: manualsave0)","puppet.story","load",{num("type x 100 + slot",0,9999,100)}),
+        cmd("world.storystate","Story: log the group story state","puppet.storyview","print",{},words("1")),
+        cmd("world.storylive","Story: end a story state replay","puppet.storyview","live",{},words("1")),
         later("world.time","Set the time of day","the setter is known (environment.h) but has no command of its own yet"),
         later("world.weather","Set the weather (clear, rain, snow)","only a timed rain is known (`rain`)"),
         later("world.cycle","Stop or start the day and night cycle","the cycle's switch is known, never called"),

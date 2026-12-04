@@ -147,7 +147,17 @@ Step Share::step(const View& v,uint64_t now){
         announcing[m]=here?2:1;
     }
     if(!readyRefused_){
-        auto announce=[&](uint64_t m,int value){groupevents::Event e{"caseready",int64_t(m),value};e.serial=++serial_;out.say.push_back(e);};
+        auto announce=[&](uint64_t m,int value){
+            groupevents::Event e{"caseready",int64_t(m),value};
+#ifndef MUTANT_STORY_FINISH_META
+            const auto text=v.texts.find(m);
+            if(text!=v.texts.end()){
+                e.number=text->second.number;
+                if(text->second.category>=0)e.category=world::storycases::categoryName(text->second.category);
+                e.name=text->second.name;
+            }
+#endif
+            e.serial=++serial_;out.say.push_back(e);};
 #ifndef MUTANT_STORY_FINISH_ANNOUNCE
         for(auto& [m,value]:announcing)if(heartbeat||!readySaid_.count(m)||readySaid_.at(m)!=value)announce(m,value);
 #endif
@@ -204,6 +214,11 @@ std::set<int64_t> Share::others(uint64_t mission,uint64_t now) const {
         now<peer.expires&&
 #endif
         true)out.insert(k.second);
+    return out;
+}
+std::vector<Share::Heard> Share::heard(uint64_t now) const {
+    std::vector<Heard> out;
+    for(auto& [k,peer]:ready_)if(now<peer.expires)out.push_back({k.first,k.second,int(peer.e.value),peer.expires>HoldMs?peer.expires-HoldMs:0,peer.e.own,peer.e.name,peer.e.byName});   // the caseready name is the order's (ordernames.h)
     return out;
 }
 void Share::reset(){ready_.clear();readySaid_.clear();readyTold_.clear();goals_.clear();active_.clear();nextSay_=0;}

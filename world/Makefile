@@ -66,13 +66,24 @@ storysave-mutants:
 	python3 -B test_mutants.py storysave_test.cpp
 .PHONY: storysave-test storysave-mutants
 test: storysave-test
-STORYCASES_SRC = storycases_test.cpp ../mod/storycases.cpp ../mod/earlyfinish.cpp ../mod/handin_gate.cpp ../mod/groupevents.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
-build/storycases-test: $(STORYCASES_SRC) storycases.h world.h ../mod/storycases.h ../mod/earlyfinish.h ../mod/handin_gate.h ../mod/groupevents.h | build
+STORYCASES_SRC = storycases_test.cpp ../mod/storycases.cpp ../mod/earlyfinish.cpp ../mod/storydialog.cpp ../mod/handin_gate.cpp ../mod/groupevents.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/storycases-test: $(STORYCASES_SRC) storycases.h world.h ../mod/storycases.h ../mod/earlyfinish.h ../mod/storydialog.h ../mod/handin_gate.h ../mod/groupevents.h | build
 	$(CXX) $(FLAGS) $(STORYCASES_SRC) -o $@
 .PHONY: storycases-test
 storycases-test: build/storycases-test
 	./build/storycases-test
 test: storycases-test
+# The group story state (storystate.h, ../docs/design/group-story-state.md): golden documents (testdata/storystate),
+# blockers, options, deadlines, replay frames. STORYSTATE_WRITE=1 ./build/storystate-test writes the goldens again.
+STORYSTATE_SRC = storystate_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/storystate-test: $(STORYSTATE_SRC) storystate.h storycases.h cutscenevote.h cases.h front.h world.h json.h | build
+	$(CXX) $(FLAGS) $(STORYSTATE_SRC) -o $@
+storystate-test: build/storystate-test
+	./build/storystate-test
+storystate-mutants:
+	python3 -B test_mutants.py storystate_test.cpp
+.PHONY: storystate-test storystate-mutants
+test: storystate-test
 CUTSCENE_SRC = cutscenevote_test.cpp ../mod/cutscenevote.cpp ../mod/groupevents.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
 build/cutscenevote-test: $(CUTSCENE_SRC) cutscenevote.h world.h ../mod/cutscenevote.h ../mod/groupevents.h | build
 	$(CXX) $(FLAGS) $(CUTSCENE_SRC) -o $@
