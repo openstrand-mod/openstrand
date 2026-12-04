@@ -859,6 +859,98 @@ static void diagnostics(){
     // Not under way here: nothing to explain.
     Game z("bob");boot(z);z.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9)}),z.now);z.run(3000);CHECK(logCount(z,"arrived copy")==0);
 }
+// ---- generated lost cargo: one case g<generator>.<round> for the whole group -------------------------------------------------
+constexpr uint32_t GenUid=3037179189u,GenSeed=0xdcaa4139u,GenHash=0x4472f0e3u;
+static const std::string GenId="g3037179189.3702145337";
+// A record a generator made: kind 0 and no GUID, as live (2026-12-04); loc 1 lying, 2 carried.
+static uint64_t genRec(Game& g,uint32_t hash,uint8_t loc,double x,double y,double z,uint32_t uid=GenUid,uint32_t round=GenSeed){
+    uint64_t s=g.add(hash,0,loc,x,y,z);Record* r=g.rec(s);r->generator=uid;r->round=round;return s;}
+static size_t deletes(const Game& g){size_t n=0;for(auto& a:g.actions)if(a.kind==Action::Delete&&a.id==GenId)++n;return n;}
+static size_t makes(const std::vector<Request>& v){size_t n=0;for(auto& q:v)if(q.op==Op::Make)++n;return n;}
+static void worldCargo(){
+    CHECK(generatedId(GenUid,GenSeed)==GenId&&generatedId(0,5).empty()&&generatedId(7,1)!=generatedId(7,2)&&generatedId(7,1)!=generatedId(8,1));
+    // Untouched: never sent, never changed, in either game, however long it lies.
+    Game a("ann");boot(a);genRec(a,GenHash,1,5,0,0);
+    auto reqs=a.collect(8000);CHECK(reqs.empty()&&a.actions.empty()&&a.count(GenHash)==1);
+    // Taken: the claim leaves in that tick, a make by id with no ref of the caller (idempotent by its id).
+    uint64_t s=a.rs.back().slot;a.set(s,2,100,100,20);
+    auto o=a.tick();const Request* m=find(o,Op::Make);
+    CHECK(m&&m->id==GenId&&m->where=="porter"&&m->hash==GenHash&&o.requests.size()==1&&o.actions.empty());
+    if(m){auto d=json::parse(body(*m));CHECK(d.get("id").string()==GenId&&!d.has("ref")&&!d.has("unit")&&d.get("where").string()=="porter");
+        a.core.reply(m->tag,200,okOf(cj(GenId,"porter","ann",0,0,0,GenHash)),a.now);}
+    reqs=a.collect(4000);CHECK(reqs.empty()&&a.actions.empty()&&a.core.caseOf(s)==GenId&&!a.core.mirror(s));
+    // While the claim stands, the generator making the same round again (this game's old record freed, a new one with the same
+    // generator and seed) is deleted, again each time.
+    uint64_t again=genRec(a,GenHash,1,6,0,0);a.tick();
+    CHECK(deletes(a)==1&&!a.hashed(GenHash,1)&&a.core.caseOf(again).empty());
+    genRec(a,GenHash,1,6,0,0);a.tick();CHECK(deletes(a)==2&&!a.hashed(GenHash,1));
+    CHECK(a.hashed(GenHash,2)&&a.core.caseOf(s)==GenId);   // his own carried record is never touched
+    // The next round (the generator drew again: another seed) is untouched again.
+    genRec(a,GenHash,1,6,0,0,GenUid,GenSeed+1);a.run(3000);CHECK(deletes(a)==2&&a.hashed(GenHash,1)&&a.collect(3000).empty());
+    // He sets it down: the case lies there; another game's untouched copy goes and the ledger's one is shown.
+    a.set(s,1,3,0,0);
+    reqs=a.collect(3000);const Request* p=find(reqs,Op::Put);CHECK(p&&p->id==GenId&&p->where=="ground");
+
+    // Bob's game has its own untouched copy of the same round, far from him. Ann has taken it: nothing is said to a porter who cannot
+    // see it, the copy goes; the generator making it again is deleted again; the round after is left.
+    Game b("bob");boot(b);
+    uint64_t far=genRec(b,GenHash,1,500,0,0);b.tick();CHECK(b.actions.empty());   // no case yet
+    b.core.feed(200,feedOf({cj(GenId,"porter","ann",0,0,0,GenHash)}),b.now);o=b.tick();
+    CHECK(countOf(o,Action::Delete)==1&&!b.hashed(GenHash,1)&&b.notices.empty()&&b.core.caseOf(far).empty()&&countOf(o,Op::Make)==0);
+    genRec(b,GenHash,1,500,0,0);b.tick();CHECK(deletes(b)==2&&!b.hashed(GenHash,1));
+    genRec(b,GenHash,1,500,0,0);b.tick();CHECK(deletes(b)==3);
+    genRec(b,GenHash,1,500,0,0,GenUid,GenSeed+1);b.run(3000);CHECK(deletes(b)==3&&b.hashed(GenHash,1));
+    CHECK(logCount(b,"world cargo "+GenId+" copy deleted")==3);
+    // A copy beside him is told once: "ann already has it".
+    Game n("bob");boot(n);n.core.feed(200,feedOf({cj(GenId,"porter","ann",0,0,0,GenHash)}),n.now);
+    genRec(n,GenHash,1,3,0,0);n.tick();genRec(n,GenHash,1,3,0,0);n.tick();CHECK(n.notices==std::vector<std::string>{"ann already has it"}&&deletes(n)==2);
+    // A game that is not told yet takes its own copy: the claim answers with Ann's case, the copy goes and he is told.
+    Game c("cee");boot(c);uint64_t cs=genRec(c,GenHash,1,4,0,0);c.set(cs,2,100,100,20);o=c.tick();m=find(o,Op::Make);CHECK(m&&m->id==GenId);
+    if(m)c.core.reply(m->tag,200,existingOf(cj(GenId,"porter","ann",0,0,0,GenHash)),c.now);
+    o=c.tick();CHECK(countOf(o,Action::Delete)==1&&!c.hashed(GenHash)&&c.notices==std::vector<std::string>{"ann already has it"});
+    // The claim answered by the case he holds already (a repeated make): kept.
+    Game k("ann");boot(k);uint64_t ks=genRec(k,GenHash,1,4,0,0);k.set(ks,2,100,100,20);o=k.tick();m=find(o,Op::Make);
+    if(m)k.core.reply(m->tag,200,existingOf(cj(GenId,"porter","ann",0,0,0,GenHash)),k.now);
+    k.run(2000);CHECK(k.hashed(GenHash,2)&&k.core.caseOf(ks)==GenId);
+    // A claim the server did not answer is made again; a refusal keeps the record his own.
+    Game t("ann");boot(t);uint64_t ts=genRec(t,GenHash,1,4,0,0);t.set(ts,2,100,100,20);o=t.tick();m=find(o,Op::Make);
+    if(m)t.core.reply(m->tag,0,"",t.now);
+    reqs=t.collect(5000);CHECK(makes(reqs)>=1&&t.hashed(GenHash,2));
+    // The case lies on the ground elsewhere (set down by Ann): his untouched copy goes; one lying where the ledger has it is the case.
+    Game g1("bob");boot(g1);g1.core.feed(200,feedOf({cj(GenId,"ground","",40,0,0,GenHash)}),g1.now);
+    uint64_t other=genRec(g1,GenHash,1,500,0,0);o=g1.tick();CHECK(!g1.rec(other)&&countOf(o,Action::Create)==1);
+    g1.tick();
+    Game g2("bob");boot(g2);g2.core.feed(200,feedOf({cj(GenId,"ground","",40,0,0,GenHash)}),g2.now);
+    uint64_t here=genRec(g2,GenHash,1,40,0,0);o=g2.tick();CHECK(g2.rec(here)&&g2.core.caseOf(here)==GenId&&countOf(o,Action::Delete)==0&&countOf(o,Action::Create)==0);
+    // Taken from the ground by Bob, who is not the holder: after Ann put it down the take is the ordinary one (a take, not a make).
+    g2.set(here,2,100,100,20);reqs=g2.collect(1000);const Request* tk=find(reqs,Op::Take);CHECK(tk&&tk->id==GenId&&makes(reqs)==0);
+    // Delivered, used up, lost: every game's copy of that round stays out.
+    for(const char* where:{"delivered","gone","lost"}){
+        Game d("bob");boot(d);d.core.feed(200,feedOf({cj(GenId,where,"",0,0,0,GenHash)}),d.now);
+        genRec(d,GenHash,1,500,0,0);o=d.tick();CHECK(countOf(o,Action::Delete)==1&&!d.hashed(GenHash)&&countOf(o,Op::Make)==0);}
+    // The cargo menu stages a pick-up on the Ground carrier: not taken yet, nothing claimed; it is when it settles on his back.
+    Game st("ann");boot(st);uint64_t ss=genRec(st,GenHash,1,4,0,0);st.set(ss,2,100,100,20);st.rec(ss)->carrier=mod::cargo::CarrierGround;
+    reqs=st.collect(2000);CHECK(makes(reqs)==0);st.rec(ss)->carrier=mod::cargo::CarrierPlayer;reqs=st.collect(1000);CHECK(makes(reqs)==1);
+    // A load: his carried item is named to the ledger by its generator; the answer keeps it.
+    Game l("ann");l.add(1,0,1,0,0,0);genRec(l,GenHash,2,100,100,20);o=l.tick();const Request* h=find(o,Op::Hello);
+    CHECK(h&&h->held.size()==1&&h->held[0].tag==GenId&&h->held[0].hash==GenHash);
+    if(h)l.core.reply(h->tag,200,R"({"format":1,"answers":[{"i":0,"do":"keep","case":)"+cj(GenId,"porter","ann",0,0,0,GenHash)+"}]}",l.now);
+    reqs=l.collect(3000);CHECK(makes(reqs)==0&&l.core.caseOf(l.hashed(GenHash,2)->slot)==GenId);
+    // ...and removed when another has it.
+    Game l2("bob");l2.add(1,0,1,0,0,0);genRec(l2,GenHash,2,100,100,20);o=l2.tick();h=find(o,Op::Hello);
+    if(h)l2.core.reply(h->tag,200,R"({"format":1,"answers":[{"i":0,"do":"remove","case":)"+cj(GenId,"porter","ann",0,0,0,GenHash)+"}]}",l2.now);
+    l2.tick();CHECK(!l2.hashed(GenHash));
+    // The ledger has the case with this porter and no record of his is mapped to it (his own is not seen yet): an untouched record of the
+    // round is the generator making it again, not his item.
+    Game rg("ann");boot(rg);rg.core.feed(200,feedOf({cj(GenId,"porter","ann",0,0,0,GenHash)}),rg.now);
+    uint64_t regen=genRec(rg,GenHash,1,6,0,0);o=rg.tick();CHECK(countOf(o,Action::Delete)==1&&!rg.rec(regen)&&rg.core.caseOf(regen).empty());
+    // The kill switch: nothing of generated cargo is shared, whatever the ledger holds.
+    Config off;off.worldCargo=false;Game z("bob",off);boot(z);z.core.feed(200,feedOf({cj(GenId,"porter","ann",0,0,0,GenHash)}),z.now);
+    uint64_t zs=genRec(z,GenHash,1,5,0,0);z.set(zs,2,100,100,20);reqs=z.collect(5000);CHECK(reqs.empty()&&z.actions.empty()&&z.hashed(GenHash,2));
+    // Order cargo is never generated cargo, and a record no generator made keeps today's rules (his own until set down).
+    Game u("ann");u.missions[M];boot(u);uint64_t us=unitRec(u,0,2,100,100,20);u.rec(us)->generator=GenUid;u.rec(us)->round=GenSeed;o=u.tick();
+    CHECK(countOf(o,Op::Make)==1&&find(o,Op::Make)->id==uid(0));
+}
 // Make refs: each game process starts at its own base, so a new run's first crate never reuses a ref the server holds.
 static void makeRefs(){
     for(uint64_t base:{uint64_t(1),uint64_t(1796277000000000)}){
@@ -870,7 +962,7 @@ int main(){storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();
-    storyBodies();storyTake();storyMapping();storyDown();storyDeliver();storyHello();storyVanish();diagnostics();
+    storyBodies();storyTake();storyMapping();storyDown();storyDeliver();storyHello();storyVanish();diagnostics();worldCargo();
     if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}
     std::puts("caseledger oracles passed");return 0;
 }

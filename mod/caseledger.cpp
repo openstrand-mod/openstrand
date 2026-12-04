@@ -131,7 +131,7 @@ std::string body(const Request& q){
     auto place=[&]{v.set("x",q.at[0]);v.set("y",q.at[1]);v.set("z",q.at[2]);v.set("area",q.area);};
     switch(q.op){
     case Op::Make:   // the server wants both hash and item, item 0 when none
-        if(q.unit<0)v.set("ref",q.ref);   // a story unit is made by its id (idempotent), not by a number of the caller
+        if(q.unit<0&&q.id.empty())v.set("ref",q.ref);   // a story unit or generated cargo is made by its id (idempotent), not by a number of the caller
         v.set("hash",int64_t(q.hash));v.set("item",int64_t(q.item));v.set("life",lifeArray(q.life));
 #ifndef MUTANT_CASELEDGER_AMOUNT_DROPPED
         v.set("amount",double(q.amount));
@@ -170,6 +170,12 @@ bool Core::mirror(uint64_t slot) const {auto l=locals_.find(slot);return l!=loca
 size_t Core::mapped() const {size_t n=0;for(auto& l:locals_)if(!l.second.id.empty()&&!l.second.dead)++n;return n;}
 void Core::delivered(uint64_t slot){auto l=locals_.find(slot);if(l!=locals_.end())l->second.delivered=true;}
 void Core::lost(uint64_t slot){auto l=locals_.find(slot);if(l!=locals_.end())l->second.lost=true;}
+std::string generatedId(uint32_t generator,uint32_t round){
+#ifdef MUTANT_CASELEDGER_WORLD_ROUND_IGNORED
+    round=0;
+#endif
+    return generator?"g"+std::to_string(generator)+"."+std::to_string(round):std::string();}
+std::string Core::generatedId(const cargo::Record& r){return r.mission?std::string():mod::caseledger::generatedId(r.generator,r.round);}
 std::string Core::unitId(uint64_t mission,int unit){return "u"+std::to_string(mission)+"."+std::to_string(unit);}
 bool Core::rowDelivered(uint64_t mission,int unit) const {auto m=missions_.find(mission);return m!=missions_.end()&&unit>=0&&m->second.delivered.count(uint8_t(unit))!=0;}
 
@@ -194,7 +200,7 @@ void Core::map(uint64_t slot,Local& l,const std::string& id,bool mirror){
 }
 void Core::deleteLocal(uint64_t slot,Local& l){
     unmap(l);l.dead=true;l.deadAt=now_;l.vetoed=false;
-    Action a;a.kind=Action::Delete;a.index=l.index;a.slot=slot;a.hash=l.hash;out_.actions.push_back(a);
+    Action a;a.kind=Action::Delete;a.index=l.index;a.slot=slot;a.hash=l.hash;a.id=l.genId;out_.actions.push_back(a);
 }
 
 void Core::feed(int status,const std::string& text,uint64_t now){if(status==200)feed(parseFeed(text),now);}
@@ -244,6 +250,7 @@ void Core::matchLedger(uint64_t slot,Local& l){
 #ifndef MUTANT_CASELEDGER_UNIT_BY_HASH
     if(l.story)return;
 #endif
+    if(!l.genId.empty())return;   // generated lost cargo is named by its generator (matchGenerated)
     std::string best;double bd=1e18;
     for(auto& [id,e]:cases_){
 #ifndef MUTANT_CASELEDGER_UNIT_BY_HASH
@@ -298,6 +305,51 @@ void Core::matchUnit(uint64_t slot,Local& l){
 #endif
 }
 
+void Core::matchGenerated(uint64_t slot,Local& l){
+#ifdef MUTANT_CASELEDGER_WORLD_OFF
+    (void)slot;(void)l;
+#else
+    if(!cfg_.worldCargo||l.genId.empty()||l.dead||!l.id.empty()||l.story||l.arrived)return;
+    auto e=cases_.find(l.genId);
+    // 12 is the carrier the cargo menu stages items on: not taken yet.
+#ifndef MUTANT_CASELEDGER_WORLD_STAGED_CLAIMED
+    const bool taken=(l.where==OnPorter&&l.carrier!=cargo::CarrierGround)||stored(l.where);
+#else
+    const bool taken=l.where==OnPorter||stored(l.where);
+#endif
+    if(e==cases_.end()){
+        // Untouched here and the group has no case of it: nothing is sent, ever. Taken: the first game to report it makes the
+        // case (idempotent by its id: when another game was first the answer is its case, and this copy goes, see reply).
+#ifndef MUTANT_CASELEDGER_WORLD_UNTOUCHED_SENT
+        if(!taken||l.where!=OnPorter||l.announced||now_<l.retryAt)return;
+#else
+        if(l.announced||now_<l.retryAt)return;
+#endif
+        Request q;q.op=Op::Make;q.id=l.genId;q.hash=l.hash;q.item=l.item;q.life[0]=l.life[0];q.life[1]=l.life[1];q.amount=l.amount;
+        q.where="porter";q.at=porter_;q.area=area_;
+        Pending p;p.slot=slot;send(q,p);l.announced=true;
+        out_.log.push_back("world cargo "+l.genId+" taken from its generator: claimed (record "+std::to_string(l.index)+", item "+std::to_string(l.hash)+")");
+        return;}
+    if(l.announced)return;   // this game's own claim is in flight: its answer decides
+    Entry& en=e->second;const Case& c=en.c;
+    if(en.opTag)return;
+    const bool mine=c.where=="porter"&&c.holder==me_;
+    // The case is this record: held by him and this is what he holds, or lying where the ledger says.
+#ifndef MUTANT_CASELEDGER_WORLD_REGEN_KEPT
+    if((mine||(stored(c.where)&&c.holder==me_))&&taken&&!en.slot){map(slot,l,c.id,false);return;}
+#else
+    if((mine||(stored(c.where)&&c.holder==me_))&&!en.slot){map(slot,l,c.id,false);return;}
+#endif
+    if(c.where=="ground"&&l.where==InWorld&&dist(l.position,c.at)<=cfg_.moveRange&&!en.slot){map(slot,l,c.id,false);return;}
+    // Anything else is a second copy of an item the group has taken (another porter has it, it lies elsewhere, it was
+    // delivered, used up or lost), or the generator made the same round again while the case stands: this copy goes, and goes
+    // again each time the game makes it.
+    if(!c.holder.empty()&&c.holder!=me_&&porterKnown_&&dist(l.position,porter_)<=cfg_.nearRange&&logTold_.insert("w"+l.genId).second)out_.notices.push_back(who(c));
+    out_.log.push_back("world cargo "+l.genId+" copy deleted (record "+std::to_string(l.index)+", item "+std::to_string(l.hash)+"): the ledger has it "+c.where+(c.holder.empty()?std::string():" with another porter"));
+    deleteLocal(slot,l);
+#endif
+}
+
 void Core::vanished(uint64_t slot,Local& l){
     (void)slot;
     if(l.dead||l.id.empty())return;
@@ -329,6 +381,9 @@ void Core::sendHello(const std::vector<cargo::Record>& rs){
         // A unit of an order under way here is named by (mission, unit), exact.
         if((placeOf(r)==OnPorter||stored(placeOf(r)))&&l!=locals_.end()&&!l->second.dead&&l->second.story&&!l->second.arrived&&!rowDelivered(l->second)){
             Held h;h.where=placeName(placeOf(r));h.carrier=storageOf(r);h.tag=unitId(l->second.mission,l->second.unit);h.hash=r.hash;h.life[0]=r.life[0];h.life[1]=r.life[1];q.held.push_back(h);p.held.push_back(r.slot);continue;}
+        if(l!=locals_.end()&&!l->second.dead&&!l->second.genId.empty()&&!l->second.story&&(placeOf(r)==OnPorter||stored(placeOf(r)))&&l->second.id.empty()){
+            // Generated lost cargo he carries is named by its generator: kept when the ledger has it his, removed when another has it.
+            Held h;h.where=placeName(placeOf(r));h.carrier=storageOf(r);h.tag=l->second.genId;h.hash=r.hash;h.life[0]=r.life[0];h.life[1]=r.life[1];q.held.push_back(h);p.held.push_back(r.slot);continue;}
         if((placeOf(r)!=OnPorter&&!stored(placeOf(r)))||cargo::kind(r)!=cargo::SharedKind||r.mission)continue;
         if(l==locals_.end()||l->second.dead)continue;
         Held h;h.where=placeName(placeOf(r));h.carrier=storageOf(r);h.tag=l->second.id;h.hash=r.hash;h.life[0]=r.life[0];h.life[1]=r.life[1];q.held.push_back(h);p.held.push_back(r.slot);}
@@ -405,7 +460,15 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
             // A unit another game had already made: it is that game's (or delivered, or lying elsewhere); this copy goes.
             if(r.c.unit>=0&&r.existing&&!(r.c.where=="porter"&&r.c.holder==me_)&&!rowDelivered(l->second)){
                 if(!r.c.holder.empty()&&told_.insert(l->second.mission).second)out_.notices.push_back(who(r.c));
-                deleteLocal(l->first,l->second);}}}
+                deleteLocal(l->first,l->second);}
+            // Generated lost cargo another game took first: this porter took a second copy of it.
+#ifndef MUTANT_CASELEDGER_WORLD_LOSER_KEEPS
+            else if(!l->second.genId.empty()&&r.existing&&!(r.c.where=="porter"&&r.c.holder==me_)){
+                if(!r.c.holder.empty())out_.notices.push_back(who(r.c));
+                out_.log.push_back("world cargo "+r.c.id+" claim lost: the ledger has it "+r.c.where+(r.c.holder.empty()?std::string():" with another porter")+"; this copy (record "+std::to_string(l->second.index)+") goes");
+                deleteLocal(l->first,l->second);}
+#endif
+            }}
         return;}   // refused: the record stays his own, never retried
     if(pd.op==Op::Give&&status!=200)giveRefused(status,text);   // the case stays with the giver; he is told once
     if(status==200){
@@ -443,6 +506,7 @@ void Core::convergeLocal(uint64_t slot,Local& l){
     if(l.story&&rowDelivered(l)){unmap(l);return;}
     if(l.id.empty()){
         if(l.story)return;   // a unit of an order: matchUnit makes it; an arrived copy is never reported
+        if(!l.genId.empty())return;   // generated lost cargo: matchGenerated claims it when it is taken; an untouched one is never sent
         // Not a case of the ledger: a shared-kind record set down by this porter becomes `make` on the ground. What he
         // picked up from the game is his own until he sets it down.
         if(l.kind!=cargo::SharedKind||l.mission||l.where!=InWorld||l.announced||menu_==Menu::Open||now_<l.retryAt)return;
@@ -697,6 +761,7 @@ Output Core::tick(const Tick& in){
             Local l;l.index=r.index;l.hash=r.hash;l.where=loc;l.carrier=r.carrier;l.storage=storageOf(r);l.kind=cargo::kind(r);l.position=r.position;l.mission=r.mission;l.item=r.item;
             l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;l.fresh=!start;l.stillSince=now_;
             l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
+            if(cfg_.worldCargo&&!l.story)l.genId=generatedId(r);
             if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
             if(loc==OnPorter){l.lifeSynced=true;l.heldAt=now_;l.carriedAt=r.position;l.stagedPorter=porter_;}
             auto& ref=locals_.emplace(r.slot,l).first->second;
@@ -705,6 +770,7 @@ Output Core::tick(const Tick& in){
         Local& l=it->second;uint8_t was=l.where;
         l.index=r.index;l.where=loc;l.carrier=r.carrier;l.storage=storageOf(r);l.kind=cargo::kind(r);l.mission=r.mission;l.item=r.item;l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;
         l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
+        if(cfg_.worldCargo&&!l.story&&l.genId.empty()&&l.id.empty())l.genId=generatedId(r);   // named when the generator's history shows it (the game may unlink it later)
         if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
         if(dist(l.position,r.position)>cfg_.still){l.position=r.position;l.stillSince=now_;}
         if(loc==OnPorter){
@@ -722,6 +788,7 @@ Output Core::tick(const Tick& in){
         // nothing else until the answer is applied
     }else if(on_){
         for(auto& [slot,l]:locals_)if(!l.dead&&l.id.empty())matchUnit(slot,l);
+        for(auto& [slot,l]:locals_)if(!l.dead&&l.id.empty())matchGenerated(slot,l);
         for(auto& [slot,l]:locals_)if(!l.dead&&l.id.empty())matchLedger(slot,l);
         for(auto& [slot,l]:locals_)convergeLocal(slot,l);
         convergeCases();

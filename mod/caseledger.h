@@ -59,6 +59,8 @@ struct Request {
 };
 std::string body(const Request&);                       // the JSON the server takes
 const char* opName(Op);
+// The ledger id of generated lost cargo: "g" + the generator's UniqueId + "." + its seed (decimal both), "" for a record no generator made.
+std::string generatedId(uint32_t generator,uint32_t round);
 
 // ---- the game side --------------------------------------------------------------------------------------------------
 // Done by the game thread's wrappers (double.cpp's nativeCargo*): the core never touches the game.
@@ -100,6 +102,11 @@ struct Config {
     uint64_t reserveRenewMs=4000, leaseTrustMs=11000, moveEveryMs=5000, createCooldownMs=10000, expectForMs=10000, unitVanishMs=6000,
              settleMs=1000, carryWaitMs=5000, heldMemoryMs=30000, lifeEveryMs=5000, retryMs=3000, deadResendMs=3000;
     unsigned makesPerTick=8;
+    // Shared generated lost cargo (docs/design/world-cargo.md, "Generated lost cargo"): a record that a lost-cargo generator made
+    // (Record.generator, Record.round) is the case `g<generator>.<round>`. Untouched it is never sent; the first game whose
+    // porter takes it makes the case, and every other game deletes its copy of that round and keeps it deleted while the case
+    // stands. false (`share_world_cargo`: false) leaves each game its own, as before.
+    bool worldCargo=true;
     // The first make ref of this game process. The server keeps (player, ref) for good, so every run needs its own range:
     // a run that started again at 1 had its first new crate answered with that player's old case (live 2026-12-03).
     uint64_t refBase=1;
@@ -157,6 +164,7 @@ private:
         uint32_t index=0, hash=0, item=0; uint8_t where=0, kind=0; std::array<double,3> position{}, carriedAt{}, stagedPorter{};
         uint64_t mission=0; float life[2]{}, amount=0; uint8_t carrier=0; std::string storage;
         int unit=-1; bool story=false, arrived=false; uint8_t type=0, flags=0;   // story: a unit of an order under way in this game
+        std::string genId;                               // g<generator>.<round>: the record is generated lost cargo (named at first sight, kept when the game unlinks it on pick-up)
         std::string id;                                  // the case it is ("" when none)
         bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false, lost=false;
         bool lifeSynced=false;                           // this copy's condition was the ledger's once (or it was carried): a lower value is wear, not a stale default
@@ -190,6 +198,8 @@ private:
     bool claimExpect(uint64_t slot,Local&,const cargo::Record&);
     void matchLedger(uint64_t slot,Local&);
     void matchUnit(uint64_t slot,Local&);
+    void matchGenerated(uint64_t slot,Local&);
+    static std::string generatedId(const cargo::Record&);
     void storyUnits();
     bool rowDelivered(uint64_t mission,int unit) const;
     bool rowDelivered(const Local& l) const {return l.story&&rowDelivered(l.mission,l.unit);}
