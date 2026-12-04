@@ -143,17 +143,20 @@ With `story_dialogs` (on by default with the split story cargo; `"story_dialogs"
 (`storydialog.h`), opened without a pause, with the buttons in one row (LEFT and RIGHT to choose, ENTER to confirm):
 
 - A friend asks: "NAME wants to finish ORDER early: N cases not delivered. Agree? (41 s)" with **Agree**, **Decline** and
-  **Later**. Later (or backing out) closes it and keeps the question pending; a tap of F10 (shorter than the 1 s hold)
+  **Later**. The game focuses the last button when the dialog opens, so ENTER alone is Later (the safe answer); LEFT
+  once and ENTER declines, LEFT twice and ENTER agrees. Later (or backing out) closes it and keeps the question pending; a tap of F10 (shorter than the 1 s hold)
   opens it again, and holding F10 still agrees. The seconds in the title are rewritten once a second where the game takes
   it. Where the order is called by name or its missing cases are placed, the line says so (the mod has no catalogue of
   either yet, so it says "the order" and leaves the place out).
 - The asker confirms at the terminal: instead of returning to the menu with nothing to see, "Waiting for your friends: 1
   of 2 agreed (41 s)" with **Withdraw** (takes the question back: the friends' dialogs close and nothing is
-  permitted) and **Keep waiting** (closes it; confirming again at the terminal opens it again).
+  permitted) and **Keep waiting** (focused on open; closes it; confirming again at the terminal opens it again). While the
+  terminal's menu is up the dialog does not open (seen live): the caption "Asking your group to finish early: 0 of 1
+  agreed, 58 s. Hold F10 to withdraw." serves there, and holding F10 for 1 s withdraws; the dialog opens once the menu
+  has closed.
 
 A dialog never opens over a cutscene, a loading screen, Game Over, the pause menu or another menu: it waits, in order,
-and one is up at a time. The asker's wait is the one that may open over the terminal's menu; if the game does not show
-it there, it waits for the menu to close. While a dialog is up its caption is not shown. The two handler slots the
+and one is up at a time. While a dialog is up its caption is not shown. The two handler slots the
 dialogue needs are put back as soon as it closes and when the mod unloads. If a pinned function differs, the questions
 stay captions and the key.
 

@@ -17,7 +17,7 @@ constexpr uint64_t RetryMs=2000;        // after a refusal (the game's UI was bu
 struct Want {
     std::string id;                  // one dialogue per id; the caller's, stable while the question stands
     std::string title;               // may change while it is open (a countdown)
-    std::vector<std::string> rows;   // 2..4 buttons, in order; the first has the focus
+    std::vector<std::string> rows;   // 2..4 buttons, in order; the game focuses the LAST one on open (live dd1): put the safe answer last
     uint64_t deadline=0;             // absolute ms: at it the dialogue closes and the outcome is Timeout; 0 none
     bool overMenu=false;             // may open while a terminal menu is up (never proven live: falls back to waiting)
     int priority=0;                  // higher first; the same priority in the order given

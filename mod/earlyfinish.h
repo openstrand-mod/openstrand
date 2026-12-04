@@ -98,7 +98,7 @@ private:
     std::set<std::pair<Who,int64_t>> later_;        // questions put off with Later: no dialog until a tap of the key
     std::set<std::pair<uint64_t,int64_t>> waited_;  // this player's asks whose waiting dialog was closed with Keep waiting
     std::map<std::string,std::pair<Who,int64_t>> askIds_;std::map<std::string,std::pair<uint64_t,int64_t>> waitIds_;
-    uint64_t pressAt_=0;
+    uint64_t pressAt_=0,withdrawFrom_=0;bool withdrawing_=false;   // the asker's F10 hold that takes the question back
     bool refused_=false,refusalTold_=false,down_=false,blocked_=false;
 };
 }

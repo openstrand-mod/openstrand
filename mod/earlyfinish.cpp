@@ -228,6 +228,21 @@ void Finish::hold(bool down,bool blocked,uint64_t now){
     const bool edge=down&&!down_,released=!down&&down_;down_=down;blocked_=blocked;
     if(edge)pressAt_=now;
     auto p=blocked?std::nullopt:prompt(now);
+    // The asker, with no question of a friend's on the key: holding it takes his own question back (the terminal's menu may keep
+    // the waiting dialog from opening, so this is the way out there).
+    if(!p&&!blocked&&!asks_.empty()){
+        if(edge){withdrawFrom_=now;withdrawing_=true;}
+        if(!down)withdrawing_=false;
+#ifndef MUTANT_EARLY_WITHDRAW_KEY
+        if(down&&withdrawing_&&now-withdrawFrom_>=HoldMs){
+#else
+        if(down&&withdrawing_){
+#endif
+            withdrawing_=false;const uint64_t m=asks_.begin()->first;const int64_t nonce=asks_.begin()->second.nonce;
+            withdraw(m,now);waited_.erase({m,nonce});
+            info_.push_back("You withdrew your question: your group is not asked any more.");
+            log_.push_back("EARLYFINISH order "+std::to_string(m)+" withdrawn by the asker (key)");}
+    }else withdrawing_=false;
     // A tap (a press shorter than the hold) brings a question put off with Later back.
 #ifndef MUTANT_EARLY_TAP
     if(released&&p&&now-pressAt_<HoldMs)later_.erase({*p,others_.at(*p).nonce});
@@ -364,7 +379,7 @@ Step Finish::step(uint64_t now){
         if(later_.count({*p,o.nonce}))out.hud=o.name+" wants to finish the order with "+cases(o.cases)+" missing. Hold F10 to agree, tap it to see the question.";
     }else if(!blocked_&&!asks_.empty()){
         auto& [m,a]=*asks_.begin();
-        if(view_.orders.count(m))out.hud="Asking your group to finish early: "+std::to_string(agreed(m,a))+" of "+std::to_string(view_.orders.at(m).size())+" agreed, "+std::to_string((a.started+AskMs-now+999)/1000)+" s";
+        if(view_.orders.count(m))out.hud="Asking your group to finish early: "+std::to_string(agreed(m,a))+" of "+std::to_string(view_.orders.at(m).size())+" agreed, "+std::to_string((a.started+AskMs-now+999)/1000)+" s. Hold F10 to withdraw.";
     }
     // A terminal shows no notices: what was just said to this player is also the caption, and a given permission stays until it is used.
 #ifndef MUTANT_EARLY_CAPTION
@@ -410,7 +425,7 @@ void Finish::dialogs(Step& out,uint64_t now){
         storydialog::Want w;w.id="early:wait:"+std::to_string(m)+":"+std::to_string(a.nonce);
         const unsigned total=unsigned(view_.orders.at(m).size());
         w.title="Waiting for your friends: "+std::to_string(agreed(m,a))+" of "+std::to_string(total)+" agreed ("+secs(a.started+AskMs>now?a.started+AskMs-now:0)+")";
-        w.rows={"Withdraw","Keep waiting"};w.deadline=a.started+AskMs;w.priority=2;w.overMenu=true;   // asked at a terminal: the menu is up
+        w.rows={"Withdraw","Keep waiting"};w.deadline=a.started+AskMs;w.priority=2;   // asked at a terminal: it opens when the menu has closed (live dd1: it does not open over it); the caption and F10 serve meanwhile
         waitIds_[w.id]={m,a.nonce};out.dialogs.push_back(std::move(w));}
 }
 void Finish::answered(const std::string& id,storydialog::Outcome outcome,int row,uint64_t now){

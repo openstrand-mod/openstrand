@@ -293,11 +293,15 @@ static void earlyFinish(unsigned players){
 static void earlyDialogs(){
     const std::string declined="A friend declined: your group did not agree to finish early.";
     for(unsigned seed:{0u,7u,41u}){const bool chaos=seed!=0;
-        auto make=[&](unsigned n){auto s=std::make_unique<EarlyScenario>(3,n);for(auto& g:s->games)g.dialogs=true;s->games[0].inMenu=true;s->run(chaos?25:4,chaos);return s;};
+        auto make=[&](unsigned n){auto s=std::make_unique<EarlyScenario>(3,n);for(auto& g:s->games)g.dialogs=true;s->run(chaos?25:4,chaos);return s;};
         auto up=[&](EarlyScenario& s,unsigned i){return s.games[i].dlg.up()?s.games[i].dlg.activeId().substr(0,9):std::string();};
         {auto sp=make(seed+1);auto& s=*sp;CHECK(s.hand(0,{0})==mod::handin::Verdict::Back);
-         for(unsigned t=0;t<30&&!(up(s,0)=="early:wai"&&up(s,1)=="early:ask"&&up(s,2)=="early:ask");++t)s.tick(chaos);
-         CHECK(up(s,0)=="early:wai"&&up(s,1)=="early:ask"&&up(s,2)=="early:ask");
+         s.games[0].inMenu=true;   // the terminal's menu: the wait dialog stays away, the friends' dialogs open
+         for(unsigned t=0;t<30&&!(up(s,1)=="early:ask"&&up(s,2)=="early:ask");++t)s.tick(chaos);
+         s.run(3,chaos);CHECK(up(s,0).empty()&&up(s,1)=="early:ask"&&up(s,2)=="early:ask");
+         s.games[0].inMenu=false;   // the menu closes: it opens
+         for(unsigned t=0;t<30&&up(s,0)!="early:wai";++t)s.tick(chaos);
+         CHECK(up(s,0)=="early:wai");
          s.games[1].port.pick(0);s.games[2].port.pick(1);   // Agree, Decline
          for(unsigned t=0;t<30&&!s.said(0,declined);++t)s.tick(chaos);
          s.run(chaos?12:4,chaos);

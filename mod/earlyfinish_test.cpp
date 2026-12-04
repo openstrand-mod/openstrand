@@ -256,7 +256,7 @@ static void dialogs(){
     {Net s(3);s.dialogsOn();s.run(1);CHECK(s.hand(0,batch({0,1,2}))==Verdict::Back);s.run(2);
      for(unsigned i=1;i<3;++i){auto* w=s.dialog(i,"early:ask");CHECK(w&&w->rows==std::vector<std::string>{"Agree","Decline","Later"}&&w->title.find("Porter0 wants to finish the order early: 3 cases not delivered. Agree? (")==0&&w->title.back()==')');
         CHECK(w&&w->deadline>s.now-3000&&w->deadline<=s.now+AskMs&&!w->overMenu);}
-     auto* w=s.dialog(0,"early:wait");CHECK(w&&w->rows==std::vector<std::string>{"Withdraw","Keep waiting"}&&w->title.find("Waiting for your friends: 0 of 2 agreed (")==0&&w->overMenu&&!s.dialog(0,"early:ask"));
+     auto* w=s.dialog(0,"early:wait");CHECK(w&&w->rows==std::vector<std::string>{"Withdraw","Keep waiting"}&&w->title.find("Waiting for your friends: 0 of 2 agreed (")==0&&!w->overMenu&&!s.dialog(0,"early:ask"));
      auto t1=w->title;s.run(5);CHECK(s.dialog(0,"early:wait")->title!=t1);   // the countdown runs
      // names and where, when the mod knows them
      for(unsigned i=1;i<3;++i){s.p[i].v.names[M]="Order 4";s.p[i].v.places[M]="Capital Knot City terminal";}s.run(1);
@@ -291,6 +291,10 @@ static void dialogs(){
      s.choose(0,"early:wait",0);s.run(3);
      CHECK(s.said(0,"You withdrew your question: your group is not asked any more.")&&s.nonce(0)==0&&!s.dialog(0,"early:wait")&&!s.dialog(1,"early:ask")&&!s.dialog(2,"early:ask"));
      CHECK(!s.said(0,Late)&&!s.said(0,Agreed)&&s.hand(0,batch({0,1}))==Verdict::Back);}   // withdrawing is no permission
+    // The terminal's menu keeps the wait dialog away: the caption names the key, and holding it (not tapping it) withdraws.
+    {Net s(2);s.run(1);s.hand(0,batch({0}));s.run(2);CHECK(has(s.p[0].hud,"Hold F10 to withdraw."));
+     s.p[0].key=true;s.tick(300);s.p[0].key=false;s.tick(100);s.run(1);CHECK(s.nonce(0)>0);   // a tap does nothing
+     s.vote(0);s.run(4);CHECK(s.said(0,"You withdrew your question: your group is not asked any more.")&&s.nonce(0)==0&&!asking(s.p[1].hud)&&!s.said(0,Agreed));}
     // Keep waiting: the dialog goes, the question stands; asking again (the confirm) shows it again.
     {Net s(2);s.dialogsOn();s.run(1);s.hand(0,batch({0}));s.run(2);s.choose(0,"early:wait",1);s.run(2);
      CHECK(!s.dialog(0,"early:wait")&&s.nonce(0)>0&&asking(s.p[0].hud)&&s.dialog(1,"early:ask"));

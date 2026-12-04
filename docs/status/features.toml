@@ -1872,8 +1872,8 @@ status = "Experimental"
 verified = "undated"
 record = "docs/reference/features/group-orders.md#dialogs-story_dialogs"
 next = "live-test"
-task = "Verify the dialogs live: the common dialogue opens unpaused with our title, a non-default button (LEFT/RIGHT then ENTER) reaches the mod, the title's countdown is rewritten, and the asker's wait opens over the terminal's menu. Decline and withdraw are proven in the fake world only."
-test = "Setup: two or three players on one group server at the same story order's terminal with **Finishing early** set to ask. Do: one player confirms a hand-in with cases missing; the others press RIGHT then ENTER on Decline; repeat and press ENTER on Agree; repeat and choose Withdraw on the asker's dialog. Expect: the friends' dialogs show the name, the cases and the seconds; the asker sees Waiting for your friends; a decline ends the question for everybody; Withdraw closes the friends' dialogs; Later closes one and a short F10 tap opens it again."
+task = "Verify the dialogs live: the common dialogue opens unpaused with our title, a non-default button (LEFT then ENTER) reaches the mod, the title's countdown is rewritten, and the asker's wait opens once the terminal's menu has closed. Decline and withdraw are proven in the fake world only."
+test = "Setup: two or three players on one group server at the same story order's terminal with **Finishing early** set to ask. Do: one player confirms a hand-in with cases missing; the others press LEFT then ENTER on Decline; repeat and press LEFT twice then ENTER on Agree; repeat, leave the terminal's menu and choose Withdraw on the asker's dialog (or hold F10 in the menu). Expect: the friends' dialogs show the name, the cases and the seconds; the asker sees Waiting for your friends; a decline ends the question for everybody; Withdraw closes the friends' dialogs; Later closes one and a short F10 tap opens it again."
 needs = "two-pcs"
 
 [[feature]]
