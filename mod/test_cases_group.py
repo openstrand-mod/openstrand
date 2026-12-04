@@ -29,6 +29,13 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
   story_deliver  Ann hands a unit in (her row turns delivered): the ledger says delivered by Ann; Bob's fresh copy is removed; the arrived
            copy appears in Bob's game only when he is at his destination, once, and is not a case of the ledger
 
+  world_take     generated lost cargo (the game's generator 111 makes the same item, the same round, in both games; generator 222 another):
+           Ann takes it, Bob's copy of it goes and the ledger has g111.<round> with Ann; the untouched item of generator 222 is in both games
+           and never reaches the ledger; the generator making 111's item again in Bob's game (the same round) is deleted again; Ann sets it
+           down and Bob picks it up there; after the game's node lets go of Ann's record (unlink) it still works
+  world_race     both porters take the generated item at once: exactly one keeps it
+  world_off      "share_world_cargo":false: Ann takes it and Bob keeps his copy; nothing reaches the ledger
+
   python3 test_cases_group.py WORLD                     the properties, then the mutant builds (CASES_WIRE_NO_DELETE,
                                                         CASELEDGER_RESERVE_NEAR, CASES_WIRE_NO_LIFE, CASES_WIRE_NO_AMOUNT,
                                                         CASES_WIRE_NO_GIVE, CASES_WIRE_NO_LOSE,
@@ -524,9 +531,87 @@ def storage(library,world,where):
 def vehicle(library,world):storage(library,world,'vehicle')
 def shelf(library,world):storage(library,world,'shelf')
 
-PROPERTIES=dict(default_on=default_on,vehicle=vehicle,shelf=shelf,shared=shared,poke=poke,race=race,near=near,reload=reload,life=life,ground_life=ground_life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
+GEN,GEN2=0x4472,0x4473            # the items generators 111 and 222 make (a record each, kind 0, no GUID)
+GENPLACE=(11,30,20)                 # where both games have them (game axes), a metre from each porter
+def gen_id(server,token):
+    return [x for x in cases(server,token) if x['id'].startswith('g')]
+def world_take(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            for g in w.games:
+                command(g,'gen 111 5000 %d %g %g %g'%((GEN,)+GENPLACE));command(g,'gen 222 6000 %d %g %g %g'%((GEN2,)+GENPLACE))
+            run(w.games,8)
+            # Untouched: both games have both items, and the ledger has nothing.
+            oracle(all(len(have(g,GEN))==1 and len(have(g,GEN2))==1 for g in w.games) and not gen_id(w.server,w.tokens['Ann']),('untouched items changed or were sent',[ledger(g.status())['records'] for g in w.games],gen_id(w.server,w.tokens['Ann'])))
+            # Ann takes the first; her game claims it; Bob's copy goes, his other one stays.
+            command(a,'pick %d'%GEN)
+            oracle(run(w.games,30,lambda:have(a,GEN,True) and not have(b,GEN)),('Bob kept his copy or Ann lost hers',[ledger(g.status())['records'] for g in w.games]))
+            run(w.games,4)
+            ours=gen_id(w.server,w.tokens['Ann']);mine=ledger(a.status())['account']
+            oracle(len(ours)==1 and ours[0]['id']=='g111.5000' and ours[0]['where']=='porter' and ours[0]['holder']==mine,('the ledger: g111.5000 with Ann',ours,mine))
+            oracle(have(a,GEN,True)[0]['case']=='g111.5000' and len(have(b,GEN2))==1 and len(have(a,GEN2))==1,('Ann carries the case; the untouched one stays in both',[ledger(g.status())['records'] for g in w.games]))
+            # The generator makes the same round again in Bob's game (his record was freed): it is deleted again, however often.
+            for n in range(2):
+                command(b,'regen 111');oracle(run(w.games,20,lambda:not have(b,GEN)),('Bob\'s regenerated copy stayed',n,ledger(b.status())['records']))
+            oracle(ledger(b.status())['deleted']>=3 and len(gen_id(w.server,w.tokens['Ann']))==1,('deleted counts',ledger(b.status()),gen_id(w.server,w.tokens['Ann'])))
+            # The next round (another seed) is untouched again, and stays.
+            command(b,'regen 111 5001');run(w.games,8);oracle(len(have(b,GEN))==1 and len(gen_id(w.server,w.tokens['Ann']))==1,('the next round was taken away',ledger(b.status())['records']))
+            # Ann sets it down: it is a case on the ground, Bob can take it (his round-2 copy is another item, so he takes the ledger's).
+            command(a,'drop %d'%GEN)
+            oracle(run(w.games,30,lambda:any(r['case']=='g111.5000' for r in have(b,GEN,False))),('the case never reached Bob',[ledger(g.status())['records'] for g in w.games]))
+            command(b,'unlink 111')      # the game's node lets go of Bob's round-2 record: nothing changes for the ledger
+            run(w.games,4)
+            text=w.chains()
+        finally:w.close()
+        oracle('CASES world cargo g111.5000 taken from its generator: claimed' in text['Ann'] and 'CASES world cargo g111.5000 copy deleted' in text['Bob'],('the log lines',text['Ann'][-1500:],text['Bob'][-1500:]))
+
+def world_unlink(library,world):
+    """The game's node lets go of the record the moment it is picked up: the claim was named before, and the keep-out still holds."""
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            for g in w.games:command(g,'gen 111 5000 %d %g %g %g'%((GEN,)+GENPLACE))
+            run(w.games,6)
+            command(a,'pick %d'%GEN);command(a,'unlink 111')
+            oracle(run(w.games,30,lambda:have(a,GEN,True) and not have(b,GEN) and gen_id(w.server,w.tokens['Ann'])),('claim or removal missing after the unlink',[ledger(g.status())['records'] for g in w.games]))
+            ours=gen_id(w.server,w.tokens['Ann']);oracle(ours[0]['id']=='g111.5000' and ours[0]['where']=='porter',('the case',ours))
+            command(b,'regen 111');oracle(run(w.games,20,lambda:not have(b,GEN)),('regenerated copy stayed',ledger(b.status())['records']))
+        finally:w.close()
+
+def world_race(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            for g in w.games:command(g,'gen 111 5000 %d %g %g %g'%((GEN,)+GENPLACE))
+            run(w.games,6)
+            command(a,'pick %d'%GEN);command(b,'pick %d'%GEN)
+            oracle(run(w.games,30,lambda:sum(len(have(g,GEN)) for g in w.games)==1 and sum(len(have(g,GEN,True)) for g in w.games)==1),('never down to one copy',[ledger(g.status())['records'] for g in w.games]))
+            run(w.games,5)
+            winner=[g for g in w.games if have(g,GEN,True)][0];loser=[g for g in w.games if g is not winner][0]
+            ours=gen_id(w.server,w.tokens[winner.name]);oracle(len(ours)==1 and ours[0]['where']=='porter' and ours[0]['holder']==ledger(winner.status())['account'],('the ledger agrees with the one who kept it',ours,winner.name))
+            oracle(ledger(loser.status())['deleted']>=1 and not have(loser,GEN),('the loser\'s copy was removed',ledger(loser.status())))
+        finally:w.close()
+
+def world_off(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder,{'share_world_cargo':False})
+        try:
+            w.start();a,b=w.a,w.b
+            for g in w.games:command(g,'gen 111 5000 %d %g %g %g'%((GEN,)+GENPLACE))
+            run(w.games,6)
+            command(a,'pick %d'%GEN);run(w.games,15)
+            oracle(have(a,GEN,True) and len(have(b,GEN))==1 and not gen_id(w.server,w.tokens['Ann']),('the switch did not keep each game its own',[ledger(g.status())['records'] for g in w.games],gen_id(w.server,w.tokens['Ann'])))
+        finally:w.close()
+
+PROPERTIES=dict(world_take=world_take,world_unlink=world_unlink,world_race=world_race,world_off=world_off,default_on=default_on,vehicle=vehicle,shelf=shelf,shared=shared,poke=poke,race=race,near=near,reload=reload,life=life,ground_life=ground_life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
 MUTANTS={'fake-cases-truck-porter.so':('vehicle',),
-         'fake-cases-no-delete.so':('shared','race','story_take'),   # the ones that need a Delete action carried out
+         'fake-cases-world-off.so':('world_take','world_race'),
+         'fake-cases-world-untouched-sent.so':('world_take',),
+         'fake-cases-no-delete.so':('shared','race','story_take','world_take'),   # the ones that need a Delete action carried out
          'fake-cases-reserve-near.so':('near',),
          'fake-cases-no-life.so':('life',),
          'fake-cases-ground-life-up.so':('ground_life',),   # the core raises a worn ground copy back to the ledger's condition

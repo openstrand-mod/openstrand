@@ -147,6 +147,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "ui.h"
 #include "storyfinish.h"
 #include "cargo.h"
+#include "worldgen.h"
 #include "marker.h"
 #include "carry_visual.h"
 #include "gear.h"
@@ -1740,6 +1741,8 @@ struct Runtime final:ds::Transport {
     std::set<uint64_t> caseCompleted;   // orders seen to complete in this game while the ledger had them (caseledger.h, Tick::completed)
     std::string caseMissionsNoted;   // the log line for the last set of orders given to the core
     void tickCaseLedger(uint64_t now);
+    void worldCargoMark(std::vector<mod::cargo::Record>&,bool full);   // generated lost cargo: the generator of each record (share_world_cargo)
+    mod::worldgen::Watch worldWatch;bool worldGenNoted=false;
     // Hand-over, loss and use through the ledger (docs/design/case-ledger.md "What becomes of today's features"): H on a ledger case
     // is the ledger's `give` to the nearest player (caseHandOver, called by tickGroupHandover; other cases keep the Desk); a
     // carried ledger case whose record is freed within 30 s of the porter going down was made lost cargo by the game (`lose`),
@@ -1755,6 +1758,7 @@ struct Runtime final:ds::Transport {
     uint64_t serverFailuresAt=0;
     std::mutex noteLimitedLock;std::map<std::string,uint64_t> noteLimitedAt;
 #ifdef MOD_FAKE_NETWORK
+    struct FakeGen {uint32_t hash=0,seed=0;std::array<double,3> at{};};std::map<uint32_t,FakeGen> fakeGens;   // the fake world's lost-cargo generators: what each last made (mod_test_cases gen / regen)
     std::vector<mod::cargo::Record> fakeLedger;uint32_t fakeLedgerNext=3000;uint64_t fakeLedgerSlot=0x5000;   // the fake porter's load and the world's cargo near him
     std::map<uint64_t,mod::caseledger::Mission> fakeMissions;                                                 // the fake game's orders under way (game axes)
     int fakeLedgerCommand(const std::string& text);                       // mod_test_cases

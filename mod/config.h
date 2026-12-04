@@ -153,6 +153,7 @@ struct Config {
     bool groupBoard=false;       // group_board: read-only delivery summaries on the server/player page (board.h)
     bool groupCarry=false;       // group_carry: H carries a player near who is down or caught; his game holds him at the carrier's back (carryplayer.h)
     bool groupOrders=false;      // group_orders: standard orders taken together by the players at one terminal, through the server (grouporders.h)
+    bool shareWorldCargo=false;  // share_world_cargo: the lost cargo the game generates in the open world is one case for the group (caseledger.h `g` cases, worldgen.h); on with case_ledger, "share_world_cargo":false keeps each game's own
     bool shareStoryCases=false;  // share_story_cases: the orders under way here are shared through the group (storycases.h) and their cases through the case ledger
     std::string storyFinish="each",storyEarlyFinish="allow";
     std::string cutsceneSkip="each";   // cutscene_skip: each | majority | all | host, how the players in one cutscene skip it (cutscenevote.h)

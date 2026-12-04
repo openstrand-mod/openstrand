@@ -233,6 +233,9 @@ std::string config(const Session& s) {
 #ifndef MUTANT_GROUP_NO_CASE_LEDGER
                 +",\"case_ledger\":true"   // cargo and story cargo shared through the server's case ledger; its rule `cargo` decides
 #endif
+#ifndef MUTANT_GROUP_NO_WORLD_CARGO
+                +",\"share_world_cargo\":true"   // the lost cargo the game generates in the open world is one item for the group (on with the ledger, written with it)
+#endif
 #ifndef MUTANT_GROUP_NO_SERVER_WORLD
                 +(s.serverWorld.empty()?std::string():",\"server_world\":\""+s.serverWorld+"\"")
 #endif

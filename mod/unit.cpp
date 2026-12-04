@@ -325,6 +325,10 @@ int main() {
       assert(mod::parseConfig(withKeys(token,"\"group_cargo\":true")).caseLedger&&!mod::parseConfig(withKeys(token,"\"group_cargo\":true,\"case_ledger\":false")).caseLedger);
       assert(!mod::parseConfig(online).caseLedger&&!mod::parseConfig(game).caseLedger&&!mod::parseConfig(withKeys(online,"\"case_ledger\":false")).caseLedger);
       assert(refused(withKeys(online,"\"case_ledger\":true"))&&refused(withKeys(game,"\"case_ledger\":true"))&&refused(withKeys(token,"\"case_ledger\":1")));
+      // Generated lost cargo through the ledger: on with it, its own switch, true needs the ledger.
+      assert(mod::parseConfig(token).shareWorldCargo&&!mod::parseConfig(withKeys(token,"\"share_world_cargo\":false")).shareWorldCargo&&mod::parseConfig(withKeys(token,"\"share_world_cargo\":true")).shareWorldCargo);
+      assert(!mod::parseConfig(withKeys(token,"\"case_ledger\":false")).shareWorldCargo&&!mod::parseConfig(online).shareWorldCargo&&!mod::parseConfig(game).shareWorldCargo);
+      assert(refused(withKeys(token,"\"case_ledger\":false,\"share_world_cargo\":true"))&&refused(withKeys(online,"\"share_world_cargo\":true"))&&refused(withKeys(token,"\"share_world_cargo\":1")));
       assert(!mod::parseConfig(token).groupVoidouts&&mod::parseConfig(withKeys(token,"\"group_voidouts\":true")).groupVoidouts);
       assert(!mod::parseConfig(withKeys(token,"\"group_voidouts\":false")).groupVoidouts);
       assert(refused(withKeys(online,"\"group_voidouts\":true"))&&refused(withKeys(game,"\"group_voidouts\":true")));

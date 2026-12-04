@@ -4,6 +4,7 @@
 // the records and the game's calls use the game's (z up): swapped on the way in and out.
 #include "runtime.h"
 #include "pickuptarget.h"
+#include "worldgen.h"
 #include <chrono>
 
 namespace mod_runtime {
@@ -35,6 +36,15 @@ namespace mod_runtime {
     void Runtime::noteLimited(const std::string& key,uint64_t everyMs,const std::string& text){
         {std::lock_guard<std::mutex> guard(noteLimitedLock);const uint64_t now=mod::nowMs();auto& at=noteLimitedAt[key];if(at&&now-at<everyMs)return;at=now;}
         note((text+"\n").c_str());}
+    // Which records the lost-cargo generators made (worldgen.h): marked with the generator and its seed for the core, and the history of
+    // those records written as WCARGO lines for the live check (what a pick-up does to the generator's node, whether and when it makes
+    // the item again).
+    void Runtime::worldCargoMark(std::vector<mod::cargo::Record>& records,bool full){
+        std::string why;auto origins=mod::worldgen::read(*sampler,&why);
+        if(origins.empty()&&!why.empty()){if(!worldGenNoted){worldGenNoted=true;note(("WCARGO generators unavailable: "+why+" (generated lost cargo stays per game)\n").c_str());}return;}
+        mod::worldgen::annotate(records,origins);
+        for(auto& line:worldWatch.update(records,origins,full))note((line+"\n").c_str());
+    }
     void Runtime::tickServerFailures(uint64_t now){
         if(now<serverFailuresAt+5000)return;serverFailuresAt=now;
         for(auto& line:mod::strand::takeFailures(60000))note((line+"\n").c_str());}
@@ -72,6 +82,7 @@ namespace mod_runtime {
             caseRecords=[this](bool full){
                 uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::vector<mod::cargo::Record>{};
                 auto r=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,full?mod::cargo::MaxRecords:caseLimit);if(full&&!r.empty())caseLimit=mod::cargo::scanLimit(r);
+                if(config.shareWorldCargo&&!r.empty())worldCargoMark(r,full);
                 return r;};
             caseMake=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
             caseAdd=[this](uint32_t hash){cargoGive(hash);};
@@ -140,13 +151,13 @@ namespace mod_runtime {
             auto at=serverAt();if(!at)return;
             const std::string target=at->base+"/coop/cases",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
             // Make refs of this run: milliseconds since 1970 times 1000 (a run makes far fewer than 1000 cases a millisecond).
-            Config cc;cc.refBase=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())*1000;
+            Config cc;cc.worldCargo=config.shareWorldCargo;cc.refBase=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())*1000;
             caseCore=std::make_unique<Core>(cc);
             caseCourier=std::make_unique<Courier>(
                 [=](const std::string& query){auto r=mod::strand::get(address,port,target+query,token,mod::strand::ConnectMs);return Result{r.status,r.body};},
                 [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return Result{r.status,r.body};},
                 [this](const std::string& s){note(s.c_str());});
-            note("CASES on: cargo is shared through the server's case ledger\n");
+            note(("CASES on: cargo is shared through the server's case ledger"+std::string(config.shareWorldCargo?"; generated lost cargo is shared too (share_world_cargo)":"")+"\n").c_str());
         }
         // The answers and feeds that came in since the last tick, whatever the game is doing.
         for(auto& a:caseCourier->answers()){
@@ -397,6 +408,19 @@ namespace mod_runtime {
             uint32_t hash=0;in>>hash;
             for(auto it=fakeLedger.begin();it!=fakeLedger.end();++it)if(it->hash==hash&&mod::cargo::location(*it)==mod::cargo::OnPorter){fakeLedger.erase(it);return 1;}
             return 0;}
+        // "gen UID SEED HASH X Y Z": the generator UID makes its item (kind 0, no GUID, as live) lying at the place (game axes). "regen UID
+        // [SEED]": it makes the same item again at the same place (the same round when no seed is given), only when none of its items exists.
+        // "unlink UID": the game's node of that generator lets go of its record (the record stays).
+        if(verb=="gen"||verb=="regen"){
+            uint32_t uid=0;in>>uid;if(!uid)return 0;
+            FakeGen g;
+            if(verb=="gen"){in>>g.seed>>g.hash>>g.at[0]>>g.at[1]>>g.at[2];if(in.fail()||!g.hash)return 0;}
+            else{auto old=fakeGens.find(uid);if(old==fakeGens.end())return 0;g=old->second;uint32_t seed=0;if(in>>seed)g.seed=seed;
+                for(auto& r:fakeLedger)if(r.generator==uid)return 0;}
+            fakeGens[uid]=g;
+            mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=g.hash;r.position=g.at;r.state=uint32_t(mod::cargo::InWorld)<<8;r.generator=uid;r.round=g.seed;
+            fakeLedger.push_back(r);return 1;}
+        if(verb=="unlink"){uint32_t uid=0;in>>uid;bool any=false;for(auto& r:fakeLedger)if(r.generator==uid){r.generator=0;r.round=0;any=true;}return any?1:0;}
         if(verb=="reload"){for(auto& r:fakeLedger)r.slot=fakeLedgerSlot+=0x10;return 1;}
         if(verb=="clear"){fakeLedger.clear();return 1;}
         return 0;
