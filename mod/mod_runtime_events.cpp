@@ -927,7 +927,7 @@ namespace mod_runtime {
                     auto c=world::storyfinish::coverage(v);finishOfferSeen=v.get("generation").integer();auto host=world::storysave::title(v.get("host").string());
                     auto text=v.get("other_story").boolean()?std::string("The host now plays another story playthrough. Their save is offered at your next start. Your own save is kept."):
                         (host.empty()?std::string("The host"):host)+(c.orders.size()==1?" finished a story order.":" finished "+std::to_string(c.orders.size())+" story orders.")+" Their save is offered at your next start. Your own save is kept, and you can finish it yourself.";
-                    chatLines.emplace_back(mod::debugmenu::wide(text));
+                    storyLines.emplace_back(mod::debugmenu::wide(text));
                     finishAnnounced=finishOfferSeen;put(storyFolder/"story-finish-announced.json",mod::storyfinish::announcedDocument(*finishSession,finishOfferSeen).dump());
                 }
             }catch(const std::exception&){}
@@ -963,11 +963,11 @@ namespace mod_runtime {
             if(!put(file,manifest.dump()))return;
             finishHost->published();finishAwait=m;
             // Saved here is not yet sent: the launcher says so by writing the published file (below).
-            chatLines.emplace_back(u"Saved; sending to your group.");
+            storyLines.emplace_back(u"Saved; sending to your group.");
         }catch(const std::exception& e){note((std::string("STORYFINISH waiting for the finished save: ")+e.what()+"\n").c_str());}
         if(finishAwait)try{
             if(mod::storyfinish::publishedMatches(json::parseFile(slurp(storyFolder/"story-finish-published.json"),512),finishAwait->covered,finishAwait->hash)){
-                chatLines.emplace_back(u"Your group can continue from your save.");finishAwait.reset();}
+                storyLines.emplace_back(u"Your group can continue from your save.");finishAwait.reset();}
         }catch(const std::exception&){}
     }
     void Runtime::tickStory(uint64_t now) {
@@ -1290,8 +1290,7 @@ namespace mod_runtime {
         }else if(!l.inBoss)storyBossUnitsDumped=false;
 #endif
         for(auto& line:storyBoss->takeNotices()){
-            storyBossLines.push_back(wide(line));
-            if(storyBossLines.size()>8)storyBossLines.erase(storyBossLines.begin());
+            storyLines.push_back(wide(line));
         }
     }
     void Runtime::tickEnemies(uint64_t now) {

@@ -5,6 +5,11 @@ verification status is in [STATUS.md](STATUS.md).
 
 ## Unreleased
 
+### Changed
+
+- Story and group-decision messages wait through cutscenes and loading, appear before ordinary notices, and stay
+  queued until shown. Consecutive identical messages share one line with a repeat count.
+
 ### Fixed
 
 - Other players no longer vanish while your pause menu is open (or while you switch to another window and the game

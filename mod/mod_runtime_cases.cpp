@@ -172,7 +172,7 @@ namespace mod_runtime {
                 if(a.status!=200||!chatty||caseLog(line+what.id,now,10000))
                     note(("CASES "+line+" "+(what.id.empty()&&r.hasCase?r.c.id:what.id)+(what.op==Op::Life?" ("+std::to_string(what.count)+" cases)":std::string())+" -> status "+std::to_string(a.status)+(r.code.empty()?"":" ("+r.code+")")+(a.status==200?std::string():": "+a.body.substr(0,160))+"\n").c_str());}
             if(what.op==Op::Give){auto g=caseGiveTo.find(a.tag);
-                if(g!=caseGiveTo.end()){if(a.status==200){const std::string t="You handed your cargo to "+g->second+".";handoverLines.push_back(std::u16string(t.begin(),t.end()));}caseGiveTo.erase(g);}}
+                if(g!=caseGiveTo.end()){if(a.status==200){const std::string t="You handed your cargo to "+g->second+".";storyLines.push_back(std::u16string(t.begin(),t.end()));}caseGiveTo.erase(g);}}
             caseCore->reply(a.tag,a.status,a.body,now);}
         for(auto& f:caseCourier->feeds()){
             ++caseCount.fed;
@@ -299,14 +299,14 @@ namespace mod_runtime {
         for(auto& l:out.log)note(("CASES "+l+"\n").c_str());
         for(auto& n:out.notices){
             ++caseCount.notices;note(("CASES notice: "+n+"\n").c_str());
-            handoverLines.push_back(std::u16string(n.begin(),n.end()));}
+            storyLines.push_back(std::u16string(n.begin(),n.end()));}
     }
     bool Runtime::caseHandOver(const mod::handover::Choice& choice,const std::optional<mod::handover::Near>& target,uint64_t now){
         using namespace mod::caseledger;
         if(!config.caseLedger||!caseCore||!caseCourier||choice.refused||choice.gear||!choice.hash)return false;
         uint64_t slot=0;for(auto& r:handSeen)if(r.index==choice.index&&r.hash==choice.hash){slot=r.slot;break;}
         if(!slot||caseCore->caseOf(slot).empty())return false;   // not a case of the ledger: the old hand-over
-        auto say=[&](const std::string& t){handoverLines.push_back(std::u16string(t.begin(),t.end()));};
+        auto say=[&](const std::string& t){storyLines.push_back(std::u16string(t.begin(),t.end()));};
         if(!target){say("Nobody is near enough to hand cargo to.");return true;}
 #ifndef MOD_MUTANT_CASES_WIRE_NO_GIVE
         auto q=caseCore->give(slot,"","porter",now);
