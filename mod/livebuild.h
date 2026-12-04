@@ -28,7 +28,17 @@ constexpr double NearMetres=2000;          // only structures within this of the
 constexpr unsigned BuildsPerStep=4;        // at most this many asked of the game in one step
 constexpr unsigned TriesPerPiece=3;        // a structure the game does not keep after this many asks is given up
 constexpr uint64_t RetryMs=10000;          // how long an asked structure has to appear before it is asked again
-struct Piece { std::string id; uint8_t type=0; structures::Transform at; structure_social::Metadata social; };
+// A climbing rope's line, as the game's builder for received structures (0x2c5f880) puts the server's "ri" into the
+// construction request: the length at request +0x578 and the unit direction at +0x57c..+0x587 (game_offsets.md, "A
+// climbing rope's line"). Without "ri" that builder uses 30 m along (1, 0, 0); a request left at zero makes a rope of
+// no length, and the game crashed when a porter climbed down one (tester report 2026-12-03).
+struct Rope { float length=30; std::array<float,3> direction{1,0,0}; };
+constexpr bool isRope(uint8_t type){return type>=27&&type<=29;}   // Stage, Player, Net FieldRope
+// "ri" {p, h, l}: pitch and heading in degrees and the length, each times 10^exp; as the game reads them (angles over
+// 10^exp with exp below 0 counted as 0, the length over 10^exp with exp of 0 or less counted as 2). The game's default
+// when "ri" is missing, not whole, or its length is not above zero.
+Rope ropeOf(int64_t pitch,int64_t heading,int64_t length,int64_t exp);
+struct Piece { std::string id; uint8_t type=0; structures::Transform at; structure_social::Metadata social; Rope rope; };
 struct Answer { bool read=false,full=false,more=false; std::string version; uint64_t waitMs=3000;
                 std::vector<Piece> pieces; std::vector<std::string> removed; unsigned skipped=0; };
 // The Net construction type for a server letter (`st` "30" picks the 30 m bridge); 0 for a kind the mod does not build.
@@ -38,8 +48,15 @@ uint8_t netType(char letter,const std::string& st);
 std::array<float,9> rotationOf(double rxDegrees,double ryDegrees,double rzDegrees);
 Answer parse(const std::string& body);
 uint64_t delayAfter(const Answer&,unsigned& failures);
-// A construction record the game holds, as the plan needs it.
+// A construction record the game holds, as the plan needs it. state: the object's +0x36 (record +0x1e): 0 not built,
+// 1 out of range, 2 in range, 3 being taken down, 4 being made.
 struct Seen { std::string online; uint8_t owner=0,state=0; std::array<double,3> position{}; };
+// The game takes a structure down (state 3) when it cannot stand where it was asked for: a climbing anchor with nothing
+// under its point (DSFieldRopeConstructionPoint's update 0x2d23d70 casts 1 m down; game_offsets.md "A climbing rope's
+// line"), as when the builder's anchor stood on something this player's world lacks. Such a record is not standing: the
+// plan asks again after the retry wait and gives the piece up after TriesPerPiece asks, instead of building it again
+// every few seconds.
+constexpr uint8_t Removing=3;
 struct Step { std::vector<Piece> build; std::vector<Seen> remove; std::vector<std::string> givenUp; unsigned twice=0; };
 class Plan {
 public:

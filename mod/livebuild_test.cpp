@@ -44,6 +44,30 @@ static void answers(){
     for(int i=0;i<10;++i)delayAfter(bad,f);
     CHECK(delayAfter(bad,f)==WaitMaxMs);CHECK(delayAfter(a,f)==3000&&f==0);
 }
+// A climbing rope's line from the server's "ri" (the game's builder 0x2c5f880): a rope standing over a drop, heading
+// 90 degrees and pitched 60 degrees down, 24.5 m; one without "ri" or with a zero length gets the game's 30 m along x.
+static const char* RopeBody=R"({"format":1,"version":"r-1","full":true,"objects":[
+ {"id":"rAAAAAAAAAAAA","t":"r","st":"0","l":[66613700,101710000,20184700],"r":[0,0,1200000],"exp":5,"ri":{"p":-6000000,"h":9000000,"l":2450000}},
+ {"id":"rBBBBBBBBBBBB","t":"r","st":"0","l":[1,2,3],"exp":2},
+ {"id":"rCCCCCCCCCCCC","t":"r","st":"0","l":[1,2,3],"exp":5,"ri":{"p":0,"h":0,"l":0}},
+ {"id":"rDDDDDDDDDDDD","t":"r","st":"0","l":[1,2,3],"exp":2,"ri":{"p":0,"h":18000,"l":1200}},
+ {"id":"lEEEEEEEEEEEE","t":"l","l":[1,2,3],"exp":2,"ri":{"p":0,"h":0,"l":500}}],"removed":[]})";
+static bool near(float a,double b){return std::fabs(double(a)-b)<1e-4;}
+static void rope(){
+    CHECK(isRope(27)&&isRope(28)&&isRope(29)&&!isRope(26)&&!isRope(30)&&netType('r',"0")==29);
+    auto a=parse(RopeBody);CHECK(a.read&&a.pieces.size()==5&&a.skipped==0);
+    if(a.pieces.size()!=5)return;
+    auto& r=a.pieces[0].rope;   // heading 90, pitch -60: (-sin h cos p, cos h cos p, sin p) = (-0.5, 0, -0.866)
+    CHECK(a.pieces[0].type==29&&near(r.length,24.5)&&near(r.direction[0],-0.5)&&near(r.direction[1],0)&&near(r.direction[2],-0.8660254));
+    CHECK(near(a.pieces[1].rope.length,30)&&near(a.pieces[1].rope.direction[0],1)&&near(a.pieces[1].rope.direction[2],0));
+    CHECK(near(a.pieces[2].rope.length,30)&&near(a.pieces[2].rope.direction[0],1));
+    auto& d=a.pieces[3].rope;   // exp 2: heading 180 degrees, 12 m
+    CHECK(near(d.length,12)&&near(d.direction[0],0)&&near(d.direction[1],-1)&&near(d.direction[2],0));
+    CHECK(a.pieces[4].type==26&&near(a.pieces[4].rope.length,30));   // a ladder keeps the default (not sent)
+    // exp 0 or below: the angles over 1, the length over 100 (the game's reading)
+    auto z=ropeOf(0,90,700,0);CHECK(near(z.length,7)&&near(z.direction[0],-1)&&near(z.direction[1],0));
+    auto n=ropeOf(0,0,-500,2);CHECK(near(n.length,30)&&near(n.direction[0],1));
+}
 static Piece piece(const std::string& id,double x){Piece p;p.id=id;p.type=26;p.at.position={x,0,0};return p;}
 static Answer full(std::vector<Piece> ps,const std::string& v="e-1"){Answer a;a.read=true;a.full=true;a.version=v;a.pieces=std::move(ps);return a;}
 static Seen seen(const std::string& online,uint8_t owner=2){Seen s;s.online=online;s.owner=owner;s.state=2;return s;}
@@ -91,9 +115,22 @@ static void plan(){
     CHECK(q.step({seen("y"),seen("y",1)},here,true,3000).twice==1);
     // An answer that was not read changes nothing.
     Answer none;q.take(none);CHECK(q.since()=="e-2");
+    // Taken down by the game each time (state 3: an anchor with nothing under it here): asked again only after the
+    // wait, given up after three asks, not built every step.
+    Plan r;r.take(full({piece("r",1)}));
+    auto removing=[](const std::string& id){Seen v=seen(id);v.state=Removing;return v;};
+    CHECK(ids(r.step({},here,true,0).build)==std::vector<std::string>{"r"});
+    unsigned built=1;
+    for(uint64_t t=500;t<60000;t+=500){auto st=r.step({removing("r")},here,true,t);built+=unsigned(st.build.size());}
+    CHECK(built==TriesPerPiece);
+    // One copy standing beside one being taken down: it stands.
+    Plan u;u.take(full({piece("u",1)}));u.step({},here,true,0);
+    CHECK(u.step({removing("u"),seen("u")},here,true,20000).build.empty());
+    // The game's own record being taken down (never asked by the plan): left to the game, not made over it.
+    Plan g;g.take(full({piece("g",1)}));CHECK(g.step({removing("g")},here,true,0).build.empty());
 }
 int main(){
-    kinds();rotation();answers();plan();social();
+    kinds();rotation();answers();plan();social();rope();
     if(failures){std::fprintf(stderr,"%u livebuild oracle failures\n",failures);return 1;}
     std::puts("livebuild oracles passed");return 0;
 }

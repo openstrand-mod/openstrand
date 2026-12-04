@@ -32,6 +32,23 @@ std::array<float,9> rotationOf(double rxDegrees,double ryDegrees,double rzDegree
     return {float(cz),float(sz),0,float(-sz),float(cz),0,0,0,1};
 #endif
 }
+Rope ropeOf(int64_t pitch,int64_t heading,int64_t length,int64_t exp){
+    Rope r;
+    const float k=0.017453292f;
+    const float angles=std::pow(10.0f,float(std::clamp<int64_t>(exp,0,18))),lengths=std::pow(10.0f,float(exp<=0?2:std::min<int64_t>(exp,18)));
+    const float l=float(length)/lengths;
+#ifndef MUTANT_LIVEBUILD_ROPE_ZERO
+    if(!(l>0)||!std::isfinite(l))return r;
+#endif
+    const float p=(float(pitch)/angles)*k,h=(float(heading)/angles)*k;
+    r.length=l;
+#ifndef MUTANT_LIVEBUILD_ROPE_AXES
+    r.direction={-(std::sin(h)*std::cos(p)),std::cos(h)*std::cos(p),std::sin(p)};
+#else
+    r.direction={std::cos(h)*std::cos(p),std::sin(h)*std::cos(p),std::sin(p)};
+#endif
+    return r;
+}
 namespace {
 bool number(const json::Value& v,double& out){if(v.isInt()){out=double(v.integer());return true;}return false;}
 }
@@ -59,6 +76,11 @@ Answer parse(const std::string& body){
             int64_t e=o.get("exp").integer();if(e<=0)e=2;if(e>18)e=18;const double scale=std::pow(10.0,double(e));
             for(int i=0;i<3;++i)p.at.position[i]=pos[i]/scale;
             p.at.rotation=rotationOf(rot[0]/1e5,rot[1]/1e5,rot[2]/1e5);
+#ifndef MUTANT_LIVEBUILD_ROPE_UNREAD
+            if(isRope(p.type)){const auto& ri=o.get("ri");
+                if(ri.isObject()&&ri.get("p").isInt()&&ri.get("h").isInt()&&ri.get("l").isInt())
+                    p.rope=ropeOf(ri.get("p").integer(),ri.get("h").integer(),ri.get("l").integer(),o.get("exp").integer());}
+#endif
             a.pieces.push_back(p);}
         for(auto& v:d.get("removed").items())if(v.isString()&&!v.string().empty()&&v.string().size()<=64)a.removed.push_back(v.string());
         a.read=true;
@@ -111,6 +133,13 @@ Step Plan::step(const std::vector<Seen>& records,const std::array<double,3>& por
     Step s;std::map<std::string,std::vector<const Seen*>> held;
     for(auto& r:records)if(!r.online.empty())held[r.online].push_back(&r);
     for(auto& h:held)if(h.second.size()>1)++s.twice;
+    std::set<std::string> standing;   // held by at least one record the game is not taking down
+    for(auto& r:records)
+#ifndef MUTANT_LIVEBUILD_REMOVING_STANDS
+        if(!r.online.empty()&&r.state!=Removing)standing.insert(r.online);
+#else
+        if(!r.online.empty())standing.insert(r.online);
+#endif
     // Taken down: only the Net copies of what was removed (never the player's own, never the game's).
     for(auto it=drop_.begin();it!=drop_.end();){
         auto h=held.find(*it);
@@ -125,7 +154,8 @@ Step Plan::step(const std::vector<Seen>& records,const std::array<double,3>& por
     // Built: what is wanted and not held, nearest first, within reach of the porter.
     std::vector<std::pair<double,const Piece*>> order;
     for(auto& w:wanted_){
-        if(held.count(w.first)){tries_.erase(w.first);askedAt_.erase(w.first);continue;}   // it stands (ours, or the game's own)
+        if(standing.count(w.first)){tries_.erase(w.first);askedAt_.erase(w.first);continue;}   // it stands (ours, or the game's own)
+        if(held.count(w.first)&&!askedAt_.count(w.first))continue;   // the game's own being taken down: not ours to make
         double d=0;
         if(porterKnown){double dx=w.second.at.position[0]-porter[0],dy=w.second.at.position[1]-porter[1];d=std::sqrt(dx*dx+dy*dy);
 #ifndef MUTANT_LIVEBUILD_FAR

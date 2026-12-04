@@ -763,8 +763,12 @@ namespace mod_runtime {
         auto step=livePlan.step(seen,anchor.pose.position,anchor.entity&&anchor.pose.available,now);
         for(auto& p:step.build){
             mod::puppet::Transform t;t.position=p.at.position;t.rotation=p.at.rotation;
-            uint32_t id=constructServed(p.type,t,p.id);++liveBuilt;
-            std::ostringstream o;o<<"LIVEBUILD built "<<p.id<<" type "<<int(p.type)<<" record "<<id<<" at "<<p.at.position[0]<<","<<p.at.position[1]<<","<<p.at.position[2]<<"\n";note(o.str().c_str());
+            const bool rope=mod::livebuild::isRope(p.type);
+            const std::array<float,4> line={p.rope.length,p.rope.direction[0],p.rope.direction[1],p.rope.direction[2]};
+            uint32_t id=constructServed(p.type,t,p.id,rope?&line:nullptr);++liveBuilt;
+            std::ostringstream o;o<<"LIVEBUILD built "<<p.id<<" type "<<int(p.type)<<" record "<<id<<" at "<<p.at.position[0]<<","<<p.at.position[1]<<","<<p.at.position[2];
+            if(rope)o<<" rope "<<line[0]<<" m along "<<line[1]<<","<<line[2]<<","<<line[3];
+            o<<"\n";note(o.str().c_str());
         }
         for(auto& r:step.remove){
             if(!unconstruct)break;

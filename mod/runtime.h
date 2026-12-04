@@ -1694,7 +1694,7 @@ struct Runtime final:ds::Transport {
     // `…/coop/built` is read on a thread of its own and, once a second on the game thread, what is missing near the
     // porter is asked of the game's construction queue with the server's online id; what was removed is taken down.
     std::unique_ptr<mod::livebuild::Reader> liveReader;mod::livebuild::Plan livePlan;
-    std::function<uint32_t(uint8_t,const mod::puppet::Transform&,const std::string&)> constructServed;bool liveTried=false;
+    std::function<uint32_t(uint8_t,const mod::puppet::Transform&,const std::string&,const std::array<float,4>*)> constructServed;bool liveTried=false;
     uint64_t liveStepAt=0,liveBuilt=0,liveRemoved=0;unsigned liveTwice=0;
     std::optional<mod::structure_social::Calls> structureSocial;bool structureSocialTried=false;
     mod::structure_social::Memo structureSocialMemo;std::set<std::string> structureSocialRefused;
