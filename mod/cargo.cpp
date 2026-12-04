@@ -73,6 +73,7 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
         std::memcpy(&r.source,block+0xf0,4);std::memcpy(&r.actorName,block+0xf4,4);std::memcpy(&r.carrierName,block+0x88,4);
         r.carrier=block[0x80];
         std::memcpy(&r.carrierId,block+0x84,4);
+        std::memcpy(&r.carrierSlot,block+0x90,8);
 #ifndef MUTANT_CARGO_MULE_FIELDS
         std::memcpy(&r.originActor,block+0xf8,4);std::memcpy(&r.originName,block+0xfc,4);
         r.type=block[0x104];

@@ -4,9 +4,10 @@ Design for group play through the OpenStrand server: cargo the game itself puts 
 lost cargo it generates, what MULEs carry, drop and store) becomes one object for the whole group, on top of the
 [case ledger](case-ledger.md). Engineering reference, for contributors. Status: In development (2026-12-05). Phase 3
 (generated lost cargo) is built and passed its live check (see [Built: generated lost cargo](#built-generated-lost-cargo)).
-Phases 1 and 2 (map-placed cargo, creation veto and local cache) and phase 4 (MULE rounds, stolen cases and the census)
-are built with game-free tests; their live checks remain open: map GUID equality, tag duplicate suppression, the
-creation hooks and the MULE associations are unknown. Game addresses are RVAs in `ds.exe` build 13300582.
+Phases 1 and 2 (map-placed cargo, creation veto and local cache), phase 4 (MULE rounds, stolen cases and the census)
+and phase 5 (MULE posts and lockers as holders) are built with game-free tests; their live checks remain open: map GUID
+equality, tag duplicate suppression, the creation hooks, the MULE associations and the post construction id are
+unknown. Game addresses are RVAs in `ds.exe` build 13300582.
 
 - [The problem](#the-problem)
 - [The rule](#the-rule)
@@ -15,6 +16,7 @@ creation hooks and the MULE associations are unknown. Game addresses are RVAs in
 - [Map-placed cargo](#map-placed-cargo)
 - [MULE cargo](#mule-cargo)
 - [Generated lost cargo](#generated-lost-cargo)
+- [MULE posts and lockers](#mule-posts-and-lockers)
 - [Persistence: load, streaming, area change](#persistence-load-streaming-area-change)
 - [The design](#the-design)
 - [Tests](#tests)
@@ -263,6 +265,36 @@ It differs from the design above in two ways, both because the game does not say
 
 Reference: [group-cargo.md](../reference/features/group-cargo.md#generated-lost-cargo-share_world_cargo). Key: `share_world_cargo`.
 
+## MULE posts and lockers
+
+A MULE post is a place, not a cargo origin. It is a `DSMulePostConstructionPoint` (a `DSConstructionPoint`) whose
+carrier type is 9 (`MulePost`), and the cargo records on it keep the family of whatever made them.
+
+| What a record on a post shows | Where | Meaning |
+|---|---|---|
+| Carrier type | `+0x80` | 9, `MulePost` |
+| Carrier id | `+0x84` | a per-game index into the construction manager's object array, not stable across copies |
+| Slot | `+0x90` | the carrier slot object |
+| Slot kind | `slot + 1` | 19 private, 20 public, 22 supply |
+
+**Known.** The construction id is read the way the game's own postbox path (`0x2c692c0`) reads it: the object at
+`*(image+0x7bf4960) + 0x80 + (carrierId & 0x1fff) * 0x710`, its id at `+0x30`. A record whose carrier id is
+`0x1fffff` is on no carrier and is skipped, and a slot kind other than 19, 20 or 22 is left unknown.
+
+**The ledger.** A case in a post is `where=shelf` (the place shared lockers already use), held by the account, and its
+`carrier` is `post-<construction id>-<slot kind>`. The local carrier id is never sent: two copies of the build give the
+same post different indices. When the construction cannot be read the storage text stays `locker`, as it does for a
+terminal shelf (the record alone does not establish a terminal facility's construction id).
+
+**Contents.** A post's contents are ordinary cargo records, so each keeps its family: a map item `w`, a generated
+item `g`, a MULE item `m`, an order unit `u`, or a porter's own case. A world item taken from a post is claimed like
+any take when it reaches the porter's back (`make`), and every other game's copy goes. When a MULE's authority
+delivers a stolen ledger case to a post it reports `put` to `shelf` with the post's carrier; other games show no copy,
+as for any shelf held by another account.
+
+**Lab.** `wcargo posts [near R]` lists the records on MULE posts: the local carrier id, the construction id and slot
+kind it maps to, the record index and the id family. No server id family and no case schema change.
+
 ## Persistence: load, streaming, area change
 
 | Event | What the game does | Known / hypothesis |
@@ -435,6 +467,20 @@ Use each process's own stamp for `puppet.cargo` and `pad.script`; all coordinate
    real record is on the ground the authority must report `put ground`, and both games must have one case there.
    Repeat with a MULE's delivery to a camp post (carrier 9): `put shelf`, no porter take. Repeat after an authority
    handoff. Do not simulate theft by rewriting only the record's carrier fields: that bypasses the game's carrier.
+
+### MULE post live procedure
+
+Two disposable copies at the Episode 3 MULE camp at `1370,216,150`, both on the same save, `case_ledger` and
+`share_world_cargo` on. Stand at least 60 m from the camp: nearer, the porter is attacked. Send each command with the
+process's own stamp.
+
+| Id | Hypothesis | Read and do | Proves / disproves |
+|---|---|---|---|
+| P0 | A post's contents are records on carrier type 9 in slots 19/20/22 | Both copies: `wcargo posts near 80 STAMP`, then `rec INDEX STAMP` for each row | carrier 9 rows exist and their construction ids, slots, categories, hashes and families compare; a fresh camp with no rows in either copy is empty (no pre-stock) |
+| P1 | The construction id is the same in both copies while the carrier index is not | Compare `construction=` and `cid=` for the same post in both copies; save, load, compare again | same construction id: a safe ledger holder; different: the carrier stays `locker` and the next candidate is the camp or post locator |
+| P2 | A stolen case delivered to a post keeps its record | Let a MULE steal a ledger case and deliver it to a post; follow `rec` each second and the case feed | the same handle and case id, location 2, carrier 9 and the post's construction id and slot: one record moved; a new handle: the origin id must carry the case |
+| P3 | A world item taken from a post is claimed once | Find a `w`, `g` or `m` row with `wcargo posts`; take it in one game; read the feed and both censuses | one `make` for the id, the other copy gone, and the post is not the item's identity |
+| P5 | A post or terminal fed by a ToPost generator holds a `g` item | `wcargo gen all`; match a node's handle to a record on a post; take it | a node to record link: the family is `g<UniqueId>.<seed>`; no node: the post holds only player or mission cargo |
 
 ## Phases
 

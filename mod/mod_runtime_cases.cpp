@@ -5,6 +5,7 @@
 #include "runtime.h"
 #include "pickuptarget.h"
 #include "worldgen.h"
+#include "worldpost.h"
 #include <chrono>
 
 namespace mod_runtime {
@@ -65,6 +66,10 @@ namespace mod_runtime {
         muleCargoTracker.annotate(records,mules,[this](const mod::enemies::Mule& m){
             const auto key=mod::worldmules::worldKey(m.uuid);const auto* owner=trapAuth.find(key);
             return !owner||owner->player==config.playerId;});
+        // A record in a MULE post is named by the post's construction and slot, not its local carrier id (worldpost.h).
+        // This is needed for stolen ledger cases whatever `share_world_cargo` says, so it runs before the gate.
+        {std::string why;mod::worldpost::annotate(*sampler,records,&why);
+         if(!why.empty())noteLimited("postread",60000,"WCARGO posts unavailable: "+why+" (a shelf case says `locker` for its carrier)\n");}
         if(!config.shareWorldCargo)return; // MULE identities above are also needed for stolen ledger cases.
         std::string why;auto origins=mod::worldgen::read(*sampler,&why);
         if(origins.empty()&&!why.empty()){if(!worldGenNoted){worldGenNoted=true;note(("WCARGO generators unavailable: "+why+" (generated lost cargo stays per game)\n").c_str());}return;}

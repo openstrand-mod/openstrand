@@ -116,3 +116,20 @@ A MULE that steals a ledger case carries it without a second copy in other games
 lands, on the ground or in a shelf. `"share_world_cargo":false` keeps native MULE loot per game; `case_ledger` controls
 stolen shared cases. Engineering details and the census are in
 [the world cargo design](../../design/world-cargo.md#mule-round-implementation).
+
+### MULE posts and lockers
+
+A MULE post or a camp locker is a holder, not a cargo origin. A record on one has carrier type 9 (`MulePost`), and the
+family of the item is whatever made it: a map item (`w`), a generated item (`g`), a MULE item (`m`), an order unit
+(`u`), or a porter's own case. A world item taken from a post is claimed like any other take; every other game's copy
+goes.
+
+A case that lands in a post is a `shelf` case. Its carrier is the post's construction id and slot kind
+(`post-<construction>-<slot>`: 19 private, 20 public, 22 supply), never the game's local carrier id, which is a
+per-game index. The construction id is read the way the game's own postbox path reads it. When it cannot be read the
+carrier stays `locker`, as for a terminal shelf. A MULE's authority reports a stolen case landing in a post as a
+`shelf` case of that post; other games show no copy, as for any shelf held by another account.
+
+The lab command `wcargo posts [near R]` lists the records on MULE posts with the construction id and slot kind, the
+record index and the id family. Code: `worldpost.*` (the reader), `caseledger.cpp` (`storageOf`), `worldlab.cpp`
+(the census). Design: [world-cargo.md](../../design/world-cargo.md#mule-posts-and-lockers).

@@ -2,6 +2,7 @@
 // counter, the W4 tag and the refusals. Nothing reads or writes a game.
 #include "worldlab.h"
 #include "recprobe.h"
+#include "worldpost.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -13,11 +14,11 @@ static unsigned failures=0;
 static bool has(const std::string& s,const std::string& t){return s.find(t)!=std::string::npos;}
 
 struct Memory {
-    static constexpr uint64_t Base=0x100000,Manager=Base+0x1000,Vtable=0xabcdef,Item=Base+0x300,
+    static constexpr uint64_t Base=0x100000,Manager=Base+0x1000,Vtable=0xabcdef,Item=Base+0x300,ConstManager=Base+0x100,
         GenManager=Base+0x10,Slots=Base+0x600000,Resources=Base+0x620000,Resource0=Base+0x621000,Nodes=Base+0x622000,MissionSystem=Base+0x630000;
-    // The game's globals sit at image+0x7c0xxxx: that 0x20000-byte window of the image is mapped at the end of the table.
-    std::vector<uint8_t> bytes=std::vector<uint8_t>(0x660000);
-    static uint64_t off(uint64_t a){const uint64_t o=a-Base;return o>=0x7c00000&&o<0x7c20000?o-0x7c00000+0x640000:o;}
+    // The game's globals sit at image+0x7bf/0x7c0xxxx: that 0x30000-byte window of the image is mapped at the end of the table.
+    std::vector<uint8_t> bytes=std::vector<uint8_t>(0x680000);
+    static uint64_t off(uint64_t a){const uint64_t o=a-Base;return o>=0x7bf0000&&o<0x7c20000?o-0x7bf0000+0x640000:o;}
     std::vector<std::pair<uint64_t,size_t>> denied;
     discovery::Sampler s{[this](uint64_t a,void* out,size_t n){
         if(a<Base)return false;
@@ -28,6 +29,7 @@ struct Memory {
     template<class T> void put(uint64_t a,T v){std::memcpy(bytes.data()+off(a),&v,sizeof v);}
     template<class T> T get(uint64_t a){T v;std::memcpy(&v,bytes.data()+off(a),sizeof v);return v;}
     static uint64_t rec(unsigned i){return Manager+0x20+0x240ull*i;}
+    static uint64_t object(uint32_t index){return ConstManager+mod::worldpost::ArrayBase+uint64_t(index)*mod::worldpost::Stride;}
     // A crate lying in the world (kind 7, loc 1), with a GUID when given.
     void crate(unsigned i,uint32_t hash,double x,double y,double z,const char* guid=nullptr){
         auto a=rec(i);put(a+0x28,Item);put(a+0x18,uint64_t(0x1000+i));put(a+0x20,uint8_t(7));put(a+0x21,uint8_t(1));put(a+0xc8,hash);
@@ -52,6 +54,8 @@ static void parsing(){
     c=parse("wcargo census guid at 25.5 1054.5 412.75 143.6 t1",t);CHECK(c&&c->radius==25.5&&c->centre&&(*c->centre)[2]==143.6);
     c=parse(std::string("wcargo census find ")+G1+" t1",t);CHECK(c&&c->mode==Command::Mode::Find&&c->guid[0]==0x01&&c->guid[15]==0xef);
     CHECK(parse("wcargo gen t1",t)&&!parse("wcargo gen t1",t)->all&&parse("wcargo gen all t1",t)->all);
+    c=parse("wcargo posts t1",t);CHECK(c&&c->verb==Command::Verb::Posts&&!c->radius);
+    c=parse("wcargo posts near 80 t1",t);CHECK(c&&c->verb==Command::Verb::Posts&&c->radius==80.0);
     CHECK(parse("wcargo counter t1",t)&&parse("wcargo counter t1",t)->verb==Command::Verb::Counter);
     c=parse(std::string("wcargo tag 7 ")+G1+" t1",t);CHECK(c&&c->verb==Command::Verb::Tag&&c->index==7);
     c=parse("wcargo untag 7 t1",t);CHECK(c&&c->verb==Command::Verb::Untag&&c->index==7);
@@ -59,7 +63,8 @@ static void parsing(){
         "wcargo census guid near -1 t1","wcargo census guid near nan t1","wcargo census guid at 5 1 2 t1","wcargo census guid near 5 extra t1",
         "wcargo census find 0123 t1","wcargo census find zz23456789abcdef0123456789abcdef t1","wcargo gen none t1","wcargo gen all extra t1",
         "wcargo counter 1 t1","wcargo tag 7 t1","wcargo tag 7832 0123456789abcdef0123456789abcdef t1","wcargo tag -1 0123456789abcdef0123456789abcdef t1",
-        "wcargo tag 7 00000000000000000000000000000000 t1","wcargo untag t1","wcargo untag 7832 t1","wcargo untag 7 8 t1","rec 12 t1","wcargo foo t1"})
+        "wcargo tag 7 00000000000000000000000000000000 t1","wcargo untag t1","wcargo untag 7832 t1","wcargo untag 7 8 t1","rec 12 t1","wcargo foo t1",
+        "wcargo posts near t1","wcargo posts near -1 t1","wcargo posts near 5 extra t1","wcargo posts all t1"})
         CHECK(!parse(bad,t));
     CHECK(!parse("wcargo counter x","")&&!parse("wcargo counter t1",""));
     CHECK(refusal(true,true)[0]&&has(refusal(true,true),"release")&&has(refusal(false,false),"puppet_probe")&&!*refusal(true,false));
@@ -215,8 +220,33 @@ static void muleCensus(){
     mules(mem.s,Memory::Manager,Memory::Vtable,*cmd,std::array<double,3>{0,0,0},{mule},mem.log());
     std::string text;for(auto& l:mem.lines)text+=l;CHECK(has(text,"uuid=12000000000000000000000000000000")&&has(text,"id=0x2a")&&has(text,"cat=4")&&has(text,"fc=0xabc")&&has(text,"cat=16"));
 }
+static void postsCensus(){
+    Memory m;
+    const uint64_t slotPtr=Memory::Base+0x8000;
+    m.put(Memory::Base+mod::worldpost::ConstructionManagerRva,Memory::ConstManager);
+    m.put(Memory::object(0x105)+0x30,uint32_t(4242));
+    m.put(slotPtr+1,uint8_t(mod::worldpost::SlotPublic));
+    // A map item (GUID) on a MULE post, and an order item on another post; an ordinary world record is not listed.
+    m.crate(3,0x11,10,0,0,G1);
+    m.put(Memory::rec(3)+0x21,uint8_t(2));m.put(Memory::rec(3)+0x80,uint8_t(9));m.put(Memory::rec(3)+0x84,uint32_t(0x105));m.put(Memory::rec(3)+0x90,slotPtr);
+    m.crate(4,0x22,100,0,0);
+    m.put(Memory::rec(4)+0x21,uint8_t(2));m.put(Memory::rec(4)+0x80,uint8_t(9));m.put(Memory::rec(4)+0x84,uint32_t(0x106));m.put(Memory::rec(4)+0xb0,uint64_t(9));
+    m.crate(5,0x33,50,0,0);
+    posts(m.s,Memory::Manager,Memory::Vtable,*parse("wcargo posts near 30 t",std::string("t")),std::array<double,3>{0,0,0},m.log());
+    CHECK(m.lines.size()==2);
+    CHECK(has(m.lines[0],"row=post i=3 construction=4242 slot=20")&&has(m.lines[0],"family=w")&&has(m.lines[0],"cid=0x105")&&has(m.lines[0],"d=10.0"));
+    CHECK(has(m.lines[1],"row=end posts=2 shown=1 named=1"));
+    m.lines.clear();posts(m.s,Memory::Manager,Memory::Vtable,*parse("wcargo posts t",std::string("t")),std::nullopt,m.log());
+    CHECK(m.lines.size()==3&&has(m.lines[0],"family=w")&&has(m.lines[1],"family=u")&&has(m.lines[1],"construction=?"));
+    CHECK(has(m.lines[2],"posts=2 shown=2 named=1"));
+    // With a radius and no porter: refused; a bad manager: unavailable.
+    m.lines.clear();posts(m.s,Memory::Manager,Memory::Vtable,*parse("wcargo posts near 30 t",std::string("t")),std::nullopt,m.log());
+    CHECK(m.lines.size()==1&&has(m.lines[0],"porter unknown"));
+    m.lines.clear();posts(m.s,0,Memory::Vtable,*parse("wcargo posts t",std::string("t")),std::nullopt,m.log());
+    CHECK(m.lines.size()==1&&has(m.lines[0],"unavailable"));
+}
 int main(){
-    muleCensus();parsing();recDump();census();censusRefusals();generatorsAndCounter();tagging();
+    muleCensus();postsCensus();parsing();recDump();census();censusRefusals();generatorsAndCounter();tagging();
     if(failures){std::fprintf(stderr,"%u worldlab oracle failures\n",failures);return 1;}
     std::puts("worldlab tests passed");return 0;
 }

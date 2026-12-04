@@ -44,7 +44,7 @@ names += ['btprobe.h', 'btprobe.cpp']
 names += ['promptlab.h', 'promptlab.cpp']
 names += ['hudrow.h', 'hudrow.cpp', 'handprompt.h', 'handprompt.cpp', 'handover.h', 'handover.cpp']
 names += ['handin_gate.h', 'handin_gate.cpp', 'handin_native.cpp', 'mod_runtime_handin.cpp']
-names += ['mulecargo.h', 'mulecargo.cpp', 'caseledger.h', 'caseledger.cpp', 'worldgen.h', 'worldgen.cpp', 'worldlab.h', 'worldlab.cpp', 'mod_runtime_cases.cpp', 'mod_runtime_worldlab.cpp']
+names += ['mulecargo.h', 'mulecargo.cpp', 'caseledger.h', 'caseledger.cpp', 'worldgen.h', 'worldgen.cpp', 'worldpost.h', 'worldpost.cpp', 'worldlab.h', 'worldlab.cpp', 'mod_runtime_cases.cpp', 'mod_runtime_worldlab.cpp']
 for name in names:
     b = (root/name).read_bytes()
     h.update(name.encode()+b'\0'+len(b).to_bytes(8, 'little')+b)

@@ -46,6 +46,8 @@ SRC += worldlab.cpp mod_runtime_worldlab.cpp
 HEADERS += worldlab.h
 SRC += worldgen.cpp
 HEADERS += worldgen.h
+SRC += worldpost.cpp
+HEADERS += worldpost.h
 SRC += worldcargo.cpp
 HEADERS += worldcargo.h
 SRC += mulecargo.cpp
@@ -577,20 +579,21 @@ lostcargo-test: build/lostcargo-test
 build/parked-test: parked_test.cpp parked.cpp parked.h ../world/json.h | build
 	$(CXX) $(FLAGS) -pthread parked_test.cpp parked.cpp -o $@
 # The case ledger's mod core (caseledger.h; docs/design/case-ledger.md, phase 2).
-CASELEDGER_SRC = caseledger_test.cpp caseledger.cpp
+CASELEDGER_SRC = caseledger_test.cpp caseledger.cpp worldpost.cpp discovery.cpp
 CASELEDGER_MUTANTS = CASELEDGER_DELIVERED_OWN CASELEDGER_WALK_RULE CASELEDGER_LOSER_KEEPS CASELEDGER_ECHO CASELEDGER_HELLO_IGNORED CASELEDGER_NO_RESERVE CASELEDGER_RESERVE_NEAR CASELEDGER_VANISH_LOST CASELEDGER_AMOUNT_DROPPED CASELEDGER_VETO_ANYWHERE CASELEDGER_STAGED_TAKEN CASELEDGER_LIFE_HOLDER CASELEDGER_GROUND_LIFE_UP CASELEDGER_UNIT_BY_HASH CASELEDGER_UNIT_DELIVERED_KEPT CASELEDGER_ARRIVED_REPORTED CASELEDGER_TRUCK_PORTER CASELEDGER_LOCKER_UNREPORTED CASELEDGER_COMPLETED_UNDELIVERED CASELEDGER_WORLD_LOAD_MISSED CASELEDGER_REF_PER_PROCESS CASELEDGER_WORLD_OFF CASELEDGER_WORLD_LOSER_KEEPS CASELEDGER_WORLD_REGEN_KEPT CASELEDGER_WORLD_UNTOUCHED_SENT CASELEDGER_WORLD_ROUND_IGNORED CASELEDGER_WORLD_STAGED_CLAIMED CASELEDGER_LIFE_WRITES_UNBOUNDED CASELEDGER_LIFE_ZERO_REPORTED
 CASELEDGER_MUTANTS += CASELEDGER_MAP_RETIRED CASELEDGER_MAP_TAG
 CASELEDGER_MUTANTS += CASELEDGER_MULE_PORTER CASELEDGER_MULE_RESTOCK_KEPT CASELEDGER_MULE_STOLEN_IGNORED CASELEDGER_MULE_SHELF_IGNORED
-build/caseledger-test: $(CASELEDGER_SRC) caseledger.h cargo.h worldcargo.h ../world/json.h ../world/cases.h | build
+CASELEDGER_MUTANTS += CASELEDGER_POST_LOCKER
+build/caseledger-test: $(CASELEDGER_SRC) caseledger.h cargo.h worldcargo.h worldpost.h ../world/json.h ../world/cases.h | build
 	$(CXX) $(FLAGS) $(CASELEDGER_SRC) -o $@
 caseledger-test: build/caseledger-test
 	./build/caseledger-test
 	python3 -B mutants.py --sources "$(CASELEDGER_SRC)" --prefix build/mutant-caseledger- $(CASELEDGER_MUTANTS) && echo KILLED $(words $(CASELEDGER_MUTANTS)) case ledger mutants
 .PHONY: caseledger-test
 # The case ledger's courier (casecourier.h): readNow, the poke's read at once.
-CASECOURIER_SRC = casecourier_test.cpp casecourier.cpp caseledger.cpp
+CASECOURIER_SRC = casecourier_test.cpp casecourier.cpp caseledger.cpp worldpost.cpp discovery.cpp
 CASECOURIER_MUTANTS = CASECOURIER_READNOW_NOOP CASECOURIER_READNOW_BLOCKS CASECOURIER_OFF_IGNORED
-build/casecourier-test: $(CASECOURIER_SRC) casecourier.h caseledger.h cargo.h ../world/json.h | build
+build/casecourier-test: $(CASECOURIER_SRC) casecourier.h caseledger.h cargo.h worldpost.h ../world/json.h | build
 	$(CXX) $(FLAGS) -pthread $(CASECOURIER_SRC) -o $@
 casecourier-test: build/casecourier-test
 	./build/casecourier-test
@@ -604,9 +607,9 @@ recprobe-test: build/recprobe-test
 	python3 -B mutants.py --sources "recprobe_test.cpp recprobe.cpp" --prefix build/mutant-recprobe- RECPROBE_BOUNDS && echo KILLED 1 recprobe mutant
 .PHONY: recprobe-test
 # The shared world cargo lab readers (worldlab.h; lab only): the census and its filters, the generator census, the counter, the W4 tag.
-WORLDLAB_SRC = worldlab_test.cpp worldlab.cpp recprobe.cpp discovery.cpp cargo.cpp mulecargo.cpp enemies.cpp ../core/core.cpp
-WORLDLAB_MUTANTS = WORLDLAB_RELEASE WORLDLAB_RADIUS WORLDLAB_STAMP WORLDLAB_ALLZERO WORLDLAB_OVERWRITE WORLDLAB_UNTAGANY WORLDLAB_DUPS
-build/worldlab-test: $(WORLDLAB_SRC) worldlab.h recprobe.h discovery.h | build
+WORLDLAB_SRC = worldlab_test.cpp worldlab.cpp recprobe.cpp discovery.cpp cargo.cpp mulecargo.cpp enemies.cpp worldgen.cpp worldpost.cpp ../core/core.cpp
+WORLDLAB_MUTANTS = WORLDLAB_RELEASE WORLDLAB_RADIUS WORLDLAB_STAMP WORLDLAB_ALLZERO WORLDLAB_OVERWRITE WORLDLAB_UNTAGANY WORLDLAB_DUPS WORLDLAB_POST_RADIUS
+build/worldlab-test: $(WORLDLAB_SRC) worldlab.h recprobe.h discovery.h worldgen.h worldpost.h | build
 	$(CXX) $(FLAGS) $(WORLDLAB_SRC) -o $@
 worldlab-test: build/worldlab-test
 	./build/worldlab-test
@@ -623,6 +626,17 @@ worldgen-test: build/worldgen-test
 	python3 -B mutants.py --sources "$(WORLDGEN_SRC)" --prefix build/mutant-worldgen- $(WORLDGEN_MUTANTS) && echo KILLED $(words $(WORLDGEN_MUTANTS)) worldgen mutants
 .PHONY: worldgen-test
 test: worldgen-test
+# The MULE post reader (worldpost.h): the construction id from the local carrier id, the slot kind, the sentinel, the
+# ledger carrier text that never uses the local id.
+WORLDPOST_SRC = worldpost_test.cpp worldpost.cpp cargo.cpp discovery.cpp
+WORLDPOST_MUTANTS = WORLDPOST_LOCAL_ID WORLDPOST_NO_SLOT WORLDPOST_SENTINEL WORLDPOST_ID_OFFSET WORLDPOST_SLOT_ANY
+build/worldpost-test: $(WORLDPOST_SRC) worldpost.h cargo.h discovery.h | build
+	$(CXX) $(FLAGS) $(WORLDPOST_SRC) -o $@
+worldpost-test: build/worldpost-test
+	./build/worldpost-test
+	python3 -B mutants.py --sources "$(WORLDPOST_SRC)" --prefix build/mutant-worldpost- $(WORLDPOST_MUTANTS) && echo KILLED $(words $(WORLDPOST_MUTANTS)) world post mutants
+.PHONY: worldpost-test
+test: worldpost-test
 WORLDCARGO_SRC = worldcargo_test.cpp worldcargo.cpp discovery.cpp
 WORLDCARGO_MUTANTS = WORLDCARGO_VETO_OFF WORLDCARGO_CACHE_SCOPE WORLDCARGO_BYTES WORLDCARGO_GENERATOR_KEY WORLDCARGO_TAG
 build/worldcargo-test: $(WORLDCARGO_SRC) worldcargo.h discovery.h | build
@@ -632,9 +646,9 @@ worldcargo-test: build/worldcargo-test
 	python3 -B mutants.py --sources "$(WORLDCARGO_SRC)" --prefix build/mutant-worldcargo- $(WORLDCARGO_MUTANTS)
 test: worldcargo-test
 .PHONY: worldcargo-test
-WORLDCARGO_FLOW_SRC = worldcargo_flow_test.cpp caseledger.cpp worldcargo.cpp discovery.cpp
+WORLDCARGO_FLOW_SRC = worldcargo_flow_test.cpp caseledger.cpp worldcargo.cpp worldpost.cpp discovery.cpp
 TEST_INPUTS += build/fake-cases-map-no-tag.so
-build/worldcargo-flow-test: $(WORLDCARGO_FLOW_SRC) caseledger.h worldcargo.h ../world/cases.h | build
+build/worldcargo-flow-test: $(WORLDCARGO_FLOW_SRC) caseledger.h worldcargo.h worldpost.h ../world/cases.h | build
 	$(CXX) $(FLAGS) $(WORLDCARGO_FLOW_SRC) -o $@
 worldcargo-flow-test: build/worldcargo-flow-test
 	./build/worldcargo-flow-test

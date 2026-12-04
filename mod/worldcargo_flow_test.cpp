@@ -1,5 +1,6 @@
 // Two fake games through the real ledger store, without sockets. test_cases_group.py covers the DLL/HTTP path.
 #include "caseledger.h"
+#include "worldpost.h"
 #include "../world/cases.h"
 #include <algorithm>
 #include <cstdio>
@@ -26,8 +27,16 @@ struct Game {
             if(a.kind==Action::Tag)for(auto& r:records)if(r.index==a.index)CHECK(wc::guid(a.id,r.origin));
         }
     }
-    void take(uint32_t hash){for(auto& r:records)if(r.hash==hash){r.state=2u<<8;r.carrier=mod::cargo::CarrierPlayer;r.position={100,100,20};return;}}
+    void take(uint32_t hash){for(auto& r:records)if(r.hash==hash){r.state=2u<<8;r.carrier=mod::cargo::CarrierPlayer;r.postConstruction=0;r.postSlot=0;r.position={100,100,20};return;}}
     void put(uint32_t hash){for(auto& r:records)if(r.hash==hash){r.state=1u<<8;r.carrier=0;r.position={1,0,0};return;}}
+    // A world item sitting in a MULE post: the carrier is the post, not a porter.
+    bool onPost(const wc::Guid& guid,uint32_t hash,uint32_t construction,uint8_t slot){
+        if(wc::veto(true,claims,guid))return false;
+        for(auto& r:records)if(r.origin==guid)return false;
+        mod::cargo::Record r;r.slot=++serial;r.index=uint32_t(serial);r.origin=guid;r.hash=hash;r.state=2u<<8;
+        r.carrier=mod::worldpost::CarrierMulePost;r.carrierId=0x123;r.postConstruction=construction;r.postSlot=slot;r.position={1,0,0};r.life[0]=10;r.life[1]=20;records.push_back(r);return true;
+    }
+    void takePost(uint32_t hash){for(auto& r:records)if(r.hash==hash){r.state=2u<<8;r.carrier=mod::cargo::CarrierPlayer;r.carrierId=0;r.postConstruction=0;r.postSlot=0;r.position={100,100,20};return;}}
     bool has(uint32_t hash)const{for(auto& r:records)if(r.hash==hash)return true;return false;}
 };
 int main(){
@@ -45,6 +54,13 @@ int main(){
     b.records.erase(std::remove_if(b.records.begin(),b.records.end(),[](const auto& r){return r.hash==123;}),b.records.end());run(4);
     CHECK(server.find(id)&&server.find(id)->where=="delivered"&&server.retiredSize()==1);
     server.maintain(1000,0,{});world::cases::Store back;back.load(server.save());CHECK(back.retiredSize()==1);CHECK(!a.stream(g,123)&&!b.stream(g,123));CHECK(a.has(456)&&b.has(456));
+    // A map item sitting in a MULE post is untouched (both games keep it); taking it from the post claims it like any
+    // world item, and the other game's copy goes. The post itself is a holder, not the item's identity.
+    wc::Guid post{};CHECK(wc::guid("wabcdefabcdefabcdefabcdefabcdefab",post));
+    CHECK(a.onPost(post,789,4242,mod::worldpost::SlotPublic)&&b.onPost(post,789,4242,mod::worldpost::SlotPublic));
+    run(4);CHECK(server.find(wc::id(post))==nullptr&&a.has(789)&&b.has(789));
+    a.takePost(789);run(4);
+    CHECK(server.find(wc::id(post))&&server.find(wc::id(post))->holder=="ann"&&!b.has(789));
     if(failures)return 1;
     std::puts("world cargo two-game flow passed");return 0;
 }
