@@ -6,7 +6,7 @@ cargo](../server-api.md#wasted-cargo). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
-Configuration: the game's own calls; `lost_cargo_notices` (off by default).
+Configuration: the game's own calls; `lost_cargo_notices` (off by default in the mod; the launcher turns it on in group play).
 
 The game shares lost cargo by itself while it is signed in to the players' own server (`online_server`): what its porter
 loses (left lying, swept away, dropped when he died) is sent as missions, other players' lost cargo is asked for per
@@ -31,7 +31,6 @@ With `lost_cargo_notices` the owner is told in the game's info log when another 
 ..." for several). The mod reads `GET [/PREFIX]/coop/lost` with the notice token (`strand_token`) every 10 s on a thread
 of its own; what was delivered before the game started is not told, each delivery once; a refused token stops the
 reads. The lines go through the notices' queue as the strand notices' do. Requires `online_server` (with its path) and
-`strand_token`. Log lines `LOST notices on`, `LOST first answer: ...`, `LOST told N line(s)`. Not in the launcher's
-group play yet (not run in a game). `lostcargo.h`; tests `lostcargo_test.cpp` (mutants `LOSTCARGO_PARSE`,
+`strand_token`. Log lines `LOST notices on`, `LOST first answer: ...`, `LOST told N line(s)`. Written by the launcher in group play (not run in a game yet). `lostcargo.h`; tests `lostcargo_test.cpp` (mutants `LOSTCARGO_PARSE`,
 `LOSTCARGO_TWICE`, `LOSTCARGO_FIRST`) and `test_lostcargo.py` in the fake world through `openstrand-server` (mutant build
 `fake-lost-first.so`); config mutant `CONFIG_LOST_CARGO`.

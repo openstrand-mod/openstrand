@@ -3,7 +3,7 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## Unreleased
+## v0.3.5 (2026-12-04, alpha)
 
 ### Added
 
@@ -52,10 +52,6 @@ verification status is in [STATUS.md](STATUS.md).
   and signs are on by default, and signals, shouts, blood rescue and lost-cargo notices have a box each under **New — please
   test** on Group settings, off by default. An old `new_group_features=1` carries over once. **H** carries a player who is down
   or caught, and hands over cargo otherwise.
-- **Launcher: Split story cargo** is described for the case ledger: friends with the same story order share its cases through
-  the server, each case is in one porter's hands at a time, and whoever takes it has it.
-- **Launcher: the play style Try everything is Everything new (for testers)**: it turns on the story co-op options that still
-  need testing and leaves the modes in development and the unfinished options off.
 - **Send diagnostics:** the zip goes to Downloads or the co-op data folder when the Desktop takes no file; a failure
   shows the real reason and the text report to send instead; the launcher's log records it. The zip adds the game's
   graphics settings, the launcher's version and whether it ran as administrator.
