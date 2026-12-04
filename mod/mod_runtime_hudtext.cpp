@@ -112,7 +112,6 @@ void Runtime::tickStoryPanel(uint64_t now){
         return;}
     // The pause menu draws over what was added to the draw list before it opened, and covers the top-left: the panel is added again, lower.
     if(f.paused!=storyFacts.paused)storyBoard->replace(f.paused?BoardPausedY:BoardY);
-    else if(f.held&&!storyFacts.held&&!storyLookFound.load())storyBoard->replace(f.paused?BoardPausedY:BoardY);   // the tracker's look was not there yet: try again
     if(f.held!=storyFacts.held||f.paused!=storyFacts.paused)
         note(("STORYPANEL facts held="+std::to_string(f.held)+" paused="+std::to_string(f.paused)+" in_world="+std::to_string(f.inWorld)+" cutscene="+std::to_string(f.cutscene)
               +" loading="+std::to_string(f.loading)+" taps="+std::to_string(storyTaps.load())+"\n").c_str());
