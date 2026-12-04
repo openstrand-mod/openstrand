@@ -58,10 +58,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert headers['Cache-Control'] == 'no-store' and headers['X-Content-Type-Options'] == 'nosniff'
         assert 'frame-ancestors' in headers['Content-Security-Policy'] and headers['Referrer-Policy'] == 'no-referrer'
         assert './dashboard.js' in html and 'https://' not in html
+        assert 'Group story' in html
         assert request('/dashboard')[0] == 404
         status, headers, script = request('/group/dashboard.js')
         assert status == 200 and headers['Content-Type'].startswith('text/javascript')
         assert 'innerHTML' not in script and 'localStorage' not in script
+        assert 'coop/story-state' in script
         assert './dashboard-editor.js' in html
         status, headers, editor = request('/group/dashboard-editor.js')
         assert status == 200 and headers['Content-Type'].startswith('text/javascript')
@@ -72,6 +74,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert status == 200
         d = json.loads(body)
         assert d['players'] == [] and d['health']['connections'] >= 1
+        # The group story section's own call: the browser token reads it, an anonymous request does not.
+        status, _, body = request('/group/coop/story-state', token)
+        assert status == 200
+        story = json.loads(body)
+        assert story['format'] == 1 and story['source'] == 'server' and story['orders'] == []
+        assert request('/group/coop/story-state')[0] == 403
         # Wait for the relay thread's health snapshot.
         time.sleep(.3)
         d = json.loads(request('/group/coop/dashboard', token)[2])
@@ -97,6 +105,7 @@ with tempfile.TemporaryDirectory() as tmp:
         c.close()
         call('POST', 'owner/policy', '{"set":["dashboard=off"]}')
         assert request('/group/coop/dashboard', token)[0] == 403
+        assert request('/group/coop/story-state', token)[0] == 403
         c = http.client.HTTPConnection('127.0.0.1', p, timeout=5)
         c.request('POST', '/group/coop/job-publish', json.dumps({'job': dict(job, name='Again')}), {'X-Coop-Token': token, 'Content-Type': 'application/json'})
         assert c.getresponse().status == 403   # the dashboard rule off ends the token's use for jobs too

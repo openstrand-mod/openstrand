@@ -90,6 +90,9 @@ only (restarting the server requires minting a new one) and are revoked immediat
   handed to them. Capped at 2000 structures with a truncation notice.
 - **Recent events and chat:** up to 200 unexpired world events newest first (MULE downs, camps, gazers, rain, levels,
   orders, replays; filtered by `enemies` and `cargo`), plus up to 200 chat lines when `chat=on`.
+- **Group story:** every shared story order with its destination, cases and holders, participants and readiness, the
+  finish rule, open early-finish questions with their countdown and votes, and blockers; polled from
+  `GET .../coop/story-state` with the same browser token.
 - **Health:** TCP connection count and a relay snapshot published every 250 ms (online players, linked players,
   received datagrams, frames, frame bytes and rate drops).
 

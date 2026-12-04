@@ -34,6 +34,10 @@ int main(){
     CHECK(s.raw("GET","/secret/dashboard").contentType=="text/html; charset=utf-8");
     auto js=s.raw("GET","/secret/dashboard.js");CHECK(js.status==200&&js.contentType=="text/javascript; charset=utf-8");
     CHECK(js.body.find("textContent")!=std::string::npos&&js.body.find("innerHTML")==std::string::npos);
+    // The group story section: the same page, its own poll of the story state, and the order title as the game writes it.
+    CHECK(s.raw("GET","/secret/dashboard").body.find("<h2>Group story</h2>")!=std::string::npos);
+    CHECK(js.body.find("coop/story-state")!=std::string::npos&&js.body.find("No shared story order.")!=std::string::npos);
+    CHECK(js.body.find("[Order No. ")!=std::string::npos);   // MUTANT_DASH_STORY_TITLE: the title is only the kind
     // The job editor's script: served like the page's, text only, no storage, no external fetch; the page loads it after the dashboard's.
     auto editor=s.raw("GET","/secret/dashboard-editor.js");CHECK(editor.status==200&&editor.contentType=="text/javascript; charset=utf-8");
     CHECK(editor.body.find("JobEditorCore")!=std::string::npos&&editor.body.find("innerHTML")==std::string::npos&&editor.body.find("localStorage")==std::string::npos);
