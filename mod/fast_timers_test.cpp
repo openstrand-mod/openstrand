@@ -192,14 +192,12 @@ int main(){
     checkFaster(f.btSettleMs,n.btSettleMs);
     checkFaster(f.enemySettleMs,n.enemySettleMs);
     checkFaster(f.roadSettleMs,n.roadSettleMs);
-    checkFaster(f.rewardSettleMs,n.rewardSettleMs);
     checkFaster(f.gearSettleMs,n.gearSettleMs);
     checkFaster(f.wornReadMs,n.wornReadMs);
     checkFaster(f.outfitReadMs,n.outfitReadMs);
     checkFaster(f.progressWaitMs,n.progressWaitMs);
     checkFaster(f.cargoFullScanMs,n.cargoFullScanMs);
     checkFaster(f.orderReadMs,n.orderReadMs);
-    checkFaster(f.rewardReadMs,n.rewardReadMs);
     checkFaster(f.roadReadMs,n.roadReadMs);
     checkFaster(f.voidReadMs,n.voidReadMs);
     checkFaster(f.relayStatusLogMs,n.relayStatusLogMs);

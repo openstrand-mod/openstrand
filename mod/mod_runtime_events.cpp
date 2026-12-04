@@ -1070,15 +1070,12 @@ namespace mod_runtime {
             }
             mod::orders::Change c{e.ref,uint8_t(e.item)};if(c.what<1||c.what>3)continue;
             if(!orderSync.wanted(orders,c)){std::ostringstream o;o<<"ORDER partner's "<<names[c.what]<<" of "<<std::hex<<c.id<<std::dec<<" does not apply here";
-                for(auto& x:orders)if(x.id==c.id)o<<" (detail "<<int(x.detail)<<", state "<<x.state<<", result "<<int(x.result)<<")";   // a story order that does not fit: the two stories differ
+                for(auto& x:orders)if(x.id==c.id)o<<" (detail "<<int(x.detail)<<", state "<<x.state<<", result "<<int(x.result)<<")";
                 o<<"\n";note(o.str().c_str());continue;}
             bool ok=orderRequest(c.id,c.what);if(ok){orderSync.applied(c);++orderApplied;}
-            if(ok&&config.shareOrderLoad){if(c.what==mod::orders::Start)orderLoads.started(c.id,true,now);else orderLoads.ended(c.id);}
             std::ostringstream o;o<<"ORDER partner: "<<names[c.what]<<" of "<<std::hex<<c.id<<std::dec<<(ok?" requested":" refused by the game")<<"\n";note(o.str().c_str());
         }
         if(!orderIn.empty()){orderIn.clear();return;}   // the game runs the requests on its next update: look again then
-        std::vector<uint64_t> under;for(auto& o:orders)if(mod::orders::shareable(o)&&o.state==mod::orders::Progress)under.push_back(o.id);
-        if(config.shareOrderLoad){cargoSync.shareMissions(under);orderLoads.underWay(under,now);}   // their cases are shared cargo that stays order cargo (tickCargo)
         if(config.shareOrderUnits){
             std::vector<uint64_t> underSent;for(auto& o:orders)if(mod::orders::sends(orderSync.scope,o)&&o.state==mod::orders::Progress)underSent.push_back(o.id);
             for(auto& u:unitSync.observe(units,underSent)){
@@ -1094,65 +1091,8 @@ namespace mod_runtime {
         }
         for(auto& c:orderSync.observe(orders)){
             ds::CargoEvent e;e.type=mod::orders::WireType;e.item=c.what;e.ref=c.id;core->queueCargo(e);++orderSent;
-            if(config.shareOrderLoad&&c.what!=mod::orders::Start)orderLoads.ended(c.id);
             std::ostringstream o;o<<"ORDER "<<names[c.what]<<" of "<<std::hex<<c.id<<std::dec<<" here -> partner\n";note(o.str().c_str());
         }
-    }
-    std::string Runtime::rewardLine(const mod::rewards::Facility& f){
-        std::ostringstream o;o<<"facility "<<std::hex<<f.hash<<std::dec<<" points "<<f.points<<" level "<<f.level<<" (floor "<<f.floor<<", cap "<<f.cap<<")";return o.str();
-    }
-    std::string Runtime::rewardCap(const mod::rewards::Facility& f,int32_t points){
-        std::ostringstream o;o<<"level cap ";if(f.highest==mod::rewards::Unknown)o<<"unknown";else o<<f.highest;
-        o<<", points alone give level "<<mod::rewards::levelOf(f,points,mod::rewards::MaxLevel);return o.str();
-    }
-    std::string Runtime::rewardCapNow(const mod::rewards::Facility& f,int32_t points) const {
-        std::vector<mod::rewards::Facility> one{f};mod::rewards::readHighest(*sampler,sampler->base,one);return rewardCap(one[0],points);
-    }
-    void Runtime::tickRewards(uint64_t now) {
-        if(!core||!sampler||!config.shareRewards){rewardIn.clear();return;}
-        if(!rewardTried){
-            rewardTried=true;try{rewardApi=mod::rewards::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("REWARD add unavailable: ")+e.what()+"\n").c_str());}
-            note((std::string("REWARD sharing on: add ")+(rewardApi.add?"armed":"off (read and log only)")+"\n").c_str());
-        }
-        // Another world (a save loaded): every total jumps; learn them again once it has settled.
-        auto anchor=anchorNow();
-        if(anchor.entity!=rewardPorter){rewardPorter=anchor.entity;rewardSync.forget();rewardPending.clear();rewardSettled=now+mod::activeTimers().rewardSettleMs;}
-        bool linked=core->connected()&&partnerMode();
-        if(linked!=rewardLinked){rewardSync.unlinked();rewardPending.clear();}
-        rewardLinked=linked;
-        for(auto& e:rewardIn){
-            auto n=mod::rewards::decode(e);
-            if(!n){note("REWARD refused: malformed news\n");continue;}
-            if(!linked)continue;
-            auto& p=rewardPending[n->hash];if(n->points>p.points)p=*n;     // the highest total heard counts
-        }
-        rewardIn.clear();
-        if(!rewardPorter||now<rewardSettled||now-rewardReadAt<mod::activeTimers().rewardReadMs)return;
-        rewardReadAt=now;
-        auto facilities=mod::rewards::readFacilities(*sampler,sampler->base);if(facilities.empty())return;
-        // First what rose here (so a delivery here is never mistaken for a top-up), then the partner's totals.
-        for(auto& n:rewardSync.observe(facilities)){
-            if(!linked)continue;
-            core->queueCargo(mod::rewards::encode(n));++rewardSent;
-            std::ostringstream o;o<<"REWARD facility "<<std::hex<<n.hash<<std::dec<<" rose here to "<<n.points<<" points (level "<<n.level<<") -> partner\n";note(o.str().c_str());
-        }
-        if(rewardPending.empty()||inEvent||!cache.available)return;       // a top-up waits for the porter to be in the world
-        for(auto& [hash,n]:rewardPending){
-            rewardSync.heard(n);
-            const mod::rewards::Facility* local=nullptr;for(auto& f:facilities)if(f.hash==hash)local=&f;
-            std::ostringstream o;o<<"REWARD partner's facility "<<std::hex<<hash<<std::dec<<" is at "<<n.points<<" points (level "<<n.level<<"): ";
-            if(!local){o<<"unknown here\n";note(o.str().c_str());continue;}
-            int32_t owed=mod::rewards::Sync::owed(*local,n);
-            if(owed<=0){o<<"nothing to add (here "<<local->points<<", level "<<local->level<<")\n";note(o.str().c_str());continue;}
-            if(!rewardApi.add){o<<owed<<" short here, not added (add unavailable)\n";note(o.str().c_str());continue;}
-            bool ok=rewardApi.add(local->resource,owed);
-            int32_t after[2]{local->points,local->level};sampler->read(local->record+8,after,8);
-            if(ok)++rewardApplied;
-            o<<owed<<(ok?" added here":" refused by the game")<<", "<<local->points<<" -> "<<after[0]<<" points, level "<<local->level<<" -> "<<after[1];
-            if(after[1]<n.level)o<<" ("<<rewardCapNow(*local,after[0])<<")";     // behind the partner's level: say what the game holds it to
-            o<<"\n";note(o.str().c_str());
-        }
-        rewardPending.clear();
     }
     void Runtime::tickRoads(uint64_t now) {
         if(!core||!sampler||!config.shareRoads){roadIn.clear();return;}

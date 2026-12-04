@@ -161,11 +161,6 @@ std::vector<Category> catalogue(const Facts& f){
          [](const std::vector<int64_t>& v,const Context&){return v.size()<2?std::string():std::to_string(v[0]*10+v[1]);}));
      k.actions.push_back(cmd("cargo.unitlose","Lose unit n of order N (partial hand-in)",cargo,"unitlose",{num("order",0,9999,0),num("unit",0,9,0)},
          [](const std::vector<int64_t>& v,const Context&){return v.size()<2?std::string():std::to_string(v[0]*10+v[1]);}));
-     k.actions.push_back(cmd("cargo.loadinfo","Log the cargo records of order N",cargo,"loadinfo",{num("order",0,9999,0)}));
-     k.actions.push_back(cmd("cargo.rewards","Log every facility's connection points",cargo,"rewards",{},words("0")));
-     k.actions.push_back(cmd("cargo.likes","Log my likes and grades",cargo,"rewards",{},words("1")));
-     k.actions.push_back(cmd("cargo.rewardadd","Add connection points to facility row",cargo,"reward_add",{num("row",0,99,0),num("points",1,9999,100,100)},
-         [](const std::vector<int64_t>& v,const Context&){return v.size()<2?std::string():std::to_string(v[0]*10000+v[1]);}));
      k.actions.push_back(cmd("cargo.bytype","Make cargo by catalogue key (not row or case type)",debug,"cargo.bytype",{num("catalogue key",1,4294967295LL,0x0782598d)}));
      k.actions.push_back(later("cargo.weapons","Give a weapon or equipment","use cargo.bytype with a loaded equipment key; default ammo and usability remain unverified"));
      c.push_back(std::move(k));}

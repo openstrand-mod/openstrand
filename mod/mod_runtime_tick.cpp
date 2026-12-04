@@ -301,7 +301,6 @@ namespace mod_runtime {
             if(twin&&gameContext)tickRoads(now);
             stage="orders";stages.enter("orders",mod::nowUs());
             if(twin&&gameContext)tickOrders(now);
-            if(twin&&gameContext)tickRewards(now);
             stage="story";stages.enter("story",mod::nowUs());
             if(gameContext)tickStory(now);
             tickGuard();
@@ -908,48 +907,6 @@ namespace mod_runtime {
                             if(r.mission==id&&r.unit==n){cargoDelete(r.index);++removed;}
                     std::ostringstream o;o<<"ORDER test: cargo of unit "<<int(n)<<" of "<<std::hex<<id<<std::dec<<" removed ("<<removed<<")\n";note(o.str().c_str());
                 }
-                else if(auto info=mod::puppet::parseCargoCommand(text,mod::runStamp(),"loadinfo");info) {
-                    // Test: "loadinfo <mission id>" logs every cargo record of that order as the shared load reads it, whether
-                    // the record is in the manager's list of order cargo (+0x46d330), and the order's own flag word (+0x30).
-                    uint64_t manager=0;unsigned n=0;
-                    if(cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager){
-                        int32_t listed=0;uint64_t list=0;sampler->read(manager+0x46d330,&listed,4);sampler->read(manager+0x46d338,&list,8);
-                        for(auto& r:mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords)){
-                            if(r.mission!=*info)continue;
-                            uint64_t at=manager+0x20+0x240ull*r.index;bool in=false;
-                            for(int32_t i=0;i<listed&&i<8192&&!in;++i){uint64_t p=0;in=sampler->read(list+8ull*i,&p,8)&&p==at;}
-                            std::ostringstream o;o<<"ORDERLOAD info record "<<r.index<<std::hex<<" handle 0x"<<r.slot<<" unit "<<std::dec<<int(r.unit)<<" location "<<int(mod::cargo::location(r))<<" kind "<<int(mod::cargo::kind(r))
-                                <<" type "<<int(r.type)<<std::hex<<" name 0x"<<r.hash<<" item 0x"<<r.item<<" flags 0x"<<r.flags<<" 0x"<<r.flags2<<std::dec<<" life "<<r.life[0]<<" "<<r.life[1]<<" listed "<<in
-                                <<" at "<<r.position[0]<<","<<r.position[1]<<","<<r.position[2]<<"\n";note(o.str().c_str());++n;}
-                    }
-                    std::map<uint64_t,uint8_t> details;uint64_t system=0,array=0,data=0;int32_t count=0;uint32_t flags=0;bool found=false;
-                    if(sampler->read(sampler->base+0x7c0aff8,&system,8)&&system&&sampler->read(system+0x108,&array,8)&&array&&sampler->read(array,&count,4)&&sampler->read(array+8,&data,8)&&data)
-                        for(int32_t i=0;i<count&&i<8192&&!found;++i){uint64_t id=0;if(sampler->read(data+0xa0ull*i+0x38,&id,8)&&id==*info)found=sampler->read(data+0xa0ull*i+0x30,&flags,4);}
-                    uint16_t state=0;for(auto& o:mod::orders::readOrders(*sampler,sampler->base,details))if(o.id==*info)state=o.state;
-                    std::ostringstream o;o<<"ORDERLOAD info order "<<std::hex<<*info<<": "<<std::dec<<n<<" cargo record(s), state "<<state<<std::hex<<", order flags 0x"<<(found?flags:0xffffffffu)
-                        <<std::dec<<", mirrored here "<<orderLoads.mirrored(*info)<<", waiting cases "<<orderLoads.waiting()<<"\n";note(o.str().c_str());
-                }
-                else if(auto save=mod::puppet::parseCargoCommand(text,mod::runStamp(),"loadsave");save) {
-                    // Test: "loadsave <mission id * 100 + n>" remembers unit n's case of that order as a partner would be told
-                    // of it; "loadmake 0" then makes it again 2 m behind the porter (after `unitlose` removed the original).
-                    uint64_t id=*save/100;uint8_t n=uint8_t(*save%100);uint64_t manager=0;loadSaved.reset();
-                    if(cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
-                        for(auto& r:mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords))if(r.mission==id&&r.unit==n&&!loadSaved){
-                            mod::cargo::Placement p{r.hash,r.position,1};p.mission=r.mission;p.unit=r.unit;p.type=r.type;p.item=r.item;p.flags=r.flags;p.flags2=r.flags2;p.life[0]=r.life[0];p.life[1]=r.life[1];
-                            if(auto tag=mod::orderload::tagOf(p,true)){mod::orderload::Case c;c.tag=*mod::orderload::decode(mod::orderload::encode(*tag),true);c.name=r.hash;c.id=1;loadSaved=c;}}
-                    note(loadSaved?"ORDERLOAD test: case remembered\n":"ORDERLOAD test: no such case, or not an order's\n");
-                }
-                else if(auto make=mod::puppet::parseCargoCommand(text,mod::runStamp(),"loadmake");make&&anchor.pose.available) {
-                    needOrderCaseCreate();
-                    if(!loadSaved||!orderCaseCreate)note("ORDERLOAD test: nothing remembered, or the creator is unavailable\n");
-                    else{
-                        auto t=mod::puppet::transform(anchor.pose);double fx=t.rotation[3],fy=t.rotation[4],l=std::hypot(fx,fy);
-                        if(l>.5){t.position[0]-=2*fx/l;t.position[1]-=2*fy/l;}
-                        t.position[2]+=.5;t.rotation={1,0,0,0,1,0,0,0,1};
-                        auto c=*loadSaved;c.position=t.position;c.rotation=t.rotation;bool ok=orderCaseCreate(c);
-                        std::ostringstream o;o<<"ORDERLOAD test: unit "<<int(c.tag.unit)<<" of "<<std::hex<<c.tag.mission<<std::dec<<(ok?" asked of the game's creator":" refused by the game (does the unit still exist here?)")<<"\n";note(o.str().c_str());
-                    }
-                }
                 else if(auto unit=mod::puppet::parseCargoCommand(text,mod::runStamp(),"unit");unit) {
                     // Test: "unit <mission id * 10 + n>" marks unit n of that order delivered in this game (as a hand-in would).
                     uint64_t id=*unit/10;uint8_t n=uint8_t(*unit%10);bool done=false;
@@ -964,38 +921,6 @@ namespace mod_runtime {
                         for(auto& r:mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords))
                             if(r.mission==id&&r.unit==n){cargoDelete(r.index);++removed;}
                     std::ostringstream o;o<<"ORDER test: unit "<<int(n)<<" of "<<std::hex<<id<<std::dec<<(done?" marked delivered, ":" not waiting, ")<<removed<<" cargo record(s) removed\n";note(o.str().c_str());
-                }
-                else if(auto what=mod::puppet::parseCargoCommand(text,mod::runStamp(),"rewards");what) {
-                    // Test: "rewards 0" prints every facility's connection points and level, "rewards 1" the porter's
-                    // likes and grade totals (read-only, whatever share_rewards says).
-                    if(*what==0){
-                        auto facilities=mod::rewards::readFacilities(*sampler,sampler->base);
-                        mod::rewards::readHighest(*sampler,sampler->base,facilities);
-                        note(("REWARD test: "+std::to_string(facilities.size())+" facilities\n").c_str());
-                        for(size_t i=0;i<facilities.size();++i)note(("REWARD test: "+std::to_string(i)+" "+rewardLine(facilities[i])+" "+rewardCap(facilities[i],facilities[i].points)+"\n").c_str());
-                    }
-                    else{
-                        auto p=mod::rewards::readPorter(*sampler,sampler->base);std::ostringstream o;
-                        o<<"REWARD test: porter "<<(p.readable?"readable":"unreadable")<<" likes "<<p.likes<<" online "<<p.likesOnline<<" experience";
-                        for(auto x:p.experience)o<<" "<<x;
-                        o<<" level";for(auto x:p.level)o<<" "<<x;
-                        o<<"\n";note(o.str().c_str());
-                    }
-                }
-                else if(auto add=mod::puppet::parseCargoCommand(text,mod::runStamp(),"reward_add");add) {
-                    // Test: "reward_add <row * 10000 + points>" adds 1..9999 connection points to the facility in that
-                    // row of "rewards 0" with the game's own routine (needs share_rewards).
-                    try{
-                        if(!config.shareRewards)throw std::runtime_error("share_rewards is off");
-                        auto api=mod::rewards::nativeApi(*sampler);auto facilities=mod::rewards::readFacilities(*sampler,sampler->base);
-                        size_t row=*add/10000;int32_t points=int32_t(*add%10000);
-                        if(row>=facilities.size()||points<1||inEvent||!cache.available)note("REWARD test: add refused (row or points out of range, or the porter is not in the world)\n");
-                        else{
-                            auto& f=facilities[row];int32_t owed=mod::rewards::Sync::owed(f,{f.hash,f.points+points,f.level});
-                            bool ok=owed>0&&api.add(f.resource,owed);int32_t after[2]{f.points,f.level};sampler->read(f.record+8,after,8);
-                            std::ostringstream o;o<<"REWARD test: "<<rewardLine(f)<<": "<<owed<<(ok?" added":" not added")<<", now points "<<after[0]<<" level "<<after[1]<<" ("<<rewardCapNow(f,after[0])<<")\n";note(o.str().c_str());
-                        }
-                    }catch(const std::exception& e){note((std::string("REWARD test unavailable: ")+e.what()+"\n").c_str());}
                 }
                 else if(auto order=mod::puppet::parseCargoCommand(text,mod::runStamp(),"order");order) {
                     // Test: "order <mission id>" asks the game to start that order; + 1000000000 to complete it,

@@ -1,6 +1,7 @@
 #pragma once
 // Split the cases of main/sub orders already under way here. Pure planner: the glue persists remembered cases
 // before removing any copy. Friends' hand-ins arrive as cases at the destination; only the game delivers rows.
+#include "cargo.h"
 #include "groupevents.h"
 #include "orders.h"
 #include "orderload.h"

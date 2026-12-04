@@ -76,7 +76,6 @@ struct Config {
     bool quickChat=false;      // X (hold): quick-chat wheel of fixed lines (quickchat.h); needs chat
     bool serverInfo=false;     // P: the server, who is on it and its rules, on the game's common dialogue (serverinfo.h)
     bool shareOrderUnits=false; // with share_orders: a cargo unit one player hands in is delivered for the partner too (a split delivery); not yet run with a real partial hand-in
-    bool shareOrderLoad=false;  // with share_orders: one shared load per order (orderload.h); not run live yet
     unsigned passengerKey=0x4a;      // with partner_vehicle: next to the partner's truck this key gets on and off (passenger.h); 0: off
     bool partnerAnimation=true;
     bool partnerCart=false;          // the floating carriers the partner tows, made and moved here by the game's own calls (carts.h)
@@ -89,7 +88,6 @@ struct Config {
     bool shareSavedStructures=false; // on joining, the structures this player's save already has are built in the partner's world too (structures.h)
     bool shareRoads=false;     // what a player delivers to an auto-paver, and a road it builds, also counts in the partner's game (roads.h)
     bool shareOrders=false;    // a standard order one player takes on, completes or gives up does the same for the partner (orders.h)
-    bool shareRewards=false;   // with share_orders: a facility's connection points that rise in one game are topped up in the partner's (rewards.h)
     bool shareEnemies=false;   // a MULE one player puts down is down in the partner's game too (enemies.h)
     bool shareEnemyPositions=false; // with share_enemies and an explicit role: the guest's MULEs are put where the host's are (enemy_poses.h); not run live yet
     bool enemyPositionPull=false;   // with share_enemy_positions: small errors are corrected too, in short steps (each one a teleport); not run live yet

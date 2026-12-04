@@ -141,14 +141,12 @@ struct Timers {
     uint64_t btSettleMs=10000;
     uint64_t enemySettleMs=10000;
     uint64_t roadSettleMs=8000;
-    uint64_t rewardSettleMs=8000;
     uint64_t gearSettleMs=8000;
     uint64_t wornReadMs=1000;
     uint64_t outfitReadMs=1000;
     uint64_t progressWaitMs=20000;
     uint64_t cargoFullScanMs=4000;
     uint64_t orderReadMs=1000;
-    uint64_t rewardReadMs=1000;
     uint64_t roadReadMs=1000;
     uint64_t voidReadMs=1000;
     uint64_t relayStatusLogMs=10000;
@@ -292,14 +290,12 @@ inline const Timers& fastTimers(){
         /*btSettleMs*/ 1000,
         /*enemySettleMs*/ 1000,
         /*roadSettleMs*/ 1000,
-        /*rewardSettleMs*/ 1000,
         /*gearSettleMs*/ 1000,
         /*wornReadMs*/ 250,
         /*outfitReadMs*/ 250,
         /*progressWaitMs*/ 2000,
         /*cargoFullScanMs*/ 500,
         /*orderReadMs*/ 200,
-        /*rewardReadMs*/ 200,
         /*roadReadMs*/ 200,
         /*voidReadMs*/ 200,
         /*relayStatusLogMs*/ 2000

@@ -73,7 +73,6 @@ constexpr int INVALID_SOCKET=-1;
 #include "orders.h"
 #include "orderload.h"
 #include "story.h"
-#include "rewards.h"
 #include "guard_win.h"
 #include "link.h"
 #include "bugmark.h"
@@ -238,7 +237,7 @@ template<class T> struct Background {
 namespace wiretypes {
 constexpr uint8_t all[]={2,3,4,5,mod::carry::WireType,mod::gear::GearWireType,mod::outfit::WireType,mod::likes::WireType,mod::nametag::WireType,
     mod::enemies::WireType,mod::orders::WireType,mod::bts::WireType,mod::roads::WireType,15,mod::carryplace::WireType,mod::voidout::WireType,
-    mod::carryplace::CartWireType,mod::orderload::WireType,mod::signals::EventWireType,mod::signals::VitalsWireType,mod::rewards::WireType,mod::bugmark::WireType};
+    mod::carryplace::CartWireType,mod::signals::EventWireType,mod::signals::VitalsWireType,mod::bugmark::WireType};
 constexpr bool distinct(){for(size_t i=0;i<sizeof all;++i)for(size_t j=i+1;j<sizeof all;++j)if(all[i]==all[j])return false;return true;}
 static_assert(distinct(),"two CARGO event features share a wire type");
 // ... and the core delivers it: a type above its limit is refused and the ordered stream stops at that event.
@@ -1441,9 +1440,8 @@ struct Runtime final:ds::Transport {
     mod::cargo::Sync cargoSync;uint64_t cargoReadAt=0,cargoManagerSlot=0,cargoManagerVtable=0,cargoSent=0,cargoMade=0,cargoTaken=0,cargoRemoved=0;
     uint64_t cargoFullAt=0;unsigned cargoLimit=mod::cargo::FirstRecords;   // a full record scan every 4 s, quick scans up to its mark
     bool cargoIdsSet=false;
-    // One shared load per order (orderload.h): opt-in share_order_load.
-    mod::orderload::Loads orderLoads;std::optional<mod::orderload::Tag> loadTag;std::optional<mod::orderload::Case> loadSaved;
-    std::function<bool(const mod::orderload::Case&)> orderCaseCreate;bool orderCaseTried=false;uint64_t loadSent=0,loadMade=0,loadStripped=0;unsigned loadLeftNoted=0;
+    // The game's creator of an order's cargo, for the story cases (orderload.h).
+    std::function<bool(const mod::orderload::Case&)> orderCaseCreate;bool orderCaseTried=false;
     void needOrderCaseCreate();
     void tickCargo(uint64_t now);
     // --- Map markers (marker.h): the partner on the map and pings. OFF until `puppet.marker` arms it for this process.
@@ -2285,15 +2283,6 @@ struct Runtime final:ds::Transport {
     // (tickGroupOrders). Returns how many cargo records were removed.
     unsigned deliverUnitHere(const mod::orders::Unit& u,uint32_t packed,float l0,float l1,bool removeCopies=true);
     void tickOrders(uint64_t now);
-    // Shared rewards (rewards.h): opt-in share_rewards, with share_orders. A facility's connection points that rise
-    // here are told to the partner as a total; his total is topped up here with the game's own routine.
-    mod::rewards::Sync rewardSync;std::vector<ds::CargoEvent> rewardIn;mod::rewards::Api rewardApi;std::map<uint32_t,mod::rewards::News> rewardPending;
-    uint64_t rewardReadAt=0,rewardSent=0,rewardApplied=0,rewardPorter=0,rewardSettled=0;bool rewardTried=false,rewardLinked=false;
-    static std::string rewardLine(const mod::rewards::Facility& f);
-    // What holds a level below what the points have reached: the game's level cap for the facility (readHighest).
-    static std::string rewardCap(const mod::rewards::Facility& f,int32_t points);
-    std::string rewardCapNow(const mod::rewards::Facility& f,int32_t points) const;
-    void tickRewards(uint64_t now);
     // Shared roads (roads.h): opt-in share_roads. What this player delivers to a paver goes to the partner's paver
     // as delivered by others; a road built here is completed there.
     mod::roads::Sync roadSync;std::vector<ds::CargoEvent> roadIn;mod::roads::Api roadApi;uint64_t roadReadAt=0,roadSent=0,roadApplied=0,roadPorter=0,roadSettled=0;bool roadTried=false,roadLinked=false,roadTell=false;
