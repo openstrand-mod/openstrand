@@ -53,7 +53,12 @@ units= dirty=` on the element logs `parent` and the transform's translation.
 drawn in blocks: lines joined with `<br>` in one element of at most 240 characters with its markup (the wrap test drew about 250
 before the game cut the text). Until the first block is seen placed (its layout transform is no longer the identity) there is
 one block: as many whole rows as fit, the rest left out. Once it is placed, the panel uses up to eight blocks of three rows,
-block b at y + b*3*32. The strip is one block.
+block b at y + b*3*LineHeight. The strip is one block.
+
+**Size, spacing and plate.** The text is 14 (the game's HUD text is 11 to 16; the first live run at 26 was about twice the
+order tracker's), the line height 30 canvas pixels (the font's line is about 2.1 times its size, measured live), both constants at the top of
+`mod_runtime_hudtext.cpp`. Behind the text the layer holds a second text element in the style of the info log's background
+text (the game's own dark plate), given the same text without its colour tags; without such a resource there is no plate.
 
 The game thread decides the rows (`mod_runtime_hudtext.cpp`, at most five times a second, at once when a fact changes) and
 hands them over; the elements are only touched inside the HUD update, through the probe's hook on the info log's pre-update

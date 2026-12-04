@@ -470,11 +470,16 @@ std::vector<std::string> hudTree(const discovery::Sampler& s,uint64_t base,uint6
                 for(int32_t i=*n-1;i>=0;--i){const auto k=ptrAt(s,*kids+8ull*uint64_t(i));if(k)stack.push_back({*k,it.layer,it.root,it.depth+1});}}}}
     out.push_back("UIPROBE hud tree end nodes="+std::to_string(nodes)+" repeats="+std::to_string(repeats)+" truncated="+(truncated?"1":"0"));
     return out;}
-namespace {std::atomic<bool> boxedText{true};}
+namespace {std::atomic<bool> boxedText{true};std::atomic<uint64_t> plateStock{0};}
+void setPlateStock(uint64_t r){plateStock.store(r);}
+uint64_t plateOf(const discovery::Sampler& s,uint64_t root){
+    const auto n=rd<int32_t>(s,root+ElChildCount);const auto data=ptrAt(s,root+ElChildren);
+    if(n&&*n>=2&&data){const auto c=ptrAt(s,*data);if(c&&*c)return *c;}
+    return 0;}
 void setBoxedText(bool on){boxedText.store(on);}
 uint64_t textOf(const discovery::Sampler& s,uint64_t root){
     const auto n=rd<int32_t>(s,root+ElChildCount);const auto data=ptrAt(s,root+ElChildren);
-    if(n&&*n>0&&data){const auto c=ptrAt(s,*data);if(c&&*c)return *c;}
+    if(n&&*n>0&&data){const auto c=ptrAt(s,*data+8ull*uint64_t(*n-1));if(c&&*c)return *c;}   // the text is the last child (a plate, if any, the first)
     return root;}
 bool rootListed(const discovery::Sampler& s,uint64_t H,int layer,uint64_t el){
     if(layer<0||layer>=Layers||!el)return false;
@@ -1288,21 +1293,26 @@ Native native(const discovery::Sampler& s){
         try{writeCode(slot,&mine,8);}catch(const std::exception& e){hk::hud.store(nullptr);return e.what();}
         hk::hudIn=true;return "";};
     n.makeText=[b](uint64_t H,uint64_t stock,const std::vector<Write>& ws)->uint64_t{
-        void* p=VirtualAlloc(nullptr,TextResSize,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);if(!p)return 0;const uint64_t r=reinterpret_cast<uint64_t>(p);
-        reinterpret_cast<void(*)(uint64_t)>(b+TextResCtorRva)(r);
-        for(const auto& w:ws)std::memcpy(reinterpret_cast<void*>(r+w.offset),w.bytes.data(),w.bytes.size());
-        uint64_t tf=0;std::memcpy(&tf,reinterpret_cast<const void*>(stock+TrTypeface),8);
-        std::memcpy(reinterpret_cast<void*>(r+TrTypeface),&tf,8);if(tf)InterlockedIncrement(reinterpret_cast<volatile LONG*>(tf+0x18));
-        reinterpret_cast<void(*)(uint64_t,uint64_t)>(b+StringCopyRva)(r+TrStyle,stock+TrStyle);
+        auto build=[&](uint64_t from)->uint64_t{
+            void* p=VirtualAlloc(nullptr,TextResSize,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);if(!p)return 0;const uint64_t r=reinterpret_cast<uint64_t>(p);
+            reinterpret_cast<void(*)(uint64_t)>(b+TextResCtorRva)(r);
+            for(const auto& w:ws)std::memcpy(reinterpret_cast<void*>(r+w.offset),w.bytes.data(),w.bytes.size());
+            uint64_t tf=0;std::memcpy(&tf,reinterpret_cast<const void*>(from+TrTypeface),8);
+            std::memcpy(reinterpret_cast<void*>(r+TrTypeface),&tf,8);if(tf)InterlockedIncrement(reinterpret_cast<volatile LONG*>(tf+0x18));
+            reinterpret_cast<void(*)(uint64_t,uint64_t)>(b+StringCopyRva)(r+TrStyle,from+TrStyle);
+            return r;};
+        const uint64_t r=build(stock);if(!r)return 0;
+        const uint64_t plate=boxedText.load()?plateStock.load():0;const uint64_t pr=plate?build(plate):0;
         const auto factory=reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint64_t)>(b+FactoryRva);
         if(!boxedText.load())return factory(r,H,0);
         // Our own layer holding the text: its children array is {count,capacity,data} at +0x68 (the factory reads it that way).
-        void* lp=VirtualAlloc(nullptr,LayerResSize,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);void* ap=VirtualAlloc(nullptr,16,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
+        void* lp=VirtualAlloc(nullptr,LayerResSize,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);void* ap=VirtualAlloc(nullptr,32,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
         if(!lp||!ap)return 0;
         const uint64_t lr=reinterpret_cast<uint64_t>(lp);
         reinterpret_cast<void(*)(uint64_t,uint64_t)>(b+LayerResCtorRva)(0,lr);
         const uint32_t refs=RefCount;std::memcpy(reinterpret_cast<void*>(lr+TrRefs),&refs,4);
-        std::memcpy(ap,&r,8);const int32_t one[2]={1,1};std::memcpy(reinterpret_cast<void*>(lr+LrChildren),one,8);std::memcpy(reinterpret_cast<void*>(lr+LrChildren+8),&ap,8);
+        if(pr){std::memcpy(ap,&pr,8);std::memcpy(static_cast<char*>(ap)+8,&r,8);}else std::memcpy(ap,&r,8);
+        const int32_t one[2]={pr?2:1,pr?2:1};std::memcpy(reinterpret_cast<void*>(lr+LrChildren),one,8);std::memcpy(reinterpret_cast<void*>(lr+LrChildren+8),&ap,8);
         const uint64_t root=factory(lr,H,0);if(!root)return 0;
         alignas(8) float z[2]={CanvasWidth,CanvasHeight};const uint64_t vt=*reinterpret_cast<const uint64_t*>(root);
         reinterpret_cast<void(*)(uint64_t,float*)>(*reinterpret_cast<const uint64_t*>(vt+SizeSlot))(root,z);

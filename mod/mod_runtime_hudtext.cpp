@@ -14,8 +14,11 @@ namespace {
 // Strip: under the game's order tracker (about x 128-840, y 120-200 on a 1920x1080 canvas; up to three to-dos below the mission
 // name, so the strip starts lower). Board: the same corner, taller; the strip is not shown while it is.
 constexpr float StripX=128,StripY=232,BoardX=128,BoardY=212;
-constexpr mod::hudtext::Place StripPlace{mod::hudtext::Anchor::TopLeft,StripX,StripY,1300,32,26,0,1,3};
-constexpr mod::hudtext::Place BoardPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,32,26,1,8,3};
+// The text size and the line height (canvas pixels): the game's own HUD text is 11-16 (the order tracker's lines about 13); a line
+// of the game's font is about 2.1 times its size (measured live at 26: 36 of 720 screen pixels = 54 of 1080). Tune FontSize here.
+constexpr int FontSize=14;constexpr float LineHeight=30;
+constexpr mod::hudtext::Place StripPlace{mod::hudtext::Anchor::TopLeft,StripX,StripY,1300,LineHeight,FontSize,0,1,3};
+constexpr mod::hudtext::Place BoardPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,LineHeight,FontSize,1,8,3};
 }
 mod::hudtext::Backend Runtime::storyBackend(){
     mod::hudtext::Backend b;
@@ -35,11 +38,17 @@ mod::hudtext::Backend Runtime::storyBackend(){
         // The info log's text resource: its typeface and style are borrowed (the probe's way), and it must be one.
         uint64_t res=0,stock=0,vt=0;
         if(!sp->read(logic+up::LogicResource,&res,8)||!res||!sp->read(res+up::InfoLogTextElement,&stock,8)||!stock||!sp->read(stock,&vt,8)||vt!=sp->base+up::TextResVtable)return 0;
+        // The plate: the info log's background text element, if it is a HUDTextResource (else no plate).
+        uint64_t plate=0,pvt=0;
+        if(!sp->read(res+up::InfoLogPlateElement,&plate,8)||!plate||!sp->read(plate,&pvt,8)||pvt!=sp->base+up::TextResVtable)plate=0;
+        up::setPlateStock(plate);
         const uint64_t el=n->makeText(H,stock,mod::hudtext::textWrites(it));if(!el)return 0;
         n->addRoot(H,it.layer,el);
         // A draw root's fade is constructed 0 and only a visibility change sets it: hide, then show (uiprobe.h).
         n->showElement(el,false,0.f);n->showElement(el,true,0.f);return el;};
-    b.setText=[n,sp](uint64_t el,const std::u16string& t){n->setText(mod::uiprobe::textOf(*sp,el),t);};
+    b.setText=[n,sp](uint64_t el,const std::u16string& t){
+        n->setText(mod::uiprobe::textOf(*sp,el),t);
+        if(const uint64_t plate=mod::uiprobe::plateOf(*sp,el))n->setText(plate,mod::hudtext::withoutColour(t));};
     b.show=[n](uint64_t el,bool on){n->showElement(el,on,0.f);};
     b.alive=[this,sp](uint64_t el,int layer){return mod::uiprobe::rootListed(*sp,storyCanvas.load(),layer,el);};
     b.placed=[sp](uint64_t el){

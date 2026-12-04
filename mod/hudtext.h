@@ -38,6 +38,8 @@ Item blockItem(const Place&,size_t block,bool multi);   // block mode: the box o
 std::vector<uiprobe::Write> textWrites(const Item&);
 
 // ---- Markup ----
+// The text without its <color ..> and </color> tags (the plate behind the text is drawn plain, as the game's own is).
+std::u16string withoutColour(const std::u16string&);
 // Player-typed text as safe markup: '<' becomes &lt; (the game's parser reports an unknown tag otherwise), control characters
 // become spaces, an unpaired surrogate is dropped. escape(utf8) reads UTF-8 (invalid bytes are dropped).
 std::u16string escape(const std::u16string&);
