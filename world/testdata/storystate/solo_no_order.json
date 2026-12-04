@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "source": "mod",
+  "at": 1800000000000,
+  "revision": 7,
+  "epoch": "e1",
+  "me": 612026201373944,
+  "rules": {
+    "story_cases": "on",
+    "story_finish": "each",
+    "story_early_finish": "allow",
+    "story_save": "on",
+    "cutscene_skip": "majority",
+    "cargo": true,
+    "known": true,
+    "age_ms": 4000
+  },
+  "players": [
+    {
+      "party": 612026201373944,
+      "name": "Ann",
+      "you": true,
+      "host": true
+    }
+  ],
+  "orders": [],
+  "decisions": [],
+  "blockers": [],
+  "options": [],
+  "health": {
+    "server_ok": true,
+    "sharing": true,
+    "loading": false,
+    "announcements_refused": false,
+    "finish_refused": false,
+    "stale_sources": []
+  }
+}

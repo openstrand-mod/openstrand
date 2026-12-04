@@ -73,6 +73,17 @@ build/storycases-test: $(STORYCASES_SRC) storycases.h world.h ../mod/storycases.
 storycases-test: build/storycases-test
 	./build/storycases-test
 test: storycases-test
+# The group story state (storystate.h, ../docs/design/group-story-state.md): golden documents (testdata/storystate),
+# blockers, options, deadlines, replay frames. STORYSTATE_WRITE=1 ./build/storystate-test writes the goldens again.
+STORYSTATE_SRC = storystate_test.cpp
+build/storystate-test: $(STORYSTATE_SRC) storystate.h storycases.h json.h | build
+	$(CXX) $(FLAGS) $(STORYSTATE_SRC) -o $@
+storystate-test: build/storystate-test
+	./build/storystate-test
+storystate-mutants:
+	python3 -B test_mutants.py storystate_test.cpp
+.PHONY: storystate-test storystate-mutants
+test: storystate-test
 CUTSCENE_SRC = cutscenevote_test.cpp ../mod/cutscenevote.cpp ../mod/groupevents.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
 build/cutscenevote-test: $(CUTSCENE_SRC) cutscenevote.h world.h ../mod/cutscenevote.h ../mod/groupevents.h | build
 	$(CXX) $(FLAGS) $(CUTSCENE_SRC) -o $@

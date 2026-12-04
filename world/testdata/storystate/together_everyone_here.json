@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "source": "mod",
+  "at": 1800000000000,
+  "revision": 7,
+  "epoch": "e1",
+  "me": 612026201373944,
+  "rules": {
+    "story_cases": "on",
+    "story_finish": "together",
+    "story_early_finish": "allow",
+    "story_save": "on",
+    "cutscene_skip": "majority",
+    "cargo": true,
+    "known": true,
+    "age_ms": 4000
+  },
+  "players": [
+    {
+      "party": 612026201373944,
+      "name": "Ann",
+      "you": true,
+      "host": true
+    },
+    {
+      "party": 934183219543552,
+      "name": "Bob",
+      "you": false,
+      "host": false
+    },
+    {
+      "party": 1252732073202421,
+      "name": "Cy",
+      "you": false,
+      "host": false
+    }
+  ],
+  "orders": [
+    {
+      "mission": 1000,
+      "kind": "main",
+      "name": null,
+      "here": true,
+      "shared": true,
+      "destination": {
+        "known": true,
+        "multiple": false
+      },
+      "units": {
+        "total": 3,
+        "delivered_here": [],
+        "delivered_group": [],
+        "missing": [0,1,2]
+      },
+      "participants": [
+        {
+          "party": 612026201373944,
+          "name": "Ann",
+          "you": true,
+          "status": "ready",
+          "stale": false,
+          "heard_age_s": 0
+        },
+        {
+          "party": 934183219543552,
+          "name": "Bob",
+          "you": false,
+          "status": "ready",
+          "stale": false,
+          "heard_age_s": 2
+        }
+      ],
+      "ready": {
+        "count": 2,
+        "of": 2,
+        "latched": true
+      },
+      "finish": "together",
+      "cases": []
+    }
+  ],
+  "decisions": [],
+  "blockers": [
+    {
+      "code": "missing_units",
+      "mission": 1000,
+      "detail": {
+        "units": [0,1,2]
+      }
+    }
+  ],
+  "options": [
+    {
+      "id": "finish_now",
+      "mission": 1000,
+      "enabled": true,
+      "decision": null,
+      "input": null,
+      "why": null,
+      "missing": 3
+    }
+  ],
+  "health": {
+    "server_ok": true,
+    "sharing": true,
+    "loading": false,
+    "announcements_refused": false,
+    "finish_refused": false,
+    "stale_sources": []
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "format": 1,
+  "source": "mod",
+  "at": 1800000000000,
+  "revision": 7,
+  "epoch": "e1",
+  "me": 612026201373944,
+  "rules": {
+    "story_cases": "on",
+    "story_finish": "each",
+    "story_early_finish": "allow",
+    "story_save": "on",
+    "cutscene_skip": "majority",
+    "cargo": true,
+    "known": true,
+    "age_ms": 4000
+  },
+  "players": [
+    {
+      "party": 612026201373944,
+      "name": "Ann",
+      "you": true,
+      "host": true
+    },
+    {
+      "party": 934183219543552,
+      "name": "Bob",
+      "you": false,
+      "host": false
+    },
+    {
+      "party": 1252732073202421,
+      "name": "Cy",
+      "you": false,
+      "host": false
+    }
+  ],
+  "orders": [
+    {
+      "mission": 1000,
+      "kind": "main",
+      "name": null,
+      "here": true,
+      "shared": true,
+      "destination": {
+        "known": true,
+        "multiple": false
+      },
+      "units": {
+        "total": 4,
+        "delivered_here": [],
+        "delivered_group": [3],
+        "missing": [1,2]
+      },
+      "participants": [
+        {
+          "party": 612026201373944,
+          "name": "Ann",
+          "you": true,
+          "status": "under_way",
+          "stale": false,
+          "heard_age_s": 0
+        },
+        {
+          "party": 934183219543552,
+          "name": "Bob",
+          "you": false,
+          "status": "under_way",
+          "stale": false,
+          "heard_age_s": 2
+        }
+      ],
+      "ready": {
+        "count": 0,
+        "of": 2,
+        "latched": false
+      },
+      "finish": "each",
+      "cases": [
+        {
+          "id": "u1000.0",
+          "unit": 0,
+          "where": "porter",
+          "holder": 612026201373944,
+          "holder_name": "Ann",
+          "mine": true,
+          "delivered_by": null,
+          "delivered_by_name": null,
+          "changed_age_s": 12
+        },
+        {
+          "id": "u1000.1",
+          "unit": 1,
+          "where": "porter",
+          "holder": 934183219543552,
+          "holder_name": "Bob",
+          "mine": false,
+          "delivered_by": null,
+          "delivered_by_name": null,
+          "changed_age_s": 12
+        },
+        {
+          "id": "u1000.2",
+          "unit": 2,
+          "where": "ground",
+          "holder": null,
+          "holder_name": null,
+          "mine": false,
+          "delivered_by": null,
+          "delivered_by_name": null,
+          "changed_age_s": 12
+        },
+        {
+          "id": "u1000.3",
+          "unit": 3,
+          "where": "delivered",
+          "holder": null,
+          "holder_name": null,
+          "mine": false,
+          "delivered_by": 934183219543552,
+          "delivered_by_name": "Bob",
+          "changed_age_s": 12
+        }
+      ]
+    }
+  ],
+  "decisions": [],
+  "blockers": [
+    {
+      "code": "missing_units",
+      "mission": 1000,
+      "detail": {
+        "units": [1,2]
+      }
+    },
+    {
+      "code": "other_porter_holds_case",
+      "mission": 1000,
+      "detail": {
+        "units": [1],
+        "players": [934183219543552]
+      }
+    }
+  ],
+  "options": [
+    {
+      "id": "finish_now",
+      "mission": 1000,
+      "enabled": true,
+      "decision": null,
+      "input": null,
+      "why": null,
+      "missing": 2
+    }
+  ],
+  "health": {
+    "server_ok": true,
+    "sharing": true,
+    "loading": false,
+    "announcements_refused": false,
+    "finish_refused": false,
+    "stale_sources": []
+  }
+}

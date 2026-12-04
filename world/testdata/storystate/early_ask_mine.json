@@ -1,0 +1,153 @@
+{
+  "format": 1,
+  "source": "mod",
+  "at": 1800000000000,
+  "revision": 7,
+  "epoch": "e1",
+  "me": 612026201373944,
+  "rules": {
+    "story_cases": "on",
+    "story_finish": "each",
+    "story_early_finish": "ask",
+    "story_save": "on",
+    "cutscene_skip": "majority",
+    "cargo": true,
+    "known": true,
+    "age_ms": 4000
+  },
+  "players": [
+    {
+      "party": 612026201373944,
+      "name": "Ann",
+      "you": true,
+      "host": true
+    },
+    {
+      "party": 934183219543552,
+      "name": "Bob",
+      "you": false,
+      "host": false
+    },
+    {
+      "party": 1252732073202421,
+      "name": "Cy",
+      "you": false,
+      "host": false
+    }
+  ],
+  "orders": [
+    {
+      "mission": 1000,
+      "kind": "main",
+      "name": null,
+      "here": true,
+      "shared": true,
+      "destination": {
+        "known": true,
+        "multiple": false
+      },
+      "units": {
+        "total": 3,
+        "delivered_here": [],
+        "delivered_group": [],
+        "missing": [0,1,2]
+      },
+      "participants": [
+        {
+          "party": 612026201373944,
+          "name": "Ann",
+          "you": true,
+          "status": "under_way",
+          "stale": false,
+          "heard_age_s": 0
+        },
+        {
+          "party": 934183219543552,
+          "name": "Bob",
+          "you": false,
+          "status": "under_way",
+          "stale": false,
+          "heard_age_s": 2
+        },
+        {
+          "party": 1252732073202421,
+          "name": "Cy",
+          "you": false,
+          "status": "under_way",
+          "stale": false,
+          "heard_age_s": 2
+        }
+      ],
+      "ready": {
+        "count": 0,
+        "of": 3,
+        "latched": false
+      },
+      "finish": "each",
+      "cases": []
+    }
+  ],
+  "decisions": [
+    {
+      "type": "early_finish",
+      "mission": 1000,
+      "asker": 612026201373944,
+      "asker_name": "Ann",
+      "nonce": 5,
+      "missing_units": [1,2],
+      "votes": [
+        {
+          "party": 934183219543552,
+          "name": "Bob",
+          "answer": "yes"
+        },
+        {
+          "party": 1252732073202421,
+          "name": "Cy",
+          "answer": "pending"
+        }
+      ],
+      "agreed": 1,
+      "of": 2,
+      "mine": "asker",
+      "started_age_s": 18,
+      "deadline_at": 1800000042000,
+      "deadline_s": 42
+    }
+  ],
+  "blockers": [
+    {
+      "code": "missing_units",
+      "mission": 1000,
+      "detail": {
+        "units": [0,1,2]
+      }
+    },
+    {
+      "code": "decision_open",
+      "mission": 1000,
+      "detail": {
+        "players": [612026201373944]
+      }
+    }
+  ],
+  "options": [
+    {
+      "id": "finish_early_ask",
+      "mission": 1000,
+      "enabled": false,
+      "decision": null,
+      "input": "confirm at the terminal",
+      "why": "asking",
+      "missing": 3
+    }
+  ],
+  "health": {
+    "server_ok": true,
+    "sharing": true,
+    "loading": false,
+    "announcements_refused": false,
+    "finish_refused": false,
+    "stale_sources": []
+  }
+}
