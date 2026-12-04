@@ -1751,7 +1751,7 @@ void layoutPlay(int W){
         int h=std::max(th::sizes.labelRow,wrapH(253,W-150));place(253,X0,y+(th::sizes.button-h)/2,W-150,h);place(PlayChange,X0+W-140,y,140,th::sizes.button);y+=th::sizes.button+14;}
     int listTop=0;bool listed=false;
     if(!lobby){
-        int gap=10,tw=(W-2*gap)/3;
+        int gap=10,tw=(W-3*gap)/4;
         for(int i=0;i<4;++i)place(i<3?Host+i:PubChoice,X0+i*(tw+gap),y,tw,50);
         y+=50+14;
         if(choice==0){for(int id:{HostShared,HostOwn}){int oh=optionH(id,W);place(id,X0,y,W,oh);y+=oh+4;}y+=10;place(HLegacyPlay,X0,y,W,26);y+=32;int oh=optionH(HostLegacy,W);place(HostLegacy,X0,y,W,oh);y+=oh+4;}
