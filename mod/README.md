@@ -67,7 +67,7 @@ and preserves their place. Other holders' storage has no local copy, and the cor
 The fake-world commands `vehicle HASH [TYPE ID]`, `shelf HASH` and `back HASH` exercise these paths;
 `test_cases_group.py` covers vehicle and shelf moves, reload and a truck-as-porter mutant. Live storage behavior is unknown.
 
-It is wired into the runtime as `case_ledger` (on by default in group play, `"case_ledger":false` switches it off; `group_cargo` is accepted and ignored):
+It is wired into the runtime as `case_ledger` (on by default in group play, `"case_ledger":false` switches it off and then no cargo is shared; the retired `group_cargo` is accepted and ignored):
 `casecourier.*` is the one thread that posts the core's requests in order and reads `/coop/cases` at the feed's pace
 (answers handed back as tag, status and body); `mod_runtime_cases.cpp` (`tickCaseLedger`) reads the records every 250 ms,
 swaps the axes (the core and the server use the wire's, the game's records z up), carries out the actions with the existing
@@ -97,9 +97,7 @@ mission and unit, never by hash. The runtime hands the core the missions with an
 here and the destination, from `storycases`); an unknown unit on the back is made for the porter, a unit held by another,
 on the ground elsewhere or delivered loses this game's copy, a ground unit with no local copy is created (carrying its
 tag), a row that turns delivered here delivers the case, and a unit the group delivered gets an *arrived copy* at this
-game's destination (`Action::Arrive`: within 60 m of it and while the row is open, never reported to the ledger). With
-`case_ledger` on, `storycases`' own casehold, hand-in and journal transport does not run for those units (its finish
-policies stay; the transport code stays for the kill switch, and `story_take_cases`, `story_last_case` and `story_delivered_cargo` have no effect while the ledger is on). `share_story_cases` follows `group_orders` by default so the units are kept. Core mutants: `CASELEDGER_UNIT_BY_HASH`, `CASELEDGER_UNIT_DELIVERED_KEPT`, `CASELEDGER_ARRIVED_REPORTED`.
+game's destination (`Action::Arrive`: within 60 m of it and while the row is open, never reported to the ledger). `storycases` is only the tracker of the orders under way and the home of the finish policies and readiness announcements (the casehold, hand-in and journal transport and `story_take_cases`, `story_last_case` and `story_delivered_cargo` were removed; the mod accepts those keys and ignores them). `share_story_cases` follows `group_orders` by default so the units are kept. Core mutants: `CASELEDGER_UNIT_BY_HASH`, `CASELEDGER_UNIT_DELIVERED_KEPT`, `CASELEDGER_ARRIVED_REPORTED`.
 
 ## Build and test
 

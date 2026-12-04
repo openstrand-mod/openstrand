@@ -142,13 +142,6 @@ Reply Front::handle(const Request& r,int64_t now){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.footpathRead(token==r.headers.end()?std::string():token->second,query(q,"since"),now);}
-    // Cargo set down for the others (world.h cargoSay, cargoRead): the same token. DEPRECATED since v0.3.5: mods with the case ledger use
-    // `/coop/cases`; this stays one more release for older mods and is then removed.
-    if(path=="/coop/cargo"){
-        auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
-        if(r.method=="GET")return world_.cargoRead(t,query(q,"since"),now);
-        if(r.method=="POST")return world_.cargoSay(t,r.body,now);
-        return notFound();}
     if(path=="/coop/cases"){
         auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
         if(r.method=="POST")return world_.casesSay(t,r.body,now);

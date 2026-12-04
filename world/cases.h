@@ -33,6 +33,15 @@ public:
     const Case* find(const std::string& id) const {auto i=cases_.find(id);return i==cases_.end()?nullptr:&i->second;}
     size_t size() const {return cases_.size();}
     uint64_t version() const {return version_;}
+    // The cases `owner` has lying in the world for the others to take (where ground): lost cargo of the same item at the same place is
+    // this case already, and is not handed a second time (world.h missionCall).
+    template<class F> void eachLying(const std::string& owner,F each) const {for(auto& kv:cases_)
+#ifndef MUTANT_LOST_LYING_ANY
+        if(kv.second.where=="ground"&&kv.second.owner==owner)
+#else
+        if(!ended(kv.second)&&kv.second.owner==owner)
+#endif
+            each(kv.second);}
     static bool ended(const Case& c){return c.where=="gone"||c.where=="delivered";}
     static json::Value entry(const Case& c){
         auto v=json::Value::object();v.set("id",c.id);v.set("hash",c.hash);v.set("item",c.item);

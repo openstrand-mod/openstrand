@@ -293,8 +293,8 @@ Implemented in `world/lostcargo.h`, sharing the game's mission endpoints with [S
   mission ID, `lt` `lost_cargo`), reflected in `getOrderedMissions` and `GET .../coop/lost`.
 - **Policy:** shared while `cargo=on`, `offer_builds != no`, `build` permits the owner, and owner is not banned (`ask`
   and `review` do not block lost cargo).
-- **Deduplication:** a lost-cargo mission whose every case matches an active `.../coop/cargo` crate of the same owner
-  (same item hash within 3 m) is flagged `as_cargo` on arrival and never handed out as lost cargo.
+- **Deduplication:** a lost-cargo mission whose every case matches a case of the same owner lying on the ground in the case
+  ledger (same item hash within 3 m) is flagged `as_cargo` on arrival and never handed out as lost cargo.
 - **Bounds and expiry:** max 64 missions/call, max 64 cases/mission (`400` whole on malformed), max 256 missions/player
   (`403`), max 20000/world. Undelivered missions expire after 14 days; delivered/ended after 7 days. Removed by
   `withdraw --all` and `remove-player` (which also returns in-progress deliveries to `Available`). Stored in
@@ -573,12 +573,6 @@ type).
 
 All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` for deliveries):
 
-- **Cargo set down (`.../coop/cargo`), deprecated since v0.3.5:** the mod's group play uses the case ledger (`.../coop/cases`) instead; this endpoint keeps answering older mods for one more release and is then removed.
-  - `POST` `{"op":"place","hash":N,"x":...,"y":...,"z":...,"yaw":...,"area":N}` -> `format: 1`, `id` (`k`-prefixed).
-    `403` when `cargo=off`, `429` past 200 crates/player.
-  - `POST` `{"op":"take","id":ID}` -> `format: 1`; `409` if already taken or gone (**first wins**).
-  - `GET .../coop/cargo[?since=V]` -> `format: 1`, `on`, `version`, `full`, `wait_ms` (`3000`), `crates` (others' only),
-    `removed`, `more`. Cap: 4000/world (oldest evicted), 7 days TTL, saved in `world.json` (`cargo`).
 - **Vehicles left for others (`.../coop/vehicles`):**
   - `POST`
     `{"op":"park","kind":1\|2,"variant":0..63,"paint":0..4095,"x":...,"y":...,"z":...,"rot":[9],"area":N,"pid":N}` ->
@@ -625,7 +619,7 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
 ### Case ledger (`/coop/cases`)
 
 `X-Coop-Token` identifies the caller. Both methods return `403` when `cargo=off`. The ledger is independent of
-`/coop/cargo` (deprecated) and `/coop/handover`; those endpoints retain their existing behaviour for older mods (`/coop/handover` is still the offer flow for gear and orders).
+`/coop/handover`, which is still the offer flow for gear and orders. The earlier `/coop/cargo` endpoint was removed in v0.3.5 (404).
 
 - `POST {"op":OP,"id":ID,"from":{"where":W,"holder":A},...}` returns
   `{"format":1,"case":CASE}`. Every movement except `make` needs `from`, including an empty `holder` for ground.

@@ -39,8 +39,14 @@ int main(){
         s.w.eventSay(s.a,R"({"kind":"order","key":42,"party":4,"value":1})",s.now);s.w.eventSay(s.a,R"({"kind":"order","key":42,"party":4,"value":2})",s.now);CHECK(s.own(stats::Orders)==1&&s.own(stats::Deliveries)==1);
         s.w.eventSay(s.a,R"({"kind":"mule","key":42,"value":0})",s.now);s.w.eventSay(s.a,R"({"kind":"mule","key":42,"value":0})",s.now);CHECK(s.own(stats::Mules)==1);
         s.w.eventSay(s.a,R"({"kind":"level","key":42,"value":2})",s.now);CHECK(s.own(stats::Level2)==1);
-        auto crate=s.w.cargoSay(s.a,R"({"op":"place","hash":123,"x":1,"y":2,"z":3})",s.now);CHECK(crate.status==200&&s.own(stats::CargoPlaced)==1);
-        auto take=Value::object();take.set("op","take");take.set("id",json::parse(crate.body).get("id").string());s.w.cargoSay(s.a,take.dump(),s.now);s.w.cargoSay(s.a,take.dump(),s.now);CHECK(s.own(stats::CargoTaken)==1);
+        // The case ledger feeds the cargo statistics: a case put down in the world counts, one taken from it counts.
+        s.a=s.w.apiNoticeToken("a",s.now,"",5).get("token").string();const auto& cargoToken=s.a;s.w.noteTravel(5,1,{0,0,0},0,uint64_t(s.now)*1000,s.now);
+        auto say=[&](const std::string& body){return s.w.casesSay(cargoToken,body,s.now);};
+        auto made=say(R"({"op":"make","ref":1,"hash":123,"item":5,"life":[1,1],"x":0,"y":0,"z":0,"yaw":0,"area":1,"where":"porter"})");CHECK(made.status==200&&s.own(stats::CargoPlaced)==0);
+        const std::string crate=json::parse(made.body).get("case").get("id").string(),holder=json::parse(made.body).get("case").get("holder").string();
+        CHECK(say(R"({"op":"put","where":"ground","x":0,"y":0,"z":0,"yaw":0,"area":1,"from":{"where":"porter","holder":")"+holder+R"("},"id":")"+crate+"\"}").status==200&&s.own(stats::CargoPlaced)==1);
+        CHECK(say(R"({"op":"take","from":{"where":"ground","holder":""},"id":")"+crate+"\"}").status==200&&s.own(stats::CargoTaken)==1);
+        CHECK(say(R"({"op":"take","from":{"where":"ground","holder":""},"id":")"+crate+"\"}").status!=200&&s.own(stats::CargoTaken)==1);
         auto bobAuth=json::parse(s.w.signIn("b","Bob","g").body);
         s.w.call(bobAuth.get("session").get("token").string(),"sendLike",R"({"oid":"l000000000001","lp":7,"lp2":2})",s.now);CHECK(s.own(stats::LikesReceived)==9);
         auto bobStats=json::parse(s.read(s.b).body);CHECK(bobStats.get("boards").items()[stats::LikesGiven].get("me").get("value").integer()==9);

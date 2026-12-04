@@ -631,7 +631,7 @@ void Core::storyUnits(){
         if(en.arriveAt&&now_-en.arriveAt<cfg_.createCooldownMs){skip("cool","one was made "+std::to_string(now_-en.arriveAt)+" ms ago (cooldown "+std::to_string(cfg_.createCooldownMs)+" ms)");continue;}
         Action a;a.kind=Action::Arrive;a.id=c.id;a.hash=c.hash;a.item=c.item;a.area=area_;a.life[0]=c.life[0];a.life[1]=c.life[1];a.amount=c.amount;
         a.mission=c.mission;a.unit=c.unit;a.type=c.type;a.flags=c.flags;
-        // The cases lie around the goal, each unit in its own place (as storycases spreads them).
+        // The cases lie around the goal, each unit in its own place (spread around it).
         const double angle=c.unit*2.399963229728653,radius=0.5+double(c.unit%3)*0.45;
         a.at=m->second.destination;a.at[0]+=std::cos(angle)*radius;a.at[2]+=std::sin(angle)*radius;
         out_.actions.push_back(a);en.arriveAt=now_;}

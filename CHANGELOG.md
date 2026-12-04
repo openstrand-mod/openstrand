@@ -9,11 +9,9 @@ verification status is in [STATUS.md](STATUS.md).
 
 - **Cargo and story cargo go through the case ledger in group play, with no setting to turn on.** The server's case ledger
   (one real object per case; [design](docs/design/case-ledger.md)) is now the one way cargo set down, picked up, handed over
-  and story cargo are shared. It replaces the earlier crate sharing (`group_cargo`): older launchers still write that key,
-  and the mod ignores it and says so in its log. `"case_ledger":false` in the game's config switches the ledger off (then
-  no cargo is shared). Split story cargo (`share_story_cases`) follows the orders taken together by default; the launcher's
-  box still opts out. With the ledger on, `story_take_cases`, `story_last_case` and `story_delivered_cargo` have no
-  effect (the ledger keeps one object per case); `story_finish` and `story_early_finish` still apply. Vehicle loads
+  and story cargo are shared. `"case_ledger":false` in the game's config switches the ledger off: then no cargo or story
+  cargo is shared and each game keeps its own. Split story cargo (`share_story_cases`) follows the orders taken together by
+  default; the launcher's box still opts out. `story_finish` and `story_early_finish` still apply. Vehicle loads
   (`group_load`), parked vehicles, lockers and lost-cargo notices are as before.
 - **Launcher: every option says how far it is.** Each control carries a tag in its caption and its help line: **New — please
   test** (story co-op features built and not yet tried live), **Legacy** (the two-player lobby), **In development — not ready
@@ -32,10 +30,6 @@ verification status is in [STATUS.md](STATUS.md).
   the server, each case is in one porter's hands at a time, and whoever takes it has it.
 - **Launcher: the play style Try everything is Everything new (for testers)**: it turns on the story co-op options that still
   need testing and leaves the modes in development and the unfinished options off.
-
-- **Server:** `/coop/cargo` is deprecated: it keeps answering older mods for one more release and is then removed. The
-  rules `story_take_cases`, `story_last_case` and `story_delivered_cargo` stay valid in `world.json` but only older
-  mods read them.
 - **Send diagnostics:** the zip goes to Downloads or the co-op data folder when the Desktop takes no file; a failure
   shows the real reason and the text report to send instead; the launcher's log records it. The zip adds the game's
   graphics settings, the launcher's version and whether it ran as administrator.
@@ -45,6 +39,14 @@ verification status is in [STATUS.md](STATUS.md).
 - **Launcher:** the **Test mode** box (the server owner's rule decides test mode in group play; the launcher never turns it
   on for a solo or two-player game), **Your colour** and **Death animation of others** (the game draws neither), and the
   duplicate **Two players, direct (legacy)** box in Settings. Their old lines in `launcher.ini` are ignored.
+- **The crate sharing `group_cargo` and the server's `/coop/cargo`** (replaced by the case ledger). The mod accepts and
+  ignores `group_cargo` in an older config; an older world file's `cargo` section is ignored. Lost cargo that is already
+  lying in the world as a ledger case is not handed a second time, as it was for crates. The cargo statistics count the
+  ledger's put-downs and takes.
+- **The story cargo choices `story_take_cases`, `story_last_case` and `story_delivered_cargo`**, the server rules of the
+  same names and the pre-ledger story cargo transport they belonged to (case holds, hand-ins as unit events, the recovery
+  file `story-cases-*.json`). The mod accepts and ignores the three keys in an older config, and an older world file that
+  has the rules still loads. `story_finish`, `story_early_finish` and the readiness announcements stay.
 
 ### Fixed
 

@@ -125,8 +125,7 @@ struct Config {
     // group_signs: with online_server and strand_token, the signs other players put up on that server stand here
     // within seconds (`…/coop/signs`), with their kind, comment and likes, and go when taken down (groupsigns.h).
     bool groupSigns=false;
-    bool groupCargo=false;       // group_cargo: accepted for older launchers, does nothing (the case ledger replaced it)
-    bool caseLedger=false;       // case_ledger: cargo and story cargo through the server's case ledger (caseledger.h); on by default in group play, false is the kill switch
+    bool caseLedger=false;       // case_ledger: cargo and story cargo through the server's case ledger (caseledger.h); on by default in group play, "case_ledger":false is the kill switch: cargo and story cargo are not shared then (each game keeps its own)
     bool parkedVehicles=false;   // parked_vehicles: vehicles left for the others through the server, real and drivable there (parked.h)
     bool othersVehicles=false;
     // rider_pose: a porter riding along (J) gets the game's own riding pose (Is_Vehicle and Vehicle_Type on his own
@@ -167,8 +166,8 @@ struct Config {
     bool groupBoard=false;       // group_board: read-only delivery summaries on the server/player page (board.h)
     bool groupCarry=false;       // group_carry: H carries a player near who is down or caught; his game holds him at the carrier's back (carryplayer.h)
     bool groupOrders=false;      // group_orders: standard orders taken together by the players at one terminal, through the server (grouporders.h)
-    bool shareStoryCases=false;  // share_story_cases: split cases of main/sub orders already under way here (storycases.h)
-    std::string storyFinish="each",storyLastCase="delivered",storyDeliveredCargo="remove",storyTakeCases="keep",storyEarlyFinish="allow";
+    bool shareStoryCases=false;  // share_story_cases: the orders under way here are shared through the group (storycases.h) and their cases through the case ledger
+    std::string storyFinish="each",storyEarlyFinish="allow";
     std::string cutsceneSkip="each";   // cutscene_skip: each | majority | all | host, how the players in one cutscene skip it (cutscenevote.h)
     unsigned cutsceneVoteSeconds=60,cutsceneWindowSeconds=120;   // cutscene_vote_seconds 10..120, cutscene_window_seconds 10..600
     bool cutsceneTogether=false;   // cutscene_together: a cutscene waits for the players near, up to the vote seconds

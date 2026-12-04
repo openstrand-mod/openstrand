@@ -1,6 +1,5 @@
 // Read-only cargo research against fake memory: full table, failed pages, independent ids and exact log fields.
 #include "cargo_snapshot.h"
-#include "storycases.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -84,9 +83,6 @@ static void area(){Memory m;for(unsigned i=0;i<3;++i)m.record(i);
 static void provenance(){cargo::Record r;r.slot=17;r.index=1;r.hash=42;r.state=0x107;r.position={1,0,0};
     cargo::Sync sync;CHECK(!sync.mirrored(r));sync.expect({42,{1,0,0},99},100);sync.observe({r},{0,0,0},200);
     CHECK(sync.mirrored(r));auto other=r;other.hash=43;CHECK(!sync.mirrored(other));other=r;++other.index;CHECK(!sync.mirrored(other));
-    storycases::Share share;storycases::Step step;orderload::Case item;item.tag.mission=10;item.tag.unit=2;step.make.push_back(item);
-    storycases::Ops ops;ops.persist=[](const std::string&){return true;};ops.make=[](const orderload::Case&){return true;};
-    r.mission=10;r.unit=2;CHECK(!share.made(r));CHECK(share.apply(step,ops));CHECK(share.made(r));++r.unit;CHECK(!share.made(r));
 }
 int main(){commands();counts();fields();failuresAndBounds();area();provenance();
     if(failures){std::fprintf(stderr,"%u cargosnapshot oracle failures\n",failures);return 1;}

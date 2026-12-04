@@ -93,8 +93,6 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
 #endif
     if(key=="story_cases")return value=="players"?"Story cargo: each player's own sharing setting applies.":
         value=="off"?"Story cargo: nobody shares story cases.":"Story cargo: every player with group orders enabled shares story cases, without a local sharing setting.";
-    if(key=="story_take_cases")return value=="players"?"Story cargo: each player's own take-order setting applies.":
-        value=="keep"?"Story cargo: you keep all cases when taking an order.":"Story cargo: taking an order removes fresh carried duplicates already held by your group.";
     if(key=="story_finish")return value=="players"?"Story cargo: each player's own finish style applies.":
         value=="host"?"Story cargo: the story host hands in; friends can choose the host's finished save at their next start. Everyone can still finish independently.":
         value=="together"?"Story cargo: wait for players with the order at their destinations, then hand in together.":"Story cargo: each player finishes independently.";
@@ -105,10 +103,6 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="story_early_finish")return value=="players"?"Story cargo: each player's own early-finish setting applies.":
         value=="all"?"Story cargo: a story order is finished only with every case; partial deliveries stay possible.":
         value=="ask"?"Story cargo: finishing a story order with cases missing needs the agreement of everyone who has the order.":"Story cargo: everyone may finish a story order with cases missing, as the game allows.";
-    if(key=="story_last_case")return value=="players"?"Story cargo: each player's own last-case setting applies.":
-        value=="delivered"?"Story cargo: missing cases wait for a friend's hand-in, then arrive at the destination.":"Story cargo: missing cases arrive when you reach the destination, even while friends carry them.";
-    if(key=="story_delivered_cargo")return value=="players"?"Story cargo: each player's own delivered-cargo setting applies.":
-        value=="remove"?"Story cargo: carried cases already delivered by another player are removed.":"Story cargo: you keep carried cases already delivered by another player.";
 #ifdef MUTANT_CUTSCENE_TEXT
     if(key=="cutscene_skip")return key+" "+value;
 #endif
@@ -392,57 +386,15 @@ Reply World::signs(const std::string& token,const std::string& since,int64_t now
     out.set("wait_ms",timers().signsWaitMs);out.set("signs",list);out.set("removed",removed);out.set("more",more);
     return ok(out);
 }
-void World::cargoPrune(int64_t now){
-    // Cargo nobody took in a week goes (an item delivered or destroyed far from every player is never told).
-    for(auto it=crates_.begin();it!=crates_.end();){
-#ifndef MUTANT_CARGO_FOREVER
-        if(now-it->second.placed>CargoKeepSeconds){crateGone(it->first);it=crates_.erase(it);dirty_=true;continue;}
-#endif
-        ++it;}
-}
-Reply World::cargoSay(const std::string& token,const std::string& body,int64_t now){
-    std::lock_guard<std::mutex> g(lock_);
-    auto* me=chatPlayer(token,now);
-    if(!me)return noticeTokenRefused();
-#ifndef MUTANT_CARGO_OFF
-    if(policy_.cargo!="on")return refuse(403,"cargo-off","cargo is not shared on this server");
-#endif
-    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"cargo","not JSON");}
-    const std::string op=d.get("op").string();
-    cargoPrune(now);
-    if(op=="take"){
-        auto found=crates_.find(d.get("id").string());
-        if(found==crates_.end())return refuse(409,"cargo-taken","someone took it first, or it is gone");
-        players_.at(me->key).stats.add(stats::CargoTaken);
-        note("cargo "+found->first+" taken by "+me->name);crateGone(found->first);crates_.erase(found);dirty_=true;++changes_;
-        Value out=Value::object();out.set("format",1);return ok(out);}
-    if(op!="place")return refuse(400,"cargo","op is place or take");
-    auto finite=[&](const char* k,double& out){const Value& v=d.get(k);if(v.isInt()||v.kind()==json::Value::Real)out=v.real();else return false;return std::isfinite(out)&&std::fabs(out)<1e7;};
-    Crate c;c.creator=me->id;c.placed=now;
-    const Value& h=d.get("hash");
-    if(!h.isInt()||h.integer()==0||!finite("x",c.x)||!finite("y",c.y)||!finite("z",c.z))return refuse(400,"cargo","hash and a place (x, y, z) are needed");
-    c.hash=uint64_t(h.integer());finite("yaw",c.yaw);c.area=std::clamp<int64_t>(d.get("area").integer(),0,65535);
-    size_t mine=0;for(auto& k:crates_)if(k.second.creator==me->id)++mine;
-#ifndef MUTANT_CARGO_UNLIMITED
-    if(mine>=CargoPerPlayer)return refuse(429,"cargo-limit","you have 200 crates lying here: take some back first");
-    if(crates_.size()>=CargoMax){   // the oldest goes
-        auto oldest=std::min_element(crates_.begin(),crates_.end(),[](auto& a,auto& b){return a.second.placed!=b.second.placed?a.second.placed<b.second.placed:a.first<b.first;});
-        crateGone(oldest->first);crates_.erase(oldest);}
-#endif
-    c.id=freshId("k",me->id);c.stamp=++stamps_;crates_[c.id]=c;dirty_=true;++changes_;
-    players_.at(me->key).stats.add(stats::CargoPlaced);
-    note("cargo "+c.id+" set down by "+me->name);
-    Value out=Value::object();out.set("format",1);out.set("id",c.id);return ok(out);
-}
 Reply World::eventSay(const std::string& token,const std::string& body,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
     auto* me=chatPlayer(token,now);
     if(!me)return noticeTokenRefused();
     Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
-    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","casehold","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
+    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
         d.get("value").integer()>(storycases::finishKind(kind)?storycases::NonceMax:1000))
-        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, casehold, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear or cutscene, an integer key, a value 0..1000");
+        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear or cutscene, an integer key, a value 0..1000");
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
@@ -473,9 +425,8 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
 #endif
 
 #ifndef MUTANT_STORYCASES_LIFECYCLE
-        if(kind=="order"&&storycases::reserved(party))return refuse(400,"story-party","story parties only share case units and holds");
+        if((kind=="order"||kind=="unit")&&storycases::reserved(party))return refuse(400,"story-party","a party of an order is a number below 2^52 (the larger ones are reserved)");
 #endif
-        if(kind!="caseready"&&!finishing&&(storycases::reserved(party)||kind=="casehold")&&!storycases::valid(party,key))return refuse(400,"story-party","case party must name the unit's mission");
         if((kind!="caseready"&&!finishing&&!d.get("party").isInt())||party<1||party>MaxParty||(kind=="order"&&(value<1||value>3))||(kind=="unit"&&value!=1))
             return refuse(400,"event","an order needs a party 1..2^53-1 and a value 1 (start), 2 (success) or 3 (fail); a unit the value 1");
         auto numbers=[&](const char* k,std::vector<double>& out,size_t most,double bound){
@@ -483,27 +434,11 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
             if(v.kind()!=json::Value::Array||v.items().size()>most)return false;
             for(auto& x:v.items()){if(!x.isInt()&&x.kind()!=json::Value::Real)return false;const double n=x.real();if(!std::isfinite(n)||std::fabs(n)>bound)return false;out.push_back(n);}
             return true;};
-        if(!numbers("place",place,3,1e7)||(!place.empty()&&place.size()!=3)||!numbers("data",data,kind=="casehold"?6:kind=="finishask"?storycases::AskUnitsMax:kind=="unit"&&storycases::reserved(party)?7:EventDataMax,finishing?double(storycases::NonceMax):1e10))
+        if(!numbers("place",place,3,1e7)||(!place.empty()&&place.size()!=3)||!numbers("data",data,kind=="finishask"?storycases::AskUnitsMax:EventDataMax,finishing?double(storycases::NonceMax):1e10))
             return refuse(400,"event","place is three numbers; data is bounded by the event kind");
 #ifndef MUTANT_EARLY_SERVER_DATA
         if(finishing&&(!storycases::finishValid(kind,key,value,place,data)||!d.get("serial").isInt()||d.get("serial").integer()<1))
             return refuse(400,"story-early","a mission, a whole number 0 or above, the unit numbers or the asking player, and a positive sequence are needed");
-#endif
-        if(kind=="casehold"){
-            if(!d.get("serial").isInt()||d.get("serial").integer()<=0)return refuse(400,"story-case","a positive hold sequence is needed");
-            auto word=[](double n){return n>=1&&n<=4294967295.0&&std::floor(n)==n;};
-            if((value!=0&&value!=1)||place.size()!=3||data.size()!=6||!word(data[0])||!word(data[1])||
-                data[2]<1||data[2]>15||std::floor(data[2])!=data[2]||!(int(data[2])&1)||(int(data[2])&2)||data[3]!=1||
-                data[4]<-1||data[4]>100000||data[5]<-1||data[5]>100000)return refuse(400,"story-case","a story tag, name and place are needed");
-        }
-        if(kind=="unit"&&storycases::reserved(party)&&((data.size()!=3&&data.size()!=7)||data[0]<0||data[0]>4294967295.0||std::floor(data[0])!=data[0]||std::fabs(data[1])>100000||std::fabs(data[2])>100000))
-            return refuse(400,"story-unit","a packed word and two condition values are needed");
-#ifndef MUTANT_STORYCASES_UNIT_DATA
-        if(kind=="unit"&&storycases::reserved(party)&&data.size()==7){
-            auto word=[](double n){return n>=1&&n<=4294967295.0&&std::floor(n)==n;};
-            if(!word(data[3])||!word(data[4])||data[5]<1||data[5]>15||std::floor(data[5])!=data[5]||!(int(data[5])&1)||(int(data[5])&2)||data[6]!=1||data[1]<-1||data[2]<-1)
-                return refuse(400,"story-unit","the appended item, name, flags and type must form a story tag");
-        }
 #endif
     }
     // What a player put into a structure (README, "Materials and repairs on shared structures"): his own entry per
@@ -589,18 +524,6 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         if(last>=serial)return refuse(409,"finish-sequence","an older early-finish announcement was ignored");
 #endif
         last=serial;
-    }
-    if(kind=="casehold"){
-#ifndef MUTANT_STORYCASES_SEQUENCE
-        auto& serials=events_[at].serials;const uint64_t serial=uint64_t(d.get("serial").integer());
-        if(serials[me->id]>=serial)return refuse(409,"case-sequence","an older case hold or release was ignored");
-        serials[me->id]=serial;found=events_.find(at);
-#endif
-#ifndef MUTANT_STORYCASES_FIRST
-        if(found!=events_.end()&&found->second.by!=me->id&&found->second.value==1&&now-found->second.at<storycases::HoldSeconds)
-            return refuse(409,"case-held","another porter holds this unit");
-        if(value==0&&found!=events_.end()&&!found->second.by.empty()&&found->second.by!=me->id)return refuse(409,"case-owner","only its holder releases a unit");
-#endif
     }
     if(kind=="supply"){
         size_t mine=0;for(auto& e:events_)if(std::get<0>(e.first)=="supply"&&e.second.by==me->id)++mine;
@@ -797,11 +720,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         if(kind=="supply"){const Player* by=playerById(e.second.by);if(!by||!contributes(*by))continue;}   // whatever stops him now stops what he put in before
 #endif
 #ifndef MUTANT_EVENTS_OWN
-        if(e.second.by==myId&&kind!="casehold"&&kind!="caseready"&&!storycases::finishKind(kind)
-#ifndef MUTANT_STORYCASES_SERVER_ACK
-            &&!(kind=="unit"&&storycases::reserved(std::get<2>(e.first)))
-#endif
-        )continue;
+        if(e.second.by==myId&&kind!="caseready"&&!storycases::finishKind(kind))continue;
 #endif
 #ifndef MUTANT_EVENTS_FOREVER
         if(now-e.second.at>eventKeep(kind))continue;
@@ -810,7 +729,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         if(list.items().size()>=BuiltFullMax){more=true;break;}
         cursor=e.second.stamp;
         Value v=Value::object();v.set("kind",kind);v.set("key",std::get<1>(e.first));v.set("value",e.second.value);
-        if(kind=="casehold"||kind=="caseready"||storycases::finishKind(kind)||(kind=="unit"&&storycases::reserved(std::get<2>(e.first)))){
+        if(kind=="caseready"||storycases::finishKind(kind)){
             v.set("stamp",int64_t(e.second.stamp));v.set("own",e.second.by==myId);}
         if(orderKind(kind)||kind=="voidout"){
             if(kind=="finishask")if(auto* player=playerById(e.second.by))v.set("name",player->name);   // the server says whose question it is
@@ -835,35 +754,6 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
     more=false;
 #endif
     Value out=Value::object();out.set("format",1);out.set("on",on);out.set("orders",orders);out.set("version",epoch_+"-"+std::to_string(more?cursor:stamps_));out.set("full",full);out.set("wait_ms",timers().eventWaitMs);out.set("events",list);
-    return ok(out);
-}
-Reply World::cargoRead(const std::string& token,const std::string& since,int64_t now){
-    std::lock_guard<std::mutex> g(lock_);
-    auto* me=chatPlayer(token,now);
-#ifndef MUTANT_CARGO_TOKEN
-    if(!me)return noticeTokenRefused();
-#endif
-    const std::string myId=me?me->id:std::string();
-    cargoPrune(now);
-    uint64_t after=0;bool full=true;const std::string mark=epoch_+"-";
-    if(since.size()>mark.size()&&since.size()<=mark.size()+19&&since.compare(0,mark.size(),mark)==0){
-        uint64_t n=0;bool digits=true;for(size_t i=mark.size();i<since.size();++i){digits=digits&&since[i]>='0'&&since[i]<='9';if(digits)n=n*10+uint64_t(since[i]-'0');}
-        if(digits&&n<=stamps_&&n>=cargoFloor_){after=n;full=false;}}
-    Value list=Value::array(),removed=Value::array();bool more=false;
-    const bool on=policy_.cargo=="on";
-    for(auto& k:crates_){
-        const Crate& c=k.second;
-        if(!on)break;
-#ifndef MUTANT_CARGO_OWN
-        if(c.creator==myId)continue;   // his game has it
-#endif
-        if(!full&&c.stamp<=after)continue;
-        if(list.items().size()>=BuiltFullMax){more=true;continue;}
-        Value v=Value::object();v.set("id",c.id);v.set("hash",int64_t(c.hash));v.set("x",c.x);v.set("y",c.y);v.set("z",c.z);v.set("yaw",c.yaw);v.set("area",c.area);
-        list.push(v);}
-    if(!full)for(auto& d:cargoGone_)if(d.second>after)removed.push(d.first);
-    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
-    out.set("wait_ms",timers().cargoWaitMs);out.set("crates",list);out.set("removed",removed);out.set("more",more);
     return ok(out);
 }
 Reply World::mapRead(const std::string& token,int64_t now,const std::string& xText,const std::string& yText,const std::string& areaText){
@@ -1399,6 +1289,10 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
         d.set("to",account);}
     auto before=cases_.version();auto a=cases_.say(me->id,d,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
     if(cases_.version()!=before){dirty_=true;++changes_;}
+    // The cargo statistics count what a porter set down in the world and what he took from it.
+    if(a.status==200&&d.isObject()){const std::string op=d.get("op").string();
+        if(op=="put"&&d.get("where").string()=="ground")players_.at(me->key).stats.add(stats::CargoPlaced);
+        else if(op=="take")players_.at(me->key).stats.add(stats::CargoTaken);}
 #ifndef MUTANT_CASES_NO_HOLDER_NAME
     nameHolders(a.body,[&](const std::string& id){for(const auto& kv:players_)if(kv.second.id==id)return kv.second.name;return std::string();});
 #endif

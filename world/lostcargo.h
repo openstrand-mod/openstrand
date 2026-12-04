@@ -4,8 +4,8 @@
 // can deliver (`findMissions`, `setMissionProgress`); the owner learns of the delivery (`getOrderedMissions`, a like in
 // his like history, and the mod's notice). The message shapes are the game's own (../mod/game_offsets.md, "Lost cargo
 // (missions)"). Game-free and pure: the World keeps the missions and applies the policy; this is what one mission is,
-// how a body is read, which missions a game is handed, who may change one, and when a mission is a crate already shared
-// as cargo set down for the others (`cargo`, world.h cargoSay), so that one crate never arrives twice.
+// how a body is read, which missions a game is handed, who may change one, and when a mission is already lying in the world
+// in the case ledger (cases.h), so that one case never arrives twice.
 #include "json.h"
 #include <algorithm>
 #include <cmath>
@@ -26,13 +26,13 @@ inline bool named(const std::vector<std::string>& names,const std::string& s){re
 // world MaxMissions. A mission nobody delivered goes after KeepSeconds; one delivered or ended stays EndedSeconds for its
 // owner's game to hear of it. One answer of findMissions holds at most MaxFound. Delivering another player's lost cargo
 // gives him LikesPerDelivery likes. Baggage places are centimetres (the game multiplies metres by 100); a case matches a
-// crate set down for the others within MatchMetres.
+// case lying in the world in the ledger within MatchMetres.
 constexpr size_t MaxPerCall=64,MaxBaggages=64,MaxAmmo=16,MaxPerPlayer=256,MaxMissions=20000,MaxFound=200,MaxQids=256,MaxTargets=256,MaxTextBytes=64;
 constexpr int64_t KeepSeconds=14*24*3600,EndedSeconds=7*24*3600,LikesPerDelivery=10,MaxCoordinate=1000000000;
 constexpr double MatchMetres=3;
 // One mission as the server keeps it. Ids and times are the server's: `registered` and `expires` in seconds (the game
 // reads `rt` and `et` in milliseconds). The optional parts are kept as the game sent them, with only the keys the game
-// has (null when absent). `asCargo`: its cases are crates already shared as cargo set down (never handed as lost cargo).
+// has (null when absent). `asCargo`: its cases are cases already lying in the world in the case ledger (never handed as lost cargo).
 // `stamp`: when its state last changed (the World's counter); `deliveredBy`, `delivered`: who delivered it, when.
 struct Mission {
     std::string id,creator,worker,mt,omt,state="Available";
@@ -223,11 +223,11 @@ inline int progress(Mission& m,const std::string& asker,const std::string& state
     if(state=="Available")m.worker.clear();
     return 200;
 }
-// A crate set down for the others (world.h cargoSay): its owner, the item hash, where (metres, game axes).
+// A case lying in the world in the case ledger (cases.h): its owner, the item hash, where (metres, game axes).
 struct Crate { std::string creator;uint64_t hash=0;double x=0,y=0,z=0; };
-// Is this mission crates already shared as cargo set down: every case one of its owner's crates, the same item and
-// within MatchMetres, each crate once. Such a crate is handed through `cargo` already; as lost cargo it would be there
-// twice. (Cargo set down shares an ordinary crate by its item hash, which is the case's `nm` for cargo without an order.)
+// Is this mission already lying in the ledger: every case one of its owner's cases, the same item and
+// within MatchMetres, each case once. Such a case is handed through the ledger already; as lost cargo it would be there
+// twice. (The ledger case's item hash is the lost case's `nm`.)
 inline bool sharedAsCargo(const Mission& m,const std::vector<Crate>& crates){
     if(m.b.items().empty())return false;
     std::vector<bool> used(crates.size(),false);

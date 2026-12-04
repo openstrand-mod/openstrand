@@ -362,44 +362,30 @@ namespace mod_runtime {
             if(auto at=serverAt())storyPolicyRead=std::async(std::launch::async,[a=*at]{
                 return mod::strand::get(a.address,a.port,a.base+"/coop/policy",std::string(),mod::strand::ConnectMs);});
         }
-        auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,config.storyLastCase,config.storyDeliveredCargo,now,config.storyTakeCases,config.storyFinish,config.storyEarlyFinish);
-        if(config.caseLedger&&settings.sharing&&(settings.takeCases!="keep"||settings.lastCase!="delivered"||settings.deliveredCargo!="remove"))
-            noteLimited("storycases-retired",3600000,"STORYCASES story_take_cases, story_last_case and story_delivered_cargo have no effect with the case ledger: it keeps each case as one object");
+        auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,now,config.storyFinish,config.storyEarlyFinish);
         if(storyPolicy.noticeOrders(settings)){note("STORYCASES server requested sharing; group_orders is off, story sharing unavailable\n");}
         if(settings.sharing)groupCourier();
         auto anchor=anchorNow();
         if(anchor.entity&&anchor.entity!=storyCasesPorter){
             if(!storyCases.underWay().empty()){std::ostringstream o;o<<"STORYCASES orders no longer under way: a load (the porter changed); orders";for(auto m:storyCases.underWay())o<<" "<<m;o<<"\n";note(o.str().c_str());}
             storyCases.reset();storyCasesPorter=anchor.entity;}
-        if(!storyCasesRead){
-            // The same redirected save-account discovery used by story resync. The ledger is outside the saves,
-            // in the mod's data folder, so loading an older checkpoint cannot forget a removed case.
-            try {
-                auto account=mod::story::account(modFolder);storyCasesFile=modFolder/("story-cases-"+std::to_string(account.id)+".json");
-                std::ifstream f(storyCasesFile);std::stringstream b;b<<f.rdbuf();
-                if(f&& !storyCases.load(b.str())){note("STORYCASES recovery file unreadable; world copies kept\n");return;}
-                storyCasesSaved=storyCases.dump();storyCasesRead=true;
-            }catch(const std::exception& e){noteLimited("storycases-account",60000,std::string("STORYCASES save account not found yet (tried again later): ")+e.what());return;}   // account discovery is retried after a save tree appears
-        }
         mod::storycases::View v;v.wall=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count());v.connected=config.group&&crowd&&crowd->client().online();v.sharing=settings.sharing&&storyCasesOn&&!config.strandToken.empty();
-        v.finish=settings.finish;v.takeCases=settings.takeCases;v.lastCase=settings.lastCase;v.deliveredCargo=settings.deliveredCargo;
-        v.gated=!cache.available||cache.gated||!anchor.entity;v.event=inEvent;v.loading=worldGoing().second;
+        v.finish=settings.finish;
+        const bool gated=!cache.available||cache.gated||!anchor.entity;
+        v.loading=worldGoing().second;
         v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
         v.units=mod::orders::readUnits(*sampler,sampler->base);
-        uint64_t manager=0,table=0;if(cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager&&sampler->read(manager,&table,8)&&table==cargoManagerVtable)
-            v.records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords);
-        else {v.gated=true;v.recordsKnown=false;}   // keep retrying the journal, but no game writes without a cargo table
         if(anchor.pose.available)v.porter=mod::puppet::transform(anchor.pose).position;
-        if(!v.gated&&!v.event)try {auto call=mod::orders::nativeGoal(*sampler);
+        if(!gated&&!inEvent)try {auto call=mod::orders::nativeGoal(*sampler);
             for(auto& g:mod::orders::readGoals(*sampler,sampler->base,0,call)){
                 if(g.found)earlyGoals[g.id]=g.points==0||g.points==1;   // 0: the order's own goal point; -1: unknown
                 if(g.points>1)v.multipleGoals.insert(g.id);
                 else if(g.found)v.goals[g.id]={g.at[0],g.at[1],g.at[2]};
             }
-        }catch(const std::exception& e){noteLimited("storycases-goals",60000,std::string("STORYCASES order goal points unreadable (destination arrivals wait): ")+e.what());}   // destination arrivals wait for a readable goal
+        }catch(const std::exception& e){noteLimited("storycases-goals",60000,std::string("STORYCASES order goal points unreadable (the destination is not known): ")+e.what());}
         const std::set<uint64_t> underWayBefore=storyCases.underWay();
         auto step=storyCases.step(v,now);
-        // Say why an order left the orders under way (once, at the look it happened): the first thing a lost case or a stuck hand-in needs.
+        // Say why an order left the orders under way (once, at the look it happened).
         for(auto m:underWayBefore)if(!storyCases.underWay().count(m)){
             std::ostringstream o;o<<"STORYCASES order "<<m<<" no longer under way: ";
             const mod::orders::Order* found=nullptr;for(auto& x:v.orders)if(x.id==m)found=&x;
@@ -409,9 +395,8 @@ namespace mod_runtime {
             else if(found->state!=mod::orders::Progress)o<<"given up or failed (state "<<found->state<<" result "<<unsigned(found->result)<<")";
             else o<<"no longer shared (fewer than two cases, several goal points, or sharing off)";
             o<<"\n";note(o.str().c_str());}
-        // With the case ledger on, the ledger keeps the units of these orders (caseledger.h; docs/design/case-ledger.md, "Story units in
-        // the ledger"): the holds, hand-ins and recovery journal are not carried out, no copy is removed or made here. The finish policies
-        // above stay. The ledger is given what this look read: the orders under way, their delivered rows, where they are handed in.
+        // The case ledger keeps the units of these orders (caseledger.h; docs/design/case-ledger.md, "Story units in the ledger"). It is
+        // given what this look read: the orders under way, their delivered rows, where they are handed in.
         caseMissions.clear();
         if(config.caseLedger){
             // An order that leaves the orders under way completed: its last hand-in ends it before the row is read delivered.
@@ -422,27 +407,9 @@ namespace mod_runtime {
                 for(auto& u:v.units)if(u.mission==m&&u.state==mod::orders::Delivered)x.delivered.insert(u.unit);
                 auto goal=v.goals.find(m);if(goal!=v.goals.end()){x.hasDestination=true;x.destination=goal->second;}
                 caseMissions[m]=x;}
-            step.remove.clear();step.make.clear();step.taking.clear();step.redundant.clear();step.destination.clear();step.waiting.clear();
-            step.say.erase(std::remove_if(step.say.begin(),step.say.end(),[](const mod::groupevents::Event& e){return e.kind=="unit"||e.kind=="casehold";}),step.say.end());
         }
         lookEarlyFinish(v,settings,now);
-        mod::storycases::Ops ops;
-        ops.persist=[this](const std::string& text){
-            if(text==storyCasesSaved)return true;
-            auto temp=storyCasesFile;temp+=".tmp";
-            {std::ofstream f(temp,std::ios::binary|std::ios::trunc);if(!f)return false;f<<text;f.flush();if(!f)return false;}
-#ifdef _WIN32
-            if(!MoveFileExW(temp.c_str(),storyCasesFile.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))return false;
-#else
-            std::error_code ec;std::filesystem::rename(temp,storyCasesFile,ec);if(ec)return false;
-#endif
-            storyCasesSaved=text;return true;
-        };
-        ops.remove=[this](uint32_t n){if(cargoDelete)cargoDelete(n);};
-        ops.make=[this](const mod::orderload::Case& c){needOrderCaseCreate();return orderCaseCreate&&orderCaseCreate(c);};
-        ops.log=[this](const std::string& line){note((line+"\n").c_str());};
-        ops.info=[this](const std::string& text){orderLines.push_back(mod::debugmenu::wide(text));};
-        if(!storyCases.apply(step,ops)){note("STORYCASES recovery file could not be written\n");return;}
+        for(auto& line:step.info)orderLines.push_back(mod::debugmenu::wide(line));
         for(auto& line:step.log)note((line+"\n").c_str());
         if(!step.say.empty())if(auto* courier=groupCourier())courier->send(std::move(step.say));
     }
