@@ -17,6 +17,7 @@ base-objcache:
 	python3 -B tools/test_objcache.py
 	python3 -B tools/test_test_cache.py
 	python3 -B tools/test_testports.py
+	python3 -B tools/test_story_state.py
 base-common:
 	$(MAKE) -C common test
 base-testsaves:
