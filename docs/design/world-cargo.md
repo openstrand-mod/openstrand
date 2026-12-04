@@ -168,8 +168,9 @@ installed. `share_world_cargo` (on by default with `case_ledger` in group play) 
 keep-out; stolen ledger cases use the ledger whenever it is enabled.
 
 A stolen case has `where: mule`, `holder: <locator UUID>`, and no local carrier id on the server. The MULE's authority
-reports `put` with `where: mule`, `carrier: <UUID>`; carrier 8 never counts as the porter holding it. The case's
-position follows the MULE. The server remembers the reporting account as custodian so it can report a distant
+reports `put` with `where: mule`, `carrier: <UUID>`; carrier 8 never counts as the porter holding it.
+The MULE's authority also reports a case gathered from `ground` this way when its porter is within 150 m of the case.
+The case's position follows the MULE. The server remembers the reporting account as custodian so it can report a distant
 landing; a nearby game may take over reports on an authority change. Other games create no case until a `put` to
 `ground` or `shelf`. Unknown: custody recovery after the authority disconnects while a MULE still carries the case.
 

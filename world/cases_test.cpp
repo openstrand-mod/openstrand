@@ -465,4 +465,17 @@ static void muleRounds(){
     CHECK(l.say("ann",put).status==200&&l.s.find(held)->where=="shelf");
     Policy policy;setPolicy(policy,"mule_restock_minutes=1");CHECK(policy.muleRestockMinutes==1);World w;w.setPolicy(policy);World back;back.restore(w.snapshot());CHECK(back.policy().muleRestockMinutes==1);
 }
-int main(){mapCargo();muleRounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+static void muleGround(){
+    const std::string uuid="0123456789abcdef0123456789abcdef";
+    for(double distance:{150.,400.}){
+        Lab l;auto id=l.make("ann",1,"ground",100);l.places["bob"].x=100+distance;
+        auto put=l.step(id,"put");put.set("where","mule");put.set("carrier",uuid);
+        put.set("x",700);put.set("y",0);put.set("z",0);put.set("area",1);
+        const auto before=l.s.save().dump();auto answer=l.say("bob",put);
+        if(distance==150){
+            CHECK(answer.status==200&&l.s.find(id)->where=="mule"&&l.s.find(id)->holder==uuid&&l.s.find(id)->custodian=="bob");
+            CHECK(l.s.find(id)->carrier.empty()&&l.s.find(id)->at.x==700);
+        }else CHECK(answer.status==403&&l.s.save().dump()==before);
+    }
+}
+int main(){mapCargo();muleRounds();muleGround();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

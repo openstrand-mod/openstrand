@@ -1040,7 +1040,7 @@ static void muleCargo(){
     feed(a);feed(b);for(int k=0;k<20;++k){pump(a);pump(b);}CHECK(a.count(Crate)==1&&b.count(Crate)==1);
     // Shelves are also a landing, never a porter take from carrier 8.
     r=a.rec(x);if(!r)return;r->state=2u<<8;r->carrier=8;r->mule=uuid;r->muleAuthority=true;
-    // Another case on the ground is not ours to steal here: test below starts with the ledger's mule state directly.
+    // The shelf test starts with the ledger's mule state directly.
     Game shelf("ann");boot(shelf);auto h=spawn(shelf,123);shelf.rec(h)->type=0;
     shelf.core.feed(200,feedOf({cj("cstolen","mule",uuid,1,0,0,123)}),shelf.now);shelf.tick();
     shelf.rec(h)->carrier=9;o=shelf.tick();CHECK(find(o,Op::Put)&&find(o,Op::Put)->where=="shelf");
@@ -1050,6 +1050,27 @@ static void muleCargo(){
     late.now+=31000;rounds.mules[0].waitMs=0;late.core.feed(rounds,late.now);lateSlot=spawn(late,Other);late.tick();CHECK(late.rec(lateSlot));
     // The kill switch never claims MULE loot.
     Config off;off.worldCargo=false;Game solo("solo",off);boot(solo);auto z=spawn(solo,99);solo.set(z,2,0,0,0);CHECK(!find(solo.tick(),Op::Make));
+}
+// A MULE gathers a mapped ground case: only its authority reports custody, and no copy deletes it while waiting.
+static void muleGround(){
+    const std::string uuid="0123456789abcdef0123456789abcdef",id="m"+uuid+".1";
+    for(bool authority:{false,true}){
+        Game g("ann");boot(g);auto slot=ground(g,id,5);
+        CHECK(g.core.caseOf(slot)==id);
+        g.set(slot,2,7,2,3);auto r=g.rec(slot);r->carrier=8;r->mule=uuid;r->muleAuthority=authority;
+        auto o=g.tick();const Request* put=find(o,Op::Put);
+        CHECK(!has(o,Action::Delete)&&g.rec(slot)&&g.core.caseOf(slot)==id);
+        if(authority){
+            CHECK(put&&put->id==id&&put->where=="mule"&&put->carrier==uuid&&put->at==std::array<double,3>{7,2,3}&&put->area==g.area);
+            CHECK(put&&put->fromWhere=="ground"&&put->fromHolder.empty());
+        }else{
+            CHECK(!put);
+            auto reqs=g.collect(2000);CHECK(!find(reqs,Op::Put)&&deletes(g)==0&&g.rec(slot));
+            // Authority can arrive later; the mapped record must survive until then.
+            if(g.rec(slot))g.rec(slot)->muleAuthority=true;
+            o=g.tick();put=find(o,Op::Put);CHECK(put&&put->where=="mule"&&put->carrier==uuid&&!has(o,Action::Delete));
+        }
+    }
 }
 // A stolen case that lands in a MULE post is a shelf case held by the post: its carrier is the construction id and slot
 // kind (worldpost.h), never the local carrier id. Without a known construction the existing storage text stays.
@@ -1071,7 +1092,7 @@ static void postCarrier(){
     auto o2=k.tick();const Request* p2=find(o2,Op::Put);
     CHECK(p2&&p2->where=="shelf"&&p2->carrier=="locker");
 }
-int main(){mapCargo();muleCargo();postCarrier();storagePlaces();makeRefs();
+int main(){mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();

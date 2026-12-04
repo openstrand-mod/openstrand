@@ -592,14 +592,18 @@ void Core::convergeLocal(uint64_t slot,Local& l){
     // The MULE's authority reports theft and landing; sleepy copies never draw the case.
 #ifndef MUTANT_CASELEDGER_MULE_STOLEN_IGNORED
     if(l.where==OnMule){
-        if(mine&&l.muleAuthority&&!l.mule.empty()&&now_>=en.retryAt){
+        bool taken=mine;
+#ifndef MUTANT_CASELEDGER_MULE_GROUND_IGNORED
+        taken=taken||c.where=="ground";
+#endif
+        if(taken&&l.muleAuthority&&!l.mule.empty()&&now_>=en.retryAt){
             Request q=base(Op::Put,en);q.where="mule";q.carrier=l.mule;q.at=l.position;q.area=area_;
             en.opTag=send(q,Pending{});return;}
         if(c.where=="mule"&&c.holder==l.mule&&l.muleAuthority){
             if(now_>=en.movedAt+cfg_.moveEveryMs&&dist(l.position,c.at)>cfg_.moveRange){Request q=base(Op::Put,en);q.where="mule";q.carrier=l.mule;q.at=l.position;q.area=area_;en.opTag=send(q,Pending{});en.movedAt=now_;}
             return;}
         // A pending/unknown authority is left alone until it can report; never call it used-up.
-        if(mine)return;
+        if(taken)return;
         deleteLocal(slot,l);return;}
     if(c.where=="mule"){
         if(l.muleAuthority&&(l.where==InWorld||stored(l.where))&&now_>=en.retryAt){

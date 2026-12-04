@@ -15,6 +15,7 @@
 namespace world::cases {
 constexpr size_t PerPlayer=200,MaxCases=20000,PageMax=256,GoneMax=40000;
 constexpr int64_t LeaseSeconds=10,LifeSeconds=5,EndedSeconds=600;
+constexpr double MuleGatherRange=150;   // the MULE's authority porter must be near the case it gathered from the ground
 constexpr size_t UnitsDoneMax=20000;   // delivered story units kept (final for the group); the oldest go beyond this
 struct Place { double x=0,y=0,z=0,yaw=0;int64_t area=0,seen=0;bool known=false; };
 using Lookup=std::function<Place(const std::string&,const std::string&,const std::string&)>;
@@ -157,6 +158,11 @@ public:
             if(!near(here,c.at,10))return error(403,"far",&c);
             c.destroyed.insert(me);if(me!=c.owner&&c.destroyed.size()<2){touch(c,now);return done(c);}
         }else if(!held&&!(op=="put"&&((storage(c.where)&&c.holder==me)
+            ||(c.where=="ground"&&d.get("where").string()=="mule"
+#ifndef MUTANT_CASES_MULE_GROUND_ANYWHERE
+                &&near(here,c.at,MuleGatherRange)
+#endif
+            )
 #ifndef MUTANT_CASES_MULE_RELEASE_ANYWHERE
             ||(c.where=="mule"&&(c.custodian==me||near(here,c.at,15)))
 #else
