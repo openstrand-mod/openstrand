@@ -69,7 +69,7 @@ def strip_property(library,world):
             oracle(run([g],8,lambda:has(strip(g),'Meet at the destination')),('the second state never drew',panel(g)))
             oracle(has(strip(g),'2 of 3 there') and has(strip(g),'waiting for Bob') and panel(g)['strip']['sets']>sets,('the together strip',strip(g)))
             oracle(run([g],8,lambda:strip(g)==[]),('a state with nothing pending still shows the strip',strip(g)))
-            oracle(panel(g)['strip']['hides']>=3 and panel(g)['strip']['made']==3,('rows hidden, not made again',panel(g)['strip']))
+            oracle(panel(g)['strip']['hides']>=1 and panel(g)['strip']['made']==1,('the block hidden, not made again',panel(g)['strip']))
         finally:g.close()
 
 def panel_property(library,world):
@@ -79,7 +79,7 @@ def panel_property(library,world):
             replay(g,[(0,golden('shared_order_each'))]);run([g],2,lambda:strip(g)!=[])
             oracle(strip(g)!=[],('no strip',panel(g)))
             hold(g,'F4',2500)
-            oracle(run([g],6,lambda:board(g)!=[]),('holding F4 never drew the panel',panel(g),g.log()[-500:]))
+            oracle(run([g],6,lambda:has(board(g),'You can:')),('holding F4 never drew the panel',panel(g),g.log()[-500:]))
             b=board(g)
             oracle(b[0].startswith('GROUP STORY') and has(b,'[Y] Case 1: on your back') and has(b,'[B] Case 2: Bob carries it') and has(b,'[g] Case 3: on the ground, free to take'),('the cases',b))
             oracle(has(b,'You: under way, carries 1 case') and has(b,'Rules for finishing: finish alone') and has(b,'You can:'),('players, rules, options',b))
@@ -114,7 +114,7 @@ def decisions_property(library,world):
             replay(g,[(0,golden('early_question_to_me')),(5000,golden('early_ask_mine')),(10000,golden('early_permit'))])
             oracle(run([g],6,lambda:has(strip(g),'asks to finish early')),('the question never drew',panel(g)))
             oracle(has(strip(g),'Bob asks to finish early') and has(strip(g),'hold F10 to agree') and has(strip(g),'<color name=yellow>50 s</color>'),('the strip to answer',strip(g)))
-            hold(g,'F4',1500);oracle(run([g],4,lambda:board(g)!=[]),('no panel',panel(g)))
+            hold(g,'F4',1500);oracle(run([g],4,lambda:has(board(g),'You can agree')),('no panel',panel(g)))
             oracle(has(board(g),'Bob asks to finish early') and has(board(g),'agreed: nobody yet; waiting for you') and has(board(g),'You can agree: hold F10'),('the panel to answer',board(g)))
             oracle(run([g],8,lambda:has(strip(g),'Asked to finish early: 1 of 2 agreed')),('the asker\'s state never drew',panel(g)))
             oracle(has(strip(g),'42 s'),('the countdown',strip(g)))

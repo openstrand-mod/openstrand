@@ -101,5 +101,31 @@ int main(){
      for(auto& [e,on]:r.listed){CHECK(!on);}p.apply(7);CHECK(r.made==2);}                    // nothing wanted after clear: nothing made
     // More rows than the panel has are dropped.
     {Rig r;Panel p(Place{},2,r.backend());p.want({u("a"),u("b"),u("c")});p.apply(7);CHECK(r.made==2);}
+    // Block mode, before positions are proven: ONE element, whole rows joined with <br>, as many as fit the drawn limit.
+    {Rig r;Place p;p.x=10;p.y=20;p.blocks=4;p.linesPerBlock=3;Backend b=r.backend();Panel pn(p,12,b);
+     std::vector<std::u16string> rows;for(int i=0;i<12;++i)rows.push_back(u("line ")+std::u16string(1,char16_t('A'+i))+std::u16string(30,u'x'));
+     pn.want(rows);pn.apply(7);
+     CHECK(r.made==1&&r.items.begin()->second.y==20&&r.items.begin()->second.height==32*FallbackLines);
+     const std::u16string t=r.text.begin()->second;
+     CHECK(t.size()<=MaxBlockChars&&t.find(u"<br>")!=std::u16string::npos&&t.compare(0,6,u"line A")==0&&t.find(u"line G")==std::u16string::npos);
+     // Whole rows: the text ends in a row's own text, never half a <br>.
+     CHECK(t.size()>=4&&t.compare(t.size()-1,1,u"x")==0);}
+    // Positions proven (the first element reports placed after a few frames): the blocks of linesPerBlock rows each, block b at y+b*L*rowHeight.
+    {Rig r;Place p;p.x=10;p.y=20;p.rowHeight=30;p.blocks=3;p.linesPerBlock=2;Backend b=r.backend();bool ok=false;b.placed=[&ok](uint64_t){return ok;};Panel pn(p,6,b);
+     pn.want({u("a"),u("b"),u("c"),u("d"),u("e"),u("f")});for(int i=0;i<5;++i)pn.apply(7);
+     CHECK(r.made==1&&pn.stats().multi==0);                              // not placed: still one block
+     ok=true;pn.apply(7);pn.apply(7);
+     CHECK(pn.stats().multi==1&&r.made==3);
+     std::vector<float> ys;for(auto& [e,i]:r.items)ys.push_back(i.y);
+     CHECK(ys==std::vector<float>({20,80,140}));
+     std::vector<std::u16string> ts;for(auto& [e,s]:r.text)ts.push_back(s);
+     CHECK(ts==std::vector<std::u16string>({u("a<br>b"),u("c<br>d"),u("e<br>f")}));}
+    // A new canvas goes back to one block until it is proven again; rows past the blocks are dropped.
+    {Rig r;Place p;p.blocks=2;p.linesPerBlock=2;Backend b=r.backend();b.placed=[](uint64_t){return true;};Panel pn(p,9,b);
+     pn.want({u("1"),u("2"),u("3"),u("4"),u("5"),u("6")});for(int i=0;i<6;++i)pn.apply(7);
+     std::u16string all;for(auto& [e,s]:r.text)all+=s;CHECK(pn.stats().multi==1&&all.find(u'5')==std::u16string::npos&&all.find(u'4')!=std::u16string::npos);
+     pn.apply(8);CHECK(pn.stats().rebuilds==1);}
+    // A single row over the block limit is cut plain, a trailing empty row is nothing.
+    {Rig r;Place p;p.blocks=1;Panel pn(p,2,r.backend());pn.want({std::u16string(200,u'z'),u("")});pn.apply(7);CHECK(r.made==1&&r.text.begin()->second.size()<=MaxBlockChars&&r.text.begin()->second.find(u"<br>")==std::u16string::npos);}
     if(failures){std::fprintf(stderr,"hudtext: %d failure(s)\n",failures);return 1;}
     std::puts("hudtext: ok");return 0;}

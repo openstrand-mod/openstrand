@@ -726,8 +726,10 @@ unsigned mod_status(char* out,unsigned cap) {
          auto ascii=[](const std::u16string& n){std::string t;for(auto ch:n)t+=(ch>=0x20&&ch<0x7f&&ch!='"'&&ch!='\\')?char(ch):'?';return t;};
          auto panel=[&](const char* name,const mod::hudtext::Panel* p){
              o<<",\""<<name<<"\":{";if(!p){o<<"\"rows\":[]}";return;}
-             auto st=p->stats();o<<"\"made\":"<<st.made<<",\"sets\":"<<st.sets<<",\"shows\":"<<st.shows<<",\"hides\":"<<st.hides<<",\"rebuilds\":"<<st.rebuilds<<",\"gone\":"<<st.gone<<",\"refused\":"<<st.refused<<",\"rows\":[";
-             bool first=true;for(auto& t:p->shown()){if(t.empty())continue;o<<(first?"":",")<<"\""<<ascii(t)<<"\"";first=false;}
+             auto st=p->stats();o<<"\"made\":"<<st.made<<",\"sets\":"<<st.sets<<",\"shows\":"<<st.shows<<",\"hides\":"<<st.hides<<",\"rebuilds\":"<<st.rebuilds<<",\"gone\":"<<st.gone<<",\"refused\":"<<st.refused<<",\"multi\":"<<st.multi<<",\"rows\":[";
+             bool first=true;for(auto& t:p->shown()){   // a block is lines joined with <br>: the status lists the lines
+                 for(size_t at=0;!t.empty()&&at<=t.size();){const size_t br=t.find(u"<br>",at);const std::u16string line=t.substr(at,br==std::u16string::npos?std::u16string::npos:br-at);
+                     o<<(first?"":",")<<"\""<<ascii(line)<<"\"";first=false;if(br==std::u16string::npos)break;at=br+4;}}
              o<<"]}";};
          panel("strip",r.storyStrip.get());panel("panel",r.storyBoard.get());
          if(!r.storyPanelWhy.empty())o<<",\"why\":\""<<ascii(std::u16string(r.storyPanelWhy.begin(),r.storyPanelWhy.end()))<<"\"";

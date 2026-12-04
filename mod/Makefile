@@ -1883,7 +1883,7 @@ test: uiprobe-test
 # The group story display (hudtext.h, storypanel.h): the HUD text layer against a recording backend (layout, escaping, diffing,
 # rebuild on a new canvas) and the rows of the order strip and the group panel from the golden group story states.
 HUDTEXT_SRC = hudtext_test.cpp hudtext.cpp
-HUDTEXT_MUTANTS = HUDTEXT_ROWPOS HUDTEXT_ESCAPE HUDTEXT_CUT HUDTEXT_REBUILD HUDTEXT_GONE HUDTEXT_HIDE HUDTEXT_CAP HUDTEXT_DIFF HUDTEXT_ORDER HUDTEXT_ALIGN
+HUDTEXT_MUTANTS = HUDTEXT_PLACED HUDTEXT_ROWPOS HUDTEXT_ESCAPE HUDTEXT_CUT HUDTEXT_REBUILD HUDTEXT_GONE HUDTEXT_HIDE HUDTEXT_CAP HUDTEXT_DIFF HUDTEXT_ORDER HUDTEXT_ALIGN
 build/hudtext-test: $(HUDTEXT_SRC) hudtext.h uiprobe.h discovery.h | build
 	$(CXX) $(FLAGS) $(HUDTEXT_SRC) -o $@
 .PHONY: hudtext-test

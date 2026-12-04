@@ -41,7 +41,19 @@ game's element factory from a resource that borrows the info log's typeface and 
 the HUD canvas (layer 0 for the strip, layer 1 for the panel), hidden then shown so its fade is 1, its text set through the
 game's setter. Rows are made once and reused; text is set only when it changed; a hidden row is hidden once. A new HUD canvas
 (the manager's pointer changed) rebuilds every row without a call on the old elements; an element the game took out of its
-draw-root list is made again. Each element holds at most 150 characters with its markup, so one row is one element.
+draw-root list is made again.
+
+**Where an element sits.** The game's layout (`0x37036d0`) gives an element with no parent an identity transform and ignores
+its position and anchor; the first live run (every row at the top-left edge) showed exactly that. So the native layer wraps the
+text in a layer of our own (a `HUDLayerResource` whose one child is the text); the layer is the draw root, the text is placed
+inside it. A lab verb, `uiprobe hud boxed off`, makes the bare parentless text again to compare, and `hud set pos= snap=
+units= dirty=` on the element logs `parent` and the transform's translation.
+
+**One element per block, not per row.** A line break (`<br>`) is proven and a second element's position was not, so the text is
+drawn in blocks: lines joined with `<br>` in one element of at most 240 characters with its markup (the wrap test drew about 250
+before the game cut the text). Until the first block is seen placed (its layout transform is no longer the identity) there is
+one block: as many whole rows as fit, the rest left out. Once it is placed, the panel uses up to eight blocks of three rows,
+block b at y + b*3*32. The strip is one block.
 
 The game thread decides the rows (`mod_runtime_hudtext.cpp`, at most five times a second, at once when a fact changes) and
 hands them over; the elements are only touched inside the HUD update, through the probe's hook on the info log's pre-update
@@ -50,7 +62,7 @@ hands them over; the elements are only touched inside the HUD update, through th
 ## Lab and status
 
 - `mod_status` has `story_panel`: `on`, `up`, `key`, `taps` (HUD updates seen), and for `strip` and `panel` the rows now
-  shown (markup as written) and the counts (`made`, `sets`, `shows`, `hides`, `rebuilds`, `gone`, `refused`).
+  shown (markup as written) and the counts (`made`, `sets`, `shows`, `hides`, `rebuilds`, `gone`, `refused`, and `multi`: 1 once the first block was seen placed and the panel uses its blocks).
 - With `puppet_probe`, `puppet.storyview replay FILE` feeds recorded frames (the goldens in `world/testdata/storystate/`,
   as JSON Lines); the strip and the panel then show them. In a fake build the panels are applied from the tick and
   `story_panel` lists the rows the game would draw.
@@ -58,7 +70,7 @@ hands them over; the elements are only touched inside the HUD update, through th
 
 ## Not known
 
-Live: how it reads at 1080p and 1440p, whether the strip overlaps the order tracker, what the HUD update does in cutscenes
+Live: whether the layer parent places the text (the check below reads the transform), how it reads at 1080p and 1440p, whether the strip overlaps the order tracker, what the HUD update does in cutscenes
 and loading (the rows are hidden by the next HUD update, so a HUD that does not update keeps them), and what a hot reload does
 to the elements.
 

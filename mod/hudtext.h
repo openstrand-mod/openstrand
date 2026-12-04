@@ -19,14 +19,20 @@
 #include <vector>
 namespace mod::hudtext {
 constexpr size_t MaxRows=32;          // rows of one panel
+constexpr size_t MaxBlockChars=240;   // one element's text with its markup and <br>s (the wrap test drew about 250 before it cut)
+constexpr size_t FallbackLines=8;     // lines one block holds before positions are proven
 constexpr size_t MaxRawChars=150;     // one element's text with its markup (about 160 were drawn, longer wrapped or was cut)
 constexpr size_t MaxMade=512;         // elements one panel makes in a process (never freed by the game side); rows are reused, so only rebuilds count
 // EHUDSnap: the corner or edge of the 1920x1080 canvas the position is counted from.
 enum class Anchor:uint32_t {TopLeft=0,TopRight=1,BottomLeft=2,BottomRight=3,Center=4,CenterTop=5,CenterBottom=6,CenterLeft=7,CenterRight=8};
 // Where a panel is: row i is at (x, y + i*rowHeight), width wide and rowHeight tall, in canvas pixels (1920x1080).
-struct Place {Anchor anchor=Anchor::TopLeft;float x=0,y=0,width=1300,rowHeight=32;int fontSize=26;int layer=0;};
+// blocks 0: one element per row. blocks N>=1: block mode, rows packed into elements with <br> between lines (a line break is
+// proven; a second element's position was not): one block until the first element is seen placed (its layout transform is not the
+// identity a parentless element gets), then up to N blocks of linesPerBlock rows each, block b at y + b*linesPerBlock*rowHeight.
+struct Place {Anchor anchor=Anchor::TopLeft;float x=0,y=0,width=1300,rowHeight=32;int fontSize=26;int layer=0;size_t blocks=0,linesPerBlock=3;};
 struct Item {Anchor anchor=Anchor::TopLeft;float x=0,y=0,width=0,height=0;int fontSize=0;int layer=0;};
 Item itemFor(const Place&,size_t row);
+Item blockItem(const Place&,size_t block,bool multi);   // block mode: the box of block `block`
 // The writes that make a constructed HUDTextResource the row's box (after the constructor and the borrowed typeface and style, before
 // the factory): reference count, anchor, position, size, font size, word wrap, left aligned.
 std::vector<uiprobe::Write> textWrites(const Item&);
@@ -64,8 +70,9 @@ struct Backend {
     std::function<void(uint64_t,bool)> show;
     std::function<bool(uint64_t,int layer)> alive;                   // still a draw root of that layer
     std::function<void(uint64_t,int layer)> destroy;                 // hidden and taken out of its draw-root list
+    std::function<bool(uint64_t)> placed;                            // the element's layout ran (block mode; null: taken as not)
 };
-struct Stats {uint64_t made=0,sets=0,shows=0,hides=0,rebuilds=0,gone=0,refused=0,applies=0;};
+struct Stats {uint64_t multi=0;uint64_t made=0,sets=0,shows=0,hides=0,rebuilds=0,gone=0,refused=0,applies=0;};
 class Panel {
 public:
     Panel(Place place,size_t rows,Backend backend);
@@ -82,7 +89,8 @@ public:
     const Place& place() const {return place_;}
     uint64_t canvas() const;
 private:
-    struct Row {uint64_t el=0;std::u16string text;bool shown=false;};
-    Place place_;Backend be_;mutable std::mutex m_;std::vector<Row> rows_;std::vector<std::u16string> wanted_;uint64_t canvas_=0;Stats stats_;
+    struct Row {uint64_t el=0;std::u16string text;bool shown=false;unsigned age=0;};
+    std::vector<std::u16string> blocksLocked() const;
+    Place place_;Backend be_;mutable std::mutex m_;std::vector<Row> rows_;std::vector<std::u16string> wanted_;uint64_t canvas_=0;Stats stats_;bool multi_=false;size_t maxRows_=0;
 };
 }

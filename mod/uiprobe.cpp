@@ -231,6 +231,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
                 if(tw.n!=a->second)return std::nullopt;
                 c.tweaks.push_back(tw);}
             return c;}
+        if(m=="boxed"&&w.size()==4&&(w[3].text=="on"||w[3].text=="off")){c.mode=Mode::Boxed;c.all=w[3].text=="on";return c;}
         if(m=="clone"&&w.size()>=4){c.mode=Mode::Clone;
             if(w[3].text=="off"&&w.size()==4){c.clone=false;c.mode=Mode::Clone;c.all=true;return c;}   // all: off
             if(w[3].text=="root")c.parent=0;else if(w[3].text=="infolog")c.parent=1;else return std::nullopt;
@@ -469,6 +470,12 @@ std::vector<std::string> hudTree(const discovery::Sampler& s,uint64_t base,uint6
                 for(int32_t i=*n-1;i>=0;--i){const auto k=ptrAt(s,*kids+8ull*uint64_t(i));if(k)stack.push_back({*k,it.layer,it.root,it.depth+1});}}}}
     out.push_back("UIPROBE hud tree end nodes="+std::to_string(nodes)+" repeats="+std::to_string(repeats)+" truncated="+(truncated?"1":"0"));
     return out;}
+namespace {std::atomic<bool> boxedText{true};}
+void setBoxedText(bool on){boxedText.store(on);}
+uint64_t textOf(const discovery::Sampler& s,uint64_t root){
+    const auto n=rd<int32_t>(s,root+ElChildCount);const auto data=ptrAt(s,root+ElChildren);
+    if(n&&*n>0&&data){const auto c=ptrAt(s,*data);if(c&&*c)return *c;}
+    return root;}
 bool rootListed(const discovery::Sampler& s,uint64_t H,int layer,uint64_t el){
     if(layer<0||layer>=Layers||!el)return false;
     const uint64_t a=H+CanvasRoots+LayerStride*uint64_t(layer);const auto n=rd<int32_t>(s,a);const auto data=ptrAt(s,a+8);
@@ -634,6 +641,7 @@ std::vector<std::string> Hud::run(const Command& c,const Frame& f){
     case Mode::Tune:{std::string l="UIPROBE hud set asked target="+std::string(c.clone?"clone":"ours");
         for(const auto& t:c.tweaks){tweaks_.push_back({c.clone,t});l+=" "+t.key+"=";for(int i=0;i<t.n;++i)l+=(i?",":"")+num(t.v[size_t(i)]);}
         say(l);break;}
+    case Mode::Boxed:setBoxedText(c.all);say(std::string("UIPROBE hud boxed ")+(c.all?"on":"off")+" (the next element made "+(c.all?"sits in a layer of our own":"is a bare parentless text")+")");break;
     case Mode::Clone:
         if(c.all){wantClone_=false;say("UIPROBE hud clone off asked el="+hex(cloneEl_));break;}
         if(wantClone_&&cloneParentKind_!=c.parent){say("UIPROBE hud clone refused: one is under the "+std::string(cloneParentKind_?"info log":"root")+" (clone off first)");break;}
@@ -685,7 +693,8 @@ void Hud::hookLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic,do
             const Fields f=elementFields(s,base,canvas_,el);std::string l=std::string("UIPROBE hud fields who=")+who+" at="+hex(el);
             for(const auto& [k,v]:f)l+=" "+k+"="+v;
             out_.push_back(l);return f;};
-        const Fields o=line("ours",el_),c=line("clone",cloneEl_),k=line("stock",stock);
+        if(el_&&textOf(s,el_)!=el_)line("root",el_);
+        const Fields o=line("ours",el_?textOf(s,el_):0),c=line("clone",cloneEl_),k=line("stock",stock);
         if(!o.empty()&&!k.empty())for(auto& l:fieldDiff("ours",o,"stock",k))out_.push_back(l);
         if(!c.empty()&&!k.empty())for(auto& l:fieldDiff("clone",c,"stock",k))out_.push_back(l);
         out_.push_back("UIPROBE hud fields end");}}
@@ -729,7 +738,7 @@ void Hud::ownLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic,dou
     if(countSeconds_>0){if(countStart_<0)countStart_=now;const double k=now-countStart_;
         if(k<=countSeconds_){t=u"OpenStrand test "+ascii16(std::to_string(int(k)));counting=true;}
         else{countSeconds_=0;out_.push_back("UIPROBE hud count end");t=shownText_;}}
-    if(t!=shownText_){n_->setText(el_,t);shownText_=t;const auto back=uiString(s,el_+TextString);
+    if(t!=shownText_){const uint64_t te=textOf(s,el_);n_->setText(te,t);shownText_=t;const auto back=uiString(s,te+TextString);
         out_.push_back(std::string(counting?"UIPROBE hud count":"UIPROBE hud text set")+" el="+hex(el_)+" text="+qt(t)+" now="+(back?qt(*back):std::string("(unreadable)")));}}
 void Hud::cloneLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic){
     if(!wantClone_){
@@ -761,7 +770,7 @@ void Hud::cloneLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic){
 void Hud::tweakLocked(const discovery::Sampler& s,uint64_t base){
     (void)base;
     for(const auto& [clone,t]:tweaks_){
-        const uint64_t el=clone?cloneEl_:el_;const char* who=clone?"clone":"ours";
+        const uint64_t el=clone?cloneEl_:(el_?textOf(s,el_):0);const char* who=clone?"clone":"ours";
         if(!el){out_.push_back(std::string("UIPROBE hud set refused: no element (")+who+") for "+t.key);continue;}
         if(t.key=="pos")n_->setPosition(el,t.v[0],t.v[1]);
         else if(t.key=="size")n_->setSize(el,t.v[0],t.v[1]);
@@ -769,7 +778,8 @@ void Hud::tweakLocked(const discovery::Sampler& s,uint64_t base){
         else for(const auto& w:tweakWrites(t))n_->writeBytes(el+w.offset,w.bytes);
         out_.push_back(std::string("UIPROBE hud set ")+who+" el="+hex(el)+" "+t.key+" now: pos="+floats(s,el+ElPosition,2)+" size="+floats(s,el+ElSize,2)+
             " vis="+byteAt(s,el+ElVisible)+"/"+byteAt(s,el+ElAncestorsVisible)+" alpha="+floats(s,el+ElAlpha,1)+" fade="+floats(s,el+ElFade,1)+" opacity="+floats(s,el+ElOpacity,1)+
-            " dirty="+byteAt(s,el+ElDirty)+" snap="+ints(s,el+ElSnap,1)+" units="+ints(s,el+ElUnits,4));}
+            " dirty="+byteAt(s,el+ElDirty)+" snap="+ints(s,el+ElSnap,1)+" units="+ints(s,el+ElUnits,4)+
+            " parent="+qwordAt(s,el+ElParent)+" xf="+floats(s,el+ElTransform+0x30,3)+" (the transform's translation is read after the next draw)");}
     tweaks_.clear();}
 
 void Scan::start(std::vector<Region> regions,uint64_t target){
@@ -1284,7 +1294,19 @@ Native native(const discovery::Sampler& s){
         uint64_t tf=0;std::memcpy(&tf,reinterpret_cast<const void*>(stock+TrTypeface),8);
         std::memcpy(reinterpret_cast<void*>(r+TrTypeface),&tf,8);if(tf)InterlockedIncrement(reinterpret_cast<volatile LONG*>(tf+0x18));
         reinterpret_cast<void(*)(uint64_t,uint64_t)>(b+StringCopyRva)(r+TrStyle,stock+TrStyle);
-        return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint64_t)>(b+FactoryRva)(r,H,0);};
+        const auto factory=reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint64_t)>(b+FactoryRva);
+        if(!boxedText.load())return factory(r,H,0);
+        // Our own layer holding the text: its children array is {count,capacity,data} at +0x68 (the factory reads it that way).
+        void* lp=VirtualAlloc(nullptr,LayerResSize,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);void* ap=VirtualAlloc(nullptr,16,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
+        if(!lp||!ap)return 0;
+        const uint64_t lr=reinterpret_cast<uint64_t>(lp);
+        reinterpret_cast<void(*)(uint64_t,uint64_t)>(b+LayerResCtorRva)(0,lr);
+        const uint32_t refs=RefCount;std::memcpy(reinterpret_cast<void*>(lr+TrRefs),&refs,4);
+        std::memcpy(ap,&r,8);const int32_t one[2]={1,1};std::memcpy(reinterpret_cast<void*>(lr+LrChildren),one,8);std::memcpy(reinterpret_cast<void*>(lr+LrChildren+8),&ap,8);
+        const uint64_t root=factory(lr,H,0);if(!root)return 0;
+        alignas(8) float z[2]={CanvasWidth,CanvasHeight};const uint64_t vt=*reinterpret_cast<const uint64_t*>(root);
+        reinterpret_cast<void(*)(uint64_t,float*)>(*reinterpret_cast<const uint64_t*>(vt+SizeSlot))(root,z);
+        return root;};
     n.addRoot=[b](uint64_t H,int layer,uint64_t el){reinterpret_cast<void(*)(uint64_t,int32_t,uint64_t)>(b+AddRootRva)(H,layer,el);};
     n.removeRoot=[b](uint64_t H,int layer,uint64_t el){reinterpret_cast<void(*)(uint64_t,int32_t,uint64_t)>(b+RemoveRootRva)(H,layer,el);};
     n.showElement=[b](uint64_t el,bool on,float fade){reinterpret_cast<void(*)(uint64_t,uint8_t,float)>(b+ShowElementRva)(el,on?1:0,fade);};
