@@ -69,7 +69,7 @@ def strip_property(library,world):
             oracle(run([g],8,lambda:has(strip(g),'Meet at the destination')),('the second state never drew',panel(g)))
             oracle(has(strip(g),'2 of 3 there') and has(strip(g),'waiting for Bob') and panel(g)['strip']['sets']>sets,('the together strip',strip(g)))
             oracle(run([g],8,lambda:strip(g)==[]),('a state with nothing pending still shows the strip',strip(g)))
-            oracle(panel(g)['strip']['hides']>=1 and panel(g)['strip']['made']==1,('the block hidden, not made again',panel(g)['strip']))
+            oracle(panel(g)['strip']['hides']>=3 and panel(g)['strip']['made']==3,('rows hidden, not made again',panel(g)['strip']))
         finally:g.close()
 
 def panel_property(library,world):

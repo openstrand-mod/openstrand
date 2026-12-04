@@ -14,12 +14,11 @@ namespace {
 // Strip: under the game's order tracker (about x 128-840, y 120-200 on a 1920x1080 canvas; up to three to-dos below the mission
 // name, so the strip starts lower). Board: the same corner, taller; the strip is not shown while it is.
 constexpr float StripX=128,StripY=232,BoardX=128,BoardY=212;
-// The text size and the block step per line (canvas pixels): the game's own HUD text is 11-16 (the tracker's lines about 13). A block of three
-// lines is 3*LineHeight tall in the layout; the lines inside it are about 24 apart at size 14, so 30 leaves a little air between blocks and
-// never overlaps them (24 did, live). Tune FontSize and LineHeight here.
-constexpr int FontSize=14;constexpr float LineHeight=30;
-constexpr mod::hudtext::Place StripPlace{mod::hudtext::Anchor::TopLeft,StripX,StripY,1300,LineHeight,FontSize,0,1,3};
-constexpr mod::hudtext::Place BoardPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,LineHeight,FontSize,1,8,3};
+// The text size and the row step (canvas pixels): the game's own HUD text is 11-16 (the tracker's lines about 13). One text element per row, row i at
+// y + i*RowStep, so spacing is exact; lines joined with <br> in one element were about 33 apart live and collided with the next block.
+constexpr int FontSize=14;constexpr float RowStep=34;
+constexpr mod::hudtext::Place StripPlace{mod::hudtext::Anchor::TopLeft,StripX,StripY,1300,RowStep,FontSize,0};
+constexpr mod::hudtext::Place BoardPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,RowStep,FontSize,1};
 }
 mod::hudtext::Backend Runtime::storyBackend(){
     mod::hudtext::Backend b;
@@ -30,7 +29,6 @@ mod::hudtext::Backend Runtime::storyBackend(){
     b.show=[](uint64_t,bool){};
     b.alive=[](uint64_t,int){return true;};
     b.destroy=[](uint64_t,int){};
-    b.placed=[](uint64_t){return true;};   // the fake has no layout: the panel is tested in its multi-block mode (hudtext_test has the fallback)
 #else
     auto n=storyNative;auto* sp=sampler.get();
     b.make=[this,n,sp](const mod::hudtext::Item& it)->uint64_t{
@@ -55,10 +53,6 @@ mod::hudtext::Backend Runtime::storyBackend(){
         n->setText(mod::uiprobe::textOf(*sp,el),t);};
     b.show=[n](uint64_t el,bool on){n->showElement(el,on,0.f);};
     b.alive=[this,sp](uint64_t el,int layer){return mod::uiprobe::rootListed(*sp,storyCanvas.load(),layer,el);};
-    b.placed=[sp](uint64_t el){
-        // The layout writes the element's transform; a parentless element keeps the identity (translation 0,0).
-        float t[2]{};const uint64_t te=mod::uiprobe::textOf(*sp,el);
-        return sp->read(te+mod::uiprobe::ElTransform+0x30,t,sizeof t)&&(t[0]>1.f||t[0]<-1.f||t[1]>1.f||t[1]<-1.f);};
     b.destroy=[this,n](uint64_t el,int layer){n->showElement(el,false,0.f);n->removeRoot(storyCanvas.load(),layer,el);};
 #endif
     return b;}
