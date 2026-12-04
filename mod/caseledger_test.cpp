@@ -867,6 +867,32 @@ static uint64_t genRec(Game& g,uint32_t hash,uint8_t loc,double x,double y,doubl
     uint64_t s=g.add(hash,0,loc,x,y,z);Record* r=g.rec(s);r->generator=uid;r->round=round;return s;}
 static size_t deletes(const Game& g){size_t n=0;for(auto& a:g.actions)if(a.kind==Action::Delete&&a.id==GenId)++n;return n;}
 static size_t makes(const std::vector<Request>& v){size_t n=0;for(auto& q:v)if(q.op==Op::Make)++n;return n;}
+// A game that undoes the write of a copy's condition (live 2026-12-04: a created copy of a generated item went back to another value
+// each time): the ledger's condition is written three times, never reported back as wear, and the writing stops with a line.
+static void lifeUndone(){
+    Game g("bob");boot(g);
+    auto fj=cj("g3037179189.3702145337","ground","",3,0,0,GenHash);fj=fj.substr(0,fj.rfind(R"("life":[1,0.5]})"))+R"("life":[630,900]})";
+    g.core.feed(200,feedOf({fj}),g.now);g.tick();g.tick();
+    Record* r=g.hashed(GenHash,1);CHECK(r);if(!r)return;uint64_t slot=r->slot;
+    size_t writes=0,reports=0;
+    for(unsigned t=0;t<60000;t+=100){
+        auto o=g.tick(100);
+        for(auto& q:o.requests)if(q.op==Op::Life)++reports;
+        Record* x=g.rec(slot);if(x){x->life[0]=0;x->life[1]=900;}   // the game puts it back
+    }
+    for(auto& a:g.actions)if(a.kind==Action::SetLife)++writes;
+    CHECK(writes<=1&&reports==0&&logCount(g,"not written any more")==0);   // zero is the game's own value, not wear: nothing reported, nothing fought over
+    // The ledger has 0 already (an older build reported it) and the game keeps putting the record back to 700: one write that sticks, then three that do not, then it is left.
+    Game z("bob");boot(z);auto zj=cj("g3037179189.3702145337","ground","",3,0,0,GenHash);zj=zj.substr(0,zj.rfind(R"("life":[1,0.5]})"))+R"("life":[0,900]})";
+    z.core.feed(200,feedOf({zj}),z.now);z.tick();z.tick();uint64_t zs=z.hashed(GenHash,1)->slot;
+    for(unsigned t=0;t<60000;t+=100){z.tick(100);Record* x=z.rec(zs);if(x){x->life[0]=700;x->life[1]=900;}}
+    size_t zw=0;for(auto& a:z.actions)if(a.kind==Action::SetLife)++zw;
+    CHECK(zw==4&&logCount(z,"not written any more")==1);
+    // A write that sticks resets the count: wear afterwards is still written back once to the ledger's value, and reported when lower.
+    Game h("bob");boot(h);h.core.feed(200,feedOf({fj}),h.now);h.tick();h.tick();
+    h.run(8000);Record* y=h.hashed(GenHash,1);CHECK(y&&y->life[0]==630);
+    y->life[0]=500;auto reqs=h.collect(8000);CHECK(find(reqs,Op::Life));
+}
 static void worldCargo(){
     CHECK(generatedId(GenUid,GenSeed)==GenId&&generatedId(0,5).empty()&&generatedId(7,1)!=generatedId(7,2)&&generatedId(7,1)!=generatedId(8,1));
     // Untouched: never sent, never changed, in either game, however long it lies.
@@ -962,7 +988,7 @@ int main(){storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();
-    storyBodies();storyTake();storyMapping();storyDown();storyDeliver();storyHello();storyVanish();diagnostics();worldCargo();
+    storyBodies();storyTake();storyMapping();storyDown();storyDeliver();storyHello();storyVanish();diagnostics();worldCargo();lifeUndone();
     if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}
     std::puts("caseledger oracles passed");return 0;
 }

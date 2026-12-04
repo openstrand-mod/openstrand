@@ -101,7 +101,7 @@ struct Config {
            vetoRange=15;   // the game's veto bit is also its removal mark: kept only near the porter (research H4b)
     uint64_t reserveRenewMs=4000, leaseTrustMs=11000, moveEveryMs=5000, createCooldownMs=10000, expectForMs=10000, unitVanishMs=6000,
              settleMs=1000, carryWaitMs=5000, heldMemoryMs=30000, lifeEveryMs=5000, retryMs=3000, deadResendMs=3000;
-    unsigned makesPerTick=8;
+    unsigned makesPerTick=8, lifeWritesMax=3;   // lifeWritesMax: writes of a ground copy's condition that did not stick before it is left alone
     // Shared generated lost cargo (docs/design/world-cargo.md, "Generated lost cargo"): a record that a lost-cargo generator made
     // (Record.generator, Record.round) is the case `g<generator>.<round>`. Untouched it is never sent; the first game whose
     // porter takes it makes the case, and every other game deletes its copy of that round and keeps it deleted while the case
@@ -167,6 +167,7 @@ private:
         std::string genId;                               // g<generator>.<round>: the record is generated lost cargo (named at first sight, kept when the game unlinks it on pick-up)
         std::string id;                                  // the case it is ("" when none)
         bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false, lost=false;
+        unsigned lifeWrites=0;                           // writes of the ledger's condition into this ground copy since it last equalled it
         bool lifeSynced=false;                           // this copy's condition was the ledger's once (or it was carried): a lower value is wear, not a stale default
         double stagedPath=0; uint64_t stillSince=0, heldAt=0, downAt=0, deadAt=0, retryAt=0, makeRef=0;
         uint32_t vetoIndex=0;

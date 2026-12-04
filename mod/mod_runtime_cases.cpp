@@ -204,7 +204,14 @@ namespace mod_runtime {
                 if(caseWatchWhere==mod::cargo::InWorld&&where==mod::cargo::OnPorter){caseReadAt=0;
                     if(caseLog("pickedup",now,5000))note(("CASES picked up record "+std::to_string(caseWatchIndex)+": the ledger runs at once\n").c_str());}
                 caseWatchWhere=where;}
-            if(t&&t->candidate>=0&&t->candidate!=caseWatchIndex){caseWatchIndex=t->candidate;caseWatchWhere=0;}
+            if(t&&t->candidate>=0&&t->candidate!=caseWatchIndex){caseWatchIndex=t->candidate;caseWatchWhere=0;
+                // What the porter's E would take, for a live check of a pick-up that does nothing: the record's item, category, condition and
+                // the game's own flags (+204: bit 31 is the veto, 0x300 hides it from the scans) and the case it is.
+                if(manager){uint32_t hash=0,flags=0;uint8_t cat=0,loc=0;float life[2]{};const uint64_t rec=manager+mod::pickuptarget::Records+mod::pickuptarget::RecordStride*uint64_t(caseWatchIndex);
+                    sampler->read(rec+0xc8,&hash,4);sampler->read(rec+0x204,&flags,4);sampler->read(rec+0x104,&cat,1);sampler->read(rec+0x21,&loc,1);sampler->read(rec+0x30,life,8);
+                    std::string id;if(caseCore){uint64_t h=0;if(sampler->read(rec+0x18,&h,8))id=caseCore->caseOf(h);}
+                    char line[256];std::snprintf(line,sizeof line,"CASES pickup candidate record %d item %u cat %u loc %u life %g,%g flags 0x%x case %s\n",caseWatchIndex,hash,unsigned(cat),unsigned(loc),life[0],life[1],flags,id.empty()?"-":id.c_str());
+                    if(caseLog("candidate",now,1000))note(line);}}
             if(!t&&caseTargetAt++==0)note(("CASES pickup target unknown: "+why+"\n").c_str());
         }
 #endif

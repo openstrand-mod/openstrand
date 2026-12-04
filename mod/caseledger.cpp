@@ -148,6 +148,12 @@ std::string body(const Request& q){
 }
 
 // ---- Core ----------------------------------------------------------------------------------------------------------
+// Where a case is, in words for the log: "with another porter", "on the ground elsewhere", "delivered", "gone", "lost", "in storage".
+static std::string where(const Case& c){
+    if(c.where=="porter")return "with another porter";
+    if(c.where=="ground")return "on the ground elsewhere";
+    if(c.where=="vehicle"||c.where=="cart"||c.where=="shelf")return "in another porter's storage";
+    return c.where;}
 // What a porter is told when the group already has a case: the holder's name as the server gives it, never his account id.
 static std::string who(const Case& c){return (c.holderName.empty()?std::string("Another player"):c.holderName)+" already has it";}
 bool Core::leaseOther(const Entry& e) const {return !e.c.lease.empty()&&e.c.lease!=me_&&now_-e.leaseSeen<cfg_.leaseTrustMs;}
@@ -345,7 +351,7 @@ void Core::matchGenerated(uint64_t slot,Local& l){
     // delivered, used up or lost), or the generator made the same round again while the case stands: this copy goes, and goes
     // again each time the game makes it.
     if(!c.holder.empty()&&c.holder!=me_&&porterKnown_&&dist(l.position,porter_)<=cfg_.nearRange&&logTold_.insert("w"+l.genId).second)out_.notices.push_back(who(c));
-    out_.log.push_back("world cargo "+l.genId+" copy deleted (record "+std::to_string(l.index)+", item "+std::to_string(l.hash)+"): the ledger has it "+c.where+(c.holder.empty()?std::string():" with another porter"));
+    out_.log.push_back("world cargo "+l.genId+" copy deleted (record "+std::to_string(l.index)+", item "+std::to_string(l.hash)+"): the ledger has it "+where(c));
     deleteLocal(slot,l);
 #endif
 }
@@ -465,7 +471,7 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
 #ifndef MUTANT_CASELEDGER_WORLD_LOSER_KEEPS
             else if(!l->second.genId.empty()&&r.existing&&!(r.c.where=="porter"&&r.c.holder==me_)){
                 if(!r.c.holder.empty())out_.notices.push_back(who(r.c));
-                out_.log.push_back("world cargo "+r.c.id+" claim lost: the ledger has it "+r.c.where+(r.c.holder.empty()?std::string():" with another porter")+"; this copy (record "+std::to_string(l->second.index)+") goes");
+                out_.log.push_back("world cargo "+r.c.id+" claim lost: the ledger has it "+where(r.c)+"; this copy (record "+std::to_string(l->second.index)+") goes");
                 deleteLocal(l->first,l->second);}
 #endif
             }}
@@ -595,8 +601,18 @@ void Core::convergeLocal(uint64_t slot,Local& l){
         const bool lifeDiffers=!equal;
 #endif
         if(equal)l.lifeSynced=true;
+        if(equal)l.lifeWrites=0;
+        // A write the game undoes (live 2026-12-04, a generated item's copy: the record went back to another value each time and the
+        // two sides kept disagreeing): after three writes that did not stick it is left alone and the case's condition is the game's.
+#ifndef MUTANT_CASELEDGER_LIFE_WRITES_UNBOUNDED
+        if(cfg_.setLife&&lifeDiffers&&l.lifeWrites>=cfg_.lifeWritesMax){
+#else
+        if(false){
+#endif
+            if(l.lifeWrites==cfg_.lifeWritesMax){++l.lifeWrites;out_.log.push_back("life of "+c.id+" not written any more: the record went back to "+std::to_string(l.life[0])+","+std::to_string(l.life[1])+" after "+std::to_string(cfg_.lifeWritesMax)+" writes of "+std::to_string(c.life[0])+","+std::to_string(c.life[1])+" (the game keeps this item's condition itself)");}}
+        else
         if(cfg_.setLife&&lifeDiffers&&(!en.lifeAt||now_-en.lifeAt>=cfg_.lifeEveryMs)){
-            l.lifeSynced=true;
+            ++l.lifeWrites;
             Action a;a.kind=Action::SetLife;a.index=l.index;a.slot=slot;a.id=c.id;a.life[0]=c.life[0];a.life[1]=c.life[1];out_.actions.push_back(a);en.lifeAt=now_;}
         // Reserve on approach, renewed while he stays, released when he leaves.
         bool sameArea=!c.area||c.area==area_;
@@ -711,6 +727,11 @@ void Core::lifeBatch(){
             // only; the maximum is the ledger's). Same range and area as the reserve on approach.
             if(!cfg_.setLife||!porterKnown_||dist(l.position,porter_)>cfg_.lifeRange||(en.c.area&&en.c.area!=area_))continue;
             if(!l.lifeSynced||!(l.life[0]<en.c.life[0]-cfg_.lifeDelta))continue;
+#ifndef MUTANT_CASELEDGER_LIFE_ZERO_REPORTED
+            // A copy that reads zero condition is not worn, it is what the game does to it (live 2026-12-04: a created copy of a generated
+            // item went to 0 and the ledger followed it down, then every game wrote 0): a case that is really used up is reported gone.
+            if(l.life[0]<=0&&en.c.life[0]>0)continue;
+#endif
             if(en.lifeAt&&now_-en.lifeAt<cfg_.lifeEveryMs)continue;
             LifeOf lo;lo.id=en.c.id;lo.life[0]=l.life[0];lo.life[1]=en.c.life[1];lo.amount=en.c.amount;q.lives.push_back(lo);
             en.lifeAt=now_;en.c.life[0]=l.life[0];continue;}
