@@ -589,8 +589,8 @@ CASELEDGER_MUTANTS += CASELEDGER_MAP_RETIRED CASELEDGER_MAP_TAG
 CASELEDGER_MUTANTS += CASELEDGER_MULE_PORTER CASELEDGER_MULE_RESTOCK_KEPT CASELEDGER_MULE_STOLEN_IGNORED CASELEDGER_MULE_SHELF_IGNORED
 CASELEDGER_MUTANTS += CASELEDGER_POST_LOCKER
 CASELEDGER_MUTANTS += CASELEDGER_MULE_GROUND_IGNORED
-build/caseledger-test: $(CASELEDGER_SRC) caseledger.h cargo.h worldcargo.h worldpost.h ../world/json.h ../world/cases.h | build
 CASELEDGER_MUTANTS += CASELEDGER_LOAD_SCREEN_MISSED
+build/caseledger-test: $(CASELEDGER_SRC) caseledger.h cargo.h worldcargo.h worldpost.h ../world/json.h ../world/cases.h | build
 	$(CXX) $(FLAGS) $(CASELEDGER_SRC) -o $@
 caseledger-test: build/caseledger-test
 	./build/caseledger-test
