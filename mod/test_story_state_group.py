@@ -103,6 +103,7 @@ def shared(library,world):
                 oracle(p['Bob']['status']=='ready' and p['Ann']['status']=='under_way' and p['Cy']['status']=='under_way',('who is ready',g.name,p))
                 oracle(o['here'] and o['shared'] and o['kind']=='main' and o['units']['total']==3 and o['ready']=={'count':1,'of':3,'latched':False},('the order',g.name,o))
                 oracle(o['number']==414 and o['category']=='main' and o['name']=='SmartDrugs',('the order text',g.name,o))
+                oracle(not [x for x in doc['players'] if x['name']=='SmartDrugs'] and not [x for x in o['participants'] if x['name']=='SmartDrugs'],('no player is named after the order (live sa2)',g.name,doc['players']))   # MUTANT_STORYSTATE_ORDER_AS_PLAYER
                 wait=[b for b in doc['blockers'] if b['code']=='waiting_for_players' and b['mission']==ORDER]
                 oracle(len(wait)==1 and wait[0]['detail']['ready']==1 and wait[0]['detail']['of']==3,('waiting for players',g.name,doc['blockers']))
                 oracle(doc['rules']['story_finish']=='together' and doc['health']['server_ok'],('rules and health',g.name,doc['rules'],doc['health']))
@@ -143,7 +144,8 @@ def replay(library,world):
 
 PROPERTIES=dict(shared=shared,replay=replay)
 MUTANTS={'fake-storystate-frozen.so':('shared',),       # the snapshot is never published again after the first look
-         'fake-storystate-own-twice.so':('shared',)}    # this game's own announcement read back counts it twice
+         'fake-storystate-own-twice.so':('shared',),    # this game's own announcement read back counts it twice
+         'fake-storystate-order-as-player.so':('shared',)}   # the order name a caseready carries taken for a player's name
 def kill(args):
     world,mutant,prop=args
     r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),prop],capture_output=True,text=True,timeout=300)

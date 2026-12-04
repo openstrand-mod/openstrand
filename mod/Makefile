@@ -286,11 +286,13 @@ build/fake-vehicleload-precedence.so: $(SRC) $(HEADERS) | build
 build/fake-handover-group.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_HANDOVER_GROUP -fPIC -shared $(SRC) -o $@
 # The group story state is published once and never again; this game's own announcement counted twice (test_story_state_group.py must fail on each).
-STORYSTATE_FAKES = build/fake-storystate-frozen.so build/fake-storystate-own-twice.so
+STORYSTATE_FAKES = build/fake-storystate-frozen.so build/fake-storystate-own-twice.so build/fake-storystate-order-as-player.so
 build/fake-storystate-frozen.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_FROZEN -fPIC -shared $(SRC) -o $@
 build/fake-storystate-own-twice.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_OWN_TWICE -fPIC -shared $(SRC) -o $@
+build/fake-storystate-order-as-player.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_ORDER_AS_PLAYER -fPIC -shared $(SRC) -o $@
 # The group story display (test_storypanel_group.py must fail on each): text set at every HUD update, hidden rows never hidden, the
 # panel shown in a cutscene, the strip shown under the held panel.
 STORYPANEL_FAKES = $(addprefix build/fake-storypanel-,diff.so hide.so facts.so strip-held.so)

@@ -35,7 +35,10 @@ void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storyc
     for(auto& h:storyCases.heard(now)){
         ss::Heard heard;heard.mission=h.mission;heard.party=h.party;heard.value=h.value;heard.at=h.said;heard.own=h.own;
         in.heard.push_back(std::move(heard));
-        if(!h.name.empty())in.players.push_back({h.party,h.name,false});}
+#ifdef MUTANT_STORYSTATE_ORDER_AS_PLAYER
+        if(!h.orderName.empty())in.players.push_back({h.party,h.orderName,false});
+#endif
+    }
     for(auto& a:early.asks){
         ss::Ask x;x.mission=a.mission;x.party=a.own?in.me:a.party;x.nonce=a.nonce;x.units=a.units;x.at=a.started;x.name=a.name;x.own=a.own;in.asks.push_back(x);
         if(!a.name.empty())in.players.push_back({a.party,a.name,false});}
