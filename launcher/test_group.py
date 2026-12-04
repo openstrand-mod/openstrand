@@ -44,11 +44,11 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-group-') as d:
         status,join=sign_in(said['join'],'Joiner');check(status==200,'a joiner on the same PC signs in at the address in its config')
         check(host['user']['id']!=join['user']['id'] and join['user']['providerId']=='p78','host and joiner on one PC (one Steam account) are two players')
         c.request('GET','/auth/ds?provider=steam&display_name=X&code='+TICKET);r=c.getresponse();r.read();check(r.status==404,'nobody signs in without the group key')
-        done=subprocess.run([swarm,'--relay',said['relay'],'--key',said['key'],'--session',said['session'],'--count','3','--centre','0','0','0','--radius','5','--seconds','3','--require-connected'],
+        done=subprocess.run([swarm,'--relay',said['relay'],'--key',said['key'],'--count','3','--centre','0','0','0','--radius','5','--seconds','3','--require-connected'],
                             capture_output=True,text=True,timeout=60)
         last=(done.stdout.strip().splitlines() or [''])[-1]
-        check(done.returncode==0 and re.match(r'SWARM done online=3/3 near=6 sessions=6 connected=6 ',last),'three players with the launcher\'s key and session meet through the relay: '+last)
-        bad=subprocess.run([swarm,'--relay',said['relay'],'--key','w1','--session',said['session'],'--count','2','--centre','0','0','0','--radius','5','--seconds','1.5','--require-connected'],
+        check(done.returncode==0 and re.match(r'SWARM done mode=broadcast online=3/3 near=6 live=6 ',last),'three players with the launcher\'s key and session meet through the relay: '+last)
+        bad=subprocess.run([swarm,'--relay',said['relay'],'--key','w1','--count','2','--centre','0','0','0','--radius','5','--seconds','1.5','--require-connected'],
                            capture_output=True,text=True,timeout=60)
         check(bad.returncode==1 and 'online=0/2' in bad.stdout,'another key is not answered')
         # The server's rules, before the joiner's game connects: read, his choices remembered and sent for the
