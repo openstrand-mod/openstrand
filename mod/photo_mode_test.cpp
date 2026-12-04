@@ -24,6 +24,25 @@ void detection(){
     s.page=0x5000;
     for(uint64_t bad:{mod::ui::bit(22),mod::ui::bit(6),mod::ui::bit(3)}){s.flags=bad;CHECK(!active(s));}
 }
+void pausing(){
+    namespace ui=mod::ui;
+    mod::ui::State s;CHECK(!pausedOnly(s));                       // flags unknown
+    s.flagsKnown=true;s.flags=0;CHECK(!pausedOnly(s));            // plain gameplay
+    s.flags=ui::bit(2);CHECK(pausedOnly(s));                      // PauseMenu
+    s.flags=ui::bit(28);CHECK(pausedOnly(s));                     // SystemPause
+    s.flags=ui::bit(2)|ui::bit(28);CHECK(pausedOnly(s));
+    s.flags=ui::bit(2)|ui::bit(7);CHECK(pausedOnly(s));           // + WeaponSelector: still only a menu
+    // Anything the others must leave for is not a pure pause.
+    for(uint64_t real:{ui::bit(6),ui::bit(19),ui::bit(18),ui::bit(20),ui::bit(31+21),ui::bit(22),ui::bit(29),ui::bit(12),ui::bit(31+10),
+                       ui::bit(9),ui::bit(3),ui::bit(13),ui::bit(31+11)}){
+        s.flags=ui::bit(2)|real;CHECK(!pausedOnly(s));
+        s.flags=ui::bit(28)|real;CHECK(!pausedOnly(s));
+    }
+    // A pure pause starts the guard like Photo Mode: bodies frozen, the paused game's position held.
+    Guard g;g.step(pausedOnly(s),1000,{7});CHECK(!g.paused());
+    s.flags=ui::bit(2);g.step(pausedOnly(s),2000,{7});CHECK(g.paused()&&g.frozen()==1);
+    s.flags=ui::bit(2)|ui::bit(6);g.step(pausedOnly(s),3000,{7});CHECK(!g.paused()&&g.inGrace(3000));   // a cutscene opens: unpaused
+}
 void lifecycle(){
     Guard g;
     // Normal pose remembered.
@@ -70,7 +89,7 @@ void lifecycle(){
 }
 }
 int main(){
-    detection();lifecycle();
+    detection();pausing();lifecycle();
     if(failures){std::fprintf(stderr,"photo_mode: %u checks failed\n",failures);return 1;}
     std::puts("photo_mode: detection, pause freeze, relay position hold, gear protection, resume grace and expiry passed");
     return 0;

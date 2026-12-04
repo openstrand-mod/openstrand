@@ -1324,9 +1324,9 @@ struct Runtime final:ds::Transport {
     // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that
     // Crowd, and everything past the transport uses it.
     std::unique_ptr<mod::others::Players> others;mod::crowd::Crowd* crowd=nullptr;mod::others::Plan othersPlan;uint64_t othersNotedAt=0;std::array<size_t,4> othersNoted{{~size_t(0),0,0,0}};
-    mod::deathpose::Tracker deathPose;mod::photomode::Guard photoGuard;bool photoModeNow=false;
+    mod::deathpose::Tracker deathPose;mod::photomode::Guard photoGuard;bool photoModeNow=false,pauseOnlyNow=false;
 #ifdef MOD_FAKE_NETWORK
-    std::atomic<bool> fakePhotoMode{false};std::map<uint64_t,uint32_t> fakeOtherActions;
+    std::atomic<bool> fakePhotoMode{false};std::atomic<uint64_t> fakeUiFlags{0};std::map<uint64_t,uint32_t> fakeOtherActions;
 #endif
     bool othersAway=false;   // a game event is on: no other player has a body (tickOthers)
     std::vector<mod::others::Shown> othersShown;   // the other players as of this tick's tickOthers (their labels use it)
@@ -1709,7 +1709,7 @@ struct Runtime final:ds::Transport {
     // and the server share them, the records' game axes are swapped on the way in and out); its requests go to `…/coop/cases`
     // through the courier, its actions are done with the game's cargo calls (or the fake world's).
     std::unique_ptr<mod::caseledger::Core> caseCore;std::unique_ptr<mod::caseledger::Courier> caseCourier;
-    uint64_t caseReadAt=0,caseFullAt=0;unsigned caseLimit=mod::cargo::FirstRecords;bool caseUnavailableNoted=false,caseFeedNoted=false;
+    uint64_t caseLoads=0;bool caseLoadingNow=false;uint64_t caseReadAt=0,caseFullAt=0;unsigned caseLimit=mod::cargo::FirstRecords;bool caseUnavailableNoted=false,caseFeedNoted=false;
     std::string caseAccount;   // this porter's account on the server, learned from an answer (a make's owner, a hello's kept case)
     struct CaseSent {mod::caseledger::Op op=mod::caseledger::Op::Take;std::string id;size_t count=0;};   // a life batch: its first id and how many
     std::map<uint64_t,CaseSent> caseSent;                              // request tag -> what it was, for the log

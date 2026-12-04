@@ -672,7 +672,7 @@ namespace mod_runtime {
         // The other players': the nearest few carriers, each on the copy of the backpack that player's body wears.
         if(forOthers){
             auto viewer=others->here();
-            for(auto& c:mod::others::carriers(othersShown,*otherBodies,[this](uint64_t id){return gears->copyAt(id,"HLP_Backpack");},!inEvent,viewer?&*viewer:nullptr,config.othersCarry,othersNearest)){
+            for(auto& c:mod::others::carriers(othersShown,*otherBodies,[this](uint64_t id){return gears->copyAt(id,"HLP_Backpack");},!(inEvent&&!photoGuard.paused()),viewer?&*viewer:nullptr,config.othersCarry,othersNearest)){
                 // As the partner's: a hidden body or an unreadable backpack copy has no cases this tick (its stack stays).
                 mod::stack::Load l;l.key=c.key;
                 uint64_t flags=0;bool shown=sampler->read(c.body+mod::gear::Flags,&flags,8)&&(flags&mod::gear::FlagVisible);

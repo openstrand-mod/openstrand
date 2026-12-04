@@ -12,6 +12,19 @@ bool active(const ui::State& s){
 #endif
     return true;
 }
+bool pausedOnly(const ui::State& s){
+#ifndef MUTANT_PAUSE_FLAG
+    if(!s.flagsKnown||!(s.flags&ui::PausedMask))return false;
+#else
+    return false;
+#endif
+#ifndef MUTANT_PAUSE_CUTSCENE
+    constexpr uint64_t Real=ui::LoadingMask|ui::CutsceneMask|ui::bit(3)|ui::bit(9)|ui::bit(13)|ui::bit(31+11);   // + PrivateRoom, KnotSpace, GameOver, PlayerDied
+#else
+    constexpr uint64_t Real=ui::LoadingMask|ui::bit(3)|ui::bit(9)|ui::bit(13)|ui::bit(31+11);
+#endif
+    return !(s.flags&Real);
+}
 void Guard::step(bool photoActive,uint64_t nowMs,const std::vector<uint64_t>& existingBodies){
     if(photoActive){
         if(!paused_){paused_=true;enteredAt_=nowMs;graceUntil_=0;++pauses_;}

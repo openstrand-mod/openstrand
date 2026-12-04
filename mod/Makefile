@@ -443,6 +443,10 @@ build/fake-death-pose-off.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_DEATH_POSE_OFF -fPIC -shared $(SRC) -o $@
 build/fake-photo-hides.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_PHOTO_HIDES -fPIC -shared $(SRC) -o $@
+build/fake-pause-flag.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_PAUSE_FLAG -fPIC -shared $(SRC) -o $@
+build/fake-pause-cutscene.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_PAUSE_CUTSCENE -fPIC -shared $(SRC) -o $@
 # The real server (Linux build) for the broadcast fake-world test.
 ../world/build/openstrand-server: FORCE
 	$(MAKE) -C ../world build/openstrand-server
@@ -451,7 +455,7 @@ build/unit: unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp $(HEADERS) 
 	$(CXX) $(FLAGS) unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
 host: identity build/mod.so build/mod-no-build.so build/mod-no-interpolation.so build/mod_probe build/unit
 # What the recipe below and the tool and fake-world tests at the end of this file need.
-TEST_INPUTS = build/fake-cases-truck-porter.so build/fake-cases-world-off.so build/fake-cases-world-untouched-sent.so board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-cases-no-delete.so build/fake-cases-reserve-near.so build/fake-cases-no-move.so build/fake-cases-no-life.so build/fake-cases-no-amount.so build/fake-vehicleload-group.so build/fake-vehicleload-precedence.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so build/fake-worldmules-forget.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/openstrand-server build/fake-cases-no-give.so build/fake-cases-no-lose.so build/fake-cases-no-arrive.so build/fake-cases-ground-life-up.so build/fake-cases-poke-ignored.so build/fake-cases-poke-not-sent.so
+TEST_INPUTS = build/fake-cases-truck-porter.so build/fake-cases-world-off.so build/fake-cases-world-untouched-sent.so board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-cases-no-delete.so build/fake-cases-reserve-near.so build/fake-cases-no-move.so build/fake-cases-no-life.so build/fake-cases-no-amount.so build/fake-vehicleload-group.so build/fake-vehicleload-precedence.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so build/fake-worldmules-forget.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/openstrand-server build/fake-cases-no-give.so build/fake-cases-no-lose.so build/fake-cases-no-arrive.so build/fake-cases-ground-life-up.so build/fake-cases-poke-ignored.so build/fake-cases-poke-not-sent.so build/fake-pause-flag.so build/fake-pause-cutscene.so
 TEST_INPUTS += $(PARTNER_EVENT_FAKES)
 .PHONY: unit-test
 unit-test: $(TEST_INPUTS)
@@ -586,6 +590,7 @@ CASELEDGER_MUTANTS += CASELEDGER_MULE_PORTER CASELEDGER_MULE_RESTOCK_KEPT CASELE
 CASELEDGER_MUTANTS += CASELEDGER_POST_LOCKER
 CASELEDGER_MUTANTS += CASELEDGER_MULE_GROUND_IGNORED
 build/caseledger-test: $(CASELEDGER_SRC) caseledger.h cargo.h worldcargo.h worldpost.h ../world/json.h ../world/cases.h | build
+CASELEDGER_MUTANTS += CASELEDGER_LOAD_SCREEN_MISSED
 	$(CXX) $(FLAGS) $(CASELEDGER_SRC) -o $@
 caseledger-test: build/caseledger-test
 	./build/caseledger-test
@@ -1240,12 +1245,12 @@ test: death-pose-test
 .PHONY: death-pose-test
 
 PHOTOMODE_SRC = photo_mode_test.cpp photo_mode.cpp others.cpp ui.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp
-PHOTOMODE_MUTANTS = PHOTOMODE_PAGE PHOTOMODE_LOADING PHOTOMODE_FREEZE PHOTOMODE_KEEP_PAUSED PHOTOMODE_GRACE_KEEP PHOTOMODE_GRACE_EXPIRE PHOTOMODE_GRACE_FLAG PHOTOMODE_LOCAL_HOLD PHOTOMODE_UNDRESS
+PHOTOMODE_MUTANTS = PHOTOMODE_PAGE PHOTOMODE_LOADING PHOTOMODE_FREEZE PHOTOMODE_KEEP_PAUSED PHOTOMODE_GRACE_KEEP PHOTOMODE_GRACE_EXPIRE PHOTOMODE_GRACE_FLAG PHOTOMODE_LOCAL_HOLD PHOTOMODE_UNDRESS PAUSE_FLAG PAUSE_CUTSCENE
 build/photo-mode-test: $(PHOTOMODE_SRC) photo_mode.h others.h ui.h double.h puppet.h | build
 	$(CXX) $(FLAGS) $(PHOTOMODE_SRC) -o $@
 photo-mode-test: build/photo-mode-test
 	./build/photo-mode-test
-	python3 -B mutants.py --sources "$(PHOTOMODE_SRC)" --prefix build/mutant-photomode- $(PHOTOMODE_MUTANTS) && echo KILLED 9 photo mode mutants
+	python3 -B mutants.py --sources "$(PHOTOMODE_SRC)" --prefix build/mutant-photomode- $(PHOTOMODE_MUTANTS) && echo KILLED 11 photo mode mutants
 test: photo-mode-test
 .PHONY: photo-mode-test
 

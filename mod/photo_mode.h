@@ -20,6 +20,10 @@ namespace mod::photomode {
 constexpr uint64_t ResumeGraceMs=3000;
 // True when the open menu page is world Photo Mode (slot 16) and the game is not in loading, a cutscene or the private room.
 bool active(const ui::State&);
+// True when the game's pause menu or system pause is open and nothing else is going on: no loading, cutscene, knot
+// space, private room, Game Over or death. The game's stopping-event test is true then too, but nobody leaves: the world
+// stands still, so bodies are frozen as in Photo Mode, not removed (they are for a real event).
+bool pausedOnly(const ui::State&);
 class Guard {
 public:
     void step(bool photoActive,uint64_t nowMs,const std::vector<uint64_t>& existingBodies);

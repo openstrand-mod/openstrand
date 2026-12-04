@@ -247,6 +247,16 @@ namespace mod_runtime {
             caseCore->feed(f.feed,now);caseReadAt=0;}
         const auto denied=mod::worldcargo::denied();if(denied!=worldCargoDenied){worldCargoDenied=denied;noteLimited("wveto",5000,"WCARGO creation veto: "+std::to_string(denied)+" claimed or retired creations suppressed");}
         tickCasePoke(now);
+#ifndef MOD_FAKE_NETWORK
+        // Count the game's loading screens (rising edges) on every call: the ledger tick below may not run during a load, and
+        // loading the same save twice leaves the same handles and porter entity.
+        if(sampler){
+            const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+            if(u.flagsKnown){
+                const bool loading=((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))!=0;
+                if(loading&&!caseLoadingNow)++caseLoads;
+                caseLoadingNow=loading;}}
+#endif
         // Nothing is done to the game while it is not in play.
         if(!cache.available||cache.gated||inEvent)return;
 #ifndef MOD_FAKE_NETWORK
@@ -290,7 +300,7 @@ namespace mod_runtime {
         for(auto& [m,x]:in.missions)x.destination=swapAxes(x.destination);
         {std::string line;for(auto& [m,x]:in.missions){line+=" "+std::to_string(m)+"("+std::to_string(x.delivered.size())+" delivered"+(x.hasDestination?", destination known":"")+")";}
          if(line!=caseMissionsNoted){caseMissionsNoted=line;note(("CASES orders under way:"+(line.empty()?std::string(" none"):line)+"\n").c_str());}}
-        in.porter=cache.local.position;in.porterKnown=true;in.area=int64_t(gameArea);in.account=caseAccount;in.now=now;in.world=anchorNow().entity;
+        in.porter=cache.local.position;in.porterKnown=true;in.area=int64_t(gameArea);in.account=caseAccount;in.now=now;in.world=anchorNow().entity;in.loads=caseLoads;
 #ifndef MOD_FAKE_NETWORK
 #endif
 #ifdef MOD_FAKE_NETWORK
@@ -414,7 +424,7 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
     // The fake world's cargo (mod_test_cases): "add HASH ground X Y Z" (game axes), "add HASH carried", "pick HASH" (the
     // nearest one on the ground goes onto the porter), "drop HASH" (a carried one onto the ground at his feet), "reload"
-    // (every record gets a new slot handle: a load), "clear".
+    // (every record gets a new slot handle: a load), "loadscreen" (a loading screen, nothing else changes), "clear".
     int Runtime::fakeLedgerCommand(const std::string& text){
         std::istringstream in(text);std::string verb;in>>verb;
         const auto here=swapAxes(cache.local.position);
@@ -432,6 +442,7 @@ namespace mod_runtime {
             for(auto& kv:fakeLocators){bool exists=false;for(auto& r:fakeLedger)if(r.origin==kv.second.origin)exists=true;
                 if(exists||mod::worldcargo::veto(config.caseLedger&&config.shareWorldCargo&&worldCargoOn,worldCargoSet,kv.second.origin))continue;
                 auto r=kv.second;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;fakeLedger.push_back(r);}return 1;}
+        if(verb=="loadscreen"){++caseLoads;return 1;}   // a loading screen of the game with nothing else changed (the same save loaded again)
         if(verb=="add"){
             uint32_t hash=0;std::string where;in>>hash>>where;if(!hash)return 0;
             std::array<double,3> at=here;if(where!="carried"){in>>at[0]>>at[1]>>at[2];if(where!="ground"||in.fail())return 0;}

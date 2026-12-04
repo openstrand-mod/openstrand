@@ -37,7 +37,7 @@ static std::string noAnswers(){return R"({"format":1,"answers":[]})";}
 // The game, as far as the core can tell: records, a porter, a clock, and what the core's actions do to them.
 struct Game {
     Core core; std::string me; std::vector<Record> rs; uint64_t now=10000, nextSlot=0x1000; uint32_t nextIndex=1; Menu menu=Menu::Closed;
-    std::array<double,3> porter{0,0,0}; int64_t area=226; uint64_t world=0x5000; bool refuseAdd=false, applyActions=true;
+    std::array<double,3> porter{0,0,0}; int64_t area=226; uint64_t world=0x5000, loads=0; bool refuseAdd=false, applyActions=true;
     std::map<uint32_t,bool> vetoed; std::vector<std::string> notices, logs; std::vector<Action> actions;
     std::map<uint64_t,Mission> missions;   // the orders with a row under way in this game
     std::set<uint64_t> completed;
@@ -52,7 +52,7 @@ struct Game {
     size_t count(uint32_t hash){size_t n=0;for(auto& r:rs)if(r.hash==hash)++n;return n;}
     void set(uint64_t slot,uint8_t loc,double x,double y,double z){Record* r=rec(slot);r->state=(r->state&0xff)|uint32_t(loc)<<8;r->position={x,y,z};r->carrier=loc==2?mod::cargo::CarrierPlayer:0;r->carrierId=loc==2?0:0x1fffff;}
     Output tick(uint64_t dt=100){
-        now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;t.world=world;
+        now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;t.world=world;t.loads=loads;
         Output o=core.tick(t);
         for(auto& n:o.notices)notices.push_back(n);
         for(auto& n:o.log)logs.push_back(n);
@@ -469,6 +469,17 @@ static void loading(){
     Game w("me");for(int i=0;i<8;++i)w.add(10+i,0,1,0,0,0);boot(w,false);w.tick();
     CHECK(!find(w.tick(),Op::Hello));w.world=0x6000;
     {auto o2=w.tick();CHECK(find(o2,Op::Hello)&&w.core.helloPending());}
+    // The same save loaded twice: the same handles and the same porter entity, only the game's loading screen counted (live 2026-12-05).
+    // A mapped ground case must not be reported gone then; the ledger is asked again.
+    {Game v("me");boot(v);ground(v,"cg",5);
+     CHECK(v.core.find("cg"));
+     v.logs.clear();v.actions.clear();
+     v.loads=1;auto o3=v.tick();
+     bool logged=false;for(auto& l:v.logs)if(l.find("a load was detected")!=std::string::npos)logged=true;
+     CHECK(logged&&v.core.helloPending()&&find(o3,Op::Hello)&&!find(o3,Op::Gone));
+     for(int i=0;i<4;++i){auto o4=v.tick();CHECK(!find(o4,Op::Gone));}
+     // No further loading screen: no further load.
+     v.logs.clear();v.tick();CHECK(v.logs.empty());}
     // An unknown porter (0) is not another world.
     Game u("me");for(int i=0;i<8;++i)u.add(10+i,0,1,0,0,0);boot(u,false);u.world=0;CHECK(!find(u.tick(),Op::Hello)&&!u.core.helloPending());
     // A load from almost nothing (a menu) to a world.

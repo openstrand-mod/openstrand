@@ -127,6 +127,7 @@ struct Tick {
     Menu menu=Menu::Unknown;            // the cargo menu: open, closed, or not known (then the 0.5 m walk rule)
     std::string account;                // me
     uint64_t world=0;                   // the porter entity: a new one is another world (a load, a Game Over); 0 not known
+    uint64_t loads=0;                   // loading screens the game has shown (ui flags): a change is a load, even of the same save
     uint64_t now=0;                     // ms
 };
 
@@ -192,7 +193,7 @@ private:
     std::map<uint64_t,Pending> pending_; uint64_t nextTag_=1, nextRef_=1;
     Output out_; uint64_t now_=0; std::string me_; std::array<double,3> porter_{}; bool porterKnown_=false; int64_t area_=0;
     Menu menu_=Menu::Unknown; bool primed_=false, helloPending_=false, helloSent_=false, on_=true; uint64_t helloAt_=0;
-    std::vector<uint64_t> prevSlots_; uint64_t world_=0;
+    std::vector<uint64_t> prevSlots_; uint64_t world_=0,loads_=0;
     std::map<uint64_t,Mission> missions_; std::set<uint64_t> told_, completed_; std::set<std::string> logTold_;   // logTold_: a log line said once (a reason for a skipped arrival)
     // helpers
     uint64_t send(Request,Pending);

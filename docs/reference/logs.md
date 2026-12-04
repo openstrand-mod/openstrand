@@ -41,7 +41,7 @@ Lines start with `CASES`. The core's own decisions are logged once, not per tick
 | Line | Meaning |
 |---|---|
 | `hello applied: N carried items asked, keep K, remove R, adopt A` | The server's answer to the hello, as counts. A hello the server did not accept says so. |
-| `a load was detected (N records ...): mappings dropped, hello follows` | The game loaded; the core asks the ledger again. |
+| `a load was detected (N records ...): mappings dropped, hello follows` | The game loaded; the core asks the ledger again. Three signals: most records with new slot handles, a new porter entity, or a loading screen the game showed (the same save loaded twice in a row changes neither of the first two). |
 | `unit <id> delivered because its order M completed here ...` | A carried unit was delivered because its order completed in this game. |
 | `unit <id> arrived copy not made: <reason>` | Once per unit and reason (no destination known, the porter is N m away from the destination, cooldown). Not said when the order is not under way here. |
 | `<id> <action> N times in S s` | `life written`, `moved`, `veto set` or `deleted` for the same case five times in 60 s (said at the fifth, and the window's total if it ran on). Two sides disagree about the case. |
