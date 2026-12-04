@@ -72,6 +72,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
                                 value=="nobody"?"No route challenges are published here.":"Any player may publish a route challenge for the others to run.";
     if(key=="enemies")return value=="on"?"Enemies one player puts down here, and camps he alarms, are down and alarmed for the others too; timefall where one player stands falls there for the others.":"Each player's enemies are his own.";
     if(key=="cargo")return value=="on"?"Cargo one player sets down here, and the vehicles he leaves, lie there for the others until someone takes them.":"Cargo and vehicles stay in the world of whoever left them.";
+    if(key=="mule_restock_minutes")return "MULE loot restocks after "+value+" minutes.";
     if(key=="case_absent_seconds")return value=="0"?"Ledger cases stay carried while their porter is absent.":"Ledger cases return to ground after their porter is absent for "+value+" seconds.";
     if(key=="lockers")return value=="on"?"What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.":
                              "What you leave in a shared locker stays in your own world.";
@@ -1300,7 +1301,7 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
         if(account.empty())return refuse(404,"cases","no player with that relay id");
         d.set("to",account);}
     const auto liveWorldBefore=cases_.liveWorld(),retiredBefore=cases_.retiredSize();
-    auto before=cases_.version();auto a=cases_.say(me->id,d,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
+    auto before=cases_.version();auto a=cases_.say(me->id,d,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds,policy_.muleRestockMinutes);
     if(cases_.version()!=before){dirty_=true;++changes_;}
     if(liveWorldBefore<=20000&&cases_.liveWorld()>20000)note("world cargo: more than 20000 live cases; claims are still accepted");
     if(retiredBefore<=200000&&cases_.retiredSize()>200000)note("world cargo: more than 200000 retired ids; claims are still accepted");

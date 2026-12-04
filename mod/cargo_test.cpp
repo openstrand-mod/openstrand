@@ -36,6 +36,12 @@ int main(){
             CHECK(r[0].hash==1010);   // a hash of its own is kept
             put(online+0x28,0);put(online+0x20,0);put(gear+0x28,0);put(gear+0x20,0);
         }
+        { // MULE fields are read by the ordinary feature scan too (not only the research scan).
+            const uint64_t mule=manager+0x20+0x240ull*10;
+            uint32_t cat=4,actor=42,name=0xabc;std::memcpy(mem.data()+mule-base+0x104,&cat,4);
+            std::memcpy(mem.data()+mule-base+0xf8,&actor,4);std::memcpy(mem.data()+mule-base+0xfc,&name,4);
+            auto records=readRecords(sm,manager,vt);CHECK(records[0].type==4&&records[0].originActor==42&&records[0].originName==0xabc);
+        }
         failChunks=true;std::vector<unsigned> unreadable;
         auto recovered=readRecords(sm,manager,vt,FirstRecords,&unreadable);
         CHECK(recovered.size()==1&&recovered[0].amount==137.5f&&unreadable.empty()&&recovered[0].origin==guid); // research recovery reads it too

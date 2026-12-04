@@ -30,6 +30,8 @@
 //        record), and a closing `WCARGO row=end ...` with slots, rows, sorted (UniqueIds ascending), uid_seed_digest (UniqueId and
 //        seed of every slot), state_digest (adds flags, node count and time), with_nodes, multi_node (more than one node: G2),
 //        disabled, rec_found, rec_missing, unreadable. G0.
+//   wcargo mule [near R] STAMP
+//        MULE locator UUID, actor id (+e58), name (+c), cargo on carrier 8 and nearby category 16 knock-out items.
 //   wcargo counter STAMP
 //        `WCARGO row=counter ...` the mission system's allocator (*(image+0x7c0aff8)): counter (+a8), timebase (+ac), and the
 //        next dynamic order id the counter gives. C1: read before and after a save and load.
@@ -39,6 +41,7 @@
 //        record this command tagged (same handle). The record is read back and logged. The game's own GUID check then sees the
 //        tag (docs/design/world-cargo.md, "Live checks").
 #include "discovery.h"
+#include "mulecargo.h"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -52,7 +55,7 @@ constexpr uint64_t GeneratorManagerRva=0x7c0e468,GeneratorArrayRva=0x7c0dd58,Mis
 const char* refusal(bool puppetProbe,bool release);
 
 struct Command {
-    enum class Verb { Census, Gen, Counter, Tag, Untag } verb=Verb::Census;
+    enum class Verb { Census, Gen, Mule, Counter, Tag, Untag } verb=Verb::Census;
     enum class Mode { Guid, Used, Find } mode=Mode::Guid;
     std::array<uint8_t,16> guid{};                    // Find, Tag
     std::optional<double> radius;                     // Census: metres
@@ -66,6 +69,7 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp);
 using Log=std::function<void(const std::string&)>;   // one complete line, with its newline
 void census(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<std::array<double,3>>& porter,const Log&);
 void generators(const discovery::Sampler&,uint64_t cargoManager,uint64_t cargoVtable,const Command&,const Log&);
+void mules(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<std::array<double,3>>& porter,const std::vector<mulecargo::Mule>&,const Log&);
 void counter(const discovery::Sampler&,const Log&);
 
 // W4: the records this command tagged (index -> handle), the decision and the write. write(address, bytes, size) is the game's

@@ -2,9 +2,11 @@
 
 Design for group play through the OpenStrand server: cargo the game itself puts in the world (cargo placed with the map,
 lost cargo it generates, what MULEs carry, drop and store) becomes one object for the whole group, on top of the
-[case ledger](case-ledger.md). Engineering reference, for contributors. Status: In development (2026-12-05): phases 1 and 2 (map-placed cargo, creation veto and local cache)
-are built with game-free tests. Phase 3 was built first (see [Built: generated lost cargo](#built-generated-lost-cargo)).
-Live behavior of map GUID equality, tag duplicate suppression and the creation hooks is unknown. Game addresses are RVAs in `ds.exe` build 13300582.
+[case ledger](case-ledger.md). Engineering reference, for contributors. Status: In development (2026-12-05). Phase 3
+(generated lost cargo) is built and passed its live check (see [Built: generated lost cargo](#built-generated-lost-cargo)).
+Phases 1 and 2 (map-placed cargo, creation veto and local cache) and phase 4 (MULE rounds, stolen cases and the census)
+are built with game-free tests; their live checks remain open: map GUID equality, tag duplicate suppression, the
+creation hooks and the MULE associations are unknown. Game addresses are RVAs in `ds.exe` build 13300582.
 
 - [The problem](#the-problem)
 - [The rule](#the-rule)
@@ -52,7 +54,7 @@ the live check that settles it ([Live checks](#live-checks), `W1`...). Record of
 | Generated lost cargo in the world (with or without a destination; BT- and MULE-area variants) | lost-cargo generators, `0x3443810` | 0 or 7 (DynamicOffline) | **the generator** (`UniqueId`); the item only when seed history matches (`G1`) | `g…` |
 | Generated lost cargo waiting at a post or terminal | `DSLostBaggageGeneratorToPostResource`, `0x2cd2040` | (not read) | the generator | `g…` |
 | A MULE's carried cargo (dropped when knocked out) | MULE init `0x2aae2d0` -> `0x2c47290` | 4 (5 Friendly MULE) | **the MULE** (locator ObjectUUID); the item usually not (`M3`) | `m…` |
-| A downed MULE's spawned item | `0x344c8a0` | 16 (SpawnFromMule) | the MULE | `m….d…` |
+| A downed MULE's spawned item | `0x344c8a0` | 16 (SpawnFromMule) | the MULE | `m…` (same round) |
 | Cargo a MULE stole from a porter | the porter's own case moved to carrier 8 | its own | its own case id | unchanged, new place `mule` |
 | MULE post / camp container contents | players, missions, MULE deliveries, post generators | various | per item | the item's family |
 | Order cargo lying in the world (the prologue's scattered cargo) | mission system `0x33a1aa0` | 1, 2 | static orders: (order, unit) | `u…` (exists) |
@@ -134,6 +136,50 @@ authority). So the ledger names **the MULE's loot round**: `m<locator uuid>.<k>`
 **MULE authority.** With world MULE authority one game simulates each MULE and the others keep an asleep copy that
 the game's own defeat puts down too, so every game makes a knock-out drop. The round id makes those one object: the
 first take wins in every game, whoever is the authority.
+
+### MULE round implementation
+
+The carried item and the category 16 knock-out item share one id, `m<32 lowercase hex UUID bytes>.<round>`.
+Rounds start at 0. Taking either spends that MULE's whole round: the remaining local rolls in every game are deleted,
+even if they have different item hashes. There is no separate `.d` round in this implementation.
+
+The server advances the round once per successful claim and saves the next round and the absolute restock time in
+`world.json`. `mule_restock_minutes` defaults to 120 minutes; 0 opens the next round immediately. This is a server
+rule, independent of the game's unverified restock timers. Every case feed carries the round metadata with the
+remaining seconds (`mules: [{uuid, round, restock_in}]`), including when the case is outside the page or radius.
+The mod converts the duration to its local monotonic clock; it needs no matching wall clock. A fresh MULE roll after
+restock belongs to the next round; a record already named as an older round stays old. Restock permits the game's
+next roll; it does not force the game to refill an empty MULE. Native records have no saved ledger round tag: after
+a full restart past restock, an older saved native record can be treated as a fresh roll. Durable per-record round
+tags remain open. Ended MULE cases follow the generated-case retention
+rule, and the round counter survives pruning of an older case.
+
+`mulecargo.*` reuses `enemies::readMules` and the locator UUID used by world MULE authority. Carrier 8 is matched to
+the actor's actual `+0xe58`, not an actor-manager array index. Detached category 4/5 records use a unique originating
+name hash (`+0xfc`). The tracker remembers the UUID by handle through a drop or theft. Category 16's creation path
+(`0x345ff00` -> `0x344c8a0`) receives only a generator and position, with no originating actor fields. A new category
+16 ground record is associated only when exactly one downed MULE is within 3 m. Unknown or ambiguous origins remain
+per game. Unknown: whether that distance identifies every knock-out item in the real game.
+
+Deletion runs after init through the ledger's existing `DeleteBaggage` action. No creation hook or return-0 patch is
+installed. `share_world_cargo` (on by default with `case_ledger` in group play) controls native MULE loot claims and
+keep-out; stolen ledger cases use the ledger whenever it is enabled.
+
+A stolen case has `where: mule`, `holder: <locator UUID>`, and no local carrier id on the server. The MULE's authority
+reports `put` with `where: mule`, `carrier: <UUID>`; carrier 8 never counts as the porter holding it. The case's
+position follows the MULE. The server remembers the reporting account as custodian so it can report a distant
+landing; a nearby game may take over reports on an authority change. Other games create no case until a `put` to
+`ground` or `shelf`. Unknown: custody recovery after the authority disconnects while a MULE still carries the case.
+
+### Plan: one item on untouched MULEs
+
+Keep the round protocol, but add an authority announcement before any porter takes an item: `make` at `mule` fixes
+that round's item hash and amount. This announcement must not spend the round; the first porter take does. Each
+other game deletes its local roll and resolves the chosen item through the catalogue, then calls
+`0x2c47290(carrier, item, slot, friendly)` after init. Alternatively wrap `0x344ba40` to return that item while preserving
+the game's own RNG advancement. Category 16 needs its own replacement at the `0x2c470e0` creation path. Catalogue
+availability, per-category quotas, init flags and a failed creation need live checks before this is built. No item
+replacement is implemented here.
 
 ## Generated lost cargo
 
@@ -334,7 +380,10 @@ and the item's own hash; `wcargo census guid|used [near R | at R X Y Z]` and `wc
 (far ones included) as one line each, with digests of the GUID set for comparing two copies; `wcargo gen [all]` is the
 generator census (manager `*(image+0x7c0e468)`, slots at the pointer `+0x58`, stride 0x20: `UniqueId`, seed, flags, node count,
 node handles with the cargo record that has each handle); `wcargo counter` reads the mission-system counter; `wcargo tag INDEX
-GUID` and `wcargo untag INDEX` are W4's guarded write. A MULE census line (session 2) does not exist yet.
+GUID` and `wcargo untag INDEX` are W4's guarded write. `wcargo mule [near R] STAMP` lists MULEs within R metres of the
+porter (default 150 m), with locator UUID,
+actor address, GameActor id read at `+0xe58`, name hash, and records on carrier 8 (index, category, handle, item hash,
+`+0xfc`). Nearby category 16 ground records are listed separately as candidates, not proven ownership.
 
 **Map checks: two copies, `ep3-28h`, near GUID-bearing map cargo.** Keep an untouched GUID item for comparison.
 W0 is a separate prologue check; the prologue loose cargo is generated or order cargo, not a map-item baseline.
@@ -364,6 +413,29 @@ W0 is a separate prologue check; the prologue loose cargo is generated or order 
 | G2 | One live item per generator | generator census | no slot with more than one node |
 | G4 | Slot flag bit 7 stops a generator and is saved | set `+0x16 \|= 0x80` on a slot whose item is gone, wait past its period near it, then save and load | no new item; the flag still set after the load |
 
+### MULE round live procedure
+
+Two disposable copies at an Episode 3 MULE camp, one fresh server world, `case_ledger` and `share_world_cargo` enabled.
+Use each process's own stamp for `puppet.cargo` and `pad.script`; all coordinates below are game axes.
+
+1. Both copies: `wcargo mule near 150 STAMP`, then `rec INDEX STAMP` for each cargo row. Compare UUIDs, actor name
+   hashes and category 4/5/16 records. Record any unmatched or ambiguous category 16 drop.
+2. A: `mule 0 STAMP` knocks out the nearest standing MULE. Both copies: repeat the census and record reads. Follow
+   the old handle through the drop; record any new category 16 handle separately.
+3. A: stand at the dropped case and run a pad script with `pad STAMP`, `key E 1500`, `wait 1000`. Read its record to
+   confirm carrier 1. Read the case feed: one `m<uuid>.0`, holder A, next round 1. B's matching origin records must
+   be absent, including a knock-out item that the identity reader can associate.
+4. Before restock, B leaves by 3 km and returns; repeat `wcargo mule near 150 STAMP` and `wcargo census used near 30
+   STAMP`. Re-init may briefly make cargo; reconcile must delete it. Save and reload B and repeat.
+5. Use a short server `mule_restock_minutes` for a separate round test. After the feed's `restock_in` reaches 0,
+   stream B out and in. If the game makes a fresh roll it remains and claims `.1` on take. No forced restock is
+   expected if the game makes none.
+6. Let an awake authority MULE steal an already claimed case from A; read carrier 8 and the same handle. The feed
+   must say `where: mule`, holder the UUID. B must draw no case. Knock the thief out with `mule 0 STAMP`; once the
+   real record is on the ground the authority must report `put ground`, and both games must have one case there.
+   Repeat with a MULE's delivery to a camp post (carrier 9): `put shelf`, no porter take. Repeat after an authority
+   handoff. Do not simulate theft by rewriting only the record's carrier fields: that bypasses the game's carrier.
+
 ## Phases
 
 Estimates in engineer-agent days, tests and mutants included; each phase ends with its live check.
@@ -374,7 +446,7 @@ Estimates in engineer-agent days, tests and mutants included; each phase ends wi
 | 1 | **Map-placed cargo** (`w`): server world make, retired list, feed, rule `world_cargo`, server-page warnings; mod: origin GUID in the record, claim on take, the world set with delete, the tag on ledger copies, `hello` by id, kill switch; fake-world locator model; socket tests | 4 | W1, W3, W4 |
 | 2 | Creation veto on `0x2c470e0` (GUID and generator keys) and the local cache: no flicker, no window after a load | 1.5 | phase 1 |
 | 3 | **Generated lost cargo** (`g`): handle -> generator map, claim, retirement for the period, delete (then slot disable) | 2 | G0-G2, G4; live session 2 |
-| 4 | **MULE cargo** (`m`): rounds, the `mule` place for stolen cases, keep-out after a take, the knock-out item; then one item for the group (`0x2c47290` with the ledger's item) | 3.5 | M1-M7; world MULE authority |
+| 4 | **MULE cargo** (`m`): rounds, the `mule` place for stolen cases, keep-out after a take, the knock-out item; one item for the group remains a later step | 3.5 | M1-M7; world MULE authority |
 | 5 | MULE posts and post generators, from M11's answer | 1-2 | phase 3 |
 | 6 | Chiral crystals (`DSCrystalEntity`): research and design of their own | 2 (research) | — |
 

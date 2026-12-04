@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 52 | 0 | 0 | 0 | 0 | 52 |
+| [New — please test](#new--please-test) | 53 | 0 | 0 | 0 | 0 | 53 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 48 | 2 | 13 | 6 | 1 | 70 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 0 | 1 |
-| All | 113 | 2 | 13 | 6 | 2 | 136 |
+| All | 114 | 2 | 13 | 6 | 2 | 137 |
 
 ## New — please test
 
@@ -133,6 +133,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Map-placed cargo: first take claims it for the group (`share_world_cargo`, `case_ledger`; rules `cargo`, `world_cargo`)** (id `group-map-cargo`): In development; needs two PCs. [status](../STATUS.md#group-map-cargo) · [reference](reference/features/group-cargo.md#map-placed-cargo-share_world_cargo)
   - Task: Check GUID equality, tag readback and locator suppression, retirement, cached veto after load, and hook unload in two copies. Live behavior is unknown.
   - Test: Setup: two players on a group server, both at Episode 3 with map-placed cargo nearby. Do: A takes an item; B leaves the area and returns, then loads an older save. A sets the item down; B takes and delivers or uses it. Expect: one carried item, no original in B, one ledger case at the put-down place, and no retired item after another load. Untouched items remain in both games. Repeat with share_world_cargo off: each game keeps its own.
+- **MULE cargo: shared loot rounds and stolen cases (`share_world_cargo`, `case_ledger`; rules `cargo`, `mule_restock_minutes`)** (id `group-mule-cargo`): In development; needs two PCs. [status](../STATUS.md#group-mule-cargo) · [reference](reference/features/group-cargo.md#mule-cargo-share_world_cargo)
+  - Task: Run the two-copy MULE census and loot/custody checks at an Episode 3 camp; confirm the category 16 association, streaming keep-out and shelf landing.
+  - Test: Setup: two players on the same group server near an Episode 3 MULE camp, with the default ledger and world cargo sharing. Do: A knocks out a MULE and takes its cargo; B leaves the camp and returns before restock. Expect: A keeps one case and B's roll stays gone until restock. Let a MULE steal a ledger case: other games show nothing until its authority reports the ground drop or shelf. Unknown knock-out origins stay per game.
 - **A porter who leaves: his cases lie on the ground again (rule `case_absent_seconds`)** (id `case-absent`): In development; needs two PCs. [status](../STATUS.md#case-absent) · [record](VERIFICATION.md#cargo-set-down-for-the-others)
   - Task: Let a porter holding ledger cases leave the server and check that the cases lie on the ground again after the rule's time (600 s by default); built and tested without the game.
   - Test: Setup: two players on one group server with the launcher's group play and `case_absent_seconds` at 60 on the server. Do: player A picks up a crate set down by B, then closes the game. Expect: about a minute later the crate lies where it was taken, and B or another player can take it.

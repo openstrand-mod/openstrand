@@ -19,7 +19,7 @@ constexpr size_t UnitsDoneMax=20000;   // delivered story units kept (final for 
 struct Place { double x=0,y=0,z=0,yaw=0;int64_t area=0,seen=0;bool known=false; };
 using Lookup=std::function<Place(const std::string&,const std::string&,const std::string&)>;
 struct Case {
-    std::string id,creator,ref,owner,where,holder,carrier,lease;
+    std::string id,creator,ref,owner,where,holder,carrier,lease,custodian;
     uint32_t hash=0,item=0;std::array<double,2> life{};double amount=0;Place at;
     int64_t mission=0,until=0,made=0,changed=0,lastLife=-1,delivered=0;uint64_t stamp=0;
     int unit=-1;uint8_t flags=0,type=0;   // a story unit (id u<mission>.<unit>): its tag, as the order's own case is made again
@@ -51,7 +51,7 @@ public:
     static bool ended(const Case& c){return c.where=="gone"||c.where=="delivered";}
     // World cargo (docs/design/world-cargo.md): `w<GUID>` or `g<generator>.<round>`, one case for the whole group made by the first game
     // whose porter took the item. It is not a porter's own bringing-in, so it does not count toward the caps.
-    static bool world(const Case& c){return !c.id.empty()&&(c.id[0]=='g'||c.id[0]=='w');}
+    static bool world(const Case& c){return !c.id.empty()&&(c.id[0]=='g'||c.id[0]=='w'||c.id[0]=='m');}
     static bool counted(const Case& c){   // the cases that count toward a porter's 200 and the 20000
 #ifdef MUTANT_CASES_WORLD_COUNTED
         return !ended(c);
@@ -77,7 +77,7 @@ public:
 #ifdef MUTANT_CASES_WORLD_PRUNED
         return c.unit>=0&&c.where=="delivered";
 #else
-        return (c.unit>=0&&c.where=="delivered")||(c.id[0]=='g'&&ended(c));
+        return (c.unit>=0&&c.where=="delivered")||((c.id[0]=='g'||c.id[0]=='m')&&ended(c));
 #endif
 #endif
     }
@@ -114,11 +114,11 @@ public:
             ++it;
         }
     }
-    Answer say(const std::string& me,const json::Value& d,int64_t now,const Lookup& lookup={},int64_t absent=600){
+    Answer say(const std::string& me,const json::Value& d,int64_t now,const Lookup& lookup={},int64_t absent=600,int64_t muleRestockMinutes=120){
         maintain(now,absent,lookup);
         if(!d.isObject())return error(400,"case");
         const auto op=d.get("op").string();
-        if(op=="make")return make(me,d,now);
+        if(op=="make")return make(me,d,now,muleRestockMinutes);
         if(op=="hello")return hello(me,d,now);
         if(op=="life")return life(me,d,now);
         if(op=="release"){   // drops the caller's own lease; never another's, never an error when he holds none
@@ -156,19 +156,32 @@ public:
         if(op=="gone"&&c.where=="ground"){
             if(!near(here,c.at,10))return error(403,"far",&c);
             c.destroyed.insert(me);if(me!=c.owner&&c.destroyed.size()<2){touch(c,now);return done(c);}
-        }else if(!held&&!(op=="put"&&storage(c.where)&&c.holder==me))return error(403,"not-yours",&c);
+        }else if(!held&&!(op=="put"&&((storage(c.where)&&c.holder==me)
+#ifndef MUTANT_CASES_MULE_RELEASE_ANYWHERE
+            ||(c.where=="mule"&&(c.custodian==me||near(here,c.at,15)))
+#else
+            ||c.where=="mule"
+#endif
+        )))return error(403,"not-yours",&c);
         if(op=="put"||op=="lose"){
             Place p;if(!place(d,p))return error(400,"place");
             if(op=="lose"&&d.has("mission")&&(!d.get("mission").isInt()||d.get("mission").integer()<0))return error(400,"mission");
             const auto dest=op=="lose"?std::string("lost"):d.get("where").string();
-            if(dest!="ground"&&!storage(dest)&&!(op=="lose"&&dest=="lost"))return error(400,"destination");
+            if(dest!="ground"&&dest!="mule"&&!storage(dest)&&!(op=="lose"&&dest=="lost"))return error(400,"destination");
             const auto carrier=d.get("carrier").string();
+            if(dest=="mule"&&!muleUuid(carrier))return error(400,"carrier");
             if(storage(dest)&&!carrierOk(carrier))return error(400,"carrier");
             if(storage(dest)){
                 auto target=dest=="shelf"||localCarrier(carrier)?p:lookup?lookup(me,dest,carrier):Place{};
+                // Native MULE delivery can land at a post while its authority's porter is far away.
+#ifndef MUTANT_CASES_MULE_SHELF_PORTER_NEAR
+                if(c.where!="mule"&&!near(here,target,dest=="vehicle"?15:10))return error(403,"far",&c);
+#else
                 if(!near(here,target,dest=="vehicle"?15:10))return error(403,"far",&c);
+#endif
                 p=target;}
-            c.where=dest;c.holder=storage(dest)?me:std::string();c.carrier=c.holder.empty()?std::string():carrier;c.at=p;
+            c.custodian=dest=="mule"?me:std::string();
+            c.where=dest;c.holder=dest=="mule"?carrier:storage(dest)?me:std::string();c.carrier=storage(dest)?carrier:std::string();c.at=p;
             if(op=="lose"&&d.has("mission")&&c.unit<0)c.mission=d.get("mission").integer();
         }else if(op=="give"){
             const auto to=d.get("to").string(),dest=d.get("dest").string(),carrier=d.get("carrier").string();
@@ -177,6 +190,7 @@ public:
 #ifndef MUTANT_CASES_GIVE_ANY_DISTANCE
             if(!near(here,target,dest=="vehicle"?15:10))return error(403,"far",&c);
 #endif
+            c.custodian.clear();
             c.where=dest;c.holder=to;c.owner=to;c.carrier=dest=="porter"?std::string():carrier;c.at=target;seen_[to]=now;
             giving_[me]=giving_[to]=now+LeaseSeconds;
         }else{
@@ -212,11 +226,12 @@ public:
 #endif
         }
         if(!full)for(auto& r:removed_)if(r.second>after&&r.second<=cursor)removed.push(r.first);
-        auto out=json::Value::object();out.set("retired",retired);out.set("world_set",worldSet);out.set("format",1);out.set("on",true);out.set("me",me);out.set("version",cursor);out.set("full",full);out.set("more",more);out.set("wait_ms",live?500:3000);out.set("cases",list);out.set("removed",removed);return out;
+        auto out=json::Value::object();out.set("retired",retired);out.set("world_set",worldSet);out.set("format",1);out.set("on",true);out.set("me",me);out.set("version",cursor);out.set("full",full);out.set("more",more);out.set("wait_ms",live?500:3000);out.set("cases",list);out.set("removed",removed);
+        auto mules=json::Value::array();for(auto& [uuid,r]:mules_){auto e=json::Value::object();e.set("uuid",uuid);e.set("round",r.next);e.set("restock_in",std::max<int64_t>(0,r.restock-now));mules.push(e);}out.set("mules",mules);return out;
     }
     json::Value save() const {
         auto v=json::Value::object(),list=json::Value::array(),refs=json::Value::array(),seen=json::Value::object();v.set("counter",counter_);v.set("version",version_);
-        for(auto& kv:cases_){const Case& c=kv.second;auto e=entry(c);e.erase("lease");e.erase("until");e.set("creator",c.creator);e.set("ref",json::parse(c.ref));e.set("last_life",c.lastLife);e.set("dropped",c.dropped);
+        for(auto& kv:cases_){const Case& c=kv.second;auto e=entry(c);e.erase("lease");e.erase("until");e.set("creator",c.creator);e.set("custodian",c.custodian);e.set("ref",json::parse(c.ref));e.set("last_life",c.lastLife);e.set("dropped",c.dropped);
 #ifdef MUTANT_CASES_AMOUNT_NOT_SAVED
             e.erase("amount");
 #endif
@@ -228,6 +243,7 @@ public:
 #ifndef MUTANT_CASES_MAP_SAVE
         for(auto& kv:retired_)retired.push(entry(kv.second));
 #endif
+        auto mules=json::Value::array();for(auto& [uuid,r]:mules_){auto e=json::Value::object();e.set("uuid",uuid);e.set("round",r.next);e.set("restock",r.restock);mules.push(e);}v.set("mules",mules);
         v.set("retired",retired);v.set("records",list);v.set("refs",refs);v.set("seen",seen);v.set("removed",removed);v.set("floor",floor_);return v;
     }
     void load(const json::Value& v){
@@ -236,19 +252,22 @@ public:
         s.counter_=uint64_t(v.get("counter").integer());s.version_=uint64_t(v.get("version").integer());s.floor_=uint64_t(v.get("floor").integer());
         if(s.floor_>s.version_)bad();
         for(auto& e:v.get("removed").items()){auto stamp=e.get("stamp").integer();if(e.get("id").string().empty()||stamp<=0||uint64_t(stamp)>s.version_||(!s.removed_.empty()&&uint64_t(stamp)<=s.removed_.back().second))bad();s.removed_.push_back({e.get("id").string(),uint64_t(stamp)});}if(s.removed_.size()>GoneMax)bad();
+        for(auto& e:v.get("mules").items()){const auto uuid=e.get("uuid").string();auto n=e.get("round").integer(-1),t=e.get("restock").integer(-1);if(!muleUuid(uuid)||n<1||n>0xffffffffll||t<0||!s.mules_.emplace(uuid,MuleRound{uint32_t(n),t}).second)bad();}
         std::set<uint64_t> stamps;
         for(auto& e:v.get("records").items()){
-            Case c;c.id=e.get("id").string();c.creator=e.get("creator").string();c.ref=e.get("ref").dump();c.owner=e.get("owner").string();c.where=e.get("where").string();c.holder=e.get("holder").string();c.carrier=e.get("carrier").string();
-            if(!hashes(e,c)||!condition(e.get("life"),c.life)||!place(e,c.at)||!validWhere(c.where)||c.id.empty()||(c.id[0]!='c'&&c.id[0]!='u'&&c.id[0]!='g'&&c.id[0]!='w')||c.creator.empty()||c.owner.empty()||!refOk(e.get("ref"))||!e.get("mission").isInt()||e.get("mission").integer()<0)bad();
+            Case c;c.id=e.get("id").string();c.creator=e.get("creator").string();c.ref=e.get("ref").dump();c.owner=e.get("owner").string();c.where=e.get("where").string();c.holder=e.get("holder").string();c.carrier=e.get("carrier").string();c.custodian=e.get("custodian").string();
+            if(!hashes(e,c)||!condition(e.get("life"),c.life)||!place(e,c.at)||!validWhere(c.where)||c.id.empty()||(c.id[0]!='c'&&c.id[0]!='u'&&c.id[0]!='g'&&c.id[0]!='w'&&c.id[0]!='m')||c.creator.empty()||c.owner.empty()||!refOk(e.get("ref"))||!e.get("mission").isInt()||e.get("mission").integer()<0)bad();
             c.unit=int(e.get("unit").integer(-1));
             if(c.unit<-1||c.unit>63||e.get("flags").integer()<0||e.get("flags").integer()>255||e.get("type").integer()<0||e.get("type").integer()>255||e.get("delivered").integer()<0)bad();
             c.flags=uint8_t(e.get("flags").integer());c.type=uint8_t(e.get("type").integer());c.by=e.get("by").string();c.delivered=e.get("delivered").integer();
             if(e.has("amount")){if(!quantity(e.get("amount")))bad();c.amount=e.get("amount").real();}
             if(c.id[0]=='u'){int64_t m=0;int u=0;if(!storyId(c.id,m,u)||e.get("mission").integer()!=m||c.unit!=u)bad();}
+            else if(c.id[0]=='m'){std::string uuid;uint32_t round=0;if(c.unit!=-1||!muleId(c.id,uuid,round))bad();}
             else if(c.id[0]=='g'||c.id[0]=='w'){if(c.unit!=-1||!(generatedId(c.id)||mapId(c.id)))bad();}
             else{if(c.unit!=-1)bad();
                 uint64_t n=0;for(size_t i=1;i<c.id.size();++i){char ch=c.id[i];int digit=ch>='0'&&ch<='9'?ch-'0':ch>='a'&&ch<='z'?ch-'a'+10:-1;if(digit<0||n>(uint64_t(INT64_MAX)-unsigned(digit))/36)bad();n=n*36+unsigned(digit);}if(!n||n>s.counter_)bad();}
-            const bool held=c.where=="porter"||storage(c.where);
+            const bool held=c.where=="porter"||c.where=="mule"||storage(c.where);
+            if(c.where=="mule"&&(!muleUuid(c.holder)||c.custodian.empty()))bad();
             if(held==c.holder.empty()||((storage(c.where)||c.where=="locker")&&!carrierOk(c.carrier))||((!storage(c.where)&&c.where!="locker")&&!c.carrier.empty()))bad();
             c.mission=e.get("mission").integer();c.dropped=e.get("dropped").boolean();c.made=e.get("made").integer(-1);c.changed=e.get("changed").integer(-1);c.lastLife=e.get("last_life").integer(-1);c.stamp=uint64_t(e.get("stamp").integer());
             if(c.made<0||c.changed<c.made||!c.stamp||c.stamp>s.version_||!stamps.insert(c.stamp).second||!s.cases_.emplace(c.id,c).second)bad();
@@ -264,6 +283,8 @@ public:
         *this=std::move(s);
     }
 private:
+    struct MuleRound {uint32_t next=0;int64_t restock=0;};
+    std::map<std::string,MuleRound> mules_;
     std::map<std::string,Case> cases_,retired_;
     std::map<std::pair<std::string,std::string>,std::string> refs_;
     std::map<std::string,int64_t> seen_,giving_;
@@ -275,7 +296,7 @@ private:
     static bool localCarrier(const std::string& c){
         if(c.empty()||c.size()>7)return false;
         uint32_t n=0;for(char ch:c){if(ch<'0'||ch>'9')return false;n=n*10+unsigned(ch-'0');}return n<0x1fffff;}
-    static bool validWhere(const std::string& w){return w=="ground"||w=="porter"||w=="vehicle"||w=="cart"||w=="shelf"||w=="locker"||w=="delivered"||w=="lost"||w=="gone";}
+    static bool validWhere(const std::string& w){return w=="mule"||w=="ground"||w=="porter"||w=="vehicle"||w=="cart"||w=="shelf"||w=="locker"||w=="delivered"||w=="lost"||w=="gone";}
     static bool numeric(const json::Value& v){return (v.isInt()||v.kind()==json::Value::Real)&&std::isfinite(v.real())&&std::fabs(v.real())<=1e7;}
     static bool quantity(const json::Value& v){return numeric(v)&&v.real()>=0&&v.real()<=1e6;}
     static bool place(const json::Value& d,Place& p){
@@ -341,7 +362,30 @@ private:
         if(d.has("amount")){if(!quantity(d.get("amount")))return error(400,"amount");c.amount=d.get("amount").real();}
         if(c.where=="porter"){c.holder=me;seen_[me]=now;}c.made=now;touch(c,now);cases_[id]=c;return done(c);
     }
-    Answer make(const std::string& me,const json::Value& d,int64_t now){
+    static bool muleUuid(const std::string& s){return s.size()==32&&s.find_first_not_of("0123456789abcdef")==std::string::npos&&s.find_first_not_of('0')!=std::string::npos;}
+    static bool muleId(const std::string& id,std::string& uuid,uint32_t& round){
+        if(id.size()<35||id.size()>44||id[0]!='m'||id[33]!='.')return false;
+        uuid=id.substr(1,32);auto k=id.substr(34);if(!muleUuid(uuid)||k.empty()||k.size()>10||(k.size()>1&&k[0]=='0'))return false;
+        uint64_t n=0;for(char c:k){if(c<'0'||c>'9')return false;n=n*10+unsigned(c-'0');}if(n>=0xffffffffull)return false;round=uint32_t(n);return true;}
+    Answer makeMule(const std::string& me,const json::Value& d,int64_t now,int64_t minutes){
+        std::string uuid;uint32_t round=0;const auto id=d.get("id").string();
+        if(me.empty()||!muleId(id,uuid,round))return error(400,"id");
+        if(auto old=find(id))return done(*old,true);
+        const auto it=mules_.find(uuid);const MuleRound current=it==mules_.end()?MuleRound{}:it->second;(void)current;(void)minutes;
+#ifndef MUTANT_CASES_MULE_ROUND
+        if(round!=current.next||now<current.restock)return error(409,"mule-round");
+#endif
+        Case c;c.id=id;c.creator=c.owner=me;c.ref=json::Value(id).dump();c.where=d.get("where").string();
+        if(!hashes(d,c)||!condition(d.get("life"),c.life)||!place(d,c.at)||c.where!="porter")return error(400,"case");
+        if(d.has("amount")){if(!quantity(d.get("amount")))return error(400,"amount");c.amount=d.get("amount").real();}
+        c.holder=me;seen_[me]=now;c.made=now;touch(c,now);cases_[id]=c;
+#ifndef MUTANT_CASES_MULE_NO_ADVANCE
+        mules_[uuid]={round+1,now+minutes*60};
+#endif
+        return done(c);
+    }
+    Answer make(const std::string& me,const json::Value& d,int64_t now,int64_t muleRestockMinutes){
+        if(d.has("id")&&d.get("id").string().substr(0,1)=="m")return makeMule(me,d,now,muleRestockMinutes);
         if(d.has("id"))return (d.get("id").string().substr(0,1)=="g"||d.get("id").string().substr(0,1)=="w")?makeGenerated(me,d,now):makeUnit(me,d,now);
         if(!refOk(d.get("ref")))return error(400,"ref");
         const auto key=std::make_pair(me,d.get("ref").dump());

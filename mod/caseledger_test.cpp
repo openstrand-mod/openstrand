@@ -6,6 +6,7 @@
 // what the core asks for and removes what it deletes.
 #include <optional>
 #include "caseledger.h"
+#include "../world/cases.h"
 #include "../world/json.h"
 #include <cmath>
 #include <cstdio>
@@ -1006,7 +1007,43 @@ static void mapCargo(){
     auto final=parseFeed(feedOf({cj(id,"ground","",3,0,0)}));final.worldSetKnown=true;final.worldSet.insert(id);c.core.feed(final,c.now);c.tick();CHECK(c.rec(copy));
     Config off;off.worldCargo=false;Game z("bob",off);boot(z);slot=z.add(Crate,0,2,100,100,20);z.rec(slot)->origin=guid;CHECK(z.collect(3000).empty());
 }
-int main(){mapCargo();storagePlaces();makeRefs();
+
+// Two fake games, one fake MULE, the actual server store: different local rolls, first take wins, stream/re-init stays empty.
+static void muleCargo(){
+    const std::string uuid="0123456789abcdef0123456789abcdef",id="m"+uuid+".0";
+    world::cases::Store server;Game a("ann"),b("bob");boot(a);boot(b);a.core.feed(200,feedOf({}),a.now);b.core.feed(200,feedOf({}),b.now);
+    auto spawn=[&](Game& g,uint32_t hash){auto h=g.add(hash,0,2,1,0,0);auto r=g.rec(h);r->type=4;r->mule=uuid;r->muleAuthority=g.me=="ann";r->carrier=8;return h;};
+    auto x=spawn(a,Crate),y=spawn(b,Other);CHECK(!find(a.tick(),Op::Make)&&!find(b.tick(),Op::Make));
+    auto lookup=[&](const std::string&,const std::string&,const std::string&){return world::cases::Place{0,0,0,0,226,int64_t(a.now/1000),true};};
+    auto pump=[&](Game& g,unsigned dt=100){auto o=g.tick(dt);for(auto& q:o.requests){auto ans=server.say(g.me,json::parse(body(q)),int64_t(g.now/1000),lookup,0,1);g.core.reply(q.tag,ans.status,ans.body.dump(),g.now);}return o;};
+    auto feed=[&](Game& g){g.core.feed(200,server.read(g.me,0,226,0,0,3000,int64_t(g.now/1000),lookup,0).dump(),g.now);};
+    a.set(x,1,1,0,0);pump(a);a.set(x,2,100,100,20);auto o=pump(a);CHECK(find(o,Op::Make)&&find(o,Op::Make)->id==id);
+    CHECK(server.find(id)&&server.find(id)->holder=="ann");feed(b);pump(b);CHECK(!b.rec(y));
+    y=spawn(b,Other);pump(b);CHECK(!b.rec(y)); // new init before restock
+    // After restock a fresh roll has the next id and remains untouched. Old copies are still gone.
+    a.now+=61000;b.now=a.now;feed(b);y=spawn(b,Other);pump(b);CHECK(b.rec(y)&&!find(b.tick(),Op::Make));
+    b.set(y,2,100,100,20);o=pump(b);CHECK(find(o,Op::Make)&&find(o,Op::Make)->id=="m"+uuid+".1");
+    // A case stolen from A goes to mule, hidden in B, then the authority lands it on the ground for both games.
+    auto r=a.rec(x);CHECK(r);if(!r)return;r->carrier=8;r->mule=uuid;r->muleAuthority=true;r->position={1,0,0};
+    o=pump(a);CHECK(find(o,Op::Put)&&find(o,Op::Put)->where=="mule");
+    CHECK(server.find(id)&&server.find(id)->where=="mule"&&server.find(id)->holder==uuid);
+    feed(b);pump(b);CHECK(!b.hashed(Crate));
+    a.set(x,1,2,0,0);o=pump(a);CHECK(find(o,Op::Put)&&find(o,Op::Put)->where=="ground");
+    feed(a);feed(b);for(int k=0;k<20;++k){pump(a);pump(b);}CHECK(a.count(Crate)==1&&b.count(Crate)==1);
+    // Shelves are also a landing, never a porter take from carrier 8.
+    r=a.rec(x);if(!r)return;r->state=2u<<8;r->carrier=8;r->mule=uuid;r->muleAuthority=true;
+    // Another case on the ground is not ours to steal here: test below starts with the ledger's mule state directly.
+    Game shelf("ann");boot(shelf);auto h=spawn(shelf,123);shelf.rec(h)->type=0;
+    shelf.core.feed(200,feedOf({cj("cstolen","mule",uuid,1,0,0,123)}),shelf.now);shelf.tick();
+    shelf.rec(h)->carrier=9;o=shelf.tick();CHECK(find(o,Op::Put)&&find(o,Op::Put)->where=="shelf");
+    // A late game can know only the round metadata (case outside this feed page/radius or already pruned).
+    Game late("late");boot(late);Feed rounds;rounds.read=true;rounds.full=true;rounds.mules.push_back({uuid,2,30000});late.core.feed(rounds,late.now);
+    auto lateSlot=spawn(late,Other);late.tick();CHECK(!late.rec(lateSlot));
+    late.now+=31000;rounds.mules[0].waitMs=0;late.core.feed(rounds,late.now);lateSlot=spawn(late,Other);late.tick();CHECK(late.rec(lateSlot));
+    // The kill switch never claims MULE loot.
+    Config off;off.worldCargo=false;Game solo("solo",off);boot(solo);auto z=spawn(solo,99);solo.set(z,2,0,0,0);CHECK(!find(solo.tick(),Op::Make));
+}
+int main(){mapCargo();muleCargo();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();

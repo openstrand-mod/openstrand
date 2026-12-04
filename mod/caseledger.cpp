@@ -13,7 +13,7 @@ double dist(const std::array<double,3>& a,const std::array<double,3>& b){return 
 bool finite(const std::array<double,3>& a){return std::isfinite(a[0])&&std::isfinite(a[1])&&std::isfinite(a[2]);}
 // H7a: location 2 means on a carrier, including hands, beds and storage. Unknown/menu carriers retain
 // the staged-pickup path; unsupported known carriers never become a porter case.
-constexpr uint8_t OnVehicle=20,OnCart=21,OnShelf=22,InRoom=23;
+constexpr uint8_t OnVehicle=20,OnCart=21,OnShelf=22,InRoom=23,OnMule=24;
 bool stored(uint8_t where){return where>=OnVehicle&&where<=InRoom;}
 bool stored(const std::string& where){return where=="vehicle"||where=="cart"||where=="shelf";}
 uint8_t placeOf(const cargo::Record& r){
@@ -23,6 +23,9 @@ uint8_t placeOf(const cargo::Record& r){
 #endif
     if(loc!=OnPorter)return loc;
     switch(r.carrier){
+#ifndef MUTANT_CASELEDGER_MULE_PORTER
+        case 8:return OnMule;
+#endif
 #ifndef MUTANT_CASELEDGER_TRUCK_PORTER
         case 3:case 4:return OnVehicle;
 #else
@@ -32,14 +35,18 @@ uint8_t placeOf(const cargo::Record& r){
 #ifndef MUTANT_CASELEDGER_LOCKER_UNREPORTED
         // 14 TerminalShelf; 7 Terminal, the facility's own carrier: a private locker at an online terminal (live
         // 2026-12-03, Lake Knot, carrier 7 with id 0x8bc8 after Place in Private Locker).
-        case 7:case 14:return OnShelf;case 17:return InRoom;
+        case 7:case 14:return OnShelf;
+#ifndef MUTANT_CASELEDGER_MULE_SHELF_IGNORED
+        case 9:return OnShelf;
+#endif
+        case 17:return InRoom;
 #endif
         case 0:case cargo::CarrierPlayer:case cargo::CarrierGround:return OnPorter;
         default:return 0;}
 }
 const char* placeName(uint8_t where){
     switch(where){case OnPorter:return "porter";case OnVehicle:return "vehicle";case OnCart:return "cart";
-        case OnShelf:case InRoom:return "shelf";default:return "";}
+        case OnMule:return "mule";case OnShelf:case InRoom:return "shelf";default:return "";}
 }
 std::string storageOf(const cargo::Record& r){
     const auto where=placeOf(r);
@@ -83,6 +90,10 @@ Feed parseFeed(const std::string& text){
         f.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(3000),500,60000));
         for(auto& v:d.get("cases").items()){Case c;if(readCase(v,c))f.cases.push_back(std::move(c));}
         for(auto& v:d.get("removed").items())if(v.isString()&&!v.string().empty()&&v.string().size()<=64)f.removed.push_back(v.string());
+        for(auto& e:d.get("mules").items()){
+            const auto uuid=e.get("uuid").string();const auto n=e.get("round").integer(-1),wait=e.get("restock_in").integer(-1);
+            if(uuid.size()!=32||uuid.find_first_not_of("0123456789abcdef")!=std::string::npos||n<1||n>0xffffffffll||wait<0||wait>2592000)continue;
+            f.mules.push_back({uuid,uint32_t(n),uint64_t(wait)*1000});}
         f.read=true;
     }catch(const std::exception&){f=Feed{};}
     return f;
@@ -184,6 +195,15 @@ std::string generatedId(uint32_t generator,uint32_t round){
     round=0;
 #endif
     return generator?"g"+std::to_string(generator)+"."+std::to_string(round):std::string();}
+std::string Core::worldId(const cargo::Record& r) const {
+    if(r.mission)return {};
+    if(!r.mule.empty()&&(r.type==4||r.type==5||r.type==16)){
+        if(!muleFeedKnown_)return {};
+        auto i=muleRounds_.find(r.mule);uint32_t round=i==muleRounds_.end()?0:i->second.next;
+        if(i!=muleRounds_.end()&&now_<i->second.opens&&round)--round;
+        return "m"+r.mule+"."+std::to_string(round);}
+    return generatedId(r);
+}
 std::string Core::generatedId(const cargo::Record& r){return r.mission?std::string():(!worldcargo::id(r.origin).empty()?worldcargo::id(r.origin):mod::caseledger::generatedId(r.generator,r.round));}
 std::string Core::unitId(uint64_t mission,int unit){return "u"+std::to_string(mission)+"."+std::to_string(unit);}
 bool Core::rowDelivered(uint64_t mission,int unit) const {auto m=missions_.find(mission);return m!=missions_.end()&&unit>=0&&m->second.delivered.count(uint8_t(unit))!=0;}
@@ -214,6 +234,8 @@ void Core::deleteLocal(uint64_t slot,Local& l){
 
 void Core::feed(int status,const std::string& text,uint64_t now){if(status==200)feed(parseFeed(text),now);}
 void Core::feed(const Feed& f,uint64_t now){
+    if(f.read)muleFeedKnown_=true;
+    if(f.read)for(auto& r:f.mules){auto& old=muleRounds_[r.uuid];if(r.next>=old.next)old={r.next,now+r.waitMs};}
     now_=now;if(!f.read)return;
     on_=f.on;worldOn_=f.worldOn;if(!f.on)return;
     if(f.worldSetKnown){
@@ -276,7 +298,8 @@ void Core::matchLedger(uint64_t slot,Local& l){
         if((!id.empty()&&id[0]=='w')||e.c.unit>=0||((!cfg_.worldCargo||!worldOn_)&&!id.empty()&&(id[0]=='w'||id[0]=='g')))continue;
 #endif
         if(e.slot||e.opTag||e.c.hash!=l.hash)continue;
-        bool held=e.c.holder==me_&&e.c.where==placeName(l.where)&&(!stored(l.where)||e.c.carrier==l.storage);
+        bool stolen=l.where==OnMule&&l.muleAuthority&&e.c.where=="mule"&&e.c.holder==l.mule;
+        bool held=stolen||(e.c.holder==me_&&e.c.where==placeName(l.where)&&(!stored(l.where)||e.c.carrier==l.storage));
         bool lying=l.where==InWorld&&e.c.where=="ground"&&(e.c.area==area_||!e.c.area);
         if(held){if(bd>1e17){best=id;bd=0;}continue;}
         if(!lying)continue;
@@ -330,6 +353,13 @@ void Core::matchGenerated(uint64_t slot,Local& l){
 #else
     if(!cfg_.worldCargo||!worldOn_||l.genId.empty()||l.dead||!l.id.empty()||l.story||l.arrived)return;
     auto e=cases_.find(l.genId);
+#ifndef MUTANT_CASELEDGER_MULE_RESTOCK_KEPT
+    if(l.genId[0]=='m'&&e==cases_.end()){
+        const auto i=muleRounds_.find(l.mule);
+        if(i!=muleRounds_.end()){
+            const auto round=uint32_t(std::stoul(l.genId.substr(34)));
+            if(round<i->second.next){deleteLocal(slot,l);return;}}}
+#endif
     // 12 is the carrier the cargo menu stages items on: not taken yet.
 #ifndef MUTANT_CASELEDGER_WORLD_STAGED_CLAIMED
     const bool taken=(l.where==OnPorter&&l.carrier!=cargo::CarrierGround)||stored(l.where);
@@ -356,13 +386,14 @@ void Core::matchGenerated(uint64_t slot,Local& l){
     Entry& en=e->second;const Case& c=en.c;
     if(en.opTag)return;
     const bool mine=c.where=="porter"&&c.holder==me_;
+    if(c.where=="mule"&&c.holder==l.mule&&l.muleAuthority&&l.where==OnMule&&!en.slot){map(slot,l,c.id,false);return;}
     // The case is this record: held by him and this is what he holds, or lying where the ledger says.
 #ifndef MUTANT_CASELEDGER_WORLD_REGEN_KEPT
     if((mine||(stored(c.where)&&c.holder==me_))&&taken&&!en.slot){map(slot,l,c.id,false);return;}
 #else
     if((mine||(stored(c.where)&&c.holder==me_))&&!en.slot){map(slot,l,c.id,false);return;}
 #endif
-    if(c.where=="ground"&&l.where==InWorld&&dist(l.position,c.at)<=cfg_.moveRange&&!en.slot){map(slot,l,c.id,false);return;}
+    if(l.genId[0]!='m'&&c.where=="ground"&&l.where==InWorld&&dist(l.position,c.at)<=cfg_.moveRange&&!en.slot){map(slot,l,c.id,false);return;}
     // Anything else is a second copy of an item the group has taken (another porter has it, it lies elsewhere, it was
     // delivered, used up or lost), or the generator made the same round again while the case stands: this copy goes, and goes
     // again each time the game makes it.
@@ -551,6 +582,24 @@ void Core::convergeLocal(uint64_t slot,Local& l){
     const Case& c=en.c;
     if(c.unit>=0&&!missions_.count(c.mission))return;   // this game's order is no longer under way: nothing is done with its units
     bool mine=c.where=="porter"&&c.holder==me_;
+    // The MULE's authority reports theft and landing; sleepy copies never draw the case.
+#ifndef MUTANT_CASELEDGER_MULE_STOLEN_IGNORED
+    if(l.where==OnMule){
+        if(mine&&l.muleAuthority&&!l.mule.empty()&&now_>=en.retryAt){
+            Request q=base(Op::Put,en);q.where="mule";q.carrier=l.mule;q.at=l.position;q.area=area_;
+            en.opTag=send(q,Pending{});return;}
+        if(c.where=="mule"&&c.holder==l.mule&&l.muleAuthority){
+            if(now_>=en.movedAt+cfg_.moveEveryMs&&dist(l.position,c.at)>cfg_.moveRange){Request q=base(Op::Put,en);q.where="mule";q.carrier=l.mule;q.at=l.position;q.area=area_;en.opTag=send(q,Pending{});en.movedAt=now_;}
+            return;}
+        // A pending/unknown authority is left alone until it can report; never call it used-up.
+        if(mine)return;
+        deleteLocal(slot,l);return;}
+    if(c.where=="mule"){
+        if(l.muleAuthority&&(l.where==InWorld||stored(l.where))&&now_>=en.retryAt){
+            Request q=base(Op::Put,en);q.where=l.where==InWorld?"ground":placeName(l.where);q.carrier=stored(l.where)?l.storage:std::string();q.at=l.position;q.area=area_;
+            en.opTag=send(q,Pending{});return;}
+        deleteLocal(slot,l);return;}
+#endif
     // Storage belongs to its holder. Taking it back is a take; a move into storage is a put, never a Create.
     if(stored(c.where)&&c.holder!=me_){deleteLocal(slot,l);return;}
     if((mine||(stored(c.where)&&c.holder==me_))&&menu_!=Menu::Open&&now_>=en.retryAt){
@@ -797,19 +846,19 @@ Output Core::tick(const Tick& in){
         auto it=locals_.find(r.slot);
         if(it!=locals_.end()&&it->second.hash!=r.hash){vanished(it->first,it->second);locals_.erase(it);it=locals_.end();}
         if(it==locals_.end()){
-            Local l;l.index=r.index;l.hash=r.hash;l.where=loc;l.carrier=r.carrier;l.storage=storageOf(r);l.kind=cargo::kind(r);l.position=r.position;l.mission=r.mission;l.item=r.item;
+            Local l;l.index=r.index;l.hash=r.hash;l.where=loc;l.carrier=r.carrier;l.storage=storageOf(r);if(!r.mule.empty()){l.mule=r.mule;l.muleAuthority=r.muleAuthority;}l.kind=cargo::kind(r);l.position=r.position;l.mission=r.mission;l.item=r.item;
             l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;l.fresh=!start;l.stillSince=now_;
             l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
-            if(cfg_.worldCargo&&worldOn_&&!l.story)l.genId=generatedId(r);
+            if(cfg_.worldCargo&&worldOn_&&!l.story)l.genId=worldId(r);
             if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
             if(loc==OnPorter){l.lifeSynced=true;l.heldAt=now_;l.carriedAt=r.position;l.stagedPorter=porter_;}
             auto& ref=locals_.emplace(r.slot,l).first->second;
             claimExpect(r.slot,ref,r);
             continue;}
         Local& l=it->second;uint8_t was=l.where;
-        l.index=r.index;l.where=loc;l.carrier=r.carrier;l.storage=storageOf(r);l.kind=cargo::kind(r);l.mission=r.mission;l.item=r.item;l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;
+        l.index=r.index;l.where=loc;l.carrier=r.carrier;l.storage=storageOf(r);if(!r.mule.empty()){l.mule=r.mule;l.muleAuthority=r.muleAuthority;}l.kind=cargo::kind(r);l.mission=r.mission;l.item=r.item;l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;
         l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
-        if(cfg_.worldCargo&&worldOn_&&!l.story&&l.genId.empty()&&l.id.empty())l.genId=generatedId(r);   // named when the generator's history shows it (the game may unlink it later)
+        if(cfg_.worldCargo&&worldOn_&&!l.story&&l.genId.empty()&&l.id.empty())l.genId=worldId(r);   // named when the generator's history or the MULE's round shows it (the game may unlink it later)
         if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
         if(dist(l.position,r.position)>cfg_.still){l.position=r.position;l.stillSince=now_;}
         if(loc==OnPorter){

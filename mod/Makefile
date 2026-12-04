@@ -48,6 +48,17 @@ SRC += worldgen.cpp
 HEADERS += worldgen.h
 SRC += worldcargo.cpp
 HEADERS += worldcargo.h
+SRC += mulecargo.cpp
+HEADERS += mulecargo.h
+MULECARGO_SRC = mulecargo_test.cpp mulecargo.cpp enemies.cpp discovery.cpp ../core/core.cpp
+MULECARGO_MUTANTS = MULECARGO_DROP_IGNORED MULECARGO_AMBIGUOUS MULECARGO_LOCAL_ID MULECARGO_ORIGIN_IGNORED
+build/mulecargo-test: $(MULECARGO_SRC) mulecargo.h cargo.h enemies.h | build
+	$(CXX) $(FLAGS) $(MULECARGO_SRC) -o $@
+mulecargo-test: build/mulecargo-test
+	./build/mulecargo-test
+	python3 -B mutants.py --sources "$(MULECARGO_SRC)" --prefix build/mutant-mulecargo- $(MULECARGO_MUTANTS) && echo KILLED $(words $(MULECARGO_MUTANTS)) MULE cargo mutants
+.PHONY: mulecargo-test
+test: mulecargo-test
 SRC += promptlab.cpp hudrow.cpp handprompt.cpp
 HEADERS += promptlab.h hudrow.h handprompt.h
 EARLY_SRC = earlyfinish_test.cpp earlyfinish.cpp handin_gate.cpp
@@ -569,7 +580,8 @@ build/parked-test: parked_test.cpp parked.cpp parked.h ../world/json.h | build
 CASELEDGER_SRC = caseledger_test.cpp caseledger.cpp
 CASELEDGER_MUTANTS = CASELEDGER_DELIVERED_OWN CASELEDGER_WALK_RULE CASELEDGER_LOSER_KEEPS CASELEDGER_ECHO CASELEDGER_HELLO_IGNORED CASELEDGER_NO_RESERVE CASELEDGER_RESERVE_NEAR CASELEDGER_VANISH_LOST CASELEDGER_AMOUNT_DROPPED CASELEDGER_VETO_ANYWHERE CASELEDGER_STAGED_TAKEN CASELEDGER_LIFE_HOLDER CASELEDGER_GROUND_LIFE_UP CASELEDGER_UNIT_BY_HASH CASELEDGER_UNIT_DELIVERED_KEPT CASELEDGER_ARRIVED_REPORTED CASELEDGER_TRUCK_PORTER CASELEDGER_LOCKER_UNREPORTED CASELEDGER_COMPLETED_UNDELIVERED CASELEDGER_WORLD_LOAD_MISSED CASELEDGER_REF_PER_PROCESS CASELEDGER_WORLD_OFF CASELEDGER_WORLD_LOSER_KEEPS CASELEDGER_WORLD_REGEN_KEPT CASELEDGER_WORLD_UNTOUCHED_SENT CASELEDGER_WORLD_ROUND_IGNORED CASELEDGER_WORLD_STAGED_CLAIMED CASELEDGER_LIFE_WRITES_UNBOUNDED CASELEDGER_LIFE_ZERO_REPORTED
 CASELEDGER_MUTANTS += CASELEDGER_MAP_RETIRED CASELEDGER_MAP_TAG
-build/caseledger-test: $(CASELEDGER_SRC) caseledger.h cargo.h worldcargo.h ../world/json.h | build
+CASELEDGER_MUTANTS += CASELEDGER_MULE_PORTER CASELEDGER_MULE_RESTOCK_KEPT CASELEDGER_MULE_STOLEN_IGNORED CASELEDGER_MULE_SHELF_IGNORED
+build/caseledger-test: $(CASELEDGER_SRC) caseledger.h cargo.h worldcargo.h ../world/json.h ../world/cases.h | build
 	$(CXX) $(FLAGS) $(CASELEDGER_SRC) -o $@
 caseledger-test: build/caseledger-test
 	./build/caseledger-test
@@ -592,7 +604,7 @@ recprobe-test: build/recprobe-test
 	python3 -B mutants.py --sources "recprobe_test.cpp recprobe.cpp" --prefix build/mutant-recprobe- RECPROBE_BOUNDS && echo KILLED 1 recprobe mutant
 .PHONY: recprobe-test
 # The shared world cargo lab readers (worldlab.h; lab only): the census and its filters, the generator census, the counter, the W4 tag.
-WORLDLAB_SRC = worldlab_test.cpp worldlab.cpp recprobe.cpp discovery.cpp
+WORLDLAB_SRC = worldlab_test.cpp worldlab.cpp recprobe.cpp discovery.cpp cargo.cpp mulecargo.cpp enemies.cpp ../core/core.cpp
 WORLDLAB_MUTANTS = WORLDLAB_RELEASE WORLDLAB_RADIUS WORLDLAB_STAMP WORLDLAB_ALLZERO WORLDLAB_OVERWRITE WORLDLAB_UNTAGANY WORLDLAB_DUPS
 build/worldlab-test: $(WORLDLAB_SRC) worldlab.h recprobe.h discovery.h | build
 	$(CXX) $(FLAGS) $(WORLDLAB_SRC) -o $@

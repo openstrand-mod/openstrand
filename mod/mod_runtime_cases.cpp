@@ -61,6 +61,11 @@ namespace mod_runtime {
     // those records written as WCARGO lines for the live check (what a pick-up does to the generator's node, whether and when it makes
     // the item again).
     void Runtime::worldCargoMark(std::vector<mod::cargo::Record>& records,bool full){
+        const auto mules=mod::mulecargo::read(*sampler,mod::enemies::readMules(*sampler,sampler->base));
+        muleCargoTracker.annotate(records,mules,[this](const mod::enemies::Mule& m){
+            const auto key=mod::worldmules::worldKey(m.uuid);const auto* owner=trapAuth.find(key);
+            return !owner||owner->player==config.playerId;});
+        if(!config.shareWorldCargo)return; // MULE identities above are also needed for stolen ledger cases.
         std::string why;auto origins=mod::worldgen::read(*sampler,&why);
         if(origins.empty()&&!why.empty()){if(!worldGenNoted){worldGenNoted=true;note(("WCARGO generators unavailable: "+why+" (generated lost cargo stays per game)\n").c_str());}return;}
         mod::worldgen::annotate(records,origins);
@@ -103,7 +108,7 @@ namespace mod_runtime {
             caseRecords=[this](bool full){
                 uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::vector<mod::cargo::Record>{};
                 auto r=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,full?mod::cargo::MaxRecords:caseLimit);if(full&&!r.empty())caseLimit=mod::cargo::scanLimit(r);
-                if(config.shareWorldCargo&&!r.empty())worldCargoMark(r,full);
+                if(!r.empty())worldCargoMark(r,full);
                 return r;};
             caseTag=[this](uint32_t index,uint64_t slot,const mod::worldcargo::Guid& g){
                 uint64_t manager=0,vtable=0,handle=0,item=0;mod::worldcargo::Guid before{},after{};

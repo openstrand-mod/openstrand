@@ -440,4 +440,29 @@ static void mapCargo(){
     cases::Store restored;restored.load(l.s.save());CHECK(restored.retiredSize()==1);auto reply=restored.say("bob",d,l.now);CHECK(reply.status==200&&reply.body.get("existing").boolean()&&reply.body.get("case").get("where").string()=="delivered");
     auto hello=l.hello(id,"bob");CHECK(hello.get("do").string()=="remove");CHECK(l.s.unretire(2)==0&&l.s.unretire(1)==1);CHECK(l.say("bob",d).body.get("case").get("holder").string()=="bob");
 }
-int main(){mapCargo();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+
+static void muleRounds(){
+    const std::string uuid="0123456789abcdef0123456789abcdef",id="m"+uuid+".0";
+    Lab l;auto d=makeBody(1,"porter");d.set("id",id);d.erase("mission");auto ans=l.say("ann",d);
+    CHECK(ans.status==200&&l.s.find(id)&&l.s.find(id)->holder=="ann");
+    ans=l.say("bob",d);CHECK(ans.status==200&&ans.body.get("existing").boolean()&&l.s.find(id)->holder=="ann");
+    auto rows=l.feed().get("mules");CHECK(rows.items().size()==1&&rows.items()[0].get("round").integer()==1&&rows.items()[0].get("restock_in").integer()==7200);
+    auto next=d;next.set("id","m"+uuid+".1");CHECK(l.say("bob",next).status==409);
+    for(auto bad:std::vector<std::string>{"m0.0","m"+uuid+".01","m"+uuid+".-1","m"+uuid+".4294967295","m"+uuid+".d0"}){auto n=d;n.set("id",bad);CHECK(l.say("bob",n).status==400);}
+    cases::Store loaded;loaded.load(l.s.save());CHECK(loaded.read("bob",0,1,0,0,3000,l.now).get("mules").dump()==rows.dump());
+    CHECK(loaded.say("bob",next,l.now,l.lookup()).status==409);
+    l.now+=7200;CHECK(l.say("bob",next).status==200);
+    // Old m cases and the round counter persist beyond the normal ten minute ended-case window.
+    CHECK(l.move("ann",id,"gone").status==200);l.now+=601;l.s.maintain(l.now,0,l.lookup());CHECK(l.s.find(id));
+    // Stolen case holder is the stable UUID, not an account or local actor id. Only a nearby game can land it.
+    auto c=l.make("ann",2,"porter");auto put=makeBody();put.set("op","put");put.set("id",c);put.set("from",l.step(c,"put").get("from"));put.set("where","mule");put.set("carrier",uuid);
+    CHECK(l.say("ann",put).status==200&&l.s.find(c)->holder==uuid&&l.s.find(c)->where=="mule");
+    loaded.load(l.s.save());CHECK(loaded.find(c)&&loaded.find(c)->holder==uuid);
+    put.set("from",l.step(c,"put").get("from"));put.set("where","ground");l.places["bob"].x=200;CHECK(l.say("bob",put).status==403);
+    l.places["bob"].x=2;CHECK(l.say("bob",put).status==200&&l.s.find(c)->where=="ground");
+    auto held=l.make("ann",3,"porter");put.set("id",held);put.set("from",l.step(held,"put").get("from"));put.set("where","mule");put.set("carrier",uuid);
+    CHECK(l.say("ann",put).status==200);put.set("from",l.step(held,"put").get("from"));put.set("where","shelf");put.set("carrier","locker");put.set("x",2000);
+    CHECK(l.say("ann",put).status==200&&l.s.find(held)->where=="shelf");
+    Policy policy;setPolicy(policy,"mule_restock_minutes=1");CHECK(policy.muleRestockMinutes==1);World w;w.setPolicy(policy);World back;back.restore(w.snapshot());CHECK(back.policy().muleRestockMinutes==1);
+}
+int main(){mapCargo();muleRounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

@@ -153,6 +153,7 @@ struct ImportResult { size_t added=0,updated=0,unchanged=0,removed=0,filtered=0,
 //   contracts on|off: a player's strand contracts (contracts.h) put those builders' objects, locker cases and lost cargo
 //   first in what his game is handed; off: they are kept and listed but change no answer
 struct Policy {
+    int64_t muleRestockMinutes=120; // server minutes before another MULE loot round opens
     int64_t caseAbsentSeconds=600; // carried cases return to ground after this absence; 0 keeps them forever
     int64_t playerRate=20,playerBurst=200,newAccounts=10,accountWindow=86400;
     std::string jobs="everyone",jobActions="boss",jobSaves="off",jobBoard="on",jobFallback="off";
