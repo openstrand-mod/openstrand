@@ -421,7 +421,7 @@ namespace mod_runtime {
         }
         lookEarlyFinish(v,settings,now);
         publishStoryState(v,settings,now);
-        for(auto& line:step.info)orderLines.push_back(mod::debugmenu::wide(line));
+        for(auto& line:step.info)storyLines.push_back(mod::debugmenu::wide(line));
         for(auto& line:step.log)note((line+"\n").c_str());
         if(!step.say.empty())if(auto* courier=groupCourier())courier->send(std::move(step.say));
     }

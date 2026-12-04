@@ -57,7 +57,16 @@ namespace mod_runtime {
                 if(!cutvoteWarned){cutvoteWarned=true;note("CUTVOTE menu interception unavailable; each player's skip applies\n");}
             }
         }
-        for(auto& line:cutvoteStep.log)note((line+"\n").c_str());
+        for(auto& line:cutvoteStep.log){
+            note((line+"\n").c_str());
+            // Decision results outlast the cutscene HUD. Keep the player-facing part, without the scene id.
+            const auto vote=line.find(" skipped by vote: ");
+            if(vote!=std::string::npos)storyLines.push_back(mod::debugmenu::wide("Cutscene"+line.substr(vote)+"."));
+            else if(line.find(" already decided by the group: skipping")!=std::string::npos)storyLines.push_back(u"Cutscene already decided by the group: skipping.");
+            else if(line.find(" the vote ran out: skip again to skip alone")!=std::string::npos)storyLines.push_back(u"Cutscene vote ran out: skip again to skip alone.");
+            else if(line.find(" skip held: skipping alone")!=std::string::npos)storyLines.push_back(u"Cutscene: skipping alone.");
+            else if(line.find(" the game did not skip: skip it yourself")!=std::string::npos)storyLines.push_back(u"The game did not skip the cutscene: skip it yourself.");
+        }
         if(!intercept&&!cutvoteStep.say.empty())if(auto* out=groupCourier())out->send(cutvoteStep.say);
         // An intercepted request must not eat unsent planner events generated while refreshing.
         if(intercept&&!cutvoteStep.say.empty()&&enemyCourier)enemyCourier->send(cutvoteStep.say);

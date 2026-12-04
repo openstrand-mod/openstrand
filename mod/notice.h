@@ -16,7 +16,8 @@ struct Api {
     std::function<bool(const std::u16string& text,uint8_t icon)> show;
     std::function<bool(const colours::Text&,uint8_t)> showColoured;
 };
-enum class Kind : uint8_t {Joined,Left,Alone,Away,Back,Liked,Down,Up,Caught,Free,Call,Slow,Steady,Episode,Scan,Strand,Route,Test,Chat,Ping};
+enum class Kind : uint8_t {Joined,Left,Alone,Away,Back,Liked,Down,Up,Caught,Free,Call,Slow,Steady,Episode,Scan,Strand,Route,Test,Chat,Ping,Story};
+enum class Priority : uint8_t {Ordinary,Story};
 constexpr uint8_t PlainIcon=0,LikeIcon=3;   // "20 minutes have passed." / "{1} Like(s) received from {0}."
 uint8_t icon(Kind);
 // The partner's name is cleaned like the name tag's (printable, no markup characters); "Your partner" without one.
@@ -25,7 +26,8 @@ class Notifier {
 public:
     // A join waits NameMs for the partner's name. Alone: in the world this long with no partner since the mod started
     // (a minute: the two games of a session can finish loading well apart).
-    // Notices are GapMs apart; one the HUD does not take is tried again every RetryMs and dropped after GiveUpMs.
+    // Notices are GapMs apart; ordinary notices the HUD does not take expire after GiveUpMs. Story notices retry
+    // every RetryMs until accepted, wait through loading/cutscenes, and go before ordinary notices.
     // Away: the partner has been in a game event or a private room (where his body is hidden) for AwayMs; Back when he
     // returns after that was told. A partner who connects while his game is still loading (he reports the same state)
     // is announced when he is in the world, or after JoinHoldMs; that first absence is not told as "away".
@@ -55,6 +57,9 @@ public:
     void progress(uint64_t nowMs,bool connected,bool mismatch);
     // Group play (a config without a partner): nobody is expected, so "No partner yet" is never said.
     void partnerless(){partner_=false;}
+    // Story and group decisions have their own FIFO, without the ordinary queue's size or age limit. Consecutive
+    // identical waiting lines share one entry and are shown with a count (" (x3)") to contain repeated spam.
+    void story(const std::u16string& line,uint64_t nowMs);
     // A finished line about this player's builds on the server (strand_notices.h), through the same queue.
     void strand(const std::u16string& line,uint64_t nowMs){add(Kind::Strand,{},nowMs);pending_.back().line=line;}
     // A finished line about this player's route challenge (route.h, docs/ROUTES.md), through the same queue, with the
@@ -68,12 +73,12 @@ public:
     void ping(const std::u16string& line,uint64_t nowMs,uint32_t rgb=0,size_t units=0){add(Kind::Ping,{},nowMs);pending_.back().line=line;pending_.back().rgb=rgb;pending_.back().units=units;}
     // Something the partner did that is worth a line of its own (Liked: his like has just been given to this porter).
     void event(Kind kind,const std::string& partnerName,uint64_t nowMs){add(kind,partnerName.empty()?lastName_:partnerName,nowMs);}
-    size_t pending() const {return pending_.size();}
+    size_t pending() const {return pending_.size()+story_.size();}
     unsigned shown() const {return shown_;}
 private:
-    struct Entry {Kind kind;std::string name;std::u16string line;uint64_t since=0,nextTry=0;bool named=false,held=false;uint32_t rgb=0;size_t units=0;};
-    void add(Kind kind,const std::string& name,uint64_t now);
-    Api api_;std::function<void(const std::string&)> log_;std::deque<Entry> pending_;
+    struct Entry {Kind kind;std::string name;std::u16string line;uint64_t since=0,nextTry=0;bool named=false,held=false;uint32_t rgb=0;size_t units=0;uint64_t repeats=1;size_t offset=0;};
+    Entry& add(Kind kind,const std::string& name,uint64_t now,Priority priority=Priority::Ordinary);
+    Api api_;std::function<void(const std::string&)> log_;std::deque<Entry> pending_,story_;
     bool started_=false,connected_=false,everConnected_=false,aloneTold_=false,away_=false,awayTold_=false,joining_=false;uint64_t worldSince_=0,lastShown_=0,awaySince_=0;bool inWorld_=false;unsigned shown_=0;
     std::string lastName_;bool down_=false,caught_=false,calling_=false,callTold_=false;uint64_t lastCall_=0;
     bool slow_=false;uint64_t linkSince_=0;bool episodeTold_=false;bool scanTold_=false;uint64_t lastScan_=0;bool partner_=true;

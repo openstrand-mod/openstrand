@@ -630,6 +630,11 @@ build/debugmenu-test: $(DEBUGMENU_SRC) debugmenu.h commands.h config.h dialog.h 
 	$(CXX) $(FLAGS) $(DEBUGMENU_SRC) -o $@
 build/notice-test: notice_test.cpp notice.cpp notice.h nametag.cpp nametag.h discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) notice_test.cpp notice.cpp nametag.cpp discovery.cpp ../core/core.cpp -o $@
+NOTICE_MUTANTS = NOTICE_BOUND NOTICE_GROUP_ALONE NOTICE_LEFT NOTICE_ALONE_ONCE NOTICE_NAME_WAIT NOTICE_WORLD NOTICE_GAP NOTICE_AWAY_SETTLE NOTICE_BACK_PAIRED NOTICE_LIKE_ICON NOTICE_JOIN_HOLD NOTICE_DOWN_ONCE NOTICE_FREE_DOWN NOTICE_CALL_GAP NOTICE_LINK_HOLD NOTICE_LINK_ONCE NOTICE_EPISODE_ONCE NOTICE_SCAN_GAP NOTICE_STORY_BOUND NOTICE_STORY_MERGE NOTICE_STORY_PRIORITY NOTICE_STORY_WORLD NOTICE_STORY_EXPIRE NOTICE_STORY_LONG
+notice-test: build/notice-test
+	./build/notice-test
+	python3 -B mutants.py --sources "notice_test.cpp notice.cpp nametag.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-notice- $(NOTICE_MUTANTS)
+.PHONY: notice-test
 build/strand-notices-test: strand_notices_test.cpp strand_notices.cpp strand_notices.h ../world/json.h nametag.cpp nametag.h discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) strand_notices_test.cpp strand_notices.cpp nametag.cpp discovery.cpp ../core/core.cpp -o $@
 build/link-test: link_test.cpp link.h | build

@@ -46,7 +46,7 @@ void Runtime::tickEarlyFinish(uint64_t now){
      earlyFinish.hold(keyFree(0x79)&&modKey(0x79),blocked,now);   // F10, as the cutscene vote
      step=earlyFinish.step(now);}
     for(auto& line:step.log)note((line+"\n").c_str());
-    for(auto& line:step.info)orderLines.push_back(mod::debugmenu::wide(line));
+    for(auto& line:step.info)storyLines.push_back(mod::debugmenu::wide(line));
     if(!step.say.empty())if(auto* courier=groupCourier())courier->send(std::move(step.say));
     const bool taken=cutvoteHudUp||(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||(jobBoard&&jobBoard->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown());
     if(!step.hud.empty()&&!jobHudReady())return;
