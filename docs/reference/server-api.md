@@ -771,6 +771,12 @@ All require `X-Coop-Token`:
   - Data: online relay players + 5 s fresh coordinates (respecting `map` and `show_others`), up to 2000 structures
     (owners also see held/kept; levels from `level` events), up to 200 recent events, up to 200 chat lines (`chat=on`),
     TCP connections and 250 ms relay health snapshot.
+- **Group story state (`GET .../coop/story-state`, `world/storystate.h`, `world/dashboard.cpp`, rule `dashboard`):**
+  the story orders, who is under way or ready, open early-finish questions and cutscene votes with their deadlines, the
+  story units of the case ledger, typed blockers and the reader's options, as one document (format 1;
+  [design](../design/group-story-state.md)). The dashboard's credentials and rule decide who reads it (`403`
+  otherwise). Players are named by party, never by account. `?since=VERSION` (the `version` of the last answer) answers
+  only `{"format","version","revision","changed":false,"wait_ms"}` while the group's state is unchanged.
 
 ### Jobs (`/coop/job*`)
 

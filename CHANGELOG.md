@@ -5,6 +5,15 @@ verification status is in [STATUS.md](STATUS.md).
 
 ## Unreleased
 
+### Added
+
+- **Group story state (for display builders and server hosts):** one document of what the group's story co-op is doing
+  now (who is on which order and who is ready, what is waiting and on whom, open early-finish questions and cutscene
+  votes with their countdowns, and what you can do next), in the mod's status and at the server's
+  `GET .../coop/story-state` for whoever may read the dashboard. `tools/story_state.py` records a server's documents
+  and replays them for building a display without a game. Nothing in the game shows it yet.
+  ([design](docs/design/group-story-state.md))
+
 ### Fixed
 
 - Other players no longer vanish while your pause menu is open (or while you switch to another window and the game
