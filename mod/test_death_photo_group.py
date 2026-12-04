@@ -10,6 +10,9 @@ world through the real `openstrand-server` relay:
      resume grace window, Bob's body is kept (`removes == 0`). A second pause where Bob leaves and stays away removes
      Bob cleanly only after the resume grace expires (`pieces_orphaned == 0`).
 
+  4. pause_menu: the same through the game's pause menu alone (no Photo Mode page): the paused game keeps Bob's body and
+     gear and Bob's game keeps Ann's, nothing is made again after the pause; a cutscene under the pause still removes them.
+
   python3 test_death_photo_group.py WORLD                     both properties + both mutant builds
   python3 test_death_photo_group.py WORLD LIBRARY PROPERTY    one property against one library
 """
@@ -33,6 +36,7 @@ def setup_extra_exports(g):
     g.lib.mod_test_set_vitals.argtypes=[c.c_int,c.c_int]
     g.lib.mod_test_set_event.argtypes=[c.c_int]
     g.lib.mod_test_set_photo.argtypes=[c.c_int]
+    g.lib.mod_test_set_ui_flags.argtypes=[c.c_uint64]
 
 def death_pose(library,world):
     port,relay=free_port(),free_port(socket.SOCK_DGRAM)
@@ -172,14 +176,58 @@ def photo_mode(library,world):
             for g in games:g.close()
             server.kill();server.wait()
 
-PROPERTIES=dict(death_pose=death_pose,death_in_event=death_in_event,photo_mode=photo_mode)
+PAUSE_MENU=1<<2
+CUTSCENE=1<<6
+
+def pause_menu(library,world):
+    port,relay=free_port(),free_port(socket.SOCK_DGRAM)
+    server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    games=[]
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            a=Game(folder,library,'Ann',(10,20,30),1,0,relay,{'others_gear':True})
+            b=Game(folder,library,'Bob',(13,20,30),2,1,relay,{'others_gear':True})
+            games=[a,b]
+            for g in games:setup_extra_exports(g)
+            a.wear(2);b.wear(3)
+            oracle(run(games,15,lambda:others(a.status())['bodies']==1 and others(a.status())['shown']==1 and a.status()['gear_shown']['by'].get('2')==2
+                       and others(b.status())['bodies']==1 and others(b.status())['shown']==1),
+                   ('the games never saw each other dressed',others(a.status()),others(b.status()),a.log()[-1200:]))
+            # Ann opens her pause menu: the game's event test is true, her porter is unreadable, no Photo Mode page is open.
+            a.lib.mod_test_set_ui_flags(PAUSE_MENU);a.lib.mod_test_set_event(1)
+            a.lib.mod_test_set_pose((c.c_double*3)(10,20,30),(c.c_float*9)(1,0,0,0,1,0,0,0,1),1)
+            run(games,3.0)
+            sa,sb=a.status(),b.status()
+            oracle(sa['photo_mode']['paused'] and others(sa)['bodies']==1 and others(sa)['shown']==1 and others(sa)['removes']==0
+                   and sa['gear_shown']['by'].get('2')==2 and sa['pieces_orphaned']==0,
+                   ('Bob hidden or removed while Ann is paused',sa['photo_mode'],others(sa),sa['gear_shown'],a.log()[-1200:]))
+            oracle(others(sb)['bodies']==1 and others(sb)['shown']==1 and others(sb)['removes']==0 and sb['gear_shown']['by'].get('1')==1,
+                   ('Ann hidden or removed in Bob\'s game while she is paused',others(sb),sb['gear_shown'],b.log()[-1200:]))
+            # The pause closes: nothing was lost, so nothing is made again.
+            a.lib.mod_test_set_pose((c.c_double*3)(10,20,30),(c.c_float*9)(1,0,0,0,1,0,0,0,1),0)
+            a.lib.mod_test_set_ui_flags(0);a.lib.mod_test_set_event(0)
+            run(games,1.0)
+            oracle(others(a.status())['bodies']==1 and others(a.status())['shown']==1 and others(a.status())['removes']==0,('body lost over a pause',others(a.status())))
+            run(games,4.0)
+            # A real event (a cutscene with the pause flag also set) still takes the bodies away.
+            a.lib.mod_test_set_ui_flags(PAUSE_MENU|CUTSCENE);a.lib.mod_test_set_event(1)
+            oracle(run(games,6,lambda:others(a.status())['removes']>=1 and others(a.status())['bodies']==0),
+                   ('a cutscene under a pause kept the bodies',others(a.status()),a.status()['photo_mode'],a.log()[-1200:]))
+            log=a.log()
+            oracle('PAUSE menu open:' in log,('missing pause log line',log[-1200:]))
+        finally:
+            for g in games:g.close()
+            server.kill();server.wait()
+
+PROPERTIES=dict(death_pose=death_pose,death_in_event=death_in_event,photo_mode=photo_mode,pause_menu=pause_menu)
 if __name__=='__main__':
     world=str(Path(sys.argv[1]).resolve())
     if len(sys.argv)==4:
         PROPERTIES[sys.argv[3]](Path(sys.argv[2]).resolve(),world)
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world)
-        for mutant,prop in [('fake-death-pose-off.so','death_pose'),('fake-death-pose-off.so','death_in_event'),('fake-photo-hides.so','photo_mode')]:
+        for mutant,prop in [('fake-death-pose-off.so','death_pose'),('fake-death-pose-off.so','death_in_event'),('fake-photo-hides.so','photo_mode'),('fake-pause-flag.so','pause_menu'),('fake-pause-cutscene.so','pause_menu')]:
             r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),prop],capture_output=True,text=True,timeout=300)
             assert r.returncode==1 and 'death-photo-group oracle' in r.stderr,('SURVIVED '+mutant,r.returncode,r.stderr[-800:])
             print('KILLED',mutant)

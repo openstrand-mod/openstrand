@@ -119,6 +119,7 @@ MOD_API uint32_t mod_test_thread_id() {return currentThread();}
 MOD_API uint64_t mod_test_frame_caller() {return mod::dispatch::FixtureSites.framePattern+16;}
 MOD_API const char* mod_test_run_stamp() {static std::string stamp=mod::runStamp();return stamp.c_str();}
 MOD_API void mod_test_set_event(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakeEvent=on!=0;}
+MOD_API void mod_test_set_ui_flags(uint64_t flags) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakeUiFlags=flags;}
 MOD_API void mod_test_set_photo(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakePhotoMode=on!=0;}
 // Fake construction state, read back by test_ziplines_world.py; production exports none of these.
 MOD_API void mod_test_zipline(unsigned slot,const char* online,unsigned owner,unsigned level,double x,unsigned state){

@@ -1318,9 +1318,9 @@ struct Runtime final:ds::Transport {
     // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that
     // Crowd, and everything past the transport uses it.
     std::unique_ptr<mod::others::Players> others;mod::crowd::Crowd* crowd=nullptr;mod::others::Plan othersPlan;uint64_t othersNotedAt=0;std::array<size_t,4> othersNoted{{~size_t(0),0,0,0}};
-    mod::deathpose::Tracker deathPose;mod::photomode::Guard photoGuard;bool photoModeNow=false;
+    mod::deathpose::Tracker deathPose;mod::photomode::Guard photoGuard;bool photoModeNow=false,pauseOnlyNow=false;
 #ifdef MOD_FAKE_NETWORK
-    std::atomic<bool> fakePhotoMode{false};std::map<uint64_t,uint32_t> fakeOtherActions;
+    std::atomic<bool> fakePhotoMode{false};std::atomic<uint64_t> fakeUiFlags{0};std::map<uint64_t,uint32_t> fakeOtherActions;
 #endif
     bool othersAway=false;   // a game event is on: no other player has a body (tickOthers)
     std::vector<mod::others::Shown> othersShown;   // the other players as of this tick's tickOthers (their labels use it)

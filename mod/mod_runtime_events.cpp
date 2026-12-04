@@ -557,7 +557,7 @@ namespace mod_runtime {
         for(auto& f:farNamesNow)named.push_back({f.key,0,f.name,f.at,playerColour(f.player)});
         for(auto& n:named)if(n.body)n.colour=playerColour(n.key);
         nameTags->limit(tagLimit);
-        nameTags->tick(!inEvent,named,anchor.pose.available&&anchor.pose.coherent?&anchor.pose.position:nullptr);
+        nameTags->tick(!(inEvent&&!photoGuard.paused()),named,anchor.pose.available&&anchor.pose.coherent?&anchor.pose.position:nullptr);
     }
     void Runtime::makeMarkers() {
 #ifdef MOD_FAKE_NETWORK

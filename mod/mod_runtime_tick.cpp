@@ -136,12 +136,18 @@ namespace mod_runtime {
                 bool nextPhoto=false;
 #ifdef MOD_FAKE_NETWORK
                 nextPhoto=fakePhotoMode.load();
+                {mod::ui::State fake;fake.flagsKnown=true;fake.flags=fakeUiFlags.load();pauseOnlyNow=mod::photomode::pausedOnly(fake);}
 #else
-                if(sampler)nextPhoto=mod::photomode::active(mod::ui::read(*sampler,sampler->base,cache.available));
+                // Photo Mode, or a pause menu with nothing else going on (photo_mode.h): the others stay, frozen.
+                pauseOnlyNow=false;
+                if(sampler){auto ui=mod::ui::read(*sampler,sampler->base,cache.available);
+                    nextPhoto=mod::photomode::active(ui);pauseOnlyNow=mod::photomode::pausedOnly(ui);}
 #endif
+                nextPhoto=nextPhoto||pauseOnlyNow;
                 if(nextPhoto!=photoModeNow){
                     photoModeNow=nextPhoto;
-                    if(nextPhoto)note(("PHOTO mode on: freezing "+std::to_string(otherBodies?otherBodies->size():0)+" other bodies\n").c_str());
+                    const char* what=pauseOnlyNow?"PAUSE menu open":"PHOTO mode on";
+                    if(nextPhoto)note((std::string(what)+": freezing "+std::to_string(otherBodies?otherBodies->size():0)+" other bodies\n").c_str());
                     else note(("PHOTO mode off: resuming other bodies (grace "+std::to_string(mod::photomode::ResumeGraceMs)+" ms)\n").c_str());
                 }
                 photoGuard.step(photoModeNow,now,otherBodies?otherBodies->keys():std::vector<uint64_t>{});
