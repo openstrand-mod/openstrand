@@ -135,6 +135,7 @@ HWND makeControl(HWND parent,int id,const wchar_t* klass,const wchar_t* label,DW
     if(edit){SendMessageW(h,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,MAKELPARAM(ui::px(8),ui::px(8)));ui::subclassEdit(h);}
     if(list)ui::skin(h);
     if(combo)ui::subclassCombo(h);
+    if(wcscmp(klass,L"BUTTON")==0)ui::subclassButton(h);
     return h;
 }
 HWND control(int page,int id,const wchar_t* klass,const wchar_t* label,DWORD style=0){auto h=makeControl(window,id,klass,label,style,false);controls[page].push_back(h);return h;}

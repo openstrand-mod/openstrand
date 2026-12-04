@@ -331,6 +331,32 @@ inline LRESULT drawButton(NMCUSTOMDRAW* nm) {
     return CDRF_SKIPDEFAULT;
 }
 
+// A button is painted here, not by the button class. A themed button answers WM_PAINT after a click from its buffered
+// state animation (pressed to normal) and never asks for NM_CUSTOMDRAW again, so the pressed look came back over the
+// selected one, in a lighter weight, until the pointer left. Here every paint asks drawButton for the current state.
+inline LRESULT CALLBACK buttonProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR) {
+    switch(m) {
+    case WM_PAINT:case WM_PRINTCLIENT:{
+        PAINTSTRUCT ps{};HDC dc=m==WM_PRINTCLIENT?reinterpret_cast<HDC>(w):w?reinterpret_cast<HDC>(w):BeginPaint(h,&ps);
+        if(dc) {
+            NMCUSTOMDRAW nm{};nm.hdr={h,UINT_PTR(GetDlgCtrlID(h)),NM_CUSTOMDRAW};nm.dwDrawStage=CDDS_PREPAINT;nm.hdc=dc;GetClientRect(h,&nm.rc);
+            auto state=SendMessageW(h,BM_GETSTATE,0,0);POINT pt;GetCursorPos(&pt);
+            if(state&BST_PUSHED)nm.uItemState|=CDIS_SELECTED;
+            if(IsWindowEnabled(h)&&WindowFromPoint(pt)==h)nm.uItemState|=CDIS_HOT;
+            if(state&BST_FOCUS)nm.uItemState|=CDIS_FOCUS;
+            if(!IsWindowEnabled(h))nm.uItemState|=CDIS_DISABLED;
+            drawButton(&nm);
+        }
+        if(m==WM_PAINT&&!w)EndPaint(h,&ps);
+        return 0;}
+    case WM_MOUSEMOVE:if(!GetPropW(h,L"os.btnhot")){SetPropW(h,L"os.btnhot",reinterpret_cast<HANDLE>(1));TRACKMOUSEEVENT t{sizeof(t),TME_LEAVE,h,0};TrackMouseEvent(&t);InvalidateRect(h,nullptr,FALSE);}break;
+    case WM_MOUSELEAVE:RemovePropW(h,L"os.btnhot");InvalidateRect(h,nullptr,FALSE);break;
+    case WM_NCDESTROY:RemovePropW(h,L"os.btnhot");RemoveWindowSubclass(h,buttonProc,4);break;
+    }
+    return DefSubclassProc(h,m,w,l);
+}
+inline void subclassButton(HWND h){SetWindowSubclass(h,buttonProc,4,0);}
+
 // ---- Owner-draw rows of lists and drop-downs (strings kept: LB_GETTEXT and CB_GETLBTEXT still answer).
 inline void measureItem(MEASUREITEMSTRUCT* m){m->itemHeight=UINT(px(theme::sizes.listRow));}
 inline void paintCombo(HWND h,HDC dc);
