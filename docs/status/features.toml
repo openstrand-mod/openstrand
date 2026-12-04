@@ -1097,6 +1097,7 @@ next = "live-test"
 task = "Run a real death again with the game-free fix (a hidden player whose presence says Down collapses where he was last seen); the first live death showed nothing to the watcher, and the collapse clip and the lying pose on slopes are unknown."
 test = "Setup: the watcher's game with `others_death_pose` on in a hand-written `mod.json` (not in the launcher). Do: one player's porter dies while the other watches from about 20 m, once on flat ground and once on a slope. Expect: the watcher sees the body collapse and lie where it was, then it is hidden briefly and stands again when the player is back."
 needs = "two-pcs"
+focus = false
 
 [[feature]]
 id = "rider-pose"

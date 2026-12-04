@@ -26,9 +26,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 51 | 0 | 0 | 0 | 0 | 51 |
+| [New — please test](#new--please-test) | 50 | 0 | 0 | 0 | 0 | 50 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 48 | 2 | 13 | 6 | 1 | 70 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 0 | 1 |
 | All | 111 | 2 | 13 | 6 | 2 | 134 |
 
@@ -103,9 +103,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Watching another player (`spectate`)** (id `spectate`): Experimental; needs two PCs. [status](../STATUS.md#spectate) · [record](VERIFICATION.md#watching-another-player)
   - Task: Watch a player from the player list (not a lab command) and check what is unknown: the world streaming around a far player, sound, and gamepad input held back during the watch.
   - Test: Setup: both games with `spectate` and `group_roster` on in a hand-written `mod.json` (not in the launcher yet). Do: hold **O**, press **]** to watch the other player, let him walk 300 m away, then press **Esc**. Expect: the camera follows behind the other player and the world loads around him, your porter does not move, and **Esc** gives back your own camera and controls.
-- **Death animation for other players (`others_death_pose`)** (id `others-death-pose`): In development; needs two PCs. [status](../STATUS.md#others-death-pose) · [record](VERIFICATION.md#group-play-polish-other-players-death-animation)
-  - Task: Run a real death again with the game-free fix (a hidden player whose presence says Down collapses where he was last seen); the first live death showed nothing to the watcher, and the collapse clip and the lying pose on slopes are unknown.
-  - Test: Setup: the watcher's game with `others_death_pose` on in a hand-written `mod.json` (not in the launcher). Do: one player's porter dies while the other watches from about 20 m, once on flat ground and once on a slope. Expect: the watcher sees the body collapse and lie where it was, then it is hidden briefly and stands again when the player is back.
 - **Seated rider, safe set-down, solid vehicles (`rider_pose`, `vehicle_push`)** (id `rider-pose`): In development; needs two PCs. [status](../STATUS.md#rider-pose) · [record](VERIFICATION.md#a-seated-rider-safe-set-down-and-solid-vehicles)
   - Task: Ride along with `rider_pose` and `vehicle_push` on and check the seated pose, the set-down on the ground and vehicles kept apart; unknown whether the game shows the seated pose while the player is on foot, and what the push does to a driven vehicle's speed.
   - Test: Setup: both games with `others_vehicles`, `rider_pose` and `vehicle_push` on in a hand-written `mod.json` (not in the launcher). Do: one drives a truck, the other presses **J** next to it, rides 200 m, presses **J** to get off; then walk into the parked truck, and drive another vehicle into it. Expect: the rider sits in the cab's other seat on both screens, is set down beside the truck on the ground without falling, cannot walk into the truck, and a vehicle driven into it is moved out.
@@ -284,6 +281,8 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Check that `spawnmode off` gives back every preloaded file, the human units two kinds share too (a live run of 2026-11-25 left them loaded; the fix is built, not run live).
 - **Trap options for spawn and boss traps: hold, route, follow, alert and calm, lifetime, waves, life, weapon, speed, abandon distance (`spawn` options, job format 3, Strandbox)** (id `trap-options`): Experimental; needs the game. [status](../STATUS.md#trap-options) · [record](VERIFICATION.md#trap-options)
   - Task: Check the `mercy` option on a real catch (it acts only on a catch and was not checked live).
+- **Death animation for other players (`others_death_pose`)** (id `others-death-pose`): In development; needs two PCs. [status](../STATUS.md#others-death-pose) · [record](VERIFICATION.md#group-play-polish-other-players-death-animation)
+  - Task: Run a real death again with the game-free fix (a hidden player whose presence says Down collapses where he was last seen); the first live death showed nothing to the watcher, and the collapse clip and the lying pose on slopes are unknown.
 - **Quick chat wheel, hold X (`quick_chat`)** (id `quick-chat`): In development; needs two PCs. [status](../STATUS.md#quick-chat) · [record](VERIFICATION.md#quick-chat-in-group-play)
   - Task: Run quick chat in the real game: the wheel on the game's telop, picking a line and the line over the sender's name tag are unrun.
 - **Proximity voice chat (rule `voice`)** (id `voice`): In development; needs two PCs. [status](../STATUS.md#voice) · [record](VERIFICATION.md#proximity-voice-chat)

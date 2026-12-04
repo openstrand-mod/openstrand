@@ -43,9 +43,9 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 18 | 33 | 0 | 51 |
+| [New — please test](#new--please-test) | 0 | 18 | 32 | 0 | 50 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 27 | 19 | 75 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 28 | 19 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 22 | 3 | 0 | 0 | 25 |
 | All | 64 | 58 | 60 | 19 | 201 |
 
@@ -87,7 +87,6 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="story-host-continuation"></a>Continue from the story host's finished save (`story_finish`) | Story (shared) | In development | Partly, 2026-12-01 | [reference](docs/reference/features/group-orders.md#finishing-through-the-story-host) |
 | <a id="player-hud"></a>Far players as HUD markers (`player_hud`) | <a id="both-meeting"></a>Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud) |
 | <a id="spectate"></a>Watching another player (`spectate`) | Both | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#watching-another-player) |
-| <a id="others-death-pose"></a>Death animation for other players (`others_death_pose`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |
 | <a id="rider-pose"></a>Seated rider, safe set-down, solid vehicles (`rider_pose`, `vehicle_push`) | Both | In development | — | [record](docs/VERIFICATION.md#a-seated-rider-safe-set-down-and-solid-vehicles) |
 | <a id="group-pings"></a>Pings and likes, B and L (`group_pings`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#pings-and-likes-in-group-play) |
 | <a id="tow-cart"></a>Towing a floating carrier behind a vehicle, J | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#towing-a-floating-carrier-behind-a-vehicle) |
@@ -214,6 +213,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="hostile-contact"></a>Hostile mode: cargo knocked off, blocking, the game's tackle | Post-story | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 | <a id="hostile-ambushes"></a>Hostile mode: ambushes | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
 | <a id="hostile-hits"></a>Hostile mode: blood and cargo damage and knock-downs between players | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
+| <a id="others-death-pose"></a>Death animation for other players (`others_death_pose`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |
 | <a id="player-colours"></a>One colour per player (`player_colours`; not drawn in the game yet) | Both | In development | — | [record](docs/VERIFICATION.md#one-colour-per-player-in-group-play) |
 | <a id="quick-chat"></a>Quick chat wheel, hold X (`quick_chat`) | Both | In development | — | [record](docs/VERIFICATION.md#quick-chat-in-group-play) |
 | <a id="voice"></a>Proximity voice chat (rule `voice`) | Both | In development | — | [record](docs/VERIFICATION.md#proximity-voice-chat) |
