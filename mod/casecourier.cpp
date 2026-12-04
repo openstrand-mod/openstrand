@@ -59,6 +59,10 @@ void Courier::run(){
             query<<"?since="<<(since.empty()?"0":since)<<"&area="<<area<<"&x="<<x<<"&z="<<z<<"&r="<<FeedRadius;
             Result r;try{r=get_(query.str());}catch(const std::exception&){r=Result{};}
             Feed f;if(r.status==200)f=parseFeed(r.body);
+#ifndef MUTANT_CASECOURIER_OFF_IGNORED
+            // A policy refusal disables cached world suppression too, even while no valid case feed is available.
+            if(r.status==403){f.read=true;f.on=false;f.worldOn=false;f.version=since;}
+#endif
             read_.fetch_add(1,std::memory_order_relaxed);
             if(!f.read)log_("CASES the feed could not be read: status "+std::to_string(r.status)+"\n");
             // A page that is not the last: read the next at once.

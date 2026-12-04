@@ -20,7 +20,9 @@ int main(){
         float amount=137.5f;std::memcpy(mem.data()+(manager-base)+0x20+0x240ull*10+0x100,&amount,4);
         const uint64_t shared=manager+0x20+0x240ull*10;put(shared+0x20,uint32_t(InWorld)<<8|SharedKind);
         const float life[2]={0.75f,0.375f};std::memcpy(mem.data()+(shared-base)+0x30,life,8);
-        auto quick=readRecords(sm,manager,vt);CHECK(quick.size()==1&&quick[0].index==10);CHECK(quick[0].point==101);
+        const std::array<uint8_t,16> guid{{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15}};
+        std::memcpy(mem.data()+(shared-base)+0xde,guid.data(),16);put(shared+0xf0,uint32_t(123));put(shared+0xf4,uint32_t(456));put(shared+0x88,uint32_t(789));put(shared+0x104,uint8_t(4));
+        auto quick=readRecords(sm,manager,vt);CHECK(quick.size()==1&&quick[0].origin==guid&&quick[0].source==123&&quick[0].actorName==456&&quick[0].carrierName==789&&quick[0].type==4);CHECK(quick.size()==1&&quick[0].index==10);CHECK(quick[0].point==101);
         CHECK(quick[0].amount==137.5f);
         CHECK(kind(quick[0])==SharedKind&&quick[0].mission==0&&quick[0].life[0]==0.75f&&quick[0].life[1]==0.375f);
         auto full=readRecords(sm,manager,vt,MaxRecords);CHECK(full.size()==3&&full[1].index==600&&full[2].index==7000&&full[2].hash==8000);
@@ -36,7 +38,7 @@ int main(){
         }
         failChunks=true;std::vector<unsigned> unreadable;
         auto recovered=readRecords(sm,manager,vt,FirstRecords,&unreadable);
-        CHECK(recovered.size()==1&&recovered[0].amount==137.5f&&unreadable.empty()); // research recovery reads it too
+        CHECK(recovered.size()==1&&recovered[0].amount==137.5f&&unreadable.empty()&&recovered[0].origin==guid); // research recovery reads it too
     }
     std::array<double,3> porter{0,0,100},moved{2,0,100};
     // Existing cargo is learnt, never announced.

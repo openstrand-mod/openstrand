@@ -78,3 +78,29 @@ Tests: `worldgen_test.cpp` (5 mutants), `caseledger_test.cpp` (6 `CASELEDGER_WOR
 (`CASES_WORLD_*`), `test_cases_group.py` properties `world_take`, `world_unlink`, `world_race`, `world_off`; config mutants
 `CONFIG_WORLD_CARGO_OFF`, `CONFIG_WORLD_CARGO_ANYWHERE`; launcher mutant `GROUP_NO_WORLD_CARGO`. Design:
 [world-cargo.md](../../design/world-cargo.md).
+
+## Map-placed cargo (`share_world_cargo`)
+
+Cargo placed with the map is shared through the case ledger, on by default with `case_ledger` in group play.
+An untouched item stays in every game. The first porter to pick it up claims it; the other games remove their copies,
+also when an older save or a streamed area brings them back. Set down, it is an ordinary ledger case another porter
+can take. Delivered or used up, its origin remains retired on that server.
+
+`"share_world_cargo":false` keeps world cargo per game. The server's `world_cargo` rule must be on, together with
+`cargo`. The kill switch does not remove an item the porter already carries. MULE loot without an origin GUID stays
+per game; the generator and map paths do not give it an identity.
+
+Engineering: a map case is `w` followed by its 16 origin bytes as 32 lowercase hex digits in record order. Mission
+cargo keeps its story-unit identity. Ledger copies receive the GUID at record `+0xde`; the mod checks its readback.
+A creation hook at `0x2c470e0` suppresses claimed GUIDs before a record exists. A generator-job wrapper at `0x3443810`
+supplies generator identity and seed for the same veto, before the game links its history node. Both entries are
+checked against build 13300582 and restored on unload. If the hook is unavailable, census reconciliation continues.
+
+The claimed-id cache, `world-cargo-<scope>.json`, is beside the mod config and is read before world loading. Its scope
+is a digest of the server endpoint and player credential; credentials are not stored. A full paginated feed replaces the cached
+set, including ids outside the nearby case radius; old claims stay suppressed until its last page arrives. Unknown ids on a first connection, a removed cache or a changed
+credential cannot be suppressed until the first server feed. A server world reset is learned on that feed too.
+Unknown: whether freeing map cargo allows the game's locator to create it again; either result is handled, and a
+reappearing claimed copy is deleted and logged.
+
+See [the design](../../design/world-cargo.md) for the remaining cargo families and live checks.

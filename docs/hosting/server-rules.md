@@ -456,3 +456,14 @@ encryption as anonymity from them.
   position.
 - Unknown until verified live: whether a game removes a structure from its own world if an upload receives `403` (hard
   cap), and how a game reacts when a previously handed object disappears from subsequent `findQpidObjects` answers.
+
+## World cargo
+
+`world_cargo=on` shares map-placed and generated cargo through the ledger when `cargo=on`; it defaults to on.
+`world_cargo=off` leaves those items per game while ordinary ledger cargo stays shared. Map cargo that was delivered
+or used up remains retired in `world.json`. The server page warns above 20000 live world cases or 200000 retired
+map ids; these are warnings and do not refuse claims.
+
+The signed owner API accepts `POST /coop/owner/reset-world-cargo` with `{"area":N}` (area 0–65535).
+It un-retires ended map items in that area; it leaves live cases with their holders. Games learn the reset on their
+next full feed. The game's own save may still remember a collected item.

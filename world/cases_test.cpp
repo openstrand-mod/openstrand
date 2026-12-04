@@ -337,6 +337,12 @@ static void http(){
     auto hello=parse("{\"op\":\"hello\",\"held\":[{\"hash\":123,\"life\":[1,2]}]}");auto e=hello.get("held").items()[0];e.set("id",id);auto held=Value::array();held.push(e);hello.set("held",held);
     auto after=request("POST","cases",ta,hello.dump(),1012);CHECK(after.status==200&&json::parse(after.body).get("answers").items()[0].get("do").string()=="keep"
         &&json::parse(after.body).get("answers").items()[0].get("case").get("where").string()=="porter");   // dropped by absence, nobody took it: his again
+    auto worldItem=makeBody(100,"porter");worldItem.erase("ref");worldItem.erase("mission");worldItem.set("id","w00112233445566778899aabbccddeeff");
+    CHECK(request("POST","cases",ta,worldItem.dump()).status==200);
+    setPolicy(policy,"world_cargo=off");w.setPolicy(policy);CHECK(request("POST","cases",tb,worldItem.dump()).status==403);
+    auto off=json::parse(request("GET","cases?since=0&area=1&x=0&z=0",ta).body);CHECK(!off.get("world_on").boolean()&&off.get("world_set").items().empty()&&!has(off.get("cases"),"w00112233445566778899aabbccddeeff")&&has(off.get("cases"),id));
+    setPolicy(policy,"world_cargo=on");w.setPolicy(policy);CHECK(json::parse(request("GET","cases?since=0&area=1&x=0&z=0",ta).body).get("world_on").boolean());
+    CHECK(launcherApi(w,"POST","owner/reset-world-cargo","","{\"area\":1}","untrusted").status==403);
     policy.cargo="off";w.setPolicy(policy);CHECK(request("POST","cases",ta,makeBody(5).dump()).status==403&&request("GET","cases?area=1&x=0&z=0",ta).status==403);
     // Key identity derives the relay binding from the authenticated account, rather than a reported relay id.
     World keyed;auto keys=identity::makeKeys();auto keyToken=keyed.apiNoticeToken(identity::account(keys.pub),1000).get("token").string();auto kp=keyed.policy();kp.identity="keys";keyed.setPolicy(kp);
@@ -418,4 +424,20 @@ static void groundLife(){
     auto d=l.step(g,"take");CHECK(l.say("ann",d).status==200);l.now+=6;
     CHECK(l.say("bob",batch({{g,1,77}})).status==403&&l.s.find(g)->life[0]==8);
 }
-int main(){storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+static void mapCargo(){
+    Lab l;auto d=makeBody(1,"porter");d.erase("ref");d.erase("mission");const std::string id="w00112233445566778899aabbccddeeff";d.set("id",id);
+    auto a=l.say("ann",d);CHECK(a.status==200&&a.body.get("case").get("id").string()==id);auto b=l.say("bob",d);CHECK(b.status==200&&b.body.get("existing").boolean()&&b.body.get("case").get("holder").string()=="ann");
+    CHECK(!cases::Store::counted(*l.s.find(id)));
+    // A full world-set census is paginated even when every case is far from the caller.
+    Lab pages;for(unsigned i=1;i<=600;++i){char key[40];std::snprintf(key,sizeof key,"w%032x",i);auto one=d;one.set("id",key);CHECK(pages.say("ann",one).status==200);}
+    uint64_t cursor=0;std::set<std::string> ids;unsigned count=0;bool more=true;
+    while(more&&count++<10){auto page=pages.feed("bob",cursor,2);for(auto& v:page.get("world_set").items())ids.insert(v.string());CHECK(page.get("world_set").items().size()<=cases::PageMax&&page.get("cases").items().empty());cursor=uint64_t(page.get("version").integer());more=page.get("more").boolean();}
+    CHECK(ids.size()==600&&count==3);
+
+    for(auto bad:{"w0","w00112233445566778899AABBCCDDEEFF","w00000000000000000000000000000000","w00112233445566778899aabbccddeefg"}){d.set("id",bad);CHECK(l.say("ann",d).status==400);}d.set("id",id);
+    CHECK(l.move("ann",id,"deliver").status==200);const auto since=l.s.version()-1;auto f=l.feed("bob",since);CHECK(has(f.get("retired"),id));
+    l.now+=601;f=l.feed();CHECK(!l.s.find(id)&&has(f.get("retired"),id)&&l.s.retiredSize()==1);CHECK(l.feed("bob",0,2).get("retired").items().empty());
+    cases::Store restored;restored.load(l.s.save());CHECK(restored.retiredSize()==1);auto reply=restored.say("bob",d,l.now);CHECK(reply.status==200&&reply.body.get("existing").boolean()&&reply.body.get("case").get("where").string()=="delivered");
+    auto hello=l.hello(id,"bob");CHECK(hello.get("do").string()=="remove");CHECK(l.s.unretire(2)==0&&l.s.unretire(1)==1);CHECK(l.say("bob",d).body.get("case").get("holder").string()=="bob");
+}
+int main(){mapCargo();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

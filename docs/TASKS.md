@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 51 | 0 | 0 | 0 | 0 | 51 |
+| [New — please test](#new--please-test) | 52 | 0 | 0 | 0 | 0 | 52 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 48 | 2 | 13 | 6 | 1 | 70 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 0 | 1 |
-| All | 112 | 2 | 13 | 6 | 2 | 135 |
+| All | 113 | 2 | 13 | 6 | 2 | 136 |
 
 ## New — please test
 
@@ -127,9 +127,12 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Travelling to another player (`travel`; rule `travel`)** (id `travel`): In development; needs two PCs. [status](../STATUS.md#travel) · [record](VERIFICATION.md#go-to-another-player-in-group-play)
   - Task: Travel to another player in the real game and check the arrival on the ground and the streaming of the area; the ground hit and clearance on arbitrary terrain are unverified.
   - Test: Setup: the host sets `travel` to `everyone` in the server's rules (every preset has `nobody`); both join with the launcher. Do: A presses **P**, **Go to player**, picks B with **Next player**, **Go**; then tries again at once. Expect: A arrives standing on the ground near B, not inside a structure and without a fall; B gets a notice; the second try is refused until the cooldown (60 s) ends.
-- **Lost cargo the game generates in the open world: one item for the whole group (`share_world_cargo`; rule `cargo`)** (id `group-world-cargo`): In development; needs two PCs. [status](../STATUS.md#group-world-cargo) · [reference](reference/features/group-cargo.md#generated-lost-cargo-share_world_cargo)
+- **Lost cargo the game generates in the open world: one item for the whole group (`share_world_cargo`; rules `cargo`, `world_cargo`)** (id `group-world-cargo`): In development; needs two PCs. [status](../STATUS.md#group-world-cargo) · [reference](reference/features/group-cargo.md#generated-lost-cargo-share_world_cargo)
   - Task: Run it in the real game: what the game's generator and the cargo record do when the item is picked up (`WCARGO` lines), and whether the generator makes the item again; built and tested without the game.
   - Test: Setup: two players on one group server, the launcher's group play with its defaults, both on the same save at the start of the prologue (nothing to set). Do: both walk to the loose lost cargo outside the first cave; player A picks it up. Expect: B's copy of that cargo is gone, and stays gone when B walks away and comes back; the other lost cargo nobody touched is still in both games; when A sets it down, B can pick it up. With `"share_world_cargo":false` in the game's config each player has his own.
+- **Map-placed cargo: first take claims it for the group (`share_world_cargo`, `case_ledger`; rules `cargo`, `world_cargo`)** (id `group-map-cargo`): In development; needs two PCs. [status](../STATUS.md#group-map-cargo) · [reference](reference/features/group-cargo.md#map-placed-cargo-share_world_cargo)
+  - Task: Check GUID equality, tag readback and locator suppression, retirement, cached veto after load, and hook unload in two copies. Live behavior is unknown.
+  - Test: Setup: two players on a group server, both at Episode 3 with map-placed cargo nearby. Do: A takes an item; B leaves the area and returns, then loads an older save. A sets the item down; B takes and delivers or uses it. Expect: one carried item, no original in B, one ledger case at the put-down place, and no retired item after another load. Untouched items remain in both games. Repeat with share_world_cargo off: each game keeps its own.
 - **A porter who leaves: his cases lie on the ground again (rule `case_absent_seconds`)** (id `case-absent`): In development; needs two PCs. [status](../STATUS.md#case-absent) · [record](VERIFICATION.md#cargo-set-down-for-the-others)
   - Task: Let a porter holding ledger cases leave the server and check that the cases lie on the ground again after the rule's time (600 s by default); built and tested without the game.
   - Test: Setup: two players on one group server with the launcher's group play and `case_absent_seconds` at 60 on the server. Do: player A picks up a crate set down by B, then closes the game. Expect: about a minute later the crate lies where it was taken, and B or another player can take it.

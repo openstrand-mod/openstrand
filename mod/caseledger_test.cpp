@@ -62,6 +62,7 @@ struct Game {
             case Action::AddToPorter:if(!refuseAdd)add(a.hash,7,2,100,100,20);break;
             case Action::Delete:for(size_t i=0;i<rs.size();++i)if(rs[i].index==a.index){rs.erase(rs.begin()+long(i));break;}break;
             case Action::Move:for(auto& r:rs)if(r.index==a.index)r.position=a.at;break;
+            case Action::Tag:for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot)mod::worldcargo::guid(a.id,r.origin);break;
             case Action::Veto:vetoed[a.index]=a.on;break;
             case Action::SetLife:for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot){r.life[0]=a.life[0];r.life[1]=a.life[1];}break;
             case Action::SetAmount:for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot)r.amount=a.amount;break;
@@ -984,7 +985,28 @@ static void makeRefs(){
         uint64_t s=g.rs[0].slot;g.set(s,1,100,100,20);g.run(2000);g.collect(4000);g.set(s,1,3,0,0);g.collect(600);
         auto reqs=g.collect(1000);const Request* m=find(reqs,Op::Make);CHECK(m&&m->ref==base);}
 }
-int main(){storagePlaces();makeRefs();
+static void mapCargo(){
+    const std::string id="w00112233445566778899aabbccddeeff";mod::worldcargo::Guid guid{};CHECK(mod::worldcargo::guid(id,guid));
+    Game a("ann");boot(a);auto slot=a.add(Crate,0,1,5,0,0);a.rec(slot)->origin=guid;
+    CHECK(a.collect(2000).empty());a.set(slot,2,100,100,20);auto o=a.tick();const auto* q=find(o,Op::Make);CHECK(q&&q->id==id&&q->where=="porter");
+    if(q)a.core.reply(q->tag,200,okOf(cj(id,"porter","ann",0,0,0)),a.now);
+    a.tick();CHECK(a.core.caseOf(slot)==id);
+    a.set(slot,1,3,0,0);auto requests=a.collect(3000);CHECK(find(requests,Op::Put)&&find(requests,Op::Put)->id==id);
+    Game b("bob");boot(b);b.core.feed(200,feedOf({cj(id,"porter","ann",0,0,0)}),b.now);
+    auto other=b.add(Crate,0,1,500,0,0);b.rec(other)->origin=guid;o=b.tick();CHECK(countOf(o,Action::Delete)==1&&!b.rec(other));
+    other=b.add(Crate,0,1,500,0,0);b.rec(other)->origin=guid;b.tick();CHECK(!b.rec(other));
+    Game c("bob");boot(c);const auto copy=ground(c,id,3);c.tick();CHECK(c.rec(copy)&&c.rec(copy)->origin==guid);o=c.tick();CHECK(countOf(o,Action::Tag)==0&&countOf(o,Action::Delete)==0);
+    c.world++;o=c.tick();q=find(o,Op::Hello);CHECK(q); // a ground case is recovered by its GUID after the load, without hash matching
+    if(q)c.core.reply(q->tag,200,noAnswers(),c.now);
+    o=c.tick();CHECK(c.core.caseOf(copy)==id&&countOf(o,Action::Create)==0);
+    Game retired("bob");boot(retired);Feed f;f.read=true;f.worldSetKnown=true;f.worldSet.insert(id);retired.core.feed(f,retired.now);
+    other=retired.add(Crate,0,1,500,0,0);retired.rec(other)->origin=guid;o=retired.tick();CHECK(countOf(o,Action::Delete)==1);
+    // A partial full feed keeps the old claimed set and ground mappings until the final page.
+    Feed first;first.read=true;first.worldSetKnown=true;first.full=true;first.more=true;c.core.feed(first,c.now);o=c.tick();CHECK(c.rec(copy)&&countOf(o,Action::Delete)==0);
+    auto final=parseFeed(feedOf({cj(id,"ground","",3,0,0)}));final.worldSetKnown=true;final.worldSet.insert(id);c.core.feed(final,c.now);c.tick();CHECK(c.rec(copy));
+    Config off;off.worldCargo=false;Game z("bob",off);boot(z);slot=z.add(Crate,0,2,100,100,20);z.rec(slot)->origin=guid;CHECK(z.collect(3000).empty());
+}
+int main(){mapCargo();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();

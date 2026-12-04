@@ -61,7 +61,13 @@ static void requestsFirst(){
     CHECK(until([&]{return c.read()==2&&c.sent()==1;},1500));
     std::lock_guard<std::mutex> g(m);CHECK(order.size()==3&&order[1]=="post"&&order[2]=="get");
 }
-int main(){
+static void policyOff(){
+    Courier c([](const std::string&){return Result{403,"{}"};},[](const std::string&){return Result{};},[](const std::string&){});
+    c.place(1,0,0);std::vector<FeedRead> feeds;
+    CHECK(until([&]{auto next=c.feeds();feeds.insert(feeds.end(),next.begin(),next.end());return !feeds.empty();},1000));
+    CHECK(feeds.size()==1&&feeds[0].status==403&&feeds[0].feed.read&&!feeds[0].feed.on&&!feeds[0].feed.worldOn);
+}
+int main(){policyOff();
     pokeReadsAtOnce();pokesAreSpaced();neverBlocks();requestsFirst();
     if(failures)return 1;
     std::puts("casecourier tests passed");return 0;

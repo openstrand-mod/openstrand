@@ -41,6 +41,9 @@ Policy parse(const std::string& body){
         p.name=d.get("name").string();p.preset=d.get("preset").string();
         p.known=long(d.get("players").get("count").integer());p.limit=long(d.get("players").get("limit").integer());
         if(d.has("online")){auto& o=d.get("online");p.onlineKnown=true;p.online=long(o.get("count").integer());for(auto& n:o.get("names").items())p.names.push_back(n.string());}
+#ifndef MUTANT_SERVERINFO_WARNINGS
+        for(auto& w:d.get("warnings").items())if(w.isString())p.rules.push_back(w.string());
+#endif
         for(auto& s:d.get("settings").items())p.rules.push_back(s.get("text").string());
         if(d.has("leaderboard"))p.players=playerstats::pages(d.get("leaderboard").dump());
         p.read=true;

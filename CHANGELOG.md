@@ -7,11 +7,16 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### Added
 
+- **Map-placed cargo is one item for the group (New — please test):** the first porter to take it claims it for the
+  group; every other copy is removed, also after loading or returning to an area. Set down, another porter can take
+  it. Delivered or used up, it stays retired. On with `share_world_cargo` and `case_ledger`; the server rule
+  `world_cargo` follows `cargo`. A cached creation veto keeps known claimed items from appearing again.
+
 - **Lost cargo the game generates is one item for the group (`share_world_cargo`, New — please test):** the loose lost
   cargo lying in the open world (the prologue's, and any lost cargo the game makes itself) is now shared through the case
   ledger. Untouched it is in every game; the first porter to pick it up has it, and every other game's copy of it goes
   and stays gone; set down, it is cargo the others can take. On with the ledger in group play, no setting;
-  `"share_world_cargo":false` in the game's config keeps each game's own. The server needs nothing new (its rule `cargo`).
+  `"share_world_cargo":false` in the game's config keeps each game's own. The server rules `cargo` and `world_cargo` must be on.
 
 ## v0.3.5 (2026-12-04, alpha)
 

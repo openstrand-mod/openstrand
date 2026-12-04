@@ -46,6 +46,8 @@ SRC += worldlab.cpp mod_runtime_worldlab.cpp
 HEADERS += worldlab.h
 SRC += worldgen.cpp
 HEADERS += worldgen.h
+SRC += worldcargo.cpp
+HEADERS += worldcargo.h
 SRC += promptlab.cpp hudrow.cpp handprompt.cpp
 HEADERS += promptlab.h hudrow.h handprompt.h
 EARLY_SRC = earlyfinish_test.cpp earlyfinish.cpp handin_gate.cpp
@@ -316,6 +318,8 @@ build/fake-cases-ground-life-up.so: $(SRC) $(HEADERS) | build
 # Generated lost cargo never shared (the core's world matching switched off: test_cases_group.py world must fail on it).
 build/fake-cases-world-off.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_CASELEDGER_WORLD_OFF -fPIC -shared $(SRC) -o $@
+build/fake-cases-map-no-tag.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_MAP_NO_TAG -fPIC -shared $(SRC) -o $@
 # An untouched generated item is sent to the ledger as if taken (test_cases_group.py world must fail on it).
 build/fake-cases-world-untouched-sent.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_CASELEDGER_WORLD_UNTOUCHED_SENT -fPIC -shared $(SRC) -o $@
@@ -503,6 +507,7 @@ build/cargo-test: cargo_test.cpp cargo.cpp cargo.h discovery.cpp | build
 .PHONY: cargo-test
 cargo-test: build/cargo-test
 	./build/cargo-test
+	python3 -B mutants.py --sources "cargo_test.cpp cargo.cpp discovery.cpp" --prefix build/mutant-cargo- CARGO_ORIGIN
 CARGOSNAPSHOT_SRC = cargo_snapshot_test.cpp cargo_snapshot.cpp cargo.cpp discovery.cpp
 build/cargosnapshot-test: $(CARGOSNAPSHOT_SRC) cargo_snapshot.h cargo.h | build
 	$(CXX) $(FLAGS) $(CARGOSNAPSHOT_SRC) -o $@
@@ -563,7 +568,8 @@ build/parked-test: parked_test.cpp parked.cpp parked.h ../world/json.h | build
 # The case ledger's mod core (caseledger.h; docs/design/case-ledger.md, phase 2).
 CASELEDGER_SRC = caseledger_test.cpp caseledger.cpp
 CASELEDGER_MUTANTS = CASELEDGER_DELIVERED_OWN CASELEDGER_WALK_RULE CASELEDGER_LOSER_KEEPS CASELEDGER_ECHO CASELEDGER_HELLO_IGNORED CASELEDGER_NO_RESERVE CASELEDGER_RESERVE_NEAR CASELEDGER_VANISH_LOST CASELEDGER_AMOUNT_DROPPED CASELEDGER_VETO_ANYWHERE CASELEDGER_STAGED_TAKEN CASELEDGER_LIFE_HOLDER CASELEDGER_GROUND_LIFE_UP CASELEDGER_UNIT_BY_HASH CASELEDGER_UNIT_DELIVERED_KEPT CASELEDGER_ARRIVED_REPORTED CASELEDGER_TRUCK_PORTER CASELEDGER_LOCKER_UNREPORTED CASELEDGER_COMPLETED_UNDELIVERED CASELEDGER_WORLD_LOAD_MISSED CASELEDGER_REF_PER_PROCESS CASELEDGER_WORLD_OFF CASELEDGER_WORLD_LOSER_KEEPS CASELEDGER_WORLD_REGEN_KEPT CASELEDGER_WORLD_UNTOUCHED_SENT CASELEDGER_WORLD_ROUND_IGNORED CASELEDGER_WORLD_STAGED_CLAIMED CASELEDGER_LIFE_WRITES_UNBOUNDED CASELEDGER_LIFE_ZERO_REPORTED
-build/caseledger-test: $(CASELEDGER_SRC) caseledger.h cargo.h ../world/json.h | build
+CASELEDGER_MUTANTS += CASELEDGER_MAP_RETIRED CASELEDGER_MAP_TAG
+build/caseledger-test: $(CASELEDGER_SRC) caseledger.h cargo.h worldcargo.h ../world/json.h | build
 	$(CXX) $(FLAGS) $(CASELEDGER_SRC) -o $@
 caseledger-test: build/caseledger-test
 	./build/caseledger-test
@@ -571,7 +577,7 @@ caseledger-test: build/caseledger-test
 .PHONY: caseledger-test
 # The case ledger's courier (casecourier.h): readNow, the poke's read at once.
 CASECOURIER_SRC = casecourier_test.cpp casecourier.cpp caseledger.cpp
-CASECOURIER_MUTANTS = CASECOURIER_READNOW_NOOP CASECOURIER_READNOW_BLOCKS
+CASECOURIER_MUTANTS = CASECOURIER_READNOW_NOOP CASECOURIER_READNOW_BLOCKS CASECOURIER_OFF_IGNORED
 build/casecourier-test: $(CASECOURIER_SRC) casecourier.h caseledger.h cargo.h ../world/json.h | build
 	$(CXX) $(FLAGS) -pthread $(CASECOURIER_SRC) -o $@
 casecourier-test: build/casecourier-test
@@ -605,6 +611,29 @@ worldgen-test: build/worldgen-test
 	python3 -B mutants.py --sources "$(WORLDGEN_SRC)" --prefix build/mutant-worldgen- $(WORLDGEN_MUTANTS) && echo KILLED $(words $(WORLDGEN_MUTANTS)) worldgen mutants
 .PHONY: worldgen-test
 test: worldgen-test
+WORLDCARGO_SRC = worldcargo_test.cpp worldcargo.cpp discovery.cpp
+WORLDCARGO_MUTANTS = WORLDCARGO_VETO_OFF WORLDCARGO_CACHE_SCOPE WORLDCARGO_BYTES WORLDCARGO_GENERATOR_KEY WORLDCARGO_TAG
+build/worldcargo-test: $(WORLDCARGO_SRC) worldcargo.h discovery.h | build
+	$(CXX) $(FLAGS) $(WORLDCARGO_SRC) -o $@
+worldcargo-test: build/worldcargo-test
+	./build/worldcargo-test
+	python3 -B mutants.py --sources "$(WORLDCARGO_SRC)" --prefix build/mutant-worldcargo- $(WORLDCARGO_MUTANTS)
+test: worldcargo-test
+.PHONY: worldcargo-test
+WORLDCARGO_FLOW_SRC = worldcargo_flow_test.cpp caseledger.cpp worldcargo.cpp discovery.cpp
+TEST_INPUTS += build/fake-cases-map-no-tag.so
+build/worldcargo-flow-test: $(WORLDCARGO_FLOW_SRC) caseledger.h worldcargo.h ../world/cases.h | build
+	$(CXX) $(FLAGS) $(WORLDCARGO_FLOW_SRC) -o $@
+worldcargo-flow-test: build/worldcargo-flow-test
+	./build/worldcargo-flow-test
+	python3 -B mutants.py --sources "$(WORLDCARGO_FLOW_SRC)" --prefix build/mutant-worldcargo-flow- WORLDCARGO_VETO_OFF CASELEDGER_MAP_TAG CASES_MAP_RETIRE
+test: worldcargo-flow-test
+.PHONY: worldcargo-flow-test
+serverinfo-test: build/serverinfo-test
+	./build/serverinfo-test
+	python3 -B mutants.py --sources "serverinfo_test.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp" --prefix build/mutant-serverinfo- SERVERINFO_WARNINGS SERVERINFO_NAMES SERVERINFO_CONTROL SERVERINFO_EVENT SERVERINFO_WAIT SERVERINFO_PAGE
+.PHONY: serverinfo-test
+test: serverinfo-test
 build/livebuild-test: livebuild_test.cpp livebuild.cpp livebuild.h structures.h ../world/json.h | build
 	$(CXX) $(FLAGS) livebuild_test.cpp livebuild.cpp -o $@
 # Signs other players put up, at once (groupsigns.h): the answer, the plan and the reader of the game's sign list.

@@ -157,7 +157,7 @@ struct Policy {
     int64_t playerRate=20,playerBurst=200,newAccounts=10,accountWindow=86400;
     std::string jobs="everyone",jobActions="boss",jobSaves="off",jobBoard="on",jobFallback="off";
     std::string preset="friends",join="invite",build="everyone",acceptOffers="auto",withdrawal="go",offerBuilds="yes",offerOld="no",order="newest",identity="none",challenges="everyone";
-    std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on",stats="everyone";
+    std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",worldCargo="on",freeBuild="off",enemies="on",stats="everyone";
     std::string rankings="off";  // rankings on|off: the game's leaderboards (races, the firing range, ranking orders) among this server's players (rankings.h)
     std::string lockers="on";   // lockers on|off: what one player leaves in a facility's shared locker is there for the others (lockers.h)
     std::string storyFinish="players",storyCases="players",storyEarlyFinish="players";   // experimental story cargo; players keep their own settings
@@ -403,6 +403,7 @@ public:
     // The owner removes everything one builder has here (built, waiting, kept, remnants, and what came from him
     // through linked servers). Returns how many objects went.
     size_t removePlayer(const std::string& id);
+    size_t resetWorldCargo(int64_t area);
     // The owner ends a player's sessions and passes (README, "Kick and ban"): his game's session, its sign-in
     // ticket, relay token and notice token. Under identity keys he is back only after a new start from his launcher.
     // Returns how many ended. `ban` does the same and, while it holds, refuses him everything that makes a session or a

@@ -125,6 +125,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
                             value=="owner"?"Only the server's owner imports collections here.":"Any player may import a collection (a shared group of structures) here.";
     if(key=="import_cost")return value=="materials"?"What an imported structure carried in materials is recorded with it (nothing is taken yet).":
                                  "Importing a collection costs nothing.";
+    if(key=="world_cargo")return value=="on"?"World cargo is shared when cargo sharing is on.":"World cargo stays in each player's own game.";
     if(key=="footpaths")return value=="nobody"?"The paths you walk stay in your own world.":value=="members"?"The paths members walk show in the other players' worlds; the most walked first.":
                                "The paths players walk show in the other players' worlds; the most walked first.";
     if(key=="footpath_days")return value=="0"?"A walked path never fades.":"A walked path fades after "+value+" days unless it is walked again.";
@@ -150,7 +151,10 @@ json::Value World::apiPolicy(int64_t now) const {
     for(size_t i=0;i<items.size();++i){
         Value s=Value::object();s.set("key",items[i].first);s.set("value",items[i].second);s.set("preset",preset[i].second);
         s.set("text",settingText(items[i].first,items[i].second,players_.size()));settings.push(s);}
-    out.set("settings",settings);return out;
+    out.set("settings",settings);auto warnings=Value::array();
+    if(cases_.liveWorld()>20000)warnings.push("More than 20000 live world cargo cases; claims are still accepted.");
+    if(cases_.retiredSize()>200000)warnings.push("More than 200000 retired world cargo ids; claims are still accepted.");
+    out.set("warnings",warnings);return out;
 }
 json::Value World::apiMe(const std::string& key) const {
     std::lock_guard<std::mutex> g(lock_);
@@ -894,7 +898,7 @@ Value body(const std::string& text,const std::vector<std::string>& fields,std::s
 }
 // The owner's calls (api.h): only with the owner's key.
 Reply ownerApi(World& w,const std::string& method,const std::string& call,const std::string& text,const std::string& signer){
-    const bool read=method=="GET"&&(call=="players"||call=="review"),change=method=="POST"&&(call=="review"||call=="remove-player"||call=="member"||call=="policy"||call=="ban"||call=="kick");
+    const bool read=method=="GET"&&(call=="players"||call=="review"),change=method=="POST"&&(call=="review"||call=="remove-player"||call=="member"||call=="policy"||call=="ban"||call=="kick"||call=="reset-world-cargo");
     if(!read&&!change)return answer(404,"not found");
     if(signer.empty())return answer(401,"the owner's calls are signed with the owner's key");
 #ifndef MUTANT_API_OWNER
@@ -904,6 +908,9 @@ Reply ownerApi(World& w,const std::string& method,const std::string& call,const 
     std::string why;
     try{
         Value out=Value::object();
+        if(call=="reset-world-cargo"){
+            auto d=json::parse(text);if(!d.get("area").isInt()||d.get("area").integer()<0||d.get("area").integer()>65535)return answer(400,"area: 0..65535");
+            out.set("reset",uint64_t(w.resetWorldCargo(d.get("area").integer())));return ok(out);}
         if(call=="review"){
             Value in=body(text,{"accept","reject","accept_player"},why);if(!why.empty())return answer(400,why);
             if(in.members().size()!=1)return answer(400,"name one: accept, reject or accept_player");
@@ -1272,11 +1279,16 @@ static void nameHolders(Value& v,const std::function<std::string(const std::stri
     if(!v.get("holder").string().empty()){auto n=nameOf(v.get("holder").string());if(!n.empty())v.set("holder_name",n);}
     for(const char* k:{"case","cases","answers"})if(v.has(k)){Value c=v.get(k);nameHolders(c,nameOf);v.set(k,std::move(c));}
 }
+size_t World::resetWorldCargo(int64_t area){std::lock_guard<std::mutex> g(lock_);const auto n=cases_.unretire(area);if(n){dirty_=true;++changes_;}return n;}
 Reply World::casesSay(const std::string& token,const std::string& body,int64_t now){
     std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
     if(!me)return noticeTokenRefused();
     if(policy_.cargo!="on")return refuse(403,"cargo-off","cargo is not shared on this server");
     Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"cases","not JSON");}
+    const auto id=d.get("id").string();
+#ifndef MUTANT_CASES_MAP_RULE
+    if(policy_.worldCargo!="on"&&!id.empty()&&(id[0]=='w'||id[0]=='g'))return refuse(403,"world-cargo-off","world cargo is not shared on this server");
+#endif
     // A give names its receiver by account, which a game does not know of another player: `to_relay` (his relay id, 16 hex
     // digits, as the games see each other) is resolved here the way the relay's places are (noteTravel). Never by name.
     if(d.isObject()&&d.get("op").string()=="give"&&d.has("to_relay")){
@@ -1287,8 +1299,11 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
                 if(id&&id==relayId&&!player.banned){account=player.id;break;}}
         if(account.empty())return refuse(404,"cases","no player with that relay id");
         d.set("to",account);}
+    const auto liveWorldBefore=cases_.liveWorld(),retiredBefore=cases_.retiredSize();
     auto before=cases_.version();auto a=cases_.say(me->id,d,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
     if(cases_.version()!=before){dirty_=true;++changes_;}
+    if(liveWorldBefore<=20000&&cases_.liveWorld()>20000)note("world cargo: more than 20000 live cases; claims are still accepted");
+    if(retiredBefore<=200000&&cases_.retiredSize()>200000)note("world cargo: more than 200000 retired ids; claims are still accepted");
     // The cargo statistics count what a porter set down in the world and what he took from it.
     if(a.status==200&&d.isObject()){const std::string op=d.get("op").string();
         if(op=="put"&&d.get("where").string()=="ground")players_.at(me->key).stats.add(stats::CargoPlaced);
@@ -1310,6 +1325,8 @@ Reply World::casesRead(const std::string& token,const std::string& since,const s
         int64_t v=0;if(!wholeNumber(since,v)||v<0)return refuse(400,"cases","since is a version number");version=uint64_t(v);}
     const auto before=cases_.version();auto out=cases_.read(me->id,version,a,px,pz,r,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
     if(cases_.version()!=before){dirty_=true;++changes_;}
+    out.set("world_on",policy_.worldCargo=="on");out.set("server",serverId_);
+    if(policy_.worldCargo!="on"){auto list=Value::array();for(auto& c:out.get("cases").items()){const auto id=c.get("id").string();if(id.empty()||(id[0]!='w'&&id[0]!='g'))list.push(c);}out.set("cases",list);out.set("retired",Value::array());out.set("world_set",Value::array());}
     nameHolders(out,[&](const std::string& id){for(const auto& kv:players_)if(kv.second.id==id)return kv.second.name;return std::string();});
     return ok(out);
 }

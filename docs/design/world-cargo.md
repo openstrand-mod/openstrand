@@ -2,9 +2,9 @@
 
 Design for group play through the OpenStrand server: cargo the game itself puts in the world (cargo placed with the map,
 lost cargo it generates, what MULEs carry, drop and store) becomes one object for the whole group, on top of the
-[case ledger](case-ledger.md). Engineering reference, for contributors. Status: Planned (2026-12-04), with phase 3
-(generated lost cargo) built first and not yet run live (see [Built: generated lost cargo](#built-generated-lost-cargo)).
-Static research otherwise; the rest has not run in a game. Game addresses are RVAs in `ds.exe` build 13300582.
+[case ledger](case-ledger.md). Engineering reference, for contributors. Status: In development (2026-12-05): phases 1 and 2 (map-placed cargo, creation veto and local cache)
+are built with game-free tests. Phase 3 was built first (see [Built: generated lost cargo](#built-generated-lost-cargo)).
+Live behavior of map GUID equality, tag duplicate suppression and the creation hooks is unknown. Game addresses are RVAs in `ds.exe` build 13300582.
 
 - [The problem](#the-problem)
 - [The rule](#the-rule)
@@ -179,6 +179,28 @@ orders, which stay each porter's own.
 random numbers, not a seed): a later, separate family. The BT catcher's carried item (`0x29ab360`) is a cargo record of
 category 0 with no GUID: unknown identity, left per game.
 
+### Built: map-placed cargo and creation veto
+
+Phases 1 and 2 use `share_world_cargo`, the existing default-on world-cargo setting under `case_ledger`.
+The server's `world_cargo` rule follows `cargo` and defaults to on. Map ids use GUID bytes in record order,
+without UUID byte swapping. Ended map cases leave the case list after 600 s; a separate persistent retired list
+keeps their identity, condition and last place without a count limit. An owner can reset retired map ids in an area.
+Generated cases retain the existing seed-round behavior below.
+
+Every case feed includes `world_set`, claimed map and generator ids through the same bounded pages and version
+cursor as the case feed, plus `retired` entries changed within the requested area and radius. A full read lists every
+world id; games retain their old cache until its last page, merging new claims as pages arrive. This keeps the local
+creation veto ready for a distant locator. The cache is scoped to endpoint and credential digest and read before
+world loading. A first connection without a cache still needs its first server feed; a changed server world clears
+stale claims on that feed. The veto blocks original creations; mod copies are made with no origin and then tagged
+only after they match the core's expected creation, with a checked readback. Untagged records cannot match map cases
+by item hash.
+
+Generator history is linked after creation, so a byte-checked wrapper on `0x3443810` supplies its slot's UniqueId
+and the job's final seed (`+0x74`) through thread-local context to the `0x2c470e0` veto. The game's generator job
+continues its bookkeeping when a creation is suppressed. Unknown: whether that bookkeeping needs additional cleanup
+in the real game. A restored save record bypasses creation and is handled by census reconciliation.
+
 ### Built: generated lost cargo
 
 Phase 3 was built before phase 1 (two live copies of the prologue showed that its loose lost cargo is generated: records of
@@ -273,9 +295,9 @@ with category 0 (the locator path never sets `+0x4c`; hypothesis, `W1`), the sam
   porter's own; a record in the set that is not this game's ledger copy is deleted (outside the 15 m veto rule: the copy
   is usually far away when it streams in).
 - A world-item take is reported without the 0.5 m walk (the frame rule the ledger already uses).
-- Cache (phase 2): the world set is written beside the mod log per server world and read at start, so the creation veto
+- Cache (phase 2): the world set is written beside the mod config per endpoint and credential digest and read at start, so the creation veto
   works before the first feed after a load.
-- Config: `world_cargo` (on with `case_ledger` in group play; `false` is the kill switch: world items stay per game, as
+- Config: `share_world_cargo` (on with `case_ledger` in group play; `false` is the kill switch: world items stay per game, as
   today).
 
 ### Interplay
@@ -314,7 +336,8 @@ generator census (manager `*(image+0x7c0e468)`, slots at the pointer `+0x58`, st
 node handles with the cargo record that has each handle); `wcargo counter` reads the mission-system counter; `wcargo tag INDEX
 GUID` and `wcargo untag INDEX` are W4's guarded write. A MULE census line (session 2) does not exist yet.
 
-**Session 1: two copies, `ep1` quicksave1 (outside the first cave).** All in one warm session.
+**Map checks: two copies, `ep3-28h`, near GUID-bearing map cargo.** Keep an untouched GUID item for comparison.
+W0 is a separate prologue check; the prologue loose cargo is generated or order cargo, not a map-item baseline.
 
 | Id | Hypothesis | Read and do | Proves / disproves |
 |---|---|---|---|

@@ -1,0 +1,26 @@
+#include "worldcargo.h"
+#include <cstdio>
+#include <cstring>
+using namespace mod::worldcargo;
+static unsigned failures=0;
+#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"worldcargo line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
+int main(){
+    std::array<uint8_t,1024> memory{};auto put=[&](size_t at,auto n){std::memcpy(memory.data()+at,&n,sizeof n);};
+    mod::discovery::Sampler m{[&](uint64_t at,void* out,size_t n){if(at<0x1000||at-0x1000+n>memory.size())return false;std::memcpy(out,memory.data()+at-0x1000,n);return true;},0};
+    put(0x80+0x70,uint32_t(2));put(0x80+0x74,uint32_t(0x12345678));put(0x10+0x50,uint32_t(3));put(0x10+0x58,uint64_t(0x1200));put(0x200+2*0x20+0xc,uint32_t(777));
+    const auto key=generatorKey(m,0x1010,0x1080);CHECK(key.uid==777&&key.seed==0x12345678);put(0x10+0x50,uint32_t(2));CHECK(!generatorKey(m,0x1010,0x1080).uid);CHECK(!generatorKey(m,0x9000,0x1080).uid);
+    Guid g{};CHECK(id(g).empty());CHECK(guid("w00112233445566778899aabbccddeeff",g));CHECK(id(g)=="w00112233445566778899aabbccddeeff");
+    CHECK(!guid("w00000000000000000000000000000000",g)&&!guid("w00112233445566778899AABBCCDDEEFF",g));
+    Guid copy{};CHECK(tag(copy,g)&&copy==g);Guid different=g;different[0]=1;CHECK(!tag(copy,different)&&copy==g);
+    const std::set<std::string> ids{id(g),"g111.4294967295"};
+    CHECK(veto(true,ids,g)&&!veto(false,ids,g)&&!veto(true,{},g));CHECK(veto(true,ids,{},111,0xffffffff)&&!veto(true,ids,{},111,0xfffffffe));
+    const auto a=scope("http://one","token"),b=scope("http://two","token");CHECK(a!=b&&a!=scope("http://one","other"));
+    std::set<std::string> cache{"unchanged"};const auto text=encode(a,ids);CHECK(text.find("token")==std::string::npos);
+    CHECK(!decode(text,b,cache)&&cache==std::set<std::string>{"unchanged"});CHECK(decode(text,a,cache)&&cache==ids);CHECK(!decode("{",a,cache)&&cache==ids);
+    constexpr uint8_t create[]={0x4c,0x8b,0xdc,0x53,0x41,0x56,0x48,0x81,0xec,0x58,0x01,0x00,0x00};
+    constexpr uint8_t gen[]={0x40,0x55,0x56,0x41,0x57,0x48,0x8d,0xac,0x24,0x30,0xfd,0xff,0xff};bool bad=false;
+    mod::discovery::Sampler s{[&](uint64_t at,void* out,size_t n){if(n!=13)return false;if(at==CreateRva)std::memcpy(out,create,13);else if(at==GeneratorRva)std::memcpy(out,gen,13);else return false;if(bad)static_cast<uint8_t*>(out)[0]^=1;return true;},0};
+    CHECK(verify(s).empty());bad=true;CHECK(!verify(s).empty());set(true,ids);uninstall();CHECK(!installed());
+    if(failures)return 1;
+    std::puts("worldcargo passed");return 0;
+}

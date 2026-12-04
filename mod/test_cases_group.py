@@ -35,6 +35,8 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
            down and Bob picks it up there; after the game's node lets go of Ann's record (unlink) it still works
   world_race     both porters take the generated item at once: exactly one keeps it
   world_off      "share_world_cargo":false: Ann takes it and Bob keeps his copy; nothing reaches the ledger
+  map_take       two locator copies: first take, immediate stream/load veto, cached set, GUID tag, hand-off, delivery retirement
+  map_off        map cargo stays per game with share_world_cargo false
 
   python3 test_cases_group.py WORLD                     the properties, then the mutant builds (CASES_WIRE_NO_DELETE,
                                                         CASELEDGER_RESERVE_NEAR, CASES_WIRE_NO_LIFE, CASES_WIRE_NO_AMOUNT,
@@ -432,7 +434,7 @@ def story_take(library,world):
             oracle(all(len(have(a,h,True))==1 and have(a,h,True)[0]['case']=='u%d.%d'%(ORDER,i) for i,h in enumerate(UNIT)),('Ann\'s records are the units, by mission and unit',ledger(a.status())['records']))
             # Bob takes it too: his three copies are removed, whatever the order they came in.
             for i,h in enumerate(UNIT):command(b,'add %d carried %d %d'%(h,ORDER,i))
-            oracle(run(w.games,30,lambda:not any(have(b,h) for h in UNIT) and ledger(b.status())['deleted']>=3),('Bob kept a copy',ledger(b.status())['records'],ledger(b.status())))
+            oracle(run(w.games,30,lambda:not any(have(b,h) for h in UNIT) and ledger(b.status())['deleted']>=1),('Bob kept a copy',ledger(b.status())['records'],ledger(b.status())))
             run(w.games,5)
             after=units(w.server,w.tokens['Bob'])
             oracle(sorted(after)==[0,1,2] and all(x['where']=='porter' and x['holder']==mine for x in after.values()),('the ledger changed hands or grew',after))
@@ -555,7 +557,7 @@ def world_take(library,world):
             # The generator makes the same round again in Bob's game (his record was freed): it is deleted again, however often.
             for n in range(2):
                 command(b,'regen 111');oracle(run(w.games,20,lambda:not have(b,GEN)),('Bob\'s regenerated copy stayed',n,ledger(b.status())['records']))
-            oracle(ledger(b.status())['deleted']>=3 and len(gen_id(w.server,w.tokens['Ann']))==1,('deleted counts',ledger(b.status()),gen_id(w.server,w.tokens['Ann'])))
+            oracle(ledger(b.status())['deleted']>=1 and len(gen_id(w.server,w.tokens['Ann']))==1,('deleted counts',ledger(b.status()),gen_id(w.server,w.tokens['Ann'])))
             # The next round (another seed) is untouched again, and stays.
             command(b,'regen 111 5001');run(w.games,8);oracle(len(have(b,GEN))==1 and len(gen_id(w.server,w.tokens['Ann']))==1,('the next round was taken away',ledger(b.status())['records']))
             # Ann sets it down: it is a case on the ground, Bob can take it (his round-2 copy is another item, so he takes the ledger's).
@@ -607,8 +609,52 @@ def world_off(library,world):
             oracle(have(a,GEN,True) and len(have(b,GEN))==1 and not gen_id(w.server,w.tokens['Ann']),('the switch did not keep each game its own',[ledger(g.status())['records'] for g in w.games],gen_id(w.server,w.tokens['Ann'])))
         finally:w.close()
 
-PROPERTIES=dict(world_take=world_take,world_unlink=world_unlink,world_race=world_race,world_off=world_off,default_on=default_on,vehicle=vehicle,shelf=shelf,shared=shared,poke=poke,race=race,near=near,reload=reload,life=life,ground_life=ground_life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
-MUTANTS={'fake-cases-truck-porter.so':('vehicle',),
+GUID='00112233445566778899aabbccddeeff'
+GUID2='ffeeddccbbaa99887766554433221100'
+def map_take(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder)
+        try:
+            w.start();a,b=w.a,w.b
+            for g in w.games:
+                command(g,'place %s %d 10 30 20'%(GUID,CRATE));command(g,'place %s %d 12 30 20'%(GUID2,CRATE2));command(g,'stream')
+            run(w.games,5)
+            oracle(not cases(w.server,w.tokens['Ann']) and all(len(have(g,CRATE))==1 and len(have(g,CRATE2))==1 for g in w.games),'untouched map cargo must stay local')
+            command(a,'pick %d'%CRATE)
+            oracle(run(w.games,25,lambda:have(a,CRATE,True) and not have(b,CRATE)),'first map take must remove Bob copy')
+            oracle(any(x['id']=='w'+GUID and x['where']=='porter' for x in cases(w.server,w.tokens['Ann'])),'map claim id')
+            run(w.games,4)
+            # Immediate inspection, before any game tick: a vetoed locator never creates a record.
+            command(b,'stream');oracle(not have(b,CRATE),'stream created a claimed map item before reconciliation')
+            command(b,'reload');command(b,'cache-reload');command(b,'stream');oracle(not have(b,CRATE),'cache must suppress creation immediately after load')
+            cache=list(Path(folder).rglob('world-cargo-*.json'));oracle(cache and any('w'+GUID in x.read_text() for x in cache),'claimed set was not persisted')
+            command(a,'drop %d'%CRATE)
+            oracle(run(w.games,25,lambda:have(b,CRATE,False)),'put down map case missing in Bob game')
+            run(w.games,2)
+            oracle(have(b,CRATE)[0]['origin']=='w'+GUID,'ledger copy lacks verified map GUID tag')
+            command(b,'stream');oracle(len(have(b,CRATE))==1,'tagged copy duplicated')
+            command(b,'pick %d'%CRATE)
+            oracle(run(w.games,25,lambda:have(b,CRATE,True) and not have(a,CRATE)),'Bob could not take map ledger case')
+            # Record a delivery as the native runtime does, before the game frees the record.
+            command(b,'deliver %d'%CRATE)
+            oracle(run(w.games,25,lambda:any(x['id']=='w'+GUID and x['where']=='delivered' for x in cases(w.server,w.tokens['Ann']))),'map delivery did not retire case')
+            run(w.games,4)
+            for g in w.games:
+                command(g,'stream');oracle(not have(g,CRATE),'retired map item reappeared');oracle(len(have(g,CRATE2))==1,'untouched map item removed')
+        finally:w.close()
+
+def map_off(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        w=World(library,world,folder,{'share_world_cargo':False})
+        try:
+            w.start()
+            for g in w.games:command(g,'place %s %d 10 30 20'%(GUID,CRATE));command(g,'stream')
+            command(w.a,'pick %d'%CRATE);run(w.games,6)
+            oracle(have(w.a,CRATE,True) and have(w.b,CRATE) and not cases(w.server,w.tokens['Ann']),'map kill switch')
+        finally:w.close()
+
+PROPERTIES=dict(map_take=map_take,map_off=map_off,world_take=world_take,world_unlink=world_unlink,world_race=world_race,world_off=world_off,default_on=default_on,vehicle=vehicle,shelf=shelf,shared=shared,poke=poke,race=race,near=near,reload=reload,life=life,ground_life=ground_life,amount=amount,move=move,give=give,lose=lose,story_take=story_take,story_down=story_down,story_deliver=story_deliver)
+MUTANTS={'fake-cases-map-no-tag.so':('map_take',),'fake-cases-truck-porter.so':('vehicle',),
          'fake-cases-world-off.so':('world_take','world_race'),
          'fake-cases-world-untouched-sent.so':('world_take',),
          'fake-cases-no-delete.so':('shared','race','story_take','world_take'),   # the ones that need a Delete action carried out

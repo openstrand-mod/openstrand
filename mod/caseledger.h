@@ -11,6 +11,7 @@
 // convergence table); never reports back what it made itself; and sends `hello` after the start and after a load, with
 // nothing else reported until the answer is applied.
 #include "cargo.h"
+#include "worldcargo.h"
 #include <array>
 #include <cstdint>
 #include <map>
@@ -30,6 +31,7 @@ struct Case {
 };
 // The read feed (GET /coop/cases): the cases changed since the last version, and the ids that left it.
 struct Feed { bool read=false, on=true, full=false, more=false; std::string version, me; uint64_t waitMs=3000;   // me: the caller's own account (the server says it in every read)
+              bool worldOn=true, worldSetKnown=false; std::set<std::string> worldSet, retired;
               std::vector<Case> cases; std::vector<std::string> removed; };
 Feed parseFeed(const std::string& body);
 // The answer to one POST: 200 with the case after the operation, 409 {"code":"moved"} with the case as it is.
@@ -72,6 +74,7 @@ struct Action {
                 SetLife,       // write the case's condition into the record `index` (only when Config.setLife)
                 SetAmount,     // initialise +100 once a Create/AddToPorter record has been matched
                 Veto,          // `on`: make the record `index` not take-able (true) or take-able again (false)
+                Tag,          // write a map case origin GUID; retry until readback agrees
                 Arrive } kind=Create;   // story unit: make this game's arrived copy at the destination `at` (never reported to the ledger)
     std::string id; uint32_t hash=0, item=0; std::array<double,3> at{}; double yaw=0; int64_t area=0;
     uint32_t index=0; uint64_t slot=0; float life[2]{}, amount=0; bool on=false, atFeet=false;
@@ -102,7 +105,7 @@ struct Config {
     uint64_t reserveRenewMs=4000, leaseTrustMs=11000, moveEveryMs=5000, createCooldownMs=10000, expectForMs=10000, unitVanishMs=6000,
              settleMs=1000, carryWaitMs=5000, heldMemoryMs=30000, lifeEveryMs=5000, retryMs=3000, deadResendMs=3000;
     unsigned makesPerTick=8, lifeWritesMax=3;   // lifeWritesMax: writes of a ground copy's condition that did not stick before it is left alone
-    // Shared generated lost cargo (docs/design/world-cargo.md, "Generated lost cargo"): a record that a lost-cargo generator made
+    // Shared map-placed and generated lost cargo (docs/design/world-cargo.md): a nonzero Record.origin names w<GUID>; a record that a lost-cargo generator made
     // (Record.generator, Record.round) is the case `g<generator>.<round>`. Untouched it is never sent; the first game whose
     // porter takes it makes the case, and every other game deletes its copy of that round and keeps it deleted while the case
     // stands. false (`share_world_cargo`: false) leaves each game its own, as before.
@@ -164,7 +167,7 @@ private:
         uint32_t index=0, hash=0, item=0; uint8_t where=0, kind=0; std::array<double,3> position{}, carriedAt{}, stagedPorter{};
         uint64_t mission=0; float life[2]{}, amount=0; uint8_t carrier=0; std::string storage;
         int unit=-1; bool story=false, arrived=false; uint8_t type=0, flags=0;   // story: a unit of an order under way in this game
-        std::string genId;                               // g<generator>.<round>: the record is generated lost cargo (named at first sight, kept when the game unlinks it on pick-up)
+        std::string genId;                               // w<GUID> or g<generator>.<round>: the record is generated lost cargo (named at first sight, kept when the game unlinks it on pick-up)
         std::string id;                                  // the case it is ("" when none)
         bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false, lost=false;
         unsigned lifeWrites=0;                           // writes of the ledger's condition into this ground copy since it last equalled it
@@ -179,6 +182,7 @@ private:
     struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; };
     struct Pending { Op op=Op::Take; std::string id; uint64_t slot=0; std::vector<uint64_t> held; };
     Config cfg_;
+    std::set<std::string> blocked_,worldSnapshot_,caseSnapshot_;bool worldOn_=true,worldSnapshotPending_=false,caseSnapshotPending_=false;
     std::map<uint64_t,Local> locals_; std::map<std::string,Entry> cases_; std::vector<Expect> expects_;
     std::map<uint64_t,Pending> pending_; uint64_t nextTag_=1, nextRef_=1;
     Output out_; uint64_t now_=0; std::string me_; std::array<double,3> porter_{}; bool porterKnown_=false; int64_t area_=0;

@@ -77,6 +77,9 @@ Feed parseFeed(const std::string& text){
         const auto& v=d.get("version");
         if(d.get("format").integer()!=1||!(v.isString()||v.isInt()))return f;
         f.version=v.isString()?v.string():std::to_string(v.integer());f.full=d.get("full").boolean();f.on=d.get("on").boolean(true);f.more=d.get("more").boolean();f.me=d.get("me").string();
+        f.worldOn=d.get("world_on").boolean(true);f.worldSetKnown=d.get("world_set").isArray();
+        for(auto& v:d.get("world_set").items())if(v.isString())f.worldSet.insert(v.string());
+        for(auto& v:d.get("retired").items())if(v.get("id").isString())f.retired.insert(v.get("id").string());
         f.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(3000),500,60000));
         for(auto& v:d.get("cases").items()){Case c;if(readCase(v,c))f.cases.push_back(std::move(c));}
         for(auto& v:d.get("removed").items())if(v.isString()&&!v.string().empty()&&v.string().size()<=64)f.removed.push_back(v.string());
@@ -181,7 +184,7 @@ std::string generatedId(uint32_t generator,uint32_t round){
     round=0;
 #endif
     return generator?"g"+std::to_string(generator)+"."+std::to_string(round):std::string();}
-std::string Core::generatedId(const cargo::Record& r){return r.mission?std::string():mod::caseledger::generatedId(r.generator,r.round);}
+std::string Core::generatedId(const cargo::Record& r){return r.mission?std::string():(!worldcargo::id(r.origin).empty()?worldcargo::id(r.origin):mod::caseledger::generatedId(r.generator,r.round));}
 std::string Core::unitId(uint64_t mission,int unit){return "u"+std::to_string(mission)+"."+std::to_string(unit);}
 bool Core::rowDelivered(uint64_t mission,int unit) const {auto m=missions_.find(mission);return m!=missions_.end()&&unit>=0&&m->second.delivered.count(uint8_t(unit))!=0;}
 
@@ -212,18 +215,27 @@ void Core::deleteLocal(uint64_t slot,Local& l){
 void Core::feed(int status,const std::string& text,uint64_t now){if(status==200)feed(parseFeed(text),now);}
 void Core::feed(const Feed& f,uint64_t now){
     now_=now;if(!f.read)return;
-    on_=f.on;if(!f.on)return;
+    on_=f.on;worldOn_=f.worldOn;if(!f.on)return;
+    if(f.worldSetKnown){
+        if(f.full){worldSnapshot_.clear();worldSnapshotPending_=true;}
+        blocked_.insert(f.worldSet.begin(),f.worldSet.end());
+        if(worldSnapshotPending_){worldSnapshot_.insert(f.worldSet.begin(),f.worldSet.end());if(!f.more){blocked_=std::move(worldSnapshot_);worldSnapshotPending_=false;}}
+    }
+    blocked_.insert(f.retired.begin(),f.retired.end());
     auto drop=[&](const std::string& id){
+        if(!worldOn_&&!id.empty()&&(id[0]=='w'||id[0]=='g'))return;
         auto e=cases_.find(id);if(e==cases_.end()||e->second.opTag)return;
         if((e->second.c.where=="porter"||stored(e->second.c.where))&&e->second.c.holder==me_)return;   // what he carries never leaves the feed
         if(e->second.slot){auto l=locals_.find(e->second.slot);if(l!=locals_.end()&&!l->second.dead)deleteLocal(l->first,l->second);}
         cases_.erase(e);};
     for(auto& c:f.cases)applyCase(c);
     for(auto& id:f.removed)drop(id);
-    if(f.full){
-        std::set<std::string> listed;for(auto& c:f.cases)listed.insert(c.id);
-        std::vector<std::string> gone;for(auto& [id,e]:cases_)if(!listed.count(id))gone.push_back(id);
-        for(auto& id:gone)drop(id);}
+    if(f.full){caseSnapshot_.clear();caseSnapshotPending_=true;}
+    if(caseSnapshotPending_){for(auto& c:f.cases)caseSnapshot_.insert(c.id);
+        if(!f.more){std::vector<std::string> gone;for(auto& [id,e]:cases_)if(!caseSnapshot_.count(id))gone.push_back(id);
+            for(auto& id:gone)drop(id);
+            caseSnapshotPending_=false;}}
+
 }
 
 bool Core::claimExpect(uint64_t slot,Local& l,const cargo::Record& r){
@@ -233,6 +245,7 @@ bool Core::claimExpect(uint64_t slot,Local& l,const cargo::Record& r){
     int best=-1;double bd=1e18;
     for(size_t i=0;i<expects_.size();++i){
         auto& x=expects_[i];if(x.hash!=r.hash||now_-x.issued>cfg_.expectForMs)continue;
+        const auto origin=worldcargo::id(r.origin);if(!origin.empty()&&origin!=x.id)continue;
         uint8_t loc=placeOf(r);
         if(x.carried){if(loc!=OnPorter)continue;if(bd>1e17){best=int(i);bd=0;}continue;}
         if(loc!=InWorld)continue;
@@ -260,7 +273,7 @@ void Core::matchLedger(uint64_t slot,Local& l){
     std::string best;double bd=1e18;
     for(auto& [id,e]:cases_){
 #ifndef MUTANT_CASELEDGER_UNIT_BY_HASH
-        if(e.c.unit>=0)continue;
+        if((!id.empty()&&id[0]=='w')||e.c.unit>=0||((!cfg_.worldCargo||!worldOn_)&&!id.empty()&&(id[0]=='w'||id[0]=='g')))continue;
 #endif
         if(e.slot||e.opTag||e.c.hash!=l.hash)continue;
         bool held=e.c.holder==me_&&e.c.where==placeName(l.where)&&(!stored(l.where)||e.c.carrier==l.storage);
@@ -315,7 +328,7 @@ void Core::matchGenerated(uint64_t slot,Local& l){
 #ifdef MUTANT_CASELEDGER_WORLD_OFF
     (void)slot;(void)l;
 #else
-    if(!cfg_.worldCargo||l.genId.empty()||l.dead||!l.id.empty()||l.story||l.arrived)return;
+    if(!cfg_.worldCargo||!worldOn_||l.genId.empty()||l.dead||!l.id.empty()||l.story||l.arrived)return;
     auto e=cases_.find(l.genId);
     // 12 is the carrier the cargo menu stages items on: not taken yet.
 #ifndef MUTANT_CASELEDGER_WORLD_STAGED_CLAIMED
@@ -324,6 +337,9 @@ void Core::matchGenerated(uint64_t slot,Local& l){
     const bool taken=l.where==OnPorter||stored(l.where);
 #endif
     if(e==cases_.end()){
+#ifndef MUTANT_CASELEDGER_MAP_RETIRED
+        if(blocked_.count(l.genId)){out_.log.push_back("world cargo "+l.genId+" reappeared: deleted while claimed or retired");deleteLocal(slot,l);return;}
+#endif
         // Untouched here and the group has no case of it: nothing is sent, ever. Taken: the first game to report it makes the
         // case (idempotent by its id: when another game was first the answer is its case, and this copy goes, see reply).
 #ifndef MUTANT_CASELEDGER_WORLD_UNTOUCHED_SENT
@@ -334,7 +350,7 @@ void Core::matchGenerated(uint64_t slot,Local& l){
         Request q;q.op=Op::Make;q.id=l.genId;q.hash=l.hash;q.item=l.item;q.life[0]=l.life[0];q.life[1]=l.life[1];q.amount=l.amount;
         q.where="porter";q.at=porter_;q.area=area_;
         Pending p;p.slot=slot;send(q,p);l.announced=true;
-        out_.log.push_back("world cargo "+l.genId+" taken from its generator: claimed (record "+std::to_string(l.index)+", item "+std::to_string(l.hash)+")");
+        out_.log.push_back("world cargo "+l.genId+(l.genId[0]=='w'?" taken from the map: claimed (record ":" taken from its generator: claimed (record ")+std::to_string(l.index)+", item "+std::to_string(l.hash)+")");
         return;}
     if(l.announced)return;   // this game's own claim is in flight: its answer decides
     Entry& en=e->second;const Case& c=en.c;
@@ -358,7 +374,7 @@ void Core::matchGenerated(uint64_t slot,Local& l){
 
 void Core::vanished(uint64_t slot,Local& l){
     (void)slot;
-    if(l.dead||l.id.empty())return;
+    if(l.dead||l.id.empty()||((!cfg_.worldCargo||!worldOn_)&&(l.id[0]=='w'||l.id[0]=='g')))return;
     auto e=cases_.find(l.id);if(e==cases_.end())return;
     Entry& en=e->second;en.slot=0;
     if(en.opTag||helloPending_||!on_)return;
@@ -505,6 +521,7 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
 }
 
 void Core::convergeLocal(uint64_t slot,Local& l){
+    if((!cfg_.worldCargo||!worldOn_)&&!l.id.empty()&&(l.id[0]=='w'||l.id[0]=='g'))return;
     if(l.dead){
         if(now_-l.deadAt>=cfg_.deadResendMs){Action a;a.kind=Action::Delete;a.index=l.index;a.slot=slot;a.hash=l.hash;out_.actions.push_back(a);l.deadAt=now_;}
         return;}
@@ -655,6 +672,7 @@ void Core::convergeCases(){
         bool expecting=false;for(auto& x:expects_)if(x.id==id&&now_-x.issued<=cfg_.expectForMs)expecting=true;
         if(expecting||(en.createdAt&&now_-en.createdAt<cfg_.createCooldownMs))continue;
         const Case& c=en.c;
+        if((!cfg_.worldCargo||!worldOn_)&&!id.empty()&&(id[0]=='w'||id[0]=='g'))continue;
         // A unit is shown only in a game that has its order under way, and not once its row is handed in here.
         if(c.unit>=0&&(!missions_.count(c.mission)||rowDelivered(c.mission,c.unit)))continue;
         if(c.where=="ground"){
@@ -720,7 +738,7 @@ void Core::storyUnits(){
 void Core::lifeBatch(){
     Request q;q.op=Op::Life;
     for(auto& [slot,l]:locals_){
-        if(l.dead||l.id.empty())continue;
+        if(l.dead||l.id.empty()||((!cfg_.worldCargo||!worldOn_)&&(l.id[0]=='w'||l.id[0]=='g')))continue;
         auto e=cases_.find(l.id);if(e==cases_.end())continue;Entry& en=e->second;
         if(l.where==InWorld&&en.c.where=="ground"){
             // A case on the ground that is worn down here: anyone near it may report the lower condition (the first value
@@ -782,7 +800,7 @@ Output Core::tick(const Tick& in){
             Local l;l.index=r.index;l.hash=r.hash;l.where=loc;l.carrier=r.carrier;l.storage=storageOf(r);l.kind=cargo::kind(r);l.position=r.position;l.mission=r.mission;l.item=r.item;
             l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;l.fresh=!start;l.stillSince=now_;
             l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
-            if(cfg_.worldCargo&&!l.story)l.genId=generatedId(r);
+            if(cfg_.worldCargo&&worldOn_&&!l.story)l.genId=generatedId(r);
             if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
             if(loc==OnPorter){l.lifeSynced=true;l.heldAt=now_;l.carriedAt=r.position;l.stagedPorter=porter_;}
             auto& ref=locals_.emplace(r.slot,l).first->second;
@@ -791,7 +809,7 @@ Output Core::tick(const Tick& in){
         Local& l=it->second;uint8_t was=l.where;
         l.index=r.index;l.where=loc;l.carrier=r.carrier;l.storage=storageOf(r);l.kind=cargo::kind(r);l.mission=r.mission;l.item=r.item;l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;
         l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
-        if(cfg_.worldCargo&&!l.story&&l.genId.empty()&&l.id.empty())l.genId=generatedId(r);   // named when the generator's history shows it (the game may unlink it later)
+        if(cfg_.worldCargo&&worldOn_&&!l.story&&l.genId.empty()&&l.id.empty())l.genId=generatedId(r);   // named when the generator's history shows it (the game may unlink it later)
         if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
         if(dist(l.position,r.position)>cfg_.still){l.position=r.position;l.stillSince=now_;}
         if(loc==OnPorter){
@@ -800,6 +818,10 @@ Output Core::tick(const Tick& in){
             else if(porterKnown_){l.stagedPath+=dist(porter_,l.stagedPorter);l.stagedPorter=porter_;}}
         else if(was==OnPorter&&loc==InWorld){l.downAt=now_;l.putDown=true;l.stagedPath=0;}
     }
+#ifndef MUTANT_CASELEDGER_MAP_TAG
+    if(cfg_.worldCargo&&worldOn_)for(const auto& r:rs){auto it=locals_.find(r.slot);if(it==locals_.end()||it->second.dead)continue;
+        worldcargo::Guid g{};if(worldcargo::guid(it->second.id,g)&&r.origin!=g){Action a;a.kind=Action::Tag;a.id=it->second.id;a.index=r.index;a.slot=r.slot;out_.actions.push_back(a);}}
+#endif
     for(auto it=locals_.begin();it!=locals_.end();){
         if(std::binary_search(cur.begin(),cur.end(),it->first)){++it;continue;}
         vanished(it->first,it->second);it=locals_.erase(it);}

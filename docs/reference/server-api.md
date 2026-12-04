@@ -456,6 +456,7 @@ owner configured):
 - `GET .../coop/owner/review`: Waiting and held objects with `waiting_for` (`builder` or `owner`).
 - `POST .../coop/owner/review`: `{"accept":ID}`, `{"reject":ID}`, or `{"accept_player":PLAYER}`.
 - `POST .../coop/owner/remove-player`: `{"player":PLAYER}`. Removes all objects and associated data of `PLAYER`.
+- `POST .../coop/owner/reset-world-cargo`: `{"area":N}` (0–65535), un-retires ended map-cargo ids in the area; live cases stay with their holders.
 - `POST .../coop/owner/member`: `{"player":PLAYER,"member":"yes|no"}`.
 - `POST .../coop/owner/policy`: `{"preset":NAME,"set":["KEY=VALUE",...]}` (one or both). Validates whole (`400` on
   invalid value); returns updated policy.
@@ -1256,3 +1257,14 @@ Memory-only (reset on restart):
   `rankings=on` (older files only), `stats=everyone`, and player colour indices assigned in stored player order.
 - Older `openstrand-server` binaries silently ignore unknown top-level/player fields such as `highway`, `vehicles` or `banned`
   and drop them on their next save.
+
+### World cargo in the case feed
+
+Map-placed cases use `w<32 lowercase hex digits>`, GUID bytes in record order. `make` by this id is idempotent and
+world cases do not count toward a porter's case limit. The rules `cargo` and `world_cargo` must both be on.
+
+The case feed also carries `world_on`, `world_set` (claimed world ids on this page, including distant ids) and
+`retired` (ended map entries in the requested area and radius). They use the case feed's `version` and `more` cursor.
+A full read enumerates the whole world set over bounded pages; readers merge new ids immediately and replace the
+old cached set only after the last page. A delta read adds ids to that set. Ended map records leave `cases` after
+600 s but remain in `retired` in the world file. The owner reset forces the next case read to be full.

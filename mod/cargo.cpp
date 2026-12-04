@@ -45,7 +45,7 @@ std::vector<Record> readRecords(const discovery::Sampler& s,uint64_t manager,uin
             if(!item)continue;
             auto b=chunk.data()+Stride*k;std::memset(b,0,Stride);
             bool ok=true;
-            for(auto range:{std::pair<unsigned,unsigned>{0x18,0x18},{0x38,0x18},{0xa0,0x40},{0x100,5},{0x204,8}})
+            for(auto range:{std::pair<unsigned,unsigned>{0x18,0x18},{0x38,0x18},{0x80,0x88},{0x100,5},{0x204,8}})
                 if(!readRecordField(s,manager,i,range.first,b+range.first,range.second))ok=false;
             if(!ok){unreadable->push_back(i);continue;}
         }
@@ -66,9 +66,14 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
 #ifndef MUTANT_CARGO_NO_ITEM_HASH
         if(!r.hash&&kind(r)==SharedKind){uint32_t own=0;if(item<=UINT64_MAX-0x38&&s.read(item+0x34,&own,4))r.hash=own;}
 #endif
+        #ifndef MUTANT_CARGO_ORIGIN
+        std::memcpy(r.origin.data(),block+0xde,16);
+#endif
+        r.type=block[0x104];
+        std::memcpy(&r.source,block+0xf0,4);std::memcpy(&r.actorName,block+0xf4,4);std::memcpy(&r.carrierName,block+0x88,4);
         r.carrier=block[0x80];
         std::memcpy(&r.carrierId,block+0x84,4);
-        if(r.mission||kind(r)==SharedKind||unreadable)std::memcpy(r.life,block+0x30,8);
+        if(r.mission||kind(r)==SharedKind||std::any_of(r.origin.begin(),r.origin.end(),[](auto b){return b!=0;})||unreadable)std::memcpy(r.life,block+0x30,8);
         if(r.mission||unreadable){r.type=block[0x104];std::memcpy(&r.flags,block+0x204,4);std::memcpy(&r.flags2,block+0x208,4);
             if((unreadable&&item>UINT64_MAX-0x38)||!s.read(item+0x34,&r.item,4))r.item=0;}
         out.push_back(r);

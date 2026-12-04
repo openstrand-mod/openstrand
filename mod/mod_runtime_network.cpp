@@ -149,11 +149,13 @@ namespace mod_runtime {
             note("read-only discovery worker started; no provider, network or game calls\n");
             return;
         }
+        if(config.provider!="game")worldCargoStart();
         if(config.provider=="game") {
             // Real failures (cannot create the log, hash mismatch, signature scan failure) throw and refuse startup.
             // An unavailable pose (main menu, loading) is NORMAL: presence stays gated until a pose is available.
             openPresenceLog(path);
             sampler=openSampler();stages.sampler=sampler.get();
+            worldCargoStart();
             // The MULE manager's actor pool (mulepool.h): written now or never, before the game builds the manager.
             {const unsigned want=config.muleActorPool?config.muleActorPool:(config.puppetProbe||config.strandbox)?512u:256u;uint32_t wrote=256;
              const auto why=mod::mulepool::install(*sampler,want,wrote);

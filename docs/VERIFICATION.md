@@ -492,6 +492,14 @@ Built and tested without a game; not run live (2026-11-20). Static (`mod/game_of
 <a id="cargo-set-down-for-the-others"></a>
 ### Cargo set down for the others (`case_ledger`, earlier `group_cargo`; policy `cargo`; `…/coop/cases`, earlier `…/coop/cargo`)
 
+**2026-12-05, game-free, map-placed world cargo.** The mod core and server ledger store passed the two-fake-game
+flow: untouched items stay local, the first take removes the other copy, a creation veto and restored cache suppress
+stream-in, a put-down copy receives its GUID, another porter takes it, and delivery remains retired after a server
+save and load. Unit checks cover GUID parsing, generator-job identity, claims, reconciliation, retirement, bounded
+world-set pages, cache scope and server rules. The DLL/HTTP fake-world test could not start because the environment
+denied socket creation; its result is unknown. No game was launched. Map GUID equality across copies, native tag
+suppression, native hook behavior and shutdown, and generator bookkeeping after a veto remain live checks.
+
 The case ledger replaced the `group_cargo` crate sharing in v0.3.5 (2026-12-04). The live run below used the earlier `…/coop/cargo` path; the ledger's own live run (shared cases and story units across two games, 2026-12-02) is in [the case ledger design](design/case-ledger.md). The ledger is on by default in group play from v0.3.5.
 
 **2026-12-03, live, two PCs over Tailscale, one server, the default ledger.** Two porters went for the same crate: one
