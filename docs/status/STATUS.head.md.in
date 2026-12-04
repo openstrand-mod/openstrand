@@ -22,15 +22,17 @@ OpenStrand has two parts, and features that serve both:
 
 | Part | What it is |
 |---|---|
-| Story mode | Playing through the game's story together. **Shared**: one playthrough progressed together (the two-player link, the starting point of this variant). **Side by side**: each player keeps their own save and story and plays through it with the others. Both variants stay open. |
+| Story mode | Playing through the game's story together. **Shared**: one playthrough progressed together on a group server. **Side by side**: each player keeps their own save and story and plays through it with the others. Both variants stay open. |
 | Post-story mode | A free open-world mode apart from the story: jobs, story jobs (boss replays started at will), Strandbox, traps, convoys, races, hostile mode, spawning at will. |
 | Both parts | Playing together in either part: meeting other players, chat, pings, handing cargo over, vehicles, the shared world. |
 | Foundation | The OpenStrand server, the OpenStrand link, the launcher, Setup, the relay, security and engineering. |
 
-**Verified live** gives the date of the latest check in the real game. "Partly" means part of the feature passed.
-Most live checks used two copies of the game on one PC; the main paths also ran on two PCs through a rented server
-(2026-11-18). Players in different homes have not played together yet.
+Features are shown in four groups, one table each: **New — please test** (the story co-op features this release asks
+testers to try, most important first), **Working**, **In development — not ready for testing** (built or planned, kept,
+outside the testing focus: Strandbox, jobs, challenges and routes, hostile mode, convoys, boss replays, public servers
+and the directory, voice) and **Legacy (kept, not developed)** (the two-player direct lobby and what only it uses). The
+Part column says where a feature belongs: Story (shared or side by side), Post-story, Both or Foundation.
 
-The launcher's group configuration turns on some features that are still In development; the server's rules decide
-whether each one is used. Features not yet verified live and without a server rule are behind the launcher setting
-**New group-play features**, off by default.
+**Verified live** gives the date of the latest check in the real game. "Partly" means part of the feature passed.
+Live checks used two or three copies of the game on one PC; the main paths also ran on two PCs through a rented server
+(2026-11-18), and the case ledger on two PCs over Tailscale (2026-12-03).

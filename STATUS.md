@@ -24,448 +24,291 @@ OpenStrand has two parts, and features that serve both:
 
 | Part | What it is |
 |---|---|
-| Story mode | Playing through the game's story together. **Shared**: one playthrough progressed together (the two-player link, the starting point of this variant). **Side by side**: each player keeps their own save and story and plays through it with the others. Both variants stay open. |
+| Story mode | Playing through the game's story together. **Shared**: one playthrough progressed together on a group server. **Side by side**: each player keeps their own save and story and plays through it with the others. Both variants stay open. |
 | Post-story mode | A free open-world mode apart from the story: jobs, story jobs (boss replays started at will), Strandbox, traps, convoys, races, hostile mode, spawning at will. |
 | Both parts | Playing together in either part: meeting other players, chat, pings, handing cargo over, vehicles, the shared world. |
 | Foundation | The OpenStrand server, the OpenStrand link, the launcher, Setup, the relay, security and engineering. |
 
-**Verified live** gives the date of the latest check in the real game. "Partly" means part of the feature passed.
-Most live checks used two copies of the game on one PC; the main paths also ran on two PCs through a rented server
-(2026-11-18). Players in different homes have not played together yet.
+Features are shown in four groups, one table each: **New — please test** (the story co-op features this release asks
+testers to try, most important first), **Working**, **In development — not ready for testing** (built or planned, kept,
+outside the testing focus: Strandbox, jobs, challenges and routes, hostile mode, convoys, boss replays, public servers
+and the directory, voice) and **Legacy (kept, not developed)** (the two-player direct lobby and what only it uses). The
+Part column says where a feature belongs: Story (shared or side by side), Post-story, Both or Foundation.
 
-The launcher's group configuration turns on some features that are still In development; the server's rules decide
-whether each one is used. Features not yet verified live and without a server rule are behind the launcher setting
-**New group-play features**, off by default.
+**Verified live** gives the date of the latest check in the real game. "Partly" means part of the feature passed.
+Live checks used two or three copies of the game on one PC; the main paths also ran on two PCs through a rented server
+(2026-11-18), and the case ledger on two PCs over Tailscale (2026-12-03).
 
 ## Summary
 
-| Part | Supported | Experimental | In development | Planned | All |
+| Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [Story mode](#story-mode) | 24 | 12 | 2 | 0 | 38 |
-| [Post-story mode](#post-story-mode) | 0 | 19 | 7 | 8 | 34 |
-| [Both parts](#both-parts) | 18 | 13 | 33 | 3 | 67 |
-| [Foundation](#foundation) | 24 | 18 | 19 | 8 | 69 |
-| All | 66 | 62 | 61 | 19 | 208 |
+| [New — please test](#new--please-test) | 0 | 18 | 33 | 0 | 51 |
+| [Working](#working) | 42 | 8 | 0 | 0 | 50 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 27 | 19 | 75 |
+| [Legacy (kept, not developed)](#legacy-kept-not-developed) | 22 | 3 | 0 | 0 | 25 |
+| All | 64 | 58 | 60 | 19 | 201 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
 
-- [Story mode](#story-mode)
-  - [Sessions and connection](#story-session)
-  - [Story progress](#story-story)
-  - [Meeting other players](#story-meeting)
-  - [Playing together](#story-together)
-  - [The shared world](#story-world)
-  - [Enemies, weather and fights](#story-enemies)
-  - [Bosses](#story-bosses)
-  - [Orders and deliveries](#story-orders)
-- [Post-story mode](#post-story-mode)
-  - [Bosses](#post-story-bosses)
-  - [Route challenges and races](#post-story-races)
-  - [Jobs](#post-story-jobs)
-  - [Strandbox](#post-story-strandbox)
-  - [Spawning and traps](#post-story-spawning)
-  - [Hostile mode](#post-story-hostile)
-- [Both parts](#both-parts)
-  - [Meeting other players](#both-meeting)
-  - [Playing together](#both-together)
-  - [The shared world](#both-world)
-  - [Enemies, weather and fights](#both-enemies)
-  - [Orders and deliveries](#both-orders)
-- [Foundation](#foundation)
-  - [Hosting and administration](#foundation-hosting)
-  - [The OpenStrand link](#foundation-link)
-  - [Security and safety](#foundation-security)
-  - [Player tools](#foundation-tools)
-  - [Engineering foundations](#foundation-engineering)
-  - [Lab and research tools](#foundation-lab)
+- [New — please test](#new--please-test)
+- [Working](#working)
+- [In development — not ready for testing](#in-development--not-ready-for-testing)
+- [Legacy (kept, not developed)](#legacy-kept-not-developed)
+- [Removed in 0.3.5](#removed-in-035)
 - [Known gaps](#known-gaps)
 
-<a id="two-player-link-legacy"></a>
-## Story mode
+## New — please test
 
-Playing through the game's story together, in two variants: **shared**, one playthrough progressed together (today the two-player link: two players over a direct connection, set up in the launcher's two-player lobby), and **side by side**, each player their own save and story, with the others on an OpenStrand server.
+Story co-op features built and not yet verified, or verified once and wanting more runs: this release's testing focus. Most important first.
 
-<a id="story-session"></a>
-### Sessions and connection
-
-| Feature | Variant | Status | Verified live | Record |
+| Feature | Part | Status | Verified live | Record |
 |---|---|---|---|---|
-| <a id="two-player-lobby"></a>Two-player lobby, invite and Steam launch, also across two PCs | shared | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
-| <a id="notices"></a>Session notices in the game's info log (`notices`) | shared | Supported | 2026-11-10 | [record](docs/VERIFICATION.md#session-notices-in-the-games-info-log) |
-| <a id="join-at-host"></a>Join at host (`join_at_host`) | shared | Experimental | Yes (undated) | [record](docs/VERIFICATION.md#join-at-host) |
-| <a id="slow-link"></a>A slow or lossy link | shared | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#a-slow-or-lossy-link) |
-| <a id="title-screen-reload"></a>Return to the title screen and load again while connected | shared | Supported | 2026-11-10 | [record](docs/VERIFICATION.md#return-to-the-title-screen-and-load-again-while) |
+| <a id="group-cargo"></a>Cargo through the case ledger: set down, picked up, handed over, story cargo (`case_ledger`; rule `cargo`) | <a id="both-parts"></a><a id="both-world"></a>Both | Experimental | 2026-12-03 | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
+| <a id="shared-story-cases"></a>Story cargo through the case ledger (`share_story_cases`, `story_finish`) | <a id="story-mode"></a><a id="story-orders"></a>Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
+| <a id="story-early-finish"></a>Finishing a story order early (`story_early_finish`) | Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
+| <a id="group-handover"></a>Handing cargo to another player, H (`group_handover`; rule `cargo`) | <a id="both-together"></a>Both | Experimental | 2026-11-21 | [record](docs/VERIFICATION.md#cargo-handed-to-another-player) |
+| <a id="group-handover-prompt"></a>The next H hand-over action in the game's HUD (`handover_prompt`; rule `cargo`) | Both | In development | — | [record](docs/VERIFICATION.md#hand-over-action-hud) |
+| <a id="shared-story-saves"></a>Shared story: a joining player starts from the host's save, in a playthrough of their own for that server (rules `story_save`, `story_start`) | <a id="story-story"></a>Story (shared) | Experimental | 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
+| <a id="cutscenes-together"></a>Cutscenes together, with a vote to skip (`cutscene_skip`, `cutscene_vote_seconds`, `cutscene_together`; rule `cutscene_skip`) | Story (shared, side-by-side) | Experimental | 2026-12-01 | [record](docs/VERIFICATION.md#cutscenes-together) |
+| <a id="group-orders"></a>Orders taken together (`group_orders`) | <a id="both-orders"></a>Both | In development | — | [record](docs/VERIFICATION.md#orders-taken-together-in-group-play) |
+| <a id="group-together"></a>Deliveries made together (`group_together`) | Both | In development | — | [record](docs/VERIFICATION.md#deliveries-made-together-in-group-play) |
+| <a id="group-enemy-authority"></a>The world's camp MULEs and Demens react to every Sam: each one is run by the game of the Sam it engages, the other games show an asleep copy that follows it (`group_enemy_authority`) | <a id="both-enemies"></a>Both | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority) |
+| <a id="host-fights"></a>Fights with visitors: BT catcher fights joined by others (`host_fights`, `join_fights`) | Both | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#fights-with-visitors) |
+| <a id="group-bosses"></a>Story bosses together: the six Boss Battle bosses, BT and human (`group_bosses`, `group_boss_higgs`, `group_boss_cliff`) | <a id="story-bosses"></a>Story (side-by-side) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#story-bosses-in-group-play) |
+| <a id="group-load"></a>Loading cargo onto another player's vehicle, H (`group_load`; rule `cargo`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#cargo-loaded-onto-another-players-vehicle) |
+| <a id="group-signals"></a>Signals: down, caught, calls, vitals (`group_signals`, `group_shout`) | Both | In development | — | [record](docs/VERIFICATION.md#down-caught-calls-shouts-and-vitals-of-the) |
+| <a id="group-carry"></a>Carrying a downed player, H (`group_carry`) | Both | In development | — | [record](docs/VERIFICATION.md#carrying-another-player-in-group-play) |
+| <a id="group-rescue"></a>Giving blood to a downed player, N (`group_rescue`) | Both | In development | — | [record](docs/VERIFICATION.md#blood-for-a-downed-or-caught-player) |
+| <a id="lockers"></a>Shared lockers (rule `lockers`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#shared-lockers-through-the-server) |
+| <a id="parked-vehicles"></a>Vehicles left for the others (`parked_vehicles`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-left-for-the-others) |
+| <a id="other-homes"></a>Players joining from other homes, behind ordinary routers | <a id="foundation"></a><a id="foundation-hosting"></a>Foundation | Experimental | Partly, 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
+| <a id="story-host-continuation"></a>Continue from the story host's finished save (`story_finish`) | Story (shared) | In development | Partly, 2026-12-01 | [reference](docs/reference/features/group-orders.md#finishing-through-the-story-host) |
+| <a id="player-hud"></a>Far players as HUD markers (`player_hud`) | <a id="both-meeting"></a>Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud) |
+| <a id="spectate"></a>Watching another player (`spectate`) | Both | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#watching-another-player) |
+| <a id="others-death-pose"></a>Death animation for other players (`others_death_pose`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |
+| <a id="rider-pose"></a>Seated rider, safe set-down, solid vehicles (`rider_pose`, `vehicle_push`) | Both | In development | — | [record](docs/VERIFICATION.md#a-seated-rider-safe-set-down-and-solid-vehicles) |
+| <a id="group-pings"></a>Pings and likes, B and L (`group_pings`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#pings-and-likes-in-group-play) |
+| <a id="tow-cart"></a>Towing a floating carrier behind a vehicle, J | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#towing-a-floating-carrier-behind-a-vehicle) |
+| <a id="gestures"></a>Gestures, NumPad 1-5 (`gestures`) | Both | In development | — | [record](docs/VERIFICATION.md#gestures) |
+| <a id="group-scan"></a>Odradek scans shared (`group_scan`) | Both | In development | — | [record](docs/VERIFICATION.md#odradek-scans-shared-with-the-players-near-in) |
+| <a id="group-roster"></a>Player list and watching from it, hold O (`group_roster`) | Both | In development | — | [record](docs/VERIFICATION.md#the-player-list-and-watching-a-player-in-group) |
+| <a id="group-pull-free"></a>Helping a caught player struggle free (`group_pull_free`) | Both | In development | — | [record](docs/VERIFICATION.md#bt-struggle-assistance) |
+| <a id="travel"></a>Travelling to another player (`travel`; rule `travel`) | Both | In development | — | [record](docs/VERIFICATION.md#go-to-another-player-in-group-play) |
+| <a id="case-absent"></a>A porter who leaves: his cases lie on the ground again (rule `case_absent_seconds`) | Both | In development | — | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
+| <a id="structure-levels"></a>Structure levels shared (world events `level`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#structure-levels-in-group-play) |
+| <a id="build-social"></a>Builder names and likes on received structures (`build_social`) | Both | In development | — | [record](docs/VERIFICATION.md#builder-names-and-likes-on-what-others-build-at) |
+| <a id="group-signs"></a>Signs (`group_signs`) | Both | In development | — | [record](docs/VERIFICATION.md#signs-at-once) |
+| <a id="lost-cargo-notices"></a>Lost cargo (`lost_cargo_notices`) | Both | In development | — | [record](docs/VERIFICATION.md#lost-cargo-through-the-server) |
+| <a id="wasted-cargo"></a>Wasted cargo | Both | In development | — | [record](docs/VERIFICATION.md#wasted-cargo-through-the-server) |
+| <a id="group-materials"></a>Materials and repairs on shared structures (`group_materials`) | Both | In development | — | [record](docs/VERIFICATION.md#materials-and-repairs-on-shared-structures) |
+| <a id="group-wear"></a>Timefall wear kept in step (`group_wear`) | Both | In development | — | [record](docs/VERIFICATION.md#timefall-wear-kept-in-step-on-shared-structures) |
+| <a id="group-ziplines"></a>Zipline networks across players (`group_ziplines`) | Both | In development | — | [record](docs/VERIFICATION.md#zipline-networks-across-players) |
+| <a id="group-footpaths"></a>Footpaths walked together (`group_footpaths`; rules `footpaths`, `footpath_days`) | Both | In development | — | [record](docs/VERIFICATION.md#footpaths-walked-together) |
+| <a id="group-markers"></a>Map markers shared (`group_markers`) | Both | In development | — | [record](docs/VERIFICATION.md#map-markers-shared-in-group-play) |
+| <a id="group-enemy-positions"></a>MULEs in the same place (`group_enemy_positions`) | Both | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#mules-in-the-same-place-in-group-play) |
+| <a id="group-enemy-authority-gazers"></a>The world's gazers notice every Sam: each one is run by the game of the Sam it notices, the other games show an asleep copy that follows it (`group_gazer_authority`) | Both | In development (following and sleeping run live, hunts and grabs not) | — | [reference](docs/reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority) |
+| <a id="fight-handoff"></a>Several visitors and fight hand-off (`fight_handoff`) | Both | In development | — | [record](docs/VERIFICATION.md#several-visitors-and-linked-fight-hand-off) |
+| <a id="group-voidouts"></a>Voidout craters (`group_voidouts`) | Both | In development | — | [record](docs/VERIFICATION.md#voidout-craters-in-group-play) |
+| <a id="group-board"></a>Shared delivery board (`group_board`) | Both | In development | — | [record](docs/VERIFICATION.md#shared-delivery-board-in-group-play) |
+| <a id="server-rules"></a>Server rules: presets, limits, review, withdrawal, removing a player's builds | Foundation | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#server-policy) |
+| <a id="crash-recorder"></a>Crash and hang recorder | <a id="foundation-tools"></a>Foundation | Experimental | 2026-11-08 | [record](docs/VERIFICATION.md#crash-and-hang-recorder) |
+| <a id="help-page-group-keys"></a>The F1 page explains the new group-play keys | Foundation | In development | — | [record](docs/VERIFICATION.md#finding-the-group-play-features) |
+| <a id="undressable-body"></a>A body that cannot be dressed falls back to the resident double | <a id="foundation-engineering"></a>Foundation | In development | — | [record](docs/VERIFICATION.md#a-partner-body-that-cannot-be-dressed) |
 
-<a id="story-story"></a>
-### Story progress
+## Working
 
-| Feature | Variant | Status | Verified live | Record |
+Verified in the real game and part of the normal setup, or verified and needing no further test.
+
+| Feature | Part | Status | Verified live | Record |
 |---|---|---|---|---|
-| <a id="cutscenes-together"></a>Cutscenes together, with a vote to skip (`cutscene_skip`, `cutscene_vote_seconds`, `cutscene_together`; rule `cutscene_skip`) | shared, side-by-side | Experimental | 2026-12-01 | [record](docs/VERIFICATION.md#cutscenes-together) |
-| <a id="shared-story-saves"></a>Shared story: a joining player starts from the host's save, in a playthrough of their own for that server (rules `story_save`, `story_start`) | shared | Experimental | 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
-| <a id="different-episodes"></a>Different episodes told in the game | shared | In development | — | [record](docs/VERIFICATION.md#different-episodes-are-told-in-the-game) |
-| <a id="host-save-handoff"></a>The guest starts from the host's save (launcher) | shared | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-guest-starts-from-the-hosts-save) |
-| <a id="story-resync"></a>Story catch-up for the guest (`story_resync`) | shared | Experimental | 2026-11-15 | [record](docs/VERIFICATION.md#the-guest-catches-up-with-the-hosts-story) |
+| <a id="others"></a>Other players near you, drawn as Sam with their name (`others`, `relay`) | Both | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#other-players-through-the-relay) |
+| <a id="many-players"></a>Many players at once (broadcast relay; one game showed 16 others) | Both | Supported | 2026-11-16 | [record](docs/VERIFICATION.md#many-players) |
+| <a id="partner-animation"></a>Movement and animation of shown players (`partner_animation`) | Both | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partner-moves-like-his-porter) |
+| <a id="partner-poses"></a>Down, caught and resting poses (`partner_poses`) | Both | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#a-downed-or-caught-partner-in-the-games-own) |
+| <a id="others-gear"></a>Gear and carried cargo of other players (`others_gear`, `others_carry`) | Both | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
+| <a id="others-vehicles"></a>Other players' vehicles, and riding along with J (`others_vehicles`) | Both | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
+| <a id="others-carts"></a>Other players' floating carriers (`others_carts`) | Both | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#floating-carriers-in-group-play) |
+| <a id="player-map"></a>Other players on the game's map (`player_map`; rule `map`) | Both | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#other-players-on-the-games-map) |
+| <a id="photo-mode"></a>Photo Mode with other players shown | Both | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |
+| <a id="chat"></a>Text chat, Y (`chat`; rule `chat`) | Both | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#text-chat) |
+| <a id="online-server"></a>The game signs in to the OpenStrand server (`online_server`) | Both | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#signed-in-to-a-server-of-our-own) |
+| <a id="build-received"></a>Other players' structures built when received (`build_received`) | Both | Supported | 2026-11-17 | [record](docs/VERIFICATION.md#other-players-structures-built-when-received) |
+| <a id="live-build"></a>Others' builds appear at once, and go when removed | Both | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#what-others-build-at-once) |
+| <a id="server-world"></a>Only the server's world (`server_world`; rule `world`) | Both | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#a-world-that-is-the-servers) |
+| <a id="offer-strand"></a>Offering the structures already in a save (`offer_strand`) | Both | Supported | 2026-11-17 | [record](docs/VERIFICATION.md#offering-the-existing-strand-to-our-server) |
+| <a id="strand-notices"></a>In-game notices about your own builds (`strand_notices`) | Both | Supported | 2026-11-17 | [record](docs/VERIFICATION.md#what-the-game-is-told-about-a-players-builds) |
+| <a id="group-roads"></a>Roads paved together (`group_roads`) | Both | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#roads-paved-together-in-group-play) |
+| <a id="group-enemies"></a>MULEs down and camps alarmed for everyone (`group_enemies`) | Both | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#the-worlds-enemies-in-group-play) |
+| <a id="group-enemies-timefall"></a>Timefall shared where it falls (with `group_enemies`) | Both | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#timefall-shared-in-group-play) |
+| <a id="openstrand-server"></a>OpenStrand server: strand server and relay in one program (`openstrand-server`) | Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#private-strand-server) |
+| <a id="group-play"></a>Group play: one server, any number of players, `DSG-` invite | Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#group-play-config-and-launcher-for-many-players) |
+| <a id="player-keys"></a>Player keys instead of accounts; signed calls | Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#player-identity) |
+| <a id="rented-server"></a>Rented Linux server (`deploy/vps`) | Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#a-server-for-outside-testers) |
+| <a id="server-info"></a>Server page in the game, P (`server_info`) | Foundation | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#server-page-in-the-game) |
+| <a id="player-choices"></a>Players' own sharing choices per server | Foundation | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#server-policy) |
+| <a id="setup"></a>Setup: single-file installer, update, repair, uninstall | Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#setup-and-the-release-package) |
+| <a id="launcher"></a>Launcher: Play, Saves, Challenges, Settings, About | Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
+| <a id="test-saves"></a>Test saves, signed for the player's account | Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
+| <a id="bug-marks"></a>Bug marks (F2) and the diagnostics zip | Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
+| <a id="help-page"></a>Keys page, hold F1 (`help_page`) | Foundation | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#in-game-keys-page-and-test-mode-switches) |
+| <a id="graphics-settings"></a>Graphics settings kept between launches | Foundation | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#graphics-settings-kept) |
+| <a id="overlays"></a>Overlays and capture tools (such as Discord's) no longer end the game | Foundation | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#discords-overlay-and-clips) |
+| <a id="extra-modules"></a>A refused module no longer ends the game; `extra-modules.txt` | Foundation | Supported | 2026-11-15 | [record](docs/VERIFICATION.md#a-refused-module-no-longer-ends-the-game-and-a) |
+| <a id="player-proxy"></a>Player proxy `avrt.dll`: adds a file, replaces none | Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#release-proxy-name-avrtdll) |
+| <a id="network-policy"></a>Network policy: no contact with the publisher's online service | Foundation | Supported | Yes (undated) | [record](docs/VERIFICATION.md#modded-copies-stay-off-the-publishers-service) |
+| <a id="coop-saves"></a>Co-op saves kept apart from ordinary saves | Foundation | Supported | Yes (undated) | [record](docs/VERIFICATION.md#disposable-test-copies-with-their-own-saves) |
+| <a id="pose-exchange"></a>Reading the local player's pose; exchanging poses | Foundation | Supported | Yes (undated) | [record](docs/VERIFICATION.md#exchange-poses-between-two-copies) |
+| <a id="riding-read"></a>Riding read from the game | Foundation | Supported | 2026-11-08 | [record](docs/VERIFICATION.md#riding-read-from-the-game) |
+| <a id="frame-cost"></a>The mod's cost per frame | Foundation | Supported | 2026-11-09 | [record](docs/VERIFICATION.md#the-mods-cost-per-frame) |
+| <a id="many-players-cost"></a>What many players cost, measured | Foundation | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#what-many-players-cost-measured) |
+| <a id="two-lab-copies"></a>Two lab copies at once under one Steam account | Foundation | Supported | Yes (undated) | [record](docs/VERIFICATION.md#two-copies-at-once-under-one-steam-account) |
+| <a id="pad-script"></a>Scripted input without the window focus (`pad.script`) | Foundation | Supported | 2026-11-10 | [record](docs/VERIFICATION.md#testing-aids) |
+| <a id="stand-ins"></a>Stand-ins and recorded animation for one-copy tests | Foundation | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#recorded-animation-for-one-copy-tests) |
+| <a id="crowd"></a>Many bodies in one game (lab command `crowd N`) | Foundation | Supported | 2026-11-16 | [record](docs/VERIFICATION.md#many-sams-in-one-game) |
+| <a id="fault-guards"></a>Guards for game faults seen with a partner connected | Foundation | Experimental | Partly, 2026-11-13 | [record](docs/VERIFICATION.md#two-faults-of-the-game-after-taking-an-order) |
+| <a id="unit-census"></a>Unit census: every actor unit with pool, entity cap, reinforcement limit, live actors and the file it came from (`unitcensus`, lab, read only) | <a id="foundation-lab"></a>Foundation | Experimental | 2026-11-24 | [record](docs/VERIFICATION.md#unit-census) |
+| <a id="lab-godmode"></a>Porter invulnerability for lab showcases (`godmode on`), catches ended by the game's own exit (`lab_godmode`) | Foundation | Experimental | 2026-11-25 | [record](docs/VERIFICATION.md#godmode) |
+| <a id="write-watch"></a>Write watch: which code writes, reads or runs at an address, from hardware debug registers on every game thread (`watch`, `watchreport`, lab) | Foundation | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#write-watch) |
+| <a id="hot-reload"></a>Hot reload of feature code in a running lab game (`reload`, the feature module: lab commands, the spawn registry, the catcher bosses' Director, the boss options' policy, `unitcensus`) | Foundation | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#hot-reload) |
+| <a id="roomexit"></a>Private-room exit event and landing (`roomexit`) | Foundation | Experimental | 2026-11-23 | [record](docs/verification/offsets.md#private-room-exit-and-landing) |
 
-<a id="story-meeting"></a>
-### Meeting other players
+## In development — not ready for testing
 
-| Feature | Variant | Status | Verified live | Record |
+Built or planned, outside this release's testing focus (story co-op). Kept; do not report these as bugs yet.
+
+| Feature | Part | Status | Verified live | Record |
 |---|---|---|---|---|
-| <a id="partner-own-body"></a>The partner's own body, shown without commands | shared | Supported | 2026-11-08 | [record](docs/VERIFICATION.md#the-partners-own-body) |
-| <a id="partner-gear"></a>The partner's gear (`partner_gear`) | shared | Supported | 2026-11-08 | [record](docs/VERIFICATION.md#the-partners-gear) |
-| <a id="carry-visual"></a>The partner's carried cargo on back, hips and arms (`carry_visual`) | shared | Supported | 2026-11-13 | [record](docs/VERIFICATION.md#the-partners-cargo-sits-where-the-game-packed) |
-| <a id="partner-tag"></a>The partner's name (`partner_tag`) | shared | Supported | 2026-11-09 | [record](docs/VERIFICATION.md#the-partners-name) |
-| <a id="partner-vehicle"></a>The partner's vehicle, wheels and steering (`partner_vehicle`) | shared | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partners-vehicle-turns-its-wheels) |
-| <a id="partner-ride-along"></a>Riding along on the partner's bike or truck, J | shared | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#riding-along-on-the-partners-bike) |
-| <a id="partner-truck-keep-out"></a>The partner's truck keeps this porter out | shared | Supported | 2026-11-13 | [record](docs/VERIFICATION.md#the-partners-truck-keeps-this-porter-out) |
-| <a id="partner-cart"></a>The partner's floating carriers (`partner_cart`) | shared | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partners-floating-carriers) |
-| <a id="partner-down-caught"></a>The partner down, caught or calling out | shared | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partner-is-down-or-caught-by-bts) |
-| <a id="partner-shout-scan-vitals"></a>Shout, scan and vitals (`partner_shout`, `partner_scan`, `partner_vitals`) | shared | Experimental | Partly, 2026-11-15 | [record](docs/VERIFICATION.md#shout-scan-and-vitals-for-the-partner) |
+| <a id="group-replays"></a>Boss Battle replays together (`group_replays`) | <a id="post-story-mode"></a><a id="post-story-bosses"></a>Post-story | In development | — | [record](docs/VERIFICATION.md#story-bosses-together) |
+| <a id="group-boss-replays"></a>A story BT boss on demand (`group_boss_replays`) | Post-story | In development | — | [record](docs/VERIFICATION.md#story-bt-boss-on-demand) |
+| <a id="route"></a>Route challenges: record a line, run it in a corridor, K (`route`) | <a id="post-story-races"></a>Post-story | Experimental | 2026-11-18 | [record](docs/VERIFICATION.md#route-challenges) |
+| <a id="route-together"></a>Races: challenges started together and the game's leaderboards (`route_together`) | Post-story | In development | — | [record](docs/VERIFICATION.md#racing-together-the-games-leaderboards-and) |
+| <a id="player-stats"></a>Player statistics and server leaderboards (`player_stats`) | Post-story | In development | — | [record](docs/VERIFICATION.md#player-statistics-and-leaderboards) |
+| <a id="route-test-mode-marks"></a>Route challenge results from a game in test mode, marked and kept apart on boards | Post-story | In development | — | [reference](docs/reference/features/route-challenges.md#test-mode-results) |
+| <a id="community-jobs"></a>Jobs: community jobs run alone, as a convoy or as a race; the server's job store, referee and boards (`jobs`) | <a id="post-story-jobs"></a><a id="orders-races-and-jobs"></a>Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
+| <a id="story-jobs"></a>Story jobs: six Boss Battle replays and standard orders from the built-in catalogue (`jobs`) | Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
+| <a id="job-board"></a>The job board page in the game: community and story jobs, load, start, board, like (`jobs`, `job_board_key`) | Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
+| <a id="launcher-jobs-tab"></a>Launcher Jobs tab: browse, copy/import, like/unlike and queue for next launch | Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#launcher-jobs-tab) |
+| <a id="story-jobs-more"></a>Story missions, premium orders, races and drills as jobs | Post-story | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
+| <a id="convoy-traps"></a>Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors; co-op traps (`games`, shared life, cleared, position sync) | Post-story | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#jobs) |
+| <a id="sync-authority"></a>Enemies with several Sams (`sync=authority`, default for `games=all` walking kinds): each trap member is run by the game whose Sam it engages, the other games show an asleep copy that follows its poses; hand-over when another Sam is nearer | Post-story | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#jobs) |
+| <a id="job-restrictions-more"></a>More job rules: vehicle kind, cargo damage, weight, equipment, structure use, time of day | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-2-spawners-and-the-catalogue) |
+| <a id="job-cargo"></a>A job's own cargo, tracked and handed in at a terminal or a finish | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-2-spawners-and-the-catalogue) |
+| <a id="jobs-link"></a>Jobs and job runs over an OpenStrand link | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#sharing-and-browsing) |
+| <a id="native-orders"></a>Native custom orders: an order at a terminal with its cargo, handed in at another | Post-story | Planned | — | [reference](docs/reference/features/route-challenges.md#planned-extensions) |
+| <a id="strandbox-editor"></a>Strandbox: the in-game job editor, with dry runs (`strandbox`) | <a id="post-story-strandbox"></a>Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#strandbox) |
+| <a id="strandbox-key"></a>Strandbox's own key, **F6**, without the debug menu (`strandbox_key`; the launcher's publishing setting) | Post-story | In development | — | [record](docs/VERIFICATION.md#strandbox) |
+| <a id="job-web-editor"></a>A web editor for jobs on the dashboard's map: polygons and checkpoints | Post-story | In development | — | [reference](docs/reference/features/jobs.md#the-web-job-editor) |
+| <a id="traps"></a>Traps: catcher boss traps and MULE traps spawned in the open world by a job | <a id="post-story-spawning"></a>Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
+| <a id="catcher-anywhere"></a>Catcher fights anywhere, away from a BT area (lab commands `catcherkeep`, `catcherfar`; octopus and quad) | Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
+| <a id="higgs-creation"></a>Higgs creation and retained resources outside a replay (lab commands only) | Post-story | Experimental | 2026-11-25 | [record](docs/VERIFICATION.md#human-bosses-streamed) |
+| <a id="several-higgs"></a>Several Higgs at once: a private unit and a locator-set id of his own per Higgs, up to 64 (more than one: lab `spawn` only); the same id rule for Cliff and the WW1 machines | Post-story | Experimental | Partly, 2026-11-26 | [record](docs/VERIFICATION.md#human-bosses-streamed) |
+| <a id="job-arena-bosses"></a>Titan and whale traps: a job's boss trap through the arena load (`job_arena_bosses`) | Post-story | Experimental | Partly, 2026-11-24 | [record](docs/VERIFICATION.md#arena-scene-load) |
+| <a id="multiboss"></a>Several bosses at once: keyed catcher fights, one fight ended by its id, a titan and a whale loaded together, a second titan from a raised unit pool, a titan and a whale trap in one job (`multiboss`, lab) | Post-story | Experimental | Partly, 2026-11-25 | [record](docs/VERIFICATION.md#several-bosses) |
+| <a id="spawn-registry"></a>Spawn registry: every boss and enemy at will through one front door (`spawn`, `spawned`, `despawn`), the job action `spawn` (format 2) and Strandbox's spawn traps; octopus and quad through their arena files | Post-story | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#spawn-registry) |
+| <a id="trap-options"></a>Trap options for spawn and boss traps: hold, route, follow, alert and calm, lifetime, waves, life, weapon, speed, abandon distance (`spawn` options, job format 3, Strandbox) | Post-story | Experimental | 2026-11-25 | [record](docs/VERIFICATION.md#trap-options) |
+| <a id="patrol-paths"></a>Mod-owned patrol paths for spawned soldiers and MULEs (Strandbox routes and `hold`): registered, switched with `MsgDSSetPatrolPath`, torn down with the group; forced destination when refused or stalled; lab only | Post-story | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#patrol-paths) |
+| <a id="tar-structures"></a>Boss traps' tar and structures: `tar.structures` spare (the default: structures near the trap stay up) or sink (the game's way); `structstate` lab read | Post-story | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#tar-structures) |
+| <a id="hostile"></a>Hostile mode: races, stamina shove, battery drain and per-run scores (`hostile`; rule `hostile`) | <a id="post-story-hostile"></a>Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#hostile-mode) |
+| <a id="hostile-contact"></a>Hostile mode: cargo knocked off, blocking, the game's tackle | Post-story | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
+| <a id="hostile-ambushes"></a>Hostile mode: ambushes | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
+| <a id="hostile-hits"></a>Hostile mode: blood and cargo damage and knock-downs between players | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
+| <a id="player-colours"></a>One colour per player (`player_colours`; not drawn in the game yet) | Both | In development | — | [record](docs/VERIFICATION.md#one-colour-per-player-in-group-play) |
+| <a id="quick-chat"></a>Quick chat wheel, hold X (`quick_chat`) | Both | In development | — | [record](docs/VERIFICATION.md#quick-chat-in-group-play) |
+| <a id="voice"></a>Proximity voice chat (rule `voice`) | Both | In development | — | [record](docs/VERIFICATION.md#proximity-voice-chat) |
+| <a id="free-build"></a>Free build (rule `free_build`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#free-build) |
+| <a id="collections"></a>Collections: structures shared as a `DSK1-` string | Both | Experimental | 2026-11-18 | [record](docs/VERIFICATION.md#collections-structures-shared-as-a-text-string) |
+| <a id="contracts"></a>Strand contracts (rule `contracts`) | Both | In development | — | [record](docs/VERIFICATION.md#strand-contracts-on-the-server) |
+| <a id="collections-without-server"></a>Collections without a server | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
+| <a id="collections-loadouts"></a>Collections of cargo and equipment loadouts | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
+| <a id="received-respect-own"></a>Received structures that respect the player's own structures | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
+| <a id="web-dashboard"></a>Live web map and dashboard | Foundation | In development | — | [record](docs/VERIFICATION.md#live-web-map-and-dashboard) |
+| <a id="swarm"></a>Many players using the group features at once (`make -C world swarm-test`) | Foundation | In development | — | [record](docs/VERIFICATION.md#many-players-using-the-group-features-at-once) |
+| <a id="server-directory"></a>Server directory: a static site and a small API; servers register with heartbeats signed by their owner key | Foundation | In development | — | [reference](docs/reference/features/server-directory.md) |
+| <a id="public-servers-list"></a>A Public servers list in the launcher, with its own ping to each server | Foundation | In development | — | [reference](docs/reference/features/public-servers-list.md) |
+| <a id="port-mapping"></a>Router port mapping (UPnP, NAT-PMP, PCP) for players who host | Foundation | In development | — | [reference](docs/reference/features/port-mapping.md) |
+| <a id="steam-friends-discovery"></a>Steam friends' servers discovery | Foundation | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
+| <a id="vps-rename"></a>Taking over a rented server installed as `coop-world` | Foundation | In development | — | [reference](deploy/vps/README.md) |
+| <a id="openstrand-link"></a>OpenStrand link: linked servers with import and export filters | <a id="foundation-link"></a>Foundation | Experimental | Partly, 2026-11-17 | [record](docs/VERIFICATION.md#linked-servers) |
+| <a id="link-presence"></a>Seeing players of a linked server | Foundation | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#linked-servers) |
+| <a id="link-events"></a>World events across linked servers (`--link-events-export`, `--link-events-import`) | Foundation | In development | — | [record](docs/VERIFICATION.md#linked-servers) |
+| <a id="official-servers"></a>Official servers in three regions (Asia-Pacific, Americas, Europe), linked: structures travel worldwide, presence stays regional | Foundation | Planned | — | [roadmap](docs/ROADMAP.md#the-openstrand-link) |
+| <a id="region-scaling"></a>Several servers per region when one fills: the directory sends new players to the least full one; linked presence between a region's servers | Foundation | In development | — | [reference](docs/reference/features/region-scaling.md) |
+| <a id="encryption"></a>Encryption of server traffic | <a id="foundation-security"></a>Foundation | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
+| <a id="lookup-steam-ids"></a>No Steam ids handed to other players through `lookup` on servers without player keys | Foundation | Planned | — | [reference](docs/hosting/rented-server.md#unfixed-gaps) |
+| <a id="rate-limits"></a>Rate limits per player key, and a cap on new accounts per address and time window | Foundation | In development | — | [reference](docs/reference/features/rate-limits.md) |
+| <a id="moderation"></a>Moderation: nickname filter, report button in the launcher and the game, bans shared across the project's servers, an owner's view of reports | Foundation | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
+| <a id="attack-resistant-hosting"></a>Hosting that withstands attacks on a public UDP port; server addresses served by the directory, not printed on a website | Foundation | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
+| <a id="code-signing"></a>Code signing for Setup and the binaries | Foundation | Planned | — | [reference](docs/reference/release.md#release-build) |
+| <a id="rename-move"></a>Moving an install made under the earlier name (Death Stranding Co-op) to OpenStrand | Foundation | In development | — | [reference](docs/reference/installer.md) |
+| <a id="copy-saves"></a>Copying ordinary saves into co-op | Foundation | In development | — | [record](docs/VERIFICATION.md#the-ordinary-saves-copied-into-co-op) |
+| <a id="test-mode"></a>Test mode: unlimited materials (U), stamina and blood; F3 switches (`test_mode`) | Foundation | Experimental | 2026-11-19 | [record](docs/VERIFICATION.md#test-mode-for-alpha-testers) |
+| <a id="debug-menu"></a>Debug menu, F7 (`debug_menu`) | Foundation | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#debug-menu) |
+| <a id="debug-vehicles"></a>Spawning and driving a truck or trike from the debug menu (`vehicles.truck`, `vehicles.bike`) | Foundation | Experimental | 2026-11-23 | [record](docs/verification/tools.md#debug-menu) |
+| <a id="auto-updates"></a>Automatic updates: the launcher checks the release page | Foundation | In development | — | [reference](docs/reference/features/auto-updates.md) |
+| <a id="launcher-controller"></a>Controller navigation in the launcher; Steam Deck | Foundation | In development | — | [reference](docs/reference/features/launcher-controller.md) |
+| <a id="avrt-chain-load"></a>Chain-loading another mod's `avrt.dll` instead of refusing to install beside it | Foundation | Planned | — | [reference](docs/players/install.md#conflicts) |
+| <a id="test-fast-timers"></a>Fast timers for automated checks (`test_fast_timers`; `--test-fast-timers`; refused in release builds) | Foundation | In development | — | [reference](docs/reference/fast-timers.md) |
+| <a id="hot-reload-read-only"></a>Hot reload of the mod for read-only test sessions (test only) | Foundation | In development | — | [reference](docs/contributing/testing.md#hot-reload-test-only) |
+| <a id="arenaplan"></a>Read-only titan/whale mission scene inventory (`arenaplan`) | Foundation | In development | — | [record](docs/VERIFICATION.md#arena-plan-inventory) |
+| <a id="arena-load"></a>Boss arena loaded where the player is: `arenascene` probe, `arenaload` by streaming Location, `arenaloaded`, `arenaunload` (lab) | Foundation | Experimental | 2026-11-24 | [record](docs/VERIFICATION.md#arena-scene-load) |
+| <a id="held-titan-arena"></a>Titan recreated outside its replay with its arena held, also after a save load; fight functionality unknown | Foundation | Experimental | Partly, 2026-11-23 | [record](docs/verification/offsets.md#held-titan-arena) |
+| <a id="cliffs-soldiers"></a>Cliff's soldiers: replay spawn/release; keep, save load and restore up to unit and body stream | Foundation | Experimental | Partly, 2026-11-23 | [record](docs/verification/offsets.md#cliffs-soldiers) |
 
-<a id="story-together"></a>
-### Playing together
+## Legacy (kept, not developed)
 
-| Feature | Variant | Status | Verified live | Record |
+The two-player direct lobby and what only it uses. Kept working; no new work.
+
+| Feature | Part | Status | Verified live | Record |
 |---|---|---|---|---|
-| <a id="partner-likes"></a>Likes for the partner, L (`partner_likes`) | shared | Experimental | 2026-11-09 | [record](docs/VERIFICATION.md#likes-for-the-partner) |
-| <a id="partner-marker"></a>The partner on the map, and pings (`partner_marker`) | shared | Supported | 2026-11-08 | [record](docs/VERIFICATION.md#the-partner-on-the-map-and-pings) |
+| <a id="two-player-lobby"></a>Two-player lobby, invite and Steam launch, also across two PCs | <a id="story-session"></a>Story (shared) | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
+| <a id="notices"></a>Session notices in the game's info log (`notices`) | Story (shared) | Supported | 2026-11-10 | [record](docs/VERIFICATION.md#session-notices-in-the-games-info-log) |
+| <a id="slow-link"></a>A slow or lossy link | Story (shared) | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#a-slow-or-lossy-link) |
+| <a id="title-screen-reload"></a>Return to the title screen and load again while connected | Story (shared) | Supported | 2026-11-10 | [record](docs/VERIFICATION.md#return-to-the-title-screen-and-load-again-while) |
+| <a id="host-save-handoff"></a>The guest starts from the host's save (launcher) | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-guest-starts-from-the-hosts-save) |
+| <a id="partner-own-body"></a>The partner's own body, shown without commands | <a id="story-meeting"></a>Story (shared) | Supported | 2026-11-08 | [record](docs/VERIFICATION.md#the-partners-own-body) |
+| <a id="partner-gear"></a>The partner's gear (`partner_gear`) | Story (shared) | Supported | 2026-11-08 | [record](docs/VERIFICATION.md#the-partners-gear) |
+| <a id="carry-visual"></a>The partner's carried cargo on back, hips and arms (`carry_visual`) | Story (shared) | Supported | 2026-11-13 | [record](docs/VERIFICATION.md#the-partners-cargo-sits-where-the-game-packed) |
+| <a id="partner-tag"></a>The partner's name (`partner_tag`) | Story (shared) | Supported | 2026-11-09 | [record](docs/VERIFICATION.md#the-partners-name) |
+| <a id="partner-vehicle"></a>The partner's vehicle, wheels and steering (`partner_vehicle`) | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partners-vehicle-turns-its-wheels) |
+| <a id="partner-ride-along"></a>Riding along on the partner's bike or truck, J | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#riding-along-on-the-partners-bike) |
+| <a id="partner-truck-keep-out"></a>The partner's truck keeps this porter out | Story (shared) | Supported | 2026-11-13 | [record](docs/VERIFICATION.md#the-partners-truck-keeps-this-porter-out) |
+| <a id="partner-cart"></a>The partner's floating carriers (`partner_cart`) | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partners-floating-carriers) |
+| <a id="partner-down-caught"></a>The partner down, caught or calling out | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partner-is-down-or-caught-by-bts) |
+| <a id="partner-shout-scan-vitals"></a>Shout, scan and vitals (`partner_shout`, `partner_scan`, `partner_vitals`) | Story (shared) | Experimental | Partly, 2026-11-15 | [record](docs/VERIFICATION.md#shout-scan-and-vitals-for-the-partner) |
+| <a id="partner-likes"></a>Likes for the partner, L (`partner_likes`) | <a id="story-together"></a>Story (shared) | Experimental | 2026-11-09 | [record](docs/VERIFICATION.md#likes-for-the-partner) |
+| <a id="partner-marker"></a>The partner on the map, and pings (`partner_marker`) | Story (shared) | Supported | 2026-11-08 | [record](docs/VERIFICATION.md#the-partner-on-the-map-and-pings) |
+| <a id="shared-structures"></a>Shared structures: built, dismantled, upgraded, saved ones on joining (`share_saved_structures`) | <a id="story-world"></a>Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#structure-upgrades-are-shared-in-both-directions) |
+| <a id="share-roads"></a>Roads: paver deliveries and built roads (`share_roads`) | Story (shared) | Supported | 2026-11-13 | [record](docs/VERIFICATION.md#roads-paver-deliveries-and-built-roads-are) |
+| <a id="share-environment"></a>Shared rain and timefall; BT areas follow it (`share_environment`) | <a id="story-enemies"></a>Story (shared) | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#shared-rain-and-timefall) |
+| <a id="share-enemies-mules"></a>MULEs down and camps alarmed (`share_enemies`) | Story (shared) | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#a-mule-one-player-puts-down-is-down-for-the) |
+| <a id="share-enemies-bts"></a>BT kills, the catcher fight and cleared areas (`share_enemies`) | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#bts-kills-the-boss-fight-and-the-cleared-area) |
+| <a id="share-enemies-voidouts"></a>Voidout craters (`share_enemies`) | Story (shared) | Supported | 2026-11-13 | [record](docs/VERIFICATION.md#voidout-craters-are-shared) |
+| <a id="share-orders"></a>Standard orders shared (`share_orders`) | Story (shared) | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#a-standard-order-one-player-takes-on-is-the) |
+| <a id="share-order-units"></a>Split deliveries (`share_order_units`) | Story (shared) | Experimental | 2026-11-12 | [record](docs/VERIFICATION.md#a-split-delivery) |
 
-<a id="story-world"></a>
-### The shared world
+## Removed in 0.3.5
 
-| Feature | Variant | Status | Verified live | Record |
-|---|---|---|---|---|
-| <a id="shared-cargo"></a>Shared cargo, put down and picked up | shared | Supported | 2026-11-07 | [record](docs/VERIFICATION.md#shared-structures) |
-| <a id="shared-structures"></a>Shared structures: built, dismantled, upgraded, saved ones on joining (`share_saved_structures`) | shared | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#structure-upgrades-are-shared-in-both-directions) |
-| <a id="share-roads"></a>Roads: paver deliveries and built roads (`share_roads`) | shared | Supported | 2026-11-13 | [record](docs/VERIFICATION.md#roads-paver-deliveries-and-built-roads-are) |
-
-<a id="story-enemies"></a>
-### Enemies, weather and fights
-
-| Feature | Variant | Status | Verified live | Record |
-|---|---|---|---|---|
-| <a id="share-environment"></a>Shared rain and timefall; BT areas follow it (`share_environment`) | shared | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#shared-rain-and-timefall) |
-| <a id="share-enemies-mules"></a>MULEs down and camps alarmed (`share_enemies`) | shared | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#a-mule-one-player-puts-down-is-down-for-the) |
-| <a id="share-enemies-bts"></a>BT kills, the catcher fight and cleared areas (`share_enemies`) | shared | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#bts-kills-the-boss-fight-and-the-cleared-area) |
-| <a id="share-enemies-voidouts"></a>Voidout craters (`share_enemies`) | shared | Supported | 2026-11-13 | [record](docs/VERIFICATION.md#voidout-craters-are-shared) |
-| <a id="share-enemy-positions"></a>MULEs where the host has them (`share_enemy_positions`; parked) | shared | Experimental | 2026-11-16 | [record](docs/VERIFICATION.md#mules-where-the-host-has-them) |
-
-<a id="story-bosses"></a>
-### Bosses
-
-| Feature | Variant | Status | Verified live | Record |
-|---|---|---|---|---|
-| <a id="group-bosses"></a>Story bosses together: the six Boss Battle bosses, BT and human (`group_bosses`, `group_boss_higgs`, `group_boss_cliff`) | side-by-side | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#story-bosses-in-group-play) |
-
-<a id="story-orders"></a>
-### Orders and deliveries
-
-| Feature | Variant | Status | Verified live | Record |
-|---|---|---|---|---|
-| <a id="share-orders"></a>Standard orders shared (`share_orders`) | shared | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#a-standard-order-one-player-takes-on-is-the) |
-| <a id="share-order-units"></a>Split deliveries (`share_order_units`) | shared | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#a-split-delivery) |
-| <a id="share-order-load"></a>One shared load per order (`share_order_load`) | shared | Experimental | 2026-11-15 | [record](docs/VERIFICATION.md#one-shared-load-per-order) |
-| <a id="share-rewards"></a>Connection levels rise together (`share_rewards`) | shared | Experimental | 2026-11-16 | [record](docs/VERIFICATION.md#connection-levels-rise-together) |
-| <a id="shared-story-cases"></a>Story cases split between players (`share_story_cases`, `story_finish`) | shared | Experimental | 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
-| <a id="story-early-finish"></a>Finishing a story order early (`story_early_finish`) | shared | Experimental | 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
-| <a id="story-host-continuation"></a>Continue from the story host's finished save (`story_finish`) | shared | In development | Partly, 2026-12-01 | [reference](docs/reference/features/group-orders.md#finishing-through-the-story-host) |
-
-## Post-story mode
-
-A free open-world mode apart from the story: jobs and story jobs started at will, made in Strandbox and played alone, as a convoy, as a race or in hostile mode, with enemies and bosses spawned at will.
-
-<a id="post-story-bosses"></a>
-### Bosses
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="group-replays"></a>Boss Battle replays together (`group_replays`) | In development | — | [record](docs/VERIFICATION.md#story-bosses-together) |
-| <a id="group-boss-replays"></a>A story BT boss on demand (`group_boss_replays`) | In development | — | [record](docs/VERIFICATION.md#story-bt-boss-on-demand) |
-
-<a id="post-story-races"></a>
-### Route challenges and races
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="route"></a>Route challenges: record a line, run it in a corridor, K (`route`) | Experimental | 2026-11-18 | [record](docs/VERIFICATION.md#route-challenges) |
-| <a id="route-together"></a>Races: challenges started together and the game's leaderboards (`route_together`) | In development | — | [record](docs/VERIFICATION.md#racing-together-the-games-leaderboards-and) |
-| <a id="player-stats"></a>Player statistics and server leaderboards (`player_stats`) | In development | — | [record](docs/VERIFICATION.md#player-statistics-and-leaderboards) |
-| <a id="route-test-mode-marks"></a>Route challenge results from a game in test mode, marked and kept apart on boards | In development | — | [reference](docs/reference/features/route-challenges.md#test-mode-results) |
-
-<a id="orders-races-and-jobs"></a>
-<a id="post-story-jobs"></a>
-### Jobs
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="community-jobs"></a>Jobs: community jobs run alone, as a convoy or as a race; the server's job store, referee and boards (`jobs`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
-| <a id="story-jobs"></a>Story jobs: six Boss Battle replays and standard orders from the built-in catalogue (`jobs`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
-| <a id="job-board"></a>The job board page in the game: community and story jobs, load, start, board, like (`jobs`, `job_board_key`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
-| <a id="launcher-jobs-tab"></a>Launcher Jobs tab: browse, copy/import, like/unlike and queue for next launch | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#launcher-jobs-tab) |
-| <a id="story-jobs-more"></a>Story missions, premium orders, races and drills as jobs | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
-| <a id="convoy-traps"></a>Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors; co-op traps (`games`, shared life, cleared, position sync) | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#jobs) |
-| <a id="sync-authority"></a>Enemies with several Sams (`sync=authority`, default for `games=all` walking kinds): each trap member is run by the game whose Sam it engages, the other games show an asleep copy that follows its poses; hand-over when another Sam is nearer | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#jobs) |
-| <a id="job-restrictions-more"></a>More job rules: vehicle kind, cargo damage, weight, equipment, structure use, time of day | Planned | — | [reference](docs/reference/features/jobs.md#phase-2-spawners-and-the-catalogue) |
-| <a id="job-cargo"></a>A job's own cargo, tracked and handed in at a terminal or a finish | Planned | — | [reference](docs/reference/features/jobs.md#phase-2-spawners-and-the-catalogue) |
-| <a id="jobs-link"></a>Jobs and job runs over an OpenStrand link | Planned | — | [reference](docs/reference/features/jobs.md#sharing-and-browsing) |
-| <a id="native-orders"></a>Native custom orders: an order at a terminal with its cargo, handed in at another | Planned | — | [reference](docs/reference/features/route-challenges.md#planned-extensions) |
-
-<a id="post-story-strandbox"></a>
-### Strandbox
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="strandbox-editor"></a>Strandbox: the in-game job editor, with dry runs (`strandbox`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#strandbox) |
-| <a id="strandbox-key"></a>Strandbox's own key, **F6**, without the debug menu (`strandbox_key`; the launcher's publishing setting) | In development | — | [record](docs/VERIFICATION.md#strandbox) |
-| <a id="job-web-editor"></a>A web editor for jobs on the dashboard's map: polygons and checkpoints | In development | — | [reference](docs/reference/features/jobs.md#the-web-job-editor) |
-
-<a id="post-story-spawning"></a>
-### Spawning and traps
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="traps"></a>Traps: catcher boss traps and MULE traps spawned in the open world by a job | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
-| <a id="catcher-anywhere"></a>Catcher fights anywhere, away from a BT area (lab commands `catcherkeep`, `catcherfar`; octopus and quad) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
-| <a id="higgs-creation"></a>Higgs creation and retained resources outside a replay (lab commands only) | Experimental | 2026-11-25 | [record](docs/VERIFICATION.md#human-bosses-streamed) |
-| <a id="several-higgs"></a>Several Higgs at once: a private unit and a locator-set id of his own per Higgs, up to 64 (more than one: lab `spawn` only); the same id rule for Cliff and the WW1 machines | Experimental | Partly, 2026-11-26 | [record](docs/VERIFICATION.md#human-bosses-streamed) |
-| <a id="job-arena-bosses"></a>Titan and whale traps: a job's boss trap through the arena load (`job_arena_bosses`) | Experimental | Partly, 2026-11-24 | [record](docs/VERIFICATION.md#arena-scene-load) |
-| <a id="multiboss"></a>Several bosses at once: keyed catcher fights, one fight ended by its id, a titan and a whale loaded together, a second titan from a raised unit pool, a titan and a whale trap in one job (`multiboss`, lab) | Experimental | Partly, 2026-11-25 | [record](docs/VERIFICATION.md#several-bosses) |
-| <a id="spawn-registry"></a>Spawn registry: every boss and enemy at will through one front door (`spawn`, `spawned`, `despawn`), the job action `spawn` (format 2) and Strandbox's spawn traps; octopus and quad through their arena files | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#spawn-registry) |
-| <a id="trap-options"></a>Trap options for spawn and boss traps: hold, route, follow, alert and calm, lifetime, waves, life, weapon, speed, abandon distance (`spawn` options, job format 3, Strandbox) | Experimental | 2026-11-25 | [record](docs/VERIFICATION.md#trap-options) |
-| <a id="patrol-paths"></a>Mod-owned patrol paths for spawned soldiers and MULEs (Strandbox routes and `hold`): registered, switched with `MsgDSSetPatrolPath`, torn down with the group; forced destination when refused or stalled; lab only | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#patrol-paths) |
-| <a id="tar-structures"></a>Boss traps' tar and structures: `tar.structures` spare (the default: structures near the trap stay up) or sink (the game's way); `structstate` lab read | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#tar-structures) |
-
-<a id="post-story-hostile"></a>
-### Hostile mode
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="hostile"></a>Hostile mode: races, stamina shove, battery drain and per-run scores (`hostile`; rule `hostile`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#hostile-mode) |
-| <a id="hostile-contact"></a>Hostile mode: cargo knocked off, blocking, the game's tackle | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
-| <a id="hostile-ambushes"></a>Hostile mode: ambushes | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
-| <a id="hostile-hits"></a>Hostile mode: blood and cargo damage and knock-downs between players | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
-
-## Both parts
-
-Playing together in either part: seeing and meeting other players, interacting with them, and the world everyone shares through the OpenStrand server.
-
-<a id="both-meeting"></a>
-### Meeting other players
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="others"></a>Other players near you, drawn as Sam with their name (`others`, `relay`) | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#other-players-through-the-relay) |
-| <a id="many-players"></a>Many players at once (broadcast relay; one game showed 16 others) | Supported | 2026-11-16 | [record](docs/VERIFICATION.md#many-players) |
-| <a id="partner-animation"></a>Movement and animation of shown players (`partner_animation`) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partner-moves-like-his-porter) |
-| <a id="partner-poses"></a>Down, caught and resting poses (`partner_poses`) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#a-downed-or-caught-partner-in-the-games-own) |
-| <a id="others-gear"></a>Gear and carried cargo of other players (`others_gear`, `others_carry`) | Supported (next release) | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
-| <a id="others-vehicles"></a>Other players' vehicles, and riding along with J (`others_vehicles`) | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
-| <a id="others-carts"></a>Other players' floating carriers (`others_carts`) | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#floating-carriers-in-group-play) |
-| <a id="player-map"></a>Other players on the game's map (`player_map`; rule `map`) | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#other-players-on-the-games-map) |
-| <a id="player-hud"></a>Far players as HUD markers (`player_hud`) | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud) |
-| <a id="spectate"></a>Watching another player (`spectate`) | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#watching-another-player) |
-| <a id="photo-mode"></a>Photo Mode with other players shown | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |
-| <a id="others-death-pose"></a>Death animation for other players (`others_death_pose`) | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |
-| <a id="rider-pose"></a>Seated rider, safe set-down, solid vehicles (`rider_pose`, `vehicle_push`) | In development | — | [record](docs/VERIFICATION.md#a-seated-rider-safe-set-down-and-solid-vehicles) |
-| <a id="player-colours"></a>One colour per player (`player_colours`; not drawn in the game yet) | In development | — | [record](docs/VERIFICATION.md#one-colour-per-player-in-group-play) |
-
-<a id="both-together"></a>
-### Playing together
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="chat"></a>Text chat, Y (`chat`; rule `chat`) | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#text-chat) |
-| <a id="group-pings"></a>Pings and likes, B and L (`group_pings`) | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#pings-and-likes-in-group-play) |
-| <a id="group-handover"></a>Handing cargo to another player, H (`group_handover`; rule `cargo`) | Experimental | 2026-11-21 | [record](docs/VERIFICATION.md#cargo-handed-to-another-player) |
-| <a id="group-handover-prompt"></a>The next H hand-over action in the game's HUD (`handover_prompt`; rule `cargo`) | In development | — | [record](docs/VERIFICATION.md#hand-over-action-hud) |
-| <a id="group-load"></a>Loading cargo onto another player's vehicle, H (`group_load`; rule `cargo`) | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#cargo-loaded-onto-another-players-vehicle) |
-| <a id="tow-cart"></a>Towing a floating carrier behind a vehicle, J | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#towing-a-floating-carrier-behind-a-vehicle) |
-| <a id="quick-chat"></a>Quick chat wheel, hold X (`quick_chat`) | In development | — | [record](docs/VERIFICATION.md#quick-chat-in-group-play) |
-| <a id="voice"></a>Proximity voice chat (rule `voice`) | In development | — | [record](docs/VERIFICATION.md#proximity-voice-chat) |
-| <a id="group-signals"></a>Signals: down, caught, calls, vitals (`group_signals`, `group_shout`) | In development | — | [record](docs/VERIFICATION.md#down-caught-calls-shouts-and-vitals-of-the) |
-| <a id="gestures"></a>Gestures, NumPad 1-5 (`gestures`) | In development | — | [record](docs/VERIFICATION.md#gestures) |
-| <a id="group-scan"></a>Odradek scans shared (`group_scan`) | In development | — | [record](docs/VERIFICATION.md#odradek-scans-shared-with-the-players-near-in) |
-| <a id="group-roster"></a>Player list and watching from it, hold O (`group_roster`) | In development | — | [record](docs/VERIFICATION.md#the-player-list-and-watching-a-player-in-group) |
-| <a id="group-carry"></a>Carrying a downed player, H (`group_carry`) | In development | — | [record](docs/VERIFICATION.md#carrying-another-player-in-group-play) |
-| <a id="group-rescue"></a>Giving blood to a downed player, N (`group_rescue`) | In development | — | [record](docs/VERIFICATION.md#blood-for-a-downed-or-caught-player) |
-| <a id="group-pull-free"></a>Helping a caught player struggle free (`group_pull_free`) | In development | — | [record](docs/VERIFICATION.md#bt-struggle-assistance) |
-| <a id="travel"></a>Travelling to another player (`travel`; rule `travel`) | In development | — | [record](docs/VERIFICATION.md#go-to-another-player-in-group-play) |
-
-<a id="both-world"></a>
-### The shared world
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="online-server"></a>The game signs in to the OpenStrand server (`online_server`) | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#signed-in-to-a-server-of-our-own) |
-| <a id="build-received"></a>Other players' structures built when received (`build_received`) | Supported | 2026-11-17 | [record](docs/VERIFICATION.md#other-players-structures-built-when-received) |
-| <a id="live-build"></a>Others' builds appear at once, and go when removed | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#what-others-build-at-once) |
-| <a id="server-world"></a>Only the server's world (`server_world`; rule `world`) | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#a-world-that-is-the-servers) |
-| <a id="offer-strand"></a>Offering the structures already in a save (`offer_strand`) | Supported | 2026-11-17 | [record](docs/VERIFICATION.md#offering-the-existing-strand-to-our-server) |
-| <a id="strand-notices"></a>In-game notices about your own builds (`strand_notices`) | Supported | 2026-11-17 | [record](docs/VERIFICATION.md#what-the-game-is-told-about-a-players-builds) |
-| <a id="group-roads"></a>Roads paved together (`group_roads`) | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#roads-paved-together-in-group-play) |
-| <a id="group-cargo"></a>Cargo set down for the others, through the case ledger (`case_ledger`; rule `cargo`) | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
-| <a id="structure-levels"></a>Structure levels shared (world events `level`) | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#structure-levels-in-group-play) |
-| <a id="free-build"></a>Free build (rule `free_build`) | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#free-build) |
-| <a id="collections"></a>Collections: structures shared as a `DSK1-` string | Experimental | 2026-11-18 | [record](docs/VERIFICATION.md#collections-structures-shared-as-a-text-string) |
-| <a id="build-social"></a>Builder names and likes on received structures (`build_social`) | In development | — | [record](docs/VERIFICATION.md#builder-names-and-likes-on-what-others-build-at) |
-| <a id="group-signs"></a>Signs (`group_signs`) | In development | — | [record](docs/VERIFICATION.md#signs-at-once) |
-| <a id="lost-cargo-notices"></a>Lost cargo (`lost_cargo_notices`) | In development | — | [record](docs/VERIFICATION.md#lost-cargo-through-the-server) |
-| <a id="wasted-cargo"></a>Wasted cargo | In development | — | [record](docs/VERIFICATION.md#wasted-cargo-through-the-server) |
-| <a id="lockers"></a>Shared lockers (rule `lockers`) | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#shared-lockers-through-the-server) |
-| <a id="parked-vehicles"></a>Vehicles left for the others (`parked_vehicles`) | In development | — | [record](docs/VERIFICATION.md#vehicles-left-for-the-others) |
-| <a id="group-materials"></a>Materials and repairs on shared structures (`group_materials`) | In development | — | [record](docs/VERIFICATION.md#materials-and-repairs-on-shared-structures) |
-| <a id="group-wear"></a>Timefall wear kept in step (`group_wear`) | In development | — | [record](docs/VERIFICATION.md#timefall-wear-kept-in-step-on-shared-structures) |
-| <a id="group-ziplines"></a>Zipline networks across players (`group_ziplines`) | In development | — | [record](docs/VERIFICATION.md#zipline-networks-across-players) |
-| <a id="group-footpaths"></a>Footpaths walked together (`group_footpaths`; rules `footpaths`, `footpath_days`) | In development | — | [record](docs/VERIFICATION.md#footpaths-walked-together) |
-| <a id="contracts"></a>Strand contracts (rule `contracts`) | In development | — | [record](docs/VERIFICATION.md#strand-contracts-on-the-server) |
-| <a id="group-markers"></a>Map markers shared (`group_markers`) | In development | — | [record](docs/VERIFICATION.md#map-markers-shared-in-group-play) |
-| <a id="collections-without-server"></a>Collections without a server | Planned | — | [roadmap](docs/ROADMAP.md#later) |
-| <a id="collections-loadouts"></a>Collections of cargo and equipment loadouts | Planned | — | [roadmap](docs/ROADMAP.md#later) |
-| <a id="received-respect-own"></a>Received structures that respect the player's own structures | Planned | — | [roadmap](docs/ROADMAP.md#later) |
-
-<a id="both-enemies"></a>
-### Enemies, weather and fights
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="group-enemies"></a>MULEs down and camps alarmed for everyone (`group_enemies`) | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#the-worlds-enemies-in-group-play) |
-| <a id="group-enemies-timefall"></a>Timefall shared where it falls (with `group_enemies`) | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#timefall-shared-in-group-play) |
-| <a id="group-enemy-positions"></a>MULEs in the same place (`group_enemy_positions`) | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#mules-in-the-same-place-in-group-play) |
-| <a id="group-enemy-authority"></a>The world's camp MULEs and Demens react to every Sam: each one is run by the game of the Sam it engages, the other games show an asleep copy that follows it (`group_enemy_authority`) | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority) |
-| <a id="group-enemy-authority-gazers"></a>The world's gazers notice every Sam: each one is run by the game of the Sam it notices, the other games show an asleep copy that follows it (`group_gazer_authority`) | In development (following and sleeping run live, hunts and grabs not) | — | [reference](docs/reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority) |
-| <a id="host-fights"></a>Fights with visitors: BT catcher fights joined by others (`host_fights`, `join_fights`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#fights-with-visitors) |
-| <a id="fight-handoff"></a>Several visitors and fight hand-off (`fight_handoff`) | In development | — | [record](docs/VERIFICATION.md#several-visitors-and-linked-fight-hand-off) |
-| <a id="group-voidouts"></a>Voidout craters (`group_voidouts`) | In development | — | [record](docs/VERIFICATION.md#voidout-craters-in-group-play) |
-
-<a id="both-orders"></a>
-### Orders and deliveries
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="group-orders"></a>Orders taken together (`group_orders`) | In development | — | [record](docs/VERIFICATION.md#orders-taken-together-in-group-play) |
-| <a id="group-together"></a>Deliveries made together (`group_together`) | In development | — | [record](docs/VERIFICATION.md#deliveries-made-together-in-group-play) |
-| <a id="group-board"></a>Shared delivery board (`group_board`) | In development | — | [record](docs/VERIFICATION.md#shared-delivery-board-in-group-play) |
-
-## Foundation
-
-What every part runs on: the OpenStrand server and the OpenStrand link, hosting, security, the launcher and Setup, the engineering under the mod, and the research tools of the lab build.
-
-<a id="foundation-hosting"></a>
-### Hosting and administration
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="openstrand-server"></a>OpenStrand server: strand server and relay in one program (`openstrand-server`) | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#private-strand-server) |
-| <a id="group-play"></a>Group play: one server, any number of players, `DSG-` invite | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#group-play-config-and-launcher-for-many-players) |
-| <a id="player-keys"></a>Player keys instead of accounts; signed calls | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#player-identity) |
-| <a id="rented-server"></a>Rented Linux server (`deploy/vps`) | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#a-server-for-outside-testers) |
-| <a id="server-info"></a>Server page in the game, P (`server_info`) | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#server-page-in-the-game) |
-| <a id="server-rules"></a>Server rules: presets, limits, review, withdrawal, removing a player's builds | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#server-policy) |
-| <a id="player-choices"></a>Players' own sharing choices per server | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#server-policy) |
-| <a id="web-dashboard"></a>Live web map and dashboard | In development | — | [record](docs/VERIFICATION.md#live-web-map-and-dashboard) |
-| <a id="swarm"></a>Many players using the group features at once (`make -C world swarm-test`) | In development | — | [record](docs/VERIFICATION.md#many-players-using-the-group-features-at-once) |
-| <a id="other-homes"></a>Players joining from other homes, behind ordinary routers | Experimental | Partly, 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
-| <a id="server-directory"></a>Server directory: a static site and a small API; servers register with heartbeats signed by their owner key | In development | — | [reference](docs/reference/features/server-directory.md) |
-| <a id="public-servers-list"></a>A Public servers list in the launcher, with its own ping to each server | In development | — | [reference](docs/reference/features/public-servers-list.md) |
-| <a id="port-mapping"></a>Router port mapping (UPnP, NAT-PMP, PCP) for players who host | In development | — | [reference](docs/reference/features/port-mapping.md) |
-| <a id="steam-friends-discovery"></a>Steam friends' servers discovery | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
-| <a id="vps-rename"></a>Taking over a rented server installed as `coop-world` | In development | — | [reference](deploy/vps/README.md) |
-
-<a id="foundation-link"></a>
-### The OpenStrand link
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="openstrand-link"></a>OpenStrand link: linked servers with import and export filters | Experimental | Partly, 2026-11-17 | [record](docs/VERIFICATION.md#linked-servers) |
-| <a id="link-presence"></a>Seeing players of a linked server | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#linked-servers) |
-| <a id="link-events"></a>World events across linked servers (`--link-events-export`, `--link-events-import`) | In development | — | [record](docs/VERIFICATION.md#linked-servers) |
-| <a id="official-servers"></a>Official servers in three regions (Asia-Pacific, Americas, Europe), linked: structures travel worldwide, presence stays regional | Planned | — | [roadmap](docs/ROADMAP.md#the-openstrand-link) |
-| <a id="region-scaling"></a>Several servers per region when one fills: the directory sends new players to the least full one; linked presence between a region's servers | In development | — | [reference](docs/reference/features/region-scaling.md) |
-
-<a id="foundation-security"></a>
-### Security and safety
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="encryption"></a>Encryption of server traffic | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
-| <a id="lookup-steam-ids"></a>No Steam ids handed to other players through `lookup` on servers without player keys | Planned | — | [reference](docs/hosting/rented-server.md#unfixed-gaps) |
-| <a id="rate-limits"></a>Rate limits per player key, and a cap on new accounts per address and time window | In development | — | [reference](docs/reference/features/rate-limits.md) |
-| <a id="moderation"></a>Moderation: nickname filter, report button in the launcher and the game, bans shared across the project's servers, an owner's view of reports | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
-| <a id="attack-resistant-hosting"></a>Hosting that withstands attacks on a public UDP port; server addresses served by the directory, not printed on a website | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
-| <a id="code-signing"></a>Code signing for Setup and the binaries | Planned | — | [reference](docs/reference/release.md#release-build) |
-
-<a id="foundation-tools"></a>
-### Player tools
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="setup"></a>Setup: single-file installer, update, repair, uninstall | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#setup-and-the-release-package) |
-| <a id="rename-move"></a>Moving an install made under the earlier name (Death Stranding Co-op) to OpenStrand | In development | — | [reference](docs/reference/installer.md) |
-| <a id="launcher"></a>Launcher: Play, Saves, Challenges, Settings, About | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
-| <a id="test-saves"></a>Test saves, signed for the player's account | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
-| <a id="bug-marks"></a>Bug marks (F2) and the diagnostics zip | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
-| <a id="help-page"></a>Keys page, hold F1 (`help_page`) | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#in-game-keys-page-and-test-mode-switches) |
-| <a id="graphics-settings"></a>Graphics settings kept between launches | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#graphics-settings-kept) |
-| <a id="overlays"></a>Overlays and capture tools (such as Discord's) no longer end the game | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#discords-overlay-and-clips) |
-| <a id="extra-modules"></a>A refused module no longer ends the game; `extra-modules.txt` | Supported | 2026-11-15 | [record](docs/VERIFICATION.md#a-refused-module-no-longer-ends-the-game-and-a) |
-| <a id="copy-saves"></a>Copying ordinary saves into co-op | In development | — | [record](docs/VERIFICATION.md#the-ordinary-saves-copied-into-co-op) |
-| <a id="test-mode"></a>Test mode: unlimited materials (U), stamina and blood; F3 switches (`test_mode`) | Experimental | 2026-11-19 | [record](docs/VERIFICATION.md#test-mode-for-alpha-testers) |
-| <a id="debug-menu"></a>Debug menu, F7 (`debug_menu`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#debug-menu) |
-| <a id="debug-vehicles"></a>Spawning and driving a truck or trike from the debug menu (`vehicles.truck`, `vehicles.bike`) | Experimental | 2026-11-23 | [record](docs/verification/tools.md#debug-menu) |
-| <a id="crash-recorder"></a>Crash and hang recorder | Experimental | 2026-11-08 | [record](docs/VERIFICATION.md#crash-and-hang-recorder) |
-| <a id="help-page-group-keys"></a>The F1 page explains the new group-play keys | In development | — | [record](docs/VERIFICATION.md#finding-the-group-play-features) |
-| <a id="new-group-features"></a>Launcher setting "New group-play features" | In development | — | [record](docs/VERIFICATION.md#launcher-opt-in-for-new-group-play-features) |
-| <a id="auto-updates"></a>Automatic updates: the launcher checks the release page | In development | — | [reference](docs/reference/features/auto-updates.md) |
-| <a id="launcher-controller"></a>Controller navigation in the launcher; Steam Deck | In development | — | [reference](docs/reference/features/launcher-controller.md) |
-| <a id="avrt-chain-load"></a>Chain-loading another mod's `avrt.dll` instead of refusing to install beside it | Planned | — | [reference](docs/players/install.md#conflicts) |
-
-<a id="foundation-engineering"></a>
-### Engineering foundations
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="player-proxy"></a>Player proxy `avrt.dll`: adds a file, replaces none | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#release-proxy-name-avrtdll) |
-| <a id="network-policy"></a>Network policy: no contact with the publisher's online service | Supported | Yes (undated) | [record](docs/VERIFICATION.md#modded-copies-stay-off-the-publishers-service) |
-| <a id="coop-saves"></a>Co-op saves kept apart from ordinary saves | Supported | Yes (undated) | [record](docs/VERIFICATION.md#disposable-test-copies-with-their-own-saves) |
-| <a id="pose-exchange"></a>Reading the local player's pose; exchanging poses | Supported | Yes (undated) | [record](docs/VERIFICATION.md#exchange-poses-between-two-copies) |
-| <a id="riding-read"></a>Riding read from the game | Supported | 2026-11-08 | [record](docs/VERIFICATION.md#riding-read-from-the-game) |
-| <a id="frame-cost"></a>The mod's cost per frame | Supported | 2026-11-09 | [record](docs/VERIFICATION.md#the-mods-cost-per-frame) |
-| <a id="many-players-cost"></a>What many players cost, measured | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#what-many-players-cost-measured) |
-| <a id="two-lab-copies"></a>Two lab copies at once under one Steam account | Supported | Yes (undated) | [record](docs/VERIFICATION.md#two-copies-at-once-under-one-steam-account) |
-| <a id="pad-script"></a>Scripted input without the window focus (`pad.script`) | Supported | 2026-11-10 | [record](docs/VERIFICATION.md#testing-aids) |
-| <a id="stand-ins"></a>Stand-ins and recorded animation for one-copy tests | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#recorded-animation-for-one-copy-tests) |
-| <a id="crowd"></a>Many bodies in one game (lab command `crowd N`) | Supported | 2026-11-16 | [record](docs/VERIFICATION.md#many-sams-in-one-game) |
-| <a id="fault-guards"></a>Guards for game faults seen with a partner connected | Experimental | Partly, 2026-11-13 | [record](docs/VERIFICATION.md#two-faults-of-the-game-after-taking-an-order) |
-| <a id="undressable-body"></a>A body that cannot be dressed falls back to the resident double | In development | — | [record](docs/VERIFICATION.md#a-partner-body-that-cannot-be-dressed) |
-| <a id="test-fast-timers"></a>Fast timers for automated checks (`test_fast_timers`; `--test-fast-timers`; refused in release builds) | In development | — | [reference](docs/reference/fast-timers.md) |
-| <a id="hot-reload-read-only"></a>Hot reload of the mod for read-only test sessions (test only) | In development | — | [reference](docs/contributing/testing.md#hot-reload-test-only) |
-
-<a id="foundation-lab"></a>
-### Lab and research tools
-
-| Feature | Status | Verified live | Record |
-|---|---|---|---|
-| <a id="unit-census"></a>Unit census: every actor unit with pool, entity cap, reinforcement limit, live actors and the file it came from (`unitcensus`, lab, read only) | Experimental | 2026-11-24 | [record](docs/VERIFICATION.md#unit-census) |
-| <a id="lab-godmode"></a>Porter invulnerability for lab showcases (`godmode on`), catches ended by the game's own exit (`lab_godmode`) | Experimental | 2026-11-25 | [record](docs/VERIFICATION.md#godmode) |
-| <a id="write-watch"></a>Write watch: which code writes, reads or runs at an address, from hardware debug registers on every game thread (`watch`, `watchreport`, lab) | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#write-watch) |
-| <a id="hot-reload"></a>Hot reload of feature code in a running lab game (`reload`, the feature module: lab commands, the spawn registry, the catcher bosses' Director, the boss options' policy, `unitcensus`) | Experimental | 2026-11-26 | [record](docs/VERIFICATION.md#hot-reload) |
-| <a id="roomexit"></a>Private-room exit event and landing (`roomexit`) | Experimental | 2026-11-23 | [record](docs/verification/offsets.md#private-room-exit-and-landing) |
-| <a id="arenaplan"></a>Read-only titan/whale mission scene inventory (`arenaplan`) | In development | — | [record](docs/VERIFICATION.md#arena-plan-inventory) |
-| <a id="arena-load"></a>Boss arena loaded where the player is: `arenascene` probe, `arenaload` by streaming Location, `arenaloaded`, `arenaunload` (lab) | Experimental | 2026-11-24 | [record](docs/VERIFICATION.md#arena-scene-load) |
-| <a id="held-titan-arena"></a>Titan recreated outside its replay with its arena held, also after a save load; fight functionality unknown | Experimental | Partly, 2026-11-23 | [record](docs/verification/offsets.md#held-titan-arena) |
-| <a id="cliffs-soldiers"></a>Cliff's soldiers: replay spawn/release; keep, save load and restore up to unit and body stream | Experimental | Partly, 2026-11-23 | [record](docs/verification/offsets.md#cliffs-soldiers) |
+Group play on a server is the way to play; the two-player direct lobby stays as legacy. Removed, with their configuration
+keys (an older config that still has one loads; the key is ignored): crate sharing (`group_cargo`) and the pre-ledger story
+cargo transport (`story_take_cases`, `story_last_case`, `story_delivered_cargo`), story catch-up in a session
+(`story_resync`, `story_key`, `share_story_orders`), shared order loads and rewards between two copies, MULE position sync
+in the two-player lobby, join at the host and the progress check, `body_update_link`, the relay's pairs mode. Details:
+[CHANGELOG.md](CHANGELOG.md#removed).
 
 ## Known gaps
 
-- Players in different homes, behind other routers, have not played together. Two PCs in one home have, through a
-  rented server (2026-11-18). Invite links (`openstrand://` and the earlier `deathstranding-coop://`) have not been opened on a real PC.
-- More than two real games on one server, and more than one visitor in a fight, have not run live.
+- Players in different homes, behind other routers, have not been tried. Two PCs have played together through a rented
+  server (2026-11-18) and over Tailscale (2026-12-03). Invite links (`openstrand://` and the earlier
+  `deathstranding-coop://`) have not been opened on a real PC.
+- Games on one server: three real games ran, with one run showing 16 others; more than one visitor in a fight has not run live.
 - Server traffic is not encrypted. Play on a LAN or a VPN, or on a server you trust.
 - Received structures skip the game's own spacing and area checks, so they can overlap the player's own.
-- Not shared in either story variant: cutscenes; where BTs drift and whom they notice; MULE fights; a player's own
-  controller input; likes and porter grade for a delivery.
+- Not shared in story mode: where BTs drift and whom they notice; a player's own controller input; likes and porter grade
+  for a delivery. Cutscenes are played together with a vote to skip, and the camp MULEs of the world react to every
+  player (both verified live; see the rows above).
 - Only build 13300582 is supported.
 
-The full list of open checks, as of 2026-11-23: [docs/VERIFICATION.md](docs/VERIFICATION.md#open-checks).
+The older list of open checks, from 2026-11-23 (parts of it concern the removed two-player experiments):
+[docs/VERIFICATION.md](docs/VERIFICATION.md#open-checks).

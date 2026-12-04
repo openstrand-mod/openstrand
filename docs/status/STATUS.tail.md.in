@@ -1,12 +1,24 @@
+## Removed in 0.3.5
+
+Group play on a server is the way to play; the two-player direct lobby stays as legacy. Removed, with their configuration
+keys (an older config that still has one loads; the key is ignored): crate sharing (`group_cargo`) and the pre-ledger story
+cargo transport (`story_take_cases`, `story_last_case`, `story_delivered_cargo`), story catch-up in a session
+(`story_resync`, `story_key`, `share_story_orders`), shared order loads and rewards between two copies, MULE position sync
+in the two-player lobby, join at the host and the progress check, `body_update_link`, the relay's pairs mode. Details:
+[CHANGELOG.md](CHANGELOG.md#removed).
+
 ## Known gaps
 
-- Players in different homes, behind other routers, have not played together. Two PCs in one home have, through a
-  rented server (2026-11-18). Invite links (`openstrand://` and the earlier `deathstranding-coop://`) have not been opened on a real PC.
-- More than two real games on one server, and more than one visitor in a fight, have not run live.
+- Players in different homes, behind other routers, have not been tried. Two PCs have played together through a rented
+  server (2026-11-18) and over Tailscale (2026-12-03). Invite links (`openstrand://` and the earlier
+  `deathstranding-coop://`) have not been opened on a real PC.
+- Games on one server: three real games ran, with one run showing 16 others; more than one visitor in a fight has not run live.
 - Server traffic is not encrypted. Play on a LAN or a VPN, or on a server you trust.
 - Received structures skip the game's own spacing and area checks, so they can overlap the player's own.
-- Not shared in either story variant: cutscenes; where BTs drift and whom they notice; MULE fights; a player's own
-  controller input; likes and porter grade for a delivery.
+- Not shared in story mode: where BTs drift and whom they notice; a player's own controller input; likes and porter grade
+  for a delivery. Cutscenes are played together with a vote to skip, and the camp MULEs of the world react to every
+  player (both verified live; see the rows above).
 - Only build 13300582 is supported.
 
-The full list of open checks, as of 2026-11-23: [docs/VERIFICATION.md](docs/VERIFICATION.md#open-checks).
+The older list of open checks, from 2026-11-23 (parts of it concern the removed two-player experiments):
+[docs/VERIFICATION.md](docs/VERIFICATION.md#open-checks).

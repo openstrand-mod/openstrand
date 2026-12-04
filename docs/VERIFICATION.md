@@ -492,7 +492,13 @@ Built and tested without a game; not run live (2026-11-20). Static (`mod/game_of
 <a id="cargo-set-down-for-the-others"></a>
 ### Cargo set down for the others (`case_ledger`, earlier `group_cargo`; policy `cargo`; `…/coop/cases`, earlier `…/coop/cargo`)
 
-The case ledger replaced the `group_cargo` crate sharing in v0.3.5 (2026-12-04). The live run below used the earlier `…/coop/cargo` path; the ledger's own live run (shared cases and story units across two games, 2026-12-02) is in [the case ledger design](design/case-ledger.md). The ledger is on by default in group play from v0.3.5 and has not been run live in that default form: unknown.
+The case ledger replaced the `group_cargo` crate sharing in v0.3.5 (2026-12-04). The live run below used the earlier `…/coop/cargo` path; the ledger's own live run (shared cases and story units across two games, 2026-12-02) is in [the case ledger design](design/case-ledger.md). The ledger is on by default in group play from v0.3.5.
+
+**2026-12-03, live, two PCs over Tailscale, one server, the default ledger.** Two porters went for the same crate: one
+got it, the other's copy was removed with a notice. A porter standing beside a crate reserved nothing. The take is the
+claim, and the relay's poke (signal kind 80) made the other game read the feed at once. Result: passed. Not run live:
+story cargo and the early finish through the ledger, three or more players, a porter who leaves with cases in his hands
+(`case_absent_seconds`).
 
 **Live once (2026-11-20, two games on one server, friends rules):** resins the host set down reached the server and stood in the visitor's game 4 s later; a stand-in player took the crate through the server and both games removed theirs. Not covered: two players taking one crate within the same 3 s (each keeps one), a crate's heading, and on a world that is the server's the cargo goes into the save
 

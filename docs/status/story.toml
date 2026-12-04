@@ -3,8 +3,8 @@
 #
 # The two variants (both kept open):
 #   shared        One playthrough progressed together by the players. Starting point: the legacy two-player link
-#                 (the host's save is the story; the guest starts from the host's checkpoint and catches up with
-#                 `story_resync`; standard orders, rewards, structures, MULEs and BTs shared over the link).
+#                 (the host's save is the story; standard orders, structures, MULEs and BTs shared over the link;
+#                 the later catch-up was removed in 0.3.5). Since v0.3.0 also a group server that keeps the host's save.
 #   side_by_side  Each player keeps their own save and story, and they play through it together: meeting in the
 #                 world, doing the same orders and bosses. Starting point: group play on an OpenStrand server
 #                 (relay, shared world, deliveries and orders together, story bosses together, fights with visitors).
@@ -44,7 +44,7 @@ kind = "system"
 name = "Story progress: the save's main orders and story state"
 notes = "Shared: whose save is the story. Side by side: each save keeps its own, untouched by co-op."
 record = "docs/VERIFICATION.md#the-guest-catches-up-with-the-hosts-story"
-task = "Side by side: read every main order's state from both processes before and after a group session on two different saves and confirm nothing changed; shared: run story_resync in auto mode live."
+task = "Side by side: read every main order's state from both processes before and after a group session on two different saves and confirm nothing changed."
 shared = { state = "partly", ref = "docs/VERIFICATION.md#the-guest-catches-up-with-the-hosts-story", note = "The guest loads the host's checkpoint on a key (live, 6 of 6 runs); auto mode not run live" }
 side_by_side = { state = "built", ref = "docs/reference/features/fights.md#when-a-visitors-own-story-has-the-same-boss", note = "Group play writes no story state by design (game-free tests and mutants); no live before/after comparison" }
 
@@ -77,8 +77,8 @@ kind = "system"
 name = "Chapter and episode transitions"
 notes = "An episode change often loads a new place or moves the porter; the game reads the episode as a resource index."
 record = "docs/VERIFICATION.md#story-progress-in-the-handshake"
-task = "Cross one episode boundary (end of Episode 2 from a save near Port Knot City) in group play and in story_resync auto mode; record what the others see and whether they reappear after the load."
-shared = { state = "built", ref = "docs/reference/features/two-player-link.md#story-within-a-session", note = "story_resync auto asks for a checkpoint when the host's episode changes; auto not run live" }
+task = "Cross one episode boundary (end of Episode 2 from a save near Port Knot City) in group play; record what the others see and whether they reappear after the load."
+shared = { state = "unknown", note = "The story catch-up of the two-player link was removed in 0.3.5; the shared story on a group server starts from the host's save" }
 side_by_side = { state = "unknown", note = "No episode change has been made with other players shown" }
 
 [[piece]]
@@ -110,7 +110,7 @@ kind = "system"
 name = "Equipment and unlock progression"
 notes = "Gear, vehicles and structures unlock with main orders and facility connection levels."
 record = "docs/VERIFICATION.md#connection-levels-rise-together"
-task = "Side by side: in group play, receive a structure type the receiving save has not unlocked (Episode 1 save beside an Episode 3 player) and record whether the player can use it; shared: check the level-ups share_rewards triggers unlock the same items in both games."
+task = "Side by side: in group play, receive a structure type the receiving save has not unlocked (Episode 1 save beside an Episode 3 player) and record whether the player can use it."
 shared = { state = "partly", ref = "docs/VERIFICATION.md#connection-levels-rise-together", note = "Connection points and levels rise together (live); the level stays held to each game's story cap; unlocked items not compared" }
 side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#the-structures-a-save-already-has-reach-the", note = "An Episode 1 world built an Episode 3 player's 30 structures (live, two-player link without story sharing); use not checked" }
 
@@ -322,8 +322,8 @@ id = "ep1-order-smart-drug"
 episode = 1
 kind = "order"
 name = "Order No. 1: Smart Drug Delivery"
-task = "With two copies on the Episode 1 start save, take the order in one game and record what the other game shows (shared: with share_story_orders)."
-shared = { state = "unknown", note = "Main order; share_story_orders built, not run" }
+task = "With two copies on the Episode 1 start save, take the order in one game and record what the other game shows."
+shared = { state = "unknown", note = "Main order; not run" }
 side_by_side = { state = "unknown", note = "Main order; not covered by group orders" }
 
 [[piece]]
@@ -415,7 +415,7 @@ kind = "cutscene"
 name = "The crossing from Port Knot City to the central region"
 notes = "An episode transition that moves the porter across the map (Order No. 17 in some lists)."
 task = "Cross with two players and record when each disappears and reappears for the other."
-shared = { state = "unknown", note = "Not run; story_resync auto would offer a checkpoint at the episode change" }
+shared = { state = "unknown", note = "Not run" }
 side_by_side = { state = "unknown", note = "Not run" }
 
 # ---------------------------------------------------------------------------------------------------------------

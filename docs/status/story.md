@@ -28,8 +28,8 @@ A mark links to the record of the check behind it when there is one.
 |---|---:|---:|
 | ✅ works | 5 | 3 |
 | 🟡 partly | 19 | 20 |
-| 🔵 built | 1 | 5 |
-| ❔ unknown | 34 | 33 |
+| 🔵 built | 0 | 5 |
+| ❔ unknown | 35 | 33 |
 | — n/a | 2 | 0 |
 | Pieces | 61 | 61 |
 
@@ -40,7 +40,7 @@ A mark links to the record of the check behind it when there is one.
 | <a id="sys-story-progress"></a>Story progress: the save's main orders and story state | system | [🟡](../VERIFICATION.md#the-guest-catches-up-with-the-hosts-story) | [🔵](../reference/features/fights.md#when-a-visitors-own-story-has-the-same-boss) |
 | <a id="sys-main-orders-together"></a>Main and sub orders done together | system | [🟡](../reference/features/group-orders.md#shared-story-cases) | [❔](../VERIFICATION.md#orders-taken-together-in-group-play) |
 | <a id="sys-standard-orders"></a>Standard orders taken and delivered together | system | [✅](../VERIFICATION.md#one-shared-load-per-order) | [🔵](../VERIFICATION.md#orders-taken-together-in-group-play) |
-| <a id="sys-episode-transitions"></a>Chapter and episode transitions | system | [🔵](../reference/features/two-player-link.md#story-within-a-session) | ❔ |
+| <a id="sys-episode-transitions"></a>Chapter and episode transitions | system | ❔ | ❔ |
 | <a id="sys-cutscenes"></a>Cutscenes | system | [🟡](../VERIFICATION.md#a-standard-order-one-player-takes-on-is-the) | [🔵](../reference/features/others.md) |
 | <a id="sys-private-room"></a>The private room | system | [🟡](../VERIFICATION.md#session-notices-in-the-games-info-log) | [🟡](../VERIFICATION.md#story-bosses-in-group-play) |
 | <a id="sys-equipment-unlocks"></a>Equipment and unlock progression | system | [🟡](../VERIFICATION.md#connection-levels-rise-together) | [🟡](../VERIFICATION.md#the-structures-a-save-already-has-reach-the) |
@@ -62,7 +62,7 @@ A mark links to the record of the check behind it when there is one.
 | <a id="sys-test-saves"></a>Story points testers can start from (test saves) | system | [✅](../VERIFICATION.md#alpha-for-outside-testers) | [✅](../VERIFICATION.md#alpha-for-outside-testers) |
 
 - **Story progress: the save's main orders and story state**: Shared: whose save is the story. Side by side: each save keeps its own, untouched by co-op. ([record](../VERIFICATION.md#the-guest-catches-up-with-the-hosts-story))
-- **Story progress: the save's main orders and story state**, next: Side by side: read every main order's state from both processes before and after a group session on two different saves and confirm nothing changed; shared: run story_resync in auto mode live.
+- **Story progress: the save's main orders and story state**, next: Side by side: read every main order's state from both processes before and after a group session on two different saves and confirm nothing changed.
 - **Story progress: the save's main orders and story state**, Shared story: The guest loads the host's checkpoint on a key (live, 6 of 6 runs); auto mode not run live
 - **Story progress: the save's main orders and story state**, Side by side: Group play writes no story state by design (game-free tests and mutants); no live before/after comparison
 - **Main and sub orders done together**: Main and sub orders move the story; group story case splitting keeps the final terminal hand-in local. ([record](../VERIFICATION.md#the-guest-catches-up-with-the-hosts-story))
@@ -74,8 +74,8 @@ A mark links to the record of the check behind it when there is one.
 - **Standard orders taken and delivered together**, Shared story: Taken, handed in in parts and completed in both games, one shared load (live 2026-11-12 and 2026-11-16)
 - **Standard orders taken and delivered together**, Side by side: Orders taken together, deliveries together and the shared board are built, not run live
 - **Chapter and episode transitions**: An episode change often loads a new place or moves the porter; the game reads the episode as a resource index. ([record](../VERIFICATION.md#story-progress-in-the-handshake))
-- **Chapter and episode transitions**, next: Cross one episode boundary (end of Episode 2 from a save near Port Knot City) in group play and in story_resync auto mode; record what the others see and whether they reappear after the load.
-- **Chapter and episode transitions**, Shared story: story_resync auto asks for a checkpoint when the host's episode changes; auto not run live
+- **Chapter and episode transitions**, next: Cross one episode boundary (end of Episode 2 from a save near Port Knot City) in group play; record what the others see and whether they reappear after the load.
+- **Chapter and episode transitions**, Shared story: The story catch-up of the two-player link was removed in 0.3.5; the shared story on a group server starts from the host's save
 - **Chapter and episode transitions**, Side by side: No episode change has been made with other players shown
 - **Cutscenes**: STATUS lists cutscenes together as Planned and as not shared in either mode. ([reference](../../STATUS.md#known-gaps))
 - **Cutscenes**, next: Research how the game starts a story cutscene and whether the others' bodies can wait at the place it ends; decide whether players watch together or wait.
@@ -86,7 +86,7 @@ A mark links to the record of the check behind it when there is one.
 - **The private room**, Shared story: The partner is hidden while in his room and announced (live); nothing of the room is shared
 - **The private room**, Side by side: Boss Battle replays started from each player's room were fought together (live); hiding a player in his room not recorded live
 - **Equipment and unlock progression**: Gear, vehicles and structures unlock with main orders and facility connection levels. ([record](../VERIFICATION.md#connection-levels-rise-together))
-- **Equipment and unlock progression**, next: Side by side: in group play, receive a structure type the receiving save has not unlocked (Episode 1 save beside an Episode 3 player) and record whether the player can use it; shared: check the level-ups share_rewards triggers unlock the same items in both games.
+- **Equipment and unlock progression**, next: Side by side: in group play, receive a structure type the receiving save has not unlocked (Episode 1 save beside an Episode 3 player) and record whether the player can use it.
 - **Equipment and unlock progression**, Shared story: Connection points and levels rise together (live); the level stays held to each game's story cap; unlocked items not compared
 - **Equipment and unlock progression**, Side by side: An Episode 1 world built an Episode 3 player's 30 structures (live, two-player link without story sharing); use not checked
 - **Chiral network and area connection**: Connecting a facility joins its area to the network; building and the social strand depend on it. ([record](../VERIFICATION.md#free-build))
@@ -179,8 +179,8 @@ A mark links to the record of the check behind it when there is one.
 - **Capital Knot City and the start of the eastern region**, next: Run the group-play live checks once on the Episode 1 start save (presence, structures, cargo).
 - **Capital Knot City and the start of the eastern region**, Shared story: Shared cargo and structures with a stand-in partner in early Episode 1 (live 2026-11-07)
 - **Capital Knot City and the start of the eastern region**, Side by side: Group play was run on Episode 3 saves only; test mode ran here on one game
-- **Order No. 1: Smart Drug Delivery**, next: With two copies on the Episode 1 start save, take the order in one game and record what the other game shows (shared: with share_story_orders).
-- **Order No. 1: Smart Drug Delivery**, Shared story: Main order; share_story_orders built, not run
+- **Order No. 1: Smart Drug Delivery**, next: With two copies on the Episode 1 start save, take the order in one game and record what the other game shows.
+- **Order No. 1: Smart Drug Delivery**, Shared story: Main order; not run
 - **Order No. 1: Smart Drug Delivery**, Side by side: Main order; not covered by group orders
 - **Order No. 2: Morphine Delivery: Isolation Ward**, next: Same check as order No. 1 once that passes.
 - **Order No. 2: Morphine Delivery: Isolation Ward**, Shared story: Not run
@@ -225,7 +225,7 @@ A mark links to the record of the check behind it when there is one.
 - **Orders No. 15 and 16: Equipment Trial: Hematic Grenade, Elimination: BT**, Side by side: Fights with visitors ran in an ordinary BT area, not this order
 - **The crossing from Port Knot City to the central region**: An episode transition that moves the porter across the map (Order No. 17 in some lists).
 - **The crossing from Port Knot City to the central region**, next: Cross with two players and record when each disappears and reappears for the other.
-- **The crossing from Port Knot City to the central region**, Shared story: Not run; story_resync auto would offer a checkpoint at the episode change
+- **The crossing from Port Knot City to the central region**, Shared story: Not run
 - **The crossing from Port Knot City to the central region**, Side by side: Not run
 
 ## Episode 3

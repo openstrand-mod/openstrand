@@ -17,4 +17,7 @@ How to take a task:
 **Needs** says what the next step needs: the game (one copy), two PCs (two players, each in their own game), or no
 game. Live tests run only on DEATH STRANDING DIRECTOR'S CUT, build 13300582.
 
+**New — please test** comes first: the story co-op tasks testers run, most important first. **In development — not ready
+for testing** lists contributor work only. Legacy (the two-player lobby) has no new work except a live check.
+
 Grids of the same work by piece: [Strandbox entities](status/entities.md), [story](status/story.md).
