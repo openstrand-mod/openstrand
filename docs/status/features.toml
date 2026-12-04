@@ -1495,6 +1495,20 @@ test = "Setup: two players on the same group server near an Episode 3 MULE camp,
 needs = "two-pcs"
 
 [[feature]]
+id = "group-mule-posts"
+name = "MULE posts and lockers as shared holders"
+pillar = "both"
+area = "world"
+keys = ["share_world_cargo", "case_ledger"]
+rules = ["cargo", "world_cargo"]
+status = "In development"
+record = "docs/reference/features/group-cargo.md#mule-posts-and-lockers"
+next = "live-test"
+task = "Run the two-copy post census at an Episode 3 MULE camp and confirm a case that lands in a post names the same construction id and slot in both games, and that a world item taken from a post is claimed once."
+test = "Setup: two players on the same group server near an Episode 3 MULE camp, with the default ledger and world cargo sharing. Do: stand at least 60 m from the camp and send `wcargo posts near 80 <stamp>` in both games; let a MULE steal a shared case and deliver it to a camp post, then take a world item from the post. Expect: both games list the same construction id and slot for the post; the stolen case is a shelf case held by that post in both games; the taken item is one case for the group."
+needs = "two-pcs"
+
+[[feature]]
 id = "case-absent"
 name = "A porter who leaves: his cases lie on the ground again"
 pillar = "both"

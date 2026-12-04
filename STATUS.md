@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 18 | 35 | 0 | 53 |
+| [New — please test](#new--please-test) | 0 | 18 | 36 | 0 | 54 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 28 | 19 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 22 | 3 | 0 | 0 | 25 |
-| All | 64 | 58 | 63 | 19 | 204 |
+| All | 64 | 58 | 64 | 19 | 205 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -98,6 +98,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-world-cargo"></a>Lost cargo the game generates in the open world: one item for the whole group (`share_world_cargo`; rules `cargo`, `world_cargo`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#generated-lost-cargo-share_world_cargo) |
 | <a id="group-map-cargo"></a>Map-placed cargo: first take claims it for the group (`share_world_cargo`, `case_ledger`; rules `cargo`, `world_cargo`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#map-placed-cargo-share_world_cargo) |
 | <a id="group-mule-cargo"></a>MULE cargo: shared loot rounds and stolen cases (`share_world_cargo`, `case_ledger`; rules `cargo`, `mule_restock_minutes`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#mule-cargo-share_world_cargo) |
+| <a id="group-mule-posts"></a>MULE posts and lockers as shared holders (`share_world_cargo`, `case_ledger`; rules `cargo`, `world_cargo`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#mule-posts-and-lockers) |
 | <a id="case-absent"></a>A porter who leaves: his cases lie on the ground again (rule `case_absent_seconds`) | Both | In development | — | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
 | <a id="structure-levels"></a>Structure levels shared (world events `level`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#structure-levels-in-group-play) |
 | <a id="build-social"></a>Builder names and likes on received structures (`build_social`) | Both | In development | — | [record](docs/VERIFICATION.md#builder-names-and-likes-on-what-others-build-at) |

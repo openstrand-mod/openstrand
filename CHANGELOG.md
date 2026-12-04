@@ -15,6 +15,10 @@ verification status is in [STATUS.md](STATUS.md).
   group. Other copies stay empty until the server's restock time (`mule_restock_minutes`, default 120 minutes).
   Stolen ledger cases stay with the MULE until its authority reports the drop or shelf. On with `share_world_cargo`
   and `case_ledger` in group play; untouched MULEs keep each game's own item rolls.
+- **MULE posts and lockers are shared holders (New — please test):** a world item sitting in a MULE post or camp locker
+  keeps its own case (map, generated or MULE) and is claimed like any take when a porter picks it up. A case that lands
+  in a post is a `shelf` case held by the post's construction id and slot, the same in every game, instead of a
+  per-game carrier id. On with `share_world_cargo` and `case_ledger` in group play.
 
 - **Lost cargo the game generates is one item for the group (`share_world_cargo`, New — please test):** the loose lost
   cargo lying in the open world (the prologue's, and any lost cargo the game makes itself) is now shared through the case

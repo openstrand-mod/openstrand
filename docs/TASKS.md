@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 53 | 0 | 0 | 0 | 0 | 53 |
+| [New — please test](#new--please-test) | 54 | 0 | 0 | 0 | 0 | 54 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 48 | 2 | 13 | 6 | 1 | 70 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 0 | 1 |
-| All | 114 | 2 | 13 | 6 | 2 | 137 |
+| All | 115 | 2 | 13 | 6 | 2 | 138 |
 
 ## New — please test
 
@@ -136,6 +136,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **MULE cargo: shared loot rounds and stolen cases (`share_world_cargo`, `case_ledger`; rules `cargo`, `mule_restock_minutes`)** (id `group-mule-cargo`): In development; needs two PCs. [status](../STATUS.md#group-mule-cargo) · [reference](reference/features/group-cargo.md#mule-cargo-share_world_cargo)
   - Task: Run the two-copy MULE census and loot/custody checks at an Episode 3 camp; confirm the category 16 association, streaming keep-out and shelf landing.
   - Test: Setup: two players on the same group server near an Episode 3 MULE camp, with the default ledger and world cargo sharing. Do: A knocks out a MULE and takes its cargo; B leaves the camp and returns before restock. Expect: A keeps one case and B's roll stays gone until restock. Let a MULE steal a ledger case: other games show nothing until its authority reports the ground drop or shelf. Unknown knock-out origins stay per game.
+- **MULE posts and lockers as shared holders (`share_world_cargo`, `case_ledger`; rules `cargo`, `world_cargo`)** (id `group-mule-posts`): In development; needs two PCs. [status](../STATUS.md#group-mule-posts) · [reference](reference/features/group-cargo.md#mule-posts-and-lockers)
+  - Task: Run the two-copy post census at an Episode 3 MULE camp and confirm a case that lands in a post names the same construction id and slot in both games, and that a world item taken from a post is claimed once.
+  - Test: Setup: two players on the same group server near an Episode 3 MULE camp, with the default ledger and world cargo sharing. Do: stand at least 60 m from the camp and send `wcargo posts near 80 <stamp>` in both games; let a MULE steal a shared case and deliver it to a camp post, then take a world item from the post. Expect: both games list the same construction id and slot for the post; the stolen case is a shelf case held by that post in both games; the taken item is one case for the group.
 - **A porter who leaves: his cases lie on the ground again (rule `case_absent_seconds`)** (id `case-absent`): In development; needs two PCs. [status](../STATUS.md#case-absent) · [record](VERIFICATION.md#cargo-set-down-for-the-others)
   - Task: Let a porter holding ledger cases leave the server and check that the cases lie on the ground again after the rule's time (600 s by default); built and tested without the game.
   - Test: Setup: two players on one group server with the launcher's group play and `case_absent_seconds` at 60 on the server. Do: player A picks up a crate set down by B, then closes the game. Expect: about a minute later the crate lies where it was taken, and B or another player can take it.
