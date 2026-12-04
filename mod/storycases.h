@@ -53,7 +53,7 @@ public:
     std::set<int64_t> others(uint64_t mission,uint64_t now) const;
     // For the group story state (../world/storystate.h): the announcements heard and not expired (said: when the sender said it,
     // on this clock), what this game says per order (1 under way, 2 at the destination), and the orders whose meeting latched.
-    struct Heard {uint64_t mission=0;int64_t party=0;int value=0;uint64_t said=0;bool own=false;std::string orderName;};   // orderName: the order's name the sender read, never a player's
+    struct Heard {uint64_t mission=0;int64_t party=0;int value=0;uint64_t said=0;bool own=false;std::string orderName,playerName;};   // orderName: the order's name the sender read, never a player's
     std::vector<Heard> heard(uint64_t now) const;
     const std::map<uint64_t,int>& saying() const {return readySaid_;}
     bool latched(uint64_t mission) const {return together_.count(mission)>0;}

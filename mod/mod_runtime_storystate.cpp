@@ -13,6 +13,7 @@ void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storyc
     // This player's party: the ledger's account (a player id, as the server names him) or, before it answered, the party
     // the server put on his own events.
     in.me=caseAccount.empty()?early.self:ss::partyOf(caseAccount);
+    if(in.me&&!config.nickname.empty())in.players.push_back({in.me,config.nickname,false});   // his own name, even with nothing on his back
     in.rules.cases=settings.sharing?"on":"off";in.rules.finish=settings.finish;in.rules.early=settings.earlyFinish;
     in.rules.save=settings.storySave?"on":"off";in.rules.cutscene=world::cutscene::Rules[unsigned(cutvoteRule)&3];
     in.rules.cargo=!groupOrderOffTold;in.rules.readAt=storyPolicy.readAt();in.rules.known=in.rules.readAt!=0;
@@ -38,6 +39,7 @@ void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storyc
 #ifdef MUTANT_STORYSTATE_ORDER_AS_PLAYER
         if(!h.orderName.empty())in.players.push_back({h.party,h.orderName,false});
 #endif
+        if(!h.playerName.empty())in.players.push_back({h.party,h.playerName,false});
     }
     for(auto& a:early.asks){
         ss::Ask x;x.mission=a.mission;x.party=a.own?in.me:a.party;x.nonce=a.nonce;x.units=a.units;x.at=a.started;x.name=a.name;x.own=a.own;in.asks.push_back(x);

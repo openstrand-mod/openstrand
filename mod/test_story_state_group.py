@@ -2,8 +2,8 @@
 three copies of the real mod (fake.so) on the real openstrand-server, all on one story order of three units (mod_test_cases
 "order M story N"), story_finish together. Bob stands at the order's destination, Ann and Cy far from it. Properties:
 
-  shared   each game's document (mod_status story_state) has the order with all three players (the server's parties: the
-           mod has no names for the readiness announcements), Bob ready, Ann and Cy under way, `you` on its own player only,
+  shared   each game's document (mod_status story_state) has the order with all three players (the server's parties, each
+           named: his own nickname, the others' from the server's by_name on their readiness), Bob ready, Ann and Cy under way, `you` on its own player only,
            the blocker waiting_for_players (1 of 3), and the order text the fake game reports (number 414, category main,
            name SmartDrugs); Ann's has not_at_destination and go_to_destination, Bob's wait_for_ready. The server's
            GET /coop/story-state (a player's notice token, the rule dashboard=players) shows the same order, names and
@@ -104,6 +104,8 @@ def shared(library,world):
                 oracle(o['here'] and o['shared'] and o['kind']=='main' and o['units']['total']==3 and o['ready']=={'count':1,'of':3,'latched':False},('the order',g.name,o))
                 oracle(o['number']==414 and o['category']=='main' and o['name']=='SmartDrugs',('the order text',g.name,o))
                 oracle(not [x for x in doc['players'] if x['name']=='SmartDrugs'] and not [x for x in o['participants'] if x['name']=='SmartDrugs'],('no player is named after the order (live sa2)',g.name,doc['players']))   # MUTANT_STORYSTATE_ORDER_AS_PLAYER
+                named={x['party']:x['name'] for x in doc['players']}
+                oracle(all(named.get(parties[n])==n for n in parties),('every player by name (live sa3: a friend with no cases was "a friend")',g.name,named))   # MUTANT_STORYSTATE_NO_BY_NAME
                 wait=[b for b in doc['blockers'] if b['code']=='waiting_for_players' and b['mission']==ORDER]
                 oracle(len(wait)==1 and wait[0]['detail']['ready']==1 and wait[0]['detail']['of']==3,('waiting for players',g.name,doc['blockers']))
                 oracle(doc['rules']['story_finish']=='together' and doc['health']['server_ok'],('rules and health',g.name,doc['rules'],doc['health']))
@@ -145,7 +147,8 @@ def replay(library,world):
 PROPERTIES=dict(shared=shared,replay=replay)
 MUTANTS={'fake-storystate-frozen.so':('shared',),       # the snapshot is never published again after the first look
          'fake-storystate-own-twice.so':('shared',),    # this game's own announcement read back counts it twice
-         'fake-storystate-order-as-player.so':('shared',)}   # the order name a caseready carries taken for a player's name
+         'fake-storystate-order-as-player.so':('shared',),
+         'fake-storystate-no-by-name.so':('shared',)}   # the readiness's by_name not read: friends without cases unnamed   # the order name a caseready carries taken for a player's name
 def kill(args):
     world,mutant,prop=args
     r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),prop],capture_output=True,text=True,timeout=300)

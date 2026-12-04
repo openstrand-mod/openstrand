@@ -752,7 +752,9 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         if(kind=="caseready"){
             if(e.second.number)v.set("number",e.second.number);
             if(!e.second.category.empty())v.set("category",e.second.category);
-            if(!e.second.name.empty())v.set("name",e.second.name);}
+            if(!e.second.name.empty())v.set("name",e.second.name);
+            if(auto* player=playerById(e.second.by))v.set("by_name",player->name);   // whose readiness: the server's name for him (the name above is the order's)
+        }
         if(orderKind(kind)||kind=="voidout"){
             if(kind=="finishask")if(auto* player=playerById(e.second.by))v.set("name",player->name);   // the server says whose question it is
             if(kind=="voidout"){if(auto* player=playerById(e.second.by))v.set("name",player->name);}

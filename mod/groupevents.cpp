@@ -50,6 +50,9 @@ Answer parse(const std::string& text){
                 const auto& c=e.get("category");
                 if(c.kind()!=json::Value::Null){const std::string text=c.string();if(!c.isString()||!categoryOk(text))continue;v.category=text;}
                 if(v.name.size()>128||!printable(v.name))continue;
+#ifndef MUTANT_STORYSTATE_NO_BY_NAME
+                const auto& b=e.get("by_name");if(b.isString()&&b.string().size()<=128&&printable(b.string()))v.byName=b.string();   // optional: an older server sends none
+#endif
             }
 #ifndef MUTANT_EARLY_PARSE
             if(world::storycases::finishKind(v.kind)&&!world::storycases::finishValid(v.kind,v.key,v.value,v.place,v.data))continue;
