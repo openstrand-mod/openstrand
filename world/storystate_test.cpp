@@ -79,6 +79,19 @@ static std::vector<Scenario> scenarios(){
             CHECK(option(s,"finish_now")&&option(s,"finish_now")->missing==2);
             auto& o=d.get("orders").items().at(0);CHECK(o.get("cases").items().at(1).get("holder_name").string()=="Bob"&&o.get("cases").items().at(3).get("delivered_by_name").string()=="Bob");
             CHECK(o.get("participants").items().at(0).get("you").boolean());}});
+    // The order text: this game's own reader (Local) and the same text another game reported in its announcement (Heard).
+    all.push_back({"named_order",[]{auto in=base();auto l=order(3);l.number=414;l.category=0;l.name="Smart Drug Delivery";
+            in.orders={l};in.heard={heard(Bob,1)};return withIds(in);},
+        [](const State& s,const json::Value& d){
+            CHECK(s.orders.size()==1&&s.orders[0].number==414&&s.orders[0].category=="main"&&s.orders[0].name=="Smart Drug Delivery");
+            auto& o=d.get("orders").items().at(0);
+            CHECK(o.get("number").integer()==414&&o.get("category").string()=="main"&&o.get("name").string()=="Smart Drug Delivery");}});
+    all.push_back({"named_order_reported",[]{auto in=base();in.source="server";in.local=false;in.me=0;in.rules.finish="players";in.rules.early="players";
+            auto h=heard(Ann,1);h.number=414;h.category="main";h.name="Smart Drug Delivery";in.heard={h};return withIds(in);},
+        [](const State& s,const json::Value& d){
+            CHECK(s.orders.size()==1&&s.orders[0].number==414&&s.orders[0].category=="main"&&s.orders[0].name=="Smart Drug Delivery");
+            auto& o=d.get("orders").items().at(0);
+            CHECK(o.get("number").integer()==414&&o.get("category").string()=="main"&&o.get("name").string()=="Smart Drug Delivery");}});
     // together: Ann and Cy at the destination, Bob under way.
     all.push_back({"together_waiting",[]{auto in=base();in.rules.finish="together";in.orders={order(3,2)};in.heard={heard(Bob,1),heard(Cy,2)};return withIds(in);},
         [](const State& s,const json::Value&){auto* w=blocker(s,"waiting_for_players");
@@ -210,7 +223,7 @@ static void server(){
     CHECK(world::presetPolicy("public").dashboard!="players");   // a public server shows it to nobody but its owner unless its host says so
     // Ann and Bob on order 1000 (Bob at the destination); Bob asks to finish early, Ann agrees; Ann and Cy in one cutscene, Cy voted.
     const std::string m="1000";
-    CHECK(s.say("Ann","{\"kind\":\"caseready\",\"key\":"+m+",\"value\":1,\"serial\":1}")==200);
+    CHECK(s.say("Ann","{\"kind\":\"caseready\",\"key\":"+m+",\"value\":1,\"serial\":1,\"number\":414,\"category\":\"main\",\"name\":\"Smart Drug Delivery\"}")==200);
     CHECK(s.say("Bob","{\"kind\":\"caseready\",\"key\":"+m+",\"value\":2,\"serial\":1}")==200);
     CHECK(s.say("Bob","{\"kind\":\"finishask\",\"key\":"+m+",\"value\":5,\"data\":[1,2],\"serial\":2}")==200);
     CHECK(s.say("Ann","{\"kind\":\"finishvote\",\"key\":"+m+",\"value\":5,\"data\":["+std::to_string(s.party("Bob"))+"],\"serial\":2}")==200);
@@ -223,6 +236,7 @@ static void server(){
     CHECK(d.get("source").string()=="server"&&d.get("me").integer()==s.party("Bob")&&d.get("changed").boolean());
     auto& o=d.get("orders").items().at(0);
     CHECK(o.get("mission").integer()==1000&&o.get("participants").items().size()==2);
+    CHECK(o.get("number").integer()==414&&o.get("category").string()=="main"&&o.get("name").string()=="Smart Drug Delivery");   // MUTANT_STORYSTATE_REPORTED
     CHECK(first(o.get("participants"),"name","Bob").get("status").string()=="ready"&&first(o.get("participants"),"name","Bob").get("you").boolean());
     CHECK(first(o.get("participants"),"name","Ann").get("status").string()=="under_way");
     CHECK(o.get("cases").items().at(0).get("holder_name").string()=="Ann");

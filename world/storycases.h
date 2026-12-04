@@ -9,6 +9,19 @@ namespace world::storycases {
 constexpr int64_t PartyBase=int64_t(1)<<52;
 constexpr uint64_t UnitMask=0x003f000000000000ull;
 constexpr int64_t HoldSeconds=120;   // how long a readiness announcement is fresh
+// The order resource's category detail (+0x46, mod/game_offsets.md "Orders"): 0 main, 1 sub, 2 standard delivery,
+// 3 standard collection, 8 race, 9 firing range. The order reader (mod/ordernames.h) and the story document share it.
+inline const char* categoryName(int c){
+    switch(c){
+    case 0:return "main";
+    case 1:return "sub";
+    case 2:return "standard_delivery";
+    case 3:return "standard_collection";
+    case 8:return "race";
+    case 9:return "firing_range";
+    default:return "unknown";
+    }
+}
 // Finishing a story order early (mod/earlyfinish.h): kinds finishask (one per mission and player: value a nonce, 0 takes it back;
 // data the missing unit numbers) and finishvote (value that nonce, data the asking player's party; 0 takes it back).
 constexpr int64_t AskSeconds=60,NonceMax=(int64_t(1)<<53)-1;constexpr size_t AskUnitsMax=64;

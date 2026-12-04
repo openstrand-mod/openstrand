@@ -380,10 +380,17 @@ namespace mod_runtime {
             v.orders.push_back({m,mod::orders::Progress,0,0});
             for(int u=0;u<n;++u)v.units.push_back({m,uint8_t(u),uint16_t(x->second.delivered.count(uint8_t(u))?mod::orders::Delivered:mod::orders::NotDelivered)});
             if(x->second.hasDestination){auto& d=x->second.destination;v.goals[m]={d[0],d[2],d[1]};earlyGoals[m]=true;}}
+        for(auto& [m,text]:fakeStoryTexts)v.texts[m]=text;
         if(false)
 #else
         v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
         v.units=mod::orders::readUnits(*sampler,sampler->base);
+        // The orders' displayed number, category and name (ordernames.h): read once per (mission, generation) and cached,
+        // for this game's own document and for what it announces to the server.
+        {std::vector<uint64_t> storyIds;for(auto& o:v.orders)if(mod::orders::story(o)&&o.state==mod::orders::Progress&&!o.result)storyIds.push_back(o.id);
+         if(!storyIds.empty())for(auto& n:orderNames.read(*sampler,sampler->base,storyIds)){
+             if(!n.found)continue;
+             mod::storycases::OrderText text;text.number=n.number;text.category=n.category;text.name=n.name;v.texts[n.mission]=std::move(text);}}
         if(anchor.pose.available)v.porter=mod::puppet::transform(anchor.pose).position;
         if(!gated&&!inEvent)
 #endif

@@ -507,7 +507,7 @@ private:
     void parkedGoneId(const std::string& id){parkedGone_.emplace_back(id,++stamps_);if(parkedGone_.size()>VehicleGoneMax){parkedFloor_=parkedGone_.front().second;parkedGone_.pop_front();}}
     void parkedPrune(int64_t now);
     // leader: for an order's party, who said its start (only he may say its start or its end in failure again).
-    struct Event { std::string by,leader;int64_t value=0,at=0;uint64_t stamp=0;std::vector<double> place,data;std::map<std::string,uint64_t> serials; };
+    struct Event { std::string by,leader,name,category;int64_t value=0,at=0,number=0;uint64_t stamp=0;std::vector<double> place,data;std::map<std::string,uint64_t> serials; };
     std::map<std::tuple<std::string,int64_t,int64_t>,Event> events_;   // (kind, key, party: 0 but for orders)
     struct LinkedEvents {std::string server;int64_t heard=0,lease=15;Filter objectImport,objectExport;std::map<EventKey,LinkEvent> entries;};
     std::map<std::string,LinkedEvents> linkedEvents_; // isolated by configured link, never re-exported or saved

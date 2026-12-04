@@ -4,9 +4,10 @@ three copies of the real mod (fake.so) on the real openstrand-server, all on one
 
   shared   each game's document (mod_status story_state) has the order with all three players (the server's parties: the
            mod has no names for the readiness announcements), Bob ready, Ann and Cy under way, `you` on its own player only,
-           the blocker waiting_for_players (1 of 3); Ann's has not_at_destination and
-           go_to_destination, Bob's wait_for_ready. The server's GET /coop/story-state (a player's notice token, the rule
-           dashboard=players) shows the same order and names, its `me` the caller's; since=VERSION answers changed:false
+           the blocker waiting_for_players (1 of 3), and the order text the fake game reports (number 414, category main,
+           name SmartDrugs); Ann's has not_at_destination and go_to_destination, Bob's wait_for_ready. The server's
+           GET /coop/story-state (a player's notice token, the rule dashboard=players) shows the same order, names and
+           order text (what the mod reported in caseready), its `me` the caller's; since=VERSION answers changed:false
            without the document; a wrong token is refused (403)
   replay   puppet.storyview "replay FILE" shows a JSON Lines file's frames instead of the live state, in time; "live 1" ends it;
            "print 1" logs the document as one STORYSTATE line
@@ -77,7 +78,7 @@ class World:
         else:os.environ['XDG_STATE_HOME']=self.before
     def take_order(self):
         for g in self.games:
-            for command in ('order %d open'%ORDER,'order %d story 3'%ORDER,'order %d dest %g %g %g'%((ORDER,)+BOB)):
+            for command in ('order %d open'%ORDER,'order %d story 3 no 414 cat main name SmartDrugs'%ORDER,'order %d dest %g %g %g'%((ORDER,)+BOB)):
                 oracle(g.lib.mod_test_cases(command.encode())==1,('fake order command',g.name,command))
         bob=party(self.ids['Bob'])
         def everyone():
@@ -101,6 +102,7 @@ def shared(library,world):
                 oracle([n for n,x in p.items() if x['you']]==[g.name],('you',g.name,p))
                 oracle(p['Bob']['status']=='ready' and p['Ann']['status']=='under_way' and p['Cy']['status']=='under_way',('who is ready',g.name,p))
                 oracle(o['here'] and o['shared'] and o['kind']=='main' and o['units']['total']==3 and o['ready']=={'count':1,'of':3,'latched':False},('the order',g.name,o))
+                oracle(o['number']==414 and o['category']=='main' and o['name']=='SmartDrugs',('the order text',g.name,o))
                 wait=[b for b in doc['blockers'] if b['code']=='waiting_for_players' and b['mission']==ORDER]
                 oracle(len(wait)==1 and wait[0]['detail']['ready']==1 and wait[0]['detail']['of']==3,('waiting for players',g.name,doc['blockers']))
                 oracle(doc['rules']['story_finish']=='together' and doc['health']['server_ok'],('rules and health',g.name,doc['rules'],doc['health']))
@@ -111,6 +113,7 @@ def shared(library,world):
             status,doc=w.server.call('GET','/coop/story-state',headers={'X-Coop-Token':w.tokens['Cy']})
             oracle(status==200 and doc['source']=='server' and doc['me']==party(w.ids['Cy']) and doc['changed'],('the server document',status,doc))
             o=order(doc);oracle(o and sorted(by_name(o))==['Ann','Bob','Cy'] and by_name(o)['Bob']['status']=='ready' and by_name(o)['Cy']['you'],('the server order',doc))
+            oracle(o['number']==414 and o['category']=='main' and o['name']=='SmartDrugs',('the server keeps the reported order text',o))
             oracle(all(w.ids[n] not in json.dumps(doc) and w.tokens[n] not in json.dumps(doc) for n in w.ids),('no player ids or tokens',doc))
             again=w.server.call('GET','/coop/story-state?since='+doc['version'],headers={'X-Coop-Token':w.tokens['Ann']})[1]
             oracle(again['changed'] is False and 'orders' not in again and again['version']==doc['version'],('unchanged since',again))

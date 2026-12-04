@@ -147,7 +147,17 @@ Step Share::step(const View& v,uint64_t now){
         announcing[m]=here?2:1;
     }
     if(!readyRefused_){
-        auto announce=[&](uint64_t m,int value){groupevents::Event e{"caseready",int64_t(m),value};e.serial=++serial_;out.say.push_back(e);};
+        auto announce=[&](uint64_t m,int value){
+            groupevents::Event e{"caseready",int64_t(m),value};
+#ifndef MUTANT_STORY_FINISH_META
+            const auto text=v.texts.find(m);
+            if(text!=v.texts.end()){
+                e.number=text->second.number;
+                if(text->second.category>=0)e.category=world::storycases::categoryName(text->second.category);
+                e.name=text->second.name;
+            }
+#endif
+            e.serial=++serial_;out.say.push_back(e);};
 #ifndef MUTANT_STORY_FINISH_ANNOUNCE
         for(auto& [m,value]:announcing)if(heartbeat||!readySaid_.count(m)||readySaid_.at(m)!=value)announce(m,value);
 #endif

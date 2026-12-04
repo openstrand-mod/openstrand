@@ -7,6 +7,12 @@
 #include <cmath>
 #include <stdexcept>
 namespace mod::groupevents {
+namespace {
+bool categoryOk(const std::string& s){
+    return s=="main"||s=="sub"||s=="standard_delivery"||s=="standard_collection"||s=="race"||s=="firing_range"||s=="unknown";
+}
+bool printable(const std::string& s){for(unsigned char c:s)if(c<0x20||c==0x7f)return false;return true;}
+}
 Answer parse(const std::string& text){
     Answer a;
     try{
@@ -38,6 +44,13 @@ Answer parse(const std::string& text){
                 v.stamp=uint64_t(std::max<int64_t>(0,e.get("stamp").integer()));v.own=e.get("own").boolean();
                 if(!fine||(!v.place.empty()&&v.place.size()!=3)||v.data.size()>(v.kind=="finishask"?unsigned(world::storycases::AskUnitsMax):v.kind=="cutscene"?4u:3u)||(v.kind=="cutscene"&&v.data.size()!=4))continue;}
             if(v.kind=="caseready"&&(v.key<1||uint64_t(v.key)>0xffffffffull||v.value<0||v.value>2||!v.place.empty()||!v.data.empty()))continue;
+            if(v.kind=="caseready"){   // the order text the announcing mod reported (mod/ordernames.h); optional
+                const auto& n=e.get("number");
+                if(n.kind()!=json::Value::Null){if(!n.isInt()||n.integer()<0||n.integer()>1000000000)continue;v.number=n.integer();}
+                const auto& c=e.get("category");
+                if(c.kind()!=json::Value::Null){const std::string text=c.string();if(!c.isString()||!categoryOk(text))continue;v.category=text;}
+                if(v.name.size()>128||!printable(v.name))continue;
+            }
 #ifndef MUTANT_EARLY_PARSE
             if(world::storycases::finishKind(v.kind)&&!world::storycases::finishValid(v.kind,v.key,v.value,v.place,v.data))continue;
 #endif
@@ -50,6 +63,11 @@ int64_t levelKey(const std::string& online){uint64_t h=1469598103934665603ull;fo
 std::string body(const Event& e){json::Value v=json::Value::object();v.set("kind",e.kind);v.set("key",e.key);v.set("value",e.value);
     const bool finishing=world::storycases::finishKind(e.kind);
     if((e.kind=="caseready"||finishing)&&e.serial)v.set("serial",int64_t(e.serial));
+    if(e.kind=="caseready"){
+        if(e.number)v.set("number",e.number);
+        if(!e.category.empty())v.set("category",e.category);
+        if(!e.name.empty())v.set("name",e.name);
+    }
     if(e.kind=="supply"){json::Value a=json::Value::array();for(double x:e.data)a.push(int64_t(x));v.set("data",a);}   // the server sets the party
     if(e.party||finishing||e.kind=="voidout"||e.kind=="wear"||e.kind=="cutscene"){if(e.party&&!finishing&&e.kind!="cutscene")v.set("party",e.party);   // the server sets a cutscene entry's party
         auto numbers=[&](const char* k,const std::vector<double>& in){if(in.empty())return;json::Value a=json::Value::array();for(double x:in)a.push(std::floor(x)==x&&std::fabs(x)<9e15?json::Value(int64_t(x)):json::Value(x));v.set(k,a);};
