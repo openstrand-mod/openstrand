@@ -211,6 +211,8 @@ Mapping a record to its case:
   copies). The order itself stays in the owner's save; handing one in at a terminal of another player's game is the
   [native orders](../../STATUS.md#native-orders) research.
 - **Not kept:** equipped gear (kind 0), story cargo outside Shared story (kind 5). A ledger case moved into private-room storage remains a shelf case; private items are not introduced by storage.
+- **Cargo the game puts in the world** (placed with the map, generated lost cargo, MULE cargo): Planned, see
+  [world-cargo.md](world-cargo.md).
 
 ## Story units in the ledger
 

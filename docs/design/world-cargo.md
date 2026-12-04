@@ -1,0 +1,340 @@
+# One shared world of cargo
+
+Design for group play through the OpenStrand server: cargo the game itself puts in the world (cargo placed with the map,
+lost cargo it generates, what MULEs carry, drop and store) becomes one object for the whole group, on top of the
+[case ledger](case-ledger.md). Engineering reference, for contributors. Status: Planned (2026-12-04). Static research
+only; no part of it has run in a game. Game addresses are RVAs in `ds.exe` build 13300582.
+
+- [The problem](#the-problem)
+- [The rule](#the-rule)
+- [Labels used here](#labels-used-here)
+- [Cargo families](#cargo-families)
+- [Map-placed cargo](#map-placed-cargo)
+- [MULE cargo](#mule-cargo)
+- [Generated lost cargo](#generated-lost-cargo)
+- [Persistence: load, streaming, area change](#persistence-load-streaming-area-change)
+- [The design](#the-design)
+- [Tests](#tests)
+- [Live checks](#live-checks)
+- [Phases](#phases)
+
+## The problem
+
+Every player runs his own copy of the game, and each copy makes its own world cargo from the same map data. Two
+porters can each take the same crate lying by the road, each loot the same MULE post, and each deliver the same lost
+cargo. The case ledger shares only what a porter brought in himself (a crate he set down, a story unit): a world item a
+porter picks up is his own until he sets it down, and the other games keep their copy of it.
+
+## The rule
+
+**An untouched world item is in every game. The first porter to take it holds the one real object; every other game
+removes its copy and never makes it again until the ledger says where it is.** The ledger keeps only what was taken;
+it never lists the untouched world.
+
+That needs, per family:
+1. an id that is the same in every game for the same item, read from the record when it is taken;
+2. a way to keep a taken item out of a game that has not seen it yet (load, streaming, area change);
+3. the ledger's ordinary flows (take, put, give, deliver, lose, gone) once the item is a case.
+
+## Labels used here
+
+**Known**: read in the code (decompiled C or disassembly) or seen live, with the address. **Hypothesis**: inferred, with
+the live check that settles it ([Live checks](#live-checks), `W1`...). Record offsets are in the `DSBaggage2` record
+(0x240 bytes, array at `DSBaggage2Manager+0x20`, manager `*(image+0x7bf4968)`), see
+[research/cargo-identity-re.md](../../research/cargo-identity-re.md#the-dsbaggage2-record).
+
+## Cargo families
+
+| Family | Made by | Category `+0x104` | Same id in every game | Ledger id |
+|---|---|---|---|---|
+| Map-placed cargo (crates, materials, equipment lying in the world) | `DSBaggage2Locator` at stream-in, `0x2cb7f10` | 0 (hypothesis) | **yes** (known mechanism; equality across copies `W1`): origin GUID `+0xde` | `w…` |
+| Generated lost cargo in the world (with or without a destination; BT- and MULE-area variants) | lost-cargo generators, `0x3443810` | 0 or 7 (DynamicOffline) | **the generator** (`UniqueId`); the item only when seed history matches (`G1`) | `g…` |
+| Generated lost cargo waiting at a post or terminal | `DSLostBaggageGeneratorToPostResource`, `0x2cd2040` | (not read) | the generator | `g…` |
+| A MULE's carried cargo (dropped when knocked out) | MULE init `0x2aae2d0` -> `0x2c47290` | 4 (5 Friendly MULE) | **the MULE** (locator ObjectUUID); the item usually not (`M3`) | `m…` |
+| A downed MULE's spawned item | `0x344c8a0` | 16 (SpawnFromMule) | the MULE | `m….d…` |
+| Cargo a MULE stole from a porter | the porter's own case moved to carrier 8 | its own | its own case id | unchanged, new place `mule` |
+| MULE post / camp container contents | players, missions, MULE deliveries, post generators | various | per item | the item's family |
+| Order cargo lying in the world (the prologue's scattered cargo) | mission system `0x33a1aa0` | 1, 2 | static orders: (order, unit) | `u…` (exists) |
+| Dynamic order cargo | mission system, counter ids (`0x33a39d0`) | 1, 2, 7 | no | per game |
+| Cargo set down by a porter | the porter (`CreateBaggage` for copies) | (not read; kind byte `+0x20` 7) | ledger | `c…` (exists) |
+| Other players' lost cargo, shared lockers | the game's online missions through the server | 3 OnlineMission (hypothesis) | server | unchanged ([lost cargo](../reference/features/lost-cargo.md)) |
+| Chiral crystals dropped by BTs | `DSCrystalEntity`, by drop probability | not cargo | no | later family |
+| A BT catcher's carried item | `0x29ab360` | 0 | no (null GUID) | per game |
+
+## Map-placed cargo
+
+**Known.** The map places cargo with `DSBaggage2Locator` objects (0x80 bytes; `+0x8` ObjectUUID, `+0x20` transform,
+`+0x70` `BaggageListItemNameHash`, `+0x74`/`+0x75` cutscene flags).
+
+| Step | Where | What it does |
+|---|---|---|
+| Stream-in | world resource listener `0x366aeb0` (slot 2 of `0x3f22678`) -> `0x2c6b9a0` -> `0x2c6b720` | for every resource that loads, appends each `DSBaggage2Locator` in it to the manager's queue (`+0x46d1c0` count, `+0x46d1c8` array) and sets bit 2 of `+0x46d1d8` |
+| Queue | manager update `0x2cb7f10` | for each queued locator builds a creation record: transform, item hash (`+0x48`), location 1, and **the locator's ObjectUUID at creation `+0x84`**; calls `0x2c470e0` (call site `0x2cb812a`); clears the queue |
+| Create | `0x2c470e0` | allocates the `+0x18` handle and appends the creation to the pending list (`+0x46d1e0`) |
+| Fill | `0x2c843a0` | **if the creation's GUID is not null and any in-use record has it at `+0xde`, the creation is dropped**; otherwise the new record gets the GUID at `+0xde..+0xed` |
+| Save | writer `0x2ca7140`, reader `0x2c993f0` | `+0xde` is written and read back (16 bytes) |
+| Free | reset `0x2ca4710` | writes the null GUID; the delete path keeps no list of used-up GUIDs |
+
+So the record of a map-placed item carries its **origin GUID** at `+0xde` for its whole life, through a save and a
+load, and the game's only protection against a second copy is "a record with this GUID exists now".
+
+Consequences:
+- **Identity (hypothesis, high):** the GUID is the ObjectUUID of an object in the shipped map data, the same in every
+  copy of the build (`W1`). A ledger id `w<32 hex digits>` names the item in every game.
+- **Held items are never made twice (known):** a taken item that still exists anywhere in that game (on a back, a
+  vehicle, a shelf, the ground elsewhere) blocks its locator.
+- **Freed items come back (hypothesis, `W3`):** an item used up, delivered and freed, or deleted, is made again at its
+  map place the next time a resource holding its locator streams in, or after a load. Whether the game means this as
+  respawn of map resources is not known.
+- **A tagged copy blocks the locator (hypothesis, `W4`):** a record the mod makes and then writes the GUID into
+  `+0xde` should block the locator like the original does, because the fill compares only `+0xde` of in-use records.
+- The prologue's scattered cargo (`ep1` quicksave1, units 2 and 3 of order 1) is order cargo (`+0xb0` mission, unit
+  `+0xdc`), not map-placed: it is a story unit (`u<mission>.<unit>`) in Shared story and each porter's own in
+  side-by-side story.
+- `+0x84` on map-placed records (values `0x2003`, `0x202e`... seen on 2026-11-07) is the carrier id field, not an
+  identity.
+
+## MULE cargo
+
+**Known (static):**
+
+| What | Where |
+|---|---|
+| A MULE's cargo is made when its actor is initialised, not at the drop | `DSMuleGameActor` init `0x2aae2d0`: a new carrier of type 8 (Mule) whose id is the actor's GameActor id (`actor+0xe58`), then one item through `0x2c47290` (call `0x2aae9fd`) into slot 3 or 0x18 (`MuleBackPack`); `actor+0xea4` bit 25 "has cargo" |
+| The item is rolled | `0x344ba40` (only caller the thunk `0x345fbb0`, called from init and from the refill `0x2acc940`): the locator's `PersonalBaggageGenerator` (`+0xd8`, or by porter friendship from `+0xe0`); candidates filtered by story facts, catalogue unlock and friendship; picked with the same generator as lost cargo on a state seeded by the generator's authored `Hash` and saved (loader `0x34467c0`); fallback the locator's `DeliveringBaggage` (`+0xd0`) |
+| The record | category 4 (5 Friendly MULE; quota 147 and 96 for the whole game: a full quota gives a MULE no cargo), carrier type 8, **null GUID**, handle from the cargo manager's counter, `+0xfc` the MULE actor's name hash (saved) |
+| Despawn | release `0x2aa6990` deletes every record still on the MULE's carrier (`0x2c4e320`); the next init rolls again, with no check for an older record |
+| Restock | a message-driven counter (`actor+0x1051` to 7, a 43200.0 timer at `+0x104c`) runs `0x2accd70`: deletes the old category 4 records and rolls again |
+| Knock-out item | a downed MULE (kinds 0 and 2) may spawn a category 16 (SpawnFromMule) item beside it, `0x344c8a0`, from the generator's `UnconsciousResource` on a second seeded stream; cooldown 7200.0 per MULE; handle from the mission-system counter; null GUID |
+| Camps and posts | the camp locator (`DSMuleCPGameActorLocator`) has no cargo of its own: each member's locator has its generator. A MULE post is a construction point (`DSMulePostConstructionPoint`) whose carrier (type 9) id is a per-game array index; no generator that stocks a post was found |
+| MULE's own save state | the retained snapshot (`0x2b2ba90`) has no cargo |
+
+**Identity.** Nothing in a MULE's cargo record is the same in two games, and two games roll different items whenever
+their story facts, unlocks, friendship or draw counts differ (hypothesis `M3`, likely). The MULE is the same: its
+locator's ObjectUUID is authored, and group play already names MULEs across games by it (`groupmules`, world MULE
+authority). So the ledger names **the MULE's loot round**: `m<locator uuid>.<k>`.
+
+**Flows.**
+- A porter takes an item from a MULE (after the knock-out drop, from its back, or the knock-out item): the game
+  reports `make m<uuid>.<k>` (claim). The server moves the MULE to round `k+1` and records when it may restock
+  (the server's rule `mule_restock_minutes`; the game's own restock time is not established, `M6`).
+- Every other game deletes its own item of that MULE's round `k`, wherever it is (on the MULE, on the ground), and
+  until the restock time keeps the MULE without cargo: delete after its init (first), or return 0 from `0x2c47290`
+  for that carrier (second; the game treats it as "no cargo" and sets no flag).
+- One item for the group (later): the first game to report a round (`make` with `where` `mule`, carrier the MULE's
+  uuid) fixes its item; the other games replace their roll with it: `0x2c47290(carrier, item, slot, friendly)` with
+  the ledger's item after deleting their own, or a wrapper on `0x344ba40` that returns the ledger's item. Until then
+  each game shows its own roll on an untouched MULE, and only the taken item is shared.
+- Stolen cargo: a ledger case a MULE takes from a porter moves to carrier 8. Today the core reads that as the case
+  leaving his back. New place `mule` (holder: the MULE's uuid): the authority game of that MULE reports `put` to
+  `mule` and, at the drop or the postbox delivery, `put` to `ground` or `shelf`; the other games show nothing on
+  their asleep copy (the case is drawn by nothing until it lands).
+
+**MULE authority.** With world MULE authority one game simulates each MULE and the others keep an asleep copy that
+the game's own defeat puts down too, so every game makes a knock-out drop. The round id makes those one object: the
+first take wins in every game, whoever is the authority.
+
+## Generated lost cargo
+
+The lost cargo found lying in the open world (with or without a destination) comes from **generators**, not from the
+map's cargo locators.
+
+**Known (static):**
+
+| What | Where |
+|---|---|
+| Resources | `DSLostBaggageGeneratorBaseResource` (`+0x90` `UniqueId`, `+0x94` `RegenerationPeriod`, `+0x78`/`+0x80`/`+0x88` enable, MULE-or-BT-area and force-disable facts, `+0x9a` `MuleDoesNotTake`, `+0xa0` `RespawnDistance`); `DSGenericLostBaggageGeneratorResource` adds `+0xb0` Locator and `+0xbc` Radius; `DSLostBaggageGeneratorToPostResource` puts its cargo into a post or terminal (`0x2cd2040`) instead of the world |
+| Manager | `*(image+0x7c0e468)` (ctor `0x342fed0`); one 0x20-byte slot per generator at `+0x58` (count `+0x50`): `+0` history list, `+8` the generator's random seed, `+0xc` `UniqueId`, `+0x10` generator index, `+0x12` live node count, `+0x16` flags (bit 3 generated, bit 7 disabled), `+0x18` time |
+| History node (0x40) | `+0x20` the record's handle, `+0x28` time made, `+0x34` item hash, `+0x3c` candidate list id |
+| Saved | the slots and nodes, in their own save section (`0x3456c80` save, `0x3445b00` load); the record in the cargo section |
+| When | `0x3454400` asks a spatial index for generators near the porter and calls `0x3451fb0` per slot: the facts must allow it; a slot that has generated waits `RegenerationPeriod` (0 = never again) after its item is picked up or removed (from its making, for delivery generators), and only once its old record is gone |
+| What | item, history text, place (locator plus an offset within Radius, then a ground ray) and amount (by weather) from the slot's seed with the generator `s*0x19660d+0x3c6ef35f`; **the seed starts as the `UniqueId`** and is saved after every draw (`0x3452730`, `0x342ca20`, `0x343a830`) |
+| Creation | job `0x3443810` calls `0x2c470e0` at `0x3443d3d`; category 0 (simple pickup) or 7 DynamicOffline (with a destination); the handle is a dynamic-order id from a counter (`0x33a39d0`: `(10000000+counter) & 0xffffff` with bit 61); **no GUID** |
+| Removal | the record free path `0x2c948e0` queues the handle for the generators (`0x345ea30`); `0x3447eb0` unlinks the node and starts the regeneration time |
+
+**Identity.** The record carries nothing that is the same in two games: its handle comes from a counter and its GUID is
+null. The generator is: `UniqueId` is resource data, and the game makes at most one item per generator at a time (its
+old record must be gone first; hypothesis `G2`). The mod finds a record's generator by its handle in the slots'
+history nodes. The ledger id is `g<UniqueId>` while that item lives. Whether two games make the same item at the same
+place depends on the seed history (the number of draws since the start) and on catalogue unlocks and weather: for two
+players at a similar point of the story it is likely (hypothesis `G1`); the design does not need it, because the id is
+the generator, not the item.
+
+**Respawn as the game does it.** When a `g` case ends (delivered, used up), the server retires the id until
+`RegenerationPeriod` seconds later (the generator's own value, sent by the game that ended it; 0 = for good). While it is
+retired every game keeps that generator's item out; after it, the next item any game makes is untouched again. Two
+ways to keep it out:
+
+| Way | How | Verdict |
+|---|---|---|
+| Delete | `DeleteBaggage` of the game's item: its own free path then starts that game's regeneration time, as if it was picked up | first (no new call) |
+| Disable | set slot flag bit 7 (`0x80`; checked at the top of `0x3451fb0`, kept by the flag clears in `0x3454400` and `0x3443810`), clear it when the retirement ends | second; the flag is saved with the slot, so it must be cleared when group play ends (hypothesis `G4`) |
+
+**Other order cargo.** Order cargo the mission system makes (`0x33a1aa0` and its siblings) has the order id at `+0xb0`
+and a handle with the unit in bits 48..53: static for the story's orders (the story units), counter-based for dynamic
+orders, which stay each porter's own.
+
+**Not cargo records.** Chiral crystals dropped by BTs are `DSCrystalEntity` objects with a drop probability (the game's
+random numbers, not a seed): a later, separate family. The BT catcher's carried item (`0x29ab360`) is a cargo record of
+category 0 with no GUID: unknown identity, left per game.
+
+## Persistence: load, streaming, area change
+
+| Event | What the game does | Known / hypothesis |
+|---|---|---|
+| Save and load | every record of the 7832 is written and read back in its slot, with `+0x18`, `+0xde`, place, condition, amount | known (`0x2cce980`, `0x2c9b1d0`; H1, H9 live) |
+| Resource streams in | its map locators are queued; each is made unless an in-use record carries its GUID | known (above) |
+| Area change / load fix-up | `0x2c96d30` (from `0x2cb7f10`) walks the records: rebinds carried records to their carrier by the saved carrier name hash `+0x88` (the actor's `+0xc`), frees records whose carrier is gone or that belong to another area under some conditions, keeps story records | known for the code, meaning of each branch hypothesis |
+| Entity | records exist for the whole world; only records near the porter get a `DSBaggage2Entity` (263 of 264 entities were a sleeping pool in Episode 1) | known (2026-11-03 live) |
+
+The record array is global, so a game holds records of map cargo far from its porter, made when the resource holding
+the locator streamed in. Keeping a taken item gone therefore has three possible hooks:
+
+| Option | How | Cost | Verdict |
+|---|---|---|---|
+| Continuous reconcile | each tick, a record whose origin id the ledger gives to another holder, or has retired, and that is not this game's ledger copy, is deleted (`Action::Delete`) | no new hook; a freed copy is made again at the next stream-in and deleted again; a short window after a load before the first feed | **first**: uses only verified calls (H5) |
+| Tag the ledger's copies | a copy the mod makes for a ledger case gets the origin GUID at `+0xde` | one field write, saved with the record | **with the first**: no duplicate from the game's own locator while the copy exists (`W4`) |
+| Creation veto | wrap `0x2c470e0` (13-byte prologue, no rip-relative bytes) and drop a creation whose GUID (creation `+0x84`) is in the retired or held-elsewhere set | one inline hook on a function with about 45 callers, under the manager's lock | **second**: no record, no flicker, no window; needs the set before the first stream-in (a local cache) |
+| The game's own "collected" flag | none found: no used-GUID list in the delete path | — | not available |
+
+## The design
+
+### Ids
+
+A world case has a deterministic id, built by every game from the record alone, so the first game to report it makes
+it and every other game names the same case (the story-unit precedent, `u<mission>.<unit>`).
+
+| Family | Id | Read from | Lives |
+|---|---|---|---|
+| Map-placed | `w<32 hex>` | origin GUID `+0xde` | until it ends; then retired for good |
+| Generated lost cargo (world or post) | `g<UniqueId hex>` | the generator slot whose history node holds the record's handle | while that item lives; retired for the generator's `RegenerationPeriod` |
+| MULE carried cargo | `m<32 hex>.<k>` | MULE locator ObjectUUID (actor `+0x18` -> locator `+0x8`) of the carrier (`+0x80` = 8, `+0x84` = the MULE's actor id); `k` the MULE's loot round on the server | until taken; round `k+1` opens after the restock time |
+| MULE knock-out item (category 16) | `m<32 hex>.d<k>` | the MULE whose actor handle the game stored at the spawn | as above, own round |
+| Order cargo of a shared order | `u<mission>.<unit>` | unchanged ([case ledger](case-ledger.md#story-units-in-the-ledger)) | unchanged |
+
+A record that has none of these keeps today's rule (a porter's own until he sets it down; then a `c` case).
+
+### Which records
+
+The core takes a record as a world item when it has a world id and it is not order cargo (`+0xb0` set: a story unit
+when the order is shared, the porter's own otherwise). The category is not a filter: map-placed records are made
+with category 0 (the locator path never sets `+0x4c`; hypothesis, `W1`), the same value as a porter's private items.
+"No GUID" is the all-zero GUID (the fill compares with a 16-byte global in `.bss`, `0x4f6be68`, which no code writes).
+
+### Flows
+
+| Event | This game | Ledger |
+|---|---|---|
+| A porter picks up a world item | `make` with its id, `where` porter (the claim), in the frame it reaches his back; poke | first `make` creates the case `porter` him; a later one answers the existing case (`existing`) |
+| The claim answers another holder | delete the copy from his back, notice "Ann has it" | unchanged |
+| The claim answers `ground` elsewhere (someone set it down there) | delete his copy; the convergence loop shows the ledger's | he may `take` it there |
+| Set down, give, vehicle, shelf, deliver, lose | the case ledger's flows, unchanged | as for any case |
+| Used up, broken, delivered and freed | `gone` / `deliver` | the case ends and its id is **retired**: kept for good |
+| Another game streams the item in | reconcile deletes it (phase 1) or the creation veto drops it (phase 2) | — |
+| The ledger shows the case on the ground | `Create` at the ledger's place, then write the origin GUID to `+0xde` (tag) | — |
+| A load | `hello` names tagged and carried items by id (exact, as units) | keep / remove |
+
+### Server
+
+- `/coop/cases` `make` with an `id` of a world form is idempotent by id, as `makeUnit` is; the server checks the form
+  (prefix and length) only, because no game can prove where its item came from.
+- World cases do not count toward the 200 cases a player brings in. When the server has more than 20000 live cases a
+  world claim is still answered: the server logs a warning and tells the owner on the server page (no new refusal, the
+  no-arbitrary-guards rule); the existing caps keep their meaning for `c` cases.
+- **Retired ids**: an ended world case leaves the case list after the 10 minutes as today, and its id with its place
+  (x, z, area) goes into a retired list saved in `world.json`. The feed carries `retired` (ids changed since the
+  version, within the radius; a full read gives all in the radius). Warning on the server page above 200000 retired
+  ids; nothing is refused.
+- Admin: `openstrand-server` gets a rule `world_cargo` (on by default in group play, the server's `cargo` rule must be
+  on too) and an admin command to un-retire ids of an area (a world reset of its cargo).
+- Linked servers: world cases and retired ids stay on their server (like cases today).
+
+### Mod
+
+- `cargo::Record` gains the origin GUID (`+0xde`), category (`+0x104`), `+0xf0`/`+0xf4` and `+0x88`.
+- The core's world set: ids held by another porter, stored by another, or retired, within the feed's radius plus the
+  porter's own; a record in the set that is not this game's ledger copy is deleted (outside the 15 m veto rule: the copy
+  is usually far away when it streams in).
+- A world-item take is reported without the 0.5 m walk (the frame rule the ledger already uses).
+- Cache (phase 2): the world set is written beside the mod log per server world and read at start, so the creation veto
+  works before the first feed after a load.
+- Config: `world_cargo` (on with `case_ledger` in group play; `false` is the kill switch: world items stay per game, as
+  today).
+
+### Interplay
+
+- **Story units:** a record with an order this game shares is a unit (`u…`), never a world item; map cargo is never
+  order cargo by itself.
+- **Lost-cargo missions:** a world item a porter loses on death is `lose` as any case; the game's own lost-cargo mission
+  shows it to the others, and the server's rule against a mission whose cases lie on the ground already covers it.
+- **MULE authority:** see [MULE cargo](#mule-cargo).
+- **Lost cargo at posts and terminals** (`DSLostBaggageGeneratorToPostResource`): the same `g` ids; a MULE post's
+  contents are whatever records lie on its carrier (type 9), each with its own family's id; the carrier id itself is
+  not shared.
+- **Shared lockers and postboxes:** a world item put in a shared locker is a `shelf` case of its holder; the game's
+  locker missions stay the transport for other players' items (unchanged).
+- **Strandbox and jobs:** cargo a job makes is not a world item (no world id); a job may mark its own cases.
+
+## Tests
+
+Game-free first; each protection has a mutant that must fail.
+
+| Layer | Tests | Mutants |
+|---|---|---|
+| Server (`world/cases.h`) | world `make` by id: first makes, the rest get `existing`; form check per prefix; world cases outside the per-player count; retired list saved and loaded, in the feed by area and radius (`since` and full read); a `g` retirement that ends at its time; a `m` round that moves to `k+1` on a claim and reopens at its restock time; warnings past the soft limits, never a refusal; admin un-retire | world make not idempotent; retired id pruned after 10 minutes; retired list missing from a full read; a world case counted against the 200; a round not advanced on a claim; a `g` retirement that never ends |
+| Mod core (`mod/caseledger.h`) | world id from a record (GUID, generator node, MULE carrier); claim in the frame of the pick-up; a claim answered by another holder removes the copy; the world set deletes a streamed-in copy, never this game's own ledger copy; the tag written once to a ledger copy; `hello` by world id after a load; the kill switch | loser keeps his copy; a retired id made again is kept; the tag not written; the ledger's own copy deleted; hello names a world item by item hash only |
+| Fake world (`mod_test_cases`) | new commands: `place GUID HASH X Y Z` (a map locator), `stream` (the game's stream-in with the fill's rule: a locator is made unless an in-use record has its GUID), `gen ID HASH X Y Z` (a generator item), `mule UUID HASH` (a MULE carrying an item), `consume HASH` (used up) | `fake-world-no-tag.so` (copies not tagged: the stream makes a second one) |
+| Socket (`test_world_cargo.py`, two and three fake games on the real server) | `first` two porters at one map item: one keeps it; `stream` the other game streams the item in again and it is removed; `reload` the holder loads and keeps it; `consume` a used-up item never comes back in any game; `putdown` set down elsewhere, every game shows it there and nowhere else; `regen` a generator item retired for its period, then back; `mule` a MULE's drop taken in one game is gone from the other's asleep copy; `kill` `"world_cargo":false` leaves every game its own | the mutant builds above, and the server mutants through the socket |
+
+## Live checks
+
+Each is one hypothesis with what to read and what proves or disproves it. They need lab readers that do not exist yet:
+`rec` printing `+0xde`, `+0x104`, `+0xc4`, `+0x88`, `+0xf0`, `+0xf4`, `+0xfc`, `+0x23c`; a census command listing every
+record with a non-null GUID (or within a radius) as one line each; a generator census (manager `*(image+0x7c0e468)`,
+slots at `+0x58`, stride 0x20: `UniqueId`, seed, flags, node count, node handles); a MULE census line with its locator
+UUID, carrier id and carried records.
+
+**Session 1: two copies, `ep1` quicksave1 (outside the first cave).** All in one warm session.
+
+| Id | Hypothesis | Read and do | Proves / disproves |
+|---|---|---|---|
+| W1 | Map items carry their locator GUID, the same in both games | census of GUID records in both copies (the record array is global: far records count too); compare GUID, item hash, place | same GUID with same hash and place (within 1 cm) in both: proves; GUIDs differ or none on map items: disproves (then hash + place) |
+| W0 | The scattered cargo is order cargo, not map cargo | `rec` of units 2 and 3 | `+0xb0` the order, null GUID, category 1 or 2 |
+| W2 | A held map item is never made twice | s0 picks up a GUID item (E), goes 3 km away (`goto`) and back | one record with that GUID after the return |
+| W5 | The GUID survives a load | s0 still carrying it: save, title, Continue | carried record `+0xde` unchanged, still one record |
+| W3 | A freed map item comes back at the next stream-in | s1 `delete`s another GUID item, goes 3 km away and back; then the same with save, title, Continue | a record with that GUID at its map place: respawn (the ledger must keep it out); none: the game keeps a used list we have not found |
+| W4 | A tagged copy blocks the locator | s1 deletes item X, `create`s a crate 20 m away, `field` writes X's GUID to its `+0xde` and `+0xe6`, away and back; then deletes the crate, away and back | X not made while the crate lives; X back after it is deleted |
+| G0 | The generator slots read as described | generator census in both copies | `UniqueId`s sorted, seeds equal in both (same save), flags and nodes readable; any generated item's handle found in one node |
+| C1 | The mission-system counter is saved | read `*(image+0x7c0aff8)+0xa8` before and after the W5 load | equal: saved; reset: not |
+
+**Session 2: two copies, `ep3-28h`, a MULE camp and open ground.**
+
+| Id | Hypothesis | Read and do | Proves / disproves |
+|---|---|---|---|
+| M1 | MULE cargo exists from the MULE's init, one record per MULE | MULE census at the camp in both copies | a category 4 record on a type 8 carrier per MULE, null GUID, `+0xfc` equal to the actor's `+0xc` |
+| M7 | The MULE's names are the same in both games | MULE census: locator UUID and `+0xfc` per MULE | equal per locator: proves |
+| M3 | The two games roll different items | compare the item hashes per MULE | differ: the round design is needed; equal: one item comes free for a shared save |
+| M5 | The knock-out drop is the same record | knock a MULE out; `rec` its cargo | same `+0x18`, location 2 -> 1, carrier 8 -> 0, no new record; a category 16 record beside it when the spawn conditions hold |
+| M4 | Stream-out deletes, stream-in rolls again | go 3 km away and back | the old handle gone, a new record (maybe another item) |
+| M11 | MULE posts hold generated lost cargo | records on a type 9 carrier at the camp: category, handle bit 61, generator node | handle in a `ToPost` generator's node: `g` covers posts; a GUID: map-placed; neither: player or mission cargo |
+| G1 | A generator makes the same item at the same place in both games | walk both porters to a generator's locator; census after it makes its item | same hash and place within 1 m: proves for equal progress |
+| G2 | One live item per generator | generator census | no slot with more than one node |
+| G4 | Slot flag bit 7 stops a generator and is saved | set `+0x16 \|= 0x80` on a slot whose item is gone, wait past its period near it, then save and load | no new item; the flag still set after the load |
+
+## Phases
+
+Estimates in engineer-agent days, tests and mutants included; each phase ends with its live check.
+
+| Phase | What | Days | Needs |
+|---|---|---|---|
+| 0 | Lab readers (rec fields, GUID census, generator census, MULE census); live session 1 | 0.5 | — |
+| 1 | **Map-placed cargo** (`w`): server world make, retired list, feed, rule `world_cargo`, server-page warnings; mod: origin GUID in the record, claim on take, the world set with delete, the tag on ledger copies, `hello` by id, kill switch; fake-world locator model; socket tests | 4 | W1, W3, W4 |
+| 2 | Creation veto on `0x2c470e0` (GUID and generator keys) and the local cache: no flicker, no window after a load | 1.5 | phase 1 |
+| 3 | **Generated lost cargo** (`g`): handle -> generator map, claim, retirement for the period, delete (then slot disable) | 2 | G0-G2, G4; live session 2 |
+| 4 | **MULE cargo** (`m`): rounds, the `mule` place for stolen cases, keep-out after a take, the knock-out item; then one item for the group (`0x2c47290` with the ledger's item) | 3.5 | M1-M7; world MULE authority |
+| 5 | MULE posts and post generators, from M11's answer | 1-2 | phase 3 |
+| 6 | Chiral crystals (`DSCrystalEntity`): research and design of their own | 2 (research) | — |
+
+Ships first: phase 1. Its identity and the game's own duplicate rule are read in the code, it uses only calls that
+have run live (create, delete, field write), it covers the most visible case (the same crate taken twice), and every
+later family reuses its server and core parts.
