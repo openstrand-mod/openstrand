@@ -7,6 +7,11 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### Added
 
+- **MULE cargo (New — please test):** taking a MULE's back cargo or knock-out item spends its loot round for the whole
+  group. Other copies stay empty until the server's restock time (`mule_restock_minutes`, default 120 minutes).
+  Stolen ledger cases stay with the MULE until its authority reports the drop or shelf. On with `share_world_cargo`
+  and `case_ledger` in group play; untouched MULEs keep each game's own item rolls.
+
 - **Lost cargo the game generates is one item for the group (`share_world_cargo`, New — please test):** the loose lost
   cargo lying in the open world (the prologue's, and any lost cargo the game makes itself) is now shared through the case
   ledger. Untouched it is in every game; the first porter to pick it up has it, and every other game's copy of it goes

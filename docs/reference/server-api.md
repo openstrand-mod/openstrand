@@ -635,6 +635,14 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   make is idempotent by id: the first caller's game makes the case, every later make of that id (any caller) returns the
   existing case with `"existing":true` and changes nothing. A case made by `ref` also answers `"existing":true` when repeated.
   The server retains the reference and counter so retries cannot recreate a retired case.
+- MULE loot is made by `id: m<32 lowercase hex UUID bytes>.<round>`, `where: porter`, without `ref`. Rounds start
+  at 0. A successful first claim advances that MULE's round and saves its restock deadline; an existing id returns
+  its case with `existing:true`. An unavailable round returns `409`, code `mule-round`. `mule_restock_minutes`
+  defaults to 120 minutes (0 opens the next round immediately). MULE cases are outside the ordinary case caps.
+- Stolen cases use `put` to `where: mule`, `carrier: <MULE locator UUID>`. Their stored holder is the UUID and their
+  carrier is empty. The reporting account is saved separately as custodian. That account, or a game within 15 m
+  of the last reported place, may report movement or a landing with `put ground` or `put shelf`. Other games draw
+  no copy while the case is on a MULE.
 - `reserve` accepts ground, vehicle or cart cases within 10 m in the same area. A free case or the caller's existing
   lease receives a 10 s lease. Another player's unexpired lease refuses both reservation and take.
 - `take` moves ground, or the caller's vehicle/cart/shelf load, to `porter` caller. Ground, shelf and server-named
@@ -676,7 +684,8 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   matches the same place and carrier. A kept stored case retains its place and carrier.
   Adoption leaves the case private; it does not create a ledger entry. Hello refreshes the caller's presence.
 - `GET .../coop/cases?since=V&area=N&x=X&z=Z&r=R` returns `format:1`, `on:true`, numeric `version`, `full`,
-  `more`, `wait_ms`, `cases`, and `removed`. Radius defaults to 1500 m and is capped at 3000 m. Selection uses area
+  `more`, `wait_ms`, `cases`, `removed`, and `mules`. The complete MULE round metadata is included on every page:
+  `[{"uuid":"...","round":1,"restock_in":7200}]`; the duration is remaining server seconds, independent of radius. Radius defaults to 1500 m and is capped at 3000 m. Selection uses area
   and horizontal distance, plus every `porter`, `vehicle`, `cart` or `shelf` case held by the caller anywhere. Omit `since` or use
   `0` for a full read. Each page contains at most 256 cases, in change order; continue with its `version` while
   `more` is true. A delta also removes cases that changed outside the reader's area/radius and pruned ids.
@@ -685,7 +694,7 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
 Each case has `id` (`c` plus a base-36 counter, never reused), `hash`, `item`, `life:[a,b]`, `amount`, `owner`, `where`,
 `holder`, `carrier`, `x`, `y`, `z`, `yaw`, `area`, `mission`, `unit` (-1 unless a story unit), `flags`, `type`, `by`, `delivered` (0 unless a delivered story unit), `dropped`, `lease`, `until`, `made`, `changed`, and `stamp`.
 `holder` and `carrier` are empty when not applicable. Times are server seconds. States are `ground`, `porter`,
-`vehicle`, `cart`, `shelf`, `delivered`, `lost`, and `gone`. Storage retains both holder and carrier.
+`vehicle`, `cart`, `shelf`, `mule`, `delivered`, `lost`, and `gone`. Storage retains both holder and carrier.
 Caps are 200 live cases introduced by one account and 20000 live cases per world. Gifts do not reset the introducing
 account's cap. `gone` and `delivered` records remain for 600 s, then are pruned; delivered story units are kept (at most 20000, the oldest dropped first) so a unit is never made again.
 

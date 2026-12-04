@@ -68,7 +68,11 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
 #endif
         r.carrier=block[0x80];
         std::memcpy(&r.carrierId,block+0x84,4);
-        if(r.mission||kind(r)==SharedKind||unreadable)std::memcpy(r.life,block+0x30,8);
+#ifndef MUTANT_CARGO_MULE_FIELDS
+        std::memcpy(&r.originActor,block+0xf8,4);std::memcpy(&r.originName,block+0xfc,4);
+        r.type=block[0x104];
+#endif
+        if(r.mission||kind(r)==SharedKind||r.type==4||r.type==5||r.type==16||unreadable)std::memcpy(r.life,block+0x30,8);
         if(r.mission||unreadable){r.type=block[0x104];std::memcpy(&r.flags,block+0x204,4);std::memcpy(&r.flags2,block+0x208,4);
             if((unreadable&&item>UINT64_MAX-0x38)||!s.read(item+0x34,&r.item,4))r.item=0;}
         out.push_back(r);

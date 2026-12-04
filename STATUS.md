@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 18 | 33 | 0 | 51 |
+| [New — please test](#new--please-test) | 0 | 18 | 34 | 0 | 52 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 28 | 19 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 22 | 3 | 0 | 0 | 25 |
-| All | 64 | 58 | 61 | 19 | 202 |
+| All | 64 | 58 | 62 | 19 | 203 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -96,6 +96,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-pull-free"></a>Helping a caught player struggle free (`group_pull_free`) | Both | In development | — | [record](docs/VERIFICATION.md#bt-struggle-assistance) |
 | <a id="travel"></a>Travelling to another player (`travel`; rule `travel`) | Both | In development | — | [record](docs/VERIFICATION.md#go-to-another-player-in-group-play) |
 | <a id="group-world-cargo"></a>Lost cargo the game generates in the open world: one item for the whole group (`share_world_cargo`; rule `cargo`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#generated-lost-cargo-share_world_cargo) |
+| <a id="group-mule-cargo"></a>MULE cargo: shared loot rounds and stolen cases (`share_world_cargo`, `case_ledger`; rules `cargo`, `mule_restock_minutes`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#mule-cargo-share_world_cargo) |
 | <a id="case-absent"></a>A porter who leaves: his cases lie on the ground again (rule `case_absent_seconds`) | Both | In development | — | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
 | <a id="structure-levels"></a>Structure levels shared (world events `level`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#structure-levels-in-group-play) |
 | <a id="build-social"></a>Builder names and likes on received structures (`build_social`) | Both | In development | — | [record](docs/VERIFICATION.md#builder-names-and-likes-on-what-others-build-at) |

@@ -148,6 +148,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "storyfinish.h"
 #include "cargo.h"
 #include "worldgen.h"
+#include "mulecargo.h"
 #include "marker.h"
 #include "carry_visual.h"
 #include "gear.h"
@@ -1742,6 +1743,7 @@ struct Runtime final:ds::Transport {
     std::string caseMissionsNoted;   // the log line for the last set of orders given to the core
     void tickCaseLedger(uint64_t now);
     void worldCargoMark(std::vector<mod::cargo::Record>&,bool full);   // generated lost cargo: the generator of each record (share_world_cargo)
+    mod::mulecargo::Tracker muleCargoTracker;
     mod::worldgen::Watch worldWatch;bool worldGenNoted=false;
     // Hand-over, loss and use through the ledger (docs/design/case-ledger.md "What becomes of today's features"): H on a ledger case
     // is the ledger's `give` to the nearest player (caseHandOver, called by tickGroupHandover; other cases keep the Desk); a

@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 51 | 0 | 0 | 0 | 0 | 51 |
+| [New — please test](#new--please-test) | 52 | 0 | 0 | 0 | 0 | 52 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 48 | 2 | 13 | 6 | 1 | 70 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 0 | 1 |
-| All | 112 | 2 | 13 | 6 | 2 | 135 |
+| All | 113 | 2 | 13 | 6 | 2 | 136 |
 
 ## New — please test
 
@@ -130,6 +130,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Lost cargo the game generates in the open world: one item for the whole group (`share_world_cargo`; rule `cargo`)** (id `group-world-cargo`): In development; needs two PCs. [status](../STATUS.md#group-world-cargo) · [reference](reference/features/group-cargo.md#generated-lost-cargo-share_world_cargo)
   - Task: Run it in the real game: what the game's generator and the cargo record do when the item is picked up (`WCARGO` lines), and whether the generator makes the item again; built and tested without the game.
   - Test: Setup: two players on one group server, the launcher's group play with its defaults, both on the same save at the start of the prologue (nothing to set). Do: both walk to the loose lost cargo outside the first cave; player A picks it up. Expect: B's copy of that cargo is gone, and stays gone when B walks away and comes back; the other lost cargo nobody touched is still in both games; when A sets it down, B can pick it up. With `"share_world_cargo":false` in the game's config each player has his own.
+- **MULE cargo: shared loot rounds and stolen cases (`share_world_cargo`, `case_ledger`; rules `cargo`, `mule_restock_minutes`)** (id `group-mule-cargo`): In development; needs two PCs. [status](../STATUS.md#group-mule-cargo) · [reference](reference/features/group-cargo.md#mule-cargo-share_world_cargo)
+  - Task: Run the two-copy MULE census and loot/custody checks at an Episode 3 camp; confirm the category 16 association, streaming keep-out and shelf landing.
+  - Test: Setup: two players on the same group server near an Episode 3 MULE camp, with the default ledger and world cargo sharing. Do: A knocks out a MULE and takes its cargo; B leaves the camp and returns before restock. Expect: A keeps one case and B's roll stays gone until restock. Let a MULE steal a ledger case: other games show nothing until its authority reports the ground drop or shelf. Unknown knock-out origins stay per game.
 - **A porter who leaves: his cases lie on the ground again (rule `case_absent_seconds`)** (id `case-absent`): In development; needs two PCs. [status](../STATUS.md#case-absent) · [record](VERIFICATION.md#cargo-set-down-for-the-others)
   - Task: Let a porter holding ledger cases leave the server and check that the cases lie on the ground again after the rule's time (600 s by default); built and tested without the game.
   - Test: Setup: two players on one group server with the launcher's group play and `case_absent_seconds` at 60 on the server. Do: player A picks up a crate set down by B, then closes the game. Expect: about a minute later the crate lies where it was taken, and B or another player can take it.

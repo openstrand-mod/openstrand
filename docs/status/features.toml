@@ -1467,6 +1467,20 @@ test = "Setup: two players on one group server, the launcher's group play with i
 needs = "two-pcs"
 
 [[feature]]
+id = "group-mule-cargo"
+name = "MULE cargo: shared loot rounds and stolen cases"
+pillar = "both"
+area = "world"
+keys = ["share_world_cargo", "case_ledger"]
+rules = ["cargo", "mule_restock_minutes"]
+status = "In development"
+record = "docs/reference/features/group-cargo.md#mule-cargo-share_world_cargo"
+next = "live-test"
+task = "Run the two-copy MULE census and loot/custody checks at an Episode 3 camp; confirm the category 16 association, streaming keep-out and shelf landing."
+test = "Setup: two players on the same group server near an Episode 3 MULE camp, with the default ledger and world cargo sharing. Do: A knocks out a MULE and takes its cargo; B leaves the camp and returns before restock. Expect: A keeps one case and B's roll stays gone until restock. Let a MULE steal a ledger case: other games show nothing until its authority reports the ground drop or shelf. Unknown knock-out origins stay per game."
+needs = "two-pcs"
+
+[[feature]]
 id = "case-absent"
 name = "A porter who leaves: his cases lie on the ground again"
 pillar = "both"

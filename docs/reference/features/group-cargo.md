@@ -78,3 +78,16 @@ Tests: `worldgen_test.cpp` (5 mutants), `caseledger_test.cpp` (6 `CASELEDGER_WOR
 (`CASES_WORLD_*`), `test_cases_group.py` properties `world_take`, `world_unlink`, `world_race`, `world_off`; config mutants
 `CONFIG_WORLD_CARGO_OFF`, `CONFIG_WORLD_CARGO_ANYWHERE`; launcher mutant `GROUP_NO_WORLD_CARGO`. Design:
 [world-cargo.md](../../design/world-cargo.md).
+
+## MULE cargo (`share_world_cargo`)
+
+On by default with `case_ledger` in group play. A MULE's cargo is one loot round for the group. The first porter to
+take its back cargo or knock-out item keeps it. Other games delete their own roll and keep new rolls out until the
+server's restock time (`mule_restock_minutes`, default 120 minutes). The next game-created roll can then be taken.
+Untouched MULEs still show each game's own item; the mod does not replace the roll. Ambiguous knock-out drops stay
+per game.
+
+A MULE that steals a ledger case carries it without a second copy in other games. Its authority reports where it
+lands, on the ground or in a shelf. `"share_world_cargo":false` keeps native MULE loot per game; `case_ledger` controls
+stolen shared cases. Engineering details and the census are in
+[the world cargo design](../../design/world-cargo.md#mule-round-implementation).

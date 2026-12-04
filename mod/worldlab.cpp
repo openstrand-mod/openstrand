@@ -74,6 +74,11 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
             for(int k=0;k<3;++k)if(!number(w[5+k],-1e7,1e7,p[k]))return std::nullopt;
             c.radius=r;c.centre=p;return c;}
         return std::nullopt;}
+    if(w[1]=="mule"){
+        c.verb=Command::Verb::Mule;c.radius=150;
+        if(w.size()==3)return c;
+        double r=0;if(w.size()==5&&w[2]=="near"&&number(w[3],0,1e7,r)){c.radius=r;return c;}
+        return std::nullopt;}
     if(w[1]=="gen"){
         c.verb=Command::Verb::Gen;
         if(w.size()==3)return c;
@@ -91,6 +96,23 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
         c.guid=*g;return c;}
     if(w[1]=="untag"&&w.size()==4){c.verb=Command::Verb::Untag;if(!whole(w[2],Max,c.index))return std::nullopt;return c;}
     return std::nullopt;}
+
+void mules(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Command& c,
+           const std::optional<std::array<double,3>>& porter,const std::vector<mulecargo::Mule>& ms,const Log& log){
+    if(!porter){log("WCARGO refused: porter unknown\n");return;}
+    if(!managerOk(s,manager,vtable)){log("WCARGO refused: cargo manager unreadable\n");return;}
+    auto rs=cargo::readRecords(s,manager,vtable,cargo::MaxRecords);
+    unsigned shown=0;
+    for(auto& m:ms){double d=0;for(int k=0;k<3;++k)d+=std::pow(m.actor.position[k]-(*porter)[k],2);
+        if(d>std::pow(c.radius.value_or(150),2))continue;
+        auto o=stream();o<<"WCARGO row=mule uuid="<<mulecargo::uuid(m.actor.uuid)<<std::hex<<" actor=0x"<<m.actor.address<<" id=0x"<<m.carrier<<" name=0x"<<m.name<<std::dec
+            <<" at="<<m.actor.position[0]<<","<<m.actor.position[1]<<","<<m.actor.position[2];log(o.str()+"\n");++shown;
+        for(auto& r:rs){bool carried=r.carrier==8&&r.carrierId==m.carrier;double n=0;for(int k=0;k<3;++k)n+=std::pow(r.position[k]-m.actor.position[k],2);
+            if(!carried&&!(r.type==16&&cargo::location(r)==1&&n<=9))continue;
+            auto l=stream();l<<"WCARGO row=mulecargo uuid="<<mulecargo::uuid(m.actor.uuid)<<" i="<<r.index<<" cat="<<unsigned(r.type)<<" carrier="<<unsigned(r.carrier)<<std::hex
+                <<" handle=0x"<<r.slot<<" hash=0x"<<r.hash<<" fc=0x"<<r.originName<<std::dec<<" nearby="<<(!carried);log(l.str()+"\n");}}
+    log("WCARGO row=end mules="+std::to_string(shown)+"\n");
+}
 
 // ---- census ----
 namespace {

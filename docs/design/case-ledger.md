@@ -336,3 +336,10 @@ H1 a saved field to tag a case with; H2 whether a record's index is stable; H3 w
 one case's pick-up; H5 `DeleteBaggage` on a carried case; H6 death, voidout and lost cargo; H7 reading the holder of
 any case (back, hands, truck bed, cart, terminal, private room); H8 the amount of a material case; H9 whether a case
 made by `CreateBaggage` is saved.
+
+## MULE custody
+
+Carrier 8 is the `mule` place, with the locator UUID as holder. The authority reports a `put` from the porter's case
+to that place and another `put` when it lands on `ground` or `shelf`. Other games create nothing while it is on a
+MULE. The server keeps the reporting account separately from the holder for subsequent movement reports.
+[MULE rounds](world-cargo.md#mule-round-implementation) give native MULE loot its group identity.

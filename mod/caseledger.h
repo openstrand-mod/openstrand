@@ -29,8 +29,9 @@ struct Case {
     int unit=-1; uint8_t flags=0, type=0; std::string by;   // a story unit (id u<mission>.<unit>): its tag, who delivered it and when
 };
 // The read feed (GET /coop/cases): the cases changed since the last version, and the ids that left it.
+struct MuleRound {std::string uuid;uint32_t next=0;uint64_t waitMs=0;};
 struct Feed { bool read=false, on=true, full=false, more=false; std::string version, me; uint64_t waitMs=3000;   // me: the caller's own account (the server says it in every read)
-              std::vector<Case> cases; std::vector<std::string> removed; };
+              std::vector<Case> cases; std::vector<std::string> removed; std::vector<MuleRound> mules; };
 Feed parseFeed(const std::string& body);
 // The answer to one POST: 200 with the case after the operation, 409 {"code":"moved"} with the case as it is.
 struct Reply { int status=0; bool ok=false; std::string code; bool hasCase=false; Case c; bool existing=false; };   // existing: a make that found its case already there
@@ -164,6 +165,7 @@ private:
         uint32_t index=0, hash=0, item=0; uint8_t where=0, kind=0; std::array<double,3> position{}, carriedAt{}, stagedPorter{};
         uint64_t mission=0; float life[2]{}, amount=0; uint8_t carrier=0; std::string storage;
         int unit=-1; bool story=false, arrived=false; uint8_t type=0, flags=0;   // story: a unit of an order under way in this game
+        std::string mule;bool muleAuthority=false;
         std::string genId;                               // g<generator>.<round>: the record is generated lost cargo (named at first sight, kept when the game unlinks it on pick-up)
         std::string id;                                  // the case it is ("" when none)
         bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false, lost=false;
@@ -178,6 +180,9 @@ private:
     };
     struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; };
     struct Pending { Op op=Op::Take; std::string id; uint64_t slot=0; std::vector<uint64_t> held; };
+    struct Round {uint32_t next=0;uint64_t opens=0;};
+    std::map<std::string,Round> muleRounds_;bool muleFeedKnown_=false;
+    std::string worldId(const cargo::Record&) const;
     Config cfg_;
     std::map<uint64_t,Local> locals_; std::map<std::string,Entry> cases_; std::vector<Expect> expects_;
     std::map<uint64_t,Pending> pending_; uint64_t nextTag_=1, nextRef_=1;

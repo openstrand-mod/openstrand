@@ -502,6 +502,18 @@ story cargo and the early finish through the ledger, three or more players, a po
 
 **Live once (2026-11-20, two games on one server, friends rules):** resins the host set down reached the server and stood in the visitor's game 4 s later; a stand-in player took the crate through the server and both games removed theirs. Not covered: two players taking one crate within the same 3 s (each keeps one), a crate's heading, and on a world that is the server's the cargo goes into the save
 
+### MULE cargo (`share_world_cargo`, `case_ledger`)
+
+**2026-12-05, game-free.** The MULE census, identity reader and ledger core passed. The two-game fake-world scenario
+uses the real server store: A takes a MULE's loot, B deletes its different local roll, re-init before restock stays
+empty, and a fresh roll after restock claims the next id. A stolen case moves to `mule`, stays hidden in B, and lands
+as one ground case in each game; a carrier 9 landing reports `shelf`. A late game with only round metadata keeps the
+MULE empty. The mod checks killed 33 ledger mutants, 7 census mutants, 4 MULE identity mutants and 20 cargo-reader
+mutants. Server case tests passed and killed 24 mutants, including round advancement, restock validation and
+distant shelf delivery. The Windows mod DLL and Windows and native Linux server builds passed. No game clients ran. Live MULE
+identity, category 16 association, streaming, native theft and authority handoff remain unverified. The exact
+[procedure](design/world-cargo.md#mule-round-live-procedure) uses two copies at an Episode 3 camp.
+
 <a id="cargo-handed-to-another-player"></a>
 ### Cargo handed to another player (`group_handover`; policy `cargo`; `…/coop/handover`)
 
