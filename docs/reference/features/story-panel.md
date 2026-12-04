@@ -48,15 +48,12 @@ text in a layer of our own (a `HUDLayerResource` whose one child is the text); t
 inside it. A lab verb, `uiprobe hud boxed off`, makes the bare parentless text again to compare, and `hud set pos= snap=
 units= dirty=` on the element logs `parent` and the transform's translation.
 
-**One element per block, not per row.** A line break (`<br>`) is proven and a second element's position was not, so the text is
-drawn in blocks: lines joined with `<br>` in one element of at most 240 characters with its markup (the wrap test drew about 250
-before the game cut the text). Until the first block is seen placed (its layout transform is no longer the identity) there is
-one block: as many whole rows as fit, the rest left out. Once it is placed, the panel uses up to eight blocks of three rows,
-block b at y + b*3*LineHeight. The strip is one block.
+**One element per row.** Each row is its own text element, row i at y + i*34 canvas pixels (`RowStep` in `mod_runtime_hudtext.cpp`; up to 24 rows
+for the panel, 3 for the strip), so the spacing is exact and even and every element stays under the 150 characters one element draws.
+`<br>`-joined blocks (several lines in one element) were tried live: lines inside a block were about 33 canvas pixels apart, the
+block step was a guess, and blocks collided. `Place::blocks` and the block code in `hudtext.cpp` remain, tested and unused.
 
-**Size, spacing and look.** The text is 14 (the game's HUD text is 11 to 16; the first live run at 26 was about twice the
-order tracker's), the block step 30 canvas pixels per line (lines inside a block are about 24 apart at that size, so blocks of three lines never overlap; 24 overlapped live), both constants at the top of
-`mod_runtime_hudtext.cpp`. The text borrows the typeface and style of the order tracker's text (style `dropshadow`, found in the canvas; the info log's text is
+**Size and look.** The text is 14 (the game's HUD text is 11 to 16; the first live run at 26 was about twice the order tracker's), the row step 34, both constants at the top of `mod_runtime_hudtext.cpp`. The text borrows the typeface and style of the order tracker's text (style `dropshadow`, found in the canvas; the info log's text is
 `normal`, and its background element has the same style, so it is no plate); the log says which look it got
 (`STORYPANEL text look`, with the styles the canvas has when no `dropshadow` text is found). There is no plate element.
 
