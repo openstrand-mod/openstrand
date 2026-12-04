@@ -52,6 +52,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "vitals.h"
 #include "bts.h"
 #include "btprobe.h"
+#include "worldlab.h"
 #include "promptlab.h"
 #include "roads.h"
 #include "carry_place.h"
@@ -1152,6 +1153,9 @@ struct Runtime final:ds::Transport {
     // `btprobe ...` (btprobe.h; lab, game thread): the BT probe's lines, its per-frame work and the porter it reads from the tick.
     mod::btprobe::Probe btProbe;bool btProbeBound=false;uint64_t btProbeWorld=0;mod::btprobe::Vec3 btProbePorter{};bool btProbePorterKnown=false,btProbeInWorld=false;
     void runBtProbe(const mod::btprobe::Command&,bool gameContext);
+    // `wcargo ...` (worldlab.h; lab, game thread): the shared world cargo readers and the W4 tag write.
+    mod::worldlab::Tagger worldTagger;
+    void runWorldLab(const mod::worldlab::Command&);
     void tickBtProbe(bool gameContext);
     void btProbeFrame();
     // `prompt ...` (promptlab.h; lab, game thread): records in the game's own action-icon list, so the game's prompt shows over a

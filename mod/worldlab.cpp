@@ -1,0 +1,263 @@
+#include "worldlab.h"
+#include "recprobe.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <iomanip>
+#include <locale>
+#include <sstream>
+#include <vector>
+namespace mod::worldlab {
+namespace rp=mod::recprobe;
+namespace {
+constexpr unsigned Stride=rp::RecordSize,Max=rp::MaxIndex,Chunk=16,Records=0x20;
+constexpr uint64_t UserLimit=0x0000800000000000ULL;
+template<class T> T at(const uint8_t* r,unsigned o){T v;std::memcpy(&v,r+o,sizeof v);return v;}
+std::vector<std::string> split(const std::string& s){std::istringstream in(s);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);return w;}
+bool number(const std::string& s,double lo,double hi,double& out){
+    if(s.empty()||s.size()>24)return false;
+    std::istringstream in(s);in.imbue(std::locale::classic());double d=0;char extra=0;
+    if(!(in>>d)||(in>>extra)||!std::isfinite(d)||d<lo||d>hi)return false;
+    out=d;return true;}
+bool whole(const std::string& s,unsigned limit,unsigned& out){
+    if(s.empty()||s.size()>10||s.find_first_not_of("0123456789")!=std::string::npos)return false;
+    const unsigned long long v=std::stoull(s);if(v>=limit)return false;out=unsigned(v);return true;}
+std::ostringstream stream(){std::ostringstream o;o.imbue(std::locale::classic());return o;}
+uint64_t fnv(const std::vector<std::string>& lines){
+    uint64_t h=1469598103934665603ull;
+    for(const auto& l:lines){for(unsigned char c:l){h^=c;h*=1099511628211ull;}h^=0xff;h*=1099511628211ull;}
+    return h;}
+std::string hex64(uint64_t v){std::ostringstream o;o<<std::hex<<std::setw(16)<<std::setfill('0')<<v;return o.str();}
+bool managerOk(const discovery::Sampler& s,uint64_t manager,uint64_t vtable){
+    uint64_t v=0;
+    return manager&&manager<UserLimit&&manager<=UINT64_MAX-Records-uint64_t(Stride)*Max&&s.read(manager,&v,8)&&v==vtable;}
+// Every record's bytes, in chunks of Chunk (one copy each); a failed chunk is retried record by record. fn(index, 0x240 bytes);
+// returns the indexes that could not be read.
+std::vector<unsigned> scan(const discovery::Sampler& s,uint64_t manager,const std::function<void(unsigned,const uint8_t*)>& fn){
+    std::vector<unsigned> bad;std::vector<uint8_t> chunk(size_t(Stride)*Chunk);
+    for(unsigned first=0;first<Max;first+=Chunk){
+        const unsigned n=std::min(Chunk,Max-first);const uint64_t from=manager+Records+uint64_t(Stride)*first;
+        if(s.readOnce(from,chunk.data(),size_t(Stride)*n)){for(unsigned k=0;k<n;++k)fn(first+k,chunk.data()+size_t(Stride)*k);continue;}
+        for(unsigned k=0;k<n;++k){
+            if(s.readOnce(from+uint64_t(Stride)*k,chunk.data(),Stride))fn(first+k,chunk.data());else bad.push_back(first+k);}
+    }
+    return bad;}
+bool inUse(const uint8_t* r){return at<uint64_t>(r,0x28)!=0||r[0x21]!=0;}
+}
+const char* refusal(bool puppetProbe,bool release){
+#ifndef MUTANT_WORLDLAB_RELEASE
+    if(release)return "refused in a release build (lab only)";
+#endif
+    if(!puppetProbe)return "needs puppet_probe (the lab's command files)";
+    return "";}
+
+std::optional<Command> parse(const std::string& text,const std::string& stamp){
+    const auto w=split(text);
+    if(stamp.empty()||w.size()<3||w[0]!="wcargo"
+#ifndef MUTANT_WORLDLAB_STAMP
+       ||w.back()!=stamp
+#endif
+    )return std::nullopt;
+    Command c;
+    if(w[1]=="census"){
+        c.verb=Command::Verb::Census;
+        if(w[2]=="find"){
+            if(w.size()!=5)return std::nullopt;
+            const auto g=rp::parseGuid(w[3]);if(!g)return std::nullopt;
+            c.mode=Command::Mode::Find;c.guid=*g;return c;}
+        if(w[2]=="guid")c.mode=Command::Mode::Guid;else if(w[2]=="used")c.mode=Command::Mode::Used;else return std::nullopt;
+        if(w.size()==4)return c;
+        double r=0;
+        if(w.size()==6&&w[3]=="near"&&number(w[4],0,1e7,r)){c.radius=r;return c;}
+        if(w.size()==9&&w[3]=="at"&&number(w[4],0,1e7,r)){
+            std::array<double,3> p{};
+            for(int k=0;k<3;++k)if(!number(w[5+k],-1e7,1e7,p[k]))return std::nullopt;
+            c.radius=r;c.centre=p;return c;}
+        return std::nullopt;}
+    if(w[1]=="gen"){
+        c.verb=Command::Verb::Gen;
+        if(w.size()==3)return c;
+        if(w.size()==4&&w[2]=="all"){c.all=true;return c;}
+        return std::nullopt;}
+    if(w[1]=="counter"&&w.size()==3){c.verb=Command::Verb::Counter;return c;}
+    if(w[1]=="tag"&&w.size()==5){
+        c.verb=Command::Verb::Tag;
+        const auto g=rp::parseGuid(w[3]);
+        if(!whole(w[2],Max,c.index)||!g
+#ifndef MUTANT_WORLDLAB_ALLZERO
+           ||rp::guidNull(g->data())
+#endif
+        )return std::nullopt;   // an all-zero GUID is untag's
+        c.guid=*g;return c;}
+    if(w[1]=="untag"&&w.size()==4){c.verb=Command::Verb::Untag;if(!whole(w[2],Max,c.index))return std::nullopt;return c;}
+    return std::nullopt;}
+
+// ---- census ----
+namespace {
+struct Row {unsigned index=0;std::array<uint8_t,Stride> b{};};
+std::string rowLine(const Row& r,unsigned n,std::optional<double> d){
+    const uint8_t* b=r.b.data();auto o=stream();
+    o<<"WCARGO row=rec i="<<r.index<<" guid="<<rp::guidText(b+rp::GuidOffset)<<" n="<<n<<std::hex<<" handle=0x"<<at<uint64_t>(b,0x18)
+     <<std::dec<<" kind="<<unsigned(b[0x20])<<" loc="<<unsigned(b[0x21])<<" cat="<<unsigned(b[0x104])<<std::hex<<" hash=0x"<<at<uint32_t>(b,0xc8);
+    uint64_t item=at<uint64_t>(b,0x28);(void)item;
+    o<<std::dec<<std::fixed<<std::setprecision(3)<<" at="<<at<double>(b,0x38)<<","<<at<double>(b,0x40)<<","<<at<double>(b,0x48)
+     <<std::hex<<" mission=0x"<<at<uint64_t>(b,0xb0)<<std::dec<<" unit="<<unsigned(b[0xdc])<<" unit2="<<unsigned(b[0xdd])
+     <<" carrier="<<unsigned(b[0x80])<<std::hex<<" cid=0x"<<at<uint32_t>(b,0x84)<<" c4=0x"<<at<uint32_t>(b,0xc4)<<" o88=0x"<<at<uint32_t>(b,0x88)
+     <<" f0=0x"<<at<uint32_t>(b,0xf0)<<" f4=0x"<<at<uint32_t>(b,0xf4)<<" fc=0x"<<at<uint32_t>(b,0xfc)<<" nm=0x"<<at<uint32_t>(b,0x23c);
+    if(d)o<<std::dec<<std::fixed<<std::setprecision(1)<<" d="<<*d;
+    o<<"\n";return o.str();}
+}
+void census(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Command& c,const std::optional<std::array<double,3>>& porter,const Log& log){
+    const char* mode=c.mode==Command::Mode::Find?"find":c.mode==Command::Mode::Used?"used":"guid";
+    if(!managerOk(s,manager,vtable)){log("WCARGO row=end mode="+std::string(mode)+" unavailable: cargo manager unreadable or different\n");return;}
+    std::optional<std::array<double,3>> centre=c.centre;
+    if(c.radius&&!centre){
+        if(!porter){log("WCARGO row=end mode="+std::string(mode)+" unavailable: porter position unreadable\n");return;}
+        centre=porter;}
+    std::vector<Row> used;
+    const auto bad=scan(s,manager,[&](unsigned i,const uint8_t* b){
+        if(!inUse(b))return;
+        Row r;r.index=i;std::memcpy(r.b.data(),b,Stride);used.push_back(r);});
+    std::map<std::string,unsigned> count;size_t withGuid=0;std::vector<std::string> a,b2;
+    for(const auto& r:used){
+        const uint8_t* g=r.b.data()+rp::GuidOffset;if(rp::guidNull(g))continue;
+        ++withGuid;
+#ifndef MUTANT_WORLDLAB_DUPS
+        ++count[rp::guidText(g)];
+#endif
+        const std::string gt=rp::guidText(g);auto o=stream();o<<gt<<","<<at<uint32_t>(r.b.data(),0xc8);a.push_back(o.str());
+        if(r.b[0x21]==1)o<<","<<std::llround(at<double>(r.b.data(),0x38)*100)<<","<<std::llround(at<double>(r.b.data(),0x40)*100)<<","<<std::llround(at<double>(r.b.data(),0x48)*100);
+        else o<<",carried";
+        b2.push_back(o.str());}
+    std::sort(a.begin(),a.end());std::sort(b2.begin(),b2.end());
+    size_t shown=0;bool truncated=false;
+    for(const auto& r:used){
+        const uint8_t* g=r.b.data()+rp::GuidOffset;const bool has=!rp::guidNull(g);
+        if(c.mode!=Command::Mode::Used&&!has)continue;
+        if(c.mode==Command::Mode::Find&&std::memcmp(g,c.guid.data(),16)!=0)continue;
+        std::optional<double> d;
+        if(centre){
+            double sum=0;for(int k=0;k<3;++k){const double v=at<double>(r.b.data(),0x38+8*k)-(*centre)[k];sum+=v*v;}
+            d=std::sqrt(sum);
+#ifndef MUTANT_WORLDLAB_RADIUS
+            if(!std::isfinite(*d)||*d>*c.radius)continue;
+#endif
+        }
+        if(shown>=MaxRows){truncated=true;break;}
+        ++shown;log(rowLine(r,has?count[rp::guidText(g)]:0,d));}
+    size_t dups=0;for(const auto& [k,n]:count)if(n>1)++dups;
+    auto o=stream();
+    o<<"WCARGO row=end mode="<<mode<<" scanned="<<Max<<" used="<<used.size()<<" guid="<<withGuid<<" shown="<<shown<<" dup_guids="<<dups
+     <<" unreadable="<<bad.size()<<" truncated="<<(truncated?1:0);
+    if(c.radius)o<<" radius="<<*c.radius<<" centre="<<std::fixed<<std::setprecision(1)<<(*centre)[0]<<","<<(*centre)[1]<<","<<(*centre)[2];
+    o<<" guid_hash_digest="<<hex64(fnv(a))<<" guid_place_digest="<<hex64(fnv(b2))<<"\n";
+    log(o.str());}
+
+// ---- generators ----
+void generators(const discovery::Sampler& s,uint64_t cargoManager,uint64_t cargoVtable,const Command& c,const Log& log){
+    const uint64_t base=s.base;uint64_t mgr=0,slots=0,array=0;int32_t count=0;
+    if(!s.read(base+GeneratorManagerRva,&mgr,8)||!mgr||mgr>=UserLimit){log("WCARGO row=end gen unavailable: generator manager unreadable\n");return;}
+    if(!s.read(mgr+0x50,&count,4)||count<0||unsigned(count)>MaxSlots){log("WCARGO row=end gen unavailable: slot count unreadable or out of range\n");return;}
+    if(!s.read(mgr+0x58,&slots,8)||(count&&(!slots||slots>=UserLimit||slots>UINT64_MAX-uint64_t(count)*0x20))){log("WCARGO row=end gen unavailable: slot table unreadable\n");return;}
+    s.read(base+GeneratorArrayRva,&array,8);if(array>=UserLimit)array=0;
+    std::map<uint64_t,unsigned> handles;bool haveRecords=false;
+    if(managerOk(s,cargoManager,cargoVtable)){haveRecords=true;
+        scan(s,cargoManager,[&](unsigned i,const uint8_t* b){if(inUse(b))handles.emplace(at<uint64_t>(b,0x18),i);});}
+    size_t rows=0,withNodes=0,multi=0,disabled=0,found=0,missing=0,bad=0,mismatch=0;bool sorted=true,truncated=false;uint32_t lastUid=0;
+    std::vector<std::string> us,st;
+    std::vector<uint8_t> chunk(size_t(0x20)*64);
+    for(int first=0;first<count;first+=64){
+        const int n=std::min(64,count-first);const uint64_t from=slots+uint64_t(first)*0x20;
+        const bool whole=s.readOnce(from,chunk.data(),size_t(n)*0x20);
+        for(int k=0;k<n;++k){
+            const int slot=first+k;uint8_t one[0x20];
+            if(whole)std::memcpy(one,chunk.data()+size_t(k)*0x20,0x20);
+            else if(!s.readOnce(from+uint64_t(k)*0x20,one,0x20)){++bad;
+                if(rows<MaxRows){++rows;log("WCARGO row=gen slot="+std::to_string(slot)+" unreadable\n");}continue;}
+            const uint64_t head=at<uint64_t>(one,0);const uint32_t seed=at<uint32_t>(one,8),uid=at<uint32_t>(one,0xc),time=at<uint32_t>(one,0x18);
+            const uint16_t gen=at<uint16_t>(one,0x10),nodes=at<uint16_t>(one,0x12),flags=at<uint16_t>(one,0x16);
+            if(slot&&uid<lastUid)sorted=false;
+            lastUid=uid;
+            {auto o=stream();o<<uid<<","<<seed;us.push_back(o.str());o<<","<<flags<<","<<nodes<<","<<time;st.push_back(o.str());}
+            if(nodes)++withNodes;
+            if(nodes>1)++multi;
+            if(flags&0x80)++disabled;
+            if(!(c.all||flags||nodes||time))continue;
+            if(rows>=MaxRows){truncated=true;continue;}
+            ++rows;
+            std::optional<uint32_t> ruid,period;
+            if(array){uint64_t res=0;uint32_t pair[2];
+                if(s.read(array+uint64_t(gen)*8,&res,8)&&res&&res<UserLimit&&res<=UINT64_MAX-0x98&&s.read(res+0x90,pair,8)){ruid=pair[0];period=pair[1];}}
+            auto o=stream();
+            o<<"WCARGO row=gen slot="<<slot<<" gen="<<gen<<" uid="<<uid<<" ruid=";if(ruid)o<<*ruid;else o<<"?";
+            o<<" period=";if(period)o<<*period;else o<<"?";
+            o<<std::hex<<" seed=0x"<<seed<<" flags=0x"<<flags<<std::dec<<" nodes="<<nodes<<" time="<<time<<"\n";log(o.str());
+            uint64_t node=head;unsigned walked=0;
+            while(node&&node<UserLimit&&walked<MaxNodes){
+                uint8_t nb[0x40];if(!s.read(node,nb,0x40))break;
+                const uint64_t handle=at<uint64_t>(nb,0x20);++walked;
+                auto p=stream();
+                p<<"WCARGO row=node slot="<<slot<<" n="<<walked<<std::hex<<" handle=0x"<<handle<<" gentime="<<std::dec<<at<uint32_t>(nb,0x28)
+                 <<std::hex<<" hash=0x"<<at<uint32_t>(nb,0x34)<<" cand=0x"<<at<uint32_t>(nb,0x3c)<<" crc=0x"<<at<uint32_t>(nb,0x38)<<" rec=";
+                const auto it=handles.find(handle);
+                if(!haveRecords)p<<"?";else if(it==handles.end()){p<<"none";++missing;}else{p<<std::dec<<it->second;++found;}
+                p<<"\n";log(p.str());
+                node=at<uint64_t>(nb,0);}
+            if(walked!=nodes)++mismatch;
+        }
+    }
+    auto o=stream();
+    o<<"WCARGO row=end gen slots="<<count<<" rows="<<rows<<" sorted="<<(sorted?"yes":"no")<<" uid_seed_digest="<<hex64(fnv(us))<<" state_digest="<<hex64(fnv(st))
+     <<" with_nodes="<<withNodes<<" multi_node="<<multi<<" node_mismatch="<<mismatch<<" disabled="<<disabled<<" rec_found="<<found<<" rec_missing="<<missing
+     <<" unreadable="<<bad<<" truncated="<<(truncated?1:0)<<" resources="<<(array?"read":"unreadable")<<"\n";
+    log(o.str());}
+
+// ---- counter ----
+void counter(const discovery::Sampler& s,const Log& log){
+    uint64_t sys=0;
+    if(!s.read(s.base+MissionSystemRva,&sys,8)||!sys||sys>=UserLimit){log("WCARGO row=counter unavailable: mission system unreadable\n");return;}
+    uint32_t n=0,t=0;
+    const bool rn=s.read(sys+0xa8,&n,4),rt=s.read(sys+0xac,&t,4);
+    auto o=stream();
+    o<<"WCARGO row=counter system=0x"<<std::hex<<sys<<std::dec<<" counter=";if(rn)o<<n;else o<<"?";
+    o<<" timebase=";if(rt)o<<t;else o<<"?";
+    if(rn)o<<" next_id=0x"<<std::hex<<((uint64_t(10000000u+n)&0xffffff)|0x2000000000000000ull);
+    o<<"\n";log(o.str());}
+
+// ---- tag ----
+std::string Tagger::refusal(const uint8_t* r,unsigned index,bool set) const{
+    if(!inUse(r))return "the record is not in use";
+    if(set){
+#ifndef MUTANT_WORLDLAB_OVERWRITE
+        if(!rp::guidNull(r+rp::GuidOffset))return "the record has a GUID already (a map item's): not overwritten";
+#endif
+        if(at<uint64_t>(r,0xb0))return "the record belongs to an order";
+        if(r[0x20]!=7)return "not an ordinary item (kind "+std::to_string(unsigned(r[0x20]))+", not 7)";
+        if(r[0x21]!=1)return "not lying in the world (location "+std::to_string(unsigned(r[0x21]))+")";
+        return "";}
+    const auto it=tagged_.find(index);
+#ifndef MUTANT_WORLDLAB_UNTAGANY
+    if(it==tagged_.end()||it->second!=at<uint64_t>(r,0x18))return "not tagged by this command (or the record was reused)";
+#else
+    (void)it;
+#endif
+    return "";}
+void Tagger::tag(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Command& c,const Writer& write,const Log& log){
+    const bool set=c.verb==Command::Verb::Tag;const std::string name=set?"tag":"untag";
+    const std::string head="WCARGO row="+name+" i="+std::to_string(c.index);
+    if(!managerOk(s,manager,vtable)||c.index>=Max){log(head+" refused: cargo manager unreadable or different\n");return;}
+    const uint64_t addr=manager+Records+uint64_t(Stride)*c.index;uint8_t r[Stride];
+    if(!s.readOnce(addr,r,Stride)){log(head+" refused: the record is unreadable\n");return;}
+    const std::string why=refusal(r,c.index,set);
+    if(!why.empty()){log(head+" refused: "+why+"\n");return;}
+    std::array<uint8_t,16> g{};if(set)g=c.guid;
+    const bool wrote=write&&write(addr+rp::GuidOffset,g.data(),16);
+    uint8_t after[Stride];const bool read=wrote&&s.readOnce(addr,after,Stride);
+    const bool ok=read&&std::memcmp(after+rp::GuidOffset,g.data(),16)==0&&at<uint64_t>(after,0x18)==at<uint64_t>(r,0x18);
+    auto o=stream();
+    o<<head<<std::hex<<" handle=0x"<<at<uint64_t>(r,0x18)<<" was="<<rp::guidText(r+rp::GuidOffset)<<" now="<<(read?rp::guidText(after+rp::GuidOffset):std::string("?"))
+     <<" result="<<(ok?"written":wrote?"readback differs":"write not possible")<<"\n";
+    log(o.str());
+    if(!ok)return;
+    if(set)tagged_[c.index]=at<uint64_t>(r,0x18);else tagged_.erase(c.index);}
+}

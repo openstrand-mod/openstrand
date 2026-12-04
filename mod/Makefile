@@ -42,6 +42,8 @@ SRC += earlyfinish.cpp
 HEADERS += earlyfinish.h
 SRC += btprobe.cpp
 HEADERS += btprobe.h
+SRC += worldlab.cpp mod_runtime_worldlab.cpp
+HEADERS += worldlab.h
 SRC += promptlab.cpp hudrow.cpp handprompt.cpp
 HEADERS += promptlab.h hudrow.h handprompt.h
 EARLY_SRC = earlyfinish_test.cpp earlyfinish.cpp handin_gate.cpp
@@ -575,6 +577,16 @@ recprobe-test: build/recprobe-test
 	./build/recprobe-test
 	python3 -B mutants.py --sources "recprobe_test.cpp recprobe.cpp" --prefix build/mutant-recprobe- RECPROBE_BOUNDS && echo KILLED 1 recprobe mutant
 .PHONY: recprobe-test
+# The shared world cargo lab readers (worldlab.h; lab only): the census and its filters, the generator census, the counter, the W4 tag.
+WORLDLAB_SRC = worldlab_test.cpp worldlab.cpp recprobe.cpp discovery.cpp
+WORLDLAB_MUTANTS = WORLDLAB_RELEASE WORLDLAB_RADIUS WORLDLAB_STAMP WORLDLAB_ALLZERO WORLDLAB_OVERWRITE WORLDLAB_UNTAGANY WORLDLAB_DUPS
+build/worldlab-test: $(WORLDLAB_SRC) worldlab.h recprobe.h discovery.h | build
+	$(CXX) $(FLAGS) $(WORLDLAB_SRC) -o $@
+worldlab-test: build/worldlab-test
+	./build/worldlab-test
+	python3 -B mutants.py --sources "$(WORLDLAB_SRC)" --prefix build/mutant-worldlab- $(WORLDLAB_MUTANTS) && echo KILLED $(words $(WORLDLAB_MUTANTS)) worldlab mutants
+.PHONY: worldlab-test
+test: worldlab-test
 build/livebuild-test: livebuild_test.cpp livebuild.cpp livebuild.h structures.h ../world/json.h | build
 	$(CXX) $(FLAGS) livebuild_test.cpp livebuild.cpp -o $@
 # Signs other players put up, at once (groupsigns.h): the answer, the plan and the reader of the game's sign list.

@@ -40,7 +40,23 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
     return c;
 }
 template<class T> static T at(const uint8_t* r,unsigned o){T v;std::memcpy(&v,r+o,sizeof v);return v;}
-std::string dump(const uint8_t* r,unsigned index,int64_t amountOfItem){
+bool guidNull(const uint8_t* g){for(unsigned i=0;i<16;++i)if(g[i])return false;return true;}
+std::string guidText(const uint8_t* g){
+    if(guidNull(g))return "none";
+    static const char* digits="0123456789abcdef";std::string s;
+    for(unsigned i=0;i<16;++i){s+=digits[g[i]>>4];s+=digits[g[i]&15];}
+    return s;
+}
+std::optional<std::array<uint8_t,16>> parseGuid(const std::string& t){
+    if(t.size()!=32)return std::nullopt;
+    std::array<uint8_t,16> g{};
+    for(unsigned i=0;i<32;++i){
+        const char c=t[i];int v;
+        if(c>='0'&&c<='9')v=c-'0';else if(c>='a'&&c<='f')v=c-'a'+10;else if(c>='A'&&c<='F')v=c-'A'+10;else return std::nullopt;
+        g[i/2]=uint8_t(g[i/2]*16+v);}
+    return g;
+}
+std::string dump(const uint8_t* r,unsigned index,int64_t amountOfItem,int64_t itemHash){
     std::ostringstream o;o<<"CARGO rec "<<index<<std::hex
         <<" handle=0x"<<at<uint64_t>(r,0x18)<<" state=0x"<<at<uint32_t>(r,0x20)<<" loc="<<std::dec<<unsigned(r[0x21])<<" kind="<<unsigned(r[0x20])<<std::hex
         <<" item=0x"<<at<uint64_t>(r,0x28)<<" hash=0x"<<at<uint32_t>(r,0xc8)
@@ -49,7 +65,12 @@ std::string dump(const uint8_t* r,unsigned index,int64_t amountOfItem){
         <<" flags=0x"<<at<uint32_t>(r,0x204)<<",0x"<<at<uint32_t>(r,0x208)<<",0x"<<at<uint32_t>(r,0x20c)<<std::dec<<std::setprecision(7)
         <<" life="<<at<float>(r,0x30)<<","<<at<float>(r,0x34)<<" amount="<<at<float>(r,0x100);
     if(amountOfItem>=0)o<<" itemAmount="<<amountOfItem;
-    o<<" at="<<at<double>(r,0x38)<<","<<at<double>(r,0x40)<<","<<at<double>(r,0x48)<<"\n";
+    o<<" at="<<at<double>(r,0x38)<<","<<at<double>(r,0x40)<<","<<at<double>(r,0x48);
+    o<<" guid="<<guidText(r+GuidOffset)<<" cat="<<unsigned(r[0x104])<<" unit="<<unsigned(r[0xdc])<<"/"<<unsigned(r[0xdd])<<std::hex
+     <<" c4=0x"<<at<uint32_t>(r,0xc4)<<" o88=0x"<<at<uint32_t>(r,0x88)<<" f0=0x"<<at<uint32_t>(r,0xf0)<<" f4=0x"<<at<uint32_t>(r,0xf4)
+     <<" fc=0x"<<at<uint32_t>(r,0xfc)<<" nm=0x"<<at<uint32_t>(r,0x23c);
+    if(itemHash>=0)o<<" item34=0x"<<uint32_t(itemHash);
+    o<<"\n";
     return o.str();
 }
 }

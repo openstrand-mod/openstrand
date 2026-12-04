@@ -1,6 +1,7 @@
 #include "runtime.h"
 #include "cargo_snapshot.h"
 #include "recprobe.h"
+#include "worldlab.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -406,8 +407,10 @@ namespace mod_runtime {
 #endif
                             readRec();}
                         uint32_t amount=0;int64_t itemAmount=item&&sampler->read(item+0x48,&amount,4)?int64_t(amount):-1;
-                        note(mod::recprobe::dump(rec,rp->index,itemAmount).c_str());}
+                        uint32_t own=0;int64_t itemHash=item&&sampler->read(item+0x34,&own,4)?int64_t(own):-1;
+                        note(mod::recprobe::dump(rec,rp->index,itemAmount,itemHash).c_str());}
                 }
+                if(const auto wc=mod::worldlab::parse(text,mod::runStamp()))runWorldLab(*wc);   // lab: shared world cargo readers (worldlab.h)
                 if(auto exit=mod::roomexit::parse(text,mod::runStamp()))requestRoomExit(gameContext,*exit);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"privateroom")){replayWatch=true;
                     // Live bd4 and bd7: the exit (game-flow event 0x303767f9 sent directly) was followed by a fault in an

@@ -288,11 +288,14 @@ Game-free first; each protection has a mutant that must fail.
 
 ## Live checks
 
-Each is one hypothesis with what to read and what proves or disproves it. They need lab readers that do not exist yet:
-`rec` printing `+0xde`, `+0x104`, `+0xc4`, `+0x88`, `+0xf0`, `+0xf4`, `+0xfc`, `+0x23c`; a census command listing every
-record with a non-null GUID (or within a radius) as one line each; a generator census (manager `*(image+0x7c0e468)`,
-slots at `+0x58`, stride 0x20: `UniqueId`, seed, flags, node count, node handles); a MULE census line with its locator
-UUID, carrier id and carried records.
+Each is one hypothesis with what to read and what proves or disproves it. The session 1 readers are lab commands of a
+copy started with `puppet_probe` (`puppet.cargo` lines; refused in a release build), in `mod/worldlab.h` and
+`mod/recprobe.h`: `rec INDEX` prints `+0xde` (`guid`), `+0x104` (`cat`), `+0xc4`, `+0x88`, `+0xf0`, `+0xf4`, `+0xfc`, `+0x23c`
+and the item's own hash; `wcargo census guid|used [near R | at R X Y Z]` and `wcargo census find GUID` list every record in use
+(far ones included) as one line each, with digests of the GUID set for comparing two copies; `wcargo gen [all]` is the
+generator census (manager `*(image+0x7c0e468)`, slots at the pointer `+0x58`, stride 0x20: `UniqueId`, seed, flags, node count,
+node handles with the cargo record that has each handle); `wcargo counter` reads the mission-system counter; `wcargo tag INDEX
+GUID` and `wcargo untag INDEX` are W4's guarded write. A MULE census line (session 2) does not exist yet.
 
 **Session 1: two copies, `ep1` quicksave1 (outside the first cave).** All in one warm session.
 

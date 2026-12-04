@@ -1,0 +1,83 @@
+#pragma once
+// Lab readers for the shared world cargo design's first live session (docs/design/world-cargo.md, "Live checks"): what
+// the cargo records, the lost-cargo generators and the mission system hold, read without changing anything, and one
+// guarded write for the creation veto's check. Build 13300582, addresses are RVAs. Nothing here is a feature and nothing
+// runs unless a lab command asks. The parse, the reads and the log lines are game-free (worldlab_test.cpp, against fake
+// memory); mod_runtime_worldlab.cpp supplies the game's memory and the one write.
+//
+// Lab (puppet.cargo, stamped; needs puppet_probe, refused in a release build as `WCARGO refused: WHY`). Beside the
+// extended `rec INDEX STAMP` of recprobe.h (one record, with its GUID and the new fields). Every read validates its
+// pointers and answers `?` or a refusal line for memory it cannot read; none crashes or writes.
+//   wcargo census guid|used [near R | at R X Y Z] STAMP
+//        every record in use of the manager (all 0x1e98 slots, far records included), one `WCARGO row=rec ...` line each:
+//        `guid` only records whose +de GUID is not all zero, `used` every record in use. near R: within R metres of the
+//        porter; at R X Y Z: within R metres of that place (game axes). Row fields: i (index), guid (32 hex digits in
+//        memory order, none), n (records in use with that GUID: more than 1 is a duplicate), handle (+18), kind (+20),
+//        loc (+21), cat (+104), hash (+c8), item34 (the list item's own hash), at (3 decimals, game axes), mission (+b0),
+//        unit (+dc), unit2 (+dd), carrier (+80), cid (+84), c4, o88, f0, f4, fc, nm (+23c), d (metres, with a filter).
+//        Then `WCARGO row=end ...`: mode, scanned, used, guid (records with a GUID), shown, dup_guids (GUIDs seen on more than one
+//        record), unreadable, truncated (rows are capped), and two digests of the GUID records (all of them, whatever the
+//        filter): guid_hash_digest over (GUID, hash) and guid_place_digest over (GUID, hash, place in cm, for records
+//        in the world). Equal digests in two copies: the same set. W1: compare the two copies' digests, then rows by guid.
+//   wcargo census find GUID32 STAMP
+//        the same rows, only the records with that GUID (W2, W3, W4: how many records carry it now).
+//   wcargo gen [all] STAMP
+//        the lost-cargo generator slots (manager *(image+0x7c0e468): count +50, slots at the pointer +58, stride 0x20; the
+//        resource array *(image+0x7c0dd58)). One `WCARGO row=gen ...` line per slot with a flag, a node or a time (all: every
+//        slot): slot, gen (index), uid (slot +c), ruid and period (the resource's +90 and +94; ? unreadable), seed (+8), flags
+//        (+16, bit 1 busy, bit 3 generated, bit 7 disabled), nodes (+12), time (+18), then one `WCARGO row=node ...` line per
+//        history node (handle, gentime, hash, cand, crc) with rec=INDEX when a cargo record has that handle (none: no
+//        record), and a closing `WCARGO row=end ...` with slots, rows, sorted (UniqueIds ascending), uid_seed_digest (UniqueId and
+//        seed of every slot), state_digest (adds flags, node count and time), with_nodes, multi_node (more than one node: G2),
+//        disabled, rec_found, rec_missing, unreadable. G0.
+//   wcargo counter STAMP
+//        `WCARGO row=counter ...` the mission system's allocator (*(image+0x7c0aff8)): counter (+a8), timebase (+ac), and the
+//        next dynamic order id the counter gives. C1: read before and after a save and load.
+//   wcargo tag INDEX GUID32 STAMP / wcargo untag INDEX STAMP
+//        W4 only. tag writes a GUID into +de of a record in use (16 bytes: +de and +e6), untag puts zeros back. Refused unless
+//        the record is an ordinary item (kind 7) lying in the world with no mission and no GUID of its own; untag only for a
+//        record this command tagged (same handle). The record is read back and logged. The game's own GUID check then sees the
+//        tag (docs/design/world-cargo.md, "Live checks").
+#include "discovery.h"
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+namespace mod::worldlab {
+constexpr unsigned MaxRows=3000,MaxNodes=32,MaxSlots=20000;
+constexpr uint64_t GeneratorManagerRva=0x7c0e468,GeneratorArrayRva=0x7c0dd58,MissionSystemRva=0x7c0aff8;
+// "" when the lab commands may run, else why not (a release build first).
+const char* refusal(bool puppetProbe,bool release);
+
+struct Command {
+    enum class Verb { Census, Gen, Counter, Tag, Untag } verb=Verb::Census;
+    enum class Mode { Guid, Used, Find } mode=Mode::Guid;
+    std::array<uint8_t,16> guid{};                    // Find, Tag
+    std::optional<double> radius;                     // Census: metres
+    std::optional<std::array<double,3>> centre;       // Census: `at`; absent with a radius: the porter
+    bool all=false;                                   // Gen
+    unsigned index=0;                                 // Tag, Untag
+};
+// nullopt: not one of these lines, a wrong stamp, or arguments out of range.
+std::optional<Command> parse(const std::string& text,const std::string& stamp);
+
+using Log=std::function<void(const std::string&)>;   // one complete line, with its newline
+void census(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<std::array<double,3>>& porter,const Log&);
+void generators(const discovery::Sampler&,uint64_t cargoManager,uint64_t cargoVtable,const Command&,const Log&);
+void counter(const discovery::Sampler&,const Log&);
+
+// W4: the records this command tagged (index -> handle), the decision and the write. write(address, bytes, size) is the game's
+// memory write; it returns false when it cannot.
+using Writer=std::function<bool(uint64_t,const void*,size_t)>;
+class Tagger {
+public:
+    // "" when the record may be tagged (set) or cleared (!set), else why not. record: the 0x240 bytes.
+    std::string refusal(const uint8_t* record,unsigned index,bool set) const;
+    void tag(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const Writer&,const Log&);
+    size_t tagged() const {return tagged_.size();}
+private:
+    std::map<unsigned,uint64_t> tagged_;
+};
+}
