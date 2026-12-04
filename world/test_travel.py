@@ -28,9 +28,9 @@ def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
 
 def hello(player, token, seq, area, pos, name):
     return struct.pack(
-        '<4sHBBQ32sIIIIB3xiii32s',
-        b'DSR1', 1, 1, 0, player, token.encode(), seq, 0, 0, area, 1,
-        *[int(round(v * 100)) for v in pos], name.encode()
+        '<4sHBBQ32sIIIIB3xiii32sI16sQ',   # the broadcast envelope (version 2): game build, mod build, clock
+        b'DSR1', 2, 1, 0, player, token.encode(), seq, 0, 0, area, 1,
+        *[int(round(v * 100)) for v in pos], name.encode(), 1, b'test', 1
     )
 
 
