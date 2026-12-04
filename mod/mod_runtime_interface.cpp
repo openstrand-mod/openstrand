@@ -103,7 +103,7 @@ namespace mod_runtime {
         mod::jobaction::Facts f;f.limit=mod::jobs::tierOf(config.jobActions).value_or(mod::jobs::Tier::Message);f.saves=config.jobSaves;f.fallback=config.jobArenaFallback;
         f.spawner=true;    // the open-world spawner commands (spawners.h) are in this build
         f.arenaBosses=config.jobArenaBosses;   // titan and whale traps through the arena load (bosstrap.h)
-        f.cargoCommands=config.puppetProbe&&!cargoCommand.empty();f.enemyPositions=config.shareEnemyPositions;
+        f.cargoCommands=config.puppetProbe&&!cargoCommand.empty();
         const bool pose=cache.available&&!cache.gated;const bool event=gameEvent?gameEvent():inEvent;
         f.inWorld=pose&&!event;f.inEvent=event;f.down=(cache.local.flags&(ds::Down|ds::Caught))!=0;
         f.hostile=config.hostile;   // this player's consent; the server's policy over it once it said (apply)

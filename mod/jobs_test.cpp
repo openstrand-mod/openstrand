@@ -334,7 +334,7 @@ static void actions(){
     a.kind=ActionKind::BossTrap;a.boss="titan";a.at={1.5,2,-3};CHECK(!line(a));a.boss="quad";CHECK(line(a)->text=="catcherat 1.5 -3 2 1");
     // A job's words never become a command line.
     for(auto k:{ActionKind::Message,ActionKind::Succeed,ActionKind::Fail,ActionKind::Stage,ActionKind::Marker}){Action m;m.kind=k;m.text="voidout 1";m.stage="s1";CHECK(!line(m));}
-    Facts f;f.limit=Tier::Enemies;f.cargoCommands=true;f.enemyPositions=true;f.inWorld=true;
+    Facts f;f.limit=Tier::Enemies;f.cargoCommands=true;f.inWorld=true;
     Gate g;Dispatch d;d.action.kind=ActionKind::Rain;d.action.seconds=60;
     CHECK(g.check(d,f,1000).empty()&&!g.check(d,f,2000).empty()&&g.check(d,f,6001).empty());   // one of a kind every 5 s
     d.action.kind=ActionKind::Catcher;CHECK(g.check(d,f,9000).find("tier")!=std::string::npos);

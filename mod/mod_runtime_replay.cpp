@@ -697,7 +697,7 @@ namespace mod_runtime {
     }
     void Runtime::tickMuleGoto(uint64_t now) {
         auto& g=muleGoto;if(!g.active||!sampler)return;
-        if(!config.shareEnemyPositions||now>=g.watchUntil){g.active=false;std::ostringstream o;o<<"MULEGOAL test: forced end key "<<std::hex<<g.key<<std::dec<<" writes "<<g.writes<<" refusals "<<g.refusals<<" last "<<(g.stopped.empty()?"ok":g.stopped)<<"\n";note(o.str().c_str());return;}
+        if(now>=g.watchUntil){g.active=false;std::ostringstream o;o<<"MULEGOAL test: forced end key "<<std::hex<<g.key<<std::dec<<" writes "<<g.writes<<" refusals "<<g.refusals<<" last "<<(g.stopped.empty()?"ok":g.stopped)<<"\n";note(o.str().c_str());return;}
         mod::mulegoal::Vec3 mule{};bool placed=sampler->read(g.chain.actor+0x28,mule.data(),24);
         if(now<g.until){
             auto anchor=anchorNow();std::string why="porter or MULE position unreadable";
@@ -711,61 +711,6 @@ namespace mod_runtime {
         std::ostringstream o;o<<"MULEGOAL test: forced watch key "<<std::hex<<g.key<<std::dec<<" phase "<<(now<g.until?"writing":"after")<<" writes "<<g.writes<<" refusals "<<g.refusals<<" last "<<(g.stopped.empty()?"ok":g.stopped)<<" at ";
         if(placed)o<<mule[0]<<","<<mule[1]<<","<<mule[2];else o<<"unreadable";
         o<<mod::mulegoal::describe(c,sampler->base)<<"\n";note(o.str().c_str());
-    }
-    void Runtime::tickEnemyPositions(uint64_t now) {
-        if(!core||!sampler||!config.shareEnemyPositions||!config.shareEnemies)return;
-        if(now-enemyPoseAt<200)return;
-        enemyPoseAt=now;
-        if(!core->connected()||!partnerMode()){enemyPoseCorrector.forget();enemySteered.clear();return;}
-        auto anchor=anchorNow();if(!anchor.pose.available)return;
-        auto here=mod::puppet::transform(anchor.pose).position;
-        if(config.role=="host"){
-            auto mules=mod::enemies::readMules(*sampler,sampler->base);if(mules.empty())return;
-            std::optional<std::array<double,3>> partner;
-            if(cache.remote.visible){auto& p=cache.remote.state.position;partner=std::array<double,3>{p[0],p[2],p[1]};}   // adapter -> game axes
-            auto sample=enemyPoseSampler.select(mules,here,partner,now);
-            if(core->sendEnemies(sample,now)&&(++enemyPoseSent==1||enemyPoseSent%300==0)){
-                std::ostringstream o;o<<"ENEMYPOS host: "<<int(sample.count)<<" MULEs near the players -> partner (sample "<<enemyPoseSent<<")\n";note(o.str().c_str());}
-            return;
-        }
-        auto shown=core->latestEnemies(now);
-        if(!shown)return;                                   // nothing fresh from the host: the MULEs are this game's own
-        if(!enemyMoveTried){enemyMoveTried=true;try{enemyMove=mod::enemyposes::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("ENEMYPOS unavailable: ")+e.what()+"\n").c_str());}}
-        if(!enemyMove)return;
-        if(++enemyPoseSeen==1){std::ostringstream o;o<<"ENEMYPOS guest: the host's first sample, "<<int(shown->enemies.count)<<" MULEs, "<<shown->ageMs<<" ms old\n";note(o.str().c_str());}
-        auto mules=mod::enemies::readMules(*sampler,sampler->base);if(mules.empty())return;
-        std::vector<mod::enemyposes::Move> steer;bool goal=config.enemyPositionGoal;
-        for(auto at=enemySteered.begin();at!=enemySteered.end();)if(now>at->second+mod::enemyposes::SteerHoldMs)at=enemySteered.erase(at);else ++at;
-        auto moves=enemyPoseCorrector.decide(mules,&*shown,here,now,config.enemyPositionPull,goal?&enemySteered:nullptr,goal?&steer:nullptr);
-        // The walk first: the MULE's own forced destination (mule_goal.h), a checked write and no call. A MULE that
-        // does not walk, runs after someone or is held still refuses it and is corrected by the teleport as before.
-        if(!steer.empty()){
-            auto writable=mod::mulegoal::nativeWritable();auto poke=mod::mulegoal::nativePoke();
-            for(auto& g:steer){
-                auto chain=mod::mulegoal::read(*sampler,sampler->base,g.address);
-                bool first=!enemySteered.count(g.key);
-                auto why=mod::mulegoal::steer(*sampler,sampler->base,chain,g.from,here,g.position,first,writable,poke);
-                if(why==mod::mulegoal::Pending)continue;              // not counted: the walk has not come round to the last one
-                if(why.empty()){
-                    enemySteered[g.key]=now;
-                    if(++enemySteerWrites<=20||enemySteerWrites%200==0){std::ostringstream o;o<<"ENEMYGOAL guest: MULE "<<std::hex<<g.key<<std::dec<<" sent walking, it was "<<g.error<<" m from the host's, to "
-                        <<g.position[0]<<","<<g.position[1]<<","<<g.position[2]<<" (writes "<<enemySteerWrites<<", refused "<<enemySteerRefused<<")\n";note(o.str().c_str());}
-                } else {++enemySteerRefused;++enemySteerRefusals[why];}
-            }
-        }
-        if(goal&&now>=enemySteerLogAt){
-            enemySteerLogAt=now+10000;
-            std::ostringstream o;o<<"ENEMYGOAL guest: writes "<<enemySteerWrites<<" refused "<<enemySteerRefused<<" walking now "<<enemySteered.size()<<" teleports "<<enemyPoseCorrector.snaps();
-            for(auto& r:enemySteerRefusals)o<<"; "<<r.first<<" "<<r.second;
-            o<<"\n";note(o.str().c_str());
-        }
-        for(auto& mv:moves){
-            mod::enemyposes::Place p;p.position=mv.position;p.rotation=mod::enemyposes::upright(mv.heading);
-            bool ok=enemyMove(mv.address,p);uint64_t n=ok?++enemyPoseMoved:++enemyPoseRefused;
-            if(mv.stuck){std::ostringstream o;o<<"ENEMYPOS guest: MULE "<<std::hex<<mv.key<<std::dec<<" stayed where it was when it was put at the host's place ("<<mv.stuck<<" in a row; it may ride): the next try waits longer\n";note(o.str().c_str());}
-            if(n<=20||n%50==0){std::ostringstream o;o<<"ENEMYPOS guest: MULE "<<std::hex<<mv.key<<std::dec<<(mv.snap?" teleported":" stepped")<<", it was "<<mv.error<<" m from the host's, to "
-                <<mv.position[0]<<","<<mv.position[1]<<","<<mv.position[2]<<(ok?"":" REFUSED")<<" (moved "<<enemyPoseMoved<<", refused "<<enemyPoseRefused<<")\n";note(o.str().c_str());}
-        }
     }
     void Runtime::tickPad() {
         if(!config.virtualPad)return;

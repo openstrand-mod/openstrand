@@ -291,7 +291,6 @@ namespace mod_runtime {
             if(gameContext)tickGroupMaterials(now);
             if(gameContext)tickGroupTogether(now);
             if(gameContext)tickGroupWear(now);
-            if(twin&&gameContext)tickEnemyPositions(now);
             if(gameContext)tickMuleGoto(now);
             stage="bts";stages.enter("bts",mod::nowUs());
             if(twin&&gameContext)tickBts(now);
@@ -1002,8 +1001,7 @@ namespace mod_runtime {
                 else if(auto count=mod::puppet::parseCargoCommand(text,mod::runStamp(),"mulegoal");count&&anchor.pose.available) {
                     // Test, read-only (mule_goal.h): "mulegoal <n>" logs the movement goal of the n MULEs with a body nearest to
                     // the porter (at most 12): every link by guarded reads, `unreadable` for one that fails.
-                    if(!config.shareEnemyPositions)note("MULEGOAL test: off (share_enemy_positions is not set)\n");
-                    else{
+                    {
                         auto mules=mod::enemies::readMules(*sampler,sampler->base);auto here=mod::puppet::transform(anchor.pose).position;
                         auto metres=[&](const mod::enemies::Mule& m){double d=0;for(int k=0;k<3;++k)d+=(m.position[k]-here[k])*(m.position[k]-here[k]);return std::sqrt(d);};
                         mules.erase(std::remove_if(mules.begin(),mules.end(),[](const mod::enemies::Mule& m){return m.lod!=2;}),mules.end());
@@ -1022,8 +1020,7 @@ namespace mod_runtime {
                     // "mulegoto <cm+1000000>" writes it every tick for 5 s. The goal is logged twice a second, and for 3 s after.
                     // "mulegoto <cm+2000000>": once, for the nearest MULE that stands at its walk goal, watched for 20 s.
                     auto wanted=mod::mulegoal::ask(*argument);
-                    if(!config.shareEnemyPositions)note("MULEGOAL test: off (share_enemy_positions is not set)\n");
-                    else if(!wanted)note("MULEGOAL test: forced refused: offset over 5000 cm\n");
+                    if(!wanted)note("MULEGOAL test: forced refused: offset over 5000 cm\n");
                     else if(muleGoto.active)note("MULEGOAL test: forced refused: the last mulegoto is still watched\n");
                     else{
                         auto mules=mod::enemies::readMules(*sampler,sampler->base);auto here=mod::puppet::transform(anchor.pose).position;

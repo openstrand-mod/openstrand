@@ -2476,19 +2476,9 @@ struct Runtime final:ds::Transport {
     mod::groupmules::Herd fakeHerd;   // the fake world's MULEs (mod_test_mule_*)
 #endif
     void tickGroupEnemyPositions(uint64_t now);
-    // MULE positions (enemy_poses.h): opt-in share_enemy_positions, with share_enemies. The host's game says where the
-    // MULEs near either player stand (the core's unreliable ENEMIES sample, five a second); the guest moves its own
-    // MULEs there with the MULE actor's own teleport, except the ones its porter is fighting hand to hand.
-    mod::enemyposes::Sampler enemyPoseSampler;mod::enemyposes::Corrector enemyPoseCorrector;
-    std::function<bool(uint64_t,const mod::enemyposes::Place&)> enemyMove;bool enemyMoveTried=false;
-    uint64_t enemyPoseAt=0,enemyPoseSent=0,enemyPoseMoved=0,enemyPoseRefused=0,enemyPoseSeen=0;
-    // enemy_position_goal: key -> when the game's checks last let a forced destination through for that MULE.
-    std::map<uint64_t,uint64_t> enemySteered;std::map<std::string,uint64_t> enemySteerRefusals;
-    uint64_t enemySteerWrites=0,enemySteerRefused=0,enemySteerLogAt=0;
     // Lab only (mule_goal.h): the repeated forced destination of "mulegoto", and the watch of the goal after it.
     struct MuleGoto { bool active=false,first=true; uint64_t key=0,until=0,watchUntil=0,logAt=0,writes=0,refusals=0; mod::mulegoal::Chain chain; mod::mulegoal::Vec3 destination{}; std::string stopped; } muleGoto;
     void tickMuleGoto(uint64_t now);
-    void tickEnemyPositions(uint64_t now);
     std::deque<std::pair<uint64_t,ds::State>> echo;
     mod::puppet::ActionCache actionCache;uint64_t animatorVtable=0;
     std::filesystem::path padCommand;bool padRunning=false,posePublished=false,poseLogged=false;
