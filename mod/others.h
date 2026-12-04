@@ -37,8 +37,7 @@ constexpr uint64_t MakeEveryMs=300;       // one new body at a time: making one 
 // ---- Bodies ---------------------------------------------------------------------------------------------------------
 // What the game side gives for one more Sam. own: how a body is made, dressed, parked and removed. drive: the calls that
 // move it; `find` is replaced (the Double drives this body, never the game's resident double). settle: optional, after
-// every drive of a body that exists (the mod keeps the body's inventory component quiet and joins it to the porter's
-// update group there).
+// every drive of a body that exists (the mod keeps the body's inventory component quiet there).
 struct BodyParts {
     puppet::OwnBodyApi own;puppet::DoubleApi drive;
     std::function<void(uint64_t body,uint64_t porter,uint64_t now)> settle;

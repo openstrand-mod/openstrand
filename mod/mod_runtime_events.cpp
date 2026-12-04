@@ -808,21 +808,6 @@ namespace mod_runtime {
         if(kukanCleared!=kukanNoted&&(kukanNoted<3||now-kukanNotedAt>=30000)){kukanNoted=kukanCleared;kukanNotedAt=now;
             note(("BODY the body's inventory component had been switched on by the game: switched off ("+std::to_string(kukanCleared)+" times so far)\n").c_str());}
     }
-    void Runtime::linkBodyUpdate(uint64_t body,uint64_t player){
-        if(!config.bodyUpdateLink||!sampler||!body||!player||(body==linkedBody&&player==linkedPlayer))return;
-        linkedBody=body;linkedPlayer=player;
-        if(joinUpdateGroup(body,player))note("BODY joined to this porter's update group\n");
-    }
-    bool Runtime::joinUpdateGroup(uint64_t body,uint64_t player){
-#ifdef _WIN32
-        static const uint8_t want[16]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57};uint8_t got[16]{};
-        if(!sampler->read(sampler->base+0x23f4040,got,16)||std::memcmp(got,want,16)){note("BODY update link unavailable: the link function differs\n");return false;}
-        reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint32_t)>(sampler->base+0x23f4040)(player+0x208,body,player,0);
-        return true;
-#else
-        (void)body;(void)player;return false;
-#endif
-    }
     void Runtime::tickCrowd(const mod::puppet::Anchor& anchor,const mod::puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now){
         if(!crowdBodies||(!crowdWanted&&!crowdBodies->size()))return;
         uint64_t began=mod::nowUs();

@@ -2251,18 +2251,6 @@ struct Runtime final:ds::Transport {
     uint64_t kukanBody=0,kukanComponent=0,kukanCleared=0,kukanNoted=0,kukanNotedAt=0;
     void quietBodyInventory(uint64_t body,uint64_t now);
     void quietInventoryOf(uint64_t body,uint64_t now,uint64_t& kukanBody,uint64_t& kukanComponent);
-    // The game updates entities joined by update links one after another (a parent and its children are joined this
-    // way) and other entities side by side on its workers. The body is a second entity of the player's kind: code it
-    // runs in its own update reaches this porter's entities through the game's globals, and the game's queue of
-    // deferred calls on an entity takes no lock, so side by side the two corrupted this porter's queues (bad
-    // function pointers, then the game thread waiting for good; about one run in six of an order taken at a
-    // terminal; game_offsets.md, "Deferred rep calls"). Joined to this porter with the game's own link call
-    // (0x23f4040(owner+0x208, other, owner, kind 0), what SetParent uses) the body is never updated beside him.
-    // Since 2026-11-20 the writer is named and skipped for the mod's bodies (repguard.h), so by default bodies are no
-    // longer joined (body_update_link=true joins them again; it is the default only with body_rep_guard=false).
-    uint64_t linkedBody=0,linkedPlayer=0;
-    void linkBodyUpdate(uint64_t body,uint64_t player);
-    bool joinUpdateGroup(uint64_t body,uint64_t player);
     // One tick of the crowd experiment (game thread, after the partner's body was driven).
     void tickCrowd(const mod::puppet::Anchor& anchor,const mod::puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now);
     // The game thread's last tick, for the watchdog on the mod's own thread (guard_win.h, breakEndlessWalk).

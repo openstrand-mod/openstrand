@@ -363,11 +363,10 @@ namespace mod_runtime {
                             auto boots=std::make_shared<mod::puppet::Boots>(std::move(ba),[this](const std::string& row){note(row.c_str());});
                             p.own.boots=[boots](uint64_t body,uint64_t porter){return boots->tick(body,porter);};p.own.dropBoots=[boots](uint64_t){boots->drop();};}
                         catch(const std::exception&){}   // said once for the partner's body above
-                        // As for the partner's body: its inventory component kept quiet, and updated in this porter's group.
-                        struct Kept{uint64_t quietBody=0,quietComponent=0,linkedBody=0,linkedTo=0;};auto kept=std::make_shared<Kept>();
-                        p.settle=[this,kept](uint64_t body,uint64_t porter,uint64_t now){
-                            quietInventoryOf(body,now,kept->quietBody,kept->quietComponent);
-                            if(config.bodyUpdateLink&&porter&&(kept->linkedBody!=body||kept->linkedTo!=porter)){kept->linkedBody=body;kept->linkedTo=porter;joinUpdateGroup(body,porter);}};
+                        // As for the partner's body: its inventory component kept quiet.
+                        struct Kept{uint64_t quietBody=0,quietComponent=0;};auto kept=std::make_shared<Kept>();
+                        p.settle=[this,kept](uint64_t body,uint64_t,uint64_t now){
+                            quietInventoryOf(body,now,kept->quietBody,kept->quietComponent);};
                         return p;};
                     auto bodiesNamed=[this](const char* label){return std::make_unique<mod::others::Bodies>([this,label](uint64_t){
                         return std::make_unique<mod::others::Body>(bodyParts(),[this,label](const std::string& row){note((std::string(label)+row).c_str());});});};
@@ -806,7 +805,6 @@ namespace mod_runtime {
         stages.enter("gear",mod::nowUs());
         repWatch=useOwn?ownEntity:0;
         quietBodyInventory(useOwn?ownEntity:0,now);
-        if(useOwn&&ownEntity)linkBodyUpdate(ownEntity,anchor.entity);
         tickGear(useOwn?ownEntity:0,anchor,now);
         stages.enter("stack",mod::nowUs());
         tickStack(useOwn?ownEntity:0,anchor);
