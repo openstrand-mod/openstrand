@@ -11,7 +11,7 @@
 
 namespace launcher::advice {
 // Everything a play style sets. Keys and the distances of far characters are the player's own and never touched.
-struct Set {GroupChoices choices;bool quickChat=false,newFeatures=false;};
+struct Set {GroupChoices choices;bool quickChat=false;};
 enum class Style {Story,Together,Own,Everything,Custom};
 struct StyleText {
     Style style;

@@ -5,13 +5,15 @@ namespace launcher::advice {
 const std::vector<StyleText>& styles() {
     static const std::vector<StyleText> v{
         {Style::Story,"Story with friends","Recommended. For 2 to 4 friends at about the same place in the story.",
-         {"One set of an order's cases is enough. Each of you still hands in and finishes your own order, so everyone's story moves on.",
+         {"Friends with the same story order share its cases through the server: each case is in one porter's hands at a time. Whoever takes it has it, and the others' copies go. Each of you still hands in and finishes your own order, so everyone's story moves on.",
+          "You can hand cargo to a friend next to you (H) and load it onto their vehicle.",
           "Finishing an order with cases missing needs a friend to agree (hold F10).",
           "A cutscene is skipped when more than half of you vote for it.",
           "Players near each other meet the same MULEs in the same places."},
          "You may wait for a friend who carries the last case, and for up to about two minutes after they leave."},
         {Style::Together,"Stay together","For a group that always plays at the same time and wants to do everything side by side.",
          {"Missing cases appear once everyone with the order is at the destination.",
+          "Cargo is handed over and loaded as in Story with friends.",
           "An order is finished only with every case.",
           "A cutscene is skipped only when everyone votes for it."},
          "One player who is away or idle holds up the others. Choose another style when someone has to leave for a while."},
@@ -19,9 +21,10 @@ const std::vector<StyleText>& styles() {
          {"You see each other and each other's structures, and deliver alone.",
           "Nobody waits for anybody, and everyone skips cutscenes on their own."},
          "Your stories drift apart quickly, and then you can no longer share orders."},
-        {Style::Everything,"Try everything","For testers. Turns on every finished option.",
-         {"Story cargo as in Story with friends.",
-          "Shared bosses, fights, craters, vehicles, ziplines, map pins, gestures, quick chat and more."},
+        {Style::Everything,"Everything new (for testers)","For testers. Turns on the story co-op options that still need testing, as well as Story with friends.",
+         {"Story cargo, hand-over and loading as in Story with friends.",
+          "Signals, shouts, blood rescue, lost-cargo notices, shared story bosses, craters, vehicles, ziplines, map pins, gestures, quick chat and more.",
+          "Options marked Unfinished or In development stay off."},
          "More keys to know and more that can go wrong. Back up your saves first (Saves page), and choose it only when the whole group does."},
     };
     return v;
@@ -32,28 +35,30 @@ const StyleText& text(Style s) {
 }
 namespace {
 // The options that show a known fault or a missing part (options_text.cpp "Unfinished") are never turned on by a style.
-bool unfinished(const std::string& key){return key=="group_scan"||key=="others_death_pose";}
+bool unfinished(const std::string& key){return key=="group_scan";}
+// The modes that are in development and not ready for testing (options_text.cpp): "Everything new" leaves them off.
+bool notReady(const std::string& key){return key=="group_replays"||key=="group_boss_replays"||key=="fight_handoff";}
 std::string flag(bool b){return b?"1":"0";}
 }
 Set apply(Style style,Set s) {
     if(style==Style::Custom)return s;
     const GroupChoices d;
     auto& c=s.choices;
-    c.storyCases=d.storyCases;c.storyFinish=d.storyFinish;c.storyEarly=d.storyEarly;
+    c.storyCases=false;c.storyFinish=d.storyFinish;c.storyEarly=d.storyEarly;
     c.cutsceneSkip=d.cutsceneSkip;
     c.spectate=c.storyBosses=c.hostFights=c.joinFights=c.enemyPositions=false;
     c.enemyAuthority=d.enemyAuthority;   // on in every style
-    for(auto& e:extras())c.*e.field=false;
-    s.quickChat=s.newFeatures=false;
-    if(style==Style::Own)return s;
+    for(auto& e:extras())c.*e.field=e.on;   // materials, signs and loading are on in a style, off in none but the next line
+    s.quickChat=false;
+    if(style==Style::Own){c.groupLoad=false;return s;}
     c.storyCases=true;c.storyEarly="ask";c.cutsceneSkip="majority";c.enemyPositions=true;
     if(style==Style::Together){c.storyFinish="together";c.storyEarly="all";c.cutsceneSkip="all";}
     if(style==Style::Everything){
-        c.spectate=c.storyBosses=c.hostFights=c.joinFights=true;s.quickChat=s.newFeatures=true;
+        c.spectate=c.storyBosses=true;s.quickChat=true;
 #ifndef MUTANT_ADVICE_UNFINISHED
-        for(auto& e:extras())c.*e.field=!unfinished(e.key);
+        for(auto& e:extras())c.*e.field=!unfinished(e.key)&&!notReady(e.key);
 #else
-        for(auto& e:extras())c.*e.field=true;
+        for(auto& e:extras())c.*e.field=!notReady(e.key);
 #endif
     }
     return s;
@@ -70,7 +75,7 @@ const std::vector<Setting>& settings() {
     static const std::vector<Setting> v=[]{
         std::vector<Setting> o{
             {"share_story_cases","Split story cargo","1",{
-                {"1","On","One set of cases is enough: a case a friend hands in waits at your destination, and you hand it in yourself. Works with friends who have the same order under way."},
+                {"1","On","Friends with the same story order share its cases through the server. Each case is in one porter's hands at a time: whoever takes it has it, and the others' copies go. You each still hand in your own order."},
                 {"0","Off","Nothing is shared: each of you carries and delivers every case."}}},
             {"story_finish","Finish story orders","each",{
                 {"each","Each player on their own","Nobody waits for the others to finish. Your stories drift apart if someone delivers much later."},
@@ -94,20 +99,24 @@ const std::vector<Setting>& settings() {
         };
         struct T {const char* key;const char* label;const char* on;const char* off;};
         static const T toggles[]={
-            {"new_group_features","New group-play features","Adds signals, shouts, giving blood, handing over cargo, lost-cargo notices, materials and signs. More keys to know.","You cannot hand cargo to a friend, give blood or signal."},
             {"quick_chat","Quick chat wheel","Hold X for eight ready lines. While it is open, keys 1 to 8 belong to it.","You talk by text chat or voice only."},
             {"spectate","Watch other players' deliveries","You can watch a friend's view. Your own porter stands still meanwhile, so stop somewhere safe.","You see friends when they are near you or on the map."},
             {"group_bosses","Story bosses together","Players near each other fight one boss with one health bar. Those who do not want it should keep away.","Each of you fights your own boss, side by side."},
             {"host_fights","Offer my fights","Friends near you may enter your fight with catchers as visitors.","You fight catchers alone."},
             {"join_fights","Join offered fights","Your game joins a friend's fight when you are near. You can be hurt in it.","You are left out of friends' fights."},
+            {"group_signals","Signals of players near","Friends near you who are down, caught or calling are told to you by name.","You are not told when a friend near you is down or caught."},
+            {"group_shout","Shouts","A friend's call within 80 m is voiced on their body. Needs signals.","Calls are silent."},
+            {"group_rescue","Blood for a player who is down","Press N next to a friend who is down or caught to give them blood.","You cannot give a friend blood."},
+            {"lost_cargo_notices","Lost cargo notices","You are told when a friend delivers cargo you lost.","You are not told."},
+            {"group_materials","Materials and repairs together","Materials and repairs of a structure follow the structure, whoever pays.","Materials and repairs stay in each game."},
+            {"group_signs","Signs at once","Signs your friends put up stand in your world within seconds.","Signs reach you only the slow way."},
             {"group_pull_free","Help a caught player struggle free","Press N next to a caught friend to help them.","A caught player has to struggle free alone."},
-            {"group_carry","Carry a player who is down","Press H next to a friend who is down or caught. H also hands over cargo, when nobody near is down.","A player who is down waits for the game to bring them back."},
+            {"group_carry","Carry a player who is down","Press H next to a friend who is down or caught. H also hands over cargo: while a friend near you is down or caught, or you carry one, H carries; otherwise it hands over.","A player who is down waits for the game to bring them back."},
             {"group_load","Load cargo onto a friend's vehicle","Your hand-over key puts the cargo you hold onto a friend's vehicle. A case that does not fit is left beside it.","Only the owner loads a vehicle."},
             {"gestures","Gestures","Keys 1 to 5 on the number pad. Friends near you see it.","No gestures."},
             {"group_roster","Player list","Hold O to see who is on the server, how far away and in what state.","You find friends on the map only."},
             {"group_scan","Share Odradek scans","Friends near you are told what your scan found, as a message and marks.","Your scans are yours alone."},
             {"group_markers","Share map pins","Your pins show on your friends' maps with your name, and theirs on yours. The map gets busier.","Your pins are yours alone."},
-            {"others_death_pose","Death animation of others","A friend who dies should collapse where they fell.","A friend who dies is shown standing."},
             {"rider_pose","Seated riders","A friend who rides along sits in the seat.","A friend who rides along stands on the vehicle."},
             {"vehicle_push","Solid vehicles","You cannot walk or drive through a friend's vehicle, and it can block your way.","Friends' vehicles do not block you."},
             {"parked_vehicles","Vehicles left for the others","A vehicle you leave for 3 seconds may be taken by a friend, and the first to get in has it.","Nobody else can take your vehicle."},
@@ -120,7 +129,9 @@ const std::vector<Setting>& settings() {
             {"group_boss_replays","Story boss on demand","Fight a whale or titan replay together without the story save.","Those bosses are met in the story only."},
             {"fight_handoff","Fights carry on when a player leaves","Another player takes the fight over.","The fight ends for everyone when its player leaves."},
         };
-        for(auto& t:toggles)o.push_back({t.key,t.label,"",{{"1","On",t.on},{"0","Off",t.off}}});
+        // group_load, group_materials and group_signs are on in the recommended style, so recommended is "1" for them
+        for(auto& t:toggles){const std::string k=t.key;const bool on=k=="group_load"||k=="group_materials"||k=="group_signs";
+            o.push_back({t.key,t.label,on?"1":"",{{"1","On",t.on},{"0","Off",t.off}}});}
         return o;
     }();
     return v;
@@ -131,7 +142,6 @@ const Setting* setting(const std::string& key) {
 }
 std::string valueOf(const Set& s,const std::string& key) {
     if(key=="quick_chat")return flag(s.quickChat);
-    if(key=="new_group_features")return flag(s.newFeatures);
     for(auto& kv:groupChoicesPairs(s.choices))if(kv.first==key)return kv.second;
     return {};
 }
@@ -170,7 +180,6 @@ const std::pair<const char*,Style> RuleNames[]={{"story",Style::Story},{"togethe
 // `s` with one setting at `value` (one of its values).
 Set with(Set s,const std::string& key,const std::string& value) {
     if(key=="quick_chat"){s.quickChat=value=="1";return s;}
-    if(key=="new_group_features"){s.newFeatures=value=="1";return s;}
     std::string ini;
     for(auto& kv:groupChoicesPairs(s.choices))ini=strand::iniSet(ini,"launcher",kv.first,kv.first==key?value:kv.second);
     s.choices=groupChoicesFromIni(ini);return s;
@@ -181,7 +190,7 @@ bool styleNamed(const std::string& name,Style& out) {
 }
 }
 bool shared(const std::string& key) {
-    for(auto own:{"quick_chat","spectate","gestures","group_roster","others_death_pose","rider_pose","vehicle_push"})if(key==own)return false;
+    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push"})if(key==own)return false;
     return setting(key)!=nullptr;
 }
 std::string rule(const Set& s) {

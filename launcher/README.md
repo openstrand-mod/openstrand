@@ -122,7 +122,7 @@ Source comments cite section titles of this file's earlier version:
 | <a id="a-group-on-one-server"></a>A group on one server | [launcher.md](../docs/reference/launcher.md#group-play-on-an-openstrand-server) |
 | <a id="player-keys"></a>Player keys | [launcher.md](../docs/reference/launcher.md#group-invite-dsg--player-id-and-player-keys) |
 | <a id="server-owner"></a>Server owner | [launcher.md](../docs/reference/launcher.md#server-owner-window-and-headless-cli-ownerh-ownercpp) |
-| <a id="your-colour"></a>Your colour | [launcher.md](../docs/reference/launcher.md#choices-my-strand-who-i-see-collections-and-your-colour) |
+| <a id="your-colour"></a>Your colour (removed) | [launcher.md](../docs/reference/launcher.md#choices-my-strand-who-i-see-and-collections) |
 | <a id="challenges"></a>Challenges | [launcher.md](../docs/reference/launcher.md#challenges-tab) |
 | <a id="diagnostics-for-a-bug-report"></a>Diagnostics for a bug report | [launcher.md](../docs/reference/launcher.md#diagnostics-session-logs-and-firewall-check) |
 | <a id="session-diagnostics"></a>Session diagnostics | [launcher.md](../docs/reference/launcher.md#diagnostics-session-logs-and-firewall-check) |

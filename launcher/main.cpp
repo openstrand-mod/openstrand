@@ -45,7 +45,6 @@ std::unique_ptr<Network> net;
 LaunchOptions options;
 fs::path settingsFile,executable;
 int selectedTab=0,choice=0;
-std::string yourColour="auto";
 unsigned othersDrawn=GroupOthers;   // Settings: other players drawn as full bodies
 launcher::GroupChoices groupChoices;   // the Group settings page (group_features.h)
 bool styleForAll=true,styleWasSet=false;   // as host: everyone who joins uses this launcher's group settings; whether this launcher set the server's rule
@@ -66,7 +65,7 @@ std::string hostNote;       // the one quiet line for a launcher.ini that had gr
 std::string playLine;       // "Playing: <name> - <place>, 0:27:51" on the Play page
 void afterSavesChanged();
 void requireStart();
-bool lan=true,tailscale=true,privacy=false,sharedWorld=false,buildReceived=true,quickChat=false,testMode=false,newGroupFeatures=false,publishJobs=false,pasteGroup=false,initializing=true,joinAfterScan=false,joinScanStarted=false,remembered=false;
+bool lan=true,tailscale=true,privacy=false,sharedWorld=false,buildReceived=true,quickChat=false,publishJobs=false,pasteGroup=false,initializing=true,joinAfterScan=false,joinScanStarted=false,remembered=false;
 std::string joinQuery;
 HWND ringControl=nullptr;   // the control the pad last moved to: the windows frame it (padnav_win.h drawRing)
 unsigned port=49000;
@@ -102,9 +101,9 @@ ds::voice::Settings voiceSettings;
 ds::voice::VoiceWorker voiceWorker;
 bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=false;
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
-enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,Invite,Copy,Leave,Ready,BackUp,OpenSaves,GamePath,Port,Lan,Tailscale,Privacy,Protocol,Guide,Home,Diagnose,World,HostSave,Import,Remove,LegacyLobby,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,TestModeBox,OthersDrawn,
+enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,Invite,Copy,Leave,Ready,BackUp,OpenSaves,GamePath,Port,Lan,Tailscale,Privacy,Protocol,Guide,Home,Diagnose,World,HostSave,Import,Remove,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,StoryCases=300,QuickChatBox,Spectate,StoryBosses,FightsHost,FightsJoin,EnemyPos,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,HostLegacy,StoryFinish,StoryEarly};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,StoryCases=300,QuickChatBox,Spectate,StoryBosses,FightsHost,FightsJoin,EnemyPos,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,HostLegacy,StoryFinish,StoryEarly};
 const char* PolicyNames[]={"friends","solo","public"};
 const char* CutsceneRules[]={"each","majority","all","host"};   // the order of the choices of CutsceneSkip
 HWND child(int id){return GetDlgItem(window,id);}
@@ -118,12 +117,12 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // position and keeps each field inside the frame the window paints for it (theme_win.h). Controls are created by
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
-enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,OthersDeath,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,BossReplays,FightHandoff,
-      RouteKey,BoardKey,HostileKey,CutsceneWindow,HandoverKey,StrandboxKey,StyleStory,StyleTogether,StyleOwn,StyleAll,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
+enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,BossReplays,FightHandoff,
+      RouteKey,BoardKey,HostileKey,CutsceneWindow,HandoverKey,StrandboxKey,StyleStory,StyleTogether,StyleOwn,StyleAll,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
-      {OthersDeath,"others_death_pose"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
+      {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},{BossReplays,"group_boss_replays"},{FightHandoff,"fight_handoff"}};
-enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes};
+enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HLegacy,HLegacyPlay,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes};
 int scrollY[Pages]={},contentBottom=0,viewportH=0,contentTop=0,logicalW=0,logicalH=0,maxScroll=0;
 std::vector<int> headingIds;                  // static headings: a hairline runs from the text to the right edge (paintRules)
 std::wstring helpTexts[Pages];                // what the help strip shows on each page (helpFor, setHelpText)
@@ -158,8 +157,20 @@ void place(int id,int x,int y,int w,int h){
 std::map<int,std::string> controlNames;
 HWND tips=nullptr;
 std::wstring tipText;
+// A check box or radio button says in its own label how far its feature is: "New - please test", "Legacy" or "In development"
+// (options_text.h). The style tiles are too narrow for it: their help line and the style text say it.
+std::wstring withBadge(const char* name,const wchar_t* klass,const wchar_t* text,DWORD style){
+    std::wstring shown=text?text:L"";
+    auto kind=style&BS_TYPEMASK;
+    if(wcscmp(klass,L"BUTTON")||(kind!=BS_AUTOCHECKBOX&&kind!=BS_AUTORADIOBUTTON)||!strncmp(name,"Style",5))return shown;
+    auto o=launcher::optiontext::forControl(name);
+    if(!o)return shown;
+    auto badge=launcher::optiontext::badge(*o);
+    if(!badge.empty()&&shown.find(L"(legacy)")==std::wstring::npos)shown+=L"  ("+wtext(badge)+L")";
+    return shown;
+}
 HWND controlNamed(const char* name,int page,int id,const wchar_t* klass,const wchar_t* text,DWORD style=0){
-    auto h=control(page,id,klass,text,style);
+    auto h=control(page,id,klass,withBadge(name,klass,text,style).c_str(),style);
     if(wcscmp(klass,L"STATIC")){
         controlNames[id]=name;
         if(tips){TOOLINFOW ti{};ti.cbSize=sizeof(ti);ti.uFlags=TTF_IDISHWND|TTF_SUBCLASS;ti.hwnd=window;ti.uId=reinterpret_cast<UINT_PTR>(h);ti.lpszText=LPSTR_TEXTCALLBACKW;SendMessageW(tips,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&ti));}
@@ -173,11 +184,11 @@ int wrapH(int id,int w){auto c=child(id);auto t=text(c);if(t.empty())return 0;re
 int optionH(int id,int w){auto t=text(child(id));if(t.empty())return th::sizes.checkRow;return std::max<int>(th::sizes.checkRow,ui::lg(ui::textHeight(t,ui::px(w-32),ui::state().body))+10);}
 // The play style and the consequences (advice.h).
 namespace ad=launcher::advice;
-ad::Set adviceSet(){return ad::Set{groupChoices,quickChat,newGroupFeatures};}
-void takeStyle(ad::Style st){auto a=ad::apply(st,adviceSet());groupChoices=a.choices;quickChat=a.quickChat;newGroupFeatures=a.newFeatures;}
+ad::Set adviceSet(){return ad::Set{groupChoices,quickChat};}
+void takeStyle(ad::Style st){auto a=ad::apply(st,adviceSet());groupChoices=a.choices;quickChat=a.quickChat;}
 const std::pair<int,ad::Style> StyleTiles[]={{StyleStory,ad::Style::Story},{StyleTogether,ad::Style::Together},{StyleOwn,ad::Style::Own},{StyleAll,ad::Style::Everything}};
 const std::pair<int,const char*> StyleLists[]={{StoryFinish,"story_finish"},{StoryEarly,"story_early_finish"},{CutsceneSkip,"cutscene_skip"}};
-const std::pair<int,const char*> StyleSwitches[]={{StoryCases,"share_story_cases"},{EnemyPos,"group_enemy_positions"},{EnemyAuth,"group_enemy_authority"},{NewGroupFeatures,"new_group_features"},{QuickChatBox,"quick_chat"},{Spectate,"spectate"},{StoryBosses,"group_bosses"},{FightsHost,"host_fights"},{FightsJoin,"join_fights"}};
+const std::pair<int,const char*> StyleSwitches[]={{StoryCases,"share_story_cases"},{EnemyPos,"group_enemy_positions"},{EnemyAuth,"group_enemy_authority"},{QuickChatBox,"quick_chat"},{Spectate,"spectate"},{StoryBosses,"group_bosses"},{FightsHost,"host_fights"},{FightsJoin,"join_fights"}};
 int effectId(const std::string& key){auto& v=ad::settings();for(size_t i=0;i<v.size();++i)if(v[i].key==key)return EffectBase+int(i);return 0;}
 // The choices as the controls show them (after a style, and when the page is made).
 void showChoices(){
@@ -354,7 +365,7 @@ void writeSettings(){
     std::string name=utf8(player),game=utf8(gameFolder);
     if(name.find_first_of("\r\n")!=std::string::npos||game.find_first_of("\r\n")!=std::string::npos)return;
     std::vector<std::pair<std::string,std::string>> pairs{{"name",name},{"game",game},{"choice",std::to_string(choice)},{"port",std::to_string(port)},{"lan",std::to_string(lan)},{"tailscale",std::to_string(tailscale)},
-        {"your_colour",yourColour},{"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"quick_chat",std::to_string(quickChat)},{"challenge",challenge},{"test_mode",std::to_string(testMode)},{"new_group_features",std::to_string(newGroupFeatures)},{"publish_jobs",std::to_string(publishJobs)},{"port_mapping",std::to_string(portMapping)},{"show_all_settings",std::to_string(showAll)},{"show_advanced",std::to_string(showAdvanced)},{"style_for_all",std::to_string(styleForAll)},{"style_was_set",std::to_string(styleWasSet)}};
+        {"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"quick_chat",std::to_string(quickChat)},{"challenge",challenge},{"publish_jobs",std::to_string(publishJobs)},{"port_mapping",std::to_string(portMapping)},{"show_all_settings",std::to_string(showAll)},{"show_advanced",std::to_string(showAdvanced)},{"style_for_all",std::to_string(styleForAll)},{"style_was_set",std::to_string(styleWasSet)}};
     for(auto& kv:pf::hostPairs(hostSet))pairs.push_back(std::move(kv));
     for(auto& kv:pl::settingPairs(directorySetting))pairs.push_back(std::move(kv));
     for(auto& kv:ds::voice::settingsPairs(voiceSettings))pairs.push_back(std::move(kv));
@@ -384,7 +395,7 @@ void shareStyle(const Session& s,const strand::Policy& rules){
     styleNote.clear();
     auto now=rules.value("play_style");
     if(now.empty()){if(styleForAll)styleNote=" The running group server is older: friends choose their own play style.";return;}
-    auto want=styleForAll?launcher::advice::rule(launcher::advice::Set{s.choices,s.quickChat,s.newGroupFeatures}):std::string("players");
+    auto want=styleForAll?launcher::advice::rule(launcher::advice::Set{s.choices,s.quickChat}):std::string("players");
     if(!styleForAll&&!styleWasSet)return;   // a rule the owner set in another way stays
     bool ok=now==want;std::string why;
     if(!ok)try{
@@ -411,7 +422,7 @@ uint32_t groupKey(){if(!groupSecret){groupSecret=random32();writeSettings();}ret
 // Windows Firewall's verdict for the game's two UDP ports, read when the launcher starts and when a lobby opens.
 Firewall firewall=Firewall::Unknown;
 void readFirewallNow(){if(!gameFolder.empty())firewall=readFirewall(fs::path(gameFolder)/"ds.exe",{port,port+1});}
-Session chosenSession(){Session s;s.colour=yourColour;s.name=utf8(player);s.port=port;s.sharedWorld=sharedWorld;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.testMode=testMode;s.newGroupFeatures=newGroupFeatures;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}   // a guest's choice is replaced by the host's (net_win.h)
+Session chosenSession(){Session s;s.name=utf8(player);s.port=port;s.sharedWorld=sharedWorld;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}   // a guest's choice is replaced by the host's (net_win.h)
 void render();
 // ---- A group server's rules (strand.h): the join screen and "My strand on this server", each a window of its own
 // over the launcher, which is disabled while one is open. Built without being seen on a screen (README).
@@ -1697,7 +1708,7 @@ void layoutPlay(int W){
     for(int i=0;i<4;++i){int id=i<3?Host+i:PubChoice;SendMessageW(child(id),BM_SETCHECK,i==choice?BST_CHECKED:BST_UNCHECKED,0);show(id,!lobby);}
     {   // Host a game asks one question (Shared story / Each our own story); the legacy lobby is the third choice
         bool hostPage=!lobby&&choice==0;
-        for(int id:{HostShared,HostOwn,HostLegacy})show(id,hostPage);
+        for(int id:std::initializer_list<int>{HostShared,HostOwn,HLegacyPlay,HostLegacy})show(id,hostPage);
         SendMessageW(child(HostShared),BM_SETCHECK,hostsGroup()&&hostSet.story==pf::Story::Shared?BST_CHECKED:BST_UNCHECKED,0);
         SendMessageW(child(HostOwn),BM_SETCHECK,hostsGroup()&&hostSet.story==pf::Story::Own?BST_CHECKED:BST_UNCHECKED,0);
         SendMessageW(child(HostLegacy),BM_SETCHECK,hostsGroup()?BST_UNCHECKED:BST_CHECKED,0);
@@ -1742,7 +1753,7 @@ void layoutPlay(int W){
         int gap=10,tw=(W-3*gap)/4;
         for(int i=0;i<4;++i)place(i<3?Host+i:PubChoice,X0+i*(tw+gap),y,tw,50);
         y+=50+14;
-        if(choice==0)for(int id:{HostShared,HostOwn,HostLegacy}){int oh=optionH(id,W);place(id,X0,y,W,oh);y+=oh+4;}
+        if(choice==0){for(int id:{HostShared,HostOwn}){int oh=optionH(id,W);place(id,X0,y,W,oh);y+=oh+4;}y+=10;place(HLegacyPlay,X0,y,W,26);y+=32;int oh=optionH(HostLegacy,W);place(HostLegacy,X0,y,W,oh);y+=oh+4;}
         if(choice==0)y+=8;
         if(!join&&!pub){int h=wrapH(203,W);place(203,X0,y,W,h);y+=h+12;}
         if(hostingGroup()){place(Invite,X0,y,W-170,46);place(Copy,X0+W-160,y,160,46);y+=46+10;}
@@ -1830,18 +1841,20 @@ void layoutSettings(int W){
     int y=0,col=std::min(470,W*52/100),half=(W-16)/2;
     auto option=[&](int id,int x,int w){int h=optionH(id,w);place(id,X0+x,y,w,h);y+=h+4;};
     bool adv=showAdvanced;
-    for(int id:std::initializer_list<int>{232,YourColour,221,Port,Privacy,World,LegacyLobby,CoopRules,TestModeBox,PublishJobs,223,GroupPolicy,224,HLinks,Protocol,222})show(id,adv);
+    for(int id:std::initializer_list<int>{221,Port,Privacy,World,CoopRules,PublishJobs,223,GroupPolicy,224,HLinks,Protocol,222})show(id,adv);
     place(HGame,X0,y,W,26);y+=34;
     int h=wrapH(220,W);place(220,X0,y,W,h);y+=h+6;place(GamePath,X0,y,W,th::sizes.field);y+=th::sizes.field+10;
     y+=settingsRow(225,OthersDrawn,y,col,100,W)+0;
-    if(adv){y+=settingsRow(232,YourColour,y,col,240,W);y+=settingsRow(221,Port,y,col,100,W);}
+    if(adv){y+=settingsRow(221,Port,y,col,100,W);}
     y+=14;place(HGroup,X0,y,W,26);y+=34;
-    place(Lan,X0,y,half,th::sizes.checkRow);place(Tailscale,X0+half+16,y,half,th::sizes.checkRow);y+=th::sizes.checkRow+4;
     option(PortMapBox,0,W);h=wrapH(PortFx,W-30);place(PortFx,X0+30,y-2,W-30,h);y+=h+6;
     option(BuildReceived,0,W);
-    if(adv){option(Privacy,0,W);option(World,0,W);option(LegacyLobby,0,W);
+    y+=14;place(HLegacy,X0,y,W,26);y+=34;
+    place(Lan,X0,y,half,th::sizes.checkRow);place(Tailscale,X0+half+16,y,half,th::sizes.checkRow);y+=th::sizes.checkRow+4;
+    if(adv){option(Privacy,0,W);option(World,0,W);}
+    if(adv){
         y+=16;place(CoopRules,X0,y,W,26);y+=34;
-        option(TestModeBox,0,W);option(PublishJobs,0,W);
+        option(PublishJobs,0,W);
         y+=6;y+=settingsRow(223,GroupPolicy,y,col,340,W)+2;
         h=wrapH(224,W);place(224,X0,y,W,h);y+=h+4;}
     y+=16;
@@ -1855,7 +1868,7 @@ void layoutSettings(int W){
     if(adv){place(HLinks,X0,y,W,26);y+=34;
         place(Protocol,X0,y,std::min(W,460),th::sizes.button);y+=th::sizes.button+12;
         h=wrapH(222,W);place(222,X0,y,W,h);}
-    bool edit=!net->lobby;for(int id:{GamePath,Port,Lan,Tailscale,Privacy,World,LegacyLobby,BuildReceived,GroupPolicy,TestModeBox,OthersDrawn,YourColour,PublishJobs,PortMapBox})EnableWindow(child(id),edit);
+    bool edit=!net->lobby;for(int id:{GamePath,Port,Lan,Tailscale,Privacy,World,BuildReceived,GroupPolicy,OthersDrawn,PublishJobs,PortMapBox})EnableWindow(child(id),edit);
     bool voiceOn=voiceSettings.mode!=ds::voice::Mode::Off;
     EnableWindow(child(VoicePtt),voiceSettings.mode==ds::voice::Mode::PushToTalk);
     for(int id:{VoiceVolume,VoiceInput,VoiceOutput})EnableWindow(child(id),voiceOn);
@@ -1911,11 +1924,12 @@ void layoutGroup(int W){
         head(HCutscenes);
         list(269,CutsceneSkip,"cutscene_skip");
         if(groupChoices.cutsceneSkip!="each"){row(270,CutsceneVote,100);row(277,CutsceneWindow,100);}
-        head(HTogether);box(NewGroupFeatures,"new_group_features");box(QuickChatBox,"quick_chat");box(GroupRoster,"group_roster");box(Spectate,"spectate");box(GestureBox,"gestures");
+        head(HTogether);box(QuickChatBox,"quick_chat");box(GroupRoster,"group_roster");box(Spectate,"spectate");box(GestureBox,"gestures");
         head(HHelping);box(GroupPullFree,"group_pull_free");box(GroupCarry,"group_carry");box(GroupLoad,"group_load");
-        head(HSeeing);box(GroupMarkers,"group_markers");box(GroupBoard,"group_board");box(GroupScan,"group_scan");box(RiderPose,"rider_pose");box(OthersDeath,"others_death_pose");
+        head(HSeeing);box(GroupMarkers,"group_markers");box(GroupBoard,"group_board");box(GroupScan,"group_scan");box(RiderPose,"rider_pose");
         head(HWorld);box(ParkedVehicles,"parked_vehicles");box(VehiclePush,"vehicle_push");box(GroupZiplines,"group_ziplines");box(GroupFootpaths,"group_footpaths");box(GroupWear,"group_wear");box(GroupVoidouts,"group_voidouts");
         head(HFights);box(EnemyPos,"group_enemy_positions");box(EnemyAuth,"group_enemy_authority");box(StoryBosses,"group_bosses");box(FightsHost,"host_fights");box(FightsJoin,"join_fights");box(FightHandoff,"fight_handoff");box(GroupReplays,"group_replays");box(BossReplays,"group_boss_replays");
+        head(HNewTest);box(GroupSignals,"group_signals");box(GroupShout,"group_shout");box(GroupRescue,"group_rescue");box(LostCargoNotices,"lost_cargo_notices");box(GroupMaterials,"group_materials");box(GroupSigns,"group_signs");
         head(HOthers);line(264,0,8);row(265,BodyDetail,100);row(266,BodyHide,100);
         head(HKeys);
         row(273,RouteKey,160);row(294,HandoverKey,160);row(295,StrandboxKey,160);row(274,BoardKey,160);row(275,HostileKey,160);
@@ -2425,7 +2439,6 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==ChRecorded&&event==LBN_SELCHANGE)showRecorded();
             if(id==ChServer&&event==LBN_SELCHANGE){int i=selectedRow(ChServer);if(i>=0&&i<int(serverList.size()))set(243,wtext(serverList[size_t(i)].text()));}
             if(id==ChPaste&&event==EN_CHANGE){auto v=utf8(text(child(ChPaste)));set(243,v.empty()?L"":wtext(challenges::describe(v)));}
-            if(id==YourColour&&event==CBN_SELCHANGE){auto i=SendMessageW(child(YourColour),CB_GETCURSEL,0,0);if(i>=0&&size_t(i)<=world::colours::Palette.size()){yourColour=i?world::colours::Palette[size_t(i)-1].name:"auto";saveSettings();}}
             if(id==Name&&event==EN_CHANGE){player=text(child(Name));saveSettings();}
             if(id==GamePath&&event==EN_CHANGE){gameFolder=text(child(GamePath));saveSettings();}
             if(id==OthersDrawn&&event==EN_CHANGE){auto v=utf8(text(child(OthersDrawn)));if(!v.empty()&&v.size()<=2&&v.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(v));if(n<=32){othersDrawn=n;saveSettings();}}}
@@ -2467,7 +2480,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(event==BN_CLICKED){
                 if(id>=JRefresh&&id<=JClear)jobAction(id);
                 if(id>=Host&&id<=Solo){choice=id-Host;saveSettings();render();scan(true);}
-                if(id==HostShared||id==HostOwn||id==HostLegacy){if(id==HostLegacy)hostSet.mode=pf::Mode::Legacy;else{hostSet.mode=pf::Mode::Group;hostSet.story=id==HostShared?pf::Story::Shared:pf::Story::Own;}SendMessageW(child(LegacyLobby),BM_SETCHECK,hostsGroup()?BST_UNCHECKED:BST_CHECKED,0);saveSettings();render();}
+                if(id==HostShared||id==HostOwn||id==HostLegacy){if(id==HostLegacy)hostSet.mode=pf::Mode::Legacy;else{hostSet.mode=pf::Mode::Group;hostSet.story=id==HostShared?pf::Story::Shared:pf::Story::Own;}saveSettings();render();}
                 if(id==PlayChange)playthroughsView();
                 if(id==PubChoice){choice=3;saveSettings();render();if(!publicLoaded&&!directorySetting.empty())startPublicList();else showPublic();}
                 if(id==PubRefresh)startPublicList();
@@ -2500,7 +2513,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==UpdateInstall)startUpdateDownload(false);
                 if(id==UpdateSkip&&updateOffer){updateSettings.skipped=updateOffer->tag;updateOffer.reset();updateNote="Skipped. You will be told about a newer version.";writeSettings();updateShow();}
                 if(id==UpdateAuto||id==UpdatePre){auto on=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;(id==UpdateAuto?updateSettings.check:updateSettings.prereleases)=on;if(id==UpdatePre)updateSettings.skipped.clear();saveSettings();}
-                if(id==Lan||id==Tailscale||id==Privacy||id==World||id==LegacyLobby||id==BuildReceived||id==TestModeBox||id==NewGroupFeatures||id==PublishJobs||id==PortMapBox){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==Lan)lan=checked;if(id==Tailscale)tailscale=checked;if(id==Privacy)privacy=checked;if(id==World)sharedWorld=checked;if(id==LegacyLobby)hostSet.mode=checked?pf::Mode::Legacy:pf::Mode::Group;if(id==BuildReceived)buildReceived=checked;if(id==TestModeBox)testMode=checked;if(id==NewGroupFeatures)newGroupFeatures=checked;if(id==PublishJobs)publishJobs=checked;if(id==PortMapBox){portMapping=checked;if(!checked)stopPortMapping();}saveSettings();if(id==NewGroupFeatures)render();}
+                if(id==Lan||id==Tailscale||id==Privacy||id==World||id==BuildReceived||id==PublishJobs||id==PortMapBox){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==Lan)lan=checked;if(id==Tailscale)tailscale=checked;if(id==Privacy)privacy=checked;if(id==World)sharedWorld=checked;if(id==BuildReceived)buildReceived=checked;if(id==PublishJobs)publishJobs=checked;if(id==PortMapBox){portMapping=checked;if(!checked)stopPortMapping();}saveSettings();}
                 if(id==StoryCases||id==QuickChatBox||id==Spectate||id==StoryBosses||id==EnemyPos||id==EnemyAuth||id==FightsHost||id==FightsJoin){
                     auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;auto& g=groupChoices;
                     bool* flag=id==StoryCases?&g.storyCases:id==QuickChatBox?&quickChat:id==Spectate?&g.spectate:id==StoryBosses?&g.storyBosses:id==EnemyPos?&g.enemyPositions:id==EnemyAuth?&g.enemyAuthority:id==FightsHost?&g.hostFights:&g.joinFights;
@@ -2547,9 +2560,9 @@ void buildControls(){
     label(0,252,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);    control(0,Host,L"BUTTON",L"Host a game",BS_AUTORADIOBUTTON|WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend",BS_AUTORADIOBUTTON);control(0,Solo,L"BUTTON",L"Play solo",BS_AUTORADIOBUTTON);control(0,PubChoice,L"BUTTON",L"Public servers",BS_AUTORADIOBUTTON);
     label(0,253,L"");control(0,PlayChange,L"BUTTON",L"Change...");
     control(0,HostShared,L"BUTTON",wtext(pf::hostLabel(pf::Mode::Group,pf::Story::Shared)).c_str(),BS_AUTORADIOBUTTON|WS_GROUP);control(0,HostOwn,L"BUTTON",wtext(pf::hostLabel(pf::Mode::Group,pf::Story::Own)).c_str(),BS_AUTORADIOBUTTON);
-    control(0,HostLegacy,L"BUTTON",wtext(pf::hostLabel(pf::Mode::Legacy,pf::Story::Own)).c_str(),BS_AUTORADIOBUTTON);
+    heading(0,HLegacyPlay,L"Legacy: two-player lobby");control(0,HostLegacy,L"BUTTON",wtext(pf::hostLabel(pf::Mode::Legacy,pf::Story::Own)).c_str(),BS_AUTORADIOBUTTON);
     label(0,201,L"Paste an invite code, link, address or Tailscale name");control(0,Paste,L"EDIT",L"",ES_AUTOHSCROLL);SendMessageW(child(Paste),EM_SETLIMITTEXT,CR_INPUT_MAX,0);
-    label(0,202,L"LAN and Tailscale hosts appear below.");control(0,Rows,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);label(0,Status,L"");control(0,Primary,L"BUTTON",L"Open lobby",BS_DEFPUSHBUTTON);
+    label(0,202,L"Legacy two-player lobbies on your LAN or Tailscale appear below. Group servers are joined with an invite.");control(0,Rows,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);label(0,Status,L"");control(0,Primary,L"BUTTON",L"Open lobby",BS_DEFPUSHBUTTON);
     label(0,PubLabel,L"Server directory address (the list is read from it; no address is built in)");control(0,PubAddr,L"EDIT",wtext(directorySetting).c_str(),ES_AUTOHSCROLL);SendMessageW(child(PubAddr),EM_SETLIMITTEXT,pl::MaxSetting,0);
     control(0,PubRefresh,L"BUTTON",L"Refresh");label(0,PubNote,L"");
     label(0,PubRegionLabel,L"Region");control(0,PubRegion,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(0,PubQuick,L"BUTTON",L"Join the best server in this region");
@@ -2561,7 +2574,7 @@ void buildControls(){
     label(1,212,L"Ready-made co-op saves to start from (a separate download beside each release)");
     control(1,TestList,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);label(1,213,L"");
     control(1,UseTest,L"BUTTON",L"Use this test save");control(1,GetTest,L"BUTTON",L"Get test saves...");
-    label(PageChallenges,240,L"Recorded routes (press K in the game to start and stop recording; the newest first)");control(PageChallenges,ChRecorded,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);
+    label(PageChallenges,240,L"In development \u2014 not ready for testing. Recorded routes (press K in the game to start and stop recording; the newest first)");control(PageChallenges,ChRecorded,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);
     label(PageChallenges,241,L"Name");control(PageChallenges,ChName,L"EDIT",L"",ES_AUTOHSCROLL);SendMessageW(child(ChName),EM_SETLIMITTEXT,32,0);
     label(PageChallenges,245,L"Corridor m");control(PageChallenges,ChWidth,L"EDIT",L"10",ES_NUMBER);label(PageChallenges,246,L"Start zone m");control(PageChallenges,ChStart,L"EDIT",L"10",ES_NUMBER);
     label(PageChallenges,247,L"Finish zone m");control(PageChallenges,ChFinish,L"EDIT",L"10",ES_NUMBER);label(PageChallenges,248,L"Grace s");control(PageChallenges,ChGrace,L"EDIT",L"5",ES_NUMBER);
@@ -2575,7 +2588,7 @@ void buildControls(){
     label(PageChallenges,244,L"");control(PageChallenges,ChClear,L"BUTTON",L"Run no challenge");
     label(PageChallenges,251,L"Your runs (a finished run of a server's challenge can go on its board)");control(PageChallenges,ChResults,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);
     control(PageChallenges,ChSend,L"BUTTON",L"Send to server");
-    label(PageJobs,JInfo,L"Community jobs on your group server. Newest or most liked; choose a job for rules and traps.");
+    label(PageJobs,JInfo,L"In development \u2014 not ready for testing. Community jobs on your group server. Newest or most liked; choose a job for rules and traps.");
     control(PageJobs,JSort,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"New",L"Most liked"})SendMessageW(child(JSort),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     SendMessageW(child(JSort),CB_SETCURSEL,0,0);
@@ -2590,23 +2603,13 @@ void buildControls(){
     control(PageJobs,JMode,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageJobs,JQueue,L"BUTTON",L"Queue for next launch");
     control(PageJobs,JClear,L"BUTTON",L"Clear queue");label(PageJobs,JQueued,L"");label(PageJobs,JNote,L"");
     label(PageSettings,220,L"Launcher / game folder (applies next start)\nSteam mode must use the folder registered with Steam.");control(PageSettings,GamePath,L"EDIT",gameFolder.c_str(),ES_AUTOHSCROLL);
-    label(PageSettings,232,L"Your colour (unfinished)");control(PageSettings,YourColour,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
-    SendMessageW(child(YourColour),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Automatic"));
-    unsigned selectedColour=0;for(size_t i=0;i<world::colours::Palette.size();++i){auto name=world::colours::Palette[i].name;SendMessageW(child(YourColour),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(name).c_str()));if(yourColour==name)selectedColour=unsigned(i+1);}
-    SendMessageW(child(YourColour),CB_SETCURSEL,selectedColour,0);
     label(PageSettings,225,L"Other players drawn as full characters (15 recommended; more costs frame rate, and group play needs at least 1)");control(PageSettings,OthersDrawn,L"EDIT",std::to_wstring(othersDrawn).c_str(),ES_NUMBER|ES_AUTOHSCROLL);
     label(PageSettings,221,L"Network / host UDP port (1024..65435, default 49000)");control(PageSettings,Port,L"EDIT",std::to_wstring(port).c_str(),ES_NUMBER|ES_AUTOHSCROLL);
     control(PageSettings,Lan,L"BUTTON",L"Find games on my network",BS_AUTOCHECKBOX);control(PageSettings,Tailscale,L"BUTTON",L"Find friends on Tailscale",BS_AUTOCHECKBOX);control(PageSettings,Privacy,L"BUTTON",L"Invite only (host decides)",BS_AUTOCHECKBOX);control(PageSettings,World,L"BUTTON",L"Shared world (the host decides)",BS_AUTOCHECKBOX);
     SendMessageW(child(Lan),BM_SETCHECK,lan?BST_CHECKED:BST_UNCHECKED,0);SendMessageW(child(Tailscale),BM_SETCHECK,tailscale?BST_CHECKED:BST_UNCHECKED,0);SendMessageW(child(Privacy),BM_SETCHECK,privacy?BST_CHECKED:BST_UNCHECKED,0);SendMessageW(child(World),BM_SETCHECK,sharedWorld?BST_CHECKED:BST_UNCHECKED,0);
-    control(PageSettings,LegacyLobby,L"BUTTON",L"Two players, direct (legacy)",BS_AUTOCHECKBOX);SendMessageW(child(LegacyLobby),BM_SETCHECK,hostsGroup()?BST_UNCHECKED:BST_CHECKED,0);
     control(PageSettings,BuildReceived,L"BUTTON",L"Build other players' structures when they arrive (group servers)",BS_AUTOCHECKBOX|BS_MULTILINE|BS_TOP);
     SendMessageW(child(BuildReceived),BM_SETCHECK,buildReceived?BST_CHECKED:BST_UNCHECKED,0);
-    // Test mode for the player's own solo and two-player games (U drops materials, stamina and blood stay full); a group
-    // server's rules decide for its games.
-    control(PageSettings,TestModeBox,L"BUTTON",L"Test mode",BS_AUTOCHECKBOX);SendMessageW(child(TestModeBox),BM_SETCHECK,testMode?BST_CHECKED:BST_UNCHECKED,0);
     label(PageSettings,CoopRules,L"Co-op rules");
-    control(PageGroup,NewGroupFeatures,L"BUTTON",L"New group-play features",BS_AUTOCHECKBOX);
-    SendMessageW(child(NewGroupFeatures),BM_SETCHECK,newGroupFeatures?BST_CHECKED:BST_UNCHECKED,0);
     control(PageSettings,PublishJobs,L"BUTTON",L"Publish jobs from Strandbox on group servers (opt-in)",BS_AUTOCHECKBOX);
     SendMessageW(child(PublishJobs),BM_SETCHECK,publishJobs?BST_CHECKED:BST_UNCHECKED,0);
     control(PageSettings,PortMapBox,L"BUTTON",L"Open my router's port while hosting (UPnP, NAT-PMP)",BS_AUTOCHECKBOX);
@@ -2631,7 +2634,7 @@ void buildControls(){
     heading(PageGroup,HStyle,L"How do you want to play together?");
     label(PageGroup,StyleNote,L"Choose a style. Your friends should choose the same one. You can change it at any time; it applies from the next game start.");
     control(PageGroup,StyleStory,L"BUTTON",L"Story with friends",BS_AUTORADIOBUTTON|WS_GROUP);control(PageGroup,StyleTogether,L"BUTTON",L"Stay together",BS_AUTORADIOBUTTON);
-    control(PageGroup,StyleOwn,L"BUTTON",L"Own pace",BS_AUTORADIOBUTTON);control(PageGroup,StyleAll,L"BUTTON",L"Try everything",BS_AUTORADIOBUTTON);
+    control(PageGroup,StyleOwn,L"BUTTON",L"Own pace",BS_AUTORADIOBUTTON);control(PageGroup,StyleAll,L"BUTTON",L"Everything new (for testers)",BS_AUTORADIOBUTTON);
     label(PageGroup,StyleWho,L"");label(PageGroup,StyleMeans,L"");label(PageGroup,StyleWatch,L"");
     control(PageGroup,StyleReset,L"BUTTON",L"Use the recommended settings",WS_GROUP);
     control(PageGroup,StyleForAll,L"BUTTON",L"When I host, everyone who joins uses my choices",BS_AUTOCHECKBOX|WS_GROUP);SendMessageW(child(StyleForAll),BM_SETCHECK,styleForAll?BST_CHECKED:BST_UNCHECKED,0);label(PageGroup,StyleForAllFx,L"");
@@ -2658,15 +2661,20 @@ void buildControls(){
     label(PageGroup,266,L"Hidden beyond (m)");control(PageGroup,BodyHide,L"EDIT",std::to_wstring(groupChoices.bodyHide).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(BodyHide),EM_SETLIMITTEXT,5,0);
     // The built features that had no control, and the key choices. A caption says "(everyone)" where the whole group must choose
     // the same and "Unfinished" where something is missing (options_text.cpp has what); the help strip has the rest.
-    heading(PageGroup,HHelping,L"Helping each other");heading(PageGroup,HSeeing,L"Seeing each other");heading(PageGroup,HWorld,L"The shared world");heading(PageGroup,HFights,L"Fights and bosses");heading(PageGroup,HKeys,L"Keys");
+    heading(PageGroup,HNewTest,L"New \u2014 please test");heading(PageGroup,HHelping,L"Helping each other");heading(PageGroup,HSeeing,L"Seeing each other");heading(PageGroup,HWorld,L"The shared world");heading(PageGroup,HFights,L"Fights and bosses");heading(PageGroup,HKeys,L"Keys");
     control(PageGroup,GroupPullFree,L"BUTTON",L"Help a caught player struggle free (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GroupCarry,L"BUTTON",L"Carry a player who is down: H (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GroupLoad,L"BUTTON",L"Load cargo onto a friend's vehicle: hand-over key (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GestureBox,L"BUTTON",L"Gestures: number pad 1 to 5",BS_AUTOCHECKBOX);
     control(PageGroup,GroupRoster,L"BUTTON",L"Player list: hold O",BS_AUTOCHECKBOX);
-    control(PageGroup,GroupScan,L"BUTTON",L"Share Odradek scans (unfinished; everyone)",BS_AUTOCHECKBOX);
+    control(PageGroup,GroupScan,L"BUTTON",L"Share Odradek scans (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GroupMarkers,L"BUTTON",L"Share map pins (everyone)",BS_AUTOCHECKBOX);
-    control(PageGroup,OthersDeath,L"BUTTON",L"Death animation of others (unfinished)",BS_AUTOCHECKBOX);
+    control(PageGroup,GroupSignals,L"BUTTON",L"Signals of players near (everyone)",BS_AUTOCHECKBOX);
+    control(PageGroup,GroupShout,L"BUTTON",L"Shouts (everyone)",BS_AUTOCHECKBOX);
+    control(PageGroup,GroupRescue,L"BUTTON",L"Blood for a player who is down: N (everyone)",BS_AUTOCHECKBOX);
+    control(PageGroup,LostCargoNotices,L"BUTTON",L"Lost cargo notices (everyone)",BS_AUTOCHECKBOX);
+    control(PageGroup,GroupMaterials,L"BUTTON",L"Materials and repairs together (everyone)",BS_AUTOCHECKBOX);
+    control(PageGroup,GroupSigns,L"BUTTON",L"Signs at once (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,RiderPose,L"BUTTON",L"Seated riders",BS_AUTOCHECKBOX);
     control(PageGroup,VehiclePush,L"BUTTON",L"Solid vehicles",BS_AUTOCHECKBOX);
     control(PageGroup,ParkedVehicles,L"BUTTON",L"Vehicles left for the others (everyone)",BS_AUTOCHECKBOX);
@@ -2699,7 +2707,7 @@ void buildControls(){
     heading(PageSaves,HSaves,L"Co-op saves");heading(PageSaves,HTests,L"Test saves");
     heading(PageChallenges,HMake,L"Make a challenge");heading(PageChallenges,HRun,L"Run a challenge");heading(PageChallenges,HRuns,L"Your runs");
     heading(PageJobs,HJobs,L"Community jobs");heading(PageJobs,HJobImport,L"Import and queue");
-    heading(PageSettings,HGame,L"Game");heading(PageSettings,HGroup,L"Hosting and joining");heading(PageSettings,HVoice,L"Voice");heading(PageSettings,HLinks,L"Invite links");
+    heading(PageSettings,HGame,L"Game");heading(PageSettings,HGroup,L"Hosting and joining");heading(PageSettings,HLegacy,L"Legacy: two-player lobby (kept working, not developed)");heading(PageSettings,HVoice,L"Voice");heading(PageSettings,HLinks,L"Invite links");
     heading(PageGroup,HStory,L"Story");heading(PageGroup,HTogether,L"Playing together");heading(PageGroup,HCutscenes,L"Cutscenes");heading(PageGroup,HOthers,L"Other characters");
     for(int id:std::initializer_list<int>{260,263,264,267,276,StyleNote})dim(id);
     ui::kind(child(StyleWho),ui::Kind::Heading);ui::kind(child(PortFx),ui::Kind::Caption);ui::kind(child(StyleForAllFx),ui::Kind::Caption);ui::kind(child(StyleWatch),ui::Kind::Status);ui::tone(child(StyleWatch),th::Tone::Warn);
@@ -2748,15 +2756,12 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<launcher::MinHostPort||port>launcher::MaxHostPort)port=49000;
         lan=GetPrivateProfileIntW(L"launcher",L"lan",1,settingsFile.c_str());tailscale=GetPrivateProfileIntW(L"launcher",L"tailscale",1,settingsFile.c_str());privacy=GetPrivateProfileIntW(L"launcher",L"privacy",0,settingsFile.c_str());sharedWorld=GetPrivateProfileIntW(L"launcher",L"world",0,settingsFile.c_str())!=0;hostSet=pf::hostSettings(readIni());hostNote=pf::hostNotice(readIni());
         buildReceived=GetPrivateProfileIntW(L"launcher",L"build_received",1,settingsFile.c_str())!=0;   // on unless turned off
-        {wchar_t name[32];GetPrivateProfileStringW(L"launcher",L"your_colour",L"auto",name,32,settingsFile.c_str());try{world::colours::preference(utf8(name));yourColour=utf8(name);}catch(const std::exception&){yourColour="auto";}}
         quickChat=GetPrivateProfileIntW(L"launcher",L"quick_chat",0,settingsFile.c_str())!=0;             // off unless turned on (no box yet)
         othersDrawn=std::min(unsigned(GetPrivateProfileIntW(L"launcher",L"others_drawn",int(GroupOthers),settingsFile.c_str())),32u);
         try{challenge=challenges::chosen(readIni());if(!challenge.empty())challenge=challenges::canonical(challenge);}catch(const std::exception&){challenge.clear();}   // a damaged one is dropped
         publishJobs=GetPrivateProfileIntW(L"launcher",L"publish_jobs",0,settingsFile.c_str())!=0;
         portMapping=GetPrivateProfileIntW(L"launcher",L"port_mapping",0,settingsFile.c_str())!=0;   // off unless turned on
-        newGroupFeatures=GetPrivateProfileIntW(L"launcher",L"new_group_features",0,settingsFile.c_str())!=0;
         directorySetting=utf8(read(L"directory",L""));
-        testMode=GetPrivateProfileIntW(L"launcher",L"test_mode",0,settingsFile.c_str())!=0;             // off unless turned on
         voiceSettings=ds::voice::settingsFromIni(readIni());
         updateSettings=update::settingsFromIni(readIni());
         groupChoices=launcher::groupChoicesFromIni(readIni());

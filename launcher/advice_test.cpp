@@ -16,23 +16,23 @@ void check(bool ok,const std::string& what){if(!ok){++failures;std::printf("FAIL
 }
 int main(){
     namespace ad=launcher::advice;using S=ad::Style;
-    const ad::Set none;
+    const ad::Set none=ad::apply(S::Own,ad::Set{});   // every choice off (what a defaulted Set has on is on in every style but Own)
     check(ad::styles().size()==4&&ad::styles().front().style==S::Story,"four styles, the recommended one first");
     for(auto& t:ad::styles()){
         std::string n=t.label;
-        check(std::string(t.label).size()<=20&&*t.who&&!t.means.empty()&&*t.watch,"a style says who it is for, what it means and what to watch: "+n);
+        check(std::string(t.label).size()<=28&&*t.who&&!t.means.empty()&&*t.watch,"a style says who it is for, what it means and what to watch: "+n);
         auto s=ad::apply(t.style,none);
         check(ad::styleOf(s)==t.style,"a style is recognised: "+n);
         check(ad::styleOf(ad::apply(t.style,ad::apply(S::Everything,none)))==t.style,"a style clears what another turned on: "+n);
-        check(!s.choices.groupScan&&!s.choices.othersDeathPose,"no style turns on an unfinished option: "+n);
+        check(!s.choices.groupScan,"no style turns on an unfinished option: "+n);
         // saved and read back it is the same style
         std::string ini;for(auto& kv:launcher::groupChoicesPairs(s.choices))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
-        ad::Set back{launcher::groupChoicesFromIni(ini),s.quickChat,s.newFeatures};
+        ad::Set back{launcher::groupChoicesFromIni(ini),s.quickChat};
         check(ad::styleOf(back)==t.style,"a style survives the settings file: "+n);
         // the mod takes the configuration, on a server with and without a notice token
         for(bool token:{true,false}){
             launcher::Session x;x.group=launcher::Group::Host;x.server="100.70.1.2";x.playerId=77;x.noticeToken=token?"Ab12cd34":"";
-            x.choices=s.choices;x.quickChat=s.quickChat;x.newGroupFeatures=s.newFeatures;
+            x.choices=s.choices;x.quickChat=s.quickChat;
             std::string why;try{mod::parseConfig(launcher::config(x));}catch(const std::exception& e){why=e.what();}
             check(why.empty(),"the mod accepts the style "+n+(token?" with":" without")+" a notice token: "+why);
         }
@@ -40,7 +40,7 @@ int main(){
     check(ad::styleOf(none)==S::Own,"everything off is Own pace");
     {   auto s=ad::apply(S::Story,none);
         check(s.choices.storyCases&&s.choices.storyFinish=="each"&&s.choices.storyEarly=="ask"
-              &&s.choices.cutsceneSkip=="majority"&&s.choices.enemyPositions&&s.choices.enemyAuthority&&!s.choices.storyBosses&&!s.quickChat&&!s.newFeatures,"what Story with friends sets");
+              &&s.choices.cutsceneSkip=="majority"&&s.choices.enemyPositions&&s.choices.enemyAuthority&&!s.choices.storyBosses&&!s.quickChat&&s.choices.groupLoad&&s.choices.groupMaterials&&s.choices.groupSigns&&!s.choices.groupSignals,"what Story with friends sets");
         check(ad::differences(s).empty(),"the recommended style differs in nothing");
         s.choices.storyEarly="allow";
         check(ad::styleOf(s)==S::Custom,"one change is Custom");
@@ -48,12 +48,22 @@ int main(){
         auto same=ad::apply(S::Custom,s);check(same.choices.storyEarly=="allow","Custom changes nothing");
         auto t=ad::apply(S::Together,none);check(t.choices.storyFinish=="together"&&t.choices.storyEarly=="all"&&t.choices.cutsceneSkip=="all","what Stay together sets");
     }
+    {   // owner, 2026-12-04: hand-over and loading are part of Story with friends and Stay together; Own pace has no loading;
+        // Everything new turns on what still needs testing in the story, and leaves what is in development and what is unfinished off
+        check(ad::apply(S::Together,none).choices.groupLoad&&!ad::apply(S::Own,none).choices.groupLoad,"loading is in Story and Together, not in Own pace");
+        auto all=ad::apply(S::Everything,none);
+        check(all.choices.groupSignals&&all.choices.groupShout&&all.choices.groupRescue&&all.choices.lostCargoNotices&&all.choices.groupLoad&&all.choices.storyBosses&&all.quickChat,"Everything new turns on the story co-op features");
+        check(!all.choices.groupReplays&&!all.choices.groupBossReplays&&!all.choices.fightHandoff&&!all.choices.hostFights&&!all.choices.joinFights&&!all.choices.groupScan,"Everything new leaves the modes in development and the unfinished off");
+        check(std::string(ad::text(S::Everything).label)=="Everything new (for testers)","the style is named for testers");
+        for(auto& t:ad::styles())for(auto m:t.means)check(std::string(m).find("waits at your destination")==std::string::npos,"no pre-ledger wording in a style");
+        for(auto& v:ad::setting("share_story_cases")->values)check(v.effect.find("waits at your destination")==std::string::npos,"no pre-ledger wording in the cargo value");
+    }
     {   // keys, distances and the vote's seconds are the player's own
         ad::Set s;s.choices.routeKey=0x77;s.choices.bodyDetail=75;s.choices.cutsceneVote=45;
         for(auto& t:ad::styles()){auto r=ad::apply(t.style,s);check(r.choices.routeKey==0x77&&r.choices.bodyDetail==75&&r.choices.cutsceneVote==45,"a style leaves keys, distances and seconds alone");}
     }
     // every group choice that is not a key or a number has an entry, with a consequence for each value
-    std::set<std::string> keys{"quick_chat","new_group_features"},own{"cutscene_vote_seconds","cutscene_window_seconds","body_detail_metres","body_hide_metres","route_record_key","job_board_key","hostile_key","handover_key","strandbox_key"},seen;
+    std::set<std::string> keys{"quick_chat"},own{"cutscene_vote_seconds","cutscene_window_seconds","body_detail_metres","body_hide_metres","route_record_key","job_board_key","hostile_key","handover_key","strandbox_key"},seen;
     for(auto& kv:launcher::groupChoicesPairs(launcher::GroupChoices{}))if(!own.count(kv.first))keys.insert(kv.first);
     for(auto& x:ad::settings()){
         check(seen.insert(x.key).second&&keys.count(x.key),"one entry per choice, and only for a choice: "+x.key);
@@ -94,7 +104,7 @@ int main(){
         size_t longest=0;unsigned seed=7;
         for(int i=0;i<4000;++i){
             ad::Set s;std::string ini;
-            for(auto& x:ad::settings()){seed=seed*1103515245u+12345u;auto v=x.values[(seed>>16)%x.values.size()].value;if(x.key=="quick_chat")s.quickChat=v=="1";else if(x.key=="new_group_features")s.newFeatures=v=="1";else ini=launcher::strand::iniSet(ini,"launcher",x.key,v);}
+            for(auto& x:ad::settings()){seed=seed*1103515245u+12345u;auto v=x.values[(seed>>16)%x.values.size()].value;if(x.key=="quick_chat")s.quickChat=v=="1";else ini=launcher::strand::iniSet(ini,"launcher",x.key,v);}
             s.choices=launcher::groupChoicesFromIni(ini);auto r=ad::rule(s);longest=std::max(longest,r.size());
             auto g=ad::follow(r,none);for(auto& x:ad::settings())if(ad::shared(x.key)&&ad::valueOf(g,x.key)!=ad::valueOf(s,x.key)){check(false,"a mix travels whole: "+r+" "+x.key);i=4000;break;}
         }

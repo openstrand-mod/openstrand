@@ -320,9 +320,9 @@ int main(int argc,char** argv) {
             launcher::Session guest;guest.group=launcher::Group::Join;guest.quickChat=true;st::usePolicy(guest,style);
             check(guest.choices.storyCases&&guest.choices.storyFinish=="together"&&guest.choices.storyEarly=="all"&&guest.choices.storyBosses&&guest.quickChat,"a joiner plays the host's style and keeps quick chat");
             launcher::Session host;host.group=launcher::Group::Host;st::usePolicy(host,style);
-            check(!host.choices.storyCases&&host.choices.storyFinish=="each"&&!host.choices.storyBosses,"the host's own game uses the host's choices");
+            check(host.choices.storyFinish=="each"&&host.choices.storyEarly=="allow"&&!host.choices.storyBosses,"the host's own game uses the host's choices");
             st::Policy none;none.settings.push_back({"play_style","players","players","Play style: each player's own."});launcher::Session own;own.group=launcher::Group::Join;own.choices.storyBosses=true;st::usePolicy(own,none);
-            check(own.choices.storyBosses&&!own.choices.storyCases,"each player's own: nothing changes");}
+            check(own.choices.storyBosses&&own.choices.storyEarly=="allow","each player's own: nothing changes");}
         auto edit=[&](const std::string& from,const std::string& to){auto x=doc;auto at=x.find(from);check(at!=std::string::npos,"fixture");return x.replace(at,from.size(),to);};
         for(auto wrong:{edit("\"format\":1","\"format\":2"),edit("a1b2c3d4e5f6a7b8","a1b2]\\nx=y"),edit("a1b2c3d4e5f6a7b8","ab"),edit("\"preset\":\"public\"","\"preset\":\"club\""),
                         edit("\"key\":\"offer_builds\"","\"key\":\"offer_new\""),edit("Open to anyone.","Open\\u0007"),edit("\"value\":\"ask\"","\"value\":\"maybe\""),
@@ -685,56 +685,62 @@ int main(int argc,char** argv) {
         check(!st::loadCollection(folder/"big.dsk",text,description,why)&&!st::loadCollection(folder/"none.dsk",text,description,why),"too big a file, and none");
         std::error_code e;fs::remove_all(folder,e);
     }
-    {   // The experimental setting: real mod parser, host and join, keyed and older servers, on and off.
-        struct Feature {const char* key;bool mod::Config::*field;bool token;bool bodies;};
+    {   // Cargo hand-over and the group features that had an umbrella (new_group_features, dissolved 2026-12-04): real mod parser, host
+        // and join, keyed and older servers. Hand-over is on with the token and other players drawn; the six others follow their own choices.
+        using GroupChoices_=launcher::GroupChoices;
+        struct Feature {const char* key;bool mod::Config::*field;bool token;bool bodies;bool GroupChoices_::*choice;};
         const Feature features[]={
-            {"group_handover",&mod::Config::groupHandover,true,true},
-            {"lost_cargo_notices",&mod::Config::lostCargoNotices,true,false},
-            {"group_materials",&mod::Config::groupMaterials,true,false},
-            {"group_signs",&mod::Config::groupSigns,true,false},
-            {"group_rescue",&mod::Config::groupRescue,false,true},
-            {"group_signals",&mod::Config::groupSignals,false,true},
-            {"group_shout",&mod::Config::groupShout,false,true}};
-        check(!launcher::Session{}.newGroupFeatures,"new group-play features default off");
+            {"lost_cargo_notices",&mod::Config::lostCargoNotices,true,false,&GroupChoices_::lostCargoNotices},
+            {"group_materials",&mod::Config::groupMaterials,true,false,&GroupChoices_::groupMaterials},
+            {"group_signs",&mod::Config::groupSigns,true,false,&GroupChoices_::groupSigns},
+            {"group_rescue",&mod::Config::groupRescue,false,true,&GroupChoices_::groupRescue},
+            {"group_signals",&mod::Config::groupSignals,false,true,&GroupChoices_::groupSignals},
+            {"group_shout",&mod::Config::groupShout,false,true,&GroupChoices_::groupShout}};
+        check(!launcher::GroupChoices{}.groupSignals&&!launcher::GroupChoices{}.groupShout&&!launcher::GroupChoices{}.groupRescue&&!launcher::GroupChoices{}.lostCargoNotices&&launcher::GroupChoices{}.groupMaterials&&launcher::GroupChoices{}.groupSigns&&launcher::GroupChoices{}.groupLoad,"materials, signs and loading are on by default; signals, shouts, rescue and lost-cargo notices are off");
         for(auto group:{launcher::Group::Host,launcher::Group::Join})
-        for(bool enabled:{false,true})for(bool token:{false,true})for(bool keyed:{false,true})
+        for(bool all:{false,true})for(bool token:{false,true})for(bool keyed:{false,true})
         for(unsigned bodies:{1u,15u,32u,40u}){
             launcher::Session one;one.group=group;one.server="100.70.1.2";one.playerId=77;
-            one.newGroupFeatures=enabled;one.noticeToken=token?"Ab12cd34":"";one.othersDrawn=bodies;
+            one.noticeToken=token?"Ab12cd34":"";one.othersDrawn=bodies;
+            if(all)for(const auto& feature:features)one.choices.*(feature.choice)=true;
             if(keyed){one.signInTicket="abc123";one.relayToken="tok9";}
             auto text=launcher::config(one);auto parsed=mod::parseConfig(text);
             for(const auto& feature:features){
-                const bool expected=enabled&&(!feature.token||token);
+                const bool expected=(all||std::string(feature.key)=="group_materials"||std::string(feature.key)=="group_signs")&&(!feature.token||token);
                 check(parsed.*(feature.field)==expected,feature.key);
                 check((text.find(std::string("\"")+feature.key+"\":")!=std::string::npos)==expected,feature.key);
             }
-            const bool handover=enabled&&token;
+            check(parsed.groupHandover==token&&(text.find("\"group_handover\":")!=std::string::npos)==token,"hand-over needs the notice token and no setting");
+            check(parsed.groupLoad==token&&(text.find("\"group_load\":")!=std::string::npos)==token,"loading is on by default with the token");
+            const bool handover=token;
             check((text.find("\"handover_key\":72")!=std::string::npos)==handover,"handover_key explicitly written only with handover");
             if(handover)check(parsed.handoverKey==0x48&&parsed.handoverKey!=parsed.passengerKey
                               &&parsed.handoverKey!=parsed.storyKey&&parsed.handoverKey!=parsed.routeRecordKey,"handover_key is H and distinct from other keys");
-            check(parsed.strandToken==(token?"Ab12cd34":""),"experimental features reuse the available notice token");
+            check(parsed.strandToken==(token?"Ab12cd34":""),"the group features reuse the available notice token");
         }
         for(bool solo:{false,true})for(bool world:{false,true}){
             launcher::Session one;one.solo=solo;one.sharedWorld=world;
-            auto before=launcher::config(one);one.newGroupFeatures=true;
-            check(launcher::config(one)==before,"new group-play setting leaves solo and two-player config unchanged");
+            auto before=launcher::config(one);one.choices.groupSignals=one.choices.groupRescue=true;
+            check(launcher::config(one)==before,"the group features leave solo and two-player config unchanged");
         }
-        // Zero bodies is already refused by the group's relay config. The new fragment must add no body interactions.
-        launcher::Session zero;zero.group=launcher::Group::Host;zero.playerId=77;zero.newGroupFeatures=true;
+        // Zero bodies is already refused by the group's relay config. The fragment must add no body interactions.
+        launcher::Session zero;zero.group=launcher::Group::Host;zero.playerId=77;
         zero.othersDrawn=0;zero.noticeToken="Ab12cd34";auto fragment=launcher::groupFeaturesConfig(zero);
-        for(const auto& feature:features)check((fragment.find(feature.key)!=std::string::npos)==!feature.bodies,feature.key);
-        check(fragment.find("handover_key")==std::string::npos,"no handover key without bodies");
+        check(fragment.empty(),"no hand-over without bodies");
         rejects([&]{launcher::config(zero);});   // fail before writing a config the game would refuse
     }
     {   // The Group settings page (group_features.h): defaults change nothing, each choice reaches the mod's real parser, a
         // choice that needs the notice token is left out without it, and the ini keeps what the player chose.
-        launcher::GroupChoices none;
+        launcher::GroupChoices none;none.storyCases=none.groupLoad=none.groupMaterials=none.groupSigns=false;   // every choice off
+        check(launcher::GroupChoices{}.storyCases,"split story cargo is on until the player turns it off");
         check(none.storyFinish=="each"&&!none.storyCases&&!none.spectate&&!none.storyBosses&&!none.hostFights&&!none.joinFights&&!none.enemyPositions&&none.enemyAuthority
               &&none.bodyDetail==30&&none.bodyHide==0&&none.cutsceneSkip=="each"&&none.cutsceneVote==60&&true,"the Group settings start off, at the mod's defaults");
         auto base=[&](launcher::Group group,bool token){launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";return s;};
         for(auto group:{launcher::Group::Host,launcher::Group::Join})for(bool token:{false,true}){
-            auto s=base(group,token);auto before=launcher::config(s);
-            s.choices=none;check(launcher::config(s)==before&&launcher::groupChoicesConfig(s)==(token?",\"share_story_cases\":false,\"group_enemy_authority\":true":""),"default group choices add only the MULEs that react to every Sam, with the token");
+            auto s=base(group,token);s.choices=none;auto before=launcher::config(s);
+            {auto d=base(group,token);   // the player who changed nothing: the ledger stays on, nothing is written as false
+             check(launcher::groupChoicesConfig(d).find("\"share_story_cases\":false")==std::string::npos&&mod::parseConfig(launcher::config(d)).shareStoryCases==token,"the defaults leave split story cargo on");}
+            check(launcher::config(s)==before&&launcher::groupChoicesConfig(s)==(token?",\"share_story_cases\":false,\"group_enemy_authority\":true":""),"default group choices add only the MULEs that react to every Sam, with the token");
             check(mod::parseConfig(before).groupEnemyAuthority==token&&!mod::parseConfig(before).groupGazerAuthority,"on by default where the mod takes it, the gazers' key never");check(!mod::parseConfig(before).shareStoryCases&&mod::parseConfig(before).groupOrders==token&&mod::parseConfig(before).caseLedger==token,"the unchecked box opts out of split story cargo although the mod defaults to it; the case ledger is on with the token");
             s.choices.enemyAuthority=false;check(!mod::parseConfig(launcher::config(s)).groupEnemyAuthority&&launcher::groupChoicesConfig(s).find("group_enemy_authority")==std::string::npos,"off when the player turned it off");s.choices=none;
             {auto alone=s;alone.othersDrawn=0;check(launcher::groupChoicesConfig(alone).find("group_enemy_authority")==std::string::npos,"not written with no other players drawn");}
@@ -790,36 +796,51 @@ int main(int argc,char** argv) {
          check(bad.cutsceneSkip=="each"&&bad.cutsceneVote==60,"cutscene values that are not valid are the defaults");
          bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_vote_seconds=121\n");check(bad.cutsceneVote==60,"a limit above 120 s is the default");
          bad=launcher::groupChoicesFromIni("[launcher]\ncutscene_vote_seconds=120\n");check(bad.cutsceneVote==120,"120 s is taken");}
-        check(launcher::groupChoicesFromIni("").bodyDetail==30&&!launcher::groupChoicesFromIni("").storyCases,"no settings at all: the defaults");
+        check(launcher::groupChoicesFromIni("").bodyDetail==30&&launcher::groupChoicesFromIni("").storyCases,"no settings at all: the defaults");
+        {   // an ini from an older install (a player number, never a group choice saved) must not turn split story cargo off; only an explicit 0 does
+            auto older=launcher::groupChoicesFromIni("[launcher]\nplayer_id=12\n");
+            check(older.storyCases,"an older ini without the key keeps split story cargo on");
+            launcher::Session s;s.group=launcher::Group::Host;s.noticeToken="Ab12cd34";s.choices=older;
+            check(launcher::groupChoicesConfig(s).find("\"share_story_cases\":false")==std::string::npos,"and does not write it as false");
+            s.choices=launcher::groupChoicesFromIni("[launcher]\nplayer_id=12\nshare_story_cases=0\n");
+            check(!s.choices.storyCases&&launcher::groupChoicesConfig(s).find("\"share_story_cases\":false")!=std::string::npos,"a player who turned it off still writes false");
+            // the umbrella that held signals, shouts, rescue and lost-cargo notices is read once
+            auto old=launcher::groupChoicesFromIni("[launcher]\nnew_group_features=1\n");
+            check(old.groupSignals&&old.groupShout&&old.groupRescue&&old.lostCargoNotices&&old.groupMaterials&&old.groupSigns,"an umbrella that was on starts the boxes ticked");
+            old=launcher::groupChoicesFromIni("[launcher]\nnew_group_features=1\ngroup_shout=0\n");check(old.groupSignals&&!old.groupShout,"their own key wins over the umbrella");
+            old=launcher::groupChoicesFromIni("[launcher]\nnew_group_features=0\n");check(!old.groupSignals&&!old.groupRescue&&!old.lostCargoNotices,"an umbrella that was off starts them unticked");
+            std::string written;for(auto& kv:launcher::groupChoicesPairs(old))written+=kv.first+";";
+            check(written.find("new_group_features")==std::string::npos&&written.find("others_death_pose")==std::string::npos,"the umbrella and the death pose are never written again");}
     }
     {   // The built group features that had no control, and the key choices (group_features.h extras(), keyOptions()). Each is
         // written only where the mod's own parser accepts it, so a session never fails to start because of a choice.
         using launcher::Group;using launcher::GroupChoices;
         auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){check(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
-        check(launcher::extras().size()==19,"nineteen features are offered");
-        {std::set<std::string> seen;for(auto& e:launcher::extras())check(seen.insert(e.key).second&&!(GroupChoices{}.*e.field),std::string("one entry each, off by default: ")+e.key);}
+        check(launcher::extras().size()==24,"twenty-four features have a box");
+        {std::set<std::string> seen;for(auto& e:launcher::extras())check(seen.insert(e.key).second&&(GroupChoices{}.*e.field)==e.on,std::string("one entry each, at its default: ")+e.key);}
         // what each feature needs, written out here independently of the code under test
         auto expected=[&](const std::string& key,bool token,bool handover,bool buildReceived,const GroupChoices& c){
-            if(key=="group_markers"||key=="parked_vehicles"||key=="group_voidouts"||key=="group_footpaths"||key=="group_wear"||key=="group_board"||key=="group_replays")return token;
+            if(key=="group_markers"||key=="parked_vehicles"||key=="group_voidouts"||key=="group_footpaths"||key=="group_wear"||key=="group_board"||key=="group_replays"||key=="lost_cargo_notices"||key=="group_materials"||key=="group_signs")return token;
+            if(key=="group_shout")return c.groupSignals;   // the mod refuses shouts without signals
             if(key=="group_ziplines")return token&&buildReceived;
             if(key=="group_load")return handover;
             if(key=="group_boss_replays")return c.storyBosses;
             if(key=="fight_handoff")return c.hostFights||c.joinFights;
             return true;};   // the others need only other players shown (set), gestures nothing
         auto mod_has=[&](const mod::Config& m,const std::string& key){
-            const std::map<std::string,bool> fields={{"group_markers",m.groupMarkers},{"rider_pose",m.riderPose},{"vehicle_push",m.vehiclePush},{"others_death_pose",m.othersDeathPose},{"gestures",m.gestures},
+            const std::map<std::string,bool> fields={{"group_markers",m.groupMarkers},{"rider_pose",m.riderPose},{"vehicle_push",m.vehiclePush},{"group_signals",m.groupSignals},{"group_shout",m.groupShout},{"group_rescue",m.groupRescue},{"lost_cargo_notices",m.lostCargoNotices},{"group_materials",m.groupMaterials},{"group_signs",m.groupSigns},{"gestures",m.gestures},
                 {"group_load",m.groupLoad},{"parked_vehicles",m.parkedVehicles},{"group_voidouts",m.groupVoidouts},{"group_replays",m.groupReplays},{"group_boss_replays",m.groupBossReplays},
                 {"group_footpaths",m.groupFootpaths},{"group_wear",m.groupWear},{"group_ziplines",m.groupZiplines},{"group_board",m.groupBoard},{"group_pull_free",m.groupPullFree},{"group_scan",m.groupScan},
                 {"group_roster",m.groupRoster},{"group_carry",m.groupCarry},{"fight_handoff",m.fightHandoff}};
             auto it=fields.find(key);check(it!=fields.end(),"known feature: "+key);return it!=fields.end()&&it->second;};
-        for(auto group:{Group::Host,Group::Join})for(bool token:{false,true})for(bool features:{false,true})for(bool build:{true,false})for(int fights=0;fights<3;++fights)for(auto& e:launcher::extras()){
-            launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";s.newGroupFeatures=features;s.buildReceived=build;
+        for(auto group:{Group::Host,Group::Join})for(bool token:{false,true})for(bool build:{true,false})for(int fights=0;fights<3;++fights)for(auto& e:launcher::extras()){
+            launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";s.buildReceived=build;
             s.choices.*e.field=true;s.choices.hostFights=fights==1;s.choices.joinFights=fights==2;s.choices.storyBosses=std::string(e.key)=="group_boss_replays";
             std::string text;bool refused=false;mod::Config parsed;
             try{text=launcher::config(s);parsed=mod::parseConfig(text);}catch(const std::exception&){refused=true;}
             check(!refused,std::string("a feature never makes a config the mod refuses: ")+e.key);
             if(refused)continue;
-            bool handover=features&&token;
+            bool handover=token;
             bool want=expected(e.key,token,handover,build,s.choices);
             check(mod_has(parsed,e.key)==want,std::string("the feature reaches the mod exactly where it can work: ")+e.key);
             check((text.find(std::string("\"")+e.key+"\":true")!=std::string::npos)==want,std::string("written exactly where it can work: ")+e.key);
@@ -829,7 +850,7 @@ int main(int argc,char** argv) {
             bool refused=false;try{launcher::config(zero);}catch(const std::exception&){refused=true;}check(refused,"zero bodies stays refused as before");
             check(launcher::groupChoicesConfig(zero).find("group_scan")==std::string::npos&&launcher::groupChoicesConfig(zero).find("group_carry")==std::string::npos,"features that need bodies are not written for zero bodies");}
         {   // all of them at once, with everything they build on, parse
-            launcher::Session all;all.group=Group::Host;all.server="100.70.1.2";all.playerId=77;all.noticeToken="Ab12cd34";all.newGroupFeatures=true;
+            launcher::Session all;all.group=Group::Host;all.server="100.70.1.2";all.playerId=77;all.noticeToken="Ab12cd34";
             for(auto& e:launcher::extras())all.choices.*e.field=true;
             all.choices.storyBosses=all.choices.hostFights=all.choices.joinFights=true;
             auto parsed=mod::parseConfig(launcher::config(all));
@@ -861,13 +882,13 @@ int main(int argc,char** argv) {
         check(launcher::keyUse(0x48,0).find("hand")!=std::string::npos&&launcher::keyUse(0x4b,0x4b).empty()&&!launcher::keyUse(0x4b,0).empty()&&launcher::keyUse(0x51,0).empty()&&launcher::keyUse(0,0).empty(),"a key the mod uses is named, its own default is not a conflict");
         for(unsigned vk:{0x71u,0x4au,0x78u})check(!launcher::routeKeyUsable(vk,0)&&!launcher::routeKeyUsable(vk,0x48),"the mod refuses this route key");
         check(launcher::routeKeyUsable(0x48,0)&&!launcher::routeKeyUsable(0x48,0x48)&&launcher::routeKeyUsable(0x77,0x48)&&!launcher::routeKeyUsable(0,0)&&launcher::routeKeyUsable(0x48,0x47)&&!launcher::routeKeyUsable(0x47,0x47),"the hand-over key is refused as the route key only with cargo hand-over; off is never written");
-        for(auto group:{Group::None,Group::Host})for(bool features:{false,true}){
-            launcher::Session s;s.group=group;if(group!=Group::None){s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";s.newGroupFeatures=features;}
+        for(auto group:{Group::None,Group::Host}){
+            launcher::Session s;s.group=group;if(group!=Group::None){s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";}
             auto before=cfgOk(s);
             s.choices.routeKey=0x77;auto parsed=mod::parseConfig(cfgOk(s));check(parsed.routeRecordKey==0x77,"the route key reaches the mod, in every kind of session");
             s.choices.routeKey=0x4b;check(cfgOk(s)==before,"the default route key is not written");
             for(unsigned bad:{0x71u,0x4au,0x78u,0u}){s.choices.routeKey=bad;check(cfgOk(s)==before,"a route key the mod would refuse is not written");}
-            s.choices.routeKey=0x48;bool handoverOn=group!=Group::None&&features;
+            s.choices.routeKey=0x48;bool handoverOn=group!=Group::None;
             parsed=mod::parseConfig(cfgOk(s));check(parsed.routeRecordKey==(handoverOn?0x4bu:0x48u),"H is the route key unless cargo hand-over has it");
         }
         {   // the job board key needs jobs, the shove key needs hostile mode: the config built so far decides
@@ -887,7 +908,7 @@ int main(int argc,char** argv) {
         // written only where the mod's own parser accepts it, so a choice never fails a start, and the default config is unchanged.
         using launcher::Group;using launcher::GroupChoices;
         auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){check(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
-        auto session=[&](bool features){launcher::Session s;s.group=Group::Host;s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";s.newGroupFeatures=features;return s;};
+        auto session=[&](bool token){launcher::Session s;s.group=Group::Host;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";return s;};
         auto s=session(true);auto before=cfgOk(s);
         check(mod::parseConfig(before).groupHandover&&mod::parseConfig(before).handoverKey==0x48&&before.find("\"handover_key\":72")!=std::string::npos,"the default hand-over key is H, as before");
         s.choices.handoverKey=0x47;check(mod::parseConfig(cfgOk(s)).handoverKey==0x47,"a chosen hand-over key reaches the mod");
@@ -899,17 +920,18 @@ int main(int argc,char** argv) {
             check(p.routeRecordKey==0x4b&&p.handoverKey==0x77,"one key chosen for both: the hand-over key keeps it, the route key goes back to K");
             t.choices.routeKey=0x48;t.choices.handoverKey=0x77;p=mod::parseConfig(cfgOk(t));check(p.routeRecordKey==0x48&&p.handoverKey==0x77,"H is free for the route key once hand-over moved");
             t.choices.routeKey=0x4b;t.choices.handoverKey=0x4b;p=mod::parseConfig(cfgOk(t));check(p.routeRecordKey==0x4b&&p.handoverKey==0x48,"K for hand-over while K records routes: hand-over stays H");
-            auto off=session(false);off.choices.handoverKey=0x77;auto text=cfgOk(off);check(text.find("handover_key")==std::string::npos&&!mod::parseConfig(text).groupHandover,"no hand-over, no hand-over key");
+            auto off=session(false);off.choices.handoverKey=0x77;   // without the notice token there is no hand-over
+            auto text=cfgOk(off);check(text.find("handover_key")==std::string::npos&&!mod::parseConfig(text).groupHandover,"no hand-over, no hand-over key");
         }
         {auto t=session(true);t.serverTestMode=true;t.choices.handoverKey=0x55;auto p=mod::parseConfig(cfgOk(t));check(p.groupHandover&&p.handoverKey==0x48&&p.testMode.on,"test mode's crate key U is not taken for hand-over");
          t.serverTestMode=false;p=mod::parseConfig(cfgOk(t));check(p.handoverKey==0x55,"U is fine without test mode");}
         // Strandbox's key: with publishing only, F6 unless chosen, 0 (F7 only) when off
-        auto pub=session(false);pub.publishJobs=true;pub.jobToken="Tok12345";
+        auto pub=session(true);pub.publishJobs=true;pub.jobToken="Tok12345";
         check(mod::parseConfig(cfgOk(pub)).strandboxKey==mod::StrandboxKey&&cfgOk(pub).find("\"strandbox_key\":117")!=std::string::npos,"the default Strandbox key is F6, as before");
         pub.choices.strandboxKey=0x77;check(mod::parseConfig(cfgOk(pub)).strandboxKey==0x77,"a chosen Strandbox key reaches the mod");
         pub.choices.strandboxKey=0;{auto t=cfgOk(pub);auto p=mod::parseConfig(t);check(p.strandbox&&p.strandboxKey==0&&t.find("\"strandbox_key\":0")!=std::string::npos,"off writes 0: Strandbox from F7 only");}
         pub.choices.strandboxKey=0x100;check(mod::parseConfig(cfgOk(pub)).strandboxKey==mod::StrandboxKey,"a value outside the keys is F6");
-        {auto t=session(false);t.choices.strandboxKey=0x77;auto text=cfgOk(t);check(text.find("strandbox")==std::string::npos,"no publishing, no Strandbox key");}
+        {auto t=session(true);t.choices.strandboxKey=0x77;auto text=cfgOk(t);check(text.find("strandbox")==std::string::npos,"no publishing, no Strandbox key");}
         // launcher.ini
         {GroupChoices set;set.handoverKey=0x47;set.strandboxKey=0;std::string ini;for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
          auto back=launcher::groupChoicesFromIni(ini);

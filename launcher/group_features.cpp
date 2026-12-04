@@ -5,43 +5,18 @@
 
 namespace launcher {
 std::string groupFeaturesConfig(const Session& s) {
-#ifndef MUTANT_GROUP_FEATURES_ALWAYS
-    if(!s.newGroupFeatures)return {};
-#endif
     if(s.group==Group::None)return {};
     std::string json;
-    // The launcher's group config always has game_thread, puppet_probe and online_server, and no peer.
-    // Older servers may give no notice token: relay-only features still work there.
-    if(!s.noticeToken.empty()){
-#ifndef MUTANT_GROUP_NO_LOST_CARGO_NOTICES
-        json+=",\"lost_cargo_notices\":true";
-#endif
-#ifndef MUTANT_GROUP_NO_MATERIALS
-        json+=",\"group_materials\":true";
-#endif
-#ifndef MUTANT_GROUP_NO_SIGNS
-        json+=",\"group_signs\":true";
-#endif
-    }
+    // The launcher's group config always has game_thread, puppet_probe and online_server, and no peer. Hand-over needs the server's
+    // notice token (the case ledger) and other players drawn; an older server without a token goes without it.
 #ifndef MUTANT_GROUP_PAIRS
-    if(s.othersDrawn){
-#ifndef MUTANT_GROUP_NO_SIGNALS
-        json+=",\"group_signals\":true";
-#ifndef MUTANT_GROUP_NO_SHOUT
-        json+=",\"group_shout\":true";
-#endif
-#endif
-#ifndef MUTANT_GROUP_NO_RESCUE
-        json+=",\"group_rescue\":true";
-#endif
-        if(!s.noticeToken.empty()){
+    if(s.othersDrawn&&!s.noticeToken.empty()){
 #ifndef MUTANT_GROUP_NO_HANDOVER
-            json+=",\"group_handover\":true";
+        json+=",\"group_handover\":true";
 #ifndef MUTANT_GROUP_NO_HANDOVER_KEY
-            json+=",\"handover_key\":"+std::to_string(sessionKeys(s).handover);   // H unless chosen; distinct from rescue N, passenger J and the route key
+        json+=",\"handover_key\":"+std::to_string(sessionKeys(s).handover);   // H unless chosen; distinct from rescue N, passenger J and the route key
 #endif
 #endif
-        }
     }
 #endif
     return json;
@@ -55,12 +30,14 @@ unsigned metres(const std::string& v,unsigned fallback){
 }
 const std::vector<Extra>& extras() {
     static const std::vector<Extra> v={
-        {"group_pull_free",&GroupChoices::groupPullFree},{"group_carry",&GroupChoices::groupCarry},{"group_load",&GroupChoices::groupLoad},{"gestures",&GroupChoices::gestures},
-        {"group_roster",&GroupChoices::groupRoster},{"group_scan",&GroupChoices::groupScan},{"group_markers",&GroupChoices::groupMarkers},
-        {"others_death_pose",&GroupChoices::othersDeathPose},{"rider_pose",&GroupChoices::riderPose},{"vehicle_push",&GroupChoices::vehiclePush},
-        {"parked_vehicles",&GroupChoices::parkedVehicles},{"group_voidouts",&GroupChoices::groupVoidouts},{"group_footpaths",&GroupChoices::groupFootpaths},
-        {"group_wear",&GroupChoices::groupWear},{"group_ziplines",&GroupChoices::groupZiplines},{"group_board",&GroupChoices::groupBoard},
-        {"group_replays",&GroupChoices::groupReplays},{"group_boss_replays",&GroupChoices::groupBossReplays},{"fight_handoff",&GroupChoices::fightHandoff}};
+        {"group_pull_free",&GroupChoices::groupPullFree,false},{"group_carry",&GroupChoices::groupCarry,false},{"group_load",&GroupChoices::groupLoad,true},{"gestures",&GroupChoices::gestures,false},
+        {"group_roster",&GroupChoices::groupRoster,false},{"group_scan",&GroupChoices::groupScan,false},{"group_markers",&GroupChoices::groupMarkers,false},
+        {"rider_pose",&GroupChoices::riderPose,false},{"vehicle_push",&GroupChoices::vehiclePush,false},
+        {"parked_vehicles",&GroupChoices::parkedVehicles,false},{"group_voidouts",&GroupChoices::groupVoidouts,false},{"group_footpaths",&GroupChoices::groupFootpaths,false},
+        {"group_wear",&GroupChoices::groupWear,false},{"group_ziplines",&GroupChoices::groupZiplines,false},{"group_board",&GroupChoices::groupBoard,false},
+        {"group_replays",&GroupChoices::groupReplays,false},{"group_boss_replays",&GroupChoices::groupBossReplays,false},{"fight_handoff",&GroupChoices::fightHandoff,false},
+        {"group_signals",&GroupChoices::groupSignals,false},{"group_shout",&GroupChoices::groupShout,false},{"group_rescue",&GroupChoices::groupRescue,false},
+        {"lost_cargo_notices",&GroupChoices::lostCargoNotices,false},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true}};
     return v;
 }
 const std::vector<KeyOption>& keyOptions() {
@@ -128,7 +105,7 @@ SessionKeys resolveKeys(const GroupChoices& c,bool on,bool test) {
     return k;
 }
 SessionKeys sessionKeys(const Session& s) {
-    const bool on=s.group!=Group::None&&s.newGroupFeatures&&!s.noticeToken.empty()&&s.othersDrawn>0;   // group_handover, as groupFeaturesConfig writes it
+    const bool on=s.group!=Group::None&&!s.noticeToken.empty()&&s.othersDrawn>0;   // group_handover, as groupFeaturesConfig writes it
     return resolveKeys(s.choices,on,s.serverTestMode);
 }
 std::string keyNote(const GroupChoices& c) {
@@ -156,7 +133,11 @@ std::string keyNote(const GroupChoices& c) {
 GroupChoices groupChoicesFromIni(const std::string& ini) {
     GroupChoices c;
     auto flag=[&](const char* key){return strand::iniGet(ini,"launcher",key)=="1";};
+#ifndef MUTANT_CHOICES_STORY_ABSENT_OFF
+    c.storyCases=strand::iniGet(ini,"launcher","share_story_cases")!="0";   // absent is on: the mod's own default (the ledger); only an explicit 0 is a choice
+#else
     c.storyCases=flag("share_story_cases");
+#endif
     if(strand::iniGet(ini,"launcher","story_finish")=="together")c.storyFinish="together";
     if(strand::iniGet(ini,"launcher","story_finish")=="host")c.storyFinish="host";
     {auto early=strand::iniGet(ini,"launcher","story_early_finish");if(early=="ask"||early=="all")c.storyEarly=early;}
@@ -169,7 +150,18 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     c.enemyAuthority=strand::iniGet(ini,"launcher","group_enemy_authority")!="0";   // on by default: absent is on
     c.bodyDetail=metres(strand::iniGet(ini,"launcher","body_detail_metres"),c.bodyDetail);
     c.bodyHide=metres(strand::iniGet(ini,"launcher","body_hide_metres"),c.bodyHide);
-    for(auto& e:extras())c.*e.field=flag(e.key);
+    {   // the extras: their own key, else (the umbrella that held some of them) what it was, else their default
+        const bool umbrella=flag("new_group_features");
+        for(auto& e:extras()){
+            auto v=strand::iniGet(ini,"launcher",e.key);
+            const bool underUmbrella=std::string(e.key)=="group_signals"||std::string(e.key)=="group_shout"||std::string(e.key)=="group_rescue"||std::string(e.key)=="lost_cargo_notices";
+#ifndef MUTANT_CHOICES_UMBRELLA_DROPPED
+            c.*e.field=v.empty()?(underUmbrella&&umbrella?true:e.on):v=="1";
+#else
+            (void)underUmbrella;(void)umbrella;c.*e.field=v.empty()?e.on:v=="1";
+#endif
+        }
+    }
     auto window=strand::iniGet(ini,"launcher","cutscene_window_seconds");
     if(!window.empty()&&window.size()<=3&&window.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(window));if(n>=CutsceneWindowMin&&n<=CutsceneWindowMax)c.cutsceneWindow=n;}
     auto key=[&](const char* k,unsigned fallback,bool allowOff){auto v=strand::iniGet(ini,"launcher",k);auto n=parseKey(v,fallback);return n==0&&!allowOff?fallback:n;};
@@ -199,7 +191,7 @@ std::string groupChoicesConfig(const Session& s) {
     // is left out. Other players drawn (`others`) is 0 when the player chose to draw none.
     bool token=!s.noticeToken.empty(),others=s.othersDrawn>0;
 #ifndef MUTANT_CHOICES_STORY_CASES
-    // The mod follows the orders taken together by default (with the case ledger on), so an unchecked box is written as false.
+    // The mod follows the orders taken together by default (with the case ledger on): only a player who turned the box off writes false.
     if(!c.storyCases&&token)json+=",\"share_story_cases\":false";
     if(c.storyCases&&token) {
         json+=",\"share_story_cases\":true";
@@ -246,15 +238,18 @@ std::string groupChoicesConfig(const Session& s) {
     // cannot work in this session (no notice token, no other players drawn, a feature it builds on switched off) is left
     // out, never refused. Written with their own key, in the order of extras().
     {
-        const bool handover=s.newGroupFeatures&&token&&others;                    // group_handover, as groupFeaturesConfig writes it
+        const bool handover=token&&others;                                        // group_handover, as groupFeaturesConfig writes it
         const bool fights=c.hostFights||c.joinFights,bosses=c.storyBosses&&others;
         for(auto& e:extras()){
             if(!(c.*e.field))continue;
             std::string k=e.key;
             bool met=true;
-            if(k=="group_markers"||k=="parked_vehicles"||k=="group_voidouts"||k=="group_footpaths"||k=="group_wear"||k=="group_board"||k=="group_replays")met=token;
+            if(k=="group_markers"||k=="parked_vehicles"||k=="group_voidouts"||k=="group_footpaths"||k=="group_wear"||k=="group_board"||k=="group_replays"||k=="lost_cargo_notices"||k=="group_materials"||k=="group_signs")met=token;
             else if(k=="group_ziplines")met=token&&s.buildReceived;
-            else if(k=="rider_pose"||k=="vehicle_push"||k=="others_death_pose"||k=="group_pull_free"||k=="group_scan"||k=="group_roster"||k=="group_carry")met=others;
+            else if(k=="rider_pose"||k=="vehicle_push"||k=="group_pull_free"||k=="group_scan"||k=="group_roster"||k=="group_carry"||k=="group_signals"||k=="group_rescue")met=others;
+#ifndef MUTANT_CHOICES_SHOUT_ALONE
+            else if(k=="group_shout")met=others&&c.groupSignals;   // the mod refuses shouts without signals
+#endif
             else if(k=="group_load")met=handover;
             else if(k=="group_boss_replays")met=bosses;
             else if(k=="fight_handoff")met=fights;
