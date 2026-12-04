@@ -77,10 +77,7 @@ hosts.
 
 - Ask in the [OpenStrand Discord](https://discord.gg/cXVDf3dfSt), channel **#looking-for-group**: name the task, the
   part (story or post-story) and your time zone. **#how-to-test** explains the channels.
-- **Two players:** a two-player lobby. One chooses **Play**, **Host a game**, **Open lobby** and sends the `DS-...`
-  invite; the other chooses **Join a friend**, pastes it and **Ready**; the host chooses **Start game**. This links
-  the two PCs directly: each player can see the other's IP address, so use it only with someone you trust.
-- **Two or more players:** a group server. One player hosts it from the launcher, or on a rented machine, and sends
+- **Two or more players, the way to test:** a group server. One player hosts it from the launcher, or on a rented machine, and sends
   the `DSG-...` invite. Hosting from the launcher: **Play**, **Host a game**, **Shared story** or **Each our own story**, then
   **Host and play**; the host's Windows Firewall must allow the server's port, and players in other
   homes need a route to the host (the launcher's **Open my router's port while hosting** setting, a port forwarded by hand,
@@ -89,6 +86,10 @@ hosts.
   [rented-server.md](../hosting/rented-server.md).
 - **One PC, one copy of the game:** many tasks need one copy only (see **Needs** in the task list), and you can test
   them alone.
+- **Legacy, last: two players over a direct link.** The two-player lobby is kept working and no longer developed. One
+  chooses **Play**, **Host a game**, **Open lobby** and sends the `DS-...` invite; the other chooses **Join a friend**,
+  pastes it and **Ready**; the host chooses **Start game**. This links the two PCs directly: each player can see the
+  other's IP address, so use it only with someone you trust. Test it only to check that it still works.
 
 Use only a group server run by someone you know. The host sees every player's IP address.
 
@@ -97,10 +98,12 @@ Use only a group server run by someone you know. The host sees every player's IP
 [docs/TASKS.md](../TASKS.md) lists the open work. Each task has a title in bold, its id (such as `other-homes`), its status, what it **needs**, and
 under **Live tests wanted** the steps and the expected result.
 
-- **By part.** The list is grouped as OpenStrand is: **Story mode** (a shared playthrough, where the players
-  progress one story, or side by side, where each keeps their own save and they play together), **Post-story mode** (the
-  Strandbox, jobs, traps, convoys, races and hostile mode), and the foundation under both (the launcher, Setup, the
-  OpenStrand server, the network). **Both parts** collects tasks that apply to either. Terms:
+- **By group.** Start with **New — please test**: the story co-op tasks of this release, most important first. Play
+  the story together on a group server and check cargo (set down, picked up, handed over, story cargo, finishing an
+  order early), cutscenes together, fights and bosses, signals, rescue, lockers and vehicles. **Working** lists
+  features that already pass; a run on another PC or in another home is still useful. **In development — not ready for
+  testing** (Strandbox, jobs, challenges and routes, hostile mode, convoys, boss replays, voice, public servers and the
+  directory) is not for testers yet: do not report these as bugs. **Legacy** is the two-player lobby. Terms:
   [GLOSSARY.md](../GLOSSARY.md#the-two-parts).
 - **By what you have.** **One copy of the game:** you alone. **Two PCs:** two players, each in their own game, on
   one home network or in different homes. **No game:** reading, research and design, and the tasks of
@@ -116,7 +119,7 @@ Only the live tests are for testers. The Test result form asks for the task id: 
 2. If the task names a test save, choose it in **Saves**, **Use this test save**, so every player starts in the same
    place. Your own co-op saves are kept in a backups folder.
 3. To join a group server, choose **Join a friend**, paste the `DSG-...` invite and choose **Join group**. For a
-   lobby, follow [Find people to test with](#find-people-to-test-with).
+   legacy lobby, follow [Find people to test with](#find-people-to-test-with).
 4. The launcher shows the server's rules and asks two things: whether to share what you build there, and whether the
    server may take the structures already in your save. Choose, then **Join with these choices**. The game starts.
 

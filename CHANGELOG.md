@@ -5,8 +5,24 @@ verification status is in [STATUS.md](STATUS.md).
 
 ## Unreleased
 
+### Added
+
+- **Hand-over action HUD:** with `group_handover`, the game's action HUD shows what **H** does next (hand cargo over, take
+  back an offer, take cargo offered), on keyboard and mouse; `handover_prompt`, on by default with `group_handover`.
+
 ### Changed
 
+- **The status page and the task list are grouped by how far a feature is:** **New — please test** (story co-op, this
+  release's testing focus, most important first), **Working**, **In development — not ready for testing** (Strandbox, jobs,
+  challenges and routes, hostile mode, convoys, boss replays, public servers, voice) and **Legacy (kept, not developed)**
+  (the two-player lobby). Entries of the removed experiments are gone from both; [STATUS.md](STATUS.md) ends with what
+  0.3.5 removed.
+- **Case ledger, as the one cargo path:** the take is the claim. A porter standing beside a crate keeps nothing from
+  another who walks up; the record his pick-up takes is watched every frame and the ledger runs the frame it reaches his
+  back. Two porters going for one crate: one gets it, the other's copy is removed with a notice (live on two PCs,
+  2026-12-03). When cases change, the relay sends a poke (signal kind 80) to shown players within 50 m, so their games
+  read the ledger at once. The server rule `case_absent_seconds` (default 600) puts the cases of a porter who has been away
+  that long back on the ground. Finishing a story order early reads the units others delivered from the ledger.
 - **Cargo and story cargo go through the case ledger in group play, with no setting to turn on.** The server's case ledger
   (one real object per case; [design](docs/design/case-ledger.md)) is now the one way cargo set down, picked up, handed over
   and story cargo are shared. `"case_ledger":false` in the game's config switches the ledger off: then no cargo or story
@@ -65,6 +81,12 @@ that still carries a removed key loads: the key is accepted and ignored.
 
 ### Fixed
 
+- **Live build:** a climbing anchor built from another player's record gets its rope line (a tester's game crashed
+  climbing down a rope of no length). A structure the game is taking down no longer counts as standing, so an anchor with
+  nothing under its point is no longer built again every 2 to 3 seconds.
+- **Floating carriers** drawn for other players are made as the game's own records, stay as they are while a menu is
+  open, and a player whose body is hidden for a moment keeps them for up to 30 s (a cargo menu or detach beside one
+  crashed the game).
 - **Launcher:** a `launcher.ini` from an older install (a player number, no saved group choice) no longer turns split story
   cargo off. Only an explicit off is written; the case ledger stays on.
 - The proxy refused a DLL the game or a driver asked for with a doubled backslash in its path, as the Intel driver asks

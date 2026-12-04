@@ -7,7 +7,7 @@
 > here. See [Open-world spawners](../docs/VERIFICATION.md#open-world-spawners), [Titans and whales at
 > will](../docs/VERIFICATION.md#bosses-at-will), the [spawn atlas](spawn-atlas.md),
 > [game_offsets.md](../mod/game_offsets.md#open-world-spawners-the-calls-the-lab-commands-make-static-2026-11-23-unverified-live)
-> and [STATUS.md](../STATUS.md#enemies-weather-and-fights). Higgs and Cliff were later made outside their replays
+> and [STATUS.md](../STATUS.md#both-enemies). Higgs and Cliff were later made outside their replays
 > ([human bosses](human-bosses-open-world.md)). Treat the ranking and the probe plan as history.
 
 Static research, 2026-11-23, for player-made jobs with traps ("a delivery restricted to a route that spawns a boss

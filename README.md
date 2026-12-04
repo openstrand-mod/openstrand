@@ -73,7 +73,7 @@ OpenStrand is a fan project and is not affiliated with or endorsed by the game's
 ## What OpenStrand is
 
 OpenStrand has two main parts and a foundation under both. [STATUS.md](STATUS.md) and the
-[task list](docs/TASKS.md) are grouped the same way.
+[task list](docs/TASKS.md) group features by how far they are: new and to test, working, in development, legacy.
 
 | Part | What it is |
 |---|---|
@@ -87,22 +87,27 @@ The publisher's online service is never used. Terms: [GLOSSARY.md](docs/GLOSSARY
 
 ## What works today
 
-Status terms are Supported, Experimental, In development and Planned; [STATUS.md](STATUS.md) defines them. Most live
-checks used two copies of the game on one PC. The main paths also ran on two PCs through a rented server
-(2026-11-18). Players in different homes have not played together yet.
+[STATUS.md](STATUS.md) shows every feature in one of four groups and defines the status terms (Supported,
+Experimental, In development, Planned). Most live checks used two or three copies of the game on one PC; the main
+paths also ran on two PCs through a rented server (2026-11-18), and the cargo ledger on two PCs over Tailscale
+(2026-12-03).
 
-- **Foundation and playing together.** Seeing other players with their movement, poses, name, gear and carried
-  cargo, vehicles, the map, text chat, structures built by others, roads, shared cargo and server rules are
-  Supported. Several others (one run showed 16) can be on one server.
-- **Story mode.** Side by side is the better tested variant. The shared playthrough starts from the earlier
-  two-player link, which is no longer developed ([STATUS.md](STATUS.md#two-player-link-legacy)). Most story pieces
-  are only partly verified: see the [story grid](docs/status/story.md).
-- **Post-story mode.** Everything here is Experimental, In development or Planned. Nothing is Supported yet. See the
-  [Strandbox entity grid](docs/status/entities.md) for what each kind of enemy, boss and object can do.
-- **Not built.** Encryption of server traffic, moderation and automatic updates are open
-  ([roadmap](docs/ROADMAP.md#before-a-public-release)).
-- **Server directory.** The opt-in service and static page are built; public hosting is not configured
-  ([hosting guide](docs/hosting/server-directory.md)).
+- **New — please test: story co-op.** This release asks testers to play the story together on a group server (**Story
+  with friends**, the host's save kept on the server) and check cargo through the case ledger (set down, picked up,
+  handed over, story cargo, finishing an order early), cutscenes together, fights and bosses with visitors, signals,
+  carrying and rescuing a downed player, shared lockers and vehicles. The steps are in [docs/TASKS.md](docs/TASKS.md).
+- **Working.** Seeing other players as Sam with movement, poses, name, gear and carried cargo, vehicles, the map, text
+  chat, structures built by others, roads and server rules are Supported. Several others (one run showed 16) can be on
+  one server.
+- **In development, not ready for testing.** Post-story mode ([jobs](docs/players/jobs.md),
+  [Strandbox](docs/players/strandbox.md), route challenges, convoys, hostile mode, boss replays), voice, public
+  servers and the server directory, linked servers. Built or planned and kept; do not test or report them yet. The
+  [Strandbox entity grid](docs/status/entities.md) shows what each kind of enemy, boss and object can do.
+- **Legacy, kept and not developed.** The [two-player direct lobby](docs/players/launcher.md) (**Two players, direct
+  connection (legacy)** in the launcher) and its partner and `share_*` features.
+- **Not built.** Encryption of server traffic and moderation are open ([roadmap](docs/ROADMAP.md#before-a-public-release)).
+
+The story grid shows how far each piece of the story works: [docs/status/story.md](docs/status/story.md).
 
 Per feature: [STATUS.md](STATUS.md). Open work, with test steps: [docs/TASKS.md](docs/TASKS.md). Evidence behind each
 status: [docs/VERIFICATION.md](docs/VERIFICATION.md). Plans: [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -129,12 +134,14 @@ unverified in the real game.
 1. Read [docs/players/testers.md](docs/players/testers.md): install, join, report, stay safe.
 2. Install the [latest release](https://github.com/openstrand-mod/openstrand/releases). Optional: the
    [test saves](#test-saves) start you at a chosen point of the story.
-3. Pick a test from [docs/TASKS.md](docs/TASKS.md). Each lists its setup, steps and expected result.
+3. Pick a test from **New — please test** in [docs/TASKS.md](docs/TASKS.md): story co-op on a group server first.
+   Each lists its setup, steps and expected result. Features under **In development — not ready for testing** are not
+   tested yet.
 4. Report what happened, also when it worked, with the
    [Test result form](https://github.com/openstrand-mod/openstrand/issues/new?template=test-result.yml). Report
    anything that broke as a [bug](#reporting-a-bug).
 5. Find someone to test with in **#looking-for-group** on the [Discord](https://discord.gg/cXVDf3dfSt); the
-   [tester guide](docs/players/testers.md) explains the two-player lobby and group servers.
+   [tester guide](docs/players/testers.md) explains group servers and, last, the legacy two-player lobby.
 
 ## Contribute
 
@@ -179,6 +186,10 @@ On keyboard/mouse, the action HUD shows the player's name above **H Hand Over Ca
 or belongs to carrying a player or loading a vehicle. The info-log notices remain on every input device.
 `handover_prompt` is on by default with `group_handover`; it can be turned off separately. The HUD prompt requires
 the default H binding. [Cargo rules and limits](docs/reference/features/cargo-handover.md#handing-cargo-over-in-group-play).
+
+Cargo set down, picked up, handed over and story cargo go through the server's case ledger, on by default in group play:
+each case is in one porter's hands at a time, and the take is the claim. `"case_ledger":false` in the game's config
+shares no cargo.
 
 ## Install, update and uninstall
 
