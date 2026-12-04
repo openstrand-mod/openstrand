@@ -70,11 +70,6 @@ std::vector<Change> Sync::observe(const std::vector<Order>& orders){
         uint8_t what=0;
         if(is&&(!primed_||!was))what=Start;
         else if(primed_&&was&&!is)what=o.state==16||(o.state!=8&&o.result==Completed)?Success:Fail;   // 16 success, 8 failed
-#ifndef MUTANT_ORDER_STORY_FAIL
-        // A story order that leaves "under way" for a state that is neither success nor failed (unknown what the
-        // game means by it) is not turned into a give-up in the partner's game.
-        if(what==Fail&&story(o)&&o.state!=8)what=0;
-#endif
         if(!what)continue;
         auto mine=applied_.find(o.id);
 #ifndef MUTANT_ORDER_ECHO

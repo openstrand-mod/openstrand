@@ -394,7 +394,6 @@ std::vector<Category> catalogue(const Facts& f){
      k.actions.push_back(cmd("diag.perffar","Bodies: far beyond N metres",cargo,"perffar",{num("metres",0,2000,0,10)}));
      k.actions.push_back(cmd("diag.hudicons","Log the game's HUD icon items","puppet.map","hudicons"));
      k.actions.push_back(cmd("diag.hudnames","Names over the N nearest far players","puppet.map","hudnames",{num("players",0,8,0)}));
-     if(f.storyKey)k.actions.push_back(press("diag.story","Story catch-up key",f.storyKey));
      c.push_back(std::move(k));}
     return c;
 }

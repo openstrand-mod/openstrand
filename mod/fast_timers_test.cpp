@@ -202,7 +202,6 @@ int main(){
     checkFaster(f.rewardReadMs,n.rewardReadMs);
     checkFaster(f.roadReadMs,n.roadReadMs);
     checkFaster(f.voidReadMs,n.voidReadMs);
-    checkFaster(f.storyLookIdleMs,n.storyLookIdleMs);
     checkFaster(f.relayStatusLogMs,n.relayStatusLogMs);
 
     // Helper that exercises mod functions under the currently active timer mode.

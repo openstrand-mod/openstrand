@@ -534,8 +534,8 @@ int main() {
         assert(mod::parseConfig(withKeys(game,"\"route_record_key\":0")).routeRecordKey==0);
         assert(mod::parseConfig(withKeys(game,"\"route_record_key\":85")).routeRecordKey==85);
         for(auto bad:{"113","255","74","\"75\""})assert(refused(withKeys(game,std::string("\"route_record_key\":")+bad)));
-        assert(refused(withKeys(game,"\"story_key\":75")));                     // K is taken by the recording key
-        assert(mod::parseConfig(withKeys(game,"\"story_key\":75,\"route_record_key\":0")).storyKey==75);
+        // Keys of removed features (0.3.5) still load, and do nothing.
+        for(auto key:{"\"story_key\":75","\"story_resync\":\"key\"","\"story_resync\":\"bogus\""})assert(!refused(withKeys(game,key)));
     }
     {   // Jobs (jobrunner.h): off by default, on in test mode (and off again if asked); the game thread; job and job_mode
         // only with it; job_actions one of the four tiers (boss by default in test mode, enemies otherwise).
@@ -574,8 +574,8 @@ int main() {
         auto some=mod::parseConfig(withKeys(probe,"\"test_mode\":{\"materials\":72,\"stamina\":false,\"battery\":false}")).testMode;
         assert(some.on&&some.materialsKey==72&&!some.stamina&&some.blood&&!some.battery);
         auto none=mod::parseConfig(withKeys(probe,"\"test_mode\":{ \"materials\" : 0 }")).testMode;assert(none.on&&!none.materialsKey);
-        // The mod's own keys, mouse buttons and modifiers are refused, and the partner's passenger and catch-up keys.
-        for(auto key:{"88","89","114","80","113","112","9","66","76","78","1","2","16","17","18","27","13","74","120"})
+        // The mod's own keys, mouse buttons and modifiers are refused, and the partner's passenger key.
+        for(auto key:{"88","89","114","80","113","112","9","66","76","78","1","2","16","17","18","27","13","74"})
             assert(refused(withKeys(probe,std::string("\"test_mode\":{\"materials\":")+key+"}")));
         assert(refused(withKeys(probe,"\"passenger_key\":72,\"test_mode\":{\"materials\":72}")));
         assert(mod::parseConfig(withKeys(probe,"\"passenger_key\":72,\"test_mode\":{\"materials\":74}")).testMode.materialsKey==74);   // J once the passenger key moved

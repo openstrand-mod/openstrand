@@ -898,23 +898,6 @@ namespace mod_runtime {
             o<<"\n";note(o.str().c_str());}
 #endif
     }
-    void Runtime::storySend(const std::string& d) {
-#ifndef MOD_FAKE_NETWORK
-        if(config.group)return;   // no partner (group play): the direct socket does not exist
-        sendto(socket,d.data(),int(d.size()),0,reinterpret_cast<sockaddr*>(&peer),sizeof(peer));
-#else
-        (void)d;
-#endif
-    }
-    void Runtime::storyDatagram(const std::string& d) {
-        if(storyHost){auto a=storyServe.answer(d);if(!a.empty()){storySend(a);++storyChunks;}}
-        else if(storyFetch)storyFetch->take(d);
-    }
-    void Runtime::storyPoll(uint64_t now) {
-        if(!storyFetch||now<storyPollAt||!core||!core->connected())return;
-        storyPollAt=now+20;for(auto& d:storyFetch->poll(16))storySend(d);
-    }
-    void Runtime::storyTell(const mod::story::News& n){core->queueCargo(mod::story::encode(n));}
     std::string Runtime::storyState(const mod::story::SaveState& s){
         std::ostringstream o;o<<"readable="<<s.readable<<" in_game="<<s.inGame<<" requests="<<s.requests<<" pending_type="<<int(s.pendingType)<<" module_state="<<int(s.module);
         if(storyNewest)o<<" newest="<<storyNewest->folder<<" size="<<storyNewest->size<<" time="<<storyNewest->time;else o<<" newest=none";
@@ -1004,39 +987,25 @@ namespace mod_runtime {
     }
     void Runtime::tickStory(uint64_t now) {
         tickHostFinish(now);
-        if(!core||!sampler){storyIn.clear();return;}
-        bool on=config.storyResync!="off";
-        if((on||config.shareStoryOrders)&&cache.available&&now-storyWatchAt>=1000){
-            storyWatchAt=now;
-            for(auto& m:storyWatch.observe(mod::orders::readOrders(*sampler,sampler->base,orderDetails))){
-                std::ostringstream o;o<<"ORDER story "<<std::hex<<m.now.id<<std::dec<<" (detail "<<int(m.now.detail)<<") state "<<m.was.state<<"->"<<m.now.state<<" result "<<int(m.was.result)<<"->"<<int(m.now.result)<<"\n";note(o.str().c_str());
-            }
-        }
-        // The lab commands below also run without the resync (group play has no partner to resync with) while
-        // puppet_probe is on, as the other puppet command files do: only while a command waits or a watch runs.
-        if(!on&&!(config.puppetProbe&&(storyWatchUntil||commandWaiting(storyCommand)))){storyIn.clear();return;}
-        bool host=config.role=="host";
+        if(!core||!sampler)return;
+        // The lab commands below run while puppet_probe is on, as the other puppet command files do: only while a command
+        // waits or a watch runs.
+        if(!(config.puppetProbe&&(storyWatchUntil||commandWaiting(storyCommand))))return;
         if(!storyTried){
             storyTried=true;
             try{storyAccount=mod::story::account(storyFolder);}catch(const std::exception& e){note((std::string("STORY saves unavailable: ")+e.what()+"\n").c_str());}
             try{storySave=mod::story::nativeSave(*sampler);}catch(const std::exception& e){note((std::string("STORY save request unavailable: ")+e.what()+"\n").c_str());}
             try{storyLoad=mod::story::nativeLoad(*sampler);}catch(const std::exception& e){note((std::string("STORY load request unavailable: ")+e.what()+"\n").c_str());}
         }
-        if(on&&!storyHost&&!storyGuest){
-            bool automatic=config.storyResync=="auto";
-            if(host)storyHost=std::make_unique<mod::story::Host>(automatic);else storyGuest=std::make_unique<mod::story::Guest>(automatic);
-            note((std::string("STORY resync on: ")+(host?"host":"guest")+", "+config.storyResync+", key "+std::to_string(config.storyKey)+", save "+(storySave?"armed":"off")+", load "+(storyLoad?"armed":"off")+", account "+(storyAccount?std::to_string(storyAccount->id):std::string("unknown"))+"\n").c_str());
-        }
         auto state=mod::story::readSaveState(*sampler,sampler->base);
-        bool connected=core->connected(),inWorld=cache.available&&!cache.gated&&!inEvent&&state.readable&&state.inGame;
-        // Lab commands, each one call alone: "save 1", "load <type*100+slot>" (100: manualsave0), "state 0", "key 1",
+        bool inWorld=cache.available&&!cache.gated&&!inEvent&&state.readable&&state.inGame;
+        // Lab commands, each one call alone: "save 1", "load <type*100+slot>" (100: manualsave0), "state 0",
         // "watch <seconds>" (the save state twice a second).
         if(commandWaiting(storyCommand)){
             auto text=takeCommand(storyCommand,"story");
             auto stamp=mod::runStamp();
             if(mod::puppet::parseCargoCommand(text,stamp,"state")){if(storyAccount)storyNewest=mod::story::newest(storyAccount->folder);note(("STORY test: state "+storyState(state)+"\n").c_str());}
             else if(auto w=mod::puppet::parseCargoCommand(text,stamp,"watch");w&&*w<=600){storyWatchUntil=now+uint64_t(*w)*1000;storyWatchNext=0;}
-            else if(mod::puppet::parseCargoCommand(text,stamp,"key")){storyKeyCommand=true;note("STORY test: catch-up key\n");}
             else if(mod::puppet::parseCargoCommand(text,stamp,"save")){
                 if(!storySave||!inWorld)note((std::string("STORY test: save not asked (")+(storySave?"not in the world":"unavailable")+")\n").c_str());
                 else{note(("STORY test: asking for a checkpoint; before: "+storyState(state)+"\n").c_str());storySave();
@@ -1054,73 +1023,6 @@ namespace mod_runtime {
             storyWatchNext=now+500;if(now>=storyWatchUntil)storyWatchUntil=0;
             if(storyAccount)storyNewest=mod::story::newest(storyAccount->folder);
             note(("STORY watch: porter="+std::to_string(cache.available)+" event="+std::to_string(inEvent)+" "+storyState(state)+"\n").c_str());
-        }
-        if(!on){storyIn.clear();return;}
-        std::vector<mod::story::News> news;
-        for(auto& e:storyIn){if(auto n=mod::story::decode(e))news.push_back(*n);else note("STORY refused: malformed news\n");}
-        storyIn.clear();
-        if(storyHost){
-            mod::story::HostIn in;in.now=now;in.connected=connected;in.inWorld=inWorld;in.saveBusy=state.requests||state.pending;in.episode=cache.story.episode;in.completed=storyWatch.completed();
-            for(auto& n:news){
-                if(n.what==mod::story::Ask)in.asked=true;
-                else if(n.what==mod::story::Loaded)note(("STORY the partner loaded generation "+std::to_string(n.generation)+" ("+std::to_string(storyChunks)+" chunks served so far)\n").c_str());
-                else if(n.what==mod::story::Failed)note(("STORY the partner could not load generation "+std::to_string(n.generation)+"\n").c_str());
-            }
-            if(storyAccount&&connected&&now-storyLookAt>=(storyHost->waiting()?500u:mod::activeTimers().storyLookIdleMs)){storyLookAt=now;storyNewest=mod::story::newest(storyAccount->folder);}
-            in.newest=storyNewest;
-            auto out=storyHost->tick(in);
-            for(auto& l:out.log)note((l+"\n").c_str());
-            if(out.save){if(storySave)storySave();else note("STORY save request unavailable: nothing asked\n");}
-            if(out.offer){storyOfferGeneration=out.generation;storyOfferUntil=now+20000;}
-            if(storyOfferGeneration){
-                // The checkpoint the game just wrote, and no other: the newest readable one could be an older save.
-                // The game can still be writing the file, so the read is tried again for twenty seconds.
-                std::optional<launcher::saves::Checkpoint> c;std::string why="the save folder is not known";
-                if(storyAccount&&storyNewest)c=launcher::saves::named(storyAccount->folder,storyNewest->folder,&why);
-                if(c)storyServe.offer(config.session,storyOfferGeneration,*c);
-                if(c&&storyServe.news().what){storyOfferGeneration=0;storyTell(storyServe.news());note(("STORY offering "+c->folder+" to the partner, "+std::to_string(c->bytes.size())+" bytes\n").c_str());}
-                else if(now>=storyOfferUntil){
-                    storyOfferGeneration=0;storyHost->unreadable();
-                    // What was there, for the record: the size and the first bytes (three decimal sizes lead a checkpoint).
-                    std::string seen="unknown";
-                    if(storyAccount&&storyNewest){std::error_code ec;auto file=storyAccount->folder/storyNewest->folder/"checkpoint.dat";auto size=std::filesystem::file_size(file,ec);
-                        std::ifstream f(file,std::ios::binary);char head[24]{};f.read(head,sizeof head);std::ostringstream o;o<<(ec?0:size)<<" bytes, head";
-                        for(std::streamsize i=0;i<f.gcount();++i)o<<' '<<std::hex<<std::setw(2)<<std::setfill('0')<<unsigned(static_cast<unsigned char>(head[i]));seen=o.str();}
-                    note(("STORY the checkpoint could not be read ("+(c?std::string("too large or empty"):why)+"; file "+seen+"): nothing offered\n").c_str());}
-            }
-        }
-        if(storyGuest){
-            mod::story::GuestIn in;in.now=now;in.connected=connected;in.inWorld=inWorld;in.porter=cache.available;in.saveBusy=state.requests||state.pending;in.news=news;
-            in.key=storyEdge.pressed(connected&&config.storyKey&&modKey(config.storyKey),now)||storyKeyCommand;storyKeyCommand=false;
-            in.fetched=storyFetch&&storyFetch->done();
-            if(storyFetch&&!in.fetched){int p=storyFetch->percent()/25*25;if(p!=storyPercent){storyPercent=p;note(("STORY fetch "+std::to_string(p)+"%\n").c_str());}}
-            auto out=storyGuest->tick(in);
-            for(auto& l:out.log)note((l+"\n").c_str());
-            if(out.ask)storyTell({mod::story::Ask,1,0,0});
-            if(out.fetch){storyFetch=std::make_unique<mod::story::Fetch>(config.session,*out.fetch);storyPercent=-1;storyPollAt=0;}
-            if(out.notice&&notices)notices->event(mod::notice::Kind::StoryOffer,partnerName,now);
-            if(out.install){
-                bool ok=false;
-                try{if(!storyAccount||!storyFetch)throw std::runtime_error("no account folder");mod::story::install(*storyAccount,storyFetch->bytes());ok=true;note("STORY the partner's checkpoint is in place as manualsave0 (re-signed for this account)\n");}
-                catch(const std::exception& e){note((std::string("STORY install failed: ")+e.what()+"\n").c_str());}
-                storyGuest->installed(ok);
-                if(!ok){storyFetch.reset();if(notices)notices->event(mod::notice::Kind::StoryFailed,partnerName,now);}
-            }
-            if(out.load){
-                int r=storyLoad?storyLoad(mod::story::LoadType,mod::story::LoadSlot):-1;
-                note(("STORY load request result "+std::to_string(r)+" (2 asked, 1 the game does not list the save, 0 not asked, -1 unavailable); "+storyState(mod::story::readSaveState(*sampler,sampler->base))+"\n").c_str());
-                if(r!=2){auto refused=storyGuest->refused(now);if(refused.tell)out.tell=refused.tell;note("STORY load refused\n");}
-            }
-            if(out.tell){
-                if(connected)storyTell(*out.tell);
-                storyFetch.reset();
-                if(out.tell->what==mod::story::Loaded){
-                    // A new world: what the order sync knew is the old one's. It learns again; nothing of the load is told as news.
-                    orderSync.reset();unitSync=mod::orders::UnitSync();storyWatch.reset();
-                    if(notices)notices->event(mod::notice::Kind::StoryLoaded,partnerName,now);
-                }
-                else if(notices)notices->event(mod::notice::Kind::StoryFailed,partnerName,now);
-            }
         }
     }
     unsigned Runtime::deliverUnitHere(const mod::orders::Unit& u,uint32_t packed,float l0,float l1,bool removeCopies){
@@ -1143,9 +1045,6 @@ namespace mod_runtime {
         if(!core||!sampler||!config.shareOrders){orderIn.clear();return;}
         if(!orderTried){orderTried=true;try{orderRequest=mod::orders::nativeRequest(*sampler);}catch(const std::exception& e){note((std::string("ORDER unavailable: ")+e.what()+"\n").c_str());}}
         bool linked=core->connected()&&partnerMode();
-        // Story orders travel one way: the host tells, the guest takes (share_story_orders).
-        orderSync.scope.storyOut=config.shareStoryOrders&&config.role=="host";
-        orderSync.scope.storyIn=config.shareStoryOrders&&(config.role=="guest"||config.role=="client");
         if(!linked&&orderLinked)orderSync.reset();   // the next partner is told what is under way
         orderLinked=linked;
         if(!orderRequest||!linked){orderIn.clear();return;}

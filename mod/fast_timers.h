@@ -151,7 +151,6 @@ struct Timers {
     uint64_t rewardReadMs=1000;
     uint64_t roadReadMs=1000;
     uint64_t voidReadMs=1000;
-    uint64_t storyLookIdleMs=5000;
     uint64_t relayStatusLogMs=10000;
 };
 inline const Timers& normalTimers(){
@@ -303,7 +302,6 @@ inline const Timers& fastTimers(){
         /*rewardReadMs*/ 200,
         /*roadReadMs*/ 200,
         /*voidReadMs*/ 200,
-        /*storyLookIdleMs*/ 500,
         /*relayStatusLogMs*/ 2000
     };
     return t;

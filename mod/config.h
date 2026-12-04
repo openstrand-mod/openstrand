@@ -90,9 +90,6 @@ struct Config {
     bool shareRoads=false;     // what a player delivers to an auto-paver, and a road it builds, also counts in the partner's game (roads.h)
     bool shareOrders=false;    // a standard order one player takes on, completes or gives up does the same for the partner (orders.h)
     bool shareRewards=false;   // with share_orders: a facility's connection points that rise in one game are topped up in the partner's (rewards.h)
-    bool shareStoryOrders=false; // experiment, with share_orders: the host's main and sub orders reach the guest's game the same way; never the other way (orders.h)
-    std::string storyResync="off"; // experiment: "key" or "auto": the guest loads the host's fresh checkpoint without leaving the game (story.h)
-    unsigned storyKey=0x78;    // with story_resync: the guest's catch-up key (F9); 0: none
     bool shareEnemies=false;   // a MULE one player puts down is down in the partner's game too (enemies.h)
     bool shareEnemyPositions=false; // with share_enemies and an explicit role: the guest's MULEs are put where the host's are (enemy_poses.h); not run live yet
     bool enemyPositionPull=false;   // with share_enemy_positions: small errors are corrected too, in short steps (each one a teleport); not run live yet

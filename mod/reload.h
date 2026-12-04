@@ -18,7 +18,7 @@ inline const char* unsupported(const Config& c) {
         return "vehicle, carried/riding, fight and camera reload profiles are not supported";
     if(c.discovery)return "discovery worker is not a game-thread reload profile";
     if(!c.gameThread)return "hot reload requires guarded game-thread dispatch";
-    if(c.autoContinue||c.joinAtHost||c.shareEnvironment!="off"||c.storyResync!="off"||c.testMode.on)
+    if(c.autoContinue||c.joinAtHost||c.shareEnvironment!="off"||c.testMode.on)
         return "automatic load/move/environment features are not a reload profile";
     return nullptr;
 }

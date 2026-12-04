@@ -101,8 +101,6 @@ namespace mod_runtime {
                     ++received;
                     bool longKind=n>int(ds::WireSize)&&n<=int(ds::AnimationWireMax)&&(uint8_t(raw[6])==uint8_t(ds::Kind::Animation)||uint8_t(raw[6])==uint8_t(ds::Kind::Enemies));
                     bool fromPeer=source.sin_addr.s_addr==peer.sin_addr.s_addr&&source.sin_port==peer.sin_port;
-                    // The checkpoint's datagrams (story.h) are not the core's: they carry their own secret and nonce.
-                    if(fromPeer&&n>=13&&!std::memcmp(raw,"DSS1",4)&&(storyHost||storyFetch)){storyDatagram(std::string(raw,size_t(n)));continue;}
                     if((n!=int(ds::WireSize)&&!longKind)||!fromPeer) {++dropped;continue;}
                     std::vector<uint8_t> b(raw,raw+n);
                     auto fate=mod::link::fate(linkProfile,config.impairment,received,b[6]==uint8_t(ds::Kind::Presence));
@@ -113,7 +111,6 @@ namespace mod_runtime {
                 }
                 #endif
                 for(size_t i=0;i<pending.size();) if(pending[i].due<=now) {auto p=pending[i];pending.erase(pending.begin()+i);accept(p,now);} else ++i;
-                storyPoll(now);
                 core->tick(now);paired|=core->connected();
                 // SEAM (others.h): the transport for other players is polled here, under this lock, and feeds
                 // othersEntered / othersLeft / othersReceived; then their sessions tick like the partner's.

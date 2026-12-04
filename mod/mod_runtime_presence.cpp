@@ -331,7 +331,6 @@ namespace mod_runtime {
                 if(config.shareOrderLoad){loadTag=mod::orderload::decode({e.item,e.ref,e.position});if(!loadTag)note("ORDERLOAD a case's tag was refused (not a standard order's case)\n");}
                 continue;}
             if(e.type==mod::rewards::WireType){rewardIn.push_back(e);continue;}  // a facility's connection total (tickRewards)
-            if(e.type==mod::story::WireType){storyIn.push_back(e);continue;}     // story resync news (tickStory)
             if(e.type==5){pingIn.push_back(e);continue;}     // a ping (tickMarkers, marker.h)
             if(e.type==mod::signals::EventWireType){signalIn.push_back(e);continue;}   // a shout or a scan (tickSignals)
             if(e.type==mod::signals::VitalsWireType){if(!vitalsRx.feed(e))note("SIGNAL vitals refused: malformed\n");continue;}

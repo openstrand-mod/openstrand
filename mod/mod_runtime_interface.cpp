@@ -702,7 +702,7 @@ namespace mod_runtime {
         f.load=config.groupLoad&&config.groupHandover&&crowd&&keyFree(config.handoverKey)?config.handoverKey:0;
         f.roster=config.groupRoster&&crowd&&keyFree(mod::roster::ListKey);
         f.routeTogether=config.routeTogether&&crowd;
-        f.materials=config.testMode.on?config.testMode.materialsKey:0;f.story=config.storyResync!="off"?config.storyKey:0;f.debug=config.testMode.on&&debugMenu?mod::debugmenu::Key:0;f.server=infoScreen&&infoKeyFree()?mod::serverinfo::Key:0;f.chat=chatBox&&chatLink&&chatLink->counters().on&&keyFree(mod::chat::Key)?mod::chat::Key:0;
+        f.materials=config.testMode.on?config.testMode.materialsKey:0;f.debug=config.testMode.on&&debugMenu?mod::debugmenu::Key:0;f.server=infoScreen&&infoKeyFree()?mod::serverinfo::Key:0;f.chat=chatBox&&chatLink&&chatLink->counters().on&&keyFree(mod::chat::Key)?mod::chat::Key:0;
         f.quickChat=quickWheel&&chatLink&&chatLink->counters().on&&keyFree(mod::quickchat::Key)?mod::quickchat::Key:0;
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
@@ -1064,7 +1064,7 @@ namespace mod_runtime {
             mod::debugmenu::Facts f;
             if(config.testMode.on){f.stamina=&testStamina;f.blood=&testBlood;f.battery=&testBattery;f.materialsKey=config.testMode.materialsKey;}
             f.handoverKey=config.groupHandover?config.handoverKey:0x48;f.passengerKey=config.partnerVehicle||config.othersVehicles?config.passengerKey:0;
-            f.routeKey=config.routeRecordKey;f.storyKey=config.storyResync!="off"?config.storyKey:0;f.materials=mod::testmode::knownHashes();
+            f.routeKey=config.routeRecordKey;f.materials=mod::testmode::knownHashes();
             f.strandbox=editor!=nullptr;f.jobBoard=jobBoard!=nullptr;
             mod::debugmenu::Hooks h;h.stamp=mod::runStamp();
             h.ready=[this](const std::string& file){return commandReady(file);};
@@ -1140,7 +1140,7 @@ namespace mod_runtime {
         auto address=mod::peerAddress(url.substr(7,colon-7));if(!address)return std::nullopt;
         ServerAt at;at.address=*address;at.port=uint16_t(std::stoul(url.substr(colon+1,slash-colon-1)));at.base=mod::serverApiBase(url).value_or(std::string());return at;
     }
-    bool Runtime::keyFree(unsigned k) const {return config.passengerKey!=k&&config.storyKey!=k&&config.routeRecordKey!=k&&config.testMode.materialsKey!=k;}
+    bool Runtime::keyFree(unsigned k) const {return config.passengerKey!=k&&config.routeRecordKey!=k&&config.testMode.materialsKey!=k;}
     mod::travel::State Runtime::travelState(uint64_t now){
         mod::travel::State s;s.play=inWorldNow()&&!(cache.local.flags&(ds::PrivateRoom|ds::Down|ds::Caught|ds::Passenger))&&provider&&!provider->isInCutsceneOrLoading()&&!rider.riding()&&!(anchorNow().entity&&doubleBusy(anchorNow().entity))&&!(chatBox&&chatBox->typing());
         mod::vehicle::Reader reader(*sampler);auto v=reader.read(mod::nowUs());

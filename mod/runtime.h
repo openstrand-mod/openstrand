@@ -238,7 +238,7 @@ template<class T> struct Background {
 namespace wiretypes {
 constexpr uint8_t all[]={2,3,4,5,mod::carry::WireType,mod::gear::GearWireType,mod::outfit::WireType,mod::likes::WireType,mod::nametag::WireType,
     mod::enemies::WireType,mod::orders::WireType,mod::bts::WireType,mod::roads::WireType,15,mod::carryplace::WireType,mod::voidout::WireType,
-    mod::carryplace::CartWireType,mod::orderload::WireType,mod::signals::EventWireType,mod::signals::VitalsWireType,mod::story::WireType,mod::rewards::WireType,mod::bugmark::WireType};
+    mod::carryplace::CartWireType,mod::orderload::WireType,mod::signals::EventWireType,mod::signals::VitalsWireType,mod::rewards::WireType,mod::bugmark::WireType};
 constexpr bool distinct(){for(size_t i=0;i<sizeof all;++i)for(size_t j=i+1;j<sizeof all;++j)if(all[i]==all[j])return false;return true;}
 static_assert(distinct(),"two CARGO event features share a wire type");
 // ... and the core delivers it: a type above its limit is refused and the ordered stream stops at that event.
@@ -2227,14 +2227,10 @@ struct Runtime final:ds::Transport {
     mod::orders::UnitSync unitSync;
     mod::orders::Sync orderSync;std::vector<ds::CargoEvent> orderIn;std::function<bool(uint64_t,uint8_t)> orderRequest;std::map<uint64_t,uint8_t> orderDetails;
     uint64_t orderReadAt=0,orderSent=0,orderApplied=0;bool orderTried=false,orderLinked=false;
-    // The story (opt-in experiments): share_story_orders widens the order scope one way, host to guest (orders.h);
-    // story_resync moves the host's fresh checkpoint to the guest and loads it there (story.h).
-    mod::orders::StoryWatch storyWatch;uint64_t storyWatchAt=0;
-    std::unique_ptr<mod::story::Host> storyHost;std::unique_ptr<mod::story::Guest> storyGuest;mod::story::Serve storyServe;std::unique_ptr<mod::story::Fetch> storyFetch;
-    std::vector<ds::CargoEvent> storyIn;std::function<void()> storySave;std::function<int(uint8_t,uint8_t)> storyLoad;
+    // The story's saves for the lab commands (puppet.story, tickStory) and the host's finished-order capture (story.h).
+    std::function<void()> storySave;std::function<int(uint8_t,uint8_t)> storyLoad;
     std::optional<mod::story::Account> storyAccount;std::optional<mod::story::Stamp> storyNewest;std::filesystem::path storyFolder,storyCommand;
-    bool storyTried=false,storyKeyCommand=false;uint64_t storyLookAt=0,storyPollAt=0,storyWatchUntil=0,storyWatchNext=0,storyChunks=0;int storyPercent=-1;mod::marker::KeyEdge storyEdge;
-    uint32_t storyOfferGeneration=0;uint64_t storyOfferUntil=0;   // a written checkpoint still to be read and offered
+    bool storyTried=false;uint64_t storyWatchUntil=0,storyWatchNext=0;
     unsigned guardNoted=0,cullNoted=0,walkNoted=0;
     // The partner body's queue of deferred rep calls (game_offsets.md, "Deferred rep calls"): what the mod's own
     // calls put there in a tick is run at the end of that tick with the game's own flush, so no node waits for a
@@ -2277,11 +2273,6 @@ struct Runtime final:ds::Transport {
     void watchRing(uint64_t clockUs);
     void repTickEnd(uint64_t now);
     void tickGuard();
-    void storySend(const std::string& d);
-    // On the network thread, under the mod's lock: the checkpoint's datagrams (launcher/saves.h) from the partner.
-    void storyDatagram(const std::string& d);
-    void storyPoll(uint64_t now);
-    void storyTell(const mod::story::News& n);
     std::string storyState(const mod::story::SaveState& s);
     void tickStory(uint64_t now);
     void tickHostFinish(uint64_t now);
