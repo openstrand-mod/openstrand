@@ -1,7 +1,7 @@
 # OpenStrand server API and protocol reference
 
 Complete engineering reference for the OpenStrand server (`openstrand-server`, `world/`): HTTP game gateway, launcher and mod
-`/coop/*` API, identity signing, UDP relay (pairs, broadcast, fights, signals, steer, voice), OpenStrand link
+`/coop/*` API, identity signing, UDP relay (broadcast, fights, signals, steer, voice), OpenStrand link
 protocols and `world.json` persistence. For contributors and engineering reference.
 
 Operational guides for server hosts live in [docs/hosting/](../hosting/group-server.md). Test suites, mutant lists,
@@ -32,7 +32,7 @@ measurements and open checks live in [Server verification](../verification/serve
   - [Jobs (`/coop/job*`)](#jobs-coopjob)
 - [Identity keys and request signing](#identity-keys-and-request-signing)
 - [Relay UDP protocol](#relay-udp-protocol)
-  - [Pairs mode](#pairs-mode)
+  - [Connection rules](#connection-rules)
   - [Broadcast mode](#broadcast-mode)
   - [Near-cap selection and viewer choice](#near-cap-selection-and-viewer-choice)
   - [Fight channel](#fight-channel)
@@ -960,25 +960,30 @@ Implemented in `world/identity.h` and `world/signatures.cpp` using vendored Mono
 
 Implemented in `world/relay.h` and `world/relay.cpp` (single-threaded loop waking on datagrams, next `FRAME` flush, and
 4 Hz timer). Wire envelopes are defined in `core/relay.h`, `core/broadcast.h` and [wire-protocol.md](wire-protocol.md).
-The same UDP port serves pairs (v1), broadcast (v2), linked presence (v3) and voice (`DSV1`).
+The same UDP port serves broadcast (v2), linked presence (v3) and voice (`DSV1`). Envelope v1, the old pairs mode (one
+core session per nearby pair, `DATA`/`RELAYED`), was removed in 0.3.5: a v1 datagram from anyone is counted (`wrongMode`)
+and dropped with no reply.
 
-### Pairs mode
+### Connection rules
 
-Envelope v1 (`core/relay.h`): players run one presence-core session per nearby pair.
+Common to every player (envelope `core/broadcast.h`, built on the `HELLO`, `WELCOME`, `REFUSED`, `ROSTER` and `BYE` of
+`core/relay.h`).
 
 - Address learned only from `HELLO` carrying `--relay-key` (or matching relay token under `identity=keys`); invalid
   senders receive no reply. Why: silent drop against port scanners and strangers.
 - Active player ID from a different address receives `REFUSED` (ID in use). Why: prevents session hijacking; restarted
   games send `BYE` or wait out `--relay-timeout` (10 s).
-- `DATA` from unknown addresses is dropped; forwarded source ID is always the server's record. Why: prevents source
-  spoofing.
-- `DATA` forwards only to nearby players (enter `<= 150 m`, leave `> 200 m`, same area, both positioned). Why: bounds
-  traffic to local proximity.
-- Silence for `--relay-timeout` sends `LEAVE` to nearby players (`DATA` does not refresh liveness). Why: roster reflects
-  live `HELLO`s only.
+- Anything but `HELLO` from an address that has not said `HELLO` is dropped (`unknownSource`), with no reply. Why: no
+  amplification and no spoofed source.
+- Version 1 datagrams (the retired pairs mode) and garbage are counted (`wrongMode`, `malformed`) and dropped, never
+  answered.
+- Near means enter `<= 150 m`, leave `> 200 m`, same area, both positioned, same game and mod build. Why: bounds traffic
+  to local proximity.
+- Silence for `--relay-timeout` sends `LEAVE` to nearby players (`PUBLISH` does not refresh liveness). Why: roster
+  reflects live `HELLO`s only.
 - `ENTER` and `LEAVE` are numbered and retried until acknowledged. Why: prevents missed proximity transitions.
-- Caps: `--relay-players` (1024), 1268 B max datagram, `--relay-rate` (200/s per nearby peer, 1 s burst). Why: one
-  datagram in produces at most one `DATA` out.
+- Caps: `--relay-players` (1024), 1268 B max datagram, `--broadcast-rate` (datagrams a second per player, 1 s burst;
+  excess is counted as `rateDropped`). `--relay-rate` of the retired pairs mode is accepted and ignored with a note.
 
 ### Broadcast mode
 
@@ -998,7 +1003,7 @@ carried cases, places — max `4 * 1100 B` per player in memory) distributed as 
 - State: strictly newer versions only; pushed on `ENTER` (both ways), on change to shown receivers, and on `FETCH` (from
   shown nearby peers only, max 1 reply per 250 ms per pair, including empty kinds). Why: immediate gear/name display and
   bounded repair.
-- Mode and build isolation: pairs and broadcast never see each other; different game/mod builds stay separate (or
+- Build isolation: different game/mod builds stay separate (or
   refused with reason 3 when `--broadcast-build` is set; `WELCOME` reports filtered count). Why: receivers decode only
   matching wire builds.
 - `HELLO` with `stream == 0` clears cached state for that player and re-pushes nearby players' state. Why: clean state
@@ -1044,7 +1049,7 @@ Envelope v2 types `17` (`MARK`) and `18` (`MARKED`):
 
 - Authenticated by sender address (`unknownSource`/`spoofed` dropped).
 - Logs `bugmark <N> from <16-hex relay_id> (<name>) at <utc_ms>`.
-- Forwards `MARKED` only to nearby local broadcast players who are shown the sender (never hidden, far, pairs or
+- Forwards `MARKED` only to nearby local broadcast players who are shown the sender (never hidden, far or
   linked).
 - Rate limit: 1 mark per 2 s and 30 per hour per player (resets on reconnect; `marksRefused` counts drops).
 - `RelayStats`: `marks`, `marksRefused`, `marksSent`.

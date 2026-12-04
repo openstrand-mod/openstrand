@@ -49,7 +49,7 @@ namespace mod_runtime {
         if(checksumOK) {std::copy(ds::ModBuild.begin(),ds::ModBuild.end(),p.b.begin()+16);checksum(p.b.data(),p.b.size());}
         auto before=core->accepted();
         auto e=core->receive(p.b.data(),p.size,now);
-        if(e==ds::Error::Progress&&!progressRefusalNoted){progressRefusalNoted=true;note("HANDSHAKE refused: story progress mismatch (progress_mismatch=refuse on one peer)\n");}
+        if(e==ds::Error::Progress&&!progressRefusalNoted){progressRefusalNoted=true;note("HANDSHAKE refused: story progress mismatch (the other copy refuses a different story progress)\n");}
         noteHandshake();
         deliveryLateness.add((now-p.due)*1000);
         if(core->accepted()>before && !unappliedReceive)unappliedReceive=p.receivedUs;
@@ -101,8 +101,6 @@ namespace mod_runtime {
                     ++received;
                     bool longKind=n>int(ds::WireSize)&&n<=int(ds::AnimationWireMax)&&(uint8_t(raw[6])==uint8_t(ds::Kind::Animation)||uint8_t(raw[6])==uint8_t(ds::Kind::Enemies));
                     bool fromPeer=source.sin_addr.s_addr==peer.sin_addr.s_addr&&source.sin_port==peer.sin_port;
-                    // The checkpoint's datagrams (story.h) are not the core's: they carry their own secret and nonce.
-                    if(fromPeer&&n>=13&&!std::memcmp(raw,"DSS1",4)&&(storyHost||storyFetch)){storyDatagram(std::string(raw,size_t(n)));continue;}
                     if((n!=int(ds::WireSize)&&!longKind)||!fromPeer) {++dropped;continue;}
                     std::vector<uint8_t> b(raw,raw+n);
                     auto fate=mod::link::fate(linkProfile,config.impairment,received,b[6]==uint8_t(ds::Kind::Presence));
@@ -113,7 +111,6 @@ namespace mod_runtime {
                 }
                 #endif
                 for(size_t i=0;i<pending.size();) if(pending[i].due<=now) {auto p=pending[i];pending.erase(pending.begin()+i);accept(p,now);} else ++i;
-                storyPoll(now);
                 core->tick(now);paired|=core->connected();
                 // SEAM (others.h): the transport for other players is polled here, under this lock, and feeds
                 // othersEntered / othersLeft / othersReceived; then their sessions tick like the partner's.
@@ -327,20 +324,6 @@ namespace mod_runtime {
                 if(config.bodyRepGuard)twinApi.guard=[](uint64_t e){mod::repguard::borrowed(e);};   // it must not show this porter's cargo while borrowed
                 twin=std::make_unique<mod::puppet::Double>(std::move(twinApi),[this](const std::string& row){note(row.c_str());});
                 twin->walk(true);   // borrow the porter's animation network so the partner walks (game_offsets.md)
-                // Join at host, join_move native: the game's player teleport, once per session (join.h). Code checked here.
-                if(config.joinAtHost&&config.joinMove=="native") {
-#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
-                    mod::join::MoveApi move;auto* sp=&*sampler;auto vehicles=std::make_shared<mod::vehicle::Reader>(*sampler);
-                    move.porter=[sp]{return mod::join::readPorter(*sp);};
-                    move.gameplay=[this,sp]{(void)sp;auto a=anchorNow();
-                        return provider&&!provider->isInCutsceneOrLoading()&&gameEvent&&!gameEvent()&&a.entity&&twin&&!doubleBusy(a.entity);};
-                    move.riding=[vehicles]()->std::optional<bool>{auto o=vehicles->read(mod::nowUs());if(!o.available||!o.coherent)return std::nullopt;return o.riding;};
-                    move.teleport=mod::join::nativeTeleport(*sampler);
-                    joinMover=std::make_unique<mod::join::Mover>(std::move(move));note("JOIN native move armed: code identity verified\n");
-#else
-                    note("JOIN native move unavailable in this build; join_move native logs only\n");
-#endif
-                }
 #ifndef MOD_FAKE_NETWORK
                 {
                     auto made=mod::puppet::nativeApi(*sampler);auto driver=mod::puppet::nativeDoubleApi(*sampler,true);
@@ -380,11 +363,10 @@ namespace mod_runtime {
                             auto boots=std::make_shared<mod::puppet::Boots>(std::move(ba),[this](const std::string& row){note(row.c_str());});
                             p.own.boots=[boots](uint64_t body,uint64_t porter){return boots->tick(body,porter);};p.own.dropBoots=[boots](uint64_t){boots->drop();};}
                         catch(const std::exception&){}   // said once for the partner's body above
-                        // As for the partner's body: its inventory component kept quiet, and updated in this porter's group.
-                        struct Kept{uint64_t quietBody=0,quietComponent=0,linkedBody=0,linkedTo=0;};auto kept=std::make_shared<Kept>();
-                        p.settle=[this,kept](uint64_t body,uint64_t porter,uint64_t now){
-                            quietInventoryOf(body,now,kept->quietBody,kept->quietComponent);
-                            if(config.bodyUpdateLink&&porter&&(kept->linkedBody!=body||kept->linkedTo!=porter)){kept->linkedBody=body;kept->linkedTo=porter;joinUpdateGroup(body,porter);}};
+                        // As for the partner's body: its inventory component kept quiet.
+                        struct Kept{uint64_t quietBody=0,quietComponent=0;};auto kept=std::make_shared<Kept>();
+                        p.settle=[this,kept](uint64_t body,uint64_t,uint64_t now){
+                            quietInventoryOf(body,now,kept->quietBody,kept->quietComponent);};
                         return p;};
                     auto bodiesNamed=[this](const char* label){return std::make_unique<mod::others::Bodies>([this,label](uint64_t){
                         return std::make_unique<mod::others::Body>(bodyParts(),[this,label](const std::string& row){note((std::string(label)+row).c_str());});});};
@@ -505,7 +487,7 @@ namespace mod_runtime {
         strandStart();
         lostStart();
         ds::Config c;c.role=(config.role=="host"||(config.role=="none"&&config.slot<config.peerSlot))?ds::Role::Host:ds::Role::Client;
-        c.progressPolicy=config.progressMismatch=="refuse"?ds::ProgressPolicy::Refuse:ds::ProgressPolicy::Warn;c.session=config.session;c.nonce=nonce();
+        c.session=config.session;c.nonce=nonce();
         core=std::make_unique<ds::Core>(c,cache,*this);
 #ifdef MOD_MUTANT_BUILD
         ds::Protection protections;protections.build=false;core->setProtections(protections);
@@ -823,7 +805,6 @@ namespace mod_runtime {
         stages.enter("gear",mod::nowUs());
         repWatch=useOwn?ownEntity:0;
         quietBodyInventory(useOwn?ownEntity:0,now);
-        if(useOwn&&ownEntity)linkBodyUpdate(ownEntity,anchor.entity);
         tickGear(useOwn?ownEntity:0,anchor,now);
         stages.enter("stack",mod::nowUs());
         tickStack(useOwn?ownEntity:0,anchor);

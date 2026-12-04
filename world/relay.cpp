@@ -21,7 +21,6 @@ Relay::Relay(RelayConfig c,Send send):config_(std::move(c)),timers_(world::timer
     if(!(config_.enterMetres>=1&&config_.leaveMetres>=config_.enterMetres&&config_.leaveMetres<=65535))throw std::invalid_argument("relay distances: 1 <= enter <= leave <= 65535 metres");
     if(config_.maxPlayers<1||config_.maxPlayers>RelayPlayersMax)throw std::invalid_argument("relay players: 1..1024");
     if(config_.timeoutMs<1000||config_.timeoutMs>600000)throw std::invalid_argument("relay timeout: 1..600 seconds");
-    if(config_.ratePerPeer<10||config_.ratePerPeer>100000)throw std::invalid_argument("relay rate: 10..100000 datagrams a second");
     if(!(config_.fullMetres>=0&&config_.fullMetres<=65535&&config_.animationMetres>=0&&config_.animationMetres<=65535))throw std::invalid_argument("broadcast distances: 0..65535 metres");
     if(config_.intervalMs>5000)throw std::invalid_argument("broadcast interval: 0..5000 ms");
     if(config_.budget<256||config_.budget>bc::MaxDatagram)throw std::invalid_argument("broadcast budget: 256..1200 bytes");
@@ -98,8 +97,8 @@ bool Relay::rightToken(const std::string& t,uint64_t id) const {
 }
 bool Relay::allow(Player& p,uint64_t now){
 #ifndef MUTANT_RELAY_NO_RATE
-    // Pairs: a datagram for every player near; broadcast: one update a tick whoever is near.
-    double rate=p.mode==bc::Version?double(config_.broadcastRate):double(config_.ratePerPeer)*double(std::max<size_t>(1,p.nearby.size()));
+    // One update a tick whoever is near.
+    double rate=double(config_.broadcastRate);
     if(now>p.bucketAt)p.tokens=std::min(rate,p.tokens+double(now-p.bucketAt)*rate/1000.);
     p.bucketAt=std::max(p.bucketAt,now);
     if(p.tokens<1)return false;
@@ -116,51 +115,18 @@ void Relay::receive(const RelayAddress& from,const uint8_t* data,size_t size,uin
     if(auto a=byAddress_.find(from);a!=byAddress_.end())sender=&players_.find(a->second)->second;
     if(sender&&!allow(*sender,now)){++stats_.rateDropped;return;}
     if(bc::versionOf(data,size)==bc::Version){receiveBroadcast(from,sender,data,size,now);return;}
-    Message m;
-    if(parse(data,size,m)!=Error::None){++stats_.malformed;return;}
-    switch(m.type){
-    case Type::Hello:hello(from,m.hello,now);return;
-    case Type::Data:{
-        if(!sender){
-            ++stats_.unknownSource;
-#ifdef MUTANT_RELAY_ANY_SOURCE
-            if(auto d=players_.find(m.data.peer);d!=players_.end()&&!d->second.nearby.empty()){
-                encodeData(out_,Type::Relayed,*d->second.nearby.begin(),m.data.payload,m.data.size);send_(d->second.address,out_.data(),out_.size());}
-#endif
-            return;}
-        if(sender->mode!=1){++stats_.wrongMode;return;}
-        auto d=players_.find(m.data.peer);
-#ifndef MUTANT_RELAY_FORWARD_FAR
-        if(d==players_.end()||!sender->nearby.count(m.data.peer)){++stats_.notNear;return;}
-#else
-        if(d==players_.end()||d->first==sender->id){++stats_.notNear;return;}
-#endif
-#ifndef MUTANT_RELAY_SOURCE_ID
-        encodeData(out_,Type::Relayed,sender->id,m.data.payload,m.data.size);
-#else
-        encodeData(out_,Type::Relayed,m.data.peer,m.data.payload,m.data.size);
-#endif
-        send_(d->second.address,out_.data(),out_.size());++stats_.forwarded;return;}
-    case Type::Bye:
-        if(sender&&sender->id==m.bye.id&&rightToken(m.bye.token,m.bye.id))remove(sender->id,"left");
-        return;
-    default:++stats_.malformed;return;   // the server's own message types are not for the server
-    }
+    // Version 1 (the old pairs mode) is gone: such a datagram is counted and dropped, with no answer.
+    if(bc::versionOf(data,size)==1)++stats_.wrongMode;else ++stats_.malformed;
 }
-void Relay::refuse(const RelayAddress& to,uint64_t id,uint32_t sequence,uint8_t reason,uint16_t mode){
-    Buffer b;
-    if(mode==bc::Version){bc::Refused r;r.id=id;r.sequence=sequence;r.reason=bc::Refusal(reason);b=bc::encode(r);}
-    else{Refused r;r.id=id;r.sequence=sequence;r.reason=Refusal(reason);b=encode(r);}
+void Relay::refuse(const RelayAddress& to,uint64_t id,uint32_t sequence,bc::Refusal reason){
+    bc::Refused r;r.id=id;r.sequence=sequence;r.reason=reason;
+    Buffer b=bc::encode(r);
     send_(to,b.data(),b.size());++stats_.refused;}
-// Two players can be near each other: the same mode, and in broadcast the same game and mod build (the receiver's
-// decoder trusts the server for that; a pair of version 1 checks the build in every core datagram itself).
+// Two players can be near each other: the same game and mod build (the receiver's decoder trusts the server for that).
 bool Relay::compatible(const Player& p,const Player& q) const {
     if(p.link&&q.link)return false;   // linked servers' players are shown by their own servers to each other
-#ifndef MUTANT_RELAY_BCAST_MODE
-    if(p.mode!=q.mode)return false;
-#endif
 #ifndef MUTANT_RELAY_BCAST_BUILD
-    if(p.mode==bc::Version&&q.mode==bc::Version&&(p.game!=q.game||p.build!=q.build)
+    if((p.game!=q.game||p.build!=q.build)
 #ifdef MUTANT_LINK_PRESENCE_BUILD
        &&!p.link&&!q.link
 #endif
@@ -168,9 +134,9 @@ bool Relay::compatible(const Player& p,const Player& q) const {
 #endif
     return true;
 }
-void Relay::hello(const RelayAddress& from,const Hello& h,uint64_t now,const bc::Hello* v2){
+void Relay::hello(const RelayAddress& from,const bc::Hello& v2,uint64_t now){
+    const Hello& h=v2.base;
     if(!rightToken(h.token,h.id)){++stats_.badToken;return;}
-    uint16_t mode=v2?bc::Version:1;
     entered_.clear();
     auto it=players_.find(h.id);
 #ifndef MUTANT_LINK_PRESENCE_LOCAL_FIRST
@@ -180,28 +146,26 @@ void Relay::hello(const RelayAddress& from,const Hello& h,uint64_t now,const bc:
 #endif
     if(it!=players_.end()&&!(it->second.address==from)){
 #ifndef MUTANT_RELAY_REBIND
-        refuse(from,h.id,h.sequence,uint8_t(Refusal::IdInUse),mode);return;
+        refuse(from,h.id,h.sequence,bc::Refusal::IdInUse);return;
 #else
         if(auto other=byAddress_.find(from);other!=byAddress_.end())remove(other->second,"replaced");
         it=players_.find(h.id);byAddress_.erase(it->second.address);it->second.address=from;byAddress_[from]=h.id;
 #endif
     }
-    // The same player speaking the other version is a game that started again with another setting.
-    if(it!=players_.end()&&it->second.mode!=mode){remove(h.id,"changed mode");it=players_.end();}
-    if(v2&&config_.pinBuild&&(v2->game!=config_.game||v2->build!=config_.build)){
+    if(config_.pinBuild&&(v2.game!=config_.game||v2.build!=config_.build)){
         if(it!=players_.end())remove(h.id,"another build");
-        refuse(from,h.id,h.sequence,uint8_t(bc::Refusal::Build),mode);return;}
+        refuse(from,h.id,h.sequence,bc::Refusal::Build);return;}
     bool fresh=false;
     if(it==players_.end()){
         // The same address under a new id is the same sender starting again.
         if(auto old=byAddress_.find(from);old!=byAddress_.end())remove(old->second,"replaced");
 #ifndef MUTANT_RELAY_PLAYER_CAP
-        if(players()>=config_.maxPlayers){refuse(from,h.id,h.sequence,uint8_t(Refusal::Full),mode);return;}
+        if(players()>=config_.maxPlayers){refuse(from,h.id,h.sequence,bc::Refusal::Full);return;}
 #endif
-        Player p;p.id=h.id;p.address=from;p.tokens=double(mode==bc::Version?config_.broadcastRate:config_.ratePerPeer);p.bucketAt=now;p.mode=mode;
-        if(v2){p.game=v2->game;p.build=v2->build;}
+        Player p;p.id=h.id;p.address=from;p.tokens=double(config_.broadcastRate);p.bucketAt=now;
+        p.game=v2.game;p.build=v2.build;
         it=players_.emplace(h.id,std::move(p)).first;byAddress_[from]=h.id;fresh=true;restartStream(it->second);
-        note("relay: player "+hex(h.id)+" ("+h.nickname+") joined from "+text(from)+(v2?" (broadcast)":"")+", "+std::to_string(players())+" players");
+        note("relay: player "+hex(h.id)+" ("+h.nickname+") joined from "+text(from)+", "+std::to_string(players())+" players");
     }
     Player& p=it->second;
 #ifndef MUTANT_RELAY_HELLO_STALE
@@ -209,13 +173,13 @@ void Relay::hello(const RelayAddress& from,const Hello& h,uint64_t now,const bc:
     if(!fresh&&h.stream!=0&&int32_t(h.sequence-p.lastHello)<=0)return;
 #endif
     p.lastHello=h.sequence;p.lastSeen=now;p.nickname=h.nickname;p.area=h.area;p.have=h.havePosition;p.position=h.position;
-    if(v2){
+    {
         // Who he is shown: the server's record of his choice first, else his HELLO's; his friends and his cap.
         RelayViewer v;if(config_.viewer)v=config_.viewer(p.id);
 #ifndef MUTANT_RELAY_SHOW_HELLO_FIRST
-        p.show=v.chosen?v.show:v2->show;
+        p.show=v.chosen?v.show:v2.show;
 #else
-        p.show=v2->show!=bc::Show::Everyone||!v.chosen?v2->show:v.show;
+        p.show=v2.show!=bc::Show::Everyone||!v.chosen?v2.show:v.show;
 #endif
         p.friends=std::move(v.friends);p.cap=v.cap>=0?size_t(std::min<long>(v.cap,long(RelayPlayersMax))):config_.nearCap;}
     if(!h.havePosition)p.haveAt=false;
@@ -224,31 +188,27 @@ void Relay::hello(const RelayAddress& from,const Hello& h,uint64_t now,const bc:
             restartStream(p);   // the player knows nobody: tell him everyone again
             // A broadcast player that knows nobody is a game that started again: what it showed is gone too, and
             // everyone near is handed out to it again.
-            if(p.mode==bc::Version){p.states={};p.jobTeam=0;p.jobDigest=0;p.jobGroup=0;++p.generation;p.havePublish=false;p.haveAt=false;p.feeds.clear();
-                if(p.fight.on)endFight(p,bc::FightStatus::Gone,"its game started again");
-                if(p.visits)leaveVisit(p,bc::FightStatus::Gone);
-                for(auto id:p.shown)entered_.push_back({p.id,id});}
+            p.states={};p.jobTeam=0;p.jobDigest=0;p.jobGroup=0;++p.generation;p.havePublish=false;p.haveAt=false;p.feeds.clear();
+            if(p.fight.on)endFight(p,bc::FightStatus::Gone,"its game started again");
+            if(p.visits)leaveVisit(p,bc::FightStatus::Gone);
+            for(auto id:p.shown)entered_.push_back({p.id,id});
         }
         else if(h.stream==p.stream&&uint32_t(h.ack-p.acked)<=p.pending.size()){
             p.pending.erase(p.pending.begin(),p.pending.begin()+long(h.ack-p.acked));p.acked=h.ack;}
     }
     place(p);
-    Buffer b;
-    if(v2){
+    {
         bc::Welcome w;w.base.id=p.id;w.base.sequence=h.sequence;w.base.stream=p.stream;w.base.enterMetres=uint16_t(config_.enterMetres);w.base.leaveMetres=uint16_t(config_.leaveMetres);
         w.base.timeoutSeconds=uint16_t((config_.timeoutMs+999)/1000);w.base.nearby=uint16_t(p.shown.size());
-        w.t0=v2->t0;w.serverTime=std::min<uint64_t>(now,1ull<<53);for(size_t k=0;k<bc::StateKinds;++k)w.versions[k]=p.states[k].version;
+        w.t0=v2.t0;w.serverTime=std::min<uint64_t>(now,1ull<<53);for(size_t k=0;k<bc::StateKinds;++k)w.versions[k]=p.states[k].version;
         w.fullMetres=uint16_t(config_.fullMetres);w.animationMetres=uint16_t(config_.animationMetres);w.intervalMs=uint16_t(config_.intervalMs);w.budget=uint16_t(config_.budget);
         // Players who would be near but are not, for another build: the reason a group sees nobody is easy to miss.
         if(p.have){double enter=config_.enterMetres*config_.enterMetres;unsigned others=0;
             for(auto& [id,q]:players_)if(id!=p.id&&q.have&&q.area==p.area&&!compatible(p,q)&&distance2(p.position,q.position)<=enter)++others;
             w.otherBuild=uint16_t(std::min(others,65535u));}
-        b=bc::encode(w);
-    }else{
-        Welcome w;w.id=p.id;w.sequence=h.sequence;w.stream=p.stream;w.enterMetres=uint16_t(config_.enterMetres);w.leaveMetres=uint16_t(config_.leaveMetres);
-        w.timeoutSeconds=uint16_t((config_.timeoutMs+999)/1000);w.nearby=uint16_t(p.nearby.size());b=encode(w);
+        Buffer b=bc::encode(w);
+        send_(p.address,b.data(),b.size());
     }
-    send_(p.address,b.data(),b.size());
     flush(p);
     // After the ENTERs that went out (to the others in place(), to this player just now): the state of each one who came near.
     handOut();
@@ -265,8 +225,8 @@ void Relay::handOut(){
 void Relay::restartStream(Player& p){
     do{p.stream=config_.seed+ ++streams_;}while(!p.stream);
     p.acked=0;p.pending.clear();
-    // A broadcast player is told of the players he is shown, a pairs player of everyone near.
-    for(auto id:p.mode==bc::Version?p.shown:p.nearby)p.pending.push_back({true,id,players_.find(id)->second.nickname});
+    // A player is told of the players he is shown.
+    for(auto id:p.shown)p.pending.push_back({true,id,players_.find(id)->second.nickname});
 }
 // The caller has already changed `to.nearby`: a stream that grew too long starts again from that set.
 void Relay::event(Player& to,bool enter,const Player& who){
@@ -279,13 +239,13 @@ void Relay::flush(Player& p){
     Roster r;r.stream=p.stream;r.first=p.acked+1;
     size_t count=std::min(p.pending.size(),RosterEventsMax);
     r.events.assign(p.pending.begin(),p.pending.begin()+long(count));
-    auto b=p.mode==bc::Version?bc::encodeRoster(r):encode(r);send_(p.address,b.data(),b.size());
+    auto b=bc::encodeRoster(r);send_(p.address,b.data(),b.size());
 #ifdef MUTANT_RELAY_ROSTER_ONCE
     p.pending.erase(p.pending.begin(),p.pending.begin()+long(count));p.acked+=uint32_t(count);
 #endif
 }
-// Who is near `p` now that he has said where he is. Pairs players are told at once; of broadcast players, who is
-// shown to whom is chosen again (select) for `p` and for everyone whose players near changed.
+// Who is near `p` now that he has said where he is; who is shown to whom is chosen again (select) for `p` and for
+// everyone whose players near changed.
 void Relay::place(Player& p){
     double enter=config_.enterMetres*config_.enterMetres,leave=config_.leaveMetres*config_.leaveMetres;
     std::vector<Player*> changed;
@@ -310,8 +270,7 @@ void Relay::place(Player& p){
         if(now==was)continue;
         if(now){p.nearby.insert(q.id);q.nearby.insert(p.id);}
         else{p.nearby.erase(q.id);q.nearby.erase(p.id);p.feeds.erase(q.id);q.feeds.erase(p.id);}
-        if(p.mode==bc::Version){changed.push_back(&q);continue;}
-        event(p,now,q);event(q,now,p);flush(q);
+        changed.push_back(&q);
     }
     for(auto* q:changed){select(*q);flush(*q);}
     select(p);   // he moved: who is nearest may have changed (his ROSTER goes with his WELCOME, or the caller's flush)
@@ -322,7 +281,7 @@ void Relay::place(Player& p){
 // shown leaves his roster (and his feed: nothing more of him is sent), who starts enters it and is handed out (his
 // state goes before anyone asks: handOut). The caller sends the ROSTER (flush).
 void Relay::select(Player& r){
-    if(r.mode!=bc::Version||r.link)return;   // a pairs player is told of everyone near; a linked player of nobody here
+    if(r.link)return;   // a linked player is told of nobody here
     struct Candidate {bool stranger;double d;uint64_t id;bool operator<(const Candidate& o) const {return stranger!=o.stranger?!stranger:d!=o.d?d<o.d:id<o.id;}};
     std::vector<Candidate> candidates;auto at=where(r);
     for(auto id:r.nearby){
@@ -386,8 +345,8 @@ void Relay::remove(uint64_t id,const char* why){
     else{byAddress_.erase(gone.address);for(auto& l:links_)if(l.exported.erase(id))l.presentDue=true;}
     for(auto other:gone.nearby){
         Player& q=players_.find(other)->second;q.nearby.erase(id);q.feeds.erase(id);
-        bool told=q.mode!=bc::Version||q.shown.erase(id)!=0;
-        if(q.mode==bc::Version&&told)sendBatch(q,now_);   // his entries already queued go before the LEAVE
+        bool told=q.shown.erase(id)!=0;
+        if(told)sendBatch(q,now_);   // his entries already queued go before the LEAVE
 #ifndef MUTANT_RELAY_NO_LEAVE
         if(told)event(q,false,gone);
 #else
@@ -421,7 +380,7 @@ void Relay::tick(uint64_t now){
 #ifndef MUTANT_RELAY_SPOT_NO_POSITION
         if(!p.have)continue;
 #endif
-        p.spottedAt=now;config_.spotted(p.id,p.area,where(p),p.mode==bc::Version&&p.haveYaw,p.yaw,p.nickname);}
+        p.spottedAt=now;config_.spotted(p.id,p.area,where(p),p.haveYaw,p.yaw,p.nickname);}
     if(config_.online){
         std::vector<std::string> names;
 #ifndef MUTANT_RELAY_ONLINE_LINKS
@@ -445,7 +404,6 @@ void Relay::receiveBroadcast(const RelayAddress& from,Player* sender,const uint8
     // The player a PUBLISH, STATE or FETCH is from: the one this address belongs to, never the id it names.
     auto from2=[&](uint64_t named)->Player*{
         if(!sender){++stats_.unknownSource;return nullptr;}
-        if(sender->mode!=bc::Version){++stats_.wrongMode;return nullptr;}
 #ifndef MUTANT_RELAY_BCAST_SPOOF
         if(named!=sender->id){++stats_.spoofed;return nullptr;}
         return sender;
@@ -454,7 +412,7 @@ void Relay::receiveBroadcast(const RelayAddress& from,Player* sender,const uint8
 #endif
     };
     switch(m.type){
-    case bc::Type::Hello:hello(from,m.hello.base,now,&m.hello);return;
+    case bc::Type::Hello:hello(from,m.hello,now);return;
     case bc::Type::Publish:if(auto* p=from2(m.publish.player))publish(*p,m.publish,now);return;
     case bc::Type::State:if(auto* p=from2(m.state.player))state(*p,m.state);return;
     case bc::Type::Fetch:if(auto* p=from2(m.fetch.player))fetch(*p,m.fetch.source,now);return;
@@ -504,7 +462,7 @@ bool Relay::publish(Player& s,const bc::Update& u,uint64_t now){
     Buffer merged;
     for(auto id:s.nearby){
         auto it=players_.find(id);if(it==players_.end())continue;
-        Player& r=it->second;if(r.mode!=bc::Version||r.link)continue;
+        Player& r=it->second;if(r.link)continue;
 #ifndef MUTANT_RELAY_NEAR_HIDDEN
         if(!r.shown.count(s.id)){++stats_.unshown;continue;}   // near, but not one he is shown: he is sent nothing of him
 #endif
@@ -600,7 +558,7 @@ bool Relay::takeState(Player& s,size_t k,uint32_t version,const uint8_t* bytes,s
     auto& blob=s.states[k];
     if(!version){if(!blob.version)return false;blob={};++s.generation;return true;}
     blob.version=version;blob.bytes.assign(bytes,bytes+size);++s.generation;
-    for(auto id:s.nearby){auto it=players_.find(id);if(it!=players_.end()&&it->second.mode==bc::Version&&it->second.shown.count(s.id))share(it->second,s,k);}
+    for(auto id:s.nearby){auto it=players_.find(id);if(it!=players_.end()&&it->second.shown.count(s.id))share(it->second,s,k);}
     if(!s.link)for(auto& l:links_)if(l.exported.count(s.id))linkSendShare(l,s,k);
     return true;
 }
@@ -639,13 +597,13 @@ void Relay::mark(Player& s,const bc::Mark& k,uint64_t now){
 #ifndef MUTANT_RELAY_MARK_FAR
     for(auto id:s.nearby){
         auto it=players_.find(id);if(it==players_.end())continue;
-        Player& r=it->second;if(r.mode!=bc::Version||r.link)continue;
+        Player& r=it->second;if(r.link)continue;
 #ifndef MUTANT_RELAY_MARK_HIDDEN
         if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
 #endif
         send_(r.address,b.data(),b.size());++stats_.marksSent;}
 #else
-    for(auto& [id,r]:players_)if(id!=s.id&&r.mode==bc::Version&&!r.link){send_(r.address,b.data(),b.size());++stats_.marksSent;}
+    for(auto& [id,r]:players_)if(id!=s.id&&!r.link){send_(r.address,b.data(),b.size());++stats_.marksSent;}
 #endif
 }
 
@@ -672,7 +630,7 @@ void Relay::steer(Player& s,const bc::Steer& k,size_t bytes,uint64_t now){
     bc::Steer out=k;out.player=s.id;Buffer b=bc::encodeSteered(out);
     for(auto id:s.nearby){
         auto it=players_.find(id);if(it==players_.end())continue;
-        Player& r=it->second;if(r.mode!=bc::Version||r.link)continue;
+        Player& r=it->second;if(r.link)continue;
 #ifndef MUTANT_RELAY_STEER_HIDDEN
         if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
 #endif
@@ -695,7 +653,7 @@ void Relay::act(Player& s,const bc::Act& k,size_t bytes,uint64_t now){
     bc::Act out=k;out.player=s.id;Buffer b=bc::encodeActed(out);
     for(auto id:s.nearby){
         auto it=players_.find(id);if(it==players_.end())continue;
-        Player& r=it->second;if(r.mode!=bc::Version||r.link)continue;
+        Player& r=it->second;if(r.link)continue;
 #ifndef MUTANT_RELAY_ACT_HIDDEN
         if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
 #endif
@@ -744,16 +702,16 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
         const uint64_t group=s.jobGroup;const bool routed=k.kind!=bc::SignalKind::JobJoin&&team&&s.jobTeam==team&&s.jobDigest==k.serial;
         if(k.kind==bc::SignalKind::JobLeave&&routed){s.jobTeam=0;s.jobDigest=0;s.jobGroup=0;s.jobMode=0;}
         if(s.jobTeam!=team0||s.jobDigest!=digest0){   // another convoy: who comes first for him, and for those near him, changed
-            select(s);flush(s);for(auto id:s.nearby){auto it=players_.find(id);if(it!=players_.end()&&it->second.mode==bc::Version&&!it->second.link){select(it->second);flush(it->second);}}}
+            select(s);flush(s);for(auto id:s.nearby){auto it=players_.find(id);if(it!=players_.end()&&!it->second.link){select(it->second);flush(it->second);}}}
         Buffer b=bc::encodeSignalled(out);std::set<uint64_t> told;
         for(auto id:s.nearby){
             auto it=players_.find(id);if(it==players_.end())continue;
-            Player& r=it->second;if(r.mode!=bc::Version||r.link||!r.shown.count(s.id))continue;
+            Player& r=it->second;if(r.link||!r.shown.count(s.id))continue;
             send_(r.address,b.data(),b.size());++stats_.signalsSent;told.insert(id);}
 #ifndef MUTANT_RELAY_JOB_TEAM
         if(routed)
             for(auto& [id,r]:players_){
-                if(id==s.id||told.count(id)||r.mode!=bc::Version||r.link||r.jobTeam!=team||r.jobDigest!=k.serial||r.jobGroup!=group)continue;
+                if(id==s.id||told.count(id)||r.link||r.jobTeam!=team||r.jobDigest!=k.serial||r.jobGroup!=group)continue;
                 send_(r.address,b.data(),b.size());++stats_.signalsSent;}
 #endif
         return;}
@@ -781,7 +739,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
         Buffer b=bc::encodeSignalled(out);
         for(auto id:s.nearby){
             auto it=players_.find(id);if(it==players_.end())continue;
-            Player& r=it->second;if(r.mode!=bc::Version||r.link)continue;
+            Player& r=it->second;if(r.link)continue;
 #ifndef MUTANT_RELAY_SIGNAL_HIDDEN
             if(!r.shown.count(s.id))continue;   // near, but not shown him
 #endif
@@ -811,7 +769,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
         send_(s.address,b.data(),b.size());++stats_.signalsSent;
         for(auto id:s.nearby){
             auto it=players_.find(id);if(it==players_.end())continue;
-            Player& r=it->second;if(r.mode!=bc::Version||r.link)continue;
+            Player& r=it->second;if(r.link)continue;
 #ifndef MUTANT_RELAY_RACE_REACH
             if(!r.shown.count(s.id)||apart(where(r),here)>bc::RaceReachMetres)continue;
 #endif
@@ -836,7 +794,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
         out.target=t.theirs;out.place=here;auto c=presence::encodeSignal(out);linkSend(l,presence::Type::Signal,c.data(),c.size());++l.stats.signalsOut;
         return;}
 #ifndef MUTANT_RELAY_SIGNAL_LIKE_ANY
-    if(it==players_.end()||it->second.mode!=bc::Version||it->second.link||!s.nearby.count(k.target)||!it->second.shown.count(s.id))return refuse();
+    if(it==players_.end()||it->second.link||!s.nearby.count(k.target)||!it->second.shown.count(s.id))return refuse();
 #if !defined(MUTANT_RELAY_RESCUE_REACH)&&!defined(MUTANT_RELAY_CARRY_REACH)
     const double reach=(k.kind==bc::SignalKind::BloodGive||k.kind==bc::SignalKind::PullFree||k.kind==bc::SignalKind::PullOrBlood)?bc::RescueReachMetres
                       :k.kind==bc::SignalKind::CarryAsk?bc::CarryReachMetres:bc::LikeReachMetres;
@@ -871,7 +829,7 @@ void Relay::casePoke(Player& s,const bc::Signal& k,uint64_t now){
     bc::Signal out=k;out.player=s.id;out.place=here;Buffer b=bc::encodeSignalled(out);
     for(auto id:s.nearby){
         auto it=players_.find(id);if(it==players_.end())continue;
-        Player& r=it->second;if(r.mode!=bc::Version||r.link)continue;
+        Player& r=it->second;if(r.link)continue;
 #ifndef MUTANT_RELAY_POKE_HIDDEN
         if(!r.shown.count(s.id))continue;
 #endif
@@ -897,7 +855,7 @@ void Relay::hostile(Player& s,const bc::Signal& k,uint64_t now){
     if((!s.hostile.empty()&&now<s.hostile.back()+bc::HostileEveryMs)||s.hostile.size()>=bc::HostilePerMinute)return refuse();
 #endif
     auto it=players_.find(k.target);
-    if(it==players_.end()||it->second.mode!=bc::Version||it->second.link)return refuse();
+    if(it==players_.end()||it->second.link)return refuse();
     Player& t=it->second;
     const uint32_t team=bc::hostileTeam(k.serial);
 #ifndef MUTANT_RELAY_HOSTILE_CONVOY
@@ -925,7 +883,7 @@ void Relay::hostile(Player& s,const bc::Signal& k,uint64_t now){
 // ---- Fights with visitors (README.md, "The fight channel") ------------------------------------------------------------
 // Within reach of the owner's fight: the same area, a known place, at most the radius (and `extra`) from the fight's place.
 bool Relay::fightCompatible(const Player& p,const Player& q) const {
-    return p.mode==bc::Version&&q.mode==bc::Version&&p.game==q.game&&p.build==q.build;
+    return p.game==q.game&&p.build==q.build;
 }
 bool Relay::inReach(const Player& o,const Player& q,double extra) const {
 #ifndef MUTANT_RELAY_FIGHT_REACH
@@ -980,7 +938,7 @@ void Relay::offer(Player& o,uint64_t now){
 #else
             false;
 #endif
-        if(id==o.id||(q.link&&!links_[q.link-1].config.fights)||q.mode!=bc::Version||!fightCompatible(o,q)||(q.fight.on&&!sameStoryBoss)||q.visits==o.id||!sees(q,o)||!inReach(o,q,0))continue;
+        if(id==o.id||(q.link&&!links_[q.link-1].config.fights)||!fightCompatible(o,q)||(q.fight.on&&!sameStoryBoss)||q.visits==o.id||!sees(q,o)||!inReach(o,q,0))continue;
         auto& at=o.fight.offeredAt[id];if(at&&now<at+timers_.relayFightOfferEveryMs)continue;
         at=now;if(b.empty())b=bc::encode(x);
         fightSend(q,b);++stats_.offers;}
@@ -1380,7 +1338,7 @@ void Relay::linkTick(Link& l,size_t,uint64_t now){
     for(auto id:fresh){auto& p=players_.at(id);for(size_t k=0;k<bc::StateKinds;++k)if(p.states[k].version)linkSendShare(l,p,k);}
     if(lists){
         std::set<presence::Cell> cells;
-        for(auto& [id,p]:players_)if(!p.link&&p.mode==bc::Version&&p.have)cells.insert(presence::cellOf(p.area,where(p)));
+        for(auto& [id,p]:players_)if(!p.link&&p.have)cells.insert(presence::cellOf(p.area,where(p)));
         for(auto& b:presence::encodeCells(++l.lists,{cells.begin(),cells.end()}))linkSend(l,presence::Type::Interest,b.data(),b.size());
         l.nextLists=now+timers_.linkListsMs;}
     if(now>=l.reportAt){
@@ -1403,7 +1361,7 @@ void Relay::linkExports(Link& l,uint64_t){
 #ifndef MUTANT_LINK_PRESENCE_REEXPORT
         if(p.link)continue;   // a linked server's player is sent by his own server only: no loops
 #endif
-        if(p.mode!=bc::Version||!p.have)continue;
+        if(!p.have)continue;
         auto at=where(p);double d=std::numeric_limits<double>::infinity();
         for(auto& c:l.cells)if(c.area==p.area)d=std::min(d,presence::distanceTo(c,at));
 #ifdef MUTANT_LINK_PRESENCE_INTEREST
@@ -1493,7 +1451,7 @@ void Relay::linkPresent(Link& l,size_t index,const uint8_t* body,size_t n,uint64
         if(!r){
             if(l.remote.size()>=l.config.players){++l.stats.overCap;listed.erase(e.id);continue;}
             uint64_t id=localId(l,e.id);
-            Player p;p.id=id;p.link=index+1;p.theirs=e.id;p.mode=bc::Version;p.game=e.game;p.build=e.build;p.fetchAt=now+300;
+            Player p;p.id=id;p.link=index+1;p.theirs=e.id;p.game=e.game;p.build=e.build;p.fetchAt=now+300;
 #ifndef MUTANT_LINK_PRESENCE_REMAP
             players_.emplace(id,std::move(p));
 #else
@@ -1585,7 +1543,7 @@ void Relay::linkSignal(Link& l,const uint8_t* body,size_t n,uint64_t now){
         Buffer b=bc::encodeSignalled(out);
         for(auto id:s.nearby){
             auto it=players_.find(id);if(it==players_.end())continue;
-            Player& r=it->second;if(r.mode!=bc::Version||r.link)continue;
+            Player& r=it->second;if(r.link)continue;
 #ifndef MUTANT_LINK_SIGNAL_HIDDEN
             if(!r.shown.count(s.id))continue;
 #endif
@@ -1593,7 +1551,7 @@ void Relay::linkSignal(Link& l,const uint8_t* body,size_t n,uint64_t now){
         return;}
     auto it=players_.find(k.target);
 #ifndef MUTANT_LINK_SIGNAL_LIKE_ANY
-    if(it==players_.end()||it->second.mode!=bc::Version||it->second.link||!s.nearby.count(k.target)||!it->second.shown.count(s.id))return refuse();
+    if(it==players_.end()||it->second.link||!s.nearby.count(k.target)||!it->second.shown.count(s.id))return refuse();
     if(apart(where(it->second),here)>bc::LikeReachMetres)return refuse();
 #else
     if(it==players_.end())return refuse();

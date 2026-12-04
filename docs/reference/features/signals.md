@@ -8,7 +8,7 @@ Configuration: `group_signals`, `group_shout` (off by default).
 
 The partner path's "is down", "caught by BTs", "calls out", shout voice and vitals on the tag ("The partner is down or
 caught", "Shout, scan and vitals for the partner") for every player near. With `"group_signals": true` in a group config
-over the broadcast relay (the same rule as `group_pings`: `relay_mode` broadcast, `others`, `game_thread`,
+over the broadcast relay (the same rule as `group_pings`: `others`, `game_thread`,
 `puppet_probe`, no `peer`; `groupsignals.h`):
 
 - **No message of its own.** Every game already publishes its porter's presence flags Down, Caught and Call (`vitals.h`:

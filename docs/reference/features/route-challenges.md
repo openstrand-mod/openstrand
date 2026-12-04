@@ -87,7 +87,7 @@ carried weight; rules the mod cannot check are not offered.
 
 ## Recording a line
 
-- **Key.** `route_record_key` (default **K**; virtual-key code; `0` disables; **F2**, `passenger_key` and `story_key`
+- **Key.** `route_record_key` (default **K**; virtual-key code; `0` disables; **F2** and `passenger_key`
   are refused).
   **K** is unused in the game's default bindings ("Keys" in `mod/game_offsets.md`) and outside shared co-op keys
   (STANDARD.md H2), acting once per press (H7).

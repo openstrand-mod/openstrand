@@ -91,7 +91,7 @@ only (restarting the server requires minting a new one) and are revoked immediat
 - **Recent events and chat:** up to 200 unexpired world events newest first (MULE downs, camps, gazers, rain, levels,
   orders, replays; filtered by `enemies` and `cargo`), plus up to 200 chat lines when `chat=on`.
 - **Health:** TCP connection count and a relay snapshot published every 250 ms (online players, linked players,
-  received/forwarded datagrams, frames, frame bytes and rate drops).
+  received datagrams, frames, frame bytes and rate drops).
 
 ### Security and privacy
 

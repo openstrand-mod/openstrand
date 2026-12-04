@@ -9,7 +9,7 @@ std::optional<VoicePeer> Relay::voicePeer(uint64_t id,uint64_t now)const{
     auto it=players_.find(id);
     if(it==players_.end())return {};
     const auto& p=it->second;
-    if(p.link||p.mode!=ds::broadcast::Version||!p.have)return {};
+    if(p.link||!p.have)return {};
 #ifndef MUTANT_VOICE_POSITION
     if(now<p.lastSeen||now-p.lastSeen>v::PositionFreshMs)return {};
 #endif

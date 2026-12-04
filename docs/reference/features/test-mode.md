@@ -20,7 +20,7 @@ A sandbox for alpha testers: material crates on a key; blood, stamina and the po
 | `stamina`, `blood` | true | the gauge kept at its maximum. These three are where the game starts: F3 changes them for the session |
 | `battery` | true | the porter's own battery kept at its maximum; a vehicle's is not (below) |
 
-- **`materials`**: Refused: the mod's own keys (F1, F2, Tab, B, L, `passenger_key`, `story_key`), the mouse buttons,
+- **`materials`**: Refused: the mod's own keys (F1, F2, Tab, B, L, `passenger_key`), the mouse buttons,
   Escape, Enter, Shift, Ctrl and Alt. Requires `puppet_probe` (the game's cargo calls)
 
 `test_mode` absent: off. Present, even `{}`: on, with every switch at its default. Requires the game provider and

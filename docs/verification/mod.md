@@ -86,15 +86,9 @@ Section: [Game-thread dispatch and the one-shot actor probe](../reference/featur
 
 Document: [../reference/features/two-player-link.md](../reference/features/two-player-link.md).
 
-### Live checklist
-
-Section: [Live checklist](../reference/features/two-player-link.md#live-checklist).
-
-**Status in the former heading:** Live checklist; as of the move, nothing of it had run.
-
 ### Session progress and join-at-host
 
-Section: [Session progress and join-at-host](../reference/features/two-player-link.md#session-progress-and-join-at-host).
+Removed in 0.3.5 ([retired keys](../reference/configuration.md#retired-keys)). The record below is historical.
 
 **Status in the former heading:** Experimental (as the former heading said).
 
@@ -106,7 +100,7 @@ Section: [Shared time, rain and environment](../reference/features/two-player-li
 
 ### Delivery rewards and connection levels
 
-Section: [Delivery rewards and connection levels](../reference/features/two-player-link.md#delivery-rewards-and-connection-levels).
+Removed in 0.3.5 ([retired keys](../reference/configuration.md#retired-keys)). The record below is historical.
 
 Run live: the read, the add routine alone, and two copies (one facility's point added in one game reached the other,
 which added the shortfall with its own routine; both read the same total, nothing bounced). Adding points up to a
@@ -121,7 +115,7 @@ both games (the game that had paid less added 86), and nothing bounced. Each gam
 
 ### MULEs in the same place
 
-Section: [MULEs in the same place](../reference/features/two-player-link.md#mules-in-the-same-place).
+Removed in 0.3.5 ([retired keys](../reference/configuration.md#retired-keys)). The record below is historical.
 
 Run live, two copies about 60 m from a camp: the guest's game moved its MULEs to the host's places (20 moves in 40 s);
 one MULE stayed within 0.3 to 3.7 m of the host's. Seen and not solved: the guest's own MULE walks off again after
@@ -135,6 +129,8 @@ is implemented; that section has the live checks that come first.
 ### Story within a session
 
 Section: [Story within a session](../reference/features/two-player-link.md#story-within-a-session).
+
+`story_resync`, `story_key` and `share_story_orders` were removed in 0.3.5 ([retired keys](../reference/configuration.md#retired-keys)); the record below is historical.
 
 Run live: `story_resync` in key mode between two copies (the guest's key, the host's checkpoint written, fetched,
 put in place, loaded in 2 s, the guest standing where the host saved, the two seeing each other again), and steps 1
@@ -420,7 +416,7 @@ Section: [Bodies far away](../reference/features/others.md#bodies-far-away).
 Section: [Other players' gear and carried cases](../reference/features/others.md#other-players-gear-and-carried-cases).
 
 **Live with two real games; what a longer run must still check.** Each game has shown the other player's gear and
-cases (2026-11-16 in pairs, 2026-11-18 in broadcast mode), but never for several real players at once. A run with
+cases (2026-11-16 in the since removed pairs mode, 2026-11-18 in broadcast mode), but never for several real players at once. A run with
 more real players must look at:
 
 ## Fights with visitors

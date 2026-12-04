@@ -2,7 +2,7 @@
 //   openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix SECRET] [--log events.log] [--trace calls.log]
 //              [--idle-exit SECONDS] [--owner KEY] [--name TEXT]
 //              [--relay-port N [--relay-key TEXT] [--relay-enter METRES] [--relay-leave METRES] [--relay-timeout SECONDS]
-//               [--relay-players N] [--relay-rate N] [--broadcast-full METRES] [--broadcast-interval MS]
+//               [--relay-players N] [--broadcast-full METRES] [--broadcast-interval MS]
 //               [--broadcast-animation METRES] [--broadcast-budget BYTES] [--broadcast-flush MS] [--broadcast-rate N]
 //               [--broadcast-build GAME:HEX] [--broadcast-near N] [--broadcast-near-margin METRES] [--fight-visitors N]]
 //              [--link NAME --link-key KEY [--link-url http://ADDRESS:PORT[/PREFIX]] [--link-export FILTER] [--link-import FILTER]
@@ -459,7 +459,7 @@ void serveRelay(sock_t s,world::RelayConfig config,std::function<bool()> voiceEn
         if(now>=nextTick){relay.tick(now);voice.tick(now);nextTick=now+tickMs;if(relay.players())lastRequest=nowSeconds();
             auto h=json::Value::object();const auto& stats=relay.stats();
             h.set("enabled",true);h.set("players",int64_t(relay.players()));h.set("linked_players",int64_t(relay.remotePlayers()));
-            h.set("received",int64_t(stats.received));h.set("forwarded",int64_t(stats.forwarded));h.set("frames",int64_t(stats.frames));
+            h.set("received",int64_t(stats.received));h.set("frames",int64_t(stats.frames));
             h.set("frame_bytes",int64_t(stats.frameBytes));h.set("rate_dropped",int64_t(stats.rateDropped));
             std::lock_guard<std::mutex> g(dashboardLock);dashboardRelay=std::move(h);}}
 
@@ -522,7 +522,7 @@ int main(int argc,char** argv){
         else if(a=="--relay-enter")relayConfig.enterMetres=std::atof(next().c_str());else if(a=="--relay-leave")relayConfig.leaveMetres=std::atof(next().c_str());
         else if(a=="--relay-timeout"){relayConfig.timeoutMs=uint32_t(std::min(std::max(std::atol(next().c_str()),0L),100000L)*1000);timeoutGiven=true;}
         else if(a=="--relay-players")relayConfig.maxPlayers=size_t(std::max(std::atol(next().c_str()),0L));
-        else if(a=="--relay-rate")relayConfig.ratePerPeer=uint32_t(std::min(std::max(std::atol(next().c_str()),0L),1000000L));
+        else if(a=="--relay-rate"){next();std::cerr<<"--relay-rate is ignored: the version 1 (pairs) relay is gone, --broadcast-rate is the rate\n";}
         else if(a=="--broadcast-full")relayConfig.fullMetres=std::atof(next().c_str());else if(a=="--broadcast-animation")relayConfig.animationMetres=std::atof(next().c_str());
         else if(a=="--broadcast-interval"){relayConfig.intervalMs=uint32_t(std::min(std::max(std::atol(next().c_str()),0L),1000000L));intervalGiven=true;}
         else if(a=="--broadcast-budget")relayConfig.budget=size_t(std::min(std::max(std::atol(next().c_str()),0L),1000000L));
@@ -562,7 +562,7 @@ int main(int argc,char** argv){
                         "                  [--directory-url http://IPv4:PORT --directory-key FILE --directory-address IPv4 --directory-region TEXT --directory-version VERSION\n"
                         "                   [--region-group SECRET [--region-links N] [--region-every SECONDS]]]\n"
                         "                  [--max-connections N] [--ip-connections N] [--ip-rate N] [--ip-burst N] [--ip-strikes N] [--ip-block SECONDS] [--request-seconds N] [--limit-loopback | --no-ip-limits]\n"
-                        "                  [--relay-port N [--relay-key TEXT] [--relay-enter METRES] [--relay-leave METRES] [--relay-timeout SECONDS] [--relay-players N] [--relay-rate N]]\n"
+                        "                  [--relay-port N [--relay-key TEXT] [--relay-enter METRES] [--relay-leave METRES] [--relay-timeout SECONDS] [--relay-players N]]\n"
                         "                   [--broadcast-full METRES] [--broadcast-interval MS] [--broadcast-animation METRES] [--broadcast-budget BYTES]\n"
                         "                   [--broadcast-flush MS] [--broadcast-rate N] [--broadcast-build GAME:HEX] [--broadcast-near N]\n"
                         "                   [--broadcast-near-margin METRES] [--fight-visitors N]]\n"
@@ -767,7 +767,7 @@ int main(int argc,char** argv){
     for(auto& l:relayConfig.links)
         line("link "+l.name+": presence of broadcast players with the relay at "+(l.peer.ip?std::to_string(l.peer.ip>>24)+"."+std::to_string((l.peer.ip>>16)&255)+"."+std::to_string((l.peer.ip>>8)&255)+"."+std::to_string(l.peer.ip&255)+":"+std::to_string(l.peer.port):std::string("the address of its first HELLO"))
              +" (at most "+std::to_string(l.budget)+" bytes a second and "+std::to_string(l.players)+" players each way"+(l.signals?"; pings and likes":"")+(l.fights?"; fights":"")+")");
-    if(relayPort)line("openstrand-server relay speaks pairs and broadcast (every update within "+std::to_string(int(relayConfig.fullMetres))+" m, beyond it one in "+std::to_string(relayConfig.intervalMs)+" ms, animation within "
+    if(relayPort)line("openstrand-server relay speaks broadcast (every update within "+std::to_string(int(relayConfig.fullMetres))+" m, beyond it one in "+std::to_string(relayConfig.intervalMs)+" ms, animation within "
                       +std::to_string(int(relayConfig.animationMetres))+" m, frames of "+std::to_string(relayConfig.budget)+" bytes within "+std::to_string(relayConfig.flushMs)+" ms"+(relayConfig.pinBuild?", one build":"")
                       +(nearGiven?relayConfig.nearCap?", at most "+std::to_string(relayConfig.nearCap)+" players near shown to each":", every player near shown to each"
                                   :", at most the policy's near_cap players near shown to each ("+std::to_string(w.policy().nearCap)+" now)")

@@ -210,10 +210,6 @@ if __name__=='__main__':
         PROPERTIES[sys.argv[4]](Path(sys.argv[3]).resolve(),world,swarm)
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world,swarm)
-        # The mutant: relay_mode "broadcast" ignored (the pairs mode runs): nobody near is ever shown.
-        r=subprocess.run([sys.executable,'-B',__file__,world,swarm,str(ROOT/'build/fake-relay-mode.so'),'crowd'],capture_output=True,text=True,timeout=300)
-        assert r.returncode==1 and 'others-broadcast oracle' in r.stderr,('SURVIVED fake-relay-mode.so',r.returncode,r.stderr[-800:])
-        print('KILLED fake-relay-mode.so')
         # The mutant: a body removed while its copies (the stand-ins' weapons among them) still hang on it.
         r=subprocess.run([sys.executable,'-B',__file__,world,swarm,str(ROOT/'build/fake-others-undressed.so'),'standins'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'others-broadcast oracle' in r.stderr,('SURVIVED fake-others-undressed.so',r.returncode,r.stderr[-800:])

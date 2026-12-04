@@ -18,10 +18,10 @@ int main() {
      for(auto field:{std::string("server_info"),std::string("game_thread"),std::string("puppet_probe")}){auto bad=group;auto at=bad.find("\""+field+"\":true");bad.replace(at,field.size()+7,"\""+field+"\":false");bool refused=false;try{mod::parseConfig(bad);}catch(...){refused=true;}assert(refused);}
      for(auto pair:std::vector<std::pair<std::string,std::string>>{{"\"relay_mode\":\"broadcast\"","\"relay_mode\":\"pairs\""},{"\"strand_token\":\"abc\",",""}}){auto bad=group;auto at=bad.find(pair.first);bad.replace(at,pair.first.size(),pair.second);bool refused=false;try{mod::parseConfig(bad);}catch(...){refused=true;}assert(refused);}}
     auto c=mod::parseConfig(good);assert(!c.travel);assert(c.slot==0&&c.peerSlot==1&&c.logging&&c.peerAddress==0x7f000001&&!c.bindAddress);
-    // Bodies: guarded and not joined to this porter's update group by default; joined again without the guard.
-    assert(c.bodyRepGuard&&!c.bodyUpdateLink);
-    {auto b=good;b.pop_back();b+=",\"body_rep_guard\":false}";auto u=mod::parseConfig(b);assert(!u.bodyRepGuard&&u.bodyUpdateLink);}
-    {auto b=good;b.pop_back();b+=",\"body_update_link\":true}";auto u=mod::parseConfig(b);assert(u.bodyRepGuard&&u.bodyUpdateLink);}
+    // Bodies: guarded by default; body_rep_guard false runs them unguarded.
+    assert(c.bodyRepGuard);
+    {auto b=good;b.pop_back();b+=",\"body_rep_guard\":false}";auto u=mod::parseConfig(b);assert(!u.bodyRepGuard);}
+    {auto b=good;b.pop_back();b+=",\"body_update_link\":true}";auto u=mod::parseConfig(b);assert(u.bodyRepGuard);}   // a key of a removed feature (0.3.5): loads, does nothing
     // Peers: loopback or any unicast IPv4 (LAN, VPN, public); never names, 0/8, multicast, reserved or broadcast.
     for(auto a:{"127.0.0.1","192.168.1.20","10.0.0.5","100.101.102.103","8.8.4.4","223.255.255.254"})assert(mod::peerAddress(a));
     assert(*mod::peerAddress("192.168.1.20")==0xc0a80114u);
@@ -56,22 +56,11 @@ int main() {
     assert(!mod::parseConfig(good).playerColours);
     assert(refused(withKeys(good,"\"player_colours\":true")));
     assert(refused(withKeys(good,"\"player_colours\":1")));
-    assert(!mod::parseConfig(good).joinAtHost&&mod::parseConfig(good).progressMismatch=="warn");
-    assert(mod::parseConfig(withKeys(good,"\"progress_mismatch\":\"refuse\"")).progressMismatch=="refuse");
-    assert(refused(withKeys(good,"\"progress_mismatch\":\"ignore\"")));
-    assert(refused(withKeys(good,"\"progress_mismatch\":true")));
-    assert(refused(withKeys(good,"\"join_at_host\":true")));
+    // Keys of removed features (0.3.5) load and do nothing.
+    for(auto key:{"\"progress_mismatch\":\"refuse\"","\"progress_mismatch\":\"bogus\"","\"join_at_host\":true","\"join_move\":\"native\""})assert(!refused(withKeys(good,key)));
     auto noRole=good;noRole.erase(noRole.find("\"role\":\"host\","),14);assert(mod::parseConfig(noRole).role=="none");
     auto guest=good;guest.replace(guest.find("host"),4,"guest");assert(mod::parseConfig(guest).role=="guest");
     auto threaded=withKeys(gameBase,"\"game_thread\":true,"+pin);
-    assert(mod::parseConfig(withKeys(threaded,"\"join_at_host\":true")).joinAtHost);
-    // join_move: log by default; native only with join_at_host; nothing else accepted.
-    assert(mod::parseConfig(withKeys(threaded,"\"join_at_host\":true")).joinMove=="log");
-    assert(mod::parseConfig(withKeys(threaded,"\"join_at_host\":true,\"join_move\":\"native\"")).joinMove=="native");
-    assert(mod::parseConfig(withKeys(threaded,"\"join_move\":\"log\"")).joinMove=="log");
-    assert(refused(withKeys(threaded,"\"join_move\":\"native\"")));
-    assert(refused(withKeys(threaded,"\"join_at_host\":true,\"join_move\":\"teleport\"")));
-    assert(refused(withKeys(threaded,"\"join_at_host\":true,\"join_move\":true")));
     assert(mod::parseConfig(threaded).gameThread&&!mod::parseConfig(threaded).selfTick);
     assert(refused(withKeys(threaded,"\"self_tick\":true")));
     assert(refused(withKeys(threaded,"\"discovery\":true")));
@@ -83,22 +72,10 @@ int main() {
     // Notices in the game's info log: off by default; only where the game thread runs.
     assert(!mod::parseConfig(threaded).notices&&mod::parseConfig(withKeys(threaded,"\"notices\":true")).notices);
     assert(refused(withKeys(good,"\"notices\":true"))&&refused(withKeys(game,"\"notices\":true")));
-    // One shared load per order: off by default, and only with shared orders.
-    assert(!mod::parseConfig(threaded).shareOrderLoad&&mod::parseConfig(withKeys(threaded,"\"share_orders\":true,\"share_order_load\":true")).shareOrderLoad);
-    assert(refused(withKeys(threaded,"\"share_order_load\":true")));
-    assert(!mod::parseConfig(threaded).shareRewards&&mod::parseConfig(withKeys(threaded,"\"share_orders\":true,\"share_rewards\":true")).shareRewards);
-    assert(refused(withKeys(threaded,"\"share_rewards\":true")));
-    // MULE positions: off by default; only with shared enemies and an explicit role (one game has to be the one that says).
-    assert(!mod::parseConfig(threaded).shareEnemyPositions&&!mod::parseConfig(threaded).enemyPositionPull);
-    assert(mod::parseConfig(withKeys(threaded,"\"share_enemies\":true,\"share_enemy_positions\":true")).shareEnemyPositions);
-    assert(mod::parseConfig(withKeys(threaded,"\"share_enemies\":true,\"share_enemy_positions\":true,\"enemy_position_pull\":true")).enemyPositionPull);
-    assert(refused(withKeys(threaded,"\"share_enemy_positions\":true")));
-    {auto none=threaded;none.erase(none.find("\"role\":\"host\","),14);assert(mod::parseConfig(withKeys(none,"\"share_enemies\":true")).shareEnemies);
-        assert(refused(withKeys(none,"\"share_enemies\":true,\"share_enemy_positions\":true")));}
-    assert(refused(withKeys(threaded,"\"share_enemies\":true,\"enemy_position_pull\":true")));
-    assert(!mod::parseConfig(threaded).enemyPositionGoal);
-    assert(mod::parseConfig(withKeys(threaded,"\"share_enemies\":true,\"share_enemy_positions\":true,\"enemy_position_goal\":true")).enemyPositionGoal);
-    assert(refused(withKeys(threaded,"\"share_enemies\":true,\"enemy_position_goal\":true")));
+    // Keys of removed features (0.3.5) load and do nothing.
+    for(auto key:{"\"share_order_load\":true","\"share_rewards\":true"})assert(!refused(withKeys(threaded,key)));
+    // Keys of removed features (0.3.5) load and do nothing.
+    for(auto key:{"\"share_enemy_positions\":true","\"enemy_position_pull\":true","\"enemy_position_goal\":true"})assert(!refused(withKeys(threaded,std::string("\"share_enemies\":true,")+key)));
     // The delivery-delay impairment works with the real game too (two copies on one PC standing in for an internet
     // link); injected faults stay synthetic-only.
     assert(!mod::parseConfig(threaded).impairment&&mod::parseConfig(withKeys(threaded,"\"impairment\":true")).impairment);
@@ -169,14 +146,12 @@ int main() {
      assert(mod::parseConfig(coloured).playerColours);
      assert(refused(withKeys(relayed,"\"player_colours\":true")));
      assert(!mod::parseConfig(relayed).groupPings&&mod::parseConfig(withKeys(relayed,"\"group_pings\":true")).groupPings);
-     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_pings\":true")));   // pairs
      assert(refused(withKeys(o,"\"group_pings\":true"))&&refused(withKeys(relayed,"\"group_pings\":1")));                          // no relay; not a bool
      assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_pings\":true")));   // no others
      // Signals of the players near (groupsignals.h): off by default; the same group play; the voice only with them.
      {auto on=mod::parseConfig(withKeys(relayed,"\"group_signals\":true"));assert(on.groupSignals&&!on.groupShout&&!mod::parseConfig(relayed).groupSignals);
       assert(mod::parseConfig(withKeys(relayed,"\"group_signals\":true,\"group_shout\":true")).groupShout);
       assert(refused(withKeys(relayed,"\"group_shout\":true"))&&refused(withKeys(relayed,"\"group_signals\":1")));
-      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_signals\":true")));   // pairs
       assert(refused(withKeys(o,"\"group_signals\":true")));}                                                                   // no relay
      // Cargo handed over (handover.h): off by default; group play over the broadcast relay with others shown, and the
      // server with the notice token; H unless handover_key says another key, never another co-op key.
@@ -201,17 +176,14 @@ int main() {
       assert(refused(withKeys(served,"\"group_handover\":true,\"others_vehicles\":true,\"group_load\":1")));}
      // Blood for a downed or caught player (rescue.h): the same conditions as pings.
      assert(!mod::parseConfig(relayed).groupRescue&&mod::parseConfig(withKeys(relayed,"\"group_rescue\":true")).groupRescue);
-     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_rescue\":true")));   // pairs
      assert(refused(withKeys(o,"\"group_rescue\":true"))&&refused(withKeys(relayed,"\"group_rescue\":1")));                          // no relay; not a bool
      assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_rescue\":true")));   // no others
      assert(!mod::parseConfig(relayed).groupPullFree&&mod::parseConfig(withKeys(relayed,"\"group_pull_free\":true")).groupPullFree);
      assert(refused(withKeys(relayed,"\"group_pull_free\":1")));
      assert(refused(withKeys(o,"\"group_pull_free\":true")));
-     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_pull_free\":true")));
      // Odradek scans for the players near (groupscan.h): off by default; the same group play.
      {assert(mod::parseConfig(withKeys(relayed,"\"group_scan\":true")).groupScan&&!mod::parseConfig(relayed).groupScan);
       assert(refused(withKeys(relayed,"\"group_scan\":1")));
-      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_scan\":true")));   // pairs
       assert(refused(withKeys(o,"\"group_scan\":true")));}                                                                    // no relay
      // Deliveries made together (together.h): off by default; the same group play, with the server and its notice token.
      {auto served=withKeys(relayed,"\"online_server\":\"http://10.1.2.3:49100/w1/auth/ds\",\"strand_token\":\"t0ken\",\"strand_notices\":true");
@@ -223,17 +195,14 @@ int main() {
      {assert(!mod::parseConfig(relayed).groupRoster&&mod::parseConfig(withKeys(relayed,"\"group_roster\":true")).groupRoster);
       assert(refused(withKeys(relayed,"\"group_roster\":1")));
       assert(mod::parseConfig(withKeys(relayed,"\"group_roster\":true,\"online_server\":\"http://10.1.2.3:49100/w1/auth/ds\",\"strand_token\":\"t0ken\"")).groupRoster);   // its far players: the server's map list with the token
-      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_roster\":true")));   // pairs
       assert(refused(withKeys(o,"\"group_roster\":true")));}                                                                   // no relay
      // Carrying another player (carryplayer.h): off by default; the same group play.
      {assert(!mod::parseConfig(relayed).groupCarry&&mod::parseConfig(withKeys(relayed,"\"group_carry\":true")).groupCarry);
       assert(refused(withKeys(relayed,"\"group_carry\":1")));
-      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_carry\":true")));   // pairs
       assert(refused(withKeys(o,"\"group_carry\":true")));}                                                                     // no relay
      // Story bosses together (storyboss.h): opt-in, group play over broadcast relay with others, game_thread and puppet_probe.
      assert(!mod::parseConfig(relayed).groupBosses&&mod::parseConfig(withKeys(relayed,"\"group_bosses\":true")).groupBosses);
      assert(!mod::parseConfig(withKeys(relayed,"\"group_bosses\":false")).groupBosses);
-     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_bosses\":true")));   // pairs
      assert(refused(withKeys(o,"\"group_bosses\":true"))&&refused(withKeys(relayed,"\"group_bosses\":1")));                   // no relay; not a bool
      assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_bosses\":true")));   // no others
      // Boss Battle replays shared as story bosses (group_boss_replays): off by default, only with group_bosses.
@@ -242,7 +211,6 @@ int main() {
      assert(refused(withKeys(relayed,"\"group_boss_replays\":true"))&&refused(withKeys(relayed,"\"group_bosses\":true,\"group_boss_replays\":1")));
      // A route challenge started together (docs/ROUTES.md "Starting together"): off by default; group play with K.
      assert(!mod::parseConfig(relayed).routeTogether&&mod::parseConfig(withKeys(relayed,"\"route_together\":true")).routeTogether);
-     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"route_together\":true")));   // pairs
      assert(refused(withKeys(o,"\"route_together\":true"))&&refused(withKeys(relayed,"\"route_together\":1")));                         // no relay; not a bool
      assert(refused(withKeys(relayed,"\"route_together\":true,\"route_record_key\":0")));                                             // no K
      assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"route_together\":true")));}   // no others
@@ -261,16 +229,14 @@ int main() {
      assert(refused(r("\"relay\":\"127.0.0.1:8090\",\"player_id\":77")));                            // no key
      assert(refused(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"a b\",\"player_id\":77")));
      assert(refused(r("\"relay_key\":\"k\"")));
-     // How other players travel: pairs by default, or broadcast; nothing else, and only with a relay.
-     assert(c.relayMode=="pairs"&&mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"pairs\"")).relayMode=="pairs");
-     assert(mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\"")).relayMode=="broadcast");
-     for(auto bad:{"\"fanout\"","\"Broadcast\"","\"\"","true","2"})assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":")+bad).c_str())));
+     // How other players travel: broadcast, the only mode; an old config that says so loads, "pairs" (removed in 0.3.5) and anything else is refused, and only with a relay.
+     assert(mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\"")).others>0);
+     for(auto bad:{"\"pairs\"","\"fanout\"","\"Broadcast\"","\"\"","true","2"})assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":")+bad).c_str())));
      assert(refused(r("\"relay_mode\":\"broadcast\"")));                                         // no relay
      // Who he sees: everyone by default, friends or nobody, only in broadcast and only with a relay.
      assert(c.showOthers=="everyone");
      for(auto show:{"everyone","friends","nobody"})assert(mod::parseConfig(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"show_others\":\"")+show+"\"").c_str())).showOthers==show);
      for(auto bad:{"\"all\"","\"Friends\"","\"\"","1"})assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"show_others\":")+bad).c_str())));
-     assert(refused(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"show_others\":\"friends\"")));   // pairs
      assert(refused(r("\"show_others\":\"nobody\"")));                                         // no relay
      // Fights with visitors: off by default; only in broadcast, with a relay, the game provider and the game thread.
      assert(!c.hostFights&&!c.joinFights&&!c.fightHandoff);
@@ -280,7 +246,6 @@ int main() {
       auto f=mod::parseConfig(b);assert(f.hostFights&&f.joinFights);
       assert(!mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"join_fights\":true")).hostFights);}
      for(auto key:{"host_fights","join_fights"}){
-         assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"")+key+"\":true").c_str())));   // pairs
          assert(refused(r((std::string("\"")+key+"\":true").c_str())));                                                                        // no relay
          assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"")+key+"\":1").c_str())));}
      assert(refused(withKeys(probe,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":77")));   // others off
@@ -297,7 +262,7 @@ int main() {
      assert(mod::parseConfig(withKeys(synthetic,"\"role\":\"none\",\"share_orders\":false,\"share_environment\":\"off\",\"partner\":\"off\"")).group);
      std::string game=R"({"server":"10.1.2.3","slot":0,"nickname":"test","provider":"game","session":123,"game_thread":true,"puppet_probe":true,"required":true,)"+pin+"}";
      assert(mod::parseConfig(game).group&&mod::parseConfig(game).puppetProbe);
-     for(auto more:{"\"partner\":\"own\"","\"partner\":\"peer\"","\"join_at_host\":true","\"share_environment\":\"rain\"","\"share_orders\":true,\"share_rewards\":true"})assert(refused(withKeys(game,more)));
+     for(auto more:{"\"partner\":\"own\"","\"partner\":\"peer\"","\"share_environment\":\"rain\""})assert(refused(withKeys(game,more)));
      auto full=mod::parseConfig(withKeys(game,"\"partner_tag\":true,\"help_page\":true,\"server_info\":true,\"others\":15,\"relay\":\"10.1.2.3:49100\",\"relay_key\":\"w77\",\"player_id\":999999999999999,\"online_server\":\"http://10.1.2.3:49100/w77/auth/ds\""));
      assert(full.group&&full.others==15&&full.relayAddress==0x0a010203u&&full.relayPort==49100&&full.playerId==999999999999999ull&&full.onlineServer=="http://10.1.2.3:49100/w77/auth/ds"&&full.partnerTag&&full.helpPage&&full.serverInfo);
      assert(refused(withKeys(game,"\"others\":15,\"relay\":\"10.1.2.3:49100\",\"relay_key\":\"w77\",\"player_id\":1000000000000000")));   // an id is at most 15 digits
@@ -382,13 +347,11 @@ int main() {
        auto enemies=withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemies\":true");
        assert(!mod::parseConfig(enemies).groupEnemyPositions&&mod::parseConfig(withKeys(enemies,"\"group_enemy_positions\":true")).groupEnemyPositions);
        assert(refused(withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemy_positions\":true")));              // no group_enemies
-       assert(refused(withKeys(relayed,"\"group_enemies\":true,\"group_enemy_positions\":true")));                      // pairs
        assert(refused(withKeys(token,"\"group_enemies\":true,\"group_enemy_positions\":true")));                        // no relay
        assert(refused(withKeys(enemies,"\"group_enemy_positions\":1"))&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_positions\":false")).groupEnemyPositions);
        // The world's MULEs run by the game of the Sam each engages (worldmules.h): the same needs, off by default.
        assert(!mod::parseConfig(enemies).groupEnemyAuthority&&mod::parseConfig(withKeys(enemies,"\"group_enemy_authority\":true")).groupEnemyAuthority);
        assert(refused(withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemy_authority\":true")));              // no group_enemies
-       assert(refused(withKeys(relayed,"\"group_enemies\":true,\"group_enemy_authority\":true")));                      // pairs
        assert(refused(withKeys(token,"\"group_enemies\":true,\"group_enemy_authority\":true")));                        // no relay
        assert(refused(withKeys(enemies,"\"group_enemy_authority\":1"))&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_authority\":false")).groupEnemyAuthority);
        // The gazers have their own key, off with the MULEs' on, and refused without it.
@@ -534,8 +497,8 @@ int main() {
         assert(mod::parseConfig(withKeys(game,"\"route_record_key\":0")).routeRecordKey==0);
         assert(mod::parseConfig(withKeys(game,"\"route_record_key\":85")).routeRecordKey==85);
         for(auto bad:{"113","255","74","\"75\""})assert(refused(withKeys(game,std::string("\"route_record_key\":")+bad)));
-        assert(refused(withKeys(game,"\"story_key\":75")));                     // K is taken by the recording key
-        assert(mod::parseConfig(withKeys(game,"\"story_key\":75,\"route_record_key\":0")).storyKey==75);
+        // Keys of removed features (0.3.5) still load, and do nothing.
+        for(auto key:{"\"story_key\":75","\"story_resync\":\"key\"","\"story_resync\":\"bogus\""})assert(!refused(withKeys(game,key)));
     }
     {   // Jobs (jobrunner.h): off by default, on in test mode (and off again if asked); the game thread; job and job_mode
         // only with it; job_actions one of the four tiers (boss by default in test mode, enemies otherwise).
@@ -574,8 +537,8 @@ int main() {
         auto some=mod::parseConfig(withKeys(probe,"\"test_mode\":{\"materials\":72,\"stamina\":false,\"battery\":false}")).testMode;
         assert(some.on&&some.materialsKey==72&&!some.stamina&&some.blood&&!some.battery);
         auto none=mod::parseConfig(withKeys(probe,"\"test_mode\":{ \"materials\" : 0 }")).testMode;assert(none.on&&!none.materialsKey);
-        // The mod's own keys, mouse buttons and modifiers are refused, and the partner's passenger and catch-up keys.
-        for(auto key:{"88","89","114","80","113","112","9","66","76","78","1","2","16","17","18","27","13","74","120"})
+        // The mod's own keys, mouse buttons and modifiers are refused, and the partner's passenger key.
+        for(auto key:{"88","89","114","80","113","112","9","66","76","78","1","2","16","17","18","27","13","74"})
             assert(refused(withKeys(probe,std::string("\"test_mode\":{\"materials\":")+key+"}")));
         assert(refused(withKeys(probe,"\"passenger_key\":72,\"test_mode\":{\"materials\":72}")));
         assert(mod::parseConfig(withKeys(probe,"\"passenger_key\":72,\"test_mode\":{\"materials\":74}")).testMode.materialsKey==74);   // J once the passenger key moved

@@ -203,17 +203,14 @@ Central definitions live in [`world/fast_timers.h`](../../world/fast_timers.h) (
 | `mod.btSettleMs` | 10000 ms | 1000 ms | `mod/mod.cpp:4726` |
 | `mod.enemySettleMs` | 10000 ms | 1000 ms | `mod/mod.cpp:4880` |
 | `mod.roadSettleMs` | 8000 ms | 1000 ms | `mod/mod.cpp:4622` |
-| `mod.rewardSettleMs` | 8000 ms | 1000 ms | `mod/mod.cpp:4576` |
 | `mod.gearSettleMs` | 8000 ms | 1000 ms | `mod/mod.cpp:6266` |
 | `mod.wornReadMs` | 1000 ms | 250 ms | `mod/mod.cpp:6268` |
 | `mod.outfitReadMs` | 1000 ms | 250 ms | `mod/mod.cpp:6278` |
 | `mod.progressWaitMs` | 20000 ms | 2000 ms | `mod/mod.cpp:6565` |
 | `mod.cargoFullScanMs` | 4000 ms | 500 ms | `mod/mod.cpp:808` |
 | `mod.orderReadMs` | 1000 ms | 200 ms | `mod/mod.cpp:4503` |
-| `mod.rewardReadMs` | 1000 ms | 200 ms | `mod/mod.cpp:4587` |
 | `mod.roadReadMs` | 1000 ms | 200 ms | `mod/mod.cpp:4625` |
 | `mod.voidReadMs` | 1000 ms | 200 ms | `mod/mod.cpp:4666` |
-| `mod.storyLookIdleMs` | 5000 ms | 500 ms | `mod/mod.cpp:4416` |
 | `mod.relayStatusLogMs` | 10000 ms | 2000 ms | `mod/mod.cpp:470` |
 
 ## Game-side timers not changed

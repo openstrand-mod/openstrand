@@ -7,7 +7,7 @@ without a folder is in `mod/`. Configuration keys: [configuration.md](../configu
 Configuration: `group_carry` (off by default).
 
 A player who is down or caught by BTs can be carried by another. With `"group_carry": true` in a group config over the
-broadcast relay (the same rule as `group_pings`: `relay_mode` broadcast, `others`, `game_thread`, `puppet_probe`, no
+broadcast relay (the same rule as `group_pings`: `others`, `game_thread`, `puppet_probe`, no
 `peer`; `carryplayer.h`):
 
 - **The key** is H (the hand-over key of "Handing cargo over"). Pressed within 3 m of a player shown here whose presence

@@ -116,7 +116,6 @@ std::string Gate::check(const jobs::Dispatch& d,const Facts& f,uint64_t now){
     if(k==K::Arena&&!f.fallback)return "the private-room fallback is off (job_arena_fallback)";
     if(!arena&&!line(d.action,d.step,k==K::Spawn?1:0))return "out of bounds";
     if(!f.cargoCommands)return "off here (the cargo commands need puppet_probe)";
-    if(k==K::MulesTo&&!f.enemyPositions)return "off here (MULE moves need share_enemy_positions)";
     const bool second=k==K::Arena&&d.step==1;   // the replay code: in the private room, not in the world
     if(!second){
         if(!f.inWorld)return "the porter is not in the world";

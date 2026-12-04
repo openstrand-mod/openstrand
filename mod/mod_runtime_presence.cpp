@@ -4,17 +4,9 @@ namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
-    void Runtime::othersStart(uint64_t self,mod::others::Link link){
-        if(!config.others||!self)return;
-        mod::others::Settings s;s.self=self;s.session=config.session;s.cap=config.others;s.build=mod::WireBuild;s.nickname=config.nickname;
-        s.gear=config.othersGear;s.carry=config.othersCarry!=0;   // what is only shown; everything else of theirs is dropped
-        auto made=std::make_unique<mod::others::Others>(s,std::move(link),[]{return nonce();},[this](const std::string& row){note(row.c_str());});
-        pairs=made.get();others=std::move(made);
-        note(("OTHERS ready: up to "+std::to_string(config.others)+" other players"+(otherBodies?"\n":" (no bodies in this build)\n")).c_str());
-    }
     void Runtime::crowdStart(uint64_t self,ds::broadcast::Client::Send send){
         if(!config.others||!self)return;
-        mod::others::Settings s;s.self=self;s.session=config.session;s.cap=config.others;s.build=mod::WireBuild;s.nickname=config.nickname;
+        mod::others::Settings s;s.self=self;s.cap=config.others;s.build=mod::WireBuild;s.nickname=config.nickname;
         s.gear=config.othersGear;s.carry=config.othersCarry!=0;
         ds::broadcast::ClientConfig c;c.soloPresence=config.playerStats;c.token=config.relayKey;c.nickname=ds::relay::nicknameText(config.nickname)?config.nickname:std::string();
         c.helloMs=mod::activeTimers().relayHelloMs;c.silentMs=mod::activeTimers().relaySilentMs;
@@ -23,35 +15,14 @@ namespace mod_runtime {
         crowd=made.get();others=std::move(made);
         note(("OTHERS ready (broadcast): up to "+std::to_string(config.others)+" other players"+(otherBodies?"\n":" (no bodies in this build)\n")).c_str());
     }
-    void Runtime::othersStop(){if(!others)return;others->clear(mod::nowMs());pairs=nullptr;crowd=nullptr;others.reset();fights.reset();storyBoss.reset();note("OTHERS stopped\n");}
-    void Runtime::othersEntered(uint64_t id,uint64_t now){if(pairs)pairs->entered(id,now);}
-    void Runtime::othersLeft(uint64_t id,uint64_t now){if(pairs)pairs->left(id,now);}
-    void Runtime::othersReceived(uint64_t from,const uint8_t* data,size_t size,uint64_t now){
-        if(pairs){auto e=pairs->received(from,data,size,now);if(e!=ds::Error::None)othersLastError=e;}
-#ifdef MOD_MUTANT_OTHERS_TO_PARTNER
-        if(size==ds::WireSize&&pending.size()<256)pending.push_back({mod::nowUs(),now,std::vector<uint8_t>(data,data+size),size});   // mutant: one route for everybody
-#endif
-    }
-    bool Runtime::broadcastMode() const {
-#ifndef MOD_MUTANT_RELAY_MODE
-        return config.relayMode=="broadcast";
-#else
-        return false;
-#endif
-    }
+    void Runtime::othersStop(){if(!others)return;others->clear(mod::nowMs());crowd=nullptr;others.reset();fights.reset();storyBoss.reset();note("OTHERS stopped\n");}
     bool Runtime::relayWanted() const {
-#ifndef MOD_MUTANT_OTHERS_NO_RELAY
         return !config.relay.empty()&&config.others;
-#else
-        return config.others!=0;
-#endif
     }
     void Runtime::relayStart(){
         if(!relayWanted())return;
 #ifdef MOD_FAKE_NETWORK
-        if(broadcastMode()){crowdStart(config.playerId?config.playerId:1,[this](const uint8_t* d,size_t n){++relayOut;if(relayOutgoing.size()<4096)relayOutgoing.emplace_back(d,d+n);});return;}
-        mod::others::Link link;link.send=[this](uint64_t to2,const uint8_t* d,size_t n){++relayOut;if(othersOutgoing.size()<4096)othersOutgoing.push_back({to2,std::vector<uint8_t>(d,d+n)});};
-        othersStart(config.playerId?config.playerId:1,std::move(link));
+        crowdStart(config.playerId?config.playerId:1,[this](const uint8_t* d,size_t n){++relayOut;if(relayOutgoing.size()<4096)relayOutgoing.emplace_back(d,d+n);});
 #else
         relaySocket=::socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);if(relaySocket==INVALID_SOCKET)throw std::runtime_error("relay UDP socket failed");
         sockaddr_in to{};to.sin_family=AF_INET;to.sin_port=htons(config.relayPort);to.sin_addr.s_addr=htonl(config.relayAddress);
@@ -62,15 +33,8 @@ namespace mod_runtime {
 #else
         if(fcntl(relaySocket,F_SETFL,O_NONBLOCK)<0)throw std::runtime_error("nonblocking relay UDP failed");
 #endif
-        if(broadcastMode()){
-            crowdStart(config.playerId,[this](const uint8_t* d,size_t n){++relayOut;::send(relaySocket,reinterpret_cast<const char*>(d),int(n),0);});
-            note(("RELAY "+config.relay+" as player "+std::to_string(config.playerId)+" (broadcast)\n").c_str());return;}
-        ds::relay::ClientConfig rc;rc.id=config.playerId;rc.token=config.relayKey;rc.nickname=ds::relay::nicknameText(config.nickname)?config.nickname:std::string();
-        rc.helloMs=mod::activeTimers().relayHelloMs;rc.silentMs=mod::activeTimers().relaySilentMs;
-        relayClient=std::make_unique<ds::relay::Client>(rc,[this](const uint8_t* d,size_t n){::send(relaySocket,reinterpret_cast<const char*>(d),int(n),0);});
-        mod::others::Link link;link.send=[this](uint64_t to2,const uint8_t* d,size_t n){if(relayClient&&relayClient->sendTo(to2,d,n))++relayOut;};
-        othersStart(config.playerId,std::move(link));
-        note(("RELAY "+config.relay+" as player "+std::to_string(config.playerId)+"\n").c_str());
+        crowdStart(config.playerId,[this](const uint8_t* d,size_t n){++relayOut;::send(relaySocket,reinterpret_cast<const char*>(d),int(n),0);});
+        note(("RELAY "+config.relay+" as player "+std::to_string(config.playerId)+" (broadcast)\n").c_str());
 #endif
     }
     void Runtime::crowdPoll(uint64_t now){
@@ -91,34 +55,10 @@ namespace mod_runtime {
             if(client.welcome().otherBuild)o<<" near with another build "<<client.welcome().otherBuild;
             o<<"\n";note(o.str().c_str());}
     }
-    void Runtime::relayPoll(uint64_t now){
-        if(crowd){crowdPoll(now);return;}
-#ifndef MOD_FAKE_NETWORK
-        if(!relayClient)return;
-        // Where this porter is: the relay decides from it who is near. No place while there is no pose (loading, cutscene).
-        if(cache.available&&!cache.gated)relayClient->setPosition({{cache.local.position[0],cache.local.position[1],cache.local.position[2]}},gameArea);
-        else relayClient->clearPosition();
-        relayClient->tick(now);
-        for(unsigned budget=0;budget<256;++budget){
-            char raw[2048];int n=recv(relaySocket,raw,sizeof(raw),0);if(n<=0)break;
-            uint64_t from=0;const uint8_t* payload=nullptr;size_t size=0;
-            if(relayClient->receive(reinterpret_cast<const uint8_t*>(raw),size_t(n),now,from,payload,size)){++relayIn;othersReceived(from,payload,size,now);}
-        }
-        for(auto& e:relayClient->takeEvents()){if(e.enter)othersEntered(e.id,now);else othersLeft(e.id,now);}
-        if(relayClient->online()!=relayOnline){relayOnline=relayClient->online();
-            note(relayOnline?"RELAY online\n":relayClient->refusal()!=ds::relay::Refusal::None?"RELAY refused this player\n":"RELAY offline: everybody near has left\n");}
-        if(now-relayNotedAt>=mod::activeTimers().relayStatusLogMs){relayNotedAt=now;std::ostringstream o;o<<"RELAY "<<(relayOnline?"online":"offline")<<" near "<<relayClient->nearby().size()<<" in "<<relayIn<<" out "<<relayOut;
-            if(others){auto& k=others->counters();o<<" accepted "<<k.accepted<<" refused "<<k.refused<<" unknown "<<k.unknown<<" malformed "<<k.malformed<<" other build "<<k.foreignBuild<<" other kind "<<k.kind
-                <<" last refusal \""<<ds::reason(othersLastError)<<"\"";}
-            o<<"\n";note(o.str().c_str());}
-#else
-        (void)now;
-#endif
-    }
+    void Runtime::relayPoll(uint64_t now){if(crowd)crowdPoll(now);}
     void Runtime::relayStop(){
         if(crowd){try{crowd->bye();}catch(...){}}
 #ifndef MOD_FAKE_NETWORK
-        if(relayClient){try{relayClient->bye();}catch(...){}relayClient.reset();}
         if(relaySocket!=INVALID_SOCKET){closesocket(relaySocket);relaySocket=INVALID_SOCKET;}
 #endif
     }
@@ -326,12 +266,6 @@ namespace mod_runtime {
             if(e.type==mod::voidout::WireType){voidIn.push_back(e);continue;}            // a voidout crater (tickVoidouts)
             if(e.type==LevelWire){levelIn.push_back(e);continue;}                      // a structure reached a level (tickStructures)             // road news (tickRoads)                // BT news (tickBts)   // a MULE went down (tickEnemies)
             if(e.type==mod::orders::WireType){orderIn.push_back(e);continue;}    // an order changed (tickOrders)
-            if(e.type==mod::orderload::WireType){                                // the next placement is an order's case
-                loadTag.reset();
-                if(config.shareOrderLoad){loadTag=mod::orderload::decode({e.item,e.ref,e.position});if(!loadTag)note("ORDERLOAD a case's tag was refused (not a standard order's case)\n");}
-                continue;}
-            if(e.type==mod::rewards::WireType){rewardIn.push_back(e);continue;}  // a facility's connection total (tickRewards)
-            if(e.type==mod::story::WireType){storyIn.push_back(e);continue;}     // story resync news (tickStory)
             if(e.type==5){pingIn.push_back(e);continue;}     // a ping (tickMarkers, marker.h)
             if(e.type==mod::signals::EventWireType){signalIn.push_back(e);continue;}   // a shout or a scan (tickSignals)
             if(e.type==mod::signals::VitalsWireType){if(!vitalsRx.feed(e))note("SIGNAL vitals refused: malformed\n");continue;}
@@ -355,7 +289,6 @@ namespace mod_runtime {
             if(e.type==2) {
                 // The partner picked up (or used) a shared item: remove our copy if it lies in the world here.
                 std::array<double,3> at{e.position[0],e.position[2],e.position[1]};   // adapter -> game axes
-                if(orderLoads.cancel(e.ref)){note(("ORDERLOAD the partner took case "+std::to_string(e.ref)+" back before it was made here\n").c_str());continue;}
                 auto index=cargoSync.partnerTook(e.ref,e.item,at);std::ostringstream o;
                 if(index&&cargoDelete){cargoDelete(*index);++cargoRemoved;o<<"CARGO partner took "<<e.ref<<": removed record "<<*index<<"\n";}
                 else o<<"CARGO partner took "<<e.ref<<": nothing to remove here\n";
@@ -363,11 +296,6 @@ namespace mod_runtime {
             }
             if(e.type!=1){note("CARGO unknown partner event type ignored\n");continue;}
             auto t=mod::puppet::fromState(e.position,e.yaw);
-            if(auto tag=std::exchange(loadTag,std::nullopt);tag&&mod::orderload::belongs(*tag,e.ref)){
-                // An order's case: made by tickCargo's look below once this game holds no record of that unit.
-                mod::orderload::Case c;c.tag=*tag;c.name=e.item;c.id=e.ref;c.position=t.position;c.rotation=t.rotation;orderLoads.want(c,now);
-                std::ostringstream o;o<<"ORDERLOAD partner put down unit "<<int(tag->unit)<<" of "<<std::hex<<tag->mission<<std::dec<<" ref "<<e.ref<<" at "<<t.position[0]<<","<<t.position[1]<<","<<t.position[2]<<"\n";note(o.str().c_str());
-                continue;}
             cargoSync.expect({e.item,t.position,e.ref},now);cargoCreate(e.item,t);++cargoMade;
             std::ostringstream o;o<<"CARGO created partner item "<<e.item<<" ref "<<e.ref<<" at "<<t.position[0]<<","<<t.position[1]<<","<<t.position[2]<<"\n";note(o.str().c_str());
         }
@@ -380,37 +308,8 @@ namespace mod_runtime {
             if(!cargoFullAt||limit!=cargoLimit){std::ostringstream o;o<<"CARGO full scan: "<<records.size()<<" records in use, quick scans to "<<limit
                 <<", took "<<(mod::nowUs()-scanStart)/1000.<<" ms\n";note(o.str().c_str());}
             cargoFullAt=now;cargoLimit=limit;}
-        std::set<uint64_t> deliveredUnits;   // share_order_load: the units this game counts as delivered (their handles)
-        if(config.shareOrderLoad){
-            for(auto& u:mod::orders::readUnits(*sampler,sampler->base))if(u.state==mod::orders::Delivered)deliveredUnits.insert(mod::orderload::handle(u.mission,u.unit));
-            // The cargo this game made for an order it took on for the partner goes (never from the porter) ...
-            unsigned left=0;
-            for(auto index:orderLoads.strip(records,now,&left))if(cargoDelete){cargoDelete(index);++loadStripped;
-                note(("ORDERLOAD removed this game's own case of the partner's order (record "+std::to_string(index)+")\n").c_str());}
-            if(left!=loadLeftNoted){loadLeftNoted=left;if(left)note(("ORDERLOAD "+std::to_string(left)+" own case(s) of the partner's order are not in the world here: left alone\n").c_str());}
-            // ... and the cases the partner put down are made, each once no record of its unit is left here.
-            for(auto& c:orderLoads.due(records,now,deliveredUnits)){
-                needOrderCaseCreate();bool ok=false;
-                if(orderCaseCreate){cargoSync.expect({c.name,c.position,c.id},now);ok=orderCaseCreate(c);}
-                orderLoads.tried(c.id,ok,now);if(ok)++loadMade;
-                std::ostringstream o;o<<"ORDERLOAD unit "<<int(c.tag.unit)<<" of "<<std::hex<<c.tag.mission<<std::dec<<" ref "<<c.id<<(ok?" made here as order cargo":" refused by the game (tried again)")<<"\n";note(o.str().c_str());
-            }
-            for(auto& c:orderLoads.takeDelivered()){std::ostringstream o;o<<"ORDERLOAD unit "<<int(c.tag.unit)<<" of "<<std::hex<<c.tag.mission<<std::dec<<" not made: it is delivered here\n";note(o.str().c_str());}
-            for(auto& c:orderLoads.takeGivenUp()){std::ostringstream o;o<<"ORDERLOAD unit "<<int(c.tag.unit)<<" of "<<std::hex<<c.tag.mission<<std::dec<<" not made: this game still holds that unit\n";note(o.str().c_str());}
-            // This game's own cases of a mirrored order are never shared cargo.
-            records.erase(std::remove_if(records.begin(),records.end(),[&](auto& r){return orderLoads.own(r);}),records.end());
-        }
         for(auto& p:cargoSync.observe(records,anchor.pose.position,now)) {
             ds::CargoEvent e;e.type=1;e.item=p.hash;e.ref=p.id;e.position={p.position[0],p.position[2],p.position[1]};   // game -> adapter axes
-            if(config.shareOrderLoad&&mod::orderload::handedIn(p,deliveredUnits)){
-                // Handed in at a terminal, not put down: the unit's delivery is what the partner is told (orders.h).
-                std::ostringstream o;o<<"ORDERLOAD unit "<<int(p.unit)<<" of "<<std::hex<<p.mission<<std::dec<<" was handed in here: its case is not sent as cargo\n";note(o.str().c_str());continue;}
-            if(p.mission&&config.shareOrderLoad){
-                std::ostringstream o;o<<"ORDERLOAD unit "<<int(p.unit)<<" of "<<std::hex<<p.mission<<" put down here: name 0x"<<p.hash<<" item 0x"<<p.item<<" type "<<std::dec<<int(p.type)<<std::hex<<" flags 0x"<<p.flags<<" 0x"<<p.flags2<<std::dec<<" life "<<p.life[0]<<" "<<p.life[1];
-                if(auto tag=mod::orderload::tagOf(p)){auto w=mod::orderload::encode(*tag);
-                    ds::CargoEvent te;te.type=mod::orderload::WireType;te.item=w.item;te.ref=w.ref;te.position=w.position;core->queueCargo(te);++loadSent;o<<" -> partner as order cargo\n";}
-                else o<<" -> partner as plain cargo (not a standard order's case)\n";
-                note(o.str().c_str());}
             core->queueCargo(e);++cargoSent;
             std::ostringstream o;o<<"CARGO placed item "<<p.hash<<" ref "<<p.id<<" at "<<p.position[0]<<","<<p.position[1]<<","<<p.position[2]<<" -> partner\n";note(o.str().c_str());
         }

@@ -9,7 +9,7 @@ F2 writes `BUGMARK <n>` in the game's log and the last 60 seconds of presence/li
 
 - Two players: the mark goes to the connected partner as a reliable event (type 24); his game writes `BUGMARK <n>`
   and a flight file of its own. `<n>` is the slot in the top 4 bits, then a counter.
-- Group play (the relay's broadcast mode, `relay_mode` `broadcast`): the mark goes to the players' server (MARK,
+- Group play (the relay's broadcast mode): the mark goes to the players' server (MARK,
   [Bug marks](../wire-protocol.md#bug-marks)). The server writes `bugmark <n> from <relay id> (<name>) at <UTC ms>` in its own log,
   so the organiser finds every report of a session in one place, and passes the mark to the players near who are
   shown this porter (the ones his presence goes to). Each of their games writes `BUGMARK <n> from <name>` (the name

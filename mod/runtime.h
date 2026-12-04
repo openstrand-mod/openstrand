@@ -73,7 +73,6 @@ constexpr int INVALID_SOCKET=-1;
 #include "orders.h"
 #include "orderload.h"
 #include "story.h"
-#include "rewards.h"
 #include "guard_win.h"
 #include "link.h"
 #include "bugmark.h"
@@ -238,7 +237,7 @@ template<class T> struct Background {
 namespace wiretypes {
 constexpr uint8_t all[]={2,3,4,5,mod::carry::WireType,mod::gear::GearWireType,mod::outfit::WireType,mod::likes::WireType,mod::nametag::WireType,
     mod::enemies::WireType,mod::orders::WireType,mod::bts::WireType,mod::roads::WireType,15,mod::carryplace::WireType,mod::voidout::WireType,
-    mod::carryplace::CartWireType,mod::orderload::WireType,mod::signals::EventWireType,mod::signals::VitalsWireType,mod::story::WireType,mod::rewards::WireType,mod::bugmark::WireType};
+    mod::carryplace::CartWireType,mod::signals::EventWireType,mod::signals::VitalsWireType,mod::bugmark::WireType};
 constexpr bool distinct(){for(size_t i=0;i<sizeof all;++i)for(size_t j=i+1;j<sizeof all;++j)if(all[i]==all[j])return false;return true;}
 static_assert(distinct(),"two CARGO event features share a wire type");
 // ... and the core delivers it: a type above its limit is refused and the ordered stream stops at that event.
@@ -282,8 +281,7 @@ struct Runtime final:ds::Transport {
     mod::Config config;
     diag::Session diagnostic;mod::bugmark::Button bugButton;uint64_t flightAt=0;
     // Session progress and join-at-host: a decision and a log, plus one native move only with join_move native.
-    mod::join::Decision joinDecision;uint64_t nextProgressRead=0,handshakeNoted=0;bool progressRefusalNoted=false;std::string progressReason;uint64_t firstProgressRead=0;
-    std::unique_ptr<mod::join::Mover> joinMover;   // join_move native only (join.h)
+    uint64_t nextProgressRead=0,handshakeNoted=0;bool progressRefusalNoted=false;std::string progressReason;uint64_t firstProgressRead=0;
     void noteHandshake();
     // End session progress block.
     std::unique_ptr<mod::discovery::Worker> discovery;
@@ -1317,9 +1315,9 @@ struct Runtime final:ds::Transport {
     std::unique_ptr<mod::others::Bodies> crowdBodies,otherBodies;size_t crowdWanted=0;
     uint64_t crowdNotedAt=0,crowdWorstUs=0,crowdSumUs=0,crowdTicks=0,crowdTickAt=0,crowdGapWorstMs=0;
     // Other players (others.h), presence only: a body each, besides the one partner. Config `others` is the most there
-    // may be (0 = off). By the relay's pairs mode (`pairs`: a core session each) or its broadcast mode (`crowd`, crowd.h:
-    // one client for everybody); `others` is whichever of the two runs, and everything past the transport uses it.
-    std::unique_ptr<mod::others::Players> others;mod::others::Others* pairs=nullptr;mod::crowd::Crowd* crowd=nullptr;mod::others::Plan othersPlan;uint64_t othersNotedAt=0;std::array<size_t,4> othersNoted{{~size_t(0),0,0,0}};
+    // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that
+    // Crowd, and everything past the transport uses it.
+    std::unique_ptr<mod::others::Players> others;mod::crowd::Crowd* crowd=nullptr;mod::others::Plan othersPlan;uint64_t othersNotedAt=0;std::array<size_t,4> othersNoted{{~size_t(0),0,0,0}};
     mod::deathpose::Tracker deathPose;mod::photomode::Guard photoGuard;bool photoModeNow=false;
 #ifdef MOD_FAKE_NETWORK
     std::atomic<bool> fakePhotoMode{false};std::map<uint64_t,uint32_t> fakeOtherActions;
@@ -1328,44 +1326,29 @@ struct Runtime final:ds::Transport {
     std::vector<mod::others::Shown> othersShown;   // the other players as of this tick's tickOthers (their labels use it)
     mod::controls::Gather othersGather;std::atomic<bool> othersControls{false};   // this porter's controls for them (under controlsLock)
     // ---- SEAM: the transport for other players. ---------------------------------------------------------------------
-    // Pairs mode: whatever carries the datagrams between players calls these five, always under `mutex`: the relay
-    // (relayStart, relayPoll below, from the network thread's loop()), and in the fake world the test (mod_test_others_*).
-    // Broadcast mode has one client (crowdStart): relayPoll hands it the relay's datagrams, and in the fake world the test
-    // carries them (mod_test_relay_*).
-    //   othersStart(self, link)            this player's id on the link is known; link.send(to, data, size) sends one datagram
-    //   othersEntered(id, now), othersLeft(id, now)  who is near
-    //   othersReceived(from, data, size, now)        one datagram from that player, as it was sent
-    //   othersStop()                       the link is gone: everybody leaves
-    void othersStart(uint64_t self,mod::others::Link link);
-    // Broadcast mode: send(data, size) is one datagram to the relay.
+    // One client for everybody (crowdStart): relayPoll hands it the relay's datagrams, and in the fake world the test
+    // carries them (mod_test_relay_*). send(data, size) is one datagram to the relay.
     void crowdStart(uint64_t self,ds::broadcast::Client::Send send);
     void othersStop();
     // `now` is the network loop's time for this pass, the one its tick is given. A later reading here put a session's
     // last receive after the tick's time, and the core's timeout (then an unsigned difference) fired at once (live
     // 2026-11-16: sessions dropped and reconnected all the time). The core no longer does that (CORE.md, "times out
     // of order"); one clock per pass stays the rule, so that lateness and delay are measured on one reading.
-    void othersEntered(uint64_t id,uint64_t now);
-    void othersLeft(uint64_t id,uint64_t now);
-    ds::Error othersLastError=ds::Error::None;
-    void othersReceived(uint64_t from,const uint8_t* data,size_t size,uint64_t now);
-    // The relay (core/relay.h; config relay, relay_key, player_id): a second UDP socket connected to the players' own
-    // server, which says who is near and carries the datagrams of those pairs. Polled by the network thread under `mutex`.
+    // The relay (core/broadcast.h; config relay, relay_key, player_id): a second UDP socket connected to the players' own
+    // server, which says who is near and copies the updates to them. Polled by the network thread under `mutex`.
 #ifndef MOD_FAKE_NETWORK
     SOCKET relaySocket=INVALID_SOCKET;
 #endif
-    std::unique_ptr<ds::relay::Client> relayClient;bool relayOnline=false;uint64_t relayIn=0,relayOut=0,relayNotedAt=0;
+    bool relayOnline=false;uint64_t relayIn=0,relayOut=0,relayNotedAt=0;
 #ifdef MOD_FAKE_NETWORK
-    // The fake world has no relay socket. Pairs mode: the test is the relay; it reads what the sessions send from here
-    // and hands the roster and the datagrams over through the seam (mod_test_others_*). Broadcast mode: the test is the
-    // socket; it takes the client's datagrams for the relay from relayOutgoing and hands over the relay's
-    // (mod_test_relay_*).
-    struct OthersOut {uint64_t to;std::vector<uint8_t> bytes;};std::deque<OthersOut> othersOutgoing;std::deque<std::vector<uint8_t>> relayOutgoing;
+    // The fake world has no relay socket: the test is the socket; it takes the client's datagrams for the relay from
+    // relayOutgoing and hands over the relay's (mod_test_relay_*).
+    std::deque<std::vector<uint8_t>> relayOutgoing;
 #endif
-    bool broadcastMode() const;
-    // Other players need a relay: `others` alone starts no session and sends nothing.
+    // Other players need a relay: `others` alone starts no client and sends nothing.
     bool relayWanted() const;
     void relayStart();
-    // Broadcast mode: the relay's datagrams for the client (the client itself ticks in crowd->tick, after this), and the
+    // The relay's datagrams for the client (the client itself ticks in crowd->tick, after this), and the
     // notes. Where this porter is goes to the server from Crowd::local.
     void crowdPoll(uint64_t now);
     void relayPoll(uint64_t now);
@@ -1441,9 +1424,8 @@ struct Runtime final:ds::Transport {
     mod::cargo::Sync cargoSync;uint64_t cargoReadAt=0,cargoManagerSlot=0,cargoManagerVtable=0,cargoSent=0,cargoMade=0,cargoTaken=0,cargoRemoved=0;
     uint64_t cargoFullAt=0;unsigned cargoLimit=mod::cargo::FirstRecords;   // a full record scan every 4 s, quick scans up to its mark
     bool cargoIdsSet=false;
-    // One shared load per order (orderload.h): opt-in share_order_load.
-    mod::orderload::Loads orderLoads;std::optional<mod::orderload::Tag> loadTag;std::optional<mod::orderload::Case> loadSaved;
-    std::function<bool(const mod::orderload::Case&)> orderCaseCreate;bool orderCaseTried=false;uint64_t loadSent=0,loadMade=0,loadStripped=0;unsigned loadLeftNoted=0;
+    // The game's creator of an order's cargo, for the story cases (orderload.h).
+    std::function<bool(const mod::orderload::Case&)> orderCaseCreate;bool orderCaseTried=false;
     void needOrderCaseCreate();
     void tickCargo(uint64_t now);
     // --- Map markers (marker.h): the partner on the map and pings. OFF until `puppet.marker` arms it for this process.
@@ -2227,14 +2209,10 @@ struct Runtime final:ds::Transport {
     mod::orders::UnitSync unitSync;
     mod::orders::Sync orderSync;std::vector<ds::CargoEvent> orderIn;std::function<bool(uint64_t,uint8_t)> orderRequest;std::map<uint64_t,uint8_t> orderDetails;
     uint64_t orderReadAt=0,orderSent=0,orderApplied=0;bool orderTried=false,orderLinked=false;
-    // The story (opt-in experiments): share_story_orders widens the order scope one way, host to guest (orders.h);
-    // story_resync moves the host's fresh checkpoint to the guest and loads it there (story.h).
-    mod::orders::StoryWatch storyWatch;uint64_t storyWatchAt=0;
-    std::unique_ptr<mod::story::Host> storyHost;std::unique_ptr<mod::story::Guest> storyGuest;mod::story::Serve storyServe;std::unique_ptr<mod::story::Fetch> storyFetch;
-    std::vector<ds::CargoEvent> storyIn;std::function<void()> storySave;std::function<int(uint8_t,uint8_t)> storyLoad;
+    // The story's saves for the lab commands (puppet.story, tickStory) and the host's finished-order capture (story.h).
+    std::function<void()> storySave;std::function<int(uint8_t,uint8_t)> storyLoad;
     std::optional<mod::story::Account> storyAccount;std::optional<mod::story::Stamp> storyNewest;std::filesystem::path storyFolder,storyCommand;
-    bool storyTried=false,storyKeyCommand=false;uint64_t storyLookAt=0,storyPollAt=0,storyWatchUntil=0,storyWatchNext=0,storyChunks=0;int storyPercent=-1;mod::marker::KeyEdge storyEdge;
-    uint32_t storyOfferGeneration=0;uint64_t storyOfferUntil=0;   // a written checkpoint still to be read and offered
+    bool storyTried=false;uint64_t storyWatchUntil=0,storyWatchNext=0;
     unsigned guardNoted=0,cullNoted=0,walkNoted=0;
     // The partner body's queue of deferred rep calls (game_offsets.md, "Deferred rep calls"): what the mod's own
     // calls put there in a tick is run at the end of that tick with the game's own flush, so no node waits for a
@@ -2258,18 +2236,6 @@ struct Runtime final:ds::Transport {
     uint64_t kukanBody=0,kukanComponent=0,kukanCleared=0,kukanNoted=0,kukanNotedAt=0;
     void quietBodyInventory(uint64_t body,uint64_t now);
     void quietInventoryOf(uint64_t body,uint64_t now,uint64_t& kukanBody,uint64_t& kukanComponent);
-    // The game updates entities joined by update links one after another (a parent and its children are joined this
-    // way) and other entities side by side on its workers. The body is a second entity of the player's kind: code it
-    // runs in its own update reaches this porter's entities through the game's globals, and the game's queue of
-    // deferred calls on an entity takes no lock, so side by side the two corrupted this porter's queues (bad
-    // function pointers, then the game thread waiting for good; about one run in six of an order taken at a
-    // terminal; game_offsets.md, "Deferred rep calls"). Joined to this porter with the game's own link call
-    // (0x23f4040(owner+0x208, other, owner, kind 0), what SetParent uses) the body is never updated beside him.
-    // Since 2026-11-20 the writer is named and skipped for the mod's bodies (repguard.h), so by default bodies are no
-    // longer joined (body_update_link=true joins them again; it is the default only with body_rep_guard=false).
-    uint64_t linkedBody=0,linkedPlayer=0;
-    void linkBodyUpdate(uint64_t body,uint64_t player);
-    bool joinUpdateGroup(uint64_t body,uint64_t player);
     // One tick of the crowd experiment (game thread, after the partner's body was driven).
     void tickCrowd(const mod::puppet::Anchor& anchor,const mod::puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now);
     // The game thread's last tick, for the watchdog on the mod's own thread (guard_win.h, breakEndlessWalk).
@@ -2277,11 +2243,6 @@ struct Runtime final:ds::Transport {
     void watchRing(uint64_t clockUs);
     void repTickEnd(uint64_t now);
     void tickGuard();
-    void storySend(const std::string& d);
-    // On the network thread, under the mod's lock: the checkpoint's datagrams (launcher/saves.h) from the partner.
-    void storyDatagram(const std::string& d);
-    void storyPoll(uint64_t now);
-    void storyTell(const mod::story::News& n);
     std::string storyState(const mod::story::SaveState& s);
     void tickStory(uint64_t now);
     void tickHostFinish(uint64_t now);
@@ -2294,15 +2255,6 @@ struct Runtime final:ds::Transport {
     // (tickGroupOrders). Returns how many cargo records were removed.
     unsigned deliverUnitHere(const mod::orders::Unit& u,uint32_t packed,float l0,float l1,bool removeCopies=true);
     void tickOrders(uint64_t now);
-    // Shared rewards (rewards.h): opt-in share_rewards, with share_orders. A facility's connection points that rise
-    // here are told to the partner as a total; his total is topped up here with the game's own routine.
-    mod::rewards::Sync rewardSync;std::vector<ds::CargoEvent> rewardIn;mod::rewards::Api rewardApi;std::map<uint32_t,mod::rewards::News> rewardPending;
-    uint64_t rewardReadAt=0,rewardSent=0,rewardApplied=0,rewardPorter=0,rewardSettled=0;bool rewardTried=false,rewardLinked=false;
-    static std::string rewardLine(const mod::rewards::Facility& f);
-    // What holds a level below what the points have reached: the game's level cap for the facility (readHighest).
-    static std::string rewardCap(const mod::rewards::Facility& f,int32_t points);
-    std::string rewardCapNow(const mod::rewards::Facility& f,int32_t points) const;
-    void tickRewards(uint64_t now);
     // Shared roads (roads.h): opt-in share_roads. What this player delivers to a paver goes to the partner's paver
     // as delivered by others; a road built here is completed there.
     mod::roads::Sync roadSync;std::vector<ds::CargoEvent> roadIn;mod::roads::Api roadApi;uint64_t roadReadAt=0,roadSent=0,roadApplied=0,roadPorter=0,roadSettled=0;bool roadTried=false,roadLinked=false,roadTell=false;
@@ -2495,19 +2447,9 @@ struct Runtime final:ds::Transport {
     mod::groupmules::Herd fakeHerd;   // the fake world's MULEs (mod_test_mule_*)
 #endif
     void tickGroupEnemyPositions(uint64_t now);
-    // MULE positions (enemy_poses.h): opt-in share_enemy_positions, with share_enemies. The host's game says where the
-    // MULEs near either player stand (the core's unreliable ENEMIES sample, five a second); the guest moves its own
-    // MULEs there with the MULE actor's own teleport, except the ones its porter is fighting hand to hand.
-    mod::enemyposes::Sampler enemyPoseSampler;mod::enemyposes::Corrector enemyPoseCorrector;
-    std::function<bool(uint64_t,const mod::enemyposes::Place&)> enemyMove;bool enemyMoveTried=false;
-    uint64_t enemyPoseAt=0,enemyPoseSent=0,enemyPoseMoved=0,enemyPoseRefused=0,enemyPoseSeen=0;
-    // enemy_position_goal: key -> when the game's checks last let a forced destination through for that MULE.
-    std::map<uint64_t,uint64_t> enemySteered;std::map<std::string,uint64_t> enemySteerRefusals;
-    uint64_t enemySteerWrites=0,enemySteerRefused=0,enemySteerLogAt=0;
     // Lab only (mule_goal.h): the repeated forced destination of "mulegoto", and the watch of the goal after it.
     struct MuleGoto { bool active=false,first=true; uint64_t key=0,until=0,watchUntil=0,logAt=0,writes=0,refusals=0; mod::mulegoal::Chain chain; mod::mulegoal::Vec3 destination{}; std::string stopped; } muleGoto;
     void tickMuleGoto(uint64_t now);
-    void tickEnemyPositions(uint64_t now);
     std::deque<std::pair<uint64_t,ds::State>> echo;
     mod::puppet::ActionCache actionCache;uint64_t animatorVtable=0;
     std::filesystem::path padCommand;bool padRunning=false,posePublished=false,poseLogged=false;

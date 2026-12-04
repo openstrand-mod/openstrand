@@ -808,21 +808,6 @@ namespace mod_runtime {
         if(kukanCleared!=kukanNoted&&(kukanNoted<3||now-kukanNotedAt>=30000)){kukanNoted=kukanCleared;kukanNotedAt=now;
             note(("BODY the body's inventory component had been switched on by the game: switched off ("+std::to_string(kukanCleared)+" times so far)\n").c_str());}
     }
-    void Runtime::linkBodyUpdate(uint64_t body,uint64_t player){
-        if(!config.bodyUpdateLink||!sampler||!body||!player||(body==linkedBody&&player==linkedPlayer))return;
-        linkedBody=body;linkedPlayer=player;
-        if(joinUpdateGroup(body,player))note("BODY joined to this porter's update group\n");
-    }
-    bool Runtime::joinUpdateGroup(uint64_t body,uint64_t player){
-#ifdef _WIN32
-        static const uint8_t want[16]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57};uint8_t got[16]{};
-        if(!sampler->read(sampler->base+0x23f4040,got,16)||std::memcmp(got,want,16)){note("BODY update link unavailable: the link function differs\n");return false;}
-        reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint32_t)>(sampler->base+0x23f4040)(player+0x208,body,player,0);
-        return true;
-#else
-        (void)body;(void)player;return false;
-#endif
-    }
     void Runtime::tickCrowd(const mod::puppet::Anchor& anchor,const mod::puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now){
         if(!crowdBodies||(!crowdWanted&&!crowdBodies->size()))return;
         uint64_t began=mod::nowUs();
@@ -898,23 +883,6 @@ namespace mod_runtime {
             o<<"\n";note(o.str().c_str());}
 #endif
     }
-    void Runtime::storySend(const std::string& d) {
-#ifndef MOD_FAKE_NETWORK
-        if(config.group)return;   // no partner (group play): the direct socket does not exist
-        sendto(socket,d.data(),int(d.size()),0,reinterpret_cast<sockaddr*>(&peer),sizeof(peer));
-#else
-        (void)d;
-#endif
-    }
-    void Runtime::storyDatagram(const std::string& d) {
-        if(storyHost){auto a=storyServe.answer(d);if(!a.empty()){storySend(a);++storyChunks;}}
-        else if(storyFetch)storyFetch->take(d);
-    }
-    void Runtime::storyPoll(uint64_t now) {
-        if(!storyFetch||now<storyPollAt||!core||!core->connected())return;
-        storyPollAt=now+20;for(auto& d:storyFetch->poll(16))storySend(d);
-    }
-    void Runtime::storyTell(const mod::story::News& n){core->queueCargo(mod::story::encode(n));}
     std::string Runtime::storyState(const mod::story::SaveState& s){
         std::ostringstream o;o<<"readable="<<s.readable<<" in_game="<<s.inGame<<" requests="<<s.requests<<" pending_type="<<int(s.pendingType)<<" module_state="<<int(s.module);
         if(storyNewest)o<<" newest="<<storyNewest->folder<<" size="<<storyNewest->size<<" time="<<storyNewest->time;else o<<" newest=none";
@@ -1004,39 +972,25 @@ namespace mod_runtime {
     }
     void Runtime::tickStory(uint64_t now) {
         tickHostFinish(now);
-        if(!core||!sampler){storyIn.clear();return;}
-        bool on=config.storyResync!="off";
-        if((on||config.shareStoryOrders)&&cache.available&&now-storyWatchAt>=1000){
-            storyWatchAt=now;
-            for(auto& m:storyWatch.observe(mod::orders::readOrders(*sampler,sampler->base,orderDetails))){
-                std::ostringstream o;o<<"ORDER story "<<std::hex<<m.now.id<<std::dec<<" (detail "<<int(m.now.detail)<<") state "<<m.was.state<<"->"<<m.now.state<<" result "<<int(m.was.result)<<"->"<<int(m.now.result)<<"\n";note(o.str().c_str());
-            }
-        }
-        // The lab commands below also run without the resync (group play has no partner to resync with) while
-        // puppet_probe is on, as the other puppet command files do: only while a command waits or a watch runs.
-        if(!on&&!(config.puppetProbe&&(storyWatchUntil||commandWaiting(storyCommand)))){storyIn.clear();return;}
-        bool host=config.role=="host";
+        if(!core||!sampler)return;
+        // The lab commands below run while puppet_probe is on, as the other puppet command files do: only while a command
+        // waits or a watch runs.
+        if(!(config.puppetProbe&&(storyWatchUntil||commandWaiting(storyCommand))))return;
         if(!storyTried){
             storyTried=true;
             try{storyAccount=mod::story::account(storyFolder);}catch(const std::exception& e){note((std::string("STORY saves unavailable: ")+e.what()+"\n").c_str());}
             try{storySave=mod::story::nativeSave(*sampler);}catch(const std::exception& e){note((std::string("STORY save request unavailable: ")+e.what()+"\n").c_str());}
             try{storyLoad=mod::story::nativeLoad(*sampler);}catch(const std::exception& e){note((std::string("STORY load request unavailable: ")+e.what()+"\n").c_str());}
         }
-        if(on&&!storyHost&&!storyGuest){
-            bool automatic=config.storyResync=="auto";
-            if(host)storyHost=std::make_unique<mod::story::Host>(automatic);else storyGuest=std::make_unique<mod::story::Guest>(automatic);
-            note((std::string("STORY resync on: ")+(host?"host":"guest")+", "+config.storyResync+", key "+std::to_string(config.storyKey)+", save "+(storySave?"armed":"off")+", load "+(storyLoad?"armed":"off")+", account "+(storyAccount?std::to_string(storyAccount->id):std::string("unknown"))+"\n").c_str());
-        }
         auto state=mod::story::readSaveState(*sampler,sampler->base);
-        bool connected=core->connected(),inWorld=cache.available&&!cache.gated&&!inEvent&&state.readable&&state.inGame;
-        // Lab commands, each one call alone: "save 1", "load <type*100+slot>" (100: manualsave0), "state 0", "key 1",
+        bool inWorld=cache.available&&!cache.gated&&!inEvent&&state.readable&&state.inGame;
+        // Lab commands, each one call alone: "save 1", "load <type*100+slot>" (100: manualsave0), "state 0",
         // "watch <seconds>" (the save state twice a second).
         if(commandWaiting(storyCommand)){
             auto text=takeCommand(storyCommand,"story");
             auto stamp=mod::runStamp();
             if(mod::puppet::parseCargoCommand(text,stamp,"state")){if(storyAccount)storyNewest=mod::story::newest(storyAccount->folder);note(("STORY test: state "+storyState(state)+"\n").c_str());}
             else if(auto w=mod::puppet::parseCargoCommand(text,stamp,"watch");w&&*w<=600){storyWatchUntil=now+uint64_t(*w)*1000;storyWatchNext=0;}
-            else if(mod::puppet::parseCargoCommand(text,stamp,"key")){storyKeyCommand=true;note("STORY test: catch-up key\n");}
             else if(mod::puppet::parseCargoCommand(text,stamp,"save")){
                 if(!storySave||!inWorld)note((std::string("STORY test: save not asked (")+(storySave?"not in the world":"unavailable")+")\n").c_str());
                 else{note(("STORY test: asking for a checkpoint; before: "+storyState(state)+"\n").c_str());storySave();
@@ -1054,73 +1008,6 @@ namespace mod_runtime {
             storyWatchNext=now+500;if(now>=storyWatchUntil)storyWatchUntil=0;
             if(storyAccount)storyNewest=mod::story::newest(storyAccount->folder);
             note(("STORY watch: porter="+std::to_string(cache.available)+" event="+std::to_string(inEvent)+" "+storyState(state)+"\n").c_str());
-        }
-        if(!on){storyIn.clear();return;}
-        std::vector<mod::story::News> news;
-        for(auto& e:storyIn){if(auto n=mod::story::decode(e))news.push_back(*n);else note("STORY refused: malformed news\n");}
-        storyIn.clear();
-        if(storyHost){
-            mod::story::HostIn in;in.now=now;in.connected=connected;in.inWorld=inWorld;in.saveBusy=state.requests||state.pending;in.episode=cache.story.episode;in.completed=storyWatch.completed();
-            for(auto& n:news){
-                if(n.what==mod::story::Ask)in.asked=true;
-                else if(n.what==mod::story::Loaded)note(("STORY the partner loaded generation "+std::to_string(n.generation)+" ("+std::to_string(storyChunks)+" chunks served so far)\n").c_str());
-                else if(n.what==mod::story::Failed)note(("STORY the partner could not load generation "+std::to_string(n.generation)+"\n").c_str());
-            }
-            if(storyAccount&&connected&&now-storyLookAt>=(storyHost->waiting()?500u:mod::activeTimers().storyLookIdleMs)){storyLookAt=now;storyNewest=mod::story::newest(storyAccount->folder);}
-            in.newest=storyNewest;
-            auto out=storyHost->tick(in);
-            for(auto& l:out.log)note((l+"\n").c_str());
-            if(out.save){if(storySave)storySave();else note("STORY save request unavailable: nothing asked\n");}
-            if(out.offer){storyOfferGeneration=out.generation;storyOfferUntil=now+20000;}
-            if(storyOfferGeneration){
-                // The checkpoint the game just wrote, and no other: the newest readable one could be an older save.
-                // The game can still be writing the file, so the read is tried again for twenty seconds.
-                std::optional<launcher::saves::Checkpoint> c;std::string why="the save folder is not known";
-                if(storyAccount&&storyNewest)c=launcher::saves::named(storyAccount->folder,storyNewest->folder,&why);
-                if(c)storyServe.offer(config.session,storyOfferGeneration,*c);
-                if(c&&storyServe.news().what){storyOfferGeneration=0;storyTell(storyServe.news());note(("STORY offering "+c->folder+" to the partner, "+std::to_string(c->bytes.size())+" bytes\n").c_str());}
-                else if(now>=storyOfferUntil){
-                    storyOfferGeneration=0;storyHost->unreadable();
-                    // What was there, for the record: the size and the first bytes (three decimal sizes lead a checkpoint).
-                    std::string seen="unknown";
-                    if(storyAccount&&storyNewest){std::error_code ec;auto file=storyAccount->folder/storyNewest->folder/"checkpoint.dat";auto size=std::filesystem::file_size(file,ec);
-                        std::ifstream f(file,std::ios::binary);char head[24]{};f.read(head,sizeof head);std::ostringstream o;o<<(ec?0:size)<<" bytes, head";
-                        for(std::streamsize i=0;i<f.gcount();++i)o<<' '<<std::hex<<std::setw(2)<<std::setfill('0')<<unsigned(static_cast<unsigned char>(head[i]));seen=o.str();}
-                    note(("STORY the checkpoint could not be read ("+(c?std::string("too large or empty"):why)+"; file "+seen+"): nothing offered\n").c_str());}
-            }
-        }
-        if(storyGuest){
-            mod::story::GuestIn in;in.now=now;in.connected=connected;in.inWorld=inWorld;in.porter=cache.available;in.saveBusy=state.requests||state.pending;in.news=news;
-            in.key=storyEdge.pressed(connected&&config.storyKey&&modKey(config.storyKey),now)||storyKeyCommand;storyKeyCommand=false;
-            in.fetched=storyFetch&&storyFetch->done();
-            if(storyFetch&&!in.fetched){int p=storyFetch->percent()/25*25;if(p!=storyPercent){storyPercent=p;note(("STORY fetch "+std::to_string(p)+"%\n").c_str());}}
-            auto out=storyGuest->tick(in);
-            for(auto& l:out.log)note((l+"\n").c_str());
-            if(out.ask)storyTell({mod::story::Ask,1,0,0});
-            if(out.fetch){storyFetch=std::make_unique<mod::story::Fetch>(config.session,*out.fetch);storyPercent=-1;storyPollAt=0;}
-            if(out.notice&&notices)notices->event(mod::notice::Kind::StoryOffer,partnerName,now);
-            if(out.install){
-                bool ok=false;
-                try{if(!storyAccount||!storyFetch)throw std::runtime_error("no account folder");mod::story::install(*storyAccount,storyFetch->bytes());ok=true;note("STORY the partner's checkpoint is in place as manualsave0 (re-signed for this account)\n");}
-                catch(const std::exception& e){note((std::string("STORY install failed: ")+e.what()+"\n").c_str());}
-                storyGuest->installed(ok);
-                if(!ok){storyFetch.reset();if(notices)notices->event(mod::notice::Kind::StoryFailed,partnerName,now);}
-            }
-            if(out.load){
-                int r=storyLoad?storyLoad(mod::story::LoadType,mod::story::LoadSlot):-1;
-                note(("STORY load request result "+std::to_string(r)+" (2 asked, 1 the game does not list the save, 0 not asked, -1 unavailable); "+storyState(mod::story::readSaveState(*sampler,sampler->base))+"\n").c_str());
-                if(r!=2){auto refused=storyGuest->refused(now);if(refused.tell)out.tell=refused.tell;note("STORY load refused\n");}
-            }
-            if(out.tell){
-                if(connected)storyTell(*out.tell);
-                storyFetch.reset();
-                if(out.tell->what==mod::story::Loaded){
-                    // A new world: what the order sync knew is the old one's. It learns again; nothing of the load is told as news.
-                    orderSync.reset();unitSync=mod::orders::UnitSync();storyWatch.reset();
-                    if(notices)notices->event(mod::notice::Kind::StoryLoaded,partnerName,now);
-                }
-                else if(notices)notices->event(mod::notice::Kind::StoryFailed,partnerName,now);
-            }
         }
     }
     unsigned Runtime::deliverUnitHere(const mod::orders::Unit& u,uint32_t packed,float l0,float l1,bool removeCopies){
@@ -1143,9 +1030,6 @@ namespace mod_runtime {
         if(!core||!sampler||!config.shareOrders){orderIn.clear();return;}
         if(!orderTried){orderTried=true;try{orderRequest=mod::orders::nativeRequest(*sampler);}catch(const std::exception& e){note((std::string("ORDER unavailable: ")+e.what()+"\n").c_str());}}
         bool linked=core->connected()&&partnerMode();
-        // Story orders travel one way: the host tells, the guest takes (share_story_orders).
-        orderSync.scope.storyOut=config.shareStoryOrders&&config.role=="host";
-        orderSync.scope.storyIn=config.shareStoryOrders&&(config.role=="guest"||config.role=="client");
         if(!linked&&orderLinked)orderSync.reset();   // the next partner is told what is under way
         orderLinked=linked;
         if(!orderRequest||!linked){orderIn.clear();return;}
@@ -1171,15 +1055,12 @@ namespace mod_runtime {
             }
             mod::orders::Change c{e.ref,uint8_t(e.item)};if(c.what<1||c.what>3)continue;
             if(!orderSync.wanted(orders,c)){std::ostringstream o;o<<"ORDER partner's "<<names[c.what]<<" of "<<std::hex<<c.id<<std::dec<<" does not apply here";
-                for(auto& x:orders)if(x.id==c.id)o<<" (detail "<<int(x.detail)<<", state "<<x.state<<", result "<<int(x.result)<<")";   // a story order that does not fit: the two stories differ
+                for(auto& x:orders)if(x.id==c.id)o<<" (detail "<<int(x.detail)<<", state "<<x.state<<", result "<<int(x.result)<<")";
                 o<<"\n";note(o.str().c_str());continue;}
             bool ok=orderRequest(c.id,c.what);if(ok){orderSync.applied(c);++orderApplied;}
-            if(ok&&config.shareOrderLoad){if(c.what==mod::orders::Start)orderLoads.started(c.id,true,now);else orderLoads.ended(c.id);}
             std::ostringstream o;o<<"ORDER partner: "<<names[c.what]<<" of "<<std::hex<<c.id<<std::dec<<(ok?" requested":" refused by the game")<<"\n";note(o.str().c_str());
         }
         if(!orderIn.empty()){orderIn.clear();return;}   // the game runs the requests on its next update: look again then
-        std::vector<uint64_t> under;for(auto& o:orders)if(mod::orders::shareable(o)&&o.state==mod::orders::Progress)under.push_back(o.id);
-        if(config.shareOrderLoad){cargoSync.shareMissions(under);orderLoads.underWay(under,now);}   // their cases are shared cargo that stays order cargo (tickCargo)
         if(config.shareOrderUnits){
             std::vector<uint64_t> underSent;for(auto& o:orders)if(mod::orders::sends(orderSync.scope,o)&&o.state==mod::orders::Progress)underSent.push_back(o.id);
             for(auto& u:unitSync.observe(units,underSent)){
@@ -1195,65 +1076,8 @@ namespace mod_runtime {
         }
         for(auto& c:orderSync.observe(orders)){
             ds::CargoEvent e;e.type=mod::orders::WireType;e.item=c.what;e.ref=c.id;core->queueCargo(e);++orderSent;
-            if(config.shareOrderLoad&&c.what!=mod::orders::Start)orderLoads.ended(c.id);
             std::ostringstream o;o<<"ORDER "<<names[c.what]<<" of "<<std::hex<<c.id<<std::dec<<" here -> partner\n";note(o.str().c_str());
         }
-    }
-    std::string Runtime::rewardLine(const mod::rewards::Facility& f){
-        std::ostringstream o;o<<"facility "<<std::hex<<f.hash<<std::dec<<" points "<<f.points<<" level "<<f.level<<" (floor "<<f.floor<<", cap "<<f.cap<<")";return o.str();
-    }
-    std::string Runtime::rewardCap(const mod::rewards::Facility& f,int32_t points){
-        std::ostringstream o;o<<"level cap ";if(f.highest==mod::rewards::Unknown)o<<"unknown";else o<<f.highest;
-        o<<", points alone give level "<<mod::rewards::levelOf(f,points,mod::rewards::MaxLevel);return o.str();
-    }
-    std::string Runtime::rewardCapNow(const mod::rewards::Facility& f,int32_t points) const {
-        std::vector<mod::rewards::Facility> one{f};mod::rewards::readHighest(*sampler,sampler->base,one);return rewardCap(one[0],points);
-    }
-    void Runtime::tickRewards(uint64_t now) {
-        if(!core||!sampler||!config.shareRewards){rewardIn.clear();return;}
-        if(!rewardTried){
-            rewardTried=true;try{rewardApi=mod::rewards::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("REWARD add unavailable: ")+e.what()+"\n").c_str());}
-            note((std::string("REWARD sharing on: add ")+(rewardApi.add?"armed":"off (read and log only)")+"\n").c_str());
-        }
-        // Another world (a save loaded): every total jumps; learn them again once it has settled.
-        auto anchor=anchorNow();
-        if(anchor.entity!=rewardPorter){rewardPorter=anchor.entity;rewardSync.forget();rewardPending.clear();rewardSettled=now+mod::activeTimers().rewardSettleMs;}
-        bool linked=core->connected()&&partnerMode();
-        if(linked!=rewardLinked){rewardSync.unlinked();rewardPending.clear();}
-        rewardLinked=linked;
-        for(auto& e:rewardIn){
-            auto n=mod::rewards::decode(e);
-            if(!n){note("REWARD refused: malformed news\n");continue;}
-            if(!linked)continue;
-            auto& p=rewardPending[n->hash];if(n->points>p.points)p=*n;     // the highest total heard counts
-        }
-        rewardIn.clear();
-        if(!rewardPorter||now<rewardSettled||now-rewardReadAt<mod::activeTimers().rewardReadMs)return;
-        rewardReadAt=now;
-        auto facilities=mod::rewards::readFacilities(*sampler,sampler->base);if(facilities.empty())return;
-        // First what rose here (so a delivery here is never mistaken for a top-up), then the partner's totals.
-        for(auto& n:rewardSync.observe(facilities)){
-            if(!linked)continue;
-            core->queueCargo(mod::rewards::encode(n));++rewardSent;
-            std::ostringstream o;o<<"REWARD facility "<<std::hex<<n.hash<<std::dec<<" rose here to "<<n.points<<" points (level "<<n.level<<") -> partner\n";note(o.str().c_str());
-        }
-        if(rewardPending.empty()||inEvent||!cache.available)return;       // a top-up waits for the porter to be in the world
-        for(auto& [hash,n]:rewardPending){
-            rewardSync.heard(n);
-            const mod::rewards::Facility* local=nullptr;for(auto& f:facilities)if(f.hash==hash)local=&f;
-            std::ostringstream o;o<<"REWARD partner's facility "<<std::hex<<hash<<std::dec<<" is at "<<n.points<<" points (level "<<n.level<<"): ";
-            if(!local){o<<"unknown here\n";note(o.str().c_str());continue;}
-            int32_t owed=mod::rewards::Sync::owed(*local,n);
-            if(owed<=0){o<<"nothing to add (here "<<local->points<<", level "<<local->level<<")\n";note(o.str().c_str());continue;}
-            if(!rewardApi.add){o<<owed<<" short here, not added (add unavailable)\n";note(o.str().c_str());continue;}
-            bool ok=rewardApi.add(local->resource,owed);
-            int32_t after[2]{local->points,local->level};sampler->read(local->record+8,after,8);
-            if(ok)++rewardApplied;
-            o<<owed<<(ok?" added here":" refused by the game")<<", "<<local->points<<" -> "<<after[0]<<" points, level "<<local->level<<" -> "<<after[1];
-            if(after[1]<n.level)o<<" ("<<rewardCapNow(*local,after[0])<<")";     // behind the partner's level: say what the game holds it to
-            o<<"\n";note(o.str().c_str());
-        }
-        rewardPending.clear();
     }
     void Runtime::tickRoads(uint64_t now) {
         if(!core||!sampler||!config.shareRoads){roadIn.clear();return;}

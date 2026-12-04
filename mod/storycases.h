@@ -2,6 +2,7 @@
 // The story orders under way here and what the group says about them: which orders are shared (at least two cases, one goal point),
 // where this porter is in relation to their destination (the readiness announcements and the "hand in together" meeting) and
 // the server's story rules. The cargo of these orders is kept by the case ledger (caseledger.h); nothing here moves a case.
+#include "cargo.h"
 #include "groupevents.h"
 #include "orders.h"
 #include "../world/storycases.h"

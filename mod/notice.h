@@ -16,7 +16,7 @@ struct Api {
     std::function<bool(const std::u16string& text,uint8_t icon)> show;
     std::function<bool(const colours::Text&,uint8_t)> showColoured;
 };
-enum class Kind : uint8_t {Joined,Left,Alone,Away,Back,Liked,Down,Up,Caught,Free,Call,Slow,Steady,Episode,Scan,StoryOffer,StoryLoaded,StoryFailed,Strand,Route,Test,Chat,Ping};
+enum class Kind : uint8_t {Joined,Left,Alone,Away,Back,Liked,Down,Up,Caught,Free,Call,Slow,Steady,Episode,Scan,Strand,Route,Test,Chat,Ping};
 constexpr uint8_t PlainIcon=0,LikeIcon=3;   // "20 minutes have passed." / "{1} Like(s) received from {0}."
 uint8_t icon(Kind);
 // The partner's name is cleaned like the name tag's (printable, no markup characters); "Your partner" without one.
@@ -50,7 +50,7 @@ public:
     // while it stays slow; nothing when the session ends.
     static constexpr uint64_t SlowMs=300,SteadyMs=200,LinkHoldMs=5000;
     void link(uint64_t nowMs,bool connected,uint32_t delayMs);
-    // The two games are in different episodes (the handshake's story progress, `progress_mismatch`): told once per
+    // The two games are in different episodes (the handshake's story progress): told once per
     // connection, so players who meet in different parts of the story know why their worlds differ.
     void progress(uint64_t nowMs,bool connected,bool mismatch);
     // Group play (a config without a partner): nobody is expected, so "No partner yet" is never said.

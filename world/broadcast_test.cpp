@@ -3,8 +3,8 @@
 // and from addresses that are not players. Every update of a player near, one in an interval beyond the full distance,
 // animation only within its distance, a teleport always, the pulses of the samples left out carried by the next one;
 // the shown state handed out on ENTER, on a change and on FETCH, and never older; FETCH for a player who is not near;
-// a sender naming another player and a sender who never said HELLO; the order and the stamp of updates; pairs and
-// broadcast players, and two builds, kept apart; FRAMEs within the budget and the flush time; 24 players in one place.
+// a sender naming another player and a sender who never said HELLO; the order and the stamp of updates; players of
+// two builds kept apart, and version 1 datagrams (the retired pairs mode) counted and dropped; FRAMEs within the budget and the flush time; 24 players in one place.
 // How many one player sees: at most the cap, the nearest, kept while about as near (no flapping), friends first,
 // only friends or nobody by choice (the server's record before the HELLO's), state handed out to whoever starts being
 // shown, and nothing at all of the players near who are not shown; 100 players in one place with and without a cap.
@@ -36,13 +36,13 @@ struct Seen {uint64_t source=0,stamp=0,serverTime=0;uint32_t sequence=0;uint8_t 
 struct Sim {
     struct Peer {
         uint64_t id=0;RelayAddress address;int64_t skew=0;bool silent=false;
-        std::unique_ptr<bc::Client> client;std::unique_ptr<ds::relay::Client> pairs;   // a broadcast player, or one of version 1
+        std::unique_ptr<bc::Client> client;
         std::function<ds::State(double)> pose;bool jump=false;   // set: the porter moves, and his side publishes
         bool animate=false;unsigned pulses=0;std::vector<std::pair<uint64_t,unsigned>> pulsesSent;   // (time, pulse) offered and taken
         std::map<uint64_t,std::set<unsigned>> pulsesGot;   // per source: the pulses shown
         std::vector<Buffer> got;   // every datagram the relay sent this player
         uint64_t clock(uint64_t now) const {return uint64_t(int64_t(now)+skew);}
-        bool sees(uint64_t other) const {return client?client->nearby().count(other)!=0:pairs->nearby().count(other)!=0;}
+        bool sees(uint64_t other) const {return client->nearby().count(other)!=0;}
         std::vector<Seen> seen(uint64_t source=0) const {
             std::vector<Seen> out;
             for(auto& b:got){bc::Message m;if(bc::parse(b.data(),b.size(),m)!=ds::relay::Error::None||m.type!=bc::Type::Frame)continue;
@@ -68,18 +68,14 @@ struct Sim {
     Peer& add(uint64_t id,const std::string& nickname,std::array<double,3> at,bc::BuildId build=buildOf(1),uint32_t game=ds::GameBuild,bc::Show show=bc::Show::Everyone){
         auto& p=place(id);bc::ClientConfig c;c.id=id;c.token="group";c.nickname=nickname;c.build=build;c.game=game;c.show=show;
         p.client=std::make_unique<bc::Client>(c,sender(&p));p.client->setPosition(at);return p;}
-    Peer& addPairs(uint64_t id,const std::string& nickname,std::array<double,3> at){
-        auto& p=place(id);ds::relay::ClientConfig c;c.id=id;c.token="group";c.nickname=nickname;
-        p.pairs=std::make_unique<ds::relay::Client>(c,sender(&p));p.pairs->setPosition(at);return p;}
     void pump(){
         while(!up.empty()||!down.empty()){
             if(!up.empty()){auto d=std::move(up.front());up.pop_front();relay->receive(d.first,d.second.data(),d.second.size(),now);continue;}
             auto d=std::move(down.front());down.pop_front();
             auto it=byAddress.find(d.first);if(it==byAddress.end()){stray[d.first].push_back(d.second);continue;}
             auto& p=*it->second;p.got.push_back(d.second);
-            if(p.client)p.client->receive(d.second.data(),d.second.size(),p.clock(now));
-            else{uint64_t from=0;const uint8_t* payload=nullptr;size_t size=0;p.pairs->receive(d.second.data(),d.second.size(),p.clock(now),from,payload,size);}
-            if(p.client)p.client->takeEvents();else p.pairs->takeEvents();}
+            p.client->receive(d.second.data(),d.second.size(),p.clock(now));
+            p.client->takeEvents();}
     }
     void raw(const RelayAddress& from,const Buffer& b){relay->receive(from,b.data(),b.size(),now);pump();}
     void step(uint64_t ms=10){
@@ -87,7 +83,6 @@ struct Sim {
         for(auto& p:peers){
             if(p->silent)continue;
             uint64_t t=p->clock(now);
-            if(!p->client){p->pairs->tick(t);continue;}
             if(p->pose){auto s=p->pose(double(now)/1000.);p->client->setPosition(s.position);p->client->setLocal(s,true,false,t,p->jump);p->jump=false;}
             if(p->animate){
                 // A pulse of its own in every sample offered, so that each one can be traced to the players who see it.
@@ -95,7 +90,7 @@ struct Sim {
                 if(p->client->offerAnimation(a,t)){p->pulsesSent.push_back({now,k});++p->pulses;}}
             p->client->tick(t);}
         pump();relay->tick(now);pump();
-        for(auto& p:peers)if(p->client&&!p->silent)for(auto& near:p->client->nearby()){
+        for(auto& p:peers)if(!p->silent)for(auto& near:p->client->nearby()){
             auto a=p->client->takeAnimation(near.first,p->clock(now));if(!a)continue;
             for(unsigned k=0;k<256;++k)if(a->animation.rose[k/8]&(1u<<(k%8)))p->pulsesGot[near.first].insert(k);}
     }
@@ -244,25 +239,30 @@ static void orderAndStamp(){
     got.clear();for(auto& x:b.seen(1))got.push_back(x.sequence);CHECK(got==std::vector<uint32_t>({1,3,5,0x70000000u,0xe0000000u,0xffffffffu,0,1}));
 }
 
-// Pairs players and broadcast players, and broadcast players of two builds, in one place: never near each other.
+// Broadcast players of two builds, or of another game, in one place: never near each other; and the retired version 1.
 static void modesAndBuilds(){
-    Sim s;auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{5,0,0},buildOf(2));auto& p=s.addPairs(9,"Pat",{0,5,0});auto& c=s.add(3,"Cy",{0,0,5});
-    auto& g=s.add(4,"Gus",{5,5,0},buildOf(1),ds::GameBuild+1);auto& q=s.addPairs(8,"Quin",{0,0,-5});
+    Sim s;auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{5,0,0},buildOf(2));auto& c=s.add(3,"Cy",{0,0,5});
+    auto& g=s.add(4,"Gus",{5,5,0},buildOf(1),ds::GameBuild+1);
     s.run(1500);
-    CHECK(a.client->online()&&b.client->online()&&p.pairs->online()&&c.client->online()&&g.client->online());
-    CHECK(a.sees(3)&&c.sees(1)&&!a.sees(2)&&!a.sees(4)&&!a.sees(9)&&!b.sees(1)&&!b.sees(9)&&!g.sees(1)&&!p.sees(1)&&!p.sees(2)&&p.sees(8)&&q.sees(9));
-    CHECK(!s.relay->areNear(1,2)&&!s.relay->areNear(1,9)&&!s.relay->areNear(2,9)&&!s.relay->areNear(1,4)&&s.relay->areNear(1,3));
-    // WELCOME counts the players in reach whom another build or mode keeps apart.
-    CHECK(a.client->welcome().otherBuild==4&&a.client->welcome().base.nearby==1&&b.client->welcome().otherBuild==5);
-    // Nothing crosses: a broadcast player's update reaches C only; a pairs player's DATA does not reach a broadcast
-    // player; each mode's messages from the other mode's player are counted and dropped.
+    CHECK(a.client->online()&&b.client->online()&&c.client->online()&&g.client->online());
+    CHECK(a.sees(3)&&c.sees(1)&&!a.sees(2)&&!a.sees(4)&&!b.sees(1)&&!g.sees(1));
+    CHECK(!s.relay->areNear(1,2)&&!s.relay->areNear(1,4)&&s.relay->areNear(1,3));
+    // WELCOME counts the players in reach whom another build keeps apart.
+    CHECK(a.client->welcome().otherBuild==2&&a.client->welcome().base.nearby==1&&b.client->welcome().otherBuild==3);
+    // Nothing crosses: a broadcast player's update reaches C only.
     s.clear();a.pose=circle({0,0,0});s.run(500);
     CHECK(!c.seen(1).empty()&&b.seen().empty()&&g.seen().empty());
-    for(auto& d:p.got)CHECK(bc::versionOf(d.data(),d.size())==1);
-    auto wrong=s.relay->stats().wrongMode;
-    {uint8_t core[64]{};Buffer d;ds::relay::encodeData(d,ds::relay::Type::Data,1,core,sizeof core);s.raw(p.address,d);ds::relay::encodeData(d,ds::relay::Type::Data,9,core,sizeof core);s.raw(a.address,d);}
-    s.raw(p.address,publishRaw(9,1,s.now,standing({0,5,0})));s.raw(p.address,stateRaw(9,bc::StateKind::Name,1,{'P'}));
-    CHECK(s.relay->stats().wrongMode==wrong+3&&s.relay->stats().notNear>=1);
+    // A player of version 1 (the retired pairs mode) gets nothing and is counted: its HELLO and its DATA, from an
+    // address that is no player's and from a broadcast player's own address, are dropped without an answer.
+    {
+        auto wrong=s.relay->stats().wrongMode,sent=s.relaySent;const RelayAddress pairs{0xc0a80070u,6000};
+        ds::relay::Hello h;h.id=9;h.token="group";h.nickname="Pat";h.sequence=1;h.havePosition=true;h.position={0,5,0};
+        s.raw(pairs,ds::relay::encode(h));s.raw(pairs,ds::relay::encode(h));
+        Buffer d=ds::relay::encode(h);d[6]=5;   // a DATA of the old mode
+        s.raw(pairs,d);s.raw(a.address,d);
+        CHECK(s.relay->stats().wrongMode==wrong+4&&s.relaySent==sent&&s.stray.empty()&&!s.relay->known(9)&&s.relay->players()==4&&!a.sees(9));
+        s.raw(a.address,ds::relay::encode(h));CHECK(s.relay->known(1)&&s.relay->stats().wrongMode==wrong+5);
+    }
     // A server that pins the build refuses the others with their own reason.
     RelayConfig pinned;pinned.pinBuild=true;pinned.game=ds::GameBuild;pinned.build=buildOf(1);Sim t(pinned);
     auto& x=t.add(1,"Ann",{0,0,0});auto& y=t.add(2,"Bob",{5,0,0},buildOf(2));auto& z=t.add(3,"Cy",{0,5,0},buildOf(1),ds::GameBuild+1);t.run(1500);
@@ -457,7 +457,7 @@ static void spots(){
     size_t travelSamples=0;config.travelled=[&](uint64_t id,uint32_t,const std::array<double,3>& at,uint16_t flags,uint64_t){if(id==1){++travelSamples;CHECK(flags==ds::Sprint&&distance(at,{50,3,-20})<0.02);}};
     config.spotted=[&](uint64_t id,uint32_t,const std::array<double,3>& at,bool haveYaw,double yaw,const std::string&){got[id].emplace_back(at,haveYaw,yaw,sim->now);};
     Sim s(config);sim=&s;auto& a=s.add(1,"Ann",{50,0,-20});a.pose=[](double){ds::State x;x.position={50,3,-20};x.yaw=-2.25;x.action=3;x.flags=ds::Sprint;return x;};
-    s.addPairs(2,"Bob",{60,0,-20});
+    s.add(2,"Bob",{1060,0,-20});   // far from the others, publishes nothing: reported without a facing
     // A broadcast player publishes only while another is near him: alone, his place is known and his facing is not.
     s.run(2000);
     if(!got[1].empty())CHECK(!std::get<1>(got[1].back()));
@@ -465,7 +465,7 @@ static void spots(){
     CHECK(travelSamples>0);
     CHECK(got[1].size()>=4&&got[1].size()<=6&&got[2].size()>=4&&got[2].size()<=6);
     if(!got[1].empty()){auto& [at,haveYaw,yaw,when]=got[1].back();(void)when;CHECK(haveYaw&&std::abs(yaw+2.25)<0.001&&distance(at,{50,3,-20})<0.02);}
-    if(!got[2].empty()){auto& [at,haveYaw,yaw,when]=got[2].back();(void)yaw;(void)when;CHECK(!haveYaw&&distance(at,{60,0,-20})<0.02);}
+    if(!got[2].empty()){auto& [at,haveYaw,yaw,when]=got[2].back();(void)yaw;(void)when;CHECK(!haveYaw&&distance(at,{1060,0,-20})<0.02);}
     for(auto& [id,list]:got)for(size_t i=1;i<list.size();++i)CHECK(std::get<3>(list[i])>=std::get<3>(list[i-1])+1000);
 }
 static Buffer signalRaw(uint64_t player,bc::SignalKind kind,uint32_t serial,uint64_t target,std::array<double,3> place){
@@ -497,7 +497,7 @@ static void signalsRelay(){
     s.step(600);s.raw(a.address,signalRaw(1,bc::SignalKind::Like,3,2,{9,9,9}));
     CHECK(got(b)==2&&got(e)==1&&got(c)==0);
     {auto n=b.client->takeSignals();CHECK(n.size()==1&&n[0].kind==bc::SignalKind::Like&&n[0].serial==3&&n[0].place[0]==0&&n[0].place[2]==0);}
-    // Not for Ed (80 m away), Cy (not shown her), Di (far), an unknown player, or a pairs player.
+    // Not for Ed (80 m away), Cy (not shown her), Di (far) or an unknown player.
     auto refused=s.relay->stats().signalsRefused;
     for(uint64_t target:{5ull,3ull,4ull,77ull}){s.step(600);s.raw(a.address,signalRaw(1,bc::SignalKind::Like,uint32_t(10+target),target,{0,0,0}));}
     CHECK(s.relay->stats().signalsRefused==refused+4&&got(e)==1&&got(c)==0&&got(d)==0&&got(b)==2);

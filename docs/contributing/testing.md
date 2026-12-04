@@ -252,11 +252,9 @@ roots. Review its output before continuing.
 ## Many stand-in players for a relay (`coop-swarm`)
 
 `swarm.cpp` (`build/coop-swarm`, `build/coop-swarm.exe`) is K stand-in players in one process for the server's relay:
-each says HELLO, walks a circle around a given point and runs the real protocol core, with this mod's wire identity,
-with every player the relay says is near (`--mode pairs`, the default), or runs the real broadcast client and posts
-its name as the mod does (`--mode broadcast`, the mod's `relay_mode`). Each second it prints, in both modes alike, the
-datagrams and bytes each stand-in received and sent on average and how many stand-in and player pairs it heard from,
-so the two modes can be compared under the same crowd. With `--replay FILE [--with-animation]` the stand-ins walk their circle
+each says HELLO, walks a circle around a given point and runs the real broadcast client with this mod's wire identity
+and posts its name as the mod does (`--mode broadcast`, the only mode; `--mode pairs` was removed in 0.3.5). Each second
+it prints the datagrams and bytes each stand-in received and sent on average and how many players it heard from. With `--replay FILE [--with-animation]` the stand-ins walk their circle
 at the speed of a recorded player and send his recorded animation samples (a presence log made with the lab option
 `record_animation`, the file `coop-partner --replay` reads), each stand-in a share of the recording further on, so a
 game shows many differently animated Sams instead of gliding ones; that has not been run against a game. The
@@ -446,10 +444,9 @@ PONG replay, local finite clamps and NaN/infinity rejection, and times out of
 **Relay envelope.**
 `make -C core relay-test` (part of `make test`): `tests/relay.cpp` pins the layout byte for byte, sends every message
 through the wire and back, refuses every sample cut short at each length or one byte longer, each bad field, and
-40,000 damaged datagrams; then it drives a `Client` with hand-made server messages (order, repeats, gaps, another
-stream, a late WELCOME, a new stream, a refusal, five seconds of silence, a tick out of order, BYE). Ten mutants
-must fail it: `RELAY_WIRE_VERSION`, `RELAY_WIRE_LENGTH`, `RELAY_WIRE_RANGE`, `RELAY_WIRE_TEXT`, `RELAY_WIRE_PAYLOAD`,
-`RELAY_CLIENT_SILENT`, `RELAY_CLIENT_STREAM`, `RELAY_CLIENT_ORDER`, `RELAY_CLIENT_STRANGER`, `RELAY_CLIENT_CLOCK`. The server's side and
+40,000 damaged datagrams and the retired types 5 and 6 (the player's side is `core/broadcast_client.*`, tested by
+`make -C core broadcast-test`). Four mutants must fail it: `RELAY_WIRE_VERSION`, `RELAY_WIRE_LENGTH`,
+`RELAY_WIRE_RANGE`, `RELAY_WIRE_TEXT`. The server's side and
 both sides together are tested in `world/` ([Server](#server-world)).
 
 **Broadcast envelope.**
@@ -794,18 +791,19 @@ never come back to their builder's server, and are caught up after either server
 key that gets nothing.
 
 The relay: `relay_test.cpp` runs it with a clock of its own and a network in memory, against real player sides
-(`ds::relay::Client`) and raw datagrams from addresses that are not players: enter at 150 m and leave past 200 m,
-height counted, areas, no position; nothing passed on to a far player; a source that never said HELLO, the wrong key,
-a second address for a known id; ten seconds of silence, BYE; the rate cap and the player cap; a HELLO that arrives
+(`ds::broadcast::Client`) and raw datagrams from addresses that are not players: enter at 150 m and leave past 200 m,
+height counted, areas, no position; no update passed on to a far player; a source that never said HELLO or names
+another player, the wrong key, a second address for a known id, a version 1 datagram (the retired pairs mode, counted
+and dropped without an answer); ten seconds of silence, BYE; the rate cap and the player cap; a HELLO that arrives
 late; a restarted server and a restarted game; and 100 players on a link that loses three datagrams in ten, in a
-line, all in one place and all apart, with every roster and every delivery checked. Fourteen mutants must fail it
-(`RELAY_NO_TOKEN`, `RELAY_REBIND`, `RELAY_ANY_SOURCE`, `RELAY_FORWARD_FAR`, `RELAY_SOURCE_ID`, `RELAY_NO_HYSTERESIS`,
+line, all in one place and all apart, with every roster and every delivery checked. Eleven mutants must fail it
+(`RELAY_NO_TOKEN`, `RELAY_REBIND`, `RELAY_NO_HYSTERESIS`,
 `RELAY_AREA`, `RELAY_NO_POSITION`, `RELAY_NO_TIMEOUT`, `RELAY_NO_LEAVE`, `RELAY_NO_RATE`, `RELAY_PLAYER_CAP`,
 `RELAY_HELLO_STALE`, `RELAY_ROSTER_ONCE`). `test_relay.py` runs the built server on loopback UDP: a HELLO written
-byte by byte in Python is answered and anything without the key is not, then swarms of stand-in players find each
-other through it (8 players, 56 core sessions, all connected; two groups apart; `--only`; the wrong key), and
-stand-ins replaying a small recording written by the test: three of them and two plain ones connect all 20 sessions,
-the plain ones take over 60 animation frames of 140 bytes and send none, the first replaying one walks the 8 m the
+byte by byte in Python (envelope version 2) is answered and anything without the key, or of version 1, is not, then
+swarms of stand-in players find each other through it (8 players, each seeing the other 7; two groups apart; the
+wrong key), and stand-ins replaying a small recording written by the test: three of them and two plain ones see
+each other, the plain ones take over 60 animation samples of 12 bytes and send none, the first replaying one walks the 8 m the
 recording's speed gives in six seconds, and `--with-animation` is refused without a recording that has samples.
 
 Broadcast mode: `broadcast_test.cpp` runs the relay with real broadcast players (`ds::broadcast::Client`, each on a
@@ -832,9 +830,9 @@ from an address that never said HELLO and two naming another player (nothing log
 mark logged and sent to nobody, and a player the keys refuse whose marks go nowhere; pings and likes: a ping to the
 players near who are shown the sender only, one 400 m from him refused, a like to its player only (with the server's
 place of the sender), none to a player 80 m away, one not shown the sender, one far away or unknown, the rate, and
-nothing from an address that never said HELLO or naming another player. Twenty-nine mutants (with `RELAY_SPOT_YAW` and
+nothing from an address that never said HELLO or naming another player. Twenty-eight mutants (with `RELAY_SPOT_YAW` and
 the four `RELAY_SIGNAL_*`) must fail
-it (`RELAY_BCAST_MODE`, `RELAY_BCAST_BUILD`, `RELAY_BCAST_SPOOF`, `RELAY_BCAST_ORDER`,
+it (`RELAY_BCAST_BUILD`, `RELAY_BCAST_SPOOF`, `RELAY_BCAST_ORDER`,
 `RELAY_BCAST_STAMP`, `RELAY_BCAST_ANIMATION_FAR`, `RELAY_BCAST_TELEPORT`, `RELAY_BCAST_INTEREST`, `RELAY_BCAST_ROSE`,
 `RELAY_BCAST_BUDGET`, `RELAY_BCAST_ENTER_STATE`, `RELAY_BCAST_STATE_OLD`, `RELAY_BCAST_FETCH_FAR`, `RELAY_NEAR_CAP`,
 `RELAY_NEAR_NEAREST`, `RELAY_NEAR_HYSTERESIS`, `RELAY_NEAR_HIDDEN`, `RELAY_NEAR_FRIENDS_FIRST`, `RELAY_SHOW_FRIENDS`,
@@ -969,12 +967,12 @@ the game. Test files are in `world/` unless a folder is named.
   `LINK_DUPLICATE`, `LINK_PASS_IMPORTED`, `LINK_ECHO`, `LINK_IMPORT_OWN`, `LINK_IMPORT_OWNER`, `LINK_FILTER_TYPE`,
   `LINK_FILTER_OWNER`, `LINK_FILTER_AREA`, `LINK_FILTER_AGE`, `LINK_NO_PRUNE`, `LINK_FORGET_ANY`, `LINK_CAP`,
   `LINK_SIZE`, `LINK_STRICT`, `LINK_LIKES`, `LINK_VERSION`, `FRONT_LINK_KEY`.
-- **Relay (pairs)** (`relay_test.cpp` (100 players, 30 % loss), `test_relay.py`): 14 mutants: `RELAY_NO_TOKEN`,
-  `RELAY_REBIND`, `RELAY_ANY_SOURCE`, `RELAY_FORWARD_FAR`, `RELAY_SOURCE_ID`, `RELAY_NO_HYSTERESIS`, `RELAY_AREA`,
+- **Relay (rosters, rates, caps)** (`relay_test.cpp` (100 players, 30 % loss), `test_relay.py`): 11 mutants: `RELAY_NO_TOKEN`,
+  `RELAY_REBIND`, `RELAY_NO_HYSTERESIS`, `RELAY_AREA`,
   `RELAY_NO_POSITION`, `RELAY_NO_TIMEOUT`, `RELAY_NO_LEAVE`, `RELAY_NO_RATE`, `RELAY_PLAYER_CAP`, `RELAY_HELLO_STALE`,
   `RELAY_ROSTER_ONCE`.
 - **Relay (broadcast, near cap, marks, signals, scans, steer, race)** (`broadcast_test.cpp`, `test_broadcast.py`):
-  Broadcast/cap/marks/signals: `RELAY_BCAST_MODE`, `RELAY_BCAST_BUILD`, `RELAY_BCAST_SPOOF`, `RELAY_BCAST_ORDER`,
+  Broadcast/cap/marks/signals: `RELAY_BCAST_BUILD`, `RELAY_BCAST_SPOOF`, `RELAY_BCAST_ORDER`,
   `RELAY_BCAST_STAMP`, `RELAY_BCAST_ANIMATION_FAR`, `RELAY_BCAST_TELEPORT`, `RELAY_BCAST_INTEREST`, `RELAY_BCAST_ROSE`,
   `RELAY_BCAST_BUDGET`, `RELAY_BCAST_ENTER_STATE`, `RELAY_BCAST_STATE_OLD`, `RELAY_BCAST_FETCH_FAR`, `RELAY_NEAR_CAP`,
   `RELAY_NEAR_NEAREST`, `RELAY_NEAR_HYSTERESIS`, `RELAY_NEAR_HIDDEN`, `RELAY_NEAR_FRIENDS_FIRST`, `RELAY_SHOW_FRIENDS`,

@@ -103,7 +103,7 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
   - Verbs: `create ID`, `give ID`, `delete`, `list M`, `hand 6/7`, `part N`, `stream 1/2/3`, `gear 1/2`, `upgrade 0/ID`,
     `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID/2000000+ID*10+K`, `gazer 1/2`, `catcher
     0/1/4/100+N`, `storybosshit 100+N`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain
-    S`, `unitlose`, `unit`, `loadinfo`, `loadsave`, `loadmake`, `rewards 0/1`, `reward_add`, `order N/+1e9/+2e9`, `mule
+    S`, `unitlose`, `unit`, `order N/+1e9/+2e9`, `mule
     0..3`, `muleat N`, `mulemove CM`, `mulegoal N`, `mulegoto CM`, `unbuild MASK`, `request CODE`, `construct TYPE`,
     `replay N`, `replaylog 0/1`, `privateroom 1/2` (0, the direct exit, is refused: it crashed the game twice),
     `replaycode CODE(+256)`, `bosslife 0/1`, `reptrace 0/1`, `perfrate`, `perfshadow`, `perfhide`, `perffar`,
@@ -123,7 +123,7 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `btinv`, `btarea`, `btarea_state`, `btarea_drop`, `btat`, `btrelease` ([below](#ordinary-bts-btareas)),
     `muleat mule|demens N X Y Z [weapon=0xNN]`, `mulecensus`, `muleat_release`, `muleat_drop`, `catcherloc [KIND|kinds]`
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
-    `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
+    `storybosshit`, `stream`, `gear`, `cartdel`, `tocart`, `perfshadow`, `perfminlod`,
     `perfpbd`, `voidout 1000+N` (research or two-step tests).
 
   - `paver`: `paver 0` lists the 52 pavers (level, place, own, net, the next level's requirement, the online materials
@@ -135,7 +135,7 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     delivery for `devoteHighwayResources` as the terminal does. Research:
     [game_offsets.md](../../mod/game_offsets.md#why-an-answer-of-the-server-changed-nothing-2026-11-17-static-follow-up).
 - `puppet.story`
-  - Verbs: `save 1`, `state 0`, `key 1`, `watch S`, `load TYPE*100+SLOT`
+  - Verbs: `save 1`, `state 0`, `watch S`, `load TYPE*100+SLOT`
   - In menu: World.
 - `puppet.gear`
   - Verbs: `on`, `off`
@@ -197,7 +197,7 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
 **B** ping, **L** like, **H** hand over / carry / load (`handover_key`), **N** blood and pull free, hold **X** quick
 chat, **Y** chat, hold **O** player list, **K** route record, **J** ride along (`passenger_key`), **NumPad 1–5**
 gestures, **P** server page, **F1** co-op keys, **F2** bug mark, **F3** test-mode switches, **U** test-mode material
-crates, **F9** story catch-up (`story_key`). **F7** opens/closes the debug menu.
+crates. **F7** opens/closes the debug menu.
 
 ### Config feature keys (startup-only)
 
@@ -215,7 +215,7 @@ Features constructed at mod startup cannot be toggled live (listed in the menu a
 - **Jobs:** `jobs`, `strandbox`.
 - **Two-player link (legacy):** `partner`, `partner_gear`, `partner_marker`, `partner_vehicle`, `partner_likes`,
   `partner_tag`, `partner_shout`, `partner_scan`, `partner_vitals`, `partner_cart`, `partner_poses`, `carry_visual`,
-  `share_*`, `story_resync`, `share_environment`, `enemy_position_*`.
+  `share_*`, `share_environment`.
 
 ### Mapping from smoke actions to menu categories
 
@@ -230,8 +230,8 @@ Features constructed at mod startup cannot be toggled live (listed in the menu a
 | Gazer kills, voidouts (`gazer`, `voidout`) | Enemies |
 | Open-world spawners (`catcherat`, `catcherat_move`, `catcherat_end`, `mulereinforce`, `mulerelease`) | Bosses, Enemies |
 | Timed rain (`rain S`) | World, time and weather |
-| Checkpoints (`story save 1`, `story key 1`) | World (**F9** in Diagnostics when `story_resync` is on) |
-| Orders, units, loads, rewards (`order`, `unit`, `loadinfo`, `rewards`, `reward_add`) | Cargo |
+| Checkpoints (`story save 1`) | World |
+| Orders and units (`order`, `unit`) | Cargo |
 | Structures (`construct`, `request`, `upgrade`, `supply`, `paver`) | Structures |
 | Floating carriers (`cart`, `cartlink`) | Vehicles |
 | Hand-over/carry/load (**H**), pings (**B**), likes (**L**), rescue/pull-free (**N**), quick chat (**X**), roster (**O**), gestures | Group features (key presses) |

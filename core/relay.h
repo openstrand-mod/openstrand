@@ -1,9 +1,11 @@
 #pragma once
-// The relay envelope: how a player's game reaches the other players through the players' own server (world/relay.h)
-// instead of one direct link. Game-free and header-only, used by the server, the mod and the test tools.
+// The relay envelope (version 1), now the shared base of the broadcast envelope (broadcast.h, version 2): HELLO,
+// WELCOME, REFUSED, ROSTER and BYE are written and read here and by broadcast.h with the version changed. The pairs
+// mode of version 1 (DATA, RELAYED, the player's client) is gone; its type numbers 5 and 6 stay unused. Game-free and
+// header-only, used by the server, the mod and the test tools.
 //
 // Every datagram starts with the same 8 bytes; integers are little endian; reserved bytes are zero; every type but
-// ROSTER, DATA and RELAYED has one exact size; a datagram that is cut short, has bytes left over, names another
+// ROSTER has one exact size; a datagram that is cut short, has bytes left over, names another
 // version or type, or carries a value outside its range is refused whole (CORE.md, "Relay envelope").
 //
 //   0  4  magic "DSR1"      4  2  version (1)      6  1  type      7  1  reserved
@@ -20,8 +22,7 @@
 //   ROSTER   4  server -> player; who came near and who is no longer near, in order
 //            8 u32 roster stream | 12 u32 sequence of the first event | 16 u8 count (1..24) | 17 reserved[3]
 //            20 count x ( u8 event (1 enter, 2 leave) | u64 player id | u8 n (0..32) | nickname[n] )
-//   DATA     5  player -> server:  8 u64 destination player id | 16 payload (1..1252 bytes, one core datagram)
-//   RELAYED  6  server -> player:  8 u64 source player id      | 16 payload
+//   5, 6     retired (DATA and RELAYED of the pairs mode)
 //   BYE      7  player -> server, 48 bytes:  8 u64 player id | 16 token[32]
 //
 // token: the group's secret (letters, digits, - and _; zero padded). nickname: at most 32 bytes, no control bytes, zero
@@ -51,7 +52,7 @@ constexpr size_t MaxPayload=1252;                       // the core's longest da
 constexpr size_t DataHeader=HeaderSize+8,MaxDatagram=DataHeader+MaxPayload;
 constexpr size_t HelloSize=112,WelcomeSize=32,RefusedSize=24,ByeSize=48,RosterHeader=20;
 constexpr double PositionMax=100000;                    // metres on each axis, like the core
-enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Data, Relayed, Bye };
+enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Retired5, Retired6, Bye };
 enum class Refusal : uint8_t { None=0, Full=1, IdInUse=2 };
 enum class Error { None, Length, Magic, Version, Type, Reserved, Range, Text };
 struct Hello {
@@ -63,18 +64,10 @@ struct Welcome { uint64_t id=0; uint32_t sequence=0,stream=0; uint16_t enterMetr
 struct Refused { uint64_t id=0; uint32_t sequence=0; Refusal reason=Refusal::None; };
 struct RosterEvent { bool enter=true; uint64_t id=0; std::string nickname; };
 struct Roster { uint32_t stream=0,first=0; std::vector<RosterEvent> events; };
-struct Data { uint64_t peer=0; const uint8_t* payload=nullptr; size_t size=0; };   // payload points into the parsed datagram
 struct Bye { uint64_t id=0; std::string token; };
-struct Message { Type type=Type::Hello; Hello hello; Welcome welcome; Refused refused; Roster roster; Data data; Bye bye; };
+struct Message { Type type=Type::Hello; Hello hello; Welcome welcome; Refused refused; Roster roster; Bye bye; };
 using Buffer=std::vector<uint8_t>;
 
-// The core session number of one pair of players: both ends get the same number from the group's session number and
-// the two ids, never zero, and no two pairs share one (so a datagram of one pair is refused by another pair's core).
-// The lower id of a pair takes the core's host role.
-inline uint64_t pairSession(uint64_t session,uint64_t a,uint64_t b){
-    auto mix=[](uint64_t x){x+=0x9e3779b97f4a7c15ull;x=(x^(x>>30))*0xbf58476d1ce4e5b9ull;x=(x^(x>>27))*0x94d049bb133111ebull;return x^(x>>31);};
-    uint64_t lo=a<b?a:b,hi=a<b?b:a,v=mix(mix(mix(session)^lo)^hi);
-    return v?v:1;}
 inline bool tokenText(const std::string& s){
     if(s.size()>TokenBytes)return false;
     for(char c:s)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-'||c=='_'))return false;
@@ -121,11 +114,6 @@ inline Buffer encode(const Roster& r){
         need(e.id!=0,"relay: player id 0");need(nicknameText(e.nickname),"relay: nickname");
         b.push_back(e.enter?1:2);put(b,e.id,8);b.push_back(uint8_t(e.nickname.size()));b.insert(b.end(),e.nickname.begin(),e.nickname.end());}
     return b;}
-// DATA (to the server) or RELAYED (from it): `peer` is the destination or the source.
-inline void encodeData(Buffer& out,Type type,uint64_t peer,const uint8_t* payload,size_t size){
-    using namespace detail;need(type==Type::Data||type==Type::Relayed,"relay: type");need(peer!=0,"relay: player id 0");
-    need(payload&&size>=1&&size<=MaxPayload,"relay: payload size");
-    out.clear();put(out,Magic,4);put(out,Version,2);out.push_back(uint8_t(type));out.push_back(0);put(out,peer,8);out.insert(out.end(),payload,payload+size);}
 inline Buffer encode(const Bye& y){
     using namespace detail;need(y.id!=0,"relay: player id 0");need(tokenText(y.token),"relay: token");
     auto b=start(Type::Bye,ByeSize);put(b,y.id,8);putPadded(b,y.token,TokenBytes);return b;}
@@ -198,118 +186,13 @@ inline Error parse(const uint8_t* b,size_t n,Message& m){
             o+=10+length;r.events.push_back(std::move(e));}
         if(o!=n)return Error::Length;
         m.roster=std::move(r);return Error::None;}
-    case Type::Data:case Type::Relayed:{
-#ifndef MUTANT_RELAY_WIRE_PAYLOAD
-        if(n<=DataHeader)return Error::Length;
-#else
-        if(n<DataHeader)return Error::Length;
-#endif
-        m.data.peer=get(b+8,8);if(!m.data.peer)return Error::Range;
-        m.data.payload=b+DataHeader;m.data.size=n-DataHeader;return Error::None;}
     case Type::Bye:{
         if(!exact(ByeSize))return Error::Length;
         Bye y;y.id=get(b+8,8);if(!y.id)return Error::Range;
         if(!getPadded(b+16,TokenBytes,y.token)||!tokenText(y.token))return Error::Text;
         m.bye=std::move(y);return Error::None;}
+    case Type::Retired5:case Type::Retired6:break;
     }
     return Error::Type;
 }
-
-// The player's side of the relay, without sockets: it says HELLO, keeps the roster and wraps the core's datagrams.
-// One thread owns it. The adapter hands it only datagrams that came from the relay's address, and gives every player
-// in the roster a core session of their own: ENTER starts one, LEAVE ends it.
-struct ClientConfig {
-    uint64_t id=0; std::string token,nickname;
-    uint32_t helloMs=500;      // how often HELLO is sent
-    uint32_t silentMs=5000;    // no WELCOME for this long: the relay is gone and so is everyone near
-};
-class Client {
-public:
-    using Send=std::function<void(const uint8_t*,size_t)>;   // one datagram to the relay
-    Client(ClientConfig c,Send send):config_(std::move(c)),send_(std::move(send)){
-        detail::need(config_.id!=0,"relay: player id 0");detail::need(tokenText(config_.token),"relay: token");
-        detail::need(nicknameText(config_.nickname),"relay: nickname");detail::need(config_.helloMs>0,"relay: hello interval");}
-    // Where the player is. false (and no position is reported) for a place the wire cannot carry.
-    bool setPosition(const std::array<double,3>& p,uint32_t area=0){
-        area_=area;if(!positionValid(p)){have_=false;return false;}
-        position_=p;have_=true;return true;}
-    // No place to report (loading, a cutscene): the player stays known to the server and is near nobody.
-    void clearPosition(){have_=false;}
-    void tick(uint64_t now){
-#ifndef MUTANT_RELAY_CLIENT_SILENT
-        // A tick time earlier than the last WELCOME's is no silence (never an unsigned difference: offline at once).
-#ifndef MUTANT_RELAY_CLIENT_CLOCK
-        if(online_&&now>lastWelcome_&&now-lastWelcome_>config_.silentMs)offline();
-#else
-        if(online_&&now-lastWelcome_>config_.silentMs)offline();
-#endif
-#endif
-        if(!sentHello_||now>=nextHello_){
-            Hello h;h.id=config_.id;h.token=config_.token;h.nickname=config_.nickname;h.sequence=++helloSequence_;
-            h.stream=stream_;h.ack=applied_;h.area=area_;h.havePosition=have_;if(have_)h.position=position_;
-            auto b=encode(h);send_(b.data(),b.size());sentHello_=true;nextHello_=now+config_.helloMs;}
-    }
-    // One datagram from the relay. true when it carried a core datagram from a player in the roster: `from` is that
-    // player and payload/size point into `data`.
-    bool receive(const uint8_t* data,size_t size,uint64_t now,uint64_t& from,const uint8_t*& payload,size_t& payloadSize){
-        Message m;if(parse(data,size,m)!=Error::None)return false;
-        switch(m.type){
-        case Type::Welcome:{
-            auto& w=m.welcome;if(w.id!=config_.id||!answer(w.sequence))return false;
-            online_=true;lastWelcome_=now;refusal_=Refusal::None;welcome_=w;
-#ifndef MUTANT_RELAY_CLIENT_STREAM
-            if(w.stream!=stream_){leaveAll();stream_=w.stream;applied_=0;}
-#else
-            stream_=w.stream;
-#endif
-            return false;}
-        case Type::Refused:
-            if(m.refused.id==config_.id&&answer(m.refused.sequence))refusal_=m.refused.reason;
-            return false;
-        case Type::Roster:{
-            auto& r=m.roster;if(!online_||r.stream!=stream_)return false;
-            for(size_t i=0;i<r.events.size();++i){
-#ifndef MUTANT_RELAY_CLIENT_ORDER
-                if(r.first+uint32_t(i)!=applied_+1)continue;
-#endif
-                ++applied_;auto& e=r.events[i];
-                if(e.id==config_.id)continue;
-                if(e.enter){if(near_.emplace(e.id,e.nickname).second)events_.push_back(e);}
-                else if(near_.erase(e.id))events_.push_back(e);}
-            nextHello_=now;   // acknowledge now, so the server stops repeating
-            return false;}
-        case Type::Relayed:
-#ifndef MUTANT_RELAY_CLIENT_STRANGER
-            if(!near_.count(m.data.peer))return false;
-#endif
-            from=m.data.peer;payload=m.data.payload;payloadSize=m.data.size;return true;
-        default:return false;}
-    }
-    // One core datagram for a player in the roster. false (nothing sent) for anyone else or a size the wire refuses.
-    bool sendTo(uint64_t peer,const uint8_t* payload,size_t size){
-        if(!online_||!near_.count(peer)||!payload||size<1||size>MaxPayload)return false;
-        encodeData(out_,Type::Data,peer,payload,size);send_(out_.data(),out_.size());return true;}
-    // Leaving: tells the server once (not repeated) and forgets everyone.
-    void bye(){Bye y;y.id=config_.id;y.token=config_.token;auto b=encode(y);send_(b.data(),b.size());offline();sentHello_=false;}
-    // ENTER and LEAVE since the last call, in order; each player enters before he leaves.
-    std::vector<RosterEvent> takeEvents(){auto e=std::move(events_);events_.clear();return e;}
-    const std::map<uint64_t,std::string>& nearby() const {return near_;}   // id -> nickname
-    bool online() const {return online_;}             // the relay answered within silentMs
-    Refusal refusal() const {return refusal_;}        // why the last HELLO was refused, until one is accepted
-    const Welcome& welcome() const {return welcome_;} // the server's distances and timeout, once online
-    uint64_t id() const {return config_.id;}
-private:
-    // A WELCOME or REFUSED is taken once, in the order of the HELLOs they answer; one that answers no HELLO is not.
-    bool answer(uint32_t sequence){
-        if(int32_t(sequence-lastAnswer_)<=0||int32_t(helloSequence_-sequence)<0)return false;
-        lastAnswer_=sequence;return true;}
-    void leaveAll(){for(auto& p:near_)events_.push_back({false,p.first,p.second});near_.clear();}
-    void offline(){leaveAll();online_=false;stream_=0;applied_=0;}
-    ClientConfig config_;Send send_;Buffer out_;
-    std::array<double,3> position_{};uint32_t area_=0;bool have_=false;
-    bool online_=false,sentHello_=false;uint64_t nextHello_=0,lastWelcome_=0;
-    uint32_t helloSequence_=0,lastAnswer_=0,stream_=0,applied_=0;
-    Refusal refusal_=Refusal::None;Welcome welcome_{};
-    std::map<uint64_t,std::string> near_;std::vector<RosterEvent> events_;
-};
 }

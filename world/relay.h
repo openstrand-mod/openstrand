@@ -1,30 +1,31 @@
 #pragma once
 // The relay for the real-time layer, without sockets: one datagram in, datagrams out through `send`, time passed in.
-// Players say HELLO with the group's token and where they are (core/relay.h has the envelope); the relay works out who
-// is near whom, tells both sides (ENTER, LEAVE) and passes core datagrams on between players who are near each other
-// and nobody else. It never looks inside a core datagram.
+// Broadcast is its only mode (envelope version 2, core/broadcast.h). The old version 1 (pairs) is gone: a version 1
+// datagram from anyone is counted (`wrongMode`) and dropped, never answered. Players say HELLO with the group's token
+// and where they are; the relay works out who is near whom and passes each player's updates on to the players near him.
+// It never looks inside a core datagram's payload beyond the envelope.
 //
 // What it holds to:
 //   - a player's address is learned from a HELLO with the right token and nothing else; while the player is known, a
-//     HELLO for the same id from another address is refused, and DATA from an address that has not said HELLO is dropped;
+//     HELLO for the same id from another address is refused, and any other message from an address that has not said
+//     HELLO is dropped;
 //   - two players are near from `enterMetres` or closer until they are farther than `leaveMetres` apart (straight-line
-//     distance in three dimensions), in the same area, both with a position; DATA goes only between players who are near;
+//     distance in three dimensions), in the same area, both with a position, of the same game and mod build;
 //   - a player who says no HELLO for `timeoutMs` is gone (LEAVE for everyone near);
-//   - at most `maxPlayers` players, `ratePerPeer` datagrams a second per player for each player near him (at least one
-//     player's worth; a second's worth can be saved up), and no datagram longer than the envelope allows.
-// One datagram in makes at most one DATA datagram out; the relay answers nothing to a sender without the token.
+//   - at most `maxPlayers` players, `broadcastRate` datagrams a second per player (a second's worth can be saved up),
+//     and no datagram longer than the envelope allows.
+// The relay answers nothing to a sender without the token.
 //
-// Broadcast mode (envelope version 2, core/broadcast.h), for players whose HELLO says so: a player publishes one update
-// a tick and the relay copies it to every player near him, the source id taken from its own record of the sender's
-// address and the stamp checked against its own clock (WELCOME tells each player the server's time). Updates for one
-// receiver are packed into FRAMEs of at most `budget` bytes, each sent within `flushMs`. Interest: every update of a
-// player within `fullMetres`, beyond that at most one every `intervalMs` (a teleport always), animation only within
-// `animationMetres` (the one-frame pulses of the updates left out are carried by the next one sent). The state a player
-// only shows (name, gear, carried cases and their places) is kept, the latest version of each kind, and handed out: to
-// a player who comes near, to everyone near when it changes, and again to a player who asks (FETCH) for a player near.
-// Players of the two modes are never near each other, nor broadcast players of different builds.
+// A player publishes one update a tick and the relay copies it to every player near him, the source id taken from its
+// own record of the sender's address and the stamp checked against its own clock (WELCOME tells each player the
+// server's time). Updates for one receiver are packed into FRAMEs of at most `budget` bytes, each sent within
+// `flushMs`. Interest: every update of a player within `fullMetres`, beyond that at most one every `intervalMs` (a
+// teleport always), animation only within `animationMetres` (the one-frame pulses of the updates left out are carried
+// by the next one sent). The state a player only shows (name, gear, carried cases and their places) is kept, the latest
+// version of each kind, and handed out: to a player who comes near, to everyone near when it changes, and again to a
+// player who asks (FETCH) for a player near. Players of different builds are never near each other.
 //
-// Who a broadcast player is shown (README.md, "How many players one player sees"): of the players near him, those his
+// Who a player is shown (README.md, "How many players one player sees"): of the players near him, those his
 // choice lets through (everyone, his friends, nobody: the server's record of it first, else his HELLO's), his friends
 // first, then the nearest, at most his cap; one who is shown stays until one who is not is `nearMargin` metres nearer.
 // He is told of exactly those (ENTER, LEAVE), and sent their updates and state and nothing of anyone else near: a
@@ -138,9 +139,7 @@ struct RelayConfig {
     double enterMetres=150,leaveMetres=200;  // 1..65535, leave >= enter
     uint32_t timeoutMs=10000;
     size_t maxPlayers=RelayPlayersMax;       // 1..RelayPlayersMax
-    uint32_t ratePerPeer=200;                // datagrams a second, for each player near the sender
     uint32_t seed=1;                         // roster stream numbers start here: random in the server, fixed in tests
-    // Broadcast mode.
     double fullMetres=30;                    // every update of a player this near (0..65535)
     uint32_t intervalMs=200;                 // farther: at most one update in this many ms (0..5000; 0: every update)
     double animationMetres=50;               // animation samples only this near (0..65535)
@@ -151,8 +150,8 @@ struct RelayConfig {
     size_t nearCap=0;                        // the most players near one player he is shown (0: no cap; at most RelayPlayersMax)
     double nearMargin=10;                    // one shown stays until one not shown is this many metres nearer (0..1000)
     // Set: where each player of this server last was, about once a second (collections, ../docs/COLLECTIONS.md): his
-    // relay id, area and position (core/relay.h axes: x, up, y, metres), and his facing from his latest presence (a
-    // broadcast player's; `haveYaw` false for the other mode), and his name. A player without a position is not reported.
+    // relay id, area and position (core/relay.h axes: x, up, y, metres), and his facing from his latest presence
+    // (`haveYaw` false until the first), and his name. A player without a position is not reported.
     std::function<void(uint64_t id,uint32_t area,const std::array<double,3>& position,bool haveYaw,double yaw,const std::string& name)> spotted;
     // Set: called from a tick when the names of the players on this server change, and once at the first tick, sorted,
     // one entry a player ("" for no name). Not linked servers' players. For the policy's `online` (World::setOnline).
@@ -193,9 +192,8 @@ inline void applyFastTimers(RelayConfig& c,bool timeoutGiven=false,bool interval
 #endif
 }
 struct RelayStats {
-    uint64_t received=0,malformed=0,badToken=0,unknownSource=0,rateDropped=0,notNear=0,forwarded=0,refused=0,timedOut=0;
-    // Broadcast mode.
-    uint64_t wrongMode=0;        // a message of the other mode from a known player
+    uint64_t received=0,malformed=0,badToken=0,unknownSource=0,rateDropped=0,notNear=0,refused=0,timedOut=0;
+    uint64_t wrongMode=0;        // a datagram of version 1 (the retired pairs mode), from anyone: dropped, never answered
     uint64_t spoofed=0;          // a PUBLISH, STATE or FETCH naming another player than its address belongs to
     uint64_t published=0,staleUpdates=0,badStamps=0;   // updates taken; refused for their order; for their stamp
     uint64_t entries=0,thinned=0,frames=0,frameBytes=0;   // entries sent; left out by interest; FRAMEs and their bytes
@@ -260,8 +258,7 @@ private:
         uint32_t lastHello=0,area=0; bool have=false; std::array<double,3> position{};
         std::set<uint64_t> nearby;
         uint32_t stream=0,acked=0; std::deque<ds::relay::RosterEvent> pending;   // pending.front() has sequence acked+1
-        // Broadcast mode (mode 2).
-        uint16_t mode=1; uint32_t game=0; ds::broadcast::BuildId build{};
+        uint32_t game=0; ds::broadcast::BuildId build{};
         bool havePublish=false,haveAt=false; uint32_t publishSequence=0; uint64_t publishStamp=0; std::array<double,3> at{};
         bool haveYaw=false; double yaw=0; uint64_t spottedAt=0;   // his facing from his latest presence; when he was last reported
         // Who he is shown of the players near (a subset of `nearby`), his choice, his friends' ids and his cap.
@@ -317,8 +314,8 @@ private:
     };
     bool allow(Player&,uint64_t now);
     bool rightToken(const std::string&,uint64_t id) const;
-    void hello(const RelayAddress&,const ds::relay::Hello&,uint64_t now,const ds::broadcast::Hello* v2=nullptr);
-    void refuse(const RelayAddress&,uint64_t id,uint32_t sequence,uint8_t reason,uint16_t mode);
+    void hello(const RelayAddress&,const ds::broadcast::Hello&,uint64_t now);
+    void refuse(const RelayAddress&,uint64_t id,uint32_t sequence,ds::broadcast::Refusal reason);
     bool compatible(const Player&,const Player&) const;
     void receiveBroadcast(const RelayAddress&,Player*,const uint8_t*,size_t,uint64_t now);
     bool publish(Player&,const ds::broadcast::Update&,uint64_t now);

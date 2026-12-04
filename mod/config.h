@@ -20,7 +20,7 @@ struct Config {
     bool playerColours=false;
     unsigned slot=0, peerSlot=1;
     unsigned udpPort=0, peerUdpPort=0;   // the partner link's UDP ports (udp_port, peer_udp_port); 0: 49000 + slot
-    std::string role="none", progressMismatch="warn", joinMove="log", peer, nickname, provider, fault="none", bind;   // bind: local IPv4 for a non-loopback peer (empty = the route's)
+    std::string role="none", peer, nickname, provider, fault="none", bind;   // bind: local IPv4 for a non-loopback peer (empty = the route's)
     uint32_t peerAddress=0x7f000001, bindAddress=0;                       // host byte order; 0 = choose the route's local address
     uint64_t session=0;
     // Group play: a config without `peer` has no partner. The direct socket is never opened and nothing is sent to a
@@ -31,15 +31,11 @@ struct Config {
     // The players' own server when it is not on this PC or the partner's: a numeric IPv4 address that `relay` and
     // `online_server` may then name. The proxy's network policy must list it too (COOP_NETWORK_PEERS). 0 = none.
     std::string server;uint32_t serverAddress=0;
-    bool logging=true, required=false, impairment=false, discovery=false, selfTick=false, gameThread=false, puppetProbe=false, virtualPad=false, autoContinue=false, joinAtHost=false;
+    bool logging=true, required=false, impairment=false, discovery=false, selfTick=false, gameThread=false, puppetProbe=false, virtualPad=false, autoContinue=false;
     // How the partner is shown from the start, without a test command: "off" (default), "peer" (the game's resident
     // double) or "own" (a Sam the mod makes; the double until it exists). Requires puppet_probe and an explicit role.
     std::string partner="off";
     std::string relay,relayKey;uint32_t relayAddress=0;uint16_t relayPort=0;uint64_t playerId=0;   // the relay for other players (core/relay.h); empty = none
-    // How other players travel through the relay: "pairs" (a presence-core session per player, the relay passing each
-    // pair's datagrams on: others.h) or "broadcast" (one client, the server copying each update to everybody near:
-    // core/broadcast.h, crowd.h). The server speaks both and never puts players of different modes near each other.
-    std::string relayMode="pairs";
     // Broadcast: who this player sees of the players near, "everyone" (at most the server's cap), "friends" (his friend
     // list on the server) or "nobody". Sent in every HELLO; the server's record of his choice comes first.
     std::string showOthers="everyone";
@@ -76,27 +72,18 @@ struct Config {
     bool quickChat=false;      // X (hold): quick-chat wheel of fixed lines (quickchat.h); needs chat
     bool serverInfo=false;     // P: the server, who is on it and its rules, on the game's common dialogue (serverinfo.h)
     bool shareOrderUnits=false; // with share_orders: a cargo unit one player hands in is delivered for the partner too (a split delivery); not yet run with a real partial hand-in
-    bool shareOrderLoad=false;  // with share_orders: one shared load per order (orderload.h); not run live yet
     unsigned passengerKey=0x4a;      // with partner_vehicle: next to the partner's truck this key gets on and off (passenger.h); 0: off
     bool partnerAnimation=true;
     bool partnerCart=false;          // the floating carriers the partner tows, made and moved here by the game's own calls (carts.h)
     bool recordAnimation=false;      // lab: every animation sample sent also goes into the presence log (coop-partner --replay-animation)      // the partner's own animation controls on his body (controls.h, core ANIMATION)
     bool partnerPoses=true;          // a downed or caught partner in the game's own collapse and BT-drag poses (double.h DeadPoseBit); false: laid flat
     bool bodyRepGuard=true;          // the mod's bodies never run the inventory display for this porter's cargo (repguard.h); false only to compare
-    bool bodyUpdateLink=false;       // bodies joined to this porter's update group (updated in order with him, never beside him: mod.cpp, linkBodyUpdate); on by default only without body_rep_guard; compare
     unsigned bodyDetailMetres=30;    // the other players' bodies beyond this many metres cast no shadow and run no cloth simulation (bodylod.h); 0: never
     unsigned bodyHideMetres=0;       // the other players' bodies beyond this many metres are hidden and shown as far players on the HUD (bodylod.h); 0: never
     bool shareSavedStructures=false; // on joining, the structures this player's save already has are built in the partner's world too (structures.h)
     bool shareRoads=false;     // what a player delivers to an auto-paver, and a road it builds, also counts in the partner's game (roads.h)
     bool shareOrders=false;    // a standard order one player takes on, completes or gives up does the same for the partner (orders.h)
-    bool shareRewards=false;   // with share_orders: a facility's connection points that rise in one game are topped up in the partner's (rewards.h)
-    bool shareStoryOrders=false; // experiment, with share_orders: the host's main and sub orders reach the guest's game the same way; never the other way (orders.h)
-    std::string storyResync="off"; // experiment: "key" or "auto": the guest loads the host's fresh checkpoint without leaving the game (story.h)
-    unsigned storyKey=0x78;    // with story_resync: the guest's catch-up key (F9); 0: none
     bool shareEnemies=false;   // a MULE one player puts down is down in the partner's game too (enemies.h)
-    bool shareEnemyPositions=false; // with share_enemies and an explicit role: the guest's MULEs are put where the host's are (enemy_poses.h); not run live yet
-    bool enemyPositionPull=false;   // with share_enemy_positions: small errors are corrected too, in short steps (each one a teleport); not run live yet
-    bool enemyPositionGoal=false;   // with share_enemy_positions: a walking MULE is sent to the host's place with the game's forced destination; the teleport waits to 10 m
     bool notices=false;        // session notices in the game's info log: partner joined / left / nobody yet (notice.h)
     bool partnerShout=false;   // the partner's shout is a voice line from his body here (signals.h); unverified live
     unsigned partnerShoutVoice=0; // which of the body's sentence containers a shout plays (0..15)

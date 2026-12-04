@@ -95,7 +95,7 @@ struct Hud {
 // What the catalogue needs from the mod: the switches it toggles, the keys it presses, the material hashes known.
 struct Facts {
     bool* stamina=nullptr;bool* blood=nullptr;bool* battery=nullptr;
-    unsigned materialsKey=0,handoverKey=0x48,passengerKey=0x4a,routeKey=0x4b,storyKey=0;
+    unsigned materialsKey=0,handoverKey=0x48,passengerKey=0x4a,routeKey=0x4b;
     std::vector<uint32_t> materials;    // testmode::knownHashes()
     bool strandbox=false;               // config strandbox: the job editor's category (jobeditor.h)
     bool jobBoard=false;                // config jobs: the job board's category (jobboard.h)

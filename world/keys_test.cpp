@@ -7,6 +7,7 @@
 #include "front.h"
 #include "api.h"
 #include "relay.h"
+#include "../core/broadcast_client.h"
 #include <cctype>
 #include <cstdio>
 #include <memory>
@@ -126,21 +127,21 @@ static void none(){
 // The relay: a token of the player's relay id, and nothing else, under keys.
 struct Net {
     World& w;RelayConfig config;std::unique_ptr<Relay> relay;int64_t* now;std::vector<std::pair<RelayAddress,ds::relay::Buffer>> down;
-    struct Peer { RelayAddress address;std::unique_ptr<ds::relay::Client> client; };
+    struct Peer { RelayAddress address;std::unique_ptr<ds::broadcast::Client> client; };
     std::vector<std::unique_ptr<Peer>> peers;uint64_t ms=1000;
     Net(World& world,int64_t& clock):w(world),now(&clock){
         config.token="group";config.admit=[this](uint64_t id,const std::string& t){return w.relayAdmit(id,t,"group",*now);};
         config.evicted=[this]{return relayEvictions(w);};
         relay=std::make_unique<Relay>(config,[this](const RelayAddress& a,const uint8_t* d,size_t n){down.push_back({a,ds::relay::Buffer(d,d+n)});});}
-    ds::relay::Client& add(uint64_t id,const std::string& token){
+    ds::broadcast::Client& add(uint64_t id,const std::string& token){
         auto p=std::make_unique<Peer>();p->address={0x0a000001u+uint32_t(peers.size()),uint16_t(40000+peers.size())};auto address=p->address;
-        ds::relay::ClientConfig c;c.id=id;c.token=token;c.nickname="P";
-        p->client=std::make_unique<ds::relay::Client>(c,[this,address](const uint8_t* d,size_t n){relay->receive(address,d,n,ms);});
+        ds::broadcast::ClientConfig c;c.id=id;c.token=token;c.nickname="P";
+        p->client=std::make_unique<ds::broadcast::Client>(c,[this,address](const uint8_t* d,size_t n){relay->receive(address,d,n,ms);});
         p->client->setPosition({0,0,0});peers.push_back(std::move(p));return *peers.back()->client;}
     void run(unsigned steps){
         for(unsigned i=0;i<steps;++i){ms+=100;for(auto& p:peers)p->client->tick(ms);
             auto got=std::move(down);down.clear();
-            for(auto& d:got)for(auto& p:peers)if(p->address==d.first){uint64_t from;const uint8_t* payload;size_t size;p->client->receive(d.second.data(),d.second.size(),ms,from,payload,size);}
+            for(auto& d:got)for(auto& p:peers)if(p->address==d.first)p->client->receive(d.second.data(),d.second.size(),ms);
             relay->tick(ms);}}
 };
 static void relay(){
