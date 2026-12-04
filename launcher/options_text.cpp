@@ -132,8 +132,8 @@ const std::vector<Option> base{
     {"StoryBosses","group_bosses","Story bosses together","Players near each other fight a story boss together, with one health bar for all of them.",W::NextGame,H::Group,S::New},
     {"FightsHost","host_fights","Offer my fights","A fight with catchers in your game is offered to the players near you, who may join as visitors.",W::NextGame,H::Group,S::InDevelopment},
     {"FightsJoin","join_fights","Join offered fights","Your game joins a fight that a player near you offers, as a visitor.",W::NextGame,H::Group,S::InDevelopment},
-    {"EnemyPos","group_enemy_positions","MULEs in the same place","The players near each other see the MULEs of a camp in the same places. Needs the server to share enemies.",W::NextGame,H::Group,S::InDevelopment},
-    {"EnemyAuth","group_enemy_authority","MULEs react to every Sam","The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone. Needs the server to share enemies and other players shown.",W::NextGame,H::Group,S::InDevelopment},
+    {"EnemyPos","group_enemy_positions","MULEs in the same place","The players near each other see the MULEs of a camp in the same places. Needs the server to share enemies.",W::NextGame,H::Group,S::New},
+    {"EnemyAuth","group_enemy_authority","MULEs react to every Sam","The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone. Needs the server to share enemies and other players shown.",W::NextGame,H::Group,S::New},
     {"BodyDetail","body_detail_metres","Simple characters beyond","Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate.",W::NextGame,H::Me,S::Plain},
     {"BodyHide","body_hide_metres","Hidden characters beyond","Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate.",W::NextGame,H::Me,S::Plain},
     // ---- Group settings: the built features that had no control (owner, 2026-12-01: every built option is shown; only

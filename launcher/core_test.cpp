@@ -731,7 +731,7 @@ int main(int argc,char** argv) {
     }
     {   // The Group settings page (group_features.h): defaults change nothing, each choice reaches the mod's real parser, a
         // choice that needs the notice token is left out without it, and the ini keeps what the player chose.
-        launcher::GroupChoices none;none.spectate=none.storyBosses=false;for(auto& e:launcher::extras())none.*e.field=false;   // every choice off
+        launcher::GroupChoices none;none.spectate=none.storyBosses=none.enemyPositions=false;for(auto& e:launcher::extras())none.*e.field=false;   // every choice off
         check(none.storyFinish=="each"&&!none.spectate&&!none.storyBosses&&!none.hostFights&&!none.joinFights&&!none.enemyPositions&&none.enemyAuthority
               &&none.bodyDetail==30&&none.bodyHide==0&&none.cutsceneSkip=="each"&&none.cutsceneVote==60&&true,"the Group settings start off, at the mod's defaults");
         auto base=[&](launcher::Group group,bool token){launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";return s;};
@@ -806,10 +806,10 @@ int main(int argc,char** argv) {
             old=launcher::groupChoicesFromIni("[launcher]\nnew_group_features=1\ngroup_shout=0\n");check(old.groupSignals&&!old.groupShout,"their own key wins over the umbrella");
             old=launcher::groupChoicesFromIni("[launcher]\nnew_group_features=0\n");check(old.groupSignals&&old.groupRescue&&old.lostCargoNotices,"an umbrella that was off no longer matters: the features are on by default");
             // the one-time upgrade to the defaults (owner, 2026-12-04)
-            {std::string older="[launcher]\nplayer_id=12\nstory_finish=host\nspectate=0\ngroup_bosses=0\nquick_chat=0\ngroup_signals=0\ngroup_carry=1\ngroup_scan=0\ngroup_replays=0\nhost_fights=0\ncutscene_skip=all\n";
+            {std::string older="[launcher]\nplayer_id=12\nstory_finish=host\ngroup_enemy_positions=0\ngroup_enemy_authority=0\nspectate=0\ngroup_bosses=0\nquick_chat=0\ngroup_signals=0\ngroup_carry=1\ngroup_scan=0\ngroup_replays=0\nhost_fights=0\ncutscene_skip=all\n";
              auto up=launcher::advice::upgradeDefaults(older);
              std::set<std::string> on(up.turnedOn.begin(),up.turnedOn.end());
-             check(on.count("spectate")&&on.count("group_bosses")&&on.count("quick_chat")&&on.count("group_signals"),"an old ini with explicit 0s: the new features are turned on and named");
+             check(on.count("spectate")&&on.count("group_bosses")&&on.count("quick_chat")&&on.count("group_signals")&&on.count("group_enemy_positions")&&on.count("group_enemy_authority"),"an old ini with explicit 0s: the new features are turned on and named");
              check(!on.count("group_carry")&&!on.count("group_scan")&&!on.count("group_replays")&&!on.count("host_fights")&&!on.count("group_shout"),"only what changed is named, and what is in development or unfinished is left");
              auto c=launcher::groupChoicesFromIni(up.ini);
              check(c.spectate&&c.storyBosses&&c.groupSignals&&!c.groupScan&&!c.groupReplays&&c.storyFinish=="host"&&c.cutsceneSkip=="all","the file now has them on; the choices between ways stay as they were");

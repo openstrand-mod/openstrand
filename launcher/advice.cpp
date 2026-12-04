@@ -49,7 +49,7 @@ Set apply(Style style,Set s) {
         return s;
     }
     // every new feature on; the in-development modes and the unfinished stay off (extras() has them off)
-    c.storyEarly="ask";c.cutsceneSkip="majority";c.enemyPositions=true;
+    c.storyEarly="ask";c.cutsceneSkip="majority";c.enemyPositions=d.enemyPositions;
     c.spectate=c.storyBosses=true;s.quickChat=true;
     for(auto& e:extras()){
 #ifndef MUTANT_ADVICE_UNFINISHED
@@ -245,7 +245,7 @@ Upgrade upgradeDefaults(const std::string& ini) {
 #ifndef MUTANT_UPGRADE_OWN
     if(styleOf(Set{groupChoicesFromIni(ini),strand::iniGet(ini,"launcher","quick_chat")!="0"})==Style::Own)return u;   // Own pace is a way to play, not a leftover
 #endif
-    std::vector<std::string> keys{"spectate","group_bosses","quick_chat"};
+    std::vector<std::string> keys{"spectate","group_bosses","quick_chat","group_enemy_positions","group_enemy_authority"};
     for(auto& e:extras())if(e.on)keys.push_back(e.key);
     for(auto& k:keys){
         if(exemptFromUpgrade(k)||strand::iniGet(ini,"launcher",k)!="0")continue;
