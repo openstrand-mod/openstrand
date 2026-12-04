@@ -35,6 +35,7 @@ public:
     uint64_t version() const {return version_;}
     // The cases `owner` has lying in the world for the others to take (where ground): lost cargo of the same item at the same place is
     // this case already, and is not handed a second time (world.h missionCall).
+    template<class F> void eachUnit(F each) const {for(auto& kv:cases_)if(kv.second.unit>=0&&kv.second.mission>0)each(kv.second);}   // the story units
     template<class F> void eachLying(const std::string& owner,F each) const {for(auto& kv:cases_)
 #ifndef MUTANT_LOST_LYING_ANY
         if(kv.second.where=="ground"&&kv.second.owner==owner)

@@ -75,8 +75,8 @@ storycases-test: build/storycases-test
 test: storycases-test
 # The group story state (storystate.h, ../docs/design/group-story-state.md): golden documents (testdata/storystate),
 # blockers, options, deadlines, replay frames. STORYSTATE_WRITE=1 ./build/storystate-test writes the goldens again.
-STORYSTATE_SRC = storystate_test.cpp
-build/storystate-test: $(STORYSTATE_SRC) storystate.h storycases.h json.h | build
+STORYSTATE_SRC = storystate_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/storystate-test: $(STORYSTATE_SRC) storystate.h storycases.h cutscenevote.h cases.h front.h world.h json.h | build
 	$(CXX) $(FLAGS) $(STORYSTATE_SRC) -o $@
 storystate-test: build/storystate-test
 	./build/storystate-test

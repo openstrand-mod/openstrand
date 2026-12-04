@@ -3,13 +3,17 @@
 // (visibility by the dashboard rule, revisions). No game, no sockets.
 // STORYSTATE_WRITE=1 ./build/storystate-test writes the goldens (world/testdata/storystate/*.json) instead of comparing.
 #include "storystate.h"
+#include "front.h"
+#include "identity.h"
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <functional>
 #include <sstream>
 using namespace world::storystate;
-static unsigned failures=0;
+namespace id=world::identity;
+static unsigned failures=0,counter=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"storystate oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr uint64_t Now=1000000;            // the producer's clock (ms)
 constexpr int64_t At=1800000000000;        // its wall clock at the read (ms)
@@ -172,9 +176,76 @@ static void replay(){
     CHECK(refused(""));CHECK(refused("{\"t\":0,\"state\":{\"format\":2}}"));   // MUTANT_STORYSTATE_REPLAY_FORMAT
     CHECK(refused("{\"t\":5,\"state\":"+one+"}\n{\"t\":4,\"state\":"+one+"}"));CHECK(refused("{\"state\":"+one+"}"));CHECK(refused("not json"));
 }
+
+// The server's endpoint through the same HTTP surface as a browser: who may read it (the rule dashboard), what it shows.
+struct Server {
+    world::World w{[]{return "token"+std::to_string(++counter);}};world::Front f{w,"secret"};int64_t now=1800000000;
+    id::Keys owner=id::makeKeys(),ann=id::makeKeys(),bob=id::makeKeys(),cy=id::makeKeys();
+    std::map<std::string,std::string> notice,player;
+    Server(){
+        w.setOwner(id::account(owner.pub));set("identity=keys");set("cutscene_skip=majority");set("story_early_finish=ask");
+        for(auto [keys,name]:{std::pair{&ann,"Ann"},{&bob,"Bob"},{&cy,"Cy"}}){
+            auto ticket=w.apiTicket(id::account(keys->pub),now,name).get("ticket").string();
+            auto r=w.signInTicket(ticket,"","g",now);CHECK(r.status==200);
+            player[name]=w.playerOf(json::parse(r.body).get("session").get("token").string());
+            notice[name]=w.apiNoticeToken(id::account(keys->pub),now).get("token").string();CHECK(!player[name].empty()&&!notice[name].empty());}
+    }
+    void set(const char* text){auto p=w.policy();world::setPolicy(p,text);w.setPolicy(p);}
+    int say(const char* name,const std::string& body){return w.eventSay(notice[name],body,now).status;}
+    world::Reply read(const std::string& token,const std::string& since=""){
+        return f.handle({"GET","/secret/coop/story-state"+(since.empty()?std::string():"?since="+since),"",{{"x-coop-token",token}}},now);}
+    world::Reply signedRead(const id::Keys& keys){
+        const std::string path="/secret/coop/story-state";world::Request r{"GET",path,"",{}};
+        for(auto h:id::signRequest(keys,"GET",path,w.serverId(),"",now,id::newNonce())){for(auto& c:h.first)c=char(std::tolower(static_cast<unsigned char>(c)));r.headers[h.first]=h.second;}
+        return f.handle(r,now);}
+    int64_t party(const char* name){return partyOf(player[name]);}
+};
+static void server(){
+    Server s;
+    for(auto& [name,id]:s.player)CHECK(partyOf(id)==world::supplyParty(id));   // the mod names players as the server's events do
+    // Owner only (the default rule): a player's notice token is refused, the owner's signed call is not.
+    CHECK(s.read(s.notice["Bob"]).status==403);   // MUTANT_STORYSTATE_VISIBILITY
+    CHECK(s.read("").status==403&&s.read("wrong").status==403);
+    CHECK(s.signedRead(s.owner).status==200&&s.signedRead(s.ann).status==403);
+    CHECK(world::presetPolicy("public").dashboard!="players");   // a public server shows it to nobody but its owner unless its host says so
+    // Ann and Bob on order 1000 (Bob at the destination); Bob asks to finish early, Ann agrees; Ann and Cy in one cutscene, Cy voted.
+    const std::string m="1000";
+    CHECK(s.say("Ann","{\"kind\":\"caseready\",\"key\":"+m+",\"value\":1,\"serial\":1}")==200);
+    CHECK(s.say("Bob","{\"kind\":\"caseready\",\"key\":"+m+",\"value\":2,\"serial\":1}")==200);
+    CHECK(s.say("Bob","{\"kind\":\"finishask\",\"key\":"+m+",\"value\":5,\"data\":[1,2],\"serial\":2}")==200);
+    CHECK(s.say("Ann","{\"kind\":\"finishvote\",\"key\":"+m+",\"value\":5,\"data\":["+std::to_string(s.party("Bob"))+"],\"serial\":2}")==200);
+    CHECK(s.say("Ann","{\"kind\":\"cutscene\",\"key\":77,\"value\":1,\"data\":[1,12,1,5]}")==200);
+    CHECK(s.say("Cy","{\"kind\":\"cutscene\",\"key\":77,\"value\":2,\"data\":[1,12,2,6]}")==200);
+    CHECK(s.w.casesSay(s.notice["Ann"],"{\"op\":\"make\",\"id\":\"u1000.0\",\"mission\":1000,\"unit\":0,\"where\":\"porter\",\"hash\":123,\"item\":456,\"life\":[1,1],\"x\":0,\"y\":0,\"z\":0,\"area\":1,\"flags\":3,\"type\":1}",s.now).status==200);
+    s.set("dashboard=players");
+    auto r=s.read(s.notice["Bob"]);CHECK(r.status==200);
+    auto d=json::parse(r.body);
+    CHECK(d.get("source").string()=="server"&&d.get("me").integer()==s.party("Bob")&&d.get("changed").boolean());
+    auto& o=d.get("orders").items().at(0);
+    CHECK(o.get("mission").integer()==1000&&o.get("participants").items().size()==2);
+    CHECK(first(o.get("participants"),"name","Bob").get("status").string()=="ready"&&first(o.get("participants"),"name","Bob").get("you").boolean());
+    CHECK(first(o.get("participants"),"name","Ann").get("status").string()=="under_way");
+    CHECK(o.get("cases").items().at(0).get("holder_name").string()=="Ann");
+    auto& ask=first(d.get("decisions"),"type","early_finish");
+    CHECK(ask.get("mine").string()=="asker"&&ask.get("agreed").integer()==1&&ask.get("of").integer()==1&&ask.get("deadline_s").integer()==60);
+    auto& cut=first(d.get("decisions"),"type","cutscene_skip");
+    CHECK(cut.get("total").integer()==2&&cut.get("votes").integer()==1&&cut.get("required").integer()==2&&cut.get("mine").string()=="not_in");
+    for(auto& [name,id]:s.player)CHECK(r.body.find(id)==std::string::npos&&r.body.find(s.notice[name])==std::string::npos);   // no ids, no tokens
+    // Revisions: the same state is the same version (nothing sent again); a change is a new one.
+    const auto version=d.get("version").string();
+    auto same=json::parse(s.read(s.notice["Ann"],version).body);CHECK(!same.get("changed").boolean()&&same.get("version").string()==version&&!same.has("orders"));   // MUTANT_STORYSTATE_REVISION
+    s.now+=3;CHECK(!json::parse(s.read(s.notice["Ann"],version).body).get("changed").boolean());   // the clock alone
+    CHECK(s.say("Cy","{\"kind\":\"caseready\",\"key\":"+m+",\"value\":1,\"serial\":1}")==200);
+    auto next=json::parse(s.read(s.notice["Ann"],version).body);CHECK(next.get("changed").boolean()&&next.get("revision").integer()>d.get("revision").integer());
+    CHECK(first(next.get("decisions"),"type","early_finish").get("mine").string()=="answered");
+    // A banned player, the rule off, the rule cargo off.
+    s.w.ban(s.player["Cy"],true);CHECK(s.read(s.notice["Cy"]).status==403);s.w.ban(s.player["Cy"],false);
+    s.set("cargo=off");auto off=json::parse(s.signedRead(s.owner).body);CHECK(off.get("orders").items().empty());   // MUTANT_STORYSTATE_CARGO_RULE
+    s.set("cargo=on");s.set("dashboard=off");CHECK(s.signedRead(s.owner).status==403&&s.read(s.notice["Ann"]).status==403);
+}
 int main(){
     CHECK(partyOf("")==0&&partyOf(ann)>0&&partyOf(ann)!=partyOf(bob)&&partyOf(ann)<=(int64_t(1)<<52));
-    goldens();revisions();replay();
+    goldens();revisions();replay();server();
     if(failures){std::fprintf(stderr,"storystate: %u failed\n",failures);return 1;}
     std::puts("storystate: golden documents, blockers, options, deadlines, revisions and replay frames hold");
     return 0;

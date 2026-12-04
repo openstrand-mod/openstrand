@@ -80,7 +80,7 @@ Reply Front::handle(const Request& r,int64_t now){
             return world_.linkEvents(link->eventExport,link->exportFilter,r.body,now);}
         return world_.linkPull(link->exportFilter,r.body,now);}
     // Mod credentials share the launcher's and game's bucket. A credential never takes its account from the body.
-    if(auto t=r.headers.find("x-coop-token");t!=r.headers.end()&&path!="/coop/dashboard"&&path.compare(0,9,"/coop/job")!=0)
+    if(auto t=r.headers.find("x-coop-token");t!=r.headers.end()&&path!="/coop/dashboard"&&path!="/coop/story-state"&&path.compare(0,9,"/coop/job")!=0)
         if(!charge(world_.requestAccount(t->second,"notice",now)))return rateLimited();
     // The mod's read of its player's own objects (world.h notices): its notice token is the only credential it has,
     // in a header (never in the address, which --trace writes), and the token reads and does nothing else.
@@ -193,8 +193,9 @@ Reply Front::handle(const Request& r,int64_t now){
             auto t=r.headers.find("x-coop-job-token");
             if(t==r.headers.end())t=r.headers.find("x-coop-token");
             if(t!=r.headers.end()){
-                account=world_.requestAccount(t->second,call=="dashboard"?"dashboard":"job",now);
-                if(account.empty()&&call=="dashboard")account=world_.requestAccount(t->second,"notice",now);}}
+                const bool board=call=="dashboard"||call=="story-state";   // a dashboard token, or a player's notice token
+                account=world_.requestAccount(t->second,board?"dashboard":"job",now);
+                if(account.empty()&&board)account=world_.requestAccount(t->second,"notice",now);}}
         // Under identity none, an unsigned launcher names its own account (there is no proof of identity).
         if(account.empty()&&world_.policy().identity=="none"){
             account=query(q,"player");
@@ -211,6 +212,10 @@ Reply Front::handle(const Request& r,int64_t now){
             auto reply=world_.dashboardRead(t==r.headers.end()?std::string():t->second,signer,now,dashboardHealth?dashboardHealth():json::Value::object());
             if(reply.status==200&&dashboardJobs){auto out=json::parse(reply.body);out.set("jobs",dashboardJobs().get("jobs"));reply.body=out.dump();}
             return reply;}
+        // The group story state (storystate.h): the dashboard's readers, `since` the version of the last answer.
+        if(call=="story-state"&&r.method=="GET"){
+            auto t=r.headers.find("x-coop-token");
+            return world_.storyStateRead(t==r.headers.end()?std::string():t->second,signer,now,query(q,"since"));}
 
         if(jobs&&(call=="jobs"||call=="job"||call.compare(0,4,"job-")==0))return jobs(r,call,q,signer,now);
 

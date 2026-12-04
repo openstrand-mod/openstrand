@@ -320,6 +320,10 @@ public:
     Reply eventSay(const std::string& token,const std::string& body,int64_t now);
     Reply dashboardRead(const std::string& token,const std::string& signer,int64_t now,const json::Value& health);
     Reply dashboardToken(const std::string& signer,int64_t now);
+    // The group story state (storystate.h, ../docs/design/group-story-state.md) for whoever may read the dashboard (the same
+    // credentials and the same rule `dashboard`): the story announcements, early-finish questions and answers, cutscene votes
+    // and story units of this server, from the caller's side. `since`: the version of his last answer; unchanged, no document.
+    Reply storyStateRead(const std::string& token,const std::string& signer,int64_t now,const std::string& since);
     Reply eventRead(const std::string& token,const std::string& since,int64_t now);
     // Footpaths walked together (README "Footpaths walked together"): with the notice token, how many walks of other
     // players he may be handed came after `since` (a version this read gave), and their areas; every one on a first read.
@@ -511,6 +515,7 @@ private:
     bool linkedParty(const EventKey&,int64_t now) const;
     static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit"||kind=="caseready"||kind=="finishask"||kind=="finishvote";}
     std::map<std::string,std::deque<int64_t>> cutsceneSays_;   // per player: when he said a cutscene state (a flood limit)
+    std::string storyKey_;uint64_t storyRevision_=0;           // the group story state last served, and its revision (memory only)
     // A boss replay started and a replay boss's life last five minutes (a replay is joined from the private room soon
     // after it starts; a fight's life is said again while it runs).
     static int64_t eventKeep(const std::string& kind){
