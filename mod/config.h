@@ -20,7 +20,7 @@ struct Config {
     bool playerColours=false;
     unsigned slot=0, peerSlot=1;
     unsigned udpPort=0, peerUdpPort=0;   // the partner link's UDP ports (udp_port, peer_udp_port); 0: 49000 + slot
-    std::string role="none", progressMismatch="warn", joinMove="log", peer, nickname, provider, fault="none", bind;   // bind: local IPv4 for a non-loopback peer (empty = the route's)
+    std::string role="none", peer, nickname, provider, fault="none", bind;   // bind: local IPv4 for a non-loopback peer (empty = the route's)
     uint32_t peerAddress=0x7f000001, bindAddress=0;                       // host byte order; 0 = choose the route's local address
     uint64_t session=0;
     // Group play: a config without `peer` has no partner. The direct socket is never opened and nothing is sent to a
@@ -31,7 +31,7 @@ struct Config {
     // The players' own server when it is not on this PC or the partner's: a numeric IPv4 address that `relay` and
     // `online_server` may then name. The proxy's network policy must list it too (COOP_NETWORK_PEERS). 0 = none.
     std::string server;uint32_t serverAddress=0;
-    bool logging=true, required=false, impairment=false, discovery=false, selfTick=false, gameThread=false, puppetProbe=false, virtualPad=false, autoContinue=false, joinAtHost=false;
+    bool logging=true, required=false, impairment=false, discovery=false, selfTick=false, gameThread=false, puppetProbe=false, virtualPad=false, autoContinue=false;
     // How the partner is shown from the start, without a test command: "off" (default), "peer" (the game's resident
     // double) or "own" (a Sam the mod makes; the double until it exists). Requires puppet_probe and an explicit role.
     std::string partner="off";

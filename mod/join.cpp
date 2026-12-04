@@ -7,58 +7,6 @@
 #include <stdexcept>
 #include <vector>
 namespace mod::join {
-std::optional<Plan> Decision::tick(const Input& in) {
-#ifndef MUTANT_JOIN_ONCE
-    if(finished_)return {};
-#endif
-    #ifndef MUTANT_JOIN_CONNECTION
-    if(!first_&&in.connected&&in.connection!=1){finished_=true;return {};}
-#endif
-    if(!first_&&in.connected)first_=in.connection;
-#ifndef MUTANT_JOIN_CONNECTION
-    if(first_&&(!in.connected||in.connection!=first_)){finished_=true;return {};}
-#endif
-#ifndef MUTANT_JOIN_ROLE
-    if(!in.enabled||in.role!=Role::Guest)return {};
-#endif
-#ifndef MUTANT_JOIN_THREAD
-    if(!in.gameThread)return {};
-#endif
-    if(!in.connected||!first_)return {};
-#ifndef MUTANT_JOIN_GAMEPLAY
-    if(!in.localGameplay||!in.host.visible||in.host.stale||((in.local.flags|in.host.state.flags)&(ds::PrivateRoom|ds::Vehicle)))return {};
-#endif
-    auto local=in.local,host=in.host.state;
-    // Validate, do not clamp a bogus pose into an eligible plan.
-    if(!ds::sanitise(local)||!ds::sanitise(host)||local.position!=in.local.position||host.position!=in.host.state.position)return {};
-    double distance=0;for(unsigned i=0;i<3;++i)distance+=std::pow(local.position[i]-host.position[i],2);
-    distance=std::sqrt(distance);finished_=true; // the first eligible observation consumes the opportunity, even nearby
-#ifndef MUTANT_JOIN_DISTANCE
-    if(distance<=300)return {};
-#endif
-    Plan plan;plan.position=host.position;plan.yaw=host.yaw;plan.distance=distance;
-#ifndef MUTANT_JOIN_SIDE
-    plan.position[0]+=2*std::cos(host.yaw);plan.position[2]-=2*std::sin(host.yaw);
-#else
-    plan.position[1]+=2;
-#endif
-    return plan;
-}
-std::string wouldMove(const Plan& p) {
-    std::ostringstream out;out<<std::fixed<<std::setprecision(2)<<"JOIN would move local porter to "<<p.position[0]<<","<<p.position[1]<<","<<p.position[2]
-        <<" (adapter axes, distance "<<p.distance<<" m); native teleport unavailable; no move performed\n";
-    return out.str();
-}
-std::string willMove(const Plan& p) {
-    std::ostringstream out;out<<std::fixed<<std::setprecision(2)<<"JOIN moving local porter to "<<p.position[0]<<","<<p.position[1]<<","<<p.position[2]
-        <<" (adapter axes, distance "<<p.distance<<" m) with the game's player teleport\n";
-    return out.str();
-}
-std::optional<MoveMode> parseMoveMode(const std::string& v) {
-    if(v=="log")return MoveMode::Log;
-    if(v=="native")return MoveMode::Native;
-    return std::nullopt;
-}
 namespace {
 std::string fixed(double v){std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<v;return o.str();}
 double metres(const std::array<double,3>& a,const std::array<double,3>& b){double d=0;for(unsigned i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);}

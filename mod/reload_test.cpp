@@ -8,7 +8,6 @@ int main(){
     c.puppetProbe=true;CHECK(mod::reload::unsupported(c));c.puppetProbe=false;
     c.onlineServer="http://127.0.0.1:49100/auth/ds";CHECK(mod::reload::unsupported(c));c.onlineServer.clear();
     c.autoContinue=true;CHECK(mod::reload::unsupported(c));c.autoContinue=false;
-    c.joinAtHost=true;CHECK(mod::reload::unsupported(c));c.joinAtHost=false;
     c.shareEnvironment="host";CHECK(mod::reload::unsupported(c));c.shareEnvironment="off";
     c.testMode.on=true;CHECK(mod::reload::unsupported(c));c.testMode.on=false;
     c.gameThread=false;CHECK(mod::reload::unsupported(c));c.gameThread=true;

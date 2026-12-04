@@ -224,19 +224,6 @@ namespace mod_runtime {
             }
             stage="double";stages.enter("double",mod::nowUs());
             if(twin&&gameContext)tickTwin(now);
-            // Join-at-host: runs only in the verified game callback. Moves the porter only with join_move native.
-            if(config.joinAtHost&&gameContext){
-                mod::join::Input input;input.enabled=true;input.gameThread=true;input.connected=core->connected();input.connection=core->connectionSerial();
-                input.role=(config.role=="guest"||config.role=="client")?mod::join::Role::Guest:config.role=="host"?mod::join::Role::Host:mod::join::Role::None;
-                input.localGameplay=cache.available&&!cache.gated&&twin&&gameEvent&&!inEvent;
-                input.local=cache.local;input.host=core->latestPresence(now);
-                if(auto plan=joinDecision.tick(input)){
-                    if(!joinMover)note(mod::join::wouldMove(*plan).c_str());
-                    else{note(mod::join::willMove(*plan).c_str());stage="join move";stages.enter("join move",mod::nowUs());note(joinMover->start(*plan,now).c_str());}
-                }
-                if(joinMover){stage="join settle";stages.enter("join settle",mod::nowUs());auto line=joinMover->tick(now);if(!line.empty())note(line.c_str());}
-            }
-            // End join dispatch.
             // Environment dispatch: reads are optional; writes require the independently attested callback.
             if(environmentReader&&(environmentSend||commandWaiting(environmentCommand))) {
                 bool requested=false;

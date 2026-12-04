@@ -56,22 +56,11 @@ int main() {
     assert(!mod::parseConfig(good).playerColours);
     assert(refused(withKeys(good,"\"player_colours\":true")));
     assert(refused(withKeys(good,"\"player_colours\":1")));
-    assert(!mod::parseConfig(good).joinAtHost&&mod::parseConfig(good).progressMismatch=="warn");
-    assert(mod::parseConfig(withKeys(good,"\"progress_mismatch\":\"refuse\"")).progressMismatch=="refuse");
-    assert(refused(withKeys(good,"\"progress_mismatch\":\"ignore\"")));
-    assert(refused(withKeys(good,"\"progress_mismatch\":true")));
-    assert(refused(withKeys(good,"\"join_at_host\":true")));
+    // Keys of removed features (0.3.5) load and do nothing.
+    for(auto key:{"\"progress_mismatch\":\"refuse\"","\"progress_mismatch\":\"bogus\"","\"join_at_host\":true","\"join_move\":\"native\""})assert(!refused(withKeys(good,key)));
     auto noRole=good;noRole.erase(noRole.find("\"role\":\"host\","),14);assert(mod::parseConfig(noRole).role=="none");
     auto guest=good;guest.replace(guest.find("host"),4,"guest");assert(mod::parseConfig(guest).role=="guest");
     auto threaded=withKeys(gameBase,"\"game_thread\":true,"+pin);
-    assert(mod::parseConfig(withKeys(threaded,"\"join_at_host\":true")).joinAtHost);
-    // join_move: log by default; native only with join_at_host; nothing else accepted.
-    assert(mod::parseConfig(withKeys(threaded,"\"join_at_host\":true")).joinMove=="log");
-    assert(mod::parseConfig(withKeys(threaded,"\"join_at_host\":true,\"join_move\":\"native\"")).joinMove=="native");
-    assert(mod::parseConfig(withKeys(threaded,"\"join_move\":\"log\"")).joinMove=="log");
-    assert(refused(withKeys(threaded,"\"join_move\":\"native\"")));
-    assert(refused(withKeys(threaded,"\"join_at_host\":true,\"join_move\":\"teleport\"")));
-    assert(refused(withKeys(threaded,"\"join_at_host\":true,\"join_move\":true")));
     assert(mod::parseConfig(threaded).gameThread&&!mod::parseConfig(threaded).selfTick);
     assert(refused(withKeys(threaded,"\"self_tick\":true")));
     assert(refused(withKeys(threaded,"\"discovery\":true")));
@@ -285,7 +274,7 @@ int main() {
      assert(mod::parseConfig(withKeys(synthetic,"\"role\":\"none\",\"share_orders\":false,\"share_environment\":\"off\",\"partner\":\"off\"")).group);
      std::string game=R"({"server":"10.1.2.3","slot":0,"nickname":"test","provider":"game","session":123,"game_thread":true,"puppet_probe":true,"required":true,)"+pin+"}";
      assert(mod::parseConfig(game).group&&mod::parseConfig(game).puppetProbe);
-     for(auto more:{"\"partner\":\"own\"","\"partner\":\"peer\"","\"join_at_host\":true","\"share_environment\":\"rain\""})assert(refused(withKeys(game,more)));
+     for(auto more:{"\"partner\":\"own\"","\"partner\":\"peer\"","\"share_environment\":\"rain\""})assert(refused(withKeys(game,more)));
      auto full=mod::parseConfig(withKeys(game,"\"partner_tag\":true,\"help_page\":true,\"server_info\":true,\"others\":15,\"relay\":\"10.1.2.3:49100\",\"relay_key\":\"w77\",\"player_id\":999999999999999,\"online_server\":\"http://10.1.2.3:49100/w77/auth/ds\""));
      assert(full.group&&full.others==15&&full.relayAddress==0x0a010203u&&full.relayPort==49100&&full.playerId==999999999999999ull&&full.onlineServer=="http://10.1.2.3:49100/w77/auth/ds"&&full.partnerTag&&full.helpPage&&full.serverInfo);
      assert(refused(withKeys(game,"\"others\":15,\"relay\":\"10.1.2.3:49100\",\"relay_key\":\"w77\",\"player_id\":1000000000000000")));   // an id is at most 15 digits

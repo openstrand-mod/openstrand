@@ -8,10 +8,6 @@ using namespace mod::join;
 unsigned failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"join oracle: %s\n",#__VA_ARGS__);++failures;}}while(0)
 namespace {
-Input good() {
-    Input in;in.enabled=true;in.gameThread=true;in.connected=true;in.localGameplay=true;in.role=Role::Guest;in.connection=1;
-    in.host.visible=true;in.host.stale=false;in.host.state.position={400,7,0};return in;
-}
 struct World {
     uint64_t base=0x100000;std::vector<unsigned char> bytes=std::vector<unsigned char>(0x40000);
     bool torn=false;unsigned calls=0;bool change=false;unsigned slotReads=0;
@@ -92,28 +88,6 @@ struct Image {
 };
 }
 int main(){
-    {Decision d;auto p=d.tick(good());CHECK(p&&p->position==std::array<double,3>({402,7,0})&&p->distance==std::sqrt(160049.));CHECK(!d.tick(good()));CHECK(d.finished());CHECK(wouldMove(*p).find("JOIN would move ")==0);}
-    for(double distance:{0.,299.999,300.}){Decision d;auto in=good();in.host.state.position={distance,0,0};CHECK(!d.tick(in));in.host.state.position[0]=1000;CHECK(!d.tick(in));}
-    {Decision d;auto in=good();in.host.state.position={300.001,0,0};CHECK(d.tick(in).has_value());}
-    {Decision d;auto in=good();in.connection=2;CHECK(!d.tick(in));}
-    for(auto role:{Role::None,Role::Host}){Decision d;auto in=good();in.role=role;CHECK(!d.tick(in));}
-    {Decision d;auto in=good();in.enabled=false;CHECK(!d.tick(in));}
-    {Decision d;auto in=good();in.gameThread=false;CHECK(!d.tick(in));in.gameThread=true;CHECK(d.tick(in).has_value());}
-    for(unsigned gate=0;gate<7;++gate){Decision d;auto in=good();
-        if(gate==0)in.localGameplay=false;
-        if(gate==1)in.host.visible=false;
-        if(gate==2)in.host.stale=true;
-        if(gate==3)in.local.flags=ds::PrivateRoom;
-        if(gate==4)in.host.state.flags=ds::PrivateRoom;
-        if(gate==5)in.local.flags=ds::Vehicle;
-        if(gate==6)in.host.state.flags=ds::Vehicle;
-        CHECK(!d.tick(in));CHECK(d.tick(good()).has_value());
-    }
-    {Decision d;auto in=good();in.connected=false;CHECK(!d.tick(in));CHECK(d.tick(good()).has_value());}
-    {Decision d;auto in=good();in.localGameplay=false;CHECK(!d.tick(in));in.connection=2;in.localGameplay=true;CHECK(!d.tick(in));}
-    {Decision d;auto in=good();in.localGameplay=false;CHECK(!d.tick(in));in.connected=false;d.tick(in);CHECK(!d.tick(good()));}
-    {Decision d;auto in=good();in.host.state.yaw=3.14159265358979323846/2;auto p=d.tick(in);CHECK(p&&std::abs(p->position[0]-400)<1e-9&&std::abs(p->position[2]+2)<1e-9&&p->position[1]==7);}
-    for(double v:{std::numeric_limits<double>::infinity(),std::numeric_limits<double>::quiet_NaN(),100001.}){Decision d;auto in=good();in.local.position[0]=v;CHECK(!d.tick(in));}
     {World w;auto before=w.bytes;auto p=w.read();CHECK(p.value.episode==1&&p.value.id==ds::UnknownProgress&&p.episodeHash!=ds::UnknownProgress);CHECK(w.bytes==before);}
     {World w;w.put<uint32_t>(0xb014,0);w.bytes[0xd108]=0;CHECK(w.read().value.episode==ds::UnknownProgress);}
     {World w;w.torn=true;CHECK(w.read().value.episode==ds::UnknownProgress);}
@@ -128,7 +102,6 @@ int main(){
     {World w;w.put<int32_t>(0x6040,65);CHECK(w.read().value.episode==ds::UnknownProgress);}
     {World w;w.bytes[0xd108]^=1;CHECK(w.read().value.episode==ds::UnknownProgress);}
     // Native move: once, gated right before the call, read back within 5 m, then a settle check for a fall.
-    {CHECK(parseMoveMode("log")==MoveMode::Log&&parseMoveMode("native")==MoveMode::Native&&!parseMoveMode("Native")&&!parseMoveMode(""));}
     {Game g;g.porter.rotation={0,-1,0,1,0,0,0,0,1};Mover m(g.api());auto out=m.start(plan(),1000);
         CHECK(g.calls==1&&g.lastPlayer==1&&g.last.position==std::array<double,3>({400,-3,7}));
         CHECK(g.last.rotation==std::array<float,9>({0,-1,0,1,0,0,0,0,1})); // rotation kept, as the game's map teleport does

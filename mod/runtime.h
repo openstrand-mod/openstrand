@@ -281,8 +281,7 @@ struct Runtime final:ds::Transport {
     mod::Config config;
     diag::Session diagnostic;mod::bugmark::Button bugButton;uint64_t flightAt=0;
     // Session progress and join-at-host: a decision and a log, plus one native move only with join_move native.
-    mod::join::Decision joinDecision;uint64_t nextProgressRead=0,handshakeNoted=0;bool progressRefusalNoted=false;std::string progressReason;uint64_t firstProgressRead=0;
-    std::unique_ptr<mod::join::Mover> joinMover;   // join_move native only (join.h)
+    uint64_t nextProgressRead=0,handshakeNoted=0;bool progressRefusalNoted=false;std::string progressReason;uint64_t firstProgressRead=0;
     void noteHandshake();
     // End session progress block.
     std::unique_ptr<mod::discovery::Worker> discovery;

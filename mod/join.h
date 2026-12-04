@@ -7,29 +7,8 @@
 #include <optional>
 #include <string>
 namespace mod::join {
-enum class Role { None, Host, Guest };
-struct Input {
-    bool enabled=false, gameThread=false, connected=false, localGameplay=false;
-    Role role=Role::None;
-    uint64_t connection=0;
-    ds::State local{};
-    ds::Render host{}; // latest accepted presence, without interpolation; stale samples cannot authorize a join
-};
-// A plan, not permission to move Sam. Only Mover (join_move native) acts on it, through the game's player teleport.
+// A plan, not permission to move Sam. Only Mover acts on it, through the game's player teleport.
 struct Plan { std::array<double,3> position{}; double yaw=0, distance=0; };
-class Decision {
-    uint64_t first_=0;
-    bool finished_=false;
-public:
-    std::optional<Plan> tick(const Input&);
-    bool finished() const { return finished_; }
-};
-std::string wouldMove(const Plan&); // join_move log: the plan only
-std::string willMove(const Plan&);  // join_move native: the plan the Mover is about to act on
-
-// join_move: "log" (default) only logs the plan; "native" moves the porter once with the game's own player teleport.
-enum class MoveMode { Log, Native };
-std::optional<MoveMode> parseMoveMode(const std::string&);
 // The local porter as read from the game, game axes (x, y, z up), entity+c8/+e0 layout.
 struct Porter {
     uint64_t player=0, entity=0; bool readable=false;

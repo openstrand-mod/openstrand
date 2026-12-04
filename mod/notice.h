@@ -50,7 +50,7 @@ public:
     // while it stays slow; nothing when the session ends.
     static constexpr uint64_t SlowMs=300,SteadyMs=200,LinkHoldMs=5000;
     void link(uint64_t nowMs,bool connected,uint32_t delayMs);
-    // The two games are in different episodes (the handshake's story progress, `progress_mismatch`): told once per
+    // The two games are in different episodes (the handshake's story progress): told once per
     // connection, so players who meet in different parts of the story know why their worlds differ.
     void progress(uint64_t nowMs,bool connected,bool mismatch);
     // Group play (a config without a partner): nobody is expected, so "No partner yet" is never said.

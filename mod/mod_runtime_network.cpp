@@ -49,7 +49,7 @@ namespace mod_runtime {
         if(checksumOK) {std::copy(ds::ModBuild.begin(),ds::ModBuild.end(),p.b.begin()+16);checksum(p.b.data(),p.b.size());}
         auto before=core->accepted();
         auto e=core->receive(p.b.data(),p.size,now);
-        if(e==ds::Error::Progress&&!progressRefusalNoted){progressRefusalNoted=true;note("HANDSHAKE refused: story progress mismatch (progress_mismatch=refuse on one peer)\n");}
+        if(e==ds::Error::Progress&&!progressRefusalNoted){progressRefusalNoted=true;note("HANDSHAKE refused: story progress mismatch (the other copy refuses a different story progress)\n");}
         noteHandshake();
         deliveryLateness.add((now-p.due)*1000);
         if(core->accepted()>before && !unappliedReceive)unappliedReceive=p.receivedUs;
@@ -324,20 +324,6 @@ namespace mod_runtime {
                 if(config.bodyRepGuard)twinApi.guard=[](uint64_t e){mod::repguard::borrowed(e);};   // it must not show this porter's cargo while borrowed
                 twin=std::make_unique<mod::puppet::Double>(std::move(twinApi),[this](const std::string& row){note(row.c_str());});
                 twin->walk(true);   // borrow the porter's animation network so the partner walks (game_offsets.md)
-                // Join at host, join_move native: the game's player teleport, once per session (join.h). Code checked here.
-                if(config.joinAtHost&&config.joinMove=="native") {
-#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
-                    mod::join::MoveApi move;auto* sp=&*sampler;auto vehicles=std::make_shared<mod::vehicle::Reader>(*sampler);
-                    move.porter=[sp]{return mod::join::readPorter(*sp);};
-                    move.gameplay=[this,sp]{(void)sp;auto a=anchorNow();
-                        return provider&&!provider->isInCutsceneOrLoading()&&gameEvent&&!gameEvent()&&a.entity&&twin&&!doubleBusy(a.entity);};
-                    move.riding=[vehicles]()->std::optional<bool>{auto o=vehicles->read(mod::nowUs());if(!o.available||!o.coherent)return std::nullopt;return o.riding;};
-                    move.teleport=mod::join::nativeTeleport(*sampler);
-                    joinMover=std::make_unique<mod::join::Mover>(std::move(move));note("JOIN native move armed: code identity verified\n");
-#else
-                    note("JOIN native move unavailable in this build; join_move native logs only\n");
-#endif
-                }
 #ifndef MOD_FAKE_NETWORK
                 {
                     auto made=mod::puppet::nativeApi(*sampler);auto driver=mod::puppet::nativeDoubleApi(*sampler,true);
@@ -502,7 +488,7 @@ namespace mod_runtime {
         strandStart();
         lostStart();
         ds::Config c;c.role=(config.role=="host"||(config.role=="none"&&config.slot<config.peerSlot))?ds::Role::Host:ds::Role::Client;
-        c.progressPolicy=config.progressMismatch=="refuse"?ds::ProgressPolicy::Refuse:ds::ProgressPolicy::Warn;c.session=config.session;c.nonce=nonce();
+        c.session=config.session;c.nonce=nonce();
         core=std::make_unique<ds::Core>(c,cache,*this);
 #ifdef MOD_MUTANT_BUILD
         ds::Protection protections;protections.build=false;core->setProtections(protections);
