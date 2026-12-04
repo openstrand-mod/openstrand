@@ -1717,7 +1717,7 @@ struct Runtime final:ds::Transport {
 #endif
     void tickGroupZiplines(uint64_t now);
     // --- The case ledger (caseledger.h, casecourier.h; docs/design/case-ledger.md): with case_ledger (on by default in group play), the one
-    // way cargo and story cargo are shared in group play (the old group_cargo crates are gone). Every 250 ms the records are read and handed to the core with the porter's place (wire axes: the core
+    // way cargo and story cargo are shared in group play. Every 250 ms the records are read and handed to the core with the porter's place (wire axes: the core
     // and the server share them, the records' game axes are swapped on the way in and out); its requests go to `…/coop/cases`
     // through the courier, its actions are done with the game's cargo calls (or the fake world's).
     std::unique_ptr<mod::caseledger::Core> caseCore;std::unique_ptr<mod::caseledger::Courier> caseCourier;
@@ -1746,7 +1746,7 @@ struct Runtime final:ds::Transport {
     std::function<bool(uint32_t,uint64_t,bool)> caseVeto;
     std::function<bool(uint32_t,uint64_t,const std::array<double,3>&)> caseMove;   // record index, its slot handle, the place (game axes): lying cases only
     std::function<bool(uint32_t,uint64_t,unsigned,const float*)> caseWrite; // guarded record writes: +30/+34 condition, +100 amount
-    // A unit of an order (Create with a tag, Arrive): made with the order's own creator (orderload.h, the one storycases uses), game axes.
+    // A unit of an order (Create with a tag, Arrive): made with the order's own creator (orderload.h), game axes.
     std::function<bool(const mod::caseledger::Action&,const std::array<double,3>&)> caseMakeUnit;
     // The orders of this game's story under way that the ledger keeps (tickStoryCases, from the rows it reads): their delivered units and
     // destination, game axes. Empty unless Shared story is on with the ledger.
@@ -2460,9 +2460,8 @@ struct Runtime final:ds::Transport {
     std::optional<mod::grouporders::Together> together;uint64_t groupOrderAt=0,groupOrderPorter=0;bool groupOrderOffTold=false;
     std::vector<std::u16string> orderLines;
     void tickGroupOrders(uint64_t now);
-    mod::storycases::Share storyCases;uint64_t storyCasesAt=0,storyCasesPorter=0;bool storyCasesRead=false,storyCasesOn=true;
+    mod::storycases::Share storyCases;uint64_t storyCasesAt=0,storyCasesPorter=0;bool storyCasesOn=true;
     mod::storycases::Policy storyPolicy;std::future<mod::strand::Fetched> storyPolicyRead;uint64_t storyPolicyNext=0;
-    std::filesystem::path storyCasesFile;std::string storyCasesSaved;
     void tickStoryCases(uint64_t now);
     // Persistent group craters, independently opt-in; reads survive loading/private-room gates.
     mod::groupvoidouts::Group groupVoids;std::vector<std::u16string> voidLines;

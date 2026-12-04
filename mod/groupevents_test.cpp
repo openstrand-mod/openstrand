@@ -9,12 +9,7 @@ using namespace mod::groupevents;
 unsigned failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"groupevents oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 int main(){
-    {Refusals r;Event a{"casehold",10,1},b{"casehold",11,1};
-     CHECK(r.log(a,409)&&!r.log(a,409)&&r.log(b,409)&&!r.log(b,409));
-     CHECK(r.log(a,500)&&r.log(a,500)&&!r.log(a,409));
-     CHECK(!r.log(a,200)&&r.log(a,409)&&!r.log(b,409));
-     a.kind="unit";CHECK(r.log(a,409)&&r.log(a,409)&&!r.log(a,200));}
-
+    {Refusals r;Event a{"unit",10,1};CHECK(r.log(a,409)&&r.log(a,409)&&r.log(a,500)&&!r.log(a,200));}   // every refusal is logged
     {Refusals r;Event e{"caseready",10,2};CHECK(r.log(e,400)&&!r.log(e,400));CHECK(!r.log(e,200)&&r.log(e,409)&&!r.log(e,409));}
     {auto a=parse(R"({"format":1,"version":"epoch-1","events":[{"kind":"caseready","key":10,"value":2,"party":123,"stamp":44,"age":12,"own":true}]})");
      CHECK(a.read&&a.events.size()==1&&a.events[0].stamp==44&&a.events[0].own&&a.events[0].age==12);

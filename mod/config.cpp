@@ -329,9 +329,11 @@ Config parseConfig(const std::string& s) {
     if(c.groupZiplines&&(!c.buildReceived||c.strandToken.empty()||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
         throw std::runtime_error("group_ziplines requires build_received, strand_token, game_thread and puppet_probe, and no peer (group play)");
 #endif
-    // group_cargo (the old crate sharing through `/coop/cargo`) is replaced by the case ledger: older launchers still write it,
-    // so it stays accepted; it does nothing (the runtime says so once).
-    c.groupCargo=boolean("group_cargo",false);
+    // Retired in 0.3.5, accepted and ignored so that an older config still loads: group_cargo (the crate sharing through the removed
+    // `/coop/cargo`) and story_take_cases, story_last_case, story_delivered_cargo (the story cargo choices of the old transport). The case
+    // ledger keeps each case as one object; the values are only checked for their type.
+    (void)boolean("group_cargo",false);
+    for(auto key:{"story_take_cases","story_last_case","story_delivered_cargo"})if(values.count(key))(void)text(key);
     // The case ledger (caseledger.h): cargo and story cargo set down, picked up and delivered through `/coop/cases`. On by default
     // in group play (an online server, the notice token, the game thread and the puppet probe, no peer); `"case_ledger":false` is
     // the kill switch. An explicit true without those is refused; a config that lacks them just runs without the ledger.
@@ -371,10 +373,6 @@ Config parseConfig(const std::string& s) {
 #else
     c.shareStoryCases=boolean("share_story_cases",c.caseLedger&&c.groupOrders);
 #endif
-    if(values.count("story_take_cases"))c.storyTakeCases=text("story_take_cases");
-#ifndef MUTANT_CONFIG_STORY_TAKE_CASES
-    if(c.storyTakeCases!="keep"&&c.storyTakeCases!="share")throw std::runtime_error("story_take_cases must be keep or share");
-#endif
     if(values.count("story_finish"))c.storyFinish=text("story_finish");
 #ifdef MUTANT_CONFIG_STORY_HOST
     if(c.storyFinish=="host")throw std::runtime_error("unsupported finish style");
@@ -382,20 +380,12 @@ Config parseConfig(const std::string& s) {
 #ifndef MUTANT_CONFIG_STORY_FINISH
     if(c.storyFinish!="each"&&c.storyFinish!="together"&&c.storyFinish!="host")throw std::runtime_error("story_finish must be each, together or host");
 #endif
-    if(values.count("story_last_case"))c.storyLastCase=text("story_last_case");
-    if(values.count("story_delivered_cargo"))c.storyDeliveredCargo=text("story_delivered_cargo");
     if(values.count("story_early_finish"))c.storyEarlyFinish=text("story_early_finish");
 #ifndef MUTANT_CONFIG_STORY_EARLY
     if(c.storyEarlyFinish!="allow"&&c.storyEarlyFinish!="ask"&&c.storyEarlyFinish!="all")throw std::runtime_error("story_early_finish must be allow, ask or all");
 #endif
-#ifndef MUTANT_CONFIG_STORY_LAST_CASE
-    if(c.storyLastCase!="delivered"&&c.storyLastCase!="always")throw std::runtime_error("story_last_case must be delivered or always");
-#endif
-#ifndef MUTANT_CONFIG_STORY_DELIVERED_CARGO
-    if(c.storyDeliveredCargo!="remove"&&c.storyDeliveredCargo!="keep")throw std::runtime_error("story_delivered_cargo must be remove or keep");
-#endif
 #ifndef MUTANT_CONFIG_STORY_CASE_OPTIONS
-    for(auto key:{"story_take_cases","story_finish","story_last_case","story_delivered_cargo","story_early_finish"})if(values.count(key)&&!c.shareStoryCases)
+    for(auto key:{"story_finish","story_early_finish"})if(values.count(key)&&!c.shareStoryCases)
         throw std::runtime_error(std::string(key)+" requires share_story_cases");
 #endif
 #ifndef MUTANT_CONFIG_STORY_CASES

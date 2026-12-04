@@ -25,7 +25,7 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
   story_take     Ann takes an order (three units) first and holds all three in the ledger; Bob takes the same order: his three fresh
            copies are removed, nothing is duplicated, the ledger still has three cases, all Ann's
   story_down     Ann sets a unit down: Bob's game shows it with the order's tag (mission, unit); Bob picks it up, Ann's copy goes
-  default_on     no case_ledger key: the ledger runs in group play; group_cargo is ignored with a log line; "case_ledger":false is the kill switch
+  default_on     no case_ledger key: the ledger runs in group play; a retired group_cargo key is ignored; "case_ledger":false is the kill switch
   story_deliver  Ann hands a unit in (her row turns delivered): the ledger says delivered by Ann; Bob's fresh copy is removed; the arrived
            copy appears in Bob's game only when he is at his destination, once, and is not a case of the ledger
 
@@ -118,7 +118,7 @@ class World:
                ('the crate never reached the other game',[ledger(x.status()) for x in self.games]))
 
 def default_on(library,world):
-    """No case_ledger key: group play has the ledger. group_cargo (an older launcher writes it) is accepted and does nothing; a game
+    """No case_ledger key: group play has the ledger. group_cargo (retired in 0.3.5; an older launcher writes it) is accepted and does nothing; a game
     that says "case_ledger":false has no ledger and shares no crate (the kill switch)."""
     with tempfile.TemporaryDirectory() as folder:
         w=World(library,world,folder,extra={'group_cargo':True})
@@ -128,7 +128,7 @@ def default_on(library,world):
             oracle(run(w.games,20,lambda:len(have(b,CRATE))==1 and have(b,CRATE)[0]['case']),('the crate never reached Bob with the ledger on by default',[ledger(g.status()) for g in w.games]))
             text=w.chains()
         finally:w.close()
-        oracle('CASES on:' in text['Ann'] and 'CASES group_cargo is ignored' in text['Ann'],('the log lines',text['Ann'][-1500:]))
+        oracle('CASES on:' in text['Ann'],('the log lines',text['Ann'][-1500:]))
     with tempfile.TemporaryDirectory() as folder:
         w=World(library,world,folder,extra={'case_ledger':False})
         try:

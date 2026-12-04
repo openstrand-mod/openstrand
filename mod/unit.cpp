@@ -346,14 +346,14 @@ int main() {
       assert(!mod::parseConfig(withKeys(online,"\"build_received\":false")).buildReceived);
       assert(refused(withKeys(game,"\"build_received\":true")));                                       // no online server
       assert(!mod::parseConfig(withKeys(game,"\"build_received\":false")).buildReceived);
-      // Cargo through the server: the case ledger (caseledger.h), on by default in group play; group_cargo is accepted and ignored.
+      // Cargo through the server: the case ledger (caseledger.h), on by default in group play; the retired group_cargo is accepted and ignored.
       auto token=withKeys(online,"\"strand_notices\":true,\"strand_token\":\"abcDEF123\"");
       // Signs at once (groupsigns.h): with the server, its notice token and the game thread; off by default.
       assert(!mod::parseConfig(token).groupSigns&&mod::parseConfig(withKeys(token,"\"group_signs\":true")).groupSigns);
       assert(refused(withKeys(online,"\"group_signs\":true"))&&refused(withKeys(game,"\"group_signs\":true")));
       assert(refused(withKeys(token,"\"group_signs\":1"))&&!mod::parseConfig(withKeys(token,"\"group_signs\":false")).groupSigns);
-      // group_cargo (the old crate sharing) is accepted and does nothing: the case ledger replaced it.
-      assert(!mod::parseConfig(token).groupCargo&&mod::parseConfig(withKeys(token,"\"group_cargo\":true")).groupCargo&&!refused(withKeys(online,"\"group_cargo\":true"))&&!refused(withKeys(game,"\"group_cargo\":true")));
+      // group_cargo (the old crate sharing, retired in 0.3.5) is accepted and does nothing: the case ledger replaced it.
+      assert(!refused(withKeys(token,"\"group_cargo\":true"))&&!refused(withKeys(online,"\"group_cargo\":true"))&&!refused(withKeys(game,"\"group_cargo\":true")));
       assert(refused(withKeys(token,"\"group_cargo\":1"))&&!mod::parseConfig(withKeys(online,"\"group_cargo\":true")).caseLedger);
       // The case ledger (caseledger.h): on by default in group play, false switches it off, an explicit true needs group play, none runs without it.
       assert(mod::parseConfig(token).caseLedger&&mod::parseConfig(withKeys(token,"\"case_ledger\":true")).caseLedger&&!mod::parseConfig(withKeys(token,"\"case_ledger\":false")).caseLedger);
@@ -407,18 +407,18 @@ int main() {
       assert(!mod::parseConfig(withKeys(token,"\"group_orders\":true,\"case_ledger\":false")).shareStoryCases&&mod::parseConfig(withKeys(token,"\"group_orders\":true,\"case_ledger\":false,\"share_story_cases\":true")).shareStoryCases);
       assert(refused(withKeys(token,"\"group_orders\":true,\"share_story_cases\":false,\"story_finish\":\"host\"")));
       {auto cases=withKeys(token,"\"group_orders\":true,\"share_story_cases\":true");
-       auto defaults=mod::parseConfig(cases);assert(defaults.storyFinish=="each"&&defaults.storyTakeCases=="keep"&&defaults.storyLastCase=="delivered"&&defaults.storyDeliveredCargo=="remove"&&defaults.storyEarlyFinish=="allow");
-       assert(mod::parseConfig(withKeys(cases,"\"story_last_case\":\"always\",\"story_delivered_cargo\":\"keep\"")).storyLastCase=="always");
-       assert(mod::parseConfig(withKeys(cases,"\"story_last_case\":\"always\",\"story_delivered_cargo\":\"keep\"")).storyDeliveredCargo=="keep");
+       auto defaults=mod::parseConfig(cases);assert(defaults.storyFinish=="each"&&defaults.storyEarlyFinish=="allow");
        for(auto mode:{"each","together","host"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_finish\":\"")+mode+"\"")).storyFinish==mode);
        assert(refused(withKeys(cases,"\"story_finish\":\"unknown\"")));
-       for(auto mode:{"keep","share"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_take_cases\":\"")+mode+"\"")).storyTakeCases==mode);
        for(auto mode:{"allow","ask","all"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_early_finish\":\"")+mode+"\"")).storyEarlyFinish==mode);
-       for(auto mode:{"delivered","always"})assert(!refused(withKeys(cases,std::string("\"story_last_case\":\"")+mode+"\"")));
-       for(auto mode:{"remove","keep"})assert(!refused(withKeys(cases,std::string("\"story_delivered_cargo\":\"")+mode+"\"")));
-       for(auto key:{"story_finish","story_take_cases","story_last_case","story_delivered_cargo","story_early_finish"}){
+       for(auto key:{"story_finish","story_early_finish"}){
          for(auto value:{"true","1","\"\"","\"bogus\""})assert(refused(withKeys(cases,std::string("\"")+key+"\":"+value)));
-         assert(refused(withKeys(token,std::string("\"")+key+"\":\""+(std::string(key)=="story_early_finish"?"allow":std::string(key)=="story_finish"?"each":std::string(key)=="story_last_case"?"delivered":std::string(key)=="story_take_cases"?"keep":"remove")+"\"")));
+         assert(refused(withKeys(token,std::string("\"")+key+"\":\""+(std::string(key)=="story_early_finish"?"allow":"each")+"\"")));
+       }
+       // story_take_cases, story_last_case and story_delivered_cargo (retired in 0.3.5) are accepted with any text, with or without share_story_cases.
+       for(auto key:{"story_take_cases","story_last_case","story_delivered_cargo"}){
+         for(auto value:{"\"keep\"","\"share\"","\"always\"","\"remove\"","\"bogus\"","\"\""})assert(!refused(withKeys(cases,std::string("\"")+key+"\":"+value))&&!refused(withKeys(token,std::string("\"")+key+"\":"+value)));
+         for(auto value:{"true","1"})assert(refused(withKeys(cases,std::string("\"")+key+"\":"+value)));
        }}
       // Shared cutscenes (cutscenevote.h): the player's rule, the waiting limit, the window and the ready phase; group play with the notice token only.
       {auto d=mod::parseConfig(token);assert(d.cutsceneSkip=="each"&&d.cutsceneVoteSeconds==60&&d.cutsceneWindowSeconds==120&&!d.cutsceneTogether);

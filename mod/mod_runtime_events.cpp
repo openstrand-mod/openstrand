@@ -965,7 +965,7 @@ namespace mod_runtime {
             }catch(const std::exception&){}
             return;
         }
-        const auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,config.storyLastCase,config.storyDeliveredCargo,now,config.storyTakeCases,config.storyFinish);
+        const auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,now,config.storyFinish);
         mod::storyfinish::View v;v.now=now;auto going=worldGoing();auto anchor=anchorNow();
         v.loaded=cache.available&&anchor.entity&&!going.second;
         const auto state=mod::story::readSaveState(*sampler,sampler->base);

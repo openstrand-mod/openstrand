@@ -80,12 +80,10 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('outfit',['COUNT','SKIP','RESEND','ELEMENTS'],['outfit_test.cpp','outfit.cpp','discovery.cpp']),
           ('weather',['KEEP','MARGIN','RENEW'],['weather_test.cpp','weather.cpp','discovery.cpp']),
           ('ride',['LEAK','IDENTITY','PAINT'],['ride_test.cpp','ride.cpp','providers.cpp','pose.cpp','discovery.cpp','../core/core.cpp'])]
-families.append(('storycases',['WALL','SCOPE', 'CARRIED', 'TIMEOUT', 'RECOVER', 'GATE', 'REORDER', 'PERSIST', 'JOURNAL', 'FINAL', 'RETRY', 'PENDING', 'ACK', 'STORAGE', 'SETTLE', 'LOG', 'LOADING', 'PENDING_ROLLBACK', 'LAST_HOLDER', 'DELIVERED_CARGO', 'DELIVERED_KEEP', 'DELIVERED_OWN', 'DELIVERED_STORED', 'SINGLE', 'TAKEOVER', 'TAKEOVER_REPEAT', 'GATE_RENEW', 'DELIVERED_INFO', 'HEARTBEAT_LOG', 'ARRIVAL', 'ARRIVAL_END', 'ARRIVAL_PERSIST', 'UNIT_TAG', 'PRESENT', 'FAR', 'SPREAD', 'REMAKE_WAIT', 'MAKE_LIMIT', 'MULTI_GOAL', 'WAITING_INFO', 'UNKNOWN_GOAL', 'MIGRATE', 'LOSS_FAR', 'REMAKE_PACE'],['storycases_test.cpp','storycases.cpp','groupevents.cpp']))
-families.append(('story_take',['BLIND','GATE_BASELINE','ALONE','RECONNECT','BASELINE','EXISTING','WINDOW','LOAD','LAST','REMOVE','OWN','EXPIRED','RELEASE','PLACE','INFO'],['storycases_test.cpp','storycases.cpp','groupevents.cpp']))
+families.append(('storycases',['WALL','SCOPE','LOADING','SINGLE','MULTI_GOAL'],['storycases_test.cpp','storycases.cpp','groupevents.cpp']))
 families.append(('story_finish',['REFUSAL','POLICY_REFUSAL'],['groupevents_test.cpp','groupevents.cpp']))
 families.append(('early',['PARSE','REFUSAL'],['groupevents_test.cpp','groupevents.cpp']))
-families.append(('casehold',['CONFLICT_LOG'],['groupevents_test.cpp','groupevents.cpp']))
-families.append(('cargosnapshot',['FIRST511','STOP','SECOND','STAMP','AREA','MOD','SUMMARY','BOUNDS'],['cargo_snapshot_test.cpp','cargo_snapshot.cpp','cargo.cpp','discovery.cpp','storycases.cpp','groupevents.cpp']))
+families.append(('cargosnapshot',['FIRST511','STOP','SECOND','STAMP','AREA','MOD','SUMMARY','BOUNDS'],['cargo_snapshot_test.cpp','cargo_snapshot.cpp','cargo.cpp','discovery.cpp']))
 unknown=[a for a in sys.argv[1:] if a not in [f[0] for f in families]]
 if unknown:sys.exit('no such mutant family: '+' '.join(unknown))   # a misspelt name must not pass with nothing run
 families=[f for f in families if not sys.argv[1:] or f[0] in sys.argv[1:]]

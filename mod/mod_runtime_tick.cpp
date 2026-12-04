@@ -1171,7 +1171,7 @@ namespace mod_runtime {
                 else if(auto snapshot=mod::cargosnapshot::parse(text,mod::runStamp());snapshot){
                     uint64_t manager=0;if(cargoManagerSlot)sampler->read(cargoManagerSlot,&manager,8);
                     mod::cargosnapshot::Context c;if(anchor.pose.available)c.porter=anchor.pose.position;
-                    c.made=[this](const mod::cargo::Record& r){return storyCases.made(r)||cargoSync.mirrored(r);};
+                    c.made=[this](const mod::cargo::Record& r){return cargoSync.mirrored(r);};
                     // Only name a porter index when the existing selection and carried-record readers agree.
                     if(anchor.entity&&sampler->signatures.size()==6){auto slot=sampler->signatures[0].targets.find("player_manager_global");
                         uint64_t pm=0,entity=0;
