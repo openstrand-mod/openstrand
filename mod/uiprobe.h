@@ -46,7 +46,9 @@
 //                                     EDSFunction f in u32[11] sets: held (+0x1750), pressed this frame (+0x177c, what
 //                                     IsFunctionPressed 0x3054bf0 reads), released this frame (+0x17a8), and seconds held
 //                                     (float[331] at +0x1858). One line when the held set changes or an edge is seen, and
-//                                     the seconds of every held function each half second.
+//                                     the seconds of every held function each half second. Also watched: the second
+//                                     snapshot *(hub+0x348) (its held set) and the builder's "any input" bytes +0x22b1 (this
+//                                     frame) and +0x22b2, one line each time one changes.
 //   uiprobe pause                     L2, read only: GameState bits (*(image+0x7bf6e88)+0x10, bit 28 SystemPause), the
 //                                     game module's pause counter (*(image+0x7be6318)+0x20) and time scale (+0xc4), the
 //                                     game's "UI busy" test (0x3007d70(hub,0)) and the hub's current/pending menu info.
@@ -61,15 +63,18 @@
 //                                     While it is up the pause readings are logged on change. Refused while a menu is busy.
 //   uiprobe pausemenu                 L9-style: the pause menu opener 0x3235df0(*(hub+0x2a0)); logs whether the game opened
 //                                     it (pending info changed) or refused it (busy), with the busy test before.
-//   uiprobe lock all|dpad SECONDS | off
+//   uiprobe lock all|dpad|none SECONDS | off
 //                                     L3: a player input lock 'UIPR' on player 0's controller (*(*(P+0x70)+0x330)-0x20):
 //                                     all functions (0x26ba720) or the D-pad set (0x26ba330, maskA 0x1c..0x1f and
-//                                     0x74..0x77, no analog); the porter's position each half second; removed (0x26b6010)
-//                                     after SECONDS, on `off`, on a changed world and when the module unloads.
+//                                     0x74..0x77, no analog); `none` locks nothing (the control run). The porter's position
+//                                     and what the controller has in effect (the OR of every lock, recomputed by 0x268adc0:
+//                                     maskA +0x52d8, analog bits +0x5330, maskB +0x5304, +0x5334) each half second; removed
+//                                     (0x26b6010) after SECONDS, on `off`, on a changed world and when the module unloads.
 //   uiprobe bridge on | off | read    L7 first half: Bridge Link's top-menu status byte *(hub+0x180)+0x29 forced to 0
 //                                     (Enabled) each tick while on (the cuff's opener rewrites it); `off` writes the first
 //                                     value seen back.
 //   uiprobe hud state | dump [MAX] | show LAYER [TEXT] | text TEXT | count SECONDS | off | life SECONDS
+//             | fields [ADDR] | set [clone] KEY=V[,V..].. | clone root|infolog [TEXT] | clone off
 //                                     G (the runtime HUD study): the HUD canvas H (player 0's view +0x610). Every verb but
 //                                     `state` and `life` first puts the probe's HUD update hook in: the info-log logic's
 //                                     pre-update slot (vtable 0x3e50228 +0x48, a bare `ret` in the game), so the work below
@@ -85,6 +90,18 @@
 //                                     (0x37028c0) and takes it out of its draw-root list (0x3700820). A changed canvas (G8)
 //                                     drops the element without a call and makes a new one if it is still wanted. `life`:
 //                                     the canvas address read from the game thread for SECONDS, one line per change.
+//                                     A draw root's fade (+0xa8) is constructed 0 and only a parent's attach (0x36fb8d0 ->
+//                                     0x3701b80) or a show that changes +0x70 sets it; HUDText's draw (0x363bf00) multiplies
+//                                     the colour's alpha by fade and opacity (+0xa0). So `show` hides, then shows (fade 1).
+//                                     `fields` (ui1: ours not drawn): every field the draw walk 0x36fdd90 and the text draw
+//                                     read, for ours, the clone and a stock HUDText that is drawn (ADDR, else the first
+//                                     visible one with text), and the keys where they differ. `set`: pos=X,Y (0x3701e40),
+//                                     size=W,H (vtable +0x30), show=0|1 (0x37028c0), vis= anc= dirty= (bytes +0x70 +0x71
+//                                     +0xd0), alpha= fade= opacity= (floats +0x8c +0xa8 +0xa0; fade also stops +0xac),
+//                                     snap=N, units=A,B,C,D on ours (or the clone). `clone`: the info log's TextElements
+//                                     resource made a child (0x36fb8b0) of the layer-0 root (DefaultRoot) or of the info
+//                                     log's first line slot's parent, shown, its text set; `clone off` hides it and takes it
+//                                     out of its parent (0x3700750).
 // Every verb answers with `UIPROBE <verb> ...` lines saying what it did or why it refused.
 //
 // Pure: the parser, the text conversion, the resource images, the readers on a Sampler, the scan and the Lab on injected
@@ -105,6 +122,7 @@ constexpr uint64_t HubGlobal=0x7c00128;
 constexpr uint64_t HubInfoLog=0x48,HubTracker=0x50,HubTimer=0x70,HubTelop=0xa0,HubGuide=0xa8,HubSubtitles=0xd0,HubOrders=0x188,HubInput=0x340;
 constexpr uint64_t HubSubtitleFlags=0x3f8,HubSubtitleBusy=0x420,TelopBusy=0xa8;constexpr uint32_t SubtitleBit=1u<<6;
 constexpr uint64_t InputHeld=0x1750,InputPressed=0x177c,InputReleased=0x17a8,InputHoldSeconds=0x1858;constexpr size_t InputWords=11,InputFunctions=331;
+constexpr uint64_t HubInput2=0x348,InputAnyNow=0x22b1,InputAny=0x22b2;
 // Timer HUD data object T and its entries (0x48 bytes, reference counted).
 constexpr uint64_t TimerAlloc0=0x30bbc40,TimerAlloc1=0x30bbd40,TimerPurpose=0x30ccd70,TimerShow=0x30cce70,TimerRemove=0x30d4a40;
 constexpr uint64_t TimerLists[3]={0x20,0x30,0x40};   // {int count; int capacity; Entry** data} each
@@ -143,9 +161,13 @@ constexpr uint64_t NodeBool=0x20;constexpr uint32_t HashSlctItem=0x6c503fb2,Hash
 // Player input locks.
 constexpr uint64_t PlayerLink=0x70,LinkController=0x330,ControllerBack=0x20,LockSlots=0x4f88,LockStride=0x68,LockInUse=0x65,LockIntA=0x30;constexpr int LockCount=8;
 constexpr uint64_t LockAllRva=0x26ba720,LockMaskRva=0x26ba330,UnlockRva=0x26b6010;constexpr uint32_t LockId=0x55495052;   // 'UIPR'
+constexpr uint64_t EffectMaskA=0x52d8,EffectIntA=0x5330,EffectMaskB=0x5304,EffectIntB=0x5334;
 // The HUD canvas H and its elements (G).
 constexpr uint64_t CanvasRoots=0x1e58,LayerStride=0x10,CanvasTexts=0x1f20;constexpr int Layers=2;
 constexpr uint64_t ElSize=0x20,ElResource=0x28,ElCanvas=0x30,ElChildCount=0x40,ElChildren=0x48,ElVisible=0x70,ElAncestorsVisible=0x71,ElAlpha=0x8c,ElFade=0xa8,ElPosition=0xf0;
+constexpr uint64_t ElParent=0x38,ElListA=0x50,ElListB=0x60,ElFlag72=0x72,ElColor=0x80,ElOpacity=0xa0,ElScale=0xa4,ElFadeRate=0xac,ElDirty=0xd0,ElSnap=0xd4,ElUnits=0xd8,ElTransform=0x100;
+constexpr uint64_t TxTypeface=0x160,TxStyle=0x168,TxFontSize=0x170,TxLayout=0x1a0,TxBox=0x230;
+constexpr uint64_t CloneRva=0x36fb8b0,RemoveChildRva=0x3700750,PositionRva=0x3701e40,SizeSlot=0x30,InfoLogSlot0=0xa0;
 constexpr uint64_t ResName=0x20;
 constexpr uint64_t VtHudElement=0x3f317a0,VtHudImage=0x3f1bcf0,VtHudLayer=0x3f1bba8,VtHudShader=0x3f31808;   // HudTextVtable above
 // The hook: the info-log logic's pre-update slot (DSUIHUDLogicBase handler 0x303dad0 calls vtbl+0x48 every update).
@@ -165,12 +187,15 @@ std::string checkPins(const discovery::Sampler&,uint64_t base);
 
 // ---- The verb ----
 enum class Verb:uint8_t {State,Caption,Info,Timer,Guide,Tracker,Ds,Subtitle,Input,Hud,Pause,Dialog,PauseMenu,Lock,Bridge};
-enum class Mode:uint8_t {Show,Off,Dump,Read,Watch,Set,Find,All,Count};
+enum class Mode:uint8_t {Show,Off,Dump,Read,Watch,Set,Find,All,Count,Fields,Tune,Clone};
+// One `hud set` item: KEY and its 1..4 numbers.
+struct Tweak {std::string key;std::array<float,4> v{};int n=0;};
 struct Command {
     Verb verb=Verb::State;Mode mode=Mode::Show;
     std::u16string text;bool textGiven=false;
     uint32_t colour=0,kind=0,function=0,style=0,mission=0,todo=0;
-    double seconds=0;uint64_t address=0;size_t max=MaxNodes;int layer=0;uint32_t rows=0;bool pause=false,all=false;
+    double seconds=0;uint64_t address=0;size_t max=MaxNodes;int layer=0;uint32_t rows=0;bool pause=false,all=false,control=false;
+    std::vector<Tweak> tweaks;bool clone=false;int parent=0;   // hud set (clone: the clone, not ours); hud clone (0 root, 1 info log; all: clone off)
 };
 // nullopt: not a `uiprobe` line of this stamp, or malformed (the caller prints usage()).
 std::optional<Command> parse(const std::string& line,const std::string& stamp);
@@ -212,6 +237,8 @@ std::optional<uint64_t> controller(const discovery::Sampler&,uint64_t base,std::
 std::string lockTable(const discovery::Sampler&,uint64_t pc);
 // The masks the lock verb adds: every function (331 bits) and the D-pad set.
 std::array<uint32_t,InputWords> lockMask(bool all);
+// What the controller has in effect: `bitsA=N intA=0x.. bitsB=N intB=0x..`.
+std::string lockEffect(const discovery::Sampler&,uint64_t pc);
 // The pause readings as one line's items.
 std::string pauseState(const discovery::Sampler&,uint64_t base);
 // The function bits that went on and off between two snapshots.
@@ -228,6 +255,18 @@ bool rootListed(const discovery::Sampler&,uint64_t H,int layer,uint64_t el);
 // the reference count, centre-top anchor, position, size, white, the font size, word wrap, centred.
 struct Write {uint64_t offset;std::vector<uint8_t> bytes;};
 std::vector<Write> textResourceWrites(int32_t fontSize);
+// The fields of one element that decide whether it is drawn, as {key, value} in a fixed order (HUDText: its text ones too).
+using Fields=std::vector<std::pair<std::string,std::string>>;
+Fields elementFields(const discovery::Sampler&,uint64_t base,uint64_t H,uint64_t el);
+// `UIPROBE hud fields diff KEY a=.. b=..` for every key whose values differ.
+std::vector<std::string> fieldDiff(const char* a,const Fields&,const char* b,const Fields&);
+// The first HUDText of the tree (layer 0, then 1) that is drawn now (visible, ancestors visible, alpha, fade and opacity
+// above 0, text not empty) and not in skip; 0: none.
+uint64_t drawnText(const discovery::Sampler&,uint64_t base,uint64_t H,const std::vector<uint64_t>& skip);
+// Index of el among parent's children (-1: not there).
+int childIndex(const discovery::Sampler&,uint64_t parent,uint64_t el);
+// The byte writes of a field tweak (vis anc dirty alpha fade opacity snap units; empty for pos size show and unknown keys).
+std::vector<Write> tweakWrites(const Tweak&);
 
 // ---- H5: the scan, a few chunks a tick ----
 struct Region {uint64_t start=0,size=0;};
@@ -269,6 +308,10 @@ struct Native {
     std::function<uint64_t(uint64_t H,uint64_t stock,const std::vector<Write>&)> makeText;   // the element (0: none)
     std::function<void(uint64_t H,int layer,uint64_t el)> addRoot,removeRoot;
     std::function<void(uint64_t el,bool shown,float fade)> showElement;
+    std::function<uint64_t(uint64_t parent,uint64_t res)> cloneElement;                  // the child (0: none)
+    std::function<void(uint64_t parent,int index)> removeChild;
+    std::function<void(uint64_t el,float x,float y)> setPosition;                          // z and w kept
+    std::function<void(uint64_t el,float w,float h)> setSize;
     // Menus: the busy test, the dialogue (opens it and puts its two slots in; "" or why not), its slots back, quitting the
     // menu, the pause menu opener, the input lock calls, one byte written.
     std::function<bool()> busy;
@@ -310,13 +353,20 @@ public:
     void hook(const discovery::Sampler&,uint64_t base,uint64_t logic,double now,uint32_t thread);
     bool active() const;
     uint64_t element() const;
+    uint64_t clone() const;
     uint64_t made() const;
 private:
     void hookLocked(const discovery::Sampler&,uint64_t base,uint64_t logic,double now,uint32_t thread);
+    void ownLocked(const discovery::Sampler&,uint64_t base,uint64_t logic,double now);
+    void cloneLocked(const discovery::Sampler&,uint64_t base,uint64_t logic);
+    void tweakLocked(const discovery::Sampler&,uint64_t base);
+    uint64_t stockLocked(const discovery::Sampler&,uint64_t base,uint64_t logic,const char* verb);
     mutable std::mutex m_;const Native* n_=nullptr;bool hooked_=false;
     // Asked (game thread).
     bool wantShown_=false;int wantLayer_=0;std::u16string wantText_;double countSeconds_=0;size_t dumpMax_=0;double dumpAsked_=0;
     double lifeUntil_=0;uint64_t lifeCanvas_=0;
+    bool wantClone_=false;int cloneParentKind_=0;std::u16string cloneText_;std::vector<std::pair<bool,Tweak>> tweaks_;bool fieldsAsked_=false;uint64_t fieldsAt_=0;
+    uint64_t cloneEl_=0,cloneParent_=0;std::u16string cloneShown_;
     // Done (hook).
     uint64_t calls_=0,canvas_=0,el_=0;int layerIn_=-1;std::u16string shownText_;uint32_t thread_=0;size_t made_=0;
     double countStart_=-1;bool madeRefusal_=false;int threadChanges_=0;std::vector<std::string> out_;
@@ -353,12 +403,13 @@ private:
     double inputUntil_=0;std::optional<std::array<uint32_t,InputWords>> inputLast_;
     Scan scan_;uint64_t ds_=0;
     Hud hud_;
-    struct InputSnap {uint64_t at=0;std::array<uint32_t,InputWords> held{},pressed{},released{};};
+    struct InputSnap {uint64_t at=0,at2=0;std::array<uint32_t,InputWords> held{},pressed{},released{},held2{};int anyNow=-1,any=-1;};
+    std::optional<std::array<uint32_t,InputWords>> input2Last_;int anyLast_=-2;
     std::optional<InputSnap> readInput(const Frame&) const;
     double inputHoldNext_=0;
     Dialog dialog_;bool dialogUp_=false,dialogSeen_=false;double dialogSince_=0;std::string pauseLast_;
     std::vector<std::string> endDialog(const char* why);
-    struct Lock {uint64_t pc=0,world=0;double until=0,next=0;bool all=false;};std::optional<Lock> lock_;
+    struct Lock {uint64_t pc=0,world=0;double until=0,next=0;bool all=false,control=false;};std::optional<Lock> lock_;
     std::vector<std::string> unlock(const char* why);
     bool bridgeOn_=false;std::optional<uint8_t> bridgeSaved_;int bridgeLast_=-1;
 };

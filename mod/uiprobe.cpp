@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <stdexcept>
 #ifdef _WIN32
@@ -67,6 +68,9 @@ const std::vector<Pin>& pins(){
         {AddRootRva,{0x48,0x63,0xc2,0x48,0x81,0xc1,0x58,0x1e,0x00,0x00,0x48,0xc1,0xe0,0x04,0x49,0x8b},"HUD draw root add"},
         {RemoveRootRva,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x63,0xda,0x49,0x8b,0xd0,0x48,0xc1,0xe3,0x04},"HUD draw root remove"},
         {ShowElementRva,{0x48,0x8b,0xc4,0x53,0x55,0x48,0x83,0xec,0x58,0x0f,0xb6,0xea,0xc5,0xf8,0x29,0x78},"HUD element show"},
+        {CloneRva,{0x48,0x8b,0xc2,0x4c,0x8b,0xc1,0x48,0x8b,0x51,0x30,0x48,0x8b,0xc8,0xe9,-1,-1,-1,-1},"HUD child from a resource"},
+        {RemoveChildRva,{0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x41,0x48},"HUD child remove"},
+        {PositionRva,{0xc5,0xf8,0x10,0x02,0xc5,0xf8,0xc2,0x89,0xf0,0x00,0x00,0x00,0x00,0xc5,0xf9,0xd7},"HUD element position"},
         // Menus and input locks.
         {OpenPageRva,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x55},"open menu page"},
         {MenuResourceRva,{0x40,0x56,0x48,0x83,0xec,0x20,0x48,0x8b,0x81,0x88,0x03,0x00,0x00,0x48,0x8b,0xf1},"menu resource"},
@@ -102,8 +106,9 @@ std::string checkPins(const discovery::Sampler& s,uint64_t base){
 const char* usage(){
     return "uiprobe state | caption [TEXT|off] | info COLOUR|all [TEXT] | timer show KIND SECONDS [TEXT]|off|dump | "
            "guide show FUNCTION STYLE SECONDS [TEXT]|off|dump | tracker read|watch SECONDS|set I J TEXT | ds find [VTABLE]|dump [ADDR] [MAX] | "
-           "subtitle [SECONDS] [TEXT] | input SECONDS|off | hud state|dump [MAX]|show LAYER [TEXT]|text TEXT|count SECONDS|off|life SECONDS | "
-           "pause | dialog open PAUSE ROWS [TEXT]|close|read | pausemenu | lock all|dpad SECONDS|off | bridge on|off|read (each then the stamp)";}
+           "subtitle [SECONDS] [TEXT] | input SECONDS|off | hud state|dump [MAX]|show LAYER [TEXT]|text TEXT|count SECONDS|off|life SECONDS|fields [ADDR]|"
+           "set [clone] KEY=V[,V..]..|clone root|infolog [TEXT]|clone off | "
+           "pause | dialog open PAUSE ROWS [TEXT]|close|read | pausemenu | lock all|dpad|none SECONDS|off | bridge on|off|read (each then the stamp)";}
 const char* refusal(const Gate& g){
 #ifndef MUTANT_UIPROBE_GATE
     if(g.release)return "refused in a release build (lab only)";
@@ -210,6 +215,27 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
             return c;}
         if(m=="text"&&w.size()>=4){c.mode=Mode::Set;if(!text(3,MaxHudText)||!c.textGiven)return std::nullopt;return c;}
         if((m=="count"||m=="life")&&w.size()==4){const auto sec=seconds(w[3].text);if(!sec)return std::nullopt;c.mode=m=="count"?Mode::Count:Mode::Watch;c.seconds=*sec;return c;}
+        if(m=="fields"&&w.size()<=4){c.mode=Mode::Fields;
+            if(w.size()==4){const auto a=number(w[3].text);if(!a||!pointerLike(*a))return std::nullopt;c.address=*a;}
+            return c;}
+        if(m=="set"&&w.size()>=4){c.mode=Mode::Tune;size_t k=3;if(w[3].text=="clone"){c.clone=true;k=4;}
+            if(k>=w.size())return std::nullopt;
+            for(;k<w.size();++k){const auto& t=w[k].text;const auto eq=t.find('=');if(eq==std::string::npos||eq==0)return std::nullopt;
+                Tweak tw;tw.key=t.substr(0,eq);
+                static const std::map<std::string,int> arity{{"pos",2},{"size",2},{"show",1},{"vis",1},{"anc",1},{"dirty",1},{"alpha",1},{"fade",1},{"opacity",1},{"snap",1},{"units",4}};
+                const auto a=arity.find(tw.key);if(a==arity.end())return std::nullopt;
+                std::string rest=t.substr(eq+1);size_t at=0;
+                while(tw.n<4){const auto comma=rest.find(',',at);const std::string part=rest.substr(at,comma==std::string::npos?std::string::npos:comma-at);
+                    char* e=nullptr;const float f=std::strtof(part.c_str(),&e);if(part.empty()||!e||*e||!std::isfinite(f)||std::fabs(f)>100000.f)return std::nullopt;
+                    tw.v[size_t(tw.n++)]=f;if(comma==std::string::npos)break;at=comma+1;}
+                if(tw.n!=a->second)return std::nullopt;
+                c.tweaks.push_back(tw);}
+            return c;}
+        if(m=="clone"&&w.size()>=4){c.mode=Mode::Clone;
+            if(w[3].text=="off"&&w.size()==4){c.clone=false;c.mode=Mode::Clone;c.all=true;return c;}   // all: off
+            if(w[3].text=="root")c.parent=0;else if(w[3].text=="infolog")c.parent=1;else return std::nullopt;
+            if(!text(4,MaxHudText))return std::nullopt;
+            return c;}
         return std::nullopt;}
     if(v=="pause"){if(w.size()!=2)return std::nullopt;c.verb=Verb::Pause;return c;}
     if(v=="pausemenu"){if(w.size()!=2)return std::nullopt;c.verb=Verb::PauseMenu;return c;}
@@ -220,8 +246,8 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         const auto p=number(w[3].text),r=number(w[4].text);if(!p||*p>1||!r||!*r||*r>MaxDialogRows)return std::nullopt;
         c.mode=Mode::Show;c.pause=*p==1;c.rows=uint32_t(*r);if(!text(5))return std::nullopt;return c;}
     if(v=="lock"){c.verb=Verb::Lock;if(w.size()==3&&w[2].text=="off"){c.mode=Mode::Off;return c;}
-        if(w.size()!=4||(w[2].text!="all"&&w[2].text!="dpad"))return std::nullopt;
-        const auto sec=seconds(w[3].text);if(!sec)return std::nullopt;c.mode=Mode::Show;c.all=w[2].text=="all";c.seconds=*sec;return c;}
+        if(w.size()!=4||(w[2].text!="all"&&w[2].text!="dpad"&&w[2].text!="none"))return std::nullopt;
+        const auto sec=seconds(w[3].text);if(!sec)return std::nullopt;c.mode=Mode::Show;c.all=w[2].text=="all";c.control=w[2].text=="none";c.seconds=*sec;return c;}
     if(v=="bridge"){c.verb=Verb::Bridge;if(w.size()!=3)return std::nullopt;const auto& m=w[2].text;
         if(m=="on")c.mode=Mode::Show;else if(m=="off")c.mode=Mode::Off;else if(m=="read")c.mode=Mode::Read;else return std::nullopt;
         return c;}
@@ -460,6 +486,106 @@ std::vector<Write> textResourceWrites(int32_t fontSize){
     put(TrMode,uint32_t(2));                                                     // WordWrap
     put(TrAlign,uint8_t(2));                                                     // Center
     return w;}
+namespace {
+std::string floats(const discovery::Sampler& s,uint64_t at,size_t n){
+    std::string out;for(size_t i=0;i<n;++i){const auto v=rd<float>(s,at+4*i);out+=(i?",":"")+(v?num(*v):std::string("?"));}return out;}
+std::string ints(const discovery::Sampler& s,uint64_t at,size_t n){
+    std::string out;for(size_t i=0;i<n;++i){const auto v=rd<int32_t>(s,at+4*i);out+=(i?",":"")+(v?std::to_string(*v):std::string("?"));}return out;}
+std::string byteAt(const discovery::Sampler& s,uint64_t at){const auto v=rd<uint8_t>(s,at);return v?std::to_string(*v):std::string("?");}
+std::string qwordAt(const discovery::Sampler& s,uint64_t at){const auto v=rd<uint64_t>(s,at);return v?hex(*v):std::string("?");}
+// Where el's top ancestor is a draw root: "L0#i", "L1#i" or "none".
+std::string rootOf(const discovery::Sampler& s,uint64_t H,uint64_t top){
+    for(int L=0;L<Layers;++L){const uint64_t a=H+CanvasRoots+LayerStride*uint64_t(L);const auto n=rd<int32_t>(s,a);const auto data=ptrAt(s,a+8);
+        if(!n||*n<=0||*n>4096||!data)continue;
+        for(int32_t i=0;i<*n;++i){const auto v=rd<uint64_t>(s,*data+8ull*uint64_t(i));if(v&&*v==top)return "L"+std::to_string(L)+"#"+std::to_string(i);}}
+    return "none";}
+}
+Fields elementFields(const discovery::Sampler& s,uint64_t base,uint64_t H,uint64_t el){
+    Fields f;auto add=[&](const char* k,const std::string& v){f.emplace_back(k,v);};
+    const auto vt=rd<uint64_t>(s,el);
+    add("cls",vt?className(base,*vt):std::string("vt=?"));
+    const auto res=ptrAt(s,el+ElResource);add("res",res?hex(*res):std::string("0"));add("name","\""+(res?resName(s,*res):std::string())+"\"");
+    add("canvas",qwordAt(s,el+ElCanvas));
+    // The parent chain: depth, the top's draw-root slot, and whether every ancestor is visible.
+    uint64_t top=el;int depth=0;bool chainVisible=true;std::string chain;
+    for(auto p=ptrAt(s,el+ElParent);p&&size_t(depth)<MaxHudDepth;p=ptrAt(s,*p+ElParent)){
+        ++depth;top=*p;const auto pv=rd<uint8_t>(s,*p+ElVisible),pa=rd<uint8_t>(s,*p+ElAncestorsVisible);
+        if(!pv||!pa||!*pv||!*pa)chainVisible=false;
+        if(depth<=3){const auto pr=ptrAt(s,*p+ElResource);chain+=(depth>1?">":"")+(pr?resName(s,*pr):std::string("?"))+"("+byteAt(s,*p+ElVisible)+"/"+byteAt(s,*p+ElAncestorsVisible)+")";}}
+    add("parent",qwordAt(s,el+ElParent));add("depth",std::to_string(depth));add("chain",chain.empty()?"-":chain);add("chain_visible",chainVisible?"1":"0");
+    add("root",rootOf(s,H,top));
+    add("kids",ints(s,el+ElChildCount,1));add("list50",ints(s,el+ElListA,1));add("list60",ints(s,el+ElListB,1));
+    add("vis",byteAt(s,el+ElVisible));add("anc",byteAt(s,el+ElAncestorsVisible));add("b72",byteAt(s,el+ElFlag72));
+    add("color",floats(s,el+ElColor,4));add("opacity",floats(s,el+ElOpacity,1));add("scale",floats(s,el+ElScale,1));
+    add("fade",floats(s,el+ElFade,1));add("rate",floats(s,el+ElFadeRate,1));
+    const auto a=rd<float>(s,el+ElAlpha),fa=rd<float>(s,el+ElFade),op=rd<float>(s,el+ElOpacity);
+    add("drawn_alpha",a&&fa&&op?num(*a**fa**op):std::string("?"));
+    add("dirty",byteAt(s,el+ElDirty));add("snap",ints(s,el+ElSnap,1));add("units",ints(s,el+ElUnits,4));
+    add("pos",floats(s,el+ElPosition,4));add("size",floats(s,el+ElSize,2));add("xf",floats(s,el+ElTransform,16));
+    if(vt&&*vt==base+HudTextVtable){
+        add("typeface",qwordAt(s,el+TxTypeface));add("style",qwordAt(s,el+TxStyle));add("font",ints(s,el+TxFontSize,1));
+        add("layout",qwordAt(s,el+TxLayout));add("box",floats(s,el+TxBox,2));
+        const auto t=uiString(s,el+TextString);add("text",t?qt(*t):std::string("(unreadable)"));}
+    return f;}
+std::vector<std::string> fieldDiff(const char* a,const Fields& fa,const char* b,const Fields& fb){
+    std::vector<std::string> out;
+    for(const auto& [k,v]:fa){
+        if(k=="text")continue;
+        const auto it=std::find_if(fb.begin(),fb.end(),[&](const auto& p){return p.first==k;});
+        const std::string w=it==fb.end()?std::string("(none)"):it->second;
+#ifndef MUTANT_UIPROBE_FIELDDIFF
+        if(w==v)continue;
+#endif
+        out.push_back("UIPROBE hud fields diff "+k+" "+a+"="+v+" "+b+"="+w);}
+    return out;}
+uint64_t drawnText(const discovery::Sampler& s,uint64_t base,uint64_t H,const std::vector<uint64_t>& skip){
+    std::vector<uint64_t> seen;
+    for(int L=0;L<Layers;++L){
+        const uint64_t a=H+CanvasRoots+LayerStride*uint64_t(L);const auto n=rd<int32_t>(s,a);const auto data=ptrAt(s,a+8);
+        if(!n||*n<=0||*n>4096||!data)continue;
+        for(int32_t r=0;r<*n;++r){
+            const auto top=ptrAt(s,*data+8ull*uint64_t(r));if(!top)continue;
+            std::vector<std::pair<uint64_t,size_t>> stack{{*top,0}};
+            while(!stack.empty()&&seen.size()<MaxHudNodes){
+                const auto [el,depth]=stack.back();stack.pop_back();
+                if(std::find(seen.begin(),seen.end(),el)!=seen.end())continue;
+                seen.push_back(el);
+                const auto vis=rd<uint8_t>(s,el+ElVisible),anc=rd<uint8_t>(s,el+ElAncestorsVisible);
+                if(!vis||!anc||!*vis||!*anc)continue;   // hidden: so is everything under it
+                const auto vt=rd<uint64_t>(s,el);
+                if(vt&&*vt==base+HudTextVtable&&std::find(skip.begin(),skip.end(),el)==skip.end()){
+                    const auto al=rd<float>(s,el+ElAlpha),fa=rd<float>(s,el+ElFade),op=rd<float>(s,el+ElOpacity);const auto t=uiString(s,el+TextString);
+                    if(al&&fa&&op&&*al>0&&*fa>0&&*op>0&&t&&!t->empty())return el;}
+                const auto k=rd<int32_t>(s,el+ElChildCount);const auto kids=ptrAt(s,el+ElChildren);
+                if(!k||*k<=0||*k>4096||!kids||depth+1>MaxHudDepth)continue;
+                for(int32_t i=*k-1;i>=0;--i){const auto c=ptrAt(s,*kids+8ull*uint64_t(i));if(c)stack.push_back({*c,depth+1});}}}}
+    return 0;}
+int childIndex(const discovery::Sampler& s,uint64_t parent,uint64_t el){
+    if(!parent||!el)return -1;
+    const auto n=rd<int32_t>(s,parent+ElChildCount);const auto kids=ptrAt(s,parent+ElChildren);
+    if(!n||*n<=0||*n>4096||!kids)return -1;
+    for(int32_t i=0;i<*n;++i){const auto v=rd<uint64_t>(s,*kids+8ull*uint64_t(i));if(v&&*v==el)return i;}
+    return -1;}
+std::vector<Write> tweakWrites(const Tweak& t){
+    std::vector<Write> w;
+    auto put=[&](uint64_t at,auto v){std::vector<uint8_t> b(sizeof v);std::memcpy(b.data(),&v,sizeof v);w.push_back({at,b});};
+    if(t.key=="vis")put(ElVisible,uint8_t(t.v[0]!=0));
+    else if(t.key=="anc")put(ElAncestorsVisible,uint8_t(t.v[0]!=0));
+    else if(t.key=="dirty")put(ElDirty,uint8_t(t.v[0]!=0));
+    else if(t.key=="alpha")put(ElAlpha,t.v[0]);
+    else if(t.key=="opacity")put(ElOpacity,t.v[0]);
+    else if(t.key=="fade"){put(ElFade,t.v[0]);
+#ifndef MUTANT_UIPROBE_FADERATE
+        put(ElFadeRate,0.f);   // or the draw walk moves it on
+#endif
+    }
+    else if(t.key=="snap")put(ElSnap,int32_t(t.v[0]));
+    else if(t.key=="units")put(ElUnits,std::array<int32_t,4>{int32_t(t.v[0]),int32_t(t.v[1]),int32_t(t.v[2]),int32_t(t.v[3])});
+    return w;}
+std::string lockEffect(const discovery::Sampler& s,uint64_t pc){
+    auto bits=[&](uint64_t at)->std::string{std::array<uint32_t,InputWords> m{};if(!s.read(at,m.data(),sizeof m))return "?";int n=0;for(auto v:m)for(int k=0;k<32;++k)n+=(v>>k)&1;return std::to_string(n);};
+    const auto ia=rd<uint32_t>(s,pc+EffectIntA),ib=rd<uint32_t>(s,pc+EffectIntB);
+    return "bitsA="+bits(pc+EffectMaskA)+" intA="+(ia?hex(*ia):std::string("?"))+" bitsB="+bits(pc+EffectMaskB)+" intB="+(ib?hex(*ib):std::string("?"));}
 
 // ---- The dialogue's hooks' shared state ----
 std::vector<std::u16string> Dialog::extraRows(uint64_t ds){
@@ -478,6 +604,7 @@ std::u16string ascii16(const std::string& t){std::u16string u;for(char ch:t)u+=c
 }
 bool Hud::active() const {std::lock_guard<std::mutex> g(m_);return hooked_||lifeUntil_>0||dumpMax_;}
 uint64_t Hud::element() const {std::lock_guard<std::mutex> g(m_);return el_;}
+uint64_t Hud::clone() const {std::lock_guard<std::mutex> g(m_);return cloneEl_;}
 uint64_t Hud::made() const {std::lock_guard<std::mutex> g(m_);return made_;}
 std::vector<std::string> Hud::run(const Command& c,const Frame& f){
     std::lock_guard<std::mutex> g(m_);std::vector<std::string> out;auto say=[&](const std::string& l){out.push_back(l);};
@@ -489,7 +616,7 @@ std::vector<std::string> Hud::run(const Command& c,const Frame& f){
         return out;}
     if(c.mode==Mode::Watch){lifeUntil_=f.now+c.seconds;lifeCanvas_=H.value_or(0);
         say("UIPROBE hud life start seconds="+num(c.seconds)+" canvas="+hex(lifeCanvas_)+" in_world="+(f.inWorld?"1":"0")+" el="+hex(el_));return out;}
-    if(c.mode==Mode::Show&&!f.inWorld){say("UIPROBE hud refused: not in the world");return out;}
+    if((c.mode==Mode::Show||(c.mode==Mode::Clone&&!c.all))&&!f.inWorld){say("UIPROBE hud refused: not in the world");return out;}
     if((c.mode==Mode::Set||c.mode==Mode::Count)&&!wantShown_){say("UIPROBE hud refused: nothing shown (hud show first)");return out;}
     if(!hooked_){
         const std::string w=n_->hudHook?n_->hudHook(this):"no hook call";
@@ -503,6 +630,15 @@ std::vector<std::string> Hud::run(const Command& c,const Frame& f){
     case Mode::Set:wantText_=c.text;countSeconds_=0;say("UIPROBE hud text asked text="+qt(wantText_));break;
     case Mode::Count:countSeconds_=c.seconds;countStart_=-1;say("UIPROBE hud count asked seconds="+num(c.seconds));break;
     case Mode::Off:wantShown_=false;countSeconds_=0;say("UIPROBE hud off asked el="+hex(el_));break;
+    case Mode::Fields:fieldsAsked_=true;fieldsAt_=c.address;say("UIPROBE hud fields asked ours="+hex(el_)+" clone="+hex(cloneEl_)+" stock="+(c.address?hex(c.address):std::string("(first drawn HUDText)")));break;
+    case Mode::Tune:{std::string l="UIPROBE hud set asked target="+std::string(c.clone?"clone":"ours");
+        for(const auto& t:c.tweaks){tweaks_.push_back({c.clone,t});l+=" "+t.key+"=";for(int i=0;i<t.n;++i)l+=(i?",":"")+num(t.v[size_t(i)]);}
+        say(l);break;}
+    case Mode::Clone:
+        if(c.all){wantClone_=false;say("UIPROBE hud clone off asked el="+hex(cloneEl_));break;}
+        if(wantClone_&&cloneParentKind_!=c.parent){say("UIPROBE hud clone refused: one is under the "+std::string(cloneParentKind_?"info log":"root")+" (clone off first)");break;}
+        wantClone_=true;cloneParentKind_=c.parent;cloneText_=c.textGiven?c.text:u"OpenStrand clone";
+        say("UIPROBE hud clone asked parent="+std::string(c.parent?"infolog":"root")+" text="+qt(cloneText_));break;
     default:break;}
     return out;}
 std::vector<std::string> Hud::poll(const Frame& f){
@@ -532,10 +668,37 @@ void Hud::hookLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic,do
 #ifndef MUTANT_UIPROBE_CANVAS
         if(canvas_)out_.push_back("UIPROBE hud canvas changed old="+hex(canvas_)+" new="+hex(*H)+" dropped_el="+hex(el_)+" (not touched)");
         el_=0;layerIn_=-1;shownText_.clear();
+        if(cloneEl_)out_.push_back("UIPROBE hud canvas changed: clone el="+hex(cloneEl_)+" dropped (not touched)");
+        cloneEl_=0;cloneParent_=0;cloneShown_.clear();
 #endif
         canvas_=*H;}
     if(el_&&!rootListed(s,canvas_,layerIn_,el_)){out_.push_back("UIPROBE hud element gone el="+hex(el_)+" (not in its draw-root list; dropped, not touched)");el_=0;layerIn_=-1;shownText_.clear();}
+    if(cloneEl_&&childIndex(s,cloneParent_,cloneEl_)<0){out_.push_back("UIPROBE hud clone gone el="+hex(cloneEl_)+" (not a child of "+hex(cloneParent_)+" any more; dropped, not touched)");cloneEl_=0;cloneParent_=0;cloneShown_.clear();}
     if(dumpMax_){for(auto& l:hudTree(s,base,canvas_,dumpMax_,"hook"))out_.push_back(l);dumpMax_=0;}
+    ownLocked(s,base,logic,now);
+    cloneLocked(s,base,logic);
+    tweakLocked(s,base);
+    if(fieldsAsked_){fieldsAsked_=false;
+        const uint64_t stock=fieldsAt_?fieldsAt_:drawnText(s,base,canvas_,{el_,cloneEl_});
+        auto line=[&](const char* who,uint64_t el)->Fields{
+            if(!el){out_.push_back(std::string("UIPROBE hud fields who=")+who+" none");return {};}
+            const Fields f=elementFields(s,base,canvas_,el);std::string l=std::string("UIPROBE hud fields who=")+who+" at="+hex(el);
+            for(const auto& [k,v]:f)l+=" "+k+"="+v;
+            out_.push_back(l);return f;};
+        const Fields o=line("ours",el_),c=line("clone",cloneEl_),k=line("stock",stock);
+        if(!o.empty()&&!k.empty())for(auto& l:fieldDiff("ours",o,"stock",k))out_.push_back(l);
+        if(!c.empty()&&!k.empty())for(auto& l:fieldDiff("clone",c,"stock",k))out_.push_back(l);
+        out_.push_back("UIPROBE hud fields end");}}
+uint64_t Hud::stockLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic,const char* verb){
+    const auto res=ptrAt(s,logic+LogicResource);const uint64_t stock=res?ptrAt(s,*res+InfoLogTextElement).value_or(0):0;
+#ifndef MUTANT_UIPROBE_STOCK
+    const auto vt=stock?rd<uint64_t>(s,stock):std::nullopt;
+    if(!vt||*vt!=base+TextResVtable){out_.push_back(std::string("UIPROBE hud ")+verb+" refused: the info log's TextElements ("+hex(stock)+") is not a HUDTextResource");return 0;}
+#else
+    (void)base;
+#endif
+    return stock;}
+void Hud::ownLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic,double now){
     if(!wantShown_){
         if(el_){n_->showElement(el_,false,0.f);
 #ifndef MUTANT_UIPROBE_HUDREMOVE
@@ -546,18 +709,20 @@ void Hud::hookLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic,do
         return;}
     if(!el_){
         if(made_>=MaxHudElements){if(!madeRefusal_)out_.push_back("UIPROBE hud show refused: "+std::to_string(MaxHudElements)+" elements made in this process");madeRefusal_=true;wantShown_=false;return;}
-        const auto res=ptrAt(s,logic+LogicResource);const uint64_t stock=res?ptrAt(s,*res+InfoLogTextElement).value_or(0):0;
-#ifndef MUTANT_UIPROBE_STOCK
-        const auto vt=stock?rd<uint64_t>(s,stock):std::nullopt;
-        if(!vt||*vt!=base+TextResVtable){out_.push_back("UIPROBE hud show refused: the info log's TextElements ("+hex(stock)+") is not a HUDTextResource");wantShown_=false;return;}
-#endif
+        const uint64_t stock=stockLocked(s,base,logic,"show");if(!stock){wantShown_=false;return;}
         const int32_t font=rd<int32_t>(s,stock+TrFontSize).value_or(0);
         const uint64_t el=n_->makeText(canvas_,stock,textResourceWrites(font));++made_;
         if(!el){out_.push_back("UIPROBE hud show refused: the factory made no element");wantShown_=false;return;}
         n_->addRoot(canvas_,wantLayer_,el);el_=el;layerIn_=wantLayer_;shownText_.clear();
+        // A draw root's fade (+0xa8) is constructed 0 and the root path never sets it (ui1: made, listed, never drawn); a
+        // show sets it only when +0x70 changes, and +0x70 is constructed 1. So hide, then show: fade 1, no fade-in.
+#ifndef MUTANT_UIPROBE_FADE
+        n_->showElement(el,false,0.f);
+#endif
         n_->showElement(el,true,0.f);
         out_.push_back("UIPROBE hud created el="+hex(el)+" canvas="+hex(canvas_)+" layer="+std::to_string(layerIn_)+" stock="+hex(stock)+" font="+std::to_string(font)+
-            " listed="+(rootListed(s,canvas_,layerIn_,el)?"1":"0")+" made="+std::to_string(made_));}
+            " listed="+(rootListed(s,canvas_,layerIn_,el)?"1":"0")+" made="+std::to_string(made_)+" vis="+byteAt(s,el+ElVisible)+"/"+byteAt(s,el+ElAncestorsVisible)+
+            " fade="+floats(s,el+ElFade,1)+" opacity="+floats(s,el+ElOpacity,1)+" alpha="+floats(s,el+ElAlpha,1));}
     if(layerIn_!=wantLayer_){n_->removeRoot(canvas_,layerIn_,el_);n_->addRoot(canvas_,wantLayer_,el_);
         out_.push_back("UIPROBE hud moved el="+hex(el_)+" from="+std::to_string(layerIn_)+" to="+std::to_string(wantLayer_));layerIn_=wantLayer_;}
     std::u16string t=wantText_;bool counting=false;
@@ -566,6 +731,46 @@ void Hud::hookLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic,do
         else{countSeconds_=0;out_.push_back("UIPROBE hud count end");t=shownText_;}}
     if(t!=shownText_){n_->setText(el_,t);shownText_=t;const auto back=uiString(s,el_+TextString);
         out_.push_back(std::string(counting?"UIPROBE hud count":"UIPROBE hud text set")+" el="+hex(el_)+" text="+qt(t)+" now="+(back?qt(*back):std::string("(unreadable)")));}}
+void Hud::cloneLocked(const discovery::Sampler& s,uint64_t base,uint64_t logic){
+    if(!wantClone_){
+        if(cloneEl_){const int i=childIndex(s,cloneParent_,cloneEl_);n_->showElement(cloneEl_,false,0.f);
+#ifndef MUTANT_UIPROBE_CLONE_REMOVE
+            if(i>=0)n_->removeChild(cloneParent_,i);
+#endif
+            out_.push_back("UIPROBE hud clone removed el="+hex(cloneEl_)+" parent="+hex(cloneParent_)+" index="+std::to_string(i)+" still_child="+(childIndex(s,cloneParent_,cloneEl_)>=0?"1":"0"));
+            cloneEl_=0;cloneParent_=0;cloneShown_.clear();}
+        return;}
+    if(!cloneEl_){
+        if(made_>=MaxHudElements){out_.push_back("UIPROBE hud clone refused: "+std::to_string(MaxHudElements)+" elements made in this process");wantClone_=false;return;}
+        uint64_t parent=0;
+        if(cloneParentKind_==0){const auto data=ptrAt(s,canvas_+CanvasRoots+8);const auto n=rd<int32_t>(s,canvas_+CanvasRoots);
+            if(data&&n&&*n>0)parent=ptrAt(s,*data).value_or(0);}
+        else{const auto slot=ptrAt(s,logic+InfoLogSlot0);parent=slot?ptrAt(s,*slot+ElParent).value_or(0):0;}
+        if(!parent){out_.push_back(std::string("UIPROBE hud clone refused: no parent (")+(cloneParentKind_?"the info log's first line slot has none":"no layer-0 draw root")+")");wantClone_=false;return;}
+        const uint64_t stock=stockLocked(s,base,logic,"clone");if(!stock){wantClone_=false;return;}
+        const uint64_t el=n_->cloneElement(parent,stock);++made_;
+        if(!el){out_.push_back("UIPROBE hud clone refused: the factory made no element");wantClone_=false;return;}
+        n_->showElement(el,true,0.f);
+        cloneEl_=el;cloneParent_=parent;cloneShown_.clear();
+        const auto pr=ptrAt(s,parent+ElResource);
+        out_.push_back("UIPROBE hud clone made el="+hex(el)+" parent="+hex(parent)+" parent_name=\""+(pr?resName(s,*pr):std::string())+"\" index="+std::to_string(childIndex(s,parent,el))+
+            " made="+std::to_string(made_)+" vis="+byteAt(s,el+ElVisible)+"/"+byteAt(s,el+ElAncestorsVisible)+" fade="+floats(s,el+ElFade,1)+" rate="+floats(s,el+ElFadeRate,1)+
+            " pos="+floats(s,el+ElPosition,2)+" size="+floats(s,el+ElSize,2));}
+    if(cloneText_!=cloneShown_){n_->setText(cloneEl_,cloneText_);cloneShown_=cloneText_;const auto back=uiString(s,cloneEl_+TextString);
+        out_.push_back("UIPROBE hud clone text set el="+hex(cloneEl_)+" text="+qt(cloneText_)+" now="+(back?qt(*back):std::string("(unreadable)")));}}
+void Hud::tweakLocked(const discovery::Sampler& s,uint64_t base){
+    (void)base;
+    for(const auto& [clone,t]:tweaks_){
+        const uint64_t el=clone?cloneEl_:el_;const char* who=clone?"clone":"ours";
+        if(!el){out_.push_back(std::string("UIPROBE hud set refused: no element (")+who+") for "+t.key);continue;}
+        if(t.key=="pos")n_->setPosition(el,t.v[0],t.v[1]);
+        else if(t.key=="size")n_->setSize(el,t.v[0],t.v[1]);
+        else if(t.key=="show")n_->showElement(el,t.v[0]!=0,0.f);
+        else for(const auto& w:tweakWrites(t))n_->writeBytes(el+w.offset,w.bytes);
+        out_.push_back(std::string("UIPROBE hud set ")+who+" el="+hex(el)+" "+t.key+" now: pos="+floats(s,el+ElPosition,2)+" size="+floats(s,el+ElSize,2)+
+            " vis="+byteAt(s,el+ElVisible)+"/"+byteAt(s,el+ElAncestorsVisible)+" alpha="+floats(s,el+ElAlpha,1)+" fade="+floats(s,el+ElFade,1)+" opacity="+floats(s,el+ElOpacity,1)+
+            " dirty="+byteAt(s,el+ElDirty)+" snap="+ints(s,el+ElSnap,1)+" units="+ints(s,el+ElUnits,4));}
+    tweaks_.clear();}
 
 void Scan::start(std::vector<Region> regions,uint64_t target){
     regions_.clear();total_=0;
@@ -728,8 +933,10 @@ std::vector<std::string> Lab::run(const Command& c,const Frame& f){
         if(c.mode==Mode::Off){inputUntil_=0;inputLast_.reset();say("UIPROBE input off");return out;}
         const auto snap=readInput(f);if(!snap){say("UIPROBE input refused: no input snapshot (hub+0x340) or its bitsets do not read");return out;}
         inputUntil_=f.now+c.seconds;inputLast_=snap->held;inputHoldNext_=f.now;
-        say("UIPROBE input start seconds="+num(c.seconds)+" at="+hex(snap->at)+" device="+(f.device?std::to_string(*f.device):std::string("unknown"))+
-            " held="+bitList(diffBits({},snap->held).on)+" pressed="+bitList(diffBits({},snap->pressed).on)+" released="+bitList(diffBits({},snap->released).on));
+        input2Last_.reset();if(snap->at2)input2Last_=snap->held2;anyLast_=snap->anyNow*2+snap->any;
+        say("UIPROBE input start seconds="+num(c.seconds)+" at="+hex(snap->at)+" in_world="+(f.inWorld?"1":"0")+" device="+(f.device?std::to_string(*f.device):std::string("unknown"))+
+            " held="+bitList(diffBits({},snap->held).on)+" pressed="+bitList(diffBits({},snap->pressed).on)+" released="+bitList(diffBits({},snap->released).on)+
+            " any_now="+std::to_string(snap->anyNow)+" any="+std::to_string(snap->any)+" second="+(snap->at2?hex(snap->at2)+" second_held="+bitList(diffBits({},snap->held2).on):std::string("none")));
         return out;}
     case Verb::Hud:return hud_.run(c,f);
     case Verb::Pause:say("UIPROBE pause "+pauseState(*f.s,f.base)+" busy="+(U?(n_.busy()?"1":"0"):"?"));return out;
@@ -767,9 +974,11 @@ std::vector<std::string> Lab::run(const Command& c,const Frame& f){
         if(!needWorld("lock"))return out;
         if(lock_){say("UIPROBE lock refused: one is on (lock off first)");return out;}
         std::string why;const auto pc=controller(*f.s,f.base,why);if(!pc){say("UIPROBE lock refused: "+why);return out;}
-        n_.lock(*pc,LockId,c.all,lockMask(c.all));
-        lock_=Lock{*pc,f.world,f.now+c.seconds,f.now,c.all};
-        say("UIPROBE lock on mode="+std::string(c.all?"all":"dpad")+" pc="+hex(*pc)+" seconds="+num(c.seconds)+" table="+lockTable(*f.s,*pc));
+        const std::string before=lockEffect(*f.s,*pc);
+        if(!c.control)n_.lock(*pc,LockId,c.all,lockMask(c.all));
+        lock_=Lock{*pc,f.world,f.now+c.seconds,f.now,c.all,c.control};
+        say("UIPROBE lock on mode="+std::string(c.control?"none":c.all?"all":"dpad")+" pc="+hex(*pc)+" seconds="+num(c.seconds)+" table="+lockTable(*f.s,*pc)+
+            " effect_before="+before+" effect="+lockEffect(*f.s,*pc));
         return out;}
     case Verb::Bridge:{
         const uint64_t top=U?ptrAt(*f.s,U+HubTopMenu).value_or(0):0;const auto v=top?rd<uint8_t>(*f.s,top+TopMenuBridge):std::nullopt;
@@ -791,6 +1000,9 @@ std::optional<Lab::InputSnap> Lab::readInput(const Frame& f) const {
     const uint64_t U=hub(f);const auto I=U?ptrAt(*f.s,U+HubInput):std::nullopt;if(!I)return std::nullopt;
     InputSnap n;n.at=*I;
     if(!f.s->read(*I+InputHeld,n.held.data(),sizeof n.held)||!f.s->read(*I+InputPressed,n.pressed.data(),sizeof n.pressed)||!f.s->read(*I+InputReleased,n.released.data(),sizeof n.released))return std::nullopt;
+    if(const auto a=rd<uint8_t>(*f.s,*I+InputAnyNow))n.anyNow=*a;
+    if(const auto a=rd<uint8_t>(*f.s,*I+InputAny))n.any=*a;
+    if(const auto I2=ptrAt(*f.s,U+HubInput2);I2&&f.s->read(*I2+InputHeld,n.held2.data(),sizeof n.held2))n.at2=*I2;
     return n;}
 std::vector<std::string> Lab::endDialog(const char* why){
     std::vector<std::string> out=dialog_.drain();
@@ -799,8 +1011,11 @@ std::vector<std::string> Lab::endDialog(const char* why){
     dialog_.clear();dialogUp_=false;return out;}
 std::vector<std::string> Lab::unlock(const char* why){
     std::vector<std::string> out;if(!lock_)return out;
-    n_.unlock(lock_->pc,LockId);
-    out.push_back(std::string("UIPROBE lock off why=")+why+" pc="+hex(lock_->pc));
+#ifndef MUTANT_UIPROBE_CONTROL
+    if(!lock_->control)
+#endif
+        n_.unlock(lock_->pc,LockId);
+    out.push_back(std::string("UIPROBE lock off why=")+why+" mode="+(lock_->control?"none":lock_->all?"all":"dpad")+" pc="+hex(lock_->pc));
     lock_.reset();return out;}
 std::vector<std::string> Lab::shutdown(){
     std::vector<std::string> out;if(!bound_)return out;
@@ -831,8 +1046,13 @@ std::vector<std::string> Lab::frame(const Frame& f){
                     for(size_t i=0;i<lines.size();++i)if(i>=trackerLast_.size()||trackerLast_[i]!=now[i])out.push_back("UIPROBE tracker line "+lines[i].where+" el="+hex(lines[i].element)+" text=\""+lines[i].text+"\"");
                     trackerLast_=now;}}}}
     if(inputUntil_>0){
-        if(f.now>=inputUntil_){inputUntil_=0;inputLast_.reset();out.push_back("UIPROBE input end");}
+        if(f.now>=inputUntil_){inputUntil_=0;inputLast_.reset();input2Last_.reset();out.push_back("UIPROBE input end");}
         else if(const auto snap=readInput(f)){
+            const int any=snap->anyNow*2+snap->any;
+            if(any!=anyLast_){out.push_back("UIPROBE input any t="+num(f.now)+" now="+std::to_string(snap->anyNow)+" ever="+std::to_string(snap->any));anyLast_=any;}
+            if(snap->at2&&input2Last_&&snap->held2!=*input2Last_){const auto d2=diffBits(*input2Last_,snap->held2);
+                out.push_back("UIPROBE input second t="+num(f.now)+" at="+hex(snap->at2)+" held_on="+bitList(d2.on)+" held_off="+bitList(d2.off));}
+            if(snap->at2)input2Last_=snap->held2;
             const std::array<uint32_t,InputWords> none{};const bool edges=snap->pressed!=none||snap->released!=none;
             if(inputLast_&&(snap->held!=*inputLast_||edges)){
                 const auto d=diffBits(*inputLast_,snap->held);
@@ -867,7 +1087,8 @@ std::vector<std::string> Lab::frame(const Frame& f){
         else if(f.now>=lock_->until)for(auto& l:unlock("time up"))out.push_back(l);
 #endif
         else if(f.now>=lock_->next){lock_->next=f.now+0.5;
-            out.push_back("UIPROBE lock t="+num(f.now)+" pos="+(f.position?num((*f.position)[0])+","+num((*f.position)[1])+","+num((*f.position)[2]):std::string("?"))+" table="+lockTable(*f.s,lock_->pc));}}
+            out.push_back("UIPROBE lock t="+num(f.now)+" pos="+(f.position?num((*f.position)[0])+","+num((*f.position)[1])+","+num((*f.position)[2]):std::string("?"))+" table="+lockTable(*f.s,lock_->pc)+
+                " effect="+lockEffect(*f.s,lock_->pc));}}
     if(bridgeOn_){
         const uint64_t U=hub(f);const auto top=U?ptrAt(*f.s,U+HubTopMenu):std::nullopt;const auto v=top?rd<uint8_t>(*f.s,*top+TopMenuBridge):std::nullopt;
         if(v&&*v!=0){
@@ -1036,6 +1257,12 @@ Native native(const discovery::Sampler& s){
     n.addRoot=[b](uint64_t H,int layer,uint64_t el){reinterpret_cast<void(*)(uint64_t,int32_t,uint64_t)>(b+AddRootRva)(H,layer,el);};
     n.removeRoot=[b](uint64_t H,int layer,uint64_t el){reinterpret_cast<void(*)(uint64_t,int32_t,uint64_t)>(b+RemoveRootRva)(H,layer,el);};
     n.showElement=[b](uint64_t el,bool on,float fade){reinterpret_cast<void(*)(uint64_t,uint8_t,float)>(b+ShowElementRva)(el,on?1:0,fade);};
+    n.cloneElement=[b](uint64_t parent,uint64_t res)->uint64_t{return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t)>(b+CloneRva)(parent,res);};
+    n.removeChild=[b](uint64_t parent,int i){reinterpret_cast<void(*)(uint64_t,int32_t)>(b+RemoveChildRva)(parent,i);};
+    n.setPosition=[b](uint64_t el,float x,float y){alignas(16) float p[4];std::memcpy(p,reinterpret_cast<const void*>(el+ElPosition),sizeof p);p[0]=x;p[1]=y;
+        reinterpret_cast<void(*)(uint64_t,float*)>(b+PositionRva)(el,p);};
+    n.setSize=[](uint64_t el,float w,float h){alignas(8) float z[2]={w,h};const uint64_t vt=*reinterpret_cast<const uint64_t*>(el);
+        reinterpret_cast<void(*)(uint64_t,float*)>(*reinterpret_cast<const uint64_t*>(vt+SizeSlot))(el,z);};
     // Menus.
     n.busy=[b,sp]{uint64_t U=0;if(!sp->read(b+HubGlobal,&U,8)||!U)return true;return reinterpret_cast<uint8_t(*)(uint64_t,uint8_t)>(b+BusyRva)(U,0)!=0;};
     n.dialogOpen=[b,sp](Dialog* d,const std::vector<std::u16string>& rows,const std::u16string& body,bool pause)->std::string{

@@ -28,7 +28,7 @@ struct World {
 struct Rig {
     World w;mod::discovery::Sampler s{[this](uint64_t a,void* o,size_t n){return w.read(a,o,n);},Image};
     Lab lab;int adds=0,shows=0,hides=0,removes=0,writes=0,texts=0,guideShows=0;
-    int hooks=0,made=0,roots=0,unroots=0,shownEls=0,hiddenEls=0,restores=0,locks=0,unlocks=0,quits=0,pauseMenus=0;bool busyNow=false;uint64_t nextEl=0x31000000ULL;uint64_t nextAlloc=0x30000000ULL;std::vector<std::pair<uint64_t,float>> written;
+    int hooks=0,made=0,childRemoves=0,roots=0,unroots=0,shownEls=0,hiddenEls=0,restores=0,locks=0,unlocks=0,quits=0,pauseMenus=0;bool busyNow=false;uint64_t nextEl=0x31000000ULL;uint64_t nextAlloc=0x30000000ULL;std::vector<std::pair<uint64_t,float>> written;
     Rig(){
         w.put<uint64_t>(Image+HubGlobal,Hub);w.put<uint64_t>(Hub+HubTimer,TimerObj);
         for(auto off:TimerLists){w.put<int32_t>(TimerObj+off,0);w.put<uint64_t>(TimerObj+off+8,TimerArr+off*8);}
@@ -49,13 +49,27 @@ struct Rig {
         n.subtitle=[](const std::u16string&,float){};
         n.regions=[]{return std::vector<Region>{};};
         n.hudHook=[this](Hud*){++hooks;return std::string();};
-        n.makeText=[this](uint64_t H,uint64_t,const std::vector<Write>&)->uint64_t{++made;const uint64_t el=nextEl;nextEl+=0x1000;w.put<uint64_t>(el,Image+HudTextVtable);w.put<uint64_t>(el+ElCanvas,H);return el;};
+        // As the game's: constructed visible with ancestors visible, fade 0 (HUDElement ctor 0x36fa920), opacity and alpha 1.
+        n.makeText=[this](uint64_t H,uint64_t,const std::vector<Write>&)->uint64_t{++made;const uint64_t el=nextEl;nextEl+=0x1000;w.put<uint64_t>(el,Image+HudTextVtable);w.put<uint64_t>(el+ElCanvas,H);
+            w.put<uint8_t>(el+ElVisible,1);w.put<uint8_t>(el+ElAncestorsVisible,1);w.put<float>(el+ElFade,0.f);w.put<float>(el+ElAlpha,1.f);w.put<float>(el+ElOpacity,1.f);w.put<uint64_t>(el+ElParent,0);return el;};
+        // 0x36fb8b0: a child of parent, its ancestors' visibility and fade from the parent (0x36fb8d0).
+        n.cloneElement=[this](uint64_t parent,uint64_t)->uint64_t{++made;const uint64_t el=nextEl;nextEl+=0x1000;w.put<uint64_t>(el,Image+HudTextVtable);w.put<uint64_t>(el+ElCanvas,w.get<uint64_t>(parent+ElCanvas));
+            const bool pv=w.get<uint8_t>(parent+ElVisible)&&w.get<uint8_t>(parent+ElAncestorsVisible);
+            w.put<uint8_t>(el+ElVisible,1);w.put<uint8_t>(el+ElAncestorsVisible,pv);w.put<float>(el+ElFade,pv?1.f:0.f);w.put<float>(el+ElAlpha,1.f);w.put<float>(el+ElOpacity,1.f);w.put<uint64_t>(el+ElParent,parent);
+            const int32_t c=w.get<int32_t>(parent+ElChildCount);w.put<uint64_t>(w.get<uint64_t>(parent+ElChildren)+8*uint64_t(c),el);w.put<int32_t>(parent+ElChildCount,c+1);return el;};
+        n.removeChild=[this](uint64_t parent,int i){++childRemoves;const int32_t c=w.get<int32_t>(parent+ElChildCount);const uint64_t d=w.get<uint64_t>(parent+ElChildren);
+            for(int32_t k=i;k+1<c;++k)w.put<uint64_t>(d+8*uint64_t(k),w.get<uint64_t>(d+8*uint64_t(k+1)));
+            w.put<int32_t>(parent+ElChildCount,c-1);};
+        n.setPosition=[this](uint64_t el,float x,float y){w.put<float>(el+ElPosition,x);w.put<float>(el+ElPosition+4,y);};
+        n.setSize=[this](uint64_t el,float x,float y){w.put<float>(el+ElSize,x);w.put<float>(el+ElSize+4,y);};
         n.addRoot=[this](uint64_t H,int L,uint64_t el){++roots;const uint64_t a=H+CanvasRoots+LayerStride*uint64_t(L);const int32_t c=w.get<int32_t>(a);uint64_t data=w.get<uint64_t>(a+8);
             if(!data){data=0x32000000ULL+0x10000*uint64_t(L)+(H&0xff000);w.put<uint64_t>(a+8,data);}
             w.put<uint64_t>(data+8*uint64_t(c),el);w.put<int32_t>(a,c+1);};
         n.removeRoot=[this](uint64_t H,int L,uint64_t el){++unroots;const uint64_t a=H+CanvasRoots+LayerStride*uint64_t(L);const int32_t c=w.get<int32_t>(a);const uint64_t data=w.get<uint64_t>(a+8);
             for(int32_t i=0;i<c;++i)if(w.get<uint64_t>(data+8*uint64_t(i))==el){for(int32_t k=i;k+1<c;++k)w.put<uint64_t>(data+8*uint64_t(k),w.get<uint64_t>(data+8*uint64_t(k+1)));w.put<int32_t>(a,c-1);return;}};
-        n.showElement=[this](uint64_t,bool on,float){on?++shownEls:++hiddenEls;};
+        // 0x37028c0: nothing when +0x70 already says so; with the ancestors visible a zero fade time sets the fade at once.
+        n.showElement=[this](uint64_t el,bool on,float){on?++shownEls:++hiddenEls;if(w.get<uint8_t>(el+ElVisible)==uint8_t(on))return;w.put<uint8_t>(el+ElVisible,uint8_t(on));
+            if(w.get<uint8_t>(el+ElAncestorsVisible))w.put<float>(el+ElFade,on?1.f:0.f);};
         n.busy=[this]{return busyNow;};
         n.dialogOpen=[this](Dialog* d,const std::vector<std::u16string>& rows,const std::u16string&,bool){d->want(rows);w.put<uint8_t>(DlgObj+DlgUp,1);w.put<uint64_t>(Hub+HubMenuPending,DlgObj);return std::string();};
         n.dialogRestore=[this]{++restores;};
@@ -233,6 +247,13 @@ static void testInput(){
     r.w.put<uint32_t>(I+InputHeld,0);r.w.put<uint32_t>(I+InputReleased,1u<<0x1e);
     out=r.lab.frame(r.frame(1.3));CHECK(has(out,"held_off=0x1e")&&has(out,"released=0x1e"));
     CHECK(has(r.lab.frame(r.frame(6)),"input end"));
+    // The second snapshot and the "any input" bytes.
+    const uint64_t I2=0x29100000ULL;r.w.put<uint64_t>(Hub+HubInput2,I2);for(size_t k=0;k<InputWords;++k)r.w.put<uint32_t>(I2+InputHeld+4*k,0);
+    r.w.put<uint8_t>(I+InputAnyNow,0);r.w.put<uint8_t>(I+InputAny,0);
+    out=r.say("uiprobe input 5",r.frame(10));CHECK(has(out,"any_now=0 any=0 second=0x29100000 second_held=none")&&has(out,"in_world=1"));
+    r.w.put<uint8_t>(I+InputAnyNow,1);r.w.put<uint8_t>(I+InputAny,1);r.w.put<uint32_t>(I2+InputHeld+4*3,1u<<(0x75-96));
+    out=r.lab.frame(r.frame(10.1));CHECK(has(out,"input any t=10.10 now=1 ever=1")&&has(out,"input second t=10.10 at=0x29100000 held_on=0x75"));
+    CHECK(!has(r.lab.frame(r.frame(10.2)),"input second"));
 }
 static void testHudParse(){
     const auto d=parse("uiprobe hud dump 300 S1","S1");CHECK(d&&d->verb==Verb::Hud&&d->mode==Mode::Dump&&d->max==300);
@@ -251,6 +272,15 @@ static void testHudParse(){
     CHECK(!parse("uiprobe lock some 10 S1","S1"));
     CHECK(parse("uiprobe bridge on S1","S1")->mode==Mode::Show);
     CHECK(parse("uiprobe pause S1","S1")->verb==Verb::Pause&&parse("uiprobe pausemenu S1","S1")->verb==Verb::PauseMenu);
+    const auto ln=parse("uiprobe lock none 5 S1","S1");CHECK(ln&&ln->control&&!ln->all);
+    const auto fd=parse("uiprobe hud fields 0x12345678 S1","S1");CHECK(fd&&fd->mode==Mode::Fields&&fd->address==0x12345678);
+    CHECK(parse("uiprobe hud fields S1","S1")->address==0&&!parse("uiprobe hud fields 5 S1","S1"));
+    const auto st=parse("uiprobe hud set clone pos=10,-20.5 fade=1 units=0,0,1,1 S1","S1");
+    CHECK(st&&st->mode==Mode::Tune&&st->clone&&st->tweaks.size()==3&&st->tweaks[0].key=="pos"&&st->tweaks[0].v[1]==-20.5f&&st->tweaks[2].n==4);
+    CHECK(!parse("uiprobe hud set pos=1 S1","S1")&&!parse("uiprobe hud set colour=1 S1","S1")&&!parse("uiprobe hud set fade=x S1","S1")&&!parse("uiprobe hud set S1","S1"));
+    CHECK(!parse("uiprobe hud set clone S1","S1")&&!parse("uiprobe hud set fade=1e9 S1","S1"));
+    const auto cl=parse("uiprobe hud clone infolog Hi there S1","S1");CHECK(cl&&cl->mode==Mode::Clone&&cl->parent==1&&!cl->all&&cl->text==u"Hi there");
+    CHECK(parse("uiprobe hud clone off S1","S1")->all&&!parse("uiprobe hud clone left S1","S1"));
 }
 static void testHudTree(){
     Rig r;const uint64_t H=0x36000000ULL,A=0x36100000ULL,B=0x36101000ULL,C=0x36102000ULL,Res=0x36103000ULL;
@@ -281,8 +311,9 @@ static void testHud(){
     CHECK(has(r.say("uiprobe hud text x",r.frame(0)),"nothing shown"));
     CHECK(has(r.say("uiprobe hud show 0 Hello",r.frame(0)),"hook in")&&r.hooks==1);
     h.hook(r.s,Image,L,10,7);auto out=r.lab.frame(r.frame(0.1));
-    CHECK(has(out,"hook first call thread=7")&&has(out,"hud created")&&has(out,"listed=1")&&has(out,"text set")&&r.made==1&&r.roots==1&&r.shownEls==1);
+    CHECK(has(out,"hook first call thread=7")&&has(out,"hud created")&&has(out,"listed=1")&&has(out,"text set")&&r.made==1&&r.roots==1);
     const uint64_t el=h.element();CHECK(el&&rootListed(r.s,H,0,el));
+    CHECK(r.w.get<float>(el+ElFade)==1.f&&has(out,"vis=1/1 fade=1.00"));   // ui1: a root whose fade stayed 0 is never drawn
     h.hook(r.s,Image,L,10.1,7);CHECK(r.made==1&&r.texts==1);
     r.say("uiprobe hud text <color name=cyan>Hi</color>",r.frame(0.2));h.hook(r.s,Image,L,10.2,7);
     CHECK(has(r.lab.frame(r.frame(0.3)),"now=\"<color name=cyan>Hi</color>\""));
@@ -300,7 +331,7 @@ static void testHud(){
     out=r.lab.frame(r.frame(0.8));CHECK(has(out,"element gone")&&r.made==3);
     // off: hidden and out of its list.
     const uint64_t last=h.element();r.say("uiprobe hud off",r.frame(0.9));h.hook(r.s,Image,L,105,7);
-    CHECK(r.hiddenEls==1&&!rootListed(r.s,H2,1,last)&&h.element()==0);
+    CHECK(r.w.get<uint8_t>(last+ElVisible)==0&&!rootListed(r.s,H2,1,last)&&h.element()==0);
     // dump from the hook, then from the tick when the hook does not run.
     r.say("uiprobe hud dump",r.frame(1));h.hook(r.s,Image,L,106,7);CHECK(has(r.lab.frame(r.frame(1.1)),"hud tree from=hook"));
     r.say("uiprobe hud dump",r.frame(2));out=r.lab.frame(r.frame(2.5));CHECK(!has(out,"hud tree")&&has(out,"hook idle"));
@@ -314,6 +345,54 @@ static void testHud(){
     Rig q;q.player(H);q.w.put<uint64_t>(L+LogicCanvas,H);q.w.put<uint64_t>(L+LogicResource,Res);q.w.put<uint64_t>(Res+InfoLogTextElement,Stock);q.w.put<uint64_t>(Stock,Image+0x1234);
     q.say("uiprobe hud show 0",q.frame(0));q.lab.hud().hook(q.s,Image,L,1,7);
     CHECK(q.made==0&&has(q.lab.frame(q.frame(0.1)),"is not a HUDTextResource"));
+}
+static void testHudFields(){
+    // The pure parts: a tweak's writes, the diff, the first drawn HUDText, a child's index.
+    Tweak t;t.key="fade";t.v[0]=1;t.n=1;const auto fw=tweakWrites(t);
+    CHECK(fw.size()==2&&fw[0].offset==ElFade&&fw[1].offset==ElFadeRate);
+    t.key="pos";CHECK(tweakWrites(t).empty());
+    const Fields a{{"vis","1"},{"fade","0.00"},{"text","\"a\""}},b{{"vis","1"},{"fade","1.00"},{"text","\"b\""}};
+    const auto d=fieldDiff("ours",a,"stock",b);CHECK(d.size()==1&&d[0]=="UIPROBE hud fields diff fade ours=0.00 stock=1.00");
+    Rig r;const uint64_t H=0x39000000ULL,Root=0x39100000ULL,Hidden=0x39101000ULL,Shown=0x39102000ULL,L=0x39200000ULL,Res=0x39201000ULL,Stock=0x39202000ULL,Slot=0x39203000ULL,Box=0x39204000ULL;
+    r.player(H);for(int l=0;l<Layers;++l){r.w.put<int32_t>(H+CanvasRoots+LayerStride*uint64_t(l),0);r.w.put<uint64_t>(H+CanvasRoots+LayerStride*uint64_t(l)+8,0);}
+    r.w.put<int32_t>(H+CanvasRoots,1);r.w.put<uint64_t>(H+CanvasRoots+8,H+0x900);r.w.put<uint64_t>(H+0x900,Root);
+    auto el=[&](uint64_t e,uint64_t vt,uint8_t vis,float fade,std::vector<uint64_t> kids,uint64_t parent){r.w.put<uint64_t>(e,Image+vt);r.w.put<int32_t>(e+ElChildCount,int32_t(kids.size()));r.w.put<uint64_t>(e+ElChildren,e+0x800);
+        for(size_t i=0;i<kids.size();++i)r.w.put<uint64_t>(e+0x800+8*i,kids[i]);
+        r.w.put<uint64_t>(e+ElResource,0);r.w.put<uint8_t>(e+ElVisible,vis);r.w.put<uint8_t>(e+ElAncestorsVisible,1);r.w.put<float>(e+ElAlpha,1.f);r.w.put<float>(e+ElFade,fade);r.w.put<float>(e+ElOpacity,1.f);
+        r.w.put<uint64_t>(e+ElParent,parent);r.w.put<uint64_t>(e+ElCanvas,H);};
+    el(Root,VtHudElement,1,0.f,{Hidden,Shown},0);el(Hidden,HudTextVtable,0,1.f,{},Root);el(Shown,HudTextVtable,1,1.f,{},Root);
+    r.w.ustring(Hidden+TextString,0x39300000ULL,u"hidden");r.w.ustring(Shown+TextString,0x39301000ULL,u"shown");
+    CHECK(drawnText(r.s,Image,H,{})==Shown&&drawnText(r.s,Image,H,{Shown})==0);
+    CHECK(childIndex(r.s,Root,Shown)==1&&childIndex(r.s,Root,Root)==-1);
+    const auto sf=elementFields(r.s,Image,H,Shown);
+    auto field=[&](const Fields& f,const std::string& k){for(const auto& [kk,v]:f)if(kk==k)return v;return std::string("(none)");};
+    CHECK(field(sf,"root")=="L0#0"&&field(sf,"depth")=="1"&&field(sf,"chain_visible")=="1"&&field(sf,"drawn_alpha")=="1.00"&&field(sf,"text")=="\"shown\"");
+    // The hook: ours (a draw root) and a clone under the layer-0 root; fields of both next to the drawn stock text; set.
+    r.w.put<uint64_t>(L+LogicCanvas,H);r.w.put<uint64_t>(L+LogicResource,Res);r.w.put<uint64_t>(Res+InfoLogTextElement,Stock);
+    r.w.put<uint64_t>(Stock,Image+TextResVtable);r.w.put<int32_t>(Stock+TrFontSize,30);
+    r.w.put<uint64_t>(L+InfoLogSlot0,Slot);r.w.put<uint64_t>(Slot+ElParent,Box);el(Box,VtHudElement,1,1.f,{},0);
+    Hud& h=r.lab.hud();
+    CHECK(has(r.say("uiprobe hud clone root Cloned",r.frame(0,7,false)),"not in the world"));
+    r.say("uiprobe hud show 0 Mine",r.frame(0));r.say("uiprobe hud clone root Cloned",r.frame(0));h.hook(r.s,Image,L,1,7);
+    auto out=r.lab.frame(r.frame(0.1));const uint64_t c=h.clone();
+    CHECK(c&&has(out,"hud clone made")&&has(out,"index=2")&&has(out,"clone text set")&&r.w.get<uint64_t>(c+ElParent)==Root&&r.w.get<float>(c+ElFade)==1.f);
+    CHECK(has(r.say("uiprobe hud clone infolog",r.frame(0.2)),"clone off first"));
+    r.say("uiprobe hud set clone pos=12,34 fade=0.5",r.frame(0.3));r.say("uiprobe hud set size=800,100 opacity=0.25",r.frame(0.3));h.hook(r.s,Image,L,2,7);
+    out=r.lab.frame(r.frame(0.4));const uint64_t mine=h.element();
+    CHECK(r.w.get<float>(c+ElPosition)==12.f&&r.w.get<float>(c+ElPosition+4)==34.f&&r.w.get<float>(c+ElFade)==0.5f&&r.w.get<float>(mine+ElSize)==800.f&&r.w.get<float>(mine+ElOpacity)==0.25f);
+    CHECK(has(out,"hud set clone el=")&&has(out,"hud set ours el="));
+    r.say("uiprobe hud fields",r.frame(0.5));h.hook(r.s,Image,L,3,7);out=r.lab.frame(r.frame(0.6));
+    CHECK(has(out,"who=ours at="+std::string("0x")+[&]{char b[20];std::snprintf(b,sizeof b,"%llx",(unsigned long long)mine);return std::string(b);}())&&has(out,"who=stock at=0x39102000")&&
+          has(out,"diff opacity ours=0.25 stock=1.00")&&has(out,"diff fade clone=0.50 stock=1.00")&&has(out,"diff root ours=L0#1 stock=L0#0")&&has(out,"fields end"));
+    // clone off: hidden, out of its parent; a clone the game took out is dropped untouched.
+    r.say("uiprobe hud clone off",r.frame(1));h.hook(r.s,Image,L,4,7);out=r.lab.frame(r.frame(1.1));
+    CHECK(r.childRemoves==1&&childIndex(r.s,Root,c)<0&&h.clone()==0&&has(out,"still_child=0"));
+    r.say("uiprobe hud clone infolog Info",r.frame(2));h.hook(r.s,Image,L,5,7);const uint64_t c2=h.clone();
+    CHECK(c2&&r.w.get<uint64_t>(c2+ElParent)==Box);
+    r.w.put<int32_t>(Box+ElChildCount,0);h.hook(r.s,Image,L,6,7);out=r.lab.frame(r.frame(2.1));
+    CHECK(has(out,"clone gone")&&h.clone()&&h.clone()!=c2&&r.childRemoves==1);   // still wanted: made again
+    r.say("uiprobe hud set clone fade=1",r.frame(3));
+    r.say("uiprobe hud clone off",r.frame(3));h.hook(r.s,Image,L,7,7);CHECK(has(r.lab.frame(r.frame(3.1)),"no element (clone)"));
 }
 static void testMenus(){
     {Dialog d;CHECK(!d.decided(2));d.want({u"Row 1",u"Row 2",u"Row 3",u"Row 4",u"Row 5"});
@@ -346,6 +425,10 @@ static void testMenus(){
     out=r.lab.frame(r.frame(12.1));CHECK(r.unlocks==1&&has(out,"lock off why=time up")&&lockTable(r.s,PC).find("[0 free]")!=std::string::npos);
     r.say("uiprobe lock all 30",r.frame(13));out=r.lab.frame(r.frame(13.1,8));CHECK(r.unlocks==2&&has(out,"world changed"));
     r.say("uiprobe lock all 30",r.frame(14));CHECK(has(r.lab.shutdown(),"why=unload")&&r.unlocks==3);
+    // The control run: no lock call, positions and the controller's masks in effect, nothing to remove at the end.
+    out=r.say("uiprobe lock none 1",r.frame(15));CHECK(r.locks==3&&has(out,"mode=none")&&has(out,"effect=bitsA="));
+    out=r.lab.frame(r.frame(15.6));CHECK(has(out,"lock t=15.60 pos=1.00,2.00,3.00")&&has(out,"effect=bitsA=0 intA=0x0"));
+    out=r.lab.frame(r.frame(16.1));CHECK(has(out,"lock off why=time up mode=none")&&r.unlocks==3);
     // Bridge Link: forced to Enabled while on, the first value written back on off.
     r.w.put<uint64_t>(Hub+HubTopMenu,Top);r.w.put<uint8_t>(Top+TopMenuBridge,2);
     r.say("uiprobe bridge on",r.frame(20));out=r.lab.frame(r.frame(20.1));CHECK(r.w.get<uint8_t>(Top+TopMenuBridge)==0&&has(out,"status=2 forced=0"));
@@ -353,6 +436,6 @@ static void testMenus(){
     out=r.say("uiprobe bridge off",r.frame(20.3));CHECK(r.w.get<uint8_t>(Top+TopMenuBridge)==2&&has(out,"restored=2"));
 }
 int main(){
-    testParse();testGate();testPins();testGuideImage();testStringsAndTracker();testTimer();testDataSource();testInput();testHudParse();testHudTree();testHud();testMenus();
+    testParse();testGate();testPins();testGuideImage();testStringsAndTracker();testTimer();testDataSource();testInput();testHudParse();testHudTree();testHud();testHudFields();testMenus();
     if(failures){std::fprintf(stderr,"uiprobe: %d failure(s)\n",failures);return 1;}
     std::puts("uiprobe test passed");return 0;}
